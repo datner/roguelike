@@ -85,22 +85,13 @@ driving a `front::Session` with inputs, and drawing with `scripts/shots.sh`.
 
 ## Sessions
 
-Every turn re-sends the whole context, so a long session costs far more than
-the same work split up. The plans and commits carry state between sessions.
+The global session rules apply; here the plans in `docs/plans/` carry state.
 
-- One job per session: a design discussion that ends in a plan, or one slice.
-  Design ends with the plan written to `docs/plans/`; it isn't executed in
-  the same session.
-- Execute a planned slice by handing it to the `slice` agent (Sonnet) with the
-  plan name and slice. Review its report and the commit (`git show --stat`,
-  then the parts that matter), and fix only what it got wrong. If it fails
-  `check.sh` twice on a slice, do that slice yourself.
-- Questions that need a lot of reading (bench output, a sweep over many
-  files, "why does X happen") go to an `Explore` subagent with
-  `model: "haiku"` (or `"sonnet"` when it needs judgement); bring back only
-  the conclusion.
-- After a slice's commit, end the report with `Next: /clear` so the next slice
-  starts fresh.
+- A job is a design discussion that ends in a plan, or one slice of one.
+- Slices go to the `slice` agent, not `execute`. If it fails `check.sh` twice
+  on a slice, do that slice yourself.
+- Bench output is the usual reading-heavy question for an `Explore`
+  subagent.
 
 ## Layout
 
