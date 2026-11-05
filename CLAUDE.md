@@ -64,9 +64,11 @@ driving a `front::Session` with inputs, and drawing with `scripts/shots.sh`.
 
 ## Reading policy
 
-- Orient from the module index below (each module's purpose and rough size).
-  For a module's API, run `scripts/map.sh --sigs <path>` instead of opening
-  the file just to learn what it contains.
+- Orient from the module index `docs/MAP.md` (each module's purpose and rough
+  size), one crate at a time: `scripts/doc.sh docs/MAP.md game` (or `front`,
+  `gui`, `bench`). It isn't preloaded, so a session that doesn't touch code
+  doesn't pay for it. For a module's API, run `scripts/map.sh --sigs <path>`
+  instead of opening the file just to learn what it contains.
 - To find something, `rg -n` first (LSP for a symbol), then Read with
   offset/limit around the hit.
 - Read a whole file only if you're editing it.
@@ -81,7 +83,24 @@ driving a `front::Session` with inputs, and drawing with `scripts/shots.sh`.
   change touches, cropped to the region it touched; after `--check` fails,
   read the diff image, not the shot.
 
-@docs/MAP.md
+## Sessions
+
+Every turn re-sends the whole context, so a long session costs far more than
+the same work split up. The plans and commits carry state between sessions.
+
+- One job per session: a design discussion that ends in a plan, or one slice.
+  Design ends with the plan written to `docs/plans/`; it isn't executed in
+  the same session.
+- Execute a planned slice by handing it to the `slice` agent (Sonnet) with the
+  plan name and slice. Review its report and the commit (`git show --stat`,
+  then the parts that matter), and fix only what it got wrong. If it fails
+  `check.sh` twice on a slice, do that slice yourself.
+- Questions that need a lot of reading (bench output, a sweep over many
+  files, "why does X happen") go to an `Explore` subagent with
+  `model: "haiku"` (or `"sonnet"` when it needs judgement); bring back only
+  the conclusion.
+- After a slice's commit, end the report with `Next: /clear` so the next slice
+  starts fresh.
 
 ## Layout
 
