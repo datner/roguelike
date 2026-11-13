@@ -13,13 +13,16 @@ use game::{
     Cell, GameState, Grid, Rgb, aim, camera, phases, recipes, spells, techniques, throwables,
 };
 
-use crate::map_view::{Layout, screen_tile};
+use crate::map_view::{Layout, TILE, screen_tile};
 use crate::panels::{BOTTOM_HEIGHT, SIDE_WIDTH, job};
 use crate::theme::{self, BG, BRIGHT, CELL, DIM, FG, boxed};
 
 const PATH: Rgb = Rgb(110, 90, 20);
 const LANDING: Rgb = Rgb(170, 60, 20);
 const AREA: Rgb = Rgb(120, 40, 90);
+/// The ground a sleeper hears across, marked while looking at it.
+const HEARING: Rgb = Rgb(30, 50, 90);
+const Z_MARK: Color32 = Color32::from_rgb(150, 170, 220);
 
 /// The cell showing world tile `at`, if the map shows it.
 fn cell_at<'a>(
@@ -46,6 +49,12 @@ pub fn mark(grid: &mut Grid<Cell>, layout: &Layout, session: &Session) {
     let state = session.state();
     match session.mode() {
         Mode::Look(looking) => {
+            // What a sleeper hears across, like a wind-up's tiles.
+            for at in game::hearing(state, looking.cursor()) {
+                if let Some(cell) = cell_at(grid, state, layout, at) {
+                    cell.bg = HEARING;
+                }
+            }
             if let Some(cell) = cell_at(grid, state, layout, looking.cursor()) {
                 reverse(cell);
             }
@@ -71,6 +80,24 @@ pub fn mark(grid: &mut Grid<Cell>, layout: &Layout, session: &Session) {
             }
         }
         _ => {}
+    }
+}
+
+/// A small `z` in the corner of each sleeper in view, over the map.
+pub fn sleepers(painter: &egui::Painter, state: &GameState, layout: &Layout) {
+    let font = egui::FontId::monospace(TILE.y * 0.55);
+    for at in game::sleepers(state) {
+        let Some(screen) = screen_tile(state, layout, at) else {
+            continue;
+        };
+        let corner = layout.tile_rect(screen).right_top();
+        painter.text(
+            corner + vec2(-1.0, 0.0),
+            Align2::RIGHT_TOP,
+            'z',
+            font.clone(),
+            Z_MARK,
+        );
     }
 }
 

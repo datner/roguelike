@@ -583,15 +583,21 @@ pub(crate) fn render_unlit(state: &GameState, width: i32, height: i32) -> Grid<C
             &Appearance,
             Option<&Item>,
             Option<&crate::entity::Health>,
+            Option<&crate::entity::Dozing>,
         )>()
         .iter()
         .filter(|(pos, ..)| {
             flag(&state.visible, pos.x, pos.y) && !crate::fov::hidden_in_grass(state, **pos)
         })
-        .map(|(pos, look, item, creature)| {
+        .map(|(pos, look, item, creature, asleep)| {
             let shows = Cell {
                 glyph: look.glyph,
-                fg: look.fg,
+                // A sleeper's glyph is dimmed: it isn't doing anything.
+                fg: if asleep.is_some() {
+                    dim(look.fg)
+                } else {
+                    look.fg
+                },
                 bg: look.bg,
                 sprite: look.sprite.as_deref().and_then(|name| tiles.id(name)),
             };

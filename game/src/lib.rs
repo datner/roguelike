@@ -107,6 +107,7 @@ pub use rng::Rngs;
 pub use rooms::RoomsParams;
 pub use save::{LoadError, SAVE_VERSION, SaveError};
 pub use skill::{Domain, SkillBook, SkillDef};
+pub use sleep::{hearing, sleepers};
 pub use sprint::sprinting;
 pub use state::{GameState, MessageLog, render_view};
 pub use style::{StyleDef, StyleView, styles};

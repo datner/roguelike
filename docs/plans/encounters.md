@@ -3,7 +3,7 @@ permalink: roguelike/plans/encounters
 title: encounters
 type: note
 status: open
-open_slices: 4
+open_slices: 3
 ---
 
 # Plan: encounters — groups placed on purpose, some of them asleep
@@ -131,7 +131,7 @@ in `docs/MAP.md` is settled by rerunning `scripts/map.sh`.
   creature that doesn't `Sleep`); the alarm's radius and side; the odds with and without; the log
   lines; save round trip.
 
-### 4. Seeing sleepers, and exploring round them — open
+### 4. Seeing sleepers, and exploring round them — done
 
 - `explore`/travel: skip dozers as threats in view, route round their hearing, the stuck message.
 - View field for asleep; look and the creature list; gui marker and the hearing tiles while looking

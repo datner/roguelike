@@ -127,6 +127,62 @@ pub(crate) fn alarm(state: &mut GameState, caller: Entity) {
     }
 }
 
+/// The sleepers the player can see, where each lies and how far it hears:
+/// what looking marks. With `remembered`, also those on ground they have seen
+/// (not in grass) but no longer see, which is what exploring keeps clear of:
+/// a sleeper doesn't move, and forgetting it the moment it left view would
+/// turn a run back and forth at the edge of sight.
+pub(crate) fn seen_sleepers(state: &GameState, remembered: bool) -> Vec<(Entity, Position, i32)> {
+    let mut seen: Vec<(SpawnSeq, Entity, Position, i32)> = state
+        .world
+        .query::<(Entity, &Position, &SpawnSeq, Option<&Sleeps>)>()
+        .with::<&Dozing>()
+        .without::<&Dead>()
+        .iter()
+        .filter(|&(_, pos, _, _)| {
+            let in_view = state.visible.get(pos.x, pos.y) == Some(&true)
+                && !crate::fov::hidden_in_grass(state, *pos);
+            in_view
+                || (remembered
+                    && state.seen.get(pos.x, pos.y) == Some(&true)
+                    && state.map.get(pos.x, pos.y) != Some(&crate::map::Tile::Grass))
+        })
+        .map(|(entity, pos, seq, sleeps)| (*seq, entity, *pos, sleeps.map_or(0, |s| s.hears)))
+        .collect();
+    seen.sort_unstable_by_key(|&(seq, ..)| seq);
+    seen.into_iter()
+        .map(|(_, entity, pos, hears)| (entity, pos, hears))
+        .collect()
+}
+
+/// Where the sleepers in view lie, for drawing their mark.
+pub fn sleepers(state: &GameState) -> Vec<(i32, i32)> {
+    seen_sleepers(state, false)
+        .into_iter()
+        .map(|(_, pos, _)| (pos.x, pos.y))
+        .collect()
+}
+
+/// The tiles in view the sleeper at `at` hears across, for looking at it
+/// (like a telegraph's tiles); none if no sleeper in view lies there.
+pub fn hearing(state: &GameState, at: (i32, i32)) -> Vec<(i32, i32)> {
+    let Some((_, _, hears)) = seen_sleepers(state, false)
+        .into_iter()
+        .find(|&(_, pos, _)| (pos.x, pos.y) == at)
+    else {
+        return Vec::new();
+    };
+    let mut tiles = Vec::new();
+    for y in at.1 - hears..=at.1 + hears {
+        for x in at.0 - hears..=at.0 + hears {
+            if (x, y) != at && state.visible.get(x, y) == Some(&true) {
+                tiles.push((x, y));
+            }
+        }
+    }
+    tiles
+}
+
 pub(crate) fn register(registry: &mut EventRegistry) {
     // A blow at a sleeper is the existing opening: it lands more often, and
     // the sleeper can't dodge perfectly. Named "asleep" in the preview.
@@ -386,5 +442,25 @@ mod tests {
         take_turn(&mut state, PlayerAction::Wait);
         assert!(!dozing(&state, near));
         assert!(dozing(&state, far));
+    }
+
+    #[test]
+    fn looking_at_a_sleeper_says_so_and_marks_what_it_hears() {
+        let mut state = state();
+        let goblin = sleeper(&mut state, 6, 6);
+        assert!(crate::lore::inspect(&state, (6, 6)).unwrap().asleep);
+        assert_eq!(sleepers(&state), [(6, 6)]);
+        let heard = hearing(&state, (6, 6));
+        assert_eq!(heard.len(), 9 * 9 - 1, "the square its hearing covers");
+        assert!(
+            heard
+                .iter()
+                .all(|&(x, y)| (x - 6).abs().max((y - 6).abs()) <= 4)
+        );
+        assert!(hearing(&state, (7, 7)).is_empty(), "no sleeper there");
+        state.world.remove_one::<Dozing>(goblin).unwrap();
+        assert!(!crate::lore::inspect(&state, (6, 6)).unwrap().asleep);
+        assert!(sleepers(&state).is_empty());
+        assert!(hearing(&state, (6, 6)).is_empty());
     }
 }

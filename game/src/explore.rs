@@ -4,7 +4,7 @@
 use hecs::Entity;
 use serde::{Deserialize, Serialize};
 
-use crate::entity::{BlocksMovement, Dead, Found, Item, Position};
+use crate::entity::{BlocksMovement, Dead, Dozing, Found, Item, Position};
 use crate::grammar::Subject;
 use crate::input::{Dir, PlayerAction};
 use crate::map::{Grid, Tile};
@@ -108,13 +108,22 @@ pub fn travel_step(state: &mut GameState, to: (i32, i32)) -> bool {
         state.log.push(reason);
         return false;
     }
-    let Some(dir) = paths_from(state, before)
+    let Some(dir) = paths_from(state, before, true)
         .first
         .get(to.0, to.1)
         .copied()
         .flatten()
     else {
-        state.log.push("You know no way there.");
+        let hearing = paths_from(state, before, false)
+            .first
+            .get(to.0, to.1)
+            .copied()
+            .flatten()
+            .and_then(|_| sleeper_in_the_way(state, before));
+        state.log.push(match hearing {
+            Some(message) => message,
+            None => "You know no way there.".to_string(),
+        });
         return false;
     };
     step(state, before, dir) && player_position(state).is_some_and(|after| (after.x, after.y) != to)
@@ -155,9 +164,6 @@ fn next_step(state: &GameState, from: Position, ignored: &[Entity]) -> Result<Di
     if let Some(hostile) = visible_hostile_except(state, ignored) {
         return Err(Subject::of(&state.world, hostile).sentence("be", "in view"));
     }
-    let paths = paths_from(state, from);
-    let step_to = |(x, y): (i32, i32)| paths.first.get(x, y).copied().flatten();
-
     let unfound: Vec<(i32, i32)> = state
         .world
         .query::<(&Position, &Item, Option<&Found>)>()
@@ -176,16 +182,25 @@ fn next_step(state: &GameState, from: Position, ignored: &[Entity]) -> Result<Di
         &|at| is_frontier(state, at),
         &|(x, y)| state.map.get(x, y) == Some(&Tile::StairsDown),
     ];
-    for is_target in targets {
-        if let Some(dir) = paths
-            .order
-            .iter()
-            .copied()
-            .find(|&at| is_target(at))
-            .and_then(step_to)
-        {
-            return Ok(dir);
-        }
+    let find = |paths: &Paths| {
+        targets.iter().find_map(|is_target| {
+            paths
+                .order
+                .iter()
+                .copied()
+                .find(|&at| is_target(at))
+                .and_then(|(x, y)| paths.first.get(x, y).copied().flatten())
+        })
+    };
+    if let Some(dir) = find(&paths_from(state, from, true)) {
+        return Ok(dir);
+    }
+    // Ground a sleeper hears across is walked round, never through: if that
+    // is all that stands between here and somewhere to go, say so.
+    if find(&paths_from(state, from, false)).is_some()
+        && let Some(message) = sleeper_in_the_way(state, from)
+    {
+        return Err(message);
     }
     Err(
         if state.map.get(from.x, from.y) == Some(&Tile::StairsDown) {
@@ -196,9 +211,17 @@ fn next_step(state: &GameState, from: Position, ignored: &[Entity]) -> Result<Di
     )
 }
 
+/// "The goblin sleeps in the way.", of the sleeper in view nearest `from`.
+fn sleeper_in_the_way(state: &GameState, from: Position) -> Option<String> {
+    let (sleeper, ..) = crate::sleep::seen_sleepers(state, true)
+        .into_iter()
+        .min_by_key(|&(_, pos, _)| (pos.x - from.x).abs().max((pos.y - from.y).abs()))?;
+    Some(Subject::of(&state.world, sleeper).sentence("sleep", "in the way"))
+}
+
 /// An enemy of the player in view that threatens them (`ai::threatens`):
-/// hostiles and their summons, never the player's own, and not one fleeing
-/// from further off.
+/// hostiles and their summons, never the player's own, not one fleeing
+/// from further off, and not one asleep (paths go round its hearing).
 pub(crate) fn visible_hostile(state: &GameState) -> Option<Entity> {
     visible_hostile_except(state, &[])
 }
@@ -211,6 +234,7 @@ fn visible_hostile_except(state: &GameState, ignored: &[Entity]) -> Option<Entit
         .iter()
         .find(|&(entity, pos)| {
             !ignored.contains(&entity)
+                && !state.world.satisfies::<&Dozing>(entity)
                 && flag(&state.visible, pos.x, pos.y)
                 && !crate::fov::hidden_in_grass(state, *pos)
                 && side::enemies(&state.world, state.player, entity)
@@ -240,8 +264,18 @@ struct Paths {
 }
 
 /// Breadth-first search over seen open tiles, avoiding anything visibly in
-/// the way, in 8-way steps (how things move).
-fn paths_from(state: &GameState, from: Position) -> Paths {
+/// the way, in 8-way steps (how things move). With `quiet`, also keeping out
+/// of earshot of every sleeper in view, so a run never wakes one.
+fn paths_from(state: &GameState, from: Position, quiet: bool) -> Paths {
+    let ears = if quiet {
+        crate::sleep::seen_sleepers(state, true)
+    } else {
+        Vec::new()
+    };
+    let heard = |(x, y): (i32, i32)| {
+        ears.iter()
+            .any(|&(_, at, hears)| (at.x - x).abs().max((at.y - y).abs()) <= hears)
+    };
     let blocked: Vec<(i32, i32)> = state
         .world
         .query::<(Entity, &Position, &BlocksMovement)>()
@@ -272,6 +306,7 @@ fn paths_from(state: &GameState, from: Position) -> Paths {
                 || !flag(&state.seen, to.0, to.1)
                 || !Tile::is_way(state.map.get(to.0, to.1))
                 || blocked.contains(&to)
+                || heard(to)
             {
                 continue;
             }
@@ -461,5 +496,74 @@ mod tests {
         assert!(!travel_step(&mut state, (2, 2)));
         assert_eq!(last_log(&state), "The goblin is in view.");
         assert_eq!(state.now, now);
+    }
+
+    fn sleeper(state: &mut GameState, x: i32, y: i32, hears: i32) -> Entity {
+        thing("goblin")
+            .hostile()
+            .with(crate::entity::Sleeps { hears, hit_bp: 0 })
+            .with(Dozing)
+            .at(x, y)
+            .make(state)
+    }
+
+    /// A wall down column 10 with a gap at (10, 5), the east side unseen.
+    fn behind_a_gap(state: &mut GameState) {
+        for y in 0..state.map.height {
+            if y != 5 {
+                state.map.set(10, y, Tile::Wall);
+            }
+        }
+        for y in 0..state.map.height {
+            for x in 0..state.map.width {
+                let near = x <= 10;
+                state.seen.set(x, y, near);
+                state.visible.set(x, y, near);
+            }
+        }
+    }
+
+    #[test]
+    fn a_sleeper_in_view_is_no_threat_and_exploring_keeps_out_of_its_hearing() {
+        let mut state = bare_state();
+        let goblin = sleeper(&mut state, 10, 5, 3);
+        crate::testkit::see_everything(&mut state);
+        assert_eq!(visible_hostile(&state), None);
+        let mut steps = 0;
+        while explore_step(&mut state) {
+            let me = player_position(&state).unwrap();
+            assert!((me.x - 10).abs().max((me.y - 5).abs()) > 3, "{me:?}");
+            steps += 1;
+            assert!(steps < 2_000, "auto-explore did not stop");
+        }
+        assert!(steps > 5, "it explored");
+        assert!(state.world.satisfies::<&Dozing>(goblin));
+    }
+
+    #[test]
+    fn when_a_sleeper_is_the_only_way_on_it_says_so_and_does_not_move() {
+        let mut state = bare_state();
+        sleeper(&mut state, 9, 3, 3);
+        behind_a_gap(&mut state);
+        let now = state.now;
+        assert!(!explore_step(&mut state));
+        assert_eq!(last_log(&state), "The goblin sleeps in the way.");
+        assert_eq!(state.now, now);
+        assert!(!travel_step(&mut state, (10, 5)));
+        assert_eq!(last_log(&state), "The goblin sleeps in the way.");
+        assert_eq!(state.now, now);
+    }
+
+    #[test]
+    fn a_sleeper_that_wakes_is_an_ordinary_hostile_in_view() {
+        let mut state = bare_state();
+        let goblin = sleeper(&mut state, 9, 3, 3);
+        crate::testkit::see_everything(&mut state);
+        state.run(crate::command::Command::Wake {
+            actor: goblin,
+            harmed: false,
+        });
+        assert!(!explore_step(&mut state));
+        assert_eq!(last_log(&state), "The goblin is in view.");
     }
 }

@@ -300,8 +300,19 @@ pub fn look_status(state: &GameState, looking: &Looking) -> String {
     let keys = "Tab: next  Enter: go there  Esc: done";
     let seen = match inspect(state, looking.cursor) {
         None => return format!("You see nothing there.  {keys}"),
-        Some(seen) if seen.lines.is_empty() => capitalize(&seen.name),
-        Some(seen) => format!("{}: {}", capitalize(&seen.name), seen.lines.join(", ")),
+        Some(seen) => {
+            let name = capitalize(&seen.name);
+            let name = if seen.asleep {
+                format!("{name} (asleep)")
+            } else {
+                name
+            };
+            if seen.lines.is_empty() {
+                name
+            } else {
+                format!("{name}: {}", seen.lines.join(", "))
+            }
+        }
     };
     // What a blow would do, from the odds the blow rolls (pillar 7).
     let odds = game::hit_chance(state, looking.cursor)

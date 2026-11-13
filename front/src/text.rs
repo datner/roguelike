@@ -315,6 +315,9 @@ pub fn inspection(state: &GameState, at: (i32, i32)) -> Vec<Row> {
         None => vec![vec![quiet("You see nothing there.")]],
         Some(seen) => {
             let mut rows = vec![vec![plain(capitalize(&seen.name))]];
+            if seen.asleep {
+                rows.push(vec![quiet("asleep")]);
+            }
             rows.extend(seen.lines.into_iter().map(|line| vec![quiet(line)]));
             rows
         }

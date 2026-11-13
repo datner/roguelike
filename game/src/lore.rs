@@ -124,6 +124,8 @@ fn spells_known(state: &GameState, creature: Entity) -> Vec<String> {
 pub struct Inspection {
     pub name: String,
     pub lines: Vec<String>,
+    /// A sleeper (`sleep`): it does nothing until something wakes it.
+    pub asleep: bool,
 }
 
 /// The creature (else the top item) at `at`, if the player can see it.
@@ -172,6 +174,7 @@ pub fn inspect(state: &GameState, at: (i32, i32)) -> Option<Inspection> {
         return Some(Inspection {
             name: noun(world, creature),
             lines,
+            asleep: world.satisfies::<&crate::entity::Dozing>(creature),
         });
     }
     let item = world
@@ -199,6 +202,7 @@ pub fn inspect(state: &GameState, at: (i32, i32)) -> Option<Inspection> {
     Some(Inspection {
         name: noun(world, thing),
         lines,
+        asleep: false,
     })
 }
 

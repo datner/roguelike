@@ -28,7 +28,7 @@ can't show at a glance.
 - `fov.rs` — refreshed once per player turn, never per actor; AI sight reuses it (ADR 0007).
 - `entity.rs` `with_components!` — a new component goes on one of its lists, which say both whether blueprints can declare it and how saves keep it; `blueprint.rs` and `save.rs` build their types from it. A `resolved` or `custom` one also needs a `CustomSaved` variant and its arms in `save_custom`/`load_custom`, remapping any `Entity`/`BlueprintId` both ways.
 - `save.rs` — any format change bumps `SAVE_VERSION` (ADR 0008).
-- `explore.rs` — judges only from what the player knows (seen tiles, remembered items). `ExploreItems` is game state and saved.
+- `explore.rs` — judges only from what the player knows (seen tiles, remembered items, sleepers on seen ground: `sleep::seen_sleepers(.., true)`, whose hearing paths keep out of). `ExploreItems` is game state and saved.
 - `ammo.rs` — a nocked arrow is the launcher's own `Inventory`, a quiver's arrows are the quiver's: never add a new holder list for them. `Fire` takes the nocked arrow first, then an *equipped* quiver.
 - `tiles.rs` — sprites are names in content and saves, `SpriteId`s at runtime (never saved); `Cell.sprite` is set only on tiles in view (ADR 0023). Frames turn on the frontend's clock (`Sprite::frame`).
 - `light.rs` — light is data (`render_layers`: unlit cells plus a `Lit` per tile); `render_view` bakes it in, for a frontend that can only colour cells. Only tiles in view are lit, fading with distance; no RNG, no clock.

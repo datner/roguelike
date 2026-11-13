@@ -12,7 +12,7 @@ use crate::testing::{WINDOW, harness, press_key, set_clock, setup, type_text, wi
 use super::*;
 
 /// Every shot, in the order they render.
-const SHOTS: [&str; 21] = [
+const SHOTS: [&str; 22] = [
     "menu",
     "origins",
     "play",
@@ -34,6 +34,7 @@ const SHOTS: [&str; 21] = [
     "death",
     "fallen",
     "ruins",
+    "sleepers",
 ];
 
 /// The `fx` sheet: this many frames, this far apart, from when the effects
@@ -155,6 +156,25 @@ fn craft_scene(name: &str) -> Option<Harness<'static, App>> {
     Some(harness)
 }
 
+/// The sleeping group (docs/plans/encounters.md): three goblins asleep in the
+/// camp, the look cursor on the nearest, so the side panel says it is asleep and
+/// the ground it hears across is marked.
+fn sleeper_scene(name: &str) -> Option<Harness<'static, App>> {
+    if name != "sleepers" {
+        return None;
+    }
+    let setup = setup("shot-sleepers");
+    let blueprints = game::Blueprints::load(&setup.data_dir).unwrap();
+    let mut state = game::GameState::new(3, blueprints).unwrap();
+    game::testing::sleeping_group(&mut state, "Goblin", 3, 5, 3);
+    std::fs::create_dir_all(&setup.saves_dir).unwrap();
+    let save = front::saves::path(&setup.saves_dir, "hero").unwrap();
+    std::fs::write(save, game::save::to_ron(&state).unwrap()).unwrap();
+    let mut harness = harness(App::new(setup, Some("hero".into())));
+    type_text(&mut harness, ";");
+    Some(harness)
+}
+
 /// The window showing `name`, from a fresh game (or the title menu), on a
 /// stopped clock: animation shows its first moment, so a shot is the same
 /// every run and can be compared with its reference.
@@ -168,6 +188,9 @@ fn scene(name: &str) -> Harness<'static, App> {
         return harness;
     }
     if let Some(harness) = craft_scene(name) {
+        return harness;
+    }
+    if let Some(harness) = sleeper_scene(name) {
         return harness;
     }
     if name == "origins" {
