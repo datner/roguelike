@@ -672,8 +672,8 @@ fn sources(blueprints: &Blueprints, name: &str) -> Vec<String> {
         from.push(format!("found lying about, 1 in {finds} finds"));
     }
     for (_, dungeon) in blueprints.dungeons() {
-        for inhabitant in &dungeon.creatures {
-            if let Some(creature) = blueprints.get(&inhabitant.blueprint)
+        for member in dungeon.encounters.iter().flat_map(|group| &group.members) {
+            if let Some(creature) = blueprints.get(&member.blueprint)
                 && creature.equipment.contains(&id)
             {
                 let source = format!(

@@ -8,7 +8,7 @@ use serde::Deserialize;
 use crate::blueprint::{BlueprintError, Blueprints, ron_options};
 use rand_pcg::Pcg64;
 
-use crate::map::Map;
+use crate::map::{Map, Tile};
 use crate::rooms::{RoomsParams, generate_rooms};
 use crate::zone::{CaveParams, generate_cave};
 
@@ -43,8 +43,8 @@ pub struct Dungeon {
     /// (docs/plans/fights-2.md).
     #[serde(default)]
     pub rubble: u32,
-    /// Creatures on each floor, placed in this order.
-    pub creatures: Vec<Inhabitant>,
+    /// Groups of creatures on each floor, placed in this order.
+    pub encounters: Vec<Encounter>,
     /// Items scattered on each floor, after the creatures, each drawn from
     /// every blueprint with an `Item`.
     #[serde(default)]
@@ -133,12 +133,16 @@ impl Generator {
     }
 }
 
-/// A kind of creature on a dungeon's floors.
+/// A group of creatures on a dungeon's floors, set down together round one
+/// anchor (docs/plans/encounters.md). A loner is a group of one: there is no
+/// second way to place a creature.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Inhabitant {
-    pub blueprint: String,
-    /// How many on the first floor they live on.
+pub struct Encounter {
+    /// Who stands in it, front line first: the order is the formation, so
+    /// the archer or shaman listed last stands behind.
+    pub members: Vec<Member>,
+    /// How many groups on the first floor they live on.
     pub count: usize,
     /// How many more on each floor below that.
     #[serde(default)]
@@ -150,14 +154,58 @@ pub struct Inhabitant {
     /// The phases these live in; none means every phase.
     #[serde(default)]
     pub phases: Vec<String>,
+    /// The ground the group stands on.
+    #[serde(default)]
+    pub at: Spot,
+}
+
+/// `count` creatures of `blueprint` in a group.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Member {
+    pub blueprint: String,
+    #[serde(default = "one")]
+    pub count: usize,
+}
+
+/// What kind of ground a group's anchor is drawn from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+pub enum Spot {
+    /// Any floor tile.
+    #[default]
+    Open,
 }
 
 fn first_floor() -> u32 {
     1
 }
 
-impl Inhabitant {
-    /// How many on `floor`, counted from 1.
+fn one() -> usize {
+    1
+}
+
+impl Encounter {
+    /// A group of `members` (blueprint, count), `count` of them on the first
+    /// floor, anywhere, in every phase.
+    #[cfg(test)]
+    pub(crate) fn of(members: &[(&str, usize)], count: usize) -> Self {
+        Encounter {
+            members: members
+                .iter()
+                .map(|&(blueprint, count)| Member {
+                    blueprint: blueprint.into(),
+                    count,
+                })
+                .collect(),
+            count,
+            per_floor: 0,
+            from: 1,
+            phases: Vec::new(),
+            at: Spot::Open,
+        }
+    }
+
+    /// How many groups on `floor`, counted from 1.
     pub fn on_floor(&self, floor: u32) -> usize {
         if floor < self.from {
             return 0;
@@ -168,6 +216,50 @@ impl Inhabitant {
     pub fn in_phase(&self, phase: &str) -> bool {
         self.phases.is_empty() || self.phases.iter().any(|p| p == phase)
     }
+
+    /// The members one by one, front line first.
+    pub fn lineup(&self) -> impl Iterator<Item = &str> {
+        self.members
+            .iter()
+            .flat_map(|member| std::iter::repeat_n(member.blueprint.as_str(), member.count))
+    }
+}
+
+/// Up to `wanted` free standing tiles round `anchor`, nearest first by
+/// walking distance (open tiles, eight ways), within `radius` steps; ties
+/// fall in `Dir::ALL` order of discovery and no RNG is drawn. `anchor`
+/// itself leads when it is free. Tiles `free` refuses are skipped.
+pub(crate) fn gather(
+    map: &Map,
+    anchor: (i32, i32),
+    free: impl Fn((i32, i32)) -> bool,
+    wanted: usize,
+    radius: i32,
+) -> Vec<(i32, i32)> {
+    use crate::input::Dir;
+    let mut seen = vec![anchor];
+    let mut queue = std::collections::VecDeque::from([(anchor, 0)]);
+    let mut found = Vec::new();
+    while let Some((at, steps)) = queue.pop_front() {
+        if found.len() >= wanted {
+            break;
+        }
+        if matches!(map.get(at.0, at.1), Some(Tile::Floor | Tile::Grass)) && free(at) {
+            found.push(at);
+        }
+        if steps >= radius {
+            continue;
+        }
+        for dir in Dir::ALL {
+            let (dx, dy) = dir.delta();
+            let next = (at.0 + dx, at.1 + dy);
+            if Tile::is_open(map.get(next.0, next.1)) && !seen.contains(&next) {
+                seen.push(next);
+                queue.push_back((next, steps + 1));
+            }
+        }
+    }
+    found
 }
 
 /// Every `*.ron` in `dir`, by file stem.
@@ -212,10 +304,15 @@ pub(crate) fn check(
     if dungeon.floors == 0 || dungeon.landing_every == 0 {
         return Err(bad("floors and landing_every must be at least 1".into()));
     }
+    for encounter in &dungeon.encounters {
+        if encounter.members.is_empty() {
+            return Err(bad("an encounter needs at least one member".into()));
+        }
+    }
     let blueprints_named = dungeon
-        .creatures
+        .encounters
         .iter()
-        .map(|inhabitant| &inhabitant.blueprint)
+        .flat_map(|encounter| encounter.members.iter().map(|member| &member.blueprint))
         .chain(
             dungeon
                 .items
@@ -228,9 +325,9 @@ pub(crate) fn check(
         }
     }
     let named = dungeon
-        .creatures
+        .encounters
         .iter()
-        .flat_map(|inhabitant| &inhabitant.phases)
+        .flat_map(|encounter| &encounter.phases)
         .chain(dungeon.items.iter().flat_map(|scatter| &scatter.phases));
     for phase in named {
         if !blueprints.phases().iter().any(|known| &known.key == phase) {
@@ -259,12 +356,9 @@ pub(crate) mod tests {
             grass: 0,
             water: 0,
             rubble: 0,
-            creatures: vec![Inhabitant {
-                blueprint: "Goblin".into(),
-                count: 6,
+            encounters: vec![Encounter {
                 per_floor: 1,
-                from: 1,
-                phases: Vec::new(),
+                ..Encounter::of(&[("Goblin", 1)], 6)
             }],
             items: vec![Scatter {
                 count: 5,
@@ -277,12 +371,9 @@ pub(crate) mod tests {
 
     #[test]
     fn deeper_floors_hold_more() {
-        let goblins = Inhabitant {
-            blueprint: "Goblin".into(),
-            count: 6,
+        let goblins = Encounter {
             per_floor: 2,
-            from: 1,
-            phases: Vec::new(),
+            ..Encounter::of(&[("Goblin", 1)], 6)
         };
         assert_eq!(goblins.on_floor(1), 6);
         assert_eq!(goblins.on_floor(3), 10);
@@ -290,12 +381,10 @@ pub(crate) mod tests {
 
     #[test]
     fn deeper_kinds_start_on_their_floor_and_grow_from_it() {
-        let brutes = Inhabitant {
-            blueprint: "GoblinBrute".into(),
-            count: 1,
+        let brutes = Encounter {
             per_floor: 1,
             from: 4,
-            phases: Vec::new(),
+            ..Encounter::of(&[("GoblinBrute", 1)], 1)
         };
         assert_eq!(brutes.on_floor(3), 0);
         assert_eq!(brutes.on_floor(4), 1);
@@ -308,7 +397,7 @@ pub(crate) mod tests {
         let blueprints = Blueprints::load(&data).unwrap();
         let caves = blueprints.dungeon("Caves").expect("the caves ship");
         assert_eq!(caves.name, "the caves");
-        assert!(!caves.creatures.is_empty());
+        assert!(!caves.encounters.is_empty());
         let castle = blueprints.dungeon("Castle").expect("the castle ships");
         assert!(matches!(castle.generator, Generator::Rooms(_)));
     }
@@ -316,7 +405,7 @@ pub(crate) mod tests {
     #[test]
     fn a_dungeon_naming_an_unknown_creature_fails_at_load() {
         let mut dungeon = test_dungeon();
-        dungeon.creatures[0].blueprint = "Dragon".into();
+        dungeon.encounters[0].members[0].blueprint = "Dragon".into();
         let loaded = crate::state::tests::test_blueprints()
             .with_dungeons(BTreeMap::from([("Lair".to_string(), dungeon)]));
         assert!(matches!(
@@ -344,6 +433,100 @@ pub(crate) mod tests {
         *state.world.get::<&mut Position>(player).unwrap() = Position { x, y };
         state.run(crate::command::Command::Descend(player));
         state
+    }
+
+    /// A new game on a dungeon of exactly `encounters`.
+    fn game_with(seed: u64, encounters: Vec<Encounter>) -> crate::state::GameState {
+        let dungeon = Dungeon {
+            encounters,
+            items: Vec::new(),
+            ..test_dungeon()
+        };
+        let blueprints = crate::state::tests::test_blueprints()
+            .with_dungeons(BTreeMap::from([("Test".to_string(), dungeon)]))
+            .unwrap();
+        crate::state::GameState::new(seed, blueprints).unwrap()
+    }
+
+    fn goblin_tiles(state: &crate::state::GameState) -> Vec<(i32, i32)> {
+        let mut found: Vec<_> = state
+            .world
+            .query::<(
+                &crate::entity::Name,
+                &crate::entity::Position,
+                &crate::entity::SpawnSeq,
+            )>()
+            .iter()
+            .filter(|(name, ..)| name.0 == "goblin")
+            .map(|(_, at, seq)| (*seq, (at.x, at.y)))
+            .collect();
+        found.sort();
+        found.into_iter().map(|(_, at)| at).collect()
+    }
+
+    #[test]
+    fn a_group_is_placed_the_same_for_the_same_seed_within_the_radius() {
+        let pack = || vec![Encounter::of(&[("Goblin", 3)], 2)];
+        for seed in 0..5 {
+            let a = goblin_tiles(&game_with(seed, pack()));
+            assert_eq!(a, goblin_tiles(&game_with(seed, pack())), "seed {seed}");
+            assert_eq!(a.len(), 6, "seed {seed}");
+            for group in a.chunks(3) {
+                for at in group {
+                    // Walking distance is never less than this.
+                    let apart = (at.0 - group[0].0).abs().max((at.1 - group[0].1).abs());
+                    assert!(
+                        apart <= crate::state::GROUP_RADIUS,
+                        "seed {seed}: {at:?} far from {:?}",
+                        group[0]
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn members_take_the_nearest_free_tiles_in_list_order() {
+        let map = crate::map::tests::room();
+        let found = gather(&map, (20, 10), |at| at != (21, 10), 4, 4);
+        assert_eq!(found[0], (20, 10), "the anchor leads");
+        let steps = |at: (i32, i32)| (at.0 - 20).abs().max((at.1 - 10).abs());
+        assert!(
+            found
+                .windows(2)
+                .all(|pair| steps(pair[0]) <= steps(pair[1]))
+        );
+        assert!(!found.contains(&(21, 10)), "an occupied tile is skipped");
+        assert_eq!(found.len(), 4);
+        assert_eq!(found, gather(&map, (20, 10), |at| at != (21, 10), 4, 4));
+    }
+
+    #[test]
+    fn a_group_too_big_for_its_room_drops_the_rest() {
+        let mut map = crate::map::tests::room();
+        for x in 0..map.width {
+            for y in 0..map.height {
+                map.set(x, y, Tile::Wall);
+            }
+        }
+        for x in 20..23 {
+            map.set(x, 10, Tile::Floor);
+        }
+        assert_eq!(gather(&map, (20, 10), |_| true, 9, 4).len(), 3);
+        // Nothing past the radius, either.
+        assert_eq!(gather(&map, (20, 10), |_| true, 9, 1).len(), 2);
+    }
+
+    #[test]
+    fn an_empty_group_fails_at_load() {
+        let mut dungeon = test_dungeon();
+        dungeon.encounters[0].members.clear();
+        let loaded = crate::state::tests::test_blueprints()
+            .with_dungeons(BTreeMap::from([("Lair".to_string(), dungeon)]));
+        assert!(matches!(
+            loaded,
+            Err(BlueprintError::BadDungeon { why, .. }) if why.contains("member")
+        ));
     }
 
     fn made(state: &crate::state::GameState) -> Vec<String> {

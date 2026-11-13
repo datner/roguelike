@@ -18,21 +18,23 @@
     // Fallen masonry in the halls: a step onto it costs double
     // (docs/plans/fights-2.md).
     rubble: 5,
-    creatures: [
-        (blueprint: "Goblin", count: 5, per_floor: 1),
+    // Groups (see Caves.ron): `members` front line first.
+    encounters: [
+        (members: [(blueprint: "Goblin", count: 2)], count: 2),
+        (members: [(blueprint: "Goblin")], count: 1, per_floor: 1),
         // One patrols each floor: resting in the open can be found.
-        (blueprint: "GoblinScout", count: 1),
+        (members: [(blueprint: "GoblinScout")], count: 1),
         // An archer on the walls: it keeps its distance (docs/plans/fights.md).
-        (blueprint: "GoblinArcher", count: 1),
+        (members: [(blueprint: "GoblinArcher")], count: 1),
         // A brute guards the halls: its swing is shown before it lands.
-        (blueprint: "GoblinBrute", count: 1),
-        (blueprint: "GoblinShaman", count: 1),
-        (blueprint: "GoblinShaman", count: 1, phases: ["Embers"]),
+        (members: [(blueprint: "GoblinBrute")], count: 1),
+        (members: [(blueprint: "GoblinShaman")], count: 1),
+        (members: [(blueprint: "GoblinShaman")], count: 1, phases: ["Embers"]),
         // Each phase's natives (docs/plans/phases.md).
-        (blueprint: "EmberImp", count: 1, phases: ["Embers"]),
-        (blueprint: "RimeWisp", count: 2, phases: ["Rime"]),
-        (blueprint: "StormHawk", count: 1, phases: ["Tempest"]),
-        (blueprint: "BogCrawler", count: 1, phases: ["Mire"]),
+        (members: [(blueprint: "EmberImp")], count: 1, phases: ["Embers"]),
+        (members: [(blueprint: "RimeWisp", count: 2)], count: 1, phases: ["Rime"]),
+        (members: [(blueprint: "StormHawk")], count: 1, phases: ["Tempest"]),
+        (members: [(blueprint: "BogCrawler")], count: 1, phases: ["Mire"]),
     ],
     items: [
         (count: 4, per_floor: 1),

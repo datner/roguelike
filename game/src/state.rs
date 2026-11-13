@@ -11,6 +11,7 @@ use crate::camera::camera;
 use crate::cell::{Cell, Rgb};
 use crate::combat;
 use crate::command::Command;
+use crate::dungeon::Encounter;
 use crate::entity::{Appearance, Energy, Item, Position, Quiver, SpawnSeq, Speed};
 use crate::event::EventRegistry;
 use crate::explore::ExploreItems;
@@ -24,6 +25,8 @@ use crate::time::{Tick, Timers};
 
 /// Closest a creature may start to the player, in steps.
 pub const CREATURE_MIN_DISTANCE: i32 = 12;
+/// How far from its anchor, in walking steps, a group's members may stand.
+pub const GROUP_RADIUS: i32 = 4;
 
 /// Arrows the player starts with in their quiver.
 pub const STARTING_ARROWS: usize = 12;
@@ -269,8 +272,12 @@ impl GameState {
         let Some(dungeon) = self.blueprints.dungeon(dungeon).cloned() else {
             return Ok(());
         };
-        for inhabitant in dungeon.creatures.iter().filter(|i| i.in_phase(&phase)) {
-            self.place(&inhabitant.blueprint, inhabitant.on_floor(floor), from)?;
+        for encounter in dungeon.encounters.iter().filter(|e| e.in_phase(&phase)) {
+            for _ in 0..encounter.on_floor(floor) {
+                if !self.place(encounter, from)? {
+                    break;
+                }
+            }
         }
         // After the creatures, so adding items leaves their placement alone;
         // named finds after the rest, likewise.
@@ -298,30 +305,34 @@ impl GameState {
         Ok(())
     }
 
-    /// Up to `count` of `blueprint`, each on a free tile at least
-    /// `CREATURE_MIN_DISTANCE` from `from`.
-    fn place(
-        &mut self,
-        blueprint: &str,
-        count: usize,
-        from: (i32, i32),
-    ) -> Result<(), BlueprintError> {
-        for _ in 0..count {
-            let occupied: Vec<(i32, i32)> = self
-                .world
-                .query::<&Position>()
-                .iter()
-                .map(|pos| (pos.x, pos.y))
-                .collect();
-            let Some((x, y)) = choose_spawn_position(
-                &self.map,
-                &occupied,
-                from,
-                CREATURE_MIN_DISTANCE,
-                &mut self.rngs.spawn,
-            ) else {
-                break;
-            };
+    /// One group of `encounter`: an anchor drawn on a free tile at least
+    /// `CREATURE_MIN_DISTANCE` from `from`, then its members on the free
+    /// tiles nearest the anchor, in the order listed (`dungeon::gather`).
+    /// Members that don't fit within `GROUP_RADIUS` are dropped. False when
+    /// the floor has no room for an anchor, so the caller stops.
+    fn place(&mut self, encounter: &Encounter, from: (i32, i32)) -> Result<bool, BlueprintError> {
+        let occupied = self.occupied();
+        let Some(anchor) = choose_spawn_position(
+            &self.map,
+            &occupied,
+            from,
+            CREATURE_MIN_DISTANCE,
+            &mut self.rngs.spawn,
+        ) else {
+            return Ok(false);
+        };
+        let lineup: Vec<&str> = encounter.lineup().collect();
+        let far_enough = |(x, y): (i32, i32)| {
+            (x - from.0).abs().max((y - from.1).abs()) >= CREATURE_MIN_DISTANCE
+        };
+        let tiles = crate::dungeon::gather(
+            &self.map,
+            anchor,
+            |at| far_enough(at) && !occupied.contains(&at),
+            lineup.len(),
+            GROUP_RADIUS,
+        );
+        for (blueprint, (x, y)) in lineup.into_iter().zip(tiles) {
             let creature = self.spawn(Spawn::blueprint(blueprint).at(x, y))?;
             // An archer's quiver comes with a few arrows, drawn after its
             // placement, so creatures placed before it stay put.
@@ -330,7 +341,15 @@ impl GameState {
                 self.stock_quivers_of(creature, arrows)?;
             }
         }
-        Ok(())
+        Ok(true)
+    }
+
+    fn occupied(&self) -> Vec<(i32, i32)> {
+        self.world
+            .query::<&Position>()
+            .iter()
+            .map(|pos| (pos.x, pos.y))
+            .collect()
     }
 
     /// `count` items, each picked from `pool`, away from `from`.
@@ -1000,7 +1019,7 @@ pub(crate) mod tests {
             let state = GameState::new(seed, test_blueprints()).unwrap();
             let player = player_position(&state);
             let goblins = goblins(&state);
-            let expected = crate::dungeon::tests::test_dungeon().creatures[0].count;
+            let expected = crate::dungeon::tests::test_dungeon().encounters[0].count;
             assert_eq!(goblins.len(), expected, "seed {seed}");
             for (at, gear) in &goblins {
                 assert_eq!(state.map.get(at.x, at.y), Some(&Tile::Floor));

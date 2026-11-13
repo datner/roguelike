@@ -84,7 +84,7 @@ pub use command::MAX_COMMANDS_PER_STEP;
 pub use craft::{MAX_SLOTS, RecipeView, SlotView, recipe, recipes};
 pub use discovery::{DiscoveryDef, Grant, IdeaView, Requirement, ideas, proficiencies};
 pub use dive::{Place, PlaceView, place_view};
-pub use dungeon::{Dungeon, Generator, Inhabitant, Scatter};
+pub use dungeon::{Dungeon, Encounter, Generator, Member, Scatter, Spot};
 pub use effect::DurationChange;
 pub use entity::{
     Ammo, AmmoKind, Appearance, Area, Armor, Bleeding, BlocksMovement, Body, BodyPart, DamageType,
