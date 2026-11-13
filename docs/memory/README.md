@@ -14,7 +14,7 @@ How to write one: the `knowledge-base` skill.
 - [[Use the project tools]] — start-of-task checklist: IDE, LSP, map --sigs, rg/Read, Edit
 - [[Use the LSP]] — LSP first for symbols; rg only for non-symbol text
 - [[Fix the need for batch edits]] — repeated multi-site edits mean the design is wrong
-- [[Commits and breaking changes]] — commit at slice ends without asking; breaking changes OK
+- [[Commits and breaking changes]] — commit at slice ends without asking; land by rebase, never a merge commit; breaking changes OK
 - [[Plan the whole task]] — a requested plan covers every slice
 - [[Agent tooling is mine to decide]] — implement agent-facing tooling without asking
 - [[One concern per part]] — language/display data get their own component

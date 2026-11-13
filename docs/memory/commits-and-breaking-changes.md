@@ -12,6 +12,7 @@ permalink: roguelike/memory/commits-and-breaking-changes
 - [rule] A non-building commit is allowed when making it build would need a very large commit or tangled isolation; otherwise keep commits building.
 - [rule] Python only for one-off scripts with no simpler tool; prefer Edit (Python edits are error-prone and skip the formatter hook).
 - [rule] When sure of a planned direction, keep going rather than stopping to ask.
+- [rule] Land a branch on `main` by rebasing it onto `main` and fast-forwarding; never a merge commit. The user, 2026-11-13: "The repo is using rebase commits."
 - [why] The user said so on 2026-10-22 in the gui-cycle postmortem, overriding the global "never commit unless asked" rule for this project.
 - [apply] Finish a slice → `scripts/check.sh` → commit (conventional, crate-scoped).
 
