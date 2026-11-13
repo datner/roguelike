@@ -82,7 +82,8 @@ It has no fixed shape, only a habit: each section opens with a line saying what 
 
 Built so far (`docs/plans/fights.md`, `fights-2.md`): the outnumbered rule, memory and morale,
 roamers, doors, chasms, tall grass, sprinting, the brute's telegraph, the archer (the skirmisher), the
-rat swarm, the warning before stepping into a telegraphed tile, rubble and deep water. Still to come:
+rat swarm, the warning before stepping into a telegraphed tile, rubble and deep water, and
+encounters and sleep (`docs/plans/encounters.md`). Still to come:
 darkness as a trade, and a smarter floor bot for the bench's answer builds.
 
 Everything else stands on dives being fun in themselves. A fight is a decision when the obvious move
@@ -107,6 +108,15 @@ own, paid for in HP.
   else), and it burns. Hiding is not stealth: it is only being out of sight, and a foe that loses
   sight of you goes to where it last saw you. That is a lure: show yourself, step into the grass, and
   meet it on your tile. **Darkness** makes a light a trade: you see, and you are seen.
+- **Creatures come in groups, and some are asleep.** A dungeon lists encounters, not single creatures:
+  a goblin pack, a war party (a brute before its goblins), an archer post at a chasm edge, a shaman's
+  circle in the grass, a rat den in a dead end, a loner. Each stands round an anchor drawn from
+  ground it suits, the front line first and the archer or shaman behind. A group can start asleep:
+  goblins, rats and brutes can be caught sleeping (wisps, hawks and imps never rest). A sleeper does
+  nothing until something wakes it: it hears you within a few tiles (twice as far while you sprint),
+  a blow or shove lands on it, or a fellow raises the alarm. A blow at a sleeper hits more often,
+  and what the blow woke starts off balance, so the ambush is an opening, not a rule. Auto-explore
+  goes round sleepers, keeping out of their hearing, and looking at one marks what it hears.
 - **Outnumbered is one rule.** Each foe adjacent beyond the first makes you easier to hit, so corridors
   and corners stop being neutral. There is no facing, so no flanking: being surrounded is the
   positional rule, and being off balance is the opening.

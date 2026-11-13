@@ -2,8 +2,8 @@
 permalink: roguelike/plans/encounters
 title: encounters
 type: note
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 
 # Plan: encounters — groups placed on purpose, some of them asleep
@@ -138,7 +138,7 @@ in `docs/MAP.md` is settled by rerunning `scripts/map.sh`.
   (`add-ui`); `scripts/shots.sh --check`, `--update` with a new shot of a sleeping group.
 - Flow test through `front::Session`: explore passes a sleeping group and stops once one wakes.
 
-### 5. Asleep in content, and the vision — open
+### 5. Asleep in content, and the vision — done
 
 - `Encounter.asleep`: `populate` starts members that have `Sleeps` `Dozing`; a test of both.
 - Groups marked asleep in the caves and the castle; `Sleeps` on goblins, rats and brutes.

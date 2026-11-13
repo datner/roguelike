@@ -354,6 +354,10 @@ impl GameState {
         );
         for (blueprint, (x, y)) in lineup.into_iter().zip(tiles) {
             let creature = self.spawn(Spawn::blueprint(blueprint).at(x, y))?;
+            if encounter.asleep && self.world.satisfies::<&crate::entity::Sleeps>(creature) {
+                // Entity just spawned, so the insert cannot miss.
+                let _ = self.world.insert_one(creature, crate::entity::Dozing);
+            }
             // An archer's quiver comes with a few arrows, drawn after its
             // placement, so creatures placed before it stay put.
             if !self.quivers_of(creature).is_empty() {
@@ -794,6 +798,10 @@ pub(crate) mod tests {
                             ComponentDef::Melee(Melee { min: 1, max: 3 }),
                             ComponentDef::Speed(Speed(100)),
                             ComponentDef::Hostile,
+                            ComponentDef::Sleeps(crate::entity::Sleeps {
+                                hears: 4,
+                                hit_bp: 2_000,
+                            }),
                         ],
                         &["LeatherArmor"],
                     ),

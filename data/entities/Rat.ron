@@ -11,6 +11,7 @@
         Speed(150),
         Hostile,
         Morale(flee_below: 50),
+        Sleeps(hears: 3, hit_bp: 2000),
         Yields([(blueprint: "RatHide", chance_bp: 4000)]),
     ],
 )

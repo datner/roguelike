@@ -138,7 +138,8 @@ This is a Cargo workspace with four crates:
     last until their binding runs out or their owner dies.
   - Auto-explore: `explore_step` walks the player, one turn at a time,
     to the nearest unfound item they know of, then to unexplored ground,
-    then to the exit, stopping as soon as a hostile is in view.
+    then to the exit, stopping as soon as an awake hostile is in view;
+    paths keep out of a sleeper's hearing (`sleep.rs`).
   - `Blueprints`, loaded from `data/entities/*.ron` (one blueprint per
     file, named by file stem) via serde + RON. Blueprints list
     components, can `inherits` from a parent (resolved at load time), and
@@ -218,7 +219,8 @@ In game:
 - `g` or `,`: pick up everything on your tile (one turn; nothing there costs
   nothing).
 - `x`: auto-explore: find every item, explore the floor, then walk to the
-  stairs down. Stops when a hostile comes into view; any key interrupts it.
+  stairs down. Stops when an awake hostile comes into view; any key
+  interrupts it. It goes round sleepers, out of their hearing.
 - `>`: take the stairs down: from camp, into the dungeon that entrance leads
   to; on a floor, to the next one. You bring what you hold and your
   summons; the floor you leave is gone.

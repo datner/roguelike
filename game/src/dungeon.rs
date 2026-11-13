@@ -157,6 +157,10 @@ pub struct Encounter {
     /// The ground the group stands on.
     #[serde(default)]
     pub at: Spot,
+    /// Whether its members start asleep: those whose kind `Sleeps` begin
+    /// `Dozing`, the rest stand about awake.
+    #[serde(default)]
+    pub asleep: bool,
 }
 
 /// `count` creatures of `blueprint` in a group.
@@ -257,6 +261,7 @@ impl Encounter {
             from: 1,
             phases: Vec::new(),
             at: Spot::Open,
+            asleep: false,
         }
     }
 
@@ -649,6 +654,26 @@ pub(crate) mod tests {
         let goblins = goblin_tiles(&state);
         assert_eq!(goblins.len(), 5);
         assert!(goblins.iter().all(|at| beside.contains(at)));
+    }
+
+    #[test]
+    fn an_asleep_group_starts_its_sleepers_dozing_and_an_awake_one_does_not() {
+        use crate::entity::{Dozing, Name};
+        for asleep in [true, false] {
+            let pack = Encounter {
+                asleep,
+                ..Encounter::of(&[("Goblin", 2)], 2)
+            };
+            let state = game_with(3, vec![pack]);
+            let mut goblins = 0;
+            for (entity, name) in state.world.query::<(hecs::Entity, &Name)>().iter() {
+                if name.0 == "goblin" {
+                    goblins += 1;
+                    assert_eq!(state.world.satisfies::<&Dozing>(entity), asleep);
+                }
+            }
+            assert_eq!(goblins, 4);
+        }
     }
 
     #[test]

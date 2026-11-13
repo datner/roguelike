@@ -29,11 +29,12 @@
     // Groups, placed in this order (docs/plans/encounters.md): `members` front
     // line first, so what is listed last stands behind. `at` is the ground the
     // group stands on (Open when absent; falls back to it when the floor has
-    // none: Grass, Door, Edge, Den). `count` groups on the first floor they
+    // none: Grass, Door, Edge, Den). `asleep` starts its members that can sleep
+    // (`Sleeps`) asleep. `count` groups on the first floor they
     // live on, `per_floor` more below.
     encounters: [
         // A goblin pack, and the stragglers who join it deeper.
-        (members: [(blueprint: "Goblin", count: 2)], count: 2),
+        (members: [(blueprint: "Goblin", count: 2)], count: 2, asleep: true),
         (members: [(blueprint: "Goblin")], count: 1, per_floor: 1, from: 3),
         // One patrols each floor: resting in the open can be found.
         (members: [(blueprint: "GoblinScout")], count: 1),
@@ -41,13 +42,13 @@
         // archer stands behind its goblins.
         (members: [(blueprint: "Goblin"), (blueprint: "GoblinArcher")], count: 1, from: 2, at: Edge),
         // A rat pack: fast and many, for a corridor or an area to answer.
-        (members: [(blueprint: "Rat", count: 3)], count: 1, per_floor: 1, at: Den),
+        (members: [(blueprint: "Rat", count: 3)], count: 1, per_floor: 1, at: Den, asleep: true),
         // Deeper is newer: below the first landing, kinds the shallows lack.
         // The Embers have them from the top (below).
-        (members: [(blueprint: "GoblinBrute"), (blueprint: "Goblin")], count: 1, from: 4, phases: ["Stillness", "Rime", "Tempest", "Mire"]),
+        (members: [(blueprint: "GoblinBrute"), (blueprint: "Goblin")], count: 1, from: 4, phases: ["Stillness", "Rime", "Tempest", "Mire"], asleep: true),
         (members: [(blueprint: "Goblin"), (blueprint: "GoblinShaman")], count: 1, from: 5, phases: ["Stillness", "Rime", "Tempest", "Mire"], at: Grass),
         // In the Embers a war party prowls the caves, and shamans stand alone.
-        (members: [(blueprint: "GoblinBrute"), (blueprint: "Goblin")], count: 1, phases: ["Embers"]),
+        (members: [(blueprint: "GoblinBrute"), (blueprint: "Goblin")], count: 1, phases: ["Embers"], asleep: true),
         (members: [(blueprint: "GoblinShaman")], count: 2, phases: ["Embers"]),
         // Each phase's natives (docs/plans/phases.md): they shrug off its
         // element and deal it.

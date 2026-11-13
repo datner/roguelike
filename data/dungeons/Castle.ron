@@ -20,14 +20,14 @@
     rubble: 5,
     // Groups (see Caves.ron): `members` front line first.
     encounters: [
-        (members: [(blueprint: "Goblin", count: 2)], count: 2, at: Door),
+        (members: [(blueprint: "Goblin", count: 2)], count: 2, at: Door, asleep: true),
         (members: [(blueprint: "Goblin")], count: 1, per_floor: 1),
         // One patrols each floor: resting in the open can be found.
         (members: [(blueprint: "GoblinScout")], count: 1),
         // An archer on the walls: it keeps its distance (docs/plans/fights.md).
         (members: [(blueprint: "GoblinArcher")], count: 1),
         // A brute guards the halls: its swing is shown before it lands.
-        (members: [(blueprint: "GoblinBrute")], count: 1, at: Door),
+        (members: [(blueprint: "GoblinBrute")], count: 1, at: Door, asleep: true),
         (members: [(blueprint: "GoblinShaman")], count: 1),
         (members: [(blueprint: "GoblinShaman")], count: 1, phases: ["Embers"]),
         // Each phase's natives (docs/plans/phases.md).
