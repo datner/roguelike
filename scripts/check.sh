@@ -6,17 +6,17 @@
 # Usage: scripts/check.sh [STEP|GROUP]...   (none: every step)
 #   groups: docs (the doc checks, no cargo), lint (docs + fmt, boundary, test-data, clippy),
 #           tests (test, nudge)
-#   steps:  fmt map plan-status decisions boundary connections plans skills clippy test-data
-#           test nudge
+#   steps:  fmt map plan-status decisions boundary connections plans links skills clippy
+#           test-data test nudge
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 MAX_LINES=${CHECK_MAX_LINES:-120}
 
-STEPS=(fmt map plan-status decisions boundary connections plans skills clippy test-data test nudge)
+STEPS=(fmt map plan-status decisions boundary connections plans links skills clippy test-data test nudge)
 declare -A STEP_GROUPS=(
-  [docs]="map plan-status decisions connections plans skills"
-  [lint]="fmt map plan-status decisions boundary connections plans skills clippy test-data"
+  [docs]="map plan-status decisions connections plans links skills"
+  [lint]="fmt map plan-status decisions boundary connections plans links skills clippy test-data"
   [tests]="test nudge"
 )
 declare -A selected=()
@@ -140,6 +140,8 @@ run boundary boundary
 run connections bash -c 'scripts/connections.sh --test && scripts/connections.sh'
 # docs/plans/README.md (Format): plans stay readable a part at a time.
 run plans    bash -c 'scripts/plans.sh --lint --test && scripts/plans.sh --lint'
+# docs/ is a basic-memory project: a link to a missing note would create an empty one.
+run links    scripts/links.sh
 # Skills are followed blindly, so a renamed file or function must not leave one pointing at nothing.
 run skills   scripts/skills.sh
 # Tests reach the shipped data only through `testkit::data()`, which the nudge can redirect

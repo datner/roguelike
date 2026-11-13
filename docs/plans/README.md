@@ -1,6 +1,6 @@
 ---
 permalink: roguelike/plans/readme
-title: README
+title: Plans
 type: note
 ---
 
@@ -35,9 +35,17 @@ Read first: <docs, ADRs and code a builder needs, optional>.
 ### <n>. <title> — open        (`— done` once committed; `— done (ADR 0022)` may name what it added)
 ## Out of scope
 ## Connections                  (or an `Exempt:` line, see the rule)
+## Relations                    (last; links for basic-memory, below)
 ```
 
-Other `##` sections (follow-ups, as built, open questions) go after these; `###` is only for slices.
+Other `##` sections (follow-ups, as built, open questions) go after these and before `## Relations`;
+`###` is only for slices.
+
+`## Relations` is what `bm_context` walks (both ways), one `- <relation> [[title]]` a line:
+`part_of [[Plans]]`; `builds_on` each doc, plan and ADR in `Read first:`; `relates_to` each other plan
+or ADR the plan names. A target is a note's `title` (a plan's is its file name, an ADR's its file name
+without `.md`, the vision's `vision`); `scripts/links.sh`, run by `scripts/check.sh`, rejects a link
+to a note that doesn't exist. `## Connections` names systems, not notes, and stays as it is.
 `scripts/plans.sh --lint`, run by `scripts/check.sh`, checks the title, `Summary:`, `## Goal`,
 `## Slices` and every slice heading.
 

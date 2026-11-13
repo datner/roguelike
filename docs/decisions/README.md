@@ -1,6 +1,6 @@
 ---
 permalink: roguelike/decisions/readme
-title: README
+title: Decisions
 type: note
 ---
 
@@ -65,4 +65,14 @@ What we're doing.
 
 ## Consequences
 What this makes easier, what it makes harder, what we'd revisit and when.
+
+## Relations
+- part_of [[Decisions]]
+- supersedes [[NNNN-kebab-title]]      (mirrors the frontmatter)
+- builds_on [[NNNN-kebab-title]]       (each ADR it says it builds on or depends on)
+- relates_to [[plan or ADR]]           (each other ADR or plan it names)
 ```
+
+`## Relations` is for basic-memory: `bm_context` walks these links, both ways. Every target is a
+note's `title` (an ADR's is its file name without `.md`); `scripts/links.sh`, run by
+`scripts/check.sh`, rejects a link to a note that doesn't exist.
