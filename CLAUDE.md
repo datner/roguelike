@@ -96,6 +96,13 @@ frontmatter block (title, type, permalink); keep it, and keep `MAP.md`'s in
   a correction or confirmed approach there with `bm_write`, in the README's
   format, and add it to the list; Claude Code's own auto-memory is off for
   this project.
+- Search: `mode: "text"` for an exact identifier (`HashMap`, a command
+  name), the default hybrid for a concept. Hybrid ranks a superseded ADR
+  as high as its successor, so check an ADR's `Status:` line. `lines` with
+  hybrid mode shows the frontmatter instead of the hit; use `compact` and
+  then `bm_read` with `section`.
+- `max_tokens` cuts at paragraph ends, so on a list (MAP.md) it returns
+  nothing; read a list by `section` or by line range.
 - Link new docs (plans, ADRs, memory notes) to what they build on with
   `[[title]]` relations, so `bm_context` can walk them.
 
