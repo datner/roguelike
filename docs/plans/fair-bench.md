@@ -3,7 +3,7 @@ permalink: roguelike/plans/fair-bench
 title: fair-bench
 type: note
 status: open
-open_slices: 2
+open_slices: 1
 ---
 # Plan: fair-bench — the bench measures trades, not only damage
 
@@ -140,7 +140,7 @@ the slice is marked done and committed.
 Done when: the table is in `bench/report.md`, the tests pass, `scripts/check.sh` is green, the
 slice is marked done and committed.
 
-### 5. The careful bot — open
+### 5. The careful bot — done
 
 - Add `tactics: Vec<Tactic>` (default empty) to `Build` and `Tactic::Chokepoint` in
   `game/src/balance.rs`.

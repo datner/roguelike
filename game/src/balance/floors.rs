@@ -8,14 +8,14 @@ use std::collections::BTreeMap;
 use hecs::Entity;
 use serde::{Deserialize, Serialize};
 
-use super::{Act, Build, command, dress, health, position};
+use super::{Act, Build, Tactic, command, dress, health, position};
 use crate::blueprint::Blueprints;
 use crate::command::Command;
 use crate::dive::Place;
 use crate::entity::{Dead, Name, Position, Skills};
 use crate::explore::{ExploreItems, explore_step, explore_step_past, travel_step};
 use crate::fx::{self, Fx};
-use crate::input::PlayerAction;
+use crate::input::{Dir, PlayerAction};
 use crate::map::Tile;
 use crate::rest::{rest_refusal, rest_step};
 use crate::state::GameState;
@@ -207,7 +207,8 @@ fn floor(state: &mut GameState, build: &Build) -> (FloorRun, Option<End>) {
             (exploring, resting) = (false, false);
             run.keypresses += 1;
             *fight.get_or_insert(0) += 1;
-            if !act(state, build, target) {
+            let retreated = retreat(state, build);
+            if !retreated && !act(state, build, target) {
                 time::submit(state, Command::Wait(player));
             }
             let engaged = fx::take_fx(state).iter().any(|effect| {
@@ -328,6 +329,99 @@ fn materials(state: &GameState) -> u32 {
     u32::try_from(count).unwrap_or(u32::MAX)
 }
 
+/// Hostiles this close make a group worth backing into a corridor for.
+const GROUP_RANGE: i32 = 4;
+/// Moves the careful bot will spend reaching a chokepoint.
+const CHOKE_MOVES: i32 = 6;
+
+/// Walkable neighbours of a tile, 8-way, whoever stands on them: how many
+/// foes could ever stand beside it.
+fn open_neighbours(state: &GameState, at: (i32, i32)) -> usize {
+    Dir::ALL
+        .into_iter()
+        .filter(|dir| {
+            let (dx, dy) = dir.delta();
+            Tile::is_way(state.map.get(at.0 + dx, at.1 + dy))
+        })
+        .count()
+}
+
+/// The careful bot's step back to a chokepoint, if the build has the tactic and
+/// the moment calls for it.
+fn retreat(state: &mut GameState, build: &Build) -> bool {
+    build.tactics.contains(&Tactic::Chokepoint) && to_chokepoint(state)
+}
+
+/// `Tactic::Chokepoint`: with two or more threatening hostiles within
+/// `GROUP_RANGE` and a stand where they could surround it (more than two open
+/// neighbours), takes one step toward the nearest tile within `CHOKE_MOVES`
+/// moves with at most two open neighbours, by a path that never passes next
+/// to a hostile. Whether it moved; `false` means fight as the naive bot.
+fn to_chokepoint(state: &mut GameState) -> bool {
+    let player = state.player;
+    let Some(from) = position(state, player) else {
+        return false;
+    };
+    let here = Position {
+        x: from.0,
+        y: from.1,
+    };
+    let mut hostiles: Vec<(i32, i32)> = Vec::new();
+    {
+        let mut query = state
+            .world
+            .query::<(Entity, &Position)>()
+            .without::<&Dead>();
+        for (entity, pos) in query.iter() {
+            if state.visible.get(pos.x, pos.y) == Some(&true)
+                && crate::ranged::distance(from, (pos.x, pos.y)) <= GROUP_RANGE
+                && crate::side::enemies(&state.world, player, entity)
+                && crate::ai::threatens(state, entity, here)
+            {
+                hostiles.push((pos.x, pos.y));
+            }
+        }
+    }
+    if hostiles.len() < 2 || open_neighbours(state, from) <= 2 {
+        return false;
+    }
+    let next_to_hostile = |at: (i32, i32)| {
+        hostiles
+            .iter()
+            .any(|&foe| crate::ranged::distance(at, foe) <= 1)
+    };
+    // Breadth-first over steps, remembering the first step of each path.
+    let mut seen = vec![from];
+    let mut frontier: Vec<((i32, i32), Dir)> = Vec::new();
+    let mut layer: Vec<((i32, i32), Option<Dir>)> = vec![(from, None)];
+    for _ in 0..CHOKE_MOVES {
+        frontier.clear();
+        for &(at, first) in &layer {
+            for dir in Dir::ALL {
+                let (dx, dy) = dir.delta();
+                let to = (at.0 + dx, at.1 + dy);
+                if seen.contains(&to)
+                    || next_to_hostile(to)
+                    || !crate::ai::passable(state, Position { x: to.0, y: to.1 })
+                {
+                    continue;
+                }
+                seen.push(to);
+                let first = first.unwrap_or(dir);
+                if open_neighbours(state, to) <= 2 {
+                    return time::submit(state, Command::TryMove(player, first));
+                }
+                frontier.push((to, first));
+            }
+        }
+        layer = frontier
+            .iter()
+            .map(|&(at, first)| (at, Some(first)))
+            .collect();
+    }
+    false
+}
+
 /// The first entry of the policy the game takes, at `target`.
 fn act(state: &mut GameState, build: &Build, target: Entity) -> bool {
     build.policy.iter().any(|act: &Act| {
@@ -445,6 +539,7 @@ mod tests {
             style: None,
             policy: vec![Act::Bump],
             crafts: Vec::new(),
+            tactics: Vec::new(),
         }
     }
 
@@ -478,6 +573,68 @@ mod tests {
         for enemy in enemies {
             crate::command::despawn_with_holdings(state, enemy);
         }
+    }
+
+    /// A walled room (x 1..=8, y 1..=8) with a corridor leaving it east along y = 4,
+    /// the player at (6, 4) and goblins at the given places.
+    fn room_and_corridor(foes: &[(i32, i32)]) -> GameState {
+        let build = bumper();
+        let mut state = on_the_first_floor(&build, 1);
+        despawn_enemies(&mut state);
+        for y in 0..state.map.height {
+            for x in 0..state.map.width {
+                state.map.set(x, y, Tile::Wall);
+            }
+        }
+        for y in 1..=8 {
+            for x in 1..=8 {
+                state.map.set(x, y, Tile::Floor);
+            }
+        }
+        for x in 9..=14 {
+            state.map.set(x, 4, Tile::Floor);
+        }
+        let player = state.player;
+        *state.world.get::<&mut Position>(player).unwrap() = Position { x: 6, y: 4 };
+        for &(x, y) in foes {
+            state
+                .spawn(crate::spawn::Spawn::blueprint("Goblin").at(x, y))
+                .unwrap();
+        }
+        crate::fov::update(&mut state);
+        state
+    }
+
+    fn careful() -> Build {
+        Build {
+            tactics: vec![Tactic::Chokepoint],
+            ..bumper()
+        }
+    }
+
+    #[test]
+    fn a_careful_bot_backs_into_the_corridor_from_a_group() {
+        let mut state = room_and_corridor(&[(3, 2), (3, 6)]);
+        let build = careful();
+        for _ in 0..4 {
+            assert!(retreat(&mut state, &build));
+        }
+        assert_eq!(position(&state, state.player), Some((10, 4)));
+        assert!(!retreat(&mut state, &build), "it holds the corridor");
+    }
+
+    #[test]
+    fn a_naive_bot_stays_where_it_is() {
+        let mut state = room_and_corridor(&[(3, 2), (3, 6)]);
+        assert!(!retreat(&mut state, &bumper()));
+        assert_eq!(position(&state, state.player), Some((6, 4)));
+    }
+
+    #[test]
+    fn a_careful_bot_does_not_retreat_from_one_foe() {
+        let mut state = room_and_corridor(&[(3, 2)]);
+        assert!(!retreat(&mut state, &careful()));
+        assert_eq!(position(&state, state.player), Some((6, 4)));
     }
 
     #[test]

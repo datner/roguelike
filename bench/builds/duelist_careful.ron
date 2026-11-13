@@ -1,0 +1,9 @@
+// The duelist who backs into a corridor against a group.
+(
+    name: "duelist (careful)",
+    note: "a new duelist that fights groups from a corridor or doorway",
+    extends: "duelist",
+    origin: "Duelist",
+    policy: [Bump],
+    tactics: [Chokepoint],
+)

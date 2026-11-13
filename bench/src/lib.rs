@@ -617,6 +617,7 @@ mod tests {
             style: None,
             policy: vec![game::balance::Act::Bump],
             crafts: vec![],
+            tactics: Vec::new(),
         }
     }
 

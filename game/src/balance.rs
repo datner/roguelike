@@ -73,6 +73,18 @@ pub struct Build {
     /// materials are there (docs/plans/crafting.md); none by default.
     #[serde(default)]
     pub crafts: Vec<String>,
+    /// How the floor bot plays beyond the policy (docs/plans/fair-bench.md);
+    /// none by default, the naive player.
+    #[serde(default)]
+    pub tactics: Vec<Tactic>,
+}
+
+/// A habit of the careful floor bot, beside its policy.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Tactic {
+    /// Against a group, back to the nearest corridor or doorway and fight
+    /// there, where the outnumbered rule can add at most one foe.
+    Chokepoint,
 }
 
 /// One entry of a build's policy, tried every turn in order. One the game
@@ -798,6 +810,7 @@ mod tests {
             style: None,
             policy: vec![Act::Bump],
             crafts: Vec::new(),
+            tactics: Vec::new(),
         }
     }
 

@@ -427,7 +427,7 @@ fn chebyshev(a: Position, b: Position) -> i32 {
 }
 
 /// Open ground with nothing blocking or fightable on it.
-fn passable(state: &GameState, at: Position) -> bool {
+pub(crate) fn passable(state: &GameState, at: Position) -> bool {
     if !Tile::is_way(state.map.get(at.x, at.y)) {
         return false;
     }

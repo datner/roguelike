@@ -1,0 +1,9 @@
+// The wanderer who backs into a corridor against a group.
+(
+    name: "wanderer (careful)",
+    note: "a new wanderer that fights groups from a corridor or doorway",
+    extends: "wanderer",
+    origin: "Wanderer",
+    policy: [Fire, Bump],
+    tactics: [Chokepoint],
+)

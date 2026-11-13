@@ -6,7 +6,8 @@
         // Each origin as it starts, bumping, shooting or casting with what it
         // has: the naive player of the vision's Fights.
         (
-            builds: ["pit fighter", "duelist", "hedge mage", "wanderer", "fletcher"],
+            builds: ["pit fighter", "duelist", "hedge mage", "wanderer", "fletcher",
+                "pit fighter (careful)", "duelist (careful)", "wanderer (careful)"],
             dives: [
                 (name: "Caves", dungeon: "Caves"),
                 (name: "Caves in the Embers", dungeon: "Caves", phase: "Embers"),

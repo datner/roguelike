@@ -1,0 +1,9 @@
+// The pit fighter who backs into a corridor against a group.
+(
+    name: "pit fighter (careful)",
+    note: "a new pit fighter that fights groups from a corridor or doorway",
+    extends: "pit fighter",
+    origin: "PitFighter",
+    policy: [Perform("Headbutt"), Perform("Trip"), Bump],
+    tactics: [Chokepoint],
+)
