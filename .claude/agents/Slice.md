@@ -1,5 +1,5 @@
 ---
-name: slice
+name: Slice
 description: Executes one slice of a plan in docs/plans/, end to end (code, tests, check.sh, plan marked done, commit). Give it the plan name and the slice. Use for planned, already-designed work; design questions stay with the main session.
 model: sonnet
 ---

@@ -43,7 +43,7 @@ Other `##` sections (follow-ups, as built, open questions) go after these and be
 
 ### A slice
 
-A slice is a procedure the `slice` agent follows cold, so it is written as one:
+A slice is a procedure the `Slice` agent follows cold, so it is written as one:
 
 ```markdown
 ### 3. Sleep — open

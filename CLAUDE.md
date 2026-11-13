@@ -77,9 +77,9 @@ below; save a correction or confirmed approach there (auto-memory is off).
 The global session rules apply; here the plans in `docs/plans/` carry state.
 
 - A job is a design discussion that ends in a plan, or one slice of one.
-- Slices go to the `slice` agent, not `Execute`. If it fails `check.sh` twice
+- Slices go to the `Slice` agent, not `Execute`. If it fails `check.sh` twice
   on a slice, do that slice yourself.
-- A slice agent's brief is the plan name and slice, plus what the plan can't
+- A `Slice` brief is the plan name and slice, plus what the plan can't
   know: earlier slices that departed from it, what was tried, the worktree
   path. Briefs, plans and reports follow the global "Writing for agents";
   slices follow `docs/plans/README.md` (A slice).
