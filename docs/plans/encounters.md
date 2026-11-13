@@ -162,9 +162,30 @@ in `docs/MAP.md` is settled by rerunning `scripts/map.sh`.
   ends) in `dungeon.rs`'s candidate functions
 - phases: `Encounter.phases` filtered by `phase::current` in `populate`
 - ai: a dozer wakes through `ai::perceives` within `Sleeps.hears`, and on a first `Notice` near it
- 
 
 **Read by**
 - ai: `notice`, `route` and `decide` leave a `Dozing` actor be
 - combat: the `AttackOdds` handler for `Dozing` adds `Sleeps.hit_bp`; waking by harm applies
   `OffBalance`
+
+## Bench, as built
+
+What moved in `bench/report.md` (Caves, 20 seeds; the owner tunes):
+
+- Groups (slices 1–2) are the big shift: fights several foes at once, so fight length in the caves
+  rose to ~10–13 (target 3–8) and runs reaching floor 3 fell (duelist 10%, target 60–90%). Goblin
+  totals stayed at the old counts to floor 3 (+1 from floor 4, +2 from 5), so the count is not why.
+- Sleep (slice 5) shortens floor-1 fights (pit fighter 8.3 → 5.0, sabre and tri-sword ~5.5 → ~3.7)
+  since sleepers are hit at better odds, and leaves the all-floor lengths where they were; hedge
+  mage's 2.7 → 3.3 is now in range. Deaths moved by ±1 of 20; wanderer's runs reaching floor 3 fell
+  to 40%, newly off target.
+- `Sleeps` numbers (goblins hear 4, rats 3, `hit_bp` 2000) are first picks, not tuned.
+
+## Relations
+- part_of [[Plans]]
+- builds_on [[vision]]
+- builds_on [[fights]]
+- builds_on [[0002-command-queue]]
+- builds_on [[0005-rng-streams]]
+- builds_on [[0007-fov-and-ai-sight]]
+- builds_on [[0015-sides-and-summons]]

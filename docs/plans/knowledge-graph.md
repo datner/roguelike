@@ -2,8 +2,8 @@
 permalink: roguelike/plans/knowledge-graph
 title: knowledge-graph
 type: note
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 # Plan: knowledge-graph — the docs linked for basic-memory
 
@@ -56,7 +56,7 @@ mechanically from the references it already makes, so the graph can be walked wi
 - `docs/plans/`: agent-tooling, balance, bench-cli, bow-dancing, calibration, cleanup,
   content-free-tests, crafting, depth, dives, fights.
 
-### 5. Plans, fights-2 to techniques, then the rest — open
+### 5. Plans, fights-2 to techniques, then the rest — done
 
 - `docs/plans/`: fights-2, floor-bot, gui, interconnection, legacy, legibility, origins, phases,
   rest, skills, spells, sturdiness, techniques, knowledge-graph.

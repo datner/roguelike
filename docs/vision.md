@@ -559,3 +559,16 @@ map full screen and panels as overlays. The Android SDK and NDK would come from 
 - Whether settlers can leave or turn against you when camp opinion sours.
 - Which deeds carry moral weight first (killing the unthreatening, breaking a truce, robbing a grave).
 - What endings are, concretely, and what the first, simple one is.
+
+## Relations
+- relates_to [[Plans]]
+- relates_to [[Decisions]]
+- relates_to [[fights]]
+- relates_to [[fights-2]]
+- relates_to [[encounters]]
+- relates_to [[crafting]]
+- relates_to [[0004-data-driven-blueprints]]
+- relates_to [[0007-fov-and-ai-sight]]
+- relates_to [[0013-ranged-attacks]]
+- relates_to [[0015-sides-and-summons]]
+- relates_to [[0016-terrain-elements-and-runes]]
