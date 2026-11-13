@@ -95,6 +95,11 @@ decision of a fight is made before the first blow.
 
 Each slice ends with `scripts/check.sh` green and a commit, and is marked done here first.
 
+Two tracks can run at once, each in its own worktree: placement (1 → 2) and sleep (3 → 4). Sleep
+never reads `Encounter`: its tests make dozers with `testkit`, and no content sleeps until slice 5,
+so its slices leave the bench report alone. Slice 5 joins them, after both are merged; a conflict
+in `docs/MAP.md` is settled by rerunning `scripts/map.sh`.
+
 ### 1. Encounters in data — open
 
 - `Encounter`, `Member`, `Spot` (only `Open` for now) in `dungeon.rs`, replacing `Inhabitant`;
@@ -116,7 +121,7 @@ Each slice ends with `scripts/check.sh` green and a commit, and is marked done h
 
 ### 3. Sleep — open
 
-- `Sleeps` (blueprint part), `Dozing` (saved marker), `Encounter.asleep`; `SAVE_VERSION`.
+- `Sleeps` (blueprint part), `Dozing` (saved marker); `SAVE_VERSION`.
 - `Command::Wake`: perceived within `hears` (doubled for a sprinter), harmed (blow, damage, shove,
   effect; never from odds or previews), alarm from a first `Notice` within `ALARM_RADIUS`.
   `notice`/`route`/`decide` leave a dozer be.
@@ -135,6 +140,7 @@ Each slice ends with `scripts/check.sh` green and a commit, and is marked done h
 
 ### 5. Asleep in content, and the vision — open
 
+- `Encounter.asleep`: `populate` starts members that have `Sleeps` `Dozing`; a test of both.
 - Groups marked asleep in the caves and the castle; `Sleeps` on goblins, rats and brutes.
 - `cargo balance`; commit the report and note what moved (fight length, HP lost, deaths).
 - `docs/vision.md` Fights: encounters and sleep as built; README Controls/Structure if they changed.
