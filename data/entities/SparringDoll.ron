@@ -1,0 +1,13 @@
+// A doll that hits back (docs/plans/fair-bench.md): a goblin's knife, armor and
+// speed in a doll's health pool, so a scenario measures the trade per turn and
+// never ends early. A child blueprint can't drop the goblin's `Morale`, so it
+// is one that never breaks (flee below 0 percent).
+(
+    inherits: "Goblin",
+    components: [
+        Name("sparring doll"),
+        Appearance(glyph: '&', fg: (190, 110, 110), bg: (0, 0, 0)),
+        Health(current: 1000000, max: 1000000),
+        Morale(flee_below: 0),
+    ],
+)

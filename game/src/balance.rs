@@ -25,6 +25,9 @@ use crate::{ai, equipment, holding, skill, spell, style, technique, time};
 
 /// The arena: open floor, walled, with room for dolls on every side.
 const ARENA: (i32, i32) = (31, 15);
+/// What a doll's quiver holds: more than a window's shots, so an archer doll
+/// never runs dry and turns into a melee one halfway.
+const DOLL_ARROWS: usize = 150;
 /// Where the build stands; dolls are placed relative to it.
 const START: (i32, i32) = (10, 7);
 
@@ -189,6 +192,14 @@ impl Run {
         }
         self.dealt as f64 * 100.0 / self.ticks as f64
     }
+
+    /// The build's own health lost per 100 ticks: what the fight cost it.
+    pub fn taken_per_turn(&self) -> f64 {
+        if self.ticks == 0 {
+            return 0.0;
+        }
+        f64::from(self.health) * 100.0 / self.ticks as f64
+    }
 }
 
 /// `build` against `scenario` for `window` ticks on `seed`.
@@ -213,7 +224,9 @@ fn simulate(
     dress(&mut state, build)?;
     // The window measures one fixed build, not one that levels as it goes.
     let _ = state.world.remove_one::<Learner>(state.player);
+    let mine = ammo(&state);
     let dolls = place(&mut state, scenario)?;
+    deathless(&mut state, &dolls);
     state.run(Command::UpdateFov);
     fx::take_fx(&mut state);
 
@@ -221,7 +234,7 @@ fn simulate(
     let end = start.after(window);
     let mut run = Run::default();
     let player = state.player;
-    let arrows_at_start = arrows(&state).0;
+    let arrows_at_start = arrows(&state, &mine).0;
     let (mut mana_gauge, mut stamina_gauge, mut arrow_gauge) =
         (Gauge::default(), Gauge::default(), Gauge::default());
     while state.now < end && !state.game_over {
@@ -232,7 +245,7 @@ fn simulate(
         let mana = spell::pool(&state.world, player);
         let stamina = technique::stamina(&state, player);
         let health = health(&state, player);
-        let (held, _) = arrows(&state);
+        let (held, _) = arrows(&state, &mine);
         let mut took = false;
         for act in &build.policy {
             if let Some(command) = command(&state, act, target)
@@ -253,16 +266,38 @@ fn simulate(
         let pool = technique::stamina(&state, player);
         stamina_gauge.pool(stamina, pool, (acted, now), elapsed);
         run.health += health.saturating_sub(self::health(&state, player));
-        arrow_gauge.stock(held, arrows(&state).0, elapsed);
+        arrow_gauge.stock(held, arrows(&state, &mine).0, elapsed);
     }
     run.mana = mana_gauge.done();
     run.stamina = stamina_gauge.done();
     run.arrows = arrow_gauge.done();
     run.ticks = state.now.since(start);
     run.dealt = dolls.iter().map(|&doll| lost(&state, doll)).sum();
-    let (held, landed) = arrows(&state);
+    let (held, landed) = arrows(&state, &mine);
     run.arrows_broken = arrows_at_start.saturating_sub(held + landed);
     Ok((state, run))
+}
+
+/// Raises the build's health to its dolls', so a fight lasts the window and
+/// what the dolls' blows took from it reads as damage taken. Scenarios only:
+/// staying power (Toughness, Recovery, rest) is what dives measure, where death
+/// is real.
+fn deathless(state: &mut GameState, dolls: &[Entity]) {
+    let pool = dolls
+        .iter()
+        .filter_map(|&doll| {
+            state
+                .world
+                .get::<&Health>(doll)
+                .ok()
+                .map(|health| health.max)
+        })
+        .max();
+    if let Some(max) = pool {
+        let _ = state
+            .world
+            .insert_one(state.player, Health { current: max, max });
+    }
 }
 
 fn health(state: &GameState, creature: Entity) -> u32 {
@@ -272,12 +307,20 @@ fn health(state: &GameState, creature: Entity) -> u32 {
         .map_or(0, |health| u32::try_from(health.current).unwrap_or(0))
 }
 
-/// Arrows held (nocked or in a quiver: no position) and lying on the floor.
-fn arrows(state: &GameState) -> (u32, u32) {
-    let mut query = state.world.query::<(&Ammo, Option<&Position>)>();
+/// Every arrow there is, to tell the build's from the dolls' later.
+fn ammo(state: &GameState) -> Vec<Entity> {
+    let mut query = state.world.query::<(Entity, &Ammo)>();
+    query.iter().map(|(arrow, _)| arrow).collect()
+}
+
+/// Of `mine` (the build's own arrows, so a doll's volley is not counted), those
+/// held (nocked or in a quiver: no position) and lying on the floor.
+fn arrows(state: &GameState, mine: &[Entity]) -> (u32, u32) {
+    let mut query = state.world.query::<(Entity, &Ammo, Option<&Position>)>();
     query
         .iter()
-        .fold((0, 0), |(held, lying), (_, position)| match position {
+        .filter(|&(arrow, ..)| mine.contains(&arrow))
+        .fold((0, 0), |(held, lying), (_, _, position)| match position {
             Some(_) => (held, lying + 1),
             None => (held + 1, lying),
         })
@@ -416,9 +459,12 @@ fn place(state: &mut GameState, scenario: &Scenario) -> Result<Vec<Entity>, Stri
         .dolls
         .iter()
         .map(|(name, (dx, dy))| {
-            state
+            let err = |err: crate::blueprint::BlueprintError| format!("{}: {err}", scenario.name);
+            let doll = state
                 .spawn(Spawn::blueprint(name).at(x + dx, y + dy))
-                .map_err(|err| format!("{}: {err}", scenario.name))
+                .map_err(err)?;
+            state.stock_quivers_of(doll, DOLL_ARROWS).map_err(err)?;
+            Ok(doll)
         })
         .collect()
 }
@@ -529,6 +575,8 @@ pub struct Summary {
     /// Mean arrows broken and own health lost per run.
     pub arrows_broken: f64,
     pub health: f64,
+    /// Mean health the build lost per 100 ticks (a scenario's doll hitting back).
+    pub taken: f64,
 }
 
 /// One resource over the runs.
@@ -573,6 +621,7 @@ pub fn summarize(runs: &[Run]) -> Summary {
         arrows: usage(runs, |run| run.arrows),
         arrows_broken: mean(runs, |run| run.arrows_broken),
         health: mean(runs, |run| run.health),
+        taken: runs.iter().map(Run::taken_per_turn).sum::<f64>() / runs.len() as f64,
     }
 }
 
@@ -764,6 +813,17 @@ mod tests {
             &["Rapier"],
             &[("Melee", 5), ("Sword", 5), ("Pierce", 5), ("One-handed", 5)],
         )
+    }
+
+    #[test]
+    fn a_sparring_doll_hits_back_and_the_build_outlasts_the_window() {
+        let (state, run) = simulate(&data(), &fencer(), &one("SparringDoll"), 10_000, 1).unwrap();
+        assert!(run.dealt > 0);
+        assert!(run.taken_per_turn() > 0.0);
+        assert!(!state.game_over && health(&state, state.player) > 0);
+        assert!(run.ticks >= 10_000, "the doll neither flees nor dies");
+        let (_, run) = simulate(&data(), &fencer(), &one("Doll"), 10_000, 1).unwrap();
+        assert_eq!(run.taken_per_turn(), 0.0);
     }
 
     #[test]

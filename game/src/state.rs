@@ -239,7 +239,11 @@ impl GameState {
     }
 
     /// `count` arrows in each quiver `holder` wears.
-    fn stock_quivers_of(&mut self, holder: Entity, count: usize) -> Result<(), BlueprintError> {
+    pub(crate) fn stock_quivers_of(
+        &mut self,
+        holder: Entity,
+        count: usize,
+    ) -> Result<(), BlueprintError> {
         for quiver in self.quivers_of(holder) {
             for _ in 0..count {
                 self.spawn(Spawn::blueprint("Arrow").carried_by(quiver))?;

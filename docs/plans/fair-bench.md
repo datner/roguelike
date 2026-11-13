@@ -3,7 +3,7 @@ permalink: roguelike/plans/fair-bench
 title: fair-bench
 type: note
 status: open
-open_slices: 4
+open_slices: 3
 ---
 # Plan: fair-bench — the bench measures trades, not only damage
 
@@ -77,7 +77,7 @@ Two tracks can run at once, each in its own worktree: dolls (1 → 2) and builds
 all three; slice 5 needs only 3 and can run beside 4. Land each by rebase; on a `bench/report.md`
 conflict, rebase then rerun `cargo balance`.
 
-### 1. Dolls that hit back — open
+### 1. Dolls that hit back — done
 
 - Add `data/entities/SparringDoll.ron`: inherits `Goblin`; `Health` as `Doll.ron`'s; no `Morale`.
   If a child blueprint can't drop a parent's part, give it a `Morale` that never breaks and say so

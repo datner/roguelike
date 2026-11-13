@@ -12,4 +12,13 @@
         ("Doll", (1, 0)),
         ("Doll", (1, 1)),
     ]),
+    // Dolls that act (docs/plans/fair-bench.md): a goblin's knife in a doll's
+    // health pool, so the table's `taken` column reads what the trade costs.
+    (name: "One sparring doll, adjacent", dolls: [("SparringDoll", (1, 0))]),
+    // Already round you, so the outnumbered rule applies from the first turn.
+    (name: "Three sparring dolls round you", dolls: [
+        ("SparringDoll", (1, 0)),
+        ("SparringDoll", (-1, 0)),
+        ("SparringDoll", (0, 1)),
+    ]),
 ]
