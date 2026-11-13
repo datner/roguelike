@@ -25,6 +25,9 @@ pub const SUSTAINED: u64 = 10_000;
 pub const SEEDS: u64 = 50;
 /// How far above its peers' median damage a build is flagged.
 pub const OUTLIER: f64 = 1.25;
+/// How much better a peer must be, in some scenario, to count as dominating a
+/// build: keeps two near-equal builds from flagging on noise.
+pub const DOMINANCE: f64 = 0.05;
 
 /// Everything in `bench/`.
 #[derive(Debug, Clone)]
@@ -303,6 +306,7 @@ pub fn report(
     if let Some(first) = bench.scenarios.first() {
         spending(&mut out, rows, first);
         costing(&mut out, bench, &costs, rows, first);
+        dominance(&mut out, bench, &costs, rows);
     }
     floors::report(&mut out, dives, dive_seeds, &bench.targets);
     out
@@ -392,6 +396,99 @@ fn costing(out: &mut String, bench: &Bench, costs: &[Cost], rows: &[Row], scenar
     }
 }
 
+/// Whether `a` extends `b` or `b` extends `a`, through any number of steps:
+/// such a pair differ by investment, not by dominance.
+fn related(builds: &[Build], a: &Build, b: &Build) -> bool {
+    let reaches = |from: &Build, to: &str| {
+        let mut at = from;
+        while let Some(next) = &at.extends {
+            if next == to {
+                return true;
+            }
+            match builds.iter().find(|build| &build.name == next) {
+                Some(build) => at = build,
+                None => return false,
+            }
+        }
+        false
+    };
+    reaches(a, &b.name) || reaches(b, &a.name)
+}
+
+/// Pairs `(dominated, by)`: among peers (as in `standing`; 0-XP builds among
+/// themselves), in every scenario the second deals at least as much and takes
+/// no more, and in at least one is better by `DOMINANCE`. Builds related by
+/// `extends` are never compared, nor a pair missing a row in some scenario.
+pub fn dominated(
+    bench: &Bench,
+    costs: &[Cost],
+    rows: &[Row],
+    scenarios: &[Scenario],
+) -> Vec<(String, String)> {
+    let row = |build: &Build, scenario: &Scenario| {
+        rows.iter()
+            .find(|row| row.scenario == scenario.name && row.build == build.name)
+    };
+    let peers = |a: u32, b: u32| {
+        if a == 0 || b == 0 {
+            a == b
+        } else {
+            a * 2 >= b && b * 2 >= a
+        }
+    };
+    let mut out = Vec::new();
+    if scenarios.is_empty() {
+        return out;
+    }
+    for (loser, lost) in bench.builds.iter().zip(costs) {
+        for (winner, won) in bench.builds.iter().zip(costs) {
+            if loser.name == winner.name
+                || !peers(lost.xp, won.xp)
+                || related(&bench.builds, loser, winner)
+            {
+                continue;
+            }
+            let mut clear = false;
+            let beats = scenarios.iter().all(|scenario| {
+                let (Some(l), Some(w)) = (row(loser, scenario), row(winner, scenario)) else {
+                    return false;
+                };
+                let (l, w) = (&l.sustained, &w.sustained);
+                clear |= (w.mean > l.mean && w.mean >= l.mean * (1.0 + DOMINANCE))
+                    || (w.taken < l.taken && w.taken <= l.taken * (1.0 - DOMINANCE));
+                w.mean >= l.mean && w.taken <= l.taken
+            });
+            if beats && clear {
+                out.push((loser.name.clone(), winner.name.clone()));
+            }
+        }
+    }
+    out
+}
+
+/// The `## Dominated` table: builds that a peer beats everywhere.
+fn dominance(out: &mut String, bench: &Bench, costs: &[Cost], rows: &[Row]) {
+    let _ = writeln!(out, "\n## Dominated\n");
+    let _ = writeln!(
+        out,
+        "A build is dominated when a peer (within a factor of two of its XP to build; builds \
+         of no XP among themselves) deals at least as much and takes no more in every \
+         scenario, and is better by {:.0}% or more in at least one. A build and what it \
+         extends are not compared.\n",
+        DOMINANCE * 100.0
+    );
+    let pairs = dominated(bench, costs, rows, &bench.scenarios);
+    if pairs.is_empty() {
+        let _ = writeln!(out, "none");
+        return;
+    }
+    let _ = writeln!(out, "| build | dominated by |");
+    let _ = writeln!(out, "|---|---|");
+    for (build, by) in pairs {
+        let _ = writeln!(out, "| {build} | {by} |");
+    }
+}
+
 /// What each build spends over the sustained window of `scenario`, and
 /// when it runs dry. Running dry inside the burst window is flagged: such a
 /// build can't keep up even a short fight.
@@ -469,6 +566,10 @@ pub fn json(
         .iter()
         .map(|build| balance::cost(blueprints, build))
         .collect();
+    let dominated: Vec<String> = dominated(bench, &costs, rows, &bench.scenarios)
+        .into_iter()
+        .map(|(build, by)| format!("{{\"build\":{},\"by\":{}}}", text(&build), text(&by)))
+        .collect();
     let standing = bench
         .scenarios
         .first()
@@ -516,10 +617,12 @@ pub fn json(
         .collect();
     format!(
         "{{\"seeds\":{seeds},\"burst\":{BURST},\"sustained\":{SUSTAINED},\"outlier\":{OUTLIER},\
-         \"builds\":[{}],\"scenarios\":[{}],\"rows\":[{}],\"dives\":{}}}\n",
+         \"dominance\":{DOMINANCE},\"builds\":[{}],\"scenarios\":[{}],\"rows\":[{}],\
+         \"dominated\":[{}],\"dives\":{}}}\n",
         builds.join(","),
         scenarios.join(","),
         rows.join(","),
+        dominated.join(","),
         floors::json(dives, &bench.targets)
     )
 }
@@ -639,6 +742,142 @@ mod tests {
         assert!(check_extends(&cycle).unwrap_err().contains("cycle"));
         let itself = check_extends(&[named("a", Some("a"))]).unwrap_err();
         assert!(itself.contains("cycle"), "{itself}");
+    }
+
+    /// `builds` are `(name, extends, xp)`; `table` is `(build, scenario, dealt, taken)`.
+    fn pairs(
+        builds: &[(&str, Option<&str>, u32)],
+        table: &[(&str, usize, f64, f64)],
+    ) -> Vec<(String, String)> {
+        let scenarios: Vec<Scenario> = ["near", "far"]
+            .into_iter()
+            .map(|name| Scenario {
+                name: name.into(),
+                dolls: vec![],
+            })
+            .collect();
+        let bench = Bench {
+            builds: builds.iter().map(|&(n, e, _)| named(n, e)).collect(),
+            scenarios: scenarios.clone(),
+            dives: Dives::default(),
+            targets: Targets::default(),
+        };
+        let costs: Vec<Cost> = builds
+            .iter()
+            .map(|&(.., xp)| Cost { xp, needs: vec![] })
+            .collect();
+        let rows: Vec<Row> = table
+            .iter()
+            .map(|&(build, scenario, dealt, taken)| Row {
+                build: build.into(),
+                scenario: scenarios[scenario].name.clone(),
+                burst: Summary::default(),
+                sustained: Summary {
+                    mean: dealt,
+                    taken,
+                    ..Summary::default()
+                },
+            })
+            .collect();
+        dominated(&bench, &costs, &rows, &scenarios)
+    }
+
+    #[test]
+    fn a_build_beaten_everywhere_by_a_peer_is_dominated() {
+        let builds = [("a", None, 100), ("b", None, 150)];
+        let found = pairs(
+            &builds,
+            &[
+                ("a", 0, 5.0, 1.0),
+                ("a", 1, 5.0, 1.0),
+                ("b", 0, 6.0, 1.0),
+                ("b", 1, 5.0, 1.0),
+            ],
+        );
+        assert_eq!(found, [("a".to_string(), "b".to_string())]);
+        // Better on taken alone counts too.
+        let found = pairs(
+            &builds,
+            &[
+                ("a", 0, 5.0, 1.0),
+                ("a", 1, 5.0, 1.0),
+                ("b", 0, 5.0, 0.5),
+                ("b", 1, 5.0, 1.0),
+            ],
+        );
+        assert_eq!(found.len(), 1);
+    }
+
+    #[test]
+    fn one_scenario_favouring_the_other_build_spares_it() {
+        let builds = [("a", None, 100), ("b", None, 100)];
+        let found = pairs(
+            &builds,
+            &[
+                ("a", 0, 5.0, 1.0),
+                ("a", 1, 5.0, 1.0),
+                ("b", 0, 9.0, 1.0),
+                ("b", 1, 4.9, 1.0),
+            ],
+        );
+        assert!(found.is_empty());
+        // Dealing more but taking more is a trade, not dominance.
+        let found = pairs(
+            &builds,
+            &[
+                ("a", 0, 5.0, 1.0),
+                ("a", 1, 5.0, 1.0),
+                ("b", 0, 9.0, 2.0),
+                ("b", 1, 9.0, 2.0),
+            ],
+        );
+        assert!(found.is_empty());
+    }
+
+    #[test]
+    fn a_win_inside_the_margin_is_noise() {
+        let builds = [("a", None, 100), ("b", None, 100)];
+        let found = pairs(
+            &builds,
+            &[
+                ("a", 0, 5.0, 1.0),
+                ("a", 1, 5.0, 1.0),
+                ("b", 0, 5.2, 0.98),
+                ("b", 1, 5.0, 1.0),
+            ],
+        );
+        assert!(found.is_empty());
+    }
+
+    #[test]
+    fn a_build_and_what_it_extends_are_not_compared() {
+        let builds = [
+            ("a", None, 100),
+            ("b", Some("a"), 150),
+            ("c", Some("b"), 180),
+        ];
+        let table: Vec<(&str, usize, f64, f64)> = [("a", 1.0), ("b", 2.0), ("c", 3.0)]
+            .into_iter()
+            .flat_map(|(n, dealt)| [(n, 0, dealt, 1.0), (n, 1, dealt, 1.0)])
+            .collect();
+        // `c` beats `a` through `b`: investment.
+        assert!(pairs(&builds, &table).is_empty());
+        let unrelated = [("a", None, 100), ("b", None, 150), ("c", None, 180)];
+        assert_eq!(pairs(&unrelated, &table).len(), 3);
+    }
+
+    #[test]
+    fn only_peers_are_compared() {
+        let table = [
+            ("a", 0, 1.0, 1.0),
+            ("a", 1, 1.0, 1.0),
+            ("b", 0, 9.0, 1.0),
+            ("b", 1, 9.0, 1.0),
+        ];
+        // XP more than a factor of two apart; and none against some.
+        assert!(pairs(&[("a", None, 100), ("b", None, 300)], &table).is_empty());
+        assert!(pairs(&[("a", None, 0), ("b", None, 300)], &table).is_empty());
+        assert_eq!(pairs(&[("a", None, 0), ("b", None, 0)], &table).len(), 1);
     }
 
     #[test]

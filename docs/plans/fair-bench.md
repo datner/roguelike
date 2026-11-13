@@ -2,8 +2,8 @@
 permalink: roguelike/plans/fair-bench
 title: fair-bench
 type: note
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 # Plan: fair-bench — the bench measures trades, not only damage
 
@@ -127,7 +127,7 @@ Done when: both scenarios are in `bench/report.md` with nonzero `taken` for mele
 Done when: the three builds are rows of every table, the tests pass, `scripts/check.sh` is green,
 the slice is marked done and committed.
 
-### 4. Dominated builds — open
+### 4. Dominated builds — done
 
 - Add `DOMINANCE` (0.05) beside `OUTLIER` in `bench/src/lib.rs`, and a `dominated` function over
   every scenario's rows by the rule in Decisions; peers as in `standing`, 0-XP builds among

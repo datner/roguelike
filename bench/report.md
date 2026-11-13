@@ -418,6 +418,28 @@ XP to build: the XP its skills hold. Damage per turn is the sustained mean again
 | wanderer | 0 | 1.95 | — |  |
 | wanderer (careful) | 0 | 1.95 | — |  |
 
+## Dominated
+
+A build is dominated when a peer (within a factor of two of its XP to build; builds of no XP among themselves) deals at least as much and takes no more in every scenario, and is better by 5% or more in at least one. A build and what it extends are not compared.
+
+| build | dominated by |
+|---|---|
+| arcanist | fencer |
+| arcanist | sabre |
+| arcanist (10) | fencer (10) |
+| arcanist (10) | sabre (10) |
+| arcanist (10) | sabre veteran |
+| archer (10) | sabre veteran |
+| fletcher | pit fighter |
+| fletcher | pit fighter (careful) |
+| pyromancer | cleaver |
+| pyromancer | fencer |
+| pyromancer | sabre |
+| wanderer | pit fighter |
+| wanderer | pit fighter (careful) |
+| wanderer (careful) | pit fighter |
+| wanderer (careful) | pit fighter (careful) |
+
 ## Floors
 
 The floor bot (`docs/plans/floor-bot.md`) plays each build from camp through real floors, 20 seeds per dive: it fights what it sees with its policy and explores the rest. Keypresses count a run of explore steps as one. Per floor, over the runs that reached it: mean (10th–90th percentile). Targets are `bench/targets.ron`; minutes assume 1000 keypresses an hour.
