@@ -228,3 +228,16 @@ report listing what changed, what was left out, and follow-ups.
 - techniques: a technique's shape and recharge are the spell's (`spell::cover`, `spell::recharge`).
 - phases: the element lean multiplies a spell's typed damage *(planned: phases.md, slice 1)*.
 - crafting: reagents and scribing scrolls *(vision)*
+
+## Relations
+- part_of [[Plans]]
+- builds_on [[0014-spells-and-disciplines]]
+- builds_on [[0006-time-model]]
+- relates_to [[0002-command-queue]]
+- relates_to [[0004-data-driven-blueprints]]
+- relates_to [[0005-rng-streams]]
+- relates_to [[0012-damage-types]]
+- relates_to [[0015-sides-and-summons]]
+- relates_to [[0016-terrain-elements-and-runes]]
+- relates_to [[phases]]
+- relates_to [[vision]]

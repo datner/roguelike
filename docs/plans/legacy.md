@@ -227,3 +227,16 @@ component: blueprint `ComponentDef` where content sets it, `SavedComponent` + ro
   (`training::study`, `Memoir`).
 - techniques: a memoir teaches its recorded techniques through `Teaches`.
 - discovery: `Revealed` makes `discovery::ideas` list a journal's discoveries with every requirement.
+
+## Relations
+- part_of [[Plans]]
+- builds_on [[vision]]
+- builds_on [[origins]]
+- builds_on [[dives]]
+- builds_on [[0005-rng-streams]]
+- builds_on [[0008-save-games]]
+- builds_on [[0017-skills]]
+- builds_on [[0018-discovery]]
+- builds_on [[0025-origins]]
+- relates_to [[0026-legacy]]
+- relates_to [[legibility]]

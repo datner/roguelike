@@ -132,3 +132,16 @@ component: blueprint `ComponentDef`, `SavedComponent` + round-trip test, `SAVE_V
 - health: each origin's blueprint sets its base health (`health::start`, sturdiness.md).
 - legacy: `Record.origin` *(planned: legacy.md, slice 1)*.
 - factions: born into one *(vision)*
+
+## Relations
+- part_of [[Plans]]
+- builds_on [[vision]]
+- builds_on [[dives]]
+- builds_on [[0004-data-driven-blueprints]]
+- builds_on [[0017-skills]]
+- builds_on [[0019-styles]]
+- builds_on [[0024-techniques]]
+- relates_to [[0025-origins]]
+- relates_to [[0016-terrain-elements-and-runes]]
+- relates_to [[sturdiness]]
+- relates_to [[legacy]]

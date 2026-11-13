@@ -109,3 +109,11 @@ Each slice ends with `scripts/check.sh` green and a commit, and is marked done h
 - Tuning: the bench reports, the owner decides.
 
 Exempt: extends fights; its connections are listed in fights.md.
+
+## Relations
+- part_of [[Plans]]
+- builds_on [[vision]]
+- builds_on [[fights]]
+- builds_on [[0002-command-queue]]
+- builds_on [[0006-time-model]]
+- relates_to [[0007-fov-and-ai-sight]]

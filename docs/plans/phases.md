@@ -198,3 +198,16 @@ component: blueprint `ComponentDef`, `SavedComponent` + round-trip test, `SAVE_V
 - discovery: `Discovery.phase` is met only on a dive in that phase (`discovery::inspire`).
 - dives: spawn entries with `phases:` decide a floor's natives and finds.
 - legacy: a record's `place` names the phase of the ending.
+
+## Relations
+- part_of [[Plans]]
+- builds_on [[vision]]
+- builds_on [[dives]]
+- builds_on [[0004-data-driven-blueprints]]
+- builds_on [[0012-damage-types]]
+- builds_on [[0014-spells-and-disciplines]]
+- builds_on [[0016-terrain-elements-and-runes]]
+- builds_on [[0017-skills]]
+- builds_on [[0018-discovery]]
+- builds_on [[0019-styles]]
+- relates_to [[0027-phases]]

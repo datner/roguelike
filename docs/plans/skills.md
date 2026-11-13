@@ -287,3 +287,16 @@ listing what changed, what was left out, and follow-ups.
 - discovery: `skill::train` checks `discovery::inspire`; `Requirement::Skill` reads levels.
 - health: Toughness's level raises max health (`health::refresh`).
 - lore: Beast lore's level decides what `lore::inspect` reveals.
+
+## Relations
+- part_of [[Plans]]
+- builds_on [[vision]]
+- builds_on [[0004-data-driven-blueprints]]
+- builds_on [[0011-stats-and-weapons]]
+- builds_on [[0013-ranged-attacks]]
+- relates_to [[0002-command-queue]]
+- relates_to [[0005-rng-streams]]
+- relates_to [[0014-spells-and-disciplines]]
+- relates_to [[0017-skills]]
+- relates_to [[0018-discovery]]
+- relates_to [[0019-styles]]

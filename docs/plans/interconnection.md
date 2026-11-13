@@ -126,3 +126,12 @@ Each slice ends with `scripts/check.sh` green and a commit, and is marked done h
 - Measuring connectedness beyond the count (a graph, a score).
 
 Exempt: docs and a check; builds no game system.
+
+## Relations
+- part_of [[Plans]]
+- builds_on [[vision]]
+- relates_to [[gui]]
+- relates_to [[agent-tooling]]
+- relates_to [[balance]]
+- relates_to [[sturdiness]]
+- relates_to [[0016-terrain-elements-and-runes]]

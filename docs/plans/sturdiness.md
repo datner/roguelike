@@ -98,3 +98,9 @@ Each slice ends with `scripts/check.sh` green and a commit, and is marked done h
 - ai: a creature's morale breaks below a share of its health (`ai.rs`).
 
 `rest.md` is the first half of the health system; its connections are listed here.
+
+## Relations
+- part_of [[Plans]]
+- builds_on [[vision]]
+- builds_on [[rest]]
+- builds_on [[0017-skills]]

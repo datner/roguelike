@@ -116,3 +116,13 @@ cell backgrounds. An ignored `screenshots` test renders each screen to PNGs for 
 - Retiring or freezing `term`; sound; a web (wasm) build; sprite art.
 
 Exempt: a frontend; draws and maps keys, builds no game system.
+
+## Relations
+- part_of [[Plans]]
+- builds_on [[0001-workspace-and-rendering-seam]]
+- builds_on [[0013-ranged-attacks]]
+- builds_on [[0020-windowed-frontend-egui]]
+- builds_on [[0021-shared-front-crate]]
+- relates_to [[0005-rng-streams]]
+- relates_to [[0022-effects-stream]]
+- relates_to [[0023-sprites]]

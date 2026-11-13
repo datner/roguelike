@@ -136,3 +136,12 @@ Each slice ends with `scripts/check.sh` green and a commit, and is marked done h
 - Running in CI or `check.sh`.
 
 Exempt: the bench's floor bot, a tool; builds no game system.
+
+## Relations
+- part_of [[Plans]]
+- builds_on [[vision]]
+- builds_on [[balance]]
+- builds_on [[0005-rng-streams]]
+- builds_on [[0009-zones-and-camera]]
+- builds_on [[0017-skills]]
+- relates_to [[0007-fov-and-ai-sight]]

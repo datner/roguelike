@@ -102,3 +102,10 @@ Each slice ends with `scripts/check.sh` green and a commit, and is marked done h
 - Judgement, renown and beliefs on screen (their systems don't exist yet).
 
 Exempt: shows other systems' numbers and causes; text only, which the rule does not count.
+
+## Relations
+- part_of [[Plans]]
+- builds_on [[vision]]
+- builds_on [[0013-ranged-attacks]]
+- builds_on [[0017-skills]]
+- builds_on [[fights]]

@@ -218,3 +218,13 @@ component: blueprint `ComponentDef`, `SavedComponent` + round-trip test, `SAVE_V
 - training: a manual is a lesson that teaches its technique once (`training.rs`).
 - origins: an origin's starting techniques (`technique::techniques` in `origin.rs`).
 - discovery: a discovery that grants a known technique is skipped (`technique::knows`).
+
+## Relations
+- part_of [[Plans]]
+- builds_on [[vision]]
+- builds_on [[0014-spells-and-disciplines]]
+- builds_on [[0017-skills]]
+- builds_on [[0019-styles]]
+- relates_to [[0006-time-model]]
+- relates_to [[0016-terrain-elements-and-runes]]
+- relates_to [[0024-techniques]]

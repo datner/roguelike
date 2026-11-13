@@ -89,3 +89,11 @@ Each slice ends with `scripts/check.sh` green and a commit, and is marked done h
 - Tuning beyond the first numbers: the bench reports, the owner decides.
 
 Exempt: the first half of the health system; its connections are listed in sturdiness.md.
+
+## Relations
+- part_of [[Plans]]
+- builds_on [[vision]]
+- builds_on [[0006-time-model]]
+- builds_on [[0008-save-games]]
+- builds_on [[floor-bot]]
+- relates_to [[sturdiness]]
