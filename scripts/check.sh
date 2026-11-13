@@ -2,14 +2,43 @@
 # The single "is it done?" gate for humans and agents.
 # Quiet on success (one line per step); on failure prints only the failing
 # step's output, capped, so agent context isn't flooded.
+#
+# Usage: scripts/check.sh [STEP|GROUP]...   (none: every step)
+#   groups: docs (the doc checks, no cargo), lint (docs + fmt, boundary, test-data, clippy),
+#           tests (test, nudge)
+#   steps:  fmt map plan-status decisions boundary connections plans skills clippy test-data
+#           test nudge
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 MAX_LINES=${CHECK_MAX_LINES:-120}
 
+STEPS=(fmt map plan-status decisions boundary connections plans skills clippy test-data test nudge)
+declare -A STEP_GROUPS=(
+  [docs]="map plan-status decisions connections plans skills"
+  [lint]="fmt map plan-status decisions boundary connections plans skills clippy test-data"
+  [tests]="test nudge"
+)
+declare -A selected=()
+if (($# == 0)); then
+  for step in "${STEPS[@]}"; do selected[$step]=1; done
+fi
+for arg in "$@"; do
+  if [[ -n ${STEP_GROUPS[$arg]:-} ]]; then
+    for step in ${STEP_GROUPS[$arg]}; do selected[$step]=1; done
+  elif [[ " ${STEPS[*]} " == *" $arg "* ]]; then
+    selected[$arg]=1
+  else
+    echo "unknown step or group '$arg'; groups: ${!STEP_GROUPS[*]}; steps: ${STEPS[*]}" >&2
+    exit 2
+  fi
+done
+want() { [[ -n ${selected[$1]:-} ]]; }
+
 run() {
   local name=$1
   shift
+  want "$name" || return 0
   local out
   if out=$("$@" 2>&1); then
     echo "ok   $name"
@@ -103,8 +132,8 @@ decisions() {
 
 # File names only; `cargo fmt` fixes them, so the diff is noise.
 run fmt      cargo fmt --all --check -- -l
-map # Prints only when it rewrote the map.
-plan_status # Prints only when it rewrote a plan.
+! want map || map # Prints only when it rewrote the map.
+! want plan-status || plan_status # Prints only when it rewrote a plan.
 run decisions decisions
 run boundary boundary
 # docs/plans/README.md: every game-system plan says what it reads and what reads it.
