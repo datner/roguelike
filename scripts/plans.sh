@@ -102,26 +102,32 @@ outline() {
 
 # Prints what one plan breaks of the format, nothing if it follows it.
 lacks() {
-  local plan=$1 line in_slices=0 n=0
+  local plan=$1 line in_slices=0 n=0 undone=""
   [[ $(body "$plan" | rg -m1 -v '^$' || true) == '# Plan: '* ]] ||
     echo "$plan: first line (after the frontmatter) is not '# Plan: <title>'"
   rg -q '^Summary: \S' "$plan" || echo "$plan: no 'Summary: <one sentence>' line"
   rg -q '^## Goal$' "$plan" || echo "$plan: no '## Goal' section"
   rg -q '^## Slices$' "$plan" || echo "$plan: no '## Slices' section"
+  # An open slice is a handoff, so it says when it is finished; done slices are history and exempt.
+  unfinished() { [[ -z $undone ]] || echo "$plan: '$undone' has no 'Done when:' line"; undone=""; }
   while IFS= read -r line; do
     case $line in
     '## Slices') in_slices=1 ;;
-    '## '*) in_slices=0 ;;
+    '## '*) unfinished; in_slices=0 ;;
+    'Done when: '?*) ((in_slices)) && undone="" ;;
     '### '*)
+      unfinished
       if ((in_slices)); then
         n=$((n + 1))
         [[ $line =~ $slice_re ]] || echo "$plan: '$line' is not '### <n>. <title> — done|open'"
+        [[ $line =~ $done_re ]] || undone=$line
       else
         echo "$plan: '$line' sits outside '## Slices'; only slices are '###'"
       fi
       ;;
     esac
   done <"$plan"
+  unfinished
   ((n)) || echo "$plan: no slices"
 }
 

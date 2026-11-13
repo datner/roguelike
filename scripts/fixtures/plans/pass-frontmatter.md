@@ -15,3 +15,5 @@ Nothing.
 ## Slices
 
 ### 1. First — open
+
+Done when: nothing is left.

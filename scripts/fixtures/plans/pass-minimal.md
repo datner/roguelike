@@ -13,3 +13,5 @@ Nothing.
 ### 1b. Second — done (ADR 0001)
 
 ### 2. Third — open
+
+Done when: nothing is left.

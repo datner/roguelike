@@ -41,6 +41,29 @@ Read first: <docs, ADRs and code a builder needs, optional>.
 Other `##` sections (follow-ups, as built, open questions) go after these and before `## Relations`;
 `###` is only for slices.
 
+### A slice
+
+A slice is a procedure the `slice` agent follows cold, so it is written as one:
+
+```markdown
+### 3. Sleep — open
+
+- Add `Sleeps` (blueprint part) and `Dozing` (saved marker); bump `SAVE_VERSION`.
+- If a dozer still acts after a turn, fix `decide` before writing the odds handler.
+  Why: the odds tests assume a dozer stands still.
+- Test each way to wake and each way not to.
+
+Done when: the tests above pass, `scripts/check.sh` is green, the slice is marked done and committed.
+```
+
+- Each bullet is one imperative action. Name the things it touches in the [[Glossary]]'s terms.
+- A condition goes first: "If X, do Y", not "Do Y if X".
+- A step whose reason isn't obvious gets a `Why:` line, so the agent can adapt when the code
+  differs from the plan instead of following it blindly. Obvious steps get none.
+- `Done when:` ends every open slice: what must be true, checkable without asking. `scripts/plans.sh
+  --lint` rejects an open slice without one; done slices are history and keep their old form.
+- Design reasons belong in `## Decisions`, not in the slice; the slice points there.
+
 `## Relations` is what `bm_context` walks (both ways), one `- <relation> [[title]]` a line:
 `part_of [[Plans]]`; `builds_on` each doc, plan and ADR in `Read first:`; `relates_to` each other plan
 or ADR the plan names. A target is a note's `title` (a plan's is its file name, an ADR's its file name
