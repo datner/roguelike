@@ -827,6 +827,21 @@ mod tests {
     }
 
     #[test]
+    fn a_melee_build_is_shot_before_it_reaches_an_archer_doll() {
+        let mut far = one("ArcherDoll");
+        far.dolls[0].1 = (5, 0);
+        // Four steps to be next to it: no blow can land inside this window.
+        // Summed over seeds, so a miss or two cannot decide it.
+        let (dealt, taken) = (1..=8)
+            .map(|seed| run(&data(), &fencer(), &far, 350, seed).unwrap())
+            .fold((0, 0), |(dealt, health), run| {
+                (dealt + run.dealt, health + run.health)
+            });
+        assert_eq!(dealt, 0);
+        assert!(taken > 0, "it shoots while the build closes");
+    }
+
+    #[test]
     fn a_doll_never_acts_and_never_dies() {
         let (state, run) = simulate(&data(), &fencer(), &one("Doll"), 10_000, 1).unwrap();
         assert!(run.dealt > 0);

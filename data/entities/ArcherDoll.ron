@@ -1,0 +1,16 @@
+// A doll that shoots and stands (docs/plans/fair-bench.md): `GoblinArcher`'s bow
+// and skills in a doll's health pool, but without `Skirmish`, so it never backs
+// off. A child can't drop a marker, so it inherits `Goblin` and re-states the
+// archer's kit. Its quiver is stocked by the bench (`balance::place`). No fleeing.
+(
+    inherits: "Goblin",
+    components: [
+        Name("archer doll"),
+        Appearance(glyph: '&', fg: (190, 150, 90), bg: (0, 0, 0)),
+        Health(current: 1000000, max: 1000000),
+        Morale(flee_below: 0),
+        Skills({"Archery": 2, "Bow": 2, "Melee": 1}),
+    ],
+    equipment: ["LeatherArmor", "CrudeBow", "Quiver"],
+    techniques: ["Snipe"],
+)

@@ -21,4 +21,8 @@
         ("SparringDoll", (-1, 0)),
         ("SparringDoll", (0, 1)),
     ]),
+    // Stands and shoots: closing on it costs arrows taken.
+    (name: "One archer doll, five tiles away", dolls: [("ArcherDoll", (5, 0))]),
+    // Backs off from your elbow and shoots, as `GoblinArcher` does.
+    (name: "One skirmisher doll, five tiles away", dolls: [("SkirmisherDoll", (5, 0))]),
 ]

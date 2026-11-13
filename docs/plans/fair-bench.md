@@ -3,7 +3,7 @@ permalink: roguelike/plans/fair-bench
 title: fair-bench
 type: note
 status: open
-open_slices: 3
+open_slices: 2
 ---
 # Plan: fair-bench — the bench measures trades, not only damage
 
@@ -98,7 +98,7 @@ conflict, rebase then rerun `cargo balance`.
 Done when: both scenarios are tables with a `taken` column in `bench/report.md`, the tests pass,
 `scripts/check.sh` is green, the slice is marked done and committed.
 
-### 2. Dolls that shoot and back off — open
+### 2. Dolls that shoot and back off — done
 
 - Add `data/entities/ArcherDoll.ron` (inherits `GoblinArcher`, stands its ground: no backing off)
   and `SkirmisherDoll.ron` (inherits `GoblinArcher` as it is: backs off and shoots); both with the
