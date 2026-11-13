@@ -1,3 +1,9 @@
+---
+permalink: roguelike/plans/cleanup
+title: cleanup
+type: note
+---
+
 # Plan: cleanup — one answer per question, no stale pointers
 
 Summary: One answer per question ("who stands there") and no stale pointers in the docs.

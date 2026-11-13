@@ -1,3 +1,9 @@
+---
+permalink: roguelike/plans/origins
+title: origins
+type: note
+---
+
 # Plan: origins
 
 Summary: Characters start from an origin (kit, skills, styles, abilities) instead of a class.

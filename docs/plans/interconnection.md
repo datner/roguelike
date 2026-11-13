@@ -1,3 +1,9 @@
+---
+permalink: roguelike/plans/interconnection
+title: interconnection
+type: note
+---
+
 # Plan: interconnection audit
 
 Summary: The rule that every system plan names what it reads and what reads it, and the check enforcing it.

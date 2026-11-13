@@ -1,3 +1,9 @@
+---
+permalink: roguelike/decisions/0006-time-model
+title: 0006-time-model
+type: note
+---
+
 # 0006 — Time model: energy scheduling, timer queue, relative durations
 
 Status: Accepted

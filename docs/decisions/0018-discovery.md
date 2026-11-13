@@ -1,3 +1,9 @@
+---
+permalink: roguelike/decisions/0018-discovery
+title: 0018-discovery
+type: note
+---
+
 # 0018 — Discovery and proficiencies
 
 Status: Accepted

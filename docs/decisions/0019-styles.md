@@ -1,3 +1,9 @@
+---
+permalink: roguelike/decisions/0019-styles
+title: 0019-styles
+type: note
+---
+
 # 0019 — Styles
 
 Status: Accepted

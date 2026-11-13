@@ -1,3 +1,9 @@
+---
+permalink: roguelike/decisions/0020-windowed-frontend-egui
+title: 0020-windowed-frontend-egui
+type: note
+---
+
 # 0020 — Windowed frontend on egui, with a line for moving to Bevy
 
 Status: Accepted

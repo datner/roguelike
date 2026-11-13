@@ -1,3 +1,9 @@
+---
+permalink: roguelike/decisions/0016-terrain-elements-and-runes
+title: 0016-terrain-elements-and-runes
+type: note
+---
+
 # 0016 — Terrain overlays, element interactions and rune composition
 
 Status: Proposed

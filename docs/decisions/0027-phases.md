@@ -1,3 +1,9 @@
+---
+permalink: roguelike/decisions/0027-phases
+title: 0027-phases
+type: note
+---
+
 # 0027 — Phases lean the whole world, read through one accessor
 
 Status: Accepted

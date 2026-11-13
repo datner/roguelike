@@ -1,3 +1,9 @@
+---
+permalink: roguelike/plans/floor-bot
+title: floor-bot
+type: note
+---
+
 # Plan: the floor bot
 
 Summary: A bot that plays builds through real floors, so the bench measures pacing against the vision's targets.

@@ -1,3 +1,9 @@
+---
+permalink: roguelike/plans/crafting
+title: crafting
+type: note
+---
+
 # Plan: crafting
 
 Summary: Materials with properties come out of the dives, and recipes (rules over properties, plus a few authored ones) turn them into things you could not otherwise have, at camp's workbench or, for the essentials, in the field.

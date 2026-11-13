@@ -1,3 +1,9 @@
+---
+permalink: roguelike/decisions/0012-damage-types
+title: 0012-damage-types
+type: note
+---
+
 # 0012 — Damage types and per-type armor
 
 Status: Accepted

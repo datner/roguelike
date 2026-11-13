@@ -1,3 +1,9 @@
+---
+permalink: roguelike/plans/balance
+title: balance
+type: note
+---
+
 # Plan: balance bench
 
 Summary: A balance bench: builds set before training dolls through the real game systems, and a report comparing them.

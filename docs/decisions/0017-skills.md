@@ -1,3 +1,9 @@
+---
+permalink: roguelike/decisions/0017-skills
+title: 0017-skills
+type: note
+---
+
 # 0017 — Skills
 
 Status: Accepted

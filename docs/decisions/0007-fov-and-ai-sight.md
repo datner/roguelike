@@ -1,3 +1,9 @@
+---
+permalink: roguelike/decisions/0007-fov-and-ai-sight
+title: 0007-fov-and-ai-sight
+type: note
+---
+
 # 0007 — Field of view: symmetric shadowcasting, shared with AI sight
 
 Status: Accepted

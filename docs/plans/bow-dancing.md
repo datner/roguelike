@@ -1,3 +1,9 @@
+---
+permalink: roguelike/plans/bow-dancing
+title: bow-dancing
+type: note
+---
+
 # Plan: bow dancing
 
 Summary: A close-quarters short-bow style: kicks that push and trip, point-blank shots, techniques that shoot.

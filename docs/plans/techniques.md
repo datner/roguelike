@@ -1,3 +1,9 @@
+---
+permalink: roguelike/plans/techniques
+title: techniques
+type: note
+---
+
 # Plan: techniques
 
 Summary: Special actions with body and blade (lunge, cleave, shove, sword forms) costing a turn, a recharge and stamina.

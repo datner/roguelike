@@ -1,3 +1,9 @@
+---
+permalink: roguelike/plans/calibration
+title: calibration
+type: note
+---
+
 # Plan: play-time calibration
 
 Summary: Real play recorded as keypresses an hour, so the bench's pacing targets convert to real time.

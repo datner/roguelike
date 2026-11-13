@@ -1,3 +1,9 @@
+---
+permalink: roguelike/plans/gui
+title: gui
+type: note
+---
+
 # Plan: a windowed frontend (`gui`)
 
 Summary: The eframe/egui windowed frontend, keyboard first, over the shared `front` crate.

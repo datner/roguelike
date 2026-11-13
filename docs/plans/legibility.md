@@ -1,3 +1,9 @@
+---
+permalink: roguelike/plans/legibility
+title: legibility
+type: note
+---
+
 # Plan: legibility
 
 Summary: Every "why?" answered on screen: odds with reasons, the log's why, previews, a death that names its chain.

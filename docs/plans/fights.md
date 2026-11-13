@@ -1,3 +1,9 @@
+---
+permalink: roguelike/plans/fights
+title: fights
+type: note
+---
+
 # Plan: fights that are decisions
 
 Summary: Fights where the obvious bump is sometimes wrong and you see why: numbers, morale, doors, chasms, grass, sprinting, telegraphs, archers, swarms.

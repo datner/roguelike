@@ -1,3 +1,9 @@
+---
+permalink: roguelike/plans/agent-tooling
+title: agent-tooling
+type: note
+---
+
 # Plan: tooling for working on the gui without opening it
 
 Summary: An agent sees the gui without opening it: headless screenshots, animation strips and visual regression checks.

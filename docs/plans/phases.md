@@ -1,3 +1,9 @@
+---
+permalink: roguelike/plans/phases
+title: phases
+type: note
+---
+
 # Plan: phases
 
 Summary: Each phase leans the whole world: elements, skills, styles and what spawns.

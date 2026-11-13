@@ -1,3 +1,9 @@
+---
+permalink: roguelike/plans/legacy
+title: legacy
+type: note
+---
+
 # Plan: legacy
 
 Summary: Death ends a character for good and leaves a legacy the next of the lineage starts from.

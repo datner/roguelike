@@ -1,3 +1,9 @@
+---
+permalink: roguelike/vision
+title: vision
+type: note
+---
+
 # Vision
 
 Where the game is going. Not a spec: plans in `docs/plans/` build pieces of it, ADRs record what was

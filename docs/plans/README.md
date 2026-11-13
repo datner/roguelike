@@ -1,3 +1,9 @@
+---
+permalink: roguelike/plans/readme
+title: README
+type: note
+---
+
 # Plans
 
 Build plans, one per file, each a handoff: goal, decisions, slices marked done as they land, out of
@@ -15,6 +21,8 @@ Outlines and parts come from `scripts/doc.sh`, which reads any markdown file thi
 ## Format
 
 ```markdown
+---                             (frontmatter: basic-memory adds it; see CLAUDE.md, Knowledge base)
+---
 # Plan: <title>
 
 Summary: <one sentence: what exists once it is built>

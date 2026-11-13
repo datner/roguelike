@@ -1,3 +1,9 @@
+---
+permalink: roguelike/decisions/readme
+title: README
+type: note
+---
+
 # Architecture decisions
 
 One short file per decision: what we chose, why, and what it costs. Agents: read the relevant ADR before changing something it covers; add a new one when you make a decision a future reader would otherwise have to reverse-engineer.

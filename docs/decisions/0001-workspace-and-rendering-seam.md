@@ -1,3 +1,9 @@
+---
+permalink: roguelike/decisions/0001-workspace-and-rendering-seam
+title: 0001-workspace-and-rendering-seam
+type: note
+---
+
 # 0001 — `game`/`term` workspace split with a `Cell`/`InputEvent` seam
 
 Status: Accepted

@@ -1,3 +1,9 @@
+---
+permalink: roguelike/decisions/0015-sides-and-summons
+title: 0015-sides-and-summons
+type: note
+---
+
 # 0015 — Sides and summons
 
 Status: Accepted

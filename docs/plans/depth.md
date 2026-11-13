@@ -1,3 +1,9 @@
+---
+permalink: roguelike/plans/depth
+title: depth
+type: note
+---
+
 # Plan: depth (way-landings and a bottom)
 
 Summary: Way-landings back to camp every few floors, and a bottom to each dungeon.

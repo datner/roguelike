@@ -1,3 +1,9 @@
+---
+permalink: roguelike/plans/fights-2
+title: fights-2
+type: note
+---
+
 # Plan: fights 2 — a warning, rubble and deep water
 
 Summary: A warning before stepping into a telegraphed tile, rubble, and deep water.

@@ -1,3 +1,9 @@
+---
+permalink: roguelike/plans/content-free-tests
+title: content-free-tests
+type: note
+---
+
 # Plan: tests that content can't break
 
 Summary: A balance change touches data and the bench report, never a test or a screenshot; the rules the architecture states are checked as properties over generated play.

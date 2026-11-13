@@ -1,3 +1,9 @@
+---
+permalink: roguelike/decisions/0009-zones-and-camera
+title: 0009-zones-and-camera
+type: note
+---
+
 # 0009 — Zones, per-zone seeds, and the camera in `game`
 
 Status: Accepted

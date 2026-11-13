@@ -1,3 +1,9 @@
+---
+permalink: roguelike/decisions/0023-sprites
+title: 0023-sprites
+type: note
+---
+
 # 0023 — Sprites named in content, drawn by frontends that can
 
 Status: Accepted

@@ -1,3 +1,9 @@
+---
+permalink: roguelike/decisions/0002-command-queue
+title: 0002-command-queue
+type: note
+---
+
 # 0002 — World mutation only through a command queue
 
 Status: Accepted

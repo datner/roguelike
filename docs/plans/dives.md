@@ -1,3 +1,9 @@
+---
+permalink: roguelike/plans/dives
+title: dives
+type: note
+---
+
 # Plan: camp and dives
 
 Summary: The outer loop: camp, a chosen phase, and themed dungeons dived floor after floor.

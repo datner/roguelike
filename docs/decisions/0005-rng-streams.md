@@ -1,3 +1,9 @@
+---
+permalink: roguelike/decisions/0005-rng-streams
+title: 0005-rng-streams
+type: note
+---
+
 # 0005 — Per-subsystem RNG streams
 
 Status: Accepted

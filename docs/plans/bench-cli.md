@@ -1,3 +1,9 @@
+---
+permalink: roguelike/plans/bench-cli
+title: bench-cli
+type: note
+---
+
 # Plan: the bench as its own command
 
 Summary: `cargo balance`: the bench on every core, with progress, narrowed runs and what moved since the committed report.

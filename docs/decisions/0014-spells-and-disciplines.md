@@ -1,3 +1,9 @@
+---
+permalink: roguelike/decisions/0014-spells-and-disciplines
+title: 0014-spells-and-disciplines
+type: note
+---
+
 # 0014 — Spells and disciplines
 
 Status: Accepted

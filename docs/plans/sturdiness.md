@@ -1,3 +1,9 @@
+---
+permalink: roguelike/plans/sturdiness
+title: sturdiness
+type: note
+---
+
 # Plan: sturdiness (health growth and recovery)
 
 Summary: Health that grows with Toughness and Recovery, so staying power is composite.

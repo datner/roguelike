@@ -1,3 +1,9 @@
+---
+permalink: roguelike/decisions/0011-stats-and-weapons
+title: 0011-stats-and-weapons
+type: note
+---
+
 # 0011 — Creature stats and weapon attributes
 
 Status: Accepted

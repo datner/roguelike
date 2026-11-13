@@ -1,3 +1,9 @@
+---
+permalink: roguelike/decisions/0008-save-games
+title: 0008-save-games
+type: note
+---
+
 # 0008 — Save games
 
 Status: Accepted

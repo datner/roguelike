@@ -1,3 +1,9 @@
+---
+permalink: roguelike/decisions/0025-origins
+title: 0025-origins
+type: note
+---
+
 # 0025 — Origins: what a character starts as, as data
 
 Status: Accepted

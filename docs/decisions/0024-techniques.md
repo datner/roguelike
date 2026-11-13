@@ -1,3 +1,9 @@
+---
+permalink: roguelike/decisions/0024-techniques
+title: 0024-techniques
+type: note
+---
+
 # 0024 — Techniques
 
 Status: Accepted

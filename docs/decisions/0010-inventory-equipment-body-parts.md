@@ -1,3 +1,9 @@
+---
+permalink: roguelike/decisions/0010-inventory-equipment-body-parts
+title: 0010-inventory-equipment-body-parts
+type: note
+---
+
 # 0010 — Inventory, equipment and body parts
 
 Status: Accepted

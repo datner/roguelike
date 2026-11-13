@@ -1,3 +1,9 @@
+---
+permalink: roguelike/plans/spells
+title: spells
+type: note
+---
+
 # Plan: spells and magic systems
 
 Summary: Spells paid for in different ways through disciplines, with areas, allegiance and summons.

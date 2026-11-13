@@ -1,3 +1,9 @@
+---
+permalink: roguelike/decisions/0021-shared-front-crate
+title: 0021-shared-front-crate
+type: note
+---
+
 # 0021 — Frontends share their flows through a `front` crate
 
 Status: Accepted

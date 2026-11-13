@@ -1,3 +1,9 @@
+---
+permalink: roguelike/plans/rest
+title: rest
+type: note
+---
+
 # Plan: rest
 
 Summary: Health comes back from a rest budget per floor; camp heals in full.

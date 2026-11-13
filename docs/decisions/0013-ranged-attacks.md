@@ -1,3 +1,9 @@
+---
+permalink: roguelike/decisions/0013-ranged-attacks
+title: 0013-ranged-attacks
+type: note
+---
+
 # 0013 — Thrown and fired attacks
 
 Status: Accepted

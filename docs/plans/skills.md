@@ -1,3 +1,9 @@
+---
+permalink: roguelike/plans/skills
+title: skills
+type: note
+---
+
 # Plan: skills, discovery and styles
 
 Summary: Progression by use: skills, discovery, proficiencies, styles, lessons and lore.

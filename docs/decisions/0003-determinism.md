@@ -1,3 +1,9 @@
+---
+permalink: roguelike/decisions/0003-determinism
+title: 0003-determinism
+type: note
+---
+
 # 0003 — Seeded determinism, enforced by clippy
 
 Status: Superseded by 0005

@@ -22,6 +22,21 @@ plans() {
   done
 }
 
+# The plan without its frontmatter (docs/ is a basic-memory project, which gives each note one).
+body() {
+  local line n=0 in_front=0
+  while IFS= read -r line; do
+    n=$((n + 1))
+    if ((n == 1)) && [[ $line == --- ]]; then
+      in_front=1
+    elif ((in_front)); then
+      [[ $line != --- ]] || in_front=0
+    else
+      printf '%s\n' "$line"
+    fi
+  done <"$1"
+}
+
 # Slice headings, without the `### `.
 slices() {
   rg -N '^### ' -r '' "$1" || true
@@ -46,14 +61,15 @@ index() {
 
 outline() {
   # The header (Summary, Read first) whole, since the outline cuts a section's opening short.
-  rg -N -m1 -B100 '^## ' "$1" | rg -v '^(## |$)' || true
+  body "$1" | rg -N -m1 -B100 '^## ' | rg -v '^(## |$)' || true
   scripts/doc.sh "$1" | tail -n +2
 }
 
 # Prints what one plan breaks of the format, nothing if it follows it.
 lacks() {
   local plan=$1 line in_slices=0 n=0
-  [[ $(head -n 1 "$plan") == '# Plan: '* ]] || echo "$plan: first line is not '# Plan: <title>'"
+  [[ $(body "$plan" | rg -m1 -v '^$' || true) == '# Plan: '* ]] ||
+    echo "$plan: first line (after the frontmatter) is not '# Plan: <title>'"
   rg -q '^Summary: \S' "$plan" || echo "$plan: no 'Summary: <one sentence>' line"
   rg -q '^## Goal$' "$plan" || echo "$plan: no '## Goal' section"
   rg -q '^## Slices$' "$plan" || echo "$plan: no '## Slices' section"
