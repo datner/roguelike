@@ -43,3 +43,6 @@ this whatever the harness default says); test output through `grep`/`tail`;
 read only the shots a change touches, cropped.
 
 Exempt: tooling for agents working on the gui; builds no game system.
+
+## Relations
+- part_of [[Plans]]

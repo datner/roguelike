@@ -112,3 +112,13 @@ Each slice ends with `scripts/check.sh` green and a commit, and is marked done h
 
 Depth (`depth.md`) extends this plan: way-landings and the bottom are `Dungeon` data read in
 `dive::build`.
+
+## Relations
+- part_of [[Plans]]
+- builds_on [[vision]]
+- builds_on [[0005-rng-streams]]
+- builds_on [[0008-save-games]]
+- builds_on [[0009-zones-and-camera]]
+- relates_to [[0015-sides-and-summons]]
+- relates_to [[depth]]
+- relates_to [[legacy]]

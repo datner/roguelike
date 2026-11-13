@@ -77,3 +77,9 @@ Each slice ends with `scripts/check.sh` green and a commit, and is marked done h
 - The floor bot banking at landings (it plays one dive down).
 
 Exempt: extends dives; its connections are listed in dives.md.
+
+## Relations
+- part_of [[Plans]]
+- builds_on [[vision]]
+- builds_on [[dives]]
+- builds_on [[0009-zones-and-camera]]

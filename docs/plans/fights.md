@@ -238,3 +238,14 @@ The owner's tuning after the bench reading above (the archer at equal speed was 
 - techniques: a shove into a chasm or deep water kills (fights-2's `Command::Sink`).
 
 `fights-2.md` extends this plan; its warning, rubble and deep water are listed here.
+
+## Relations
+- part_of [[Plans]]
+- builds_on [[vision]]
+- builds_on [[0002-command-queue]]
+- builds_on [[0005-rng-streams]]
+- builds_on [[0006-time-model]]
+- builds_on [[0007-fov-and-ai-sight]]
+- builds_on [[0015-sides-and-summons]]
+- builds_on [[0024-techniques]]
+- relates_to [[fights-2]]

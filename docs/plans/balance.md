@@ -154,3 +154,14 @@ Each slice ends with `scripts/check.sh` green and a commit, and is marked done h
 
 
 Exempt: the balance bench, a tool; builds no game system.
+
+## Relations
+- part_of [[Plans]]
+- builds_on [[0005-rng-streams]]
+- builds_on [[0006-time-model]]
+- builds_on [[0017-skills]]
+- builds_on [[0024-techniques]]
+- relates_to [[0009-zones-and-camera]]
+- relates_to [[0019-styles]]
+- relates_to [[floor-bot]]
+- relates_to [[vision]]

@@ -86,3 +86,9 @@ wanderer carries a bow, a quiver and a torch") instead of what the code does. Af
 ## Connections
 
 Exempt: tests and checks; builds no game system.
+
+## Relations
+- part_of [[Plans]]
+- builds_on [[0005-rng-streams]]
+- builds_on [[0008-save-games]]
+- builds_on [[0013-ranged-attacks]]

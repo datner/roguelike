@@ -3,7 +3,7 @@ permalink: roguelike/plans/knowledge-graph
 title: knowledge-graph
 type: note
 status: open
-open_slices: 4
+open_slices: 3
 ---
 # Plan: knowledge-graph — the docs linked for basic-memory
 
@@ -51,7 +51,7 @@ mechanically from the references it already makes, so the graph can be walked wi
 
 - `docs/decisions/0015-*.md` to `0027-*.md`, by the recipe below.
 
-### 4. Plans, agent-tooling to fights — open
+### 4. Plans, agent-tooling to fights — done
 
 - `docs/plans/`: agent-tooling, balance, bench-cli, bow-dancing, calibration, cleanup,
   content-free-tests, crafting, depth, dives, fights.

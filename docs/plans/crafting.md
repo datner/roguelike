@@ -189,3 +189,13 @@ Each slice ends with `scripts/check.sh` green and a commit, and is marked done h
 - discovery: a craft with a rare material calls `discovery::inspire`
 - origins: an origin's blueprint lists the recipes it starts knowing in `Recipes`
 - legacy: `MadeBy` stays on a crafted thing in the ruins, so a predecessor's work says whose it was *(planned: crafting, once the game knows the character's name)*
+
+## Relations
+- part_of [[Plans]]
+- builds_on [[vision]]
+- builds_on [[legacy]]
+- builds_on [[0004-data-driven-blueprints]]
+- builds_on [[0005-rng-streams]]
+- builds_on [[0008-save-games]]
+- builds_on [[0017-skills]]
+- builds_on [[0018-discovery]]

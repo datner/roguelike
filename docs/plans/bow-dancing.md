@@ -148,3 +148,12 @@ component: blueprint `ComponentDef`, `SavedComponent` + round-trip test, `SAVE_V
 - ai: the spirit wolf trips (`SpiritWolf.ron`, through `technique::ready`).
 - training: `KickingPrimer` teaches a kick as a lesson.
 - crafting: fletching makes the arrows it spends *(vision)*
+
+## Relations
+- part_of [[Plans]]
+- builds_on [[techniques]]
+- builds_on [[0013-ranged-attacks]]
+- builds_on [[0017-skills]]
+- builds_on [[0019-styles]]
+- builds_on [[0024-techniques]]
+- relates_to [[vision]]

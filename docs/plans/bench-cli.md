@@ -96,3 +96,9 @@ Each slice ends with `scripts/check.sh` green and a commit, and is marked done h
 - A full-screen terminal UI, an argument-parsing crate, caching results between runs.
 
 Exempt: tooling; builds no game system.
+
+## Relations
+- part_of [[Plans]]
+- builds_on [[balance]]
+- builds_on [[floor-bot]]
+- relates_to [[0005-rng-streams]]
