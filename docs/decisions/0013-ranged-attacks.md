@@ -90,3 +90,9 @@ It applies to every shooter, not only the player, and is worked out in
 `ranged::ready_fire`, which the command, `aim` and AI share, so the preview
 shows the lower chance and flags it (`Aim::point_blank`). Thrown things are
 not affected. A style may waive it (bow dancing, its own slice).
+
+## Relations
+- part_of [[Decisions]]
+- relates_to [[0012-damage-types]]
+- relates_to [[0017-skills]]
+- relates_to [[bow-dancing]]

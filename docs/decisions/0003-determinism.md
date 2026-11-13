@@ -20,3 +20,6 @@ All simulation randomness comes from `GameState.rng` (`rand_pcg::Pcg64`, seeded 
 - Same seed + same input sequence ⇒ same state; tests can assert exact positions.
 - Changing the *order* of RNG calls changes every seeded world. That's allowed, but call it out in the commit.
 - If we add save/replay, logging the input sequence alongside the seed is enough to reproduce a session.
+
+## Relations
+- part_of [[Decisions]]

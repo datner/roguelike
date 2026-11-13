@@ -19,3 +19,6 @@ Input handlers and systems push `Command`s onto the queue on `GameState`. The ap
 - Borrowing stays simple; every state change has one entry point to log, replay, or test.
 - Ordering is explicit: a command sees the effects of every command applied before it.
 - Part behaviour is expressed as event handlers that see `&World` and emit commands (see `game/src/event.rs`); the queue is what keeps them borrow-free. Handler ordering lives in `game/src/prio.rs`.
+
+## Relations
+- part_of [[Decisions]]

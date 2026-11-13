@@ -66,3 +66,9 @@ are runtime-only, so neither can be written to disk as-is.
 - Save-on-quit loses progress on a crash, and dying keeps an older save
   loadable (no permadeath yet). Autosave, slots, character select and
   deleting saves on death are left for a real save policy.
+
+## Relations
+- part_of [[Decisions]]
+- relates_to [[0001-workspace-and-rendering-seam]]
+- relates_to [[0005-rng-streams]]
+- relates_to [[0006-time-model]]

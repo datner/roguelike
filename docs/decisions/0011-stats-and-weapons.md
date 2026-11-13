@@ -35,3 +35,6 @@ meeting the attributes of what it wields, as in Caves of Qud.
   dodge) and penetration are not modelled. Add each with the rule that
   reads it, and expect it to change combat RNG draws per hit.
 - Stats are all 16 in data today, so balance is unchanged until tuned.
+
+## Relations
+- part_of [[Decisions]]

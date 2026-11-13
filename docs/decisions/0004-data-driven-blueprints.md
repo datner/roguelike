@@ -29,3 +29,6 @@ Blueprint files are named after the blueprint in PascalCase (`Goblin.ron`), may 
 - On-hit effects are a part (`OnHit`), not a weapon feature: after a melee `DealDamage` that deals more than 0, `AfterHit` is fired at the attacker, so its own parts and its equipment's handle it like any event. `DealDamage` carries a `DamageCause`; effect damage never fires `AfterHit`, so effects cannot chain. Rolls use the combat stream, one per entry per hit, and each success applies an independent effect instance.
 - Load also rejects equipment cycles (after flattening, since a cycle can run through inherited lists; the error lists the blueprints around it) and any on-hit effect blueprint without a `Duration`, possibly inherited (the error names the referrer and the effect). Spawning and `ApplyEffect` therefore don't re-check either; `ApplyEffect` keeps only a debug assertion.
 - On a lethal melee hit, `Die` is queued before the commands `AfterHit` emits. `AfterHit` still fires and rolls every entry, so combat-stream draws don't depend on whether the hit killed; effects aimed at the dead victim are silent no-ops, while effects aimed at anyone still alive apply.
+
+## Relations
+- part_of [[Decisions]]

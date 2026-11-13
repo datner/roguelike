@@ -50,3 +50,8 @@ seeing hecs types (ADR 0001).
 - Two-handed items and parts holding several items are not modelled.
 - Death still despawns everything a creature carries; dropping loot is a
   follow-up.
+
+## Relations
+- part_of [[Decisions]]
+- relates_to [[0004-data-driven-blueprints]]
+- relates_to [[0001-workspace-and-rendering-seam]]

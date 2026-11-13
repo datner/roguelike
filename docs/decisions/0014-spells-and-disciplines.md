@@ -136,3 +136,12 @@ The claiming discipline also sets `CheckCast.way` (cooldown, mana, blood,
 scroll), and `CheckCast`/`PayCost` carry `Mastery`, the caster's
 discipline-skill levels, which the mana and blood handlers use to ease
 their price. Handlers still never see skills directly.
+
+## Relations
+- part_of [[Decisions]]
+- relates_to [[0006-time-model]]
+- relates_to [[0007-fov-and-ai-sight]]
+- relates_to [[0012-damage-types]]
+- relates_to [[0016-terrain-elements-and-runes]]
+- relates_to [[0015-sides-and-summons]]
+- relates_to [[0017-skills]]

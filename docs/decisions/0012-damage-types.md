@@ -42,3 +42,6 @@ kind. More kinds, such as elements, come later.
   resists slashing and blunt by 1 and piercing by 0, so melee numbers with
   the starting gear are unchanged.
 - Ranged and thrown attacks will use the same rule with their own kinds.
+
+## Relations
+- part_of [[Decisions]]

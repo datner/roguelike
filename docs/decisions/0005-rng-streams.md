@@ -29,3 +29,7 @@ ADR 0003 routed all randomness through a single `GameState.rng`. With one shared
 - Stream ids are part of the save/seed format: never renumber or reuse one. Changing one reshuffles that subsystem for every seed.
 - Streams share the seed as initial state and differ only by increment. PCG streams built this way are distinct but not guaranteed statistically independent. That's fine for a game; revisit if we ever need stronger independence (e.g. hash the seed per stream).
 - The event context (`game/src/event.rs`) exposes a single RNG, currently the combat stream, because every handler today is combat. When a non-combat subsystem starts firing events, dispatch (`game/src/command.rs`) should pass that subsystem's stream instead.
+
+## Relations
+- part_of [[Decisions]]
+- supersedes [[0003-determinism]]

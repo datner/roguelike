@@ -50,3 +50,8 @@ zones without building it yet.
 - Multiple zones, edge transitions and per-zone saves will need zone
   identity in `GameState` and the save format; revisit then. A deadzone
   camera would change only `game/src/camera.rs`.
+
+## Relations
+- part_of [[Decisions]]
+- relates_to [[0005-rng-streams]]
+- relates_to [[0004-data-driven-blueprints]]

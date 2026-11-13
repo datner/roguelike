@@ -24,3 +24,6 @@ The player needs a field of view and remembered terrain, and hostiles need to st
 - Adding darkness, blindness, other differing sight radii or per-actor senses breaks the assumption: that function must then compute (or cache) the actor's own view. Its doc comment lists the conditions.
 - **Future projectile targeting must use a line consistent with this FOV** (for example, a line that stays within the symmetric sector / Ford's "visible iff centre in sector" rule). A Bresenham line would let you see a target you can't shoot, or shoot one you can't see.
 - Moving into a wall is still refused for every wall, seen or not; costs for bumping unseen walls are out of scope.
+
+## Relations
+- part_of [[Decisions]]

@@ -20,3 +20,6 @@ A Cargo workspace with `game` (library: all simulation) and `term` (binary: cros
 - Anything visual (colours, glyphs, highlighting, targeting overlays) must be expressible as `Cell`s or as a new abstract output type in `game` — no reaching for terminal features from simulation code.
 - The frontend sends intent only: it passes a `PlayerAction` to the turn entry point (`game/src/time.rs`) and `game` resolves the actor and the commands, so `term` never holds a `Command`, an `Entity` or any hecs value (checked by `scripts/check.sh`).
 - Tile→screen mapping lives in one place (`term/src/widgets/map_widget.rs`), so 2-chars-per-tile later is a one-function change.
+
+## Relations
+- part_of [[Decisions]]

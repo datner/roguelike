@@ -29,3 +29,6 @@ The game needs time before monsters can fight back or effects can wear off: acto
 - Speed 0 actors never become ready again after acting. An actor with no `Speed` isn't scheduled at all.
 - The player's action is applied by the turn entry point (`game/src/time.rs`), which then runs the world. Input that `game/src/command.rs` refuses up front (moving into a known wall) is neither applied nor followed by world time: it costs nothing and only logs a message. Anything that should happen "between turns" must be a timer or an actor, never frontend code.
 - Out of scope for now: activities/interruption, a reality bubble (every actor everywhere is scheduled), and duration-modifier events (resistances).
+
+## Relations
+- part_of [[Decisions]]
