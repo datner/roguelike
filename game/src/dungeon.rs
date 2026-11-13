@@ -174,6 +174,61 @@ pub enum Spot {
     /// Any floor tile.
     #[default]
     Open,
+    /// In tall grass, which hides the group until you are near.
+    Grass,
+    /// On floor beside a door, so opening it shows them.
+    Door,
+    /// On floor beside a drop (chasm or deep water): a shove is a kill.
+    Edge,
+    /// A dead end: floor with at most two open neighbours, the two touching
+    /// (a cap, not a corridor), so the group is walked into.
+    Den,
+}
+
+impl Spot {
+    /// Tiles of `map` the anchor may be drawn from, row-major; a pure
+    /// function of what `dive::build` laid. Empty when the floor has none:
+    /// the caller falls back to `Open`.
+    pub(crate) fn candidates(self, map: &Map) -> Vec<(i32, i32)> {
+        let mut found = Vec::new();
+        for y in 0..map.height {
+            for x in 0..map.width {
+                if self.allows(map, x, y) {
+                    found.push((x, y));
+                }
+            }
+        }
+        found
+    }
+
+    fn allows(self, map: &Map, x: i32, y: i32) -> bool {
+        use crate::input::Dir;
+        let here = map.get(x, y);
+        let around = || {
+            Dir::ALL.into_iter().map(move |dir| {
+                let (dx, dy) = dir.delta();
+                (x + dx, y + dy)
+            })
+        };
+        match self {
+            Spot::Grass => here == Some(&Tile::Grass),
+            _ if here != Some(&Tile::Floor) => false,
+            Spot::Open => true,
+            Spot::Door => around()
+                .any(|(nx, ny)| matches!(map.get(nx, ny), Some(Tile::Door | Tile::DoorOpen))),
+            Spot::Edge => around().any(|(nx, ny)| Tile::is_drop(map.get(nx, ny))),
+            Spot::Den => {
+                let open: Vec<_> = around()
+                    .filter(|&(nx, ny)| Tile::is_open(map.get(nx, ny)))
+                    .collect();
+                match open[..] {
+                    [_] => true,
+                    [a, b] => (a.0 - b.0).abs().max((a.1 - b.1).abs()) <= 1,
+                    _ => false,
+                }
+            }
+        }
+    }
 }
 
 fn first_floor() -> u32 {
@@ -515,6 +570,85 @@ pub(crate) mod tests {
         assert_eq!(gather(&map, (20, 10), |_| true, 9, 4).len(), 3);
         // Nothing past the radius, either.
         assert_eq!(gather(&map, (20, 10), |_| true, 9, 1).len(), 2);
+    }
+
+    #[test]
+    fn each_spot_allows_its_own_ground() {
+        let mut map = crate::map::tests::room();
+        assert!(Spot::Grass.candidates(&map).is_empty());
+        assert!(Spot::Door.candidates(&map).is_empty());
+        assert!(Spot::Edge.candidates(&map).is_empty());
+        map.set(20, 10, Tile::Grass);
+        assert_eq!(Spot::Grass.candidates(&map), vec![(20, 10)]);
+        map.set(30, 10, Tile::Door);
+        let beside = Spot::Door.candidates(&map);
+        assert!(beside.contains(&(29, 10)) && beside.contains(&(31, 11)));
+        assert!(!beside.contains(&(30, 10)), "not the door itself");
+        assert!(!beside.contains(&(27, 10)));
+        map.set(10, 15, Tile::Chasm);
+        let edge = Spot::Edge.candidates(&map);
+        assert!(edge.contains(&(10, 14)) && edge.contains(&(11, 16)));
+        assert!(!edge.contains(&(10, 13)));
+        // Open is every floor tile, and a spot never names a wall.
+        assert!(
+            Spot::Open
+                .candidates(&map)
+                .iter()
+                .all(|&(x, y)| map.get(x, y) == Some(&Tile::Floor))
+        );
+    }
+
+    #[test]
+    fn a_den_is_a_dead_end_not_a_corridor() {
+        let mut map = crate::map::tests::room();
+        for x in 0..map.width {
+            for y in 0..map.height {
+                map.set(x, y, Tile::Wall);
+            }
+        }
+        // A corridor running east to a cap at (24, 10), a stub off it at (22, 9).
+        for x in 20..25 {
+            map.set(x, 10, Tile::Floor);
+        }
+        map.set(22, 9, Tile::Floor);
+        let den = Spot::Den.candidates(&map);
+        assert!(den.contains(&(24, 10)), "the cap");
+        assert!(!den.contains(&(22, 10)), "a junction is not a dead end");
+        assert!(den.contains(&(20, 10)), "the other cap");
+        assert!(!den.contains(&(23, 10)), "a corridor passes through");
+    }
+
+    #[test]
+    fn a_spot_the_floor_lacks_falls_back_to_open() {
+        // The test caves have no doors, chasms or grass.
+        for at in [Spot::Door, Spot::Edge, Spot::Grass] {
+            let pack = Encounter {
+                at,
+                ..Encounter::of(&[("Goblin", 2)], 3)
+            };
+            let state = game_with(4, vec![pack]);
+            assert_eq!(goblin_tiles(&state).len(), 6, "{at:?}");
+        }
+    }
+
+    #[test]
+    fn a_group_anchors_on_its_spot_when_the_floor_has_one() {
+        let mut state = crate::state::tests::bare_state_seeded(0);
+        let mut map = crate::map::tests::room();
+        map.set(30, 10, Tile::Door);
+        state.map = map;
+        let encounter = Encounter {
+            at: Spot::Door,
+            ..Encounter::of(&[("Goblin", 1)], 1)
+        };
+        for seed in 0..5 {
+            state.rngs = crate::rng::Rngs::new(seed, seed);
+            state.place(&encounter, (1, 1)).unwrap();
+        }
+        let beside = Spot::Door.candidates(&state.map);
+        let goblins = goblin_tiles(&state);
+        assert_eq!(goblins.len(), 5);
+        assert!(goblins.iter().all(|at| beside.contains(at)));
     }
 
     #[test]

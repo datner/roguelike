@@ -11,7 +11,7 @@ use crate::camera::camera;
 use crate::cell::{Cell, Rgb};
 use crate::combat;
 use crate::command::Command;
-use crate::dungeon::Encounter;
+use crate::dungeon::{Encounter, Spot};
 use crate::entity::{Appearance, Energy, Item, Position, Quiver, SpawnSeq, Speed};
 use crate::event::EventRegistry;
 use crate::explore::ExploreItems;
@@ -310,15 +310,35 @@ impl GameState {
     /// tiles nearest the anchor, in the order listed (`dungeon::gather`).
     /// Members that don't fit within `GROUP_RADIUS` are dropped. False when
     /// the floor has no room for an anchor, so the caller stops.
-    fn place(&mut self, encounter: &Encounter, from: (i32, i32)) -> Result<bool, BlueprintError> {
+    pub(crate) fn place(
+        &mut self,
+        encounter: &Encounter,
+        from: (i32, i32),
+    ) -> Result<bool, BlueprintError> {
         let occupied = self.occupied();
-        let Some(anchor) = choose_spawn_position(
-            &self.map,
-            &occupied,
-            from,
-            CREATURE_MIN_DISTANCE,
-            &mut self.rngs.spawn,
-        ) else {
+        // A spot with no free candidate on this floor falls back to open
+        // ground, so a dungeon without doors can still list a door group.
+        let spot: Vec<(i32, i32)> = encounter
+            .at
+            .candidates(&self.map)
+            .into_iter()
+            .filter(|&(x, y)| {
+                (x - from.0).abs().max((y - from.1).abs()) >= CREATURE_MIN_DISTANCE
+                    && !occupied.contains(&(x, y))
+            })
+            .collect();
+        let anchor = if encounter.at == Spot::Open || spot.is_empty() {
+            choose_spawn_position(
+                &self.map,
+                &occupied,
+                from,
+                CREATURE_MIN_DISTANCE,
+                &mut self.rngs.spawn,
+            )
+        } else {
+            Some(spot[self.rngs.spawn.random_range(0..spot.len())])
+        };
+        let Some(anchor) = anchor else {
             return Ok(false);
         };
         let lineup: Vec<&str> = encounter.lineup().collect();
