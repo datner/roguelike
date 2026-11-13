@@ -3,7 +3,7 @@ permalink: roguelike/plans/encounters
 title: encounters
 type: note
 status: open
-open_slices: 3
+open_slices: 1
 ---
 
 # Plan: encounters — groups placed on purpose, some of them asleep
