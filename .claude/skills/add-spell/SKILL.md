@@ -12,7 +12,7 @@ Pick the branch; a task may take more than one.
 ## A. New spell (existing school and payloads)
 
 1. `data/entities/<Name>.ron` modelled on `Firebolt.ron`. Its school must be claimed by a discipline some caster has, or the cast fails with "You have no way to cast …".
-2. Teach it: attach it to the caster (the player's starting spells are in `GameState::new`; an NPC lists it in its blueprint).
+2. Teach it: attach it to the caster (the player's starting spells are in `GameState::new`; another creature lists it in its blueprint).
 3. Test: the caster can `ready_cast` it, and casting it on `bare_state()` does what its payload says.
 
 ## B. New discipline (a new way to pay)

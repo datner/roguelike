@@ -96,7 +96,7 @@ origins and legacy are separate plans; this one stops where they start.
    react to them: a Fencing riposte on a perfect dodge, a shield bash or wear on the deflecting item on a
    deflection. A perfect dodge teaches more. Deflection names the item that turned the blow
    (`Deflected { attacker, defender, by }`). Blocking full hits with a shield is a separate, later thing.
-8. **Only the player learns** (owner's decision). Monsters have fixed `Skills` from their blueprint and
+8. **Only the player learns** (owner's decision). Creatures have fixed `Skills` from their blueprint and
    never gain XP: they do not live long or act consistently enough for growth to mean anything. The
    `Learner` part marks the player.
 9. **Feedback.** A log line when a skill gains a level ("Your dagger skill rises to 3."), never per hit.

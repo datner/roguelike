@@ -49,7 +49,7 @@ cannot be ground out by repetition. The build plan is
 - **Training happens inside the attack's applier** (`skill::train`, called
   from `command::attack`), not through its own `Command`: it is part of
   applying the attack, and the skill list it carries isn't `Copy`.
-- **Only `Learner` creatures gain XP**: the player. Monsters have fixed
+- **Only `Learner` creatures gain XP**: the player. Creatures have fixed
   `Skills` from their blueprint (`Skills({"Dagger": 2})` in levels).
 - **What a level does, for now: damage.** Every 4 levels of the effective
   level add 1 to `Strike.bonus`; `Strike.level` carries the level for the

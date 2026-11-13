@@ -1,0 +1,70 @@
+---
+title: Glossary
+type: note
+permalink: roguelike/glossary
+---
+
+# Glossary
+
+One word per concept, used the same way in plans, agent briefs, agent reports, commits and code. A
+word an agent meets in a plan should be the word it greps for in the code. The terms follow the
+code's type names where one exists.
+
+`Not:` words are banned in prose: `scripts/glossary.sh`, run by `scripts/check.sh`, rejects them
+in the docs, the CLAUDE.md files, agents and skills. Text in backticks is exempt, so a cited type or
+quote passes. Only words with no second meaning are banned; for words that have one, `Say:` tells
+you which meaning keeps the bare word.
+
+## The world
+
+- **creature** — anything with a body that takes turns: the player, a hostile, a summon. Not: monster, mob, npc.
+- **hostile** — a creature on a side against the player's (`Hostile`). "enemy" and "foe" stay relative: an enemy *of* some creature.
+- **side** — who fights whom (`Side`, ADR 0015). Not: team. Say: "side panel" in full for the gui's.
+- **tile** — a terrain kind on the map (`map::Tile`). A `Cell` is what the game draws, not terrain.
+- **floor** — one generated map of a dungeon, visited during a dive. Say: "level" is for skills and attunement, never a floor; a floor's place in its dungeon is its "depth".
+- **dungeon** — a themed set of floors, one RON file (`dungeon::Dungeon`).
+- **dive** — one trip from camp into a dungeon, floor after floor (`DiveRun` in the bench). Not: expedition.
+- **camp** — the map between dives (`camp::Camp`). Not: hub.
+- **phase** — the world's current lean on elements, skills and spawns (`phase::Phase`). Say: never for a part of a plan; that is a slice.
+- **encounter** — a group of creatures placed together on a floor (`dungeon::Encounter`); its creatures are members.
+- **spot** — the kind of ground an encounter is placed on (`dungeon::Spot`).
+- **zone** — the chunk of world the simulation pages in (`zone.rs`, ADR 0009). Say: "area" is a spell's shape (`area.rs`), "room" is the generator's.
+
+## Content and rules
+
+- **blueprint** — a RON description of a kind of thing, resolved from its parents (`Blueprint`, ADR 0004). Not: prefab. (`archetype` is hecs storage.)
+- **part** — a reusable property a blueprint names, stored as an ECS component (the `add-part` skill). Say: "body part" in full for `BodyPart`.
+- **command** — a requested state change, queued and applied in order (`Command`, ADR 0002). Say: "action" is the player's input (`PlayerAction`) and the bench's `Act`.
+- **event** — a fact fired at an entity after something happened, for its parts to handle (ADR 0010).
+- **tick** — the unit of game time (`time::Tick`); `GameState.now` is the current one. A **turn** is one creature acting.
+- **rng stream** — one seeded random sequence per subsystem (`Rngs`, ADR 0005). Say: "effects stream" in full for `Fx`; bare "stream" is neither.
+- **odds** — a hit's chance with its named reasons (`aim::Chances`). "chance" is fine for the number alone.
+- **effect** — a timed change on a creature (`effect.rs`). Not: buff, debuff. Say: "status line" and "status effect" in full.
+- **item** — a thing in an inventory or on the ground (`Item`). Equipment is the items worn.
+- **skill** — trained by use, with a level and xp (ADR 0017). A **proficiency** and an **ability** are their own types (`Proficiency`, `Ability`), not skills.
+- **style** — a set of tags granting combat leans (`Style`, ADR 0019). Not: stance.
+- **technique** — a special action with body or blade, paid in turns, recharge and stamina (`Technique`, ADR 0024). Say: "move" is walking; "attack" is the verb.
+- **spell** — a castable effect with a payload and a shape (`Spell`).
+- **discipline** — a way of paying for a spell: mana, heat, reagents, HP. Say: a **school** is a spell's family (`School`); a **domain** a skill's (`skill::Domain`).
+- **origin** — the background a character starts from (`Origin`, ADR 0025). "class" only to say there are none.
+- **legacy** — what a dead character leaves the next of the lineage (`legacy::Legacy`).
+
+## Building it
+
+- **plan** — a design doc in `docs/plans/`, built in slices.
+- **slice** — one numbered unit of a plan, built and committed by one agent. Say: never "phase" or "step" for it; a step is one bullet of a slice.
+- **ADR** — a numbered decision in `docs/decisions/`.
+- **check** — `scripts/check.sh`; "green" when it passes. Name any other check by its script.
+- **build** — a character the bench measures (`balance::Build`). Say: "compile" for cargo's.
+- **doll** — a target creature in a bench scenario. Say: `dummy` is the testkit's helper, not a doll.
+- **scenario** — where a build and its dolls stand (`balance::Scenario`).
+- **run** — one bench measurement (`balance::Run`). Say: "dive" for the trip, "run" a command only as a verb.
+- **bench report** — `bench/report.md`; **agent report** — what a spawned agent returns. Never bare "report" when both are in play.
+- **shot** — a gui screenshot from `scripts/shots.sh`, checked against its **reference** in `gui/tests/snapshots/`. Say: "ranged shot" for `aim::Shot`.
+- **front session** — `front::Session`; **agent session** — a Claude session. Bare "session" means the agent's.
+- **brief** — the prompt a spawned agent gets (global CLAUDE.md, Writing for agents).
+
+## Relations
+
+- relates_to [[Plans]]
+- relates_to [[vision]]

@@ -6,7 +6,7 @@ Tooling comes from the nix flake's dev shell, which direnv loads; the session
 already runs in it, so commands need no `nix develop` prefix.
 
 - **Before saying you're done:** `scripts/check.sh` — fmt, code-map freshness,
-  crate-boundary check, plan format, skills' pointers, clippy `-D warnings`,
+  crate-boundary check, plan format, glossary words, skills' pointers, clippy `-D warnings`,
   tests. Quiet on success; runs every
   step and prints the output of each that failed. Names narrow it:
   `scripts/check.sh docs` (the doc checks, seconds; enough for a change
@@ -125,6 +125,13 @@ The global session rules apply; here the plans in `docs/plans/` carry state.
 - A job is a design discussion that ends in a plan, or one slice of one.
 - Slices go to the `slice` agent, not `execute`. If it fails `check.sh` twice
   on a slice, do that slice yourself.
+- A slice agent's brief is the plan name and slice, plus what the plan can't
+  know: earlier slices that departed from it, what was tried, the worktree
+  path. Briefs, plans and reports follow the global "Writing for agents";
+  slices follow `docs/plans/README.md` (A slice).
+- `docs/glossary.md` fixes the words for the game's concepts. Use them in
+  briefs, plans, reports, commits and code. A new concept gets its entry when
+  its plan is written.
 - Bench output is the usual reading-heavy question for an `Explore`
   subagent.
 
@@ -204,7 +211,8 @@ The global session rules apply; here the plans in `docs/plans/` carry state.
 
 ## Reporting
 
-The user reads the code and asks when something is unclear. Keep reports short and factual.
+This is the report to the user. A spawned agent reports to its parent in the agent report format
+instead. The user reads the code and asks when something is unclear. Keep reports short and factual.
 
 - Structure: **Changed** (one line per file or area), **Left out** (only if something was deliberately skipped), **Follow-ups** (only if there are any), and **Check** (`scripts/check.sh` result). Leave out empty sections.
 - One line per item. No prose paragraphs, no story of how you got there, no restating the task.
