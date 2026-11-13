@@ -48,3 +48,8 @@ qualification. Plan: `docs/plans/skills.md`, slice 6.
   needs more context than an event carries needs the event to carry it.
 - Discoveries granting styles or recipes extend `Grant`; requirements on
   styles extend `Requirement`.
+
+## Relations
+- part_of [[Decisions]]
+- relates_to [[vision]]
+- relates_to [[skills]]

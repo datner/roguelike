@@ -39,3 +39,9 @@ like is content (ADR 0004), and `game` outputs `Grid<Cell>` (ADR 0001).
   player, an animated goblin and torch).
 - A sprite is one layer: an item on a floor tile hides the floor's sprite.
   Layers would be a later change to `Cell`.
+
+## Relations
+- part_of [[Decisions]]
+- relates_to [[0020-windowed-frontend-egui]]
+- relates_to [[0004-data-driven-blueprints]]
+- relates_to [[0001-workspace-and-rendering-seam]]

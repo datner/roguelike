@@ -58,3 +58,10 @@ one viewer: the player's field of view, reused by every hostile (ADR 0007).
   sides behind `side::enemies`, and a situation's engaged participants
   perceive each other out of the player's view, the one planned exception to
   the shared view.
+
+## Relations
+- part_of [[Decisions]]
+- relates_to [[0007-fov-and-ai-sight]]
+- relates_to [[0006-time-model]]
+- relates_to [[0005-rng-streams]]
+- relates_to [[vision]]

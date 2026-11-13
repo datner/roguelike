@@ -52,3 +52,11 @@ last ones left (docs/plans/legacy.md), so a life needs a form that outlives its 
 - Death is final: there is no save to continue after it.
 - A record is the only thing a new game reads from a past life: the same seed, origin and records
   give the same game.
+
+## Relations
+- part_of [[Decisions]]
+- relates_to [[vision]]
+- relates_to [[legacy]]
+- relates_to [[legibility]]
+- relates_to [[0018-discovery]]
+- relates_to [[0017-skills]]

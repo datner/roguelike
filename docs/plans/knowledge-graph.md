@@ -3,7 +3,7 @@ permalink: roguelike/plans/knowledge-graph
 title: knowledge-graph
 type: note
 status: open
-open_slices: 3
+open_slices: 1
 ---
 # Plan: knowledge-graph — the docs linked for basic-memory
 
@@ -43,11 +43,11 @@ mechanically from the references it already makes, so the graph can be walked wi
 - `scripts/links.sh`, a `links` step in `check.sh`; the plan Format and ADR Template gain
   `## Relations`; the two READMEs retitled `Plans` and `Decisions`.
 
-### 2. ADRs 0001–0014 — open
+### 2. ADRs 0001–0014 — done
 
 - `docs/decisions/0001-*.md` to `0014-*.md`, by the recipe below.
 
-### 3. ADRs 0015–0027 — open
+### 3. ADRs 0015–0027 — done
 
 - `docs/decisions/0015-*.md` to `0027-*.md`, by the recipe below.
 

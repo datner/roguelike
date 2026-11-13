@@ -160,3 +160,8 @@ cannot be ground out by repetition. The build plan is
   each spell (by name, recorded in `Attuned`). It reads what other
   creatures cast when looking: their spells from level 1, their damage
   from level 3.
+
+## Relations
+- part_of [[Decisions]]
+- relates_to [[vision]]
+- relates_to [[skills]]

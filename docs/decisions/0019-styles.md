@@ -75,3 +75,12 @@ as before. A second principle, `SteadyClose`, waives point blank (ADR 0013);
 A third principle, `Gather` (bow dancing from level 1): with every action
 its follower takes, arrows lying on or next to its tile go back in its
 quiver, free (`ammo::gather`, run where an action's energy is charged).
+
+## Relations
+- part_of [[Decisions]]
+- relates_to [[0018-discovery]]
+- relates_to [[vision]]
+- relates_to [[skills]]
+- relates_to [[0024-techniques]]
+- relates_to [[bow-dancing]]
+- relates_to [[0013-ranged-attacks]]

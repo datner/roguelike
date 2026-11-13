@@ -122,3 +122,14 @@ skill (`Strike::level`), on top of the flat bonus every blow gets from skill.
 A form (the tri-sword) uses it: weaker than a bump untrained, far stronger
 mastered, as a practised technique should be against a formless strike.
 `SAVE_VERSION` 41.
+
+## Relations
+- part_of [[Decisions]]
+- relates_to [[0019-styles]]
+- relates_to [[vision]]
+- relates_to [[techniques]]
+- relates_to [[0014-spells-and-disciplines]]
+- relates_to [[0006-time-model]]
+- relates_to [[0017-skills]]
+- relates_to [[0018-discovery]]
+- relates_to [[bow-dancing]]

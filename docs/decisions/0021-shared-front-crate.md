@@ -46,3 +46,8 @@ would drift.
   they fly.
 - The overlay's row text is still built in `term`; it moves to `front` when
   the windowed frontend needs it (docs/plans/gui.md, slice 6).
+
+## Relations
+- part_of [[Decisions]]
+- relates_to [[0020-windowed-frontend-egui]]
+- relates_to [[gui]]

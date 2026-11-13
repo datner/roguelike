@@ -42,3 +42,8 @@ lean the whole world one way, for everyone, and the character systems to read it
 
 - Fire spells in the Embers hit harder for both sides; the bench's Embers scenarios moved with it.
 - Rules, attunement, thriving styles and phase discoveries (later slices) read `phase::current` too.
+
+## Relations
+- part_of [[Decisions]]
+- relates_to [[vision]]
+- relates_to [[phases]]

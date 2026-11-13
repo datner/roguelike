@@ -77,3 +77,9 @@ costs the map renderer and the effects layer; panels carry over through
   `term` does.
 - `gui` can't be run by an agent. Its logic is tested headless; drawing is
   checked by the user.
+
+## Relations
+- part_of [[Decisions]]
+- relates_to [[vision]]
+- relates_to [[0001-workspace-and-rendering-seam]]
+- relates_to [[gui]]

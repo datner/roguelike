@@ -64,3 +64,8 @@ began.
   unless it lists `equipment`; its skills are set over the origin's, and
   its XP cost counts only what it adds. Each origin has a starter build,
   and an origin is named as a source of what it starts with.
+
+## Relations
+- part_of [[Decisions]]
+- relates_to [[vision]]
+- relates_to [[0016-terrain-elements-and-runes]]

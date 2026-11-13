@@ -38,3 +38,9 @@ diffing states, and must not reach into the world.
   input and auto step.
 - Effects in `gui` are glyphs and text on the cell grid, which stays within
   egui (ADR 0020's triggers are not hit).
+
+## Relations
+- part_of [[Decisions]]
+- relates_to [[0013-ranged-attacks]]
+- relates_to [[0020-windowed-frontend-egui]]
+- relates_to [[0005-rng-streams]]

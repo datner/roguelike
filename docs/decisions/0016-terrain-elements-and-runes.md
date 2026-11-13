@@ -56,3 +56,8 @@ before any code.
   first, on the existing effect system.
 - Runes need a frontend for choosing parts; the transient-entity approach
   keeps the game side small.
+
+## Relations
+- part_of [[Decisions]]
+- relates_to [[spells]]
+- relates_to [[0006-time-model]]
