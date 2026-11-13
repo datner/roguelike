@@ -34,20 +34,20 @@
     encounters: [
         // A goblin pack, and the stragglers who join it deeper.
         (members: [(blueprint: "Goblin", count: 2)], count: 2),
-        (members: [(blueprint: "Goblin")], count: 0, per_floor: 1),
+        (members: [(blueprint: "Goblin")], count: 1, per_floor: 1, from: 3),
         // One patrols each floor: resting in the open can be found.
         (members: [(blueprint: "GoblinScout")], count: 1),
         // The first floor teaches the bump; range comes on the second. The
         // archer stands behind its goblins.
-        (members: [(blueprint: "Goblin", count: 2), (blueprint: "GoblinArcher")], count: 1, from: 2, at: Edge),
+        (members: [(blueprint: "Goblin"), (blueprint: "GoblinArcher")], count: 1, from: 2, at: Edge),
         // A rat pack: fast and many, for a corridor or an area to answer.
         (members: [(blueprint: "Rat", count: 3)], count: 1, per_floor: 1, at: Den),
         // Deeper is newer: below the first landing, kinds the shallows lack.
         // The Embers have them from the top (below).
-        (members: [(blueprint: "GoblinBrute"), (blueprint: "Goblin", count: 2)], count: 1, from: 4, phases: ["Stillness", "Rime", "Tempest", "Mire"]),
-        (members: [(blueprint: "Goblin", count: 2), (blueprint: "GoblinShaman")], count: 1, from: 5, phases: ["Stillness", "Rime", "Tempest", "Mire"], at: Grass),
+        (members: [(blueprint: "GoblinBrute"), (blueprint: "Goblin")], count: 1, from: 4, phases: ["Stillness", "Rime", "Tempest", "Mire"]),
+        (members: [(blueprint: "Goblin"), (blueprint: "GoblinShaman")], count: 1, from: 5, phases: ["Stillness", "Rime", "Tempest", "Mire"], at: Grass),
         // In the Embers a war party prowls the caves, and shamans stand alone.
-        (members: [(blueprint: "GoblinBrute"), (blueprint: "Goblin", count: 2)], count: 1, phases: ["Embers"]),
+        (members: [(blueprint: "GoblinBrute"), (blueprint: "Goblin")], count: 1, phases: ["Embers"]),
         (members: [(blueprint: "GoblinShaman")], count: 2, phases: ["Embers"]),
         // Each phase's natives (docs/plans/phases.md): they shrug off its
         // element and deal it.
