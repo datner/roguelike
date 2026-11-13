@@ -1,6 +1,7 @@
 (
     name: "fencing lunger",
     note: "the fencer following Fencing at 5, lunging whenever it can",
+    extends: "fencer",
     skills: {
         "Melee": 5,
         "Sword": 5,

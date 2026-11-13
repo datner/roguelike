@@ -2,6 +2,7 @@
 (
     name: "tri-sword (10)",
     note: "the tri-sword form with the sword skills at 10",
+    extends: "tri-sword",
     skills: {"Melee": 10, "Sword": 10, "Slash": 10, "Pierce": 10, "One-handed": 10},
     equipment: ["Sabre", "Torch"],
     techniques: ["HorizontalSlash", "VerticalSlash", "Stab"],

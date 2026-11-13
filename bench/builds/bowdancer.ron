@@ -4,6 +4,7 @@
 (
     name: "bow dancer",
     note: "the archer following Bow dancing at 5 with the push kick and the parting shot",
+    extends: "archer",
     skills: {
         "Melee": 5,
         "Archery": 5,

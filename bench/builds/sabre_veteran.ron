@@ -4,6 +4,7 @@
 (
     name: "sabre veteran",
     note: "the sabre (10) build with Toughness and Recovery at 10",
+    extends: "sabre (10)",
     skills: {
         "Melee": 10,
         "Sword": 10,

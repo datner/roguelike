@@ -3,7 +3,7 @@ permalink: roguelike/plans/fair-bench
 title: fair-bench
 type: note
 status: open
-open_slices: 5
+open_slices: 4
 ---
 # Plan: fair-bench — the bench measures trades, not only damage
 
@@ -113,7 +113,7 @@ Done when: both scenarios are tables with a `taken` column in `bench/report.md`,
 Done when: both scenarios are in `bench/report.md` with nonzero `taken` for melee builds,
 `scripts/check.sh` is green, the slice is marked done and committed.
 
-### 3. Builds that say what they extend; level-10 archetypes — open
+### 3. Builds that say what they extend; level-10 archetypes — done
 
 - Add `extends: Option<String>` to `Build`; `bench::load` rejects a name that is no build and a
   cycle.

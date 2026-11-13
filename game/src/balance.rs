@@ -35,6 +35,11 @@ pub struct Build {
     /// What the build is, for the report.
     #[serde(default)]
     pub note: String,
+    /// The build (by name) this one is an investment in: more skill, a
+    /// technique, a twin. A build and what it extends are never compared for
+    /// dominance (docs/plans/fair-bench.md).
+    #[serde(default)]
+    pub extends: Option<String>,
     /// The origin it starts as (a key in `data/origins.ron`); the first if
     /// absent.
     #[serde(default)]
@@ -734,6 +739,7 @@ mod tests {
         Build {
             name: "test".into(),
             note: String::new(),
+            extends: None,
             origin: None,
             skills: skills.iter().map(|&(s, l)| (s.to_string(), l)).collect(),
             stats: None,

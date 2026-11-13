@@ -435,6 +435,7 @@ mod tests {
         Build {
             name: "bumper".into(),
             note: String::new(),
+            extends: None,
             origin: Some("PitFighter".into()),
             skills: BTreeMap::new(),
             stats: None,

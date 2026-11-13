@@ -57,7 +57,8 @@ pub fn load(dir: &Path) -> Result<Bench, String> {
             ron.from_str(&read(path)?)
                 .map_err(|err| format!("{}: {err}", path.display()))
         })
-        .collect::<Result<_, String>>()?;
+        .collect::<Result<Vec<Build>, String>>()?;
+    check_extends(&builds)?;
     let path = dir.join("scenarios.ron");
     let scenarios =
         ron::from_str(&read(&path)?).map_err(|err| format!("{}: {err}", path.display()))?;
@@ -75,6 +76,30 @@ pub fn load(dir: &Path) -> Result<Bench, String> {
         dives,
         targets,
     })
+}
+
+/// Every `extends` names a build, and following them never loops: a typo or a cycle would hide a
+/// pair from the dominance check (docs/plans/fair-bench.md) without a word.
+fn check_extends(builds: &[Build]) -> Result<(), String> {
+    for build in builds {
+        let mut at = build;
+        for _ in 0..=builds.len() {
+            let Some(next) = &at.extends else { break };
+            at = builds.iter().find(|b| &b.name == next).ok_or_else(|| {
+                format!("build {:?} extends {next:?}, which is no build", at.name)
+            })?;
+            if at.name == build.name {
+                return Err(format!(
+                    "build {:?} extends itself through a cycle",
+                    build.name
+                ));
+            }
+        }
+        if at.extends.is_some() {
+            return Err(format!("build {:?} extends in a cycle", build.name));
+        }
+    }
+    Ok(())
 }
 
 /// What a run is narrowed to (docs/plans/bench-cli.md); empty lists keep everything.
@@ -570,6 +595,43 @@ mod tests {
 
     fn data() -> Blueprints {
         Blueprints::load(&dir().join("../data")).unwrap()
+    }
+
+    fn named(name: &str, extends: Option<&str>) -> Build {
+        Build {
+            name: name.into(),
+            note: String::new(),
+            extends: extends.map(Into::into),
+            origin: None,
+            skills: Default::default(),
+            stats: None,
+            equipment: None,
+            techniques: vec![],
+            spells: vec![],
+            style: None,
+            policy: vec![game::balance::Act::Bump],
+            crafts: vec![],
+        }
+    }
+
+    #[test]
+    fn extends_must_name_a_build_and_never_loop() {
+        let ok = [
+            named("a", None),
+            named("b", Some("a")),
+            named("c", Some("b")),
+        ];
+        assert!(check_extends(&ok).is_ok());
+        let unknown = check_extends(&[named("a", Some("nope"))]).unwrap_err();
+        assert!(unknown.contains("no build"), "{unknown}");
+        let cycle = [
+            named("a", Some("c")),
+            named("b", Some("a")),
+            named("c", Some("b")),
+        ];
+        assert!(check_extends(&cycle).unwrap_err().contains("cycle"));
+        let itself = check_extends(&[named("a", Some("a"))]).unwrap_err();
+        assert!(itself.contains("cycle"), "{itself}");
     }
 
     #[test]

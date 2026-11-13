@@ -1,0 +1,11 @@
+// The arcanist mastered: the skills at 10, to set beside the other level-10 builds.
+(
+    name: "arcanist (10)",
+    note: "arcane magic at 10 on the player's mana: chain lightning, the lance, then missiles",
+    extends: "arcanist",
+    skills: {"Magic": 10, "Arcane": 10, "Bolt": 10, "Beam": 10, "Chain": 10},
+    origin: "HedgeMage",
+    equipment: ["Torch"],
+    spells: ["ChainLightning", "ArcaneLance", "MagicMissile"],
+    policy: [Cast("ChainLightning"), Cast("ArcaneLance"), Cast("MagicMissile"), Bump],
+)

@@ -2,6 +2,7 @@
 (
     name: "sabre (10)",
     note: "sabre and a torch, the slashing skills at 10",
+    extends: "sabre",
     skills: {"Melee": 10, "Sword": 10, "Slash": 10, "One-handed": 10},
     equipment: ["Sabre", "Torch"],
     policy: [Bump],

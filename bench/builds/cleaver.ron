@@ -1,6 +1,7 @@
 (
     name: "cleaver",
     note: "the sabre build with the cleave and the sweep",
+    extends: "sabre",
     skills: {"Melee": 5, "Sword": 5, "Slash": 5, "One-handed": 5},
     equipment: ["Sabre", "Torch"],
     techniques: ["Cleave", "Sweep"],
