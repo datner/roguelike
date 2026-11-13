@@ -3,7 +3,7 @@ permalink: roguelike/plans/encounters
 title: encounters
 type: note
 status: open
-open_slices: 5
+open_slices: 3
 ---
 
 # Plan: encounters — groups placed on purpose, some of them asleep
@@ -100,7 +100,7 @@ never reads `Encounter`: its tests make dozers with `testkit`, and no content sl
 so its slices leave the bench report alone. Slice 5 joins them, after both are merged; a conflict
 in `docs/MAP.md` is settled by rerunning `scripts/map.sh`.
 
-### 1. Encounters in data — open
+### 1. Encounters in data — done
 
 - `Encounter`, `Member`, `Spot` (only `Open` for now) in `dungeon.rs`, replacing `Inhabitant`;
   `dungeon::check`; `lib.rs` re-exports; `balance.rs`'s sources walk members.
@@ -110,7 +110,7 @@ in `docs/MAP.md` is settled by rerunning `scripts/map.sh`.
   group too big for its room drops the rest; check rejects an unknown member and an empty group.
 - `cargo balance`; commit the report.
 
-### 2. Spots — open
+### 2. Spots — done
 
 - `Spot::{Grass, Door, Edge, Den}` and their candidate functions in `dungeon.rs`, falling back to
   `Open`.
@@ -159,8 +159,8 @@ in `docs/MAP.md` is settled by rerunning `scripts/map.sh`.
 
 **Reads**
 - dives: spots are read from the tiles `dive::build` lays (grass, doors, `Tile::is_drop`, dead
-  ends) in `dungeon.rs`'s candidate functions *(planned: slice 2)*
-- phases: `Encounter.phases` filtered by `phase::current` in `populate` *(planned: slice 1)*
+  ends) in `dungeon.rs`'s candidate functions
+- phases: `Encounter.phases` filtered by `phase::current` in `populate`
 - ai: a dozer wakes through `ai::perceives` within `Sleeps.hears`, and on a first `Notice` near it
   *(planned: slice 3)*
 

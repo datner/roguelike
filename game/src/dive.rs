@@ -953,12 +953,9 @@ mod tests {
     /// The test dungeon with three more goblins in the embers.
     fn ember_goblins_at_camp() -> GameState {
         let mut dungeon = crate::dungeon::tests::test_dungeon();
-        dungeon.creatures.push(crate::dungeon::Inhabitant {
-            blueprint: "Goblin".into(),
-            count: 3,
-            per_floor: 0,
-            from: 1,
+        dungeon.encounters.push(crate::dungeon::Encounter {
             phases: vec!["Embers".into()],
+            ..crate::dungeon::Encounter::of(&[("Goblin", 1)], 3)
         });
         let blueprints = test_blueprints()
             .with_dungeons(std::collections::BTreeMap::from([(

@@ -1,5 +1,5 @@
 // A dungeon (game::dungeon): its name, the line logged on reaching each
-// floor, how its floors are generated, and what lives on them. Creatures are
+// floor, how its floors are generated, and what lives on them. Encounters are
 // placed in the order listed, then items; `per_floor` adds that many more on
 // each floor below the first they live on (`from`, 1 when absent), and
 // `phases` limits an entry to those phases (data/phases.ron). Changing the
@@ -26,27 +26,33 @@
     grass: 6,
     // Rubble: a step onto it costs double (docs/plans/fights-2.md).
     rubble: 4,
-    creatures: [
-        (blueprint: "Goblin", count: 4, per_floor: 1),
+    // Groups, placed in this order (docs/plans/encounters.md): `members` front
+    // line first, so what is listed last stands behind. `count` groups on the
+    // first floor they live on, `per_floor` more below.
+    encounters: [
+        // A goblin pack, and the stragglers who join it deeper.
+        (members: [(blueprint: "Goblin", count: 2)], count: 2),
+        (members: [(blueprint: "Goblin")], count: 0, per_floor: 1),
         // One patrols each floor: resting in the open can be found.
-        (blueprint: "GoblinScout", count: 1),
-        // The first floor teaches the bump; range comes on the second.
-        (blueprint: "GoblinArcher", count: 1, from: 2),
+        (members: [(blueprint: "GoblinScout")], count: 1),
+        // The first floor teaches the bump; range comes on the second. The
+        // archer stands behind its goblins.
+        (members: [(blueprint: "Goblin", count: 2), (blueprint: "GoblinArcher")], count: 1, from: 2),
         // A rat pack: fast and many, for a corridor or an area to answer.
-        (blueprint: "Rat", count: 3, per_floor: 1),
+        (members: [(blueprint: "Rat", count: 3)], count: 1, per_floor: 1),
         // Deeper is newer: below the first landing, kinds the shallows lack.
         // The Embers have them from the top (below).
-        (blueprint: "GoblinBrute", count: 1, from: 4, phases: ["Stillness", "Rime", "Tempest", "Mire"]),
-        (blueprint: "GoblinShaman", count: 1, from: 5, phases: ["Stillness", "Rime", "Tempest", "Mire"]),
-        // In the Embers a brute prowls the caves.
-        (blueprint: "GoblinBrute", count: 1, phases: ["Embers"]),
-        (blueprint: "GoblinShaman", count: 2, phases: ["Embers"]),
+        (members: [(blueprint: "GoblinBrute"), (blueprint: "Goblin", count: 2)], count: 1, from: 4, phases: ["Stillness", "Rime", "Tempest", "Mire"]),
+        (members: [(blueprint: "Goblin", count: 2), (blueprint: "GoblinShaman")], count: 1, from: 5, phases: ["Stillness", "Rime", "Tempest", "Mire"]),
+        // In the Embers a war party prowls the caves, and shamans stand alone.
+        (members: [(blueprint: "GoblinBrute"), (blueprint: "Goblin", count: 2)], count: 1, phases: ["Embers"]),
+        (members: [(blueprint: "GoblinShaman")], count: 2, phases: ["Embers"]),
         // Each phase's natives (docs/plans/phases.md): they shrug off its
         // element and deal it.
-        (blueprint: "EmberImp", count: 2, phases: ["Embers"]),
-        (blueprint: "RimeWisp", count: 3, phases: ["Rime"]),
-        (blueprint: "StormHawk", count: 2, phases: ["Tempest"]),
-        (blueprint: "BogCrawler", count: 2, phases: ["Mire"]),
+        (members: [(blueprint: "EmberImp", count: 2)], count: 1, phases: ["Embers"]),
+        (members: [(blueprint: "RimeWisp", count: 3)], count: 1, phases: ["Rime"]),
+        (members: [(blueprint: "StormHawk", count: 2)], count: 1, phases: ["Tempest"]),
+        (members: [(blueprint: "BogCrawler", count: 2)], count: 1, phases: ["Mire"]),
     ],
     items: [
         (count: 5),
@@ -56,5 +62,11 @@
         (count: 1, phases: ["Rime"], blueprint: "RimeCharm"),
         (count: 1, phases: ["Tempest"], blueprint: "StormJavelin"),
         (count: 1, phases: ["Mire"], blueprint: "BogWaders"),
+        // Materials (docs/plans/crafting.md): the caves' own, and each
+        // phase's, never in another.
+        (count: 2, blueprint: "Flint"),
+        (count: 2, blueprint: "Sapling"),
+        (count: 1, phases: ["Embers"], blueprint: "EmberSlag"),
+        (count: 1, phases: ["Rime"], blueprint: "RimeShard"),
     ],
 )
