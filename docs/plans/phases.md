@@ -102,7 +102,7 @@ component: blueprint `ComponentDef`, `SavedComponent` + round-trip test, `SAVE_V
 - `DamageType::Acid`; the lean applied where typed damage is finished.
 - Content: the five phases in `phases.ron` (Rime, Tempest and Mire added; Embers leans Fire).
 - ADR 0027.
-- Tests: the lean multiplies matching damage for player and monster alike, and nothing else; preview
+- Tests: the lean multiplies matching damage for player and creature alike, and nothing else; preview
   equals the blow in a leaning phase; the Stillness changes nothing; a bad opposite fails at load;
   `choices` lists every phase today.
 
@@ -147,7 +147,7 @@ component: blueprint `ComponentDef`, `SavedComponent` + round-trip test, `SAVE_V
 - Attunement level softens each rule for its holder (in the same one reader, through
   `phase::rule_strength(state, who, rule)`).
 - Tests: a use with stakes in the Rime trains Rime attunement, one at camp or in practice doesn't; a high
-  attunement softens the rule for the player and not for a monster; it never touches the lean.
+  attunement softens the rule for the player and not for a creature; it never touches the lean.
 
 ### 5. Styles and discovery — done
 - As built: `Style.thrives: Vec<(phase key, pct)>` (the multiplier is per style, in data), read by

@@ -284,7 +284,7 @@ forgiving weapons graze more. Defenders answer in two ways, each an outcome othe
 a **perfect dodge** (the body) means no graze is even calculated (a riposte; an ability that makes every
 dodge perfect); a **deflection** (the gear: a buckler, a pauldron) turns a graze aside (a shield bash).
 
-**Only the player learns.** Monsters have fixed skills from their blueprint; they do not live long or act
+**Only the player learns.** Creatures have fixed skills from their blueprint; they do not live long or act
 consistently enough for growth to mean anything.
 
 **How skills grow.** Three sources:

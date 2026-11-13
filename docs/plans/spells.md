@@ -136,7 +136,7 @@ changes, `README` Controls if user-visible, `scripts/map.sh`), then `scripts/che
   (recommended: the first by priority claims, a second claiming the same school is a content error
   caught by a blueprint-load or test check).
 - Add a second school (e.g. a `Hedge` or `Arcane` school) with a spell under mana, so the player or an
-  NPC demonstrates two disciplines side by side.
+  another creature demonstrates two disciplines side by side.
 - **Acceptance:** adding mana requires no change to `spell::cast` or `Spell` data. If it does, fix the seam first.
 - Add a magic stat (e.g. `Willpower`/`Intelligence`) only if you want scaling now; `SpellDamage.stat` already allows it.
   Note `SAVE_VERSION` bumps and `Stat`/`Stats` ripple (`view::character_sheet`, blueprint, save).
@@ -164,7 +164,7 @@ changes, `README` Controls if user-visible, `scripts/map.sh`), then `scripts/che
 - Fizzle risk: a roll from a new `spell` RNG stream, affected by stats and armor weight.
 - Materials: scrolls (single-use items), wands (charges that recharge by timestamp), reagents consumed from
   `Inventory`, focus items in equipment slots that hook `ModifyCast`.
-- Heat/overload: casting adds Heat that decays by timestamp; over a threshold gives backfire or a debuff.
+- Heat/overload: casting adds Heat that decays by timestamp; over a threshold gives backfire or a harmful effect.
   Variant: spells cost HP.
 
 ### 6. Complex spells — done

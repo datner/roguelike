@@ -42,7 +42,7 @@ its whole head start).
 - **Abilities are marked, not a new mechanism.** An `Ability` marker on a blueprint (a technique, or a
   passive part like a proficiency) says it comes from what the creature is. Load refuses an ability
   named by a manual (`Teaches`), a discovery or a style's `invents`; the techniques list and the Styles
-  panel show abilities apart from what was learned. Monsters' natural techniques (the spirit wolf's
+  panel show abilities apart from what was learned. Creatures' natural techniques (the spirit wolf's
   trip is the general trip, so it stays as it is) may be marked later; nothing depends on it.
 - **Choosing is a menu step**, keyboard first: New game → name → origin (a list with each origin's
   summary and what it starts with, from a `game` view so every frontend says the same) → play. Loading
@@ -118,7 +118,7 @@ component: blueprint `ComponentDef`, `SavedComponent` + round-trip test, `SAVE_V
   data when wanted, but no content now.
 - Origin-specific stats beyond what a blueprint sets; point-buy or random rolls at creation.
 - Legacy (the record, ruins, capped lessons): its own plan, reading `Origin`.
-- Marking monsters' natural techniques as abilities.
+- Marking creatures' natural techniques as abilities.
 - Balancing origins against each other beyond the bench's first report.
 
 ## Connections

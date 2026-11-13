@@ -10,7 +10,7 @@ status: accepted
 Date: 2026-09-27
 
 ## Context
-The game needs time before monsters can fight back or effects can wear off: actors of different speeds taking turns, and effects that last a while, tick periodically, and have durations that other things can later scale or extend. Two common approaches break easily. One is countdowns decremented every turn: they drift, they're awkward to rescale, and changes can double-apply. The other is timers treated as the source of truth ("the effect is active because its expiry hasn't fired"): once a duration changes, the old timer is wrong and has to be found and cancelled.
+The game needs time before creatures can fight back or effects can wear off: actors of different speeds taking turns, and effects that last a while, tick periodically, and have durations that other things can later scale or extend. Two common approaches break easily. One is countdowns decremented every turn: they drift, they're awkward to rescale, and changes can double-apply. The other is timers treated as the source of truth ("the effect is active because its expiry hasn't fired"): once a duration changes, the old timer is wrong and has to be found and cancelled.
 
 ## Decision
 - **Clock.** The `Tick(u64)` on `GameState` is the only notion of time. The frontend shows it divided by the ticks per turn (`game/src/cost.rs`) as the turn.

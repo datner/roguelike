@@ -58,10 +58,13 @@ mechanically from the references it already makes, so the graph can be walked wi
 
 ### 5. Plans, fights-2 to techniques, then the rest — done
 
-- `docs/plans/`: fights-2, floor-bot, gui, interconnection, legacy, legibility, origins, phases,
-  rest, skills, spells, sturdiness, techniques, knowledge-graph.
-- After the encounters tracks merge: `encounters`; `docs/vision.md` (`relates_to` each plan it
-  names); `docs/memory/README.md`'s note links stay as they are.
+- Link the plans in `docs/plans/` by the recipe below: fights-2, floor-bot, gui, interconnection,
+  legacy, legibility, origins, phases, rest, skills, spells, sturdiness, techniques, knowledge-graph.
+- If the encounters tracks have merged, link `encounters` too; otherwise stop here and report.
+- Link `docs/vision.md`: `relates_to` each plan it names. Leave the note links in
+  `docs/memory/README.md` as they are.
+
+Done when: every plan and the vision end in a `## Relations` section and `scripts/check.sh` is green.
 
 ## Recipe (one file)
 

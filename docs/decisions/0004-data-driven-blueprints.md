@@ -18,7 +18,7 @@ Entity kinds are defined in `data/**/*.ron` and deserialised with serde into blu
 Blueprint files are named after the blueprint in PascalCase (`Goblin.ron`), may `inherits:` another blueprint, list their `components:`, and may carry `equipment:` (other blueprints spawned as `Attachments`).
 
 ## Consequences
-- Adding a monster/item is usually a RON file plus maybe one new part.
+- Adding a creature/item is usually a RON file plus maybe one new part.
 - RON schema changes can break existing data files, so there should be a test that loads and spawns every file in `data/`.
 - Keep the component set small and orthogonal; a new component should be usable by more than one blueprint.
 

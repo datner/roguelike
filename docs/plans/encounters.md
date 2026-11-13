@@ -121,29 +121,43 @@ in `docs/MAP.md` is settled by rerunning `scripts/map.sh`.
 
 ### 3. Sleep — done
 
-- `Sleeps` (blueprint part), `Dozing` (saved marker); `SAVE_VERSION`.
-- `Command::Wake`: perceived within `hears` (doubled for a sprinter), harmed (blow, damage, shove,
-  effect; never from odds or previews), alarm from a first `Notice` within `ALARM_RADIUS`.
-  `notice`/`route`/`decide` leave a dozer be.
-- The `AttackOdds` handler for `Dozing` with its reason; `OffBalance` on waking by harm.
-- `properties.rs`: a dozer never acts while `Dozing` (an invariant after every turn).
-- Tests: each way to wake and each way not to (grass beyond the next tile, a preview, a
-  creature that doesn't `Sleep`); the alarm's radius and side; the odds with and without; the log
-  lines; save round trip.
+- Add `Sleeps` (blueprint part) and `Dozing` (saved marker); bump `SAVE_VERSION`.
+- Add `Command::Wake`, pushed when a dozer perceives an enemy within `hears` (doubled for a
+  sprinter), is harmed (blow, damage, shove, effect), or hears the alarm: a first `Notice` within
+  `ALARM_RADIUS`. Why: odds and previews never wake, or looking would be an action.
+- Make `notice`, `route` and `decide` leave a dozer be.
+- Add the `AttackOdds` handler for `Dozing` with its reason; put `OffBalance` on a dozer woken by harm.
+- Add to `properties.rs`: a dozer never acts while `Dozing` (an invariant after every turn).
+- Test each way to wake and each way not to (grass beyond the next tile, a preview, a creature that
+  doesn't `Sleep`); the alarm's radius and side; the odds with and without; the log lines; the save
+  round trip.
+
+Done when: those tests pass, `scripts/check.sh` is green, and the bench report is unchanged (no
+content sleeps yet).
 
 ### 4. Seeing sleepers, and exploring round them — done
 
-- `explore`/travel: skip dozers as threats in view, route round their hearing, the stuck message.
-- View field for asleep; look and the creature list; gui marker and the hearing tiles while looking
-  (`add-ui`); `scripts/shots.sh --check`, `--update` with a new shot of a sleeping group.
-- Flow test through `front::Session`: explore passes a sleeping group and stops once one wakes.
+- Make `explore` and travel skip dozers as threats in view and route round their hearing; add the
+  stuck message.
+- Add the view field for asleep; show it in look and the creature list; draw the gui marker and the
+  hearing tiles while looking (`add-ui`).
+- Add a shot of a sleeping group; run `scripts/shots.sh --check`, then `--update`.
+- Add a flow test through `front::Session`: explore passes a sleeping group and stops once one wakes.
+
+Done when: the flow test passes, `scripts/shots.sh --check` passes with the new reference committed,
+and `scripts/check.sh` is green.
 
 ### 5. Asleep in content, and the vision — done
 
-- `Encounter.asleep`: `populate` starts members that have `Sleeps` `Dozing`; a test of both.
-- Groups marked asleep in the caves and the castle; `Sleeps` on goblins, rats and brutes.
-- `cargo balance`; commit the report and note what moved (fight length, HP lost, deaths).
-- `docs/vision.md` Fights: encounters and sleep as built; README Controls/Structure if they changed.
+- If slices 1–4 aren't all merged, stop and report. Why: this slice joins both tracks.
+- Add `Encounter.asleep`: `populate` starts members that have `Sleeps` `Dozing`; test both cases.
+- Mark groups asleep in the caves and the castle; put `Sleeps` on goblins, rats and brutes.
+- Run `cargo balance`; commit the report and note what moved (fight length, HP lost, deaths).
+- Update `docs/vision.md` Fights with encounters and sleep as built; update README Controls/Structure
+  if they changed.
+
+Done when: `scripts/check.sh` is green, the bench report is committed with what moved named in the
+commit, and the vision's Fights section describes sleep as built.
 
 ## Out of scope
 
