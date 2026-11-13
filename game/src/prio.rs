@@ -39,6 +39,8 @@ pub const FIZZLE: i32 = 100;
 pub const OFF_BALANCE: i32 = 200;
 /// `AttackOdds`: a defender's `Footwork` adds to its perfect-dodge chance.
 pub const FOOTWORK: i32 = 100;
+/// `AttackOdds`: a blow at a `Dozing` defender; after `OFF_BALANCE`.
+pub const DOZING: i32 = 300;
 
 /// `PerfectDodge`: a followed style's Riposte strikes back.
 pub const RIPOSTE: i32 = 100;

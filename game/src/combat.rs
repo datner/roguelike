@@ -250,6 +250,8 @@ pub(crate) fn blow(
     let (odds, reasons) = odds_explained(state, &strike, attacker, target);
     let outcome = resolve(&mut state.rngs.combat, &odds);
     announce(state, attacker, target, outcome, &explain(&odds, &reasons));
+    // A miss wakes a sleeper too; a hit's damage would anyway.
+    crate::sleep::harmed(state, target);
     if let Outcome::Hit | Outcome::Graze = outcome {
         let hit = roll_strike(&mut state.rngs.combat, strike);
         let amount = mods.scale(hit.amount);
@@ -560,9 +562,14 @@ pub(crate) fn odds_explained(
         ev = settle(state.events.fire_traced(&mut ctx, asking, ev, &mut trace));
     }
     for (holder, bp) in moved {
-        let what = world
-            .get::<&crate::entity::Name>(holder)
-            .map_or_else(|_| "something".to_string(), |name| name.0.clone());
+        // A sleeper's own bonus is its sleep, not its kind.
+        let what = if world.satisfies::<&crate::entity::Dozing>(holder) {
+            "asleep".to_string()
+        } else {
+            world
+                .get::<&crate::entity::Name>(holder)
+                .map_or_else(|_| "something".to_string(), |name| name.0.clone())
+        };
         reasons.push(Reason { what, bp });
     }
     (ev, reasons)

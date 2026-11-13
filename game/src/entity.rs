@@ -40,7 +40,7 @@ macro_rules! with_components {
                 /// What its own blows carry.
                 Natural,
                 Footwork, Blow, Dash, Loose, Stamina, OffBalance, Material, Yields,
-                Recipes, Salvage,
+                Recipes, Salvage, Sleeps,
             ],
             state: [
                 Position, Energy, SpawnSeq, EquippedOn, Recharging, Timed, RestBudget, Quarry,
@@ -55,7 +55,7 @@ macro_rules! with_components {
                 /// Made for one place, never found lying about.
                 Keepsake,
             ],
-            state_markers: [Dead, Found, Sprinting],
+            state_markers: [Dead, Found, Sprinting, Dozing],
             resolved: [
                 /// The creature by blueprint name; spawned from `ResolvedBlueprint::summon`.
                 Summon(SummonDef),
@@ -903,6 +903,23 @@ pub struct Skirmish;
 /// and attacking is refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Sprinting;
+
+/// Blueprint part: this kind of creature can be caught asleep (`sleep`). A
+/// separate part from `Dozing`: what a creature can do is the kind's, whether
+/// it does is the encounter's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Sleeps {
+    /// How far off (tiles) a perceived enemy wakes it; doubled while that
+    /// enemy sprints.
+    pub hears: i32,
+    /// Added to the hit chance of a blow at it while it sleeps.
+    pub hit_bp: u32,
+}
+
+/// Asleep: it does nothing until `sleep::wake` (docs/plans/encounters.md).
+/// Saved, never declared by a blueprint: an encounter starts its members so.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Dozing;
 
 /// A creature that sprints while chasing from afar (`sprint::decide`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

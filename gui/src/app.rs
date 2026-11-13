@@ -244,6 +244,7 @@ impl App {
                 modes::mark(&mut grid, &layout, session);
                 effects.mark(&mut grid, state, &layout, now);
                 map_view::draw(ui.painter(), &layout, &grid, &light, sprites);
+                modes::sleepers(ui.painter(), state, &layout);
                 effects.draw(ui.painter(), state, &layout, now);
                 let at = modes::pointed(session.state(), &layout, response.hover_pos());
                 let moved = if at == *hovered { None } else { at };

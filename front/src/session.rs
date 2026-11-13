@@ -975,4 +975,85 @@ mod tests {
         assert_eq!(session.keys(), Keys::Any);
         assert_eq!(session.handle(Input::Any), Outcome::Quit);
     }
+
+    /// A camp with a sleeping group of three goblins, hearing three tiles,
+    /// at least five away.
+    fn camp_with_sleepers() -> (Session, Vec<(i32, i32)>) {
+        let mut state = state();
+        let group = game::testing::sleeping_group(&mut state, "Goblin", 3, 5, 3);
+        assert_eq!(group.len(), 3, "room for the group");
+
+        (Session::new(state, "hero"), group)
+    }
+
+    fn lines(session: &Session) -> Vec<String> {
+        session.state().log.recent(200).cloned().collect()
+    }
+
+    #[test]
+    fn explore_passes_a_sleeping_group_and_stops_once_one_wakes() {
+        let (mut session, group) = camp_with_sleepers();
+        let here = |session: &Session| game::look_targets(session.state()).last().copied().unwrap();
+        session.handle(Input::Game(InputEvent::Explore));
+        let mut passed = false;
+        for _ in 0..80 {
+            if !session.auto_step() {
+                break;
+            }
+            let me = here(&session);
+            for &(x, y) in &group {
+                assert!(
+                    (me.0 - x).abs().max((me.1 - y).abs()) > 3,
+                    "{me:?} heard {x},{y}"
+                );
+            }
+            passed |= group.iter().all(|&(x, _)| me.0 > x);
+        }
+        assert!(passed, "it walked past all of them");
+        assert!(
+            lines(&session)
+                .iter()
+                .all(|line| !line.ends_with("is in view.")),
+            "sleepers in view stop no run: {:?}",
+            lines(&session)
+        );
+        assert!(
+            lines(&session)
+                .iter()
+                .all(|line| line != "The goblin wakes."),
+            "a run never wakes one"
+        );
+        // The same group, woken: now a run stops for them.
+        let mut state = state();
+        game::testing::sleeping_group(&mut state, "Goblin", 3, 5, 3);
+        game::testing::wake_all(&mut state);
+        let mut session = Session::new(state, "hero");
+        session.handle(Input::Game(InputEvent::Explore));
+        assert!(!session.auto_step(), "a woken goblin stops it");
+        assert_eq!(last_log(&session), "The goblin is in view.");
+    }
+
+    #[test]
+    fn travel_into_a_sleepers_hearing_says_it_sleeps_in_the_way() {
+        let (mut session, group) = camp_with_sleepers();
+        session.handle(Input::TravelTo(group[0]));
+        session.auto_step();
+        let said = last_log(&session);
+        assert!(
+            said == "The goblin sleeps in the way." || said == "You know no way there.",
+            "{said}"
+        );
+    }
+
+    #[test]
+    fn looking_at_a_sleeper_says_it_is_asleep() {
+        let (mut session, group) = camp_with_sleepers();
+        session.handle(Input::Game(InputEvent::Look));
+        session.handle(Input::Cursor(AimInput::Set(group[0])));
+        assert!(
+            session.status().contains("(asleep)"),
+            "{}",
+            session.status()
+        );
+    }
 }

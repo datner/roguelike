@@ -1069,6 +1069,7 @@ fn shove(state: &mut GameState, pusher: Entity, target: Entity, tiles: i32) {
     ) else {
         return;
     };
+    crate::sleep::harmed(state, target);
     let step = ((start.0 - from.0).signum(), (start.1 - from.1).signum());
     let mut at = start;
     let mut over_the_edge = None;

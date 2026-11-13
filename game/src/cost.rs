@@ -93,6 +93,7 @@ pub(crate) fn of(command: &Command) -> Option<(Entity, i64)> {
         | Command::BleedTick(_)
         | Command::Regenerate(_)
         | Command::Notice { .. }
+        | Command::Wake { .. }
         | Command::SetRoute { .. }
         | Command::AdvanceClock { .. }
         | Command::UpdateFov => None,

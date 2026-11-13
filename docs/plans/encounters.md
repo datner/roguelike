@@ -119,7 +119,7 @@ in `docs/MAP.md` is settled by rerunning `scripts/map.sh`.
 - Tests (on `map::tests::room` with tiles set by hand): each spot's candidates; the fallback.
 - `cargo balance`; commit the report.
 
-### 3. Sleep — open
+### 3. Sleep — done
 
 - `Sleeps` (blueprint part), `Dozing` (saved marker); `SAVE_VERSION`.
 - `Command::Wake`: perceived within `hears` (doubled for a sprinter), harmed (blow, damage, shove,
@@ -131,7 +131,7 @@ in `docs/MAP.md` is settled by rerunning `scripts/map.sh`.
   creature that doesn't `Sleep`); the alarm's radius and side; the odds with and without; the log
   lines; save round trip.
 
-### 4. Seeing sleepers, and exploring round them — open
+### 4. Seeing sleepers, and exploring round them — done
 
 - `explore`/travel: skip dozers as threats in view, route round their hearing, the stuck message.
 - View field for asleep; look and the creature list; gui marker and the hearing tiles while looking
@@ -162,9 +162,9 @@ in `docs/MAP.md` is settled by rerunning `scripts/map.sh`.
   ends) in `dungeon.rs`'s candidate functions
 - phases: `Encounter.phases` filtered by `phase::current` in `populate`
 - ai: a dozer wakes through `ai::perceives` within `Sleeps.hears`, and on a first `Notice` near it
-  *(planned: slice 3)*
+ 
 
 **Read by**
-- ai: `notice`, `route` and `decide` leave a `Dozing` actor be *(planned: slice 3)*
+- ai: `notice`, `route` and `decide` leave a `Dozing` actor be
 - combat: the `AttackOdds` handler for `Dozing` adds `Sleeps.hit_bp`; waking by harm applies
-  `OffBalance` *(planned: slice 3)*
+  `OffBalance`

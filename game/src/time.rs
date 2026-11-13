@@ -319,6 +319,9 @@ fn energy(state: &GameState, actor: Entity) -> Option<i64> {
 
 fn act(state: &mut GameState, actor: Entity) {
     let before = energy(state, actor);
+    if let Some(wake) = crate::sleep::stir(state, actor) {
+        state.run(wake);
+    }
     if let Some(notice) = ai::notice(state, actor) {
         state.run(notice);
     }
