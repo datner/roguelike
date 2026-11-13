@@ -366,6 +366,7 @@ pub(crate) fn launch(state: &mut GameState, actor: Entity, ready: Ready, at: (i3
     // preview drew stays true.
     let (odds, reasons) = combat::odds_explained(state, &ready.strike, actor, target);
     let outcome = combat::resolve(&mut state.rngs.combat, &odds);
+    crate::sleep::harmed(state, target);
     combat::announce(
         state,
         actor,

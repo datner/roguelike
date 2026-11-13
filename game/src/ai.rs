@@ -5,8 +5,8 @@ use hecs::Entity;
 
 use crate::command::Command;
 use crate::entity::{
-    BlocksMovement, Dead, Health, Hostile, Morale, Position, Quarry, Roams, Route, SpawnSeq, Spell,
-    SpellAi, Summoned, TechniqueAi,
+    BlocksMovement, Dead, Dozing, Health, Hostile, Morale, Position, Quarry, Roams, Route,
+    SpawnSeq, Spell, SpellAi, Summoned, TechniqueAi,
 };
 use crate::fov;
 use crate::holding;
@@ -33,7 +33,7 @@ pub(crate) fn decide(state: &GameState, actor: Entity) -> Command {
         .get::<&Summoned>(actor)
         .ok()
         .map(|summoned| summoned.owner);
-    if !world.satisfies::<&Hostile>(actor) && owner.is_none() {
+    if !world.satisfies::<&Hostile>(actor) && owner.is_none() || world.satisfies::<&Dozing>(actor) {
         return wait;
     }
     let Ok(me) = world.get::<&Position>(actor).map(|p| *p) else {
@@ -103,7 +103,9 @@ pub(crate) fn decide(state: &GameState, actor: Entity) -> Command {
 /// closer) with none in sight. `None` when the memory is already right.
 pub(crate) fn notice(state: &GameState, actor: Entity) -> Option<Command> {
     let world = &state.world;
-    if !world.satisfies::<&Hostile>(actor) && !world.satisfies::<&Summoned>(actor) {
+    if !world.satisfies::<&Hostile>(actor) && !world.satisfies::<&Summoned>(actor)
+        || world.satisfies::<&Dozing>(actor)
+    {
         return None;
     }
     let me = world.get::<&Position>(actor).ok().map(|p| *p)?;
@@ -122,7 +124,10 @@ pub(crate) fn notice(state: &GameState, actor: Entity) -> Option<Command> {
 /// way on, sets off for the farthest open ground it can reach.
 pub(crate) fn route(state: &GameState, actor: Entity) -> Option<Command> {
     let world = &state.world;
-    if !world.satisfies::<&Roams>(actor) || world.satisfies::<&Quarry>(actor) {
+    if !world.satisfies::<&Roams>(actor)
+        || world.satisfies::<&Quarry>(actor)
+        || world.satisfies::<&Dozing>(actor)
+    {
         return None;
     }
     let me = world.get::<&Position>(actor).ok().map(|p| *p)?;
@@ -200,7 +205,11 @@ pub(crate) fn path_step(state: &GameState, from: Position, to: (i32, i32)) -> Op
 pub(crate) fn remember(state: &mut GameState, actor: Entity, at: Option<(i32, i32)>) {
     match at {
         Some(at) => {
+            let first = !state.world.satisfies::<&Quarry>(actor);
             let _ = state.world.insert_one(actor, Quarry { at });
+            if first {
+                crate::sleep::alarm(state, actor);
+            }
         }
         None => {
             let _ = state.world.remove_one::<Quarry>(actor);
@@ -346,7 +355,13 @@ fn technique_at(state: &GameState, actor: Entity, enemy: Entity, at: Position) -
 /// other, with open ground on the line between: an approximation that needs
 /// no view per actor, so creatures out of the player's sight never fight
 /// each other (ADR 0015).
-fn perceives(state: &GameState, actor: Entity, me: Position, other: Entity, at: Position) -> bool {
+pub(crate) fn perceives(
+    state: &GameState,
+    actor: Entity,
+    me: Position,
+    other: Entity,
+    at: Position,
+) -> bool {
     if crate::fov::in_grass_beyond(state, at, Some(me)) {
         return false;
     }

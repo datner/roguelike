@@ -3,7 +3,7 @@ permalink: roguelike/plans/encounters
 title: encounters
 type: note
 status: open
-open_slices: 5
+open_slices: 4
 ---
 
 # Plan: encounters — groups placed on purpose, some of them asleep
@@ -119,7 +119,7 @@ in `docs/MAP.md` is settled by rerunning `scripts/map.sh`.
 - Tests (on `map::tests::room` with tiles set by hand): each spot's candidates; the fallback.
 - `cargo balance`; commit the report.
 
-### 3. Sleep — open
+### 3. Sleep — done
 
 - `Sleeps` (blueprint part), `Dozing` (saved marker); `SAVE_VERSION`.
 - `Command::Wake`: perceived within `hears` (doubled for a sprinter), harmed (blow, damage, shove,
@@ -162,9 +162,9 @@ in `docs/MAP.md` is settled by rerunning `scripts/map.sh`.
   ends) in `dungeon.rs`'s candidate functions *(planned: slice 2)*
 - phases: `Encounter.phases` filtered by `phase::current` in `populate` *(planned: slice 1)*
 - ai: a dozer wakes through `ai::perceives` within `Sleeps.hears`, and on a first `Notice` near it
-  *(planned: slice 3)*
+ 
 
 **Read by**
-- ai: `notice`, `route` and `decide` leave a `Dozing` actor be *(planned: slice 3)*
+- ai: `notice`, `route` and `decide` leave a `Dozing` actor be
 - combat: the `AttackOdds` handler for `Dozing` adds `Sleeps.hit_bp`; waking by harm applies
-  `OffBalance` *(planned: slice 3)*
+  `OffBalance`

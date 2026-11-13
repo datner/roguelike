@@ -11,7 +11,7 @@ use proptest::prelude::*;
 use crate::aim::{Shot, aim, aim_targets};
 use crate::blueprint::Blueprints;
 use crate::craft::MAX_SLOTS;
-use crate::entity::{BlocksMovement, Dead, Health, Position};
+use crate::entity::{BlocksMovement, Dead, Dozing, Health, Position, Quarry, Route};
 use crate::fx::{Fx, take_fx};
 use crate::input::{Dir, PlayerAction};
 use crate::map::Tile;
@@ -199,6 +199,18 @@ fn invariants(state: &GameState) -> Result<(), TestCaseError> {
             Tile::is_open(state.map.get(x, y)),
             "a creature stands in {:?} at ({x}, {y})",
             state.map.get(x, y)
+        );
+    }
+    // A sleeper never acts: it has no quarry to hunt and no route to walk.
+    for (quarry, route) in state
+        .world
+        .query::<(Option<&Quarry>, Option<&Route>)>()
+        .with::<&Dozing>()
+        .iter()
+    {
+        prop_assert!(
+            quarry.is_none() && route.is_none(),
+            "a sleeper hunts or patrols"
         );
     }
     standing.sort_unstable();

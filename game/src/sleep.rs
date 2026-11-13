@@ -1,0 +1,390 @@
+//! Sleepers (docs/plans/encounters.md): a `Dozing` creature does nothing until
+//! something wakes it. Three things do: it perceives an enemy within its
+//! `Sleeps.hears` (doubled for a sprinter: running past is loud), a blow, a
+//! shove, damage or an effect resolves on it, or a creature of its side raises
+//! the alarm. Nothing here reads `Encounter`: whether a creature starts asleep
+//! is the encounter's business, what sleep does is this module's.
+
+use std::ops::ControlFlow;
+
+use hecs::Entity;
+
+use crate::ai;
+use crate::combat::AttackOdds;
+use crate::command::Command;
+use crate::entity::{Dead, Dozing, Health, Position, Sleeps, SpawnSeq};
+use crate::event::EventRegistry;
+use crate::grammar::Subject;
+use crate::prio;
+use crate::side;
+use crate::state::GameState;
+
+/// How far a creature's first sighting of a quarry carries: every sleeper of
+/// its side within this many tiles wakes. Proximity, not group ids, so a
+/// roamer passing a den wakes it too.
+pub(crate) const ALARM_RADIUS: i32 = 8;
+
+fn chebyshev(a: Position, b: Position) -> i32 {
+    (a.x - b.x).abs().max((a.y - b.y).abs())
+}
+
+/// The wake-up `actor` is due before it acts, if it is asleep and perceives an
+/// enemy close enough to hear (`ai::perceives`, so tall grass still hides).
+pub(crate) fn stir(state: &GameState, actor: Entity) -> Option<Command> {
+    let world = &state.world;
+    if !world.satisfies::<&Dozing>(actor) {
+        return None;
+    }
+    let hears = world.get::<&Sleeps>(actor).map_or(0, |sleeps| sleeps.hears);
+    let me = world.get::<&Position>(actor).ok().map(|p| *p)?;
+    let enemies: Vec<(Entity, Position)> = world
+        .query::<(Entity, &Position)>()
+        .with::<&Health>()
+        .without::<&Dead>()
+        .iter()
+        .filter(|&(other, _)| other != actor && side::enemies(world, actor, other))
+        .map(|(other, at)| (other, *at))
+        .collect();
+    enemies
+        .into_iter()
+        .any(|(other, at)| {
+            let reach = if crate::sprint::is_sprinting(state, other) {
+                hears * 2
+            } else {
+                hears
+            };
+            chebyshev(me, at) <= reach && ai::perceives(state, actor, me, other, at)
+        })
+        .then_some(Command::Wake {
+            actor,
+            harmed: false,
+        })
+}
+
+/// Something aimed at `target` has resolved (a blow, hit or miss, a shot, a
+/// shove, damage, an effect): if it sleeps, it wakes. Only ever from the real
+/// resolution, never from odds or previews.
+pub(crate) fn harmed(state: &mut GameState, target: Entity) {
+    if state.world.satisfies::<&Dozing>(target) {
+        state.commands.push_back(Command::Wake {
+            actor: target,
+            harmed: true,
+        });
+    }
+}
+
+/// `Command::Wake` applier. Woken by harm it starts `OffBalance`, so the
+/// second blow keeps the edge the first had.
+pub(crate) fn wake(state: &mut GameState, actor: Entity, harmed: bool) {
+    if state.world.remove_one::<Dozing>(actor).is_err() {
+        return;
+    }
+    if ai::can_see_player(state, actor) {
+        let sleeper = Subject::of(&state.world, actor);
+        state.log.push(sleeper.sentence("wake", ""));
+    }
+    if harmed && let Some(reeling) = state.blueprints.id("OffBalance") {
+        state.commands.push_back(Command::ApplyEffect {
+            target: actor,
+            blueprint: reeling,
+        });
+    }
+}
+
+/// `caller` has just noticed a quarry for the first time: every sleeper on
+/// its side within `ALARM_RADIUS` wakes.
+pub(crate) fn alarm(state: &mut GameState, caller: Entity) {
+    let world = &state.world;
+    let Ok(at) = world.get::<&Position>(caller).map(|p| *p) else {
+        return;
+    };
+    let side = side::side(world, caller);
+    let mut sleepers: Vec<(SpawnSeq, Entity)> = world
+        .query::<(Entity, &Position, &SpawnSeq)>()
+        .with::<&Dozing>()
+        .without::<&Dead>()
+        .iter()
+        .filter(|&(other, pos, _)| {
+            chebyshev(at, *pos) <= ALARM_RADIUS && side::side(world, other) == side
+        })
+        .map(|(other, _, seq)| (*seq, other))
+        .collect();
+    if sleepers.is_empty() {
+        return;
+    }
+    sleepers.sort_unstable();
+    if ai::can_see_player(state, caller) {
+        let shouter = Subject::of(&state.world, caller);
+        state
+            .log
+            .push(shouter.sentence("shout", "").replace('.', "!"));
+    }
+    for (_, sleeper) in sleepers {
+        state.commands.push_back(Command::Wake {
+            actor: sleeper,
+            harmed: false,
+        });
+    }
+}
+
+pub(crate) fn register(registry: &mut EventRegistry) {
+    // A blow at a sleeper is the existing opening: it lands more often, and
+    // the sleeper can't dodge perfectly. Named "asleep" in the preview.
+    registry.on::<AttackOdds, Dozing>(prio::DOZING, |ctx, _, mut ev| {
+        if ev.asking == ev.defender
+            && let Ok(sleeps) = ctx.world.get::<&Sleeps>(ev.defender)
+        {
+            ev.hit_bp = ev.hit_bp.saturating_add(sleeps.hit_bp);
+            ev.perfect_bp = 0;
+        }
+        ControlFlow::Continue(ev)
+    });
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ai;
+    use crate::blueprint::Blueprints;
+    use crate::combat;
+    use crate::command::DamageCause;
+    use crate::entity::{OffBalance, Roams, Sprinting, Summoned};
+    use crate::input::{Dir, PlayerAction};
+    use crate::map::Tile;
+    use crate::spawn::Spawn;
+    use crate::state::tests::{bare_state, bare_state_with, test_blueprints};
+    use crate::testkit::{last_log, see_everything, thing};
+    use crate::time::take_turn;
+
+    const SLEEPS: Sleeps = Sleeps {
+        hears: 4,
+        hit_bp: 2_000,
+    };
+
+    /// The real content's goblin and effects, the player at (1, 1).
+    fn state() -> GameState {
+        let data = Blueprints::load(&crate::testkit::data()).unwrap();
+        let mut state = bare_state_with(data);
+        see_everything(&mut state);
+        state
+    }
+
+    fn goblin(state: &mut GameState, x: i32, y: i32) -> Entity {
+        state.spawn(Spawn::blueprint("Goblin").at(x, y)).unwrap()
+    }
+
+    fn sleeper(state: &mut GameState, x: i32, y: i32) -> Entity {
+        let goblin = goblin(state, x, y);
+        state.world.insert(goblin, (SLEEPS, Dozing)).unwrap();
+        goblin
+    }
+
+    fn dozing(state: &GameState, who: Entity) -> bool {
+        state.world.satisfies::<&Dozing>(who)
+    }
+
+    fn reeling(state: &GameState) -> usize {
+        state.world.query::<&OffBalance>().iter().count()
+    }
+
+    #[test]
+    fn a_dozer_neither_notices_roams_nor_acts() {
+        let mut state = state();
+        let goblin = sleeper(&mut state, 2, 1);
+        state.world.insert_one(goblin, Roams).unwrap();
+        assert_eq!(ai::notice(&state, goblin), None);
+        assert_eq!(ai::route(&state, goblin), None);
+        assert_eq!(ai::decide(&state, goblin), Command::Wait(goblin));
+        state.world.remove_one::<Dozing>(goblin).unwrap();
+        assert_ne!(ai::decide(&state, goblin), Command::Wait(goblin));
+    }
+
+    #[test]
+    fn it_wakes_when_it_perceives_an_enemy_within_hearing() {
+        let mut state = state();
+        let near = sleeper(&mut state, 5, 1);
+        let far = sleeper(&mut state, 6, 3);
+        assert_eq!(
+            stir(&state, near),
+            Some(Command::Wake {
+                actor: near,
+                harmed: false
+            })
+        );
+        assert_eq!(stir(&state, far), None, "five tiles off, past its hearing");
+        state.run(stir(&state, near).unwrap());
+        assert!(!dozing(&state, near));
+        assert_eq!(last_log(&state), "The goblin wakes.");
+        assert_eq!(reeling(&state), 0, "not harmed, so not off balance");
+    }
+
+    #[test]
+    fn a_sprinter_is_heard_twice_as_far() {
+        let mut state = state();
+        let goblin = sleeper(&mut state, 8, 1);
+        assert_eq!(stir(&state, goblin), None);
+        state.world.insert_one(state.player, Sprinting).unwrap();
+        assert!(stir(&state, goblin).is_some());
+        let farther = sleeper(&mut state, 10, 1);
+        assert_eq!(stir(&state, farther), None, "nine tiles is past even that");
+    }
+
+    #[test]
+    fn grass_beyond_the_next_tile_hides_you_from_it() {
+        let mut state = state();
+        let goblin = sleeper(&mut state, 4, 1);
+        assert!(stir(&state, goblin).is_some());
+        state.map.set(1, 1, Tile::Grass);
+        assert_eq!(stir(&state, goblin), None);
+        *state.world.get::<&mut Position>(goblin).unwrap() = Position { x: 2, y: 1 };
+        assert!(
+            stir(&state, goblin).is_some(),
+            "beside you, grass hides nothing"
+        );
+    }
+
+    #[test]
+    fn what_cannot_sleep_is_never_woken_or_harmed_into_waking() {
+        let mut state = state();
+        let goblin = goblin(&mut state, 2, 1);
+        assert_eq!(stir(&state, goblin), None);
+        harmed(&mut state, goblin);
+        assert!(state.commands.is_empty());
+        state.run(Command::Wake {
+            actor: goblin,
+            harmed: true,
+        });
+        assert_eq!(reeling(&state), 0);
+    }
+
+    #[test]
+    fn a_preview_does_not_wake_it() {
+        let mut state = state();
+        let goblin = sleeper(&mut state, 2, 1);
+        let strike = combat::strike(&state.world, state.blueprints.skills(), state.player).unwrap();
+        let _ = combat::odds_explained(&state, &strike, state.player, goblin);
+        assert!(crate::view::hit_chance(&state, (2, 1)).is_some());
+        assert!(dozing(&state, goblin));
+        assert!(state.commands.is_empty());
+    }
+
+    #[test]
+    fn damage_an_effect_or_a_blow_wakes_it_and_leaves_it_reeling() {
+        let mut state = state();
+        let goblin = sleeper(&mut state, 2, 1);
+        state.run(Command::DealDamage {
+            target: goblin,
+            amount: 1,
+            cause: DamageCause::Fall,
+        });
+        assert!(!dozing(&state, goblin), "damage");
+        assert_eq!(reeling(&state), 1);
+
+        let mut state = self::state();
+        let goblin = sleeper(&mut state, 2, 1);
+        let blueprint = state.blueprints.id("OffBalance").unwrap();
+        state.run(Command::ApplyEffect {
+            target: goblin,
+            blueprint,
+        });
+        assert!(!dozing(&state, goblin), "an effect");
+
+        let mut state = self::state();
+        let goblin = sleeper(&mut state, 2, 1);
+        state.run(Command::Attack {
+            attacker: state.player,
+            target: goblin,
+        });
+        assert!(!dozing(&state, goblin), "a blow, hit or miss");
+    }
+
+    #[test]
+    fn bumping_a_sleeper_wakes_it_and_the_log_says_so() {
+        let mut state = state();
+        let goblin = sleeper(&mut state, 2, 1);
+        take_turn(&mut state, PlayerAction::Move(Dir::E));
+        assert!(!dozing(&state, goblin));
+        assert!(
+            state.log.recent(20).any(|line| line == "The goblin wakes."),
+            "the log says it woke"
+        );
+    }
+
+    #[test]
+    fn a_blow_at_a_sleeper_has_better_odds_and_says_why() {
+        let mut state = state();
+        let goblin = goblin(&mut state, 2, 1);
+        let strike = combat::strike(&state.world, state.blueprints.skills(), state.player).unwrap();
+        let (awake, reasons) = combat::odds_explained(&state, &strike, state.player, goblin);
+        assert!(reasons.iter().all(|r| r.what != "asleep"));
+        state.world.insert(goblin, (SLEEPS, Dozing)).unwrap();
+        let (asleep, reasons) = combat::odds_explained(&state, &strike, state.player, goblin);
+        assert_eq!(asleep.hit_bp, awake.hit_bp + SLEEPS.hit_bp);
+        assert_eq!(asleep.perfect_bp, 0);
+        assert!(
+            reasons
+                .iter()
+                .any(|r| r.what == "asleep" && r.bp == i32::try_from(SLEEPS.hit_bp).unwrap()),
+            "{reasons:?}"
+        );
+    }
+
+    #[test]
+    fn a_first_sighting_wakes_sleepers_of_its_side_within_the_radius() {
+        let mut state = state();
+        let caller = goblin(&mut state, 10, 5);
+        let near = sleeper(&mut state, 10 + ALARM_RADIUS, 5);
+        let far = sleeper(&mut state, 10 + ALARM_RADIUS + 1, 6);
+        let player = state.player;
+        // A summon of the player's sleeping beside it is on the other side.
+        let ally = sleeper(&mut state, 11, 5);
+        state
+            .world
+            .insert_one(ally, Summoned { owner: player })
+            .unwrap();
+        state.run(Command::Notice {
+            actor: caller,
+            at: Some((1, 1)),
+        });
+        assert!(!dozing(&state, near), "at the radius");
+        assert!(dozing(&state, far), "past it");
+        assert!(dozing(&state, ally), "not its side");
+        let mut lines: Vec<_> = state.log.recent(2).map(String::as_str).collect();
+        lines.reverse();
+        assert_eq!(lines, ["The goblin shouts!", "The goblin wakes."]);
+        assert_eq!(reeling(&state), 0);
+        // Only the first sighting shouts.
+        let again = sleeper(&mut state, 11, 6);
+        state.run(Command::Notice {
+            actor: caller,
+            at: Some((2, 1)),
+        });
+        assert!(dozing(&state, again));
+    }
+
+    #[test]
+    fn sleep_survives_a_round_trip() {
+        let mut state = bare_state();
+        thing("goblin")
+            .health(5)
+            .hostile()
+            .with(SLEEPS)
+            .with(Dozing)
+            .at(5, 5)
+            .make(&mut state);
+        let saved = crate::save::to_ron(&state).unwrap();
+        let loaded = crate::save::from_ron(&saved, test_blueprints()).unwrap();
+        let mut sleepers = loaded.world.query::<(&Sleeps, &Dozing)>();
+        let found: Vec<_> = sleepers.iter().map(|(sleeps, _)| *sleeps).collect();
+        assert_eq!(found, [SLEEPS]);
+    }
+
+    #[test]
+    fn a_dozer_wakes_on_its_own_turn_when_the_player_comes_near() {
+        let mut state = state();
+        let near = sleeper(&mut state, 3, 1);
+        let far = sleeper(&mut state, 30, 15);
+        take_turn(&mut state, PlayerAction::Wait);
+        assert!(!dozing(&state, near));
+        assert!(dozing(&state, far));
+    }
+}

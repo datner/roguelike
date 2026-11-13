@@ -28,7 +28,7 @@ use serde::{Deserialize, Serialize};
 use crate::discovery::{self, Discovery, DiscoveryDef};
 use crate::entity::{
     Ability, Hardiness, Keepsake, Made, Material, Natural, Note, OffBalance, Recipes, Roams,
-    Salvage, Skirmish, SprintAi, Teaches, TechniqueAi, Verb, WindUp, Yields,
+    Salvage, Skirmish, Sleeps, SprintAi, Teaches, TechniqueAi, Verb, WindUp, Yields,
 };
 use crate::entity::{
     Ammo, Appearance, Area, Armor, Binding, Blast, Bleeding, BlocksMovement, BloodCasting, Blow,

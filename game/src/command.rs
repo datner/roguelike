@@ -243,6 +243,12 @@ pub(crate) enum Command {
         actor: Entity,
         at: Option<(i32, i32)>,
     },
+    /// `actor` wakes from sleep (`sleep::wake`): it perceived an enemy, a
+    /// fellow raised the alarm, or, `harmed`, something was aimed at it.
+    Wake {
+        actor: Entity,
+        harmed: bool,
+    },
     /// Scheduler only: a roamer sets off for `to` (`ai::route`).
     SetRoute {
         actor: Entity,
@@ -304,7 +310,9 @@ impl Command {
             | Command::ExpireEffect(effect)
             | Command::BleedTick(effect) => [Some(effect), None],
             Command::Regenerate(holder) => [Some(holder), None],
-            Command::Notice { actor, .. } | Command::SetRoute { actor, .. } => [Some(actor), None],
+            Command::Notice { actor, .. }
+            | Command::SetRoute { actor, .. }
+            | Command::Wake { actor, .. } => [Some(actor), None],
             Command::AdvanceClock { .. } | Command::UpdateFov => [None, None],
         }
     }
@@ -421,6 +429,7 @@ pub(crate) fn apply_commands(state: &mut GameState) {
             Command::BleedTick(effect) => effect::bleed_tick(state, effect),
             Command::Regenerate(holder) => crate::rest::regenerate(state, holder),
             Command::Notice { actor, at } => crate::ai::remember(state, actor, at),
+            Command::Wake { actor, harmed } => crate::sleep::wake(state, actor, harmed),
             Command::SetRoute { actor, to } => {
                 let _ = state.world.insert_one(actor, crate::entity::Route { to });
             }
@@ -843,6 +852,7 @@ fn deal_damage(state: &mut GameState, target: Entity, amount: i32, cause: Damage
         return;
     }
 
+    crate::sleep::harmed(state, target);
     let before = BeforeTakeDamage::new(state, target, amount, cause);
     // What the blow carries once the phase has leaned it: "blocked" is
     // measured from here.

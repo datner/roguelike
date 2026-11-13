@@ -59,6 +59,7 @@ pub(crate) fn apply_effect(state: &mut GameState, target: Entity, blueprint: Blu
     if !state.world.contains(target) {
         return;
     }
+    crate::sleep::harmed(state, target);
     // On-hit effects are checked for a `Duration` at load.
     let duration = state
         .blueprints
