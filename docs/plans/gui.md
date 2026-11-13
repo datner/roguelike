@@ -2,6 +2,8 @@
 permalink: roguelike/plans/gui
 title: gui
 type: note
+status: done
+open_slices: 0
 ---
 
 # Plan: a windowed frontend (`gui`)

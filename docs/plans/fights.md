@@ -2,6 +2,8 @@
 permalink: roguelike/plans/fights
 title: fights
 type: note
+status: done
+open_slices: 0
 ---
 
 # Plan: fights that are decisions

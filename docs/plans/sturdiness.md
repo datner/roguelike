@@ -2,6 +2,8 @@
 permalink: roguelike/plans/sturdiness
 title: sturdiness
 type: note
+status: done
+open_slices: 0
 ---
 
 # Plan: sturdiness (health growth and recovery)

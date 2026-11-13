@@ -2,6 +2,8 @@
 permalink: roguelike/plans/phases
 title: phases
 type: note
+status: done
+open_slices: 0
 ---
 
 # Plan: phases

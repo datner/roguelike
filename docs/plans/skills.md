@@ -2,6 +2,8 @@
 permalink: roguelike/plans/skills
 title: skills
 type: note
+status: done
+open_slices: 0
 ---
 
 # Plan: skills, discovery and styles

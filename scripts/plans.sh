@@ -7,6 +7,7 @@
 #   plans.sh NAME PART...         just those parts: a slice by its number ("3", "1b"), a section by
 #                                 words of its heading ("goal", "out of scope")
 #   plans.sh --lint [--test]      check every plan follows the format (fixtures with --test)
+#   plans.sh --sync               set each plan's frontmatter `status`/`open_slices` from its slices
 # NAME is a file stem (`fights-2`).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -25,7 +26,7 @@ plans() {
 # The plan without its frontmatter (docs/ is a basic-memory project, which gives each note one).
 body() {
   local line n=0 in_front=0
-  while IFS= read -r line; do
+  while IFS= read -r line || [[ -n $line ]]; do
     n=$((n + 1))
     if ((n == 1)) && [[ $line == --- ]]; then
       in_front=1
@@ -35,6 +36,40 @@ body() {
       printf '%s\n' "$line"
     fi
   done <"$1"
+}
+
+# The plan with `status` and `open_slices` in its frontmatter set from its slice headings, so a
+# knowledge-base search can filter on them; the headings stay the truth and this only mirrors them.
+with_status() {
+  local plan=$1 line n=0 in_front=0 open status
+  open=$(slices "$plan" | rg -v -c -- "$done_re" || true)
+  open=${open:-0}
+  status=$( ((open)) && echo open || echo done)
+  if [[ $(head -n 1 "$plan") != --- ]]; then
+    printf -- '---\ntitle: %s\ntype: note\n---\n\n' "$(basename "$plan" .md)"
+  fi | cat - "$plan" | while IFS= read -r line || [[ -n $line ]]; do
+    n=$((n + 1))
+    if ((n == 1)) && [[ $line == --- ]]; then
+      in_front=1
+    elif ((in_front)) && [[ $line == --- ]]; then
+      printf 'status: %s\nopen_slices: %d\n' "$status" "$open"
+      in_front=0
+    elif ((in_front)) && [[ $line == status:* || $line == open_slices:* ]]; then
+      continue
+    fi
+    printf '%s\n' "$line"
+  done
+}
+
+# Rewrites the plans whose frontmatter status is stale; prints each one it rewrote.
+sync() {
+  local plan tmp
+  tmp=$(mktemp)
+  trap 'rm -f "$tmp"' RETURN
+  for plan in $(plans); do
+    with_status "$plan" >"$tmp"
+    cmp -s "$tmp" "$plan" || { cp "$tmp" "$plan" && echo "$plan"; }
+  done
 }
 
 # Slice headings, without the `### `.
@@ -113,6 +148,7 @@ lint() {
 case ${1:-} in
 '') index ;;
 --lint) lint "${2:-}" ;;
+--sync) sync ;;
 *)
   plan="$dir/$1.md"
   [[ -f $plan ]] || { echo "no plan $plan"; exit 1; }

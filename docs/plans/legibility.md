@@ -2,6 +2,8 @@
 permalink: roguelike/plans/legibility
 title: legibility
 type: note
+status: done
+open_slices: 0
 ---
 
 # Plan: legibility

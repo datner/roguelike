@@ -2,6 +2,8 @@
 permalink: roguelike/plans/origins
 title: origins
 type: note
+status: done
+open_slices: 0
 ---
 
 # Plan: origins

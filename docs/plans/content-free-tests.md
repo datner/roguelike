@@ -2,6 +2,8 @@
 permalink: roguelike/plans/content-free-tests
 title: content-free-tests
 type: note
+status: done
+open_slices: 0
 ---
 
 # Plan: tests that content can't break

@@ -2,6 +2,8 @@
 permalink: roguelike/plans/balance
 title: balance
 type: note
+status: done
+open_slices: 0
 ---
 
 # Plan: balance bench

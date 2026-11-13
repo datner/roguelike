@@ -2,6 +2,8 @@
 permalink: roguelike/plans/spells
 title: spells
 type: note
+status: done
+open_slices: 0
 ---
 
 # Plan: spells and magic systems

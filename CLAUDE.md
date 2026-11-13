@@ -100,7 +100,9 @@ frontmatter block (title, type, permalink); keep it, and keep `MAP.md`'s in
   name), the default hybrid for a concept. For decisions in force, add
   `filters: {"status": {"$in": ["accepted", "proposed"]}}` (ADRs carry
   `status`/`supersedes` in frontmatter; other docs have none, so the filter
-  also drops them). `lines` with
+  also drops them). Plans carry `status: open|done` and `open_slices`,
+  generated from their slice headings by `scripts/plans.sh --sync` (run
+  by `check.sh`); filter `{"status": "open"}` with `path: "plans"`. `lines` with
   hybrid mode shows the frontmatter instead of the hit; use `compact` and
   then `bm_read` with `section`.
 - `max_tokens` cuts at paragraph ends, so on a list (MAP.md) it returns

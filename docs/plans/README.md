@@ -22,6 +22,7 @@ Outlines and parts come from `scripts/doc.sh`, which reads any markdown file thi
 
 ```markdown
 ---                             (frontmatter: basic-memory adds it; see CLAUDE.md, Knowledge base)
+status: open                    (with open_slices: written by `scripts/plans.sh --sync`; don't edit)
 ---
 # Plan: <title>
 

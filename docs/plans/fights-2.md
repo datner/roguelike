@@ -2,6 +2,8 @@
 permalink: roguelike/plans/fights-2
 title: fights-2
 type: note
+status: done
+open_slices: 0
 ---
 
 # Plan: fights 2 — a warning, rubble and deep water

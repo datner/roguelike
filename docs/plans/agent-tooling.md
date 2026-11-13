@@ -2,6 +2,8 @@
 permalink: roguelike/plans/agent-tooling
 title: agent-tooling
 type: note
+status: done
+open_slices: 0
 ---
 
 # Plan: tooling for working on the gui without opening it

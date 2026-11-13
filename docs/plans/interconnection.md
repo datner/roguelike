@@ -2,6 +2,8 @@
 permalink: roguelike/plans/interconnection
 title: interconnection
 type: note
+status: done
+open_slices: 0
 ---
 
 # Plan: interconnection audit

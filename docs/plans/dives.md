@@ -2,6 +2,8 @@
 permalink: roguelike/plans/dives
 title: dives
 type: note
+status: done
+open_slices: 0
 ---
 
 # Plan: camp and dives

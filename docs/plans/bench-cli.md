@@ -2,6 +2,8 @@
 permalink: roguelike/plans/bench-cli
 title: bench-cli
 type: note
+status: done
+open_slices: 0
 ---
 
 # Plan: the bench as its own command

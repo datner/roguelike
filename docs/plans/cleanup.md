@@ -2,6 +2,8 @@
 permalink: roguelike/plans/cleanup
 title: cleanup
 type: note
+status: done
+open_slices: 0
 ---
 
 # Plan: cleanup — one answer per question, no stale pointers

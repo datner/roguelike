@@ -2,6 +2,8 @@
 permalink: roguelike/plans/crafting
 title: crafting
 type: note
+status: done
+open_slices: 0
 ---
 
 # Plan: crafting

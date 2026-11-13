@@ -66,9 +66,46 @@ map() {
   fi
 }
 
+# A plan's frontmatter status mirrors its slice headings (scripts/plans.sh --sync); generated, so
+# rewritten like the map.
+plan_status() {
+  local plan
+  for plan in $(scripts/plans.sh --sync); do
+    echo "note $plan status was stale: rewritten, commit it with the change"
+  done
+}
+
+# docs/decisions/README.md: an ADR's status and supersession live in its frontmatter, which
+# knowledge-base searches filter on, so a typo or a one-sided supersession hides a decision.
+decisions() {
+  local adr status by sup out=""
+  field() { rg -m1 -N "^$1: \"?([^\"]*)\"?\$" -r '$1' "$2" || true; }
+  adr_file() { fd -1 "^$1-" docs/decisions; }
+  for adr in docs/decisions/0*.md; do
+    status=$(field status "$adr") by=$(field superseded_by "$adr") sup=$(field supersedes "$adr")
+    case $status in
+    proposed | accepted) [[ -z $by ]] || out+="$adr: superseded_by but status $status"$'\n' ;;
+    superseded)
+      if [[ -z $by ]]; then
+        out+="$adr: superseded without superseded_by"$'\n'
+      elif [[ $(field supersedes "$(adr_file "$by")") != "$(basename "$adr" | cut -c1-4)" ]]; then
+        out+="$adr: superseded_by $by, which does not say supersedes"$'\n'
+      fi
+      ;;
+    *) out+="$adr: status '$status' is not proposed, accepted or superseded"$'\n' ;;
+    esac
+    if [[ -n $sup && $(field superseded_by "$(adr_file "$sup")") != "$(basename "$adr" | cut -c1-4)" ]]; then
+      out+="$adr: supersedes $sup, which does not say superseded_by"$'\n'
+    fi
+  done
+  [[ -z $out ]] || { printf '%s' "$out"; return 1; }
+}
+
 # File names only; `cargo fmt` fixes them, so the diff is noise.
 run fmt      cargo fmt --all --check -- -l
 map # Prints only when it rewrote the map.
+plan_status # Prints only when it rewrote a plan.
+run decisions decisions
 run boundary boundary
 # docs/plans/README.md: every game-system plan says what it reads and what reads it.
 run connections bash -c 'scripts/connections.sh --test && scripts/connections.sh'

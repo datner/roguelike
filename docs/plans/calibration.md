@@ -2,6 +2,8 @@
 permalink: roguelike/plans/calibration
 title: calibration
 type: note
+status: done
+open_slices: 0
 ---
 
 # Plan: play-time calibration

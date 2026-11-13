@@ -2,6 +2,8 @@
 permalink: roguelike/plans/depth
 title: depth
 type: note
+status: done
+open_slices: 0
 ---
 
 # Plan: depth (way-landings and a bottom)
