@@ -79,6 +79,27 @@ driving a `front::Session` with inputs, and drawing with `scripts/shots.sh`.
 - Other long docs (`docs/vision.md`, a long ADR or CLAUDE.md): `scripts/doc.sh
   FILE` outlines it (headings, sizes, opening words), `doc.sh FILE PART...`
   prints the parts a task touches by words of their heading.
+- "Where do the docs say anything about X" (across vision, plans, ADRs,
+  memory): `bm_search` in the knowledge base below, then read the hit's part.
+
+## Knowledge base
+
+`docs/` is the basic-memory project `roguelike` (pass `project: "roguelike"`
+on every `bm_*` call). Its notes are the docs above plus `docs/memory/`, so
+`bm_search`, `bm_read` (by section or line range) and `bm_context` (follow a
+note's `[[links]]`) work over all of it. Basic-memory gives every note a
+frontmatter block (title, type, permalink); keep it, and keep `MAP.md`'s in
+`scripts/map.sh`.
+
+- Memory: what the user has taught about working here lives in
+  `docs/memory/`, one note each, indexed in its README (imported below). Save
+  a correction or confirmed approach there with `bm_write`, in the README's
+  format, and add it to the list; Claude Code's own auto-memory is off for
+  this project.
+- Link new docs (plans, ADRs, memory notes) to what they build on with
+  `[[title]]` relations, so `bm_context` can walk them.
+
+@docs/memory/README.md
 - An image costs about width × height / 750 tokens: render only the shots a
   change touches, cropped to the region it touched; after `--check` fails,
   read the diff image, not the shot.
