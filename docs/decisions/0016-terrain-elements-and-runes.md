@@ -2,11 +2,11 @@
 permalink: roguelike/decisions/0016-terrain-elements-and-runes
 title: 0016-terrain-elements-and-runes
 type: note
+status: proposed
 ---
 
 # 0016 — Terrain overlays, element interactions and rune composition
 
-Status: Proposed
 Date: 2026-10-17
 
 Not built. The last slice of `docs/plans/spells.md` asks for three systems

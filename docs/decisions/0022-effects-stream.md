@@ -2,11 +2,11 @@
 permalink: roguelike/decisions/0022-effects-stream
 title: 0022-effects-stream
 type: note
+status: accepted
 ---
 
 # 0022 — An effects stream for frontends to animate
 
-Status: Accepted
 Date: 2026-10-22
 
 ## Context

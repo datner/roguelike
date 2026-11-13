@@ -2,11 +2,11 @@
 permalink: roguelike/decisions/0027-phases
 title: 0027-phases
 type: note
+status: accepted
 ---
 
 # 0027 — Phases lean the whole world, read through one accessor
 
-Status: Accepted
 Date: 2026-10-30
 
 ## Context

@@ -8,7 +8,7 @@ type: note
 
 One short file per decision: what we chose, why, and what it costs. Agents: read the relevant ADR before changing something it covers; add a new one when you make a decision a future reader would otherwise have to reverse-engineer.
 
-Name files `NNNN-kebab-title.md`. Never rewrite an accepted ADR — supersede it with a new one and set the old one's status to `Superseded by NNNN`. Updating a code reference after a rename is fine; changing the decision is not.
+Name files `NNNN-kebab-title.md`. Never rewrite an accepted ADR — supersede it with a new one and set the old one's frontmatter to `status: superseded` and `superseded_by: "NNNN"` (the new one gets `supersedes:`), so a knowledge-base search can filter it out. Updating a code reference after a rename is fine; changing the decision is not.
 
 Point at code by module path (`game/src/combat.rs`), component, type or `Command` — never by function, method or constant name. Those get renamed; a module path or a domain type rarely does, so the ADR stays true without upkeep.
 
@@ -45,9 +45,16 @@ Point at code by module path (`game/src/combat.rs`), component, type or `Command
 ## Template
 
 ```markdown
+---
+title: NNNN-kebab-title
+type: note
+status: proposed | accepted | superseded
+superseded_by: "NNNN"           (only when superseded)
+supersedes: "NNNN"              (only when it replaces one)
+---
+
 # NNNN — Title
 
-Status: Proposed | Accepted | Superseded by NNNN
 Date: YYYY-MM-DD
 
 ## Context

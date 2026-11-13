@@ -2,11 +2,11 @@
 permalink: roguelike/decisions/0009-zones-and-camera
 title: 0009-zones-and-camera
 type: note
+status: accepted
 ---
 
 # 0009 — Zones, per-zone seeds, and the camera in `game`
 
-Status: Accepted
 Date: 2026-09-28
 
 ## Context

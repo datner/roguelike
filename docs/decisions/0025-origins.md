@@ -2,11 +2,11 @@
 permalink: roguelike/decisions/0025-origins
 title: 0025-origins
 type: note
+status: accepted
 ---
 
 # 0025 — Origins: what a character starts as, as data
 
-Status: Accepted
 Date: 2026-10-23
 
 ## Context

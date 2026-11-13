@@ -2,11 +2,11 @@
 permalink: roguelike/decisions/0010-inventory-equipment-body-parts
 title: 0010-inventory-equipment-body-parts
 type: note
+status: accepted
 ---
 
 # 0010 — Inventory, equipment and body parts
 
-Status: Accepted
 Date: 2026-10-16
 
 ## Context

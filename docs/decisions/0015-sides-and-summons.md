@@ -2,11 +2,11 @@
 permalink: roguelike/decisions/0015-sides-and-summons
 title: 0015-sides-and-summons
 type: note
+status: accepted
 ---
 
 # 0015 — Sides and summons
 
-Status: Accepted
 Date: 2026-10-16
 
 ## Context

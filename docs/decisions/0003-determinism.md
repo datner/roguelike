@@ -2,11 +2,12 @@
 permalink: roguelike/decisions/0003-determinism
 title: 0003-determinism
 type: note
+status: superseded
+superseded_by: "0005"
 ---
 
 # 0003 — Seeded determinism, enforced by clippy
 
-Status: Superseded by 0005
 Date: 2026-09-27
 
 ## Context

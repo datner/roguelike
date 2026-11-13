@@ -2,11 +2,11 @@
 permalink: roguelike/decisions/0020-windowed-frontend-egui
 title: 0020-windowed-frontend-egui
 type: note
+status: accepted
 ---
 
 # 0020 — Windowed frontend on egui, with a line for moving to Bevy
 
-Status: Accepted
 Date: 2026-10-21
 
 ## Context

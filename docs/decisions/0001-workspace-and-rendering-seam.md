@@ -2,11 +2,11 @@
 permalink: roguelike/decisions/0001-workspace-and-rendering-seam
 title: 0001-workspace-and-rendering-seam
 type: note
+status: accepted
 ---
 
 # 0001 — `game`/`term` workspace split with a `Cell`/`InputEvent` seam
 
-Status: Accepted
 Date: 2026-09-27
 
 ## Context

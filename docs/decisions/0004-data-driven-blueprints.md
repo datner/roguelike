@@ -2,11 +2,11 @@
 permalink: roguelike/decisions/0004-data-driven-blueprints
 title: 0004-data-driven-blueprints
 type: note
+status: accepted
 ---
 
 # 0004 — Content as RON blueprints composed from parts
 
-Status: Accepted
 Date: 2026-09-27
 
 ## Context

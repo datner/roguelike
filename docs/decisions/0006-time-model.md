@@ -2,11 +2,11 @@
 permalink: roguelike/decisions/0006-time-model
 title: 0006-time-model
 type: note
+status: accepted
 ---
 
 # 0006 — Time model: energy scheduling, timer queue, relative durations
 
-Status: Accepted
 Date: 2026-09-27
 
 ## Context

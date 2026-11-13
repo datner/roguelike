@@ -2,11 +2,11 @@
 permalink: roguelike/decisions/0026-legacy
 title: 0026-legacy
 type: note
+status: accepted
 ---
 
 # 0026 — Legacy: a life ends in a record of names, kept beside the saves
 
-Status: Accepted
 Date: 2026-10-30
 
 ## Context

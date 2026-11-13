@@ -2,13 +2,13 @@
 permalink: roguelike/decisions/0005-rng-streams
 title: 0005-rng-streams
 type: note
+status: accepted
+supersedes: "0003"
 ---
 
 # 0005 — Per-subsystem RNG streams
 
-Status: Accepted
 Date: 2026-09-27
-Supersedes: 0003
 
 ## Context
 ADR 0003 routed all randomness through a single `GameState.rng`. With one shared stream, any extra draw anywhere (a new spawn roll, a reroll, a handler that consults the RNG) shifts every later draw in every other subsystem. Adding a goblin would change combat rolls; tweaking combat would move spawns. Seeded worlds and recorded bug repros break for unrelated reasons, and tests pinned to exact values churn.

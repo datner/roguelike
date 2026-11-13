@@ -2,11 +2,11 @@
 permalink: roguelike/decisions/0019-styles
 title: 0019-styles
 type: note
+status: accepted
 ---
 
 # 0019 — Styles
 
-Status: Accepted
 Date: 2026-10-17
 
 ## Context

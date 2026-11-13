@@ -2,11 +2,11 @@
 permalink: roguelike/decisions/0012-damage-types
 title: 0012-damage-types
 type: note
+status: accepted
 ---
 
 # 0012 — Damage types and per-type armor
 
-Status: Accepted
 Date: 2026-10-16
 
 ## Context

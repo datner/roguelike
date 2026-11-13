@@ -2,11 +2,11 @@
 permalink: roguelike/decisions/0021-shared-front-crate
 title: 0021-shared-front-crate
 type: note
+status: accepted
 ---
 
 # 0021 — Frontends share their flows through a `front` crate
 
-Status: Accepted
 Date: 2026-10-21
 
 ## Context

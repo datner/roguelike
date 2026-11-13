@@ -2,11 +2,11 @@
 permalink: roguelike/decisions/0011-stats-and-weapons
 title: 0011-stats-and-weapons
 type: note
+status: accepted
 ---
 
 # 0011 — Creature stats and weapon attributes
 
-Status: Accepted
 Date: 2026-10-16
 
 ## Context

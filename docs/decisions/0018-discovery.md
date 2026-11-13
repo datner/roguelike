@@ -2,11 +2,11 @@
 permalink: roguelike/decisions/0018-discovery
 title: 0018-discovery
 type: note
+status: accepted
 ---
 
 # 0018 — Discovery and proficiencies
 
-Status: Accepted
 Date: 2026-10-17
 
 ## Context

@@ -2,11 +2,11 @@
 permalink: roguelike/decisions/0024-techniques
 title: 0024-techniques
 type: note
+status: accepted
 ---
 
 # 0024 — Techniques
 
-Status: Accepted
 Date: 2026-10-22
 
 ## Context

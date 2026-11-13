@@ -2,11 +2,11 @@
 permalink: roguelike/decisions/0017-skills
 title: 0017-skills
 type: note
+status: accepted
 ---
 
 # 0017 — Skills
 
-Status: Accepted
 Date: 2026-10-17
 
 ## Context

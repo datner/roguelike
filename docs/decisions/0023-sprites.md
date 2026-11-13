@@ -2,11 +2,11 @@
 permalink: roguelike/decisions/0023-sprites
 title: 0023-sprites
 type: note
+status: accepted
 ---
 
 # 0023 — Sprites named in content, drawn by frontends that can
 
-Status: Accepted
 Date: 2026-10-22
 
 ## Context

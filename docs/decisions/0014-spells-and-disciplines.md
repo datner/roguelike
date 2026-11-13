@@ -2,11 +2,11 @@
 permalink: roguelike/decisions/0014-spells-and-disciplines
 title: 0014-spells-and-disciplines
 type: note
+status: accepted
 ---
 
 # 0014 — Spells and disciplines
 
-Status: Accepted
 Date: 2026-10-16
 
 ## Context

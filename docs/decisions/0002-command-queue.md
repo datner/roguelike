@@ -2,11 +2,11 @@
 permalink: roguelike/decisions/0002-command-queue
 title: 0002-command-queue
 type: note
+status: accepted
 ---
 
 # 0002 — World mutation only through a command queue
 
-Status: Accepted
 Date: 2026-09-27
 
 ## Context

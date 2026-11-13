@@ -2,11 +2,11 @@
 permalink: roguelike/decisions/0008-save-games
 title: 0008-save-games
 type: note
+status: accepted
 ---
 
 # 0008 — Save games
 
-Status: Accepted
 Date: 2026-09-28
 
 ## Context

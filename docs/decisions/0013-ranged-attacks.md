@@ -2,11 +2,11 @@
 permalink: roguelike/decisions/0013-ranged-attacks
 title: 0013-ranged-attacks
 type: note
+status: accepted
 ---
 
 # 0013 — Thrown and fired attacks
 
-Status: Accepted
 Date: 2026-10-16
 
 ## Context
