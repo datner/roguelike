@@ -6,18 +6,17 @@ permalink: roguelike/gdd
 
 # Game design document
 
-How the game works, by system. Derived from [[vision]] on 2026-11-15 and written whole, so that a
-new system can be designed from this document alone. What the world is and how it feels is
-[[bible]]; the order things are built in is [[roadmap]]; the evidence is [[research]]. Until the
-owner rules on the marked lines below, the vision holds where the two disagree.
+How the game works, by system, written so that a new system can be designed from this document
+alone. It replaced `docs/vision.md` on 2026-11-15 (the vision is in git history) and is the one
+place the game's rules are stated. What the world is and how it feels is [[bible]]; the order
+things are built in is [[roadmap]]; the evidence is [[research]].
 
-Three marks:
+Two marks:
 
 - **Now:** what the game does today, where that is less than the design.
-- **[Claude]** a decision made in writing this document, where the vision was silent, weak or at
-  odds with itself. Not the owner's until taken up. All of them are listed again in "Decisions made
-  in this draft".
-- Everything unmarked is the vision's or the roadmap's.
+- **[Claude]** a proposal the owner has not ruled on. Build nothing costly on one. All of them are
+  listed again in "Still Claude's".
+- Everything unmarked is the owner's.
 
 The goal over all of it: a game that is fun and interesting. A rule with no reason to be fun is a
 defect, whatever else it achieves.
@@ -220,13 +219,13 @@ sleeping war party round something worth having. **Now:** planned.
   rolled by the crafting rules over materials, so one rule gives many.
 - **A cache**: a room offering one of three. The dive's visible "which character am I" choice.
 - **Materials**: what crafting uses (see Crafting).
-- **[Claude] Valuables**: things with a worth and no use (silver, grave goods, a native's heart).
-  They are what most people come for. Carried, they are at risk; banked, they are what a
-  character has to trade, to pay with in a parley, and to leave behind. Materials have a worth too,
-  so there is no coin: trade is barter by worth, and Haggling moves the rate. Why: the dive is
-  meant to push its luck, and today a build that ignores crafting carries nothing it can lose.
-  Valuables reach into talking (paying), deeds (robbing a grave), wants (below), camp (trade) and
-  legacy (a stash someone finds).
+- **Valuables**: things with a worth and no use (silver, grave goods, a native's heart). They are
+  what most people come for. Carried, they are at risk; banked, they are what a character has to
+  trade, to pay with in a parley, and to leave behind. Materials have a worth too. Things are
+  bartered by worth or sold for coin, and Haggling moves the rate. Why: the dive is meant to push
+  its luck, and a build that ignores crafting would otherwise carry nothing it can lose. Valuables
+  reach into talking (paying), deeds (robbing a grave), wants (below), camp (trade) and legacy (a
+  stash someone finds). **Now:** not built.
 - Every find shows what it does.
 
 ## Dives
@@ -242,17 +241,43 @@ sleeping war party round something worth having. **Now:** planned.
   bring home. Camp names the guardian before you go, where lore knows it, so the dive is planned
   against it. **Now:** a last floor with nothing on it.
 - **Coming home banks** what you carry, heals you, and lets you tell your side of what happened.
-- **[Claude] A way-landing is also a way down.** A dive may start at any way-landing this
-  character has reached in that dungeon. Why: the pacing targets do not add up without it. A floor
-  is 10–20 minutes and a life is 8–15 dives over 6–10 hours, which is about one three-floor
-  stretch a dive; a bottom is 9–12 floors, three or four hours from the first floor. Starting every
-  dive at floor 1 (**Now**) means a character either re-walks floors that teach nothing, which
-  pillar 2 calls pointless and pillar 3 says should be one keystroke, or never sees a bottom.
+- **A way-landing is also a way down.** A dive may start at any way-landing this character has
+  reached in that dungeon. Why: the pacing targets do not add up without it. A floor is 10–20
+  minutes and a life is 8–15 dives over 6–10 hours, which is about one three-floor stretch a dive;
+  a bottom is 9–12 floors, three or four hours from the first floor. Starting every dive at floor
+  1 means a character either re-walks floors that teach nothing, which pillar 2 calls pointless
+  and pillar 3 says should be one keystroke, or never sees a bottom. **Now:** every dive starts at
+  floor 1.
 - **[Claude] What going home costs is the phase.** With the rule above alone, going home would be
   free and no way-landing would be a decision. So the phase turns when you come home (see Phases):
   this phase's deeper floors, natives and bottom are gone until it comes round again. Push on and
   you keep the phase and risk the cargo and the life; go home and you keep the cargo and lose the
   phase.
+
+### The first dive
+
+The hooks of this game (the place is not what it seems; what you dig up is someone's history)
+must be obvious on a lineage's first dive, not hours in. The owner's ways to do it: script part
+of the first dive; or open with the character already talking to someone at camp, a wanderer who
+dove twice, lost his arm, and is leaving, and who tells you something; or a mysterious stranger.
+
+**[Claude]** Take the wanderer, and author only what his words need:
+
+- **A lineage's first character arrives as he is leaving.** He says three or four lines and goes,
+  and is never seen again. The lines are hearsay like any other: one is true and useful, one is
+  wrong, and one is about a thing below that did not fit. They are log lines; walking on ends them.
+- **The camp is his.** The fire, the workbench and the pot are what he left, which is why a first
+  life has them.
+- **What he left is below.** On the first stretch: his rope, and the place where he lost the arm,
+  with what took it still there and what he dropped still beside it. It is above par for its
+  depth and can be gone round. So the first life already digs up a predecessor's history, before
+  the player has a predecessor of their own.
+- **The thing that did not fit is the first sign**, placed by a vault so that every first dive
+  meets it.
+- **Only this is authored**: his lines and two vaults in an otherwise rolled layout. Nothing is
+  taken out of the player's hands, and later lives get no such scene.
+- **Not the stranger.** Someone who knows more than they say is a narrator who knows, which the
+  bible rules out. The wanderer knows only what happened to him, and is wrong about part of it.
 
 ## Phases
 
@@ -280,8 +305,9 @@ sleeping war party round something worth having. **Now:** planned.
 - **Phases have opposites**, arranged on a wheel. **Now:** the opposite is data that nothing reads.
 - **A phase can be understood**, and an understood phase shows a further one (the Embers shows the
   Pyre). Understanding is lineage knowledge. See "Signs and understanding" below.
+- **A dive is fixed to the phase it began in.**
 - **How a phase is reached. Now:** you wait at camp for any phase you like, in one keystroke. The
-  vision calls this unsettled and due to change in a big way; the bible forbids a person choosing,
+  owner calls this unsettled and due to change in a big way; the bible forbids a person choosing,
   summoning or steering a phase. And under pillars 3 and 5 together, anything reachable by waiting
   is free, so "waiting for a phase" is choosing one under another name.
 - **[Claude] The phase turns when you come home.** There is one phase for the world. It moves one
@@ -300,8 +326,7 @@ sleeping war party round something worth having. **Now:** planned.
 
 ### Signs and understanding
 
-**[Claude]** The vision says phases are understood and revelations persist; neither it nor the
-bible says how. This is the proposal.
+How a phase comes to be understood, and what that gives.
 
 - **A sign** is one observable thing about a phase that does not fit its folk name: a detail on a
   floor, how a native dies, what its material does in a recipe, what is at its bottom. Each phase
@@ -316,11 +341,10 @@ bible says how. This is the proposal.
   at camp with one more line, "something is different", and leans shown as "?". It is harder. A
   lineage that has understood sees the Pyre named, with its leans, and can prepare. Nothing about
   the place changed.
-- **The first sign is on the first dive.** One wrong detail in the Stillness, in the Caves, in the
-  first hour, so the game's second promise is made as early as its first.
-- **The Stillness has a lean nobody has noticed**: outcomes keep to their middles (rolls vary
-  less). It is shown as "none known" until understood. It makes the first dives steadier, which
-  suits learning, and it is the first proof that "nothing leaning" was people's reading.
+- **The first sign is on the first dive**, and it is made obvious (see "The first dive").
+- **The Stillness** is a phase like the others. What it embodies is the owner's to settle between
+  two: it is the third of a trio about change (the Tempest the sudden, the Mire the gradual, the
+  Stillness no change at all), or it is kept for the true ending.
 
 ## The character
 
@@ -340,12 +364,27 @@ abilities: from what the creature is; never learned, never on a scroll
 - An origin is the same start on every life of a lineage.
 - **Heirs** are origins a lineage has earned (see Legacy). An heir starts differently, never
   stronger.
-- **[Claude] An origin carries a want**: the reason this person came, written as a condition (a
-  worth brought home, a kind of thing found, a depth seen, someone's fate learned). Meeting it is
-  a character ending (see Endings). Why: a life is "an arc of becoming" with nothing that says when
+- **An origin carries a want**: the reason this person came, written as a condition (a worth
+  brought home, a kind of thing found, a depth seen, someone's fate learned). Meeting it is a
+  character ending (see Endings). Why: a life is "an arc of becoming" with nothing that says when
   it has arrived, and the only goal on offer is a dungeon's bottom, the same for everyone. A want
   gives each origin its own first goal and makes "enough, or one more dive" a question from the
   first hour.
+- **A want must never fight the player's own wants or become a chore.** The player wants to
+  progress and to chase a build; a want that pulls against that, or that asks for something dull,
+  is a defect. **[Claude]** The rules that keep it so:
+  - A want is an offer of an ending, never a duty. Ignoring it costs nothing: no penalty, no
+    timer, no reminder beyond its line in the journal.
+  - Its condition is over what a life gathers by diving at all (worth banked, depth reached,
+    something from a bottom, a place found), never over how to play. No want names a skill, a
+    style, a weapon, a kind of kill or a count of anything.
+  - It lies on the way down. Nothing in it sends a character back over floors already walked, and
+    nothing in it is met by repeating a safe action.
+  - It is sized to come due about when a life has become something: around the middle of a full
+    life. So it is met by a character the player already cares about, and the question it asks is
+    the interesting one: stop here, with this, or go on.
+  - Meeting it ends nothing by itself. The character may go on, and what they came for is then
+    one more thing at risk.
 
 ### Skills
 
@@ -373,7 +412,7 @@ Three sources.
   reached. It tops up and never replaces play.
 - **Lessons**: once per kind of thing, a large amount. Dissecting a corpse, taking a thing apart,
   studying a rune, watching an enemy use a style, reading a manual.
-- **[Claude] What an earlier life teaches quickens; it does not grant.** A lesson earned in this
+- **What an earlier life teaches quickens; it does not grant.** A lesson earned in this
   life (a dissection, a thing taken apart) gives its xp at once. A lesson from a predecessor (a
   memoir, a mentor, a tale) gives none: it marks the skill as taught up to the lesson's cap, and
   below that mark every use that passes its test is worth several times more. Why: a mentor who
@@ -413,8 +452,8 @@ Three sources.
 ## Crafting
 
 - **Options, never upkeep.** Crafting makes things you could not otherwise have from what the
-  dives gave you. Every build may ignore it; **[Claude]** a build that does trades its materials
-  by worth (see Finds), so no haul is worthless.
+  dives gave you. Every build may ignore it; a build that does trades or sells its materials
+  (see Finds), so no haul is worthless.
 - **Materials have properties** (hard, light, flexible, conductive, cold, holy, rotten). Creatures,
   ruins and phases supply them. Few kinds, many properties.
 - **Recipes** are mostly rules over properties ("a blade from anything hard, a grip from anything
@@ -442,7 +481,7 @@ Three sources.
 ## Camp
 
 - **Camp starts as yours alone.** A fire, a workbench, a pot, a stash, and whatever earlier lives
-  left in ruins. **Now:** one room with a workbench and three ruin slots.
+  left in ruins. (For a lineage's first character, see "The first dive".) **Now:** one room with a workbench and three ruin slots.
 - **Before a dive**, each in one action at most: which dungeon, the meal, the teller, a teaching.
 - **Settlers come for reasons**, each a condition over the lineage. A handful of people, each with
   a role (teacher, trader, healer, storyteller), a reason and a few beliefs. They arrive from the
@@ -454,7 +493,7 @@ Three sources.
 - **Tellers.** Tales need a teller, and the teller is a place. With none, an unwitnessed death is
   "vanished" and nothing is judged. An inn's rumour mill tells the worst reading, a storyteller a
   random one, a bard paid in advance the one you chose.
-- **Trade** is with settlers and with those below who will deal, in worth.
+- **Trade** is with settlers and with those below who will deal, by barter or for coin.
 - **Once there is a village, a death ruins only the character's own things.**
 - **Nothing changes at camp during a dive.** Camp grows by lives.
 
@@ -464,8 +503,9 @@ Three sources.
   lineage's. One is the true ending.
 - **The first ending is simple**: bring home what lies at any dungeon's bottom (the roadmap's
   recommendation). It must come within the first three lives.
-- **[Claude] The kinds of character ending**: the origin's want met; a bottom's thing brought
-  home; a faction's highest standing; an advanced style mastered. Each is a condition, and the
+- **The origin's want, met, is a character ending.**
+- **[Claude] The other kinds of character ending**: a bottom's thing brought home; a faction's
+  highest standing; an advanced style mastered. Each is a condition, and the
   journal shows the ones in reach.
 - **At an ending a character may retire or go on.** Retiring is never required and should be very
   attractive. Going on risks everything for a larger life.
@@ -491,7 +531,7 @@ Three sources.
   chosen by renown. The rest is a line in the Fallen list.
 - **Revelations belong to the lineage**: lore, signs, understandings, the wheel. A new lineage
   starts from nothing.
-- **[Claude] The second life already differs.** From the first death on, the new character's
+- **The second life already differs.** From the first death on, the new character's
   arrival is told in two or three lines made from the record and the gap, and the last life's
   remains are placed where it ended. Judgement, settlers and tellers still wait for the first
   retirement. Why: the first ending is 5–8 hours in, and everything that makes this game unlike
@@ -518,6 +558,9 @@ Three sources.
   | holy | relics that heal or bless, a sacred site with a sign in it |
   | scholar | a library whose memoirs teach to a higher cap |
 
+- **A name gathers what is said.** A person has one short given name. Deeds and retelling add to
+  it: "Ivan" in life, "Ivan the killer" in death. The addition is hearsay, differs by teller, and
+  can change again when the tale does.
 - **Tales are told at camp.** Coming home lets you tell your side; dying mid-dive leaves how things
   looked. A dive risks being misremembered as well as dying.
 - **Understandings.** A legacy can split a belief (people now tell sorcery from magic), and that
@@ -582,8 +625,8 @@ The experiment of this game is a system as interconnected as possible. This tabl
 | --- | --- | --- | --- |
 | Fights | skills, styles, terrain, phase leans, intents | growth (stakes), deeds, rest | casting and shooting have no decisions of their own |
 | Rest | fights, floor | dive decisions | nothing carries between floors |
-| Finds | crafting rules, phase, depth | builds, trade, talking, legacy | **Now** flat; valuables are new here |
-| Dives | dungeons, phase, landings | everything | no way to resume depth; going home costs nothing but a walk |
+| Finds | crafting rules, phase, depth | builds, trade, talking, legacy | **Now** flat, with no valuables |
+| Dives | dungeons, phase, landings | everything | **Now** no start at a landing; what going home costs is not ruled |
 | Phases | the wheel, lineage lore | fights, finds, crafting, factions, styles, discovery, attunement | reached by free choice; opposites read by nothing |
 | Skills | every action | every number | none |
 | Discovery | skills, styles, stakes, phase, standing | styles, recipes, journal, legacy | none |
@@ -591,7 +634,7 @@ The experiment of this game is a system as interconnected as possible. This tabl
 | Crafting | materials, phase, skills | finds, legacy, judgement (tags), camp | non-crafters had no use for materials |
 | Camp | lineage, gap | every choice before a dive | empty for the first lives |
 | Endings | conditions | retiring, renown | undefined beyond the first |
-| Legacy | record, gap, judgement | lessons, remains, heirs, camp | hands over levels, against "never a stronger start" |
+| Legacy | record, gap, judgement | lessons, remains, heirs, camp | **Now** lessons from earlier lives grant xp |
 | Judgement | deeds, beliefs, tellers | remains, standing, settlers | nothing to judge until factions exist |
 | Factions | beliefs, phase, standing | fights, talking, styles, origins, endings | not built |
 
@@ -655,7 +698,7 @@ Counted in actions (about 1000 an hour; an auto-explore or practice run is one).
 | A dungeon's bottom | 9–12 floors |
 | First style principle | within 1–2 dives of following the style |
 | First discovery | within the first life's first 2 dives |
-| First sign **[Claude]** | on the first dive |
+| First sign | on the first dive |
 | An advanced style | by the middle of a full life |
 | A full life | 8–15 dives, 6–10 h |
 | A typical early death | after 1–3 dives |
@@ -683,25 +726,31 @@ The direction; [[bible]] says what it must mean.
 - **Sound** is the phase's air first (wind, drip, fire), then one sound per kind of event, heard
   through walls where the log would say "you hear". Music last.
 
-## Decisions made in this draft
+## Platforms
+
+Desktop first. Phones (Android) later, not soon. The rendering seam makes it a frontend's job:
+`game` and `front` build as they are, and eframe runs on Android. What it takes: data embedded in
+the app, saves in the app's own storage, a touch layer onto the same `front` flows (tap a tile,
+buttons for the action keys; keyboard-first stays the rule on desktop), and a portrait layout
+with the map full screen and panels as overlays.
+
+## Still Claude's
 
 Each is marked **[Claude]** where it stands. In order of how much rests on them:
 
-1. A way-landing is also a way down (Dives).
-2. The phase turns when you come home; nobody waits for one or picks one (Phases).
-3. What an earlier life teaches quickens and does not grant (Growth).
-4. An origin carries a want, and meeting it is a character ending (Origins, Endings).
-5. Valuables, worth and barter; no coin (Finds).
-6. Signs, understanding, and the further phase that was always there (Phases).
-7. The second life already differs: arrival lines and remains from the first death (Legacy).
-8. The game says what a thing does, never what it is (Rules every system shares).
-9. Casting is a decision about payment, shooting about ground, and both make openings (Fights).
-10. Attunement grows by use, not time spent (Phases).
-11. The Stillness's unnoticed lean (Phases).
-12. The true ending is reached by understanding (Endings).
+1. The phase turns when you come home; nobody waits for one or picks one (Dives, Phases).
+2. The first dive: the one-armed wanderer, his camp, what he left below (Dives).
+3. The rules that keep a want from being a chore (Origins).
+4. The game says what a thing does, never what it is (Rules every system shares).
+5. Casting is a decision about payment, shooting about ground, and both make openings (Fights).
+6. Attunement grows by use, not time spent (Phases).
+7. The other kinds of character ending (Endings).
+8. The true ending is reached by understanding (Endings).
 
 ## Undecided
 
+- What the Stillness embodies: the third of the change trio, or part of the true ending.
+- Whether starting a dive at a way-landing stays as it is; the owner may revisit it.
 - Whether a character's carrying is limited, and by what, given no weight juggling.
 - What the opposites on the wheel do in rules, if anything.
 - Whether a death after one dive ages a mentor as much as a full life does.
@@ -714,7 +763,6 @@ Each is marked **[Claude]** where it stands. In order of how much rests on them:
 
 ## Relations
 
-- builds_on [[vision]]
 - relates_to [[bible]]
 - relates_to [[roadmap]]
 - relates_to [[research]]
