@@ -6,26 +6,60 @@ permalink: roguelike/bible
 
 # Bible
 
-**To be rewritten from scratch (owner, 2026-11-15).** The ideas here stand; the document does
-not. It is a ledger of readings and questions, and a bible states what the world is and how it
-feels. Its Voice section is wrong in kind: voice is how the game's text sounds, not who speaks.
+What the world is and how it feels: the reference for every word, picture and sound in the game.
+How the game works is [[gdd]] (and [[vision]], which it was drawn from). When this document and a
+plan disagree on meaning or tone, this one holds.
 
-What the game is about: the place, the people who come to it, the phases, and the voice all of
-it is told in. `docs/vision.md` says how the game works and `docs/roadmap.md` in what order it is
-built; this says what it means and how it should feel. Read the parts a piece of content, text,
-look or sound touches before making it (`scripts/doc.sh docs/bible.md`).
+The ideas here are the owner's. A line marked **[Claude]** is a decision made in writing this
+document where nothing had been decided; it is not the owner's until taken up. Every example line
+of game text is an illustration by Claude, there to show the sound, and none is canon.
 
-Each claim carries its standing. **Settled** is the owner's word. **Proposed** is a reading
-offered to the owner and not yet answered: build nothing on it that is costly to undo. **Open**
-is undecided. When this document and a plan disagree on meaning or tone, this one holds; when it
-and the vision disagree on a rule, ask the owner which moves.
+## Summary
+
+There is an entrance in the ground. Below it are places people call the Caves and the Castle,
+because that is what the first rooms look like. Nobody built them for anyone, and they do not
+care who comes.
+
+People come anyway, one at a time, years or days apart, each for a reason of their own: a debt, a
+rumour of silver, someone chasing them, a father who went down and did not come back. Most die.
+Some come out with a little and are not seen again. A few stay near the entrance, and in time
+there are houses.
+
+The place changes. For a while everything below smoulders, and people call that the Embers; then
+everything is cold, and they call that the Rime. These are names for what people saw. What the
+changes are, nobody knows, and the game never says.
+
+What a visitor leaves is what the next one finds: a rotted rope, a grave, a blade with a name on
+it, a story told wrong. The game is the line of those who came, and what each made of the place
+and of the ones before.
+
+## What is true of everything
+
+Five principles. A piece of content, a line or a screen that breaks one is wrong however good it
+is.
+
+1. **The place is the constant; the people are chance.** Nobody is chosen and nobody is owed.
+   Someone finds the entrance, for a reason of their own, and goes in.
+2. **The place does not conform to mundane human understanding.** The dungeons and the phases are
+   not for anyone and not about anyone. "The dungeon doesn't care."
+3. **Nothing is explained; things are only named.** Every name in the game is one people gave to
+   what they saw, and people are often wrong. They see through their perceptions and speak from
+   their motives, about the place, about each other and about the dead. No narrator, book or
+   screen states what a phase or a dungeon is. The game does state, fully and truly, what a thing
+   *does*: its rules and its numbers. It is silent only on what the thing is and why.
+4. **Familiar first, strange after.** The game opens on what a player already knows (fire, cold,
+   caves, a castle, goblins) so that they feel on safe ground. The ground is not what it seemed,
+   and the game takes its time showing that.
+5. **People read the place; they never work it.** A phase is something the dungeons "have or do or
+   *something*", never something a person controls. A person may arrive, recognise and prepare. A
+   person may not choose, summon or steer. What a person can gain is understanding: seeing what
+   was already there.
 
 ## The story it comes from
 
-The owner's telling, 2026-11-15. Not a plot and not to be shown in the game; it is the feeling
-every part is checked against: how the game would feel if it were something real, and how it
-would look to an outsider. Draw themes, language, flavour and mood from it. Its events may call a
-rule to mind, and some are meant to, but none is a direct mapping of one. **Settled.**
+The owner's telling. It is not a plot and is never shown in the game. It carries the feeling
+everything is checked against: how the game would feel if it were real, seen from outside. Take
+themes, mood and flavour from it. Its events are not rules, and its wording specifies nothing.
 
 > The next diver is by chance, really. Some explorer finds the entrance, goes in, dies. The next
 > month someone else comes; maybe they heard the original guy came here? Who knows. Decades later
@@ -36,170 +70,336 @@ rule to mind, and some are meant to, but none is a direct mapping of one. **Sett
 > again. Then again. Then again. He never returns from that last trip. His family moved beside
 > the entrance to wait for him, in case he returns.
 
-## What is true of everything
+## Themes
 
-Five principles. A piece of content, a line of text or a screen that breaks one is wrong however
-good it is. **Settled**, in the owner's words where quoted.
+What the game is about, under the fights and the finds.
 
-1. **The place is the constant; the people are chance.** Nobody is chosen and nobody is owed.
-   Someone finds the entrance, for a reason of their own, and goes in.
-2. **The place does not conform to mundane human understanding.** The dungeons and the phases
-   are not for anyone and are not about anyone. "The dungeon doesn't care."
-3. **Nothing is explained; things are only named.** Every name in the game is one people gave to
-   what they saw, and people are often wrong. That is a fact about people, wider than any
-   question about the dungeons: they see through their perceptions and speak from their
-   motives, about the place, about each other and about the dead. No narrator, book or screen
-   states what a phase or a dungeon is.
-4. **Familiar first, strange after.** The game opens on what a player already knows (fire, cold,
-   caves, a castle, goblins) so that they feel on safe ground. The ground is not what it seemed,
-   and the game takes its time showing that.
-5. **People read the place; they never work it.** A phase is something the dungeons "have or do
-   or *something*", never something a person controls or interacts with directly. What a person
-   can gain is understanding: seeing what was already there.
+- **Indifference.** The place was not made for visitors and does not answer them. Whatever meaning
+  is found there was brought.
+- **Chance and small reasons.** Lives turn on a rumour heard somewhere, a bad time to arrive, a
+  couple of days. Nobody's reason for coming is large.
+- **Being remembered wrongly.** What is said of a person is made of what others saw and what they
+  wanted to be true. The dead cannot correct it. Coming back to tell your side is worth something.
+- **Understanding is seeing what was already there.** Nothing a person learns changes the place.
+  It changes what the person can recognise, name, prepare for and survive.
+- **Enough.** Going again, then again. Every visitor decides what would be enough, and some decide
+  too late.
+- **Those who wait.** What a visitor leaves on the surface: a family beside the entrance, a house,
+  then others. The camp is made of people who stayed for someone else's reason.
+
+## Tone
+
+- **Quiet and dry.** The worst things are said flatly. Nothing is announced.
+- **Humane, not sentimental.** People matter because they are small and particular. The game does
+  not mourn for them and does not mock them.
+- **Melancholy, not grim.** Things are lost and time passes. There is no cruelty for its own sake,
+  no gore for effect, no despair as decoration.
+- **Wonder is matter-of-fact.** The strange is reported in the same voice as the ordinary, which
+  is what makes it strange.
+- **Dread is a wrong detail.** One thing that does not fit, noticed and not remarked on.
+- **Humour comes from people**, and from what a sentence leaves out. Never from the game winking.
+
+What it is not: epic, heroic, grimdark, whimsical, knowing, or ornate.
+
+## How the game's text sounds
+
+This is the voice: the sound of every word a player reads. One voice for everything the game says
+itself, and a second, set apart, for what people say.
+
+### The game's own voice
+
+- **Plain words.** The words a tired, observant person would use. *Rope*, not *cordage*. *Dead*,
+  not *slain*.
+- **Short sentences.** One clause, sometimes two. Rarely over fifteen words. Fragments are fine in
+  the log.
+- **Concrete things.** A boot, a debt, three towns, eleven years. A number or a thing in place of
+  an adjective wherever one will do.
+- **One adjective at most** to a noun, and no adverbs of feeling. The reader supplies the feeling.
+- **Understatement.** The larger the event, the flatter the sentence.
+- **No invented words.** Strange things get ordinary names: the Embers, the Rime, the Pyre. A folk
+  name is a common word with "the" and a capital. No apostrophes, no coined syllables, no
+  glossary a player must learn.
+- **No archaism and no slang.** No *thee*, *'tis*, *naught*, *behold*; no *okay*, *loot*,
+  *boss*. The language has no date.
+- **It does not explain and does not judge.** It says what happened and what was seen. It leaves
+  the question in.
+- **The place is never the subject of a feeling verb.** It does not hunger, watch, wait or want.
+  People may say it does.
+- **No exclamation marks.** No questions put to the player. No "you feel".
+- **Tense.** What is happening to you: second person, present ("You miss."). What happened before
+  you: past, third person. What a thing is like: plain present.
+- **Rules are stated exactly.** A number is a number: "Fire damage +35%." The dryness of the voice
+  and the exactness of the rules are the same habit.
+
+### What people say
+
+- Always marked as theirs: quoted, or "they say", "the innkeeper claims".
+- Sure of itself, partial, and often wrong. It carries a motive: fear, pride, a grudge, a sale.
+- More colour than the game's voice allows itself: proverbs, oaths, exaggeration, superstition.
+  People may say the place is hungry.
+- The game never corrects them.
+
+### By kind of text
+
+| Text | How it sounds | Example |
+| --- | --- | --- |
+| Log line | Second person, present, a few words | "You step back. The swing takes the door." |
+| Why-line | The cause, in numbers | "Deflection 42%: base 52, outnumbered −10." |
+| Looking at a creature | What is seen, then what lore adds | "A goblin, asleep. Its hand is on a knife." |
+| Looking at a thing | What it is made of, what it does | "A blade of Rime crystal. Deals cold. Brittle." |
+| A place | What is there, and one thing that is off | "A hall. The benches face the wall." |
+| Hint | One line, once, in the log | "Sleepers hear you from four tiles. Further if you run." |
+| Death | The chain, flat | "Killed by the brute's swing. Outnumbered by three. No rest left." |
+| Arrival of the next | Past tense, facts in order | "Eleven years pass. The rope he left has rotted through. A woman who owes money in three towns finds the entrance." |
+| Epitaph | Whoever made it, in their words | "Tova. She went down for her brother. So they say." |
+| Hearsay | Marked, partial | "They say you bled a man to save yourself." |
+| A sign | Observation, no conclusion | "The fire took the stone before the wood." |
+| Menu and label | The plainest noun | "Fallen". "Stash". "What is said of you". |
+
+### Right and wrong
+
+| Wrong | Right |
+| --- | --- |
+| "An ancient evil stirs in the depths!" | "Something moved below. The goblins have gone quiet." |
+| "You feel a chill of dread." | "Your breath shows. It did not on the floor above." |
+| "The dungeon hungers for your soul." | "'It eats them,' the innkeeper says. He has never been inside." |
+| "You have slain the Goblin Brute!" | "The brute falls." |
+| "Legendary Flameblade of Kael'thar" | "Ana's blade. It is still warm." |
+| "Destiny has chosen you." | "You heard there was silver." |
+
+## The place
+
+- **It is one place with more than one mouth.** **[Claude]** The Caves and the Castle are reached
+  from the same camp and are named for their first rooms. Whether they join further down, nobody
+  has gone far enough to say. Treat them as parts of one thing in mood and rules, and as different
+  in look.
+- **It has no name.** **[Claude]** People say "the entrance", "down there", "below". A name would
+  be an explanation.
+- **The Caves** look like caves: stone, water, grass where light gets in, chasms. They are the
+  familiar ground and the first place a lineage goes.
+- **The Castle** looks built: rooms, corridors, doors, halls. Nobody knows of a builder, and it is
+  under the ground. That is its wrong detail and it is never remarked on. **[Claude]** Its rooms
+  are nearly right for people and not quite: a stair with no landing, a door that opens on stone.
+- **Deeper is stranger.** The first floors are what the folk name promises. Further down the name
+  fits less.
+- **A bottom** is as far as anyone has gone. **[Claude]** It is where the phase is thickest: what
+  waits there is the phase's own, and what can be carried out is a piece of it. People call it the
+  bottom because nobody has found a way further.
+- **It is not hostile.** Things in it are dangerous the way weather is. Nothing below is there to
+  stop a visitor.
+- **The world outside** is ordinary and is never seen. It has towns, debts, wars, orders of the
+  sworn, hedge magic, traders and gossip. It is where reasons come from and where the lucky go
+  back to. It has no map and needs no history. Its magic is as ordinary to its people as its
+  smithing; the place below is what is not ordinary.
 
 ## The phases
 
-The interesting unexplained part of the game. **Settled** unless marked.
+The interesting unexplained part of the game.
 
-- **What a phase is**: unknown, and it stays unknown. In rules it leans the whole world one way
-  (the vision's Phases has the mechanics); in meaning it is a concept the place embodies for a
+- **What a phase is**: unknown, and it stays unknown, to the people in the game and to the player.
+  In rules it leans the whole world one way. In meaning it is a concept the place embodies for a
   while, for no reason anyone has found.
-- **The names are folk names.** People called it the Embers "because it looked like everything
-  was smoldering or fiery in some way or another". The fire is not what the phase is; it may be
-  "just a natural consequence of the concept it embodies".
-- **The first phases look like seasons or elements on purpose.** They are the familiar face.
-  Later phases, and later understandings of the first ones, match no season and no element; they
-  have "other odd themes attached".
-- **The Stillness is the clue, there from the first dive.** It has no element and reads as the
-  plain phase, the one where nothing leans. It is a phase like the others, and the fact that it
-  fits no pattern is the first sign that the pattern is the player's and not the place's.
-- **A phase can be understood, and understanding shows a further one.** The Embers has an
-  evolved form, the Pyre, known as such only by a line of visitors that has understood the
-  Embers. It must still feel like something the dungeons do, and it does: the Pyre was always
-  there. Understanding changes the people, never the place.
-- **What the Pyre is to the Embers is Open**, and the line above holds whichever it is. The
-  owner's candidates: an awakened Embers; a rare one; a primordial one; or a harder one further
-  down, floors past the end of the Embers that a visitor finds on the next dive that deep after
-  the Embers has been finished in full once.
-- **Proposed**, and true only under some of those: without understanding, a visitor can arrive
-  in the Pyre, call it a bad Embers and die not knowing the difference; with understanding, the
-  same thing is recognised, named, prepared for and survived.
-- **Opposites are people's reading, and it is neither wrong nor right.** Most things in the
-  world have opposites, so people set fire against cold naturally, and it happened to land on
-  two elements that show two opposing concepts. Whether the dungeons hold those concepts in
-  opposition is not something anyone can be wrong or right about.
-
-What each phase is called, what people see in it, and what it may embody:
+- **The names are folk names.** People called it the Embers "because it looked like everything was
+  smoldering or fiery in some way or another". The fire is not what the phase is; it may be "just
+  a natural consequence of the concept it embodies".
+- **The first phases look like seasons or elements on purpose.** They are the familiar face. Later
+  phases, and later understandings of the first, match no season and no element.
+- **The Stillness is the clue, there from the first dive.** It reads as the plain time, when
+  nothing leans. It is a phase like the others, and the fact that it fits no pattern is the first
+  sign that the pattern is the visitor's and not the place's.
+- **A phase can be understood, and understanding shows a further one.** The Embers, understood,
+  shows the Pyre. The Pyre was always there. Understanding changes the people, never the place.
+- **What the Pyre is to the Embers.** **[Claude]** Of the owner's candidates (awakened, rare,
+  primordial, deeper), take *rare*: now and then what comes is the Pyre and not the Embers, and it
+  always was so. A visitor without understanding arrives in it, calls it a bad Embers, and may die
+  not knowing the difference. A line of visitors that has understood recognises it, names it,
+  prepares, and survives. Every understood form works this way.
+- **Opposites are people's reading, neither wrong nor right.** People set fire against cold
+  because most things they know have opposites. Whether the place holds these concepts in
+  opposition is not something anyone can be right about.
+- **Nobody chooses a phase.** It comes. People at camp have opinions about what comes next, and a
+  long line of visitors comes to know the order.
 
 | Folk name | What people see | What it embodies | Understood, it shows |
 | --- | --- | --- | --- |
-| the Stillness | nothing leaning; a plain time | **Open**; the vision gives it an opposite (Chaos, or similar) | **Open** |
-| the Embers | everything smoldering or fiery | consuming (**Proposed**, accepted in direction): fire is the first thing seen consumed | the Pyre (**Settled** as an example; its theme **Open**) |
-| the Rime | cold, frost, ice | holding, keeping, preserving (**Proposed**, accepted in direction): nothing rots, the dead keep, what is set stays set. It opposes consuming, and shows as cold the way consuming shows as fire | **Open** |
-| the Tempest | storm, lightning | **Open** | **Open** |
-| the Mire | mud, wet, rot | **Open** | **Open** |
+| the Stillness | a plain time; nothing leaning | **[Claude]** the expected: things going as people think things go | **[Claude]** its absence. The vision's wardens call it Chaos; what people will call it is undecided |
+| the Embers | everything smouldering or fiery | consuming: fire is the first thing seen consumed | the Pyre |
+| the Rime | cold, frost, ice | keeping: nothing rots, the dead keep, what is set stays set | undecided |
+| the Tempest | storm, lightning | **[Claude]** the sudden: nothing happens by degrees; things are one way and then another | undecided |
+| the Mire | mud, wet, rot | **[Claude]** the gradual: edges soften, things sink into each other, nothing is quite finished | undecided |
 
-Phases with no familiar face come later, named in the vision as Lush, Forgotten, Shining,
-Regretful, Hungry. Their order, and whether any of them is the understood form of a first phase,
-is **Open**.
+Phases with no familiar face come later. People will name them for what they see, and the names
+will sound odder: the Lush (growth), the Forgotten (memory), the Shining (light), the Regretful
+(regret), the Hungry (appetite). What each embodies is nearer its name than with the first five,
+because by then people have learned to look.
 
-How a phase comes about is the vision's open question. Whatever the answer, principle 5 binds
-it: a person may wait, arrive, recognise and prepare; a person may not choose, summon or steer.
+How to use the table: a phase's creatures, finds, ground, palette and sound should all follow
+from the embodied concept, and should all be explainable by the folk name to someone who looks no
+closer. A **sign** is a detail that follows from the concept and not from the name: in the Embers,
+something consumed that does not burn.
 
-## The dungeons
+## The people
 
-**Settled**: the dungeons are as indifferent and as unexplained as the phases, and the phases
-are something they have or do. "The Caves" and "the Castle" are folk names like the rest.
-
-**Open**: what each one is under its name; whether they are two places or one; what the
-creatures in them are to the place (the goblins are familiar ground under principle 4, so what
-they turn out to be matters); what lies at a bottom and why it differs by phase.
-
-## Those who came
+### Those who come
 
 - **Each life is a visitor, by chance.** An explorer, someone who heard something, someone
-  running, a soldier after plunder, a son. The origin is the reason they came. **Settled.**
-- **The gaps are uneven and nobody accounts for them.** A month, decades, a couple of days.
-  Time is what happens to the place between visitors. **Settled.**
+  running, a soldier after plunder, a son. The origin is the reason they came.
+- **Reasons are small and their own.** A debt, a name to clear, a brother, silver, nowhere else to
+  go. **[Claude]** Each origin's reason is written as its want, and a visitor who gets what they
+  came for may stop.
+- **Some stop, for good reasons and for bad.** One came out with a little and was never seen
+  again. One saw things and could not go down any more.
+- **The gaps are uneven and nobody accounts for them.** A month, decades, a couple of days. Time
+  is what happens to the place between visitors.
 - **What links one visitor to the next is hearsay, and sometimes blood.** "Maybe they heard the
   original guy came here? Who knows." A son following a father is the rare case and the moving
-  one. In rules the hearsay is the vision's renown and repute at work, and it is more than a
-  link between lives: those systems colour and dictate how the world deals with a character.
-  People talk according to their perceptions and motives, so what is said of a visitor, and
-  what the world then does about it, carries both. **Settled.**
-- **Some stop, for good reasons and for bad.** The one who "came out with meagre riches and
-  were never seen again" stopped for a favourable reason. The veteran "saw things he shouldn't
-  have, and couldn't continue diving": an unfavourable one. Both call the vision's retirement to
-  mind without being a direct mapping of it. **Settled.**
+  one.
+- **The line.** **[Claude]** "Lineage" means the line of those who came down this entrance, and
+  what the place and the camp keep of them. It is not a bloodline, though blood is sometimes in
+  it. Nobody at camp mistakes a new visitor for the last one.
+- **Visitors are ordinary.** Skilled, perhaps; never marked, fated or special. What they become,
+  they become by what they did below.
+
+### Those below
+
+**[Claude]** throughout; the old bible left what the creatures are to the place open.
+
+- **Goblins came too.** Long ago and for their own reasons, and they stayed. They are people: they
+  have a tongue, beliefs, quarrels, fear. They know the place better than any visitor and
+  understand it no better. They are the familiar ground of principle 4, and what is off about them
+  is that they are not the place's creatures at all. They are its oldest visitors.
+- **The restless dead** are those who died below and did not stay down. Nobody knows why some do.
+  Some of them were visitors, and a line that goes on long enough meets its own.
+- **Natives** are of a phase. They are there when it is and not when it is not, and nobody has
+  seen one arrive or leave. They are not people and do not talk. They are the nearest thing to the
+  place acting, and they act like weather.
+- **Beasts** wandered in. They hold ground and want to be left alone.
+
+### Those who stay
+
 - **The camp is an accident.** Nobody founds it. A family waits beside the entrance for someone
-  who is not coming back, and that is the first house. Others come for reasons as small.
-  **Settled** as feeling; the vision's Camp has the rules.
-- **"Lineage" means the line of those who came**, not a bloodline: everyone who ever went down
-  this entrance, and what the place and the camp keep of them. **Proposed.**
+  who is not coming back, and that is the first house. Others come for reasons as small: they
+  married someone, they lost their nerve, they saw smoke and came to trade.
+- **People at camp have a trade, a reason and a few beliefs.** They are not there for the visitor.
+- **Creeds come from outside**: the oath-sworn, a hunted circle of hemomancers, scholars, traders,
+  the wardens of the Stillness. Each believes something about the place, with reasons of its own,
+  and none is right.
+- **Places outlast people.** The inn is still the inn when its keeper is the granddaughter.
 
-## The voice
+### How people talk about each other
 
-How every word a player reads is written. **Proposed**, drawn from the story above.
+- **Hearsay is how the world knows anyone.** What is said of a visitor is made of what was seen
+  and what the teller wanted. The world then acts on it: who teaches, who trades, who attacks.
+- **There is no good and evil, only eyes.** "Wicked" is wicked to someone.
+- **A legend grows in the retelling; a fact decays.**
 
-- **A chronicle.** Past tense for what happened, plain present for what is. Short sentences.
-  Facts, in the order they happened.
-- **It does not explain and does not judge.** It says what was seen and what people said. It
-  leaves the question in ("Who knows").
-- **Small and human.** A debt, a rope, a boy waiting. Never destiny, prophecy, the chosen, an
-  ancient evil, a world to save.
-- **People are wrong in it.** What visitors believe about the place is stated as their belief,
-  and the game does not correct it.
-- **The place is never the subject of a feeling verb.** It does not hunger, watch, wait or want
-  in the narration, whatever a phase embodies. People say such things; the chronicle does not.
+### Names
 
-The moment between two lives is where the voice is heard most, a few lines made from what the
-last life did:
+**[Claude]**
 
-> Eleven years pass. The rope he left has rotted through.
-> A woman owing money in three towns finds the entrance. She has heard there was silver.
+- People have one short given name: Ana, Tova, Mira, Oren, Bek. No surnames, titles or epithets
+  from the game's own mouth. A person is placed by a trade, a tie or a fact: "Mira, granddaughter
+  of Tova the healer", "a woman who owes money in three towns".
+- An epithet exists only if someone at camp gave it, and then it is hearsay.
+- Things are named for their maker or their story, by people: "Ana's blade".
+- Creatures are named for what they look like: the brute, the wisp, the bog crawler.
 
-**Open**: how people and places are named; whether the place itself has a name; the game's name.
+## History
 
-## What it asks of look and sound
+There are three, and only the third is ever told.
 
-- **The familiar phases teach rules that the strange ones break.** A palette, a light and a
-  sound for each first phase, consistent enough that a player learns them without being told;
-  then a phase, or an understood phase, that does something the rules never allowed. The
-  Stillness, nearly without colour, is the clue in the look as it is in the rules. **Proposed.**
+- **Before anyone.** Unknown. The Castle looks built and nothing says by whom. What is found below
+  suggests others came before, and the evidence does not agree with itself. It is never resolved,
+  in the game or in this document, and nothing should be written that resolves it.
+- **Those who stayed below.** The goblins have been there longer than any tale at camp. What they
+  say of their own past is hearsay like any other, and available only to someone who has their
+  tongue.
+- **The line of visitors.** This is the game's history, and play makes it. It runs from the first
+  character of a lineage to the last: who came, why, how far they got, how they ended, what was
+  said of them. It spans centuries: lives a few months or years long, with gaps of days or
+  decades. The camp rises, empties and rises again inside it.
+
+How that history behaves:
+
+- **It is kept in things, not in text.** A grave, a shrine, a blade, a ruin, a frail old teacher, a
+  revenant. Never a chronicle to read through.
+- **Little is kept.** Most visitors leave a line in the list of the fallen and nothing else.
+- **It drifts.** Each generation knows the last second-hand.
+- **It is not fair.** Who is remembered, and as what, depends on who was there to tell it.
+
+## How story reaches the player
+
+There is no plot, no narrator who knows, and no scene the player watches. Story is what the
+player puts together, and the game never confirms it.
+
+| Channel | What it carries |
+| --- | --- |
+| The arrival of the next visitor | Two or three lines: how long it has been, what became of what was left, who comes now and why |
+| "Since Ana's time…" | What changed hands, fell silent or arrived at camp |
+| Remains below | Where someone ended, and as what they were remembered |
+| People at camp | Hearsay about the place, the dead and you, each from a motive |
+| Those below who talk | The same, from the other side, if you have the tongue |
+| Looking at things | What a thing is made of and whose it was |
+| Situations | What happened here just before you came: bodies, a survivor, a door forced from inside |
+| Signs | A detail that does not fit, kept in the journal without comment |
+| The death panel and the Fallen list | How each life ended, flat |
+
+Rules for all of them:
+
+- **Fragments, never an account.** No channel tells the whole of anything.
+- **Sources disagree**, and nothing says which is right.
+- **Found, not delivered.** Nothing stops play to tell the player something.
+- **The player's own doing is the best material.** What an earlier life did, met again and told
+  wrong, is worth more than anything written in advance.
+- **The strange is rationed.** One wrong detail on the first dive. A further phase met, unnamed,
+  somewhere in the first lives. Explanations never.
+
+## Look and sound
+
+What the meaning asks of the eye and the ear.
+
+- **The familiar phases teach rules that the strange ones break.** Each first phase has a palette,
+  a light and a sound, consistent enough to be learned without being told. Then a phase, or an
+  understood one, does something those rules never allowed.
+- **The Stillness is nearly without colour and nearly without sound.** It is the clue in the look
+  as it is in the rules.
 - **Strangeness is a wrong detail before it is a spectacle.** One thing on a floor that does not
-  belong to the phase people think they are in. **Proposed.**
-- **The camp looks like people waiting**: small, makeshift, built by whoever stayed.
-  **Proposed.**
+  belong to the phase people think they are in. One sound that has no source.
+- **The place is not dressed as evil.** No skulls for decoration, no red glow of menace. It is
+  stone, water and weather, and it is beautiful in the way of things that are not for you.
+- **The camp looks like people waiting**: small, makeshift, built by whoever stayed, mended more
+  than built.
+- **People are small on the screen and in the sound.** A visitor is one glyph in a large dark.
+  Footsteps, breath, a knife on a strap; the place's sounds are larger and do not answer them.
+- **Music, if any, is sparse and does not tell the player what to feel.**
 
 ## Making something new
 
-Checks for a new phase, dungeon, creature, find or line of text:
+Checks for a new phase, dungeon, creature, find, person or line of text:
 
 - Its name is what a person seeing it would call it, not what it is.
-- Nothing in the game says what it is.
-- If it is familiar, something about it is slightly off. If it is strange, it follows its own
-  rule exactly, so that it can be learned.
-- No person in the game controls it, and no screen offers it as a choice of the player's making.
-- Its text passes the voice.
+- Nothing in the game says what it is. Everything says what it does.
+- If it is familiar, something about it is slightly off. If it is strange, it follows its own rule
+  exactly, so that it can be learned.
+- No person in the game controls it, and no screen offers a phase as the player's to choose.
+- If it is a person, they have a reason of their own for being there, and it is small.
+- If it speaks of the place, it is someone's belief, marked as theirs, and it may be wrong.
+- Its text passes "How the game's text sounds": plain, short, concrete, flat.
 
-## Open questions
+## Undecided
 
-Gathered from above, with the ones that block work first.
-
-- What the Stillness embodies, and how that comes to be understood.
-- What the Tempest and the Mire embody.
-- What the Pyre is to the Embers (awakened, rare, primordial, or deeper floors).
-- What understanding a phase means and what it asks of a line of visitors. The owner is not
-  sure it is tied directly to completing a dive.
-- When the first crack in the familiar is shown: the roadmap holds strange phases until late,
-  which may be too long for a game whose interest is that they exist.
-- What the dungeons are, and what the goblins are to them.
-- Whether the opposition between phases comes to mean anything. Nothing in the game touches
-  it yet, so it does not block.
-- Names: of people, of the place, of the game.
+- The game's name. **[Claude]** One suggestion, to react to: *Those Who Came*.
+- What the Rime, the Tempest and the Mire show when understood, and what people call the
+  Stillness's absence.
+- Which later phase, if any, is the understood form of a first one.
+- Whether the opposition between phases ever comes to mean anything.
+- What the goblins believe about the place, and what they call it.
+- Whether anything is ever shown of who came before the first visitor.
+- What is at the end of the true ending. Whatever it is, it explains nothing.
 
 ## Relations
 
+- relates_to [[gdd]]
 - relates_to [[vision]]
 - relates_to [[roadmap]]
 - relates_to [[Glossary]]

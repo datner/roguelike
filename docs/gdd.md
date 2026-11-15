@@ -1,0 +1,721 @@
+---
+title: gdd
+type: note
+permalink: roguelike/gdd
+---
+
+# Game design document
+
+How the game works, by system. Derived from [[vision]] on 2026-11-15 and written whole, so that a
+new system can be designed from this document alone. What the world is and how it feels is
+[[bible]]; the order things are built in is [[roadmap]]; the evidence is [[research]]. Until the
+owner rules on the marked lines below, the vision holds where the two disagree.
+
+Three marks:
+
+- **Now:** what the game does today, where that is less than the design.
+- **[Claude]** a decision made in writing this document, where the vision was silent, weak or at
+  odds with itself. Not the owner's until taken up. All of them are listed again in "Decisions made
+  in this draft".
+- Everything unmarked is the vision's or the roadmap's.
+
+The goal over all of it: a game that is fun and interesting. A rule with no reason to be fun is a
+defect, whatever else it achieves.
+
+## Pitch
+
+A turn-based roguelike with permadeath where the history you dig up is your own. A character
+becomes what it does, dies or retires, and the next one to come walks into a place that remembers
+the last, rightly or wrongly: a shrine where someone fell, a revenant that fights with your old
+techniques, a mentor growing frail, a village that thinks your predecessor was wicked.
+
+Under that sits a tactical game: short fights where the obvious attack is sometimes wrong and you
+can see why before you act, in dungeons whose rules lean a different way each time you go down.
+
+## Pillars
+
+1. **You become what you do.** Skills grow by use; things done together lead to discoveries. There
+   are no classes.
+2. **Progress comes from new and hard things.** Repetition teaches less and less; variety and
+   danger restore it. Grinding is not punished, it is pointless.
+3. **Boring-but-useful is one keystroke.** If the best option is dull, it is a single action that
+   runs until done or interrupted.
+4. **Discoveries need stakes.** Inspiration comes only from a use with something at risk: a life
+   in a fight, a rare material in a craft.
+5. **Time is neutral.** No hunger, no clock, nothing that punishes the slow or rewards the fast.
+   Nothing decays during play. Time passes between lives, and that is where decay, ageing and
+   succession happen.
+6. **Content is data.** Every kind of thing is RON composed from reusable parts.
+7. **Every "why?" has an answer on screen.** Each system has one place where it is shown. What you
+   do not know is shown as unknown, never left out.
+
+Three bars from the roadmap stand beside them, for any minute of play: the turn has decisions in
+it, the world is somewhere, and the look is this game's and no other's.
+
+## What earns a place
+
+The tests a new thing must pass. They are the fastest way to use this document.
+
+| Thing | Test |
+| --- | --- |
+| A system | It reads at least two other systems and is read back by at least one; it has one place on screen; that place can be made simple, or the system is cut down until it can |
+| A creature | It asks a question the others do not: the naive build loses to it at par, an answer build wins, and well above par strength alone wins |
+| A terrain | It does one thing, and gives an existing technique a target |
+| A skill | Some system reads it, in one place |
+| A style | It changes how its follower acts, not only a number: skills give numbers, styles give behaviour, proficiencies give permission |
+| A find | It changes a decision: one bad moment (a tool), how a build plays (a signature find), or what to risk carrying (a valuable) |
+| A phase | It cuts both ways for every build, and it changes what the ground or the rules allow, not only a damage figure |
+| A remain of a past life | It has a stake: something to take, to lose or to answer for |
+| A choice before a dive | It takes one action at most, and no option is always right |
+| Any option | It is not strictly better than its neighbour, and it is not a slow, safe, rewarding loop |
+
+## Non-goals
+
+- No classes, and no difficulty setting: the origin is the difficulty choice.
+- No stronger start from earlier lives. A lineage gains knowledge and options, never flat power.
+- No hunger, wear clock, turn limit or anything else that makes waiting cost.
+- No identifying things by use. A find says what it does; knowing more is lore's job.
+- No dialogue trees, quest log or written plot. Nobody is chosen and nothing needs saving.
+- No world simulated beyond the floor you are on, and no settler needs or economy beyond trade.
+- No facing and no flanking. No stealth system: hiding is only being out of sight.
+- No creature that learns. Only the player grows.
+- No map to memorise: layouts are rolled anew on every dive.
+- No upkeep through crafting, and no weight juggling.
+- No action that needs the mouse.
+- No easier mode without permadeath.
+
+## The core loop
+
+Four loops, each inside the next. A loop is good when it is fun with the outer ones taken away,
+and each is built and proven in that order.
+
+| Loop | Length | What it asks | What it gives |
+| --- | --- | --- | --- |
+| A turn | seconds | The board states a problem: who is winding up, how outnumbered a step leaves you, what the ground offers | An opening made or spent; HP kept or paid |
+| A floor | 10–20 min | Which fights to have, which to go round, how to spend the rest budget | Finds, materials, xp from what was new or dangerous |
+| A dive | ~45 min a stretch | At each way-landing: go home with what you carry, or go deeper while this phase lasts | What is banked at camp; depth reached; a tale told your way |
+| A life | 6–10 h | What to become; when what you came for is enough | An ending; a legacy worth what the life was |
+| A lineage | many lives | What to leave, and how to be remembered | A camp with people in it, knowledge of the place, remains below, the endings |
+
+The pull between the loops is the game. The dive serves the life (deeper is newer, and new is how
+a character grows). The camp serves the lineage (what is banked and told is what survives). A
+player at a way-landing is choosing between the two.
+
+## Rules every system shares
+
+- **The game says what a thing does, never what it is.** Rules and numbers are stated in full and
+  are true. What a phase, a dungeon or a creature is, and why, is never stated by any screen.
+  **[Claude]** This line is how pillar 7 and the bible's "nothing is explained" both hold; without
+  it they read as a contradiction.
+- **The game never lies; people do.** Only people mislead, and their words are marked as theirs
+  ("They say…").
+- **One language of conditions.** Discoveries, endings, judgements, settlers' arrivals, whether a
+  creature talks, signs and revelations are all requirements over the same things: skills, styles,
+  deeds, phases, places, standing, the lineage. Any system can be a condition for any other.
+- **Bonuses add, in one place, under one cap.** Every bonus to a number is an additive percentage,
+  summed in one place, with a cap per kind of number in data. The same place gives the breakdown
+  shown to the player, and the bench reports a build that reaches a cap.
+- **Time.** Within a dive time is counted in ticks and nothing is owed to it. Timed states store a
+  start and a duration. Some states are bounded by the dive (a meal) or the floor (a truce, the rest
+  budget) and have no duration. Between lives time is counted in lives and in the gap.
+- **Only the player learns.** Creatures have the skills in their blueprint.
+- **Determinism.** The same seed and inputs give the same game. It is what makes the why-key, the
+  bench, replays and the daily seed cheap.
+
+## Fights
+
+Everything else stands on a fight being a decision. It is one when the obvious action (bump the
+nearest thing) is sometimes wrong and you can see why before you act. Sometimes, not always:
+overpowering an encounter is a choice of its own, paid in HP.
+
+- **Energy and turns.** Creatures act when they have the energy; faster ones act more often.
+- **Attacks can miss.** Combat skills raise hit chance and damage. A miss can still **graze** (half
+  damage, only the effects meant for grazes). A defender answers two ways: a **perfect dodge** (the
+  body) leaves nothing, and a **deflection** (the gear) turns a graze aside. Each is an outcome
+  other things react to: a riposte follows a dodge, a shield bash a deflection.
+- **Outnumbered is one rule.** Each foe adjacent beyond the first makes you easier to hit.
+  Corridors, corners and doors follow from it.
+- **Openings are the currency.** A creature that is off balance is open. Some actions make an
+  opening (a shove, a trip, a blocked blow, an ambush, a foe stepping onto rubble); others spend
+  one (the heavy techniques hit far harder into it). A style is a way of making and spending
+  openings. **Now:** off balance exists; little spends it.
+- **The bump is a choice.** What a plain attack does depends on the weapon and where you stand: a
+  spear strikes two tiles deep, an axe everyone adjacent, a rapier lunges across a gap, a mace
+  knocks back. **Now:** not built; the bench's winning line is to walk and bump.
+- **Telegraphs, never Simon says.** A heavy blow is announced a turn ahead with its tiles shown,
+  and the telegraph shows target and kind together. The answers trade: step away and lose tempo,
+  interrupt (a hit staggers it, a miss eats the blow), or take it on armour. Stepping back is not
+  free because of what else is true: a second foe, a wall, a blow that covers two tiles.
+- **Intents.** Every hostile shows its next action where it can be known: who the archer draws on,
+  where the wolf will land. **Now:** only the brute's wind-up.
+- **Retreat works.** Sprinting makes steps cheaper, drains stamina and forbids attacking. Doors
+  close, a parting shot covers a withdrawal, and hostiles have morale: they break and flee too.
+- **Not every fight is mandatory.** Going round, hiding, luring and talking skip one. Fighting
+  gives loot and martial xp; skipping keeps HP and rest budget.
+- **Casting and shooting are fights of their own.** **[Claude]** The rules above are melee's, and
+  the bench shows every other build dominated. The decision a caster makes each turn is what to
+  pay: a discipline is a risk (mana runs out, heat builds toward a backlash, reagents are cargo,
+  HP is HP). The decision an archer makes is ground: range that matters, cover, and the step that
+  keeps distance. Spells and shots make openings like shoves do (a frozen foot, a pinned cloak), so
+  one currency runs through all three.
+- **Measured.** Per fight a build wins, the bench reports how many kinds of action it used and what
+  share were plain bumps. Target: three kinds or more at par, none over 60% of turns.
+
+## Creatures and encounters
+
+- **Each creature asks one question.** The shaman asks who dies first; the wolf says you cannot
+  outrun it; the brute winds up a blow; the skirmisher backs off and shoots; the swarm wants a
+  chokepoint or an area.
+- **Encounters, not single creatures.** A dungeon lists groups: a pack, a war party with its brute
+  in front, an archer post at a chasm edge, a den in a dead end, a loner. Each stands round an
+  anchor on ground it suits.
+- **Some are asleep.** A sleeper wakes when it hears you (twice as far while you sprint), is
+  struck, or is alarmed by a fellow. A blow at a sleeper hits more often and what it wakes starts
+  off balance. Auto-explore goes round sleepers; looking at one shows what it hears.
+- **Roamers** wander the floor from the start, so resting in the open can be found. They never
+  arrive because time passed.
+- **Memory and morale.** A foe that loses sight of you goes to where it last saw you, which makes a
+  lure. A group that is losing breaks.
+- **Par.** Each depth has a par strength. Deeper is newer and harder, and a kind met for the first
+  time may surprise once; after that lore shows it.
+
+## Terrain
+
+Each terrain does one thing.
+
+| Terrain | Does |
+| --- | --- |
+| Door | Breaks sight; makes a chokepoint; can be closed behind you |
+| Chasm | A shove into it kills, or drops the player a floor |
+| Deep water | A shove into it costs a turn hauling out; a kill for what cannot swim |
+| Rubble | A step onto it costs two |
+| Tall grass | Hides whoever is in it beyond the next tile; burns |
+| Darkness | A light is a trade: you see, and you are seen. **Now:** not built |
+
+Elements meet terrain in ways a player can predict: water carries lightning and freezes to a floor
+in the Rime, mud holds, fire spreads and leaves ash. A phase then changes what the ground lets you
+do. **Now:** planned (`terrain-reactions`).
+
+Handmade **vaults** are placed by the generators: a safety-or-greed room, a guarded cache, a
+sleeping war party round something worth having. **Now:** planned.
+
+## Health and rest
+
+- HP comes back from a **rest budget per floor**: about 1 to 1.5 full heals. Waiting is one
+  keystroke. Arriving on a floor refills it; camp heals in full.
+- So a floor is a budget and an avoided fight is HP kept. There is no healing item: a potion that
+  heals would undo the budget.
+- Health grows with Toughness and Recovery.
+- **[Claude]** Because the budget refills on every floor, nothing wears down across a dive. What
+  rises is the danger of the floors and the worth of what is carried. That is enough only if
+  something worth carrying exists: see Finds.
+
+## Finds
+
+**Now:** a pool of 19 ordinary things, none rare and none single-use. The design:
+
+- **Tools**: used once, for a bad moment. Smoke, a fire flask, caltrops, a rope down a chasm. Never
+  plain healing.
+- **Signature finds**: they change how a build plays. A staff, a charm, a weapon with a property,
+  rolled by the crafting rules over materials, so one rule gives many.
+- **A cache**: a room offering one of three. The dive's visible "which character am I" choice.
+- **Materials**: what crafting uses (see Crafting).
+- **[Claude] Valuables**: things with a worth and no use (silver, grave goods, a native's heart).
+  They are what most people come for. Carried, they are at risk; banked, they are what a
+  character has to trade, to pay with in a parley, and to leave behind. Materials have a worth too,
+  so there is no coin: trade is barter by worth, and Haggling moves the rate. Why: the dive is
+  meant to push its luck, and today a build that ignores crafting carries nothing it can lose.
+  Valuables reach into talking (paying), deeds (robbing a grave), wants (below), camp (trade) and
+  legacy (a stash someone finds).
+- Every find shows what it does.
+
+## Dives
+
+- **A dungeon** is a themed set of floors with its own generator, roster and terrain. Layouts are
+  rolled anew on every dive. **Now:** two, the Caves (9 floors) and the Castle (12), sharing one
+  roster; the roadmap gives the Castle the restless dead and darkness and the Caves beasts.
+- **Way-landings.** A dungeon's data says which floors have a way back to camp: every third floor
+  and the bottom. Between landings the only way is down.
+- **Recall** takes you home from anywhere, at a price: crafted or bought, so rare until camp has a
+  maker or a trader. **Now:** not built.
+- **Every dungeon has a bottom, and it differs by phase.** At it are a guardian and something to
+  bring home. Camp names the guardian before you go, where lore knows it, so the dive is planned
+  against it. **Now:** a last floor with nothing on it.
+- **Coming home banks** what you carry, heals you, and lets you tell your side of what happened.
+- **[Claude] A way-landing is also a way down.** A dive may start at any way-landing this
+  character has reached in that dungeon. Why: the pacing targets do not add up without it. A floor
+  is 10–20 minutes and a life is 8–15 dives over 6–10 hours, which is about one three-floor
+  stretch a dive; a bottom is 9–12 floors, three or four hours from the first floor. Starting every
+  dive at floor 1 (**Now**) means a character either re-walks floors that teach nothing, which
+  pillar 2 calls pointless and pillar 3 says should be one keystroke, or never sees a bottom.
+- **[Claude] What going home costs is the phase.** With the rule above alone, going home would be
+  free and no way-landing would be a decision. So the phase turns when you come home (see Phases):
+  this phase's deeper floors, natives and bottom are gone until it comes round again. Push on and
+  you keep the phase and risk the cargo and the life; go home and you keep the cargo and lose the
+  phase.
+
+## Phases
+
+- **A phase leans the whole world one way, for everyone**, you included: an element that is
+  stronger, a rule that bends. It has natives made for it, floors and finds only it has, its own
+  materials and its own bottoms. It cuts both ways and is never simply better.
+- **A phase is a set of leans on any system.** An element is one kind of lean, and only the first
+  phases have one.
+
+  | Phase | Element | Rule it bends now | Opposite |
+  | --- | --- | --- | --- |
+  | the Stillness | none | none | not yet seen |
+  | the Embers | fire | held light reaches further | the Rime |
+  | the Rime | cold | stamina returns faster | the Embers |
+  | the Tempest | shock | ranged falloff | the Mire |
+  | the Mire | acid | steps cost more | the Tempest |
+
+  Later phases lean something that is no element: growth, memory, light, regret, appetite.
+- **Other systems read the phase.** A style may thrive in one; a discovery may need its stakes in
+  one; a dungeon faction's strength and mood shift with it; its materials carry its properties into
+  crafting and cooking.
+- **Attunement** is one skill per phase. **[Claude]** It grows like any skill, by uses that pass a
+  test while in that phase, not by time spent there, which would reward idling. It pays off in one
+  place: how much of the phase's lean you get, where a native gets all of it.
+- **Phases have opposites**, arranged on a wheel. **Now:** the opposite is data that nothing reads.
+- **A phase can be understood**, and an understood phase shows a further one (the Embers shows the
+  Pyre). Understanding is lineage knowledge. See "Signs and understanding" below.
+- **How a phase is reached. Now:** you wait at camp for any phase you like, in one keystroke. The
+  vision calls this unsettled and due to change in a big way; the bible forbids a person choosing,
+  summoning or steering a phase. And under pillars 3 and 5 together, anything reachable by waiting
+  is free, so "waiting for a phase" is choosing one under another name.
+- **[Claude] The phase turns when you come home.** There is one phase for the world. It moves one
+  place along the wheel each time a character returns from a dive that reached a way-landing, and
+  by a rolled amount across the gap between lives. Nobody waits for a phase and nobody picks one.
+  What the player chooses is which dungeon to enter in the phase that has come, and how far to go
+  while it lasts. A dive to the first way-landing and home is the way to let a bad phase pass, and
+  it is play, with its own xp and cargo.
+  - Camp shows the phase, its known leans, its known natives and the guardians known at each
+    bottom. What comes next is shown once the lineage has seen that turn of the wheel, and as "?"
+    before. So the wheel is learned, across lives, and a late character can plan two dives ahead
+    ("reach the second landing now; the Embers come after the Mire").
+  - The first character of a lineage arrives in the Stillness.
+  - This changes pillar 5's "only when you choose to wait" and pillar 3's example. Time stays
+    neutral: the wheel counts dives, never ticks, and no action is slower or faster for it.
+
+### Signs and understanding
+
+**[Claude]** The vision says phases are understood and revelations persist; neither it nor the
+bible says how. This is the proposal.
+
+- **A sign** is one observable thing about a phase that does not fit its folk name: a detail on a
+  floor, how a native dies, what its material does in a recipe, what is at its bottom. Each phase
+  has a handful, each written as a condition (where, how deep, in which dungeon, having done
+  what). Seeing a sign takes being there, so it has stakes.
+- Signs seen are lineage lore, kept in the journal as plain observations with no conclusion drawn.
+- **Understanding** a phase is holding enough of its signs. It is the lineage's, not the
+  character's. It gives: the further phase's name, its leans shown, an attunement skill for it,
+  and lore of its natives.
+- **The further phase was always there.** Now and then the wheel brings the Pyre where the Embers
+  would be, from the first life on. A lineage that has not understood the Embers sees "the Embers"
+  at camp with one more line, "something is different", and leans shown as "?". It is harder. A
+  lineage that has understood sees the Pyre named, with its leans, and can prepare. Nothing about
+  the place changed.
+- **The first sign is on the first dive.** One wrong detail in the Stillness, in the Caves, in the
+  first hour, so the game's second promise is made as early as its first.
+- **The Stillness has a lean nobody has noticed**: outcomes keep to their middles (rolls vary
+  less). It is shown as "none known" until understood. It makes the first dives steadier, which
+  suits learning, and it is the first proof that "nothing leaning" was people's reading.
+
+## The character
+
+```
+origin ──> starting skills, abilities, a want
+skills ──combinations──> proficiencies (passive, permanent)
+   │                └──> styles (active) ──invent──> techniques / spells / recipes
+   └── grow by use, practice and lessons
+abilities: from what the creature is; never learned, never on a scroll
+```
+
+### Origins
+
+- An origin is what a character is when they arrive: abilities, a few starting skills, a kit,
+  maybe a style in progress. **Now:** Wanderer, Duelist, Hedge mage, Pit fighter.
+- Origins need not be equally strong; choosing one is the difficulty choice.
+- An origin is the same start on every life of a lineage.
+- **Heirs** are origins a lineage has earned (see Legacy). An heir starts differently, never
+  stronger.
+- **[Claude] An origin carries a want**: the reason this person came, written as a condition (a
+  worth brought home, a kind of thing found, a depth seen, someone's fate learned). Meeting it is
+  a character ending (see Endings). Why: a life is "an arc of becoming" with nothing that says when
+  it has arrived, and the only goal on offer is a dungeon's bottom, the same for everyone. A want
+  gives each origin its own first goal and makes "enough, or one more dive" a question from the
+  first hour.
+
+### Skills
+
+- Flat, overlapping tags, not a tree. An action's level is the weighted average of its skills,
+  specific ones weighing more: general skills carry between tools, specific ones reward keeping to
+  one.
+- Each skill pays off in one place. Most raise a number; a few unlock information or an action at
+  thresholds (Lore shows a creature's resistances).
+- Domains, as they come online: martial, defence, magic, disciplines, lore, body, senses, care,
+  handling, attunement, social, tongues, life skills. **Now:** 44 skills; no social skills or
+  tongues; three of seven life skills.
+- **Social**: Persuasion (whether a parley lands), Insight (telling a truce from a trap), Deceit
+  (your own lies; a deed if found out), Haggling (the rate of a trade), Intimidation.
+- **Tongues**: one per language, grown by novelty and lessons. Thresholds turn noise into speech,
+  then parley, then hearing their lies.
+
+### Growth
+
+Three sources.
+
+- **Use**, if it passes its domain's test: *stakes* (something at risk), *novelty* (first time
+  with this kind of thing), *odds* (it could have failed) or *consumption* (it used up something
+  finite). Worth decays with repetition against the same kind of thing.
+- **Practice**: a one-keystroke, low-yield action with a ceiling relative to what real use has
+  reached. It tops up and never replaces play.
+- **Lessons**: once per kind of thing, a large amount. Dissecting a corpse, taking a thing apart,
+  studying a rune, watching an enemy use a style, reading a manual.
+- **[Claude] What an earlier life teaches quickens; it does not grant.** A lesson earned in this
+  life (a dissection, a thing taken apart) gives its xp at once. A lesson from a predecessor (a
+  memoir, a mentor, a tale) gives none: it marks the skill as taught up to the lesson's cap, and
+  below that mark every use that passes its test is worth several times more. Why: a mentor who
+  hands over levels at camp is a stronger start by another name, and the roadmap's rule is that a
+  tenth life is not plainly easier than a first. Taught skills still have to be used, with stakes,
+  in the dungeon; the heir reaches the interesting part of a build sooner and is no safer on the
+  way. A character can hold a few teachings at once, so which to take is a choice.
+
+### Discovery
+
+- Requirements over skills and styles (`Brawling 20 + Berserking 20`) unlock, at a moment of
+  inspiration during a use with stakes, a **proficiency** (passive, permanent), a **style** or a
+  **recipe**. Proficiencies can also come from outside: a teacher, an item, a body change.
+- The **journal** shows half-formed ideas once some requirements are met.
+
+### Styles
+
+- One active style per domain (martial, magic, crafting). A hybrid fills every slot it spans.
+  Switching costs an action.
+- A style grows by use while followed; an action conforms when its skills include the style's.
+- A fresh style does nothing, good or bad. **Principles** switch on at style levels and change how
+  you act: a riposte after a dodge, hits that cost HP and add damage.
+- Styles **invent** at milestones in their own domain: techniques, spells, recipes.
+- **Advanced styles** need mastered ones (Brawling + Berserking inspire Savage Warfare) and must be
+  reachable within one life. **Now:** three styles, none advanced.
+
+### Techniques, spells and abilities
+
+- **Techniques** are special actions with body or blade, paid in turns, recharge and stamina;
+  learned from a teacher or manual, or invented by a style.
+- **Spells** say what they do (a payload and a shape; forms × elements × modifiers). The caster's
+  **discipline** says what casting costs: mana, heat, reagents, HP.
+- **Abilities** come from what the creature is. There is no scroll of an ability.
+- All three share the effect half (payloads, shapes, the aim preview) and differ in source and
+  payment.
+
+## Crafting
+
+- **Options, never upkeep.** Crafting makes things you could not otherwise have from what the
+  dives gave you. Every build may ignore it; **[Claude]** a build that does trades its materials
+  by worth (see Finds), so no haul is worthless.
+- **Materials have properties** (hard, light, flexible, conductive, cold, holy, rotten). Creatures,
+  ruins and phases supply them. Few kinds, many properties.
+- **Recipes** are mostly rules over properties ("a blade from anything hard, a grip from anything
+  flexible"), and the product takes the properties of what went in. A few are authored and make one
+  specific thing.
+- **Mostly at camp**, in its places. The basics are yours from the first life (a fire, a workbench,
+  a cooking pot); settlers bring specialist places and their recipes. Only trivial or essential
+  crafts are done in a dive.
+- **Growth**: consumption and novelty; low skill can make a worse product. Batches are one
+  keystroke. A rare material can inspire; a common one never does.
+- **Recipes come from** discovery, crafting styles, taking a thing apart, teachers, faction
+  secrets, a predecessor's notes.
+- **Each life skill pays off in one place**: scavenging (what bodies and ruins yield), fletching
+  (arrows), smithing (weapons, armour, repair), tinkering (devices, traps), alchemy (potions, oils,
+  reagents), cooking (meals), scribing (scrolls, manuals, recalls).
+- **Cooking**: a meal is composed like any recipe and lasts the dive ahead. It is a choice before a
+  dive. A dish can be discovered and become a signature; feeding people is a deed.
+- **Scribing**: a character can write manuals of their own techniques for whoever comes next. It
+  costs what they would otherwise spend on themselves and needs real expertise.
+- **Things carry their maker.** A masterwork survives the gap better; a renowned maker's work
+  becomes a relic. Crafts carry tags for judgement: poisons and bone-craft make a reputation.
+- **Now:** materials, property recipes, the workbench, Scavenging, Fletching, Smithing. Not yet:
+  the maker's mark, cooking, scribing, alchemy, tinkering, specialist places, a stash of materials.
+
+## Camp
+
+- **Camp starts as yours alone.** A fire, a workbench, a pot, a stash, and whatever earlier lives
+  left in ruins. **Now:** one room with a workbench and three ruin slots.
+- **Before a dive**, each in one action at most: which dungeon, the meal, the teller, a teaching.
+- **Settlers come for reasons**, each a condition over the lineage. A handful of people, each with
+  a role (teacher, trader, healer, storyteller), a reason and a few beliefs. They arrive from the
+  first retirement on.
+- **Places last; people change.** A settler founds a place (an inn, a shrine, a forge, a library)
+  and it outlives them. After a short gap the same person, older; after a medium one a named
+  successor; after a long one the place is abandoned or taken up by a newcomer.
+- **Camp opinion is what its people think**, and beliefs drift with succession.
+- **Tellers.** Tales need a teller, and the teller is a place. With none, an unwitnessed death is
+  "vanished" and nothing is judged. An inn's rumour mill tells the worst reading, a storyteller a
+  random one, a bard paid in advance the one you chose.
+- **Trade** is with settlers and with those below who will deal, in worth.
+- **Once there is a village, a death ruins only the character's own things.**
+- **Nothing changes at camp during a dive.** Camp grows by lives.
+
+## Endings
+
+- **Many endings.** Character endings close one life's story. A few world endings close the
+  lineage's. One is the true ending.
+- **The first ending is simple**: bring home what lies at any dungeon's bottom (the roadmap's
+  recommendation). It must come within the first three lives.
+- **[Claude] The kinds of character ending**: the origin's want met; a bottom's thing brought
+  home; a faction's highest standing; an advanced style mastered. Each is a condition, and the
+  journal shows the ones in reach.
+- **At an ending a character may retire or go on.** Retiring is never required and should be very
+  attractive. Going on risks everything for a larger life.
+- **A retirement is worth what the life was**: depth, discoveries, deeds. Retiring a short life
+  gives little, so retiring early is never the best line.
+- **World endings** run through factions and through what the lineage has understood.
+- **[Claude] The true ending is reached by understanding, not by force**: it is open to a lineage
+  that has understood every phase, the Stillness last, and it is one character's dive. What is at
+  the end explains nothing. One character can still do it all as the first of its line.
+- **Now:** a life ends by dying or being abandoned.
+
+## Legacy
+
+- When a life ends a **record** is written: name, origin, where and how it ended, best skills,
+  styles, techniques, recipes, notable items, deeds.
+- The next character finds what is left, through channels that already exist: memoirs and
+  technique books are lessons; the journal shows the requirements of styles found; recipe notes are
+  recipes; what was kept at camp is items. What was carried into the dungeon is lost unless the
+  character died at camp or retired.
+- **The gap** is rolled when a character is made and decides how much survived. It is counted in
+  lives and years, never turns. Ruins stack; only the last few are kept.
+- **Few things are remembered, and they are ranked.** A life leaves at most a handful of remains,
+  chosen by renown. The rest is a line in the Fallen list.
+- **Revelations belong to the lineage**: lore, signs, understandings, the wheel. A new lineage
+  starts from nothing.
+- **[Claude] The second life already differs.** From the first death on, the new character's
+  arrival is told in two or three lines made from the record and the gap, and the last life's
+  remains are placed where it ended. Judgement, settlers and tellers still wait for the first
+  retirement. Why: the first ending is 5–8 hours in, and everything that makes this game unlike
+  others waits behind it; the hook should be felt at the first death.
+- **Now:** ruins, memoirs and journals at camp.
+
+### Judgement
+
+- **Deeds** are facts with tags (blood magic, a rescue, a truce broken), recorded as they happen.
+  The first with moral weight: breaking a truce, killing what was not threatening you, robbing a
+  grave.
+- **People judge deeds through beliefs**, so the same deed reads differently to different people.
+  A deed big enough can outweigh a bias and reframe a life.
+- **Two axes.** *Renown* is how widely a life is known (unknown, local, known, legend): it decides
+  how much survives and for how long. *Repute* is what it is known as (hero, wicked, holy, scholar,
+  wild, oathbreaker): it decides what kind of thing is left.
+
+  | Repute | Leaves |
+  | --- | --- |
+  | unknown | whatever lasted, and no one to say whose |
+  | known locally | a grave and an epitaph |
+  | hero | a shrine, a relic that does not decay, a tale that teaches, perhaps a blessing |
+  | wicked | haunted ruins, a revenant with the dead character's techniques, tainted gear, a dark journal |
+  | holy | relics that heal or bless, a sacred site with a sign in it |
+  | scholar | a library whose memoirs teach to a higher cap |
+
+- **Tales are told at camp.** Coming home lets you tell your side; dying mid-dive leaves how things
+  looked. A dive risks being misremembered as well as dying.
+- **Understandings.** A legacy can split a belief (people now tell sorcery from magic), and that
+  changes how every later life is judged.
+- **Judgement is legible.** Camp shows what is said of you and why; the legacy screen names who
+  told the tale.
+- **It acts on the living too.** Standing with a creed or a dungeon faction is what it believes
+  you did, and decides who teaches you, who trades, who talks and who attacks.
+
+### Mentors and heirs
+
+- A retired character lives at camp as a **mentor**: a teacher whose teaching goes higher than any
+  memoir's cap. Their legacy does not decay while they live.
+- Mentors age by lives and decline visibly one life ahead. Dying of age gives the best legacy:
+  full renown, nothing decayed. Two or three generations are alive at once.
+- A retirement bounds the next two gaps, so the mentor is met at least twice.
+- **Heirs.** A known life can leave an origin ("Squire of Ana"), and so can other lineage events.
+  The world recognises a fixed number beyond the base ones; recognising a new one forgets one.
+
+## Factions
+
+- **Factions hold beliefs.** Each has beliefs, wants, relations with other factions, and members.
+  Who fights whom is a lookup in those relations. **Now:** two sides.
+- **Dungeon factions** live below: goblins, the restless dead, phase natives. Beasts are no
+  faction: territorial, not hostile on principle.
+- **Creeds** live above, carried by settlers: an order of the oath-sworn, a persecuted circle of
+  hemomancers, scholars, wardens of the Stillness, traders.
+- **Standing is perception, not a number.** There is no absolute good; "wicked" is wicked in
+  someone's eyes.
+- **Ways to belong differ**: joined (vows), affiliated (favour), born into (an origin), or adopted
+  by how they see you, wanted or not. Their enemies then treat you as one of them.
+- **Factions reach everything**: styles taught only to the favoured, discoveries that need
+  standing, origins that start inside one, strength that shifts with the phase, world endings.
+  Standing fades with the gap; legend does not.
+
+### Situations
+
+- The player's view is the reality bubble: a floor exists only while you are on it.
+- A dungeon places **situations**: who is there, how arranged, in what state. A skirmish at a
+  chokepoint, its aftermath, a camp with captives, a border.
+- Participants are engaged with each other whatever the player sees. The whole scene wakes when
+  the player first perceives any part of it. Leave, and you return to the aftermath it really
+  produced. Fighting out of sight is heard.
+
+### Talking
+
+- **Parley is at a distance**, aimed like a throw, and is off with a faction once blood is drawn on
+  that floor. A creature willing to talk may hail first: it halts and a short chooser opens
+  (parley, pay, refuse).
+- **Whether a creature talks is a condition**: only when losing, only the clever, only in its
+  tongue, only if you carry something it knows. The restless dead never do.
+- **Talk is not truth.** A truce can be a trap. Insight is how you tell.
+- **Every outcome costs**: paying costs worth; a truce binds you for the floor and breaking it is a
+  deed; a failed parley gives up the distance; sparing gives no loot. Talk gives information,
+  passage or trade, trains the social skills, and can inspire.
+
+## How the systems feed each other
+
+The experiment of this game is a system as interconnected as possible. This table is the check.
+
+| System | Reads | Is read by | Thin or missing |
+| --- | --- | --- | --- |
+| Fights | skills, styles, terrain, phase leans, intents | growth (stakes), deeds, rest | casting and shooting have no decisions of their own |
+| Rest | fights, floor | dive decisions | nothing carries between floors |
+| Finds | crafting rules, phase, depth | builds, trade, talking, legacy | **Now** flat; valuables are new here |
+| Dives | dungeons, phase, landings | everything | no way to resume depth; going home costs nothing but a walk |
+| Phases | the wheel, lineage lore | fights, finds, crafting, factions, styles, discovery, attunement | reached by free choice; opposites read by nothing |
+| Skills | every action | every number | none |
+| Discovery | skills, styles, stakes, phase, standing | styles, recipes, journal, legacy | none |
+| Styles | skills, phase | fights, invention, endings | few of them |
+| Crafting | materials, phase, skills | finds, legacy, judgement (tags), camp | non-crafters had no use for materials |
+| Camp | lineage, gap | every choice before a dive | empty for the first lives |
+| Endings | conditions | retiring, renown | undefined beyond the first |
+| Legacy | record, gap, judgement | lessons, remains, heirs, camp | hands over levels, against "never a stronger start" |
+| Judgement | deeds, beliefs, tellers | remains, standing, settlers | nothing to judge until factions exist |
+| Factions | beliefs, phase, standing | fights, talking, styles, origins, endings | not built |
+
+## Content
+
+- **Kinds**: dungeons, floors and generators, encounters, creatures, terrain, vaults, situations,
+  phases, signs, finds, materials, properties, recipes, skills, styles, discoveries, techniques,
+  spells, origins and wants, deeds, beliefs, factions, settlers and places, endings.
+- All of it is RON blueprints composed from parts. One rule over many materials is preferred to a
+  catalogue.
+- **A new creature, phase or dungeon arrives whole**: with its question, its bench scenario, its
+  intent, its motion, its sound, its lore and its name in the setting.
+- **Counts** (now, and the floor for 1.0): dungeons 2, 4; creatures 10, 45; phases 5, 8; origins
+  4, 8; styles 3, 20 with 6 advanced; discoveries 7, 60; tools and signature finds 1, 80; vaults
+  and situations 0, 60; creeds 0, 5.
+- Width follows depth: one dungeon made excellent before a third is added.
+
+## Interface
+
+- **Keyboard first.** The mouse only complements. The game looks like a terminal: glyphs, thin
+  rules, one typeface.
+- **One keystroke** for anything dull: auto-explore, rest, practice, a batch of crafting.
+- **See it before you commit**: the aim preview, the warning before a telegraphed tile, how
+  outnumbered a step leaves you, a phase's leans before you enter.
+- **Numbers explain themselves**: inspecting a number lists its sources and its cap.
+- **The log answers "why?"**: a key on a line expands its cause.
+- **A death names its chain**, not only the last blow.
+- **Unknown is shown as unknown**: "?", "you can't tell".
+- **Hints** are log lines shown once, when the thing they explain first happens. Never a window.
+- **Each system's place**:
+
+  | System | Where it is shown |
+  | --- | --- |
+  | Skills, attunement | Skills tab |
+  | Styles and principles | Styles tab |
+  | Discovery, signs, endings in reach | Journal |
+  | Techniques, spells | Chooser, then the aim preview |
+  | Lore | Look cursor |
+  | Bonuses and caps | Inspecting a number |
+  | Fights | Telegraphed tiles and intents on the map; outnumbered count; the why-key |
+  | Rest budget, current phase | Status line |
+  | Phases, the wheel as known | Camp, before a dive |
+  | Crafting, worth | Recipe list; the stash |
+  | Judgement, renown | Camp: what is said of you and why |
+  | Beliefs, standing | Looking at a person |
+  | Legacy | The arrival lines; "Since Ana's time…"; the Fallen list |
+  | Death | Death panel |
+
+- If a system's place cannot be made simple, the system is cut down until it can.
+
+## Pacing
+
+Counted in actions (about 1000 an hour; an auto-explore or practice run is one).
+
+| Thing | Target |
+| --- | --- |
+| A normal fight; a dangerous one | 3–8 actions; 10–20 |
+| A floor | 150–300 actions, 10–20 min |
+| Rest budget | 1–1.5 full heals a floor |
+| Way-landings | every 3 floors, ~45 min apart |
+| A dungeon's bottom | 9–12 floors |
+| First style principle | within 1–2 dives of following the style |
+| First discovery | within the first life's first 2 dives |
+| First sign **[Claude]** | on the first dive |
+| An advanced style | by the middle of a full life |
+| A full life | 8–15 dives, 6–10 h |
+| A typical early death | after 1–3 dives |
+| First ending | within the first 3 lives |
+| Mastery | one life masters one or two domains, never all |
+| Mentors | useful for the next life, faded by the one after |
+
+**Now:** floors run 41–130 actions, early lives are far too lethal, nobody reaches a bottom, and
+melee dominates.
+
+## Look and sound
+
+The direction; [[bible]] says what it must mean.
+
+- **Glyphs, made beautiful.** The terminal look stays as chrome and constraint.
+- **The phase is the palette.** Each phase recolours the whole world, so a shot names its phase
+  without a caption. The Stillness is nearly without colour.
+- **Light is the actor.** Torches flicker, fire throws moving light, darkness is black.
+- **Nothing teleports.** Creatures slide; an attack leans in and the struck recoils; a heavy blow
+  holds a frame. Length follows importance: a fifth of a second for a weak hit, up to a second and
+  a half for the rare big one, and input never waits more than a second.
+- **The ground is alive.** Water shimmers, grass bends where something hides, embers drift.
+- **The page is plain and careful.** Thin rules, one typeface, ornament from box characters, a
+  title and a death screen given room.
+- **Sound** is the phase's air first (wind, drip, fire), then one sound per kind of event, heard
+  through walls where the log would say "you hear". Music last.
+
+## Decisions made in this draft
+
+Each is marked **[Claude]** where it stands. In order of how much rests on them:
+
+1. A way-landing is also a way down (Dives).
+2. The phase turns when you come home; nobody waits for one or picks one (Phases).
+3. What an earlier life teaches quickens and does not grant (Growth).
+4. An origin carries a want, and meeting it is a character ending (Origins, Endings).
+5. Valuables, worth and barter; no coin (Finds).
+6. Signs, understanding, and the further phase that was always there (Phases).
+7. The second life already differs: arrival lines and remains from the first death (Legacy).
+8. The game says what a thing does, never what it is (Rules every system shares).
+9. Casting is a decision about payment, shooting about ground, and both make openings (Fights).
+10. Attunement grows by use, not time spent (Phases).
+11. The Stillness's unnoticed lean (Phases).
+12. The true ending is reached by understanding (Endings).
+
+## Undecided
+
+- Whether a character's carrying is limited, and by what, given no weight juggling.
+- What the opposites on the wheel do in rules, if anything.
+- Whether a death after one dive ages a mentor as much as a full life does.
+- How much a legacy is worth: the cap on a teaching, how much survives a long gap.
+- Which revelations persist across a lineage, and how fully.
+- Whether settlers can leave or turn when camp opinion sours.
+- What the world endings are.
+- How many teachings a character can hold.
+- What the worst reading of a tale gains anyone, so that the inn is ever the right teller.
+
+## Relations
+
+- builds_on [[vision]]
+- relates_to [[bible]]
+- relates_to [[roadmap]]
+- relates_to [[research]]
+- relates_to [[Glossary]]
