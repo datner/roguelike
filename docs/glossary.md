@@ -51,7 +51,7 @@ you which meaning keeps the bare word.
 
 ## Building it
 
-- **edition** — a numbered state of the game that closes a loop and is given to players (0.1 … 1.0), in `docs/roadmap.md`. Say: never "phase" for it; a phase is the world's.
+- **edition** — a numbered state of the game that closes a loop and is given to players (0.0 … 1.0), in `docs/roadmap.md`. Say: never "phase" for it; a phase is the world's.
 - **gate** — what must be true for an edition to end: bench targets and a playtest answer, never a date.
 - **track** — work the roadmap runs across editions (feel, automation, reaching players, staying alive), one step per edition.
 - **plan** — a design doc in `docs/plans/`, built in slices.

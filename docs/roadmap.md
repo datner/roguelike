@@ -52,28 +52,143 @@ Missing, in the order it hurts: a reason to reach the bottom; finds that matter;
 differ; builds other than melee that work; anyone to meet; sound, art and a first hour that
 explains itself. And every system that makes the bet above true.
 
+Under all of that sit three things no list of systems supplies, and the first draft of this
+roadmap took them as given. They are not: a minute of play has little in it, the game has no
+world of its own (a "hero" in "the caves" killing goblins), and it has no look beyond white
+glyphs in boxes. Nothing built on top repairs these, so they come first, as edition 0.0, and
+each has a bar below.
+
+## The three bars
+
+What must be true of any minute of the game, whatever systems exist. Every later plan is checked
+against these, and an edition's gate includes them.
+
+### The turn: a minute has decisions in it
+
+The rules for a good fight are in the vision (a creature asks a question, telegraphs, terrain,
+retreat) and thirteen techniques exist, yet the bench's winning line is to walk and bump. The
+substance is there and nothing makes a player reach for it. Four changes, in order:
+
+1. **Measure it.** The bench reports, per fight a build wins, how many kinds of action it used
+   and what share of its turns were plain bumps. Target, first draft: at par, the winning line
+   uses three kinds or more, and no kind is over 60% of turns. Today's number is the baseline;
+   every fight plan moves it.
+2. **The bump is a choice.** What a plain attack does depends on what is wielded and where you
+   stand, with no extra key: a spear strikes two tiles deep, an axe everyone adjacent, a rapier
+   lunges across a gap, a mace knocks back. Brogue's whole weapon game is this. Position then
+   matters on every step, including the ones before the fight.
+3. **Openings are the currency.** `OffBalance` exists; make it the centre. Some actions make an
+   opening (shove, trip, a blocked blow, an ambush, a foe stepping onto rubble), others spend one
+   (the heavy techniques hit far harder into it). A style is then a way of making and spending
+   openings, which is what makes two styles play differently minute to minute.
+4. **You can see what they will do.** Every hostile shows its next action where it can be known
+   (who the archer is drawing on, where the wolf will land, that the shaman is mid-chant), not
+   only the brute's wind-up. A turn is a decision when the board states a problem.
+
+And one rule that no number replaces: **the owner plays twenty minutes a week** and writes down
+the moment it was dull and the moment it was not. The bench cannot tell fun, and neither can the
+agents; this is the only instrument that can, before playtesters exist.
+
+### The world: it is somewhere
+
+A setting does three jobs: it names things, it says what belongs and what does not, and it gives
+the look and the sound their brief. The recommendation, grown from what is already in `data/`
+(a decision of taste, so see Decisions):
+
+> **The Long Year.** The world's seasons outlast lives. The Embers, the Rime, the Tempest, the
+> Mire: each lasts generations, and nobody living remembers the one before. Between them the
+> world holds its breath, and that is the Stillness. Your family keeps a fire at the mouth of
+> two old places, and what your line knows about a season it learned by burying someone in it.
+
+Why this one: it is already half built. Phases become seasons, which explains why a phase is
+fixed for a dive and why the next life finds a changed world "after an unknown amount of time".
+Ruins and memoirs become a family's almanac of weathers survived. "More phases are revealed as
+time goes on" becomes the long year turning further than anyone has records for. And it sets a
+tone nothing near it has: not grimdark, not gonzo; a hearth, a hard season, and deep time.
+
+What it asks for, in the `setting` plan: a page of the world in the owner's words; a rule for
+names (people, places, the dead); the generic made particular (who the goblins are to your
+family, what the castle was, why anyone goes down); and a pass over every word a player reads.
+
+### The look: glyphs, made beautiful
+
+The terminal look stays, as chrome and as constraint. What changes is that it gets an art
+direction, in the `look` plan, written before anything is drawn:
+
+- **The season is the palette.** Each phase recolours the whole world: ember-lit ochres and
+  soot, the Rime's blue-white on slate, the Tempest's bruised green and sudden white, the Mire's
+  browns and sick yellows, the Stillness nearly without colour. A shot should name its phase
+  without a caption. Brogue is the proof that glyphs and colour alone can be beautiful.
+- **Light is the actor.** Torches flicker, fire throws moving light, lightning shows the room for
+  a frame, darkness is black and not grey.
+- **Nothing teleports.** Creatures slide between tiles; an attack leans into its target and the
+  struck recoils; a heavy blow holds the frame for a moment before it lands; the dead fall apart
+  into their colour; a shove shows the whole flight. Length follows importance, and input never
+  waits more than a second.
+- **The ground is alive.** Water shimmers, grass moves and bends where something hides in it,
+  embers drift up in the Embers and snow comes down in the Rime.
+- **The page is an almanac.** Panels keep their thin rules and one typeface, but get ornament
+  from the same box characters, a title and death screen with ceremony, and words in the
+  setting's voice ("Wanderer, of the third fire" over "hero").
+- **It sounds like the season.** Wind, drip, fire; then event sounds; music last.
+
+Weather, sliding motion and reactive sound are triggers 3, 5 and 7 of ADR 0020, so this look
+means the move to `bevy_egui`, at the start of the work and not midway (see Decisions).
+
 ## Editions
 
-Six editions to stable. Dates are estimates from the pace so far (28 plans in 7 weeks) slowed for
-content, art and playtests, which agents speed up less than code; the gates are what bind.
+Seven editions to stable. Dates are estimates from the pace so far (28 plans in 7 weeks) slowed
+for content, art and playtests, which agents speed up less than code; the gates are what bind.
 
 | Edition | Name | Closes | Who plays it | Estimate |
 | --- | --- | --- | --- | --- |
-| 0.1 | A dive worth taking | the dive | friends, r/roguelikedev; free on itch | Feb 2027 |
-| 0.2 | A life with an end | the life | itch alpha; Steam page goes up | Apr 2027 |
-| 0.3 | A world with sides | (widens the dive) | public demo | Jul 2027 |
-| 0.4 | A lineage remembered | the lineage | Next Fest, then Early Access | Nov 2027 |
-| 0.5 | The turning world | the game (true ending) | Early Access, fortnightly | mid 2028 |
-| 1.0 | Stable | nothing new: the promise | everyone | late 2028 |
+| 0.0 | One floor | nothing: it sets the bars | the owner, then three friends | Jan 2027 |
+| 0.1 | A dive worth taking | the dive | friends, r/roguelikedev; free on itch | Apr 2027 |
+| 0.2 | A life with an end | the life | itch alpha; Steam page goes up | Jun 2027 |
+| 0.3 | A world with sides | (widens the dive) | public demo | Sep 2027 |
+| 0.4 | A lineage remembered | the lineage | Next Fest, then Early Access | early 2028 |
+| 0.5 | The turning world | the game (true ending) | Early Access, fortnightly | late 2028 |
+| 1.0 | Stable | nothing new: the promise | everyone | 2029 |
 
 Factions come before judgement on purpose. Judgement reads deeds through beliefs; without
 factions, truces and creatures that are not hostile there are few deeds worth judging, and a
 judgement system built first would be tuned on thin input. Retiring and the mentor still arrive
 in 0.2, so the lineage has its first reward early.
 
+### 0.0 — One floor
+
+One floor of the Caves, in one season, finished: as good to play and to look at as the game
+will ever be. No new systems and no new content beyond what the floor needs. It exists so that
+everything after it is widening something known to be good, and so there is a thing to show.
+
+**Plans**, in order:
+
+1. `setting` — the world on a page, the naming rule, and the words of this one floor rewritten.
+   Not code; the owner's, with drafts to react to.
+2. `turn-feel` — the bench's action-variety measure and its baseline; then weapon shapes for the
+   bump, and openings made and spent, over the weapons and techniques that exist.
+3. `intents` — every hostile on the floor shows its next action.
+4. `look` — the art direction as a document with mock shots: one season's palette, the light,
+   the page. Then the engine move it needs.
+5. `motion` — slides, leans, recoil, the held frame, deaths, the living ground, one weather.
+6. `sound` — ambience for the floor and a sound per kind of event; sound reports what is out
+   of sight. Needs an audio crate (`kira` or `rodio`; justify it in the plan).
+
+**Gate**
+
+- A thirty-second capture of a fight on this floor, shown without comment to three people who
+  play games, makes at least two ask what it is.
+- The owner's weekly twenty minutes ends later than planned, twice running.
+- Bench: the action-variety target holds for every origin on this floor.
+- A shot of the floor is recognisably this game and no other glyph roguelike.
+
+If the gate fails twice, the answer is not 0.1: it is another pass here, or the stop rule.
+
 ### 0.1 — A dive worth taking
 
 One dive is fun for its own sake, in every origin, for someone who has never seen the game.
+Every plan here is held to the three bars: a new creature arrives with its intent, its motion,
+its sound and its name in the setting, or it does not arrive.
 
 **Plans**, in order:
 
@@ -106,10 +221,8 @@ One dive is fun for its own sake, in every origin, for someone who has never see
    the world and not by pop-ups: the Stillness is already "where the game loop is learned", so the
    first dive is fixed to it and to the Caves, and other phases and the Castle open on coming home.
    Hints are log lines shown once, when the thing they explain first happens; never a window.
-9. `sound` — the first audio: a small set of sounds keyed to events the gui already animates, and
-   one ambience per dungeon. Sound is information before it is atmosphere: one sound per kind of
-   event, and what happens out of sight is heard. Needs an audio crate (justify it in the plan;
-   `kira` or `rodio`).
+9. `seasons-seen` — what 0.0 did for one floor in one season, for both dungeons in all five:
+   each phase its palette, weather, ambience and ground.
 
 **Gate**
 
@@ -274,9 +387,10 @@ edition takes the listed step of each track; a track's step is part of that edit
 
 | Edition | Step |
 | --- | --- |
-| 0.1 | Sound for every animated event; a help screen; the log groups and colours what matters |
-| 0.2 | Options; a title and death screen with some ceremony; the camp reads as a place |
-| 0.3 | A finished tileset (commissioned, see Decisions) beside the glyph mode; lighting that makes darkness a look as well as a rule; music |
+| 0.0 | The look, motion and sound of one floor, to the bar in "The three bars" |
+| 0.1 | Every season and both dungeons to that bar; a help screen; the log groups and colours what matters |
+| 0.2 | Options; a title and death screen with ceremony; the camp reads as a home |
+| 0.3 | Each faction has its colours, its sound and its way of moving; music |
 | 0.4 | The lineage has screens worth looking at: the Fallen list, "Since Ana's time…", a family line |
 | 0.5 | Controller and Steam Deck layout; text at 12 px on 1280×800 |
 | 1.0 | A pass over every screen by someone who draws |
@@ -340,10 +454,10 @@ on their sources on 2026-11-15; they move, so re-read them before each rung.
 | Weekly devlog: r/roguelikedev Sharing Saturday, and a page of its own | from now | a habit, fed by commits, bench deltas and shot strips; costs an hour a week |
 | Free alpha on itch.io, nightly and stable channels | 0.1 | the 0.1 gate |
 | A place to talk (Discord) | 0.1 | opened with the alpha, not before; there is nothing to say sooner |
-| Steam page, with a trailer | 0.2 | a name, a capsule, the tileset in progress; wishlists compound, so as early as it looks right |
+| Steam page, with a trailer | 0.2 | a name, a capsule, the look of 0.0 across every season; wishlists compound, so as early as it looks right |
 | Public demo: one origin's first life to the first ending | 0.3 | months before the fest (nine of the ten best fest results in February 2026 had a demo out a month or more before) |
 | A talk at Roguelike Celebration (October 2027) | call closes about July 2027 | a subject only this game has: the balance bench, or lineage as generated history |
-| Steam Next Fest, October 2027 | 0.3–0.4 | at least 2,000 wishlists going in (the median fest adds about 1,000 to a game with 1,000–9,999, and 300 to one with fewer); under that, wait for February 2028. One entry, ever |
+| Steam Next Fest, October 2027 or February 2028 | 0.3–0.4 | at least 2,000 wishlists going in (the median fest adds about 1,000 to a game with 1,000–9,999, and 300 to one with fewer); under that, wait for February 2028. One entry, ever |
 | Early Access | 0.4 | the three loops close; 8,000+ wishlists, the low end of Popular Upcoming since its bar rose in June 2026; if short, keep the demo out and wait |
 | 1.0 | after 0.5 | the Stable list |
 
@@ -366,8 +480,8 @@ knowing cannot be surprised. Hiding it is not an option. Read the live survey be
 
 What keeps the project going past the first year.
 
-- **Money out**: Steam $100; Apple $99 a year; a tileset and sound (the only large cost, a few
-  thousand dollars, at 0.3); a domain. Nothing else is needed before Early Access.
+- **Money out**: Steam $100; Apple $99 a year; sound and music, and a tileset if one is ever
+  wanted (the only large cost, a few thousand dollars); a domain. Nothing else is needed before Early Access.
 - **Money in**: premium, about $15 in Early Access rising to $20 at 1.0, on Steam and itch (see
   Decisions). A launch at about 8k wishlists is the realistic target; at the 20% that converts
   in the first week that is some 1,600 sales, and the genre's own figures agree (Cogmind grossed
@@ -417,10 +531,13 @@ The owner's calls. Each has a recommendation, taken as the plan until changed.
 
 | Decision | Recommended | By |
 | --- | --- | --- |
-| A name | pick before the first devlog post; nothing public can start without it | now |
+| The setting | the Long Year (The three bars, The world); the alternatives weighed were a gothic house whose castle is your family's, and a strange far future, both crowded by better-known games | now, before `setting` |
+| The look | glyphs with an art direction: season palettes, light, motion, weather; no tileset needed | now, before `look` |
+| The engine | move `gui`'s map and effects to `bevy_egui` at the start of `look`; the look hits ADR 0020's triggers 3, 5 and 7 | `look` |
+| A name | pick before the first devlog post; nothing public can start without it; the setting should give it | 0.0 |
 | Commercial or free | premium on Steam and itch; the alpha free on itch until the Steam page | 0.1 |
 | A licence for the repository | all rights reserved while private; decide on opening at 1.0 | 0.1 |
-| Art | commission one tileset from a pixel artist; keep glyphs as a full mode | 0.2 |
+| A tileset | not now; revisit at 0.3 only if playtesters bounce off glyphs | 0.3 |
 | Who writes the game's words | the owner, at least a rewrite pass, before Early Access | 0.4 |
 | The first ending | bring home what lies at a dungeon's bottom | `endings` |
 | Deeds with moral weight first | breaking a truce, killing the unthreatening, robbing a grave | `deeds` |
@@ -431,9 +548,11 @@ The owner's calls. Each has a recommendation, taken as the plan until changed.
 
 The first three jobs.
 
-1. CI, as the Automation track describes (a tool plan, exempt from connections).
-2. `fair-builds`.
-3. `finds`.
+1. `setting`: the owner says yes, no or something else to the Long Year, then the page is written.
+2. `turn-feel`, starting with the bench's action-variety baseline, so the complaint has a number.
+3. `look`, as a document with mock shots, before any drawing code.
+
+CI (Automation, step 1) is agent work that runs beside these and waits on none of them.
 
 ## Relations
 - builds_on [[vision]]
