@@ -109,24 +109,59 @@ Checked on 2026-11-15; re-check each before acting on it.
 - **Steam Direct**: $100 per game, returned after $1,000 of revenue; 21 days from paying to
   releasing; the store page up at least 2 weeks before release; Valve keeps 30%.
   — https://partner.steamgames.com/steamdirect
-- **Next Fest**: three a year (February, June, October); the next is 2027-02-22. A game enters
-  once, ever. The demo is due about 5 weeks ahead for the press preview.
-  — https://nextwishlist.com/guides/steam-next-fest
-- **What a fest gives** *(unconfirmed, a survey of 182 developers)*: a median of +806 wishlists;
-  +322 for games entering under 1,000 and about +1,000 for games entering with 1,000–9,999;
-  wishlists going in predict wishlists gained (r = 0.83); a demo out months earlier earned about
-  2.5× one released for the fest. — https://ziva.sh/blogs/steam-next-fest-2026
-- **Wishlists at launch** *(unconfirmed, secondary summaries of Chris Zukowski's 2026 figures)*:
-  about 5k for a launch that earns up to $10k, 8k for $10k–250k, 50k for $250k–1M; about 12%
-  convert on day one. — https://www.steampageanalyzer.com/blog/how-many-wishlists-before-launch
+- **Next Fest**: three a year (February, June, October); the next are 2027-02-22 to 03-01 and
+  2027-06-14 to 06-21. A game enters once, ever. The demo is due about 5 weeks ahead for the
+  press preview. — https://partner.steamgames.com/doc/marketing/upcoming_events,
+  https://nextwishlist.com/guides/steam-next-fest
+- **What a fest gives** (Chris Zukowski's survey of the February 2026 fest): wishlists gained were
+  382 at the 30th percentile, 806 at the median, 1,839 at the 70th. By wishlists going in, the
+  median gain is 322 (under 1,000), 1,006 (1,000–9,999), 5,215 (10,000–99,999). Of the ten games
+  that gained 15,000 or more, nine had a demo out a month or more before; demos out early "did
+  much better". The "2.5×" some sites quote is not on his pages. —
+  https://howtomarketagame.com/2026/04/13/making-sense-of-the-february-2026-steam-next-fest/ and
+  https://howtomarketagame.com/2025/03/26/benchmarks-how-many-wishlists-can-i-get-from-steam-next-fest
+- **Wishlists at launch** (Zukowski, updated June 2026): 5,000 / 8,000 / 50,000 / 90,000 are the
+  low ends of the ranges that place a game in the top 250 / 100 / 50 / 10 of Steam's calendar of
+  upcoming games; they are not earnings promises. Popular Upcoming's bar rose in June 2026: a
+  one-day sample of games on it had 8,470 wishlists at the 30th percentile and 13,270 at the
+  median, though some were under 7,000. Wishlists convert to first-week sales at about 15% for
+  launches under 5,000 wishlists and 20% for 5,000–39,999 (a 2020 study). —
+  https://howtomarketagame.com/benchmarks and
+  https://howtomarketagame.com/2022/09/26/how-many-wishlists-should-i-have-when-i-launch-my-game
+- **What the genre earns**: Cogmind grossed $62k in its first year on sale (2015–16); its maker
+  estimated comparable traditional roguelikes at 20–25k players each (2017). Shattered Pixel
+  Dungeon, open source and a full-time job, reports about 150k sales and 5 million downloads over
+  ten years. Dwarf Fortress is the outlier ($7.2M in its first Steam month). —
+  https://www.gamedeveloper.com/business/cogmind-year-1-sales-and-dev-time-data-ea-,
+  https://www.gridsagegames.com/blog/2017/01/pricing-roguelike,
+  https://shatteredpixel.com/blog/ten-years-of-shattered-pixel-dungeon.html
+- **What patrons give**: Cogmind's Patreon shows 617 members and $781 a month, and its maker
+  credits it with sustaining development as sales fell; Tales of Maj'Eyal's donations average
+  about €876 a month; a CDDA developer's GitHub Sponsors page has 3 sponsors. — 
+  https://www.patreon.com/kyzrati, https://te4.org, https://github.com/sponsors/KorGgenT
+- **Open source and selling**: Shattered Pixel Dungeon (GPLv3), KeeperRL (GPL, with a free
+  build without graphics) and Barony (source GPL, assets proprietary) are all sold on Steam. No
+  maker's statement on what opening the source did to sales was found. —
+  https://keeperrl.com, https://github.com/turningwheel/barony
 - **Steam Deck Verified** needs a controller by default, glyphs, 1280×800 and text of at least 9 px
   there (12 recommended). A terminal look risks "Playable" only.
   — https://partner.steamgames.com/doc/steamdeck/compat
-- **AI disclosure**: since 2026-01-16 the survey asks about AI-made content that "ships with your
-  game, and is consumed by players", store assets included; tools used behind the scenes are "not
-  the focus". Whether agent-written code counts is not stated anywhere found: read the live survey.
-  Players have punished disclosed AI content *(unconfirmed reports)*. —
-  https://www.pcgamer.com/software/ai/steam-updates-ai-disclosure-form-to-specify-that-its-focused-on-ai-generated-content-that-is-consumed-by-players-not-efficiency-tools-used-behind-the-scenes
+- **AI disclosure, the rule**: Steam's content survey says "Efficiency gains through the use of
+  these tools is not the focus of this section. Instead, it is concerned with the use of AI in
+  creating content that ships with your game, and is consumed by players. This includes content
+  such as artwork, sound, narrative, localization, etc." Pre-generated content is "any kind of
+  content that ships with your game and is consumed by players that is created with the help of
+  AI tools during development". So text an agent wrote in `data/` or `front` is covered; code is
+  not named and falls outside the stated scope, though the page never says so outright.
+  — https://partner.steamgames.com/doc/gettingstarted/contentsurvey
+- **AI disclosure, the reaction**: the rule is not what players apply. On 2026-11-10 Big Walk was
+  review-bombed (3 negative reviews one day, 366 the next) after its makers said an LLM had
+  touched "well under 0.1%" of its code, about ten lines, which Steam did not require them to
+  disclose. One observational study found games disclosing AI had 53% fewer reviews a month after
+  release than similar games, cause unknown. —
+  https://arstechnica.com/gaming/2026/11/big-walk-used-ai-to-fix-a-bug-now-the-indie-gaming-world-is-having-a-reckoning,
+  https://www.dexerto.com/gaming/big-walk-review-bombed-after-house-house-admits-ai-touched-well-under-0-1-of-code-3427480,
+  https://www.game-oracle.com/blog/ai-part2
 - **Precedents**: Caves of Qud, Early Access 2015-07 to 1.0 2024-12, $29.99, a patch every Friday,
   1.0 only once the main quest ended. Cogmind, Early Access since 2017, $19.99, sold direct first.
   Path of Achra, Early Access 2023-05 to 1.0 2024-05. Both recent ones carry the "Traditional
@@ -135,25 +170,182 @@ Checked on 2026-11-15; re-check each before acting on it.
   https://store.steampowered.com/app/2128270/Path_of_Achra
 - **itch.io**: the seller sets the cut (default 10%); any price is pay-what-you-want above a
   minimum, which may be zero. — https://itch.io/docs/general/about
-- **Building and shipping Rust**: `cargo-dist` 0.34 writes the GitHub Actions release matrix;
-  `steamworks` 0.13 wraps the Steam SDK, Workshop included, and needs Steam's library beside the
-  binary; Apple's programme is $99 a year and notarization needs its API key (`rcodesign` signs
-  from any host); `sentry` 0.49 reports native crashes; eframe has Android and web targets;
-  `DeterminateSystems/determinate-nix-action` is the maintained Nix installer for CI.
-  — https://github.com/axodotdev/cargo-dist/releases, https://docs.rs/steamworks,
-  https://developer.apple.com/programs/whats-included,
-  https://sentry.io/changelog/rust-sdk-0493-native-crash-reporting-minidumps
+- **After 1.0, what others did**: Caves of Qud shipped a small paid DLC with 1.0 and in October
+  2026 put a paid expansion (Diaspora) into Early Access, saying expansions come paired with free
+  updates to the base game. Tales of Maj'Eyal sold three expansions (2014, 2016, 2018), each
+  built as an addon in the format mods use. Shattered Pixel Dungeon updates free about every three
+  months. — https://www.gamedeveloper.com/pc/caves-of-qud-diaspora-breaks-new-ground-by-being-the-first-early-access-dlc-release-on-steam,
+  https://en.wikipedia.org/wiki/Tales_of_Maj%27Eyal
 - **Roguelike Celebration** is each October, online; its call for talks closed in July in 2026.
   — https://www.roguelike.club/event2026.html
 - **Burnout**: a solo maker answering every request full-time for three years, then collapse.
   — https://www.pcgamer.com/games/survival-crafting/please-give-novus-one-more-chance-an-11-year-old-early-access-survival-game-just-got-its-first-update-since-2018
 
+## Engineering facts
+
+What shipping and supporting a Rust desktop game takes, each with the option this project should
+take. Checked on 2026-11-15.
+
+- **Releases**: `cargo-dist` 0.34 writes the GitHub Actions release matrix.
+  — https://github.com/axodotdev/cargo-dist/releases
+- **macOS**: Apple's programme is $99 a year; notarization needs its API key; `rcodesign` signs
+  from any host. — https://developer.apple.com/programs/whats-included
+- **Windows**: Azure Artifact Signing is $9.99 a month, but individuals qualify only in the US
+  and Canada, and organizations in the US, Canada, EU and UK. SmartScreen trust builds over
+  releases signed with one identity; nothing buys it at once. Take: ship unsigned on itch and
+  Steam at first (both launchers start the game themselves), sign when a direct download matters.
+  — https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options
+- **Linux**: Valve says new native games should target Steam Linux Runtime 4.0. A binary built by
+  Nix points into `/nix/store` and will not run elsewhere without patching. Take: the release
+  binary is built by plain cargo in CI (inside Valve's SDK container for Steam), not by the flake;
+  a tarball for itch. — https://github.com/ValveSoftware/steam-runtime,
+  https://github.com/nix-community/nix-bundle/pull/76
+- **Steam from Rust**: `steamworks` 0.13 (SDK 1.64) covers achievements and Workshop and needs
+  Steam's library beside the binary. No egui game on Steam was found to copy from. Take: cloud
+  saves through Steam's Auto-Cloud, which needs no code. — https://docs.rs/steamworks
+- **Shots in CI**: Linux runners have Mesa's software Vulkan (lavapipe); `egui_kittest` documents
+  that CI can render different pixels and offers a threshold as the last resort. Take: references
+  rendered on one platform only, the CI one, or shots stay a local check.
+  — https://docs.rs/egui_kittest, https://github.com/gfx-rs/wgpu/issues/3622
+- **Nix in CI**: `DeterminateSystems/determinate-nix-action` is the maintained installer; the
+  free Magic Nix Cache ended and came back with FlakeHub Cache recommended; Cachix is free only
+  for open source. Take: the plain Actions cache until it hurts.
+  — https://determinate.systems/blog/bringing-back-magic-nix-cache-action
+- **Replays**: Factorio's desync report is both saves and a log; Cogmind derives every seed from
+  one world seed, and its seeded maps once diverged because player actions leaked into
+  generation. This game's per-subsystem streams already prevent that; `egui_kittest` warns
+  against relying on NaN or denormal floats across machines, which is the remaining risk for a
+  replay shared between platforms. Take: a replay is seed, inputs and the version; CI plays a
+  library of them on every commit. — https://wiki.factorio.com/Desynchronization,
+  https://www.gridsagegames.com/blog/2018/11/debugging-mapgen-seed-divergence
+- **Saves**: the usual Rust pattern is a version tag and one type per old version, each
+  converting to the next. Qud promised save compatibility only between large feature arcs.
+  Take: a hand-written chain over RON, no crate; promise the lineage file always, a character
+  save within an edition.
+  — https://users.rust-lang.org/t/tools-for-supporting-version-migration-of-serialization-format/76292
+- **Crash reports**: an IP address is personal data, and reading from a player's device needs
+  consent unless strictly necessary. Sentry's free plan is 5k errors a month; GlitchTip speaks the
+  same protocol, hosts in the EU, and is free to 1k events. Take: opt-in, off by default, the
+  `sentry` crate pointed at GlitchTip. — https://sentry.io/pricing, https://glitchtip.com/pricing
+- **Android and web**: eframe builds for both, but Android text input is poor (`NativeActivity`
+  will never have full keyboard support; `GameActivity` has input bugs). On the web, using glow in
+  place of wgpu shrinks the download. Take: no Android before 2.0; a web demo is worth one
+  afternoon's trial at 0.3. — https://github.com/rust-mobile/android-activity/issues/44,
+  https://docs.rs/eframe
+- **Localization**: Simplified Chinese costs about $0.10–0.15 a word and was 22–31% of Steam
+  users in autumn 2026 against English at 39%; `fluent-rs` is alive but slow. Take: nothing
+  before 1.0 except keeping player-facing text out of `game`'s logic.
+  — https://allcorrectgames.com/insights/localization-pricing,
+  https://store.steampowered.com/hwsurvey/Steam-Hardware-Software-Survey-Welcome-to-Steam
+- **Audio**: `kira` 0.12 (mixer tracks, tweens, made for games) and `rodio` 0.22 (simpler,
+  twenty times the downloads) are both maintained. Take: decide in the `sound` plan from their
+  docs. — https://arewegameyet.rs/ecosystem/audio
+
+## Design lessons, second pass
+
+What the plans of 0.1 and 0.2 should read before they are written.
+
+- **Finds are a choice, not a drop.** Brogue's vaults offer one of several items behind a task;
+  its "bosses" are four kinds of key-holder, and the structure is keys, vaults and allies.
+  — `https://brogue.wiki/wiki/Boss_monster`
+- **Unknown items need four things to be worth having**: bad items exist, bad items are useful
+  somewhere, variety is high enough that it isn't solved early, and the game is hard enough to
+  force using unknowns in desperation. DCSS and Brogue have both cut identification back release
+  after release. For this game: finds have fixed, shown properties (pillar 7); lore, which already
+  carries across a lineage, is where knowing lives. —
+  https://www.goldenkronehotel.com/wp/2017/06/25/things-i-hate-about-roguelikes-part-2-identification,
+  https://crawl.chaosforge.org/Identification
+- **A guardian shown in advance is a planning problem.** Slay the Spire shows each act's boss on
+  the map; DCSS puts a rune at each branch's hand-made end. For this game: the phase chooser names
+  what waits at the bottom, so the rest budget is spent with it in mind.
+  — https://slaythespire.wiki.gg/wiki/Bosses *(unconfirmed, snippet)*
+- **Numbers lie without context.** Slay the Spire's makers logged every game; one card looked
+  dominant in winning decks for reasons that were not strength, and two heavy testers skewed the
+  averages. For this game: a dominated or dominant flag in the bench starts a question; the
+  bench's bots are its "two heavy testers", so builds are judged by more than one bot.
+  — Anthony Giovannetti, GDC 2019, https://www.youtube.com/watch?v=7rqfbvnO_H0
+- **Teach one thing at a time, in the log, once.** Cogmind's tutorial is a fixed map where things
+  appear in order; its hints are shown once, triggered by context, in the log and never in a
+  window. DCSS found a long tutorial dull and a normal game with hints better. Qud added "a
+  little tutorial" only at 1.0. —
+  https://www.gridsagegames.com/blog/2016/07/tutorials-help
+- **Sound replaces log lines and reports what is out of sight.** Cogmind has 80–100 interface
+  sounds and 400+ for combat; instant animation makes event sound chaotic, which is why many
+  roguelikes are silent. For this game: one sound per kind of event, heard through walls where the
+  vision already says "You hear fighting to the east".
+  — https://www.gridsagegames.com/blog/2014/04/sound-roguelikes
+- **Animation length follows importance, with a ceiling.** Cogmind gives a weak shot 100–200 ms
+  and an explosion up to 1.5 s, and caps a batch at a second however many things move.
+  — https://www.gridsagegames.com/blog/2015/04/cogmind-roguelike
+- **A telegraph must show target and kind together**, and that constraint cut designs from Into
+  the Breach. — Matthew Davis, GDC 2019, https://www.youtube.com/watch?v=s_I07Iq_2XM
+- **Reputation that is not one number**: in Qud each faction likes or dislikes you for whom you
+  killed, whom you shared water with and what gossip you carry, and reputation is spent in the
+  water ritual. — https://wiki.cavesofqud.com/wiki/Reputation
+- **Named things passed down.** Massive Chalice's backers wanted named weapons handed from hero
+  to hero, not anonymous relics, and its makers worked against breeding the best bloodline.
+  NetHack's bones leave a named ghost and the dead character's things, and players meet their own.
+  — https://www.gamedeveloper.com/design/multigenerational-mayhem-exploring-i-massive-chalice-i-s-bloodline-system,
+  https://nethackwiki.com/wiki/Bones
+- **Mods bring players.** Slay the Spire's makers "did everything we could to encourage modders"
+  and credit one mod with renewed attention and sales; Tales of Maj'Eyal's paid expansions are
+  addons in the mod format. —
+  https://justingarydesign.substack.com/p/anthony-giovannetti-crafting-slay
+
+## Lineage precedents
+
+The games nearest the bet, and what went wrong in each. A claim marked *(snippet)* was not read
+on its page.
+
+- **Unexplored 2: The Wayfarer's Legacy** is the closest: when a hero dies, years pass, clans
+  settle or are overrun, the Empire spreads, and a new character starts in the same world. A
+  reviewer praised that it "cares less about inheritance and more about how history layers
+  itself". It scored 69 on Metacritic and 59 from PC Gamer; the complaints were combat, bugs that
+  ended long games, dense lore and a slow start, not the legacy. The legacy did not save a dive
+  that was not fun. — https://www.rockpapershotgun.com/unexplored-2-the-wayfarers-legacy-review,
+  https://en.wikipedia.org/wiki/Unexplored_2:_The_Wayfarer%27s_Legacy
+- **Sunless Sea to Sunless Skies**: Failbetter's own account is that in Sea "death was too
+  punishing". Skies passes on half the money and experience, the map as a floor, and some quests
+  that stay done ("the High Wilderness remembers"). —
+  https://www.failbettergames.com/news/sunless-sea-vs-sunless-skies-death-legacies-and-repetition
+- **Rogue Legacy**: "The whole point of Rogue Legacy was you didn't have to grind… but a lot of
+  people felt like grinding was mandatory." The sequel's answer was a trade-off on everything
+  inherited; the hardest trait became the most picked. — https://www.siliconera.com/rogue-legacy-2-interview,
+  https://www.nintendo.com/us/whatsnew/indie-world-interview-rogue-legacy-2-game-designer-teddy-lee-talks-about-the-newly-available-heir
+- **Rift Wizard and Path of Achra** are replayed with nothing inherited at all: the build tools
+  are all there from the first minute and a death costs little time. This is what a lineage game
+  is compared with. — https://rogueliker.com/rift-wizard-3-announcement-interview,
+  https://www.gamedatapodcast.com/p/ulfsire-path-of-achra-roguelike-godot
+- **Dwarf Fortress**: Tarn Adams calls generated history "a record" that needs "post-processing
+  or investigation to find any good moments"; its book-writing code had to keep only the hundred
+  most important events *(snippet)*. —
+  https://www.gamedeveloper.com/design/q-a-dissecting-the-development-of-i-dwarf-fortress-i-with-creator-tarn-adams
+- **Shadow of Mordor's Nemesis system**: the game remembers what the player did and says so, death
+  is framed as a reason for revenge, and the designers' rule was never to switch off what a player
+  caused. ZombiU made the last survivor a zombie carrying your pack, which reviewers found tense
+  because the pack mattered *(snippet)*; its port was faulted because people greeted the new
+  survivor as the old one *(snippet)*. —
+  https://www.gamedeveloper.com/design/designing-i-shadow-of-mordor-i-s-nemesis-system
+
+Five ways a lineage system fails, and the roadmap's answer to each:
+
+| Failure | Shown by | Answer |
+| --- | --- | --- |
+| The dive under it is not fun | Unexplored 2 | 0.1 comes first and its gate is a dive worth repeating with no lineage at all |
+| The next life repeats the early game | Sunless Sea | inheritance is a floor (lore, the camp, a mentor), and the second life's first dive must differ from the first life's: a gate of 0.2 |
+| Inheritance is a grind, or flattens the game | Rogue Legacy | a lineage gains options and knowledge, never flat power; `lineage-bot` reports whether the tenth life is easier than the first |
+| History nobody finds | Dwarf Fortress | few remembered things, ranked: a life leaves at most a handful of remains, chosen by renown |
+| The past is only commentary, or the world forgets who you are | ZombiU, Nemesis | every remain has a stake (something to take, lose or avenge), and everyone at camp knows the new character is not the old |
+
 ## Not found
 
-Looked for and not confirmed: what Patreon or sponsorship pays roguelike makers; what opening the
-source does to sales; how much r/roguelikes, r/roguelikedev and video makers bring; telemetry and
-GDPR norms; AppImage or Flatpak practice; localization costs; paid expansions after 1.0 beyond
-Qud's one example; Qud's own account of its endgame.
+Looked for in two passes and not confirmed: anything Unexplored 2's maker said afterwards about
+its legacy, or its sales; what opening the source does to sales; how much
+r/roguelikes (about 100k members), r/roguelikedev and video makers bring a new traditional
+roguelike; sales figures for Rift Wizard, Path of Achra or Jupiter Hell; Steam's own rules on
+what a game may collect; Brogue's colour and lighting in its maker's words; Qud's account of
+designing its ending. None of these blocks an edition before 0.3; the channel question is
+answered by the project's own devlog numbers sooner than by a search.
 
 ## Relations
 - relates_to [[roadmap]]

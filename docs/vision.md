@@ -8,6 +8,7 @@ type: note
 
 Where the game is going. Not a spec: plans in `docs/plans/` build pieces of it, ADRs record what was
 decided while building. When a plan and this document disagree, ask the owner which one moves.
+The order it is built in, and the bar each edition must clear, is `docs/roadmap.md`.
 
 It has no fixed shape, only a habit: each section opens with a line saying what it holds, since
 `scripts/doc.sh docs/vision.md` shows that line beside the heading and readers choose parts from it.
@@ -561,6 +562,7 @@ map full screen and panels as overlays. The Android SDK and NDK would come from 
 - What endings are, concretely, and what the first, simple one is.
 
 ## Relations
+- relates_to [[roadmap]]
 - relates_to [[Plans]]
 - relates_to [[Decisions]]
 - relates_to [[fights]]

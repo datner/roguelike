@@ -86,6 +86,8 @@ One dive is fun for its own sake, in every origin, for someone who has never see
    rest budget), **signature finds** that change how a build plays (a staff, a charm, a weapon with
    a property, rolled by the crafting rules over materials so one rule gives many), and a
    **cache**: a room offering one of three, the dive's visible "which character am I" choice.
+   Every find shows what it does; nothing is identified by use. Knowing is lore's job, which
+   already carries across a lineage.
 3. `dungeon-identity` — the Caves and the Castle stop sharing a roster. The Castle gets the
    restless dead and its own terrain (darkness as a trade, the vision's last unbuilt fight piece;
    portcullises, arrow slits); the Caves keep goblins and gain beasts. Six to eight new creatures,
@@ -96,14 +98,18 @@ One dive is fun for its own sake, in every origin, for someone who has never see
    lightning and freezes to a floor in the Rime, mud holds, fire spreads and leaves ash. Each phase
    then changes what the ground lets you do, which makes a phase more than a damage type.
 6. `bottoms` — every dungeon's bottom has a guardian and something to bring home, different by
-   phase. This is the first thing in the game worth reaching.
+   phase. This is the first thing in the game worth reaching. The phase chooser names the
+   guardian, so the dive is planned against it.
 7. `longer-floors` — floors reach the 150–300 action target and early lives the survival target,
    by size, vaults and encounter density rather than by more HP.
 8. `first-hour` — a help screen, key hints in the status line, and a first life that is guided by
    the world and not by pop-ups: the Stillness is already "where the game loop is learned", so the
    first dive is fixed to it and to the Caves, and other phases and the Castle open on coming home.
+   Hints are log lines shown once, when the thing they explain first happens; never a window.
 9. `sound` — the first audio: a small set of sounds keyed to events the gui already animates, and
-   one ambience per dungeon. Needs an audio crate (justify it in the plan; `kira` or `rodio`).
+   one ambience per dungeon. Sound is information before it is atmosphere: one sound per kind of
+   event, and what happens out of sight is heard. Needs an audio crate (justify it in the plan;
+   `kira` or `rodio`).
 
 **Gate**
 
@@ -112,7 +118,9 @@ One dive is fun for its own sake, in every origin, for someone who has never see
 - Five people who have not seen the game play a first life unaided. Asked "what would you do
   differently next time?", at least four name a choice of their own (a find, a fight, a route),
   not a confusion.
-- You want to play another dive after finishing one. If not, the edition is not done.
+- You want to play another dive after finishing one. If not, the edition is not done. The
+  nearest game to the bet, Unexplored 2, had a praised legacy over a dive reviewers did not enjoy
+  ([[research]], Lineage precedents); no later edition repairs this one.
 
 ### 0.2 — A life with an end
 
@@ -138,7 +146,9 @@ last one changed.
 8. `life-bot` — the bench plays whole lives (dive, bank or push on, die or retire) so the
    vision's life targets stop being design-review only.
 9. `saves-that-last` — save and lineage files migrate between versions, with a fixture save from
-   every edition in the tests. From here on a player's lineage is never thrown away.
+   every edition in the tests. From here on a player's lineage is never thrown away. A
+   hand-written chain of versions, each converting to the next; the promise is the lineage file
+   always, a character's save within an edition.
 10. `options` — an options screen: key rebinding, text size, volume, colour choices safe for
     colour-blind players.
 
@@ -147,6 +157,9 @@ last one changed.
 - Bench: a full life is 8–15 dives; the first ending comes within three lives for the floor bot's
   careful twin; an advanced style by mid-life.
 - A playtester retires a character and starts the next without being told to.
+- The second life's first dive differs from the first life's in what the player can choose (a
+  mentor's teaching, a phase, a dungeon), not only in numbers. Sunless Sea's makers were told its
+  deaths were too punishing, and its sequel passed more on.
 - A save from 0.1 loads.
 
 ### 0.3 — A world with sides
@@ -185,10 +198,22 @@ knowledge that splits a belief), `scribing-legacy` (writing your own manuals), `
 The rule from Wildermyth holds throughout: what a lineage gains comes from living and choosing,
 never from dying. The bench's `lineage-bot` reports whether dying early is ever the best line.
 
+Four more rules, one per way the precedents failed ([[research]], Lineage precedents):
+
+- A lineage gains options and knowledge, never flat power. `lineage-bot` compares the tenth
+  life's odds with the first's; if the tenth is plainly easier, the inheritance is a grind.
+- Few things are remembered, and they are ranked. A life leaves at most a handful of remains,
+  chosen by renown; the rest is a line in the Fallen list.
+- Every remain has a stake: something to take, to lose or to answer for. A named blade, like
+  Massive Chalice's backers asked for, over an anonymous relic.
+- Nobody mistakes the new character for the old. What people at camp say is written from who
+  the character is to them: an heir, a stranger, the pupil of someone they knew.
+
 **Gate**
 
 - A playtester's third life meets something their first life caused, and they say so unprompted.
-- Dying on purpose is never the best line in the bench.
+- Dying on purpose is never the best line in the bench, and a tenth life is not plainly easier
+  than a first.
 - Every system in the vision's legibility table has its place on screen and its shot.
 - The three loops close. This is the Early Access edition.
 
@@ -257,7 +282,9 @@ edition takes the listed step of each track; a track's step is part of that edit
 | 1.0 | A pass over every screen by someone who draws |
 
 Josh Ge's rule applies to every plan: if a system's place on screen can't be made simple, the
-system is cut down until it can. Check gui work against ADR 0020's triggers for the bevy_egui move
+system is cut down until it can. His rule for animation applies too: its length follows what the
+event matters (a fifth of a second for a weak hit, up to a second and a half for the rare big
+one), and a batch never holds input for more than a second. Check gui work against ADR 0020's triggers for the bevy_egui move
 as the effects grow.
 
 ### Automation
@@ -266,9 +293,11 @@ The project's unusual strength is that agents can check almost everything. Each 
 class of human testing into a command. In order of value:
 
 1. **CI** (now): GitHub Actions running `nix flake check` and `scripts/check.sh` on every push,
-   with a Nix cache; the bench's `--check` nightly. Shots need a GPU, so they run on a software
-   renderer or stay local; decide in the plan.
-2. **Replays** (0.1): a front session records its seed and inputs; `--replay FILE` plays it back.
+   with the plain Actions cache; the bench's `--check` nightly. Shots need a GPU: Linux runners
+   have a software one, but it draws different pixels from a Mac, so either the references are
+   rendered in CI only or shots stay a local check; decide in the plan.
+2. **Replays** (0.1): a front session records its seed, its inputs and the version that made it;
+   `--replay FILE` plays it back.
    Determinism makes this small. It is the bug report format, the regression test (a library of
    replays must end in the same state on every commit, which detects determinism breaks no unit
    test would), and later the daily seed's proof and a way to share a death.
@@ -280,21 +309,30 @@ class of human testing into a command. In order of value:
 5. **Content skills** (0.1): `.claude/skills/` recipes for adding a creature with its scenario, a
    vault, a find, a situation, so content at the floors above is `Slice` work and not design work.
 6. **Life and lineage bots** (0.2, 0.4): listed under their editions.
-7. **Releases** (0.1): one command or tag makes signed binaries for macOS, Windows and Linux
-   (`cargo-dist`; packaging in the flake) and pushes them to itch with `butler`; Steam depots
-   from 0.3. A nightly channel from `main`, a stable channel from tags.
+7. **Releases** (0.1): one tag makes binaries for macOS (signed and notarized), Windows and
+   Linux with `cargo-dist` and pushes them to itch with `butler`; Steam depots from 0.3. The
+   shipped binaries are built by plain cargo in CI, not by the flake: a Nix-built binary does not
+   run off Nix. Linux is a tarball, built in Valve's runtime container for Steam. Windows goes
+   unsigned until a direct download matters (the signing service is closed to individuals outside
+   the US and Canada). A nightly channel from `main`, a stable channel from tags.
 8. **A reading player** (0.2, an experiment): an agent plays through `front::Session` reading the
    grid as text and writes where it was confused or bored. It will not replace people; it may find
    the obvious before they have to.
-9. **Crash reports** (0.3): opt-in, off by default, with the replay attached. Until then the game
-   writes a crash file the player can send.
+9. **Crash reports** (0.3): opt-in, off by default, with the replay attached, sent by the
+   `sentry` crate to GlitchTip (same protocol, hosted in the EU, free at this size). Until then
+   the game writes a crash file the player can send.
 10. **The bench page public** (0.2): `bench/page.html` published with each release; balance
     changes become readable patch notes for free.
 
+One caution from Slay the Spire's makers, who balanced from logged games: numbers lie without
+context. A flag in the bench report starts a question and does not answer it, and a build is
+judged by more than one bot (the floor bot and its careful twin today), because a single bot's
+habits skew every average the way two heavy testers skewed theirs.
+
 ### Reaching players
 
-The ladder, with the condition for each rung. Numbers are from [[research]], Release facts; the
-ones marked unconfirmed there are planning figures, not promises.
+The ladder, with the condition for each rung. Numbers are from [[research]], Release facts, read
+on their sources on 2026-11-15; they move, so re-read them before each rung.
 
 | Rung | When | Condition to step up |
 | --- | --- | --- |
@@ -303,10 +341,10 @@ ones marked unconfirmed there are planning figures, not promises.
 | Free alpha on itch.io, nightly and stable channels | 0.1 | the 0.1 gate |
 | A place to talk (Discord) | 0.1 | opened with the alpha, not before; there is nothing to say sooner |
 | Steam page, with a trailer | 0.2 | a name, a capsule, the tileset in progress; wishlists compound, so as early as it looks right |
-| Public demo: one origin's first life to the first ending | 0.3 | months before the fest (demos out early earned about 2.5× the wishlists) |
+| Public demo: one origin's first life to the first ending | 0.3 | months before the fest (nine of the ten best fest results in February 2026 had a demo out a month or more before) |
 | A talk at Roguelike Celebration (October 2027) | call closes about July 2027 | a subject only this game has: the balance bench, or lineage as generated history |
-| Steam Next Fest, October 2027 | 0.3–0.4 | at least 2,000 wishlists going in; under that, wait for February 2028. One entry, ever |
-| Early Access | 0.4 | the three loops close; 7,000+ wishlists; if short, keep the demo out and wait |
+| Steam Next Fest, October 2027 | 0.3–0.4 | at least 2,000 wishlists going in (the median fest adds about 1,000 to a game with 1,000–9,999, and 300 to one with fewer); under that, wait for February 2028. One entry, ever |
+| Early Access | 0.4 | the three loops close; 8,000+ wishlists, the low end of Popular Upcoming since its bar rose in June 2026; if short, keep the demo out and wait |
 | 1.0 | after 0.5 | the Stable list |
 
 Positioning: tag "Traditional Roguelike" beside "Roguelike", and say turn-based and permadeath
@@ -317,8 +355,12 @@ subject matter, because other developers are the first audience and they share w
 content that ships and is read, seen or heard by players, and the game's text in `data/` and in
 `front` counts if agents wrote it. Recommended: art and sound made by people (commissioned or
 licensed), the game's words written or rewritten by the owner before Early Access, and the store
-page saying exactly what is true. Some players punish any disclosure; hiding it is worse and is
-not an option. Read the live survey before filing.
+page saying exactly what is true. Steam's wording leaves code out, but players do not: in
+November 2026 Big Walk went from 3 negative reviews to 366 in a day after its makers said an LLM
+had touched about ten lines. A game whose code is mostly agent-written will meet that reaction
+at any size worth having, so it is said first, by the owner, in the devlog from the start, as
+the subject (a bench, determinism, 740 tests) and not as a confession; an audience that arrives
+knowing cannot be surprised. Hiding it is not an option. Read the live survey before filing.
 
 ### Staying alive
 
@@ -327,8 +369,11 @@ What keeps the project going past the first year.
 - **Money out**: Steam $100; Apple $99 a year; a tileset and sound (the only large cost, a few
   thousand dollars, at 0.3); a domain. Nothing else is needed before Early Access.
 - **Money in**: premium, about $15 in Early Access rising to $20 at 1.0, on Steam and itch (see
-  Decisions). A launch at 7–8k wishlists is the realistic target and earns in the tens of
-  thousands, not a salary. Plan the work as if it pays nothing; treat more as a decision point.
+  Decisions). A launch at about 8k wishlists is the realistic target; at the 20% that converts
+  in the first week that is some 1,600 sales, and the genre's own figures agree (Cogmind grossed
+  $62k in its first year; its Patreon gives $781 a month). Tens of thousands, not a salary. Plan
+  the work as if it pays nothing; treat more as a decision point. A patron page is worth opening
+  with Early Access and not before.
 - **Cadence**: from Early Access, a release every second Friday from the nightly channel, small
   by default. Qud did it weekly for nine years; fortnightly is what one person with a bench can
   hold.
@@ -351,14 +396,18 @@ How the game grows once the promise is made.
   natives, finds, bottoms and what it leans, announced in the world's own terms. Three or four a
   year. It is the game's own fiction as a content calendar, and each one is a reason to return.
 - **Expansions, paid**: a dungeon with its factions and a creed, sized like 0.3's `third-dungeon`.
-  Only if 1.0 sold enough to say people want one.
+  Only if 1.0 sold enough to say people want one. Each ships with a free update to the base
+  game, as Qud's does, and is built in the mod format, as Tales of Maj'Eyal's are.
 - **Platforms**: Steam Deck Verified, then Android through the seam the vision describes, as its
-  own edition (2.0) because touch changes `front`'s flows. A web build as a demo if eframe's web
-  target holds up.
+  own edition (2.0) because touch changes `front`'s flows and eframe's Android text input is
+  poor today. A web build as a demo if eframe's web target holds up; try it at 0.3.
+- **Languages**: Simplified Chinese first (a quarter or more of Steam's users), at about $0.10–0.15
+  a word, so the cost is the word count: another reason for few, good words.
 - **Mods**: Steam Workshop over the mod folder once mods exist to put in it.
 - **Words**: text moves out of Rust into data when the first translator asks, not before.
-- **The source**: decide at 1.0 whether the engine (`game` without `data/`) is opened. Nothing
-  found says what it does to sales either way.
+- **The source**: decide at 1.0 whether the engine (`game` without `data/`) is opened. Shattered
+  Pixel Dungeon, KeeperRL and Barony are open and sold; no maker was found saying what it did to
+  sales either way.
 - **The end of support** is a version too: a last release that says it is the last, with the
   source and tools in a state a community could carry.
 
