@@ -22,3 +22,4 @@ How to write one: the `knowledge-base` skill.
 - [[GUI terminal look]] — terminal-looking chrome; light, sprites, effects welcome
 - [[Suggest bevy_egui move]] — check gui tasks against ADR 0020's triggers
 - [[Ponytail mode off]] — don't re-enable; offer the audit after big features
+- [[Design talk with the owner]] — search the vision before asking; its words are terms; a story is feeling, not rules

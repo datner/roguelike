@@ -6,6 +6,10 @@ permalink: roguelike/bible
 
 # Bible
 
+**To be rewritten from scratch (owner, 2026-11-15).** The ideas here stand; the document does
+not. It is a ledger of readings and questions, and a bible states what the world is and how it
+feels. Its Voice section is wrong in kind: voice is how the game's text sounds, not who speaks.
+
 What the game is about: the place, the people who come to it, the phases, and the voice all of
 it is told in. `docs/vision.md` says how the game works and `docs/roadmap.md` in what order it is
 built; this says what it means and how it should feel. Read the parts a piece of content, text,
