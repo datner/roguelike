@@ -19,7 +19,9 @@ and the vision disagree on a rule, ask the owner which moves.
 ## The story it comes from
 
 The owner's telling, 2026-11-15. Not a plot and not to be shown in the game; it is the feeling
-every part is checked against. **Settled.**
+every part is checked against: how the game would feel if it were something real, and how it
+would look to an outsider. Draw themes, language, flavour and mood from it. Its events are not
+rules and are not to be matched to mechanics. **Settled.**
 
 > The next diver is by chance, really. Some explorer finds the entrance, goes in, dies. The next
 > month someone else comes; maybe they heard the original guy came here? Who knows. Decades later
@@ -121,9 +123,8 @@ they turn out to be matters); what lies at a bottom and why it differs by phase.
   link between lives: those systems colour and dictate how the world deals with a character.
   People talk according to their perceptions and motives, so what is said of a visitor, and
   what the world then does about it, carries both. **Settled.**
-- **Some do not go back down.** The veteran "saw things he shouldn't have and couldn't continue".
-  The one who stays at the entrance and knows things is the vision's retired mentor.
-  **Proposed.**
+- **Some do not go back down.** The veteran "saw things he shouldn't have, and couldn't continue
+  diving". **Settled** as feeling.
 - **The camp is an accident.** Nobody founds it. A family waits beside the entrance for someone
   who is not coming back, and that is the first house. Others come for reasons as small.
   **Settled** as feeling; the vision's Camp has the rules.
