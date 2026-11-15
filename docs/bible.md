@@ -40,8 +40,10 @@ good it is. **Settled**, in the owner's words where quoted.
 2. **The place does not conform to mundane human understanding.** The dungeons and the phases
    are not for anyone and are not about anyone. "The dungeon doesn't care."
 3. **Nothing is explained; things are only named.** Every name in the game is one people gave to
-   what they saw, and people are often wrong. No narrator, book or screen states what a phase or
-   a dungeon is.
+   what they saw, and people are often wrong. That is a fact about people, wider than any
+   question about the dungeons: they see through their perceptions and speak from their
+   motives, about the place, about each other and about the dead. No narrator, book or screen
+   states what a phase or a dungeon is.
 4. **Familiar first, strange after.** The game opens on what a player already knows (fire, cold,
    caves, a castle, goblins) so that they feel on safe ground. The ground is not what it seemed,
    and the game takes its time showing that.
@@ -115,8 +117,10 @@ they turn out to be matters); what lies at a bottom and why it differs by phase.
   Time is what happens to the place between visitors. **Settled.**
 - **What links one visitor to the next is hearsay, and sometimes blood.** "Maybe they heard the
   original guy came here? Who knows." A son following a father is the rare case and the moving
-  one. **Settled.** In rules this is the vision's renown (who hears) and repute (what they hear,
-  rightly or wrongly). **Proposed.**
+  one. In rules the hearsay is the vision's renown and repute at work, and it is more than a
+  link between lives: those systems colour and dictate how the world deals with a character.
+  People talk according to their perceptions and motives, so what is said of a visitor, and
+  what the world then does about it, carries both. **Settled.**
 - **Some do not go back down.** The veteran "saw things he shouldn't have and couldn't continue".
   The one who stays at the entrance and knows things is the vision's retired mentor.
   **Proposed.**
