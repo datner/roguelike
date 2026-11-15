@@ -83,7 +83,7 @@ What each phase is called, what people see in it, and what it may embody:
 | --- | --- | --- | --- |
 | the Stillness | nothing leaning; a plain time | **Open**; the vision gives it an opposite (Chaos, or similar) | **Open** |
 | the Embers | everything smoldering or fiery | consuming (**Proposed**, accepted in direction): fire is the first thing seen consumed | the Pyre (**Settled** as an example; its theme **Open**) |
-| the Rime | cold, frost, ice | holding (**Proposed**): nothing rots, the dead keep, what is set stays set | **Open** |
+| the Rime | cold, frost, ice | holding, keeping, preserving (**Proposed**, accepted in direction): nothing rots, the dead keep, what is set stays set. It opposes consuming, and shows as cold the way consuming shows as fire | **Open** |
 | the Tempest | storm, lightning | **Open** | **Open** |
 | the Mire | mud, wet, rot | **Open** | **Open** |
 
@@ -172,9 +172,10 @@ Checks for a new phase, dungeon, creature, find or line of text:
 Gathered from above, with the ones that block work first.
 
 - What the Stillness embodies, and how that comes to be understood.
-- What the Tempest and the Mire embody; whether the Rime is holding.
-- What the Pyre is to the Embers (awakened, rare, primordial, or deeper floors), and what
-  understanding a phase asks of a line of visitors.
+- What the Tempest and the Mire embody.
+- What the Pyre is to the Embers (awakened, rare, primordial, or deeper floors).
+- What understanding a phase means and what it asks of a line of visitors. The owner is not
+  sure it is tied directly to completing a dive.
 - When the first crack in the familiar is shown: the roadmap holds strange phases until late,
   which may be too long for a game whose interest is that they exist.
 - What the dungeons are, and what the goblins are to them.
