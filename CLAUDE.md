@@ -101,6 +101,11 @@ The global session rules apply; here the plans in `docs/plans/` carry state.
   legacy). Read its outline (`scripts/doc.sh docs/vision.md`) and the parts a new
   system touches before designing it; `docs/plans/` hold build plans
   in the format and under the connections rule of `docs/plans/README.md`.
+- `docs/roadmap.md` — the order of everything to 1.0 and after: editions, their
+  plan queues and gates, the feel, automation and release tracks. The next plan
+  to write is the first unwritten one in the current edition
+  (`scripts/doc.sh docs/roadmap.md Next`); `docs/research.md` holds the audit
+  and sources behind it.
 - `docs/decisions/` — short ADRs explaining _why_ things are the way they are.
   Read the relevant one before changing an invariant below.
 
