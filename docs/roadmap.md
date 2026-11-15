@@ -92,23 +92,14 @@ agents; this is the only instrument that can, before playtesters exist.
 ### The world: it is somewhere
 
 A setting does three jobs: it names things, it says what belongs and what does not, and it gives
-the look and the sound their brief. The recommendation, grown from what is already in `data/`
-(a decision of taste, so see Decisions):
+the look and the sound their brief. It lives in [[bible]], which the owner is still correcting:
+a place that does not care, visitors who come by chance, phases nobody can explain, and a
+chronicle's voice. The Long Year proposed here earlier is withdrawn; it made the phases weather
+and the visitors a family, and both were wrong.
 
-> **The Long Year.** The world's seasons outlast lives. The Embers, the Rime, the Tempest, the
-> Mire: each lasts generations, and nobody living remembers the one before. Between them the
-> world holds its breath, and that is the Stillness. Your family keeps a fire at the mouth of
-> two old places, and what your line knows about a season it learned by burying someone in it.
-
-Why this one: it is already half built. Phases become seasons, which explains why a phase is
-fixed for a dive and why the next life finds a changed world "after an unknown amount of time".
-Ruins and memoirs become a family's almanac of weathers survived. "More phases are revealed as
-time goes on" becomes the long year turning further than anyone has records for. And it sets a
-tone nothing near it has: not grimdark, not gonzo; a hearth, a hard season, and deep time.
-
-What it asks for, in the `setting` plan: a page of the world in the owner's words; a rule for
-names (people, places, the dead); the generic made particular (who the goblins are to your
-family, what the castle was, why anyone goes down); and a pass over every word a player reads.
+What the `setting` plan does: settles the bible's open questions that block 0.0 (names, what the
+first floor's creatures are to the place, the voice), then passes over every word a player reads
+on that floor.
 
 ### The look: glyphs, made beautiful
 
@@ -163,7 +154,7 @@ everything after it is widening something known to be good, and so there is a th
 
 **Plans**, in order:
 
-1. `setting` — the world on a page, the naming rule, and the words of this one floor rewritten.
+1. `setting` — the bible's blocking questions settled, and the words of this one floor rewritten.
    Not code; the owner's, with drafts to react to.
 2. `turn-feel` — the bench's action-variety measure and its baseline; then weapon shapes for the
    bump, and openings made and spent, over the weapons and techniques that exist.
@@ -531,7 +522,7 @@ The owner's calls. Each has a recommendation, taken as the plan until changed.
 
 | Decision | Recommended | By |
 | --- | --- | --- |
-| The setting | the Long Year (The three bars, The world); the alternatives weighed were a gothic house whose castle is your family's, and a strange far future, both crowded by better-known games | now, before `setting` |
+| The setting | `docs/bible.md`, under correction with the owner; its Proposed lines are the open calls | now, before `setting` |
 | The look | glyphs with an art direction: season palettes, light, motion, weather; no tileset needed | now, before `look` |
 | The engine | move `gui`'s map and effects to `bevy_egui` at the start of `look`; the look hits ADR 0020's triggers 3, 5 and 7 | `look` |
 | A name | pick before the first devlog post; nothing public can start without it; the setting should give it | 0.0 |
@@ -548,7 +539,7 @@ The owner's calls. Each has a recommendation, taken as the plan until changed.
 
 The first three jobs.
 
-1. `setting`: the owner says yes, no or something else to the Long Year, then the page is written.
+1. `setting`: the owner's corrections to [[bible]] until its blocking questions are closed.
 2. `turn-feel`, starting with the bench's action-variety baseline, so the complaint has a number.
 3. `look`, as a document with mock shots, before any drawing code.
 
@@ -556,6 +547,7 @@ CI (Automation, step 1) is agent work that runs beside these and waits on none o
 
 ## Relations
 - builds_on [[vision]]
+- builds_on [[bible]]
 - builds_on [[research]]
 - relates_to [[Plans]]
 - relates_to [[Decisions]]

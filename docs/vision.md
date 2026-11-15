@@ -8,7 +8,9 @@ type: note
 
 Where the game is going. Not a spec: plans in `docs/plans/` build pieces of it, ADRs record what was
 decided while building. When a plan and this document disagree, ask the owner which one moves.
-The order it is built in, and the bar each edition must clear, is `docs/roadmap.md`.
+The order it is built in, and the bar each edition must clear, is `docs/roadmap.md`. What it is
+about (the place, those who come, what phases mean, the voice) is `docs/bible.md`; this document
+holds the rules.
 
 It has no fixed shape, only a habit: each section opens with a line saying what it holds, since
 `scripts/doc.sh docs/vision.md` shows that line beside the heading and readers choose parts from it.
@@ -233,16 +235,15 @@ back. A system that only adds content beside the rest is not finished. Every pla
   lasts, you included: an element that is stronger, a rule of the world it bends. It also has natives
   made for it and finds only it has. A phase is a choice that cuts both ways, never simply better: a
   pyromancer in the Embers burns hotter and meets things that burn back.
-- **Elements are the first layer, not the definition.** Only the first phases map onto elements (fire,
-  cold, …), which makes them look simple. Later phases are stranger and lean the world in other ways:
-  Lush, Forgotten, Shining, Regretful, Hungry. A phase is a set of leans on any system (growth, memory,
-  light, regret, appetite); an element is just one kind of lean.
+- **A phase is a set of leans on any system** (growth, memory, light, regret, appetite); an element is
+  just one kind of lean, and only the first phases have one. What phases mean, why the first look
+  simple and what they turn out to be is `docs/bible.md`, The phases.
 - **Phases have opposites**, arranged on a wheel. Styles, discoveries and skills read the phase: a style
   may thrive in one phase, a discovery may need stakes in one, and time spent in a phase attunes you to
   it.
-- **Five to start; more are revealed as time goes on.** The **Stillness** looks like the neutral
-  baseline, where nothing leans and the game loop is learned. Later it is revealed to be a phase of its
-  own, with an opposite (Chaos, or similar), so it is unique and only seems simple at first.
+- **Five to start; more are revealed as time goes on**, some as the understood form of an earlier one
+  (the Embers, understood, shows the Pyre). The **Stillness** has no lean, so the game loop is learned
+  in it.
 - **How a phase is chosen is not settled.** Today you wait for any phase at camp. That will change in a
   big way, so the choosing lives behind one seam and nothing else assumes how it works.
 
@@ -555,7 +556,6 @@ map full screen and panels as overlays. The Android SDK and NDK would come from 
 
 - How much a legacy is worth: the lesson cap, how much survives a long gap.
 - How a phase is chosen or reached (waiting, a cycle, a ritual, a roll, something earned).
-- What the Stillness really is, and how it is revealed.
 - Which revelations persist across the lineage, and how fully.
 - Whether settlers can leave or turn against you when camp opinion sours.
 - Which deeds carry moral weight first (killing the unthreatening, breaking a truce, robbing a grave).
@@ -563,6 +563,7 @@ map full screen and panels as overlays. The Android SDK and NDK would come from 
 
 ## Relations
 - relates_to [[roadmap]]
+- relates_to [[bible]]
 - relates_to [[Plans]]
 - relates_to [[Decisions]]
 - relates_to [[fights]]

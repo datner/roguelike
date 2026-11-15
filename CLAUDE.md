@@ -101,6 +101,10 @@ The global session rules apply; here the plans in `docs/plans/` carry state.
   legacy). Read its outline (`scripts/doc.sh docs/vision.md`) and the parts a new
   system touches before designing it; `docs/plans/` hold build plans
   in the format and under the connections rule of `docs/plans/README.md`.
+- `docs/bible.md` — what the game is about: the place, those who come, what
+  phases mean, the voice. Read the parts any content, player-facing text, look
+  or sound touches (`scripts/doc.sh docs/bible.md`); its `Proposed` lines are
+  not yet the owner's, so build nothing costly on them.
 - `docs/roadmap.md` — the order of everything to 1.0 and after: editions, their
   plan queues and gates, the feel, automation and release tracks. The next plan
   to write is the first unwritten one in the current edition
