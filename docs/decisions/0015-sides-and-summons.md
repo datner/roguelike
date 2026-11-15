@@ -54,7 +54,7 @@ one viewer: the player's field of view, reused by every hostile (ADR 0007).
   existing seeded result changes.
 - Revisit perception when lighting, differing sight radii or fights out of
   view matter: each breaks the shared-view assumption.
-- Planned (`docs/vision.md`, "Factions"): faction relations replace the two
+- Planned (`docs/gdd.md`, "Factions"): faction relations replace the two
   sides behind `side::enemies`, and a situation's engaged participants
   perceive each other out of the player's view, the one planned exception to
   the shared view.
@@ -64,4 +64,4 @@ one viewer: the player's field of view, reused by every hostile (ADR 0007).
 - relates_to [[0007-fov-and-ai-sight]]
 - relates_to [[0006-time-model]]
 - relates_to [[0005-rng-streams]]
-- relates_to [[vision]]
+- relates_to [[gdd]]

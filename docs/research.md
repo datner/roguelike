@@ -31,7 +31,7 @@ Counts taken from `data/` and the code on 2026-11-15, after 7 weeks and 28 finis
 | Camp | one 30×8 room | a workbench, two entrances, three ruin slots; nobody lives there |
 | Endings | none | `Ending` is `Died` or `Abandoned` |
 
-Absent from the vision's list: endings, retiring, mentors, heirs, judgement, settlers, places,
+Absent from the GDD's list: endings, retiring, mentors, heirs, judgement, settlers, places,
 factions (`side.rs` is the two-sides stand-in), situations, talking, recall, darkness, cooking,
 scribing, alchemy, tinkering, the maker's mark, strange phases.
 
@@ -272,7 +272,7 @@ What the plans of 0.1 and 0.2 should read before they are written.
 - **Sound replaces log lines and reports what is out of sight.** Cogmind has 80–100 interface
   sounds and 400+ for combat; instant animation makes event sound chaotic, which is why many
   roguelikes are silent. For this game: one sound per kind of event, heard through walls where the
-  vision already says "You hear fighting to the east".
+  GDD already says "You hear fighting to the east".
   — https://www.gridsagegames.com/blog/2014/04/sound-roguelikes
 - **Animation length follows importance, with a ceiling.** Cogmind gives a weak shot 100–200 ms
   and an explosion up to 1.5 s, and caps a batch at a second however many things move.
@@ -349,4 +349,4 @@ answered by the project's own devlog numbers sooner than by a search.
 
 ## Relations
 - relates_to [[roadmap]]
-- relates_to [[vision]]
+- relates_to [[gdd]]

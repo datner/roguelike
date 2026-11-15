@@ -38,8 +38,8 @@ lacks() {
     '**Reads**'*) section=reads ;;
     '**Read by**'*) section=read_by ;;
     '- '*)
-      # A vision-only connection is a direction, not a connection yet.
-      [[ $line == *'*(vision)*'* ]] && continue
+      # A GDD-only connection is a direction, not a connection yet.
+      [[ $line == *'*(gdd)*'* ]] && continue
       sys=${line#- }
       sys=${sys%%:*}
       sys=${sys//\*/}

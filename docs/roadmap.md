@@ -7,13 +7,13 @@ permalink: roguelike/roadmap
 # Roadmap
 
 The order of everything from 2026-11-15 to a stable edition (1.0) and after: what is built when,
-what proves it, and when the game meets people. [[vision]] says what the game is; this says in what
+what proves it, and when the game meets people. [[gdd]] says what the game is; this says in what
 order and to what bar. The evidence behind it is in [[research]]. Each section opens with what it
 holds, so `scripts/doc.sh docs/roadmap.md` is the way in.
 
 How to use it: the current edition's **Plans** list is the queue. A job takes the next plan on it,
 designs it, and builds its slices. An edition ends at its **Gate**, not at a date. When a plan and
-this document disagree, the owner says which one moves, as with the vision.
+this document disagree, the owner says which one moves, as with the GDD.
 
 ## The bet
 
@@ -30,13 +30,13 @@ what exists is the tactical base under it.
 
 So the strategy has three rules.
 
-1. **Inside out.** The vision's three loops close in order: the dive, then the life, then the
+1. **Inside out.** The GDD's three loops close in order: the dive, then the life, then the
    lineage. "Everything else stands on dives being fun in themselves": no lineage system is built
    on a dive that is dull.
 2. **Every edition closes a loop and is given to players.** An edition is a thing someone outside
    can play and answer one question about, never a pile of systems.
 3. **Width follows depth.** One dungeon made excellent before a third is added. A new kind of
-   thing still earns its place by the vision's tests (a creature asks a question, a system reaches
+   thing still earns its place by the GDD's tests (a creature asks a question, a system reaches
    into the others); the content floors below only say how many must pass them.
 
 ## Where it stands
@@ -65,7 +65,7 @@ against these, and an edition's gate includes them.
 
 ### The turn: a minute has decisions in it
 
-The rules for a good fight are in the vision (a creature asks a question, telegraphs, terrain,
+The rules for a good fight are in the GDD (a creature asks a question, telegraphs, terrain,
 retreat) and thirteen techniques exist, yet the bench's winning line is to walk and bump. The
 substance is there and nothing makes a player reach for it. Four changes, in order:
 
@@ -195,7 +195,7 @@ its sound and its name in the setting, or it does not arrive.
    Every find shows what it does; nothing is identified by use. Knowing is lore's job, which
    already carries across a lineage.
 3. `dungeon-identity` — the Caves and the Castle stop sharing a roster. The Castle gets the
-   restless dead and its own terrain (darkness as a trade, the vision's last unbuilt fight piece;
+   restless dead and its own terrain (darkness as a trade, the GDD's last unbuilt fight piece;
    portcullises, arrow slits); the Caves keep goblins and gain beasts. Six to eight new creatures,
    each with its question and its bench scenario.
 4. `vaults` — handmade set pieces placed by the generators: a safety-or-greed room, a guarded
@@ -234,7 +234,7 @@ last one changed.
 **Plans**:
 
 1. `endings` — the first ending, and the language of conditions endings are written in (the
-   vision's "one language of conditions", built here because endings need it first and
+   GDD's "one language of conditions", built here because endings need it first and
    judgement, settlers and talking reuse it). Recommended first ending: bring home what lies at
    any dungeon's bottom. Simple, reachable within three lives, and it makes `bottoms` matter.
 2. `retiring` — retire at an ending; the retired character is a **mentor** at camp who teaches
@@ -248,7 +248,7 @@ last one changed.
 7. `advanced-styles` — the prestige layer: two advanced styles reachable mid-life, and styles
    inventing at milestones. Six more styles so each origin has two directions.
 8. `life-bot` — the bench plays whole lives (dive, bank or push on, die or retire) so the
-   vision's life targets stop being design-review only.
+   GDD's life targets stop being design-review only.
 9. `saves-that-last` — save and lineage files migrate between versions, with a fixture save from
    every edition in the tests. From here on a player's lineage is never thrown away. A
    hand-written chain of versions, each converting to the next; the promise is the lineage file
@@ -280,7 +280,7 @@ tools and traps become craftable).
 
 **Gate**
 
-- Bench: the vision's "not every fight is mandatory" is measured: a build that talks or goes
+- Bench: the GDD's "not every fight is mandatory" is measured: a build that talks or goes
   round finishes a floor with more rest budget and less loot than one that fights.
 - In playtests, at least half of the stories people tell afterwards involve someone other than
   themselves ("the goblins were losing so they let me pass").
@@ -318,14 +318,14 @@ Four more rules, one per way the precedents failed ([[research]], Lineage preced
 - A playtester's third life meets something their first life caused, and they say so unprompted.
 - Dying on purpose is never the best line in the bench, and a tenth life is not plainly easier
   than a first.
-- Every system in the vision's legibility table has its place on screen and its shot.
+- Every system in the GDD's legibility table has its place on screen and its shot.
 - The three loops close. This is the Early Access edition.
 
 ### 0.5 — The turning world
 
 The game can be finished.
 
-**Plans**: `phase-turning` (how a phase is reached, the vision's largest open question, behind
+**Plans**: `phase-turning` (how a phase is reached, the GDD's largest open question, behind
 its seam), `strange-phases` (three that lean something other than an element: say Lush,
 Forgotten, Hungry), `the-stillness` (what it is, and its opposite), `world-endings` and the true
 ending, `fourth-dungeon`, `conducts` (challenge rules chosen at the start, and a daily seed:
@@ -346,14 +346,14 @@ No new systems. Stable is a promise, and each line of it is checkable.
 - **Complete**: the three loops close; every dungeon has a bottom per phase; at least one
   character ending per dungeon, two world endings, one true ending.
 - **Fair**: the bench shows no dominated build, every origin reaches a first ending, and every
-  pacing target in the vision is on target or its row has been deliberately moved.
+  pacing target in the GDD is on target or its row has been deliberately moved.
 - **Legible**: every system has its place and its shot; a first life needs no wiki.
 - **Durable**: saves and lineages from every 0.x and 1.x edition load. A replay recorded on 1.0
   plays back identically on every 1.0.x.
 - **Solid**: a week of soak (below) without a crash or a determinism break; the crash-free rate in
   Early Access above 99.5% of sessions.
 - **Open to change**: the mod folder and its documented format; options, rebinding, a controller.
-- **Content floors** (first draft, like the vision's pacing targets; a moved floor is a decision):
+- **Content floors** (first draft, like the GDD's pacing targets; a moved floor is a decision):
 
   | Thing | Now | 0.1 | 1.0 |
   | --- | --- | --- | --- |
@@ -496,14 +496,14 @@ What keeps the project going past the first year.
 
 How the game grows once the promise is made.
 
-- **1.x: a phase revealed per release.** The vision already says of phases that "more are revealed
+- **1.x: a phase revealed per release.** The GDD already says of phases that "more are revealed
   as time goes on". Make that the release model: each free update reveals one phase, with its
   natives, finds, bottoms and what it leans, announced in the world's own terms. Three or four a
   year. It is the game's own fiction as a content calendar, and each one is a reason to return.
 - **Expansions, paid**: a dungeon with its factions and a creed, sized like 0.3's `third-dungeon`.
   Only if 1.0 sold enough to say people want one. Each ships with a free update to the base
   game, as Qud's does, and is built in the mod format, as Tales of Maj'Eyal's are.
-- **Platforms**: Steam Deck Verified, then Android through the seam the vision describes, as its
+- **Platforms**: Steam Deck Verified, then Android through the seam the GDD describes, as its
   own edition (2.0) because touch changes `front`'s flows and eframe's Android text input is
   poor today. A web build as a demo if eframe's web target holds up; try it at 0.3.
 - **Languages**: Simplified Chinese first (a quarter or more of Steam's users), at about $0.10–0.15
@@ -533,7 +533,7 @@ The owner's calls. Each has a recommendation, taken as the plan until changed.
 | The first ending | bring home what lies at a dungeon's bottom | `endings` |
 | Deeds with moral weight first | breaking a truce, killing the unthreatening, robbing a grave | `deeds` |
 | How a phase is reached | open; designed in `phase-turning`, nothing earlier assumes it | 0.5 |
-| Easier modes (Qud offers one without permadeath) | no: the origin is the difficulty choice, per the vision | — |
+| Easier modes (Qud offers one without permadeath) | no: the origin is the difficulty choice, per the GDD | — |
 
 ## Next
 
@@ -546,7 +546,7 @@ The first three jobs.
 CI (Automation, step 1) is agent work that runs beside these and waits on none of them.
 
 ## Relations
-- builds_on [[vision]]
+- builds_on [[gdd]]
 - builds_on [[bible]]
 - builds_on [[research]]
 - relates_to [[Plans]]

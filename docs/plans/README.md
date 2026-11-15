@@ -7,7 +7,7 @@ type: note
 # Plans
 
 Build plans, one per file, each a handoff: goal, decisions, slices marked done as they land, out of
-scope. A game system earns its place by reaching into the others and being read back (`docs/vision.md`,
+scope. A game system earns its place by reaching into the others and being read back (`docs/gdd.md`,
 "Interconnection"); this page holds the rule that makes every plan say how.
 
 ## Reading them
@@ -67,7 +67,7 @@ Done when: the tests above pass, `scripts/check.sh` is green, the slice is marke
 `## Relations` is what `bm_context` walks (both ways), one `- <relation> [[title]]` a line:
 `part_of [[Plans]]`; `builds_on` each doc, plan and ADR in `Read first:`; `relates_to` each other plan
 or ADR the plan names. A target is a note's `title` (a plan's is its file name, an ADR's its file name
-without `.md`, the vision's `vision`); `scripts/links.sh`, run by `scripts/check.sh`, rejects a link
+without `.md`, the GDD's `gdd`); `scripts/links.sh`, run by `scripts/check.sh`, rejects a link
 to a note that doesn't exist. `## Connections` names systems, not notes, and stays as it is.
 `scripts/plans.sh --lint`, run by `scripts/check.sh`, checks the title, `Summary:`, `## Goal`,
 `## Slices` and every slice heading.
@@ -86,7 +86,7 @@ style XP in a phase, read in `style.rs`'s training" is. A connection that only s
 a panel) does not count.
 
 Each list names **at least two systems**. A connection planned but not built is marked
-*(planned: <plan or slice>)* and counts; one only in the vision is marked *(vision)* and does not.
+*(planned: <plan or slice>)* and counts; one only in the GDD is marked *(gdd)* and does not.
 
 Plans for tools and frontends build no game system and carry `Exempt: <reason>` instead. So does a
 plan that extends another system's plan (`Exempt: extends dives; …`): its mechanisms are listed in

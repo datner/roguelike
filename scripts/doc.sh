@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Reads a long markdown document a part at a time (docs/vision.md, a plan), so a session learns
+# Reads a long markdown document a part at a time (docs/gdd.md, a plan), so a session learns
 # what it holds from its outline and reads only the parts it needs. Assumes no format beyond
 # headings: a part is a heading and everything under it.
 # Usage:

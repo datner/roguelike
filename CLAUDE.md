@@ -57,10 +57,10 @@ Read, Edit); these are the rest.
   one-line index.
 - Plans: `scripts/plans.sh` (every plan, status, open slices), `plans.sh NAME`
   (outline), `plans.sh NAME PART...` (a section or slice), never the whole file.
-- Other long docs (`docs/vision.md`, a long ADR or CLAUDE.md): `scripts/doc.sh
+- Other long docs (`docs/gdd.md`, a long ADR or CLAUDE.md): `scripts/doc.sh
   FILE` outlines it (headings, sizes, opening words), `doc.sh FILE PART...`
   prints the parts a task touches by words of their heading.
-- "Where do the docs say anything about X" (across vision, plans, ADRs,
+- "Where do the docs say anything about X" (across the GDD, plans, ADRs,
   memory): `bm_search` in the knowledge base below, then read the hit's part.
 
 ## Knowledge base
@@ -97,14 +97,13 @@ The global session rules apply; here the plans in `docs/plans/` carry state.
 - `gui/` — binary: eframe/egui windowed frontend. See `gui/CLAUDE.md`.
 - `bench/` — binary: the balance bench, a tool (not the game); builds and scenarios as RON.
 - `data/` — RON content (`data/entities/<PascalName>.ron` blueprints).
-- `docs/vision.md` — where the game is going (pillars, character systems, camp,
-  legacy). Read its outline (`scripts/doc.sh docs/vision.md`) and the parts a new
-  system touches before designing it; `docs/plans/` hold build plans
-  in the format and under the connections rule of `docs/plans/README.md`.
-- `docs/gdd.md` — how the game works, by system, drawn from the vision: tests
-  for what earns a place, each system's rules, how the systems feed each
-  other. A draft: the vision holds where they disagree, and its `[Claude]`
-  lines are not yet the owner's, so build nothing costly on them.
+- `docs/gdd.md` — the game design document: how the game works, by system
+  (pillars, tests for what earns a place, each system's rules, how the systems
+  feed each other). It replaced the vision. Read its outline (`scripts/doc.sh
+  docs/gdd.md`) and the parts a new system touches before designing it; its
+  `[Claude]` lines are not yet the owner's, so build nothing costly on them.
+  `docs/plans/` hold build plans in the format and under the connections rule
+  of `docs/plans/README.md`.
 - `docs/bible.md` — what the world is and how it feels: themes, tone, how the
   game's text sounds, the place, the phases, the people, history. Read the
   parts any content, player-facing text, look or sound touches

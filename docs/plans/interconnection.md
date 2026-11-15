@@ -10,7 +10,7 @@ open_slices: 0
 
 Summary: The rule that every system plan names what it reads and what reads it, and the check enforcing it.
 
-Read first: `docs/vision.md` ("Interconnection" first, then the whole of it), every plan in
+Read first: `docs/gdd.md` ("Interconnection" first, then the whole of it), every plan in
 `docs/plans/`, and `docs/decisions/README.md`.
 
 ## Goal
@@ -32,7 +32,7 @@ honest.
   - **Reads**: systems this one takes as input, each with its mechanism;
   - **Read by**: systems that take this one as input, each with its mechanism.
   Each list has **at least two other systems**. A connection planned but not built is marked
-  *(planned: <plan or slice>)*; one only in the vision is marked *(vision)* and does not count toward
+  *(planned: <plan or slice>)*; one only in the vision is marked *(gdd)* and does not count toward
   the two.
 - **The systems** a connection may name (one word each, so the check can read them): skills, styles,
   discovery, techniques, spells, combat, lore, training, origins, phases, dives (camp, dungeons and
@@ -45,7 +45,7 @@ honest.
   plan (below), never a silent edit to a finished one.
 - **Enforced by `scripts/check.sh`**: every `docs/plans/*.md` other than the README has either a
   `## Connections` section whose **Reads** and **Read by** lists each name at least two systems from the
-  README's list (counting only entries not marked *(vision)*), or an `Exempt:` line. Quiet on success,
+  README's list (counting only entries not marked *(gdd)*), or an `Exempt:` line. Quiet on success,
   names the plan and what it lacks on failure, like the other steps.
 - **The map**: `docs/plans/README.md` holds the systems list, the rule above, the plan template's
   `## Connections` stub, and one line per plan (status and the systems it connects). The vision's
@@ -67,7 +67,7 @@ Each slice ends with `scripts/check.sh` green and a commit, and is marked done h
   the check reports as a warning, not a failure, for the rest; slice 4 turns warnings into failures.
 - `CLAUDE.md` and the vision's "Interconnection" section point at the README.
 - Tests: the check passes on a fixture plan with two and two, fails on one with one, accepts `Exempt:`,
-  and ignores *(vision)* entries (a small shell test beside the other script tests, or a fixture run
+  and ignores *(gdd)* entries (a small shell test beside the other script tests, or a fixture run
   in `check.sh` itself).
 
 ### 2. Unbuilt plans: legacy and phases — done
@@ -106,9 +106,9 @@ Each slice ends with `scripts/check.sh` green and a commit, and is marked done h
     (the Tempest's ranged falloff, planned) and crafting (fletching makes the arrows it spends; this
     also answers the open question of breaking arrows).
   - **dives** reads phases, dungeons, camp; read by legacy (planned), phases, lore (sightings per
-    floor). Candidates: situations (vision), and the cost of returning (vision open question).
+    floor). Candidates: situations (gdd), and the cost of returning (vision open question).
   - **origins** reads skills, styles, techniques; read by legacy (planned), balance (exempt). **Read
-    by** is short: candidates are factions (born into; vision), heirs (vision), and lore (an origin's
+    by** is short: candidates are factions (born into; vision), heirs (gdd), and lore (an origin's
     knowledge: a goblin-born origin starts with goblin lore). One must be built to pass.
 - Each missing connection becomes a slice of **`docs/plans/connections.md`**, one slice per connection,
   each small: the mechanism, its one reader, tests. Ordered by how many systems it touches.
@@ -129,7 +129,7 @@ Exempt: docs and a check; builds no game system.
 
 ## Relations
 - part_of [[Plans]]
-- builds_on [[vision]]
+- builds_on [[gdd]]
 - relates_to [[gui]]
 - relates_to [[agent-tooling]]
 - relates_to [[balance]]

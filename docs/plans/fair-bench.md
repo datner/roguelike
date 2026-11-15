@@ -9,7 +9,7 @@ open_slices: 0
 
 Summary: Dolls that hit back, shoot and back off, damage taken beside damage dealt, level-10 builds of more archetypes, a dominated-build flag, and a careful floor bot that fights at chokepoints, so the bench report shows which builds are worse at everything and what a group fight costs a player who answers it.
 Read first: `docs/plans/balance.md`, `docs/plans/floor-bot.md`, `docs/plans/encounters.md` (Bench, as
-built), `docs/vision.md` (Fights: "Checked by the bench"), `game/src/balance.rs`,
+built), `docs/gdd.md` (Fights: "Checked by the bench"), `game/src/balance.rs`,
 `game/src/balance/floors.rs`, `bench/src/lib.rs`.
 
 ## Goal
@@ -175,6 +175,6 @@ Exempt: tooling; the bench measures game systems and builds none.
 - builds_on [[balance]]
 - builds_on [[floor-bot]]
 - builds_on [[encounters]]
-- builds_on [[vision]]
+- builds_on [[gdd]]
 - relates_to [[bench-cli]]
 - relates_to [[fights]]

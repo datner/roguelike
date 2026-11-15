@@ -10,13 +10,13 @@ open_slices: 0
 
 Summary: Progression by use: skills, discovery, proficiencies, styles, lessons and lore.
 
-Read first: `CLAUDE.md`, `game/CLAUDE.md`, `docs/vision.md` (the why: pillars, how the
+Read first: `CLAUDE.md`, `game/CLAUDE.md`, `docs/gdd.md` (the why: pillars, how the
 character systems link), `docs/decisions/0004-data-driven-blueprints.md`, `0011-stats-and-weapons.md` and
 `0013-ranged-attacks.md`.
 
 ## Goal
 
-Build the character progression of `docs/vision.md` up to styles: skills that grow by use, discovery
+Build the character progression of `docs/gdd.md` up to styles: skills that grow by use, discovery
 from skill combinations, proficiencies, and the first style. Techniques, life skills, the camp, phases,
 origins and legacy are separate plans; this one stops where they start.
 
@@ -65,7 +65,7 @@ origins and legacy are separate plans; this one stops where they start.
 4. **Storage: XP only, levels derived.** `Skills(Vec<(SkillId, u32)>)` on the creature, sorted by id.
    `skill::level(xp)` is pure, so the curve can change without a save migration. Missing = level 0.
 5. **Gain by use** through `Command::Train { actor, skills, subject, xp }`. Every skill in the set gets
-   the XP. A use counts only if it passes its domain's test (`docs/vision.md`): combat and magic use
+   the XP. A use counts only if it passes its domain's test (`docs/gdd.md`): combat and magic use
    *stakes* — it was aimed at a creature of an enemy side (`side::enemies`). A miss teaches too, but
    less; an unlikely hit teaches more (slice 1b).
 6. **Repetition decays.** `Familiarity(Vec<(SkillId, BlueprintId, u32)>)` counts uses per skill and
@@ -290,7 +290,7 @@ listing what changed, what was left out, and follow-ups.
 
 ## Relations
 - part_of [[Plans]]
-- builds_on [[vision]]
+- builds_on [[gdd]]
 - builds_on [[0004-data-driven-blueprints]]
 - builds_on [[0011-stats-and-weapons]]
 - builds_on [[0013-ranged-attacks]]

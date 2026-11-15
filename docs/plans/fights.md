@@ -10,7 +10,7 @@ open_slices: 0
 
 Summary: Fights where the obvious bump is sometimes wrong and you see why: numbers, morale, doors, chasms, grass, sprinting, telegraphs, archers, swarms.
 
-Read first: `docs/vision.md` (Fights, Legibility), ADR 0002 (commands), ADR 0005
+Read first: `docs/gdd.md` (Fights, Legibility), ADR 0002 (commands), ADR 0005
 (randomness), ADR 0006 (time), ADR 0007 (FOV), ADR 0015 (sides), ADR 0024 (techniques) and
 `game/CLAUDE.md`.
 
@@ -71,7 +71,7 @@ Each slice ends with `scripts/check.sh` green and a commit, and is marked done h
 ### 1. Outnumbered — done
 - `combat::odds`: the rule; `combat::outnumbered(state, defender) -> u32` (pub view through
   `view.rs`); the status line shows "Outnumbered: 2" when the player is.
-- `docs/vision.md` wording.
+- `docs/gdd.md` wording.
 - Tests: two goblins beside the player raise each one's hit chance by the step; one does not; the
   preview agrees with the odds; the status line.
 - As built: `game::outnumbered` (view) and "  Outnumbered: 2" after the rest budget on the status line.
@@ -191,7 +191,7 @@ Each slice ends with `scripts/check.sh` green and a commit, and is marked done h
 ### 11. The bench and the vision — done
 - `bench/dives.ron` keeps its dives; the report now dies to brutes, slingers and rats as well; the
   as-built note records what the floors look like with all of it.
-- `docs/vision.md` Fights: mark what exists and what is still to come.
+- `docs/gdd.md` Fights: mark what exists and what is still to come.
 - As built, what the bench shows with all of it: the goblin archer is now the commonest killer, and
   the level-10 builds that reached floor 6 in 15–20 runs of 20 now reach it in none (archers in the
   caves); the brute kills starting characters in the castle and the Embers; the hedge mage still
@@ -241,7 +241,7 @@ The owner's tuning after the bench reading above (the archer at equal speed was 
 
 ## Relations
 - part_of [[Plans]]
-- builds_on [[vision]]
+- builds_on [[gdd]]
 - builds_on [[0002-command-queue]]
 - builds_on [[0005-rng-streams]]
 - builds_on [[0006-time-model]]

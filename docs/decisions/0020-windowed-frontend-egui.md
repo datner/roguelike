@@ -80,6 +80,6 @@ costs the map renderer and the effects layer; panels carry over through
 
 ## Relations
 - part_of [[Decisions]]
-- relates_to [[vision]]
+- relates_to [[gdd]]
 - relates_to [[0001-workspace-and-rendering-seam]]
 - relates_to [[gui]]

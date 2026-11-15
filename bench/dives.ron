@@ -4,7 +4,7 @@
     seeds: 20,
     sets: [
         // Each origin as it starts, bumping, shooting or casting with what it
-        // has: the naive player of the vision's Fights.
+        // has: the naive player of the GDD's Fights.
         (
             builds: ["pit fighter", "duelist", "hedge mage", "wanderer", "fletcher",
                 "pit fighter (careful)", "duelist (careful)", "wanderer (careful)"],

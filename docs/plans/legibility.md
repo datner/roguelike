@@ -10,7 +10,7 @@ open_slices: 0
 
 Summary: Every "why?" answered on screen: odds with reasons, the log's why, previews, a death that names its chain.
 
-Read first: `docs/vision.md` (pillar 7, Legibility, Interconnection), ADR 0013 (aim
+Read first: `docs/gdd.md` (pillar 7, Legibility, Interconnection), ADR 0013 (aim
 previews), ADR 0017 (skills), `docs/plans/fights.md` and `game/CLAUDE.md`.
 
 ## Goal
@@ -105,7 +105,7 @@ Exempt: shows other systems' numbers and causes; text only, which the rule does 
 
 ## Relations
 - part_of [[Plans]]
-- builds_on [[vision]]
+- builds_on [[gdd]]
 - builds_on [[0013-ranged-attacks]]
 - builds_on [[0017-skills]]
 - builds_on [[fights]]

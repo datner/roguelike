@@ -11,7 +11,7 @@ Date: 2026-10-17
 
 ## Context
 
-Characters have no classes (`docs/vision.md`): they become what they do.
+Characters have no classes (`docs/gdd.md`): they become what they do.
 That needs a measure of how well a creature does each thing, one that
 grows by doing it, overlaps (a knife fighter is also a melee fighter) and
 cannot be ground out by repetition. The build plan is
@@ -163,5 +163,5 @@ cannot be ground out by repetition. The build plan is
 
 ## Relations
 - part_of [[Decisions]]
-- relates_to [[vision]]
+- relates_to [[gdd]]
 - relates_to [[skills]]

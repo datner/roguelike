@@ -6,7 +6,7 @@ permalink: roguelike/memory/readme
 
 # Memory
 
-How the user wants Claude to work on this repo: corrections and confirmed approaches, each with its why. Facts about the game itself belong in the vision, plans and ADRs, not here.
+How the user wants Claude to work on this repo: corrections and confirmed approaches, each with its why. Facts about the game itself belong in the GDD, the bible, plans and ADRs, not here.
 
 How to write one: the `knowledge-base` skill.
 
@@ -22,4 +22,4 @@ How to write one: the `knowledge-base` skill.
 - [[GUI terminal look]] — terminal-looking chrome; light, sprites, effects welcome
 - [[Suggest bevy_egui move]] — check gui tasks against ADR 0020's triggers
 - [[Ponytail mode off]] — don't re-enable; offer the audit after big features
-- [[Design talk with the owner]] — search the vision before asking; its words are terms; a story is feeling, not rules
+- [[Design talk with the owner]] — search the GDD and bible before asking; its words are terms; a story is feeling, not rules

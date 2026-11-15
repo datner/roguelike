@@ -147,7 +147,7 @@ pub struct Encounter {
     /// How many more on each floor below that.
     #[serde(default)]
     pub per_floor: usize,
-    /// The first floor they live on (the vision's "deeper is newer"): a new
+    /// The first floor they live on (the GDD's "deeper is newer"): a new
     /// kind of creature is new to fight, and novelty is what trains.
     #[serde(default = "first_floor")]
     pub from: u32,

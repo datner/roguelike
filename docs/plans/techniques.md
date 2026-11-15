@@ -10,7 +10,7 @@ open_slices: 0
 
 Summary: Special actions with body and blade (lunge, cleave, shove, sword forms) costing a turn, a recharge and stamina.
 
-Read first: `docs/vision.md` ("The character", especially Styles and "Techniques and
+Read first: `docs/gdd.md` ("The character", especially Styles and "Techniques and
 abilities"), ADR 0014 (spells), ADR 0017 (skills), ADR 0019 (styles) and `game/CLAUDE.md`.
 
 ## Goal
@@ -221,7 +221,7 @@ component: blueprint `ComponentDef`, `SavedComponent` + round-trip test, `SAVE_V
 
 ## Relations
 - part_of [[Plans]]
-- builds_on [[vision]]
+- builds_on [[gdd]]
 - builds_on [[0014-spells-and-disciplines]]
 - builds_on [[0017-skills]]
 - builds_on [[0019-styles]]

@@ -8,4 +8,4 @@
 
 **Read by**
 - styles: one.
-- crafting: only in the vision *(vision)*
+- crafting: only in the GDD *(gdd)*

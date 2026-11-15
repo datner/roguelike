@@ -10,7 +10,7 @@ open_slices: 0
 
 Summary: Each phase leans the whole world: elements, skills, styles and what spawns.
 
-Read first: `docs/vision.md` ("Interconnection", "Phases", "The character"),
+Read first: `docs/gdd.md` ("Interconnection", "Phases", "The character"),
 `docs/plans/dives.md` (where phases began), ADR 0004 (content is data), ADR 0012 (armor and typed
 damage), ADR 0014 (spells), ADR 0016 (elements, proposed), ADR 0017 (skills), ADR 0018 (discovery),
 ADR 0019 (styles) and `game/CLAUDE.md`.
@@ -201,7 +201,7 @@ component: blueprint `ComponentDef`, `SavedComponent` + round-trip test, `SAVE_V
 
 ## Relations
 - part_of [[Plans]]
-- builds_on [[vision]]
+- builds_on [[gdd]]
 - builds_on [[dives]]
 - builds_on [[0004-data-driven-blueprints]]
 - builds_on [[0012-damage-types]]

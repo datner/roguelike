@@ -9,7 +9,7 @@ open_slices: 0
 # Plan: crafting
 
 Summary: Materials with properties come out of the dives, and recipes (rules over properties, plus a few authored ones) turn them into things you could not otherwise have, at camp's workbench or, for the essentials, in the field.
-Read first: `docs/vision.md` (Crafting and life skills, Camp, Interconnection), ADR 0004 (content is data), ADR 0005 (RNG streams), ADR 0008 (saves), ADR 0017 (skills, lessons), ADR 0018 (discovery), `docs/plans/legacy.md` (`Made`, the stash) and `game/CLAUDE.md`.
+Read first: `docs/gdd.md` (Crafting and life skills, Camp, Interconnection), ADR 0004 (content is data), ADR 0005 (RNG streams), ADR 0008 (saves), ADR 0017 (skills, lessons), ADR 0018 (discovery), `docs/plans/legacy.md` (`Made`, the stash) and `game/CLAUDE.md`.
 
 ## Goal
 
@@ -192,7 +192,7 @@ Each slice ends with `scripts/check.sh` green and a commit, and is marked done h
 
 ## Relations
 - part_of [[Plans]]
-- builds_on [[vision]]
+- builds_on [[gdd]]
 - builds_on [[legacy]]
 - builds_on [[0004-data-driven-blueprints]]
 - builds_on [[0005-rng-streams]]

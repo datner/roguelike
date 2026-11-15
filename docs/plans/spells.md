@@ -227,7 +227,7 @@ report listing what changed, what was left out, and follow-ups.
 - ai: `spell::ready_cast` and `spell::check_target` decide a caster's turn (`ai.rs`).
 - techniques: a technique's shape and recharge are the spell's (`spell::cover`, `spell::recharge`).
 - phases: the element lean multiplies a spell's typed damage *(planned: phases.md, slice 1)*.
-- crafting: reagents and scribing scrolls *(vision)*
+- crafting: reagents and scribing scrolls *(gdd)*
 
 ## Relations
 - part_of [[Plans]]
@@ -240,4 +240,4 @@ report listing what changed, what was left out, and follow-ups.
 - relates_to [[0015-sides-and-summons]]
 - relates_to [[0016-terrain-elements-and-runes]]
 - relates_to [[phases]]
-- relates_to [[vision]]
+- relates_to [[gdd]]

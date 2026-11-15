@@ -45,5 +45,5 @@ lean the whole world one way, for everyone, and the character systems to read it
 
 ## Relations
 - part_of [[Decisions]]
-- relates_to [[vision]]
+- relates_to [[gdd]]
 - relates_to [[phases]]

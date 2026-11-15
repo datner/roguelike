@@ -10,7 +10,7 @@ open_slices: 0
 
 Summary: Characters start from an origin (kit, skills, styles, abilities) instead of a class.
 
-Read first: `docs/vision.md` ("The shape of the game", "The character", abilities),
+Read first: `docs/gdd.md` ("The shape of the game", "The character", abilities),
 `docs/plans/dives.md` (where origins were deferred), ADR 0004 (content is data), ADR 0017 (skills),
 ADR 0019 (styles), ADR 0024 (techniques) and `game/CLAUDE.md`.
 
@@ -131,11 +131,11 @@ component: blueprint `ComponentDef`, `SavedComponent` + round-trip test, `SAVE_V
 **Read by**
 - health: each origin's blueprint sets its base health (`health::start`, sturdiness.md).
 - legacy: `Record.origin` *(planned: legacy.md, slice 1)*.
-- factions: born into one *(vision)*
+- factions: born into one *(gdd)*
 
 ## Relations
 - part_of [[Plans]]
-- builds_on [[vision]]
+- builds_on [[gdd]]
 - builds_on [[dives]]
 - builds_on [[0004-data-driven-blueprints]]
 - builds_on [[0017-skills]]

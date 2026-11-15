@@ -1,4 +1,4 @@
-//! Pacing targets (`docs/vision.md`, Pacing; docs/plans/floor-bot.md): the ranges in
+//! Pacing targets (`docs/gdd.md`, Pacing; docs/plans/floor-bot.md): the ranges in
 //! `bench/targets.ron`, the floors a build takes to reach a level, and which measured numbers fall
 //! outside their range. A moved target is a design change, committed with its reason.
 

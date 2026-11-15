@@ -10,7 +10,7 @@ open_slices: 0
 
 Summary: Death ends a character for good and leaves a legacy the next of the lineage starts from.
 
-Read first: `docs/vision.md` ("The shape of the game", "Runs and endings", "Legacy",
+Read first: `docs/gdd.md` ("The shape of the game", "Runs and endings", "Legacy",
 "Camp"), `docs/plans/origins.md` (origins are the head start; legacy reads `Origin`),
 `docs/plans/dives.md` (camp, its follow-ups), ADR 0005 (RNG streams), ADR 0008 (saves), ADR 0017
 (skills, lessons), ADR 0018 (discovery), ADR 0025 (origins) and `game/CLAUDE.md`.
@@ -230,7 +230,7 @@ component: blueprint `ComponentDef` where content sets it, `SavedComponent` + ro
 
 ## Relations
 - part_of [[Plans]]
-- builds_on [[vision]]
+- builds_on [[gdd]]
 - builds_on [[origins]]
 - builds_on [[dives]]
 - builds_on [[0005-rng-streams]]

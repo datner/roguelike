@@ -53,7 +53,7 @@ began.
   styles to invent them (ADR 0016).
 
 - Origins are not balanced against each other: there is no difficulty
-  setting, and choosing an origin is the difficulty choice (vision). The
+  setting, and choosing an origin is the difficulty choice (gdd). The
   bench measures how far apart they start; a gap is not a defect.
 
 ## Consequences
@@ -67,5 +67,5 @@ began.
 
 ## Relations
 - part_of [[Decisions]]
-- relates_to [[vision]]
+- relates_to [[gdd]]
 - relates_to [[0016-terrain-elements-and-runes]]

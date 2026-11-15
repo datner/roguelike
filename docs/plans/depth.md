@@ -10,7 +10,7 @@ open_slices: 0
 
 Summary: Way-landings back to camp every few floors, and a bottom to each dungeon.
 
-Read first: `docs/vision.md` (Runs and endings; Pacing), `docs/plans/dives.md`, ADR 0009
+Read first: `docs/gdd.md` (Runs and endings; Pacing), `docs/plans/dives.md`, ADR 0009
 (zones) and `game/CLAUDE.md` (`dive.rs`, `dungeon.rs`, `zone.rs`).
 
 ## Goal
@@ -80,6 +80,6 @@ Exempt: extends dives; its connections are listed in dives.md.
 
 ## Relations
 - part_of [[Plans]]
-- builds_on [[vision]]
+- builds_on [[gdd]]
 - builds_on [[dives]]
 - builds_on [[0009-zones-and-camera]]

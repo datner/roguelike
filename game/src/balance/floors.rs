@@ -1,6 +1,6 @@
 //! The floor bot (docs/plans/floor-bot.md): a build played through real dungeon floors, from camp
 //! down the stairs, exploring and fighting what it meets with its policy until it dies or reaches
-//! the depth asked for. It is the naive player of the vision's Fights: it never retreats or rests
+//! the depth asked for. It is the naive player of the GDD's Fights: it never retreats or rests
 //! on purpose, so what it reports is what bumping gets you.
 
 use std::collections::BTreeMap;

@@ -164,4 +164,4 @@ Exempt: the balance bench, a tool; builds no game system.
 - relates_to [[0009-zones-and-camera]]
 - relates_to [[0019-styles]]
 - relates_to [[floor-bot]]
-- relates_to [[vision]]
+- relates_to [[gdd]]

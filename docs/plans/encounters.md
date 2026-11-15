@@ -9,7 +9,7 @@ open_slices: 0
 # Plan: encounters — groups placed on purpose, some of them asleep
 
 Summary: Creatures come in groups set on terrain that matters, and some sleep, so every fight starts with a choice of whether and how to have it.
-Read first: `docs/vision.md` (Fights, Pacing), `docs/plans/fights.md` (the creatures' questions,
+Read first: `docs/gdd.md` (Fights, Pacing), `docs/plans/fights.md` (the creatures' questions,
 terrain, morale, roamers), ADR 0002 (commands), ADR 0005 (streams), ADR 0007 (sight), ADR 0015
 (sides) and `game/CLAUDE.md`.
 
@@ -153,7 +153,7 @@ and `scripts/check.sh` is green.
 - Add `Encounter.asleep`: `populate` starts members that have `Sleeps` `Dozing`; test both cases.
 - Mark groups asleep in the caves and the castle; put `Sleeps` on goblins, rats and brutes.
 - Run `cargo balance`; commit the report and note what moved (fight length, HP lost, deaths).
-- Update `docs/vision.md` Fights with encounters and sleep as built; update README Controls/Structure
+- Update `docs/gdd.md` Fights with encounters and sleep as built; update README Controls/Structure
   if they changed.
 
 Done when: `scripts/check.sh` is green, the bench report is committed with what moved named in the
@@ -197,7 +197,7 @@ What moved in `bench/report.md` (Caves, 20 seeds; the owner tunes):
 
 ## Relations
 - part_of [[Plans]]
-- builds_on [[vision]]
+- builds_on [[gdd]]
 - builds_on [[fights]]
 - builds_on [[0002-command-queue]]
 - builds_on [[0005-rng-streams]]

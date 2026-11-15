@@ -10,7 +10,7 @@ open_slices: 0
 
 Summary: Real play recorded as keypresses an hour, so the bench's pacing targets convert to real time.
 
-Read first: `docs/vision.md` (Pacing), `docs/plans/floor-bot.md`, `front/CLAUDE.md` and
+Read first: `docs/gdd.md` (Pacing), `docs/plans/floor-bot.md`, `front/CLAUDE.md` and
 `gui/CLAUDE.md`.
 
 ## Goal
@@ -64,5 +64,5 @@ Exempt: measures real play for the bench; builds no game system.
 
 ## Relations
 - part_of [[Plans]]
-- builds_on [[vision]]
+- builds_on [[gdd]]
 - builds_on [[floor-bot]]

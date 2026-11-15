@@ -10,7 +10,7 @@ open_slices: 0
 
 Summary: The outer loop: camp, a chosen phase, and themed dungeons dived floor after floor.
 
-Read first: `docs/vision.md` ("The shape of the game"), ADR 0005 (RNG streams), ADR 0008
+Read first: `docs/gdd.md` ("The shape of the game"), ADR 0005 (RNG streams), ADR 0008
 (saves), ADR 0009 (zones and seeds) and `game/CLAUDE.md`.
 
 ## Goal
@@ -108,14 +108,14 @@ Each slice ends with `scripts/check.sh` green and a commit, and is marked done h
 - phases: camp's `WaitForPhase` sets the next dive's phase.
 - legacy: the camp store becomes the record's stash, ruins are built at camp
   *(planned: legacy.md, slices 2–3)*.
-- situations: what a floor holds besides fights *(vision)*
+- situations: what a floor holds besides fights *(gdd)*
 
 Depth (`depth.md`) extends this plan: way-landings and the bottom are `Dungeon` data read in
 `dive::build`.
 
 ## Relations
 - part_of [[Plans]]
-- builds_on [[vision]]
+- builds_on [[gdd]]
 - builds_on [[0005-rng-streams]]
 - builds_on [[0008-save-games]]
 - builds_on [[0009-zones-and-camera]]

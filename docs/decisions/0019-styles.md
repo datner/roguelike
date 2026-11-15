@@ -13,7 +13,7 @@ Date: 2026-10-17
 
 Discovery (ADR 0018) can grant more than a passive proficiency: a style, a
 practice the character takes up, which grows by being followed and changes
-how they act once developed (`docs/vision.md`). Plan:
+how they act once developed (`docs/gdd.md`). Plan:
 `docs/plans/skills.md`, slice 7.
 
 ## Decision
@@ -79,7 +79,7 @@ quiver, free (`ammo::gather`, run where an action's energy is charged).
 ## Relations
 - part_of [[Decisions]]
 - relates_to [[0018-discovery]]
-- relates_to [[vision]]
+- relates_to [[gdd]]
 - relates_to [[skills]]
 - relates_to [[0024-techniques]]
 - relates_to [[bow-dancing]]

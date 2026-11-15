@@ -126,7 +126,7 @@ mastered, as a practised technique should be against a formless strike.
 ## Relations
 - part_of [[Decisions]]
 - relates_to [[0019-styles]]
-- relates_to [[vision]]
+- relates_to [[gdd]]
 - relates_to [[techniques]]
 - relates_to [[0014-spells-and-disciplines]]
 - relates_to [[0006-time-model]]

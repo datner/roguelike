@@ -10,7 +10,7 @@ open_slices: 0
 
 Summary: A bot that plays builds through real floors, so the bench measures pacing against the vision's targets.
 
-Read first: `docs/vision.md` (Fights, Pacing), `docs/plans/balance.md` (the bench as it is),
+Read first: `docs/gdd.md` (Fights, Pacing), `docs/plans/balance.md` (the bench as it is),
 ADR 0005 (determinism), ADR 0009 (zones), ADR 0017 (skills) and `game/CLAUDE.md`.
 
 ## Goal
@@ -105,7 +105,7 @@ Each slice ends with `scripts/check.sh` green and a commit, and is marked done h
 - Floors to levels 5, 10 and 15 per scenario, extrapolation marked; keypresses converted to minutes.
 - The report marks every number outside its target range, and lists them in a short **Off target**
   block at the top of the Floors section.
-- `docs/vision.md` Pacing points at `bench/targets.ron` as the place the targets live.
+- `docs/gdd.md` Pacing points at `bench/targets.ron` as the place the targets live.
 - Tests: the floors-to-level arithmetic (a fixed XP per floor gives the expected floors, beyond-played
   marked); a number outside its range is marked, one inside is not.
 - As built: `bench/src/targets.rs`. Floors count toward a level while at least half the runs reached
@@ -139,7 +139,7 @@ Exempt: the bench's floor bot, a tool; builds no game system.
 
 ## Relations
 - part_of [[Plans]]
-- builds_on [[vision]]
+- builds_on [[gdd]]
 - builds_on [[balance]]
 - builds_on [[0005-rng-streams]]
 - builds_on [[0009-zones-and-camera]]

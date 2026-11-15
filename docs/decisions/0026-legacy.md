@@ -11,7 +11,7 @@ Date: 2026-10-30
 
 ## Context
 
-Permadeath with legacy is a pillar (`docs/vision.md`), but a death left the last save on disk to be
+Permadeath with legacy is a pillar (`docs/gdd.md`), but a death left the last save on disk to be
 continued, and nothing of a life outlived it. The next character of a lineage should find what the
 last ones left (docs/plans/legacy.md), so a life needs a form that outlives its world and its content.
 
@@ -55,7 +55,7 @@ last ones left (docs/plans/legacy.md), so a life needs a form that outlives its 
 
 ## Relations
 - part_of [[Decisions]]
-- relates_to [[vision]]
+- relates_to [[gdd]]
 - relates_to [[legacy]]
 - relates_to [[legibility]]
 - relates_to [[0018-discovery]]

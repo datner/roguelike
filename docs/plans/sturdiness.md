@@ -10,7 +10,7 @@ open_slices: 0
 
 Summary: Health that grows with Toughness and Recovery, so staying power is composite.
 
-Read first: `docs/vision.md` (pillars 1, 2 and 4, Skills, Fights: attrition),
+Read first: `docs/gdd.md` (pillars 1, 2 and 4, Skills, Fights: attrition),
 `docs/plans/rest.md`, ADR 0017 (skills) and `game/CLAUDE.md`.
 
 ## Goal
@@ -101,6 +101,6 @@ Each slice ends with `scripts/check.sh` green and a commit, and is marked done h
 
 ## Relations
 - part_of [[Plans]]
-- builds_on [[vision]]
+- builds_on [[gdd]]
 - builds_on [[rest]]
 - builds_on [[0017-skills]]

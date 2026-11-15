@@ -7,8 +7,7 @@ permalink: roguelike/bible
 # Bible
 
 What the world is and how it feels: the reference for every word, picture and
-sound in the game. How the game works is [[gdd]] (and [[vision]], which it was
-drawn from). When this document and a plan disagree on meaning or tone, this one
+sound in the game. How the game works is [[gdd]]. When this document and a plan disagree on meaning or tone, this one
 holds.
 
 The ideas here are the owner's. A line marked **[Claude]** is a decision made in
@@ -468,6 +467,5 @@ Checks for a new phase, dungeon, creature, find, person or line of text:
 ## Relations
 
 - relates_to [[gdd]]
-- relates_to [[vision]]
 - relates_to [[roadmap]]
 - relates_to [[Glossary]]

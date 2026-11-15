@@ -11,7 +11,7 @@ Date: 2026-10-17
 
 ## Context
 
-Without classes (`docs/vision.md`), new capabilities have to come from what
+Without classes (`docs/gdd.md`), new capabilities have to come from what
 a character does: reaching combinations of skills should inspire something
 new. The first thing inspiration grants is a proficiency, a passive
 qualification. Plan: `docs/plans/skills.md`, slice 6.
@@ -51,5 +51,5 @@ qualification. Plan: `docs/plans/skills.md`, slice 6.
 
 ## Relations
 - part_of [[Decisions]]
-- relates_to [[vision]]
+- relates_to [[gdd]]
 - relates_to [[skills]]

@@ -10,7 +10,7 @@ open_slices: 0
 
 Summary: Health comes back from a rest budget per floor; camp heals in full.
 
-Read first: `docs/vision.md` (Fights: attrition; Pacing), ADR 0006 (time), ADR 0008
+Read first: `docs/gdd.md` (Fights: attrition; Pacing), ADR 0006 (time), ADR 0008
 (saves), `docs/plans/floor-bot.md` and `game/CLAUDE.md`.
 
 ## Goal
@@ -92,7 +92,7 @@ Exempt: the first half of the health system; its connections are listed in sturd
 
 ## Relations
 - part_of [[Plans]]
-- builds_on [[vision]]
+- builds_on [[gdd]]
 - builds_on [[0006-time-model]]
 - builds_on [[0008-save-games]]
 - builds_on [[floor-bot]]

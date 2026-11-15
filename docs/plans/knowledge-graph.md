@@ -25,7 +25,7 @@ mechanically from the references it already makes, so the graph can be walked wi
   - every file: `- part_of [[Plans]]` (a plan) or `- part_of [[Decisions]]` (an ADR), first;
   - an ADR whose frontmatter has `supersedes: "NNNN"`: `- supersedes [[<that ADR's title>]]`;
   - a plan: each doc, plan or ADR named in its `Read first:` lines: `- builds_on [[…]]`;
-  - every other plan, ADR or `docs/vision.md` the file names anywhere: `- relates_to [[…]]`.
+  - every other plan, ADR or `docs/gdd.md` the file names anywhere: `- relates_to [[…]]`.
 - **One line per target**, the first that applies in the order above; never the file itself.
 - **Targets are titles**: an ADR's is its file name without `.md` (`0005-rng-streams`), a plan's its
   file name without `.md` (`fights`), the vision's `vision`. Anything else (`CLAUDE.md`, code paths,
@@ -61,7 +61,7 @@ mechanically from the references it already makes, so the graph can be walked wi
 - Link the plans in `docs/plans/` by the recipe below: fights-2, floor-bot, gui, interconnection,
   legacy, legibility, origins, phases, rest, skills, spells, sturdiness, techniques, knowledge-graph.
 - If the encounters tracks have merged, link `encounters` too; otherwise stop here and report.
-- Link `docs/vision.md`: `relates_to` each plan it names. Leave the note links in
+- Link `docs/gdd.md`: `relates_to` each plan it names. Leave the note links in
   `docs/memory/README.md` as they are.
 
 Done when: every plan and the vision end in a `## Relations` section and `scripts/check.sh` is green.
@@ -72,7 +72,7 @@ Done when: every plan and the vision end in a `## Relations` section and `script
    `rg -n -o 'ADRs? ?[0-9]{4}(, ?[0-9]{4})*|[a-z0-9-]+\.md|vision' FILE`
    - `ADR 0005`, `ADRs 0005, 0006` → each number; its title: `fd '^0005' docs/decisions` (strip `.md`).
    - `name.md` → `[[name]]` only if `docs/plans/name.md` exists; `vision.md` or `vision` →
-     `[[vision]]`. Skip `CLAUDE.md`, `README.md`, `MAP.md` and the file itself.
+     `[[gdd]]`. Skip `CLAUDE.md`, `README.md`, `MAP.md` and the file itself.
 2. For an ADR, read its frontmatter (`Read` with `limit: 8`) for `supersedes:`.
 3. For a plan, read its `Read first:` lines (`scripts/plans.sh NAME` prints them) for `builds_on`.
 4. Append at the very end of the file (`Edit` on the last lines), after one blank line:

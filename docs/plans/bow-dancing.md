@@ -147,7 +147,7 @@ component: blueprint `ComponentDef`, `SavedComponent` + round-trip test, `SAVE_V
 - origins: every origin starts knowing `Trip` (`data/entities/<Origin>.ron`).
 - ai: the spirit wolf trips (`SpiritWolf.ron`, through `technique::ready`).
 - training: `KickingPrimer` teaches a kick as a lesson.
-- crafting: fletching makes the arrows it spends *(vision)*
+- crafting: fletching makes the arrows it spends *(gdd)*
 
 ## Relations
 - part_of [[Plans]]
@@ -156,4 +156,4 @@ component: blueprint `ComponentDef`, `SavedComponent` + round-trip test, `SAVE_V
 - builds_on [[0017-skills]]
 - builds_on [[0019-styles]]
 - builds_on [[0024-techniques]]
-- relates_to [[vision]]
+- relates_to [[gdd]]

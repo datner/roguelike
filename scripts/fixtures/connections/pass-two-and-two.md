@@ -5,7 +5,7 @@
 **Reads**
 - combat: `combat::blow` lands the hit.
 - skills: `skill::train` on the hit.
-- lore: something only seen *(vision)*
+- lore: something only seen *(gdd)*
 
 **Read by**
 - styles: `Style.thrives`.

@@ -6,7 +6,7 @@ description: How to search, read and write the project's docs as the basic-memor
 # Knowledge base
 
 `docs/` is the basic-memory project `roguelike`: pass `project: "roguelike"` on every `bm_*` call.
-Its notes are the vision, plans, ADRs, glossary and `docs/memory/`, so `bm_search`, `bm_read` (by
+Its notes are the GDD, the bible, plans, ADRs, glossary and `docs/memory/`, so `bm_search`, `bm_read` (by
 section or line range) and `bm_context` (follow a note's `[[links]]`) work over all of it.
 Basic-memory gives every note a frontmatter block (title, type, permalink); keep it, and keep
 `MAP.md`'s in `scripts/map.sh`.
@@ -35,4 +35,4 @@ Basic-memory gives every note a frontmatter block (title, type, permalink); keep
   `- part_of [[Memory]]` plus links to related notes and docs. Add it to the list in
   `docs/memory/README.md`.
 - Update a note rather than adding a near-duplicate; delete one that turns out wrong.
-- Facts about the game belong in the vision, plans and ADRs, not in memory.
+- Facts about the game belong in the GDD, the bible, plans and ADRs, not in memory.

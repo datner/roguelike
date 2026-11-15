@@ -10,7 +10,7 @@ open_slices: 0
 
 Summary: A warning before stepping into a telegraphed tile, rubble, and deep water.
 
-Read first: `docs/vision.md` (Fights, Legibility), `docs/plans/fights.md` (what this builds
+Read first: `docs/gdd.md` (Fights, Legibility), `docs/plans/fights.md` (what this builds
 on: telegraphs, chasms, tall grass), ADR 0002 (commands), ADR 0006 (time) and `game/CLAUDE.md`.
 
 ## Goal
@@ -97,7 +97,7 @@ Each slice ends with `scripts/check.sh` green and a commit, and is marked done h
   draws the pools before the grass).
 
 ### 4. The vision — done
-- `docs/vision.md` Fights: mark the three as built; README Structure/Controls if they changed.
+- `docs/gdd.md` Fights: mark the three as built; README Structure/Controls if they changed.
 - As built: the Fights section lists the three as built and says what a shove into a chasm or water
   does to the player; README Controls has the warning, rubble and water under moving.
 
@@ -112,7 +112,7 @@ Exempt: extends fights; its connections are listed in fights.md.
 
 ## Relations
 - part_of [[Plans]]
-- builds_on [[vision]]
+- builds_on [[gdd]]
 - builds_on [[fights]]
 - builds_on [[0002-command-queue]]
 - builds_on [[0006-time-model]]

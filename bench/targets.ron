@@ -1,4 +1,4 @@
-// Pacing targets (docs/vision.md, Pacing), checked by the floor bot's report.
+// Pacing targets (docs/gdd.md, Pacing), checked by the floor bot's report.
 // A moved target is a design change: commit it with the reason. Keypresses
 // count a run of explore steps as one.
 (

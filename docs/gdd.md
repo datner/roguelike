@@ -7,8 +7,8 @@ permalink: roguelike/gdd
 # Game design document
 
 How the game works, by system, written so that a new system can be designed from this document
-alone. It replaced `docs/vision.md` on 2026-11-15 (the vision is in git history) and is the one
-place the game's rules are stated. What the world is and how it feels is [[bible]]; the order
+alone. It replaced the vision (`docs/vision.md`, in git history) on 2026-11-15 and is the one
+place the game's rules are stated; finished plans and ADRs still call it "the vision". What the world is and how it feels is [[bible]]; the order
 things are built in is [[roadmap]]; the evidence is [[research]].
 
 Two marks:

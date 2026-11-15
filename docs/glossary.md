@@ -70,4 +70,4 @@ you which meaning keeps the bare word.
 ## Relations
 
 - relates_to [[Plans]]
-- relates_to [[vision]]
+- relates_to [[gdd]]
