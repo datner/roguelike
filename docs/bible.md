@@ -76,6 +76,10 @@ The interesting unexplained part of the game. **Settled** unless marked.
 - **Proposed**, and true only under some of those: without understanding, a visitor can arrive
   in the Pyre, call it a bad Embers and die not knowing the difference; with understanding, the
   same thing is recognised, named, prepared for and survived.
+- **Opposites are people's reading, and it is neither wrong nor right.** Most things in the
+  world have opposites, so people set fire against cold naturally, and it happened to land on
+  two elements that show two opposing concepts. Whether the dungeons hold those concepts in
+  opposition is not something anyone can be wrong or right about.
 
 What each phase is called, what people see in it, and what it may embody:
 
@@ -179,7 +183,8 @@ Gathered from above, with the ones that block work first.
 - When the first crack in the familiar is shown: the roadmap holds strange phases until late,
   which may be too long for a game whose interest is that they exist.
 - What the dungeons are, and what the goblins are to them.
-- Whether the vision's wheel of opposites is the place's or only a diagram people drew.
+- Whether the opposition between phases comes to mean anything. Nothing in the game touches
+  it yet, so it does not block.
 - Names: of people, of the place, of the game.
 
 ## Relations
