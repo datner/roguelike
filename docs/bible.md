@@ -66,11 +66,16 @@ The interesting unexplained part of the game. **Settled** unless marked.
   plain phase, the one where nothing leans. It is a phase like the others, and the fact that it
   fits no pattern is the first sign that the pattern is the player's and not the place's.
 - **A phase can be understood, and understanding shows a further one.** The Embers has an
-  evolved form, the Pyre, met only by a line of visitors that has understood the Embers. It must
-  still feel like something the dungeons do. **Proposed** reading that keeps it so: the Pyre was
-  always there. Without understanding, a visitor arrives in it, calls it a bad Embers and dies
-  not knowing the difference; with understanding, the same thing is recognised, named, prepared
-  for and survived. Understanding changes the people, never the place.
+  evolved form, the Pyre, known as such only by a line of visitors that has understood the
+  Embers. It must still feel like something the dungeons do, and it does: the Pyre was always
+  there. Understanding changes the people, never the place.
+- **What the Pyre is to the Embers is Open**, and the line above holds whichever it is. The
+  owner's candidates: an awakened Embers; a rare one; a primordial one; or a harder one further
+  down, floors past the end of the Embers that a visitor finds on the next dive that deep after
+  the Embers has been finished in full once.
+- **Proposed**, and true only under some of those: without understanding, a visitor can arrive
+  in the Pyre, call it a bad Embers and die not knowing the difference; with understanding, the
+  same thing is recognised, named, prepared for and survived.
 
 What each phase is called, what people see in it, and what it may embody:
 
@@ -168,8 +173,8 @@ Gathered from above, with the ones that block work first.
 
 - What the Stillness embodies, and how that comes to be understood.
 - What the Tempest and the Mire embody; whether the Rime is holding.
-- What the Pyre is, beyond the Embers understood, and what understanding a phase asks of a
-  line of visitors.
+- What the Pyre is to the Embers (awakened, rare, primordial, or deeper floors), and what
+  understanding a phase asks of a line of visitors.
 - When the first crack in the familiar is shown: the roadmap holds strange phases until late,
   which may be too long for a game whose interest is that they exist.
 - What the dungeons are, and what the goblins are to them.
