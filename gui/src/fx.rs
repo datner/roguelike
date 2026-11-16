@@ -4,8 +4,8 @@ use std::time::{Duration, Instant};
 
 use eframe::egui::{Align2, Color32, FontId, Painter, Rect, Vec2, vec2};
 use game::{
-    Camera, Cell, Fx, GameState, Grid, Layers, Lit, Moved, Outcome, Rgb, SpawnSeq, Tile as Terrain, Weight,
-    camera, tint,
+    Camera, Cell, Fx, GameState, Grid, Layers, Lit, Moved, Outcome, Rgb, SpawnSeq, Tile as Terrain,
+    Weight, camera, tint,
 };
 
 use crate::ground;
@@ -742,11 +742,12 @@ impl Effects {
     pub fn update(&mut self, now: Instant) -> bool {
         let clock = self.clock(now);
         for playing in &self.playing {
-            if let Fx::Move { from, to, .. } = playing.fx {
-                if clock >= playing.start + playing.length && !self.still {
-                    self.leaning.push((from, playing.start));
-                    self.leaning.push((to, playing.start));
-                }
+            if let Fx::Move { from, to, .. } = playing.fx
+                && clock >= playing.start + playing.length
+                && !self.still
+            {
+                self.leaning.push((from, playing.start));
+                self.leaning.push((to, playing.start));
             }
         }
         self.leaning

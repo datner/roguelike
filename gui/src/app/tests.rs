@@ -497,10 +497,7 @@ fn grass_leans_where_a_move_starts_or_ends_in_view_and_stands_again() {
     let (state, layout, layers, hero) = ground_scene();
     let start = Instant::now();
     let mut effects = crate::fx::Effects::default();
-    let (near, far) = (
-        screen_of(&layers, hero, 1),
-        screen_of(&layers, hero, 2),
-    );
+    let (near, far) = (screen_of(&layers, hero, 1), screen_of(&layers, hero, 2));
     let mover = game::SpawnSeq(900);
     // Off the view altogether too: no tile there to lean.
     let moves = vec![game::Fx::Move {
