@@ -250,6 +250,11 @@ pub(crate) fn blow(
     let (odds, reasons) = odds_explained(state, &strike, attacker, target);
     let outcome = resolve(&mut state.rngs.combat, &odds);
     announce(state, attacker, target, outcome, &explain(&odds, &reasons));
+    // A blow turned aside leaves its striker open. Here, not in `announce`:
+    // a shot turned aside costs the archer no footing.
+    if let Outcome::Deflected(_) = outcome {
+        crate::effect::unbalance(state, attacker);
+    }
     // A miss wakes a sleeper too; a hit's damage would anyway.
     crate::sleep::harmed(state, target);
     if let Outcome::Hit | Outcome::Graze = outcome {

@@ -1073,6 +1073,7 @@ fn shove(state: &mut GameState, pusher: Entity, target: Entity, tiles: i32) {
     let step = ((start.0 - from.0).signum(), (start.1 - from.1).signum());
     let mut at = start;
     let mut over_the_edge = None;
+    let mut stopped = false;
     for _ in 0..tiles {
         let next = (at.0 + step.0, at.1 + step.1);
         let tile = state.map.get(next.0, next.1);
@@ -1086,6 +1087,7 @@ fn shove(state: &mut GameState, pusher: Entity, target: Entity, tiles: i32) {
             || !Tile::is_open(state.map.get(next.0, next.1))
             || spell::occupied(&state.world, next)
         {
+            stopped = true;
             break;
         }
         at = next;
@@ -1098,6 +1100,10 @@ fn shove(state: &mut GameState, pusher: Entity, target: Entity, tiles: i32) {
         Some(Tile::DeepWater) => return state.commands.push_back(Command::Sink(target)),
         Some(_) => return state.commands.push_back(Command::Fall(target)),
         None => {}
+    }
+    // Driven into something solid: an opening. A shove across open floor makes none.
+    if stopped {
+        crate::effect::unbalance(state, target);
     }
     let shoved = Subject::of(&state.world, target);
     if at == start {

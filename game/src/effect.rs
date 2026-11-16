@@ -52,6 +52,18 @@ fn scale(ticks: u64, bp: u32) -> u64 {
     u64::try_from(scaled).unwrap_or(u64::MAX)
 }
 
+/// Makes `creature` an opening: queues the `OffBalance` effect on it. The one
+/// place the openings made by the ground, a shove and a deflected blow share;
+/// re-applying does what `ApplyEffect` does for any effect.
+pub(crate) fn unbalance(state: &mut GameState, creature: Entity) {
+    if let Some(reeling) = state.blueprints.id("OffBalance") {
+        state.commands.push_back(Command::ApplyEffect {
+            target: creature,
+            blueprint: reeling,
+        });
+    }
+}
+
 /// `ApplyEffect` applier: spawns `blueprint`, starts it now, and attaches it
 /// to `target`. A target that is gone (e.g. killed by the hit that applied
 /// the effect) is a silent no-op.
@@ -537,5 +549,141 @@ mod tests {
             assert!(attachments(&state, dummy).len() <= 1, "tick {tick}");
         }
         assert_eq!(state.world.get::<&Health>(dummy).unwrap().current, 95);
+    }
+}
+
+/// What makes an opening besides a technique: a blow turned aside, rubble
+/// underfoot, a shove that hits something solid.
+#[cfg(test)]
+mod openings {
+    use super::*;
+    use crate::blueprint::Blueprints;
+    use crate::combat::CERTAIN;
+    use crate::entity::{Deflect, Melee, OffBalance, Rider};
+    use crate::input::Dir;
+    use crate::map::Tile;
+    use crate::state::tests::bare_state_with;
+    use crate::testkit::thing;
+
+    /// The real content, the player at (1, 1).
+    fn state() -> GameState {
+        let data = Blueprints::load(&crate::testkit::data()).unwrap();
+        bare_state_with(data)
+    }
+
+    /// How long `who`'s off balance lasts, or `None` if it isn't off balance.
+    fn reeling_for(state: &GameState, who: Entity) -> Option<u64> {
+        state
+            .world
+            .query::<(&EffectTarget, &Timed, &OffBalance)>()
+            .iter()
+            .find(|(target, _, _)| target.0 == who)
+            .map(|(_, timed, _)| timed.duration)
+    }
+
+    fn shipped_duration(state: &GameState) -> u64 {
+        let id = state.blueprints.id("OffBalance").unwrap();
+        state
+            .blueprints
+            .by_id(id)
+            .and_then(ResolvedBlueprint::duration)
+            .unwrap()
+    }
+
+    fn shove(state: &mut GameState, target: Entity, tiles: i32) {
+        let actor = state.player;
+        state.run(Command::Ride {
+            actor,
+            target,
+            rider: Rider::Shove { tiles },
+        });
+    }
+
+    fn goblin(state: &mut GameState, x: i32, y: i32) -> Entity {
+        thing("goblin").health(100).hostile().at(x, y).make(state)
+    }
+
+    #[test]
+    fn a_deflected_blow_leaves_its_attacker_reeling_for_what_the_data_says() {
+        let mut state = state();
+        let player = state.player;
+        state
+            .world
+            .insert_one(player, Melee { min: 1, max: 1 })
+            .unwrap();
+        let dummy = goblin(&mut state, 2, 1);
+        thing("buckler")
+            .with(Deflect(CERTAIN))
+            .equipped_on(dummy, 2)
+            .make(&mut state);
+        for _ in 0..500 {
+            state.run(Command::Attack {
+                attacker: player,
+                target: dummy,
+            });
+            if state.log.recent(usize::MAX).any(|l| l.contains("turns")) {
+                break;
+            }
+        }
+        assert_eq!(reeling_for(&state, player), Some(shipped_duration(&state)));
+        assert_eq!(reeling_for(&state, dummy), None);
+    }
+
+    #[test]
+    fn blows_that_are_not_deflected_leave_no_one_reeling() {
+        let mut state = state();
+        let player = state.player;
+        state
+            .world
+            .insert_one(player, Melee { min: 1, max: 1 })
+            .unwrap();
+        let dummy = goblin(&mut state, 2, 1);
+        for _ in 0..60 {
+            state.run(Command::Attack {
+                attacker: player,
+                target: dummy,
+            });
+        }
+        assert_eq!(reeling_for(&state, player), None, "hits, grazes, misses");
+    }
+
+    #[test]
+    fn a_step_onto_rubble_leaves_the_stepper_reeling_but_floor_does_not() {
+        let mut state = state();
+        let player = state.player;
+        state.map.set(3, 1, Tile::Rubble);
+        state.run(Command::TryMove(player, Dir::E));
+        assert_eq!(reeling_for(&state, player), None, "floor");
+        state.run(Command::TryMove(player, Dir::E));
+        assert_eq!(reeling_for(&state, player), Some(shipped_duration(&state)));
+    }
+
+    #[test]
+    fn a_shove_that_hits_a_wall_a_creature_or_a_door_leaves_the_target_reeling() {
+        for blocker in ["wall", "creature", "door"] {
+            let mut state = state();
+            let target = goblin(&mut state, 2, 1);
+            match blocker {
+                "wall" => state.map.set(4, 1, Tile::Wall),
+                "door" => state.map.set(4, 1, Tile::Door),
+                _ => {
+                    goblin(&mut state, 4, 1);
+                }
+            }
+            shove(&mut state, target, 3);
+            assert_eq!(
+                reeling_for(&state, target),
+                Some(shipped_duration(&state)),
+                "{blocker}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_shove_that_runs_its_length_leaves_no_opening() {
+        let mut state = state();
+        let target = goblin(&mut state, 2, 1);
+        shove(&mut state, target, 2);
+        assert_eq!(reeling_for(&state, target), None);
     }
 }

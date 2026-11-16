@@ -778,6 +778,10 @@ fn try_move(state: &mut GameState, entity: Entity, dir: Dir) {
     let _ = state
         .world
         .insert_one(entity, crate::entity::Strode { at: state.now });
+    // Footing is poor in rubble, for every creature alike.
+    if state.map.get(target.0, target.1) == Some(&Tile::Rubble) {
+        crate::effect::unbalance(state, entity);
+    }
     if entity == state.player {
         state.commands.push_back(Command::FindItems(entity));
     }

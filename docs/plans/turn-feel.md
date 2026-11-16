@@ -3,7 +3,7 @@ permalink: roguelike/plans/turn-feel
 title: turn-feel
 type: note
 status: open
-open_slices: 3
+open_slices: 2
 ---
 
 # Plan: turn-feel — a fight has more than one right action, and the bench can tell
@@ -147,7 +147,7 @@ marked done (naming the ADR) and committed.
 Done when: the tests pass, the bench report is committed, `scripts/check.sh` is green, the slice is
 marked done and committed.
 
-### 4. Openings made — open
+### 4. Openings made — done
 
 - When a blow is deflected, apply the `OffBalance` effect to its attacker, through
   `Command::ApplyEffect`, from a handler on the deflection with its own constant in `prio.rs`.

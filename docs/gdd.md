@@ -137,7 +137,7 @@ overpowering an encounter is a choice of its own, paid in HP.
 - **Openings are the currency.** A creature that is off balance is open. Some actions make an
   opening (a shove, a trip, a blocked blow, an ambush, a foe stepping onto rubble); others spend
   one (the heavy techniques hit far harder into it). A style is a way of making and spending
-  openings. **Now:** off balance exists; little spends it.
+  openings. **Now:** off balance is made by a trip, a headbutt, a lunge at Fencing 5, waking by harm, a blow turned aside (its striker), a step onto rubble and a shove into a wall, a closed door or a creature; little spends it.
 - **The bump is a choice.** What a plain attack does depends on the weapon and where you stand: a
   spear strikes two tiles deep, an axe everyone adjacent, a rapier lunges across a gap, a mace
   knocks back. **Now:** not built; the bench's winning line is to walk and bump.
