@@ -158,7 +158,8 @@ everything after it is widening something known to be good, and so there is a th
    rewritten. Not code; the owner's, with drafts to react to.
 2. `turn-feel` — built: the bench's action-variety measure and its baseline; then weapon shapes for the
    bump, and openings made and spent, over the weapons and techniques that exist.
-3. `intents` — every hostile on the floor shows its next action.
+3. `intents` — built: every hostile in view states its next action, in a side-panel box, the Look
+   box and a map tint.
 4. `look` — the art direction as a document with mock shots: one season's palette, the light,
    the page. Then the engine move it needs.
 5. `motion` — slides, leans, recoil, the held frame, deaths, the living ground, one weather.
@@ -537,10 +538,9 @@ The owner's calls. Each has a recommendation, taken as the plan until changed.
 
 ## Next
 
-The next jobs (`setting` and `turn-feel` are built).
+The next jobs (`setting`, `turn-feel` and `intents` are built).
 
-1. `intents`: every hostile on the floor shows its next action.
-2. `look`, as a document with mock shots, before any drawing code.
+1. `look`, as a document with mock shots, before any drawing code.
 
 CI (Automation, step 1) is agent work that runs beside these and waits on none of them.
 

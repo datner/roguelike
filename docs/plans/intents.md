@@ -2,8 +2,8 @@
 permalink: roguelike/plans/intents
 title: intents
 type: note
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 
 # Plan: intents — every hostile in sight shows what it will do next
@@ -108,7 +108,7 @@ Done when: the tests and properties pass, `scripts/check.sh` is green, the slice
 Done when: the tests pass, `scripts/shots.sh --check` passes with the new reference committed,
 `scripts/check.sh` is green, the slice is marked done and committed.
 
-### 3. In words — open
+### 3. In words — done
 
 - In `lore::inspect`, add the intent to a hostile's inspection; in `front/src/text.rs`, build
   the Look box line "Next: {intent}." and each kind's words (Decisions, The kinds).

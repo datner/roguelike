@@ -176,8 +176,8 @@ This is a Cargo workspace with four crates:
   drawing and no key bindings.
 - `gui/` — the windowed frontend (eframe/egui, ADR 0020), on the same
   `front` crate with the same keys: the title menu, then the map with a
-  side column (character sheet, equipment) and a strip for the log and
-  status. Run it with `cargo run -p gui -- --seed 42`. It looks like the
+  side column (character sheet, what each hostile in view will do next,
+  equipment) and a strip for the log and status. Run it with `cargo run -p gui -- --seed 42`. It looks like the
   terminal, in one bundled font (DejaVu Sans Mono, licence in
   `gui/assets`), and animates hits, misses, deaths and flights
   (`game::fx`). Its build plan was `docs/plans/gui.md`. (A terminal
@@ -244,7 +244,8 @@ In game:
   row lists what you can do with it. `F2` switches between glyphs and
   sprites (`data/tiles.ron`; the shipped atlas is a placeholder).
 - `;`: look around: a cursor (`Tab` jumps between creatures in view) and
-  the status bar says what is there, as much as your Beast lore reads.
+  the status bar says what is there, as much as your Beast lore reads
+  (a hostile's "Next:" line, what it will do, is always there).
   `Enter` walks there over ground you know, a step at a time, stopping
   when a hostile comes into view (any key interrupts it); `Esc` stops
   looking.

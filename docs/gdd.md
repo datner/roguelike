@@ -149,7 +149,7 @@ overpowering an encounter is a choice of its own, paid in HP.
   interrupt (a hit staggers it, a miss eats the blow), or take it on armour. Stepping back is not
   free because of what else is true: a second foe, a wall, a blow that covers two tiles.
 - **Intents.** Every hostile shows its next action where it can be known: who the archer draws on,
-  where the wolf will land. **Now:** only the brute's wind-up.
+  where the wolf will land. **Now:** every hostile in view states its next action: a side-panel "In sight" box, the Look box's "Next:" line, and a tint on the ground a shot, spell or technique would strike.
 - **Retreat works.** Sprinting makes steps cheaper, drains stamina and forbids attacking. Doors
   close, a parting shot covers a withdrawal, and hostiles have morale: they break and flee too.
 - **Not every fight is mandatory.** Going round, hiding, luring and talking skip one. Fighting

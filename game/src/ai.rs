@@ -202,6 +202,9 @@ pub struct Intent {
     pub kind: IntentKind,
     pub target: Option<Subject>,
     pub name: Option<String>,
+    /// For a technique, the phrase the log performs it with, conjugated for
+    /// the hostile: "shoves", "lunges at" (its `Verb`).
+    pub verb: Option<String>,
     pub tiles: Vec<(i32, i32)>,
 }
 
@@ -226,6 +229,7 @@ pub(crate) fn intent(state: &GameState, actor: Entity) -> Option<Intent> {
         kind,
         target: None,
         name: None,
+        verb: None,
         tiles: Vec::new(),
     };
     Some(match plan(state, actor) {
@@ -261,6 +265,7 @@ pub(crate) fn intent(state: &GameState, actor: Entity) -> Option<Intent> {
         Plan::Perform { technique, at, foe } => Intent {
             target: Some(Subject::of(world, foe)),
             name: Some(technique::name(world, technique)),
+            verb: technique_verb(world, actor, technique),
             tiles: technique::ready(state, actor, technique)
                 .ok()
                 .and_then(|ready| {
@@ -271,6 +276,13 @@ pub(crate) fn intent(state: &GameState, actor: Entity) -> Option<Intent> {
             ..plain(IntentKind::Technique)
         },
     })
+}
+
+/// How the log words `technique` performed by `actor`: its `Verb` conjugated.
+fn technique_verb(world: &hecs::World, actor: Entity, technique: Entity) -> Option<String> {
+    let verb = world.get::<&crate::entity::Verb>(technique).ok()?;
+    let word = Subject::of(world, actor).verb(&verb.word);
+    Some(if verb.at { format!("{word} at") } else { word })
 }
 
 /// The ground `spell` cast at `at` would cover: a bolt's flight, an area's

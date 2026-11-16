@@ -126,6 +126,9 @@ pub struct Inspection {
     pub lines: Vec<String>,
     /// A sleeper (`sleep`): it does nothing until something wakes it.
     pub asleep: bool,
+    /// What a hostile would do next (`ai::intent`); `None` for the player, an
+    /// ally and an item. No lore level gates it.
+    pub intent: Option<crate::Intent>,
 }
 
 /// The creature (else the top item) at `at`, if the player can see it.
@@ -175,6 +178,7 @@ pub fn inspect(state: &GameState, at: (i32, i32)) -> Option<Inspection> {
             name: noun(world, creature),
             lines,
             asleep: world.satisfies::<&crate::entity::Dozing>(creature),
+            intent: crate::ai::intent(state, creature),
         });
     }
     let item = world
@@ -215,6 +219,7 @@ pub fn inspect(state: &GameState, at: (i32, i32)) -> Option<Inspection> {
         name: noun(world, thing),
         lines,
         asleep: false,
+        intent: None,
     })
 }
 

@@ -60,3 +60,25 @@ Checked and kept: the rest of the strings in `front/src` (menu, title, session, 
 | A discovery (`game/src/discovery.rs`) | Inspiration! You discover Footwork. | Inspiration. You discover Footwork. |
 
 Read 172 lines (every `log.push` and `Subject::sentence` in `game/src`), kept 169, changed 3. Lines only a spell school, a native, the Castle or crafting at camp can produce were read for the exclamation mark and the folk name only.
+
+## Intents: what a hostile will do next
+
+Shown in the side panel's "In sight" box (`Name intent`, six rows, then "and n more") and as "Next: {intent}." in the Look box. `{target}` is "you" or "the goblin". A technique takes the log's own verb (its `Verb` part), so "shoves" and "shoots" read as the log does.
+
+| Where | Before | After |
+| --- | --- | --- |
+| Intent, asleep | — | asleep |
+| Intent, has not perceived or remembered an enemy | — | has not seen you |
+| Intent, walking its round | — | on its round |
+| Intent, heading for where it last saw an enemy | — | searching |
+| Intent, closing in | — | closing |
+| Intent, backing off, shaken | — | fleeing |
+| Intent, backing off to keep range | — | backing off |
+| Intent, a bump on an adjacent enemy | — | strikes {target} |
+| Intent, a technique | — | {verb} {target}, e.g. shoves you, shoots you; without a verb, {Name}: {target} |
+| Intent, a spell | — | casts {spell} at {target}, e.g. casts blood bolt at you |
+| Intent, a telegraph is up | — | winding up its {technique}, e.g. winding up its heavy swing |
+| Intent, nothing to do | — | waiting |
+| Side panel box title | — | In sight |
+| Side panel, past six hostiles | — | and {n} more |
+| Look box line | — | Next: {intent}. |

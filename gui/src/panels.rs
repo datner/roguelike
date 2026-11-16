@@ -43,6 +43,14 @@ pub fn side(ui: &mut egui::Ui, session: &Session) {
     boxed(ui, title(session.character()), None, |ui| {
         rows(ui, text::character(state));
     });
+    // Above Equipment, so a long list never pushes it off the bottom: the
+    // forecast is what the player reads each turn.
+    let sighted = text::in_sight(state);
+    if !sighted.is_empty() {
+        boxed(ui, title("In sight"), None, |ui| {
+            rows(ui, sighted);
+        });
+    }
     boxed(ui, title("Equipment"), None, |ui| {
         rows(ui, text::equipment(state));
     });

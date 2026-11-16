@@ -1,8 +1,8 @@
 //! Text the player reads in panels, as rows of segments a frontend styles: the character sheet, the equipment list, an item's name. Built once here so every frontend says the same thing.
 
 use game::{
-    ExploreItems, GameState, ItemView, PhaseView, PlaceView, Rgb, Stat, capitalize,
-    character_sheet, equipment_view, inspect, place_view, styles,
+    ExploreItems, GameState, Intent, IntentKind, ItemView, PhaseView, PlaceView, Rgb, Stat,
+    capitalize, character_sheet, equipment_view, inspect, intents, place_view, styles,
 };
 
 /// A run of text and how to show it.
@@ -322,13 +322,70 @@ pub fn inspection(state: &GameState, at: (i32, i32)) -> Vec<Row> {
         None => vec![vec![quiet("You see nothing there.")]],
         Some(seen) => {
             let mut rows = vec![vec![plain(capitalize(&seen.name))]];
-            if seen.asleep {
-                rows.push(vec![quiet("asleep")]);
+            // One statement of it: a hostile's intent says it sleeps, so the
+            // old "asleep" row stays only for what has no intent.
+            match &seen.intent {
+                Some(intent) => rows.push(vec![quiet(format!("Next: {}.", words(intent)))]),
+                None if seen.asleep => rows.push(vec![quiet("asleep")]),
+                None => {}
             }
             rows.extend(seen.lines.into_iter().map(|line| vec![quiet(line)]));
             rows
         }
     }
+}
+
+/// Most hostiles the "In sight" box names; the rest are counted.
+const IN_SIGHT_ROWS: usize = 6;
+
+/// What a hostile will do next, as a status line reads it: plain, lower case.
+/// A technique takes the log's own verb (`Intent::verb`), else "Name: target".
+pub fn words(intent: &Intent) -> String {
+    let target = intent.target.as_ref().map_or("", |who| who.noun());
+    let name = intent.name.as_deref().unwrap_or_default();
+    match intent.kind {
+        IntentKind::Asleep => "asleep".into(),
+        IntentKind::Unaware => "has not seen you".into(),
+        IntentKind::OnRound => "on its round".into(),
+        IntentKind::Searching => "searching".into(),
+        IntentKind::Closing => "closing".into(),
+        IntentKind::Fleeing => "fleeing".into(),
+        IntentKind::BackingOff => "backing off".into(),
+        IntentKind::Strikes => format!("strikes {target}"),
+        IntentKind::Technique => match &intent.verb {
+            Some(verb) => format!("{verb} {target}"),
+            None => format!("{}: {target}", capitalize(name)),
+        },
+        IntentKind::Spell => format!("casts {name} at {target}"),
+        IntentKind::WindingUp => format!("winding up its {name}"),
+        IntentKind::Waiting => "waiting".into(),
+    }
+}
+
+/// The "In sight" box: one row per hostile the player sees, nearest first, name
+/// then what it will do next; at most six, then "and n more". Empty when none
+/// is in view (the box is not drawn).
+pub fn in_sight(state: &GameState) -> Vec<Row> {
+    let sighted = intents(state);
+    let mut rows: Vec<Row> = sighted
+        .iter()
+        .take(IN_SIGHT_ROWS)
+        .map(|seen| {
+            let name = seen.who.noun();
+            let name = name.strip_prefix("the ").unwrap_or(name);
+            vec![
+                plain(capitalize(name)),
+                quiet(format!(" {}", words(&seen.intent))),
+            ]
+        })
+        .collect();
+    if sighted.len() > IN_SIGHT_ROWS {
+        rows.push(vec![quiet(format!(
+            "and {} more",
+            sighted.len() - IN_SIGHT_ROWS
+        ))]);
+    }
+    rows
 }
 
 /// One row per body part: its name, padded to line up, and what is on it.
@@ -359,6 +416,122 @@ pub fn equipment(state: &GameState) -> Vec<Row> {
 mod tests {
     use super::*;
     use crate::tests::state;
+
+    /// A hostile awake in view at each open tile of the eight directions,
+    /// at reach `reach` (stacking on one tile fails, so each takes its own).
+    fn crowd(state: &mut GameState, name: &str, count: usize) -> usize {
+        let mut placed = 0;
+        'reaches: for reach in 1..=6 {
+            for dir in [
+                (1, 0),
+                (-1, 0),
+                (0, 1),
+                (0, -1),
+                (1, 1),
+                (-1, -1),
+                (1, -1),
+                (-1, 1),
+            ] {
+                if placed == count {
+                    break 'reaches;
+                }
+                if game::testing::hostile_along(state, name, dir, reach).is_some() {
+                    placed += 1;
+                }
+            }
+        }
+        placed
+    }
+
+    #[test]
+    fn a_hostile_in_view_has_its_row_and_none_means_no_box() {
+        let mut state = state();
+        assert!(in_sight(&state).is_empty());
+        assert!(crowd(&mut state, "Goblin", 1) == 1);
+        let rows = in_sight(&state);
+        assert_eq!(rows.len(), 1);
+        let row = flat(&rows[0]);
+        assert!(row.starts_with("Goblin "), "{row}");
+    }
+
+    #[test]
+    fn seven_in_view_give_six_rows_and_one_more() {
+        let mut state = state();
+        assert_eq!(crowd(&mut state, "Goblin", 7), 7);
+        let rows = in_sight(&state);
+        assert_eq!(rows.len(), 7);
+        assert_eq!(flat(&rows[6]), "and 1 more");
+    }
+
+    #[test]
+    fn the_look_box_says_what_a_hostile_does_next_and_nothing_of_you() {
+        let mut state = state();
+        let at = game::testing::hostile_along(&mut state, "Goblin", (1, 0), 3).unwrap();
+        let rows = inspection(&state, at);
+        let next = rows
+            .iter()
+            .map(|row| flat(row))
+            .find(|r| r.starts_with("Next: "));
+        assert!(next.is_some_and(|line| line.ends_with('.')));
+        let me = *game::look_targets(&state).last().unwrap();
+        let own = inspection(&state, me);
+        assert!(own.iter().all(|row| !flat(row).starts_with("Next: ")));
+    }
+
+    #[test]
+    fn each_kind_has_its_words() {
+        let intent =
+            |kind, target: Option<game::Subject>, name: Option<&str>, verb: Option<&str>| Intent {
+                kind,
+                target,
+                name: name.map(String::from),
+                verb: verb.map(String::from),
+                tiles: vec![],
+            };
+        let you = || Some(game::Subject::you());
+        let cases = [
+            (intent(IntentKind::Asleep, None, None, None), "asleep"),
+            (
+                intent(IntentKind::Unaware, None, None, None),
+                "has not seen you",
+            ),
+            (
+                intent(IntentKind::OnRound, None, None, None),
+                "on its round",
+            ),
+            (intent(IntentKind::Searching, None, None, None), "searching"),
+            (intent(IntentKind::Closing, None, None, None), "closing"),
+            (intent(IntentKind::Fleeing, None, None, None), "fleeing"),
+            (
+                intent(IntentKind::BackingOff, None, None, None),
+                "backing off",
+            ),
+            (
+                intent(IntentKind::Strikes, you(), None, None),
+                "strikes you",
+            ),
+            (
+                intent(IntentKind::Technique, you(), Some("shove"), Some("shoves")),
+                "shoves you",
+            ),
+            (
+                intent(IntentKind::Technique, you(), Some("trip"), None),
+                "Trip: you",
+            ),
+            (
+                intent(IntentKind::Spell, you(), Some("blood bolt"), None),
+                "casts blood bolt at you",
+            ),
+            (
+                intent(IntentKind::WindingUp, None, Some("heavy swing"), None),
+                "winding up its heavy swing",
+            ),
+            (intent(IntentKind::Waiting, None, None, None), "waiting"),
+        ];
+        for (intent, words_read) in cases {
+            assert_eq!(words(&intent), words_read);
+        }
+    }
 
     #[test]
     fn a_phases_details_say_its_lean_rules_and_opposite_and_the_stillness_nothing() {
