@@ -1,4 +1,4 @@
-//! Mock shots (docs/plans/look.md): the look drawn from hand-written scenes in `docs/look/scenes/`, before the game can make it. A room scene is an ASCII map, a legend, a held light and a palette, drawn through `map_view::draw`; a page scene is rows of text on the text grid with colour tags, drawn like the panels draw text; a strip is one room at several flickers. The palette is `game`'s (`data/phases.ron`), so a mock and the game grade alike. `scripts/mocks.sh` renders them to `docs/look/<scene>.png`.
+//! Mock shots (docs/plans/look.md): the look drawn from hand-written scenes in `docs/look/scenes/`, before the game can make it. A room scene is an ASCII map, a legend, a held light and a palette, drawn through `map_view::draw`; a page scene is rows of text on the text grid with colour tags, drawn like the panels draw text; a strip is one room at several flickers. The palette is `game`'s (`fixtures/data/phases.ron`, the frozen copy of `data/phases.ron`), so a mock and the game grade alike. `scripts/mocks.sh` renders them to `docs/look/<scene>.png`.
 //!
 //! Scene files are lines of `key value...`; `//` starts a comment line; `include FILE` pastes a file of the same directory; `map` ... `end` holds the map rows verbatim; `text COL ROW` ... `end` holds rows of a page placed at that text cell. A `.base` file is a part another scene includes or draws (`map NAME col row` in a page draws room scene `NAME.scene`, or `NAME.base` when there is none).
 
@@ -90,8 +90,6 @@ fn read_lines(name: &str) -> Vec<String> {
 struct Palette {
     game: game::Palette,
     light: Colour,
-    light_deep: Colour,
-    light_pale: Colour,
     dark: Colour,
     remembered: f32,
     dim: f32,
@@ -101,7 +99,7 @@ struct Palette {
 
 impl Palette {
     fn load(key: &str) -> Self {
-        let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("../data");
+        let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("../fixtures/data");
         let blueprints = game::Blueprints::load(&data).expect("data");
         let phase = blueprints
             .phases()
@@ -113,8 +111,6 @@ impl Palette {
         let mut palette = Palette {
             game,
             light: colour(game.light),
-            light_deep: colour(game.light_deep),
-            light_pale: colour(game.light_pale),
             dark: colour(game.dark),
             remembered: game.remembered as f32 / 100.0,
             dim: game.dim as f32 / 100.0,
@@ -291,14 +287,22 @@ impl Room {
         let mut light = Grid::new(w, h, None);
         let (lx, ly, reach, bp) = self.light;
         let (lx, ly) = (lx + self.at.0, ly + self.at.1);
-        let reach = reach * self.flicker.0;
-        let bp = bp * self.flicker.1;
-        let warmth = self.flicker.2;
-        let light_colour = if warmth < 0.0 {
-            mix(palette.light, palette.light_deep, -warmth)
-        } else {
-            mix(palette.light, palette.light_pale, warmth)
+        // The ruled bounds and the colour line are the game's own, so the mock
+        // and the game cannot drift; a scene outside the bounds is a mistake.
+        let (reach_scale, strength, warmth) = self.flicker;
+        let flicker = game::Flicker {
+            reach: reach_scale,
+            strength,
+            warmth,
         };
+        assert_eq!(
+            flicker,
+            flicker.clamped(),
+            "flicker outside the ruled bounds"
+        );
+        let reach = reach * flicker.reach;
+        let bp = bp * flicker.strength;
+        let light_colour = flicker.colour(&palette.game);
         // A void's rim: the tiles of a chasm beside ground, where the light
         // catches; the rest of it is black and glyphless, so it reads as a
         // drop and not as unlit floor.
@@ -309,9 +313,6 @@ impl Room {
                     .is_some_and(|e| !e.void && !e.opaque)
             })
         };
-        // Unlike `light::lit_by` (reach + 1), the strength is nil at the edge,
-        // so the pool ends without a step.
-        let reach_sq = reach * reach;
         let on = |list: &[(i32, i32)], x: i32, y: i32| {
             list.iter()
                 .any(|&(px, py)| (px + self.at.0, py + self.at.1) == (x, y))
@@ -354,7 +355,7 @@ impl Room {
                     sprite: None,
                 };
                 if lit {
-                    let fade = (reach_sq - dist_sq).max(0.0) / reach_sq;
+                    let fade = game::fade(dist_sq, reach);
                     // A creature stands out of the falloff; ground and rock
                     // dim with it.
                     let dim = if entry.on.is_some() {
@@ -370,8 +371,8 @@ impl Room {
                             x,
                             y,
                             Some(Lit {
-                                tint: to_rgb(light_colour),
-                                strength_bp: (bp * fade.powf(1.5)) as u32,
+                                tint: light_colour,
+                                strength_bp: game::strength_bp(fade, bp),
                             }),
                         );
                     }

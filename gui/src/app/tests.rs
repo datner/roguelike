@@ -174,3 +174,28 @@ fn time_played_adds_up_frames_and_caps_an_idle_gap() {
     let text = std::fs::read_to_string(saves.join("playtime.csv")).unwrap();
     assert!(text.ends_with("hero,0,40\n"), "{text}");
 }
+
+/// ADR 0031's line: a full map view must stay under 8 ms a frame in a release
+/// build (`cargo test --release -p gui frame_time -- --ignored --nocapture`).
+/// The window is the harness's, 1280 × 800, a whole floor's pool in view; each
+/// frame the clock moves, so the light flickers and nothing is cached.
+#[test]
+#[ignore = "timing: run in release through the command above"]
+fn a_full_map_view_draws_in_under_eight_milliseconds() {
+    use crate::testing::set_clock;
+    use std::time::Duration;
+
+    let mut harness = window("frame-time");
+    type_text(&mut harness, &format!("kkk{}jjj>", "l".repeat(14)));
+    let start = harness.state().started;
+    let frames = 100;
+    let begun = Instant::now();
+    for k in 0..frames {
+        set_clock(Some(start + Duration::from_millis(33) * k));
+        harness.step();
+    }
+    let each = begun.elapsed() / frames;
+    set_clock(None);
+    eprintln!("frame time: {each:?} over {frames} frames");
+    assert!(each < Duration::from_millis(8), "{each:?} a frame");
+}

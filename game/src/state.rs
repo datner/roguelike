@@ -551,7 +551,8 @@ pub(crate) fn event_registry() -> EventRegistry {
 /// never-seen tiles and padding outside the zone stay blank. The player's
 /// held light is baked into the colours (`light`).
 pub fn render_view(state: &GameState, width: i32, height: i32) -> Grid<Cell> {
-    let (mut cells, light) = crate::light::render_layers(state, width, height);
+    let (mut cells, light) =
+        crate::light::render_layers(state, width, height, crate::light::Flicker::REST);
     for y in 0..cells.height {
         for x in 0..cells.width {
             if let (Some(cell), Some(Some(lit))) = (cells.get_mut(x, y), light.get(x, y)) {
@@ -566,23 +567,23 @@ pub fn render_view(state: &GameState, width: i32, height: i32) -> Grid<Cell> {
 /// `render_view` before light.
 pub(crate) fn render_unlit(state: &GameState, width: i32, height: i32) -> Grid<Cell> {
     let camera = camera(state, width, height);
+    // The phase's grade (ADR 0032) is laid on every world cell's colour as it
+    // is made; the marks below (telegraph, intent) are the game speaking and
+    // set backgrounds only, so they keep their colour. Unseen ground and
+    // remembered ground are the palette's dark.
+    let palette = crate::phase::palette(state);
     let mut grid = Grid::new(
         camera.width,
         camera.height,
         Cell {
             glyph: ' ',
             fg: Rgb(200, 200, 200),
-            bg: Rgb(0, 0, 0),
+            bg: palette.dark,
             sprite: None,
         },
     );
     let tiles = state.blueprints.tiles();
     let flag = |flags: &Grid<bool>, x, y| flags.get(x, y) == Some(&true);
-    // The phase's grade (ADR 0032) is laid on every world cell's colour as it
-    // is made; the marks below (telegraph, intent) are the game speaking and
-    // set backgrounds only, so they keep their colour.
-    let palette = crate::phase::palette(state);
-
     for screen_y in 0..camera.height {
         for screen_x in 0..camera.width {
             let (x, y) = camera.screen_to_world((screen_x, screen_y));
@@ -1284,8 +1285,18 @@ pub(crate) mod tests {
 
         let view = render_view(&state, 40, 20);
         let lit = view.get(10, 1).unwrap();
-        // Nine tiles out of eleven, the glow is down to 875 of its 2 000.
-        assert_eq!((lit.fg, lit.bg), (Rgb(104, 95, 87), Rgb(22, 13, 4)));
+        // Nine tiles out of eleven, the glow is down by the falloff.
+        let glow = crate::light::Lit {
+            tint: Rgb(255, 150, 50),
+            strength_bp: crate::light::strength_bp(crate::light::fade(81.0, 11.0), 2_000.0),
+        };
+        assert_eq!(
+            (lit.fg, lit.bg),
+            (
+                crate::light::tint(Rgb(90, 90, 90), glow),
+                crate::light::tint(Rgb(0, 0, 0), glow)
+            )
+        );
         let player_cell = view.get(1, 1).unwrap();
         assert_ne!(player_cell.fg, Rgb(255, 255, 255));
 

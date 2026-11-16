@@ -1393,7 +1393,12 @@ mod tests {
         let before = player_health(&state);
         swing(&mut state, brute);
         assert!(telegraphed(&state).contains(&(1, 1)), "your tile is marked");
-        let (view, _) = crate::light::render_layers(&state, state.map.width, state.map.height);
+        let (view, _) = crate::light::render_layers(
+            &state,
+            state.map.width,
+            state.map.height,
+            crate::light::Flicker::REST,
+        );
         let me = state
             .world
             .get::<&Position>(state.player)

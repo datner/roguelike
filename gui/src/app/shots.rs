@@ -12,7 +12,7 @@ use crate::testing::{WINDOW, harness, press_key, set_clock, setup, type_text, wi
 use super::*;
 
 /// Every shot, in the order they render.
-const SHOTS: [&str; 23] = [
+const SHOTS: [&str; 24] = [
     "menu",
     "origins",
     "play",
@@ -30,6 +30,7 @@ const SHOTS: [&str; 23] = [
     "craft",
     "making",
     "floor",
+    "light",
     "castle",
     "death",
     "fallen",
@@ -278,6 +279,31 @@ fn scene(name: &str) -> Harness<'static, App> {
     harness
 }
 
+/// The `light` strip: the floor at four moments of the held light's flicker
+/// (reach, strength and warmth all differ; the first is at rest), cropped round
+/// the player. The times are picked from `Flicker::at`.
+const LIGHT_TIMES: [f32; 4] = [0.0, 2.4, 0.7, 3.3];
+/// Each frame of the strip: the pool of the light, in pixels.
+const POOL: (f32, f32) = (440.0, 330.0);
+
+fn light_sheet() -> RgbaImage {
+    let mut harness = scene("floor");
+    let start = harness.state().started;
+    let (x, y, w, h) = region("map").unwrap();
+    let (cw, ch) = POOL;
+    let around = (x + (w - cw) / 2.0, y + (h - ch) / 2.0, cw, ch);
+    let frames: Vec<RgbaImage> = LIGHT_TIMES
+        .iter()
+        .map(|seconds| {
+            set_clock(Some(start + Duration::from_secs_f32(*seconds)));
+            harness.step();
+            crop(&harness.render().unwrap(), around)
+        })
+        .collect();
+    set_clock(None);
+    side_by_side(&frames)
+}
+
 /// The effects around the player every `FRAME`, left to right with a thin
 /// gap: one image shows how they move, rise and fade.
 fn fx_sheet() -> RgbaImage {
@@ -358,6 +384,7 @@ fn screenshots() {
     for name in chosen() {
         let image = match name {
             "fx" => fx_sheet(),
+            "light" => light_sheet(),
             _ => crop(&scene(name).render().unwrap(), region),
         };
         save(&dir, name, &image);

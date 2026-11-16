@@ -107,8 +107,8 @@ dark red on the ground, never bright.
 ![The flicker strip](look/flicker.png)
 
 Four frames of the held light in Ash, cropped round the visitor, the chasm rim below: at rest,
-deep and low, pale and high, pale and low. The bounds for slice 3, each a scale on the lit
-values above:
+deep and low, pale and high, pale and low. The bounds (`game::Flicker`, which the mock reads
+too), each a scale on the lit values above:
 
 | | low | high |
 | --- | --- | --- |
@@ -177,12 +177,9 @@ part says nothing of it.
 
 ## What a mock shot is not
 
-- **The pool's edge** is stepped by tile in some places: the mocks go through today's
-  `map_view::draw`, whose mesh is one quad a tile. Slice 3 cuts it finer.
-- **Strength at the edge** falls to nothing; `light::lit_by` uses (reach + 1)², which leaves a
-  small step. Slice 3 matches the mocks.
+- **The pool and its edge** are the game's now (slice 3): the mesh cuts each tile into 3 × 3 sub-quads and the strength is the 1.5th power of the linear falloff, nil at the edge (`game::fade`, `game::strength_bp`).
 - **The chasm** is drawn in (110, 110, 170), brighter than the game's (70, 70, 120), and its rim
-  is a mock-only mark: the game has no chasm rim yet (slice 3 gives it one).
+  is drawn by the game as well (slice 3: `render_layers`, `░` on the tiles beside lit ground).
 - **Blood and the struck tile** are laid on after the grade, and the blood is a mark with its
   own colour, not content graded to grey.
 - **Box characters** on the page are drawn one to a cell and a little larger than the text, so

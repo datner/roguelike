@@ -7,7 +7,7 @@ use front::input::Input;
 use front::menu::Menu;
 use front::session::{Keys, Outcome};
 use front::title::{self, Game, Next, Setup};
-use game::render_layers;
+use game::{Flicker, render_layers};
 
 use crate::fx::Effects;
 use crate::input::{Press, map_cursor, map_game, map_list, map_menu, presses};
@@ -23,6 +23,10 @@ use crate::theme::BG;
 const AUTO_STEP_DELAY: Duration = Duration::from_millis(25);
 /// How often the window redraws for animated sprites.
 const SPRITE_FRAME: Duration = Duration::from_millis(50);
+
+/// How often the held light's flicker is redrawn: a few frames a second more
+/// than it changes, so it moves smoothly and the window stays cheap.
+const FLICKER_FRAME: Duration = Duration::from_millis(33);
 
 pub struct App {
     setup: Setup,
@@ -40,6 +44,9 @@ pub struct App {
     atlas: Option<Atlas>,
     /// The clock sprites animate on.
     started: Instant,
+    /// Whether the last frame had a held light in view: it flickers, so the
+    /// window keeps repainting while it does.
+    lit_in_view: bool,
     /// Time the game in progress has been played, and the last frame: what
     /// calibrates the pacing targets (docs/plans/calibration.md). A gap
     /// longer than `IDLE` between frames counts as `IDLE`: the window away.
@@ -74,6 +81,7 @@ impl App {
             sprites: false,
             atlas: None,
             started: Instant::now(),
+            lit_in_view: false,
             played: Duration::ZERO,
             last_frame: None,
         };
@@ -215,6 +223,8 @@ impl App {
         let session = &game.session;
         let hovered = &mut self.hovered;
         let effects = &self.effects;
+        let started = self.started;
+        let mut lit_in_view = false;
         let sprites = self
             .atlas
             .as_ref()
@@ -240,7 +250,13 @@ impl App {
                 let response = ui.interact(rect, ui.scope_id().with("map"), Sense::CLICK);
                 let layout = Layout::new(rect).shifted(effects.shake(now));
                 let state = session.state();
-                let (mut grid, light) = render_layers(state, layout.width, layout.height);
+                // The held light flickers on the frame clock, so a stopped clock is one
+                // fixed frame; it is never the game's (look, slice 3).
+                let flicker = Flicker::at((now - started).as_secs_f32());
+                let (mut grid, light) = render_layers(state, layout.width, layout.height, flicker);
+                lit_in_view = (0..layout.height).any(|y| {
+                    (0..layout.width).any(|x| light.get(x, y).is_some_and(Option::is_some))
+                });
                 modes::mark(&mut grid, &layout, session);
                 effects.mark(&mut grid, state, &layout, now);
                 map_view::draw(ui.painter(), &layout, &grid, &light, sprites);
@@ -261,6 +277,7 @@ impl App {
             quit |= game.session.handle(input) == Outcome::Quit;
         }
         self.effects.add(game.session.take_fx(), now);
+        self.lit_in_view = lit_in_view;
         if quit {
             self.leave_game();
         }
@@ -280,6 +297,10 @@ impl eframe::App for App {
         } else if self.sprites && self.game.is_some() {
             // Animated sprites turn on the clock, not on input.
             ui.ctx().request_repaint_after(SPRITE_FRAME);
+        } else if self.game.is_some() && self.lit_in_view && ui.input(|input| input.focused) {
+            // The held light flickers on the clock, not on input; an unfocused
+            // window idles.
+            ui.ctx().request_repaint_after(FLICKER_FRAME);
         }
         if self
             .game

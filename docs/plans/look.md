@@ -3,7 +3,7 @@ title: look
 type: note
 permalink: roguelike/plans/look
 status: open
-open_slices: 3
+open_slices: 2
 ---
 
 # Plan: look — an art direction for the Caves in the Stillness, built on eframe
@@ -171,7 +171,7 @@ Done when: the tests pass, `scripts/shots.sh --check` passes on the new referenc
 reads as the ruled mock shot does, `scripts/check.sh` is green, the slice is marked done and
 committed.
 
-### 3. Light — open
+### 3. Light — done
 
 - In `map_view::draw`, replace the one-quad-a-tile background mesh with a finer one
   (Decisions, Light): cut each tile into sub-quads and interpolate the light strength between

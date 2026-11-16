@@ -75,18 +75,60 @@ pub fn screen_tile(state: &GameState, layout: &Layout, at: (i32, i32)) -> Option
     ((0..layout.width).contains(&x) && (0..layout.height).contains(&y)).then_some((x, y))
 }
 
-/// How strongly the light reaches the corner at the top left of cell
-/// `(x, y)`: the average over the four cells that share it, dark ones
-/// counting as none, so light fades smoothly across tile edges.
-pub fn corner_strength(light: &Grid<Option<Lit>>, x: i32, y: i32) -> u32 {
+/// Each tile of lit ground is cut into this many sub-quads a side, so the
+/// falloff shows no tile edge and no diagonal crease.
+const CUTS: usize = 3;
+
+/// How strongly the light reaches the point `(fx, fy)` (in tiles, a tile's
+/// centre at its middle): bilinear between the four nearest tile centres, dark
+/// ones counting as none, so light fades smoothly across tile edges.
+pub fn strength_at(light: &Grid<Option<Lit>>, fx: f32, fy: f32) -> f32 {
     let strength = |x, y| {
         light
             .get(x, y)
             .copied()
             .flatten()
-            .map_or(0, |lit: Lit| lit.strength_bp)
+            .map_or(0.0, |lit: Lit| lit.strength_bp as f32)
     };
-    (strength(x - 1, y - 1) + strength(x, y - 1) + strength(x - 1, y) + strength(x, y)) / 4
+    let (gx, gy) = (fx - 0.5, fy - 0.5);
+    let (x0, y0) = (gx.floor(), gy.floor());
+    let (tx, ty) = (gx - x0, gy - y0);
+    let (x0, y0) = (x0 as i32, y0 as i32);
+    let top = strength(x0, y0) * (1.0 - tx) + strength(x0 + 1, y0) * tx;
+    let bottom = strength(x0, y0 + 1) * (1.0 - tx) + strength(x0 + 1, y0 + 1) * tx;
+    top * (1.0 - ty) + bottom * ty
+}
+
+/// Adds the background of lit tile `(x, y)` to `mesh`: `CUTS` × `CUTS`
+/// sub-quads, each vertex lit by the interpolated strength. Only this tile's
+/// own area is covered, so an unlit tile (a wall) never glows from behind.
+fn add_lit_tile(
+    mesh: &mut Mesh,
+    rect: Rect,
+    light: &Grid<Option<Lit>>,
+    (x, y): (i32, i32),
+    bg: Rgb,
+    lit: Lit,
+) {
+    let first = u32::try_from(mesh.vertices.len()).unwrap_or(u32::MAX);
+    let side = CUTS + 1;
+    for j in 0..side {
+        for i in 0..side {
+            let (u, v) = (i as f32 / CUTS as f32, j as f32 / CUTS as f32);
+            let strength_bp = strength_at(light, x as f32 + u, y as f32 + v).round() as u32;
+            let at = rect.min + vec2(rect.width() * u, rect.height() * v);
+            mesh.colored_vertex(at, color(tint(bg, Lit { strength_bp, ..lit })));
+        }
+    }
+    let side = u32::try_from(side).unwrap_or(0);
+    for j in 0..CUTS as u32 {
+        for i in 0..CUTS as u32 {
+            let a = first + j * side + i;
+            let c = a + side;
+            mesh.add_triangle(a, a + 1, c + 1);
+            mesh.add_triangle(a, c + 1, c);
+        }
+    }
 }
 
 /// Paints the backgrounds, lit tiles blending into their neighbours'
@@ -111,21 +153,7 @@ pub fn draw(
             let rect = layout.tile_rect((x, y));
             let lit = light.get(x, y).copied().flatten();
             match lit {
-                Some(lit) => {
-                    let first = u32::try_from(mesh.vertices.len()).unwrap_or(u32::MAX);
-                    for (corner, (dx, dy)) in [
-                        (rect.left_top(), (0, 0)),
-                        (rect.right_top(), (1, 0)),
-                        (rect.right_bottom(), (1, 1)),
-                        (rect.left_bottom(), (0, 1)),
-                    ] {
-                        let strength_bp = corner_strength(light, x + dx, y + dy);
-                        let bg = tint(cell.bg, Lit { strength_bp, ..lit });
-                        mesh.colored_vertex(corner, color(bg));
-                    }
-                    mesh.add_triangle(first, first + 1, first + 2);
-                    mesh.add_triangle(first, first + 2, first + 3);
-                }
+                Some(lit) => add_lit_tile(&mut mesh, rect, light, (x, y), cell.bg, lit),
                 None if cell.bg != Rgb(0, 0, 0) => mesh.add_colored_rect(rect, color(cell.bg)),
                 None => {}
             }
@@ -191,7 +219,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_corner_averages_the_light_of_the_four_cells_around_it() {
+    fn light_is_interpolated_between_tile_centres_and_dark_counts_as_none() {
         let lit = |strength_bp| {
             Some(Lit {
                 tint: Rgb(255, 0, 0),
@@ -201,10 +229,40 @@ mod tests {
         let mut light = Grid::new(3, 2, None);
         light.set(0, 0, lit(400));
         light.set(1, 0, lit(800));
-        light.set(1, 1, lit(1_200));
-        assert_eq!(corner_strength(&light, 1, 1), (400 + 800 + 1_200) / 4);
-        assert_eq!(corner_strength(&light, 0, 0), 100, "off the grid is dark");
-        assert_eq!(corner_strength(&light, 3, 2), 0);
+        assert_eq!(strength_at(&light, 0.5, 0.5), 400.0, "at a centre");
+        assert_eq!(strength_at(&light, 1.0, 0.5), 600.0, "between two");
+        assert_eq!(
+            strength_at(&light, 1.0, 1.0),
+            300.0,
+            "a corner averages four"
+        );
+        assert_eq!(strength_at(&light, 2.5, 1.5), 0.0, "dark");
+    }
+
+    #[test]
+    fn a_wall_between_two_lit_tiles_does_not_glow_from_behind() {
+        let lit = Lit {
+            tint: Rgb(255, 150, 50),
+            strength_bp: 4_000,
+        };
+        let mut light = Grid::new(3, 1, None);
+        light.set(0, 0, Some(lit));
+        light.set(2, 0, Some(lit));
+        let panel = Rect::from_min_size(pos2(0.0, 0.0), vec2(TILE.x * 3.0, TILE.y));
+        let layout = Layout::new(panel);
+        let mut mesh = Mesh::default();
+        for x in [0, 2] {
+            let rect = layout.tile_rect((x, 0));
+            add_lit_tile(&mut mesh, rect, &light, (x, 0), Rgb(0, 0, 0), lit);
+        }
+        let wall = layout.tile_rect((1, 0));
+        assert!(!mesh.vertices.is_empty());
+        assert!(
+            mesh.vertices
+                .iter()
+                .all(|v| v.pos.x <= wall.min.x || v.pos.x >= wall.max.x),
+            "no vertex inside the unlit tile"
+        );
     }
 
     #[test]
