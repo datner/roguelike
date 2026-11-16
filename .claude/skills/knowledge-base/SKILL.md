@@ -42,7 +42,7 @@ Basic-memory gives every note a frontmatter block (title, type, permalink); keep
 `bm_edit` (in Bash: `bm tool edit PATH --project roguelike --command …`, which needs no tool
 schema loaded) changes a note by heading or by exact text without the file being read first,
 touches only the lines it names, and updates the index at once. `Edit` needs the file read, and
-the index is only sure to know a plain file change after `bm reindex`.
+the index is only sure to know a plain file change after `bm reindex -p roguelike`.
 
 - Use `bm_edit` when you know the place but have not read the file:
   - `append` to add a line at a note's end; `insert_after_section` / `insert_before_section` to
@@ -62,4 +62,5 @@ the index is only sure to know a plain file change after `bm reindex`.
 - Pass `expected_checksum` (from `bm_read`) only when someone else may be editing the note
   meanwhile: the owner in their editor, or another agent on the same doc.
 - After a batch of plain `Edit`s to `docs/` that a later search in the same session depends on,
-  run `bm reindex`.
+  run `bm reindex -p roguelike` (without `-p` it reindexes every project; `--search` skips the
+  embeddings when only text search is needed).
