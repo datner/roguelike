@@ -137,10 +137,13 @@ overpowering an encounter is a choice of its own, paid in HP.
 - **Openings are the currency.** A creature that is off balance is open. Some actions make an
   opening (a shove, a trip, a blocked blow, an ambush, a foe stepping onto rubble); others spend
   one (the heavy techniques hit far harder into it). A style is a way of making and spending
-  openings. **Now:** off balance is made by a trip, a headbutt, a lunge at Fencing 5, waking by harm, a blow turned aside (its striker), a step onto rubble and a shove into a wall, a closed door or a creature; little spends it.
+  openings. **Now:** off balance is made by a trip, a headbutt, a lunge at Fencing 5, waking by harm, a blow turned aside (its striker), a step onto rubble and a shove into a wall, a closed door or a creature. Lunge, Vertical slash, Heavy swing and a
+  bump with a knife spend it for +100%; no origin's build starts with one, so the origins' lines
+  make openings (a trip) more than they spend them.
 - **The bump is a choice.** What a plain attack does depends on the weapon and where you stand: a
   spear strikes two tiles deep, an axe everyone adjacent, a rapier lunges across a gap, a mace
-  knocks back. **Now:** not built; the bench's winning line is to walk and bump.
+  knocks back. **Now:** the rapier strikes through, the sabre in an arc, the bows knock back one
+  tile; no spear, axe or mace. The origins' builds now trip first and bump or shoot after.
 - **Telegraphs, never Simon says.** A heavy blow is announced a turn ahead with its tiles shown,
   and the telegraph shows target and kind together. The answers trade: step away and lose tempo,
   interrupt (a hit staggers it, a miss eats the blow), or take it on armour. Stepping back is not
@@ -159,7 +162,9 @@ overpowering an encounter is a choice of its own, paid in HP.
   keeps distance. Spells and shots make openings like shoves do (a frozen foot, a pinned cloak), so
   one currency runs through all three.
 - **Measured.** Per fight a build wins, the bench reports how many kinds of action it used and what
-  share were plain bumps. Target: three kinds or more at par, none over 60% of turns.
+  share were plain bumps. Target: three kinds or more at par, none over 60% of turns. **Now:** on
+  the Caves dive all seven origin builds pass (three to five kinds, the commonest at 33% to 56%).
+  The duelist still dies early, a survival miss older than this.
 
 ## Creatures and encounters
 

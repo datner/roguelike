@@ -4,6 +4,6 @@
     note: "a new wanderer that fights groups from a corridor or doorway",
     extends: "wanderer",
     origin: "Wanderer",
-    policy: [Fire, Bump],
+    policy: [Perform("Trip"), Fire, Bump],
     tactics: [Chokepoint],
 )

@@ -4,5 +4,5 @@
     name: "wanderer",
     note: "a new wanderer: short bow, quiver and torch, Archery 1",
     origin: "Wanderer",
-    policy: [Fire, Bump],
+    policy: [Perform("Trip"), Fire, Bump],
 )

@@ -3,5 +3,5 @@
     name: "duelist",
     note: "a new duelist: rapier, the off hand empty, fencing followed at 1",
     origin: "Duelist",
-    policy: [Bump],
+    policy: [Perform("Trip"), Bump],
 )

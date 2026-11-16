@@ -4,6 +4,6 @@
     note: "a new duelist that fights groups from a corridor or doorway",
     extends: "duelist",
     origin: "Duelist",
-    policy: [Bump],
+    policy: [Perform("Trip"), Bump],
     tactics: [Chokepoint],
 )

@@ -156,7 +156,7 @@ everything after it is widening something known to be good, and so there is a th
 
 1. `setting` — built: the bible's blocking questions settled, and the words of this one floor
    rewritten. Not code; the owner's, with drafts to react to.
-2. `turn-feel` — the bench's action-variety measure and its baseline; then weapon shapes for the
+2. `turn-feel` — built: the bench's action-variety measure and its baseline; then weapon shapes for the
    bump, and openings made and spent, over the weapons and techniques that exist.
 3. `intents` — every hostile on the floor shows its next action.
 4. `look` — the art direction as a document with mock shots: one season's palette, the light,
@@ -537,11 +537,10 @@ The owner's calls. Each has a recommendation, taken as the plan until changed.
 
 ## Next
 
-The first three jobs.
+The next jobs (`setting` and `turn-feel` are built).
 
-1. `turn-feel`, starting with the bench's action-variety baseline, so the complaint has a number.
-2. `intents`: every hostile on the floor shows its next action.
-3. `look`, as a document with mock shots, before any drawing code.
+1. `intents`: every hostile on the floor shows its next action.
+2. `look`, as a document with mock shots, before any drawing code.
 
 CI (Automation, step 1) is agent work that runs beside these and waits on none of them.
 

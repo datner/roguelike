@@ -7,7 +7,7 @@
         Technique(
             domain: Martial,
             reach: 1,
-            recharge: 600,
+            recharge: 400,
             stamina: 0,
             riders: [Effect("OffBalance")],
             bonuses: [(style: "Bow dancing", from_level: 1, accuracy: 1, recharge_pct: -33)],

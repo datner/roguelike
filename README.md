@@ -132,7 +132,10 @@ This is a Cargo workspace with four crates:
     manuals teach techniques when studied
     (`Teaches`), inspiration can bring one (the cleave), and a followed
     style invents its own at levels of its skill (Fencing the lunge,
-    Brawling the shove), only in a real fight.
+    Brawling the shove), only in a real fight. A creature knocked off
+    balance is open: a trip makes it, and heavy blows and knives hit it
+    harder. A rapier bump strikes through, a sabre's in an arc, a bow's
+    knocks back.
   - Sides and summons (ADR 0015): hostiles and the player's side, a summon
     on its owner's. AI goes for the nearest enemy it perceives; summons
     last until their binding runs out or their owner dies.

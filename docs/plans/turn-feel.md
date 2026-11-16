@@ -2,8 +2,8 @@
 permalink: roguelike/plans/turn-feel
 title: turn-feel
 type: note
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 
 # Plan: turn-feel — a fight has more than one right action, and the bench can tell
@@ -187,7 +187,7 @@ marked done and committed.
 Done when: the tests pass, the bench report is committed, `scripts/check.sh` is green, the slice is
 marked done (naming the ADR) and committed.
 
-### 6. The origins' lines — open
+### 6. The origins' lines — done
 
 - Give each origin build in `bench/builds/` (pitfighter, duelist, hedgemage, wanderer, and their
   careful variants) a policy that uses what it starts with: a maker, then a spender or its
@@ -206,6 +206,27 @@ marked done (naming the ADR) and committed.
 Done when: the bench report with the final numbers is committed, each origin's variety numbers
 before (slice 1) and after are written under this slice, `scripts/check.sh` is green, the slice is
 marked done and committed.
+
+Built. Policies: pit fighter (and careful) Headbutt, Trip, Bump; duelist (and careful) Trip, Bump;
+wanderer (and careful) Trip, Fire, Bump; hedge mage unchanged (Firebolt, ArcaneLance, MagicMissile,
+Bump). No policy needed `Spend`: the duelist's rapier and the wanderer's bow have no spender, and
+the pit fighter has none either. One number moved: Trip's recharge 600 to 400 (one round). A second
+round, off balance's duration 300 to 400, made the wanderer's fights longer and was reverted.
+
+Caves dive, kinds per won fight, kinds pooled, most used (slice 1 then now):
+- pit fighter: 2.6, 3, bump 54% then 2.6, 3, bump 47%.
+- duelist: 1.0, 1, bump 100% then 2.1, 3, bump 56%.
+- hedge mage: 2.2, 4, ArcaneLance 37% then 2.2, 4, ArcaneLance 38% (unchanged).
+- wanderer: 1.1, 2, bump 85% then 2.4, 4, bump 36%.
+- pit fighter (careful): 2.7, 4, bump 49% then 2.6, 4, bump 41%.
+- duelist (careful): 1.0, 1, bump 99% then 2.1, 3, bump 56%.
+- wanderer (careful): 1.1, 3, bump 75% then 2.3, 5, bump 33%.
+
+All seven pass the target on the Caves dive. What they lack, for the owner: the duelist's line is
+only Trip then bump until Fencing 3 teaches Lunge, so its variety rests on the rapier's shaped
+bump; the hedge mage and the wanderer pass on spell names and a trip, with no spender (casting
+and shooting stay a later plan's). The duelist still misses survival (floor 3 reached by 1 run in
+20, before this plan 1 in 10) and, newly, fight length 8.1.
 
 ## Out of scope
 
