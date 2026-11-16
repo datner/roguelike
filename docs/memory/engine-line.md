@@ -12,7 +12,7 @@ On 2026-10-21 the user chose eframe/egui for `gui` and asked to be told when to 
 - [rule] Do not propose an engine move (Bevy, macroquad) for light, motion, particles or audio; build them with the `Painter` and an audio crate beside eframe
 - [rule] Stop and ask only at ADR 0031's two lines: a wanted look that needs post-processing over the whole window, or frame time over ~8 ms on a full map view in release that cannot be brought down
 - [rule] A wgpu paint callback for the map is allowed but proposed and agreed first
-- [why] The cost of an engine (second ECS, panel port, new shots harness, compile times) is far larger than the few parts the game needs from one.
+- [why] The cost of an engine (second ECS, panel port, new shots harness, compile times) is far larger than the few small parts the game needs from one.
 
 ## Relations
 - part_of [[Memory]]
