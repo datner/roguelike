@@ -6,6 +6,8 @@ permalink: roguelike/bible
 
 # Bible
 
+The game is called _Those Who Came_.
+
 What the world is and how it feels: the reference for every word, picture and
 sound in the game. How the game works is [[gdd]]. When this document and a plan disagree on meaning or tone, this one
 holds.
@@ -199,11 +201,13 @@ everything the game says itself, and a second, set apart, for what people say.
   chasms. They are the familiar ground and the first place a lineage goes.
 - **The Castle** looks built: rooms, corridors, doors, halls. Nobody knows of a
   builder, and it is under the ground. That is its wrong detail and it is never
-  remarked on. **[Claude]** Its rooms are nearly right for people and not quite:
-  a stair with no landing, a door that opens on stone.
+  remarked on. **[Claude]** It is built for use and shows none: no soot above the
+  hearths, no wear on the steps, and the steps a hand too high for a person.
+  (The owner turned down "a stair with no landing, a door that opens on
+  stone": in a game those read as software errors.)
 - **Deeper is stranger.** The first floors are what the folk name promises.
   Further down the name fits less.
-- **A bottom** is as far as anyone has gone. **[Claude]** It is where the phase
+- **A bottom** is as far as anyone has gone. It is where the phase
   is thickest: what waits there is the phase's own, and what can be carried out
   is a piece of it. People call it the bottom because nobody has found a way
   further.
@@ -288,7 +292,7 @@ consumed that does not burn.
 - **What links one visitor to the next is hearsay, and sometimes blood.** "Maybe
   they heard the original guy came here? Who knows." A son following a father is
   the rare case and the moving one.
-- **The line.** **[Claude]** "Lineage" means the line of those who came down
+- **The line.** "Lineage" means the line of those who came down
   this entrance, and what the place and the camp keep of them. It is not a
   bloodline, though blood is sometimes in it. Nobody at camp mistakes a new
   visitor for the last one.
@@ -297,8 +301,8 @@ consumed that does not burn.
 
 ### Those below
 
-What the creatures are to the place. The goblins' line is the owner's for now;
-the other three are **[Claude]**.
+What the creatures are to the place. The goblins' line holds for now (see its last
+sentence); the restless dead's is still **[Claude]**.
 
 - **Goblins came too.** Long ago and for their own reasons, and they stayed.
   They are people: they have a tongue, beliefs, quarrels, fear. They know the
@@ -307,7 +311,7 @@ the other three are **[Claude]**.
   not the place's creatures at all. They are its oldest visitors. This holds
   for now; it is hard to make it mean something in play, and it may change if
   no way is found.
-- **The restless dead** are those who died below and did not stay down. Nobody
+- **The restless dead** **[Claude]** are those who died below and did not stay down. Nobody
   knows why some do. Some of them were visitors, and a line that goes on long
   enough meets its own.
 - **Natives** are of a phase. They are there when it is and not when it is not,
@@ -402,13 +406,11 @@ Rules for all of them:
 - **The player's own doing is the best material.** What an earlier life did, met
   again and told wrong, is worth more than anything written in advance.
 - **The first dive makes both promises, plainly.** The place is not what it
-  seems, and what you dig up is someone's history. **[Claude]** A lineage's
+  seems, and what you dig up is someone's history. A lineage's
   first visitor arrives as another is leaving: a wanderer who went down twice,
   lost an arm, and is going home. He says a few lines and is not seen again.
   He knows only what happened to him and is wrong about part of it. What he
-  left is below. (The owner's other options: a first dive scripted further, or
-  a mysterious stranger; a stranger who knows more than he says would be a
-  narrator who knows.)
+  left is below.
 - **The strange is rationed.** One wrong detail on the first dive. A further
   phase met, unnamed, somewhere in the first lives. Explanations never.
 
@@ -453,7 +455,9 @@ Checks for a new phase, dungeon, creature, find, person or line of text:
 
 ## Undecided
 
-- The game's name. **[Claude]** One suggestion, to react to: _Those Who Came_.
+- The Castle's wrong detail (The place): the first proposal was turned down,
+  the second is not ruled on.
+- The restless dead's line (Those below): not ruled on.
 - What the Stillness embodies: no change at all, the third of a trio with the
   Tempest and the Mire, or something kept for the true ending.
 - What the Rime, the Tempest and the Mire show when understood.

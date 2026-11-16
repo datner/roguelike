@@ -104,7 +104,7 @@ player at a way-landing is choosing between the two.
 
 - **The game says what a thing does, never what it is.** Rules and numbers are stated in full and
   are true. What a phase, a dungeon or a creature is, and why, is never stated by any screen.
-  **[Claude]** This line is how pillar 7 and the bible's "nothing is explained" both hold; without
+  This line is how pillar 7 and the bible's "nothing is explained" both hold; without
   it they read as a contradiction.
 - **The game never lies; people do.** Only people mislead, and their words are marked as theirs
   ("They say…").
@@ -151,7 +151,8 @@ overpowering an encounter is a choice of its own, paid in HP.
   close, a parting shot covers a withdrawal, and hostiles have morale: they break and flee too.
 - **Not every fight is mandatory.** Going round, hiding, luring and talking skip one. Fighting
   gives loot and martial xp; skipping keeps HP and rest budget.
-- **Casting and shooting are fights of their own.** **[Claude]** The rules above are melee's, and
+- **Casting and shooting are fights of their own.** (Taken up by the owner as a
+  direction; unfinished.) The rules above are melee's, and
   the bench shows every other build dominated. The decision a caster makes each turn is what to
   pay: a discipline is a risk (mana runs out, heat builds toward a backlash, reagents are cargo,
   HP is HP). The decision an archer makes is ground: range that matters, cover, and the step that
@@ -205,7 +206,7 @@ sleeping war party round something worth having. **Now:** planned.
 - So a floor is a budget and an avoided fight is HP kept. There is no healing item: a potion that
   heals would undo the budget.
 - Health grows with Toughness and Recovery.
-- **[Claude]** Because the budget refills on every floor, nothing wears down across a dive. What
+- Because the budget refills on every floor, nothing wears down across a dive. What
   rises is the danger of the floors and the worth of what is carried. That is enough only if
   something worth carrying exists: see Finds.
 
@@ -261,7 +262,7 @@ must be obvious on a lineage's first dive, not hours in. The owner's ways to do 
 of the first dive; or open with the character already talking to someone at camp, a wanderer who
 dove twice, lost his arm, and is leaving, and who tells you something; or a mysterious stranger.
 
-**[Claude]** Take the wanderer, and author only what his words need:
+Take the wanderer, and author only what his words need:
 
 - **A lineage's first character arrives as he is leaving.** He says three or four lines and goes,
   and is never seen again. The lines are hearsay like any other: one is true and useful, one is
@@ -299,7 +300,7 @@ dove twice, lost his arm, and is leaving, and who tells you something; or a myst
 - **Other systems read the phase.** A style may thrive in one; a discovery may need its stakes in
   one; a dungeon faction's strength and mood shift with it; its materials carry its properties into
   crafting and cooking.
-- **Attunement** is one skill per phase. **[Claude]** It grows like any skill, by uses that pass a
+- **Attunement** is one skill per phase. It grows like any skill, by uses that pass a
   test while in that phase, not by time spent there, which would reward idling. It pays off in one
   place: how much of the phase's lean you get, where a native gets all of it.
 - **Phases have opposites**, arranged on a wheel. **Now:** the opposite is data that nothing reads.
@@ -373,7 +374,7 @@ abilities: from what the creature is; never learned, never on a scroll
   first hour.
 - **A want must never fight the player's own wants or become a chore.** The player wants to
   progress and to chase a build; a want that pulls against that, or that asks for something dull,
-  is a defect. **[Claude]** The rules that keep it so:
+  is a defect. The rules that keep it so:
   - A want is an offer of an ending, never a duty. Ignoring it costs nothing: no penalty, no
     timer, no reminder beyond its line in the journal.
   - Its condition is over what a life gathers by diving at all (worth banked, depth reached,
@@ -505,7 +506,7 @@ Three sources.
 - **The first ending is simple**: bring home what lies at any dungeon's bottom (the roadmap's
   recommendation). It must come within the first three lives.
 - **The origin's want, met, is a character ending.**
-- **[Claude] The other kinds of character ending**: a bottom's thing brought home; a faction's
+- **The other kinds of character ending**: a bottom's thing brought home; a faction's
   highest standing; an advanced style mastered. Each is a condition, and the
   journal shows the ones in reach.
 - **At an ending a character may retire or go on.** Retiring is never required and should be very
@@ -513,7 +514,7 @@ Three sources.
 - **A retirement is worth what the life was**: depth, discoveries, deeds. Retiring a short life
   gives little, so retiring early is never the best line.
 - **World endings** run through factions and through what the lineage has understood.
-- **[Claude] The true ending is reached by understanding, not by force**: it is open to a lineage
+- **The true ending is reached by understanding, not by force**: it is open to a lineage
   that has understood every phase, the Stillness last, and it is one character's dive. What is at
   the end explains nothing. One character can still do it all as the first of its line.
 - **Now:** a life ends by dying or being abandoned.
@@ -737,15 +738,8 @@ with the map full screen and panels as overlays.
 
 ## Still Claude's
 
-Each is marked **[Claude]** where it stands. In order of how much rests on them:
-
-1. The first dive: the one-armed wanderer, his camp, what he left below (Dives).
-2. The rules that keep a want from being a chore (Origins).
-3. The game says what a thing does, never what it is (Rules every system shares).
-4. Casting is a decision about payment, shooting about ground, and both make openings (Fights).
-5. Attunement grows by use, not time spent (Phases).
-6. The other kinds of character ending (Endings).
-7. The true ending is reached by understanding (Endings).
+None in this document: the owner took up all seven on 2026-11-16 (casting and shooting as a
+direction, unfinished). [[bible]] still has two: the Castle's wrong detail and the restless dead.
 
 ## Undecided
 
