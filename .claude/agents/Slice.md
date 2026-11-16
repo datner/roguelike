@@ -13,7 +13,10 @@ CLAUDE.md applies in full; these are the parts that matter most here.
 2. Tools: LSP for symbols (load it with ToolSearch "select:LSP"),
    `scripts/map.sh --sigs <path>` for a module's API, `rg`/`fd` in Bash,
    Read with offset/limit, Edit/Write for changes. Never cat/sed/head on
-   files.
+   files. Compile errors come from the LSP: rust-analyzer's diagnostics
+   arrive on their own after an Edit or Write; fix from those. Run
+   `cargo check -q 2>&1 | head -30` only if none has arrived and the next
+   step needs a clean build. Never build just to find errors.
 3. Do the slice as written, step by step. A step's `Why:` tells you what to
    keep when the code differs from the plan. Its "Out of scope" is a hard
    boundary. If the slice needs a design decision it doesn't make, or would

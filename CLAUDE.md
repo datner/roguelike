@@ -36,8 +36,8 @@ driving a `front::Session` with inputs, and drawing with `scripts/shots.sh`.
 
 ## Tool usage
 
-The SessionStart hook prints the tool checklist (IDE, LSP, map --sigs, rg/fd,
-Read, Edit); these are the rest.
+The SessionStart hook prints the tool checklist (LSP for symbols and compile
+errors, map --sigs, rg/fd, Read, Edit); these are the rest.
 
 - A PreToolUse hook rejects `cat`/`head`/`tail`/`sed`/`awk`/`less` on files,
   even when the harness suggests Bash for reading. If it fires, switch tools;
@@ -46,7 +46,8 @@ Read, Edit); these are the rest.
 - Scripts that rewrite files (`sed -i`) skip the rustfmt hook; keep them for
   one-off mechanical changes.
 - The LSP is the devShell's rust-analyzer (`.claude/skills/rust-lsp/`); the
-  first query waits for indexing.
+  first query waits for indexing. Its diagnostics after an edit are where
+  compile errors come from, whether or not the IDE is connected.
 
 ## Reading policy
 
