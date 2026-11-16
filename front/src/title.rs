@@ -157,7 +157,7 @@ fn load_or_new(
     })?;
     match saves::load(save_path, blueprints)? {
         Loaded::Saved(mut state) => {
-            state.log.push(format!("Welcome back, {character}."));
+            state.log.push(format!("{character} goes on."));
             if setup.seed.is_some() {
                 state
                     .log

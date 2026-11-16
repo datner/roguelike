@@ -144,18 +144,25 @@ pub fn log(state: &GameState, rows: usize, why: bool) -> Vec<Row> {
     out
 }
 
-/// A death's chain for the status line: ": killed by the goblin's blow (5);
-/// outnumbered by 2; 3 rest left; The caves, floor 3".
+/// A death's chain as sentences, flat: "Killed by the goblin's blow (5).
+/// Outnumbered by 2. No rest left. The Caves, floor 3." The place comes
+/// from content, so its folk name keeps its capital.
 pub fn death_chain(death: &game::DeathView) -> String {
     let mut parts = vec![format!("killed by {} ({})", death.killer, death.amount)];
     if death.outnumbered > 0 {
         parts.push(format!("outnumbered by {}", death.outnumbered));
     }
-    if let Some(left) = death.rest_left {
-        parts.push(format!("{left} rest left"));
+    match death.rest_left {
+        Some(0) => parts.push("no rest left".to_string()),
+        Some(left) => parts.push(format!("{left} rest left")),
+        None => {}
     }
     parts.push(death.place.clone());
-    format!(": {}", parts.join("; "))
+    parts
+        .iter()
+        .map(|part| format!("{}.", capitalize(part)))
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// A life in one line, for the death panel and the Fallen list: "Ana, Pit
@@ -375,11 +382,19 @@ mod tests {
             amount: 5,
             outnumbered: 2,
             rest_left: Some(3),
-            place: "The caves, floor 3".into(),
+            place: "The Caves, floor 3".into(),
         };
         assert_eq!(
             death_chain(&death),
-            ": killed by the goblin's blow (5); outnumbered by 2; 3 rest left; The caves, floor 3"
+            "Killed by the goblin's blow (5). Outnumbered by 2. 3 rest left. The Caves, floor 3."
+        );
+        let spent = game::DeathView {
+            rest_left: Some(0),
+            ..death.clone()
+        };
+        assert_eq!(
+            death_chain(&spent),
+            "Killed by the goblin's blow (5). Outnumbered by 2. No rest left. The Caves, floor 3."
         );
         let alone = game::DeathView {
             outnumbered: 0,
@@ -388,7 +403,7 @@ mod tests {
         };
         assert_eq!(
             death_chain(&alone),
-            ": killed by the goblin's blow (5); The caves, floor 3"
+            "Killed by the goblin's blow (5). The Caves, floor 3."
         );
     }
 

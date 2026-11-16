@@ -187,7 +187,7 @@ pub fn windows(ui: &egui::Ui, session: &Session, scrolled: &mut Option<usize>) -
     match session.mode() {
         Mode::Choose(chooser) => {
             let rows = throwables(state).iter().map(text::item).collect();
-            chooser_window(ui, "Throw what?", rows, chooser.selected())
+            chooser_window(ui, "Throw", rows, chooser.selected())
         }
         Mode::ChooseSpell(chooser) => {
             let rows = spells(state)
@@ -203,7 +203,7 @@ pub fn windows(ui: &egui::Ui, session: &Session, scrolled: &mut Option<usize>) -
                     row
                 })
                 .collect();
-            chooser_window(ui, "Cast what?", rows, chooser.selected())
+            chooser_window(ui, "Cast", rows, chooser.selected())
         }
         Mode::ChooseTechnique(chooser) => {
             let rows = techniques(state)
@@ -219,7 +219,7 @@ pub fn windows(ui: &egui::Ui, session: &Session, scrolled: &mut Option<usize>) -
                     row
                 })
                 .collect();
-            chooser_window(ui, "Perform what?", rows, chooser.selected())
+            chooser_window(ui, "Perform", rows, chooser.selected())
         }
         Mode::ChoosePhase(chooser) => {
             let all = phases(state);
@@ -229,13 +229,7 @@ pub fn windows(ui: &egui::Ui, session: &Session, scrolled: &mut Option<usize>) -
                 .get(chooser.selected())
                 .map(text::phase_details)
                 .unwrap_or_default();
-            chooser_with_details(
-                ui,
-                "Wait for which phase?",
-                rows,
-                chooser.selected(),
-                &details,
-            )
+            chooser_with_details(ui, "Wait for", rows, chooser.selected(), &details)
         }
         Mode::ChooseRecipe(list) => {
             let rows = recipes(state)
@@ -244,7 +238,7 @@ pub fn windows(ui: &egui::Ui, session: &Session, scrolled: &mut Option<usize>) -
                 .collect();
             list_window(
                 ui,
-                "Make what?",
+                "Make",
                 rows,
                 list.selected(),
                 &[],

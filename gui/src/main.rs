@@ -67,13 +67,13 @@ fn main() -> ExitCode {
     };
     let options = eframe::NativeOptions {
         viewport: eframe::egui::ViewportBuilder::default()
-            .with_title("Roguelike")
+            .with_title("Those Who Came")
             .with_inner_size([1280.0, 800.0]),
         ..Default::default()
     };
     let character = args.character;
     let ran = eframe::run_native(
-        "Roguelike",
+        "Those Who Came",
         options,
         Box::new(|creation| {
             gui::theme::apply(&creation.egui_ctx);

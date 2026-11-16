@@ -26,3 +26,25 @@ The word list shows each line the setting plan changed, before and after, so the
 | `data/origins.ron` Hedge mage summary | Self-taught in a little fire and a little of the arcane: three spells and a torch. | Taught themself a little fire and a little else. Three spells and a torch. |
 
 Checked and kept: every blueprint `Name` and `Note` that reaches the Caves floor, `data/properties.ron` notes, `data/legacy.ron` gap names.
+
+## Slice 3: the screens
+
+| Where | Before | After |
+| --- | --- | --- |
+| Title screen title (`front/src/menu.rs`) | Roguelike | Those Who Came |
+| Window title (`gui/src/main.rs`) | Roguelike | Those Who Came |
+| Menu, a living character is in the way (`front/src/menu.rs`) | {name} still lives: continue them, or delete them to start anew. | {name} is still alive. Continue, or delete them to start again. |
+| Menu, delete screen body (`front/src/menu.rs`) | Its save cannot be recovered. | This cannot be undone. |
+| Menu, delete screen heading (`front/src/menu.rs`) | Delete {name}? | Delete {name}. |
+| Log on continuing (`front/src/title.rs`) | Welcome back, {character}. | {character} goes on. |
+| Death chain (`front/src/text.rs`) | : killed by the goblin's blow (5); outnumbered by 2; 3 rest left; The caves, floor 3 | Killed by the goblin's blow (5). Outnumbered by 2. 3 rest left. The Caves, floor 3. |
+| Death chain, rest spent (`front/src/text.rs`) | 0 rest left | No rest left. |
+| Death status line (`front/src/session.rs`) | You died on turn {n}{chain}. Press any key to return to the title. | You are dead. {chain} Any key: title. |
+| Death window, last line (`front/src/session.rs`) | Their camp will stand in ruins for whoever comes next. | The camp will be ruins when the next one comes. |
+| Throw chooser title (`gui/src/modes.rs`) | Throw what? | Throw |
+| Cast chooser title | Cast what? | Cast |
+| Technique chooser title | Perform what? | Perform |
+| Phase chooser title | Wait for which phase? | Wait for |
+| Recipe chooser title | Make what? | Make |
+
+Checked and kept: the rest of the strings in `front/src` (menu, title, session, text, overlay, targeting, crafting) and `gui/src` (panels, modes, fx), key hints, and the errors for broken saves.

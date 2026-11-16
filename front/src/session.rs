@@ -136,7 +136,7 @@ impl Session {
         Some(vec![
             format!("{} is dead.", self.character),
             crate::text::life(&life),
-            "Their camp will stand in ruins for whoever comes next.".to_string(),
+            "The camp will be ruins when the next one comes.".to_string(),
         ])
     }
 
@@ -446,9 +446,10 @@ impl Session {
             Mode::Aim(aiming) => targeting::status(state, aiming),
             Mode::Look(looking) => targeting::look_status(state, looking),
             _ if state.game_over => format!(
-                "You died on turn {}{}. Press any key to return to the title.",
-                state.now.turn(),
-                game::death(state).map_or_else(String::new, crate::text::death_chain)
+                "You are dead. {}Any key: title.",
+                game::death(state).map_or_else(String::new, |death| {
+                    format!("{} ", crate::text::death_chain(death))
+                })
             ),
             _ => format!(
                 "{}{}{}{}  Turn: {}  Seed: {}",
@@ -961,10 +962,7 @@ mod tests {
         // What the frontend reads of a death; how dying works is `game`'s.
         state.game_over = true;
         let mut session = Session::new(state, "hero");
-        assert_eq!(
-            session.status(),
-            "You died on turn 7. Press any key to return to the title."
-        );
+        assert_eq!(session.status(), "You are dead. Any key: title.");
         let panel = session.death_panel().unwrap();
         assert_eq!(panel[0], "hero is dead.");
         assert!(

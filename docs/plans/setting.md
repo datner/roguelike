@@ -3,7 +3,7 @@ permalink: roguelike/plans/setting
 title: setting
 type: note
 status: open
-open_slices: 3
+open_slices: 2
 ---
 
 # Plan: setting — the bible's blocking questions settled, and one floor's words in its voice
@@ -98,7 +98,7 @@ lines listed under the bible's Undecided (a2dbe08).
 Done when: the words above are in `data/`, `docs/words.md` lists each change, `scripts/check.sh` is
 green, the slice is marked done and committed.
 
-### 3. The screens — open
+### 3. The screens — done
 
 - Add rows to `docs/words.md` under a table for this slice as you go.
 - Set the title screen's title and the window title to `Those Who Came` (`front/src/menu.rs`,

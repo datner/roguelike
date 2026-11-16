@@ -280,7 +280,7 @@ impl Menu {
         match selected {
             NEW => match self.living() {
                 Some(name) => self.show(format!(
-                    "{name} still lives: continue them, or delete them to start anew."
+                    "{name} is still alive. Continue, or delete them to start again."
                 )),
                 None => {
                     self.screen = Screen::Name {
@@ -352,7 +352,7 @@ impl Menu {
                     })
                     .collect();
                 (
-                    "Roguelike",
+                    "Those Who Came",
                     Body::List(rows),
                     "↑↓ select  Enter choose  Esc quit",
                 )
@@ -367,8 +367,8 @@ impl Menu {
                 (
                     "Delete",
                     Body::Text(vec![
-                        format!("Delete {name}?"),
-                        "Its save cannot be recovered.".to_string(),
+                        format!("Delete {name}."),
+                        "This cannot be undone.".to_string(),
                     ]),
                     "Enter delete  Esc cancel",
                 )
@@ -639,7 +639,7 @@ mod tests {
         assert!(menu_rows(&menu)[0].disabled);
         assert_eq!(press(&mut menu, &[Select]), None);
         assert!(!menu.typing());
-        assert!(text(&menu).contains("hero still lives"));
+        assert!(text(&menu).contains("hero is still alive"));
     }
 
     #[test]
@@ -658,7 +658,7 @@ mod tests {
         };
         assert_eq!(lines[0], "Bo: abandoned in camp, turn 3.");
         press(&mut menu, &[Back]);
-        assert_eq!(menu.view().title, "Roguelike");
+        assert_eq!(menu.view().title, "Those Who Came");
         assert!(menu_rows(&menu)[FALLEN].selected);
     }
 
@@ -717,7 +717,7 @@ mod tests {
     fn delete_needs_confirmation() {
         let mut menu = menu(&["a", "b"]);
         press(&mut menu, &[Down, Down, Select, Down, Delete]);
-        assert!(text(&menu).contains("Delete b?"));
+        assert!(text(&menu).contains("Delete b."));
         assert_eq!(press(&mut menu, &[Back]), None);
         assert_eq!(
             press(&mut menu, &[Delete, Select]),
