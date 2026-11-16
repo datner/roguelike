@@ -1,5 +1,5 @@
 kind page
-palette ash
+palette Stillness
 size 80 30
 // The character is dead, so nobody is in their mind: the name, third person, the life in the past (bible, The game's own voice).
 text 10 3
@@ -11,7 +11,7 @@ text 10 3
 ╟──────────────────────────────────────────────────────────╢
 ║                                                          ║
 ║    A goblin's blow ended it. There were two of them,     ║
-║    and no rest left to spend.                            ║
+║    and Ana had been tired for a while.                   ║
 ║                                                          ║
 ║    Ana got as far as the third floor of the Caves,       ║
 ║    and was good with a bow, for what that was worth.     ║

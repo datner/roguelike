@@ -59,7 +59,7 @@ Ash is a grade over the game's own colours: how much colour a thing keeps (`sat`
 is lost leans to, the colour of the held light at rest and at each end of its flicker, the colour
 of the dark, how much of its colour a lit glyph keeps at the rim of the light (`dim`), how much
 remembered ground keeps (`remembered`), and `gain`, how much brighter the world is drawn than the
-grade gives. Slice 2 of the plan makes it data a phase carries.
+grade gives. It is data a phase carries: the Stillness's entry in `data/phases.ron` (ADR 0032), which the mock shots read.
 
 | | Ash |
 | --- | --- |
@@ -119,7 +119,7 @@ values above:
 The colour moves along the line from the deep end through the resting amber to the pale end. A
 frame is a point in these three; the game steps through them slowly (a few frames a second),
 never randomly per frame, and from the frontend's clock, not `GameState.rngs`. The same bounds
-are in `scenes/ash.palette` and `scenes/flicker.scene`.
+are in `scenes/flicker.scene`; the light's three colours are in `data/phases.ron`.
 
 ### The page
 
@@ -157,7 +157,7 @@ character's mind once they are dead, so it is the name and the past tense, third
 > A wanderer.
 >
 > A goblin's blow ended it. There were two of them,
-> and no rest left to spend.
+> and Ana had been tired for a while.
 >
 > Ana got as far as the third floor of the Caves,
 > and was good with a bow, for what that was worth.
@@ -167,6 +167,13 @@ character's mind once they are dead, so it is the name and the past tense, third
 > The camp will be ruins by the time anyone else comes.
 >
 > Any key
+
+The epitaph never names a mechanic (the owner, 2026-11-16): rest is a limit the game sets,
+so the told part says what a person would have seen, and only the dim line of numbers says
+"Rest 0". Rest is told three ways, by what happened: none left, "had been tired for a while";
+killed while resting, "Ana was asleep when it started."; killed within a few turns of
+finishing a rest, "Ana had only just woken." With rest to spare and none of these, the told
+part says nothing of it.
 
 ## What a mock shot is not
 
