@@ -212,12 +212,12 @@ marked done and committed.
 
 ## Connections
 
-Reads
+**Reads**
 - techniques: the `Shove` rider moves the target of a `Strikes(Back)` bump, and a stopped shove applies `OffBalance`.
 - combat: a deflected blow's outcome applies `OffBalance` to its attacker; `Strikes` adds victims where a bump becomes `combat::blow`.
 - encounters: a step ending on a rubble tile applies `OffBalance`.
 
-Read by
+**Read by**
 - techniques: `Spends` on a technique multiplies its blow into an `OffBalance` target and ends the effect.
 - combat: `Spends` on a wielded weapon does the same for a plain bump, read where the blow's modifiers are built.
 - ai: `ai.rs` chooses a ready spending technique first when its enemy is `OffBalance`.
