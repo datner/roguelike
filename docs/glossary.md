@@ -47,6 +47,7 @@ you which meaning keeps the bare word.
 - **spell** — a castable effect with a payload and a shape (`Spell`).
 - **weapon shape** — what a bump with a weapon does beyond one blow: through, arc or back (`Strikes`, docs/plans/turn-feel.md). Say: "shape" alone is a spell's or technique's area.
 - **opening** — a creature that is off balance (`OffBalance`, "reeling" on screen). An action **makes** one or **spends** one (`Spends`): a spent opening is over.
+- **intent** — the game's forecast of a hostile's next action, computed from what it would decide now and never stored (`ai::intent`). Say: a **telegraph** is a promised blow with its tiles fixed (`Telegraph`); an intent may change with the player's move.
 - **discipline** — a way of paying for a spell: mana, heat, reagents, HP. Say: a **school** is a spell's family (`School`); a **domain** a skill's (`skill::Domain`).
 - **origin** — the background a character starts from (`Origin`, ADR 0025). "class" only to say there are none.
 - **legacy** — what a dead character leaves the next of the lineage (`legacy::Legacy`).
