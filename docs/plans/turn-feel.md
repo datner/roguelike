@@ -3,7 +3,7 @@ permalink: roguelike/plans/turn-feel
 title: turn-feel
 type: note
 status: open
-open_slices: 6
+open_slices: 5
 ---
 
 # Plan: turn-feel — a fight has more than one right action, and the bench can tell
@@ -78,7 +78,9 @@ opening and spending it, and the bench report shows whether each origin's line d
 
 ## Slices
 
-### 1. The measure — open
+### 1. The measure — done
+
+Baseline, Caves dive (kinds per won fight, kinds pooled, most used): pit fighter 3.4, 4, step 55%; duelist 1.8, 2, step 51%; hedge mage 2.6, 4, step 29%; wanderer 1.7, 3, step 49%; careful: pit fighter 3.4, 4, step 57%; duelist 1.8, 2, step 51%; wanderer 1.7, 3, step 54% (no careful hedge mage build exists). Two misses: both duelists pool 2 kinds. `step` is the commonest kind of every build; the numbers sit in their own table per dive, not per floor row.
 
 - In `game/src/balance/floors.rs`, make the bot's choice of `Act` visible to its fight loop, and
   record per fight the kind of each turn (Decisions, An action kind) and whether a foe died in it.

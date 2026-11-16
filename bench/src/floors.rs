@@ -164,6 +164,53 @@ pub fn floors(runs: &[DiveRun]) -> Vec<FloorSummary> {
         .collect()
 }
 
+/// A kind holding this share of a build's won-fight turns counts toward the pooled kinds.
+pub const POOLED_SHARE: f64 = 0.05;
+
+/// How varied a build's won fights were over a dive (docs/plans/turn-feel.md): the numbers the
+/// `variety` target judges.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Variety {
+    /// Won fights over all runs.
+    pub won: usize,
+    /// Distinct action kinds per won fight, mean.
+    pub kinds: f64,
+    /// Kinds holding `POOLED_SHARE` or more of the turns of all won fights.
+    pub pooled: usize,
+    /// The commonest kind over all won fights' turns, and its share of them.
+    pub most: Option<(String, f64)>,
+}
+
+pub fn variety(runs: &[DiveRun]) -> Variety {
+    let fights: Vec<&BTreeMap<String, u32>> = runs
+        .iter()
+        .flat_map(|run| &run.floors)
+        .flat_map(|floor| &floor.won)
+        .collect();
+    let mut totals: BTreeMap<&str, u32> = BTreeMap::new();
+    for fight in &fights {
+        for (kind, turns) in *fight {
+            *totals.entry(kind).or_default() += turns;
+        }
+    }
+    let all = f64::from(totals.values().sum::<u32>());
+    if fights.is_empty() || all == 0.0 {
+        return Variety::default();
+    }
+    Variety {
+        won: fights.len(),
+        kinds: fights.iter().map(|fight| fight.len() as f64).sum::<f64>() / fights.len() as f64,
+        pooled: totals
+            .values()
+            .filter(|&&turns| f64::from(turns) / all >= POOLED_SHARE)
+            .count(),
+        most: totals
+            .iter()
+            .max_by_key(|&(name, turns)| (*turns, std::cmp::Reverse(*name)))
+            .map(|(name, turns)| (name.to_string(), f64::from(*turns) / all)),
+    }
+}
+
 /// How the runs ended: reached the depth, died (with what killed them,
 /// commonest first), stuck.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -220,8 +267,12 @@ pub fn report(out: &mut String, rows: &[DiveRow], seeds: u64, targets: &Targets)
         for miss in &misses {
             let _ = writeln!(
                 out,
-                "- {} in {}: {} {} (target {}–{})",
-                miss.build, miss.dive, miss.what, miss.value, miss.range.0, miss.range.1
+                "- {} in {}: {} {} (target {})",
+                miss.build,
+                miss.dive,
+                miss.what,
+                miss.value,
+                range_text(miss.range)
             );
         }
     }
@@ -292,7 +343,30 @@ pub fn report(out: &mut String, rows: &[DiveRow], seeds: u64, targets: &Targets)
                 row.build, ended.depth, dive.floors, ended.died, ended.stuck
             );
         }
+        varieties(out, &mine);
         progression(out, &mine, targets);
+    }
+}
+
+/// Per build over the whole dive, not per floor (a floor has too few won fights to say much): how
+/// many action kinds its won fights used. `kinds` is the mean distinct kinds per won fight,
+/// `kinds pooled` the kinds holding 5% or more of all won-fight turns, `most used` the commonest.
+fn varieties(out: &mut String, rows: &[&DiveRow]) {
+    let _ = writeln!(
+        out,
+        "\n| build | won fights | kinds | kinds pooled | most used |\n|---|---|---|---|---|"
+    );
+    for row in rows {
+        let variety = variety(&row.runs);
+        let most = variety.most.as_ref().map_or_else(
+            || "-".to_string(),
+            |(kind, share)| format!("{kind} {:.0}%", share * 100.0),
+        );
+        let _ = writeln!(
+            out,
+            "| {} | {} | {:.1} | {} | {most} |",
+            row.build, variety.won, variety.kinds, variety.pooled
+        );
     }
 }
 
@@ -335,6 +409,15 @@ fn progression(out: &mut String, rows: &[&DiveRow], targets: &Targets) {
             reaches.join(" | "),
             keypresses * 60.0 / targets.actions_per_hour
         );
+    }
+}
+
+/// A target range as the report writes it; no upper bound reads "at least".
+fn range_text((low, high): (f64, f64)) -> String {
+    if high.is_infinite() {
+        format!("at least {low}")
+    } else {
+        format!("{low}–{high}")
     }
 }
 
@@ -388,6 +471,11 @@ pub fn json(rows: &[DiveRow], targets: &Targets) -> String {
                 .iter()
                 .map(|(cause, count)| format!("[{},{count}]", text(cause)))
                 .collect();
+            let variety = variety(&row.runs);
+            let most = variety.most.as_ref().map_or_else(
+                || "null".to_string(),
+                |(kind, share)| format!("{{\"kind\":{},\"share\":{}}}", text(kind), number(*share)),
+            );
             let skill = targets::top_skill(&row.runs);
             let reaches: Vec<String> = skill.as_deref().map_or_else(Vec::new, |skill| {
                 targets
@@ -407,7 +495,7 @@ pub fn json(rows: &[DiveRow], targets: &Targets) -> String {
             format!(
                 "{{\"build\":{},\"dive\":{},\"dungeon\":{},\"phase\":{},\"floors_asked\":{},\
                  \"runs\":{},\"floors\":[{}],\"depth\":{},\"bottom\":{},\"died\":{},\"stuck\":{},\"causes\":[{}],\
-                 \"top_skill\":{},\"reach\":[{}]}}",
+                 \"top_skill\":{},\"reach\":[{}],\"variety\":{{\"won\":{},\"kinds\":{},\"pooled\":{},\"most\":{most}}}}}",
                 text(&row.build),
                 text(&row.dive.name),
                 text(&row.dive.dungeon),
@@ -424,7 +512,10 @@ pub fn json(rows: &[DiveRow], targets: &Targets) -> String {
                 ended.stuck,
                 causes.join(","),
                 skill.as_deref().map_or_else(|| "null".to_string(), text),
-                reaches.join(",")
+                reaches.join(","),
+                variety.won,
+                number(variety.kinds),
+                variety.pooled
             )
         })
         .collect();
@@ -484,6 +575,7 @@ mod tests {
             died_to: None,
             rested: 0,
             fights,
+            won: Vec::new(),
             materials: 2,
         }
     }
@@ -528,6 +620,33 @@ mod tests {
         ] {
             assert!(lines.contains(&expected), "{expected:?} not in\n{out}");
         }
+    }
+
+    #[test]
+    fn variety_pools_the_turns_of_won_fights() {
+        let kinds = |pairs: &[(&str, u32)]| {
+            pairs
+                .iter()
+                .map(|&(kind, turns)| (kind.to_string(), turns))
+                .collect::<BTreeMap<_, _>>()
+        };
+        let mut won = floor(10, vec![4, 4, 4]);
+        // 18 bumps, 1 step, 1 Trip: pooled over the dive, the step and the Trip hold exactly 5%.
+        won.won = vec![
+            kinds(&[("bump", 9), ("step", 1)]),
+            kinds(&[("bump", 9), ("Trip", 1)]),
+        ];
+        let run = DiveRun {
+            start: BTreeMap::new(),
+            floors: vec![won, floor(10, vec![2])],
+            ended: End::Depth,
+        };
+        let variety = variety(&[run]);
+        assert_eq!(variety.won, 2);
+        assert_eq!(variety.kinds, 2.0);
+        assert_eq!(variety.pooled, 3);
+        assert_eq!(variety.most, Some(("bump".to_string(), 0.9)));
+        assert_eq!(super::variety(&[]), Variety::default());
     }
 
     #[test]

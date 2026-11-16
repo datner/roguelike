@@ -6,7 +6,7 @@ use serde::Deserialize;
 
 use game::balance::DiveRun;
 
-use crate::floors::{DiveRow, floors};
+use crate::floors::{DiveRow, floors, variety};
 
 /// `bench/targets.ron`.
 #[derive(Debug, Clone, Deserialize)]
@@ -22,6 +22,20 @@ pub struct Targets {
     /// How many runs of some builds should reach a floor.
     #[serde(default)]
     pub survival: Vec<Survival>,
+    /// How many kinds of action the won fights of some builds should use.
+    #[serde(default)]
+    pub variety: Vec<VarietyTarget>,
+}
+
+/// Over a dive, pooled (docs/plans/turn-feel.md, Decisions): at least `kinds` action kinds each
+/// hold 5% or more of the turns of `builds`' won fights, and none holds more than `share`.
+#[derive(Debug, Clone, Deserialize)]
+pub struct VarietyTarget {
+    pub builds: Vec<String>,
+    /// The dives (by name) it applies to.
+    pub dives: Vec<String>,
+    pub kinds: usize,
+    pub share: f64,
 }
 
 /// The share of runs of `builds` that should reach `floor`, for a tier of
@@ -52,6 +66,7 @@ impl Default for Targets {
             floor: (0.0, f64::INFINITY),
             levels: Vec::new(),
             survival: Vec::new(),
+            variety: Vec::new(),
         }
     }
 }
@@ -216,6 +231,29 @@ pub fn misses(rows: &[DiveRow], targets: &Targets) -> Vec<Miss> {
                 ));
             }
         }
+        let variety = variety(&row.runs);
+        for target in targets.variety.iter().filter(|target| {
+            target.builds.contains(&row.build) && target.dives.contains(&row.dive.name)
+        }) {
+            // A build that won no fight has nothing to judge.
+            let Some((kind, most)) = variety.most.as_ref() else {
+                continue;
+            };
+            if variety.pooled < target.kinds {
+                misses.push(miss(
+                    "kinds pooled",
+                    variety.pooled.to_string(),
+                    (target.kinds as f64, f64::INFINITY),
+                ));
+            }
+            if *most > target.share {
+                misses.push(miss(
+                    &format!("share of {kind}"),
+                    format!("{:.0}%", most * 100.0),
+                    (0.0, target.share),
+                ));
+            }
+        }
         let Some(skill) = top_skill(&row.runs) else {
             continue;
         };
@@ -306,6 +344,7 @@ mod tests {
                 floor: 3,
                 share: (0.6, 0.9),
             }],
+            variety: Vec::new(),
         };
         let misses = misses(&[row], &targets);
         let what: Vec<&str> = misses.iter().map(|miss| miss.what.as_str()).collect();
@@ -319,5 +358,66 @@ mod tests {
         );
         assert_eq!(misses[1].value, "100%", "every run reached it: too easy");
         assert_eq!(misses[2].value, "~20");
+    }
+
+    /// Two won fights of a step, a Trip and bumps each: 3 and 3 bumps make 6 of 10 turns,
+    /// three kinds pooled and none over 60%.
+    fn varied_row(bumps: u32, more: u32) -> DiveRow {
+        let fight = |kinds: &[(&str, u32)]| {
+            kinds
+                .iter()
+                .map(|&(kind, turns)| (kind.to_string(), turns))
+                .collect::<BTreeMap<_, _>>()
+        };
+        DiveRow {
+            build: "bumper".into(),
+            dive: Dive {
+                name: "Caves".into(),
+                dungeon: "Caves".into(),
+                phase: None,
+                floors: 1,
+            },
+            runs: vec![DiveRun {
+                start: BTreeMap::new(),
+                floors: vec![FloorRun {
+                    won: vec![
+                        fight(&[("step", 1), ("bump", bumps), ("Trip", 1)]),
+                        fight(&[("step", 1), ("bump", more), ("Trip", 1)]),
+                    ],
+                    ..FloorRun::default()
+                }],
+                ended: End::Depth,
+            }],
+        }
+    }
+
+    #[test]
+    fn variety_wants_kinds_pooled_and_no_kind_over_its_share() {
+        let targets = Targets {
+            variety: vec![VarietyTarget {
+                builds: vec!["bumper".into()],
+                dives: vec!["Caves".into()],
+                kinds: 3,
+                share: 0.6,
+            }],
+            ..Targets::default()
+        };
+        let what = |row: DiveRow| -> Vec<String> {
+            misses(&[row], &targets)
+                .into_iter()
+                .filter(|miss| miss.what.starts_with("kinds") || miss.what.starts_with("share"))
+                .map(|miss| format!("{} {}", miss.what, miss.value))
+                .collect()
+        };
+        assert!(what(varied_row(3, 3)).is_empty());
+        // Ten bumps of fourteen turns.
+        assert_eq!(what(varied_row(5, 5)), ["share of bump 71%"]);
+        let mut only_bumps = varied_row(3, 3);
+        only_bumps.runs[0].floors[0].won = vec![BTreeMap::from([("bump".to_string(), 5)])];
+        assert_eq!(what(only_bumps), ["kinds pooled 1", "share of bump 100%"]);
+        // No won fight: nothing to judge.
+        let mut none = varied_row(3, 3);
+        none.runs[0].floors[0].won.clear();
+        assert!(what(none).is_empty());
     }
 }

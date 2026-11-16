@@ -449,6 +449,7 @@ The floor bot (`docs/plans/floor-bot.md`) plays each build from camp through rea
 - pit fighter in Caves: keypresses per floor 145 (target 150–300)
 - duelist in Caves: keypresses per floor 62 (target 150–300)
 - duelist in Caves: runs reaching floor 3 10% (target 0.6–0.9)
+- duelist in Caves: kinds pooled 2 (target at least 3)
 - hedge mage in Caves: keypresses per floor 78 (target 150–300)
 - wanderer in Caves: fight length 13.0 (target 3–8)
 - wanderer in Caves: keypresses per floor 129 (target 150–300)
@@ -459,6 +460,7 @@ The floor bot (`docs/plans/floor-bot.md`) plays each build from camp through rea
 - fletcher in Caves: floors to Dodge 15 ~35 (target 36–90)
 - pit fighter (careful) in Caves: fight length 8.9 (target 3–8)
 - duelist (careful) in Caves: keypresses per floor 64 (target 150–300)
+- duelist (careful) in Caves: kinds pooled 2 (target at least 3)
 - wanderer (careful) in Caves: fight length 12.0 (target 3–8)
 - pit fighter in Caves in the Embers: fight length 8.4 (target 3–8)
 - pit fighter in Caves in the Embers: keypresses per floor 77 (target 150–300)
@@ -575,6 +577,21 @@ Caves, the starting phase, 6 floors.
 - **sabre veteran**: 6 reached floor 6, 12 died (rat 11, goblin 1), 2 stuck.
 - **tri-sword veteran**: 8 reached floor 6, 11 died (rat 11), 1 stuck.
 
+| build | won fights | kinds | kinds pooled | most used |
+|---|---|---|---|---|
+| pit fighter | 345 | 3.4 | 4 | step 55% |
+| duelist | 111 | 1.8 | 2 | step 51% |
+| hedge mage | 1217 | 2.6 | 4 | step 29% |
+| wanderer | 224 | 1.7 | 3 | step 49% |
+| fletcher | 239 | 1.7 | 3 | step 50% |
+| pit fighter (careful) | 291 | 3.4 | 4 | step 57% |
+| duelist (careful) | 91 | 1.8 | 2 | step 51% |
+| wanderer (careful) | 230 | 1.7 | 3 | step 54% |
+| sabre (10) | 342 | 1.9 | 2 | step 69% |
+| tri-sword (10) | 417 | 3.2 | 3 | step 72% |
+| sabre veteran | 647 | 1.9 | 2 | step 67% |
+| tri-sword veteran | 677 | 3.2 | 3 | step 71% |
+
 | build | most trained | floors to 5 | floors to 10 | floors to 15 | minutes per floor |
 |---|---|---|---|---|---|
 | pit fighter | Dodge | ~5 | ~23 | ~54 | 8.7 |
@@ -623,6 +640,17 @@ Caves, Embers, 6 floors.
 - **pit fighter (careful)**: 0 reached floor 6, 20 died (goblin 10, goblin shaman 3, ember imp 2, goblin brute 2, goblin scout 1, rat 1, unseen 1), 0 stuck.
 - **duelist (careful)**: 0 reached floor 6, 20 died (goblin brute 7, goblin 6, rat 3, ember imp 1, goblin scout 1, goblin shaman 1, unseen 1), 0 stuck.
 - **wanderer (careful)**: 0 reached floor 6, 20 died (goblin 7, goblin shaman 4, ember imp 3, rat 2, unseen 2, goblin brute 1, goblin scout 1), 0 stuck.
+
+| build | won fights | kinds | kinds pooled | most used |
+|---|---|---|---|---|
+| pit fighter | 77 | 3.3 | 4 | step 50% |
+| duelist | 52 | 1.8 | 2 | bump 52% |
+| hedge mage | 1383 | 2.6 | 4 | step 28% |
+| wanderer | 64 | 1.7 | 3 | bump 43% |
+| fletcher | 61 | 1.6 | 3 | bump 42% |
+| pit fighter (careful) | 76 | 3.3 | 4 | step 49% |
+| duelist (careful) | 50 | 1.9 | 2 | bump 52% |
+| wanderer (careful) | 58 | 1.6 | 3 | bump 40% |
 
 | build | most trained | floors to 5 | floors to 10 | floors to 15 | minutes per floor |
 |---|---|---|---|---|---|
@@ -679,6 +707,17 @@ Castle, the starting phase, 6 floors.
 - **pit fighter (careful)**: 0 reached floor 6, 20 died (goblin brute 8, goblin archer 6, goblin 4, goblin shaman 2), 0 stuck.
 - **duelist (careful)**: 0 reached floor 6, 20 died (goblin 6, goblin archer 5, goblin brute 3, unseen 3, goblin shaman 2, goblin scout 1), 0 stuck.
 - **wanderer (careful)**: 0 reached floor 6, 20 died (goblin archer 5, goblin brute 5, goblin scout 4, goblin 3, goblin shaman 2, unseen 1), 0 stuck.
+
+| build | won fights | kinds | kinds pooled | most used |
+|---|---|---|---|---|
+| pit fighter | 300 | 3.0 | 4 | step 37% |
+| duelist | 100 | 1.7 | 2 | bump 60% |
+| hedge mage | 972 | 2.0 | 4 | ArcaneLance 39% |
+| wanderer | 131 | 1.5 | 3 | bump 55% |
+| fletcher | 131 | 1.5 | 3 | bump 55% |
+| pit fighter (careful) | 281 | 3.2 | 4 | step 40% |
+| duelist (careful) | 130 | 1.8 | 2 | bump 53% |
+| wanderer (careful) | 153 | 1.5 | 3 | bump 54% |
 
 | build | most trained | floors to 5 | floors to 10 | floors to 15 | minutes per floor |
 |---|---|---|---|---|---|

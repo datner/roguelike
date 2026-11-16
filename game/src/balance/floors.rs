@@ -92,6 +92,11 @@ pub struct FloorRun {
     /// Each fight's length in keypresses: from an enemy coming into view to
     /// none being in view.
     pub fights: Vec<u32>,
+    /// Of the fights that were won (ended with no enemy in view, the build
+    /// alive and a foe dead in it), the turns spent on each action kind.
+    /// A kind is `bump`, `step`, `wait`, `shot`, or a technique's or spell's
+    /// name (docs/plans/turn-feel.md, Decisions).
+    pub won: Vec<BTreeMap<String, u32>>,
     /// Materials carried on leaving: what the dive would bank so far.
     pub materials: u32,
 }
@@ -192,6 +197,8 @@ fn floor(state: &mut GameState, build: &Build) -> (FloorRun, Option<End>) {
     let hp_before = health(state, player);
     let mut run = FloorRun::default();
     let (mut exploring, mut resting, mut fight) = (false, false, None::<u32>);
+    // The kinds of the open fight's turns, and whether a foe has died in it.
+    let (mut kinds, mut killed) = (BTreeMap::<String, u32>::new(), false);
     // Foes given up on, and turns on the current one without a blow given.
     let (mut ignored, mut fruitless): (Vec<Entity>, (Option<Entity>, u32)) =
         (Vec::new(), (None, 0));
@@ -207,11 +214,20 @@ fn floor(state: &mut GameState, build: &Build) -> (FloorRun, Option<End>) {
             (exploring, resting) = (false, false);
             run.keypresses += 1;
             *fight.get_or_insert(0) += 1;
-            let retreated = retreat(state, build);
-            if !retreated && !act(state, build, target) {
-                time::submit(state, Command::Wait(player));
-            }
-            let engaged = fx::take_fx(state).iter().any(|effect| {
+            let kind = if retreat(state, build) {
+                "step".to_string()
+            } else {
+                act(state, build, target).unwrap_or_else(|| {
+                    time::submit(state, Command::Wait(player));
+                    "wait".to_string()
+                })
+            };
+            *kinds.entry(kind).or_insert(0) += 1;
+            let effects = fx::take_fx(state);
+            killed |= effects
+                .iter()
+                .any(|effect| matches!(effect, Fx::Death { .. }));
+            let engaged = effects.iter().any(|effect| {
                 matches!(
                     effect,
                     Fx::Damage {
@@ -231,7 +247,12 @@ fn floor(state: &mut GameState, build: &Build) -> (FloorRun, Option<End>) {
             }
         } else {
             if let Some(length) = fight.take() {
-                run.fights.push(length);
+                end_fight(
+                    &mut run,
+                    length,
+                    std::mem::take(&mut kinds),
+                    std::mem::take(&mut killed),
+                );
             }
             // Below half health, a careful player rests to full before
             // exploring on, while the floor's budget lasts.
@@ -423,10 +444,43 @@ fn to_chokepoint(state: &mut GameState) -> bool {
 }
 
 /// The first entry of the policy the game takes, at `target`.
-fn act(state: &mut GameState, build: &Build, target: Entity) -> bool {
-    build.policy.iter().any(|act: &Act| {
-        command(state, act, target).is_some_and(|command| time::submit(state, command))
-    })
+/// Records a fight that ended with no enemy in view and the build alive: a won
+/// fight only if a foe died in it.
+fn end_fight(run: &mut FloorRun, length: u32, kinds: BTreeMap<String, u32>, killed: bool) {
+    run.fights.push(length);
+    if killed {
+        run.won.push(kinds);
+    }
+}
+
+/// The action kind of the entry that fired, `None` if none did.
+fn act(state: &mut GameState, build: &Build, target: Entity) -> Option<String> {
+    for act in &build.policy {
+        let Some(command) = command(state, act, target) else {
+            continue;
+        };
+        // Adjacency is read before the command moves the player.
+        let kind = kind(state, act, target);
+        if time::submit(state, command) {
+            return Some(kind);
+        }
+    }
+    None
+}
+
+/// What `act` is as an action kind: a bump is an attack only on an adjacent
+/// foe, otherwise a step.
+fn kind(state: &GameState, act: &Act, target: Entity) -> String {
+    match act {
+        Act::Bump => {
+            let adjacent = position(state, state.player)
+                .zip(position(state, target))
+                .is_some_and(|(from, at)| crate::ranged::distance(from, at) == 1);
+            if adjacent { "bump" } else { "step" }.to_string()
+        }
+        Act::Perform(name) | Act::Cast(name) => name.clone(),
+        Act::Fire => "shot".to_string(),
+    }
 }
 
 /// The nearest living enemy in the player's view, but those `ignored`; the
@@ -685,6 +739,40 @@ mod tests {
         assert_eq!(run.floors.len(), 1);
         assert_eq!(run.floors[0].hp_left, 0);
         assert!(run.floors[0].died_to.is_some());
+        assert!(
+            run.floors[0].won.len() < run.floors[0].fights.len(),
+            "the fight the bot died in is not won: {run:?}"
+        );
+    }
+
+    #[test]
+    fn a_won_fight_counts_its_turns_by_action_kind() {
+        let build = bumper();
+        let mut state = room_and_corridor(&[(3, 4)]);
+        let goblin = nearest_enemy(&state, &[]).unwrap();
+        // One blow from dead, so it does not flee.
+        *state.world.get::<&mut Health>(goblin).unwrap() = Health { current: 1, max: 1 };
+        let (run, _) = floor(&mut state, &build);
+        // A goblin may flee out of view instead of dying: then it is not won.
+        let killed = !state.world.contains(goblin) || state.world.satisfies::<&Dead>(goblin);
+        assert_eq!(run.won.len(), usize::from(killed), "{run:?}");
+        let kinds = run
+            .won
+            .first()
+            .unwrap_or_else(|| panic!("no goblin died: {run:?}"));
+        assert_eq!(kinds.values().sum::<u32>(), run.fights[0]);
+        assert!(kinds["step"] >= 1 && kinds["bump"] >= 1, "{kinds:?}");
+    }
+
+    #[test]
+    fn a_fight_with_no_death_is_not_won() {
+        let mut run = FloorRun::default();
+        let kinds = BTreeMap::from([("step".to_string(), 2), ("bump".to_string(), 1)]);
+        end_fight(&mut run, 3, kinds.clone(), false);
+        assert_eq!(run.fights, [3]);
+        assert!(run.won.is_empty(), "a foe fled or was given up on");
+        end_fight(&mut run, 3, kinds.clone(), true);
+        assert_eq!(run.won, [kinds]);
     }
 
     #[test]
