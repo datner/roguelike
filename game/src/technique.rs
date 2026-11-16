@@ -465,6 +465,9 @@ pub(crate) fn inspect(
         uses: data.uses.clone(),
         xp_pct: combo.map_or(0, |combo| combo.xp_pct) * run.unwrap_or(0),
         unarmed: blow.unarmed,
+        spends: world
+            .get::<&crate::entity::Spends>(technique)
+            .map_or(0, |spends| spends.0),
     };
     let book = state.blueprints.skills();
     // A shot's strike is the launcher's; why it can't shoot is a refusal.
@@ -1142,6 +1145,8 @@ pub struct TechniqueView {
     pub recharging: u64,
     /// Turns it recharges for once performed.
     pub recharge: u64,
+    /// Percent more it deals into an opening, and it ends one; 0 if it spends none.
+    pub spends: u32,
     /// The styles whose bonuses it has now, by name.
     pub styled: Vec<String>,
     /// For a step of a form: which, of how many the player knows; `None`
@@ -1188,6 +1193,7 @@ pub fn techniques(state: &GameState) -> Vec<TechniqueView> {
                 damage: (ready.mods.scale(low), ready.mods.scale(high)),
                 recharging: left.div_ceil(TICKS_PER_TURN),
                 recharge: ready.recharge.div_ceil(TICKS_PER_TURN),
+                spends: ready.mods.spends,
                 styled: ready
                     .styled
                     .iter()
@@ -2285,6 +2291,111 @@ mod tests {
             unreachable!("test_body is a body");
         };
         body
+    }
+
+    /// A performer with a technique that spends `spends`, if any.
+    fn spender(spends: Option<u32>) -> (GameState, Entity) {
+        let (mut state, technique) = rider(Vec::new());
+        if let Some(percent) = spends {
+            state
+                .world
+                .insert_one(technique, crate::entity::Spends(percent))
+                .unwrap();
+        }
+        (state, technique)
+    }
+
+    /// What one performance at a goblin deals, and whether it is still open.
+    fn spend_on(state: &mut GameState, technique: Entity, open: bool) -> (i32, bool) {
+        let goblin = tough_goblin(state, (2, 1));
+        if open {
+            crate::testkit::open(state, goblin);
+        }
+        perform(state, technique, (2, 1));
+        let left = !crate::effect::openings(&state.world, goblin, state.now).is_empty();
+        (100 - health(state, goblin), left)
+    }
+
+    #[test]
+    fn a_spending_technique_hits_harder_into_an_opening_and_ends_it() {
+        let (mut state, technique) = spender(Some(100));
+        let (plain, _) = spend_on(&mut state, technique, false);
+        let (mut state, technique) = spender(Some(100));
+        let (spent, left) = spend_on(&mut state, technique, true);
+        assert_eq!(spent, plain * 2);
+        assert!(!left, "a hit ends the opening");
+    }
+
+    #[test]
+    fn a_technique_that_spends_nothing_leaves_the_opening_alone() {
+        let (mut state, technique) = spender(None);
+        let (plain, _) = spend_on(&mut state, technique, false);
+        let (mut state, technique) = spender(None);
+        let (struck, left) = spend_on(&mut state, technique, true);
+        assert_eq!(struck, plain);
+        assert!(left);
+    }
+
+    #[test]
+    fn a_weapons_spend_is_for_a_bump_not_for_a_technique() {
+        let (mut state, technique) = spender(None);
+        let blade = state
+            .world
+            .query::<(Entity, &Weapon)>()
+            .iter()
+            .map(|(blade, _)| blade)
+            .next()
+            .unwrap();
+        state
+            .world
+            .insert_one(blade, crate::entity::Spends(100))
+            .unwrap();
+        let (plain, _) = {
+            let (mut closed, technique) = spender(None);
+            spend_on(&mut closed, technique, false)
+        };
+        let (struck, left) = spend_on(&mut state, technique, true);
+        assert_eq!(struck, plain, "no weapon bonus on a technique's blow");
+        assert!(left);
+    }
+
+    #[test]
+    fn the_aim_names_the_opening_a_technique_would_spend() {
+        let (mut state, technique) = spender(Some(100));
+        let goblin = tough_goblin(&mut state, (2, 1));
+        let shot = crate::aim::Shot::Technique(ItemRef::of(&state.world, technique).unwrap());
+        assert_eq!(crate::aim::aim(&state, shot, (2, 1)).unwrap().opening, None);
+        crate::testkit::open(&mut state, goblin);
+        assert_eq!(
+            crate::aim::aim(&state, shot, (2, 1)).unwrap().opening,
+            Some(100)
+        );
+    }
+
+    #[test]
+    fn a_hostile_spends_its_spender_first_into_an_opening() {
+        let mut state = bare_state();
+        see_everything(&mut state);
+        let (duelist, first) = fighter(&mut state, (3, 1), lunge(0, Vec::new()), None);
+        let spender = thing("heavy lunge")
+            .with(lunge(0, Vec::new()))
+            .with(Dash {
+                tiles: 1,
+                away: false,
+            })
+            .with(crate::entity::Spends(100))
+            .attached_to(duelist)
+            .make(&mut state);
+        assert!(matches!(
+            crate::ai::decide(&state, duelist),
+            Command::Perform { technique, .. } if technique == first
+        ));
+        let player = state.player;
+        crate::testkit::open(&mut state, player);
+        assert!(matches!(
+            crate::ai::decide(&state, duelist),
+            Command::Perform { technique, .. } if technique == spender
+        ));
     }
 
     #[test]

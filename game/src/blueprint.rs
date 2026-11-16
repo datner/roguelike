@@ -35,8 +35,8 @@ use crate::entity::{
     Body, BodyPart, Chain, CooldownCasting, Dash, Deflect, Delay, Duration, Equippable, Fizzle,
     Focus, Footwork, Graze, Health, Hostile, Item, Launcher, Learner, Lesson, Light, Loose, Mana,
     ManaCasting, Melee, Morale, Name, OnHit, OnHitEntry, PartKind, Player, Proficiency, Projectile,
-    Quiver, Regeneration, School, Scroll, Skills, Speed, Spell, SpellAi, SpellDamage, Stamina,
-    Stats, Strikes, Style, Summon, SummonLimit, Technique, Throwable, Trains, Weapon,
+    Quiver, Regeneration, School, Scroll, Skills, Speed, Spell, SpellAi, SpellDamage, Spends,
+    Stamina, Stats, Strikes, Style, Summon, SummonLimit, Technique, Throwable, Trains, Weapon,
 };
 use crate::equipment::free_part;
 use crate::holding;
@@ -175,6 +175,13 @@ impl ResolvedBlueprint {
             ComponentDef::Duration(Duration(ticks)) => Some(*ticks),
             _ => None,
         })
+    }
+
+    /// Whether this makes a creature an opening (it has `OffBalance`).
+    pub fn is_opening(&self) -> bool {
+        self.components
+            .iter()
+            .any(|c| matches!(c, ComponentDef::OffBalance(_)))
     }
 
     /// What things made from this are called (their `Name`).

@@ -3,6 +3,7 @@
 (
     components: [
         Name("knife"),
+        Spends(100),
         Appearance(glyph: '/', fg: (200, 200, 190), bg: (0, 0, 0)),
         Item,
         // Only ever made, never found lying about.

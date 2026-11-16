@@ -3,6 +3,7 @@
 (
     components: [
         Name("rusty knife"),
+        Spends(100),
         Appearance(glyph: '/', fg: (170, 110, 70), bg: (0, 0, 0)),
         Item,
         Equippable(part: Hand),

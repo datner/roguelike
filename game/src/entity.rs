@@ -32,7 +32,7 @@ macro_rules! with_components {
                 Throwable, Ammo, Projectile, Launcher, Quiver, Spell, SpellDamage, Area,
                 SummonLimit, BloodCasting, Focus, Fizzle, Chain, Delay, Blast, CooldownCasting,
                 ManaCasting, Mana, Bleeding, Regeneration, Morale, Hardiness, WindUp, Duration,
-                Graze, Deflect, Light, Strikes,
+                Graze, Deflect, Light, Strikes, Spends,
                 /// The verb its use is logged with (a language part, like `Name`).
                 Verb,
                 /// What looking at it reads (a language part).
@@ -1019,6 +1019,12 @@ pub enum Strikes {
     /// shove rider.
     Back(i32),
 }
+
+/// Technique or weapon part: its blow into an opening (an `OffBalance`
+/// target) deals this percent more, and a hit ends the opening (ADR 0029). A
+/// weapon's applies to a plain bump only, never to a technique's blow.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Spends(pub u32);
 
 /// Equipment part: the chance, out of 10 000, to turn a graze aside
 /// entirely (a buckler, a pauldron). Only the best one worn counts.

@@ -207,6 +207,10 @@ pub fn inspect(state: &GameState, at: (i32, i32)) -> Option<Inspection> {
             crate::entity::Strikes::Back(n) => format!("A hit knocks back {n}."),
         });
     }
+    // A knife says what it spends (ADR 0029).
+    if let Ok(spends) = world.get::<&crate::entity::Spends>(thing) {
+        lines.push(format!("Into an opening: +{}%.", spends.0));
+    }
     Some(Inspection {
         name: noun(world, thing),
         lines,

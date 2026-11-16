@@ -114,6 +114,9 @@ pub(crate) fn technique_row(technique: &TechniqueView) -> (String, Vec<String>) 
     if !technique.styled.is_empty() {
         notes.push(format!("with {}", technique.styled.join(" and ")));
     }
+    if technique.spends > 0 {
+        notes.push(format!("Into an opening: +{}%.", technique.spends));
+    }
     if technique.recharge > 0 {
         notes.push(format!("{} turn recharge", technique.recharge));
     }
@@ -227,9 +230,12 @@ pub fn status(state: &GameState, aiming: &Aiming) -> String {
     } else {
         ""
     };
+    let open = shot
+        .opening
+        .map_or_else(String::new, |pct| format!(", an opening, +{pct}% damage"));
     let odds = shot.chances.map_or_else(String::new, |chances| {
         format!(
-            " ({}% hit, {}% graze{close})",
+            " ({}% hit, {}% graze{close}{open})",
             chances.hit_bp / 100,
             chances.graze_bp / 100
         )
@@ -328,7 +334,9 @@ pub fn hit_line(chance: &game::HitChance) -> String {
         .iter()
         .enumerate()
         .map(|(i, (what, points))| {
-            if i == 0 {
+            if *points == 0 && i > 0 {
+                what.clone()
+            } else if i == 0 {
                 format!("{what} {points}")
             } else {
                 format!("{what} {points:+}")
@@ -345,6 +353,22 @@ mod tests {
 
     fn item(seq: u64) -> ItemRef {
         ItemRef(game::SpawnSeq(seq))
+    }
+
+    #[test]
+    fn the_hit_line_names_an_opening_without_a_number() {
+        let chance = game::HitChance {
+            percent: 95,
+            reasons: vec![
+                ("accuracy 2 against dodge 2".into(), 75),
+                ("reeling".into(), 20),
+                ("an opening, +100% damage".into(), 0),
+            ],
+        };
+        assert_eq!(
+            hit_line(&chance),
+            "a blow hits 95% (accuracy 2 against dodge 2 75, reeling +20, an opening, +100% damage)"
+        );
     }
 
     #[test]

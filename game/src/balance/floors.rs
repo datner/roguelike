@@ -498,7 +498,7 @@ fn kind(state: &GameState, act: &Act, target: Entity) -> String {
             }
             .to_string()
         }
-        Act::Perform(name) | Act::Cast(name) => name.clone(),
+        Act::Perform(name) | Act::Spend(name) | Act::Cast(name) => name.clone(),
         Act::Fire => "shot".to_string(),
     }
 }

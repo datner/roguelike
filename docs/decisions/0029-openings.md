@@ -1,0 +1,53 @@
+---
+permalink: roguelike/decisions/0029-openings
+title: 0029-openings
+type: note
+status: accepted
+---
+
+# 0029 — An opening is made by acting and spent by one heavy blow
+
+Date: 2026-11-16
+
+## Context
+
+Off balance only added to the odds of a hit, so nothing rewarded setting one up. The turn-feel plan
+makes it a loop: make an opening, spend it (docs/plans/turn-feel.md).
+
+## Decision
+
+- **What makes an opening**: `effect::unbalance`, the one function that queues the `OffBalance`
+  effect. Its sources are the riders on Trip, Headbutt and Lunge at Fencing 5, waking by harm, a
+  deflected blow (its striker), a step onto rubble, and a shove stopped short by a wall, a shut
+  door or a creature. A shove across open floor makes none.
+- **What spends one**: `Spends(damage_pct)`, its own part on a technique or a weapon. Its blow into
+  an opening that hits deals that percent more. A weapon's applies to a plain bump only
+  (`BlowMods::bump`), never to a technique's blow; a technique carries its own into
+  `BlowMods.spends`. The target is read when the blow is made (`combat::blow`), so a wound-up
+  technique decides when it lands.
+- **Why a spent opening ends**: one opening buys one heavy blow; otherwise a knife would stab at +100%
+  for the whole reeling. A hit ends it through `ModifyDuration` (scale what is left to nothing), at
+  once and before any rider, so a rider that reopens it in the same blow does reopen it. A graze or
+  a miss leaves it, and gets no bonus: the bonus is for a hit alone, so grazes cannot farm it.
+- **Why one opening never stacks**: a creature is open or it is not. Applying `OffBalance` to a
+  creature that already has it renews the one it has (`ModifyDuration`, `AddTicks`) instead of
+  spawning a second, so the odds bonus counts once, and spending ends every one found
+  (`effect::openings`). It is decided in `apply_effect`, so riders (which apply directly) and
+  `unbalance` (which queues) share it.
+- **It is shown before it is taken**: the odds' reasons name it with its percent ("an opening, +100%
+  damage", no hit-chance points), and the technique aim and list say "Into an opening: +n%.". A
+  weapon's look text says it too.
+- **Hostiles spend too**: `ai::technique_at` takes a known spender first when its enemy is open. The
+  bot has `Act::Spend(name)`, which performs only into an opening and otherwise yields.
+- Saved as a plain component; save version 69.
+
+## Consequences
+
+- Goblins' rusty knives and the brute hit harder into openings; the bench report moved.
+- Spells and shots make and spend no openings yet.
+
+## Relations
+- part_of [[Decisions]]
+- relates_to [[0024-techniques]]
+- relates_to [[0028-weapon-shapes]]
+- relates_to [[turn-feel]]

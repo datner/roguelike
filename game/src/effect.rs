@@ -3,12 +3,14 @@
 //! from those timestamps; timers only perform end-of-effect side effects and
 //! periodic ticks, and each one re-checks the timestamps before acting.
 
-use hecs::Entity;
+use hecs::{Entity, World};
 
 use crate::blueprint::BlueprintId;
 use crate::blueprint::ResolvedBlueprint;
 use crate::command::{Command, DamageCause};
-use crate::entity::{Binding, Blast, Bleeding, Duration, EffectTarget, Name, Position, Timed};
+use crate::entity::{
+    Binding, Blast, Bleeding, Duration, EffectTarget, Name, OffBalance, Position, Timed,
+};
 use crate::grammar::Subject;
 use crate::holding;
 use crate::spawn::Spawn;
@@ -64,6 +66,29 @@ pub(crate) fn unbalance(state: &mut GameState, creature: Entity) {
     }
 }
 
+/// The `OffBalance` effects now holding `creature` open. A creature is open or
+/// it is not: more than one is never made (`apply_effect` refreshes instead),
+/// but every one found is spent.
+pub(crate) fn openings(world: &World, creature: Entity, now: Tick) -> Vec<Entity> {
+    world
+        .query::<(Entity, &EffectTarget, &Timed)>()
+        .with::<&OffBalance>()
+        .iter()
+        .filter(|&(_, target, timed)| target.0 == creature && timed.is_active(now))
+        .map(|(effect, ..)| effect)
+        .collect()
+}
+
+/// Ends `creature`'s opening now, through `ModifyDuration`'s own rule: what is
+/// left of it is scaled to nothing, and its expiry follows at once. Called
+/// by the blow that hit it, so a rider that reopens it in the same blow lands
+/// on a creature that is no longer open.
+pub(crate) fn spend(state: &mut GameState, creature: Entity) {
+    for effect in openings(&state.world, creature, state.now) {
+        modify_duration(state, effect, DurationChange::ScaleRemaining(0));
+    }
+}
+
 /// `ApplyEffect` applier: spawns `blueprint`, starts it now, and attaches it
 /// to `target`. A target that is gone (e.g. killed by the hit that applied
 /// the effect) is a silent no-op.
@@ -72,6 +97,22 @@ pub(crate) fn apply_effect(state: &mut GameState, target: Entity, blueprint: Blu
         return;
     }
     crate::sleep::harmed(state, target);
+    // One opening, not two: re-applying `OffBalance` renews the one it has, so
+    // its odds count once and one blow spends it all.
+    if state
+        .blueprints
+        .by_id(blueprint)
+        .is_some_and(ResolvedBlueprint::is_opening)
+        && let Some(&held) = openings(&state.world, target, state.now).first()
+    {
+        let elapsed = state
+            .world
+            .get::<&Timed>(held)
+            .map_or(0, |timed| state.now.since(timed.start));
+        let renewed = i64::try_from(elapsed).unwrap_or(i64::MAX);
+        modify_duration(state, held, DurationChange::AddTicks(renewed));
+        return;
+    }
     // On-hit effects are checked for a `Duration` at load.
     let duration = state
         .blueprints

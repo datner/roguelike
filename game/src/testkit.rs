@@ -237,3 +237,18 @@ pub(crate) fn sure_hits(state: &mut GameState, entity: Entity) {
         .insert_one(entity, SureHits)
         .expect("entity exists");
 }
+
+/// Makes `creature` an opening by hand: an `OffBalance` effect on it that has
+/// just started, with no blueprint needed. For tests about what an opening
+/// does, not about how one is made.
+pub(crate) fn open(state: &mut GameState, creature: Entity) -> Entity {
+    thing("reeling")
+        .with(crate::entity::OffBalance { hit_bp: 2_000 })
+        .with(crate::entity::Timed {
+            start: state.now,
+            duration: 300,
+        })
+        .with(crate::entity::EffectTarget(creature))
+        .attached_to(creature)
+        .make(state)
+}

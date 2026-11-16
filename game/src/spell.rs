@@ -381,6 +381,7 @@ fn strike(
         steady: None,
         point_blank: false,
         snap: false,
+        spends: 0,
     })
 }
 
@@ -952,6 +953,7 @@ pub(crate) fn detonate(state: &mut GameState, caster: Entity, at: (i32, i32), bl
         steady: None,
         point_blank: false,
         snap: false,
+        spends: 0,
     };
     for target in caught {
         let hit = roll_strike(&mut state.rngs.combat, strike);

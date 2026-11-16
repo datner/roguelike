@@ -3,7 +3,7 @@ permalink: roguelike/plans/turn-feel
 title: turn-feel
 type: note
 status: open
-open_slices: 2
+open_slices: 1
 ---
 
 # Plan: turn-feel — a fight has more than one right action, and the bench can tell
@@ -164,7 +164,7 @@ marked done and committed.
 Done when: the tests pass, the bench report is committed, `scripts/check.sh` is green, the slice is
 marked done and committed.
 
-### 5. Openings spent — open
+### 5. Openings spent — done (ADR 0029)
 
 - Add the part `Spends(damage_pct)` as its own component, valid on a technique and on a weapon;
   list and save it; bump `SAVE_VERSION`.

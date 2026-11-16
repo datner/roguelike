@@ -11,7 +11,7 @@ use crate::command::{Command, DamageCause, dispatch};
 use crate::effect::BASIS_POINTS;
 use crate::entity::{
     Armor, DamageType, DamageTypes, Deflect, Footwork, Graze, Health, Launcher, Melee, Natural,
-    OnHit, Projectile, Stat, Stats, Throwable, Weapon,
+    OnHit, Projectile, Spends, Stat, Stats, Throwable, Weapon,
 };
 use crate::equipment::equipped;
 use crate::event::{Ctx, EventRegistry, settle};
@@ -141,6 +141,9 @@ pub(crate) struct Strike {
     pub point_blank: bool,
     /// Drawn on the move: shot soon after another, with a step between.
     pub snap: bool,
+    /// Percent more damage into an opening (`Spends`), from the blow's mods; 0 for
+    /// what spends nothing, and for every missile.
+    pub spends: u32,
 }
 
 impl Strike {
@@ -205,6 +208,7 @@ pub(crate) fn blow_strike(
         steady: None,
         point_blank: false,
         snap: false,
+        spends: mods.spends,
     };
     let used = match mods.uses.as_deref() {
         Some(uses) => uses.to_vec(),
@@ -228,9 +232,29 @@ pub(crate) struct BlowMods {
     pub xp_pct: u32,
     /// Struck with the body, whatever is wielded (`Blow::unarmed`).
     pub unarmed: bool,
+    /// Percent more damage when the target is an opening, and a hit then ends
+    /// it (`Spends`, ADR 0029).
+    pub spends: u32,
 }
 
 impl BlowMods {
+    /// A plain bump's mods: none, but what the wielded weapon spends (the first
+    /// worn `Weapon`, as `blow_strike` picks it). A weapon's `Spends` is for a
+    /// bump only; a technique's blow carries its own.
+    pub(crate) fn bump(world: &World, attacker: Entity) -> Self {
+        let mut worn = equipped(world, attacker);
+        worn.sort_by_key(|&(_, part)| part);
+        let spends = worn
+            .into_iter()
+            .find(|&(item, _)| world.satisfies::<&Weapon>(item))
+            .and_then(|(weapon, _)| world.get::<&Spends>(weapon).ok().map(|spends| spends.0))
+            .unwrap_or(0);
+        Self {
+            spends,
+            ..Self::default()
+        }
+    }
+
     /// `amount` of damage after `damage_pct`; never negative.
     pub(crate) fn scale(&self, amount: i32) -> i32 {
         (amount * (100 + self.damage_pct) / 100).max(0)
@@ -259,7 +283,20 @@ pub(crate) fn blow(
     crate::sleep::harmed(state, target);
     if let Outcome::Hit | Outcome::Graze = outcome {
         let hit = roll_strike(&mut state.rngs.combat, strike);
-        let amount = mods.scale(hit.amount);
+        // An opening is spent by a blow that hits it: the bonus is for a hit
+        // alone, so a graze cannot farm one (ADR 0029).
+        let opened = outcome == Outcome::Hit
+            && strike.spends > 0
+            && !crate::effect::openings(&state.world, target, state.now).is_empty();
+        let amount = if opened {
+            BlowMods {
+                damage_pct: mods.damage_pct + i32::try_from(strike.spends).unwrap_or(0),
+                ..mods.clone()
+            }
+            .scale(hit.amount)
+        } else {
+            mods.scale(hit.amount)
+        };
         let graze = outcome == Outcome::Graze;
         state.commands.push_back(Command::DealDamage {
             target,
@@ -270,6 +307,9 @@ pub(crate) fn blow(
                 graze,
             },
         });
+        if opened {
+            crate::effect::spend(state, target);
+        }
     }
     // Only a fight teaches: hitting a friend or a summon of your own does not.
     if side::enemies(&state.world, attacker, target) {
@@ -577,6 +617,13 @@ pub(crate) fn odds_explained(
         };
         reasons.push(Reason { what, bp });
     }
+    if strike.spends > 0 && !crate::effect::openings(world, defender, state.now).is_empty() {
+        // Not a part of the hit chance, so it moves none of it.
+        reasons.push(Reason {
+            what: format!("an opening, +{}% damage", strike.spends),
+            bp: 0,
+        });
+    }
     (ev, reasons)
 }
 
@@ -637,7 +684,9 @@ pub(crate) fn explain(odds: &AttackOdds, reasons: &[Reason]) -> String {
         .enumerate()
         .map(|(i, reason)| {
             let points = reason.bp / 100;
-            if i == 0 {
+            if reason.bp == 0 && i > 0 {
+                reason.what.clone()
+            } else if i == 0 {
                 format!("{} {points}", reason.what)
             } else {
                 format!("{} {points:+}", reason.what)
@@ -740,6 +789,7 @@ pub(crate) fn fire_strike(
         steady: Some(spec.steady),
         point_blank: false,
         snap: false,
+        spends: 0,
     };
     let used = skill::missile(world, skills, Launch::Fired(launcher), &strike);
     Some((
@@ -772,6 +822,7 @@ pub(crate) fn throw_strike(
         steady: None,
         point_blank: false,
         snap: false,
+        spends: 0,
     };
     let used = skill::missile(world, skills, Launch::Thrown, &strike);
     Some(skilled(world, skills, thrower, strike, &used))
@@ -1547,6 +1598,172 @@ mod odds_tests {
         );
         let sum: i32 = reasons.iter().map(|r| r.bp).sum();
         assert_eq!(sum, i32::try_from(odds.hit_bp).unwrap());
+    }
+
+    /// The player wielding a knife that spends `Spends(100)`, and a sturdy
+    /// goblin beside it, on the shipped content (for its `OffBalance`).
+    fn knifer() -> (GameState, Entity) {
+        let data = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
+        let mut state = crate::state::tests::bare_state_with(data);
+        let player = state.player;
+        thing("knife")
+            .item()
+            .weapon(3, 3, Stat::Strength)
+            .with(Spends(100))
+            .equipped_on(player, 2)
+            .make(&mut state);
+        let goblin = thing("goblin")
+            .health(100)
+            .hostile()
+            .at(2, 1)
+            .make(&mut state);
+        (state, goblin)
+    }
+
+    fn reeling_effects(state: &GameState, who: Entity) -> usize {
+        state
+            .world
+            .query::<&crate::entity::EffectTarget>()
+            .with::<&crate::entity::OffBalance>()
+            .iter()
+            .filter(|target| target.0 == who)
+            .count()
+    }
+
+    /// One plain bump at `goblin` and what it did to it.
+    fn bump_loss(state: &mut GameState, goblin: Entity) -> (Outcome, i32) {
+        let before = state.world.get::<&Health>(goblin).unwrap().current;
+        let player = state.player;
+        let mods = BlowMods::bump(&state.world, player);
+        let outcome = blow(state, player, goblin, &mods).unwrap();
+        crate::command::apply_commands(state);
+        let after = state.world.get::<&Health>(goblin).unwrap().current;
+        (outcome, before - after)
+    }
+
+    #[test]
+    fn a_second_off_balance_renews_the_first_and_counts_once() {
+        let (mut state, goblin) = knifer();
+        let reeling = state.blueprints.id("OffBalance").unwrap();
+        let player = state.player;
+        let strike = strike_of(&state, player);
+        let (once, _) = {
+            crate::effect::apply_effect(&mut state, goblin, reeling);
+            odds_explained(&state, &strike, player, goblin)
+        };
+        crate::effect::unbalance(&mut state, goblin);
+        crate::command::apply_commands(&mut state);
+        crate::effect::apply_effect(&mut state, goblin, reeling);
+        assert_eq!(reeling_effects(&state, goblin), 1);
+        let (twice, reasons) = odds_explained(&state, &strike, player, goblin);
+        assert_eq!(twice.hit_bp, once.hit_bp, "the bonus counts once");
+        assert_eq!(reasons.iter().filter(|r| r.what == "reeling").count(), 1);
+    }
+
+    #[test]
+    fn re_applying_off_balance_renews_its_time() {
+        let (mut state, goblin) = knifer();
+        let reeling = state.blueprints.id("OffBalance").unwrap();
+        crate::effect::apply_effect(&mut state, goblin, reeling);
+        let effect = crate::effect::openings(&state.world, goblin, state.now)[0];
+        let end = |state: &GameState| {
+            state
+                .world
+                .get::<&crate::entity::Timed>(effect)
+                .unwrap()
+                .end()
+        };
+        let first = end(&state);
+        state.now = crate::time::Tick(state.now.0 + 100);
+        crate::effect::apply_effect(&mut state, goblin, reeling);
+        assert_eq!(end(&state), crate::time::Tick(first.0 + 100));
+    }
+
+    #[test]
+    fn spending_ends_every_off_balance_on_the_target() {
+        let (mut state, goblin) = knifer();
+        crate::testkit::open(&mut state, goblin);
+        crate::testkit::open(&mut state, goblin);
+        assert_eq!(reeling_effects(&state, goblin), 2);
+        crate::effect::spend(&mut state, goblin);
+        crate::command::apply_commands(&mut state);
+        assert!(crate::effect::openings(&state.world, goblin, state.now).is_empty());
+    }
+
+    #[test]
+    fn a_knife_bump_into_an_opening_hits_harder_and_ends_it() {
+        let (mut state, goblin) = knifer();
+        let player = state.player;
+        crate::testkit::sure_hits(&mut state, player);
+        let (_, plain) = bump_loss(&mut state, goblin);
+        crate::testkit::open(&mut state, goblin);
+        let (outcome, spent) = bump_loss(&mut state, goblin);
+        assert_eq!(outcome, Outcome::Hit);
+        assert_eq!(spent, plain * 2);
+        assert!(crate::effect::openings(&state.world, goblin, state.now).is_empty());
+        let (_, again) = bump_loss(&mut state, goblin);
+        assert_eq!(again, plain, "one opening buys one heavy blow");
+    }
+
+    #[test]
+    fn a_blow_that_does_not_hit_leaves_the_opening_and_its_damage_unboosted() {
+        let (mut state, goblin) = knifer();
+        crate::testkit::open(&mut state, goblin);
+        let player = state.player;
+        let mut mods = BlowMods::bump(&state.world, player);
+        mods.accuracy = -1_000;
+        let mut missed = 0;
+        for _ in 0..40 {
+            let before = state.world.get::<&Health>(goblin).unwrap().current;
+            let outcome = blow(&mut state, player, goblin, &mods).unwrap();
+            crate::command::apply_commands(&mut state);
+            let open = !crate::effect::openings(&state.world, goblin, state.now).is_empty();
+            let lost = before - state.world.get::<&Health>(goblin).unwrap().current;
+            if outcome == Outcome::Hit {
+                assert!(!open, "a hit spends it");
+                break;
+            }
+            missed += 1;
+            assert!(open, "{outcome:?} leaves it");
+            assert!(lost < 3, "{outcome:?} took {lost}: no bonus without a hit");
+        }
+        assert!(missed > 0, "something short of a hit came first");
+    }
+
+    #[test]
+    fn the_odds_name_the_opening_a_weapon_would_spend() {
+        let (mut state, goblin) = knifer();
+        let player = state.player;
+        let reasons_now = |state: &GameState| {
+            let mods = BlowMods::bump(&state.world, player);
+            let (strike, _) =
+                blow_strike(&state.world, state.blueprints.skills(), player, &mods).unwrap();
+            let (odds, reasons) = odds_explained(state, &strike, player, goblin);
+            (odds, reasons)
+        };
+        let (_, closed) = reasons_now(&state);
+        assert!(closed.iter().all(|r| !r.what.contains("opening")));
+        crate::testkit::open(&mut state, goblin);
+        let (odds, open) = reasons_now(&state);
+        assert!(
+            open.iter()
+                .any(|r| r.what == "an opening, +100% damage" && r.bp == 0),
+            "{open:?}"
+        );
+        let sum: i32 = open.iter().map(|r| r.bp).sum();
+        assert_eq!(sum, i32::try_from(odds.hit_bp).unwrap());
+        assert!(explain(&odds, &open).contains("an opening, +100% damage"));
+    }
+
+    #[test]
+    fn a_shot_a_spell_and_a_bump_without_the_part_spend_nothing() {
+        let (mut state, goblin) = knifer();
+        crate::testkit::open(&mut state, goblin);
+        let player = state.player;
+        let plain = BlowMods::default();
+        let (strike, _) =
+            blow_strike(&state.world, state.blueprints.skills(), player, &plain).unwrap();
+        assert_eq!(strike.spends, 0, "only a bump's mods carry a weapon's");
     }
 
     #[test]

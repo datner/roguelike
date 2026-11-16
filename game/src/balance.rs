@@ -95,6 +95,9 @@ pub enum Act {
     Bump,
     /// Perform this technique (by blueprint) at the nearest doll.
     Perform(String),
+    /// Perform this technique (by blueprint) at the nearest doll only while it
+    /// is an opening; otherwise the next entry is tried. Holds a spender for one.
+    Spend(String),
     /// Cast this spell (by blueprint) at the nearest doll.
     Cast(String),
     /// Shoot the wielded launcher at the nearest doll.
@@ -417,7 +420,9 @@ fn dress(state: &mut GameState, build: &Build) -> Result<(), String> {
     }
     for act in &build.policy {
         let known = match act {
-            Act::Perform(name) => named(state, technique::known(&state.world, player), name),
+            Act::Perform(name) | Act::Spend(name) => {
+                named(state, technique::known(&state.world, player), name)
+            }
             Act::Cast(name) => named(state, crate::view::castable(state), name),
             Act::Bump | Act::Fire => Some(player),
         };
@@ -527,6 +532,14 @@ fn command(state: &GameState, act: &Act, target: Entity) -> Option<Command> {
             technique: named(state, technique::known(&state.world, player), name)?,
             at,
         }),
+        Act::Spend(name) => {
+            let open = !crate::effect::openings(&state.world, target, state.now).is_empty();
+            open.then_some(Command::Perform {
+                actor: player,
+                technique: named(state, technique::known(&state.world, player), name)?,
+                at,
+            })
+        }
         Act::Cast(name) => Some(Command::Cast {
             actor: player,
             spell: named(state, crate::view::castable(state), name)?,
@@ -955,6 +968,20 @@ mod tests {
             dealt(&lunger, &far, 3000) > alone,
             "and bumps between lunges"
         );
+    }
+
+    #[test]
+    fn a_spender_is_held_for_an_opening_and_yields_to_the_next_entry() {
+        let mut lunger = fencer();
+        lunger.techniques = vec!["Lunge".into()];
+        let far = Scenario {
+            name: "far".into(),
+            dolls: vec![("Doll".into(), (2, 0))],
+        };
+        lunger.policy = vec![Act::Spend("Lunge".into())];
+        assert_eq!(dealt(&lunger, &far, 3000), 0, "a doll is never open");
+        lunger.policy.push(Act::Bump);
+        assert!(dealt(&lunger, &far, 3000) > 0, "so the bump goes instead");
     }
 
     #[test]

@@ -257,7 +257,9 @@ pub fn hit_chance(state: &GameState, at: (i32, i32)) -> Option<HitChance> {
         .iter()
         .find(|&(other, pos, _)| other != player && (pos.x, pos.y) == at)
         .map(|(other, _, _)| other)?;
-    let strike = crate::combat::strike(&state.world, state.blueprints.skills(), player)?;
+    let mods = crate::combat::BlowMods::bump(&state.world, player);
+    let (strike, _) =
+        crate::combat::blow_strike(&state.world, state.blueprints.skills(), player, &mods)?;
     let (odds, reasons) = crate::combat::odds_explained(state, &strike, player, target);
     Some(HitChance {
         percent: odds.hit_bp / 100,

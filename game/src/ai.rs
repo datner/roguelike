@@ -324,24 +324,33 @@ fn spell_at(state: &GameState, actor: Entity, enemy: Entity, at: Position) -> Op
 
 /// The first technique `actor` knows, in the order learned, that it could
 /// perform at `enemy` now and that would strike it and none of `actor`'s own
-/// side: the same checks and footprint the performance uses.
+/// side: the same checks and footprint the performance uses. Into an opening,
+/// one that spends it (`Spends`) goes before the others: an opening buys one
+/// heavy blow, so it is not wasted on a lesser technique.
 fn technique_at(state: &GameState, actor: Entity, enemy: Entity, at: Position) -> Option<Command> {
     let world = &state.world;
     let target = (at.x, at.y);
-    technique::known(world, actor)
+    let open = !crate::effect::openings(world, enemy, state.now).is_empty();
+    // Each technique that could be performed now, with whether it spends.
+    let fits: Vec<(Entity, bool)> = technique::known(world, actor)
         .into_iter()
-        .find(|&known| {
-            let Ok(ready) = technique::ready(state, actor, known) else {
-                return false;
-            };
-            technique::footprint(state, actor, &ready, target).is_ok_and(|footprint| {
-                footprint.targets.contains(&enemy)
-                    && footprint
-                        .targets
-                        .iter()
-                        .all(|&struck| side::enemies(world, actor, struck))
-            })
+        .filter_map(|known| {
+            let ready = technique::ready(state, actor, known).ok()?;
+            technique::footprint(state, actor, &ready, target)
+                .is_ok_and(|footprint| {
+                    footprint.targets.contains(&enemy)
+                        && footprint
+                            .targets
+                            .iter()
+                            .all(|&struck| side::enemies(world, actor, struck))
+                })
+                .then_some((known, ready.mods.spends > 0))
         })
+        .collect();
+    let spender = fits.iter().find(|&&(_, spends)| open && spends);
+    spender
+        .or_else(|| fits.first())
+        .map(|&(technique, _)| technique)
         .map(|technique| Command::Perform {
             actor,
             technique,

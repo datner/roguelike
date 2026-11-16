@@ -848,8 +848,9 @@ fn drop_item(state: &mut GameState, actor: Entity, item: Entity) {
 }
 
 fn attack(state: &mut GameState, attacker: Entity, target: Entity) {
+    let mods = combat::BlowMods::bump(&state.world, attacker);
     let victims = shaped_victims(state, attacker, target);
-    let outcome = combat::blow(state, attacker, target, &combat::BlowMods::default());
+    let outcome = combat::blow(state, attacker, target, &mods);
     // A hit knocks back through the shove rider, queued after the damage so
     // the dead are not shoved (`technique::ride` checks health too).
     if let (Some(combat::Outcome::Hit), Some(Strikes::Back(tiles))) =
@@ -863,7 +864,7 @@ fn attack(state: &mut GameState, attacker: Entity, target: Entity) {
     }
     // Second victims take an ordinary blow each, after the target's (ADR 0028).
     for victim in victims {
-        let _ = combat::blow(state, attacker, victim, &combat::BlowMods::default());
+        let _ = combat::blow(state, attacker, victim, &mods);
     }
 }
 

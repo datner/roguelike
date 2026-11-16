@@ -4,6 +4,7 @@
 (
     components: [
         Name("heavy swing"),
+        Spends(100),
         Verb(word: "swing"),
         Technique(
             domain: Martial,
