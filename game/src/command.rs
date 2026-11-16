@@ -845,11 +845,33 @@ fn drop_item(state: &mut GameState, actor: Entity, item: Entity) {
 
 fn attack(state: &mut GameState, attacker: Entity, target: Entity) {
     let victims = shaped_victims(state, attacker, target);
-    let _ = combat::blow(state, attacker, target, &combat::BlowMods::default());
+    let outcome = combat::blow(state, attacker, target, &combat::BlowMods::default());
+    // A hit knocks back through the shove rider, queued after the damage so
+    // the dead are not shoved (`technique::ride` checks health too).
+    if let (Some(combat::Outcome::Hit), Some(Strikes::Back(tiles))) =
+        (outcome, wielded_shape(state, attacker))
+    {
+        state.commands.push_back(Command::Ride {
+            actor: attacker,
+            target,
+            rider: crate::entity::Rider::Shove { tiles },
+        });
+    }
     // Second victims take an ordinary blow each, after the target's (ADR 0028).
     for victim in victims {
         let _ = combat::blow(state, attacker, victim, &combat::BlowMods::default());
     }
+}
+
+/// The `Strikes` of the weapon `combat::blow_strike` picks: the first one worn.
+pub(crate) fn wielded_shape(state: &GameState, attacker: Entity) -> Option<Strikes> {
+    let world = &state.world;
+    let mut worn = equipment::equipped(world, attacker);
+    worn.sort_by_key(|&(_, part)| part);
+    let (weapon, _) = worn
+        .into_iter()
+        .find(|&(item, _)| world.satisfies::<&Weapon>(item))?;
+    world.get::<&Strikes>(weapon).ok().map(|shape| *shape)
 }
 
 /// Who a bump's weapon shape strikes besides `target`: enemies of `attacker`
@@ -867,17 +889,12 @@ pub(crate) fn shaped_victims(state: &GameState, attacker: Entity, target: Entity
     if dx.abs().max(dy.abs()) != 1 {
         return Vec::new();
     }
-    let mut worn = equipment::equipped(world, attacker);
-    worn.sort_by_key(|&(_, part)| part);
-    // The weapon `combat::blow_strike` picks: the first one worn.
-    let wielded = worn
-        .into_iter()
-        .find(|&(item, _)| world.satisfies::<&Weapon>(item));
-    let Some(shape) = wielded.and_then(|(item, _)| world.get::<&Strikes>(item).ok().map(|s| *s))
-    else {
+    let Some(shape) = wielded_shape(state, attacker) else {
         return Vec::new();
     };
     let tiles = match shape {
+        // Knocks back instead of striking a second creature.
+        Strikes::Back(_) => return Vec::new(),
         Strikes::Through => vec![(at.0 + dx, at.1 + dy)],
         // The tiles beside the target (not diagonal to it) that the attacker
         // also touches: two, a sweep across the front.
@@ -1693,6 +1710,94 @@ pub(crate) mod tests {
         );
         bump(&mut state, Dir::E);
         assert!(hurt(&state, front) && !hurt(&state, behind) && !hurt(&state, side));
+    }
+
+    fn at(state: &GameState, who: Entity) -> Option<(i32, i32)> {
+        let pos = state.world.get::<&Position>(who).ok()?;
+        Some((pos.x, pos.y))
+    }
+
+    #[test]
+    fn back_knocks_a_hit_target_one_tile() {
+        let mut state = wielder(Some(Strikes::Back(1)));
+        let target = foe(&mut state, (6, 5));
+        bump(&mut state, Dir::E);
+        assert!(hurt(&state, target));
+        assert_eq!(at(&state, target), Some((7, 5)));
+    }
+
+    #[test]
+    fn back_moves_only_on_a_full_hit() {
+        let mut state = wielder(Some(Strikes::Back(1)));
+        let player = state.player;
+        let _ = state.world.remove_one::<crate::testkit::SureHits>(player);
+        // A blade of 6 to 6: a full hit takes 6, a graze less, a miss nothing.
+        let blade = equipment::equipped(&state.world, player)[0].0;
+        if let Ok(mut weapon) = state.world.get::<&mut Weapon>(blade) {
+            (weapon.min, weapon.max) = (6, 6);
+        }
+        let target = foe(&mut state, (6, 5));
+        let (mut full, mut other) = (0, 0);
+        for _ in 0..300 {
+            if let Ok(mut health) = state.world.get::<&mut Health>(target) {
+                health.current = 1000;
+            }
+            if let Ok(mut pos) = state.world.get::<&mut Position>(target) {
+                (pos.x, pos.y) = (6, 5);
+            }
+            bump(&mut state, Dir::E);
+            let lost = 1000 - state.world.get::<&Health>(target).unwrap().current;
+            let moved = at(&state, target) != Some((6, 5));
+            assert_eq!(moved, lost == 6, "moved only when it hit in full");
+            if moved {
+                full += 1;
+            } else {
+                other += 1;
+            }
+        }
+        assert!(full > 0 && other > 0, "saw hits and non-hits");
+    }
+
+    #[test]
+    fn back_does_not_shove_the_dead() {
+        let mut state = wielder(Some(Strikes::Back(1)));
+        let target = thing("goblin")
+            .at(6, 5)
+            .health(1)
+            .hostile()
+            .make(&mut state);
+        bump(&mut state, Dir::E);
+        assert_eq!(at(&state, target).unwrap_or((6, 5)), (6, 5));
+    }
+
+    #[test]
+    fn back_stops_at_a_wall() {
+        let mut state = wielder(Some(Strikes::Back(1)));
+        let player = state.player;
+        if let Ok(mut pos) = state.world.get::<&mut Position>(player) {
+            (pos.x, pos.y) = (2, 1);
+        }
+        let target = foe(&mut state, (1, 1));
+        bump(&mut state, Dir::W);
+        assert!(hurt(&state, target));
+        assert_eq!(at(&state, target), Some((1, 1)));
+    }
+
+    #[test]
+    fn back_into_a_chasm_drops_the_target() {
+        let mut state = wielder(Some(Strikes::Back(1)));
+        state.map.set(7, 5, Tile::Chasm);
+        let target = foe(&mut state, (6, 5));
+        bump(&mut state, Dir::E);
+        assert!(
+            state.world.satisfies::<&crate::entity::Dead>(target) || !state.world.contains(target)
+        );
+        assert!(
+            state
+                .log
+                .recent(8)
+                .any(|line| line == "The goblin falls into the chasm.")
+        );
     }
 
     #[test]

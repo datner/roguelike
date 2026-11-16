@@ -3,7 +3,7 @@ permalink: roguelike/plans/turn-feel
 title: turn-feel
 type: note
 status: open
-open_slices: 4
+open_slices: 3
 ---
 
 # Plan: turn-feel — a fight has more than one right action, and the bench can tell
@@ -132,7 +132,7 @@ Done when: the bench report shows the three columns and the variety misses, the 
 Done when: the tests pass, the bench report is committed, `scripts/check.sh` is green, the slice is
 marked done (naming the ADR) and committed.
 
-### 3. Weapon shapes: back — open
+### 3. Weapon shapes: back — done
 
 - Add `Back(tiles)` to `Strikes`; bump `SAVE_VERSION` if the saved form changes.
 - On a bump that hits with such a weapon, queue the shove rider on the target after the damage,

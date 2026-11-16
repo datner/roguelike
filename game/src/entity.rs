@@ -1015,6 +1015,9 @@ pub enum Strikes {
     Through,
     /// The creatures on the two tiles beside the target that the attacker touches.
     Arc,
+    /// A hit (not a graze) shoves the target back this many tiles, through the
+    /// shove rider.
+    Back(i32),
 }
 
 /// Equipment part: the chance, out of 10 000, to turn a graze aside

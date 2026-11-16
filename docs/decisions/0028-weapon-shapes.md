@@ -19,7 +19,9 @@ depend on the weapon wielded and where you stand, with no extra key (docs/plans/
 - **`Strikes` is its own part on the weapon blueprint**, beside `Weapon`, `Graze` and `OnHit` (one
   concern per part). `Through` strikes the creature directly behind the target (the rapier); `Arc`
   strikes the two tiles beside the target that the attacker also touches (the sabre). A weapon
-  without it strikes one. Saved as a plain component; save version 67.
+  without it strikes one. `Back(tiles)` strikes no second creature: a blow that hits in full (not a
+  graze) queues the existing shove rider on the target, after the damage so the dead are not shoved
+  (the short bow and the crude bow). Saved as a plain component; save version 68.
 - **It is read in one place**: the `Attack` applier (`command::attack`), through `shaped_victims`,
   which finds the weapon `combat::blow_strike` picks (the first worn) and the tiles its shape
   covers. Whoever wields the weapon gets the shape, hostiles too, because every bump is an `Attack`.
@@ -33,7 +35,8 @@ depend on the weapon wielded and where you stand, with no extra key (docs/plans/
   beam, but `Arc` is not a cone as the spells cut it, and the spell shapes stay as they are.
 - **The look text** of a weapon with a shape is built in `lore::inspect`.
 - **The bot** records a `shaped bump` when the weapon's shape has a second creature on its tiles
-  before the bump (`shaped_victims`), a read with no counter in play.
+  before the bump (`shaped_victims`), a read with no counter in play; for `Back`, when the target
+  ended up on another tile.
 
 ## Consequences
 

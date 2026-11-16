@@ -460,8 +460,19 @@ fn act(state: &mut GameState, build: &Build, target: Entity) -> Option<String> {
             continue;
         };
         // Adjacency is read before the command moves the player.
-        let kind = kind(state, act, target);
+        let mut kind = kind(state, act, target);
+        let knocks_back = kind == "bump"
+            && matches!(
+                crate::command::wielded_shape(state, state.player),
+                Some(crate::entity::Strikes::Back(_))
+            );
+        let before = position(state, target);
         if time::submit(state, command) {
+            // A knock-back has no second victim to read beforehand: it is
+            // counted when the target ended up elsewhere.
+            if knocks_back && before != position(state, target) {
+                kind = "shaped bump".to_string();
+            }
             return Some(kind);
         }
     }
