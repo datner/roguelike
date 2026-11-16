@@ -101,7 +101,9 @@ pub use legacy::{LifeView, Record, summary};
 pub use light::{Creature, Flicker, Layers, Lit, fade, render_layers, strength_bp, tint};
 pub use lore::{Inspection, inspect, look_targets};
 pub use origin::{OriginDef, OriginView, origins};
-pub use phase::{Palette, Phase, PhaseView, Rule, phases, wait_refusal};
+pub use phase::{
+    Palette, Phase, PhaseView, Rule, Weather, WeatherKind, phases, wait_refusal, weather,
+};
 pub use ranged::Trail;
 pub use rest::{rest_refusal, rest_step};
 pub use rng::Rngs;

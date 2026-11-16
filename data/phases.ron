@@ -17,6 +17,9 @@
 // and at the deep and pale ends of its flicker. A missing field is the
 // identity, today's colours; the other phases keep it until their editions.
 // The stillness leans nowhere, on purpose.
+// `weather` is what hangs in the air, look only: `kind`, `density` (motes per
+// hundred lit tiles) and `drift` (seconds a mote takes to drift a tile). A
+// missing one is clear air.
 [
     (
         key: "Stillness",
@@ -34,6 +37,9 @@
             light_deep: (255, 140, 60),
             light_pale: (255, 228, 180),
         ),
+        // Dust hangs in the held light only (motion, "One weather"): about
+        // one mote to twelve lit tiles, a tile's drift in ten seconds.
+        weather: (kind: Dust, density: 8, drift: 10),
     ),
     (
         key: "Embers",

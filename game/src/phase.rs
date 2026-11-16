@@ -42,6 +42,34 @@ pub struct Phase {
     /// How the world looks while it holds (ADR 0032). Look only.
     #[serde(default)]
     pub palette: Palette,
+    /// The weather its air holds, if any (motion, "One weather"). Look only.
+    #[serde(default)]
+    pub weather: Option<Weather>,
+}
+
+/// What hangs in a phase's air, for the frontend to draw. Look only: no rule
+/// reads it, it draws no RNG and is never saved (a phase is saved by key).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Weather {
+    pub kind: WeatherKind,
+    /// Motes per hundred lit tiles.
+    pub density: u32,
+    /// Seconds a mote takes to drift a tile.
+    pub drift: u32,
+}
+
+/// Kinds of weather; each is a look the frontend knows how to draw.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+pub enum WeatherKind {
+    /// Motes seen only inside the held light.
+    Dust,
+}
+
+/// The weather the current phase holds, `None` in a phase without any or when
+/// content has no phases.
+pub fn weather(state: &GameState) -> Option<Weather> {
+    current(state).and_then(|phase| phase.weather)
 }
 
 /// A phase's grade over the game's own colours (ADR 0032): what content
@@ -404,6 +432,7 @@ pub(crate) mod tests {
             rules: Vec::new(),
             attunement: None,
             palette: Palette::default(),
+            weather: None,
         };
         vec![
             phase("Still", "the stillness", "The air settles."),
@@ -463,6 +492,33 @@ pub(crate) mod tests {
         let keys: Vec<&str> = phases.iter().map(|p| p.key.as_str()).collect();
         assert_eq!(keys, ["Stillness", "Embers", "Rime", "Tempest", "Mire"]);
         assert_eq!(phases[0].element, None, "the stillness leans nowhere");
+    }
+
+    #[test]
+    fn weather_is_the_current_phases_and_a_phase_without_has_none() {
+        let dust = Weather {
+            kind: WeatherKind::Dust,
+            density: 3,
+            drift: 7,
+        };
+        let mut phases = test_phases();
+        phases[0].weather = Some(dust);
+        let blueprints = crate::state::tests::test_blueprints()
+            .with_phases(phases)
+            .unwrap()
+            .with_camp(Some(crate::camp::tests::test_camp()));
+        let mut state = GameState::new(9, blueprints).unwrap();
+        assert_eq!(weather(&state), Some(dust));
+        take_turn(&mut state, PlayerAction::WaitForPhase(1));
+        assert_eq!(weather(&state), None);
+    }
+
+    #[test]
+    fn the_stillness_in_content_holds_dust() {
+        let phases = read(&crate::testkit::data()).unwrap();
+        let weather = phases[0].weather.expect("the first phase has weather");
+        assert_eq!(weather.kind, WeatherKind::Dust);
+        assert!(phases[1..].iter().all(|phase| phase.weather.is_none()));
     }
 
     #[test]

@@ -12,7 +12,7 @@ use crate::testing::{WINDOW, harness, press_key, set_clock, setup, type_text, wi
 use super::*;
 
 /// Every shot, in the order they render.
-const SHOTS: [&str; 29] = [
+const SHOTS: [&str; 30] = [
     "menu",
     "origins",
     "play",
@@ -42,6 +42,7 @@ const SHOTS: [&str; 29] = [
     "blow",
     "dying",
     "ground",
+    "dust",
 ];
 
 /// The `fx` sheet: this many frames, this far apart, from when the effects
@@ -650,6 +651,7 @@ fn screenshots() {
             "blow" => strike_sheet(false),
             "dying" => strike_sheet(true),
             "ground" => ground_sheet(),
+            "dust" => dust_sheet(),
             _ => crop(&scene(name).render().unwrap(), region),
         };
         save(&dir, name, &image);
@@ -670,6 +672,52 @@ fn references() -> PathBuf {
 fn compare(name: &str, image: &RgbaImage) -> Result<(), String> {
     let options = egui_kittest::SnapshotOptions::new().output_path(references());
     egui_kittest::try_image_snapshot_options(image, name, &options).map_err(|err| err.to_string())
+}
+
+/// The `dust` strip: the hero in the open on the first floor, in the
+/// Stillness, the map around the pool of their light. Five frames: at 0, 4 and
+/// 8 s (the motes drifting, none outside the light), then the hero steps east
+/// at 8 s: mid step and just after, the motes near them turning aside.
+fn dust_sheet() -> RgbaImage {
+    let start = Instant::now();
+    set_clock(Some(start));
+    let setup = setup("shot-dust");
+    let mut state = first_floor(&setup);
+    let (w, h) = (state.map.width, state.map.height);
+    let map = state.map.clone();
+    let open = |x: i32, y: i32| game::Tile::is_open(map.get(x, y));
+    let middle = (0..h)
+        .flat_map(|y| (0..w).map(move |x| (x, y)))
+        .filter(|&(x, y)| (-4..=5).all(|dx| (-3..=3).all(|dy| open(x + dx, y + dy))))
+        .min_by_key(|&(x, y)| (x - w / 2).abs() + (y - h / 2).abs())
+        .expect("open ground");
+    game::testing::put_player(&mut state, middle);
+    game::take_turn(&mut state, game::PlayerAction::Wait);
+    std::fs::create_dir_all(&setup.saves_dir).unwrap();
+    let save = front::saves::path(&setup.saves_dir, "hero").unwrap();
+    std::fs::write(save, game::save::to_ron(&state).unwrap()).unwrap();
+    let mut harness = harness(App::new(setup, Some("hero".into())));
+    harness.state_mut().started = start;
+    harness.state_mut().effects.no_weather = false;
+    let (x, y, w, h) = region("map").unwrap();
+    let around = (
+        x + w / 2.0 - 6.0 * 18.0,
+        y + h / 2.0 - 4.0 * 18.0,
+        13.0 * 18.0,
+        9.0 * 18.0,
+    );
+    let mut frames = Vec::new();
+    let stepped = Duration::from_secs(8);
+    for at in [0, 4000, 8000, 8045, 8300].map(Duration::from_millis) {
+        set_clock(Some(start + at));
+        harness.step();
+        frames.push(crop(&harness.render().unwrap(), around));
+        if at == stepped {
+            type_text(&mut harness, "l");
+        }
+    }
+    set_clock(None);
+    side_by_side(&frames)
 }
 
 /// The `ground` strip: on the first floor, a pool of twelve tiles north-east

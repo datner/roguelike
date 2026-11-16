@@ -8,6 +8,7 @@ use game::{
     Weight, camera, tint,
 };
 
+use crate::dust::{self, Mote};
 use crate::ground;
 use crate::map_view::{Layout, TILE, atlas_cell, color, fit, glyph, map_font, screen_tile};
 use crate::sprites::Atlas;
@@ -105,6 +106,9 @@ pub struct Effects {
     /// its tile. The key (F3) and `--still` that set it are the `motion`
     /// plan's slice 7.
     pub still: bool,
+    /// No weather (`dust`), whatever the phase holds: tests and shots whose
+    /// references predate it, until a strip asks for it.
+    pub no_weather: bool,
     /// The player's `SpawnSeq` (`game::fx::player`): when a turn's motions
     /// would run over `TURN`, the player's blows still play in turn and the
     /// creatures' together after them.
@@ -553,6 +557,30 @@ impl Effects {
                 }
             }
         }
+    }
+
+    /// The dust to draw over the ground this frame (`dust::motes`) on the
+    /// motion clock, so a held frame stops it too: none with motion off or in a
+    /// phase without weather. `visitor` is the player's drawn centre in screen
+    /// tiles, which turns the motes near it.
+    pub fn dust(
+        &self,
+        (cells, light): (&Grid<Cell>, &Grid<Option<Lit>>),
+        state: &GameState,
+        layout: &Layout,
+        visitor: Option<(f32, f32)>,
+        started: Instant,
+        now: Instant,
+    ) -> Vec<Mote> {
+        if self.still || self.no_weather {
+            return Vec::new();
+        }
+        let seconds = self
+            .clock(now)
+            .saturating_duration_since(started)
+            .as_secs_f32();
+        let origin = camera(state, layout.width, layout.height).screen_to_world((0, 0));
+        dust::motes(cells, light, origin, seconds, game::weather(state), visitor)
     }
 
     /// How long since the latest move playing at `clock` that starts or ends

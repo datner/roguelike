@@ -17,7 +17,8 @@
 # contact held, recoil, after); dying is the same blow killing: contact held,
 # recoil, the glyph sinking through blood, bare ground; ground is a pool at
 # 0, 2 and 4 s then grass leaning as the hero steps off it (mid-step, leaned,
-# upright). Reading an image
+# upright); dust is the hero's pool of light at 0, 4 and 8 s then a step
+# east, the motes turning (the other shots have no weather). Reading an image
 # costs about width × height / 750 tokens: render only what a change touches,
 # cropped to the region it touched.
 set -euo pipefail

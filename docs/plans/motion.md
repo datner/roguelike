@@ -3,7 +3,7 @@ permalink: roguelike/plans/motion
 title: motion
 type: note
 status: open
-open_slices: 2
+open_slices: 1
 ---
 
 # Plan: motion — nothing teleports, the ground is alive, and a blow has weight
@@ -165,7 +165,7 @@ slice is marked done and committed.
 Done when: the `ground` strip shows a pool that is not uniform, the tests pass, both checks
 are green, the slice is marked done and committed.
 
-### 6. Dust — open (development)
+### 6. Dust — done (development)
 
 - Add `weather` to the phase data and its loader, `Dust` for the Stillness (hand-edit
   `fixtures/data/phases.ron`; do not run `scripts/fixtures.sh`).

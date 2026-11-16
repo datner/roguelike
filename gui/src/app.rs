@@ -9,6 +9,7 @@ use front::session::{Keys, Outcome};
 use front::title::{self, Game, Next, Setup};
 use game::{Flicker, render_layers};
 
+use crate::dust;
 use crate::fx::{Effects, draw_sliding};
 use crate::input::{Press, map_cursor, map_game, map_list, map_menu, presses, repeating};
 use crate::map_view::{self, Layout};
@@ -38,7 +39,7 @@ pub struct App {
     hovered: Option<(i32, i32)>,
     /// The panel row last scrolled into view.
     scrolled: Option<usize>,
-    effects: Effects,
+    pub(crate) effects: Effects,
     /// Sprites instead of glyphs (F2), and their atlas once loaded.
     sprites: bool,
     atlas: Option<Atlas>,
@@ -309,13 +310,27 @@ impl App {
                     (wide, layers, ui.painter().with_clip_rect(layout.rect()))
                 };
                 let layout = layout.shifted(effects.shake(now) + lag);
+                let visitor = layers.player.and_then(|player| {
+                    let at = layers.creatures.iter().find(|c| c.who == player)?;
+                    Some((at.at, at.screen))
+                });
                 let (mut grid, light, sliding) = effects.place(layers, state, &layout, now);
                 effects.ground(&mut grid, state, &layout, started, now);
+                // Where the visitor is drawn, not the tile it stands on, while it slides.
+                let visitor = visitor.map(|(tile, screen)| {
+                    let (x, y) = sliding
+                        .iter()
+                        .find(|s| s.tile == tile)
+                        .map_or((screen.0 as f32, screen.1 as f32), |s| s.at);
+                    (x + 0.5, y + 0.5)
+                });
+                let motes = effects.dust((&grid, &light), state, &layout, visitor, started, now);
                 lit_in_view = (0..layout.height).any(|y| {
                     (0..layout.width).any(|x| light.get(x, y).is_some_and(Option::is_some))
                 });
                 modes::mark(&mut grid, &layout, session);
                 map_view::draw(&painter, &layout, &grid, &light, sprites);
+                dust::draw(&painter, &layout, &motes);
                 draw_sliding(&painter, &layout, &sliding, sprites);
                 modes::sleepers(&painter, state, &layout);
                 effects.draw(&painter, state, &layout, &sliding, now);

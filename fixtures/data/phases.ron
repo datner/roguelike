@@ -27,6 +27,7 @@
             light_deep: (255, 140, 60),
             light_pale: (255, 228, 180),
         ),
+        weather: (kind: Dust, density: 8, drift: 10),
     ),
     (
         key: "Embers",
