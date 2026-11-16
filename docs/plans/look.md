@@ -84,8 +84,10 @@ title and death screens given room, words from `docs/words.md` in the voice.
 - The title is **ASCII art**, as is traditional; the rest of the title screen stands.
 - The death screen reads **like an epitaph, not a stat callout**.
 - The words are too dry: analytical, robotic. They are to sound jaded and indifferent with
-  some humanity in them, and to stay in the **second person** for the character throughout
-  (`docs/bible.md`, Tone and The game's own voice, amended the same day).
+  some humanity in them. **Person follows whose mind the reader is in**: "you" while the
+  character lives, the name and the third person once they are dead ("Ana is dead.", never
+  "You are dead."), and no text slides between the two (`docs/bible.md`, Tone and The game's
+  own voice, amended the same day).
 
 Slice 1b redraws the mock shots to these; the owner sees the page, title and death screen
 again before slice 4 is built. Slices 2 and 3 need no second look.

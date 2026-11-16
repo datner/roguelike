@@ -148,11 +148,13 @@ everything the game says itself, and a second, set apart, for what people say.
 - **The place is never the subject of a feeling verb.** It does not hunger,
   watch, wait or want. People may say it does.
 - **No exclamation marks.** No questions put to the player. No "you feel".
-- **Tense and person.** The character is always "you", never "I" and never
-  their name with "is": second person, present for what is happening ("You
-  miss."), second person, past for what the life was ("You came down for
-  silver."). What happened before you, to others: past, third person. What a
-  thing is like: plain present.
+- **Person follows whose mind the reader is in.** While the character lives,
+  the reader is in their mind: second person, present ("You graze the goblin.";
+  "Ana grazes the goblin", when playing Ana, is wrong). Once the character is
+  dead nobody is in it, and the text stands outside: the name, third person
+  ("Ana is dead."; "You are dead." is wrong), and the life told in the past.
+  One text never slides from one to the other. What happened before you, to
+  others: past, third person. What a thing is like: plain present.
 - **Rules are stated exactly.** A number is a number: "Fire damage +35%." The
   dryness of the voice and the exactness of the rules are the same habit.
 
@@ -175,7 +177,7 @@ everything the game says itself, and a second, set apart, for what people say.
 | Looking at a thing    | What it is made of, what it does         | "A blade of Rime crystal. Deals cold. Brittle."                                                                     |
 | A place               | What is there, and one thing that is off | "A hall. The benches face the wall."                                                                                |
 | Hint                  | One line, once, in the log               | "Sleepers hear you from four tiles. Further if you run."                                                            |
-| Death                 | The chain, as a person would tell it; the numbers on one dim line under it | **[Claude]** "The brute's swing did it. There were three of them, and you had nothing left to rest on." |
+| Death                 | The chain, as a person would tell it; the numbers on one dim line under it | **[Claude]** "Ana is dead. The brute's swing did it. There were three of them, and no rest left." |
 | Arrival of the next   | Past tense, facts in order               | "Eleven years pass. The rope he left has rotted through. A woman who owes money in three towns finds the entrance." |
 | Epitaph               | Whoever made it, in their words          | "Tova. She went down for her brother. So they say."                                                                 |
 | Hearsay               | Marked, partial                          | "They say you bled a man to save yourself."                                                                         |
