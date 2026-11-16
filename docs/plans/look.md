@@ -3,7 +3,7 @@ title: look
 type: note
 permalink: roguelike/plans/look
 status: open
-open_slices: 5
+open_slices: 4
 ---
 
 # Plan: look — an art direction for the Caves in the Stillness, built on eframe
@@ -119,7 +119,7 @@ again before slice 4 is built. Slices 2 and 3 need no second look.
 Done when: `scripts/mocks.sh` renders every scene, `docs/look.md` shows them, `scripts/check.sh`
 is green, the slice is marked done and committed. Then the main session stops for the owner.
 
-### 1b. The mock shots, to the rulings — open
+### 1b. The mock shots, to the rulings — done
 
 - Delete the Bone and Slate scenes, palettes, PNGs and their sections in `docs/look.md`; keep
   one line there on what Slate showed (Decisions, Rulings).

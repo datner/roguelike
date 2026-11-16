@@ -1,8 +1,12 @@
 sat 0.10
 tone 255,255,255
 light 255,190,120
+light_deep 255,140,60
+light_pale 255,228,180
 dark 0,0,0
-remembered 0.5
+remembered 0.55
+dim 0.7
 contrast 1.0
 blood 120,34,30
 intent 70,50,10
+gain 1.9

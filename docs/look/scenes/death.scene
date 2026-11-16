@@ -1,34 +1,26 @@
 kind page
 palette ash
 size 80 30
-text
-
-
-
-          ╔══════════════════════════════════════════════════════════╗
-          ║                                                          ║
-          ║                       {b}Ana is dead.{/}                       ║
-          ║                   {d}Wanderer. Turn 812.{/}                    ║
-          ║                                                          ║
-          ╟──────────────────────────────────────────────────────────╢
-          ║                                                          ║
-          ║    Killed by the goblin's blow (5).                      ║
-          ║    Outnumbered by 2.                                     ║
-          ║    No rest left.                                         ║
-          ║    The Caves, floor 3.                                   ║
-          ║                                                          ║
-          ║    {d}Best:{/} Bow 8, Dodge 4.                                 ║
-          ║                                                          ║
-          ║    {d}╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌{/}    ║
-          ║                                                          ║
-          ║    The camp will be ruins when the next one comes.       ║
-          ║                                                          ║
-          ╚══╡ {d}Any key: title{/} ╞══════════════════════════════════════╝
-
-
-
-
-
-
-
-
+// The character is dead, so nobody is in their mind: the name, third person, the life in the past (bible, The game's own voice).
+text 10 3
+╔══════════════════════════════════════════════════════════╗
+║                                                          ║
+║                        {b}Ana is dead.{/}                      ║
+║                        {d}A wanderer.{/}                       ║
+║                                                          ║
+╟──────────────────────────────────────────────────────────╢
+║                                                          ║
+║    A goblin's blow ended it. There were two of them,     ║
+║    and no rest left to spend.                            ║
+║                                                          ║
+║    Ana got as far as the third floor of the Caves,       ║
+║    and was good with a bow, for what that was worth.     ║
+║                                                          ║
+║    {d}Blow 5. Outnumbered by 2. Rest 0.{/}                     ║
+║                                                          ║
+║    {d}╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌{/}    ║
+║                                                          ║
+║    The camp will be ruins by the time anyone else comes. ║
+║                                                          ║
+╚══╡ {d}Any key{/} ╞═════════════════════════════════════════════╝
+end

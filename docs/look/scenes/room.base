@@ -5,7 +5,7 @@ size 52 28
 at 4 3
 // The held light: x y reach (tiles) strength (basis points, 10 000 = all
 // the way to the light's colour).
-light 19 12 11 2400
+light 19 12 11 4200
 // Where the visitor has been; ground seen from there stays as memory.
 trail 36,10 33,11 30,12 27,12 23,12 20,12 13,9 10,7 11,5
 map

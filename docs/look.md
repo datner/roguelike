@@ -53,39 +53,46 @@ near. At rest the goblins stand about; in a fight one goblin aims along two tile
 intent tint), the visitor has struck the other (reverse video) and a little blood is on the
 ground. Everything is drawn once as the game draws it today, then graded by the palette.
 
-### Palettes
+### The palette: Ash
 
-Each palette is a grade over the game's own colours: how much colour a thing keeps (`sat`), the
-tone what is lost leans to, the colour of the held light, the colour of the dark, how much of its
-colour remembered ground keeps, and how far tones are pulled to the middle (`contrast`). Slice 2
-of the plan makes it data a phase carries.
+Ash is a grade over the game's own colours: how much colour a thing keeps (`sat`), the tone what
+is lost leans to, the colour of the held light at rest and at each end of its flicker, the colour
+of the dark, how much of its colour a lit glyph keeps at the rim of the light (`dim`), how much
+remembered ground keeps (`remembered`), and `gain`, how much brighter the world is drawn than the
+grade gives. Slice 2 of the plan makes it data a phase carries.
 
-| | Ash (recommended) | Bone | Slate |
-| --- | --- | --- | --- |
-| sat | 0.10 | 0.15 | 0.18 |
-| tone | 255, 255, 255 (neutral) | 200, 190, 175 (warm grey) | 120, 140, 175 (cool blue-grey) |
-| held light | 255, 190, 120 (amber) | 245, 240, 230 (near white) | 255, 190, 120 (amber) |
-| dark | 0, 0, 0 | 0, 0, 0 | 5, 7, 11 |
-| remembered | 0.50 | 0.50 | 0.50 |
-| contrast | 1.0 | 1.0 | 0.72 |
-| blood | 120, 34, 30 | 120, 34, 30 | 120, 34, 30 |
-| intent tint | 70, 50, 10 | 70, 50, 10 | 70, 50, 10 |
+| | Ash |
+| --- | --- |
+| sat | 0.10 |
+| tone | 255, 255, 255 (neutral) |
+| held light | 255, 190, 120 (amber) |
+| light, deep end | 255, 140, 60 |
+| light, pale end | 255, 228, 180 |
+| dark | 0, 0, 0 |
+| gain | 1.9 (was 1.0: the first mock was too dim) |
+| dim | 0.70 (was 0.45) |
+| remembered | 0.55 (was 0.50, on the then dimmer glyphs) |
+| contrast | 1.0 |
+| blood | 120, 34, 30 |
+| intent tint | 70, 50, 10 |
 
-The held light, in all three: reach 11 tiles, strength 24% toward the light's colour at the
-holder, falling to nothing at the edge (strength falls as the 1.5th power of the linear falloff,
-so the pool is dense at the middle and soft at the rim). Glyphs dim from 100% to 45% across it;
-creatures do not dim.
+The held light: reach 11 tiles, strength 42% toward the light's colour at the holder (was 24%),
+falling to nothing at the edge (strength falls as the 1.5th power of the linear falloff, so the
+pool is dense at the middle and soft at the rim). Glyphs dim from 100% to 70% across it;
+creatures do not dim. Unseen ground is black.
 
-Slate's starting numbers (sat 0.15, tone 150, 165, 185) were too close to Ash to tell apart and
-were moved by eye to the ones above.
+Bone (warm greys, a near-white light) read as monochrome and is dropped. Slate (cool blue-greys at
+low contrast) read as a colder room, Ash as a hotter one; keep Slate's idea for the Rime and
+Ash's for the Embers (plan `look`, Decisions, Rulings).
 
 ### Ash at rest
 
 ![Ash at rest](look/ash-rest.png)
 
-The world in neutral greys, a tenth of its colour left. The pool is the only warm thing; water
-(`~`) and grass (`"`) read by glyph, not by colour. The chasm is a black hole where the light
-does not reach. Remembered ground is dim dots and wall pieces; the rest is black.
+The pool is the only warm thing; water (`~`) and grass (`"`) read by glyph, not by colour. The
+walls, the lit floor and the remembered ground read at a glance and the rest is black. The chasm
+has no glyphs inside it: it is a black hole, and where it meets ground a rim of `░` catches the
+light, so it reads as a drop and not as unlit floor.
 
 ### Ash in a fight
 
@@ -95,60 +102,71 @@ The ochre intent tint (two tiles, east of the visitor) is the loudest colour on 
 game's marks should be; the struck goblin is a pale block with a black glyph; the blood is a dull
 dark red on the ground, never bright.
 
-### Bone at rest
-
-![Bone at rest](look/bone-rest.png)
-
-### Bone in a fight
-
-![Bone in a fight](look/bone-fight.png)
-
-Warm greys and a near-white light: the room reads as lit by something cold and clean. The pool is
-grey, not warm; the ochre tint is the only colour.
-
-### Slate at rest
-
-![Slate at rest](look/slate-rest.png)
-
-### Slate in a fight
-
-![Slate in a fight](look/slate-fight.png)
-
-Cool blue-grey glyphs at lower contrast, the warm pool against them. Reads calm and wet; the
-glyphs are the hardest to read of the three.
-
 ### The flicker strip
 
 ![The flicker strip](look/flicker.png)
 
-Four frames of the held light in Ash, cropped round the visitor, the chasm edge below. The reach
-moves between 90% and 106% and the strength between 80% and 120%; no frame is dark and none is
-flat. This is one range to rule on; the game would step through it slowly (a few frames a
-second), never randomly per frame.
+Four frames of the held light in Ash, cropped round the visitor, the chasm rim below: at rest,
+deep and low, pale and high, pale and low. The bounds for slice 3, each a scale on the lit
+values above:
+
+| | low | high |
+| --- | --- | --- |
+| reach | 0.86 | 1.12 |
+| strength | 0.60 | 1.40 |
+| colour | 255, 140, 60 (deep amber) | 255, 228, 180 (pale) |
+
+The colour moves along the line from the deep end through the resting amber to the pale end. A
+frame is a point in these three; the game steps through them slowly (a few frames a second),
+never randomly per frame, and from the frontend's clock, not `GameState.rngs`. The same bounds
+are in `scenes/ash.palette` and `scenes/flicker.scene`.
 
 ### The page
 
 ![The page](look/page.png)
 
-The whole window in Ash: map, side panel, log and status. The ornament is a double outer frame
-with single rules between sections and each title in a cartouche (`╡ Where ╞`), the status line
-above a hairline of `╌`. Dim for labels, plain for values, bright for the title and the name, the
-amber `/` for the torch (the held light's colour) and the ochre `strikes you` (the game
-speaking). The panel's words are the ones in the game today.
+The whole window in Ash: map, side panel, log and status, with room. Each box has a blank row
+above and below its text, a cell of padding at each side, and a blank row between boxes; the
+side column is 34 cells wide. The ornament is a double frame with each title in a cartouche
+(`╡ Where ╞`), the status line above a hairline of `╌`. Dim for labels, plain for values, bright
+for the title and the name, the amber `/` for the torch (the held light's colour) and the ochre
+`strikes you` (the game speaking). The log and the In sight box are the living character's, so
+second person.
 
 ### The title screen
 
 ![The title screen](look/title.png)
 
-"Those Who Came" in a ruled box with room round it, the menu below the rule, the chosen row in
-reverse video, and below the box one visitor in a small pool of light in the black.
+"THOSE WHO CAME" as ASCII art in the double box characters the page's ornament already uses
+(the figlet "Calvin S" letterforms), no colour beyond the bright of the title, in a ruled box,
+the menu below the rule, the chosen row in reverse video, and below the box one visitor in a small
+pool of light in the black. A second try, 3 x 5 letters of full blocks (`█`), was dropped: its
+rows do not join in this font (a block glyph is shorter than the 20 px row), it read as an arcade
+sign, and it filled the screen.
 
 ### The death screen
 
 ![The death screen](look/death.png)
 
-The life as a ruled page: the name and "is dead", the chain, the best skills, the line about the
-camp. No light, no colour. The words are the game's today, in the bible's "Death" voice.
+The life as a ruled page, in the voice of the bible's "Death": the name and "is dead", the chain
+told, the numbers on one dim line, a hairline, the line about the camp. Nobody is in the
+character's mind once they are dead, so it is the name and the past tense, third person, and no
+"you" anywhere on it. No light, no colour. Its words:
+
+> Ana is dead.
+> A wanderer.
+>
+> A goblin's blow ended it. There were two of them,
+> and no rest left to spend.
+>
+> Ana got as far as the third floor of the Caves,
+> and was good with a bow, for what that was worth.
+>
+> Blow 5. Outnumbered by 2. Rest 0.
+> ╌╌╌
+> The camp will be ruins by the time anyone else comes.
+>
+> Any key
 
 ## What a mock shot is not
 
@@ -156,27 +174,32 @@ camp. No light, no colour. The words are the game's today, in the bible's "Death
   `map_view::draw`, whose mesh is one quad a tile. Slice 3 cuts it finer.
 - **Strength at the edge** falls to nothing; `light::lit_by` uses (reach + 1)², which leaves a
   small step. Slice 3 matches the mocks.
-- **The chasm** is drawn in (80, 80, 140), a little brighter than the game's (70, 70, 120), and
-  is not lit: the light does not reach down.
+- **The chasm** is drawn in (110, 110, 170), brighter than the game's (70, 70, 120), and its rim
+  is a mock-only mark: the game has no chasm rim yet (slice 3 gives it one).
 - **Blood and the struck tile** are laid on after the grade, and the blood is a mark with its
   own colour, not content graded to grey.
 - **Box characters** on the page are drawn one to a cell and a little larger than the text, so
   rules meet between rows (the font's box glyphs are 1.16 em tall and a row is 20 px). The game's
   panels draw their frames with strokes today.
-- **Page words** are the game's, but the log lines, names and numbers are illustrative.
+- **Page words** are illustrative: the log lines, names and numbers are made up for the shot.
 
-## To rule on
+## Rulings
 
-1. **The palette.** Ash, Bone or Slate. Recommended: Ash.
-2. **The held light.** Its colour (amber, or near white as in Bone), its strength and its
-   reach, and the flicker's range.
-3. **The page's ornament.** Double outer frame, single inner rules, titles in cartouches, as
-   shown; or single rules only; or none beyond the rules.
-4. **The title.** The ruled box with the visitor's light below it, as shown, or the box alone.
-5. **The death screen.** The ledger page, as shown, or the same with the visitor's last glyph
-   left in the dark under it.
-6. **Smaller.** Blood as a mark that keeps its colour in every palette; the chasm as a black
-   hole; remembered ground at half the glyph's colour.
+The owner, 2026-11-16, on the first mock shots (full text: plan `look`, Decisions).
+
+- **Ash**, brighter than first mocked. Bone "just reads monochrome" and is dropped; Slate and Ash
+  read as colder and hotter rooms.
+- The held light's colour stands; it flickers more, in colour and in intensity.
+- The page's ornament stands, with more room.
+- The title is ASCII art.
+- The death screen reads like an epitaph, not a stat callout.
+- The words are jaded and indifferent with some humanity, never analytical or robotic.
+
+## To look at again
+
+1. **The page**, with its room.
+2. **The title**, the art and the box round it.
+3. **The death screen**, its words above all.
 
 ## Relations
 

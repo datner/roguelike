@@ -1,7 +1,8 @@
 kind strip
 of ash-rest
 crop 300 200 40
-frame 1.00 1.00
-frame 0.90 0.80
-frame 1.06 1.20
-frame 0.96 0.90
+// reach, strength, warmth (-1 deep amber, +1 pale)
+frame 1.00 1.00 0.0
+frame 0.86 0.60 -1.0
+frame 1.12 1.40 1.0
+frame 0.92 0.78 0.5

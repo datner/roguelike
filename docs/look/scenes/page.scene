@@ -1,45 +1,59 @@
 kind page
 palette ash
-size 128 40
+size 136 42
 map ash-fight 2 1
-text
-                                                                                                  ╔══╡ {b}Where{/} ╞═════════════════╗
-                                                                                                  ║ {b}The Caves{/}, floor 3         ║
-                                                                                                  ║ {d}Phase{/}  the Stillness       ║
-                                                                                                  ║ {d}Way back{/}  floor 3          ║
-                                                                                                  ╟──┤ {b}Ana{/} ├───────────────────╢
-                                                                                                  ║ {b}Wanderer{/}                   ║
-                                                                                                  ║ {d}HP{/} 17/22   {d}MP{/} 14/14        ║
-                                                                                                  ║ {d}STR{/} 16 (+0)  {d}AGI{/} 16 (+0)   ║
-                                                                                                  ║ {d}INT{/} 18 (+1)  {d}WIL{/} 18 (+1)   ║
-                                                                                                  ║ {d}Armor{/} S1 B1 P0             ║
-                                                                                                  ║ {d}Wielding{/} short bow         ║
-                                                                                                  ╟──┤ {b}Equipment{/} ├─────────────╢
-                                                                                                  ║ {d}body{/}       [ leather armor ║
-                                                                                                  ║ {d}back{/}       ) quiver {d}12/20{/}  ║
-                                                                                                  ║ {d}right hand{/} } short bow     ║
-                                                                                                  ║ {d}left hand{/}  {a}/{/} torch         ║
-                                                                                                  ╟──┤ {b}In sight{/} ├──────────────╢
-                                                                                                  ║ goblin  {o}strikes you{/}        ║
-                                                                                                  ║ goblin  {d}closing{/}            ║
-                                                                                                  ╚════════════════════════════╝
-
-
-
-
-
-
-
-
-╔══╡ {b}Log{/} ╞══════════════════════════════════════════════════════════════════════════════════════╗
-║ {d}You go down into the Caves.{/}                                                                   ║
-║ {d}Stone and standing water. Goblins live here.{/}                                                  ║
-║ {d}The goblin shouts.{/}                                                                            ║
-║ You graze the goblin.                                                                         ║
-║ The goblin misses you.                                                                        ║
-╚═══════════════════════════════════════════════════════════════════════════════════════════════╝
-
-{d}╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌{/}
+// The living character's words: second person (bible, The game's own voice).
+text 100 1
+╔══╡ {b}Where{/} ╞═════════════════════╗
+║                                ║
+║ {b}The Caves{/}, floor 3             ║
+║ {d}Phase{/}  the Stillness           ║
+║ {d}Way back{/}  floor 3              ║
+║                                ║
+╚════════════════════════════════╝
+end
+text 100 8
+╔══╡ {b}Ana{/} ╞═══════════════════════╗
+║                                ║
+║ {b}Wanderer{/}                       ║
+║ {d}HP{/} 17/22   {d}MP{/} 14/14            ║
+║ {d}STR{/} 16 (+0)  {d}AGI{/} 16 (+0)       ║
+║ {d}INT{/} 18 (+1)  {d}WIL{/} 18 (+1)       ║
+║ {d}Armor{/} S1 B1 P0                 ║
+║ {d}Wielding{/} short bow             ║
+║                                ║
+╚════════════════════════════════╝
+end
+text 100 19
+╔══╡ {b}Equipment{/} ╞═════════════════╗
+║                                ║
+║ {d}body{/}        [ leather armor    ║
+║ {d}back{/}        ) quiver {d}12/20{/}     ║
+║ {d}right hand{/}  } short bow        ║
+║ {d}left hand{/}   {a}/{/} torch            ║
+║                                ║
+╚════════════════════════════════╝
+end
+text 100 28
+╔══╡ {b}In sight{/} ╞══════════════════╗
+║                                ║
+║ goblin  {o}strikes you{/}            ║
+║ goblin  {d}closing{/}                ║
+║                                ║
+╚════════════════════════════════╝
+end
+text 2 28
+╔══╡ {b}Log{/} ╞═══════════════════════════════════════════════════════════════════════════════════╗
+║                                                                                            ║
+║ {d}You go down into the Caves.{/}                                                                ║
+║ {d}Stone and standing water. Goblins live here.{/}                                               ║
+║ {d}The nearer goblin shouts. The other turns round.{/}                                           ║
+║ You graze the goblin.                                                                      ║
+║ The goblin misses you.                                                                     ║
+║                                                                                            ║
+╚════════════════════════════════════════════════════════════════════════════════════════════╝
+end
+text 0 38
+{d}╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌{/}
  The Caves, floor 3 of 9    {d}Phase{/} the Stillness    {d}Rest{/} 27    {d}Turn{/} 212
-
-
+end
