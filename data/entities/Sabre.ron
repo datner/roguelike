@@ -8,5 +8,6 @@
         Equippable(part: Hand),
         Weapon(min: 2, max: 5, stat: Strength, types: [Slashing]),
         Trains(["Sword"]),
+        Strikes(Arc),
     ],
 )

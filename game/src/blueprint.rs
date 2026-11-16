@@ -36,7 +36,7 @@ use crate::entity::{
     Focus, Footwork, Graze, Health, Hostile, Item, Launcher, Learner, Lesson, Light, Loose, Mana,
     ManaCasting, Melee, Morale, Name, OnHit, OnHitEntry, PartKind, Player, Proficiency, Projectile,
     Quiver, Regeneration, School, Scroll, Skills, Speed, Spell, SpellAi, SpellDamage, Stamina,
-    Stats, Style, Summon, SummonLimit, Technique, Throwable, Trains, Weapon,
+    Stats, Strikes, Style, Summon, SummonLimit, Technique, Throwable, Trains, Weapon,
 };
 use crate::equipment::free_part;
 use crate::holding;

@@ -733,7 +733,12 @@ pub(crate) fn cover(
 
 /// Living creatures standing on `tiles` whom `hits` lets the spell affect,
 /// in `SpawnSeq` order.
-fn caught(world: &World, caster: Entity, hits: Hits, tiles: &[(i32, i32)]) -> Vec<Entity> {
+pub(crate) fn caught(
+    world: &World,
+    caster: Entity,
+    hits: Hits,
+    tiles: &[(i32, i32)],
+) -> Vec<Entity> {
     let mut standing: Vec<(SpawnSeq, Entity)> = world
         .query::<(Entity, &Position, &SpawnSeq)>()
         .with::<&Health>()

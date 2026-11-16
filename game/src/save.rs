@@ -25,7 +25,8 @@ use crate::entity::{
     Graze, Health, Hostile, Inventory, Item, Launcher, Learner, Light, Mana, ManaCasting, Melee,
     Morale, Name, OnHit, OnHitEntry, Player, Position, Proficiency, Projectile, Quarry, Quiver,
     Recharging, Regeneration, RestBudget, Scroll, Skills, SpawnSeq, Speed, Spell, SpellAi,
-    SpellDamage, Stats, Style, Summon, SummonLimit, Summoned, Throwable, Timed, Trains, Weapon,
+    SpellDamage, Stats, Strikes, Style, Summon, SummonLimit, Summoned, Throwable, Timed, Trains,
+    Weapon,
 };
 use crate::entity::{
     BaseHealth, Dozing, Hardiness, Loosed, Roams, Route, Skirmish, Sleeps, SprintAi, Sprinting,
@@ -41,7 +42,7 @@ use crate::technique::{Missing, Names, TechniqueDef};
 use crate::time::{Tick, Timer, Timers};
 
 /// Bumped on any change to the format. Older saves are refused, not migrated.
-pub const SAVE_VERSION: u32 = 66;
+pub const SAVE_VERSION: u32 = 67;
 
 #[derive(Debug)]
 pub enum SaveError {

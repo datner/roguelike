@@ -32,7 +32,7 @@ macro_rules! with_components {
                 Throwable, Ammo, Projectile, Launcher, Quiver, Spell, SpellDamage, Area,
                 SummonLimit, BloodCasting, Focus, Fizzle, Chain, Delay, Blast, CooldownCasting,
                 ManaCasting, Mana, Bleeding, Regeneration, Morale, Hardiness, WindUp, Duration,
-                Graze, Deflect, Light,
+                Graze, Deflect, Light, Strikes,
                 /// The verb its use is logged with (a language part, like `Name`).
                 Verb,
                 /// What looking at it reads (a language part).
@@ -1006,6 +1006,16 @@ pub struct OnHitEntry {
 /// grazes (ADR 0017). Forgiving weapons graze more; without it, the default.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Graze(pub u32);
+
+/// Weapon part: who else a bump with it strikes (ADR 0028), read where a bump
+/// becomes a blow. Without it a bump strikes one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Strikes {
+    /// The creature directly behind the target as well.
+    Through,
+    /// The creatures on the two tiles beside the target that the attacker touches.
+    Arc,
+}
 
 /// Equipment part: the chance, out of 10 000, to turn a graze aside
 /// entirely (a buckler, a pauldron). Only the best one worn counts.

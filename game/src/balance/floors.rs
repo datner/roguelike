@@ -476,7 +476,16 @@ fn kind(state: &GameState, act: &Act, target: Entity) -> String {
             let adjacent = position(state, state.player)
                 .zip(position(state, target))
                 .is_some_and(|(from, at)| crate::ranged::distance(from, at) == 1);
-            if adjacent { "bump" } else { "approach" }.to_string()
+            // Read from the weapon and who stands on its tiles, before the
+            // bump: no counter in play.
+            let shaped =
+                adjacent && !crate::command::shaped_victims(state, state.player, target).is_empty();
+            match (adjacent, shaped) {
+                (false, _) => "approach",
+                (true, false) => "bump",
+                (true, true) => "shaped bump",
+            }
+            .to_string()
         }
         Act::Perform(name) | Act::Cast(name) => name.clone(),
         Act::Fire => "shot".to_string(),

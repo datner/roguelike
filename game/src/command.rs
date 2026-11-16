@@ -10,8 +10,8 @@ use crate::combat::{self, AfterHit, BeforeTakeDamage, Damaged};
 use crate::cost;
 use crate::effect::{self, DurationChange};
 use crate::entity::{
-    BlocksMovement, DamageTypes, Dead, Energy, Found, Health, Item, Position, Rider, SpawnSeq,
-    Summoned,
+    BlocksMovement, DamageTypes, Dead, Energy, Found, Health, Hits, Item, Position, Rider,
+    SpawnSeq, Strikes, Summoned, Weapon,
 };
 use crate::equipment;
 use crate::event::{Ctx, settle};
@@ -844,7 +844,58 @@ fn drop_item(state: &mut GameState, actor: Entity, item: Entity) {
 }
 
 fn attack(state: &mut GameState, attacker: Entity, target: Entity) {
+    let victims = shaped_victims(state, attacker, target);
     let _ = combat::blow(state, attacker, target, &combat::BlowMods::default());
+    // Second victims take an ordinary blow each, after the target's (ADR 0028).
+    for victim in victims {
+        let _ = combat::blow(state, attacker, victim, &combat::BlowMods::default());
+    }
+}
+
+/// Who a bump's weapon shape strikes besides `target`: enemies of `attacker`
+/// on the tiles the wielded weapon's `Strikes` covers, in `SpawnSeq` order.
+/// Nothing unless the target is adjacent (a bump).
+pub(crate) fn shaped_victims(state: &GameState, attacker: Entity, target: Entity) -> Vec<Entity> {
+    let world = &state.world;
+    let (Some(from), Some(at)) = (
+        ranged::position(state, attacker),
+        ranged::position(state, target),
+    ) else {
+        return Vec::new();
+    };
+    let (dx, dy) = (at.0 - from.0, at.1 - from.1);
+    if dx.abs().max(dy.abs()) != 1 {
+        return Vec::new();
+    }
+    let mut worn = equipment::equipped(world, attacker);
+    worn.sort_by_key(|&(_, part)| part);
+    // The weapon `combat::blow_strike` picks: the first one worn.
+    let wielded = worn
+        .into_iter()
+        .find(|&(item, _)| world.satisfies::<&Weapon>(item));
+    let Some(shape) = wielded.and_then(|(item, _)| world.get::<&Strikes>(item).ok().map(|s| *s))
+    else {
+        return Vec::new();
+    };
+    let tiles = match shape {
+        Strikes::Through => vec![(at.0 + dx, at.1 + dy)],
+        // The tiles beside the target (not diagonal to it) that the attacker
+        // also touches: two, a sweep across the front.
+        Strikes::Arc => [(1, 0), (-1, 0), (0, 1), (0, -1)]
+            .into_iter()
+            .map(|(x, y)| (at.0 + x, at.1 + y))
+            .filter(|&tile| tile != from && ranged::distance(tile, from) == 1)
+            .collect(),
+    };
+    // A wall or a shut door stops the blow.
+    let tiles: Vec<(i32, i32)> = tiles
+        .into_iter()
+        .filter(|&(x, y)| Tile::is_open(state.map.get(x, y)))
+        .collect();
+    spell::caught(world, attacker, Hits::Enemies, &tiles)
+        .into_iter()
+        .filter(|&victim| victim != target)
+        .collect()
 }
 
 fn deal_damage(state: &mut GameState, target: Entity, amount: i32, cause: DamageCause) {
@@ -1518,5 +1569,164 @@ pub(crate) mod tests {
         }
         apply_commands(&mut state);
         assert_eq!(last_log(&state), "Seed: 1");
+    }
+
+    /// The player at (5, 5) wielding a blade of fixed damage with `shape`.
+    fn wielder(shape: Option<Strikes>) -> GameState {
+        let mut state = bare_state();
+        let player = state.player;
+        sure_hits(&mut state, player);
+        if let Ok(mut pos) = state.world.get::<&mut Position>(player) {
+            (pos.x, pos.y) = (5, 5);
+        }
+        let mut blade = thing("blade")
+            .item()
+            .weapon(3, 3, crate::entity::Stat::Strength);
+        if let Some(shape) = shape {
+            blade = blade.with(shape);
+        }
+        blade.equipped_on(player, 2).make(&mut state);
+        state
+    }
+
+    fn foe(state: &mut GameState, at: (i32, i32)) -> Entity {
+        thing("goblin")
+            .at(at.0, at.1)
+            .health(10)
+            .hostile()
+            .make(state)
+    }
+
+    fn hurt(state: &GameState, who: Entity) -> bool {
+        state.world.get::<&Health>(who).unwrap().current < 10
+    }
+
+    fn bump(state: &mut GameState, dir: Dir) {
+        let player = state.player;
+        state.run(Command::TryMove(player, dir));
+    }
+
+    #[test]
+    fn through_strikes_the_one_behind_but_not_two_back() {
+        let mut state = wielder(Some(Strikes::Through));
+        let (front, behind, far) = (
+            foe(&mut state, (6, 5)),
+            foe(&mut state, (7, 5)),
+            foe(&mut state, (8, 5)),
+        );
+        bump(&mut state, Dir::E);
+        assert!(hurt(&state, front) && hurt(&state, behind) && !hurt(&state, far));
+    }
+
+    #[test]
+    fn through_spares_allies_and_summons_behind() {
+        let mut state = wielder(Some(Strikes::Through));
+        let player = state.player;
+        foe(&mut state, (6, 5));
+        let wolf = thing("wolf")
+            .at(7, 5)
+            .health(10)
+            .summoned_by(player)
+            .make(&mut state);
+        bump(&mut state, Dir::E);
+        assert!(!hurt(&state, wolf));
+    }
+
+    #[test]
+    fn a_wall_behind_stops_through() {
+        let mut state = wielder(Some(Strikes::Through));
+        let player = state.player;
+        if let Ok(mut pos) = state.world.get::<&mut Position>(player) {
+            (pos.x, pos.y) = (2, 1);
+        }
+        let front = foe(&mut state, (1, 1));
+        // A creature inside the wall is out of reach.
+        let inside = foe(&mut state, (0, 1));
+        bump(&mut state, Dir::W);
+        assert!(hurt(&state, front) && !hurt(&state, inside));
+    }
+
+    #[test]
+    fn arc_strikes_the_two_beside_the_target_only() {
+        let mut state = wielder(Some(Strikes::Arc));
+        let target = foe(&mut state, (6, 5));
+        let (north, south) = (foe(&mut state, (6, 4)), foe(&mut state, (6, 6)));
+        let behind = foe(&mut state, (7, 5));
+        let beside_me = foe(&mut state, (5, 4));
+        bump(&mut state, Dir::E);
+        assert!(hurt(&state, target) && hurt(&state, north) && hurt(&state, south));
+        assert!(!hurt(&state, behind) && !hurt(&state, beside_me));
+    }
+
+    #[test]
+    fn arc_on_a_diagonal_bump_strikes_the_two_tiles_both_touch() {
+        let mut state = wielder(Some(Strikes::Arc));
+        let target = foe(&mut state, (6, 6));
+        let (a, b) = (foe(&mut state, (6, 5)), foe(&mut state, (5, 6)));
+        let other = foe(&mut state, (7, 6));
+        bump(&mut state, Dir::SE);
+        assert!(hurt(&state, target) && hurt(&state, a) && hurt(&state, b));
+        assert!(!hurt(&state, other));
+    }
+
+    #[test]
+    fn arc_spares_the_players_own_summon() {
+        let mut state = wielder(Some(Strikes::Arc));
+        let player = state.player;
+        foe(&mut state, (6, 5));
+        let wolf = thing("wolf")
+            .at(6, 4)
+            .health(10)
+            .summoned_by(player)
+            .make(&mut state);
+        bump(&mut state, Dir::E);
+        assert!(!hurt(&state, wolf));
+    }
+
+    #[test]
+    fn a_weapon_without_a_shape_strikes_one() {
+        let mut state = wielder(None);
+        let (front, behind, side) = (
+            foe(&mut state, (6, 5)),
+            foe(&mut state, (7, 5)),
+            foe(&mut state, (6, 4)),
+        );
+        bump(&mut state, Dir::E);
+        assert!(hurt(&state, front) && !hurt(&state, behind) && !hurt(&state, side));
+    }
+
+    #[test]
+    fn a_hostile_wielder_gets_the_shape() {
+        let mut state = bare_state();
+        let player = state.player;
+        if let Ok(mut pos) = state.world.get::<&mut Position>(player) {
+            (pos.x, pos.y) = (5, 5);
+        }
+        let goblin = thing("goblin")
+            .at(7, 5)
+            .health(10)
+            .hostile()
+            .make(&mut state);
+        sure_hits(&mut state, goblin);
+        thing("blade")
+            .item()
+            .weapon(3, 3, crate::entity::Stat::Strength)
+            .with(Strikes::Through)
+            .equipped_on(goblin, 2)
+            .make(&mut state);
+        let wolf = thing("wolf")
+            .at(6, 5)
+            .health(10)
+            .summoned_by(player)
+            .make(&mut state);
+        state.run(Command::Attack {
+            attacker: goblin,
+            target: wolf,
+        });
+        assert!(hurt(&state, wolf));
+        assert!(
+            state.world.get::<&Health>(player).unwrap().current
+                < state.world.get::<&Health>(player).unwrap().max
+        );
     }
 }

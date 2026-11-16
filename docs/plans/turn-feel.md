@@ -3,7 +3,7 @@ permalink: roguelike/plans/turn-feel
 title: turn-feel
 type: note
 status: open
-open_slices: 5
+open_slices: 4
 ---
 
 # Plan: turn-feel — a fight has more than one right action, and the bench can tell
@@ -106,7 +106,7 @@ Baseline, Caves dive, over acting turns (kinds per won fight, kinds pooled, most
 Done when: the bench report shows the three columns and the variety misses, the tests pass,
 `scripts/check.sh` is green, the slice is marked done with the baseline and committed.
 
-### 2. Weapon shapes: through and arc — open
+### 2. Weapon shapes: through and arc — done (ADR 0028)
 
 - Add the part `Strikes` with `Through` and `Arc` (Decisions) as its own component; list it where
   components are listed and saved, and bump `SAVE_VERSION`.

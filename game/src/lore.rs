@@ -199,6 +199,16 @@ pub fn inspect(state: &GameState, at: (i32, i32)) -> Option<Inspection> {
     if let Ok(material) = world.get::<&crate::entity::Material>(thing) {
         lines.push(material.0.join(", "));
     }
+    // A weapon shape says what a bump with it strikes (ADR 0028).
+    if let Ok(shape) = world.get::<&crate::entity::Strikes>(thing) {
+        lines.push(
+            match *shape {
+                crate::entity::Strikes::Through => "Strikes the one behind as well.",
+                crate::entity::Strikes::Arc => "Strikes those beside the target as well.",
+            }
+            .to_string(),
+        );
+    }
     Some(Inspection {
         name: noun(world, thing),
         lines,
