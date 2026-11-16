@@ -4,9 +4,11 @@ use std::time::{Duration, Instant};
 
 use eframe::egui::{Align2, Color32, FontId, Painter, Rect, Vec2, vec2};
 use game::{
-    Camera, Cell, Fx, GameState, Grid, Layers, Lit, Moved, Outcome, Rgb, SpawnSeq, Weight, tint,
+    Camera, Cell, Fx, GameState, Grid, Layers, Lit, Moved, Outcome, Rgb, SpawnSeq, Tile as Terrain, Weight,
+    camera, tint,
 };
 
+use crate::ground;
 use crate::map_view::{Layout, TILE, atlas_cell, color, fit, glyph, map_font, screen_tile};
 use crate::sprites::Atlas;
 use crate::theme::{BG, FG, TEXT};
@@ -107,6 +109,10 @@ pub struct Effects {
     /// would run over `TURN`, the player's blows still play in turn and the
     /// creatures' together after them.
     pub player: Option<SpawnSeq>,
+    /// Tiles a move started on or ended on, from when it began on the motion
+    /// clock: grass there stays leaned for `ground::LEAN`, longer than the
+    /// move plays, so they outlive it.
+    leaning: Vec<(Tile, Instant)>,
 }
 
 /// A frame's map: cells with the creatures at rest, the light, and the
@@ -509,6 +515,64 @@ impl Effects {
         Some((from, to, ease(how, t)))
     }
 
+    /// Wakes the ground in `cells`, before creatures are painted on it: water
+    /// swaps and breathes on the motion clock `seconds` after `started`, and
+    /// grass leans where a move playing now starts or ends. Both read the
+    /// world tile under each cell and only tiles in view, so a scroll moves
+    /// nothing. With motion off the ground is still.
+    pub fn ground(
+        &self,
+        cells: &mut Grid<Cell>,
+        state: &GameState,
+        layout: &Layout,
+        started: Instant,
+        now: Instant,
+    ) {
+        if self.still {
+            return;
+        }
+        let clock = self.clock(now);
+        let seconds = clock.saturating_duration_since(started).as_secs_f32();
+        let view = camera(state, layout.width, layout.height);
+        for y in 0..layout.height {
+            for x in 0..layout.width {
+                let at = view.screen_to_world((x, y));
+                let Some(cell) = cells.get_mut(x, y) else {
+                    continue;
+                };
+                match state.map.get(at.0, at.1) {
+                    Some(Terrain::DeepWater) if cell.glyph == '~' => {
+                        (cell.glyph, cell.fg) = ground::water(at, seconds, cell.fg);
+                    }
+                    Some(Terrain::Grass) if cell.glyph == '"' => {
+                        if let Some(since) = self.stepped_on(at, clock) {
+                            cell.glyph = ground::grass(since);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+
+    /// How long since the latest move playing at `clock` that starts or ends
+    /// on `at` began, if one has.
+    fn stepped_on(&self, at: Tile, clock: Instant) -> Option<Duration> {
+        let playing = self.playing.iter().filter_map(|playing| match playing.fx {
+            Fx::Move { from, to, .. } if from == at || to == at => Some(playing.start),
+            _ => None,
+        });
+        let gone = self
+            .leaning
+            .iter()
+            .filter(|&&(tile, _)| tile == at)
+            .map(|&(_, start)| start);
+        playing
+            .chain(gone)
+            .filter_map(|start| clock.checked_duration_since(start))
+            .min()
+    }
+
     /// The frame's cells and light with each creature at rest painted on its
     /// tile (a struck one in reverse video), and the creatures sliding,
     /// leaning or recoiling, to draw over the ground beneath.
@@ -677,6 +741,16 @@ impl Effects {
     /// something plays.
     pub fn update(&mut self, now: Instant) -> bool {
         let clock = self.clock(now);
+        for playing in &self.playing {
+            if let Fx::Move { from, to, .. } = playing.fx {
+                if clock >= playing.start + playing.length && !self.still {
+                    self.leaning.push((from, playing.start));
+                    self.leaning.push((to, playing.start));
+                }
+            }
+        }
+        self.leaning
+            .retain(|&(_, start)| clock < start + ground::LEAN);
         self.playing
             .retain(|playing| clock < playing.start + playing.length);
         if self.playing.is_empty() {

@@ -421,3 +421,111 @@ fn with_motion_off_a_death_is_not_played() {
     );
     assert!(!app.effects.player_dying(), "the account shows at once");
 }
+
+/// A game with two grass tiles then two pool tiles east of the hero, seen,
+/// and the cells it draws in a 1000 × 700 view: the ground `Effects::ground`
+/// wakes. The tiles are the hero's `(x + 1..=4, y)`.
+fn ground_scene() -> (game::GameState, Layout, game::Layers, (i32, i32)) {
+    let setup = setup("ground");
+    let blueprints = game::Blueprints::load(&setup.data_dir).unwrap();
+    let mut state = game::GameState::new(3, blueprints).unwrap();
+    let layout = Layout::new(egui::Rect::from_min_size(
+        egui::Pos2::ZERO,
+        egui::vec2(1000.0, 700.0),
+    ));
+    let layers = render_layers(&state, layout.width, layout.height, Flicker::at(0.0));
+    let hero = layers
+        .creatures
+        .iter()
+        .find(|creature| Some(creature.who) == layers.player)
+        .unwrap()
+        .at;
+    for (dx, tile) in [
+        (1, game::Tile::Grass),
+        (2, game::Tile::Grass),
+        (3, game::Tile::DeepWater),
+        (4, game::Tile::DeepWater),
+    ] {
+        state.map.set(hero.0 + dx, hero.1, tile);
+    }
+    game::take_turn(&mut state, game::PlayerAction::Wait);
+    let layers = render_layers(&state, layout.width, layout.height, Flicker::at(0.0));
+    (state, layout, layers, hero)
+}
+
+fn screen_of(layers: &game::Layers, hero: (i32, i32), dx: i32) -> (i32, i32) {
+    let me = layers.creatures.iter().find(|c| c.at == hero).unwrap();
+    (me.screen.0 + dx, me.screen.1)
+}
+
+#[test]
+fn two_pool_tiles_side_by_side_are_out_of_step() {
+    let (state, layout, layers, hero) = ground_scene();
+    let (a, b) = (screen_of(&layers, hero, 3), screen_of(&layers, hero, 4));
+    let start = Instant::now();
+    let effects = crate::fx::Effects::default();
+    let mut differ = false;
+    for tenth in 0..70 {
+        let mut cells = layers.cells.clone();
+        let now = start + std::time::Duration::from_millis(100 * tenth);
+        effects.ground(&mut cells, &state, &layout, start, now);
+        differ |= cells.get(a.0, a.1) != cells.get(b.0, b.1);
+    }
+    assert!(differ, "the pool never moves as one");
+}
+
+#[test]
+fn with_motion_off_the_ground_is_still() {
+    let (state, layout, layers, _) = ground_scene();
+    let start = Instant::now();
+    let mut effects = crate::fx::Effects::default();
+    effects.still = true;
+    let mut cells = layers.cells.clone();
+    effects.ground(
+        &mut cells,
+        &state,
+        &layout,
+        start,
+        start + std::time::Duration::from_millis(3300),
+    );
+    assert_eq!(cells, layers.cells);
+}
+
+#[test]
+fn grass_leans_where_a_move_starts_or_ends_in_view_and_stands_again() {
+    use crate::ground::LEAN;
+    let (state, layout, layers, hero) = ground_scene();
+    let start = Instant::now();
+    let mut effects = crate::fx::Effects::default();
+    let (near, far) = (
+        screen_of(&layers, hero, 1),
+        screen_of(&layers, hero, 2),
+    );
+    let mover = game::SpawnSeq(900);
+    // Off the view altogether too: no tile there to lean.
+    let moves = vec![game::Fx::Move {
+        who: mover,
+        from: (hero.0 + 1, hero.1),
+        to: (hero.0 + 500, hero.1),
+        how: game::Moved::Step,
+    }];
+    effects.add(moves, start, None);
+    let at = |effects: &crate::fx::Effects, after| {
+        let mut cells = layers.cells.clone();
+        effects.ground(&mut cells, &state, &layout, start, start + after);
+        (
+            cells.get(near.0, near.1).unwrap().glyph,
+            cells.get(far.0, far.1).unwrap().glyph,
+        )
+    };
+    let upright = at(&effects, std::time::Duration::from_secs(60));
+    assert_eq!(upright, ('"', '"'), "{upright:?}");
+    assert_eq!(at(&effects, crate::fx::SLIDE / 2), ('\'', '"'));
+    // The move is over and gone from `playing`; the lean outlasts it.
+    let over = start + crate::fx::SLIDE * 2;
+    effects.update(over);
+    assert_eq!(at(&effects, crate::fx::SLIDE * 2), ('\'', '"'));
+    let later = LEAN + crate::fx::SLIDE;
+    effects.update(start + later);
+    assert_eq!(at(&effects, later), ('"', '"'));
+}

@@ -310,6 +310,7 @@ impl App {
                 };
                 let layout = layout.shifted(effects.shake(now) + lag);
                 let (mut grid, light, sliding) = effects.place(layers, state, &layout, now);
+                effects.ground(&mut grid, state, &layout, started, now);
                 lit_in_view = (0..layout.height).any(|y| {
                     (0..layout.width).any(|x| light.get(x, y).is_some_and(Option::is_some))
                 });

@@ -2,6 +2,7 @@
 
 pub mod app;
 pub mod fx;
+pub mod ground;
 pub mod input;
 pub mod map_view;
 pub mod menu_view;

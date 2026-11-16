@@ -12,7 +12,7 @@ use crate::testing::{WINDOW, harness, press_key, set_clock, setup, type_text, wi
 use super::*;
 
 /// Every shot, in the order they render.
-const SHOTS: [&str; 28] = [
+const SHOTS: [&str; 29] = [
     "menu",
     "origins",
     "play",
@@ -41,6 +41,7 @@ const SHOTS: [&str; 28] = [
     "slide",
     "blow",
     "dying",
+    "ground",
 ];
 
 /// The `fx` sheet: this many frames, this far apart, from when the effects
@@ -165,7 +166,9 @@ fn killed_scene() -> Option<Harness<'static, App>> {
 /// A chasm's `░` rim in view, seen once (look, slice 3): down to the first
 /// floor and exploring until the rim is on screen.
 fn chasm_scene() -> Option<Harness<'static, App>> {
-    explore_until("shot-chasm", |app| {
+    // The rim is the shot, not the pool beside it: the ground stands still, so
+    // the reference is the resting look wherever the run left the clock.
+    let mut found = explore_until("shot-chasm", |app| {
         let Some(game) = app.game() else { return false };
         let (grid, _) = game::render_layers(
             game.session.state(),
@@ -176,7 +179,10 @@ fn chasm_scene() -> Option<Harness<'static, App>> {
         .flat();
         (0..RIM_VIEW.1)
             .any(|y| (0..RIM_VIEW.0).any(|x| grid.get(x, y).is_some_and(|c| c.glyph == '░')))
-    })
+    })?;
+    found.state_mut().effects.still = true;
+    found.step();
+    Some(found)
 }
 
 /// The cells `chasm_scene` looks for the rim in: the map view's size.
@@ -643,6 +649,7 @@ fn screenshots() {
             "slide" => slide_sheet(),
             "blow" => strike_sheet(false),
             "dying" => strike_sheet(true),
+            "ground" => ground_sheet(),
             _ => crop(&scene(name).render().unwrap(), region),
         };
         save(&dir, name, &image);
@@ -663,4 +670,69 @@ fn references() -> PathBuf {
 fn compare(name: &str, image: &RgbaImage) -> Result<(), String> {
     let options = egui_kittest::SnapshotOptions::new().output_path(references());
     egui_kittest::try_image_snapshot_options(image, name, &options).map_err(|err| err.to_string())
+}
+
+/// The `ground` strip: on the first floor, a pool of twelve tiles north-east
+/// of the hero and a patch of grass west, both laid by hand (the fixture floor
+/// has neither where the hero can be put). Six frames: the pool at 0, 2 and 4 s
+/// (its tiles out of step), then the hero steps west off the grass at 4 s: mid
+/// step, the grass they left leaned, and upright again.
+fn ground_sheet() -> RgbaImage {
+    let start = Instant::now();
+    set_clock(Some(start));
+    let setup = setup("shot-ground");
+    let mut state = first_floor(&setup);
+    let (w, h) = (state.map.width, state.map.height);
+    let map = state.map.clone();
+    let open = |x: i32, y: i32| game::Tile::is_open(map.get(x, y));
+    let middle = (0..h)
+        .flat_map(|y| (0..w).map(move |x| (x, y)))
+        .filter(|&(x, y)| (-4..=5).all(|dx| (-3..=1).all(|dy| open(x + dx, y + dy))))
+        .min_by_key(|&(x, y)| (x - w / 2).abs() + (y - h / 2).abs())
+        .expect("open ground");
+    for dx in 2..=5 {
+        for dy in -3..=-1 {
+            state
+                .map
+                .set(middle.0 + dx, middle.1 + dy, game::Tile::DeepWater);
+        }
+    }
+    for dx in -2..=0 {
+        for dy in 0..=1 {
+            state
+                .map
+                .set(middle.0 + dx, middle.1 + dy, game::Tile::Grass);
+        }
+    }
+    game::testing::put_player(&mut state, middle);
+    game::take_turn(&mut state, game::PlayerAction::Wait);
+    std::fs::create_dir_all(&setup.saves_dir).unwrap();
+    let save = front::saves::path(&setup.saves_dir, "hero").unwrap();
+    std::fs::write(save, game::save::to_ron(&state).unwrap()).unwrap();
+    let mut harness = harness(App::new(setup, Some("hero".into())));
+    harness.state_mut().started = start;
+    let (x, y, w, h) = region("map").unwrap();
+    // The hero stands at the middle of the map; a tile is 18 px.
+    let around = (
+        x + w / 2.0 - 4.0 * 18.0,
+        y + h / 2.0 - 4.0 * 18.0,
+        10.0 * 18.0,
+        7.0 * 18.0,
+    );
+    let mut frames = Vec::new();
+    let stepped = Duration::from_secs(4);
+    let times = [0, 2000, 4000, 4045, 4200, 4500].map(Duration::from_millis);
+    for at in times {
+        set_clock(Some(start + at));
+        if at == stepped {
+            harness.step();
+            frames.push(crop(&harness.render().unwrap(), around));
+            type_text(&mut harness, "h");
+            continue;
+        }
+        harness.step();
+        frames.push(crop(&harness.render().unwrap(), around));
+    }
+    set_clock(None);
+    side_by_side(&frames)
 }

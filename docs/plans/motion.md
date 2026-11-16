@@ -3,7 +3,7 @@ permalink: roguelike/plans/motion
 title: motion
 type: note
 status: open
-open_slices: 3
+open_slices: 2
 ---
 
 # Plan: motion — nothing teleports, the ground is alive, and a blow has weight
@@ -154,7 +154,7 @@ are green, the slice is marked done and committed.
 Done when: the `dying` strip shows no bright red, the tests pass, both checks are green, the
 slice is marked done and committed.
 
-### 5. The living ground — open (development)
+### 5. The living ground — done (development)
 
 - Draw water's swap and breath from the tile and the clock (Decisions, The living ground).
 - Draw grass leaning from `Fx::Move`.
