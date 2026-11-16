@@ -38,7 +38,10 @@ for doc in "${files[@]}"; do
       out+="$doc:$n: not '- <relation> [[target]]': $line"$'\n'
     fi
     # Inline code shows link syntax without making a link.
-    code_free=$(sed -E 's/`[^`]*`//g' <<<"$line")
+    # In bash, and only on a line with a link: a `sed` per line was 38 s of forks.
+    [[ $line == *'[['* ]] || continue
+    code_free=$line
+    while [[ $code_free =~ \`[^\`]*\` ]]; do code_free=${code_free/"${BASH_REMATCH[0]}"/}; done
     while [[ $code_free =~ \[\[([^]]+)\]\] ]]; do
       target=${BASH_REMATCH[1]}
       code_free=${code_free/"[[$target]]"/}
