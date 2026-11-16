@@ -20,6 +20,6 @@ How to write one: the `knowledge-base` skill.
 - [[One concern per part]] — language/display data get their own component
 - [[Keyboard-first controls]] — mouse only complements keyboard flows
 - [[GUI terminal look]] — terminal-looking chrome; light, sprites, effects welcome
-- [[Suggest bevy_egui move]] — check gui tasks against ADR 0020's triggers
+- [[Engine line]] — gui stays on eframe (ADR 0031); stop and ask only at its two lines
 - [[Ponytail mode off]] — don't re-enable; offer the audit after big features
 - [[Design talk with the owner]] — search the GDD and bible before asking; its words are terms; a story is feeling, not rules

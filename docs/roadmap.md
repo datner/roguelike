@@ -123,8 +123,8 @@ direction, in the `look` plan, written before anything is drawn:
   setting's voice ("Wanderer, of the third fire" over "hero").
 - **It sounds like the season.** Wind, drip, fire; then event sounds; music last.
 
-Weather, sliding motion and reactive sound are triggers 3, 5 and 7 of ADR 0020, so this look
-means the move to `bevy_egui`, at the start of the work and not midway (see Decisions).
+All of it is drawn with egui's `Painter` on eframe: the owner decided against an engine move
+(ADR 0031), which gives up only effects computed per pixel over the whole window.
 
 ## Editions
 
@@ -161,7 +161,7 @@ everything after it is widening something known to be good, and so there is a th
 3. `intents` — built: every hostile in view states its next action, in a side-panel box, the Look
    box and a map tint.
 4. `look` — the art direction as a document with mock shots: one season's palette, the light,
-   the page. Then the engine move it needs.
+   the page. Then the palette, the light and the page built on eframe (ADR 0031).
 5. `motion` — slides, leans, recoil, the held frame, deaths, the living ground, one weather.
 6. `sound` — ambience for the floor and a sound per kind of event; sound reports what is out
    of sight. Needs an audio crate (`kira` or `rodio`; justify it in the plan).
@@ -390,8 +390,7 @@ edition takes the listed step of each track; a track's step is part of that edit
 Josh Ge's rule applies to every plan: if a system's place on screen can't be made simple, the
 system is cut down until it can. His rule for animation applies too: its length follows what the
 event matters (a fifth of a second for a weak hit, up to a second and a half for the rare big
-one), and a batch never holds input for more than a second. Check gui work against ADR 0020's triggers for the bevy_egui move
-as the effects grow.
+one), and a batch never holds input for more than a second. Check gui work against ADR 0031's two lines as the effects grow.
 
 ### Automation
 
@@ -525,7 +524,7 @@ The owner's calls. Each has a recommendation, taken as the plan until changed.
 | --- | --- | --- |
 | The setting | `docs/bible.md`, under correction with the owner; its Proposed lines are the open calls | now, before `setting` |
 | The look | glyphs with an art direction: season palettes, light, motion, weather; no tileset needed | now, before `look` |
-| The engine | move `gui`'s map and effects to `bevy_egui` at the start of `look`; the look hits ADR 0020's triggers 3, 5 and 7 | `look` |
+| The engine | decided: stay on eframe/egui, no engine move (ADR 0031) | `look` |
 | A name | picked: _Those Who Came_ (`setting`) | 0.0 |
 | Commercial or free | premium on Steam and itch; the alpha free on itch until the Steam page | 0.1 |
 | A licence for the repository | all rights reserved while private; decide on opening at 1.0 | 0.1 |

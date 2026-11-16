@@ -43,9 +43,9 @@ almost unchanged, so starting on egui risks only the map renderer.
 - **Light is computed in `game`.** Light levels per tile are simulation
   (sight, later stealth); the frontend only decides how they look.
 
-## When to move to `bevy_egui`
+## When to move to `bevy_egui` (superseded by ADR 0031)
 
-Suggest the move **before** starting any of these, not after:
+The owner decided against the move (ADR 0031). The list as it was written:
 
 1. Light that must blend smoothly across tiles beyond per-vertex
    interpolation: soft falloff that ignores tile edges, flicker with

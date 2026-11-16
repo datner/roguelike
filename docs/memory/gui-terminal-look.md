@@ -16,5 +16,5 @@ The gui should feel like a terminal: one monospace font on a cell grid, black ba
 ## Relations
 - part_of [[Memory]]
 - relates_to [[Keyboard-first controls]]
-- relates_to [[Suggest bevy_egui move]]
+- relates_to [[Engine line]]
 - relates_to [[gui]]

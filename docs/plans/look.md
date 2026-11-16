@@ -3,23 +3,26 @@ title: look
 type: note
 permalink: roguelike/plans/look
 status: open
-open_slices: 8
+open_slices: 5
 ---
 
-# Plan: look — an art direction for the Caves in the Stillness, and the engine it needs
-Summary: The look is written down and ruled on from mock shots, a phase carries a palette that recolours the whole world, and `gui` runs on Bevy with `bevy_egui`: panels as before, the map drawn by Bevy with smooth flickering light and black dark, and the page given its ornament.
-Read first: `docs/roadmap.md` (The look, Decisions, 0.0), `docs/gdd.md` (Look and sound), `docs/bible.md` (Look and sound, The phases, The place), ADR 0020, ADR 0022, ADR 0023, ADR 0027, `gui/CLAUDE.md`, `docs/memory/gui-terminal-look.md`.
+# Plan: look — an art direction for the Caves in the Stillness, built on eframe
+Summary: The look is written down and ruled on from mock shots, a phase carries a palette that recolours the whole world, the held light falls off smoothly, flickers and leaves the dark black, and the page has its ornament, all drawn with egui's `Painter`.
+Read first: `docs/roadmap.md` (The look, Decisions, 0.0), `docs/gdd.md` (Look and sound), `docs/bible.md` (Look and sound, The phases, The place), ADR 0020, ADR 0022, ADR 0023, ADR 0027, ADR 0031, `gui/CLAUDE.md`, `docs/memory/gui-terminal-look.md`.
 
 ## Goal
 
 Today the window is a terminal with a brown pool of light in it: any glyph roguelike. Done, a
 shot of the Caves in the Stillness is this game's and no other's: a world nearly without colour,
 a held light that moves and is the only warmth, dark that is black, and a page that looks like
-an almanac and not a debug panel. The look is a document the owner has ruled on, the palette is
-data a phase carries, and the window runs on an engine that `motion` (slides, weather) and
-`sound` can build on without building an engine by hand.
+an almanac and not a debug panel. The look is a document the owner has ruled on, and the palette
+is data a phase carries.
 
 ## Decisions
+
+**No engine move.** `gui` stays on eframe/egui and everything here is drawn with the `Painter`
+(ADR 0031, the owner's call on 2026-11-16). What that gives up (bloom, haze, a curved screen)
+the Stillness does not ask for.
 
 **The document comes first and is ruled on.** `docs/look.md` is the art direction: the rules of
 the look in general, then the Stillness in the Caves in particular, with mock shots. No slice
@@ -30,8 +33,8 @@ rejected variants and their shots deleted) and, where they change a later slice,
 (an ASCII map, a legend of glyphs and colours, a light, or a page of text with colour spans)
 through the drawing code that exists, with the game's font. Why: an agent can read a PNG and
 cannot see a browser page; the owner sees the same pixels the game will make; nothing in `game`
-changes to make one. The module is scaffolding and is deleted when the map moves to Bevy
-(slice 5); the PNGs stay in `docs/look/`.
+changes to make one. The module and its script stay: the next phase's palette is ruled on the
+same way.
 
 **What the mock shots offer.** Three palettes for the same cave room (rock, water, grass, a
 chasm, remembered ground, the visitor, two goblins), each at rest and in a fight (an intent's
@@ -60,33 +63,15 @@ over blueprints. This plan fills the Stillness; the other phases get the identit
 unchanged. `front` grades the item colours it shows in panels with the same function, so the
 page and the map agree.
 
-**The engine: `gui` moves to Bevy with `bevy_egui`, in three steps that each leave a working
-window** (the roadmap's call; ADR 0020's triggers 1, 3, 5 and 7 are all in `look`, `motion` and
-`sound`). First the shell: Bevy hosts the same egui code, the map still painted by egui. Then
-the shots, rendered by a headless Bevy app. Then the map, drawn by Bevy under the panels. The
-panels, menu, modes and key bindings stay egui code throughout. Effects (`fx.rs`) stay an egui
-overlay on the single tile↔pixel mapping; `motion` owns them and moves them.
+**Light.** `game` still computes it per tile (ADR 0020). `gui` draws it as a mesh finer than
+the tiles (each tile cut into sub-quads, the strength interpolated between tile centres), so
+the falloff shows no tile edges; a glyph takes the light at its tile's centre. The held light
+may add a soft halo by additive blending (a premultiplied colour with zero alpha). Flicker is
+the frontend's, from its clock and never from `GameState.rngs`: it changes how light looks, not
+what is lit. Unlit, unseen ground is black; remembered ground is the palette's dark tone,
+glyphs only. The stopped clock gives one fixed flicker frame, so shots stay exact.
 
-**`App` stays a plain struct with a `ui(&egui::Context)` function.** Bevy holds it as a
-resource and calls it. Why: `egui_kittest` window tests keep driving it without Bevy, and no
-flow or drawing rule learns Bevy's ECS. Bevy's ECS is used only for what Bevy draws; the rule
-that `gui` never names hecs, `Command` or `Entity` (the game's) stands.
-
-**Versions, checked 2026-11-16:** Bevy 0.20.1; `bevy_egui` 0.43.1, on egui 0.36. `gui` is on
-egui 0.37, so the move ports `egui::Panel` and `App::ui` back one version unless a `bevy_egui`
-on 0.37 is out when slice 3 starts. Bevy comes in with `default-features = false` and only the
-features `gui` uses; no Bevy audio until `sound` decides.
-
-**Light.** `game` still computes it per tile (ADR 0020). `gui` uploads it as a texture, one
-texel a tile, sampled smoothly and multiplied over the map in a shader, so falloff ignores tile
-edges. Flicker is the frontend's, from its clock and never from `GameState.rngs`: it changes how
-light looks, not what is lit. Unlit, unseen ground is black; remembered ground is the palette's
-dark tone, glyphs only. The stopped clock gives one fixed flicker frame, so shots stay exact.
-
-**Sprites carry over.** F2 still swaps glyphs for the atlas (ADR 0023); in Bevy it is the same
-quad with another texture. A tileset stays the roadmap's 0.3 question.
-
-**The page** follows the ruled mock: ornament from box characters only, one typeface, the
+**The page** follows the ruled mock shot: ornament from box characters only, one typeface, the
 title and death screens given room, words from `docs/words.md` in the voice.
 
 ## Slices
@@ -127,7 +112,9 @@ is green, the slice is marked done and committed. Then the main session stops fo
 - Test in `game`: the identity palette changes no cell; a palette with no saturation makes
   every world cell grey; a telegraphed tile keeps its mark's colour under any palette. Pin no
   number from `data/`.
-- Write ADR 0031 (the palette is a grade a phase carries; look only).
+- Write ADR 0032 (the palette is a grade a phase carries; look only).
+- Make the mock renderer read `Palette` and call `Palette::grade`, so a mock shot and the game
+  cannot drift.
 - Run `scripts/fixtures.sh` (the data's format changed), then `scripts/shots.sh --update`;
   read `floor` and `intents` cropped to the map and compare with the ruled mock shot.
 - Update `docs/gdd.md` (Look and sound) with a `Now:` line.
@@ -136,90 +123,31 @@ Done when: the tests pass, `scripts/shots.sh --check` passes on the new referenc
 reads as the ruled mock shot does, `scripts/check.sh` is green, the slice is marked done and
 committed.
 
-### 3. The shell on Bevy — open
+### 3. Light — open
 
-- Write ADR 0032: `gui` on Bevy with `bevy_egui`; what of ADR 0020 it supersedes (eframe, the
-  egui-painted map, "no custom shaders") and what stands (keyboard first, effects as frontend
-  state, light computed in `game`). Mark 0020 superseded in part in `docs/decisions/README.md`.
-- Check crates.io for a `bevy_egui` on egui 0.37. If there is none, set the workspace's egui to
-  the version `bevy_egui` uses and port `gui` back to it (`egui::Panel` → `SidePanel` /
-  `TopBottomPanel`, `App::ui`'s signature), `egui_kittest` to match.
-- Add `bevy` (`default-features = false`; only windowing, 2D rendering, the asset server and
-  PNG) and `bevy_egui` to `[workspace.dependencies]`; remove `eframe`.
-- Make `main.rs` a Bevy app that holds `App` as a resource and calls its `ui(&egui::Context)`
-  each frame in `bevy_egui`'s pass; save through `title::finish` on quit and on window close.
-- Keep `App` free of Bevy types (Decisions). Keep the window tests on `egui_kittest`.
-- If the dev build takes over two minutes clean, add Bevy's `dynamic_linking` feature for dev
-  builds and say so in `gui/CLAUDE.md`. If the build needs a system library, add it to the
-  flake's dev shell.
-- Update `gui/CLAUDE.md` (the first line, the egui API line, the Bevy check line), root
-  `CLAUDE.md` (Conventions: versions) and the two memory notes that name eframe.
-
-Why: after this slice the window is the same picture on a new shell, so the shots still check
-it and anything that differs is a porting mistake.
-
-Done when: `cargo build -p gui` builds a Bevy binary, every `gui` test passes,
-`scripts/shots.sh --check` passes (or differs only by the egui version's text rendering: name
-the largest difference, then `--update`), `scripts/check.sh` is green, the slice is marked done
-and committed.
-
-### 4. Shots from Bevy — open
-
-- Build a headless Bevy app (no window; the render target an image) that runs the same systems
-  as `main.rs` on a stopped clock (`TimeUpdateStrategy::ManualDuration`), draws one scene and
-  writes the target to a PNG.
-- Move `shots.rs`'s scenes onto it; keep `scripts/shots.sh`'s interface (`<dir>`, `--check`,
-  `--update`, shot names, `--crop`) and the references' place.
-- If `bevy_egui` cannot draw into an image target, render the egui pass with `egui_kittest` as
-  now and lay it over Bevy's image at the window's size; report which under `Open:`.
-- Run `--check` against the references of slice 3 before updating anything.
-
-Why: the next slice moves the map out of egui, where `egui_kittest` cannot see it.
-
-Done when: `scripts/shots.sh --check` passes on references made by the Bevy harness, which
-differ from slice 3's by no more than antialiasing (name the largest difference), two runs give
-identical PNGs, `scripts/check.sh` is green, the slice is marked done and committed.
-
-### 5. The map in Bevy — open
-
-- Draw the map with Bevy 2D under the egui panels: a camera whose viewport is the map panel's
-  rectangle; per tile a background quad and a glyph, from `game::render_layers`' `Grid<Cell>`,
-  updated only where a cell changed.
-- Keep one tile↔pixel mapping (`map_view::Layout`), shared by Bevy's map, the pointer and the
-  egui overlay `fx.rs` draws; the shake moves the camera by the same shift.
-- Draw glyphs as `Text2d` in the game's font. If a full map view then costs over 8 ms a frame
-  in a release build, bake the font's glyphs into an atlas at start and draw them as sprites.
-- Draw `Cell.sprite` from the tiles atlas on the same quad when F2 is on.
-- Keep the light as it is drawn today (corner strengths as vertex colours, or one tint a tile
-  if a quad cannot take them); slice 6 replaces it.
-- Delete `map_view::draw`, `mocks.rs`, `scripts/mocks.sh` and `docs/look/scenes/`; keep the
-  PNGs in `docs/look/`.
-- Run `scripts/shots.sh --check`; read the diff of `floor`, `aim` and `fx` cropped to the map,
-  and update the references when glyphs, cursors, marks and effects sit on the same tiles.
-
-Done when: no egui code paints a tile, the pointer and cursor tests pass, the frame time of a
-full map view in a release build is stated in the report and is under 8 ms, the shots are
-updated, `scripts/check.sh` is green, the slice is marked done and committed.
-
-### 6. Light — open
-
-- Upload `Grid<Option<Lit>>` each turn as a texture, one texel a tile, linear sampling; draw
-  the map through a `Material2d` whose shader multiplies it over tiles and glyphs, coloured by
-  the palette's light.
-- Make unseen ground black and remembered ground the palette's dark tone, glyphs only.
-- Flicker the held light from the frame clock (Decisions, Light): strength and reach moving a
-  little, slowly, as the ruled flicker strip shows; one fixed frame on a stopped clock.
-- Request a redraw while a light is in view; stop when none is.
+- In `map_view::draw`, replace the one-quad-a-tile background mesh with a finer one
+  (Decisions, Light): cut each tile into sub-quads and interpolate the light strength between
+  tile centres. Start at 3 × 3; if a tile edge still shows in the `floor` shot, go finer.
+- Colour the light with the palette's light; make unseen ground black and remembered ground the
+  palette's dark tone, glyphs only.
+- Flicker the held light from the frame clock: strength and reach moving a little, slowly, as
+  the ruled flicker strip shows; one fixed frame on a stopped clock.
+- If the ruled mock shot has the halo, draw it additively over the lit ground.
+- Request a repaint while a light is in view and the window has focus; stop when not.
   Why: the window idles between inputs today, and a flicker needs frames.
 - Add a shot `light`: a strip of four frames, the clock stepped between them.
 - Test: the flicker function is the same for the same clock, never reads `GameState`, and
-  stays inside the ruled bounds.
+  stays inside the ruled bounds; a wall between two lit tiles does not glow from behind (the
+  interpolation never lights a sub-quad of an unseen tile).
+- Measure the frame time of a full map view in a release build (a bench test or a timed
+  `egui_kittest` run of 100 frames); state it in the report. If it is over 8 ms, coarsen the
+  mesh before anything else, and report under `Open:` if it stays over (ADR 0031, line 2).
 
-Done when: `floor` shows falloff with no tile edges in it and black beyond, `light` matches
-the ruled flicker strip, the frame time is still under 8 ms, the shots are updated,
+Done when: `floor` shows falloff with no tile edges in it and black beyond, `light` matches the
+ruled flicker strip, the frame time is stated and under 8 ms, the shots are updated,
 `scripts/check.sh` is green, the slice is marked done and committed.
 
-### 7. The page — open
+### 4. The page — open
 
 - Rework `theme::boxed` and the panels to the ruled page mock shot: the ornament, the titles,
   the rules between sections, all from box characters in the one typeface.
@@ -229,21 +157,20 @@ the ruled flicker strip, the frame time is still under 8 ms, the shots are updat
 - If the In sight box with six wrapped rows and the Look box open overflows the side column,
   cap the rows to what fits and end with "and N more".
   Why: left open by `intents`; the page's new spacing decides the room there is.
-- Add a glyph the ornament needs to the font check; if `assets/DejaVuSansMono.ttf` lacks it,
-  choose one it has.
+- If the ornament needs a glyph `assets/DejaVuSansMono.ttf` lacks, choose one it has.
 - Update every reference the page moves; read `menu`, `death` and `play` cropped.
 
 Done when: the three screens match their ruled mock shots, no text leaves its box in any shot,
 `scripts/check.sh` is green, the slice is marked done and committed.
 
-### 8. Proof — open
+### 5. Proof — open
 
 - Read the whole `floor` and `intents` shots once and compare with `docs/look.md`; list what
   departs from it under `Open:`.
 - Put the built shots in `docs/look.md` beside the mock shots they came from.
-- Update `README.md` (Structure, how to build and run on Bevy), `docs/gdd.md` (Look and sound:
-  `Now:`), `docs/roadmap.md` (mark `look` built, The engine decision as taken, Next) and the
-  memory note [[Suggest bevy_egui move]] (the move is made; what the note now watches).
+- Update `README.md` (what the screen shows), `docs/gdd.md` (Look and sound: `Now:`),
+  `gui/CLAUDE.md` (`map_view.rs`'s line, the mock shots) and `docs/roadmap.md` (mark `look`
+  built, Next).
 - Run `scripts/plans.sh --sync`.
 
 Done when: `scripts/shots.sh --check` and `scripts/check.sh` are green, the docs above are
@@ -252,13 +179,12 @@ updated, the slice is marked done and committed.
 ## Out of scope
 
 - Motion of any kind but the light's flicker: slides, leans, recoil, the held frame, deaths,
-  water and grass moving, weather, particles. That is `motion`, which also moves `fx.rs` to Bevy.
+  water and grass moving, weather, particles, a glyph atlas. That is `motion`.
 - Sound, and choosing an audio crate (`sound`).
 - Palettes for the Embers, the Rime, the Tempest and the Mire; the Castle's look.
 - Light from anything but the held light, and light as a rule (the GDD's Darkness).
 - The Stillness's wrong detail (bible, Look and sound): content, for the owner.
-- A tileset or new sprite art; a CRT look, bloom or any post-process.
-- A web build.
+- A tileset or new sprite art; a wgpu paint callback; any post-process.
 
 ## Connections
 
@@ -274,8 +200,9 @@ Exempt: a frontend plan; the palette is look only and no rule reads it.
 - builds_on [[0022-effects-stream]]
 - builds_on [[0023-sprites]]
 - builds_on [[0027-phases]]
+- builds_on [[0031-stay-on-eframe]]
 - relates_to [[gui]]
 - relates_to [[intents]]
 - relates_to [[phases]]
 - relates_to [[GUI terminal look]]
-- relates_to [[Suggest bevy_egui move]]
+- relates_to [[Engine line]]

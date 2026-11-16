@@ -17,4 +17,4 @@ The user likes the keyboard-centric control scheme. The move to a windowed front
 - part_of [[Memory]]
 - recorded_in [[0020-windowed-frontend-egui]]
 - recorded_in [[gui]]
-- relates_to [[Suggest bevy_egui move]]
+- relates_to [[Engine line]]
