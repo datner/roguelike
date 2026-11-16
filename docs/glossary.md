@@ -68,6 +68,7 @@ you which meaning keeps the bare word.
 - **run** — one bench measurement (`balance::Run`). Say: "dive" for the trip, "run" a command only as a verb.
 - **bench report** — `bench/report.md`; **agent report** — what a spawned agent returns. Never bare "report" when both are in play.
 - **shot** — a gui screenshot from `scripts/shots.sh`, checked against its **reference** in `gui/tests/snapshots/`. Say: "ranged shot" for `aim::Shot`.
+- **account** — the death screen's text: the game telling the player how the character died, third person, from the chain's facts, naming no mechanic, with the numbers on one dim line under it (`docs/look.md`, The death screen). Say: an **epitaph** is what people in the world put on a grave, in their words, from what they know; the account knows everything and is never called an epitaph.
 - **mock shot** — a PNG drawn by `scripts/mocks.sh` from a scene file in `docs/look/scenes/`, to rule on a look before it is built (`docs/look.md`). Say: a **shot** is the built game's, checked against a reference; a mock shot is never checked.
 - **front session** — `front::Session`; **agent session** — a Claude session. Bare "session" means the agent's.
 - **action kind** — what the floor bot chose on one turn of a fight, as the bench counts it: bump, shaped bump, a technique or spell by name, shot, step back, approach, wait. **won fight** — one that ended with no enemy in view, the build alive and a foe dead.

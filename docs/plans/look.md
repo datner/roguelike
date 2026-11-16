@@ -92,7 +92,8 @@ title and death screens given room, words from `docs/words.md` in the voice.
 Slice 1b redrew the mock shots to these. The owner passed the redrawn page, title art and
 epitaph the same day: "We will probably make more passes on the visuals at a later time, but
 this is sufficient." Slice 4 builds to `docs/look/page.png`, `title.png` and `death.png` as
-they stand; nothing in `look` waits on the owner any more. One change after: the epitaph's
+they stand; nothing in `look` waits on the owner any more. One change after: the death
+screen's text is called the **account** (glossary; "epitaph" is the in-world one), and its
 told part names no mechanic, and tells rest three ways by what happened (`docs/look.md`, The
 death screen); slice 4 builds that into `front::text`'s death chain and `docs/words.md`.
 

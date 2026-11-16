@@ -168,7 +168,7 @@ character's mind once they are dead, so it is the name and the past tense, third
 >
 > Any key
 
-The epitaph never names a mechanic (the owner, 2026-11-16): rest is a limit the game sets,
+This text is the **account** (`docs/glossary.md`), not an epitaph. Its told part never names a mechanic (the owner, 2026-11-16): rest is a limit the game sets,
 so the told part says what a person would have seen, and only the dim line of numbers says
 "Rest 0". Rest is told three ways, by what happened: none left, "had been tired for a while";
 killed while resting, "Ana was asleep when it started."; killed within a few turns of
