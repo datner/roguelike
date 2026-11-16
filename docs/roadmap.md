@@ -209,11 +209,15 @@ its sound and its name in the setting, or it does not arrive.
    guardian, so the dive is planned against it.
 7. `longer-floors` — floors reach the 150–300 action target and early lives the survival target,
    by size, vaults and encounter density rather than by more HP.
-8. `first-hour` — a help screen, key hints in the status line, and a first life that is guided by
+8. `telling` — written (`docs/plans/telling.md`): the death's account, a ruin's epitaph and
+   later every line a person says are built from recorded facts by a speaker who picks an
+   angle, worded from fragments by fact and role. Here because the account is where a first
+   life learns what to do differently, and before `first-hour` so its people can speak.
+9. `first-hour` — a help screen, key hints in the status line, and a first life that is guided by
    the world and not by pop-ups: the Stillness is already "where the game loop is learned", so the
    first dive is fixed to it and to the Caves, and other phases and the Castle open on coming home.
    Hints are log lines shown once, when the thing they explain first happens; never a window.
-9. `seasons-seen` — what 0.0 did for one floor in one season, for both dungeons in all five:
+10. `seasons-seen` — what 0.0 did for one floor in one season, for both dungeons in all five:
    each phase its palette, weather, ambience and ground.
 
 **Gate**

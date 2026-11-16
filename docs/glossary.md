@@ -48,6 +48,13 @@ you which meaning keeps the bare word.
 - **spell** — a castable effect with a payload and a shape (`Spell`).
 - **weapon shape** — what a bump with a weapon does beyond one blow: through, arc or back (`Strikes`, docs/plans/turn-feel.md). Say: "shape" alone is a spell's or technique's area.
 - **opening** — a creature that is off balance (`OffBalance`, "reeling" on screen). An action **makes** one or **spends** one (`Spends`): a spent opening is over.
+- **telling** — a told text built from facts by a speaker: the account, an epitaph, later anything a person says (the `telling` plan; `telling::tell`, `telling::say` for speech). Say: system text (the log, hints, why-lines, labels) is fixed and is never a telling.
+- **fact** — one typed thing that happened, with its numbers and a weight for how much it mattered (`telling::Fact`: `Blow`, `Numbers`, `Spent`, `Cornered`, `BadLuck`…). Wording never adds one.
+- **ledger** — the saved record of the current fight's last exchanges (odds, outcome, damage, distance), which the facts of a death are read from (`Ledger`). Say: the **log** is what the player read; the ledger is what the game kept.
+- **angle** — a speaker's choice of what a telling is about: which fact leads, the order and roles of the rest, what is left out, with conditions so it fires only when the facts support its point (`data/telling/angles.ron`).
+- **role** — the job a fact does in a telling: headline, cause, aside, turn, close. A **fragment** is the wording of one fact in one role.
+- **ornament** — a signature phrase of a voice ("for what that was worth"), allowed once a telling at low odds and barred for a while after use. A **tic** is a person's own ornament, on the same budget.
+- **speaker** — who tells: what they know (a filter over facts), their temper (which angles they lean to), their tics and their state. The **narrator** is the game's own voice: knows every fact, steady, no tics, never disfluent.
 - **intent** — the game's forecast of a hostile's next action, computed from what it would decide now and never stored (`ai::intent`). Say: a **telegraph** is a promised blow with its tiles fixed (`Telegraph`); an intent may change with the player's move.
 - **discipline** — a way of paying for a spell: mana, heat, reagents, HP. Say: a **school** is a spell's family (`School`); a **domain** a skill's (`skill::Domain`).
 - **origin** — the background a character starts from (`Origin`, ADR 0025). "class" only to say there are none.

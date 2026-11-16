@@ -1,0 +1,312 @@
+---
+permalink: roguelike/plans/telling
+title: telling
+type: note
+status: open
+open_slices: 7
+---
+
+# Plan: telling — text that is told is built from facts, by a speaker with an angle
+Summary: A death's account, a ruin's epitaph and every later line a person in the world says are built from recorded facts by a speaker who chooses an angle, worded from fragments keyed by fact and role, with ornaments and tics on a budget, so the same facts never give the same shape twice.
+Read first: `docs/bible.md` (Tone, The game's own voice, By kind of text), `docs/gdd.md` (Legacy, Judgement), `docs/look.md` (The death screen), `game/CLAUDE.md` (grammar, view, legacy), `docs/plans/legibility.md` (the death chain), ADR 0004, ADR 0005, ADR 0026.
+
+## Goal
+
+The death screen's account is three fixed sentences with slots, and the bible's other told texts
+(an epitaph, hearsay, what a teller says of a life) have nothing behind them at all. Fixed
+sentences read as a form after the third death, and a pool of whole sentences gives every text
+the same shape whatever happened. When this plan is built, a told text starts from what the
+simulation recorded, a speaker picks what the text is *about*, and the sentences are assembled
+from parts that are worded by the job they do in it. The owner's two examples are the target,
+the same facts and voice with a different structure and emphasis:
+
+- "Ana had been tired since well before the third floor of the Caves. Tired is how two goblins
+  happen. One of them landed the blow."
+- "Ana could put an arrow wherever she liked. The goblin that killed her was close enough to
+  touch. There had been two of them, and she had been tired a while."
+
+## Decisions
+
+- **Three layers, each data.** *Facts* (what happened; code gathers them), *angles* (what a
+  text is about; `data/telling/angles.ron`), *fragments* (the words; `data/telling/fragments/`).
+  A telling is: gather facts, the speaker picks one angle whose conditions the facts meet, the
+  angle lays the facts out in roles, each (fact, role) is worded by a fragment, a realiser
+  joins them. Why: wording alone varies the words and leaves the shape; the angle varies the
+  shape. (ADR 0004: all three are content.)
+- **A fact is typed and weighed.** `Fact` is an enum with its numbers and names, plus a
+  `weight` 0–100 saying how much it mattered (two goblins: low; five: high). No fact is ever
+  invented by wording: a fragment names the facts it states, and a test proves a telling states
+  nothing outside its facts. Why: the account is the game telling the player why they died;
+  legibility forbids a nice line that did not happen.
+- **The facts of a death**, from what the simulation has or can cheaply keep:
+
+  | Fact | From | Fires when |
+  | --- | --- | --- |
+  | `Blow` (who, with what, how much) | `DeathView.killer`, `amount` | always |
+  | `Numbers` (n) | `DeathView.outnumbered` | n ≥ 1 |
+  | `Spent` (rest, stamina, mana, arrows) | budgets at death | a pool the character used this fight is at nil |
+  | `Asleep`, `JustWoken` | `DeathView.resting`, `just_woken` | set |
+  | `Cornered` | free tiles beside the character at death | at most one |
+  | `BadLuck` (missed k of n) | the ledger | k ≥ 3 misses or grazes in the last 5 attacks at 60% or better |
+  | `NoEffect` (hits, total damage) | the ledger | ≥ 3 hits landed in the fight for under a tenth of the killer's health |
+  | `OutOfReach` (best skill, the killer's distance) | `Record` skills, the ledger | the best skill is ranged or a spell and the killer stood adjacent for the last 3 turns |
+  | `Fled` | the ledger | the last 3 moves each ended further from the killer |
+  | `OwnDoing` | `DeathView.killer` | the killer is terrain, bleeding, or the character's own spell |
+  | `Depth` (dungeon, floor, deepest of the lineage?) | `DeathView.floor`, lineage records | in a dungeon |
+  | `Skill` (best skill, level) | `legacy::record` | always |
+  | `Hurt` (health entering the fight) | the ledger | under half when the fight began |
+
+  More are added with the systems that make them (a deed, a truce, a find used); adding a fact
+  is one enum arm, its gathering, and fragments for the roles angles ask of it.
+- **The ledger.** A saved part on the player: the last 16 exchanges of the current fight (who
+  struck whom, the odds shown, the outcome, the damage, the distance, the mover's step). It is
+  cleared when no hostile has been in view for 20 turns. It reads the same values the log's
+  why-lines print, draws no randomness and changes no rule. Why: misses, grazes, flight and
+  wasted hits are gone the moment they are logged; the account needs the last minute, not the
+  last blow.
+- **An angle is a point, with conditions.** An angle has: `needs` (conditions over facts and
+  weights, so it only fires when the facts support its point), a `lead` fact, the `support`
+  facts in order with a role each, `omit` (facts it must leave out even if present), and a
+  base weight. The first set, for the account:
+
+  | Angle | The point | Needs | Lead | Leaves out |
+  | --- | --- | --- | --- | --- |
+  | `the-blow` | it was one hit, nothing more to say | always | `Blow` | everything but `Depth` |
+  | `worn-down` | it was lost before the fight | `Spent` or `Hurt` | the spent thing | `Skill` |
+  | `too-many` | the count decided it | `Numbers` ≥ 2 | `Numbers` | `BadLuck` |
+  | `beside-the-point` | what they were good at did not come into it | `OutOfReach` | `Skill` | `Depth` |
+  | `luck` | the dice, and no lesson | `BadLuck` | `BadLuck` | `Spent`, `Skill` |
+  | `nothing-worked` | they did everything right and it did not matter | `NoEffect` | `NoEffect` | `BadLuck` |
+  | `no-way-out` | the ground decided it | `Cornered` or `Fled` | the ground | `Skill` |
+  | `asleep` | it started without them | `Asleep` or `JustWoken` | that | `BadLuck`, `NoEffect` |
+  | `own-doing` | nobody else was needed | `OwnDoing` | `Blow` | `Numbers` |
+  | `how-far` | the distance travelled, the end as an aside | `Depth` is the lineage's deepest | `Depth` | `Spent` |
+
+  `the-blow` always qualifies, so a death with nothing notable gets one plain line and no
+  invented drama. An angle uses at most four facts; the rest go untold, and the dim numbers
+  line under the account still carries the exact chain.
+- **A role is the job a fact does in a text**: `headline` (a sentence of its own, opens),
+  `cause` (explains the fact before it), `aside` (a clause hung on another sentence), `turn`
+  (sets up a contrast with what follows), `close` (the last short sentence). A fragment is
+  keyed by (fact, role) and typed by form (sentence, clause, noun phrase), so "tired" is "Ana
+  had been tired since well before the third floor" as a headline, "and she had been tired a
+  while" as an aside, and "Tired is how two goblins happen" as a cause. Each key has at least
+  three fragments before its angle ships (checked at load).
+- **The realiser joins, it does not write.** It walks the angle's layout, picks a fragment per
+  (fact, role), and joins by form: sentence + sentence with a full stop; sentence + clause with
+  a connective from `connectives.ron` chosen by the pair of roles (", and", ". There had been",
+  "; "). It enforces the bible mechanically: no sentence over fifteen words (a join that would
+  exceed it becomes two sentences), no exclamation mark, at most three sentences for the
+  account's told part.
+- **Referring expressions.** The realiser tracks who has been mentioned. First mention is the
+  full form ("Ana", "two goblins", "a goblin's blow"); later ones are shorter ("she", "one of
+  them", "the goblin that killed her"). A pronoun is used only when the last-mentioned referent
+  of that pronoun is the one meant; a new paragraph starts again from the name. Why: the fixed
+  account repeats "Ana" because it cannot know what came before.
+- **A person has a pronoun.** A `Pronoun` part (she, he, they) beside `Name`, set with the
+  name when a character is made and kept in the `Record`; creatures are "it". This supersedes
+  the look plan's "no pronoun for the character" (the owner's examples use "she" for Ana).
+  Recommended and taken: the pronoun is rolled with the name and shown on the naming screen,
+  where one key changes it.
+- **A speaker.** A telling has a `Speaker`: what they `know` (a filter over facts), their
+  `temper` (weights over angles), up to three `tics`, and a `state` (steady, shaken, grieving,
+  drunk, failing). The **narrator** speaks the account: knows every fact, steady, no tics, the
+  game's own voice. A **person** knows only what could be known: someone at camp when a
+  character died below knows they went down, what they carried and were good at, and that they
+  did not come back (GDD: "dying mid-dive leaves how things looked"). Tempers are data
+  (`data/telling/tempers.ron`: blunt, fond, bitter, pious, practical), each a row of angle
+  weights and a fragment tag it prefers.
+- **The two axes plug in here, and are not built here.** Renown (how widely a life is known)
+  will set how many facts a person's `know` passes, and how worn they are; repute (what it is
+  known as) will add facts of its own (a deed as the teller's beliefs read it) and angles that
+  need them. `judgement` and `tellers` (0.4) add those rows; this plan leaves `know` and
+  `needs` able to read them and builds nothing of either.
+- **Ornaments are budgeted.** An ornament is a signature phrase of a voice ("for what that was
+  worth", "It happens.", "So they say."): a fragment tagged `ornament`, attached to a role. A
+  telling carries at most one, with a 1 in 5 chance, and an ornament just used is barred for
+  the next 12 tellings by that voice. The bar is a short list kept in the lineage file, so it
+  holds across lives. A speaker's tics draw on the same budget, one phrase a telling at most.
+  Why: the phrase that makes the voice is the first thing a player notices repeating.
+- **Disfluency is for people, never the narrator, and only from state.** Three kinds:
+  self-correction ("Two of them. Three."), trailing off, a word repeated for weight. One a
+  telling at most, only when the speaker's `state` is not steady, at 1 in 3. A self-correction
+  may only correct towards a fact the speaker knows; it is never a way to state a falsehood.
+  Written text (an epitaph cut in stone) has none.
+- **Deterministic and stored as facts.** Choices draw from a new stream, `rng::stream::TELLING`,
+  so a telling never shifts combat or the map. A `Record` keeps the death's facts and the
+  telling's seed, not the sentences, and the text is realised again when shown. Why: ADR 0026
+  keeps records as names so content can change under them; a reworded fragment then improves
+  old accounts and cannot break a save.
+- **It lives in `game`.** `game/src/telling/` (facts, angle, realise, speaker), beside
+  `grammar.rs`, which already builds the log's sentences there; `front::text` lays the result on
+  the death screen and styles nothing. No new crate.
+- **The owner reads samples, not RON.** `scripts/tell.sh` prints tellings for named fact sets
+  (and for N random deaths from the floor bot) grouped by angle, with the fragment ids beside
+  each line; a struck line is struck by id. Every slice that adds words regenerates
+  `docs/telling/samples.md`, and its fragments stay `[Claude]`-marked in the data until the
+  owner has passed that file.
+- **Variety is measured.** A test tells 200 accounts from one fact set and from 50 bot deaths
+  and counts skeletons (angle, fact order, roles, connectives): at least 12 distinct for a rich
+  fact set, no skeleton over a quarter of the tellings, no ornament twice inside its bar, no
+  two consecutive tellings equal.
+
+## Slices
+
+### 1. Facts and the ledger — open
+
+- Add `game/src/telling/` with `Fact`, `Facts` (a list with weights) and the `Ledger` part
+  (Decisions, The ledger); record an exchange where the log's why-line is built; clear it by
+  the 20-turn rule; save it and bump `SAVE_VERSION`.
+- Add `telling::facts::of_death(state) -> Facts` (Decisions, The facts of a death) and put the
+  result on `DeathView`; keep the fields the numbers line reads.
+- Add the `Pronoun` part and its field in `Record` (bump `LINEAGE_VERSION`; an old record
+  reads as "they"); roll it with the name; show and change it on the naming screen
+  (`front::title`), with its key in `gui/src/input.rs` and README Controls.
+- Test: each fact fires exactly when its row says, driven by a `front::Session` or a built
+  state (a cornered death, three misses at good odds, an empty quiver); the ledger draws no
+  randomness (same seed and inputs, same state with it on); pin no number from `data/`.
+- Write the ADR (told text is built from facts by angle and role; the ledger; facts are stored,
+  sentences are not) and the glossary entries' code names.
+
+Done when: the tests pass, a save round-trips the ledger, `scripts/check.sh` is green, the
+slice is marked done and committed.
+
+### 2. Angles, fragments and the realiser — open
+
+- Add `data/telling/angles.ron`, `data/telling/fragments/<fact>.ron`, `connectives.ron` and
+  their loader with the load-time checks (every (fact, role) an angle asks for has three
+  fragments; a fragment states only facts it names; no fragment has an exclamation mark or a
+  word the bible bans, from a list in the loader's test).
+- Add `rng::stream::TELLING` and `telling::tell(facts, speaker, seed) -> Telling` (lines, each
+  with the fact ids it states): choose an angle by `needs` and weight, lay out, pick fragments,
+  join by form and connective, apply referring expressions, enforce the sentence limits
+  (Decisions, The realiser; Referring expressions).
+- Write the ten angles and the fragments they need for the narrator, in the amended voice; the
+  owner's two examples must be reachable word for word from the data.
+- Add `scripts/tell.sh` and generate `docs/telling/samples.md` (Decisions, The owner reads
+  samples).
+- Test: a telling states no fact outside its facts; `the-blow` alone fires on a bare death;
+  each angle fires on a fact set built for it and never on one that lacks its `needs`; the
+  variety measure (Decisions, Variety is measured) holds without ornaments.
+
+Done when: `scripts/tell.sh` prints both of the owner's examples among its samples for the
+tired archer's facts, the tests pass, `scripts/check.sh` is green, the slice is marked done
+and committed. Then the main session stops for the owner to read `docs/telling/samples.md`.
+
+### 3. The account — open
+
+- Replace `front::text`'s fixed account with `telling::tell` for the narrator; keep the dim
+  numbers line, the hairline and the camp line as they are.
+- Store the facts and the seed in `Record`; show the first sentence of the same telling as a
+  life's line in the Fallen list.
+- Move the changed words in `docs/words.md` to a table for this plan; update the `death` shot
+  on the frozen fixtures (`scripts/shots.sh --update`, read it once, cropped).
+- Test: the account on the death screen and in the Fallen list are the same telling; the same
+  seed and inputs give the same account; a record without facts (an older lineage file) shows
+  the plain `the-blow` line.
+
+Done when: the `death` shot shows a told account over the numbers line, the tests pass,
+`scripts/check.sh` is green, the slice is marked done and committed.
+
+### 4. Ornaments — open
+
+- Add the `ornament` tag, the one-a-telling rule, the 1 in 5 chance and the bar of 12, with
+  the bar's list in the lineage file (Decisions, Ornaments are budgeted).
+- Write the narrator's ornaments (six to ten), each attached to the roles it may close.
+- Test: over 500 tellings no ornament repeats inside its bar and none carries two; the bar
+  survives a save and a new life of the lineage.
+- Regenerate `docs/telling/samples.md`.
+
+Done when: the tests pass, the samples show ornaments on about one telling in five,
+`scripts/check.sh` is green, the slice is marked done and committed.
+
+### 5. Speakers and the epitaph — open
+
+- Add `Speaker` (`know`, `temper`, `tics`, `state`) and `data/telling/tempers.ron` (Decisions,
+  A speaker); the narrator becomes the speaker with every fact, steady, no tics.
+- Add the camp's speaker for a ruin: rolled from the lineage seed and the gap when the ruin is
+  built (`legacy::build_ruins`), knowing only what camp could know of that life (went down,
+  origin, best skill, what was carried, did not come back; a death at camp: all of it).
+- Add fragments in a person's words for the facts they can know, tagged by temper, and three
+  angles that need no fact from below (`went-down`: they left and that is all that is known;
+  `what-they-had`: the thing they were good at or carried; `who-says`: the teller's distance,
+  ending on hearsay).
+- Show the epitaph when a ruin at camp is looked at (`lore::inspect`), under its name.
+- Test: an epitaph for a life that died below states no fact from below; two tempers given the
+  same record choose different angles more often than not over 100 seeds; tics obey the
+  ornament budget.
+- Regenerate `docs/telling/samples.md` with a section per temper.
+
+Done when: looking at a ruin at camp shows an epitaph that differs by temper and seed, the
+tests pass, `scripts/check.sh` is green, the slice is marked done and committed.
+
+### 6. Disfluency — open
+
+- Add the three kinds, the state gate and the 1 in 3 chance (Decisions, Disfluency); the
+  narrator and written text never get one.
+- Add `telling::say(facts, speaker, seed)` for spoken text, the same telling with disfluency
+  allowed, and a `samples.md` section of shaken, grieving and failing speakers.
+- Test: a steady speaker's 500 tellings have none; a self-correction's final value is a fact
+  the speaker knows; no telling has two.
+
+Done when: the samples show spoken tellings with at most one disfluency each and none for the
+narrator, the tests pass, `scripts/check.sh` is green, the slice is marked done and committed.
+
+### 7. Proof — open
+
+- Run `scripts/tell.sh` over 50 floor-bot deaths per origin; list under `Open:` any angle that
+  never fired and any fact that fired in over half the deaths (its row is too loose).
+- Update `docs/gdd.md` (Legacy, Interface: `Now:` lines), `docs/bible.md` (By kind of text:
+  Death and Epitaph rows point here), `README.md`, `game/CLAUDE.md` (the telling module) and
+  `docs/roadmap.md`.
+- Run `scripts/plans.sh --sync`.
+
+Done when: the report names the angles' firing rates, the docs are updated,
+`scripts/check.sh` is green, the slice is marked done and committed.
+
+## Out of scope
+
+- Renown, repute, beliefs, deeds and tellers chosen before a dive (`judgement`, `tellers`).
+- Anyone to talk to: parley lines, settlers' talk, the one-armed man's lines (`talking`,
+  `settlers`, `first-hour`). They call `telling::say` when they are built.
+- The log, hints, why-lines, looking at a thing, menus and labels: system text stays fixed.
+- The arrival of the next character (two or three told lines from the record and the gap): a
+  follow-up once the account is passed.
+- A language model at run time, or any text the owner has not been able to read as a fragment.
+- Translation.
+
+## Connections
+
+**Reads**
+- combat: the `Ledger` part records each exchange's odds, outcome and damage where the
+  why-line is built; `telling::facts::of_death` reads it for `BadLuck`, `NoEffect`, `Fled`.
+- health: rest, stamina and mana at nil become `Spent`; `DeathView.resting` and `just_woken`
+  become `Asleep` and `JustWoken`.
+- legacy: `legacy::record` gives `Skill` and `Depth`; lineage records say whether a floor is
+  the lineage's deepest.
+- skills: the best skill's kind (ranged, spell, melee) decides `OutOfReach`.
+- judgement: a deed as a teller's beliefs read it becomes a fact, and repute a condition in an
+  angle's `needs` *(planned: judgement)*.
+
+**Read by**
+- legacy: `Record` stores the death's `Facts`, the telling's seed and the `Pronoun`; the
+  lineage file stores the ornament bar; `legacy::build_ruins` rolls a ruin's speaker.
+- lore: `lore::inspect` of a ruin returns its epitaph from `telling::tell`.
+- talking: a creature's or settler's lines come from `telling::say` with the speaker's
+  `state` *(planned: talking)*.
+- settlers: what a settler knows of a past life is a `Speaker.know` filter *(planned:
+  settlers)*.
+
+## Relations
+
+- part_of [[Plans]]
+- builds_on [[gdd]]
+- builds_on [[bible]]
+- builds_on [[roadmap]]
+- builds_on [[legibility]]
+- builds_on [[legacy]]
+- builds_on [[0004-data-driven-blueprints]]
+- builds_on [[0026-legacy]]
+- relates_to [[look]]
+- relates_to [[first-hour]]
+- relates_to [[setting]]
