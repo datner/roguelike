@@ -1038,6 +1038,14 @@ fn die(state: &mut GameState, entity: Entity) {
                 crate::grammar::capitalize(&format!("{dungeon}, floor {floor}"))
             }
         };
+        let floor = match crate::dive::place_view(state) {
+            crate::dive::PlaceView::Camp { .. } => None,
+            crate::dive::PlaceView::Floor { dungeon, floor, .. } => Some((dungeon, floor)),
+        };
+        let just_woken = !state.resting
+            && state.last_rest.is_some_and(|ended| {
+                state.now.turn().saturating_sub(ended) <= crate::rest::JUST_WOKEN
+            });
         state.death = Some(crate::view::DeathView {
             killer,
             amount,
@@ -1046,6 +1054,9 @@ fn die(state: &mut GameState, entity: Entity) {
                 .then(|| crate::rest::budget(state))
                 .flatten(),
             place,
+            floor,
+            resting: state.resting,
+            just_woken,
         });
     }
     let dying = Subject::of(&state.world, entity);

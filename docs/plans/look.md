@@ -3,7 +3,7 @@ title: look
 type: note
 permalink: roguelike/plans/look
 status: open
-open_slices: 2
+open_slices: 1
 ---
 
 # Plan: look — an art direction for the Caves in the Stillness, built on eframe
@@ -196,7 +196,7 @@ Done when: `floor` shows falloff with no tile edges in it and black beyond, `lig
 ruled flicker strip, the frame time is stated and under 8 ms, the shots are updated,
 `scripts/check.sh` is green, the slice is marked done and committed.
 
-### 4. The page — open
+### 4. The page — done
 
 - Rework `theme::boxed` and the panels to the ruled page mock shot: the ornament, the titles,
   the rules between sections, all from box characters in the one typeface.

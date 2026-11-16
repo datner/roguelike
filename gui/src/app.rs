@@ -208,9 +208,21 @@ impl App {
     /// pointer did to the map and windows, as the same inputs keys send.
     pub fn show(&mut self, ui: &mut egui::Ui, now: Instant) {
         let Some(game) = &mut self.game else {
-            egui::CentralPanel::default().show(ui, |ui| menu_view::draw(ui, &self.menu));
+            let seconds = (now - self.started).as_secs_f32();
+            egui::CentralPanel::default()
+                .frame(egui::Frame::new().fill(BG))
+                .show(ui, |ui| menu_view::draw(ui, &self.menu, seconds));
             return;
         };
+        // A dead character is no longer in a place: the account is a page of
+        // its own, over nothing.
+        if let Some(account) = game.session.death_panel() {
+            egui::CentralPanel::default()
+                .frame(egui::Frame::new().fill(BG))
+                .show(ui, |ui| modes::death(ui, &account));
+            self.lit_in_view = false;
+            return;
+        }
         if self.sprites && self.atlas.is_none() {
             match Atlas::load(ui.ctx(), game.session.state().blueprints.tiles()) {
                 Ok(atlas) => self.atlas = Some(atlas),
@@ -231,14 +243,20 @@ impl App {
             .filter(|_| self.sprites)
             .map(|atlas| (atlas, now - self.started));
         let mut inputs = Vec::new();
-        egui::Panel::right("side")
+        egui::Panel::bottom("status")
             .frame(egui::Frame::new().fill(BG))
+            .show_separator_line(false)
+            .resizable(false)
+            .exact_size(panels::STATUS_HEIGHT)
+            .show(ui, |ui| panels::status(ui, session));
+        egui::Panel::right("side")
+            .frame(panels::side_frame())
             .show_separator_line(false)
             .resizable(false)
             .exact_size(SIDE_WIDTH)
             .show(ui, |ui| panels::side(ui, session));
         egui::Panel::bottom("log")
-            .frame(egui::Frame::new().fill(BG))
+            .frame(panels::bottom_frame())
             .show_separator_line(false)
             .resizable(false)
             .exact_size(panels::BOTTOM_HEIGHT)
@@ -297,7 +315,7 @@ impl eframe::App for App {
         } else if self.sprites && self.game.is_some() {
             // Animated sprites turn on the clock, not on input.
             ui.ctx().request_repaint_after(SPRITE_FRAME);
-        } else if self.game.is_some() && self.lit_in_view && ui.input(|input| input.focused) {
+        } else if (self.game.is_none() || self.lit_in_view) && ui.input(|input| input.focused) {
             // The held light flickers on the clock, not on input; an unfocused
             // window idles.
             ui.ctx().request_repaint_after(FLICKER_FRAME);

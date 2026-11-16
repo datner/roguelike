@@ -127,17 +127,17 @@ impl Session {
 
     /// What the death panel says once the character is dead
     /// (docs/plans/legacy.md): the life as the lineage will keep it.
-    pub fn death_panel(&self) -> Option<Vec<String>> {
+    pub fn death_panel(&self) -> Option<crate::text::Account> {
         if !self.state.game_over {
             return None;
         }
         let record = game::legacy::record(&self.state, &self.character);
         let life = game::summary(&self.state.blueprints, &record);
-        Some(vec![
-            format!("{} is dead.", self.character),
-            crate::text::life(&life),
-            "The camp will be ruins when the next one comes.".to_string(),
-        ])
+        Some(crate::text::account(
+            &self.character,
+            game::death(&self.state),
+            &life,
+        ))
     }
 
     pub fn keys(&self) -> Keys {
@@ -441,29 +441,18 @@ impl Session {
     /// The status line: what an aimed shot would do, what is under the look
     /// cursor, the death notice, or the seed and turn.
     pub fn status(&self) -> String {
+        crate::text::flat(&self.status_row())
+    }
+
+    /// `status` as a row, its labels quiet.
+    pub fn status_row(&self) -> crate::text::Row {
         let state = &self.state;
+        let said = |text: String| vec![crate::text::Seg::Plain(text)];
         match &self.mode {
-            Mode::Aim(aiming) => targeting::status(state, aiming),
-            Mode::Look(looking) => targeting::look_status(state, looking),
-            _ if state.game_over => format!(
-                "You are dead. {}Any key: title.",
-                game::death(state).map_or_else(String::new, |death| {
-                    format!("{} ", crate::text::death_chain(death))
-                })
-            ),
-            _ => format!(
-                "{}{}{}{}  Turn: {}  Seed: {}",
-                crate::text::place(state),
-                crate::text::rest(state),
-                crate::text::outnumbered(state),
-                if game::sprinting(state) {
-                    "  Sprinting"
-                } else {
-                    ""
-                },
-                state.now.turn(),
-                state.seed
-            ),
+            Mode::Aim(aiming) => said(targeting::status(state, aiming)),
+            Mode::Look(looking) => said(targeting::look_status(state, looking)),
+            _ if state.game_over => said(format!("{} is dead. Any key: title.", self.character)),
+            _ => crate::text::status(state),
         }
     }
 }
@@ -700,7 +689,7 @@ mod tests {
         }
         session.handle(Input::Game(InputEvent::Descend));
         assert!(
-            session.status().contains("(the embers: fire)"),
+            session.status().contains("the embers, leaning fire"),
             "{}",
             session.status()
         );
@@ -904,7 +893,7 @@ mod tests {
         let state = GameState::new(3, blueprints).unwrap();
         // 125% of the player's 22 health.
         let status = Session::new(state, "hero").status();
-        assert!(status.contains("  Rest: 27  Turn: 0"), "{status}");
+        assert!(status.contains("    Rest 27    Turn 0"), "{status}");
     }
 
     #[test]
@@ -953,23 +942,16 @@ mod tests {
     fn status_shows_the_place_and_turn_and_announces_game_over() {
         let mut state = state();
         state.now = Tick(250);
-        assert_eq!(
-            Session::new(state, "hero").status(),
-            "Camp  Turn: 2  Seed: 3"
-        );
+        assert_eq!(Session::new(state, "hero").status(), "Camp    Turn 2");
         let mut state = crate::tests::state();
         state.now = Tick(700);
         // What the frontend reads of a death; how dying works is `game`'s.
         state.game_over = true;
         let mut session = Session::new(state, "hero");
-        assert_eq!(session.status(), "You are dead. Any key: title.");
-        let panel = session.death_panel().unwrap();
-        assert_eq!(panel[0], "hero is dead.");
-        assert!(
-            panel[1].contains(": abandoned in camp, turn 7."),
-            "{}",
-            panel[1]
-        );
+        assert_eq!(session.status(), "hero is dead. Any key: title.");
+        let account = session.death_panel().unwrap();
+        assert_eq!(account.heading, "hero is dead.");
+        assert_eq!(account.told, "", "no death was recorded");
         assert_eq!(session.keys(), Keys::Any);
         assert_eq!(session.handle(Input::Any), Outcome::Quit);
     }
@@ -1060,7 +1042,10 @@ mod tests {
     fn shown(session: &Session) -> Vec<String> {
         let mut shown = lines(session);
         shown.push(session.status());
-        shown.extend(session.death_panel().into_iter().flatten());
+        if let Some(account) = session.death_panel() {
+            shown.extend([account.heading, account.told, account.life, account.camp]);
+            shown.extend(account.origin);
+        }
         shown
     }
 
@@ -1112,10 +1097,16 @@ mod tests {
         }
         assert!(session.state().game_over, "the pack kills them");
         assert!(
-            session.status().starts_with("You are dead. "),
+            session.status().starts_with("hero is dead. "),
             "{}",
             session.status()
         );
+        // Nobody is in their mind now: the name and the third person.
+        let account = session.death_panel().unwrap();
+        for text in [&account.heading, &account.told, &account.life] {
+            assert!(!text.to_lowercase().contains("you"), "{text}");
+        }
+        assert!(account.told.contains("ended it."), "{}", account.told);
         press(&mut session, Input::Any);
         for line in seen.borrow().iter() {
             assert!(

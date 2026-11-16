@@ -82,3 +82,31 @@ Shown in the side panel's "In sight" box (`Name intent`, six rows, then "and n m
 | Side panel box title | — | In sight |
 | Side panel, past six hostiles | — | and {n} more |
 | Look box line | — | Next: {intent}. |
+
+## Look, slice 4: the page
+
+The play screen, the title menu and the death screen as `docs/look.md` rules them (`docs/plans/look.md`). The death screen's text is the **account** (`docs/glossary.md`): third person and the name, never "you", its told part naming no mechanic. `{name}` is the character's, `{floor}` an ordinal word up to "ninth" and the number after, `{skill}` the best skill in lower case, `{n}` a count in words up to ten and digits after.
+
+| Where | Before | After |
+| --- | --- | --- |
+| Status line, on a floor | The caves, floor 2 of 9 (the embers: fire)  Rest: 18  Turn: 40  Seed: 3 | The Caves, floor 2 of 9    Phase the embers, leaning fire    Rest 18    Turn 40 |
+| Status line, at camp | Camp  Turn: 2  Seed: 3 | Camp    Turn 2 |
+| Status line, outnumbered, sprinting | Outnumbered: 2 / Sprinting | Outnumbered 2 / Sprinting, each after Rest, before Turn |
+| Status line, dead | You are dead. Killed by the goblin's blow (5). No rest left. Any key: title. | {name} is dead. Any key: title. |
+| Title menu hint | ↑↓ select  Enter choose  Esc quit | ↑↓ Enter |
+| In sight row | Goblin strikes you | goblin  strikes you |
+| In sight, more than fit | and {n} more after six rows | and {n} more, in as many rows as the column has room for |
+| Death screen, heading | {name} is dead. | {name} is dead. |
+| Death screen, the origin | — | A wanderer. |
+| Death screen, the killer | Killed by the goblin's blow (5). | A goblin's blow ended it. |
+| Death screen, outnumbered | Outnumbered by 2. | There were three of them. (one more than the figure below) |
+| Death screen, no rest left | No rest left. | and {name} had been tired for a while. |
+| Death screen, killed while resting | — | and {name} was asleep when it started. |
+| Death screen, killed just after a rest | — | and {name} had only just woken. |
+| Death screen, rest to spare | 3 rest left. | (nothing) |
+| Death screen, how far | The Caves, floor 3. | {name} got as far as the third floor of the Caves, and was good at {skill}, for what that was worth. |
+| Death screen, how far, at camp | camp | {name} got no further than camp, and was good at {skill}, for what that was worth. |
+| Death screen, the numbers (dim) | Killed by the goblin's blow (5). Outnumbered by 2. No rest left. | Blow 5. Outnumbered by 2. Rest 0. |
+| Death screen, the camp | The camp will be ruins when the next one comes. | The camp will be ruins by the time anyone else comes. |
+| Death screen, the hint | any key: title | Any key |
+| Death screen, the life line | {name}, Pit fighter: killed by the goblin's blow in the caves, floor 3, turn 812. Best: Bow 8, Dodge 4. | (gone from this screen; the Fallen list keeps it) |

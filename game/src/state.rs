@@ -111,6 +111,10 @@ pub struct GameState {
     /// What last hurt the player, as it reads ("the goblin's blow"), and by
     /// how much: what a death names (docs/plans/legibility.md). Not saved.
     pub(crate) last_hurt: Option<(String, i32)>,
+    /// Whether a turn of rest (`rest::rest_step`) is being taken, and the turn
+    /// the last one ended: what a death says of rest (`DeathView`). Not saved.
+    pub(crate) resting: bool,
+    pub(crate) last_rest: Option<u64>,
     /// How the player died, once they have. Not saved: a dead character's
     /// save is gone.
     pub(crate) death: Option<crate::view::DeathView>,
@@ -452,6 +456,8 @@ impl GameState {
             timers: Timers::default(),
             game_over: false,
             last_hurt: None,
+            resting: false,
+            last_rest: None,
             death: None,
             visible: unseen.clone(),
             seen: unseen,

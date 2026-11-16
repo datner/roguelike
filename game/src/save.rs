@@ -476,6 +476,8 @@ pub fn from_ron(text: &str, blueprints: Blueprints) -> Result<GameState, LoadErr
         },
         game_over: save.game_over,
         last_hurt: None,
+        resting: false,
+        last_rest: None,
         death: None,
         visible,
         seen,

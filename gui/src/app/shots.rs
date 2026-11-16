@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use egui_kittest::Harness;
 use image::RgbaImage;
 
-use crate::panels::{BOTTOM_HEIGHT, SIDE_WIDTH};
+use crate::panels::{BOTTOM_HEIGHT, SIDE_WIDTH, STATUS_HEIGHT};
 use crate::testing::{WINDOW, harness, press_key, set_clock, setup, type_text, window, window_as};
 
 use super::*;
@@ -53,7 +53,7 @@ const MARGIN: f32 = 8.0;
 fn region(name: &str) -> Option<(f32, f32, f32, f32)> {
     let (width, height) = (WINDOW.x, WINDOW.y);
     let side = width - SIDE_WIDTH - MARGIN;
-    let bottom = height - BOTTOM_HEIGHT - MARGIN;
+    let bottom = height - BOTTOM_HEIGHT - STATUS_HEIGHT - MARGIN;
     match name {
         "all" => Some((0.0, 0.0, width, height)),
         "map" => Some((0.0, 0.0, side, bottom)),

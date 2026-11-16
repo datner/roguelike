@@ -232,6 +232,12 @@ pub struct DeathView {
     pub rest_left: Option<u32>,
     /// "The caves, floor 3".
     pub place: String,
+    /// The dungeon's name and the floor, `None` at camp.
+    pub floor: Option<(String, u32)>,
+    /// Killed during a turn of rest.
+    pub resting: bool,
+    /// Not resting, but within a few turns of a rest's end.
+    pub just_woken: bool,
 }
 
 /// How the player died, once they have.

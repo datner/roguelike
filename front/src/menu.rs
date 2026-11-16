@@ -354,7 +354,7 @@ impl Menu {
                 (
                     "Those Who Came",
                     Body::List(rows),
-                    "↑↓ select  Enter choose  Esc quit",
+                    "↑↓ Enter",
                 )
             }
             Screen::Load { selected } => (

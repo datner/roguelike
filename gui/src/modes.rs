@@ -8,13 +8,13 @@ use front::input::{AimInput, Input, OverlayInput};
 use front::overlay::{LineKind, TABS, Title, Views};
 use front::session::{Mode, Session};
 use front::targeting::{spell_text, technique_text};
-use front::text::{self, Seg};
+use front::text::{self, Account, Seg};
 use game::{
     Cell, GameState, Grid, Rgb, aim, camera, phases, recipes, spells, techniques, throwables,
 };
 
 use crate::map_view::{Layout, TILE, screen_tile};
-use crate::panels::{BOTTOM_HEIGHT, SIDE_WIDTH, job};
+use crate::panels::{BOTTOM_HEIGHT, SIDE_WIDTH, STATUS_HEIGHT, job};
 use crate::theme::{self, BG, BRIGHT, CELL, DIM, FG, boxed};
 
 const PATH: Rgb = Rgb(110, 90, 20);
@@ -172,17 +172,6 @@ pub fn hover_tooltip(response: &egui::Response, session: &Session, at: Option<(i
 /// panel. `scrolled` remembers the row last scrolled to, so the panel
 /// follows the keys without fighting the mouse wheel.
 pub fn windows(ui: &egui::Ui, session: &Session, scrolled: &mut Option<usize>) -> Vec<Input> {
-    if let Some(lines) = session.death_panel() {
-        centred_window(ui, "death", |ui| {
-            boxed(ui, theme::title("Dead"), Some("any key: title"), |ui| {
-                for (i, line) in lines.iter().enumerate() {
-                    let colour = if i == 0 { BRIGHT } else { FG };
-                    ui.label(theme::line(line, colour));
-                }
-            });
-        });
-        return Vec::new();
-    }
     let state = session.state();
     match session.mode() {
         Mode::Choose(chooser) => {
@@ -397,10 +386,53 @@ fn centred_window(ui: &egui::Ui, id: &str, contents: impl FnOnce(&mut egui::Ui))
         .frame(Frame::new().fill(BG))
         .anchor(
             Align2::CENTER_CENTER,
-            vec2(-SIDE_WIDTH / 2.0, -BOTTOM_HEIGHT / 2.0),
+            vec2(-SIDE_WIDTH / 2.0, -(BOTTOM_HEIGHT + STATUS_HEIGHT) / 2.0),
         )
         .fixed_size([56.0 * CELL.x, 0.0])
         .show(ui.ctx(), contents);
+}
+
+/// The death screen: the account (`front::text::account`) as a ruled page,
+/// the told part and the life in the plain colour, the numbers and the camp
+/// line under their hairline. Third person throughout, no light, no colour.
+pub fn death(ui: &egui::Ui, account: &Account) {
+    egui::Window::new("death")
+        .title_bar(false)
+        .collapsible(false)
+        .resizable(false)
+        .frame(Frame::new().fill(BG))
+        .anchor(Align2::CENTER_TOP, vec2(0.0, 3.0 * CELL.y))
+        .fixed_size([60.0 * CELL.x, 0.0])
+        .show(ui.ctx(), |ui| {
+            theme::page(ui, Some("Any key"), |ui| {
+                ui.vertical_centered(|ui| {
+                    ui.label(theme::line(&account.heading, BRIGHT));
+                    ui.label(theme::line(account.origin.as_deref().unwrap_or(""), DIM));
+                });
+                ui.add_space(CELL.y);
+                theme::divider(ui);
+                ui.add_space(CELL.y);
+                ui.horizontal_top(|ui| {
+                    ui.add_space(2.0 * CELL.x);
+                    ui.vertical(|ui| {
+                        let gap = |ui: &mut egui::Ui| ui.add_space(CELL.y);
+                        if !account.told.is_empty() {
+                            ui.label(theme::line(&account.told, FG));
+                            gap(ui);
+                        }
+                        ui.label(theme::line(&account.life, FG));
+                        gap(ui);
+                        if !account.numbers.is_empty() {
+                            ui.label(theme::line(&account.numbers, DIM));
+                            gap(ui);
+                        }
+                        theme::hairline(ui);
+                        gap(ui);
+                        ui.label(theme::line(&account.camp, FG));
+                    });
+                });
+            });
+        });
 }
 
 /// A list to pick from: a click picks the row, as Enter does.

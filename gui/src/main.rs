@@ -68,7 +68,7 @@ fn main() -> ExitCode {
     let options = eframe::NativeOptions {
         viewport: eframe::egui::ViewportBuilder::default()
             .with_title("Those Who Came")
-            .with_inner_size([1280.0, 800.0]),
+            .with_inner_size([1360.0, 920.0]),
         ..Default::default()
     };
     let character = args.character;

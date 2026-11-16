@@ -135,7 +135,7 @@ fn hovering_the_map_moves_the_aim_cursor_and_a_click_shoots() {
     let before = now(harness.state());
     // The map fills the window left of the side column, above the log;
     // a point a few tiles right of its middle is on the map.
-    let map_middle = egui::pos2((1280.0 - SIDE_WIDTH) / 2.0, 300.0);
+    let map_middle = egui::pos2((1360.0 - SIDE_WIDTH) / 2.0, 300.0);
     harness.hover_at(map_middle + egui::vec2(3.0 * crate::map_view::TILE.x, 0.0));
     harness.run();
     assert!(mode(&harness).starts_with("Aim"));
@@ -177,7 +177,7 @@ fn time_played_adds_up_frames_and_caps_an_idle_gap() {
 
 /// ADR 0031's line: a full map view must stay under 8 ms a frame in a release
 /// build (`cargo test --release -p gui frame_time -- --ignored --nocapture`).
-/// The window is the harness's, 1280 × 800, a whole floor's pool in view; each
+/// The window is the harness's, 1360 × 920, a whole floor's pool in view; each
 /// frame the clock moves, so the light flickers and nothing is cached.
 #[test]
 #[ignore = "timing: run in release through the command above"]

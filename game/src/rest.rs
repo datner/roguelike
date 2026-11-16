@@ -174,9 +174,16 @@ pub fn rest_step(state: &mut GameState) -> bool {
         state.log.push(reason);
         return false;
     }
+    state.resting = true;
     take_turn(state, PlayerAction::Wait);
+    state.resting = false;
+    state.last_rest = Some(state.now.turn());
     !state.game_over
 }
+
+/// How many turns after a rest ends a death still says the player had only
+/// just woken.
+pub(crate) const JUST_WOKEN: u64 = 5;
 
 /// Health still to regain on this floor, for the status line; `None` for a
 /// creature that doesn't regenerate.
@@ -238,6 +245,35 @@ mod tests {
                 break;
             }
         }
+    }
+
+    #[test]
+    fn a_death_says_whether_it_came_in_a_rest_or_just_after_one() {
+        let die = |state: &mut GameState| {
+            let player = state.player;
+            state.run(Command::Die { entity: player });
+            crate::view::death(state).unwrap().clone()
+        };
+        let mut sleeping = hurt(10);
+        sleeping.resting = true;
+        let death = die(&mut sleeping);
+        assert!(death.resting && !death.just_woken);
+
+        let mut woken = hurt(10);
+        woken.last_rest = Some(woken.now.turn());
+        let death = die(&mut woken);
+        assert!(!death.resting && death.just_woken);
+
+        let mut long_ago = hurt(10);
+        long_ago.now = long_ago
+            .now
+            .after((JUST_WOKEN + 1) * crate::cost::TICKS_PER_TURN);
+        long_ago.last_rest = Some(0);
+        let death = die(&mut long_ago);
+        assert!(!death.resting && !death.just_woken);
+
+        let death = die(&mut hurt(10));
+        assert!(!death.resting && !death.just_woken, "never rested");
     }
 
     #[test]

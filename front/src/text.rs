@@ -11,6 +11,11 @@ pub enum Seg {
     Plain(String),
     /// Labels and asides: shown quieter than the values.
     Quiet(String),
+    /// A name that heads its box: brighter than the values.
+    Bright(String),
+    /// The game speaking, as against what is simply there: what a hostile is
+    /// about to do to you.
+    Marked(String),
     /// A thing's glyph in its own colour.
     Glyph(char, Rgb),
 }
@@ -29,7 +34,9 @@ fn quiet(text: impl Into<String>) -> Seg {
 pub fn flat(row: &[Seg]) -> String {
     row.iter()
         .map(|seg| match seg {
-            Seg::Plain(text) | Seg::Quiet(text) => text.clone(),
+            Seg::Plain(text) | Seg::Quiet(text) | Seg::Bright(text) | Seg::Marked(text) => {
+                text.clone()
+            }
             Seg::Glyph(glyph, _) => glyph.to_string(),
         })
         .collect()
@@ -85,11 +92,23 @@ pub fn item(item: &ItemView) -> Row {
     row
 }
 
-/// The place in a few words: "Camp", or "The caves, floor 2 of 9 (the
-/// embers)".
-pub fn place(state: &GameState) -> String {
+/// The status line while playing: the place, the phase, what is left of rest
+/// (on a floor), and the turn, each label quiet ("The Caves, floor 2 of 9
+/// Phase the embers, leaning fire  Rest 18  Turn 40"). Being outnumbered and
+/// sprinting are added while they hold.
+pub fn status(state: &GameState) -> Row {
+    let mut row = Row::new();
+    let item = |row: &mut Row, label: &str, value: String| {
+        if !row.is_empty() {
+            row.push(plain(STATUS_GAP));
+        }
+        if !label.is_empty() {
+            row.push(quiet(format!("{label} ")));
+        }
+        row.push(plain(value));
+    };
     match place_view(state) {
-        PlaceView::Camp { .. } => "Camp".to_string(),
+        PlaceView::Camp { .. } => item(&mut row, "", "Camp".to_string()),
         PlaceView::Floor {
             dungeon,
             floor,
@@ -98,32 +117,31 @@ pub fn place(state: &GameState) -> String {
             leans,
             ..
         } => {
-            let leans = leans.map_or_else(String::new, |element| format!(": {element}"));
-            format!(
-                "{}, floor {floor} of {of} ({phase}{leans})",
-                capitalize(&dungeon)
-            )
+            item(
+                &mut row,
+                "",
+                format!("{}, floor {floor} of {of}", capitalize(&dungeon)),
+            );
+            let leans = leans.map_or_else(String::new, |element| format!(", leaning {element}"));
+            item(&mut row, "Phase", format!("{phase}{leans}"));
+            if let Some(left) = game::rest::budget(state) {
+                item(&mut row, "Rest", left.to_string());
+            }
         }
     }
-}
-
-/// The rest budget left on this floor ("  Rest: 18"), for the status line;
-/// empty at camp, where resting is not counted.
-pub fn rest(state: &GameState) -> String {
-    match (place_view(state), game::rest::budget(state)) {
-        (PlaceView::Floor { .. }, Some(left)) => format!("  Rest: {left}"),
-        _ => String::new(),
-    }
-}
-
-/// "  Outnumbered: 2" when that many enemies beyond the first stand beside
-/// the player, for the status line; empty otherwise.
-pub fn outnumbered(state: &GameState) -> String {
     match game::outnumbered(state) {
-        0 => String::new(),
-        extra => format!("  Outnumbered: {extra}"),
+        0 => {}
+        extra => item(&mut row, "Outnumbered", extra.to_string()),
     }
+    if game::sprinting(state) {
+        item(&mut row, "", "Sprinting".to_string());
+    }
+    item(&mut row, "Turn", state.now.turn().to_string());
+    row
 }
+
+/// Between the status line's items.
+const STATUS_GAP: &str = "    ";
 
 /// The log's last `rows` rows, oldest first; with `why`, each line that says
 /// why it happened is followed by that, indented and quiet, and older lines
@@ -144,25 +162,126 @@ pub fn log(state: &GameState, rows: usize, why: bool) -> Vec<Row> {
     out
 }
 
-/// A death's chain as sentences, flat: "Killed by the goblin's blow (5).
-/// Outnumbered by 2. No rest left. The Caves, floor 3." The place comes
-/// from content, so its folk name keeps its capital.
-pub fn death_chain(death: &game::DeathView) -> String {
-    let mut parts = vec![format!("killed by {} ({})", death.killer, death.amount)];
-    if death.outnumbered > 0 {
-        parts.push(format!("outnumbered by {}", death.outnumbered));
+/// The death screen's text (docs/glossary.md, account): a dead character's
+/// life told from outside, so the name and the third person, never "you".
+/// Each field is a paragraph or a line; the frontend sets them in the box.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Account {
+    /// "Ana is dead."
+    pub heading: String,
+    /// "A wanderer."
+    pub origin: Option<String>,
+    /// The chain as a person would tell it. Names no mechanic.
+    pub told: String,
+    /// How far they got, and what they were good at.
+    pub life: String,
+    /// The exact numbers, the one place a mechanic is named: "Blow 5.
+    /// Outnumbered by 2. Rest 0."
+    pub numbers: String,
+    /// The line about the camp, under the hairline.
+    pub camp: String,
+}
+
+/// A count in words up to ten, digits after.
+fn count_word(count: u32) -> String {
+    const WORDS: [&str; 11] = [
+        "none", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+    ];
+    WORDS
+        .get(count as usize)
+        .map_or_else(|| count.to_string(), |word| (*word).to_string())
+}
+
+/// "an" before a vowel, else "a".
+fn with_article(noun: &str) -> String {
+    let an = noun.starts_with(['a', 'e', 'i', 'o', 'u', 'A', 'E', 'I', 'O', 'U']);
+    format!("{} {noun}", if an { "an" } else { "a" })
+}
+
+/// A floor as an ordinal word up to the ninth ("the third floor of the
+/// Caves"); past that the number ("floor 12 of the Caves").
+fn floor_words(dungeon: &str, floor: u32) -> String {
+    const ORDINALS: [&str; 9] = [
+        "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth",
+    ];
+    match floor
+        .checked_sub(1)
+        .and_then(|index| ORDINALS.get(index as usize))
+    {
+        Some(ordinal) => format!("the {ordinal} floor of {dungeon}"),
+        None => format!("floor {floor} of {dungeon}"),
     }
-    match death.rest_left {
-        Some(0) => parts.push("no rest left".to_string()),
-        Some(left) => parts.push(format!("{left} rest left")),
-        None => {}
+}
+
+/// The account of a dead character. `death` is how they died, `life` the
+/// record the lineage keeps. Rest is told by what happened: asleep, only just
+/// woken, or tired for a while (none left); with rest to spare and none of
+/// these, not at all.
+pub fn account(name: &str, death: Option<&game::DeathView>, life: &game::LifeView) -> Account {
+    let heading = format!("{name} is dead.");
+    let origin = life.origin.as_ref().map(|origin| {
+        let mut chars = origin.chars();
+        let lowered: String = chars
+            .next()
+            .map(|first| first.to_lowercase().chain(chars).collect())
+            .unwrap_or_default();
+        format!("{}.", capitalize(&with_article(&lowered)))
+    });
+    let mut told = String::new();
+    let mut numbers = Vec::new();
+    if let Some(death) = death {
+        let killer = match death.killer.strip_prefix("the ") {
+            Some(rest) if rest.contains("'s ") => capitalize(&with_article(rest)),
+            _ => capitalize(&death.killer),
+        };
+        told = format!("{killer} ended it.");
+        let rest = if death.resting {
+            Some(format!("{name} was asleep when it started"))
+        } else if death.just_woken {
+            Some(format!("{name} had only just woken"))
+        } else if death.rest_left == Some(0) {
+            Some(format!("{name} had been tired for a while"))
+        } else {
+            None
+        };
+        let crowd = (death.outnumbered > 0)
+            .then(|| format!("There were {} of them", count_word(death.outnumbered + 1)));
+        match (crowd, rest) {
+            (Some(crowd), Some(rest)) => told.push_str(&format!(" {crowd}, and {rest}.")),
+            (Some(only), None) | (None, Some(only)) => told.push_str(&format!(" {only}.")),
+            (None, None) => {}
+        }
+        let blow = match death.killer.rsplit_once(' ') {
+            Some((_, kind @ ("blow" | "shot" | "spell"))) => capitalize(kind),
+            _ => capitalize(death.killer.strip_prefix("the ").unwrap_or(&death.killer)),
+        };
+        numbers.push(format!("{blow} {}.", death.amount));
+        if death.outnumbered > 0 {
+            numbers.push(format!("Outnumbered by {}.", death.outnumbered));
+        }
+        if let Some(left) = death.rest_left {
+            numbers.push(format!("Rest {left}."));
+        }
     }
-    parts.push(death.place.clone());
-    parts
-        .iter()
-        .map(|part| format!("{}.", capitalize(part)))
-        .collect::<Vec<_>>()
-        .join(" ")
+    let far = match death.and_then(|death| death.floor.as_ref()) {
+        Some((dungeon, floor)) => format!("{name} got as far as {}", floor_words(dungeon, *floor)),
+        None => format!("{name} got no further than camp"),
+    };
+    let life_line = match life.best.first() {
+        Some((skill, _)) => format!(
+            "{far}, and was good at {}, for what that was worth.",
+            skill.to_lowercase()
+        ),
+        None => format!("{far}."),
+    };
+    Account {
+        heading,
+        origin,
+        told,
+        life: life_line,
+        numbers: numbers.join(" "),
+        camp: "The camp will be ruins by the time anyone else comes.".to_string(),
+    }
 }
 
 /// A life in one line, for the death panel and the Fallen list: "Ana, Pit
@@ -195,7 +314,7 @@ pub fn whereabouts(state: &GameState) -> Vec<Row> {
     let quiet = |text: &str| Seg::Quiet(text.to_string());
     match place_view(state) {
         PlaceView::Camp { next_phase } => vec![
-            vec![plain("Camp".into())],
+            vec![Seg::Bright("Camp".into())],
             vec![quiet("Next dive  "), plain(next_phase)],
             vec![quiet("W waits for another phase")],
         ],
@@ -219,10 +338,10 @@ pub fn whereabouts(state: &GameState) -> Vec<Row> {
                 (false, false) => "> deeper",
             };
             vec![
-                vec![plain(format!(
-                    "{}, floor {floor} of {of}",
-                    capitalize(&dungeon)
-                ))],
+                vec![
+                    Seg::Bright(capitalize(&dungeon)),
+                    plain(format!(", floor {floor} of {of}")),
+                ],
                 vec![quiet("Phase  "), plain(format!("{phase}{leans}"))],
                 vec![quiet("Way back  "), plain(back)],
                 vec![quiet(keys)],
@@ -237,7 +356,7 @@ pub fn character(state: &GameState) -> Vec<Row> {
     let mut rows: Vec<Row> = sheet
         .origin
         .iter()
-        .map(|origin| vec![plain(origin.clone())])
+        .map(|origin| vec![Seg::Bright(origin.clone())])
         .collect();
     rows.push(vec![
         quiet("HP "),
@@ -335,9 +454,6 @@ pub fn inspection(state: &GameState, at: (i32, i32)) -> Vec<Row> {
     }
 }
 
-/// Most hostiles the "In sight" box names; the rest are counted.
-const IN_SIGHT_ROWS: usize = 6;
-
 /// What a hostile will do next, as a status line reads it: plain, lower case.
 /// A technique takes the log's own verb (`Intent::verb`), else "Name: target".
 pub fn words(intent: &Intent) -> String {
@@ -363,27 +479,44 @@ pub fn words(intent: &Intent) -> String {
 }
 
 /// The "In sight" box: one row per hostile the player sees, nearest first, name
-/// then what it will do next; at most six, then "and n more". Empty when none
-/// is in view (the box is not drawn).
-pub fn in_sight(state: &GameState) -> Vec<Row> {
+/// then what it will do next, in at most `room` rows: when there are more
+/// hostiles than that, the last row is "and n more". What a hostile is doing
+/// to you is marked, the rest quiet. Empty when none is in view (the box is
+/// not drawn).
+pub fn in_sight(state: &GameState, room: usize) -> Vec<Row> {
     let sighted = intents(state);
+    // With one row of room the nearest hostile is worth more than a count.
+    let named = if sighted.len() > room {
+        room.saturating_sub(1).max(room.min(1))
+    } else {
+        sighted.len()
+    };
     let mut rows: Vec<Row> = sighted
         .iter()
-        .take(IN_SIGHT_ROWS)
+        .take(named)
         .map(|seen| {
             let name = seen.who.noun();
             let name = name.strip_prefix("the ").unwrap_or(name);
+            let doing = words(&seen.intent);
+            let against_you = matches!(
+                seen.intent.kind,
+                IntentKind::Strikes
+                    | IntentKind::Technique
+                    | IntentKind::Spell
+                    | IntentKind::WindingUp
+            );
             vec![
-                plain(capitalize(name)),
-                quiet(format!(" {}", words(&seen.intent))),
+                plain(name),
+                if against_you {
+                    Seg::Marked(format!("  {doing}"))
+                } else {
+                    quiet(format!("  {doing}"))
+                },
             ]
         })
         .collect();
-    if sighted.len() > IN_SIGHT_ROWS {
-        rows.push(vec![quiet(format!(
-            "and {} more",
-            sighted.len() - IN_SIGHT_ROWS
-        ))]);
+    if sighted.len() > named && named < room {
+        rows.push(vec![quiet(format!("and {} more", sighted.len() - named))]);
     }
     rows
 }
@@ -446,21 +579,26 @@ mod tests {
     #[test]
     fn a_hostile_in_view_has_its_row_and_none_means_no_box() {
         let mut state = state();
-        assert!(in_sight(&state).is_empty());
+        assert!(in_sight(&state, 6).is_empty());
         assert!(crowd(&mut state, "Goblin", 1) == 1);
-        let rows = in_sight(&state);
+        let rows = in_sight(&state, 6);
         assert_eq!(rows.len(), 1);
         let row = flat(&rows[0]);
-        assert!(row.starts_with("Goblin "), "{row}");
+        assert!(row.starts_with("goblin "), "{row}");
     }
 
     #[test]
-    fn seven_in_view_give_six_rows_and_one_more() {
+    fn more_in_view_than_there_is_room_for_end_in_and_n_more() {
         let mut state = state();
         assert_eq!(crowd(&mut state, "Goblin", 7), 7);
-        let rows = in_sight(&state);
-        assert_eq!(rows.len(), 7);
-        assert_eq!(flat(&rows[6]), "and 1 more");
+        let rows = in_sight(&state, 6);
+        assert_eq!(rows.len(), 6, "never more rows than the room");
+        assert_eq!(flat(&rows[5]), "and 2 more");
+        assert_eq!(in_sight(&state, 7).len(), 7, "all fit");
+        let one = in_sight(&state, 1);
+        assert_eq!(one.len(), 1, "one row of room names the nearest");
+        assert!(flat(&one[0]).starts_with("goblin "));
+        assert!(in_sight(&state, 0).is_empty());
     }
 
     #[test]
@@ -548,48 +686,97 @@ mod tests {
         );
     }
 
+    fn dead(name: &str, death: &game::DeathView) -> Account {
+        let life = game::LifeView {
+            name: name.into(),
+            origin: Some("Wanderer".into()),
+            ending: "killed".into(),
+            place: "the Caves, floor 3".into(),
+            turn: 9,
+            best: vec![("Bow".into(), 4)],
+        };
+        account(name, Some(death), &life)
+    }
+
     #[test]
-    fn a_death_chain_reads_in_order_and_leaves_out_what_did_not_matter() {
+    fn an_account_tells_the_chain_in_the_third_person_and_names_no_mechanic() {
         let death = game::DeathView {
             killer: "the goblin's blow".into(),
             amount: 5,
             outnumbered: 2,
-            rest_left: Some(3),
-            place: "The Caves, floor 3".into(),
-        };
-        assert_eq!(
-            death_chain(&death),
-            "Killed by the goblin's blow (5). Outnumbered by 2. 3 rest left. The Caves, floor 3."
-        );
-        let spent = game::DeathView {
             rest_left: Some(0),
-            ..death.clone()
+            place: "The Caves, floor 3".into(),
+            floor: Some(("the Caves".into(), 3)),
+            resting: false,
+            just_woken: false,
         };
+        let tired = dead("Ana", &death);
+        assert_eq!(tired.heading, "Ana is dead.");
+        assert_eq!(tired.origin.as_deref(), Some("A wanderer."));
         assert_eq!(
-            death_chain(&spent),
-            "Killed by the goblin's blow (5). Outnumbered by 2. No rest left. The Caves, floor 3."
+            tired.told,
+            "A goblin's blow ended it. There were three of them, and Ana had been tired for a while."
         );
-        let alone = game::DeathView {
-            outnumbered: 0,
-            rest_left: None,
-            ..death
-        };
         assert_eq!(
-            death_chain(&alone),
-            "Killed by the goblin's blow (5). The Caves, floor 3."
+            tired.life,
+            "Ana got as far as the third floor of the Caves, and was good at bow, for what that was worth."
         );
+        assert_eq!(tired.numbers, "Blow 5. Outnumbered by 2. Rest 0.");
+
+        let asleep = dead(
+            "Ana",
+            &game::DeathView {
+                resting: true,
+                rest_left: Some(9),
+                ..death.clone()
+            },
+        );
+        assert!(asleep.told.ends_with("and Ana was asleep when it started."));
+        assert_eq!(asleep.numbers, "Blow 5. Outnumbered by 2. Rest 9.");
+
+        let woken = dead(
+            "Ana",
+            &game::DeathView {
+                just_woken: true,
+                ..death.clone()
+            },
+        );
+        assert!(woken.told.ends_with("and Ana had only just woken."));
+
+        let spare = dead(
+            "Ana",
+            &game::DeathView {
+                outnumbered: 0,
+                rest_left: Some(9),
+                ..death
+            },
+        );
+        assert_eq!(spare.told, "A goblin's blow ended it.");
+        assert_eq!(spare.numbers, "Blow 5. Rest 9.");
+        for text in [&tired.told, &asleep.told, &woken.told, &spare.told] {
+            assert!(!text.contains("you") && !text.contains("rest"), "{text}");
+        }
+    }
+
+    #[test]
+    fn floors_are_ordinal_words_up_to_the_ninth() {
+        assert_eq!(floor_words("the Caves", 9), "the ninth floor of the Caves");
+        assert_eq!(floor_words("the Caves", 12), "floor 12 of the Caves");
     }
 
     #[test]
     fn the_place_is_named_by_its_content() {
         let camp = state();
-        assert_eq!(place(&camp), "Camp");
+        assert_eq!(flat(&status(&camp)), "Camp    Turn 0");
         assert_eq!(flat(&whereabouts(&camp)[1]), "Next dive  the stillness");
 
         let data = crate::tests::data();
         let blueprints = game::Blueprints::load(&data).unwrap().with_camp(None);
         let floor = GameState::new(3, blueprints).unwrap();
-        assert_eq!(place(&floor), "The castle, floor 1 of 12 (the stillness)");
+        assert_eq!(
+            flat(&status(&floor)),
+            "The castle, floor 1 of 12    Phase the stillness    Rest 27    Turn 0"
+        );
         let rows: Vec<String> = whereabouts(&floor).iter().map(|row| flat(row)).collect();
         assert_eq!(rows[2], "Way back  floor 3");
         assert_eq!(rows[3], "> deeper", "no way back between landings");

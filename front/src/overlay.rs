@@ -775,7 +775,10 @@ mod tests {
                     line.row
                         .iter()
                         .map(|seg| match seg {
-                            Seg::Plain(text) | Seg::Quiet(text) => text.trim().to_string(),
+                            Seg::Plain(text)
+                            | Seg::Quiet(text)
+                            | Seg::Bright(text)
+                            | Seg::Marked(text) => text.trim().to_string(),
                             Seg::Glyph(..) => String::new(),
                         })
                         .collect::<Vec<_>>()

@@ -175,9 +175,13 @@ This is a Cargo workspace with four crates:
   character, loaded from the menu and written (atomically) on quit. No
   drawing and no key bindings.
 - `gui/` — the windowed frontend (eframe/egui, ADR 0020), on the same
-  `front` crate with the same keys: the title menu, then the map with a
-  side column (character sheet, what each hostile in view will do next,
-  equipment) and a strip for the log and status. Run it with `cargo run -p gui -- --seed 42`. It looks like the
+  `front` crate with the same keys: the title menu (the title as lettering
+  in a ruled box, a small pool of light below it), then the map with a
+  side column (where you are, the character sheet, equipment, what each
+  hostile in view will do next), a log box and a status line, every box
+  ruled in double-line box characters with its title set into the rule; a
+  death is a page of its own, the account of the life in the third person.
+  The window opens 136 × 46 cells. Run it with `cargo run -p gui -- --seed 42`. It looks like the
   terminal, in one bundled font (DejaVu Sans Mono, licence in
   `gui/assets`), and animates hits, misses, deaths and flights
   (`game::fx`). Its build plan was `docs/plans/gui.md`. (A terminal

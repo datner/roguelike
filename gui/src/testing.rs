@@ -28,7 +28,7 @@ fn clock() -> Instant {
 }
 
 /// The test window's size: `main`'s default window.
-pub const WINDOW: egui::Vec2 = egui::vec2(1280.0, 800.0);
+pub const WINDOW: egui::Vec2 = egui::vec2(1360.0, 920.0);
 
 /// A fresh saves directory per test, under the system temp dir.
 pub fn setup(name: &str) -> Setup {
