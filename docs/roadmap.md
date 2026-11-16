@@ -160,8 +160,9 @@ everything after it is widening something known to be good, and so there is a th
    bump, and openings made and spent, over the weapons and techniques that exist.
 3. `intents` — built: every hostile in view states its next action, in a side-panel box, the Look
    box and a map tint.
-4. `look` — the art direction as a document with mock shots: one season's palette, the light,
-   the page. Then the palette, the light and the page built on eframe (ADR 0031).
+4. `look` — built: the art direction as a document with mock shots (`docs/look.md`), then the
+   Stillness's palette (Ash), the flickering light and the page, title and death screen built
+   on eframe (ADR 0031) and shown beside their mocks.
 5. `motion` — slides, leans, recoil, the held frame, deaths, the living ground, one weather.
 6. `sound` — ambience for the floor and a sound per kind of event; sound reports what is out
    of sight. Needs an audio crate (`kira` or `rodio`; justify it in the plan).
@@ -541,9 +542,9 @@ The owner's calls. Each has a recommendation, taken as the plan until changed.
 
 ## Next
 
-The next jobs (`setting`, `turn-feel` and `intents` are built).
+The next jobs (`setting`, `turn-feel`, `intents` and `look` are built).
 
-1. `look`, as a document with mock shots, before any drawing code.
+1. `motion`: slides, leans, recoil, the held frame, deaths, the living ground, one weather.
 
 CI (Automation, step 1) is agent work that runs beside these and waits on none of them.
 

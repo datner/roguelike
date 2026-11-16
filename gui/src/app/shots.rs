@@ -12,7 +12,7 @@ use crate::testing::{WINDOW, harness, press_key, set_clock, setup, type_text, wi
 use super::*;
 
 /// Every shot, in the order they render.
-const SHOTS: [&str; 24] = [
+const SHOTS: [&str; 25] = [
     "menu",
     "origins",
     "play",
@@ -37,12 +37,15 @@ const SHOTS: [&str; 24] = [
     "ruins",
     "sleepers",
     "intents",
+    "chasm",
 ];
 
 /// The `fx` sheet: this many frames, this far apart, from when the effects
 /// start.
 const FRAMES: u32 = 9;
 const FRAME: Duration = Duration::from_millis(100);
+/// How far `killed_scene` moves the clock a step, past auto-explore's delay.
+const AUTO_STEP: Duration = Duration::from_millis(30);
 /// Each frame: the map around the player, in pixels.
 const AROUND: (f32, f32) = (300.0, 160.0);
 
@@ -113,6 +116,9 @@ fn legacy_scene(name: &str) -> Option<Harness<'static, App>> {
     state.now = game::Tick(81_200);
     std::fs::create_dir_all(&setup.saves_dir).unwrap();
     if name == "death" {
+        if let Some(harness) = killed_scene() {
+            return Some(harness);
+        }
         state.game_over = true;
         let save = front::saves::path(&setup.saves_dir, "hero").unwrap();
         std::fs::write(save, game::save::to_ron(&state).unwrap()).unwrap();
@@ -130,6 +136,57 @@ fn legacy_scene(name: &str) -> Option<Harness<'static, App>> {
     }
     press_key(&mut harness, egui::Key::Enter);
     Some(harness)
+}
+
+/// The death screen of a life really lost: down to the first floor and
+/// waiting there until something kills the hero, so the account has a killer
+/// and a place. `None` if the fixture hero outlives the wait. The game has no
+/// way to hand a session a death, so this is the only honest one.
+fn killed_scene() -> Option<Harness<'static, App>> {
+    explore_until("shot-death-run", |app| {
+        app.game()
+            .is_some_and(|game| game.session.death_panel().is_some())
+    })
+}
+
+/// A chasm's `░` rim in view, seen once (look, slice 3): down to the first
+/// floor and exploring until the rim is on screen.
+fn chasm_scene() -> Option<Harness<'static, App>> {
+    explore_until("shot-chasm", |app| {
+        let Some(game) = app.game() else { return false };
+        let (grid, _) = game::render_layers(
+            game.session.state(),
+            RIM_VIEW.0,
+            RIM_VIEW.1,
+            game::Flicker::at(0.0),
+        );
+        (0..RIM_VIEW.1)
+            .any(|y| (0..RIM_VIEW.0).any(|x| grid.get(x, y).is_some_and(|c| c.glyph == '░')))
+    })
+}
+
+/// The cells `chasm_scene` looks for the rim in: the map view's size.
+const RIM_VIEW: (i32, i32) = (100, 40);
+
+/// Down to the first floor, then auto-explore (and wait, where it stops)
+/// until `done`; `None` if that never happens. The clock moves on so
+/// auto-explore's steps fall due.
+fn explore_until(name: &str, done: impl Fn(&App) -> bool) -> Option<Harness<'static, App>> {
+    let mut harness = window(name);
+    type_text(&mut harness, &format!("kkk{}jjj>", "l".repeat(14)));
+    let start = harness.state().started;
+    for k in 0..3000_u32 {
+        if done(harness.state()) {
+            return Some(harness);
+        }
+        set_clock(Some(start + AUTO_STEP * (k + 1)));
+        if harness.state().game()?.session.auto().is_none() {
+            type_text(&mut harness, if k % 2 == 0 { "x" } else { "." });
+        } else {
+            harness.step();
+        }
+    }
+    None
 }
 
 /// The crafting shots (docs/plans/crafting.md): a hero with materials in the
@@ -214,6 +271,9 @@ fn scene(name: &str) -> Harness<'static, App> {
     }
     if let Some(harness) = craft_scene(name) {
         return harness;
+    }
+    if name == "chasm" {
+        return chasm_scene().expect("a chasm's rim comes into view");
     }
     if let Some(harness) = sleeper_scene(name) {
         return harness;
@@ -307,10 +367,13 @@ fn light_sheet() -> RgbaImage {
 /// The effects around the player every `FRAME`, left to right with a thin
 /// gap: one image shows how they move, rise and fade.
 fn fx_sheet() -> RgbaImage {
-    let mut harness = window("shot-fx");
-    let at = player_tile(&mut harness);
     let start = Instant::now();
     set_clock(Some(start));
+    let mut harness = window("shot-fx");
+    // The light flickers from `started` on the frame clock: leave it at real
+    // construction time and every run draws another flicker frame.
+    harness.state_mut().started = start;
+    let at = player_tile(&mut harness);
     harness.state_mut().effects.add(effects_around(at), start);
     let (x, y, w, h) = region("map").unwrap();
     let (cw, ch) = AROUND;

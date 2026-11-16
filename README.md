@@ -176,7 +176,9 @@ This is a Cargo workspace with four crates:
   drawing and no key bindings.
 - `gui/` — the windowed frontend (eframe/egui, ADR 0020), on the same
   `front` crate with the same keys: the title menu (the title as lettering
-  in a ruled box, a small pool of light below it), then the map with a
+  in a ruled box, a small pool of light below it), then the map (in the
+  Stillness, ash greys graded over the world's colours, the held light a
+  flickering pool in the black, a chasm's edge a `░` rim) with a
   side column (where you are, the character sheet, equipment, what each
   hostile in view will do next), a log box and a status line, every box
   ruled in double-line box characters with its title set into the rule; a

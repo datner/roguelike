@@ -724,8 +724,11 @@ The direction; [[bible]] says what it must mean.
 - **The phase is the palette.** Each phase recolours the whole world, so a shot names its phase
   without a caption. The Stillness is nearly without colour. **Now:** a phase carries a palette
   (`data/phases.ron`, ADR 0032), a grade `game` lays on every world cell; only the Stillness (Ash)
-  has one, the other phases keep today's colours.
-- **Light is the actor.** Torches flicker, fire throws moving light, darkness is black.
+  has one, the other phases keep today's colours. The page, the title and the death screen are
+  built to the ruled mock shots (`docs/look.md`).
+- **Light is the actor.** Torches flicker, fire throws moving light, darkness is black. **Now:**
+  the held light is a soft pool in the dark that flickers in reach, strength and warmth on the
+  window's clock; a chasm's edge catches it as a `░` rim. Fire's moving light is not built.
 - **Nothing teleports.** Creatures slide; an attack leans in and the struck recoils; a heavy blow
   holds a frame. Length follows importance: a fifth of a second for a weak hit, up to a second and
   a half for the rare big one, and input never waits more than a second.

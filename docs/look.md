@@ -187,6 +187,42 @@ part says nothing of it.
   panels draw their frames with strokes today.
 - **Page words** are illustrative: the log lines, names and numbers are made up for the shot.
 
+## The built game, beside its mocks
+
+The shots the game makes (`scripts/shots.sh`, references in `gui/tests/snapshots/`, drawn from the
+frozen `fixtures/data/` so the hero is called "hero") against the mocks above. The window is
+136 × 46 cells, 1360 × 920 px.
+
+| Built | Mock |
+| --- | --- |
+| ![floor](../gui/tests/snapshots/floor.png) | ![the page](look/page.png) |
+| ![intents](../gui/tests/snapshots/intents.png) | ![Ash in a fight](look/ash-fight.png) |
+| ![menu](../gui/tests/snapshots/menu.png) | ![the title](look/title.png) |
+| ![death](../gui/tests/snapshots/death.png) | ![the death screen](look/death.png) |
+
+`light` is the flicker strip (`gui/tests/snapshots/light.png`) and `chasm` a floor with a chasm's
+`░` rim in view (`gui/tests/snapshots/chasm.png`, the rim at the foot of the pool).
+
+**Departures from the mocks and the rules, as built (slice 5):**
+
+- The mocks' room is a hand-made one; the floor is a generated cave, so the pool shows less
+  floor and more wall, and `play` is the camp's tents.
+- **Walls in view draw at full white**, brighter than the mock's (open for the visual pass).
+- **The pale end of the flicker reads khaki**, not the mock's pale amber.
+- **The chasm rim may be heavy**: seen once, it is a small dotted block (open).
+- **920 px of window height is tight** on a 13-inch laptop (open).
+- The real character box is taller than the mock's, so the window is 136 × 46 cells, not the mock's.
+- The torch's `/` in the Equipment box is white, not the mock's amber (rule 5; open).
+- The log is all bright, where the mock dims its older lines (open).
+- The log opens on debug lines the mock had no room for ("Seed: 3", "--seed ignored ...") and the
+  character is "hero" (the fixture's name; rule 10 forbids the word in play, a new game asks a name).
+- The "In sight" box is plain text, as in the mock (the page text above says its `strikes you`
+  is ochre; neither shows it, open).
+- The title's pool of light has its colour hard-coded to the Stillness's, not read from the phase.
+- The death screen shows the account whole: a killer, the numbers line, then the camp line.
+  `death`'s run is a real death (auto-explore and waiting on the first floor until a goblin
+  kills the hero), so it is exact for this fixture only.
+
 ## Rulings
 
 The owner, 2026-11-16, on the first mock shots (full text: plan `look`, Decisions).

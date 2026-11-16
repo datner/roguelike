@@ -2,8 +2,8 @@
 title: look
 type: note
 permalink: roguelike/plans/look
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 
 # Plan: look — an art direction for the Caves in the Stillness, built on eframe
@@ -212,7 +212,7 @@ ruled flicker strip, the frame time is stated and under 8 ms, the shots are upda
 Done when: the three screens match their ruled mock shots, no text leaves its box in any shot,
 `scripts/check.sh` is green, the slice is marked done and committed.
 
-### 5. Proof — open
+### 5. Proof — done
 
 - Read the whole `floor` and `intents` shots once and compare with `docs/look.md`; list what
   departs from it under `Open:`.

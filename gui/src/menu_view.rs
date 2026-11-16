@@ -140,7 +140,7 @@ fn pool(painter: &Painter, visitor: Pos2, seconds: f32) {
                     glyph,
                     fg,
                     bg: Rgb(0, 0, 0),
-                    sprite: None
+                    sprite: None,
                 },
             );
             light.set(

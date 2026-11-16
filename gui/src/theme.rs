@@ -161,9 +161,12 @@ pub fn page<R>(ui: &mut Ui, hint: Option<&str>, contents: impl FnOnce(&mut Ui) -
     framed(ui, None, hint, contents)
 }
 
+/// What `framed` sets into its top rule.
+type Title<'a> = Box<dyn FnOnce(&mut Ui) + 'a>;
+
 fn framed<R>(
     ui: &mut Ui,
-    title: Option<Box<dyn FnOnce(&mut Ui) + '_>>,
+    title: Option<Title<'_>>,
     hint: Option<&str>,
     contents: impl FnOnce(&mut Ui) -> R,
 ) -> R {
