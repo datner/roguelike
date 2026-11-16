@@ -22,6 +22,14 @@ CLAUDE.md applies in full; these are the parts that matter most here.
 4. Use the terms in `docs/glossary.md` in code, commits and the report.
 5. When the slice's `Done when:` holds and `scripts/check.sh` passes, mark the
    slice done in its plan file, then commit (conventional, scoped by crate).
-6. Report in the agent report format (global CLAUDE.md, Writing for agents):
+6. The slice's heading names its tier (`docs/plans/README.md`, Tiers) and the
+   tier has a budget of tool calls: mechanical 40, development 80, design
+   120. Count as you go. At the budget, or when `scripts/check.sh` has failed
+   twice, stop: commit nothing, leave your work in the tree, and report
+   `Status: blocked: tier` with what is done, what is not, and what made it
+   hard. Why: a slice too big for its tier costs less finished by the next
+   model than ground through by this one. Do not rush or skip checks to stay
+   inside the budget.
+7. Report in the agent report format (global CLAUDE.md, Writing for agents):
    `Status`, `Changed` with the commit hash, `Failed`, `Open`. Anything you
    were unsure of goes under `Open` so the reviewer looks at it.

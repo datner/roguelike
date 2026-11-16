@@ -10,7 +10,7 @@ Nothing.
 
 ### 1. First — done
 
-### 2. Second — open
+### 2. Second — open (development)
 
 - Do something.
 

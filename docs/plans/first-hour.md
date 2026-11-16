@@ -67,7 +67,7 @@ enter either dungeon before knowing what a phase is, and the first dive holds no
 
 Each slice ends with `scripts/check.sh` green and a commit, and is marked done here first.
 
-### 1. The help screen — open
+### 1. The help screen — open (development)
 
 - If the gui's key bindings are match arms, turn them into one table first: mode, key, action,
   a few words on what it does. Keep behaviour identical; the existing key tests must pass
@@ -84,7 +84,7 @@ Each slice ends with `scripts/check.sh` green and a commit, and is marked done h
 Done when: `?` opens help listing every bound key by mode, the test above passes, the shot is
 committed, `scripts/check.sh` is green, the slice is marked done and committed.
 
-### 2. Keys in the status line — open
+### 2. Keys in the status line — open (development)
 
 - Add `Session::prompts() -> Vec<Prompt>`, at most four, most useful first. A `Prompt` is an
   action and a short verb ("descend", "pick up", "look", "help"), chosen from the mode and from
@@ -101,7 +101,7 @@ committed, `scripts/check.sh` is green, the slice is marked done and committed.
 Done when: the tests above pass, the shots are updated, `scripts/check.sh` is green, the slice is
 marked done and committed.
 
-### 3. Hints — open
+### 3. Hints — open (development)
 
 - Add `game/src/hint.rs`: `Trigger` (a closed enum), `Hint { key, trigger, text }` read from
   `data/hints.ron` and checked at load (unique keys, known triggers), and
@@ -127,7 +127,7 @@ Done when: each trigger in the first list has a hint in `data/hints.ron` and a t
 fires from play, the tests above pass, `scripts/check.sh` is green, the slice is marked done and
 committed.
 
-### 4. The first dive is fixed — open
+### 4. The first dive is fixed — open (development)
 
 - Add optional `first_dive: (phase: "<key>", dungeon: "<Key>")` to `data/camp.ron`, checked at
   load against the phases and the camp's entrances. Set it to the Stillness and the Caves.
@@ -149,7 +149,7 @@ committed.
 Done when: the tests above pass, `bench/report.*` is unchanged, `scripts/check.sh` is green, the
 slice is marked done and committed.
 
-### 5. The one-armed man — open
+### 5. The one-armed man — open (design)
 
 - Add `first_arrival: [..]` to `data/camp.ron`: three or four lines, logged in place of
   `arrival` when the lineage has no records. `arrival` is unchanged for every later character.
@@ -167,7 +167,7 @@ slice is marked done and committed.
 Done when: the tests above pass, the glossary has both entries, `scripts/check.sh` is green, the
 slice is marked done and committed.
 
-### 6. What he left below — open
+### 6. What he left below — open (development)
 
 - If the `vaults` plan is not done, stop and report `blocked: vaults`.
 - Add two vaults in `vaults`' format, flagged to be placed only on the fixed first dive
@@ -189,7 +189,7 @@ slice is marked done and committed.
 Done when: the tests above pass, `cargo balance` is run and `bench/report.*` committed,
 `scripts/check.sh` is green, the slice is marked done and committed.
 
-### 7. Proof — open
+### 7. Proof — open (development)
 
 - Add a `front::Session` test that plays a scripted first life on the fixtures: the first
   arrival lines, a refused entrance, the dive, each hint met at most once, home, both ways open.

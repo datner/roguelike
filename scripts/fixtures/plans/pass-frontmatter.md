@@ -14,6 +14,6 @@ Nothing.
 
 ## Slices
 
-### 1. First — open
+### 1. First — open (development)
 
 Done when: nothing is left.

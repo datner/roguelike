@@ -15,6 +15,8 @@ cd "$(dirname "$0")/.."
 dir=docs/plans
 done_re=' — done( \(.*\))?$'
 slice_re='^### [0-9][0-9a-z +]*\. .* — (done|open)( \(.*\))?$'
+# An open slice names the model tier that builds it (docs/plans/README.md, Tiers).
+tier_re=' — open \((mechanical|development|design)\)$'
 
 plans() {
   local plan
@@ -121,6 +123,8 @@ lacks() {
         n=$((n + 1))
         [[ $line =~ $slice_re ]] || echo "$plan: '$line' is not '### <n>. <title> — done|open'"
         [[ $line =~ $done_re ]] || undone=$line
+        [[ $line =~ $done_re || $line =~ $tier_re ]] ||
+          echo "$plan: '$line' names no tier: '— open (mechanical|development|design)'"
       else
         echo "$plan: '$line' sits outside '## Slices'; only slices are '###'"
       fi

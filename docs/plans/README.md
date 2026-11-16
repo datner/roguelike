@@ -63,6 +63,34 @@ Done when: the tests above pass, `scripts/check.sh` is green, the slice is marke
 - `Done when:` ends every open slice: what must be true, checkable without asking. `scripts/plans.sh
   --lint` rejects an open slice without one; done slices are history and keep their old form.
 - Design reasons belong in `## Decisions`, not in the slice; the slice points there.
+- An open slice's heading ends with its tier: `— open (mechanical)`, `(development)` or
+  `(design)`. `scripts/plans.sh --lint` rejects an open slice without one.
+
+### Tiers
+
+A tier is the cheapest model that can build the slice without thrashing. The plan's author
+judges it when the slice is written; the main session sends the slice to that model.
+
+| Tier | Model | A slice is this when | Stops and reports at |
+| --- | --- | --- | --- |
+| `mechanical` | Haiku | every step names its files and the change, and nothing is left to judge: a rename, rows of data, regenerated references, docs brought up to date | 40 tool calls |
+| `development` | Sonnet | code and tests inside one crate or along a seam that exists, with every choice made in `## Decisions` | 80 tool calls |
+| `design` | Opus | it makes a seam or crosses crates, turns on feel or wording, or the code may not be as the plan assumes | 120 tool calls |
+
+- Write slices so that most are `development`. Pull a run of mechanical steps out into a slice
+  of its own when it is more than a few steps; split a `design` slice that would not fit its
+  budget before it is ever sent.
+- A slice trips upward, one tier at a time. The agent stops at its tier's budget, or when
+  `check.sh` has failed twice, or when it meets a choice the plan does not make; it leaves its
+  work uncommitted in the tree and reports `blocked: tier` with what is done and what is not.
+  The main session then judges the slice for the next tier (it is not sent up blindly: a
+  question the plan left open is answered in the plan first) and sends it there with the
+  report, so the next agent continues and does not start again.
+- A slice that trips out of `design` is too big: split it in the plan into smaller slices,
+  each with its tier, and send those. The main session does not build it itself.
+- When a slice trips, change its tier in the heading, so the plan records what it took. Why
+  tiers at all: a cheaper model that takes 350k tokens and 120 tool calls has cost more than
+  the dearer one that would have done it in a third of that.
 
 `## Relations` is what `bm_context` walks (both ways), one `- <relation> [[title]]` a line:
 `part_of [[Plans]]`; `builds_on` each doc, plan and ADR in `Read first:`; `relates_to` each other plan

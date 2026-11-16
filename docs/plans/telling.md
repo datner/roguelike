@@ -193,7 +193,7 @@ the same facts and voice with a different structure and emphasis:
 
 ## Slices
 
-### 1. Facts and the ledger — open
+### 1. Facts and the ledger — open (design)
 
 - Add `game/src/telling/` with `Fact`, `Facts` (a list with weights) and the `Ledger` part
   (Decisions, The ledger); record an exchange where the log's why-line is built; clear it by
@@ -212,7 +212,7 @@ the same facts and voice with a different structure and emphasis:
 Done when: the tests pass, a save round-trips the ledger, `scripts/check.sh` is green, the
 slice is marked done and committed.
 
-### 2. Angles, fragments and the realiser — open
+### 2. Angles, fragments and the realiser — open (design)
 
 - Add `data/telling/angles.ron`, `data/telling/fragments/<fact>.ron`, `connectives.ron` and
   their loader with the load-time checks (every (fact, role) an angle asks for has three
@@ -240,7 +240,7 @@ Done when: `scripts/tell.sh` prints both of the owner's examples among its sampl
 tired archer's facts, the tests pass, `scripts/check.sh` is green, the slice is marked done
 and committed. Then the main session stops for the owner to read `docs/telling/samples.md`.
 
-### 3. The account — open
+### 3. The account — open (development)
 
 - Replace `front::text`'s fixed account with `telling::tell` for the narrator; keep the dim
   numbers line, the hairline and the camp line as they are.
@@ -255,7 +255,7 @@ and committed. Then the main session stops for the owner to read `docs/telling/s
 Done when: the `death` shot shows a told account over the numbers line, the tests pass,
 `scripts/check.sh` is green, the slice is marked done and committed.
 
-### 4. Ornaments — open
+### 4. Ornaments — open (development)
 
 - Add the `ornament` tag, the one-a-telling rule, the 1 in 5 chance and the bar of 12, with
   the bar's list in the lineage file (Decisions, Ornaments are budgeted).
@@ -267,7 +267,7 @@ Done when: the `death` shot shows a told account over the numbers line, the test
 Done when: the tests pass, the samples show ornaments on about one telling in five,
 `scripts/check.sh` is green, the slice is marked done and committed.
 
-### 5. Speakers and the epitaph — open
+### 5. Speakers and the epitaph — open (design)
 
 - Add `Speaker` (`know`, `temper`, `tics`, `state`) and `data/telling/tempers.ron` (Decisions,
   A speaker); the narrator becomes the speaker with every fact, steady, no tics.
@@ -287,7 +287,7 @@ Done when: the tests pass, the samples show ornaments on about one telling in fi
 Done when: looking at a ruin at camp shows an epitaph that differs by temper and seed, the
 tests pass, `scripts/check.sh` is green, the slice is marked done and committed.
 
-### 6. Disfluency — open
+### 6. Disfluency — open (development)
 
 - Add the three kinds, the state gate and the 1 in 3 chance (Decisions, Disfluency); the
   narrator and written text never get one.
@@ -299,7 +299,7 @@ tests pass, `scripts/check.sh` is green, the slice is marked done and committed.
 Done when: the samples show spoken tellings with at most one disfluency each and none for the
 narrator, the tests pass, `scripts/check.sh` is green, the slice is marked done and committed.
 
-### 7. Proof — open
+### 7. Proof — open (mechanical)
 
 - Run `scripts/tell.sh` over 50 floor-bot deaths per origin; list under `Open:` any angle that
   never fired and any fact that fired in over half the deaths (its row is too loose).

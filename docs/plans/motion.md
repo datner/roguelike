@@ -115,7 +115,7 @@ game do not change by one number.
 Done when: every shot still passes `scripts/shots.sh --check` unchanged, the tests pass,
 `scripts/check.sh` is green, the slice is marked done and committed.
 
-### 2. Slides — open
+### 2. Slides — open (design)
 
 - Ease creature glyphs and the camera origin over a step (Decisions, Lengths; The view
   slides); shoves and leaps by their own row; auto runs by the auto step's delay.
@@ -129,7 +129,7 @@ Done when: the `slide` strip shows the visitor and a goblin between tiles, the t
 `scripts/shots.sh --check` and `scripts/check.sh` are green, the slice is marked done and
 committed.
 
-### 3. Blows — open
+### 3. Blows — open (design)
 
 - Draw the lean, the recoil and the held frame by weight from `Fx::Strike` (Decisions,
   Lengths); order a turn's blows and apply the 600 ms rule and the held-key rule.
@@ -143,7 +143,7 @@ committed.
 Done when: the `blow` strip reads as a hit without the numbers, the tests pass, both checks
 are green, the slice is marked done and committed.
 
-### 4. Deaths — open
+### 4. Deaths — open (development)
 
 - Replace the red flash with the sinking death (Decisions, A death is seen); the player's
   death closes the light over 1.5 s before the account shows.
@@ -154,7 +154,7 @@ are green, the slice is marked done and committed.
 Done when: the `dying` strip shows no bright red, the tests pass, both checks are green, the
 slice is marked done and committed.
 
-### 5. The living ground — open
+### 5. The living ground — open (development)
 
 - Draw water's swap and breath from the tile and the clock (Decisions, The living ground).
 - Draw grass leaning from `Fx::Move`.
@@ -165,7 +165,7 @@ slice is marked done and committed.
 Done when: the `ground` strip shows a pool that is not uniform, the tests pass, both checks
 are green, the slice is marked done and committed.
 
-### 6. Dust — open
+### 6. Dust — open (development)
 
 - Add `weather` to the phase data and its loader, `Dust` for the Stillness (hand-edit
   `fixtures/data/phases.ron`; do not run `scripts/fixtures.sh`).
@@ -178,7 +178,7 @@ are green, the slice is marked done and committed.
 Done when: the `dust` strip shows motes only inside the pool, the tests pass, both checks are
 green, the slice is marked done and committed.
 
-### 7. Proof and the capture — open
+### 7. Proof and the capture — open (development)
 
 - Add the motion toggle (F3, `--still`) with its binding in `gui/src/input.rs` and README
   Controls.

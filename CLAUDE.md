@@ -77,8 +77,13 @@ below; save a correction or confirmed approach there (auto-memory is off).
 The global session rules apply; here the plans in `docs/plans/` carry state.
 
 - A job is a design discussion that ends in a plan, or one slice of one.
-- Slices go to the `Slice` agent, not `Execute`. If it fails `check.sh` twice
-  on a slice, do that slice yourself.
+- Slices go to the `Slice` agent, not `Execute`, on the model of the slice's
+  tier (`docs/plans/README.md`, Tiers): pass `model: "haiku"` for
+  `mechanical`, `"sonnet"` for `development`, `"opus"` for `design`.
+- Tag every slice with its tier when writing a plan.
+- If a slice comes back `blocked: tier`, judge it for the next tier up and
+  send it there with the report; if it trips out of `design`, split it in the
+  plan. Don't build a slice in the main session.
 - A `Slice` brief is the plan name and slice, plus what the plan can't
   know: earlier slices that departed from it, what was tried, the worktree
   path. Briefs, plans and reports follow the global "Writing for agents";

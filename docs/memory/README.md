@@ -16,6 +16,7 @@ How to write one: the `knowledge-base` skill.
 - [[Fix the need for batch edits]] — repeated multi-site edits mean the design is wrong
 - [[Commits and breaking changes]] — commit at slice ends without asking; land by rebase, never a merge commit; breaking changes OK
 - [[Plan the whole task]] — a requested plan covers every slice
+- [[Slices by tier]] — tag slices mechanical/development/design; Haiku/Sonnet/Opus; trip one tier up, split past design
 - [[Agent tooling is mine to decide]] — implement agent-facing tooling without asking
 - [[One concern per part]] — language/display data get their own component
 - [[Keyboard-first controls]] — mouse only complements keyboard flows

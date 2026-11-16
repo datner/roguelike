@@ -12,6 +12,6 @@ Nothing.
 
 ### 1b. Second — done (ADR 0001)
 
-### 2. Third — open
+### 2. Third — open (development)
 
 Done when: nothing is left.
