@@ -319,6 +319,19 @@ fn energy(state: &GameState, actor: Entity) -> Option<i64> {
 
 fn act(state: &mut GameState, actor: Entity) {
     let before = energy(state, actor);
+    let command = next_command(state, actor);
+    state.run(command);
+    // Every AI decision costs energy; if a bug ever breaks that, waiting
+    // keeps the scheduler from spinning on a forever-ready actor.
+    if before.is_some() && energy(state, actor) >= before {
+        state.run(Command::Wait(actor));
+    }
+}
+
+/// What a ready non-player actor does: what stirs, notices, routes and
+/// sprints for it is applied first, then `ai::decide`'s command is returned.
+/// Shared with the property that an intent matches it.
+pub(crate) fn next_command(state: &mut GameState, actor: Entity) -> Command {
     if let Some(wake) = crate::sleep::stir(state, actor) {
         state.run(wake);
     }
@@ -331,13 +344,7 @@ fn act(state: &mut GameState, actor: Entity) {
     if let Some(sprint) = crate::sprint::decide(state, actor) {
         state.run(sprint);
     }
-    let command = ai::decide(state, actor);
-    state.run(command);
-    // Every AI decision costs energy; if a bug ever breaks that, waiting
-    // keeps the scheduler from spinning on a forever-ready actor.
-    if before.is_some() && energy(state, actor) >= before {
-        state.run(Command::Wait(actor));
-    }
+    ai::decide(state, actor)
 }
 
 /// Ticks until the next timer is due or an actor becomes ready. Only called

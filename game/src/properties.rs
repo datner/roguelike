@@ -10,6 +10,7 @@ use proptest::prelude::*;
 
 use crate::aim::{Shot, aim, aim_targets};
 use crate::blueprint::Blueprints;
+use crate::command::Command;
 use crate::craft::MAX_SLOTS;
 use crate::entity::{BlocksMovement, Dead, Dozing, Health, Position, Quarry, Route};
 use crate::fx::{Fx, take_fx};
@@ -36,6 +37,17 @@ enum Act {
     /// A recipe, and maybe a carried thing for its first slot (fitting or not).
     Craft(usize, Option<usize>),
 }
+
+/// Hostile kinds a forecast is checked on: a bumper, a shover, an archer, a
+/// caster, a winder-up and a roamer.
+const HOSTILES: [&str; 6] = [
+    "Goblin",
+    "GoblinArcher",
+    "GoblinShaman",
+    "GoblinBrute",
+    "GoblinScout",
+    "Rat",
+];
 
 fn act() -> impl Strategy<Value = Act> {
     prop_oneof![
@@ -313,5 +325,107 @@ proptest! {
         let mut state = new_game(seed);
         invariants(&state)?;
         play(&mut state, &acts, invariants)?;
+    }
+
+    /// ADR 0030: showing the intents changes nothing: the saved state and
+    /// every rng stream are as they were.
+    #[test]
+    fn showing_intents_changes_nothing(seed in 0..10_000u64, acts in acts()) {
+        let mut state = new_game(seed);
+        play(&mut state, &acts, |state| {
+            let (rngs, now, saved) = (state.rngs.clone(), state.now, to_ron(state).unwrap());
+            let shown = crate::ai::intents(state);
+            prop_assert_eq!(&state.rngs, &rngs, "an rng stream moved");
+            prop_assert_eq!(state.now, now);
+            prop_assert_eq!(to_ron(state).unwrap(), saved, "the state changed");
+            prop_assert_eq!(crate::ai::intents(state), shown, "the same twice");
+            Ok(())
+        })?;
+    }
+
+    /// ADR 0030: a lone hostile with the player waiting does what its intent
+    /// said: the same kind of command, at the same target, with the same
+    /// technique or spell. Scoped to a hostile whose turn starts with nothing
+    /// to stir or route, and no quarry to forget (those run before `decide`
+    /// and can change what it does): the forecast is `decide`'s answer, not
+    /// theirs.
+    #[test]
+    fn a_lone_hostile_does_what_its_intent_said(
+        seed in 0..10_000u64,
+        acts in acts(),
+        kind in 0..HOSTILES.len(),
+        (dx, dy) in (-8..=8i32, -8..=8i32),
+        hurt in any::<bool>(),
+        unseen in any::<bool>(),
+    ) {
+        use crate::ai::IntentKind as K;
+        let mut state = new_game(seed);
+        play(&mut state, &acts, |_| Ok(()))?;
+        // Generated floors seldom put an awake hostile in view, so one is
+        // placed: a kind, a spot near the player, hurt or not.
+        let Ok(player) = state.world.get::<&Position>(state.player).map(|p| *p) else {
+            return Ok(());
+        };
+        let spot = Position { x: player.x + dx, y: player.y + dy };
+        let taken = crate::spell::occupied(&state.world, (spot.x, spot.y));
+        if !Tile::is_open(state.map.get(spot.x, spot.y)) || taken {
+            return Ok(());
+        }
+        let hostile = state
+            .spawn(crate::spawn::Spawn::blueprint(HOSTILES[kind]).with(spot))
+            .unwrap();
+        if hurt {
+            state.world.get::<&mut Health>(hostile).unwrap().current = 1;
+        }
+        let others: Vec<hecs::Entity> = state
+            .world
+            .query::<hecs::Entity>()
+            .with::<&Health>()
+            .iter()
+            .filter(|&other| other != hostile && other != state.player)
+            .collect();
+        for other in others {
+            state.world.despawn(other).unwrap();
+        }
+        if unseen {
+            state.visible = crate::map::Grid::new(state.map.width, state.map.height, false);
+        } else {
+            crate::testkit::see_everything(&mut state);
+        }
+        let Some(said) = crate::ai::intent(&state, hostile) else {
+            return Ok(());
+        };
+        // With an enemy perceived, `notice` only records where it stands, which
+        // `decide` ignores; with none, it can forget a quarry first.
+        let blind = matches!(
+            said.kind,
+            K::Unaware | K::Searching | K::OnRound | K::Waiting
+        );
+        if crate::sleep::stir(&state, hostile).is_some()
+            || crate::ai::route(&state, hostile).is_some()
+            || blind && crate::ai::notice(&state, hostile).is_some()
+        {
+            return Ok(());
+        }
+        let command = crate::time::next_command(&mut state, hostile);
+        let world = &state.world;
+        match (said.kind, command) {
+            (K::Asleep | K::Unaware | K::Waiting | K::WindingUp, Command::Wait(_)) => {}
+            (
+                K::Closing | K::Fleeing | K::BackingOff | K::Searching | K::OnRound,
+                Command::TryMove(..),
+            ) => {}
+            (K::Strikes, Command::TryMove(..)) => {}
+            (K::Technique, Command::Perform { technique, .. }) => {
+                prop_assert_eq!(said.name, Some(crate::technique::name(world, technique)));
+            }
+            (K::Spell, Command::Cast { spell, .. }) => {
+                prop_assert_eq!(said.name, Some(crate::spell::name(world, spell)));
+            }
+            (kind, command) => prop_assert!(false, "said {kind:?}, did {command:?}"),
+        }
+        if matches!(said.kind, K::Strikes | K::Technique | K::Spell) {
+            prop_assert_eq!(said.target, Some(crate::grammar::Subject::you()));
+        }
     }
 }

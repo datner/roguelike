@@ -394,6 +394,12 @@ fn has(world: &World, actor: Entity, spell: Entity) -> bool {
 
 /// `actor` casting `spell`: they must know it and a discipline must claim
 /// its school and allow it.
+pub(crate) fn name(world: &World, spell: Entity) -> String {
+    world
+        .get::<&Name>(spell)
+        .map_or_else(|_| "spell".to_string(), |name| name.0.clone())
+}
+
 pub(crate) fn ready_cast(state: &GameState, actor: Entity, spell: Entity) -> Result<Ready, String> {
     match inspect_cast(state, actor, spell)? {
         (_, Some(reason)) => Err(reason),

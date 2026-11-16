@@ -3,7 +3,7 @@ permalink: roguelike/plans/intents
 title: intents
 type: note
 status: open
-open_slices: 3
+open_slices: 2
 ---
 
 # Plan: intents — every hostile in sight shows what it will do next
@@ -67,7 +67,7 @@ is what the openings and weapon shapes of `turn-feel` need to be worth anything.
 
 ## Slices
 
-### 1. The intent — open
+### 1. The intent — done (ADR 0030)
 
 - Add `ai::intent(state, actor)` returning a plain view type (`Intent`: a kind, the target's
   name or "you", the technique's or spell's name where there is one, and the tiles it would

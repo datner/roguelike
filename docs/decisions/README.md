@@ -43,6 +43,7 @@ Point at code by module path (`game/src/combat.rs`), component, type or `Command
 | [0027](0027-phases.md) | Phases: data with element, symmetric lean and opposite; `phase::current` and `phase::refusal` the seams | Accepted |
 | [0028](0028-weapon-shapes.md) | Weapon shapes: `Strikes` is a part on the weapon, read in `command::attack`; second victims take ordinary blows | Accepted |
 | [0029](0029-openings.md) | Openings: made by `effect::unbalance`, spent by `Spends` on a hit, one opening never stacks | Accepted |
+| [0030](0030-intents.md) | Intents: a forecast read from `ai::decide`'s branches (`Plan`), never stored; the telegraph stays the one promise | Accepted |
 
 ## Template
 

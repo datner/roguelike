@@ -9,6 +9,7 @@ use crate::entity::{
     SpawnSeq, Spell, SpellAi, Summoned, TechniqueAi,
 };
 use crate::fov;
+use crate::grammar::Subject;
 use crate::holding;
 use crate::input::Dir;
 use crate::map::Grid;
@@ -22,26 +23,89 @@ use crate::technique;
 /// How far a summon with nothing to fight lets its owner get ahead.
 const FOLLOW_DISTANCE: i32 = 2;
 
+/// Why a step is taken: what `intent` reports and `decide` ignores.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Gait {
+    /// Hurt past its morale.
+    Flee,
+    /// A skirmisher with a foe at its elbow.
+    Back,
+    /// Toward an enemy it perceives.
+    Close,
+    /// Toward where it last saw an enemy.
+    Search,
+    /// Along its route.
+    Round,
+    /// A summon keeping near its owner.
+    Follow,
+}
+
+/// What `actor` would do now, before it becomes a `Command`. `decide` turns
+/// it into one and `intent` into a view, so the two read one list of
+/// branches and cannot drift apart.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Plan {
+    /// Neither hostile nor a summon, or nowhere to act from.
+    Inert,
+    Asleep,
+    /// Holding still until a telegraphed blow lands.
+    Winding(Entity),
+    Step(Gait, Dir),
+    /// A bump on the adjacent enemy `foe`.
+    Bump(Dir, Entity),
+    Cast {
+        spell: Entity,
+        at: (i32, i32),
+        foe: Entity,
+    },
+    Perform {
+        technique: Entity,
+        at: (i32, i32),
+        foe: Entity,
+    },
+    /// No enemy perceived, none remembered, no route.
+    Unaware,
+    Wait,
+}
+
 /// A hostile or a summon goes for the nearest enemy it perceives (ties by
 /// `SpawnSeq`): with `SpellAi` it casts at it if a spell fits (`spell_at`),
 /// else it attacks when adjacent and otherwise steps closer. A summon
 /// with no enemy in view keeps near its owner. Anything else waits.
 pub(crate) fn decide(state: &GameState, actor: Entity) -> Command {
-    let wait = Command::Wait(actor);
+    match plan(state, actor) {
+        Plan::Step(_, dir) | Plan::Bump(dir, _) => Command::TryMove(actor, dir),
+        Plan::Cast { spell, at, .. } => Command::Cast { actor, spell, at },
+        Plan::Perform { technique, at, .. } => Command::Perform {
+            actor,
+            technique,
+            at,
+        },
+        Plan::Inert | Plan::Asleep | Plan::Winding(_) | Plan::Unaware | Plan::Wait => {
+            Command::Wait(actor)
+        }
+    }
+}
+
+/// The one list of branches behind `decide` and `intent`.
+fn plan(state: &GameState, actor: Entity) -> Plan {
     let world = &state.world;
     let owner = world
         .get::<&Summoned>(actor)
         .ok()
         .map(|summoned| summoned.owner);
-    if !world.satisfies::<&Hostile>(actor) && owner.is_none() || world.satisfies::<&Dozing>(actor) {
-        return wait;
+    if !world.satisfies::<&Hostile>(actor) && owner.is_none() {
+        return Plan::Inert;
+    }
+    if world.satisfies::<&Dozing>(actor) {
+        return Plan::Asleep;
     }
     let Ok(me) = world.get::<&Position>(actor).map(|p| *p) else {
-        return wait;
+        return Plan::Inert;
     };
     // Winding up: it holds still until the blow lands.
-    if technique::winding_up(world, actor).is_some() {
-        return wait;
+    if let Some(telegraph) = technique::winding_up(world, actor) {
+        return Plan::Winding(telegraph);
     }
 
     if let Some((foe, enemy)) = nearest_enemy(state, actor, me) {
@@ -49,53 +113,226 @@ pub(crate) fn decide(state: &GameState, actor: Entity) -> Command {
         // it backs off while it can.
         let pressed =
             world.satisfies::<&crate::entity::Skirmish>(actor) && chebyshev(me, enemy) == 1;
-        if (shaken(state, actor) || pressed)
+        let shaken = shaken(state, actor);
+        if (shaken || pressed)
             && let Some(away) = step_away(state, me, enemy)
         {
-            return Command::TryMove(actor, away);
+            return Plan::Step(if shaken { Gait::Flee } else { Gait::Back }, away);
         }
+        let at = (enemy.x, enemy.y);
         if world.satisfies::<&SpellAi>(actor)
-            && let Some(cast) = spell_at(state, actor, foe, enemy)
+            && let Some(spell) = spell_at(state, actor, foe, enemy)
         {
-            return cast;
+            return Plan::Cast { spell, at, foe };
         }
         if world.satisfies::<&TechniqueAi>(actor)
-            && let Some(perform) = technique_at(state, actor, foe, enemy)
+            && let Some(technique) = technique_at(state, actor, foe, enemy)
         {
-            return perform;
+            return Plan::Perform { technique, at, foe };
         }
         if chebyshev(me, enemy) == 1 {
             let toward = ((enemy.x - me.x).signum(), (enemy.y - me.y).signum());
             return match Dir::ALL.into_iter().find(|dir| dir.delta() == toward) {
-                Some(dir) => Command::TryMove(actor, dir),
-                None => wait,
+                Some(dir) => Plan::Bump(dir, foe),
+                None => Plan::Wait,
             };
         }
         return step_toward(state, me, enemy)
-            .map(|dir| Command::TryMove(actor, dir))
-            .unwrap_or(wait);
+            .map_or(Plan::Wait, |dir| Plan::Step(Gait::Close, dir));
     }
-    if let Ok(quarry) = world.get::<&Quarry>(actor).map(|q| q.at) {
+    let quarry = world.get::<&Quarry>(actor).map(|q| q.at).ok();
+    if let Some(quarry) = quarry {
         let at = Position {
             x: quarry.0,
             y: quarry.1,
         };
         if let Some(dir) = step_toward(state, me, at) {
-            return Command::TryMove(actor, dir);
+            return Plan::Step(Gait::Search, dir);
         }
     }
-    if let Ok(to) = world.get::<&Route>(actor).map(|route| route.to)
+    let route = world.get::<&Route>(actor).map(|route| route.to).ok();
+    if let Some(to) = route
         && let Some(dir) = path_step(state, me, to)
     {
-        return Command::TryMove(actor, dir);
+        return Plan::Step(Gait::Round, dir);
     }
     let leader = owner.and_then(|owner| world.get::<&Position>(owner).ok().map(|p| *p));
     match leader {
-        Some(leader) if chebyshev(me, leader) > FOLLOW_DISTANCE => step_toward(state, me, leader)
-            .map(|dir| Command::TryMove(actor, dir))
-            .unwrap_or(wait),
-        _ => wait,
+        Some(leader) if chebyshev(me, leader) > FOLLOW_DISTANCE => {
+            step_toward(state, me, leader).map_or(Plan::Wait, |dir| Plan::Step(Gait::Follow, dir))
+        }
+        _ if quarry.is_none() && route.is_none() => Plan::Unaware,
+        _ => Plan::Wait,
     }
+}
+
+/// What a hostile would do next, as the facts a frontend words. A forecast
+/// (ADR 0030): `decide`'s answer read early, never stored.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IntentKind {
+    Asleep,
+    /// No enemy perceived, none remembered, no route.
+    Unaware,
+    /// Walking its route.
+    OnRound,
+    /// Heading for where it last saw an enemy.
+    Searching,
+    Closing,
+    /// Backing off because it is shaken.
+    Fleeing,
+    /// Backing off to keep its range.
+    BackingOff,
+    /// A bump on an adjacent enemy.
+    Strikes,
+    /// Performing a technique; `Intent::name` is its name.
+    Technique,
+    /// Casting a spell; `Intent::name` is its name.
+    Spell,
+    /// Holding still for a telegraphed technique (`name`).
+    WindingUp,
+    Waiting,
+}
+
+/// A hostile's forecast action. `target` is the enemy a strike, technique or
+/// spell is aimed at ("you" for the player), `name` the technique's or
+/// spell's, `tiles` the ground a shot, spell or technique would strike
+/// (empty for a bump or a move).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Intent {
+    pub kind: IntentKind,
+    pub target: Option<Subject>,
+    pub name: Option<String>,
+    pub tiles: Vec<(i32, i32)>,
+}
+
+/// A hostile in the player's view with its forecast.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Sighted {
+    pub who: Subject,
+    pub at: (i32, i32),
+    pub intent: Intent,
+}
+
+/// What hostile `actor` would do if it acted now, with the world as it
+/// stands: `decide`'s plan read early. `None` for anything not hostile
+/// (summons and allies show none). Reads only; the spell stream is cloned for
+/// placement as `spell_at` does.
+pub(crate) fn intent(state: &GameState, actor: Entity) -> Option<Intent> {
+    let world = &state.world;
+    if !world.satisfies::<&Hostile>(actor) {
+        return None;
+    }
+    let plain = |kind| Intent {
+        kind,
+        target: None,
+        name: None,
+        tiles: Vec::new(),
+    };
+    Some(match plan(state, actor) {
+        Plan::Inert => return None,
+        Plan::Asleep => plain(IntentKind::Asleep),
+        Plan::Unaware => plain(IntentKind::Unaware),
+        Plan::Wait | Plan::Step(Gait::Follow, _) => plain(IntentKind::Waiting),
+        Plan::Step(gait, _) => plain(match gait {
+            Gait::Flee => IntentKind::Fleeing,
+            Gait::Back => IntentKind::BackingOff,
+            Gait::Close => IntentKind::Closing,
+            Gait::Search => IntentKind::Searching,
+            Gait::Round => IntentKind::OnRound,
+            Gait::Follow => IntentKind::Waiting,
+        }),
+        Plan::Winding(telegraph) => Intent {
+            name: world
+                .get::<&crate::entity::Telegraph>(telegraph)
+                .ok()
+                .map(|telegraph| technique::name(world, telegraph.technique)),
+            ..plain(IntentKind::WindingUp)
+        },
+        Plan::Bump(_, foe) => Intent {
+            target: Some(Subject::of(world, foe)),
+            ..plain(IntentKind::Strikes)
+        },
+        Plan::Cast { spell, at, foe } => Intent {
+            target: Some(Subject::of(world, foe)),
+            name: Some(spell::name(world, spell)),
+            tiles: spell_tiles(state, actor, spell, at),
+            ..plain(IntentKind::Spell)
+        },
+        Plan::Perform { technique, at, foe } => Intent {
+            target: Some(Subject::of(world, foe)),
+            name: Some(technique::name(world, technique)),
+            tiles: technique::ready(state, actor, technique)
+                .ok()
+                .and_then(|ready| {
+                    let footprint = technique::footprint(state, actor, &ready, at).ok()?;
+                    Some(technique::marked(state, actor, &ready, &footprint, at))
+                })
+                .unwrap_or_default(),
+            ..plain(IntentKind::Technique)
+        },
+    })
+}
+
+/// The ground `spell` cast at `at` would cover: a bolt's flight, an area's
+/// tiles, else where it lands.
+fn spell_tiles(state: &GameState, actor: Entity, spell: Entity, at: (i32, i32)) -> Vec<(i32, i32)> {
+    let Ok(ready) = spell::ready_cast(state, actor, spell) else {
+        return Vec::new();
+    };
+    let mut rng = state.rngs.spell.clone();
+    let Some(footprint) = spell::footprint(state, actor, &ready, at, &mut rng) else {
+        return Vec::new();
+    };
+    let mut tiles = footprint.path;
+    for tile in footprint.area {
+        if !tiles.contains(&tile) {
+            tiles.push(tile);
+        }
+    }
+    if tiles.is_empty() {
+        tiles.push(footprint.landing);
+    }
+    tiles
+}
+
+/// The intents of the hostiles the player sees (drawn as the render draws
+/// them: in view, not hidden in grass), nearest first, ties by `SpawnSeq`.
+/// Summons and allies show none.
+pub fn intents(state: &GameState) -> Vec<Sighted> {
+    sighted(state)
+        .into_iter()
+        .map(|(_, sighted)| sighted)
+        .collect()
+}
+
+/// `intents` with the creature each belongs to.
+pub(crate) fn sighted(state: &GameState) -> Vec<(Entity, Sighted)> {
+    let world = &state.world;
+    let Ok(player) = world.get::<&Position>(state.player).map(|p| *p) else {
+        return Vec::new();
+    };
+    let mut seen: Vec<(i32, SpawnSeq, Entity, Position)> = world
+        .query::<(Entity, &Position, &SpawnSeq)>()
+        .with::<(&Hostile, &Health)>()
+        .without::<(&Dead, &Summoned)>()
+        .iter()
+        .filter(|&(_, pos, _)| {
+            state.visible.get(pos.x, pos.y) == Some(&true)
+                && !crate::fov::hidden_in_grass(state, *pos)
+        })
+        .map(|(entity, pos, seq)| (chebyshev(player, *pos), *seq, entity, *pos))
+        .collect();
+    seen.sort_by_key(|&(distance, seq, ..)| (distance, seq));
+    seen.into_iter()
+        .filter_map(|(_, _, entity, pos)| {
+            let sighted = Sighted {
+                who: Subject::of(world, entity),
+                at: (pos.x, pos.y),
+                intent: intent(state, entity)?,
+            };
+            Some((entity, sighted))
+        })
+        .collect()
 }
 
 /// What `actor` remembers before deciding: where it sees its nearest enemy
@@ -291,7 +528,7 @@ fn nearest_enemy(state: &GameState, actor: Entity, me: Position) -> Option<(Enti
 /// at `enemy` now and that would hit it while sparing `actor`'s own side,
 /// or a summoning with room to call: the same checks and footprint the
 /// cast uses, placement on a clone of the spell stream.
-fn spell_at(state: &GameState, actor: Entity, enemy: Entity, at: Position) -> Option<Command> {
+fn spell_at(state: &GameState, actor: Entity, enemy: Entity, at: Position) -> Option<Entity> {
     let world = &state.world;
     let target = (at.x, at.y);
     holding::attached(world, actor)
@@ -315,11 +552,6 @@ fn spell_at(state: &GameState, actor: Entity, enemy: Entity, at: Position) -> Op
                     .all(|&caught| side::enemies(world, actor, caught));
             hits || (ready.summon.is_some() && !footprint.placed.is_empty())
         })
-        .map(|spell| Command::Cast {
-            actor,
-            spell,
-            at: target,
-        })
 }
 
 /// The first technique `actor` knows, in the order learned, that it could
@@ -327,7 +559,7 @@ fn spell_at(state: &GameState, actor: Entity, enemy: Entity, at: Position) -> Op
 /// side: the same checks and footprint the performance uses. Into an opening,
 /// one that spends it (`Spends`) goes before the others: an opening buys one
 /// heavy blow, so it is not wasted on a lesser technique.
-fn technique_at(state: &GameState, actor: Entity, enemy: Entity, at: Position) -> Option<Command> {
+fn technique_at(state: &GameState, actor: Entity, enemy: Entity, at: Position) -> Option<Entity> {
     let world = &state.world;
     let target = (at.x, at.y);
     let open = !crate::effect::openings(world, enemy, state.now).is_empty();
@@ -351,11 +583,6 @@ fn technique_at(state: &GameState, actor: Entity, enemy: Entity, at: Position) -
     spender
         .or_else(|| fits.first())
         .map(|&(technique, _)| technique)
-        .map(|technique| Command::Perform {
-            actor,
-            technique,
-            at: target,
-        })
 }
 
 /// Whether `actor`, standing at `me`, perceives `other` at `at`. The player
@@ -888,5 +1115,154 @@ mod tests {
         assert_eq!(position(&state, state.player), Position { x: 2, y: 1 });
         assert_eq!(position(&state, wolf), Position { x: 1, y: 1 });
         assert_eq!(state.world.get::<&Health>(wolf).unwrap().current, 8);
+    }
+
+    fn kind_of(state: &GameState, actor: Entity) -> IntentKind {
+        intent(state, actor).expect("hostile").kind
+    }
+
+    fn data_state() -> GameState {
+        let data = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
+        crate::state::tests::bare_state_with(data)
+    }
+
+    fn at_data(state: &mut GameState, name: &str, at: (i32, i32)) -> Entity {
+        let creature = state
+            .spawn(Spawn::blueprint(name).with(Position { x: at.0, y: at.1 }))
+            .unwrap();
+        see_everything(state);
+        creature
+    }
+
+    #[test]
+    fn a_sleeper_intends_to_be_asleep() {
+        let (mut state, goblin) = with_goblin(Position { x: 6, y: 1 });
+        state.world.insert_one(goblin, Dozing).unwrap();
+        see_everything(&mut state);
+        assert_eq!(kind_of(&state, goblin), IntentKind::Asleep);
+    }
+
+    #[test]
+    fn one_that_has_not_seen_you_says_so_and_a_searcher_and_a_roamer_do_not() {
+        let (mut state, goblin) = with_goblin(Position { x: 6, y: 1 });
+        state.visible = Grid::new(state.map.width, state.map.height, false);
+        assert_eq!(kind_of(&state, goblin), IntentKind::Unaware);
+        state
+            .world
+            .insert_one(goblin, Quarry { at: (1, 1) })
+            .unwrap();
+        assert_eq!(kind_of(&state, goblin), IntentKind::Searching);
+        state.world.remove_one::<Quarry>(goblin).unwrap();
+        state
+            .world
+            .insert_one(goblin, Route { to: (30, 1) })
+            .unwrap();
+        assert_eq!(kind_of(&state, goblin), IntentKind::OnRound);
+    }
+
+    #[test]
+    fn one_that_sees_you_closes_in_or_strikes_when_adjacent() {
+        let (mut state, goblin) = with_goblin(Position { x: 6, y: 1 });
+        see_everything(&mut state);
+        let closing = intent(&state, goblin).unwrap();
+        assert_eq!(closing.kind, IntentKind::Closing);
+        assert!(closing.tiles.is_empty(), "a move marks nothing");
+        *state.world.get::<&mut Position>(goblin).unwrap() = Position { x: 2, y: 1 };
+        let bump = intent(&state, goblin).unwrap();
+        assert_eq!(bump.kind, IntentKind::Strikes);
+        assert_eq!(bump.target, Some(Subject::you()));
+        assert!(bump.tiles.is_empty(), "a bump marks nothing");
+    }
+
+    #[test]
+    fn a_shaken_one_is_fleeing_and_a_skirmisher_at_your_elbow_is_backing_off() {
+        let (mut state, goblin) = with_goblin(Position { x: 2, y: 1 });
+        see_everything(&mut state);
+        state
+            .world
+            .insert_one(goblin, Morale { flee_below: 25 })
+            .unwrap();
+        state.world.get::<&mut Health>(goblin).unwrap().current = 1;
+        assert_eq!(kind_of(&state, goblin), IntentKind::Fleeing);
+        let (state, archer) = archer_at(Position { x: 2, y: 1 });
+        assert_eq!(kind_of(&state, archer), IntentKind::BackingOff);
+    }
+
+    #[test]
+    fn a_goblin_at_your_elbow_shoves_you() {
+        let mut state = data_state();
+        let goblin = at_data(&mut state, "Goblin", (2, 1));
+        let shove = intent(&state, goblin).unwrap();
+        assert_eq!(shove.kind, IntentKind::Technique);
+        assert_eq!(shove.target, Some(Subject::you()));
+        assert!(shove.name.is_some());
+        assert_eq!(shove.tiles, vec![(1, 1)], "your tile");
+    }
+
+    #[test]
+    fn an_archers_forecast_marks_its_line_of_fire() {
+        let (state, archer) = archer_at(Position { x: 6, y: 1 });
+        let shot = intent(&state, archer).unwrap();
+        assert_eq!(shot.kind, IntentKind::Technique);
+        assert_eq!(shot.target, Some(Subject::you()));
+        assert_eq!(shot.tiles.last(), Some(&(1, 1)), "ends on you");
+        assert!(
+            shot.tiles
+                .iter()
+                .all(|&(x, y)| y == 1 && (1..6).contains(&x))
+        );
+        assert_eq!(shot.tiles.len(), 5);
+    }
+
+    #[test]
+    fn a_shamans_forecast_marks_its_bolt() {
+        let mut state = data_state();
+        let shaman = at_data(&mut state, "GoblinShaman", (6, 1));
+        let cast = intent(&state, shaman).unwrap();
+        assert_eq!(cast.kind, IntentKind::Spell);
+        assert_eq!(cast.target, Some(Subject::you()));
+        assert!(cast.name.is_some());
+        assert!(cast.tiles.contains(&(1, 1)), "{:?}", cast.tiles);
+    }
+
+    #[test]
+    fn a_brute_winds_up_and_then_says_so() {
+        let mut state = data_state();
+        let brute = at_data(&mut state, "GoblinBrute", (2, 1));
+        assert_eq!(kind_of(&state, brute), IntentKind::Technique);
+        let command = decide(&state, brute);
+        state.run(command);
+        let winding = intent(&state, brute).unwrap();
+        assert_eq!(winding.kind, IntentKind::WindingUp);
+        assert!(winding.name.is_some());
+    }
+
+    #[test]
+    fn what_a_forecast_reads_leaves_the_state_alone() {
+        let mut state = data_state();
+        at_data(&mut state, "GoblinShaman", (6, 1));
+        at_data(&mut state, "GoblinArcher", (5, 3));
+        let rngs = state.rngs.clone();
+        let saved = crate::save::to_ron(&state).unwrap();
+        assert_eq!(intents(&state).len(), 2);
+        assert_eq!(state.rngs, rngs);
+        assert_eq!(crate::save::to_ron(&state).unwrap(), saved);
+    }
+
+    #[test]
+    fn intents_list_the_hostiles_in_view_nearest_first_and_no_summons() {
+        let mut state = bare_state();
+        let far = goblin_at(&mut state, (9, 1));
+        let near = goblin_at(&mut state, (4, 1));
+        let hidden = goblin_at(&mut state, (6, 6));
+        wolf(&mut state, (2, 2));
+        see_everything(&mut state);
+        state.visible.set(6, 6, false);
+        let listed = intents(&state);
+        let at: Vec<_> = listed.iter().map(|sighted| sighted.at).collect();
+        assert_eq!(at, vec![(4, 1), (9, 1)]);
+        assert!(sighted(&state).iter().all(|&(entity, _)| entity != hidden));
+        assert_eq!(sighted(&state)[0].0, near);
+        assert_eq!(sighted(&state)[1].0, far);
     }
 }

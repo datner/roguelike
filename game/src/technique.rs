@@ -643,7 +643,7 @@ fn unmet(
     None
 }
 
-fn name(world: &World, technique: Entity) -> String {
+pub(crate) fn name(world: &World, technique: Entity) -> String {
     world
         .get::<&Name>(technique)
         .map_or_else(|_| "technique".to_string(), |name| name.0.clone())
@@ -712,6 +712,31 @@ pub(crate) fn footprint(
         stand: (from.0 + step.0 * moves, from.1 + step.1 * moves),
         area: Vec::new(),
     })
+}
+
+/// The ground a performance of `ready` at `at` would strike, for a forecast
+/// (`ai::intent`): a shot's line of flight from where it is loosed, an area's
+/// tiles, else the struck creatures' tiles (as a wind-up marks them).
+pub(crate) fn marked(
+    state: &GameState,
+    actor: Entity,
+    ready: &Ready,
+    footprint: &Footprint,
+    at: (i32, i32),
+) -> Vec<(i32, i32)> {
+    if ready.loose
+        && let Ok(shot) = fired(state, actor, ready, footprint.stand)
+    {
+        return ranged::flight(state, actor, footprint.stand, at, shot.range).path;
+    }
+    if !footprint.area.is_empty() {
+        return footprint.area.clone();
+    }
+    footprint
+        .targets
+        .iter()
+        .filter_map(|&target| ranged::position(state, target))
+        .collect()
 }
 
 /// A shot's footprint: aimed within reach and view, stepping back first if it
