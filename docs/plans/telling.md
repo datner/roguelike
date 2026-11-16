@@ -29,10 +29,10 @@ the same facts and voice with a different structure and emphasis:
 
 - **Three layers, each data.** *Facts* (what happened; code gathers them), *angles* (what a
   text is about; `data/telling/angles.ron`), *fragments* (the words; `data/telling/fragments/`).
-  A telling is: gather facts, the speaker picks one angle whose conditions the facts meet, the
-  angle lays the facts out in roles, each (fact, role) is worded by a fragment, a realiser
-  joins them. Why: wording alone varies the words and leaves the shape; the angle varies the
-  shape. (ADR 0004: all three are content.)
+  A telling is: gather facts, the speaker picks one angle the facts support, a planner chooses
+  and orders facts under that angle's pulls, each (fact, role) is worded by a fragment, a
+  realiser joins them. Why: wording alone varies the words and leaves the shape; the angle
+  varies the shape. (ADR 0004: all three are content.)
 - **A fact is typed and weighed.** `Fact` is an enum with its numbers and names, plus a
   `weight` 0–100 saying how much it mattered (two goblins: low; five: high). No fact is ever
   invented by wording: a fragment names the facts it states, and a test proves a telling states
@@ -55,36 +55,77 @@ the same facts and voice with a different structure and emphasis:
   | `Depth` (dungeon, floor, deepest of the lineage?) | `DeathView.floor`, lineage records | in a dungeon |
   | `Skill` (best skill, level) | `legacy::record` | always |
   | `Hurt` (health entering the fight) | the ledger | under half when the fight began |
+  | `Favoured` | the ledger's first exchange | the fight began with health over half, no pool spent, at most one enemy beyond the first, and, for a ranged or spell skill, the killer four or more tiles away |
+  | `Worn` (fights, turns) | the ledger's wear tally | three or more fights since health was last full, or health under a third for 30 turns or more |
+  | `NoBigBlow` | the ledger | no single blow of the fight took over a third of full health |
+  | `Fresh` | the ledger | health over two thirds and no pool spent when the fight began |
+  | `Quick` | the ledger | the fight lasted four exchanges or fewer, or the last blow took half of full health |
+  | `Nearly` | the killer's health at the blow | the killer was under a fifth of its health |
+  | `Stayed` | the ledger | health under a third for three turns or more with a free step away from every enemy, none taken |
+  | `Beyond` | lineage records, the wear tally | the floor is the lineage's deepest and the character arrived on it `Hurt` or `Spent` |
 
-  More are added with the systems that make them (a deed, a truce, a find used); adding a fact
+  The upper rows are things that happened; the lower eight are *readings*, judgements over the
+  fight as a whole, and they are what angles are mostly made of. More are added with the systems that make them (a deed, a truce, a find used); adding a fact
   is one enum arm, its gathering, and fragments for the roles angles ask of it.
 - **The ledger.** A saved part on the player: the last 16 exchanges of the current fight (who
-  struck whom, the odds shown, the outcome, the damage, the distance, the mover's step). It is
-  cleared when no hostile has been in view for 20 turns. It reads the same values the log's
+  struck whom, the odds shown, the outcome, the damage, the distance, the mover's step), the
+  state the fight began in (health, pools, the killer's distance, the count), and a *wear
+  tally* that outlives a fight (fights since health was last full, turns spent under a third
+  of health, health and pools on arriving at each floor). The exchanges are
+  cleared when no hostile has been in view for 20 turns; the tally when health is full. It reads the same values the log's
   why-lines print, draws no randomness and changes no rule. Why: misses, grazes, flight and
   wasted hits are gone the moment they are logged; the account needs the last minute, not the
   last blow.
-- **An angle is a point, with conditions.** An angle has: `needs` (conditions over facts and
-  weights, so it only fires when the facts support its point), a `lead` fact, the `support`
-  facts in order with a role each, `omit` (facts it must leave out even if present), and a
-  base weight. The first set, for the account:
+- **An angle is a reading of the whole death, not a fact put first** (the owner, 2026-11-16:
+  the ironic angle, the slow decline). It is an attitude a teller takes to what happened, and
+  it has reasons for what it shows and hides. An angle in `angles.ron` has:
+  - `reading`: conditions over several facts together (present, absent, a weight at least n).
+    Each met condition gives a strength, and the angle's `fit` is the weakest of them; an
+    angle is a candidate at fit 40 or more. The irony is not "the skill was out of reach", it
+    is "they were good at range, the fight was theirs to lose, and they died at arm's length".
+  - `wants`: facts it would like told, each with a place (`first`, `early`, `late`, `last`)
+    and optionally a role. A pull, not a slot: a wanted fact that is absent is skipped.
+  - `shuns`: facts it tries to leave out, each with its reason in a comment. A push, not a
+    ban; `never` marks the few that would contradict the angle if told.
+  - `tone`: a tag (wry, flat, gentle, hard) that fragments carry too, so the angle leans to
+    fragments in its own tone.
 
-  | Angle | The point | Needs | Lead | Leaves out |
+  The first set, for the account:
+
+  | Angle | What the teller is saying | Reads as that when | Wants, in order | Tries to leave out, and why |
   | --- | --- | --- | --- | --- |
-  | `the-blow` | it was one hit, nothing more to say | always | `Blow` | everything but `Depth` |
-  | `worn-down` | it was lost before the fight | `Spent` or `Hurt` | the spent thing | `Skill` |
-  | `too-many` | the count decided it | `Numbers` ≥ 2 | `Numbers` | `BadLuck` |
-  | `beside-the-point` | what they were good at did not come into it | `OutOfReach` | `Skill` | `Depth` |
-  | `luck` | the dice, and no lesson | `BadLuck` | `BadLuck` | `Spent`, `Skill` |
-  | `nothing-worked` | they did everything right and it did not matter | `NoEffect` | `NoEffect` | `BadLuck` |
-  | `no-way-out` | the ground decided it | `Cornered` or `Fled` | the ground | `Skill` |
-  | `asleep` | it started without them | `Asleep` or `JustWoken` | that | `BadLuck`, `NoEffect` |
-  | `own-doing` | nobody else was needed | `OwnDoing` | `Blow` | `Numbers` |
-  | `how-far` | the distance travelled, the end as an aside | `Depth` is the lineage's deepest | `Depth` | `Spent` |
+  | `ironic` | the thing they were good at should have settled it | `Skill` is ranged or a spell, `Favoured`, `OutOfReach`, and its ammunition or mana is not `Spent` | `Skill` first, `Blow` early, `Numbers` late | `Depth`, `Beyond` (an achievement would cover the shame); `BadLuck` (an excuse) |
+  | `slow-decline` | they were worn away, and the end was only the last of it | `Worn`, `NoBigBlow`, and `Spent` or `Hurt` | `Spent` or `Hurt` first, `Depth` early, `Blow` last | `Skill` (it did not save them); `BadLuck`, `Quick` never |
+  | `sudden` | they were fine, and then they were not | `Fresh`, `Quick` | `Blow` first, `Fresh` early | `Depth`, `Skill` (nothing led up to it); `Worn` never |
+  | `overreach` | they went further than they could carry | `Beyond` | `Depth` first, `Hurt` or `Spent` early, `Blow` last | `BadLuck`, `Numbers` (the choice did it, not the fight) |
+  | `swarmed` | the count decided it | `Numbers` of 2 or more, not `Favoured` | `Numbers` first, `Blow` early, `Cornered` late | `Skill`, `BadLuck` (no skill or luck answers a count) |
+  | `robbed` | they did it right and the dice did not care | `BadLuck`, and `Favoured` or `Nearly` | `Nearly` or `Favoured` first, `BadLuck` early, `Blow` last | `Spent`, `Worn`, `Stayed` (there is no lesson, so none is offered) |
+  | `outclassed` | there was never a way to win it | `NoEffect`, not `Favoured`, not `Nearly` | `NoEffect` first, `Blow` early, `Skill` late | `BadLuck` (it was not luck); `Depth` |
+  | `stayed` | they could have left | `Stayed` | `Stayed` first, `Hurt` early, `Blow` last | `Cornered` never; `Numbers`, `BadLuck` (reasons to pity them) |
+  | `caught` | they ran, and not far enough | `Fled` or `Cornered`, not `Stayed` | `Fled` first, `Cornered` early, `Blow` last | `Skill` (they had stopped using it) |
+  | `unready` | it began without them | `Asleep` or `JustWoken` | that first, `Blow` early | `BadLuck`, `NoEffect`, `Skill` (they never got to try) |
+  | `own-doing` | nobody else was needed | `OwnDoing` | `Blow` first, `Skill` late | `Numbers`, `Depth` |
+  | `plain` | someone died, and that is all there is | always, at a fixed fit of 40 | `Blow` first, `Depth` late | everything else |
 
-  `the-blow` always qualifies, so a death with nothing notable gets one plain line and no
-  invented drama. An angle uses at most four facts; the rest go untold, and the dim numbers
-  line under the account still carries the exact chain.
+  `plain` always qualifies, so a death with nothing notable gets one plain line and no
+  invented drama. The owner's first example is `slow-decline` and the second `ironic`.
+- **The speaker chooses among the angles that fit.** The chance of each candidate is its fit,
+  times the speaker's temper for it, halved if that voice used it in either of its last two
+  tellings (kept with the ornament bar). The same death can be told as `ironic` by one
+  speaker and `swarmed` by another, and both are true.
+- **A planner turns the angle's pulls into a layout.** Each fact the speaker knows scores its
+  weight, plus 40 if the angle wants it, minus 60 if the angle shuns it; a `never` is removed.
+  The planner takes the angle's first present want as the lead, then the best-scoring facts
+  at 50 or more, to four in all. Wanted facts go to their places; the rest fall in the order
+  things happened (the state going in, the fight, the blow, what it amounted to). A fact
+  without a wanted role takes one from where it lands: the lead is the headline, a fact that
+  explains the one before it (a table of which fact can cause which) is a cause, a light one
+  an aside, the last a close. A shunned fact that still scores 50 (the deepest floor any of
+  the lineage reached, under `ironic`) is told only as an aside, never a sentence of its
+  own: this is "tries to leave out". The rest go untold, and the dim numbers line under the
+  account still carries the exact chain. Why a planner and not a fixed layout per angle: an
+  angle then yields many shapes as the facts around it change, and a new fact needs no
+  change to old angles.
 - **A role is the job a fact does in a text**: `headline` (a sentence of its own, opens),
   `cause` (explains the fact before it), `aside` (a clause hung on another sentence), `turn`
   (sets up a contrast with what follows), `close` (the last short sentence). A fragment is
@@ -120,7 +161,7 @@ the same facts and voice with a different structure and emphasis:
   will set how many facts a person's `know` passes, and how worn they are; repute (what it is
   known as) will add facts of its own (a deed as the teller's beliefs read it) and angles that
   need them. `judgement` and `tellers` (0.4) add those rows; this plan leaves `know` and
-  `needs` able to read them and builds nothing of either.
+  `reading` able to read them and builds nothing of either.
 - **Ornaments are budgeted.** An ornament is a signature phrase of a voice ("for what that was
   worth", "It happens.", "So they say."): a fragment tagged `ornament`, attached to a role. A
   telling carries at most one, with a 1 in 5 chance, and an ornament just used is barred for
@@ -178,15 +219,21 @@ slice is marked done and committed.
   fragments; a fragment states only facts it names; no fragment has an exclamation mark or a
   word the bible bans, from a list in the loader's test).
 - Add `rng::stream::TELLING` and `telling::tell(facts, speaker, seed) -> Telling` (lines, each
-  with the fact ids it states): choose an angle by `needs` and weight, lay out, pick fragments,
+  with the fact ids it states): choose an angle by fit and temper, plan the layout, pick fragments,
   join by form and connective, apply referring expressions, enforce the sentence limits
   (Decisions, The realiser; Referring expressions).
-- Write the ten angles and the fragments they need for the narrator, in the amended voice; the
-  owner's two examples must be reachable word for word from the data.
+- Add the planner (Decisions, A planner turns the angle's pulls into a layout) with the
+  table of which fact can cause which in `data/telling/causes.ron`.
+- Write the twelve angles and the fragments they need for the narrator, in the amended voice,
+  each fragment tagged with a tone; the owner's two examples must be reachable word for word
+  from the data, the first under `slow-decline` and the second under `ironic`.
 - Add `scripts/tell.sh` and generate `docs/telling/samples.md` (Decisions, The owner reads
   samples).
-- Test: a telling states no fact outside its facts; `the-blow` alone fires on a bare death;
-  each angle fires on a fact set built for it and never on one that lacks its `needs`; the
+- Test: a telling states no fact outside its facts; `plain` alone fires on a bare death;
+  each angle is a candidate on a fact set built for it and never on one that fails its
+  `reading`; a `never` fact is never told; a shunned fact is told only as an aside and only
+  when it scores 50; an `ironic` telling of the tired archer opens on the skill and has no
+  sentence about depth; a `slow-decline` one opens on the condition and names no skill; the
   variety measure (Decisions, Variety is measured) holds without ornaments.
 
 Done when: `scripts/tell.sh` prints both of the owner's examples among its samples for the
@@ -203,7 +250,7 @@ and committed. Then the main session stops for the owner to read `docs/telling/s
   on the frozen fixtures (`scripts/shots.sh --update`, read it once, cropped).
 - Test: the account on the death screen and in the Fallen list are the same telling; the same
   seed and inputs give the same account; a record without facts (an older lineage file) shows
-  the plain `the-blow` line.
+  the `plain` line.
 
 Done when: the `death` shot shows a told account over the numbers line, the tests pass,
 `scripts/check.sh` is green, the slice is marked done and committed.
@@ -286,7 +333,7 @@ Done when: the report names the angles' firing rates, the docs are updated,
   the lineage's deepest.
 - skills: the best skill's kind (ranged, spell, melee) decides `OutOfReach`.
 - judgement: a deed as a teller's beliefs read it becomes a fact, and repute a condition in an
-  angle's `needs` *(planned: judgement)*.
+  angle's `reading` *(planned: judgement)*.
 
 **Read by**
 - legacy: `Record` stores the death's `Facts`, the telling's seed and the `Pronoun`; the
