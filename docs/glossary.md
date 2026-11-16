@@ -45,6 +45,8 @@ you which meaning keeps the bare word.
 - **style** — a set of tags granting combat leans (`Style`, ADR 0019). Not: stance.
 - **technique** — a special action with body or blade, paid in turns, recharge and stamina (`Technique`, ADR 0024). Say: "move" is walking; "attack" is the verb.
 - **spell** — a castable effect with a payload and a shape (`Spell`).
+- **weapon shape** — what a bump with a weapon does beyond one blow: through, arc or back (`Strikes`, docs/plans/turn-feel.md). Say: "shape" alone is a spell's or technique's area.
+- **opening** — a creature that is off balance (`OffBalance`, "reeling" on screen). An action **makes** one or **spends** one (`Spends`): a spent opening is over.
 - **discipline** — a way of paying for a spell: mana, heat, reagents, HP. Say: a **school** is a spell's family (`School`); a **domain** a skill's (`skill::Domain`).
 - **origin** — the background a character starts from (`Origin`, ADR 0025). "class" only to say there are none.
 - **legacy** — what a dead character leaves the next of the lineage (`legacy::Legacy`).
@@ -65,6 +67,7 @@ you which meaning keeps the bare word.
 - **bench report** — `bench/report.md`; **agent report** — what a spawned agent returns. Never bare "report" when both are in play.
 - **shot** — a gui screenshot from `scripts/shots.sh`, checked against its **reference** in `gui/tests/snapshots/`. Say: "ranged shot" for `aim::Shot`.
 - **front session** — `front::Session`; **agent session** — a Claude session. Bare "session" means the agent's.
+- **action kind** — what the floor bot chose on one turn of a fight, as the bench counts it: bump, shaped bump, a technique or spell by name, shot, step, wait. **won fight** — one that ended with no enemy in view, the build alive and a foe dead.
 - **word list** — `docs/words.md`: the lines a player reads that a plan changed, before and after, which the owner corrects in place.
 - **brief** — the prompt a spawned agent gets (global CLAUDE.md, Writing for agents).
 
