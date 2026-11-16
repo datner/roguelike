@@ -3,7 +3,7 @@ permalink: roguelike/plans/setting
 title: setting
 type: note
 status: open
-open_slices: 4
+open_slices: 3
 ---
 
 # Plan: setting — the bible's blocking questions settled, and one floor's words in its voice
@@ -65,7 +65,7 @@ What happens to the player is second person, present. Numbers stay exact.
 The marks struck in `docs/bible.md` and `docs/gdd.md`, the name at the bible's head, the two open
 lines listed under the bible's Undecided (a2dbe08).
 
-### 2. Names and the data's lines — open
+### 2. Names and the data's lines — done
 
 - Create `docs/words.md`: a title, one sentence saying what it is (this plan's Goal, second
   paragraph), and a table per slice with columns `Where`, `Before`, `After`. Add this slice's rows

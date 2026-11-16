@@ -5,8 +5,8 @@
 // `phases` limits an entry to those phases (data/phases.ron). Changing the
 // cave tuning or the counts changes every seeded world.
 (
-    name: "the caves",
-    arrival: "Goblins prowl these caves.",
+    name: "the Caves",
+    arrival: "Stone and standing water. Goblins live here.",
     generator: Cave(
         wall_chance: 0.45,
         iterations: 5,

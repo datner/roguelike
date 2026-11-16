@@ -13,12 +13,12 @@
 [
     (
         key: "Stillness",
-        name: "the stillness",
-        wait: "You wait until the deep air settles.",
+        name: "the Stillness",
+        wait: "You wait. The air below goes still.",
     ),
     (
         key: "Embers",
-        name: "the embers",
+        name: "the Embers",
         wait: "You wait until heat rises from below and the shamans stir.",
         element: Fire,
         lean: 50,
@@ -28,7 +28,7 @@
     ),
     (
         key: "Rime",
-        name: "the rime",
+        name: "the Rime",
         wait: "You wait until frost creeps up the stairs and your breath hangs.",
         element: Cold,
         lean: 50,
@@ -38,7 +38,7 @@
     ),
     (
         key: "Tempest",
-        name: "the tempest",
+        name: "the Tempest",
         wait: "You wait until the air hums and the hair on your arms rises.",
         element: Shock,
         lean: 50,
@@ -48,7 +48,7 @@
     ),
     (
         key: "Mire",
-        name: "the mire",
+        name: "the Mire",
         wait: "You wait until the ground softens and everything smells of rot.",
         element: Acid,
         lean: 50,

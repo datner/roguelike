@@ -553,10 +553,14 @@ pub(crate) mod tests {
                 .into_iter()
                 .find(|idea| idea.name == "Ember-hardened")
                 .unwrap();
-            assert_eq!(
-                idea.phase,
-                Some(("the embers".to_string(), phase == "Embers"))
-            );
+            let embers = state
+                .blueprints
+                .phases()
+                .iter()
+                .find(|p| p.key == "Embers")
+                .map(|p| p.name.clone())
+                .unwrap();
+            assert_eq!(idea.phase, Some((embers, phase == "Embers")));
             crate::skill::train(&mut state, player, &[], goblin, 10);
             crate::discovery::proficiencies(&state).contains(&"ember-hardened".to_string())
         };
