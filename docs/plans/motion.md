@@ -30,8 +30,7 @@ game do not change by one number.
   one creature across several effects without an `Entity`.
 - **A blow's weight is the game's to say**, in three steps, from numbers combat already has:
   `Light` (under 15% of the struck's full health, or any miss, graze or blocked blow), `Solid`,
-  and `Heavy` (40% or more of full health, a blow that spent an opening, or one that kills
-  something that was over half health). Why in `game`: weight is a fact about the blow, and
+  and `Heavy` (40% or more of full health, or a blow that spent an opening). Why in `game`: weight is a fact about the blow, and
   `sound` will read the same field.
 - **Lengths follow importance** (GDD): the times below are constants in `gui/src/fx.rs`, in one
   table, tuned by the owner's play, not by the bench.
