@@ -302,7 +302,7 @@ consumed that does not burn.
 ### Those below
 
 What the creatures are to the place. The goblins' line holds for now (see its last
-sentence); the restless dead's is still **[Claude]**.
+sentence).
 
 - **Goblins came too.** Long ago and for their own reasons, and they stayed.
   They are people: they have a tongue, beliefs, quarrels, fear. They know the
@@ -311,7 +311,7 @@ sentence); the restless dead's is still **[Claude]**.
   not the place's creatures at all. They are its oldest visitors. This holds
   for now; it is hard to make it mean something in play, and it may change if
   no way is found.
-- **The restless dead** **[Claude]** are those who died below and did not stay down. Nobody
+- **The restless dead** are those who died below and did not stay down. Nobody
   knows why some do. Some of them were visitors, and a line that goes on long
   enough meets its own.
 - **Natives** are of a phase. They are there when it is and not when it is not,
@@ -456,9 +456,7 @@ Checks for a new phase, dungeon, creature, find, person or line of text:
 ## Undecided
 
 - The Castle's wrong detail (The place): the first proposal was turned down,
-  the second is not ruled on.
-- The restless dead's line (Those below): not ruled on.
-- What the Stillness embodies: no change at all, the third of a trio with the
+  the second is not ruled on.- What the Stillness embodies: no change at all, the third of a trio with the
   Tempest and the Mire, or something kept for the true ending.
 - What the Rime, the Tempest and the Mire show when understood.
 - How the goblins being the oldest visitors comes to mean something in play.

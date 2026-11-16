@@ -739,7 +739,7 @@ with the map full screen and panels as overlays.
 ## Still Claude's
 
 None in this document: the owner took up all seven on 2026-11-16 (casting and shooting as a
-direction, unfinished). [[bible]] still has two: the Castle's wrong detail and the restless dead.
+direction, unfinished). [[bible]] still has one: the Castle's wrong detail.
 
 ## Undecided
 
