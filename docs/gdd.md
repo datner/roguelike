@@ -248,7 +248,7 @@ sleeping war party round something worth having. **Now:** planned.
   1 means a character either re-walks floors that teach nothing, which pillar 2 calls pointless
   and pillar 3 says should be one keystroke, or never sees a bottom. **Now:** every dive starts at
   floor 1.
-- **[Claude] What going home costs is the phase.** With the rule above alone, going home would be
+- **What going home costs is the phase.** With the rule above alone, going home would be
   free and no way-landing would be a decision. So the phase turns when you come home (see Phases):
   this phase's deeper floors, natives and bottom are gone until it comes round again. Push on and
   you keep the phase and risk the cargo and the life; go home and you keep the cargo and lose the
@@ -306,11 +306,12 @@ dove twice, lost his arm, and is leaving, and who tells you something; or a myst
 - **A phase can be understood**, and an understood phase shows a further one (the Embers shows the
   Pyre). Understanding is lineage knowledge. See "Signs and understanding" below.
 - **A dive is fixed to the phase it began in.**
-- **How a phase is reached. Now:** you wait at camp for any phase you like, in one keystroke. The
-  owner calls this unsettled and due to change in a big way; the bible forbids a person choosing,
-  summoning or steering a phase. And under pillars 3 and 5 together, anything reachable by waiting
-  is free, so "waiting for a phase" is choosing one under another name.
-- **[Claude] The phase turns when you come home.** There is one phase for the world. It moves one
+- **How a phase is reached. Now:** you wait at camp for any phase you like, in one keystroke.
+  This selector stays for now, so the owner can playtest any phase; it goes when the turning
+  below is built and played. It is not the design: the bible forbids a person choosing, summoning
+  or steering a phase, and under pillars 3 and 5 together anything reachable by waiting is free,
+  so "waiting for a phase" is choosing one under another name.
+- **The phase turns when you come home.** There is one phase for the world. It moves one
   place along the wheel each time a character returns from a dive that reached a way-landing, and
   by a rolled amount across the gap between lives. Nobody waits for a phase and nobody picks one.
   What the player chooses is which dungeon to enter in the phase that has come, and how far to go
@@ -626,7 +627,7 @@ The experiment of this game is a system as interconnected as possible. This tabl
 | Fights | skills, styles, terrain, phase leans, intents | growth (stakes), deeds, rest | casting and shooting have no decisions of their own |
 | Rest | fights, floor | dive decisions | nothing carries between floors |
 | Finds | crafting rules, phase, depth | builds, trade, talking, legacy | **Now** flat, with no valuables |
-| Dives | dungeons, phase, landings | everything | **Now** no start at a landing; what going home costs is not ruled |
+| Dives | dungeons, phase, landings | everything | **Now** no start at a landing; going home costs nothing |
 | Phases | the wheel, lineage lore | fights, finds, crafting, factions, styles, discovery, attunement | reached by free choice; opposites read by nothing |
 | Skills | every action | every number | none |
 | Discovery | skills, styles, stakes, phase, standing | styles, recipes, journal, legacy | none |
@@ -738,14 +739,13 @@ with the map full screen and panels as overlays.
 
 Each is marked **[Claude]** where it stands. In order of how much rests on them:
 
-1. The phase turns when you come home; nobody waits for one or picks one (Dives, Phases).
-2. The first dive: the one-armed wanderer, his camp, what he left below (Dives).
-3. The rules that keep a want from being a chore (Origins).
-4. The game says what a thing does, never what it is (Rules every system shares).
-5. Casting is a decision about payment, shooting about ground, and both make openings (Fights).
-6. Attunement grows by use, not time spent (Phases).
-7. The other kinds of character ending (Endings).
-8. The true ending is reached by understanding (Endings).
+1. The first dive: the one-armed wanderer, his camp, what he left below (Dives).
+2. The rules that keep a want from being a chore (Origins).
+3. The game says what a thing does, never what it is (Rules every system shares).
+4. Casting is a decision about payment, shooting about ground, and both make openings (Fights).
+5. Attunement grows by use, not time spent (Phases).
+6. The other kinds of character ending (Endings).
+7. The true ending is reached by understanding (Endings).
 
 ## Undecided
 
