@@ -60,7 +60,9 @@ Done when: the tests above pass, `scripts/check.sh` is green, the slice is marke
 - A condition goes first: "If X, do Y", not "Do Y if X".
 - A step whose reason isn't obvious gets a `Why:` line, so the agent can adapt when the code
   differs from the plan instead of following it blindly. Obvious steps get none.
-- `Done when:` ends every open slice: what must be true, checkable without asking. `scripts/plans.sh
+- `Done when:` ends every open slice: what must be true, checkable without asking. "The
+  check is green" there means `scripts/check.sh --changed`, which runs only what the slice's
+  files can break; a plan's last slice names the whole `scripts/check.sh`. `scripts/plans.sh
   --lint` rejects an open slice without one; done slices are history and keep their old form.
 - Design reasons belong in `## Decisions`, not in the slice; the slice points there.
 - An open slice's heading ends with its tier: `— open (mechanical)`, `(development)` or

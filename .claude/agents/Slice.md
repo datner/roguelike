@@ -24,11 +24,15 @@ CLAUDE.md applies in full; these are the parts that matter most here.
    break an invariant, stop and report `blocked` with the question instead of
    choosing.
 4. Use the terms in `docs/glossary.md` in code, commits and the report.
-5. When the slice's `Done when:` holds and `scripts/check.sh` passes, mark the
+5. When the slice's `Done when:` holds and `scripts/check.sh --changed`
+   passes (it checks only what your changed files can break; run it once, in
+   the foreground, before committing; the whole `scripts/check.sh` only if
+   the slice is the plan's last or says so), and `scripts/shots.sh --check`
+   passes for a drawing change, mark the
    slice done in its plan file, then commit (conventional, scoped by crate).
 6. The slice's heading names its tier (`docs/plans/README.md`, Tiers) and the
    tier has a budget of tool calls: mechanical 40, development 80, design
-   120. Count as you go. At the budget, or when `scripts/check.sh` has failed
+   120. Count as you go. At the budget, or when the check has failed
    twice, stop: commit nothing, leave your work in the tree, and report
    `Status: blocked: tier` with what is done, what is not, and what made it
    hard. Why: a slice too big for its tier costs less finished by the next

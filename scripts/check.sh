@@ -3,9 +3,17 @@
 # Quiet on success (one line per step); on failure prints only the failing
 # step's output, capped, so agent context isn't flooded.
 #
-# Usage: scripts/check.sh [STEP|GROUP]...   (none: every step)
+# Usage: scripts/check.sh [STEP|GROUP]...   (none: every step but nudge)
+#        scripts/check.sh --changed [REF]   only what the changed files can break: the files
+#          differing from REF (default HEAD) plus untracked ones pick the steps and the crates.
+#          game/, data/, the manifests or scripts/ -> everything; front/ or fixtures/ -> front
+#          and gui; gui/ -> gui; bench/ -> bench; docs only -> the docs group. Never nudge. A slice runs
+#          this; a plan's last slice runs the whole, and the main session at a gate runs `full`.
 #   groups: docs (the doc checks, no cargo), lint (docs + fmt, boundary, test-data, clippy),
-#           tests (test, nudge)
+#           tests (test), full (every step, nudge included)
+#   nudge reruns game's tests on moved numbers and is the slowest step by far, so it runs only
+#   when named (`nudge` or `full`): after adding or changing game tests that read content, and
+#   at a gate. Each step prints the seconds it took.
 #   steps:  fmt map plan-status decisions boundary connections plans links skills clippy
 #           test-data test nudge
 set -euo pipefail
@@ -17,11 +25,41 @@ STEPS=(fmt map plan-status decisions boundary connections plans links glossary s
 declare -A STEP_GROUPS=(
   [docs]="map plan-status decisions connections plans links glossary skills"
   [lint]="fmt map plan-status decisions boundary connections plans links glossary skills clippy test-data"
-  [tests]="test nudge"
+  [tests]="test"
+  [full]="${STEPS[*]}"
 )
 declare -A selected=()
+# The crates clippy and the tests cover; empty means the workspace.
+PKGS=()
+if [[ ${1:-} == --changed ]]; then
+  changed=$({ git diff --name-only "${2:-HEAD}"; git ls-files --others --exclude-standard; } | sort -u)
+  set --
+  hit() { grep -qE "$1" <<<"$changed"; }
+  if [[ -z $changed ]]; then
+    echo "nothing changed"
+    exit 0
+  elif hit '^(game|data|scripts|\.cargo)/|^(Cargo\.(toml|lock)|rust-toolchain\.toml|flake\.(nix|lock))$'; then
+    : # Everything depends on these: every step, the whole workspace.
+  else
+    hit '^(front|fixtures)/' && PKGS+=(front gui)
+    hit '^gui/' && PKGS+=(gui)
+    hit '^bench/' && PKGS+=(bench)
+    set -- docs
+    if ((${#PKGS[@]} > 0)); then
+      set -- docs fmt boundary clippy test-data test
+      mapfile -t PKGS < <(printf '%s\n' "${PKGS[@]}" | sort -u)
+    fi
+  fi
+  echo "checking: ${*:-everything}${PKGS[*]:+ (${PKGS[*]})}"
+fi
+pkg_flags=(--workspace)
+if ((${#PKGS[@]} > 0)); then
+  pkg_flags=()
+  for pkg in "${PKGS[@]}"; do pkg_flags+=(-p "$pkg"); done
+fi
 if (($# == 0)); then
   for step in "${STEPS[@]}"; do selected[$step]=1; done
+  unset "selected[nudge]"
 fi
 for arg in "$@"; do
   if [[ -n ${STEP_GROUPS[$arg]:-} ]]; then
@@ -39,11 +77,11 @@ run() {
   local name=$1
   shift
   want "$name" || return 0
-  local out
+  local out began=$SECONDS
   if out=$("$@" 2>&1); then
-    echo "ok   $name"
+    echo "ok   $name ($((SECONDS - began))s)"
   else
-    echo "FAIL $name"
+    echo "FAIL $name ($((SECONDS - began))s)"
     echo "$out" | head -n "$MAX_LINES"
     failed=1
   fi
@@ -157,9 +195,9 @@ test_data() {
     return 1
   fi
 }
-run clippy   cargo clippy --workspace --all-targets --quiet -- -D warnings
+run clippy   cargo clippy "${pkg_flags[@]}" --all-targets --quiet -- -D warnings
 run test-data test_data
-run test     cargo test --workspace --quiet
+run test     cargo test "${pkg_flags[@]}" --quiet
 # Game tests may not pin the shipped numbers: they run again on a copy with the numbers moved.
 run nudge    scripts/nudge.sh
 exit "$failed"

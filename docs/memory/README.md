@@ -17,6 +17,7 @@ How to write one: the `knowledge-base` skill.
 - [[Commits and breaking changes]] — commit at slice ends without asking; land by rebase, never a merge commit; breaking changes OK
 - [[Plan the whole task]] — a requested plan covers every slice
 - [[Slices by tier]] — tag slices mechanical/development/design; Haiku/Sonnet/Opus; trip one tier up, split past design
+- [[Check only what changed]] — slices run `check.sh --changed`; the whole check at a plan's end and a gate
 - [[Agent tooling is mine to decide]] — implement agent-facing tooling without asking
 - [[One concern per part]] — language/display data get their own component
 - [[Keyboard-first controls]] — mouse only complements keyboard flows

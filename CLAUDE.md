@@ -7,8 +7,14 @@ already runs in it, so commands need no `nix develop` prefix.
 
 - **Before saying you're done:** `scripts/check.sh` (fmt, code map, crate
   boundary, plan format, glossary, skills' pointers, clippy `-D warnings`,
-  tests). Quiet on success; prints each failed step. Narrow it with `docs`
-  (seconds; enough for a change only under `docs/`), `lint`, `tests`, or a
+  tests). Quiet on success; prints each failed step. `scripts/check.sh
+  --changed` runs only what the changed files can break (a `gui/` change:
+  the docs checks, fmt, clippy and tests of `gui`; `game/` or `data/`:
+  everything) and is what a slice runs; the whole runs at a plan's last
+  slice. `nudge` (game's tests again on moved numbers, the slowest step by
+  far) runs only when named, `scripts/check.sh nudge` or `full`: after
+  adding or changing game tests that read content, and at a gate. Each step
+  prints its seconds. Or narrow by hand with `docs`, `lint`, `tests`, or a
   step name.
 - Code map: `scripts/map.sh` regenerates `docs/MAP.md`; `check.sh` rewrites a
   stale one and says so (commit it with the change).
