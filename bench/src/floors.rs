@@ -164,21 +164,29 @@ pub fn floors(runs: &[DiveRun]) -> Vec<FloorSummary> {
         .collect()
 }
 
-/// A kind holding this share of a build's won-fight turns counts toward the pooled kinds.
+/// A kind holding this share of a build's acting turns counts toward the pooled kinds.
 pub const POOLED_SHARE: f64 = 0.05;
 
+/// The kinds that are not a choice among actions: walking to the foe, and passing.
+fn is_acting(kind: &str) -> bool {
+    kind != "approach" && kind != "wait"
+}
+
 /// How varied a build's won fights were over a dive (docs/plans/turn-feel.md): the numbers the
-/// `variety` target judges.
+/// `variety` target judges. All but `won` and `approach` are over acting turns: the turns of won
+/// fights that are not `approach` or `wait`.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Variety {
     /// Won fights over all runs.
     pub won: usize,
     /// Distinct action kinds per won fight, mean.
     pub kinds: f64,
-    /// Kinds holding `POOLED_SHARE` or more of the turns of all won fights.
+    /// Kinds holding `POOLED_SHARE` or more of all acting turns.
     pub pooled: usize,
-    /// The commonest kind over all won fights' turns, and its share of them.
+    /// The commonest kind over all acting turns, and its share of them.
     pub most: Option<(String, f64)>,
+    /// The share of all won-fight turns that were `approach` or `wait`: what was left out.
+    pub approach: f64,
 }
 
 pub fn variety(runs: &[DiveRun]) -> Variety {
@@ -188,26 +196,33 @@ pub fn variety(runs: &[DiveRun]) -> Variety {
         .flat_map(|floor| &floor.won)
         .collect();
     let mut totals: BTreeMap<&str, u32> = BTreeMap::new();
+    let (mut all, mut acting) = (0.0, 0.0);
     for fight in &fights {
         for (kind, turns) in *fight {
-            *totals.entry(kind).or_default() += turns;
+            all += f64::from(*turns);
+            if is_acting(kind) {
+                acting += f64::from(*turns);
+                *totals.entry(kind).or_default() += turns;
+            }
         }
     }
-    let all = f64::from(totals.values().sum::<u32>());
     if fights.is_empty() || all == 0.0 {
         return Variety::default();
     }
+    let acting_kinds =
+        |fight: &&BTreeMap<String, u32>| fight.keys().filter(|k| is_acting(k)).count();
     Variety {
         won: fights.len(),
-        kinds: fights.iter().map(|fight| fight.len() as f64).sum::<f64>() / fights.len() as f64,
+        kinds: fights.iter().map(|f| acting_kinds(f) as f64).sum::<f64>() / fights.len() as f64,
         pooled: totals
             .values()
-            .filter(|&&turns| f64::from(turns) / all >= POOLED_SHARE)
+            .filter(|&&turns| f64::from(turns) / acting >= POOLED_SHARE)
             .count(),
         most: totals
             .iter()
             .max_by_key(|&(name, turns)| (*turns, std::cmp::Reverse(*name)))
-            .map(|(name, turns)| (name.to_string(), f64::from(*turns) / all)),
+            .map(|(name, turns)| (name.to_string(), f64::from(*turns) / acting)),
+        approach: (all - acting) / all,
     }
 }
 
@@ -350,11 +365,12 @@ pub fn report(out: &mut String, rows: &[DiveRow], seeds: u64, targets: &Targets)
 
 /// Per build over the whole dive, not per floor (a floor has too few won fights to say much): how
 /// many action kinds its won fights used. `kinds` is the mean distinct kinds per won fight,
-/// `kinds pooled` the kinds holding 5% or more of all won-fight turns, `most used` the commonest.
+/// `kinds pooled` the kinds holding 5% or more of all acting turns, `most used` the commonest, all over
+/// acting turns (not `approach` or `wait`); `approach` is the share of won-fight turns left out.
 fn varieties(out: &mut String, rows: &[&DiveRow]) {
     let _ = writeln!(
         out,
-        "\n| build | won fights | kinds | kinds pooled | most used |\n|---|---|---|---|---|"
+        "\n| build | won fights | kinds | kinds pooled | most used | approach |\n|---|---|---|---|---|---|"
     );
     for row in rows {
         let variety = variety(&row.runs);
@@ -364,8 +380,12 @@ fn varieties(out: &mut String, rows: &[&DiveRow]) {
         );
         let _ = writeln!(
             out,
-            "| {} | {} | {:.1} | {} | {most} |",
-            row.build, variety.won, variety.kinds, variety.pooled
+            "| {} | {} | {:.1} | {} | {most} | {:.0}% |",
+            row.build,
+            variety.won,
+            variety.kinds,
+            variety.pooled,
+            variety.approach * 100.0
         );
     }
 }
@@ -495,7 +515,7 @@ pub fn json(rows: &[DiveRow], targets: &Targets) -> String {
             format!(
                 "{{\"build\":{},\"dive\":{},\"dungeon\":{},\"phase\":{},\"floors_asked\":{},\
                  \"runs\":{},\"floors\":[{}],\"depth\":{},\"bottom\":{},\"died\":{},\"stuck\":{},\"causes\":[{}],\
-                 \"top_skill\":{},\"reach\":[{}],\"variety\":{{\"won\":{},\"kinds\":{},\"pooled\":{},\"most\":{most}}}}}",
+                 \"top_skill\":{},\"reach\":[{}],\"variety\":{{\"won\":{},\"kinds\":{},\"pooled\":{},\"most\":{most},\"approach\":{}}}}}",
                 text(&row.build),
                 text(&row.dive.name),
                 text(&row.dive.dungeon),
@@ -515,7 +535,8 @@ pub fn json(rows: &[DiveRow], targets: &Targets) -> String {
                 reaches.join(","),
                 variety.won,
                 number(variety.kinds),
-                variety.pooled
+                variety.pooled,
+                number(variety.approach)
             )
         })
         .collect();
@@ -631,10 +652,11 @@ mod tests {
                 .collect::<BTreeMap<_, _>>()
         };
         let mut won = floor(10, vec![4, 4, 4]);
-        // 18 bumps, 1 step, 1 Trip: pooled over the dive, the step and the Trip hold exactly 5%.
+        // 18 bumps, 1 step back and 1 Trip are 20 acting turns: the other two hold exactly 5%.
+        // The 4 approaches and the wait are left out of them.
         won.won = vec![
-            kinds(&[("bump", 9), ("step", 1)]),
-            kinds(&[("bump", 9), ("Trip", 1)]),
+            kinds(&[("bump", 9), ("step back", 1), ("approach", 4)]),
+            kinds(&[("bump", 9), ("Trip", 1), ("wait", 1)]),
         ];
         let run = DiveRun {
             start: BTreeMap::new(),
@@ -646,6 +668,23 @@ mod tests {
         assert_eq!(variety.kinds, 2.0);
         assert_eq!(variety.pooled, 3);
         assert_eq!(variety.most, Some(("bump".to_string(), 0.9)));
+        assert_eq!(variety.approach, 0.2);
+
+        // Approach, approach, bump, bump, Trip: two acting kinds, none counted for the walk.
+        let mut one = floor(5, vec![5]);
+        one.won = vec![kinds(&[("approach", 2), ("bump", 2), ("Trip", 1)])];
+        let run = DiveRun {
+            start: BTreeMap::new(),
+            floors: vec![one],
+            ended: End::Depth,
+        };
+        let variety = super::variety(&[run]);
+        assert_eq!(variety.kinds, 2.0);
+        assert_eq!(variety.pooled, 2);
+        let (kind, share) = variety.most.unwrap();
+        assert_eq!(kind, "bump");
+        assert!((share - 2.0 / 3.0).abs() < 1e-9);
+        assert!((variety.approach - 0.4).abs() < 1e-9);
         assert_eq!(super::variety(&[]), Variety::default());
     }
 

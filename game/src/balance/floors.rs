@@ -94,7 +94,7 @@ pub struct FloorRun {
     pub fights: Vec<u32>,
     /// Of the fights that were won (ended with no enemy in view, the build
     /// alive and a foe dead in it), the turns spent on each action kind.
-    /// A kind is `bump`, `step`, `wait`, `shot`, or a technique's or spell's
+    /// A kind is `bump`, `step back`, `approach`, `wait`, `shot`, or a technique's or spell's
     /// name (docs/plans/turn-feel.md, Decisions).
     pub won: Vec<BTreeMap<String, u32>>,
     /// Materials carried on leaving: what the dive would bank so far.
@@ -215,7 +215,7 @@ fn floor(state: &mut GameState, build: &Build) -> (FloorRun, Option<End>) {
             run.keypresses += 1;
             *fight.get_or_insert(0) += 1;
             let kind = if retreat(state, build) {
-                "step".to_string()
+                "step back".to_string()
             } else {
                 act(state, build, target).unwrap_or_else(|| {
                     time::submit(state, Command::Wait(player));
@@ -469,14 +469,14 @@ fn act(state: &mut GameState, build: &Build, target: Entity) -> Option<String> {
 }
 
 /// What `act` is as an action kind: a bump is an attack only on an adjacent
-/// foe, otherwise a step.
+/// foe, otherwise an approach.
 fn kind(state: &GameState, act: &Act, target: Entity) -> String {
     match act {
         Act::Bump => {
             let adjacent = position(state, state.player)
                 .zip(position(state, target))
                 .is_some_and(|(from, at)| crate::ranged::distance(from, at) == 1);
-            if adjacent { "bump" } else { "step" }.to_string()
+            if adjacent { "bump" } else { "approach" }.to_string()
         }
         Act::Perform(name) | Act::Cast(name) => name.clone(),
         Act::Fire => "shot".to_string(),
@@ -761,13 +761,13 @@ mod tests {
             .first()
             .unwrap_or_else(|| panic!("no goblin died: {run:?}"));
         assert_eq!(kinds.values().sum::<u32>(), run.fights[0]);
-        assert!(kinds["step"] >= 1 && kinds["bump"] >= 1, "{kinds:?}");
+        assert!(kinds["approach"] >= 1 && kinds["bump"] >= 1, "{kinds:?}");
     }
 
     #[test]
     fn a_fight_with_no_death_is_not_won() {
         let mut run = FloorRun::default();
-        let kinds = BTreeMap::from([("step".to_string(), 2), ("bump".to_string(), 1)]);
+        let kinds = BTreeMap::from([("approach".to_string(), 2), ("bump".to_string(), 1)]);
         end_fight(&mut run, 3, kinds.clone(), false);
         assert_eq!(run.fights, [3]);
         assert!(run.won.is_empty(), "a foe fled or was given up on");

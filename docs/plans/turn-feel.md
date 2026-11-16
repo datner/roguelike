@@ -28,12 +28,16 @@ opening and spending it, and the bench report shows whether each origin's line d
 
 - **An action kind** is what the bot chose on a turn of a fight: `bump` (an attack on an adjacent
   foe), `shaped bump` (a bump whose weapon shape struck a second creature or knocked one back),
-  each technique and each spell by its name, `shot`, `step` (any move that is not an attack) and
-  `wait`. Why by name: Trip and Lunge are different decisions. The cost: a build that cycles
-  three spells passes on names alone; the owner's weekly play is the instrument for that.
+  each technique and each spell by its name, `shot`, `step back` (a move that is not toward a
+  foe), `approach` (a move toward one) and `wait`. Why by name: Trip and Lunge are different
+  decisions. The cost: a build that cycles three spells passes on names alone; the owner's weekly
+  play is the instrument for that.
+- **The target is judged over acting turns**: the turns of won fights that are not `approach` or
+  `wait`. Why: walking to the foe is not a choice among actions, and counting it let walk-and-bump
+  pass as two kinds under 60% each. The share left out is reported beside the numbers.
 - **A won fight** is one that ended with no enemy in view, the build alive, and at least one foe
   dead in it. A fight a foe fled or the bot gave up on is not won.
-- **The target is judged per build over a dive, pooled**: over all turns of its won fights, at
+- **The target is judged per build over a dive, pooled**: over all acting turns of its won fights, at
   least three kinds each hold 5% or more, and no kind holds over 60%. Per-fight means are shown
   beside it. Why pooled: most fights last five turns, too few for three kinds each.
 - **"At par" is the four origins' builds, naive and careful, on the Caves dive.** The bench has no
@@ -80,7 +84,7 @@ opening and spending it, and the bench report shows whether each origin's line d
 
 ### 1. The measure — done
 
-Baseline, Caves dive (kinds per won fight, kinds pooled, most used): pit fighter 3.4, 4, step 55%; duelist 1.8, 2, step 51%; hedge mage 2.6, 4, step 29%; wanderer 1.7, 3, step 49%; careful: pit fighter 3.4, 4, step 57%; duelist 1.8, 2, step 51%; wanderer 1.7, 3, step 54% (no careful hedge mage build exists). Two misses: both duelists pool 2 kinds. `step` is the commonest kind of every build; the numbers sit in their own table per dive, not per floor row.
+Baseline, Caves dive, over acting turns (kinds per won fight, kinds pooled, most used and share; approach and wait left out): pit fighter 2.6, 3, bump 54% (57%); duelist 1.0, 1, bump 100% (51%); hedge mage 2.2, 4, ArcaneLance 37% (29%); wanderer 1.1, 2, bump 85% (52%); careful: pit fighter 2.7, 4, bump 49% (54%); duelist 1.0, 1, bump 99% (50%); wanderer 1.1, 3, bump 75% (49%). In brackets, the share of won-fight turns that were approach or wait. Seven variety misses: both duelists and the naive wanderer miss both the pooled kinds and the share; the careful wanderer misses the share only. The numbers sit in their own table per dive, not per floor row.
 
 - In `game/src/balance/floors.rs`, make the bot's choice of `Act` visible to its fight loop, and
   record per fight the kind of each turn (Decisions, An action kind) and whether a foe died in it.

@@ -236,9 +236,9 @@ pub fn misses(rows: &[DiveRow], targets: &Targets) -> Vec<Miss> {
             target.builds.contains(&row.build) && target.dives.contains(&row.dive.name)
         }) {
             // A build that won no fight has nothing to judge.
-            let Some((kind, most)) = variety.most.as_ref() else {
+            if variety.won == 0 {
                 continue;
-            };
+            }
             if variety.pooled < target.kinds {
                 misses.push(miss(
                     "kinds pooled",
@@ -246,7 +246,11 @@ pub fn misses(rows: &[DiveRow], targets: &Targets) -> Vec<Miss> {
                     (target.kinds as f64, f64::INFINITY),
                 ));
             }
-            if *most > target.share {
+            if let Some((kind, most)) = variety
+                .most
+                .as_ref()
+                .filter(|(_, most)| *most > target.share)
+            {
                 misses.push(miss(
                     &format!("share of {kind}"),
                     format!("{:.0}%", most * 100.0),
@@ -360,8 +364,8 @@ mod tests {
         assert_eq!(misses[2].value, "~20");
     }
 
-    /// Two won fights of a step, a Trip and bumps each: 3 and 3 bumps make 6 of 10 turns,
-    /// three kinds pooled and none over 60%.
+    /// Two won fights of a step back, a Trip and bumps each: 3 and 3 bumps make 6 of 10 turns,
+    /// three kinds pooled and none over 60%. An approach would not count.
     fn varied_row(bumps: u32, more: u32) -> DiveRow {
         let fight = |kinds: &[(&str, u32)]| {
             kinds
@@ -381,8 +385,8 @@ mod tests {
                 start: BTreeMap::new(),
                 floors: vec![FloorRun {
                     won: vec![
-                        fight(&[("step", 1), ("bump", bumps), ("Trip", 1)]),
-                        fight(&[("step", 1), ("bump", more), ("Trip", 1)]),
+                        fight(&[("step back", 1), ("bump", bumps), ("Trip", 1)]),
+                        fight(&[("step back", 1), ("bump", more), ("Trip", 1)]),
                     ],
                     ..FloorRun::default()
                 }],

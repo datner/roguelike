@@ -67,7 +67,7 @@ you which meaning keeps the bare word.
 - **bench report** — `bench/report.md`; **agent report** — what a spawned agent returns. Never bare "report" when both are in play.
 - **shot** — a gui screenshot from `scripts/shots.sh`, checked against its **reference** in `gui/tests/snapshots/`. Say: "ranged shot" for `aim::Shot`.
 - **front session** — `front::Session`; **agent session** — a Claude session. Bare "session" means the agent's.
-- **action kind** — what the floor bot chose on one turn of a fight, as the bench counts it: bump, shaped bump, a technique or spell by name, shot, step, wait. **won fight** — one that ended with no enemy in view, the build alive and a foe dead.
+- **action kind** — what the floor bot chose on one turn of a fight, as the bench counts it: bump, shaped bump, a technique or spell by name, shot, step back, approach, wait. **won fight** — one that ended with no enemy in view, the build alive and a foe dead.
 - **word list** — `docs/words.md`: the lines a player reads that a plan changed, before and after, which the owner corrects in place.
 - **brief** — the prompt a spawned agent gets (global CLAUDE.md, Writing for agents).
 

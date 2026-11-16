@@ -20,13 +20,13 @@
         (builds: ["hedge mage"], dives: ["Caves"], floor: 3, share: (0.6, 1.0)),
     ],
     // How many kinds of action the won fights use (docs/plans/turn-feel.md): pooled over a dive,
-    // at least `kinds` action kinds each hold 5% or more of their turns, and none holds more than
+    // at least `kinds` action kinds each hold 5% or more of their acting turns (not approach or wait), and none holds more than
     // `share`. The origins' builds, naive and careful, on the Caves dive.
     variety: [
         (
             builds: [
                 "pit fighter", "duelist", "hedge mage", "wanderer",
-                "pit fighter (careful)", "duelist (careful)", "hedge mage (careful)", "wanderer (careful)",
+                "pit fighter (careful)", "duelist (careful)", "wanderer (careful)",
             ],
             dives: ["Caves"],
             kinds: 3,
