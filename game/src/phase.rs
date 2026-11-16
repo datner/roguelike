@@ -583,4 +583,21 @@ pub(crate) mod tests {
         let state = crate::state::tests::bare_state();
         assert!(phases(&state).iter().all(|phase| phase.refused.is_some()));
     }
+
+    /// Folk names take "the" and a capital (docs/bible.md); pins no wording.
+    #[test]
+    fn shipped_phase_and_dungeon_names_are_folk_names() {
+        let blueprints = crate::Blueprints::load(&crate::testkit::data()).unwrap();
+        let folk = |name: &str| {
+            name.strip_prefix("the ")
+                .and_then(|rest| rest.chars().next())
+                .is_some_and(char::is_uppercase)
+        };
+        for phase in blueprints.phases() {
+            assert!(folk(&phase.name), "phase {:?}", phase.name);
+        }
+        for (key, dungeon) in blueprints.dungeons() {
+            assert!(folk(&dungeon.name), "dungeon {key}: {:?}", dungeon.name);
+        }
+    }
 }

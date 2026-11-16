@@ -154,8 +154,8 @@ everything after it is widening something known to be good, and so there is a th
 
 **Plans**, in order:
 
-1. `setting` — the bible's blocking questions settled, and the words of this one floor rewritten.
-   Not code; the owner's, with drafts to react to.
+1. `setting` — built: the bible's blocking questions settled, and the words of this one floor
+   rewritten. Not code; the owner's, with drafts to react to.
 2. `turn-feel` — the bench's action-variety measure and its baseline; then weapon shapes for the
    bump, and openings made and spent, over the weapons and techniques that exist.
 3. `intents` — every hostile on the floor shows its next action.
@@ -525,7 +525,7 @@ The owner's calls. Each has a recommendation, taken as the plan until changed.
 | The setting | `docs/bible.md`, under correction with the owner; its Proposed lines are the open calls | now, before `setting` |
 | The look | glyphs with an art direction: season palettes, light, motion, weather; no tileset needed | now, before `look` |
 | The engine | move `gui`'s map and effects to `bevy_egui` at the start of `look`; the look hits ADR 0020's triggers 3, 5 and 7 | `look` |
-| A name | pick before the first devlog post; nothing public can start without it; the setting should give it | 0.0 |
+| A name | picked: _Those Who Came_ (`setting`) | 0.0 |
 | Commercial or free | premium on Steam and itch; the alpha free on itch until the Steam page | 0.1 |
 | A licence for the repository | all rights reserved while private; decide on opening at 1.0 | 0.1 |
 | A tileset | not now; revisit at 0.3 only if playtesters bounce off glyphs | 0.3 |
@@ -539,8 +539,8 @@ The owner's calls. Each has a recommendation, taken as the plan until changed.
 
 The first three jobs.
 
-1. `setting`: the owner's corrections to [[bible]] until its blocking questions are closed.
-2. `turn-feel`, starting with the bench's action-variety baseline, so the complaint has a number.
+1. `turn-feel`, starting with the bench's action-variety baseline, so the complaint has a number.
+2. `intents`: every hostile on the floor shows its next action.
 3. `look`, as a document with mock shots, before any drawing code.
 
 CI (Automation, step 1) is agent work that runs beside these and waits on none of them.

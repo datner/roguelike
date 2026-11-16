@@ -1,4 +1,4 @@
-# roguelike
+# Those Who Came
 
 A roguelike (Caves of Qud-inspired) in a terminal-looking window, structured so the
 rendering/simulation seam is enforced by the compiler rather than by
@@ -45,8 +45,8 @@ This is a Cargo workspace with four crates:
   - Phases (`data/phases.ron`): the world turns through phases. At camp you
     wait for one (a single action); the next dive is in it all the way
     down. A dungeon's spawn entries may belong to some phases only (the
-    caves' shamans and extra finds come with the embers), and the phase is
-    part of every floor's seed. Each phase but the stillness leans the
+    Caves' shamans and extra finds come with the Embers), and the phase is
+    part of every floor's seed. Each phase but the Stillness leans the
     world (ADR 0027): its element hits harder for everyone, it bends one
     rule (light, stamina, missiles, steps), it has its own natives and a
     find, and fighting in it trains its attunement, which softens its

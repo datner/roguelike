@@ -2,8 +2,8 @@
 permalink: roguelike/plans/setting
 title: setting
 type: note
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 
 # Plan: setting — the bible's blocking questions settled, and one floor's words in its voice
@@ -141,7 +141,7 @@ updated references.
 Done when: no line in the list fails the checklist, `docs/words.md` has the rows and the count,
 `scripts/check.sh` is green, the slice is marked done and committed.
 
-### 5. Proof — open
+### 5. Proof — done
 
 - Drive a `front::Session` in a test from a new character through arrival on a Caves floor to a
   death, collect every log line and status line shown, and assert none contains "!" or "?" and

@@ -1054,4 +1054,74 @@ mod tests {
             session.status()
         );
     }
+
+    /// Every line the player is shown so far: the log, the status line and
+    /// the death panel. Key hints are not among them.
+    fn shown(session: &Session) -> Vec<String> {
+        let mut shown = lines(session);
+        shown.push(session.status());
+        shown.extend(session.death_panel().into_iter().flatten());
+        shown
+    }
+
+    /// The voice (docs/bible.md, the checklist in docs/plans/setting.md): no
+    /// line a player reads has an exclamation mark or asks them a question.
+    /// A property over real play, so it pins no wording; the names' capitals
+    /// are `game`'s test over the shipped `data/`, as this loads the frozen
+    /// `fixtures/data/`.
+    #[test]
+    fn from_a_new_character_to_a_death_on_a_caves_floor_no_line_has_a_bang_or_a_question() {
+        let mut session = session();
+        let seen = std::cell::RefCell::new(Vec::<String>::new());
+        let press = |session: &mut Session, input: Input| {
+            session.handle(input);
+            seen.borrow_mut().extend(shown(session));
+        };
+        press(&mut session, Input::Game(InputEvent::Inventory));
+        press(&mut session, Input::List(OverlayInput::Close));
+        press(&mut session, Input::Game(InputEvent::WaitForPhase));
+        press(&mut session, Input::List(OverlayInput::Select));
+        // Round the tents to the caves' entrance (data/camp.ron), then down.
+        for (dir, steps) in [(Dir::N, 3), (Dir::E, 14), (Dir::S, 3)] {
+            for _ in 0..steps {
+                press(&mut session, Input::Game(InputEvent::Move(dir)));
+            }
+        }
+        press(&mut session, Input::Game(InputEvent::Descend));
+        assert!(
+            !session.status().starts_with("Camp"),
+            "on a floor: {}",
+            session.status()
+        );
+        press(&mut session, Input::Game(InputEvent::Explore));
+        for _ in 0..10 {
+            if !session.auto_step() {
+                break;
+            }
+            seen.borrow_mut().extend(shown(&session));
+        }
+        session.stop_auto();
+        // A pack wakes beside them, and they do nothing until they are dead.
+        game::testing::sleeping_group(&mut session.state, "Goblin", 3, 2, 6);
+        game::testing::wake_all(&mut session.state);
+        for _ in 0..400 {
+            if session.state().game_over {
+                break;
+            }
+            press(&mut session, Input::Game(InputEvent::Wait));
+        }
+        assert!(session.state().game_over, "the pack kills them");
+        assert!(
+            session.status().starts_with("You are dead. "),
+            "{}",
+            session.status()
+        );
+        press(&mut session, Input::Any);
+        for line in seen.borrow().iter() {
+            assert!(
+                !line.contains('!') && !line.contains('?'),
+                "a line breaks the voice: {line:?}"
+            );
+        }
+    }
 }

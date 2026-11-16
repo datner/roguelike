@@ -8,6 +8,8 @@ permalink: roguelike/words
 
 The word list shows each line the setting plan changed, before and after, so the owner corrects words in one file and never hunts through source. Plan: `docs/plans/setting.md`.
 
+To correct a word, edit its `After` cell; an agent then applies the difference to the source and the tests that pin it.
+
 ## Slice 2: names and the data's lines
 
 | Where | Before | After |
