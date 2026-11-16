@@ -2377,7 +2377,7 @@ mod tests {
             state
                 .log
                 .recent(5)
-                .any(|line| line == "Inspiration! You discover the cleave.")
+                .any(|line| line == "Inspiration. You discover the cleave.")
         );
     }
 

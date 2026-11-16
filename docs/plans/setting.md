@@ -3,7 +3,7 @@ permalink: roguelike/plans/setting
 title: setting
 type: note
 status: open
-open_slices: 2
+open_slices: 1
 ---
 
 # Plan: setting — the bible's blocking questions settled, and one floor's words in its voice
@@ -123,7 +123,7 @@ Done when: the words above are on the screens, `docs/words.md` lists each change
 is green, `scripts/shots.sh --check` passes, the slice is marked done and committed with the
 updated references.
 
-### 4. The log — open
+### 4. The log — done
 
 - List every log line `game` can produce on this floor: each `log.push` and each
   `Subject::sentence` call in `game/src`, leaving out lines only a spell school, a phase native,

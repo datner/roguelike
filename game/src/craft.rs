@@ -717,7 +717,7 @@ mod tests {
         let _ = state.world.insert_one(player, skills);
         crate::discovery::inspire(&mut state, player);
         assert!(knows(&state, &recipe));
-        assert!(crate::testkit::last_log(&state).starts_with("Inspiration!"));
+        assert!(crate::testkit::last_log(&state).starts_with("Inspiration."));
     }
 
     #[test]

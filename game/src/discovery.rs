@@ -182,7 +182,7 @@ pub(crate) fn inspire(state: &mut GameState, learner: Entity) {
             Granted::Recipe(recipe) => {
                 crate::craft::learn(state, learner, &recipe);
                 let message = Subject::of(&state.world, learner).sentence("discover", &name);
-                state.log.push(format!("Inspiration! {message}"));
+                state.log.push(format!("Inspiration. {message}"));
                 discovered.push(name);
                 continue;
             }
@@ -203,7 +203,7 @@ pub(crate) fn inspire(state: &mut GameState, learner: Entity) {
             continue;
         }
         let message = Subject::of(&state.world, learner).sentence("discover", &name);
-        state.log.push(format!("Inspiration! {message}"));
+        state.log.push(format!("Inspiration. {message}"));
         discovered.push(name);
     }
     discovered.sort();
@@ -344,7 +344,7 @@ mod tests {
 
         let mut state = learner(&[("Dodge", 4), ("Poise", 2)]);
         train_once(&mut state);
-        assert_eq!(last_log(&state), "Inspiration! You discover Footwork.");
+        assert_eq!(last_log(&state), "Inspiration. You discover Footwork.");
         assert_eq!(proficiencies(&state), ["footwork"]);
         train_once(&mut state);
         assert_eq!(proficiencies(&state), ["footwork"], "made once");
@@ -354,7 +354,7 @@ mod tests {
     fn archery_and_unarmed_inspire_bow_dancing() {
         let mut state = learner(&[("Archery", 3), ("Unarmed", 2)]);
         train_once(&mut state);
-        assert_eq!(last_log(&state), "Inspiration! You discover Bow dancing.");
+        assert_eq!(last_log(&state), "Inspiration. You discover Bow dancing.");
         let player = state.player;
         assert!(
             crate::style::known(&state.world, player)

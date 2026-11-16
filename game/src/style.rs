@@ -493,7 +493,7 @@ mod tests {
             state
                 .log
                 .recent(5)
-                .any(|l| l == "Inspiration! You discover Fencing.")
+                .any(|l| l == "Inspiration. You discover Fencing.")
         );
         let known = styles(&state);
         assert_eq!(known.len(), 1);

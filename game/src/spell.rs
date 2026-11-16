@@ -930,7 +930,7 @@ pub(crate) fn detonate(state: &mut GameState, caster: Entity, at: (i32, i32), bl
     };
     let tiles = area::tiles(&state.map, Shape::Burst { radius }, at, at, 0);
     let caught = caught(&state.world, caster, blast.area.hits, &tiles);
-    state.log.push("The rune bursts!");
+    state.log.push("The rune bursts.");
     state.fx.push(Fx::Flight(Trail {
         glyph: '*',
         fg: Rgb(255, 90, 20),

@@ -48,3 +48,13 @@ Checked and kept: every blueprint `Name` and `Note` that reaches the Caves floor
 | Recipe chooser title | Make what? | Make |
 
 Checked and kept: the rest of the strings in `front/src` (menu, title, session, text, overlay, targeting, crafting) and `gui/src` (panels, modes, fx), key hints, and the errors for broken saves.
+
+## Slice 4: the log (3 lines)
+
+| Where | Before | After |
+| --- | --- | --- |
+| Alarm shout (`game/src/sleep.rs`) | The goblin shouts! | The goblin shouts. |
+| Rune going off (`game/src/spell.rs`) | The rune bursts! | The rune bursts. |
+| A discovery (`game/src/discovery.rs`) | Inspiration! You discover Footwork. | Inspiration. You discover Footwork. |
+
+Read 172 lines (every `log.push` and `Subject::sentence` in `game/src`), kept 169, changed 3. Lines only a spell school, a native, the Castle or crafting at camp can produce were read for the exclamation mark and the folk name only.

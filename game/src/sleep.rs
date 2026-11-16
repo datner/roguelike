@@ -115,9 +115,7 @@ pub(crate) fn alarm(state: &mut GameState, caller: Entity) {
     sleepers.sort_unstable();
     if ai::can_see_player(state, caller) {
         let shouter = Subject::of(&state.world, caller);
-        state
-            .log
-            .push(shouter.sentence("shout", "").replace('.', "!"));
+        state.log.push(shouter.sentence("shout", ""));
     }
     for (_, sleeper) in sleepers {
         state.commands.push_back(Command::Wake {
@@ -406,7 +404,7 @@ mod tests {
         assert!(dozing(&state, ally), "not its side");
         let mut lines: Vec<_> = state.log.recent(2).map(String::as_str).collect();
         lines.reverse();
-        assert_eq!(lines, ["The goblin shouts!", "The goblin wakes."]);
+        assert_eq!(lines, ["The goblin shouts.", "The goblin wakes."]);
         assert_eq!(reeling(&state), 0);
         // Only the first sighting shouts.
         let again = sleeper(&mut state, 11, 6);
