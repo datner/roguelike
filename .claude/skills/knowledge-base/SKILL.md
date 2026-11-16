@@ -39,11 +39,14 @@ Basic-memory gives every note a frontmatter block (title, type, permalink); keep
 
 ## Changing a note
 
-`bm_edit` (in Bash: `bm tool edit PATH --project roguelike --command …`, which needs no tool
-schema loaded) changes a note by heading or by exact text without the file being read first,
+`bm_edit` changes a note by heading or by exact text without the file being read first,
 touches only the lines it names, and updates the index at once. `Edit` needs the file read, and
 the index is only sure to know a plain file change after `bm reindex -p roguelike`.
 
+- Call the `bm_*` tools by default. The CLI form (`bm tool edit PATH --project roguelike
+  --command …`) is for scripts and for a single one-line change in a session that has loaded no
+  `bm_*` tool. Why: the shell mangles multi-line markdown (backticks, quotes, `$`), which the
+  tool takes as plain text.
 - Use `bm_edit` when you know the place but have not read the file:
   - `append` to add a line at a note's end; `insert_after_section` / `insert_before_section` to
     add under a heading (a new observation in a memory note, a row under a `##` list).
