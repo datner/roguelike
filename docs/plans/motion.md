@@ -2,8 +2,8 @@
 permalink: roguelike/plans/motion
 title: motion
 type: note
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 
 # Plan: motion — nothing teleports, the ground is alive, and a blow has weight
@@ -178,7 +178,7 @@ are green, the slice is marked done and committed.
 Done when: the `dust` strip shows motes only inside the pool, the tests pass, both checks are
 green, the slice is marked done and committed.
 
-### 7. Proof and the capture — open (development)
+### 7. Proof and the capture — done (development)
 
 - Add the motion toggle (F3, `--still`) with its binding in `gui/src/input.rs` and README
   Controls.

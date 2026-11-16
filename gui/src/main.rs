@@ -12,6 +12,8 @@ struct Args {
     /// Plays this character straight away instead of opening on the menu.
     character: Option<String>,
     saves_dir: Option<PathBuf>,
+    /// Starts with every motion off.
+    still: bool,
 }
 
 fn default_data_dir() -> PathBuf {
@@ -24,6 +26,7 @@ fn parse_args() -> Args {
         data_dir: default_data_dir(),
         character: None,
         saves_dir: None,
+        still: false,
     };
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
@@ -48,6 +51,7 @@ fn parse_args() -> Args {
                     parsed.saves_dir = Some(PathBuf::from(value));
                 }
             }
+            "--still" => parsed.still = true,
             _ => {}
         }
     }
@@ -71,13 +75,15 @@ fn main() -> ExitCode {
             .with_inner_size([1360.0, 920.0]),
         ..Default::default()
     };
-    let character = args.character;
+    let (character, still) = (args.character, args.still);
     let ran = eframe::run_native(
         "Those Who Came",
         options,
         Box::new(|creation| {
             gui::theme::apply(&creation.egui_ctx);
-            Ok(Box::new(App::new(setup, character)))
+            let mut app = App::new(setup, character);
+            app.set_still(still);
+            Ok(Box::new(app))
         }),
     );
     match ran {

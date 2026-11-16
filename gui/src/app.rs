@@ -100,6 +100,11 @@ impl App {
         app
     }
 
+    /// Starts with every motion off (`--still`); F3 turns it back on.
+    pub fn set_still(&mut self, still: bool) {
+        self.effects.still = still;
+    }
+
     pub fn game(&self) -> Option<&Game> {
         self.game.as_ref()
     }
@@ -156,6 +161,10 @@ impl App {
         for &press in presses {
             if press == Press::F2 {
                 self.sprites = !self.sprites;
+                continue;
+            }
+            if press == Press::F3 {
+                self.effects.still = !self.effects.still;
                 continue;
             }
             if self.press(press) == Flow::Exit {
@@ -400,6 +409,8 @@ impl eframe::App for App {
     }
 }
 
+#[cfg(test)]
+mod capture;
 #[cfg(test)]
 mod mocks;
 #[cfg(test)]

@@ -249,6 +249,9 @@ In game:
   hovering in play shows what looking would, and a right click on a panel
   row lists what you can do with it. `F2` switches between glyphs and
   sprites (`data/tiles.ron`; the shipped atlas is a placeholder).
+  `F3` turns every motion off and on again (slides, blows, deaths, the
+  living ground, dust; the light's flicker stays); `--still` starts with
+  it off.
 - `;`: look around: a cursor (`Tab` jumps between creatures in view) and
   the status bar says what is there, as much as your Beast lore reads
   (a hostile's "Next:" line, what it will do, is always there).
@@ -355,6 +358,7 @@ Each character has one save, `<saves>/<name>.ron`. The game opens on the
 title menu; `--character <name>` skips it and plays that character
 straight away (quitting still returns to the menu). `--saves <dir>`
 overrides the platform data directory. `--seed` applies to new games only.
+`--still` starts with motion off (F3 toggles).
 A save that fails to load is left untouched and the error is shown in the
 menu.
 

@@ -234,6 +234,33 @@ The owner, 2026-11-16, on the first mock shots (full text: plan `look`, Decision
 - The title is ASCII art.
 - The death screen reads like an epitaph, not a stat callout.
 - The words are jaded and indifferent with some humanity, never analytical or robotic.
+- **Water is `~` and `≈`** (the owner, on motion): the second glyph, which the plan chose and the
+  rules of the look do not name, is fine.
+
+## Motion, built
+
+Motion (plan `motion`, ADR 0033) is checked as strips on the stopped clock, left to right, beside the
+rules above (`scripts/shots.sh`, references in `gui/tests/snapshots/`):
+
+- `slide`: a step's slide in five frames, the view scrolling with it.
+  ![slide](../gui/tests/snapshots/slide.png)
+- `blow`: a heavy blow: before, the lean, the contact held (the struck in reverse video), the recoil, after.
+  ![blow](../gui/tests/snapshots/blow.png)
+- `dying`: the same blow killing: the contact held, the recoil, the glyph sinking through blood to bare ground.
+  ![dying](../gui/tests/snapshots/dying.png)
+- `ground`: a pool at 0, 2 and 4 s (water swapping `~` and `≈`, breathing), then grass leaning as the hero steps off it.
+  ![ground](../gui/tests/snapshots/ground.png)
+- `dust`: the pool of light at 0, 4 and 8 s, then a step east with the motes turning aside.
+  ![dust](../gui/tests/snapshots/dust.png)
+
+The capture the 0.0 gate judges is `docs/look/capture.mp4`: thirty seconds on the fixture
+floor, 30 frames a second, every motion on. Remake it with `nix develop -c scripts/capture.sh`
+(`scripts/capture.sh` header). F3 and `--still` turn every motion off; the light's flicker stays.
+
+**Open for the owner's later pass:**
+
+- With sprites on (F2), a dying creature only fades, and a water tile's sprite is unchecked.
+- Dust's `FAINT` and `RADIUS` (`gui/src/dust.rs`) were tuned by eye to show against the floor's dots.
 
 ## To look at again
 

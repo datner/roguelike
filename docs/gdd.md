@@ -731,8 +731,12 @@ The direction; [[bible]] says what it must mean.
   window's clock; a chasm's edge catches it as a `░` rim. Fire's moving light is not built.
 - **Nothing teleports.** Creatures slide; an attack leans in and the struck recoils; a heavy blow
   holds a frame. Length follows importance: a fifth of a second for a weak hit, up to a second and
-  a half for the rare big one, and input never waits more than a second.
+  a half for the rare big one, and input never waits more than a second. **Now:** every step, blow, recoil and death plays
+  on the window's clock (a held frame by weight, a death through blood, the player's over 1.5 s); F3 or
+  `--still` turns motion off.
 - **The ground is alive.** Water shimmers, grass bends where something hides, embers drift.
+  **Now:** water swaps `~` and `≈` and breathes, grass leans where something steps on or off it,
+  and dust hangs in the held light; hiding and embers wait for their rules.
 - **The page is plain and careful.** Thin rules, one typeface, ornament from box characters, a
   title and a death screen given room.
 - **Sound** is the phase's air first (wind, drip, fire), then one sound per kind of event, heard

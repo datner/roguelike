@@ -163,7 +163,8 @@ everything after it is widening something known to be good, and so there is a th
 4. `look` — built: the art direction as a document with mock shots (`docs/look.md`), then the
    Stillness's palette (Ash), the flickering light and the page, title and death screen built
    on eframe (ADR 0031) and shown beside their mocks.
-5. `motion` — slides, leans, recoil, the held frame, deaths, the living ground, one weather.
+5. `motion` — built: slides, leans, recoil, the held frame, deaths, the living ground, one weather,
+   with a way to turn it all off and a thirty-second capture for the 0.0 gate.
 6. `sound` — ambience for the floor and a sound per kind of event; sound reports what is out
    of sight. Needs an audio crate (`kira` or `rodio`; justify it in the plan).
 
@@ -542,9 +543,9 @@ The owner's calls. Each has a recommendation, taken as the plan until changed.
 
 ## Next
 
-The next jobs (`setting`, `turn-feel`, `intents` and `look` are built).
+The next jobs (`setting`, `turn-feel`, `intents`, `look` and `motion` are built).
 
-1. `motion`: slides, leans, recoil, the held frame, deaths, the living ground, one weather.
+1. `sound`: ambience for the floor and a sound per kind of event.
 
 CI (Automation, step 1) is agent work that runs beside these and waits on none of them.
 

@@ -466,7 +466,7 @@ fn slide_sheet() -> RgbaImage {
 }
 
 /// A game on seed 3, walked out of camp and down to the first floor.
-fn first_floor(setup: &front::title::Setup) -> game::GameState {
+pub(super) fn first_floor(setup: &front::title::Setup) -> game::GameState {
     let blueprints = game::Blueprints::load(&setup.data_dir).unwrap();
     let mut state = game::GameState::new(3, blueprints).unwrap();
     // Round the tents to the camp's entrance (data/camp.ron), then down.

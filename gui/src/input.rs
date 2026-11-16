@@ -20,6 +20,8 @@ pub enum Press {
     Delete,
     /// Shows sprites or glyphs: the window's own setting, no game key.
     F2,
+    /// Turns every motion off or on: the window's own setting, no game key.
+    F3,
 }
 
 /// This frame's key presses, in order. Releases are ignored.
@@ -72,6 +74,7 @@ fn named(key: Key, shift: bool) -> Option<Press> {
         Key::Backspace => Press::Backspace,
         Key::Delete => Press::Delete,
         Key::F2 => Press::F2,
+        Key::F3 => Press::F3,
         _ => return None,
     })
 }
