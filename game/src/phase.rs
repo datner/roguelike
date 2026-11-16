@@ -6,6 +6,7 @@ use hecs::Entity;
 use serde::Deserialize;
 
 use crate::blueprint::{BlueprintError, ron_options};
+use crate::cell::Rgb;
 use crate::dive::Place;
 use crate::entity::{DamageType, DamageTypes};
 use crate::state::GameState;
@@ -38,6 +39,121 @@ pub struct Phase {
     /// level softens its rules for the one who has it.
     #[serde(default)]
     pub attunement: Option<String>,
+    /// How the world looks while it holds (ADR 0032). Look only.
+    #[serde(default)]
+    pub palette: Palette,
+}
+
+/// A phase's grade over the game's own colours (ADR 0032): what content
+/// draws is graded, never recoloured, so a new phase costs one record. Look
+/// only: no rule reads it, it is never saved, and the identity (the
+/// `Default`) leaves every colour as content gave it. Percent fields are
+/// integers so a `Phase` stays `Eq`; 100 is "as is" where it says so.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Palette {
+    /// How much of its colour a thing keeps, in percent.
+    pub sat: u32,
+    /// What the rest leans to: a grey of the same brightness in this tone.
+    pub tone: Rgb,
+    /// How much brighter the world is drawn than the grade gives, in percent.
+    pub gain: u32,
+    /// How far tones are pulled toward the middle, in percent (100 = not).
+    pub contrast: u32,
+    /// The colour of black: what unlit ground and the lowest tone are.
+    pub dark: Rgb,
+    /// How much of a glyph's colour remembered ground keeps, in percent.
+    pub remembered: u32,
+    /// How much of its colour a lit glyph keeps at the rim of the held light,
+    /// in percent. Read by the frontend's light (slice 3 of `look`), not by
+    /// `game`.
+    pub dim: u32,
+    /// The held light at rest, at the deep end of its flicker and at the pale
+    /// end. Data for the frontend's light (slice 3 of `look`), not read by
+    /// `game`.
+    pub light: Rgb,
+    pub light_deep: Rgb,
+    pub light_pale: Rgb,
+}
+
+impl Default for Palette {
+    /// The identity: today's colours. `remembered` is half, as remembered
+    /// ground has always been drawn; the light is the torch's.
+    fn default() -> Self {
+        Self {
+            sat: 100,
+            tone: Rgb(255, 255, 255),
+            gain: 100,
+            contrast: 100,
+            dark: Rgb(0, 0, 0),
+            remembered: 50,
+            dim: 100,
+            light: Rgb(255, 150, 50),
+            light_deep: Rgb(255, 150, 50),
+            light_pale: Rgb(255, 150, 50),
+        }
+    }
+}
+
+fn luma([r, g, b]: [f32; 3]) -> f32 {
+    0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+fn floats(Rgb(r, g, b): Rgb) -> [f32; 3] {
+    [f32::from(r), f32::from(g), f32::from(b)]
+}
+
+fn bytes(c: [f32; 3]) -> Rgb {
+    let byte = |v: f32| v.round().clamp(0.0, 255.0) as u8;
+    Rgb(byte(c[0]), byte(c[1]), byte(c[2]))
+}
+
+impl Palette {
+    fn pct(value: u32) -> f32 {
+        value as f32 / 100.0
+    }
+
+    /// The grade: keep `sat` of the colour, lean the rest to `tone`, pull the
+    /// tones toward the middle by `contrast`, lift black to `dark`.
+    fn graded(&self, c: [f32; 3]) -> [f32; 3] {
+        let (tone, dark) = (floats(self.tone), floats(self.dark));
+        let (sat, contrast) = (Self::pct(self.sat), Self::pct(self.contrast));
+        let lum = luma(c);
+        let tone_lum = luma(tone).max(1.0);
+        [0, 1, 2].map(|i| {
+            let grey = tone[i] * lum / tone_lum;
+            let v = grey + (c[i] - grey) * sat;
+            let v = (70.0 + (v - 70.0) * contrast).clamp(0.0, 255.0);
+            dark[i] + v * (255.0 - dark[i]) / 255.0
+        })
+    }
+
+    /// `colour` under the grade, without `gain`: for text, whose brightness
+    /// the page rules.
+    pub fn grade(&self, colour: Rgb) -> Rgb {
+        bytes(self.graded(floats(colour)))
+    }
+
+    /// A world colour: the grade, then lifted by `gain` so ground and walls
+    /// read against the black. What `render_view` gives every world cell.
+    pub fn world(&self, colour: Rgb) -> Rgb {
+        let gain = Self::pct(self.gain);
+        bytes(self.graded(floats(colour)).map(|v| (v * gain).min(255.0)))
+    }
+
+    /// A world colour (already through `world`) as remembered ground shows
+    /// it: `remembered` of the way from `dark` to it.
+    pub fn remember(&self, Rgb(r, g, b): Rgb) -> Rgb {
+        let Rgb(dr, dg, db) = self.dark;
+        let keep = i32::try_from(self.remembered).unwrap_or(100);
+        let mix = |c: u8, d: u8| (i32::from(d) + (i32::from(c) - i32::from(d)) * keep / 100) as u8;
+        Rgb(mix(r, dr), mix(g, dg), mix(b, db))
+    }
+}
+
+/// The current phase's palette, the identity when content has no phases.
+pub(crate) fn palette(state: &GameState) -> Palette {
+    current(state).map_or_else(Palette::default, |phase| phase.palette)
 }
 
 /// Each level of a phase's attunement takes this much off its rules' strength
@@ -287,6 +403,7 @@ pub(crate) mod tests {
             opposite: None,
             rules: Vec::new(),
             attunement: None,
+            palette: Palette::default(),
         };
         vec![
             phase("Still", "the stillness", "The air settles."),

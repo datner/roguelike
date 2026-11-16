@@ -135,6 +135,8 @@ impl ItemView {
         let (glyph, fg) = world
             .get::<&Appearance>(item)
             .map_or(('?', Rgb(200, 200, 200)), |look| (look.glyph, look.fg));
+        // Panels agree with the map (ADR 0032).
+        let fg = crate::phase::palette(state).world(fg);
         Some(Self {
             item: ItemRef::of(world, item)?,
             name,

@@ -578,6 +578,10 @@ pub(crate) fn render_unlit(state: &GameState, width: i32, height: i32) -> Grid<C
     );
     let tiles = state.blueprints.tiles();
     let flag = |flags: &Grid<bool>, x, y| flags.get(x, y) == Some(&true);
+    // The phase's grade (ADR 0032) is laid on every world cell's colour as it
+    // is made; the marks below (telegraph, intent) are the game speaking and
+    // set backgrounds only, so they keep their colour.
+    let palette = crate::phase::palette(state);
 
     for screen_y in 0..camera.height {
         for screen_x in 0..camera.width {
@@ -606,9 +610,10 @@ pub(crate) fn render_unlit(state: &GameState, width: i32, height: i32) -> Grid<C
                 .and_then(Option::as_ref)
                 .filter(|_| !visible);
             let (glyph, fg) = remembered.map_or((glyph, fg), |look| (look.glyph, look.fg));
+            let fg = palette.world(fg);
             if let Some(cell) = grid.get_mut(screen_x, screen_y) {
                 cell.glyph = glyph;
-                cell.fg = if visible { fg } else { dim(fg) };
+                cell.fg = if visible { fg } else { palette.remember(fg) };
                 cell.sprite = tiles.terrain(tile).filter(|_| visible);
             }
         }
@@ -658,9 +663,9 @@ pub(crate) fn render_unlit(state: &GameState, width: i32, height: i32) -> Grid<C
                 glyph: look.glyph,
                 // A sleeper's glyph is dimmed: it isn't doing anything.
                 fg: if asleep.is_some() {
-                    dim(look.fg)
+                    dim(palette.world(look.fg))
                 } else {
-                    look.fg
+                    palette.world(look.fg)
                 },
                 bg: look.bg,
                 sprite: look.sprite.as_deref().and_then(|name| tiles.id(name)),
@@ -1423,6 +1428,61 @@ pub(crate) mod tests {
         state.run(command);
         assert!(crate::technique::telegraphed(&state).contains(&(1, 1)));
         assert_eq!(bg_at(&state, (1, 1)), TELEGRAPH_BG);
+    }
+
+    /// `bare_state` under a phase with `palette`, a knife out of view
+    /// remembered, a wall and a floor in view.
+    fn graded_state(palette: crate::phase::Palette) -> GameState {
+        let mut phases = crate::phase::tests::test_phases();
+        phases[0].palette = palette;
+        let blueprints = test_blueprints().with_phases(phases).unwrap();
+        bare_state_with(blueprints)
+    }
+
+    fn world_cells(state: &GameState) -> Vec<Cell> {
+        let view = render_view(state, 40, 20);
+        (0..view.height)
+            .flat_map(|y| (0..view.width).map(move |x| (x, y)))
+            .filter_map(|(x, y)| view.get(x, y).copied())
+            .collect()
+    }
+
+    #[test]
+    fn the_identity_palette_changes_no_cell() {
+        let plain = bare_state();
+        let graded = graded_state(crate::phase::Palette::default());
+        assert_eq!(world_cells(&plain), world_cells(&graded));
+    }
+
+    #[test]
+    fn a_palette_with_no_saturation_makes_every_world_cell_grey() {
+        let mut state = graded_state(crate::phase::Palette {
+            sat: 0,
+            ..crate::phase::Palette::default()
+        });
+        knife_at(&mut state, 2, 1);
+        crate::time::take_turn(&mut state, PlayerAction::Wait);
+        let cells = world_cells(&state);
+        assert!(cells.iter().any(|cell| cell.glyph != ' '));
+        for cell in cells {
+            let Rgb(r, g, b) = cell.fg;
+            assert!(r.abs_diff(g) <= 1 && g.abs_diff(b) <= 1, "{cell:?}");
+        }
+    }
+
+    #[test]
+    fn remembered_ground_keeps_the_palettes_share_of_its_colour() {
+        let mut state = graded_state(crate::phase::Palette {
+            sat: 100,
+            remembered: 25,
+            ..crate::phase::Palette::default()
+        });
+        knife_at(&mut state, 2, 1);
+        for _ in 0..10 {
+            crate::time::take_turn(&mut state, PlayerAction::Move(Dir::E));
+        }
+        let remembered = *render_view(&state, 40, 20).get(2, 1).unwrap();
+        assert_eq!(remembered.fg, Rgb(50, 25, 12));
     }
 
     #[test]

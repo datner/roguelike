@@ -722,7 +722,9 @@ The direction; [[bible]] says what it must mean.
 
 - **Glyphs, made beautiful.** The terminal look stays as chrome and constraint.
 - **The phase is the palette.** Each phase recolours the whole world, so a shot names its phase
-  without a caption. The Stillness is nearly without colour.
+  without a caption. The Stillness is nearly without colour. **Now:** a phase carries a palette
+  (`data/phases.ron`, ADR 0032), a grade `game` lays on every world cell; only the Stillness (Ash)
+  has one, the other phases keep today's colours.
 - **Light is the actor.** Torches flicker, fire throws moving light, darkness is black.
 - **Nothing teleports.** Creatures slide; an attack leans in and the struck recoils; a heavy blow
   holds a frame. Length follows importance: a fifth of a second for a weak hit, up to a second and

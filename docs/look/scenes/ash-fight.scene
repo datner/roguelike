@@ -1,5 +1,5 @@
 kind room
-palette ash
+palette Stillness
 include room.base
 // The goblin east of the visitor aims along these two tiles.
 intent 20,12 21,12

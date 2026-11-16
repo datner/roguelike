@@ -3,7 +3,7 @@ title: look
 type: note
 permalink: roguelike/plans/look
 status: open
-open_slices: 4
+open_slices: 3
 ---
 
 # Plan: look — an art direction for the Caves in the Stillness, built on eframe
@@ -89,8 +89,12 @@ title and death screens given room, words from `docs/words.md` in the voice.
   "You are dead."), and no text slides between the two (`docs/bible.md`, Tone and The game's
   own voice, amended the same day).
 
-Slice 1b redraws the mock shots to these; the owner sees the page, title and death screen
-again before slice 4 is built. Slices 2 and 3 need no second look.
+Slice 1b redrew the mock shots to these. The owner passed the redrawn page, title art and
+epitaph the same day: "We will probably make more passes on the visuals at a later time, but
+this is sufficient." Slice 4 builds to `docs/look/page.png`, `title.png` and `death.png` as
+they stand; nothing in `look` waits on the owner any more. One change after: the epitaph's
+told part names no mechanic, and tells rest three ways by what happened (`docs/look.md`, The
+death screen); slice 4 builds that into `front::text`'s death chain and `docs/words.md`.
 
 ## Slices
 
@@ -145,7 +149,7 @@ is green, the slice is marked done and committed. Then the main session stops fo
 Done when: `scripts/mocks.sh` renders every remaining scene, `docs/look.md` shows them with the
 rulings, `scripts/check.sh` is green, the slice is marked done and committed.
 
-### 2. The palette — open
+### 2. The palette — done
 
 - Add `Palette` to `game/src/phase.rs` and `data/phases.ron` (Decisions, The palette is a
   grade), with the ruled numbers for the Stillness and the identity for the others; a missing

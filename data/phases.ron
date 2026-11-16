@@ -9,12 +9,31 @@
 // a missile flies), MoveCost (a step costs more).
 // `attunement` names the skill a use with stakes in it trains, which
 // softens its hardships for the attuned.
+// `palette` is the grade the world is drawn under (ADR 0032, docs/look.md):
+// look only. Percents: `sat` how much colour things keep, `gain` how much
+// brighter the world is drawn, `contrast`, `remembered` and `dim` (how much of
+// its colour remembered ground and the rim of the light keep); `tone` what lost
+// colour leans to, `dark` the colour of black, `light*` the held light at rest
+// and at the deep and pale ends of its flicker. A missing field is the
+// identity, today's colours; the other phases keep it until their editions.
 // The stillness leans nowhere, on purpose.
 [
     (
         key: "Stillness",
         name: "the Stillness",
         wait: "You wait. The air below goes still.",
+        // Ash.
+        palette: (
+            sat: 10,
+            tone: (255, 255, 255),
+            gain: 190,
+            dark: (0, 0, 0),
+            remembered: 55,
+            dim: 70,
+            light: (255, 190, 120),
+            light_deep: (255, 140, 60),
+            light_pale: (255, 228, 180),
+        ),
     ),
     (
         key: "Embers",

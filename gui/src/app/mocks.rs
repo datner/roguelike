@@ -1,4 +1,4 @@
-//! Mock shots (docs/plans/look.md): the look drawn from hand-written scenes in `docs/look/scenes/`, before the game can make it. A room scene is an ASCII map, a legend, a held light and a palette, drawn through `map_view::draw`; a page scene is rows of text on the text grid with colour tags, drawn like the panels draw text; a strip is one room at several flickers. The palette is a grade that lives here only until `game` has one (slice 2 of the plan). `scripts/mocks.sh` renders them to `docs/look/<scene>.png`.
+//! Mock shots (docs/plans/look.md): the look drawn from hand-written scenes in `docs/look/scenes/`, before the game can make it. A room scene is an ASCII map, a legend, a held light and a palette, drawn through `map_view::draw`; a page scene is rows of text on the text grid with colour tags, drawn like the panels draw text; a strip is one room at several flickers. The palette is `game`'s (`data/phases.ron`), so a mock and the game grade alike. `scripts/mocks.sh` renders them to `docs/look/<scene>.png`.
 //!
 //! Scene files are lines of `key value...`; `//` starts a comment line; `include FILE` pastes a file of the same directory; `map` ... `end` holds the map rows verbatim; `text COL ROW` ... `end` holds rows of a page placed at that text cell. A `.base` file is a part another scene includes or draws (`map NAME col row` in a page draws room scene `NAME.scene`, or `NAME.base` when there is none).
 
@@ -48,10 +48,6 @@ fn to_rgb(c: Colour) -> Rgb {
     Rgb(byte(c[0]), byte(c[1]), byte(c[2]))
 }
 
-fn luma(c: Colour) -> f32 {
-    0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
-}
-
 fn mix(a: Colour, b: Colour, t: f32) -> Colour {
     [0, 1, 2].map(|i| a[i] + (b[i] - a[i]) * t)
 }
@@ -86,62 +82,48 @@ fn read_lines(name: &str) -> Vec<String> {
     lines
 }
 
-/// The palette: a grade over the game's colours, the colour of the held
-/// light, and the dark. What slice 2 puts in `data/phases.ron`.
+/// The palette a mock is drawn under: a phase's `game::Palette`, read from
+/// `data/phases.ron` by the phase's key (the scene's `palette` line), so a
+/// mock shot and the game grade alike; and the colours of the marks, which are
+/// the mock's own (`marks.palette`; in the game they are constants).
 #[derive(Debug, Clone)]
 struct Palette {
-    /// How much of its colour a thing keeps (1 = all).
-    sat: f32,
-    /// What the rest leans to.
-    tone: Colour,
-    /// The colour of the held light.
+    game: game::Palette,
     light: Colour,
-    /// The held light at the deep end of its flicker, and at the pale end.
     light_deep: Colour,
     light_pale: Colour,
-    /// The colour of the dark.
     dark: Colour,
-    /// How much of a glyph's colour remembered ground keeps.
     remembered: f32,
-    /// How much of its colour a lit glyph keeps at the rim of the light.
     dim: f32,
-    /// How much brighter the world is drawn than the grade gives (1 = as is).
-    gain: f32,
-    /// How far the world's tones are pulled toward the middle (1 = not).
-    contrast: f32,
     blood: Colour,
     intent: Colour,
 }
 
 impl Palette {
-    fn load(name: &str) -> Self {
+    fn load(key: &str) -> Self {
+        let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("../data");
+        let blueprints = game::Blueprints::load(&data).expect("data");
+        let phase = blueprints
+            .phases()
+            .iter()
+            .find(|phase| phase.key == key)
+            .unwrap_or_else(|| panic!("phase {key:?}"));
+        let game = phase.palette;
+        let colour = |Rgb(r, g, b): Rgb| [f32::from(r), f32::from(g), f32::from(b)];
         let mut palette = Palette {
-            sat: 1.0,
-            tone: [255.0; 3],
-            light: [255.0, 190.0, 120.0],
-            light_deep: [255.0, 190.0, 120.0],
-            light_pale: [255.0, 190.0, 120.0],
-            dark: [0.0; 3],
-            remembered: 0.4,
-            dim: 0.45,
-            gain: 1.0,
-            contrast: 1.0,
+            game,
+            light: colour(game.light),
+            light_deep: colour(game.light_deep),
+            light_pale: colour(game.light_pale),
+            dark: colour(game.dark),
+            remembered: game.remembered as f32 / 100.0,
+            dim: game.dim as f32 / 100.0,
             blood: [120.0, 34.0, 30.0],
             intent: [70.0, 50.0, 10.0],
         };
-        for line in read_lines(&format!("{name}.palette")) {
+        for line in read_lines("marks.palette") {
             let (key, value) = line.split_once(' ').unwrap_or((&line, ""));
             match key {
-                "sat" => palette.sat = value.parse().expect("sat"),
-                "tone" => palette.tone = rgb(value),
-                "light" => palette.light = rgb(value),
-                "light_deep" => palette.light_deep = rgb(value),
-                "light_pale" => palette.light_pale = rgb(value),
-                "dark" => palette.dark = rgb(value),
-                "remembered" => palette.remembered = value.parse().expect("remembered"),
-                "dim" => palette.dim = value.parse().expect("dim"),
-                "gain" => palette.gain = value.parse().expect("gain"),
-                "contrast" => palette.contrast = value.parse().expect("contrast"),
                 "blood" => palette.blood = rgb(value),
                 "intent" => palette.intent = rgb(value),
                 _ => panic!("palette key {key:?}"),
@@ -150,23 +132,16 @@ impl Palette {
         palette
     }
 
-    /// The grade: keep `sat` of the colour, lean the rest to `tone`, pull
-    /// the tones toward the middle by `contrast`, lift black to `dark`.
-    /// A world colour: the grade, then lifted by `gain` so the ground and the
-    /// walls read against the black.
+    /// A world colour, graded by the game's own function.
     fn world(&self, c: Colour) -> Colour {
-        self.grade(c).map(|v| (v * self.gain).min(255.0))
+        let Rgb(r, g, b) = self.game.world(to_rgb(c));
+        [f32::from(r), f32::from(g), f32::from(b)]
     }
 
+    /// A colour under the grade without `gain`, for text.
     fn grade(&self, c: Colour) -> Colour {
-        let lum = luma(c);
-        let tone_lum = luma(self.tone).max(1.0);
-        [0, 1, 2].map(|i| {
-            let grey = self.tone[i] * lum / tone_lum;
-            let v = grey + (c[i] - grey) * self.sat;
-            let v = (70.0 + (v - 70.0) * self.contrast).clamp(0.0, 255.0);
-            self.dark[i] + v * (255.0 - self.dark[i]) / 255.0
-        })
+        let Rgb(r, g, b) = self.game.grade(to_rgb(c));
+        [f32::from(r), f32::from(g), f32::from(b)]
     }
 }
 
@@ -217,7 +192,7 @@ impl Room {
     fn from_file(file: &str) -> Self {
         let lines = read_lines(file);
         let mut room = Room {
-            palette: Palette::load("ash"),
+            palette: Palette::load("Stillness"),
             size: (0, 0),
             at: (0, 0),
             legend: BTreeMap::new(),
@@ -457,7 +432,7 @@ struct Block {
 impl Page {
     fn load(name: &str) -> Self {
         let mut page = Page {
-            palette: Palette::load("ash"),
+            palette: Palette::load("Stillness"),
             size: (0, 0),
             maps: Vec::new(),
             blocks: Vec::new(),
@@ -740,32 +715,4 @@ fn every_scene_reads() {
             other => panic!("{name}: kind {other:?}"),
         }
     }
-}
-
-#[test]
-fn the_grade_keeps_what_the_palette_says() {
-    let palette = Palette {
-        sat: 0.0,
-        tone: [255.0; 3],
-        light: [255.0; 3],
-        light_deep: [255.0; 3],
-        light_pale: [255.0; 3],
-        dark: [0.0; 3],
-        remembered: 0.4,
-        dim: 0.45,
-        gain: 1.0,
-        contrast: 1.0,
-        blood: [0.0; 3],
-        intent: [0.0; 3],
-    };
-    let [r, g, b] = palette.grade([60.0, 110.0, 200.0]);
-    assert!(
-        (r - g).abs() < 0.01 && (g - b).abs() < 0.01,
-        "no saturation is grey"
-    );
-    let identity = Palette {
-        sat: 1.0,
-        ..palette
-    };
-    assert_eq!(identity.grade([60.0, 110.0, 200.0]), [60.0, 110.0, 200.0]);
 }
