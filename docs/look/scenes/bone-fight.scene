@@ -1,0 +1,8 @@
+kind room
+palette bone
+include room.base
+// The goblin east of the visitor aims along these two tiles.
+intent 20,12 21,12
+// The visitor has struck the goblin south-west of them.
+struck 18,13
+blood 17,14 18,14 16,13

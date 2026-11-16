@@ -109,6 +109,10 @@ The global session rules apply; here the plans in `docs/plans/` carry state.
   parts any content, player-facing text, look or sound touches
   (`scripts/doc.sh docs/bible.md`); its `[Claude]` lines are not yet the
   owner's either.
+- `docs/look.md` — the art direction: the rules of the look and, for the Caves in the
+  Stillness, the mock shots (`scripts/mocks.sh`, scenes in `docs/look/scenes/`) the owner
+  rules on. Read it before drawing anything; the palettes and ornament it rules are law
+  for `gui`.
 - `docs/roadmap.md` — the order of everything to 1.0 and after: editions, their
   plan queues and gates, the feel, automation and release tracks. The next plan
   to write is the first unwritten one in the current edition

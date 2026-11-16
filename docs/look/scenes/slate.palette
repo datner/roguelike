@@ -1,0 +1,8 @@
+sat 0.18
+tone 120,140,175
+light 255,190,120
+dark 5,7,11
+remembered 0.5
+contrast 0.72
+blood 120,34,30
+intent 70,50,10

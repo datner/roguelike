@@ -26,6 +26,7 @@ you which meaning keeps the bare word.
 - **dive** — one trip from camp into a dungeon, floor after floor (`DiveRun` in the bench). Not: expedition.
 - **camp** — the map between dives (`camp::Camp`). Not: hub.
 - **phase** — the world's current lean on elements, skills and spawns (`phase::Phase`). Say: never for a part of a plan; that is a slice.
+- **palette** — what a phase does to the world's colours: how much colour things keep, the tone the rest leans to, the colour of the held light and of the dark (the `look` plan; until slice 2 only the mock shots have one). Say: "theme" is `gui's` fonts and chrome (`theme.rs`), never a palette.
 - **encounter** — a group of creatures placed together on a floor (`dungeon::Encounter`); its creatures are members.
 - **spot** — the kind of ground an encounter is placed on (`dungeon::Spot`).
 - **zone** — the chunk of world the simulation pages in (`zone.rs`, ADR 0009). Say: "area" is a spell's shape (`area.rs`), "room" is the generator's.
@@ -67,6 +68,7 @@ you which meaning keeps the bare word.
 - **run** — one bench measurement (`balance::Run`). Say: "dive" for the trip, "run" a command only as a verb.
 - **bench report** — `bench/report.md`; **agent report** — what a spawned agent returns. Never bare "report" when both are in play.
 - **shot** — a gui screenshot from `scripts/shots.sh`, checked against its **reference** in `gui/tests/snapshots/`. Say: "ranged shot" for `aim::Shot`.
+- **mock shot** — a PNG drawn by `scripts/mocks.sh` from a scene file in `docs/look/scenes/`, to rule on a look before it is built (`docs/look.md`). Say: a **shot** is the built game's, checked against a reference; a mock shot is never checked.
 - **front session** — `front::Session`; **agent session** — a Claude session. Bare "session" means the agent's.
 - **action kind** — what the floor bot chose on one turn of a fight, as the bench counts it: bump, shaped bump, a technique or spell by name, shot, step back, approach, wait. **won fight** — one that ended with no enemy in view, the build alive and a foe dead.
 - **word list** — `docs/words.md`: the lines a player reads that a plan changed, before and after, which the owner corrects in place.

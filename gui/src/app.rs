@@ -300,6 +300,8 @@ impl eframe::App for App {
 }
 
 #[cfg(test)]
+mod mocks;
+#[cfg(test)]
 mod shots;
 #[cfg(test)]
 mod tests;

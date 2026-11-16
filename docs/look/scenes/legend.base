@@ -1,0 +1,10 @@
+// What each map character is: legend CHAR GLYPH FG BG [opaque] [void] [on=CHAR].
+// Colours are the game's own (game/src/state.rs, fixtures/data/entities);
+// the palette grades them. `on=` is the ground a creature stands on.
+legend # # 140,140,140 0,0,0 opaque
+legend . . 90,90,90 0,0,0
+legend ~ ~ 60,110,200 0,0,0
+legend " " 70,150,60 0,0,0
+legend : : 80,80,140 0,0,0 void
+legend @ ☺ 255,255,255 0,0,0 on=.
+legend g g 90,200,90 0,0,0 on=.

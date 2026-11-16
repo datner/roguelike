@@ -3,7 +3,7 @@ title: look
 type: note
 permalink: roguelike/plans/look
 status: open
-open_slices: 5
+open_slices: 4
 ---
 
 # Plan: look — an art direction for the Caves in the Stillness, built on eframe
@@ -76,7 +76,7 @@ title and death screens given room, words from `docs/words.md` in the voice.
 
 ## Slices
 
-### 1. The art direction — open
+### 1. The art direction — done
 
 - Write the scene format and its renderer as a test-only module beside `gui/src/app/shots.rs`
   (`mocks.rs`): a scene is a text file under `docs/look/scenes/` holding an ASCII map, a legend
