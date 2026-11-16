@@ -68,6 +68,43 @@ pub fn sleeping_group(
     placed
 }
 
+/// One of blueprint `name`, awake, on the open tile furthest from the player
+/// along `dir` (a unit step) within `reach` tiles, with a clear line to the
+/// player; an archer's quiver is stocked. Where it stands: a hostile whose
+/// forecast to look at.
+pub fn hostile_along(
+    state: &mut GameState,
+    name: &str,
+    dir: (i32, i32),
+    reach: i32,
+) -> Option<(i32, i32)> {
+    let me = state
+        .world
+        .get::<&crate::entity::Position>(state.player)
+        .ok()
+        .map(|pos| (pos.x, pos.y))?;
+    let mut spot = None;
+    for step in 1..=reach {
+        let at = (me.0 + dir.0 * step, me.1 + dir.1 * step);
+        if !crate::map::Tile::is_open(state.map.get(at.0, at.1)) {
+            break;
+        }
+        spot = Some(at);
+    }
+    let at = spot?;
+    let hostile = state.spawn(Spawn::blueprint(name).at(at.0, at.1)).ok()?;
+    let quiver = crate::equipment::equipped(&state.world, hostile)
+        .into_iter()
+        .map(|(item, _)| item)
+        .find(|&item| state.world.satisfies::<&crate::entity::Quiver>(item));
+    if let Some(quiver) = quiver {
+        for _ in 0..4 {
+            let _ = state.spawn(Spawn::blueprint("Arrow").carried_by(quiver));
+        }
+    }
+    Some(at)
+}
+
 /// Everything asleep wakes, as if each had been struck.
 pub fn wake_all(state: &mut GameState) {
     let sleepers: Vec<hecs::Entity> = state

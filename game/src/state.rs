@@ -623,6 +623,23 @@ pub(crate) fn render_unlit(state: &GameState, width: i32, height: i32) -> Grid<C
         }
     }
 
+    // Ground a hostile in view would strike if it acted now (docs/plans/
+    // intents.md). Computed from the world on each call, never stored; a
+    // promised blow's tint is not overdrawn.
+    for sighted in crate::ai::intents(state) {
+        for (x, y) in sighted.intent.tiles {
+            if state.visible.get(x, y) != Some(&true) {
+                continue;
+            }
+            let (screen_x, screen_y) = camera.world_to_screen((x, y));
+            if let Some(cell) = grid.get_mut(screen_x, screen_y)
+                && cell.bg != TELEGRAPH_BG
+            {
+                cell.bg = INTENT_BG;
+            }
+        }
+    }
+
     let mut shown: Vec<(Position, Cell, u8)> = state
         .world
         .query::<(
@@ -674,6 +691,11 @@ pub(crate) fn render_unlit(state: &GameState, width: i32, height: i32) -> Grid<C
 
 /// The ground a wind-up will strike.
 pub const TELEGRAPH_BG: Rgb = Rgb(110, 20, 20);
+
+/// The ground a hostile's forecast shot, spell or technique would strike:
+/// dimmer than `TELEGRAPH_BG` and ochre, not red, so a promised blow stands
+/// out from a forecast one.
+pub const INTENT_BG: Rgb = Rgb(70, 50, 10);
 
 /// Remembered terrain: half brightness.
 fn dim(Rgb(r, g, b): Rgb) -> Rgb {
@@ -1329,6 +1351,88 @@ pub(crate) mod tests {
         let view = render_view(&state, 41, 21);
         assert_eq!((view.width, view.height), (41, 21));
         assert_eq!(view.get(20, 10).map(|cell| cell.glyph), Some('@'));
+    }
+
+    /// The unlit background at world tile `at`.
+    fn bg_at(state: &GameState, at: (i32, i32)) -> Rgb {
+        let (width, height) = (state.map.width, state.map.height);
+        let view = render_unlit(state, width, height);
+        let (x, y) = crate::camera::camera(state, width, height).world_to_screen(at);
+        view.get(x, y).unwrap().bg
+    }
+
+    fn data_state() -> GameState {
+        let data = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
+        bare_state_with(data)
+    }
+
+    fn hostile_at(state: &mut GameState, name: &str, at: (i32, i32)) -> Entity {
+        let hostile = state
+            .spawn(Spawn::blueprint(name).with(Position { x: at.0, y: at.1 }))
+            .unwrap();
+        // An archer shoots only with arrows in its quiver.
+        let quiver = crate::equipment::equipped(&state.world, hostile)
+            .into_iter()
+            .map(|(item, _)| item)
+            .find(|&item| state.world.satisfies::<&crate::entity::Quiver>(item));
+        if let Some(quiver) = quiver {
+            for _ in 0..4 {
+                state
+                    .spawn(Spawn::blueprint("Arrow").carried_by(quiver))
+                    .unwrap();
+            }
+        }
+        crate::testkit::see_everything(state);
+        hostile
+    }
+
+    #[test]
+    fn an_archers_line_is_tinted_up_to_its_target_and_no_further() {
+        let mut state = data_state();
+        hostile_at(&mut state, "GoblinArcher", (6, 1));
+        assert_eq!(bg_at(&state, (3, 1)), INTENT_BG, "on the line");
+        assert_eq!(bg_at(&state, (7, 1)), Rgb(0, 0, 0), "behind the archer");
+        assert_eq!(bg_at(&state, (3, 3)), Rgb(0, 0, 0), "off the line");
+    }
+
+    #[test]
+    fn a_bump_tints_nothing() {
+        let mut state = bare_state();
+        thing("goblin")
+            .at(2, 1)
+            .health(8)
+            .melee(1, 2)
+            .hostile()
+            .make(&mut state);
+        crate::testkit::see_everything(&mut state);
+        for x in 0..6 {
+            assert_eq!(bg_at(&state, (x, 1)), Rgb(0, 0, 0), "x = {x}");
+        }
+    }
+
+    #[test]
+    fn a_telegraphed_tile_keeps_the_telegraphs_colour() {
+        let mut state = data_state();
+        let brute = hostile_at(&mut state, "GoblinBrute", (2, 1));
+        assert_eq!(
+            bg_at(&state, (1, 1)),
+            INTENT_BG,
+            "forecast before the swing"
+        );
+        let command = crate::ai::decide(&state, brute);
+        state.run(command);
+        assert!(crate::technique::telegraphed(&state).contains(&(1, 1)));
+        assert_eq!(bg_at(&state, (1, 1)), TELEGRAPH_BG);
+    }
+
+    #[test]
+    fn a_hostile_out_of_view_tints_nothing() {
+        let mut state = data_state();
+        hostile_at(&mut state, "GoblinArcher", (6, 1));
+        for x in 1..=6 {
+            state.visible.set(x, 1, false);
+        }
+        assert_eq!(bg_at(&state, (3, 1)), Rgb(0, 0, 0));
     }
 
     #[test]

@@ -12,7 +12,7 @@ use crate::testing::{WINDOW, harness, press_key, set_clock, setup, type_text, wi
 use super::*;
 
 /// Every shot, in the order they render.
-const SHOTS: [&str; 22] = [
+const SHOTS: [&str; 23] = [
     "menu",
     "origins",
     "play",
@@ -35,6 +35,7 @@ const SHOTS: [&str; 22] = [
     "fallen",
     "ruins",
     "sleepers",
+    "intents",
 ];
 
 /// The `fx` sheet: this many frames, this far apart, from when the effects
@@ -175,6 +176,29 @@ fn sleeper_scene(name: &str) -> Option<Harness<'static, App>> {
     Some(harness)
 }
 
+/// The forecast on the map (docs/plans/intents.md): an archer along one line
+/// and a shaman along another, awake and in view, so the ground each would
+/// strike is tinted.
+fn intents_scene(name: &str) -> Option<Harness<'static, App>> {
+    if name != "intents" {
+        return None;
+    }
+    let setup = setup("shot-intents");
+    let blueprints = game::Blueprints::load(&setup.data_dir).unwrap();
+    let mut state = game::GameState::new(3, blueprints).unwrap();
+    // The archer on the row east, the shaman up a diagonal, so the two tinted
+    // lines stay apart. Which diagonal is open depends on the camp's layout.
+    let archer = game::testing::hostile_along(&mut state, "GoblinArcher", (1, 0), 6).is_some();
+    let shaman = [(-1, -1), (-1, 1), (1, -1), (1, 1)]
+        .into_iter()
+        .any(|dir| game::testing::hostile_along(&mut state, "GoblinShaman", dir, 3).is_some());
+    assert!(archer && shaman, "room for both");
+    std::fs::create_dir_all(&setup.saves_dir).unwrap();
+    let save = front::saves::path(&setup.saves_dir, "hero").unwrap();
+    std::fs::write(save, game::save::to_ron(&state).unwrap()).unwrap();
+    Some(harness(App::new(setup, Some("hero".into()))))
+}
+
 /// The window showing `name`, from a fresh game (or the title menu), on a
 /// stopped clock: animation shows its first moment, so a shot is the same
 /// every run and can be compared with its reference.
@@ -191,6 +215,9 @@ fn scene(name: &str) -> Harness<'static, App> {
         return harness;
     }
     if let Some(harness) = sleeper_scene(name) {
+        return harness;
+    }
+    if let Some(harness) = intents_scene(name) {
         return harness;
     }
     if name == "origins" {

@@ -3,7 +3,7 @@ permalink: roguelike/plans/intents
 title: intents
 type: note
 status: open
-open_slices: 2
+open_slices: 1
 ---
 
 # Plan: intents — every hostile in sight shows what it will do next
@@ -90,7 +90,7 @@ is what the openings and weapon shapes of `turn-feel` need to be worth anything.
 Done when: the tests and properties pass, `scripts/check.sh` is green, the slice is marked done
 (naming the ADR) and committed.
 
-### 2. On the map — open
+### 2. On the map — done
 
 - In `game`'s render (where the telegraph background is set), tint the tiles of each visible
   hostile's intent that the player sees, with a new named colour. A telegraphed tile keeps the
