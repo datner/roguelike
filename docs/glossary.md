@@ -59,6 +59,10 @@ you which meaning keeps the bare word.
 - **weight** — how hard a blow landed: `Light`, `Solid` or `Heavy` (`fx::Weight`, ADR 0033), a fact about the blow that `gui` shows and `sound` will hear. Say: a "weight" of an item or a fact (`telling`) is another word; here it is only the blow's.
 - **held frame** — the stop at a blow's contact (the `motion` plan): every motion on the map waits 0, 40 or 110 ms by the blow's weight, and the struck tile is in reverse video. It is the frontend's, never a wait in `game`.
 - **strip** — a shot of one motion: four or five frames at named times on the stopped clock, so a change to it is checked without running the window (`scripts/shots.sh`).
+- **cue** — the one sound a kind of event has (`step`, `blow-heavy`, `death`; the `sound` plan), named for what happened, never for how it sounds. A **sounding** is one cue played once: its start, level, side and pitch. Say: a **voice** is a speaker's, never a sound's.
+- **air** — the sound of a phase when nothing happens: a room tone and its own rare sounds (the Stillness's drip), named in the phase data beside its `weather`. No rule reads it.
+- **heard** — what happened out of sight and in earshot: `Fx::Heard`, one line in the log ("You hear fighting to the east.") and a far, dulled cue. Told, never shown on the map.
+- **stand-in** — a sound synthesised from a recipe in `gui/assets/sounds.ron`, in place until a recording replaces its row.
 - **discipline** — a way of paying for a spell: mana, heat, reagents, HP. Say: a **school** is a spell's family (`School`); a **domain** a skill's (`skill::Domain`).
 - **origin** — the background a character starts from (`Origin`, ADR 0025). "class" only to say there are none.
 - **legacy** — what a dead character leaves the next of the lineage (`legacy::Legacy`).
