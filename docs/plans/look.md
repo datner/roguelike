@@ -3,7 +3,7 @@ title: look
 type: note
 permalink: roguelike/plans/look
 status: open
-open_slices: 4
+open_slices: 5
 ---
 
 # Plan: look — an art direction for the Caves in the Stillness, built on eframe
@@ -74,6 +74,22 @@ glyphs only. The stopped clock gives one fixed flicker frame, so shots stay exac
 **The page** follows the ruled mock shot: ornament from box characters only, one typeface, the
 title and death screens given room, words from `docs/words.md` in the voice.
 
+**Rulings (the owner, 2026-11-16, on slice 1's mock shots).**
+
+- The palette is **Ash**, brighter than first mocked: the dark stays black, the lit ground and
+  the walls must read clearly. Bone "just reads monochrome" and is dropped. Ash reads as a
+  hotter room and Slate as a colder one, which is worth keeping for the Embers and the Rime.
+- The held light's colour stands. It flickers **more, in colour and in intensity**.
+- The page's ornament stands, but the page is **too crammed**: give it room.
+- The title is **ASCII art**, as is traditional; the rest of the title screen stands.
+- The death screen reads **like an epitaph, not a stat callout**.
+- The words are too dry: analytical, robotic. They are to sound jaded and indifferent with
+  some humanity in them, and to stay in the **second person** for the character throughout
+  (`docs/bible.md`, Tone and The game's own voice, amended the same day).
+
+Slice 1b redraws the mock shots to these; the owner sees the page, title and death screen
+again before slice 4 is built. Slices 2 and 3 need no second look.
+
 ## Slices
 
 ### 1. The art direction — done
@@ -100,6 +116,32 @@ title and death screens given room, words from `docs/words.md` in the voice.
 
 Done when: `scripts/mocks.sh` renders every scene, `docs/look.md` shows them, `scripts/check.sh`
 is green, the slice is marked done and committed. Then the main session stops for the owner.
+
+### 1b. The mock shots, to the rulings — open
+
+- Delete the Bone and Slate scenes, palettes, PNGs and their sections in `docs/look.md`; keep
+  one line there on what Slate showed (Decisions, Rulings).
+- Brighten Ash until the walls, the remembered ground and the lit floor read at a glance and
+  unseen ground is still black; put the new numbers in `docs/look.md`.
+- Draw the chasm so it reads as a drop and not as unlit floor: no floor dots in it, an edge
+  the light catches.
+- Make the flicker stronger in intensity and in colour (the light moving between a deeper
+  amber and a paler one) until each of the strip's four frames differs from its neighbours at
+  a glance; record the bounds in `docs/look.md` for slice 3.
+- Give the page room: a blank row inside each box above and below its text, a cell of padding
+  at each side, a blank row between boxes; keep the ornament. If the side column no longer
+  fits its boxes, widen it before trimming any row.
+- Draw the title as ASCII art in characters `assets/DejaVuSansMono.ttf` has, restrained (no
+  slant, no shadow, no colour), with the menu and the small pool of light as they are.
+- Rewrite the death screen as an epitaph in the second person, the chain told as a person
+  would, its numbers on one dim line beneath; rewrite the page's other new words to the amended
+  voice. Start from the drafts in the brief; list every final line under `Open:` for the owner.
+- Replace "To rule on" in `docs/look.md` with "Rulings" (Decisions, Rulings) and a short "To
+  look at again": the page, the title, the death screen.
+- Read each changed PNG once, cropped.
+
+Done when: `scripts/mocks.sh` renders every remaining scene, `docs/look.md` shows them with the
+rulings, `scripts/check.sh` is green, the slice is marked done and committed.
 
 ### 2. The palette — open
 
