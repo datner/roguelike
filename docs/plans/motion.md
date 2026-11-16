@@ -3,7 +3,7 @@ permalink: roguelike/plans/motion
 title: motion
 type: note
 status: open
-open_slices: 6
+open_slices: 5
 ---
 
 # Plan: motion — nothing teleports, the ground is alive, and a blow has weight
@@ -115,7 +115,7 @@ game do not change by one number.
 Done when: every shot still passes `scripts/shots.sh --check` unchanged, the tests pass,
 `scripts/check.sh` is green, the slice is marked done and committed.
 
-### 2. Slides — open (design)
+### 2. Slides — done (design)
 
 - Ease creature glyphs and the camera origin over a step (Decisions, Lengths; The view
   slides); shoves and leaps by their own row; auto runs by the auto step's delay.

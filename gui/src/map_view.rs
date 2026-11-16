@@ -58,6 +58,12 @@ impl Layout {
         )
     }
 
+    /// The pixels of a tile-sized spot at `(x, y)` screen tiles, between
+    /// tiles: where a sliding creature is drawn.
+    pub fn spot_rect(&self, (x, y): (f32, f32)) -> Rect {
+        Rect::from_min_size(self.origin + vec2(x * TILE.x, y * TILE.y), TILE)
+    }
+
     /// The screen tile under a pixel, if it is on the map.
     pub fn tile_at(&self, pos: Pos2) -> Option<(i32, i32)> {
         let local = pos - self.origin;
@@ -186,7 +192,7 @@ pub fn map_font() -> FontId {
 }
 
 /// The atlas's cell shape (width over height), 1 without sprites.
-fn atlas_cell(sprites: Option<(&Atlas, Duration)>) -> f32 {
+pub fn atlas_cell(sprites: Option<(&Atlas, Duration)>) -> f32 {
     sprites.map_or(1.0, |(atlas, _)| atlas.aspect())
 }
 

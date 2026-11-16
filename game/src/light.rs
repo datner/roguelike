@@ -255,6 +255,11 @@ pub fn render_layers(state: &GameState, width: i32, height: i32, flicker: Flicke
         cells,
         light,
         creatures: crate::state::creatures(state, width, height),
+        player: state
+            .world
+            .get::<&SpawnSeq>(state.player)
+            .ok()
+            .map(|who| *who),
     }
 }
 
@@ -265,6 +270,9 @@ pub struct Layers {
     pub cells: Grid<Cell>,
     pub light: Grid<Option<Lit>>,
     pub creatures: Vec<Creature>,
+    /// The player's `SpawnSeq`: the creature the camera follows, so a
+    /// frontend knows which slide moves the view.
+    pub player: Option<SpawnSeq>,
 }
 
 impl Layers {
@@ -276,6 +284,7 @@ impl Layers {
             mut cells,
             light,
             creatures,
+            ..
         } = self;
         for creature in &creatures {
             if let Some(cell) = cells.get_mut(creature.screen.0, creature.screen.1) {

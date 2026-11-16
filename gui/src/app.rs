@@ -9,7 +9,7 @@ use front::session::{Keys, Outcome};
 use front::title::{self, Game, Next, Setup};
 use game::{Flicker, render_layers};
 
-use crate::fx::Effects;
+use crate::fx::{Effects, draw_sliding};
 use crate::input::{Press, map_cursor, map_game, map_list, map_menu, presses};
 use crate::map_view::{self, Layout};
 use crate::menu_view;
@@ -153,7 +153,8 @@ impl App {
         }
         if let Some(game) = &mut self.game {
             let session = &mut game.session;
-            if session.auto().is_some() {
+            let running = session.auto().is_some();
+            if running {
                 let due = self.next_step.get_or_insert(now + AUTO_STEP_DELAY);
                 if now >= *due {
                     session.auto_step();
@@ -162,7 +163,9 @@ impl App {
             } else {
                 self.next_step = None;
             }
-            self.effects.add(session.take_fx(), now);
+            // A run's step slides for no longer than the run waits between steps.
+            let pace = running.then_some(AUTO_STEP_DELAY);
+            self.effects.add(session.take_fx(), now, pace);
             title::checkpoint(game);
         }
         Flow::Continue
@@ -266,19 +269,22 @@ impl App {
             .show(ui, |ui| {
                 let rect = ui.max_rect();
                 let response = ui.interact(rect, ui.scope_id().with("map"), Sense::CLICK);
-                let layout = Layout::new(rect).shifted(effects.shake(now));
+                let layout = Layout::new(rect);
                 let state = session.state();
                 // The held light flickers on the frame clock, so a stopped clock is one
                 // fixed frame; it is never the game's (look, slice 3).
                 let flicker = Flicker::at((now - started).as_secs_f32());
-                let (mut grid, light) =
-                    render_layers(state, layout.width, layout.height, flicker).flat();
+                let layers = render_layers(state, layout.width, layout.height, flicker);
+                let layout = layout
+                    .shifted(effects.shake(now) + effects.view_lag(state, &layers, &layout, now));
+                let (mut grid, light, sliding) = effects.place(layers, now);
                 lit_in_view = (0..layout.height).any(|y| {
                     (0..layout.width).any(|x| light.get(x, y).is_some_and(Option::is_some))
                 });
                 modes::mark(&mut grid, &layout, session);
                 effects.mark(&mut grid, state, &layout, now);
                 map_view::draw(ui.painter(), &layout, &grid, &light, sprites);
+                draw_sliding(ui.painter(), &layout, &sliding, sprites);
                 modes::sleepers(ui.painter(), state, &layout);
                 effects.draw(ui.painter(), state, &layout, now);
                 let at = modes::pointed(session.state(), &layout, response.hover_pos());
@@ -295,7 +301,7 @@ impl App {
         for input in inputs {
             quit |= game.session.handle(input) == Outcome::Quit;
         }
-        self.effects.add(game.session.take_fx(), now);
+        self.effects.add(game.session.take_fx(), now, None);
         self.lit_in_view = lit_in_view;
         if quit {
             self.leave_game();

@@ -12,7 +12,7 @@ use crate::testing::{WINDOW, harness, press_key, set_clock, setup, type_text, wi
 use super::*;
 
 /// Every shot, in the order they render.
-const SHOTS: [&str; 25] = [
+const SHOTS: [&str; 26] = [
     "menu",
     "origins",
     "play",
@@ -38,6 +38,7 @@ const SHOTS: [&str; 25] = [
     "sleepers",
     "intents",
     "chasm",
+    "slide",
 ];
 
 /// The `fx` sheet: this many frames, this far apart, from when the effects
@@ -96,6 +97,7 @@ fn effects_around((x, y): (i32, i32)) -> Vec<game::Fx> {
             kind: game::Outcome::Deflect,
         },
         game::Fx::Death {
+            who: game::SpawnSeq(0),
             at: (x - 2, y),
             glyph: game::Cell {
                 glyph: 'g',
@@ -187,6 +189,9 @@ fn explore_until(name: &str, done: impl Fn(&App) -> bool) -> Option<Harness<'sta
     let start = harness.state().started;
     for k in 0..3000_u32 {
         if done(harness.state()) {
+            // The scene is where the run got to, not the last step's slide.
+            harness.state_mut().effects.finish();
+            harness.step();
             return Some(harness);
         }
         set_clock(Some(start + AUTO_STEP * (k + 1)));
@@ -336,7 +341,7 @@ fn scene(name: &str) -> Harness<'static, App> {
         "effects" => {
             // A tenth of the way into their rise.
             let fx = effects_around(player_tile(&mut harness));
-            harness.state_mut().effects.add(fx, start);
+            harness.state_mut().effects.add(fx, start, None);
             set_clock(Some(start + FRAME));
             harness.step();
         }
@@ -384,13 +389,74 @@ fn fx_sheet() -> RgbaImage {
     // construction time and every run draws another flicker frame.
     harness.state_mut().started = start;
     let at = player_tile(&mut harness);
-    harness.state_mut().effects.add(effects_around(at), start);
+    harness
+        .state_mut()
+        .effects
+        .add(effects_around(at), start, None);
     let (x, y, w, h) = region("map").unwrap();
     let (cw, ch) = AROUND;
     let around = (x + (w - cw) / 2.0, y + (h - ch) / 2.0, cw, ch);
     let frames: Vec<RgbaImage> = (0..FRAMES)
         .map(|k| {
             set_clock(Some(start + FRAME * k));
+            harness.step();
+            crop(&harness.render().unwrap(), around)
+        })
+        .collect();
+    set_clock(None);
+    side_by_side(&frames)
+}
+
+/// The `slide` strip: on the first floor, out in the open where the view
+/// scrolls, the hero steps east while a goblin closes in; five frames across
+/// the step's slide, the last at rest.
+fn slide_sheet() -> RgbaImage {
+    let start = Instant::now();
+    set_clock(Some(start));
+    let setup = setup("shot-slide");
+    let blueprints = game::Blueprints::load(&setup.data_dir).unwrap();
+    let mut state = game::GameState::new(3, blueprints).unwrap();
+    // Round the tents to the camp's entrance (data/camp.ron), then down.
+    let path = [(game::Dir::N, 3), (game::Dir::E, 14), (game::Dir::S, 3)];
+    for (dir, times) in path {
+        for _ in 0..times {
+            game::take_turn(&mut state, game::PlayerAction::Move(dir));
+        }
+    }
+    game::take_turn(&mut state, game::PlayerAction::Descend);
+    // The open tile nearest the floor's middle with open ground east of it.
+    let (w, h) = (state.map.width, state.map.height);
+    let map = state.map.clone();
+    let open = |x: i32, y: i32| game::Tile::is_open(map.get(x, y));
+    // Six open tiles along `dir`: a goblin there is still walking, not
+    // striking, when the hero steps.
+    let clear =
+        |(x, y): (i32, i32), (dx, dy): (i32, i32)| (1..=6).all(|k| open(x + dx * k, y + dy * k));
+    let dirs = [(0, -1), (0, 1), (-1, -1), (-1, 1), (1, -1), (1, 1)];
+    let (middle, dir) = (0..h)
+        .flat_map(|y| (0..w).map(move |x| (x, y)))
+        .filter(|&(x, y)| (-1..=2).all(|dx| open(x + dx, y)))
+        .filter_map(|at| Some((at, dirs.into_iter().find(|&dir| clear(at, dir))?)))
+        .min_by_key(|&((x, y), _)| (x - w / 2).abs() + (y - h / 2).abs())
+        .expect("open ground");
+    game::testing::put_player(&mut state, middle);
+    let goblin = game::testing::hostile_along(&mut state, "Goblin", dir, 6);
+    assert!(goblin.is_some(), "room for the goblin");
+    // A turn to see from the new tile.
+    game::take_turn(&mut state, game::PlayerAction::Wait);
+    std::fs::create_dir_all(&setup.saves_dir).unwrap();
+    let save = front::saves::path(&setup.saves_dir, "hero").unwrap();
+    std::fs::write(save, game::save::to_ron(&state).unwrap()).unwrap();
+    let mut harness = harness(App::new(setup, Some("hero".into())));
+    harness.state_mut().started = start;
+    type_text(&mut harness, "l");
+    let (x, y, w, h) = region("map").unwrap();
+    // Tall enough for the goblin six tiles off.
+    let (cw, ch) = (AROUND.0, 300.0);
+    let around = (x + (w - cw) / 2.0, y + (h - ch) / 2.0, cw, ch);
+    let frames: Vec<RgbaImage> = (0..5_u32)
+        .map(|k| {
+            set_clock(Some(start + crate::fx::SLIDE * k / 4));
             harness.step();
             crop(&harness.render().unwrap(), around)
         })
@@ -458,6 +524,7 @@ fn screenshots() {
         let image = match name {
             "fx" => fx_sheet(),
             "light" => light_sheet(),
+            "slide" => slide_sheet(),
             _ => crop(&scene(name).render().unwrap(), region),
         };
         save(&dir, name, &image);

@@ -12,7 +12,8 @@
 #       Rewrites the references that changed (commit them with the change).
 #
 # shots: `SHOTS` in gui/src/app/shots.rs, the one list (default all);
-# fx is the effects animating, 100 ms a frame, left to right. Reading an image
+# fx is the effects animating, 100 ms a frame, left to right; slide is a step's
+# slide in five frames, the view scrolling. Reading an image
 # costs about width × height / 750 tokens: render only what a change touches,
 # cropped to the region it touched.
 set -euo pipefail

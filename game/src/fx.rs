@@ -43,6 +43,7 @@ pub enum Fx {
     /// `glyph` is what died, as it was drawn; `from` is the tile the killing
     /// blow came from, `None` when nothing struck it (bleeding, a fall).
     Death {
+        who: SpawnSeq,
         at: (i32, i32),
         glyph: Cell,
         from: Option<(i32, i32)>,
@@ -73,15 +74,13 @@ const HEAVY_FROM_PCT: i32 = 40;
 
 /// The weight of a blow that dealt `dealt` to something with `health` before
 /// it. A graze or a blow armor took everything from is `Light`; one that spent
-/// an opening, took `HEAVY_FROM_PCT` of full health, or killed something that
-/// was over half of it, is `Heavy`.
+/// an opening or took `HEAVY_FROM_PCT` of full health is `Heavy`.
 pub(crate) fn weigh(dealt: i32, health: Health, graze: bool, opened: bool) -> Weight {
     let max = health.max.max(1);
     let share = |pct: i32| i64::from(dealt) * 100 >= i64::from(pct) * i64::from(max);
-    let kills_the_healthy = dealt >= health.current && health.current * 2 > max;
     if graze || dealt <= 0 {
         Weight::Light
-    } else if opened || share(HEAVY_FROM_PCT) || kills_the_healthy {
+    } else if opened || share(HEAVY_FROM_PCT) {
         Weight::Heavy
     } else if share(LIGHT_BELOW_PCT) {
         Weight::Solid
@@ -167,6 +166,9 @@ pub(crate) fn died(state: &mut GameState, entity: Entity) {
     let Some(at) = crate::ranged::position(state, entity) else {
         return;
     };
+    let Ok(who) = state.world.get::<&SpawnSeq>(entity).map(|who| *who) else {
+        return;
+    };
     if !seen(state, at) {
         return;
     }
@@ -176,7 +178,12 @@ pub(crate) fn died(state: &mut GameState, entity: Entity) {
         } if *struck == at => Some(*from),
         _ => None,
     });
-    state.fx.push(Fx::Death { at, glyph, from });
+    state.fx.push(Fx::Death {
+        who,
+        at,
+        glyph,
+        from,
+    });
 }
 
 #[cfg(test)]
@@ -228,13 +235,9 @@ mod tests {
     }
 
     #[test]
-    fn a_spent_opening_or_a_kill_of_the_healthy_is_heavy() {
+    fn a_spent_opening_is_heavy() {
         assert_eq!(weigh(5, health(100, 100), false, true), Weight::Heavy);
         assert_eq!(weigh(5, health(100, 100), false, false), Weight::Light);
-        // Over half health, killed.
-        assert_eq!(weigh(60, health(60, 100), false, false), Weight::Heavy);
-        // A kill of the nearly dead is only as heavy as the blow.
-        assert_eq!(weigh(10, health(10, 100), false, false), Weight::Light);
     }
 
     #[test]

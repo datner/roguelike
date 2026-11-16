@@ -199,3 +199,75 @@ fn a_full_map_view_draws_in_under_eight_milliseconds() {
     eprintln!("frame time: {each:?} over {frames} frames");
     assert!(each < Duration::from_millis(8), "{each:?} a frame");
 }
+
+/// The map as `show` composes it `after` the hero steps north (motion off
+/// when `still`): the layers, the grid with what slides, and how far the view
+/// is pushed.
+fn frame_after_a_step(
+    still: bool,
+    after: std::time::Duration,
+) -> (game::Layers, crate::fx::Placed, egui::Vec2) {
+    let mut app = App::new(setup("slides"), Some("hero".into()));
+    app.effects.still = still;
+    let start = Instant::now();
+    app.update(&[Press::Char('k')], start);
+    let layout = Layout::new(egui::Rect::from_min_size(
+        egui::Pos2::ZERO,
+        egui::vec2(1000.0, 700.0),
+    ));
+    let state = app.game().unwrap().session.state();
+    let layers = render_layers(state, layout.width, layout.height, Flicker::at(0.0));
+    let lag = app.effects.view_lag(state, &layers, &layout, start + after);
+    let placed = app.effects.place(layers.clone(), start + after);
+    (layers, placed, lag)
+}
+
+#[test]
+fn at_half_a_step_the_glyph_is_between_its_tiles_over_ground() {
+    let (layers, (grid, _, sliding), _) = frame_after_a_step(false, crate::fx::SLIDE / 2);
+    let hero = layers
+        .creatures
+        .iter()
+        .find(|creature| Some(creature.who) == layers.player)
+        .unwrap();
+    let slid = sliding
+        .iter()
+        .find(|slid| slid.cell == hero.cell)
+        .expect("the hero slides");
+    let (x, y) = hero.screen;
+    assert_eq!(
+        slid.at,
+        (x as f32, y as f32 + 0.5),
+        "halfway from the tile south"
+    );
+    for tile in [(x, y), (x, y + 1)] {
+        assert_eq!(
+            grid.get(tile.0, tile.1),
+            layers.cells.get(tile.0, tile.1),
+            "ground under {tile:?}"
+        );
+    }
+}
+
+#[test]
+fn a_key_during_a_slide_resolves_its_turn_that_frame() {
+    let mut app = App::new(setup("slide-key"), Some("hero".into()));
+    let start = Instant::now();
+    app.update(&[Press::Char('k')], start);
+    let stepped = now(&app);
+    let half = start + crate::fx::SLIDE / 2;
+    assert!(app.effects.update(half), "the step slides");
+    app.update(&[Press::Char('.')], half);
+    assert!(now(&app) > stepped, "the turn resolved at once");
+    assert!(!app.effects.update(half), "the slide finished");
+}
+
+#[test]
+fn with_motion_off_the_frame_is_the_still_one() {
+    let (layers, (grid, light, sliding), lag) = frame_after_a_step(true, std::time::Duration::ZERO);
+    let (flat, flat_light) = layers.flat();
+    assert!(sliding.is_empty());
+    assert_eq!(lag, egui::Vec2::ZERO);
+    assert_eq!(grid, flat);
+    assert_eq!(light, flat_light);
+}
