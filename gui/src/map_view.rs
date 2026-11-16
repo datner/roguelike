@@ -3,7 +3,7 @@
 use eframe::egui::{Align2, Color32, FontId, Mesh, Painter, Pos2, Rect, Vec2, vec2};
 use std::time::Duration;
 
-use game::{Cell, GameState, Grid, Lit, Rgb, camera, tint};
+use game::{Camera, Cell, GameState, Grid, Lit, Rgb, camera, tint};
 
 use crate::sprites::Atlas;
 
@@ -47,6 +47,33 @@ impl Layout {
         Self {
             origin: self.origin + by,
             ..self
+        }
+    }
+
+    /// The pixels of the whole view.
+    pub fn rect(&self) -> Rect {
+        Rect::from_min_size(
+            self.origin,
+            vec2(self.width as f32 * TILE.x, self.height as f32 * TILE.y),
+        )
+    }
+
+    /// The view a tile wider on every side, each world tile on the same
+    /// pixels: drawn while the view eases after a scroll, so the trailing
+    /// edge it leaves is covered (clip to `rect` of the plain view).
+    pub fn margined(self, state: &GameState) -> Self {
+        self.margin(
+            camera(state, self.width, self.height),
+            camera(state, self.width + 2, self.height + 2),
+        )
+    }
+
+    fn margin(self, view: Camera, wide: Camera) -> Self {
+        let (dx, dy) = (view.origin.0 - wide.origin.0, view.origin.1 - wide.origin.1);
+        Self {
+            origin: self.origin - vec2(dx as f32 * TILE.x, dy as f32 * TILE.y),
+            width: self.width + 2,
+            height: self.height + 2,
         }
     }
 
@@ -243,6 +270,35 @@ mod tests {
             "a corner averages four"
         );
         assert_eq!(strength_at(&light, 2.5, 1.5), 0.0, "dark");
+    }
+
+    /// Mid-scroll the view is pushed by up to a tile (`fx::Effects::view_lag`):
+    /// the margined view, pushed as far, still paints every pixel of the
+    /// plain one, near the zone's edges and in its middle.
+    #[test]
+    fn mid_scroll_the_margin_leaves_no_cell_of_the_view_unpainted() {
+        let plain = Layout::new(Rect::from_min_size(pos2(5.0, 7.0), TILE * 12.5));
+        let view = (plain.width, plain.height);
+        for zone in [8, 13, 14, 30] {
+            for focus in 0..zone {
+                for step in [-1, 1] {
+                    let follow =
+                        |at: i32, view: (i32, i32)| Camera::follow((at, at), (zone, zone), view);
+                    let (start, here) = (follow(focus - step, view), follow(focus, view));
+                    let wide = plain.margin(here, follow(focus, (view.0 + 2, view.1 + 2)));
+                    for along in [0.0, 0.25, 0.5, 0.75, 1.0] {
+                        let eased =
+                            start.origin.0 as f32 + (here.origin.0 - start.origin.0) as f32 * along;
+                        let lag = (here.origin.0 as f32 - eased) * TILE.x;
+                        let drawn = wide.shifted(vec2(lag, lag * TILE.y / TILE.x)).rect();
+                        assert!(
+                            drawn.expand(0.01).contains_rect(plain.rect()),
+                            "zone {zone}, focus {focus}, step {step}, {along}: {drawn:?}"
+                        );
+                    }
+                }
+            }
+        }
     }
 
     #[test]

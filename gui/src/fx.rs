@@ -1,9 +1,11 @@
-//! Effects on the map (ADR 0022), on the frame clock: a creature slides from tile to tile and the view eases after the player (docs/plans/motion.md), a missile glides from tile to tile, damage and what a blow did rise from the struck tile, a struck tile flashes in reverse video and a dying one red, and the map shakes when the player is hurt. Glyphs and text on the cell grid, so they keep the terminal look. Any input finishes them all.
+//! Effects on the map (ADR 0022), on the frame clock: a creature slides from tile to tile and the view eases after the player (docs/plans/motion.md), a striker leans in and the struck recoils, a heavy blow holding every motion for a moment at contact, a missile glides from tile to tile, damage and what a blow did rise from the struck tile, a struck tile flashes in reverse video and a dying one red, and the map shakes when the player is hurt. Glyphs and text on the cell grid, so they keep the terminal look. Any input finishes them all.
 
 use std::time::{Duration, Instant};
 
 use eframe::egui::{Align2, Color32, FontId, Painter, Rect, Vec2, vec2};
-use game::{Camera, Cell, Fx, GameState, Grid, Layers, Lit, Moved, Outcome, Rgb, SpawnSeq, tint};
+use game::{
+    Camera, Cell, Fx, GameState, Grid, Layers, Lit, Moved, Outcome, Rgb, SpawnSeq, Weight, tint,
+};
 
 use crate::map_view::{Layout, TILE, atlas_cell, color, fit, glyph, map_font, screen_tile};
 use crate::sprites::Atlas;
@@ -14,6 +16,38 @@ use crate::theme::{BG, FG, TEXT};
 pub const SLIDE: Duration = Duration::from_millis(90);
 /// A shove or a leap: the same, faster in and slow to stop.
 pub const THROWN: Duration = Duration::from_millis(140);
+/// A lean: the striker moves a third of a tile toward the struck and back.
+pub const LEAN: Duration = Duration::from_millis(120);
+const LEAN_REACH: f32 = 1.0 / 3.0;
+/// When, into the lean, the blow lands: the recoil, the held frame, the
+/// flash, the rising numbers and the shake all start here.
+pub const CONTACT: Duration = Duration::from_millis(50);
+/// A recoil, from contact: the struck moves a fifth of a tile away and back.
+pub const RECOIL: Duration = Duration::from_millis(110);
+const RECOIL_REACH: f32 = 0.2;
+/// A heavy blow's recoil: a quarter of a tile, slower.
+pub const HEAVY_RECOIL: Duration = Duration::from_millis(160);
+const HEAVY_RECOIL_REACH: f32 = 0.25;
+/// A turn whose motions would take longer plays its creatures' blows
+/// together instead of one after another.
+pub const TURN: Duration = Duration::from_millis(600);
+
+/// The held frame at a blow's contact, by its weight: every motion on the map
+/// stops and the struck is in reverse video.
+pub fn held(weight: Weight) -> Duration {
+    match weight {
+        Weight::Light => Duration::ZERO,
+        Weight::Solid => Duration::from_millis(40),
+        Weight::Heavy => Duration::from_millis(110),
+    }
+}
+
+fn recoil(weight: Weight) -> (Duration, f32) {
+    match weight {
+        Weight::Heavy => (HEAVY_RECOIL, HEAVY_RECOIL_REACH),
+        Weight::Light | Weight::Solid => (RECOIL, RECOIL_REACH),
+    }
+}
 
 /// Time a missile spends on each tile it crosses.
 pub const STEP: Duration = Duration::from_millis(40);
@@ -34,31 +68,53 @@ const DYING: Rgb = Rgb(150, 20, 20);
 
 struct Playing {
     fx: Fx,
+    /// On the motion clock (`Effects::clock`).
     start: Instant,
     /// `duration(fx)`, or shorter: an auto run's step lasts its delay.
     length: Duration,
 }
 
-/// The effects playing, each from when it starts.
+/// A held frame: at `at` on the motion clock (a blow's contact) the motion
+/// clock stands still for `length` of the frame clock.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Hold {
+    at: Instant,
+    length: Duration,
+}
+
+/// The effects playing, each from when it starts. They play on the motion
+/// clock, which is the frame clock stopped through every held frame, so a
+/// heavy blow stops every motion on the map, words and missiles too.
 #[derive(Default)]
 pub struct Effects {
     playing: Vec<Playing>,
-    /// Motion off: moves are not played and every glyph stands on its tile.
-    /// The key (F3) and `--still` that set it are the `motion` plan's slice 7.
+    /// In order of `at`, one per instant.
+    holds: Vec<Hold>,
+    /// Motion off: moves and blows are not played and every glyph stands on
+    /// its tile. The key (F3) and `--still` that set it are the `motion`
+    /// plan's slice 7.
     pub still: bool,
+    /// The player's `SpawnSeq` (`game::fx::player`): when a turn's motions
+    /// would run over `TURN`, the player's blows still play in turn and the
+    /// creatures' together after them.
+    pub player: Option<SpawnSeq>,
 }
 
 /// A frame's map: cells with the creatures at rest, the light, and the
 /// creatures sliding (`Effects::place`).
 pub type Placed = (Grid<Cell>, Grid<Option<Lit>>, Vec<Sliding>);
 
-/// A creature drawn between tiles this frame: where, in screen tiles from the
-/// view's corner, what it draws as, and the light where it is.
+/// A creature drawn between tiles this frame (sliding, leaning or recoiling):
+/// where, in screen tiles from the view's corner, what it draws as, the light
+/// where it is, the world tile it stands on and whether it is struck (drawn in
+/// reverse video), so the flash and the rising words follow the glyph.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Sliding {
     pub at: (f32, f32),
     pub cell: Cell,
     pub lit: Option<Lit>,
+    pub tile: (i32, i32),
+    pub flash: bool,
 }
 
 pub fn duration(fx: &Fx) -> Duration {
@@ -70,8 +126,73 @@ pub fn duration(fx: &Fx) -> Duration {
             how: Moved::Step, ..
         } => SLIDE,
         Fx::Move { .. } => THROWN,
-        // Not drawn yet (the `motion` plan's slice 3): `add` never queues it.
-        Fx::Strike { .. } => Duration::ZERO,
+        // The lean, and the recoil from contact; the held frame is the motion
+        // clock's, not the blow's.
+        &Fx::Strike { weight, .. } => LEAN.max(CONTACT + recoil(weight).0),
+    }
+}
+
+/// How far toward the struck the striker leans `gone` into its lean: out
+/// fast to contact, then eased back.
+fn lean(gone: Duration) -> f32 {
+    if gone < CONTACT {
+        let t = gone.as_secs_f32() / CONTACT.as_secs_f32();
+        LEAN_REACH * (1.0 - (1.0 - t).powi(2))
+    } else {
+        let t = (gone - CONTACT).as_secs_f32() / (LEAN - CONTACT).as_secs_f32();
+        LEAN_REACH * (1.0 - ease(Moved::Step, t))
+    }
+}
+
+/// How far from the striker the struck is pushed `since` contact: knocked
+/// out in the first third, then eased back.
+fn recoiled(weight: Weight, since: Duration) -> f32 {
+    let (length, reach) = recoil(weight);
+    let t = (since.as_secs_f32() / length.as_secs_f32()).clamp(0.0, 1.0);
+    const OUT: f32 = 0.3;
+    if t < OUT {
+        reach * (1.0 - (1.0 - t / OUT).powi(2))
+    } else {
+        reach * (1.0 - ease(Moved::Step, (t - OUT) / (1.0 - OUT)))
+    }
+}
+
+/// The direction from `from` to `to`, a tile long along the longer axis.
+fn toward(from: Tile, to: Tile) -> (f32, f32) {
+    let (dx, dy) = (to.0 - from.0, to.1 - from.1);
+    let long = dx.abs().max(dy.abs()).max(1) as f32;
+    (dx as f32 / long, dy as f32 / long)
+}
+
+/// Whether `fx` moves `who` or is a blow it gives or takes (`blows`).
+fn involves(fx: &Fx, who: SpawnSeq, blows: bool) -> bool {
+    match *fx {
+        Fx::Move { who: mover, .. } => mover == who,
+        Fx::Strike { who: by, whom, .. } => blows && (by == who || whom == who),
+        _ => false,
+    }
+}
+
+/// When `who` is done with what is queued for it in `lists`: its moves, and
+/// its blows given and taken when `blows`.
+fn free(lists: [&[Playing]; 2], who: SpawnSeq, blows: bool) -> Option<Instant> {
+    lists
+        .into_iter()
+        .flatten()
+        .filter(|playing| involves(&playing.fx, who, blows))
+        .map(|playing| playing.start + playing.length)
+        .max()
+}
+
+/// Adds a held frame, keeping `holds` in order; blows landing at one instant
+/// hold once, for the longest.
+fn hold(holds: &mut Vec<Hold>, at: Instant, length: Duration) {
+    if length.is_zero() {
+        return;
+    }
+    match holds.binary_search_by(|hold| hold.at.cmp(&at)) {
+        Ok(same) => holds[same].length = holds[same].length.max(length),
+        Err(place) => holds.insert(place, Hold { at, length }),
     }
 }
 
@@ -109,51 +230,192 @@ pub fn flight_at(path: &[Tile], t: f32) -> Option<(Tile, Tile, f32)> {
     })
 }
 
+/// How long a turn's motions (moves and blows, with their held frames) take
+/// from `now`.
+fn span((playing, holds): &(Vec<Playing>, Vec<Hold>), now: Instant) -> Duration {
+    let end = playing
+        .iter()
+        .filter(|playing| matches!(playing.fx, Fx::Move { .. } | Fx::Strike { .. }))
+        .map(|playing| playing.start + playing.length)
+        .max()
+        .map_or(Duration::ZERO, |end| end.saturating_duration_since(now));
+    end + holds.iter().map(|hold| hold.length).sum::<Duration>()
+}
+
 impl Effects {
-    /// Queues new effects. Flights play one after another, as they flew;
-    /// what came after a flight (its hit) starts when it lands. A creature's
-    /// moves play one after another too, from `now`; `pace` (an auto run's
-    /// step delay) shortens each to fit between the run's steps.
+    /// Queues a turn's effects (`plan`), from `now` on the motion clock; a
+    /// turn whose motions would take over `TURN` plays the creatures' blows
+    /// together. Flights play one after another, as they flew; what came after
+    /// a flight (its hit) starts when it lands. `pace` (an auto run's step
+    /// delay) shortens each move to fit between the run's steps.
     pub fn add(&mut self, fx: Vec<Fx>, now: Instant, pace: Option<Duration>) {
-        let mut start = self
+        let now = self.clock(now);
+        let mut turn = self.plan(&fx, now, pace, false);
+        if span(&turn, now) > TURN {
+            turn = self.plan(&fx, now, pace, true);
+        }
+        let (playing, holds) = turn;
+        self.playing.extend(playing);
+        for new in holds {
+            hold(&mut self.holds, new.at, new.length);
+        }
+    }
+
+    /// A turn's effects on the motion clock from `now`, in the order the
+    /// stream gives them: each blow waits for the moves and blows before it of
+    /// both its creatures, and for the blow before it (`together`: only for
+    /// the player's, so the creatures strike at once); a move waits for its
+    /// creature's earlier moves and blows; what a blow did starts at its
+    /// contact; flights play in turn and their hits when they land.
+    fn plan(
+        &self,
+        fx: &[Fx],
+        now: Instant,
+        pace: Option<Duration>,
+        together: bool,
+    ) -> (Vec<Playing>, Vec<Hold>) {
+        let mut flights = self
             .playing
             .iter()
             .filter(|playing| matches!(playing.fx, Fx::Flight(_)))
             .map(|playing| playing.start + duration(&playing.fx))
             .max()
             .map_or(now, |end| end.max(now));
+        let mut new: Vec<Playing> = Vec::new();
+        let mut holds = Vec::new();
+        // When the next blow in turn may start.
+        let mut beat = now;
+        // The last blow's struck tile and its contact.
+        let mut contact: Option<(Tile, Instant)> = None;
         for fx in fx {
-            if let Fx::Move { who, .. } = fx {
-                let length = pace.map_or(duration(&fx), |pace| pace.min(duration(&fx)));
-                if self.still || length.is_zero() {
-                    continue;
+            let (start, length) = match *fx {
+                Fx::Move { who, .. } => {
+                    let length = pace.map_or(duration(fx), |pace| pace.min(duration(fx)));
+                    if self.still || length.is_zero() {
+                        continue;
+                    }
+                    let free = free([&self.playing, &new], who, true);
+                    (free.map_or(now, |end| end.max(now)), length)
                 }
-                let begins = self
-                    .moves(who)
-                    .map(|(playing, ..)| playing.start + playing.length)
-                    .max()
-                    .map_or(now, |end| end.max(now));
-                self.playing.push(Playing {
-                    fx,
-                    start: begins,
-                    length,
-                });
-                continue;
-            }
-            if let Fx::Strike { .. } = fx {
-                continue;
-            }
-            let begins = start;
-            if let Fx::Flight(_) = fx {
-                start += duration(&fx);
-            }
-            let length = duration(&fx);
-            self.playing.push(Playing {
-                fx,
-                start: begins,
+                Fx::Strike {
+                    who,
+                    whom,
+                    at,
+                    weight,
+                    ..
+                } => {
+                    if self.still {
+                        continue;
+                    }
+                    let in_turn = !together || Some(who) == self.player;
+                    let ready = [who, whom]
+                        .into_iter()
+                        .filter_map(|one| free([&self.playing, &new], one, in_turn))
+                        .fold(beat, Instant::max);
+                    if in_turn {
+                        beat = ready + duration(fx);
+                    }
+                    hold(&mut holds, ready + CONTACT, held(weight));
+                    contact = Some((at, ready + CONTACT));
+                    (ready, duration(fx))
+                }
+                Fx::Flight(_) => {
+                    let start = flights;
+                    flights += duration(fx);
+                    (start, duration(fx))
+                }
+                Fx::Damage { at, .. } | Fx::Outcome { at, .. } | Fx::Death { at, .. } => {
+                    let start = contact
+                        .filter(|&(struck, _)| struck == at)
+                        .map_or(flights, |(_, contact)| contact);
+                    (start, duration(fx))
+                }
+            };
+            new.push(Playing {
+                fx: fx.clone(),
+                start,
                 length,
             });
         }
+        (new, holds)
+    }
+
+    /// The motion clock at `now` on the frame clock, and whether a held frame
+    /// stands then: the frame clock less every held frame passed, standing
+    /// still through one.
+    fn clock_at(&self, now: Instant) -> (Instant, bool) {
+        let mut held = Duration::ZERO;
+        for hold in &self.holds {
+            let begins = hold.at + held;
+            if now < begins {
+                break;
+            }
+            if now < begins + hold.length {
+                return (hold.at, true);
+            }
+            held += hold.length;
+        }
+        (now.checked_sub(held).unwrap_or(now), false)
+    }
+
+    fn clock(&self, now: Instant) -> Instant {
+        self.clock_at(now).0
+    }
+
+    /// Whether a blow's held frame stands at `now`: a held key's repeats do
+    /// not cut it, a fresh press does.
+    pub fn holding(&self, now: Instant) -> bool {
+        self.clock_at(now).1
+    }
+
+    /// How far toward what it strikes, or away from what struck it, `who`
+    /// standing on `at` is pushed at `clock` on the motion clock, in tiles;
+    /// `None` when no blow moves it. Blows whose tiles are not where it stands
+    /// are stale and show nothing.
+    fn blown(&self, who: SpawnSeq, at: Tile, clock: Instant) -> Option<(f32, f32)> {
+        let mut pushed = None;
+        for playing in &self.playing {
+            let Fx::Strike {
+                who: by,
+                whom,
+                from,
+                at: struck,
+                weight,
+            } = playing.fx
+            else {
+                continue;
+            };
+            let Some(gone) = clock.checked_duration_since(playing.start) else {
+                continue;
+            };
+            if gone >= playing.length {
+                continue;
+            }
+            let (dx, dy) = toward(from, struck);
+            let mut push = |by: f32| {
+                let (x, y) = pushed.get_or_insert((0.0, 0.0));
+                *x += dx * by;
+                *y += dy * by;
+            };
+            if by == who && from == at && gone < LEAN {
+                push(lean(gone));
+            }
+            if whom == who && struck == at {
+                push(
+                    gone.checked_sub(CONTACT)
+                        .map_or(0.0, |since| recoiled(weight, since)),
+                );
+            }
+        }
+        pushed
+    }
+
+    /// Whether the creature on `at` is struck at `clock`: a hit's flash.
+    fn flashing(&self, at: Tile, clock: Instant) -> bool {
+        self.playing.iter().any(|playing| {
+            matches!(playing.fx, Fx::Damage { at: hit, .. } if hit == at)
+                && progress(playing.start, playing.length, clock).is_some_and(|t| t < FLASH)
+        })
     }
 
     /// `who`'s moves queued, in the order they play.
@@ -171,7 +433,8 @@ impl Effects {
             })
     }
 
-    /// Where `who`, standing on `at`, is in its slide at `now`: the tiles it
+    /// Where `who`, standing on `at`, is in its slide at `now` on the motion
+    /// clock: the tiles it
     /// is between and how far along, or `None` at rest. A move still to come
     /// holds it on its first tile. Slides that do not end on `at` are stale
     /// (the floor changed under them) and show nothing.
@@ -192,7 +455,8 @@ impl Effects {
     }
 
     /// The frame's cells and light with each creature at rest painted on its
-    /// tile, and the creatures sliding, to draw over the ground beneath.
+    /// tile (a struck one in reverse video), and the creatures sliding,
+    /// leaning or recoiling, to draw over the ground beneath.
     pub fn place(&self, layers: Layers, now: Instant) -> Placed {
         let Layers {
             mut cells,
@@ -200,18 +464,28 @@ impl Effects {
             creatures,
             ..
         } = layers;
+        let clock = self.clock(now);
         let mut sliding = Vec::new();
         for creature in &creatures {
-            let Some((from, to, along)) = self.slide(creature.who, creature.at, now) else {
+            let slide = self.slide(creature.who, creature.at, clock);
+            let blown = self.blown(creature.who, creature.at, clock);
+            let flash = self.flashing(creature.at, clock);
+            if slide.is_none() && blown.is_none() {
                 if let Some(cell) = cells.get_mut(creature.screen.0, creature.screen.1) {
                     creature.paint(cell);
+                    if flash {
+                        cell.bg = cell.fg;
+                        cell.fg = Rgb(0, 0, 0);
+                    }
                 }
                 continue;
-            };
+            }
+            let (from, to, along) = slide.unwrap_or((creature.at, creature.at, 0.0));
+            let (bx, by) = blown.unwrap_or((0.0, 0.0));
             let off = |from: i32, to: i32, at: i32| (from - at) as f32 + (to - from) as f32 * along;
             let at = (
-                creature.screen.0 as f32 + off(from.0, to.0, creature.at.0),
-                creature.screen.1 as f32 + off(from.1, to.1, creature.at.1),
+                creature.screen.0 as f32 + off(from.0, to.0, creature.at.0) + bx,
+                creature.screen.1 as f32 + off(from.1, to.1, creature.at.1) + by,
             );
             let lit = light
                 .get(at.0.round() as i32, at.1.round() as i32)
@@ -221,6 +495,8 @@ impl Effects {
                 at,
                 cell: creature.cell,
                 lit,
+                tile: creature.at,
+                flash,
             });
         }
         (cells, light, sliding)
@@ -240,7 +516,7 @@ impl Effects {
             .player
             .and_then(|who| layers.creatures.iter().find(|creature| creature.who == who));
         let Some((me, (from, to, along))) =
-            me.and_then(|me| Some((me, self.slide(me.who, me.at, now)?)))
+            me.and_then(|me| Some((me, self.slide(me.who, me.at, self.clock(now))?)))
         else {
             return Vec2::ZERO;
         };
@@ -256,19 +532,27 @@ impl Effects {
 
     pub fn finish(&mut self) {
         self.playing.clear();
+        self.holds.clear();
     }
 
-    /// Drops what has ended; whether anything is left to play.
+    /// Drops what has ended; whether anything is left to play. The held
+    /// frames go with the last of it, as the motion clock is only read while
+    /// something plays.
     pub fn update(&mut self, now: Instant) -> bool {
+        let clock = self.clock(now);
         self.playing
-            .retain(|playing| now < playing.start + playing.length);
+            .retain(|playing| clock < playing.start + playing.length);
+        if self.playing.is_empty() {
+            self.holds.clear();
+        }
         !self.playing.is_empty()
     }
 
-    /// What is showing at `now`, and how far along.
+    /// What is showing at `now` on the frame clock, and how far along.
     fn showing(&self, now: Instant) -> impl Iterator<Item = (&Fx, f32)> {
+        let clock = self.clock(now);
         self.playing.iter().filter_map(move |playing| {
-            progress(playing.start, playing.length, now).map(|t| (&playing.fx, t))
+            progress(playing.start, playing.length, clock).map(|t| (&playing.fx, t))
         })
     }
 
@@ -290,34 +574,39 @@ impl Effects {
             .unwrap_or(Vec2::ZERO)
     }
 
-    /// Flashes on the map's cells, before they are drawn: a struck tile in
-    /// reverse video, a dying one red.
+    /// Flashes on the map's cells, before they are drawn: a dying tile red. A
+    /// struck creature's flash is `place`'s, so it follows the glyph.
     pub fn mark(&self, grid: &mut Grid<Cell>, state: &GameState, layout: &Layout, now: Instant) {
-        for (fx, t) in self.showing(now) {
-            let (at, flash) = match *fx {
-                Fx::Damage { at, .. } if t < FLASH => (at, None),
-                Fx::Death { at, .. } => (at, Some(DYING)),
-                _ => continue,
+        for (fx, _) in self.showing(now) {
+            let Fx::Death { at, .. } = *fx else {
+                continue;
             };
             let Some((x, y)) = screen_tile(state, layout, at) else {
                 continue;
             };
-            let Some(cell) = grid.get_mut(x, y) else {
-                continue;
-            };
-            match flash {
-                Some(bg) => cell.bg = bg,
-                None => {
-                    cell.bg = cell.fg;
-                    cell.fg = Rgb(0, 0, 0);
-                }
+            if let Some(cell) = grid.get_mut(x, y) {
+                cell.bg = DYING;
             }
         }
     }
 
-    /// Missiles and rising words, over the drawn map.
-    pub fn draw(&self, painter: &Painter, state: &GameState, layout: &Layout, now: Instant) {
-        let rect_of = |at| screen_tile(state, layout, at).map(|tile| layout.tile_rect(tile));
+    /// Missiles and rising words, over the drawn map; the words over a struck
+    /// creature rise from where it is drawn (`sliding`), not from its tile.
+    pub fn draw(
+        &self,
+        painter: &Painter,
+        state: &GameState,
+        layout: &Layout,
+        sliding: &[Sliding],
+        now: Instant,
+    ) {
+        let rect_of = |at| {
+            sliding
+                .iter()
+                .find(|creature| creature.tile == at)
+                .map(|creature| layout.spot_rect(creature.at))
+                .or_else(|| screen_tile(state, layout, at).map(|tile| layout.tile_rect(tile)))
+        };
         for (fx, t) in self.showing(now) {
             match fx {
                 Fx::Flight(trail) => {
@@ -364,7 +653,8 @@ impl Effects {
 }
 
 /// The creatures between tiles, over the drawn ground: as the map draws a
-/// creature on its tile, glyph or sprite, tinted by the light where it is.
+/// creature on its tile, glyph or sprite, tinted by the light where it is; a
+/// struck one as its glyph in reverse video.
 pub fn draw_sliding(
     painter: &Painter,
     layout: &Layout,
@@ -374,6 +664,15 @@ pub fn draw_sliding(
     let font = map_font();
     for creature in sliding {
         let rect = layout.spot_rect(creature.at);
+        if creature.flash {
+            // Struck: reverse video, as a struck tile at rest.
+            let fg = creature
+                .lit
+                .map_or(creature.cell.fg, |lit| tint(creature.cell.fg, lit));
+            painter.rect_filled(rect, 0.0, color(fg));
+            glyph(painter, rect, creature.cell.glyph, Color32::BLACK, &font);
+            continue;
+        }
         let sprite = sprites
             .zip(creature.cell.sprite)
             .and_then(|((atlas, elapsed), sprite)| Some((atlas, atlas.uv(sprite, elapsed)?)));
@@ -493,6 +792,141 @@ mod tests {
 
         assert!(effects.update(now + STEP * 5));
         assert!(!effects.update(now + STEP * 5 + DEATH));
+    }
+
+    fn strike(who: u64, whom: u64, from: Tile, at: Tile, weight: Weight) -> Fx {
+        Fx::Strike {
+            who: SpawnSeq(who),
+            whom: SpawnSeq(whom),
+            from,
+            at,
+            weight,
+        }
+    }
+
+    fn hit(at: Tile) -> Fx {
+        Fx::Damage {
+            at,
+            amount: 5,
+            blocked: 0,
+            to_player: false,
+        }
+    }
+
+    #[test]
+    fn contact_falls_at_the_leans_fifty_ms() {
+        let now = Instant::now();
+        let mut effects = Effects::default();
+        let blow = strike(1, 2, (0, 0), (1, 0), Weight::Heavy);
+        effects.add(vec![blow, hit((1, 0))], now, None);
+        assert_eq!(
+            effects.playing[1].start,
+            now + CONTACT,
+            "the hit rises at contact"
+        );
+        assert!(!effects.holding(now + CONTACT / 2));
+        assert!(effects.holding(now + CONTACT));
+        let contact = effects.clock(now + CONTACT);
+        assert_eq!(
+            effects.blown(SpawnSeq(1), (0, 0), contact),
+            Some((LEAN_REACH, 0.0)),
+            "the lean is at its reach"
+        );
+        assert_eq!(
+            effects.blown(SpawnSeq(2), (1, 0), contact),
+            Some((0.0, 0.0)),
+            "the recoil starts there"
+        );
+        assert!(effects.flashing((1, 0), contact));
+        let (_, reach) = recoil(Weight::Heavy);
+        let after = effects.clock(now + CONTACT + held(Weight::Heavy) + HEAVY_RECOIL / 3);
+        let (away, _) = effects.blown(SpawnSeq(2), (1, 0), after).unwrap();
+        assert!(away > reach * 0.9, "knocked away from the striker: {away}");
+    }
+
+    #[test]
+    fn a_heavy_blow_stops_every_other_motion_for_its_hold() {
+        let now = Instant::now();
+        let mut effects = Effects::default();
+        let walker = Fx::Move {
+            who: SpawnSeq(3),
+            from: (5, 5),
+            to: (6, 5),
+            how: Moved::Step,
+        };
+        let blow = strike(1, 2, (0, 0), (1, 0), Weight::Heavy);
+        effects.add(vec![walker, blow], now, None);
+        let along = |at: Instant| {
+            let clock = effects.clock(at);
+            effects.slide(SpawnSeq(3), (6, 5), clock).map(|(.., t)| t)
+        };
+        let hold = held(Weight::Heavy);
+        let at_contact = along(now + CONTACT);
+        assert!(at_contact.is_some_and(|t| t > 0.0), "the walk is under way");
+        assert_eq!(along(now + CONTACT + hold / 2), at_contact, "held");
+        assert_eq!(
+            along(now + CONTACT + hold - Duration::from_millis(1)),
+            at_contact
+        );
+        assert!(along(now + CONTACT + hold + Duration::from_millis(10)) > at_contact);
+        // A light blow holds nothing.
+        let mut light = Effects::default();
+        light.add(vec![strike(1, 2, (0, 0), (1, 0), Weight::Light)], now, None);
+        assert!(!light.holding(now + CONTACT));
+    }
+
+    #[test]
+    fn a_turns_blows_play_in_turn_and_five_are_over_inside_600_ms() {
+        let now = Instant::now();
+        let mut effects = Effects {
+            player: Some(SpawnSeq(0)),
+            ..Effects::default()
+        };
+        effects.add(
+            vec![
+                strike(0, 1, (0, 0), (1, 0), Weight::Light),
+                strike(1, 0, (1, 0), (0, 0), Weight::Light),
+            ],
+            now,
+            None,
+        );
+        let light = duration(&strike(0, 1, (0, 0), (1, 0), Weight::Light));
+        assert_eq!(effects.playing[1].start, now + light, "one after the other");
+
+        for weight in [Weight::Light, Weight::Heavy] {
+            let mut effects = Effects {
+                player: Some(SpawnSeq(0)),
+                ..Effects::default()
+            };
+            let around = [(1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0)];
+            let blows = (1..)
+                .zip(around)
+                .map(|(who, from)| strike(who, 0, from, (0, 0), weight));
+            effects.add(blows.collect(), now, None);
+            assert!(effects.update(now + Duration::from_millis(100)));
+            assert!(
+                !effects.update(now + TURN),
+                "{weight:?}: over inside {TURN:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_creature_steps_before_it_strikes() {
+        let now = Instant::now();
+        let mut effects = Effects::default();
+        let step = Fx::Move {
+            who: SpawnSeq(1),
+            from: (3, 0),
+            to: (2, 0),
+            how: Moved::Step,
+        };
+        effects.add(
+            vec![step, strike(1, 0, (2, 0), (1, 0), Weight::Solid)],
+            now,
+            None,
+        );
+        assert_eq!(effects.playing[1].start, now + SLIDE);
     }
 
     #[test]

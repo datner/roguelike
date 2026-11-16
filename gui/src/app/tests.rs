@@ -263,6 +263,44 @@ fn a_key_during_a_slide_resolves_its_turn_that_frame() {
 }
 
 #[test]
+fn a_held_keys_repeat_does_not_cut_a_heavy_blows_hold_and_a_fresh_press_does() {
+    use crate::fx::{CONTACT, held};
+    let mut app = App::new(setup("held-key"), Some("hero".into()));
+    let start = Instant::now();
+    let blow = game::Fx::Strike {
+        who: game::SpawnSeq(900),
+        whom: game::SpawnSeq(901),
+        from: (0, 0),
+        at: (1, 0),
+        weight: game::Weight::Heavy,
+    };
+    app.effects.add(vec![blow], start, None);
+    let mid = start + CONTACT + held(game::Weight::Heavy) / 2;
+    assert!(app.effects.holding(mid));
+    let before = now(&app);
+    app.update_keys(&[Press::Char('.')], true, mid);
+    assert_eq!(now(&app), before, "the repeat waits out the hold");
+    assert!(app.effects.holding(mid), "still held");
+    app.update_keys(&[Press::Char('.')], false, mid);
+    assert!(now(&app) > before, "a fresh press takes its turn");
+    assert!(!app.effects.holding(mid), "and cuts the hold");
+}
+
+#[test]
+fn a_repeat_is_told_from_a_fresh_press() {
+    let key = |repeat| Event::Key {
+        key: egui::Key::ArrowUp,
+        physical_key: None,
+        pressed: true,
+        repeat,
+        modifiers: egui::Modifiers::NONE,
+    };
+    assert!(crate::input::repeating(&[key(true)]));
+    assert!(!crate::input::repeating(&[key(true), key(false)]));
+    assert!(!crate::input::repeating(&[]));
+}
+
+#[test]
 fn with_motion_off_the_frame_is_the_still_one() {
     let (layers, (grid, light, sliding), lag) = frame_after_a_step(true, std::time::Duration::ZERO);
     let (flat, flat_light) = layers.flat();

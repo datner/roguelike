@@ -12,7 +12,7 @@ use crate::testing::{WINDOW, harness, press_key, set_clock, setup, type_text, wi
 use super::*;
 
 /// Every shot, in the order they render.
-const SHOTS: [&str; 26] = [
+const SHOTS: [&str; 27] = [
     "menu",
     "origins",
     "play",
@@ -39,6 +39,7 @@ const SHOTS: [&str; 26] = [
     "intents",
     "chasm",
     "slide",
+    "blow",
 ];
 
 /// The `fx` sheet: this many frames, this far apart, from when the effects
@@ -414,16 +415,7 @@ fn slide_sheet() -> RgbaImage {
     let start = Instant::now();
     set_clock(Some(start));
     let setup = setup("shot-slide");
-    let blueprints = game::Blueprints::load(&setup.data_dir).unwrap();
-    let mut state = game::GameState::new(3, blueprints).unwrap();
-    // Round the tents to the camp's entrance (data/camp.ron), then down.
-    let path = [(game::Dir::N, 3), (game::Dir::E, 14), (game::Dir::S, 3)];
-    for (dir, times) in path {
-        for _ in 0..times {
-            game::take_turn(&mut state, game::PlayerAction::Move(dir));
-        }
-    }
-    game::take_turn(&mut state, game::PlayerAction::Descend);
+    let mut state = first_floor(&setup);
     // The open tile nearest the floor's middle with open ground east of it.
     let (w, h) = (state.map.width, state.map.height);
     let map = state.map.clone();
@@ -457,6 +449,92 @@ fn slide_sheet() -> RgbaImage {
     let frames: Vec<RgbaImage> = (0..5_u32)
         .map(|k| {
             set_clock(Some(start + crate::fx::SLIDE * k / 4));
+            harness.step();
+            crop(&harness.render().unwrap(), around)
+        })
+        .collect();
+    set_clock(None);
+    side_by_side(&frames)
+}
+
+/// A game on seed 3, walked out of camp and down to the first floor.
+fn first_floor(setup: &front::title::Setup) -> game::GameState {
+    let blueprints = game::Blueprints::load(&setup.data_dir).unwrap();
+    let mut state = game::GameState::new(3, blueprints).unwrap();
+    // Round the tents to the camp's entrance (data/camp.ron), then down.
+    let path = [(game::Dir::N, 3), (game::Dir::E, 14), (game::Dir::S, 3)];
+    for (dir, times) in path {
+        for _ in 0..times {
+            game::take_turn(&mut state, game::PlayerAction::Move(dir));
+        }
+    }
+    game::take_turn(&mut state, game::PlayerAction::Descend);
+    state
+}
+
+/// The `blow` strip: on the first floor the hero strikes a goblin east of
+/// them with a heavy blow, fed by hand (a heavy blow is rare to drive to on
+/// the fixture floor): before, the lean, the contact held (the goblin in
+/// reverse video, its number up), the recoil, and after.
+fn blow_sheet() -> RgbaImage {
+    use crate::fx::{CONTACT, HEAVY_RECOIL, held};
+    let start = Instant::now();
+    set_clock(Some(start));
+    let setup = setup("shot-blow");
+    let mut state = first_floor(&setup);
+    let (w, h) = (state.map.width, state.map.height);
+    let map = state.map.clone();
+    let open = |x: i32, y: i32| game::Tile::is_open(map.get(x, y));
+    let middle = (0..h)
+        .flat_map(|y| (0..w).map(move |x| (x, y)))
+        .filter(|&(x, y)| (-2..=3).all(|dx| (-1..=1).all(|dy| open(x + dx, y + dy))))
+        .min_by_key(|&(x, y)| (x - w / 2).abs() + (y - h / 2).abs())
+        .expect("open ground");
+    game::testing::put_player(&mut state, middle);
+    // A turn to see from the new tile, before the goblin is there to strike.
+    game::take_turn(&mut state, game::PlayerAction::Wait);
+    let goblin = game::testing::hostile_along(&mut state, "Goblin", (1, 0), 1).unwrap();
+    let layers = render_layers(&state, 40, 30, Flicker::at(0.0));
+    let seq = |at| {
+        let creature = layers.creatures.iter().find(|creature| creature.at == at);
+        creature.expect("in view").who
+    };
+    let blow = vec![
+        game::Fx::Strike {
+            who: seq(middle),
+            whom: seq(goblin),
+            from: middle,
+            at: goblin,
+            weight: game::Weight::Heavy,
+        },
+        game::Fx::Damage {
+            at: goblin,
+            amount: 9,
+            blocked: 0,
+            to_player: false,
+        },
+    ];
+    std::fs::create_dir_all(&setup.saves_dir).unwrap();
+    let save = front::saves::path(&setup.saves_dir, "hero").unwrap();
+    std::fs::write(save, game::save::to_ron(&state).unwrap()).unwrap();
+    let mut harness = harness(App::new(setup, Some("hero".into())));
+    harness.state_mut().started = start;
+    harness.state_mut().effects.add(blow, start, None);
+    let hold = held(game::Weight::Heavy);
+    let times = [
+        Duration::ZERO,
+        CONTACT * 3 / 5,
+        CONTACT + hold / 2,
+        CONTACT + hold + HEAVY_RECOIL * 3 / 10,
+        Duration::from_millis(600),
+    ];
+    let (x, y, w, h) = region("map").unwrap();
+    let (cw, ch) = AROUND;
+    let around = (x + (w - cw) / 2.0, y + (h - ch) / 2.0, cw, ch);
+    let frames: Vec<RgbaImage> = times
+        .iter()
+        .map(|&at| {
+            set_clock(Some(start + at));
             harness.step();
             crop(&harness.render().unwrap(), around)
         })
@@ -525,6 +603,7 @@ fn screenshots() {
             "fx" => fx_sheet(),
             "light" => light_sheet(),
             "slide" => slide_sheet(),
+            "blow" => blow_sheet(),
             _ => crop(&scene(name).render().unwrap(), region),
         };
         save(&dir, name, &image);

@@ -34,8 +34,12 @@ pub enum Fx {
     },
     /// A melee blow's contact: `from` the striker's tile `at` the struck's.
     /// Pushed where the blow resolves (a miss at once, a hit with its damage),
-    /// before the `Damage` or `Outcome` it goes with.
+    /// before the `Damage` or `Outcome` it goes with. `who` struck and `whom`
+    /// was struck, as `SpawnSeq`s, so a frontend can lean the one and recoil
+    /// the other after the moves that brought them there.
     Strike {
+        who: SpawnSeq,
+        whom: SpawnSeq,
         from: (i32, i32),
         at: (i32, i32),
         weight: Weight,
@@ -152,9 +156,29 @@ pub(crate) fn strike(state: &mut GameState, attacker: Entity, target: Entity, we
     ) else {
         return;
     };
+    let seq = |entity| state.world.get::<&SpawnSeq>(entity).ok().map(|who| *who);
+    let (Some(who), Some(whom)) = (seq(attacker), seq(target)) else {
+        return;
+    };
     if seen(state, from) || seen(state, at) {
-        state.fx.push(Fx::Strike { from, at, weight });
+        state.fx.push(Fx::Strike {
+            who,
+            whom,
+            from,
+            at,
+            weight,
+        });
     }
+}
+
+/// The player's `SpawnSeq`: which effects are the player's own, so a frontend
+/// can play the player's blows before the creatures'.
+pub fn player(state: &GameState) -> Option<SpawnSeq> {
+    state
+        .world
+        .get::<&SpawnSeq>(state.player)
+        .ok()
+        .map(|who| *who)
 }
 
 /// Records `entity`'s death where it stood, with what it looked like and the

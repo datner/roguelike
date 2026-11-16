@@ -40,6 +40,24 @@ pub fn presses(events: &[Event]) -> Vec<Press> {
     presses
 }
 
+/// Whether this frame's key presses are all a held-down key's repeats: those
+/// do not cut a blow's held frame, a fresh press does (docs/plans/motion.md,
+/// Input never waits).
+pub fn repeating(events: &[Event]) -> bool {
+    let mut downs = events
+        .iter()
+        .filter_map(|event| match event {
+            Event::Key {
+                pressed: true,
+                repeat,
+                ..
+            } => Some(*repeat),
+            _ => None,
+        })
+        .peekable();
+    downs.peek().is_some() && downs.all(|repeat| repeat)
+}
+
 /// Keys that type nothing; the rest arrive as text.
 fn named(key: Key, shift: bool) -> Option<Press> {
     Some(match key {

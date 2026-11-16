@@ -10,7 +10,7 @@ use front::title::{self, Game, Next, Setup};
 use game::{Flicker, render_layers};
 
 use crate::fx::{Effects, draw_sliding};
-use crate::input::{Press, map_cursor, map_game, map_list, map_menu, presses};
+use crate::input::{Press, map_cursor, map_game, map_list, map_menu, presses, repeating};
 use crate::map_view::{self, Layout};
 use crate::menu_view;
 use crate::modes;
@@ -133,6 +133,18 @@ impl App {
     /// Feeds this frame's key presses to the menu or the game, then takes an
     /// auto-run step if one is due. Any key finishes the effects playing.
     pub fn update(&mut self, presses: &[Press], now: Instant) -> Flow {
+        self.update_keys(presses, false, now)
+    }
+
+    /// `update`, told whether the presses are a held key's `repeat`s: those
+    /// are dropped while a blow's held frame stands, so walking into a fight
+    /// with a key held down still shows the blow.
+    pub fn update_keys(&mut self, presses: &[Press], repeat: bool, now: Instant) -> Flow {
+        let presses = if repeat && self.effects.holding(now) {
+            &[]
+        } else {
+            presses
+        };
         if !presses.is_empty() {
             self.effects.finish();
         }
@@ -165,6 +177,7 @@ impl App {
             }
             // A run's step slides for no longer than the run waits between steps.
             let pace = running.then_some(AUTO_STEP_DELAY);
+            self.effects.player = game::fx::player(session.state());
             self.effects.add(session.take_fx(), now, pace);
             title::checkpoint(game);
         }
@@ -275,18 +288,28 @@ impl App {
                 // fixed frame; it is never the game's (look, slice 3).
                 let flicker = Flicker::at((now - started).as_secs_f32());
                 let layers = render_layers(state, layout.width, layout.height, flicker);
-                let layout = layout
-                    .shifted(effects.shake(now) + effects.view_lag(state, &layers, &layout, now));
+                let lag = effects.view_lag(state, &layers, &layout, now);
+                // Eased after a scroll, the view would leave up to a tile of
+                // the panel bare at its trailing edge: draw a tile of margin
+                // round it, clipped to the view.
+                let (layout, layers, painter) = if lag == egui::Vec2::ZERO {
+                    (layout, layers, ui.painter().clone())
+                } else {
+                    let wide = layout.margined(state);
+                    let layers = render_layers(state, wide.width, wide.height, flicker);
+                    (wide, layers, ui.painter().with_clip_rect(layout.rect()))
+                };
+                let layout = layout.shifted(effects.shake(now) + lag);
                 let (mut grid, light, sliding) = effects.place(layers, now);
                 lit_in_view = (0..layout.height).any(|y| {
                     (0..layout.width).any(|x| light.get(x, y).is_some_and(Option::is_some))
                 });
                 modes::mark(&mut grid, &layout, session);
                 effects.mark(&mut grid, state, &layout, now);
-                map_view::draw(ui.painter(), &layout, &grid, &light, sprites);
-                draw_sliding(ui.painter(), &layout, &sliding, sprites);
-                modes::sleepers(ui.painter(), state, &layout);
-                effects.draw(ui.painter(), state, &layout, now);
+                map_view::draw(&painter, &layout, &grid, &light, sprites);
+                draw_sliding(&painter, &layout, &sliding, sprites);
+                modes::sleepers(&painter, state, &layout);
+                effects.draw(&painter, state, &layout, &sliding, now);
                 let at = modes::pointed(session.state(), &layout, response.hover_pos());
                 let moved = if at == *hovered { None } else { at };
                 *hovered = at;
@@ -301,6 +324,7 @@ impl App {
         for input in inputs {
             quit |= game.session.handle(input) == Outcome::Quit;
         }
+        self.effects.player = game::fx::player(game.session.state());
         self.effects.add(game.session.take_fx(), now, None);
         self.lit_in_view = lit_in_view;
         if quit {
@@ -313,7 +337,7 @@ impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let events = ui.input(|input| input.events.clone());
         let now = Instant::now();
-        if self.update(&presses(&events), now) == Flow::Exit {
+        if self.update_keys(&presses(&events), repeating(&events), now) == Flow::Exit {
             ui.ctx().send_viewport_cmd(ViewportCommand::Close);
         }
         self.show(ui, now);

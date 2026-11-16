@@ -3,7 +3,7 @@ permalink: roguelike/plans/motion
 title: motion
 type: note
 status: open
-open_slices: 5
+open_slices: 4
 ---
 
 # Plan: motion — nothing teleports, the ground is alive, and a blow has weight
@@ -129,7 +129,7 @@ Done when: the `slide` strip shows the visitor and a goblin between tiles, the t
 `scripts/shots.sh --check` and `scripts/check.sh` are green, the slice is marked done and
 committed.
 
-### 3. Blows — open (design)
+### 3. Blows — done (design)
 
 - Draw the lean, the recoil and the held frame by weight from `Fx::Strike` (Decisions,
   Lengths); order a turn's blows and apply the 600 ms rule and the held-key rule.
