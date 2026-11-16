@@ -3,7 +3,7 @@ permalink: roguelike/plans/motion
 title: motion
 type: note
 status: open
-open_slices: 4
+open_slices: 3
 ---
 
 # Plan: motion — nothing teleports, the ground is alive, and a blow has weight
@@ -143,7 +143,7 @@ committed.
 Done when: the `blow` strip reads as a hit without the numbers, the tests pass, both checks
 are green, the slice is marked done and committed.
 
-### 4. Deaths — open (development)
+### 4. Deaths — done (development)
 
 - Replace the red flash with the sinking death (Decisions, A death is seen); the player's
   death closes the light over 1.5 s before the account shows.

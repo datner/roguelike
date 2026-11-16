@@ -218,7 +218,9 @@ fn frame_after_a_step(
     let state = app.game().unwrap().session.state();
     let layers = render_layers(state, layout.width, layout.height, Flicker::at(0.0));
     let lag = app.effects.view_lag(state, &layers, &layout, start + after);
-    let placed = app.effects.place(layers.clone(), start + after);
+    let placed = app
+        .effects
+        .place(layers.clone(), state, &layout, start + after);
     (layers, placed, lag)
 }
 
@@ -308,4 +310,114 @@ fn with_motion_off_the_frame_is_the_still_one() {
     assert_eq!(lag, egui::Vec2::ZERO);
     assert_eq!(grid, flat);
     assert_eq!(light, flat_light);
+}
+
+/// An app on the fixture hero with a goblin's death queued on the tile east
+/// of the hero (`player`: the death is the hero's), and the frame it draws on.
+fn dying_app(player: bool) -> (App, Instant, game::Layers, Layout) {
+    let mut app = App::new(setup("dying"), Some("hero".into()));
+    let start = Instant::now();
+    let layout = Layout::new(egui::Rect::from_min_size(
+        egui::Pos2::ZERO,
+        egui::vec2(1000.0, 700.0),
+    ));
+    let state = app.game().unwrap().session.state();
+    let layers = render_layers(state, layout.width, layout.height, Flicker::at(0.0));
+    let hero = layers.player.unwrap();
+    let at = layers
+        .creatures
+        .iter()
+        .find(|creature| creature.who == hero)
+        .unwrap()
+        .at;
+    app.effects.player = player.then_some(hero);
+    let death = game::Fx::Death {
+        who: if player { hero } else { game::SpawnSeq(900) },
+        at: (at.0 + 1, at.1),
+        glyph: game::Cell {
+            glyph: 'g',
+            fg: game::Rgb(200, 200, 200),
+            bg: game::Rgb(0, 0, 0),
+            sprite: None,
+        },
+        from: None,
+    };
+    app.effects.add(vec![death], start, None);
+    (app, start, layers, layout)
+}
+
+#[test]
+fn no_frame_of_a_death_draws_outside_blood_and_the_glyphs_own_colour() {
+    let (app, start, layers, layout) = dying_app(false);
+    let state = app.game().unwrap().session.state();
+    let blood = game::Rgb(120, 34, 30);
+    let mut seen = 0;
+    for ms in (0..450).step_by(5) {
+        let at = start + std::time::Duration::from_millis(ms);
+        let (.., sliding) = app.effects.place(layers.clone(), state, &layout, at);
+        let Some(dying) = sliding.iter().find(|slid| slid.cell.glyph == 'g') else {
+            continue;
+        };
+        seen += 1;
+        let fg = dying.cell.fg;
+        for (c, own, b) in [
+            (fg.0, 200, blood.0),
+            (fg.1, 200, blood.1),
+            (fg.2, 200, blood.2),
+        ] {
+            assert!((b.min(own)..=b.max(own)).contains(&c), "{ms} ms: {fg:?}");
+        }
+        assert!(dying.alpha <= 1.0);
+    }
+    assert!(seen > 80, "it shows through the whole sinking");
+    let (.., after) = app.effects.place(
+        layers,
+        state,
+        &layout,
+        start + crate::fx::DEATH + std::time::Duration::from_millis(1),
+    );
+    assert!(after.iter().all(|slid| slid.cell.glyph != 'g'), "gone");
+}
+
+#[test]
+fn the_players_death_closes_the_light_and_a_key_goes_straight_to_the_account() {
+    let (mut app, start, layers, layout) = dying_app(true);
+    let near_end = start + crate::fx::PLAYER_DEATH * 99 / 100;
+    let state = app.game().unwrap().session.state();
+    let (_, light, _) = app.effects.place(layers.clone(), state, &layout, near_end);
+    let tiles: Vec<_> = (0..light.height)
+        .flat_map(|y| (0..light.width).map(move |x| (x, y)))
+        .filter_map(|(x, y)| light.get(x, y).copied().flatten())
+        .collect();
+    assert!(!tiles.is_empty() && tiles.iter().all(|lit| lit.strength_bp > 9_000));
+    assert!(app.effects.player_dying());
+    let before = now(&app);
+    let half = start + crate::fx::PLAYER_DEATH / 2;
+    app.update(&[Press::Char('.')], half);
+    assert!(!app.effects.player_dying(), "the key cut the death");
+    assert_eq!(now(&app), before, "and was not also a turn");
+    assert!(app.game().is_some());
+}
+
+#[test]
+fn with_motion_off_a_death_is_not_played() {
+    let mut app = App::new(setup("dying-still"), Some("hero".into()));
+    app.effects.still = true;
+    app.effects.player = Some(game::SpawnSeq(1));
+    app.effects.add(
+        vec![game::Fx::Death {
+            who: game::SpawnSeq(1),
+            at: (0, 0),
+            glyph: game::Cell {
+                glyph: 'g',
+                fg: game::Rgb(1, 1, 1),
+                bg: game::Rgb(0, 0, 0),
+                sprite: None,
+            },
+            from: None,
+        }],
+        Instant::now(),
+        None,
+    );
+    assert!(!app.effects.player_dying(), "the account shows at once");
 }

@@ -1,4 +1,4 @@
-//! Effects on the map (ADR 0022), on the frame clock: a creature slides from tile to tile and the view eases after the player (docs/plans/motion.md), a striker leans in and the struck recoils, a heavy blow holding every motion for a moment at contact, a missile glides from tile to tile, damage and what a blow did rise from the struck tile, a struck tile flashes in reverse video and a dying one red, and the map shakes when the player is hurt. Glyphs and text on the cell grid, so they keep the terminal look. Any input finishes them all.
+//! Effects on the map (ADR 0022), on the frame clock: a creature slides from tile to tile and the view eases after the player (docs/plans/motion.md), a striker leans in and the struck recoils, a heavy blow holding every motion for a moment at contact, a missile glides from tile to tile, damage and what a blow did rise from the struck tile, a struck tile flashes in reverse video, the dying recoil and sink through blood into the ground (the player's death closing the light), and the map shakes when the player is hurt. Glyphs and text on the cell grid, so they keep the terminal look. Any input finishes them all.
 
 use std::time::{Duration, Instant};
 
@@ -55,7 +55,15 @@ pub const STEP: Duration = Duration::from_millis(40);
 pub const RISE: Duration = Duration::from_millis(800);
 /// The start of a hit's rise during which the tile flashes.
 const FLASH: f32 = 0.2;
-pub const DEATH: Duration = Duration::from_millis(400);
+/// A death, after the recoil: the glyph holds, then sinks through blood into
+/// the ground beneath.
+pub const DEATH: Duration = Duration::from_millis(450);
+/// The player's death: the same, slower, the light closing before the account.
+pub const PLAYER_DEATH: Duration = Duration::from_millis(1500);
+/// The start of a death during which the glyph holds still in its own colour.
+const HOLD: f32 = 0.15;
+/// How far down a tile the sinking glyph drifts.
+const SINK: f32 = 0.15;
 /// The start of the player's damage during which the map shakes.
 const SHAKE: f32 = 0.3;
 
@@ -64,7 +72,8 @@ type Tile = (i32, i32);
 
 const HURT: Rgb = Rgb(230, 70, 70);
 const DAMAGE: Rgb = Rgb(240, 200, 90);
-const DYING: Rgb = Rgb(150, 20, 20);
+/// The palette's blood (docs/look.md): dull, never a bright red.
+const BLOOD: Rgb = Rgb(120, 34, 30);
 
 struct Playing {
     fx: Fx,
@@ -107,7 +116,8 @@ pub type Placed = (Grid<Cell>, Grid<Option<Lit>>, Vec<Sliding>);
 /// A creature drawn between tiles this frame (sliding, leaning or recoiling):
 /// where, in screen tiles from the view's corner, what it draws as, the light
 /// where it is, the world tile it stands on and whether it is struck (drawn in
-/// reverse video), so the flash and the rising words follow the glyph.
+/// reverse video), so the flash and the rising words follow the glyph. A dying
+/// creature is drawn from its death's glyph, its `alpha` falling as it sinks.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Sliding {
     pub at: (f32, f32),
@@ -115,6 +125,7 @@ pub struct Sliding {
     pub lit: Option<Lit>,
     pub tile: (i32, i32),
     pub flash: bool,
+    pub alpha: f32,
 }
 
 pub fn duration(fx: &Fx) -> Duration {
@@ -206,6 +217,34 @@ fn ease(how: Moved, t: f32) -> f32 {
     }
 }
 
+/// `colour` `by` of the way to black.
+fn dim(Rgb(r, g, b): Rgb, by: f32) -> Rgb {
+    let keep = |c: u8| (f32::from(c) * (1.0 - by)).round() as u8;
+    Rgb(keep(r), keep(g), keep(b))
+}
+
+/// The colour and opacity of a glyph `u` of the way through its sinking: its
+/// own colour through the palette's blood in the first half, then the blood
+/// fading into the ground beneath. Never brighter than either.
+fn sink(own: Rgb, u: f32) -> (Rgb, f32) {
+    let mix =
+        |a: u8, b: u8, t: f32| (f32::from(a) + (f32::from(b) - f32::from(a)) * t).round() as u8;
+    let u = u.clamp(0.0, 1.0);
+    if u < 0.5 {
+        let t = u * 2.0;
+        (
+            Rgb(
+                mix(own.0, BLOOD.0, t),
+                mix(own.1, BLOOD.1, t),
+                mix(own.2, BLOOD.2, t),
+            ),
+            1.0,
+        )
+    } else {
+        (BLOOD, 2.0 * (1.0 - u))
+    }
+}
+
 /// How far along something started at `start` is at `now`, from 0 to 1;
 /// `None` before it starts and once it is over.
 pub fn progress(start: Instant, duration: Duration, now: Instant) -> Option<f32> {
@@ -285,8 +324,8 @@ impl Effects {
         let mut holds = Vec::new();
         // When the next blow in turn may start.
         let mut beat = now;
-        // The last blow's struck tile and its contact.
-        let mut contact: Option<(Tile, Instant)> = None;
+        // The last blow's struck tile, its contact and its weight.
+        let mut contact: Option<(Tile, Instant, Weight)> = None;
         for fx in fx {
             let (start, length) = match *fx {
                 Fx::Move { who, .. } => {
@@ -316,7 +355,7 @@ impl Effects {
                         beat = ready + duration(fx);
                     }
                     hold(&mut holds, ready + CONTACT, held(weight));
-                    contact = Some((at, ready + CONTACT));
+                    contact = Some((at, ready + CONTACT, weight));
                     (ready, duration(fx))
                 }
                 Fx::Flight(_) => {
@@ -324,11 +363,27 @@ impl Effects {
                     flights += duration(fx);
                     (start, duration(fx))
                 }
-                Fx::Damage { at, .. } | Fx::Outcome { at, .. } | Fx::Death { at, .. } => {
+                Fx::Damage { at, .. } | Fx::Outcome { at, .. } => {
                     let start = contact
-                        .filter(|&(struck, _)| struck == at)
-                        .map_or(flights, |(_, contact)| contact);
+                        .filter(|&(struck, ..)| struck == at)
+                        .map_or(flights, |(_, contact, _)| contact);
                     (start, duration(fx))
+                }
+                // The creature recoils, then sinks; the held frame is the
+                // motion clock's, so it is not added here. Motion off: none.
+                Fx::Death { at, who, .. } => {
+                    if self.still {
+                        continue;
+                    }
+                    let start = contact
+                        .filter(|&(struck, ..)| struck == at)
+                        .map_or(flights, |(_, contact, weight)| contact + recoil(weight).0);
+                    let length = if Some(who) == self.player {
+                        PLAYER_DEATH
+                    } else {
+                        duration(fx)
+                    };
+                    (start, length)
                 }
             };
             new.push(Playing {
@@ -457,15 +512,22 @@ impl Effects {
     /// The frame's cells and light with each creature at rest painted on its
     /// tile (a struck one in reverse video), and the creatures sliding,
     /// leaning or recoiling, to draw over the ground beneath.
-    pub fn place(&self, layers: Layers, now: Instant) -> Placed {
+    pub fn place(
+        &self,
+        layers: Layers,
+        state: &GameState,
+        layout: &Layout,
+        now: Instant,
+    ) -> Placed {
         let Layers {
             mut cells,
-            light,
+            mut light,
             creatures,
             ..
         } = layers;
         let clock = self.clock(now);
         let mut sliding = Vec::new();
+        self.close_light(&mut light, clock);
         for creature in &creatures {
             let slide = self.slide(creature.who, creature.at, clock);
             let blown = self.blown(creature.who, creature.at, clock);
@@ -497,9 +559,84 @@ impl Effects {
                 lit,
                 tile: creature.at,
                 flash,
+                alpha: 1.0,
+            });
+        }
+        for playing in &self.playing {
+            let Fx::Death { who, at, glyph, .. } = &playing.fx else {
+                continue;
+            };
+            let Some((x, y)) = screen_tile(state, layout, *at) else {
+                continue;
+            };
+            let end = playing.start + playing.length;
+            if clock >= end {
+                continue;
+            }
+            // Gone from the grid already; it recoils with the blow that killed it.
+            let (bx, by) = self.blown(*who, *at, clock).unwrap_or((0.0, 0.0));
+            let (fg, alpha, drift) = match progress(playing.start, playing.length, clock) {
+                Some(t) if t >= HOLD => {
+                    let u = (t - HOLD) / (1.0 - HOLD);
+                    let (fg, alpha) = sink(glyph.fg, u);
+                    (fg, alpha, SINK * u)
+                }
+                _ => (glyph.fg, 1.0, 0.0),
+            };
+            let at_tile = (x as f32 + bx, y as f32 + by + drift);
+            let lit = light
+                .get(at_tile.0.round() as i32, at_tile.1.round() as i32)
+                .copied()
+                .flatten();
+            sliding.push(Sliding {
+                at: at_tile,
+                cell: Cell { fg, ..*glyph },
+                lit,
+                tile: *at,
+                flash: self.flashing(*at, clock),
+                alpha,
             });
         }
         (cells, light, sliding)
+    }
+
+    /// Whether the player's death is playing: the light is closing and the
+    /// account waits for it.
+    pub fn player_dying(&self) -> bool {
+        self.playing
+            .iter()
+            .any(|playing| matches!(playing.fx, Fx::Death { who, .. } if Some(who) == self.player))
+    }
+
+    /// Closes the light over the player's death: every tile's light moves to
+    /// black, so the map goes dark round the glyph and nothing glows.
+    fn close_light(&self, light: &mut Grid<Option<Lit>>, clock: Instant) {
+        let Some(shut) = self.playing.iter().find_map(|playing| match playing.fx {
+            Fx::Death { who, .. } if Some(who) == self.player => {
+                progress(playing.start, playing.length, clock).map(|t| t * t * (3.0 - 2.0 * t))
+            }
+            _ => None,
+        }) else {
+            return;
+        };
+        let to_bp = |bp: u32| (bp as f32 + (10_000.0 - bp as f32) * shut) as u32;
+        for y in 0..light.height {
+            for x in 0..light.width {
+                let Some(slot) = light.get_mut(x, y) else {
+                    continue;
+                };
+                *slot = Some(match *slot {
+                    Some(lit) => Lit {
+                        tint: dim(lit.tint, shut),
+                        strength_bp: to_bp(lit.strength_bp),
+                    },
+                    None => Lit {
+                        tint: Rgb(0, 0, 0),
+                        strength_bp: to_bp(0),
+                    },
+                });
+            }
+        }
     }
 
     /// How far the map is pushed this frame, in pixels, while the player's
@@ -572,22 +709,6 @@ impl Effects {
             })
             .next()
             .unwrap_or(Vec2::ZERO)
-    }
-
-    /// Flashes on the map's cells, before they are drawn: a dying tile red. A
-    /// struck creature's flash is `place`'s, so it follows the glyph.
-    pub fn mark(&self, grid: &mut Grid<Cell>, state: &GameState, layout: &Layout, now: Instant) {
-        for (fx, _) in self.showing(now) {
-            let Fx::Death { at, .. } = *fx else {
-                continue;
-            };
-            let Some((x, y)) = screen_tile(state, layout, at) else {
-                continue;
-            };
-            if let Some(cell) = grid.get_mut(x, y) {
-                cell.bg = DYING;
-            }
-        }
     }
 
     /// Missiles and rising words, over the drawn map; the words over a struck
@@ -684,13 +805,19 @@ pub fn draw_sliding(
                 atlas.texture(),
                 fit(rect, atlas_cell(sprites)),
                 uv,
-                color(shade),
+                color(shade).gamma_multiply(creature.alpha),
             );
         } else if creature.cell.glyph != ' ' {
             let fg = creature
                 .lit
                 .map_or(creature.cell.fg, |lit| tint(creature.cell.fg, lit));
-            glyph(painter, rect, creature.cell.glyph, color(fg), &font);
+            glyph(
+                painter,
+                rect,
+                creature.cell.glyph,
+                color(fg).gamma_multiply(creature.alpha),
+                &font,
+            );
         }
     }
 }
@@ -842,6 +969,44 @@ mod tests {
         let after = effects.clock(now + CONTACT + held(Weight::Heavy) + HEAVY_RECOIL / 3);
         let (away, _) = effects.blown(SpawnSeq(2), (1, 0), after).unwrap();
         assert!(away > reach * 0.9, "knocked away from the striker: {away}");
+    }
+
+    #[test]
+    fn a_death_starts_when_the_recoil_is_over_and_the_players_lasts_longer() {
+        let now = Instant::now();
+        let mut effects = Effects {
+            player: Some(SpawnSeq(2)),
+            ..Effects::default()
+        };
+        let blow = strike(1, 2, (0, 0), (1, 0), Weight::Heavy);
+        let death = |who| Fx::Death {
+            who: SpawnSeq(who),
+            at: (1, 0),
+            glyph: gone(),
+            from: Some((0, 0)),
+        };
+        effects.add(vec![blow, death(2)], now, None);
+        let dying = &effects.playing[1];
+        assert_eq!(dying.start, now + CONTACT + HEAVY_RECOIL);
+        assert_eq!(dying.length, PLAYER_DEATH);
+        assert!(effects.player_dying());
+        effects.finish();
+        assert!(!effects.player_dying());
+    }
+
+    #[test]
+    fn a_death_in_a_flight_waits_for_it_and_lasts_the_sinking() {
+        let now = Instant::now();
+        let mut effects = Effects::default();
+        let death = Fx::Death {
+            who: SpawnSeq(5),
+            at: (3, 0),
+            glyph: gone(),
+            from: None,
+        };
+        effects.add(vec![flight(3), death], now, None);
+        assert_eq!(effects.playing[1].length, DEATH);
+        assert!(!effects.player_dying());
     }
 
     #[test]

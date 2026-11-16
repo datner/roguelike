@@ -145,9 +145,13 @@ impl App {
         } else {
             presses
         };
+        // A key during the player's death cuts it short and shows the account;
+        // it is not also the key that leaves the account.
+        let dying = self.effects.player_dying();
         if !presses.is_empty() {
             self.effects.finish();
         }
+        let presses = if dying { &[] } else { presses };
         for &press in presses {
             if press == Press::F2 {
                 self.sprites = !self.sprites;
@@ -232,7 +236,12 @@ impl App {
         };
         // A dead character is no longer in a place: the account is a page of
         // its own, over nothing.
-        if let Some(account) = game.session.death_panel() {
+        // It waits for the player's death to play.
+        if let Some(account) = game
+            .session
+            .death_panel()
+            .filter(|_| !self.effects.player_dying())
+        {
             egui::CentralPanel::default()
                 .frame(egui::Frame::new().fill(BG))
                 .show(ui, |ui| modes::death(ui, &account));
@@ -300,12 +309,11 @@ impl App {
                     (wide, layers, ui.painter().with_clip_rect(layout.rect()))
                 };
                 let layout = layout.shifted(effects.shake(now) + lag);
-                let (mut grid, light, sliding) = effects.place(layers, now);
+                let (mut grid, light, sliding) = effects.place(layers, state, &layout, now);
                 lit_in_view = (0..layout.height).any(|y| {
                     (0..layout.width).any(|x| light.get(x, y).is_some_and(Option::is_some))
                 });
                 modes::mark(&mut grid, &layout, session);
-                effects.mark(&mut grid, state, &layout, now);
                 map_view::draw(&painter, &layout, &grid, &light, sprites);
                 draw_sliding(&painter, &layout, &sliding, sprites);
                 modes::sleepers(&painter, state, &layout);
@@ -317,6 +325,13 @@ impl App {
                 modes::hover_tooltip(&response, session, at);
             });
         inputs.extend(modes::windows(ui, session, &mut self.scrolled));
+        if self.effects.player_dying() {
+            // A click cuts the death short like a key and goes no further.
+            if !inputs.is_empty() {
+                self.effects.finish();
+            }
+            inputs.clear();
+        }
         if !inputs.is_empty() {
             self.effects.finish();
         }

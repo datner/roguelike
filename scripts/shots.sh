@@ -14,7 +14,8 @@
 # shots: `SHOTS` in gui/src/app/shots.rs, the one list (default all);
 # fx is the effects animating, 100 ms a frame, left to right; slide is a step's
 # slide in five frames, the view scrolling; blow is a heavy blow (before, lean,
-# contact held, recoil, after). Reading an image
+# contact held, recoil, after); dying is the same blow killing: contact held,
+# recoil, the glyph sinking through blood, bare ground. Reading an image
 # costs about width × height / 750 tokens: render only what a change touches,
 # cropped to the region it touched.
 set -euo pipefail
