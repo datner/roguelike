@@ -281,6 +281,11 @@ pub(crate) fn blow(
     }
     // A miss wakes a sleeper too; a hit's damage would anyway.
     crate::sleep::harmed(state, target);
+    // A blow that lands is weighed with its damage (`deal_damage`); one that
+    // does not is light.
+    if !matches!(outcome, Outcome::Hit | Outcome::Graze) {
+        fx::strike(state, attacker, target, fx::Weight::Light);
+    }
     if let Outcome::Hit | Outcome::Graze = outcome {
         let hit = roll_strike(&mut state.rngs.combat, strike);
         // An opening is spent by a blow that hits it: the bonus is for a hit
@@ -305,6 +310,7 @@ pub(crate) fn blow(
                 attacker,
                 types: hit.types,
                 graze,
+                opened,
             },
         });
         if opened {
@@ -872,6 +878,7 @@ pub(crate) fn preview_damage(state: &GameState, attacker: Entity, target: Entity
         attacker,
         types: hit.types,
         graze: false,
+        opened: false,
     };
     let before = BeforeTakeDamage::new(state, target, hit.amount, cause);
     let ev = settle(state.events.fire(&mut ctx, target, before));
@@ -1162,6 +1169,7 @@ mod tests {
             attacker: Entity::DANGLING,
             types: DamageTypes::of(types),
             graze: false,
+            opened: false,
         }
     }
 
@@ -1348,6 +1356,7 @@ mod tests {
                         attacker: from,
                         types: DamageTypes::of(types),
                         graze: false,
+                        opened: false,
                     },
                 });
                 assert_eq!(before - health(&state, to), taken, "{types:?}");

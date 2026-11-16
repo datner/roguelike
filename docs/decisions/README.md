@@ -46,6 +46,7 @@ Point at code by module path (`game/src/combat.rs`), component, type or `Command
 | [0030](0030-intents.md) | Intents: a forecast read from `ai::decide`'s branches (`Plan`), never stored; the telegraph stays the one promise | Accepted |
 | [0031](0031-stay-on-eframe.md) | `gui` stays on eframe/egui: the look is drawn with the `Painter`; two lines (whole-window post-processing, frame time) reopen the engine question | Accepted |
 | [0032](0032-the-palette-is-a-grade.md) | The palette is a grade a phase carries (`data/phases.ron`), applied to world cells in `render_view`; marks laid after it; look only | Accepted |
+| [0033](0033-motion-is-drawn-from-fx.md) | Motion is drawn by the frontend from `fx`: `Move`, `Strike` with a `Weight`, creatures apart from the ground in `render_layers`; `game` never waits | Accepted |
 
 ## Template
 

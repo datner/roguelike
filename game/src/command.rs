@@ -43,6 +43,9 @@ pub(crate) enum DamageCause {
         types: DamageTypes,
         /// A graze, not a full hit: `AfterHit` says so (ADR 0017).
         graze: bool,
+        /// The blow spent an opening on its target: a heavy blow
+        /// (`fx::Weight`).
+        opened: bool,
     },
     /// Thrown or fired: armored against like a blow, but not an `AfterHit`
     /// source, so a missile never triggers its thrower's on-hit parts.
@@ -722,8 +725,22 @@ fn swap_places(state: &mut GameState, a: Entity, b: Entity) {
     ) else {
         return;
     };
-    let _ = state.world.insert_one(a, at_b);
-    let _ = state.world.insert_one(b, at_a);
+    relocate(state, a, (at_b.x, at_b.y), fx::Moved::Step);
+    relocate(state, b, (at_a.x, at_a.y), fx::Moved::Step);
+}
+
+/// Puts `entity` on tile `to`. The one place a creature's tile is written
+/// during play (a step, a swap, a shove, a leap), so that the effects stream
+/// says every move (ADR 0022, 0033).
+pub(crate) fn relocate(state: &mut GameState, entity: Entity, to: (i32, i32), how: fx::Moved) {
+    let Ok(from) = state.world.get::<&mut Position>(entity).map(|mut pos| {
+        let from = (pos.x, pos.y);
+        (pos.x, pos.y) = to;
+        from
+    }) else {
+        return;
+    };
+    fx::moved(state, entity, from, to, how);
 }
 
 fn try_move(state: &mut GameState, entity: Entity, dir: Dir) {
@@ -770,10 +787,7 @@ fn try_move(state: &mut GameState, entity: Entity, dir: Dir) {
         return;
     }
 
-    if let Ok(mut pos) = state.world.get::<&mut Position>(entity) {
-        pos.x = target.0;
-        pos.y = target.1;
-    }
+    relocate(state, entity, target, fx::Moved::Step);
     // When it last stepped: a shot drawn on the move is a snap shot.
     let _ = state
         .world
@@ -932,6 +946,22 @@ fn deal_damage(state: &mut GameState, target: Entity, amount: i32, cause: Damage
     let amount = before.amount;
     let dealt = settle(dispatch(state, target, before)).dealt();
     let victim = Subject::of(&state.world, target);
+    // A melee blow's contact, once armor has said how much got through.
+    if let DamageCause::Melee {
+        attacker,
+        graze,
+        opened,
+        ..
+    } = cause
+        && let Ok(health) = state.world.get::<&Health>(target).map(|health| *health)
+    {
+        fx::strike(
+            state,
+            attacker,
+            target,
+            fx::weigh(dealt, health, graze, opened),
+        );
+    }
     if dealt == 0 {
         if amount > 0 {
             fx::at(state, target, |at| Fx::Outcome {
@@ -1061,7 +1091,7 @@ fn die(state: &mut GameState, entity: Entity) {
     }
     let dying = Subject::of(&state.world, entity);
     state.log.push(dying.sentence("die", ""));
-    fx::at(state, entity, |at| Fx::Death { at });
+    fx::died(state, entity);
     let summons: Vec<Entity> = state
         .world
         .query::<(Entity, &Summoned)>()
@@ -1130,6 +1160,7 @@ pub(crate) mod tests {
         attacker: Entity::DANGLING,
         types: DamageTypes::single(DamageType::Blunt),
         graze: false,
+        opened: false,
     };
 
     /// A goblin (8 HP, 1 AV leather armor) east of the player, who hits for
@@ -1453,9 +1484,24 @@ pub(crate) mod tests {
             blocked: 1,
             to_player: false,
         };
+        let stream = fx::take_fx(&mut state);
+        // Each blow's contact comes before its damage; weights are the
+        // content's numbers, so only their place is pinned here.
+        let [
+            Fx::Strike { .. },
+            first,
+            Fx::Strike { .. },
+            second,
+            Fx::Death { at, from, .. },
+        ] = stream.as_slice()
+        else {
+            panic!("unexpected stream {stream:?}");
+        };
+        assert_eq!((first, second), (&hit, &hit));
         assert_eq!(
-            fx::take_fx(&mut state),
-            [hit.clone(), hit, Fx::Death { at: (2, 1) }]
+            (*at, *from),
+            ((2, 1), Some((1, 1))),
+            "struck from the player's tile"
         );
     }
 

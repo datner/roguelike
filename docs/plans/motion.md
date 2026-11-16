@@ -3,7 +3,7 @@ permalink: roguelike/plans/motion
 title: motion
 type: note
 status: open
-open_slices: 7
+open_slices: 6
 ---
 
 # Plan: motion — nothing teleports, the ground is alive, and a blow has weight
@@ -100,7 +100,7 @@ game do not change by one number.
 
 ## Slices
 
-### 1. The stream says what moved — open
+### 1. The stream says what moved — done
 
 - Add `Fx::Move`, `Fx::Strike` with `Weight`, and the glyph and source tile on `Fx::Death`
   (Decisions, Motion is the frontend's; A blow's weight); push them where a position changes

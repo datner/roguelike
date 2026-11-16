@@ -134,6 +134,7 @@ mod tests {
                 attacker: goblin,
                 types: crate::entity::DamageTypes::default(),
                 graze: false,
+                opened: false,
             },
         });
         assert!(toughness_xp(&state) > 0);

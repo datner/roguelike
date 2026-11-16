@@ -271,7 +271,8 @@ impl App {
                 // The held light flickers on the frame clock, so a stopped clock is one
                 // fixed frame; it is never the game's (look, slice 3).
                 let flicker = Flicker::at((now - started).as_secs_f32());
-                let (mut grid, light) = render_layers(state, layout.width, layout.height, flicker);
+                let (mut grid, light) =
+                    render_layers(state, layout.width, layout.height, flicker).flat();
                 lit_in_view = (0..layout.height).any(|y| {
                     (0..layout.width).any(|x| light.get(x, y).is_some_and(Option::is_some))
                 });

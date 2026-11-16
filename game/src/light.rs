@@ -2,12 +2,12 @@
 
 use crate::camera::camera;
 use crate::cell::{Cell, Rgb};
-use crate::entity::{Health, Position};
+use crate::entity::{Health, Position, SpawnSeq};
 use crate::fov;
 use crate::map::Grid;
 use crate::map::Tile;
 use crate::phase::Palette;
-use crate::state::{GameState, render_unlit};
+use crate::state::{GameState, render_ground};
 use std::collections::BTreeSet;
 
 /// Light on one tile: colours move `strength_bp` / 10 000 of the way toward
@@ -177,13 +177,11 @@ pub fn tint(Rgb(r, g, b): Rgb, lit: Lit) -> Rgb {
 /// in view beyond the pool (the flicker drew it in) is shown as remembered
 /// ground is; and a chasm is black and glyphless but for the `░` rim of the
 /// tiles that border ground, which is all the light catches of it.
-pub fn render_layers(
-    state: &GameState,
-    width: i32,
-    height: i32,
-    flicker: Flicker,
-) -> (Grid<Cell>, Grid<Option<Lit>>) {
-    let mut cells = render_unlit(state, width, height);
+///
+/// The creatures come apart from the ground (`Layers`) so a frontend can move
+/// them over what is under them; `Layers::flat` puts them back.
+pub fn render_layers(state: &GameState, width: i32, height: i32, flicker: Flicker) -> Layers {
+    let mut cells = render_ground(state, width, height);
     let view = camera(state, width, height);
     let palette = crate::phase::palette(state);
     let pool = pool(state, flicker);
@@ -245,12 +243,69 @@ pub fn render_layers(
                 cell.glyph = '░';
             } else {
                 cell.glyph = ' ';
-                light.set(x, y, None);
+                // A creature over the dark keeps the light it is drawn in.
+                if !creatures.contains(&(wx, wy)) {
+                    light.set(x, y, None);
+                }
             }
             cell.sprite = None;
         }
     }
-    (cells, light)
+    Layers {
+        cells,
+        light,
+        creatures: crate::state::creatures(state, width, height),
+    }
+}
+
+/// What `render_layers` draws, in layers: the ground without creatures, the
+/// light on each cell, and the creatures in view.
+#[derive(Debug, Clone)]
+pub struct Layers {
+    pub cells: Grid<Cell>,
+    pub light: Grid<Option<Lit>>,
+    pub creatures: Vec<Creature>,
+}
+
+impl Layers {
+    /// The cells with every creature drawn on its tile, and the light: the
+    /// picture before anything moves. Where a creature stands only its glyph,
+    /// colour and sprite replace the ground's; the ground's background stays.
+    pub fn flat(self) -> (Grid<Cell>, Grid<Option<Lit>>) {
+        let Self {
+            mut cells,
+            light,
+            creatures,
+        } = self;
+        for creature in &creatures {
+            if let Some(cell) = cells.get_mut(creature.screen.0, creature.screen.1) {
+                creature.paint(cell);
+            }
+        }
+        (cells, light)
+    }
+}
+
+/// A creature in view: where it stands, what it draws as, and which it is.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Creature {
+    /// The world tile.
+    pub at: (i32, i32),
+    /// The cell of the view it stands in.
+    pub screen: (i32, i32),
+    /// The creature's `SpawnSeq`, so a frontend can follow one across effects.
+    pub who: SpawnSeq,
+    pub cell: Cell,
+}
+
+impl Creature {
+    /// Draws the creature onto `ground`: glyph, colour and sprite, never the
+    /// background, which stays the ground's.
+    pub fn paint(&self, ground: &mut Cell) {
+        ground.glyph = self.cell.glyph;
+        ground.fg = self.cell.fg;
+        ground.sprite = self.cell.sprite;
+    }
 }
 
 /// `colour` with `keep` of it left, the rest black.
@@ -266,6 +321,26 @@ mod tests {
     use crate::input::PlayerAction;
     use crate::state::tests::bare_state;
     use crate::testkit::thing;
+
+    #[test]
+    fn creatures_come_apart_from_the_ground_and_flat_puts_them_back() {
+        let mut state = bare_state();
+        crate::time::take_turn(&mut state, PlayerAction::Wait);
+        let layers = render_layers(&state, 40, 20, Flicker::REST);
+        let player = layers
+            .creatures
+            .iter()
+            .find(|creature| creature.at == (1, 1))
+            .expect("the player is in view");
+        let who = *state.world.get::<&SpawnSeq>(state.player).unwrap();
+        assert_eq!(player.who, who);
+        let ground = *layers.cells.get(player.screen.0, player.screen.1).unwrap();
+        assert_eq!(ground.glyph, '.', "the ground beneath, not the creature");
+        let (flat, _) = layers.clone().flat();
+        let drawn = *flat.get(player.screen.0, player.screen.1).unwrap();
+        assert_eq!(drawn.glyph, player.cell.glyph);
+        assert_eq!(drawn.bg, ground.bg, "the ground's background stays");
+    }
 
     #[test]
     fn a_held_light_fades_with_distance_and_stops_at_the_view() {
@@ -299,7 +374,7 @@ mod tests {
         state.visible.set(3, 1, false);
         assert_eq!(lit_by(&state)(3, 1), None, "out of view");
 
-        let (cells, light) = render_layers(&state, 40, 20, Flicker::REST);
+        let (cells, light) = render_layers(&state, 40, 20, Flicker::REST).flat();
         assert_eq!(cells.get(2, 1).unwrap().bg, Rgb(0, 0, 0), "unlit cells");
         assert_eq!(
             *light.get(2, 1).unwrap(),
@@ -381,7 +456,7 @@ mod tests {
         for (x, y) in (3..=5).flat_map(|x| (1..=3).map(move |y| (x, y))) {
             state.map.set(x, y, Tile::Chasm);
         }
-        let (cells, light) = render_layers(&state, 40, 20, Flicker::REST);
+        let (cells, light) = render_layers(&state, 40, 20, Flicker::REST).flat();
         let at = |x, y| {
             (
                 cells.get(x, y).unwrap().glyph,

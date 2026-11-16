@@ -56,6 +56,9 @@ you which meaning keeps the bare word.
 - **ornament** — a signature phrase of a voice ("for what that was worth"), allowed once a telling at low odds and barred for a while after use. A **tic** is a person's own ornament, on the same budget.
 - **speaker** — who tells: what they know (a filter over facts), their temper (which angles they lean to), their tics and their state. The **narrator** is the game's own voice: knows every fact, steady, no tics, never disfluent.
 - **intent** — the game's forecast of a hostile's next action, computed from what it would decide now and never stored (`ai::intent`). Say: a **telegraph** is a promised blow with its tiles fixed (`Telegraph`); an intent may change with the player's move.
+- **weight** — how hard a blow landed: `Light`, `Solid` or `Heavy` (`fx::Weight`, ADR 0033), a fact about the blow that `gui` shows and `sound` will hear. Say: a "weight" of an item or a fact (`telling`) is another word; here it is only the blow's.
+- **held frame** — the stop at a blow's contact (the `motion` plan): every motion on the map waits 0, 40 or 110 ms by the blow's weight, and the struck tile is in reverse video. It is the frontend's, never a wait in `game`.
+- **strip** — a shot of one motion: four or five frames at named times on the stopped clock, so a change to it is checked without running the window (`scripts/shots.sh`).
 - **discipline** — a way of paying for a spell: mana, heat, reagents, HP. Say: a **school** is a spell's family (`School`); a **domain** a skill's (`skill::Domain`).
 - **origin** — the background a character starts from (`Origin`, ADR 0025). "class" only to say there are none.
 - **legacy** — what a dead character leaves the next of the lineage (`legacy::Legacy`).

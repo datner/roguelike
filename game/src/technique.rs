@@ -894,9 +894,7 @@ pub(crate) fn perform(state: &mut GameState, actor: Entity, technique: Entity, a
     if let Some(performed) = ready.performed.clone() {
         let _ = state.world.insert_one(actor, performed);
     }
-    if let Ok(mut pos) = state.world.get::<&mut Position>(actor) {
-        (pos.x, pos.y) = footprint.stand;
-    }
+    crate::command::relocate(state, actor, footprint.stand, crate::fx::Moved::Leapt);
     if actor == state.player && ranged::position(state, actor) != Some(at) {
         state.commands.push_back(Command::FindItems(actor));
     }
@@ -1121,9 +1119,7 @@ fn shove(state: &mut GameState, pusher: Entity, target: Entity, tiles: i32) {
         at = next;
     }
     // Before a drop too: the player hauls out of water where the shove left them.
-    if let Ok(mut pos) = state.world.get::<&mut Position>(target) {
-        (pos.x, pos.y) = at;
-    }
+    crate::command::relocate(state, target, at, crate::fx::Moved::Shoved);
     match over_the_edge {
         Some(Tile::DeepWater) => return state.commands.push_back(Command::Sink(target)),
         Some(_) => return state.commands.push_back(Command::Fall(target)),
@@ -1398,7 +1394,8 @@ mod tests {
             state.map.width,
             state.map.height,
             crate::light::Flicker::REST,
-        );
+        )
+        .flat();
         let me = state
             .world
             .get::<&Position>(state.player)
@@ -1594,6 +1591,57 @@ mod tests {
                 .recent(10)
                 .any(|line| line == "You lunge at the goblin.")
         );
+    }
+
+    #[test]
+    fn a_lunge_is_one_leap_and_a_shove_is_one_shoved_move() {
+        use crate::entity::SpawnSeq;
+        use crate::fx::{Fx, Moved, take_fx};
+
+        let (mut state, technique) = lunger();
+        let player = state.player;
+        let me = *state.world.get::<&SpawnSeq>(player).unwrap();
+        sure_hits(&mut state, player);
+        let goblin = goblin(&mut state, (3, 1));
+        let it = *state.world.get::<&SpawnSeq>(goblin).unwrap();
+        state.visible.set(1, 1, true);
+        state.visible.set(2, 1, true);
+        state.visible.set(3, 1, true);
+        take_fx(&mut state);
+
+        perform(&mut state, technique, (3, 1));
+        let moves: Vec<Fx> = take_fx(&mut state)
+            .into_iter()
+            .filter(|fx| matches!(fx, Fx::Move { .. }))
+            .collect();
+        assert_eq!(
+            moves,
+            [Fx::Move {
+                who: me,
+                from: (1, 1),
+                to: (2, 1),
+                how: Moved::Leapt
+            }]
+        );
+
+        for tile in 1..7 {
+            state.visible.set(tile, 1, true);
+        }
+        shove(&mut state, player, goblin, 2);
+        assert_eq!(
+            take_fx(&mut state),
+            [Fx::Move {
+                who: it,
+                from: (3, 1),
+                to: (5, 1),
+                how: Moved::Shoved
+            }]
+        );
+        // Held firm against a wall: no tile changed, nothing to slide.
+        state.map.set(6, 1, Tile::Wall);
+        shove(&mut state, player, goblin, 3);
+        assert_eq!(at(&state, goblin), (5, 1));
+        assert!(take_fx(&mut state).is_empty());
     }
 
     #[test]

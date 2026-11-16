@@ -558,7 +558,7 @@ pub(crate) fn event_registry() -> EventRegistry {
 /// held light is baked into the colours (`light`).
 pub fn render_view(state: &GameState, width: i32, height: i32) -> Grid<Cell> {
     let (mut cells, light) =
-        crate::light::render_layers(state, width, height, crate::light::Flicker::REST);
+        crate::light::render_layers(state, width, height, crate::light::Flicker::REST).flat();
     for y in 0..cells.height {
         for x in 0..cells.width {
             if let (Some(cell), Some(Some(lit))) = (cells.get_mut(x, y), light.get(x, y)) {
@@ -570,8 +570,9 @@ pub fn render_view(state: &GameState, width: i32, height: i32) -> Grid<Cell> {
     cells
 }
 
-/// `render_view` before light.
-pub(crate) fn render_unlit(state: &GameState, width: i32, height: i32) -> Grid<Cell> {
+/// `render_view` before light and without the creatures (`creatures`): the
+/// ground, with the items and things like a ruin on it.
+pub(crate) fn render_ground(state: &GameState, width: i32, height: i32) -> Grid<Cell> {
     let camera = camera(state, width, height);
     // The phase's grade (ADR 0032) is laid on every world cell's colour as it
     // is made; the marks below (telegraph, intent) are the game speaking and
@@ -652,6 +653,7 @@ pub(crate) fn render_unlit(state: &GameState, width: i32, height: i32) -> Grid<C
         }
     }
 
+    // Items, then things like a ruin: the ground a creature stands over.
     let mut shown: Vec<(Position, Cell, u8)> = state
         .world
         .query::<(
@@ -659,32 +661,21 @@ pub(crate) fn render_unlit(state: &GameState, width: i32, height: i32) -> Grid<C
             &Appearance,
             Option<&Item>,
             Option<&crate::entity::Health>,
-            Option<&crate::entity::Dozing>,
         )>()
         .iter()
-        .filter(|(pos, ..)| {
-            flag(&state.visible, pos.x, pos.y) && !crate::fov::hidden_in_grass(state, **pos)
+        .filter(|(pos, _, item, creature)| {
+            (item.is_some() || creature.is_none())
+                && flag(&state.visible, pos.x, pos.y)
+                && !crate::fov::hidden_in_grass(state, **pos)
         })
-        .map(|(pos, look, item, creature, asleep)| {
+        .map(|(pos, look, item, _)| {
             let shows = Cell {
                 glyph: look.glyph,
-                // A sleeper's glyph is dimmed: it isn't doing anything.
-                fg: if asleep.is_some() {
-                    dim(palette.world(look.fg))
-                } else {
-                    palette.world(look.fg)
-                },
+                fg: palette.world(look.fg),
                 bg: look.bg,
                 sprite: look.sprite.as_deref().and_then(|name| tiles.id(name)),
             };
-            // Drawn in this order: items, then things like a ruin, then
-            // creatures, so anyone standing on one is drawn over it.
-            let layer = match (item, creature) {
-                (Some(_), _) => 0,
-                (None, None) => 1,
-                (None, Some(_)) => 2,
-            };
-            (*pos, shows, layer)
+            (*pos, shows, u8::from(item.is_none()))
         })
         .collect();
     shown.sort_by_key(|&(_, _, layer)| layer);
@@ -699,6 +690,69 @@ pub(crate) fn render_unlit(state: &GameState, width: i32, height: i32) -> Grid<C
     }
 
     grid
+}
+
+/// The creatures in view, each as the cell it draws over the ground, in the
+/// order the world holds them (a later one is drawn over an earlier one on
+/// the same tile). Split from the ground so a frontend can move them.
+pub(crate) fn creatures(state: &GameState, width: i32, height: i32) -> Vec<crate::light::Creature> {
+    let camera = camera(state, width, height);
+    let palette = crate::phase::palette(state);
+    let tiles = state.blueprints.tiles();
+    state
+        .world
+        .query::<(
+            &Position,
+            &Appearance,
+            &SpawnSeq,
+            &crate::entity::Health,
+            Option<&crate::entity::Dozing>,
+        )>()
+        .without::<&Item>()
+        .iter()
+        .filter(|(pos, ..)| {
+            state.visible.get(pos.x, pos.y) == Some(&true)
+                && !crate::fov::hidden_in_grass(state, **pos)
+        })
+        .map(|(pos, look, who, _, asleep)| crate::light::Creature {
+            at: (pos.x, pos.y),
+            screen: camera.world_to_screen((pos.x, pos.y)),
+            who: *who,
+            cell: creature_cell(look, asleep.is_some(), &palette, tiles),
+        })
+        .collect()
+}
+
+/// What a creature with this `look` draws as.
+fn creature_cell(
+    look: &Appearance,
+    asleep: bool,
+    palette: &crate::phase::Palette,
+    tiles: &crate::tiles::Tiles,
+) -> Cell {
+    Cell {
+        glyph: look.glyph,
+        // A sleeper's glyph is dimmed: it isn't doing anything.
+        fg: if asleep {
+            dim(palette.world(look.fg))
+        } else {
+            palette.world(look.fg)
+        },
+        bg: look.bg,
+        sprite: look.sprite.as_deref().and_then(|name| tiles.id(name)),
+    }
+}
+
+/// What `entity` draws as now, for an effect that outlives it (a death).
+pub(crate) fn glyph_of(state: &GameState, entity: Entity) -> Option<Cell> {
+    let look = state.world.get::<&Appearance>(entity).ok()?;
+    let asleep = state.world.satisfies::<&crate::entity::Dozing>(entity);
+    Some(creature_cell(
+        &look,
+        asleep,
+        &crate::phase::palette(state),
+        state.blueprints.tiles(),
+    ))
 }
 
 /// The ground a wind-up will strike.
@@ -1378,7 +1432,7 @@ pub(crate) mod tests {
     /// The unlit background at world tile `at`.
     fn bg_at(state: &GameState, at: (i32, i32)) -> Rgb {
         let (width, height) = (state.map.width, state.map.height);
-        let view = render_unlit(state, width, height);
+        let view = render_ground(state, width, height);
         let (x, y) = crate::camera::camera(state, width, height).world_to_screen(at);
         view.get(x, y).unwrap().bg
     }

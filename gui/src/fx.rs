@@ -41,6 +41,8 @@ pub fn duration(fx: &Fx) -> Duration {
         Fx::Flight(trail) => STEP * u32::try_from(trail.path.len()).unwrap_or(u32::MAX),
         Fx::Damage { .. } | Fx::Outcome { .. } => RISE,
         Fx::Death { .. } => DEATH,
+        // Not drawn yet (the `motion` plan): `add` never queues them.
+        Fx::Move { .. } | Fx::Strike { .. } => Duration::ZERO,
     }
 }
 
@@ -80,6 +82,9 @@ impl Effects {
             .max()
             .map_or(now, |end| end.max(now));
         for fx in fx {
+            if matches!(fx, Fx::Move { .. } | Fx::Strike { .. }) {
+                continue;
+            }
             let begins = start;
             if let Fx::Flight(_) = fx {
                 start += duration(&fx);
@@ -130,7 +135,7 @@ impl Effects {
         for (fx, t) in self.showing(now) {
             let (at, flash) = match *fx {
                 Fx::Damage { at, .. } if t < FLASH => (at, None),
-                Fx::Death { at } => (at, Some(DYING)),
+                Fx::Death { at, .. } => (at, Some(DYING)),
                 _ => continue,
             };
             let Some((x, y)) = screen_tile(state, layout, at) else {
@@ -191,7 +196,7 @@ impl Effects {
                     // A row above the damage, which a graze also deals.
                     rise(painter, rect_of(at), 1.5, word(kind), FG, t);
                 }
-                Fx::Death { .. } => {}
+                Fx::Death { .. } | Fx::Move { .. } | Fx::Strike { .. } => {}
             }
         }
     }
@@ -227,6 +232,15 @@ mod tests {
 
     use super::*;
 
+    fn gone() -> Cell {
+        Cell {
+            glyph: 'g',
+            fg: Rgb(200, 200, 200),
+            bg: Rgb(0, 0, 0),
+            sprite: None,
+        }
+    }
+
     fn flight(len: i32) -> Fx {
         Fx::Flight(Trail {
             glyph: '|',
@@ -260,13 +274,24 @@ mod tests {
     fn flights_play_in_turn_and_their_hits_wait_for_them() {
         let now = Instant::now();
         let mut effects = Effects::default();
-        let death = Fx::Death { at: (3, 0) };
+        let death = Fx::Death {
+            at: (3, 0),
+            glyph: gone(),
+            from: None,
+        };
         effects.add(vec![flight(3), flight(2), death], now);
         let starts: Vec<Instant> = effects.playing.iter().map(|p| p.start).collect();
         assert_eq!(starts, [now, now + STEP * 3, now + STEP * 5]);
 
         // Effects added mid-flight wait for it too.
-        effects.add(vec![Fx::Death { at: (0, 0) }], now + STEP);
+        effects.add(
+            vec![Fx::Death {
+                at: (0, 0),
+                glyph: gone(),
+                from: None,
+            }],
+            now + STEP,
+        );
         assert_eq!(effects.playing[3].start, now + STEP * 5);
 
         assert!(effects.update(now + STEP * 5));

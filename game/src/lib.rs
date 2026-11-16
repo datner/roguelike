@@ -98,7 +98,7 @@ pub use explore::{ExploreItems, cycle_explore_items, explore_step, travel_step};
 pub use fx::{Fx, Outcome, take_fx};
 pub use grammar::{Subject, capitalize};
 pub use legacy::{LifeView, Record, summary};
-pub use light::{Flicker, Lit, fade, render_layers, strength_bp, tint};
+pub use light::{Creature, Flicker, Layers, Lit, fade, render_layers, strength_bp, tint};
 pub use lore::{Inspection, inspect, look_targets};
 pub use origin::{OriginDef, OriginView, origins};
 pub use phase::{Palette, Phase, PhaseView, Rule, phases, wait_refusal};

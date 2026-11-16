@@ -95,7 +95,16 @@ fn effects_around((x, y): (i32, i32)) -> Vec<game::Fx> {
             at: (x + 3, y),
             kind: game::Outcome::Deflect,
         },
-        game::Fx::Death { at: (x - 2, y) },
+        game::Fx::Death {
+            at: (x - 2, y),
+            glyph: game::Cell {
+                glyph: 'g',
+                fg: game::Rgb(200, 200, 200),
+                bg: game::Rgb(0, 0, 0),
+                sprite: None,
+            },
+            from: None,
+        },
         game::Fx::Flight(game::Trail {
             glyph: '|',
             fg: game::Rgb(200, 160, 90),
@@ -159,7 +168,8 @@ fn chasm_scene() -> Option<Harness<'static, App>> {
             RIM_VIEW.0,
             RIM_VIEW.1,
             game::Flicker::at(0.0),
-        );
+        )
+        .flat();
         (0..RIM_VIEW.1)
             .any(|y| (0..RIM_VIEW.0).any(|x| grid.get(x, y).is_some_and(|c| c.glyph == '░')))
     })
