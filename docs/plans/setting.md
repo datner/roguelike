@@ -23,9 +23,9 @@ after, so the owner corrects words in one file and never hunts through source.
 
 - **The owner's rulings (2026-11-16).** Taken up: the name _Those Who Came_; the voice as written;
   "says what a thing does, never what it is"; goblins as the oldest visitors; beasts; natives; the
-  line; the one-armed wanderer; the bottom; and every GDD proposal (casting and shooting as a
-  direction, unfinished). Not ruled: the restless dead. Turned down: the Castle's first wrong
-  detail; a second is proposed. Neither open line touches this floor.
+  restless dead; the line; the one-armed wanderer; the bottom; and every GDD proposal (casting
+  and shooting as a direction, unfinished). Turned down: the Castle's first wrong detail; a
+  second is proposed, and it does not touch this floor.
 - **The floor is the Caves in the Stillness, title to death.** Its creatures are the goblins and
   the rat; no native and no restless dead appear, so no text here rests on an unruled line.
 - **A line that passes the voice is kept as it is.** Why: about 200 log lines exist and most are
