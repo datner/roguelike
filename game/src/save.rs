@@ -29,8 +29,8 @@ use crate::entity::{
     Trains, Weapon,
 };
 use crate::entity::{
-    BaseHealth, Dozing, Hardiness, Left, Loosed, Noted, Roams, Route, Skirmish, Sleeps, SprintAi,
-    Sprinting, Strode, Telegraph, WindUp, Wounds,
+    BaseHealth, Dozing, Fleeing, Hardiness, Left, Loosed, Noted, Roams, Route, Skirmish, Sleeps,
+    SprintAi, Sprinting, Steadied, Strode, Telegraph, WindUp, Wounds,
 };
 use crate::explore::ExploreItems;
 use crate::map::Grid;
@@ -42,7 +42,7 @@ use crate::technique::{Missing, Names, TechniqueDef};
 use crate::time::{Tick, Timer, Timers};
 
 /// Bumped on any change to the format. Older saves are refused, not migrated.
-pub const SAVE_VERSION: u32 = 73;
+pub const SAVE_VERSION: u32 = 74;
 
 #[derive(Debug)]
 pub enum SaveError {
@@ -1649,5 +1649,35 @@ mod tests {
         let loaded = reload(&state, test_blueprints());
         assert_eq!(loaded.timers.len(), queued);
         assert_eq!(loaded.timers.next_due(), state.timers.next_due());
+    }
+
+    #[test]
+    fn a_flight_and_a_steadied_nerve_survive_a_round_trip() {
+        let mut state = new_game(4);
+        state.run(crate::command::Command::UpdateFov);
+        let player = state.player;
+        let fleeing = crate::entity::Fleeing {
+            chased: Tick(250),
+            toward: Some((4, 5)),
+        };
+        state.world.insert_one(player, fleeing).unwrap();
+        state
+            .world
+            .insert_one(player, crate::entity::Steadied)
+            .unwrap();
+        let loaded = reload(&state, data_blueprints().with_camp(None));
+        assert_eq!(
+            *loaded
+                .world
+                .get::<&crate::entity::Fleeing>(loaded.player)
+                .unwrap(),
+            fleeing
+        );
+        assert!(
+            loaded
+                .world
+                .satisfies::<&crate::entity::Steadied>(loaded.player)
+        );
+        assert_eq!(to_ron(&loaded).unwrap(), to_ron(&state).unwrap());
     }
 }

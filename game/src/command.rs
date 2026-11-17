@@ -246,6 +246,14 @@ pub(crate) enum Command {
         actor: Entity,
         at: Option<(i32, i32)>,
     },
+    /// Scheduler only: a shaken `actor` breaks and flees (`ai::morale`).
+    Break(Entity),
+    /// Scheduler only: a fleeing `actor` perceives an enemy now, so it is
+    /// still being chased (`ai::morale`).
+    Chased(Entity),
+    /// Scheduler only: a fleer unchased for `Morale.calm` steadies
+    /// (`ai::morale`).
+    Steady(Entity),
     /// `actor` wakes from sleep (`sleep::wake`): it perceived an enemy, a
     /// fellow raised the alarm, or, `harmed`, something was aimed at it.
     Wake {
@@ -313,6 +321,9 @@ impl Command {
             | Command::ExpireEffect(effect)
             | Command::BleedTick(effect) => [Some(effect), None],
             Command::Regenerate(holder) => [Some(holder), None],
+            Command::Break(actor) | Command::Chased(actor) | Command::Steady(actor) => {
+                [Some(actor), None]
+            }
             Command::Notice { actor, .. }
             | Command::SetRoute { actor, .. }
             | Command::Wake { actor, .. } => [Some(actor), None],
@@ -432,6 +443,9 @@ pub(crate) fn apply_commands(state: &mut GameState) {
             Command::BleedTick(effect) => effect::bleed_tick(state, effect),
             Command::Regenerate(holder) => crate::rest::regenerate(state, holder),
             Command::Notice { actor, at } => crate::ai::remember(state, actor, at),
+            Command::Break(actor) => crate::ai::break_off(state, actor),
+            Command::Chased(actor) => crate::ai::chased(state, actor),
+            Command::Steady(actor) => crate::ai::steady(state, actor),
             Command::Wake { actor, harmed } => crate::sleep::wake(state, actor, harmed),
             Command::SetRoute { actor, to } => {
                 let _ = state.world.insert_one(actor, crate::entity::Route { to });

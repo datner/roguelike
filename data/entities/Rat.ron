@@ -10,7 +10,7 @@
         Melee(min: 1, max: 2),
         Speed(150),
         Hostile,
-        Morale(flee_below: 50),
+        Morale(flee_below: 50, again_below: 34, calm: 800),
         Sleeps(hears: 3, hit_bp: 2000),
         Yields([(blueprint: "RatHide", chance_bp: 4000)]),
     ],

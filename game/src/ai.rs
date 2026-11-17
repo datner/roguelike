@@ -5,8 +5,8 @@ use hecs::Entity;
 
 use crate::command::Command;
 use crate::entity::{
-    BlocksMovement, Dead, Dozing, Health, Hostile, Morale, Position, Quarry, Rider, Roams, Route,
-    SpawnSeq, Spell, SpellAi, Summoned, TechniqueAi, Telegraph,
+    BlocksMovement, Dead, Dozing, Fleeing, Health, Hostile, Morale, Position, Quarry, Rider, Roams,
+    Route, SpawnSeq, Spell, SpellAi, Steadied, Summoned, TechniqueAi, Telegraph,
 };
 use crate::fov;
 use crate::grammar::Subject;
@@ -108,16 +108,33 @@ fn plan(state: &GameState, actor: Entity) -> Plan {
         return Plan::Winding(telegraph);
     }
 
+    // In flight: it steps away from the nearest enemy it perceives, else from
+    // where it last saw one, whatever it perceives this turn; the flight is
+    // remembered, not re-decided from sight. Cornered, it fights on.
+    if fleeing(state, actor) {
+        let threat = nearest_enemy(state, actor, me)
+            .map(|(_, enemy)| enemy)
+            .or_else(|| {
+                let quarry = world.get::<&Quarry>(actor).ok()?;
+                Some(Position {
+                    x: quarry.at.0,
+                    y: quarry.at.1,
+                })
+            });
+        if let Some(threat) = threat
+            && let Some(away) = step_away(state, me, threat)
+        {
+            return Plan::Step(Gait::Flee, away);
+        }
+    }
+
     if let Some((foe, enemy)) = nearest_enemy(state, actor, me) {
-        // Hurt past its morale, or a skirmisher with a foe at its elbow:
-        // it backs off while it can.
-        let pressed =
-            world.satisfies::<&crate::entity::Skirmish>(actor) && chebyshev(me, enemy) == 1;
-        let shaken = shaken(state, actor);
-        if (shaken || pressed)
+        // A skirmisher with a foe at its elbow backs off while it can.
+        if world.satisfies::<&crate::entity::Skirmish>(actor)
+            && chebyshev(me, enemy) == 1
             && let Some(away) = step_away(state, me, enemy)
         {
-            return Plan::Step(if shaken { Gait::Flee } else { Gait::Back }, away);
+            return Plan::Step(Gait::Back, away);
         }
         let at = (enemy.x, enemy.y);
         if world.satisfies::<&SpellAi>(actor)
@@ -361,6 +378,8 @@ pub(crate) fn notice(state: &GameState, actor: Entity) -> Option<Command> {
     let known = world.get::<&Quarry>(actor).ok().map(|q| q.at);
     let at = match nearest_enemy(state, actor, me) {
         Some((_, enemy)) => Some((enemy.x, enemy.y)),
+        // A fleer keeps what it runs from, in sight or not.
+        None if world.satisfies::<&Fleeing>(actor) => known,
         None => known.filter(|&(x, y)| {
             let goal = Position { x, y };
             goal != me && step_toward(state, me, goal).is_some()
@@ -471,21 +490,100 @@ pub(crate) fn remember(state: &mut GameState, actor: Entity, at: Option<(i32, i3
 /// goblin backing off at the edge of sight never blocks exploring; walking
 /// up to one (explore paths through it) makes it a threat again.
 pub(crate) fn threatens(state: &GameState, actor: Entity, to: Position) -> bool {
-    !shaken(state, actor)
+    !fleeing(state, actor)
         || state
             .world
             .get::<&Position>(actor)
             .is_ok_and(|at| chebyshev(*at, to) <= 1)
 }
 
-/// Below its morale: hurt past the point where it would rather not fight.
+/// Below its morale: hurt past the point where it would rather not fight. A
+/// creature that has steadied is shaken only below `again_below`.
 fn shaken(state: &GameState, actor: Entity) -> bool {
     let world = &state.world;
     let (Ok(morale), Ok(health)) = (world.get::<&Morale>(actor), world.get::<&Health>(actor))
     else {
         return false;
     };
-    i64::from(health.current) * 100 < i64::from(health.max) * i64::from(morale.flee_below)
+    let below = if world.satisfies::<&Steadied>(actor) {
+        morale.again_below
+    } else {
+        morale.flee_below
+    };
+    i64::from(health.current) * 100 < i64::from(health.max) * i64::from(below)
+}
+
+/// Whether `actor` flees on its turn: in flight, or about to break, and not
+/// about to steady. What `decide` and `intent` read, so a forecast ahead of
+/// `morale`'s command agrees with the turn that follows it.
+fn fleeing(state: &GameState, actor: Entity) -> bool {
+    match morale(state, actor) {
+        Some(Command::Break(_)) => true,
+        Some(Command::Steady(_)) => false,
+        _ => state.world.satisfies::<&Fleeing>(actor),
+    }
+}
+
+/// What `actor`'s nerve does before it decides: a shaken creature that
+/// perceives an enemy, or has a quarry, breaks (`Break`); a fleer that
+/// perceives an enemy is still chased (`Chased`), and one unchased for its
+/// `Morale.calm` steadies (`Steady`). Timestamps against `state.now`, never
+/// a countdown (ADR 0006). `None` when nothing changes.
+pub(crate) fn morale(state: &GameState, actor: Entity) -> Option<Command> {
+    let world = &state.world;
+    if !world.satisfies::<&Hostile>(actor) && !world.satisfies::<&Summoned>(actor)
+        || world.satisfies::<&Dozing>(actor)
+    {
+        return None;
+    }
+    let calm = world.get::<&Morale>(actor).ok().map(|morale| morale.calm)?;
+    let me = world.get::<&Position>(actor).ok().map(|p| *p)?;
+    let perceived = nearest_enemy(state, actor, me).is_some();
+    match world.get::<&Fleeing>(actor).ok().map(|fleeing| *fleeing) {
+        Some(fleeing) if perceived => {
+            (fleeing.chased != state.now).then_some(Command::Chased(actor))
+        }
+        Some(fleeing) => {
+            (state.now >= fleeing.chased.after(calm)).then_some(Command::Steady(actor))
+        }
+        None => (shaken(state, actor) && (perceived || world.satisfies::<&Quarry>(actor)))
+            .then_some(Command::Break(actor)),
+    }
+}
+
+/// `Command::Break` applier: `actor` runs.
+pub(crate) fn break_off(state: &mut GameState, actor: Entity) {
+    let _ = state.world.insert_one(
+        actor,
+        Fleeing {
+            chased: state.now,
+            toward: None,
+        },
+    );
+    if can_see_player(state, actor) {
+        let line = Subject::of(&state.world, actor).sentence("run", "");
+        state.log.push(line);
+    }
+}
+
+/// `Command::Chased` applier: `actor` saw an enemy just now.
+pub(crate) fn chased(state: &mut GameState, actor: Entity) {
+    let now = state.now;
+    if let Ok(mut fleeing) = state.world.get::<&mut Fleeing>(actor) {
+        fleeing.chased = now;
+    }
+}
+
+/// `Command::Steady` applier: `actor` has calmed and goes back to its quarry.
+pub(crate) fn steady(state: &mut GameState, actor: Entity) {
+    if state.world.remove_one::<Fleeing>(actor).is_err() {
+        return;
+    }
+    let _ = state.world.insert_one(actor, Steadied);
+    if can_see_player(state, actor) {
+        let line = Subject::of(&state.world, actor).sentence("steady", "");
+        state.log.push(line);
+    }
 }
 
 /// The passable step that ends farthest from `threat` (ties to the earlier
@@ -869,7 +967,14 @@ mod tests {
         see_everything(&mut state);
         state
             .world
-            .insert_one(goblin, Morale { flee_below: 25 })
+            .insert_one(
+                goblin,
+                Morale {
+                    flee_below: 25,
+                    again_below: 13,
+                    calm: 1000,
+                },
+            )
             .unwrap();
         assert_ne!(
             decide(&state, goblin),
@@ -895,7 +1000,14 @@ mod tests {
         see_everything(&mut state);
         state
             .world
-            .insert_one(goblin, Morale { flee_below: 25 })
+            .insert_one(
+                goblin,
+                Morale {
+                    flee_below: 25,
+                    again_below: 13,
+                    calm: 1000,
+                },
+            )
             .unwrap();
         state.world.get::<&mut Health>(goblin).unwrap().current = 1;
         let me = Position { x: 1, y: 1 };
@@ -1312,7 +1424,14 @@ mod tests {
         see_everything(&mut state);
         state
             .world
-            .insert_one(goblin, Morale { flee_below: 25 })
+            .insert_one(
+                goblin,
+                Morale {
+                    flee_below: 25,
+                    again_below: 13,
+                    calm: 1000,
+                },
+            )
             .unwrap();
         state.world.get::<&mut Health>(goblin).unwrap().current = 1;
         assert_eq!(kind_of(&state, goblin), IntentKind::Fleeing);
@@ -1509,5 +1628,113 @@ mod tests {
             )
             .unwrap();
         assert_eq!(kind_of(&state, goblin), IntentKind::Technique);
+    }
+
+    /// One turn of `actor` as the scheduler plays it.
+    fn act(state: &mut GameState, actor: Entity) {
+        let command = crate::time::next_command(state, actor);
+        state.run(command);
+    }
+
+    /// A goblin with a nerve of the test's own, east of the player, hurt past
+    /// breaking.
+    fn shaken_goblin(state: &mut GameState) -> Entity {
+        put_player(state, (6, 10));
+        let goblin = at_data(state, "Goblin", (9, 10));
+        let nerve = Morale {
+            flee_below: 50,
+            again_below: 20,
+            calm: 300,
+        };
+        state.world.insert_one(goblin, nerve).unwrap();
+        state.world.get::<&mut Health>(goblin).unwrap().max = 10;
+        state.world.get::<&mut Health>(goblin).unwrap().current = 4;
+        goblin
+    }
+
+    fn gap(state: &GameState, goblin: Entity, to: (i32, i32)) -> i32 {
+        chebyshev(position(state, goblin), Position { x: to.0, y: to.1 })
+    }
+
+    #[test]
+    fn a_fleer_that_loses_sight_keeps_running_and_says_so() {
+        let mut state = data_state();
+        let goblin = shaken_goblin(&mut state);
+        act(&mut state, goblin);
+        assert!(state.world.satisfies::<&Fleeing>(goblin));
+        assert_eq!(state.log.recent(1).next().unwrap(), "The goblin runs.");
+        // A door shuts, grass closes in: it perceives no one now.
+        state.visible = Grid::new(state.map.width, state.map.height, false);
+        let mut last = gap(&state, goblin, (6, 10));
+        for _ in 0..3 {
+            assert_eq!(kind_of(&state, goblin), IntentKind::Fleeing);
+            act(&mut state, goblin);
+            let now = gap(&state, goblin, (6, 10));
+            assert!(now > last, "it never steps back toward where it saw you");
+            last = now;
+        }
+    }
+
+    #[test]
+    fn a_fleer_steadies_unseen_and_walks_back_to_its_quarry() {
+        let mut state = data_state();
+        let goblin = shaken_goblin(&mut state);
+        act(&mut state, goblin);
+        state.visible = Grid::new(state.map.width, state.map.height, false);
+        let calm = state.world.get::<&Morale>(goblin).unwrap().calm;
+        state.now = state.now.after(calm - 1);
+        act(&mut state, goblin);
+        assert!(state.world.satisfies::<&Fleeing>(goblin), "not yet");
+        state.now = state.now.after(1);
+        act(&mut state, goblin);
+        assert!(!state.world.satisfies::<&Fleeing>(goblin));
+        assert!(state.world.satisfies::<&Steadied>(goblin));
+        assert_eq!(kind_of(&state, goblin), IntentKind::Searching);
+        // Hurt only to 40%, past `flee_below` but not past `again_below`.
+        act(&mut state, goblin);
+        assert!(!state.world.satisfies::<&Fleeing>(goblin));
+    }
+
+    #[test]
+    fn a_steadying_in_view_is_logged() {
+        let mut state = data_state();
+        let goblin = shaken_goblin(&mut state);
+        act(&mut state, goblin);
+        state.run(Command::Steady(goblin));
+        assert_eq!(state.log.recent(1).next().unwrap(), "The goblin steadies.");
+    }
+
+    #[test]
+    fn being_seen_restamps_the_chase() {
+        let mut state = data_state();
+        let goblin = shaken_goblin(&mut state);
+        act(&mut state, goblin);
+        state.now = state.now.after(100);
+        see_everything(&mut state);
+        act(&mut state, goblin);
+        assert_eq!(
+            state.world.get::<&Fleeing>(goblin).unwrap().chased,
+            state.now
+        );
+    }
+
+    #[test]
+    fn a_steadied_goblin_breaks_again_only_below_again_below() {
+        let mut state = data_state();
+        let goblin = shaken_goblin(&mut state);
+        act(&mut state, goblin);
+        state.visible = Grid::new(state.map.width, state.map.height, false);
+        state.now = state.now.after(300);
+        act(&mut state, goblin);
+        assert!(state.world.satisfies::<&Steadied>(goblin));
+        see_everything(&mut state);
+        act(&mut state, goblin);
+        assert!(
+            !state.world.satisfies::<&Fleeing>(goblin),
+            "4 of 10 is not below 20%"
+        );
+        state.world.get::<&mut Health>(goblin).unwrap().current = 1;
+        act(&mut state, goblin);
+        assert!(state.world.satisfies::<&Fleeing>(goblin));
     }
 }

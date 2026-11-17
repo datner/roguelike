@@ -44,6 +44,7 @@ macro_rules! with_components {
             ],
             state: [
                 Position, Energy, SpawnSeq, EquippedOn, Recharging, Timed, RestBudget, Quarry,
+                Fleeing,
                 Route, Strode, Loosed, BaseHealth, Wounds, Discovered, Origin, Studied, Sighted,
                 Attuned, Performed, Made, Stashed, Memoir, Reveals, Revealed, Quality,
             ],
@@ -55,7 +56,7 @@ macro_rules! with_components {
                 /// Made for one place, never found lying about.
                 Keepsake,
             ],
-            state_markers: [Dead, Found, Sprinting, Dozing, Noted, Left],
+            state_markers: [Dead, Found, Sprinting, Dozing, Noted, Left, Steadied],
             resolved: [
                 /// The creature by blueprint name; spawned from `ResolvedBlueprint::summon`.
                 Summon(SummonDef),
@@ -946,12 +947,30 @@ pub struct Route {
     pub to: (i32, i32),
 }
 
-/// Below `flee_below` percent of its max health a creature steps away from
-/// the nearest enemy, and fights only when cornered.
+/// Below `flee_below` percent of its max health a creature breaks and flees
+/// (`Fleeing`), and fights only when cornered. Once it has calmed (`Steadied`)
+/// it breaks again only below `again_below`. `calm` is how long, in ticks,
+/// it must go unchased to steady (docs/plans/hostiles.md).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Morale {
     pub flee_below: u32,
+    pub again_below: u32,
+    pub calm: u64,
 }
+
+/// A creature in flight: a remembered state, not re-decided from sight each
+/// turn. `chased` is when it last perceived an enemy (a timestamp, ADR 0006);
+/// once `Morale.calm` has passed since, it steadies. `toward` is where it
+/// runs for company, if it runs for any.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Fleeing {
+    pub chased: Tick,
+    pub toward: Option<(i32, i32)>,
+}
+
+/// It has fled and calmed: only `Morale.again_below` shakes it now.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Steadied;
 
 /// Max health grows with Toughness (docs/plans/sturdiness.md): the base
 /// (`BaseHealth`) plus `per_level` for each level.

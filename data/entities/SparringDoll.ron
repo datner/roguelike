@@ -8,6 +8,6 @@
         Name("sparring doll"),
         Appearance(glyph: '&', fg: (190, 110, 110), bg: (0, 0, 0)),
         Health(current: 1000000, max: 1000000),
-        Morale(flee_below: 0),
+        Morale(flee_below: 0, again_below: 0, calm: 0),
     ],
 )

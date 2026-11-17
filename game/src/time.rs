@@ -342,6 +342,9 @@ pub(crate) fn next_command(state: &mut GameState, actor: Entity) -> Command {
     if let Some(notice) = ai::notice(state, actor) {
         state.run(notice);
     }
+    if let Some(morale) = ai::morale(state, actor) {
+        state.run(morale);
+    }
     if let Some(route) = ai::route(state, actor) {
         state.run(route);
     }

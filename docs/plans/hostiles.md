@@ -3,7 +3,7 @@ permalink: roguelike/plans/hostiles
 title: hostiles
 type: note
 status: open
-open_slices: 9
+open_slices: 8
 ---
 
 # Plan: hostiles (shoves that earn their turn, flights that hold, doors that matter)
@@ -171,7 +171,7 @@ damage). Floor bot, Caves: pit fighter reaching floor 3 now 30% and duelist 5% (
 before too); keypresses per floor fell for most builds (hedge mage 99 to 92, wanderer 138 to 92).
 The report holds no shove counts.
 
-### 2. A flee is remembered — open (development)
+### 2. A flee is remembered — done (development)
 
 - Add `Fleeing { chased, toward }` (saved, not blueprint-declared; `toward` stays `None` until
   slice 4) and the `Steadied` marker; extend `Morale` to `(flee_below, again_below, calm)` and

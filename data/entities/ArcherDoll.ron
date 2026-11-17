@@ -8,7 +8,7 @@
         Name("archer doll"),
         Appearance(glyph: '&', fg: (190, 150, 90), bg: (0, 0, 0)),
         Health(current: 1000000, max: 1000000),
-        Morale(flee_below: 0),
+        Morale(flee_below: 0, again_below: 0, calm: 0),
         Skills({"Archery": 2, "Bow": 2, "Melee": 1}),
     ],
     equipment: ["LeatherArmor", "CrudeBow", "Quiver"],

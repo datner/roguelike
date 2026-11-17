@@ -68,6 +68,15 @@ Read 172 lines (every `log.push` and `Subject::sentence` in `game/src`), kept 16
 | A sleeper first in view (`game/src/sleep.rs`, `note`) | — | The goblin is asleep. |
 | The first auto-explore pass stops with only slivers left (`game/src/explore.rs`, `NOOKS`) | Nothing left to find here; > goes deeper. | Only nooks and crannies are left; explore again to search them. |
 
+## Hostiles
+
+Said only when the player can see the creature (`docs/plans/hostiles.md`).
+
+| Where | Before | After |
+| --- | --- | --- |
+| A shaken creature breaks (`game/src/ai.rs`, `break_off`) | — | The goblin runs. |
+| A fleer calms (`game/src/ai.rs`, `steady`) | — | The goblin steadies. |
+
 ## Intents: what a hostile will do next
 
 Shown in the side panel's "In sight" box (`Name intent`, six rows, then "and n more") and as "Next: {intent}." in the Look box. `{target}` is "you" or "the goblin". A technique takes the log's own verb (its `Verb` part), so "shoves" and "shoots" read as the log does.

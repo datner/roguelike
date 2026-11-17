@@ -408,6 +408,7 @@ proptest! {
             return Ok(());
         }
         let command = crate::time::next_command(&mut state, hostile);
+        let flight = (said.kind == K::Fleeing).then_some(command);
         let world = &state.world;
         match (said.kind, command) {
             (K::Asleep | K::Unaware | K::Waiting | K::WindingUp, Command::Wait(_)) => {}
@@ -426,6 +427,20 @@ proptest! {
         }
         if matches!(said.kind, K::Strikes | K::Technique | K::Spell) {
             prop_assert_eq!(said.target, Some(crate::grammar::Subject::you()));
+        }
+        // A creature in flight never ends a step nearer what it runs from.
+        if let Some(step) = flight {
+            let quarry = state
+                .world
+                .get::<&crate::entity::Quarry>(hostile)
+                .map_or((player.x, player.y), |quarry| quarry.at);
+            let gap = |state: &GameState| {
+                let at = state.world.get::<&Position>(hostile).map(|p| *p).unwrap();
+                (at.x - quarry.0).abs().max((at.y - quarry.1).abs())
+            };
+            let before = gap(&state);
+            state.run(step);
+            prop_assert!(gap(&state) >= before, "a fleer stepped nearer its quarry");
         }
     }
 }
