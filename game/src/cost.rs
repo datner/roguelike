@@ -36,8 +36,11 @@ pub const STUDY: i64 = 5 * STANDARD;
 pub const PRACTICE: i64 = STANDARD;
 /// Making one thing (docs/plans/crafting.md); a batch is a run of them.
 pub const CRAFT: i64 = 2 * STANDARD;
-/// Closing a door; opening one is the move into it.
+/// Closing a door.
 pub const CLOSE: i64 = STANDARD;
+/// Opening one, the move into it: a turn and a half, so a pursuer that opens
+/// what you closed has lost half a turn on you each time (docs/plans/hostiles.md).
+pub const OPEN_DOOR: i64 = STANDARD + STANDARD / 2;
 /// Taking the stairs, either way: a step.
 pub const STAIRS: i64 = MOVE;
 /// Waiting for a phase: one action, however long the wait (time is neutral).

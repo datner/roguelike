@@ -472,6 +472,7 @@ pub fn words(intent: &Intent) -> String {
         IntentKind::Fleeing => "fleeing".into(),
         IntentKind::Rallying => "running for help".into(),
         IntentKind::BackingOff => "backing off".into(),
+        IntentKind::OpensDoor => "opens the door".into(),
         IntentKind::Strikes => format!("strikes {target}"),
         IntentKind::Technique => match &intent.verb {
             Some(verb) => format!("{verb} {target}"),
@@ -652,6 +653,10 @@ mod tests {
             (
                 intent(IntentKind::BackingOff, None, None, None),
                 "backing off",
+            ),
+            (
+                intent(IntentKind::OpensDoor, None, None, None),
+                "opens the door",
             ),
             (
                 intent(IntentKind::Strikes, you(), None, None),

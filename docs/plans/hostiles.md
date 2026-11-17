@@ -3,7 +3,7 @@ permalink: roguelike/plans/hostiles
 title: hostiles
 type: note
 status: open
-open_slices: 3
+open_slices: 2
 ---
 
 # Plan: hostiles (shoves that earn their turn, flights that hold, doors that matter)
@@ -280,7 +280,7 @@ with the slice, the slice is marked done and committed.
 
 As built: `ai::opens_doors(world, actor)` reads `Body`; `ai::way` is the one door-aware walk check (`passable` and `reach` use it); `try_move` bumps a closed door as a wall for a handless mover. Tests build a hand with `testkit::hands()`. Bench: nothing moved against `bench/report.md`, so no report change.
 
-### 8. Opening costs more, and is forecast — open (development)
+### 8. Opening costs more, and is forecast — done (development)
 
 - Add `cost::OPEN_DOOR` (one and a half turns) and charge it when a move opens a door, the way a
   rubble step is charged more.
@@ -293,6 +293,8 @@ As built: `ai::opens_doors(world, actor)` reads `Body`; `ai::way` is the one doo
 
 Done when: the tests pass, `scripts/check.sh --changed` is green, the bench report is committed
 with the slice, the slice is marked done and committed.
+
+As built: `cost::OPEN_DOOR` is `STANDARD + STANDARD / 2`; `ai::opens_a_door` is the one test (cost and forecast); `plan` wraps `branches` and turns a non-follow `Step` into a closed door into `Plan::Open`, so a flee or a route through a door also says "opens the door". Bench, Castle only (the Caves have no doors): off-target numbers 41 to 42; duelist keypresses per floor 46 to 37, pit fighter 66 to 64, wanderer 60 to 67, fletcher floors to Bow 15 about 115 to 94; Magic 15 for the hedge mage 134 to 135. Moves are inside what 20 seeds allow for.
 
 ### 9. Caught in the doorway — open (development)
 

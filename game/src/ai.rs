@@ -56,6 +56,8 @@ enum Plan {
     /// Holding still until a telegraphed blow lands.
     Winding(Entity),
     Step(Gait, Dir),
+    /// A step into a closed door: opening it is the move, and costs more.
+    Open(Dir),
     /// A bump on the adjacent enemy `foe`.
     Bump(Dir, Entity),
     Cast {
@@ -79,7 +81,7 @@ enum Plan {
 /// with no enemy in view keeps near its owner. Anything else waits.
 pub(crate) fn decide(state: &GameState, actor: Entity) -> Command {
     match plan(state, actor) {
-        Plan::Step(_, dir) | Plan::Bump(dir, _) => Command::TryMove(actor, dir),
+        Plan::Step(_, dir) | Plan::Open(dir) | Plan::Bump(dir, _) => Command::TryMove(actor, dir),
         Plan::Cast { spell, at, .. } => Command::Cast { actor, spell, at },
         Plan::Perform { technique, at, .. } => Command::Perform {
             actor,
@@ -92,8 +94,18 @@ pub(crate) fn decide(state: &GameState, actor: Entity) -> Command {
     }
 }
 
-/// The one list of branches behind `decide` and `intent`.
+/// The one list of branches behind `decide` and `intent`. A step into a closed
+/// door is told apart as an opening, so the forecast says so.
 fn plan(state: &GameState, actor: Entity) -> Plan {
+    match branches(state, actor) {
+        Plan::Step(gait, dir) if gait != Gait::Follow && opens_a_door(state, actor, dir) => {
+            Plan::Open(dir)
+        }
+        plan => plan,
+    }
+}
+
+fn branches(state: &GameState, actor: Entity) -> Plan {
     let world = &state.world;
     let owner = world
         .get::<&Summoned>(actor)
@@ -223,10 +235,12 @@ pub enum IntentKind {
     Closing,
     /// Backing off because it is shaken.
     Fleeing,
-    /// Backing off to keep    /// Running for its kin to rouse them.
+    /// Running for its kin to rouse them.
     Rallying,
     /// Backing off to keep its range.
     BackingOff,
+    /// Stepping into a closed door: it opens it, which costs more than a step.
+    OpensDoor,
     /// A bump on an adjacent enemy.
     Strikes,
     /// Performing a technique; `Intent::name` is its name.
@@ -280,6 +294,7 @@ pub(crate) fn intent(state: &GameState, actor: Entity) -> Option<Intent> {
     Some(match plan(state, actor) {
         Plan::Inert => return None,
         Plan::Asleep => plain(IntentKind::Asleep),
+        Plan::Open(_) => plain(IntentKind::OpensDoor),
         Plan::Unaware => plain(IntentKind::Unaware),
         Plan::Wait | Plan::Step(Gait::Follow, _) => plain(IntentKind::Waiting),
         Plan::Step(gait, _) => plain(match gait {
@@ -1095,6 +1110,15 @@ pub(crate) fn opens_doors(world: &hecs::World, actor: Entity) -> bool {
             .iter()
             .any(|part| part.kind == crate::entity::PartKind::Hand)
     })
+}
+
+/// Whether a step by `actor` in `dir` opens a closed door it has hands for.
+pub(crate) fn opens_a_door(state: &GameState, actor: Entity, dir: Dir) -> bool {
+    let Ok(at) = state.world.get::<&Position>(actor).map(|p| *p) else {
+        return false;
+    };
+    let (dx, dy) = dir.delta();
+    state.map.get(at.x + dx, at.y + dy) == Some(&Tile::Door) && opens_doors(&state.world, actor)
 }
 
 /// Ground `actor` can walk through: open, or a closed door it can open.
@@ -2188,6 +2212,18 @@ mod tests {
         assert_eq!(step_away(&state, rat, from, threat), None);
         state.map.set(10, 5, Tile::DoorOpen);
         assert_eq!(step_away(&state, rat, from, threat), Some(Dir::W));
+    }
+
+    #[test]
+    fn a_goblin_about_to_open_a_door_says_so() {
+        let mut state = bare_state();
+        wall_with_a_door(&mut state);
+        *state.world.get::<&mut Position>(state.player).unwrap() = Position { x: 9, y: 5 };
+        let goblin = handed(&mut state, (11, 5));
+        see_everything(&mut state);
+        assert_eq!(kind_of(&state, goblin), IntentKind::OpensDoor);
+        state.map.set(10, 5, Tile::DoorOpen);
+        assert_eq!(kind_of(&state, goblin), IntentKind::Closing);
     }
 
     #[test]

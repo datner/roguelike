@@ -376,6 +376,9 @@ pub(crate) fn apply_commands(state: &mut GameState) {
         if let Some((actor, cost)) = cost::of(&command) {
             let cost = match command {
                 Command::TryMove(_, dir) if onto_rubble(state, actor, dir) => cost::RUBBLE_STEP,
+                Command::TryMove(_, dir) if crate::ai::opens_a_door(state, actor, dir) => {
+                    cost::OPEN_DOOR
+                }
                 _ => cost,
             };
             let cost = match command {
@@ -1313,6 +1316,63 @@ pub(crate) mod tests {
             .make(&mut state);
         state.run(Command::TryMove(goblin, Dir::N));
         assert_eq!(energy(&state, goblin), -cost::RUBBLE_STEP);
+    }
+
+    #[test]
+    fn opening_a_door_costs_more_than_closing_it_for_the_player_and_a_goblin() {
+        let mut state = bare_state();
+        let player = state.player;
+        let goblin = thing("goblin")
+            .health(5)
+            .hostile()
+            .hands()
+            .at(5, 5)
+            .energy(0)
+            .make(&mut state);
+        for (who, door, dir, open_at) in [
+            (player, (2, 1), Dir::E, (2, 1)),
+            (goblin, (5, 4), Dir::N, (5, 4)),
+        ] {
+            state.map.set(door.0, door.1, Tile::Door);
+            state.world.insert_one(who, Energy(0)).unwrap();
+            state.run(Command::TryMove(who, dir));
+            assert_eq!(state.map.get(open_at.0, open_at.1), Some(&Tile::DoorOpen));
+            assert_eq!(energy(&state, who), -cost::OPEN_DOOR);
+            state.world.insert_one(who, Energy(0)).unwrap();
+            state.run(Command::Close(who));
+            assert_eq!(state.map.get(open_at.0, open_at.1), Some(&Tile::Door));
+            assert_eq!(energy(&state, who), -cost::CLOSE);
+        }
+        assert_eq!(cost::OPEN_DOOR - cost::CLOSE, cost::MOVE / 2);
+    }
+
+    #[test]
+    fn a_pursuer_through_a_closed_door_arrives_half_a_turn_after_one_through_a_doorway() {
+        let mut state = bare_state();
+        state.map.set(5, 4, Tile::Door);
+        state.map.set(7, 4, Tile::DoorOpen);
+        let shut = thing("goblin")
+            .health(5)
+            .hostile()
+            .hands()
+            .at(5, 5)
+            .energy(0)
+            .make(&mut state);
+        let open = thing("goblin")
+            .health(5)
+            .hostile()
+            .hands()
+            .at(7, 5)
+            .energy(0)
+            .make(&mut state);
+        // The closed one opens the door, then steps; the other just steps.
+        state.run(Command::TryMove(shut, Dir::N));
+        state.run(Command::TryMove(shut, Dir::N));
+        state.run(Command::TryMove(open, Dir::N));
+        assert_eq!(energy(&state, shut), -(cost::OPEN_DOOR + cost::MOVE));
+        assert_eq!(energy(&state, open), -cost::MOVE);
+        // A turn was what opening cost before; it is half a turn more now.
+        assert_eq!(cost::OPEN_DOOR - cost::STANDARD, cost::MOVE / 2);
     }
 
     fn stumbler(chance_bp: u32, fleeing: bool) -> (GameState, Entity) {

@@ -94,6 +94,7 @@ Shown in the side panel's "In sight" box (`Name intent`, six rows, then "and n m
 | Intent, backing off, shaken | — | fleeing |
 | Intent, running to its kin to rouse them | — | running for help |
 | Intent, backing off to keep range | — | backing off |
+| Intent, stepping into a closed door to open it | — | opens the door |
 | Intent, a bump on an adjacent enemy | — | strikes {target} |
 | Intent, a technique | — | {verb} {target}, e.g. shoves you, shoots you; without a verb, {Name}: {target} |
 | Intent, a spell | — | casts {spell} at {target}, e.g. casts blood bolt at you |
