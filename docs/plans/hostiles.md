@@ -3,7 +3,7 @@ permalink: roguelike/plans/hostiles
 title: hostiles
 type: note
 status: open
-open_slices: 5
+open_slices: 4
 ---
 
 # Plan: hostiles (shoves that earn their turn, flights that hold, doors that matter)
@@ -249,7 +249,7 @@ Keypresses per floor moved by single digits.
 Done when: the tests pass, `scripts/check.sh --changed` is green, `cargo balance --check`
 passes, the slice is marked done and committed.
 
-### 6. Rally or stumble, measured — open (development)
+### 6. Rally or stumble, measured — done (development)
 
 - Run `cargo balance` with content as committed (goblins rally). Then, in the tree only, take
   `Rallies` off `Goblin.ron`, give it `Stumbles(chance_bp: 2500)`, run it again, and restore.
@@ -316,6 +316,35 @@ with the slice, the slice is marked done and committed.
 - Mark this plan done.
 
 Done when: `scripts/check.sh full` is green, the plan's status is done, and it is committed.
+
+## Bench, as built
+
+Floor bot, 20 seeds a dive, summed over a dungeon's eight to twelve dives (Caves 240 runs, Castle
+160, Caves in the Embers 160); the same code, content as committed (goblins `Rallies`) against
+goblins with `Stumbles(chance_bp: 2500)` and no `Rallies`, and the report before slice 4 for
+reference ("none": flee plainly). The seed noise the report shows is large: one build's floor-6
+count swings by 5 to 10 runs between neighbouring runs of the same content.
+
+| | none (slice 3) | rally | stumble |
+| --- | --- | --- | --- |
+| Caves, floor 6 reached | 26 | 38 | 31 |
+| Caves, deaths | 189 | 184 | 191 |
+| Caves, keypresses a floor | n/a | 97 | 102 |
+| Castle, floor 6 reached | 36 | 35 | 42 |
+| Castle, deaths | 115 | 126 | 116 |
+| Castle, keypresses a floor | n/a | 50 | 53 |
+| Caves in the Embers, deaths | n/a | 146 | 143 |
+
+Deaths are mostly goblins (and the brute, shaman, ember imp deeper) in every column; none of the
+three moves the cause. Pit fighter and duelist reach floor 6 in none of them; the hedge mage does
+in most (Castle 19 and 17 of 20), the wanderer and fletcher in a few.
+
+Rallying does not make floors measurably harder: every move is inside the noise and the signs
+disagree (Caves easier, Castle level, Castle deaths up by 11 of 160 while floors reached stay
+level). Nothing is added to Open questions; goblins keep `Rallies`, `Stumbles` stays in data on no
+blueprint. `Morale` numbers (Goblin 25/13/1000, Rat) are unchanged. A bench reading of whether
+rallying plays well (does it wake a den, does it feel organic) is not something these numbers
+show; a human playtest is.
 
 ## Out of scope
 
