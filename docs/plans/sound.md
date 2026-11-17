@@ -51,7 +51,7 @@ that row and no code. The owner rules on the stand-ins by ear from `scripts/hear
 | `miss` | an `Outcome` of miss or dodge | a short breath of air |
 | `turned` | an `Outcome` of block or deflect | a dull knock |
 | `loosed`, `struck` | a flight's start and its landing | a string's snap; a small hit |
-| `cast` | a spell's effect (no source yet: the stream does not tell a spell's flight from a missile's, so a spell is `loosed` and `struck` until `casters`) | a rising hum, short |
+| `cast` | a spell's effect (no source yet: the stream does not tell a spell's flight from a missile's, so a spell is `loosed` and `struck` until a plan gives spells their own effect) | a rising hum, short |
 | `death` | `Fx::Death` of a creature, as it starts to sink | a breath out and a settling |
 | `end` | `Fx::Death` of the visitor | one low tone as the light closes, the air fading under it over 1.5 s |
 | `heard` | `Fx::Heard` (below) | a blow-solid, low-passed and far, from its side |
