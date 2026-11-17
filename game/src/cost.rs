@@ -27,6 +27,8 @@ pub const EQUIP: i64 = STANDARD;
 pub const UNEQUIP: i64 = STANDARD;
 pub const THROW: i64 = STANDARD;
 pub const FIRE: i64 = STANDARD;
+/// Drawing a launcher to aim the next shot (docs/plans/ranged.md).
+pub const DRAW: i64 = STANDARD;
 pub const CAST: i64 = STANDARD;
 pub const PERFORM: i64 = STANDARD;
 /// Taking up or setting aside a style: a change of mind, but a turn.
@@ -64,6 +66,7 @@ pub(crate) fn of(command: &Command) -> Option<(Entity, i64)> {
         Command::Unequip { actor, .. } => Some((actor, UNEQUIP)),
         Command::Throw { actor, .. } => Some((actor, THROW)),
         Command::Fire { actor, .. } => Some((actor, FIRE)),
+        Command::Draw(actor) => Some((actor, DRAW)),
         Command::Cast { actor, .. } => Some((actor, CAST)),
         Command::Perform { actor, .. } => Some((actor, PERFORM)),
         Command::FollowStyle { actor, .. } => Some((actor, FOLLOW_STYLE)),

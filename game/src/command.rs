@@ -119,6 +119,9 @@ pub(crate) enum Command {
         actor: Entity,
         at: (i32, i32),
     },
+    /// Draw the wielded launcher: the next shot, if the draw holds (no step
+    /// between), is aimed (docs/plans/ranged.md).
+    Draw(Entity),
     /// Put `arrow` from the pack on the wielded launcher (a turn, even with a
     /// quiver: a special arrow overrides the quiver, ADR 0013).
     Nock {
@@ -291,6 +294,7 @@ impl Command {
             Command::TryMove(actor, _)
             | Command::Wait(actor)
             | Command::Fire { actor, .. }
+            | Command::Draw(actor)
             | Command::PickUp(actor)
             | Command::FindItems(actor) => [Some(actor), None],
             Command::Drop { actor, item }
@@ -434,6 +438,7 @@ pub(crate) fn apply_commands(state: &mut GameState) {
             } => crate::technique::ride(state, actor, target, rider),
             Command::SpendMana { caster, amount } => spell::spend_mana(state, caster, amount),
             Command::Fire { actor, at } => ranged::fire(state, actor, at),
+            Command::Draw(actor) => ranged::draw(state, actor),
             Command::Nock { actor, arrow } => ammo::nock(state, actor, arrow),
             Command::Quiver { actor, arrow } => ammo::quiver(state, actor, arrow),
             Command::Attack { attacker, target } => attack(state, attacker, target),
@@ -601,6 +606,12 @@ pub(crate) fn reject_input(state: &mut GameState, command: &Command) -> bool {
         }
         Command::Fire { actor, at } => {
             let Err(message) = ranged::check_fire(state, actor, at) else {
+                return false;
+            };
+            state.log.push(message);
+        }
+        Command::Draw(actor) => {
+            let Err(message) = ranged::ready_fire(state, actor).map(|_| ()) else {
                 return false;
             };
             state.log.push(message);

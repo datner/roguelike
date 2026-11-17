@@ -141,6 +141,8 @@ pub(crate) struct Strike {
     pub point_blank: bool,
     /// Drawn on the move: shot soon after another, with a step between.
     pub snap: bool,
+    /// Loosed while the shooter's draw holds (docs/plans/ranged.md).
+    pub aimed: bool,
     /// Percent more damage into an opening (`Spends`), from the blow's mods; 0 for
     /// what spends nothing, and for every missile.
     pub spends: u32,
@@ -150,7 +152,19 @@ impl Strike {
     /// Lowest and highest damage before armor; never negative.
     pub fn range(self) -> (i32, i32) {
         let max = self.max.max(self.min);
-        ((self.min + self.bonus).max(0), (max + self.bonus).max(0))
+        (
+            self.aim_damage((self.min + self.bonus).max(0)),
+            self.aim_damage((max + self.bonus).max(0)),
+        )
+    }
+
+    /// `amount` with an aimed shot's `AIMED_PCT` more.
+    fn aim_damage(self, amount: i32) -> i32 {
+        if self.aimed {
+            amount * (100 + AIMED_PCT) / 100
+        } else {
+            amount
+        }
     }
 }
 
@@ -208,6 +222,7 @@ pub(crate) fn blow_strike(
         steady: None,
         point_blank: false,
         snap: false,
+        aimed: false,
         spends: mods.spends,
     };
     let used = match mods.uses.as_deref() {
@@ -346,7 +361,7 @@ pub(crate) fn roll_melee(
 pub(crate) fn roll_strike(rng: &mut Pcg64, strike: Strike) -> Hit {
     let roll = rng.random_range(strike.min..=strike.max.max(strike.min));
     Hit {
-        amount: (roll + strike.bonus).max(0),
+        amount: strike.aim_damage((roll + strike.bonus).max(0)),
         types: strike.types,
     }
 }
@@ -366,6 +381,9 @@ const OUTNUMBERED_BP: i32 = 1_000;
 const FALLOFF_BP: i32 = 500;
 /// Taken off a snap shot: an arrow drawn and set on the move.
 const SNAP_BP: i32 = 2_000;
+/// Added to an aimed shot's hit chance, and its damage in percent: a draw held.
+pub(crate) const AIMED_BP: i32 = 2_000;
+pub(crate) const AIMED_PCT: i32 = 50;
 const MAX_HIT_BP: i32 = 9_500;
 /// How often a miss grazes, for a weapon without its own `Graze`.
 pub(crate) const DEFAULT_GRAZE_BP: u32 = 3_000;
@@ -501,6 +519,7 @@ pub(crate) fn odds_explained(
         0
     };
     let snap = if strike.snap { -SNAP_BP } else { 0 };
+    let aimed = if strike.aimed { AIMED_BP } else { 0 };
     // The phase's RangedFalloff, the one place it is read: a missile (one
     // with a steady range) loses it for every tile it flies.
     let phase_falloff = match strike.steady {
@@ -522,8 +541,11 @@ pub(crate) fn odds_explained(
             -i32::try_from(pct).unwrap_or(0) * 100 * tiles
         }
     };
-    let raw =
-        base + OUTNUMBERED_BP * crowd - FALLOFF_BP * beyond + point_blank + snap + phase_falloff;
+    let raw = base + OUTNUMBERED_BP * crowd - FALLOFF_BP * beyond
+        + point_blank
+        + snap
+        + aimed
+        + phase_falloff;
     let hit_bp = raw.clamp(MIN_HIT_BP, MAX_HIT_BP);
     let mut reasons = vec![Reason {
         what: format!("accuracy {} against dodge {dodge}", strike.accuracy),
@@ -545,6 +567,12 @@ pub(crate) fn odds_explained(
         reasons.push(Reason {
             what: "drawn on the move".to_string(),
             bp: snap,
+        });
+    }
+    if aimed != 0 {
+        reasons.push(Reason {
+            what: "aimed".to_string(),
+            bp: aimed,
         });
     }
     if beyond > 0 {
@@ -795,6 +823,7 @@ pub(crate) fn fire_strike(
         steady: Some(spec.steady),
         point_blank: false,
         snap: false,
+        aimed: false,
         spends: 0,
     };
     let used = skill::missile(world, skills, Launch::Fired(launcher), &strike);
@@ -828,6 +857,7 @@ pub(crate) fn throw_strike(
         steady: None,
         point_blank: false,
         snap: false,
+        aimed: false,
         spends: 0,
     };
     let used = skill::missile(world, skills, Launch::Thrown, &strike);

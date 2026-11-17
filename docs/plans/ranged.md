@@ -162,7 +162,7 @@ Directions weighed and left out:
 Done when: every question has a ruling under it, Decisions and the GDD say the same thing,
 `scripts/check.sh --changed` is green, the slice is marked done and committed.
 
-### 2. The draw and aimed shots — open (development)
+### 2. The draw and aimed shots — done (development)
 
 - Add `Drawn { at: Tick }` (saved, not a blueprint part) beside `Loosed` and `Strode` in
   `entity.rs`; bump `SAVE_VERSION`.

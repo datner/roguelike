@@ -19,6 +19,7 @@ use crate::map::Tile;
 use crate::side;
 use crate::skill::{self, Launch};
 use crate::state::GameState;
+use crate::time::Tick;
 
 /// The tiles from `from` (not included) to `to` (included): Bresenham's
 /// line, integer only. Empty when the two are the same tile.
@@ -190,6 +191,8 @@ pub(crate) fn ready_fire_from(
     strike.point_blank = !steady && stand.is_some_and(|stand| point_blank_at(state, actor, stand));
     // A hand-nocked arrow was set before any step, so it is always steady.
     strike.snap = container != launcher && drawn_on_the_move(state, actor, stand);
+    // A step to `stand` first loses the draw; a snap shot is never aimed.
+    strike.aimed = !strike.snap && drawn(state, actor) && stand == position(state, actor);
     Ok(Ready {
         missile: arrow,
         strike,
@@ -199,6 +202,40 @@ pub(crate) fn ready_fire_from(
         verb: "shoot",
         break_bp: Some(break_bp),
     })
+}
+
+/// Whether `actor`'s draw holds: it drew after its last step and its last shot
+/// (absent counts as earlier), so its next shot is aimed. Read from timestamps,
+/// nothing expires (ADR 0006).
+pub fn drawn(state: &GameState, actor: Entity) -> bool {
+    let world = &state.world;
+    let Ok(drawn) = world.get::<&crate::entity::Drawn>(actor).map(|d| d.at) else {
+        return false;
+    };
+    let later = |at: Option<Tick>| at.is_none_or(|at| drawn > at);
+    later(
+        world
+            .get::<&crate::entity::Strode>(actor)
+            .ok()
+            .map(|s| s.at),
+    ) && later(
+        world
+            .get::<&crate::entity::Loosed>(actor)
+            .ok()
+            .map(|l| l.at),
+    )
+}
+
+/// Applies `Command::Draw`.
+pub(crate) fn draw(state: &mut GameState, actor: Entity) {
+    if ready_fire(state, actor).is_err() {
+        return;
+    }
+    let _ = state
+        .world
+        .insert_one(actor, crate::entity::Drawn { at: state.now });
+    let message = Subject::of(&state.world, actor).sentence("draw", "");
+    state.log.push(message);
 }
 
 /// Within this long of its last shot a shooter is still reloading; a step in
@@ -402,6 +439,10 @@ pub(crate) fn launch(state: &mut GameState, actor: Entity, ready: Ready, at: (i3
                 types: hit.types,
             },
         });
+    }
+    // An aimed full hit makes an opening; a dead target is skipped by the queue.
+    if ready.strike.aimed && outcome == Outcome::Hit {
+        crate::effect::unbalance(state, target);
     }
     if side::enemies(&state.world, actor, target) {
         let used = skill::missile(
@@ -898,6 +939,143 @@ mod tests {
         take_turn(&mut state, PlayerAction::Nock(item));
         assert!(state.now > before);
         assert_eq!(last_log(&state), "You nock the arrow.");
+    }
+    /// A bow and a quiver of arrows that roll 4, the real content (so an opening
+    /// can be made), and a goblin at (4, 1).
+    fn archery() -> (GameState, Entity) {
+        let data = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
+        let mut state = crate::state::tests::bare_state_with(data);
+        bow(&mut state);
+        let quiver = quiver(&mut state);
+        for _ in 0..3 {
+            let arrow = arrow(4, 0).make(&mut state);
+            holding::stow(&mut state.world, quiver, arrow);
+        }
+        let target = thing("goblin")
+            .at(4, 1)
+            .health(100)
+            .hostile()
+            .make(&mut state);
+        crate::testkit::see_everything(&mut state);
+        (state, target)
+    }
+
+    fn odds_now(state: &GameState, target: Entity) -> (u32, Vec<combat::Reason>) {
+        let ready = ready_fire(state, state.player).unwrap();
+        let (odds, reasons) = combat::odds_explained(state, &ready.strike, state.player, target);
+        (odds.hit_bp, reasons)
+    }
+
+    fn draw_now(state: &mut GameState) {
+        state.run(Command::Draw(state.player));
+        state.now = state.now.after(1);
+    }
+
+    #[test]
+    fn a_draw_then_a_loose_is_aimed_and_the_preview_agrees() {
+        let (mut state, target) = archery();
+        let (plain, reasons) = odds_now(&state, target);
+        assert!(reasons.iter().all(|r| r.what != "aimed"));
+        let dmg = |state: &GameState| ready_fire(state, state.player).unwrap().strike.range();
+        let plain_damage = dmg(&state);
+
+        draw_now(&mut state);
+        assert_eq!(last_log(&state), "You draw.");
+        assert!(drawn(&state, state.player));
+        let (aimed, reasons) = odds_now(&state, target);
+        assert!(aimed > plain, "{aimed} vs {plain}");
+        assert!(
+            reasons
+                .iter()
+                .any(|r| r.what == "aimed" && r.bp == combat::AIMED_BP)
+        );
+        let aimed_damage = dmg(&state);
+        assert!(aimed_damage.1 > plain_damage.1, "{aimed_damage:?}");
+        let preview = crate::aim::aim(&state, crate::aim::Shot::Fire, (4, 1)).unwrap();
+        assert!(preview.aimed);
+        assert_eq!(preview.chances.unwrap().hit_bp, aimed);
+        assert_eq!(preview.damage, aimed_damage);
+    }
+
+    #[test]
+    fn a_step_loses_the_draw_a_wait_keeps_it_and_a_loose_spends_it() {
+        let (mut state, target) = archery();
+        draw_now(&mut state);
+        state.run(Command::Wait(state.player));
+        state.now = state.now.after(1);
+        assert!(drawn(&state, state.player), "a wait keeps it");
+
+        state.run(Command::TryMove(state.player, crate::input::Dir::S));
+        state.now = state.now.after(1);
+        assert!(!drawn(&state, state.player), "a step loses it");
+
+        draw_now(&mut state);
+        assert!(drawn(&state, state.player));
+        fire_at(&mut state, (4, 1));
+        state.now = state.now.after(1);
+        assert!(!drawn(&state, state.player), "the next loose is plain");
+        assert!(odds_now(&state, target).1.iter().all(|r| r.what != "aimed"));
+    }
+
+    #[test]
+    fn a_shot_from_a_step_ahead_is_not_aimed_and_a_snap_never_is() {
+        let (mut state, _) = archery();
+        draw_now(&mut state);
+        let from = Some((1, 2));
+        let ready = ready_fire_from(&state, state.player, from).unwrap();
+        assert!(!ready.strike.aimed, "a technique's step loses the draw");
+    }
+
+    #[test]
+    fn drawing_without_arrows_is_refused() {
+        let mut state = bare_state();
+        bow(&mut state);
+        let before = state.now;
+        take_turn(&mut state, PlayerAction::Draw);
+        assert_eq!(last_log(&state), "You have no arrows.");
+        assert!(!drawn(&state, state.player));
+        assert_eq!(state.now, before);
+    }
+
+    /// Fires at the goblin once the next roll would come up `want`.
+    fn fire_when(state: &mut GameState, target: Entity, want: Outcome) {
+        for _ in 0..500 {
+            let (odds, _) = {
+                let ready = ready_fire(state, state.player).unwrap();
+                combat::odds_explained(state, &ready.strike, state.player, target)
+            };
+            let mut ahead = state.rngs.combat.clone();
+            if combat::resolve(&mut ahead, &odds) == want {
+                fire_at(state, (4, 1));
+                return;
+            }
+            let _ = state.rngs.combat.random_range(0..BASIS_POINTS);
+        }
+        panic!("never rolled {want:?}");
+    }
+
+    fn reeling(state: &GameState, target: Entity) -> bool {
+        !crate::effect::openings(&state.world, target, state.now).is_empty()
+    }
+
+    #[test]
+    fn an_aimed_full_hit_leaves_the_target_reeling_and_a_graze_does_not() {
+        let (mut state, target) = archery();
+        draw_now(&mut state);
+        fire_when(&mut state, target, Outcome::Graze);
+        state.now = state.now.after(1);
+        assert!(!reeling(&state, target), "a graze makes no opening");
+
+        draw_now(&mut state);
+        fire_when(&mut state, target, Outcome::Hit);
+        assert!(reeling(&state, target), "an aimed hit does");
+    }
+
+    #[test]
+    fn a_plain_hit_makes_no_opening() {
+        let (mut state, target) = archery();
+        fire_when(&mut state, target, Outcome::Hit);
+        assert!(!reeling(&state, target));
     }
 }
 

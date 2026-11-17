@@ -46,7 +46,7 @@ macro_rules! with_components {
             state: [
                 Position, Energy, SpawnSeq, EquippedOn, Recharging, Timed, RestBudget, Quarry,
                 Fleeing,
-                Route, Strode, Loosed, BaseHealth, Wounds, Discovered, Origin, Studied, Sighted,
+                Route, Strode, Loosed, Drawn, BaseHealth, Wounds, Discovered, Origin, Studied, Sighted,
                 Attuned, Performed, Made, Stashed, Memoir, Reveals, Revealed, Quality,
             ],
             markers: [
@@ -903,6 +903,13 @@ pub struct Strode {
 /// When a creature last shot a launcher.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Loosed {
+    pub at: Tick,
+}
+
+/// When a creature last drew a launcher (docs/plans/ranged.md): the draw holds
+/// while it is later than `Strode` and `Loosed`, so the next shot is aimed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Drawn {
     pub at: Tick,
 }
 

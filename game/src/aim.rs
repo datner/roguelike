@@ -64,6 +64,9 @@ pub struct Aim {
     /// A launcher fired with an enemy alongside: its aim suffers
     /// (`ranged::POINT_BLANK`), already counted in `chances`.
     pub point_blank: bool,
+    /// A shot loosed while the shooter's draw holds (`ranged::drawn`): already
+    /// counted in `chances` and `damage`, named so a frontend can say "aimed".
+    pub aimed: bool,
     /// Percent more damage the blow deals because its target is an opening it
     /// spends (`Spends`); `None` otherwise.
     pub opening: Option<u32>,
@@ -215,6 +218,7 @@ pub fn aim(state: &GameState, shot: Shot, at: (i32, i32)) -> Option<Aim> {
             }
         }),
         point_blank: matches!(shot, Shot::Fire) && point_blank(state, state.player),
+        aimed: strike.aimed,
         opening: None,
     })
 }
@@ -255,6 +259,7 @@ fn aim_cast(state: &GameState, spell: ItemRef, at: (i32, i32)) -> Option<Aim> {
         summons: footprint.placed,
         chances: None,
         point_blank: false,
+        aimed: false,
         opening: None,
     })
 }
@@ -317,6 +322,7 @@ fn aim_technique(state: &GameState, technique: ItemRef, at: (i32, i32)) -> Optio
                 graze_bp: odds.graze_overall_bp(),
             }
         }),
+        aimed: shot.as_ref().is_some_and(|shot| shot.strike.aimed),
         point_blank: shot.is_some()
             && stand.is_some_and(|stand| crate::ranged::point_blank_at(state, state.player, stand)),
         opening: single

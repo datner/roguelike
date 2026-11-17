@@ -118,6 +118,7 @@ pub fn take_turn(state: &mut GameState, action: PlayerAction) {
     let command = match action {
         PlayerAction::Move(dir) => Command::TryMove(player, dir),
         PlayerAction::Wait => Command::Wait(player),
+        PlayerAction::Draw => Command::Draw(player),
         PlayerAction::PickUp => Command::PickUp(player),
         PlayerAction::Drop(item) => {
             let Some(item) = item.find(&state.world, &carried(state)) else {

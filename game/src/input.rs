@@ -104,6 +104,9 @@ pub enum InputEvent {
 pub enum PlayerAction {
     Move(Dir),
     Wait,
+    /// Draw the wielded launcher (docs/plans/ranged.md); a frontend's wait key
+    /// becomes it through `take_turn` when a bow is ready and a foe in view.
+    Draw,
     PickUp,
     Drop(ItemRef),
     /// `part` indexes `equipment_view`; `None` picks the first that fits.

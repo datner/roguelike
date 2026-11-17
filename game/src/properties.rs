@@ -27,6 +27,7 @@ use crate::time::take_turn;
 enum Act {
     Move(usize),
     Wait,
+    Draw,
     PickUp,
     Close,
     Sprint,
@@ -53,6 +54,7 @@ fn act() -> impl Strategy<Value = Act> {
     prop_oneof![
         4 => (0..8usize).prop_map(Act::Move),
         1 => Just(Act::Wait),
+        2 => Just(Act::Draw),
         1 => Just(Act::PickUp),
         1 => Just(Act::Close),
         1 => Just(Act::Sprint),
@@ -158,6 +160,7 @@ fn action(state: &GameState, act: &Act) -> PlayerAction {
     }
     match *act {
         Act::Move(dir) => PlayerAction::Move(Dir::ALL[dir % Dir::ALL.len()]),
+        Act::Draw => PlayerAction::Draw,
         Act::PickUp => PlayerAction::PickUp,
         Act::Close => PlayerAction::Close,
         Act::Sprint => PlayerAction::Sprint,
