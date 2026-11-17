@@ -19,5 +19,5 @@
     style: "BowDancing",
     // No push kick or parting shot: both open distance a doll never closes
     // again, so its arrows would land out of reach. A real enemy walks back.
-    policy: [Perform("Trip"), Fire, Bump],
+    policy: [Perform("Trip"), Draw(far: 4), Fire, Bump],
 )

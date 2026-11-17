@@ -5,5 +5,5 @@
     extends: "archer",
     skills: {"Melee": 10, "Archery": 10, "Bow": 10, "Pierce": 10, "Blunt": 10},
     equipment: ["ShortBow", "Quiver", "Torch"],
-    policy: [Fire, Bump],
+    policy: [Draw(far: 4), Fire, Bump],
 )

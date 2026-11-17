@@ -506,6 +506,7 @@ fn kind(state: &GameState, act: &Act, target: Entity) -> String {
         }
         Act::Perform(name) | Act::Spend(name) | Act::Cast(name) => name.clone(),
         Act::Fire => "shot".to_string(),
+        Act::Draw { .. } => "draw".to_string(),
     }
 }
 

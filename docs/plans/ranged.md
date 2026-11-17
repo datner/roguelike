@@ -3,7 +3,7 @@ permalink: roguelike/plans/ranged
 title: ranged
 type: note
 status: open
-open_slices: 2
+open_slices: 1
 ---
 
 # Plan: ranged — a ranged fight where the best action changes with the ground and the draw
@@ -303,7 +303,7 @@ atlas no fitting cell, so the boulder is `●` in rubble's warm grey a step brig
 Done when: the tests above pass, `scripts/check.sh --changed` is green, the slice is marked done
 and committed.
 
-### 8. The bench reads it — open (development)
+### 8. The bench reads it — done (development)
 
 - Add `Act::Draw { far: i32 }` to the bench's policies: draw when the nearest foe is at least
   `far` tiles off, not adjacent, and the build is not drawn; count it as the action kind `draw`,
@@ -321,6 +321,22 @@ and committed.
 Done when: the bench report with the final numbers is committed, the before and after numbers are
 written under this slice, `scripts/check.sh --changed` is green, the slice is marked done and
 committed.
+
+Result (no tuning round: no target newly missed; four stopped missing). Before is the report at
+db08b60 (the bot never drew), after is the report with `Draw { far: 4 }`. Caves dive, 20 seeds a
+build; variety is acting kinds per won fight, then the share of the commonest kind (shot).
+- wanderer: kinds 1.74 → 2.24, shot 63% → 43%, died 19 → 18, reached floor 2 18 → 17, floor-1 HP lost
+  1.1 → 2.2, deaths to a goblin archer 7 → 7.
+- fletcher: kinds 1.41 → 2.08, shot 69% → 45%, died 17 → 15 (stuck 3 → 5), reached floor 2 18 → 17,
+  floor-1 HP lost 1.15 → 2.2, deaths to a goblin archer 7 → 6.
+- wanderer (careful): kinds 1.77 → 2.24, shot 61% → 43%, deaths to a goblin archer 7 → 5.
+- pit fighter and duelist: unchanged (they never draw). The archer, archer (10) and bow dancer
+  are scenario builds only (no dive), so the draw shows only in their burst rows, unchanged.
+- Castle: wanderer reached floor 2 14 → 11, floor-1 HP lost 8.6 → 13.6, goblin archer deaths 10 → 13;
+  fletcher floor 2 18 → 15. Watch it: a drawing bot gets shot more there.
+- Off target: the share-of-shot misses (wanderer, wanderer (careful), Caves) and the Castle
+  floors-to-Bow misses (fletcher, wanderer (careful)) stopped missing. Keypresses per floor still
+  miss for the shooters, as before.
 
 ### 9. Docs and proof — open (mechanical)
 

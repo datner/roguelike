@@ -102,6 +102,10 @@ pub enum Act {
     Cast(String),
     /// Shoot the wielded launcher at the nearest doll.
     Fire,
+    /// Draw the wielded launcher when the nearest doll is at least `far` tiles
+    /// off, not adjacent, and the draw does not already hold. The bot draws by
+    /// policy, never by judgement (docs/plans/ranged.md).
+    Draw { far: i32 },
 }
 
 /// Where the dolls stand, as written in `bench/scenarios.ron`.
@@ -424,7 +428,7 @@ fn dress(state: &mut GameState, build: &Build) -> Result<(), String> {
                 named(state, technique::known(&state.world, player), name)
             }
             Act::Cast(name) => named(state, crate::view::castable(state), name),
-            Act::Bump | Act::Fire => Some(player),
+            Act::Bump | Act::Fire | Act::Draw { .. } => Some(player),
         };
         if known.is_none() {
             return Err(format!(
@@ -547,6 +551,11 @@ fn command(state: &GameState, act: &Act, target: Entity) -> Option<Command> {
             at,
         }),
         Act::Fire => Some(Command::Fire { actor: player, at }),
+        Act::Draw { far } => {
+            let distance = crate::ranged::distance(from, at);
+            (distance >= *far && distance > 1 && !crate::ranged::drawn(state, player))
+                .then_some(Command::Draw(player))
+        }
     }
 }
 

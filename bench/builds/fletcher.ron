@@ -5,6 +5,6 @@
     name: "fletcher",
     note: "a new wanderer who makes arrows from what it finds",
     origin: "Wanderer",
-    policy: [Fire, Bump],
+    policy: [Draw(far: 4), Fire, Bump],
     crafts: ["Arrow"],
 )
