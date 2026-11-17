@@ -12,7 +12,7 @@ use hecs::Entity;
 use crate::ai;
 use crate::combat::AttackOdds;
 use crate::command::Command;
-use crate::entity::{Dead, Dozing, Health, Position, Sleeps, SpawnSeq};
+use crate::entity::{Dead, Dozing, Health, Noted, Position, Sleeps, SpawnSeq};
 use crate::event::EventRegistry;
 use crate::grammar::Subject;
 use crate::prio;
@@ -151,6 +151,22 @@ pub(crate) fn seen_sleepers(state: &GameState, remembered: bool) -> Vec<(Entity,
     seen.into_iter()
         .map(|(_, entity, pos, hears)| (entity, pos, hears))
         .collect()
+}
+
+/// Says "The goblin is asleep." the first time each sleeper is in view, once
+/// ever (`Noted`), so exploring can stop on it and the player knows why it
+/// walks round.
+pub(crate) fn note(state: &mut GameState) {
+    let fresh: Vec<Entity> = seen_sleepers(state, false)
+        .into_iter()
+        .map(|(entity, ..)| entity)
+        .filter(|&entity| !state.world.satisfies::<&Noted>(entity))
+        .collect();
+    for entity in fresh {
+        let _ = state.world.insert_one(entity, Noted);
+        let line = Subject::of(&state.world, entity).sentence("be", "asleep");
+        state.log.push(line);
+    }
 }
 
 /// Where the sleepers in view lie, for drawing their mark.
@@ -460,5 +476,37 @@ mod tests {
         assert!(!crate::lore::inspect(&state, (6, 6)).unwrap().asleep);
         assert!(sleepers(&state).is_empty());
         assert!(hearing(&state, (6, 6)).is_empty());
+    }
+
+    #[test]
+    fn a_sleeper_coming_into_view_is_noted_once_ever() {
+        let mut state = state();
+        let goblin = sleeper(&mut state, 5, 1);
+        note(&mut state);
+        assert_eq!(last_log(&state), "The goblin is asleep.");
+        assert!(state.world.satisfies::<&Noted>(goblin));
+        let lines = state.log.recent(50).count();
+        note(&mut state);
+        assert_eq!(
+            state.log.recent(50).count(),
+            lines,
+            "a second sight says nothing"
+        );
+        // Wakes, dozes off again: still noted, so silent.
+        state.world.remove_one::<Dozing>(goblin).unwrap();
+        state.world.insert_one(goblin, Dozing).unwrap();
+        note(&mut state);
+        assert_eq!(state.log.recent(50).count(), lines);
+    }
+
+    #[test]
+    fn a_sleeper_hidden_in_grass_is_not_noted() {
+        let mut state = state();
+        let goblin = sleeper(&mut state, 5, 1);
+        state.map.set(5, 1, Tile::Grass);
+        let lines = state.log.recent(50).count();
+        note(&mut state);
+        assert!(!state.world.satisfies::<&Noted>(goblin));
+        assert_eq!(state.log.recent(50).count(), lines);
     }
 }

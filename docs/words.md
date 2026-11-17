@@ -61,6 +61,12 @@ Checked and kept: the rest of the strings in `front/src` (menu, title, session, 
 
 Read 172 lines (every `log.push` and `Subject::sentence` in `game/src`), kept 169, changed 3. Lines only a spell school, a native, the Castle or crafting at camp can produce were read for the exclamation mark and the folk name only.
 
+## Play fixes
+
+| Where | Before | After |
+| --- | --- | --- |
+| A sleeper first in view (`game/src/sleep.rs`, `note`) | — | The goblin is asleep. |
+
 ## Intents: what a hostile will do next
 
 Shown in the side panel's "In sight" box (`Name intent`, six rows, then "and n more") and as "Next: {intent}." in the Look box. `{target}` is "you" or "the goblin". A technique takes the log's own verb (its `Verb` part), so "shoves" and "shoots" read as the log does.

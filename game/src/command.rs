@@ -440,6 +440,7 @@ pub(crate) fn apply_commands(state: &mut GameState) {
             Command::UpdateFov => {
                 fov::update(state);
                 crate::lore::sight(state);
+                crate::sleep::note(state);
             }
             Command::FindItems(finder) => find_items(state, finder),
         }

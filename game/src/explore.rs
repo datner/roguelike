@@ -4,7 +4,7 @@
 use hecs::Entity;
 use serde::{Deserialize, Serialize};
 
-use crate::entity::{BlocksMovement, Dead, Dozing, Found, Item, Position};
+use crate::entity::{BlocksMovement, Dead, Dozing, Found, Item, Noted, Position};
 use crate::grammar::Subject;
 use crate::input::{Dir, PlayerAction};
 use crate::map::{Grid, Tile};
@@ -66,9 +66,15 @@ pub(crate) fn explore_step_past(state: &mut GameState, ignored: &[Entity]) -> bo
     match next_step(state, before, ignored) {
         Ok(dir) => {
             let unfound = unfound_items(state);
+            let noted = state.world.query::<&Noted>().iter().count();
             // A step that got nowhere (something unseen in the way) already
             // logged why; stopping keeps it from repeating forever.
             let progressed = step(state, before, dir);
+            // A sleeper first seen on this step stops the run, once, so the
+            // player reads that it is asleep before it walks round.
+            if progressed && state.world.query::<&Noted>().iter().count() > noted {
+                return false;
+            }
             if !progressed || unfound_items(state) == unfound {
                 return progressed;
             }
@@ -527,6 +533,8 @@ mod tests {
     fn a_sleeper_in_view_is_no_threat_and_exploring_keeps_out_of_its_hearing() {
         let mut state = bare_state();
         let goblin = sleeper(&mut state, 10, 5, 3);
+        // Already noted, so the run is not stopped by first sight of it.
+        state.world.insert_one(goblin, Noted).unwrap();
         crate::testkit::see_everything(&mut state);
         assert_eq!(visible_hostile(&state), None);
         let mut steps = 0;
@@ -565,5 +573,22 @@ mod tests {
         });
         assert!(!explore_step(&mut state));
         assert_eq!(last_log(&state), "The goblin is in view.");
+    }
+
+    #[test]
+    fn a_run_stops_on_the_step_that_sees_a_sleeper_and_the_next_goes_on_round_it() {
+        let mut state = bare_state();
+        let goblin = sleeper(&mut state, 8, 3, 3);
+        assert!(!explore_step(&mut state), "first sight stops it");
+        assert_eq!(last_log(&state), "The goblin is asleep.");
+        assert!(state.world.satisfies::<&Noted>(goblin));
+        let mut steps = 0;
+        while explore_step(&mut state) {
+            let me = player_position(&state).unwrap();
+            assert!((me.x - 8).abs().max((me.y - 3).abs()) > 3, "{me:?}");
+            steps += 1;
+            assert!(steps < 2_000, "auto-explore did not stop");
+        }
+        assert!(steps > 5, "it went on");
     }
 }

@@ -1004,8 +1004,19 @@ mod tests {
         let here = |session: &Session| game::look_targets(session.state()).last().copied().unwrap();
         session.handle(Input::Game(InputEvent::Explore));
         let mut passed = false;
+        let mut stops = 0;
         for _ in 0..80 {
             if !session.auto_step() {
+                // Each sleeper first seen stops the run once; `x` goes on.
+                let asleep = lines(&session)
+                    .iter()
+                    .filter(|line| *line == "The goblin is asleep.")
+                    .count();
+                if asleep > stops {
+                    stops = asleep;
+                    session.handle(Input::Game(InputEvent::Explore));
+                    continue;
+                }
                 break;
             }
             let me = here(&session);
@@ -1018,6 +1029,7 @@ mod tests {
             passed |= group.iter().all(|&(x, _)| me.0 > x);
         }
         assert!(passed, "it walked past all of them");
+        assert!(stops >= 1, "a sleeper first seen stopped the run");
         assert!(
             lines(&session)
                 .iter()

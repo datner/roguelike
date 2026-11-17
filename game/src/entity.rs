@@ -55,7 +55,7 @@ macro_rules! with_components {
                 /// Made for one place, never found lying about.
                 Keepsake,
             ],
-            state_markers: [Dead, Found, Sprinting, Dozing],
+            state_markers: [Dead, Found, Sprinting, Dozing, Noted],
             resolved: [
                 /// The creature by blueprint name; spawned from `ResolvedBlueprint::summon`.
                 Summon(SummonDef),
@@ -819,6 +819,11 @@ pub struct Item;
 /// auto-explore stops heading for it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Found;
+
+/// Marker component: the player has been told this sleeper is asleep, once
+/// ever, so waking and dozing off again does not say it twice.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Noted;
 
 /// Blueprint-side length of a timed effect, in ticks. `ApplyEffect` swaps it
 /// for `Timed`, since only then is the start known.

@@ -3,7 +3,7 @@ permalink: roguelike/plans/play-fixes
 title: play-fixes
 type: note
 status: open
-open_slices: 4
+open_slices: 3
 ---
 
 # Plan: play-fixes — the rough edges the owner hit in play before the 0.0 gate
@@ -220,7 +220,7 @@ is marked done and committed.
 Done when: the tests pass, `scripts/check.sh --changed` is green, the slice is marked done and
 committed.
 
-### 5. Sleepers are noted — open (development)
+### 5. Sleepers are noted — done (development)
 
 - Add the saved marker `Noted` on the `with_components!` list in `entity.rs`; bump `SAVE_VERSION`.
 - Add `sleep::note(state)`: for each sleeper `seen_sleepers(state, false)` returns without `Noted`,
