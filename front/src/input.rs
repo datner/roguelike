@@ -47,6 +47,8 @@ pub enum AimInput {
     /// Put the cursor on this world tile: a pointer hovering the map.
     Set((i32, i32)),
     Confirm,
+    /// `f` again while aiming a launcher shot: the same as `Confirm`; any other shot ignores it.
+    Fire,
     Cancel,
 }
 

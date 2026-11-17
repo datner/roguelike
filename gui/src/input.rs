@@ -155,6 +155,7 @@ pub fn map_cursor(press: Press) -> Option<AimInput> {
         Press::Tab => Some(AimInput::Next),
         Press::BackTab => Some(AimInput::Previous),
         Press::Enter | Press::Char(' ') => Some(AimInput::Confirm),
+        Press::Char('f') => Some(AimInput::Fire),
         Press::Esc | Press::Char('q') => Some(AimInput::Cancel),
         _ => None,
     }
@@ -247,6 +248,7 @@ mod tests {
         assert_eq!(map_list(Press::Char('v')), Some(OverlayInput::Quiver));
         assert_eq!(map_cursor(Press::BackTab), Some(AimInput::Previous));
         assert_eq!(map_cursor(Press::Char(' ')), Some(AimInput::Confirm));
+        assert_eq!(map_cursor(Press::Char('f')), Some(AimInput::Fire));
         assert_eq!(map_cursor(Press::Char('u')), Some(AimInput::Move(Dir::NE)));
     }
 

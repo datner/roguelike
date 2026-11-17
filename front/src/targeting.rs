@@ -178,6 +178,10 @@ impl Aiming {
                 self.cursor = targets[next];
             }
             AimInput::Confirm => return Some(AimAction::Take(action(self.shot, self.cursor))),
+            AimInput::Fire if matches!(self.shot, Shot::Fire) => {
+                return Some(AimAction::Take(action(self.shot, self.cursor)));
+            }
+            AimInput::Fire => {}
             AimInput::Cancel => return Some(AimAction::Cancel),
         }
         None
@@ -295,6 +299,7 @@ impl Looking {
                 }
             }
             AimInput::Confirm => return Some(LookAction::Travel(self.cursor)),
+            AimInput::Fire => {}
             AimInput::Cancel => return Some(LookAction::Done),
         }
         None

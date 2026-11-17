@@ -303,7 +303,8 @@ In game:
   the line and lands there (or before a wall), ready to pick up again.
   The missile is animated flying; any key skips it.
 - `f`: fire the bow you wield, with the nocked arrow, else the next one
-  from your quiver; aiming works as for `t`. With neither, a loose arrow
+  from your quiver; aiming works as for `t`, and `f f` fires at the target
+  the cursor is on, as `f Enter` does. With neither, a loose arrow
   in your pack is nocked first (one turn), then `f` again aims. Arrows that
   miss land intact; ones that hit may break. Arrows you pick up fill your
   quiver first.

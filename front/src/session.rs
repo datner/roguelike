@@ -784,6 +784,34 @@ mod tests {
     }
 
     #[test]
+    fn f_again_fires_and_does_not_throw() {
+        let mut session = session();
+        session.handle(Input::Game(InputEvent::Fire));
+        session.handle(Input::Cursor(AimInput::Move(Dir::E)));
+        let before = session.state().now;
+        session.handle(Input::Cursor(AimInput::Fire));
+        assert!(session.state().now > before);
+        assert!(matches!(session.mode(), Mode::Play));
+        assert!(
+            session
+                .take_fx()
+                .iter()
+                .any(|fx| matches!(fx, Fx::Flight(_))),
+            "the arrow flew"
+        );
+
+        // Any other shot's cursor (here a technique's) ignores `f`.
+        let mut other = Session::new(crate::tests::state(), "hero");
+        other.handle(Input::Game(InputEvent::Techniques));
+        other.handle(Input::List(OverlayInput::Select));
+        assert!(matches!(other.mode(), Mode::Aim(_)));
+        let before = other.state().now;
+        other.handle(Input::Cursor(AimInput::Fire));
+        assert_eq!(other.state().now, before);
+        assert!(matches!(other.mode(), Mode::Aim(_)));
+    }
+
+    #[test]
     fn the_spell_list_opens_and_lists_what_can_be_cast() {
         let mut session = Session::new(crate::tests::state_as("HedgeMage"), "hero");
         session.handle(Input::Game(InputEvent::Cast));

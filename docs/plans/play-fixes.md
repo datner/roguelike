@@ -3,7 +3,7 @@ permalink: roguelike/plans/play-fixes
 title: play-fixes
 type: note
 status: open
-open_slices: 6
+open_slices: 5
 ---
 
 # Plan: play-fixes — the rough edges the owner hit in play before the 0.0 gate
@@ -192,7 +192,7 @@ committed.
 Done when: no data file names the group "bow dance", the bench report is committed,
 `scripts/check.sh --changed` is green, the slice is marked done and committed.
 
-### 3. `f f` fires — open (development)
+### 3. `f f` fires — done (development)
 
 - Add `AimInput::Fire` in `front/src/input.rs`.
 - In `targeting.rs`, `Aiming::handle`: `Fire` with `Shot::Fire` does what `Confirm` does; with any
