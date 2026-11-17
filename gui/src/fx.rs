@@ -73,6 +73,27 @@ const SHAKE: f32 = 0.3;
 /// A world tile.
 type Tile = (i32, i32);
 
+/// One of a turn's effects and when it plays (`Effects::add`); `times` is
+/// `None` for what is not played: a move or blow or death with motion off,
+/// and what is heard.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Timed {
+    pub fx: Fx,
+    pub times: Option<Times>,
+}
+
+/// When an effect plays, on the frame clock from the `now` its turn was added
+/// at, held frames counted. A time at a held frame is its end: the held frame
+/// is silence.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Times {
+    pub start: Duration,
+    /// A blow's contact; anything else's start.
+    pub contact: Duration,
+    /// When it is over: a flight's landing.
+    pub end: Duration,
+}
+
 const HURT: Rgb = Rgb(230, 70, 70);
 const DAMAGE: Rgb = Rgb(240, 200, 90);
 /// The palette's blood (docs/look.md): dull, never a bright red.
@@ -147,6 +168,8 @@ pub fn duration(fx: &Fx) -> Duration {
             how: Moved::Step, ..
         } => SLIDE,
         Fx::Move { .. } => THROWN,
+        // Heard, never shown.
+        Fx::Heard { .. } => Duration::ZERO,
         // The lean, and the recoil from contact; the held frame is the motion
         // clock's, not the blow's.
         &Fx::Strike { weight, .. } => LEAN.max(CONTACT + recoil(weight).0),
@@ -297,17 +320,57 @@ impl Effects {
     /// together. Flights play one after another, as they flew; what came after
     /// a flight (its hit) starts when it lands. `pace` (an auto run's step
     /// delay) shortens each move to fit between the run's steps.
-    pub fn add(&mut self, fx: Vec<Fx>, now: Instant, pace: Option<Duration>) {
+    ///
+    /// Returns the turn's effects in stream order, each with when it plays
+    /// on the frame clock from `now` (`Timed`), for the sound to start with
+    /// its motion (docs/plans/sound.md, Cues are timed by the motion plan).
+    pub fn add(&mut self, fx: Vec<Fx>, now: Instant, pace: Option<Duration>) -> Vec<Timed> {
+        let frame = now;
         let now = self.clock(now);
         let mut turn = self.plan(&fx, now, pace, false);
         if span(&turn, now) > TURN {
             turn = self.plan(&fx, now, pace, true);
         }
         let (playing, holds) = turn;
-        self.playing.extend(playing);
         for new in holds {
             hold(&mut self.holds, new.at, new.length);
         }
+        // `plan` keeps the stream's order and skips what it does not play,
+        // and equal effects are skipped alike, so each planned one is the
+        // next equal effect.
+        let mut planned = playing.iter().peekable();
+        let timed = fx
+            .into_iter()
+            .map(|fx| {
+                let times = planned.next_if(|playing| playing.fx == fx).map(|playing| {
+                    let contact = match playing.fx {
+                        Fx::Strike { .. } => CONTACT,
+                        _ => Duration::ZERO,
+                    };
+                    Times {
+                        start: self.on_frame(playing.start, frame),
+                        contact: self.on_frame(playing.start + contact, frame),
+                        end: self.on_frame(playing.start + playing.length, frame),
+                    }
+                });
+                Timed { fx, times }
+            })
+            .collect();
+        self.playing.extend(playing);
+        timed
+    }
+
+    /// How long after `frame` on the frame clock the motion clock reaches
+    /// `at`: every held frame up to it passed, one standing at `at` too, so
+    /// nothing timed by the motion clock starts inside a held frame.
+    fn on_frame(&self, at: Instant, frame: Instant) -> Duration {
+        let held: Duration = self
+            .holds
+            .iter()
+            .filter(|hold| hold.at <= at)
+            .map(|hold| hold.length)
+            .sum();
+        (at + held).saturating_duration_since(frame)
     }
 
     /// A turn's effects on the motion clock from `now`, in the order the
@@ -368,6 +431,8 @@ impl Effects {
                     contact = Some((at, ready + CONTACT, weight));
                     (ready, duration(fx))
                 }
+                // Heard, never shown.
+                Fx::Heard { .. } => continue,
                 Fx::Flight(_) => {
                     let start = flights;
                     flights += duration(fx);
@@ -870,7 +935,7 @@ impl Effects {
                     // A row above the damage, which a graze also deals.
                     rise(painter, rect_of(at), 1.5, word(kind), FG, t);
                 }
-                Fx::Death { .. } | Fx::Move { .. } | Fx::Strike { .. } => {}
+                Fx::Death { .. } | Fx::Move { .. } | Fx::Strike { .. } | Fx::Heard { .. } => {}
             }
         }
     }

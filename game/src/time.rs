@@ -264,9 +264,11 @@ pub(crate) fn submit(state: &mut GameState, command: Command) -> bool {
     if state.game_over || reject_input(state, &command) {
         return false;
     }
+    let turn = state.fx.len();
     state.run(command);
     state.run(Command::UpdateFov);
     advance(state);
+    crate::fx::tell_heard(state, turn..);
     true
 }
 

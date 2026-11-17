@@ -95,7 +95,7 @@ pub use entity::{
     Shape, SpawnSeq, Speed, Stat, Stats, Throwable, Timed, Weapon,
 };
 pub use explore::{ExploreItems, cycle_explore_items, explore_step, travel_step};
-pub use fx::{Fx, Moved, Outcome, Weight, take_fx};
+pub use fx::{EARSHOT, Fx, Moved, Noise, Outcome, Weight, take_fx};
 pub use grammar::{Subject, capitalize};
 pub use legacy::{LifeView, Record, summary};
 pub use light::{Creature, Flicker, Layers, Lit, fade, render_layers, strength_bp, tint};

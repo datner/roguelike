@@ -3,7 +3,7 @@ permalink: roguelike/plans/sound
 title: sound
 type: note
 status: open
-open_slices: 6
+open_slices: 5
 ---
 
 # Plan: sound — the floor has air, and every kind of event is heard once
@@ -108,7 +108,7 @@ mixing.
 
 ## Slices
 
-### 1. The soundings of a turn — open (design)
+### 1. The soundings of a turn — done (design)
 
 - Add `Fx::Heard { from, kind }` and the once-a-turn heard line (Decisions, What is out of
   sight); test the bearing, the 12 tiles, once a turn, and that a blow in view pushes none.

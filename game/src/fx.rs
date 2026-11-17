@@ -52,6 +52,26 @@ pub enum Fx {
         glyph: Cell,
         from: Option<(i32, i32)>,
     },
+    /// A blow or a death the player cannot see, within `EARSHOT` of them:
+    /// `from` is its tile. Told in the log (`tell_heard`) and heard, never
+    /// shown on the map; the only effect pushed for what is out of sight.
+    Heard {
+        from: (i32, i32),
+        kind: Noise,
+    },
+}
+
+/// How far from the player, in tiles as a step counts them, a blow or a death
+/// out of sight is heard. Not content: no rule reads it (a creature's hearing
+/// is `Sleeps.hears`).
+pub const EARSHOT: i32 = 12;
+
+/// What was heard.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Noise {
+    /// A blow, landed or not.
+    Blow,
+    Death,
 }
 
 /// How a creature came to change tile.
@@ -168,6 +188,73 @@ pub(crate) fn strike(state: &mut GameState, attacker: Entity, target: Entity, we
             at,
             weight,
         });
+    } else {
+        heard(state, at, Noise::Blow);
+    }
+}
+
+/// Records `kind` at `from`, out of the player's sight, if it is within
+/// `EARSHOT` of them.
+fn heard(state: &mut GameState, from: (i32, i32), kind: Noise) {
+    let Some(player) = crate::ranged::position(state, state.player) else {
+        return;
+    };
+    if crate::ranged::distance(player, from) <= EARSHOT {
+        state.fx.push(Fx::Heard { from, kind });
+    }
+}
+
+/// Logs one line for what was heard among `turn`'s effects (a death before a
+/// blow, else the first), with its bearing from the player: at most one a
+/// turn, so a fight out of sight is one line, not one per blow. Why the line:
+/// sound is never the only carrier of a fact.
+pub(crate) fn tell_heard(state: &mut GameState, turn: std::ops::RangeFrom<usize>) {
+    let heard: Vec<_> = state
+        .fx
+        .get(turn)
+        .into_iter()
+        .flatten()
+        .filter_map(|fx| match *fx {
+            Fx::Heard { from, kind } => Some((from, kind)),
+            _ => None,
+        })
+        .collect();
+    let Some(&(from, kind)) = heard
+        .iter()
+        .find(|&&(_, kind)| kind == Noise::Death)
+        .or(heard.first())
+    else {
+        return;
+    };
+    let Some(player) = crate::ranged::position(state, state.player) else {
+        return;
+    };
+    let what = match kind {
+        Noise::Blow => "fighting",
+        Noise::Death => "something fall",
+    };
+    let line = crate::grammar::Subject::you()
+        .sentence("hear", &format!("{what} {}", bearing(player, from)));
+    state.log.push(line);
+}
+
+/// Where `to` lies from `from`, in eight ways: "to the east", "to the
+/// northwest"; within a tile's eighth of the axis it is the axis.
+fn bearing(from: (i32, i32), to: (i32, i32)) -> &'static str {
+    let (dx, dy) = (to.0 - from.0, to.1 - from.1);
+    // tan 22.5° ≈ 5/12: closer than that to an axis, the axis.
+    let east_west = dy.abs() * 12 < dx.abs() * 5;
+    let north_south = dx.abs() * 12 < dy.abs() * 5;
+    match (dx.signum(), dy.signum()) {
+        (0, 0) => "close by",
+        (1, _) if east_west => "to the east",
+        (-1, _) if east_west => "to the west",
+        (_, -1) if north_south => "to the north",
+        (_, 1) if north_south => "to the south",
+        (1, -1) => "to the northeast",
+        (-1, -1) => "to the northwest",
+        (1, _) => "to the southeast",
+        _ => "to the southwest",
     }
 }
 
@@ -179,6 +266,11 @@ pub fn player(state: &GameState) -> Option<SpawnSeq> {
         .get::<&SpawnSeq>(state.player)
         .ok()
         .map(|who| *who)
+}
+
+/// The player's tile: where a frontend hears what the effects say from.
+pub fn player_at(state: &GameState) -> Option<(i32, i32)> {
+    crate::ranged::position(state, state.player)
 }
 
 /// Records `entity`'s death where it stood, with what it looked like and the
@@ -194,6 +286,7 @@ pub(crate) fn died(state: &mut GameState, entity: Entity) {
         return;
     };
     if !seen(state, at) {
+        heard(state, at, Noise::Death);
         return;
     }
     let from = state.fx.iter().rev().find_map(|fx| match fx {
@@ -216,7 +309,7 @@ mod tests {
     use crate::command::Command;
     use crate::input::Dir;
     use crate::state::tests::bare_state;
-    use crate::testkit::thing;
+    use crate::testkit::{last_log, thing};
 
     #[test]
     fn effects_are_taken_once_and_only_where_the_player_sees() {
@@ -309,11 +402,118 @@ mod tests {
             for _ in 0..4 {
                 state.run(Command::TryMove(player, Dir::E));
             }
-            (state.rngs.clone(), take_fx(&mut state).len())
+            let shown = take_fx(&mut state)
+                .into_iter()
+                .filter(|fx| !matches!(fx, Fx::Heard { .. }))
+                .count();
+            (state.rngs.clone(), shown)
         };
         let (watched, shown) = fight(true);
         let (unwatched, hidden) = fight(false);
         assert_eq!(watched, unwatched);
         assert!(shown > 0 && hidden == 0);
+    }
+
+    /// Two creatures `at` and a tile east of it, with nothing in view.
+    fn unseen_pair(state: &mut GameState, at: (i32, i32)) -> (Entity, Entity) {
+        state.visible = crate::map::Grid::new(state.map.width, state.map.height, false);
+        let look = crate::cell::Rgb(200, 200, 200);
+        let one = thing("one").at(at.0, at.1).look('a', look).make(state);
+        let other = thing("other")
+            .at(at.0 + 1, at.1)
+            .look('b', look)
+            .make(state);
+        (one, other)
+    }
+
+    #[test]
+    fn a_blow_or_a_death_out_of_sight_is_heard_within_earshot_only() {
+        let mut state = bare_state();
+        let player = player_at(&state).unwrap();
+        let near = (player.0 + EARSHOT - 1, player.1);
+        let (one, other) = unseen_pair(&mut state, near);
+        strike(&mut state, one, other, Weight::Solid);
+        died(&mut state, other);
+        let other_at = (near.0 + 1, near.1);
+        assert_eq!(
+            take_fx(&mut state),
+            [
+                Fx::Heard {
+                    from: other_at,
+                    kind: Noise::Blow
+                },
+                Fx::Heard {
+                    from: other_at,
+                    kind: Noise::Death
+                },
+            ]
+        );
+        // One tile further: past earshot, nothing.
+        let mut state = bare_state();
+        let (one, other) = unseen_pair(&mut state, (player.0 + EARSHOT, player.1));
+        strike(&mut state, one, other, Weight::Solid);
+        died(&mut state, other);
+        assert!(take_fx(&mut state).is_empty());
+    }
+
+    #[test]
+    fn a_blow_in_view_is_shown_and_not_heard() {
+        let mut state = bare_state();
+        let (one, other) = unseen_pair(&mut state, (3, 1));
+        state.visible.set(4, 1, true);
+        strike(&mut state, one, other, Weight::Light);
+        let fx = take_fx(&mut state);
+        assert!(matches!(fx[..], [Fx::Strike { .. }]), "{fx:?}");
+    }
+
+    #[test]
+    fn the_heard_line_gives_the_bearing_from_the_player() {
+        let from = (10, 10);
+        for (to, said) in [
+            ((15, 10), "to the east"),
+            ((15, 8), "to the east"),
+            ((15, 7), "to the northeast"),
+            ((10, 2), "to the north"),
+            ((5, 15), "to the southwest"),
+            ((9, 16), "to the south"),
+            ((4, 10), "to the west"),
+            ((7, 7), "to the northwest"),
+            ((12, 13), "to the southeast"),
+        ] {
+            assert_eq!(bearing(from, to), said, "{to:?}");
+        }
+    }
+
+    #[test]
+    fn a_turn_says_what_it_heard_once_and_a_death_before_a_blow() {
+        let mut state = bare_state();
+        let player = player_at(&state).unwrap();
+        let east = (player.0 + 5, player.1);
+        state.fx.push(Fx::Outcome {
+            at: east,
+            kind: Outcome::Miss,
+        });
+        let turn = state.fx.len();
+        for _ in 0..3 {
+            state.fx.push(Fx::Heard {
+                from: east,
+                kind: Noise::Blow,
+            });
+        }
+        let lines = |state: &GameState| state.log.recent(usize::MAX).count();
+        let before = lines(&state);
+        tell_heard(&mut state, turn..);
+        assert_eq!(lines(&state), before + 1, "one line for three blows");
+        assert_eq!(last_log(&state), "You hear fighting to the east.");
+        state.fx.push(Fx::Heard {
+            from: (player.0, player.1 + 5),
+            kind: Noise::Death,
+        });
+        tell_heard(&mut state, turn..);
+        assert_eq!(last_log(&state), "You hear something fall to the south.");
+        // A turn that heard nothing says nothing.
+        let quiet = state.fx.len();
+        tell_heard(&mut state, quiet..);
+        assert_eq!(lines(&state), before + 2);
     }
 }
