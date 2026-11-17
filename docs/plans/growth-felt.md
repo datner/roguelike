@@ -102,7 +102,7 @@ The third finding (the Caves' arrival line) is the `telling` plan's slice 5b, no
 
 ## Slices
 
-### 1. The rise in the game — open (development)
+### 1. The rise in the game — done (development)
 
 - Add `Fx::Grew { at, skill, level }` (`skill` the name as the log prints it, lower case)
   and push it from `skill::gain` for each risen skill when `learner` is the player, through

@@ -502,9 +502,17 @@ pub(crate) fn gain(state: &mut GameState, learner: Entity, gains: &[(SkillId, u3
             continue;
         };
         let name = def.name.to_lowercase();
-        state.log.push(capitalize(&format!(
-            "{whose} {name} skill rises to {level}."
-        )));
+        state.log.push_kind(
+            capitalize(&format!("{whose} {name} skill rises to {level}.")),
+            crate::state::LineKind::Growth,
+        );
+        if learner == state.player {
+            crate::fx::at(state, learner, |at| crate::fx::Fx::Grew {
+                at,
+                skill: name,
+                level,
+            });
+        }
     }
 }
 
@@ -849,6 +857,68 @@ pub(crate) mod tests {
                 .log
                 .recent(5)
                 .any(|line| line == "Your unarmed skill rises to 1."),
+        );
+    }
+
+    #[test]
+    fn a_players_rise_pushes_one_grew_a_creatures_none() {
+        let mut state = bare_state();
+        let player = state.player;
+        let at = {
+            let p = state.world.get::<&crate::entity::Position>(player).unwrap();
+            (p.x, p.y)
+        };
+        state.visible.set(at.0, at.1, true);
+        state.fx.clear();
+        let (unarmed, blunt) = (id(&state, "Unarmed"), id(&state, "Blunt"));
+        gain(
+            &mut state,
+            player,
+            &[(unarmed, xp_for(2)), (blunt, xp_for(1))],
+        );
+        let grew: Vec<_> = state
+            .fx
+            .iter()
+            .filter_map(|fx| match fx {
+                crate::fx::Fx::Grew { at, skill, level } => Some((*at, skill.clone(), *level)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            grew,
+            vec![(at, "unarmed".to_string(), 2), (at, "blunt".to_string(), 1)]
+        );
+        let (_, _, kind) = state.log.recent_with_kind(1).next().unwrap();
+        assert_eq!(kind, crate::state::LineKind::Growth);
+
+        state.fx.clear();
+        let goblin = goblin(&mut state, 2);
+        gain(&mut state, goblin, &[(unarmed, xp_for(2))]);
+        assert!(state.fx.is_empty());
+    }
+
+    #[test]
+    fn a_blows_line_is_an_event_and_a_loaded_log_is_all_events() {
+        let mut log = crate::state::MessageLog::default();
+        log.push("You hit.");
+        log.push_kind(
+            "Your dodge skill rises to 2.",
+            crate::state::LineKind::Growth,
+        );
+        let kinds: Vec<_> = log.recent_with_kind(2).map(|l| l.2).collect();
+        assert_eq!(
+            kinds,
+            [
+                crate::state::LineKind::Growth,
+                crate::state::LineKind::Event
+            ]
+        );
+        let saved = ron::to_string(&log).unwrap();
+        let loaded: crate::state::MessageLog = ron::from_str(&saved).unwrap();
+        assert!(
+            loaded
+                .recent_with_kind(5)
+                .all(|l| l.2 == crate::state::LineKind::Event)
         );
     }
 

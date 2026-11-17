@@ -197,10 +197,13 @@ pub(crate) fn invent(state: &mut GameState, learner: Entity) {
             continue;
         }
         let whom = Subject::of(&state.world, learner);
-        state.log.push(capitalize(&format!(
-            "{style} teaches {} something new: the {noun}.",
-            whom.noun()
-        )));
+        state.log.push_kind(
+            capitalize(&format!(
+                "{style} teaches {} something new: the {noun}.",
+                whom.noun()
+            )),
+            crate::state::LineKind::Growth,
+        );
     }
 }
 

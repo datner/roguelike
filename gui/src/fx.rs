@@ -170,6 +170,7 @@ pub fn duration(fx: &Fx) -> Duration {
         Fx::Move { .. } => THROWN,
         // Heard, never shown.
         Fx::Heard { .. } => Duration::ZERO,
+        Fx::Grew { .. } => Duration::ZERO,
         // The lean, and the recoil from contact; the held frame is the motion
         // clock's, not the blow's.
         &Fx::Strike { weight, .. } => LEAN.max(CONTACT + recoil(weight).0),
@@ -434,7 +435,7 @@ impl Effects {
                     (ready, duration(fx))
                 }
                 // Heard, never shown.
-                Fx::Heard { .. } => continue,
+                Fx::Heard { .. } | Fx::Grew { .. } => continue,
                 Fx::Flight(_) => {
                     let start = flights;
                     flights += duration(fx);
@@ -937,7 +938,11 @@ impl Effects {
                     // A row above the damage, which a graze also deals.
                     rise(painter, rect_of(at), 1.5, word(kind), FG, t);
                 }
-                Fx::Death { .. } | Fx::Move { .. } | Fx::Strike { .. } | Fx::Heard { .. } => {}
+                Fx::Death { .. }
+                | Fx::Move { .. }
+                | Fx::Strike { .. }
+                | Fx::Heard { .. }
+                | Fx::Grew { .. } => {}
             }
         }
     }

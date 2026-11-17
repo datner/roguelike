@@ -45,6 +45,20 @@ pub struct MessageLog {
     /// never saved, so a loaded log has none.
     #[serde(skip)]
     whys: VecDeque<Option<String>>,
+    /// What each of the newest messages is (`LineKind`), aligned like `whys`
+    /// and never saved: a loaded log reads as `Event`s.
+    #[serde(skip)]
+    kinds: VecDeque<LineKind>,
+}
+
+/// What a log line is, for a frontend to draw: most are `Event`s, plain; a
+/// `Growth` line (a skill's rise, an inspiration, a style's lesson) is drawn
+/// bright, so the player finds it (docs/plans/growth-felt.md).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum LineKind {
+    #[default]
+    Event,
+    Growth,
 }
 
 /// Logs are the same when their messages are: the whys are for now.
@@ -64,12 +78,25 @@ impl MessageLog {
         self.push_why(message, Some(why.into()));
     }
 
+    /// `push`, of a given kind.
+    pub fn push_kind(&mut self, message: impl Into<String>, kind: LineKind) {
+        self.push_line(message, None, kind);
+    }
+
     fn push_why(&mut self, message: impl Into<String>, why: Option<String>) {
+        self.push_line(message, why, LineKind::Event);
+    }
+
+    fn push_line(&mut self, message: impl Into<String>, why: Option<String>, kind: LineKind) {
         self.messages.push_back(message.into());
         self.whys.push_back(why);
+        self.kinds.push_back(kind);
         if self.messages.len() > 200 {
             if self.whys.len() >= self.messages.len() {
                 self.whys.pop_front();
+            }
+            if self.kinds.len() >= self.messages.len() {
+                self.kinds.pop_front();
             }
             self.messages.pop_front();
         }
@@ -89,6 +116,23 @@ impl MessageLog {
             .map(Option::as_deref)
             .chain(std::iter::repeat(None));
         self.messages.iter().rev().zip(whys).take(n)
+    }
+
+    /// Most recent message first, each with its why and its kind.
+    pub fn recent_with_kind(
+        &self,
+        n: usize,
+    ) -> impl Iterator<Item = (&String, Option<&str>, LineKind)> {
+        let kinds = self
+            .kinds
+            .iter()
+            .rev()
+            .copied()
+            .chain(std::iter::repeat(LineKind::Event));
+        self.recent_with_why(usize::MAX)
+            .zip(kinds)
+            .map(|((line, why), kind)| (line, why, kind))
+            .take(n)
     }
 }
 

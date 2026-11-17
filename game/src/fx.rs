@@ -59,6 +59,14 @@ pub enum Fx {
         from: (i32, i32),
         kind: Noise,
     },
+    /// The player's `skill` (as the log names it, lower case) rose to `level`,
+    /// at their tile: a frontend lets the word rise over them. Pushed after
+    /// the log line, from `skill::gain`, so use, lessons and practice all show.
+    Grew {
+        at: (i32, i32),
+        skill: String,
+        level: u32,
+    },
 }
 
 /// How far from the player, in tiles as a step counts them, a blow or a death

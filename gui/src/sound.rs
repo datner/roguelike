@@ -217,6 +217,7 @@ pub fn soundings(turn: &[Timed], ear: &Ear, ground: &Grid<Terrain>, still: bool)
             Fx::Heard { from, .. } => sound(Cue::Heard, from, start, Track::Heard),
             // The blow's cue says it.
             Fx::Damage { .. } => {}
+            Fx::Grew { .. } => {}
         }
     }
     all.sort_by_key(|sounding| sounding.start);

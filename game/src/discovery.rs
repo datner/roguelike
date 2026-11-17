@@ -13,7 +13,7 @@ use crate::grammar::Subject;
 use crate::holding;
 use crate::skill::{self, SkillId};
 use crate::spawn::Spawn;
-use crate::state::GameState;
+use crate::state::{GameState, LineKind};
 
 /// What a discovery needs, as written in RON.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -182,7 +182,9 @@ pub(crate) fn inspire(state: &mut GameState, learner: Entity) {
             Granted::Recipe(recipe) => {
                 crate::craft::learn(state, learner, &recipe);
                 let message = Subject::of(&state.world, learner).sentence("discover", &name);
-                state.log.push(format!("Inspiration. {message}"));
+                state
+                    .log
+                    .push_kind(format!("Inspiration. {message}"), LineKind::Growth);
                 discovered.push(name);
                 continue;
             }
@@ -203,7 +205,9 @@ pub(crate) fn inspire(state: &mut GameState, learner: Entity) {
             continue;
         }
         let message = Subject::of(&state.world, learner).sentence("discover", &name);
-        state.log.push(format!("Inspiration. {message}"));
+        state
+            .log
+            .push_kind(format!("Inspiration. {message}"), LineKind::Growth);
         discovered.push(name);
     }
     discovered.sort();
