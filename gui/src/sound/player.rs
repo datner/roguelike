@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 
 use game::GameState;
 
+use super::air::{DEATH_FADE, Drip, FOCUS_FADE, LEVEL as DRIP_LEVEL, next_drip};
 use super::{AT_ONCE, Cue, Ear, Sounding, Track, soundings};
 use crate::fx::Timed;
 use crate::sound::recipe::Bank;
@@ -26,7 +27,7 @@ pub struct Play {
     pub pitch: f32,
 }
 
-/// Where sound goes out. Slice 4 plays the air through the same seam.
+/// Where sound goes out. The air goes through the same seam.
 pub trait Device {
     /// Starts `play`; an id to `stop` it by, if the device can.
     fn play(&mut self, play: Play) -> Option<u64>;
@@ -34,6 +35,11 @@ pub trait Device {
     fn stop(&mut self, id: u64);
     /// Silences or restores everything sounding.
     fn mute(&mut self, muted: bool);
+    /// Loops the room tone of the air `name` on the air track, ending the one
+    /// looping; `None` ends it and loops none.
+    fn air(&mut self, name: Option<&str>);
+    /// Moves a track's level to `to` (1 is its own level, 0 silence) over `over`.
+    fn fade(&mut self, track: Track, to: f32, over: Duration);
 }
 
 /// What sounds when there is no device (a headless machine, every test and
@@ -46,6 +52,8 @@ impl Device for Silent {
     }
     fn stop(&mut self, _: u64) {}
     fn mute(&mut self, _: bool) {}
+    fn air(&mut self, _: Option<&str>) {}
+    fn fade(&mut self, _: Track, _: f32, _: Duration) {}
 }
 
 struct Queued {
@@ -69,6 +77,12 @@ pub struct Player {
     queue: Vec<Queued>,
     live: Vec<Live>,
     muted: bool,
+    /// The air looping, and when it started: its drips are timed from there.
+    air: Option<String>,
+    air_since: Instant,
+    drip: Option<Drip>,
+    /// The air track has been asked to fall silent.
+    faded: bool,
 }
 
 impl Player {
@@ -80,6 +94,10 @@ impl Player {
             queue: Vec::new(),
             live: Vec::new(),
             muted: false,
+            air: None,
+            air_since: Instant::now(),
+            drip: None,
+            faded: false,
         }
     }
 
@@ -143,6 +161,47 @@ impl Player {
         for queued in &mut self.queue {
             queued.at = None;
         }
+    }
+
+    /// Keeps the air: loops the one `name` says (`game::air`; `None` for a
+    /// phase without any or no game), switching only when the name changes,
+    /// fades its track out while the visitor `dying` (1.5 s) or the window is
+    /// not `focused` (0.3 s) and back in, and lets fall the drips due by
+    /// `now`. Drips are not played while faded out or muted: the air is not
+    /// motion, so they fall with `still` too.
+    pub fn air(&mut self, name: Option<&str>, dying: bool, focused: bool, now: Instant) {
+        let Some(device) = &mut self.device else {
+            return;
+        };
+        if self.air.as_deref() != name {
+            device.air(name);
+            self.air = name.map(str::to_owned);
+            self.air_since = now;
+            self.drip = name.map(|_| next_drip(Duration::ZERO));
+        }
+        let silent = dying || !focused;
+        if silent != self.faded {
+            let over = if dying { DEATH_FADE } else { FOCUS_FADE };
+            device.fade(Track::Air, if silent { 0.0 } else { 1.0 }, over);
+            self.faded = silent;
+        }
+        let Some(drip) = self.drip else {
+            return;
+        };
+        let since = now.saturating_duration_since(self.air_since);
+        if since < drip.at {
+            return;
+        }
+        if !silent && !self.muted {
+            device.play(Play {
+                cue: Cue::Drip,
+                track: Track::Air,
+                level: DRIP_LEVEL,
+                pan: drip.pan,
+                pitch: 1.0,
+            });
+        }
+        self.drip = Some(next_drip(since));
     }
 
     /// Starts what has fallen due by `now`, in order of its time.
@@ -225,6 +284,8 @@ pub(crate) mod tests {
         Play(Play),
         Stop(u64),
         Mute(bool),
+        Air(Option<String>),
+        Fade(Track, f32, Duration),
     }
 
     /// A device that notes what it was asked.
@@ -242,6 +303,12 @@ pub(crate) mod tests {
         }
         fn mute(&mut self, muted: bool) {
             self.0.borrow_mut().push(Note::Mute(muted));
+        }
+        fn air(&mut self, name: Option<&str>) {
+            self.0.borrow_mut().push(Note::Air(name.map(str::to_owned)));
+        }
+        fn fade(&mut self, track: Track, to: f32, over: Duration) {
+            self.0.borrow_mut().push(Note::Fade(track, to, over));
         }
     }
 
@@ -373,5 +440,127 @@ pub(crate) mod tests {
         player.update(now);
         assert!(!player.is_open());
         assert!(player.queue.is_empty());
+    }
+
+    fn drips_heard(device: &Recording) -> usize {
+        device
+            .played()
+            .iter()
+            .filter(|play| play.cue == Cue::Drip && play.track == Track::Air)
+            .count()
+    }
+
+    /// Frames of 100 ms from `from` to `to` seconds after `start`.
+    fn run(player: &mut Player, start: Instant, from: u64, to: u64, dying: bool, focused: bool) {
+        for tenth in from * 10..to * 10 {
+            let now = start + Duration::from_millis(tenth * 100);
+            player.air(Some("still"), dying, focused, now);
+        }
+    }
+
+    #[test]
+    fn the_air_loops_once_and_switches_only_when_its_name_changes() {
+        let device = Recording::default();
+        let mut player = player(&device);
+        let now = Instant::now();
+        player.air(Some("still"), false, true, now);
+        player.air(Some("still"), false, true, now + Duration::from_secs(1));
+        player.air(None, false, true, now + Duration::from_secs(2));
+        player.air(None, false, true, now + Duration::from_secs(3));
+        let notes = device.0.borrow().clone();
+        assert_eq!(
+            notes,
+            [Note::Air(Some("still".into())), Note::Air(None)],
+            "nothing is asked of the device but the start and the stop"
+        );
+    }
+
+    #[test]
+    fn a_phase_without_air_plays_none() {
+        let device = Recording::default();
+        let mut player = player(&device);
+        let now = Instant::now();
+        for second in 0..600 {
+            player.air(None, false, true, now + Duration::from_secs(second));
+        }
+        assert!(device.0.borrow().is_empty());
+    }
+
+    #[test]
+    fn drips_fall_where_the_pure_function_puts_them() {
+        let device = Recording::default();
+        let mut player = player(&device);
+        let now = Instant::now();
+        run(&mut player, now, 0, 300, false, true);
+        let falls: Vec<_> = device.played().iter().map(|play| play.pan).collect();
+        let mut at = Duration::ZERO;
+        let mut want = Vec::new();
+        loop {
+            let drip = next_drip(at);
+            if drip.at >= Duration::from_secs(300) {
+                break;
+            }
+            want.push(drip.pan);
+            at = drip.at;
+        }
+        assert!(want.len() >= 12);
+        assert_eq!(falls, want);
+        assert!(
+            device
+                .played()
+                .iter()
+                .all(|play| play.cue == Cue::Drip && play.level == DRIP_LEVEL)
+        );
+    }
+
+    #[test]
+    fn the_air_fades_out_with_the_death_and_the_focus_and_back_in() {
+        let device = Recording::default();
+        let mut player = player(&device);
+        let now = Instant::now();
+        player.air(Some("still"), false, true, now);
+        player.air(Some("still"), true, true, now + Duration::from_secs(1));
+        player.air(Some("still"), true, true, now + Duration::from_secs(2));
+        let fades = |device: &Recording| -> Vec<Note> {
+            device
+                .0
+                .borrow()
+                .iter()
+                .filter(|note| matches!(note, Note::Fade(..)))
+                .cloned()
+                .collect()
+        };
+        assert_eq!(
+            fades(&device),
+            [Note::Fade(Track::Air, 0.0, Duration::from_millis(1500))]
+        );
+        let other = Recording::default();
+        let mut player = self::player(&other);
+        player.air(Some("still"), false, false, now);
+        player.air(Some("still"), false, true, now + Duration::from_secs(1));
+        assert_eq!(
+            fades(&other),
+            [
+                Note::Fade(Track::Air, 0.0, Duration::from_millis(300)),
+                Note::Fade(Track::Air, 1.0, Duration::from_millis(300)),
+            ]
+        );
+    }
+
+    #[test]
+    fn no_drip_falls_while_the_air_is_faded_out_or_muted_and_they_return() {
+        let device = Recording::default();
+        let mut player = player(&device);
+        let now = Instant::now();
+        run(&mut player, now, 0, 100, true, true);
+        assert_eq!(drips_heard(&device), 0, "dying");
+        run(&mut player, now, 100, 200, false, false);
+        assert_eq!(drips_heard(&device), 0, "window not focused");
+        player.set_muted(true);
+        run(&mut player, now, 200, 300, false, true);
+        assert_eq!(drips_heard(&device), 0, "muted");
+        player.set_muted(false);
+        run(&mut player, now, 300, 400, false, true);
+        assert!(drips_heard(&device) >= 3, "back in, they fall again");
     }
 }

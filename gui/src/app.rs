@@ -44,6 +44,9 @@ pub struct App {
     /// The sound (F4 mutes): silent until `set_sound`, so tests and shots
     /// never open a device.
     pub(crate) sound: Player,
+    /// Whether the window has focus (egui's input); tests send no focus
+    /// events and are focused. The air fades out while it is not.
+    focused: bool,
     /// Sprites instead of glyphs (F2), and their atlas once loaded.
     sprites: bool,
     atlas: Option<Atlas>,
@@ -84,6 +87,7 @@ impl App {
             scrolled: None,
             effects: Effects::default(),
             sound: Player::silent(),
+            focused: true,
             sprites: false,
             atlas: None,
             started: Instant::now(),
@@ -214,6 +218,12 @@ impl App {
             title::checkpoint(game);
         }
         self.sound.update(now);
+        let air = self
+            .game
+            .as_ref()
+            .and_then(|game| game::air(game.session.state()));
+        self.sound
+            .air(air, self.effects.player_dying(), self.focused, now);
         Flow::Continue
     }
 
@@ -399,6 +409,7 @@ impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let events = ui.input(|input| input.events.clone());
         let now = Instant::now();
+        self.focused = ui.input(|input| input.focused);
         if self.update_keys(&presses(&events), repeating(&events), now) == Flow::Exit {
             ui.ctx().send_viewport_cmd(ViewportCommand::Close);
         }

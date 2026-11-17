@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 use game::{Dir, Flicker, PlayerAction, render_layers};
 
 use crate::fx::Effects;
+use crate::sound::air::{drips, mix_with_air};
 use crate::sound::mix::{mix, wav};
 use crate::sound::recipe::{Bank, Frames, RATE, STILL};
 use crate::sound::{Cue, Ear, Sounding, Track, soundings};
@@ -183,7 +184,15 @@ fn fight(bank: &Bank) -> Frames {
             break;
         }
     }
-    mix(&all, bank, bank.air(STILL), clock + Duration::from_secs(2))
+    let length = clock + Duration::from_secs(2);
+    println!(
+        "the drips of the air: {:?}",
+        drips(length)
+            .iter()
+            .map(|drip| drip.start.as_secs_f32())
+            .collect::<Vec<_>>()
+    );
+    mix_with_air(&all, bank, STILL, length)
 }
 
 /// Writes the two WAVs to `GUI_HEAR_DIR`; `scripts/hear.sh` runs it.

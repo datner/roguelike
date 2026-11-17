@@ -102,7 +102,7 @@ pub use light::{Creature, Flicker, Layers, Lit, fade, render_layers, strength_bp
 pub use lore::{Inspection, inspect, look_targets};
 pub use origin::{OriginDef, OriginView, origins};
 pub use phase::{
-    Palette, Phase, PhaseView, Rule, Weather, WeatherKind, phases, wait_refusal, weather,
+    Palette, Phase, PhaseView, Rule, Weather, WeatherKind, air, phases, wait_refusal, weather,
 };
 pub use ranged::Trail;
 pub use rest::{rest_refusal, rest_step};

@@ -407,6 +407,11 @@ impl Bank {
         &self.cues[cue as usize]
     }
 
+    /// The name of every air's row.
+    pub fn air_names(&self) -> impl Iterator<Item = &str> {
+        self.airs.iter().map(|(name, _)| name.as_str())
+    }
+
     /// An air's room tone, by its row's name.
     pub fn air(&self, name: &str) -> Option<&Frames> {
         self.airs

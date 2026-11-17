@@ -28,6 +28,7 @@
             light_pale: (255, 228, 180),
         ),
         weather: (kind: Dust, density: 8, drift: 10),
+        air: "still",
     ),
     (
         key: "Embers",

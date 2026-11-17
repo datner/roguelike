@@ -45,6 +45,10 @@ pub struct Phase {
     /// The weather its air holds, if any (motion, "One weather"). Look only.
     #[serde(default)]
     pub weather: Option<Weather>,
+    /// The name of the sound its air makes, a row of the frontend's sounds
+    /// (docs/plans/sound.md, The air is the phase's). Sound only.
+    #[serde(default)]
+    pub air: Option<String>,
 }
 
 /// What hangs in a phase's air, for the frontend to draw. Look only: no rule
@@ -70,6 +74,12 @@ pub enum WeatherKind {
 /// content has no phases.
 pub fn weather(state: &GameState) -> Option<Weather> {
     current(state).and_then(|phase| phase.weather)
+}
+
+/// The air the current phase sounds, `None` in a phase without any or when
+/// content has no phases. Sound only: no rule reads it.
+pub fn air(state: &GameState) -> Option<&str> {
+    current(state).and_then(|phase| phase.air.as_deref())
 }
 
 /// A phase's grade over the game's own colours (ADR 0032): what content
@@ -433,6 +443,7 @@ pub(crate) mod tests {
             attunement: None,
             palette: Palette::default(),
             weather: None,
+            air: None,
         };
         vec![
             phase("Still", "the stillness", "The air settles."),
@@ -511,6 +522,27 @@ pub(crate) mod tests {
         assert_eq!(weather(&state), Some(dust));
         take_turn(&mut state, PlayerAction::WaitForPhase(1));
         assert_eq!(weather(&state), None);
+    }
+
+    #[test]
+    fn air_is_the_current_phases_and_a_phase_without_has_none() {
+        let mut phases = test_phases();
+        phases[0].air = Some("room".into());
+        let blueprints = crate::state::tests::test_blueprints()
+            .with_phases(phases)
+            .unwrap()
+            .with_camp(Some(crate::camp::tests::test_camp()));
+        let mut state = GameState::new(9, blueprints).unwrap();
+        assert_eq!(air(&state), Some("room"));
+        take_turn(&mut state, PlayerAction::WaitForPhase(1));
+        assert_eq!(air(&state), None);
+    }
+
+    #[test]
+    fn only_the_stillness_in_content_has_an_air() {
+        let phases = read(&crate::testkit::data()).unwrap();
+        assert!(phases[0].air.is_some(), "the first phase has an air");
+        assert!(phases[1..].iter().all(|phase| phase.air.is_none()));
     }
 
     #[test]

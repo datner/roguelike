@@ -14,11 +14,14 @@ use kira::{
 
 use super::mix::{HEARD_LOW, level_db};
 use super::player::{Device, Play, Player, lengths};
-use super::recipe::{Bank, RATE};
+use super::recipe::{Bank, Frames, RATE};
 use super::{Cue, Track};
 
 /// A cue stopped for the cap fades over this, so the cut never clicks.
 const STOP: std::time::Duration = std::time::Duration::from_millis(30);
+
+/// One air's room tone gives way to the next over this.
+const AIR_SWITCH: std::time::Duration = std::time::Duration::from_millis(300);
 
 /// The offline mixer's pan is constant-power with the centre 3 dB down a
 /// side; `kira`'s `Frame::panned` keeps the centre at 0 dB (it scales by
@@ -47,6 +50,23 @@ pub struct Kira {
     data: Vec<StaticSoundData>,
     live: Vec<(u64, StaticSoundHandle)>,
     next: u64,
+    /// Each air's room tone, made to loop, by its row's name.
+    airs: Vec<(String, StaticSoundData)>,
+    /// The room tone looping now.
+    looping: Option<StaticSoundHandle>,
+}
+
+fn sound(frames: &Frames) -> StaticSoundData {
+    StaticSoundData {
+        sample_rate: frames.rate,
+        frames: frames
+            .frames
+            .iter()
+            .map(|&[left, right]| Frame::new(left, right))
+            .collect(),
+        settings: StaticSoundSettings::new(),
+        slice: None,
+    }
 }
 
 impl Kira {
@@ -70,21 +90,10 @@ impl Kira {
             track(Track::Events)?,
             track(Track::Heard)?,
         ];
-        let data = Cue::ALL
-            .iter()
-            .map(|&cue| {
-                let frames = &bank.cue(cue);
-                StaticSoundData {
-                    sample_rate: frames.rate,
-                    frames: frames
-                        .frames
-                        .iter()
-                        .map(|&[left, right]| Frame::new(left, right))
-                        .collect(),
-                    settings: StaticSoundSettings::new(),
-                    slice: None,
-                }
-            })
+        let data = Cue::ALL.iter().map(|&cue| sound(bank.cue(cue))).collect();
+        let airs = bank
+            .air_names()
+            .filter_map(|name| Some((name.to_owned(), sound(bank.air(name)?))))
             .collect();
         Some(Kira {
             _manager: manager,
@@ -92,6 +101,8 @@ impl Kira {
             data,
             live: Vec::new(),
             next: 0,
+            airs,
+            looping: None,
         })
     }
 }
@@ -125,6 +136,45 @@ impl Device for Kira {
                 ..Tween::default()
             });
         }
+    }
+
+    fn air(&mut self, name: Option<&str>) {
+        if let Some(mut old) = self.looping.take() {
+            old.stop(Tween {
+                duration: AIR_SWITCH,
+                ..Tween::default()
+            });
+        }
+        let Some(name) = name else {
+            return;
+        };
+        let Some((_, data)) = self.airs.iter().find(|(row, _)| row == name) else {
+            return;
+        };
+        // The recipe made it seamless (its end runs on into its start), so
+        // the whole sound is the loop.
+        let data = data.loop_region(..).volume(volume(1.0));
+        self.looping = self.tracks[0].play(data).ok();
+    }
+
+    fn fade(&mut self, track: Track, to: f32, over: std::time::Duration) {
+        let which = match track {
+            Track::Air => 0,
+            Track::Events => 1,
+            Track::Heard => 2,
+        };
+        let level = if to <= 0.0 {
+            Decibels::SILENCE
+        } else {
+            Decibels(level_db(track) + 20.0 * to.log10())
+        };
+        self.tracks[which].set_volume(
+            level,
+            Tween {
+                duration: over,
+                ..Tween::default()
+            },
+        );
     }
 
     fn mute(&mut self, muted: bool) {

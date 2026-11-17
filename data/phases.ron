@@ -19,7 +19,8 @@
 // The stillness leans nowhere, on purpose.
 // `weather` is what hangs in the air, look only: `kind`, `density` (motes per
 // hundred lit tiles) and `drift` (seconds a mote takes to drift a tile). A
-// missing one is clear air.
+// missing one is clear air. `air` names the sound the phase makes, sound only;
+// a missing one is silence.
 [
     (
         key: "Stillness",
@@ -40,6 +41,8 @@
         // Dust hangs in the held light only (motion, "One weather"): about
         // one mote to twelve lit tiles, a tile's drift in ten seconds.
         weather: (kind: Dust, density: 8, drift: 10),
+        // Its sound: a row of the frontend's sounds, a room tone and a drip.
+        air: "still",
     ),
     (
         key: "Embers",

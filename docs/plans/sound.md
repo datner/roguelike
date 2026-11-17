@@ -3,7 +3,7 @@ permalink: roguelike/plans/sound
 title: sound
 type: note
 status: open
-open_slices: 3
+open_slices: 2
 ---
 
 # Plan: sound — the floor has air, and every kind of event is heard once
@@ -157,7 +157,7 @@ Done when: both files are written and their numbers reported, the tests pass,
 Done when: the tests pass, `scripts/check.sh --changed` is green, the slice is marked done and
 committed.
 
-### 4. The air — open (development)
+### 4. The air — done (development)
 
 - Add `air` to the phase data and its loader, `"still"` for the Stillness (hand-edit
   `fixtures/data/phases.ron`; do not run `scripts/fixtures.sh`).
