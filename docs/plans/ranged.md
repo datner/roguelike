@@ -2,8 +2,8 @@
 permalink: roguelike/plans/ranged
 title: ranged
 type: note
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 
 # Plan: ranged — a ranged fight where the best action changes with the ground and the draw
@@ -338,7 +338,7 @@ build; variety is acting kinds per won fight, then the share of the commonest ki
   floors-to-Bow misses (fletcher, wanderer (careful)) stopped missing. Keypresses per floor still
   miss for the shooters, as before.
 
-### 9. Docs and proof — open (mechanical)
+### 9. Docs and proof — done (mechanical)
 
 - Add an amendment to ADR 0013, "the draw and cover": the three grades, `Drawn`, `COVER_BP`, the
   line cover reads.

@@ -103,7 +103,11 @@ This is a Cargo workspace with four crates:
     at a tile; the missile flies a straight line to the first creature or
     wall, and meets that creature like a blow (it may miss and drop at its
     feet). Throwing trains Thrown, shooting Archery and Bow. `aim`
-    previews a shot for frontends. A quiver holds arrows and
+    previews a shot for frontends. A shot is snap (-20%, drawn on the move),
+    plain or aimed (the shooter drew and has not stepped: +20% to hit, +50%
+    damage, and a full hit makes an opening); a boulder next to the target
+    (`●`, Caves) covers it from arrows and bolts. Goblin archers draw, loose
+    and take cover. A quiver holds arrows and
     supplies the bow; a nocked arrow overrides it. The wanderer starts with
     a short bow and 12 arrows, leather, and a torch in the off hand: a held `Light` widens
     the view (8 tiles to 11) and warms the colour of everything it lights.
@@ -225,7 +229,7 @@ In game:
 - `y` / `u` / `b` / `n`: move diagonally (NW/NE/SW/SE). A step onto a
   tile marked for a coming blow is refused once with a warning; the same
   step again goes. A step onto rubble (`,`) costs two turns; deep water
-  (`~`) and chasms (`:`) are never walked, but a shove can put something in.
+  (`~`), chasms (`:`) and boulders (`●`) are never walked, but a shove can put something in.
 - `.`: wait a turn. With a bow wielded, an arrow ready and a hostile in view, it draws
   instead: the next shot (if you have not stepped) is aimed, and the status line says "Drawn".
 - `g` or `,`: pick up everything on your tile (one turn; nothing there costs

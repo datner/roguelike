@@ -91,6 +91,27 @@ It applies to every shooter, not only the player, and is worked out in
 shows the lower chance and flags it (`Aim::point_blank`). Thrown things are
 not affected. A style may waive it (bow dancing, its own slice).
 
+## Amendment (docs/plans/ranged.md): the draw and cover
+
+A shot has three grades, read in `combat::odds` and named in its reasons:
+snap (loosed within `ranged::SETTLE` of the last shot with a step between,
+-20% to hit), plain (no change) and aimed (loosed while the shooter's draw
+holds: `AIMED_BP` +2000 to hit and `AIMED_PCT` +50% damage, and a full hit
+makes the target an opening). Drawing is `Command::Draw`, a standard turn,
+refused as a shot is; it stores `Drawn { at }`, which holds while it is later
+than the shooter's `Strode.at` and `Loosed.at` (a step loses it, being hit does
+not), so it is read from timestamps, never a timer. The goblin archer draws
+(`Draws`) and takes cover (`TakesCover`); the player draws with the wait key.
+
+Cover is the boulder (`Tile::Boulder`: seen and flown across, never walked).
+A missile whose flight line (`ranged::line(attacker, defender)`, the one
+`flight` follows) crosses a boulder on its second-to-last tile, the one next to
+the target, loses `COVER_BP` (2500) to hit, "cover" in the reasons
+(`ranged::in_cover`); a boulder next to the shooter costs nothing. A missile
+spell (a `strike`, no `Area`) rolls no to-hit, so a covered bolt is stopped
+with the same chance, one roll on the spell stream; areas, touches and
+summons ignore cover.
+
 ## Relations
 - part_of [[Decisions]]
 - relates_to [[0012-damage-types]]

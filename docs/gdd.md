@@ -165,7 +165,12 @@ overpowering an encounter is a choice of its own, paid in HP.
   A boulder next to a creature, between it and the shooter, covers it from arrows and from
   bolts (a spell that flies its line); an area, a touch or a summons ignores it. Archers draw
   before they loose and take cover; the answer is a step: behind a boulder, out of sight, at
-  its elbow. **Now:** planned (`ranged`).
+  its elbow. **Now:** built. The draw is an action (the wait key draws a bow): aimed is +20% to
+  hit and +50% damage; a snap is -20%; a boulder on the tile next to the target takes 25% from an
+  arrow and stops a bolt one time in four; the Caves dig 8 a floor. The goblin archer draws, then
+  looses, and steps into cover when it can. The bench's shooters draw from 4 tiles off, and their
+  action kinds rose from 1.7 to 2.2 a won fight (wanderer, Caves), the shot share fell from 63%
+  to 43%; the bot seeks no cover.
 - **Measured.** Per fight a build wins, the bench reports how many kinds of action it used and what
   share were plain bumps. Target: three kinds or more at par, none over 60% of turns. **Now:** on
   the Caves dive all seven origin builds pass (three to five kinds, the commonest at 33% to 56%).
@@ -199,7 +204,7 @@ Each terrain does one thing.
 | Chasm | A shove into it kills, or drops the player a floor |
 | Deep water | A shove into it costs a turn hauling out; a kill for what cannot swim |
 | Rubble | A step onto it costs two |
-| Boulder | Covers whoever stands behind it from missiles across it, arrows and bolts. **Now:** planned (`ranged`) |
+| Boulder | Covers whoever stands behind it from missiles across it, arrows and bolts. **Now:** built: a boulder takes 25% off a shot across it and stops a covered bolt one time in four; 8 to a Caves floor, drawn `●`; a shove into one stops and unbalances |
 | Tall grass | Hides whoever is in it beyond the next tile; burns |
 | Darkness | A light is a trade: you see, and you are seen. **Now:** not built |
 
@@ -636,7 +641,7 @@ The experiment of this game is a system as interconnected as possible. This tabl
 
 | System | Reads | Is read by | Thin or missing |
 | --- | --- | --- | --- |
-| Fights | skills, styles, terrain, phase leans, intents | growth (stakes), deeds, rest | casting has no decisions of its own (shooting's are planned: `ranged`) |
+| Fights | skills, styles, terrain, phase leans, intents | growth (stakes), deeds, rest | casting has no decisions of its own |
 | Rest | fights, floor | dive decisions | nothing carries between floors |
 | Finds | crafting rules, phase, depth | builds, trade, talking, legacy | **Now** flat, with no valuables |
 | Dives | dungeons, phase, landings | everything | **Now** no start at a landing; going home costs nothing |
