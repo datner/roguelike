@@ -140,6 +140,9 @@ pub fn status(state: &GameState) -> Row {
     if game::sprinting(state) {
         item(&mut row, "", "Sprinting".to_string());
     }
+    if game::ranged::player_drawn(state) {
+        item(&mut row, "", "Drawn".to_string());
+    }
     item(&mut row, "Turn", state.now.turn().to_string());
     row
 }

@@ -727,6 +727,33 @@ mod tests {
     }
 
     #[test]
+    fn waiting_with_a_bow_and_a_hostile_in_view_draws_and_a_step_clears_it() {
+        let mut session = session();
+        session.handle(Input::Game(InputEvent::Wait));
+        assert!(!session.status().contains("Drawn"), "no hostile: it waits");
+        assert_ne!(last_log(&session), "You draw.");
+
+        let at = game::testing::hostile_along(&mut session.state, "Goblin", (1, 0), 3);
+        assert!(at.is_some());
+        session.handle(Input::Game(InputEvent::Wait));
+        assert_eq!(last_log(&session), "You draw.");
+        assert!(session.status().contains("Drawn"), "{}", session.status());
+
+        session.handle(Input::Game(InputEvent::Wait));
+        let draws = session
+            .state()
+            .log
+            .recent(20)
+            .filter(|line| *line == "You draw.")
+            .count();
+        assert_eq!(draws, 1, "already drawn: it waits");
+        assert!(session.status().contains("Drawn"));
+
+        session.handle(Input::Game(InputEvent::Move(Dir::S)));
+        assert!(!session.status().contains("Drawn"), "a step clears it");
+    }
+
+    #[test]
     fn modes_choose_the_key_map() {
         let mut session = session();
         assert_eq!(session.keys(), Keys::Game);

@@ -207,7 +207,7 @@ pub(crate) fn ready_fire_from(
 /// Whether `actor`'s draw holds: it drew after its last step and its last shot
 /// (absent counts as earlier), so its next shot is aimed. Read from timestamps,
 /// nothing expires (ADR 0006).
-pub fn drawn(state: &GameState, actor: Entity) -> bool {
+pub(crate) fn drawn(state: &GameState, actor: Entity) -> bool {
     let world = &state.world;
     let Ok(drawn) = world.get::<&crate::entity::Drawn>(actor).map(|d| d.at) else {
         return false;
@@ -224,6 +224,11 @@ pub fn drawn(state: &GameState, actor: Entity) -> bool {
             .ok()
             .map(|l| l.at),
     )
+}
+
+/// Whether the player's draw holds, for the status line.
+pub fn player_drawn(state: &GameState) -> bool {
+    drawn(state, state.player)
 }
 
 /// Applies `Command::Draw`.

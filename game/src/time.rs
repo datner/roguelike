@@ -109,6 +109,14 @@ pub(crate) enum Step {
     Idle,
 }
 
+/// Whether the wait key draws instead: a ready launcher, a hostile in view,
+/// and the player not already drawn.
+fn waiting_draws(state: &GameState) -> bool {
+    crate::ranged::ready_fire(state, state.player).is_ok()
+        && !crate::ranged::drawn(state, state.player)
+        && !crate::ai::sighted(state).is_empty()
+}
+
 /// Applies the player's action as a command for `state.player`, recomputes
 /// their field of view once it has fully resolved, then runs the world until
 /// the player is ready to act again (or the game ends). Input refused by
@@ -117,6 +125,9 @@ pub fn take_turn(state: &mut GameState, action: PlayerAction) {
     let player = state.player;
     let command = match action {
         PlayerAction::Move(dir) => Command::TryMove(player, dir),
+        // Holding still with a bow is aiming (docs/plans/ranged.md): the wait key
+        // draws when a launcher is ready, a hostile is in view and no draw holds.
+        PlayerAction::Wait if waiting_draws(state) => Command::Draw(player),
         PlayerAction::Wait => Command::Wait(player),
         PlayerAction::Draw => Command::Draw(player),
         PlayerAction::PickUp => Command::PickUp(player),

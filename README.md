@@ -226,7 +226,8 @@ In game:
   tile marked for a coming blow is refused once with a warning; the same
   step again goes. A step onto rubble (`,`) costs two turns; deep water
   (`~`) and chasms (`:`) are never walked, but a shove can put something in.
-- `.`: wait a turn.
+- `.`: wait a turn. With a bow wielded, an arrow ready and a hostile in view, it draws
+  instead: the next shot (if you have not stepped) is aimed, and the status line says "Drawn".
 - `g` or `,`: pick up everything on your tile (one turn; nothing there costs
   nothing).
 - `x`: auto-explore: find every item, explore the floor, then walk to the

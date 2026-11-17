@@ -3,7 +3,7 @@ permalink: roguelike/plans/ranged
 title: ranged
 type: note
 status: open
-open_slices: 8
+open_slices: 7
 ---
 
 # Plan: ranged — a ranged fight where the best action changes with the ground and the draw
@@ -188,7 +188,7 @@ Done when: every question has a ruling under it, Decisions and the GDD say the s
 Done when: the tests above pass, `scripts/check.sh --changed` is green, the slice is marked done
 and committed.
 
-### 3. The player draws — open (development)
+### 3. The player draws — done (development)
 
 - Where `PlayerAction::Wait` becomes `Command::Wait` (find it with the LSP), queue `Command::Draw`
   instead when the player wields a launcher, `ranged::ready_fire` succeeds, a hostile is in view

@@ -81,6 +81,14 @@ Said only when the player can see the creature (`docs/plans/hostiles.md`).
 | A creature opens a door onto an awake enemy beside it that it did not perceive (`game/src/command.rs`, `open_door`) | — | The goblin is caught in the doorway. / You are caught in the doorway. |
 | Its last stand begins and ends (`data/entities/LastStand.ron`, `Quiet`) | The goblin starts desperate. / The goblin stops desperate. | — (the turn on you says it; the odds preview still reads "desperate +20") |
 
+## Ranged (`docs/plans/ranged.md`)
+
+| Where | Before | After |
+| --- | --- | --- |
+| The wait key with a bow ready and a hostile in view (`game/src/ranged.rs`, `draw`) | — | You draw. / The goblin archer draws. |
+| An aimed shot's odds reasons (`game/src/combat.rs`) | — | aimed +20 |
+| Status line while the draw holds (`front/src/text.rs`) | — | Drawn, after Sprinting, before Turn |
+
 ## Intents: what a hostile will do next
 
 Shown in the side panel's "In sight" box (`Name intent`, six rows, then "and n more") and as "Next: {intent}." in the Look box. `{target}` is "you" or "the goblin". A technique takes the log's own verb (its `Verb` part), so "shoves" and "shoots" read as the log does.
