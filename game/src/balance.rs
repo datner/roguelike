@@ -2,7 +2,7 @@
 //! through the real systems (`GameState`, commands, events), so what it reports is the game's, not a
 //! model's. The `bench` program drives it; nothing in play calls it.
 
-mod floors;
+pub(crate) mod floors;
 
 use std::collections::BTreeMap;
 

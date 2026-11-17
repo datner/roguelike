@@ -3,7 +3,7 @@ permalink: roguelike/plans/play-fixes
 title: play-fixes
 type: note
 status: open
-open_slices: 2
+open_slices: 1
 ---
 
 # Plan: play-fixes — the rough edges the owner hit in play before the 0.0 gate
@@ -258,7 +258,7 @@ committed.
 Done when: the tests pass, the bench report is committed, `scripts/check.sh --changed` is green,
 the slice is marked done and committed.
 
-### 7. The measure — open (development)
+### 7. The measure — done (development)
 
 - Add the ignored test `explore::tests::explore_cost` (Decisions, "The measure"). Build the floor
   the way `balance/floors.rs` does; despawn creatures with `command::despawn_with_holdings`.
@@ -288,6 +288,28 @@ Done when: summed over seeds 1–10, the tail is at most half the baseline's, to
 more than 5% above it, every run ends with no remembered item unfound and the stairs known; the
 tests pass; the bench report is committed; the whole `scripts/check.sh full` is green; the slice
 is marked done and committed.
+
+## Baseline
+
+`explore_cost`, today's explore (nearest-first frontiers, as of slice 7), first floor of the
+Caves as the bench dives it, PitFighter, every creature despawned, `ExploreItems::Find`, seeds 1
+to 10. Tail is the steps after 90% of the open tiles finally seen were seen.
+
+| Seed | Steps | Tail | Open tiles seen | Unfound items left | Stairs known |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 1359 | 468 | 5732 | 0 | yes |
+| 2 | 1369 | 444 | 5853 | 0 | yes |
+| 3 | 1471 | 304 | 5941 | 0 | yes |
+| 4 | 1337 | 292 | 5787 | 0 | yes |
+| 5 | 1394 | 468 | 6008 | 0 | yes |
+| 6 | 1373 | 557 | 5982 | 0 | yes |
+| 7 | 1249 | 256 | 6238 | 0 | yes |
+| 8 | 1200 | 386 | 6096 | 0 | yes |
+| 9 | 1239 | 516 | 6202 | 0 | yes |
+| 10 | 1301 | 493 | 5900 | 0 | yes |
+| Sum | 13292 | 4184 | 59739 | 0 | 10 of 10 |
+
+The tail is 31% of the steps. The steps include the walk to the stairs at the end.
 
 ## Out of scope
 

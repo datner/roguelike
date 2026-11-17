@@ -685,4 +685,65 @@ mod tests {
         explore_until_stopped(&mut state);
         assert!(state.world.get::<&Position>(knife).is_ok());
     }
+
+    /// The measure (docs/plans/play-fixes.md, "The measure"): what exploring the
+    /// first floor of the dungeon the bench dives costs, with every creature
+    /// gone. Asserts only that it ends. `cargo test -p game explore_cost --
+    /// --ignored --nocapture`.
+    #[test]
+    #[ignore = "a measurement, run by hand"]
+    fn explore_cost() {
+        let blueprints = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
+        let (mut sum_steps, mut sum_tail, mut sum_seen, mut sum_left, mut stairs_known) =
+            (0, 0, 0, 0, 0);
+        println!("seed steps tail seen unfound stairs");
+        for seed in 1..=10u64 {
+            let mut state =
+                GameState::new_as(seed, blueprints.clone(), Some("PitFighter")).unwrap();
+            state.explore_items = ExploreItems::Find;
+            crate::balance::floors::enter(&mut state, "Caves").unwrap();
+            let creatures: Vec<Entity> = state
+                .world
+                .query::<(Entity, &Position)>()
+                .iter()
+                .map(|(entity, _)| entity)
+                .filter(|&entity| entity != state.player && !state.world.satisfies::<&Item>(entity))
+                .collect();
+            for creature in creatures {
+                crate::command::despawn_with_holdings(&mut state, creature);
+            }
+            let open_seen = |state: &GameState| {
+                (0..state.map.height)
+                    .flat_map(|y| (0..state.map.width).map(move |x| (x, y)))
+                    .filter(|&(x, y)| Tile::is_open(state.map.get(x, y)) && flag(&state.seen, x, y))
+                    .count()
+            };
+            let mut seen_by_step = vec![open_seen(&state)];
+            while explore_step(&mut state) {
+                seen_by_step.push(open_seen(&state));
+                assert!(
+                    seen_by_step.len() < 20_000,
+                    "seed {seed}: explore did not end"
+                );
+            }
+            let steps = seen_by_step.len() - 1;
+            let seen = *seen_by_step.last().unwrap_or(&0);
+            let ninety = seen * 9 / 10 + usize::from(seen * 9 % 10 != 0);
+            let reached = seen_by_step.iter().position(|&n| n >= ninety).unwrap_or(0);
+            let tail = steps - reached;
+            let unfound = unfound_items(&state);
+            let stairs = (0..state.map.height)
+                .flat_map(|y| (0..state.map.width).map(move |x| (x, y)))
+                .any(|(x, y)| {
+                    state.map.get(x, y) == Some(&Tile::StairsDown) && flag(&state.seen, x, y)
+                });
+            println!("{seed} {steps} {tail} {seen} {unfound} {stairs}");
+            sum_steps += steps;
+            sum_tail += tail;
+            sum_seen += seen;
+            sum_left += unfound;
+            stairs_known += usize::from(stairs);
+        }
+        println!("sum {sum_steps} {sum_tail} {sum_seen} {sum_left} {stairs_known}/10");
+    }
 }

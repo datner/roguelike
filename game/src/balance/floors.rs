@@ -142,7 +142,7 @@ fn wait_for(state: &mut GameState, phase: &str) -> Result<(), String> {
 
 /// Walks from wherever the player stands in camp to `dungeon`'s entrance and
 /// takes it, exploring camp when the way is not yet known.
-fn enter(state: &mut GameState, dungeon: &str) -> Result<(), String> {
+pub(crate) fn enter(state: &mut GameState, dungeon: &str) -> Result<(), String> {
     let Some(entrance) = state.blueprints.camp().and_then(|camp| {
         camp.entrances
             .iter()
