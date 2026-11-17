@@ -129,7 +129,7 @@ fn plan(state: &GameState, actor: Entity) -> Plan {
                     .flatten()
             });
         if let Some(to) = toward
-            && let Some(dir) = path_step(state, me, to)
+            && let Some(dir) = path_step(state, actor, me, to)
         {
             let (dx, dy) = dir.delta();
             let next = Position {
@@ -143,7 +143,7 @@ fn plan(state: &GameState, actor: Entity) -> Plan {
             }
         }
         if let Some(threat) = threat
-            && let Some(away) = step_away(state, me, threat)
+            && let Some(away) = step_away(state, actor, me, threat)
         {
             return Plan::Step(Gait::Flee, away);
         }
@@ -157,7 +157,7 @@ fn plan(state: &GameState, actor: Entity) -> Plan {
         // A skirmisher with a foe at its elbow backs off while it can.
         if world.satisfies::<&crate::entity::Skirmish>(actor)
             && chebyshev(me, enemy) == 1
-            && let Some(away) = step_away(state, me, enemy)
+            && let Some(away) = step_away(state, actor, me, enemy)
         {
             return Plan::Step(Gait::Back, away);
         }
@@ -179,7 +179,7 @@ fn plan(state: &GameState, actor: Entity) -> Plan {
                 None => Plan::Wait,
             };
         }
-        return step_toward(state, me, enemy)
+        return step_toward(state, actor, me, enemy)
             .map_or(Plan::Wait, |dir| Plan::Step(Gait::Close, dir));
     }
     let quarry = world.get::<&Quarry>(actor).map(|q| q.at).ok();
@@ -188,20 +188,21 @@ fn plan(state: &GameState, actor: Entity) -> Plan {
             x: quarry.0,
             y: quarry.1,
         };
-        if let Some(dir) = step_toward(state, me, at) {
+        if let Some(dir) = step_toward(state, actor, me, at) {
             return Plan::Step(Gait::Search, dir);
         }
     }
     let route = world.get::<&Route>(actor).map(|route| route.to).ok();
     if let Some(to) = route
-        && let Some(dir) = path_step(state, me, to)
+        && let Some(dir) = path_step(state, actor, me, to)
     {
         return Plan::Step(Gait::Round, dir);
     }
     let leader = owner.and_then(|owner| world.get::<&Position>(owner).ok().map(|p| *p));
     match leader {
         Some(leader) if chebyshev(me, leader) > FOLLOW_DISTANCE => {
-            step_toward(state, me, leader).map_or(Plan::Wait, |dir| Plan::Step(Gait::Follow, dir))
+            step_toward(state, actor, me, leader)
+                .map_or(Plan::Wait, |dir| Plan::Step(Gait::Follow, dir))
         }
         _ if quarry.is_none() && route.is_none() => Plan::Unaware,
         _ => Plan::Wait,
@@ -410,7 +411,7 @@ pub(crate) fn notice(state: &GameState, actor: Entity) -> Option<Command> {
         None if world.satisfies::<&Fleeing>(actor) => known,
         None => known.filter(|&(x, y)| {
             let goal = Position { x, y };
-            goal != me && step_toward(state, me, goal).is_some()
+            goal != me && step_toward(state, actor, me, goal).is_some()
         }),
     };
     (at != known).then_some(Command::Notice { actor, at })
@@ -439,7 +440,7 @@ pub(crate) fn route(state: &GameState, actor: Entity) -> Option<Command> {
     if going {
         return None;
     }
-    let to = reach(state, me).order.last().copied()?;
+    let to = reach(state, actor, me).order.last().copied()?;
     Some(Command::SetRoute { actor, to })
 }
 
@@ -453,7 +454,7 @@ struct Reach {
     dist: Grid<i32>,
 }
 
-fn reach(state: &GameState, from: Position) -> Reach {
+fn reach(state: &GameState, actor: Entity, from: Position) -> Reach {
     let map = &state.map;
     let mut first = Grid::new(map.width, map.height, None);
     let mut seen = Grid::new(map.width, map.height, false);
@@ -468,7 +469,7 @@ fn reach(state: &GameState, from: Position) -> Reach {
         for dir in Dir::ALL {
             let (dx, dy) = dir.delta();
             let to = (x + dx, y + dy);
-            if seen.get(to.0, to.1) != Some(&false) || !Tile::is_way(map.get(to.0, to.1)) {
+            if seen.get(to.0, to.1) != Some(&false) || !way(state, actor, to) {
                 continue;
             }
             seen.set(to.0, to.1, true);
@@ -483,11 +484,16 @@ fn reach(state: &GameState, from: Position) -> Reach {
 
 /// A step toward `to`: straight when one gets closer (cheap, and right in
 /// the open), else the first step on a shortest way, if it is free now.
-pub(crate) fn path_step(state: &GameState, from: Position, to: (i32, i32)) -> Option<Dir> {
-    if let Some(dir) = step_toward(state, from, Position { x: to.0, y: to.1 }) {
+pub(crate) fn path_step(
+    state: &GameState,
+    actor: Entity,
+    from: Position,
+    to: (i32, i32),
+) -> Option<Dir> {
+    if let Some(dir) = step_toward(state, actor, from, Position { x: to.0, y: to.1 }) {
         return Some(dir);
     }
-    let dir = reach(state, from)
+    let dir = reach(state, actor, from)
         .first
         .get(to.0, to.1)
         .copied()
@@ -495,6 +501,7 @@ pub(crate) fn path_step(state: &GameState, from: Position, to: (i32, i32)) -> Op
     let (dx, dy) = dir.delta();
     passable(
         state,
+        actor,
         Position {
             x: from.x + dx,
             y: from.y + dy,
@@ -571,7 +578,7 @@ fn rally_target(state: &GameState, actor: Entity, me: Position) -> Option<(i32, 
         return None;
     }
     let gap = chebyshev(me, threat_of(state, actor, me)?);
-    let reach = reach(state, me);
+    let reach = reach(state, actor, me);
     let side = side::side(world, actor);
     world
         .query::<(Entity, &Position, &SpawnSeq)>()
@@ -607,7 +614,7 @@ fn cornered(state: &GameState, actor: Entity) -> bool {
         return false;
     };
     nearest_enemy(state, actor, me)
-        .is_some_and(|(_, at)| chebyshev(me, at) == 1 && step_away(state, me, at).is_none())
+        .is_some_and(|(_, at)| chebyshev(me, at) == 1 && step_away(state, actor, me, at).is_none())
 }
 
 /// What `actor`'s nerve does before it decides: a shaken creature that
@@ -761,7 +768,7 @@ pub(crate) fn steady(state: &mut GameState, actor: Entity) {
 
 /// The passable step that ends farthest from `threat` (ties to the earlier
 /// entry in `Dir::ALL`); `None` if no step gets farther: cornered.
-fn step_away(state: &GameState, from: Position, threat: Position) -> Option<Dir> {
+fn step_away(state: &GameState, actor: Entity, from: Position, threat: Position) -> Option<Dir> {
     let current = chebyshev(from, threat);
     Dir::ALL
         .into_iter()
@@ -772,7 +779,7 @@ fn step_away(state: &GameState, from: Position, threat: Position) -> Option<Dir>
                 x: from.x + dx,
                 y: from.y + dy,
             };
-            passable(state, next).then(|| {
+            passable(state, actor, next).then(|| {
                 let (ex, ey) = (threat.x - next.x, threat.y - next.y);
                 (
                     (
@@ -1050,7 +1057,12 @@ pub(crate) fn can_see_player(state: &GameState, actor: Entity) -> bool {
 /// The passable direction that ends closest to `goal` (Chebyshev, then
 /// squared Euclidean so it prefers lining up), ties going to the earlier
 /// entry in `Dir::ALL`. `None` if no step gets closer.
-pub(crate) fn step_toward(state: &GameState, from: Position, goal: Position) -> Option<Dir> {
+pub(crate) fn step_toward(
+    state: &GameState,
+    actor: Entity,
+    from: Position,
+    goal: Position,
+) -> Option<Dir> {
     let current = chebyshev(from, goal);
     Dir::ALL
         .into_iter()
@@ -1061,7 +1073,7 @@ pub(crate) fn step_toward(state: &GameState, from: Position, goal: Position) -> 
                 x: from.x + dx,
                 y: from.y + dy,
             };
-            passable(state, next).then(|| {
+            passable(state, actor, next).then(|| {
                 let (ex, ey) = (goal.x - next.x, goal.y - next.y);
                 ((chebyshev(next, goal), ex * ex + ey * ey, order), dir)
             })
@@ -1075,9 +1087,25 @@ fn chebyshev(a: Position, b: Position) -> i32 {
     (a.x - b.x).abs().max((a.y - b.y).abs())
 }
 
+/// Whether `actor` can have its hands on doors: its `Body` has a `Hand`.
+/// Anatomy is data, so who opens doors needs no part of its own.
+pub(crate) fn opens_doors(world: &hecs::World, actor: Entity) -> bool {
+    world.get::<&crate::entity::Body>(actor).is_ok_and(|body| {
+        body.0
+            .iter()
+            .any(|part| part.kind == crate::entity::PartKind::Hand)
+    })
+}
+
+/// Ground `actor` can walk through: open, or a closed door it can open.
+fn way(state: &GameState, actor: Entity, (x, y): (i32, i32)) -> bool {
+    let tile = state.map.get(x, y);
+    Tile::is_open(tile) || tile == Some(&Tile::Door) && opens_doors(&state.world, actor)
+}
+
 /// Open ground with nothing blocking or fightable on it.
-pub(crate) fn passable(state: &GameState, at: Position) -> bool {
-    if !Tile::is_way(state.map.get(at.x, at.y)) {
+pub(crate) fn passable(state: &GameState, actor: Entity, at: Position) -> bool {
+    if !way(state, actor, (at.x, at.y)) {
         return false;
     }
     let occupied = |pos: &Position| *pos == at;
@@ -2087,5 +2115,84 @@ mod tests {
         assert!(state.world.satisfies::<&Fleeing>(goblin));
         assert_eq!(position(&state, goblin), there);
         assert_eq!(kind_of(&state, goblin), IntentKind::Waiting);
+    }
+
+    /// A wall down x = 10 with one closed door at (10, 5).
+    fn wall_with_a_door(state: &mut GameState) {
+        for y in 1..19 {
+            state.map.set(10, y, Tile::Wall);
+        }
+        state.map.set(10, 5, Tile::Door);
+    }
+
+    fn handless(state: &mut GameState, at: (i32, i32)) -> Entity {
+        thing("rat").at(at.0, at.1).health(5).hostile().make(state)
+    }
+
+    fn handed(state: &mut GameState, at: (i32, i32)) -> Entity {
+        thing("goblin")
+            .at(at.0, at.1)
+            .health(5)
+            .hostile()
+            .hands()
+            .make(state)
+    }
+
+    #[test]
+    fn a_handless_hunter_forgets_a_quarry_behind_a_closed_door_and_a_handed_one_opens_it() {
+        let mut state = bare_state();
+        wall_with_a_door(&mut state);
+        let rat = handless(&mut state, (11, 5));
+        let goblin = handed(&mut state, (11, 6));
+        state.visible = Grid::new(state.map.width, state.map.height, false);
+        for creature in [rat, goblin] {
+            state
+                .world
+                .insert_one(creature, Quarry { at: (3, 5) })
+                .unwrap();
+        }
+        assert_eq!(
+            notice(&state, rat),
+            Some(Command::Notice {
+                actor: rat,
+                at: None
+            }),
+            "no way on: it forgets"
+        );
+        assert_eq!(notice(&state, goblin), None);
+        assert_eq!(decide(&state, goblin), Command::TryMove(goblin, Dir::NW));
+    }
+
+    #[test]
+    fn a_roamers_route_never_crosses_a_closed_door_unless_it_has_hands() {
+        let mut state = bare_state();
+        wall_with_a_door(&mut state);
+        let rat = handless(&mut state, (12, 5));
+        let goblin = handed(&mut state, (12, 5));
+        state.world.insert_one(rat, Roams).unwrap();
+        let Some(Command::SetRoute { to, .. }) = route(&state, rat) else {
+            panic!("it sets off");
+        };
+        assert!(to.0 > 10, "stays on its side");
+        assert!(path_step(&state, rat, Position { x: 11, y: 5 }, (3, 5)).is_none());
+        assert!(path_step(&state, goblin, Position { x: 11, y: 5 }, (3, 5)).is_some());
+    }
+
+    #[test]
+    fn a_fleer_runs_through_an_open_door_but_not_a_closed_one_without_hands() {
+        let mut state = bare_state();
+        wall_with_a_door(&mut state);
+        let rat = handless(&mut state, (11, 5));
+        let from = Position { x: 11, y: 5 };
+        let threat = Position { x: 12, y: 5 };
+        assert_eq!(step_away(&state, rat, from, threat), None);
+        state.map.set(10, 5, Tile::DoorOpen);
+        assert_eq!(step_away(&state, rat, from, threat), Some(Dir::W));
+    }
+
+    #[test]
+    fn the_player_still_opens_doors() {
+        let state = bare_state();
+        assert!(opens_doors(&state.world, state.player));
     }
 }

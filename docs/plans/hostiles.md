@@ -3,7 +3,7 @@ permalink: roguelike/plans/hostiles
 title: hostiles
 type: note
 status: open
-open_slices: 4
+open_slices: 3
 ---
 
 # Plan: hostiles (shoves that earn their turn, flights that hold, doors that matter)
@@ -264,7 +264,7 @@ passes, the slice is marked done and committed.
 Done when: the section is written, the report is committed, the slice is marked done and
 committed.
 
-### 7. Hands open doors — open (development)
+### 7. Hands open doors — done (development)
 
 - Add `ai::opens_doors(world, actor)`: its `Body` has a `Hand`.
 - Thread the actor through `passable`, `step_toward`, `step_away`, `path_step` and `reach` so a
@@ -277,6 +277,8 @@ committed.
 
 Done when: the tests pass, `scripts/check.sh --changed` is green, the bench report is committed
 with the slice, the slice is marked done and committed.
+
+As built: `ai::opens_doors(world, actor)` reads `Body`; `ai::way` is the one door-aware walk check (`passable` and `reach` use it); `try_move` bumps a closed door as a wall for a handless mover. Tests build a hand with `testkit::hands()`. Bench: nothing moved against `bench/report.md`, so no report change.
 
 ### 8. Opening costs more, and is forecast — open (development)
 

@@ -429,7 +429,7 @@ fn to_chokepoint(state: &mut GameState) -> bool {
                 let to = (at.0 + dx, at.1 + dy);
                 if seen.contains(&to)
                     || next_to_hostile(to)
-                    || !crate::ai::passable(state, Position { x: to.0, y: to.1 })
+                    || !crate::ai::passable(state, player, Position { x: to.0, y: to.1 })
                 {
                     continue;
                 }

@@ -177,6 +177,14 @@ impl Spawn {
         self.with(Hostile)
     }
 
+    /// A `Body` with one hand: it opens doors.
+    pub(crate) fn hands(self) -> Self {
+        self.with(crate::entity::Body(vec![crate::entity::BodyPart {
+            kind: PartKind::Hand,
+            name: "hand".into(),
+        }]))
+    }
+
     /// Registration gives it `Energy(0)`, as for any actor.
     pub(crate) fn speed(self, speed: u32) -> Self {
         self.with(Speed(speed))

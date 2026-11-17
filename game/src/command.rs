@@ -776,7 +776,10 @@ fn try_move(state: &mut GameState, entity: Entity, dir: Dir) {
 
     // AI moves still pay for a bump; the player's are screened out by
     // `reject_input` before they get here.
-    if is_wall(state, target) {
+    // A closed door is a wall to what has no hands.
+    let shut = state.map.get(target.0, target.1) == Some(&Tile::Door)
+        && !crate::ai::opens_doors(&state.world, entity);
+    if shut || is_wall(state, target) {
         log_wall_bump(state, entity, target);
         return;
     }
@@ -1468,10 +1471,24 @@ pub(crate) mod tests {
         let goblin = crate::testkit::thing("goblin")
             .health(5)
             .hostile()
+            .hands()
             .at(3, 1)
             .make(&mut state);
         state.run(Command::TryMove(goblin, Dir::W));
         assert_eq!(state.map.get(2, 1), Some(&Tile::DoorOpen));
+    }
+
+    #[test]
+    fn a_creature_without_hands_cannot_open_a_door() {
+        let mut state = bare_state();
+        state.map.set(2, 1, Tile::Door);
+        let rat = crate::testkit::thing("rat")
+            .health(5)
+            .hostile()
+            .at(3, 1)
+            .make(&mut state);
+        state.run(Command::TryMove(rat, Dir::W));
+        assert_eq!(state.map.get(2, 1), Some(&Tile::Door));
     }
 
     #[test]

@@ -518,6 +518,7 @@ fn command(state: &GameState, act: &Act, target: Entity) -> Option<Command> {
             } else {
                 ai::path_step(
                     state,
+                    player,
                     Position {
                         x: from.0,
                         y: from.1,
