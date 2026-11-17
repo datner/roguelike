@@ -2,8 +2,8 @@
 permalink: roguelike/plans/hostiles
 title: hostiles
 type: note
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 
 # Plan: hostiles (shoves that earn their turn, flights that hold, doors that matter)
@@ -313,7 +313,7 @@ As built: `command::ambushers` finds them (the player's test is `state.visible`,
 
 Also found: a dozer a rally's alarm wakes is handed the quarry (`a_dozer_the_alarm_wakes_is_handed_the_quarry`), because `rally`'s ally query's `.without::<(&Dead, &Dozing, &Fleeing, &Quarry)>()` excludes only what has all four (hecs), not any; that query also hands it to dead, fleeing and already-hunting allies. Left as is: not part of this slice.
 
-### 10. The GDD and the proof — open (mechanical)
+### 10. The GDD and the proof — done (mechanical)
 
 - In `docs/gdd.md`: Fights, "Retreat works": a **Now:** line saying hostiles flee as a state
   that ends in a last stand, a rally or calm, and opening a door costs more than closing; Fights,

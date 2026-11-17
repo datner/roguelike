@@ -137,7 +137,7 @@ overpowering an encounter is a choice of its own, paid in HP.
 - **Openings are the currency.** A creature that is off balance is open. Some actions make an
   opening (a shove, a trip, a blocked blow, an ambush, a foe stepping onto rubble); others spend
   one (the heavy techniques hit far harder into it). A style is a way of making and spending
-  openings. **Now:** off balance is made by a trip, a headbutt, a lunge at Fencing 5, waking by harm, a blow turned aside (its striker), a step onto rubble and a shove into a wall, a closed door or a creature. Lunge, Vertical slash, Heavy swing and a
+  openings. **Now:** off balance is made by a trip, a headbutt, a lunge at Fencing 5, waking by harm, a blow turned aside (its striker), a step onto rubble, a shove into a wall, a closed door or a creature, and opening a door onto an awake enemy beside it that you had not seen (caught in the doorway: it cuts both ways, and a dozer does not count). Lunge, Vertical slash, Heavy swing and a
   bump with a knife spend it for +100%; no origin's build starts with one, so the origins' lines
   make openings (a trip) more than they spend them.
 - **The bump is a choice.** What a plain attack does depends on the weapon and where you stand: a
@@ -151,7 +151,7 @@ overpowering an encounter is a choice of its own, paid in HP.
 - **Intents.** Every hostile shows its next action where it can be known: who the archer draws on,
   where the wolf will land. **Now:** every hostile in view states its next action: a side-panel "In sight" box, the Look box's "Next:" line, and a tint on the ground a shot, spell or technique would strike.
 - **Retreat works.** Sprinting makes steps cheaper, drains stamina and forbids attacking. Doors
-  close, a parting shot covers a withdrawal, and hostiles have morale: they break and flee too.
+  close, a parting shot covers a withdrawal, and hostiles have morale: they break and flee too. **Now:** a hostile flees as a state that ends in a last stand (cornered), a rally (it runs for its kin) or calm; opening a door costs a turn and a half where closing costs one, and a creature with no hands cannot open one.
 - **Not every fight is mandatory.** Going round, hiding, luring and talking skip one. Fighting
   gives loot and martial xp; skipping keeps HP and rest budget.
 - **Casting and shooting are fights of their own.** (Taken up by the owner as a
@@ -180,7 +180,7 @@ overpowering an encounter is a choice of its own, paid in HP.
 - **Roamers** wander the floor from the start, so resting in the open can be found. They never
   arrive because time passed.
 - **Memory and morale.** A foe that loses sight of you goes to where it last saw you, which makes a
-  lure. A group that is losing breaks.
+  lure. A group that is losing breaks. A goblin that breaks runs for its kin and rouses them: a dozer its shout reaches wakes and takes up its quarry.
 - **Par.** Each depth has a par strength. Deeper is newer and harder, and a kind met for the first
   time may surprise once; after that lore shows it.
 
@@ -190,7 +190,7 @@ Each terrain does one thing.
 
 | Terrain | Does |
 | --- | --- |
-| Door | Breaks sight; makes a chokepoint; can be closed behind you |
+| Door | Breaks sight; makes a chokepoint; can be closed behind you, and what has no hands cannot open it |
 | Chasm | A shove into it kills, or drops the player a floor |
 | Deep water | A shove into it costs a turn hauling out; a kill for what cannot swim |
 | Rubble | A step onto it costs two |
