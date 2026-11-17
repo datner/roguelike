@@ -76,6 +76,8 @@ Said only when the player can see the creature (`docs/plans/hostiles.md`).
 | --- | --- | --- |
 | A shaken creature breaks (`game/src/ai.rs`, `break_off`) | — | The goblin runs. |
 | A fleer calms (`game/src/ai.rs`, `steady`) | — | The goblin steadies. |
+| A cornered fleer turns (`game/src/ai.rs`, `stand`) | — | The goblin turns on you. / The goblin turns on the rat. |
+| Its last stand begins and ends (`data/entities/LastStand.ron`, by the effect's name) | — | The goblin starts desperate. / The goblin stops desperate. |
 
 ## Intents: what a hostile will do next
 

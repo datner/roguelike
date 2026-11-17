@@ -94,6 +94,7 @@ pub(crate) fn of(command: &Command) -> Option<(Entity, i64)> {
         | Command::Regenerate(_)
         | Command::Notice { .. }
         | Command::Break(_)
+        | Command::Stand(_)
         | Command::Chased(_)
         | Command::Steady(_)
         | Command::Wake { .. }

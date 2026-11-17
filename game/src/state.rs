@@ -551,6 +551,7 @@ pub(crate) fn event_registry() -> EventRegistry {
     crate::style::register(&mut events);
     crate::technique::register(&mut events);
     crate::sleep::register(&mut events);
+    crate::ai::register(&mut events);
     #[cfg(test)]
     crate::testkit::register(&mut events);
     events

@@ -3,7 +3,7 @@ permalink: roguelike/plans/hostiles
 title: hostiles
 type: note
 status: open
-open_slices: 8
+open_slices: 7
 ---
 
 # Plan: hostiles (shoves that earn their turn, flights that hold, doors that matter)
@@ -195,7 +195,7 @@ The report holds no shove counts.
 Done when: the tests pass, `scripts/check.sh --changed` is green, the slice is marked done and
 committed.
 
-### 3. The last stand — open (development)
+### 3. The last stand — done (development)
 
 - Add `Desperate { hit_bp }` (blueprint part) with an `AttackOdds` handler for its holder's
   blows, a reason named "desperate" and a priority in `prio.rs`; add

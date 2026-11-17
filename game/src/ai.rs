@@ -5,8 +5,9 @@ use hecs::Entity;
 
 use crate::command::Command;
 use crate::entity::{
-    BlocksMovement, Dead, Dozing, Fleeing, Health, Hostile, Morale, Position, Quarry, Rider, Roams,
-    Route, SpawnSeq, Spell, SpellAi, Steadied, Summoned, TechniqueAi, Telegraph,
+    BlocksMovement, Dead, Desperate, Dozing, EffectTarget, Fleeing, Health, Hostile, Morale,
+    Position, Quarry, Rider, Roams, Route, SpawnSeq, Spell, SpellAi, Steadied, Summoned,
+    TechniqueAi, Telegraph, Timed,
 };
 use crate::fov;
 use crate::grammar::Subject;
@@ -14,6 +15,7 @@ use crate::holding;
 use crate::input::Dir;
 use crate::map::Grid;
 use crate::map::Tile;
+use crate::prio;
 use crate::ranged::{self, line};
 use crate::side;
 use crate::spell;
@@ -125,6 +127,10 @@ fn plan(state: &GameState, actor: Entity) -> Plan {
             && let Some(away) = step_away(state, me, threat)
         {
             return Plan::Step(Gait::Flee, away);
+        }
+        // Nowhere farther to go and nothing at its elbow: it holds still.
+        if threat.is_some() {
+            return Plan::Wait;
         }
     }
 
@@ -518,10 +524,20 @@ fn shaken(state: &GameState, actor: Entity) -> bool {
 /// `morale`'s command agrees with the turn that follows it.
 fn fleeing(state: &GameState, actor: Entity) -> bool {
     match morale(state, actor) {
-        Some(Command::Break(_)) => true,
-        Some(Command::Steady(_)) => false,
+        Some(Command::Break(_)) => !cornered(state, actor),
+        Some(Command::Steady(_) | Command::Stand(_)) => false,
         _ => state.world.satisfies::<&Fleeing>(actor),
     }
+}
+
+/// Whether an enemy `actor` perceives stands at its elbow and no step gets it
+/// farther away: it cannot run.
+fn cornered(state: &GameState, actor: Entity) -> bool {
+    let Some(me) = state.world.get::<&Position>(actor).ok().map(|p| *p) else {
+        return false;
+    };
+    nearest_enemy(state, actor, me)
+        .is_some_and(|(_, at)| chebyshev(me, at) == 1 && step_away(state, me, at).is_none())
 }
 
 /// What `actor`'s nerve does before it decides: a shaken creature that
@@ -538,8 +554,11 @@ pub(crate) fn morale(state: &GameState, actor: Entity) -> Option<Command> {
     }
     let calm = world.get::<&Morale>(actor).ok().map(|morale| morale.calm)?;
     let me = world.get::<&Position>(actor).ok().map(|p| *p)?;
-    let perceived = nearest_enemy(state, actor, me).is_some();
+    let enemy = nearest_enemy(state, actor, me);
+    let perceived = enemy.is_some();
     match world.get::<&Fleeing>(actor).ok().map(|fleeing| *fleeing) {
+        // No step gets farther from the enemy at its elbow: it turns on it.
+        Some(_) if cornered(state, actor) => Some(Command::Stand(actor)),
         Some(fleeing) if perceived => {
             (fleeing.chased != state.now).then_some(Command::Chased(actor))
         }
@@ -562,6 +581,39 @@ pub(crate) fn break_off(state: &mut GameState, actor: Entity) {
     );
     if can_see_player(state, actor) {
         let line = Subject::of(&state.world, actor).sentence("run", "");
+        state.log.push(line);
+    }
+}
+
+/// `Command::Stand` applier: `actor` has nowhere left to run and turns on the
+/// enemy at its elbow. Its flight ends; it has steadied, and fights desperately
+/// for a while (`LastStand`, once, however often it stands).
+pub(crate) fn stand(state: &mut GameState, actor: Entity) {
+    if state.world.remove_one::<Fleeing>(actor).is_err() {
+        return;
+    }
+    let _ = state.world.insert_one(actor, Steadied);
+    let now = state.now;
+    let standing = state
+        .world
+        .query::<(&EffectTarget, &Timed)>()
+        .with::<&Desperate>()
+        .iter()
+        .any(|(target, timed)| target.0 == actor && timed.is_active(now));
+    if !standing && let Some(blueprint) = state.blueprints.id("LastStand") {
+        state.commands.push_back(Command::ApplyEffect {
+            target: actor,
+            blueprint,
+        });
+    }
+    let me = state.world.get::<&Position>(actor).ok().map(|p| *p);
+    let foe = me.and_then(|me| nearest_enemy(state, actor, me));
+    if let Some((foe, _)) = foe
+        && can_see_player(state, actor)
+    {
+        let whom = Subject::of(&state.world, foe);
+        let line =
+            Subject::of(&state.world, actor).sentence("turn", &format!("on {}", whom.noun()));
         state.log.push(line);
     }
 }
@@ -721,6 +773,16 @@ fn worth(
 /// Whether `foe` can strike from beyond reach 1 now: it could fire what it
 /// wields, or cast a spell it holds. A shove opens range for it, and a
 /// shove never opens range for nothing (the `ranged` plan reuses this).
+pub(crate) fn register(registry: &mut crate::event::EventRegistry) {
+    // A cornered fleer's blows land more often. Named by its effect, "desperate".
+    registry.on::<crate::combat::AttackOdds, Desperate>(prio::DESPERATE, |_, desperate, mut ev| {
+        if ev.asking == ev.attacker {
+            ev.hit_bp = ev.hit_bp.saturating_add(desperate.hit_bp);
+        }
+        std::ops::ControlFlow::Continue(ev)
+    });
+}
+
 pub(crate) fn ranged_foe(state: &GameState, foe: Entity) -> bool {
     let world = &state.world;
     crate::ranged::ready_fire(state, foe).is_ok()
@@ -1736,5 +1798,59 @@ mod tests {
         state.world.get::<&mut Health>(goblin).unwrap().current = 1;
         act(&mut state, goblin);
         assert!(state.world.satisfies::<&Fleeing>(goblin));
+    }
+
+    /// A shaken goblin in the west edge of the open floor, the player `gap`
+    /// tiles from it.
+    fn cornered_goblin(state: &mut GameState, gap: i32) -> Entity {
+        put_player(state, (1 + gap, 10));
+        let goblin = at_data(state, "Goblin", (1, 10));
+        state.world.get::<&mut Health>(goblin).unwrap().current = 1;
+        goblin
+    }
+
+    fn desperate_in_the_odds(state: &GameState, goblin: Entity) -> bool {
+        let strike =
+            crate::combat::strike(&state.world, state.blueprints.skills(), goblin).unwrap();
+        let (_, reasons) = crate::combat::odds_explained(state, &strike, goblin, state.player);
+        reasons.iter().any(|r| r.what == "desperate" && r.bp > 0)
+    }
+
+    #[test]
+    fn a_cornered_fleer_turns_on_the_enemy_at_its_elbow() {
+        let mut state = data_state();
+        let goblin = cornered_goblin(&mut state, 1);
+        assert!(!desperate_in_the_odds(&state, goblin));
+        // Forecast before it acts: it fights, it does not flee.
+        assert_ne!(kind_of(&state, goblin), IntentKind::Fleeing);
+        act(&mut state, goblin);
+        assert!(!state.world.satisfies::<&Fleeing>(goblin));
+        assert!(state.world.satisfies::<&Steadied>(goblin));
+        assert!(desperate_in_the_odds(&state, goblin));
+        assert!(
+            state
+                .log
+                .recent(8)
+                .any(|line| line == "The goblin turns on you."),
+            "{:?}",
+            state.log.recent(8).collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn a_fleer_with_a_way_out_keeps_running_and_one_cornered_with_no_one_at_its_elbow_waits() {
+        let mut state = data_state();
+        let goblin = shaken_goblin(&mut state);
+        act(&mut state, goblin);
+        assert!(state.world.satisfies::<&Fleeing>(goblin));
+        assert!(!desperate_in_the_odds(&state, goblin));
+
+        let mut state = data_state();
+        let goblin = cornered_goblin(&mut state, 2);
+        let there = position(&state, goblin);
+        act(&mut state, goblin);
+        assert!(state.world.satisfies::<&Fleeing>(goblin));
+        assert_eq!(position(&state, goblin), there);
+        assert_eq!(kind_of(&state, goblin), IntentKind::Waiting);
     }
 }

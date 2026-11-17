@@ -40,6 +40,7 @@ macro_rules! with_components {
                 /// What its own blows carry.
                 Natural,
                 Footwork, Blow, Dash, Loose, Stamina, OffBalance, Material, Yields,
+                Desperate,
                 Recipes, Salvage, Sleeps,
             ],
             state: [
@@ -1355,6 +1356,14 @@ pub enum Rider {
 /// is checked against its timestamps like any effect's (ADR 0006).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OffBalance {
+    pub hit_bp: u32,
+}
+
+/// Effect part (`LastStand`): its holder's blows land more often by `hit_bp`.
+/// Active while attached; its expiry is checked against its timestamps like
+/// any effect's (ADR 0006).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Desperate {
     pub hit_bp: u32,
 }
 

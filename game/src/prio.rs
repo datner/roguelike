@@ -42,6 +42,10 @@ pub const FOOTWORK: i32 = 100;
 /// `AttackOdds`: a blow at a `Dozing` defender; after `OFF_BALANCE`.
 pub const DOZING: i32 = 300;
 
+/// `AttackOdds`: a cornered fleer's last stand adds to its own blows; after
+/// `DOZING`.
+pub const DESPERATE: i32 = 400;
+
 /// `PerfectDodge`: a followed style's Riposte strikes back.
 pub const RIPOSTE: i32 = 100;
 

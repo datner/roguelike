@@ -343,7 +343,12 @@ pub(crate) fn next_command(state: &mut GameState, actor: Entity) -> Command {
         state.run(notice);
     }
     if let Some(morale) = ai::morale(state, actor) {
+        let broke = matches!(morale, Command::Break(_));
         state.run(morale);
+        // A break with nowhere to run is followed at once by the stand.
+        if broke && let Some(stand) = ai::morale(state, actor) {
+            state.run(stand);
+        }
     }
     if let Some(route) = ai::route(state, actor) {
         state.run(route);
