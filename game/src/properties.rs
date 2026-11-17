@@ -37,6 +37,8 @@ enum Act {
     Perform(usize, usize),
     /// A recipe, and maybe a carried thing for its first slot (fitting or not).
     Craft(usize, Option<usize>),
+    /// A carried thing by index, salvageable or not, so refusals are exercised.
+    Salvage(usize),
 }
 
 /// Hostile kinds a forecast is checked on: a bumper, a shover, an archer, a
@@ -63,6 +65,7 @@ fn act() -> impl Strategy<Value = Act> {
         2 => (any::<usize>(), any::<usize>()).prop_map(|(a, b)| Act::Cast(a, b)),
         2 => (any::<usize>(), any::<usize>()).prop_map(|(a, b)| Act::Perform(a, b)),
         2 => (any::<usize>(), any::<Option<usize>>()).prop_map(|(a, b)| Act::Craft(a, b)),
+        1 => any::<usize>().prop_map(Act::Salvage),
     ]
 }
 
@@ -164,6 +167,14 @@ fn action(state: &GameState, act: &Act) -> PlayerAction {
         Act::PickUp => PlayerAction::PickUp,
         Act::Close => PlayerAction::Close,
         Act::Sprint => PlayerAction::Sprint,
+        Act::Salvage(thing) => {
+            let carried = crate::holding::carried(&state.world, state.player);
+            match pick_one(&carried, thing).and_then(|t| crate::view::ItemRef::of(&state.world, t))
+            {
+                Some(item) => PlayerAction::Salvage(item),
+                None => PlayerAction::Wait,
+            }
+        }
         _ => PlayerAction::Wait,
     }
 }

@@ -142,6 +142,9 @@ pub enum PlayerAction {
     FollowStyle(ItemRef),
     /// Study a carried item's lesson (ADR 0017).
     Study(ItemRef),
+    /// Take a carried item apart (`craft::salvage`): it is used up, what it returns
+    /// is carried, and its recipe is learned the first time.
+    Salvage(ItemRef),
     /// A turn of drills with what you wield; see `training::practice_step`.
     Practice,
     /// Close an open door beside you.

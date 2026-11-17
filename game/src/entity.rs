@@ -1194,7 +1194,7 @@ pub enum Quality {
 pub struct Recipes(pub Vec<String>);
 
 /// What taking a thing apart gives (docs/plans/crafting.md): its recipe, by
-/// name, and the materials it returns, by blueprint. Studying it does it.
+/// name, and the materials it returns, by blueprint. Taking it apart (`Command::Salvage`) does it, from the pack.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Salvage {
     pub recipe: String,

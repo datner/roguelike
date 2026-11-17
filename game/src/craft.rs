@@ -339,21 +339,91 @@ pub(crate) fn learn(state: &mut GameState, learner: Entity, recipe: &str) {
     state.log.push(message);
 }
 
-/// Taking `item` apart (a lesson, `training::study`): it is gone, what it
-/// returns is in `actor`'s pack, and its recipe is known.
+/// Why `item` can't be taken apart by `actor` now, shared by the applier and
+/// `reject_input` so a refusal logs its reason and costs no time. A thing
+/// with nothing to return whose recipe is known is refused: taking it apart
+/// would only destroy it.
+pub(crate) fn salvageable(
+    state: &GameState,
+    actor: Entity,
+    item: Entity,
+) -> Result<(), &'static str> {
+    if !holding::carried(&state.world, actor).contains(&item) {
+        return Err("You do not carry that.");
+    }
+    let Ok(salvage) = state.world.get::<&Salvage>(item) else {
+        return Err("You cannot take that apart.");
+    };
+    let knows = state
+        .world
+        .get::<&Recipes>(actor)
+        .is_ok_and(|known| known.0.contains(&salvage.recipe));
+    if salvage.returns.is_empty() && knows {
+        return Err("It is scrap already. Apart, it would be smaller scrap.");
+    }
+    Ok(())
+}
+
+/// What taking a thing apart gives, as a fact: each return's noun, then
+/// the recipe as `learn` words it ("sapling, how to make shortbow").
+pub(crate) fn salvage_gives(state: &GameState, salvage: &Salvage) -> String {
+    let mut parts: Vec<String> = salvage
+        .returns
+        .iter()
+        .map(|part| {
+            let noun = state.blueprints.get(part).and_then(|b| b.noun());
+            noun.unwrap_or(part).to_string()
+        })
+        .collect();
+    parts.push(format!("how to make {}", salvage.recipe.to_lowercase()));
+    parts.join(", ")
+}
+
+/// "a sapling", "an arrow".
+fn with_article(noun: &str) -> String {
+    let article = if noun.starts_with(['a', 'e', 'i', 'o', 'u']) {
+        "an"
+    } else {
+        "a"
+    };
+    format!("{article} {noun}")
+}
+
+/// `Command::Salvage` applier: `item` is gone (with what it holds), what it
+/// returns is in `actor`'s pack every time, and its recipe is known after the
+/// first. No XP and no roll: what it gives is materials (docs/plans/salvage.md).
 pub(crate) fn salvage(state: &mut GameState, actor: Entity, item: Entity) {
+    if salvageable(state, actor, item).is_err() {
+        return;
+    }
     let Some(salvage) = state.world.get::<&Salvage>(item).ok().map(|s| (*s).clone()) else {
         return;
     };
-    let message = Subject::of(&state.world, actor).sentence(
+    let who = Subject::of(&state.world, actor);
+    let message = who.sentence(
         "take",
         &format!("{} apart", Subject::of(&state.world, item).noun()),
     );
     state.log.push(message);
     holding::unstow(&mut state.world, actor, item);
     crate::command::despawn_with_holdings(state, item);
+    let mut kept = Vec::new();
     for part in &salvage.returns {
-        let _ = state.spawn(Spawn::blueprint(part).carried_by(actor));
+        if state
+            .spawn(Spawn::blueprint(part).carried_by(actor))
+            .is_ok()
+        {
+            let noun = state.blueprints.get(part).and_then(|b| b.noun());
+            kept.push(with_article(noun.unwrap_or(part)));
+        }
+    }
+    if let Some((last, rest)) = kept.split_last() {
+        let list = if rest.is_empty() {
+            last.clone()
+        } else {
+            format!("{} and {last}", rest.join(", "))
+        };
+        state.log.push(who.sentence("keep", &list));
     }
     learn(state, actor, &salvage.recipe);
 }
@@ -642,54 +712,173 @@ mod tests {
             .is_ok_and(|known| known.0.iter().any(|name| name == recipe))
     }
 
-    #[test]
-    fn taking_a_thing_apart_teaches_its_recipe_once_per_kind_and_returns_its_parts() {
-        let mut state = learner();
-        // Whatever in the data can be taken apart, and what it gives.
-        let (name, salvage) = state
+    /// Blueprints in the data with a `Salvage` part: (name, what it gives).
+    fn salvage_kinds(state: &GameState) -> Vec<(String, Salvage)> {
+        state
             .blueprints
             .items()
             .into_iter()
-            .find_map(|id| {
+            .filter_map(|id| {
                 let bp = state.blueprints.by_id(id)?;
                 bp.components.iter().find_map(|def| match def {
                     ComponentDef::Salvage(s) => Some((bp.name.clone(), s.clone())),
                     _ => None,
                 })
             })
-            .expect("something in the data can be taken apart");
+            .collect()
+    }
+
+    fn made(state: &GameState) -> Vec<String> {
+        holding::carried(&state.world, state.player)
+            .into_iter()
+            .filter_map(|thing| {
+                state
+                    .world
+                    .get::<&crate::entity::Made>(thing)
+                    .ok()
+                    .map(|m| m.0.clone())
+            })
+            .collect()
+    }
+
+    /// Spawns `name` into the pack and takes it apart through the keyboard's action.
+    fn take_apart(state: &mut GameState, name: &str) -> Entity {
         let player = state.player;
-        let study = |state: &mut GameState| {
-            let thing = state
-                .spawn(Spawn::blueprint(&name).carried_by(player))
-                .unwrap();
-            crate::time::take_turn(
-                state,
-                crate::input::PlayerAction::Study(ItemRef::of(&state.world, thing).unwrap()),
-            );
-            thing
-        };
-        let first = study(&mut state);
-        assert!(!state.world.contains(first), "taken apart");
-        assert!(knows(&state, &salvage.recipe));
-        let made = |state: &GameState| {
-            holding::carried(&state.world, player)
-                .into_iter()
-                .filter_map(|thing| {
-                    state
-                        .world
-                        .get::<&crate::entity::Made>(thing)
-                        .ok()
-                        .map(|m| m.0.clone())
-                })
-                .collect::<Vec<_>>()
-        };
-        assert_eq!(made(&state), salvage.returns);
-        let second = study(&mut state);
-        assert!(
-            state.world.contains(second),
-            "once per kind: the second is kept"
+        let thing = state
+            .spawn(Spawn::blueprint(name).carried_by(player))
+            .unwrap();
+        crate::time::take_turn(
+            state,
+            crate::input::PlayerAction::Salvage(ItemRef::of(&state.world, thing).unwrap()),
         );
+        thing
+    }
+
+    #[test]
+    fn taking_a_thing_apart_uses_it_up_returns_its_parts_and_teaches_its_recipe() {
+        let mut state = learner();
+        let (name, salvage) = salvage_kinds(&state)
+            .into_iter()
+            .find(|(_, s)| !s.returns.is_empty())
+            .expect("something in the data returns parts");
+        let before = state.now;
+        let first = take_apart(&mut state, &name);
+        assert!(!state.world.contains(first), "taken apart");
+        assert!(state.now > before, "it takes time");
+        assert!(knows(&state, &salvage.recipe));
+        assert_eq!(made(&state), salvage.returns);
+        let keep = state
+            .log
+            .recent(3)
+            .any(|line| line.starts_with("You keep "));
+        assert!(keep, "the returns are logged");
+        // Every copy: a second of the kind goes the same way and returns again.
+        let second = take_apart(&mut state, &name);
+        assert!(!state.world.contains(second), "every copy");
+        let twice: Vec<String> = salvage
+            .returns
+            .iter()
+            .chain(&salvage.returns)
+            .cloned()
+            .collect();
+        assert_eq!(made(&state), twice);
+    }
+
+    #[test]
+    fn a_thing_with_nothing_to_return_is_refused_once_its_recipe_is_known() {
+        let mut state = learner();
+        let Some((name, salvage)) = salvage_kinds(&state)
+            .into_iter()
+            .find(|(_, s)| s.returns.is_empty())
+        else {
+            return;
+        };
+        let first = take_apart(&mut state, &name);
+        assert!(!state.world.contains(first), "the first teaches");
+        assert!(knows(&state, &salvage.recipe));
+        let before = state.now;
+        let second = take_apart(&mut state, &name);
+        assert!(state.world.contains(second), "refused");
+        assert_eq!(state.now, before, "no time spent");
+        assert_eq!(
+            crate::testkit::last_log(&state),
+            "It is scrap already. Apart, it would be smaller scrap."
+        );
+    }
+
+    #[test]
+    fn a_thing_that_cannot_be_taken_apart_or_is_worn_is_refused_at_no_cost() {
+        let mut state = learner();
+        let plain = state
+            .blueprints
+            .items()
+            .into_iter()
+            .filter_map(|id| state.blueprints.by_id(id))
+            .find(|bp| {
+                !bp.components
+                    .iter()
+                    .any(|def| matches!(def, ComponentDef::Salvage(_)))
+            })
+            .map(|bp| bp.name.clone())
+            .expect("something has no Salvage part");
+        let before = state.now;
+        let thing = take_apart(&mut state, &plain);
+        assert!(state.world.contains(thing));
+        assert_eq!(state.now, before);
+        assert_eq!(
+            crate::testkit::last_log(&state),
+            "You cannot take that apart."
+        );
+        // Worn: not in the pack, so not carried.
+        let (name, _) = salvage_kinds(&state).remove(0);
+        let player = state.player;
+        let worn = state
+            .spawn(Spawn::blueprint(&name).carried_by(player))
+            .unwrap();
+        let item = ItemRef::of(&state.world, worn).unwrap();
+        crate::time::take_turn(
+            &mut state,
+            crate::input::PlayerAction::Equip { item, part: None },
+        );
+        if !holding::carried(&state.world, player).contains(&worn) {
+            let before = state.now;
+            crate::time::take_turn(&mut state, crate::input::PlayerAction::Salvage(item));
+            assert!(state.world.contains(worn));
+            assert_eq!(state.now, before);
+            assert_eq!(crate::testkit::last_log(&state), "You do not carry that.");
+        }
+    }
+
+    #[test]
+    fn study_leaves_a_thing_with_only_salvage_whole() {
+        let mut state = learner();
+        let (name, _) = salvage_kinds(&state).remove(0);
+        let player = state.player;
+        let thing = state
+            .spawn(Spawn::blueprint(&name).carried_by(player))
+            .unwrap();
+        let item = ItemRef::of(&state.world, thing).unwrap();
+        crate::time::take_turn(&mut state, crate::input::PlayerAction::Study(item));
+        assert!(state.world.contains(thing));
+        assert!(crate::testkit::last_log(&state).contains("nothing to learn"));
+    }
+
+    #[test]
+    fn the_view_says_what_taking_apart_gives() {
+        let mut state = learner();
+        let (name, salvage) = salvage_kinds(&state).remove(0);
+        let player = state.player;
+        let _ = state
+            .spawn(Spawn::blueprint(&name).carried_by(player))
+            .unwrap();
+        let view = crate::view::inventory_view(&state).remove(0);
+        assert!(view.salvage);
+        let line = view
+            .facts
+            .iter()
+            .find(|fact| fact.starts_with("take apart: "))
+            .expect("a fact line");
+        assert!(line.ends_with(&format!("how to make {}", salvage.recipe.to_lowercase())));
     }
 
     #[test]

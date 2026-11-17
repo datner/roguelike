@@ -3,7 +3,7 @@ permalink: roguelike/plans/salvage
 title: salvage
 type: note
 status: open
-open_slices: 3
+open_slices: 2
 ---
 
 # Plan: salvage — taking a thing apart, from the inventory, every time
@@ -78,7 +78,7 @@ has things to take apart, and shows it. It builds no new crafting.
 
 ## Slices
 
-### 1. The take-apart command — open (development)
+### 1. The take-apart command — done (development)
 
 - Use the `add-command` skill. Add `PlayerAction::Salvage(ItemRef)` (input.rs, "Take a carried item
   apart"), `Command::Salvage { actor, item }` with both in `Command::participants`, its arm in

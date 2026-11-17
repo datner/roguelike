@@ -165,6 +165,11 @@ pub(crate) enum Command {
     },
     /// A turn of drills with what `actor` wields.
     Practice(Entity),
+    /// `actor` takes `item` apart (`craft::salvage`).
+    Salvage {
+        actor: Entity,
+        item: Entity,
+    },
     /// Make recipe `recipe` (an index into `Blueprints::recipes`), each slot
     /// from its chosen material or, if none, the first that fits
     /// (`craft::ready`).
@@ -309,6 +314,7 @@ impl Command {
             } => [Some(actor), Some(technique)],
             Command::FollowStyle { actor, style } => [Some(actor), Some(style)],
             Command::Study { actor, item } => [Some(actor), Some(item)],
+            Command::Salvage { actor, item } => [Some(actor), Some(item)],
             Command::Craft { actor, .. } => [Some(actor), None],
             Command::Practice(actor)
             | Command::Close(actor)
@@ -417,6 +423,7 @@ pub(crate) fn apply_commands(state: &mut GameState) {
             } => crate::technique::perform(state, actor, technique, at),
             Command::FollowStyle { actor, style } => crate::style::follow(state, actor, style),
             Command::Study { actor, item } => crate::training::study(state, actor, item),
+            Command::Salvage { actor, item } => crate::craft::salvage(state, actor, item),
             Command::Craft {
                 actor,
                 recipe,
@@ -544,6 +551,10 @@ pub(crate) fn reject_input(state: &mut GameState, command: &Command) -> bool {
             }
             state.log.push("There is nothing here to pick up.");
         }
+        Command::Salvage { actor, item } => match crate::craft::salvageable(state, actor, item) {
+            Ok(()) => return false,
+            Err(why) => state.log.push(why),
+        },
         Command::Craft {
             actor,
             recipe,

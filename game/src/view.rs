@@ -55,12 +55,15 @@ pub struct ItemView {
     pub trains: Vec<String>,
     /// It holds a lesson or a technique to study.
     pub lesson: bool,
+    /// It can be taken apart (it has a `Salvage` part).
+    pub salvage: bool,
     /// What it does, a line per part, for a panel's details.
     pub facts: Vec<String>,
 }
 
 /// What `item` does, read from its parts: dice, reach, armor, light, notes.
-fn facts(world: &World, item: Entity) -> Vec<String> {
+fn facts(state: &GameState, item: Entity) -> Vec<String> {
+    let world = &state.world;
     let mut facts = Vec::new();
     if let Ok(w) = world.get::<&Weapon>(item) {
         let (min, max, kinds, stat) = (w.min, w.max, w.types.words(), w.stat.abbr());
@@ -105,6 +108,12 @@ fn facts(world: &World, item: Entity) -> Vec<String> {
     if let Ok(note) = world.get::<&Note>(item) {
         facts.push(note.0.clone());
     }
+    if let Ok(salvage) = world.get::<&crate::entity::Salvage>(item) {
+        facts.push(format!(
+            "take apart: {}",
+            crate::craft::salvage_gives(state, &salvage)
+        ));
+    }
     facts
 }
 
@@ -147,11 +156,12 @@ impl ItemView {
             note: note(world, item),
             lesson: world.satisfies::<&Lesson>(item)
                 || world.satisfies::<&crate::entity::Teaches>(item),
+            salvage: world.satisfies::<&crate::entity::Salvage>(item),
             trains: skill::of_item(world, book, item)
                 .into_iter()
                 .filter_map(|id| book.get(id).map(|def| def.name.clone()))
                 .collect(),
-            facts: facts(world, item),
+            facts: facts(state, item),
         })
     }
 }

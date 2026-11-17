@@ -217,6 +217,16 @@ pub fn take_turn(state: &mut GameState, action: PlayerAction) {
                 item,
             }
         }
+        PlayerAction::Salvage(item) => {
+            let Some(item) = item.find(&state.world, &carried(state)) else {
+                state.log.push("You do not carry that.");
+                return;
+            };
+            Command::Salvage {
+                actor: player,
+                item,
+            }
+        }
         PlayerAction::Craft { recipe, inputs } => {
             let carried = carried(state);
             let mut found = [None; crate::craft::MAX_SLOTS];

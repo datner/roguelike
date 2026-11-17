@@ -38,6 +38,9 @@ pub const STUDY: i64 = 5 * STANDARD;
 pub const PRACTICE: i64 = STANDARD;
 /// Making one thing (docs/plans/crafting.md); a batch is a run of them.
 pub const CRAFT: i64 = 2 * STANDARD;
+/// Taking a thing apart: shorter than study (nothing is read), long enough
+/// that nobody does it next to a goblin (docs/plans/salvage.md).
+pub const SALVAGE: i64 = 3 * STANDARD;
 /// Closing a door.
 pub const CLOSE: i64 = STANDARD;
 /// Opening one, the move into it: a turn and a half, so a pursuer that opens
@@ -73,6 +76,7 @@ pub(crate) fn of(command: &Command) -> Option<(Entity, i64)> {
         Command::Study { actor, .. } => Some((actor, STUDY)),
         Command::Practice(actor) => Some((actor, PRACTICE)),
         Command::Craft { actor, .. } => Some((actor, CRAFT)),
+        Command::Salvage { actor, .. } => Some((actor, SALVAGE)),
         Command::Close(actor) => Some((actor, CLOSE)),
         Command::Descend(actor) | Command::Ascend(actor) => Some((actor, STAIRS)),
         Command::WaitForPhase { actor, .. } => Some((actor, WAIT_FOR_PHASE)),
