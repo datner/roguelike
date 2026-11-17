@@ -212,6 +212,10 @@ impl Overlay {
                 let item = items.get(self.selected).filter(|item| item.lesson)?.item;
                 Some(OverlayAction::Act(PlayerAction::Study(item)))
             }
+            OverlayInput::Salvage => {
+                let item = items.get(self.selected).filter(|item| item.salvage)?.item;
+                Some(OverlayAction::Act(PlayerAction::Salvage(item)))
+            }
             OverlayInput::Nock | OverlayInput::Quiver => {
                 let item = items.get(self.selected).filter(|item| item.ammo)?.item;
                 Some(OverlayAction::Act(if input == OverlayInput::Nock {
@@ -381,7 +385,7 @@ impl Overlay {
     /// What can be done to the focused row, as the inputs that do it: for a
     /// context menu, and the same choices the hint line names.
     pub fn actions(&self, contents: &Contents) -> Vec<(&'static str, OverlayInput)> {
-        use OverlayInput::{Drop, Nock, Quiver, Select, Study};
+        use OverlayInput::{Drop, Nock, Quiver, Salvage, Select, Study};
         match (self.tab, self.picking) {
             (Tab::Equipment, Some(_)) => vec![("Equip", Select)],
             (Tab::Equipment, None) => match contents.equipment.get(self.selected) {
@@ -393,7 +397,13 @@ impl Overlay {
                 Some(item) if item.ammo => {
                     vec![("Nock", Nock), ("Put in quiver", Quiver), ("Drop", Drop)]
                 }
+                Some(item) if item.lesson && item.salvage => {
+                    vec![("Study", Study), ("Take apart", Salvage), ("Drop", Drop)]
+                }
                 Some(item) if item.lesson => vec![("Study", Study), ("Drop", Drop)],
+                Some(item) if item.salvage => {
+                    vec![("Equip", Select), ("Take apart", Salvage), ("Drop", Drop)]
+                }
                 Some(_) => vec![("Equip", Select), ("Drop", Drop)],
                 None => Vec::new(),
             },
@@ -456,14 +466,19 @@ impl Overlay {
                 let chosen = contents.inventory.get(self.selected);
                 let ammo = chosen.is_some_and(|item| item.ammo);
                 let lesson = chosen.is_some_and(|item| item.lesson);
+                let salvage = chosen.is_some_and(|item| item.salvage);
                 (
                     Title::Tabs(Tab::Inventory),
                     item_lines(contents.inventory, self.selected),
                     Some(self.selected),
                     if ammo {
                         "n nock  v quiver  d drop  Esc close"
+                    } else if lesson && salvage {
+                        "r study  x take apart  d drop  Tab equipment  Esc close"
                     } else if lesson {
                         "r study  d drop  Tab equipment  Esc close"
+                    } else if salvage {
+                        "Enter equip  x take apart  d drop  Tab equipment  Esc close"
                     } else {
                         "Enter equip  d drop  Tab equipment  Esc close"
                     },

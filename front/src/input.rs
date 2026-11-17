@@ -15,6 +15,8 @@ pub enum OverlayInput {
     Quiver,
     /// Study the selected item's lesson.
     Study,
+    /// Take the selected item apart.
+    Salvage,
     Close,
     /// Show the inventory view, or close if it is showing.
     Inventory,

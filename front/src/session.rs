@@ -590,6 +590,60 @@ mod tests {
             .count()
     }
 
+    /// Opens the inventory with the row named `noun` focused.
+    fn focus_carried(session: &mut Session, noun: &str) {
+        let row = game::inventory_view(session.state())
+            .iter()
+            .position(|item| item.name == noun)
+            .expect("carried");
+        session.handle(Input::Game(InputEvent::Inventory));
+        session.handle(Input::List(OverlayInput::Focus(row)));
+    }
+
+    fn inventory_hint(session: &Session) -> &'static str {
+        let Mode::Overlay(overlay) = session.mode() else {
+            panic!("no overlay");
+        };
+        let views = crate::overlay::Views::of(session.state());
+        overlay.view(&views.contents()).hint
+    }
+
+    #[test]
+    fn x_takes_a_thing_apart_from_the_inventory_every_time() {
+        let mut session = carrying(&["CrudeBow", "RustyKnife", "RustyKnife"]);
+        focus_carried(&mut session, "crude bow");
+        assert!(inventory_hint(&session).contains("x take apart"));
+        let Mode::Overlay(overlay) = session.mode() else {
+            panic!("no overlay");
+        };
+        let views = crate::overlay::Views::of(session.state());
+        let labels: Vec<_> = overlay
+            .actions(&views.contents())
+            .into_iter()
+            .map(|(label, _)| label)
+            .collect();
+        assert_eq!(labels, ["Equip", "Take apart", "Drop"]);
+        let before = session.state().now;
+        session.handle(Input::List(OverlayInput::Salvage));
+        assert!(session.state().now > before, "a turn is spent");
+        assert_eq!(carried(&session, "crude bow"), 0);
+        assert_eq!(carried(&session, "sapling"), 1);
+
+        // The knife teaches once; the second is refused, in the voice, for free.
+        for turn_spent in [true, false] {
+            session.handle(Input::List(OverlayInput::Close));
+            focus_carried(&mut session, "rusty knife");
+            let before = session.state().now;
+            session.handle(Input::List(OverlayInput::Salvage));
+            assert_eq!(session.state().now > before, turn_spent);
+        }
+        assert_eq!(carried(&session, "rusty knife"), 1);
+        assert_eq!(
+            last_log(&session),
+            "It is scrap already. Apart, it would be smaller scrap."
+        );
+    }
+
     #[test]
     fn m_lists_the_recipes_and_enter_makes_one_with_what_fits() {
         let mut session = carrying(&["Sapling", "Flint"]);

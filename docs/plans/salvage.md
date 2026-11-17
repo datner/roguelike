@@ -3,7 +3,7 @@ permalink: roguelike/plans/salvage
 title: salvage
 type: note
 status: open
-open_slices: 2
+open_slices: 1
 ---
 
 # Plan: salvage — taking a thing apart, from the inventory, every time
@@ -105,7 +105,7 @@ has things to take apart, and shows it. It builds no new crafting.
 Done when: the tests above pass, `scripts/check.sh --changed` is green, then `scripts/check.sh nudge`
 (the slice adds tests that read content), the slice is marked done here and committed.
 
-### 2. Taking apart from the keyboard — open (development)
+### 2. Taking apart from the keyboard — done (development)
 
 - Use the `add-ui` skill. Add `OverlayInput::Salvage`; in `Overlay::handle_inventory` it acts with
   `PlayerAction::Salvage` on the selected row when its `salvage` is true, and does nothing otherwise.

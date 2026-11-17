@@ -128,6 +128,7 @@ pub fn map_list(press: Press) -> Option<OverlayInput> {
         Press::Char('n') => Some(OverlayInput::Nock),
         Press::Char('v') => Some(OverlayInput::Quiver),
         Press::Char('r') => Some(OverlayInput::Study),
+        Press::Char('x') => Some(OverlayInput::Salvage),
         Press::Esc | Press::Char('q') => Some(OverlayInput::Close),
         Press::Char('i') => Some(OverlayInput::Inventory),
         Press::Char('e') => Some(OverlayInput::Equipment),
