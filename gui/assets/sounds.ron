@@ -157,6 +157,16 @@
             Tone(attack: 1, decay: 150, level: 0.42, hz: 115, to: Some(68), glide: Some(90)),
         ],
     ))),
+    // Two soft notes a fifth apart, the second a breath after the first:
+    // under a light blow, nothing announced.
+    ("skill-rises", Synth((
+        length: 700,
+        rms: (-40, -34),
+        parts: [
+            Tone(attack: 30, decay: 260, level: 0.1, hz: 392),
+            Tone(from: 150, attack: 30, decay: 420, level: 0.08, hz: 588),
+        ],
+    ))),
     // A single drop, and the cave answering it.
     ("drip", Synth((
         length: 1400,

@@ -56,6 +56,11 @@ fn recoil(weight: Weight) -> (Duration, f32) {
 pub const STEP: Duration = Duration::from_millis(40);
 /// How long damage and outcome words take to rise and fade.
 pub const RISE: Duration = Duration::from_millis(800);
+/// A skill's rise over the visitor (`Fx::Grew`): slower than a number, so it
+/// is read once the blows are over.
+pub const GROWTH: Duration = Duration::from_millis(1200);
+/// Between the starts of two rises in one turn.
+pub const GROWTH_GAP: Duration = Duration::from_millis(300);
 /// The start of a hit's rise during which the tile flashes.
 const FLASH: f32 = 0.2;
 /// A death, after the recoil: the glyph holds, then sinks through blood into
@@ -170,7 +175,7 @@ pub fn duration(fx: &Fx) -> Duration {
         Fx::Move { .. } => THROWN,
         // Heard, never shown.
         Fx::Heard { .. } => Duration::ZERO,
-        Fx::Grew { .. } => Duration::ZERO,
+        Fx::Grew { .. } => GROWTH,
         // The lean, and the recoil from contact; the held frame is the motion
         // clock's, not the blow's.
         &Fx::Strike { weight, .. } => LEAN.max(CONTACT + recoil(weight).0),
@@ -398,6 +403,8 @@ impl Effects {
             .map_or(now, |end| end.max(now));
         let mut new: Vec<Playing> = Vec::new();
         let mut holds = Vec::new();
+        // Where in `new` the rises are, to start after the blows.
+        let mut rises: Vec<usize> = Vec::new();
         // When the next blow in turn may start.
         let mut beat = now;
         // The last blow's struck tile, its contact and its weight.
@@ -435,7 +442,12 @@ impl Effects {
                     (ready, duration(fx))
                 }
                 // Heard, never shown.
-                Fx::Heard { .. } | Fx::Grew { .. } => continue,
+                Fx::Heard { .. } => continue,
+                // Placed after the loop, once the turn's blows are known.
+                Fx::Grew { .. } => {
+                    rises.push(new.len());
+                    (now, duration(fx))
+                }
                 Fx::Flight(_) => {
                     let start = flights;
                     flights += duration(fx);
@@ -469,6 +481,21 @@ impl Effects {
                 start,
                 length,
             });
+        }
+        // A rise plays after the turn's blows and what they did, so it never
+        // covers a number; two in a turn, one after the other.
+        let after = new
+            .iter()
+            .filter(|playing| {
+                matches!(
+                    playing.fx,
+                    Fx::Strike { .. } | Fx::Damage { .. } | Fx::Outcome { .. }
+                )
+            })
+            .map(|playing| playing.start + playing.length)
+            .fold(now, Instant::max);
+        for (nth, &at) in rises.iter().enumerate() {
+            new[at].start = after + GROWTH_GAP * u32::try_from(nth).unwrap_or(u32::MAX);
         }
         (new, holds)
     }
@@ -938,11 +965,17 @@ impl Effects {
                     // A row above the damage, which a graze also deals.
                     rise(painter, rect_of(at), 1.5, word(kind), FG, t);
                 }
-                Fx::Death { .. }
-                | Fx::Move { .. }
-                | Fx::Strike { .. }
-                | Fx::Heard { .. }
-                | Fx::Grew { .. } => {}
+                Fx::Grew { at, skill, level } => {
+                    rise(
+                        painter,
+                        rect_of(*at),
+                        2.5,
+                        &format!("{skill} {level}"),
+                        FG,
+                        t,
+                    );
+                }
+                Fx::Death { .. } | Fx::Move { .. } | Fx::Strike { .. } | Fx::Heard { .. } => {}
             }
         }
     }
@@ -1113,6 +1146,48 @@ mod tests {
             blocked: 0,
             to_player: false,
         }
+    }
+
+    fn grew(skill: &str, level: u32) -> Fx {
+        Fx::Grew {
+            at: (0, 0),
+            skill: skill.to_string(),
+            level,
+        }
+    }
+
+    #[test]
+    fn a_rise_plays_after_the_last_blows_outcome_and_two_are_a_gap_apart() {
+        let now = Instant::now();
+        let mut effects = Effects::default();
+        // The rise is pushed during the blow, before its outcome.
+        effects.add(
+            vec![
+                strike(1, 2, (0, 0), (1, 0), Weight::Solid),
+                grew("dodge", 3),
+                hit((1, 0)),
+                grew("poise", 2),
+            ],
+            now,
+            None,
+        );
+        let start = |i: usize| effects.playing[i].start;
+        let outcome_end = start(2) + effects.playing[2].length;
+        assert!(
+            start(1) >= outcome_end,
+            "after the number it must not cover"
+        );
+        assert!(start(1) >= start(0) + effects.playing[0].length);
+        assert_eq!(start(3), start(1) + GROWTH_GAP);
+        assert_eq!(effects.playing[1].length, GROWTH);
+    }
+
+    #[test]
+    fn a_rise_alone_starts_at_once() {
+        let now = Instant::now();
+        let mut effects = Effects::default();
+        effects.add(vec![grew("dodge", 3)], now, None);
+        assert_eq!(effects.playing[0].start, now);
     }
 
     #[test]

@@ -12,7 +12,7 @@ use crate::testing::{WINDOW, harness, press_key, set_clock, setup, type_text, wi
 use super::*;
 
 /// Every shot, in the order they render.
-const SHOTS: [&str; 31] = [
+const SHOTS: [&str; 32] = [
     "menu",
     "origins",
     "play",
@@ -44,6 +44,7 @@ const SHOTS: [&str; 31] = [
     "ground",
     "dust",
     "boulders",
+    "grow",
 ];
 
 /// The `fx` sheet: this many frames, this far apart, from when the effects
@@ -590,6 +591,79 @@ fn strike_sheet(dying: bool) -> RgbaImage {
     side_by_side(&frames)
 }
 
+/// The `grow` strip: on the first floor a goblin's blow at the hero is
+/// dodged, which raises Dodge (fed by hand): the blow at its contact, then the
+/// rise "dodge 4" over the hero at 0.2, 0.6 and 1.0 s of its 1.2.
+fn grow_sheet() -> RgbaImage {
+    use crate::fx::CONTACT;
+    let start = Instant::now();
+    set_clock(Some(start));
+    let setup = setup("shot-grow");
+    let mut state = first_floor(&setup);
+    let (w, h) = (state.map.width, state.map.height);
+    let map = state.map.clone();
+    let open = |x: i32, y: i32| game::Tile::is_open(map.get(x, y));
+    let middle = (0..h)
+        .flat_map(|y| (0..w).map(move |x| (x, y)))
+        .filter(|&(x, y)| (-2..=3).all(|dx| (-1..=1).all(|dy| open(x + dx, y + dy))))
+        .min_by_key(|&(x, y)| (x - w / 2).abs() + (y - h / 2).abs())
+        .expect("open ground");
+    game::testing::put_player(&mut state, middle);
+    // A turn to see from the new tile, before the goblin is there to strike.
+    game::take_turn(&mut state, game::PlayerAction::Wait);
+    let goblin = game::testing::hostile_along(&mut state, "Goblin", (1, 0), 1).unwrap();
+    let layers = render_layers(&state, 40, 30, Flicker::at(0.0));
+    let seq = |at| {
+        let creature = layers.creatures.iter().find(|creature| creature.at == at);
+        creature.expect("in view").who
+    };
+    let turn = vec![
+        game::Fx::Strike {
+            who: seq(goblin),
+            whom: seq(middle),
+            from: goblin,
+            at: middle,
+            weight: game::Weight::Light,
+        },
+        game::Fx::Grew {
+            at: middle,
+            skill: "dodge".to_string(),
+            level: 4,
+        },
+        game::Fx::Outcome {
+            at: middle,
+            kind: game::Outcome::Dodge,
+        },
+    ];
+    std::fs::create_dir_all(&setup.saves_dir).unwrap();
+    let save = front::saves::path(&setup.saves_dir, "hero").unwrap();
+    std::fs::write(save, game::save::to_ron(&state).unwrap()).unwrap();
+    let mut harness = harness(App::new(setup, Some("hero".into())));
+    harness.state_mut().started = start;
+    let timed = harness.state_mut().effects.add(turn, start, None);
+    let rises = timed[1].times.as_ref().expect("the rise is planned").start;
+    let ms = Duration::from_millis;
+    let times = [
+        CONTACT + ms(40),
+        rises + ms(200),
+        rises + ms(600),
+        rises + ms(1000),
+    ];
+    let (x, y, w, h) = region("map").unwrap();
+    let (cw, ch) = AROUND;
+    let around = (x + (w - cw) / 2.0, y + (h - ch) / 2.0, cw, ch);
+    let frames: Vec<RgbaImage> = times
+        .iter()
+        .map(|&at| {
+            set_clock(Some(start + at));
+            harness.step();
+            crop(&harness.render().unwrap(), around)
+        })
+        .collect();
+    set_clock(None);
+    side_by_side(&frames)
+}
+
 fn side_by_side(frames: &[RgbaImage]) -> RgbaImage {
     const GAP: u32 = 2;
     let (w, h) = frames.first().map_or((0, 0), RgbaImage::dimensions);
@@ -655,6 +729,7 @@ fn screenshots() {
             "ground" => ground_sheet(),
             "dust" => dust_sheet(),
             "boulders" => boulders_sheet(),
+            "grow" => grow_sheet(),
             _ => crop(&scene(name).render().unwrap(), region),
         };
         save(&dir, name, &image);

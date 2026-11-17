@@ -36,10 +36,11 @@ pub enum Cue {
     End,
     Heard,
     Drip,
+    SkillRises,
 }
 
 impl Cue {
-    pub const ALL: [Cue; 17] = [
+    pub const ALL: [Cue; 18] = [
         Cue::Step,
         Cue::StepWet,
         Cue::StepGrass,
@@ -57,6 +58,7 @@ impl Cue {
         Cue::End,
         Cue::Heard,
         Cue::Drip,
+        Cue::SkillRises,
     ];
 
     /// Its row's name in `gui/assets/sounds.ron`.
@@ -79,6 +81,7 @@ impl Cue {
             Cue::End => "end",
             Cue::Heard => "heard",
             Cue::Drip => "drip",
+            Cue::SkillRises => "skill-rises",
         }
     }
 
@@ -217,7 +220,8 @@ pub fn soundings(turn: &[Timed], ear: &Ear, ground: &Grid<Terrain>, still: bool)
             Fx::Heard { from, .. } => sound(Cue::Heard, from, start, Track::Heard),
             // The blow's cue says it.
             Fx::Damage { .. } => {}
-            Fx::Grew { .. } => {}
+            // Unpanned, at the visitor: the rise is theirs.
+            Fx::Grew { .. } => sound(Cue::SkillRises, ear.at, start, Track::Events),
         }
     }
     all.sort_by_key(|sounding| sounding.start);
@@ -341,6 +345,27 @@ mod tests {
 
     fn cues(soundings: &[Sounding]) -> Vec<(Cue, Duration)> {
         soundings.iter().map(|s| (s.cue, s.start)).collect()
+    }
+
+    #[test]
+    fn a_rise_sounds_once_each_unpanned_on_the_near_track() {
+        let grew = |skill: &str| Fx::Grew {
+            at: (10, 10),
+            skill: skill.to_string(),
+            level: 2,
+        };
+        let sounded = heard(vec![grew("dodge"), grew("poise")], false, &floor());
+        let rises: Vec<_> = sounded
+            .iter()
+            .filter(|s| s.cue == Cue::SkillRises)
+            .collect();
+        assert_eq!(rises.len(), 2);
+        assert!(
+            rises
+                .iter()
+                .all(|s| s.pan == 0.0 && s.track == Track::Events)
+        );
+        assert!(rises[1].start >= rises[0].start + crate::fx::GROWTH_GAP);
     }
 
     #[test]

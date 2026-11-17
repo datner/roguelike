@@ -3,7 +3,7 @@ title: growth-felt
 type: note
 permalink: roguelike/plans/growth-felt
 status: open
-open_slices: 4
+open_slices: 3
 ---
 
 # Plan: growth-felt (progress you notice, ideas you can guess at)
@@ -137,7 +137,7 @@ committed.
 Done when: the tests pass, `scripts/check.sh --changed` is green, the slice is marked done and
 committed.
 
-### 3. The rise on the map — open (development)
+### 3. The rise on the map — done (development)
 
 - Draw `Fx::Grew` in `gui::fx`: `rise` over its tile, text "{skill} {level}", lift 2.5,
   length `GROWTH` (1.2 s, a constant at the top with the others), the plain foreground colour;
