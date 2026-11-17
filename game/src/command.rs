@@ -658,11 +658,52 @@ fn is_wall(state: &GameState, (x, y): (i32, i32)) -> bool {
 
 /// Walking into a closed door opens it, and that is the move.
 fn open_door(state: &mut GameState, entity: Entity, (x, y): (i32, i32)) {
+    // Whoever stands beside the door and was hidden by it is the ambush: the
+    // opener ends off balance for them to spend.
+    let caught = !ambushers(state, entity, (x, y)).is_empty();
     state.map.set(x, y, Tile::DoorOpen);
     if crate::ai::can_see_player(state, entity) || entity == state.player {
         let opener = Subject::of(&state.world, entity);
         state.log.push(opener.sentence("open", "the door"));
     }
+    if caught {
+        if crate::ai::can_see_player(state, entity) || entity == state.player {
+            let opener = Subject::of(&state.world, entity);
+            state
+                .log
+                .push(opener.sentence("be", "caught in the doorway"));
+        }
+        effect::unbalance(state, entity);
+    }
+}
+
+/// The awake enemies of `opener` standing beside the closed door at `door`
+/// that it does not perceive: the player, not in view; a creature, not
+/// perceived by it. Dozers don't count, so a castle's sleepers by a door stay
+/// an ambush for the player.
+fn ambushers(state: &GameState, opener: Entity, door: (i32, i32)) -> Vec<Entity> {
+    let world = &state.world;
+    let Some(me) = world.get::<&Position>(opener).ok().map(|p| *p) else {
+        return Vec::new();
+    };
+    world
+        .query::<(Entity, &Position)>()
+        .with::<&Health>()
+        .without::<&Dead>()
+        .without::<&crate::entity::Dozing>()
+        .iter()
+        .filter(|&(other, at)| {
+            other != opener
+                && (at.x - door.0).abs().max((at.y - door.1).abs()) <= 1
+                && crate::side::enemies(world, opener, other)
+                && if opener == state.player {
+                    state.visible.get(at.x, at.y) != Some(&true)
+                } else {
+                    !crate::ai::perceives(state, opener, me, other, *at)
+                }
+        })
+        .map(|(other, _)| other)
+        .collect()
 }
 
 /// `Command::Close`: the first open door beside `actor` (in `Dir::ALL`

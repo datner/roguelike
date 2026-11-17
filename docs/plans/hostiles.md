@@ -3,7 +3,7 @@ permalink: roguelike/plans/hostiles
 title: hostiles
 type: note
 status: open
-open_slices: 2
+open_slices: 1
 ---
 
 # Plan: hostiles (shoves that earn their turn, flights that hold, doors that matter)
@@ -296,7 +296,7 @@ with the slice, the slice is marked done and committed.
 
 As built: `cost::OPEN_DOOR` is `STANDARD + STANDARD / 2`; `ai::opens_a_door` is the one test (cost and forecast); `plan` wraps `branches` and turns a non-follow `Step` into a closed door into `Plan::Open`, so a flee or a route through a door also says "opens the door". Bench, Castle only (the Caves have no doors): off-target numbers 41 to 42; duelist keypresses per floor 46 to 37, pit fighter 66 to 64, wanderer 60 to 67, fletcher floors to Bow 15 about 115 to 94; Magic 15 for the hedge mage 134 to 135. Moves are inside what 20 seeds allow for.
 
-### 9. Caught in the doorway — open (development)
+### 9. Caught in the doorway — done (development)
 
 - In `open_door`, before the door opens, collect the awake enemies of the opener standing
   beside the door tile that it does not perceive (the player: not in `state.visible`); after it
@@ -308,6 +308,10 @@ As built: `cost::OPEN_DOOR` is `STANDARD + STANDARD / 2`; `ai::opens_a_door` is 
 
 Done when: the tests pass, `scripts/check.sh --changed` is green, the bench report is committed
 with the slice, the slice is marked done and committed.
+
+As built: `command::ambushers` finds them (the player's test is `state.visible`, a creature's is `ai::perceives`); the log line is only for an opener the player sees. A lunge spending the opening is not re-tested here: the caught opener carries the same `OffBalance` effect `testkit::open` makes, whose spending `technique.rs` already tests. Bench (Castle): off-target numbers 42 to 41; fletcher reaching floor 6 12 to 9 of 20, wanderer (careful) 1 to 2, fletcher keypresses per floor 59 to 57; deaths by goblin about level. Inside what 20 seeds allow for; the owner may read it as a small hardening of the Castle for builds that open doors blind.
+
+Also found: a dozer a rally's alarm wakes is handed the quarry (`a_dozer_the_alarm_wakes_is_handed_the_quarry`), because `rally`'s ally query's `.without::<(&Dead, &Dozing, &Fleeing, &Quarry)>()` excludes only what has all four (hecs), not any; that query also hands it to dead, fleeing and already-hunting allies. Left as is: not part of this slice.
 
 ### 10. The GDD and the proof — open (mechanical)
 

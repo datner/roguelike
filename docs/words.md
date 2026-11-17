@@ -78,6 +78,7 @@ Said only when the player can see the creature (`docs/plans/hostiles.md`).
 | A fleer calms (`game/src/ai.rs`, `steady`) | — | The goblin steadies. |
 | A cornered fleer turns (`game/src/ai.rs`, `stand`) | — | The goblin turns on you. / The goblin turns on the rat. |
 | A fleeing creature with `Stumbles` loses its step (`game/src/command.rs`, `stumbles`) | — | The goblin stumbles. |
+| A creature opens a door onto an awake enemy beside it that it did not perceive (`game/src/command.rs`, `open_door`) | — | The goblin is caught in the doorway. / You are caught in the doorway. |
 | Its last stand begins and ends (`data/entities/LastStand.ron`, `Quiet`) | The goblin starts desperate. / The goblin stops desperate. | — (the turn on you says it; the odds preview still reads "desperate +20") |
 
 ## Intents: what a hostile will do next

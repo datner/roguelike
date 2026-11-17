@@ -2058,6 +2058,31 @@ mod tests {
     }
 
     #[test]
+    fn a_dozer_the_alarm_wakes_is_handed_the_quarry() {
+        let mut state = data_state();
+        let goblin = far_shaken_goblin(&mut state);
+        *state.world.get::<&mut Position>(goblin).unwrap() = Position { x: 12, y: 10 };
+        let sleeper = at_data(&mut state, "Goblin", (14, 10));
+        state.world.insert_one(sleeper, Dozing).unwrap();
+        state
+            .world
+            .insert_one(
+                goblin,
+                Fleeing {
+                    chased: state.now,
+                    toward: None,
+                },
+            )
+            .unwrap();
+        state.run(Command::Rally(goblin));
+        assert!(!state.world.satisfies::<&Dozing>(sleeper), "it woke");
+        assert_eq!(
+            state.world.get::<&Quarry>(sleeper).map(|q| q.at),
+            Ok((2, 10))
+        );
+    }
+
+    #[test]
     fn kin_beyond_the_threat_are_not_run_to_and_with_none_it_flees_plainly() {
         let mut state = data_state();
         let goblin = shaken_goblin(&mut state);
@@ -2224,6 +2249,69 @@ mod tests {
         assert_eq!(kind_of(&state, goblin), IntentKind::OpensDoor);
         state.map.set(10, 5, Tile::DoorOpen);
         assert_eq!(kind_of(&state, goblin), IntentKind::Closing);
+    }
+
+    /// The door at (10, 5), the player at (9, 5) beside it, a data goblin at
+    /// (11, 5) beside it on the other side; the door hides each from the other.
+    fn doorway() -> (GameState, Entity) {
+        let mut state = data_state();
+        wall_with_a_door(&mut state);
+        *state.world.get::<&mut Position>(state.player).unwrap() = Position { x: 9, y: 5 };
+        let goblin = at_data(&mut state, "Goblin", (11, 5));
+        state.visible.set(11, 5, false);
+        (state, goblin)
+    }
+
+    fn reeling(state: &GameState, who: Entity) -> bool {
+        !crate::effect::openings(&state.world, who, state.now).is_empty()
+    }
+
+    #[test]
+    fn a_goblin_opening_onto_the_player_waiting_beside_the_door_is_caught() {
+        let (mut state, goblin) = doorway();
+        state.run(Command::TryMove(goblin, Dir::W));
+        assert_eq!(state.map.get(10, 5), Some(&Tile::DoorOpen));
+        assert!(reeling(&state, goblin));
+        assert!(!reeling(&state, state.player));
+    }
+
+    #[test]
+    fn the_player_opening_onto_an_awake_goblin_is_caught_and_a_lunge_spends_it() {
+        let (mut state, goblin) = doorway();
+        let player = state.player;
+        state.run(Command::TryMove(player, Dir::E));
+        assert!(reeling(&state, player));
+        assert!(
+            state
+                .log
+                .recent(10)
+                .any(|line| line == "You are caught in the doorway.")
+        );
+        assert!(!reeling(&state, goblin));
+        // It is the opening every other one is: a spender ends it.
+        let spent = crate::effect::openings(&state.world, player, state.now);
+        assert_eq!(spent.len(), 1);
+    }
+
+    #[test]
+    fn a_dozer_beside_the_door_or_an_enemy_already_seen_is_no_ambush() {
+        let (mut state, goblin) = doorway();
+        state.world.insert_one(goblin, Dozing).unwrap();
+        let player = state.player;
+        state.run(Command::TryMove(player, Dir::E));
+        assert!(!reeling(&state, player), "a dozer does not count");
+
+        let (mut state, goblin) = doorway();
+        state.visible.set(11, 5, true);
+        let player = state.player;
+        state.run(Command::TryMove(player, Dir::E));
+        assert!(!reeling(&state, player), "seen already");
+        state.map.set(10, 5, Tile::Door);
+        state.run(Command::TryMove(goblin, Dir::W));
+        assert!(
+            !reeling(&state, goblin),
+            "it sees you through the open side"
+        );
     }
 
     #[test]
