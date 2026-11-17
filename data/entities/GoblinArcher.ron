@@ -11,6 +11,7 @@
         Health(current: 7, max: 7),
         Skirmish,
         Draws,
+        TakesCover,
         Skills({"Archery": 2, "Bow": 2, "Melee": 1}),
     ],
     equipment: ["LeatherArmor", "CrudeBow", "Quiver"],

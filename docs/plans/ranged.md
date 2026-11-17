@@ -3,7 +3,7 @@ permalink: roguelike/plans/ranged
 title: ranged
 type: note
 status: open
-open_slices: 3
+open_slices: 2
 ---
 
 # Plan: ranged — a ranged fight where the best action changes with the ground and the draw
@@ -277,7 +277,7 @@ For the owner: `docs/look.md` has no rule for a tile that blocks walking but not
 atlas no fitting cell, so the boulder is `●` in rubble's warm grey a step brighter (175, 155,
 125), beside rubble's `,` in the new `boulders` shot (`gui/tests/snapshots/boulders.png`).
 
-### 7. Archers take cover — open (development)
+### 7. Archers take cover — done (development)
 
 - Add the part `TakesCover` (a marker); bump `SAVE_VERSION` if not already bumped by an
   unreleased slice.

@@ -51,7 +51,7 @@ macro_rules! with_components {
             ],
             markers: [
                 BlocksMovement, Player, Hostile, Item, Binding, Scroll, SpellAi, TechniqueAi,
-                Roams, SprintAi, Skirmish, Draws, Rallies, Learner, Quiet, Proficiency,
+                Roams, SprintAi, Skirmish, Draws, TakesCover, Rallies, Learner, Quiet, Proficiency,
                 /// From what the holder is, never learned (ADR 0025).
                 Ability,
                 /// Made for one place, never found lying about.
@@ -923,6 +923,12 @@ pub struct Skirmish;
 /// rhythm is draw, loose, draw, loose, and a step costs it the draw.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Draws;
+
+/// A shooter that steps to cover (docs/plans/ranged.md): not pressed and not
+/// in cover from its nearest enemy, it takes one step to a tile where a
+/// boulder covers it and its shot still holds, then draws from there.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TakesCover;
 
 /// Sprinting (`sprint`): steps cost half the energy and a point of stamina,
 /// and attacking is refused.

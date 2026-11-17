@@ -35,6 +35,8 @@ enum Gait {
     Rally,
     /// A skirmisher with a foe at its elbow.
     Back,
+    /// A shooter stepping to where a boulder covers it.
+    Cover,
     /// Toward an enemy it perceives.
     Close,
     /// Toward where it last saw an enemy.
@@ -182,6 +184,12 @@ fn branches(state: &GameState, actor: Entity) -> Plan {
             return Plan::Step(Gait::Back, away);
         }
         let at = (enemy.x, enemy.y);
+        if world.satisfies::<&crate::entity::TakesCover>(actor)
+            && !crate::ranged::in_cover(state, at, (me.x, me.y))
+            && let Some(dir) = cover_step(state, actor, me, enemy)
+        {
+            return Plan::Step(Gait::Cover, dir);
+        }
         if world.satisfies::<&SpellAi>(actor)
             && let Some(spell) = spell_at(state, actor, foe, enemy)
         {
@@ -254,6 +262,8 @@ pub enum IntentKind {
     Rallying,
     /// Backing off to keep its range.
     BackingOff,
+    /// Stepping to where a boulder covers it from its enemy.
+    TakingCover,
     /// Stepping into a closed door: it opens it, which costs more than a step.
     OpensDoor,
     /// A bump on an adjacent enemy.
@@ -319,6 +329,7 @@ pub(crate) fn intent(state: &GameState, actor: Entity) -> Option<Intent> {
             Gait::Flee => IntentKind::Fleeing,
             Gait::Rally => IntentKind::Rallying,
             Gait::Back => IntentKind::BackingOff,
+            Gait::Cover => IntentKind::TakingCover,
             Gait::Close => IntentKind::Closing,
             Gait::Search => IntentKind::Searching,
             Gait::Round => IntentKind::OnRound,
@@ -848,6 +859,43 @@ fn step_away(state: &GameState, actor: Entity, from: Position, threat: Position)
 }
 
 /// Where the nearest living enemy `actor` perceives stands.
+/// The first step (in `Dir::ALL` order) to ground where a boulder covers
+/// `actor` from `enemy`, no enemy stands beside it, and a shot it holds still
+/// reaches `enemy`. Why the shot check: cover it cannot shoot from is a hiding
+/// place, and hiding is the `hostiles` plan's.
+fn cover_step(state: &GameState, actor: Entity, me: Position, enemy: Position) -> Option<Dir> {
+    let world = &state.world;
+    let shots: Vec<technique::Ready> = technique::known(world, actor)
+        .into_iter()
+        .filter_map(|known| technique::ready(state, actor, known).ok())
+        .filter(|ready| ready.loose)
+        .collect();
+    if shots.is_empty() {
+        return None;
+    }
+    let foes: Vec<Position> = world
+        .query::<(Entity, &Position)>()
+        .with::<&Health>()
+        .without::<&Dead>()
+        .iter()
+        .filter(|&(other, _)| other != actor && side::enemies(world, actor, other))
+        .map(|(_, pos)| *pos)
+        .collect();
+    Dir::ALL.into_iter().find(|dir| {
+        let (dx, dy) = dir.delta();
+        let next = Position {
+            x: me.x + dx,
+            y: me.y + dy,
+        };
+        passable(state, actor, next)
+            && crate::ranged::in_cover(state, (enemy.x, enemy.y), (next.x, next.y))
+            && foes.iter().all(|&foe| chebyshev(next, foe) > 1)
+            && shots.iter().any(|ready| {
+                technique::loosed(state, actor, ready, (next.x, next.y), (enemy.x, enemy.y)).is_ok()
+            })
+    })
+}
+
 fn nearest_enemy(state: &GameState, actor: Entity, me: Position) -> Option<(Entity, Position)> {
     let world = &state.world;
     let candidates: Vec<(Entity, Position, SpawnSeq)> = world
@@ -1395,6 +1443,51 @@ mod tests {
             Command::Draw(archer),
             "it draws first"
         );
+    }
+
+    /// Where an archer's `decide` steps to, if it steps.
+    fn step_of(state: &GameState, archer: Entity) -> Option<(i32, i32)> {
+        let Command::TryMove(_, dir) = decide(state, archer) else {
+            return None;
+        };
+        let at = *state.world.get::<&Position>(archer).unwrap();
+        Some((at.x + dir.delta().0, at.y + dir.delta().1))
+    }
+
+    #[test]
+    fn an_archer_in_the_open_steps_behind_a_boulder_then_draws() {
+        let (mut state, archer) = archer_at(Position { x: 6, y: 2 });
+        state.map.set(5, 1, Tile::Boulder);
+        let player = (1, 1);
+        assert!(!crate::ranged::in_cover(&state, player, (6, 2)));
+        assert_eq!(kind_of(&state, archer), IntentKind::TakingCover);
+        let to = step_of(&state, archer).expect("it steps");
+        assert!(crate::ranged::in_cover(&state, player, to));
+        *state.world.get::<&mut Position>(archer).unwrap() = Position { x: to.0, y: to.1 };
+        assert_eq!(decide(&state, archer), Command::Draw(archer));
+    }
+
+    #[test]
+    fn an_archer_with_no_cover_beside_it_draws_where_it_stands_and_one_in_cover_stays() {
+        let (state, archer) = archer_at(Position { x: 6, y: 2 });
+        assert_eq!(decide(&state, archer), Command::Draw(archer));
+        let (mut state, archer) = archer_at(Position { x: 6, y: 1 });
+        state.map.set(5, 1, Tile::Boulder);
+        assert_eq!(decide(&state, archer), Command::Draw(archer));
+    }
+
+    #[test]
+    fn an_archer_never_takes_cover_beside_an_enemy() {
+        let (mut state, archer) = archer_at(Position { x: 3, y: 2 });
+        state.map.set(2, 1, Tile::Boulder);
+        if let Some(to) = step_of(&state, archer) {
+            assert!(chebyshev(Position { x: to.0, y: to.1 }, Position { x: 1, y: 1 }) > 1);
+        }
+        state.map.set(2, 1, Tile::Floor);
+        state.map.set(1, 2, Tile::Boulder);
+        if let Some(to) = step_of(&state, archer) {
+            assert!(chebyshev(Position { x: to.0, y: to.1 }, Position { x: 1, y: 1 }) > 1);
+        }
     }
 
     #[test]

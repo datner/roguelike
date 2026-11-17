@@ -420,6 +420,7 @@ proptest! {
                 | K::Fleeing
                 | K::Rallying
                 | K::BackingOff
+                | K::TakingCover
                 | K::OpensDoor
                 | K::Searching
                 | K::OnRound,

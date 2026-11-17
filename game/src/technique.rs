@@ -820,7 +820,7 @@ pub(crate) fn marked(
 /// A shot's footprint: aimed within reach and view, stepping back first if it
 /// dashes away (open, empty ground behind), then flying as a plain shot does
 /// from there (`ranged::flight`): whoever is first in line must be an enemy.
-fn loosed(
+pub(crate) fn loosed(
     state: &GameState,
     actor: Entity,
     ready: &Ready,
