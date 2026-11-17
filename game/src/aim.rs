@@ -67,6 +67,9 @@ pub struct Aim {
     /// A shot loosed while the shooter's draw holds (`ranged::drawn`): already
     /// counted in `chances` and `damage`, named so a frontend can say "aimed".
     pub aimed: bool,
+    /// A bolt whose first victim stands in cover: the chance, out of 10 000,
+    /// that a boulder stops it; 0 otherwise. (A missile's cover is in `chances`.)
+    pub cover_bp: u32,
     /// Percent more damage the blow deals because its target is an opening it
     /// spends (`Spends`); `None` otherwise.
     pub opening: Option<u32>,
@@ -219,6 +222,7 @@ pub fn aim(state: &GameState, shot: Shot, at: (i32, i32)) -> Option<Aim> {
         }),
         point_blank: matches!(shot, Shot::Fire) && point_blank(state, state.player),
         aimed: strike.aimed,
+        cover_bp: 0,
         opening: None,
     })
 }
@@ -252,6 +256,7 @@ fn aim_cast(state: &GameState, spell: ItemRef, at: (i32, i32)) -> Option<Aim> {
             .strike
             .map_or_else(DamageTypes::default, |strike| strike.types),
         problem: check_target(state, state.player, &ready, at).err(),
+        cover_bp: crate::spell::cover_bp(state, state.player, &ready, &footprint),
         caught: footprint.caught.len(),
         path: footprint.path,
         landing: footprint.landing,
@@ -323,6 +328,7 @@ fn aim_technique(state: &GameState, technique: ItemRef, at: (i32, i32)) -> Optio
             }
         }),
         aimed: shot.as_ref().is_some_and(|shot| shot.strike.aimed),
+        cover_bp: 0,
         point_blank: shot.is_some()
             && stand.is_some_and(|stand| crate::ranged::point_blank_at(state, state.player, stand)),
         opening: single

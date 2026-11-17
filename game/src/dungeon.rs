@@ -43,6 +43,10 @@ pub struct Dungeon {
     /// (docs/plans/fights-2.md).
     #[serde(default)]
     pub rubble: u32,
+    /// Single boulders on each floor, dug after the grass: they cover whoever
+    /// stands behind one from missiles (docs/plans/ranged.md).
+    #[serde(default)]
+    pub boulders: u32,
     /// Groups of creatures on each floor, placed in this order.
     pub encounters: Vec<Encounter>,
     /// Items scattered on each floor, after the creatures, each drawn from
@@ -416,6 +420,7 @@ pub(crate) mod tests {
             grass: 0,
             water: 0,
             rubble: 0,
+            boulders: 0,
             encounters: vec![Encounter {
                 per_floor: 1,
                 ..Encounter::of(&[("Goblin", 1)], 6)

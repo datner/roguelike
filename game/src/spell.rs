@@ -570,6 +570,36 @@ pub(crate) struct Footprint {
     pub placed: Vec<(i32, i32)>,
 }
 
+/// A bolt: a spell that flies its line to its first victim, with a strike and
+/// no `Area` (a `Burst` is an area, so a fireball is not one). Cover stops
+/// these and no other spell (docs/plans/ranged.md).
+pub(crate) fn is_missile(ready: &Ready) -> bool {
+    ready.strike.is_some() && ready.area.is_none()
+}
+
+/// The chance, out of 10 000, that a boulder beside the bolt's first victim
+/// stops it. A chain checks its first leg only. Shared by the cast and the aim
+/// preview, so they agree.
+pub(crate) fn cover_bp(
+    state: &GameState,
+    actor: Entity,
+    ready: &Ready,
+    footprint: &Footprint,
+) -> u32 {
+    let covered = is_missile(ready)
+        && footprint
+            .caught
+            .first()
+            .and_then(|&first| ranged::position(state, first))
+            .zip(ranged::position(state, actor))
+            .is_some_and(|(victim, from)| ranged::in_cover(state, from, victim));
+    if covered {
+        ranged::COVER_BP.unsigned_abs()
+    } else {
+        0
+    }
+}
+
 /// `rng` is the spell stream, which placing summons draws from: the cast
 /// passes the real one, a preview a clone, so both place them alike.
 pub(crate) fn footprint(
@@ -807,6 +837,15 @@ pub(crate) fn cast(state: &mut GameState, actor: Entity, spell: Entity, at: (i32
             "{} {name} fizzles.",
             capitalize(&caster.possessive())
         ));
+        return;
+    }
+
+    // A bolt across a boulder beside its victim may be stopped: a casting
+    // chance like the fizzle, rolled only when covered.
+    let stop = cover_bp(state, actor, &ready, &footprint);
+    if stop > 0 && state.rngs.spell.random_range(0..FIZZLE_CERTAIN) < stop {
+        let spell_says = Subject::of(&state.world, spell).sentence("strike", "the boulder");
+        state.log.push(spell_says);
         return;
     }
 
@@ -2345,6 +2384,103 @@ mod complex_tests {
         state.now = state.now.after(200);
         state.run(Command::ExpireEffect(rune));
         assert_eq!(health(&state, victim), 6);
+    }
+
+    fn bolt() -> crate::spawn::Spawn {
+        thing("firebolt")
+            .spell(School::Pyromancy, 6, 1)
+            .spell_damage(3, 3)
+    }
+
+    /// Sets the spell stream so that the next draw is under `COVER_BP`
+    /// (`stopped`) or over it.
+    fn rig_cover_roll(state: &mut GameState, stopped: bool) {
+        use rand::SeedableRng;
+        for seed in 0u64.. {
+            let roll = Pcg64::seed_from_u64(seed).random_range(0..FIZZLE_CERTAIN);
+            if (roll < ranged::COVER_BP.unsigned_abs()) == stopped {
+                state.rngs.spell = Pcg64::seed_from_u64(seed);
+                return;
+            }
+        }
+    }
+
+    /// A boulder at (4, 1), a hostile at (5, 1) behind it, the player at (1, 1).
+    fn behind_a_boulder(spell: crate::spawn::Spawn) -> (GameState, Entity, Entity) {
+        let (mut state, spell) = with_spell(spell);
+        state.map.set(4, 1, Tile::Boulder);
+        let victim = creature(&mut state, (5, 1), true);
+        (state, spell, victim)
+    }
+
+    #[test]
+    fn a_bolt_across_a_boulder_beside_its_victim_is_stopped_on_a_roll_under_cover() {
+        let (mut state, spell, victim) = behind_a_boulder(bolt());
+        rig_cover_roll(&mut state, true);
+        cast_at(&mut state, spell, (5, 1));
+        assert_eq!(health(&state, victim), 10, "stopped");
+        assert_eq!(
+            crate::testkit::last_log(&state),
+            "The firebolt strikes the boulder."
+        );
+        let recharging = ready_cast(&state, state.player, spell).is_err();
+        assert!(recharging, "a stopped bolt is still paid for");
+
+        let (mut state, spell, victim) = behind_a_boulder(bolt());
+        rig_cover_roll(&mut state, false);
+        cast_at(&mut state, spell, (5, 1));
+        assert_eq!(health(&state, victim), 7, "a roll over it gets through");
+    }
+
+    #[test]
+    fn a_bolt_with_the_boulder_beside_the_caster_is_not_stopped() {
+        let (mut state, spell) = with_spell(bolt());
+        state.map.set(2, 1, Tile::Boulder);
+        let victim = creature(&mut state, (5, 1), true);
+        let before = state.rngs.spell.clone();
+        cast_at(&mut state, spell, (5, 1));
+        assert_eq!(health(&state, victim), 7);
+        assert_eq!(state.rngs.spell, before, "no roll without cover");
+    }
+
+    #[test]
+    fn the_aim_preview_names_cover_for_a_bolt_only_when_covered() {
+        use crate::aim::{Shot, aim};
+        use crate::view::ItemRef;
+        let (state, spell, _) = behind_a_boulder(bolt());
+        let shot = Shot::Cast(ItemRef::of(&state.world, spell).unwrap());
+        assert_eq!(aim(&state, shot, (5, 1)).unwrap().cover_bp, 2_500);
+        assert_eq!(aim(&state, shot, (3, 1)).unwrap().cover_bp, 0);
+    }
+
+    #[test]
+    fn a_burst_a_beam_and_a_summons_ignore_cover() {
+        let wolf = |state: &GameState| state.blueprints.id("SpiritWolf").unwrap();
+        let (probe, _) = with_spell(bolt());
+        let call = Summon {
+            blueprint: wolf(&probe),
+            count: 1,
+            lifetime: 100,
+        };
+        let spells = [
+            bolt().area(Shape::Burst { radius: 1 }, Hits::All, 0),
+            bolt().area(Shape::Beam, Hits::All, 0),
+            thing("call").spell(School::Pyromancy, 6, 1).with(call),
+        ];
+        for spell in spells {
+            let (mut state, spell, victim) = behind_a_boulder(spell);
+            let before = state.rngs.spell.clone();
+            let ready = ready_cast(&state, state.player, spell).unwrap();
+            assert!(!is_missile(&ready));
+            let aimed = footprint(&state, state.player, &ready, (5, 1), &mut before.clone());
+            assert_eq!(cover_bp(&state, state.player, &ready, &aimed.unwrap()), 0);
+            cast_at(&mut state, spell, (5, 1));
+            assert!(health(&state, victim) <= 10);
+            assert!(
+                !crate::testkit::last_log(&state).contains("boulder"),
+                "never stopped"
+            );
+        }
     }
 
     /// A goblin shaman at `at` with blood magic and a blood bolt.

@@ -541,7 +541,25 @@ pub(crate) fn odds_explained(
             -i32::try_from(pct).unwrap_or(0) * 100 * tiles
         }
     };
+    // Cover: a missile (one with a steady range) across a boulder beside its
+    // target.
+    let cover = if strike.steady.is_some() && {
+        let at = |who: Entity| {
+            world
+                .get::<&crate::entity::Position>(who)
+                .ok()
+                .map(|p| (p.x, p.y))
+        };
+        at(attacker)
+            .zip(at(defender))
+            .is_some_and(|(a, d)| crate::ranged::in_cover(state, a, d))
+    } {
+        -crate::ranged::COVER_BP
+    } else {
+        0
+    };
     let raw = base + OUTNUMBERED_BP * crowd - FALLOFF_BP * beyond
+        + cover
         + point_blank
         + snap
         + aimed
@@ -579,6 +597,12 @@ pub(crate) fn odds_explained(
         reasons.push(Reason {
             what: format!("range, {beyond} past steady"),
             bp: -FALLOFF_BP * beyond,
+        });
+    }
+    if cover != 0 {
+        reasons.push(Reason {
+            what: "cover".to_string(),
+            bp: cover,
         });
     }
     if phase_falloff != 0 {
@@ -1833,6 +1857,40 @@ mod odds_tests {
             odds_explained(&state, &strike, player, dummy).0.hit_bp,
             even.hit_bp
         );
+    }
+
+    #[test]
+    fn a_missile_across_a_boulder_beside_its_target_loses_cover_and_says_so() {
+        let mut state = bare_state();
+        let player = state.player;
+        let dummy = thing("dummy")
+            .health(1000)
+            .hostile()
+            .at(6, 1)
+            .make(&mut state);
+        let mut strike = strike_of(&state, player);
+        strike.steady = Some(9);
+        let (open, _) = odds_explained(&state, &strike, player, dummy);
+        state.map.set(5, 1, crate::map::Tile::Boulder);
+        let (covered, reasons) = odds_explained(&state, &strike, player, dummy);
+        assert_eq!(covered.hit_bp, open.hit_bp - 2_500);
+        assert!(reasons.iter().any(|r| r.what == "cover" && r.bp == -2_500));
+        let flight = crate::ranged::flight(&state, player, (1, 1), (6, 1), 10);
+        assert_eq!(flight.hit, Some(dummy), "arrows fly over a boulder");
+
+        state.map.set(5, 1, crate::map::Tile::Floor);
+        state.map.set(2, 1, crate::map::Tile::Boulder);
+        assert_eq!(
+            odds_explained(&state, &strike, player, dummy).0.hit_bp,
+            open.hit_bp,
+            "over the shooter's own cover"
+        );
+
+        state.map.set(5, 1, crate::map::Tile::Boulder);
+        strike.steady = None;
+        let blow = odds_explained(&state, &strike, player, dummy);
+        assert_eq!(blow.0.hit_bp, open.hit_bp, "a blow takes no cover");
+        assert!(blow.1.iter().all(|r| r.what != "cover"));
     }
 
     #[test]

@@ -34,6 +34,9 @@ pub enum Tile {
     /// A workbench (`=`), at camp: stood at or beside to craft what is not
     /// a field recipe (docs/plans/crafting.md). Walked and seen across.
     Workbench,
+    /// A boulder (`0`): never walked, seen and shot across. It covers whoever
+    /// stands beside it from a missile that crosses it (docs/plans/ranged.md).
+    Boulder,
 }
 
 impl Tile {
@@ -54,10 +57,10 @@ impl Tile {
         )
     }
 
-    /// What a missile or a spreading area crosses: open ground, grass, or the
-    /// air over a chasm or deep water.
+    /// What a missile or a spreading area crosses: open ground, grass, a
+    /// boulder, or the air over a chasm or deep water.
     pub fn is_clear(tile: Option<&Tile>) -> bool {
-        Tile::is_open(tile) || Tile::is_drop(tile)
+        Tile::is_open(tile) || Tile::is_drop(tile) || tile == Some(&Tile::Boulder)
     }
 
     /// Never walked, but a shove can force a creature in: a chasm or deep

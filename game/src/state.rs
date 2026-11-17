@@ -617,6 +617,7 @@ pub(crate) fn render_ground(state: &GameState, width: i32, height: i32) -> Grid<
                 Tile::Rubble => (',', Rgb(150, 130, 100)),
                 Tile::Workbench => ('=', Rgb(170, 130, 80)),
                 Tile::DeepWater => ('~', Rgb(60, 110, 200)),
+                Tile::Boulder => ('0', Rgb(130, 130, 130)),
             };
             let remembered = state
                 .remembered_items

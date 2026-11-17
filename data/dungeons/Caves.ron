@@ -26,6 +26,8 @@
     grass: 6,
     // Rubble: a step onto it costs double (docs/plans/fights-2.md).
     rubble: 4,
+    // Boulders: cover from missiles for whoever stands behind one.
+    boulders: 8,
     // Groups, placed in this order (docs/plans/encounters.md): `members` front
     // line first, so what is listed last stands behind. `at` is the ground the
     // group stands on (Open when absent; falls back to it when the floor has

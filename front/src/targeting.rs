@@ -244,8 +244,13 @@ pub fn status(state: &GameState, aiming: &Aiming) -> String {
             chances.graze_bp / 100
         )
     });
+    let cover = if shot.cover_bp > 0 {
+        format!(" (cover: {}% stopped)", shot.cover_bp / 100)
+    } else {
+        String::new()
+    };
     match shot.target {
-        Some(target) => format!("{target}: {low}-{high}{kinds}{odds}  {keys}"),
+        Some(target) => format!("{target}: {low}-{high}{kinds}{odds}{cover}  {keys}"),
         None => format!("Lands here  {keys}"),
     }
 }

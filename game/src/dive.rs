@@ -175,6 +175,9 @@ pub(crate) fn build(
     if found.rubble > 0 {
         cover(&mut map, &mut map_stream, found.rubble, Tile::Rubble, 1);
     }
+    if found.boulders > 0 {
+        boulders(&mut map, &mut map_stream, found.boulders, arrival, stairs);
+    }
     // After every tile is set: `region` walks plain floor.
     let near = region(&map, arrival, &mut Grid::new(map.width, map.height, false));
     if found.is_landing(floor) {
@@ -254,6 +257,43 @@ fn cover(map: &mut Map, rng: &mut Pcg64, count: u32, tile: Tile, radius: i32) {
                     map.set(x, y, tile);
                 }
             }
+        }
+    }
+}
+
+/// `count` single boulders (docs/plans/ranged.md), each on a floor tile with
+/// floor on both sides along a row or a column, so it stands in the open and
+/// not in a wall's nook; drawn on the map stream after the grass. Never on the
+/// arrival or the stairs, and one that would cut the stairs off is taken back.
+fn boulders(
+    map: &mut Map,
+    rng: &mut Pcg64,
+    count: u32,
+    arrival: (i32, i32),
+    stairs: Option<(i32, i32)>,
+) {
+    use rand::RngExt;
+    for _ in 0..count {
+        let floor = |map: &Map, x, y| map.get(x, y) == Some(&Tile::Floor);
+        let spots: Vec<(i32, i32)> = (0..map.height)
+            .flat_map(|y| (0..map.width).map(move |x| (x, y)))
+            .filter(|&(x, y)| {
+                floor(map, x, y)
+                    && (x, y) != arrival
+                    && Some((x, y)) != stairs
+                    && ((floor(map, x - 1, y) && floor(map, x + 1, y))
+                        || (floor(map, x, y - 1) && floor(map, x, y + 1)))
+            })
+            .collect();
+        if spots.is_empty() {
+            return;
+        }
+        let (x, y) = spots[rng.random_range(0..spots.len())];
+        map.set(x, y, Tile::Boulder);
+        if let Some(stairs) = stairs
+            && !reachable(map, arrival, stairs)
+        {
+            map.set(x, y, Tile::Floor);
         }
     }
 }
@@ -775,6 +815,48 @@ mod tests {
         let mut walked = with.map.clone();
         walked.set(with.arrival.0, with.arrival.1, Tile::Floor);
         assert!(reachable(&walked, with.arrival, stairs));
+    }
+
+    #[test]
+    fn boulders_stand_in_the_open_leave_the_stairs_reachable_and_change_nothing_else() {
+        let test = crate::dungeon::tests::test_dungeon;
+        let plain = build(9, &test(), "Test", "Still", 1, 1);
+        let dungeon = Dungeon {
+            boulders: 8,
+            ..test()
+        };
+        let with = build(9, &dungeon, "Test", "Still", 1, 1);
+        assert!(has(&with.map, Tile::Boulder));
+        assert_eq!(with.map, build(9, &dungeon, "Test", "Still", 1, 1).map);
+        assert_eq!(
+            without(&with.map, Tile::Boulder),
+            plain.map,
+            "only boulders differ"
+        );
+        assert_ne!(
+            with.map.get(with.arrival.0, with.arrival.1),
+            Some(&Tile::Boulder)
+        );
+        let stairs = (0..with.map.height)
+            .flat_map(|y| (0..with.map.width).map(move |x| (x, y)))
+            .find(|&(x, y)| with.map.get(x, y) == Some(&Tile::StairsDown))
+            .unwrap();
+        let mut walked = with.map.clone();
+        walked.set(with.arrival.0, with.arrival.1, Tile::Floor);
+        assert!(reachable(&walked, with.arrival, stairs));
+    }
+
+    #[test]
+    fn nothing_walks_onto_a_boulder_and_it_is_seen_and_shot_across() {
+        let mut state = bare_state();
+        state.map.set(2, 1, Tile::Boulder);
+        let before = state.now;
+        take_turn(&mut state, PlayerAction::Move(crate::input::Dir::E));
+        assert_eq!(state.now, before);
+        assert_eq!(crate::testkit::last_log(&state), "You bump into a boulder.");
+        let boulder = Some(&Tile::Boulder);
+        assert!(Tile::is_transparent(boulder) && Tile::is_clear(boulder));
+        assert!(!Tile::is_open(boulder) && !Tile::is_way(boulder) && !Tile::is_drop(boulder));
     }
 
     #[test]

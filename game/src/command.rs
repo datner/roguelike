@@ -753,6 +753,7 @@ fn log_wall_bump(state: &mut GameState, entity: Entity, (x, y): (i32, i32)) {
     state.log.push(match state.map.get(x, y) {
         Some(Tile::Chasm) => mover.sentence("stop", "at the edge of the chasm"),
         Some(Tile::DeepWater) => mover.sentence("stop", "at the water's edge"),
+        Some(Tile::Boulder) => mover.sentence("bump", "into a boulder"),
         _ => mover.sentence("bump", "into a wall"),
     });
 }

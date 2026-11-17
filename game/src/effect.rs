@@ -705,12 +705,13 @@ mod openings {
 
     #[test]
     fn a_shove_that_hits_a_wall_a_creature_or_a_door_leaves_the_target_reeling() {
-        for blocker in ["wall", "creature", "door"] {
+        for blocker in ["wall", "creature", "door", "boulder"] {
             let mut state = state();
             let target = goblin(&mut state, 2, 1);
             match blocker {
                 "wall" => state.map.set(4, 1, Tile::Wall),
                 "door" => state.map.set(4, 1, Tile::Door),
+                "boulder" => state.map.set(4, 1, Tile::Boulder),
                 _ => {
                     goblin(&mut state, 4, 1);
                 }

@@ -223,7 +223,7 @@ the slice is marked done and committed.
 Done when: the tests above pass, `scripts/check.sh --changed` is green, the slice is marked done
 and committed.
 
-### 5. Boulders and cover — open (development)
+### 5. Boulders and cover — done (development)
 
 - Add `Tile::Boulder`: `is_clear` and `is_transparent` true, `is_open`, `is_way` and `is_drop`
   false; glyph and colour in `state.rs`'s tile table beside rubble's (`'0'`, a grey; slice 6 gives

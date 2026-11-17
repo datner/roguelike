@@ -44,6 +44,22 @@ pub fn line(from: (i32, i32), to: (i32, i32)) -> Vec<(i32, i32)> {
     tiles
 }
 
+/// Taken off a missile's hit chance, or the chance a bolt is stopped, when
+/// its target stands in cover (docs/plans/ranged.md).
+pub(crate) const COVER_BP: i32 = 2_500;
+
+/// Whether a missile from `from` to `at` crosses a boulder on the tile next to
+/// `at`: the second-to-last tile of its line, the one `flight` follows. A
+/// boulder beside the shooter costs it nothing, you loose over your own cover.
+pub(crate) fn in_cover(state: &GameState, from: (i32, i32), at: (i32, i32)) -> bool {
+    let tiles = line(from, at);
+    tiles
+        .len()
+        .checked_sub(2)
+        .and_then(|next| tiles.get(next))
+        .is_some_and(|&(x, y)| state.map.get(x, y) == Some(&Tile::Boulder))
+}
+
 /// Tiles between two points as a flying thing counts them: diagonals cost
 /// one, like a step.
 pub fn distance(from: (i32, i32), to: (i32, i32)) -> i32 {
