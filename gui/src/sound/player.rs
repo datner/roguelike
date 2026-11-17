@@ -83,6 +83,23 @@ pub struct Player {
     drip: Option<Drip>,
     /// The air track has been asked to fall silent.
     faded: bool,
+    /// When the last footfall started, by `walker`.
+    footfall: [Option<Instant>; 2],
+}
+
+/// The least time between two footfalls of the visitor, or of the others. An
+/// auto run takes a step every 25 ms, and a footfall for each is a buzz; a
+/// run is heard as quick steps, and the rest are not played.
+pub const GAIT: Duration = Duration::from_millis(170);
+
+/// Whose footfall `cue` is: 0 the visitor's, 1 anyone else's; `None` for a
+/// cue that is not a footfall.
+fn walker(cue: Cue) -> Option<usize> {
+    match cue {
+        Cue::Step | Cue::StepWet | Cue::StepGrass => Some(0),
+        Cue::Shift => Some(1),
+        _ => None,
+    }
 }
 
 impl Player {
@@ -98,6 +115,7 @@ impl Player {
             air_since: Instant::now(),
             drip: None,
             faded: false,
+            footfall: [None; 2],
         }
     }
 
@@ -219,6 +237,13 @@ impl Player {
         // Stable, so what is due at once keeps the turn's order.
         due.sort_by_key(|queued| queued.at.unwrap_or(now));
         for Queued { sounding, .. } in due {
+            if let Some(walker) = walker(sounding.cue) {
+                let last = &mut self.footfall[walker];
+                if last.is_some_and(|last| now.saturating_duration_since(last) < GAIT) {
+                    continue;
+                }
+                *last = Some(now);
+            }
             self.live.retain(|live| live.end > now);
             if self.live.len() >= AT_ONCE {
                 // A ninth drops the quietest of the nine: the new one if it is
@@ -372,6 +397,44 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_run_is_heard_as_steps_not_a_buzz() {
+        let device = Recording::default();
+        let mut player = player(&device);
+        let now = Instant::now();
+        // An auto run: a step every 25 ms for a second, someone else moving
+        // each time, and one blow in the middle of it.
+        for step in 0..40 {
+            let at = now + Duration::from_millis(25 * step);
+            let wet = if step % 2 == 0 {
+                Cue::Step
+            } else {
+                Cue::StepWet
+            };
+            player.hear(
+                vec![sounding(wet, 0, 1.0), sounding(Cue::Shift, 0, 0.5)],
+                at,
+            );
+            if step == 20 {
+                player.hear(vec![sounding(Cue::BlowLight, 0, 1.0)], at);
+            }
+            player.update(at);
+        }
+        let played = cues(&device.played());
+        let steps = played
+            .iter()
+            .filter(|cue| matches!(cue, Cue::Step | Cue::StepWet))
+            .count();
+        let shifts = played.iter().filter(|cue| **cue == Cue::Shift).count();
+        assert_eq!(steps, 6, "one footfall per gait");
+        // The others' are quieter, so the cap of eight may drop some too.
+        assert!((1..=6).contains(&shifts), "{shifts}");
+        assert!(
+            played.contains(&Cue::BlowLight),
+            "a blow is never held back"
+        );
+    }
+
+    #[test]
     fn muted_none_reach_the_device_and_unmuting_replays_nothing() {
         let device = Recording::default();
         let mut player = player(&device);
@@ -412,22 +475,22 @@ pub(crate) mod tests {
         // still sounding (a second long) when the ninth comes.
         for n in 0..8u64 {
             let at = now + Duration::from_millis(100 * n);
-            player.hear(vec![sounding(Cue::Step, 0, 0.5 + n as f32 / 100.0)], at);
+            player.hear(vec![sounding(Cue::Turned, 0, 0.5 + n as f32 / 100.0)], at);
             player.update(at);
         }
         let later = now + Duration::from_millis(800);
         // A quieter ninth is dropped.
-        player.hear(vec![sounding(Cue::Step, 0, 0.1)], later);
+        player.hear(vec![sounding(Cue::Turned, 0, 0.1)], later);
         player.update(later);
         assert_eq!(device.played().len(), 8);
         // A louder one stops the quietest (the first, id 1) and plays.
-        player.hear(vec![sounding(Cue::Step, 0, 0.9)], later);
+        player.hear(vec![sounding(Cue::Turned, 0, 0.9)], later);
         player.update(later);
         assert_eq!(device.played().len(), 9);
         assert!(device.0.borrow().contains(&Note::Stop(1)));
         // Once the first has run out there is room again.
         let after = now + Duration::from_millis(1_150);
-        player.hear(vec![sounding(Cue::Step, 0, 0.1)], after);
+        player.hear(vec![sounding(Cue::Turned, 0, 0.1)], after);
         player.update(after);
         assert_eq!(device.played().len(), 10);
     }
