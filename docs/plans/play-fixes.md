@@ -3,7 +3,7 @@ permalink: roguelike/plans/play-fixes
 title: play-fixes
 type: note
 status: open
-open_slices: 7
+open_slices: 6
 ---
 
 # Plan: play-fixes — the rough edges the owner hit in play before the 0.0 gate
@@ -172,7 +172,7 @@ Done when: tests (a)–(f) pass and failed before the change, the form tests are
 `scripts/check.sh --changed` and `scripts/check.sh nudge` are green, the slice is marked done and
 committed.
 
-### 2. The bow dance stands alone — open (development)
+### 2. The bow dance stands alone — done (development)
 
 - Remove the `combo:` from `data/entities/PushKick.ron`, `Trip.ron` and `PartingShot.ron` and fix
   their comments ("The bow dance, step n" goes); keep their `bonuses`.

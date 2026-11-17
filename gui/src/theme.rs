@@ -24,6 +24,9 @@ pub const BG: Color32 = Color32::BLACK;
 /// What the game says to you about what is about to happen, set apart from
 /// what is merely there (the ochre of the mock shots, docs/look.md).
 pub const MARKED: Color32 = Color32::from_rgb(181, 173, 157);
+/// What a followed style changes in a technique's details: the cool sage
+/// beside the ochre, so a bonus reads apart from a warning.
+pub const STYLED: Color32 = Color32::from_rgb(143, 175, 150);
 
 /// DejaVu Sans Mono for all text, as a terminal has one font; egui's own
 /// fonts stay behind it. It also has what egui's lack (`☺` on the map,

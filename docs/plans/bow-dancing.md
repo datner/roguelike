@@ -111,7 +111,7 @@ component: blueprint `ComponentDef`, `SavedComponent` + round-trip test, `SAVE_V
   "Bow dancing" in `skills.ron`; a discovery in `discoveries.ron` (Archery 3, Unarmed 2).
 - Bonuses: the push kick and the trip gain accuracy and recharge faster while following bow dancing;
   the parting shot gains damage from level 3.
-- A form: push kick → trip → parting shot as a `Steps` group, "the bow dance" (each step a little
+- A form: push kick → trip → parting shot as a `Steps` group, "the bow dance" (dropped: play-fixes) (each step a little
   surer, more XP along the run), so `Steps` display has content beside the tri-sword's `Turns`. The
   steps keep working on their own, outside the form.
 - ADR 0019 and 0024 amendments.

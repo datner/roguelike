@@ -16,6 +16,8 @@ pub enum Seg {
     /// The game speaking, as against what is simply there: what a hostile is
     /// about to do to you.
     Marked(String),
+    /// What a style changes: a number its bonus moved, in its own colour.
+    Styled(String),
     /// A thing's glyph in its own colour.
     Glyph(char, Rgb),
 }
@@ -34,9 +36,11 @@ fn quiet(text: impl Into<String>) -> Seg {
 pub fn flat(row: &[Seg]) -> String {
     row.iter()
         .map(|seg| match seg {
-            Seg::Plain(text) | Seg::Quiet(text) | Seg::Bright(text) | Seg::Marked(text) => {
-                text.clone()
-            }
+            Seg::Plain(text)
+            | Seg::Quiet(text)
+            | Seg::Bright(text)
+            | Seg::Marked(text)
+            | Seg::Styled(text) => text.clone(),
             Seg::Glyph(glyph, _) => glyph.to_string(),
         })
         .collect()

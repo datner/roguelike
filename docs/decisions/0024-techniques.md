@@ -115,8 +115,8 @@ turning it on later must not mean a refactor.
 - **Stepping back.** `Dash { away: true }` moves the performer back from the
   target first, over open, empty ground ("There is no room behind you.").
 - Content: the push kick (anyone with feet; a primer teaches it), the
-  parting shot, and the bow dance form (push kick → trip → parting shot,
-  shown as separate rows). Bow dancing invents the kick and the shot.
+  parting shot, and (dropped: play-fixes) the bow dance form (push kick → trip →
+  parting shot, shown as separate rows). Bow dancing invents the kick and the shot.
 - `SAVE_VERSION` 40.
 
 ## Amendment (balance pass): mastery

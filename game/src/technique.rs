@@ -1257,6 +1257,9 @@ pub struct TechniqueView {
     pub spends: u32,
     /// The styles whose bonuses it has now, by name.
     pub styled: Vec<String>,
+    /// What each style it has now changes, so a list can say what the note
+    /// "with Bow dancing" is worth.
+    pub changes: Vec<StyleChange>,
     /// For a step of a form: which, of how many the player knows; `None`
     /// unless they know two steps or more of it.
     pub step: Option<(u32, u32)>,
@@ -1264,6 +1267,20 @@ pub struct TechniqueView {
     pub ability: bool,
     /// Why it can't be performed now, if it can't.
     pub blocked: Option<String>,
+}
+
+/// What one style's bonus changes in a technique, by the style's name. Each
+/// number is a change (percent, or points of accuracy), 0 where it changes
+/// nothing.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StyleChange {
+    pub style: String,
+    pub accuracy: i32,
+    pub damage_pct: i32,
+    pub recharge_pct: i32,
+    pub stamina_pct: i32,
+    /// It adds an effect to the full hit.
+    pub rider: bool,
 }
 
 /// What the player knows, in the order they learned it. A form of two steps
@@ -1316,6 +1333,26 @@ pub fn techniques(state: &GameState) -> Vec<TechniqueView> {
                     .filter_map(|&style| state.blueprints.skills().get(style))
                     .map(|def| def.name.clone())
                     .collect(),
+                changes: world
+                    .get::<&Technique>(technique)
+                    .map(|data| {
+                        data.bonuses
+                            .iter()
+                            .filter(|bonus| bonus_applies(world, state.player, bonus))
+                            .filter_map(|bonus| {
+                                let style = state.blueprints.skills().get(bonus.style)?;
+                                Some(StyleChange {
+                                    style: style.name.clone(),
+                                    accuracy: bonus.accuracy,
+                                    damage_pct: bonus.damage_pct,
+                                    recharge_pct: bonus.recharge_pct,
+                                    stamina_pct: bonus.stamina_pct,
+                                    rider: !bonus.riders.is_empty(),
+                                })
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default(),
                 step,
                 ability: world.satisfies::<&crate::entity::Ability>(technique),
                 blocked,
@@ -3128,41 +3165,23 @@ mod tests {
     }
 
     #[test]
-    fn a_lone_step_of_a_form_shows_no_step() {
-        let (state, _) = bow_dancer(1);
-        let trip = techniques(&state)
-            .into_iter()
-            .find(|view| view.name == "trip")
-            .unwrap();
-        assert_eq!(trip.step, None);
-    }
-
-    #[test]
-    fn the_bow_dance_is_surer_along_a_run() {
+    fn the_bow_dancers_techniques_stand_alone_and_say_what_the_style_does() {
         let (mut state, _) = bow_dancer(1);
-        let player = state.player;
         let id = state.blueprints.id("PushKick").unwrap();
-        let kick = state
+        let player = state.player;
+        state
             .spawn(crate::spawn::Spawn::id(id).attached_to(player))
             .unwrap();
-        let trip = known(&state.world, player)
-            .into_iter()
-            .find(|&t| name(&state.world, t) == "trip")
-            .unwrap();
-        let alone = inspect(&state, player, trip).unwrap().0.mods.accuracy;
-        let step = |state: &GameState| {
-            techniques(state)
-                .into_iter()
-                .find(|view| view.name == "push kick")
-                .unwrap()
-                .step
-        };
-        assert_eq!(step(&state), Some((1, 2)), "with the push kick known");
-        sure_hits(&mut state, player);
-        perform(&mut state, kick, (2, 1));
-        let (ready, blocked) = inspect(&state, player, trip).unwrap();
-        assert_eq!(blocked, None);
-        assert_eq!(ready.mods.accuracy, alone + 1, "the form's step 2");
-        assert!(ready.performed.is_some_and(|p| p.chain == 2));
+        let views = techniques(&state);
+        for name in ["push kick", "trip"] {
+            let view = views.iter().find(|view| view.name == name).unwrap();
+            assert_eq!(view.step, None, "{name} stands alone");
+            let [change] = view.changes.as_slice() else {
+                panic!("{name}: {:?}", view.changes)
+            };
+            assert_eq!(change.style, "Bow dancing");
+            assert!(change.accuracy > 0 && change.recharge_pct < 0);
+            assert!(view.styled == ["Bow dancing"]);
+        }
     }
 }

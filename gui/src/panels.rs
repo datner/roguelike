@@ -6,7 +6,7 @@ use front::text::{self, Seg};
 
 use crate::map_view::color;
 use crate::theme::CELL;
-use crate::theme::{self, BRIGHT, DIM, FG, MARKED, boxed, title};
+use crate::theme::{self, BRIGHT, DIM, FG, MARKED, STYLED, boxed, title};
 
 /// Width of the side column: its boxes are 34 cells wide, then a margin of 2.
 pub const SIDE_WIDTH: f32 = 36.0 * CELL.x;
@@ -48,6 +48,7 @@ pub fn job(row: Vec<Seg>, base: Color32) -> LayoutJob {
             Seg::Quiet(text) => theme::append(&mut job, &text, DIM),
             Seg::Bright(text) => theme::append(&mut job, &text, BRIGHT),
             Seg::Marked(text) => theme::append(&mut job, &text, MARKED),
+            Seg::Styled(text) => theme::append(&mut job, &text, STYLED),
             Seg::Glyph(glyph, fg) => theme::append(&mut job, &glyph.to_string(), color(fg)),
         }
     }

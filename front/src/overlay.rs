@@ -705,18 +705,64 @@ fn way_count(contents: &Contents) -> usize {
         + contents.ideas.len()
 }
 
+/// A technique's details. Where a known style's bonus moves a number, that
+/// line is `Seg::Styled` and the style is named, so the player sees what
+/// following it gives.
 fn technique_details(technique: &TechniqueView, notes: &[String]) -> Vec<Row> {
     let (low, high) = technique.damage;
+    let changes = &technique.changes;
+    let moved =
+        |part: fn(&game::StyleChange) -> i32| changes.iter().any(|change| part(change) != 0);
+    let damage = format!("{low}-{high}");
     let mut rows = vec![
         vec![Seg::Plain(technique.name.clone())],
         vec![
             quiet("reach "),
             Seg::Plain(technique.reach.to_string()),
             quiet("  damage "),
-            Seg::Plain(format!("{low}-{high}")),
+            if moved(|change| change.damage_pct) {
+                Seg::Styled(damage)
+            } else {
+                Seg::Plain(damage)
+            },
         ],
     ];
-    rows.extend(notes.iter().map(|note| vec![Seg::Plain(note.clone())]));
+    for note in notes {
+        // The style's lines come below, one each, with their numbers.
+        if note.starts_with("with ") {
+            continue;
+        }
+        let recharge = note.ends_with("turn recharge") && moved(|change| change.recharge_pct);
+        rows.push(vec![if recharge {
+            Seg::Styled(note.clone())
+        } else {
+            Seg::Plain(note.clone())
+        }]);
+    }
+    for change in changes {
+        let mut says = Vec::new();
+        let signed = |n: i32| format!("{n:+}");
+        if change.accuracy != 0 {
+            says.push(format!("{} to hit", signed(change.accuracy)));
+        }
+        if change.damage_pct != 0 {
+            says.push(format!("{}% damage", signed(change.damage_pct)));
+        }
+        if change.recharge_pct != 0 {
+            says.push(format!("{}% recharge", signed(change.recharge_pct)));
+        }
+        if change.stamina_pct != 0 {
+            says.push(format!("{}% stamina", signed(change.stamina_pct)));
+        }
+        if change.rider {
+            says.push("a further effect".to_string());
+        }
+        rows.push(vec![Seg::Styled(format!(
+            "{}: {}",
+            change.style,
+            says.join(", ")
+        ))]);
+    }
     rows
 }
 
@@ -778,7 +824,8 @@ mod tests {
                             Seg::Plain(text)
                             | Seg::Quiet(text)
                             | Seg::Bright(text)
-                            | Seg::Marked(text) => text.trim().to_string(),
+                            | Seg::Marked(text)
+                            | Seg::Styled(text) => text.trim().to_string(),
                             Seg::Glyph(..) => String::new(),
                         })
                         .collect::<Vec<_>>()
@@ -797,6 +844,36 @@ mod tests {
         assert!(!lines[row].contains("ability"), "the heading says it");
         let (_, notes) = crate::targeting::technique_text(&views.techniques[0]);
         assert_eq!(notes.first().map(String::as_str), Some("ability"));
+    }
+
+    #[test]
+    fn a_styles_bonus_colours_the_lines_it_changes_and_names_the_style() {
+        let mut technique = Views::of(&state()).techniques[0].clone();
+        technique.changes = vec![game::StyleChange {
+            style: "Bow dancing".into(),
+            accuracy: 1,
+            damage_pct: 0,
+            recharge_pct: -33,
+            stamina_pct: 0,
+            rider: false,
+        }];
+        let notes = vec![
+            "with Bow dancing".to_string(),
+            "4 turn recharge".to_string(),
+        ];
+        let rows = technique_details(&technique, &notes);
+        let styled: Vec<String> = rows
+            .iter()
+            .flatten()
+            .filter_map(|seg| match seg {
+                Seg::Styled(text) => Some(text.clone()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            styled,
+            ["4 turn recharge", "Bow dancing: +1 to hit, -33% recharge"]
+        );
     }
 
     #[test]
