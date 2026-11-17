@@ -3,7 +3,7 @@ permalink: roguelike/plans/ranged
 title: ranged
 type: note
 status: open
-open_slices: 5
+open_slices: 3
 ---
 
 # Plan: ranged — a ranged fight where the best action changes with the ground and the draw
@@ -261,7 +261,7 @@ and committed.
 Done when: the tests above pass, `scripts/check.sh --changed` is green, the slice is marked done
 and committed.
 
-### 6. Boulders drawn — open (design)
+### 6. Boulders drawn — done (design)
 
 - Read `docs/look.md` and draw the boulder in its rules for terrain in the Stillness palette:
   a sprite in `data/tiles.ron` if the atlas has a fitting cell, else the glyph from slice 5.
@@ -272,6 +272,10 @@ and committed.
 
 Done when: the shots check is green, `scripts/check.sh --changed` is green, the slice is marked
 done and committed.
+
+For the owner: `docs/look.md` has no rule for a tile that blocks walking but not sight, and the
+atlas no fitting cell, so the boulder is `●` in rubble's warm grey a step brighter (175, 155,
+125), beside rubble's `,` in the new `boulders` shot (`gui/tests/snapshots/boulders.png`).
 
 ### 7. Archers take cover — open (development)
 

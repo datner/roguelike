@@ -12,7 +12,7 @@ use crate::testing::{WINDOW, harness, press_key, set_clock, setup, type_text, wi
 use super::*;
 
 /// Every shot, in the order they render.
-const SHOTS: [&str; 30] = [
+const SHOTS: [&str; 31] = [
     "menu",
     "origins",
     "play",
@@ -43,6 +43,7 @@ const SHOTS: [&str; 30] = [
     "dying",
     "ground",
     "dust",
+    "boulders",
 ];
 
 /// The `fx` sheet: this many frames, this far apart, from when the effects
@@ -653,6 +654,7 @@ fn screenshots() {
             "dying" => strike_sheet(true),
             "ground" => ground_sheet(),
             "dust" => dust_sheet(),
+            "boulders" => boulders_sheet(),
             _ => crop(&scene(name).render().unwrap(), region),
         };
         save(&dir, name, &image);
@@ -784,4 +786,49 @@ fn ground_sheet() -> RgbaImage {
     }
     set_clock(None);
     side_by_side(&frames)
+}
+
+/// The `boulders` shot: on the first floor, two boulders east of the hero and
+/// two rubble tiles west, laid by hand (the frozen fixture floor has none), so
+/// the boulder is judged beside the rubble it is drawn after.
+fn boulders_sheet() -> RgbaImage {
+    set_clock(Some(Instant::now()));
+    let setup = setup("shot-boulders");
+    let mut state = first_floor(&setup);
+    let (w, h) = (state.map.width, state.map.height);
+    let map = state.map.clone();
+    let open = |x: i32, y: i32| game::Tile::is_open(map.get(x, y));
+    let middle = (0..h)
+        .flat_map(|y| (0..w).map(move |x| (x, y)))
+        .filter(|&(x, y)| (-3..=3).all(|dx| (-2..=2).all(|dy| open(x + dx, y + dy))))
+        .min_by_key(|&(x, y)| (x - w / 2).abs() + (y - h / 2).abs())
+        .expect("open ground");
+    for (dx, dy) in [(2, 0), (3, -1)] {
+        state
+            .map
+            .set(middle.0 + dx, middle.1 + dy, game::Tile::Boulder);
+    }
+    for (dx, dy) in [(-2, 0), (-3, -1)] {
+        state
+            .map
+            .set(middle.0 + dx, middle.1 + dy, game::Tile::Rubble);
+    }
+    game::testing::put_player(&mut state, middle);
+    game::take_turn(&mut state, game::PlayerAction::Wait);
+    std::fs::create_dir_all(&setup.saves_dir).unwrap();
+    let save = front::saves::path(&setup.saves_dir, "hero").unwrap();
+    std::fs::write(save, game::save::to_ron(&state).unwrap()).unwrap();
+    let mut harness = harness(App::new(setup, Some("hero".into())));
+    harness.step();
+    let (x, y, w, h) = region("map").unwrap();
+    // The hero stands at the middle of the map; a tile is 18 px.
+    let around = (
+        x + w / 2.0 - 4.0 * 18.0,
+        y + h / 2.0 - 3.0 * 18.0,
+        9.0 * 18.0,
+        6.0 * 18.0,
+    );
+    let image = crop(&harness.render().unwrap(), around);
+    set_clock(None);
+    image
 }

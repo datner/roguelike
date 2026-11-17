@@ -204,7 +204,12 @@ frozen `fixtures/data/` so the hero is called "hero") against the mocks above. T
 | ![death](../gui/tests/snapshots/death.png) | ![the death screen](look/death.png) |
 
 `light` is the flicker strip (`gui/tests/snapshots/light.png`) and `chasm` a floor with a chasm's
-`░` rim in view (`gui/tests/snapshots/chasm.png`, the rim at the foot of the pool).
+`░` rim in view (`gui/tests/snapshots/chasm.png`, the rim at the foot of the pool). `boulders`
+is two boulders east of the hero and two rubble tiles west (`gui/tests/snapshots/boulders.png`).
+
+- **The boulder is `●`**, rubble's warm grey a step brighter (175, 155, 125): these rules name
+  nothing for ground that blocks walking but not sight, so it is drawn as rubble is, a step
+  heavier (plan `ranged`, slice 6; open for the owner).
 
 **Departures from the mocks and the rules, as built (slice 5):**
 
