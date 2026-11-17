@@ -3,7 +3,7 @@ permalink: roguelike/plans/sound
 title: sound
 type: note
 status: open
-open_slices: 2
+open_slices: 1
 ---
 
 # Plan: sound — the floor has air, and every kind of event is heard once
@@ -170,7 +170,7 @@ committed.
 Done when: the tests pass, `scripts/check.sh --changed` and `scripts/check.sh nudge` are
 green, the slice is marked done and committed.
 
-### 5. The capture is heard — open (development)
+### 5. The capture is heard — done (development)
 
 - Make `scripts/capture.sh` render the fight's soundings through the offline mixer and lay them
   under `docs/look/capture.mp4` with `ffmpeg`.

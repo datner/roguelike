@@ -1,12 +1,59 @@
 //! The 0.0 gate's capture and the frame time (docs/plans/motion.md, slice 7). Both drive the headless window on a stepped clock; neither runs in the default test run (`scripts/capture.sh`, and `cargo test -p gui --release frame_time -- --ignored --nocapture`).
 
+use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use egui_kittest::Harness;
 
 use super::*;
+use crate::sound::air::mix_with_air;
+use crate::sound::mix::wav;
+use crate::sound::player::{Device, Play, Player, lengths};
+use crate::sound::recipe::{Bank, RATE, STILL};
+use crate::sound::{Cue, Sounding, Track};
 use crate::testing::{harness, set_clock, setup, type_text};
+
+/// The window's ear without a speaker: every cue the `Player` starts, with the
+/// time the stepped clock showed (`now`, set by the capture before each frame),
+/// so the capture hears what the window would, cap and merging included.
+#[derive(Default)]
+struct Collect {
+    now: Rc<Cell<Duration>>,
+    heard: Rc<RefCell<Vec<(u64, Sounding)>>>,
+}
+
+impl Device for Collect {
+    fn play(&mut self, play: Play) -> Option<u64> {
+        let mut heard = self.heard.borrow_mut();
+        let id = heard.len() as u64;
+        heard.push((
+            id,
+            Sounding {
+                cue: play.cue,
+                start: self.now.get(),
+                level: play.level,
+                pan: play.pan,
+                pitch: play.pitch,
+                track: play.track,
+            },
+        ));
+        Some(id)
+    }
+    /// The cap's cut: the mixer cannot fade a sound out early, so it is dropped.
+    fn stop(&mut self, id: u64) {
+        self.heard.borrow_mut().retain(|(at, _)| *at != id);
+    }
+    fn mute(&mut self, _: bool) {}
+    fn air(&mut self, _: Option<&str>) {}
+    fn fade(&mut self, track: Track, to: f32, over: Duration) {
+        println!(
+            "{:>6.2} s  fade {track:?} to {to} over {over:?}",
+            self.now.get().as_secs_f32()
+        );
+    }
+}
 
 /// Thirty seconds at 30 frames a second.
 const FRAMES: u32 = 900;
@@ -116,10 +163,16 @@ fn capture() {
     let start = Instant::now();
     set_clock(Some(start));
     let mut harness = fight_window("capture", start);
+    let bank = Bank::new(RATE).unwrap();
+    let device = Collect::default();
+    let (clock, heard) = (device.now.clone(), device.heard.clone());
+    harness
+        .state_mut()
+        .set_sound(Player::new(Box::new(device), lengths(&bank)));
     for frame in 0..FRAMES {
-        set_clock(Some(
-            start + Duration::from_secs_f64(f64::from(frame) / FPS),
-        ));
+        let at = Duration::from_secs_f64(f64::from(frame) / FPS);
+        clock.set(at);
+        set_clock(Some(start + at));
         let auto = harness
             .state()
             .game()
@@ -135,6 +188,48 @@ fn capture() {
         image.save(dir.join(format!("{frame:04}.png"))).unwrap();
     }
     set_clock(None);
+    // The air's drips are laid by the mixer from the clip's zero, as the
+    // player times them from the air's start (the first frame).
+    let sounds: Vec<Sounding> = heard
+        .borrow()
+        .iter()
+        .map(|(_, sounding)| *sounding)
+        .filter(|sounding| sounding.cue != Cue::Drip)
+        .collect();
+    for sounding in &sounds {
+        println!(
+            "{:>6.2} s  {:<10} level {:.2} pan {:+.2}",
+            sounding.start.as_secs_f32(),
+            sounding.cue.name(),
+            sounding.level,
+            sounding.pan
+        );
+    }
+    let length = Duration::from_secs_f64(f64::from(FRAMES) / FPS);
+    let frames = mix_with_air(&sounds, &bank, STILL, length);
+    println!(
+        "drips: {:?}",
+        crate::sound::air::drips(length)
+            .iter()
+            .map(|drip| drip.start.as_secs_f32())
+            .collect::<Vec<_>>()
+    );
+    println!(
+        "played drips: {:?}",
+        heard
+            .borrow()
+            .iter()
+            .filter(|(_, sounding)| sounding.cue == Cue::Drip)
+            .map(|(_, sounding)| sounding.start.as_secs_f32())
+            .collect::<Vec<_>>()
+    );
+    println!(
+        "audio {:.3} s, peak {:.3}, rms {:.1} dB",
+        frames.duration_ms() / 1000.0,
+        frames.peak(),
+        frames.rms_db()
+    );
+    std::fs::write(dir.join("capture.wav"), wav(&frames)).unwrap();
 }
 
 /// The CPU cost of building a frame on a full map view with every motion in
