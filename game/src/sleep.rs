@@ -12,7 +12,7 @@ use hecs::Entity;
 use crate::ai;
 use crate::combat::AttackOdds;
 use crate::command::Command;
-use crate::entity::{Dead, Dozing, Health, Noted, Position, Sleeps, SpawnSeq};
+use crate::entity::{Dead, Dozing, Fleeing, Health, Noted, Position, Sleeps, SpawnSeq};
 use crate::event::EventRegistry;
 use crate::grammar::Subject;
 use crate::prio;
@@ -23,6 +23,9 @@ use crate::state::GameState;
 /// its side within this many tiles wakes. Proximity, not group ids, so a
 /// roamer passing a den wakes it too.
 pub(crate) const ALARM_RADIUS: i32 = 8;
+
+/// How far, by walking, a creature that breaks looks for kin to run to.
+pub(crate) const RALLY_RADIUS: i32 = 16;
 
 fn chebyshev(a: Position, b: Position) -> i32 {
     (a.x - b.x).abs().max((a.y - b.y).abs())
@@ -42,7 +45,13 @@ pub(crate) fn stir(state: &GameState, actor: Entity) -> Option<Command> {
         .with::<&Health>()
         .without::<&Dead>()
         .iter()
-        .filter(|&(other, _)| other != actor && side::enemies(world, actor, other))
+        .filter(|&(other, _)| {
+            other != actor
+                && (side::enemies(world, actor, other)
+                    // A fleeing ally rouses it as an enemy would (docs/plans/hostiles.md).
+                    || side::side(world, actor) == side::side(world, other)
+                        && world.satisfies::<&Fleeing>(other))
+        })
         .map(|(other, at)| (other, *at))
         .collect();
     enemies

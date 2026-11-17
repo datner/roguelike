@@ -3,7 +3,7 @@ permalink: roguelike/plans/hostiles
 title: hostiles
 type: note
 status: open
-open_slices: 7
+open_slices: 6
 ---
 
 # Plan: hostiles (shoves that earn their turn, flights that hold, doors that matter)
@@ -210,7 +210,7 @@ committed.
 Done when: the tests pass, `scripts/check.sh --changed` is green, the slice is marked done and
 committed.
 
-### 4. The rally — open (development)
+### 4. The rally — done (development)
 
 - Add `Rallies` (blueprint marker) to `Goblin.ron`; at a break, set `Fleeing.toward` as
   Decisions says, with `RALLY_RADIUS` beside `ALARM_RADIUS`.
@@ -228,6 +228,14 @@ committed.
 
 Done when: the tests pass, `scripts/check.sh --changed` is green, the bench report is committed
 with the slice, the slice is marked done and committed.
+
+As built: `Rallies` is on `Goblin`, so its kin (archer, shaman, brute) rally too; `RALLY_RADIUS`
+is in `sleep.rs`. The last stand is silent (a `Quiet` effect marker on `LastStand.ron`): "turns on
+you" already says it. Bench, floor bot, Caves: runs reaching floor 6 moved within what 20 seeds
+allow for most builds (hedge mage 10 to 13, wanderer 1 to 0, fletcher 2 to 2), deaths by goblin
+about level (pit fighter 13 to 14, duelist 14 to 13). Castle moved more (wanderer 8 to 1 reaching
+floor 6, hedge mage 15 to 19, fletcher 10 to 8); slice 6 reads whether that is rallying or noise.
+Keypresses per floor moved by single digits.
 
 ### 5. The stumble — open (development)
 

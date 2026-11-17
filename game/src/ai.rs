@@ -6,7 +6,7 @@ use hecs::Entity;
 use crate::command::Command;
 use crate::entity::{
     BlocksMovement, Dead, Desperate, Dozing, EffectTarget, Fleeing, Health, Hostile, Morale,
-    Position, Quarry, Rider, Roams, Route, SpawnSeq, Spell, SpellAi, Steadied, Summoned,
+    Position, Quarry, Rallies, Rider, Roams, Route, SpawnSeq, Spell, SpellAi, Steadied, Summoned,
     TechniqueAi, Telegraph, Timed,
 };
 use crate::fov;
@@ -18,6 +18,7 @@ use crate::map::Tile;
 use crate::prio;
 use crate::ranged::{self, line};
 use crate::side;
+use crate::sleep::RALLY_RADIUS;
 use crate::spell;
 use crate::state::GameState;
 use crate::technique;
@@ -30,6 +31,8 @@ const FOLLOW_DISTANCE: i32 = 2;
 enum Gait {
     /// Hurt past its morale.
     Flee,
+    /// Hurt past its morale and running for kin.
+    Rally,
     /// A skirmisher with a foe at its elbow.
     Back,
     /// Toward an enemy it perceives.
@@ -114,15 +117,31 @@ fn plan(state: &GameState, actor: Entity) -> Plan {
     // where it last saw one, whatever it perceives this turn; the flight is
     // remembered, not re-decided from sight. Cornered, it fights on.
     if fleeing(state, actor) {
-        let threat = nearest_enemy(state, actor, me)
-            .map(|(_, enemy)| enemy)
+        let threat = threat_of(state, actor, me);
+        // Running for kin: toward them, unless that step ends beside an enemy.
+        let toward = world
+            .get::<&Fleeing>(actor)
+            .ok()
+            .and_then(|fleeing| fleeing.toward)
             .or_else(|| {
-                let quarry = world.get::<&Quarry>(actor).ok()?;
-                Some(Position {
-                    x: quarry.at.0,
-                    y: quarry.at.1,
-                })
+                matches!(morale(state, actor), Some(Command::Break(_)))
+                    .then(|| rally_target(state, actor, me))
+                    .flatten()
             });
+        if let Some(to) = toward
+            && let Some(dir) = path_step(state, me, to)
+        {
+            let (dx, dy) = dir.delta();
+            let next = Position {
+                x: me.x + dx,
+                y: me.y + dy,
+            };
+            let beside = nearest_enemy(state, actor, me)
+                .is_some_and(|(_, enemy)| chebyshev(next, enemy) <= 1);
+            if !beside {
+                return Plan::Step(Gait::Rally, dir);
+            }
+        }
         if let Some(threat) = threat
             && let Some(away) = step_away(state, me, threat)
         {
@@ -203,6 +222,8 @@ pub enum IntentKind {
     Closing,
     /// Backing off because it is shaken.
     Fleeing,
+    /// Backing off to keep    /// Running for its kin to rouse them.
+    Rallying,
     /// Backing off to keep its range.
     BackingOff,
     /// A bump on an adjacent enemy.
@@ -262,6 +283,7 @@ pub(crate) fn intent(state: &GameState, actor: Entity) -> Option<Intent> {
         Plan::Wait | Plan::Step(Gait::Follow, _) => plain(IntentKind::Waiting),
         Plan::Step(gait, _) => plain(match gait {
             Gait::Flee => IntentKind::Fleeing,
+            Gait::Rally => IntentKind::Rallying,
             Gait::Back => IntentKind::BackingOff,
             Gait::Close => IntentKind::Closing,
             Gait::Search => IntentKind::Searching,
@@ -427,12 +449,16 @@ pub(crate) fn route(state: &GameState, actor: Entity) -> Option<Command> {
 struct Reach {
     order: Vec<(i32, i32)>,
     first: Grid<Option<Dir>>,
+    /// Steps to each tile, -1 where the way does not lead.
+    dist: Grid<i32>,
 }
 
 fn reach(state: &GameState, from: Position) -> Reach {
     let map = &state.map;
     let mut first = Grid::new(map.width, map.height, None);
     let mut seen = Grid::new(map.width, map.height, false);
+    let mut dist = Grid::new(map.width, map.height, -1);
+    dist.set(from.x, from.y, 0);
     seen.set(from.x, from.y, true);
     let mut order = vec![(from.x, from.y)];
     let mut next = 0;
@@ -447,10 +473,12 @@ fn reach(state: &GameState, from: Position) -> Reach {
             }
             seen.set(to.0, to.1, true);
             first.set(to.0, to.1, Some(step.unwrap_or(dir)));
+            let steps = dist.get(x, y).copied().unwrap_or(0) + 1;
+            dist.set(to.0, to.1, steps);
             order.push(to);
         }
     }
-    Reach { order, first }
+    Reach { order, first, dist }
 }
 
 /// A step toward `to`: straight when one gets closer (cheap, and right in
@@ -519,13 +547,55 @@ fn shaken(state: &GameState, actor: Entity) -> bool {
     i64::from(health.current) * 100 < i64::from(health.max) * i64::from(below)
 }
 
+/// Where `actor` runs from: the nearest enemy it perceives, else where it
+/// last saw one.
+fn threat_of(state: &GameState, actor: Entity, me: Position) -> Option<Position> {
+    nearest_enemy(state, actor, me)
+        .map(|(_, enemy)| enemy)
+        .or_else(|| {
+            let quarry = state.world.get::<&Quarry>(actor).ok()?;
+            Some(Position {
+                x: quarry.at.0,
+                y: quarry.at.1,
+            })
+        })
+}
+
+/// The kin a creature with `Rallies` runs to when it breaks: the nearest of
+/// its side not in flight by walking distance within `RALLY_RADIUS`, counted
+/// only if it is nearer the fleer than the threat is, so it never runs past
+/// the threat to reach them. Ties go to the earlier `SpawnSeq`.
+fn rally_target(state: &GameState, actor: Entity, me: Position) -> Option<(i32, i32)> {
+    let world = &state.world;
+    if !world.satisfies::<&Rallies>(actor) {
+        return None;
+    }
+    let gap = chebyshev(me, threat_of(state, actor, me)?);
+    let reach = reach(state, me);
+    let side = side::side(world, actor);
+    world
+        .query::<(Entity, &Position, &SpawnSeq)>()
+        .with::<&Health>()
+        .without::<&Dead>()
+        .without::<&Fleeing>()
+        .iter()
+        .filter(|&(other, _, _)| other != actor && side::side(world, other) == side)
+        .filter_map(|(_, at, seq)| {
+            let walk = *reach.dist.get(at.x, at.y)?;
+            (walk > 0 && walk <= RALLY_RADIUS && chebyshev(me, *at) < gap)
+                .then_some(((walk, *seq), (at.x, at.y)))
+        })
+        .min_by_key(|&(key, _)| key)
+        .map(|(_, at)| at)
+}
+
 /// Whether `actor` flees on its turn: in flight, or about to break, and not
 /// about to steady. What `decide` and `intent` read, so a forecast ahead of
 /// `morale`'s command agrees with the turn that follows it.
 fn fleeing(state: &GameState, actor: Entity) -> bool {
     match morale(state, actor) {
         Some(Command::Break(_)) => !cornered(state, actor),
-        Some(Command::Steady(_) | Command::Stand(_)) => false,
+        Some(Command::Steady(_) | Command::Stand(_) | Command::Rally(_)) => false,
         _ => state.world.satisfies::<&Fleeing>(actor),
     }
 }
@@ -559,6 +629,10 @@ pub(crate) fn morale(state: &GameState, actor: Entity) -> Option<Command> {
     match world.get::<&Fleeing>(actor).ok().map(|fleeing| *fleeing) {
         // No step gets farther from the enemy at its elbow: it turns on it.
         Some(_) if cornered(state, actor) => Some(Command::Stand(actor)),
+        // It has reached the kin it ran for.
+        Some(Fleeing {
+            toward: Some(to), ..
+        }) if chebyshev(me, Position { x: to.0, y: to.1 }) <= 2 => Some(Command::Rally(actor)),
         Some(fleeing) if perceived => {
             (fleeing.chased != state.now).then_some(Command::Chased(actor))
         }
@@ -572,11 +646,17 @@ pub(crate) fn morale(state: &GameState, actor: Entity) -> Option<Command> {
 
 /// `Command::Break` applier: `actor` runs.
 pub(crate) fn break_off(state: &mut GameState, actor: Entity) {
+    let toward = state
+        .world
+        .get::<&Position>(actor)
+        .ok()
+        .map(|p| *p)
+        .and_then(|me| rally_target(state, actor, me));
     let _ = state.world.insert_one(
         actor,
         Fleeing {
             chased: state.now,
-            toward: None,
+            toward,
         },
     );
     if can_see_player(state, actor) {
@@ -615,6 +695,47 @@ pub(crate) fn stand(state: &mut GameState, actor: Entity) {
         let line =
             Subject::of(&state.world, actor).sentence("turn", &format!("on {}", whom.noun()));
         state.log.push(line);
+    }
+}
+
+/// `Command::Rally` applier: `actor` has reached the kin it ran for. It
+/// raises the alarm (dozers within `ALARM_RADIUS` wake), hands its quarry to
+/// every awake ally within that radius that has none, and steadies.
+pub(crate) fn rally(state: &mut GameState, actor: Entity) {
+    if state.world.remove_one::<Fleeing>(actor).is_err() {
+        return;
+    }
+    let _ = state.world.insert_one(actor, Steadied);
+    let Some(me) = state.world.get::<&Position>(actor).ok().map(|p| *p) else {
+        return;
+    };
+    let quarry = nearest_enemy(state, actor, me)
+        .map(|(_, enemy)| (enemy.x, enemy.y))
+        .or_else(|| state.world.get::<&Quarry>(actor).ok().map(|q| q.at));
+    crate::sleep::alarm(state, actor);
+    let Some(at) = quarry else {
+        return;
+    };
+    let world = &state.world;
+    let side = side::side(world, actor);
+    let mut allies: Vec<(SpawnSeq, Entity)> = world
+        .query::<(Entity, &Position, &SpawnSeq)>()
+        .with::<&Health>()
+        .without::<(&Dead, &Dozing, &Fleeing, &Quarry)>()
+        .iter()
+        .filter(|&(other, pos, _)| {
+            other != actor
+                && chebyshev(me, *pos) <= crate::sleep::ALARM_RADIUS
+                && side::side(world, other) == side
+        })
+        .map(|(other, _, seq)| (*seq, other))
+        .collect();
+    allies.sort_unstable();
+    for (_, ally) in allies {
+        state.commands.push_back(Command::Notice {
+            actor: ally,
+            at: Some(at),
+        });
     }
 }
 
@@ -1835,6 +1956,120 @@ mod tests {
             "{:?}",
             state.log.recent(8).collect::<Vec<_>>()
         );
+    }
+
+    /// The shaken goblin of `shaken_goblin`, with the player moved far off to
+    /// the west so there is room for kin between them.
+    fn far_shaken_goblin(state: &mut GameState) -> Entity {
+        let goblin = shaken_goblin(state);
+        put_player(state, (2, 10));
+        goblin
+    }
+
+    fn toward(state: &GameState, goblin: Entity) -> Option<(i32, i32)> {
+        state.world.get::<&Fleeing>(goblin).unwrap().toward
+    }
+
+    #[test]
+    fn a_fleer_runs_to_its_kin_and_on_arrival_the_kin_hunt_the_quarry() {
+        let mut state = data_state();
+        let goblin = far_shaken_goblin(&mut state);
+        let ally = at_data(&mut state, "Goblin", (14, 10));
+        state.world.insert_one(ally, Roams).unwrap();
+        state
+            .world
+            .insert_one(ally, Route { to: (30, 10) })
+            .unwrap();
+        assert_eq!(kind_of(&state, goblin), IntentKind::Rallying);
+        act(&mut state, goblin);
+        assert_eq!(toward(&state, goblin), Some((14, 10)));
+        for _ in 0..8 {
+            if !state.world.satisfies::<&Fleeing>(goblin) {
+                break;
+            }
+            if gap(&state, goblin, (14, 10)) > 2 {
+                assert_eq!(kind_of(&state, goblin), IntentKind::Rallying);
+            }
+            act(&mut state, goblin);
+        }
+        assert!(!state.world.satisfies::<&Fleeing>(goblin), "it arrived");
+        assert!(state.world.satisfies::<&Steadied>(goblin));
+        // Within 2 when it rallied; steadied, it set off back for its quarry in the same act.
+        assert!(gap(&state, goblin, (14, 10)) <= 3);
+        let quarry = state.world.get::<&Quarry>(ally).map(|q| q.at);
+        assert_eq!(quarry, Ok((2, 10)), "the ally is handed the quarry");
+        assert_ne!(
+            kind_of(&state, ally),
+            IntentKind::OnRound,
+            "it leaves its route"
+        );
+    }
+
+    #[test]
+    fn kin_beyond_the_threat_are_not_run_to_and_with_none_it_flees_plainly() {
+        let mut state = data_state();
+        let goblin = shaken_goblin(&mut state);
+        // The player stands 3 tiles off; this one is 7 from the fleer.
+        at_data(&mut state, "Goblin", (16, 10));
+        act(&mut state, goblin);
+        assert_eq!(toward(&state, goblin), None);
+        assert_eq!(kind_of(&state, goblin), IntentKind::Fleeing);
+        // One that does not rally never picks, kin near or not.
+        let mut state = data_state();
+        let goblin = shaken_goblin(&mut state);
+        at_data(&mut state, "Goblin", (11, 10));
+        state.world.remove_one::<Rallies>(goblin).unwrap();
+        act(&mut state, goblin);
+        assert_eq!(toward(&state, goblin), None);
+    }
+
+    #[test]
+    fn a_fleer_never_rallies_by_a_step_that_ends_beside_an_enemy() {
+        let mut state = data_state();
+        let goblin = far_shaken_goblin(&mut state);
+        at_data(&mut state, "Goblin", (14, 10));
+        let now = state.now;
+        let flight = Fleeing {
+            chased: now,
+            toward: Some((14, 10)),
+        };
+        state.world.insert_one(goblin, flight).unwrap();
+        assert_eq!(kind_of(&state, goblin), IntentKind::Rallying);
+        // The player stands by the way: the step toward the kin would end beside them.
+        put_player(&mut state, (10, 11));
+        assert_eq!(kind_of(&state, goblin), IntentKind::Fleeing);
+    }
+
+    #[test]
+    fn the_same_state_picks_the_same_kin() {
+        let pick = || {
+            let mut state = data_state();
+            let goblin = far_shaken_goblin(&mut state);
+            at_data(&mut state, "Goblin", (14, 12));
+            at_data(&mut state, "Goblin", (14, 8));
+            act(&mut state, goblin);
+            toward(&state, goblin)
+        };
+        assert!(pick().is_some());
+        assert_eq!(pick(), pick());
+    }
+
+    #[test]
+    fn a_dozer_wakes_for_a_fleeing_ally_within_its_hearing() {
+        let mut state = data_state();
+        let goblin = far_shaken_goblin(&mut state);
+        let sleeper = at_data(&mut state, "Goblin", (12, 10));
+        act(&mut state, goblin);
+        // It dozes off after the first sighting's alarm, so only the flight can stir it.
+        state.world.insert_one(sleeper, Dozing).unwrap();
+        assert!(state.world.satisfies::<&Fleeing>(goblin));
+        let hears = state
+            .world
+            .get::<&crate::entity::Sleeps>(sleeper)
+            .unwrap()
+            .hears;
+        assert!(gap(&state, goblin, (12, 10)) <= hears);
+        assert!(crate::sleep::stir(&state, sleeper).is_some());
     }
 
     #[test]

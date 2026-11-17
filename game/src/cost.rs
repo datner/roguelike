@@ -95,6 +95,7 @@ pub(crate) fn of(command: &Command) -> Option<(Entity, i64)> {
         | Command::Notice { .. }
         | Command::Break(_)
         | Command::Stand(_)
+        | Command::Rally(_)
         | Command::Chased(_)
         | Command::Steady(_)
         | Command::Wake { .. }

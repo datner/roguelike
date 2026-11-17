@@ -470,6 +470,7 @@ pub fn words(intent: &Intent) -> String {
         IntentKind::Searching => "searching".into(),
         IntentKind::Closing => "closing".into(),
         IntentKind::Fleeing => "fleeing".into(),
+        IntentKind::Rallying => "running for help".into(),
         IntentKind::BackingOff => "backing off".into(),
         IntentKind::Strikes => format!("strikes {target}"),
         IntentKind::Technique => match &intent.verb {
@@ -644,6 +645,10 @@ mod tests {
             (intent(IntentKind::Searching, None, None, None), "searching"),
             (intent(IntentKind::Closing, None, None, None), "closing"),
             (intent(IntentKind::Fleeing, None, None, None), "fleeing"),
+            (
+                intent(IntentKind::Rallying, None, None, None),
+                "running for help",
+            ),
             (
                 intent(IntentKind::BackingOff, None, None, None),
                 "backing off",

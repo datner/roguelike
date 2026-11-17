@@ -51,7 +51,7 @@ macro_rules! with_components {
             ],
             markers: [
                 BlocksMovement, Player, Hostile, Item, Binding, Scroll, SpellAi, TechniqueAi,
-                Roams, SprintAi, Skirmish, Learner, Proficiency,
+                Roams, SprintAi, Skirmish, Rallies, Learner, Quiet, Proficiency,
                 /// From what the holder is, never learned (ADR 0025).
                 Ability,
                 /// Made for one place, never found lying about.
@@ -968,6 +968,16 @@ pub struct Fleeing {
     pub chased: Tick,
     pub toward: Option<(i32, i32)>,
 }
+
+/// An effect that logs neither its start nor its end: something else already
+/// told the player (`LastStand`, after "turns on you").
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Quiet;
+
+/// A creature that, once it breaks, runs for the nearest of its kin and rouses
+/// them (docs/plans/hostiles.md).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Rallies;
 
 /// It has fled and calmed: only `Morale.again_below` shakes it now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

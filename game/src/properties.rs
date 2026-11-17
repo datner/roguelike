@@ -413,7 +413,7 @@ proptest! {
         match (said.kind, command) {
             (K::Asleep | K::Unaware | K::Waiting | K::WindingUp, Command::Wait(_)) => {}
             (
-                K::Closing | K::Fleeing | K::BackingOff | K::Searching | K::OnRound,
+                K::Closing | K::Fleeing | K::Rallying | K::BackingOff | K::Searching | K::OnRound,
                 Command::TryMove(..),
             ) => {}
             (K::Strikes, Command::TryMove(..)) => {}

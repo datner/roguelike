@@ -9,7 +9,7 @@ use crate::blueprint::BlueprintId;
 use crate::blueprint::ResolvedBlueprint;
 use crate::command::{Command, DamageCause};
 use crate::entity::{
-    Binding, Blast, Bleeding, Duration, EffectTarget, Name, OffBalance, Position, Timed,
+    Binding, Blast, Bleeding, Duration, EffectTarget, Name, OffBalance, Position, Quiet, Timed,
 };
 use crate::grammar::Subject;
 use crate::holding;
@@ -145,7 +145,9 @@ pub(crate) fn apply_effect(state: &mut GameState, target: Entity, blueprint: Blu
 
     // The name completes the sentence, as in the expiry message.
     let name = state.world.get::<&Name>(effect).ok().map(|n| n.0.clone());
-    if let Some(name) = name {
+    if let Some(name) = name
+        && !state.world.satisfies::<&Quiet>(effect)
+    {
         let subject = Subject::of(&state.world, target);
         state.log.push(subject.sentence("start", &name));
     }
@@ -199,7 +201,9 @@ pub(crate) fn expire_effect(state: &mut GameState, effect: Entity) {
     }
 
     let name = state.world.get::<&Name>(effect).ok().map(|n| n.0.clone());
-    if let Some(name) = name {
+    if let Some(name) = name
+        && !state.world.satisfies::<&Quiet>(effect)
+    {
         let subject = Subject::of(&state.world, target);
         state.log.push(subject.sentence("stop", &name));
     }

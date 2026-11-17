@@ -1,11 +1,13 @@
 // A timed effect (ADR 0006): a fleer with nowhere left to run turns on the
 // enemy at its elbow, and its blows land a fifth more often for ten turns
 // (`ai::stand`; docs/plans/hostiles.md). The name is what the odds preview
-// calls it: "desperate +20".
+// calls it: "desperate +20". It logs neither start nor end (`Quiet`): "turns on
+// you" already told the player.
 (
     components: [
         Name("desperate"),
         Desperate(hit_bp: 2000),
+        Quiet,
         Duration(1000),
     ],
 )

@@ -251,6 +251,9 @@ pub(crate) enum Command {
     /// Scheduler only: a fleer with no step farther from the enemy at its
     /// elbow turns on it (`ai::morale`).
     Stand(Entity),
+    /// Scheduler only: a fleer that ran for kin has reached them: it raises the
+    /// alarm, hands them its quarry and steadies (`ai::morale`).
+    Rally(Entity),
     /// Scheduler only: a fleeing `actor` perceives an enemy now, so it is
     /// still being chased (`ai::morale`).
     Chased(Entity),
@@ -326,6 +329,7 @@ impl Command {
             Command::Regenerate(holder) => [Some(holder), None],
             Command::Break(actor)
             | Command::Stand(actor)
+            | Command::Rally(actor)
             | Command::Chased(actor)
             | Command::Steady(actor) => [Some(actor), None],
             Command::Notice { actor, .. }
@@ -449,6 +453,7 @@ pub(crate) fn apply_commands(state: &mut GameState) {
             Command::Notice { actor, at } => crate::ai::remember(state, actor, at),
             Command::Break(actor) => crate::ai::break_off(state, actor),
             Command::Stand(actor) => crate::ai::stand(state, actor),
+            Command::Rally(actor) => crate::ai::rally(state, actor),
             Command::Chased(actor) => crate::ai::chased(state, actor),
             Command::Steady(actor) => crate::ai::steady(state, actor),
             Command::Wake { actor, harmed } => crate::sleep::wake(state, actor, harmed),

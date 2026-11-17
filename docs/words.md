@@ -77,7 +77,7 @@ Said only when the player can see the creature (`docs/plans/hostiles.md`).
 | A shaken creature breaks (`game/src/ai.rs`, `break_off`) | — | The goblin runs. |
 | A fleer calms (`game/src/ai.rs`, `steady`) | — | The goblin steadies. |
 | A cornered fleer turns (`game/src/ai.rs`, `stand`) | — | The goblin turns on you. / The goblin turns on the rat. |
-| Its last stand begins and ends (`data/entities/LastStand.ron`, by the effect's name) | — | The goblin starts desperate. / The goblin stops desperate. |
+| Its last stand begins and ends (`data/entities/LastStand.ron`, `Quiet`) | The goblin starts desperate. / The goblin stops desperate. | — (the turn on you says it; the odds preview still reads "desperate +20") |
 
 ## Intents: what a hostile will do next
 
@@ -91,6 +91,7 @@ Shown in the side panel's "In sight" box (`Name intent`, six rows, then "and n m
 | Intent, heading for where it last saw an enemy | — | searching |
 | Intent, closing in | — | closing |
 | Intent, backing off, shaken | — | fleeing |
+| Intent, running to its kin to rouse them | — | running for help |
 | Intent, backing off to keep range | — | backing off |
 | Intent, a bump on an adjacent enemy | — | strikes {target} |
 | Intent, a technique | — | {verb} {target}, e.g. shoves you, shoots you; without a verb, {Name}: {target} |
