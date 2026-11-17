@@ -1,0 +1,597 @@
+//! The content of telling (docs/plans/telling.md, Decisions): angles (`angles.ron`), the
+//! fragments that word each fact in each role (`fragments/<Key>.ron`), the connectives that
+//! join a clause to its sentence (`connectives.ron`) and which fact can cause which
+//! (`causes.ron`), all under `data/telling/`, checked when they load.
+
+use std::collections::BTreeSet;
+use std::path::Path;
+
+use serde::Deserialize;
+
+use super::facts::{Fact, Facts, Key, SkillKind};
+use super::ledger::Pool;
+use crate::blueprint::{BlueprintError, ron_options};
+
+/// The attitude an angle or a fragment has; an angle leans to fragments of its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+pub enum Tone {
+    Wry,
+    Flat,
+    Gentle,
+    Hard,
+}
+
+/// The job a fact does in a telling.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
+pub enum Role {
+    /// A sentence of its own; the lead's.
+    Headline,
+    /// Told as what the sentence before it led to (`causes.ron`).
+    Cause,
+    /// Hung on the sentence before it.
+    Aside,
+    /// Sets up a contrast with what follows.
+    Turn,
+    /// The last short sentence.
+    Close,
+}
+
+/// How a fragment stands in a text.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
+pub enum Form {
+    /// Stands alone.
+    Sentence,
+    /// Has its own subject; joins with a connective, or stands alone when a join would run long.
+    Clause,
+    /// Hangs on the sentence with no subject of its own ("since well before the third
+    /// floor"); never stands alone.
+    Phrase,
+}
+
+/// One condition of an angle's `reading`. A met condition has a strength, 0 to 100.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub enum Cond {
+    /// The fact is there: its weight.
+    Has(Key),
+    /// The fact is absent: 100.
+    Not(Key),
+    /// Any of these is there: the heaviest's weight.
+    Any(Vec<Key>),
+    /// `Numbers` of at least n: its weight.
+    Count(u32),
+    /// The best skill works from afar: 100.
+    Reaches,
+    /// The pool the best skill draws on (arrows, mana) is not `Spent`: 100.
+    Unspent,
+    /// Always, at this strength.
+    Always(u32),
+}
+
+impl Cond {
+    /// Its strength over these facts, or `None` when it fails.
+    fn strength(&self, facts: &Facts) -> Option<u32> {
+        let weight = |key| facts.of(key).map(|weighed| weighed.weight);
+        match self {
+            Self::Has(key) => weight(*key),
+            Self::Not(key) => weight(*key).is_none().then_some(100),
+            Self::Any(keys) => keys.iter().filter_map(|&key| weight(key)).max(),
+            Self::Count(least) => facts
+                .find(|fact| matches!(fact, Fact::Numbers(n) if n >= least))
+                .map(|weighed| weighed.weight),
+            Self::Reaches => facts
+                .has(|fact| matches!(fact, Fact::Skill { kind, .. } if kind.reaches()))
+                .then_some(100),
+            Self::Unspent => {
+                let pool = match skill_kind(facts) {
+                    Some(SkillKind::Ranged) => Some(Pool::Arrows),
+                    Some(SkillKind::Spell) => Some(Pool::Mana),
+                    _ => None,
+                };
+                let spent = pool.is_some_and(|pool| spent(facts, pool));
+                (!spent).then_some(100)
+            }
+            Self::Always(strength) => Some(*strength),
+        }
+    }
+}
+
+fn skill_kind(facts: &Facts) -> Option<SkillKind> {
+    facts.0.iter().find_map(|weighed| match &weighed.fact {
+        Fact::Skill { kind, .. } => Some(*kind),
+        _ => None,
+    })
+}
+
+fn spent(facts: &Facts, pool: Pool) -> bool {
+    facts.has(|fact| matches!(fact, Fact::Spent(pools) if pools.contains(&pool)))
+}
+
+/// Where a wanted fact goes in the layout.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+pub enum Place {
+    First,
+    Early,
+    Late,
+    Last,
+}
+
+/// A fact an angle would like told: the first of `facts` present, at `place`.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct Want {
+    pub facts: Vec<Key>,
+    pub place: Place,
+    #[serde(default)]
+    pub role: Option<Role>,
+}
+
+/// A fact an angle tries to leave out; `never` when telling it would contradict the angle.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct Shun {
+    pub fact: Key,
+    #[serde(default)]
+    pub never: bool,
+}
+
+/// A reading of a whole death (docs/plans/telling.md, An angle is a reading).
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct Angle {
+    pub name: String,
+    pub tone: Tone,
+    pub reading: Vec<Cond>,
+    pub wants: Vec<Want>,
+    #[serde(default)]
+    pub shuns: Vec<Shun>,
+    /// Shuns everything it does not want (`plain`).
+    #[serde(default)]
+    pub alone: bool,
+}
+
+impl Angle {
+    /// The weakest of its conditions' strengths, or `None` when one fails.
+    #[must_use]
+    pub fn fit(&self, facts: &Facts) -> Option<u32> {
+        self.reading
+            .iter()
+            .map(|cond| cond.strength(facts))
+            .try_fold(100, |fit, strength| {
+                strength.map(|strength| fit.min(strength))
+            })
+    }
+
+    /// The want this fact answers among these facts: one whose first present fact it is.
+    #[must_use]
+    pub fn want(&self, key: Key, facts: &Facts) -> Option<&Want> {
+        self.wants
+            .iter()
+            .find(|want| want.facts.iter().find(|&&k| facts.of(k).is_some()) == Some(&key))
+    }
+
+    /// A want that lists the fact, present or not.
+    #[must_use]
+    pub fn wants(&self, key: Key) -> Option<&Want> {
+        self.wants.iter().find(|want| want.facts.contains(&key))
+    }
+
+    /// Whether it shuns the fact, and whether never to tell it.
+    #[must_use]
+    pub fn shuns(&self, key: Key) -> Option<bool> {
+        match self.shuns.iter().find(|shun| shun.fact == key) {
+            Some(shun) => Some(shun.never),
+            None if self.alone && self.wants(key).is_none() => Some(false),
+            None => None,
+        }
+    }
+
+    /// Whether the fact is never to be told under it.
+    #[must_use]
+    pub fn never(&self, key: Key) -> bool {
+        self.shuns(key) == Some(true)
+    }
+}
+
+/// A condition on the facts for a fragment to be used: one that reads a detail of a fact.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub enum When {
+    /// The best skill is of this kind.
+    Kind(SkillKind),
+    /// The best skill is one of these, by name.
+    Skill(Vec<String>),
+    /// This pool is among the `Spent`.
+    Pool(Pool),
+    /// A creature struck the blow.
+    Creature,
+    /// No creature struck it: terrain, bleeding, their own doing.
+    Thing,
+    /// `Numbers` is exactly this many beyond the first.
+    Count(u32),
+    /// `Numbers` is at least this many beyond the first.
+    Many(u32),
+    /// The floor is the deepest the lineage has reached.
+    Deepest,
+}
+
+impl When {
+    fn holds(&self, facts: &Facts) -> bool {
+        let numbers = facts.0.iter().find_map(|weighed| match weighed.fact {
+            Fact::Numbers(n) => Some(n),
+            _ => None,
+        });
+        match self {
+            Self::Kind(kind) => skill_kind(facts) == Some(*kind),
+            Self::Skill(names) => {
+                facts.has(|fact| matches!(fact, Fact::Skill { name, .. } if names.contains(name)))
+            }
+            Self::Pool(pool) => spent(facts, *pool),
+            Self::Creature => facts.has(|fact| matches!(fact, Fact::Blow { who: Some(_), .. })),
+            Self::Thing => facts.has(|fact| matches!(fact, Fact::Blow { who: None, .. })),
+            Self::Count(n) => numbers == Some(*n),
+            Self::Many(n) => numbers.is_some_and(|numbers| numbers >= *n),
+            Self::Deepest => facts.has(|fact| matches!(fact, Fact::Depth { deepest: true, .. })),
+        }
+    }
+}
+
+/// The wording of one fact in one role. Its slots (`{who}`, `{killer}`…) are filled by the
+/// realiser; each slot that reads a fact belongs to a fact the fragment names.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct Fragment {
+    /// How a struck line is struck: `scripts/tell.sh` prints it beside the line.
+    pub id: String,
+    pub role: Role,
+    pub form: Form,
+    pub tone: Tone,
+    pub text: String,
+    #[serde(default)]
+    pub when: Vec<When>,
+    /// Other facts it states, which must be among the facts.
+    #[serde(default)]
+    pub needs: Vec<Key>,
+    /// Used only right after a sentence about one of these facts, which it leans on.
+    #[serde(default)]
+    pub after: Vec<Key>,
+    /// A clause or phrase that reads right only on certain sentences hangs only on these
+    /// fragments (by id).
+    #[serde(default)]
+    pub on: Vec<String>,
+}
+
+impl Fragment {
+    /// Whether it can word its fact here: its conditions hold, what it needs is there, and
+    /// it leans on the sentence before it if it must.
+    #[must_use]
+    pub fn fits(&self, facts: &Facts, before: Option<Key>) -> bool {
+        self.when.iter().all(|when| when.holds(facts))
+            && self.needs.iter().all(|&key| facts.of(key).is_some())
+            && (self.after.is_empty() || before.is_some_and(|key| self.after.contains(&key)))
+    }
+}
+
+/// The words that join a clause or phrase to the sentence it hangs on, by the host's role.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct Connective {
+    /// The role of the sentence it hangs on; `None` for any.
+    #[serde(default)]
+    pub host: Option<Role>,
+    pub form: Form,
+    pub words: Vec<String>,
+}
+
+/// All of telling's content.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Words {
+    pub angles: Vec<Angle>,
+    /// By fact, in the order they were written.
+    pub fragments: Vec<(Key, Vec<Fragment>)>,
+    pub connectives: Vec<Connective>,
+    /// (cause, effect): a fact told right after `cause` may be told as its result.
+    pub causes: Vec<(Key, Key)>,
+}
+
+/// The slots a fragment's text may hold, and the fact each one reads (`None`: the
+/// character, who is always there).
+const SLOTS: [(&str, Option<Key>); 17] = [
+    ("who", None),
+    ("whom", None),
+    ("whose", None),
+    ("they", None),
+    ("them", None),
+    ("their", None),
+    ("was", None),
+    ("killer", Some(Key::Blow)),
+    ("the_killer", Some(Key::Blow)),
+    ("by", Some(Key::Blow)),
+    ("count", Some(Key::Numbers)),
+    ("foes", Some(Key::Numbers)),
+    ("floor", Some(Key::Depth)),
+    ("dungeon", Some(Key::Depth)),
+    ("skill", Some(Key::Skill)),
+    ("missed", Some(Key::BadLuck)),
+    ("hits", Some(Key::NoEffect)),
+];
+
+/// The slot names in a text, in order.
+pub(crate) fn slots(text: &str) -> Vec<&str> {
+    text.split('{')
+        .skip(1)
+        .filter_map(|rest| rest.split_once('}').map(|(slot, _)| slot))
+        .collect()
+}
+
+/// The fact a slot reads, or `Err` for a slot that does not exist.
+pub(crate) fn slot_fact(slot: &str) -> Result<Option<Key>, ()> {
+    SLOTS
+        .iter()
+        .find(|(name, _)| *name == slot)
+        .map(|&(_, key)| key)
+        .ok_or(())
+}
+
+/// The fragments that word each (fact, role) an angle asks for. Fewer than this and the
+/// same words come back too often.
+pub const AT_LEAST: usize = 3;
+
+impl Words {
+    /// Loads `data/telling/` and checks it.
+    pub fn load(data: &Path) -> Result<Self, BlueprintError> {
+        let dir = data.join("telling");
+        let angles = read(&dir.join("angles.ron"))?;
+        let connectives = read(&dir.join("connectives.ron"))?;
+        let causes = read(&dir.join("causes.ron"))?;
+        let mut fragments = Vec::new();
+        for key in Key::ALL {
+            let path = dir.join("fragments").join(format!("{key:?}.ron"));
+            if path.exists() {
+                fragments.push((key, read(&path)?));
+            }
+        }
+        let words = Self {
+            angles,
+            fragments,
+            connectives,
+            causes,
+        };
+        words.check().map_err(BlueprintError::BadTelling)?;
+        Ok(words)
+    }
+
+    /// The fragments of a fact.
+    #[must_use]
+    pub fn of(&self, key: Key) -> &[Fragment] {
+        self.fragments
+            .iter()
+            .find(|(of, _)| *of == key)
+            .map_or(&[], |(_, fragments)| fragments.as_slice())
+    }
+
+    #[must_use]
+    pub fn angle(&self, name: &str) -> Option<&Angle> {
+        self.angles.iter().find(|angle| angle.name == name)
+    }
+
+    fn check(&self) -> Result<(), String> {
+        let mut names = BTreeSet::new();
+        for angle in &self.angles {
+            if !names.insert(angle.name.as_str()) {
+                return Err(format!("angle {:?} twice", angle.name));
+            }
+            if angle.wants.is_empty() {
+                return Err(format!("angle {:?} wants nothing", angle.name));
+            }
+            for (index, want) in angle.wants.iter().enumerate() {
+                let role = want.role.unwrap_or(match want.place {
+                    _ if index == 0 => Role::Headline,
+                    Place::Last => Role::Close,
+                    _ => Role::Headline,
+                });
+                for &key in &want.facts {
+                    let count = self.of(key).iter().filter(|f| f.role == role).count();
+                    let open = self
+                        .of(key)
+                        .iter()
+                        .any(|f| f.role == role && f.when.is_empty() && f.after.is_empty());
+                    if count < AT_LEAST || !open {
+                        return Err(format!(
+                            "angle {:?} asks for {key:?} as {role:?}: {count} fragments, \
+                             {AT_LEAST} wanted, one of them with no `when` or `after`",
+                            angle.name
+                        ));
+                    }
+                }
+            }
+        }
+        let mut ids = BTreeSet::new();
+        for (key, fragments) in &self.fragments {
+            for fragment in fragments {
+                let id = &fragment.id;
+                if !ids.insert(id.as_str()) {
+                    return Err(format!("fragment {id:?} twice"));
+                }
+                if fragment.text.contains('!') {
+                    return Err(format!("fragment {id:?} has an exclamation mark"));
+                }
+                if fragment.role == Role::Aside && fragment.form == Form::Sentence {
+                    return Err(format!("fragment {id:?}: an aside is a clause or a phrase"));
+                }
+                for slot in slots(&fragment.text) {
+                    let reads = slot_fact(slot)
+                        .map_err(|()| format!("fragment {id:?} has no slot {{{slot}}}"))?;
+                    if let Some(fact) = reads
+                        && fact != *key
+                        && !fragment.needs.contains(&fact)
+                        && !fragment.after.contains(&fact)
+                    {
+                        return Err(format!(
+                            "fragment {id:?} words {fact:?} with {{{slot}}} and does not name it"
+                        ));
+                    }
+                }
+            }
+        }
+        for (_, fragments) in &self.fragments {
+            for fragment in fragments {
+                if let Some(on) = fragment.on.iter().find(|on| !ids.contains(on.as_str())) {
+                    return Err(format!(
+                        "fragment {:?} hangs on no fragment {on:?}",
+                        fragment.id
+                    ));
+                }
+            }
+        }
+        for form in [Form::Clause, Form::Phrase] {
+            if !self
+                .connectives
+                .iter()
+                .any(|c| c.form == form && c.host.is_none())
+            {
+                return Err(format!("no connective for any {form:?}"));
+            }
+        }
+        Ok(())
+    }
+}
+
+fn read<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T, BlueprintError> {
+    let text =
+        std::fs::read_to_string(path).map_err(|err| BlueprintError::Io(path.to_path_buf(), err))?;
+    ron_options()
+        .from_str(&text)
+        .map_err(|err| BlueprintError::Parse(path.to_path_buf(), Box::new(err)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn data() -> std::path::PathBuf {
+        crate::testkit::data()
+    }
+
+    /// Words the bible bans from the game's voice (bible, The game's own voice; Tone).
+    const BANNED: [&str; 24] = [
+        "slain",
+        "slay",
+        "slew",
+        "behold",
+        "thee",
+        "thou",
+        "'tis",
+        "naught",
+        "okay",
+        "loot",
+        "boss",
+        "destiny",
+        "doom",
+        "doomed",
+        "ancient",
+        "legendary",
+        "epic",
+        "soul",
+        "hungers",
+        "hero",
+        "heroic",
+        "valiant",
+        "fate",
+        "you feel",
+    ];
+
+    #[test]
+    fn the_words_load_and_use_no_word_the_bible_bans() {
+        let words = Words::load(&data()).unwrap();
+        for (_, fragments) in &words.fragments {
+            for fragment in fragments {
+                let text = format!(" {} ", fragment.text.to_lowercase());
+                for banned in BANNED {
+                    let found = text
+                        .split(|c: char| !c.is_alphanumeric() && c != '\'')
+                        .collect::<Vec<_>>()
+                        .join(" ")
+                        .contains(&format!(" {banned} "));
+                    assert!(!found, "{} says {banned:?}", fragment.id);
+                }
+                assert!(!fragment.text.contains('!'), "{}", fragment.id);
+            }
+        }
+    }
+
+    fn fragment(id: &str, role: Role, text: &str) -> Fragment {
+        Fragment {
+            id: id.into(),
+            role,
+            form: Form::Sentence,
+            tone: Tone::Flat,
+            text: text.into(),
+            when: Vec::new(),
+            needs: Vec::new(),
+            after: Vec::new(),
+            on: Vec::new(),
+        }
+    }
+
+    fn small() -> Words {
+        Words {
+            angles: vec![Angle {
+                name: "plain".into(),
+                tone: Tone::Flat,
+                reading: vec![Cond::Always(40)],
+                wants: vec![Want {
+                    facts: vec![Key::Blow],
+                    place: Place::First,
+                    role: None,
+                }],
+                shuns: Vec::new(),
+                alone: true,
+            }],
+            fragments: vec![(
+                Key::Blow,
+                vec![
+                    fragment("a", Role::Headline, "{by} did it"),
+                    fragment("b", Role::Headline, "{by} took {whom}"),
+                    fragment("c", Role::Headline, "{who} died to {by}"),
+                ],
+            )],
+            connectives: vec![
+                Connective {
+                    host: None,
+                    form: Form::Clause,
+                    words: vec![", and ".into()],
+                },
+                Connective {
+                    host: None,
+                    form: Form::Phrase,
+                    words: vec![" ".into()],
+                },
+            ],
+            causes: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn checks_pass_on_whole_words() {
+        assert_eq!(small().check(), Ok(()));
+    }
+
+    #[test]
+    fn an_angle_needs_three_fragments_for_each_fact_and_role_it_asks_for() {
+        let mut words = small();
+        words.fragments[0].1.pop();
+        assert!(words.check().unwrap_err().contains("asks for Blow"));
+    }
+
+    #[test]
+    fn a_fragment_states_only_the_facts_it_names() {
+        let mut words = small();
+        words.fragments[0].1[0].text = "{by} did it, {count} of them".into();
+        assert!(words.check().unwrap_err().contains("does not name it"));
+        words.fragments[0].1[0].needs = vec![Key::Numbers];
+        assert_eq!(words.check(), Ok(()));
+    }
+
+    #[test]
+    fn a_fragment_has_no_exclamation_mark_or_unknown_slot() {
+        let mut words = small();
+        words.fragments[0].1[0].text = "{by} did it!".into();
+        assert!(words.check().unwrap_err().contains("exclamation"));
+        words.fragments[0].1[0].text = "{weather} did it".into();
+        assert!(words.check().unwrap_err().contains("no slot"));
+    }
+}

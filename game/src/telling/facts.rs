@@ -34,6 +34,9 @@ pub enum Fact {
     Blow {
         by: String,
         amount: i32,
+        /// The creature that struck it, by its bare name ("goblin"); `None` for terrain,
+        /// bleeding or the character's own doing, which only `by` can word.
+        who: Option<String>,
     },
     /// Enemies beside the character beyond the first.
     Numbers(u32),
@@ -101,6 +104,98 @@ pub enum Fact {
     Beyond,
 }
 
+/// Which fact a fact is, without its numbers: what angles and fragments name in data.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum Key {
+    Blow,
+    Numbers,
+    Spent,
+    Asleep,
+    JustWoken,
+    Cornered,
+    BadLuck,
+    NoEffect,
+    OutOfReach,
+    Fled,
+    OwnDoing,
+    Depth,
+    Skill,
+    Hurt,
+    Favoured,
+    Worn,
+    NoBigBlow,
+    Fresh,
+    Quick,
+    Nearly,
+    Stayed,
+    Beyond,
+}
+
+impl Key {
+    /// Every key, in the order things happen: the state going in, the fight, the blow, what
+    /// it amounted to. The planner lays out facts no angle placed in this order.
+    pub const ALL: [Self; 22] = [
+        Self::Asleep,
+        Self::JustWoken,
+        Self::Hurt,
+        Self::Fresh,
+        Self::Favoured,
+        Self::Worn,
+        Self::Skill,
+        Self::Numbers,
+        Self::Spent,
+        Self::BadLuck,
+        Self::NoEffect,
+        Self::OutOfReach,
+        Self::Fled,
+        Self::Cornered,
+        Self::Stayed,
+        Self::NoBigBlow,
+        Self::Quick,
+        Self::Nearly,
+        Self::Blow,
+        Self::OwnDoing,
+        Self::Depth,
+        Self::Beyond,
+    ];
+
+    /// Where it falls in the order things happen.
+    #[must_use]
+    pub fn order(self) -> usize {
+        Self::ALL.iter().position(|&key| key == self).unwrap_or(0)
+    }
+}
+
+impl Fact {
+    #[must_use]
+    pub fn key(&self) -> Key {
+        match self {
+            Self::Blow { .. } => Key::Blow,
+            Self::Numbers(_) => Key::Numbers,
+            Self::Spent(_) => Key::Spent,
+            Self::Asleep => Key::Asleep,
+            Self::JustWoken => Key::JustWoken,
+            Self::Cornered { .. } => Key::Cornered,
+            Self::BadLuck { .. } => Key::BadLuck,
+            Self::NoEffect { .. } => Key::NoEffect,
+            Self::OutOfReach { .. } => Key::OutOfReach,
+            Self::Fled => Key::Fled,
+            Self::OwnDoing => Key::OwnDoing,
+            Self::Depth { .. } => Key::Depth,
+            Self::Skill { .. } => Key::Skill,
+            Self::Hurt { .. } => Key::Hurt,
+            Self::Favoured => Key::Favoured,
+            Self::Worn { .. } => Key::Worn,
+            Self::NoBigBlow => Key::NoBigBlow,
+            Self::Fresh => Key::Fresh,
+            Self::Quick => Key::Quick,
+            Self::Nearly => Key::Nearly,
+            Self::Stayed { .. } => Key::Stayed,
+            Self::Beyond => Key::Beyond,
+        }
+    }
+}
+
 /// A fact and how much it mattered, 0 to 100.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Weighed {
@@ -123,6 +218,12 @@ impl Facts {
     /// The first fact `matches` accepts.
     pub fn find(&self, matches: impl Fn(&Fact) -> bool) -> Option<&Weighed> {
         self.0.iter().find(|weighed| matches(&weighed.fact))
+    }
+
+    /// The fact of this key, if it is among them.
+    #[must_use]
+    pub fn of(&self, key: Key) -> Option<&Weighed> {
+        self.find(|fact| fact.key() == key)
     }
 
     /// Whether a fact `matches` accepts is among them.
@@ -204,7 +305,14 @@ pub(crate) fn of_death(state: &GameState) -> Facts {
         .last_hurt
         .clone()
         .unwrap_or_else(|| ("something unseen".to_string(), 0));
-    facts.add(Fact::Blow { by, amount }, 30 + share(amount, max) * 7 / 10);
+    let who = last.and_then(|blow| match &blow.striker {
+        Who::Creature { name, .. } => Some(name.clone()),
+        _ => None,
+    });
+    facts.add(
+        Fact::Blow { by, amount, who },
+        30 + share(amount, max) * 7 / 10,
+    );
 
     let numbers = crate::combat::outnumbered(state, player);
     if numbers >= 1 {
@@ -294,7 +402,9 @@ pub(crate) fn of_death(state: &GameState) -> Facts {
             Fact::OutOfReach {
                 skill: name.clone(),
             },
-            70,
+            // Under `Spent`'s 65, so `ironic`, whose blow already says how close the killer
+            // stood, tells the tiredness rather than the reach again.
+            60,
         );
     }
 

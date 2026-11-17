@@ -1,0 +1,12 @@
+// The words for `Depth`, by role (docs/plans/telling.md, A role is the job a fact does).
+// [Claude]: not yet passed by the owner.
+[
+    (id: "depth-floor", role: Headline, form: Sentence, tone: Flat, text: "It was the {floor} floor of {dungeon}"),
+    (id: "depth-down", role: Headline, form: Sentence, tone: Flat, text: "{who} had gone down to the {floor} floor of {dungeon}"),
+    (id: "depth-far", role: Headline, form: Sentence, tone: Gentle, text: "{who} got as far as the {floor} floor of {dungeon}"),
+    (id: "depth-further", role: Headline, form: Sentence, tone: Flat, text: "Nobody before {whom} had gone further into {dungeon}", when: [Deepest]),
+    (id: "depth-since", role: Aside, form: Phrase, tone: Flat, text: "since well before the {floor} floor of {dungeon}", after: [Spent, Worn], on: ["spent-tired", "worn-thin"]),
+    (id: "depth-on", role: Aside, form: Phrase, tone: Flat, text: ", on the {floor} floor of {dungeon}"),
+    (id: "depth-down-in", role: Aside, form: Phrase, tone: Flat, text: ", {floor} floor down in {dungeon}"),
+    (id: "depth-deeper", role: Aside, form: Clause, tone: Gentle, text: "nobody before {whom} had gone so deep", when: [Deepest]),
+]

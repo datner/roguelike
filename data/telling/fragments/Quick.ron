@@ -1,0 +1,10 @@
+// The words for `Quick`, by role (docs/plans/telling.md, A role is the job a fact does).
+// [Claude]: not yet passed by the owner.
+[
+    (id: "quick-over", role: Headline, form: Sentence, tone: Flat, text: "It was over quickly"),
+    (id: "quick-long", role: Headline, form: Sentence, tone: Flat, text: "It did not take long"),
+    (id: "quick-fast", role: Headline, form: Sentence, tone: Hard, text: "It was fast"),
+    (id: "quick-long-a", role: Aside, form: Clause, tone: Flat, text: "it did not take long"),
+    (id: "quick-p", role: Aside, form: Clause, tone: Flat, text: "it was over quickly"),
+    (id: "quick-fast-a", role: Aside, form: Clause, tone: Hard, text: "it was over fast"),
+]

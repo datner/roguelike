@@ -1,0 +1,10 @@
+// The words for `Fresh`, by role (docs/plans/telling.md, A role is the job a fact does).
+// [Claude]: not yet passed by the owner.
+[
+    (id: "fresh-well", role: Headline, form: Sentence, tone: Flat, text: "{who} {was} well when it started"),
+    (id: "fresh-nothing-wrong", role: Headline, form: Sentence, tone: Hard, text: "Nothing was wrong with {whom} a moment before"),
+    (id: "fresh-fine", role: Headline, form: Sentence, tone: Flat, text: "{who} had been fine"),
+    (id: "fresh-moment", role: Aside, form: Clause, tone: Hard, text: "{they} had been fine a moment before"),
+    (id: "fresh-well-began", role: Aside, form: Clause, tone: Flat, text: "{they} had been well when it began"),
+    (id: "fresh-nothing", role: Aside, form: Clause, tone: Flat, text: "nothing had been wrong before that"),
+]

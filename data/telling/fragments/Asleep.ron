@@ -1,0 +1,10 @@
+// The words for `Asleep`, by role (docs/plans/telling.md, A role is the job a fact does).
+// [Claude]: not yet passed by the owner.
+[
+    (id: "asleep-when", role: Headline, form: Sentence, tone: Flat, text: "{who} {was} asleep when it came"),
+    (id: "asleep-slept", role: Headline, form: Sentence, tone: Gentle, text: "It came while {who} slept"),
+    (id: "asleep-never-woke", role: Headline, form: Sentence, tone: Hard, text: "{who} never woke up for it"),
+    (id: "asleep-had-been", role: Aside, form: Clause, tone: Flat, text: "{they} had been asleep"),
+    (id: "asleep-in-sleep", role: Aside, form: Clause, tone: Gentle, text: "it came in {their} sleep"),
+    (id: "asleep-p", role: Aside, form: Clause, tone: Hard, text: "{they} never woke"),
+]

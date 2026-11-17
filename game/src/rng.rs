@@ -17,6 +17,9 @@ pub mod stream {
     /// (`legacy::build_ruins`), so it has no `Rngs` field.
     pub const LEGACY: u128 = 5;
     pub const CRAFT: u128 = 6;
+    /// What a telling says (`telling::tell`), seeded per telling and never part of play,
+    /// so it has no `Rngs` field.
+    pub const TELLING: u128 = 7;
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

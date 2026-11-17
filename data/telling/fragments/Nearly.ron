@@ -1,0 +1,11 @@
+// The words for `Nearly`, by role (docs/plans/telling.md, A role is the job a fact does).
+// [Claude]: not yet passed by the owner.
+[
+    (id: "nearly-one-more", role: Headline, form: Sentence, tone: Wry, text: "One more blow would have done it"),
+    (id: "nearly-other-way", role: Headline, form: Sentence, tone: Flat, text: "It very nearly went the other way"),
+    (id: "nearly-all-but", role: Headline, form: Sentence, tone: Wry, text: "{who} had all but won"),
+    (id: "nearly-dead-too", role: Headline, form: Sentence, tone: Wry, text: "{the_killer} was nearly dead too", when: [Creature], needs: [Blow]),
+    (id: "nearly-gone", role: Aside, form: Clause, tone: Wry, text: "it had nearly gone the other way"),
+    (id: "nearly-from-winning", role: Aside, form: Clause, tone: Wry, text: "{they} had been one blow from winning"),
+    (id: "nearly-standing", role: Aside, form: Clause, tone: Flat, text: "{the_killer} was barely standing", when: [Creature], needs: [Blow]),
+]

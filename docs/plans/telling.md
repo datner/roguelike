@@ -3,7 +3,7 @@ permalink: roguelike/plans/telling
 title: telling
 type: note
 status: open
-open_slices: 8
+open_slices: 7
 ---
 
 # Plan: telling — text that is told is built from facts, by a speaker with an angle
@@ -250,7 +250,7 @@ the same facts and voice with a different structure and emphasis:
 Done when: the tests pass, a save round-trips the ledger, `scripts/check.sh` is green, the
 slice is marked done and committed.
 
-### 2. Angles, fragments and the realiser — open (design)
+### 2. Angles, fragments and the realiser — done (design)
 
 - Add `data/telling/angles.ron`, `data/telling/fragments/<fact>.ron`, `connectives.ron` and
   their loader with the load-time checks (every (fact, role) an angle asks for has three
@@ -277,6 +277,15 @@ slice is marked done and committed.
 Done when: `scripts/tell.sh` prints both of the owner's examples among its samples for the
 tired archer's facts, the tests pass, `scripts/check.sh` is green, the slice is marked done
 and committed. Then the main session stops for the owner to read `docs/telling/samples.md`.
+
+Built with these departures: a fragment may name other facts it states (`needs`), lean on the
+sentence before it (`after`) and hang only on given fragments (`on`); the third form is a
+`Phrase` with no subject, not a noun phrase. `Fact::Blow` gained `who` (the killer's bare
+name). `slow-decline` also shuns `OutOfReach` and `Favoured`, and `OutOfReach` weighs 60, so
+the owner's examples come from the planner's rules. A want lists alternatives; only the first
+present counts as wanted. `Words` loads apart from `Blueprints` (slice 3 wires it). A shunned
+fact scores at most 40 under the 0-100 weights, so it is never told in play yet.
+`scripts/tell.sh` covers the named sets only; the floor-bot deaths are slice 7's.
 
 ### 3. The account — open (development)
 

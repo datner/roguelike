@@ -1,0 +1,10 @@
+// The words for `Hurt`, by role (docs/plans/telling.md, A role is the job a fact does).
+// [Claude]: not yet passed by the owner.
+[
+    (id: "hurt-already", role: Headline, form: Sentence, tone: Flat, text: "{who} {was} already hurt when it began"),
+    (id: "hurt-bleeding", role: Headline, form: Sentence, tone: Hard, text: "{who} went into it already bleeding"),
+    (id: "hurt-carried", role: Headline, form: Sentence, tone: Gentle, text: "{who} had carried the last fight into this one"),
+    (id: "hurt-was", role: Aside, form: Clause, tone: Flat, text: "{they} {was} already hurt"),
+    (id: "hurt-healed", role: Aside, form: Clause, tone: Gentle, text: "{they} had not healed from the last one"),
+    (id: "hurt-before", role: Aside, form: Clause, tone: Flat, text: "{they} had been hurt before it began"),
+]

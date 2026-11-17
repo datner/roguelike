@@ -1,0 +1,10 @@
+// The words for `Cornered`, by role (docs/plans/telling.md, A role is the job a fact does).
+// [Claude]: not yet passed by the owner.
+[
+    (id: "cornered-nowhere", role: Headline, form: Sentence, tone: Flat, text: "There was nowhere left to step"),
+    (id: "cornered-wall", role: Headline, form: Sentence, tone: Hard, text: "{who} had a wall at {their} back"),
+    (id: "cornered-room", role: Headline, form: Sentence, tone: Flat, text: "{who} had run out of room"),
+    (id: "cornered-nowhere-to-step", role: Aside, form: Clause, tone: Flat, text: "there was nowhere to step"),
+    (id: "cornered-no-room", role: Aside, form: Clause, tone: Flat, text: "there was no room to step back"),
+    (id: "cornered-stone", role: Aside, form: Clause, tone: Hard, text: "the stone was at {their} back"),
+]

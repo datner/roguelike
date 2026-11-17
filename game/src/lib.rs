@@ -117,7 +117,7 @@ pub use sprint::sprinting;
 pub use state::{GameState, LineKind, MessageLog, render_view};
 pub use style::{StyleDef, StyleView, styles};
 pub use technique::{NeedDef, StyleChange, TechniqueDef, TechniqueView, step_warning, techniques};
-pub use telling::{Fact, Facts, SkillKind, Weighed};
+pub use telling::{About, Fact, Facts, Key, SkillKind, Speaker, Telling, Weighed, Words};
 pub use tiles::{Sprite, SpriteId, Tiles};
 pub use time::{Tick, Timers, advance, take_turn};
 pub use training::practice_step;

@@ -316,6 +316,8 @@ pub enum BlueprintError {
     BadCraft(String),
     /// A thought missing, astray or reading wrong (`thought::resolve`).
     BadThoughts(String),
+    /// An angle, fragment or connective that doesn't add up (`telling::words`).
+    BadTelling(String),
     /// A technique without the `Verb` its log needs.
     TechniqueWithoutVerb(String),
     /// A manual, a style's inventions or a discovery (`by`) hands out an
@@ -345,6 +347,7 @@ impl std::fmt::Display for BlueprintError {
             Self::BadPhases(why) => write!(f, "data/phases.ron: {why}"),
             Self::BadOrigins(why) => write!(f, "data/origins.ron: {why}"),
             Self::BadLegacy(why) => write!(f, "data/legacy.ron: {why}"),
+            Self::BadTelling(why) => write!(f, "data/telling: {why}"),
             Self::BadCraft(why) => write!(f, "crafting: {why}"),
             Self::BadThoughts(why) => write!(f, "thoughts: {why}"),
             Self::UnknownOrigin(key) => write!(f, "no origin {key:?}"),

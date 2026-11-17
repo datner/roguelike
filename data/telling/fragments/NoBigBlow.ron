@@ -1,0 +1,10 @@
+// The words for `NoBigBlow`, by role (docs/plans/telling.md, A role is the job a fact does).
+// [Claude]: not yet passed by the owner.
+[
+    (id: "nobig-one-blow", role: Headline, form: Sentence, tone: Flat, text: "No one blow did it"),
+    (id: "nobig-small", role: Headline, form: Sentence, tone: Flat, text: "It was a lot of small things"),
+    (id: "nobig-much", role: Headline, form: Sentence, tone: Wry, text: "Nothing that hit {whom} was much on its own"),
+    (id: "nobig-been-much", role: Aside, form: Clause, tone: Flat, text: "no one blow had been much"),
+    (id: "nobig-little", role: Aside, form: Clause, tone: Gentle, text: "it went a little at a time"),
+    (id: "nobig-on-its-own", role: Aside, form: Clause, tone: Wry, text: "none of it had been much on its own"),
+]

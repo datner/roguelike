@@ -1,0 +1,10 @@
+// The words for `JustWoken`, by role (docs/plans/telling.md, A role is the job a fact does).
+// [Claude]: not yet passed by the owner.
+[
+    (id: "woken-just", role: Headline, form: Sentence, tone: Flat, text: "{who} had only just woken"),
+    (id: "woken-barely", role: Headline, form: Sentence, tone: Flat, text: "{who} {was} barely awake"),
+    (id: "woken-as", role: Headline, form: Sentence, tone: Gentle, text: "It came as {who} woke"),
+    (id: "woken-just-a", role: Aside, form: Clause, tone: Flat, text: "{they} had only just woken"),
+    (id: "woken-barely-p", role: Aside, form: Clause, tone: Flat, text: "{they} {was} barely awake"),
+    (id: "woken-still", role: Aside, form: Clause, tone: Gentle, text: "{they} {was} still waking"),
+]

@@ -1,0 +1,10 @@
+// (cause, effect): a fact told right after the sentence about `cause` may be told as what
+// it led to, in the role `Cause`.
+[
+    (Spent, Numbers),
+    (Worn, Numbers),
+    (Hurt, Numbers),
+    (Asleep, Numbers),
+    (JustWoken, Numbers),
+    (Cornered, Numbers),
+]

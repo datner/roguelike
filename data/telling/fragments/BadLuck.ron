@@ -1,0 +1,10 @@
+// The words for `BadLuck`, by role (docs/plans/telling.md, A role is the job a fact does).
+// [Claude]: not yet passed by the owner.
+[
+    (id: "badluck-missed", role: Headline, form: Sentence, tone: Wry, text: "{who} missed {missed} times that should have landed"),
+    (id: "badluck-wide", role: Headline, form: Sentence, tone: Flat, text: "The good chances went wide"),
+    (id: "badluck-kept", role: Headline, form: Sentence, tone: Hard, text: "{who} kept missing what {they} should have hit"),
+    (id: "badluck-going-wide", role: Aside, form: Clause, tone: Flat, text: "{their} blows kept going wide"),
+    (id: "badluck-missing", role: Aside, form: Clause, tone: Wry, text: "what should have landed had missed"),
+    (id: "badluck-easy", role: Aside, form: Clause, tone: Flat, text: "the easy ones had missed"),
+]

@@ -1,0 +1,15 @@
+// The words for `Numbers`, by role (docs/plans/telling.md, A role is the job a fact does).
+// [Claude]: not yet passed by the owner.
+[
+    (id: "numbers-had-been", role: Headline, form: Sentence, tone: Flat, text: "There had been {count} of them"),
+    (id: "numbers-together", role: Headline, form: Sentence, tone: Hard, text: "{foes} came at {whom} together"),
+    (id: "numbers-were", role: Headline, form: Sentence, tone: Wry, text: "There were {foes}, which was one too many", when: [Count(1)]),
+    (id: "numbers-against", role: Headline, form: Sentence, tone: Flat, text: "It was {foes} against one"),
+    (id: "numbers-tired", role: Cause, form: Sentence, tone: Wry, text: "Tired is how {foes} happen", when: [Pool(Stamina)], after: [Spent]),
+    (id: "numbers-how", role: Cause, form: Sentence, tone: Wry, text: "That is how {foes} happen", after: [Spent, Worn, Hurt]),
+    (id: "numbers-enough", role: Cause, form: Sentence, tone: Flat, text: "Then {foes} were enough", after: [Spent, Worn, Hurt, Asleep, JustWoken, Cornered]),
+    (id: "numbers-after", role: Cause, form: Sentence, tone: Flat, text: "{foes} were enough after that"),
+    (id: "numbers-of-them", role: Aside, form: Clause, tone: Flat, text: "there were {count} of them"),
+    (id: "numbers-among", role: Aside, form: Clause, tone: Hard, text: "{foes} were on {whom}"),
+    (id: "numbers-not-alone", role: Aside, form: Clause, tone: Flat, text: "{the_killer} was not alone", when: [Creature], needs: [Blow]),
+]

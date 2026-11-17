@@ -1,0 +1,10 @@
+// The words for `OwnDoing`, by role (docs/plans/telling.md, A role is the job a fact does).
+// [Claude]: not yet passed by the owner.
+[
+    (id: "own-nobody", role: Headline, form: Sentence, tone: Wry, text: "Nobody else was needed"),
+    (id: "own-alone", role: Headline, form: Sentence, tone: Wry, text: "{who} managed it alone"),
+    (id: "own-took", role: Headline, form: Sentence, tone: Flat, text: "It took nobody else"),
+    (id: "own-needed", role: Aside, form: Clause, tone: Wry, text: "nobody else had been needed"),
+    (id: "own-own", role: Aside, form: Clause, tone: Flat, text: "{they} had done it alone"),
+    (id: "own-doing", role: Aside, form: Clause, tone: Flat, text: "it was nobody else's doing"),
+]

@@ -1,0 +1,138 @@
+//! Prints tellings of the named fact sets (`telling::samples`), grouped by angle, with the
+//! fragment ids beside each line, as Markdown: `scripts/tell.sh` writes it to
+//! `docs/telling/samples.md` for the owner to read (docs/plans/telling.md, The owner reads
+//! samples). For the tired archer it also finds the seeds that give the owner's examples.
+//!
+//! Usage: `cargo run -q -p game --example tell [TELLINGS]` (default 200 a set).
+
+use std::collections::BTreeMap;
+use std::path::Path;
+
+use game::telling::samples::{self, Sample};
+use game::telling::{Speaker, Telling, Words, tell};
+
+/// The owner's two examples, and the angle each is told under.
+const OWNER: [(&str, &str); 2] = [
+    (
+        "slow-decline",
+        "Ana had been tired since well before the third floor of the Caves. Tired is how two \
+         goblins happen. One of them landed the blow.",
+    ),
+    (
+        "ironic",
+        "Ana could put an arrow wherever she liked. The goblin that killed her was close \
+         enough to touch. There had been two of them, and she had been tired a while.",
+    ),
+];
+/// Distinct tellings shown for each angle.
+const SHOWN: usize = 6;
+/// Seeds searched for an owner's example.
+const SEARCH: u64 = 200_000;
+
+fn ids(telling: &Telling) -> String {
+    telling
+        .lines
+        .iter()
+        .map(|line| {
+            line.told
+                .iter()
+                .map(|told| told.fragment.as_str())
+                .collect::<Vec<_>>()
+                .join(" + ")
+        })
+        .collect::<Vec<_>>()
+        .join(" · ")
+}
+
+fn show(words: &Words, sample: &Sample, count: u64) {
+    println!("## {}\n", sample.name);
+    let facts: Vec<String> = sample
+        .facts
+        .0
+        .iter()
+        .map(|weighed| format!("{:?} {}", weighed.fact.key(), weighed.weight))
+        .collect();
+    println!("Facts: {}.\n", facts.join(", "));
+    let candidates: Vec<String> = game::telling::tell::candidates(words, &sample.facts)
+        .iter()
+        .map(|(angle, fit)| format!("{} {fit}", angle.name))
+        .collect();
+    println!("Angles that fit: {}.\n", candidates.join(", "));
+
+    let mut speaker = Speaker::narrator();
+    let mut by_angle: BTreeMap<String, (u64, Vec<Telling>)> = BTreeMap::new();
+    for seed in 0..count {
+        let telling = tell(words, &sample.about, &sample.facts, &speaker, seed);
+        speaker.used(&telling.angle);
+        let entry = by_angle.entry(telling.angle.clone()).or_default();
+        entry.0 += 1;
+        if entry.1.len() < SHOWN && !entry.1.iter().any(|t| t.text() == telling.text()) {
+            entry.1.push(telling);
+        }
+    }
+    for (angle, (times, tellings)) in &by_angle {
+        println!("### {angle} ({times} of {count})\n");
+        for telling in tellings {
+            println!("- {}  \n  `{}`", telling.text(), ids(telling));
+        }
+        println!();
+    }
+}
+
+fn owner(words: &Words) {
+    let sample = samples::tired_archer();
+    println!("## The owner's examples\n");
+    println!("The tired archer's facts, told by the narrator with no history.\n");
+    for (angle, text) in OWNER {
+        let found = (0..SEARCH).find_map(|seed| {
+            let telling = tell(
+                words,
+                &sample.about,
+                &sample.facts,
+                &Speaker::narrator(),
+                seed,
+            );
+            (telling.angle == angle && telling.text() == text).then_some((seed, telling))
+        });
+        match found {
+            Some((seed, telling)) => {
+                println!(
+                    "- {angle}, seed {seed}: {}  \n  `{}`",
+                    telling.text(),
+                    ids(&telling)
+                );
+            }
+            None => println!("- {angle}: NOT REACHED: {text}"),
+        }
+    }
+    println!();
+}
+
+fn main() {
+    let count = std::env::args()
+        .nth(1)
+        .and_then(|arg| arg.parse().ok())
+        .unwrap_or(200);
+    let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("../data");
+    let words = match Words::load(&data) {
+        Ok(words) => words,
+        Err(err) => {
+            eprintln!("{err}");
+            std::process::exit(1);
+        }
+    };
+    println!(
+        "---\ntitle: Telling samples\ntype: note\npermalink: roguelike/telling/samples\n---\n"
+    );
+    println!("# Telling samples\n");
+    println!(
+        "Written by `scripts/tell.sh`: the narrator's tellings of named deaths, {count} each, \
+         grouped by angle, at most {SHOWN} distinct a angle. Beside each line, the fragment \
+         ids it was built from; strike a line by its id. [Claude]: none of these words are \
+         the owner's yet.\n"
+    );
+    owner(&words);
+    for sample in samples::all() {
+        show(&words, &sample, count);
+    }
+}
