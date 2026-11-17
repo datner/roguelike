@@ -22,6 +22,8 @@ pub enum Press {
     F2,
     /// Turns every motion off or on: the window's own setting, no game key.
     F3,
+    /// Mutes or unmutes the sound: the window's own setting, no game key.
+    F4,
 }
 
 /// This frame's key presses, in order. Releases are ignored.
@@ -75,6 +77,7 @@ fn named(key: Key, shift: bool) -> Option<Press> {
         Key::Delete => Press::Delete,
         Key::F2 => Press::F2,
         Key::F3 => Press::F3,
+        Key::F4 => Press::F4,
         _ => return None,
     })
 }

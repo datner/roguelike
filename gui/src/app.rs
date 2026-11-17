@@ -16,6 +16,7 @@ use crate::map_view::{self, Layout};
 use crate::menu_view;
 use crate::modes;
 use crate::panels::{self, SIDE_WIDTH};
+use crate::sound::player::Player;
 use crate::sprites::Atlas;
 use crate::theme::BG;
 
@@ -40,6 +41,9 @@ pub struct App {
     /// The panel row last scrolled into view.
     scrolled: Option<usize>,
     pub(crate) effects: Effects,
+    /// The sound (F4 mutes): silent until `set_sound`, so tests and shots
+    /// never open a device.
+    pub(crate) sound: Player,
     /// Sprites instead of glyphs (F2), and their atlas once loaded.
     sprites: bool,
     atlas: Option<Atlas>,
@@ -79,6 +83,7 @@ impl App {
             hovered: None,
             scrolled: None,
             effects: Effects::default(),
+            sound: Player::silent(),
             sprites: false,
             atlas: None,
             started: Instant::now(),
@@ -103,6 +108,11 @@ impl App {
     /// Starts with every motion off (`--still`); F3 turns it back on.
     pub fn set_still(&mut self, still: bool) {
         self.effects.still = still;
+    }
+
+    /// Plays through `sound` (`sound::device::open`, called by `main` only).
+    pub fn set_sound(&mut self, sound: Player) {
+        self.sound = sound;
     }
 
     pub fn game(&self) -> Option<&Game> {
@@ -133,6 +143,7 @@ impl App {
         }
         self.next_step = None;
         self.effects.finish();
+        self.sound.finish();
         failed
     }
 
@@ -156,6 +167,7 @@ impl App {
         let dying = self.effects.player_dying();
         if !presses.is_empty() {
             self.effects.finish();
+            self.sound.finish();
         }
         let presses = if dying { &[] } else { presses };
         for &press in presses {
@@ -165,6 +177,10 @@ impl App {
             }
             if press == Press::F3 {
                 self.effects.still = !self.effects.still;
+                continue;
+            }
+            if press == Press::F4 {
+                self.sound.set_muted(!self.sound.muted());
                 continue;
             }
             if self.press(press) == Flow::Exit {
@@ -192,9 +208,12 @@ impl App {
             // A run's step slides for no longer than the run waits between steps.
             let pace = running.then_some(AUTO_STEP_DELAY);
             self.effects.player = game::fx::player(session.state());
-            self.effects.add(session.take_fx(), now, pace);
+            let turn = self.effects.add(session.take_fx(), now, pace);
+            self.sound
+                .hear_turn(&turn, session.state(), self.effects.still, now);
             title::checkpoint(game);
         }
+        self.sound.update(now);
         Flow::Continue
     }
 
@@ -359,13 +378,16 @@ impl App {
         }
         if !inputs.is_empty() {
             self.effects.finish();
+            self.sound.finish();
         }
         let mut quit = false;
         for input in inputs {
             quit |= game.session.handle(input) == Outcome::Quit;
         }
         self.effects.player = game::fx::player(game.session.state());
-        self.effects.add(game.session.take_fx(), now, None);
+        let turn = self.effects.add(game.session.take_fx(), now, None);
+        self.sound
+            .hear_turn(&turn, game.session.state(), self.effects.still, now);
         self.lit_in_view = lit_in_view;
         if quit {
             self.leave_game();

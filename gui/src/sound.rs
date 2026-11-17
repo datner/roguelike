@@ -1,6 +1,8 @@
 //! What a turn sounds like (docs/plans/sound.md): the cues, and `soundings`, the pure function from a turn's effects, timed by the motion plan (`fx::Effects::add`), to the soundings to start: cue, start, level, pan, pitch and track. It plays nothing; the stand-ins and the device play what it returns, so its tests are the proof the timing is right.
 
+pub mod device;
 pub mod mix;
+pub mod player;
 pub mod recipe;
 
 use std::time::Duration;
@@ -145,8 +147,8 @@ pub const PAN: f32 = 0.6;
 pub const PITCH: f32 = 0.04;
 
 /// What `turn` (`fx::Effects::add`) sounds like from `ear`, in order of
-/// start: each cue with its effect, a blow's at its contact (after its held
-/// frame, which is silence), a flight's at its start and its landing. Motion
+/// start: each cue with its effect, a blow's at its contact (as its held
+/// frame starts, with the flash), a flight's at its start and its landing. Motion
 /// off (`still`) starts them all at once. Two same cues within `SAME` are
 /// one, a little louder; of more than `AT_ONCE`, the quietest are dropped.
 /// `ground` is the floor's terrain, for the visitor's footing.
@@ -347,12 +349,8 @@ mod tests {
             (Weight::Heavy, Cue::BlowHeavy),
         ] {
             let sounded = heard(vec![strike((11, 10), weight)], false, &floor());
-            // At contact, after the held frame's silence.
-            assert_eq!(
-                cues(&sounded),
-                [(cue, CONTACT + held(weight))],
-                "{weight:?}"
-            );
+            // At contact, as the held frame starts with the flash.
+            assert_eq!(cues(&sounded), [(cue, CONTACT)], "{weight:?}");
         }
     }
 
@@ -400,7 +398,7 @@ mod tests {
     }
 
     #[test]
-    fn a_held_frame_starts_nothing() {
+    fn a_held_frame_starts_nothing_but_its_blow() {
         // Flights in turn from the start: without the held frame the second
         // would leave, and the first land, inside it.
         let fx = vec![
@@ -410,8 +408,11 @@ mod tests {
         ];
         let sounded = heard(fx, false, &floor());
         let hold = CONTACT..CONTACT + held(Weight::Heavy);
+        // The blow itself starts as the held frame does; nothing else in it.
         assert!(
-            sounded.iter().all(|s| !hold.contains(&s.start)),
+            sounded
+                .iter()
+                .all(|s| s.cue == Cue::BlowHeavy || !hold.contains(&s.start)),
             "{:?}",
             cues(&sounded)
         );
@@ -419,7 +420,7 @@ mod tests {
             cues(&sounded),
             [
                 (Cue::Loosed, Duration::ZERO),
-                (Cue::BlowHeavy, hold.end),
+                (Cue::BlowHeavy, hold.start),
                 (Cue::Struck, STEP * 2 + hold.end - CONTACT),
                 (Cue::Loosed, STEP * 2 + hold.end - CONTACT),
                 (Cue::Struck, STEP * 4 + hold.end - CONTACT),

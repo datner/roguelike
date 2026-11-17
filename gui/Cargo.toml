@@ -9,6 +9,7 @@ eframe.workspace = true
 image.workspace = true
 serde.workspace = true
 ron.workspace = true
+kira.workspace = true
 
 [dev-dependencies]
 game = { path = "../game", features = ["testing"] }

@@ -91,7 +91,7 @@ failed=0
 
 # ADR 0001: game (and front, ADR 0020) must not depend on terminal/graphics crates.
 boundary() {
-  local forbidden='^(crossterm|ratatui|termion|termwiz|console|bracket-lib|bracket-terminal|macroquad|bevy|wgpu|winit|sdl2|minifb|pixels|egui|eframe|epaint|egui-wgpu|egui_glow|glow) '
+  local forbidden='^(crossterm|ratatui|termion|termwiz|console|bracket-lib|bracket-terminal|macroquad|bevy|wgpu|winit|sdl2|minifb|pixels|egui|eframe|epaint|egui-wgpu|egui_glow|glow|kira|rodio|cpal) '
   local bad crate
   # front is shared by every frontend (ADR 0020), so it draws nothing either.
   for crate in game front; do

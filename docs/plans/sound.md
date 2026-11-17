@@ -3,7 +3,7 @@ permalink: roguelike/plans/sound
 title: sound
 type: note
 status: open
-open_slices: 4
+open_slices: 3
 ---
 
 # Plan: sound — the floor has air, and every kind of event is heard once
@@ -140,7 +140,7 @@ green, the slice is marked done and committed.
 Done when: both files are written and their numbers reported, the tests pass,
 `scripts/check.sh --changed` is green, the slice is marked done and committed.
 
-### 3. The device — open (development)
+### 3. The device — done (development)
 
 - Add `kira` to `[workspace.dependencies]` and to `gui`; forbid `kira`, `rodio` and `cpal` in
   `game` and `front` in `scripts/check.sh`'s boundary step.

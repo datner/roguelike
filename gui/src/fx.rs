@@ -83,8 +83,8 @@ pub struct Timed {
 }
 
 /// When an effect plays, on the frame clock from the `now` its turn was added
-/// at, held frames counted. A time at a held frame is its end: the held frame
-/// is silence.
+/// at, held frames counted. A time at a held frame is its end, except a blow's
+/// contact, which is where its held frame begins.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Times {
     pub start: Duration,
@@ -343,14 +343,14 @@ impl Effects {
             .into_iter()
             .map(|fx| {
                 let times = planned.next_if(|playing| playing.fx == fx).map(|playing| {
-                    let contact = match playing.fx {
-                        Fx::Strike { .. } => CONTACT,
-                        _ => Duration::ZERO,
+                    let (contact, enters) = match playing.fx {
+                        Fx::Strike { .. } => (CONTACT, true),
+                        _ => (Duration::ZERO, false),
                     };
                     Times {
-                        start: self.on_frame(playing.start, frame),
-                        contact: self.on_frame(playing.start + contact, frame),
-                        end: self.on_frame(playing.start + playing.length, frame),
+                        start: self.on_frame(playing.start, frame, false),
+                        contact: self.on_frame(playing.start + contact, frame, enters),
+                        end: self.on_frame(playing.start + playing.length, frame, false),
                     }
                 });
                 Timed { fx, times }
@@ -362,12 +362,14 @@ impl Effects {
 
     /// How long after `frame` on the frame clock the motion clock reaches
     /// `at`: every held frame up to it passed, one standing at `at` too, so
-    /// nothing timed by the motion clock starts inside a held frame.
-    fn on_frame(&self, at: Instant, frame: Instant) -> Duration {
+    /// nothing timed by the motion clock starts inside a held frame. `enters`
+    /// leaves out the one standing at `at`: a blow's contact is where its held
+    /// frame begins, and its cue starts with the flash.
+    fn on_frame(&self, at: Instant, frame: Instant, enters: bool) -> Duration {
         let held: Duration = self
             .holds
             .iter()
-            .filter(|hold| hold.at <= at)
+            .filter(|hold| if enters { hold.at < at } else { hold.at <= at })
             .map(|hold| hold.length)
             .sum();
         (at + held).saturating_duration_since(frame)

@@ -1,8 +1,9 @@
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use eframe::egui::{self, Event};
 
 use super::*;
+use crate::sound::player::tests::Recording;
 use crate::testing::{mode, now, setup, type_text, window};
 
 #[test]
@@ -56,6 +57,57 @@ fn a_shot_plays_its_flight_until_a_key_finishes_it() {
     assert!(app.effects.update(now), "the arrow is in flight");
     app.update(&[Press::Char('z')], now);
     assert!(!app.effects.update(now), "a key finished it");
+}
+
+fn listening() -> (App, Recording) {
+    let device = Recording::default();
+    let mut app = App::new(setup("sound"), Some("hero".into()));
+    app.set_sound(Player::new(
+        Box::new(device.clone()),
+        vec![Duration::from_secs(1); crate::sound::Cue::ALL.len()],
+    ));
+    (app, device)
+}
+
+/// Walks until a turn passes: the first of the four directions that is open.
+fn walk(app: &mut App, now: Instant) {
+    let before = crate::testing::now(app);
+    for press in [Press::Right, Press::Left, Press::Down, Press::Up] {
+        app.update(&[press], now);
+        if crate::testing::now(app) != before {
+            return;
+        }
+    }
+    panic!("no direction open");
+}
+
+#[test]
+fn a_new_window_opens_no_device_and_a_step_sounds_through_a_recording_one() {
+    assert!(
+        !App::new(setup("nodevice"), Some("hero".into()))
+            .sound
+            .is_open()
+    );
+    let (mut app, device) = listening();
+    let now = Instant::now();
+    walk(&mut app, now);
+    app.update(&[], now + Duration::from_secs(1));
+    assert!(!device.played().is_empty(), "the step was heard");
+}
+
+#[test]
+fn f4_mutes_and_unmutes_without_taking_a_turn() {
+    let (mut app, device) = listening();
+    let before = now(&app);
+    app.update(&[Press::F4], Instant::now());
+    assert!(app.sound.muted());
+    assert_eq!(now(&app), before);
+    let at = Instant::now();
+    walk(&mut app, at);
+    app.update(&[], at + Duration::from_secs(1));
+    assert!(device.played().is_empty(), "muted: none");
+    app.update(&[Press::F4], at);
+    assert!(!app.sound.muted());
 }
 
 #[test]
