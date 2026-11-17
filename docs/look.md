@@ -117,8 +117,11 @@ too), each a scale on the lit values above:
 | colour | 255, 140, 60 (deep amber) | 255, 228, 180 (pale) |
 
 The colour moves along the line from the deep end through the resting amber to the pale end. A
-frame is a point in these three; the game steps through them slowly (a few frames a second),
-never randomly per frame, and from the frontend's clock, not `GameState.rngs`. The same bounds
+frame is a point in these three. The game moves through them as a flame does: near rest with a
+small quick shiver most of the time, a gutter at irregular moments (down in a twentieth of a
+second, back unevenly, sometimes twice), a flare now and then, restless while a draught passes
+and calm between. Never a smooth swell up and down, and never a new random point each frame. It
+is a function of the frontend's clock, not `GameState.rngs`. The same bounds
 are in `scenes/flicker.scene`; the light's three colours are in `data/phases.ron`.
 
 ### The page
@@ -236,6 +239,9 @@ The owner, 2026-11-16, on the first mock shots (full text: plan `look`, Decision
 - The words are jaded and indifferent with some humanity, never analytical or robotic.
 - **Water is `~` and `≈`** (the owner, on motion): the second glyph, which the plan chose and the
   rules of the look do not name, is fine.
+- **The torch flickers organically and erratically** (the owner, 2026-11-17, in the game): the
+  first flicker, summed waves, was "like a LED with a dimmer". The flicker strip's rule above is
+  the answer; the owner has not yet seen it in the window.
 
 ## Motion, built
 

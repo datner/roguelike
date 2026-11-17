@@ -365,8 +365,9 @@ fn scene(name: &str) -> Harness<'static, App> {
 
 /// The `light` strip: the floor at four moments of the held light's flicker
 /// (reach, strength and warmth all differ; the first is at rest), cropped round
-/// the player. The times are picked from `Flicker::at`.
-const LIGHT_TIMES: [f32; 4] = [0.0, 2.4, 0.7, 3.3];
+/// the player. The times are picked from `Flicker::at`: at rest, the bottom
+/// of a deep gutter, the top of a flare, a gutter half-way back.
+const LIGHT_TIMES: [f32; 4] = [0.0, 37.71, 93.24, 117.73];
 /// Each frame of the strip: the pool of the light, in pixels.
 const POOL: (f32, f32) = (440.0, 330.0);
 

@@ -18,6 +18,82 @@ pub struct Lit {
     pub strength_bp: u32,
 }
 
+/// A number in 0..1 from a whole number and a salt: the flicker's only
+/// source of irregularity (no RNG, no clock: look only, and the same every
+/// run).
+fn hash(n: u32, salt: u32) -> f32 {
+    let mut x = n.wrapping_mul(0x9E37_79B9) ^ salt.wrapping_mul(0x85EB_CA6B);
+    x ^= x >> 16;
+    x = x.wrapping_mul(0x7FEB_352D);
+    x ^= x >> 15;
+    x = x.wrapping_mul(0x846C_A68B);
+    x ^= x >> 16;
+    (x >> 8) as f32 / (1_u32 << 24) as f32
+}
+
+fn smooth(f: f32) -> f32 {
+    f * f * (3.0 - 2.0 * f)
+}
+
+/// Smooth noise in -1..1 that turns about once per unit of `t`.
+fn noise(t: f32, salt: u32) -> f32 {
+    let whole = t.floor();
+    let a = hash(whole as u32, salt) * 2.0 - 1.0;
+    let b = hash(whole as u32 + 1, salt) * 2.0 - 1.0;
+    a + (b - a) * smooth(t - whole)
+}
+
+/// The flame's gutters (below zero) and flares (above) at `seconds`. Time is
+/// cut into slots; a hash of each slot says whether one starts in it, when,
+/// how deep and how fast it comes back, so no two are alike and their spacing
+/// has no beat. A draught comes and goes over several seconds: gutters crowd
+/// in it and are rare outside it.
+fn gusts(seconds: f32) -> f32 {
+    const SLOT: f32 = 0.35;
+    let now = (seconds / SLOT).floor() as u32;
+    let mut sum = 0.0;
+    // A gutter's climb back outlasts its slot.
+    for slot in now.saturating_sub(3)..=now {
+        let start = slot as f32 * SLOT;
+        let age = seconds - start - hash(slot, 2) * SLOT;
+        if age < 0.0 {
+            continue;
+        }
+        let draught = noise(start * 0.21, 7).max(0.0);
+        let roll = hash(slot, 1);
+        if roll < 0.06 + 0.5 * draught {
+            let depth = 0.3 + 0.75 * hash(slot, 3);
+            let fall = 0.03 + 0.04 * hash(slot, 4);
+            let back = 0.07 + 0.20 * hash(slot, 5);
+            let dip = |age: f32, depth: f32| {
+                if age < 0.0 {
+                    0.0
+                } else if age < fall {
+                    -depth * age / fall
+                } else {
+                    // Back up a little past rest, then settle.
+                    let a = (age - fall) / back;
+                    -depth * (-a).exp() + 0.25 * depth * a * (-1.2 * a).exp()
+                }
+            };
+            sum += dip(age, depth);
+            if hash(slot, 6) < 0.35 {
+                sum += dip(age - 0.09 - 0.08 * hash(slot, 8), depth * 0.6);
+            }
+        } else if roll > 0.93 {
+            let height = 0.35 + 0.7 * hash(slot, 3);
+            let rise = 0.05;
+            let fade = 0.12 + 0.15 * hash(slot, 5);
+            sum += if age < rise {
+                height * age / rise
+            } else {
+                height * (-(age - rise) / fade).exp()
+            };
+        }
+    }
+    sum
+}
+
 /// One moment of the held light's flicker: scales on how far it reaches and
 /// how strongly it lights, and its warmth from -1 (the palette's deep end) to
 /// 1 (its pale end). Look only: the frontend passes it in from its frame
@@ -52,21 +128,24 @@ impl Flicker {
         }
     }
 
-    /// The flicker `seconds` into the frontend's clock: slow and irregular,
-    /// like a flame and not a strobe (its quickest part turns about twice a
-    /// second). A pure function of the time, at rest at zero, so a stopped
-    /// clock draws one fixed frame.
+    /// The flicker `seconds` into the frontend's clock: a flame, not a
+    /// dimmer. It burns near rest with a small quick shiver, gutters at
+    /// irregular moments (a fast drop, an uneven climb back, sometimes
+    /// twice), flares now and then, and is restless while a draught passes
+    /// and calm between. Summed waves, however unrelated, read as a lamp
+    /// being turned up and down (the owner's ruling, docs/look.md). A pure
+    /// function of the time, at rest at zero, so a stopped clock draws one
+    /// fixed frame; its irregularity is a hash of the time, never an RNG.
     pub fn at(seconds: f32) -> Self {
-        // Three sines of unrelated periods, summed, then pushed a little past
-        // the unit range and clamped so the extremes are reached often enough
-        // to read.
-        let wave = |rates: [f32; 3]| {
-            let sum = 0.55 * (seconds * rates[0]).sin()
-                + 0.30 * (seconds * rates[1]).sin()
-                + 0.15 * (seconds * rates[2]).sin();
-            (sum * 1.3).clamp(-1.0, 1.0)
-        };
+        let seconds = seconds.max(0.0);
+        let shiver = 0.08 * noise(seconds * 11.0, 11) + 0.05 * noise(seconds * 23.0, 12);
+        let wander = 0.12 * noise(seconds * 0.6, 13);
+        let body = wander + gusts(seconds);
+        // The first moments ease out of rest, so the stopped clock's frame
+        // and the running one's first frames meet.
+        let ease = smooth((seconds / 0.3).min(1.0));
         let scale = |v: f32, (low, high): (f32, f32)| {
+            let v = (v * ease).clamp(-1.0, 1.0);
             if v < 0.0 {
                 1.0 + v * (1.0 - low)
             } else {
@@ -74,9 +153,12 @@ impl Flicker {
             }
         };
         Self {
-            reach: scale(wave([1.9, 4.3, 11.0]), Self::REACH),
-            strength: scale(wave([1.5, 5.1, 12.7]), Self::STRENGTH),
-            warmth: wave([2.3, 3.7, 9.1]),
+            // The pool's edge follows the flame's body, not its shiver: an
+            // edge that trembles reads as noise, not as fire.
+            reach: scale(0.85 * body, Self::REACH),
+            strength: scale(body + shiver, Self::STRENGTH),
+            // A guttering flame goes deep, a flare pale.
+            warmth: ((1.3 * body + 0.15 * noise(seconds * 5.0, 14)) * ease).clamp(-1.0, 1.0),
         }
     }
 
@@ -417,14 +499,52 @@ mod tests {
     }
 
     #[test]
-    fn a_flicker_is_slow_not_a_strobe() {
-        // Between two frames of a 60 Hz clock nothing jumps.
-        for step in 0..6_000 {
-            let seconds = step as f32 / 60.0;
-            let (a, b) = (Flicker::at(seconds), Flicker::at(seconds + 1.0 / 60.0));
-            assert!((a.strength - b.strength).abs() < 0.12);
-            assert!((a.warmth - b.warmth).abs() < 0.2);
+    fn a_flicker_is_a_flame_not_a_dimmer() {
+        // Ten minutes at 30 frames a second: it burns near rest most of the
+        // time, and its gutters come at uneven gaps.
+        let frames = 600 * 30;
+        let (mut near_rest, mut gutters, mut down) = (0, Vec::new(), false);
+        for frame in 0..frames {
+            let seconds = frame as f32 / 30.0;
+            let strength = Flicker::at(seconds).strength;
+            if (strength - 1.0).abs() < 0.1 {
+                near_rest += 1;
+            }
+            if strength < 0.84 && !down {
+                gutters.push(seconds);
+                down = true;
+            } else if strength > 0.92 {
+                down = false;
+            }
         }
+        assert!(near_rest * 10 > frames * 7, "mostly steady: {near_rest}");
+        let gaps: Vec<f32> = gutters.windows(2).map(|pair| pair[1] - pair[0]).collect();
+        assert!(gaps.len() > 100, "it gutters often enough to be seen");
+        let short = gaps.iter().filter(|gap| **gap < 0.5).count();
+        let long = gaps.iter().filter(|gap| **gap > 5.0).count();
+        assert!(
+            short > 10 && long > 10,
+            "gutters crowd and then leave it alone: {short} {long}"
+        );
+    }
+
+    #[test]
+    fn a_gutter_falls_faster_than_it_climbs_back() {
+        let (mut fall, mut climb) = (0.0_f32, 0.0_f32);
+        for frame in 0..600 * 60 {
+            let seconds = frame as f32 / 60.0;
+            let step = Flicker::at(seconds + 1.0 / 60.0).strength - Flicker::at(seconds).strength;
+            fall = fall.min(step);
+            climb = climb.max(step);
+        }
+        assert!(-fall > climb, "{fall} {climb}");
+    }
+
+    #[test]
+    fn a_flicker_leaves_rest_gently() {
+        let first = Flicker::at(1.0 / 60.0);
+        assert!((first.strength - 1.0).abs() < 0.02);
+        assert_eq!(Flicker::at(-1.0), Flicker::REST);
     }
 
     #[test]
