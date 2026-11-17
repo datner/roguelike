@@ -43,12 +43,24 @@ you which meaning keeps the bare word.
 - **effect** — a timed change on a creature (`effect.rs`). Not: buff, debuff. Say: "status line" and "status effect" in full.
 - **item** — a thing in an inventory or on the ground (`Item`). Equipment is the items worn.
 - **skill** — trained by use, with a level and xp (ADR 0017). A **proficiency** and an **ability** are their own types (`Proficiency`, `Ability`), not skills.
+- **salvage** — taking a carried item apart (`Command::Salvage`, from its `Salvage` part, the `salvage` plan): it is used up, the materials it `returns` come back every time, its recipe is learned the first time. "Take apart" is its word on screen. Say: **study** is a lesson, once per kind, and leaves the item whole.
+- **idea** — a discovery not yet made with at least half its requirements met, or a followed style's invention two levels off, shown under Ideas in the Styles tab (`discovery::IdeaView`). A **thought** is the character's own line pointing at an idea's first hidden requirement, never naming it (`data/thoughts.ron`, the `growth-felt` plan).
 - **style** — a set of tags granting combat leans (`Style`, ADR 0019). Not: stance.
 - **technique** — a special action with body or blade, paid in turns, recharge and stamina (`Technique`, ADR 0024). Say: "move" is walking; "attack" is the verb.
+- **form** — techniques performed in order, one group of `Combo` steps (the tri-sword). A **chain** is one go at a form: open from its first step while each next action is its next step, ended by any other action or by its last step; then the form recharges (`Performed`, the `play-fixes` plan). Say: "run" is the bench's.
+- **frontier** — known open ground next to ground never seen, where auto-explore goes next (`explore.rs`). A **sliver** is a frontier whose visit would show almost nothing; once the stairs are known, slivers count as explored.
 - **spell** — a castable effect with a payload and a shape (`Spell`).
 - **weapon shape** — what a bump with a weapon does beyond one blow: through, arc or back (`Strikes`, docs/plans/turn-feel.md). Say: "shape" alone is a spell's or technique's area.
 - **opening** — a creature that is off balance (`OffBalance`, "reeling" on screen). An action **makes** one or **spends** one (`Spends`): a spent opening is over.
-- **telling** — a told text built from facts by a speaker: the account, an epitaph, later anything a person says (the `telling` plan; `telling::tell`, `telling::say` for speech). Say: system text (the log, hints, why-lines, labels) is fixed and is never a telling.
+- **quarry** — where a creature last perceived an enemy, which it hunts when it sees none (`Quarry`).
+- **flee** — a broken creature's remembered run (`Fleeing`, the `hostiles` plan): it begins when health falls below its morale and ends in calm, a last stand or a rally, never re-decided from what it sees each turn. A **fleer** is a creature fleeing. Say: a skirmisher keeping range is "backing off", not fleeing.
+- **last stand** — a cornered fleer turning to fight, with the `LastStand` effect ("desperate" in the odds).
+- **rally** — a fleer reaching its kin: it raises the alarm and hands them its quarry (`Rallies`).
+- **steadied** — a creature whose flee has ended; it breaks again only lower (`Steadied`, `Morale.again_below`).
+- **draw** — a shooter holding a ranged shot ready (`Drawn`, the `ranged` plan): drawn and held, its next ranged shot is **aimed** (surer, harder, a full hit makes an opening); a step loses the draw. A ranged shot is **snap**, plain or aimed by its draw.
+- **cover** — a boulder on the tile beside a creature, on the line from a shooter: missiles at it are less sure (`ranged::in_cover`, the `ranged` plan). Not hiding: tall grass hides.
+- **telling** — a told text built from facts by a speaker: the account, an epitaph, later anything a person says (the `telling` plan; `telling::tell`, `telling::say` for speech). Say: system text (the log, hints, why-lines, labels) is fixed and is never a telling, but for a floor's arrival observation (`telling` slice 5b).
+- **trace** — what a kind of creature leaves that a visitor notices on reaching a floor (a smell, marks, prints, a sound), worded per **family** (a blueprint with a traces file, or its nearest ancestor with one) in `data/telling/traces/`. Say: a **sign** is the GDD's wrong detail (Signs and understanding), never a trace.
 - **fact** — one typed thing that happened, with its numbers and a weight for how much it mattered (`telling::Fact`: `Blow`, `Numbers`, `Spent`, `Cornered`, `BadLuck`…). Wording never adds one.
 - **ledger** — the saved record of the current fight's last exchanges (odds, outcome, damage, distance), which the facts of a death are read from (`Ledger`). Say: the **log** is what the player read; the ledger is what the game kept.
 - **angle** — the reading a speaker takes of a whole death or life (`ironic`, `slow-decline`, `robbed`…): conditions over several facts together, the facts it wants told and where, and the facts it tries to leave out, each for a reason (`data/telling/angles.ron`). Say: an angle pulls and pushes, the planner lays out; a **reading** is a fact that is a judgement over the whole fight (`Favoured`, `Worn`, `Stayed`).
@@ -60,6 +72,7 @@ you which meaning keeps the bare word.
 - **held frame** — the stop at a blow's contact (the `motion` plan): every motion on the map waits 0, 40 or 110 ms by the blow's weight, and the struck tile is in reverse video. It is the frontend's, never a wait in `game`.
 - **strip** — a shot of one motion: four or five frames at named times on the stopped clock, so a change to it is checked without running the window (`scripts/shots.sh`).
 - **cue** — the one sound a kind of event has (`step`, `blow-heavy`, `death`; the `sound` plan), named for what happened, never for how it sounds. A **sounding** is one cue played once: its start, level, side and pitch. Say: a **voice** is a speaker's, never a sound's.
+- **gait** — the least time between two footfalls an auto turn plays (`GAIT`), so a fast run is heard as steps; a keyed turn plays every footfall.
 - **air** — the sound of a phase when nothing happens: a room tone and its own rare sounds (the Stillness's drip), named in the phase data beside its `weather`. No rule reads it.
 - **heard** — what happened out of sight and in earshot: `Fx::Heard`, one line in the log ("You hear fighting to the east.") and a far, dulled cue. Told, never shown on the map.
 - **stand-in** — a sound synthesised from a recipe in `gui/assets/sounds.ron`, in place until a recording replaces its row.

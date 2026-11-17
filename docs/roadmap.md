@@ -169,6 +169,18 @@ everything after it is widening something known to be good, and so there is a th
    to its motion, and a fight out of sight heard and said in the log; every sound a stand-in from a
    recipe in data, F4 mutes, the thirty-second capture carries the sound (`kira`, ADR 0034).
 
+The owner's first live play before the gate found rough edges; five plans answer them, in order:
+
+7. `play-fixes` — forms are chains, `f f` fires, every manual step heard, auto-explore notes
+   sleepers, picks up everything reachable and explores by value.
+8. `hostiles` — a shove only when it pays, fleeing as a remembered state (rally, last stand,
+   calm), doors that matter.
+9. `ranged` — the draw, cover and archers that aim; waits on the owner's rulings in its slice 1.
+10. `growth-felt` — a skill's rise is seen, and an idea's missing requirement has a thought.
+11. `salvage` — taking apart a Salvage item from the inventory.
+
+The arrival's traces of goblins ride on `telling` (slice 5b).
+
 **Gate**
 
 - A thirty-second capture of a fight on this floor, shown without comment to three people who
@@ -544,7 +556,7 @@ The owner's calls. Each has a recommendation, taken as the plan until changed.
 
 ## Next
 
-Edition 0.0's plan queue is finished (`setting`, `turn-feel`, `intents`, `look`, `motion` and `sound` are built); what remains is its gate.
+Edition 0.0's plan queue is built up to `sound`; the playtest plans (`play-fixes`, `hostiles`, `ranged`, `growth-felt`, `salvage`) are written and run in that order, `ranged` after the owner's rulings. Then the gate.
 
 CI (Automation, step 1) is agent work that runs beside these and waits on none of them.
 
