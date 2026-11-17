@@ -3,7 +3,7 @@ permalink: roguelike/plans/sound
 title: sound
 type: note
 status: open
-open_slices: 5
+open_slices: 4
 ---
 
 # Plan: sound — the floor has air, and every kind of event is heard once
@@ -124,7 +124,7 @@ mixing.
 Done when: the tests pass, `scripts/check.sh --changed` and `scripts/check.sh nudge` are
 green, the slice is marked done and committed.
 
-### 2. The instrument — open (design)
+### 2. The instrument — done (design)
 
 - Add the recipes (noise, sine, envelope, one-pole filters, a pitch bend) and
   `gui/assets/sounds.ron` with a `Synth` row for every cue and the room tone (Decisions, Every

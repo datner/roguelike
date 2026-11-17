@@ -1,0 +1,182 @@
+// The sounds (docs/plans/sound.md, Every sound is a stand-in): one row each,
+// its name (a cue's, or an air's) and `Synth(recipe)` or `File("name.ogg")`.
+// Replacing a stand-in with a recording is a change to its row and no code.
+// Times in ms, frequencies in Hz. A part rises over `attack`, holds `hold`,
+// falls 60 dB over `decay` (0: holds to the end); `to` bends its pitch (a
+// tone's, or a noise's low-pass) over `glide`. `rms` is the range in dB of
+// full scale the tests hold the whole sound to. The Stillness is nearly
+// without sound: people are small in it, nothing is bright or clicky.
+[
+    // A soft footfall: a heel of dull noise and a low knock under it.
+    ("step", Synth((
+        length: 180,
+        rms: (-31, -25),
+        parts: [
+            Noise(attack: 4, decay: 90, level: 2.2, low: 650, high: 90, poles: 2),
+            Tone(attack: 2, decay: 70, level: 0.22, hz: 95, to: Some(60)),
+            Noise(from: 35, attack: 6, decay: 60, level: 0.8, low: 1100, high: 250, poles: 2, seed: 2),
+        ],
+    ))),
+    // Lower and wetter: the foot in water, a slow hiss after it.
+    ("step-wet", Synth((
+        length: 320,
+        rms: (-31, -25),
+        parts: [
+            Noise(attack: 6, decay: 130, level: 2.4, low: 420, high: 70, poles: 2),
+            Tone(attack: 2, decay: 80, level: 0.2, hz: 75, to: Some(50)),
+            Noise(from: 20, attack: 30, decay: 220, level: 0.9, low: 2200, high: 700, poles: 2, seed: 3, to: Some(1200)),
+            Tone(from: 30, attack: 3, decay: 60, level: 0.05, hz: 420, to: Some(240), glide: Some(50)),
+        ],
+    ))),
+    // A brush: grass pushed aside, slow to rise, no knock.
+    ("step-grass", Synth((
+        length: 300,
+        rms: (-31, -24),
+        parts: [
+            Noise(attack: 35, decay: 200, level: 1.4, low: 2200, high: 550, poles: 2, to: Some(1300)),
+            Noise(attack: 4, decay: 70, level: 1.2, low: 600, high: 90, poles: 2, seed: 2),
+        ],
+    ))),
+    // Someone else's step: quieter, drier, shorter.
+    ("shift", Synth((
+        length: 120,
+        rms: (-36, -30),
+        parts: [
+            Noise(attack: 3, decay: 55, level: 1.4, low: 900, high: 160, poles: 2),
+        ],
+    ))),
+    // A scrape along stone, then the landing.
+    ("thrown", Synth((
+        length: 480,
+        rms: (-28, -22),
+        parts: [
+            Noise(attack: 25, hold: 110, decay: 90, level: 1.0, low: 1800, high: 400, poles: 2, to: Some(900)),
+            Noise(from: 200, attack: 3, decay: 120, level: 2.6, low: 550, high: 70, poles: 2, seed: 2),
+            Tone(from: 200, attack: 2, decay: 110, level: 0.3, hz: 85, to: Some(55)),
+        ],
+    ))),
+    // A tick: a light blade finding something, short and dull.
+    ("blow-light", Synth((
+        length: 110,
+        rms: (-36, -30),
+        parts: [
+            Noise(attack: 1, decay: 35, level: 0.9, low: 2400, high: 500, poles: 2),
+            Tone(attack: 1, decay: 30, level: 0.08, hz: 560, to: Some(470)),
+        ],
+    ))),
+    // A thud: a body taking a blow.
+    ("blow-solid", Synth((
+        length: 300,
+        rms: (-28, -22),
+        parts: [
+            Noise(attack: 2, decay: 120, level: 3.2, low: 500, high: 60, poles: 2),
+            Tone(attack: 1, decay: 150, level: 0.42, hz: 115, to: Some(68), glide: Some(90)),
+        ],
+    ))),
+    // A low thud with a tail that rings through the held frame.
+    ("blow-heavy", Synth((
+        length: 950,
+        rms: (-25, -19),
+        parts: [
+            Noise(attack: 3, decay: 180, level: 4.2, low: 340, high: 40, poles: 2),
+            Tone(attack: 2, decay: 650, level: 0.55, hz: 80, to: Some(44), glide: Some(140)),
+            Tone(attack: 25, decay: 850, level: 0.1, hz: 88, to: Some(84)),
+        ],
+    ))),
+    // A short breath of air: the blow that found nothing.
+    ("miss", Synth((
+        length: 260,
+        rms: (-33, -27),
+        parts: [
+            Noise(attack: 45, decay: 160, level: 1.1, low: 2000, high: 450, poles: 2, to: Some(1000)),
+        ],
+    ))),
+    // A dull knock: the blow taken on wood or a guard.
+    ("turned", Synth((
+        length: 170,
+        rms: (-30, -24),
+        parts: [
+            Tone(attack: 1, decay: 70, level: 0.32, hz: 210, to: Some(185), glide: Some(40)),
+            Tone(attack: 1, decay: 45, level: 0.1, hz: 530),
+            Noise(attack: 1, decay: 35, level: 1.4, low: 1100, high: 200, poles: 2),
+        ],
+    ))),
+    // A string's snap, and the low hum of it after.
+    ("loosed", Synth((
+        length: 240,
+        rms: (-32, -26),
+        parts: [
+            Noise(attack: 1, decay: 18, level: 1.0, low: 3000, high: 900, poles: 2),
+            Tone(attack: 1, decay: 140, level: 0.22, hz: 150, to: Some(118), glide: Some(60)),
+        ],
+    ))),
+    // A small hit where the missile lands.
+    ("struck", Synth((
+        length: 140,
+        rms: (-31, -25),
+        parts: [
+            Noise(attack: 1, decay: 55, level: 1.8, low: 1300, high: 150, poles: 2),
+            Tone(attack: 1, decay: 55, level: 0.16, hz: 150, to: Some(100)),
+        ],
+    ))),
+    // A rising hum, short.
+    ("cast", Synth((
+        length: 480,
+        rms: (-25, -19),
+        parts: [
+            Tone(attack: 140, hold: 60, decay: 220, level: 0.2, hz: 110, to: Some(175), glide: Some(260)),
+            Tone(attack: 140, hold: 60, decay: 220, level: 0.05, hz: 221, to: Some(352), glide: Some(260)),
+            Noise(attack: 140, hold: 60, decay: 200, level: 0.6, low: 380, high: 90, poles: 2),
+        ],
+    ))),
+    // A breath out, then the body settling.
+    ("death", Synth((
+        length: 900,
+        rms: (-31, -25),
+        parts: [
+            Noise(attack: 70, hold: 140, decay: 320, level: 1.0, low: 1300, high: 280, poles: 2, to: Some(650)),
+            Noise(from: 480, attack: 5, decay: 150, level: 2.2, low: 420, high: 60, poles: 2, seed: 2),
+            Tone(from: 480, attack: 3, decay: 130, level: 0.18, hz: 72, to: Some(55)),
+        ],
+    ))),
+    // One low tone as the light closes, over a second and a half.
+    ("end", Synth((
+        length: 1900,
+        rms: (-21, -15),
+        parts: [
+            Tone(attack: 300, hold: 500, decay: 1100, level: 0.32, hz: 55, to: Some(49), glide: Some(1500)),
+            Tone(attack: 400, hold: 400, decay: 900, level: 0.06, hz: 110.4, to: Some(98), glide: Some(1500)),
+        ],
+    ))),
+    // A blow-solid out of sight; the heard track makes it far.
+    ("heard", Synth((
+        length: 300,
+        rms: (-28, -22),
+        parts: [
+            Noise(attack: 2, decay: 120, level: 3.2, low: 500, high: 60, poles: 2),
+            Tone(attack: 1, decay: 150, level: 0.42, hz: 115, to: Some(68), glide: Some(90)),
+        ],
+    ))),
+    // A single drop, and the cave answering it.
+    ("drip", Synth((
+        length: 1400,
+        rms: (-40, -34),
+        echo: Some((delay: 110, feedback: 0.5, low: 1400)),
+        parts: [
+            Tone(attack: 1, decay: 70, level: 0.3, hz: 900, to: Some(560), glide: Some(30)),
+            Noise(attack: 1, decay: 20, level: 0.3, low: 1500, high: 300, poles: 2),
+        ],
+    ))),
+    // The Stillness's air: noise low-passed to a hum at the edge of hearing,
+    // breathing slowly; loops without a seam.
+    ("still", Synth((
+        length: 24000,
+        rms: (-23, -17),
+        looped: true,
+        swell: Some((period: 8000, depth: 0.35)),
+        parts: [
+            Noise(attack: 0, decay: 0, level: 6.0, low: 110, high: 25, poles: 3),
+            Noise(attack: 0, decay: 0, level: 0.5, low: 700, high: 200, poles: 2, seed: 2),
+        ],
+    ))),
+]

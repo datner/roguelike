@@ -1,5 +1,8 @@
 //! What a turn sounds like (docs/plans/sound.md): the cues, and `soundings`, the pure function from a turn's effects, timed by the motion plan (`fx::Effects::add`), to the soundings to start: cue, start, level, pan, pitch and track. It plays nothing; the stand-ins and the device play what it returns, so its tests are the proof the timing is right.
 
+pub mod mix;
+pub mod recipe;
+
 use std::time::Duration;
 
 use game::{EARSHOT, Fx, GameState, Grid, Moved, Outcome, SpawnSeq, Tile as Terrain, Weight};

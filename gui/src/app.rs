@@ -412,6 +412,8 @@ impl eframe::App for App {
 #[cfg(test)]
 mod capture;
 #[cfg(test)]
+mod hear;
+#[cfg(test)]
 mod mocks;
 #[cfg(test)]
 mod shots;

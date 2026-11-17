@@ -1535,6 +1535,8 @@ dependencies = [
  "front",
  "game",
  "image",
+ "ron",
+ "serde",
 ]
 
 [[package]]
