@@ -506,7 +506,9 @@ pub(crate) fn gain(state: &mut GameState, learner: Entity, gains: &[(SkillId, u3
             capitalize(&format!("{whose} {name} skill rises to {level}.")),
             crate::state::LineKind::Growth,
         );
-        if learner == state.player {
+        // A weightless skill is a tag (the short bow) the Skills view hides:
+        // its rise stays in the log but never rises over the map.
+        if learner == state.player && def.weight > 0 {
             crate::fx::at(state, learner, |at| crate::fx::Fx::Grew {
                 at,
                 skill: name,
@@ -642,6 +644,7 @@ pub(crate) mod tests {
             def("Scroll lore", Domain::Magic, 1),
             def("Arcana", Domain::Lore, 1),
             def("Scavenging", Domain::Craft, 1),
+            def("Short bow", Domain::Martial, 0),
         ])
         .unwrap()
     }
@@ -892,6 +895,13 @@ pub(crate) mod tests {
         assert_eq!(kind, crate::state::LineKind::Growth);
 
         state.fx.clear();
+        let short_bow = id(&state, "Short bow");
+        gain(&mut state, player, &[(short_bow, xp_for(1))]);
+        assert!(state.fx.is_empty(), "a weightless skill rises unseen");
+        let (line, _, kind) = state.log.recent_with_kind(1).next().unwrap();
+        assert!(line.contains("short bow"));
+        assert_eq!(kind, crate::state::LineKind::Growth);
+
         let goblin = goblin(&mut state, 2);
         gain(&mut state, goblin, &[(unarmed, xp_for(2))]);
         assert!(state.fx.is_empty());
