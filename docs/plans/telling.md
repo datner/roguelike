@@ -3,7 +3,7 @@ permalink: roguelike/plans/telling
 title: telling
 type: note
 status: open
-open_slices: 7
+open_slices: 8
 ---
 
 # Plan: telling — text that is told is built from facts, by a speaker with an angle
@@ -337,9 +337,25 @@ tests pass, `scripts/check.sh` is green, the slice is marked done and committed.
   `data/telling/traces/` with the load-time checks of slice 2 (three fragments per (fact,
   role) an arrival angle asks for, in `_.ron` and in each family's file; no digit; no
   fragment that names its family without being marked so).
-- Write `traces/_.ron` and the traces of the families on the Caves in the Stillness (`Goblin`,
-  `GoblinBrute`, `GoblinShaman`, `Rat`), marked `[Claude]`; the phases' natives and the
-  Castle's kinds use `_.ron` until they get their own.
+- Write `traces/_.ron` (every family falls back to it), marked `[Claude]`.
+- Test: an arrival telling states no fact outside its facts and no digit; with a family
+  `Unknown`, no line names it; `abroad` fires only with a waking member; `newcomer` fires on
+  the first floor a family lives on and not below it; a death never gets an `Arrival` angle
+  and an arrival never a `Death` one; `of_arrival` and the telling draw from no stream but the
+  seed they are given.
+
+Done when: `of_arrival` and the arrival angles tell a floor's traces from `_.ron` in tests and
+through `scripts/tell.sh`, nothing in `populate` has changed yet, the tests pass,
+`scripts/check.sh --changed` is green, the slice is marked done and committed.
+
+### 5c. Traces data and the arrival line — open (development)
+
+Split from 5b (the mechanism) so each fits one slice; 5b's loader and checks are done.
+
+- Write the traces of the families on the Caves in the Stillness (`Goblin`, `GoblinBrute`,
+  `GoblinShaman`, `Rat`) in `data/telling/traces/`, marked `[Claude]`, in the voice of
+  `docs/bible.md` (The game's own voice); the phases' natives and the Castle's kinds use
+  `_.ron` until they get their own.
 - In `GameState::populate`, after the items, replace `log.push(dungeon.arrival)` with the
   place's words and the telling joined in one line, its seed drawn from
   `rng::stream::TELLING`; keep a generator's own arrival (`Rooms`) first. Remove from each
@@ -349,11 +365,8 @@ tests pass, `scripts/check.sh` is green, the slice is marked done and committed.
   only those; read one, cropped).
 - Add a section per arrival angle to `docs/telling/samples.md` through `scripts/tell.sh`,
   and the before and after of each dungeon's `arrival` to `docs/words.md`.
-- Test: an arrival telling states no fact outside its facts and no digit; with a family
-  `Unknown`, no line names it; `abroad` fires only with a waking member; `newcomer` fires on
-  the first floor a family lives on and not below it; a death never gets an `Arrival` angle
-  and an arrival never a `Death` one; same seed and inputs, same line; building a floor draws
-  nothing new from the map, spawn or combat streams.
+- Test: a family's file passes the load-time checks; same seed and inputs, same arrival line;
+  building a floor draws nothing new from the map, spawn or combat streams.
 
 Done when: entering a Caves floor logs the place's words and a told line of its traces that
 differs by floor and seed, the tests pass, `scripts/check.sh --changed` is green, the slice is
