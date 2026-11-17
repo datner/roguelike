@@ -65,6 +65,8 @@ pub enum MenuInput {
     Rename,
     Char(char),
     Backspace,
+    /// Changes a new character's pronoun while naming them.
+    Pronoun,
 }
 
 /// Input to a `Session`, already mapped by the frontend for the current

@@ -378,6 +378,7 @@ fn enter(state: &mut GameState, next: Floor, place: Place) {
         }
     }
     crate::rest::arrive(state, &travellers);
+    crate::telling::ledger::arrive(state);
     if state.place == Place::Camp {
         unstash(state);
     }

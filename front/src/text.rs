@@ -740,6 +740,7 @@ mod tests {
             floor: Some(("the Caves".into(), 3)),
             resting: false,
             just_woken: false,
+            facts: game::Facts::default(),
         };
         let tired = dead("Ana", &death);
         assert_eq!(tired.heading, "Ana is dead.");

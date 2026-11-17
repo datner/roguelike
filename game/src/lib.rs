@@ -66,6 +66,7 @@ pub mod sprint;
 pub mod state;
 pub mod style;
 pub mod technique;
+pub mod telling;
 pub mod thought;
 pub mod tiles;
 pub mod time;
@@ -92,8 +93,8 @@ pub use effect::DurationChange;
 pub use entity::{
     Ammo, AmmoKind, Appearance, Area, Armor, Bleeding, BlocksMovement, Body, BodyPart, DamageType,
     DamageTypes, Dead, Duration, Energy, Equippable, EquippedOn, Found, Health, Hits, Hostile,
-    Item, Launcher, Melee, Name, OnHit, OnHitEntry, PartKind, Player, Position, Projectile, Quiver,
-    Shape, SpawnSeq, Speed, Stat, Stats, Throwable, Timed, Weapon,
+    Item, Launcher, Melee, Name, OnHit, OnHitEntry, PartKind, Player, Position, Projectile,
+    Pronoun, Quiver, Shape, SpawnSeq, Speed, Stat, Stats, Throwable, Timed, Weapon,
 };
 pub use explore::{ExploreItems, cycle_explore_items, explore_step, travel_step};
 pub use fx::{EARSHOT, Fx, Moved, Noise, Outcome, Weight, take_fx};
@@ -116,6 +117,7 @@ pub use sprint::sprinting;
 pub use state::{GameState, LineKind, MessageLog, render_view};
 pub use style::{StyleDef, StyleView, styles};
 pub use technique::{NeedDef, StyleChange, TechniqueDef, TechniqueView, step_warning, techniques};
+pub use telling::{Fact, Facts, SkillKind, Weighed};
 pub use tiles::{Sprite, SpriteId, Tiles};
 pub use time::{Tick, Timers, advance, take_turn};
 pub use training::practice_step;

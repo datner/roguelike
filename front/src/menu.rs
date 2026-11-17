@@ -1,6 +1,6 @@
 //! Title menu: new game, continue, load, and save management (rename, delete). Pure state; `view` says what to draw.
 
-use game::OriginView;
+use game::{OriginView, Pronoun};
 
 use crate::input::MenuInput;
 
@@ -15,11 +15,13 @@ pub enum Action {
     New {
         character: String,
         origin: Option<String>,
+        pronoun: Pronoun,
     },
     /// Delete the character's outdated save and start a new game.
     Replace {
         character: String,
         origin: Option<String>,
+        pronoun: Pronoun,
     },
     Delete(String),
     Rename {
@@ -55,14 +57,17 @@ enum Screen {
     ConfirmDelete {
         selected: usize,
     },
+    /// `pronoun` is how a new character will be told about; a rename keeps theirs.
     Name {
         naming: Naming,
         text: String,
+        pronoun: Pronoun,
     },
     /// Choosing what a new character starts as; `replace` when its name
     /// has an outdated save.
     Origin {
         character: String,
+        pronoun: Pronoun,
         replace: bool,
         selected: usize,
     },
@@ -110,7 +115,7 @@ pub enum Body {
         details: Vec<String>,
     },
     /// A text field after a prompt.
-    Field { prompt: &'static str, text: String },
+    Field { prompt: String, text: String },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -203,7 +208,11 @@ impl Menu {
                     let naming = Naming::Rename {
                         selected: *selected,
                     };
-                    self.screen = Screen::Name { naming, text };
+                    self.screen = Screen::Name {
+                        naming,
+                        text,
+                        pronoun: Pronoun::default(),
+                    };
                 }
                 _ => {}
             },
@@ -218,10 +227,15 @@ impl Menu {
                     _ => {}
                 }
             }
-            Screen::Name { naming, text } => match input {
+            Screen::Name {
+                naming,
+                text,
+                pronoun,
+            } => match input {
                 MenuInput::Char(c) if is_name_char(c) && text.chars().count() < MAX_NAME => {
                     text.push(c);
                 }
+                MenuInput::Pronoun if matches!(naming, Naming::New) => *pronoun = pronoun.next(),
                 MenuInput::Backspace => {
                     text.pop();
                 }
@@ -238,6 +252,7 @@ impl Menu {
             },
             Screen::Origin {
                 character,
+                pronoun,
                 replace,
                 selected,
             } => match input {
@@ -249,12 +264,14 @@ impl Menu {
                     self.screen = Screen::Name {
                         naming: Naming::New,
                         text: std::mem::take(character),
+                        pronoun: *pronoun,
                     };
                 }
                 MenuInput::Select => {
                     let origin = self.origins.get(*selected).map(|o| o.key.clone());
-                    let (character, replace) = (std::mem::take(character), *replace);
-                    return Some(self.start(character, replace, origin));
+                    let (character, pronoun, replace) =
+                        (std::mem::take(character), *pronoun, *replace);
+                    return Some(self.start(character, pronoun, replace, origin));
                 }
                 _ => {}
             },
@@ -268,12 +285,26 @@ impl Menu {
     }
 
     /// A new game for `character`, back on the main menu.
-    fn start(&mut self, character: String, replace: bool, origin: Option<String>) -> Action {
+    fn start(
+        &mut self,
+        character: String,
+        pronoun: Pronoun,
+        replace: bool,
+        origin: Option<String>,
+    ) -> Action {
         self.screen = Screen::Main { selected: CONTINUE };
         if replace {
-            Action::Replace { character, origin }
+            Action::Replace {
+                character,
+                origin,
+                pronoun,
+            }
         } else {
-            Action::New { character, origin }
+            Action::New {
+                character,
+                origin,
+                pronoun,
+            }
         }
     }
 
@@ -290,6 +321,7 @@ impl Menu {
                     self.screen = Screen::Name {
                         naming: Naming::New,
                         text: String::new(),
+                        pronoun: Pronoun::default(),
                     }
                 }
             },
@@ -304,13 +336,18 @@ impl Menu {
     }
 
     fn submit_name(&mut self) -> Option<Action> {
-        let Screen::Name { naming, text } = &self.screen else {
+        let Screen::Name {
+            naming,
+            text,
+            pronoun,
+        } = &self.screen
+        else {
             return None;
         };
         if text.is_empty() {
             return None;
         }
-        let name = text.clone();
+        let (name, pronoun) = (text.clone(), *pronoun);
         match *naming {
             Naming::New if self.saves.contains(&name) && !self.outdated.contains(&name) => {
                 self.show(format!("{name} already has a save; load or delete it."));
@@ -319,10 +356,11 @@ impl Menu {
             Naming::New => {
                 let replace = self.outdated.contains(&name);
                 if self.origins.is_empty() {
-                    return Some(self.start(name, replace, None));
+                    return Some(self.start(name, pronoun, replace, None));
                 }
                 self.screen = Screen::Origin {
                     character: name,
+                    pronoun,
                     replace,
                     selected: 0,
                 };
@@ -373,17 +411,23 @@ impl Menu {
                     "Enter delete  Esc cancel",
                 )
             }
-            Screen::Name { naming, text } => {
-                let (title, prompt) = match naming {
-                    Naming::New => ("New game", "Character name:"),
-                    Naming::Rename { .. } => ("Rename", "New name:"),
+            Screen::Name {
+                naming,
+                text,
+                pronoun,
+            } => {
+                let (title, prompt, hint) = match naming {
+                    Naming::New => (
+                        "New game",
+                        format!("Character name ({}):", pronoun.word()),
+                        "Enter confirm  Tab she/he/they  Esc back",
+                    ),
+                    Naming::Rename { .. } => {
+                        ("Rename", "New name:".to_string(), "Enter confirm  Esc back")
+                    }
                 };
                 let text = text.clone();
-                (
-                    title,
-                    Body::Field { prompt, text },
-                    "Enter confirm  Esc back",
-                )
+                (title, Body::Field { prompt, text }, hint)
             }
             Screen::Origin { selected, .. } => {
                 let rows = self
@@ -531,7 +575,7 @@ mod tests {
                 .chain(details)
                 .collect(),
             Body::Text(lines) => lines,
-            Body::Field { prompt, text } => vec![prompt.to_string(), text],
+            Body::Field { prompt, text } => vec![prompt, text],
         };
         lines.extend(view.message);
         lines.join("\n")
@@ -549,11 +593,32 @@ mod tests {
             press(&mut menu, &[Backspace, Select]),
             Some(Action::New {
                 character: "her".into(),
-                origin: None
+                origin: None,
+                pronoun: game::Pronoun::They,
             }),
             "no origins to choose from: the default"
         );
         assert!(!menu.typing());
+    }
+
+    #[test]
+    fn tab_changes_the_pronoun_shown_and_kept_through_the_origin() {
+        let mut menu = with_origins(&[]);
+        press(&mut menu, &[Select]);
+        assert!(text(&menu).contains("Character name (they):"));
+        press(&mut menu, &[MenuInput::Pronoun]);
+        assert!(text(&menu).contains("Character name (she):"));
+        type_text(&mut menu, "ana");
+        press(&mut menu, &[Select, Back]);
+        assert!(text(&menu).contains("(she)"), "back keeps it");
+        assert_eq!(
+            press(&mut menu, &[Select, Select]),
+            Some(Action::New {
+                character: "ana".into(),
+                origin: Some("Wanderer".into()),
+                pronoun: game::Pronoun::She,
+            })
+        );
     }
 
     fn origin(key: &str, summary: &str) -> OriginView {
@@ -591,7 +656,8 @@ mod tests {
             press(&mut menu, &[Select]),
             Some(Action::New {
                 character: "hero".into(),
-                origin: Some("Duelist".into())
+                origin: Some("Duelist".into()),
+                pronoun: game::Pronoun::They,
             })
         );
     }
@@ -609,7 +675,8 @@ mod tests {
             press(&mut menu, &[Select, Select]),
             Some(Action::New {
                 character: "her".into(),
-                origin: Some("Wanderer".into())
+                origin: Some("Wanderer".into()),
+                pronoun: game::Pronoun::They,
             })
         );
     }
@@ -681,7 +748,8 @@ mod tests {
             press(&mut menu, &[Select]),
             Some(Action::Replace {
                 character: "old".into(),
-                origin: None
+                origin: None,
+                pronoun: game::Pronoun::They,
             })
         );
     }

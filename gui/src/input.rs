@@ -170,6 +170,7 @@ pub fn map_menu(press: Press, typing: bool) -> Option<MenuInput> {
         Press::Esc => Some(MenuInput::Back),
         Press::Backspace if typing => Some(MenuInput::Backspace),
         Press::Char(c) if typing => Some(MenuInput::Char(c)),
+        Press::Tab if typing => Some(MenuInput::Pronoun),
         Press::Up | Press::Char('k') => Some(MenuInput::Up),
         Press::Down | Press::Char('j') => Some(MenuInput::Down),
         Press::Char('q') => Some(MenuInput::Back),
@@ -259,5 +260,7 @@ mod tests {
         assert_eq!(map_menu(Press::Char('j'), true), Some(MenuInput::Char('j')));
         assert_eq!(map_menu(Press::Backspace, false), None);
         assert_eq!(map_menu(Press::Esc, true), Some(MenuInput::Back));
+        assert_eq!(map_menu(Press::Tab, true), Some(MenuInput::Pronoun));
+        assert_eq!(map_menu(Press::Tab, false), None);
     }
 }

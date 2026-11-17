@@ -48,6 +48,7 @@ macro_rules! with_components {
                 Fleeing,
                 Route, Strode, Loosed, Drawn, BaseHealth, Wounds, Discovered, Origin, Studied, Sighted,
                 Attuned, Performed, Made, Stashed, Memoir, Reveals, Revealed, Quality,
+                Pronoun, Ledger, Deepest,
             ],
             markers: [
                 BlocksMovement, Player, Hostile, Item, Binding, Scroll, SpellAi, TechniqueAi,
@@ -116,6 +117,41 @@ pub struct Dead;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct Name(pub String);
+
+/// How a person is referred to when they are told about (docs/plans/telling.md): a language
+/// part beside `Name`, set when a character is made and kept in its `Record`. A creature has
+/// none and is "it".
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum Pronoun {
+    She,
+    He,
+    #[default]
+    They,
+}
+
+impl Pronoun {
+    /// The next one, for a key that changes it.
+    #[must_use]
+    pub fn next(self) -> Self {
+        match self {
+            Self::She => Self::He,
+            Self::He => Self::They,
+            Self::They => Self::She,
+        }
+    }
+
+    /// The subject form: "she", "he", "they".
+    #[must_use]
+    pub fn word(self) -> &'static str {
+        match self {
+            Self::She => "she",
+            Self::He => "he",
+            Self::They => "they",
+        }
+    }
+}
+
+pub use crate::telling::{Deepest, Ledger};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Health {

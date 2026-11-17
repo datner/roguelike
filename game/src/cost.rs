@@ -111,6 +111,7 @@ pub(crate) fn of(command: &Command) -> Option<(Entity, i64)> {
         | Command::Wake { .. }
         | Command::SetRoute { .. }
         | Command::AdvanceClock { .. }
-        | Command::UpdateFov => None,
+        | Command::UpdateFov
+        | Command::KeepLedger(_) => None,
     }
 }

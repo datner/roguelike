@@ -290,6 +290,7 @@ pub(crate) fn submit(state: &mut GameState, command: Command) -> bool {
     crate::technique::end_chain(state, state.player, &command);
     state.run(command);
     state.run(Command::UpdateFov);
+    state.run(Command::KeepLedger(state.player));
     advance(state);
     crate::fx::tell_heard(state, turn..);
     true

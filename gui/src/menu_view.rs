@@ -57,7 +57,7 @@ pub fn draw(ui: &mut egui::Ui, menu: &Menu, seconds: f32) {
                         }
                     }
                     Body::Field { prompt, text } => {
-                        ui.label(theme::line(prompt, FG));
+                        ui.label(theme::line(&prompt, FG));
                         ui.label(theme::line(&format!("> {text}_"), FG));
                     }
                 }

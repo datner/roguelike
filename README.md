@@ -212,7 +212,9 @@ Title menu (New game, Continue, Load, Fallen):
 - Arrow keys or `j`/`k`: select; `Enter`: choose; `Esc` or `q`: back/quit.
 - One character lives at a time: New game is offered once the last one has
   died (or been deleted, which counts as a death).
-- New game asks for a character name (letters, digits, `-`, `_`), then
+- New game asks for a character name (letters, digits, `-`, `_`) and how
+  they are told about (`Tab` changes she / he / they, shown beside the
+  prompt; they at first), then
   an origin: what the character starts as, with its kit, skills, techniques,
   spells and styles listed under it; `Esc` goes back to the name. A save
   from an older save format can't load; a new game with its name replaces

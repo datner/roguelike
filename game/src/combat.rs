@@ -289,6 +289,7 @@ pub(crate) fn blow(
     let (odds, reasons) = odds_explained(state, &strike, attacker, target);
     let outcome = resolve(&mut state.rngs.combat, &odds);
     announce(state, attacker, target, outcome, &explain(&odds, &reasons));
+    crate::telling::ledger::blow(state, attacker, target, odds.hit_bp, outcome);
     // A blow turned aside leaves its striker open. Here, not in `announce`:
     // a shot turned aside costs the archer no footing.
     if let Outcome::Deflected(_) = outcome {

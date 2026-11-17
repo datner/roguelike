@@ -3,7 +3,7 @@ permalink: roguelike/plans/telling
 title: telling
 type: note
 status: open
-open_slices: 8
+open_slices: 7
 ---
 
 # Plan: telling — text that is told is built from facts, by a speaker with an angle
@@ -231,7 +231,7 @@ the same facts and voice with a different structure and emphasis:
 
 ## Slices
 
-### 1. Facts and the ledger — open (design)
+### 1. Facts and the ledger — done (design)
 
 - Add `game/src/telling/` with `Fact`, `Facts` (a list with weights) and the `Ledger` part
   (Decisions, The ledger); record an exchange where the log's why-line is built; clear it by

@@ -48,6 +48,7 @@ Point at code by module path (`game/src/combat.rs`), component, type or `Command
 | [0032](0032-the-palette-is-a-grade.md) | The palette is a grade a phase carries (`data/phases.ron`), applied to world cells in `render_view`; marks laid after it; look only | Accepted |
 | [0033](0033-motion-is-drawn-from-fx.md) | Motion is drawn by the frontend from `fx`: `Move`, `Strike` with a `Weight`, creatures apart from the ground in `render_layers`; `game` never waits | Accepted |
 | [0034](0034-sound-is-heard-from-fx.md) | Sound is heard by the frontend from `fx` on `kira` (not `rodio`); every sound is a stand-in synthesised from a recipe in `gui/assets/sounds.ron` | Accepted |
+| [0035](0035-told-text-is-built-from-facts.md) | Told text is built from facts by angle and role; the ledger keeps the fight's last minute; facts are stored, sentences are not; a person has a pronoun | Accepted |
 
 ## Template
 

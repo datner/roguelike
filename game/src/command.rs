@@ -289,6 +289,9 @@ pub(crate) enum Command {
     /// Scheduler only: recompute the player's field of view and remember
     /// what it shows. Queued once per player turn (ADR 0007).
     UpdateFov,
+    /// Scheduler only: the player's `Ledger` notes the turn just taken
+    /// (`telling::ledger::keep`). Queued once per player turn.
+    KeepLedger(Entity),
 }
 
 impl Command {
@@ -347,6 +350,7 @@ impl Command {
             | Command::SetRoute { actor, .. }
             | Command::Wake { actor, .. } => [Some(actor), None],
             Command::AdvanceClock { .. } | Command::UpdateFov => [None, None],
+            Command::KeepLedger(player) => [Some(player), None],
         }
     }
 }
@@ -483,6 +487,7 @@ pub(crate) fn apply_commands(state: &mut GameState) {
                 crate::sleep::note(state);
             }
             Command::FindItems(finder) => find_items(state, finder),
+            Command::KeepLedger(_) => crate::telling::ledger::keep(state),
         }
     }
 }
@@ -1118,6 +1123,7 @@ fn deal_damage(state: &mut GameState, target: Entity, amount: i32, cause: Damage
     if to_player {
         state.last_hurt = Some((hurt_by(state, cause), dealt));
     }
+    crate::telling::ledger::damage(state, target, dealt, cause);
     fx::at(state, target, |at| Fx::Damage {
         at,
         amount: dealt,
@@ -1215,7 +1221,12 @@ fn die(state: &mut GameState, entity: Entity) {
             floor,
             resting: state.resting,
             just_woken,
+            facts: crate::telling::Facts::default(),
         });
+        let facts = crate::telling::facts::of_death(state);
+        if let Some(death) = state.death.as_mut() {
+            death.facts = facts;
+        }
     }
     let dying = Subject::of(&state.world, entity);
     state.log.push(dying.sentence("die", ""));

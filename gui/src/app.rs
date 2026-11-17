@@ -96,7 +96,7 @@ impl App {
             last_frame: None,
         };
         if let Some(character) = first {
-            app.play(&character, None);
+            app.play(&character, None, game::Pronoun::default());
         }
         app
     }
@@ -105,7 +105,7 @@ impl App {
     /// if they have no save.
     pub fn new_as(setup: Setup, character: &str, origin: Option<&str>) -> Self {
         let mut app = Self::new(setup, None);
-        app.play(character, origin);
+        app.play(character, origin, game::Pronoun::default());
         app
     }
 
@@ -123,8 +123,8 @@ impl App {
         self.game.as_ref()
     }
 
-    fn play(&mut self, character: &str, origin: Option<&str>) {
-        match title::start(&self.setup, character, origin) {
+    fn play(&mut self, character: &str, origin: Option<&str>, pronoun: game::Pronoun) {
+        match title::start(&self.setup, character, origin, pronoun) {
             Ok(game) => {
                 self.game = Some(game);
                 (self.played, self.last_frame) = (Duration::ZERO, None);
@@ -237,8 +237,12 @@ impl App {
             };
             return match title::perform(&mut self.menu, &self.setup, action) {
                 Some(Next::Quit) => Flow::Exit,
-                Some(Next::Play { character, origin }) => {
-                    self.play(&character, origin.as_deref());
+                Some(Next::Play {
+                    character,
+                    origin,
+                    pronoun,
+                }) => {
+                    self.play(&character, origin.as_deref(), pronoun);
                     Flow::Continue
                 }
                 None => Flow::Continue,

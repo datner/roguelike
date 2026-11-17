@@ -19,10 +19,11 @@ pub struct Setup {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Next {
     /// Play the character: their save, or a new game as `origin` (a key;
-    /// `None` for the first) if they have none.
+    /// `None` for the first) and told of as `pronoun` if they have none.
     Play {
         character: String,
         origin: Option<String>,
+        pronoun: game::Pronoun,
     },
     Quit,
 }
@@ -37,11 +38,32 @@ pub fn perform(menu: &mut Menu, setup: &Setup, action: Action) -> Option<Next> {
             return Some(Next::Play {
                 character,
                 origin: None,
+                pronoun: game::Pronoun::They,
             });
         }
-        Action::New { character, origin } => return Some(Next::Play { character, origin }),
-        Action::Replace { character, origin } => match saves::delete(saves_dir, &character) {
-            Ok(()) => return Some(Next::Play { character, origin }),
+        Action::New {
+            character,
+            origin,
+            pronoun,
+        } => {
+            return Some(Next::Play {
+                character,
+                origin,
+                pronoun,
+            });
+        }
+        Action::Replace {
+            character,
+            origin,
+            pronoun,
+        } => match saves::delete(saves_dir, &character) {
+            Ok(()) => {
+                return Some(Next::Play {
+                    character,
+                    origin,
+                    pronoun,
+                });
+            }
             Err(err) => Err(err),
         },
         Action::Delete(character) => {
@@ -118,9 +140,14 @@ pub struct Game {
 
 /// The character's saved game, or a new one as `origin` if it has no save
 /// yet. The error is a message for the menu.
-pub fn start(setup: &Setup, character: &str, origin: Option<&str>) -> Result<Game, String> {
+pub fn start(
+    setup: &Setup,
+    character: &str,
+    origin: Option<&str>,
+    pronoun: game::Pronoun,
+) -> Result<Game, String> {
     let path = saves::path(&setup.saves_dir, character)?;
-    let state = load_or_new(setup, character, origin, &path)?;
+    let state = load_or_new(setup, character, (origin, pronoun), &path)?;
     Ok(Game {
         saved_at: state.place.clone(),
         session: Session::new(state, character),
@@ -146,7 +173,7 @@ pub fn checkpoint(game: &mut Game) {
 fn load_or_new(
     setup: &Setup,
     character: &str,
-    origin: Option<&str>,
+    (origin, pronoun): (Option<&str>, game::Pronoun),
     save_path: &Path,
 ) -> Result<GameState, String> {
     let blueprints = Blueprints::load(&setup.data_dir).map_err(|err| {
@@ -171,6 +198,10 @@ fn load_or_new(
             // until the next ending replaces it.
             let lineage = saves::lineage(&setup.saves_dir).unwrap_or_default();
             GameState::new_in_lineage(seed, *blueprints, origin, &lineage)
+                .map(|mut state| {
+                    state.set_pronoun(pronoun);
+                    state
+                })
                 .map_err(|err| format!("Failed to start a game: {err}"))
         }
     }
@@ -206,7 +237,7 @@ mod tests {
             saves_dir: dir.clone(),
             seed: Some(3),
         };
-        let mut game = start(&setup, "hero", None).unwrap();
+        let mut game = start(&setup, "hero", None, game::Pronoun::They).unwrap();
         game.session
             .handle(crate::input::Input::Game(game::InputEvent::Wait));
         finish(&game, 90).unwrap();
@@ -231,7 +262,7 @@ mod tests {
     #[test]
     fn changing_place_saves_and_staying_does_not() {
         let setup = setup("checkpoint");
-        let mut game = start(&setup, "hero", None).unwrap();
+        let mut game = start(&setup, "hero", None, game::Pronoun::They).unwrap();
         checkpoint(&mut game);
         assert!(!game.path.exists(), "still where it started");
         // As if the last save was on a floor and the player is back at camp.
@@ -250,7 +281,7 @@ mod tests {
     #[test]
     fn a_death_buries_the_character() {
         let setup = setup("death");
-        let game = start(&setup, "hero", None).unwrap();
+        let game = start(&setup, "hero", None, game::Pronoun::They).unwrap();
         finish(&game, 1).unwrap();
         assert!(game.path.exists(), "a living quit saves as before");
         let blueprints = Blueprints::load(&setup.data_dir).unwrap();
@@ -275,7 +306,7 @@ mod tests {
     #[test]
     fn deleting_a_living_character_records_it_as_abandoned() {
         let setup = setup("abandon");
-        let game = start(&setup, "hero", None).unwrap();
+        let game = start(&setup, "hero", None, game::Pronoun::They).unwrap();
         finish(&game, 1).unwrap();
         let mut menu = Menu::new(Vec::new());
         assert_eq!(
@@ -298,7 +329,7 @@ mod tests {
             panic!("the Fallen list");
         };
         assert!(fallen[0].starts_with("hero"), "{fallen:?}");
-        let heir = start(&setup, "heir", None).unwrap();
+        let heir = start(&setup, "heir", None, game::Pronoun::They).unwrap();
         let ruin = heir
             .session
             .state()
@@ -325,13 +356,15 @@ mod tests {
         let replace = Action::Replace {
             character: "old".into(),
             origin: Some("Wanderer".into()),
+            pronoun: game::Pronoun::They,
         };
         let next = perform(&mut menu, &setup, replace);
         assert_eq!(
             next,
             Some(Next::Play {
                 character: "old".into(),
-                origin: Some("Wanderer".into())
+                origin: Some("Wanderer".into()),
+                pronoun: game::Pronoun::They,
             })
         );
         assert!(!file.exists());

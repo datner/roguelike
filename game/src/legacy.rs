@@ -18,7 +18,7 @@ use crate::spawn::Spawn;
 use crate::state::GameState;
 
 /// Bumped on any change to the lineage file's format; a file of another version is ignored.
-pub const LINEAGE_VERSION: u32 = 1;
+pub const LINEAGE_VERSION: u32 = 2;
 
 /// How much a legacy is worth (`data/legacy.ron`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
@@ -89,6 +89,9 @@ pub enum Ending {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Record {
     pub name: String,
+    /// How they are told about; a record from before pronouns reads as "they".
+    #[serde(default)]
+    pub pronoun: crate::entity::Pronoun,
     /// The origin's key; `None` for a character made without one.
     pub origin: Option<String>,
     pub turn: u64,
@@ -168,6 +171,10 @@ pub fn record(state: &GameState, name: &str) -> Record {
     techniques.retain(|&technique| !world.satisfies::<&Ability>(technique));
     Record {
         name: name.to_string(),
+        pronoun: world
+            .get::<&crate::entity::Pronoun>(player)
+            .map(|pronoun| *pronoun)
+            .unwrap_or_default(),
         origin: world
             .get::<&Origin>(player)
             .ok()
@@ -374,6 +381,21 @@ fn around(map: &crate::map::Map, spot: (i32, i32)) -> Vec<(i32, i32)> {
     if tiles.is_empty() { vec![spot] } else { tiles }
 }
 
+/// The deepest floor of each dungeon the lives in `records` reached, for the facts of a
+/// death (`telling::facts`).
+pub(crate) fn deepest(records: &[Record]) -> crate::telling::Deepest {
+    let mut deepest: Vec<(String, u32)> = Vec::new();
+    for record in records {
+        if let Place::Floor { dungeon, floor, .. } = &record.place {
+            match deepest.iter_mut().find(|(name, _)| name == dungeon) {
+                Some((_, best)) => *best = (*best).max(*floor),
+                None => deepest.push((dungeon.clone(), *floor)),
+            }
+        }
+    }
+    crate::telling::Deepest(deepest)
+}
+
 pub fn to_ron(records: &[Record]) -> Result<String, ron::Error> {
     ron::ser::to_string_pretty(
         &Lineage {
@@ -403,7 +425,8 @@ impl std::fmt::Display for LineageError {
 
 pub fn from_ron(text: &str) -> Result<Vec<Record>, LineageError> {
     let header: Header = ron::from_str(text).map_err(LineageError::Parse)?;
-    if header.version != LINEAGE_VERSION {
+    // Version 1 lacks only the pronoun, which reads as "they".
+    if !(1..=LINEAGE_VERSION).contains(&header.version) {
         return Err(LineageError::Version {
             found: header.version,
             expected: LINEAGE_VERSION,

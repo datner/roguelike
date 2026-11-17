@@ -1,0 +1,694 @@
+//! Facts (docs/plans/telling.md, Decisions, A fact is typed and weighed; The facts of a
+//! death): what happened, gathered by code from the simulation and the ledger, each with a
+//! weight saying how much it mattered. Told text may state these and nothing else.
+
+use serde::{Deserialize, Serialize};
+
+use super::ledger::{Blow, Exchange, Landed, Ledger, Pool, Who};
+use crate::entity::{Deepest, Health};
+use crate::skill::Domain;
+use crate::state::GameState;
+
+/// What a skill does in a fight, as the facts need it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SkillKind {
+    Melee,
+    Ranged,
+    Spell,
+    Other,
+}
+
+impl SkillKind {
+    /// Whether it is done from afar.
+    #[must_use]
+    pub fn reaches(self) -> bool {
+        matches!(self, Self::Ranged | Self::Spell)
+    }
+}
+
+/// One thing that happened, with its numbers and names. The upper arms are things that
+/// happened; from `Hurt` on they are readings of the fight as a whole.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Fact {
+    /// The killing blow: what struck it ("the goblin's blow") and how much it took.
+    Blow {
+        by: String,
+        amount: i32,
+    },
+    /// Enemies beside the character beyond the first.
+    Numbers(u32),
+    /// Pools used this fight and at nil at the end.
+    Spent(Vec<Pool>),
+    Asleep,
+    JustWoken,
+    /// At most one free tile beside the character.
+    Cornered {
+        free: u32,
+    },
+    /// `missed` of the last `of` attacks at good odds failed.
+    BadLuck {
+        missed: u32,
+        of: u32,
+    },
+    /// Hits landed on the killer, for a total that barely scratched it.
+    NoEffect {
+        hits: u32,
+        damage: i32,
+    },
+    /// The best skill works from afar and the killer stood beside them.
+    OutOfReach {
+        skill: String,
+    },
+    /// The last moves each ended further from the killer.
+    Fled,
+    /// Terrain, bleeding or the character's own spell killed them.
+    OwnDoing,
+    /// In a dungeon; `deepest` when no earlier life of the lineage went further in it.
+    Depth {
+        dungeon: String,
+        floor: u32,
+        deepest: bool,
+    },
+    Skill {
+        name: String,
+        level: u32,
+        kind: SkillKind,
+    },
+    /// Health entering the fight, under half.
+    Hurt {
+        health: i32,
+    },
+    /// The fight began on their terms.
+    Favoured,
+    /// Worn down across fights: fights since health was full, turns under a third.
+    Worn {
+        fights: u32,
+        turns: u32,
+    },
+    /// No blow of the fight took over a third of full health.
+    NoBigBlow,
+    /// Well and unspent when the fight began.
+    Fresh,
+    /// Over in a few exchanges, or one big blow.
+    Quick,
+    /// The killer was under a fifth of its health.
+    Nearly,
+    /// Low on health for `turns` with a way out, not taken.
+    Stayed {
+        turns: u32,
+    },
+    /// The lineage's deepest floor, reached hurt or spent.
+    Beyond,
+}
+
+/// A fact and how much it mattered, 0 to 100.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Weighed {
+    pub fact: Fact,
+    pub weight: u32,
+}
+
+/// The facts of one telling, in the order they were gathered.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Facts(pub Vec<Weighed>);
+
+impl Facts {
+    fn add(&mut self, fact: Fact, weight: u32) {
+        self.0.push(Weighed {
+            fact,
+            weight: weight.min(100),
+        });
+    }
+
+    /// The first fact `matches` accepts.
+    pub fn find(&self, matches: impl Fn(&Fact) -> bool) -> Option<&Weighed> {
+        self.0.iter().find(|weighed| matches(&weighed.fact))
+    }
+
+    /// Whether a fact `matches` accepts is among them.
+    pub fn has(&self, matches: impl Fn(&Fact) -> bool) -> bool {
+        self.find(matches).is_some()
+    }
+}
+
+/// The odds at or above which a failed attack is bad luck, in percent.
+const GOOD_ODDS: u32 = 60;
+
+fn share(part: i32, whole: i32) -> u32 {
+    if whole <= 0 {
+        return 0;
+    }
+    u32::try_from((part.max(0) * 100 / whole).min(100)).unwrap_or(0)
+}
+
+/// The best fighting skill (martial or magic), its level and kind.
+fn best_skill(state: &GameState) -> Option<(String, u32, SkillKind)> {
+    let book = state.blueprints.skills();
+    let core = book.core();
+    let skills = state
+        .world
+        .get::<&crate::entity::Skills>(state.player)
+        .ok()?
+        .0
+        .clone();
+    skills
+        .into_iter()
+        .filter_map(|(id, xp)| {
+            let def = book.get(id)?;
+            let kind = match def.domain {
+                Domain::Magic => SkillKind::Spell,
+                _ if core.is_some_and(|core| id == core.archery || id == core.thrown) => {
+                    SkillKind::Ranged
+                }
+                Domain::Martial => SkillKind::Melee,
+                _ => return None,
+            };
+            let level = crate::skill::level(xp);
+            (level > 0).then(|| (def.name.clone(), level, kind))
+        })
+        .max_by(|a, b| a.1.cmp(&b.1).then_with(|| b.0.cmp(&a.0)))
+}
+
+/// The facts of the player's death, from the death just recorded, the ledger and the
+/// world as it was when they fell. Called once, from the death itself.
+pub(crate) fn of_death(state: &GameState) -> Facts {
+    let mut facts = Facts::default();
+    let world = &state.world;
+    let player = state.player;
+    let ledger = world
+        .get::<&Ledger>(player)
+        .map(|ledger| (*ledger).clone())
+        .unwrap_or_default();
+    let max = world.get::<&Health>(player).map_or(1, |health| health.max);
+    let blows: Vec<&Blow> = ledger
+        .exchanges
+        .iter()
+        .filter_map(|exchange| match exchange {
+            Exchange::Blow(blow) => Some(blow),
+            Exchange::Step { .. } => None,
+        })
+        .collect();
+    let last = blows
+        .iter()
+        .rev()
+        .find(|blow| blow.struck == Who::You && blow.damage > 0)
+        .copied();
+    let killer = last.and_then(|blow| match &blow.striker {
+        Who::Creature { seq, .. } => Some(*seq),
+        _ => None,
+    });
+    let killer_health = killer
+        .and_then(|seq| super::ledger::find(world, seq))
+        .and_then(|entity| world.get::<&Health>(entity).ok().map(|health| *health));
+    let (by, amount) = state
+        .last_hurt
+        .clone()
+        .unwrap_or_else(|| ("something unseen".to_string(), 0));
+    facts.add(Fact::Blow { by, amount }, 30 + share(amount, max) * 7 / 10);
+
+    let numbers = crate::combat::outnumbered(state, player);
+    if numbers >= 1 {
+        facts.add(Fact::Numbers(numbers), 30 + 20 * numbers);
+    }
+
+    let now = super::ledger::pools(state);
+    if let Some(fight) = &ledger.fight {
+        let spent: Vec<Pool> = fight
+            .pools
+            .all()
+            .into_iter()
+            .zip(now.all())
+            .filter_map(|((pool, before), (_, after))| match (before, after) {
+                (Some(before), Some(0)) if before > 0 => Some(pool),
+                _ => None,
+            })
+            .collect();
+        if !spent.is_empty() {
+            let weight = 50 + 15 * u32::try_from(spent.len()).unwrap_or(0);
+            facts.add(Fact::Spent(spent), weight);
+        }
+    }
+
+    if state.resting {
+        facts.add(Fact::Asleep, 90);
+    } else if state.death.as_ref().is_some_and(|death| death.just_woken) {
+        facts.add(Fact::JustWoken, 70);
+    }
+
+    if let Ok(pos) = world.get::<&crate::entity::Position>(player) {
+        let free = super::ledger::neighbours((pos.x, pos.y))
+            .into_iter()
+            .filter(|&tile| super::ledger::open(state, tile))
+            .count();
+        let free = u32::try_from(free).unwrap_or(u32::MAX);
+        if free <= 1 {
+            facts.add(Fact::Cornered { free }, 80 - 20 * free);
+        }
+    }
+
+    let attacks: Vec<&&Blow> = blows
+        .iter()
+        .filter(|blow| blow.striker == Who::You && blow.odds.is_some_and(|odds| odds >= GOOD_ODDS))
+        .collect();
+    let recent = &attacks[attacks.len().saturating_sub(5)..];
+    let missed = recent
+        .iter()
+        .filter(|blow| blow.landed != Landed::Hit)
+        .count();
+    let missed = u32::try_from(missed).unwrap_or(0);
+    if missed >= 3 {
+        facts.add(
+            Fact::BadLuck {
+                missed,
+                of: u32::try_from(recent.len()).unwrap_or(0),
+            },
+            40 + 15 * (missed - 2),
+        );
+    }
+
+    if let (Some(seq), Some(health)) = (killer, killer_health) {
+        let landed: Vec<&&Blow> = blows
+            .iter()
+            .filter(|blow| {
+                blow.striker == Who::You
+                    && matches!(blow.struck, Who::Creature { seq: s, .. } if s == seq)
+                    && blow.damage > 0
+            })
+            .collect();
+        let hits = u32::try_from(landed.len()).unwrap_or(0);
+        let damage: i32 = landed.iter().map(|blow| blow.damage).sum();
+        if hits >= 3 && damage * 10 < health.max {
+            facts.add(Fact::NoEffect { hits, damage }, 60 + 5 * hits);
+        }
+    }
+
+    let skill = best_skill(state);
+    if let (Some((name, _, kind)), Some(seq)) = (&skill, killer)
+        && kind.reaches()
+        && ledger
+            .beside
+            .iter()
+            .any(|&(s, turns)| s == seq && turns >= 3)
+    {
+        facts.add(
+            Fact::OutOfReach {
+                skill: name.clone(),
+            },
+            70,
+        );
+    }
+
+    if let Some(seq) = killer {
+        let steps: Vec<(i32, i32)> = ledger
+            .exchanges
+            .iter()
+            .filter_map(|exchange| match exchange {
+                Exchange::Step { away, .. } => away
+                    .iter()
+                    .find(|&&(s, _, _)| s == seq)
+                    .map(|&(_, before, after)| (before, after)),
+                Exchange::Blow(_) => None,
+            })
+            .collect();
+        if steps.len() >= 3
+            && steps[steps.len() - 3..]
+                .iter()
+                .all(|&(before, after)| after > before)
+        {
+            facts.add(Fact::Fled, 60);
+        }
+    }
+
+    if last.is_some_and(|blow| matches!(blow.striker, Who::You | Who::World)) {
+        facts.add(Fact::OwnDoing, 80);
+    }
+
+    let mut deepest = false;
+    if let crate::dive::Place::Floor { dungeon, floor, .. } = &state.place {
+        let before = world
+            .get::<&Deepest>(player)
+            .ok()
+            .and_then(|deepest| deepest.of(dungeon));
+        deepest = before.is_none_or(|before| *floor >= before);
+        facts.add(
+            Fact::Depth {
+                dungeon: dungeon.clone(),
+                floor: *floor,
+                deepest,
+            },
+            (20 + 5 * floor).min(60) + if deepest { 30 } else { 0 },
+        );
+    }
+
+    if let Some((name, level, kind)) = skill.clone() {
+        facts.add(Fact::Skill { name, level, kind }, 20 + 2 * level);
+    }
+
+    if let Some(fight) = &ledger.fight {
+        let unspent = !fight.pools.any_spent();
+        if fight.health * 2 < fight.max {
+            facts.add(
+                Fact::Hurt {
+                    health: fight.health,
+                },
+                50 + (100 - share(fight.health, fight.max)) / 4,
+            );
+        }
+        let killer_far = killer.and_then(|seq| {
+            fight
+                .foes
+                .iter()
+                .find(|&&(s, _)| s == seq)
+                .map(|&(_, distance)| distance)
+        });
+        let ranged = skill.as_ref().is_some_and(|(_, _, kind)| kind.reaches());
+        if fight.health * 2 > fight.max
+            && unspent
+            && fight.foes.len() <= 2
+            && (!ranged || killer_far.is_some_and(|distance| distance >= 4))
+        {
+            facts.add(Fact::Favoured, 60);
+        }
+        if fight.health * 3 > fight.max * 2 && unspent {
+            facts.add(Fact::Fresh, 50);
+        }
+        if fight.blows <= 4 || last.is_some_and(|blow| blow.damage * 2 >= max) {
+            facts.add(Fact::Quick, 60);
+        }
+    }
+
+    let wear = &ledger.wear;
+    if wear.fights >= 3 || wear.low_turns >= 30 {
+        facts.add(
+            Fact::Worn {
+                fights: wear.fights,
+                turns: wear.low_turns,
+            },
+            50 + 10 * wear.fights.min(4),
+        );
+    }
+
+    if !blows
+        .iter()
+        .any(|blow| blow.struck == Who::You && blow.damage * 3 > max)
+    {
+        facts.add(Fact::NoBigBlow, 50);
+    }
+
+    if killer_health.is_some_and(|health| health.current * 5 < health.max) {
+        facts.add(Fact::Nearly, 70);
+    }
+
+    if ledger.stayed >= 3 {
+        facts.add(
+            Fact::Stayed {
+                turns: ledger.stayed,
+            },
+            60 + 5 * ledger.stayed.min(6),
+        );
+    }
+
+    if deepest
+        && let (Some(arrival), crate::dive::Place::Floor { dungeon, floor, .. }) =
+            (&wear.arrival, &state.place)
+        && arrival.dungeon == *dungeon
+        && arrival.floor == *floor
+        && (arrival.health * 2 < arrival.max || arrival.pools.any_spent())
+    {
+        facts.add(Fact::Beyond, 80);
+    }
+    facts
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::command::Command;
+    use crate::entity::{AmmoKind, BlocksMovement, SpawnSeq, Stat};
+    use crate::input::Dir;
+    use crate::state::tests::{bare_state, bare_state_seeded};
+    use crate::telling::ledger::{FightStart, Pools};
+    use crate::testkit::{see_everything, thing};
+
+    fn foe(state: &mut GameState, x: i32, y: i32, health: i32) -> (hecs::Entity, u64) {
+        let foe = thing("brute")
+            .hostile()
+            .health(health)
+            .with(BlocksMovement)
+            .at(x, y)
+            .make(state);
+        let seq = state.world.get::<&SpawnSeq>(foe).unwrap().0;
+        (foe, seq)
+    }
+
+    fn ledger(state: &mut GameState) -> hecs::RefMut<'_, Ledger> {
+        state.world.get::<&mut Ledger>(state.player).unwrap()
+    }
+
+    fn max(state: &GameState) -> i32 {
+        state.world.get::<&Health>(state.player).unwrap().max
+    }
+
+    fn start(state: &GameState, health: i32, foes: Vec<(u64, i32)>, blows: u32) -> FightStart {
+        FightStart {
+            turn: 0,
+            health,
+            max: max(state),
+            pools: Pools::default(),
+            foes,
+            blows,
+        }
+    }
+
+    fn blow(striker: Who, struck: Who, odds: Option<u32>, landed: Landed, damage: i32) -> Exchange {
+        Exchange::Blow(Blow {
+            turn: 0,
+            striker,
+            struck,
+            odds,
+            landed,
+            damage,
+            distance: 1,
+        })
+    }
+
+    fn by(seq: u64) -> Who {
+        Who::Creature {
+            seq,
+            name: "brute".into(),
+        }
+    }
+
+    fn has(state: &GameState, matches: impl Fn(&Fact) -> bool) -> bool {
+        of_death(state).has(matches)
+    }
+
+    #[test]
+    fn a_cornered_death_has_at_most_one_free_tile_beside_it() {
+        let mut state = bare_state();
+        foe(&mut state, 2, 1, 10);
+        assert!(!has(&state, |fact| matches!(fact, Fact::Cornered { .. })));
+        foe(&mut state, 2, 2, 10);
+        assert!(has(&state, |fact| *fact == Fact::Cornered { free: 1 }));
+    }
+
+    #[test]
+    fn three_misses_in_the_last_five_attacks_at_good_odds_are_bad_luck() {
+        let mut state = bare_state();
+        let (_, seq) = foe(&mut state, 3, 3, 10);
+        let attack = |landed, odds| blow(Who::You, by(seq), Some(odds), landed, 0);
+        let mut five = vec![
+            attack(Landed::Miss, GOOD_ODDS),
+            attack(Landed::Hit, 90),
+            attack(Landed::Graze, 70),
+            attack(Landed::Hit, 70),
+        ];
+        ledger(&mut state).exchanges = five.clone();
+        assert!(!has(&state, |fact| matches!(fact, Fact::BadLuck { .. })));
+        five.push(attack(Landed::Dodged, 75));
+        ledger(&mut state).exchanges = five.clone();
+        assert!(has(&state, |fact| *fact == Fact::BadLuck { missed: 3, of: 5 }));
+        // Under good odds a miss is no bad luck.
+        five[0] = attack(Landed::Miss, GOOD_ODDS - 1);
+        ledger(&mut state).exchanges = five;
+        assert!(!has(&state, |fact| matches!(fact, Fact::BadLuck { .. })));
+    }
+
+    #[test]
+    fn an_emptied_quiver_is_spent_and_a_full_one_is_not() {
+        let mut state = bare_state();
+        let player = state.player;
+        let bow = thing("bow")
+            .item()
+            .launcher(5, AmmoKind::Arrow, Stat::Agility)
+            .make(&mut state);
+        crate::holding::stow(&mut state.world, player, bow);
+        let quiver = thing("quiver")
+            .item()
+            .quiver(AmmoKind::Arrow, 4)
+            .make(&mut state);
+        crate::holding::stow(&mut state.world, player, quiver);
+        let arrow = thing("arrow").item().ammo(AmmoKind::Arrow).make(&mut state);
+        crate::holding::stow(&mut state.world, quiver, arrow);
+        let pools = super::super::ledger::pools(&state);
+        assert_eq!(pools.arrows, Some(1));
+        let mut fight = start(&state, max(&state), Vec::new(), 1);
+        fight.pools = pools;
+        ledger(&mut state).fight = Some(fight);
+        assert!(!has(&state, |fact| matches!(fact, Fact::Spent(_))));
+        crate::holding::unstow(&mut state.world, quiver, arrow);
+        let _ = state.world.despawn(arrow);
+        assert!(has(&state, |fact| *fact == Fact::Spent(vec![Pool::Arrows])));
+    }
+
+    #[test]
+    fn readings_of_how_the_fight_began_fire_on_their_thresholds() {
+        let mut state = bare_state();
+        let full = max(&state);
+        let (_, seq) = foe(&mut state, 2, 1, 10);
+        let fresh = |state: &GameState| has(state, |fact| *fact == Fact::Fresh);
+        let favoured = |state: &GameState| has(state, |fact| *fact == Fact::Favoured);
+        let hurt = |state: &GameState| has(state, |fact| matches!(fact, Fact::Hurt { .. }));
+        ledger(&mut state).fight = Some(start(&state, full, vec![(seq, 1)], 9));
+        assert!(fresh(&state) && favoured(&state) && !hurt(&state));
+        ledger(&mut state).fight = Some(start(&state, full / 2 - 1, vec![(seq, 1)], 9));
+        assert!(!fresh(&state) && !favoured(&state) && hurt(&state));
+        let crowd = vec![(seq, 1), (seq + 100, 2), (seq + 101, 3)];
+        ledger(&mut state).fight = Some(start(&state, full, crowd, 9));
+        assert!(
+            fresh(&state) && !favoured(&state),
+            "two enemies beyond the first"
+        );
+    }
+
+    #[test]
+    fn quick_no_big_blow_and_nearly_read_the_blows() {
+        let mut state = bare_state();
+        let full = max(&state);
+        let (brute, seq) = foe(&mut state, 2, 1, 10);
+        let quick = |state: &GameState| has(state, |fact| *fact == Fact::Quick);
+        let small = |state: &GameState| has(state, |fact| *fact == Fact::NoBigBlow);
+        let nearly = |state: &GameState| has(state, |fact| *fact == Fact::Nearly);
+        let mut fight = start(&state, full, vec![(seq, 1)], 4);
+        ledger(&mut state).fight = Some(fight.clone());
+        ledger(&mut state).exchanges = vec![blow(by(seq), Who::You, Some(50), Landed::Hit, 1)];
+        assert!(quick(&state) && small(&state) && !nearly(&state));
+        fight.blows = 5;
+        ledger(&mut state).fight = Some(fight);
+        assert!(!quick(&state));
+        ledger(&mut state).exchanges =
+            vec![blow(by(seq), Who::You, Some(50), Landed::Hit, full / 2 + 1)];
+        assert!(quick(&state) && !small(&state), "one big blow");
+        state.world.get::<&mut Health>(brute).unwrap().current = 1;
+        assert!(nearly(&state));
+    }
+
+    #[test]
+    fn wasted_hits_flight_staying_and_wear_fire_on_their_counts() {
+        let mut state = bare_state();
+        let (_, seq) = foe(&mut state, 2, 1, 100);
+        let hit = |damage| blow(Who::You, by(seq), Some(80), Landed::Hit, damage);
+        let step = |before, after| Exchange::Step {
+            turn: 0,
+            away: vec![(seq, before, after)],
+        };
+        let killing = blow(by(seq), Who::You, Some(50), Landed::Hit, 1);
+        ledger(&mut state).exchanges =
+            vec![hit(3), hit(3), step(1, 2), step(2, 3), killing.clone()];
+        assert!(!has(&state, |fact| matches!(fact, Fact::NoEffect { .. })));
+        assert!(!has(&state, |fact| *fact == Fact::Fled));
+        ledger(&mut state).exchanges = vec![
+            hit(3),
+            hit(3),
+            hit(3),
+            step(1, 2),
+            step(2, 3),
+            step(3, 4),
+            killing,
+        ];
+        assert!(has(&state, |fact| *fact
+            == Fact::NoEffect { hits: 3, damage: 9 }));
+        assert!(has(&state, |fact| *fact == Fact::Fled));
+        assert!(!has(&state, |fact| matches!(
+            fact,
+            Fact::Stayed { .. } | Fact::Worn { .. }
+        )));
+        ledger(&mut state).stayed = 3;
+        ledger(&mut state).wear.fights = 3;
+        assert!(has(&state, |fact| *fact == Fact::Stayed { turns: 3 }));
+        assert!(has(&state, |fact| matches!(
+            fact,
+            Fact::Worn { fights: 3, .. }
+        )));
+    }
+
+    #[test]
+    fn bleeding_or_a_fall_is_their_own_doing_and_a_creature_is_not() {
+        let mut state = bare_state();
+        let (_, seq) = foe(&mut state, 3, 3, 10);
+        ledger(&mut state).exchanges = vec![blow(by(seq), Who::You, None, Landed::Unrolled, 2)];
+        assert!(!has(&state, |fact| *fact == Fact::OwnDoing));
+        ledger(&mut state).exchanges = vec![blow(Who::World, Who::You, None, Landed::Unrolled, 2)];
+        assert!(has(&state, |fact| *fact == Fact::OwnDoing));
+        state.resting = true;
+        assert!(has(&state, |fact| *fact == Fact::Asleep));
+    }
+
+    #[test]
+    fn a_bump_is_recorded_with_its_odds_and_damage_and_a_turn_starts_the_fight() {
+        let mut state = bare_state();
+        see_everything(&mut state);
+        let (_, seq) = foe(&mut state, 2, 1, 50);
+        let player = state.player;
+        crate::testkit::sure_hits(&mut state, player);
+        let player = state.player;
+        crate::time::submit(&mut state, Command::TryMove(player, Dir::E));
+        let ledger = state.world.get::<&Ledger>(state.player).unwrap();
+        assert!(ledger.fight.is_some());
+        let Some(Exchange::Blow(first)) = ledger.exchanges.first() else {
+            panic!("no blow in {:?}", ledger.exchanges);
+        };
+        assert_eq!(
+            (first.striker.clone(), first.struck.clone()),
+            (Who::You, by(seq))
+        );
+        assert!(first.odds.is_some() && first.landed == Landed::Hit && first.damage > 0);
+    }
+
+    /// Plays the same turns into two games, one of them without a ledger.
+    fn fought(seed: u64, keep: bool) -> GameState {
+        let mut state = bare_state_seeded(seed);
+        if !keep {
+            state.world.remove_one::<Ledger>(state.player).unwrap();
+        }
+        see_everything(&mut state);
+        foe(&mut state, 2, 1, 30);
+        for _ in 0..6 {
+            let player = state.player;
+            crate::time::submit(&mut state, Command::TryMove(player, Dir::E));
+        }
+        state
+    }
+
+    #[test]
+    fn the_ledger_draws_no_randomness() {
+        let (with, without) = (fought(7, true), fought(7, false));
+        assert_eq!(with.rngs, without.rngs);
+        assert_eq!(with.log, without.log);
+        let again = fought(7, true);
+        let ledger =
+            |state: &GameState| (*state.world.get::<&Ledger>(state.player).unwrap()).clone();
+        assert_eq!(ledger(&with), ledger(&again));
+        assert!(!ledger(&with).exchanges.is_empty());
+    }
+
+    #[test]
+    fn a_save_round_trips_the_ledger() {
+        let state = fought(3, true);
+        let text = crate::save::to_ron(&state).unwrap();
+        let loaded = crate::save::from_ron(&text, crate::state::tests::test_blueprints()).unwrap();
+        let ledger =
+            |state: &GameState| (*state.world.get::<&Ledger>(state.player).unwrap()).clone();
+        assert_eq!(ledger(&loaded), ledger(&state));
+    }
+}

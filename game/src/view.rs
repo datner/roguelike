@@ -248,6 +248,8 @@ pub struct DeathView {
     pub resting: bool,
     /// Not resting, but within a few turns of a rest's end.
     pub just_woken: bool,
+    /// What the death leaves to be told (docs/plans/telling.md).
+    pub facts: crate::telling::Facts,
 }
 
 /// How the player died, once they have.

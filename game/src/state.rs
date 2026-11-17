@@ -220,7 +220,15 @@ impl GameState {
         let mut state = Self::bare_as(seed, blueprints, origin)?;
         state.populate()?;
         crate::legacy::build_ruins(&mut state, records)?;
+        let deepest = crate::legacy::deepest(records);
+        let _ = state.world.insert_one(state.player, deepest);
         Ok(state)
+    }
+
+    /// How the character is referred to when told about (docs/plans/telling.md), chosen
+    /// with their name before play.
+    pub fn set_pronoun(&mut self, pronoun: crate::entity::Pronoun) {
+        let _ = self.world.insert_one(self.player, pronoun);
     }
 
     /// Just the starting place and the player: camp if the content has one,
@@ -519,6 +527,9 @@ impl GameState {
             fx: Vec::new(),
         };
         state.player = state.spawn_player(origin, player_at)?;
+        let _ = state
+            .world
+            .insert_one(state.player, crate::telling::Ledger::default());
         state.stock_quivers()?;
         fov::update(&mut state);
         Ok(state)

@@ -432,6 +432,7 @@ pub(crate) fn launch(state: &mut GameState, actor: Entity, ready: Ready, at: (i3
         outcome,
         &combat::explain(&odds, &reasons),
     );
+    crate::telling::ledger::blow(state, actor, target, odds.hit_bp, outcome);
     let struck = !matches!(outcome, Outcome::Miss | Outcome::PerfectDodge);
     let hit = matches!(outcome, Outcome::Hit | Outcome::Graze)
         .then(|| roll_strike(&mut state.rngs.combat, ready.strike));
