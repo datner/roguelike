@@ -855,8 +855,12 @@ fn drop_item(state: &mut GameState, actor: Entity, item: Entity) {
         return;
     };
     holding::unstow(&mut state.world, actor, item);
-    // It lands where its dropper stands, so it counts as found.
+    // It lands where its dropper stands, so it counts as found; the player's
+    // own drop is also left, so auto-explore never takes it back.
     let _ = state.world.insert(item, (at, Found));
+    if actor == state.player {
+        let _ = state.world.insert_one(item, crate::entity::Left);
+    }
     let what = Subject::of(&state.world, item);
     let message = Subject::of(&state.world, actor).sentence("drop", what.noun());
     state.log.push(message);

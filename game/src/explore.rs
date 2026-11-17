@@ -4,7 +4,7 @@
 use hecs::Entity;
 use serde::{Deserialize, Serialize};
 
-use crate::entity::{BlocksMovement, Dead, Dozing, Found, Item, Noted, Position};
+use crate::entity::{BlocksMovement, Dead, Dozing, Found, Item, Left, Noted, Position};
 use crate::grammar::Subject;
 use crate::input::{Dir, PlayerAction};
 use crate::map::{Grid, Tile};
@@ -63,6 +63,14 @@ pub(crate) fn explore_step_past(state: &mut GameState, ignored: &[Entity]) -> bo
     let Some(before) = player_position(state) else {
         return false;
     };
+    // Something lying under the player (a yield that fell here, a thing the
+    // player stands on after a fight) is dealt with before walking on.
+    if state.explore_items == ExploreItems::PickUp
+        && visible_hostile_except(state, ignored).is_none()
+        && take_what_lies_here(state, before)
+    {
+        return !state.game_over;
+    }
     match next_step(state, before, ignored) {
         Ok(dir) => {
             let unfound = unfound_items(state);
@@ -75,17 +83,16 @@ pub(crate) fn explore_step_past(state: &mut GameState, ignored: &[Entity]) -> bo
             if progressed && state.world.query::<&Noted>().iter().count() > noted {
                 return false;
             }
+            if state.explore_items == ExploreItems::PickUp {
+                if progressed && let Some(here) = player_position(state) {
+                    take_what_lies_here(state, here);
+                }
+                return progressed && !state.game_over;
+            }
             if !progressed || unfound_items(state) == unfound {
                 return progressed;
             }
-            match state.explore_items {
-                ExploreItems::Find => true,
-                ExploreItems::Stop => false,
-                ExploreItems::PickUp => {
-                    take_turn(state, PlayerAction::PickUp);
-                    !state.game_over
-                }
-            }
+            state.explore_items == ExploreItems::Find
         }
         Err(reason) => {
             state.log.push(reason);
@@ -146,6 +153,30 @@ fn step(state: &mut GameState, before: Position, dir: Dir) -> bool {
     opened || player_position(state).is_some_and(|after| after != before)
 }
 
+/// Picks up what lies on `at` that the player has not left there (a turn),
+/// then marks `Left` whatever is still there, so a thing that cannot be taken
+/// is never walked back to. Whether it took a turn.
+fn take_what_lies_here(state: &mut GameState, at: Position) -> bool {
+    let lying = |state: &GameState| -> Vec<Entity> {
+        state
+            .world
+            .query::<(Entity, &Position, &Item)>()
+            .without::<&Left>()
+            .iter()
+            .filter(|&(_, pos, _)| *pos == at)
+            .map(|(entity, ..)| entity)
+            .collect()
+    };
+    if lying(state).is_empty() {
+        return false;
+    }
+    take_turn(state, PlayerAction::PickUp);
+    for item in lying(state) {
+        let _ = state.world.insert_one(item, Left);
+    }
+    true
+}
+
 /// Floor items the player has not found yet.
 fn unfound_items(state: &GameState) -> usize {
     state
@@ -170,18 +201,24 @@ fn next_step(state: &GameState, from: Position, ignored: &[Entity]) -> Result<Di
     if let Some(hostile) = visible_hostile_except(state, ignored) {
         return Err(Subject::of(&state.world, hostile).sentence("be", "in view"));
     }
+    // With `PickUp`, every remembered floor item not left is a target, found
+    // or not (a yield seen falling and a landed missile are marked found).
+    let pick_up = state.explore_items == ExploreItems::PickUp;
     let unfound: Vec<(i32, i32)> = state
         .world
-        .query::<(&Position, &Item, Option<&Found>)>()
+        .query::<(&Position, &Item, Option<&Found>, Option<&Left>)>()
         .iter()
-        .filter(|(pos, _, found)| {
-            found.is_none()
-                && state
-                    .remembered_items
-                    .get(pos.x, pos.y)
-                    .is_some_and(Option::is_some)
+        .filter(|(pos, _, found, left)| {
+            (if pick_up {
+                left.is_none()
+            } else {
+                found.is_none()
+            }) && state
+                .remembered_items
+                .get(pos.x, pos.y)
+                .is_some_and(Option::is_some)
         })
-        .map(|(pos, _, _)| (pos.x, pos.y))
+        .map(|(pos, ..)| (pos.x, pos.y))
         .collect();
     let targets: [&dyn Fn((i32, i32)) -> bool; 3] = [
         &|at| unfound.contains(&at),
@@ -590,5 +627,62 @@ mod tests {
             assert!(steps < 2_000, "auto-explore did not stop");
         }
         assert!(steps > 5, "it went on");
+    }
+
+    /// A floor item already marked found, as a yield seen falling, an arrow
+    /// that landed and a thrown knife are.
+    fn found_item(state: &mut GameState, at: (i32, i32)) -> Entity {
+        let knife = item(state, at);
+        state.world.insert_one(knife, Found).unwrap();
+        knife
+    }
+
+    #[test]
+    fn with_pick_up_it_fetches_what_is_already_found() {
+        let mut state = bare_state();
+        state.explore_items = ExploreItems::PickUp;
+        let yielded = found_item(&mut state, (4, 3));
+        let arrow = found_item(&mut state, (8, 1));
+        let thrown = found_item(&mut state, (2, 6));
+        explore_until_stopped(&mut state);
+        for what in [yielded, arrow, thrown] {
+            assert!(state.world.get::<&Position>(what).is_err(), "taken");
+        }
+        assert_eq!(crate::view::inventory_view(&state).len(), 3);
+    }
+
+    #[test]
+    fn with_pick_up_it_takes_what_lies_under_it() {
+        let mut state = bare_state();
+        state.explore_items = ExploreItems::PickUp;
+        let knife = found_item(&mut state, (1, 1));
+        assert!(explore_step(&mut state));
+        assert!(state.world.get::<&Position>(knife).is_err());
+    }
+
+    #[test]
+    fn with_pick_up_it_never_takes_back_what_the_player_dropped() {
+        let mut state = bare_state();
+        state.explore_items = ExploreItems::PickUp;
+        let knife = item(&mut state, (1, 1));
+        state.run(crate::command::Command::PickUp(state.player));
+        state.run(crate::command::Command::Drop {
+            actor: state.player,
+            item: knife,
+        });
+        assert!(state.world.satisfies::<&Left>(knife));
+        explore_until_stopped(&mut state);
+        assert!(
+            state.world.get::<&Position>(knife).is_ok(),
+            "still on the floor"
+        );
+    }
+
+    #[test]
+    fn with_find_it_still_walks_past_found_items() {
+        let mut state = bare_state();
+        let knife = found_item(&mut state, (4, 3));
+        explore_until_stopped(&mut state);
+        assert!(state.world.get::<&Position>(knife).is_ok());
     }
 }

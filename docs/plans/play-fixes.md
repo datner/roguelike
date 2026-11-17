@@ -3,7 +3,7 @@ permalink: roguelike/plans/play-fixes
 title: play-fixes
 type: note
 status: open
-open_slices: 3
+open_slices: 2
 ---
 
 # Plan: play-fixes — the rough edges the owner hit in play before the 0.0 gate
@@ -240,7 +240,7 @@ committed.
 Done when: the tests pass, `scripts/check.sh --changed` is green, the slice is marked done and
 committed.
 
-### 6. Pick up everything reachable — open (development)
+### 6. Pick up everything reachable — done (development)
 
 - Add the saved marker `Left`; bump `SAVE_VERSION`. Insert it in `command::drop_item` when the
   actor is the player.
