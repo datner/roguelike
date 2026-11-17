@@ -5,8 +5,8 @@ use hecs::Entity;
 
 use crate::command::Command;
 use crate::entity::{
-    BlocksMovement, Dead, Dozing, Health, Hostile, Morale, Position, Quarry, Roams, Route,
-    SpawnSeq, Spell, SpellAi, Summoned, TechniqueAi,
+    BlocksMovement, Dead, Dozing, Health, Hostile, Morale, Position, Quarry, Rider, Roams, Route,
+    SpawnSeq, Spell, SpellAi, Summoned, TechniqueAi, Telegraph,
 };
 use crate::fov;
 use crate::grammar::Subject;
@@ -14,7 +14,7 @@ use crate::holding;
 use crate::input::Dir;
 use crate::map::Grid;
 use crate::map::Tile;
-use crate::ranged::line;
+use crate::ranged::{self, line};
 use crate::side;
 use crate::spell;
 use crate::state::GameState;
@@ -566,35 +566,155 @@ fn spell_at(state: &GameState, actor: Entity, enemy: Entity, at: Position) -> Op
         })
 }
 
-/// The first technique `actor` knows, in the order learned, that it could
-/// perform at `enemy` now and that would strike it and none of `actor`'s own
-/// side: the same checks and footprint the performance uses. Into an opening,
-/// one that spends it (`Spends`) goes before the others: an opening buys one
-/// heavy blow, so it is not wasted on a lesser technique.
+/// The technique `actor` knows that is worth more than a bump and the most
+/// worth, ties in the order learned (`worth`), among those it could perform
+/// at `enemy` now and that would strike it and none of `actor`'s own side:
+/// the same checks and footprint the performance uses. None: `plan` bumps.
 fn technique_at(state: &GameState, actor: Entity, enemy: Entity, at: Position) -> Option<Entity> {
     let world = &state.world;
     let target = (at.x, at.y);
     let open = !crate::effect::openings(world, enemy, state.now).is_empty();
-    // Each technique that could be performed now, with whether it spends.
-    let fits: Vec<(Entity, bool)> = technique::known(world, actor)
+    let mut best: Option<(i32, Entity)> = None;
+    for known in technique::known(world, actor) {
+        let Ok(ready) = technique::ready(state, actor, known) else {
+            continue;
+        };
+        let fits = technique::footprint(state, actor, &ready, target).is_ok_and(|footprint| {
+            footprint.targets.contains(&enemy)
+                && footprint
+                    .targets
+                    .iter()
+                    .all(|&struck| side::enemies(world, actor, struck))
+        });
+        if !fits {
+            continue;
+        }
+        let worth = worth(state, actor, enemy, &ready, open);
+        if worth > 0 && best.is_none_or(|(most, _)| worth > most) {
+            best = Some((worth, known));
+        }
+    }
+    best.map(|(_, technique)| technique)
+}
+
+/// What performing a technique at `foe` is worth against a bump (0): a
+/// spender into an opening goes first (2), a technique with no `Shove` rider
+/// is as it was (1), and one with a shove is worth where the foe would land.
+fn worth(
+    state: &GameState,
+    actor: Entity,
+    foe: Entity,
+    ready: &technique::Ready,
+    open: bool,
+) -> i32 {
+    if open && ready.mods.spends > 0 {
+        return 2;
+    }
+    let shove = ready.riders.iter().find_map(|rider| match rider {
+        Rider::Shove { tiles } => Some(*tiles),
+        Rider::Effect(_) => None,
+    });
+    match shove {
+        None => 1,
+        Some(tiles) => shove_worth(state, actor, foe, tiles),
+    }
+}
+
+/// Whether `foe` can strike from beyond reach 1 now: it could fire what it
+/// wields, or cast a spell it holds. A shove opens range for it, and a
+/// shove never opens range for nothing (the `ranged` plan reuses this).
+pub(crate) fn ranged_foe(state: &GameState, foe: Entity) -> bool {
+    let world = &state.world;
+    crate::ranged::ready_fire(state, foe).is_ok()
+        || holding::attached(world, foe)
+            .into_iter()
+            .filter(|&spell| world.satisfies::<&Spell>(spell))
+            .any(|spell| spell::ready_cast(state, foe, spell).is_ok())
+}
+
+/// The living creatures on `actor`'s side, `actor` aside, with where they stand.
+fn fellows(state: &GameState, actor: Entity) -> Vec<(Entity, Position)> {
+    let world = &state.world;
+    world
+        .query::<(Entity, &Position)>()
+        .with::<&Health>()
+        .without::<&Dead>()
+        .iter()
+        .filter(|&(other, _)| other != actor && !side::enemies(world, actor, other))
+        .map(|(other, at)| (other, *at))
+        .collect()
+}
+
+/// Open ground around `at`.
+fn open_around(state: &GameState, at: (i32, i32)) -> usize {
+    Dir::ALL
         .into_iter()
-        .filter_map(|known| {
-            let ready = technique::ready(state, actor, known).ok()?;
-            technique::footprint(state, actor, &ready, target)
-                .is_ok_and(|footprint| {
-                    footprint.targets.contains(&enemy)
-                        && footprint
-                            .targets
-                            .iter()
-                            .all(|&struck| side::enemies(world, actor, struck))
-                })
-                .then_some((known, ready.mods.spends > 0))
+        .filter(|dir| {
+            let (dx, dy) = dir.delta();
+            Tile::is_open(state.map.get(at.0 + dx, at.1 + dy))
         })
-        .collect();
-    let spender = fits.iter().find(|&&(_, spends)| open && spends);
-    spender
-        .or_else(|| fits.first())
-        .map(|&(technique, _)| technique)
+        .count()
+}
+
+/// Higher wins, the bump is 0: a drop 3; onto a tile its side's telegraph
+/// will strike 2; stopped with its side beside the landing 1; a hold broken
+/// in view of its side 1 (not against a ranged foe); else -1, since across
+/// open floor a shove only opens range.
+fn shove_worth(state: &GameState, actor: Entity, foe: Entity, tiles: i32) -> i32 {
+    let world = &state.world;
+    let Some(landing) = technique::shove_landing(state, actor, foe, tiles) else {
+        return -1;
+    };
+    if matches!(landing.ends, technique::Ends::Drop(_)) {
+        return 3;
+    }
+    let side = fellows(state, actor);
+    let struck = side.iter().map(|&(who, _)| who).chain([actor]).any(|who| {
+        technique::winding_up(world, who)
+            .and_then(|telegraph| world.get::<&Telegraph>(telegraph).ok())
+            .is_some_and(|telegraph| telegraph.tiles.contains(&landing.at))
+    });
+    if struck {
+        return 2;
+    }
+    let beside = |who: Position| {
+        chebyshev(
+            who,
+            Position {
+                x: landing.at.0,
+                y: landing.at.1,
+            },
+        ) <= 1
+    };
+    let stands_by = ranged::position(state, actor)
+        .is_some_and(|me| beside(Position { x: me.0, y: me.1 }))
+        || side.iter().any(|&(_, at)| beside(at));
+    if landing.ends == technique::Ends::Stopped && stands_by {
+        return 1;
+    }
+    let shooter = ranged_foe(state, foe);
+    let Some(start) = ranged::position(state, foe) else {
+        return -1;
+    };
+    if !shooter
+        && open_around(state, start) <= 2
+        && open_around(state, landing.at) > 2
+        && side.iter().any(|&(ally, at)| {
+            perceives(
+                state,
+                ally,
+                at,
+                foe,
+                Position {
+                    x: start.0,
+                    y: start.1,
+                },
+            )
+        })
+    {
+        return 1;
+    }
+    -1
 }
 
 /// Whether `actor`, standing at `me`, perceives `other` at `at`. The player
@@ -1276,5 +1396,118 @@ mod tests {
         assert!(sighted(&state).iter().all(|&(entity, _)| entity != hidden));
         assert_eq!(sighted(&state)[0].0, near);
         assert_eq!(sighted(&state)[1].0, far);
+    }
+
+    fn put_player(state: &mut GameState, at: (i32, i32)) {
+        let player = state.player;
+        *state.world.get::<&mut Position>(player).unwrap() = Position { x: at.0, y: at.1 };
+        see_everything(state);
+    }
+
+    /// A corridor along row 10 from x = 9 to 13.
+    fn corridor(state: &mut GameState) {
+        for x in 9..=13 {
+            state.map.set(x, 9, Tile::Wall);
+            state.map.set(x, 11, Tile::Wall);
+        }
+    }
+
+    #[test]
+    fn on_open_floor_a_goblin_bumps_and_beside_a_chasm_it_shoves() {
+        let mut state = data_state();
+        put_player(&mut state, (10, 10));
+        let goblin = at_data(&mut state, "Goblin", (11, 10));
+        assert_eq!(kind_of(&state, goblin), IntentKind::Strikes);
+        assert_eq!(intent(&state, goblin).unwrap().verb, None);
+        state.map.set(8, 10, Tile::Chasm);
+        let shove = intent(&state, goblin).unwrap();
+        assert_eq!(shove.kind, IntentKind::Technique);
+        assert_eq!(shove.verb.as_deref(), Some("shoves"));
+    }
+
+    #[test]
+    fn with_your_back_to_a_wall_it_shoves_only_where_that_pays() {
+        let mut state = data_state();
+        put_player(&mut state, (2, 10));
+        let goblin = at_data(&mut state, "Goblin", (3, 10));
+        // Stopped two tiles off, alone: nothing spends the opening.
+        assert_eq!(kind_of(&state, goblin), IntentKind::Strikes);
+        // An ally beside the landing spends it.
+        at_data(&mut state, "Goblin", (1, 9));
+        assert_eq!(kind_of(&state, goblin), IntentKind::Technique);
+        // Stopped where it stands, still beside you: a shove stuns.
+        let mut state = data_state();
+        put_player(&mut state, (1, 10));
+        let goblin = at_data(&mut state, "Goblin", (2, 10));
+        assert_eq!(kind_of(&state, goblin), IntentKind::Technique);
+    }
+
+    #[test]
+    fn a_player_in_a_corridor_is_shoved_out_unless_they_hold_a_ready_bow() {
+        let mut state = data_state();
+        corridor(&mut state);
+        put_player(&mut state, (10, 10));
+        let goblin = at_data(&mut state, "Goblin", (11, 10));
+        assert_eq!(
+            kind_of(&state, goblin),
+            IntentKind::Strikes,
+            "no one behind"
+        );
+        at_data(&mut state, "Goblin", (12, 10));
+        let player = state.player;
+        // The origin's kit may hold a bow: this foe has none.
+        while let Some((launcher, _)) = crate::ammo::wielded_launcher(&state.world, player) {
+            state.world.despawn(launcher).unwrap();
+        }
+        assert!(!ranged_foe(&state, player));
+        assert_eq!(kind_of(&state, goblin), IntentKind::Technique);
+        thing("bow")
+            .item()
+            .launcher(
+                8,
+                crate::entity::AmmoKind::Arrow,
+                crate::entity::Stat::Agility,
+            )
+            .equipped_on(player, 3)
+            .make(&mut state);
+        let quiver = thing("quiver")
+            .item()
+            .quiver(crate::entity::AmmoKind::Arrow, 10)
+            .equipped_on(player, 2)
+            .make(&mut state);
+        let arrow = thing("arrow")
+            .item()
+            .ammo(crate::entity::AmmoKind::Arrow)
+            .make(&mut state);
+        holding::stow(&mut state.world, quiver, arrow);
+        assert!(ranged_foe(&state, player));
+        assert_eq!(kind_of(&state, goblin), IntentKind::Strikes);
+    }
+
+    #[test]
+    fn a_shove_onto_a_tile_its_brutes_telegraph_covers_is_taken() {
+        let mut state = data_state();
+        put_player(&mut state, (10, 10));
+        let goblin = at_data(&mut state, "Goblin", (11, 10));
+        let brute = at_data(&mut state, "GoblinBrute", (13, 9));
+        assert_eq!(kind_of(&state, goblin), IntentKind::Strikes);
+        let technique = technique::known(&state.world, goblin)[0];
+        let timed = crate::entity::Timed {
+            start: state.now,
+            duration: 1000,
+        };
+        state
+            .spawn(
+                Spawn::blueprint("Telegraph")
+                    .with(timed)
+                    .with(crate::entity::EffectTarget(brute))
+                    .with(Telegraph {
+                        technique,
+                        tiles: vec![(8, 10)],
+                    })
+                    .attached_to(brute),
+            )
+            .unwrap();
+        assert_eq!(kind_of(&state, goblin), IntentKind::Technique);
     }
 }

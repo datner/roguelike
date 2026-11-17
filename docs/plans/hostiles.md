@@ -3,7 +3,7 @@ permalink: roguelike/plans/hostiles
 title: hostiles
 type: note
 status: open
-open_slices: 10
+open_slices: 9
 ---
 
 # Plan: hostiles (shoves that earn their turn, flights that hold, doors that matter)
@@ -143,7 +143,7 @@ and a door is worth a turn to close.
 Each slice ends with `scripts/check.sh --changed` green and a commit, and is marked done here
 first.
 
-### 1. Shoves that earn their turn — open (development)
+### 1. Shoves that earn their turn — done (development)
 
 - Add `technique::shove_landing` and `Landing { at, ends }` (Decisions); make the `Shove`
   rider's `shove` apply it, with no change in what a shove does. Why: the AI scores the same
@@ -163,6 +163,13 @@ first.
 
 Done when: the tests pass, `scripts/check.sh --changed` is green, the bench report is
 committed with the slice, the slice is marked done and committed.
+
+As built: goblins bump instead of shoving across open floor. Bench: damage taken in the adjacent-doll
+fights rose about 11% (a sabre 2.05 to 2.28; bow dancer 0.97 to 1.85 and archer 0.22 to 0.39, since
+a bump no longer opens range); burst and sustained damage rose with it (a shove spent a turn at -50%
+damage). Floor bot, Caves: pit fighter reaching floor 3 now 30% and duelist 5% (both were off target
+before too); keypresses per floor fell for most builds (hedge mage 99 to 92, wanderer 138 to 92).
+The report holds no shove counts.
 
 ### 2. A flee is remembered — open (development)
 

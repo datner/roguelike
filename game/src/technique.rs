@@ -1172,49 +1172,81 @@ pub(crate) fn ride(state: &mut GameState, actor: Entity, target: Entity, rider: 
     }
 }
 
-/// `target` moves straight away from `pusher`, a tile at a time, up to
-/// `tiles`, until a wall or a creature stops it. No RNG and no damage from
-/// what it meets.
-fn shove(state: &mut GameState, pusher: Entity, target: Entity, tiles: i32) {
-    let (Some(from), Some(start)) = (
-        ranged::position(state, pusher),
-        ranged::position(state, target),
-    ) else {
-        return;
-    };
-    crate::sleep::harmed(state, target);
+/// How a shove ends.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Ends {
+    /// Over the edge: into this chasm or deep water.
+    Drop(Tile),
+    /// Driven into a wall, a closed door or a creature: an opening.
+    Stopped,
+    /// All the tiles it had, across open floor.
+    Free,
+}
+
+/// Where a shove leaves its target and how it ends.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Landing {
+    pub at: (i32, i32),
+    pub ends: Ends,
+}
+
+/// Where `pusher`'s shove of up to `tiles` leaves `target`: straight away,
+/// a tile at a time. One function for the shove and for the AI's forecast of
+/// it, so the two agree as `footprint` makes aim and cast agree. Reads only.
+pub(crate) fn shove_landing(
+    state: &GameState,
+    pusher: Entity,
+    target: Entity,
+    tiles: i32,
+) -> Option<Landing> {
+    let from = ranged::position(state, pusher)?;
+    let start = ranged::position(state, target)?;
     let step = ((start.0 - from.0).signum(), (start.1 - from.1).signum());
     let mut at = start;
-    let mut over_the_edge = None;
-    let mut stopped = false;
     for _ in 0..tiles {
         let next = (at.0 + step.0, at.1 + step.1);
         let tile = state.map.get(next.0, next.1);
-        if step != (0, 0) && Tile::is_drop(tile) {
-            // Shoved off the edge or into the water: a shove becomes a kill
-            // (docs/plans/fights.md, fights-2.md).
-            over_the_edge = tile.copied();
-            break;
-        }
-        if step == (0, 0)
-            || !Tile::is_open(state.map.get(next.0, next.1))
-            || spell::occupied(&state.world, next)
+        if step != (0, 0)
+            && Tile::is_drop(tile)
+            && let Some(&drop) = tile
         {
-            stopped = true;
-            break;
+            return Some(Landing {
+                at,
+                ends: Ends::Drop(drop),
+            });
+        }
+        if step == (0, 0) || !Tile::is_open(tile) || spell::occupied(&state.world, next) {
+            return Some(Landing {
+                at,
+                ends: Ends::Stopped,
+            });
         }
         at = next;
     }
+    Some(Landing {
+        at,
+        ends: Ends::Free,
+    })
+}
+
+/// `target` moves straight away from `pusher` (`shove_landing`). No RNG and
+/// no damage from what it meets.
+fn shove(state: &mut GameState, pusher: Entity, target: Entity, tiles: i32) {
+    let Some(start) = ranged::position(state, target) else {
+        return;
+    };
+    let Some(Landing { at, ends }) = shove_landing(state, pusher, target, tiles) else {
+        return;
+    };
+    crate::sleep::harmed(state, target);
     // Before a drop too: the player hauls out of water where the shove left them.
     crate::command::relocate(state, target, at, crate::fx::Moved::Shoved);
-    match over_the_edge {
-        Some(Tile::DeepWater) => return state.commands.push_back(Command::Sink(target)),
-        Some(_) => return state.commands.push_back(Command::Fall(target)),
-        None => {}
-    }
-    // Driven into something solid: an opening. A shove across open floor makes none.
-    if stopped {
-        crate::effect::unbalance(state, target);
+    match ends {
+        Ends::Drop(Tile::DeepWater) => return state.commands.push_back(Command::Sink(target)),
+        Ends::Drop(_) => return state.commands.push_back(Command::Fall(target)),
+        // Driven into something solid: an opening. A shove across open floor makes none.
+        Ends::Stopped => crate::effect::unbalance(state, target),
+        Ends::Free => {}
     }
     let shoved = Subject::of(&state.world, target);
     if at == start {
