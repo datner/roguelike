@@ -2,8 +2,8 @@
 title: growth-felt
 type: note
 permalink: roguelike/plans/growth-felt
-status: open
-open_slices: 2
+status: done
+open_slices: 0
 ---
 
 # Plan: growth-felt (progress you notice, ideas you can guess at)
@@ -199,7 +199,7 @@ Done when: the `styles` shot shows a thought under an idea, the tests pass,
 `scripts/shots.sh --check` passes, `scripts/check.sh --changed` is green, the slice is marked
 done and committed.
 
-### 6. Proof — open (mechanical)
+### 6. Proof — done (mechanical)
 
 - Update `docs/gdd.md` (Skills and Discovery: a `Now:` line for the rise and the thoughts),
   README (Structure: `data/thoughts.ron`), `game/CLAUDE.md` (`discovery.rs`: thoughts are

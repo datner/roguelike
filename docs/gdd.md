@@ -444,7 +444,11 @@ Three sources.
 - Requirements over skills and styles (`Brawling 20 + Berserking 20`) unlock, at a moment of
   inspiration during a use with stakes, a **proficiency** (passive, permanent), a **style** or a
   **recipe**. Proficiencies can also come from outside: a teacher, an item, a body change.
-- The **journal** shows half-formed ideas once some requirements are met.
+- The **journal** shows half-formed ideas once some requirements are met. **Now:** each idea
+  carries a thought, the character's own words in quotes, that points at what is still missing
+  without naming a skill or a number (`data/thoughts.ron`); a skill's rise is three quiet marks
+  (its name and level rising from the visitor, a bright log line, "risen" on its row in the
+  Skills tab), never a window.
 
 ### Styles
 

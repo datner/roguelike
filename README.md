@@ -85,7 +85,8 @@ This is a Cargo workspace with four crates:
   - Discovery (ADR 0018): reaching combinations of skills inspires a
     discovery from `data/discoveries.ron`, granting a proficiency (a part
     attached to you, such as Footwork). Half-formed ideas show in the
-    skills panel.
+    skills panel, each with a thought from `data/thoughts.ron`: the
+    character's own words about what is still missing.
   - Lore (ADR 0017): the first sight of each kind of creature teaches
     Beast lore, which decides what looking (`;`) reveals: health, then
     armor. The first cast of each spell teaches Arcana, which reveals what
