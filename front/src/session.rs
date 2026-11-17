@@ -1,5 +1,7 @@
 //! A game in progress as a frontend drives it: the state, which mode takes the keys (play, a list, a cursor), auto-explore and practice runs, and the status line. The rules of the keyboard flows live here once, so every frontend behaves the same; frontends only map keys and draw.
 
+use std::collections::BTreeSet;
+
 use game::{
     Dir, FireStep, Fx, GameState, InputEvent, PlayerAction, Shot, cycle_explore_items,
     explore_step, fire_step, phases, practice_step, rest_step, spells, step_warning, take_fx,
@@ -79,6 +81,9 @@ pub struct Session {
     warned: Option<Dir>,
     /// The batch `Auto::Craft` makes.
     batch: Option<Batch>,
+    /// Skills (as the log names them) that rose since the Skills tab was last
+    /// shown; handed to the overlay when it shows that tab. Not saved.
+    grown: BTreeSet<String>,
 }
 
 impl Session {
@@ -92,6 +97,7 @@ impl Session {
             keypresses: 0,
             warned: None,
             batch: None,
+            grown: BTreeSet::new(),
         }
     }
 
@@ -186,7 +192,13 @@ impl Session {
     /// The effects since the last call (flights, damage, deaths), for the
     /// frontend to animate. The world has already moved on.
     pub fn take_fx(&mut self) -> Vec<Fx> {
-        take_fx(&mut self.state)
+        let fx = take_fx(&mut self.state);
+        for effect in &fx {
+            if let Fx::Grew { skill, .. } = effect {
+                self.grown.insert(skill.clone());
+            }
+        }
+        fx
     }
 
     /// Any input during a run only stops it.
@@ -220,6 +232,9 @@ impl Session {
             }
             Input::Any => Outcome::Continue,
         };
+        if let Mode::Overlay(overlay) = &mut self.mode {
+            overlay.take_grown(&mut self.grown);
+        }
         if self.state.now != before || self.auto.is_some() {
             self.keypresses += 1;
         }
@@ -918,6 +933,90 @@ mod tests {
         session.handle(Input::List(OverlayInput::Close));
         session.handle(Input::TravelTo((1, 1)));
         assert_eq!(session.auto(), Some(Auto::Travel((1, 1))));
+    }
+
+    /// Practises until some skill rises; the skills that did, as the log names them.
+    fn practise_to_a_rise(session: &mut Session) -> Vec<String> {
+        session.handle(Input::Game(InputEvent::Practice));
+        for _ in 0..400 {
+            let more = session.auto_step();
+            let risen: Vec<String> = session
+                .take_fx()
+                .into_iter()
+                .filter_map(|fx| match fx {
+                    Fx::Grew { skill, .. } => Some(skill),
+                    _ => None,
+                })
+                .collect();
+            if !risen.is_empty() {
+                session.stop_auto();
+                return risen;
+            }
+            assert!(more, "practice ran dry before a rise");
+        }
+        panic!("no rise in 400 turns");
+    }
+
+    /// The skills tab's rows, flat, for the open overlay.
+    fn skill_rows(session: &Session) -> Vec<String> {
+        let Mode::Overlay(overlay) = session.mode() else {
+            panic!("no overlay");
+        };
+        let views = crate::overlay::Views::of(session.state());
+        overlay
+            .view(&views.contents())
+            .lines
+            .iter()
+            .map(|line| crate::text::flat(&line.row))
+            .collect()
+    }
+
+    #[test]
+    fn a_rises_line_is_bright_and_a_blows_is_plain() {
+        let mut session = session();
+        practise_to_a_rise(&mut session);
+        let rows = crate::text::log(session.state(), 6, false);
+        let growth: Vec<_> = rows
+            .iter()
+            .filter(|row| matches!(row[..], [crate::text::Seg::Bright(ref l)] if l.contains("skill rises")))
+            .collect();
+        assert!(!growth.is_empty(), "the rise is bright");
+        session.state.log.push("You hit the goblin.");
+        let rows = crate::text::log(session.state(), 1, false);
+        assert!(matches!(rows[0][..], [crate::text::Seg::Plain(_)]));
+    }
+
+    #[test]
+    fn the_skills_tab_marks_what_rose_once() {
+        let mut session = session();
+        let first = practise_to_a_rise(&mut session);
+        session.handle(Input::Game(InputEvent::Skills));
+        let rows = skill_rows(&session);
+        let marked: Vec<&String> = rows.iter().filter(|r| r.contains("risen")).collect();
+        assert!(!marked.is_empty(), "{rows:?} {first:?}");
+        // Only what rose: a weightless tag (the short bow) rises in the log
+        // but has no row.
+        for row in &marked {
+            assert!(
+                first.iter().any(|skill| row.to_lowercase().contains(skill)),
+                "{row} not in {first:?}"
+            );
+        }
+
+        // Shown once: closed and opened again, nothing is marked.
+        session.handle(Input::List(OverlayInput::Close));
+        session.handle(Input::Game(InputEvent::Skills));
+        assert!(skill_rows(&session).iter().all(|r| !r.contains("risen")));
+        session.handle(Input::List(OverlayInput::Close));
+
+        // A later rise of another skill marks only that one.
+        let next = practise_to_a_rise(&mut session);
+        session.handle(Input::Game(InputEvent::Skills));
+        let marked = skill_rows(&session)
+            .into_iter()
+            .filter(|r| r.contains("risen"))
+            .count();
+        assert!(marked > 0 && marked <= next.len());
     }
 
     #[test]

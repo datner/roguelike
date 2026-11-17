@@ -3,7 +3,7 @@ title: growth-felt
 type: note
 permalink: roguelike/plans/growth-felt
 status: open
-open_slices: 6
+open_slices: 4
 ---
 
 # Plan: growth-felt (progress you notice, ideas you can guess at)
@@ -122,7 +122,7 @@ The third finding (the Caves' arrival line) is the `telling` plan's slice 5b, no
 Done when: the tests pass, `scripts/check.sh --changed` is green, the slice is marked done and
 committed.
 
-### 2. The rise in the front — open (development)
+### 2. The rise in the front — done (development)
 
 - Draw `Growth` log lines as `Seg::Bright` in `front::text::log`; leave the why rows as they
   are.

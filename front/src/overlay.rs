@@ -1,5 +1,7 @@
 //! The hovering panel's state: inventory, equipment, skills and styles tabs, the focused row, and picking an item for an empty body part. Pure state; a frontend draws it from the accessors and performs the actions `handle` returns.
 
+use std::collections::BTreeSet;
+
 use game::{
     Domain, GameState, IdeaView, ItemView, PartView, PlayerAction, SkillView, StyleView,
     TechniqueView, equipment_view, ideas, inventory_view, proficiencies, skills, styles,
@@ -82,6 +84,9 @@ pub struct Overlay {
     /// Choosing a carried item for this empty body part (equipment view).
     picking: Option<Picking>,
     notice: Option<&'static str>,
+    /// Skills that rose since the Skills tab was last shown, taken from the
+    /// session when it is (`take_grown`): drawn bright and marked "risen".
+    grown: BTreeSet<String>,
 }
 
 /// Choosing a carried item for the empty body part `part` (its
@@ -99,6 +104,16 @@ impl Overlay {
             selected: 0,
             picking: None,
             notice: None,
+            grown: BTreeSet::new(),
+        }
+    }
+
+    /// While the Skills tab is up, takes the skills that rose (as the log
+    /// names them) out of `grown`, the session's: shown once, they are not
+    /// shown again.
+    pub fn take_grown(&mut self, grown: &mut BTreeSet<String>) {
+        if self.tab == Tab::Skills {
+            self.grown.append(grown);
         }
     }
 
@@ -166,7 +181,9 @@ impl Overlay {
     }
 
     fn show(&mut self, tab: Tab) {
+        let grown = std::mem::take(&mut self.grown);
         *self = Self::new(tab);
+        self.grown = grown;
     }
 
     /// The tab `steps` along `TABS` from this one, wrapping.
@@ -413,7 +430,7 @@ impl Overlay {
                 "Enter unequip / choose  Tab skills  Esc close",
             ),
             (Tab::Skills, _, _) => {
-                let (lines, focus) = skill_lines(contents, self.selected);
+                let (lines, focus) = skill_lines(contents, self.selected, &self.grown);
                 (
                     Title::Tabs(Tab::Skills),
                     lines,
@@ -540,7 +557,11 @@ fn item_lines(items: &[ItemView], selected: usize) -> Vec<PanelLine> {
 
 /// The skills under a heading per domain: name, level, and XP toward the
 /// next level, with the selected skill's line to keep in view.
-fn skill_lines(contents: &Contents, selected: usize) -> (Vec<PanelLine>, Option<usize>) {
+fn skill_lines(
+    contents: &Contents,
+    selected: usize,
+    grown: &BTreeSet<String>,
+) -> (Vec<PanelLine>, Option<usize>) {
     let skills = contents.skills;
     if skills.is_empty() {
         return (
@@ -568,10 +589,12 @@ fn skill_lines(contents: &Contents, selected: usize) -> (Vec<PanelLine>, Option<
             Some(next) => format!("  {}/{next} xp", skill.xp),
             None => "  mastered".to_string(),
         };
-        let row = vec![
-            Seg::Plain(format!("  {:<width$}  {:>2}", skill.name, skill.level)),
-            quiet(progress),
-        ];
+        let text = format!("  {:<width$}  {:>2}", skill.name, skill.level);
+        let row = if grown.contains(&skill.name.to_lowercase()) {
+            vec![Seg::Bright(text), quiet(progress), quiet("  risen")]
+        } else {
+            vec![Seg::Plain(text), quiet(progress)]
+        };
         if i == selected {
             focus = Some(lines.len());
         }

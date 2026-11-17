@@ -1,8 +1,8 @@
 //! Text the player reads in panels, as rows of segments a frontend styles: the character sheet, the equipment list, an item's name. Built once here so every frontend says the same thing.
 
 use game::{
-    ExploreItems, GameState, Intent, IntentKind, ItemView, PhaseView, PlaceView, Rgb, Stat,
-    capitalize, character_sheet, equipment_view, inspect, intents, place_view, styles,
+    ExploreItems, GameState, Intent, IntentKind, ItemView, LineKind, PhaseView, PlaceView, Rgb,
+    Stat, capitalize, character_sheet, equipment_view, inspect, intents, place_view, styles,
 };
 
 /// A run of text and how to show it.
@@ -155,11 +155,14 @@ const STATUS_GAP: &str = "    ";
 /// make room for it.
 pub fn log(state: &GameState, rows: usize, why: bool) -> Vec<Row> {
     let mut out: Vec<Row> = Vec::new();
-    for (line, because) in state.log.recent_with_why(rows) {
+    for (line, because, kind) in state.log.recent_with_kind(rows) {
         if why && let Some(because) = because {
             out.push(vec![Seg::Quiet(format!("  {because}"))]);
         }
-        out.push(vec![Seg::Plain(line.clone())]);
+        out.push(vec![match kind {
+            LineKind::Growth => Seg::Bright(line.clone()),
+            LineKind::Event => Seg::Plain(line.clone()),
+        }]);
         if out.len() >= rows {
             break;
         }
