@@ -214,7 +214,7 @@ impl App {
             self.effects.player = game::fx::player(session.state());
             let turn = self.effects.add(session.take_fx(), now, pace);
             self.sound
-                .hear_turn(&turn, session.state(), self.effects.still, now);
+                .hear_turn(&turn, session.state(), self.effects.still, running, now);
             title::checkpoint(game);
         }
         self.sound.update(now);
@@ -397,7 +397,7 @@ impl App {
         self.effects.player = game::fx::player(game.session.state());
         let turn = self.effects.add(game.session.take_fx(), now, None);
         self.sound
-            .hear_turn(&turn, game.session.state(), self.effects.still, now);
+            .hear_turn(&turn, game.session.state(), self.effects.still, false, now);
         self.lit_in_view = lit_in_view;
         if quit {
             self.leave_game();

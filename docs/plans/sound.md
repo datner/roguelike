@@ -72,9 +72,9 @@ is ever in one ear only), and its pitch is moved a few percent by a hash of its 
 turn, so two steps never sound the same and no RNG is drawn. Two of the same cue within 40 ms
 are one, a little louder. At most eight soundings sound at once; a ninth louder
 than the quietest fades that one out over 30 ms (the cap is the one thing that cuts a sound),
-and a ninth no louder is not played. Footfalls keep a gait: the visitor's, and the others',
+and a ninth no louder is not played. An auto turn's footfalls keep a gait: the visitor's, and the others',
 start at most once in 170 ms each, so an auto run (a step every 25 ms) is heard as quick
-steps and not a buzz.
+steps and not a buzz; a keyed turn's are all played.
 Why: the research's warning that instant event sound turns to noise.
 
 **What is out of sight is heard, and said.** When a blow lands or a creature dies where the

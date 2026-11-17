@@ -60,6 +60,8 @@ struct Queued {
     /// `None`: due at the next `update` (`Player::finish`).
     at: Option<Instant>,
     sounding: Sounding,
+    /// Its footfall keeps the gait: true for an auto turn's, false for a keyed turn's.
+    gait: bool,
 }
 
 /// A sounding the device was asked to start, until its cue has run out.
@@ -152,17 +154,27 @@ impl Player {
 
     /// Queues what a turn sounds like (`soundings`) from `now`. `turn` is
     /// what `Effects::add` returned for `state`'s turn.
-    pub fn hear_turn(&mut self, turn: &[Timed], state: &GameState, still: bool, now: Instant) {
+    /// `gait` is true for an auto turn (a run's steps keep the gait) and false
+    /// for a keyed one, whose every footfall is played.
+    pub fn hear_turn(
+        &mut self,
+        turn: &[Timed],
+        state: &GameState,
+        still: bool,
+        gait: bool,
+        now: Instant,
+    ) {
         if self.device.is_none() || self.muted || turn.is_empty() {
             return;
         }
         if let Some(ear) = Ear::of(state) {
-            self.hear(soundings(turn, &ear, &state.map, still), now);
+            self.hear(soundings(turn, &ear, &state.map, still), gait, now);
         }
     }
 
-    /// Queues `soundings`, each due its `start` after `now`.
-    pub fn hear(&mut self, soundings: Vec<Sounding>, now: Instant) {
+    /// Queues `soundings`, each due its `start` after `now`; their footfalls
+    /// keep the gait only when `gait`.
+    pub fn hear(&mut self, soundings: Vec<Sounding>, gait: bool, now: Instant) {
         if self.device.is_none() || self.muted {
             return;
         }
@@ -170,6 +182,7 @@ impl Player {
             .extend(soundings.into_iter().map(|sounding| Queued {
                 at: Some(now + sounding.start),
                 sounding,
+                gait,
             }));
     }
 
@@ -236,10 +249,10 @@ impl Player {
         self.queue = waiting;
         // Stable, so what is due at once keeps the turn's order.
         due.sort_by_key(|queued| queued.at.unwrap_or(now));
-        for Queued { sounding, .. } in due {
+        for Queued { sounding, gait, .. } in due {
             if let Some(walker) = walker(sounding.cue) {
                 let last = &mut self.footfall[walker];
-                if last.is_some_and(|last| now.saturating_duration_since(last) < GAIT) {
+                if gait && last.is_some_and(|last| now.saturating_duration_since(last) < GAIT) {
                     continue;
                 }
                 *last = Some(now);
@@ -383,6 +396,7 @@ pub(crate) mod tests {
                 sounding(Cue::BlowSolid, 200, 1.0),
                 sounding(Cue::Death, 200, 0.5),
             ],
+            true,
             now,
         );
         player.update(now);
@@ -412,10 +426,11 @@ pub(crate) mod tests {
             };
             player.hear(
                 vec![sounding(wet, 0, 1.0), sounding(Cue::Shift, 0, 0.5)],
+                true,
                 at,
             );
             if step == 20 {
-                player.hear(vec![sounding(Cue::BlowLight, 0, 1.0)], at);
+                player.hear(vec![sounding(Cue::BlowLight, 0, 1.0)], true, at);
             }
             player.update(at);
         }
@@ -435,19 +450,36 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_keyed_walk_is_heard_step_for_step() {
+        let device = Recording::default();
+        // Short cues, so the cap of eight sounding at once is not what limits it.
+        let mut player = Player::new(
+            Box::new(device.clone()),
+            vec![Duration::from_millis(10); Cue::ALL.len()],
+        );
+        let now = Instant::now();
+        for step in 0..40 {
+            let at = now + Duration::from_millis(25 * step);
+            player.hear(vec![sounding(Cue::Step, 0, 1.0)], false, at);
+            player.update(at);
+        }
+        assert_eq!(cues(&device.played()).len(), 40, "every keyed step plays");
+    }
+
+    #[test]
     fn muted_none_reach_the_device_and_unmuting_replays_nothing() {
         let device = Recording::default();
         let mut player = player(&device);
         let now = Instant::now();
-        player.hear(vec![sounding(Cue::Step, 100, 1.0)], now);
+        player.hear(vec![sounding(Cue::Step, 100, 1.0)], true, now);
         player.set_muted(true);
-        player.hear(vec![sounding(Cue::Step, 0, 1.0)], now);
+        player.hear(vec![sounding(Cue::Step, 0, 1.0)], true, now);
         player.update(now + Duration::from_secs(1));
         assert!(device.played().is_empty());
         player.set_muted(false);
         player.update(now + Duration::from_secs(2));
         assert!(device.played().is_empty());
-        player.hear(vec![sounding(Cue::Step, 0, 1.0)], now);
+        player.hear(vec![sounding(Cue::Step, 0, 1.0)], true, now);
         player.update(now + Duration::from_secs(2));
         assert_eq!(device.played().len(), 1);
     }
@@ -459,6 +491,7 @@ pub(crate) mod tests {
         let now = Instant::now();
         player.hear(
             vec![sounding(Cue::Step, 300, 1.0), sounding(Cue::Miss, 600, 1.0)],
+            true,
             now,
         );
         player.finish();
@@ -475,22 +508,26 @@ pub(crate) mod tests {
         // still sounding (a second long) when the ninth comes.
         for n in 0..8u64 {
             let at = now + Duration::from_millis(100 * n);
-            player.hear(vec![sounding(Cue::Turned, 0, 0.5 + n as f32 / 100.0)], at);
+            player.hear(
+                vec![sounding(Cue::Turned, 0, 0.5 + n as f32 / 100.0)],
+                true,
+                at,
+            );
             player.update(at);
         }
         let later = now + Duration::from_millis(800);
         // A quieter ninth is dropped.
-        player.hear(vec![sounding(Cue::Turned, 0, 0.1)], later);
+        player.hear(vec![sounding(Cue::Turned, 0, 0.1)], true, later);
         player.update(later);
         assert_eq!(device.played().len(), 8);
         // A louder one stops the quietest (the first, id 1) and plays.
-        player.hear(vec![sounding(Cue::Turned, 0, 0.9)], later);
+        player.hear(vec![sounding(Cue::Turned, 0, 0.9)], true, later);
         player.update(later);
         assert_eq!(device.played().len(), 9);
         assert!(device.0.borrow().contains(&Note::Stop(1)));
         // Once the first has run out there is room again.
         let after = now + Duration::from_millis(1_150);
-        player.hear(vec![sounding(Cue::Turned, 0, 0.1)], after);
+        player.hear(vec![sounding(Cue::Turned, 0, 0.1)], true, after);
         player.update(after);
         assert_eq!(device.played().len(), 10);
     }
@@ -499,7 +536,7 @@ pub(crate) mod tests {
     fn a_player_with_no_device_queues_nothing() {
         let mut player = Player::silent();
         let now = Instant::now();
-        player.hear(vec![sounding(Cue::Step, 0, 1.0)], now);
+        player.hear(vec![sounding(Cue::Step, 0, 1.0)], true, now);
         player.update(now);
         assert!(!player.is_open());
         assert!(player.queue.is_empty());

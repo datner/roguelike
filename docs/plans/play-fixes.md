@@ -3,7 +3,7 @@ permalink: roguelike/plans/play-fixes
 title: play-fixes
 type: note
 status: open
-open_slices: 5
+open_slices: 4
 ---
 
 # Plan: play-fixes — the rough edges the owner hit in play before the 0.0 gate
@@ -205,7 +205,7 @@ Done when: no data file names the group "bow dance", the bench report is committ
 Done when: the tests pass, README lists `f f`, `scripts/check.sh --changed` is green, the slice
 is marked done and committed.
 
-### 4. Every manual step is heard — open (development)
+### 4. Every manual step is heard — done (development)
 
 - Give `Player::hear_turn` (and `hear`) a `gait: bool`; apply the footfall gait only when it is
   true. In `app.rs`, pass `session.auto().is_some()` for the auto turn's call and `false` for a
