@@ -171,3 +171,20 @@ plan's sample; the rest are **[Claude]**.
 | the shove (Brawling) | more of the style | "Sometimes I don't want to hit them. I want them further away." |
 | the push kick (Bow dancing) | more of the style | "My hands are full when they get close. My feet aren't." |
 | the parting shot (Bow dancing) | more of the style | "I step back to shoot anyway. The two could be one movement." |
+
+## Salvage: taking apart
+
+Taking a carried thing apart (`docs/plans/salvage.md`). Lines marked in the log are said when the
+player acts; the refusals cost no time.
+
+| Where | Before | After |
+| --- | --- | --- |
+| Log, what it returned | (new) | You keep a sapling. / You keep a sapling and a flint. |
+| Log, refused: not carried | (new) | You do not carry that. |
+| Log, refused: nothing to take apart | (new) | You cannot take that apart. |
+| Log, refused: nothing to keep, recipe known | (new) | It is scrap already. Apart, it would be smaller scrap. |
+| Item facts | (new) | take apart: sapling, how to make shortbow |
+| Inventory hint, a thing that can be taken apart | (new) | Enter equip  x take apart  d drop  Tab equipment  Esc close |
+| Inventory hint, a lesson that can be taken apart | (new) | r study  x take apart  d drop  Tab equipment  Esc close |
+| Context menu label | (new) | Take apart |
+| README, Controls | (new) | `x` takes a thing apart, if it can be: the materials it is made of, and the first time, how to make it. |

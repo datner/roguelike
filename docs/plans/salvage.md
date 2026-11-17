@@ -2,8 +2,8 @@
 permalink: roguelike/plans/salvage
 title: salvage
 type: note
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 
 # Plan: salvage — taking a thing apart, from the inventory, every time
@@ -123,7 +123,7 @@ Done when: the tests above pass, `scripts/check.sh --changed` is green, then `sc
 Done when: the session tests pass, `scripts/check.sh --changed` is green, `scripts/shots.sh --check`
 passes, the slice is marked done here and committed.
 
-### 3. The docs — open (mechanical)
+### 3. The docs — done (mechanical)
 
 - In `docs/plans/crafting.md` Decisions, replace the "Taking apart is a lesson" bullet with: "**Taking
   apart** is its own action (`docs/plans/salvage.md`): `Command::Salvage` on a carried item with a

@@ -497,7 +497,7 @@ Three sources.
   costs what they would otherwise spend on themselves and needs real expertise.
 - **Things carry their maker.** A masterwork survives the gap better; a renowned maker's work
   becomes a relic. Crafts carry tags for judgement: poisons and bone-craft make a reputation.
-- **Now:** materials, property recipes, the workbench, Scavenging, Fletching, Smithing. Not yet:
+- **Now:** materials, property recipes, the workbench, taking things apart, Scavenging, Fletching, Smithing. Not yet:
   the maker's mark, cooking, scribing, alchemy, tinkering, specialist places, a stash of materials.
 
 ## Camp

@@ -71,10 +71,9 @@ found or started with. After this plan:
 - **The maker's mark** (after the game knows the character's name): a crafted thing carries
   `MadeBy(name)`. Legacy keeps it
   with `Made` (a predecessor's blade in the ruins says whose it was); relics are the judgement plan's.
-- **Taking apart** is a lesson (`training.rs`): once per kind of thing, a `Disassemble` action on a
-  carried item with a `Salvage { recipe, returns }` part (its own: `Teaches` names techniques) returns
-  some of its materials and teaches its recipe. It
-  trains the recipe's skills as a lesson, never as a use.
+- **Taking apart** is its own action (`docs/plans/salvage.md`): `Command::Salvage` on a carried item with a
+  `Salvage { recipe, returns }` part uses it up, returns its materials every time and teaches its
+  recipe the first time.
 - **The workbench is camp data**: a tile in `data/camp.ron` (a new `Tile::Workbench`, open, drawn like
   furniture). "At the workbench" means standing next to it. The specialist places (forge, alchemist's
   table) are settlers' and later.
@@ -180,7 +179,6 @@ Each slice ends with `scripts/check.sh` green and a commit, and is marked done h
 - phases: a dungeon's `items` scatter limits a material to its phase (`Scatter.phases`), so each phase's material exists only in its dives
 - dives: materials come only from floors (`Yields` on death, the dungeon's scatter) and are banked by bringing them to camp's stash
 - skills: the craft level from the recipe's skills sets `Quality` in `craft::craft`; Scavenging raises yield chances in `craft::leave_yields`
-- training: taking apart is a lesson in `training::study` (a `Salvage` part), teaching a recipe once per kind
 - discovery: `Grant::Recipe` teaches a recipe at a moment of inspiration
 
 **Read by**
