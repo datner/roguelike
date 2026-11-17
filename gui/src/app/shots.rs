@@ -315,21 +315,24 @@ fn scene(name: &str) -> Harness<'static, App> {
         press_key(&mut harness, egui::Key::Enter);
         return harness;
     }
-    // Spells are the hedge mage's; everything else starts as the default.
+    // Spells are the hedge mage's, the half-formed idea (Unarmed met, Archery
+    // not) the pit fighter's; everything else starts as the default.
     let mut harness = match name {
         "spells" => window_as("shot-spells", "HedgeMage"),
+        "styles" => window_as("shot-styles", "PitFighter"),
         _ => window(&format!("shot-{name}")),
     };
     harness.state_mut().started = start;
     match name {
         "inventory" => type_text(&mut harness, "i"),
-        // A technique focused on the Styles tab, read in the details.
+        // The last idea focused on the Styles tab: its thought under its row
+        // and in the details.
         "styles" => {
             type_text(&mut harness, "i");
             for _ in 0..3 {
                 press_key(&mut harness, egui::Key::Tab);
             }
-            type_text(&mut harness, "j");
+            type_text(&mut harness, &"j".repeat(20));
         }
         // The bow in the right hand, its details under the list.
         "equipment" => {

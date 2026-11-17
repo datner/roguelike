@@ -41,6 +41,10 @@ const VISIBLE_SAVES: usize = 10;
 /// Where an origin's description wraps, inside the menu's box.
 const DETAIL_WIDTH: usize = 44;
 
+/// Columns of text in the panel window (`gui` `modes.rs`: 56 wide, less its
+/// frame): where an idea's thought wraps.
+pub(crate) const IDEA_WIDTH: usize = 52;
+
 enum Screen {
     Main {
         selected: usize,
@@ -431,7 +435,7 @@ impl Menu {
 
 /// `text` in lines of at most `width` characters, broken between words; a
 /// line after the first starts with `indent`.
-fn wrap(text: &str, width: usize, indent: &str) -> Vec<String> {
+pub(crate) fn wrap(text: &str, width: usize, indent: &str) -> Vec<String> {
     let mut lines: Vec<String> = Vec::new();
     let mut line = String::new();
     for word in text.split_whitespace() {

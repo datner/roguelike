@@ -182,7 +182,7 @@ done and committed.
 Done when: the tests pass, `scripts/check.sh --changed` and `scripts/check.sh nudge` are green,
 the slice is marked done and committed.
 
-### 5. Thoughts in the Styles tab — open (development)
+### 5. Thoughts in the Styles tab — done (development)
 
 - Under each idea's row in the Styles tab, push the thought as quiet, non-focusable lines,
   wrapped to the tab's width and indented four columns. If `front` has no width for the

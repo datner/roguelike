@@ -686,13 +686,28 @@ fn way_lines(contents: &Contents, selected: usize) -> Ways {
                 Some((phase, false)) => format!("{text}; only in {phase}"),
                 None => text,
             };
+            // The character's own words, so in quotes; set apart by quiet.
+            let thought: Vec<String> = idea
+                .thought
+                .iter()
+                .flat_map(|t| {
+                    crate::menu::wrap(&format!("\"{t}\""), crate::menu::IDEA_WIDTH - 4, "")
+                })
+                .collect();
             let row = vec![Seg::Plain("  ? ".to_string()), quiet(text.clone())];
             ways.add(row, || {
-                vec![
+                let mut rows = vec![
                     vec![Seg::Plain("An idea, half-formed".to_string())],
                     vec![quiet(text)],
-                ]
+                ];
+                rows.extend(thought.iter().map(|line| vec![quiet(line.clone())]));
+                rows
             });
+            // Not rows to move between: lines of the idea's own.
+            for line in &thought {
+                ways.lines
+                    .push(PanelLine::plain(vec![quiet(format!("    {line}"))]));
+            }
         }
     }
     ways
@@ -896,6 +911,52 @@ mod tests {
         assert_eq!(
             styled,
             ["4 turn recharge", "Bow dancing: +1 to hit, -33% recharge"]
+        );
+    }
+
+    #[test]
+    fn an_ideas_thought_is_quoted_under_its_row_and_in_its_details() {
+        let idea =
+            |name: &str, thought: Option<&str>, missing: Vec<(String, u32)>| game::IdeaView {
+                name: name.into(),
+                met: vec![("Poise".into(), 2)],
+                unmet: 1,
+                missing,
+                phase: None,
+                thought: thought.map(String::from),
+            };
+        let words = "My feet are steady enough. I'm just still standing where the blows land.";
+        let mut views = Views::of(&state());
+        views.ideas = vec![
+            idea("Footwork", Some(words), Vec::new()),
+            idea("Brawling", None, vec![("Dodge".into(), 3)]),
+        ];
+        let contents = views.contents();
+        let ways = way_lines(&contents, way_count(&contents) - 2);
+        let flat: Vec<String> = ways.lines.iter().map(|l| text::flat(&l.row)).collect();
+        let row = flat
+            .iter()
+            .position(|l| l.contains("Poise 2 + 1 more"))
+            .unwrap();
+        assert!(flat[row + 1].starts_with("    \"My feet"), "{flat:?}");
+        assert!(flat[row + 2].trim_end().ends_with("land.\""), "{flat:?}");
+        assert!(
+            flat[row + 3].contains("Brawling: needs"),
+            "a read-of idea has none"
+        );
+        let details: Vec<String> = ways.details.iter().map(|r| text::flat(r)).collect();
+        assert!(
+            details.iter().any(|l| l.starts_with("\"My feet")),
+            "{details:?}"
+        );
+        // The thought's lines are not rows to move between.
+        assert_eq!(
+            way_count(&contents),
+            contents.styles.len() + contents.proficiencies.len() + contents.techniques.len() + 2
+        );
+        assert_eq!(
+            ways.lines.iter().filter(|l| l.index.is_some()).count(),
+            way_count(&contents)
         );
     }
 
