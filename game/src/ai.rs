@@ -387,7 +387,8 @@ pub(crate) fn sighted(state: &GameState) -> Vec<(Entity, Sighted)> {
     let mut seen: Vec<(i32, SpawnSeq, Entity, Position)> = world
         .query::<(Entity, &Position, &SpawnSeq)>()
         .with::<(&Hostile, &Health)>()
-        .without::<(&Dead, &Summoned)>()
+        .without::<&Dead>()
+        .without::<&Summoned>()
         .iter()
         .filter(|&(_, pos, _)| {
             state.visible.get(pos.x, pos.y) == Some(&true)
@@ -743,7 +744,9 @@ pub(crate) fn rally(state: &mut GameState, actor: Entity) {
     let mut allies: Vec<(SpawnSeq, Entity)> = world
         .query::<(Entity, &Position, &SpawnSeq)>()
         .with::<&Health>()
-        .without::<(&Dead, &Dozing, &Fleeing, &Quarry)>()
+        .without::<&Dead>()
+        .without::<&Fleeing>()
+        .without::<&Quarry>()
         .iter()
         .filter(|&(other, pos, _)| {
             other != actor
@@ -2079,6 +2082,39 @@ mod tests {
         assert_eq!(
             state.world.get::<&Quarry>(sleeper).map(|q| q.at),
             Ok((2, 10))
+        );
+    }
+
+    #[test]
+    fn a_dead_a_fleeing_and_a_hunting_ally_are_not_handed_the_quarry() {
+        let mut state = data_state();
+        let goblin = far_shaken_goblin(&mut state);
+        *state.world.get::<&mut Position>(goblin).unwrap() = Position { x: 12, y: 10 };
+        let dead = at_data(&mut state, "Goblin", (13, 10));
+        state.world.insert_one(dead, Dead).unwrap();
+        let fleer = at_data(&mut state, "Goblin", (14, 10));
+        let flight = Fleeing {
+            chased: state.now,
+            toward: None,
+        };
+        state.world.insert_one(fleer, flight).unwrap();
+        let hunter = at_data(&mut state, "Goblin", (15, 10));
+        state
+            .world
+            .insert_one(hunter, Quarry { at: (30, 10) })
+            .unwrap();
+        let flight = Fleeing {
+            chased: state.now,
+            toward: None,
+        };
+        state.world.insert_one(goblin, flight).unwrap();
+        state.run(Command::Rally(goblin));
+        assert!(!state.world.satisfies::<&Quarry>(dead));
+        assert!(!state.world.satisfies::<&Quarry>(fleer));
+        assert_eq!(
+            state.world.get::<&Quarry>(hunter).map(|q| q.at),
+            Ok((30, 10)),
+            "its own quarry stands"
         );
     }
 
