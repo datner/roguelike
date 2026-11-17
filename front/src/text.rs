@@ -482,6 +482,7 @@ pub fn words(intent: &Intent) -> String {
             None => format!("{}: {target}", capitalize(name)),
         },
         IntentKind::Spell => format!("casts {name} at {target}"),
+        IntentKind::Drawing => format!("draws on {target}"),
         IntentKind::WindingUp => format!("winding up its {name}"),
         IntentKind::Waiting => "waiting".into(),
     }
@@ -512,6 +513,7 @@ pub fn in_sight(state: &GameState, room: usize) -> Vec<Row> {
                 IntentKind::Strikes
                     | IntentKind::Technique
                     | IntentKind::Spell
+                    | IntentKind::Drawing
                     | IntentKind::WindingUp
             );
             vec![
@@ -676,6 +678,10 @@ mod tests {
             (
                 intent(IntentKind::Spell, you(), Some("blood bolt"), None),
                 "casts blood bolt at you",
+            ),
+            (
+                intent(IntentKind::Drawing, you(), None, None),
+                "draws on you",
             ),
             (
                 intent(IntentKind::WindingUp, None, Some("heavy swing"), None),

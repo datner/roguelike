@@ -70,6 +70,13 @@ enum Plan {
         at: (i32, i32),
         foe: Entity,
     },
+    /// Drawing the launcher before the `technique` that looses: a forecast, the
+    /// shot is re-aimed at its next turn (docs/plans/ranged.md).
+    Draw {
+        technique: Entity,
+        at: (i32, i32),
+        foe: Entity,
+    },
     /// No enemy perceived, none remembered, no route.
     Unaware,
     Wait,
@@ -88,6 +95,7 @@ pub(crate) fn decide(state: &GameState, actor: Entity) -> Command {
             technique,
             at,
         },
+        Plan::Draw { .. } => Command::Draw(actor),
         Plan::Inert | Plan::Asleep | Plan::Winding(_) | Plan::Unaware | Plan::Wait => {
             Command::Wait(actor)
         }
@@ -182,6 +190,13 @@ fn branches(state: &GameState, actor: Entity) -> Plan {
         if world.satisfies::<&TechniqueAi>(actor)
             && let Some(technique) = technique_at(state, actor, foe, enemy)
         {
+            // An archer draws before it looses, unless its draw already holds.
+            if world.satisfies::<&crate::entity::Draws>(actor)
+                && !crate::ranged::drawn(state, actor)
+                && technique::ready(state, actor, technique).is_ok_and(|ready| ready.loose)
+            {
+                return Plan::Draw { technique, at, foe };
+            }
             return Plan::Perform { technique, at, foe };
         }
         if chebyshev(me, enemy) == 1 {
@@ -247,6 +262,9 @@ pub enum IntentKind {
     Technique,
     /// Casting a spell; `Intent::name` is its name.
     Spell,
+    /// Drawing its launcher before it looses: the shot would fly `tiles` now,
+    /// and is aimed again when it looses.
+    Drawing,
     /// Holding still for a telegraphed technique (`name`).
     WindingUp,
     Waiting,
@@ -327,16 +345,31 @@ pub(crate) fn intent(state: &GameState, actor: Entity) -> Option<Intent> {
             target: Some(Subject::of(world, foe)),
             name: Some(technique::name(world, technique)),
             verb: technique_verb(world, actor, technique),
-            tiles: technique::ready(state, actor, technique)
-                .ok()
-                .and_then(|ready| {
-                    let footprint = technique::footprint(state, actor, &ready, at).ok()?;
-                    Some(technique::marked(state, actor, &ready, &footprint, at))
-                })
-                .unwrap_or_default(),
+            tiles: technique_tiles(state, actor, technique, at),
             ..plain(IntentKind::Technique)
         },
+        Plan::Draw { technique, at, foe } => Intent {
+            target: Some(Subject::of(world, foe)),
+            tiles: technique_tiles(state, actor, technique, at),
+            ..plain(IntentKind::Drawing)
+        },
     })
+}
+
+/// The ground `technique` performed at `at` would mark: a shot's line.
+fn technique_tiles(
+    state: &GameState,
+    actor: Entity,
+    technique: Entity,
+    at: (i32, i32),
+) -> Vec<(i32, i32)> {
+    technique::ready(state, actor, technique)
+        .ok()
+        .and_then(|ready| {
+            let footprint = technique::footprint(state, actor, &ready, at).ok()?;
+            Some(technique::marked(state, actor, &ready, &footprint, at))
+        })
+        .unwrap_or_default()
 }
 
 /// How the log words `technique` performed by `actor`: its `Verb` conjugated.
@@ -1357,9 +1390,10 @@ mod tests {
         };
         assert_eq!(dir.delta().0, 1, "away from the player at (1, 1)");
         let (state, archer) = archer_at(Position { x: 6, y: 1 });
-        assert!(
-            matches!(decide(&state, archer), Command::Perform { .. }),
-            "it shoots"
+        assert_eq!(
+            decide(&state, archer),
+            Command::Draw(archer),
+            "it draws first"
         );
     }
 
@@ -1367,17 +1401,15 @@ mod tests {
     fn a_kiting_archer_draws_its_arrows_on_the_move() {
         let (mut state, archer) = archer_at(Position { x: 6, y: 1 });
         let snap = |state: &GameState| {
-            let Command::Perform { technique, .. } = decide(state, archer) else {
-                panic!("it shoots");
-            };
-            technique::inspect(state, archer, technique)
+            crate::ranged::ready_fire(state, archer)
                 .unwrap()
-                .0
                 .strike
                 .snap
         };
         assert!(!snap(&state), "the first shot: it came in ready");
+        state.run(Command::Draw(archer));
         let shot = decide(&state, archer);
+        assert!(matches!(shot, Command::Perform { .. }), "then it looses");
         state.run(shot);
         assert!(!snap(&state), "it stood to shoot again");
         state.now = state.now.after(100);
@@ -1385,6 +1417,42 @@ mod tests {
         assert!(snap(&state), "a step after a shot: drawn on the move");
         state.now = state.now.after(crate::ranged::SETTLE + 1);
         assert!(!snap(&state), "settled again");
+    }
+
+    #[test]
+    fn an_archer_draws_then_looses_aimed_and_a_step_costs_it_the_draw() {
+        let (mut state, archer) = archer_at(Position { x: 6, y: 1 });
+        let aimed = |state: &GameState| {
+            crate::ranged::ready_fire(state, archer)
+                .unwrap()
+                .strike
+                .aimed
+        };
+        assert_eq!(decide(&state, archer), Command::Draw(archer));
+        state.run(Command::Draw(archer));
+        state.now = state.now.after(1);
+        assert!(aimed(&state), "the draw holds");
+        let shot = decide(&state, archer);
+        assert!(matches!(shot, Command::Perform { .. }), "it looses");
+        state.run(shot);
+        state.now = state.now.after(1);
+        assert!(!aimed(&state), "the loose spent it");
+        assert_eq!(
+            decide(&state, archer),
+            Command::Draw(archer),
+            "so it draws again"
+        );
+
+        state.run(Command::Draw(archer));
+        state.now = state.now.after(1);
+        state.run(Command::TryMove(archer, Dir::E));
+        state.now = state.now.after(1);
+        assert!(!aimed(&state), "a step loses it");
+        assert_eq!(
+            decide(&state, archer),
+            Command::Draw(archer),
+            "it must draw again"
+        );
     }
 
     #[test]
@@ -1690,9 +1758,18 @@ mod tests {
 
     #[test]
     fn an_archers_forecast_marks_its_line_of_fire() {
-        let (state, archer) = archer_at(Position { x: 6, y: 1 });
+        let (mut state, archer) = archer_at(Position { x: 6, y: 1 });
+        let draw = intent(&state, archer).unwrap();
+        assert_eq!(draw.kind, IntentKind::Drawing, "undrawn: it draws on you");
+        assert_eq!(draw.target, Some(Subject::you()));
+        state.run(Command::Draw(archer));
+        state.now = state.now.after(1);
         let shot = intent(&state, archer).unwrap();
         assert_eq!(shot.kind, IntentKind::Technique);
+        assert_eq!(
+            shot.tiles, draw.tiles,
+            "the draw marks the line the shot flies"
+        );
         assert_eq!(shot.target, Some(Subject::you()));
         assert_eq!(shot.tiles.last(), Some(&(1, 1)), "ends on you");
         assert!(

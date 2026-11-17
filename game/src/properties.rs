@@ -432,9 +432,10 @@ proptest! {
             (K::Spell, Command::Cast { spell, .. }) => {
                 prop_assert_eq!(said.name, Some(crate::spell::name(world, spell)));
             }
+            (K::Drawing, Command::Draw(_)) => {}
             (kind, command) => prop_assert!(false, "said {kind:?}, did {command:?}"),
         }
-        if matches!(said.kind, K::Strikes | K::Technique | K::Spell) {
+        if matches!(said.kind, K::Strikes | K::Technique | K::Spell | K::Drawing) {
             prop_assert_eq!(said.target, Some(crate::grammar::Subject::you()));
         }
         // A creature in flight never ends a step nearer what it runs from.

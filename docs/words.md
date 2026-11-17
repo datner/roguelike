@@ -85,6 +85,7 @@ Said only when the player can see the creature (`docs/plans/hostiles.md`).
 
 | Where | Before | After |
 | --- | --- | --- |
+| A hostile's intent while its archer's draw does not hold (`front/src/text.rs`, `words`) | — | draws on you |
 | The wait key with a bow ready and a hostile in view (`game/src/ranged.rs`, `draw`) | — | You draw. / The goblin archer draws. |
 | An aimed shot's odds reasons (`game/src/combat.rs`) | — | aimed +20 |
 | Status line while the draw holds (`front/src/text.rs`) | — | Drawn, after Sprinting, before Turn |

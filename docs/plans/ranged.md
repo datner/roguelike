@@ -3,7 +3,7 @@ permalink: roguelike/plans/ranged
 title: ranged
 type: note
 status: open
-open_slices: 7
+open_slices: 5
 ---
 
 # Plan: ranged — a ranged fight where the best action changes with the ground and the draw
@@ -205,7 +205,7 @@ and committed.
 Done when: the tests above pass, the shots check is green, `scripts/check.sh --changed` is green,
 the slice is marked done and committed.
 
-### 4. Archers draw — open (development)
+### 4. Archers draw — done (development)
 
 - Add the part `Draws` (a marker on the blueprint list in `with_components!`); bump `SAVE_VERSION`
   if slice 2's bump has shipped.
