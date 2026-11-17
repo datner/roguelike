@@ -174,11 +174,12 @@ The owner's first live play before the gate found rough edges; five plans answer
 7. `play-fixes` — built: forms are chains, `f f` fires, every manual step heard, auto-explore notes
    sleepers, picks up everything reachable and explores by value in two passes (the first leaves
    the nooks once the stairs are known, 30% fewer steps).
-8. `hostiles` — a shove only when it pays, fleeing as a remembered state (rally, last stand,
-   calm), doors that matter.
-9. `ranged` — the draw, cover and archers that aim; waits on the owner's rulings in its slice 1.
-10. `growth-felt` — a skill's rise is seen, and an idea's missing requirement has a thought.
-11. `salvage` — taking apart a Salvage item from the inventory.
+8. `hostiles` — built: a shove only when it pays, fleeing as a remembered state (rally, last
+   stand, calm), doors that matter (hands open them, opening costs more, a doorway catches).
+9. `ranged` — built: the draw, cover behind boulders (missile spells too) and archers that aim
+   and take cover.
+10. `growth-felt` — built: a skill's rise is seen, and an idea's missing requirement has a thought.
+11. `salvage` — built: taking apart a Salvage item from the inventory (`x`).
 
 The arrival's traces of goblins ride on `telling` (slice 5b).
 
@@ -557,7 +558,7 @@ The owner's calls. Each has a recommendation, taken as the plan until changed.
 
 ## Next
 
-Edition 0.0's plan queue is built up to `sound`; the playtest plans (`play-fixes`, `hostiles`, `ranged`, `growth-felt`, `salvage`) are written and run in that order, `ranged` after the owner's rulings. Then the gate.
+Edition 0.0's plan queue is built up to `sound`; the playtest plans (`play-fixes`, `hostiles`, `ranged`, `growth-felt`, `salvage`) are built too. What remains is the owner's next play and the gate; the goblins' arrival traces wait on `telling` slice 5b.
 
 CI (Automation, step 1) is agent work that runs beside these and waits on none of them.
 
