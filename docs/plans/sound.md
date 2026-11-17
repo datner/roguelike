@@ -70,7 +70,9 @@ starts). A blow's cue starts as its held frame starts, with the flash, and rings
 (nothing past 12 tiles), it sits left or right by its column (a pan of at most 0.6, so nothing
 is ever in one ear only), and its pitch is moved a few percent by a hash of its tile and the
 turn, so two steps never sound the same and no RNG is drawn. Two of the same cue within 40 ms
-are one, a little louder. At most eight soundings sound at once; a ninth drops the quietest.
+are one, a little louder. At most eight soundings sound at once; a ninth louder
+than the quietest fades that one out over 30 ms (the cap is the one thing that cuts a sound),
+and a ninth no louder is not played.
 Why: the research's warning that instant event sound turns to noise.
 
 **What is out of sight is heard, and said.** When a blow lands or a creature dies where the
