@@ -208,8 +208,12 @@ pub(crate) fn invent(state: &mut GameState, learner: Entity) {
 }
 
 /// The next techniques `creature`'s followed styles would invent, within
-/// `NEAR` levels: (the style's skill, its level now, the technique's noun).
-pub(crate) fn near_inventions(state: &GameState, creature: Entity) -> Vec<(SkillId, u32, String)> {
+/// `NEAR` levels: (the style's skill, its level now, the technique's
+/// blueprint and noun).
+pub(crate) fn near_inventions(
+    state: &GameState,
+    creature: Entity,
+) -> Vec<(SkillId, u32, crate::blueprint::BlueprintId, String)> {
     const NEAR: u32 = 2;
     let world = &state.world;
     followed(world, creature)
@@ -226,9 +230,11 @@ pub(crate) fn near_inventions(state: &GameState, creature: Entity) -> Vec<(Skill
                 .invents
                 .iter()
                 .filter(|&&(at, _)| level < at && level + NEAR >= at)
-                .filter_map(|&(_, id)| state.blueprints.by_id(id).and_then(|bp| bp.noun()))
-                .filter(|noun| !crate::technique::knows(world, creature, noun))
-                .map(|noun| (style.skill, level, noun.to_string()))
+                .filter_map(|&(_, id)| {
+                    Some((id, state.blueprints.by_id(id).and_then(|bp| bp.noun())?))
+                })
+                .filter(|(_, noun)| !crate::technique::knows(world, creature, noun))
+                .map(|(id, noun)| (style.skill, level, id, noun.to_string()))
                 .collect::<Vec<_>>()
         })
         .collect()

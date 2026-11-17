@@ -66,6 +66,7 @@ pub mod sprint;
 pub mod state;
 pub mod style;
 pub mod technique;
+pub mod thought;
 pub mod tiles;
 pub mod time;
 pub mod training;

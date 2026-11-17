@@ -3060,7 +3060,13 @@ mod tests {
             unmet: 1,
             missing: Vec::new(),
             phase: None,
+            thought: state
+                .blueprints
+                .id("Lunge")
+                .and_then(|lunge| state.blueprints.thoughts().of_invention(lunge))
+                .map(str::to_string),
         };
+        assert!(idea.thought.is_some());
         assert!(crate::discovery::ideas(&state).contains(&idea));
         let (state, _, _) = fencer(0);
         assert!(

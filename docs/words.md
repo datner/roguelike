@@ -141,3 +141,33 @@ The play screen, the title menu and the death screen as `docs/look.md` rules the
 | Death screen, the camp | The camp will be ruins when the next one comes. | The camp will be ruins by the time anyone else comes. |
 | Death screen, the hint | any key: title | Any key |
 | Death screen, the life line | {name}, Pit fighter: killed by the goblin's blow in the caves, floor 3, turn 812. Best: Bow 8, Dodge 4. | (gone from this screen; the Fallen list keeps it) |
+
+## growth-felt: thoughts
+
+What an idea still lacks, in the character's words (`data/thoughts.ron`, `docs/plans/growth-felt.md`).
+Shown in quotes under an idea in the Styles tab: the first unmet requirement's. Footwork's two are the
+plan's sample; the rest are **[Claude]**.
+
+| Idea | Missing | Thought |
+| --- | --- | --- |
+| Footwork | Dodge | "My feet are steady enough. I'm just still standing where the blows land." |
+| Footwork | Poise | "I get out of the way often enough. I just never land where I meant to." |
+| Fencing | Melee | "The grip and the point feel right. I just haven't fought up close enough." |
+| Fencing | Pierce | "One hand on the hilt, the other free. My blows cut when they should go in." |
+| Fencing | One-handed | "The point goes in well enough. I still want both hands on the hilt." |
+| Fencing | Empty offhand | "One hand does the work. The other keeps holding something it doesn't need." |
+| Brawling | Melee | "I can slip a blow and land one. I just haven't been in enough fights." |
+| Brawling | Unarmed | "I know a fight, and I'm hard to catch. I still reach for something to hold." |
+| Brawling | Dodge | "My fists land well enough. Theirs land on me just as often." |
+| Bow dancing | Archery | "Up close, my hands and feet do well. It's the shooting that lags." |
+| Bow dancing | Unarmed | "I shoot well enough. When one gets close I have nothing to hit it with." |
+| the cleave | Melee | "The edge bites when it lands. I just haven't been in the thick of it enough." |
+| the cleave | Slash | "I've stood in the press often enough. I keep stabbing when I should swing wide." |
+| Ember-hardened | Toughness | "The heat doesn't surprise me any more. My body still gives too easily." |
+| Ember-hardened | Embers attunement | "I can take a beating. I haven't spent long enough in the heat." |
+| the broadhead | Fletching | "I know what a shot needs from the arrow. Mine aren't there yet." |
+| the broadhead | Bow | "My arrows are good ones. I just don't shoot well enough to tell." |
+| the lunge (Fencing) | more of the style | "There's a step and a thrust in this, done as one. I nearly have it." |
+| the shove (Brawling) | more of the style | "Sometimes I don't want to hit them. I want them further away." |
+| the push kick (Bow dancing) | more of the style | "My hands are full when they get close. My feet aren't." |
+| the parting shot (Bow dancing) | more of the style | "I step back to shoot anyway. The two could be one movement." |

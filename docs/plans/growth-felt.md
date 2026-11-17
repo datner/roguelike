@@ -3,7 +3,7 @@ title: growth-felt
 type: note
 permalink: roguelike/plans/growth-felt
 status: open
-open_slices: 3
+open_slices: 2
 ---
 
 # Plan: growth-felt (progress you notice, ideas you can guess at)
@@ -157,7 +157,7 @@ Done when: the `grow` shot shows the word rising and fading over the visitor, th
 `scripts/shots.sh --check` passes, `scripts/check.sh --changed` is green, the slice is marked
 done and committed.
 
-### 4. Thoughts in the data — open (design)
+### 4. Thoughts in the data — done (design)
 
 - Add `data/thoughts.ron` (`discoveries: { idea: { skill: thought } }`, `inventions: {
   technique blueprint: thought }`), its reader and `Blueprints::with_thoughts` beside

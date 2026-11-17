@@ -211,6 +211,9 @@ pub struct Blueprints {
     skills: SkillBook,
     /// What skill combinations inspire (`data/discoveries.ron`, ADR 0018).
     discoveries: Vec<Discovery>,
+    /// What an idea still lacks, in the character's words
+    /// (`data/thoughts.ron`, docs/plans/growth-felt.md).
+    thoughts: crate::thought::Thoughts,
     /// Sprites (`data/tiles.ron`, ADR 0023).
     tiles: Tiles,
     /// The dungeons (`data/dungeons/`), by file stem: how their floors are
@@ -311,6 +314,8 @@ pub enum BlueprintError {
     BadLegacy(String),
     /// A material, a yield or a property that doesn't add up.
     BadCraft(String),
+    /// A thought missing, astray or reading wrong (`thought::resolve`).
+    BadThoughts(String),
     /// A technique without the `Verb` its log needs.
     TechniqueWithoutVerb(String),
     /// A manual, a style's inventions or a discovery (`by`) hands out an
@@ -341,6 +346,7 @@ impl std::fmt::Display for BlueprintError {
             Self::BadOrigins(why) => write!(f, "data/origins.ron: {why}"),
             Self::BadLegacy(why) => write!(f, "data/legacy.ron: {why}"),
             Self::BadCraft(why) => write!(f, "crafting: {why}"),
+            Self::BadThoughts(why) => write!(f, "thoughts: {why}"),
             Self::UnknownOrigin(key) => write!(f, "no origin {key:?}"),
             Self::TechniqueWithoutVerb(name) => {
                 write!(f, "technique {name:?} has no Verb to be logged with")
@@ -418,6 +424,7 @@ impl Blueprints {
         let skills = SkillBook::load(&data.join("skills.ron"))?;
         Self::resolve_with(Self::read_dir(&data.join("entities"))?, skills)?
             .with_discoveries(discovery::read(&data.join("discoveries.ron"))?)?
+            .with_thoughts(crate::thought::read(data)?)?
             .with_tiles(Tiles::load(data)?)?
             .with_origins(crate::origin::read(data)?)?
             .with_phases(phase::read(data)?)?
@@ -633,6 +640,7 @@ impl Blueprints {
             ids,
             skills,
             discoveries: Vec::new(),
+            thoughts: crate::thought::Thoughts::default(),
             tiles: Tiles::default(),
             dungeons: BTreeMap::new(),
             camp: None,
@@ -798,6 +806,20 @@ impl Blueprints {
     pub fn with_discoveries(mut self, defs: Vec<DiscoveryDef>) -> Result<Self, BlueprintError> {
         self.discoveries = discovery::resolve(defs, &self)?;
         Ok(self)
+    }
+
+    /// Set after the discoveries: every skill requirement of each, and every
+    /// style invention, needs a thought (`thought::resolve`).
+    pub fn with_thoughts(
+        mut self,
+        def: crate::thought::ThoughtsDef,
+    ) -> Result<Self, BlueprintError> {
+        self.thoughts = crate::thought::resolve(def, &self)?;
+        Ok(self)
+    }
+
+    pub(crate) fn thoughts(&self) -> &crate::thought::Thoughts {
+        &self.thoughts
     }
 
     /// Every sprite a blueprint names must be in `tiles`.

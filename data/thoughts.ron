@@ -1,0 +1,68 @@
+// What an idea still lacks, in the character's own words (docs/plans/growth-felt.md):
+// one per skill requirement of each discovery (`discoveries`, by discovery and
+// skill name; a `Phase` requirement has none, its row names the phase), and one
+// per style invention (`inventions`, by the technique's blueprint). Shown in
+// quotes under an idea in the Styles tab: the first unmet requirement's.
+// Checked at load: none names its own skill or holds a digit, an exclamation
+// or a question, or a sentence over fifteen words. Lines marked [Claude] wait
+// for the owner (docs/words.md, growth-felt: thoughts).
+(
+    discoveries: {
+        "Footwork": {
+            "Dodge": "My feet are steady enough. I'm just still standing where the blows land.",
+            "Poise": "I get out of the way often enough. I just never land where I meant to.",
+        },
+        "Fencing": {
+            // [Claude]
+            "Melee": "The grip and the point feel right. I just haven't fought up close enough.",
+            // [Claude]
+            "Pierce": "One hand on the hilt, the other free. My blows cut when they should go in.",
+            // [Claude]
+            "One-handed": "The point goes in well enough. I still want both hands on the hilt.",
+            // [Claude]
+            "Empty offhand": "One hand does the work. The other keeps holding something it doesn't need.",
+        },
+        "Brawling": {
+            // [Claude]
+            "Melee": "I can slip a blow and land one. I just haven't been in enough fights.",
+            // [Claude]
+            "Unarmed": "I know a fight, and I'm hard to catch. I still reach for something to hold.",
+            // [Claude]
+            "Dodge": "My fists land well enough. Theirs land on me just as often.",
+        },
+        "Bow dancing": {
+            // [Claude]
+            "Archery": "Up close, my hands and feet do well. It's the shooting that lags.",
+            // [Claude]
+            "Unarmed": "I shoot well enough. When one gets close I have nothing to hit it with.",
+        },
+        "the cleave": {
+            // [Claude]
+            "Melee": "The edge bites when it lands. I just haven't been in the thick of it enough.",
+            // [Claude]
+            "Slash": "I've stood in the press often enough. I keep stabbing when I should swing wide.",
+        },
+        "Ember-hardened": {
+            // [Claude]
+            "Toughness": "The heat doesn't surprise me any more. My body still gives too easily.",
+            // [Claude]
+            "Embers attunement": "I can take a beating. I haven't spent long enough in the heat.",
+        },
+        "the broadhead": {
+            // [Claude]
+            "Fletching": "I know what a shot needs from the arrow. Mine aren't there yet.",
+            // [Claude]
+            "Bow": "My arrows are good ones. I just don't shoot well enough to tell.",
+        },
+    },
+    inventions: {
+        // [Claude]
+        "Lunge": "There's a step and a thrust in this, done as one. I nearly have it.",
+        // [Claude]
+        "Shove": "Sometimes I don't want to hit them. I want them further away.",
+        // [Claude]
+        "PushKick": "My hands are full when they get close. My feet aren't.",
+        // [Claude]
+        "PartingShot": "I step back to shoot anyway. The two could be one movement.",
+    },
+)

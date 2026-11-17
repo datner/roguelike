@@ -230,6 +230,11 @@ pub struct IdeaView {
     /// The phase it must happen in, by name ("the embers"), and whether the
     /// player is on a dive in it now: where to go is always said.
     pub phase: Option<(String, bool)>,
+    /// What is still missing, in the character's own words
+    /// (`data/thoughts.ron`): the first unmet skill requirement's, or the
+    /// invention's for a style near one; none when read of. Bare words: the
+    /// frontend puts them in quotes, as what a person says.
+    pub thought: Option<String>,
 }
 
 /// The player's half-formed ideas, in file order, then what their followed
@@ -243,6 +248,7 @@ pub fn ideas(state: &GameState) -> Vec<IdeaView> {
         .map(|r| r.0.clone())
         .unwrap_or_default();
     let book = state.blueprints.skills();
+    let thoughts = state.blueprints.thoughts();
     let named = |reqs: Vec<&(SkillId, u32)>| -> Vec<(String, u32)> {
         reqs.into_iter()
             .filter_map(|&(id, level)| Some((book.get(id)?.name.clone(), level)))
@@ -268,25 +274,34 @@ pub fn ideas(state: &GameState) -> Vec<IdeaView> {
             let away = usize::from(phase.as_ref().is_some_and(|&(_, here)| !here));
             let (met, unmet) = (named(met), missing.len() + away);
             let read_of = revealed.contains(&d.name);
+            // The first unmet skill requirement's, in `requires` order;
+            // none once its needs are named.
+            let thought = missing
+                .first()
+                .filter(|_| !read_of)
+                .and_then(|&&(skill, _)| thoughts.of_requirement(&d.name, skill))
+                .map(str::to_string);
             (read_of || (!met.is_empty() && met.len() >= unmet)).then(|| IdeaView {
                 name: d.name.clone(),
                 met,
                 unmet,
                 missing: if read_of { named(missing) } else { Vec::new() },
                 phase,
+                thought,
             })
         })
         // A followed style close to inventing something (ADR 0024).
         .chain(
             crate::style::near_inventions(state, player)
                 .into_iter()
-                .filter_map(|(style, level, noun)| {
+                .filter_map(|(style, level, technique, noun)| {
                     Some(IdeaView {
                         name: noun,
                         met: vec![(book.get(style)?.name.clone(), level)],
                         unmet: 1,
                         missing: Vec::new(),
                         phase: None,
+                        thought: thoughts.of_invention(technique).map(str::to_string),
                     })
                 }),
         )
@@ -398,15 +413,21 @@ mod tests {
 
     #[test]
     fn the_journal_shows_ideas_half_met_naming_only_what_is_met() {
-        let half = ideas(&learner(&[("Poise", 2)]));
+        let state = learner(&[("Poise", 2)]);
+        let dodge = state.blueprints.skills().id("Dodge").unwrap();
         assert_eq!(
-            half,
+            ideas(&state),
             [IdeaView {
                 name: "Footwork".into(),
                 met: vec![("Poise".into(), 2)],
                 unmet: 1,
                 missing: Vec::new(),
                 phase: None,
+                thought: state
+                    .blueprints
+                    .thoughts()
+                    .of_requirement("Footwork", dodge)
+                    .map(str::to_string),
             }]
         );
         // In no discovery at all.
@@ -430,6 +451,44 @@ mod tests {
             idea.missing,
             [("Dodge".to_string(), 4), ("Poise".to_string(), 2)]
         );
+        assert_eq!(idea.thought, None, "its needs are named");
+    }
+
+    /// The thought shown is the file's, for the first unmet skill
+    /// requirement in `requires` order, for every discovery that shows.
+    #[test]
+    fn an_ideas_thought_is_the_files_for_its_first_unmet_requirement() {
+        let written = crate::thought::read(&crate::testkit::data()).unwrap();
+        let blueprints = data();
+        let book = blueprints.skills();
+        let mut shown = 0;
+        for d in blueprints.discoveries() {
+            let names: Vec<(&str, u32)> = d
+                .requires
+                .iter()
+                .map(|&(id, level)| (book.get(id).unwrap().name.as_str(), level))
+                .collect();
+            let n = names.len();
+            for first in 0..n {
+                for last in first..n {
+                    // Every requirement met but `first` and `last`.
+                    let levels: Vec<_> = names
+                        .iter()
+                        .enumerate()
+                        .filter(|&(i, _)| i != first && i != last)
+                        .map(|(_, &req)| req)
+                        .collect();
+                    let state = learner(&levels);
+                    let Some(idea) = ideas(&state).into_iter().find(|i| i.name == d.name) else {
+                        continue;
+                    };
+                    shown += 1;
+                    let expected = &written.discoveries[&d.name][names[first].0];
+                    assert_eq!(idea.thought.as_ref(), Some(expected), "{}", d.name);
+                }
+            }
+        }
+        assert!(shown > 0);
     }
 
     #[test]
