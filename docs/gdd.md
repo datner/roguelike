@@ -741,6 +741,10 @@ The direction; [[bible]] says what it must mean.
   title and a death screen given room.
 - **Sound** is the phase's air first (wind, drip, fire), then one sound per kind of event, heard
   through walls where the log would say "you hear". Music last.
+  **Now:** the phase's air (a room tone and far drips, `air` in `data/phases.ron`), one cue per kind of
+  event timed to its motion, and a fight out of sight heard and said in the log; F4 mutes. Every sound is
+  a synthesised stand-in from a recipe (`gui/assets/sounds.ron`), none recorded and none ruled on by the
+  owner; a spell has no cue of its own, and live output through an audio device is not yet verified.
 
 ## Platforms
 

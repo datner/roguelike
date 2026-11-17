@@ -2,8 +2,8 @@
 permalink: roguelike/plans/sound
 title: sound
 type: note
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 
 # Plan: sound — the floor has air, and every kind of event is heard once
@@ -181,7 +181,7 @@ green, the slice is marked done and committed.
 Done when: the capture has sound, `scripts/check.sh --changed` is green, the slice is marked
 done and committed.
 
-### 6. The docs — open (mechanical)
+### 6. The docs — done (mechanical)
 
 - In `docs/gdd.md` (Look and sound) add a `Now:` line to **Sound**: the air, the cues, the
   heard line, stand-ins from recipes, F4.

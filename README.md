@@ -376,6 +376,9 @@ nix develop --command cargo test --workspace
 nix develop --command cargo clippy --workspace --all-targets -- -D warnings
 ```
 
+`scripts/hear.sh` writes `target/hear/cues.wav` (every cue, one after another) and `fight.wav` (a short
+fight) to listen to; `scripts/capture.sh` lays the fight's sound under `docs/look/capture.mp4`.
+
 ## Notes on the rendering seam
 
 - The tile↔pixel mapping lives in one place, `gui::map_view` (`TILE`,

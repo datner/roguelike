@@ -165,8 +165,9 @@ everything after it is widening something known to be good, and so there is a th
    on eframe (ADR 0031) and shown beside their mocks.
 5. `motion` — built: slides, leans, recoil, the held frame, deaths, the living ground, one weather,
    with a way to turn it all off and a thirty-second capture for the 0.0 gate.
-6. `sound` — ambience for the floor and a sound per kind of event; sound reports what is out
-   of sight. Needs an audio crate (`kira` or `rodio`; justify it in the plan).
+6. `sound` — built: the Stillness's air (a room tone and far drips), a cue per kind of event timed
+   to its motion, and a fight out of sight heard and said in the log; every sound a stand-in from a
+   recipe in data, F4 mutes, the thirty-second capture carries the sound (`kira`, ADR 0034).
 
 **Gate**
 
@@ -543,9 +544,7 @@ The owner's calls. Each has a recommendation, taken as the plan until changed.
 
 ## Next
 
-The next jobs (`setting`, `turn-feel`, `intents`, `look` and `motion` are built).
-
-1. `sound`: ambience for the floor and a sound per kind of event.
+Edition 0.0's plan queue is finished (`setting`, `turn-feel`, `intents`, `look`, `motion` and `sound` are built); what remains is its gate.
 
 CI (Automation, step 1) is agent work that runs beside these and waits on none of them.
 
