@@ -228,6 +228,9 @@ and no rule reads either.
 
 ## Open questions
 
+Ruled (owner, 2026-11-17): quotes, first person, as planned; never "Ana thinks that …", which
+reads crude there.
+
 - **Quotes or not.** Recommended and planned: a thought is shown in quotes, first person,
   marked as the character's. Without quotes it reads as the game's own voice speaking in the
   first person, which the bible does not have.

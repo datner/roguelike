@@ -155,6 +155,11 @@ stops reading training (slice 3 removes that line).
 
 ## Open questions
 
+Ruled (owner, 2026-11-17): the refusal stays, but its line gives the reason in the voice (taking
+it apart would only turn rubbish into smaller rubbish; the owner's example, not to be used
+verbatim). Slice 1 words it through the bible and the word list. Whether a creature's kit drops
+is a later drops question, not this plan's.
+
 - **The rusty knife returns nothing**, so after the first one it is refused ("nothing worth keeping").
   Recommendation: keep it; its blueprint says so on purpose, and the game has no metal material. If
   the owner wants knives worth taking apart, a scrap or iron material is a content change of its own.

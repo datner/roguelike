@@ -363,6 +363,11 @@ Each has its recommendation; slice 1 writes the ruling in.
 5. Does an aimed full hit make an opening? Recommended yes (the GDD's "a pinned cloak").
 6. Does cover apply to spells? Recommended no: missiles only, and casting gets its own plan.
 
+Rulings (owner, 2026-11-17): 1–5 as recommended; the name "boulder" stands for now. 6: **no** —
+cover blocks a spell that is a missile (a bolt that flies its line); a spell that is not a missile
+(an area, a touch, a summons) ignores it. Slice 1 rewrites the Decisions bullet and the cover
+slice's steps to match.
+
 ## Proposed GDD text
 
 For the main session to apply after the rulings (slice 1). All `[Claude]`.

@@ -176,6 +176,10 @@ committed.
 
 - Remove the `combo:` from `data/entities/PushKick.ron`, `Trip.ron` and `PartingShot.ron` and fix
   their comments ("The bow dance, step n" goes); keep their `bonuses`.
+- Show what a style bonus does (Open questions, ruled): the technique view carries which of its
+  numbers a known style changes and by what; `gui` colours those lines in the technique's details
+  and names the style. Run `scripts/shots.sh --check` on the shot that shows the details and
+  commit the `--update`d reference.
 - Remove or rewrite the game tests that read the bow dance from data (`a_lone_step_of_a_form_shows_no_step`
   and the push kick one beside it, near the end of `technique.rs`'s tests): a lone technique shows
   no step.
@@ -294,6 +298,16 @@ is marked done and committed.
 - Any change to the bow dancing style's bonuses or to the tri-sword's numbers.
 
 ## Open questions
+
+Ruled (owner, 2026-11-17):
+- Bow dancing: the three keep their bonuses, and the player sees what each bonus is: in the
+  technique's details, the lines a style bonus changes are coloured (and the style named), rather
+  than a longer row. Slice 2 builds it in `gui` (check it with `scripts/shots.sh`).
+- A form's row walks its steps by name: `move A step 1 of 3` → `move B step 2 of 3` → `move C
+  step 3 of 3`. The bug was a lone move gaining steps (`move A step 1 of 3` → `move A step 2 of
+  3`), a chain that never broke on missed timing, and no real chaining; slices 1 and 2 fix all
+  three. Keep the next step's own name on the row.
+- The sleeper's line "The goblin is asleep." stands.
 
 - The trip, push kick and parting shot keep their bow dancing bonuses; the row says "with Bow
   dancing". Should the note say what the bonus is (+1 to hit, recharges faster), or should the

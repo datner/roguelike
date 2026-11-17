@@ -337,6 +337,8 @@ Done when: `scripts/check.sh full` is green, the plan's status is done, and it i
 
 ## Open questions
 
+Ruled (owner, 2026-11-17): all three as recommended. The Caves having no doors is not a gap.
+
 - **Being caught in a doorway (slice 9).** Recommended: build it; without it a door against
   goblins gains only half a turn. Drop the slice if doors should only break sight and hold a
   chokepoint.
