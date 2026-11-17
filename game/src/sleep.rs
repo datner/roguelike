@@ -127,7 +127,8 @@ pub(crate) fn alarm(state: &mut GameState, caller: Entity) {
 
 /// The sleepers the player can see, where each lies and how far it hears:
 /// what looking marks. With `remembered`, also those on ground they have seen
-/// (not in grass) but no longer see, which is what exploring keeps clear of:
+/// (not in grass) or have noted (`Noted`, even if the ground was only in view
+/// and never marked seen) but no longer see, which is what exploring keeps clear of:
 /// a sleeper doesn't move, and forgetting it the moment it left view would
 /// turn a run back and forth at the edge of sight.
 pub(crate) fn seen_sleepers(state: &GameState, remembered: bool) -> Vec<(Entity, Position, i32)> {
@@ -137,13 +138,14 @@ pub(crate) fn seen_sleepers(state: &GameState, remembered: bool) -> Vec<(Entity,
         .with::<&Dozing>()
         .without::<&Dead>()
         .iter()
-        .filter(|&(_, pos, _, _)| {
+        .filter(|&(entity, pos, _, _)| {
             let in_view = state.visible.get(pos.x, pos.y) == Some(&true)
                 && !crate::fov::hidden_in_grass(state, *pos);
             in_view
                 || (remembered
-                    && state.seen.get(pos.x, pos.y) == Some(&true)
-                    && state.map.get(pos.x, pos.y) != Some(&crate::map::Tile::Grass))
+                    && (state.world.satisfies::<&Noted>(entity)
+                        || state.seen.get(pos.x, pos.y) == Some(&true)
+                            && state.map.get(pos.x, pos.y) != Some(&crate::map::Tile::Grass)))
         })
         .map(|(entity, pos, seq, sleeps)| (*seq, entity, *pos, sleeps.map_or(0, |s| s.hears)))
         .collect();

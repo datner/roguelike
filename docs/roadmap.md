@@ -171,8 +171,9 @@ everything after it is widening something known to be good, and so there is a th
 
 The owner's first live play before the gate found rough edges; five plans answer them, in order:
 
-7. `play-fixes` — forms are chains, `f f` fires, every manual step heard, auto-explore notes
-   sleepers, picks up everything reachable and explores by value.
+7. `play-fixes` — built: forms are chains, `f f` fires, every manual step heard, auto-explore notes
+   sleepers, picks up everything reachable and explores by value in two passes (the first leaves
+   the nooks once the stairs are known, 30% fewer steps).
 8. `hostiles` — a shove only when it pays, fleeing as a remembered state (rally, last stand,
    calm), doors that matter.
 9. `ranged` — the draw, cover and archers that aim; waits on the owner's rulings in its slice 1.

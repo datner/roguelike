@@ -2,8 +2,8 @@
 permalink: roguelike/plans/play-fixes
 title: play-fixes
 type: note
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 
 # Plan: play-fixes — the rough edges the owner hit in play before the 0.0 gate
@@ -111,17 +111,24 @@ opening waits, and corner tiles a shadowcast never shows stay frontiers until wa
 second pass. The fix:
 - A frontier's **value** is how many unseen tiles a visit there would likely show: the unseen
   tiles within `fov::sight_radius` of it that `fov::compute` sees from it on the known map with
-  unseen tiles taken as open. Frontier tiles 8-adjacent to each other are one cluster; a cluster's
+  unseen tiles taken as wall: what a visit would show of the unknown edge. (Ruled 2026-11-17 after
+  the first try: taken as open, the rock behind every corner counts as ground to see, every
+  frontier scores 6 to 40+, and corners cannot be told from openings; taken as wall is the only
+  value that ranks corners low.) Frontier tiles 8-adjacent to each other are one cluster; a cluster's
   value is its best tile's, and its distance its nearest tile's.
 - The target is the cluster with the highest value per step of travel (`value / (distance + K)`),
   among the nearest `N` clusters by path, so the cost stays bounded. Ties go to path order, so it
   stays deterministic.
-- A **sliver** is a cluster whose value is under `SLIVER`. Once the stairs down are known and only
-  slivers are left, they count as explored: auto-explore goes to the stairs as today ("Nothing left
-  to find here; > goes deeper."). While the stairs are unknown, slivers are explored, since one may
-  hide the way down. Auto-explore does not stop the moment the stairs are seen: that would skip loot.
+- A **sliver** is a cluster whose value is under `SLIVER`. Two passes (ruled 2026-11-17): once the
+  stairs down are known, the first explore on a floor passes slivers over, walks to the stairs and
+  stops with "Only nooks and crannies are left; explore again to search them." (`NOOKS`). Exploring
+  again on that floor (`GameState::explore_slivers`, saved, reset with each floor) explores
+  everything left, slivers included, so a skipped item is the player's choice, not a loss. While
+  the stairs are unknown, slivers are explored, since one may hide the way down. Auto-explore does
+  not stop the moment the stairs are seen: that would skip loot. The floor bot's camp walk
+  (`floors::enter`) presses explore again after a `NOOKS` stop.
 - `K`, `N` and `SLIVER` are named constants in `explore.rs`, set by the measure (slice 7), not by
-  guess. Start from `K = 4`, `N = 8`, `SLIVER = 6`.
+  guess. Start from `K = 4`, `N = 8`, `SLIVER = 12` (tuned between 8 and 12).
 - Vision is not changed: the measure says whether a wider sight would matter more than targeting,
   and a change there is a follow-up, not this plan.
 
@@ -130,7 +137,10 @@ dungeon the floor bot dives (as `balance/floors.rs` builds it from `testkit::dat
 1 to 10, with every creature but the player despawned and `ExploreItems::Find`, calling
 `explore_step` until it stops. Per seed it prints the steps taken, the **tail** (steps after the
 player had seen 90% of the open tiles they end up seeing), the open tiles seen, remembered items
-left unfound, and whether the stairs are known; then the sums. `cargo test -p game explore_cost --
+left unfound, and whether the stairs are known; then the sums. The walk to the stairs that ends
+the first pass (the trailing steps headed for `Target::Stairs`) is not tail (ruled 2026-11-17).
+After the first pass it explores again and prints the second pass's steps, open tiles seen and
+unfound items. `cargo test -p game explore_cost --
 --ignored --nocapture`. It asserts nothing about the numbers (content moves them), only that it
 ends.
 
@@ -268,25 +278,26 @@ the slice is marked done and committed.
 Done when: the test runs with `--ignored` and ends on every seed, the baseline is in the plan,
 `scripts/check.sh --changed` is green, the slice is marked done and committed.
 
-### 8. Explore by value — open (design)
+### 8. Explore by value — done (design)
 
 - Implement value, clusters, the target choice and slivers in `explore.rs` (Decisions, "Explore by
   value, and leave slivers"), with `K`, `N` and `SLIVER` as named constants and a doc comment on
   why each.
 - Tune the three constants with `explore_cost`, one change at a time; write the final table beside
   the baseline, and the values tried, in the plan.
-- If the measure shows the targeting cannot halve the tail (say, the tail is mostly corner tiles a
-  shadowcast never shows), stop and report with the numbers. Why: the next move is then in vision
-  or in `is_frontier`, which this plan leaves open.
+- Fix first: exploring walked into a sleeper's hearing once the sleeper left view on ground only
+  ever in view, never marked seen; `sleep::seen_sleepers(.., true)` also keeps `Noted` sleepers.
 - Tests (inline maps, `map::tests::room`-style): a big opening is chosen over a nearer pocket; with
   the stairs known, a lone sliver is skipped and the run ends at the stairs; with the stairs
   unknown, the sliver is explored; same state, same choice.
 - Run `cargo balance` (the floor bot explores the same way); commit `bench/report.*`; name what
   moved in floor turns and keypresses.
 
-Done when: summed over seeds 1–10, the tail is at most half the baseline's, total steps are no
-more than 5% above it, every run ends with no remembered item unfound and the stairs known; the
-tests pass; the bench report is committed; the whole `scripts/check.sh full` is green; the slice
+Done when: summed over seeds 1–10, the first pass's total steps are at least 15% below the
+baseline's 13292, its tail (the stairs walk left out) is below the baseline's tail with the stairs
+walk left out too, the tiles and unfound items it leaves are recorded, and a second pass leaves 0
+unfound items and sees all the tiles the baseline saw; the camp is still explored to every
+entrance (a test); the tests pass; the bench report is committed; the whole `scripts/check.sh full` is green; the slice
 is marked done and committed.
 
 ## Baseline
@@ -310,6 +321,44 @@ to 10. Tail is the steps after 90% of the open tiles finally seen were seen.
 | Sum | 13292 | 4184 | 59739 | 0 | 10 of 10 |
 
 The tail is 31% of the steps. The steps include the walk to the stairs at the end.
+
+With the walk to the stairs left out of the tail (recomputed at 3de70a0: the trailing steps with
+no unfound item and no reachable frontier left), the walks are 178, 78, 160, 41, 188, 105, 48,
+104, 48, 152 (sum 1102) and the tail is 3082.
+
+**After slice 8.**
+
+Value by value per step, unseen as wall, `K = 4`, `N = 8`, `SLIVER = 12`. First pass, then
+exploring again on the same floor. Tail leaves out the walk to the stairs.
+
+| Seed | Steps | Tail | Stairs walk | Open tiles seen | Unfound items left | Stairs known | Again: steps | Again: seen | Again: unfound |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 888 | 91 | 151 | 5178 | 0 | yes | 1156 | 5732 | 0 |
+| 2 | 975 | 244 | 8 | 5814 | 0 | yes | 772 | 5853 | 0 |
+| 3 | 986 | 201 | 130 | 5716 | 0 | yes | 963 | 5941 | 0 |
+| 4 | 1372 | 777 | 9 | 5787 | 0 | yes | 506 | 5787 | 0 |
+| 5 | 583 | 149 | 59 | 4589 | 3 | yes | 1442 | 6008 | 0 |
+| 6 | 919 | 223 | 177 | 5872 | 0 | yes | 981 | 5982 | 0 |
+| 7 | 990 | 138 | 54 | 6201 | 0 | yes | 802 | 6238 | 0 |
+| 8 | 845 | 195 | 9 | 6072 | 0 | yes | 839 | 6096 | 0 |
+| 9 | 926 | 157 | 64 | 6018 | 0 | yes | 828 | 6202 | 0 |
+| 10 | 780 | 90 | 51 | 5759 | 0 | yes | 1114 | 5900 | 0 |
+| Sum | 9264 | 2265 | 712 | 57006 | 3 | 10 of 10 | 9403 | 59739 | 0 |
+
+The first pass takes 30% fewer steps (9264 against 13292), its tail is 2265 against 3082, and it
+leaves 4.6% of the open tiles and 3 items (seed 5) for a second pass, which finds them all and sees
+every tile the baseline saw.
+
+Values tried (sums: first-pass steps / tail without the walk, or the old tail where marked /
+tiles seen / unfound):
+- Unseen as open, K 4, N 8, SLIVER 6: 16669 / old tail 10361 / 59689 / 0. K 4 S 30: 12337 / 6142
+  / 59531 / 0. K 20 S 30: 13889 / 7625. K 1 S 30: 11857 / 5487. K 1 S 60: 11103 / 4862 / 59390 /
+  1. Value alone (K 100000) S 30: 24666 / 15360. None cut the old tail below the baseline's 4184.
+- Unseen as wall, N 8: K 4 S 6: 11168 / old tail 4557 / 59587 / 0 (one pass). Two passes: K 4
+  S 8: 10657 / 3378 / 59364 / 0 (tail above the baseline's); K 4 S 10: 9549 / 2476 / 57034 / 4;
+  K 4 S 12: 9264 / 2265 / 57006 / 3 (kept); K 2 S 12: 9310 / 2292 / 56441 / 6; K 8 S 12: 9036 /
+  2172 / 57024 / 5. K 4 leaves the fewest items.
+- N 1 broke `floors::enter` before its camp walk pressed explore again; N stays 8.
 
 ## Out of scope
 

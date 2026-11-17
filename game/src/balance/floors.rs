@@ -160,7 +160,13 @@ pub(crate) fn enter(state: &mut GameState, dungeon: &str) -> Result<(), String> 
             };
         }
         let before = state.now;
-        if !travel_step(state, entrance) && state.now == before && !explore_step(state) {
+        // A first pass that stopped with only nooks left is pressed again,
+        // since the entrance may lie in one.
+        if !travel_step(state, entrance)
+            && state.now == before
+            && !explore_step(state)
+            && !explore_step(state)
+        {
             break;
         }
     }
@@ -724,6 +730,20 @@ mod tests {
         assert!(
             matches!(&state.place, Place::Floor { dungeon, floor: 1, .. } if dungeon == "Caves")
         );
+    }
+
+    #[test]
+    fn camp_is_explored_to_every_entrance() {
+        let entrances: Vec<String> = data()
+            .camp()
+            .map(|camp| camp.entrances.iter().map(|(_, key)| key.clone()).collect())
+            .unwrap_or_default();
+        for seed in 1..=5 {
+            for dungeon in &entrances {
+                let mut state = GameState::new_as(seed, data(), None).unwrap();
+                assert_eq!(enter(&mut state, dungeon), Ok(()), "seed {seed}, {dungeon}");
+            }
+        }
     }
 
     #[test]

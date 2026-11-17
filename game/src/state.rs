@@ -132,6 +132,10 @@ pub struct GameState {
     /// What auto-explore does on reaching a floor item. A player setting,
     /// but it decides actions, so it is game state and saved.
     pub explore_items: ExploreItems,
+    /// Whether auto-explore has ended its first pass on this floor, which
+    /// leaves slivers once the stairs are known: from then on it explores
+    /// them too. Reset with each new floor.
+    pub explore_slivers: bool,
     /// Which floor of which dive the player is on, or camp (`dive`).
     pub place: crate::dive::Place,
     /// Dives started, so each gets its own floors.
@@ -464,6 +468,7 @@ impl GameState {
             remembered_items: no_items,
             next_spawn_seq: 0,
             explore_items: ExploreItems::default(),
+            explore_slivers: false,
             place,
             dives: 0,
             phase: first_phase,

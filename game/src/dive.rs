@@ -323,6 +323,7 @@ fn enter(state: &mut GameState, next: Floor, place: Place) {
     state.visible = Grid::new(width, height, false);
     state.seen = Grid::new(width, height, false);
     state.remembered_items = Grid::new(width, height, None);
+    state.explore_slivers = false;
     state.place = place;
 
     let arrival = next.arrival;

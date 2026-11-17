@@ -48,7 +48,7 @@ you which meaning keeps the bare word.
 - **style** — a set of tags granting combat leans (`Style`, ADR 0019). Not: stance.
 - **technique** — a special action with body or blade, paid in turns, recharge and stamina (`Technique`, ADR 0024). Say: "move" is walking; "attack" is the verb.
 - **form** — techniques performed in order, one group of `Combo` steps (the tri-sword). A **chain** is one go at a form: open from its first step while each next action is its next step, ended by any other action or by its last step; then the form recharges (`Performed`, the `play-fixes` plan). Say: "run" is the bench's.
-- **frontier** — known open ground next to ground never seen, where auto-explore goes next (`explore.rs`). A **sliver** is a frontier whose visit would show almost nothing; once the stairs are known, slivers count as explored.
+- **frontier** — known open ground next to ground never seen, where auto-explore goes next (`explore.rs`). A **sliver** is a frontier cluster whose visit would show almost nothing (value under `SLIVER`); once the stairs are known, the first auto-explore pass on a floor leaves them, and exploring again searches them.
 - **spell** — a castable effect with a payload and a shape (`Spell`).
 - **weapon shape** — what a bump with a weapon does beyond one blow: through, arc or back (`Strikes`, docs/plans/turn-feel.md). Say: "shape" alone is a spell's or technique's area.
 - **opening** — a creature that is off balance (`OffBalance`, "reeling" on screen). An action **makes** one or **spends** one (`Spends`): a spent opening is over.

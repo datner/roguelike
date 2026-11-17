@@ -66,6 +66,7 @@ Read 172 lines (every `log.push` and `Subject::sentence` in `game/src`), kept 16
 | Where | Before | After |
 | --- | --- | --- |
 | A sleeper first in view (`game/src/sleep.rs`, `note`) | — | The goblin is asleep. |
+| The first auto-explore pass stops with only slivers left (`game/src/explore.rs`, `NOOKS`) | Nothing left to find here; > goes deeper. | Only nooks and crannies are left; explore again to search them. |
 
 ## Intents: what a hostile will do next
 

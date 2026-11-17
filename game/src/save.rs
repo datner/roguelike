@@ -42,7 +42,7 @@ use crate::technique::{Missing, Names, TechniqueDef};
 use crate::time::{Tick, Timer, Timers};
 
 /// Bumped on any change to the format. Older saves are refused, not migrated.
-pub const SAVE_VERSION: u32 = 72;
+pub const SAVE_VERSION: u32 = 73;
 
 #[derive(Debug)]
 pub enum SaveError {
@@ -142,6 +142,7 @@ struct Save {
     player: u32,
     next_spawn_seq: u64,
     explore_items: ExploreItems,
+    explore_slivers: bool,
     place: crate::dive::Place,
     dives: u32,
     phase: String,
@@ -360,6 +361,7 @@ pub fn to_ron(state: &GameState) -> Result<String, SaveError> {
         player: must_refer(state.player)?,
         next_spawn_seq: state.next_spawn_seq,
         explore_items: state.explore_items,
+        explore_slivers: state.explore_slivers,
         place: state.place.clone(),
         dives: state.dives,
         phase: state.phase.clone(),
@@ -484,6 +486,7 @@ pub fn from_ron(text: &str, blueprints: Blueprints) -> Result<GameState, LoadErr
         remembered_items,
         next_spawn_seq: save.next_spawn_seq,
         explore_items: save.explore_items,
+        explore_slivers: save.explore_slivers,
         place: save.place,
         dives: save.dives,
         phase: save.phase,
