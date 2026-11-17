@@ -47,11 +47,11 @@ that row and no code. The owner rules on the stand-ins by ear from `scripts/hear
 | `step` | `Fx::Move` (`Step`) of the visitor | a soft footfall; lower and wetter on water, a brush on grass |
 | `shift` | `Fx::Move` of a creature in view | a quieter, drier footfall |
 | `thrown` | `Fx::Move` (`Shoved`, `Leapt`) | a scrape, then a landing |
-| `blow-light`, `blow-solid`, `blow-heavy` | `Fx::Strike` by `Weight`, at contact | a tick; a thud; a low thud with a tail, after a held frame's silence |
+| `blow-light`, `blow-solid`, `blow-heavy` | `Fx::Strike` by `Weight`, at contact | a tick; a thud; a low thud with a tail that rings through the held frame |
 | `miss` | an `Outcome` of miss or dodge | a short breath of air |
 | `turned` | an `Outcome` of block or deflect | a dull knock |
 | `loosed`, `struck` | a flight's start and its landing | a string's snap; a small hit |
-| `cast` | a spell's effect | a rising hum, short |
+| `cast` | a spell's effect (no source yet: the stream does not tell a spell's flight from a missile's, so a spell is `loosed` and `struck` until `casters`) | a rising hum, short |
 | `death` | `Fx::Death` of a creature, as it starts to sink | a breath out and a settling |
 | `end` | `Fx::Death` of the visitor | one low tone as the light closes, the air fading under it over 1.5 s |
 | `heard` | `Fx::Heard` (below) | a blow-solid, low-passed and far, from its side |
@@ -62,8 +62,9 @@ interface sounds are 0.1's (`first-hour`).
 
 **Cues are timed by the motion plan.** `Effects::plan` already says when each effect starts on
 the motion clock; a cue starts with its effect (a blow's at contact, a death's when the sinking
-starts). The held frame is silence: nothing new starts in it, and what is sounding is not
-cut. With motion off (`still`) the cues of a turn start together at once.
+starts). A blow's cue starts as its held frame starts, with the flash, and rings through it
+(Why: a blow heard after its stop reads as lag; slice 1 built it at the stop's end and slice
+3 moves it). Nothing else starts in a held frame, and what is sounding is not cut. With motion off (`still`) the cues of a turn start together at once.
 
 **Small, placed, and never doubled.** A cue's level falls with distance from the visitor
 (nothing past 12 tiles), it sits left or right by its column (a pan of at most 0.6, so nothing
