@@ -3,7 +3,7 @@ permalink: roguelike/plans/hostiles
 title: hostiles
 type: note
 status: open
-open_slices: 6
+open_slices: 5
 ---
 
 # Plan: hostiles (shoves that earn their turn, flights that hold, doors that matter)
@@ -237,7 +237,7 @@ about level (pit fighter 13 to 14, duelist 14 to 13). Castle moved more (wandere
 floor 6, hedge mage 15 to 19, fletcher 10 to 8); slice 6 reads whether that is rallying or noise.
 Keypresses per floor moved by single digits.
 
-### 5. The stumble — open (development)
+### 5. The stumble — done (development)
 
 - Add `Stumbles { chance_bp }` (blueprint part); in the move applier, a `Fleeing` mover with it
   rolls on the combat stream: a stumble keeps it in place and unbalances it (`effect::unbalance`),

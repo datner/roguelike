@@ -3,6 +3,7 @@
 use std::ops::ControlFlow;
 
 use hecs::Entity;
+use rand::RngExt;
 
 use crate::ammo;
 use crate::blueprint::BlueprintId;
@@ -812,6 +813,17 @@ fn try_move(state: &mut GameState, entity: Entity, dir: Dir) {
         return;
     }
 
+    // A fleeing creature that stumbles keeps its place, off balance. Only a
+    // fleer with the part draws, so every other seeded world is unchanged.
+    if stumbles(state, entity) {
+        if crate::ai::can_see_player(state, entity) {
+            let line = Subject::of(&state.world, entity).sentence("stumble", "");
+            state.log.push(line);
+        }
+        effect::unbalance(state, entity);
+        return;
+    }
+
     relocate(state, entity, target, fx::Moved::Step);
     // When it last stepped: a shot drawn on the move is a snap shot.
     let _ = state
@@ -824,6 +836,23 @@ fn try_move(state: &mut GameState, entity: Entity, dir: Dir) {
     if entity == state.player {
         state.commands.push_back(Command::FindItems(entity));
     }
+}
+
+/// Whether a fleeing `entity` with `Stumbles` stumbles on this step: the one
+/// roll, on the combat stream.
+fn stumbles(state: &mut GameState, entity: Entity) -> bool {
+    if !state.world.satisfies::<&crate::entity::Fleeing>(entity) {
+        return false;
+    }
+    let Some(chance) = state
+        .world
+        .get::<&crate::entity::Stumbles>(entity)
+        .ok()
+        .map(|stumbles| stumbles.chance_bp)
+    else {
+        return false;
+    };
+    state.rngs.combat.random_range(0..effect::BASIS_POINTS) < u64::from(chance)
 }
 
 /// Announces each floor item under `finder` the first time they stand on it.
@@ -1281,6 +1310,70 @@ pub(crate) mod tests {
             .make(&mut state);
         state.run(Command::TryMove(goblin, Dir::N));
         assert_eq!(energy(&state, goblin), -cost::RUBBLE_STEP);
+    }
+
+    fn stumbler(chance_bp: u32, fleeing: bool) -> (GameState, Entity) {
+        let data = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
+        let mut state = crate::state::tests::bare_state_with(data);
+        let goblin = thing("goblin")
+            .health(5)
+            .hostile()
+            .at(5, 5)
+            .energy(0)
+            .make(&mut state);
+        state
+            .world
+            .insert_one(goblin, crate::entity::Stumbles { chance_bp })
+            .unwrap();
+        if fleeing {
+            let flight = crate::entity::Fleeing {
+                chased: state.now,
+                toward: None,
+            };
+            state.world.insert_one(goblin, flight).unwrap();
+        }
+        (state, goblin)
+    }
+
+    #[test]
+    fn a_fleer_that_stumbles_stays_and_reels() {
+        let (mut state, goblin) = stumbler(10_000, true);
+        state.run(Command::TryMove(goblin, Dir::N));
+        assert_eq!(
+            *state.world.get::<&Position>(goblin).unwrap(),
+            Position { x: 5, y: 5 }
+        );
+        assert!(!crate::effect::openings(&state.world, goblin, state.now).is_empty());
+    }
+
+    #[test]
+    fn a_fleer_that_does_not_stumble_steps() {
+        let (mut state, goblin) = stumbler(0, true);
+        state.run(Command::TryMove(goblin, Dir::N));
+        assert_eq!(
+            *state.world.get::<&Position>(goblin).unwrap(),
+            Position { x: 5, y: 4 }
+        );
+        assert!(crate::effect::openings(&state.world, goblin, state.now).is_empty());
+    }
+
+    #[test]
+    fn only_a_fleer_with_the_part_draws() {
+        // The part without a flight, and a flight without the part: neither rolls.
+        let (mut state, goblin) = stumbler(10_000, false);
+        let before = state.rngs.combat.clone();
+        state.run(Command::TryMove(goblin, Dir::N));
+        assert_eq!(state.rngs.combat, before);
+        assert_eq!(state.world.get::<&Position>(goblin).unwrap().y, 4);
+        let (mut state, goblin) = stumbler(10_000, true);
+        state
+            .world
+            .remove_one::<crate::entity::Stumbles>(goblin)
+            .unwrap();
+        let before = state.rngs.combat.clone();
+        state.run(Command::TryMove(goblin, Dir::N));
+        assert_eq!(state.rngs.combat, before);
+        assert_eq!(state.world.get::<&Position>(goblin).unwrap().y, 4);
     }
 
     #[test]

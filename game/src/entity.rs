@@ -40,7 +40,7 @@ macro_rules! with_components {
                 /// What its own blows carry.
                 Natural,
                 Footwork, Blow, Dash, Loose, Stamina, OffBalance, Material, Yields,
-                Desperate,
+                Desperate, Stumbles,
                 Recipes, Salvage, Sleeps,
             ],
             state: [
@@ -967,6 +967,14 @@ pub struct Morale {
 pub struct Fleeing {
     pub chased: Tick,
     pub toward: Option<(i32, i32)>,
+}
+
+/// A fleer's step may fail: it rolls `chance_bp` of 10 000 on the combat stream
+/// in the move's applier, and a stumble keeps it in place and off balance
+/// (docs/plans/hostiles.md). On no blueprint until the bench rules.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Stumbles {
+    pub chance_bp: u32,
 }
 
 /// An effect that logs neither its start nor its end: something else already
