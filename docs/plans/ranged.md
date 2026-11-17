@@ -3,7 +3,7 @@ permalink: roguelike/plans/ranged
 title: ranged
 type: note
 status: open
-open_slices: 9
+open_slices: 8
 ---
 
 # Plan: ranged — a ranged fight where the best action changes with the ground and the draw
@@ -29,16 +29,15 @@ change which action is best from turn to turn, each seen before acting:
 3. **Archers that read the ground.** The goblin archer draws before it looses (its intent says so)
    and takes cover, so the player's answer depends on what it is doing now.
 
-Why it is dull today is under `## Diagnosis`. The design in `## Decisions` is `[Claude]` until the
-owner rules on `## Questions for the owner` (with `## Proposed GDD text`, after
-`## Connections`); no build slice runs before slice 1.
+Why it is dull today is under `## Diagnosis`. The design in `## Decisions` is the owner's, ruled
+2026-11-17 on `## Questions for the owner` (with `## Proposed GDD text`, after `## Connections`).
 
 ## Decisions
 
-All `[Claude]` until the owner rules (questions below, each with its recommendation). Directions
+The owner ruled on every question (under them); what he took up carries no `[Claude]`. Directions
 weighed and left out are at the end of this section.
 
-- **A ranged shot has three grades, by the draw.** `[Claude]`
+- **A ranged shot has three grades, by the draw.**
   - **snap**: loosed within `SETTLE` of the shooter's last shot with a step between (as now): −20%.
   - **plain**: anything else (as now): no change.
   - **aimed**: loosed while the shooter's draw holds: `AIMED_BP` (+2000, +20%) to hit and
@@ -53,13 +52,13 @@ weighed and left out are at the end of this section.
   a wait) keeps it. Why timestamps and no duration: it is the `Strode`/`Loosed` pattern already
   used for snap shots (ADR 0006: read from timestamps, no countdown); nothing expires on its own,
   so no timer exists.
-- **Being hit does not spoil a draw.** `[Claude]` Why: if it did, a shooter loosing plain every
+- **Being hit does not spoil a draw.** Why: if it did, a shooter loosing plain every
   turn would keep an archer from ever aiming, and the best action would again never change.
 - **Expected damage is even on purpose.** Two plain shots against one draw and one aimed shot:
   at 75% to hit, 1.5 against 1.43 blows' damage plus an opening; at 50% (far past steady), 1.0
   against 1.05. Which is better is decided by the situation (how far the foe is, how many, whether
   an opening will be spent, whether you are in cover), not by the numbers. The bench moves them.
-- **The player draws with the wait key.** `[Claude]` A `PlayerAction::Wait` becomes
+- **The player draws with the wait key.** A `PlayerAction::Wait` becomes
   `Command::Draw` when the player wields a launcher with an arrow ready, a hostile is in view, and
   the player is not already drawn; otherwise it is a plain wait. The status line shows "Drawn" while
   the draw holds. No new key. Why: holding still to aim is what waiting with a bow means, and
@@ -68,14 +67,27 @@ weighed and left out are at the end of this section.
   do, and the existing spenders (`Lunge`, `VerticalSlash`, `HeavySwing`, the knives) spend it. The
   opening's +20% to hit applies to the shooter's next ranged shot too. On screen it stays
   "reeling".
-- **Cover is a terrain: the boulder.** `[Claude]` `Tile::Boulder`: not walked, seen across, missiles
+- **Cover is a terrain: the boulder.** `Tile::Boulder`: not walked, seen across, missiles
   and areas cross it (`is_clear` and `is_transparent`, not `is_open`, not `is_way`, not `is_drop`).
   It does one thing: **a missile whose line crosses a boulder on the tile next to its target
   loses `COVER_BP`** (2500, 25%), named "cover" in the odds' reasons. A boulder next to the shooter
-  costs it nothing (you loose over your own cover). Missiles only, fired or thrown (a strike with a
-  `steady` range, as the phase's falloff is judged); spells are casting's fight, not this plan's.
+  costs it nothing (you loose over your own cover). Missiles are fired or thrown shots (a strike
+  with a `steady` range, as the phase's falloff is judged) **and missile spells** (owner, 2026-11-17).
   It gives existing techniques a target: a shove or push kick into a boulder stops, so the shoved
   is off balance (the existing rule for anything not open).
+- **A missile spell is a bolt; the rest ignore cover.** The code already tells them apart: in
+  `spell::footprint` a spell flies its line when it has no `Area` and a `strike` (a bolt: firebolt,
+  magic missile, blood bolt, chain lightning's first leg; the arcane lance is a beam, so not), or an `Area` of `Shape::Burst`
+  (it flies, then bursts). Owner: cover blocks "a bolt that flies its line"; an area, a touch and
+  a summons ignore it. So a **missile spell is one with a `strike` and no `Area`** (`spell::
+  is_missile(&Ready)`); a `Burst` is an area, so a fireball ignores cover, as do cone, beam, nova,
+  summons and runes. A spell rolls no to-hit (a bolt hits the first creature on its line), so
+  cover cannot take hit chance off it: a covered bolt is **stopped by the boulder** with chance
+  `COVER_BP` (the same 25%), one roll on the spell stream (`state.rngs.spell`, after the fizzle
+  roll, only when covered), and the log and the aim preview say "cover". A chain checks its first
+  leg only (the line from the caster to its first victim). Why a stop chance: it reads as "blocks",
+  keeps the 25% one number for arrows and bolts, and has a precedent in the fizzle chance (basis
+  points, spell stream, shown before casting).
 - **The line cover reads is the flight's line.** `ranged::line(attacker, defender)`, its
   second-to-last tile. Why: `flight` follows the same Bresenham line to the target's tile, so the
   preview, the odds and the arrow agree (ADR 0013).
@@ -88,7 +100,7 @@ weighed and left out are at the end of this section.
   hostile with it, about to perform a `Loose` technique that `technique_at` accepts, draws first
   (`Plan::Draw`, `Command::Draw`) unless its draw already holds. So its rhythm is draw, loose,
   draw, loose, and an archer that stepped (kited, was pressed, took cover) must draw again.
-- **A hostile's draw is a forecast, not a telegraph.** `[Claude]` Its intent reads "draws on
+- **A hostile's draw is a forecast, not a telegraph.** Its intent reads "draws on
   {target}", and its map tint marks the line its shot would fly now, as a shot's forecast does
   today (ADR 0030). At its next turn it looses at its enemy wherever it is then (re-aimed). The
   answers: step behind a boulder (cover), break its sight (it searches, and its step loses the
@@ -100,7 +112,8 @@ weighed and left out are at the end of this section.
   from that enemy (same rule as the odds: a boulder on the line's tile next to it), not adjacent
   to any enemy, and from which `technique_at` would still accept its shot, steps there (`Plan::Step`
   with a new gait, intent "taking cover"). Ties in `Dir::ALL` order. It runs after the
-  shaken/pressed branch and before drawing. Why one step only: no search, no rng, readable; the
+  shaken/pressed branches (flight and rally, then a skirmisher's `Gait::Back`) and before its
+  spell, technique and drawing branches. Why one step only: no search, no rng, readable; the
   player flanks by moving so the boulder is off the line.
 - **The bot draws by policy, not by judgement.** A bench act `Act::Draw` draws when the nearest
   foe is at least `far` tiles off and not adjacent to the build, and a new action kind, `draw`, is
@@ -111,7 +124,9 @@ weighed and left out are at the end of this section.
   (built with `grammar::Subject`); status line "Drawn"; the boulder's name "boulder". Look text of
   a short bow and the crude bow unchanged.
 - **Saves.** `Drawn`, `Draws`, `TakesCover` and the new tile bump `SAVE_VERSION`.
-- **Determinism.** No new rng draw: the draw, cover and taking cover read the world only. Boulders
+- **Determinism.** The draw, cover on a shot and taking cover read the world only. The one new
+  rng draw is a covered missile spell's stop roll, on the spell stream, only when covered, so
+  no seeded cast changes unless a boulder covers it. Boulders
   draw on the map stream after the grass, so seeded Caves floors change (expected, mentioned in
   the slice's commit).
 
@@ -132,7 +147,7 @@ Directions weighed and left out:
 
 ## Slices
 
-### 1. The rulings — open (mechanical)
+### 1. The rulings — done (mechanical)
 
 - Under each question in `## Questions for the owner`, write the owner's ruling as the main
   session gives it.
@@ -194,9 +209,10 @@ the slice is marked done and committed.
 
 - Add the part `Draws` (a marker on the blueprint list in `with_components!`); bump `SAVE_VERSION`
   if slice 2's bump has shipped.
-- In `ai::plan`, after the `TechniqueAi` branch has chosen a `Loose` technique (`Loose` on it), if
-  the actor has `Draws` and `ranged::drawn` is false, return `Plan::Draw { at, foe }` instead;
-  `decide` maps it to `Command::Draw`.
+- In `ai::branches`, in the `TechniqueAi` branch (`technique_at` returned a technique with `Loose`
+  on it), if the actor has `Draws` and `ranged::drawn` is false, return `Plan::Draw { at, foe }`
+  instead of `Plan::Perform`. Add the variant to `Plan`; `decide` maps it to `Command::Draw(actor)`
+  and `ai::intent` to `IntentKind::Drawing` (beside the `Plan::Perform` arm).
 - Add `IntentKind::Drawing`: target the foe, tiles the forecast shot's line (as a shot's are
   built today); `front/src/text.rs` words it "draws on {target}".
 - Add `Draws` to `data/entities/GoblinArcher.ron`.
@@ -216,13 +232,29 @@ and committed.
   boulder.
 - In `combat::odds_explained`, for a strike with a `steady` range, subtract `COVER_BP` (2500) when
   `in_cover(attacker, defender)`, with the reason "cover".
+- Add `spell::is_missile(&Ready) -> bool`: `strike.is_some() && area.is_none()` (the bolt arm of
+  `footprint`'s `flies`; a `Burst` is an area and so is not one). In `spell::cast`, after the
+  fizzle roll and before damage, if `is_missile` and the first of `footprint.caught` stands in
+  cover from the caster (`ranged::in_cover(from, its tile)`), roll `state.rngs.spell` against
+  `COVER_BP`: on a stop, log "{spell} strikes the boulder." (built with `grammar::Subject`), deal
+  no damage, and still pay and recharge as a cast. A chain checks its first leg only; a `Burst`,
+  cone, beam, nova, summons and a rune ignore cover.
+  Why on the spell stream and after the fizzle roll: it is a casting chance, like the fizzle, and
+  casters who meet no boulder draw nothing new.
+- In `inspect_cast` (or the aim text beside the fizzle chance), when the aimed tile is a
+  missile spell's first victim in cover, add "cover: 25% stopped" to what the aim preview says;
+  keep `footprint` the one answer for the cast and `aim`. Load `add-spell` and `add-ui` for this.
 - Add `Dungeon.boulders` (default 0) and dig them in `dive::build` after the grass, on the map
   stream, by the rules in Decisions ("Boulders are dug like grass"); set Caves to 8.
 - If the Look box describes terrain, add the boulder's line: "Covers whoever stands behind it from
   missiles across it."
 - Test (on `map::tests::room` with tiles set by hand): a missile across a boulder beside its
   target loses the step and names "cover"; one beside the shooter does not; a melee blow does not;
-  arrows fly over a boulder; nothing walks onto one; a shove into one stops and leaves the shoved
+  arrows fly over a boulder; a bolt spell (a hand-built one: `strike`, no `Area`) cast across a
+  boulder beside its target is stopped on a roll under `COVER_BP` and not on one over it (set
+  the spell stream with a seed or a sure-roll helper), is not stopped with the boulder beside
+  the caster, and says "cover" in the aim preview; a burst, a beam and a summons across the same
+  boulder are never stopped; nothing walks onto one; a shove into one stops and leaves the shoved
   reeling; a dungeon without boulders generates the same floor as before; the stairs stay
   reachable.
 
@@ -245,16 +277,20 @@ done and committed.
 
 - Add the part `TakesCover` (a marker); bump `SAVE_VERSION` if not already bumped by an
   unreleased slice.
-- In `ai::plan`, after the shaken/pressed branch and before the spell and technique branches: for
-  an actor with `TakesCover`, not in cover from its nearest enemy (`ranged::in_cover(enemy, me)`),
+- In `ai::branches` (the list `ai::plan` wraps; it is where `Plan::Step` is built), inside the
+  `nearest_enemy` block, after the `Skirmish` `Gait::Back` return and before the `SpellAi` branch
+  (the flee and rally branch above it is a different branch: leave it): for an actor with
+  `TakesCover`, not in cover from its nearest enemy (`ranged::in_cover(enemy, me)`),
   take the first `Dir::ALL` step to a passable tile that is in cover from that enemy, not adjacent
   to any enemy, and from which `technique_at` would accept its shot; return `Plan::Step(Gait::Cover,
   dir)`.
   Why the shot check: cover the archer cannot shoot from is a hiding place, and hiding is the
   `hostiles` plan's.
-- Add `IntentKind::TakingCover` for `Gait::Cover`; `front/src/text.rs` words it "taking cover".
+- Add `Gait::Cover` and `IntentKind::TakingCover`: `ai::intent`'s gait match (beside `Gait::Back`
+  to `BackingOff`) maps it; `front/src/text.rs` words it "taking cover". `plan`'s door check
+  (`Plan::Open`) already wraps any `Plan::Step`, so no change there.
 - Add `TakesCover` to `data/entities/GoblinArcher.ron`.
-- Leave every other branch of `ai::plan` in its order. Why: the `hostiles` plan changes fleeing,
+- Leave every other branch of `ai::branches` in its order. Why: the `hostiles` plan changes fleeing,
   shoving and doors in the same function; touch only the new branch.
 - Test: an archer in the open with a boulder-covered tile beside it steps there, then draws; with
   none it draws where it stands; already in cover it stays; it never steps next to an enemy; the
@@ -296,7 +332,8 @@ and committed.
 
 ## Out of scope
 
-- Casting as a fight of its own (spells under cover, disciplines as the choice): its own plan.
+- Casting as a fight of its own (disciplines as the choice, areas and summons under cover): its
+  own plan. Only a bolt's stop chance behind a boulder is here (owner ruling 6).
 - How hostiles flee, shove and use doors (`hostiles`), and kiting changes.
 - A floor bot that seeks cover or reads intents.
 - New launchers (longbow, crossbow), new arrows, new ranged techniques.
@@ -316,8 +353,10 @@ and committed.
   `effect::unbalance` from `ranged::launch` *(planned: slices 2, 5)*.
 - techniques: `Spends` on a technique or knife spends the opening an aimed hit makes
   *(planned: slice 2)*.
-- ai: `Draws` and `TakesCover` are read in `ai::plan`, and `ai::intent` forecasts the draw
-  *(planned: slices 4, 7)*.
+- ai: `Draws` and `TakesCover` are read in `ai::branches` (the list `ai::plan` wraps), and
+  `ai::intent` forecasts the draw *(planned: slices 4, 7)*.
+- spells: a covered bolt (`spell::is_missile`) is stopped by `COVER_BP` in `spell::cast`, from the
+  spell stream *(planned: slice 5)*.
 
 ## Diagnosis
 
@@ -350,39 +389,45 @@ numbers are the whole fight.
 
 ## Questions for the owner
 
-Each has its recommendation; slice 1 writes the ruling in.
+Each had its recommendation; the owner's rulings (2026-11-17) are under them.
 
 1. A hostile's draw: a forecast that re-aims at release (recommended), or a telegraph with its
    line fixed so a sidestep wastes it?
+   **Ruling:** a forecast that re-aims at release, as recommended.
 2. The player draws with the wait key when a hostile is in view and the bow is ready (recommended),
    or with a new key?
+   **Ruling:** the wait key, as recommended.
 3. Cover: a new terrain, the boulder, that does only that (recommended); rubble that also gives
    cover; or the wall-corner rule with no new terrain? And its name ("boulder" is a placeholder).
+   **Ruling:** the boulder, as recommended; the name "boulder" stands for now.
 4. Does being hit spoil a draw? Recommended no (a hit that spoils lets plain shots lock an archer
    out).
+   **Ruling:** no, as recommended.
 5. Does an aimed full hit make an opening? Recommended yes (the GDD's "a pinned cloak").
+   **Ruling:** yes, as recommended.
 6. Does cover apply to spells? Recommended no: missiles only, and casting gets its own plan.
-
-Rulings (owner, 2026-11-17): 1–5 as recommended; the name "boulder" stands for now. 6: **no** —
-cover blocks a spell that is a missile (a bolt that flies its line); a spell that is not a missile
-(an area, a touch, a summons) ignores it. Slice 1 rewrites the Decisions bullet and the cover
-slice's steps to match.
+   **Ruling:** departs from the recommendation. Cover blocks a spell that is a missile (a bolt
+   that flies its line); a spell that is not a missile (an area, a touch, a summons) ignores it.
+   Decisions ("A missile spell is a bolt") says how the code tells them apart and what cover does
+   to one; slice 5 builds it.
 
 ## Proposed GDD text
 
-For the main session to apply after the rulings (slice 1). All `[Claude]`.
+Applied to `docs/gdd.md` in slice 1, as ruled; the lines the owner took up carry no `[Claude]`.
+The cover sentence below is the ruling's wording (missile spells included).
 
 Fights, replacing the "Casting and shooting are fights of their own" bullet's shooting half:
 
-> - **Shooting is ground and the draw.** [Claude] A ranged shot is snap (drawn on the move), plain,
+> - **Shooting is ground and the draw.** A ranged shot is snap (drawn on the move), plain,
 >   or aimed (the shooter drew and held a turn): surer, harder, and a full hit makes an opening.
->   A boulder next to a creature, between it and the shooter, covers it. Archers draw before they
->   loose and take cover; the answer is a step: behind a boulder, out of sight, at its elbow.
->   **Now:** planned (`ranged`).
+>   A boulder next to a creature, between it and the shooter, covers it from arrows and from
+>   bolts (a spell that flies its line); an area, a touch or a summons ignores it. Archers draw
+>   before they loose and take cover; the answer is a step: behind a boulder, out of sight, at
+>   its elbow. **Now:** planned (`ranged`).
 
 Terrain, a row:
 
-> | Boulder | [Claude] Covers whoever stands behind it from missiles across it |
+> | Boulder | Covers whoever stands behind it from missiles across it, arrows and bolts |
 
 How the systems feed each other, Fights' "Thin or missing": "casting has no decisions of its
 own" (shooting is this plan's).
