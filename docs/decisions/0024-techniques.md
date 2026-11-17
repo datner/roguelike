@@ -63,14 +63,18 @@ turning it on later must not mean a refactor.
   style, ADR 0019). Bonuses apply where the technique is readied, so the
   list and the aim preview show them.
 
-- **Forms are steps of a group.** A `Combo` on a technique places it in a
-  group at a step; the performer's `Performed` records the last step and
-  when, and the next step continues the run only within `within` ticks of
-  it (ADR 0006). Continuing earns the step's bonus and more XP per step of
-  the run; `Need::Continuing` makes a step only follow the one before. No
-  technique names another, so forms are pure data. A group's first step
-  says whether the list shows every step or one row that turns into the
-  next.
+- **Forms are chains.** A `Combo` on a technique places it in a group at a
+  step. A chain is one go at the form: it opens when the actor performs the
+  first step (`Performed` records the last step and the chain's length) and
+  stays open only while each action of the actor is the next step; any
+  other action, or a last step with no next one known, ends it
+  (`technique::end_chain`). The first step recharges when the chain ends,
+  never while it goes; later steps recharge nothing. Continuing earns the
+  step's bonus and more XP per step of the chain; `Need::Continuing` makes a
+  step only follow the one before. No technique names another, so forms are
+  pure data. The list shows a form as one row: the next step while a chain
+  is open, else the first. (Amended by play-fixes slice 1: it was a window
+  of `within` ticks with each step recharging on its own.)
 
 - **Creatures perform them** with `TechniqueAi`, before a bump or a step:
   the first technique, in the order known, whose shared check passes and

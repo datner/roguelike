@@ -1272,40 +1272,28 @@ pub struct Technique {
 }
 
 /// A step of a form (ADR 0024): techniques of one `group`, performed in
-/// order of `step`, each within `within` ticks of the one before. A step
-/// that continues the run gains its bonus, and every blow of a run trains
-/// `xp_pct` percent more per step already in it.
+/// order of `step`, each the actor's very next action after the one before.
+/// A step that continues the chain gains its bonus, and every blow of a chain
+/// trains `xp_pct` percent more per step already in it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Combo {
     pub group: String,
     pub step: u32,
-    pub within: u64,
     pub accuracy: i32,
     pub damage_pct: i32,
     pub riders: Vec<Rider>,
     pub xp_pct: u32,
-    /// Read from the first step.
-    pub display: ComboDisplay,
 }
 
-/// How the technique list shows a form.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub enum ComboDisplay {
-    /// Every step, each its own row.
-    #[default]
-    Steps,
-    /// One row: the step that would come next.
-    Turns,
-}
-
-/// Creature part: the last step of a form it performed, when, and how many
-/// steps the run has had (ADR 0024). Read against `within` on the next step.
+/// Creature part: a form's open chain: the last step performed and how many
+/// steps the chain has had (ADR 0024). Present only while the chain is open;
+/// the actor's next action that is not the next step removes it
+/// (`technique::end_chain`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Performed {
     pub group: String,
     pub step: u32,
-    pub at: crate::time::Tick,
-    pub run: u32,
+    pub chain: u32,
 }
 
 /// What a technique gains while the style whose skill is `style` is

@@ -3,7 +3,7 @@ permalink: roguelike/plans/play-fixes
 title: play-fixes
 type: note
 status: open
-open_slices: 8
+open_slices: 7
 ---
 
 # Plan: play-fixes — the rough edges the owner hit in play before the 0.0 gate
@@ -136,7 +136,7 @@ ends.
 
 ## Slices
 
-### 1. Forms are chains — open (development)
+### 1. Forms are chains — done (development)
 
 - Reproduce first, in `technique.rs` tests, with an inline three-step form whose opener has a
   recharge (the shape of the existing `form` helper): (a) step 1, a wait, then step 2 is refused

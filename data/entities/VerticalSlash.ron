@@ -14,9 +14,7 @@
             combo: (
                 group: "tri-sword",
                 step: 2,
-                within: 200,
                 xp_pct: 50,
-                display: Turns,
                 accuracy: 1,
                 damage_pct: 15,
             ),

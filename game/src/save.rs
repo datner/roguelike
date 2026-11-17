@@ -42,7 +42,7 @@ use crate::technique::{Missing, Names, TechniqueDef};
 use crate::time::{Tick, Timer, Timers};
 
 /// Bumped on any change to the format. Older saves are refused, not migrated.
-pub const SAVE_VERSION: u32 = 69;
+pub const SAVE_VERSION: u32 = 70;
 
 #[derive(Debug)]
 pub enum SaveError {
@@ -1084,12 +1084,10 @@ mod tests {
             combo: Some(crate::entity::Combo {
                 group: "tri-sword".to_string(),
                 step: 2,
-                within: 200,
                 accuracy: 1,
                 damage_pct: 15,
                 riders: Vec::new(),
                 xp_pct: 50,
-                display: crate::entity::ComboDisplay::Turns,
             }),
         };
         let lunge = thing("lunge")
@@ -1126,8 +1124,7 @@ mod tests {
             Performed {
                 group: "tri-sword".to_string(),
                 step: 1,
-                at: Tick::default(),
-                run: 1,
+                chain: 1,
             },
         );
         let goblin = thing("goblin").at(3, 1).health(5).make(&mut state);

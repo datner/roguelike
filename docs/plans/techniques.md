@@ -140,6 +140,7 @@ component: blueprint `ComponentDef`, `SavedComponent` + round-trip test, `SAVE_V
   aside.
 
 ### 6. Combos: the tri-sword — done
+- Later: forms became chains (no `within`, no `display`, a chain ends on any other action and the opener recharges then): `docs/plans/play-fixes.md` slice 1.
 - `Performed { technique, at: Tick }` on the actor (the last technique and when), written by `Perform`.
 - As built: a `combo: { group, step, within, accuracy, damage_pct, riders, xp_pct, display }` entry
   instead of naming the technique before, so no technique refers to another: a step continues a run

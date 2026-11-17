@@ -16,9 +16,7 @@
             combo: (
                 group: "bow dance",
                 step: 2,
-                within: 200,
                 xp_pct: 50,
-                display: Steps,
                 accuracy: 1,
             ),
         ),

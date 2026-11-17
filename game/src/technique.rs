@@ -17,7 +17,7 @@ use crate::entity::{
     Area, Blow, Dash, Name, Need, OffBalance, Pool, PoolRates, Position, Recharging, Rider, Shape,
     Stamina, Stats, StyleBonus, Technique, Telegraph, WindUp,
 };
-use crate::entity::{Combo, ComboDisplay, Loose, PartKind, Performed};
+use crate::entity::{Combo, Loose, PartKind, Performed};
 use crate::event::EventRegistry;
 use crate::grammar::Subject;
 use crate::holding;
@@ -28,7 +28,6 @@ use crate::side;
 use crate::skill::{self, Domain, SkillBook, SkillId};
 use crate::spell;
 use crate::state::GameState;
-use crate::time::Tick;
 use crate::view::ItemRef;
 
 /// A `Technique` as written in RON and saves: skills and effects by name.
@@ -59,7 +58,6 @@ pub struct TechniqueDef {
 pub struct ComboDef {
     pub group: String,
     pub step: u32,
-    pub within: u64,
     #[serde(default)]
     pub accuracy: i32,
     #[serde(default)]
@@ -68,8 +66,6 @@ pub struct ComboDef {
     pub riders: Vec<RiderDef>,
     #[serde(default)]
     pub xp_pct: u32,
-    #[serde(default)]
-    pub display: ComboDisplay,
 }
 
 /// A `StyleBonus` as written in RON and saves: the style by its skill's name.
@@ -223,7 +219,6 @@ impl Names<'_> {
         Ok(Combo {
             group: combo.group.clone(),
             step: combo.step,
-            within: combo.within,
             accuracy: combo.accuracy,
             damage_pct: combo.damage_pct,
             riders: combo
@@ -232,7 +227,6 @@ impl Names<'_> {
                 .map(|rider| self.rider(rider))
                 .collect::<Result<_, _>>()?,
             xp_pct: combo.xp_pct,
-            display: combo.display,
         })
     }
 
@@ -240,7 +234,6 @@ impl Names<'_> {
         Ok(ComboDef {
             group: combo.group.clone(),
             step: combo.step,
-            within: combo.within,
             accuracy: combo.accuracy,
             damage_pct: combo.damage_pct,
             riders: combo
@@ -249,7 +242,6 @@ impl Names<'_> {
                 .map(|rider| self.rider_def(rider))
                 .collect::<Result<_, _>>()?,
             xp_pct: combo.xp_pct,
-            display: combo.display,
         })
     }
 
@@ -439,17 +431,14 @@ pub(crate) fn inspect(
     let bonuses: Vec<&StyleBonus> = data
         .bonuses
         .iter()
-        .filter(|bonus| {
-            following(world, actor, bonus.style)
-                && skill::level(skill::xp(world, actor, bonus.style)) >= bonus.from_level
-        })
+        .filter(|bonus| bonus_applies(world, actor, bonus))
         .collect();
     let sum = |part: fn(&StyleBonus) -> i32| bonuses.iter().map(|&bonus| part(bonus)).sum::<i32>();
     // How long the run is that this would continue, if it continues one.
     let run = data
         .combo
         .as_ref()
-        .and_then(|combo| continues(world, actor, combo, state.now));
+        .and_then(|combo| continues(world, actor, combo));
     let combo = data.combo.as_ref().filter(|_| run.is_some());
     let loose = world.get::<&Loose>(technique).ok().map(|loose| *loose);
     let shot = loose.unwrap_or_default();
@@ -517,8 +506,7 @@ pub(crate) fn inspect(
         performed: data.combo.as_ref().map(|combo| Performed {
             group: combo.group.clone(),
             step: combo.step,
-            at: state.now,
-            run: run.unwrap_or(0) + 1,
+            chain: run.unwrap_or(0) + 1,
         }),
         loose: loose.is_some(),
     };
@@ -541,12 +529,92 @@ fn scaled(base: u64, pct: i32) -> u64 {
     base * pct / 100
 }
 
-/// How many steps the run `combo` would continue has had, if `actor`'s last
-/// step of its form was the one before it, within its time.
-fn continues(world: &World, actor: Entity, combo: &Combo, now: Tick) -> Option<u32> {
+/// How many steps the chain `combo` would continue has had, if `actor`'s chain
+/// is open and its last step was the one before it.
+fn continues(world: &World, actor: Entity, combo: &Combo) -> Option<u32> {
     let last = world.get::<&Performed>(actor).ok()?;
-    (last.group == combo.group && last.step + 1 == combo.step && now.since(last.at) <= combo.within)
-        .then_some(last.run)
+    (last.group == combo.group && last.step + 1 == combo.step).then_some(last.chain)
+}
+
+/// The techniques `actor` knows in form `group`, with their steps, first step
+/// first.
+fn steps_of(world: &World, actor: Entity, group: &str) -> Vec<(u32, Entity)> {
+    let mut steps: Vec<(u32, Entity)> = known(world, actor)
+        .into_iter()
+        .filter_map(|technique| {
+            let data = world.get::<&Technique>(technique).ok()?;
+            let combo = data.combo.as_ref().filter(|combo| combo.group == group)?;
+            Some((combo.step, technique))
+        })
+        .collect();
+    steps.sort_by_key(|&(step, _)| step);
+    steps
+}
+
+/// `data`'s recharge for `actor` now, scaled by the style bonuses it has.
+fn recharge_of(world: &World, actor: Entity, data: &Technique) -> u64 {
+    let pct = data
+        .bonuses
+        .iter()
+        .filter(|bonus| bonus_applies(world, actor, bonus))
+        .map(|bonus| bonus.recharge_pct)
+        .sum();
+    scaled(data.recharge, pct)
+}
+
+/// Whether `actor` follows `bonus`'s style at its level.
+fn bonus_applies(world: &World, actor: Entity, bonus: &StyleBonus) -> bool {
+    following(world, actor, bonus.style)
+        && skill::level(skill::xp(world, actor, bonus.style)) >= bonus.from_level
+}
+
+/// Ends `actor`'s open chain of form `group`: removes `Performed` and starts
+/// the opener's recharge. Why here and not at each step: the opener recharges
+/// once the chain is over, never while it goes (ADR 0024).
+fn close_chain(state: &mut GameState, actor: Entity, group: &str) {
+    let _ = state.world.remove_one::<Performed>(actor);
+    let Some(&(_, opener)) = steps_of(&state.world, actor, group).first() else {
+        return;
+    };
+    let recharge = state
+        .world
+        .get::<&Technique>(opener)
+        .map_or(0, |data| recharge_of(&state.world, actor, &data));
+    if recharge > 0 {
+        state.commands.push_back(Command::Recharge {
+            spell: opener,
+            duration: recharge,
+        });
+    }
+}
+
+/// Called where an action of `actor` becomes a turn (`time::submit` for the
+/// player, `time::act` for a creature), before it runs: an open chain ends
+/// unless `command` performs the form's next step.
+pub(crate) fn end_chain(state: &mut GameState, actor: Entity, command: &Command) {
+    let Some(chain) = state
+        .world
+        .get::<&Performed>(actor)
+        .ok()
+        .map(|chain| (*chain).clone())
+    else {
+        return;
+    };
+    if let &Command::Perform {
+        actor: performer,
+        technique,
+        ..
+    } = command
+        && performer == actor
+        && state.world.get::<&Technique>(technique).is_ok_and(|data| {
+            data.combo
+                .as_ref()
+                .is_some_and(|combo| continues(&state.world, actor, combo).is_some())
+        })
+    {
+        return;
+    }
+    close_chain(state, actor, &chain.group);
 }
 
 /// Whether `actor` follows the style whose skill is `style`.
@@ -586,7 +654,17 @@ fn unmet(
     let recharging = world
         .get::<&Recharging>(technique)
         .is_ok_and(|recharging| recharging.0.is_active(state.now));
-    if recharging {
+    // The opener of a form with an open chain is not ready: the chain must
+    // end before the form can start again.
+    let mid_chain = data.combo.as_ref().is_some_and(|combo| {
+        world
+            .get::<&Performed>(actor)
+            .is_ok_and(|chain| chain.group == combo.group)
+            && steps_of(world, actor, &combo.group)
+                .first()
+                .is_some_and(|&(_, opener)| opener == technique)
+    });
+    if recharging || mid_chain {
         return Some(format!("Your {name} is not ready."));
     }
     let book = state.blueprints.skills();
@@ -885,14 +963,23 @@ pub(crate) fn perform(state: &mut GameState, actor: Entity, technique: Entity, a
         let spent = pool.spend(ready.stamina, rates, state.now);
         let _ = state.world.insert_one(actor, Stamina(spent));
     }
-    if ready.recharge > 0 {
+    // A step of a form recharges nothing itself: the opener recharges when
+    // the chain ends (`close_chain`).
+    if let Some(performed) = ready.performed.clone() {
+        let group = performed.group.clone();
+        let step = performed.step;
+        let _ = state.world.insert_one(actor, performed);
+        if !steps_of(&state.world, actor, &group)
+            .iter()
+            .any(|&(other, _)| other > step)
+        {
+            close_chain(state, actor, &group);
+        }
+    } else if ready.recharge > 0 {
         state.commands.push_back(Command::Recharge {
             spell: technique,
             duration: ready.recharge,
         });
-    }
-    if let Some(performed) = ready.performed.clone() {
-        let _ = state.world.insert_one(actor, performed);
     }
     crate::command::relocate(state, actor, footprint.stand, crate::fx::Moved::Leapt);
     if actor == state.player && ranged::position(state, actor) != Some(at) {
@@ -1179,31 +1266,39 @@ pub struct TechniqueView {
     pub blocked: Option<String>,
 }
 
-/// What the player knows, in the order they learned it.
+/// What the player knows, in the order they learned it. A form of two steps
+/// or more is one row: the next step while its chain is open, else the opener.
 pub fn techniques(state: &GameState) -> Vec<TechniqueView> {
     let world = &state.world;
-    let known = known(world, state.player);
-    let combos: Vec<Option<Combo>> = known
+    known(world, state.player)
         .iter()
-        .map(|&technique| {
-            world
+        .filter_map(|&technique| {
+            let combo = world
                 .get::<&Technique>(technique)
                 .ok()
-                .and_then(|data| data.combo.clone())
-        })
-        .collect();
-    known
-        .iter()
-        .zip(&combos)
-        .filter(|(_, combo)| {
-            combo
+                .and_then(|data| data.combo.clone());
+            // For a form: its steps, the opener whose recharge the row shows.
+            let form = combo
                 .as_ref()
-                .is_none_or(|combo| shown(state, combo, &combos))
-        })
-        .filter_map(|(&technique, combo)| {
+                .map(|combo| steps_of(world, state.player, &combo.group))
+                .filter(|steps| steps.len() > 1);
+            let mut recharging_of = technique;
+            let mut step = None;
+            if let (Some(combo), Some(steps)) = (&combo, &form) {
+                if shown(state, steps) != technique {
+                    return None;
+                }
+                recharging_of = steps[0].1;
+                step = Some((combo.step, u32::try_from(steps.len()).unwrap_or(u32::MAX)));
+            }
             let (ready, blocked) = inspect(state, state.player, technique).ok()?;
+            let recharge = if recharging_of == technique {
+                ready.recharge
+            } else {
+                inspect(state, state.player, recharging_of).ok()?.0.recharge
+            };
             let left = world
-                .get::<&Recharging>(technique)
+                .get::<&Recharging>(recharging_of)
                 .map_or(0, |recharging| recharging.0.end().since(state.now));
             let (low, high) = ready.strike.range();
             Some(TechniqueView {
@@ -1213,7 +1308,7 @@ pub fn techniques(state: &GameState) -> Vec<TechniqueView> {
                 shape: ready.area.map(|area| area.shape),
                 damage: (ready.mods.scale(low), ready.mods.scale(high)),
                 recharging: left.div_ceil(TICKS_PER_TURN),
-                recharge: ready.recharge.div_ceil(TICKS_PER_TURN),
+                recharge: recharge.div_ceil(TICKS_PER_TURN),
                 spends: ready.mods.spends,
                 styled: ready
                     .styled
@@ -1221,18 +1316,7 @@ pub fn techniques(state: &GameState) -> Vec<TechniqueView> {
                     .filter_map(|&style| state.blueprints.skills().get(style))
                     .map(|def| def.name.clone())
                     .collect(),
-                // A lone known step of a form (the trip, before the rest of
-                // the bow dance) is no form yet: no step is shown.
-                step: combo.as_ref().and_then(|combo| {
-                    let group: Vec<u32> = combos
-                        .iter()
-                        .flatten()
-                        .filter(|other| other.group == combo.group)
-                        .map(|other| other.step)
-                        .collect();
-                    let steps = group.iter().copied().max().unwrap_or(combo.step);
-                    (group.len() > 1).then_some((combo.step, steps))
-                }),
+                step,
                 ability: world.satisfies::<&crate::entity::Ability>(technique),
                 blocked,
             })
@@ -1240,27 +1324,21 @@ pub fn techniques(state: &GameState) -> Vec<TechniqueView> {
         .collect()
 }
 
-/// Whether the list shows this step of a form: every step shows, unless its
-/// form shows as `Turns`, in which case only the step that would come next
-/// does: the one after the player's last while the run lasts, else the
-/// first. `known` holds the combos of every technique the player knows.
-fn shown(state: &GameState, combo: &Combo, known: &[Option<Combo>]) -> bool {
-    let steps: Vec<&Combo> = known
-        .iter()
-        .flatten()
-        .filter(|other| other.group == combo.group)
-        .collect();
-    let Some(first) = steps.iter().min_by_key(|other| other.step) else {
-        return true;
-    };
-    if first.display == ComboDisplay::Steps {
-        return true;
-    }
+/// The step of a form (`steps`, first first) the list shows: the one after
+/// the player's last while a chain is open, else the opener.
+fn shown(state: &GameState, steps: &[(u32, Entity)]) -> Entity {
     let next = steps
         .iter()
-        .find(|&&other| continues(&state.world, state.player, other, state.now).is_some())
-        .map_or(first.step, |other| other.step);
-    combo.step == next
+        .find(|&&(_, step)| {
+            state
+                .world
+                .get::<&Technique>(step)
+                .ok()
+                .and_then(|data| data.combo.clone())
+                .is_some_and(|combo| continues(&state.world, state.player, &combo).is_some())
+        })
+        .unwrap_or(&steps[0]);
+    next.1
 }
 
 #[cfg(test)]
@@ -2207,15 +2285,10 @@ mod tests {
         assert_eq!(at(&state, state.player), (2, 1));
     }
 
-    /// The player, holding a blade, knowing the three steps of a form shown
-    /// `display`; steps 2 and 3 only follow the one before.
-    fn form(display: ComboDisplay) -> (GameState, [Entity; 3]) {
-        let mut state = bare_state();
-        see_everything(&mut state);
-        let player = state.player;
-        sure_hits(&mut state, player);
-        wield(&mut state, &[DamageType::Piercing]);
-        let steps = [1, 2, 3].map(|step| {
+    /// The three steps of a form for `holder`: the opener recharges 500
+    /// ticks, steps 2 and 3 only follow the one before.
+    fn steps_for(state: &mut GameState, holder: Entity) -> [Entity; 3] {
+        [1, 2, 3].map(|step| {
             let requires = if step == 1 {
                 Vec::new()
             } else {
@@ -2224,28 +2297,44 @@ mod tests {
             thing(&format!("step {step}"))
                 .with(Technique {
                     reach: 1,
-                    recharge: 0,
+                    recharge: if step == 1 { 500 } else { 0 },
                     combo: Some(Combo {
                         group: "form".to_string(),
                         step,
-                        within: 200,
                         accuracy: 1,
                         damage_pct: 0,
                         riders: Vec::new(),
                         xp_pct: 50,
-                        display,
                     }),
                     ..lunge(0, requires)
                 })
-                .attached_to(player)
-                .make(&mut state)
-        });
+                .attached_to(holder)
+                .make(state)
+        })
+    }
+
+    /// The player, holding a blade, knowing the three steps of a form.
+    fn form() -> (GameState, [Entity; 3]) {
+        let mut state = bare_state();
+        see_everything(&mut state);
+        let player = state.player;
+        sure_hits(&mut state, player);
+        wield(&mut state, &[DamageType::Piercing]);
+        let steps = steps_for(&mut state, player);
         (state, steps)
+    }
+
+    /// Ticks left on `technique`'s recharge.
+    fn left(state: &GameState, technique: Entity) -> u64 {
+        state
+            .world
+            .get::<&Recharging>(technique)
+            .map_or(0, |recharging| recharging.0.end().since(state.now))
     }
 
     #[test]
     fn the_next_step_of_a_form_is_boosted_only_right_after_the_one_before() {
-        let (mut state, [first, second, third]) = form(ComboDisplay::Steps);
+        let (mut state, [first, second, third]) = form();
         let player = state.player;
         tough_goblin(&mut state, (2, 1));
         refused(
@@ -2270,16 +2359,15 @@ mod tests {
         perform(&mut state, second, (2, 1));
         assert_eq!(inspect(&state, player, third).unwrap().0.mods.xp_pct, 100);
         perform(&mut state, third, (2, 1));
-        let performed = state.world.get::<&Performed>(player).unwrap().clone();
-        assert_eq!((performed.step, performed.run), (3, 3));
+        // The last step ends the chain.
+        assert!(state.world.get::<&Performed>(player).is_err());
     }
 
     #[test]
-    fn a_missed_window_ends_the_run() {
-        let (mut state, [first, second, _]) = form(ComboDisplay::Steps);
+    fn another_action_between_steps_ends_the_chain() {
+        let (mut state, [first, second, _]) = form();
         tough_goblin(&mut state, (2, 1));
         perform(&mut state, first, (2, 1));
-        take_turn(&mut state, PlayerAction::Wait);
         take_turn(&mut state, PlayerAction::Wait);
         refused(
             &mut state,
@@ -2287,15 +2375,78 @@ mod tests {
             (2, 1),
             "Your step 2 only follows the step before it.",
         );
-
-        perform(&mut state, first, (2, 1));
-        let player = state.player;
-        assert_eq!(state.world.get::<&Performed>(player).unwrap().run, 1);
     }
 
     #[test]
-    fn a_form_shown_as_turns_is_one_row_that_advances() {
-        let (mut state, [first, second, _]) = form(ComboDisplay::Turns);
+    fn a_whole_chain_leaves_the_openers_full_recharge() {
+        let (mut state, [first, second, third]) = form();
+        tough_goblin(&mut state, (2, 1));
+        perform(&mut state, first, (2, 1));
+        assert_eq!(left(&state, first), 0, "no recharge while the chain goes");
+        perform(&mut state, second, (2, 1));
+        let before = state.now;
+        perform(&mut state, third, (2, 1));
+        assert_eq!(left(&state, first), 500 - state.now.since(before));
+        assert_eq!(left(&state, second), 0);
+        assert_eq!(left(&state, third), 0);
+    }
+
+    #[test]
+    fn a_broken_chain_starts_the_openers_recharge_at_the_breaking_action() {
+        let (mut state, [first, _, _]) = form();
+        tough_goblin(&mut state, (2, 1));
+        perform(&mut state, first, (2, 1));
+        let before = state.now;
+        take_turn(&mut state, PlayerAction::Wait);
+        let spent = state.now.since(before);
+        assert_eq!(left(&state, first), 500 - spent);
+        assert!(state.world.get::<&Performed>(state.player).is_err());
+    }
+
+    #[test]
+    fn the_opener_is_not_ready_while_its_chain_is_open() {
+        let (mut state, [first, _, _]) = form();
+        tough_goblin(&mut state, (2, 1));
+        perform(&mut state, first, (2, 1));
+        refused(&mut state, first, (2, 1), "Your step 1 is not ready.");
+        assert!(state.world.get::<&Performed>(state.player).is_ok());
+    }
+
+    #[test]
+    fn a_technique_without_a_combo_recharges_at_performing() {
+        let (mut state, technique) = lunger();
+        goblin(&mut state, (3, 1));
+        perform(&mut state, technique, (3, 1));
+        assert!(left(&state, technique) > 0);
+    }
+
+    #[test]
+    fn a_creatures_chain_ends_with_its_next_other_action() {
+        let mut state = bare_state();
+        see_everything(&mut state);
+        let walker = thing("goblin")
+            .at(9, 5)
+            .health(10)
+            .hostile()
+            .speed(100)
+            .make(&mut state);
+        let [first, _, _] = steps_for(&mut state, walker);
+        let _ = state.world.insert_one(
+            walker,
+            Performed {
+                group: "form".to_string(),
+                step: 1,
+                chain: 1,
+            },
+        );
+        take_turn(&mut state, PlayerAction::Wait);
+        assert!(state.world.get::<&Performed>(walker).is_err());
+        assert!(left(&state, first) > 0);
+    }
+
+    #[test]
+    fn a_form_is_one_row_that_walks_its_steps() {
+        let (mut state, [first, second, _]) = form();
         let names = |state: &GameState| {
             techniques(state)
                 .into_iter()
@@ -2306,17 +2457,22 @@ mod tests {
         assert_eq!(names(&state), [("step 1".to_string(), Some((1, 3)))]);
         perform(&mut state, first, (2, 1));
         assert_eq!(names(&state), [("step 2".to_string(), Some((2, 3)))]);
+        // The row's recharge is the opener's, whichever step it shows.
+        assert_eq!(
+            techniques(&state)[0].recharge,
+            500_u64.div_ceil(TICKS_PER_TURN)
+        );
         perform(&mut state, second, (2, 1));
         assert_eq!(names(&state)[0].0, "step 3");
         take_turn(&mut state, PlayerAction::Wait);
-        take_turn(&mut state, PlayerAction::Wait);
         assert_eq!(names(&state)[0].0, "step 1");
+        assert!(techniques(&state)[0].recharging > 0);
     }
 
     #[test]
     fn the_same_inputs_run_a_form_the_same_way() {
         let run = || {
-            let (mut state, steps) = form(ComboDisplay::Steps);
+            let (mut state, steps) = form();
             let player = state.player;
             let _ = state.world.remove_one::<crate::testkit::SureHits>(player);
             let goblin = tough_goblin(&mut state, (2, 1));
@@ -2997,16 +3153,16 @@ mod tests {
         let step = |state: &GameState| {
             techniques(state)
                 .into_iter()
-                .find(|view| view.name == "trip")
+                .find(|view| view.name == "push kick")
                 .unwrap()
                 .step
         };
-        assert_eq!(step(&state), Some((2, 2)), "with the push kick known");
+        assert_eq!(step(&state), Some((1, 2)), "with the push kick known");
         sure_hits(&mut state, player);
         perform(&mut state, kick, (2, 1));
         let (ready, blocked) = inspect(&state, player, trip).unwrap();
         assert_eq!(blocked, None);
         assert_eq!(ready.mods.accuracy, alone + 1, "the form's step 2");
-        assert!(ready.performed.is_some_and(|p| p.run == 2));
+        assert!(ready.performed.is_some_and(|p| p.chain == 2));
     }
 }

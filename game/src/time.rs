@@ -265,6 +265,7 @@ pub(crate) fn submit(state: &mut GameState, command: Command) -> bool {
         return false;
     }
     let turn = state.fx.len();
+    crate::technique::end_chain(state, state.player, &command);
     state.run(command);
     state.run(Command::UpdateFov);
     advance(state);
@@ -322,6 +323,7 @@ fn energy(state: &GameState, actor: Entity) -> Option<i64> {
 fn act(state: &mut GameState, actor: Entity) {
     let before = energy(state, actor);
     let command = next_command(state, actor);
+    crate::technique::end_chain(state, actor, &command);
     state.run(command);
     // Every AI decision costs energy; if a bug ever breaks that, waiting
     // keeps the scheduler from spinning on a forever-ready actor.

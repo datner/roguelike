@@ -13,9 +13,7 @@
             combo: (
                 group: "tri-sword",
                 step: 3,
-                within: 200,
                 xp_pct: 50,
-                display: Turns,
                 accuracy: 2,
                 damage_pct: 40,
                 riders: [Shove(tiles: 1)],
