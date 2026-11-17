@@ -91,6 +91,9 @@ pub struct Menu {
     /// The lineage's past lives, newest first, a line each.
     fallen: Vec<String>,
     message: Option<String>,
+    /// Names a new character left unnamed may take, and which to try first.
+    names: Vec<String>,
+    name_seed: u64,
 }
 
 /// One screen of the menu, ready to draw.
@@ -134,7 +137,30 @@ impl Menu {
             origins: Vec::new(),
             fallen: Vec::new(),
             message: None,
+            names: Vec::new(),
+            name_seed: 0,
         }
+    }
+
+    /// Names to pick from when a new character's name is left empty; `seed` picks which
+    /// (`seed % len`, past any name with a live save). None keeps an empty name refused.
+    pub fn set_names(&mut self, names: Vec<String>, seed: u64) {
+        self.names = names;
+        self.name_seed = seed;
+    }
+
+    /// A name from `names` for a new character: the one `name_seed` picks, or the next one
+    /// with no live save.
+    fn pick_name(&self) -> Option<String> {
+        let len = self.names.len();
+        if len == 0 {
+            return None;
+        }
+        let first = usize::try_from(self.name_seed % u64::try_from(len).ok()?).ok()?;
+        (0..len)
+            .map(|i| &self.names[(first + i) % len])
+            .find(|name| !self.saves.contains(name) || self.outdated.contains(name))
+            .cloned()
     }
 
     /// The lineage's past lives, newest first, a line each (`text::life`).
@@ -344,10 +370,12 @@ impl Menu {
         else {
             return None;
         };
-        if text.is_empty() {
-            return None;
-        }
-        let (name, pronoun) = (text.clone(), *pronoun);
+        let name = match (text.is_empty(), naming) {
+            (false, _) => text.clone(),
+            (true, Naming::New) => self.pick_name()?,
+            (true, Naming::Rename { .. }) => return None,
+        };
+        let pronoun = *pronoun;
         match *naming {
             Naming::New if self.saves.contains(&name) && !self.outdated.contains(&name) => {
                 self.show(format!("{name} already has a save; load or delete it."));
@@ -599,6 +627,51 @@ mod tests {
             "no origins to choose from: the default"
         );
         assert!(!menu.typing());
+    }
+
+    fn named(saves: &[&str]) -> Menu {
+        let mut menu = menu(saves);
+        menu.set_names(vec!["Ana".into(), "Bo".into(), "Cy".into()], 4);
+        menu
+    }
+
+    #[test]
+    fn an_empty_name_takes_one_from_the_list() {
+        let mut menu = named(&[]);
+        assert_eq!(
+            press(&mut menu, &[Select, Select]),
+            Some(Action::New {
+                character: "Bo".into(),
+                origin: None,
+                pronoun: game::Pronoun::They,
+            }),
+            "seed 4 of three names"
+        );
+        let mut nameless = super::tests::menu(&[]);
+        assert_eq!(
+            press(&mut nameless, &[Select, Select]),
+            None,
+            "no names: refused"
+        );
+        assert!(nameless.typing());
+    }
+
+    #[test]
+    fn an_empty_name_skips_names_with_a_live_save() {
+        let mut menu = named(&["Bo"]);
+        menu.screen = Screen::Name {
+            naming: Naming::New,
+            text: String::new(),
+            pronoun: game::Pronoun::They,
+        };
+        assert_eq!(
+            press(&mut menu, &[Select]),
+            Some(Action::New {
+                character: "Cy".into(),
+                origin: None,
+                pronoun: game::Pronoun::They,
+            })
+        );
     }
 
     #[test]

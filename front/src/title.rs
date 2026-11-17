@@ -122,6 +122,20 @@ pub fn refresh(menu: &mut Menu, setup: &Setup) {
     }
 }
 
+/// Names a new character left unnamed may take, from `<data_dir>/names.txt`, one per line;
+/// none if the file is missing or unreadable.
+pub fn names(setup: &Setup) -> Vec<String> {
+    std::fs::read_to_string(setup.data_dir.join("names.txt"))
+        .map(|text| {
+            text.lines()
+                .map(str::trim)
+                .filter(|line| !line.is_empty())
+                .map(String::from)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 /// What a new character can start as, for the menu; none if the content
 /// fails to load (starting a game then says why).
 pub fn origins(setup: &Setup) -> Vec<OriginView> {

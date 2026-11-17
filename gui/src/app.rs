@@ -78,6 +78,7 @@ impl App {
         let mut menu = Menu::new(Vec::new());
         title::refresh(&mut menu, &setup);
         menu.set_origins(title::origins(&setup));
+        menu.set_names(title::names(&setup), game::random_seed());
         let mut app = Self {
             setup,
             menu,
