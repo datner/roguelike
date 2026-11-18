@@ -15,5 +15,5 @@ pub mod words;
 pub use epitaph::Epitaph;
 pub use facts::{Band, Fact, Facts, Key, SkillKind, Weighed};
 pub use ledger::{Bar, Deepest, Ledger};
-pub use tell::{About, Know, Line, Speaker, State, Telling, Told, tell};
+pub use tell::{About, Know, Line, Speaker, State, Stumble, Telling, Told, say, tell};
 pub use words::{Occasion, Words};

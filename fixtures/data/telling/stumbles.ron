@@ -1,0 +1,19 @@
+// How a speaker who is not steady stumbles (docs/plans/telling.md, Disfluency). Only a person
+// ever does, only when their state is not steady, one a telling at most, a 1 in 3 chance; the
+// narrator, the visitor and written text never. A self-correction needs no words: it says a
+// number again, towards the one the speaker knows.
+// `trails`: a sentence that stops short, said after the telling's last. `states` limits who
+// says it. `weights`: a word said twice for weight when the telling has it ("alone, alone").
+// [Claude]: not yet passed by the owner.
+(
+    trails: [
+        (id: "trail-and-then", text: "And then...", states: [Shaken, Grieving, Failing]),
+        (id: "trail-cant", text: "I can't...", states: [Shaken, Grieving]),
+        (id: "trail-should-have", text: "If only they had...", states: [Grieving]),
+        (id: "trail-so-it", text: "It was so...", states: [Shaken, Grieving]),
+        (id: "trail-not-long", text: "It will not be long...", states: [Failing]),
+        (id: "trail-where", text: "Where was I...", states: [Failing, Drunk]),
+        (id: "trail-anyway", text: "Anyway...", states: [Drunk, Failing]),
+    ],
+    weights: ["alone", "dark", "deep", "cold", "tired", "hurt", "slow", "afraid"],
+)

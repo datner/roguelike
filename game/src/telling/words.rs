@@ -10,6 +10,7 @@ use serde::Deserialize;
 
 use super::facts::{Band, Fact, Facts, Key, SkillKind};
 use super::ledger::Pool;
+use super::tell::State;
 use super::traces::Traces;
 use crate::blueprint::{BlueprintError, ron_options};
 
@@ -342,6 +343,26 @@ pub struct Connective {
     pub words: Vec<String>,
 }
 
+/// A way a failing voice trails off (`stumbles.ron`): a sentence that stops short.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct Trail {
+    pub id: String,
+    pub text: String,
+    /// The states of speaker that may say it; none listed, any that is not steady.
+    #[serde(default)]
+    pub states: Vec<State>,
+}
+
+/// What a speaker who is not steady stumbles with (`stumbles.ron`; docs/plans/telling.md,
+/// Disfluency). The self-correction needs no words: it re-says a number the speaker knows.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+pub struct Stumbles {
+    /// Sentences that trail off, said after the telling's last.
+    pub trails: Vec<Trail>,
+    /// Words a speaker says twice for weight ("alone, alone"), when the telling has one.
+    pub weights: Vec<String>,
+}
+
 /// How a kind of person tells (`tempers.ron`): how much more or less they lean to each angle,
 /// and the tics a person of the temper may have.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -380,6 +401,8 @@ pub struct Words {
     pub ornaments: Vec<Ornament>,
     /// The kinds of person who tell (`tempers.ron`); none, and no person tells anything.
     pub tempers: Vec<Temper>,
+    /// How a speaker who is not steady stumbles (`stumbles.ron`).
+    pub stumbles: Stumbles,
     /// What a visitor notices of each family on arriving at a floor (`traces/`).
     pub traces: Traces,
 }
@@ -446,6 +469,12 @@ impl Words {
         } else {
             Vec::new()
         };
+        let stumbles_path = dir.join("stumbles.ron");
+        let stumbles = if stumbles_path.exists() {
+            read(&stumbles_path)?
+        } else {
+            Stumbles::default()
+        };
         let mut fragments = Vec::new();
         for key in Key::ALL {
             let path = dir.join("fragments").join(format!("{key:?}.ron"));
@@ -460,6 +489,7 @@ impl Words {
             causes,
             ornaments,
             tempers,
+            stumbles,
             traces: Traces::load(&dir.join("traces"))?,
         };
         words.check().map_err(BlueprintError::BadTelling)?;
@@ -624,6 +654,29 @@ impl Words {
                 return Err(format!("ornament {id:?} has a slot: a signature is fixed"));
             }
         }
+        for trail in &self.stumbles.trails {
+            let id = &trail.id;
+            if !ids.insert(id.as_str()) {
+                return Err(format!("trail {id:?} twice"));
+            }
+            if !trail.text.ends_with("...") || trail.text.contains('!') {
+                return Err(format!("trail {id:?} trails off in \"...\", with no \"!\""));
+            }
+            if !slots(&trail.text).is_empty() {
+                return Err(format!("trail {id:?} has a slot: it states no fact"));
+            }
+            if trail.states.contains(&State::Steady) {
+                return Err(format!("trail {id:?} is for a speaker who is not steady"));
+            }
+        }
+        if let Some(word) = self
+            .stumbles
+            .weights
+            .iter()
+            .find(|word| word.is_empty() || !word.chars().all(char::is_alphabetic))
+        {
+            return Err(format!("weight {word:?} is not one plain word"));
+        }
         self.traces.check(&mut ids)?;
         for form in [Form::Clause, Form::Phrase] {
             if !self
@@ -765,6 +818,7 @@ mod tests {
             causes: Vec::new(),
             ornaments: Vec::new(),
             tempers: Vec::new(),
+            stumbles: Stumbles::default(),
             traces: Traces::default(),
         }
     }

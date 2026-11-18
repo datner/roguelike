@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use game::telling::samples::{self, Sample};
-use game::telling::{Know, Occasion, Speaker, Telling, Words, tell, traces};
+use game::telling::{Know, Occasion, Speaker, State, Stumble, Telling, Words, say, tell, traces};
 
 /// The owner's two examples, and the angle each is told under.
 const OWNER: [(&str, &str); 2] = [
@@ -184,6 +184,7 @@ fn main() {
             &format!("{}, {}", ruin.name, temper.name),
         );
     }
+    stumbles(&words, count);
     arrivals(&words, count);
 }
 
@@ -227,4 +228,74 @@ fn arrivals(words: &Words, count: u64) {
             println!();
         }
     }
+}
+
+/// A kind of stumble: how often, and some tellings with the plain one beside each.
+type Shown = (u64, Vec<(Telling, Telling)>);
+
+/// Spoken tellings of a shaken, a grieving and a failing speaker: one in three stumbles, once
+/// at most, in one of three ways; the narrator, told by `tell`, never does.
+fn stumbles(words: &Words, count: u64) {
+    println!(
+        "# Disfluency\n\nSpoken by a person who was there (`say`), with their state set; a \
+         speaker who is not steady stumbles in about one telling in three, once at most: a \
+         number said wrong and put right, a telling that trails off, a word said twice. The \
+         narrator and written text never do. {SHOWN} of each kind shown, with the plain \
+         telling beneath for comparison.\n"
+    );
+    let sample = samples::rich();
+    let Some(temper) = words.tempers.first() else {
+        return;
+    };
+    for (state, title) in [
+        (State::Shaken, "a shaken speaker"),
+        (State::Grieving, "a grieving speaker"),
+        (State::Failing, "a failing speaker"),
+    ] {
+        let mut speaker = Speaker::person(&temper.name, Know::All, Vec::new());
+        speaker.state = state;
+        let mut kinds: BTreeMap<&str, Shown> = BTreeMap::new();
+        let mut stumbled = 0;
+        for seed in 0..count {
+            let args = (&sample.about, &sample.facts, &speaker, seed);
+            let said = say(words, Occasion::Death, args.0, args.1, args.2, args.3);
+            let plain = tell(words, Occasion::Death, args.0, args.1, args.2, args.3);
+            let kind = match said.stumble {
+                None => continue,
+                Some(Stumble::Corrected(_)) => "self-correction",
+                Some(Stumble::Trailed) => "trailing off",
+                Some(Stumble::Repeated) => "a word repeated",
+            };
+            stumbled += 1;
+            let entry = kinds.entry(kind).or_default();
+            entry.0 += 1;
+            if entry.1.len() < SHOWN && !entry.1.iter().any(|(t, _)| t.text() == said.text()) {
+                entry.1.push((said, plain));
+            }
+        }
+        println!("## {title}\n\nStumbled: {stumbled} of {count} tellings.\n");
+        for (kind, (times, tellings)) in &kinds {
+            println!("### {kind} ({times} of {count})\n");
+            for (said, plain) in tellings {
+                println!("- {}  \n  was: {}", said.text(), plain.text());
+            }
+            println!();
+        }
+    }
+    let narrator = Speaker::narrator();
+    let stumbles = (0..count)
+        .filter(|&seed| {
+            say(
+                words,
+                Occasion::Death,
+                &sample.about,
+                &sample.facts,
+                &narrator,
+                seed,
+            )
+            .stumble
+            .is_some()
+        })
+        .count();
+    println!("The narrator, through `say`: {stumbles} of {count} stumbled.\n");
 }

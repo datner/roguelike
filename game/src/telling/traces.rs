@@ -375,6 +375,7 @@ pub fn tell(words: &Words, facts: &Facts, speaker: &Speaker, seed: u64) -> Telli
             angle: String::new(),
             lines: Vec::new(),
             ornament: None,
+            stumble: None,
         };
     };
     let angle = candidates[chosen].0;
@@ -483,6 +484,7 @@ fn realise(
         angle: angle.name.clone(),
         lines,
         ornament: None,
+        stumble: None,
     }
 }
 

@@ -3,7 +3,7 @@ permalink: roguelike/plans/telling
 title: telling
 type: note
 status: open
-open_slices: 2
+open_slices: 1
 ---
 
 # Plan: telling — text that is told is built from facts, by a speaker with an angle
@@ -432,7 +432,7 @@ Done when: entering a Caves floor logs the place's words and a told line of its 
 differs by floor and seed, the tests pass, `scripts/check.sh --changed` is green, the slice is
 marked done and committed.
 
-### 6. Disfluency — open (development)
+### 6. Disfluency — done (development)
 
 - Add the three kinds, the state gate and the 1 in 3 chance (Decisions, Disfluency); the
   narrator and written text never get one.
@@ -443,6 +443,17 @@ marked done and committed.
 
 Done when: the samples show spoken tellings with at most one disfluency each and none for the
 narrator, the tests pass, `scripts/check.sh` is green, the slice is marked done and committed.
+
+Built with these departures: `say(words, occasion, about, facts, speaker, seed)` takes `tell`'s
+arguments and runs the same telling with `stumble` after the ornament's roll, so no telling's
+words moved; it stumbles only for a person (`temper` set) whose `State` is not `Steady`, and
+`Telling.stumble` records which (`Stumble::Corrected(key)`, `Trailed`, `Repeated`). A
+self-correction re-says a number a told fact holds (`Numbers`, `BadLuck`, `NoEffect`) as "two,
+no, three" and ends on the fact's own number. A trail is a sentence from `data/telling/stumbles.ron`
+(`Words.stumbles`, by state) added when the telling has room, else the last full stop turns to
+dots; a repeat doubles a word of its `weights`. A kind the telling has no place for gives way to
+another, so a stumble is a little under 1 in 3. Nothing in play sets a speaker's `State` yet
+(always `Steady`); who is shaken, grieving or failing is for the slice that has them speak.
 
 ### 7. Proof — open (mechanical)
 

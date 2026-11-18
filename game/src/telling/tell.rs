@@ -29,6 +29,8 @@ pub(super) const FACTS: usize = 4;
 pub const BAR: usize = 12;
 /// A telling takes an ornament with a 1 in this chance.
 const ORNAMENT_IN: u32 = 5;
+/// A speaker who is not steady stumbles with a 1 in `STUMBLE_IN` chance a telling.
+pub const STUMBLE_IN: u32 = 3;
 
 /// Who a telling is about: the character, by name and pronoun.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -186,6 +188,20 @@ pub struct Telling {
     pub lines: Vec<Line>,
     /// The id of the ornament it closes with, if it took one (at most one).
     pub ornament: Option<String>,
+    /// How the speaker stumbled, if they did (at most once, and only a person who is not
+    /// steady, in `say`).
+    pub stumble: Option<Stumble>,
+}
+
+/// A disfluency (docs/plans/telling.md, Disfluency).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Stumble {
+    /// A number said wrong and put right ("two, no, three"); the fact it ends on.
+    Corrected(Key),
+    /// The telling stops short, on "..." .
+    Trailed,
+    /// A word said twice for weight ("alone, alone").
+    Repeated,
 }
 
 impl Telling {
@@ -377,6 +393,32 @@ pub fn tell(
     speaker: &Speaker,
     seed: u64,
 ) -> Telling {
+    told(words, occasion, about, facts, speaker, seed, false)
+}
+
+/// Tells these facts aloud: `tell` with a person's disfluency allowed. The narrator, the
+/// visitor and written text (an epitaph cut in stone) use `tell`, which never stumbles.
+#[must_use]
+pub fn say(
+    words: &Words,
+    occasion: Occasion,
+    about: &About,
+    facts: &Facts,
+    speaker: &Speaker,
+    seed: u64,
+) -> Telling {
+    told(words, occasion, about, facts, speaker, seed, true)
+}
+
+fn told(
+    words: &Words,
+    occasion: Occasion,
+    about: &About,
+    facts: &Facts,
+    speaker: &Speaker,
+    seed: u64,
+    aloud: bool,
+) -> Telling {
     let mut rng = Pcg64::new(u128::from(seed), stream::TELLING);
     // A speaker tells only what they know.
     let facts = &speaker.know.filter(facts);
@@ -386,13 +428,188 @@ pub fn tell(
             angle: String::new(),
             lines: Vec::new(),
             ornament: None,
+            stumble: None,
         };
     };
     let angle = candidates[chosen].0;
     let slots = layout(words, angle, facts);
     let mut telling = realise(words, angle, about, facts, &slots, speaker, &mut rng);
     adorn(words, speaker, &mut telling, &mut rng);
+    if aloud {
+        stumble(words, speaker, facts, &mut telling, &mut rng);
+    }
     telling
+}
+
+#[derive(Clone, Copy)]
+enum Kind {
+    Correct,
+    Trail,
+    Repeat,
+}
+
+/// A person who is not steady stumbles once in `STUMBLE_IN` tellings, in one of the three
+/// ways. The rolls come after the words and the ornament, so neither moves with them. A kind
+/// the telling has no place for gives way to another; if none fits there is no stumble.
+fn stumble(
+    words: &Words,
+    speaker: &Speaker,
+    facts: &Facts,
+    telling: &mut Telling,
+    rng: &mut Pcg64,
+) {
+    if speaker.state == State::Steady || !speaker.is_person() || telling.lines.is_empty() {
+        return;
+    }
+    if rng.random_range(0..STUMBLE_IN) != 0 {
+        return;
+    }
+    let kinds = vec![(Kind::Correct, 1), (Kind::Trail, 1), (Kind::Repeat, 1)];
+    for kind in shuffle(rng, kinds) {
+        let made = match kind {
+            Kind::Correct => correct(facts, telling, rng),
+            Kind::Trail => trail(words, speaker, telling, rng),
+            Kind::Repeat => repeat(words, telling, rng),
+        };
+        if made.is_some() {
+            telling.stumble = made;
+            return;
+        }
+    }
+}
+
+/// The number a fact states, as the realiser words it, where it states one.
+fn counted(fact: &Fact) -> Option<u32> {
+    match fact {
+        Fact::Numbers(n) => Some(n + 1),
+        Fact::BadLuck { missed, .. } => Some(*missed),
+        Fact::NoEffect { hits, .. } => Some(*hits),
+        _ => None,
+    }
+}
+
+/// Where `word` stands in `text` as a whole word, ignoring case.
+fn find_word(text: &str, word: &str) -> Option<usize> {
+    let lower = text.to_ascii_lowercase();
+    let mut from = 0;
+    while let Some(at) = lower[from..].find(word) {
+        let start = from + at;
+        let end = start + word.len();
+        let before = lower[..start].chars().next_back();
+        let after = lower[end..].chars().next();
+        if !before.is_some_and(char::is_alphanumeric) && !after.is_some_and(char::is_alphanumeric) {
+            return Some(start);
+        }
+        from = end;
+    }
+    None
+}
+
+/// Says a number wrong and puts it right ("There had been two, no, three of them"). The right
+/// number is always the one the fact the line states holds: a stumble is never a falsehood.
+fn correct(facts: &Facts, telling: &mut Telling, rng: &mut Pcg64) -> Option<Stumble> {
+    let mut found = Vec::new();
+    for (at, line) in telling.lines.iter().enumerate() {
+        for key in line.facts() {
+            let Some(n) = facts.of(key).and_then(|weighed| counted(&weighed.fact)) else {
+                continue;
+            };
+            if (1..=12).contains(&n)
+                && let Some(start) = find_word(&line.text, &number(n))
+            {
+                found.push((at, key, n, start));
+            }
+        }
+    }
+    let down = rng.random_bool(0.5);
+    if found.is_empty() {
+        return None;
+    }
+    let (at, key, n, start) = found[rng.random_range(0..found.len())];
+    let wrong = if n >= 2 && (n == 12 || down) {
+        n - 1
+    } else {
+        n + 1
+    };
+    let right = number(n);
+    let line = &mut telling.lines[at];
+    let end = start + right.len();
+    let wrong_word = if start == 0 {
+        capitalise(&number(wrong))
+    } else {
+        number(wrong)
+    };
+    let text = format!(
+        "{}{wrong_word}, no, {}{}",
+        &line.text[..start],
+        right,
+        &line.text[end..]
+    );
+    if words_in(&text) > SENTENCE_WORDS {
+        return None;
+    }
+    line.text = text;
+    Some(Stumble::Corrected(key))
+}
+
+/// The telling stops short: a sentence that trails off after the last, or, with no room for
+/// one, the last sentence's full stop turned to dots.
+fn trail(
+    words: &Words,
+    speaker: &Speaker,
+    telling: &mut Telling,
+    rng: &mut Pcg64,
+) -> Option<Stumble> {
+    let fits: Vec<(&str, u32)> = words
+        .stumbles
+        .trails
+        .iter()
+        .filter(|t| t.states.is_empty() || t.states.contains(&speaker.state))
+        .map(|t| (t.text.as_str(), 1))
+        .collect();
+    let chosen = shuffle(rng, fits).first().copied();
+    match chosen {
+        Some(text) if telling.lines.len() < SENTENCES => telling.lines.push(Line {
+            text: text.to_string(),
+            told: Vec::new(),
+        }),
+        _ => {
+            let last = telling.lines.last_mut()?;
+            let stem = last.text.strip_suffix('.')?;
+            last.text = format!("{stem}...");
+        }
+    }
+    Some(Stumble::Trailed)
+}
+
+/// Says a weighty word twice ("alone, alone"), where the telling has one.
+fn repeat(words: &Words, telling: &mut Telling, rng: &mut Pcg64) -> Option<Stumble> {
+    let mut found = Vec::new();
+    for (at, line) in telling.lines.iter().enumerate() {
+        for word in &words.stumbles.weights {
+            if let Some(start) = find_word(&line.text, word) {
+                found.push((at, start, word.len()));
+            }
+        }
+    }
+    if found.is_empty() {
+        return None;
+    }
+    let (at, start, len) = found[rng.random_range(0..found.len())];
+    let line = &mut telling.lines[at];
+    let end = start + len;
+    let said = &line.text[start..end];
+    let text = format!(
+        "{}{said}, {}{}",
+        &line.text[..start],
+        said.to_lowercase(),
+        &line.text[end..]
+    );
+    if words_in(&text) > SENTENCE_WORDS {
+        return None;
+    }
+    line.text = text;
+    Some(Stumble::Repeated)
 }
 
 /// The speaker picks one of the candidates: each as likely as its fit, leant by their temper,
@@ -871,6 +1088,7 @@ fn realise(
         angle: angle.name.clone(),
         lines,
         ornament: None,
+        stumble: None,
     }
 }
 
@@ -1384,6 +1602,108 @@ mod tests {
             (50..=200).contains(&taken),
             "{taken} of 500 carried an ornament"
         );
+    }
+
+    fn person(words: &Words, state: State) -> Speaker {
+        let mut speaker = Speaker::person(&words.tempers[0].name, Know::All, Vec::new());
+        speaker.state = state;
+        speaker
+    }
+
+    /// Decisions, Disfluency: a steady speaker never stumbles, and `say` for them is `tell`.
+    #[test]
+    fn a_steady_speaker_never_stumbles() {
+        let words = words();
+        let sample = samples::rich();
+        let speaker = person(&words, State::Steady);
+        for seed in 0..500 {
+            let args = (&sample.about, &sample.facts, &speaker, seed);
+            let said = say(&words, Occasion::Death, args.0, args.1, args.2, args.3);
+            let told = tell(&words, Occasion::Death, args.0, args.1, args.2, args.3);
+            assert_eq!(said.stumble, None);
+            assert_eq!(said, told);
+        }
+    }
+
+    /// Decisions, Disfluency: the narrator and written text never stumble, whatever the state.
+    #[test]
+    fn the_narrator_and_tell_never_stumble() {
+        let words = words();
+        let sample = samples::rich();
+        let mut narrator = Speaker::narrator();
+        narrator.state = State::Shaken;
+        let shaken = person(&words, State::Shaken);
+        for seed in 0..500 {
+            let said = say(
+                &words,
+                Occasion::Death,
+                &sample.about,
+                &sample.facts,
+                &narrator,
+                seed,
+            );
+            assert_eq!(said.stumble, None);
+            let written = tell(
+                &words,
+                Occasion::Death,
+                &sample.about,
+                &sample.facts,
+                &shaken,
+                seed,
+            );
+            assert_eq!(written.stumble, None);
+        }
+    }
+
+    /// Decisions, Disfluency: about one telling in three of a shaken speaker stumbles, never
+    /// twice, the words under it are the written telling's, and a self-correction ends on the
+    /// number a fact the speaker knows holds.
+    #[test]
+    fn a_shaken_speaker_stumbles_once_at_most_and_never_falsely() {
+        let words = words();
+        let sample = samples::rich();
+        let mut stumbled = [0, 0, 0];
+        for state in [State::Shaken, State::Grieving, State::Failing] {
+            let speaker = person(&words, state);
+            for seed in 0..500 {
+                let args = (&sample.about, &sample.facts, &speaker, seed);
+                let said = say(&words, Occasion::Death, args.0, args.1, args.2, args.3);
+                let told = tell(&words, Occasion::Death, args.0, args.1, args.2, args.3);
+                let text = said.text();
+                assert_eq!(said.skeleton(), told.skeleton(), "{text}");
+                assert!(said.lines.len() <= SENTENCES, "{text}");
+                assert!(text.matches(", no, ").count() <= 1, "{text}");
+                assert!(text.matches("...").count() <= 1, "{text}");
+                match said.stumble {
+                    None => assert_eq!(text, told.text()),
+                    Some(Stumble::Corrected(key)) => {
+                        stumbled[0] += 1;
+                        let n = speaker
+                            .know
+                            .filter(&sample.facts)
+                            .of(key)
+                            .and_then(|weighed| counted(&weighed.fact))
+                            .expect("a corrected fact states a number the speaker knows");
+                        assert!(
+                            text.contains(&format!(", no, {}", number(n))),
+                            "{text} should end on {n}"
+                        );
+                        assert_eq!(text.matches(", no, ").count(), 1, "{text}");
+                    }
+                    Some(Stumble::Trailed) => {
+                        stumbled[1] += 1;
+                        assert!(text.contains("..."), "{text}");
+                    }
+                    Some(Stumble::Repeated) => stumbled[2] += 1,
+                }
+            }
+        }
+        let total: u32 = stumbled.iter().sum();
+        assert!(
+            (350..=650).contains(&total),
+            "{total} of 1500 stumbled ({stumbled:?})"
+        );
+        assert!(stumbled.iter().all(|&n| n > 0), "{stumbled:?}");
     }
 
     /// Decisions, Variety is measured: without ornaments, over a rich fact set.

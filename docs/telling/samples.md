@@ -576,6 +576,153 @@ Ornaments: 16 of 200 tellings.
 - Years ago, this was. Ana went down into the Caves one morning, and nobody saw her again. Or so the story goes.  
   `ago-this-was · went-down-one-morning + not-back-aside-nobody · hearsay-story-goes`
 
+# Disfluency
+
+Spoken by a person who was there (`say`), with their state set; a speaker who is not steady stumbles in about one telling in three, once at most: a number said wrong and put right, a telling that trails off, a word said twice. The narrator and written text never do. 6 of each kind shown, with the plain telling beneath for comparison.
+
+## a shaken speaker
+
+Stumbled: 68 of 200 tellings.
+
+### a word repeated (12 of 200)
+
+- Oren could have left, and did not; he was already hurt, hurt. Nobody before him had gone further into the Caves. Then the goblin brute's blow, and that was all.  
+  was: Oren could have left, and did not; he was already hurt. Nobody before him had gone further into the Caves. Then the goblin brute's blow, and that was all.
+- Oren stayed when he could have gone; he was already hurt, hurt. Nobody before him had gone further into the Caves. The last of it was the goblin brute's blow.  
+  was: Oren stayed when he could have gone; he was already hurt. Nobody before him had gone further into the Caves. The last of it was the goblin brute's blow.
+- Oren stayed when he could have gone, and he was already hurt, hurt. It was the fifth floor of the Caves. The goblin brute's blow was the end of it.  
+  was: Oren stayed when he could have gone, and he was already hurt. It was the fifth floor of the Caves. The goblin brute's blow was the end of it.
+- Oren had gone down to the fifth floor of the Caves. He was already hurt, hurt when it began, and he had nothing left. The goblin brute landed the blow.  
+  was: Oren had gone down to the fifth floor of the Caves. He was already hurt when it began, and he had nothing left. The goblin brute landed the blow.
+- Oren could have left, and did not; he had been hurt, hurt before it began. It was the fifth floor of the Caves. The goblin brute's blow finished it.  
+  was: Oren could have left, and did not; he had been hurt before it began. It was the fifth floor of the Caves. The goblin brute's blow finished it.
+- Oren was out of breath, and nobody before him had gone so deep, deep. He had been worn down for a long time. Then the goblin brute's blow, and that was all.  
+  was: Oren was out of breath, and nobody before him had gone so deep. He had been worn down for a long time. Then the goblin brute's blow, and that was all.
+
+### self-correction (5 of 200)
+
+- It was four, no, three goblin brutes against one. The goblin brute's blow took Oren, and he had nothing more to give. Nobody before him had gone further into the Caves.  
+  was: It was three goblin brutes against one. The goblin brute's blow took Oren, and he had nothing more to give. Nobody before him had gone further into the Caves.
+- Four, no, three goblin brutes came at Oren together. He died to the goblin brute's blow; he had nothing more to give. He got as far as the fifth floor of the Caves.  
+  was: Three goblin brutes came at Oren together. He died to the goblin brute's blow; he had nothing more to give. He got as far as the fifth floor of the Caves.
+- It was two, no, three goblin brutes against one. Oren died to the goblin brute's blow; he had nothing left. It was the fifth floor of the Caves.  
+  was: It was three goblin brutes against one. Oren died to the goblin brute's blow; he had nothing left. It was the fifth floor of the Caves.
+- Four, no, three goblin brutes came at Oren together. The goblin brute killed him, and he had nothing left. He got as far as the fifth floor of the Caves.  
+  was: Three goblin brutes came at Oren together. The goblin brute killed him, and he had nothing left. He got as far as the fifth floor of the Caves.
+- Four, no, three goblin brutes came at Oren together. The goblin brute's blow took him, and he had nothing more to give. He had gone down to the fifth floor of the Caves.  
+  was: Three goblin brutes came at Oren together. The goblin brute's blow took him, and he had nothing more to give. He had gone down to the fifth floor of the Caves.
+
+### trailing off (51 of 200)
+
+- It was three goblin brutes against one. The goblin brute's blow took Oren; he had nothing more to give. He had gone down to the fifth floor of the Caves...  
+  was: It was three goblin brutes against one. The goblin brute's blow took Oren; he had nothing more to give. He had gone down to the fifth floor of the Caves.
+- Oren was barely awake. The goblin brute's blow took him, and he had nothing left. He had gone down to the fifth floor of the Caves...  
+  was: Oren was barely awake. The goblin brute's blow took him, and he had nothing left. He had gone down to the fifth floor of the Caves.
+- The goblin brute's blow did for Oren, on the fifth floor of the Caves. And then...  
+  was: The goblin brute's blow did for Oren, on the fifth floor of the Caves.
+- It was the fifth floor of the Caves. Oren had carried the last fight into this one; he had nothing left. The last of it was the goblin brute's blow...  
+  was: It was the fifth floor of the Caves. Oren had carried the last fight into this one; he had nothing left. The last of it was the goblin brute's blow.
+- One more blow would have done it; Oren's blows kept going wide. Nobody before him had gone further into the Caves. The last of it was the goblin brute's blow...  
+  was: One more blow would have done it; Oren's blows kept going wide. Nobody before him had gone further into the Caves. The last of it was the goblin brute's blow.
+- Oren had been tired since well before the fifth floor of the Caves. He had been worn down for a long time. The goblin brute's blow finished it...  
+  was: Oren had been tired since well before the fifth floor of the Caves. He had been worn down for a long time. The goblin brute's blow finished it.
+
+## a grieving speaker
+
+Stumbled: 68 of 200 tellings.
+
+### a word repeated (12 of 200)
+
+- Oren could have left, and did not; he was already hurt, hurt. Nobody before him had gone further into the Caves. Then the goblin brute's blow, and that was all.  
+  was: Oren could have left, and did not; he was already hurt. Nobody before him had gone further into the Caves. Then the goblin brute's blow, and that was all.
+- Oren stayed when he could have gone; he was already hurt, hurt. Nobody before him had gone further into the Caves. The last of it was the goblin brute's blow.  
+  was: Oren stayed when he could have gone; he was already hurt. Nobody before him had gone further into the Caves. The last of it was the goblin brute's blow.
+- Oren stayed when he could have gone, and he was already hurt, hurt. It was the fifth floor of the Caves. The goblin brute's blow was the end of it.  
+  was: Oren stayed when he could have gone, and he was already hurt. It was the fifth floor of the Caves. The goblin brute's blow was the end of it.
+- Oren had gone down to the fifth floor of the Caves. He was already hurt, hurt when it began, and he had nothing left. The goblin brute landed the blow.  
+  was: Oren had gone down to the fifth floor of the Caves. He was already hurt when it began, and he had nothing left. The goblin brute landed the blow.
+- Oren could have left, and did not; he had been hurt, hurt before it began. It was the fifth floor of the Caves. The goblin brute's blow finished it.  
+  was: Oren could have left, and did not; he had been hurt before it began. It was the fifth floor of the Caves. The goblin brute's blow finished it.
+- Oren was out of breath, and nobody before him had gone so deep, deep. He had been worn down for a long time. Then the goblin brute's blow, and that was all.  
+  was: Oren was out of breath, and nobody before him had gone so deep. He had been worn down for a long time. Then the goblin brute's blow, and that was all.
+
+### self-correction (5 of 200)
+
+- It was four, no, three goblin brutes against one. The goblin brute's blow took Oren, and he had nothing more to give. Nobody before him had gone further into the Caves.  
+  was: It was three goblin brutes against one. The goblin brute's blow took Oren, and he had nothing more to give. Nobody before him had gone further into the Caves.
+- Four, no, three goblin brutes came at Oren together. He died to the goblin brute's blow; he had nothing more to give. He got as far as the fifth floor of the Caves.  
+  was: Three goblin brutes came at Oren together. He died to the goblin brute's blow; he had nothing more to give. He got as far as the fifth floor of the Caves.
+- It was two, no, three goblin brutes against one. Oren died to the goblin brute's blow; he had nothing left. It was the fifth floor of the Caves.  
+  was: It was three goblin brutes against one. Oren died to the goblin brute's blow; he had nothing left. It was the fifth floor of the Caves.
+- Four, no, three goblin brutes came at Oren together. The goblin brute killed him, and he had nothing left. He got as far as the fifth floor of the Caves.  
+  was: Three goblin brutes came at Oren together. The goblin brute killed him, and he had nothing left. He got as far as the fifth floor of the Caves.
+- Four, no, three goblin brutes came at Oren together. The goblin brute's blow took him, and he had nothing more to give. He had gone down to the fifth floor of the Caves.  
+  was: Three goblin brutes came at Oren together. The goblin brute's blow took him, and he had nothing more to give. He had gone down to the fifth floor of the Caves.
+
+### trailing off (51 of 200)
+
+- It was three goblin brutes against one. The goblin brute's blow took Oren; he had nothing more to give. He had gone down to the fifth floor of the Caves...  
+  was: It was three goblin brutes against one. The goblin brute's blow took Oren; he had nothing more to give. He had gone down to the fifth floor of the Caves.
+- Oren was barely awake. The goblin brute's blow took him, and he had nothing left. He had gone down to the fifth floor of the Caves...  
+  was: Oren was barely awake. The goblin brute's blow took him, and he had nothing left. He had gone down to the fifth floor of the Caves.
+- The goblin brute's blow did for Oren, on the fifth floor of the Caves. And then...  
+  was: The goblin brute's blow did for Oren, on the fifth floor of the Caves.
+- It was the fifth floor of the Caves. Oren had carried the last fight into this one; he had nothing left. The last of it was the goblin brute's blow...  
+  was: It was the fifth floor of the Caves. Oren had carried the last fight into this one; he had nothing left. The last of it was the goblin brute's blow.
+- One more blow would have done it; Oren's blows kept going wide. Nobody before him had gone further into the Caves. The last of it was the goblin brute's blow...  
+  was: One more blow would have done it; Oren's blows kept going wide. Nobody before him had gone further into the Caves. The last of it was the goblin brute's blow.
+- Oren had been tired since well before the fifth floor of the Caves. He had been worn down for a long time. The goblin brute's blow finished it...  
+  was: Oren had been tired since well before the fifth floor of the Caves. He had been worn down for a long time. The goblin brute's blow finished it.
+
+## a failing speaker
+
+Stumbled: 68 of 200 tellings.
+
+### a word repeated (12 of 200)
+
+- Oren could have left, and did not; he was already hurt, hurt. Nobody before him had gone further into the Caves. Then the goblin brute's blow, and that was all.  
+  was: Oren could have left, and did not; he was already hurt. Nobody before him had gone further into the Caves. Then the goblin brute's blow, and that was all.
+- Oren stayed when he could have gone; he was already hurt, hurt. Nobody before him had gone further into the Caves. The last of it was the goblin brute's blow.  
+  was: Oren stayed when he could have gone; he was already hurt. Nobody before him had gone further into the Caves. The last of it was the goblin brute's blow.
+- Oren stayed when he could have gone, and he was already hurt, hurt. It was the fifth floor of the Caves. The goblin brute's blow was the end of it.  
+  was: Oren stayed when he could have gone, and he was already hurt. It was the fifth floor of the Caves. The goblin brute's blow was the end of it.
+- Oren had gone down to the fifth floor of the Caves. He was already hurt, hurt when it began, and he had nothing left. The goblin brute landed the blow.  
+  was: Oren had gone down to the fifth floor of the Caves. He was already hurt when it began, and he had nothing left. The goblin brute landed the blow.
+- Oren could have left, and did not; he had been hurt, hurt before it began. It was the fifth floor of the Caves. The goblin brute's blow finished it.  
+  was: Oren could have left, and did not; he had been hurt before it began. It was the fifth floor of the Caves. The goblin brute's blow finished it.
+- Oren was out of breath, and nobody before him had gone so deep, deep. He had been worn down for a long time. Then the goblin brute's blow, and that was all.  
+  was: Oren was out of breath, and nobody before him had gone so deep. He had been worn down for a long time. Then the goblin brute's blow, and that was all.
+
+### self-correction (5 of 200)
+
+- It was four, no, three goblin brutes against one. The goblin brute's blow took Oren, and he had nothing more to give. Nobody before him had gone further into the Caves.  
+  was: It was three goblin brutes against one. The goblin brute's blow took Oren, and he had nothing more to give. Nobody before him had gone further into the Caves.
+- Four, no, three goblin brutes came at Oren together. He died to the goblin brute's blow; he had nothing more to give. He got as far as the fifth floor of the Caves.  
+  was: Three goblin brutes came at Oren together. He died to the goblin brute's blow; he had nothing more to give. He got as far as the fifth floor of the Caves.
+- It was two, no, three goblin brutes against one. Oren died to the goblin brute's blow; he had nothing left. It was the fifth floor of the Caves.  
+  was: It was three goblin brutes against one. Oren died to the goblin brute's blow; he had nothing left. It was the fifth floor of the Caves.
+- Four, no, three goblin brutes came at Oren together. The goblin brute killed him, and he had nothing left. He got as far as the fifth floor of the Caves.  
+  was: Three goblin brutes came at Oren together. The goblin brute killed him, and he had nothing left. He got as far as the fifth floor of the Caves.
+- Four, no, three goblin brutes came at Oren together. The goblin brute's blow took him, and he had nothing more to give. He had gone down to the fifth floor of the Caves.  
+  was: Three goblin brutes came at Oren together. The goblin brute's blow took him, and he had nothing more to give. He had gone down to the fifth floor of the Caves.
+
+### trailing off (51 of 200)
+
+- It was three goblin brutes against one. The goblin brute's blow took Oren; he had nothing more to give. He had gone down to the fifth floor of the Caves...  
+  was: It was three goblin brutes against one. The goblin brute's blow took Oren; he had nothing more to give. He had gone down to the fifth floor of the Caves.
+- Oren was barely awake. The goblin brute's blow took him, and he had nothing left. He had gone down to the fifth floor of the Caves...  
+  was: Oren was barely awake. The goblin brute's blow took him, and he had nothing left. He had gone down to the fifth floor of the Caves.
+- The goblin brute's blow did for Oren, on the fifth floor of the Caves. And then...  
+  was: The goblin brute's blow did for Oren, on the fifth floor of the Caves.
+- It was the fifth floor of the Caves. Oren had carried the last fight into this one; he had nothing left. The last of it was the goblin brute's blow...  
+  was: It was the fifth floor of the Caves. Oren had carried the last fight into this one; he had nothing left. The last of it was the goblin brute's blow.
+- One more blow would have done it; Oren's blows kept going wide. Nobody before him had gone further into the Caves. The last of it was the goblin brute's blow...  
+  was: One more blow would have done it; Oren's blows kept going wide. Nobody before him had gone further into the Caves. The last of it was the goblin brute's blow.
+- Oren had been tired since well before the fifth floor of the Caves. He had been worn down for a long time. The goblin brute's blow finished it...  
+  was: Oren had been tired since well before the fifth floor of the Caves. He had been worn down for a long time. The goblin brute's blow finished it.
+
+The narrator, through `say`: 0 of 200 stumbled.
+
 # Arrivals
 
 What the visitor notices on reaching a floor, told from its families' traces (`data/telling/traces/`; a family without a file is worded by `_.ron`, which names nothing). In play this follows the place's own words.
