@@ -3,7 +3,7 @@ permalink: roguelike/plans/telling
 title: telling
 type: note
 status: open
-open_slices: 6
+open_slices: 5
 ---
 
 # Plan: telling — text that is told is built from facts, by a speaker with an angle
@@ -310,7 +310,7 @@ out; `Record` gained `facts` and `seed` as serde defaults, so the lineage versio
 `death` shot waited on the dying hold and showed the dark before the account, so `killed_scene`
 now runs the clock past it; `fixtures/data/telling/` is a copy of `data/telling/`.
 
-### 4. Ornaments — open (development)
+### 4. Ornaments — done (development)
 
 - Add the `ornament` tag, the one-a-telling rule, the 1 in 5 chance and the bar of 12, with
   the bar's list in the lineage file (Decisions, Ornaments are budgeted).
@@ -321,6 +321,16 @@ now runs the clock past it; `fixtures/data/telling/` is a copy of `data/telling/
 
 Done when: the tests pass, the samples show ornaments on about one telling in five,
 `scripts/check.sh` is green, the slice is marked done and committed.
+
+Built with these departures: an ornament is no fragment of a fact but its own row in
+`data/telling/ornaments.ron` (`id`, `form` Sentence or Phrase, `text`, `closes`: the roles of
+the last sentence it may follow); a Sentence ornament is a line with no `told` and counts
+toward the three sentences. The bar is a window of the voice's last 12 tellings, one entry each
+(`Speaker.bar`, `None` for a plain telling), kept in the lineage file on each `Record.bar` (the
+bar its death was told under, so the same record tells the same account) and carried to a new
+life by `legacy::bar` into the saved `Bar` part (`SAVE_VERSION` 83). The roll is drawn after
+the words, so no telling's words moved. `Speaker.recent` (angle history) is still not kept
+across lives; slice 5 decides that with the speakers.
 
 ### 5. Speakers and the epitaph — open (design)
 

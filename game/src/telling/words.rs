@@ -272,6 +272,20 @@ impl Fragment {
     }
 }
 
+/// A signature phrase of a voice ("It happens."): tied to no fact, it closes a telling whose
+/// last sentence does one of its `closes` jobs. A telling carries at most one, and one just
+/// used is barred for a while (`tell::BAR`).
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct Ornament {
+    pub id: String,
+    /// A `Sentence` stands after the last one (when the telling has room); a `Phrase` hangs on
+    /// it and brings its own comma.
+    pub form: Form,
+    pub text: String,
+    /// The roles of the last sentence it may close.
+    pub closes: Vec<Role>,
+}
+
 /// The words that join a clause or phrase to the sentence it hangs on, by the host's role.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct Connective {
@@ -291,6 +305,8 @@ pub struct Words {
     pub connectives: Vec<Connective>,
     /// (cause, effect): a fact told right after `cause` may be told as its result.
     pub causes: Vec<(Key, Key)>,
+    /// The signature phrases a voice may close a telling with (`ornaments.ron`).
+    pub ornaments: Vec<Ornament>,
 }
 
 /// The slots a fragment's text may hold, and the fact each one reads (`None`: the
@@ -344,6 +360,7 @@ impl Words {
         let angles = read(&dir.join("angles.ron"))?;
         let connectives = read(&dir.join("connectives.ron"))?;
         let causes = read(&dir.join("causes.ron"))?;
+        let ornaments = read(&dir.join("ornaments.ron"))?;
         let mut fragments = Vec::new();
         for key in Key::ALL {
             let path = dir.join("fragments").join(format!("{key:?}.ron"));
@@ -356,6 +373,7 @@ impl Words {
             fragments,
             connectives,
             causes,
+            ornaments,
         };
         words.check().map_err(BlueprintError::BadTelling)?;
         Ok(words)
@@ -447,6 +465,23 @@ impl Words {
                         fragment.id
                     ));
                 }
+            }
+        }
+        for ornament in &self.ornaments {
+            let id = &ornament.id;
+            if !ids.insert(id.as_str()) {
+                return Err(format!("ornament {id:?} twice"));
+            }
+            if ornament.text.contains('!') {
+                return Err(format!("ornament {id:?} has an exclamation mark"));
+            }
+            if ornament.closes.is_empty() || ornament.form == Form::Clause {
+                return Err(format!(
+                    "ornament {id:?} is a sentence or a phrase and closes some role"
+                ));
+            }
+            if !slots(&ornament.text).is_empty() {
+                return Err(format!("ornament {id:?} has a slot: a signature is fixed"));
             }
         }
         for form in [Form::Clause, Form::Phrase] {
@@ -574,6 +609,7 @@ mod tests {
                 },
             ],
             causes: Vec::new(),
+            ornaments: Vec::new(),
         }
     }
 

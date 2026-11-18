@@ -7,7 +7,7 @@ use rand::RngExt;
 use rand_pcg::Pcg64;
 
 use super::facts::{Fact, Facts, Key};
-use super::words::{Angle, Form, Fragment, Place, Role, Words};
+use super::words::{Angle, Form, Fragment, Ornament, Place, Role, Words};
 use crate::entity::Pronoun;
 use crate::rng::stream;
 
@@ -24,6 +24,10 @@ const SHUNNED: i32 = 60;
 const LIGHT: i32 = 70;
 /// The facts a telling lays out, the lead among them.
 const FACTS: usize = 4;
+/// How many of a voice's last tellings bar an ornament they carried.
+pub const BAR: usize = 12;
+/// A telling takes an ornament with a 1 in this chance.
+const ORNAMENT_IN: u32 = 5;
 
 /// Who a telling is about: the character, by name and pronoun.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -39,6 +43,9 @@ pub struct About {
 pub struct Speaker {
     /// The angles of this voice's last two tellings, latest last; each is half as likely.
     pub recent: Vec<String>,
+    /// The ornament bar: what each of this voice's last `BAR` tellings carried (`None` for a
+    /// plain one), latest last. An ornament in it is not used again.
+    pub bar: Vec<Option<String>>,
 }
 
 impl Speaker {
@@ -48,11 +55,23 @@ impl Speaker {
         Self::default()
     }
 
-    /// Remembers an angle it used.
-    pub fn used(&mut self, angle: &str) {
-        self.recent.push(angle.to_string());
+    /// The narrator with this ornament bar, as the lineage kept it.
+    #[must_use]
+    pub fn narrator_with(bar: Vec<Option<String>>) -> Self {
+        Self {
+            bar,
+            ..Self::default()
+        }
+    }
+
+    /// Remembers a telling it gave: its angle and its ornament.
+    pub fn used(&mut self, telling: &Telling) {
+        self.recent.push(telling.angle.clone());
         let extra = self.recent.len().saturating_sub(2);
         self.recent.drain(..extra);
+        self.bar.push(telling.ornament.clone());
+        let extra = self.bar.len().saturating_sub(BAR);
+        self.bar.drain(..extra);
     }
 }
 
@@ -88,6 +107,8 @@ impl Line {
 pub struct Telling {
     pub angle: String,
     pub lines: Vec<Line>,
+    /// The id of the ornament it closes with, if it took one (at most one).
+    pub ornament: Option<String>,
 }
 
 impl Telling {
@@ -283,11 +304,61 @@ pub fn tell(words: &Words, about: &About, facts: &Facts, speaker: &Speaker, seed
         return Telling {
             angle: String::new(),
             lines: Vec::new(),
+            ornament: None,
         };
     };
     let angle = candidates[chosen].0;
     let slots = layout(words, angle, facts);
-    realise(words, angle, about, facts, &slots, &mut rng)
+    let mut telling = realise(words, angle, about, facts, &slots, &mut rng);
+    adorn(words, speaker, &mut telling, &mut rng);
+    telling
+}
+
+/// With a 1 in `ORNAMENT_IN` chance, closes `telling` with one ornament the voice has not
+/// used in its last `BAR` tellings and whose role the last sentence plays. The rolls are
+/// drawn after the words, so a telling's words do not move with its ornament.
+fn adorn(words: &Words, speaker: &Speaker, telling: &mut Telling, rng: &mut Pcg64) {
+    let roll = rng.random_range(0..ORNAMENT_IN);
+    let Some(role) = telling
+        .lines
+        .last()
+        .and_then(|line| line.told.first())
+        .map(|told| told.role)
+    else {
+        return;
+    };
+    if roll != 0 {
+        return;
+    }
+    let free: Vec<(&Ornament, u32)> = words
+        .ornaments
+        .iter()
+        .filter(|o| o.closes.contains(&role))
+        .filter(|o| !speaker.bar.iter().flatten().any(|used| *used == o.id))
+        .map(|o| (o, 1))
+        .collect();
+    for ornament in shuffle(rng, free) {
+        if ornament.form == Form::Phrase {
+            let Some(last) = telling.lines.last_mut() else {
+                return;
+            };
+            let stem = last.text.trim_end_matches('.');
+            let text = tidy(&format!("{stem}{}.", ornament.text));
+            if words_in(&text) > SENTENCE_WORDS {
+                continue;
+            }
+            last.text = text;
+        } else if telling.lines.len() < SENTENCES {
+            telling.lines.push(Line {
+                text: capitalise(&ornament.text),
+                told: Vec::new(),
+            });
+        } else {
+            continue;
+        }
+        telling.ornament = Some(ornament.id.clone());
+        return;
+    }
 }
 
 /// Tells these facts under an angle chosen already, as `tell` would once it had chosen it.
@@ -632,6 +703,7 @@ fn realise(
     Telling {
         angle: angle.name.clone(),
         lines,
+        ornament: None,
     }
 }
 
@@ -1033,6 +1105,47 @@ mod tests {
         }
     }
 
+    /// Decisions, Ornaments are budgeted: at most one a telling, about one in five, and none
+    /// twice inside the bar.
+    #[test]
+    fn ornaments_are_one_a_telling_and_never_twice_inside_the_bar() {
+        let words = words();
+        let sample = samples::rich();
+        let mut speaker = Speaker::narrator();
+        let mut carried: Vec<Option<String>> = Vec::new();
+        for seed in 0..500 {
+            let telling = tell(&words, &sample.about, &sample.facts, &speaker, seed);
+            let text = telling.text();
+            let said: Vec<&str> = words
+                .ornaments
+                .iter()
+                .filter(|o| text.contains(o.text.trim_start_matches(", ")))
+                .map(|o| o.id.as_str())
+                .collect();
+            assert_eq!(
+                said.len(),
+                usize::from(telling.ornament.is_some()),
+                "{text}"
+            );
+            if let Some(id) = &telling.ornament {
+                assert_eq!(said, [id.as_str()], "{text}");
+                let window = carried.len().saturating_sub(BAR);
+                assert!(
+                    !carried[window..].contains(&Some(id.clone())),
+                    "seed {seed}: {id} inside its bar"
+                );
+            }
+            assert!(telling.lines.len() <= SENTENCES, "{text}");
+            carried.push(telling.ornament.clone());
+            speaker.used(&telling);
+        }
+        let taken = carried.iter().flatten().count();
+        assert!(
+            (50..=200).contains(&taken),
+            "{taken} of 500 carried an ornament"
+        );
+    }
+
     /// Decisions, Variety is measured: without ornaments, over a rich fact set.
     #[test]
     fn variety_holds_without_ornaments() {
@@ -1043,7 +1156,7 @@ mod tests {
         let mut last = String::new();
         for seed in 0..200 {
             let telling = tell(&words, &sample.about, &sample.facts, &speaker, seed);
-            speaker.used(&telling.angle);
+            speaker.used(&telling);
             *shapes.entry(telling.skeleton()).or_default() += 1;
             assert_ne!(telling.text(), last, "seed {seed} told the same twice");
             last = telling.text();

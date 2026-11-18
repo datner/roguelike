@@ -11,6 +11,6 @@ pub mod tell;
 pub mod words;
 
 pub use facts::{Fact, Facts, Key, SkillKind, Weighed};
-pub use ledger::{Deepest, Ledger};
+pub use ledger::{Bar, Deepest, Ledger};
 pub use tell::{About, Line, Speaker, Telling, Told, tell};
 pub use words::Words;

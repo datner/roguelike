@@ -222,6 +222,8 @@ impl GameState {
         crate::legacy::build_ruins(&mut state, records)?;
         let deepest = crate::legacy::deepest(records);
         let _ = state.world.insert_one(state.player, deepest);
+        let bar = crate::legacy::bar(&state.blueprints, records);
+        let _ = state.world.insert_one(state.player, bar);
         Ok(state)
     }
 

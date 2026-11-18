@@ -1,0 +1,15 @@
+// The narrator's signature phrases (docs/plans/telling.md, Ornaments are budgeted). One a
+// telling at most, a 1 in 5 chance, and none twice inside the bar of 12 tellings. A `Sentence`
+// stands after the last sentence; a `Phrase` hangs on it and brings its own comma. `closes`
+// names the roles of the last sentence it may follow.
+// [Claude]: not yet passed by the owner.
+[
+    (id: "ornament-happens", form: Sentence, text: "It happens.", closes: [Headline, Close, Cause]),
+    (id: "ornament-there-it-is", form: Sentence, text: "There it is.", closes: [Headline, Close]),
+    (id: "ornament-the-work", form: Sentence, text: "That is the work.", closes: [Headline, Close, Cause]),
+    (id: "ornament-that-was-that", form: Sentence, text: "And that was that.", closes: [Close, Cause]),
+    (id: "ornament-worth", form: Phrase, text: ", for what that was worth", closes: [Close, Cause]),
+    (id: "ornament-turned-out", form: Phrase, text: ", as it turned out", closes: [Headline, Cause]),
+    (id: "ornament-in-the-end", form: Phrase, text: ", in the end", closes: [Headline, Close, Cause]),
+    (id: "ornament-all-the-same", form: Phrase, text: ", all the same", closes: [Headline, Close]),
+]

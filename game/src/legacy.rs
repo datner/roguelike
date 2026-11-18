@@ -117,6 +117,11 @@ pub struct Record {
     /// The seed of its telling: the same facts and seed give the same account.
     #[serde(default)]
     pub seed: u64,
+    /// The narrator's ornament bar when it told this death: what each of its last tellings
+    /// carried, latest last. Kept so the same record tells the same account, and so the next
+    /// life of the lineage starts from it (`bar`).
+    #[serde(default)]
+    pub bar: Vec<Option<String>>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -205,6 +210,10 @@ pub fn record(state: &GameState, name: &str) -> Record {
         stash: made(stash),
         facts: state.death.as_ref().map(|death| death.facts.clone()),
         seed: state.seed.wrapping_add(state.now.turn()),
+        bar: world
+            .get::<&crate::telling::Bar>(player)
+            .map(|bar| bar.0.clone())
+            .unwrap_or_default(),
     }
 }
 
@@ -264,10 +273,14 @@ pub fn summary(blueprints: &crate::blueprint::Blueprints, record: &Record) -> Li
 
 /// A death as the narrator tells it (docs/plans/telling.md): from the facts the record kept, and
 /// for one from before facts, the `plain` line from what it does have, the blow and the floor.
-fn told(blueprints: &crate::blueprint::Blueprints, record: &Record) -> Vec<String> {
+/// `None` for a life not lost to a death and for content with no telling.
+fn telling_of(
+    blueprints: &crate::blueprint::Blueprints,
+    record: &Record,
+) -> Option<crate::telling::Telling> {
     use crate::telling::{About, Fact, Facts, Speaker, Weighed, tell, tell::tell_as};
     let Ending::Died { by } = &record.ending else {
-        return Vec::new();
+        return None;
     };
     let words = blueprints.telling();
     let dungeon = match &record.place {
@@ -284,11 +297,15 @@ fn told(blueprints: &crate::blueprint::Blueprints, record: &Record) -> Vec<Strin
         dungeon,
     };
     let telling = match &record.facts {
-        Some(facts) => tell(words, &about, facts, &Speaker::narrator(), record.seed),
+        Some(facts) => tell(
+            words,
+            &about,
+            facts,
+            &Speaker::narrator_with(record.bar.clone()),
+            record.seed,
+        ),
         None => {
-            let Some(plain) = words.angle("plain") else {
-                return Vec::new();
-            };
+            let plain = words.angle("plain")?;
             let mut facts = vec![Weighed {
                 fact: Fact::Blow {
                     by: by.clone(),
@@ -311,7 +328,33 @@ fn told(blueprints: &crate::blueprint::Blueprints, record: &Record) -> Vec<Strin
             tell_as(words, plain, &about, &Facts(facts), record.seed)
         }
     };
-    telling.lines.into_iter().map(|line| line.text).collect()
+    Some(telling)
+}
+
+/// A death's account, a sentence each; empty where there is nothing to tell.
+fn told(blueprints: &crate::blueprint::Blueprints, record: &Record) -> Vec<String> {
+    telling_of(blueprints, record)
+        .map(|telling| telling.lines.into_iter().map(|line| line.text).collect())
+        .unwrap_or_default()
+}
+
+/// The narrator's ornament bar for the next life of a lineage (`records`, newest first): the
+/// newest death's bar with its own telling added, so an ornament stays barred across lives.
+/// Other endings tell nothing and leave the bar as it was.
+pub(crate) fn bar(
+    blueprints: &crate::blueprint::Blueprints,
+    records: &[Record],
+) -> crate::telling::Bar {
+    let Some(newest) = records.first() else {
+        return crate::telling::Bar::default();
+    };
+    let mut bar = newest.bar.clone();
+    if let Some(telling) = telling_of(blueprints, newest) {
+        bar.push(telling.ornament);
+    }
+    let extra = bar.len().saturating_sub(crate::telling::tell::BAR);
+    bar.drain(..extra);
+    crate::telling::Bar(bar)
 }
 
 /// `record` added to a lineage, newest first, trimmed to the `keep` the
@@ -865,6 +908,53 @@ mod tests {
         assert_eq!(names, ["D", "C", "B"]);
         let text = to_ron(&records).unwrap();
         assert_eq!(from_ron(&text).unwrap(), records);
+    }
+
+    /// The ornament bar rides in the lineage: a record keeps the bar its death was told under,
+    /// the next life starts from that bar with the death's own ornament added, and a record
+    /// told under a bar never takes what the bar holds.
+    #[test]
+    fn the_ornament_bar_survives_a_save_and_a_new_life() {
+        let blueprints = data();
+        let facts = crate::telling::samples::rich().facts;
+        let dead = |seed: u64, bar: Vec<Option<String>>| Record {
+            facts: Some(facts.clone()),
+            seed,
+            bar,
+            ..life("Ana", &[], &[])
+        };
+        let (seed, ornament) = (0..2000)
+            .find_map(|seed| {
+                let telling = telling_of(&blueprints, &dead(seed, Vec::new()))?;
+                telling.ornament.map(|id| (seed, id))
+            })
+            .expect("some telling carries an ornament");
+        // Told under a bar that holds it, the same death takes another or none.
+        let barred = dead(seed, vec![Some(ornament.clone())]);
+        let again = telling_of(&blueprints, &barred).unwrap();
+        assert_ne!(again.ornament.as_ref(), Some(&ornament));
+
+        let first = dead(seed, Vec::new());
+        let records = vec![first];
+        let text = to_ron(&records).unwrap();
+        let loaded = from_ron(&text).unwrap();
+        assert_eq!(loaded, records);
+        let after = bar(&blueprints, &loaded);
+        assert_eq!(after.0, vec![Some(ornament.clone())]);
+        let state = new_game(1, &loaded);
+        let held = state
+            .world
+            .get::<&crate::telling::Bar>(state.player)
+            .unwrap();
+        assert_eq!(*held, after);
+        // The next death records the bar it was told under.
+        assert_eq!(record(&state, "Next").bar, vec![Some(ornament)]);
+        // And the bar never grows past its window.
+        let long = Record {
+            bar: vec![None; crate::telling::tell::BAR],
+            ..loaded[0].clone()
+        };
+        assert_eq!(bar(&blueprints, &[long]).0.len(), crate::telling::tell::BAR);
     }
 
     #[test]

@@ -30,9 +30,11 @@ const SHOWN: usize = 6;
 const SEARCH: u64 = 200_000;
 
 fn ids(telling: &Telling) -> String {
+    let ornament = telling.ornament.iter().map(|id| format!("({id})"));
     telling
         .lines
         .iter()
+        .filter(|line| !line.told.is_empty())
         .map(|line| {
             line.told
                 .iter()
@@ -40,6 +42,7 @@ fn ids(telling: &Telling) -> String {
                 .collect::<Vec<_>>()
                 .join(" + ")
         })
+        .chain(ornament)
         .collect::<Vec<_>>()
         .join(" · ")
 }
@@ -61,15 +64,18 @@ fn show(words: &Words, sample: &Sample, count: u64) {
 
     let mut speaker = Speaker::narrator();
     let mut by_angle: BTreeMap<String, (u64, Vec<Telling>)> = BTreeMap::new();
+    let mut ornaments = 0;
     for seed in 0..count {
         let telling = tell(words, &sample.about, &sample.facts, &speaker, seed);
-        speaker.used(&telling.angle);
+        ornaments += u64::from(telling.ornament.is_some());
+        speaker.used(&telling);
         let entry = by_angle.entry(telling.angle.clone()).or_default();
         entry.0 += 1;
         if entry.1.len() < SHOWN && !entry.1.iter().any(|t| t.text() == telling.text()) {
             entry.1.push(telling);
         }
     }
+    println!("Ornaments: {ornaments} of {count} tellings.\n");
     for (angle, (times, tellings)) in &by_angle {
         println!("### {angle} ({times} of {count})\n");
         for telling in tellings {

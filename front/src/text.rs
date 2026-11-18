@@ -731,6 +731,7 @@ mod tests {
             stash: vec![],
             facts,
             seed,
+            bar: vec![],
         }
     }
 

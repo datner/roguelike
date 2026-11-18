@@ -172,6 +172,13 @@ impl Deepest {
     }
 }
 
+/// Saved part on the player: the ornament bar of the narrator's last tellings, one entry a
+/// telling (the ornament it carried, if any), latest last. A new life takes it from the
+/// lineage (`legacy::bar`), so an ornament is barred across lives.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct Bar(pub Vec<Option<String>>);
+
 fn distance(a: (i32, i32), b: (i32, i32)) -> i32 {
     (a.0 - b.0).abs().max((a.1 - b.1).abs())
 }
