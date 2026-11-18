@@ -3,10 +3,15 @@
 //! `docs/telling/samples.md` for the owner to read (docs/plans/telling.md, The owner reads
 //! samples). For the tired archer it also finds the seeds that give the owner's examples.
 //!
-//! Usage: `cargo run -q -p game --example tell [TELLINGS]` (default 200 a set).
+//! Usage: `cargo run -q -p game --example tell [TELLINGS]` (default 200 a set), or
+//! `... --example tell proof`: the floor bot's deaths, told (`scripts/tell.sh proof`).
 
 use std::collections::BTreeMap;
+use std::fmt::Write as _;
 use std::path::Path;
+
+use game::Blueprints;
+use game::balance::{Act, Build, Dive, dive_death};
 
 use game::telling::samples::{self, Sample};
 use game::telling::{Know, Occasion, Speaker, State, Stumble, Telling, Words, say, tell, traces};
@@ -131,7 +136,218 @@ fn owner(words: &Words) {
     println!();
 }
 
+/// Deaths asked of each origin.
+const DEATHS: usize = 50;
+/// Seeds tried for an origin before giving up on its deaths.
+const SEEDS: u64 = 600;
+/// Floors a dive plays at most.
+const FLOORS: u32 = 20;
+
+/// The policy of the origin's bench build (`bench/builds/`), the naive floor bot.
+fn policy(origin: &str) -> Vec<Act> {
+    let trip = || Act::Perform("Trip".into());
+    match origin {
+        "Wanderer" => vec![trip(), Act::Draw { far: 4 }, Act::Fire, Act::Bump],
+        "Duelist" => vec![trip(), Act::Bump],
+        "HedgeMage" => vec![
+            Act::Cast("Firebolt".into()),
+            Act::Cast("ArcaneLance".into()),
+            Act::Cast("MagicMissile".into()),
+            Act::Bump,
+        ],
+        "PitFighter" => vec![Act::Perform("Headbutt".into()), trip(), Act::Bump],
+        _ => vec![Act::Bump],
+    }
+}
+
+/// How often each angle fired and each fact was present and told, over some deaths.
+#[derive(Default)]
+struct Tally {
+    deaths: u64,
+    angles: BTreeMap<String, u64>,
+    /// By fact: deaths where it was present, deaths where the telling stated it.
+    facts: BTreeMap<String, (u64, u64)>,
+}
+
+fn pct(part: u64, whole: u64) -> String {
+    if whole == 0 {
+        return "-".into();
+    }
+    format!("{:.0}%", part as f64 * 100.0 / whole as f64)
+}
+
+/// The floor bot's deaths, told: `scripts/tell.sh proof` writes `docs/telling/proof.md`.
+fn proof(blueprints: &Blueprints, words: &Words) {
+    let mut out = String::new();
+    let origins = game::origins(blueprints);
+    let mut tallies: Vec<(String, Tally)> = Vec::new();
+    let mut notes = String::new();
+    for origin in &origins {
+        let build = Build {
+            name: origin.key.clone(),
+            note: String::new(),
+            extends: None,
+            origin: Some(origin.key.clone()),
+            skills: BTreeMap::new(),
+            stats: None,
+            equipment: None,
+            techniques: Vec::new(),
+            spells: Vec::new(),
+            style: None,
+            policy: policy(&origin.key),
+            crafts: Vec::new(),
+            tactics: Vec::new(),
+        };
+        let route = Dive {
+            name: "Caves".into(),
+            dungeon: "Caves".into(),
+            phase: None,
+            floors: FLOORS,
+        };
+        let mut tally = Tally::default();
+        let mut dives = 0u64;
+        for seed in 1..=SEEDS {
+            if tally.deaths as usize >= DEATHS {
+                break;
+            }
+            dives += 1;
+            let death = match dive_death(blueprints, &build, &route, seed) {
+                Ok((_, Some(death))) => death,
+                Ok(_) => continue,
+                Err(err) => {
+                    eprintln!("{err}");
+                    std::process::exit(1);
+                }
+            };
+            let about = game::About {
+                name: "Ana".into(),
+                pronoun: game::entity::Pronoun::She,
+                dungeon: Some("the Caves".into()),
+            };
+            let telling = tell(
+                words,
+                Occasion::Death,
+                &about,
+                &death.facts,
+                &Speaker::narrator(),
+                seed,
+            );
+            tally.deaths += 1;
+            *tally.angles.entry(telling.angle.clone()).or_default() += 1;
+            let told: Vec<_> = telling.lines.iter().flat_map(|line| line.facts()).collect();
+            let mut present = Vec::new();
+            for weighed in &death.facts.0 {
+                let key = weighed.fact.key();
+                if !present.contains(&key) {
+                    present.push(key);
+                }
+            }
+            for key in present {
+                let entry = tally.facts.entry(format!("{key:?}")).or_default();
+                entry.0 += 1;
+                entry.1 += u64::from(told.contains(&key));
+            }
+        }
+        let _ = writeln!(
+            notes,
+            "- {}: {} deaths in {dives} dives (seeds 1 to {dives}).",
+            origin.key, tally.deaths
+        );
+        tallies.push((origin.key.clone(), tally));
+    }
+    let mut all = Tally::default();
+    for (_, tally) in &tallies {
+        all.deaths += tally.deaths;
+        for (angle, n) in &tally.angles {
+            *all.angles.entry(angle.clone()).or_default() += n;
+        }
+        for (fact, (present, told)) in &tally.facts {
+            let entry = all.facts.entry(fact.clone()).or_default();
+            entry.0 += present;
+            entry.1 += told;
+        }
+    }
+    tallies.insert(0, ("All".into(), all));
+
+    let _ = writeln!(
+        out,
+        "---\ntitle: Telling proof\ntype: note\npermalink: roguelike/telling/proof\n---\n"
+    );
+    let _ = writeln!(
+        out,
+        "# Telling proof\n\nWritten by `scripts/tell.sh proof`: up to {DEATHS} deaths of the naive \
+         floor bot (the policy of each origin's bench build, no tactics) in the Caves, on seeds \
+         1 up, each told once by the narrator for the Death occasion, with the seed of its dive. \
+         Fixed seeds and the game's streams only, so a rerun gives the same page.\n\n{notes}"
+    );
+    let header: Vec<&str> = tallies.iter().map(|(name, _)| name.as_str()).collect();
+    let rule = "---|".repeat(header.len() + 1);
+    let _ = writeln!(out, "## Angles fired\n");
+    let _ = writeln!(out, "| angle | {} |\n|{rule}", header.join(" | "));
+    let angles: Vec<&str> = words
+        .angles
+        .iter()
+        .filter(|angle| angle.occasion == Occasion::Death)
+        .map(|angle| angle.name.as_str())
+        .collect();
+    for angle in &angles {
+        let cells: Vec<String> = tallies
+            .iter()
+            .map(|(_, tally)| {
+                let n = tally.angles.get(*angle).copied().unwrap_or(0);
+                format!("{} ({n})", pct(n, tally.deaths))
+            })
+            .collect();
+        let _ = writeln!(out, "| {angle} | {} |", cells.join(" | "));
+    }
+    let deaths: Vec<String> = tallies.iter().map(|(_, t)| t.deaths.to_string()).collect();
+    let _ = writeln!(out, "| deaths | {} |\n", deaths.join(" | "));
+    let mut keys: Vec<&String> = tallies
+        .iter()
+        .flat_map(|(_, tally)| tally.facts.keys())
+        .collect();
+    keys.sort();
+    keys.dedup();
+    let _ = writeln!(
+        out,
+        "## Facts\n\nPer fact: how often it was present among the death's facts, and how often \
+         the telling stated it (of the deaths where it was present: the second figure).\n"
+    );
+    let _ = writeln!(
+        out,
+        "| fact | {} |\n|{rule}",
+        header
+            .iter()
+            .map(|name| format!("{name} present / told"))
+            .collect::<Vec<_>>()
+            .join(" | ")
+    );
+    for key in keys {
+        let cells: Vec<String> = tallies
+            .iter()
+            .map(|(_, tally)| {
+                let (present, told) = tally.facts.get(key).copied().unwrap_or((0, 0));
+                format!("{} / {}", pct(present, tally.deaths), pct(told, present))
+            })
+            .collect();
+        let _ = writeln!(out, "| {key} | {} |", cells.join(" | "));
+    }
+    print!("{out}");
+}
+
 fn main() {
+    if std::env::args().nth(1).as_deref() == Some("proof") {
+        let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("../data");
+        let blueprints = match Blueprints::load(&data) {
+            Ok(blueprints) => blueprints,
+            Err(err) => {
+                eprintln!("{err}");
+                std::process::exit(1);
+            }
+        };
+        proof(&blueprints, blueprints.telling());
+        return;
+    }
     let count = std::env::args()
         .nth(1)
         .and_then(|arg| arg.parse().ok())

@@ -225,7 +225,11 @@ Title menu (New game, Continue, Load, Fallen):
   (with confirmation).
 - Fallen lists the lineage's past lives, newest first: who they were, how
   they ended and their best skills.
-- On death a panel says how the life ended; any key returns to the title.
+- On death a panel tells how the life ended, built from the facts the life
+  recorded (the character's pronoun, an angle chosen from what happened,
+  the numbers on a dim line under it); any key returns to the title.
+- A new floor's arrival adds one log line for what its place holds. Looking at
+  a ruin tells its epitaph: who made it and what they say of the life.
 
 In game:
 

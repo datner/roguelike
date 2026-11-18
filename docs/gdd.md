@@ -558,7 +558,12 @@ Three sources.
   remains are placed where it ended. Judgement, settlers and tellers still wait for the first
   retirement. Why: the first ending is 5–8 hours in, and everything that makes this game unlike
   others waits behind it; the hook should be felt at the first death.
-- **Now:** ruins, memoirs and journals at camp.
+- **Now:** ruins, memoirs and journals at camp. A death's account is told from the facts the
+  life recorded (`telling`): the death panel and the Fallen list read one telling, in the
+  character's own pronoun (chosen on the naming screen; an empty name takes one from
+  `data/names.txt`). A ruin keeps an epitaph, told again each time you look at it, and a dive's
+  arrival line in the log tells the floor's traces (what dwells there, what sleeps, what is
+  new) in one line.
 
 ### Judgement
 
@@ -683,7 +688,8 @@ The experiment of this game is a system as interconnected as possible. This tabl
   outnumbered a step leaves you, a phase's leans before you enter.
 - **Numbers explain themselves**: inspecting a number lists its sources and its cap.
 - **The log answers "why?"**: a key on a line expands its cause.
-- **A death names its chain**, not only the last blow.
+- **A death names its chain**, not only the last blow. **Now:** the death panel tells it as a
+  person would, from recorded facts, with the numbers on one dim line under it.
 - **Unknown is shown as unknown**: "?", "you can't tell".
 - **Hints** are log lines shown once, when the thing they explain first happens. Never a window.
 - **Each system's place**:

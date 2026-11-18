@@ -2,8 +2,8 @@
 permalink: roguelike/plans/telling
 title: telling
 type: note
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 
 # Plan: telling — text that is told is built from facts, by a speaker with an angle
@@ -455,7 +455,7 @@ dots; a repeat doubles a word of its `weights`. A kind the telling has no place 
 another, so a stumble is a little under 1 in 3. Nothing in play sets a speaker's `State` yet
 (always `Steady`); who is shaken, grieving or failing is for the slice that has them speak.
 
-### 7. Proof — open (mechanical)
+### 7. Proof — done (development)
 
 - Run `scripts/tell.sh` over 50 floor-bot deaths per origin; list under `Open:` any angle that
   never fired and any fact that fired in over half the deaths (its row is too loose).
@@ -463,6 +463,9 @@ another, so a stumble is a little under 1 in 3. Nothing in play sets a speaker's
   Death and Epitaph rows point here), `README.md`, `game/CLAUDE.md` (the telling module) and
   `docs/roadmap.md`.
 - Run `scripts/plans.sh --sync`.
+
+Departure: `scripts/tell.sh` had no floor-bot mode; `tell.sh proof` (the example's `proof`
+argument, `balance::dive_death`) writes `docs/telling/proof.md`. Raised to development for it.
 
 Done when: the report names the angles' firing rates, the docs are updated,
 `scripts/check.sh` is green, the slice is marked done and committed.

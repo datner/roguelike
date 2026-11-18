@@ -177,9 +177,9 @@ everything the game says itself, and a second, set apart, for what people say.
 | Looking at a thing    | What it is made of, what it does         | "A blade of Rime crystal. Deals cold. Brittle."                                                                     |
 | A place               | What is there, and one thing that is off | "A hall. The benches face the wall."                                                                                |
 | Hint                  | One line, once, in the log               | "Sleepers hear you from four tiles. Further if you run."                                                            |
-| Death                 | The chain, as a person would tell it, naming no mechanic; the numbers on one dim line under it | **[Claude]** "Ana is dead. The brute's swing did it. There were three of them, and Ana had been tired for a while." |
+| Death                 | The chain, as a person would tell it, naming no mechanic; the numbers on one dim line under it. Built by the telling ([[telling]]; [samples](telling/samples.md)) | **[Claude]** "Ana is dead. The brute's swing did it. There were three of them, and Ana had been tired for a while." |
 | Arrival of the next   | Past tense, facts in order               | "Eleven years pass. The rope he left has rotted through. A woman who owes money in three towns finds the entrance." |
-| Epitaph               | Whoever made it, in their words          | "Tova. She went down for her brother. So they say."                                                                 |
+| Epitaph               | Whoever made it, in their words (the telling's speakers: [[telling]]) | "Tova. She went down for her brother. So they say."                                                                 |
 | Hearsay               | Marked, partial                          | "They say you bled a man to save yourself."                                                                         |
 | A sign                | Observation, no conclusion               | "The fire took the stone before the wood."                                                                          |
 | Menu and label        | The plainest noun                        | "Fallen". "Stash". "What is said of you".                                                                           |

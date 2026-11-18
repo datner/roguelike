@@ -20,6 +20,7 @@ use crate::map::Tile;
 use crate::rest::{rest_refusal, rest_step};
 use crate::state::GameState;
 use crate::time::{self, take_turn};
+use crate::view::DeathView;
 
 /// Player turns after which a floor is given up as stuck.
 const TURNS_PER_FLOOR: u32 = 2000;
@@ -115,6 +116,17 @@ pub fn dive(
     dive: &Dive,
     seed: u64,
 ) -> Result<DiveRun, String> {
+    dive_death(blueprints, build, dive, seed).map(|(run, _)| run)
+}
+
+/// `dive`, and how the build died if it did (what the telling's proof reads:
+/// docs/plans/telling.md, Proof).
+pub fn dive_death(
+    blueprints: &Blueprints,
+    build: &Build,
+    dive: &Dive,
+    seed: u64,
+) -> Result<(DiveRun, Option<DeathView>), String> {
     let mut state = GameState::new_as(seed, blueprints.clone(), build.origin.as_deref())
         .map_err(|err| format!("{}: {err}", build.name))?;
     dress(&mut state, build)?;
@@ -123,7 +135,8 @@ pub fn dive(
         wait_for(&mut state, phase).map_err(|err| format!("{}: {err}", dive.name))?;
     }
     enter(&mut state, &dive.dungeon).map_err(|err| format!("{}: {err}", dive.name))?;
-    Ok(play(&mut state, build, dive.floors))
+    let run = play(&mut state, build, dive.floors);
+    Ok((run, state.death.clone()))
 }
 
 fn wait_for(state: &mut GameState, phase: &str) -> Result<(), String> {
