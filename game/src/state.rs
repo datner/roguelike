@@ -4,6 +4,7 @@ use std::collections::VecDeque;
 
 use hecs::{Entity, World};
 use rand::RngExt;
+use rand_pcg::Pcg64;
 use serde::{Deserialize, Serialize};
 
 use crate::blueprint::{BlueprintError, Blueprints};
@@ -326,6 +327,7 @@ impl GameState {
             dungeon,
             phase,
             floor,
+            dive,
             ..
         } = &self.place
         else {
@@ -334,8 +336,8 @@ impl GameState {
             }
             return Ok(());
         };
-        let (floor, phase) = (*floor, phase.clone());
-        let Some(dungeon) = self.blueprints.dungeon(dungeon).cloned() else {
+        let (floor, phase, dive, dungeon_key) = (*floor, phase.clone(), *dive, dungeon.clone());
+        let Some(dungeon) = self.blueprints.dungeon(&dungeon_key).cloned() else {
             return Ok(());
         };
         for encounter in dungeon.encounters.iter().filter(|e| e.in_phase(&phase)) {
@@ -367,7 +369,35 @@ impl GameState {
                 self.scatter_items(vec![id], scatter.on_floor(floor), from)?;
             }
         }
-        self.log.push(dungeon.arrival);
+        // The place's words, then what a visitor notices of the floor's creatures. The telling
+        // reads the world and draws from a local generator on the TELLING stream, seeded from
+        // the floor's address, so it moves no shared stream.
+        let mut line = dungeon.arrival;
+        let mut rng = Pcg64::new(
+            u128::from(crate::dive::floor_seed(
+                self.seed,
+                &dungeon_key,
+                &phase,
+                dive,
+                floor,
+            )),
+            crate::rng::stream::TELLING,
+        );
+        let seed = rng.random_range(0..u64::MAX);
+        let told = crate::telling::traces::tell(
+            self.blueprints.telling(),
+            &crate::telling::facts::of_arrival(self),
+            &crate::telling::Speaker::visitor(),
+            seed,
+        )
+        .text();
+        if !told.is_empty() {
+            if !line.is_empty() {
+                line.push(' ');
+            }
+            line.push_str(&told);
+        }
+        self.log.push(line);
         Ok(())
     }
 
@@ -1255,6 +1285,37 @@ pub(crate) mod tests {
         let a = GameState::new(9, test_blueprints()).unwrap();
         let b = GameState::new(9, test_blueprints()).unwrap();
         assert_eq!(a.map, b.map);
+    }
+
+    /// Entering a floor logs the place's words and the telling of its traces in one line; the
+    /// same seed gives the same line, and the telling moves no shared stream.
+    #[test]
+    fn a_floor_logs_the_place_and_its_traces_in_one_line_the_same_each_time() {
+        let enter = |seed| {
+            let data = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
+            let mut state = GameState::bare(seed, data).unwrap();
+            // Camp is where a game starts; stand the player on the first dungeon's first floor
+            // and fill it, as `dive::descend` does.
+            let dungeon = state.blueprints.first_dungeon().unwrap().to_string();
+            let arrival = state.blueprints.dungeon(&dungeon).unwrap().arrival.clone();
+            state.place = crate::dive::Place::Floor {
+                dungeon,
+                phase: state.phase.clone(),
+                dive: 1,
+                floor: 1,
+            };
+            state.populate().unwrap();
+            let line = crate::testkit::last_log(&state).to_string();
+            (line, arrival, state.rngs.clone())
+        };
+        let (line, arrival, rngs) = enter(9);
+        assert!(line.starts_with(&arrival), "{line}");
+        assert!(line.len() > arrival.len(), "no traces told: {line}");
+        assert!(!line.contains(|c: char| c.is_ascii_digit()), "{line}");
+        assert_eq!((line, rngs), {
+            let (line, _, rngs) = enter(9);
+            (line, rngs)
+        });
     }
 
     #[test]

@@ -1,0 +1,60 @@
+// What a visitor notices of goblin brutes on reaching a floor. Brutes inherit from goblins but
+// get their own file so the floors where they first appear can say so (`New`). A trace that says
+// "goblin", "brute" or their plurals is marked `names`; the family is not named while unknown.
+// [Claude]: not yet passed by the owner.
+//
+// Same rules as `_.ron`: present, an observation, no conclusion; no digit, no full stop.
+[
+    // Brutes live here.
+    (id: "bru-dw-gouges", fact: Dwellers, role: Headline, form: Sentence, tone: Hard,
+        text: "Deep gouges run down the wall, as if dragged by something heavy"),
+    (id: "bru-dw-split", fact: Dwellers, role: Headline, form: Sentence, tone: Flat,
+        text: "Bones lie split open, the marrow gone"),
+    (id: "bru-dw-brutes", fact: Dwellers, role: Headline, form: Sentence, tone: Flat,
+        text: "Brutes have been here, big ones, by the marks", names: true),
+    (id: "bru-dw-hollow", fact: Dwellers, role: Headline, form: Sentence, tone: Gentle,
+        text: "A hollow in the dirt, wide as two men", bands: [Few]),
+    (id: "bru-dw-prints", fact: Dwellers, role: Headline, form: Sentence, tone: Hard,
+        text: "Prints as wide as a shield are sunk deep into the floor", bands: [Several, Many]),
+
+    (id: "bru-dw-a-split", fact: Dwellers, role: Aside, form: Clause, tone: Flat,
+        text: "bones lie split open by the wall"),
+    (id: "bru-dw-a-dents", fact: Dwellers, role: Aside, form: Phrase, tone: Hard,
+        text: ", and dents in the stone at head height"),
+    (id: "bru-dw-a-gouges", fact: Dwellers, role: Aside, form: Phrase, tone: Gentle,
+        text: ", with long gouges in the wall"),
+
+    // Some are asleep.
+    (id: "bru-sl-breath", fact: Sleeping, role: Headline, form: Sentence, tone: Flat,
+        text: "Slow breath, deep and loud, from somewhere in the dark"),
+    (id: "bru-sl-heave", fact: Sleeping, role: Headline, form: Sentence, tone: Gentle,
+        text: "Something big heaves and settles, off in the dark"),
+    (id: "bru-sl-mound", fact: Sleeping, role: Headline, form: Sentence, tone: Flat,
+        text: "A dark mound by the wall rises and falls, slowly", bands: [Few]),
+
+    (id: "bru-sl-a-breath", fact: Sleeping, role: Aside, form: Clause, tone: Flat,
+        text: "slow breath comes from the dark, deep and loud"),
+    (id: "bru-sl-a-heave", fact: Sleeping, role: Aside, form: Phrase, tone: Gentle,
+        text: ", and something big that heaves and settles"),
+
+    // Some are awake.
+    (id: "bru-ro-tread", fact: Roaming, role: Headline, form: Sentence, tone: Hard,
+        text: "A heavy tread, somewhere ahead, and the stone seems to answer"),
+    (id: "bru-ro-grunt", fact: Roaming, role: Headline, form: Sentence, tone: Flat,
+        text: "A grunt in the dark, deep in a big chest"),
+    (id: "bru-ro-fresh", fact: Roaming, role: Headline, form: Sentence, tone: Hard,
+        text: "Fresh prints sink into the dirt, wide and deep"),
+
+    (id: "bru-ro-a-tread", fact: Roaming, role: Aside, form: Clause, tone: Hard,
+        text: "a heavy tread sounds somewhere ahead"),
+    (id: "bru-ro-a-grunt", fact: Roaming, role: Aside, form: Phrase, tone: Flat,
+        text: ", and a deep grunt in the dark"),
+
+    // They live on no floor above.
+    (id: "bru-ne-gouges", fact: New, role: Headline, form: Sentence, tone: Hard,
+        text: "The gouges in the wall are higher than any seen above"),
+    (id: "bru-ne-prints", fact: New, role: Headline, form: Sentence, tone: Flat,
+        text: "Prints of a size the floors above had none of"),
+    (id: "bru-ne-split", fact: New, role: Headline, form: Sentence, tone: Flat,
+        text: "Split bones lie about, a kind of mess not seen above"),
+]

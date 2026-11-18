@@ -1,0 +1,65 @@
+// What a visitor notices of rats on reaching a floor. A trace that says the noun is marked
+// `names`.
+// [Claude]: not yet passed by the owner.
+//
+// Same rules as `_.ron`: present, an observation, no conclusion; no digit, no full stop.
+[
+    // Rats live here.
+    (id: "rat-dw-droppings", fact: Dwellers, role: Headline, form: Sentence, tone: Flat,
+        text: "Small dark droppings lie along the foot of the wall"),
+    (id: "rat-dw-gnawed", fact: Dwellers, role: Headline, form: Sentence, tone: Hard,
+        text: "Everything low is gnawed, the wood white at the edges"),
+    (id: "rat-dw-rats", fact: Dwellers, role: Headline, form: Sentence, tone: Flat,
+        text: "Rats have been here, and not long ago", names: true),
+    (id: "rat-dw-nest", fact: Dwellers, role: Headline, form: Sentence, tone: Gentle,
+        text: "A nest of shredded cloth sits in a gap in the stone", bands: [Few]),
+    (id: "rat-dw-runs", fact: Dwellers, role: Headline, form: Sentence, tone: Flat,
+        text: "Narrow runs are worn into the dirt, side by side", bands: [Several, Many]),
+    (id: "rat-dw-reek", fact: Dwellers, role: Headline, form: Sentence, tone: Hard,
+        text: "The floor stinks of musk and old grain", bands: [Many]),
+
+    (id: "rat-dw-a-droppings", fact: Dwellers, role: Aside, form: Clause, tone: Flat,
+        text: "there are droppings at the foot of the wall"),
+    (id: "rat-dw-a-gnawed", fact: Dwellers, role: Aside, form: Phrase, tone: Hard,
+        text: ", and gnawed wood, white at the edges"),
+    (id: "rat-dw-a-tails", fact: Dwellers, role: Aside, form: Phrase, tone: Gentle,
+        text: ", with thin lines in the dust, like a dragged tail"),
+
+    // Some are asleep.
+    (id: "rat-sl-squeak", fact: Sleeping, role: Headline, form: Sentence, tone: Gentle,
+        text: "A thin squeak from a crack in the stone, then quiet"),
+    (id: "rat-sl-rustle", fact: Sleeping, role: Headline, form: Sentence, tone: Flat,
+        text: "Something rustles in a heap of scraps, and settles"),
+    (id: "rat-sl-nest", fact: Sleeping, role: Headline, form: Sentence, tone: Flat,
+        text: "The nest of cloth shifts a little, as if it breathes", bands: [Few]),
+    (id: "rat-sl-nests", fact: Sleeping, role: Headline, form: Sentence, tone: Flat,
+        text: "The heaps of scraps shift, all along the wall", bands: [Several, Many]),
+
+    (id: "rat-sl-a-squeak", fact: Sleeping, role: Aside, form: Clause, tone: Gentle,
+        text: "a thin squeak comes from a crack in the stone"),
+    (id: "rat-sl-a-rustle", fact: Sleeping, role: Aside, form: Phrase, tone: Flat,
+        text: ", and a rustle in a heap of scraps"),
+
+    // Some are awake.
+    (id: "rat-ro-scrabble", fact: Roaming, role: Headline, form: Sentence, tone: Hard,
+        text: "Claws scrabble on stone, close by, then stop"),
+    (id: "rat-ro-pattering", fact: Roaming, role: Headline, form: Sentence, tone: Flat,
+        text: "A quick pattering crosses the dark ahead"),
+    (id: "rat-ro-chittering", fact: Roaming, role: Headline, form: Sentence, tone: Hard,
+        text: "Chittering from several corners at once", bands: [Several, Many]),
+    (id: "rat-ro-crumbs", fact: Roaming, role: Headline, form: Sentence, tone: Flat,
+        text: "Fresh crumbs and a trail of small prints across the dirt"),
+
+    (id: "rat-ro-a-scrabble", fact: Roaming, role: Aside, form: Clause, tone: Hard,
+        text: "claws scrabble on stone, close by"),
+    (id: "rat-ro-a-pattering", fact: Roaming, role: Aside, form: Phrase, tone: Flat,
+        text: ", and a quick pattering ahead"),
+
+    // They live on no floor above.
+    (id: "rat-ne-prints", fact: New, role: Headline, form: Sentence, tone: Flat,
+        text: "Tiny prints cross the dirt, in a pattern not seen above"),
+    (id: "rat-ne-smell", fact: New, role: Headline, form: Sentence, tone: Hard,
+        text: "A sour smell, musk and old grain, that the floors above did not have"),
+    (id: "rat-ne-gnaw", fact: New, role: Headline, form: Sentence, tone: Flat,
+        text: "Gnaw marks run along the lowest stones, new to the eye"),
+]

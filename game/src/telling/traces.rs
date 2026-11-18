@@ -682,6 +682,8 @@ mod tests {
             .find_map(|m| Some((m.to_string(), blueprints.get(m)?.noun()?.to_string())))
             .unwrap();
         let mut traces = words.traces.clone();
+        // Alone, so the family's real file (if it has one) is not the one pushed to.
+        traces.families.clear();
         let mut own = traces.general.clone();
         own[0].text = format!("Old {noun} marks");
         traces.families.push((name, own));

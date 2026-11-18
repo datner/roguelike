@@ -15,7 +15,8 @@ To correct a word, edit its `After` cell; an agent then applies the difference t
 | Where | Before | After |
 | --- | --- | --- |
 | `data/dungeons/Caves.ron` name | the caves | the Caves |
-| `data/dungeons/Caves.ron` arrival | Goblins prowl these caves. | Stone and standing water. Goblins live here. |
+| `data/dungeons/Caves.ron` arrival | Goblins prowl these caves. | Stone and standing water. Goblins live here. (telling slice 5c: "Stone and standing water."; the floor's traces follow it in the log line) |
+| `data/dungeons/Castle.ron` arrival | Cold halls open around you; goblins hold the castle. | Cold halls open around you. (telling slice 5c: the floor's traces follow it) |
 | `data/dungeons/Castle.ron` name | the castle | the Castle |
 | `data/phases.ron` Stillness name | the stillness | the Stillness |
 | `data/phases.ron` Embers name | the embers | the Embers |

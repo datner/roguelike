@@ -865,7 +865,7 @@ fn new_here(
 
 /// The facts of the floor the player has just reached: its creatures (the player's enemies),
 /// grouped by family. Reads the world only; draws nothing.
-pub fn of_arrival(state: &GameState) -> Facts {
+pub(crate) fn of_arrival(state: &GameState) -> Facts {
     use crate::entity::{Dead, Dozing, Made, Name, Position, Sighted};
     let crate::dive::Place::Floor {
         dungeon,

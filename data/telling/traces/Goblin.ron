@@ -1,0 +1,72 @@
+// What a visitor notices of goblins (and of the kinds that inherit from them and have no file
+// of their own: the scout, the archer), on reaching a floor. A trace that says the noun is
+// marked `names`: the visitor does not say "goblin" of what they have not seen.
+// [Claude]: not yet passed by the owner.
+//
+// Same rules as `_.ron`: present, an observation, no conclusion; no digit, no full stop.
+[
+    // Goblins live here.
+    (id: "gob-dw-fire", fact: Dwellers, role: Headline, form: Sentence, tone: Flat,
+        text: "Ash from a small fire, and gnawed bones around it"),
+    (id: "gob-dw-rags", fact: Dwellers, role: Headline, form: Sentence, tone: Hard,
+        text: "Scraps of rag are tied to the stones, a knot to each"),
+    (id: "gob-dw-marks", fact: Dwellers, role: Headline, form: Sentence, tone: Flat,
+        text: "Goblins have been here: the marks on the wall are theirs", names: true),
+    (id: "gob-dw-pot", fact: Dwellers, role: Headline, form: Sentence, tone: Gentle,
+        text: "A cracked pot sits by the wall, mended with clay", bands: [Few]),
+    (id: "gob-dw-beds", fact: Dwellers, role: Headline, form: Sentence, tone: Flat,
+        text: "Beds of torn cloth lie in a row along the wall", bands: [Several, Many]),
+    (id: "gob-dw-smoke", fact: Dwellers, role: Headline, form: Sentence, tone: Hard,
+        text: "The air is thick with old smoke and wet fur", bands: [Many]),
+
+    (id: "gob-dw-a-bones", fact: Dwellers, role: Aside, form: Clause, tone: Flat,
+        text: "bones are stacked in a corner"),
+    (id: "gob-dw-a-smoke", fact: Dwellers, role: Aside, form: Phrase, tone: Hard,
+        text: ", and the black of old smoke on the roof"),
+    (id: "gob-dw-a-knots", fact: Dwellers, role: Aside, form: Phrase, tone: Gentle,
+        text: ", with knotted rags on the stones"),
+    (id: "gob-dw-a-goblins", fact: Dwellers, role: Aside, form: Clause, tone: Flat,
+        text: "goblins have scratched their marks here", names: true),
+
+    // Some are asleep.
+    (id: "gob-sl-grunt", fact: Sleeping, role: Headline, form: Sentence, tone: Flat,
+        text: "A low grunt, and a dry cough, in the dark"),
+    (id: "gob-sl-mutter", fact: Sleeping, role: Headline, form: Sentence, tone: Gentle,
+        text: "Someone mutters in their sleep, off to one side"),
+    (id: "gob-sl-heap", fact: Sleeping, role: Headline, form: Sentence, tone: Flat,
+        text: "A heap of rags rises and falls, slowly", bands: [Few]),
+    (id: "gob-sl-heaps", fact: Sleeping, role: Headline, form: Sentence, tone: Flat,
+        text: "Heaps of rags rise and fall, here and there in the dark", bands: [Several, Many]),
+
+    (id: "gob-sl-a-mutter", fact: Sleeping, role: Aside, form: Clause, tone: Gentle,
+        text: "someone mutters in their sleep"),
+    (id: "gob-sl-a-cough", fact: Sleeping, role: Aside, form: Phrase, tone: Flat,
+        text: ", and a dry cough in the dark"),
+    (id: "gob-sl-a-rags", fact: Sleeping, role: Aside, form: Phrase, tone: Flat,
+        text: ", and rags that rise and fall"),
+
+    // Some are awake.
+    (id: "gob-ro-voices", fact: Roaming, role: Headline, form: Sentence, tone: Hard,
+        text: "A harsh voice, somewhere ahead, then another"),
+    (id: "gob-ro-fire", fact: Roaming, role: Headline, form: Sentence, tone: Flat,
+        text: "The ash of the fire is still warm"),
+    (id: "gob-ro-bare", fact: Roaming, role: Headline, form: Sentence, tone: Hard,
+        text: "Bare feet slap on stone, near and then far"),
+    (id: "gob-ro-chatter", fact: Roaming, role: Headline, form: Sentence, tone: Flat,
+        text: "Chatter in the dark, from more than one throat", bands: [Several, Many]),
+
+    (id: "gob-ro-a-warm", fact: Roaming, role: Aside, form: Clause, tone: Flat,
+        text: "the ash is still warm"),
+    (id: "gob-ro-a-voice", fact: Roaming, role: Aside, form: Phrase, tone: Hard,
+        text: ", and a harsh voice somewhere ahead"),
+    (id: "gob-ro-a-feet", fact: Roaming, role: Aside, form: Clause, tone: Hard,
+        text: "bare feet slap on stone, near and then far"),
+
+    // They live on no floor above.
+    (id: "gob-ne-hide", fact: New, role: Headline, form: Sentence, tone: Flat,
+        text: "Goblin hide hangs from the roof here, stretched on frames", names: true),
+    (id: "gob-ne-camp", fact: New, role: Headline, form: Sentence, tone: Hard,
+        text: "A mark is scratched into the stone, a hand with too many fingers"),
+    (id: "gob-ne-rag", fact: New, role: Headline, form: Sentence, tone: Flat,
+        text: "Rags tied to the stones, which the floors above did not have"),
+]

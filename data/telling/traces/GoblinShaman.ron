@@ -1,0 +1,60 @@
+// What a visitor notices of goblin shamans on reaching a floor. Shamans inherit from goblins but
+// get their own file so the floors where they first appear can say so (`New`). A trace that says
+// "goblin", "shaman" or their plurals is marked `names`; the family is not named while unknown.
+// [Claude]: not yet passed by the owner.
+//
+// Same rules as `_.ron`: present, an observation, no conclusion; no digit, no full stop.
+[
+    // Shamans live here.
+    (id: "sha-dw-chalk", fact: Dwellers, role: Headline, form: Sentence, tone: Flat,
+        text: "Chalk marks run in circles on the stone, drawn by a shaking hand"),
+    (id: "sha-dw-feathers", fact: Dwellers, role: Headline, form: Sentence, tone: Hard,
+        text: "Bird bones and feathers hang from a cord across the passage"),
+    (id: "sha-dw-shamans", fact: Dwellers, role: Headline, form: Sentence, tone: Flat,
+        text: "Shamans have been here, by the burnt herbs and the chalk", names: true),
+    (id: "sha-dw-singe", fact: Dwellers, role: Headline, form: Sentence, tone: Gentle,
+        text: "A ring of black on the floor, where something small was burned", bands: [Few]),
+    (id: "sha-dw-rings", fact: Dwellers, role: Headline, form: Sentence, tone: Hard,
+        text: "Black rings are burned into the floor, one beside the next", bands: [Several, Many]),
+
+    (id: "sha-dw-a-herbs", fact: Dwellers, role: Aside, form: Clause, tone: Flat,
+        text: "burnt herbs have left a sharp smell"),
+    (id: "sha-dw-a-chalk", fact: Dwellers, role: Aside, form: Phrase, tone: Flat,
+        text: ", and chalk circles on the stone"),
+    (id: "sha-dw-a-cord", fact: Dwellers, role: Aside, form: Phrase, tone: Gentle,
+        text: ", with bones on a cord"),
+
+    // Some are asleep.
+    (id: "sha-sl-murmur", fact: Sleeping, role: Headline, form: Sentence, tone: Gentle,
+        text: "A murmur in the dark, in words that mean nothing"),
+    (id: "sha-sl-rattle", fact: Sleeping, role: Headline, form: Sentence, tone: Flat,
+        text: "A soft rattle of small bones, as someone turns over"),
+    (id: "sha-sl-smoke", fact: Sleeping, role: Headline, form: Sentence, tone: Flat,
+        text: "A thread of smoke rises from a bowl, with nobody tending it", bands: [Few]),
+
+    (id: "sha-sl-a-murmur", fact: Sleeping, role: Aside, form: Clause, tone: Gentle,
+        text: "someone murmurs in the dark, in words that mean nothing"),
+    (id: "sha-sl-a-rattle", fact: Sleeping, role: Aside, form: Phrase, tone: Flat,
+        text: ", and a soft rattle of bones"),
+
+    // Some are awake.
+    (id: "sha-ro-chant", fact: Roaming, role: Headline, form: Sentence, tone: Hard,
+        text: "A low chant, somewhere ahead, and a sharp smell of smoke"),
+    (id: "sha-ro-rattle", fact: Roaming, role: Headline, form: Sentence, tone: Flat,
+        text: "Bones rattle, near and then far"),
+    (id: "sha-ro-warm", fact: Roaming, role: Headline, form: Sentence, tone: Hard,
+        text: "The chalk is smudged and still damp"),
+
+    (id: "sha-ro-a-chant", fact: Roaming, role: Aside, form: Clause, tone: Hard,
+        text: "a low chant comes from somewhere ahead"),
+    (id: "sha-ro-a-rattle", fact: Roaming, role: Aside, form: Phrase, tone: Flat,
+        text: ", and bones that rattle, near and far"),
+
+    // They live on no floor above.
+    (id: "sha-ne-chalk", fact: New, role: Headline, form: Sentence, tone: Flat,
+        text: "Chalk circles cover the stone, a thing the floors above did not have"),
+    (id: "sha-ne-smell", fact: New, role: Headline, form: Sentence, tone: Hard,
+        text: "A sharp smell of burnt herbs, new on this floor"),
+    (id: "sha-ne-cord", fact: New, role: Headline, form: Sentence, tone: Flat,
+        text: "Bones hang on cords across the passage, which was bare above"),
+]

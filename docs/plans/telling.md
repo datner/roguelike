@@ -3,7 +3,7 @@ permalink: roguelike/plans/telling
 title: telling
 type: note
 status: open
-open_slices: 3
+open_slices: 2
 ---
 
 # Plan: telling — text that is told is built from facts, by a speaker with an angle
@@ -408,7 +408,7 @@ on no earlier floor. A trace (`traces::Trace`) is its own row, not a `Fragment`:
 `inherits`; `with_telling` checks the family files against the blueprints. `of_arrival` is
 `pub` until 5c calls it. `samples::arrivals` are the sample floors `scripts/tell.sh` prints.
 
-### 5c. Traces data and the arrival line — open (development)
+### 5c. Traces data and the arrival line — done (development)
 
 Split from 5b (the mechanism) so each fits one slice; 5b's loader and checks are done.
 

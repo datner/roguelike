@@ -2,7 +2,7 @@
 // built rooms joined by corridors (game::rooms) rather than grown caves.
 (
     name: "the Castle",
-    arrival: "Cold halls open around you; goblins hold the castle.",
+    arrival: "Cold halls open around you.",
     generator: Rooms(
         attempts: 60,
         min_size: 4,

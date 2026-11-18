@@ -588,29 +588,29 @@ Angles that fit: abroad 56, plain 40.
 
 ### abroad (117 of 200)
 
-- Steps, somewhere ahead, then quiet. Snoring, off in the dark.  
-  `ro-steps · sl-snoring`
-- Steps, somewhere ahead, then quiet. Off in the dark, a lot of slow breathing.  
-  `ro-steps · sl-many`
-- Steps, somewhere ahead, then quiet. Somewhere close, slow breathing.  
-  `ro-steps · sl-breathing`
-- Something is moving, not far off. Snoring, off in the dark.  
-  `ro-moving · sl-snoring`
-- Fresh prints cross the older ones. Off in the dark, a lot of slow breathing.  
-  `ro-fresh · sl-many`
-- Fresh prints cross the older ones. Somewhere close, slow breathing.  
-  `ro-fresh · sl-breathing`
+- Bare feet slap on stone, near and then far. A thin squeak from a crack in the stone, then quiet.  
+  `gob-ro-bare · rat-sl-squeak`
+- Bare feet slap on stone, near and then far. The heaps of scraps shift, all along the wall.  
+  `gob-ro-bare · rat-sl-nests`
+- Bare feet slap on stone, near and then far. Something rustles in a heap of scraps, and settles.  
+  `gob-ro-bare · rat-sl-rustle`
+- The ash of the fire is still warm. A thin squeak from a crack in the stone, then quiet.  
+  `gob-ro-fire · rat-sl-squeak`
+- A harsh voice, somewhere ahead, then another. The heaps of scraps shift, all along the wall.  
+  `gob-ro-voices · rat-sl-nests`
+- A harsh voice, somewhere ahead, then another. Something rustles in a heap of scraps, and settles.  
+  `gob-ro-voices · rat-sl-rustle`
 
 ### plain (83 of 200)
 
-- The ground is worn smooth along one wall.  
-  `dw-worn`
-- Small bones lie picked clean by the wall.  
-  `dw-bones`
-- Scratches cross the walls at more than one height.  
-  `dw-scratches`
-- There is a smell here, of something living.  
-  `dw-smell`
+- Scraps of rag are tied to the stones, a knot to each.  
+  `gob-dw-rags`
+- Ash from a small fire, and gnawed bones around it.  
+  `gob-dw-fire`
+- Beds of torn cloth lie in a row along the wall.  
+  `gob-dw-beds`
+- Goblins have been here: the marks on the wall are theirs.  
+  `gob-dw-marks`
 
 ## all asleep
 
@@ -620,29 +620,23 @@ Angles that fit: asleep 73, plain 40.
 
 ### asleep (132 of 200)
 
-- Off in the dark, a lot of slow breathing. There are droppings in the corners.  
-  `sl-many · dw-droppings`
-- Somewhere close, slow breathing, with old marks low on the walls.  
-  `sl-breathing + dw-walls`
-- Snoring, off in the dark, with old marks low on the walls.  
-  `sl-snoring + dw-walls`
-- Snoring, off in the dark, and scraps of hide where something ate.  
-  `sl-snoring + dw-eaten`
-- Snoring, off in the dark, and there are droppings in the corners.  
-  `sl-snoring + dw-droppings`
-- Somewhere close, slow breathing; there are droppings in the corners.  
-  `sl-breathing + dw-droppings`
+- Heaps of rags rise and fall, here and there in the dark. There are droppings at the foot of the wall.  
+  `gob-sl-heaps · rat-dw-a-droppings`
+- Someone mutters in their sleep, off to one side. There are droppings at the foot of the wall.  
+  `gob-sl-mutter · rat-dw-a-droppings`
+- A low grunt, and a dry cough, in the dark. There are droppings at the foot of the wall.  
+  `gob-sl-grunt · rat-dw-a-droppings`
 
 ### plain (68 of 200)
 
-- The ground is worn smooth along one wall.  
-  `dw-worn`
-- Small bones lie picked clean by the wall.  
-  `dw-bones`
-- Scratches cross the walls at more than one height.  
-  `dw-scratches`
-- There is a smell here, of something living.  
-  `dw-smell`
+- Scraps of rag are tied to the stones, a knot to each.  
+  `gob-dw-rags`
+- Ash from a small fire, and gnawed bones around it.  
+  `gob-dw-fire`
+- Beds of torn cloth lie in a row along the wall.  
+  `gob-dw-beds`
+- Goblins have been here: the marks on the wall are theirs.  
+  `gob-dw-marks`
 
 ## crowded
 
@@ -652,46 +646,44 @@ Angles that fit: crowded 70, abroad 66, plain 40.
 
 ### abroad (79 of 200)
 
-- Steps, somewhere ahead, then quiet. Off in the dark, a lot of slow breathing.  
-  `ro-steps · sl-many`
-- Fresh prints cross the older ones. Somewhere close, slow breathing.  
-  `ro-fresh · sl-breathing`
-- Something is moving, not far off. Somewhere close, slow breathing.  
-  `ro-moving · sl-breathing`
-- Steps come and go in the dark, more than one set. Somewhere close, slow breathing.  
-  `ro-sets · sl-breathing`
-- Fresh prints cross the older ones. Snoring, off in the dark.  
-  `ro-fresh · sl-snoring`
-- Steps come and go in the dark, more than one set. Snoring, off in the dark.  
-  `ro-sets · sl-snoring`
+- Chittering from several corners at once. Heaps of rags rise and fall, here and there in the dark.  
+  `rat-ro-chittering · gob-sl-heaps`
+- Claws scrabble on stone, close by, then stop. Someone mutters in their sleep, off to one side.  
+  `rat-ro-scrabble · gob-sl-mutter`
+- A quick pattering crosses the dark ahead. Someone mutters in their sleep, off to one side.  
+  `rat-ro-pattering · gob-sl-mutter`
+- Fresh crumbs and a trail of small prints across the dirt. Someone mutters in their sleep, off to one side.  
+  `rat-ro-crumbs · gob-sl-mutter`
+- Claws scrabble on stone, close by, then stop. A low grunt, and a dry cough, in the dark.  
+  `rat-ro-scrabble · gob-sl-grunt`
+- Fresh crumbs and a trail of small prints across the dirt. A low grunt, and a dry cough, in the dark.  
+  `rat-ro-crumbs · gob-sl-grunt`
 
 ### crowded (77 of 200)
 
-- Scratches cross the walls at more than one height. There are droppings in the corners, and scraps of hide where something ate.  
-  `dw-scratches · dw-droppings + dw-eaten`
-- The ground is worn smooth along one wall, with old marks low on the walls. There are droppings in the corners.  
-  `dw-worn + dw-walls · dw-droppings`
-- The ground is worn smooth along one wall, and there are droppings in the corners. Small bones lie picked clean by the wall.  
-  `dw-worn + dw-droppings · dw-bones`
-- Small bones lie picked clean by the wall, and there are droppings in the corners. The ground is worn smooth along one wall.  
-  `dw-bones + dw-droppings · dw-worn`
-- Scratches cross the walls at more than one height. There are droppings in the corners, with old marks low on the walls.  
-  `dw-scratches · dw-droppings + dw-walls`
-- Paths are worn into the floor, going everywhere, and scraps of hide where something ate. There are droppings in the corners.  
-  `dw-paths + dw-eaten · dw-droppings`
+- Beds of torn cloth lie in a row along the wall. There are droppings at the foot of the wall, with long gouges in the wall.  
+  `gob-dw-beds · rat-dw-a-droppings + bru-dw-a-gouges`
+- Goblins have been here: the marks on the wall are theirs. There are droppings at the foot of the wall, with long gouges in the wall.  
+  `gob-dw-marks · rat-dw-a-droppings + bru-dw-a-gouges`
+- Scraps of rag are tied to the stones, a knot to each. There are droppings at the foot of the wall, with long gouges in the wall.  
+  `gob-dw-rags · rat-dw-a-droppings + bru-dw-a-gouges`
+- Ash from a small fire, and gnawed bones around it. There are droppings at the foot of the wall, with long gouges in the wall.  
+  `gob-dw-fire · rat-dw-a-droppings + bru-dw-a-gouges`
+- The air is thick with old smoke and wet fur. There are droppings at the foot of the wall, with long gouges in the wall.  
+  `gob-dw-smoke · rat-dw-a-droppings + bru-dw-a-gouges`
 
 ### plain (44 of 200)
 
-- The ground is worn smooth along one wall.  
-  `dw-worn`
-- Small bones lie picked clean by the wall.  
-  `dw-bones`
-- Scratches cross the walls at more than one height.  
-  `dw-scratches`
-- Paths are worn into the floor, going everywhere.  
-  `dw-paths`
-- There is a smell here, of something living.  
-  `dw-smell`
+- Scraps of rag are tied to the stones, a knot to each.  
+  `gob-dw-rags`
+- Ash from a small fire, and gnawed bones around it.  
+  `gob-dw-fire`
+- Beds of torn cloth lie in a row along the wall.  
+  `gob-dw-beds`
+- Goblins have been here: the marks on the wall are theirs.  
+  `gob-dw-marks`
+- The air is thick with old smoke and wet fur.  
+  `gob-dw-smoke`
 
 ## a newcomer, unseen
 
@@ -701,61 +693,59 @@ Angles that fit: crowded 70, abroad 56, newcomer 80, plain 40.
 
 ### abroad (41 of 200)
 
-- Steps, somewhere ahead, then quiet. Snoring, off in the dark.  
-  `ro-steps · sl-snoring`
-- Steps, somewhere ahead, then quiet. Somewhere close, slow breathing.  
-  `ro-steps · sl-breathing`
-- Something is moving, not far off. Snoring, off in the dark.  
-  `ro-moving · sl-snoring`
-- Something is moving, not far off. Somewhere close, slow breathing.  
-  `ro-moving · sl-breathing`
-- Fresh prints cross the older ones. Snoring, off in the dark.  
-  `ro-fresh · sl-snoring`
-- Fresh prints cross the older ones. Somewhere close, slow breathing.  
-  `ro-fresh · sl-breathing`
+- The chalk is smudged and still damp. A low grunt, and a dry cough, in the dark.  
+  `sha-ro-warm · gob-sl-grunt`
+- The chalk is smudged and still damp. Someone mutters in their sleep, off to one side.  
+  `sha-ro-warm · gob-sl-mutter`
+- Bones rattle, near and then far. A low grunt, and a dry cough, in the dark.  
+  `sha-ro-rattle · gob-sl-grunt`
+- Bones rattle, near and then far. Someone mutters in their sleep, off to one side.  
+  `sha-ro-rattle · gob-sl-mutter`
+- A low chant, somewhere ahead, and a sharp smell of smoke. A low grunt, and a dry cough, in the dark.  
+  `sha-ro-chant · gob-sl-grunt`
+- A low chant, somewhere ahead, and a sharp smell of smoke. Someone mutters in their sleep, off to one side.  
+  `sha-ro-chant · gob-sl-mutter`
 
 ### crowded (56 of 200)
 
-- Scratches cross the walls at more than one height. There are droppings in the corners.  
-  `dw-scratches · dw-droppings`
-- The ground is worn smooth along one wall, with old marks low on the walls.  
-  `dw-worn + dw-walls`
-- The ground is worn smooth along one wall, and there are droppings in the corners.  
-  `dw-worn + dw-droppings`
-- Small bones lie picked clean by the wall, and there are droppings in the corners.  
-  `dw-bones + dw-droppings`
-- Small bones lie picked clean by the wall, with old marks low on the walls.  
-  `dw-bones + dw-walls`
-- There is a smell here, of something living, and there are droppings in the corners.  
-  `dw-smell + dw-droppings`
+- Beds of torn cloth lie in a row along the wall. Burnt herbs have left a sharp smell.  
+  `gob-dw-beds · sha-dw-a-herbs`
+- Goblins have been here: the marks on the wall are theirs. Burnt herbs have left a sharp smell.  
+  `gob-dw-marks · sha-dw-a-herbs`
+- Scraps of rag are tied to the stones, a knot to each. Burnt herbs have left a sharp smell.  
+  `gob-dw-rags · sha-dw-a-herbs`
+- Ash from a small fire, and gnawed bones around it, with bones on a cord.  
+  `gob-dw-fire + sha-dw-a-cord`
+- The air is thick with old smoke and wet fur, with bones on a cord.  
+  `gob-dw-smoke + sha-dw-a-cord`
 
 ### newcomer (75 of 200)
 
-- Some of the marks here are not like the ones above. The ground is worn smooth along one wall.  
-  `ne-marks · dw-worn`
-- Some of the marks here are not like the ones above. There is a smell here, of something living.  
-  `ne-marks · dw-smell`
-- There is a smell here that was not on the floors above. Small bones lie picked clean by the wall.  
-  `ne-smell · dw-bones`
-- Prints of a new shape in the dirt. There is a smell here, of something living.  
-  `ne-prints · dw-smell`
-- Some of the marks here are not like the ones above. Small bones lie picked clean by the wall.  
-  `ne-marks · dw-bones`
-- There is a smell here that was not on the floors above. The ground is worn smooth along one wall.  
-  `ne-smell · dw-worn`
+- Chalk circles cover the stone, a thing the floors above did not have. Goblins have been here: the marks on the wall are theirs.  
+  `sha-ne-chalk · gob-dw-marks`
+- A sharp smell of burnt herbs, new on this floor. Ash from a small fire, and gnawed bones around it.  
+  `sha-ne-smell · gob-dw-fire`
+- Bones hang on cords across the passage, which was bare above. Goblins have been here: the marks on the wall are theirs.  
+  `sha-ne-cord · gob-dw-marks`
+- Chalk circles cover the stone, a thing the floors above did not have. Ash from a small fire, and gnawed bones around it.  
+  `sha-ne-chalk · gob-dw-fire`
+- A sharp smell of burnt herbs, new on this floor. Goblins have been here: the marks on the wall are theirs.  
+  `sha-ne-smell · gob-dw-marks`
+- Chalk circles cover the stone, a thing the floors above did not have. Beds of torn cloth lie in a row along the wall.  
+  `sha-ne-chalk · gob-dw-beds`
 
 ### plain (28 of 200)
 
-- Small bones lie picked clean by the wall.  
-  `dw-bones`
-- The ground is worn smooth along one wall.  
-  `dw-worn`
-- Scratches cross the walls at more than one height.  
-  `dw-scratches`
-- Paths are worn into the floor, going everywhere.  
-  `dw-paths`
-- There is a smell here, of something living.  
-  `dw-smell`
+- Ash from a small fire, and gnawed bones around it.  
+  `gob-dw-fire`
+- Scraps of rag are tied to the stones, a knot to each.  
+  `gob-dw-rags`
+- Beds of torn cloth lie in a row along the wall.  
+  `gob-dw-beds`
+- The air is thick with old smoke and wet fur.  
+  `gob-dw-smoke`
+- Goblins have been here: the marks on the wall are theirs.  
+  `gob-dw-marks`
 
 ## one sleeper
 
@@ -765,27 +755,21 @@ Angles that fit: asleep 90, plain 40.
 
 ### asleep (140 of 200)
 
-- Off in the dark, something turns over in its sleep. There are droppings in the corners.  
-  `sl-turns · dw-droppings`
-- Snoring, off in the dark, with old marks low on the walls.  
-  `sl-snoring + dw-walls`
-- Somewhere close, slow breathing, and scraps of hide where something ate.  
-  `sl-breathing + dw-eaten`
-- Somewhere close, slow breathing, and there are droppings in the corners.  
-  `sl-breathing + dw-droppings`
-- Snoring, off in the dark, and scraps of hide where something ate.  
-  `sl-snoring + dw-eaten`
-- Snoring, off in the dark, and there are droppings in the corners.  
-  `sl-snoring + dw-droppings`
+- The nest of cloth shifts a little, as if it breathes. There are droppings at the foot of the wall.  
+  `rat-sl-nest · rat-dw-a-droppings`
+- Something rustles in a heap of scraps, and settles. There are droppings at the foot of the wall.  
+  `rat-sl-rustle · rat-dw-a-droppings`
+- A thin squeak from a crack in the stone, then quiet. There are droppings at the foot of the wall.  
+  `rat-sl-squeak · rat-dw-a-droppings`
 
 ### plain (60 of 200)
 
-- Small bones lie picked clean by the wall.  
-  `dw-bones`
-- The ground is worn smooth along one wall.  
-  `dw-worn`
-- A hollow in the dirt, the size of a body.  
-  `dw-hollow`
-- There is a smell here, of something living.  
-  `dw-smell`
+- Small dark droppings lie along the foot of the wall.  
+  `rat-dw-droppings`
+- Rats have been here, and not long ago.  
+  `rat-dw-rats`
+- A nest of shredded cloth sits in a gap in the stone.  
+  `rat-dw-nest`
+- Everything low is gnawed, the wood white at the edges.  
+  `rat-dw-gnawed`
 
