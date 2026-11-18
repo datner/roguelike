@@ -8,8 +8,9 @@ use std::path::Path;
 
 use serde::Deserialize;
 
-use super::facts::{Fact, Facts, Key, SkillKind};
+use super::facts::{Band, Fact, Facts, Key, SkillKind};
 use super::ledger::Pool;
+use super::traces::Traces;
 use crate::blueprint::{BlueprintError, ron_options};
 
 /// The attitude an angle or a fragment has; an angle leans to fragments of its own.
@@ -65,12 +66,26 @@ pub enum Cond {
     Unspent,
     /// Always, at this strength.
     Always(u32),
+    /// A fact of this key counts this many: 100.
+    Band(Key, Band),
+    /// At least this many families are on the floor: 100.
+    Families(u32),
+    /// Any of these holds: the strongest.
+    Either(Vec<Cond>),
 }
 
 impl Cond {
-    /// Its strength over these facts, or `None` when it fails.
+    /// Its strength over these facts, or `None` when it fails. A key that several facts share
+    /// (a floor's families) gives the heaviest's weight.
     fn strength(&self, facts: &Facts) -> Option<u32> {
-        let weight = |key| facts.of(key).map(|weighed| weighed.weight);
+        let weight = |key| {
+            facts
+                .0
+                .iter()
+                .filter(|weighed| weighed.fact.key() == key)
+                .map(|weighed| weighed.weight)
+                .max()
+        };
         match self {
             Self::Has(key) => weight(*key),
             Self::Not(key) => weight(*key).is_none().then_some(100),
@@ -91,8 +106,30 @@ impl Cond {
                 (!spent).then_some(100)
             }
             Self::Always(strength) => Some(*strength),
+            Self::Band(key, band) => facts
+                .has(|fact| fact.key() == *key && fact.band() == Some(*band))
+                .then_some(100),
+            Self::Families(least) => {
+                let mut families: Vec<&str> =
+                    facts.0.iter().filter_map(|w| w.fact.family()).collect();
+                families.sort_unstable();
+                families.dedup();
+                (u32::try_from(families.len()).unwrap_or(u32::MAX) >= *least).then_some(100)
+            }
+            Self::Either(conds) => conds.iter().filter_map(|cond| cond.strength(facts)).max(),
         }
     }
+}
+
+/// What a telling is told for: an angle is a candidate only for its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
+pub enum Occasion {
+    /// A death's account, in the narrator's voice.
+    Death,
+    /// A ruin's epitaph, in a person's at camp.
+    Ruin,
+    /// A floor's traces, as the visitor arriving notices them.
+    Arrival,
 }
 
 fn skill_kind(facts: &Facts) -> Option<SkillKind> {
@@ -136,6 +173,8 @@ pub struct Shun {
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct Angle {
     pub name: String,
+    /// Unique among its occasion's angles.
+    pub occasion: Occasion,
     pub tone: Tone,
     pub reading: Vec<Cond>,
     pub wants: Vec<Want>,
@@ -341,6 +380,8 @@ pub struct Words {
     pub ornaments: Vec<Ornament>,
     /// The kinds of person who tell (`tempers.ron`); none, and no person tells anything.
     pub tempers: Vec<Temper>,
+    /// What a visitor notices of each family on arriving at a floor (`traces/`).
+    pub traces: Traces,
 }
 
 /// The slots a fragment's text may hold, and the fact each one reads (`None`: the
@@ -419,6 +460,7 @@ impl Words {
             causes,
             ornaments,
             tempers,
+            traces: Traces::load(&dir.join("traces"))?,
         };
         words.check().map_err(BlueprintError::BadTelling)?;
         Ok(words)
@@ -439,26 +481,40 @@ impl Words {
     }
 
     #[must_use]
-    pub fn angle(&self, name: &str) -> Option<&Angle> {
-        self.angles.iter().find(|angle| angle.name == name)
+    pub fn angle(&self, occasion: Occasion, name: &str) -> Option<&Angle> {
+        self.angles
+            .iter()
+            .find(|angle| angle.occasion == occasion && angle.name == name)
     }
 
-    fn check(&self) -> Result<(), String> {
+    /// The (fact, role) pairs an angle asks wording for: each want's facts, in the want's role,
+    /// or the lead's headline, or a close when it goes last.
+    pub(crate) fn asks(angle: &Angle) -> impl Iterator<Item = (Key, Role)> + '_ {
+        angle.wants.iter().enumerate().flat_map(|(index, want)| {
+            let role = want.role.unwrap_or(match want.place {
+                _ if index == 0 => Role::Headline,
+                Place::Last => Role::Close,
+                _ => Role::Headline,
+            });
+            want.facts.iter().map(move |&key| (key, role))
+        })
+    }
+
+    pub(super) fn check(&self) -> Result<(), String> {
         let mut names = BTreeSet::new();
         for angle in &self.angles {
-            if !names.insert(angle.name.as_str()) {
+            if !names.insert((angle.occasion, angle.name.as_str())) {
                 return Err(format!("angle {:?} twice", angle.name));
             }
             if angle.wants.is_empty() {
                 return Err(format!("angle {:?} wants nothing", angle.name));
             }
-            for (index, want) in angle.wants.iter().enumerate() {
-                let role = want.role.unwrap_or(match want.place {
-                    _ if index == 0 => Role::Headline,
-                    Place::Last => Role::Close,
-                    _ => Role::Headline,
-                });
-                for &key in &want.facts {
+            if angle.occasion == Occasion::Arrival {
+                self.traces.check_angle(angle)?;
+                continue;
+            }
+            {
+                for (key, role) in Self::asks(angle) {
                     let count = self.of(key).iter().filter(|f| f.role == role).count();
                     // Open to any facts, whether the blow was a fall or not: one of each.
                     let open_to = |kind: When| {
@@ -522,7 +578,11 @@ impl Words {
             if !tempers.insert(temper.name.as_str()) {
                 return Err(format!("temper {:?} twice", temper.name));
             }
-            if let Some((angle, _)) = temper.angles.iter().find(|(a, _)| self.angle(a).is_none()) {
+            if let Some((angle, _)) = temper
+                .angles
+                .iter()
+                .find(|(a, _)| !self.angles.iter().any(|angle| angle.name == *a))
+            {
                 return Err(format!(
                     "temper {:?} weighs no angle {angle:?}",
                     temper.name
@@ -564,6 +624,7 @@ impl Words {
                 return Err(format!("ornament {id:?} has a slot: a signature is fixed"));
             }
         }
+        self.traces.check(&mut ids)?;
         for form in [Form::Clause, Form::Phrase] {
             if !self
                 .connectives
@@ -577,7 +638,7 @@ impl Words {
     }
 }
 
-fn read<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T, BlueprintError> {
+pub(super) fn read<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T, BlueprintError> {
     let text =
         std::fs::read_to_string(path).map_err(|err| BlueprintError::Io(path.to_path_buf(), err))?;
     ron_options()
@@ -624,19 +685,29 @@ mod tests {
     #[test]
     fn the_words_load_and_use_no_word_the_bible_bans() {
         let words = Words::load(&data()).unwrap();
-        for (_, fragments) in &words.fragments {
-            for fragment in fragments {
-                let text = format!(" {} ", fragment.text.to_lowercase());
-                for banned in BANNED {
-                    let found = text
-                        .split(|c: char| !c.is_alphanumeric() && c != '\'')
-                        .collect::<Vec<_>>()
-                        .join(" ")
-                        .contains(&format!(" {banned} "));
-                    assert!(!found, "{} says {banned:?}", fragment.id);
-                }
-                assert!(!fragment.text.contains('!'), "{}", fragment.id);
+        let traces = words.traces.general.iter().chain(
+            words
+                .traces
+                .families
+                .iter()
+                .flat_map(|(_, list)| list.iter()),
+        );
+        let worded = words.fragments.iter().flat_map(|(_, fragments)| {
+            fragments
+                .iter()
+                .map(|fragment| (fragment.id.as_str(), fragment.text.as_str()))
+        });
+        for (id, text) in worded.chain(traces.map(|t| (t.id.as_str(), t.text.as_str()))) {
+            let lower = format!(" {} ", text.to_lowercase());
+            for banned in BANNED {
+                let found = lower
+                    .split(|c: char| !c.is_alphanumeric() && c != '\'')
+                    .collect::<Vec<_>>()
+                    .join(" ")
+                    .contains(&format!(" {banned} "));
+                assert!(!found, "{id} says {banned:?}");
             }
+            assert!(!text.contains('!'), "{id}");
         }
     }
 
@@ -660,6 +731,7 @@ mod tests {
         Words {
             angles: vec![Angle {
                 name: "plain".into(),
+                occasion: Occasion::Death,
                 tone: Tone::Flat,
                 reading: vec![Cond::Always(40)],
                 wants: vec![Want {
@@ -693,6 +765,7 @@ mod tests {
             causes: Vec::new(),
             ornaments: Vec::new(),
             tempers: Vec::new(),
+            traces: Traces::default(),
         }
     }
 

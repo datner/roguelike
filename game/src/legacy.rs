@@ -286,7 +286,7 @@ fn telling_of(
     blueprints: &crate::blueprint::Blueprints,
     record: &Record,
 ) -> Option<crate::telling::Telling> {
-    use crate::telling::{About, Fact, Facts, Speaker, Weighed, tell, tell::tell_as};
+    use crate::telling::{About, Fact, Facts, Occasion, Speaker, Weighed, tell, tell::tell_as};
     let Ending::Died { by } = &record.ending else {
         return None;
     };
@@ -307,13 +307,14 @@ fn telling_of(
     let telling = match &record.facts {
         Some(facts) => tell(
             words,
+            Occasion::Death,
             &about,
             facts,
             &Speaker::narrator_with(record.bar.clone(), record.recent.clone()),
             record.seed,
         ),
         None => {
-            let plain = words.angle("plain")?;
+            let plain = words.angle(Occasion::Death, "plain")?;
             let mut facts = vec![Weighed {
                 fact: Fact::Blow {
                     by: by.clone(),

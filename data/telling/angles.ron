@@ -1,6 +1,8 @@
-// The angles a death can be told from (docs/plans/telling.md, An angle is a reading).
+// The angles a telling can be told from (docs/plans/telling.md, An angle is a reading).
 // [Claude]: not yet passed by the owner.
 //
+// `occasion`: what it tells (Death, Ruin or Arrival); an angle is a candidate only for its own,
+// and names are unique within an occasion.
 // `reading`: every condition must hold; the weakest one's strength is the angle's fit, and
 // an angle fitting under 40 is no candidate. `wants`: facts it would like told, the first
 // present of each list, at a place, in a role if given. `shuns`: facts it tries to leave
@@ -8,6 +10,7 @@
 [
     (
         name: "ironic",
+        occasion: Death,
         // The thing they were good at should have settled it.
         tone: Wry,
         reading: [Reaches, Has(Favoured), Has(OutOfReach), Unspent],
@@ -24,6 +27,7 @@
     ),
     (
         name: "slow-decline",
+        occasion: Death,
         // They were worn away, and the end was only the last of it.
         tone: Flat,
         reading: [Has(Worn), Has(NoBigBlow), Any([Spent, Hurt])],
@@ -42,6 +46,7 @@
     ),
     (
         name: "sudden",
+        occasion: Death,
         // They were fine, and then they were not.
         tone: Hard,
         reading: [Has(Fresh), Has(Quick)],
@@ -57,6 +62,7 @@
     ),
     (
         name: "overreach",
+        occasion: Death,
         // They went further than they could carry.
         tone: Flat,
         reading: [Has(Beyond)],
@@ -72,6 +78,7 @@
     ),
     (
         name: "swarmed",
+        occasion: Death,
         // The count decided it.
         tone: Hard,
         reading: [Count(2), Not(Favoured)],
@@ -87,6 +94,7 @@
     ),
     (
         name: "robbed",
+        occasion: Death,
         // They did it right and the dice did not care.
         tone: Wry,
         reading: [Has(BadLuck), Any([Favoured, Nearly])],
@@ -103,6 +111,7 @@
     ),
     (
         name: "outclassed",
+        occasion: Death,
         // There was never a way to win it.
         tone: Flat,
         reading: [Has(NoEffect), Not(Favoured), Not(Nearly)],
@@ -118,6 +127,7 @@
     ),
     (
         name: "stayed",
+        occasion: Death,
         // They could have left.
         tone: Gentle,
         reading: [Has(Stayed)],
@@ -134,6 +144,7 @@
     ),
     (
         name: "caught",
+        occasion: Death,
         // They ran, and not far enough.
         tone: Hard,
         reading: [Any([Fled, Cornered]), Not(Stayed)],
@@ -148,6 +159,7 @@
     ),
     (
         name: "unready",
+        occasion: Death,
         // It began without them.
         tone: Gentle,
         reading: [Any([Asleep, JustWoken])],
@@ -163,6 +175,7 @@
     ),
     (
         name: "own-doing",
+        occasion: Death,
         // Nobody else was needed.
         tone: Flat,
         reading: [Has(OwnDoing)],
@@ -177,10 +190,10 @@
     ),
     (
         name: "plain",
-        // Someone died, and that is all there is. The narrator's: a ruin's teller, whose facts
-        // always say how long ago (`Ago`), takes one of the three below instead.
+        occasion: Death,
+        // Someone died, and that is all there is.
         tone: Flat,
-        reading: [Always(40), Not(Ago)],
+        reading: [Always(40)],
         wants: [
             (facts: [Blow], place: First),
             (facts: [Depth], place: Late, role: Aside),
@@ -192,6 +205,7 @@
     // from below.
     (
         name: "went-down",
+        occasion: Ruin,
         // They left, and that is all anyone here knows.
         tone: Flat,
         reading: [Has(WentDown), Has(NotBack)],
@@ -203,6 +217,7 @@
     ),
     (
         name: "what-they-had",
+        occasion: Ruin,
         // The thing they were good at, or carried, is what is remembered of them.
         tone: Gentle,
         reading: [Any([Skill, Carried])],
@@ -218,6 +233,7 @@
     ),
     (
         name: "who-says",
+        occasion: Ruin,
         // The teller's distance: it was a while ago, and they have it from others.
         tone: Wry,
         reading: [Has(Ago)],
@@ -231,5 +247,68 @@
             (fact: Carried),
             (fact: Origin),
         ],
+    ),
+
+    // What the visitor notices on reaching a floor (slice 5b): the families living there, by
+    // their traces (`traces/`). Each want claims one fact, a family not yet told first; at most
+    // two sentences, and no ornament.
+    (
+        name: "crowded",
+        occasion: Arrival,
+        // There is a lot living here: the largest family first, the rest in passing.
+        tone: Flat,
+        reading: [Either([Band(Dwellers, Many), Families(3)]), Always(70)],
+        wants: [
+            (facts: [Dwellers], place: First),
+            (facts: [Dwellers], place: Late, role: Aside),
+            (facts: [Dwellers], place: Late, role: Aside),
+        ],
+    ),
+    (
+        name: "abroad",
+        occasion: Arrival,
+        // Something here is awake: it first, the sleepers after.
+        tone: Hard,
+        reading: [Has(Roaming)],
+        wants: [
+            (facts: [Roaming], place: First),
+            (facts: [Sleeping], place: Late),
+        ],
+        shuns: [
+            (fact: Dwellers), // what is awake matters more than what lives here
+        ],
+    ),
+    (
+        name: "asleep",
+        occasion: Arrival,
+        // Everything here is asleep.
+        tone: Gentle,
+        reading: [Has(Sleeping), Not(Roaming)],
+        wants: [
+            (facts: [Sleeping], place: First),
+            (facts: [Dwellers], place: Late, role: Aside),
+        ],
+    ),
+    (
+        name: "newcomer",
+        occasion: Arrival,
+        // Something lives here that did not live above: it first, the old families after.
+        tone: Flat,
+        reading: [Has(New)],
+        wants: [
+            (facts: [New], place: First),
+            (facts: [Dwellers], place: Late),
+        ],
+    ),
+    (
+        name: "plain",
+        occasion: Arrival,
+        // Something lives here: the largest family, alone.
+        tone: Flat,
+        reading: [Always(40)],
+        wants: [
+            (facts: [Dwellers], place: First),
+        ],
+        alone: true, // everything else
     ),
 ]

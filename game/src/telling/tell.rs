@@ -8,7 +8,7 @@ use rand_pcg::Pcg64;
 use serde::{Deserialize, Serialize};
 
 use super::facts::{Fact, Facts, Key};
-use super::words::{Angle, Form, Fragment, Ornament, Place, Role, Words};
+use super::words::{Angle, Form, Fragment, Occasion, Ornament, Place, Role, Words};
 use crate::entity::Pronoun;
 use crate::rng::stream;
 
@@ -17,14 +17,14 @@ pub const SENTENCE_WORDS: usize = 15;
 /// The account's told part has at most this many sentences.
 pub const SENTENCES: usize = 3;
 /// A fact scores at least this to be told beside the lead.
-const TOLD: i32 = 50;
+pub(super) const TOLD: i32 = 50;
 /// What being wanted adds to a fact's score, and being shunned takes off.
-const WANTED: i32 = 40;
-const SHUNNED: i32 = 60;
+pub(super) const WANTED: i32 = 40;
+pub(super) const SHUNNED: i32 = 60;
 /// A fact scoring under this, with no role of its own, is hung on another as an aside.
-const LIGHT: i32 = 70;
+pub(super) const LIGHT: i32 = 70;
 /// The facts a telling lays out, the lead among them.
-const FACTS: usize = 4;
+pub(super) const FACTS: usize = 4;
 /// How many of a voice's last tellings bar an ornament they carried.
 pub const BAR: usize = 12;
 /// A telling takes an ornament with a 1 in this chance.
@@ -110,6 +110,16 @@ impl Speaker {
         Self {
             bar,
             recent,
+            ..Self::default()
+        }
+    }
+
+    /// The visitor arriving at a floor: knows only what the floor shows, steady, no temper
+    /// (every arrival angle at weight 1) and no tics; its tellings carry no ornament.
+    #[must_use]
+    pub fn visitor() -> Self {
+        Self {
+            know: Know::Only(Key::ARRIVAL.to_vec()),
             ..Self::default()
         }
     }
@@ -203,10 +213,15 @@ impl Telling {
 
 /// The angles these facts support, with their fit.
 #[must_use]
-pub fn candidates<'a>(words: &'a Words, facts: &Facts) -> Vec<(&'a Angle, u32)> {
+pub fn candidates<'a>(
+    words: &'a Words,
+    occasion: Occasion,
+    facts: &Facts,
+) -> Vec<(&'a Angle, u32)> {
     words
         .angles
         .iter()
+        .filter(|angle| angle.occasion == occasion)
         .filter_map(|angle| angle.fit(facts).map(|fit| (angle, fit)))
         .filter(|&(_, fit)| fit >= 40)
         .collect()
@@ -354,15 +369,44 @@ pub fn layout(words: &Words, angle: &Angle, facts: &Facts) -> Vec<Slot> {
 /// Tells these facts about `about` in `speaker`'s voice. The same seed and facts give the
 /// same telling; it draws only from its own stream (`rng::stream::TELLING`).
 #[must_use]
-pub fn tell(words: &Words, about: &About, facts: &Facts, speaker: &Speaker, seed: u64) -> Telling {
+pub fn tell(
+    words: &Words,
+    occasion: Occasion,
+    about: &About,
+    facts: &Facts,
+    speaker: &Speaker,
+    seed: u64,
+) -> Telling {
     let mut rng = Pcg64::new(u128::from(seed), stream::TELLING);
     // A speaker tells only what they know.
     let facts = &speaker.know.filter(facts);
+    let candidates = candidates(words, occasion, facts);
+    let Some(chosen) = choose(words, speaker, &candidates, &mut rng) else {
+        return Telling {
+            angle: String::new(),
+            lines: Vec::new(),
+            ornament: None,
+        };
+    };
+    let angle = candidates[chosen].0;
+    let slots = layout(words, angle, facts);
+    let mut telling = realise(words, angle, about, facts, &slots, speaker, &mut rng);
+    adorn(words, speaker, &mut telling, &mut rng);
+    telling
+}
+
+/// The speaker picks one of the candidates: each as likely as its fit, leant by their temper,
+/// halved if they used it in either of their last two tellings.
+pub(super) fn choose(
+    words: &Words,
+    speaker: &Speaker,
+    candidates: &[(&Angle, u32)],
+    rng: &mut Pcg64,
+) -> Option<usize> {
     let temper = speaker
         .temper
         .as_deref()
         .and_then(|name| words.temper(name));
-    let candidates = candidates(words, facts);
     let weights: Vec<u32> = candidates
         .iter()
         .map(|(angle, fit)| {
@@ -376,18 +420,7 @@ pub fn tell(words: &Words, about: &About, facts: &Facts, speaker: &Speaker, seed
             }
         })
         .collect();
-    let Some(chosen) = pick(&mut rng, &weights) else {
-        return Telling {
-            angle: String::new(),
-            lines: Vec::new(),
-            ornament: None,
-        };
-    };
-    let angle = candidates[chosen].0;
-    let slots = layout(words, angle, facts);
-    let mut telling = realise(words, angle, about, facts, &slots, speaker, &mut rng);
-    adorn(words, speaker, &mut telling, &mut rng);
-    telling
+    pick(rng, &weights)
 }
 
 /// With a 1 in `ORNAMENT_IN` chance, closes `telling` with one ornament the voice has not
@@ -668,12 +701,12 @@ fn plural(noun: &str) -> String {
     }
 }
 
-fn words_in(text: &str) -> usize {
+pub(super) fn words_in(text: &str) -> usize {
     text.split_whitespace().count()
 }
 
 /// Draws the fragments' order: each as likely as its weight, without putting one back.
-fn shuffle<T: Copy>(rng: &mut Pcg64, mut items: Vec<(T, u32)>) -> Vec<T> {
+pub(super) fn shuffle<T: Copy>(rng: &mut Pcg64, mut items: Vec<(T, u32)>) -> Vec<T> {
     let mut out = Vec::new();
     while !items.is_empty() {
         let weights: Vec<u32> = items.iter().map(|&(_, weight)| weight).collect();
@@ -684,7 +717,7 @@ fn shuffle<T: Copy>(rng: &mut Pcg64, mut items: Vec<(T, u32)>) -> Vec<T> {
 }
 
 /// The roles to try for a fact, its own first.
-fn tries(role: Role) -> &'static [Role] {
+pub(super) fn tries(role: Role) -> &'static [Role] {
     match role {
         Role::Headline => &[Role::Headline, Role::Close],
         Role::Close => &[Role::Close, Role::Headline],
@@ -843,7 +876,7 @@ fn realise(
 
 /// The words joining a clause or phrase to its host, by the host's role; never a second
 /// "and" in a sentence that has one.
-fn connective(
+pub(super) fn connective(
     words: &Words,
     form: Form,
     host_role: Role,
@@ -876,12 +909,12 @@ fn connective(
     Some(choice[rng.random_range(0..choice.len())].clone())
 }
 
-fn capitalise(text: &str) -> String {
+pub(super) fn capitalise(text: &str) -> String {
     crate::grammar::capitalize(text)
 }
 
 /// Joins without a space before a comma or a semicolon.
-fn tidy(text: &str) -> String {
+pub(super) fn tidy(text: &str) -> String {
     text.replace(" ,", ",")
         .replace(" ;", ";")
         .replace("  ", " ")
@@ -959,6 +992,24 @@ mod tests {
                 gap: "years".into(),
             },
             Key::Hearsay => Fact::Hearsay,
+            Key::Dwellers => Fact::Dwellers {
+                family: "Rat".into(),
+                band: crate::telling::Band::Several,
+            },
+            Key::Sleeping => Fact::Sleeping {
+                family: "Rat".into(),
+                band: crate::telling::Band::Few,
+            },
+            Key::Roaming => Fact::Roaming {
+                family: "Rat".into(),
+                band: crate::telling::Band::Few,
+            },
+            Key::New => Fact::New {
+                family: "Rat".into(),
+            },
+            Key::Unknown => Fact::Unknown {
+                family: "Rat".into(),
+            },
         }
     }
 
@@ -982,7 +1033,12 @@ mod tests {
                 Cond::Any(keys) => keys.first().map(|&key| fact(key)),
                 Cond::Count(n) => Some(Fact::Numbers(*n)),
                 Cond::Reaches => Some(fact(Key::Skill)),
-                Cond::Not(_) | Cond::Unspent | Cond::Always(_) => None,
+                Cond::Not(_)
+                | Cond::Unspent
+                | Cond::Always(_)
+                | Cond::Band(..)
+                | Cond::Families(_)
+                | Cond::Either(_) => None,
             };
             if let Some(add) = add
                 && !list.iter().any(|(f, _)| f.key() == add.key())
@@ -1013,6 +1069,7 @@ mod tests {
             for seed in 0..100 {
                 let telling = tell(
                     &words,
+                    Occasion::Death,
                     &sample.about,
                     &sample.facts,
                     &Speaker::narrator(),
@@ -1038,7 +1095,7 @@ mod tests {
     #[test]
     fn plain_alone_fires_on_a_bare_death() {
         let words = words();
-        let names: Vec<&str> = candidates(&words, &samples::bare().facts)
+        let names: Vec<&str> = candidates(&words, Occasion::Death, &samples::bare().facts)
             .iter()
             .map(|(angle, _)| angle.name.as_str())
             .collect();
@@ -1048,14 +1105,18 @@ mod tests {
     #[test]
     fn each_angle_fits_a_set_built_for_it_and_never_one_that_fails_its_reading() {
         let words = words();
-        let fits = |facts: &Facts, name: &str| {
-            candidates(&words, facts)
+        let fits = |facts: &Facts, of: &Angle| {
+            candidates(&words, of.occasion, facts)
                 .iter()
-                .any(|(angle, _)| angle.name == name)
+                .any(|(angle, _)| angle.name == of.name)
         };
-        for angle in &words.angles {
+        for angle in words
+            .angles
+            .iter()
+            .filter(|a| a.occasion != Occasion::Arrival)
+        {
             let list = built_for(angle);
-            assert!(fits(&set(&list), &angle.name), "{} on {list:?}", angle.name);
+            assert!(fits(&set(&list), angle), "{} on {list:?}", angle.name);
             for cond in &angle.reading {
                 let mut failing = list.clone();
                 match cond {
@@ -1065,10 +1126,12 @@ mod tests {
                     Cond::Reaches => failing.retain(|(f, _)| f.key() != Key::Skill),
                     Cond::Not(key) => failing.push((fact(*key), 100)),
                     Cond::Unspent => failing.push((Fact::Spent(vec![Pool::Arrows]), 100)),
-                    Cond::Always(_) => continue,
+                    Cond::Always(_) | Cond::Band(..) | Cond::Families(_) | Cond::Either(_) => {
+                        continue;
+                    }
                 }
                 assert!(
-                    !fits(&set(&failing), &angle.name),
+                    !fits(&set(&failing), angle),
                     "{} fits without {cond:?}",
                     angle.name
                 );
@@ -1079,7 +1142,11 @@ mod tests {
     #[test]
     fn a_never_fact_is_never_told() {
         let words = words();
-        for angle in &words.angles {
+        for angle in words
+            .angles
+            .iter()
+            .filter(|a| a.occasion != Occasion::Arrival)
+        {
             for shun in angle.shuns.iter().filter(|shun| shun.never) {
                 let mut list = built_for(angle);
                 list.push((fact(shun.fact), 100));
@@ -1096,7 +1163,11 @@ mod tests {
     fn a_shunned_fact_is_told_only_as_an_aside_and_only_when_it_scores_50() {
         let words = words();
         let mut ever = false;
-        for angle in &words.angles {
+        for angle in words
+            .angles
+            .iter()
+            .filter(|a| a.occasion != Occasion::Arrival)
+        {
             let shunned: Vec<Key> = Key::ALL
                 .into_iter()
                 .filter(|&key| angle.shuns(key) == Some(false))
@@ -1132,7 +1203,7 @@ mod tests {
     fn ironic_tells_the_tired_archer_from_the_skill_and_leaves_out_the_depth() {
         let words = words();
         let sample = samples::tired_archer();
-        let angle = words.angle("ironic").unwrap();
+        let angle = words.angle(Occasion::Death, "ironic").unwrap();
         for seed in 0..50 {
             let telling = tell_as(&words, angle, &sample.about, &sample.facts, seed);
             assert_eq!(telling.lines[0].told[0].fact, Key::Skill, "{telling:?}");
@@ -1167,7 +1238,7 @@ mod tests {
                 _ => {}
             }
         }
-        let angle = words.angle("ironic").unwrap();
+        let angle = words.angle(Occasion::Death, "ironic").unwrap();
         let mut ever = false;
         for seed in 0..200 {
             let telling = tell_as(&words, angle, &sample.about, &sample.facts, seed);
@@ -1187,7 +1258,7 @@ mod tests {
     fn a_fall_is_told_as_something_the_character_did() {
         let words = words();
         let sample = samples::faller();
-        for (angle, _) in candidates(&words, &sample.facts) {
+        for (angle, _) in candidates(&words, Occasion::Death, &sample.facts) {
             for seed in 0..50 {
                 let telling = tell_as(&words, angle, &sample.about, &sample.facts, seed);
                 let text = telling.text();
@@ -1204,7 +1275,7 @@ mod tests {
     fn slow_decline_opens_on_the_condition_and_names_no_skill() {
         let words = words();
         let sample = samples::tired_archer();
-        let angle = words.angle("slow-decline").unwrap();
+        let angle = words.angle(Occasion::Death, "slow-decline").unwrap();
         for seed in 0..50 {
             let telling = tell_as(&words, angle, &sample.about, &sample.facts, seed);
             let first = telling.lines[0].told[0].fact;
@@ -1232,7 +1303,7 @@ mod tests {
                  while.",
             ),
         ] {
-            let angle = words.angle(angle).unwrap();
+            let angle = words.angle(Occasion::Death, angle).unwrap();
             let found = (0..20_000).any(|seed| {
                 tell_as(&words, angle, &sample.about, &sample.facts, seed).text() == text
             });
@@ -1247,8 +1318,22 @@ mod tests {
         for seed in 0..20 {
             let speaker = Speaker::narrator();
             assert_eq!(
-                tell(&words, &sample.about, &sample.facts, &speaker, seed),
-                tell(&words, &sample.about, &sample.facts, &speaker, seed)
+                tell(
+                    &words,
+                    Occasion::Death,
+                    &sample.about,
+                    &sample.facts,
+                    &speaker,
+                    seed
+                ),
+                tell(
+                    &words,
+                    Occasion::Death,
+                    &sample.about,
+                    &sample.facts,
+                    &speaker,
+                    seed
+                )
             );
         }
     }
@@ -1262,7 +1347,14 @@ mod tests {
         let mut speaker = Speaker::narrator();
         let mut carried: Vec<Option<String>> = Vec::new();
         for seed in 0..500 {
-            let telling = tell(&words, &sample.about, &sample.facts, &speaker, seed);
+            let telling = tell(
+                &words,
+                Occasion::Death,
+                &sample.about,
+                &sample.facts,
+                &speaker,
+                seed,
+            );
             let text = telling.text();
             let said: Vec<&str> = words
                 .ornaments
@@ -1303,7 +1395,14 @@ mod tests {
         let mut shapes: BTreeMap<String, usize> = BTreeMap::new();
         let mut last = String::new();
         for seed in 0..200 {
-            let telling = tell(&words, &sample.about, &sample.facts, &speaker, seed);
+            let telling = tell(
+                &words,
+                Occasion::Death,
+                &sample.about,
+                &sample.facts,
+                &speaker,
+                seed,
+            );
             speaker.used(&telling);
             *shapes.entry(telling.skeleton()).or_default() += 1;
             assert_ne!(telling.text(), last, "seed {seed} told the same twice");

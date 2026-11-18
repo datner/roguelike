@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use game::telling::samples::{self, Sample};
-use game::telling::{Know, Speaker, Telling, Words, tell};
+use game::telling::{Know, Occasion, Speaker, Telling, Words, tell, traces};
 
 /// The owner's two examples, and the angle each is told under.
 const OWNER: [(&str, &str); 2] = [
@@ -47,7 +47,14 @@ fn ids(telling: &Telling) -> String {
         .join(" · ")
 }
 
-fn show(words: &Words, sample: &Sample, count: u64, mut speaker: Speaker, title: &str) {
+fn show(
+    words: &Words,
+    occasion: Occasion,
+    sample: &Sample,
+    count: u64,
+    mut speaker: Speaker,
+    title: &str,
+) {
     println!("## {title}\n");
     let known = speaker.know.filter(&sample.facts);
     let facts: Vec<String> = known
@@ -56,7 +63,7 @@ fn show(words: &Words, sample: &Sample, count: u64, mut speaker: Speaker, title:
         .map(|weighed| format!("{:?} {}", weighed.fact.key(), weighed.weight))
         .collect();
     println!("Facts the teller knows: {}.\n", facts.join(", "));
-    let candidates: Vec<String> = game::telling::tell::candidates(words, &known)
+    let candidates: Vec<String> = game::telling::tell::candidates(words, occasion, &known)
         .iter()
         .map(|(angle, fit)| format!("{} {fit}", angle.name))
         .collect();
@@ -68,7 +75,14 @@ fn show(words: &Words, sample: &Sample, count: u64, mut speaker: Speaker, title:
     let mut by_angle: BTreeMap<String, (u64, Vec<Telling>)> = BTreeMap::new();
     let mut ornaments = 0;
     for seed in 0..count {
-        let telling = tell(words, &sample.about, &sample.facts, &speaker, seed);
+        let telling = tell(
+            words,
+            occasion,
+            &sample.about,
+            &sample.facts,
+            &speaker,
+            seed,
+        );
         ornaments += u64::from(telling.ornament.is_some());
         speaker.used(&telling);
         let entry = by_angle.entry(telling.angle.clone()).or_default();
@@ -95,6 +109,7 @@ fn owner(words: &Words) {
         let found = (0..SEARCH).find_map(|seed| {
             let telling = tell(
                 words,
+                Occasion::Death,
                 &sample.about,
                 &sample.facts,
                 &Speaker::narrator(),
@@ -141,7 +156,14 @@ fn main() {
     );
     owner(&words);
     for sample in samples::all() {
-        show(&words, &sample, count, Speaker::narrator(), sample.name);
+        show(
+            &words,
+            Occasion::Death,
+            &sample,
+            count,
+            Speaker::narrator(),
+            sample.name,
+        );
     }
     // A ruin's epitaph, told by a person of each temper, who knows only what camp knew.
     let ruin = samples::ruin();
@@ -155,10 +177,54 @@ fn main() {
         let speaker = Speaker::person(&temper.name, know, tics);
         show(
             &words,
+            Occasion::Ruin,
             &ruin,
             count,
             speaker,
             &format!("{}, {}", ruin.name, temper.name),
         );
+    }
+    arrivals(&words, count);
+}
+
+/// A floor's traces, as the visitor arriving notices them, from each sample floor's facts.
+fn arrivals(words: &Words, count: u64) {
+    println!(
+        "# Arrivals\n\nWhat the visitor notices on reaching a floor, told from its families' \
+         traces (`data/telling/traces/`; a family without a file is worded by `_.ron`, which \
+         names nothing). In play this follows the place's own words.\n"
+    );
+    let speaker = Speaker::visitor();
+    for sample in samples::arrivals() {
+        println!("## {}\n", sample.name);
+        let facts: Vec<String> = sample
+            .facts
+            .0
+            .iter()
+            .map(|weighed| format!("{:?} {}", weighed.fact, weighed.weight))
+            .collect();
+        println!("Facts: {}.\n", facts.join(", "));
+        let candidates: Vec<String> =
+            game::telling::tell::candidates(words, Occasion::Arrival, &sample.facts)
+                .iter()
+                .map(|(angle, fit)| format!("{} {fit}", angle.name))
+                .collect();
+        println!("Angles that fit: {}.\n", candidates.join(", "));
+        let mut by_angle: BTreeMap<String, (u64, Vec<Telling>)> = BTreeMap::new();
+        for seed in 0..count {
+            let telling = traces::tell(words, &sample.facts, &speaker, seed);
+            let entry = by_angle.entry(telling.angle.clone()).or_default();
+            entry.0 += 1;
+            if entry.1.len() < SHOWN && !entry.1.iter().any(|t| t.text() == telling.text()) {
+                entry.1.push(telling);
+            }
+        }
+        for (angle, (times, tellings)) in &by_angle {
+            println!("### {angle} ({times} of {count})\n");
+            for telling in tellings {
+                println!("- {}  \n  `{}`", telling.text(), ids(telling));
+            }
+            println!();
+        }
     }
 }

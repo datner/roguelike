@@ -576,3 +576,216 @@ Ornaments: 16 of 200 tellings.
 - Years ago, this was. Ana went down into the Caves one morning, and nobody saw her again. Or so the story goes.  
   `ago-this-was · went-down-one-morning + not-back-aside-nobody · hearsay-story-goes`
 
+# Arrivals
+
+What the visitor notices on reaching a floor, told from its families' traces (`data/telling/traces/`; a family without a file is worded by `_.ron`, which names nothing). In play this follows the place's own words.
+
+## a scout awake
+
+Facts: Dwellers { family: "Goblin", band: Several } 62, Roaming { family: "Goblin", band: Few } 56, Sleeping { family: "Goblin", band: Several } 65, Dwellers { family: "Rat", band: Several } 37, Sleeping { family: "Rat", band: Several } 58.
+
+Angles that fit: abroad 56, plain 40.
+
+### abroad (117 of 200)
+
+- Steps, somewhere ahead, then quiet. Snoring, off in the dark.  
+  `ro-steps · sl-snoring`
+- Steps, somewhere ahead, then quiet. Off in the dark, a lot of slow breathing.  
+  `ro-steps · sl-many`
+- Steps, somewhere ahead, then quiet. Somewhere close, slow breathing.  
+  `ro-steps · sl-breathing`
+- Something is moving, not far off. Snoring, off in the dark.  
+  `ro-moving · sl-snoring`
+- Fresh prints cross the older ones. Off in the dark, a lot of slow breathing.  
+  `ro-fresh · sl-many`
+- Fresh prints cross the older ones. Somewhere close, slow breathing.  
+  `ro-fresh · sl-breathing`
+
+### plain (83 of 200)
+
+- The ground is worn smooth along one wall.  
+  `dw-worn`
+- Small bones lie picked clean by the wall.  
+  `dw-bones`
+- Scratches cross the walls at more than one height.  
+  `dw-scratches`
+- There is a smell here, of something living.  
+  `dw-smell`
+
+## all asleep
+
+Facts: Dwellers { family: "Goblin", band: Several } 66, Sleeping { family: "Goblin", band: Several } 73, Dwellers { family: "Rat", band: Few } 33, Sleeping { family: "Rat", band: Few } 56.
+
+Angles that fit: asleep 73, plain 40.
+
+### asleep (132 of 200)
+
+- Off in the dark, a lot of slow breathing. There are droppings in the corners.  
+  `sl-many · dw-droppings`
+- Somewhere close, slow breathing, with old marks low on the walls.  
+  `sl-breathing + dw-walls`
+- Snoring, off in the dark, with old marks low on the walls.  
+  `sl-snoring + dw-walls`
+- Snoring, off in the dark, and scraps of hide where something ate.  
+  `sl-snoring + dw-eaten`
+- Snoring, off in the dark, and there are droppings in the corners.  
+  `sl-snoring + dw-droppings`
+- Somewhere close, slow breathing; there are droppings in the corners.  
+  `sl-breathing + dw-droppings`
+
+### plain (68 of 200)
+
+- The ground is worn smooth along one wall.  
+  `dw-worn`
+- Small bones lie picked clean by the wall.  
+  `dw-bones`
+- Scratches cross the walls at more than one height.  
+  `dw-scratches`
+- There is a smell here, of something living.  
+  `dw-smell`
+
+## crowded
+
+Facts: Dwellers { family: "Goblin", band: Many } 58, Roaming { family: "Goblin", band: Few } 58, Sleeping { family: "Goblin", band: Several } 60, Dwellers { family: "Rat", band: Several } 33, Roaming { family: "Rat", band: Several } 66, Dwellers { family: "GoblinBrute", band: Few } 8, Sleeping { family: "GoblinBrute", band: Few } 44.
+
+Angles that fit: crowded 70, abroad 66, plain 40.
+
+### abroad (79 of 200)
+
+- Steps, somewhere ahead, then quiet. Off in the dark, a lot of slow breathing.  
+  `ro-steps · sl-many`
+- Fresh prints cross the older ones. Somewhere close, slow breathing.  
+  `ro-fresh · sl-breathing`
+- Something is moving, not far off. Somewhere close, slow breathing.  
+  `ro-moving · sl-breathing`
+- Steps come and go in the dark, more than one set. Somewhere close, slow breathing.  
+  `ro-sets · sl-breathing`
+- Fresh prints cross the older ones. Snoring, off in the dark.  
+  `ro-fresh · sl-snoring`
+- Steps come and go in the dark, more than one set. Snoring, off in the dark.  
+  `ro-sets · sl-snoring`
+
+### crowded (77 of 200)
+
+- Scratches cross the walls at more than one height. There are droppings in the corners, and scraps of hide where something ate.  
+  `dw-scratches · dw-droppings + dw-eaten`
+- The ground is worn smooth along one wall, with old marks low on the walls. There are droppings in the corners.  
+  `dw-worn + dw-walls · dw-droppings`
+- The ground is worn smooth along one wall, and there are droppings in the corners. Small bones lie picked clean by the wall.  
+  `dw-worn + dw-droppings · dw-bones`
+- Small bones lie picked clean by the wall, and there are droppings in the corners. The ground is worn smooth along one wall.  
+  `dw-bones + dw-droppings · dw-worn`
+- Scratches cross the walls at more than one height. There are droppings in the corners, with old marks low on the walls.  
+  `dw-scratches · dw-droppings + dw-walls`
+- Paths are worn into the floor, going everywhere, and scraps of hide where something ate. There are droppings in the corners.  
+  `dw-paths + dw-eaten · dw-droppings`
+
+### plain (44 of 200)
+
+- The ground is worn smooth along one wall.  
+  `dw-worn`
+- Small bones lie picked clean by the wall.  
+  `dw-bones`
+- Scratches cross the walls at more than one height.  
+  `dw-scratches`
+- Paths are worn into the floor, going everywhere.  
+  `dw-paths`
+- There is a smell here, of something living.  
+  `dw-smell`
+
+## a newcomer, unseen
+
+Facts: Dwellers { family: "Goblin", band: Many } 75, Sleeping { family: "Goblin", band: Many } 77, Dwellers { family: "GoblinShaman", band: Few } 25, Roaming { family: "GoblinShaman", band: Few } 56, Sleeping { family: "GoblinShaman", band: Few } 46, New { family: "GoblinShaman" } 80, Unknown { family: "GoblinShaman" } 0.
+
+Angles that fit: crowded 70, abroad 56, newcomer 80, plain 40.
+
+### abroad (41 of 200)
+
+- Steps, somewhere ahead, then quiet. Snoring, off in the dark.  
+  `ro-steps · sl-snoring`
+- Steps, somewhere ahead, then quiet. Somewhere close, slow breathing.  
+  `ro-steps · sl-breathing`
+- Something is moving, not far off. Snoring, off in the dark.  
+  `ro-moving · sl-snoring`
+- Something is moving, not far off. Somewhere close, slow breathing.  
+  `ro-moving · sl-breathing`
+- Fresh prints cross the older ones. Snoring, off in the dark.  
+  `ro-fresh · sl-snoring`
+- Fresh prints cross the older ones. Somewhere close, slow breathing.  
+  `ro-fresh · sl-breathing`
+
+### crowded (56 of 200)
+
+- Scratches cross the walls at more than one height. There are droppings in the corners.  
+  `dw-scratches · dw-droppings`
+- The ground is worn smooth along one wall, with old marks low on the walls.  
+  `dw-worn + dw-walls`
+- The ground is worn smooth along one wall, and there are droppings in the corners.  
+  `dw-worn + dw-droppings`
+- Small bones lie picked clean by the wall, and there are droppings in the corners.  
+  `dw-bones + dw-droppings`
+- Small bones lie picked clean by the wall, with old marks low on the walls.  
+  `dw-bones + dw-walls`
+- There is a smell here, of something living, and there are droppings in the corners.  
+  `dw-smell + dw-droppings`
+
+### newcomer (75 of 200)
+
+- Some of the marks here are not like the ones above. The ground is worn smooth along one wall.  
+  `ne-marks · dw-worn`
+- Some of the marks here are not like the ones above. There is a smell here, of something living.  
+  `ne-marks · dw-smell`
+- There is a smell here that was not on the floors above. Small bones lie picked clean by the wall.  
+  `ne-smell · dw-bones`
+- Prints of a new shape in the dirt. There is a smell here, of something living.  
+  `ne-prints · dw-smell`
+- Some of the marks here are not like the ones above. Small bones lie picked clean by the wall.  
+  `ne-marks · dw-bones`
+- There is a smell here that was not on the floors above. The ground is worn smooth along one wall.  
+  `ne-smell · dw-worn`
+
+### plain (28 of 200)
+
+- Small bones lie picked clean by the wall.  
+  `dw-bones`
+- The ground is worn smooth along one wall.  
+  `dw-worn`
+- Scratches cross the walls at more than one height.  
+  `dw-scratches`
+- Paths are worn into the floor, going everywhere.  
+  `dw-paths`
+- There is a smell here, of something living.  
+  `dw-smell`
+
+## one sleeper
+
+Facts: Dwellers { family: "Rat", band: Few } 100, Sleeping { family: "Rat", band: Few } 90.
+
+Angles that fit: asleep 90, plain 40.
+
+### asleep (140 of 200)
+
+- Off in the dark, something turns over in its sleep. There are droppings in the corners.  
+  `sl-turns · dw-droppings`
+- Snoring, off in the dark, with old marks low on the walls.  
+  `sl-snoring + dw-walls`
+- Somewhere close, slow breathing, and scraps of hide where something ate.  
+  `sl-breathing + dw-eaten`
+- Somewhere close, slow breathing, and there are droppings in the corners.  
+  `sl-breathing + dw-droppings`
+- Snoring, off in the dark, and scraps of hide where something ate.  
+  `sl-snoring + dw-eaten`
+- Snoring, off in the dark, and there are droppings in the corners.  
+  `sl-snoring + dw-droppings`
+
+### plain (60 of 200)
+
+- Small bones lie picked clean by the wall.  
+  `dw-bones`
+- The ground is worn smooth along one wall.  
+  `dw-worn`
+- A hollow in the dirt, the size of a body.  
+  `dw-hollow`
+- There is a smell here, of something living.  
+  `dw-smell`
+

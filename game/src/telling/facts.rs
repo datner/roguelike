@@ -126,6 +126,54 @@ pub enum Fact {
     },
     /// The teller only heard it: they were not there when it happened.
     Hearsay,
+    // What a floor shows on arrival (docs/plans/telling.md, A floor's arrival is observed):
+    // each names a family, by the blueprint whose traces word it.
+    /// Members of the family live on the floor.
+    Dwellers {
+        family: String,
+        band: Band,
+    },
+    /// Members of it are asleep.
+    Sleeping {
+        family: String,
+        band: Band,
+    },
+    /// Members of it are awake: a patrol.
+    Roaming {
+        family: String,
+        band: Band,
+    },
+    /// It lives on no earlier floor of this dungeon in this phase.
+    New {
+        family: String,
+    },
+    /// The player's beast lore has not sighted it: no line may name it.
+    Unknown {
+        family: String,
+    },
+}
+
+/// How many, as a visitor would say it: never a digit (docs/plans/telling.md, A floor's
+/// arrival is observed).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum Band {
+    /// One or two.
+    Few,
+    /// Three to five.
+    Several,
+    /// Six or more.
+    Many,
+}
+
+impl Band {
+    #[must_use]
+    pub fn of(count: usize) -> Self {
+        match count {
+            0..=2 => Self::Few,
+            3..=5 => Self::Several,
+            _ => Self::Many,
+        }
+    }
 }
 
 /// Which fact a fact is, without its numbers: what angles and fragments name in data.
@@ -159,12 +207,17 @@ pub enum Key {
     Carried,
     Ago,
     Hearsay,
+    Dwellers,
+    Sleeping,
+    Roaming,
+    New,
+    Unknown,
 }
 
 impl Key {
     /// Every key, in the order things happen: the state going in, the fight, the blow, what
     /// it amounted to. The planner lays out facts no angle placed in this order.
-    pub const ALL: [Self; 28] = [
+    pub const ALL: [Self; 33] = [
         Self::Origin,
         Self::Carried,
         Self::Asleep,
@@ -193,6 +246,20 @@ impl Key {
         Self::NotBack,
         Self::Hearsay,
         Self::Ago,
+        Self::Dwellers,
+        Self::New,
+        Self::Roaming,
+        Self::Sleeping,
+        Self::Unknown,
+    ];
+
+    /// The keys of a floor's arrival, the ones its traces word.
+    pub const ARRIVAL: [Self; 5] = [
+        Self::Dwellers,
+        Self::New,
+        Self::Roaming,
+        Self::Sleeping,
+        Self::Unknown,
     ];
 
     /// Where it falls in the order things happen.
@@ -234,6 +301,35 @@ impl Fact {
             Self::Carried { .. } => Key::Carried,
             Self::Ago { .. } => Key::Ago,
             Self::Hearsay => Key::Hearsay,
+            Self::Dwellers { .. } => Key::Dwellers,
+            Self::Sleeping { .. } => Key::Sleeping,
+            Self::Roaming { .. } => Key::Roaming,
+            Self::New { .. } => Key::New,
+            Self::Unknown { .. } => Key::Unknown,
+        }
+    }
+
+    /// The family a floor's fact is about.
+    #[must_use]
+    pub fn family(&self) -> Option<&str> {
+        match self {
+            Self::Dwellers { family, .. }
+            | Self::Sleeping { family, .. }
+            | Self::Roaming { family, .. }
+            | Self::New { family }
+            | Self::Unknown { family } => Some(family),
+            _ => None,
+        }
+    }
+
+    /// How many of the family it counts.
+    #[must_use]
+    pub fn band(&self) -> Option<Band> {
+        match self {
+            Self::Dwellers { band, .. }
+            | Self::Sleeping { band, .. }
+            | Self::Roaming { band, .. } => Some(*band),
+            _ => None,
         }
     }
 }
@@ -679,6 +775,151 @@ pub(crate) fn of_death(state: &GameState) -> Facts {
     facts
 }
 
+/// One family on a floor, as `arrival` weighs it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Family {
+    /// The blueprint whose traces word it.
+    pub name: String,
+    pub count: usize,
+    /// How many of them are asleep.
+    pub dozing: usize,
+    /// It lives on no earlier floor of this dungeon in this phase.
+    pub new: bool,
+    /// The player's beast lore has sighted one of them.
+    pub known: bool,
+}
+
+/// What a newcomer weighs: something new below is the most worth saying.
+const NEW: u32 = 80;
+
+/// The facts of a floor's families (docs/plans/telling.md, A floor's arrival is observed),
+/// the largest family first. A family weighs its share of the floor's creatures; one awake is
+/// worth more than one asleep, since the player can act on a patrol.
+#[must_use]
+pub fn arrival(families: &[Family]) -> Facts {
+    let mut families: Vec<&Family> = families.iter().filter(|f| f.count > 0).collect();
+    families.sort_by(|a, b| b.count.cmp(&a.count).then_with(|| a.name.cmp(&b.name)));
+    let total: usize = families.iter().map(|f| f.count).sum();
+    let share = |n: usize| {
+        let whole = i32::try_from(total).unwrap_or(i32::MAX);
+        share(i32::try_from(n).unwrap_or(i32::MAX), whole)
+    };
+    let mut facts = Facts::default();
+    for f in families {
+        let family = f.name.clone();
+        facts.add(
+            Fact::Dwellers {
+                family: family.clone(),
+                band: Band::of(f.count),
+            },
+            share(f.count),
+        );
+        let awake = f.count.saturating_sub(f.dozing);
+        if awake > 0 {
+            let band = Band::of(awake);
+            let family = family.clone();
+            facts.add(Fact::Roaming { family, band }, 50 + share(awake) / 2);
+        }
+        if f.dozing > 0 {
+            let band = Band::of(f.dozing);
+            let family = family.clone();
+            facts.add(Fact::Sleeping { family, band }, 40 + share(f.dozing) / 2);
+        }
+        if f.new {
+            facts.add(
+                Fact::New {
+                    family: family.clone(),
+                },
+                NEW,
+            );
+        }
+        if !f.known {
+            facts.add(Fact::Unknown { family }, 0);
+        }
+    }
+    facts
+}
+
+/// Whether `family` lives on no earlier floor of `dungeon` in `phase`. Every family is on no
+/// earlier floor of the first, where nothing is new yet, so nothing is new there.
+fn new_here(
+    blueprints: &crate::blueprint::Blueprints,
+    dungeon: &crate::dungeon::Dungeon,
+    phase: &str,
+    floor: u32,
+    family: &str,
+) -> bool {
+    let traces = &blueprints.telling().traces;
+    floor > 1
+        && !dungeon
+            .encounters
+            .iter()
+            .filter(|encounter| encounter.in_phase(phase))
+            .filter(|encounter| (1..floor).any(|above| encounter.on_floor(above) > 0))
+            .any(|encounter| {
+                encounter
+                    .lineup()
+                    .any(|member| traces.family(blueprints, member) == family)
+            })
+}
+
+/// The facts of the floor the player has just reached: its creatures (the player's enemies),
+/// grouped by family. Reads the world only; draws nothing.
+pub fn of_arrival(state: &GameState) -> Facts {
+    use crate::entity::{Dead, Dozing, Made, Name, Position, Sighted};
+    let crate::dive::Place::Floor {
+        dungeon,
+        phase,
+        floor,
+        ..
+    } = &state.place
+    else {
+        return Facts::default();
+    };
+    let blueprints = &state.blueprints;
+    let traces = &blueprints.telling().traces;
+    let player = state.player;
+    let sighted = state
+        .world
+        .get::<&Sighted>(player)
+        .map(|sighted| sighted.0.clone())
+        .unwrap_or_default();
+    let mut families: Vec<Family> = Vec::new();
+    for (entity, made, name, dozing) in state
+        .world
+        .query::<(hecs::Entity, &Made, &Name, Option<&Dozing>)>()
+        .with::<(&Health, &Position)>()
+        .without::<&Dead>()
+        .iter()
+    {
+        if entity == player || !crate::side::enemies(&state.world, player, entity) {
+            continue;
+        }
+        let family = traces.family(blueprints, &made.0);
+        let at = match families.iter().position(|f| f.name == family) {
+            Some(at) => at,
+            None => {
+                let noun = blueprints.get(family).and_then(|b| b.noun());
+                families.push(Family {
+                    name: family.to_string(),
+                    count: 0,
+                    dozing: 0,
+                    new: blueprints.dungeon(dungeon).is_some_and(|dungeon| {
+                        new_here(blueprints, dungeon, phase, *floor, family)
+                    }),
+                    known: noun.is_some_and(|noun| sighted.iter().any(|s| s == noun)),
+                });
+                families.len() - 1
+            }
+        };
+        let f = &mut families[at];
+        f.count += 1;
+        f.dozing += usize::from(dozing.is_some());
+        f.known |= sighted.contains(&name.0);
+    }
+    arrival(&families)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -949,5 +1190,92 @@ mod tests {
         let ledger =
             |state: &GameState| (*state.world.get::<&Ledger>(state.player).unwrap()).clone();
         assert_eq!(ledger(&loaded), ledger(&state));
+    }
+
+    /// A floor of the test caves and its goblins (the test content has no traces, so each
+    /// blueprint is its own family).
+    fn arrived() -> (GameState, Vec<hecs::Entity>) {
+        let state = GameState::new(5, crate::state::tests::test_blueprints()).unwrap();
+        let goblins: Vec<hecs::Entity> = state
+            .world
+            .query::<(hecs::Entity, &crate::entity::Made)>()
+            .iter()
+            .filter(|(_, made)| made.0 == "Goblin")
+            .map(|(entity, _)| entity)
+            .collect();
+        assert!(!goblins.is_empty());
+        (state, goblins)
+    }
+
+    #[test]
+    fn an_arrival_counts_a_family_in_bands_and_tells_who_is_awake() {
+        use crate::entity::Dozing;
+        let (mut state, goblins) = arrived();
+        for &goblin in &goblins {
+            state.world.insert_one(goblin, Dozing).unwrap();
+        }
+        let facts = of_arrival(&state);
+        let band = Band::of(goblins.len());
+        let goblin = String::from("Goblin");
+        assert!(facts.has(|f| *f
+            == Fact::Dwellers {
+                family: goblin.clone(),
+                band
+            }));
+        assert!(facts.has(|f| *f
+            == Fact::Sleeping {
+                family: goblin.clone(),
+                band
+            }));
+        assert!(facts.of(Key::Roaming).is_none());
+        state.world.remove_one::<Dozing>(goblins[0]).unwrap();
+        let facts = of_arrival(&state);
+        let awake = Fact::Roaming {
+            family: goblin,
+            band: Band::Few,
+        };
+        assert!(facts.has(|f| *f == awake), "{facts:?}");
+    }
+
+    #[test]
+    fn an_arrival_family_is_unknown_until_sighted() {
+        let (mut state, _) = arrived();
+        let player = state.player;
+        let _ = state.world.remove_one::<crate::entity::Sighted>(player);
+        assert!(of_arrival(&state).of(Key::Unknown).is_some());
+        state
+            .world
+            .insert_one(player, crate::entity::Sighted(vec!["goblin".into()]))
+            .unwrap();
+        assert!(of_arrival(&state).of(Key::Unknown).is_none());
+    }
+
+    #[test]
+    fn a_family_is_new_on_the_first_floor_it_lives_on_and_not_below_it() {
+        use crate::dungeon::{Encounter, tests::test_dungeon};
+        let blueprints = crate::state::tests::test_blueprints();
+        let dungeon = crate::dungeon::Dungeon {
+            encounters: vec![Encounter {
+                from: 3,
+                ..Encounter::of(&[("Goblin", 1)], 2)
+            }],
+            ..test_dungeon()
+        };
+        let new = |floor| new_here(&blueprints, &dungeon, "Still", floor, "Goblin");
+        assert!(new(3));
+        assert!(!new(4));
+        assert!(!new(1), "nothing is new on the first floor");
+        let elsewhere = crate::dungeon::Dungeon {
+            encounters: vec![Encounter {
+                phases: vec!["Embers".into()],
+                ..Encounter::of(&[("Goblin", 1)], 2)
+            }],
+            ..dungeon.clone()
+        };
+        let mut both = elsewhere.clone();
+        both.encounters.extend(dungeon.encounters.clone());
+        // Living above in another phase does not make it old in this one.
+        assert!(new_here(&blueprints, &both, "Still", 3, "Goblin"));
+        assert!(!new_here(&blueprints, &both, "Embers", 3, "Goblin"));
     }
 }

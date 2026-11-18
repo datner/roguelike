@@ -1,0 +1,81 @@
+// What a visitor notices of a family that has no traces file of its own, on reaching a floor
+// (docs/plans/telling.md, A floor's arrival is observed). It names nothing: any family may be
+// worded by it, and one the player has not seen must not be named.
+// [Claude]: not yet passed by the owner.
+//
+// Each trace words one fact (`Dwellers`, `Sleeping`, `Roaming`, `New`) in one role, for the
+// counts in `bands` (none: any). In the log's voice: present, an observation, no conclusion;
+// no digit, no full stop (the realiser adds it). A `Phrase` brings its own comma.
+[
+    // Something lives here.
+    (id: "dw-bones", fact: Dwellers, role: Headline, form: Sentence, tone: Flat,
+        text: "Small bones lie picked clean by the wall"),
+    (id: "dw-worn", fact: Dwellers, role: Headline, form: Sentence, tone: Flat,
+        text: "The ground is worn smooth along one wall"),
+    (id: "dw-smell", fact: Dwellers, role: Headline, form: Sentence, tone: Hard,
+        text: "There is a smell here, of something living"),
+    (id: "dw-hollow", fact: Dwellers, role: Headline, form: Sentence, tone: Gentle,
+        text: "A hollow in the dirt, the size of a body", bands: [Few]),
+    (id: "dw-scratches", fact: Dwellers, role: Headline, form: Sentence, tone: Flat,
+        text: "Scratches cross the walls at more than one height", bands: [Several, Many]),
+    (id: "dw-paths", fact: Dwellers, role: Headline, form: Sentence, tone: Hard,
+        text: "Paths are worn into the floor, going everywhere", bands: [Many]),
+
+    (id: "dw-droppings", fact: Dwellers, role: Aside, form: Clause, tone: Flat,
+        text: "there are droppings in the corners"),
+    (id: "dw-eaten", fact: Dwellers, role: Aside, form: Phrase, tone: Hard,
+        text: ", and scraps of hide where something ate"),
+    (id: "dw-walls", fact: Dwellers, role: Aside, form: Phrase, tone: Gentle,
+        text: ", with old marks low on the walls"),
+    (id: "dw-trodden", fact: Dwellers, role: Aside, form: Clause, tone: Flat,
+        text: "the dirt is trodden flat everywhere", bands: [Many]),
+
+    // Some of them are asleep.
+    (id: "sl-snoring", fact: Sleeping, role: Headline, form: Sentence, tone: Gentle,
+        text: "Snoring, off in the dark"),
+    (id: "sl-breathing", fact: Sleeping, role: Headline, form: Sentence, tone: Flat,
+        text: "Somewhere close, slow breathing"),
+    (id: "sl-turns", fact: Sleeping, role: Headline, form: Sentence, tone: Gentle,
+        text: "Off in the dark, something turns over in its sleep", bands: [Few]),
+    (id: "sl-many", fact: Sleeping, role: Headline, form: Sentence, tone: Flat,
+        text: "Off in the dark, a lot of slow breathing", bands: [Several, Many]),
+
+    (id: "sl-snores", fact: Sleeping, role: Aside, form: Clause, tone: Gentle,
+        text: "something is snoring off in the dark"),
+    (id: "sl-breath", fact: Sleeping, role: Aside, form: Phrase, tone: Flat,
+        text: ", and somewhere, slow breathing"),
+    (id: "sl-turning", fact: Sleeping, role: Aside, form: Clause, tone: Gentle,
+        text: "something turns over in its sleep", bands: [Few]),
+
+    // Some of them are awake.
+    (id: "ro-fresh", fact: Roaming, role: Headline, form: Sentence, tone: Hard,
+        text: "Fresh prints cross the older ones"),
+    (id: "ro-moving", fact: Roaming, role: Headline, form: Sentence, tone: Flat,
+        text: "Something is moving, not far off"),
+    (id: "ro-steps", fact: Roaming, role: Headline, form: Sentence, tone: Hard,
+        text: "Steps, somewhere ahead, then quiet"),
+    (id: "ro-sets", fact: Roaming, role: Headline, form: Sentence, tone: Flat,
+        text: "Steps come and go in the dark, more than one set", bands: [Several, Many]),
+
+    (id: "ro-some-fresh", fact: Roaming, role: Aside, form: Clause, tone: Hard,
+        text: "some of the prints are fresh"),
+    (id: "ro-not-far", fact: Roaming, role: Aside, form: Phrase, tone: Flat,
+        text: ", and something moving, not far off"),
+    (id: "ro-come-go", fact: Roaming, role: Aside, form: Clause, tone: Flat,
+        text: "steps come and go somewhere ahead"),
+
+    // It lives on no floor above.
+    (id: "ne-marks", fact: New, role: Headline, form: Sentence, tone: Flat,
+        text: "Some of the marks here are not like the ones above"),
+    (id: "ne-smell", fact: New, role: Headline, form: Sentence, tone: Hard,
+        text: "There is a smell here that was not on the floors above"),
+    (id: "ne-prints", fact: New, role: Headline, form: Sentence, tone: Flat,
+        text: "Prints of a new shape in the dirt"),
+
+    (id: "ne-unlike", fact: New, role: Aside, form: Clause, tone: Flat,
+        text: "some marks are not like the ones above"),
+    (id: "ne-shape", fact: New, role: Aside, form: Phrase, tone: Flat,
+        text: ", and prints of a shape not seen above"),
+    (id: "ne-upstairs", fact: New, role: Aside, form: Clause, tone: Hard,
+        text: "there is a smell that was not upstairs"),
+]

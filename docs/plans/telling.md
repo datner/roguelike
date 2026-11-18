@@ -3,7 +3,7 @@ permalink: roguelike/plans/telling
 title: telling
 type: note
 status: open
-open_slices: 4
+open_slices: 3
 ---
 
 # Plan: telling — text that is told is built from facts, by a speaker with an angle
@@ -370,7 +370,7 @@ before the note. Decided: the narrator's `recent` angles persist as the bar does
 `legacy::bar`; a ruin's teller tells once, so its history starts empty. `state` is always
 `Steady` until slice 6. `fixtures/data/telling/` is copied from `data/telling/` again.
 
-### 5b. Traces on arrival — open (design)
+### 5b. Traces on arrival — done (design)
 
 - If angles have no `occasion` yet, add it (Decisions, A floor's arrival is observed) and tag
   the account's angles `Death` and slice 5's `Ruin`.
@@ -392,6 +392,21 @@ before the note. Decided: the narrator's `recent` angles persist as the bar does
 Done when: `of_arrival` and the arrival angles tell a floor's traces from `_.ron` in tests and
 through `scripts/tell.sh`, nothing in `populate` has changed yet, the tests pass,
 `scripts/check.sh --changed` is green, the slice is marked done and committed.
+
+Built with these departures: `tell` and `candidates` take the `Occasion`; `plain`'s `Not(Ago)`
+is gone, and the arrival's fallback angle is also named `plain` (names are unique within an
+occasion; `Words::angle(occasion, name)`). A ruin's teller now takes only `Ruin` angles, even
+for a life that ended at camp. An arrival is told by `traces::tell`, its own planner: a floor
+has several facts of one key, so each of an angle's wants claims one fact (a family not yet
+told first), the rest fill in by score with one fact a family, a fact of the lead's key is an
+aside, and at most two sentences. Three new conditions: `Band(key, band)`, `Families(n)` and
+`Either([...])`; `Has` reads the heaviest fact of its key. Weights: `Dwellers` its share of
+the floor's creatures, `Roaming` 50 plus half its share, `Sleeping` 40 plus half, `New` 80,
+`Unknown` 0 (never told). `New` never fires on a dungeon's first floor, where every family is
+on no earlier floor. A trace (`traces::Trace`) is its own row, not a `Fragment`: it names its
+`fact`, `bands` and whether it `names` its family, and has no slot. `ResolvedBlueprint` keeps
+`inherits`; `with_telling` checks the family files against the blueprints. `of_arrival` is
+`pub` until 5c calls it. `samples::arrivals` are the sample floors `scripts/tell.sh` prints.
 
 ### 5c. Traces data and the arrival line — open (development)
 

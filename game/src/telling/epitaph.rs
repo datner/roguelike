@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use super::facts::{CAMP_KNOWS, Facts, of_life};
 use super::tell::{About, Know, Speaker, TICS, Telling, tell};
-use super::words::Words;
+use super::words::{Occasion, Words};
 use crate::blueprint::Blueprints;
 use crate::dive::Place;
 use crate::legacy::Record;
@@ -77,7 +77,14 @@ impl Epitaph {
     /// Its words, as its teller says them.
     #[must_use]
     pub fn tell(&self, words: &Words) -> Telling {
-        tell(words, &self.about, &self.facts, &self.speaker, self.seed)
+        tell(
+            words,
+            Occasion::Ruin,
+            &self.about,
+            &self.facts,
+            &self.speaker,
+            self.seed,
+        )
     }
 }
 
@@ -189,8 +196,8 @@ mod tests {
         );
         let differ = (0..100)
             .filter(|&seed| {
-                tell(&words, &about, &facts, &a, seed).angle
-                    != tell(&words, &about, &facts, &b, seed).angle
+                tell(&words, Occasion::Ruin, &about, &facts, &a, seed).angle
+                    != tell(&words, Occasion::Ruin, &about, &facts, &b, seed).angle
             })
             .count();
         assert!(differ > 50, "the same angle {} times in 100", 100 - differ);
@@ -215,7 +222,7 @@ mod tests {
                 .unwrap()
                 .about;
             for seed in 0..500 {
-                let telling = tell(words, &about, &facts, &speaker, seed);
+                let telling = tell(words, Occasion::Ruin, &about, &facts, &speaker, seed);
                 if let Some(tic) = &telling.ornament {
                     used += 1;
                     assert!(speaker.tics.contains(tic), "{tic} is not {}'s", temper.name);

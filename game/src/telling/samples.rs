@@ -2,7 +2,7 @@
 //! and the tests tell. Each is a death as `facts::of_death` would gather it, weights by its
 //! rules, so an angle's samples are what play would give.
 
-use super::facts::{Fact, Facts, SkillKind, Weighed};
+use super::facts::{Fact, Facts, Family, SkillKind, Weighed, arrival};
 use super::ledger::Pool;
 use super::tell::About;
 use crate::entity::Pronoun;
@@ -234,4 +234,62 @@ pub fn ruin() -> Sample {
 #[must_use]
 pub fn all() -> Vec<Sample> {
     vec![tired_archer(), bare(), rich(), sleeper(), faller()]
+}
+
+/// A floor to arrive at: its families, weighed by `facts::arrival` as play weighs them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Arrival {
+    pub name: &'static str,
+    pub facts: Facts,
+}
+
+fn family(name: &str, count: usize, dozing: usize, new: bool, known: bool) -> Family {
+    Family {
+        name: name.to_string(),
+        count,
+        dozing,
+        new,
+        known,
+    }
+}
+
+/// The floors the samples arrive at: the plan's Caves floor (goblins asleep but for a scout,
+/// rats asleep), all asleep, crowded, and a floor below where a new family lives.
+#[must_use]
+pub fn arrivals() -> Vec<Arrival> {
+    vec![
+        Arrival {
+            name: "a scout awake",
+            facts: arrival(&[
+                family("Goblin", 5, 4, false, true),
+                family("Rat", 3, 3, false, true),
+            ]),
+        },
+        Arrival {
+            name: "all asleep",
+            facts: arrival(&[
+                family("Goblin", 4, 4, false, true),
+                family("Rat", 2, 2, false, true),
+            ]),
+        },
+        Arrival {
+            name: "crowded",
+            facts: arrival(&[
+                family("Goblin", 7, 5, false, true),
+                family("Rat", 4, 0, false, true),
+                family("GoblinBrute", 1, 1, false, true),
+            ]),
+        },
+        Arrival {
+            name: "a newcomer, unseen",
+            facts: arrival(&[
+                family("Goblin", 6, 6, false, true),
+                family("GoblinShaman", 2, 1, true, false),
+            ]),
+        },
+        Arrival {
+            name: "one sleeper",
+            facts: arrival(&[family("Rat", 1, 1, false, true)]),
+        },
+    ]
 }

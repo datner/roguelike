@@ -136,6 +136,9 @@ impl Blueprint {
 #[derive(Debug, Clone, PartialEq)]
 pub struct ResolvedBlueprint {
     pub name: String,
+    /// The blueprint it inherits from, kept after flattening: telling groups creatures into
+    /// families by it (docs/plans/telling.md, A floor's arrival is observed).
+    pub inherits: Option<String>,
     /// Every declared component except `OnHit` and `Summon`, which hold
     /// names and live in `on_hit` and `summon` with ids.
     pub components: Vec<ComponentDef>,
@@ -442,7 +445,7 @@ impl Blueprints {
             .with_dungeons(dungeon::read_dir(&data.join("dungeons"))?)?
             .with_legacy(crate::legacy::read(data)?)?
             .with_crafting(crate::craft::read(data)?)
-            .map(|blueprints| blueprints.with_telling(telling))
+            .and_then(|blueprints| blueprints.with_telling(telling))
             .and_then(|blueprints| {
                 let camp = camp::load(data, &blueprints)?;
                 Ok(blueprints.with_camp(camp))
@@ -627,8 +630,10 @@ impl Blueprints {
                 .flatten()
                 .map(id_of)
                 .collect::<Result<_, _>>()?;
+            let inherits = raw.get(&name).and_then(|raw| raw.inherits.clone());
             resolved.push(ResolvedBlueprint {
                 name,
+                inherits,
                 components,
                 on_hit,
                 summon,
@@ -810,9 +815,20 @@ impl Blueprints {
         &self.legacy
     }
 
-    fn with_telling(mut self, telling: crate::telling::Words) -> Self {
+    /// Takes telling's words, checking the traces against the blueprints: a family's file is
+    /// a blueprint's, and `_.ron` names no creature that lives in a dungeon.
+    fn with_telling(mut self, telling: crate::telling::Words) -> Result<Self, BlueprintError> {
+        telling
+            .traces
+            .check_names(&self)
+            .map_err(BlueprintError::BadTelling)?;
         self.telling = telling;
-        self
+        Ok(self)
+    }
+
+    /// The blueprint `name` inherits from.
+    pub fn parent(&self, name: &str) -> Option<&str> {
+        self.get(name)?.inherits.as_deref()
     }
 
     /// The words told text is built from.
