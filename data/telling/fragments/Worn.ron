@@ -2,7 +2,7 @@
 // [Claude]: not yet passed by the owner.
 [
     (id: "worn-down", role: Headline, form: Sentence, tone: Flat, text: "{who} had been worn down for a long time"),
-    (id: "worn-since", role: Headline, form: Sentence, tone: Flat, text: "{who} had been tired since well before this fight"),
+    (id: "worn-since", role: Headline, form: Sentence, tone: Flat, text: "{who} had been wearing out long before this fight"),
     (id: "worn-after-another", role: Headline, form: Sentence, tone: Hard, text: "It had been one fight after another"),
     (id: "worn-thin", role: Headline, form: Sentence, tone: Gentle, text: "{who} had been worn thin"),
     (id: "worn-while", role: Aside, form: Clause, tone: Gentle, text: "{they} had been tired a while"),

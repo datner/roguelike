@@ -168,11 +168,11 @@
         reading: [Has(OwnDoing)],
         wants: [
             (facts: [Blow], place: First),
-            (facts: [Skill], place: Late, role: Aside),
         ],
         shuns: [
             (fact: Numbers),
             (fact: Depth),
+            (fact: Skill), // the skill had no part in it
         ],
     ),
     (

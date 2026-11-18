@@ -206,6 +206,10 @@ pub enum When {
     Count(u32),
     /// `Numbers` is at least this many beyond the first.
     Many(u32),
+    /// The blow was a fall into a chasm.
+    Fall,
+    /// It was not.
+    NotFall,
     /// The floor is the deepest the lineage has reached.
     Deepest,
 }
@@ -224,6 +228,8 @@ impl When {
             Self::Pool(pool) => spent(facts, *pool),
             Self::Creature => facts.has(|fact| matches!(fact, Fact::Blow { who: Some(_), .. })),
             Self::Thing => facts.has(|fact| matches!(fact, Fact::Blow { who: None, .. })),
+            Self::Fall => facts.has(|fact| matches!(fact, Fact::Blow { fall: true, .. })),
+            Self::NotFall => !facts.has(|fact| matches!(fact, Fact::Blow { fall: true, .. })),
             Self::Count(n) => numbers == Some(*n),
             Self::Many(n) => numbers.is_some_and(|numbers| numbers >= *n),
             Self::Deepest => facts.has(|fact| matches!(fact, Fact::Depth { deepest: true, .. })),
@@ -289,13 +295,14 @@ pub struct Words {
 
 /// The slots a fragment's text may hold, and the fact each one reads (`None`: the
 /// character, who is always there).
-const SLOTS: [(&str, Option<Key>); 17] = [
+const SLOTS: [(&str, Option<Key>); 18] = [
     ("who", None),
     ("whom", None),
     ("whose", None),
     ("they", None),
     ("them", None),
     ("their", None),
+    ("themselves", None),
     ("was", None),
     ("killer", Some(Key::Blow)),
     ("the_killer", Some(Key::Blow)),
@@ -385,10 +392,15 @@ impl Words {
                 });
                 for &key in &want.facts {
                     let count = self.of(key).iter().filter(|f| f.role == role).count();
-                    let open = self
-                        .of(key)
-                        .iter()
-                        .any(|f| f.role == role && f.when.is_empty() && f.after.is_empty());
+                    // Open to any facts, whether the blow was a fall or not: one of each.
+                    let open_to = |kind: When| {
+                        self.of(key).iter().any(|f| {
+                            f.role == role
+                                && f.after.is_empty()
+                                && f.when.iter().all(|when| *when == kind)
+                        })
+                    };
+                    let open = open_to(When::Fall) && open_to(When::NotFall);
                     if count < AT_LEAST || !open {
                         return Err(format!(
                             "angle {:?} asks for {key:?} as {role:?}: {count} fragments, \

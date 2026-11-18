@@ -1,10 +1,13 @@
 // The words for `OwnDoing`, by role (docs/plans/telling.md, A role is the job a fact does).
+// A death with no creature behind it: what these say is that nothing struck the last blow
+// and the character brought it on, plainly enough for a reader who was not there.
 // [Claude]: not yet passed by the owner.
 [
-    (id: "own-nobody", role: Headline, form: Sentence, tone: Wry, text: "Nobody else was needed"),
-    (id: "own-alone", role: Headline, form: Sentence, tone: Wry, text: "{who} managed it alone"),
-    (id: "own-took", role: Headline, form: Sentence, tone: Flat, text: "It took nobody else"),
-    (id: "own-needed", role: Aside, form: Clause, tone: Wry, text: "nobody else had been needed"),
-    (id: "own-own", role: Aside, form: Clause, tone: Flat, text: "{they} had done it alone"),
-    (id: "own-doing", role: Aside, form: Clause, tone: Flat, text: "it was nobody else's doing"),
+    (id: "own-no-creature", role: Headline, form: Sentence, tone: Flat, text: "No creature had a hand in it"),
+    (id: "own-himself", role: Headline, form: Sentence, tone: Wry, text: "No creature killed {whom}; {they} did it to {themselves}"),
+    (id: "own-doing-was", role: Headline, form: Sentence, tone: Flat, text: "It was {whose} own doing"),
+    (id: "own-nothing-struck", role: Headline, form: Sentence, tone: Hard, text: "Nothing struck {whom}; {they} brought it on {themselves}"),
+    (id: "own-last-blow", role: Aside, form: Clause, tone: Flat, text: "no creature struck the last blow"),
+    (id: "own-to-themselves", role: Aside, form: Clause, tone: Flat, text: "{they} had done it to {themselves}"),
+    (id: "own-own", role: Aside, form: Clause, tone: Wry, text: "it was {whose} own doing"),
 ]

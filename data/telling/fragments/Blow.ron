@@ -1,18 +1,31 @@
 // The words for `Blow`, by role (docs/plans/telling.md, A role is the job a fact does).
+// `Fall` words a death by falling as something the character did; `NotFall` keeps the
+// words that suit a blow, a shot or a hazard off it. A headline names the character, so a
+// telling of one sentence says who died.
 // [Claude]: not yet passed by the owner.
 [
-    (id: "blow-did-it", role: Headline, form: Sentence, tone: Flat, text: "{by} did it"),
-    (id: "blow-took", role: Headline, form: Sentence, tone: Hard, text: "{by} took {whom}"),
-    (id: "blow-died-to", role: Headline, form: Sentence, tone: Flat, text: "{who} died to {by}"),
+    (id: "blow-did-for", role: Headline, form: Sentence, tone: Flat, text: "{by} did for {whom}", when: [NotFall]),
+    (id: "blow-took", role: Headline, form: Sentence, tone: Hard, text: "{by} took {whom}", when: [NotFall]),
+    (id: "blow-died-to", role: Headline, form: Sentence, tone: Flat, text: "{who} died to {by}", when: [NotFall]),
     (id: "blow-killed", role: Headline, form: Sentence, tone: Hard, text: "{the_killer} killed {whom}", when: [Creature]),
     (id: "blow-touch", role: Headline, form: Sentence, tone: Wry, text: "{the_killer} that killed {whom} was close enough to touch", when: [Creature], needs: [OutOfReach]),
-    (id: "blow-died-of", role: Headline, form: Sentence, tone: Flat, text: "{who} died of {by}", when: [Thing]),
+    (id: "blow-died-of", role: Headline, form: Sentence, tone: Flat, text: "{who} died of {by}", when: [Thing, NotFall]),
+    (id: "blow-fell", role: Headline, form: Sentence, tone: Flat, text: "{who} fell into the chasm", when: [Fall]),
+    (id: "blow-fall-killed", role: Headline, form: Sentence, tone: Hard, text: "{who} fell, and the fall killed {them}", when: [Fall]),
+    (id: "blow-chasm-deep", role: Headline, form: Sentence, tone: Wry, text: "The chasm was deep enough to kill {whom}", when: [Fall]),
+    (id: "blow-went-in", role: Headline, form: Sentence, tone: Gentle, text: "{who} went into the chasm and did not come out", when: [Fall]),
     (id: "blow-landed", role: Close, form: Sentence, tone: Flat, text: "{killer} landed the blow", when: [Creature]),
-    (id: "blow-finished", role: Close, form: Sentence, tone: Flat, text: "{by} finished it"),
-    (id: "blow-all", role: Close, form: Sentence, tone: Gentle, text: "Then {by}, and that was all"),
-    (id: "blow-end", role: Close, form: Sentence, tone: Hard, text: "{by} was the end of it"),
-    (id: "blow-last", role: Close, form: Sentence, tone: Flat, text: "The last of it was {by}"),
-    (id: "blow-until", role: Aside, form: Clause, tone: Flat, text: "{by} ended it"),
-    (id: "blow-rest", role: Aside, form: Clause, tone: Hard, text: "{by} did the rest"),
+    (id: "blow-finished", role: Close, form: Sentence, tone: Flat, text: "{by} finished it", when: [NotFall]),
+    (id: "blow-all", role: Close, form: Sentence, tone: Gentle, text: "Then {by}, and that was all", when: [NotFall]),
+    (id: "blow-end", role: Close, form: Sentence, tone: Hard, text: "{by} was the end of it", when: [NotFall]),
+    (id: "blow-last", role: Close, form: Sentence, tone: Flat, text: "The last of it was {by}", when: [NotFall]),
+    (id: "blow-in-the-end", role: Close, form: Sentence, tone: Flat, text: "In the end {who} fell into the chasm", when: [Fall]),
+    (id: "blow-chasm-took", role: Close, form: Sentence, tone: Hard, text: "The chasm took {whom}", when: [Fall]),
+    (id: "blow-fell-all", role: Close, form: Sentence, tone: Gentle, text: "{who} fell into the chasm, and that was all", when: [Fall]),
+    (id: "blow-until", role: Aside, form: Clause, tone: Flat, text: "{by} ended it", when: [NotFall]),
+    (id: "blow-rest", role: Aside, form: Clause, tone: Hard, text: "{by} did the rest", when: [NotFall]),
     (id: "blow-struck", role: Aside, form: Clause, tone: Hard, text: "then {killer} struck", when: [Creature]),
+    (id: "blow-fell-then", role: Aside, form: Clause, tone: Flat, text: "then {they} fell into the chasm", when: [Fall]),
+    (id: "blow-over-the-edge", role: Aside, form: Clause, tone: Hard, text: "{they} went over the edge", when: [Fall]),
+    (id: "blow-chasm-had", role: Aside, form: Clause, tone: Wry, text: "the chasm had {them} in the end", when: [Fall]),
 ]

@@ -287,6 +287,8 @@ present counts as wanted. `Words` loads apart from `Blueprints` (slice 3 wires i
 fact scores at most 40 under the 0-100 weights, so it is never told in play yet.
 `scripts/tell.sh` covers the named sets only; the floor-bot deaths are slice 7's.
 
+Fix-up after the owner's read of the samples: `Fact::Blow` gained `fall` (from `DamageCause::Fall`) and a fall is worded as something the character did; `OwnDoing` and `Skill` fragments say what happened and name the skill; depth is told as a phrase or clause that reads on; `Depth` with the deepest floor weighs `DEEPEST` (110, above the cap) so a shun leaves it 50 and `ironic` tells it as an aside. The owner's examples are now `slow-decline` seed 59 and `ironic` seed 507.
+
 ### 3. The account — open (development)
 
 - Replace `front::text`'s fixed account with `telling::tell` for the narrator; keep the dim

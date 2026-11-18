@@ -330,10 +330,10 @@ struct Refs {
 
 /// Fills a fragment's slots.
 fn fill(text: &str, about: &About, facts: &Facts, refs: &mut Refs) -> String {
-    let (they, them, their) = match about.pronoun {
-        Pronoun::She => ("she", "her", "her"),
-        Pronoun::He => ("he", "him", "his"),
-        Pronoun::They => ("they", "them", "their"),
+    let (they, them, their, themselves) = match about.pronoun {
+        Pronoun::She => ("she", "her", "her", "herself"),
+        Pronoun::He => ("he", "him", "his", "himself"),
+        Pronoun::They => ("they", "them", "their", "themselves"),
     };
     let fact = |key: Key| facts.of(key).map(|weighed| &weighed.fact);
     let (by, who) = match fact(Key::Blow) {
@@ -391,10 +391,19 @@ fn fill(text: &str, about: &About, facts: &Facts, refs: &mut Refs) -> String {
             }
             "them" => them.to_string(),
             "their" => their.to_string(),
+            "themselves" => themselves.to_string(),
             "was" => if refs.plural { "were" } else { "was" }.to_string(),
             "killer" if refs.counted => String::from("one of them"),
             "killer" | "the_killer" => format!("the {noun}"),
-            "by" => by.clone(),
+            // The log says "your spell"; a telling is about someone, so it is their own.
+            "by" => match by.strip_prefix("your ") {
+                Some(rest) if refs.named => format!("{their} own {rest}"),
+                Some(rest) => {
+                    refs.named = true;
+                    format!("{}'s own {rest}", about.name)
+                }
+                None => by.clone(),
+            },
             "count" => {
                 refs.counted = true;
                 refs.foes_last = true;
@@ -694,6 +703,7 @@ mod tests {
                 by: "the goblin's blow".into(),
                 amount: 4,
                 who: Some("goblin".into()),
+                fall: false,
             },
             Key::Numbers => Fact::Numbers(1),
             Key::Spent => Fact::Spent(vec![Pool::Stamina]),
@@ -907,6 +917,66 @@ mod tests {
             let telling = tell_as(&words, angle, &sample.about, &sample.facts, seed);
             assert_eq!(telling.lines[0].told[0].fact, Key::Skill, "{telling:?}");
             assert!(!told(&telling).contains(&Key::Depth), "{telling:?}");
+        }
+    }
+
+    #[test]
+    fn ironic_tells_the_lineages_deepest_floor_as_an_aside() {
+        let words = words();
+        // The archer's facts with the fight a little in her favour only, so that nothing
+        // lighter than the deepest floor (50 after the shun) crowds it out.
+        let mut sample = samples::tired_archer();
+        sample.facts.0.retain(|w| {
+            matches!(
+                w.fact.key(),
+                Key::Skill
+                    | Key::Blow
+                    | Key::Numbers
+                    | Key::OutOfReach
+                    | Key::Favoured
+                    | Key::Depth
+            )
+        });
+        for weighed in &mut sample.facts.0 {
+            match &mut weighed.fact {
+                Fact::Depth { deepest, .. } => {
+                    *deepest = true;
+                    weighed.weight = crate::telling::facts::DEEPEST;
+                }
+                Fact::OutOfReach { .. } | Fact::Favoured => weighed.weight = 45,
+                _ => {}
+            }
+        }
+        let angle = words.angle("ironic").unwrap();
+        let mut ever = false;
+        for seed in 0..200 {
+            let telling = tell_as(&words, angle, &sample.about, &sample.facts, seed);
+            for as_told in telling.lines.iter().flat_map(|line| &line.told) {
+                if as_told.fact == Key::Depth {
+                    assert_eq!(as_told.role, Role::Aside, "{telling:?}");
+                    assert!(as_told.joined.is_some(), "{telling:?}");
+                    ever = true;
+                }
+            }
+            assert_eq!(telling.lines[0].told[0].fact, Key::Skill, "{telling:?}");
+        }
+        assert!(ever, "the deepest floor was never told");
+    }
+
+    #[test]
+    fn a_fall_is_told_as_something_the_character_did() {
+        let words = words();
+        let sample = samples::faller();
+        for (angle, _) in candidates(&words, &sample.facts) {
+            for seed in 0..50 {
+                let telling = tell_as(&words, angle, &sample.about, &sample.facts, seed);
+                let text = telling.text();
+                assert!(!text.contains("fall into"), "{text}");
+                if telling.lines.len() == 1 {
+                    assert!(text.contains(&sample.about.name), "{text}");
+                }
+                assert!(!told(&telling).contains(&Key::Skill), "{text}");
+            }
         }
     }
 

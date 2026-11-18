@@ -37,6 +37,9 @@ pub enum Fact {
         /// The creature that struck it, by its bare name ("goblin"); `None` for terrain,
         /// bleeding or the character's own doing, which only `by` can word.
         who: Option<String>,
+        /// It was a fall, which the character did to themselves: told as something they did.
+        #[serde(default)]
+        fall: bool,
     },
     /// Enemies beside the character beyond the first.
     Numbers(u32),
@@ -209,9 +212,14 @@ pub struct Facts(pub Vec<Weighed>);
 
 impl Facts {
     fn add(&mut self, fact: Fact, weight: u32) {
+        let cap = if matches!(fact, Fact::Depth { deepest: true, .. }) {
+            DEEPEST
+        } else {
+            100
+        };
         self.0.push(Weighed {
             fact,
-            weight: weight.min(100),
+            weight: weight.min(cap),
         });
     }
 
@@ -234,6 +242,10 @@ impl Facts {
 
 /// The odds at or above which a failed attack is bad luck, in percent.
 const GOOD_ODDS: u32 = 60;
+
+/// What the lineage's deepest floor weighs: above the 100 cap of every other fact, so that an
+/// angle that shuns it (a shun takes 60) still leaves it the 50 it needs to be told as an aside.
+pub const DEEPEST: u32 = 110;
 
 fn share(part: i32, whole: i32) -> u32 {
     if whole <= 0 {
@@ -301,16 +313,21 @@ pub(crate) fn of_death(state: &GameState) -> Facts {
     let killer_health = killer
         .and_then(|seq| super::ledger::find(world, seq))
         .and_then(|entity| world.get::<&Health>(entity).ok().map(|health| *health));
-    let (by, amount) = state
+    let (by, amount, fall) = state
         .last_hurt
         .clone()
-        .unwrap_or_else(|| ("something unseen".to_string(), 0));
+        .unwrap_or_else(|| ("something unseen".to_string(), 0, false));
     let who = last.and_then(|blow| match &blow.striker {
         Who::Creature { name, .. } => Some(name.clone()),
         _ => None,
     });
     facts.add(
-        Fact::Blow { by, amount, who },
+        Fact::Blow {
+            by,
+            amount,
+            who,
+            fall,
+        },
         30 + share(amount, max) * 7 / 10,
     );
 
@@ -446,7 +463,11 @@ pub(crate) fn of_death(state: &GameState) -> Facts {
                 floor: *floor,
                 deepest,
             },
-            (20 + 5 * floor).min(60) + if deepest { 30 } else { 0 },
+            if deepest {
+                DEEPEST
+            } else {
+                (20 + 5 * floor).min(60)
+            },
         );
     }
 

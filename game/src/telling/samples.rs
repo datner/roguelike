@@ -37,6 +37,7 @@ fn blow(by: &str, who: Option<&str>, weight: u32) -> (Fact, u32) {
             by: by.to_string(),
             amount: 5,
             who: who.map(str::to_string),
+            fall: by.starts_with("the fall"),
         },
         weight,
     )
@@ -49,7 +50,11 @@ fn depth(floor: u32, deepest: bool) -> (Fact, u32) {
             floor,
             deepest,
         },
-        (20 + 5 * floor).min(60) + if deepest { 30 } else { 0 },
+        if deepest {
+            super::facts::DEEPEST
+        } else {
+            (20 + 5 * floor).min(60)
+        },
     )
 }
 

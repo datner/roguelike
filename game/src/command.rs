@@ -1121,7 +1121,11 @@ fn deal_damage(state: &mut GameState, target: Entity, amount: i32, cause: Damage
     let blocked = amount - dealt;
     let to_player = target == state.player;
     if to_player {
-        state.last_hurt = Some((hurt_by(state, cause), dealt));
+        state.last_hurt = Some((
+            hurt_by(state, cause),
+            dealt,
+            matches!(cause, DamageCause::Fall),
+        ));
     }
     crate::telling::ledger::damage(state, target, dealt, cause);
     fx::at(state, target, |at| Fx::Damage {
@@ -1192,10 +1196,10 @@ fn die(state: &mut GameState, entity: Entity) {
         return;
     }
     if entity == state.player {
-        let (killer, amount) = state
+        let (killer, amount, _) = state
             .last_hurt
             .clone()
-            .unwrap_or_else(|| ("something unseen".to_string(), 0));
+            .unwrap_or_else(|| ("something unseen".to_string(), 0, false));
         let place = match crate::dive::place_view(state) {
             crate::dive::PlaceView::Camp { .. } => "camp".to_string(),
             crate::dive::PlaceView::Floor { dungeon, floor, .. } => {
