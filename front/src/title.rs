@@ -357,6 +357,8 @@ mod tests {
             look.name, "abandoned camp",
             "the next character finds the ruins"
         );
+        // Someone at camp tells of the life, above the note.
+        assert!(look.lines.len() >= 2, "an epitaph and the note: {look:?}");
         let _ = std::fs::remove_dir_all(&setup.saves_dir);
     }
 

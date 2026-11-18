@@ -732,6 +732,7 @@ mod tests {
             facts,
             seed,
             bar: vec![],
+            recent: vec![],
         }
     }
 

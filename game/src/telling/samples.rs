@@ -186,6 +186,50 @@ pub fn faller() -> Sample {
     }
 }
 
+/// A ruin at camp, years after the life ended below: the death's facts (the tired archer's)
+/// and what camp knew, weighed as `facts::of_life` weighs them. A person at camp knows only
+/// `facts::CAMP_KNOWS` of it.
+#[must_use]
+pub fn ruin() -> Sample {
+    let mut list = tired_archer().facts.0;
+    list.extend(
+        facts(vec![
+            (
+                Fact::WentDown {
+                    dungeon: String::from("Caves"),
+                },
+                60,
+            ),
+            (Fact::NotBack, 70),
+            (Fact::Hearsay, 30),
+            (
+                Fact::Origin {
+                    name: String::from("Wanderer"),
+                },
+                40,
+            ),
+            (
+                Fact::Carried {
+                    item: String::from("short bow"),
+                },
+                50,
+            ),
+            (
+                Fact::Ago {
+                    gap: String::from("years"),
+                },
+                60,
+            ),
+        ])
+        .0,
+    );
+    Sample {
+        name: "ruin",
+        about: ana(),
+        facts: Facts(list),
+    }
+}
+
 /// Every named set, in the order the samples print them.
 #[must_use]
 pub fn all() -> Vec<Sample> {

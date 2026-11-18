@@ -1,0 +1,12 @@
+// The words for `Hearsay`, in a person's words (docs/plans/telling.md, slice 5): the teller
+// was not there and has it from others. It closes a telling, so the telling ends on hearsay.
+// [Claude]: not yet passed by the owner.
+[
+    (id: "hearsay-so-they-say", role: Close, form: Sentence, tone: Flat, person: true, text: "So they say"),
+    (id: "hearsay-told", role: Close, form: Sentence, tone: Flat, person: true, tempers: ["practical"], text: "That is what I was told"),
+    (id: "hearsay-from-the-others", role: Close, form: Sentence, tone: Flat, person: true, text: "I had it from the others"),
+    (id: "hearsay-story-goes", role: Close, form: Sentence, tone: Wry, person: true, tempers: ["bitter"], text: "Or so the story goes"),
+    (id: "hearsay-never-saw", role: Close, form: Sentence, tone: Hard, person: true, tempers: ["blunt"], text: "I never saw it myself"),
+    (id: "hearsay-told-to-me", role: Close, form: Sentence, tone: Gentle, person: true, tempers: ["fond"], text: "That is how it was told to me, anyway"),
+    (id: "hearsay-not-ours", role: Close, form: Sentence, tone: Gentle, person: true, tempers: ["pious"], text: "The rest is not ours to know"),
+]

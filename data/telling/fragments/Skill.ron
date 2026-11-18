@@ -13,4 +13,14 @@
     (id: "skill-good-at-it", role: Aside, form: Clause, tone: Flat, text: "{they} had been good at {skill}"),
     (id: "skill-good-as", role: Aside, form: Clause, tone: Wry, text: "{they} had been good at {skill}, too"),
     (id: "skill-aim", role: Aside, form: Clause, tone: Wry, text: "{their} aim had been good", when: [Kind(Ranged)]),
+
+    // In a person's words (slice 5): someone at camp who knew what they were good at.
+    (id: "skill-person-good", role: Headline, form: Sentence, tone: Flat, person: true, text: "{who} {was} good at {skill}"),
+    (id: "skill-person-better-than-most", role: Headline, form: Sentence, tone: Gentle, person: true, tempers: ["fond"], text: "{who} knew {skill} better than most of us"),
+    (id: "skill-person-handle", role: Headline, form: Sentence, tone: Hard, person: true, tempers: ["blunt"], text: "{who} could handle {themselves}"),
+    (id: "skill-person-much-good", role: Headline, form: Sentence, tone: Wry, person: true, tempers: ["bitter"], text: "{who} {was} good at {skill}, for what good it did"),
+    (id: "skill-person-gift", role: Headline, form: Sentence, tone: Gentle, person: true, tempers: ["pious"], text: "{who} had a gift for {skill}"),
+    (id: "skill-person-handy", role: Headline, form: Sentence, tone: Flat, person: true, tempers: ["practical"], text: "{who} {was} handy with {skill}"),
+    (id: "skill-person-aside", role: Aside, form: Clause, tone: Flat, person: true, text: "{they} {was} good at {skill}"),
+    (id: "skill-person-aside-knew", role: Aside, form: Clause, tone: Gentle, person: true, text: "{they} knew {skill} well"),
 ]

@@ -5,6 +5,7 @@
 
 use rand::RngExt;
 use rand_pcg::Pcg64;
+use serde::{Deserialize, Serialize};
 
 use super::facts::{Fact, Facts, Key};
 use super::words::{Angle, Form, Fragment, Ornament, Place, Role, Words};
@@ -30,7 +31,7 @@ pub const BAR: usize = 12;
 const ORNAMENT_IN: u32 = 5;
 
 /// Who a telling is about: the character, by name and pronoun.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct About {
     pub name: String,
     pub pronoun: Pronoun,
@@ -38,30 +39,96 @@ pub struct About {
     pub dungeon: Option<String>,
 }
 
-/// Who tells. Only the narrator so far; slice 5 gives a speaker what they know and a temper.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+/// What a speaker knows: a filter over facts (docs/plans/telling.md, A speaker).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Know {
+    /// Every fact: the narrator, or someone who was there.
+    #[default]
+    All,
+    /// Only facts of these keys.
+    Only(Vec<Key>),
+}
+
+impl Know {
+    /// The facts that pass.
+    #[must_use]
+    pub fn filter(&self, facts: &Facts) -> Facts {
+        match self {
+            Self::All => facts.clone(),
+            Self::Only(keys) => Facts(
+                facts
+                    .0
+                    .iter()
+                    .filter(|weighed| keys.contains(&weighed.fact.key()))
+                    .cloned()
+                    .collect(),
+            ),
+        }
+    }
+}
+
+/// How a speaker is; a speaker who is not steady may falter (slice 6, Disfluency).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum State {
+    #[default]
+    Steady,
+    Shaken,
+    Grieving,
+    Drunk,
+    Failing,
+}
+
+/// Who tells: what they know, their temper (`tempers.ron`; `None` for the narrator, the game's
+/// own voice), their tics (by id, from their temper's), their state, and what they told last.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Speaker {
+    pub know: Know,
+    pub temper: Option<String>,
+    /// At most `TICS` of the temper's tics: the signature phrases this person uses.
+    pub tics: Vec<String>,
+    pub state: State,
     /// The angles of this voice's last two tellings, latest last; each is half as likely.
     pub recent: Vec<String>,
     /// The ornament bar: what each of this voice's last `BAR` tellings carried (`None` for a
-    /// plain one), latest last. An ornament in it is not used again.
+    /// plain one), latest last. An ornament or tic in it is not used again.
     pub bar: Vec<Option<String>>,
 }
 
+/// How many tics a person has.
+pub const TICS: usize = 3;
+
 impl Speaker {
-    /// The game's own voice: knows every fact, steady.
+    /// The game's own voice: knows every fact, steady, no tics.
     #[must_use]
     pub fn narrator() -> Self {
         Self::default()
     }
 
-    /// The narrator with this ornament bar, as the lineage kept it.
+    /// The narrator with the history the lineage kept: its ornament bar and its last angles.
     #[must_use]
-    pub fn narrator_with(bar: Vec<Option<String>>) -> Self {
+    pub fn narrator_with(bar: Vec<Option<String>>, recent: Vec<String>) -> Self {
         Self {
             bar,
+            recent,
             ..Self::default()
         }
+    }
+
+    /// A person of this temper who knows this much, with these tics.
+    #[must_use]
+    pub fn person(temper: &str, know: Know, tics: Vec<String>) -> Self {
+        Self {
+            know,
+            temper: Some(temper.to_string()),
+            tics,
+            ..Self::default()
+        }
+    }
+
+    /// Whether this is a person speaking, not the narrator: their words come first.
+    #[must_use]
+    pub fn is_person(&self) -> bool {
+        self.temper.is_some()
     }
 
     /// Remembers a telling it gave: its angle and its ornament.
@@ -289,14 +356,23 @@ pub fn layout(words: &Words, angle: &Angle, facts: &Facts) -> Vec<Slot> {
 #[must_use]
 pub fn tell(words: &Words, about: &About, facts: &Facts, speaker: &Speaker, seed: u64) -> Telling {
     let mut rng = Pcg64::new(u128::from(seed), stream::TELLING);
+    // A speaker tells only what they know.
+    let facts = &speaker.know.filter(facts);
+    let temper = speaker
+        .temper
+        .as_deref()
+        .and_then(|name| words.temper(name));
     let candidates = candidates(words, facts);
     let weights: Vec<u32> = candidates
         .iter()
         .map(|(angle, fit)| {
+            let leaning = temper.map_or(*fit, |temper| {
+                fit.saturating_mul(temper.weight(&angle.name)) / 100
+            });
             if speaker.recent.contains(&angle.name) {
-                fit / 2
+                leaning / 2
             } else {
-                *fit
+                leaning
             }
         })
         .collect();
@@ -309,14 +385,15 @@ pub fn tell(words: &Words, about: &About, facts: &Facts, speaker: &Speaker, seed
     };
     let angle = candidates[chosen].0;
     let slots = layout(words, angle, facts);
-    let mut telling = realise(words, angle, about, facts, &slots, &mut rng);
+    let mut telling = realise(words, angle, about, facts, &slots, speaker, &mut rng);
     adorn(words, speaker, &mut telling, &mut rng);
     telling
 }
 
 /// With a 1 in `ORNAMENT_IN` chance, closes `telling` with one ornament the voice has not
-/// used in its last `BAR` tellings and whose role the last sentence plays. The rolls are
-/// drawn after the words, so a telling's words do not move with its ornament.
+/// used in its last `BAR` tellings and whose role the last sentence plays. The narrator's are
+/// `ornaments.ron`; a person's are their own tics, on the same budget. The rolls are drawn
+/// after the words, so a telling's words do not move with its ornament.
 fn adorn(words: &Words, speaker: &Speaker, telling: &mut Telling, rng: &mut Pcg64) {
     let roll = rng.random_range(0..ORNAMENT_IN);
     let Some(role) = telling
@@ -330,9 +407,18 @@ fn adorn(words: &Words, speaker: &Speaker, telling: &mut Telling, rng: &mut Pcg6
     if roll != 0 {
         return;
     }
-    let free: Vec<(&Ornament, u32)> = words
-        .ornaments
-        .iter()
+    let own: Vec<&Ornament> = match speaker.temper.as_deref() {
+        None => words.ornaments.iter().collect(),
+        Some(name) => words.temper(name).map_or_else(Vec::new, |temper| {
+            temper
+                .tics
+                .iter()
+                .filter(|tic| speaker.tics.contains(&tic.id))
+                .collect()
+        }),
+    };
+    let free: Vec<(&Ornament, u32)> = own
+        .into_iter()
         .filter(|o| o.closes.contains(&role))
         .filter(|o| !speaker.bar.iter().flatten().any(|used| *used == o.id))
         .map(|o| (o, 1))
@@ -366,7 +452,15 @@ fn adorn(words: &Words, speaker: &Speaker, telling: &mut Telling, rng: &mut Pcg6
 pub fn tell_as(words: &Words, angle: &Angle, about: &About, facts: &Facts, seed: u64) -> Telling {
     let mut rng = Pcg64::new(u128::from(seed), stream::TELLING);
     let slots = layout(words, angle, facts);
-    realise(words, angle, about, facts, &slots, &mut rng)
+    realise(
+        words,
+        angle,
+        about,
+        facts,
+        &slots,
+        &Speaker::narrator(),
+        &mut rng,
+    )
 }
 
 /// An index into `weights`, each as likely as its weight; `None` if all are nil.
@@ -507,6 +601,32 @@ fn fill(text: &str, about: &About, facts: &Facts, refs: &mut Refs) -> String {
                 Some(Fact::NoEffect { hits, .. }) => number(*hits),
                 _ => String::new(),
             },
+            "went" => match fact(Key::WentDown) {
+                Some(Fact::WentDown { dungeon }) => {
+                    about.dungeon.clone().unwrap_or_else(|| dungeon.clone())
+                }
+                _ => String::new(),
+            },
+            "origin" => match fact(Key::Origin) {
+                Some(Fact::Origin { name }) => {
+                    let name = name.to_lowercase();
+                    let article = if name.starts_with(['a', 'e', 'i', 'o', 'u']) {
+                        "an"
+                    } else {
+                        "a"
+                    };
+                    format!("{article} {name}")
+                }
+                _ => String::new(),
+            },
+            "carried" => match fact(Key::Carried) {
+                Some(Fact::Carried { item }) => item.clone(),
+                _ => String::new(),
+            },
+            "ago" => match fact(Key::Ago) {
+                Some(Fact::Ago { gap }) => gap.clone(),
+                _ => String::new(),
+            },
             _ => String::new(),
         };
         out.push_str(&word);
@@ -580,8 +700,13 @@ fn realise(
     about: &About,
     facts: &Facts,
     slots: &[Slot],
+    speaker: &Speaker,
     rng: &mut Pcg64,
 ) -> Telling {
+    // The narrator never speaks a person's words; a person speaks their own where they have
+    // them for a (fact, role), and falls back on the narrator's where they have none.
+    let person = speaker.is_person();
+    let temper = speaker.temper.as_deref();
     let mut lines: Vec<Line> = Vec::new();
     let mut refs = Refs::default();
     let mut stated: Vec<Key> = Vec::new();
@@ -602,14 +727,23 @@ fn realise(
             tries(slot.role)
         };
         for &role in roles {
-            let fragments: Vec<_> = words
+            let usable: Vec<&Fragment> = words
                 .of(slot.fact)
                 .iter()
                 .filter(|f| f.role == role && f.fits(facts, before))
                 // Nothing it states on the side may be a fact the angle leaves out.
                 .filter(|f| !f.needs.iter().any(|&k| angle.shuns(k).is_some()))
                 .filter(|f| !f.after.iter().any(|&k| angle.never(k)))
-                .map(|f| (f, if f.tone == angle.tone { 3 } else { 1 }))
+                .collect();
+            let own = usable.iter().any(|f| f.person == person);
+            let fragments: Vec<_> = usable
+                .into_iter()
+                .filter(|f| f.person == person || (person && !own))
+                .map(|f| {
+                    let tone = if f.tone == angle.tone { 3 } else { 1 };
+                    let leans = temper.is_some_and(|t| f.tempers.iter().any(|own| own == t));
+                    (f, if leans { tone * 3 } else { tone })
+                })
                 .collect();
             let fragments = shuffle(rng, fragments);
             let told = |fragment: &Fragment, joined: Option<String>| {
@@ -811,6 +945,20 @@ mod tests {
             Key::Nearly => Fact::Nearly,
             Key::Stayed => Fact::Stayed { turns: 3 },
             Key::Beyond => Fact::Beyond,
+            Key::WentDown => Fact::WentDown {
+                dungeon: "Caves".into(),
+            },
+            Key::NotBack => Fact::NotBack,
+            Key::Origin => Fact::Origin {
+                name: "Wanderer".into(),
+            },
+            Key::Carried => Fact::Carried {
+                item: "short bow".into(),
+            },
+            Key::Ago => Fact::Ago {
+                gap: "years".into(),
+            },
+            Key::Hearsay => Fact::Hearsay,
         }
     }
 

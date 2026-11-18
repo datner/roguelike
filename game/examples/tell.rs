@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use game::telling::samples::{self, Sample};
-use game::telling::{Speaker, Telling, Words, tell};
+use game::telling::{Know, Speaker, Telling, Words, tell};
 
 /// The owner's two examples, and the angle each is told under.
 const OWNER: [(&str, &str); 2] = [
@@ -47,22 +47,24 @@ fn ids(telling: &Telling) -> String {
         .join(" · ")
 }
 
-fn show(words: &Words, sample: &Sample, count: u64) {
-    println!("## {}\n", sample.name);
-    let facts: Vec<String> = sample
-        .facts
+fn show(words: &Words, sample: &Sample, count: u64, mut speaker: Speaker, title: &str) {
+    println!("## {title}\n");
+    let known = speaker.know.filter(&sample.facts);
+    let facts: Vec<String> = known
         .0
         .iter()
         .map(|weighed| format!("{:?} {}", weighed.fact.key(), weighed.weight))
         .collect();
-    println!("Facts: {}.\n", facts.join(", "));
-    let candidates: Vec<String> = game::telling::tell::candidates(words, &sample.facts)
+    println!("Facts the teller knows: {}.\n", facts.join(", "));
+    let candidates: Vec<String> = game::telling::tell::candidates(words, &known)
         .iter()
         .map(|(angle, fit)| format!("{} {fit}", angle.name))
         .collect();
     println!("Angles that fit: {}.\n", candidates.join(", "));
+    if !speaker.tics.is_empty() {
+        println!("Tics: {}.\n", speaker.tics.join(", "));
+    }
 
-    let mut speaker = Speaker::narrator();
     let mut by_angle: BTreeMap<String, (u64, Vec<Telling>)> = BTreeMap::new();
     let mut ornaments = 0;
     for seed in 0..count {
@@ -139,6 +141,24 @@ fn main() {
     );
     owner(&words);
     for sample in samples::all() {
-        show(&words, &sample, count);
+        show(&words, &sample, count, Speaker::narrator(), sample.name);
+    }
+    // A ruin's epitaph, told by a person of each temper, who knows only what camp knew.
+    let ruin = samples::ruin();
+    println!(
+        "# Epitaphs\n\nThe ruin of a life that ended below, years ago, told by someone at camp \
+         of each temper, with every tic the temper has (a person has up to three).\n"
+    );
+    for temper in &words.tempers {
+        let tics = temper.tics.iter().map(|tic| tic.id.clone()).collect();
+        let know = Know::Only(game::telling::facts::CAMP_KNOWS.to_vec());
+        let speaker = Speaker::person(&temper.name, know, tics);
+        show(
+            &words,
+            &ruin,
+            count,
+            speaker,
+            &format!("{}, {}", ruin.name, temper.name),
+        );
     }
 }

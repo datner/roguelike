@@ -48,7 +48,7 @@ macro_rules! with_components {
                 Fleeing,
                 Route, Strode, Loosed, Drawn, BaseHealth, Wounds, Discovered, Origin, Studied, Sighted,
                 Attuned, Performed, Made, Stashed, Memoir, Reveals, Revealed, Quality,
-                Pronoun, Ledger, Deepest, Bar,
+                Pronoun, Ledger, Deepest, Bar, Epitaph,
             ],
             markers: [
                 BlocksMovement, Player, Hostile, Item, Binding, Scroll, SpellAi, TechniqueAi,
@@ -151,7 +151,7 @@ impl Pronoun {
     }
 }
 
-pub use crate::telling::{Bar, Deepest, Ledger};
+pub use crate::telling::{Bar, Deepest, Epitaph, Ledger};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Health {

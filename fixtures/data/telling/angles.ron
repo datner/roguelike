@@ -177,13 +177,59 @@
     ),
     (
         name: "plain",
-        // Someone died, and that is all there is.
+        // Someone died, and that is all there is. The narrator's: a ruin's teller, whose facts
+        // always say how long ago (`Ago`), takes one of the three below instead.
         tone: Flat,
-        reading: [Always(40)],
+        reading: [Always(40), Not(Ago)],
         wants: [
             (facts: [Blow], place: First),
             (facts: [Depth], place: Late, role: Aside),
         ],
         alone: true, // everything else
+    ),
+
+    // A person's angles on a life whose ruin stands at camp (slice 5); they need no fact
+    // from below.
+    (
+        name: "went-down",
+        // They left, and that is all anyone here knows.
+        tone: Flat,
+        reading: [Has(WentDown), Has(NotBack)],
+        wants: [
+            (facts: [WentDown], place: First),
+            (facts: [NotBack], place: Last, role: Close),
+        ],
+        alone: true, // that is all that is known
+    ),
+    (
+        name: "what-they-had",
+        // The thing they were good at, or carried, is what is remembered of them.
+        tone: Gentle,
+        reading: [Any([Skill, Carried])],
+        wants: [
+            (facts: [Skill, Carried], place: First),
+            (facts: [Origin], place: Early, role: Aside),
+            (facts: [NotBack], place: Last, role: Close),
+        ],
+        shuns: [
+            (fact: Ago), // how long ago is the teller's story, not theirs
+            (fact: Hearsay),
+        ],
+    ),
+    (
+        name: "who-says",
+        // The teller's distance: it was a while ago, and they have it from others.
+        tone: Wry,
+        reading: [Has(Ago)],
+        wants: [
+            (facts: [Ago], place: First),
+            (facts: [WentDown], place: Early),
+            (facts: [Hearsay], place: Last, role: Close),
+        ],
+        shuns: [
+            (fact: Skill), // the teller did not know them that well
+            (fact: Carried),
+            (fact: Origin),
+        ],
     ),
 ]

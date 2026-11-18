@@ -195,10 +195,17 @@ pub fn inspect(state: &GameState, at: (i32, i32)) -> Option<Inspection> {
             .find(|(_, pos, _)| here(pos))
             .map(|(entity, ..)| entity)
     })?;
-    let mut lines = world
-        .get::<&Note>(thing)
-        .map(|note| vec![note.0.clone()])
-        .unwrap_or_default();
+    // A ruin's epitaph comes first, under its name (docs/plans/telling.md, slice 5).
+    let mut lines: Vec<String> = world
+        .get::<&crate::telling::Epitaph>(thing)
+        .ok()
+        .map(|epitaph| epitaph.tell(state.blueprints.telling()).text())
+        .filter(|text| !text.is_empty())
+        .into_iter()
+        .collect();
+    if let Ok(note) = world.get::<&Note>(thing) {
+        lines.push(note.0.clone());
+    }
     // A material says what it is (docs/plans/crafting.md).
     if let Ok(material) = world.get::<&crate::entity::Material>(thing) {
         lines.push(material.0.join(", "));

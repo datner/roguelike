@@ -259,6 +259,13 @@ pub struct Fragment {
     /// fragments (by id).
     #[serde(default)]
     pub on: Vec<String>,
+    /// In a person's words, not the narrator's: only a person says it, and a person says
+    /// it before the narrator's words for the same (fact, role).
+    #[serde(default)]
+    pub person: bool,
+    /// The tempers (`tempers.ron`) that lean to it; any person may still say it.
+    #[serde(default)]
+    pub tempers: Vec<String>,
 }
 
 impl Fragment {
@@ -296,6 +303,31 @@ pub struct Connective {
     pub words: Vec<String>,
 }
 
+/// How a kind of person tells (`tempers.ron`): how much more or less they lean to each angle,
+/// and the tics a person of the temper may have.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct Temper {
+    pub name: String,
+    /// Angle weights in percent of its fit; an angle not listed is 100.
+    #[serde(default)]
+    pub angles: Vec<(String, u32)>,
+    /// Signature phrases, worded and budgeted as ornaments are; a person has up to
+    /// `tell::TICS` of them.
+    #[serde(default)]
+    pub tics: Vec<Ornament>,
+}
+
+impl Temper {
+    /// Its weight for an angle, in percent.
+    #[must_use]
+    pub fn weight(&self, angle: &str) -> u32 {
+        self.angles
+            .iter()
+            .find(|(name, _)| name == angle)
+            .map_or(100, |&(_, weight)| weight)
+    }
+}
+
 /// All of telling's content.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Words {
@@ -307,11 +339,17 @@ pub struct Words {
     pub causes: Vec<(Key, Key)>,
     /// The signature phrases a voice may close a telling with (`ornaments.ron`).
     pub ornaments: Vec<Ornament>,
+    /// The kinds of person who tell (`tempers.ron`); none, and no person tells anything.
+    pub tempers: Vec<Temper>,
 }
 
 /// The slots a fragment's text may hold, and the fact each one reads (`None`: the
 /// character, who is always there).
-const SLOTS: [(&str, Option<Key>); 18] = [
+const SLOTS: [(&str, Option<Key>); 22] = [
+    ("went", Some(Key::WentDown)),
+    ("origin", Some(Key::Origin)),
+    ("carried", Some(Key::Carried)),
+    ("ago", Some(Key::Ago)),
     ("who", None),
     ("whom", None),
     ("whose", None),
@@ -361,6 +399,12 @@ impl Words {
         let connectives = read(&dir.join("connectives.ron"))?;
         let causes = read(&dir.join("causes.ron"))?;
         let ornaments = read(&dir.join("ornaments.ron"))?;
+        let tempers_path = dir.join("tempers.ron");
+        let tempers = if tempers_path.exists() {
+            read(&tempers_path)?
+        } else {
+            Vec::new()
+        };
         let mut fragments = Vec::new();
         for key in Key::ALL {
             let path = dir.join("fragments").join(format!("{key:?}.ron"));
@@ -374,9 +418,15 @@ impl Words {
             connectives,
             causes,
             ornaments,
+            tempers,
         };
         words.check().map_err(BlueprintError::BadTelling)?;
         Ok(words)
+    }
+
+    #[must_use]
+    pub fn temper(&self, name: &str) -> Option<&Temper> {
+        self.tempers.iter().find(|temper| temper.name == name)
     }
 
     /// The fragments of a fact.
@@ -467,7 +517,37 @@ impl Words {
                 }
             }
         }
-        for ornament in &self.ornaments {
+        let mut tempers = BTreeSet::new();
+        for temper in &self.tempers {
+            if !tempers.insert(temper.name.as_str()) {
+                return Err(format!("temper {:?} twice", temper.name));
+            }
+            if let Some((angle, _)) = temper.angles.iter().find(|(a, _)| self.angle(a).is_none()) {
+                return Err(format!(
+                    "temper {:?} weighs no angle {angle:?}",
+                    temper.name
+                ));
+            }
+        }
+        for (_, fragments) in &self.fragments {
+            for fragment in fragments {
+                if let Some(temper) = fragment
+                    .tempers
+                    .iter()
+                    .find(|t| !tempers.contains(t.as_str()))
+                {
+                    return Err(format!("fragment {:?}: no temper {temper:?}", fragment.id));
+                }
+                if !fragment.tempers.is_empty() && !fragment.person {
+                    return Err(format!(
+                        "fragment {:?}: a temper leans to a person's words",
+                        fragment.id
+                    ));
+                }
+            }
+        }
+        let tics = self.tempers.iter().flat_map(|temper| &temper.tics);
+        for ornament in self.ornaments.iter().chain(tics) {
             let id = &ornament.id;
             if !ids.insert(id.as_str()) {
                 return Err(format!("ornament {id:?} twice"));
@@ -571,6 +651,8 @@ mod tests {
             needs: Vec::new(),
             after: Vec::new(),
             on: Vec::new(),
+            person: false,
+            tempers: Vec::new(),
         }
     }
 
@@ -610,6 +692,7 @@ mod tests {
             ],
             causes: Vec::new(),
             ornaments: Vec::new(),
+            tempers: Vec::new(),
         }
     }
 

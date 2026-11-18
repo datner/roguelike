@@ -1,0 +1,12 @@
+// The words for `Origin`, in a person's words (docs/plans/telling.md, slice 5): what they came
+// as. `{origin}` brings its article ("a hedge mage").
+// [Claude]: not yet passed by the owner.
+[
+    (id: "origin-came-as", role: Aside, form: Clause, tone: Flat, person: true, text: "{they} came here as {origin}"),
+    (id: "origin-had-come", role: Aside, form: Clause, tone: Gentle, person: true, tempers: ["fond"], text: "{they} had come to us as {origin}"),
+    (id: "origin-so-many", role: Aside, form: Clause, tone: Wry, person: true, tempers: ["bitter"], text: "{they} came as {origin}, like so many"),
+    (id: "origin-was", role: Aside, form: Clause, tone: Hard, person: true, tempers: ["blunt"], text: "{they} {was} {origin}"),
+    (id: "origin-headline", role: Headline, form: Sentence, tone: Flat, person: true, text: "{who} came here as {origin}"),
+    (id: "origin-headline-was", role: Headline, form: Sentence, tone: Hard, person: true, text: "{who} {was} {origin}"),
+    (id: "origin-headline-us", role: Headline, form: Sentence, tone: Gentle, person: true, text: "{who} came to us as {origin}"),
+]

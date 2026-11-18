@@ -4,13 +4,15 @@
 //! fragments and connectives that tell them (`words`); and the planner and realiser that
 //! turn facts into a `Telling` (`tell`).
 
+pub mod epitaph;
 pub mod facts;
 pub mod ledger;
 pub mod samples;
 pub mod tell;
 pub mod words;
 
+pub use epitaph::Epitaph;
 pub use facts::{Fact, Facts, Key, SkillKind, Weighed};
 pub use ledger::{Bar, Deepest, Ledger};
-pub use tell::{About, Line, Speaker, Telling, Told, tell};
+pub use tell::{About, Know, Line, Speaker, State, Telling, Told, tell};
 pub use words::Words;

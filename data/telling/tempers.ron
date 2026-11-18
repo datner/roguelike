@@ -1,0 +1,57 @@
+// The kinds of person who tell (docs/plans/telling.md, A speaker). `angles`: how much a
+// temper leans to an angle, in percent of its fit (100 when not listed). `tics`: the
+// signature phrases a person of the temper may have, worded and budgeted as the narrator's
+// ornaments are (one a telling at most, a 1 in 5 chance, none twice inside the bar of 12);
+// a person has up to three of them. A fragment leans to a temper by naming it in `tempers`.
+// [Claude]: not yet passed by the owner.
+[
+    (
+        name: "blunt",
+        angles: [("went-down", 300), ("what-they-had", 60), ("who-says", 60)],
+        tics: [
+            (id: "tic-blunt-all", form: Sentence, text: "That's all.", closes: [Headline, Close]),
+            (id: "tic-blunt-nothing-more", form: Sentence, text: "Nothing more to it.", closes: [Close]),
+            (id: "tic-blunt-anyway", form: Phrase, text: ", anyway", closes: [Headline, Close]),
+            (id: "tic-blunt-there", form: Sentence, text: "There.", closes: [Headline, Close]),
+        ],
+    ),
+    (
+        name: "fond",
+        angles: [("what-they-had", 300), ("went-down", 60)],
+        tics: [
+            (id: "tic-fond-liked", form: Sentence, text: "I liked that one.", closes: [Headline, Close]),
+            (id: "tic-fond-poor-thing", form: Phrase, text: ", poor thing", closes: [Close]),
+            (id: "tic-fond-shame", form: Sentence, text: "It was a shame.", closes: [Close]),
+            (id: "tic-fond-miss", form: Sentence, text: "We miss that one.", closes: [Close]),
+        ],
+    ),
+    (
+        name: "bitter",
+        angles: [("went-down", 200), ("who-says", 150), ("what-they-had", 40)],
+        tics: [
+            (id: "tic-bitter-most-dont", form: Sentence, text: "Most of them don't.", closes: [Close]),
+            (id: "tic-bitter-nobody-learns", form: Sentence, text: "Nobody learns.", closes: [Headline, Close]),
+            (id: "tic-bitter-same", form: Phrase, text: ", same as ever", closes: [Headline, Close]),
+            (id: "tic-bitter-why", form: Sentence, text: "I don't know why they bother.", closes: [Close]),
+        ],
+    ),
+    (
+        name: "pious",
+        angles: [("who-says", 300), ("what-they-had", 80)],
+        tics: [
+            (id: "tic-pious-keeps", form: Sentence, text: "The place keeps what it takes.", closes: [Close]),
+            (id: "tic-pious-quiet", form: Sentence, text: "May it be quiet down there.", closes: [Close]),
+            (id: "tic-pious-light", form: Sentence, text: "We keep a light for them.", closes: [Headline, Close]),
+        ],
+    ),
+    (
+        name: "practical",
+        angles: [("what-they-had", 200), ("who-says", 150), ("went-down", 60)],
+        tics: [
+            (id: "tic-practical-long-short", form: Phrase, text: ", and that's the long and short of it", closes: [Close]),
+            (id: "tic-practical-ask-me", form: Phrase, text: ", if you ask me", closes: [Headline]),
+            (id: "tic-practical-somebody", form: Sentence, text: "Somebody had to go.", closes: [Close]),
+            (id: "tic-practical-fire", form: Sentence, text: "The fire's still lit, though.", closes: [Headline, Close]),
+        ],
+    ),
+]

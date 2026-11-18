@@ -105,6 +105,27 @@ pub enum Fact {
     },
     /// The lineage's deepest floor, reached hurt or spent.
     Beyond,
+    // What camp knows of a life (a ruin's epitaph): the facts below are no death's.
+    /// They went down into this dungeon (by key, named as `Depth` is).
+    WentDown {
+        dungeon: String,
+    },
+    /// They did not come back up.
+    NotBack,
+    /// The origin they came as, by its name ("Hedge mage").
+    Origin {
+        name: String,
+    },
+    /// A thing they carried, by its name ("short bow").
+    Carried {
+        item: String,
+    },
+    /// How long ago the life ended, by the gap's name ("years"): the teller's distance.
+    Ago {
+        gap: String,
+    },
+    /// The teller only heard it: they were not there when it happened.
+    Hearsay,
 }
 
 /// Which fact a fact is, without its numbers: what angles and fragments name in data.
@@ -132,12 +153,20 @@ pub enum Key {
     Nearly,
     Stayed,
     Beyond,
+    WentDown,
+    NotBack,
+    Origin,
+    Carried,
+    Ago,
+    Hearsay,
 }
 
 impl Key {
     /// Every key, in the order things happen: the state going in, the fight, the blow, what
     /// it amounted to. The planner lays out facts no angle placed in this order.
-    pub const ALL: [Self; 22] = [
+    pub const ALL: [Self; 28] = [
+        Self::Origin,
+        Self::Carried,
         Self::Asleep,
         Self::JustWoken,
         Self::Hurt,
@@ -160,6 +189,10 @@ impl Key {
         Self::OwnDoing,
         Self::Depth,
         Self::Beyond,
+        Self::WentDown,
+        Self::NotBack,
+        Self::Hearsay,
+        Self::Ago,
     ];
 
     /// Where it falls in the order things happen.
@@ -195,6 +228,12 @@ impl Fact {
             Self::Nearly => Key::Nearly,
             Self::Stayed { .. } => Key::Stayed,
             Self::Beyond => Key::Beyond,
+            Self::WentDown { .. } => Key::WentDown,
+            Self::NotBack => Key::NotBack,
+            Self::Origin { .. } => Key::Origin,
+            Self::Carried { .. } => Key::Carried,
+            Self::Ago { .. } => Key::Ago,
+            Self::Hearsay => Key::Hearsay,
         }
     }
 }
@@ -254,10 +293,22 @@ fn share(part: i32, whole: i32) -> u32 {
     u32::try_from((part.max(0) * 100 / whole).min(100)).unwrap_or(0)
 }
 
+/// What a skill does in a fight; `None` for one that is no fighting skill.
+fn kind_of(book: &crate::skill::SkillBook, id: crate::skill::SkillId) -> Option<SkillKind> {
+    let core = book.core();
+    match book.get(id)?.domain {
+        Domain::Magic => Some(SkillKind::Spell),
+        _ if core.is_some_and(|core| id == core.archery || id == core.thrown) => {
+            Some(SkillKind::Ranged)
+        }
+        Domain::Martial => Some(SkillKind::Melee),
+        _ => None,
+    }
+}
+
 /// The best fighting skill (martial or magic), its level and kind.
 fn best_skill(state: &GameState) -> Option<(String, u32, SkillKind)> {
     let book = state.blueprints.skills();
-    let core = book.core();
     let skills = state
         .world
         .get::<&crate::entity::Skills>(state.player)
@@ -268,18 +319,95 @@ fn best_skill(state: &GameState) -> Option<(String, u32, SkillKind)> {
         .into_iter()
         .filter_map(|(id, xp)| {
             let def = book.get(id)?;
-            let kind = match def.domain {
-                Domain::Magic => SkillKind::Spell,
-                _ if core.is_some_and(|core| id == core.archery || id == core.thrown) => {
-                    SkillKind::Ranged
-                }
-                Domain::Martial => SkillKind::Melee,
-                _ => return None,
-            };
+            let kind = kind_of(book, id)?;
             let level = crate::skill::level(xp);
             (level > 0).then(|| (def.name.clone(), level, kind))
         })
         .max_by(|a, b| a.1.cmp(&b.1).then_with(|| b.0.cmp(&a.0)))
+}
+
+/// What camp can know of a life that ended below (docs/plans/telling.md, slice 5): that they
+/// went down and did not come back, what they came as, were good at and carried, how long ago,
+/// and that the teller has it from others.
+pub const CAMP_KNOWS: [Key; 7] = [
+    Key::WentDown,
+    Key::NotBack,
+    Key::Origin,
+    Key::Skill,
+    Key::Carried,
+    Key::Ago,
+    Key::Hearsay,
+];
+
+/// The facts of a ruin's life as camp tells them: the death's own facts (if it kept any), and
+/// what camp saw of the life. `gap` is the index of how long ago it ended (`Legacy::gaps`,
+/// shortest first), `ago` that gap's name. Who may know which of them is the speaker's `know`.
+pub(crate) fn of_life(
+    blueprints: &crate::blueprint::Blueprints,
+    record: &crate::legacy::Record,
+    gap: usize,
+    ago: &str,
+) -> Facts {
+    let mut facts = record.facts.clone().unwrap_or_default();
+    let below = match &record.place {
+        crate::dive::Place::Floor { dungeon, .. } => Some(dungeon.clone()),
+        crate::dive::Place::Camp => None,
+    };
+    if let Some(dungeon) = below {
+        facts.add(Fact::WentDown { dungeon }, 60);
+        facts.add(Fact::NotBack, 70);
+        facts.add(Fact::Hearsay, 30);
+    }
+    if let Some(origin) = &record.origin {
+        let name = blueprints
+            .origins()
+            .iter()
+            .find(|found| &found.key == origin)
+            .map_or_else(|| origin.clone(), |found| found.name.clone());
+        facts.add(Fact::Origin { name }, 40);
+    }
+    if facts.of(Key::Skill).is_none() {
+        let book = blueprints.skills();
+        let best = record.skills.iter().find_map(|(name, level)| {
+            let kind = kind_of(book, book.id(name)?)?;
+            Some((name.clone(), *level, kind))
+        });
+        if let Some((name, level, kind)) = best {
+            facts.add(Fact::Skill { name, level, kind }, 20 + 2 * level);
+        }
+    }
+    // The first thing they wore or carried that has a name of its own, a weapon first.
+    let named = |name: &String| {
+        let found = blueprints.get(name)?;
+        let noun = found.components.iter().find_map(|part| match part {
+            crate::blueprint::ComponentDef::Name(noun) => Some(noun.0.clone()),
+            _ => None,
+        })?;
+        let weapon = found.components.iter().any(|part| {
+            matches!(
+                part,
+                crate::blueprint::ComponentDef::Weapon(_)
+                    | crate::blueprint::ComponentDef::Launcher(_)
+            )
+        });
+        Some((noun, weapon))
+    };
+    let gear: Vec<(String, bool)> = record.gear.iter().filter_map(named).collect();
+    let carried = gear
+        .iter()
+        .find(|(_, weapon)| *weapon)
+        .or_else(|| gear.first());
+    if let Some((item, _)) = carried {
+        facts.add(Fact::Carried { item: item.clone() }, 50);
+    }
+    let far = u32::try_from(gap).unwrap_or(u32::MAX);
+    facts.add(
+        Fact::Ago {
+            gap: ago.to_string(),
+        },
+        far.saturating_mul(20).saturating_add(40),
+    );
+    facts
 }
 
 /// The facts of the player's death, from the death just recorded, the ledger and the

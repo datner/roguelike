@@ -19,7 +19,7 @@ The tired archer's facts, told by the narrator with no history.
 
 ## tired archer
 
-Facts: Blow 41, Numbers 50, Spent 65, OutOfReach 60, Depth 35, Skill 30, Favoured 60, Worn 50, NoBigBlow 50.
+Facts the teller knows: Blow 41, Numbers 50, Spent 65, OutOfReach 60, Depth 35, Skill 30, Favoured 60, Worn 50, NoBigBlow 50.
 
 Angles that fit: ironic 60, slow-decline 50, plain 40.
 
@@ -72,7 +72,7 @@ Ornaments: 36 of 200 tellings.
 
 ## bare
 
-Facts: Blow 40.
+Facts the teller knows: Blow 40.
 
 Angles that fit: plain 40.
 
@@ -95,7 +95,7 @@ Ornaments: 48 of 200 tellings.
 
 ## rich
 
-Facts: Blow 60, Numbers 70, Spent 80, JustWoken 70, BadLuck 55, Depth 110, Skill 32, Hurt 65, Worn 80, NoBigBlow 50, Nearly 70, Stayed 80, Beyond 80.
+Facts the teller knows: Blow 60, Numbers 70, Spent 80, JustWoken 70, BadLuck 55, Depth 110, Skill 32, Hurt 65, Worn 80, NoBigBlow 50, Nearly 70, Stayed 80, Beyond 80.
 
 Angles that fit: slow-decline 50, overreach 80, swarmed 70, robbed 55, stayed 80, unready 70, plain 40.
 
@@ -208,7 +208,7 @@ Ornaments: 33 of 200 tellings.
 
 ## sleeper
 
-Facts: Blow 70, Numbers 50, Asleep 90, Depth 30, Skill 24, Quick 60.
+Facts the teller knows: Blow 70, Numbers 50, Asleep 90, Depth 30, Skill 24, Quick 60.
 
 Angles that fit: unready 90, plain 40.
 
@@ -246,7 +246,7 @@ Ornaments: 18 of 200 tellings.
 
 ## faller
 
-Facts: Blow 90, Fled 60, OwnDoing 80, Depth 110, Skill 26.
+Facts the teller knows: Blow 90, Fled 60, OwnDoing 80, Depth 110, Skill 26.
 
 Angles that fit: caught 60, own-doing 80, plain 40.
 
@@ -296,4 +296,283 @@ Ornaments: 36 of 200 tellings.
   `blow-chasm-deep + depth-on-bare`
 - Bek went into the chasm and did not come out. Nobody before him had gone so deep.  
   `blow-went-in · depth-deeper`
+
+# Epitaphs
+
+The ruin of a life that ended below, years ago, told by someone at camp of each temper, with every tic the temper has (a person has up to three).
+
+## ruin, blunt
+
+Facts the teller knows: Skill 30, WentDown 60, NotBack 70, Hearsay 30, Origin 40, Carried 50, Ago 60.
+
+Angles that fit: went-down 60, what-they-had 50, who-says 60.
+
+Tics: tic-blunt-all, tic-blunt-nothing-more, tic-blunt-anyway, tic-blunt-there.
+
+Ornaments: 28 of 200 tellings.
+
+### went-down (131 of 200)
+
+- Ana went down. The place kept her.  
+  `went-down-bare · not-back-place-kept`
+- Ana went down. Nobody saw her again.  
+  `went-down-bare · not-back-nobody-saw`
+- Ana went down into the Caves one morning. She did not come back.  
+  `went-down-one-morning · not-back-did-not`
+- Ana went down. She did not come back.  
+  `went-down-bare · not-back-did-not`
+- Ana took the rope down into the Caves. She never came back up.  
+  `went-down-took-the-rope · not-back-never-came-up`
+- Ana took the rope down into the Caves. The place kept her.  
+  `went-down-took-the-rope · not-back-place-kept`
+
+### what-they-had (33 of 200)
+
+- Ana knew archery better than most of us, and she came here as a wanderer. She had gone down into the Caves. We waited, and she did not come back.  
+  `skill-person-better-than-most + origin-came-as · went-down-aside-had-gone · not-back-waited`
+- Ana could handle herself, and she came here as a wanderer. She had gone down into the Caves. The place kept her.  
+  `skill-person-handle + origin-came-as · went-down-aside-had-gone · not-back-place-kept`
+- Ana knew archery better than most of us, and she was a wanderer. She had gone down into the Caves. We waited, and she did not come back.  
+  `skill-person-better-than-most + origin-was · went-down-aside-had-gone · not-back-waited`
+- Ana could handle herself, and she came as a wanderer, like so many. She had gone down into the Caves. She did not come back.  
+  `skill-person-handle + origin-so-many · went-down-aside-had-gone · not-back-did-not`
+- Ana knew archery better than most of us; she was a wanderer. She had gone down into the Caves. The place kept her.  
+  `skill-person-better-than-most + origin-was · went-down-aside-had-gone · not-back-place-kept`
+- Ana knew archery better than most of us; she was a wanderer. She had gone down into the Caves. She did not come back.  
+  `skill-person-better-than-most + origin-was · went-down-aside-had-gone · not-back-did-not`
+
+### who-says (36 of 200)
+
+- It has been years now. I said the words over Ana before she went down, and nobody saw her again. I never saw it myself.  
+  `ago-it-has-been · went-down-said-the-words + not-back-aside-nobody · hearsay-never-saw`
+- That was years ago. Ana took the rope down into the Caves, and she never came back. I never saw it myself.  
+  `ago-that-was · went-down-took-the-rope + not-back-aside · hearsay-never-saw`
+- Years ago, this was. Ana went down into the Caves, like the rest of them; nobody saw her again. So they say.  
+  `ago-this-was · went-down-like-the-rest + not-back-aside-nobody · hearsay-so-they-say`
+- Years ago, this was. Ana went down into the Caves one morning, and nobody saw her again. Or so the story goes.  
+  `ago-this-was · went-down-one-morning + not-back-aside-nobody · hearsay-story-goes`
+- It has been years now. Ana went down into the Caves one morning, and she did not come back up. I never saw it myself.  
+  `ago-it-has-been · went-down-one-morning + not-back-aside-up · hearsay-never-saw`
+- Years back. Ana went down into the Caves one morning, and she did not come back up. The rest is not ours to know, anyway.  
+  `ago-back · went-down-one-morning + not-back-aside-up · hearsay-not-ours · (tic-blunt-anyway)`
+
+## ruin, fond
+
+Facts the teller knows: Skill 30, WentDown 60, NotBack 70, Hearsay 30, Origin 40, Carried 50, Ago 60.
+
+Angles that fit: went-down 60, what-they-had 50, who-says 60.
+
+Tics: tic-fond-liked, tic-fond-poor-thing, tic-fond-shame, tic-fond-miss.
+
+Ornaments: 16 of 200 tellings.
+
+### went-down (40 of 200)
+
+- Ana took the rope down into the Caves. Nobody saw her again.  
+  `went-down-took-the-rope · not-back-nobody-saw`
+- Ana went down into the Caves one morning. She was not back by dark, or after.  
+  `went-down-one-morning · not-back-not-by-dark`
+- Ana went down into the Caves one morning. She did not come back.  
+  `went-down-one-morning · not-back-did-not`
+- Ana took the rope down into the Caves. We waited, and she did not come back. We miss that one.  
+  `went-down-took-the-rope · not-back-waited · (tic-fond-miss)`
+- Ana went down into the Caves. She was not back by dark, or after. It was a shame.  
+  `went-down-into · not-back-not-by-dark · (tic-fond-shame)`
+- Ana went down into the Caves. She was not back by dark, or after.  
+  `went-down-into · not-back-not-by-dark`
+
+### what-they-had (104 of 200)
+
+- Ana had a gift for archery; she had come to us as a wanderer. She had gone down into the Caves. She was not back by dark, or after.  
+  `skill-person-gift + origin-had-come · went-down-aside-had-gone · not-back-not-by-dark`
+- Ana knew archery better than most of us, and she came here as a wanderer. She went down into the Caves. She was not back by dark, or after, poor thing.  
+  `skill-person-better-than-most + origin-came-as · went-down-aside · not-back-not-by-dark · (tic-fond-poor-thing)`
+- Ana knew archery better than most of us, and she came here as a wanderer. She had gone down into the Caves. The place kept her.  
+  `skill-person-better-than-most + origin-came-as · went-down-aside-had-gone · not-back-place-kept`
+- Ana had a gift for archery; she had come to us as a wanderer. She went down like the others. The place kept her.  
+  `skill-person-gift + origin-had-come · went-down-aside-others · not-back-place-kept`
+- Ana knew archery better than most of us, and she came here as a wanderer. She went down into the Caves. We waited, and she did not come back.  
+  `skill-person-better-than-most + origin-came-as · went-down-aside · not-back-waited`
+- Ana knew archery better than most of us, and she came here as a wanderer. She had gone down into the Caves. She never came back, and most don't.  
+  `skill-person-better-than-most + origin-came-as · went-down-aside-had-gone · not-back-most-dont`
+
+### who-says (56 of 200)
+
+- It has been years now. Ana went down into the Caves, and she never came back. That is how it was told to me, anyway.  
+  `ago-it-has-been · went-down-into + not-back-aside · hearsay-told-to-me`
+- It has been years now. I said the words over Ana before she went down, and nobody saw her again. That is how it was told to me, anyway.  
+  `ago-it-has-been · went-down-said-the-words + not-back-aside-nobody · hearsay-told-to-me`
+- That was years ago. Ana went down into the Caves, like the rest of them. I had it from the others.  
+  `ago-that-was · went-down-like-the-rest · hearsay-from-the-others`
+- It has been years now. Ana went down into the Caves one morning; nobody saw her again. So they say.  
+  `ago-it-has-been · went-down-one-morning + not-back-aside-nobody · hearsay-so-they-say`
+- It has been years now. Ana went down into the Caves one morning, and nobody saw her again. Or so the story goes.  
+  `ago-it-has-been · went-down-one-morning + not-back-aside-nobody · hearsay-story-goes`
+- It has been years now. Ana went down into the Caves, like the rest of them; nobody saw her again. I never saw it myself.  
+  `ago-it-has-been · went-down-like-the-rest + not-back-aside-nobody · hearsay-never-saw`
+
+## ruin, bitter
+
+Facts the teller knows: Skill 30, WentDown 60, NotBack 70, Hearsay 30, Origin 40, Carried 50, Ago 60.
+
+Angles that fit: went-down 60, what-they-had 50, who-says 60.
+
+Tics: tic-bitter-most-dont, tic-bitter-nobody-learns, tic-bitter-same, tic-bitter-why.
+
+Ornaments: 23 of 200 tellings.
+
+### went-down (97 of 200)
+
+- Ana went down. The place kept her.  
+  `went-down-bare · not-back-place-kept`
+- Ana took the rope down into the Caves. Nobody saw her again.  
+  `went-down-took-the-rope · not-back-nobody-saw`
+- Ana went down into the Caves one morning. She did not come back.  
+  `went-down-one-morning · not-back-did-not`
+- Ana went down. She did not come back.  
+  `went-down-bare · not-back-did-not`
+- Ana went down into the Caves, like the rest of them. She never came back up.  
+  `went-down-like-the-rest · not-back-never-came-up`
+- Ana went down into the Caves one morning. She was not back by dark, or after.  
+  `went-down-one-morning · not-back-not-by-dark`
+
+### what-they-had (27 of 200)
+
+- Ana was good at archery, for what good it did; she was a wanderer. She went down like the others. She did not come back.  
+  `skill-person-much-good + origin-was · went-down-aside-others · not-back-did-not`
+- Ana had a gift for archery, and she had come to us as a wanderer. She went down like the others. We waited, and she did not come back.  
+  `skill-person-gift + origin-had-come · went-down-aside-others · not-back-waited`
+- Ana knew archery better than most of us, and she was a wanderer. She had gone down into the Caves. We waited, and she did not come back.  
+  `skill-person-better-than-most + origin-was · went-down-aside-had-gone · not-back-waited`
+- Ana was handy with archery, and she had come to us as a wanderer. She had gone down into the Caves. We waited, and she did not come back.  
+  `skill-person-handy + origin-had-come · went-down-aside-had-gone · not-back-waited`
+- Ana knew archery better than most of us, and she came here as a wanderer. She had gone down into the Caves. She never came back up.  
+  `skill-person-better-than-most + origin-came-as · went-down-aside-had-gone · not-back-never-came-up`
+- Ana knew archery better than most of us, and she came here as a wanderer. She went down like the others. She never came back, and most don't.  
+  `skill-person-better-than-most + origin-came-as · went-down-aside-others · not-back-most-dont`
+
+### who-says (76 of 200)
+
+- Years ago, this was. Ana went down into the Caves, and she never came back. Or so the story goes.  
+  `ago-this-was · went-down-into + not-back-aside · hearsay-story-goes`
+- It has been years now. I said the words over Ana before she went down, and nobody saw her again. Or so the story goes.  
+  `ago-it-has-been · went-down-said-the-words + not-back-aside-nobody · hearsay-story-goes`
+- That was years ago. Ana went down into the Caves, like the rest of them. Or so the story goes.  
+  `ago-that-was · went-down-like-the-rest · hearsay-story-goes`
+- Years ago, this was. Ana went down into the Caves one morning, and she never came back. Or so the story goes.  
+  `ago-this-was · went-down-one-morning + not-back-aside · hearsay-story-goes`
+- Years ago, this was. Ana went down into the Caves, like the rest of them; nobody saw her again. That is what I was told.  
+  `ago-this-was · went-down-like-the-rest + not-back-aside-nobody · hearsay-told`
+- Years ago, this was. Ana went down into the Caves, like the rest of them; she never came back. Or so the story goes.  
+  `ago-this-was · went-down-like-the-rest + not-back-aside · hearsay-story-goes`
+
+## ruin, pious
+
+Facts the teller knows: Skill 30, WentDown 60, NotBack 70, Hearsay 30, Origin 40, Carried 50, Ago 60.
+
+Angles that fit: went-down 60, what-they-had 50, who-says 60.
+
+Tics: tic-pious-keeps, tic-pious-quiet, tic-pious-light.
+
+Ornaments: 10 of 200 tellings.
+
+### went-down (49 of 200)
+
+- Ana went down. Nobody saw her again.  
+  `went-down-bare · not-back-nobody-saw`
+- I said the words over Ana before she went down. She did not come back.  
+  `went-down-said-the-words · not-back-did-not`
+- Ana took the rope down into the Caves. She never came back up.  
+  `went-down-took-the-rope · not-back-never-came-up`
+- Ana went down into the Caves one morning. She was not back by dark, or after.  
+  `went-down-one-morning · not-back-not-by-dark`
+- Ana went down into the Caves one morning. She did not come back.  
+  `went-down-one-morning · not-back-did-not`
+- Ana took the rope down into the Caves. She never came back, and most don't. We keep a light for them.  
+  `went-down-took-the-rope · not-back-most-dont · (tic-pious-light)`
+
+### what-they-had (39 of 200)
+
+- Ana had a gift for archery; she came as a wanderer, like so many. She had gone down into the Caves. She was not back by dark, or after.  
+  `skill-person-gift + origin-so-many · went-down-aside-had-gone · not-back-not-by-dark`
+- Ana was handy with archery, and she had come to us as a wanderer. She had gone down into the Caves. We waited, and she did not come back.  
+  `skill-person-handy + origin-had-come · went-down-aside-had-gone · not-back-waited`
+- Ana knew archery better than most of us; she came here as a wanderer. She had gone down into the Caves. The place kept her.  
+  `skill-person-better-than-most + origin-came-as · went-down-aside-had-gone · not-back-place-kept`
+- Ana had a gift for archery; she was a wanderer. She had gone down into the Caves. The place kept her.  
+  `skill-person-gift + origin-was · went-down-aside-had-gone · not-back-place-kept`
+- Ana had a gift for archery, and she came as a wanderer, like so many. She had gone down into the Caves. The place kept her.  
+  `skill-person-gift + origin-so-many · went-down-aside-had-gone · not-back-place-kept`
+- Ana could handle herself; she had come to us as a wanderer. She had gone down into the Caves. Nobody saw her again.  
+  `skill-person-handle + origin-had-come · went-down-aside-had-gone · not-back-nobody-saw`
+
+### who-says (112 of 200)
+
+- Years ago, this was. Ana went down into the Caves, and she never came back. The rest is not ours to know.  
+  `ago-this-was · went-down-into + not-back-aside · hearsay-not-ours`
+- It has been years now. I said the words over Ana before she went down, and nobody saw her again. That is how it was told to me, anyway.  
+  `ago-it-has-been · went-down-said-the-words + not-back-aside-nobody · hearsay-told-to-me`
+- That was years ago. Ana took the rope down into the Caves, and she never came back. That is how it was told to me, anyway.  
+  `ago-that-was · went-down-took-the-rope + not-back-aside · hearsay-told-to-me`
+- Years ago, this was. Ana went down into the Caves, and she never came back. Or so the story goes.  
+  `ago-this-was · went-down-into + not-back-aside · hearsay-story-goes`
+- Years ago, this was. Ana went down into the Caves, like the rest of them; she never came back. I had it from the others.  
+  `ago-this-was · went-down-like-the-rest + not-back-aside · hearsay-from-the-others`
+- Years ago, this was. Ana went down into the Caves, like the rest of them; nobody saw her again. So they say.  
+  `ago-this-was · went-down-like-the-rest + not-back-aside-nobody · hearsay-so-they-say`
+
+## ruin, practical
+
+Facts the teller knows: Skill 30, WentDown 60, NotBack 70, Hearsay 30, Origin 40, Carried 50, Ago 60.
+
+Angles that fit: went-down 60, what-they-had 50, who-says 60.
+
+Tics: tic-practical-long-short, tic-practical-ask-me, tic-practical-somebody, tic-practical-fire.
+
+Ornaments: 16 of 200 tellings.
+
+### went-down (40 of 200)
+
+- Ana took the rope down into the Caves. Nobody saw her again.  
+  `went-down-took-the-rope · not-back-nobody-saw`
+- Ana went down into the Caves, like the rest of them. She was not back by dark, or after.  
+  `went-down-like-the-rest · not-back-not-by-dark`
+- Ana went down into the Caves, like the rest of them. We waited, and she did not come back.  
+  `went-down-like-the-rest · not-back-waited`
+- Ana took the rope down into the Caves. She was not back by dark, or after. The fire's still lit, though.  
+  `went-down-took-the-rope · not-back-not-by-dark · (tic-practical-fire)`
+- Ana went down into the Caves. She was not back by dark, or after. Somebody had to go.  
+  `went-down-into · not-back-not-by-dark · (tic-practical-somebody)`
+- Ana went down into the Caves. She was not back by dark, or after.  
+  `went-down-into · not-back-not-by-dark`
+
+### what-they-had (82 of 200)
+
+- Ana was handy with archery; she came as a wanderer, like so many. She had gone down into the Caves. She was not back by dark, or after.  
+  `skill-person-handy + origin-so-many · went-down-aside-had-gone · not-back-not-by-dark`
+- Ana knew archery better than most of us, and she came here as a wanderer. She had gone down into the Caves. She was not back by dark, or after.  
+  `skill-person-better-than-most + origin-came-as · went-down-aside-had-gone · not-back-not-by-dark`
+- Ana was handy with archery; she had come to us as a wanderer. She went down like the others. She was not back by dark, or after.  
+  `skill-person-handy + origin-had-come · went-down-aside-others · not-back-not-by-dark`
+- Ana was good at archery, for what good it did, and she was a wanderer. She went down into the Caves. She was not back by dark, or after.  
+  `skill-person-much-good + origin-was · went-down-aside · not-back-not-by-dark`
+- Ana was good at archery, for what good it did; she was a wanderer. She went down into the Caves. She did not come back.  
+  `skill-person-much-good + origin-was · went-down-aside · not-back-did-not`
+- Ana was handy with archery, and she had come to us as a wanderer. She had gone down into the Caves. We waited, and she did not come back.  
+  `skill-person-handy + origin-had-come · went-down-aside-had-gone · not-back-waited`
+
+### who-says (78 of 200)
+
+- Years ago, this was. Ana went down into the Caves, and she never came back. I never saw it myself.  
+  `ago-this-was · went-down-into + not-back-aside · hearsay-never-saw`
+- It has been years now. I said the words over Ana before she went down, and nobody saw her again. Or so the story goes.  
+  `ago-it-has-been · went-down-said-the-words + not-back-aside-nobody · hearsay-story-goes`
+- That was years ago. Ana took the rope down into the Caves, and she never came back. Or so the story goes.  
+  `ago-that-was · went-down-took-the-rope + not-back-aside · hearsay-story-goes`
+- Years ago, this was. Ana went down into the Caves, and she never came back. Or so the story goes.  
+  `ago-this-was · went-down-into + not-back-aside · hearsay-story-goes`
+- Years ago, this was. Ana went down into the Caves, like the rest of them; nobody saw her again. So they say.  
+  `ago-this-was · went-down-like-the-rest + not-back-aside-nobody · hearsay-so-they-say`
+- Years ago, this was. Ana went down into the Caves one morning, and nobody saw her again. Or so the story goes.  
+  `ago-this-was · went-down-one-morning + not-back-aside-nobody · hearsay-story-goes`
 

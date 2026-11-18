@@ -3,7 +3,7 @@ permalink: roguelike/plans/telling
 title: telling
 type: note
 status: open
-open_slices: 5
+open_slices: 4
 ---
 
 # Plan: telling — text that is told is built from facts, by a speaker with an angle
@@ -332,7 +332,7 @@ life by `legacy::bar` into the saved `Bar` part (`SAVE_VERSION` 83). The roll is
 the words, so no telling's words moved. `Speaker.recent` (angle history) is still not kept
 across lives; slice 5 decides that with the speakers.
 
-### 5. Speakers and the epitaph — open (design)
+### 5. Speakers and the epitaph — done (design)
 
 - Add `Speaker` (`know`, `temper`, `tics`, `state`) and `data/telling/tempers.ron` (Decisions,
   A speaker); the narrator becomes the speaker with every fact, steady, no tics.
@@ -351,6 +351,24 @@ across lives; slice 5 decides that with the speakers.
 
 Done when: looking at a ruin at camp shows an epitaph that differs by temper and seed, the
 tests pass, `scripts/check.sh` is green, the slice is marked done and committed.
+
+Built with these departures: what camp knows is six new facts, `WentDown`, `NotBack`,
+`Origin`, `Carried` (a weapon first), `Ago` (the gap's name; the teller's distance, heavier
+the longer ago) and `Hearsay` (the teller was not there), gathered by `facts::of_life` beside
+the death's own; `Speaker.know` is `Know::Only(facts::CAMP_KNOWS)` for a life that ended
+below and `Know::All` for one that ended at camp. `who-says` ends on `Hearsay` as its close.
+`plain` gained `Not(Ago)`, so a ruin's teller never takes the narrator's plain line; no
+`occasion` was needed. A person's words are fragments with `person: true` (the narrator never
+says them; a person falls back on the narrator's where they have none for a (fact, role)),
+and `tempers: [...]` leans a temper to one (×3, as tone does). A temper's tics are ornament
+rows in its `tempers.ron` row; a person has up to three, drawn from the narrator's budget
+rules in `adorn`. The ruin keeps an `Epitaph` part (about, facts, speaker, seed; `SAVE_VERSION`
+84), its teller rolled on a local `TELLING` generator from the world seed, the record's seed
+and the gap, so the legacy stream's draws did not move; `lore::inspect` puts the epitaph
+before the note. Decided: the narrator's `recent` angles persist as the bar does, on each
+`Record.recent` and in the saved `Bar` part (now `ornaments` and `recent`), carried by
+`legacy::bar`; a ruin's teller tells once, so its history starts empty. `state` is always
+`Steady` until slice 6. `fixtures/data/telling/` is copied from `data/telling/` again.
 
 ### 5b. Traces on arrival — open (design)
 

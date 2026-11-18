@@ -1,0 +1,14 @@
+// The words for `WentDown`, in a person's words (docs/plans/telling.md, slice 5): someone at
+// camp saying the life went below. `tempers` lean a temper to a fragment; any person may say it.
+// [Claude]: not yet passed by the owner.
+[
+    (id: "went-down-into", role: Headline, form: Sentence, tone: Flat, person: true, text: "{who} went down into {went}"),
+    (id: "went-down-one-morning", role: Headline, form: Sentence, tone: Gentle, person: true, tempers: ["fond"], text: "{who} went down into {went} one morning"),
+    (id: "went-down-like-the-rest", role: Headline, form: Sentence, tone: Wry, person: true, tempers: ["bitter"], text: "{who} went down into {went}, like the rest of them"),
+    (id: "went-down-took-the-rope", role: Headline, form: Sentence, tone: Flat, person: true, tempers: ["practical"], text: "{who} took the rope down into {went}"),
+    (id: "went-down-bare", role: Headline, form: Sentence, tone: Hard, person: true, tempers: ["blunt"], text: "{who} went down"),
+    (id: "went-down-said-the-words", role: Headline, form: Sentence, tone: Gentle, person: true, tempers: ["pious"], text: "I said the words over {whom} before {they} went down"),
+    (id: "went-down-aside", role: Aside, form: Clause, tone: Flat, person: true, text: "{they} went down into {went}"),
+    (id: "went-down-aside-others", role: Aside, form: Clause, tone: Wry, person: true, tempers: ["bitter"], text: "{they} went down like the others"),
+    (id: "went-down-aside-had-gone", role: Aside, form: Clause, tone: Gentle, person: true, text: "{they} had gone down into {went}"),
+]

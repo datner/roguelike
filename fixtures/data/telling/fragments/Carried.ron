@@ -1,0 +1,14 @@
+// The words for `Carried`, in a person's words (docs/plans/telling.md, slice 5): a thing they
+// wore or carried, a weapon first, by its name ("short bow").
+// [Claude]: not yet passed by the owner.
+[
+    (id: "carried-had-with", role: Headline, form: Sentence, tone: Flat, person: true, text: "{who} had {their} {carried} with {them}"),
+    (id: "carried-never-without", role: Headline, form: Sentence, tone: Gentle, person: true, tempers: ["fond"], text: "{who} never went anywhere without {their} {carried}"),
+    (id: "carried-took-down", role: Headline, form: Sentence, tone: Flat, person: true, tempers: ["practical"], needs: [WentDown], text: "{who} took {their} {carried} down with {them}"),
+    (id: "carried-carried", role: Headline, form: Sentence, tone: Hard, person: true, tempers: ["blunt"], text: "{who} carried {their} {carried}"),
+    (id: "carried-remember", role: Headline, form: Sentence, tone: Gentle, person: true, tempers: ["fond", "pious"], text: "I remember {their} {carried}"),
+    (id: "carried-much-good", role: Headline, form: Sentence, tone: Wry, person: true, tempers: ["bitter"], text: "{who} had {their} {carried}, for all the good it did"),
+    (id: "carried-aside", role: Aside, form: Clause, tone: Flat, person: true, text: "{they} had {their} {carried} with {them}"),
+    (id: "carried-aside-carried", role: Aside, form: Clause, tone: Hard, person: true, text: "{they} carried {their} {carried}"),
+    (id: "carried-aside-went-with", role: Aside, form: Clause, tone: Gentle, person: true, needs: [WentDown], text: "{their} {carried} went with {them}"),
+]

@@ -1,0 +1,18 @@
+// The words for `NotBack`, in a person's words (docs/plans/telling.md, slice 5): they did
+// not come back up. Nobody at camp knows more than that.
+// [Claude]: not yet passed by the owner.
+[
+    (id: "not-back-never-came-up", role: Close, form: Sentence, tone: Flat, person: true, text: "{they} never came back up"),
+    (id: "not-back-did-not", role: Close, form: Sentence, tone: Hard, person: true, tempers: ["blunt"], text: "{they} did not come back"),
+    (id: "not-back-waited", role: Close, form: Sentence, tone: Gentle, person: true, tempers: ["fond"], text: "We waited, and {they} did not come back"),
+    (id: "not-back-most-dont", role: Close, form: Sentence, tone: Wry, person: true, tempers: ["bitter"], text: "{they} never came back, and most don't"),
+    (id: "not-back-place-kept", role: Close, form: Sentence, tone: Gentle, person: true, tempers: ["pious"], text: "The place kept {them}"),
+    (id: "not-back-not-by-dark", role: Close, form: Sentence, tone: Flat, person: true, tempers: ["practical"], text: "{they} {was} not back by dark, or after"),
+    (id: "not-back-nobody-saw", role: Close, form: Sentence, tone: Hard, person: true, text: "Nobody saw {them} again"),
+    (id: "not-back-headline", role: Headline, form: Sentence, tone: Flat, person: true, text: "{who} never came back up"),
+    (id: "not-back-headline-did-not", role: Headline, form: Sentence, tone: Hard, person: true, text: "{who} did not come back"),
+    (id: "not-back-headline-nobody", role: Headline, form: Sentence, tone: Hard, person: true, text: "Nobody saw {whom} again"),
+    (id: "not-back-aside", role: Aside, form: Clause, tone: Flat, person: true, text: "{they} never came back"),
+    (id: "not-back-aside-nobody", role: Aside, form: Clause, tone: Hard, person: true, text: "nobody saw {them} again"),
+    (id: "not-back-aside-up", role: Aside, form: Clause, tone: Flat, person: true, text: "{they} did not come back up"),
+]

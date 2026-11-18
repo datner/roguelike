@@ -122,6 +122,10 @@ pub struct Record {
     /// life of the lineage starts from it (`bar`).
     #[serde(default)]
     pub bar: Vec<Option<String>>,
+    /// The angles of the narrator's last two tellings when it told this death, kept with the
+    /// bar and for the same reasons.
+    #[serde(default)]
+    pub recent: Vec<String>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -212,7 +216,11 @@ pub fn record(state: &GameState, name: &str) -> Record {
         seed: state.seed.wrapping_add(state.now.turn()),
         bar: world
             .get::<&crate::telling::Bar>(player)
-            .map(|bar| bar.0.clone())
+            .map(|bar| bar.ornaments.clone())
+            .unwrap_or_default(),
+        recent: world
+            .get::<&crate::telling::Bar>(player)
+            .map(|bar| bar.recent.clone())
             .unwrap_or_default(),
     }
 }
@@ -301,7 +309,7 @@ fn telling_of(
             words,
             &about,
             facts,
-            &Speaker::narrator_with(record.bar.clone()),
+            &Speaker::narrator_with(record.bar.clone(), record.recent.clone()),
             record.seed,
         ),
         None => {
@@ -338,9 +346,9 @@ fn told(blueprints: &crate::blueprint::Blueprints, record: &Record) -> Vec<Strin
         .unwrap_or_default()
 }
 
-/// The narrator's ornament bar for the next life of a lineage (`records`, newest first): the
-/// newest death's bar with its own telling added, so an ornament stays barred across lives.
-/// Other endings tell nothing and leave the bar as it was.
+/// The narrator's memory for the next life of a lineage (`records`, newest first): the newest
+/// death's bar and last angles with its own telling added, so an ornament stays barred and an
+/// angle less likely across lives. Other endings tell nothing and leave it as it was.
 pub(crate) fn bar(
     blueprints: &crate::blueprint::Blueprints,
     records: &[Record],
@@ -348,13 +356,15 @@ pub(crate) fn bar(
     let Some(newest) = records.first() else {
         return crate::telling::Bar::default();
     };
-    let mut bar = newest.bar.clone();
+    let mut narrator =
+        crate::telling::Speaker::narrator_with(newest.bar.clone(), newest.recent.clone());
     if let Some(telling) = telling_of(blueprints, newest) {
-        bar.push(telling.ornament);
+        narrator.used(&telling);
     }
-    let extra = bar.len().saturating_sub(crate::telling::tell::BAR);
-    bar.drain(..extra);
-    crate::telling::Bar(bar)
+    crate::telling::Bar {
+        ornaments: narrator.bar,
+        recent: narrator.recent,
+    }
 }
 
 /// `record` added to a lineage, newest first, trimmed to the `keep` the
@@ -389,11 +399,16 @@ pub(crate) fn build_ruins(state: &mut GameState, records: &[Record]) -> Result<(
         let Some(this) = legacy.gaps.get(gap) else {
             break;
         };
-        state.spawn(
-            Spawn::blueprint("AbandonedCamp")
-                .at(spot.0, spot.1)
-                .with(Note(format!("An abandoned camp, left {} ago.", this.name))),
-        )?;
+        let ruin = Spawn::blueprint("AbandonedCamp")
+            .at(spot.0, spot.1)
+            .with(Note(format!("An abandoned camp, left {} ago.", this.name)));
+        // Its teller is rolled from its own seed, never the legacy stream.
+        let epitaph =
+            crate::telling::Epitaph::roll(&state.blueprints, record, state.seed, gap, &this.name);
+        state.spawn(match epitaph {
+            Some(epitaph) => ruin.with(epitaph),
+            None => ruin,
+        })?;
         let mut left = record.stash.clone();
         // Gear died with them, unless they died at camp.
         if record.place == Place::Camp {
@@ -800,6 +815,34 @@ mod tests {
         assert!(gaps.contains(&note), "{note}");
     }
 
+    /// Looking at a ruin shows its epitaph under its name, then its note; the teller is rolled
+    /// with the world, so other worlds tell it otherwise.
+    #[test]
+    fn a_ruin_looked_at_tells_its_epitaph() {
+        let records = [life("Ana", &[], &["Torch"])];
+        let mut told = std::collections::BTreeSet::new();
+        let mut tempers = std::collections::BTreeSet::new();
+        for seed in 0..20 {
+            let state = new_game(seed, &records);
+            let spot = state.blueprints.camp().unwrap().ruins[0];
+            let epitaph = state
+                .world
+                .query::<&crate::telling::Epitaph>()
+                .iter()
+                .next()
+                .cloned()
+                .unwrap();
+            let text = epitaph.tell(state.blueprints.telling()).text();
+            let seen = crate::lore::inspect(&state, spot).unwrap();
+            assert_eq!(seen.lines.first(), Some(&text), "the epitaph comes first");
+            assert!(seen.lines.len() >= 2, "and the note after it: {seen:?}");
+            tempers.extend(epitaph.speaker.temper);
+            told.insert(text);
+        }
+        assert!(tempers.len() > 1, "one temper in 20 worlds: {tempers:?}");
+        assert!(told.len() > 1, "one epitaph in 20 worlds: {told:?}");
+    }
+
     #[test]
     fn unknown_names_and_gear_from_a_floor_death_are_not_spawned() {
         let records = [life("Ana", &["NoSuchThing"; 20], &["Torch"; 20])];
@@ -940,7 +983,10 @@ mod tests {
         let loaded = from_ron(&text).unwrap();
         assert_eq!(loaded, records);
         let after = bar(&blueprints, &loaded);
-        assert_eq!(after.0, vec![Some(ornament.clone())]);
+        assert_eq!(after.ornaments, vec![Some(ornament.clone())]);
+        // The angles ride with it.
+        let angle = telling_of(&blueprints, &loaded[0]).map(|told| told.angle);
+        assert_eq!(after.recent, Vec::from_iter(angle.clone()));
         let state = new_game(1, &loaded);
         let held = state
             .world
@@ -949,12 +995,16 @@ mod tests {
         assert_eq!(*held, after);
         // The next death records the bar it was told under.
         assert_eq!(record(&state, "Next").bar, vec![Some(ornament)]);
+        assert_eq!(record(&state, "Next").recent, Vec::from_iter(angle));
         // And the bar never grows past its window.
         let long = Record {
             bar: vec![None; crate::telling::tell::BAR],
             ..loaded[0].clone()
         };
-        assert_eq!(bar(&blueprints, &[long]).0.len(), crate::telling::tell::BAR);
+        assert_eq!(
+            bar(&blueprints, &[long]).ornaments.len(),
+            crate::telling::tell::BAR
+        );
     }
 
     #[test]
