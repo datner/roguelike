@@ -759,6 +759,21 @@ mod tests {
     }
 
     #[test]
+    fn a_dungeon_is_told_by_its_name_as_content_spells_it() {
+        let mut facts = facts();
+        facts.0.push(game::Weighed {
+            fact: game::Fact::Depth {
+                dungeon: "Caves".into(),
+                floor: 1,
+                deepest: false,
+            },
+            weight: 100,
+        });
+        let told = life_of(&record(Some(facts), 7)).told.join(" ");
+        assert!(told.contains("floor of the Caves"), "{told}");
+    }
+
+    #[test]
     fn an_account_is_the_telling_over_the_numbers_line_and_names_no_mechanic() {
         let life = life_of(&record(Some(facts()), 7));
         assert!(!life.told.is_empty());
@@ -830,7 +845,7 @@ mod tests {
         let floor = GameState::new(3, blueprints).unwrap();
         assert_eq!(
             flat(&status(&floor)),
-            "The castle, floor 1 of 12    Phase the stillness    Rest 27    Turn 0"
+            "The Castle, floor 1 of 12    Phase the stillness    Rest 27    Turn 0"
         );
         let rows: Vec<String> = whereabouts(&floor).iter().map(|row| flat(row)).collect();
         assert_eq!(rows[2], "Way back  floor 3");
