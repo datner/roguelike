@@ -233,6 +233,9 @@ pub struct Blueprints {
     /// Properties and recipes (`data/properties.ron`, `data/recipes.ron`,
     /// docs/plans/crafting.md).
     crafting: crate::craft::Crafting,
+    /// What told text is built from (`data/telling/`, docs/plans/telling.md); empty for content
+    /// without any, which then tells nothing.
+    telling: crate::telling::Words,
 }
 
 #[derive(Debug)]
@@ -425,6 +428,11 @@ impl Blueprints {
     /// and every blueprint in `entities/`.
     pub fn load(data: &Path) -> Result<Self, BlueprintError> {
         let skills = SkillBook::load(&data.join("skills.ron"))?;
+        let telling = if data.join("telling").is_dir() {
+            crate::telling::Words::load(data)?
+        } else {
+            crate::telling::Words::default()
+        };
         Self::resolve_with(Self::read_dir(&data.join("entities"))?, skills)?
             .with_discoveries(discovery::read(&data.join("discoveries.ron"))?)?
             .with_thoughts(crate::thought::read(data)?)?
@@ -434,6 +442,7 @@ impl Blueprints {
             .with_dungeons(dungeon::read_dir(&data.join("dungeons"))?)?
             .with_legacy(crate::legacy::read(data)?)?
             .with_crafting(crate::craft::read(data)?)
+            .map(|blueprints| blueprints.with_telling(telling))
             .and_then(|blueprints| {
                 let camp = camp::load(data, &blueprints)?;
                 Ok(blueprints.with_camp(camp))
@@ -651,6 +660,7 @@ impl Blueprints {
             origins: Vec::new(),
             legacy: crate::legacy::Legacy::default(),
             crafting: crate::craft::Crafting::default(),
+            telling: crate::telling::Words::default(),
         })
     }
 
@@ -798,6 +808,16 @@ impl Blueprints {
 
     pub fn legacy(&self) -> &crate::legacy::Legacy {
         &self.legacy
+    }
+
+    fn with_telling(mut self, telling: crate::telling::Words) -> Self {
+        self.telling = telling;
+        self
+    }
+
+    /// The words told text is built from.
+    pub fn telling(&self) -> &crate::telling::Words {
+        &self.telling
     }
 
     /// Every skill there is.

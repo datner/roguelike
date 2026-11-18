@@ -1,0 +1,16 @@
+// The words for `Skill`, by role (docs/plans/telling.md, A role is the job a fact does).
+// Each one names the skill or what it did, so none reads as a "this" with nothing before it.
+// [Claude]: not yet passed by the owner.
+[
+    (id: "skill-arrow", role: Headline, form: Sentence, tone: Wry, text: "{who} could put an arrow wherever {they} liked", when: [Skill(["Archery", "Bow", "Short bow"])]),
+    (id: "skill-close", role: Headline, form: Sentence, tone: Flat, text: "{who} knew how to fight up close", when: [Kind(Melee)]),
+    (id: "skill-distance", role: Headline, form: Sentence, tone: Flat, text: "{who} {was} good from a distance", when: [Kind(Ranged)]),
+    (id: "skill-spells", role: Headline, form: Sentence, tone: Flat, text: "{who} knew {their} spells", when: [Kind(Spell)]),
+    (id: "skill-good", role: Headline, form: Sentence, tone: Flat, text: "{who} {was} good at {skill}"),
+    (id: "skill-trained", role: Headline, form: Sentence, tone: Wry, text: "{who} had trained in {skill}"),
+    (id: "skill-better", role: Headline, form: Sentence, tone: Gentle, text: "{who} had been getting better at {skill}"),
+    (id: "skill-training", role: Aside, form: Clause, tone: Wry, text: "all {their} training in {skill} had come to this"),
+    (id: "skill-good-at-it", role: Aside, form: Clause, tone: Flat, text: "{they} had been good at {skill}"),
+    (id: "skill-good-as", role: Aside, form: Clause, tone: Wry, text: "{they} had been good at {skill}, too"),
+    (id: "skill-aim", role: Aside, form: Clause, tone: Wry, text: "{their} aim had been good", when: [Kind(Ranged)]),
+]

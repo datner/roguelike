@@ -1326,7 +1326,8 @@ mod tests {
         for text in [&account.heading, &account.told, &account.life] {
             assert!(!text.to_lowercase().contains("you"), "{text}");
         }
-        assert!(account.told.contains("ended it."), "{}", account.told);
+        assert!(account.told.contains("hero"), "{}", account.told);
+        assert_eq!(session.death_panel().unwrap().told, account.told);
         press(&mut session, Input::Any);
         for line in seen.borrow().iter() {
             assert!(

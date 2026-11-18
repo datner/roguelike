@@ -110,6 +110,13 @@ pub struct Record {
     pub gear: Vec<String>,
     /// What they left in camp, by blueprint name.
     pub stash: Vec<String>,
+    /// What the death left to be told, kept as facts so the words can change under it
+    /// (docs/plans/telling.md); `None` in a record from before, and for a life abandoned.
+    #[serde(default)]
+    pub facts: Option<crate::telling::Facts>,
+    /// The seed of its telling: the same facts and seed give the same account.
+    #[serde(default)]
+    pub seed: u64,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -196,6 +203,8 @@ pub fn record(state: &GameState, name: &str) -> Record {
             .unwrap_or_default(),
         gear: made(gear),
         stash: made(stash),
+        facts: state.death.as_ref().map(|death| death.facts.clone()),
+        seed: state.seed.wrapping_add(state.now.turn()),
     }
 }
 
@@ -212,6 +221,9 @@ pub struct LifeView {
     pub turn: u64,
     /// The highest skills, at most three.
     pub best: Vec<(String, u32)>,
+    /// How a death is told, a sentence each (`telling::tell`); empty for a life abandoned and
+    /// for content with no telling.
+    pub told: Vec<String>,
 }
 
 /// How many skills a summary names.
@@ -246,7 +258,60 @@ pub fn summary(blueprints: &crate::blueprint::Blueprints, record: &Record) -> Li
         place,
         turn: record.turn,
         best: record.skills.iter().take(BEST).cloned().collect(),
+        told: told(blueprints, record),
     }
+}
+
+/// A death as the narrator tells it (docs/plans/telling.md): from the facts the record kept, and
+/// for one from before facts, the `plain` line from what it does have, the blow and the floor.
+fn told(blueprints: &crate::blueprint::Blueprints, record: &Record) -> Vec<String> {
+    use crate::telling::{About, Fact, Facts, Speaker, Weighed, tell, tell::tell_as};
+    let Ending::Died { by } = &record.ending else {
+        return Vec::new();
+    };
+    let words = blueprints.telling();
+    let dungeon = match &record.place {
+        Place::Floor { dungeon, .. } => Some(
+            blueprints
+                .dungeon(dungeon)
+                .map_or(dungeon.clone(), |found| found.name.clone()),
+        ),
+        Place::Camp => None,
+    };
+    let about = About {
+        name: record.name.clone(),
+        pronoun: record.pronoun,
+        dungeon,
+    };
+    let telling = match &record.facts {
+        Some(facts) => tell(words, &about, facts, &Speaker::narrator(), record.seed),
+        None => {
+            let Some(plain) = words.angle("plain") else {
+                return Vec::new();
+            };
+            let mut facts = vec![Weighed {
+                fact: Fact::Blow {
+                    by: by.clone(),
+                    amount: 0,
+                    who: None,
+                    fall: by.starts_with("the fall"),
+                },
+                weight: 40,
+            }];
+            if let Place::Floor { dungeon, floor, .. } = &record.place {
+                facts.push(Weighed {
+                    fact: Fact::Depth {
+                        dungeon: dungeon.clone(),
+                        floor: *floor,
+                        deepest: false,
+                    },
+                    weight: 30,
+                });
+            }
+            tell_as(words, plain, &about, &Facts(facts), record.seed)
+        }
+    };
+    telling.lines.into_iter().map(|line| line.text).collect()
 }
 
 /// `record` added to a lineage, newest first, trimmed to the `keep` the

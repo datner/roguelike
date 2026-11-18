@@ -1,0 +1,11 @@
+// The words for `NoEffect`, by role (docs/plans/telling.md, A role is the job a fact does).
+// [Claude]: not yet passed by the owner.
+[
+    (id: "noeffect-mattered", role: Headline, form: Sentence, tone: Flat, text: "Nothing {who} did to {the_killer} mattered", needs: [Blow]),
+    (id: "noeffect-scratched", role: Headline, form: Sentence, tone: Hard, text: "{who} landed {hits} blows and they barely scratched it"),
+    (id: "noeffect-nothing", role: Headline, form: Sentence, tone: Flat, text: "{whose} blows did nothing"),
+    (id: "noeffect-through", role: Headline, form: Sentence, tone: Flat, text: "None of it went through"),
+    (id: "noeffect-done", role: Aside, form: Clause, tone: Flat, text: "{their} blows had done nothing"),
+    (id: "noeffect-for-all", role: Aside, form: Clause, tone: Wry, text: "none of {their} blows had mattered"),
+    (id: "noeffect-landed", role: Aside, form: Clause, tone: Flat, text: "nothing {they} landed had mattered"),
+]

@@ -1,0 +1,189 @@
+// The angles a death can be told from (docs/plans/telling.md, An angle is a reading).
+// [Claude]: not yet passed by the owner.
+//
+// `reading`: every condition must hold; the weakest one's strength is the angle's fit, and
+// an angle fitting under 40 is no candidate. `wants`: facts it would like told, the first
+// present of each list, at a place, in a role if given. `shuns`: facts it tries to leave
+// out (told at most as an aside), each with its reason; `never` ones are never told.
+[
+    (
+        name: "ironic",
+        // The thing they were good at should have settled it.
+        tone: Wry,
+        reading: [Reaches, Has(Favoured), Has(OutOfReach), Unspent],
+        wants: [
+            (facts: [Skill], place: First),
+            (facts: [Blow], place: Early),
+            (facts: [Numbers], place: Late),
+        ],
+        shuns: [
+            (fact: Depth), // an achievement would cover the shame
+            (fact: Beyond),
+            (fact: BadLuck), // an excuse
+        ],
+    ),
+    (
+        name: "slow-decline",
+        // They were worn away, and the end was only the last of it.
+        tone: Flat,
+        reading: [Has(Worn), Has(NoBigBlow), Any([Spent, Hurt])],
+        wants: [
+            (facts: [Spent, Hurt], place: First),
+            (facts: [Depth], place: Early, role: Aside),
+            (facts: [Blow], place: Last, role: Close),
+        ],
+        shuns: [
+            (fact: Skill), // it did not save them
+            (fact: OutOfReach), // the skill's story, not this one
+            (fact: Favoured), // a fight theirs to win is the other story
+            (fact: BadLuck, never: true), // nothing sudden wore them down
+            (fact: Quick, never: true),
+        ],
+    ),
+    (
+        name: "sudden",
+        // They were fine, and then they were not.
+        tone: Hard,
+        reading: [Has(Fresh), Has(Quick)],
+        wants: [
+            (facts: [Blow], place: First),
+            (facts: [Fresh], place: Early, role: Aside),
+        ],
+        shuns: [
+            (fact: Depth), // nothing led up to it
+            (fact: Skill),
+            (fact: Worn, never: true),
+        ],
+    ),
+    (
+        name: "overreach",
+        // They went further than they could carry.
+        tone: Flat,
+        reading: [Has(Beyond)],
+        wants: [
+            (facts: [Depth], place: First),
+            (facts: [Hurt, Spent], place: Early),
+            (facts: [Blow], place: Last, role: Close),
+        ],
+        shuns: [
+            (fact: BadLuck), // the choice did it, not the fight
+            (fact: Numbers),
+        ],
+    ),
+    (
+        name: "swarmed",
+        // The count decided it.
+        tone: Hard,
+        reading: [Count(2), Not(Favoured)],
+        wants: [
+            (facts: [Numbers], place: First),
+            (facts: [Blow], place: Early),
+            (facts: [Cornered], place: Late, role: Aside),
+        ],
+        shuns: [
+            (fact: Skill), // no skill or luck answers a count
+            (fact: BadLuck),
+        ],
+    ),
+    (
+        name: "robbed",
+        // They did it right and the dice did not care.
+        tone: Wry,
+        reading: [Has(BadLuck), Any([Favoured, Nearly])],
+        wants: [
+            (facts: [Nearly, Favoured], place: First),
+            (facts: [BadLuck], place: Early),
+            (facts: [Blow], place: Last, role: Close),
+        ],
+        shuns: [
+            (fact: Spent), // there is no lesson, so none is offered
+            (fact: Worn),
+            (fact: Stayed),
+        ],
+    ),
+    (
+        name: "outclassed",
+        // There was never a way to win it.
+        tone: Flat,
+        reading: [Has(NoEffect), Not(Favoured), Not(Nearly)],
+        wants: [
+            (facts: [NoEffect], place: First),
+            (facts: [Blow], place: Early),
+            (facts: [Skill], place: Late, role: Aside),
+        ],
+        shuns: [
+            (fact: BadLuck), // it was not luck
+            (fact: Depth),
+        ],
+    ),
+    (
+        name: "stayed",
+        // They could have left.
+        tone: Gentle,
+        reading: [Has(Stayed)],
+        wants: [
+            (facts: [Stayed], place: First),
+            (facts: [Hurt], place: Early, role: Aside),
+            (facts: [Blow], place: Last, role: Close),
+        ],
+        shuns: [
+            (fact: Cornered, never: true), // there was a way out
+            (fact: Numbers), // reasons to pity them
+            (fact: BadLuck),
+        ],
+    ),
+    (
+        name: "caught",
+        // They ran, and not far enough.
+        tone: Hard,
+        reading: [Any([Fled, Cornered]), Not(Stayed)],
+        wants: [
+            (facts: [Fled], place: First),
+            (facts: [Cornered], place: Early),
+            (facts: [Blow], place: Last, role: Close),
+        ],
+        shuns: [
+            (fact: Skill), // they had stopped using it
+        ],
+    ),
+    (
+        name: "unready",
+        // It began without them.
+        tone: Gentle,
+        reading: [Any([Asleep, JustWoken])],
+        wants: [
+            (facts: [Asleep, JustWoken], place: First),
+            (facts: [Blow], place: Early),
+        ],
+        shuns: [
+            (fact: BadLuck), // they never got to try
+            (fact: NoEffect),
+            (fact: Skill),
+        ],
+    ),
+    (
+        name: "own-doing",
+        // Nobody else was needed.
+        tone: Flat,
+        reading: [Has(OwnDoing)],
+        wants: [
+            (facts: [Blow], place: First),
+        ],
+        shuns: [
+            (fact: Numbers),
+            (fact: Depth),
+            (fact: Skill), // the skill had no part in it
+        ],
+    ),
+    (
+        name: "plain",
+        // Someone died, and that is all there is.
+        tone: Flat,
+        reading: [Always(40)],
+        wants: [
+            (facts: [Blow], place: First),
+            (facts: [Depth], place: Late, role: Aside),
+        ],
+        alone: true, // everything else
+    ),
+]

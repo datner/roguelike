@@ -1,0 +1,11 @@
+// The words for `Stayed`, by role (docs/plans/telling.md, A role is the job a fact does).
+// [Claude]: not yet passed by the owner.
+[
+    (id: "stayed-left", role: Headline, form: Sentence, tone: Gentle, text: "{who} could have left, and did not"),
+    (id: "stayed-way-out", role: Headline, form: Sentence, tone: Flat, text: "There was a way out, and {who} stayed"),
+    (id: "stayed-room", role: Headline, form: Sentence, tone: Flat, text: "{who} had room to go and stayed"),
+    (id: "stayed-gone", role: Headline, form: Sentence, tone: Gentle, text: "{who} stayed when {they} could have gone"),
+    (id: "stayed-could", role: Aside, form: Clause, tone: Gentle, text: "{they} could have left"),
+    (id: "stayed-though", role: Aside, form: Clause, tone: Flat, text: "the way out had been open"),
+    (id: "stayed-way", role: Aside, form: Clause, tone: Flat, text: "there had been a way out"),
+]

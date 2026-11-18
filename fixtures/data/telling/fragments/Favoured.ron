@@ -1,0 +1,10 @@
+// The words for `Favoured`, by role (docs/plans/telling.md, A role is the job a fact does).
+// [Claude]: not yet passed by the owner.
+[
+    (id: "favoured-well", role: Headline, form: Sentence, tone: Flat, text: "It began well for {whom}"),
+    (id: "favoured-lose", role: Headline, form: Sentence, tone: Wry, text: "The fight had been {whose} to lose"),
+    (id: "favoured-wanted", role: Headline, form: Sentence, tone: Gentle, text: "At first {who} had it how {they} wanted it"),
+    (id: "favoured-begun", role: Aside, form: Clause, tone: Flat, text: "it had begun well"),
+    (id: "favoured-terms", role: Aside, form: Clause, tone: Wry, text: "it had begun on {their} terms"),
+    (id: "favoured-way", role: Aside, form: Clause, tone: Gentle, text: "it had started the way {they} wanted"),
+]

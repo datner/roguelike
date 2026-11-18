@@ -1,0 +1,16 @@
+// The words for `Spent`, by role (docs/plans/telling.md, A role is the job a fact does).
+// [Claude]: not yet passed by the owner.
+[
+    (id: "spent-tired", role: Headline, form: Sentence, tone: Flat, text: "{who} had been tired", when: [Pool(Stamina)]),
+    (id: "spent-breath", role: Headline, form: Sentence, tone: Hard, text: "{who} {was} out of breath", when: [Pool(Stamina)]),
+    (id: "spent-arrows", role: Headline, form: Sentence, tone: Flat, text: "{who} had no arrows left", when: [Pool(Arrows)]),
+    (id: "spent-mana", role: Headline, form: Sentence, tone: Flat, text: "{who} had nothing left to cast with", when: [Pool(Mana)]),
+    (id: "spent-sleep", role: Headline, form: Sentence, tone: Gentle, text: "{who} had gone too long without sleep", when: [Pool(Rest)]),
+    (id: "spent-nothing", role: Headline, form: Sentence, tone: Flat, text: "{who} had nothing left by then"),
+    (id: "spent-used", role: Headline, form: Sentence, tone: Gentle, text: "{who} had used up what {they} had"),
+    (id: "spent-empty", role: Headline, form: Sentence, tone: Hard, text: "By the end {who} had nothing to spend"),
+    (id: "spent-while", role: Aside, form: Clause, tone: Gentle, text: "{they} had been tired a while", when: [Pool(Stamina)]),
+    (id: "spent-left", role: Aside, form: Clause, tone: Flat, text: "{they} had nothing left"),
+    (id: "spent-with-nothing", role: Aside, form: Clause, tone: Gentle, text: "{they} had nothing more to give"),
+    (id: "spent-quiver", role: Aside, form: Clause, tone: Flat, text: "{their} quiver was empty", when: [Pool(Arrows)]),
+]

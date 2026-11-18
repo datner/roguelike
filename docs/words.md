@@ -129,12 +129,7 @@ The play screen, the title menu and the death screen as `docs/look.md` rules the
 | In sight, more than fit | and {n} more after six rows | and {n} more, in as many rows as the column has room for |
 | Death screen, heading | {name} is dead. | {name} is dead. |
 | Death screen, the origin | — | A wanderer. |
-| Death screen, the killer | Killed by the goblin's blow (5). | A goblin's blow ended it. |
-| Death screen, outnumbered | Outnumbered by 2. | There were three of them. (one more than the figure below) |
-| Death screen, no rest left | No rest left. | and {name} had been tired for a while. |
-| Death screen, killed while resting | — | and {name} was asleep when it started. |
-| Death screen, killed just after a rest | — | and {name} had only just woken. |
-| Death screen, rest to spare | 3 rest left. | (nothing) |
+| Death screen, the told part | (the six rows above, see "telling: the account") | built from the death's facts, see "telling: the account" |
 | Death screen, how far | The Caves, floor 3. | {name} got as far as the third floor of the Caves, and was good at {skill}, for what that was worth. |
 | Death screen, how far, at camp | camp | {name} got no further than camp, and was good at {skill}, for what that was worth. |
 | Death screen, the numbers (dim) | Killed by the goblin's blow (5). Outnumbered by 2. No rest left. | Blow 5. Outnumbered by 2. Rest 0. |
@@ -188,3 +183,16 @@ player acts; the refusals cost no time.
 | Inventory hint, a lesson that can be taken apart | (new) | r study  x take apart  d drop  Tab equipment  Esc close |
 | Context menu label | (new) | Take apart |
 | README, Controls | (new) | `x` takes a thing apart, if it can be: the materials it is made of, and the first time, how to make it. |
+
+## telling: the account
+
+The death screen's told part and the Fallen list's life line, built from the death's recorded facts by `telling::tell` (`docs/plans/telling.md`, slice 3). They replace the fixed sentences for the killer, the crowd and rest (the six rows of the death screen table that said them). The words are `data/telling/`; `docs/telling/samples.md` shows them by angle.
+
+| Where | Before | After |
+| --- | --- | --- |
+| Death screen, the told part | A goblin's blow ended it. There were three of them, and Ana had been tired for a while. | One to three sentences under an angle the death fits, for example: Ana had been tired since well before the third floor of the Caves. Tired is how two goblins happen. One of them landed the blow. |
+| Death screen, a fall | The fall into the chasm ended it. | Bek fell into the chasm on the fourth floor of the Caves. |
+| Death screen, a death by a hazard of one's own | (nothing) | Bek fell into the chasm. No creature killed him; he did it to himself. |
+| Death screen, a record from before facts | A goblin's blow ended it. | One plain line: The goblin's blow did for Ana on the third floor of the caves. |
+| Fallen list, a life's line | Ana, Wanderer: killed by the goblin's blow in the caves, floor 3, turn 9. Best: Bow 4. | Ana, Wanderer: The goblin's blow did for Ana. Turn 9. Best: Bow 4. (the first sentence of the same telling) |
+| Fallen list, an abandoned life | Ana: abandoned in camp, turn 9. | (unchanged) |

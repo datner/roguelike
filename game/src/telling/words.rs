@@ -283,7 +283,7 @@ pub struct Connective {
 }
 
 /// All of telling's content.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Words {
     pub angles: Vec<Angle>,
     /// By fact, in the order they were written.

@@ -1,0 +1,11 @@
+// The words for `Fled`, by role (docs/plans/telling.md, A role is the job a fact does).
+// [Claude]: not yet passed by the owner.
+[
+    (id: "fled-ran", role: Headline, form: Sentence, tone: Hard, text: "{who} ran"),
+    (id: "fled-turned", role: Headline, form: Sentence, tone: Flat, text: "{who} had turned to run"),
+    (id: "fled-getting-away", role: Headline, form: Sentence, tone: Gentle, text: "{who} had been getting away"),
+    (id: "fled-not-far", role: Headline, form: Sentence, tone: Wry, text: "{who} ran, and not far enough"),
+    (id: "fled-running", role: Aside, form: Clause, tone: Flat, text: "{they} had been running"),
+    (id: "fled-running-p", role: Aside, form: Clause, tone: Flat, text: "{they} had turned to run"),
+    (id: "fled-tried", role: Aside, form: Clause, tone: Gentle, text: "{they} had tried to get away"),
+]

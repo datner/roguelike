@@ -181,7 +181,7 @@ pub struct Account {
     pub heading: String,
     /// "A wanderer."
     pub origin: Option<String>,
-    /// The chain as a person would tell it. Names no mechanic.
+    /// The death as the narrator tells it from its facts. Names no mechanic.
     pub told: String,
     /// How far they got, and what they were good at.
     pub life: String,
@@ -190,16 +190,6 @@ pub struct Account {
     pub numbers: String,
     /// The line about the camp, under the hairline.
     pub camp: String,
-}
-
-/// A count in words up to ten, digits after.
-fn count_word(count: u32) -> String {
-    const WORDS: [&str; 11] = [
-        "none", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
-    ];
-    WORDS
-        .get(count as usize)
-        .map_or_else(|| count.to_string(), |word| (*word).to_string())
 }
 
 /// "an" before a vowel, else "a".
@@ -223,10 +213,9 @@ fn floor_words(dungeon: &str, floor: u32) -> String {
     }
 }
 
-/// The account of a dead character. `death` is how they died, `life` the
-/// record the lineage keeps. Rest is told by what happened: asleep, only just
-/// woken, or tired for a while (none left); with rest to spare and none of
-/// these, not at all.
+/// The account of a dead character. `death` is how they died, `life` the record the
+/// lineage keeps, which holds the death's telling (`telling::tell`, docs/plans/telling.md);
+/// the numbers line is the one place a mechanic is named.
 pub fn account(name: &str, death: Option<&game::DeathView>, life: &game::LifeView) -> Account {
     let heading = format!("{name} is dead.");
     let origin = life.origin.as_ref().map(|origin| {
@@ -237,29 +226,13 @@ pub fn account(name: &str, death: Option<&game::DeathView>, life: &game::LifeVie
             .unwrap_or_default();
         format!("{}.", capitalize(&with_article(&lowered)))
     });
-    let mut told = String::new();
+    // The same telling the Fallen list takes its first sentence from; only content with no
+    // telling data has nothing, and then the killer is all there is to say.
+    let mut told = life.told.join(" ");
     let mut numbers = Vec::new();
     if let Some(death) = death {
-        let killer = match death.killer.strip_prefix("the ") {
-            Some(rest) if rest.contains("'s ") => capitalize(&with_article(rest)),
-            _ => capitalize(&death.killer),
-        };
-        told = format!("{killer} ended it.");
-        let rest = if death.resting {
-            Some(format!("{name} was asleep when it started"))
-        } else if death.just_woken {
-            Some(format!("{name} had only just woken"))
-        } else if death.rest_left == Some(0) {
-            Some(format!("{name} had been tired for a while"))
-        } else {
-            None
-        };
-        let crowd = (death.outnumbered > 0)
-            .then(|| format!("There were {} of them", count_word(death.outnumbered + 1)));
-        match (crowd, rest) {
-            (Some(crowd), Some(rest)) => told.push_str(&format!(" {crowd}, and {rest}.")),
-            (Some(only), None) | (None, Some(only)) => told.push_str(&format!(" {only}.")),
-            (None, None) => {}
+        if told.is_empty() {
+            told = format!("{name} died to {}.", death.killer);
         }
         let blow = match death.killer.rsplit_once(' ') {
             Some((_, kind @ ("blow" | "shot" | "spell"))) => capitalize(kind),
@@ -294,9 +267,9 @@ pub fn account(name: &str, death: Option<&game::DeathView>, life: &game::LifeVie
     }
 }
 
-/// A life in one line, for the death panel and the Fallen list: "Ana, Pit
-/// fighter: killed by the goblin's blow in the caves, floor 3, turn 812.
-/// Best: Bow 8, Dodge 4."
+/// A life in one line, for the Fallen list: the first sentence of its telling ("Ana, Pit
+/// fighter: The goblin's blow did for Ana on the third floor of the Caves. Turn 812. Best:
+/// Bow 8, Dodge 4."); a life with none says how it ended and where.
 pub fn life(life: &game::LifeView) -> String {
     let origin = life
         .origin
@@ -312,10 +285,13 @@ pub fn life(life: &game::LifeView) -> String {
     } else {
         format!(" Best: {}.", best.join(", "))
     };
-    format!(
-        "{}{origin}: {} in {}, turn {}.{best}",
-        life.name, life.ending, life.place, life.turn
-    )
+    match life.told.first() {
+        Some(first) => format!("{}{origin}: {first} Turn {}.{best}", life.name, life.turn),
+        None => format!(
+            "{}{origin}: {} in {}, turn {}.{best}",
+            life.name, life.ending, life.place, life.turn
+        ),
+    }
 }
 
 /// The side panel's account of where you are and what comes next.
@@ -717,77 +693,124 @@ mod tests {
         );
     }
 
-    fn dead(name: &str, death: &game::DeathView) -> Account {
-        let life = game::LifeView {
-            name: name.into(),
-            origin: Some("Wanderer".into()),
-            ending: "killed".into(),
-            place: "the Caves, floor 3".into(),
-            turn: 9,
-            best: vec![("Bow".into(), 4)],
-        };
-        account(name, Some(death), &life)
-    }
-
-    #[test]
-    fn an_account_tells_the_chain_in_the_third_person_and_names_no_mechanic() {
-        let death = game::DeathView {
+    fn death_of(rest_left: Option<u32>) -> game::DeathView {
+        game::DeathView {
             killer: "the goblin's blow".into(),
             amount: 5,
             outnumbered: 2,
-            rest_left: Some(0),
+            rest_left,
             place: "The Caves, floor 3".into(),
             floor: Some(("the Caves".into(), 3)),
             resting: false,
             just_woken: false,
             facts: game::Facts::default(),
-        };
-        let tired = dead("Ana", &death);
-        assert_eq!(tired.heading, "Ana is dead.");
-        assert_eq!(tired.origin.as_deref(), Some("A wanderer."));
+        }
+    }
+
+    /// A life lost to a goblin on the third floor of the Caves, with these facts kept.
+    fn record(facts: Option<game::Facts>, seed: u64) -> game::Record {
+        game::Record {
+            name: "Ana".into(),
+            pronoun: game::Pronoun::She,
+            origin: Some("Wanderer".into()),
+            turn: 9,
+            ending: game::legacy::Ending::Died {
+                by: "the goblin's blow".into(),
+            },
+            place: game::Place::Floor {
+                dungeon: "Caves".into(),
+                phase: "stillness".into(),
+                dive: 1,
+                floor: 3,
+            },
+            skills: vec![("Bow".into(), 4)],
+            styles: vec![],
+            techniques: vec![],
+            discoveries: vec![],
+            gear: vec![],
+            stash: vec![],
+            facts,
+            seed,
+        }
+    }
+
+    fn facts() -> game::Facts {
+        let weighed = |fact, weight| game::Weighed { fact, weight };
+        game::Facts(vec![
+            weighed(
+                game::Fact::Blow {
+                    by: "the goblin's blow".into(),
+                    amount: 5,
+                    who: Some("goblin".into()),
+                    fall: false,
+                },
+                60,
+            ),
+            weighed(game::Fact::Numbers(2), 70),
+            weighed(
+                game::Fact::Spent(vec![game::telling::ledger::Pool::Stamina]),
+                80,
+            ),
+        ])
+    }
+
+    fn life_of(record: &game::Record) -> game::LifeView {
+        game::summary(&crate::tests::state().blueprints, record)
+    }
+
+    #[test]
+    fn an_account_is_the_telling_over_the_numbers_line_and_names_no_mechanic() {
+        let life = life_of(&record(Some(facts()), 7));
+        assert!(!life.told.is_empty());
+        let account = account("Ana", Some(&death_of(Some(0))), &life);
+        assert_eq!(account.heading, "Ana is dead.");
+        assert_eq!(account.origin.as_deref(), Some("A wanderer."));
+        assert_eq!(account.told, life.told.join(" "));
+        assert!(account.told.contains("Ana"), "{}", account.told);
         assert_eq!(
-            tired.told,
-            "A goblin's blow ended it. There were three of them, and Ana had been tired for a while."
-        );
-        assert_eq!(
-            tired.life,
+            account.life,
             "Ana got as far as the third floor of the Caves, and was good at bow, for what that was worth."
         );
-        assert_eq!(tired.numbers, "Blow 5. Outnumbered by 2. Rest 0.");
+        assert_eq!(account.numbers, "Blow 5. Outnumbered by 2. Rest 0.");
+        let spare = self::account("Ana", Some(&death_of(Some(9))), &life);
+        assert_eq!(spare.numbers, "Blow 5. Outnumbered by 2. Rest 9.");
+        assert!(!account.told.contains("you"), "{}", account.told);
+    }
 
-        let asleep = dead(
-            "Ana",
-            &game::DeathView {
-                resting: true,
-                rest_left: Some(9),
-                ..death.clone()
-            },
+    #[test]
+    fn the_death_screen_and_the_fallen_list_are_the_same_telling() {
+        let life = life_of(&record(Some(facts()), 7));
+        let account = account("Ana", Some(&death_of(Some(0))), &life);
+        let first = life.told.first().unwrap();
+        assert!(account.told.starts_with(first.as_str()));
+        assert!(
+            self::life(&life).contains(first.as_str()),
+            "{}",
+            self::life(&life)
         );
-        assert!(asleep.told.ends_with("and Ana was asleep when it started."));
-        assert_eq!(asleep.numbers, "Blow 5. Outnumbered by 2. Rest 9.");
+    }
 
-        let woken = dead(
-            "Ana",
-            &game::DeathView {
-                just_woken: true,
-                ..death.clone()
-            },
+    #[test]
+    fn the_same_seed_and_facts_give_the_same_account_and_the_seed_changes_it() {
+        let told = |seed| life_of(&record(Some(facts()), seed)).told;
+        assert_eq!(told(7), told(7));
+        assert!(
+            (0..40).any(|seed| told(seed) != told(7)),
+            "the seed changes nothing"
         );
-        assert!(woken.told.ends_with("and Ana had only just woken."));
+    }
 
-        let spare = dead(
-            "Ana",
-            &game::DeathView {
-                outnumbered: 0,
-                rest_left: Some(9),
-                ..death
-            },
-        );
-        assert_eq!(spare.told, "A goblin's blow ended it.");
-        assert_eq!(spare.numbers, "Blow 5. Rest 9.");
-        for text in [&tired.told, &asleep.told, &woken.told, &spare.told] {
-            assert!(!text.contains("you") && !text.contains("rest"), "{text}");
-        }
+    #[test]
+    fn a_record_without_facts_shows_the_plain_line() {
+        let life = life_of(&record(None, 7));
+        assert_eq!(life.told.len(), 1, "{:?}", life.told);
+        assert!(life.told[0].contains("Ana"), "{:?}", life.told);
+        assert!(life.told[0].contains("goblin"), "{:?}", life.told);
+        let abandoned = game::Record {
+            ending: game::legacy::Ending::Abandoned,
+            ..record(None, 7)
+        };
+        assert!(life_of(&abandoned).told.is_empty());
     }
 
     #[test]

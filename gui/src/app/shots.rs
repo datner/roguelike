@@ -160,10 +160,18 @@ fn legacy_scene(name: &str) -> Option<Harness<'static, App>> {
 /// and a place. `None` if the fixture hero outlives the wait. The game has no
 /// way to hand a session a death, so this is the only honest one.
 fn killed_scene() -> Option<Harness<'static, App>> {
-    explore_until("shot-death-run", |app| {
+    let mut harness = explore_until("shot-death-run", |app| {
         app.game()
             .is_some_and(|game| game.session.death_panel().is_some())
-    })
+    })?;
+    // The player's death closes the light and holds the account back for 1.5 s: let the
+    // clock run past it, so the shot is the account and not the dark before it.
+    let start = harness.state().started;
+    set_clock(Some(
+        start + AUTO_STEP * 3001 + std::time::Duration::from_secs(5),
+    ));
+    harness.step();
+    Some(harness)
 }
 
 /// A chasm's `░` rim in view, seen once (look, slice 3): down to the first

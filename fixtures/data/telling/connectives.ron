@@ -1,0 +1,8 @@
+// How a clause or a phrase hangs on the sentence before it, by that sentence's role
+// (`host`; none for any). A phrase brings its own comma when it wants one.
+// [Claude]: not yet passed by the owner.
+[
+    (form: Clause, words: [", and ", "; ", ", and "]),
+    (host: Some(Close), form: Clause, words: [", and ", "; "]),
+    (form: Phrase, words: [" "]),
+]

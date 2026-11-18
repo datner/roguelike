@@ -3,7 +3,7 @@ permalink: roguelike/plans/telling
 title: telling
 type: note
 status: open
-open_slices: 7
+open_slices: 6
 ---
 
 # Plan: telling — text that is told is built from facts, by a speaker with an angle
@@ -289,7 +289,7 @@ fact scores at most 40 under the 0-100 weights, so it is never told in play yet.
 
 Fix-up after the owner's read of the samples: `Fact::Blow` gained `fall` (from `DamageCause::Fall`) and a fall is worded as something the character did; `OwnDoing` and `Skill` fragments say what happened and name the skill; depth is told as a phrase or clause that reads on; `Depth` with the deepest floor weighs `DEEPEST` (110, above the cap) so a shun leaves it 50 and `ironic` tells it as an aside. The owner's examples are now `slow-decline` seed 59 and `ironic` seed 507.
 
-### 3. The account — open (development)
+### 3. The account — done (development)
 
 - Replace `front::text`'s fixed account with `telling::tell` for the narrator; keep the dim
   numbers line, the hairline and the camp line as they are.
@@ -303,6 +303,12 @@ Fix-up after the owner's read of the samples: `Fact::Blow` gained `fall` (from `
 
 Done when: the `death` shot shows a told account over the numbers line, the tests pass,
 `scripts/check.sh` is green, the slice is marked done and committed.
+
+Built with these departures: `Words` loads with `Blueprints` (`Blueprints::telling`), the first
+slice to read it; `LifeView.told` holds the telling's sentences and `front::text` lays them
+out; `Record` gained `facts` and `seed` as serde defaults, so the lineage version stays; the
+`death` shot waited on the dying hold and showed the dark before the account, so `killed_scene`
+now runs the clock past it; `fixtures/data/telling/` is a copy of `data/telling/`.
 
 ### 4. Ornaments — open (development)
 

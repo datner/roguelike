@@ -1,0 +1,10 @@
+// The words for `Beyond`, by role (docs/plans/telling.md, A role is the job a fact does).
+// [Claude]: not yet passed by the owner.
+[
+    (id: "beyond-carry", role: Headline, form: Sentence, tone: Flat, text: "{who} had gone further than {they} could carry"),
+    (id: "beyond-turned", role: Headline, form: Sentence, tone: Hard, text: "{who} went on down when {they} should have turned back"),
+    (id: "beyond-business", role: Headline, form: Sentence, tone: Wry, text: "{who} had no business being that deep"),
+    (id: "beyond-state", role: Aside, form: Clause, tone: Flat, text: "{they} had come down in no state for it"),
+    (id: "beyond-wise", role: Aside, form: Clause, tone: Wry, text: "{they} had gone further down than was wise"),
+    (id: "beyond-turned-a", role: Aside, form: Clause, tone: Hard, text: "{they} should have turned back"),
+]
