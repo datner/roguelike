@@ -9,7 +9,9 @@ permalink: roguelike/events
 How behaviour flows through `game`: parts react to events, and only commands change the world.
 A reference for working on resolution code, written from the code as of commit `f5bf371`
 (2026-11-27). The why is in [[0002-command-queue]]; what the system does badly, and the
-options for fixing it, is in [[modularity]].
+options for fixing it, is in [[modularity]]. **Being replaced:** every action becomes a bracket
+(Attempt, Do, Done), decided in [[0037-every-action-is-bracketed]] and built by
+[[modular-resolution]]; each of its slices brings this page up to date as it lands.
 
 ## The shape
 

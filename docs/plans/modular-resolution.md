@@ -165,9 +165,12 @@ damage and armor that absorbs a blow still stops its poison (ADR 0037).
 - **Principles.** `style::principle` takes the `Action` and answers only for a style whose skill is
   in `follows`. `riposte` handles `Done<Strike>` (outcome `PerfectDodge`, at the defender, a melee
   means), builds its own `Strike` with `Action::of`, and reacts only if that follows the style.
-- **Draw order.** Every slice keeps today's draws except slice 7, which may reorder a path's combat
-  draws to fit `Strike`. If it does, run `cargo balance`, commit the report and name the moved
-  numbers in the report to the main session (noise, not balance).
+- **Draw order.** Any slice may reorder combat draws when it makes the code simpler; the test suite
+  is the guard, not the bench. A test that pinned a seeded draw is updated, with the reorder named
+  in the commit. The bench runs once, in slice 12; numbers it moved get tuned later, as balance.
+- **Docs move with the code.** Each slice updates `docs/events.md`, `game/CLAUDE.md` and the
+  `add-command` skill for what it changed, so the knowledge base answers questions about the
+  system as it stands after every commit, not only after slice 12.
 - **Proof of containment** (slice 11): parts, means and one verb that live in `testkit` and test
   data only, each a worked case, with no edit to `command.rs`, `combat.rs`, `ranged.rs` or
   `spell.rs`.
@@ -183,8 +186,8 @@ damage and armor that absorbs a blow still stops its poison (ADR 0037).
 
 Done when: all of these hold.
 - no event carries `Mastery` or a `now` a handler could read from `ctx`;
-- all tests pass unchanged;
-- `cargo balance --check` reports no moved number;
+- all tests pass, changed only where a draw reorder (named in the commit) moved a seeded one;
+- `docs/events.md` and `game/CLAUDE.md` describe the system as this slice left it;
 - `scripts/check.sh --changed` is green;
 - the slice is marked done and committed.
 
@@ -221,8 +224,8 @@ Done when: all of these hold.
 
 Done when: all of these hold.
 - the tests above pass;
-- all existing tests pass unchanged;
-- `cargo balance --check` reports no moved number;
+- all tests pass, changed only where a draw reorder (named in the commit) moved a seeded one;
+- `docs/events.md` and `game/CLAUDE.md` describe the system as this slice left it;
 - `scripts/check.sh --changed` is green;
 - the slice is marked done and committed.
 
@@ -242,8 +245,8 @@ Done when: all of these hold.
 
 Done when: all of these hold.
 - only the verbs slices 4–8 move, and bookkeeping, still have arms in `cost::of`;
-- all tests pass unchanged;
-- `cargo balance --check` reports no moved number;
+- all tests pass, changed only where a draw reorder (named in the commit) moved a seeded one;
+- `docs/events.md` and `game/CLAUDE.md` describe the system as this slice left it;
 - `scripts/check.sh --changed` is green;
 - the slice is marked done and committed.
 
@@ -259,8 +262,8 @@ Done when: all of these hold.
 
 Done when: all of these hold.
 - the `Armor` and `OnHit` tests pass on their new events;
-- all tests pass unchanged;
-- `cargo balance --check` reports no moved number;
+- all tests pass, changed only where a draw reorder (named in the commit) moved a seeded one;
+- `docs/events.md` and `game/CLAUDE.md` describe the system as this slice left it;
 - `scripts/check.sh --changed` is green;
 - the slice is marked done and committed.
 
@@ -276,12 +279,11 @@ Done when: all of these hold.
   sure rule after every part has answered (ADR 0036).
 - Fold `PerfectDodge` and `Deflected` into `Done<Strike>`. The deflected striker's `unbalance` is
   `Strike`'s Do.
-- Keep melee's combat draws in today's order. Why: this slice is a move, and the bench proves it.
 
 Done when: all of these hold.
 - `combat.rs` fires no `AttackOdds`, `PerfectDodge` or `Deflected`;
-- all tests pass unchanged;
-- `cargo balance --check` reports no moved number;
+- all tests pass, changed only where a draw reorder (named in the commit) moved a seeded one;
+- `docs/events.md` and `game/CLAUDE.md` describe the system as this slice left it;
 - `scripts/check.sh --changed` is green;
 - the slice is marked done and committed.
 
@@ -299,6 +301,7 @@ Done when: all of these hold.
 Done when: all of these hold.
 - the tests above pass;
 - the existing riposte tests pass;
+- `docs/events.md` and `game/CLAUDE.md` describe the system as this slice left it;
 - `scripts/check.sh --changed` is green;
 - the slice is marked done and committed.
 
@@ -314,6 +317,7 @@ Done when: all of these hold.
 Done when: all of these hold.
 - `ranged.rs` calls neither `combat::resolve` nor `effect::pay`;
 - all tests pass (a test that pinned a seeded draw is updated only where the reorder explains it);
+- `docs/events.md` and `game/CLAUDE.md` describe the system as this slice left it;
 - `scripts/check.sh --changed` is green;
 - the slice is marked done and committed.
 
@@ -333,6 +337,7 @@ Done when: all of these hold.
 Done when: all of these hold.
 - `spell.rs` and `technique.rs` call neither `combat::resolve` nor `effect::pay`;
 - all tests pass;
+- `docs/events.md` and `game/CLAUDE.md` describe the system as this slice left it;
 - `scripts/check.sh --changed` is green;
 - the slice is marked done and committed.
 
@@ -350,6 +355,7 @@ Done when: all of these hold.
 Done when: all of these hold.
 - no `match` on a delivery remains in `game`;
 - the tests pass;
+- `docs/events.md` and `game/CLAUDE.md` describe the system as this slice left it;
 - `scripts/check.sh --changed` is green;
 - the slice is marked done and committed.
 
@@ -362,6 +368,7 @@ Done when: all of these hold.
 Done when: all of these hold.
 - `DamageType` is gone;
 - the save round-trip tests pass;
+- `docs/events.md` and `game/CLAUDE.md` describe the system as this slice left it;
 - `scripts/check.sh --changed` is green;
 - the slice is marked done and committed.
 
@@ -391,27 +398,19 @@ Done when: all of these hold.
 - the tests pass;
 - the slice's diff touches only `testkit.rs`, test modules, test data and the `Command` variants
   of `Eat` and `Resist`;
+- `docs/events.md` and `game/CLAUDE.md` describe the system as this slice left it;
 - `scripts/check.sh --changed` is green;
 - the slice is marked done and committed.
 
 ### 12. Docs and the whole check — open (mechanical)
 
-- Rewrite `docs/events.md` for the bracket:
-  - the shape;
-  - `Ctx`;
-  - the three ways to fire, which become Attempt, `push` and `react`;
-  - handlers in play;
-  - the riposte example.
-
-  Delete "The three strike paths".
+- Read `docs/events.md`, `game/CLAUDE.md` (command.rs, event.rs) and the `add-command` skill
+  against the code; fix what the slices left stale. "The three strike paths" is gone by now; if
+  not, delete it.
 - In `docs/modularity.md`, mark each cause and gap fixed, with its slice.
 - Set ADR 0037's `status` to accepted, and its row in `docs/decisions/README.md`.
-- Update `game/CLAUDE.md`:
-  - `command.rs`: every action goes through `bracket`, a new verb is an `impl Verb`;
-  - `event.rs`: `Ctx`'s fields;
-  - the `add-command` skill: the verb recipe.
-- Run `scripts/check.sh full` and `cargo balance --check`. If numbers moved, commit
-  `bench/report.*` and list them.
+- Run `scripts/check.sh full`, then `cargo balance`; commit `bench/report.*` and list the moved
+  numbers in the report (to tune later, not to fix here).
 
 Done when: all of these hold.
 - `scripts/check.sh full` is green;

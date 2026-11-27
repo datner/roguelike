@@ -94,7 +94,8 @@ Each of these edits two to four resolvers today, which is the problem in small.
 
 ## Options to weigh
 
-In order of payoff; the session decides, writes an ADR and a tiered plan.
+In order of payoff. **Decided** (2026-11-27): 1–3 as one bracket for every action, not only
+strikes, in [[0037-every-action-is-bracketed]], built by [[modular-resolution]]; 4 is the next plan.
 
 1. **One strike pipeline with an event at every stage**, fixed up front (odds, outcome, crit,
    damage, landed, after): `blow`, `launch` and the spell strike become deliveries of one

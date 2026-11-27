@@ -143,8 +143,8 @@ across the room.
   its style. A riposte is a reaction built like any action, and it strikes only if that action
   follows the style.
 - **Determinism** (ADR 0005). An Attempt never draws. Each Do draws a fixed number of times, and adds
-  a roll only when a chance is above zero. Folding the three strike paths into one `Strike` may
-  reorder combat draws once; the bench is re-run and the moved numbers named.
+  a roll only when a chance is above zero. Reordering draws to simplify the code is allowed;
+  the numbers the bench then moves are tuned as balance.
 
 ## Consequences
 
