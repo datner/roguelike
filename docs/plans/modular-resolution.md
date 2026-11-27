@@ -501,6 +501,9 @@ Done when: all of these hold.
   (`damage_type::scoped`) instead of `resolved` components; move them to the `resolved` pattern so
   no serializer depends on hidden state.
 - Follow-up from slice 8: technique refusals are strings; make them reasons, as casts' are.
+- Follow-up from slice 11: a handler is not told its holder, so the test lava part stores its own
+  `Entity` and the shield finds its refusal through `Turn::latest_exit`; give `Ctx` the holder
+  before a real hazard or shield lands in content.
 
 ## Connections
 
