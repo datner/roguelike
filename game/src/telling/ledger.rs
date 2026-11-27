@@ -258,7 +258,7 @@ fn health(world: &World, entity: Entity) -> Option<Health> {
 fn foes_in_view(state: &GameState) -> Vec<(u64, (i32, i32))> {
     let world = &state.world;
     let player = state.player;
-    world
+    let mut foes: Vec<_> = world
         .query::<(Entity, &Position, &SpawnSeq)>()
         .with::<&Health>()
         .without::<&Dead>()
@@ -269,7 +269,11 @@ fn foes_in_view(state: &GameState) -> Vec<(u64, (i32, i32))> {
                 && crate::side::enemies(world, player, other)
         })
         .map(|(_, pos, seq)| (seq.0, (pos.x, pos.y)))
-        .collect()
+        .collect();
+    // By `SpawnSeq`, not query order: a loaded world keeps entities in another order,
+    // and the ledger is saved (ADR 0006).
+    foes.sort_unstable_by_key(|&(seq, _)| seq);
+    foes
 }
 
 fn ledger_mut(state: &mut GameState) -> Option<hecs::RefMut<'_, Ledger>> {

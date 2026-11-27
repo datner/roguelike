@@ -328,7 +328,15 @@ proptest! {
                     .iter()
                     .find(|fx| matches!(fx, Fx::Damage { at, .. } if *at == preview.landing))
             {
-                prop_assert!(amount <= preview.damage.1, "{} over {:?}", amount, preview.damage);
+                // An opening pays more than the range shown; the preview names it
+                // apart (`opening`, ADR 0036).
+                let most = match &preview.opening {
+                    Some(crate::aim::Opening::Open { pct, .. }) => {
+                        crate::effect::paid(preview.damage.1, Some(*pct))
+                    }
+                    _ => preview.damage.1,
+                };
+                prop_assert!(amount <= most, "{} over {:?}", amount, preview.damage);
             }
         }
     }

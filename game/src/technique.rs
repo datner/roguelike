@@ -1120,15 +1120,16 @@ pub(crate) fn winding_up(world: &World, actor: Entity) -> Option<Entity> {
 }
 
 /// Making `target` an opening, or moving it, while it winds up staggers it:
-/// the wind-up ends with no blow. Plain damage does not (ADR 0036).
-pub(crate) fn stagger(state: &mut GameState, target: Entity) {
+/// /// Whether there was a wind-up to break.
+pub(crate) fn stagger(state: &mut GameState, target: Entity) -> bool {
     let Some(telegraph) = winding_up(&state.world, target) else {
-        return;
+        return false;
     };
     holding::detach(&mut state.world, target, telegraph);
     let _ = state.world.despawn(telegraph);
     let message = Subject::of(&state.world, target).sentence("stagger", "");
     state.log.push(message);
+    true
 }
 
 /// Every tile a wind-up in view will strike, for drawing.
@@ -1238,14 +1239,14 @@ fn shove(state: &mut GameState, pusher: Entity, target: Entity, tiles: i32) {
     crate::sleep::harmed(state, target);
     // Before a drop too: the player hauls out of water where the shove left them.
     crate::command::relocate(state, target, at, crate::fx::Moved::Shoved);
-    if at != start {
-        stagger(state, target);
-    }
+    // A broken wind-up leaves it open: a free shove makes no opening of its own.
+    let broken = at != start && stagger(state, target);
     match ends {
         Ends::Drop(Tile::DeepWater) => return state.commands.push_back(Command::Sink(target)),
         Ends::Drop(_) => return state.commands.push_back(Command::Fall(target)),
         // Driven into something solid: an opening. A shove across open floor makes none.
         Ends::Stopped => crate::effect::unbalance(state, target),
+        Ends::Free if broken => crate::effect::unbalance(state, target),
         Ends::Free => {}
     }
     let shoved = Subject::of(&state.world, target);
@@ -1704,10 +1705,11 @@ mod tests {
     }
 
     #[test]
-    fn a_shove_across_open_floor_staggers_a_wind_up() {
+    fn a_shove_across_open_floor_staggers_a_wind_up_and_leaves_it_open() {
         let (mut state, brute, shove) = winding_brute_and("Shove");
         perform_at_brute(&mut state, shove);
         assert!(winding_up(&state.world, brute).is_none());
+        assert!(crate::effect::is_open(&state.world, brute, state.now));
     }
 
     #[test]
