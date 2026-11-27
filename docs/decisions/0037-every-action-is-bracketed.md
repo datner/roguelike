@@ -120,8 +120,8 @@ across the room.
     costs nothing today.
   - *Reactions are bounded.* A reaction more than `MAX_REACTIONS` deep from its root (3) ends
     `Refused` (reason `exhausted`). Without a bound, two fencers who never miss a perfect dodge
-    riposte each other until `MAX_COMMANDS_PER_STEP` clears both queues. Whether a riposte may
-    itself be riposted is content's: its part checks whether `during.cause` is a reaction.
+    riposte each other until `MAX_COMMANDS_PER_STEP` clears both queues. A riposte may itself be
+    riposted (the owner's call): the cap is the only bound.
   - *The actor's side hears first.* A Done fires at the actor, then at what it acted on, so in
     a mutual reaction the actor's is queued first. That is deterministic, and accepted.
 - **One turn's actions** live in `GameState.turn`, cleared when both queues drain and never saved.
