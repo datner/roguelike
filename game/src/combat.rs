@@ -7,7 +7,7 @@ use hecs::{Entity, World};
 use rand::RngExt;
 use rand_pcg::Pcg64;
 
-use crate::action::{Asked, Attempt, Done, Exit, Reach};
+use crate::action::{Asked, Attempt, Cause, Done, Exit, Reach};
 use crate::command::DamageCause;
 use crate::damage::Damage;
 use crate::effect::BASIS_POINTS;
@@ -247,16 +247,18 @@ impl BlowMods {
 }
 
 /// One blow from `attacker` at `target`, `via` a technique if one strikes it:
-/// a `Strike` run through its bracket now, so the caller reads how it landed
-/// (a bump's shove, a technique's riders). A bump is a blow with no mods and
-/// no `via`. `None` if `attacker` has nothing to strike with, or the strike
-/// was refused or interrupted.
+/// a `Strike` run through its bracket now (`strike::run`), so the caller
+/// reads how it landed (a bump's shove, a technique's riders). A bump is a
+/// blow with no mods and no `via`, and no cause; a technique's is caused by
+/// its `Perform`. `None` if `attacker` has nothing to strike with, or the
+/// strike was refused or interrupted.
 pub(crate) fn blow(
     state: &mut GameState,
     attacker: Entity,
     target: Entity,
     mods: &BlowMods,
     via: Option<Entity>,
+    cause: Option<Cause>,
 ) -> Option<Outcome> {
     let (dice, _) = blow_strike(&state.world, state.blueprints.skills(), attacker, mods)?;
     let strike = Strike {
@@ -265,12 +267,7 @@ pub(crate) fn blow(
         xp_pct: mods.xp_pct,
         ..Strike::of(attacker, target, dice)
     };
-    let id = state.turn.next_id();
-    crate::command::bracket(state, strike, None);
-    match state.turn.exit::<Strike>(id)? {
-        Exit::Did(struck) => Some(struck.outcome),
-        Exit::Refused(_) | Exit::Interrupted => None,
-    }
+    crate::strike::run(state, strike, cause).map(|struck| struck.outcome)
 }
 
 /// One melee hit before armor: how much, and of which kinds.
@@ -1649,7 +1646,7 @@ mod odds_tests {
         let before = state.world.get::<&Health>(goblin).unwrap().current;
         let player = state.player;
         let mods = BlowMods::bump(&state.world, player);
-        let outcome = blow(state, player, goblin, &mods, None).unwrap();
+        let outcome = blow(state, player, goblin, &mods, None, None).unwrap();
         crate::command::apply_commands(state);
         let after = state.world.get::<&Health>(goblin).unwrap().current;
         (outcome, before - after)
@@ -1735,7 +1732,7 @@ mod odds_tests {
         state.world.get::<&mut Health>(goblin).unwrap().current = 10_000;
         for _ in 0..20 {
             crate::testkit::open(&mut state, goblin);
-            let outcome = blow(&mut state, player, goblin, &mods, None).unwrap();
+            let outcome = blow(&mut state, player, goblin, &mods, None, None).unwrap();
             crate::command::apply_commands(&mut state);
             assert_eq!(outcome, Outcome::Hit);
             assert!(!crate::effect::is_open(&state.world, goblin, state.now));
@@ -1756,7 +1753,7 @@ mod odds_tests {
         crate::testkit::open(&mut state, player);
         let before = state.world.get::<&Health>(player).unwrap().current;
         assert_eq!(
-            blow(&mut state, goblin, player, &mods, None),
+            blow(&mut state, goblin, player, &mods, None, None),
             Some(Outcome::Hit)
         );
         crate::command::apply_commands(&mut state);

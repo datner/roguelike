@@ -190,11 +190,11 @@ pub fn take_turn(state: &mut GameState, action: PlayerAction) {
                 state.log.push("You don't know that spell.");
                 return;
             };
-            Command::Cast {
+            Command::from(crate::spell::Cast {
                 actor: player,
                 spell,
                 at,
-            }
+            })
         }
         PlayerAction::Perform { technique, at } => {
             let known = crate::technique::known(&state.world, player);
@@ -202,11 +202,11 @@ pub fn take_turn(state: &mut GameState, action: PlayerAction) {
                 state.log.push("You don't know that technique.");
                 return;
             };
-            Command::Perform {
+            Command::from(crate::technique::Perform {
                 actor: player,
                 technique,
                 at,
-            }
+            })
         }
         PlayerAction::Study(item) => {
             let Some(item) = item.find(&state.world, &carried(state)) else {

@@ -1,6 +1,7 @@
 // Why an action is refused (game::reason, ADR 0037): a part refusing an
 // Attempt names one of these, and a preview reads `says` to the player.
-// `exhausted` (an action too many reactions deep) and `out_of_reach` are the bracket's own.
+// `exhausted` (an action too many reactions deep) and `out_of_reach` are the bracket's own;
+// `not_ready` to `no_way` refuse a cast (game::spell). The game's code names all of these.
 [
     (name: "exhausted", says: "Too much is happening at once."),
     (name: "out_of_reach", says: "It is out of reach."),
@@ -8,4 +9,5 @@
     (name: "no_mana", says: "Not enough mana."),
     (name: "no_room", says: "You can't hold any more summons."),
     (name: "fatal", says: "That would kill you."),
+    (name: "no_way", says: "You have no way to cast that."),
 ]

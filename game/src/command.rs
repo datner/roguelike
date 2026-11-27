@@ -1,7 +1,5 @@
 //! `Command` and `apply_commands`: the only place the world is mutated during play (ADR 0002).
 
-use std::ops::ControlFlow;
-
 use hecs::Entity;
 use rand::RngExt;
 
@@ -18,7 +16,7 @@ use crate::entity::{
     Strikes, Summoned, Weapon,
 };
 use crate::equipment;
-use crate::event::{Ctx, Out, Side, settle};
+use crate::event::{Ctx, Out, settle};
 use crate::fov;
 use crate::fx;
 use crate::grammar::Subject;
@@ -115,17 +113,11 @@ pub(crate) enum Command {
     Nock(verbs::Nock, Option<Cause>),
     Quiver(verbs::Quiver, Option<Cause>),
     /// Cast `spell`, which `actor` knows, at the tile `at` (ADR 0014).
-    Cast {
-        actor: Entity,
-        spell: Entity,
-        at: (i32, i32),
-    },
+    Cast(spell::Cast, Option<Cause>),
+    /// A cast's price, taken (`Cast`'s first consequence).
+    Pay(spell::Pay, Option<Cause>),
     /// Perform `technique`, which `actor` knows, at the tile `at` (ADR 0024).
-    Perform {
-        actor: Entity,
-        technique: Entity,
-        at: (i32, i32),
-    },
+    Perform(crate::technique::Perform, Option<Cause>),
     Ride(verbs::Ride, Option<Cause>),
     Recharge(verbs::Recharge, Option<Cause>),
     Study(verbs::Study, Option<Cause>),
@@ -243,6 +235,9 @@ impl Command {
             Command::ApplyEffect(verb, None) => Command::ApplyEffect(verb, cause),
             Command::BleedTick(verb, None) => Command::BleedTick(verb, cause),
             Command::Regenerate(verb, None) => Command::Regenerate(verb, cause),
+            Command::Cast(verb, None) => Command::Cast(verb, cause),
+            Command::Pay(verb, None) => Command::Pay(verb, cause),
+            Command::Perform(verb, None) => Command::Perform(verb, cause),
             other => other,
         }
     }
@@ -289,10 +284,9 @@ impl Command {
             Command::Fire(verb, _) => verb.participants(),
             Command::Land(verb, _) => verb.participants(),
             Command::FindItems(actor) => [Some(actor), None],
-            Command::Cast { actor, spell, .. } => [Some(actor), Some(spell)],
-            Command::Perform {
-                actor, technique, ..
-            } => [Some(actor), Some(technique)],
+            Command::Cast(verb, _) => verb.participants(),
+            Command::Pay(verb, _) => verb.participants(),
+            Command::Perform(verb, _) => verb.participants(),
             Command::Attack { attacker, target } => [Some(attacker), Some(target)],
             Command::Break(actor)
             | Command::Stand(actor)
@@ -375,6 +369,9 @@ pub(crate) fn apply_commands(state: &mut GameState) {
             Command::ApplyEffect(verb, cause) => bracket(state, verb, cause),
             Command::BleedTick(verb, cause) => bracket(state, verb, cause),
             Command::Regenerate(verb, cause) => bracket(state, verb, cause),
+            Command::Cast(verb, cause) => bracket(state, verb, cause),
+            Command::Pay(verb, cause) => bracket(state, verb, cause),
+            Command::Perform(verb, cause) => bracket(state, verb, cause),
             _ => apply_unbracketed(state, command),
         }
     }
@@ -504,9 +501,6 @@ fn apply_unbracketed(state: &mut GameState, command: Command) {
     {
         return;
     }
-    if let Some((actor, cost)) = cost::of(&command) {
-        charge(state, actor, cost);
-    }
     match command {
         // Bracketed, by `apply_commands`.
         Command::Move(..)
@@ -545,13 +539,10 @@ fn apply_unbracketed(state: &mut GameState, command: Command) {
         | Command::Die(..)
         | Command::ApplyEffect(..)
         | Command::BleedTick(..)
-        | Command::Regenerate(..) => {}
-        Command::Cast { actor, spell, at } => spell::cast(state, actor, spell, at),
-        Command::Perform {
-            actor,
-            technique,
-            at,
-        } => crate::technique::perform(state, actor, technique, at),
+        | Command::Regenerate(..)
+        | Command::Cast(..)
+        | Command::Pay(..)
+        | Command::Perform(..) => {}
         Command::Attack { attacker, target } => attack(state, attacker, target),
         Command::Notice { actor, at } => crate::ai::remember(state, actor, at),
         Command::Break(actor) => crate::ai::break_off(state, actor),
@@ -575,26 +566,15 @@ fn apply_unbracketed(state: &mut GameState, command: Command) {
 }
 
 /// Fires `ev` at `target` on side `at`, outside any bracket, and queues what
-/// the handlers push (`react` to `set_off`). For an event no verb's Attempt
-/// or Done has folded in yet.
+/// the handlers push (`react` to `set_off`): for tests that tell a part one
+/// Done by hand. Every action is bracketed, so play never fires outside one.
+#[cfg(test)]
 pub(crate) fn dispatch<E: 'static>(
     state: &mut GameState,
     target: Entity,
-    at: Side,
+    at: crate::event::Side,
     ev: E,
-) -> ControlFlow<E, E> {
-    let (flow, pushed, reacted) = fire_outside(state, target, at, ev);
-    state.commands.extend(pushed);
-    state.set_off.extend(reacted);
-    flow
-}
-
-fn fire_outside<E: 'static>(
-    state: &mut GameState,
-    target: Entity,
-    at: Side,
-    ev: E,
-) -> (ControlFlow<E, E>, Vec<Command>, Vec<Command>) {
+) -> std::ops::ControlFlow<E, E> {
     let mut out = Out::default();
     let mut ctx = Ctx {
         world: &state.world,
@@ -603,14 +583,14 @@ fn fire_outside<E: 'static>(
         now: state.now,
         during: None,
         turn: &state.turn,
-        // Every handler today is combat; give events their own stream (and a
-        // new `rng::stream` id) when another subsystem starts firing them.
         rng: &mut state.rngs.combat,
         out: &mut out,
     };
     let flow = state.events.fire(&mut ctx, target, at, ev);
     let (pushed, reacted) = out.into_parts();
-    (flow, pushed, reacted)
+    state.commands.extend(pushed);
+    state.set_off.extend(reacted);
+    flow
 }
 
 /// Actors without `Energy` (not scheduled, e.g. in tests) act for free.
@@ -712,17 +692,20 @@ pub(crate) fn reject_input(state: &mut GameState, command: &Command) -> bool {
             };
             state.log.push(message);
         }
-        Command::Cast { actor, spell, at } => {
+        Command::Cast(spell::Cast { actor, spell, at }, _) => {
             let Err(message) = spell::check_cast(state, actor, spell, at) else {
                 return false;
             };
             state.log.push(message);
         }
-        Command::Perform {
-            actor,
-            technique,
-            at,
-        } => {
+        Command::Perform(
+            crate::technique::Perform {
+                actor,
+                technique,
+                at,
+            },
+            _,
+        ) => {
             let Err(message) = crate::technique::check_perform(state, actor, technique, at) else {
                 return false;
             };
@@ -1218,7 +1201,7 @@ pub(crate) fn drop_item(state: &mut GameState, actor: Entity, item: Entity) {
 fn attack(state: &mut GameState, attacker: Entity, target: Entity) {
     let mods = combat::BlowMods::bump(&state.world, attacker);
     let victims = shaped_victims(state, attacker, target);
-    let outcome = combat::blow(state, attacker, target, &mods, None);
+    let outcome = combat::blow(state, attacker, target, &mods, None, None);
     // A hit knocks back through the shove rider, queued after the damage so
     // the dead are not shoved (`technique::ride` checks health too).
     if let (Some(combat::Outcome::Hit), Some(Strikes::Back(tiles))) =
@@ -1235,7 +1218,7 @@ fn attack(state: &mut GameState, attacker: Entity, target: Entity) {
     }
     // Second victims take an ordinary blow each, after the target's (ADR 0028).
     for victim in victims {
-        let _ = combat::blow(state, attacker, victim, &mods, None);
+        let _ = combat::blow(state, attacker, victim, &mods, None, None);
     }
 }
 

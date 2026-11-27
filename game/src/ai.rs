@@ -95,12 +95,13 @@ pub(crate) fn decide(state: &GameState, actor: Entity) -> Command {
         Plan::Step(_, dir) | Plan::Open(dir) | Plan::Bump(dir, _) => {
             Command::from(Move { actor, dir })
         }
-        Plan::Cast { spell, at, .. } => Command::Cast { actor, spell, at },
-        Plan::Perform { technique, at, .. } => Command::Perform {
+        Plan::Cast { spell, at, .. } => crate::spell::Cast { actor, spell, at }.into(),
+        Plan::Perform { technique, at, .. } => crate::technique::Perform {
             actor,
             technique,
             at,
-        },
+        }
+        .into(),
         Plan::Draw { .. } => Command::from(crate::verbs::Draw(actor)),
         Plan::Inert | Plan::Asleep | Plan::Winding(_) | Plan::Unaware | Plan::Wait => {
             Command::from(Wait { actor })
@@ -1556,7 +1557,7 @@ mod tests {
         assert!(!snap(&state), "the first shot: it came in ready");
         state.run(Command::from(crate::verbs::Draw(archer)));
         let shot = decide(&state, archer);
-        assert!(matches!(shot, Command::Perform { .. }), "then it looses");
+        assert!(matches!(shot, Command::Perform(..)), "then it looses");
         state.run(shot);
         assert!(!snap(&state), "it stood to shoot again");
         state.now = state.now.after(100);
@@ -1586,7 +1587,7 @@ mod tests {
         state.now = state.now.after(1);
         assert!(aimed(&state), "the draw holds");
         let shot = decide(&state, archer);
-        assert!(matches!(shot, Command::Perform { .. }), "it looses");
+        assert!(matches!(shot, Command::Perform(..)), "it looses");
         state.run(shot);
         state.now = state.now.after(1);
         assert!(!aimed(&state), "the loose spent it");

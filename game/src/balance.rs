@@ -535,24 +535,24 @@ fn command(state: &GameState, act: &Act, target: Entity) -> Option<Command> {
             };
             Some(Command::from(Move { actor: player, dir }))
         }
-        Act::Perform(name) => Some(Command::Perform {
+        Act::Perform(name) => Some(Command::from(technique::Perform {
             actor: player,
             technique: named(state, technique::known(&state.world, player), name)?,
             at,
-        }),
+        })),
         Act::Spend(name) => {
             let open = crate::effect::is_open(&state.world, target, state.now);
-            open.then_some(Command::Perform {
+            open.then_some(Command::from(technique::Perform {
                 actor: player,
                 technique: named(state, technique::known(&state.world, player), name)?,
                 at,
-            })
+            }))
         }
-        Act::Cast(name) => Some(Command::Cast {
+        Act::Cast(name) => Some(Command::from(crate::spell::Cast {
             actor: player,
             spell: named(state, crate::view::castable(state), name)?,
             at,
-        }),
+        })),
         Act::Fire => Some(crate::ranged::Fire { actor: player, at }.into()),
         Act::Draw { far } => {
             let distance = crate::ranged::distance(from, at);

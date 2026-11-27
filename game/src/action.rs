@@ -59,7 +59,8 @@ pub(crate) enum Reach {
     /// A shot or throw, which finds its target along a line: a shot's odds
     /// are previewed as this, so the contact rule never refuses one.
     Flight,
-    #[expect(dead_code, reason = "casts, from slice 8")]
+    /// What a cast's or technique's footprint catches: a spell's strike
+    /// always lands (no odds rolled) until means say so (slice 9).
     Footprint,
     /// A tile, its occupant or whoever enters it: a step.
     Place,
@@ -371,9 +372,15 @@ pub(crate) trait Verb: Copy + Debug + 'static {
     }
 
     /// The verb's own refusal, if no part refused it: what its reach cannot
-    /// cross (a contact strike at a creature beyond its weapon). It reads the
-    /// world only, so it is no draw and no log.
-    fn unreachable(&self, _state: &GameState, _action: &Action) -> Option<ReasonId> {
+    /// cross (a contact strike at a creature beyond its weapon), or what no
+    /// part answered (a cast no discipline claimed, read from `ask` before
+    /// `settle`). It reads the world only, so it is no draw and no log.
+    fn unreachable(
+        &self,
+        _state: &GameState,
+        _action: &Action,
+        _ask: &Self::Ask,
+    ) -> Option<ReasonId> {
         None
     }
 
@@ -398,10 +405,6 @@ pub(crate) struct Attempt<V: Verb> {
 
 impl<V: Verb> Attempt<V> {
     /// Refuses the action for `reason`, and stops every later part.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the first refusing part is slice 5's reach")
-    )]
     pub(crate) fn refuse(mut self, reason: ReasonId) -> ControlFlow<Self, Self> {
         self.refused = Some(reason);
         ControlFlow::Break(self)
@@ -512,7 +515,7 @@ pub(crate) fn attempt<V: Verb>(state: &GameState, action: &Action, verb: V) -> A
             reason,
         })
         .or_else(|| {
-            verb.unreachable(state, action).map(|reason| Why {
+            verb.unreachable(state, action, &ev.ask).map(|reason| Why {
                 by: action.actor,
                 reason,
             })

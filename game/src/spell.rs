@@ -1,7 +1,8 @@
 //! Spells (ADR 0014): what makes a cast possible and what it costs lives in
-//! the caster's disciplines, what it does lives in the spell. A cast fires
-//! `CheckCast` and `PayCost` at the caster, so a discipline is a part with
-//! handlers and `cast` never learns which resources exist.
+//! the caster's disciplines, what it does lives in the spell. A cast is the
+//! `Cast` verb (ADR 0037): a discipline claims, prices or refuses it in
+//! `Attempt<Cast>`, and `Pay` takes that price, so a discipline is a part
+//! with a handler and `cast` never learns which resources exist.
 
 use std::ops::ControlFlow;
 
@@ -9,11 +10,12 @@ use hecs::{Entity, World};
 use rand::RngExt;
 use rand_pcg::Pcg64;
 
+use crate::action::{Action, ActionId, Asked, Attempt, Cause, How, On, Reach, Verb};
 use crate::area;
 use crate::blueprint::Blueprints;
 use crate::cell::Rgb;
-use crate::combat::{Dice, roll_strike};
-use crate::command::{Command, DamageCause, dispatch};
+use crate::combat::Dice;
+use crate::command::{Command, DamageCause};
 use crate::cost::TICKS_PER_TURN;
 use crate::damage::Damage;
 use crate::effect;
@@ -23,52 +25,69 @@ use crate::entity::{
     PoolRates, Position, Recharging, Rider, School, Scroll, Shape, SpawnSeq, Spell, SpellDamage,
     SpellRiders, Stat, Stats, Summon, SummonLimit, Summoned, Timed,
 };
-use crate::event::{Ctx, EventRegistry, Out, Side, settle};
+use crate::event::{Ctx, EventRegistry, Side};
 use crate::fx::Fx;
 use crate::grammar::{Subject, capitalize};
 use crate::holding;
 use crate::map::Tile;
 use crate::prio;
 use crate::ranged::{self, Trail, check_range, flight};
+use crate::reason::ReasonId;
 use crate::side;
 use crate::skill::{self, SkillId};
 use crate::spawn::Spawn;
 use crate::state::GameState;
+use crate::strike::Strike;
 use crate::technique::RiderDef;
-use crate::verbs::{Ride, SpendMana};
+use crate::verbs::{Recharge, Ride, SpendMana, UseUp};
 use crate::view::{CostLine, total_armor};
 
-/// Fired at the caster first, so worn foci and perks can change a cast
-/// before anyone prices it.
+/// `actor` casts `spell` at the tile `at` (ADR 0014): a verb (ADR 0037).
+/// Its Attempt is where foci change the cast, a discipline claims and prices
+/// it (or refuses it) and armor adds a fizzle chance; its Do pushes `Pay`,
+/// rolls the fizzle, then strikes every creature its footprint catches.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct ModifyCast {
-    pub school: School,
+pub(crate) struct Cast {
+    pub actor: Entity,
+    pub spell: Entity,
+    pub at: (i32, i32),
+}
+
+/// What `Attempt<Cast>` asks, in priority order: a worn focus changes
+/// `range`, `power` and `damage` first (`prio::FOCUS`); then the discipline
+/// for the spell's school claims it (`way`), names the `stat` it scales with,
+/// describes its price in `costs` (even when it then refuses, so a list can
+/// show it) and sets the `price` `Pay` takes; a cast already claimed (a
+/// scroll pays its own way, from `ask`) is left alone. Last, what could make
+/// it fizzle, out of 10 000.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Casting {
+    /// `None` for something that is no spell.
+    pub school: Option<School>,
     pub range: i32,
     pub power: i32,
     /// Added to the damage roll.
     pub damage: i32,
+    pub stat: Option<Stat>,
+    pub costs: Vec<CostLine>,
+    /// How the claiming discipline takes its price; `None` while unclaimed.
+    pub way: Option<Way>,
+    /// What `Pay` takes, as the claiming discipline priced it.
+    pub price: Option<Price>,
+    pub fizzle_bp: u32,
 }
 
-/// Asked before a cast: first of the spell itself (a scroll pays its own
-/// way), then of the caster. A discipline for the spell's school sets
-/// `claimed`, the `stat` the spell scales with, and describes its price in
-/// `costs` (even when it then refuses, so a list can show the price); one
-/// that cannot pay sets `blocked` to the reason. A cast already claimed is
-/// left alone.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct CheckCast {
-    pub caster: Entity,
-    pub spell: Entity,
-    pub school: School,
-    pub power: i32,
-    pub claimed: bool,
-    /// Claimed by the spell's own parts: `PayCost` goes to the spell.
-    pub self_paid: bool,
-    pub stat: Option<Stat>,
-    pub blocked: Option<String>,
-    pub costs: Vec<CostLine>,
-    /// How the claiming discipline takes its price.
-    pub way: Option<Way>,
+/// What a cast costs, set in its Attempt by the discipline that claimed it,
+/// and taken by `Pay`'s Do.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Price {
+    /// The spell recharges for this many ticks.
+    Recharge(u64),
+    Mana(u32),
+    /// The caster's own health.
+    Blood(i32),
+    /// The scroll is used up.
+    UseUp,
 }
 
 /// How a cast is paid for, set by the discipline that claims it. Decides
@@ -90,217 +109,131 @@ pub(crate) struct Mastery {
     pub bloodletting: u32,
 }
 
-/// Fired at the caster once a cast is allowed: what could make it fizzle,
-/// as a chance out of 10 000.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct CastRisk {
-    pub caster: Entity,
-    pub school: School,
-    pub fizzle_bp: u32,
-}
+/// `Attempt<Cast>` as its handlers get it: the cast and the answer so far.
+type Asking = Attempt<Cast>;
 
-/// Fired at the caster as the cast happens: every discipline that claimed
-/// the school pays its price by emitting commands.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct PayCost {
-    pub caster: Entity,
-    pub spell: Entity,
-    pub school: School,
-    pub power: i32,
+/// The reason named `name`, which `reason::read` requires of every reasons
+/// file (`reason::SPELL`); the bracket's own if content somehow lacks it.
+fn reason(ctx: &Ctx<'_>, name: &str) -> ReasonId {
+    let reasons = ctx.blueprints.reasons();
+    reasons.id(name).unwrap_or_else(|| reasons.exhausted())
 }
 
 pub(crate) fn register(registry: &mut EventRegistry) {
-    registry.on::<CheckCast, CooldownCasting>(prio::COOLDOWN, Side::Actor, |ctx, rule, mut ev| {
-        if rule.school != ev.school || ev.claimed {
+    registry.on::<Asking, CooldownCasting>(prio::COOLDOWN, Side::Actor, |ctx, rule, mut ev| {
+        if Some(rule.school) != ev.ask.school || ev.ask.way.is_some() {
             return ControlFlow::Continue(ev);
         }
-        ev.way = Some(Way::Cooldown);
-        ev.claimed = true;
-        ev.stat = Some(rule.stat);
-        ev.costs.push(CostLine {
+        let ticks = recharge_ticks(rule, ev.ask.power);
+        ev.ask.way = Some(Way::Cooldown);
+        ev.ask.stat = Some(rule.stat);
+        ev.ask.price = Some(Price::Recharge(ticks));
+        ev.ask.costs.push(CostLine {
             resource: "turn recharge".to_string(),
-            amount: recharge_ticks(rule, ev.power) / TICKS_PER_TURN,
+            amount: ticks / TICKS_PER_TURN,
         });
         let recharging = ctx
             .world
-            .get::<&Recharging>(ev.spell)
+            .get::<&Recharging>(ev.verb.spell)
             .is_ok_and(|recharging| recharging.0.is_active(ctx.now));
         if recharging {
-            let name = ctx
-                .world
-                .get::<&Name>(ev.spell)
-                .map_or_else(|_| "spell".to_string(), |name| name.0.clone());
-            ev.blocked = Some(format!("Your {name} is not ready."));
-            return ControlFlow::Break(ev);
+            return ev.refuse(reason(ctx, crate::reason::NOT_READY));
         }
         ControlFlow::Continue(ev)
     });
-    registry.on::<PayCost, CooldownCasting>(
-        prio::COOLDOWN,
-        Side::Actor,
-        |ctx: &mut Ctx<'_>, rule, ev| {
-            if rule.school == ev.school {
-                ctx.out.push(Command::from(crate::verbs::Recharge {
-                    spell: ev.spell,
-                    duration: recharge_ticks(rule, ev.power),
-                }));
-            }
-            ControlFlow::Continue(ev)
-        },
-    );
 
-    registry.on::<CheckCast, ManaCasting>(prio::MANA, Side::Actor, |ctx, rule, mut ev| {
-        if rule.school != ev.school || ev.claimed {
+    registry.on::<Asking, ManaCasting>(prio::MANA, Side::Actor, |ctx, rule, mut ev| {
+        if Some(rule.school) != ev.ask.school || ev.ask.way.is_some() {
             return ControlFlow::Continue(ev);
         }
-        ev.way = Some(Way::Mana);
-        ev.claimed = true;
-        ev.stat = Some(rule.stat);
+        let caster = ev.verb.actor;
         let price = mana_price(
             rule,
-            ev.power,
-            mastery(ctx.world, ctx.blueprints, ev.caster),
+            ev.ask.power,
+            mastery(ctx.world, ctx.blueprints, caster),
         );
-        let pool =
-            pool(ctx.world, ev.caster).map_or(0, |(mana, rates)| mana.current(rates, ctx.now));
-        ev.costs.push(CostLine {
+        ev.ask.way = Some(Way::Mana);
+        ev.ask.stat = Some(rule.stat);
+        ev.ask.price = Some(Price::Mana(price));
+        ev.ask.costs.push(CostLine {
             resource: "mana".to_string(),
             amount: u64::from(price),
         });
+        let pool = pool(ctx.world, caster).map_or(0, |(mana, rates)| mana.current(rates, ctx.now));
         if pool < price {
-            ev.blocked = Some("Not enough mana.".to_string());
-            return ControlFlow::Break(ev);
-        }
-        ControlFlow::Continue(ev)
-    });
-    registry.on::<PayCost, ManaCasting>(prio::MANA, Side::Actor, |ctx: &mut Ctx<'_>, rule, ev| {
-        if rule.school == ev.school {
-            ctx.out.push(
-                SpendMana {
-                    caster: ev.caster,
-                    amount: mana_price(
-                        rule,
-                        ev.power,
-                        mastery(ctx.world, ctx.blueprints, ev.caster),
-                    ),
-                }
-                .into(),
-            );
+            return ev.refuse(reason(ctx, crate::reason::NO_MANA));
         }
         ControlFlow::Continue(ev)
     });
 
-    registry.on::<CheckCast, SummonLimit>(prio::SUMMON_LIMIT, Side::Actor, |ctx, limit, mut ev| {
-        let Ok(summon) = ctx.world.get::<&Summon>(ev.spell).map(|summon| *summon) else {
+    registry.on::<Asking, SummonLimit>(prio::SUMMON_LIMIT, Side::Actor, |ctx, limit, ev| {
+        let Ok(summon) = ctx
+            .world
+            .get::<&Summon>(ev.verb.spell)
+            .map(|summon| *summon)
+        else {
             return ControlFlow::Continue(ev);
         };
         let held = ctx
             .world
             .query::<&Summoned>()
             .iter()
-            .filter(|summoned| summoned.owner == ev.caster)
+            .filter(|summoned| summoned.owner == ev.verb.actor)
             .count();
         if held + summon.count as usize > limit.max as usize {
-            ev.blocked = Some("You can't hold any more summons.".to_string());
-            return ControlFlow::Break(ev);
+            return ev.refuse(reason(ctx, crate::reason::NO_ROOM));
         }
         ControlFlow::Continue(ev)
     });
 
-    registry.on::<CheckCast, BloodCasting>(prio::BLOOD, Side::Actor, |ctx, rule, mut ev| {
-        if rule.school != ev.school || ev.claimed {
+    registry.on::<Asking, BloodCasting>(prio::BLOOD, Side::Actor, |ctx, rule, mut ev| {
+        if Some(rule.school) != ev.ask.school || ev.ask.way.is_some() {
             return ControlFlow::Continue(ev);
         }
-        ev.way = Some(Way::Blood);
-        ev.claimed = true;
-        ev.stat = Some(rule.stat);
+        let caster = ev.verb.actor;
         let price = blood_price(
             rule,
-            ev.power,
-            mastery(ctx.world, ctx.blueprints, ev.caster),
+            ev.ask.power,
+            mastery(ctx.world, ctx.blueprints, caster),
         );
-        ev.costs.push(CostLine {
+        ev.ask.way = Some(Way::Blood);
+        ev.ask.stat = Some(rule.stat);
+        ev.ask.price = Some(Price::Blood(price));
+        ev.ask.costs.push(CostLine {
             resource: "HP".to_string(),
             amount: u64::try_from(price).unwrap_or(0),
         });
         let health = ctx
             .world
-            .get::<&Health>(ev.caster)
+            .get::<&Health>(caster)
             .map_or(0, |health| health.current);
         if health <= price {
-            ev.blocked = Some("That would kill you.".to_string());
-            return ControlFlow::Break(ev);
-        }
-        ControlFlow::Continue(ev)
-    });
-    registry.on::<PayCost, BloodCasting>(
-        prio::BLOOD,
-        Side::Actor,
-        |ctx: &mut Ctx<'_>, rule, ev| {
-            if rule.school == ev.school {
-                ctx.out.push(
-                    Damage {
-                        target: ev.caster,
-                        amount: blood_price(
-                            rule,
-                            ev.power,
-                            mastery(ctx.world, ctx.blueprints, ev.caster),
-                        ),
-                        cause: DamageCause::Spell {
-                            caster: ev.caster,
-                            types: DamageTypes::default(),
-                        },
-                    }
-                    .into(),
-                );
-            }
-            ControlFlow::Continue(ev)
-        },
-    );
-
-    // Fired at the scroll itself, which is carried and so not reached
-    // through the caster's events.
-    registry.on::<CheckCast, Scroll>(prio::SCROLL, Side::Actor, |_, _, mut ev| {
-        if ev.claimed {
-            return ControlFlow::Continue(ev);
-        }
-        ev.claimed = true;
-        ev.self_paid = true;
-        ev.way = Some(Way::Scroll);
-        ev.costs.push(CostLine {
-            resource: "scroll".to_string(),
-            amount: 1,
-        });
-        ControlFlow::Continue(ev)
-    });
-    registry.on::<PayCost, Scroll>(prio::SCROLL, Side::Actor, |ctx: &mut Ctx<'_>, _, ev| {
-        ctx.out.push(Command::from(crate::verbs::UseUp {
-            holder: ev.caster,
-            item: ev.spell,
-        }));
-        ControlFlow::Continue(ev)
-    });
-
-    registry.on::<ModifyCast, Focus>(prio::FOCUS, Side::Actor, |_, focus, mut ev| {
-        if focus.school == ev.school {
-            ev.range += focus.range;
-            ev.power = (ev.power + focus.power).max(0);
-            ev.damage += focus.damage;
+            return ev.refuse(reason(ctx, crate::reason::FATAL));
         }
         ControlFlow::Continue(ev)
     });
 
-    registry.on::<CastRisk, Fizzle>(prio::FIZZLE, Side::Actor, |ctx, rule, mut ev| {
-        let armor = total_armor(ctx.world, ev.caster);
+    registry.on::<Asking, Focus>(prio::FOCUS, Side::Actor, |_, focus, mut ev| {
+        if Some(focus.school) == ev.ask.school {
+            ev.ask.range += focus.range;
+            ev.ask.power = (ev.ask.power + focus.power).max(0);
+            ev.ask.damage += focus.damage;
+        }
+        ControlFlow::Continue(ev)
+    });
+
+    registry.on::<Asking, Fizzle>(prio::FIZZLE, Side::Actor, |ctx, rule, mut ev| {
+        let caster = ev.verb.actor;
+        let armor = total_armor(ctx.world, caster);
         let worn = i64::from(armor.weight()).max(0);
         let modifier = ctx
             .world
-            .get::<&Stats>(ev.caster)
+            .get::<&Stats>(caster)
             .map_or(0, |stats| stats.modifier(rule.stat));
         let chance = i64::from(rule.base_bp) + i64::from(rule.per_armor_bp) * worn
             - i64::from(rule.per_modifier_bp) * i64::from(modifier);
         let chance = u32::try_from(chance.max(0)).unwrap_or(u32::MAX);
-        ev.fizzle_bp = ev.fizzle_bp.saturating_add(chance).min(FIZZLE_CERTAIN);
+        ev.ask.fizzle_bp = ev.ask.fizzle_bp.saturating_add(chance).min(FIZZLE_CERTAIN);
         ControlFlow::Continue(ev)
     });
 }
@@ -372,10 +305,8 @@ pub(crate) struct Ready {
     pub area: Option<Area>,
     /// Chance, out of 10 000, that it fizzles once paid for.
     pub fizzle_bp: u32,
-    school: School,
-    power: i32,
-    /// Who `PayCost` goes to: the caster, or the spell for a scroll.
-    payer: Entity,
+    /// What `Pay` takes, as the claiming discipline priced it.
+    price: Option<Price>,
     /// The skills it uses (ADR 0017), trained when it catches an enemy.
     skills: Vec<SkillId>,
     /// How it is paid for.
@@ -437,93 +368,45 @@ pub(crate) fn ready_cast(state: &GameState, actor: Entity, spell: Entity) -> Res
 }
 
 /// `ready_cast`, except that a cast the disciplines refuse still comes back,
-/// with the reason, so a spell list can show it; `Err` only if `actor`
-/// doesn't know `spell`. Handlers run on a cloned stream and a scratch
-/// buffer, so asking changes nothing.
+/// with the reason worded from its `Why`, so a spell list can show it; `Err`
+/// only if `actor` doesn't know `spell`. It is `Attempt<Cast>` and nothing
+/// more (`action::preview`), so it is what the Do will get.
 pub(crate) fn inspect_cast(
     state: &GameState,
     actor: Entity,
     spell: Entity,
 ) -> Result<(Ready, Option<String>), String> {
     let world = &state.world;
-    let known = has(world, actor, spell);
-    let does_something =
-        world.satisfies::<&SpellDamage>(spell) || world.satisfies::<&Summon>(spell);
-    let (true, Ok(data), true) = (
-        known,
-        world.get::<&Spell>(spell).map(|s| *s),
-        does_something,
-    ) else {
+    if !knows(world, actor, spell) {
         return Err("You don't know that spell.".to_string());
-    };
-    let name = world
-        .get::<&Name>(spell)
-        .map_or_else(|_| "spell".to_string(), |name| name.0.clone());
+    }
+    // No part asks where a cast is aimed: its own tile stands in.
+    let at = ranged::position(state, actor).unwrap_or_default();
+    let asked = crate::action::preview(state, Cast { actor, spell, at });
+    let blocked = asked
+        .refused
+        .map(|why| state.blueprints.reasons().says(why.reason).to_string());
+    Ok((ready_from(state, actor, spell, asked.ask), blocked))
+}
 
-    let mut rng = state.rngs.combat.clone();
-    let mut out = Out::default();
-    let mut ctx = Ctx {
-        world,
-        map: &state.map,
-        blueprints: &state.blueprints,
-        now: state.now,
-        during: None,
-        turn: &state.turn,
-        rng: &mut rng,
-        out: &mut out,
-    };
-    let modified = settle(state.events.fire(
-        &mut ctx,
-        actor,
-        Side::Actor,
-        ModifyCast {
-            school: data.school,
-            range: data.range,
-            power: data.power,
-            damage: 0,
-        },
-    ));
-    let asked = CheckCast {
-        caster: actor,
-        spell,
-        school: data.school,
-        power: modified.power,
-        claimed: false,
-        self_paid: false,
-        stat: None,
-        blocked: None,
-        costs: Vec::new(),
-        way: None,
-    };
-    // The spell's own parts first; the caster's disciplines skip a claimed
-    // cast, but a caster's veto (a summon limit) still applies.
-    let asked = settle(state.events.fire(&mut ctx, spell, Side::Actor, asked));
-    let check = if asked.blocked.is_some() {
-        asked
-    } else {
-        settle(state.events.fire(&mut ctx, actor, Side::Actor, asked))
-    };
-    let blocked = match check.blocked {
-        Some(reason) => Some(reason),
-        None if !check.claimed => Some(format!("You have no way to cast {name}.")),
-        None => None,
-    };
-    let risk = settle(state.events.fire(
-        &mut ctx,
-        actor,
-        Side::Actor,
-        CastRisk {
-            caster: actor,
-            school: data.school,
-            fizzle_bp: 0,
-        },
-    ));
+/// Whether `actor` can try to cast `spell` at all: they know it, it is a
+/// spell, and it does something.
+fn knows(world: &World, actor: Entity, spell: Entity) -> bool {
+    has(world, actor, spell)
+        && world.satisfies::<&Spell>(spell)
+        && (world.satisfies::<&SpellDamage>(spell) || world.satisfies::<&Summon>(spell))
+}
+
+/// The cast `casting` (its Attempt's answer) describes, as `actor` would
+/// cast `spell` now: one answer for the Do and every preview.
+fn ready_from(state: &GameState, actor: Entity, spell: Entity, casting: Casting) -> Ready {
+    let world = &state.world;
     // Skill steadies the cast and strengthens it, as it does a blow.
     let skills = skill::cast(world, state.blueprints.skills(), spell);
     let level = skill::effective(world, state.blueprints.skills(), actor, &skills);
-    let ready = Ready {
-        range: modified.range,
-        strike: strike(world, actor, spell, check.stat, modified.damage).map(|mut strike| {
+    Ready {
+        range: casting.range,
+        strike: strike(world, actor, spell, casting.stat, casting.damage).map(|mut strike| {
             strike.level = level;
             strike.bonus += skill::damage_bonus(level);
             strike
@@ -531,26 +414,173 @@ pub(crate) fn inspect_cast(
         summon: world.get::<&Summon>(spell).ok().map(|summon| *summon),
         chain: world.get::<&Chain>(spell).ok().map(|chain| *chain),
         delay: world.get::<&Delay>(spell).ok().map(|delay| *delay),
-        costs: check.costs,
+        costs: casting.costs,
         area: world.get::<&Area>(spell).ok().map(|area| *area),
         // Reading a scroll well is a skill of its own.
         fizzle_bp: skill::steadied(
-            risk.fizzle_bp,
+            casting.fizzle_bp,
             level
-                + match check.way {
+                + match casting.way {
                     Some(Way::Scroll) => {
                         discipline_level(world, &state.blueprints, actor, Way::Scroll)
                     }
                     _ => 0,
                 },
         ),
-        school: data.school,
-        power: modified.power,
-        payer: if check.self_paid { spell } else { actor },
+        price: casting.price,
         skills,
-        way: check.way,
-    };
-    Ok((ready, blocked))
+        way: casting.way,
+    }
+}
+
+impl Verb for Cast {
+    const NAME: &'static str = "Cast";
+    type Ask = Casting;
+    type Result = ();
+
+    fn actor(&self) -> Entity {
+        self.actor
+    }
+
+    fn on(&self, _state: &GameState) -> On {
+        On::Tile(self.at.0, self.at.1)
+    }
+
+    fn participants(&self) -> [Option<Entity>; 2] {
+        [Some(self.actor), Some(self.spell)]
+    }
+
+    fn how(&self, state: &GameState) -> How {
+        How {
+            reach: Reach::Footprint,
+            skills: skill::cast(&state.world, state.blueprints.skills(), self.spell),
+            with: Some(self.spell),
+            ..How::default()
+        }
+    }
+
+    fn cost(&self, _state: &GameState) -> Option<i64> {
+        Some(crate::cost::CAST)
+    }
+
+    /// The spell as written. A scroll pays its own way: it is carried, so no
+    /// part of it hears the caster's Attempt, and a caster's discipline must
+    /// never claim it.
+    fn ask(&self, state: &GameState) -> Casting {
+        let world = &state.world;
+        let data = world.get::<&Spell>(self.spell).ok().map(|spell| *spell);
+        let scroll = world.satisfies::<&Scroll>(self.spell);
+        Casting {
+            school: data.map(|data| data.school),
+            range: data.map_or(0, |data| data.range),
+            power: data.map_or(0, |data| data.power),
+            damage: 0,
+            stat: None,
+            costs: if scroll {
+                vec![CostLine {
+                    resource: "scroll".to_string(),
+                    amount: 1,
+                }]
+            } else {
+                Vec::new()
+            },
+            way: scroll.then_some(Way::Scroll),
+            price: scroll.then_some(Price::UseUp),
+            fizzle_bp: 0,
+        }
+    }
+
+    /// A cast no discipline claimed has no way to be paid for.
+    fn unreachable(&self, state: &GameState, _action: &Action, ask: &Casting) -> Option<ReasonId> {
+        let reasons = state.blueprints.reasons();
+        (ask.way.is_none() || !knows(&state.world, self.actor, self.spell)).then(|| {
+            reasons
+                .id(crate::reason::NO_WAY)
+                .unwrap_or_else(|| reasons.exhausted())
+        })
+    }
+
+    fn act(self, state: &mut GameState, action: &Action, asked: Asked<Casting>) {
+        let ready = ready_from(state, self.actor, self.spell, asked.ask);
+        cast(state, action, self, ready);
+    }
+}
+
+impl From<Cast> for Command {
+    fn from(verb: Cast) -> Self {
+        Command::Cast(verb, None)
+    }
+}
+
+/// `caster` pays for a cast what the discipline that claimed it priced in
+/// `Attempt<Cast>`: the cast's first consequence, its own action so a part
+/// may answer it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Pay {
+    pub caster: Entity,
+    pub spell: Entity,
+    pub price: Price,
+}
+
+impl Verb for Pay {
+    const NAME: &'static str = "Pay";
+    type Ask = ();
+    type Result = ();
+
+    fn actor(&self) -> Entity {
+        self.caster
+    }
+
+    fn on(&self, _state: &GameState) -> On {
+        On::Item(self.spell)
+    }
+
+    fn how(&self, _state: &GameState) -> How {
+        How {
+            with: Some(self.spell),
+            ..How::default()
+        }
+    }
+
+    /// A consequence: the cast has paid its energy.
+    fn cost(&self, _state: &GameState) -> Option<i64> {
+        None
+    }
+
+    fn ask(&self, _state: &GameState) {}
+
+    fn act(self, state: &mut GameState, _action: &Action, _asked: Asked<()>) {
+        let Pay {
+            caster,
+            spell,
+            price,
+        } = self;
+        let command = match price {
+            Price::Recharge(duration) => Command::from(Recharge { spell, duration }),
+            Price::Mana(amount) => SpendMana { caster, amount }.into(),
+            Price::Blood(amount) => Damage {
+                target: caster,
+                amount,
+                cause: DamageCause::Spell {
+                    caster,
+                    types: DamageTypes::default(),
+                },
+            }
+            .into(),
+            Price::UseUp => UseUp {
+                holder: caster,
+                item: spell,
+            }
+            .into(),
+        };
+        state.commands.push_back(command);
+    }
+}
+
+impl From<Pay> for Command {
+    fn from(verb: Pay) -> Self {
+        Command::Pay(verb, None)
+    }
 }
 
 /// Why `Cast` is refused, if it is.
@@ -831,31 +861,28 @@ pub(crate) fn caught(
         .collect()
 }
 
-/// Applies `Command::Cast`: pays the cost, then works out the footprint and
-/// gives every creature caught `Damage`. Each takes one combat-stream
+/// `Cast`'s Do: works out the footprint, pushes `Pay`, then strikes every
+/// creature caught (`strike_caught`). Each strike takes one combat-stream
 /// roll, in `SpawnSeq` order, less the area's falloff for its distance from
 /// the centre; a bolt that hits nothing draws nothing.
-pub(crate) fn cast(state: &mut GameState, actor: Entity, spell: Entity, at: (i32, i32)) {
-    let Ok(ready) = ready_cast(state, actor, spell) else {
-        return;
-    };
+fn cast(state: &mut GameState, action: &Action, verb: Cast, ready: Ready) {
+    let Cast { actor, spell, at } = verb;
     let mut rng = state.rngs.spell.clone();
     let footprint = footprint(state, actor, &ready, at, &mut rng);
     state.rngs.spell = rng;
     let Some(footprint) = footprint else {
         return;
     };
-    let _ = dispatch(
-        state,
-        ready.payer,
-        Side::Actor,
-        PayCost {
-            caster: actor,
-            spell,
-            school: ready.school,
-            power: ready.power,
-        },
-    );
+    if let Some(price) = ready.price {
+        state.commands.push_back(
+            Pay {
+                caster: actor,
+                spell,
+                price,
+            }
+            .into(),
+        );
+    }
 
     let name = state
         .world
@@ -917,35 +944,14 @@ pub(crate) fn cast(state: &mut GameState, actor: Entity, spell: Entity, at: (i32
     if let Some(strike) = ready.strike {
         let falloff = ready.area.map_or(0, |area| area.falloff);
         let riders = spell_riders(state, spell);
-        for &target in &footprint.caught {
-            let hit = roll_strike(&mut state.rngs.combat, strike);
-            let away = ranged::position(state, target)
-                .map_or(0, |at| ranged::distance(footprint.centre, at));
-            let bonus = crate::effect::pay(state, target, strike.spends);
-            state.commands.push_back(
-                Damage {
-                    target,
-                    amount: crate::effect::paid((hit.amount - falloff * away).max(0), bonus),
-                    cause: DamageCause::Spell {
-                        caster: actor,
-                        types: strike.types,
-                    },
-                }
-                .into(),
-            );
-            // After the damage and its spend, so a lance that spends an
-            // opening leaves its target open again (ADR 0036).
-            for &rider in &riders {
-                state.commands.push_back(
-                    Ride {
-                        actor,
-                        target,
-                        rider,
-                    }
-                    .into(),
-                );
-            }
-        }
+        let caught = Caught {
+            caster: actor,
+            via: Some(spell),
+            centre: footprint.centre,
+            falloff,
+            cause: action.id,
+        };
+        strike_caught(state, caught, strike, &footprint.caught, &riders);
     }
     if let Some(strike) = ready.strike
         && strike.types.contains(crate::entity::DamageType::Fire)
@@ -988,6 +994,57 @@ fn spell_riders(state: &GameState, spell: Entity) -> Vec<Rider> {
             RiderDef::Effect(name) => state.blueprints.id(name).map(Rider::Effect),
         })
         .collect()
+}
+
+/// Who a cast's or a rune's strikes come from, and how their damage falls
+/// off with distance from `centre`.
+#[derive(Debug, Clone, Copy)]
+struct Caught {
+    caster: Entity,
+    /// The spell; `None` for a rune's burst, which trains nothing.
+    via: Option<Entity>,
+    centre: (i32, i32),
+    /// Damage taken off per tile from the centre.
+    falloff: i32,
+    /// The cast or burst whose consequences the strikes are.
+    cause: ActionId,
+}
+
+/// One `Strike` at each of `targets` in turn, run now as a consequence of
+/// the cast or burst: by its footprint, so it always lands (no odds rolled)
+/// and only its damage is drawn. Riders follow a strike that landed, after
+/// its damage and its spend, so a lance that spends an opening leaves its
+/// target open again (ADR 0036); a strike a part refused carries none.
+fn strike_caught(
+    state: &mut GameState,
+    caught: Caught,
+    dice: Dice,
+    targets: &[Entity],
+    riders: &[Rider],
+) {
+    for &target in targets {
+        let away =
+            ranged::position(state, target).map_or(0, |at| ranged::distance(caught.centre, at));
+        // Off the bonus, before the floor at zero: the same as off the roll.
+        let dice = Dice {
+            bonus: dice.bonus - caught.falloff * away,
+            ..dice
+        };
+        let strike = Strike::caught(caught.caster, target, dice, caught.via);
+        if crate::strike::run(state, strike, Some(Cause::Consequence(caught.cause))).is_none() {
+            continue;
+        }
+        for &rider in riders {
+            state.commands.push_back(
+                Ride {
+                    actor: caught.caster,
+                    target,
+                    rider,
+                }
+                .into(),
+            );
+        }
+    }
 }
 
 /// Fire spreading over `tiles` burns tall grass to floor
@@ -1041,10 +1098,58 @@ fn lay_rune(
     }
 }
 
-/// A rune's burst, from `effect::expire_effect`: the same as an area cast
-/// centred on the rune, for `caster`. A cone or beam has no direction left,
-/// so it bursts on the rune's tile alone.
+/// A rune's burst, from `effect::expire_effect`: its own action, the caster's,
+/// with no cause (ADR 0037), since the cast that laid it is long over.
 pub(crate) fn detonate(state: &mut GameState, caster: Entity, at: (i32, i32), blast: Blast) {
+    crate::command::bracket(state, Burst { caster, at, blast }, None);
+}
+
+/// A rune bursting at `at` for `caster`: the same as an area cast centred on
+/// the rune. A cone or beam has no direction left, so it bursts on the rune's
+/// tile alone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Burst {
+    pub caster: Entity,
+    pub at: (i32, i32),
+    pub blast: Blast,
+}
+
+impl Verb for Burst {
+    const NAME: &'static str = "Burst";
+    type Ask = ();
+    type Result = ();
+
+    fn actor(&self) -> Entity {
+        self.caster
+    }
+
+    fn on(&self, _state: &GameState) -> On {
+        On::Tile(self.at.0, self.at.1)
+    }
+
+    fn how(&self, _state: &GameState) -> How {
+        How {
+            reach: Reach::Footprint,
+            ..How::default()
+        }
+    }
+
+    /// Nobody's turn: it goes off on its own.
+    fn cost(&self, _state: &GameState) -> Option<i64> {
+        None
+    }
+
+    fn ask(&self, _state: &GameState) {}
+
+    fn act(self, state: &mut GameState, action: &Action, _asked: Asked<()>) {
+        burst(state, action, self);
+    }
+}
+
+/// `Burst`'s Do: strikes everyone the blast catches, as `strike_caught` does
+/// for a cast.
+fn burst(state: &mut GameState, action: &Action, verb: Burst) {
+    let Burst { caster, at, blast } = verb;
     let radius = match blast.area.shape {
         Shape::Burst { radius } | Shape::Nova { radius } => radius,
         Shape::Cone | Shape::Beam => 0,
@@ -1071,22 +1176,14 @@ pub(crate) fn detonate(state: &mut GameState, caster: Entity, at: (i32, i32), bl
         aimed: false,
         spends: 0,
     };
-    for target in caught {
-        let hit = roll_strike(&mut state.rngs.combat, strike);
-        let away = ranged::position(state, target).map_or(0, |pos| ranged::distance(at, pos));
-        let bonus = crate::effect::pay(state, target, strike.spends);
-        state.commands.push_back(
-            Damage {
-                target,
-                amount: crate::effect::paid((hit.amount - blast.area.falloff * away).max(0), bonus),
-                cause: DamageCause::Spell {
-                    caster,
-                    types: blast.types,
-                },
-            }
-            .into(),
-        );
-    }
+    let from = Caught {
+        caster,
+        via: None,
+        centre: at,
+        falloff: blast.area.falloff,
+        cause: action.id,
+    };
+    strike_caught(state, from, strike, &caught, &[]);
 }
 
 /// Spawns `summon`'s creatures on `tiles`, on `caster`'s side, each held by
@@ -1184,11 +1281,11 @@ mod tests {
 
     fn cast_at(state: &mut GameState, spell: Entity, at: (i32, i32)) {
         let player = state.player;
-        state.run(Command::Cast {
+        state.run(Command::from(Cast {
             actor: player,
             spell,
             at,
-        });
+        }));
     }
 
     fn skill_names(state: &GameState, spell: Entity) -> Vec<String> {
@@ -1453,7 +1550,7 @@ mod tests {
 
         assert_eq!(
             check_cast(&state, player, spell, (3, 1)),
-            Err("Your firebolt is not ready.".to_string())
+            Err("It is not ready.".to_string())
         );
         cast_at(&mut state, spell, (3, 1));
         assert_eq!(health(&state, target), 7, "a refused cast changes nothing");
@@ -1471,7 +1568,7 @@ mod tests {
         let _ = state.world.remove_one::<CooldownCasting>(player);
         assert_eq!(
             check_cast(&state, player, spell, (3, 1)),
-            Err("You have no way to cast firebolt.".to_string())
+            Err("You have no way to cast that.".to_string())
         );
     }
 
@@ -1552,7 +1649,7 @@ mod tests {
         let listed = crate::view::spells(&state);
         assert_eq!(
             listed[0].preview.blocked.as_deref(),
-            Some("Your firebolt is not ready.")
+            Some("It is not ready.")
         );
     }
 
@@ -1622,6 +1719,95 @@ mod tests {
         assert_eq!(health(&state, target), 8);
         assert_eq!(mana(&state), 10 - MANA_PER_POWER);
         assert!(state.world.get::<&Recharging>(missile).is_err());
+    }
+
+    /// Test part: its holder's every cast is echoed by a strike, a point
+    /// harder, at whoever stands where it was aimed.
+    #[derive(Debug, Clone, Copy)]
+    struct Echo;
+
+    /// Gives the player `Echo`; what it returns hears how each of the
+    /// player's strikes ended.
+    fn echoing(state: &mut GameState) -> std::rc::Rc<std::cell::RefCell<Vec<&'static str>>> {
+        let player = state.player;
+        state.world.insert_one(player, Echo).unwrap();
+        let heard: std::rc::Rc<std::cell::RefCell<Vec<&'static str>>> = std::rc::Rc::default();
+        let log = std::rc::Rc::clone(&heard);
+        state.events.on::<crate::action::Done<Strike>, Echo>(
+            prio::TEST_PART,
+            Side::Actor,
+            move |_, _, ev| {
+                log.borrow_mut().push(match ev.exit {
+                    crate::action::Exit::Did(_) => "did",
+                    crate::action::Exit::Refused(_) => "refused",
+                    crate::action::Exit::Interrupted => "interrupted",
+                });
+                ControlFlow::Continue(ev)
+            },
+        );
+        state.events.on::<crate::action::Done<Cast>, Echo>(
+            prio::TEST_PART,
+            Side::Actor,
+            |ctx, _, ev| {
+                let Cast { actor, spell, at } = ev.verb;
+                if let crate::action::Exit::Did(()) = ev.exit
+                    && let Some(target) = crate::technique::creature_at(ctx.world, at)
+                    && let Some(dice) = strike(ctx.world, actor, spell, None, 1)
+                {
+                    ctx.out
+                        .react(Strike::caught(actor, target, dice, Some(spell)).into());
+                }
+                ControlFlow::Continue(ev)
+            },
+        );
+        heard
+    }
+
+    #[test]
+    fn an_echo_strikes_again_paying_nothing_and_stops_at_a_dead_target() {
+        let (mut state, _, missile) = mage();
+        let heard = echoing(&mut state);
+        let target = goblin(&mut state, 3);
+        cast_at(&mut state, missile, (3, 1));
+        assert_eq!(*heard.borrow(), ["did", "did"]);
+        assert_eq!(
+            health(&state, target),
+            10 - 2 - 3,
+            "the cast, then the echo"
+        );
+        assert_eq!(mana(&state), 10 - MANA_PER_POWER, "the echo pays nothing");
+
+        let (mut state, _, missile) = mage();
+        let heard = echoing(&mut state);
+        let target = goblin(&mut state, 3);
+        state.world.get::<&mut Health>(target).unwrap().current = 2;
+        cast_at(&mut state, missile, (3, 1));
+        assert_eq!(
+            *heard.borrow(),
+            ["did", "interrupted"],
+            "the cast kills; the echo at the dead stops"
+        );
+        assert_eq!(mana(&state), 10 - MANA_PER_POWER);
+    }
+
+    #[test]
+    fn a_refused_cast_is_done_refused_by_the_caster_for_its_reason() {
+        let (mut state, _, missile) = mage();
+        let player = state.player;
+        spend_mana(&mut state, player, 8);
+        let asked = crate::action::preview(
+            &state,
+            Cast {
+                actor: player,
+                spell: missile,
+                at: (3, 1),
+            },
+        );
+        let reasons = state.blueprints.reasons();
+        assert_eq!(
+            asked.refused.map(|why| (why.by, reasons.name(why.reason))),
+            Some((player, crate::reason::NO_MANA))
+        );
     }
 
     #[test]
@@ -2149,11 +2335,11 @@ mod paying_tests {
 
     fn cast_at(state: &mut GameState, spell: Entity, at: (i32, i32)) {
         let player = state.player;
-        state.run(Command::Cast {
+        state.run(Command::from(Cast {
             actor: player,
             spell,
             at,
-        });
+        }));
     }
 
     /// The player with blood magic for Hemomancy and a power-2 bolt of it.
@@ -2364,13 +2550,14 @@ mod paying_tests {
             .equipped_on(player, 0)
             .make(&mut state);
         let ready = ready_cast(&state, player, bolt).unwrap();
-        assert_eq!((ready.range, ready.power), (8, 1));
+        assert_eq!(ready.range, 8);
         assert_eq!(ready.strike.map(Dice::range), Some((6, 6)));
         assert_eq!(ready.costs[0].amount, 2, "one power at 2 HP each");
 
         crate::equipment::unequip(&mut state, player, worn);
         let ready = ready_cast(&state, player, bolt).unwrap();
-        assert_eq!((ready.range, ready.power), (6, 2));
+        assert_eq!(ready.range, 6);
+        assert_eq!(ready.costs[0].amount, 4, "two power at 2 HP each");
     }
 
     fn fizzling(state: &mut GameState) {
@@ -2439,11 +2626,11 @@ mod complex_tests {
 
     fn cast_at(state: &mut GameState, spell: Entity, at: (i32, i32)) {
         let player = state.player;
-        state.run(Command::Cast {
+        state.run(Command::from(Cast {
             actor: player,
             spell,
             at,
-        });
+        }));
     }
 
     /// The player with a cooldown discipline for pyromancy and `spell`.
@@ -2677,7 +2864,7 @@ mod complex_tests {
         let shaman = shaman(&mut state, (4, 1), 10);
         let command = crate::ai::decide(&state, shaman);
         assert!(
-            matches!(command, Command::Cast { actor, at: (1, 1), .. } if actor == shaman),
+            matches!(command, Command::Cast(Cast { actor, at: (1, 1), .. }, _) if actor == shaman),
             "{command:?}"
         );
         state.run(command);
@@ -2707,7 +2894,7 @@ mod complex_tests {
         creature(&mut state, (3, 1), true);
         assert!(!matches!(
             crate::ai::decide(&state, shaman),
-            Command::Cast { .. }
+            Command::Cast(..)
         ));
     }
 }

@@ -342,7 +342,21 @@ Done when: all of these hold.
 - `scripts/check.sh --changed` is green;
 - the slice is marked done and committed.
 
-### 8. Casts and techniques — open (design)
+### 8. Casts and techniques — done (design)
+
+As built (split: the design agent built the code and its tests; its docs, check and commit are
+finished at `development`): `Cast`'s Ask is `Casting` (range, power, damage, way, costs, `price`,
+`fizzle_bp`); the discipline handlers, `Focus` and `Fizzle` answer `Attempt<Cast>` and refuse
+with reasons (`no_way` added). A scroll's claim is in `Cast::ask`, since a carried scroll is on no
+side of the bracket. `Pay`'s Do pushes the existing price verbs. The cast's strikes are
+`Strike::caught` (`Footprint` reach; `Strike::rolls()` is false for it until slice 9's means) and
+run **nested** (`strike::run`, a `bracket` call inside the Do), as a technique's blows do, so a
+rider follows only a strike that landed and the draws keep their order; settled in the main
+session: a Do may bracket a sub-action directly when it needs that action's exit before its own
+next step, caused by the Do's action, and never calls `state.run` (ADR 0037, Order and
+ownership). A rune's `Burst` is such a nested root. Spell refusals are worded from data ("It is
+not ready."). Left for 8b: the bump `Attack` is still unbracketed; technique refusals are still
+strings (a follow-up, not this plan).
 
 - Move `Cast` onto `bracket`. `ModifyCast`, `CheckCast` and `CastRisk` fold into `Attempt<Cast>`;
   `PayCost` becomes the `Pay` verb pushed by `Cast`'s Do; each creature caught gets a `Strike`
@@ -357,6 +371,23 @@ Done when: all of these hold.
 
 Done when: all of these hold.
 - `spell.rs` and `technique.rs` call neither `combat::resolve` nor `effect::pay`;
+- all tests pass;
+- `docs/events.md` and `game/CLAUDE.md` describe the system as this slice left it;
+- `scripts/check.sh --changed` is green;
+- the slice is marked done and committed.
+
+### 8b. The bump bracketed — open (development)
+
+- Make `Attack` (the bump) a verb through `bracket`, its Do today's `attack` (shapes, shove,
+  sweep) and its blows `strike::run` caused by it. Why: slice 5 left it unbracketed, so a bump's
+  strike is a root and no action may resolve outside the bracket.
+- Give every nested `strike::run` and `bracket` call inside a Do its action as cause
+  (`Consequence`): the cast's strikes, a wind-up's `land`; a rune's `Burst` stays a root.
+- Delete `apply_unbracketed`'s dead-participant check if only bookkeeping is left there.
+
+Done when: all of these hold.
+- `apply_unbracketed` handles bookkeeping only;
+- a test shows a bump's `Strike` is caused by its `Attack`, and a cast's by its `Cast`;
 - all tests pass;
 - `docs/events.md` and `game/CLAUDE.md` describe the system as this slice left it;
 - `scripts/check.sh --changed` is green;

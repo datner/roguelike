@@ -41,7 +41,7 @@ run as before.
 
 ## Events and handlers (`game/src/event.rs`)
 
-- An event is any `'static` struct (`CheckCast`, `PayCost`; an `Attempt<V>` or `Done<V>`). No trait and no enum: the registry keys handler lists by `TypeId`.
+- An event is any `'static` struct (in play, an `Attempt<V>` or `Done<V>`). No trait and no enum: the registry keys handler lists by `TypeId`.
 - A handler is registered per (event, component), with the **side** it hears:
   `registry.on::<E, C>(priority, Side::On, |ctx, &C, ev| -> ControlFlow<E, E>)`. It runs only on
   holders that carry `C`, gets that holder's `&C` (the sword's `OnHit`, not the wielder's), and
@@ -66,8 +66,8 @@ run as before.
   rest. Both carry the event, because the event is also the answer.
 - `fire` is a `try_fold` over the matching handlers. `event::settle(flow)` unwraps either variant;
   most callers read fields off the result (`dealt()`, `blocked`, `hit_bp`) and ignore which.
-- `Break` is used to veto: a discipline on `CheckCast` sets `blocked` and breaks, so no later
-  discipline overrides the refusal.
+- `Break` is used to veto: a discipline on `Attempt<Cast>` refuses with `ev.refuse(reason)`, a
+  `Break`, so no later part overrides the refusal.
 
 ### Who receives an event
 
@@ -87,15 +87,14 @@ fire(Attempt<Strike>, defender)       holders = [defender, chainmail, OffBalance
 
 | How | RNG | What handlers push goes to | For |
 |---|---|---|---|
-| `command::bracket(state, verb, cause)` | Attempt: clone, discarded; Done: real combat stream | Attempt: discarded; Done: `push` to `commands`, `react` to `set_off` | every bracketed verb (the plain ones in `verbs.rs`, `Move`, `Wait`, `Damage`, `Strike`) |
-| `command::dispatch(state, target, side, ev)` | real combat stream | `push` to `commands`, `react` to `set_off` | what really happens, until its verb moves: `PayCost` |
-| `state.events.fire` with a cloned RNG and a scratch `Out` | clone, discarded | discarded | questions not yet an Attempt: `ModifyCast`, `CheckCast`, `CastRisk` |
+| `command::bracket(state, verb, cause)` | Attempt: clone, discarded; Done: real combat stream | Attempt: discarded; Done: `push` to `commands`, `react` to `set_off` | every action: every verb's command (the plain ones in `verbs.rs`, `Move`, `Wait`, `Damage`, `Strike`, `Fire`, `Throw`, `Land`, `Cast`, `Pay`, `Perform`), and `Burst`, run by `spell::detonate` |
+| `command::dispatch(state, target, side, ev)` (tests only) | real combat stream | `push` to `commands`, `react` to `set_off` | a test telling a part one Done by hand |
 
 - Questions are what make previews safe: `combat::odds`, `spell::inspect_cast` and
   `action::preview` ask the parts without drawing or changing anything, so the aim preview and the
   action share one code path.
 - A handler on a question that pushes a command does nothing: its `out` is thrown away. Effects
-  belong on notifications: a Done, or an event fired with `dispatch`.
+  belong on notifications: a Done.
 - `fire_traced` is a question that calls back after each handler with the event before and after
   it; an Attempt uses it to name who changed its answer and who refused it, and `combat::reasons`
   reads that trace for the reasons of a hit chance.
@@ -143,10 +142,8 @@ such as the player's input or an AI's choice). `apply_commands` sends it to `bra
 |---|---|---|
 | `Attempt<Damage>` | the bracket: at the attacker (Actor), then the victim (On); `Ask` is `Taken` (amount, armor, kinds) | `Armor`: `ARMOR`, On |
 | `Done<Damage>` | the bracket, after the Do and the `Die` it pushed; `Result` is the damage dealt | `OnHit`: `ON_HIT`, Actor: only a melee cause that dealt more than 0 |
-| `ModifyCast` | question at the caster | `Focus`, Actor |
-| `CheckCast` | question at the spell, then the caster | `CooldownCasting`, `ManaCasting`, `BloodCasting`, `SummonLimit`, `Scroll`, all Actor |
-| `CastRisk` | question at the caster | `Fizzle`, Actor |
-| `PayCost` | `dispatch` at whoever claimed the cast | the disciplines and `Scroll`, Actor |
+| `Attempt<Cast>` | the bracket, at the caster (a cast acts on a tile); `Ask` is `spell::Casting` (range, power, damage, the claiming `way`, `stat`, `costs`, the `price` `Pay` takes, fizzle chance); `Cast::ask` claims a scroll's cast for the scroll, since a carried scroll hears nothing; `unreachable` refuses one no discipline claimed (`no_way`); `inspect_cast` previews it | `Focus`: `FOCUS`; `Fizzle`: `FIZZLE`; `CooldownCasting` (`not_ready`), `ManaCasting` (`no_mana`), `BloodCasting` (`fatal`), `SummonLimit` (`no_room`); all Actor |
+| `Done<Cast>` | the bracket, after the Do struck everyone caught | none in play (test `Echo`) |
 | `Attempt<Strike>` | the bracket: at the attacker (Actor), then the defender (On); `Ask` is `combat::Odds` (hit, perfect, graze, deflect, crit chance and percent); `settle` makes an opening sure; `odds`/`odds_explained` preview it, for shots too (`Reach::Flight`) | `Footwork` On, `Dozing` On, `Desperate` Actor, test `SureHits` Both |
 | `Done<Strike>` | the bracket, after the Do pushed `Damage`; `Result` is `Struck { outcome, crit }` | `Style`: `RIPOSTE`, On: a perfect dodge of a `Contact` strike (a stand-in for "a melee means", slice 9: a shot's or throw's `Flight` strike gets none); builds the defender's own `Strike` back (`Action::of`) and reacts with it only if `style::principle` says that strike follows the style; its Attempt refuses it beyond reach, and the reaction chain stops at `MAX_REACTIONS` |
 | `Attempt<Move>` | the bracket, at the actor | `Stumbles` (Actor): gives a fleer's step its chance to stumble; the Do rolls it |
@@ -158,8 +155,9 @@ such as the player's input or an AI's choice). `apply_commands` sends it to `bra
   `Nock`, `Quiver`, `Study`, `Practice`, `Craft`, `Salvage`, `Close`, `Fall`, `Sink`, `Sprint`,
   `Descend`, `Ascend`, `WaitForPhase`, `FollowStyle`, `Recharge`, `UseUp`, `Dismiss`,
   `ExpireEffect`, `ModifyDuration`, `Strike` (`strike.rs`), `Throw`, `Fire`, `Land` (`ranged.rs`), `Damage` (`damage.rs`), `Die`, `ApplyEffect`, `SpendMana`, `Ride`,
-  `BleedTick`, `Regenerate`) holds the verb and its cause; the rest (`Attack`, `Cast`,
-  `Perform`) have a small applier `fn(&mut GameState, …)` until their verb moves. A timer's tick is
+  `BleedTick`, `Regenerate`, `Cast`, `Pay` (`spell.rs`), `Perform` (`technique.rs`)) holds the
+  verb and its cause; `Attack`, the bump, is the one action left with a small applier
+  `fn(&mut GameState, …)` (its strikes are bracketed, as roots). A timer's tick is
   a verb too: `BleedTick` acts as the effect (reach `Own`), `Regenerate` as its holder.
   **Bookkeeping** (`UpdateFov`, `KeepLedger`, `AdvanceClock`) has no actor and is never
   bracketed.
@@ -167,8 +165,8 @@ such as the player's input or an AI's choice). `apply_commands` sends it to `bra
   1. takes from `commands`, else from `set_off`;
   2. at `MAX_COMMANDS_PER_STEP` (1000) logs an error, clears both queues and the turn, and stops;
   3. a verb: runs it through `bracket`;
-  4. otherwise skips it if any of `participants()` is `Dead`, charges energy from `cost::of` (only `Cast`, `Perform` are priced there), and runs the applier, which may push commands and
-     fire events.
+  4. otherwise skips it if any of `participants()` is `Dead` and runs the applier (free: every
+     priced action is a verb), which may push commands.
 
   Once both queues are empty it clears `state.turn`.
 - Order is first in, first out: what an applier causes goes to the back of the queue, never runs
@@ -206,15 +204,28 @@ target; no id is known when both are pushed) and lands the missile found, or, if
 landed (`Hit`, `Graze`, `Deflected`) and the chance comes up, breaks it. Queue order `Strike`,
 `Land`, `Damage` gives the draws outcome, damage roll, break roll.
 
-| Stage | Melee `combat::blow` | Shot `Fire`/`Throw` → `Strike` | Spell `spell::cast` |
+| Stage | Melee `combat::blow` | Shot `Fire`/`Throw` → `Strike` | Spell `Cast` → `Strike::caught` |
 |---|---|---|---|
-| Ask | `Attempt<Strike>` (the bracket) | `Attempt<Strike>`, reach `Flight` (never refused for reach) | `ModifyCast`, `CheckCast`, `CastRisk` via `inspect_cast` |
-| Roll | `Strike`'s Do: `resolve`, then a crit only at a chance above 0 (combat stream) | the same Do; then `Land`'s break roll | fizzle, cover (spell stream); spells always strike what they catch |
-| Tell | `announce`; `Done<Strike>` with the outcome (riposte) | `announce`; `Done<Strike>` (no riposte: not `Contact`) | log line |
-| Opening | `effect::pay` on a hit | the same; an aimed hit (`Dice.aimed`) `unbalance`s the target in `Strike`'s Do | `effect::pay` per target |
+| Ask | `Attempt<Strike>` (the bracket) | `Attempt<Strike>`, reach `Flight` (never refused for reach) | `Attempt<Cast>` (`inspect_cast` previews it), then per creature caught a `Strike` with reach `Footprint` |
+| Roll | `Strike`'s Do: `resolve`, then a crit only at a chance above 0 (combat stream) | the same Do; then `Land`'s break roll | fizzle, cover (spell stream); a `Footprint` strike draws no odds and always lands |
+| Tell | `announce`; `Done<Strike>` with the outcome (riposte) | `announce`; `Done<Strike>` (no riposte: not `Contact`) | log line; `Done<Cast>`; a `Footprint` strike makes no announce or ledger entry |
+| Opening | `effect::pay` on a hit | the same; an aimed hit (`Dice.aimed`) `unbalance`s the target in `Strike`'s Do | none: a `Footprint` strike pays no opening |
 | Damage | push `Damage{Melee}` | push `Damage{Ranged}` (untyped for `OnHit`) | push `Damage{Spell}`, then `Ride` per `SpellRiders` |
 | After | `Done<Damage>` (`OnHit`) | none | none |
-| Train | `skill::after_blow` | `skill::after_blow` (the missile's skills) | `skill::train` |
+| Train | `skill::after_blow` | `skill::after_blow` (the missile's skills) | `skill::train` (not by the `Footprint` strike) |
+
+A cast's price is the `Pay` verb: `Cast`'s Do pushes it first, and its Do pushes `Recharge`,
+`SpendMana`, `Damage` (blood) or `UseUp` by the `Casting`'s `price`. A technique is a `Perform`
+verb (reach `Footprint`, cost `PERFORM`) whose blows are `Strike`s caused by it.
+
+### Nested brackets
+
+A Do may bracket a sub-action directly (`strike::run`, `combat::blow`, `spell::detonate`) when it
+must see that action's exit before its own next step: a cast's strikes, a technique's blows (a
+rider follows only a blow that landed), a rune's `Burst`. The nested action is caused by the Do's
+action and its Attempt and Done run at once, inside the Do. A Do never calls `state.run` (it would
+drain the queue under the applier), and pushes what need not be seen end (ADR 0037, Order and
+ownership).
 
 ## Worked example: a parried goblin and a riposte
 

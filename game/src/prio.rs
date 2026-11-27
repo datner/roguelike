@@ -9,30 +9,30 @@ pub const ARMOR: i32 = 100;
 /// `Done<Damage>`: roll the attacker's (and its equipment's) on-hit effects.
 pub const ON_HIT: i32 = 100;
 
-/// `CheckCast` and `PayCost`: the cooldown discipline.
+/// `Attempt<Cast>`: the cooldown discipline. Every discipline comes after a
+/// focus, so it prices the cast the focus changed. (A scroll is claimed
+/// before any part, by `Cast::ask`, so no discipline prices one.)
 pub const COOLDOWN: i32 = 100;
 
-/// `CheckCast` and `PayCost`: the mana discipline. After cooldowns, though
-/// the order only decides whose refusal is reported: a school is claimed by
-/// one discipline (checked at blueprint load).
+/// `Attempt<Cast>`: the mana discipline. After cooldowns, though the order
+/// only decides whose refusal is reported: a school is claimed by one
+/// discipline (checked at blueprint load).
 pub const MANA: i32 = 200;
 
-/// `CheckCast`: a caster's summon limit. After the disciplines, so a
+/// `Attempt<Cast>`: a caster's summon limit. After the disciplines, so a
 /// refused summoning still shows its price.
 pub const SUMMON_LIMIT: i32 = 300;
 
-/// `CheckCast` and `PayCost`: blood magic.
+/// `Attempt<Cast>`: blood magic.
 pub const BLOOD: i32 = 250;
 
-/// `CheckCast` and `PayCost`: a scroll, which claims its own cast. First, so
-/// nothing else prices a scroll.
-pub const SCROLL: i32 = 10;
+/// `Attempt<Cast>`: a worn focus. First, so every discipline prices the
+/// changed cast.
+pub const FOCUS: i32 = 10;
 
-/// `ModifyCast`: a worn focus.
-pub const FOCUS: i32 = 100;
-
-/// `CastRisk`: the caster's chance to fizzle.
-pub const FIZZLE: i32 = 100;
+/// `Attempt<Cast>`: the caster's chance to fizzle. Before the disciplines,
+/// so a refused cast still shows it.
+pub const FIZZLE: i32 = 20;
 
 /// `Attempt<Strike>`: a defender's `Footwork` adds to its perfect-dodge chance.
 /// (An opening's sure hit is no handler: `combat::odds_explained` settles it

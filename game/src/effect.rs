@@ -129,7 +129,9 @@ pub(crate) fn pay(state: &mut GameState, target: Entity, spends: u32) -> Option<
     paid
 }
 
-/// `amount` of damage with `bonus` (from `bonus`) added, in percent.
+/// `amount` of damage with `bonus` (from `bonus`) added, in percent: what
+/// `Strike`'s Do adds for an opening, for tests to check it against.
+#[cfg(test)]
 pub(crate) fn paid(amount: i32, bonus: Option<u32>) -> i32 {
     amount * (100 + i32::try_from(bonus.unwrap_or(0)).unwrap_or(0)) / 100
 }

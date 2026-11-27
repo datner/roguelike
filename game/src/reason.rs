@@ -15,6 +15,26 @@ pub(crate) const EXHAUSTED: &str = "exhausted";
 /// A reasons file may word it; one that does not gets this default.
 pub(crate) const OUT_OF_REACH: &str = "out_of_reach";
 const OUT_OF_REACH_SAYS: &str = "It is out of reach.";
+/// Why `Attempt<Cast>` is refused (`spell.rs`): the spell is recharging, the
+/// pool is short, the caster holds too many summons, blood would kill, or no
+/// discipline claims it. Every reasons file must list them, as the bracket's.
+pub(crate) const NOT_READY: &str = "not_ready";
+pub(crate) const NO_MANA: &str = "no_mana";
+pub(crate) const NO_ROOM: &str = "no_room";
+pub(crate) const FATAL: &str = "fatal";
+pub(crate) const NO_WAY: &str = "no_way";
+
+/// Every reason the game's own code names, with the words a reasons file
+/// without one gets.
+const OWN: [(&str, &str); 7] = [
+    (EXHAUSTED, "Too much is happening at once."),
+    (OUT_OF_REACH, OUT_OF_REACH_SAYS),
+    (NOT_READY, "It is not ready."),
+    (NO_MANA, "Not enough mana."),
+    (NO_ROOM, "You can't hold any more summons."),
+    (FATAL, "That would kill you."),
+    (NO_WAY, "You have no way to cast that."),
+];
 
 /// Index into the reasons, in file order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -34,16 +54,14 @@ pub(crate) struct Reasons(Vec<ReasonDef>);
 /// Content without a reasons file still has the bracket's own.
 impl Default for Reasons {
     fn default() -> Self {
-        Self(vec![
-            ReasonDef {
-                name: EXHAUSTED.to_string(),
-                says: "Too much is happening at once.".to_string(),
-            },
-            ReasonDef {
-                name: OUT_OF_REACH.to_string(),
-                says: OUT_OF_REACH_SAYS.to_string(),
-            },
-        ])
+        Self(
+            OWN.iter()
+                .map(|&(name, says)| ReasonDef {
+                    name: name.to_string(),
+                    says: says.to_string(),
+                })
+                .collect(),
+        )
     }
 }
 
@@ -87,7 +105,6 @@ impl Reasons {
     }
 
     /// What the player reads for a refusal.
-    #[expect(dead_code, reason = "the preview words refusals from slice 5 on")]
     pub(crate) fn says(&self, id: ReasonId) -> &str {
         self.0.get(usize::from(id.0)).map_or("", |def| &def.says)
     }
@@ -122,9 +139,9 @@ fn check(reasons: &Reasons) -> Result<(), BlueprintError> {
             return bad(format!("{:?} says nothing", def.name));
         }
     }
-    for own in [EXHAUSTED, OUT_OF_REACH] {
+    for (own, _) in OWN {
         if reasons.id(own).is_none() {
-            return bad(format!("{own:?}, the bracket's own, is missing"));
+            return bad(format!("{own:?}, the game's own, is missing"));
         }
     }
     Ok(())
@@ -146,7 +163,7 @@ mod tests {
             name: name.into(),
             says: "No.".into(),
         };
-        let own = || [def(EXHAUSTED), def(OUT_OF_REACH)];
+        let own = || OWN.map(|(name, _)| def(name));
         let twice = Reasons([own().to_vec(), vec![def("shield"), def("shield")]].concat());
         assert!(matches!(check(&twice), Err(BlueprintError::BadReasons(_))));
         assert!(check(&Reasons(vec![def(EXHAUSTED), def("shield")])).is_err());

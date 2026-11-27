@@ -7,7 +7,7 @@
 use hecs::{Entity, World};
 use rand::RngExt;
 
-use crate::action::{Action, Asked, How, On, Reach, Verb};
+use crate::action::{Action, Asked, Cause, Exit, How, On, Reach, Verb};
 use crate::blueprint::Blueprints;
 use crate::combat::{self, BlowMods, Dice, Odds, Outcome};
 use crate::command::{Command, DamageCause};
@@ -67,9 +67,37 @@ impl Strike {
         }
     }
 
+    /// A cast's or a rune's strike at a creature its footprint caught: it
+    /// always lands, so only its damage is drawn (`via` the spell, whose
+    /// skills it names; a cast trains them once, in its own Do).
+    pub(crate) fn caught(caster: Entity, target: Entity, dice: Dice, via: Option<Entity>) -> Self {
+        Self {
+            via,
+            reach: Reach::Footprint,
+            ..Self::of(caster, target, dice)
+        }
+    }
+
+    /// Whether it rolls odds: a footprint's strike always lands. A stand-in
+    /// for a means that does not roll (slice 9).
+    pub(crate) fn rolls(&self) -> bool {
+        self.reach != Reach::Footprint
+    }
+
     /// Its means, reach, skills and what it is done with, from the world
     /// alone, so a handler building a riposte builds it as the bracket does.
     pub(crate) fn how_in(&self, world: &World, blueprints: &Blueprints) -> How {
+        if !self.rolls() {
+            return How {
+                reach: self.reach,
+                skills: self
+                    .via
+                    .map(|spell| skill::cast(world, blueprints.skills(), spell))
+                    .unwrap_or_default(),
+                with: self.via,
+                ..How::default()
+            };
+        }
         let uses = self.via.and_then(|technique| {
             world
                 .get::<&crate::entity::Technique>(technique)
@@ -140,7 +168,7 @@ impl Verb for Strike {
     /// A contact strike at a creature beyond its weapon's reach is refused:
     /// the riposte, or anything else that strikes from where it stands, never
     /// lands across a room.
-    fn unreachable(&self, state: &GameState, action: &Action) -> Option<ReasonId> {
+    fn unreachable(&self, state: &GameState, action: &Action, _odds: &Odds) -> Option<ReasonId> {
         // A technique's blow reaches as far as its own footprint says
         // (`technique::inspect`), not as far as the weapon.
         if action.reach != Reach::Contact || self.via.is_some() {
@@ -175,10 +203,17 @@ impl Verb for Strike {
             ..
         } = self;
         let odds = asked.ask;
-        let why = combat::explain(&odds, &combat::reasons(state, &self, &asked));
-        let outcome = combat::resolve(&mut state.rngs.combat, &odds);
-        combat::announce(state, attacker, target, outcome, &why);
-        crate::telling::ledger::blow(state, attacker, target, odds.hit_bp, outcome);
+        // A footprint's strike lands without a roll, a line or a why: the
+        // cast says what it did.
+        let outcome = if self.rolls() {
+            let why = combat::explain(&odds, &combat::reasons(state, &self, &asked));
+            let outcome = combat::resolve(&mut state.rngs.combat, &odds);
+            combat::announce(state, attacker, target, outcome, &why);
+            crate::telling::ledger::blow(state, attacker, target, odds.hit_bp, outcome);
+            outcome
+        } else {
+            Outcome::Hit
+        };
         // A blow turned aside leaves its striker open. Here, not in `announce`:
         // a shot turned aside costs the archer no footing.
         let blow = self.reach == Reach::Contact;
@@ -188,7 +223,9 @@ impl Verb for Strike {
             crate::effect::unbalance(state, attacker);
         }
         // A miss wakes a sleeper too; a hit's damage would anyway.
-        crate::sleep::harmed(state, target);
+        if self.rolls() {
+            crate::sleep::harmed(state, target);
+        }
         // A blow that lands is weighed with its damage (`Damage`'s Do); one that
         // does not is light. A missile has no blow to show.
         if blow && !matches!(outcome, Outcome::Hit | Outcome::Graze) {
@@ -217,19 +254,23 @@ impl Verb for Strike {
             }
             .scale(hit.amount);
             let graze = outcome == Outcome::Graze;
-            // Missile damage stays untyped for `OnHit`: only a melee cause fires it.
-            let cause = if blow {
-                DamageCause::Melee {
+            // Missile and spell damage stay untyped for `OnHit`: only a melee
+            // cause fires it.
+            let cause = match self.reach {
+                Reach::Contact => DamageCause::Melee {
                     attacker,
                     types: hit.types,
                     graze,
                     opened,
-                }
-            } else {
-                DamageCause::Ranged {
+                },
+                Reach::Footprint => DamageCause::Spell {
+                    caster: attacker,
+                    types: hit.types,
+                },
+                Reach::Flight | Reach::Place | Reach::Own => DamageCause::Ranged {
                     attacker,
                     types: hit.types,
-                }
+                },
             };
             state.commands.push_back(
                 Damage {
@@ -245,8 +286,9 @@ impl Verb for Strike {
         if dice.aimed && outcome == Outcome::Hit {
             crate::effect::unbalance(state, target);
         }
-        // Only a fight teaches: hitting a friend or a summon of your own does not.
-        if side::enemies(&state.world, attacker, target) {
+        // Only a fight teaches: hitting a friend or a summon of your own does
+        // not. A cast trains once, for all it caught, in its own Do.
+        if self.rolls() && side::enemies(&state.world, attacker, target) {
             skill::after_blow(
                 state,
                 (attacker, target),
@@ -257,6 +299,18 @@ impl Verb for Strike {
             );
         }
         Struck { outcome, crit }
+    }
+}
+
+/// Runs `strike` through its bracket now, inside the Do of what caused it
+/// (`cause`), so the caller reads how it landed (a bump's shove, a
+/// technique's or spell's riders). `None` if it was refused or interrupted.
+pub(crate) fn run(state: &mut GameState, strike: Strike, cause: Option<Cause>) -> Option<Struck> {
+    let id = state.turn.next_id();
+    crate::command::bracket(state, strike, cause);
+    match state.turn.exit::<Strike>(id)? {
+        Exit::Did(struck) => Some(struck),
+        Exit::Refused(_) | Exit::Interrupted => None,
     }
 }
 

@@ -446,10 +446,10 @@ proptest! {
                 Command::Move(..),
             ) => {}
             (K::Strikes, Command::Move(..)) => {}
-            (K::Technique, Command::Perform { technique, .. }) => {
+            (K::Technique, Command::Perform(crate::technique::Perform { technique, .. }, _)) => {
                 prop_assert_eq!(said.name, Some(crate::technique::name(world, technique)));
             }
-            (K::Spell, Command::Cast { spell, .. }) => {
+            (K::Spell, Command::Cast(crate::spell::Cast { spell, .. }, _)) => {
                 prop_assert_eq!(said.name, Some(crate::spell::name(world, spell)));
             }
             (K::Drawing, Command::Draw(..)) => {}

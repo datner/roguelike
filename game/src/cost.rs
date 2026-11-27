@@ -1,10 +1,6 @@
 //! Every action's energy cost, in one place so relative costs are
 //! reviewable. See ADR 0006 for the energy model.
 
-use hecs::Entity;
-
-use crate::command::Command;
-
 /// `Speed` of a normal actor: it gains this much energy per tick.
 pub const NORMAL_SPEED: u32 = 100;
 
@@ -54,68 +50,3 @@ pub const WAIT_FOR_PHASE: i64 = STANDARD;
 /// quiver (ADR 0013).
 pub const NOCK: i64 = STANDARD;
 pub const QUIVER: i64 = STANDARD;
-
-/// The actor that pays for `command`, and how much. `None` for commands that
-/// are consequences of an action (`Attack` from a bump, damage, death…)
-/// rather than actions themselves, so a bump-attack costs one move. Every
-/// variant is named, so a new command fails to compile until it is priced. A
-/// verb that has moved onto `bracket` is priced by its `Verb::cost`; only
-/// `Cast` and `Perform` are priced here until their slices.
-pub(crate) fn of(command: &Command) -> Option<(Entity, i64)> {
-    match *command {
-        Command::Cast { actor, .. } => Some((actor, CAST)),
-        Command::Perform { actor, .. } => Some((actor, PERFORM)),
-        // Bracketed: priced by their `Verb::cost`.
-        Command::Move(..)
-        | Command::Wait(..)
-        | Command::PickUp(..)
-        | Command::Drop(..)
-        | Command::Equip(..)
-        | Command::Unequip(..)
-        | Command::Draw(..)
-        | Command::Nock(..)
-        | Command::Quiver(..)
-        | Command::Study(..)
-        | Command::Practice(..)
-        | Command::Craft(..)
-        | Command::Salvage(..)
-        | Command::Close(..)
-        | Command::Fall(..)
-        | Command::Sink(..)
-        | Command::Sprint(..)
-        | Command::Descend(..)
-        | Command::Ascend(..)
-        | Command::WaitForPhase(..)
-        | Command::FollowStyle(..)
-        | Command::Recharge(..)
-        | Command::UseUp(..)
-        | Command::Dismiss(..)
-        | Command::ExpireEffect(..)
-        | Command::ModifyDuration(..)
-        | Command::Ride(..)
-        | Command::SpendMana(..)
-        | Command::Strike(..)
-        | Command::Throw(..)
-        | Command::Fire(..)
-        | Command::Land(..)
-        | Command::Damage(..)
-        | Command::Die(..)
-        | Command::ApplyEffect(..)
-        | Command::BleedTick(..)
-        | Command::Regenerate(..) => None,
-        // Consequences of an action, already paid for by it.
-        Command::Attack { .. } | Command::FindItems(_) => None,
-        // The scheduler's and timers' own, done by no one.
-        Command::Notice { .. }
-        | Command::Break(_)
-        | Command::Stand(_)
-        | Command::Rally(_)
-        | Command::Chased(_)
-        | Command::Steady(_)
-        | Command::Wake { .. }
-        | Command::SetRoute { .. }
-        | Command::AdvanceClock { .. }
-        | Command::UpdateFov
-        | Command::KeepLedger(_) => None,
-    }
-}

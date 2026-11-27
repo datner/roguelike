@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use crate::blueprint::BlueprintId;
 use crate::verbs::Ride;
 
+use crate::action::{Action, Asked, Cause, How, On, Reach, Verb};
 use crate::combat::{self, BlowMods, Dice, Outcome};
 use crate::command::Command;
 use crate::cost::TICKS_PER_TURN;
@@ -600,11 +601,14 @@ pub(crate) fn end_chain(state: &mut GameState, actor: Entity, command: &Command)
     else {
         return;
     };
-    if let &Command::Perform {
-        actor: performer,
-        technique,
-        ..
-    } = command
+    if let &Command::Perform(
+        Perform {
+            actor: performer,
+            technique,
+            ..
+        },
+        _,
+    ) = command
         && performer == actor
         && state.world.get::<&Technique>(technique).is_ok_and(|data| {
             data.combo
@@ -948,9 +952,68 @@ pub(crate) fn check_perform(
     footprint(state, actor, &ready(state, actor, technique)?, at).map(|_| ())
 }
 
-/// Applies `Command::Perform`: pays, moves the performer if it dashes, strikes,
-/// and starts the recharge.
-pub(crate) fn perform(state: &mut GameState, actor: Entity, technique: Entity, at: (i32, i32)) {
+/// `actor` performs `technique`, which it knows, at the tile `at` (ADR 0024):
+/// a verb (ADR 0037). Its blows are `Strike`s caused by it, and a loosed
+/// shot's `Strike` and `Land` are its consequences too.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Perform {
+    pub actor: Entity,
+    pub technique: Entity,
+    pub at: (i32, i32),
+}
+
+impl Verb for Perform {
+    const NAME: &'static str = "Perform";
+    type Ask = ();
+    type Result = ();
+
+    fn actor(&self) -> Entity {
+        self.actor
+    }
+
+    fn on(&self, _state: &GameState) -> On {
+        On::Tile(self.at.0, self.at.1)
+    }
+
+    fn participants(&self) -> [Option<Entity>; 2] {
+        [Some(self.actor), Some(self.technique)]
+    }
+
+    /// Its footprint finds what it strikes; its skills are its blows' own
+    /// (`Strike::how_in`), named when each strikes.
+    fn how(&self, _state: &GameState) -> How {
+        How {
+            reach: Reach::Footprint,
+            with: Some(self.technique),
+            ..How::default()
+        }
+    }
+
+    fn cost(&self, _state: &GameState) -> Option<i64> {
+        Some(crate::cost::PERFORM)
+    }
+
+    fn ask(&self, _state: &GameState) {}
+
+    fn act(self, state: &mut GameState, action: &Action, _asked: Asked<()>) {
+        perform(state, action, self);
+    }
+}
+
+impl From<Perform> for Command {
+    fn from(verb: Perform) -> Self {
+        Command::Perform(verb, None)
+    }
+}
+
+/// `Perform`'s Do: pays, moves the performer if it dashes, strikes, and
+/// starts the recharge.
+fn perform(state: &mut GameState, action: &Action, verb: Perform) {
+    let Perform {
+        actor,
+        technique,
+        at,
+    } = verb;
     let Ok(ready) = ready(state, actor, technique) else {
         return;
     };
@@ -1031,7 +1094,10 @@ pub(crate) fn perform(state: &mut GameState, actor: Entity, technique: Entity, a
     for target in footprint.targets {
         // Riders follow a full hit's damage in the queue, so a target the
         // blow kills is neither shoved nor affected.
-        if combat::blow(state, actor, target, &ready.mods, Some(technique)) == Some(Outcome::Hit) {
+        let cause = Some(Cause::Consequence(action.id));
+        if combat::blow(state, actor, target, &ready.mods, Some(technique), cause)
+            == Some(Outcome::Hit)
+        {
             for rider in &ready.riders {
                 state.commands.push_back(
                     Ride {
@@ -1108,8 +1174,14 @@ pub(crate) fn land(state: &mut GameState, actor: Entity, telegraph: &Telegraph) 
         .collect();
     struck.sort();
     for (_, target) in struck {
-        if combat::blow(state, actor, target, &ready.mods, Some(telegraph.technique))
-            == Some(Outcome::Hit)
+        if combat::blow(
+            state,
+            actor,
+            target,
+            &ready.mods,
+            Some(telegraph.technique),
+            None,
+        ) == Some(Outcome::Hit)
         {
             for rider in &ready.riders {
                 state.commands.push_back(
@@ -1526,11 +1598,11 @@ mod tests {
 
     fn swing(state: &mut GameState, brute: Entity) {
         let swing = known(&state.world, brute)[0];
-        state.run(Command::Perform {
+        state.run(Command::from(Perform {
             actor: brute,
             technique: swing,
             at: (1, 1),
-        });
+        }));
     }
 
     fn player_health(state: &GameState) -> i32 {
@@ -1648,11 +1720,11 @@ mod tests {
     }
 
     fn perform_at_brute(state: &mut GameState, technique: Entity) {
-        state.run(Command::Perform {
+        state.run(Command::from(Perform {
             actor: state.player,
             technique,
             at: (2, 1),
-        });
+        }));
     }
 
     fn brute_health(state: &GameState, brute: Entity) -> i32 {
@@ -1686,7 +1758,7 @@ mod tests {
         let player = state.player;
         let mut mods = crate::combat::BlowMods::bump(&state.world, player);
         mods.accuracy = -1_000;
-        let outcome = crate::combat::blow(&mut state, player, brute, &mods, None);
+        let outcome = crate::combat::blow(&mut state, player, brute, &mods, None, None);
         crate::command::apply_commands(&mut state);
         assert_eq!(outcome, Some(crate::combat::Outcome::Hit));
         assert!(winding_up(&state.world, brute).is_some(), "it goes on");
@@ -2839,13 +2911,13 @@ mod tests {
             .make(&mut state);
         assert!(matches!(
             crate::ai::decide(&state, duelist),
-            Command::Perform { technique, .. } if technique == first
+            Command::Perform(Perform { technique, .. }, _) if technique == first
         ));
         let player = state.player;
         crate::testkit::open(&mut state, player);
         assert!(matches!(
             crate::ai::decide(&state, duelist),
-            Command::Perform { technique, .. } if technique == spender
+            Command::Perform(Perform { technique, .. }, _) if technique == spender
         ));
     }
 
@@ -2856,7 +2928,7 @@ mod tests {
         let (duelist, known) = fighter(&mut state, (3, 1), lunge(0, Vec::new()), None);
         assert!(matches!(
             crate::ai::decide(&state, duelist),
-            Command::Perform { technique, at: (1, 1), .. } if technique == known
+            Command::Perform(Perform { technique, at: (1, 1), .. }, _) if technique == known
         ));
         spell::recharge(&mut state, known, 500);
         assert!(matches!(

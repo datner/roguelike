@@ -112,6 +112,10 @@ across the room.
     because a second action moving it would leave two parts each deciding where it ends.
   - *One owner per fact.* Where something ends up, whether it lives and what it costs are each
     decided by one verb's Do; other parts change that through its Attempt.
+  - *A Do may nest an action it must see end.* When a Do's next step depends on a sub-action's
+    exit (a rider follows only a blow that landed), it brackets that action directly, caused by
+    its own, instead of pushing it. The sub-action still has its own Attempt and Done; the Do
+    never calls `state.run`, which would clear the turn mid-action.
   - *Gone is interrupted.* An action whose participant is `Dead` or no longer exists ends
     `Interrupted` and its Do never runs, so two parts spending the same thing (two shields'
     ends, a twice-expired effect) cannot do it twice.
