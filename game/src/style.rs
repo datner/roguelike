@@ -8,7 +8,7 @@ use std::ops::ControlFlow;
 use hecs::{Entity, World};
 use serde::{Deserialize, Serialize};
 
-use crate::action::{Action, Done, Exit, On, Reach, Verb, VerbId};
+use crate::action::{Action, Done, Exit, On, Verb, VerbId};
 use crate::blueprint::BlueprintId;
 use crate::combat::{self, Outcome};
 use crate::command::Command;
@@ -163,9 +163,15 @@ fn riposte(
             ..
         })
     );
-    // A stand-in for "a melee means" (slice 9): a shot or throw, even at point
-    // blank, is turned aside without a riposte.
-    if !dodged || ev.verb.reach != Reach::Contact {
+    // Only a melee means is answered: a shot or throw, even at point blank, is
+    // turned aside without a riposte.
+    // The strike's means as its action got it (`how_in` builds both).
+    let melee = dodged
+        && ctx
+            .blueprints
+            .means()
+            .melee(&ev.verb.how_in(ctx.world, ctx.blueprints).means);
+    if !melee {
         return ControlFlow::Continue(ev);
     }
     let Strike {
@@ -440,6 +446,7 @@ pub fn styles(state: &GameState) -> Vec<StyleView> {
 mod tests {
 
     use super::*;
+    use crate::action::Reach;
     use crate::blueprint::Blueprints;
     use crate::command::{Attack, dispatch};
     use crate::entity::{Health, Learner, Skills};
@@ -704,6 +711,43 @@ mod tests {
         assert!(state.commands.is_empty(), "nothing set off");
         crate::command::apply_commands(&mut state);
         assert_eq!(state.world.get::<&Health>(goblin).unwrap().current, before);
+    }
+
+    /// The riposte is scoped to a melee means: a blow delivered by a means the
+    /// content adds (a psionic one, not a blow in hand) is answered by none,
+    /// though it is struck at arm's length.
+    #[test]
+    fn a_perfect_dodge_of_another_means_sets_off_no_riposte() {
+        let (mut state, goblin) = discovered();
+        take_up(&mut state, "fencing");
+        let player = state.player;
+        let fencing = state.blueprints.skills().id("Fencing").unwrap();
+        state
+            .world
+            .get::<&mut Skills>(player)
+            .unwrap()
+            .set(fencing, skill::xp_for(5));
+        state
+            .blueprints
+            .set_means(crate::means::MeansTable::listing(&[(
+                "Psionic",
+                true,
+                crate::means::HurtBy::Shot,
+            )]));
+        let focus = thing("focus")
+            .with(crate::entity::Delivers(vec!["Psionic".into()]))
+            .make(&mut state);
+        let mut ev = dodged(&state, goblin, player);
+        ev.verb.via = Some(focus);
+        let _ = dispatch(&mut state, player, Side::On, ev);
+        crate::command::apply_commands(&mut state);
+        let health = |state: &GameState| state.world.get::<&Health>(goblin).unwrap().current;
+        let before = health(&state);
+        assert!(state.commands.is_empty(), "nothing set off");
+        let ev = dodged(&state, goblin, player);
+        let _ = dispatch(&mut state, player, Side::On, ev);
+        crate::command::apply_commands(&mut state);
+        assert!(health(&state) < before, "a blow in hand is answered");
     }
 
     #[test]

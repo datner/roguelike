@@ -30,6 +30,7 @@ use crate::fx::Fx;
 use crate::grammar::{Subject, capitalize};
 use crate::holding;
 use crate::map::Tile;
+use crate::means::{Means, MeansId};
 use crate::prio;
 use crate::ranged::{self, Trail, check_range, flight};
 use crate::reason::ReasonId;
@@ -452,10 +453,15 @@ impl Verb for Cast {
 
     fn how(&self, state: &GameState) -> How {
         How {
+            means: crate::means::of(
+                &state.world,
+                &state.blueprints,
+                &[Some(self.spell)],
+                MeansId::SPELL,
+            ),
             reach: Reach::Footprint,
             skills: skill::cast(&state.world, state.blueprints.skills(), self.spell),
             with: Some(self.spell),
-            ..How::default()
         }
     }
 
@@ -535,8 +541,14 @@ impl Verb for Pay {
         On::Item(self.spell)
     }
 
-    fn how(&self, _state: &GameState) -> How {
+    fn how(&self, state: &GameState) -> How {
         How {
+            means: crate::means::of(
+                &state.world,
+                &state.blueprints,
+                &[Some(self.spell)],
+                MeansId::SPELL,
+            ),
             with: Some(self.spell),
             ..How::default()
         }
@@ -1129,6 +1141,7 @@ impl Verb for Burst {
 
     fn how(&self, _state: &GameState) -> How {
         How {
+            means: Means::of(MeansId::SPELL),
             reach: Reach::Footprint,
             ..How::default()
         }

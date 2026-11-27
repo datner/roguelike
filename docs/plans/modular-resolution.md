@@ -3,7 +3,7 @@ permalink: roguelike/plans/modular-resolution
 title: modular-resolution
 type: note
 status: open
-open_slices: 4
+open_slices: 3
 ---
 
 # Plan: modular resolution — every action bracketed by Attempt, Do, Done
@@ -395,7 +395,9 @@ Done when: all of these hold.
 - `scripts/check.sh --changed` is green;
 - the slice is marked done and committed.
 
-### 9. Means as data — open (development)
+### 9. Means as data — done (development)
+
+As built: `game/src/means.rs` (`MeansTable`, `MeansId`, `Means` a set, `HurtBy` `Blow`/`Shot`/`Spell`); a means has `name`, `rolls` and `hurt` (the damage cause its strikes leave). `Melee`, `Missile`, `Spell` must be the first three entries (ids fixed so `Strike::of`/`flown`/`caught` name theirs without the table); content with no `means.ron` has the three, so `fixtures/data` needed no file and `scripts/fixtures.sh` was not run. Blueprints name means with a new plain part `Delivers(Vec<String>)` (names, validated in `Blueprints::with_means`, `SAVE_VERSION` 86); the default is the kind of strike (`means::of`: first `Delivers` among the technique, launcher, weapon, else the default), so no existing blueprint changed. `Strike` has a `means` default field; `Strike::rolls()` is gone, the Do reads `rolls`/`melee`/`hurt` from `action.means`. The riposte reads the means from `ev.verb.how_in` (tests fabricate a `Done` with no minted action); `OnHit` reads the means of the action that caused the `Damage` through `ctx.turn` (the `Damage` verb knows no means; `DamageCause::grazed` gives the graze). `Footwork` answers only a means that rolls. Reach stays: `Reach::Contact` still gates the weapon-reach refusal.
 
 - Add `data/means.ron` (`Melee`, `Missile`, `Spell` with today's rolling) and its loader in
   `Blueprints`.

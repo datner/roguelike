@@ -12,6 +12,7 @@ use hecs::{Entity, World};
 
 use crate::blueprint::Blueprints;
 use crate::event::{Ctx, Out, Side, settle};
+use crate::means::Means;
 use crate::reason::ReasonId;
 use crate::skill::SkillId;
 use crate::state::GameState;
@@ -59,8 +60,8 @@ pub(crate) enum Reach {
     /// A shot or throw, which finds its target along a line: a shot's odds
     /// are previewed as this, so the contact rule never refuses one.
     Flight,
-    /// What a cast's or technique's footprint catches: a spell's strike
-    /// always lands (no odds rolled) until means say so (slice 9).
+    /// What a cast's or technique's footprint catches. Whether its strikes
+    /// roll odds is its means', not its reach's.
     Footprint,
     /// A tile, its occupant or whoever enters it: a step.
     Place,
@@ -68,15 +69,6 @@ pub(crate) enum Reach {
     #[default]
     Own,
 }
-
-/// A means, from content (`data/means.ron`, slice 9).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct MeansId(u16);
-
-/// What an action is (melee, missile, spell…). A stub of one id until means
-/// are data (slice 9): every action has none yet.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub(crate) struct Means(Option<MeansId>);
 
 /// What a verb says about how it acts, beyond its actor and what it acts on.
 #[derive(Debug, Clone, Default)]
@@ -434,13 +426,6 @@ impl Reports for Any {
 /// the action ended. Its handlers may draw (the combat stream) and push.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Done<V: Reports> {
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "a part reads the action it answers from slice 5 on"
-        )
-    )]
     pub action: ActionId,
     pub verb: V,
     pub exit: Exit<V::Result>,

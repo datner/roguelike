@@ -15,6 +15,7 @@ use crate::damage::Damage;
 use crate::effect::BASIS_POINTS;
 use crate::entity::{Position, Strikes};
 use crate::fx;
+use crate::means::{HurtBy, MeansId};
 use crate::reason::ReasonId;
 use crate::side;
 use crate::skill::{self, Launch};
@@ -40,6 +41,10 @@ pub(crate) struct Strike {
     /// How a missile left its shooter, for a shot or throw's strike: its
     /// skills are the missile's, not the weapon's.
     pub launch: Option<Launch>,
+    /// What its kind of strike is unless a part it is done with names other
+    /// means (`Delivers`): the action's means is read from the world
+    /// (`how_in`).
+    pub means: MeansId,
 }
 
 impl Strike {
@@ -54,6 +59,7 @@ impl Strike {
             xp_pct: 0,
             reach: Reach::Contact,
             launch: None,
+            means: MeansId::MELEE,
         }
     }
 
@@ -63,6 +69,7 @@ impl Strike {
         Self {
             reach: Reach::Flight,
             launch: Some(launch),
+            means: MeansId::MISSILE,
             ..Self::of(attacker, target, dice)
         }
     }
@@ -74,28 +81,35 @@ impl Strike {
         Self {
             via,
             reach: Reach::Footprint,
+            means: MeansId::SPELL,
             ..Self::of(caster, target, dice)
         }
     }
 
-    /// Whether it rolls odds: a footprint's strike always lands. A stand-in
-    /// for a means that does not roll (slice 9).
-    pub(crate) fn rolls(&self) -> bool {
-        self.reach != Reach::Footprint
-    }
-
     /// Its means, reach, skills and what it is done with, from the world
     /// alone, so a handler building a riposte builds it as the bracket does.
+    /// Its means is what a part it is done with says (`Delivers`: the
+    /// technique, then the launcher, then the weapon), else its kind's own.
     pub(crate) fn how_in(&self, world: &World, blueprints: &Blueprints) -> How {
-        if !self.rolls() {
+        let launcher = match self.launch {
+            Some(Launch::Fired(launcher)) => Some(launcher),
+            _ => None,
+        };
+        let means = crate::means::of(
+            world,
+            blueprints,
+            &[self.via, launcher, self.dice.weapon],
+            self.means,
+        );
+        if !blueprints.means().rolls(&means) {
             return How {
+                means,
                 reach: self.reach,
                 skills: self
                     .via
                     .map(|spell| skill::cast(world, blueprints.skills(), spell))
                     .unwrap_or_default(),
                 with: self.via,
-                ..How::default()
             };
         }
         let uses = self.via.and_then(|technique| {
@@ -113,10 +127,10 @@ impl Strike {
             _ => self.via.or(self.dice.weapon),
         };
         How {
+            means,
             reach: self.reach,
             skills,
             with,
-            ..How::default()
         }
     }
 }
@@ -203,9 +217,15 @@ impl Verb for Strike {
             ..
         } = self;
         let odds = asked.ask;
-        // A footprint's strike lands without a roll, a line or a why: the
-        // cast says what it did.
-        let outcome = if self.rolls() {
+        let means = state.blueprints.means();
+        let (rolls, melee, hurt) = (
+            means.rolls(&action.means),
+            means.melee(&action.means),
+            means.hurt(&action.means),
+        );
+        // A strike whose means does not roll lands without a roll, a line or a
+        // why: a cast says what it did.
+        let outcome = if rolls {
             let why = combat::explain(&odds, &combat::reasons(state, &self, &asked));
             let outcome = combat::resolve(&mut state.rngs.combat, &odds);
             combat::announce(state, attacker, target, outcome, &why);
@@ -216,19 +236,18 @@ impl Verb for Strike {
         };
         // A blow turned aside leaves its striker open. Here, not in `announce`:
         // a shot turned aside costs the archer no footing.
-        let blow = self.reach == Reach::Contact;
         if let Outcome::Deflected(_) = outcome
-            && blow
+            && melee
         {
             crate::effect::unbalance(state, attacker);
         }
         // A miss wakes a sleeper too; a hit's damage would anyway.
-        if self.rolls() {
+        if rolls {
             crate::sleep::harmed(state, target);
         }
         // A blow that lands is weighed with its damage (`Damage`'s Do); one that
         // does not is light. A missile has no blow to show.
-        if blow && !matches!(outcome, Outcome::Hit | Outcome::Graze) {
+        if melee && !matches!(outcome, Outcome::Hit | Outcome::Graze) {
             fx::strike(state, attacker, target, fx::Weight::Light);
         }
         let mut crit = false;
@@ -255,19 +274,19 @@ impl Verb for Strike {
             .scale(hit.amount);
             let graze = outcome == Outcome::Graze;
             // Missile and spell damage stay untyped for `OnHit`: only a melee
-            // cause fires it.
-            let cause = match self.reach {
-                Reach::Contact => DamageCause::Melee {
+            // cause fires it. The means says which cause it leaves.
+            let cause = match hurt {
+                HurtBy::Blow => DamageCause::Melee {
                     attacker,
                     types: hit.types,
                     graze,
                     opened,
                 },
-                Reach::Footprint => DamageCause::Spell {
+                HurtBy::Spell => DamageCause::Spell {
                     caster: attacker,
                     types: hit.types,
                 },
-                Reach::Flight | Reach::Place | Reach::Own => DamageCause::Ranged {
+                HurtBy::Shot => DamageCause::Ranged {
                     attacker,
                     types: hit.types,
                 },
@@ -288,7 +307,7 @@ impl Verb for Strike {
         }
         // Only a fight teaches: hitting a friend or a summon of your own does
         // not. A cast trains once, for all it caught, in its own Do.
-        if self.rolls() && side::enemies(&state.world, attacker, target) {
+        if rolls && side::enemies(&state.world, attacker, target) {
             skill::after_blow(
                 state,
                 (attacker, target),
@@ -375,6 +394,51 @@ mod tests {
         sure_hits(&mut state, player);
         state.run(strike(&state, dummy).into());
         assert_eq!(health(&state, dummy), 1000 - 4);
+    }
+
+    /// A means the content adds that does not roll, and a thing that
+    /// delivers by it.
+    fn psionic(state: &mut GameState) -> Entity {
+        use crate::entity::Delivers;
+        use crate::means::MeansTable;
+        state
+            .blueprints
+            .set_means(MeansTable::listing(&[("Psionic", false, HurtBy::Shot)]));
+        thing("focus")
+            .with(Delivers(vec!["Psionic".into()]))
+            .make(state)
+    }
+
+    #[test]
+    fn a_means_from_data_that_does_not_roll_always_lands() {
+        let (mut state, dummy) = duel();
+        // Odds that would never land a blow, and a dodge that never fails.
+        state.world.insert_one(dummy, Slippery).unwrap();
+        state
+            .events
+            .on::<Attempt<Strike>, Slippery>(prio::TEST_PART, Side::On, |_, _, mut ev| {
+                ev.ask.hit_bp = 0;
+                ev.ask.perfect_bp = CERTAIN;
+                ControlFlow::Continue(ev)
+            });
+        let focus = psionic(&mut state);
+        let mut plain = state.rngs.combat.clone();
+        let _ = rand::RngExt::random_range(&mut plain, 4..=4);
+        let focused = Strike {
+            via: Some(focus),
+            ..strike(&state, dummy)
+        };
+        assert!(!state.blueprints.means().rolls(&focused.how(&state).means));
+        state.run(focused.into());
+        assert_eq!(health(&state, dummy), 1000 - 4, "it landed, odds ignored");
+        assert_eq!(state.rngs.combat, plain, "no odds were drawn, only damage");
+        // The same strike by its default means is dodged.
+        state.run(strike(&state, dummy).into());
+        assert_eq!(
+            health(&state, dummy),
+            1000 - 4,
+            "a blow rolls and is dodged"
+        );
     }
 
     #[test]

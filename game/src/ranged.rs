@@ -18,6 +18,7 @@ use crate::fx::Fx;
 use crate::grammar::{Subject, capitalize};
 use crate::holding;
 use crate::map::Tile;
+use crate::means::{Means, MeansId};
 use crate::side;
 use crate::skill::Launch;
 use crate::state::GameState;
@@ -475,8 +476,14 @@ impl Verb for Land {
         [Some(self.missile), None]
     }
 
-    fn how(&self, _state: &GameState) -> How {
+    fn how(&self, state: &GameState) -> How {
         How {
+            means: crate::means::of(
+                &state.world,
+                &state.blueprints,
+                &[Some(self.missile)],
+                MeansId::MISSILE,
+            ),
             reach: Reach::Flight,
             with: Some(self.missile),
             ..How::default()
@@ -551,8 +558,14 @@ impl Verb for Throw {
         [Some(self.actor), Some(self.item)]
     }
 
-    fn how(&self, _state: &GameState) -> How {
+    fn how(&self, state: &GameState) -> How {
         How {
+            means: crate::means::of(
+                &state.world,
+                &state.blueprints,
+                &[Some(self.item)],
+                MeansId::MISSILE,
+            ),
             reach: Reach::Flight,
             with: Some(self.item),
             ..How::default()
@@ -599,6 +612,7 @@ impl Verb for Fire {
 
     fn how(&self, _state: &GameState) -> How {
         How {
+            means: Means::of(MeansId::MISSILE),
             reach: Reach::Flight,
             ..How::default()
         }

@@ -26,4 +26,6 @@ Then:
 6. If the player should see it, expose it through a plain view in `view.rs` (the `add-ui` skill draws it).
 7. `scripts/check.sh` passes.
 
+A new **means** (what an action is: psionic, poison…) is an entry in `data/means.ron` after `Melee`, `Missile`, `Spell` (`rolls`, `hurt`), plus the items that deliver by it naming it in `Delivers: ["Psionic"]`; a part that should answer it, or not answer another, asks `blueprints.means()` (`rolls`, `melee`) of the action's means, never its reach (`game/CLAUDE.md`, `means.rs`).
+
 A generic "properties" map, scripting, or a new dispatch mechanism needs an ADR first: propose it instead of building it.

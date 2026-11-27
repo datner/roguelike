@@ -27,9 +27,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::discovery::{self, Discovery, DiscoveryDef};
 use crate::entity::{
-    Ability, Desperate, Draws, Hardiness, Keepsake, Made, Material, Natural, Note, OffBalance,
-    Quiet, Rallies, Recipes, Roams, Salvage, Skirmish, Sleeps, SpellRiders, SprintAi, Stumbles,
-    TakesCover, Teaches, TechniqueAi, Verb, WindUp, Yields,
+    Ability, Delivers, Desperate, Draws, Hardiness, Keepsake, Made, Material, Natural, Note,
+    OffBalance, Quiet, Rallies, Recipes, Roams, Salvage, Skirmish, Sleeps, SpellRiders, SprintAi,
+    Stumbles, TakesCover, Teaches, TechniqueAi, Verb, WindUp, Yields,
 };
 use crate::entity::{
     Ammo, Appearance, Area, Armor, Binding, Blast, Bleeding, BlocksMovement, BloodCasting, Blow,
@@ -247,6 +247,8 @@ pub struct Blueprints {
     telling: crate::telling::Words,
     /// Why an action may be refused (`data/reasons.ron`, ADR 0037).
     reasons: crate::reason::Reasons,
+    /// What an action can be (`data/means.ron`, ADR 0037).
+    means: crate::means::MeansTable,
 }
 
 #[derive(Debug)]
@@ -328,6 +330,7 @@ pub enum BlueprintError {
     BadLegacy(String),
     /// A reason listed twice, wordless, or the bracket's own missing.
     BadReasons(String),
+    BadMeans(String),
     /// A material, a yield or a property that doesn't add up.
     BadCraft(String),
     /// A thought missing, astray or reading wrong (`thought::resolve`).
@@ -364,6 +367,7 @@ impl std::fmt::Display for BlueprintError {
             Self::BadOrigins(why) => write!(f, "data/origins.ron: {why}"),
             Self::BadLegacy(why) => write!(f, "data/legacy.ron: {why}"),
             Self::BadReasons(why) => write!(f, "data/reasons.ron: {why}"),
+            Self::BadMeans(why) => write!(f, "means: {why}"),
             Self::BadTelling(why) => write!(f, "data/telling: {why}"),
             Self::BadCraft(why) => write!(f, "crafting: {why}"),
             Self::BadThoughts(why) => write!(f, "thoughts: {why}"),
@@ -456,6 +460,7 @@ impl Blueprints {
             .with_dungeons(dungeon::read_dir(&data.join("dungeons"))?)?
             .with_legacy(crate::legacy::read(data)?)?
             .with_reasons(crate::reason::read(data)?)
+            .with_means(crate::means::read(data)?)?
             .with_crafting(crate::craft::read(data)?)
             .and_then(|blueprints| blueprints.with_telling(telling))
             .and_then(|blueprints| {
@@ -679,6 +684,7 @@ impl Blueprints {
             crafting: crate::craft::Crafting::default(),
             telling: crate::telling::Words::default(),
             reasons: crate::reason::Reasons::default(),
+            means: crate::means::MeansTable::default(),
         })
     }
 
@@ -836,6 +842,39 @@ impl Blueprints {
 
     pub(crate) fn reasons(&self) -> &crate::reason::Reasons {
         &self.reasons
+    }
+
+    /// Takes the means actions can have (checked by `means::read`), and
+    /// checks that every means a blueprint's `Delivers` names is among them,
+    /// so none fails during play.
+    pub(crate) fn with_means(
+        mut self,
+        means: crate::means::MeansTable,
+    ) -> Result<Self, BlueprintError> {
+        for blueprint in &self.resolved {
+            for def in &blueprint.components {
+                if let ComponentDef::Delivers(delivers) = def
+                    && let Some(name) = delivers.0.iter().find(|name| means.id(name).is_none())
+                {
+                    return Err(BlueprintError::BadMeans(format!(
+                        "{:?} delivers by unknown means {name:?}",
+                        blueprint.name
+                    )));
+                }
+            }
+        }
+        self.means = means;
+        Ok(self)
+    }
+
+    /// Replaces the means, unchecked: for tests of one content adds.
+    #[cfg(test)]
+    pub(crate) fn set_means(&mut self, means: crate::means::MeansTable) {
+        self.means = means;
+    }
+
+    pub(crate) fn means(&self) -> &crate::means::MeansTable {
+        &self.means
     }
 
     /// Takes telling's words, checking the traces against the blueprints: a family's file is
@@ -1447,6 +1486,23 @@ mod tests {
             spells: None,
             techniques: None,
         }
+    }
+
+    #[test]
+    fn a_blueprint_delivering_by_an_unknown_means_fails_at_load() {
+        let named = |means: &str| {
+            Blueprints::resolve(BTreeMap::from([(
+                "Wand".to_string(),
+                bp(
+                    None,
+                    vec![ComponentDef::Delivers(Delivers(vec![means.into()]))],
+                ),
+            )]))
+            .unwrap()
+            .with_means(crate::means::MeansTable::default())
+        };
+        assert!(named("Spell").is_ok());
+        assert!(matches!(named("Psionic"), Err(BlueprintError::BadMeans(_))));
     }
 
     fn with_equipment(mut blueprint: Blueprint, equipment: Option<&[&str]>) -> Blueprint {

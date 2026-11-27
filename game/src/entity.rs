@@ -42,6 +42,9 @@ macro_rules! with_components {
                 Footwork, Blow, Dash, Loose, Stamina, OffBalance, Material, Yields,
                 Desperate, Stumbles,
                 Recipes, Salvage, Sleeps,
+                /// The means (names from `data/means.ron`) its strikes have, in
+                /// place of the one their kind of strike defaults to.
+                Delivers,
             ],
             state: [
                 Position, Energy, SpawnSeq, EquippedOn, Recharging, Timed, RestBudget, Quarry,
@@ -1221,6 +1224,13 @@ pub struct Note(pub String);
 /// recipe and what it gives the product.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Material(pub Vec<String>);
+
+/// Weapon, launcher, spell or technique part: what its strikes are
+/// (`data/means.ron`), where it is not what its kind of strike is by
+/// default (a weapon's blow is `Melee`, a shot `Missile`, a cast `Spell`).
+/// By name: checked at load, read when an action is built, never an id.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Delivers(pub Vec<String>);
 
 /// How well a crafted thing turned out (docs/plans/crafting.md): its damage
 /// or armor is one off either way, and its name says so.

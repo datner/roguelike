@@ -106,7 +106,15 @@ Every action runs as Attempt, Do, Done (ADR 0037). A **verb** is a `Copy` struct
 such as the player's input or an AI's choice). `apply_commands` sends it to `bracket`, which:
 
 1. builds the `Action` (`Action::of`: actor, verb, `on`, means, reach, skills, followed styles,
-   `with`) and mints it into `state.turn` with its cause;
+   `with`) and mints it into `state.turn` with its cause. Its **means** is a set of names from
+   `data/means.ron` (`means.rs`): `Melee`, `Missile`, `Spell` first, then whatever content adds;
+   each says whether its strikes roll odds and which kind of damage cause they leave. A verb's
+   `how` gives its own kind's default (`Strike::of` is `Melee`, `flown` `Missile`, `caught`
+   `Spell`) unless a part it is done with names others in `Delivers` (`means::of`: the technique,
+   then the launcher, then the weapon). A part that answers one means and not another asks the
+   table with the action's means (`means().rolls`, `.melee`), never its reach: `Footwork` answers
+   a means that rolls, the riposte and `OnHit` a melee one (`OnHit` reads the means of the
+   action that caused the `Damage`, through `ctx.turn`, since `Damage` itself has none);
 2. ends it `Interrupted` if a participant is `Dead` or despawned, or `Refused` with reason
    `exhausted` if it is more than `MAX_REACTIONS` (3) reactions deep from its root (only `Reaction` links count: a riposte's `Damage` and `Die` are no deeper than it); in both cases
    no part is asked;
@@ -145,7 +153,7 @@ such as the player's input or an AI's choice). `apply_commands` sends it to `bra
 | `Attempt<Cast>` | the bracket, at the caster (a cast acts on a tile); `Ask` is `spell::Casting` (range, power, damage, the claiming `way`, `stat`, `costs`, the `price` `Pay` takes, fizzle chance); `Cast::ask` claims a scroll's cast for the scroll, since a carried scroll hears nothing; `unreachable` refuses one no discipline claimed (`no_way`); `inspect_cast` previews it | `Focus`: `FOCUS`; `Fizzle`: `FIZZLE`; `CooldownCasting` (`not_ready`), `ManaCasting` (`no_mana`), `BloodCasting` (`fatal`), `SummonLimit` (`no_room`); all Actor |
 | `Done<Cast>` | the bracket, after the Do struck everyone caught | none in play (test `Echo`) |
 | `Attempt<Strike>` | the bracket: at the attacker (Actor), then the defender (On); `Ask` is `combat::Odds` (hit, perfect, graze, deflect, crit chance and percent); `settle` makes an opening sure; `odds`/`odds_explained` preview it, for shots too (`Reach::Flight`) | `Footwork` On, `Dozing` On, `Desperate` Actor, test `SureHits` Both |
-| `Done<Strike>` | the bracket, after the Do pushed `Damage`; `Result` is `Struck { outcome, crit }` | `Style`: `RIPOSTE`, On: a perfect dodge of a `Contact` strike (a stand-in for "a melee means", slice 9: a shot's or throw's `Flight` strike gets none); builds the defender's own `Strike` back (`Action::of`) and reacts with it only if `style::principle` says that strike follows the style; its Attempt refuses it beyond reach, and the reaction chain stops at `MAX_REACTIONS` |
+| `Done<Strike>` | the bracket, after the Do pushed `Damage`; `Result` is `Struck { outcome, crit }` | `Style`: `RIPOSTE`, On: a perfect dodge of a strike whose means is melee (`MeansTable::melee`, from `Strike::how_in`, as the action got it: a shot's or throw's `Missile` strike gets none, nor does a means the content adds that is not a blow); builds the defender's own `Strike` back (`Action::of`) and reacts with it only if `style::principle` says that strike follows the style; its Attempt refuses it beyond reach, and the reaction chain stops at `MAX_REACTIONS` |
 | `Attempt<Move>` | the bracket, at the actor | `Stumbles` (Actor): gives a fleer's step its chance to stumble; the Do rolls it |
 | `Done<V>` for every bracketed verb, `Done<Any>` | the bracket | none in play (tests) |
 

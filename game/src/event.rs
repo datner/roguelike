@@ -38,10 +38,6 @@ pub(crate) struct Ctx<'a> {
     /// The action whose Attempt or Done this is; `None` for an event fired
     /// outside a bracket.
     pub during: Option<&'a Action>,
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "parts read the turn from slice 4 on")
-    )]
     /// The actions this turn has caused so far, with their exits: how a part
     /// tells whether it already answered, or what set this action off.
     pub turn: &'a Turn,

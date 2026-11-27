@@ -11,7 +11,7 @@ Every state change goes through `game::Command` and `apply_commands` (ADR 0002).
 
 1. **Verb.** Write a `Copy` struct of `Entity` ids and plain data in the action's own module (a verb that asks nothing: `verbs.rs`, with `plain!`), and `impl action::Verb` for it:
    - `NAME`, `actor`, `on` (what it acts on), `participants` (whose death interrupts it);
-   - `how` (means, reach, skills, weapon or `via`), `cost` (a constant from `cost.rs`; `None` for a consequence);
+   - `how` (means: `Means::of(MeansId::MELEE)` etc. for a verb that is one of the three, `means::of(world, blueprints, &[with], default)` where a part may name its own in `Delivers`, none for a verb that delivers nothing; reach, skills, weapon or `via`), `cost` (a constant from `cost.rs`; `None` for a consequence);
    - `Ask`, what parts may rewrite (`()` if nothing), with `ask` its value before any part, and `settle` for the verb's own rules after them;
    - `unreachable`, if its reach can fall short (a contact `Strike` beyond its weapon): the verb's own refusal, a reason from `data/reasons.ron`, read from the world with no draw (`Strike` is the example);
    - `act`, the Do.

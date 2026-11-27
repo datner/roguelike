@@ -35,25 +35,27 @@ pub(crate) fn register(registry: &mut EventRegistry) {
 /// A melee blow that dealt damage rolls every entry on the combat stream, even
 /// at 0 or 10 000 bp, so the number of draws per hit doesn't depend on the
 /// chances. A graze still rolls every entry but applies only those `on_graze`.
-/// Only a melee means counts (today: `DamageCause::Melee`, until means are
-/// data): a shot or a spell never triggers its giver's on-hit parts, and armor
-/// that absorbs the whole blow stops its poison too, since nothing was dealt.
+/// Only a melee means counts, read from the action that caused the damage
+/// (the `Strike`, through `ctx.turn`; the `Damage` verb knows no means): a
+/// shot or a spell never triggers its giver's on-hit parts, nor does an
+/// effect's or a fall's damage, and armor that absorbs the whole blow stops
+/// its poison too, since nothing was dealt.
 fn on_hit_applies_effects(
     ctx: &mut Ctx<'_>,
     on_hit: &OnHit,
     ev: Done<Damage>,
 ) -> ControlFlow<Done<Damage>, Done<Damage>> {
-    let Damage {
-        target,
-        cause: DamageCause::Melee { graze, .. },
-        ..
-    } = ev.verb
-    else {
-        return ControlFlow::Continue(ev);
-    };
-    if !matches!(ev.exit, Exit::Did(dealt) if dealt > 0) {
+    let Damage { target, cause, .. } = ev.verb;
+    let melee = ctx
+        .turn
+        .action(ev.action)
+        .and_then(|action| action.cause)
+        .and_then(|cause| ctx.turn.action(cause))
+        .is_some_and(|struck| ctx.blueprints.means().melee(&struck.means));
+    if !melee || !matches!(ev.exit, Exit::Did(dealt) if dealt > 0) {
         return ControlFlow::Continue(ev);
     }
+    let graze = cause.grazed();
     for entry in &on_hit.0 {
         let rolled = ctx.rng.random_range(0..BASIS_POINTS) < u64::from(entry.chance_bp);
         if rolled && (entry.on_graze || !graze) {
@@ -69,12 +71,20 @@ fn on_hit_applies_effects(
     ControlFlow::Continue(ev)
 }
 
-/// A defender with `Footwork` dodges perfectly more often.
+/// A defender with `Footwork` dodges perfectly more often, a strike whose
+/// means rolls (melee and missile, not a means that always lands: there is
+/// no dodge to steady).
 fn footwork_steadies_dodges(
-    _ctx: &mut Ctx<'_>,
+    ctx: &mut Ctx<'_>,
     footwork: &Footwork,
     mut ev: Attempt<Strike>,
 ) -> ControlFlow<Attempt<Strike>, Attempt<Strike>> {
+    let rolls = ctx
+        .during
+        .is_some_and(|action| ctx.blueprints.means().rolls(&action.means));
+    if !rolls {
+        return ControlFlow::Continue(ev);
+    }
     ev.ask.perfect_bp = ev.ask.perfect_bp.saturating_add(footwork.perfect_bp);
     ControlFlow::Continue(ev)
 }

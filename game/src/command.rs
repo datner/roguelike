@@ -83,6 +83,11 @@ impl DamageCause {
             Self::Effect { .. } | Self::Fall => DamageTypes::default(),
         }
     }
+
+    /// Whether it is a graze, not a full hit.
+    pub(crate) fn grazed(self) -> bool {
+        matches!(self, Self::Melee { graze: true, .. })
+    }
 }
 
 /// A verb's variant holds the verb (`verbs.rs`, `Move` and `Wait` here) and the
@@ -1013,6 +1018,7 @@ impl Verb for Attack {
 
     fn how(&self, _state: &GameState) -> How {
         How {
+            means: crate::means::Means::of(crate::means::MeansId::MELEE),
             reach: Reach::Contact,
             ..How::default()
         }

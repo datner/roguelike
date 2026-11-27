@@ -981,8 +981,14 @@ impl Verb for Perform {
 
     /// Its footprint finds what it strikes; its skills are its blows' own
     /// (`Strike::how_in`), named when each strikes.
-    fn how(&self, _state: &GameState) -> How {
+    fn how(&self, state: &GameState) -> How {
         How {
+            means: crate::means::of(
+                &state.world,
+                &state.blueprints,
+                &[Some(self.technique)],
+                crate::means::MeansId::MELEE,
+            ),
             reach: Reach::Footprint,
             with: Some(self.technique),
             ..How::default()
