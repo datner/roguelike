@@ -184,6 +184,10 @@ pub struct Angle {
     /// Shuns everything it does not want (`plain`).
     #[serde(default)]
     pub alone: bool,
+    /// A candidate only when no other angle of its occasion fits (`plain`): a death with a
+    /// reading is told from it, not as nothing much.
+    #[serde(default)]
+    pub fallback: bool,
 }
 
 impl Angle {
@@ -794,6 +798,7 @@ mod tests {
                 }],
                 shuns: Vec::new(),
                 alone: true,
+                fallback: true,
             }],
             fragments: vec![(
                 Key::Blow,

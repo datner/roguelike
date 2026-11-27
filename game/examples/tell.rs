@@ -165,6 +165,8 @@ fn policy(origin: &str) -> Vec<Act> {
 struct Tally {
     deaths: u64,
     angles: BTreeMap<String, u64>,
+    /// By angle: deaths where it was a candidate (fit 40 or more).
+    fits: BTreeMap<String, u64>,
     /// By fact: deaths where it was present, deaths where the telling stated it.
     facts: BTreeMap<String, (u64, u64)>,
 }
@@ -234,6 +236,10 @@ fn proof(blueprints: &Blueprints, words: &Words) {
             );
             tally.deaths += 1;
             *tally.angles.entry(telling.angle.clone()).or_default() += 1;
+            let fits = game::telling::tell::candidates(words, Occasion::Death, &death.facts);
+            for (angle, _) in &fits {
+                *tally.fits.entry(angle.name.clone()).or_default() += 1;
+            }
             let told: Vec<_> = telling.lines.iter().flat_map(|line| line.facts()).collect();
             let mut present = Vec::new();
             for weighed in &death.facts.0 {
@@ -261,6 +267,9 @@ fn proof(blueprints: &Blueprints, words: &Words) {
         for (angle, n) in &tally.angles {
             *all.angles.entry(angle.clone()).or_default() += n;
         }
+        for (angle, n) in &tally.fits {
+            *all.fits.entry(angle.clone()).or_default() += n;
+        }
         for (fact, (present, told)) in &tally.facts {
             let entry = all.facts.entry(fact.clone()).or_default();
             entry.0 += present;
@@ -282,8 +291,20 @@ fn proof(blueprints: &Blueprints, words: &Words) {
     );
     let header: Vec<&str> = tallies.iter().map(|(name, _)| name.as_str()).collect();
     let rule = "---|".repeat(header.len() + 1);
-    let _ = writeln!(out, "## Angles fired\n");
-    let _ = writeln!(out, "| angle | {} |\n|{rule}", header.join(" | "));
+    let _ = writeln!(
+        out,
+        "## Angles fired\n\nPer angle: how often the telling took it, and how often it fitted \
+         (fit 40 or more, a candidate): the second figure.\n"
+    );
+    let _ = writeln!(
+        out,
+        "| angle | {} |\n|{rule}",
+        header
+            .iter()
+            .map(|name| format!("{name} told / fit"))
+            .collect::<Vec<_>>()
+            .join(" | ")
+    );
     let angles: Vec<&str> = words
         .angles
         .iter()
@@ -295,7 +316,12 @@ fn proof(blueprints: &Blueprints, words: &Words) {
             .iter()
             .map(|(_, tally)| {
                 let n = tally.angles.get(*angle).copied().unwrap_or(0);
-                format!("{} ({n})", pct(n, tally.deaths))
+                let fit = tally.fits.get(*angle).copied().unwrap_or(0);
+                format!(
+                    "{} ({n}) / {}",
+                    pct(n, tally.deaths),
+                    pct(fit, tally.deaths)
+                )
             })
             .collect();
         let _ = writeln!(out, "| {angle} | {} |", cells.join(" | "));

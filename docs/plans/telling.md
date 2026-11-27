@@ -94,7 +94,7 @@ the same facts and voice with a different structure and emphasis:
 
   | Angle | What the teller is saying | Reads as that when | Wants, in order | Tries to leave out, and why |
   | --- | --- | --- | --- | --- |
-  | `ironic` | the thing they were good at should have settled it | `Skill` is ranged or a spell, `Favoured`, `OutOfReach`, and its ammunition or mana is not `Spent` | `Skill` first, `Blow` early, `Numbers` late | `Depth`, `Beyond` (an achievement would cover the shame); `BadLuck` (an excuse) |
+  | `ironic` | the thing they were good at should have settled it | `Skill` is ranged or a spell, `Favoured` or `Fresh`, `OutOfReach`, and its ammunition or mana is not `Spent` | `Skill` first, `Blow` early, `Numbers` late | `Depth`, `Beyond` (an achievement would cover the shame); `BadLuck` (an excuse) |
   | `slow-decline` | they were worn away, and the end was only the last of it | `Worn`, `NoBigBlow`, and `Spent` or `Hurt` | `Spent` or `Hurt` first, `Depth` early, `Blow` last | `Skill` (it did not save them); `BadLuck`, `Quick` never |
   | `sudden` | they were fine, and then they were not | `Fresh`, `Quick` | `Blow` first, `Fresh` early | `Depth`, `Skill` (nothing led up to it); `Worn` never |
   | `overreach` | they went further than they could carry | `Beyond` | `Depth` first, `Hurt` or `Spent` early, `Blow` last | `BadLuck`, `Numbers` (the choice did it, not the fight) |
@@ -105,10 +105,11 @@ the same facts and voice with a different structure and emphasis:
   | `caught` | they ran, and not far enough | `Fled` or `Cornered`, not `Stayed` | `Fled` first, `Cornered` early, `Blow` last | `Skill` (they had stopped using it) |
   | `unready` | it began without them | `Asleep` or `JustWoken` | that first, `Blow` early | `BadLuck`, `NoEffect`, `Skill` (they never got to try) |
   | `own-doing` | nobody else was needed | `OwnDoing` | `Blow` first, `Skill` late | `Numbers`, `Depth` |
-  | `plain` | someone died, and that is all there is | always, at a fixed fit of 40 | `Blow` first, `Depth` late | everything else |
+  | `plain` | someone died, and that is all there is | no other angle fits (a `fallback`), at a fixed fit of 40 | `Blow` first, `Depth` late | everything else |
 
-  `plain` always qualifies, so a death with nothing notable gets one plain line and no
-  invented drama. The owner's first example is `slow-decline` and the second `ironic`.
+  `plain` qualifies whenever nothing else does, so a death with nothing notable gets one
+  plain line and no invented drama; a death with a reading is told from it (the proof: as
+  one candidate among others at 40, `plain` took 46% of the floor bot's deaths). The owner's first example is `slow-decline` and the second `ironic`.
 - **The speaker chooses among the angles that fit.** The chance of each candidate is its fit,
   times the speaker's temper for it, halved if that voice used it in either of its last two
   tellings (kept with the ornament bar). The same death can be told as `ironic` by one

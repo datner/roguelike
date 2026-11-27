@@ -227,20 +227,24 @@ impl Telling {
     }
 }
 
-/// The angles these facts support, with their fit.
+/// The angles these facts support, with their fit; a `fallback` angle only when no other does.
 #[must_use]
 pub fn candidates<'a>(
     words: &'a Words,
     occasion: Occasion,
     facts: &Facts,
 ) -> Vec<(&'a Angle, u32)> {
-    words
+    let mut fitting: Vec<(&Angle, u32)> = words
         .angles
         .iter()
         .filter(|angle| angle.occasion == occasion)
         .filter_map(|angle| angle.fit(facts).map(|fit| (angle, fit)))
         .filter(|&(_, fit)| fit >= 40)
-        .collect()
+        .collect();
+    if fitting.iter().any(|(angle, _)| !angle.fallback) {
+        fitting.retain(|(angle, _)| !angle.fallback);
+    }
+    fitting
 }
 
 /// One fact in a layout, with its role and score.
@@ -1318,6 +1322,17 @@ mod tests {
             .map(|(angle, _)| angle.name.as_str())
             .collect();
         assert_eq!(names, ["plain"]);
+    }
+
+    #[test]
+    fn a_fallback_angle_steps_aside_when_another_fits() {
+        let words = words();
+        let names: Vec<&str> = candidates(&words, Occasion::Death, &samples::tired_archer().facts)
+            .iter()
+            .map(|(angle, _)| angle.name.as_str())
+            .collect();
+        assert!(!names.is_empty());
+        assert!(!names.contains(&"plain"), "{names:?}");
     }
 
     #[test]

@@ -7,13 +7,16 @@
 // an angle fitting under 40 is no candidate. `wants`: facts it would like told, the first
 // present of each list, at a place, in a role if given. `shuns`: facts it tries to leave
 // out (told at most as an aside), each with its reason; `never` ones are never told.
+// `fallback`: a candidate only when no other angle of its occasion fits.
 [
     (
         name: "ironic",
         occasion: Death,
         // The thing they were good at should have settled it.
         tone: Wry,
-        reading: [Reaches, Has(Favoured), Has(OutOfReach), Unspent],
+        // The fight was theirs to lose: `Favoured`, or at least `Fresh` (the floor bot is almost
+        // never `Favoured` and at reach at once: the proof, docs/telling/proof.md).
+        reading: [Reaches, Any([Favoured, Fresh]), Has(OutOfReach), Unspent],
         wants: [
             (facts: [Skill], place: First),
             (facts: [Blow], place: Early),
@@ -199,6 +202,7 @@
             (facts: [Depth], place: Late, role: Aside),
         ],
         alone: true, // everything else
+        fallback: true, // only when nothing else fits: a reading beats nothing much
     ),
 
     // A person's angles on a life whose ruin stands at camp (slice 5); they need no fact
