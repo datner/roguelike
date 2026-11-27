@@ -37,6 +37,12 @@ builds do (the pit fighter's headbutt and shoves; techniques, knives, later styl
   spent. Each creature an area or arc catches spends its own. Spending ends `OffBalance` effects only
   (ADR 0029: before any rider, so a spender with an `OffBalance` rider reopens its target, the
   deliberate chain). Openings never stack or bank; re-applying renews.
+- **Each entry is judged when it resolves.** An action that makes several entries (a dagger that
+  hits, then bursts) resolves them in order; only the first to hit an open creature gets the bonus.
+  A later effect that fires *on spending* fires only on the entry that spent; one keyed on a state
+  (frozen, low health) reads the world as the earlier entries left it. Combos between entries run
+  through state an entry made, never through one opening paid twice. No state but `OffBalance` and a
+  wind-up is an opening; a status that should open a creature applies `OffBalance`.
 - **A wind-up is an opening that is not spent.** Hitting a winding creature is sure and pays the bonus,
   and the wind-up goes on: you strike it and take its blow, or you break it, or you step out.
 - **Making an opening breaks a wind-up; plain damage does not.** `technique::stagger` is called from
