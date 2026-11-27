@@ -138,10 +138,10 @@ pub(crate) fn register(registry: &mut EventRegistry) {
         Side::Actor,
         |ctx: &mut Ctx<'_>, rule, ev| {
             if rule.school == ev.school {
-                ctx.out.push(Command::Recharge {
+                ctx.out.push(Command::from(crate::verbs::Recharge {
                     spell: ev.spell,
                     duration: recharge_ticks(rule, ev.power),
-                });
+                }));
             }
             ControlFlow::Continue(ev)
         },
@@ -266,10 +266,10 @@ pub(crate) fn register(registry: &mut EventRegistry) {
         ControlFlow::Continue(ev)
     });
     registry.on::<PayCost, Scroll>(prio::SCROLL, Side::Actor, |ctx: &mut Ctx<'_>, _, ev| {
-        ctx.out.push(Command::UseUp {
+        ctx.out.push(Command::from(crate::verbs::UseUp {
             holder: ev.caster,
             item: ev.spell,
-        });
+        }));
         ControlFlow::Continue(ev)
     });
 
@@ -2052,15 +2052,15 @@ mod tests {
         cast_at(&mut state, call, (4, 4));
         let wolves = summons_of(&state, player);
         let lasting = binding(&state, wolves[1]);
-        state.run(Command::ModifyDuration {
+        state.run(Command::from(crate::verbs::ModifyDuration {
             effect: lasting,
             change: crate::effect::DurationChange::AddTicks(1000),
-        });
+        }));
 
         state.now = state.now.after(LIFETIME);
         let fading = binding(&state, wolves[0]);
-        state.run(Command::ExpireEffect(fading));
-        state.run(Command::ExpireEffect(lasting));
+        state.run(Command::from(crate::verbs::ExpireEffect(fading)));
+        state.run(Command::from(crate::verbs::ExpireEffect(lasting)));
         assert!(!state.world.contains(wolves[0]));
         assert!(state.world.contains(wolves[1]), "extended past now");
         assert_eq!(last_log(&state), "The spirit wolf fades away.");
@@ -2510,7 +2510,7 @@ mod complex_tests {
         let _ = state.world.insert_one(early, Position { x: 9, y: 9 });
         let late = creature(&mut state, (6, 1), true);
         state.now = state.now.after(300);
-        state.run(Command::ExpireEffect(rune));
+        state.run(Command::from(crate::verbs::ExpireEffect(rune)));
         assert!(!state.world.contains(rune));
         assert_eq!((health(&state, early), health(&state, late)), (10, 6));
     }
@@ -2521,16 +2521,16 @@ mod complex_tests {
         let victim = creature(&mut state, (5, 2), true);
         cast_at(&mut state, spell, (5, 1));
         let rune = rune(&state);
-        state.run(Command::ModifyDuration {
+        state.run(Command::from(crate::verbs::ModifyDuration {
             effect: rune,
             change: crate::effect::DurationChange::AddTicks(200),
-        });
+        }));
         state.now = state.now.after(300);
-        state.run(Command::ExpireEffect(rune));
+        state.run(Command::from(crate::verbs::ExpireEffect(rune)));
         assert!(state.world.contains(rune), "not due yet");
         assert_eq!(health(&state, victim), 10);
         state.now = state.now.after(200);
-        state.run(Command::ExpireEffect(rune));
+        state.run(Command::from(crate::verbs::ExpireEffect(rune)));
         assert_eq!(health(&state, victim), 6);
     }
 

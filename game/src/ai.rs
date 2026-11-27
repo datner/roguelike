@@ -100,7 +100,7 @@ pub(crate) fn decide(state: &GameState, actor: Entity) -> Command {
             technique,
             at,
         },
-        Plan::Draw { .. } => Command::Draw(actor),
+        Plan::Draw { .. } => Command::from(crate::verbs::Draw(actor)),
         Plan::Inert | Plan::Asleep | Plan::Winding(_) | Plan::Unaware | Plan::Wait => {
             Command::from(Wait { actor })
         }
@@ -1013,6 +1013,20 @@ pub(crate) fn register(registry: &mut crate::event::EventRegistry) {
             std::ops::ControlFlow::Continue(ev)
         },
     );
+    // A fleer's step may stumble: the Do rolls the chance this gives it.
+    registry.on::<crate::action::Attempt<crate::command::Move>, crate::entity::Stumbles>(
+        prio::STUMBLES,
+        crate::event::Side::Actor,
+        |ctx, stumbles, mut ev| {
+            let fleeing = ctx
+                .during
+                .is_some_and(|action| ctx.world.satisfies::<&crate::entity::Fleeing>(action.actor));
+            if fleeing {
+                ev.ask.stumble_bp = Some(stumbles.chance_bp);
+            }
+            std::ops::ControlFlow::Continue(ev)
+        },
+    );
 }
 
 pub(crate) fn ranged_foe(state: &GameState, foe: Entity) -> bool {
@@ -1467,7 +1481,7 @@ mod tests {
         let (state, archer) = archer_at(Position { x: 6, y: 1 });
         assert_eq!(
             decide(&state, archer),
-            Command::Draw(archer),
+            Command::from(crate::verbs::Draw(archer)),
             "it draws first"
         );
     }
@@ -1491,16 +1505,25 @@ mod tests {
         let to = step_of(&state, archer).expect("it steps");
         assert!(crate::ranged::in_cover(&state, player, to));
         *state.world.get::<&mut Position>(archer).unwrap() = Position { x: to.0, y: to.1 };
-        assert_eq!(decide(&state, archer), Command::Draw(archer));
+        assert_eq!(
+            decide(&state, archer),
+            Command::from(crate::verbs::Draw(archer))
+        );
     }
 
     #[test]
     fn an_archer_with_no_cover_beside_it_draws_where_it_stands_and_one_in_cover_stays() {
         let (state, archer) = archer_at(Position { x: 6, y: 2 });
-        assert_eq!(decide(&state, archer), Command::Draw(archer));
+        assert_eq!(
+            decide(&state, archer),
+            Command::from(crate::verbs::Draw(archer))
+        );
         let (mut state, archer) = archer_at(Position { x: 6, y: 1 });
         state.map.set(5, 1, Tile::Boulder);
-        assert_eq!(decide(&state, archer), Command::Draw(archer));
+        assert_eq!(
+            decide(&state, archer),
+            Command::from(crate::verbs::Draw(archer))
+        );
     }
 
     #[test]
@@ -1527,7 +1550,7 @@ mod tests {
                 .snap
         };
         assert!(!snap(&state), "the first shot: it came in ready");
-        state.run(Command::Draw(archer));
+        state.run(Command::from(crate::verbs::Draw(archer)));
         let shot = decide(&state, archer);
         assert!(matches!(shot, Command::Perform { .. }), "then it looses");
         state.run(shot);
@@ -1551,8 +1574,11 @@ mod tests {
                 .strike
                 .aimed
         };
-        assert_eq!(decide(&state, archer), Command::Draw(archer));
-        state.run(Command::Draw(archer));
+        assert_eq!(
+            decide(&state, archer),
+            Command::from(crate::verbs::Draw(archer))
+        );
+        state.run(Command::from(crate::verbs::Draw(archer)));
         state.now = state.now.after(1);
         assert!(aimed(&state), "the draw holds");
         let shot = decide(&state, archer);
@@ -1562,11 +1588,11 @@ mod tests {
         assert!(!aimed(&state), "the loose spent it");
         assert_eq!(
             decide(&state, archer),
-            Command::Draw(archer),
+            Command::from(crate::verbs::Draw(archer)),
             "so it draws again"
         );
 
-        state.run(Command::Draw(archer));
+        state.run(Command::from(crate::verbs::Draw(archer)));
         state.now = state.now.after(1);
         state.run(Command::from(Move {
             actor: archer,
@@ -1576,7 +1602,7 @@ mod tests {
         assert!(!aimed(&state), "a step loses it");
         assert_eq!(
             decide(&state, archer),
-            Command::Draw(archer),
+            Command::from(crate::verbs::Draw(archer)),
             "it must draw again"
         );
     }
@@ -1947,7 +1973,7 @@ mod tests {
         let draw = intent(&state, archer).unwrap();
         assert_eq!(draw.kind, IntentKind::Drawing, "undrawn: it draws on you");
         assert_eq!(draw.target, Some(Subject::you()));
-        state.run(Command::Draw(archer));
+        state.run(Command::from(crate::verbs::Draw(archer)));
         state.now = state.now.after(1);
         let shot = intent(&state, archer).unwrap();
         assert_eq!(shot.kind, IntentKind::Technique);

@@ -253,7 +253,9 @@ pub(crate) fn schedule_expiry(state: &mut GameState, effect: Entity) {
             .timers
             .schedule(timed.end(), Timer::ExpireEffect(effect));
     } else {
-        state.commands.push_front(Command::ExpireEffect(effect));
+        state
+            .commands
+            .push_front(Command::from(crate::verbs::ExpireEffect(effect)));
     }
 }
 
@@ -289,7 +291,9 @@ pub(crate) fn expire_effect(state: &mut GameState, effect: Entity) {
     holding::detach(&mut state.world, target, effect);
     let _ = state.world.despawn(effect);
     if binding {
-        state.commands.push_back(Command::Dismiss(target));
+        state
+            .commands
+            .push_back(Command::from(crate::verbs::Dismiss(target)));
     }
     if let Some(telegraph) = telegraph {
         crate::technique::land(state, target, &telegraph);
@@ -387,7 +391,10 @@ mod tests {
     }
 
     fn modify(state: &mut GameState, effect: Entity, change: DurationChange) {
-        state.run(Command::ModifyDuration { effect, change });
+        state.run(Command::from(crate::verbs::ModifyDuration {
+            effect,
+            change,
+        }));
     }
 
     fn timed(state: &GameState, effect: Entity) -> Timed {

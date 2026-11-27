@@ -7,9 +7,9 @@ description: Recipe for adding a new player or world action (move, attack, pick 
 
 Every state change goes through `game::Command` and `apply_commands` (ADR 0002). Every action runs in a bracket, Attempt, Do, Done (ADR 0037, `docs/events.md`): a new action is a **verb**. A command with no actor (`UpdateFov`) is bookkeeping and skips the verb steps. `game/CLAUDE.md` holds the rules each step relies on (borrows, RNG streams, time, log grammar). Follow these steps in order.
 
-`Move` and `Wait` in `command.rs` are the worked example. Other commands still run unbracketed until `docs/plans/modular-resolution.md` moves them.
+`Move` and `Wait` in `command.rs` are the worked example for a verb with something to ask; the plain verbs (`PickUp`, `Drop`, `Equip`…) in `game/src/verbs.rs` are the one for a verb that asks nothing (the `plain!` macro). Strikes, shots, throws, casts, damage and effects still run unbracketed until `docs/plans/modular-resolution.md` moves them.
 
-1. **Verb.** Write a `Copy` struct of `Entity` ids and plain data in the action's own module, and `impl action::Verb` for it:
+1. **Verb.** Write a `Copy` struct of `Entity` ids and plain data in the action's own module (a verb that asks nothing: `verbs.rs`, with `plain!`), and `impl action::Verb` for it:
    - `NAME`, `actor`, `on` (what it acts on), `participants` (whose death interrupts it);
    - `how` (means, reach, skills, weapon or `via`), `cost` (a constant from `cost.rs`; `None` for a consequence);
    - `Ask`, what parts may rewrite (`()` if nothing), with `ask` its value before any part, and `settle` for the verb's own rules after them;

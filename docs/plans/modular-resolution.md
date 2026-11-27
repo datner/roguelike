@@ -3,7 +3,7 @@ permalink: roguelike/plans/modular-resolution
 title: modular-resolution
 type: note
 status: open
-open_slices: 10
+open_slices: 9
 ---
 
 # Plan: modular resolution — every action bracketed by Attempt, Do, Done
@@ -240,7 +240,9 @@ Done when: all of these hold.
 - `scripts/check.sh --changed` is green;
 - the slice is marked done and committed.
 
-### 3. Every plain verb bracketed — open (development)
+### 3. Every plain verb bracketed — done (development)
+
+As built: the plain verbs are structs in `game/src/verbs.rs` (the `plain!` macro writes their `impl Verb`), not in their appliers' modules; each Do calls the old applier whole. `Fall`, `Sink`, `Sprint`, `Recharge`, `UseUp`, `Dismiss`, `ExpireEffect`, `ModifyDuration` price `None`. `Move`'s `Ask` became `Step { to, stumble_bp }`: a `Stumbles` handler on `Attempt<Move>` (a fleer only) gives the chance, since an Attempt cannot draw, and the Do rolls it, so draws are unchanged. `cost::of` keeps `Throw`, `Fire`, `Cast`, `Perform`. No seeded test moved.
 
 - Move every non-combat verb onto `bracket` in the pattern slice 2 set:
   - `PickUp`, `Drop`, `Equip`, `Unequip`;

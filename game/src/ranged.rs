@@ -878,10 +878,10 @@ mod tests {
         let bow = bow(&mut state);
         let (quiver, arrows) = stocked_quiver(&mut state, 2);
         let special = arrow(5, 0).carried_by(state.player).make(&mut state);
-        state.run(Command::Nock {
+        state.run(Command::from(crate::verbs::Nock {
             actor: state.player,
             arrow: special,
-        });
+        }));
         let target = goblin(&mut state, 4);
 
         fire_at(&mut state, (4, 1));
@@ -1016,7 +1016,7 @@ mod tests {
     }
 
     fn draw_now(state: &mut GameState) {
-        state.run(Command::Draw(state.player));
+        state.run(Command::from(crate::verbs::Draw(state.player)));
         state.now = state.now.after(1);
     }
 

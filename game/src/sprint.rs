@@ -97,7 +97,7 @@ pub(crate) fn decide(state: &GameState, actor: Entity) -> Option<Command> {
         .is_some_and(|(x, y)| (x - me.x).abs().max((y - me.y).abs()) > CHARGE_FROM);
     let sprinting = is_sprinting(state, actor);
     let want = far && (sprinting || refusal(state, actor).is_none());
-    (want != sprinting).then_some(Command::Sprint(actor))
+    (want != sprinting).then_some(Command::from(crate::verbs::Sprint(actor)))
 }
 
 #[cfg(test)]
@@ -137,7 +137,7 @@ mod tests {
     fn a_sprinting_step_costs_half_and_a_point_of_stamina() {
         let mut state = with_stamina(5);
         let player = state.player;
-        state.run(Command::Sprint(player));
+        state.run(Command::from(crate::verbs::Sprint(player)));
         assert!(sprinting(&state));
         state.world.insert_one(player, Energy(0)).unwrap();
         state.run(Command::from(Move {
@@ -153,7 +153,7 @@ mod tests {
         let mut state = with_stamina(5);
         let player = state.player;
         state.map.set(2, 1, crate::map::Tile::Rubble);
-        state.run(Command::Sprint(player));
+        state.run(Command::from(crate::verbs::Sprint(player)));
         state.world.insert_one(player, Energy(0)).unwrap();
         state.run(Command::from(Move {
             actor: player,
@@ -166,7 +166,7 @@ mod tests {
     fn out_of_stamina_the_sprint_ends_and_the_step_is_a_walk() {
         let mut state = with_stamina(1);
         let player = state.player;
-        state.run(Command::Sprint(player));
+        state.run(Command::from(crate::verbs::Sprint(player)));
         state.run(Command::from(Move {
             actor: player,
             dir: Dir::E,
@@ -196,7 +196,7 @@ mod tests {
             .at(2, 1)
             .make(&mut state);
         let player = state.player;
-        state.run(Command::Sprint(player));
+        state.run(Command::from(crate::verbs::Sprint(player)));
         let before = state.now;
         take_turn(&mut state, PlayerAction::Move(Dir::E));
         assert_eq!(state.now, before);
@@ -225,13 +225,16 @@ mod tests {
                 }),
             )
             .unwrap();
-        assert_eq!(decide(&state, wolf), Some(Command::Sprint(wolf)));
-        state.run(Command::Sprint(wolf));
+        assert_eq!(
+            decide(&state, wolf),
+            Some(Command::from(crate::verbs::Sprint(wolf)))
+        );
+        state.run(Command::from(crate::verbs::Sprint(wolf)));
         assert_eq!(decide(&state, wolf), None, "still far");
         *state.world.get::<&mut Position>(wolf).unwrap() = Position { x: 3, y: 1 };
         assert_eq!(
             decide(&state, wolf),
-            Some(Command::Sprint(wolf)),
+            Some(Command::from(crate::verbs::Sprint(wolf))),
             "close: stop"
         );
     }

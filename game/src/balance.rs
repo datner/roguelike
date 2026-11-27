@@ -557,7 +557,7 @@ fn command(state: &GameState, act: &Act, target: Entity) -> Option<Command> {
         Act::Draw { far } => {
             let distance = crate::ranged::distance(from, at);
             (distance >= *far && distance > 1 && !crate::ranged::drawn(state, player))
-                .then_some(Command::Draw(player))
+                .then_some(Command::from(crate::verbs::Draw(player)))
         }
     }
 }

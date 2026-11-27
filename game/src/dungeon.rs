@@ -496,7 +496,7 @@ pub(crate) mod tests {
         let (x, y) = camp.entrances.iter().find(|(_, d)| d == "Caves").unwrap().0;
         let player = state.player;
         *state.world.get::<&mut Position>(player).unwrap() = Position { x, y };
-        state.run(crate::command::Command::Descend(player));
+        state.run(crate::command::Command::from(crate::verbs::Descend(player)));
         state
     }
 

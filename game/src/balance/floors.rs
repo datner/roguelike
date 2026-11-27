@@ -351,11 +351,11 @@ fn craft(state: &mut GameState, build: &Build) -> bool {
         crate::craft::ready(state, player, recipe, inputs).is_ok()
             && time::submit(
                 state,
-                Command::Craft {
+                Command::from(crate::verbs::Craft {
                     actor: player,
                     recipe,
                     inputs,
-                },
+                }),
             )
     })
 }
@@ -777,7 +777,7 @@ mod tests {
         assert_eq!(run.floors.len(), 1);
         assert!(run.floors[0].fights.is_empty());
         assert!(run.floors[0].turns > 0 && run.floors[0].keypresses < run.floors[0].turns);
-        state.run(Command::Descend(state.player));
+        state.run(Command::from(crate::verbs::Descend(state.player)));
         assert!(matches!(state.place, Place::Floor { floor: 2, .. }));
     }
 

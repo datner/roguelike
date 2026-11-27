@@ -452,7 +452,7 @@ proptest! {
             (K::Spell, Command::Cast { spell, .. }) => {
                 prop_assert_eq!(said.name, Some(crate::spell::name(world, spell)));
             }
-            (K::Drawing, Command::Draw(_)) => {}
+            (K::Drawing, Command::Draw(..)) => {}
             (kind, command) => prop_assert!(false, "said {kind:?}, did {command:?}"),
         }
         if matches!(said.kind, K::Strikes | K::Technique | K::Spell | K::Drawing) {

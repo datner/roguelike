@@ -45,6 +45,9 @@ pub const DOZING: i32 = 300;
 /// `DOZING`.
 pub const DESPERATE: i32 = 400;
 
+/// `Attempt<Move>`: a fleer's `Stumbles` gives its step a chance to fail.
+pub const STUMBLES: i32 = 100;
+
 /// `PerfectDodge`: a followed style's Riposte strikes back.
 pub const RIPOSTE: i32 = 100;
 

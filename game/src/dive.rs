@@ -603,7 +603,7 @@ mod tests {
             .attached_to(player)
             .make(&mut state);
 
-        state.run(Command::Descend(player));
+        state.run(Command::from(crate::verbs::Descend(player)));
         assert!(state.world.contains(knife));
         assert!(state.world.contains(effect));
         assert_eq!(crate::technique::known(&state.world, player), [trip]);
@@ -882,7 +882,7 @@ mod tests {
     fn the_player_falls_a_floor_and_is_hurt() {
         let mut state = at_the_stairs(9);
         let player = state.player;
-        state.run(Command::Fall(player));
+        state.run(Command::from(crate::verbs::Fall(player)));
         assert!(matches!(state.place, Place::Floor { floor: 2, .. }));
         let health = state
             .world

@@ -73,6 +73,7 @@ pub mod thought;
 pub mod tiles;
 pub mod time;
 pub mod training;
+pub mod verbs;
 pub mod view;
 
 #[cfg(test)]

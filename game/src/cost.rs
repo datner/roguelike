@@ -58,49 +58,52 @@ pub const QUIVER: i64 = STANDARD;
 /// The actor that pays for `command`, and how much. `None` for commands that
 /// are consequences of an action (`Attack` from a bump, damage, death…)
 /// rather than actions themselves, so a bump-attack costs one move. Every
-/// variant is named, so a new command fails to compile until it is priced.
+/// variant is named, so a new command fails to compile until it is priced. A
+/// verb that has moved onto `bracket` is priced by its `Verb::cost`; only
+/// `Throw`, `Fire`, `Cast` and `Perform` are priced here until their slices.
 pub(crate) fn of(command: &Command) -> Option<(Entity, i64)> {
     match *command {
-        Command::PickUp(actor) => Some((actor, PICK_UP)),
-        Command::Drop { actor, .. } => Some((actor, DROP)),
-        Command::Equip { actor, .. } => Some((actor, EQUIP)),
-        Command::Unequip { actor, .. } => Some((actor, UNEQUIP)),
         Command::Throw { actor, .. } => Some((actor, THROW)),
         Command::Fire { actor, .. } => Some((actor, FIRE)),
-        Command::Draw(actor) => Some((actor, DRAW)),
         Command::Cast { actor, .. } => Some((actor, CAST)),
         Command::Perform { actor, .. } => Some((actor, PERFORM)),
-        Command::FollowStyle { actor, .. } => Some((actor, FOLLOW_STYLE)),
-        Command::Study { actor, .. } => Some((actor, STUDY)),
-        Command::Practice(actor) => Some((actor, PRACTICE)),
-        Command::Craft { actor, .. } => Some((actor, CRAFT)),
-        Command::Salvage { actor, .. } => Some((actor, SALVAGE)),
-        Command::Close(actor) => Some((actor, CLOSE)),
-        Command::Descend(actor) | Command::Ascend(actor) => Some((actor, STAIRS)),
-        Command::WaitForPhase { actor, .. } => Some((actor, WAIT_FOR_PHASE)),
-        Command::Nock { actor, .. } => Some((actor, NOCK)),
-        Command::Quiver { actor, .. } => Some((actor, QUIVER)),
         // Bracketed: priced by their `Verb::cost`.
-        Command::Move(..) | Command::Wait(..) => None,
-        // Free: the steps pay for sprinting.
-        Command::Sprint(_) => None,
+        Command::Move(..)
+        | Command::Wait(..)
+        | Command::PickUp(..)
+        | Command::Drop(..)
+        | Command::Equip(..)
+        | Command::Unequip(..)
+        | Command::Draw(..)
+        | Command::Nock(..)
+        | Command::Quiver(..)
+        | Command::Study(..)
+        | Command::Practice(..)
+        | Command::Craft(..)
+        | Command::Salvage(..)
+        | Command::Close(..)
+        | Command::Fall(..)
+        | Command::Sink(..)
+        | Command::Sprint(..)
+        | Command::Descend(..)
+        | Command::Ascend(..)
+        | Command::WaitForPhase(..)
+        | Command::FollowStyle(..)
+        | Command::Recharge(..)
+        | Command::UseUp(..)
+        | Command::Dismiss(..)
+        | Command::ExpireEffect(..)
+        | Command::ModifyDuration(..) => None,
         // Consequences of an action, already paid for by it.
         Command::Ride { .. }
-        | Command::Recharge { .. }
-        | Command::Fall(_)
-        | Command::Sink(_)
         | Command::SpendMana { .. }
         | Command::Attack { .. }
         | Command::DealDamage { .. }
         | Command::Die { .. }
-        | Command::UseUp { .. }
-        | Command::Dismiss(_)
         | Command::ApplyEffect { .. }
-        | Command::ModifyDuration { .. }
         | Command::FindItems(_) => None,
         // The scheduler's and timers' own, done by no one.
-        Command::ExpireEffect(_)
-        | Command::BleedTick(_)
+        Command::BleedTick(_)
         | Command::Regenerate(_)
         | Command::Notice { .. }
         | Command::Break(_)

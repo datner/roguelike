@@ -578,10 +578,12 @@ fn close_chain(state: &mut GameState, actor: Entity, group: &str) {
         .get::<&Technique>(opener)
         .map_or(0, |data| recharge_of(&state.world, actor, &data));
     if recharge > 0 {
-        state.commands.push_back(Command::Recharge {
-            spell: opener,
-            duration: recharge,
-        });
+        state
+            .commands
+            .push_back(Command::from(crate::verbs::Recharge {
+                spell: opener,
+                duration: recharge,
+            }));
     }
 }
 
@@ -973,10 +975,12 @@ pub(crate) fn perform(state: &mut GameState, actor: Entity, technique: Entity, a
             close_chain(state, actor, &group);
         }
     } else if ready.recharge > 0 {
-        state.commands.push_back(Command::Recharge {
-            spell: technique,
-            duration: ready.recharge,
-        });
+        state
+            .commands
+            .push_back(Command::from(crate::verbs::Recharge {
+                spell: technique,
+                duration: ready.recharge,
+            }));
     }
     crate::command::relocate(state, actor, footprint.stand, crate::fx::Moved::Leapt);
     if actor == state.player && ranged::position(state, actor) != Some(at) {
@@ -1242,8 +1246,16 @@ fn shove(state: &mut GameState, pusher: Entity, target: Entity, tiles: i32) {
     // A broken wind-up leaves it open: a free shove makes no opening of its own.
     let broken = at != start && stagger(state, target);
     match ends {
-        Ends::Drop(Tile::DeepWater) => return state.commands.push_back(Command::Sink(target)),
-        Ends::Drop(_) => return state.commands.push_back(Command::Fall(target)),
+        Ends::Drop(Tile::DeepWater) => {
+            return state
+                .commands
+                .push_back(Command::from(crate::verbs::Sink(target)));
+        }
+        Ends::Drop(_) => {
+            return state
+                .commands
+                .push_back(Command::from(crate::verbs::Fall(target)));
+        }
         // Driven into something solid: an opening. A shove across open floor makes none.
         Ends::Stopped => crate::effect::unbalance(state, target),
         Ends::Free if broken => crate::effect::unbalance(state, target),
@@ -3156,10 +3168,10 @@ mod tests {
         assert_eq!(lunges, 1);
 
         // Set aside, the style keeps what it invented.
-        state.run(Command::FollowStyle {
+        state.run(Command::from(crate::verbs::FollowStyle {
             actor: player,
             style: fencing,
-        });
+        }));
         assert!(crate::style::followed(&state.world, player).is_empty());
         assert!(knows(&state.world, player, "lunge"));
     }

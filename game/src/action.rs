@@ -36,7 +36,6 @@ pub(crate) enum On {
     #[expect(dead_code, reason = "the strike acts on a creature from slice 5")]
     Creature(Entity),
     Tile(i32, i32),
-    #[expect(dead_code, reason = "pick-up and the like act on items from slice 3")]
     Item(Entity),
     Nothing,
 }
@@ -505,7 +504,7 @@ mod tests {
     use std::rc::Rc;
 
     use super::*;
-    use crate::command::{Command, Move, Wait, bracket};
+    use crate::command::{Command, Move, Step, Wait, bracket};
     use crate::cost;
     use crate::entity::{Dead, Energy, Position};
     use crate::input::Dir;
@@ -513,6 +512,14 @@ mod tests {
     use crate::reason::Reasons;
     use crate::state::tests::bare_state;
     use crate::testkit::thing;
+
+    /// A step to `to` that no part has given a stumble.
+    fn step_to(to: (i32, i32)) -> Step {
+        Step {
+            to: Some(to),
+            stumble_bp: None,
+        }
+    }
 
     /// Test part: refuses every step its holder's wearer takes.
     struct Rooted;
@@ -809,7 +816,7 @@ mod tests {
         state
             .events
             .on::<Attempt<Move>, Drifts>(prio::TEST_PART, Side::Actor, |_, _, mut ev| {
-                ev.ask = ev.ask.map(|(x, y)| (x, y + 1));
+                ev.ask.to = ev.ask.to.map(|(x, y)| (x, y + 1));
                 ControlFlow::Continue(ev)
             });
         let (x, y) = at(&state, player);
@@ -820,12 +827,12 @@ mod tests {
         assert_eq!(
             asked,
             Asked {
-                ask: Some((x + 1, y + 1)),
+                ask: step_to((x + 1, y + 1)),
                 refused: None,
                 trace: vec![Changed {
                     by: wind,
-                    before: Some((x + 1, y)),
-                    after: Some((x + 1, y + 1)),
+                    before: step_to((x + 1, y)),
+                    after: step_to((x + 1, y + 1)),
                 }],
             }
         );

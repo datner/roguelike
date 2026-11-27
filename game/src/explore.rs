@@ -830,11 +830,13 @@ mod tests {
         let mut state = bare_state();
         state.explore_items = ExploreItems::PickUp;
         let knife = item(&mut state, (1, 1));
-        state.run(crate::command::Command::PickUp(state.player));
-        state.run(crate::command::Command::Drop {
+        state.run(crate::command::Command::from(crate::verbs::PickUp(
+            state.player,
+        )));
+        state.run(crate::command::Command::from(crate::verbs::Drop {
             actor: state.player,
             item: knife,
-        });
+        }));
         assert!(state.world.satisfies::<&Left>(knife));
         explore_until_stopped(&mut state);
         assert!(

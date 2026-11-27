@@ -7,11 +7,12 @@ permalink: roguelike/events
 # Events and commands
 
 How behaviour flows through `game`: parts react to events, and only commands change the world.
-A reference for working on resolution code, written from the code as of slice 2 of [[modular-resolution]] (2026-11-27). The why is in [[0002-command-queue]]; what the system does badly, and the
+A reference for working on resolution code, written from the code as of slice 3 of [[modular-resolution]] (2026-11-27). The why is in [[0002-command-queue]]; what the system does badly, and the
 options for fixing it, is in [[modularity]]. **Being replaced:** every action becomes a bracket
 (Attempt, Do, Done), decided in [[0037-every-action-is-bracketed]] and built by
 [[modular-resolution]]; each of its slices brings this page up to date as it lands. So far
-`Move` and `Wait` run in the bracket (below); every other command runs as before.
+every non-combat verb runs in the bracket (below: `verbs.rs`, and `Move`, `Wait` in `command.rs`); the
+strikes, shots, throws, casts, damage, effects and death run as before.
 
 ## The shape
 
@@ -85,7 +86,7 @@ fire(AttackOdds, defender)        holders = [defender, chainmail, OffBalance, St
 
 | How | RNG | What handlers push goes to | For |
 |---|---|---|---|
-| `command::bracket(state, verb, cause)` | Attempt: clone, discarded; Done: real combat stream | Attempt: discarded; Done: `push` to `commands`, `react` to `set_off` | every bracketed verb: `Move`, `Wait` |
+| `command::bracket(state, verb, cause)` | Attempt: clone, discarded; Done: real combat stream | Attempt: discarded; Done: `push` to `commands`, `react` to `set_off` | every bracketed verb (the plain ones in `verbs.rs`, `Move`, `Wait`) |
 | `command::dispatch(state, target, side, ev)` | real combat stream | `push` to `commands`, `react` to `set_off` | what really happens, until its verb moves: `BeforeTakeDamage`, `Damaged`, `AfterHit`, `PayCost` |
 | `command::set_off(state, target, side, ev)` | real combat stream | `state.set_off`, both | reactions set off by an action, not part of it: `PerfectDodge`, `Deflected` (ADR 0036) |
 | `state.events.fire` with a cloned RNG and a scratch `Out` | clone, discarded | discarded | questions not yet an Attempt: `AttackOdds`, `ModifyCast`, `CheckCast`, `CastRisk` |
@@ -145,13 +146,16 @@ such as the player's input or an AI's choice). `apply_commands` sends it to `bra
 | `CheckCast` | question at the spell, then the caster | `CooldownCasting`, `ManaCasting`, `BloodCasting`, `SummonLimit`, `Scroll`, all Actor |
 | `CastRisk` | question at the caster | `Fizzle`, Actor |
 | `PayCost` | `dispatch` at whoever claimed the cast | the disciplines and `Scroll`, Actor |
-| `Attempt<Move>`, `Done<Move>`, `Done<Wait>`, `Done<Any>` | the bracket | none in play (tests) |
+| `Attempt<Move>` | the bracket, at the actor | `Stumbles` (Actor): gives a fleer's step its chance to stumble; the Do rolls it |
+| `Done<V>` for every bracketed verb, `Done<Any>` | the bracket | none in play (tests) |
 
 ## Commands (`game/src/command.rs`)
 
-- `Command` is a `Copy` enum. A verb's variant (`Move`, `Wait`) holds the verb and its cause; the
-  rest (`Attack`, `Cast`, `DealDamage`, `ApplyEffect`, `Die`, `SpendMana`, `Recharge`, `Ride`,
-  `UpdateFov`, …) have a small applier `fn(&mut GameState, …)` until their verb moves.
+- `Command` is a `Copy` enum. A verb's variant (`Move`, `Wait`, `PickUp`, `Drop`, `Equip`, `Unequip`, `Draw`,
+  `Nock`, `Quiver`, `Study`, `Practice`, `Craft`, `Salvage`, `Close`, `Fall`, `Sink`, `Sprint`,
+  `Descend`, `Ascend`, `WaitForPhase`, `FollowStyle`, `Recharge`, `UseUp`, `Dismiss`,
+  `ExpireEffect`, `ModifyDuration`) holds the verb and its cause; the rest (`Attack`, `Throw`,
+  `Fire`, `Cast`, `Perform`, `DealDamage`, `ApplyEffect`, `Die`, `SpendMana`, `Ride`, …) have a small applier `fn(&mut GameState, …)` until their verb moves.
   **Bookkeeping** (`UpdateFov`, `KeepLedger`, `AdvanceClock`) has no actor and is never
   bracketed.
 - `state.run(cmd)` pushes it and drains the queue. `apply_commands`, for each command:
@@ -159,7 +163,7 @@ such as the player's input or an AI's choice). `apply_commands` sends it to `bra
   2. at `MAX_COMMANDS_PER_STEP` (1000) logs an error, clears both queues and the turn, and stops;
   3. a verb: runs it through `bracket`;
   4. otherwise skips it if any of `participants()` is `Dead` (so a dying actor's queued follow-ups
-     fizzle), charges energy from `cost::of`, and runs the applier, which may push commands and
+     fizzle), charges energy from `cost::of` (only `Throw`, `Fire`, `Cast`, `Perform` are priced there), and runs the applier, which may push commands and
      fire events.
 
   Once both queues are empty it clears `state.turn`.

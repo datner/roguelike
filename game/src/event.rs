@@ -35,10 +35,6 @@ pub(crate) struct Ctx<'a> {
     pub blueprints: &'a Blueprints,
     /// The time the event fires at, so events carry no `now` of their own.
     pub now: Tick,
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "parts read the action from slice 4 on")
-    )]
     /// The action whose Attempt or Done this is; `None` for an event fired
     /// outside a bracket.
     pub during: Option<&'a Action>,

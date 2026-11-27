@@ -636,10 +636,10 @@ mod tests {
             .get::<&Discovered>(player)
             .ok()
             .map(|d| d.0.clone());
-        state.run(Command::Study {
+        state.run(Command::from(crate::verbs::Study {
             actor: player,
             item: book,
-        });
+        }));
         assert_eq!(level(&state, "Bow"), 4, "half of 8");
         assert_eq!(level(&state, "Dodge"), 3, "above its cap of 1, untouched");
         let known: Vec<String> = crate::technique::known(&state.world, player)
@@ -659,10 +659,10 @@ mod tests {
             discovered,
             "a lesson has no stakes, so no inspiration"
         );
-        state.run(Command::Study {
+        state.run(Command::from(crate::verbs::Study {
             actor: player,
             item: book,
-        });
+        }));
         assert_eq!(
             crate::testkit::last_log(&state),
             "You have nothing more to learn from the memoir of Ana."
@@ -678,10 +678,10 @@ mod tests {
             .with(Reveals(vec!["Footwork".into()]))
             .carried_by(player);
         let journal = state.spawn(journal).unwrap();
-        state.run(Command::Study {
+        state.run(Command::from(crate::verbs::Study {
             actor: player,
             item: journal,
-        });
+        }));
         assert_eq!(crate::testkit::last_log(&state), "You read of Footwork.");
         let footwork = crate::discovery::ideas(&state)
             .into_iter()
@@ -691,10 +691,10 @@ mod tests {
         let page = state
             .spawn(Spawn::blueprint("RuinedPage").carried_by(player))
             .unwrap();
-        state.run(Command::Study {
+        state.run(Command::from(crate::verbs::Study {
             actor: player,
             item: page,
-        });
+        }));
         assert_eq!(
             crate::testkit::last_log(&state),
             "You find nothing to learn in the ruined page."

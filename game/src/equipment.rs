@@ -147,11 +147,11 @@ mod tests {
     }
 
     fn equip_cmd(state: &mut GameState, item: Entity, part: Option<u32>) {
-        state.run(Command::Equip {
+        state.run(Command::from(crate::verbs::Equip {
             actor: state.player,
             item,
             part,
-        });
+        }));
     }
 
     fn part_items(state: &GameState) -> Vec<(String, Option<String>)> {
@@ -247,10 +247,10 @@ mod tests {
         let mut state = bare_state();
         let knife = carry(&mut state, "knife", Some(PartKind::Hand));
         equip_cmd(&mut state, knife, None);
-        state.run(Command::Unequip {
+        state.run(Command::from(crate::verbs::Unequip {
             actor: state.player,
             item: knife,
-        });
+        }));
 
         assert_eq!(last_log(&state), "You unequip the knife.");
         assert!(equipped(&state.world, state.player).is_empty());

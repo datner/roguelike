@@ -12,7 +12,7 @@ use crate::ammo;
 use crate::blueprint::BlueprintId;
 use crate::combat::{self, AfterHit, BeforeTakeDamage, Damaged};
 use crate::cost;
-use crate::effect::{self, DurationChange};
+use crate::effect;
 use crate::entity::{
     BlocksMovement, DamageTypes, Dead, Energy, Found, Health, Hits, Item, Position, Rider,
     SpawnSeq, Strikes, Summoned, Weapon,
@@ -30,6 +30,10 @@ use crate::spell;
 use crate::state::GameState;
 use crate::technique::creature_at;
 use crate::time;
+use crate::verbs::{
+    self, Ascend, Close, Craft, Descend, Draw, Equip, Nock, PickUp, Quiver, Salvage, Sprint,
+    Unequip, WaitForPhase,
+};
 
 /// Upper bound on commands applied per `apply_commands` call, so a handler
 /// feedback loop degrades into an error message instead of a hang. Each
@@ -82,35 +86,21 @@ impl DamageCause {
     }
 }
 
-/// A verb's variant holds the verb and the action that caused it (`None`
-/// for a root), and runs through `bracket` (ADR 0037). The rest run as
-/// before until their verb moves: actions (`PickUp`, `Drop`, `Equip`…) cost
-/// their actor energy (see `cost::of`); bookkeeping has no actor.
+/// A verb's variant holds the verb (`verbs.rs`, `Move` and `Wait` here) and the
+/// action that caused it (`None` for a root), and runs through `bracket`
+/// (ADR 0037). The rest run as before until their verb moves: `Throw`, `Fire`,
+/// `Cast` and `Perform` cost their actor energy (see `cost::of`) and the other
+/// consequences of those, and bookkeeping, have no verb.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Command {
     /// Step, or bump what is in the way.
     Move(Move, Option<ActionId>),
     /// Do nothing for a standard action.
     Wait(Wait, Option<ActionId>),
-    /// Take every floor item on the actor's tile into their `Inventory`.
-    PickUp(Entity),
-    /// Put `item` from the actor's `Inventory` down on their tile.
-    Drop {
-        actor: Entity,
-        item: Entity,
-    },
-    /// Move `item` from the actor's `Inventory` onto a body part: `part`,
-    /// or the first that fits. Whatever was there goes back to the inventory.
-    Equip {
-        actor: Entity,
-        item: Entity,
-        part: Option<u32>,
-    },
-    /// Move an equipped `item` back into the actor's `Inventory`.
-    Unequip {
-        actor: Entity,
-        item: Entity,
-    },
+    PickUp(verbs::PickUp, Option<ActionId>),
+    Drop(verbs::Drop, Option<ActionId>),
+    Equip(verbs::Equip, Option<ActionId>),
+    Unequip(verbs::Unequip, Option<ActionId>),
     /// Hurl `item`, carried or equipped, at the tile `at`. It flies to the
     /// first creature or wall on the line (ADR 0013) and comes to rest there.
     Throw {
@@ -124,20 +114,9 @@ pub(crate) enum Command {
         actor: Entity,
         at: (i32, i32),
     },
-    /// Draw the wielded launcher: the next shot, if the draw holds (no step
-    /// between), is aimed (docs/plans/ranged.md).
-    Draw(Entity),
-    /// Put `arrow` from the pack on the wielded launcher (a turn, even with a
-    /// quiver: a special arrow overrides the quiver, ADR 0013).
-    Nock {
-        actor: Entity,
-        arrow: Entity,
-    },
-    /// Move loose ammunition from the pack into an equipped quiver.
-    Quiver {
-        actor: Entity,
-        arrow: Entity,
-    },
+    Draw(verbs::Draw, Option<ActionId>),
+    Nock(verbs::Nock, Option<ActionId>),
+    Quiver(verbs::Quiver, Option<ActionId>),
     /// Cast `spell`, which `actor` knows, at the tile `at` (ADR 0014).
     Cast {
         actor: Entity,
@@ -157,56 +136,19 @@ pub(crate) enum Command {
         target: Entity,
         rider: Rider,
     },
-    /// Start `spell`'s (or a technique's) recharge: it cannot be used for
-    /// `duration` ticks.
-    Recharge {
-        spell: Entity,
-        duration: u64,
-    },
-    /// `actor` studies `item`'s lesson (ADR 0017).
-    Study {
-        actor: Entity,
-        item: Entity,
-    },
-    /// A turn of drills with what `actor` wields.
-    Practice(Entity),
-    /// `actor` takes `item` apart (`craft::salvage`).
-    Salvage {
-        actor: Entity,
-        item: Entity,
-    },
-    /// Make recipe `recipe` (an index into `Blueprints::recipes`), each slot
-    /// from its chosen material or, if none, the first that fits
-    /// (`craft::ready`).
-    Craft {
-        actor: Entity,
-        recipe: u32,
-        inputs: [Option<Entity>; crate::craft::MAX_SLOTS],
-    },
-    /// Close an open door beside the actor (`close_door`).
-    Close(Entity),
-    /// Forced into a chasm (`fall`).
-    Fall(Entity),
-    /// Forced into deep water (`sink`).
-    Sink(Entity),
-    /// Start or stop sprinting (`sprint::toggle`). Free: the steps pay.
-    Sprint(Entity),
-    /// Take the stairs down to the next floor (`dive::descend`).
-    Descend(Entity),
-    /// Take the stairs up, back to camp (`dive::ascend`).
-    Ascend(Entity),
-    /// At camp: the next dive will be in phase `phase`, an index into
-    /// `Blueprints::phases` (`phase::wait_for`).
-    WaitForPhase {
-        actor: Entity,
-        phase: u32,
-    },
-    /// Take up a style `actor` knows, or set aside the one they follow
-    /// (ADR 0019).
-    FollowStyle {
-        actor: Entity,
-        style: Entity,
-    },
+    Recharge(verbs::Recharge, Option<ActionId>),
+    Study(verbs::Study, Option<ActionId>),
+    Practice(verbs::Practice, Option<ActionId>),
+    Salvage(verbs::Salvage, Option<ActionId>),
+    Craft(verbs::Craft, Option<ActionId>),
+    Close(verbs::Close, Option<ActionId>),
+    Fall(verbs::Fall, Option<ActionId>),
+    Sink(verbs::Sink, Option<ActionId>),
+    Sprint(verbs::Sprint, Option<ActionId>),
+    Descend(verbs::Descend, Option<ActionId>),
+    Ascend(verbs::Ascend, Option<ActionId>),
+    WaitForPhase(verbs::WaitForPhase, Option<ActionId>),
+    FollowStyle(verbs::FollowStyle, Option<ActionId>),
     /// Take `amount` from `caster`'s mana pool.
     SpendMana {
         caster: Entity,
@@ -224,33 +166,16 @@ pub(crate) enum Command {
     Die {
         entity: Entity,
     },
-    /// `item`, which `holder` carries, is used up (a read scroll).
-    UseUp {
-        holder: Entity,
-        item: Entity,
-    },
-    /// A summon leaves: its binding ran out or its owner died. Despawned
-    /// with what it holds, like a death but without one.
-    Dismiss(Entity),
+    UseUp(verbs::UseUp, Option<ActionId>),
+    Dismiss(verbs::Dismiss, Option<ActionId>),
     /// Spawn the effect `blueprint` (which must carry a `Duration`), start it
     /// now, and attach it to `target`.
     ApplyEffect {
         target: Entity,
         blueprint: BlueprintId,
     },
-    /// The only way an effect's duration changes (ADR 0006).
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "nothing changes durations in play yet; the mechanism is tested"
-        )
-    )]
-    ModifyDuration {
-        effect: Entity,
-        change: DurationChange,
-    },
-    ExpireEffect(Entity),
+    ModifyDuration(verbs::ModifyDuration, Option<ActionId>),
+    ExpireEffect(verbs::ExpireEffect, Option<ActionId>),
     BleedTick(Entity),
     /// A `Regeneration` holder's tick (`rest::regenerate`).
     Regenerate(Entity),
@@ -307,6 +232,30 @@ impl Command {
         match self {
             Command::Move(verb, None) => Command::Move(verb, cause),
             Command::Wait(verb, None) => Command::Wait(verb, cause),
+            Command::PickUp(verb, None) => Command::PickUp(verb, cause),
+            Command::Drop(verb, None) => Command::Drop(verb, cause),
+            Command::Equip(verb, None) => Command::Equip(verb, cause),
+            Command::Unequip(verb, None) => Command::Unequip(verb, cause),
+            Command::Draw(verb, None) => Command::Draw(verb, cause),
+            Command::Nock(verb, None) => Command::Nock(verb, cause),
+            Command::Quiver(verb, None) => Command::Quiver(verb, cause),
+            Command::Study(verb, None) => Command::Study(verb, cause),
+            Command::Practice(verb, None) => Command::Practice(verb, cause),
+            Command::Craft(verb, None) => Command::Craft(verb, cause),
+            Command::Salvage(verb, None) => Command::Salvage(verb, cause),
+            Command::Close(verb, None) => Command::Close(verb, cause),
+            Command::Fall(verb, None) => Command::Fall(verb, cause),
+            Command::Sink(verb, None) => Command::Sink(verb, cause),
+            Command::Sprint(verb, None) => Command::Sprint(verb, cause),
+            Command::Descend(verb, None) => Command::Descend(verb, cause),
+            Command::Ascend(verb, None) => Command::Ascend(verb, cause),
+            Command::WaitForPhase(verb, None) => Command::WaitForPhase(verb, cause),
+            Command::FollowStyle(verb, None) => Command::FollowStyle(verb, cause),
+            Command::Recharge(verb, None) => Command::Recharge(verb, cause),
+            Command::UseUp(verb, None) => Command::UseUp(verb, cause),
+            Command::Dismiss(verb, None) => Command::Dismiss(verb, cause),
+            Command::ExpireEffect(verb, None) => Command::ExpireEffect(verb, cause),
+            Command::ModifyDuration(verb, None) => Command::ModifyDuration(verb, cause),
             other => other,
         }
     }
@@ -317,33 +266,36 @@ impl Command {
         match *self {
             Command::Move(verb, _) => verb.participants(),
             Command::Wait(verb, _) => verb.participants(),
-            Command::Fire { actor, .. }
-            | Command::Draw(actor)
-            | Command::PickUp(actor)
-            | Command::FindItems(actor) => [Some(actor), None],
-            Command::Drop { actor, item }
-            | Command::Equip { actor, item, .. }
-            | Command::Unequip { actor, item }
-            | Command::Throw { actor, item, .. }
-            | Command::Nock { actor, arrow: item }
-            | Command::Quiver { actor, arrow: item } => [Some(actor), Some(item)],
+            Command::PickUp(verb, _) => verb.participants(),
+            Command::Drop(verb, _) => verb.participants(),
+            Command::Equip(verb, _) => verb.participants(),
+            Command::Unequip(verb, _) => verb.participants(),
+            Command::Draw(verb, _) => verb.participants(),
+            Command::Nock(verb, _) => verb.participants(),
+            Command::Quiver(verb, _) => verb.participants(),
+            Command::Study(verb, _) => verb.participants(),
+            Command::Practice(verb, _) => verb.participants(),
+            Command::Craft(verb, _) => verb.participants(),
+            Command::Salvage(verb, _) => verb.participants(),
+            Command::Close(verb, _) => verb.participants(),
+            Command::Fall(verb, _) => verb.participants(),
+            Command::Sink(verb, _) => verb.participants(),
+            Command::Sprint(verb, _) => verb.participants(),
+            Command::Descend(verb, _) => verb.participants(),
+            Command::Ascend(verb, _) => verb.participants(),
+            Command::WaitForPhase(verb, _) => verb.participants(),
+            Command::FollowStyle(verb, _) => verb.participants(),
+            Command::Recharge(verb, _) => verb.participants(),
+            Command::UseUp(verb, _) => verb.participants(),
+            Command::Dismiss(verb, _) => verb.participants(),
+            Command::ExpireEffect(verb, _) => verb.participants(),
+            Command::ModifyDuration(verb, _) => verb.participants(),
+            Command::Fire { actor, .. } | Command::FindItems(actor) => [Some(actor), None],
+            Command::Throw { actor, item, .. } => [Some(actor), Some(item)],
             Command::Cast { actor, spell, .. } => [Some(actor), Some(spell)],
             Command::Perform {
                 actor, technique, ..
             } => [Some(actor), Some(technique)],
-            Command::FollowStyle { actor, style } => [Some(actor), Some(style)],
-            Command::Study { actor, item } => [Some(actor), Some(item)],
-            Command::Salvage { actor, item } => [Some(actor), Some(item)],
-            Command::Craft { actor, .. } => [Some(actor), None],
-            Command::Practice(actor)
-            | Command::Close(actor)
-            | Command::Fall(actor)
-            | Command::Sink(actor)
-            | Command::Sprint(actor)
-            | Command::Descend(actor)
-            | Command::Ascend(actor)
-            | Command::WaitForPhase { actor, .. } => [Some(actor), None],
-            Command::Recharge { spell, .. } => [Some(spell), None],
             Command::Ride { actor, target, .. } => [Some(actor), Some(target)],
             Command::SpendMana { caster, .. } => [Some(caster), None],
             Command::Attack { attacker, target } => [Some(attacker), Some(target)],
@@ -351,11 +303,7 @@ impl Command {
                 [Some(target), None]
             }
             Command::Die { entity } => [Some(entity), None],
-            Command::Dismiss(entity) => [Some(entity), None],
-            Command::UseUp { holder, item } => [Some(holder), Some(item)],
-            Command::ModifyDuration { effect, .. }
-            | Command::ExpireEffect(effect)
-            | Command::BleedTick(effect) => [Some(effect), None],
+            Command::BleedTick(effect) => [Some(effect), None],
             Command::Regenerate(holder) => [Some(holder), None],
             Command::Break(actor)
             | Command::Stand(actor)
@@ -403,6 +351,30 @@ pub(crate) fn apply_commands(state: &mut GameState) {
         match command {
             Command::Move(verb, cause) => bracket(state, verb, cause),
             Command::Wait(verb, cause) => bracket(state, verb, cause),
+            Command::PickUp(verb, cause) => bracket(state, verb, cause),
+            Command::Drop(verb, cause) => bracket(state, verb, cause),
+            Command::Equip(verb, cause) => bracket(state, verb, cause),
+            Command::Unequip(verb, cause) => bracket(state, verb, cause),
+            Command::Draw(verb, cause) => bracket(state, verb, cause),
+            Command::Nock(verb, cause) => bracket(state, verb, cause),
+            Command::Quiver(verb, cause) => bracket(state, verb, cause),
+            Command::Study(verb, cause) => bracket(state, verb, cause),
+            Command::Practice(verb, cause) => bracket(state, verb, cause),
+            Command::Craft(verb, cause) => bracket(state, verb, cause),
+            Command::Salvage(verb, cause) => bracket(state, verb, cause),
+            Command::Close(verb, cause) => bracket(state, verb, cause),
+            Command::Fall(verb, cause) => bracket(state, verb, cause),
+            Command::Sink(verb, cause) => bracket(state, verb, cause),
+            Command::Sprint(verb, cause) => bracket(state, verb, cause),
+            Command::Descend(verb, cause) => bracket(state, verb, cause),
+            Command::Ascend(verb, cause) => bracket(state, verb, cause),
+            Command::WaitForPhase(verb, cause) => bracket(state, verb, cause),
+            Command::FollowStyle(verb, cause) => bracket(state, verb, cause),
+            Command::Recharge(verb, cause) => bracket(state, verb, cause),
+            Command::UseUp(verb, cause) => bracket(state, verb, cause),
+            Command::Dismiss(verb, cause) => bracket(state, verb, cause),
+            Command::ExpireEffect(verb, cause) => bracket(state, verb, cause),
+            Command::ModifyDuration(verb, cause) => bracket(state, verb, cause),
             _ => apply_unbracketed(state, command),
         }
     }
@@ -527,11 +499,32 @@ fn apply_unbracketed(state: &mut GameState, command: Command) {
     }
     match command {
         // Bracketed, by `apply_commands`.
-        Command::Move(..) | Command::Wait(..) => {}
-        Command::PickUp(actor) => pick_up(state, actor),
-        Command::Drop { actor, item } => drop_item(state, actor, item),
-        Command::Equip { actor, item, part } => equipment::equip(state, actor, item, part),
-        Command::Unequip { actor, item } => equipment::unequip(state, actor, item),
+        Command::Move(..)
+        | Command::Wait(..)
+        | Command::PickUp(..)
+        | Command::Drop(..)
+        | Command::Equip(..)
+        | Command::Unequip(..)
+        | Command::Draw(..)
+        | Command::Nock(..)
+        | Command::Quiver(..)
+        | Command::Study(..)
+        | Command::Practice(..)
+        | Command::Craft(..)
+        | Command::Salvage(..)
+        | Command::Close(..)
+        | Command::Fall(..)
+        | Command::Sink(..)
+        | Command::Sprint(..)
+        | Command::Descend(..)
+        | Command::Ascend(..)
+        | Command::WaitForPhase(..)
+        | Command::FollowStyle(..)
+        | Command::Recharge(..)
+        | Command::UseUp(..)
+        | Command::Dismiss(..)
+        | Command::ExpireEffect(..)
+        | Command::ModifyDuration(..) => {}
         Command::Throw { actor, item, at } => ranged::throw(state, actor, item, at),
         Command::Cast { actor, spell, at } => spell::cast(state, actor, spell, at),
         Command::Perform {
@@ -539,23 +532,6 @@ fn apply_unbracketed(state: &mut GameState, command: Command) {
             technique,
             at,
         } => crate::technique::perform(state, actor, technique, at),
-        Command::FollowStyle { actor, style } => crate::style::follow(state, actor, style),
-        Command::Study { actor, item } => crate::training::study(state, actor, item),
-        Command::Salvage { actor, item } => crate::craft::salvage(state, actor, item),
-        Command::Craft {
-            actor,
-            recipe,
-            inputs,
-        } => crate::craft::craft(state, actor, recipe, inputs),
-        Command::Practice(actor) => crate::training::practice(state, actor),
-        Command::Close(actor) => close_door(state, actor),
-        Command::Fall(entity) => fall(state, entity),
-        Command::Sink(entity) => sink(state, entity),
-        Command::Sprint(actor) => crate::sprint::toggle(state, actor),
-        Command::Descend(actor) => crate::dive::descend(state, actor),
-        Command::Ascend(actor) => crate::dive::ascend(state, actor),
-        Command::WaitForPhase { actor, phase } => crate::phase::wait_for(state, actor, phase),
-        Command::Recharge { spell, duration } => spell::recharge(state, spell, duration),
         Command::Ride {
             actor,
             target,
@@ -563,9 +539,6 @@ fn apply_unbracketed(state: &mut GameState, command: Command) {
         } => crate::technique::ride(state, actor, target, rider),
         Command::SpendMana { caster, amount } => spell::spend_mana(state, caster, amount),
         Command::Fire { actor, at } => ranged::fire(state, actor, at),
-        Command::Draw(actor) => ranged::draw(state, actor),
-        Command::Nock { actor, arrow } => ammo::nock(state, actor, arrow),
-        Command::Quiver { actor, arrow } => ammo::quiver(state, actor, arrow),
         Command::Attack { attacker, target } => attack(state, attacker, target),
         Command::DealDamage {
             target,
@@ -573,15 +546,9 @@ fn apply_unbracketed(state: &mut GameState, command: Command) {
             cause,
         } => deal_damage(state, target, amount, cause),
         Command::Die { entity } => die(state, entity),
-        Command::Dismiss(entity) => dismiss(state, entity),
-        Command::UseUp { holder, item } => use_up(state, holder, item),
         Command::ApplyEffect { target, blueprint } => {
             effect::apply_effect(state, target, blueprint);
         }
-        Command::ModifyDuration { effect, change } => {
-            effect::modify_duration(state, effect, change);
-        }
-        Command::ExpireEffect(effect) => effect::expire_effect(state, effect),
         Command::BleedTick(effect) => effect::bleed_tick(state, effect),
         Command::Regenerate(holder) => crate::rest::regenerate(state, holder),
         Command::Notice { actor, at } => crate::ai::remember(state, actor, at),
@@ -685,43 +652,50 @@ pub(crate) fn reject_input(state: &mut GameState, command: &Command) -> bool {
                 return false;
             }
         }
-        Command::Sprint(entity) => {
+        Command::Sprint(Sprint(entity), _) => {
             let Some(why) = crate::sprint::refusal(state, entity) else {
                 return false;
             };
             state.log.push(why);
         }
-        Command::Close(entity) => {
+        Command::Close(Close(entity), _) => {
             if closable(state, entity).is_some() {
                 return false;
             }
             state.log.push("There is no open door beside you to close.");
         }
-        Command::PickUp(entity) => {
+        Command::PickUp(PickUp(entity), _) => {
             if !floor_items_under(state, entity).is_empty() {
                 return false;
             }
             state.log.push("There is nothing here to pick up.");
         }
-        Command::Salvage { actor, item } => match crate::craft::salvageable(state, actor, item) {
-            Ok(()) => return false,
-            Err(why) => state.log.push(why),
-        },
-        Command::Craft {
-            actor,
-            recipe,
-            inputs,
-        } => match crate::craft::ready(state, actor, recipe, inputs) {
+        Command::Salvage(Salvage { actor, item }, _) => {
+            match crate::craft::salvageable(state, actor, item) {
+                Ok(()) => return false,
+                Err(why) => state.log.push(why),
+            }
+        }
+        Command::Craft(
+            Craft {
+                actor,
+                recipe,
+                inputs,
+            },
+            _,
+        ) => match crate::craft::ready(state, actor, recipe, inputs) {
             Ok(_) => return false,
             Err(why) => state.log.push(why),
         },
-        Command::WaitForPhase { phase, .. } => match crate::phase::refusal(state, phase) {
-            None => return false,
-            Some(why) => state.log.push(why),
-        },
-        Command::Descend(entity) | Command::Ascend(entity) => {
+        Command::WaitForPhase(WaitForPhase { phase, .. }, _) => {
+            match crate::phase::refusal(state, phase) {
+                None => return false,
+                Some(why) => state.log.push(why),
+            }
+        }
+        Command::Descend(Descend(entity), _) | Command::Ascend(Ascend(entity), _) => {
             let (stairs, refusal) = match *command {
-                Command::Descend(_) => (Tile::StairsDown, "There are no stairs down here."),
+                Command::Descend(..) => (Tile::StairsDown, "There are no stairs down here."),
                 _ => (Tile::StairsUp, "There are no stairs up here."),
             };
             let on_stairs = state
@@ -733,13 +707,13 @@ pub(crate) fn reject_input(state: &mut GameState, command: &Command) -> bool {
             }
             state.log.push(refusal);
         }
-        Command::Equip { actor, item, part } => {
+        Command::Equip(Equip { actor, item, part }, _) => {
             let Err(message) = equipment::plan_equip(state, actor, item, part) else {
                 return false;
             };
             state.log.push(message);
         }
-        Command::Unequip { actor, item } => {
+        Command::Unequip(Unequip { actor, item }, _) => {
             let Err(message) = equipment::check_unequip(state, actor, item) else {
                 return false;
             };
@@ -773,19 +747,19 @@ pub(crate) fn reject_input(state: &mut GameState, command: &Command) -> bool {
             };
             state.log.push(message);
         }
-        Command::Draw(actor) => {
+        Command::Draw(Draw(actor), _) => {
             let Err(message) = ranged::ready_fire(state, actor).map(|_| ()) else {
                 return false;
             };
             state.log.push(message);
         }
-        Command::Nock { actor, arrow } => {
+        Command::Nock(Nock { actor, arrow }, _) => {
             let Err(message) = ammo::check_nock(state, actor, arrow) else {
                 return false;
             };
             state.log.push(message);
         }
-        Command::Quiver { actor, arrow } => {
+        Command::Quiver(Quiver { actor, arrow }, _) => {
             let Err(message) = ammo::check_quiver(state, actor, arrow) else {
                 return false;
             };
@@ -883,7 +857,7 @@ fn ambushers(state: &GameState, opener: Entity, door: (i32, i32)) -> Vec<Entity>
 /// `Command::Close`: the first open door beside `actor` (in `Dir::ALL`
 /// order) with nothing standing in it; `reject_input` has checked there is
 /// one.
-fn close_door(state: &mut GameState, actor: Entity) {
+pub(crate) fn close_door(state: &mut GameState, actor: Entity) {
     let Some((x, y)) = closable(state, actor) else {
         return;
     };
@@ -926,7 +900,7 @@ const FALL_DAMAGE: i32 = 4;
 
 /// `Command::Fall`: a creature forced into a chasm. The player drops to the
 /// next floor, hurt; anything else is gone.
-fn fall(state: &mut GameState, entity: Entity) {
+pub(crate) fn fall(state: &mut GameState, entity: Entity) {
     let faller = Subject::of(&state.world, entity);
     state.log.push(faller.sentence("fall", "into the chasm"));
     if entity == state.player {
@@ -947,7 +921,7 @@ fn fall(state: &mut GameState, entity: Entity) {
 /// `Command::Sink`: a creature forced into deep water (docs/plans/fights-2.md).
 /// Anything else drowns; the player hauls out where they went in and loses a
 /// turn floundering, so water costs tempo where a chasm costs a floor.
-fn sink(state: &mut GameState, entity: Entity) {
+pub(crate) fn sink(state: &mut GameState, entity: Entity) {
     if entity == state.player {
         state
             .log
@@ -988,6 +962,15 @@ pub(crate) fn relocate(state: &mut GameState, entity: Entity, to: (i32, i32), ho
     fx::moved(state, entity, from, to, how);
 }
 
+/// What a step asks its parts: where it goes (they may send it elsewhere;
+/// `None` for an actor with no tile) and the chance it stumbles, in basis
+/// points (`None`: it cannot).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Step {
+    pub to: Option<(i32, i32)>,
+    pub stumble_bp: Option<u32>,
+}
+
 /// A step one tile `dir`ward, or a bump at what is there: a door opens, a
 /// creature is attacked, your own summon trades places.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -998,9 +981,7 @@ pub(crate) struct Move {
 
 impl Verb for Move {
     const NAME: &'static str = "Move";
-    /// Where it goes: parts may send it elsewhere. `None` for an actor with
-    /// no tile.
-    type Ask = Option<(i32, i32)>;
+    type Ask = Step;
     type Result = ();
 
     fn actor(&self) -> Entity {
@@ -1046,14 +1027,17 @@ impl Verb for Move {
     }
 
     fn ask(&self, state: &GameState) -> Self::Ask {
-        destination(state, self.actor, self.dir)
+        Step {
+            to: destination(state, self.actor, self.dir),
+            stumble_bp: None,
+        }
     }
 
     fn act(self, state: &mut GameState, _action: &Action, asked: Asked<Self::Ask>) {
         // Paid for every step, whoever's turn it is; `cost` halved it.
         crate::sprint::pay_step(state, self.actor);
-        if let Some(to) = asked.ask {
-            try_move(state, self.actor, to);
+        if let Some(to) = asked.ask.to {
+            try_move(state, self.actor, to, asked.ask.stumble_bp);
         }
     }
 }
@@ -1099,7 +1083,7 @@ impl From<Wait> for Command {
 }
 
 /// A step to `target`, or a bump at what is there.
-fn try_move(state: &mut GameState, entity: Entity, target: (i32, i32)) {
+fn try_move(state: &mut GameState, entity: Entity, target: (i32, i32), stumble_bp: Option<u32>) {
     // AI moves still pay for a bump; the player's are screened out by
     // `reject_input` before they get here.
     // A closed door is a wall to what has no hands.
@@ -1144,7 +1128,7 @@ fn try_move(state: &mut GameState, entity: Entity, target: (i32, i32)) {
 
     // A fleeing creature that stumbles keeps its place, off balance. Only a
     // fleer with the part draws, so every other seeded world is unchanged.
-    if stumbles(state, entity) {
+    if stumbles(state, stumble_bp) {
         if crate::ai::can_see_player(state, entity) {
             let line = Subject::of(&state.world, entity).sentence("stumble", "");
             state.log.push(line);
@@ -1167,18 +1151,11 @@ fn try_move(state: &mut GameState, entity: Entity, target: (i32, i32)) {
     }
 }
 
-/// Whether a fleeing `entity` with `Stumbles` stumbles on this step: the one
-/// roll, on the combat stream.
-fn stumbles(state: &mut GameState, entity: Entity) -> bool {
-    if !state.world.satisfies::<&crate::entity::Fleeing>(entity) {
-        return false;
-    }
-    let Some(chance) = state
-        .world
-        .get::<&crate::entity::Stumbles>(entity)
-        .ok()
-        .map(|stumbles| stumbles.chance_bp)
-    else {
+/// Whether a step stumbles: the one roll, on the combat stream, only for a
+/// step a part (`Stumbles`, on a fleer) gave a chance, so every other seeded
+/// world is unchanged.
+fn stumbles(state: &mut GameState, chance_bp: Option<u32>) -> bool {
+    let Some(chance) = chance_bp else {
         return false;
     };
     state.rngs.combat.random_range(0..effect::BASIS_POINTS) < u64::from(chance)
@@ -1214,7 +1191,7 @@ fn floor_items_under(state: &GameState, entity: Entity) -> Vec<Entity> {
     items.into_iter().map(|(_, item)| item).collect()
 }
 
-fn pick_up(state: &mut GameState, actor: Entity) {
+pub(crate) fn pick_up(state: &mut GameState, actor: Entity) {
     for item in floor_items_under(state, actor) {
         let _ = state.world.remove_one::<Position>(item);
         if ammo::stow_found(state, actor, item) {
@@ -1228,7 +1205,7 @@ fn pick_up(state: &mut GameState, actor: Entity) {
     }
 }
 
-fn drop_item(state: &mut GameState, actor: Entity, item: Entity) {
+pub(crate) fn drop_item(state: &mut GameState, actor: Entity, item: Entity) {
     let carried = holding::carried(&state.world, actor).contains(&item);
     let at = state.world.get::<&Position>(actor).ok().map(|pos| *pos);
     let (true, Some(at)) = (carried, at) else {
@@ -1498,7 +1475,9 @@ fn die(state: &mut GameState, entity: Entity) {
         .map(|(summon, _)| summon)
         .collect();
     for summon in summons {
-        state.commands.push_back(Command::Dismiss(summon));
+        state
+            .commands
+            .push_back(Command::from(crate::verbs::Dismiss(summon)));
     }
     if entity == state.player {
         state.game_over = true;
@@ -1510,7 +1489,7 @@ fn die(state: &mut GameState, entity: Entity) {
 }
 
 /// `Command::UseUp` applier.
-fn use_up(state: &mut GameState, holder: Entity, item: Entity) {
+pub(crate) fn use_up(state: &mut GameState, holder: Entity, item: Entity) {
     if !holding::carried(&state.world, holder).contains(&item) {
         return;
     }
@@ -1521,7 +1500,7 @@ fn use_up(state: &mut GameState, holder: Entity, item: Entity) {
 }
 
 /// `Command::Dismiss` applier.
-fn dismiss(state: &mut GameState, entity: Entity) {
+pub(crate) fn dismiss(state: &mut GameState, entity: Entity) {
     if !state.world.contains(entity) {
         return;
     }
@@ -1598,7 +1577,7 @@ pub(crate) mod tests {
     }
 
     fn pick_up_here(state: &mut GameState) {
-        state.run(Command::PickUp(state.player));
+        state.run(Command::from(crate::verbs::PickUp(state.player)));
     }
 
     fn energy(state: &GameState, who: Entity) -> i64 {
@@ -1688,7 +1667,7 @@ pub(crate) mod tests {
             assert_eq!(state.map.get(open_at.0, open_at.1), Some(&Tile::DoorOpen));
             assert_eq!(energy(&state, who), -cost::OPEN_DOOR);
             state.world.insert_one(who, Energy(0)).unwrap();
-            state.run(Command::Close(who));
+            state.run(Command::from(crate::verbs::Close(who)));
             assert_eq!(state.map.get(open_at.0, open_at.1), Some(&Tile::Door));
             assert_eq!(energy(&state, who), -cost::CLOSE);
         }
@@ -1948,10 +1927,10 @@ pub(crate) mod tests {
         let mut state = bare_state();
         let knife = knife_at(&mut state, 1, 1);
         pick_up_here(&mut state);
-        state.run(Command::Drop {
+        state.run(Command::from(crate::verbs::Drop {
             actor: state.player,
             item: knife,
-        });
+        }));
 
         assert!(inventory(&state, state.player).is_empty());
         assert_eq!(
@@ -1966,10 +1945,10 @@ pub(crate) mod tests {
     fn dropping_what_you_do_not_carry_changes_nothing() {
         let mut state = bare_state();
         let knife = knife_at(&mut state, 5, 5);
-        state.run(Command::Drop {
+        state.run(Command::from(crate::verbs::Drop {
             actor: state.player,
             item: knife,
-        });
+        }));
         assert_eq!(
             *state.world.get::<&Position>(knife).unwrap(),
             Position { x: 5, y: 5 }

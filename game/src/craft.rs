@@ -1038,11 +1038,11 @@ mod tests {
         let player = state.player;
         crate::time::submit(
             state,
-            crate::command::Command::Craft {
+            crate::command::Command::from(crate::verbs::Craft {
                 actor: player,
                 recipe: 0,
                 inputs: chosen,
-            },
+            }),
         )
     }
 

@@ -56,7 +56,7 @@ pub(crate) enum Timer {
 impl Timer {
     fn command(self) -> Command {
         match self {
-            Timer::ExpireEffect(effect) => Command::ExpireEffect(effect),
+            Timer::ExpireEffect(effect) => Command::from(crate::verbs::ExpireEffect(effect)),
             Timer::BleedTick(effect) => Command::BleedTick(effect),
             Timer::Regenerate(holder) => Command::Regenerate(holder),
         }
@@ -128,30 +128,30 @@ pub fn take_turn(state: &mut GameState, action: PlayerAction) {
         PlayerAction::Move(dir) => Command::from(Move { actor: player, dir }),
         // Holding still with a bow is aiming (docs/plans/ranged.md): the wait key
         // draws when a launcher is ready, a hostile is in view and no draw holds.
-        PlayerAction::Wait if waiting_draws(state) => Command::Draw(player),
+        PlayerAction::Wait if waiting_draws(state) => Command::from(crate::verbs::Draw(player)),
         PlayerAction::Wait => Command::from(Wait { actor: player }),
-        PlayerAction::Draw => Command::Draw(player),
-        PlayerAction::PickUp => Command::PickUp(player),
+        PlayerAction::Draw => Command::from(crate::verbs::Draw(player)),
+        PlayerAction::PickUp => Command::from(crate::verbs::PickUp(player)),
         PlayerAction::Drop(item) => {
             let Some(item) = item.find(&state.world, &carried(state)) else {
                 state.log.push("You do not carry that.");
                 return;
             };
-            Command::Drop {
+            Command::from(crate::verbs::Drop {
                 actor: player,
                 item,
-            }
+            })
         }
         PlayerAction::Equip { item, part } => {
             let Some(item) = item.find(&state.world, &carried(state)) else {
                 state.log.push("You do not carry that.");
                 return;
             };
-            Command::Equip {
+            Command::from(crate::verbs::Equip {
                 actor: player,
                 item,
                 part,
-            }
+            })
         }
         PlayerAction::Unequip(item) => {
             let worn: Vec<_> = equipped(&state.world, player)
@@ -162,10 +162,10 @@ pub fn take_turn(state: &mut GameState, action: PlayerAction) {
                 state.log.push("You do not have that equipped.");
                 return;
             };
-            Command::Unequip {
+            Command::from(crate::verbs::Unequip {
                 actor: player,
                 item,
-            }
+            })
         }
         PlayerAction::Fire { at } => Command::Fire { actor: player, at },
         PlayerAction::Nock(arrow) | PlayerAction::Quiver(arrow) => {
@@ -174,15 +174,15 @@ pub fn take_turn(state: &mut GameState, action: PlayerAction) {
                 return;
             };
             if matches!(action, PlayerAction::Nock(_)) {
-                Command::Nock {
+                Command::from(crate::verbs::Nock {
                     actor: player,
                     arrow: found,
-                }
+                })
             } else {
-                Command::Quiver {
+                Command::from(crate::verbs::Quiver {
                     actor: player,
                     arrow: found,
-                }
+                })
             }
         }
         PlayerAction::Cast { spell, at } => {
@@ -213,20 +213,20 @@ pub fn take_turn(state: &mut GameState, action: PlayerAction) {
                 state.log.push("You do not carry that.");
                 return;
             };
-            Command::Study {
+            Command::from(crate::verbs::Study {
                 actor: player,
                 item,
-            }
+            })
         }
         PlayerAction::Salvage(item) => {
             let Some(item) = item.find(&state.world, &carried(state)) else {
                 state.log.push("You do not carry that.");
                 return;
             };
-            Command::Salvage {
+            Command::from(crate::verbs::Salvage {
                 actor: player,
                 item,
-            }
+            })
         }
         PlayerAction::Craft { recipe, inputs } => {
             let carried = carried(state);
@@ -239,31 +239,31 @@ pub fn take_turn(state: &mut GameState, action: PlayerAction) {
                 };
                 *slot = Some(thing);
             }
-            Command::Craft {
+            Command::from(crate::verbs::Craft {
                 actor: player,
                 recipe,
                 inputs: found,
-            }
+            })
         }
-        PlayerAction::Practice => Command::Practice(player),
-        PlayerAction::Close => Command::Close(player),
-        PlayerAction::Sprint => Command::Sprint(player),
-        PlayerAction::Descend => Command::Descend(player),
-        PlayerAction::Ascend => Command::Ascend(player),
-        PlayerAction::WaitForPhase(phase) => Command::WaitForPhase {
+        PlayerAction::Practice => Command::from(crate::verbs::Practice(player)),
+        PlayerAction::Close => Command::from(crate::verbs::Close(player)),
+        PlayerAction::Sprint => Command::from(crate::verbs::Sprint(player)),
+        PlayerAction::Descend => Command::from(crate::verbs::Descend(player)),
+        PlayerAction::Ascend => Command::from(crate::verbs::Ascend(player)),
+        PlayerAction::WaitForPhase(phase) => Command::from(crate::verbs::WaitForPhase {
             actor: player,
             phase,
-        },
+        }),
         PlayerAction::FollowStyle(style) => {
             let known = crate::style::known(&state.world, player);
             let Some(style) = style.find(&state.world, &known) else {
                 state.log.push("You know no such style.");
                 return;
             };
-            Command::FollowStyle {
+            Command::from(crate::verbs::FollowStyle {
                 actor: player,
                 style,
-            }
+            })
         }
         PlayerAction::Throw { item, at } => {
             let Some(item) = item.find(&state.world, &held(state)) else {
