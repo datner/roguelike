@@ -11,9 +11,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::blueprint::BlueprintError;
 use crate::combat::{CERTAIN, Dice, Odds, Outcome};
+use crate::damage_type::DamageTypeTable;
 use crate::entity::{
-    Area, Body, Chain, DamageType, Delay, EquippedOn, Familiarity, Learner, Name, PartKind, School,
-    Shape, Skills, Spell, SpellDamage, Summon, Trains, Weapon,
+    Area, Body, Chain, DamageTypeId, Delay, EquippedOn, Familiarity, Learner, Name, PartKind,
+    School, Shape, Skills, Spell, SpellDamage, Summon, Trains, Weapon,
 };
 use crate::equipment::equipped;
 use crate::grammar::{Subject, capitalize};
@@ -52,9 +53,6 @@ pub struct SkillDef {
 pub(crate) struct Core {
     pub melee: SkillId,
     pub unarmed: SkillId,
-    pub pierce: SkillId,
-    pub slash: SkillId,
-    pub blunt: SkillId,
     pub dodge: SkillId,
     pub poise: SkillId,
     pub deflection: SkillId,
@@ -85,18 +83,6 @@ pub(crate) struct Core {
     pub scavenging: SkillId,
 }
 
-impl Core {
-    /// The skill trained by striking with `kind`, if any.
-    fn of_damage(self, kind: DamageType) -> Option<SkillId> {
-        match kind {
-            DamageType::Piercing => Some(self.pierce),
-            DamageType::Slashing => Some(self.slash),
-            DamageType::Blunt => Some(self.blunt),
-            DamageType::Fire | DamageType::Cold | DamageType::Shock | DamageType::Acid => None,
-        }
-    }
-}
-
 /// Every skill there is. Empty by default, for tests that don't care about
 /// skills: without the core skills no action uses or trains any.
 #[derive(Debug, Clone, Default)]
@@ -105,6 +91,8 @@ pub struct SkillBook {
     defs: Vec<SkillDef>,
     ids: BTreeMap<String, SkillId>,
     core: Option<Core>,
+    /// The skill striking with each damage type trains, by `DamageTypeId`.
+    damage: Vec<Option<SkillId>>,
 }
 
 impl SkillBook {
@@ -137,9 +125,6 @@ impl SkillBook {
         let core = Core {
             melee: core_id("Melee")?,
             unarmed: core_id("Unarmed")?,
-            pierce: core_id("Pierce")?,
-            slash: core_id("Slash")?,
-            blunt: core_id("Blunt")?,
             dodge: core_id("Dodge")?,
             poise: core_id("Poise")?,
             deflection: core_id("Deflection")?,
@@ -168,11 +153,40 @@ impl SkillBook {
             arcana: core_id("Arcana")?,
             scavenging: core_id("Scavenging")?,
         };
-        Ok(Self {
+        let mut book = Self {
             defs,
             ids,
             core: Some(core),
-        })
+            damage: Vec::new(),
+        };
+        // The game's own damage types, until content gives its table.
+        book.train_by_damage(&DamageTypeTable::default())?;
+        Ok(book)
+    }
+
+    /// The skill each damage type's `trains` names; a name no skill has is a
+    /// load error, so it never surfaces in play.
+    pub(crate) fn train_by_damage(
+        &mut self,
+        table: &DamageTypeTable,
+    ) -> Result<(), BlueprintError> {
+        let mut damage = Vec::new();
+        for kind in table.ids() {
+            damage.push(match table.trains(kind) {
+                Some(name) => Some(
+                    self.id(name)
+                        .ok_or_else(|| BlueprintError::MissingSkill(name.to_string()))?,
+                ),
+                None => None,
+            });
+        }
+        self.damage = damage;
+        Ok(())
+    }
+
+    /// The skill striking with `kind` trains, if any.
+    pub(crate) fn of_damage(&self, kind: DamageTypeId) -> Option<SkillId> {
+        self.damage.get(kind.index()).copied().flatten()
     }
 
     /// The skills the code names, if the book has them (not an empty one).
@@ -275,7 +289,7 @@ pub(crate) fn melee(
         }
         None => skills.push(core.unarmed),
     }
-    skills.extend(strike.types.iter().filter_map(|kind| core.of_damage(kind)));
+    skills.extend(strike.types.iter().filter_map(|kind| book.of_damage(kind)));
     skills.sort();
     skills.dedup();
     skills
@@ -335,7 +349,7 @@ pub(crate) fn missile(
     if let Some(Ok(trains)) = tool.map(|tool| world.get::<&Trains>(tool)) {
         skills.extend(trains.0.iter().copied());
     }
-    skills.extend(strike.types.iter().filter_map(|kind| core.of_damage(kind)));
+    skills.extend(strike.types.iter().filter_map(|kind| book.of_damage(kind)));
     skills.sort();
     skills.dedup();
     skills
@@ -396,8 +410,8 @@ pub(crate) fn of_item(world: &World, book: &SkillBook, item: Entity) -> Vec<Skil
         .get::<&Trains>(item)
         .map(|trains| trains.0.clone())
         .unwrap_or_default();
-    if let (Some(core), Ok(weapon)) = (book.core, world.get::<&Weapon>(item)) {
-        skills.extend(weapon.types.iter().filter_map(|kind| core.of_damage(kind)));
+    if let (Some(_), Ok(weapon)) = (book.core, world.get::<&Weapon>(item)) {
+        skills.extend(weapon.types.iter().filter_map(|kind| book.of_damage(kind)));
     }
     skills.sort();
     skills.dedup();

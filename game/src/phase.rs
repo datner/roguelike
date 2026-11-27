@@ -8,7 +8,7 @@ use serde::Deserialize;
 use crate::blueprint::{BlueprintError, ron_options};
 use crate::cell::Rgb;
 use crate::dive::Place;
-use crate::entity::{DamageType, DamageTypes};
+use crate::entity::{DamageTypeId, DamageTypes};
 use crate::state::GameState;
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -24,7 +24,7 @@ pub struct Phase {
     /// of lean among others to come, never what a phase is: nothing may
     /// decide behaviour by matching on it.
     #[serde(default)]
-    pub element: Option<DamageType>,
+    pub element: Option<DamageTypeId>,
     /// How much stronger damage of `element` is while it holds, in percent,
     /// for everyone alike.
     #[serde(default)]
@@ -392,8 +392,8 @@ pub struct PhaseView {
     pub chosen: bool,
     /// Why it can't be waited for now, if it can't (`refusal`).
     pub refused: Option<String>,
-    /// The element it leans toward and how much, if any.
-    pub leans: Option<(DamageType, u32)>,
+    /// The element it leans toward (its noun) and how much, if any.
+    pub leans: Option<(String, u32)>,
     /// The rules it bends.
     pub rules: Vec<Rule>,
     /// Its opposite's name.
@@ -409,7 +409,10 @@ pub fn phases(state: &GameState) -> Vec<PhaseView> {
             name: phase.name.clone(),
             chosen: phase.key == state.phase,
             refused: refusal(state, index),
-            leans: phase.element.map(|element| (element, phase.lean)),
+            leans: phase.element.and_then(|element| {
+                let noun = state.blueprints.damage_types().noun(element)?;
+                Some((noun.to_string(), phase.lean))
+            }),
             rules: phase.rules.clone(),
             opposite: phase.opposite.as_ref().map(|key| {
                 state
@@ -448,7 +451,7 @@ pub(crate) mod tests {
         vec![
             phase("Still", "the stillness", "The air settles."),
             Phase {
-                element: Some(DamageType::Fire),
+                element: Some(DamageTypeId::FIRE),
                 lean: 50,
                 rules: vec![
                     Rule::LightReach(50),
@@ -570,8 +573,8 @@ pub(crate) mod tests {
     #[test]
     fn the_lean_strengthens_its_element_only_and_only_in_its_phase() {
         let mut state = crate::state::tests::bare_state();
-        let fire = DamageTypes::single(DamageType::Fire);
-        let cold = DamageTypes::single(DamageType::Cold);
+        let fire = DamageTypes::single(DamageTypeId::FIRE);
+        let cold = DamageTypes::single(DamageTypeId::COLD);
         assert_eq!(
             leaned(&state, 10, fire),
             10,
@@ -718,7 +721,7 @@ pub(crate) mod tests {
             "half of 25, rounded down: 10 levels"
         );
         assert_eq!(mud(&state, goblin), 25, "the goblin is not attuned");
-        let acid = DamageTypes::single(DamageType::Acid);
+        let acid = DamageTypes::single(DamageTypeId::ACID);
         assert_eq!(leaned(&state, 10, acid), 15, "the lean is everyone's");
     }
 

@@ -12,7 +12,7 @@ use crate::command::DamageCause;
 use crate::damage::Damage;
 use crate::effect::BASIS_POINTS;
 use crate::entity::{
-    Armor, DamageType, DamageTypes, Deflect, Footwork, Graze, Health, Launcher, Melee, Natural,
+    Armor, DamageTypeId, DamageTypes, Deflect, Footwork, Graze, Health, Launcher, Melee, Natural,
     OnHit, Projectile, Spends, Stat, Stats, Throwable, Weapon,
 };
 use crate::equipment::equipped;
@@ -184,7 +184,9 @@ pub(crate) fn blow_strike(
         let melee = *world.get::<&Melee>(attacker).ok()?;
         let types = world
             .get::<&Natural>(attacker)
-            .map_or(DamageTypes::single(DamageType::Blunt), |natural| natural.0);
+            .map_or(DamageTypes::single(DamageTypeId::BLUNT), |natural| {
+                natural.0
+            });
         Some((melee.min, melee.max, Stat::Strength, types, None))
     };
     let (min, max, stat, types, weapon) = wielded.or_else(natural)?;
@@ -1171,9 +1173,12 @@ mod tests {
         assert_eq!(last_log(&state), "The dummy takes 1 damage.");
     }
 
-    use DamageType::{Blunt, Piercing, Slashing};
+    use DamageTypeId as Kind;
+    const SLASHING: Kind = Kind::SLASHING;
+    const BLUNT: Kind = Kind::BLUNT;
+    const PIERCING: Kind = Kind::PIERCING;
 
-    fn blow_of(types: &[DamageType]) -> DamageCause {
+    fn blow_of(types: &[DamageTypeId]) -> DamageCause {
         DamageCause::Melee {
             attacker: Entity::DANGLING,
             types: DamageTypes::of(types),
@@ -1183,7 +1188,7 @@ mod tests {
     }
 
     /// Health lost by a 10 HP dummy wearing `pieces` when hit for 5.
-    fn lost_to(pieces: &[Armor], types: &[DamageType]) -> i32 {
+    fn lost_to(pieces: &[Armor], types: &[DamageTypeId]) -> i32 {
         let mut state = bare_state();
         let dummy = thing("dummy").at(2, 1).health(10).make(&mut state);
         for &piece in pieces {
@@ -1203,63 +1208,62 @@ mod tests {
         10 - health(&state, dummy)
     }
 
-    const SCALY: Armor = Armor {
-        slashing: 3,
-        blunt: 0,
-        piercing: 1,
-        fire: 0,
-        cold: 0,
-        shock: 0,
-        acid: 0,
-    };
+    fn scaly() -> Armor {
+        Armor::only(SLASHING, 3).with(PIERCING, 1)
+    }
 
     #[test]
     fn armor_resists_each_kind_separately() {
-        let lost = |kind| lost_to(&[SCALY], &[kind]);
-        assert_eq!((lost(Slashing), lost(Blunt), lost(Piercing)), (2, 5, 4));
+        let lost = |kind| lost_to(&[scaly()], &[kind]);
+        assert_eq!((lost(SLASHING), lost(BLUNT), lost(PIERCING)), (2, 5, 4));
     }
 
     #[test]
     fn a_blow_of_several_kinds_goes_through_the_weakest_spot() {
-        assert_eq!(lost_to(&[SCALY], &[Slashing, Piercing]), 4);
-        assert_eq!(lost_to(&[SCALY], &[Slashing, Blunt]), 5);
+        assert_eq!(lost_to(&[scaly()], &[SLASHING, PIERCING]), 4);
+        assert_eq!(lost_to(&[scaly()], &[SLASHING, BLUNT]), 5);
     }
 
     #[test]
     fn pieces_add_up_per_kind_before_the_weakest_is_chosen() {
-        let a = Armor {
-            slashing: 2,
-            ..Armor::default()
-        };
-        let b = Armor {
-            piercing: 2,
-            ..Armor::default()
-        };
-        assert_eq!(lost_to(&[a, b], &[Slashing, Piercing]), 3);
-        assert_eq!(lost_to(&[a, b], &[Slashing]), 3);
+        let a = Armor::only(SLASHING, 2);
+        let b = Armor::only(PIERCING, 2);
+        assert_eq!(lost_to(&[a, b], &[SLASHING, PIERCING]), 3);
+        assert_eq!(lost_to(&[a, b], &[SLASHING]), 3);
     }
 
     #[test]
     fn more_kinds_are_never_worse_than_either_alone() {
-        let kinds = |armor: Armor, types: &[DamageType]| armor.against(DamageTypes::of(types));
+        let kinds = |armor: Armor, types: &[DamageTypeId]| armor.against(DamageTypes::of(types));
         for slashing in 0..4 {
             for piercing in 0..4 {
-                let armor = Armor {
-                    slashing,
-                    piercing,
-                    blunt: 0,
-                    ..Armor::default()
-                };
-                let both = kinds(armor, &[Slashing, Piercing]);
-                assert!(both <= kinds(armor, &[Slashing]) && both <= kinds(armor, &[Piercing]));
+                let armor = Armor::only(SLASHING, slashing).with(PIERCING, piercing);
+                let both = kinds(armor, &[SLASHING, PIERCING]);
+                assert!(both <= kinds(armor, &[SLASHING]) && both <= kinds(armor, &[PIERCING]));
             }
         }
     }
 
     #[test]
+    fn a_damage_type_only_the_content_lists_is_resisted_by_armor_that_names_it() {
+        let table = crate::damage_type::DamageTypeTable::listing(&["Psychic"]);
+        let psychic = table.id("Psychic").expect("listed");
+        let armor: Armor =
+            crate::damage_type::scoped(&table, || ron::from_str("Armor(psychic: 4)").unwrap());
+        assert_eq!(armor, Armor::only(psychic, 4));
+        assert_eq!(lost_to(&[armor], &[psychic]), 1);
+        assert_eq!(lost_to(&[armor], &[SLASHING]), 5, "and no other kind");
+        assert_eq!(
+            lost_to(&[armor], &[psychic, SLASHING]),
+            5,
+            "the weakest spot"
+        );
+    }
+
+    #[test]
     fn damage_types_read_as_a_list_in_data() {
         let types: DamageTypes = ron::from_str("[Slashing, Piercing]").unwrap();
-        assert_eq!(types, DamageTypes::of(&[Piercing, Slashing]));
+        assert_eq!(types, DamageTypes::of(&[PIERCING, SLASHING]));
         let again: DamageTypes = ron::from_str(&ron::to_string(&types).unwrap()).unwrap();
         assert_eq!(again, types);
     }
@@ -1272,14 +1276,14 @@ mod tests {
             strike(&state.world, state.blueprints.skills(), brawler)
                 .unwrap()
                 .types,
-            DamageTypes::of(&[Blunt])
+            DamageTypes::of(&[BLUNT])
         );
         thing("spear")
             .with(Weapon {
                 min: 1,
                 max: 2,
                 stat: Stat::Strength,
-                types: DamageTypes::of(&[Slashing, Piercing]),
+                types: DamageTypes::of(&[SLASHING, PIERCING]),
             })
             .equipped_on(brawler, 2)
             .make(&mut state);
@@ -1287,7 +1291,7 @@ mod tests {
             strike(&state.world, state.blueprints.skills(), brawler)
                 .unwrap()
                 .types,
-            DamageTypes::of(&[Slashing, Piercing])
+            DamageTypes::of(&[SLASHING, PIERCING])
         );
     }
 
@@ -1298,10 +1302,7 @@ mod tests {
         sure_hits(&mut state, attacker);
         let target = thing("dummy").at(2, 1).health(100).make(&mut state);
         thing("plate")
-            .with(Armor {
-                blunt: 3,
-                ..Armor::default()
-            })
+            .with(Armor::only(BLUNT, 3))
             .attached_to(target)
             .make(&mut state);
         state
@@ -1362,7 +1363,7 @@ mod tests {
         let goblin = thing("goblin").health(1000).at(2, 1).make(&mut state);
         state.world.get::<&mut Health>(player).unwrap().current = 1000;
         for (from, to) in [(goblin, player), (player, goblin)] {
-            for (types, taken) in [(&[DamageType::Fire][..], 15), (&[DamageType::Cold], 10)] {
+            for (types, taken) in [(&[DamageTypeId::FIRE][..], 15), (&[DamageTypeId::COLD], 10)] {
                 let before = health(&state, to);
                 state.run(
                     Damage {
@@ -1387,7 +1388,7 @@ mod tests {
                 min: 1,
                 max: 20,
                 stat: Stat::Strength,
-                types: DamageTypes::single(DamageType::Fire),
+                types: DamageTypes::single(DamageTypeId::FIRE),
             })
             .equipped_on(player, 0)
             .make(&mut state);

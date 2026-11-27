@@ -37,7 +37,7 @@ kind. More kinds, such as elements, come later.
 
 ## Consequences
 
-- New kinds (elements) are a `DamageType` variant and an `Armor` field.
+- New kinds (elements) are an entry in `data/damage.ron` (ADR 0037; first a `DamageType` variant and an `Armor` field).
 - `Armor` and `Weapon` formats changed: `SAVE_VERSION` 8. Leather armor
   resists slashing and blunt by 1 and piercing by 0, so melee numbers with
   the starting gear are unchanged.

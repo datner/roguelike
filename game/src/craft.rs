@@ -11,8 +11,8 @@ use serde::Deserialize;
 
 use crate::blueprint::{BlueprintError, ron_options};
 use crate::entity::{
-    DamageType, Found, Material, Position, Projectile, Quality, Recipes, Salvage, SpawnSeq, Weapon,
-    Yields,
+    DamageTypeId, Found, Material, Position, Projectile, Quality, Recipes, Salvage, SpawnSeq,
+    Weapon, Yields,
 };
 use crate::grammar::Subject;
 use crate::holding;
@@ -43,7 +43,7 @@ pub enum Give {
     /// Added to a weapon's or a missile's damage, both ends.
     Damage(i32),
     /// A kind of damage its blows carry as well.
-    Kind(DamageType),
+    Kind(DamageTypeId),
 }
 
 /// A recipe: what it makes from materials filling its slots.
@@ -534,12 +534,7 @@ fn set_quality(state: &mut GameState, product: Entity, made: Quality) {
         missile.min = (missile.min + shift).clamp(0, missile.max);
     }
     if let Ok(mut armor) = world.get::<&mut crate::entity::Armor>(product) {
-        let armor = &mut *armor;
-        for value in [&mut armor.slashing, &mut armor.blunt, &mut armor.piercing] {
-            if *value > 0 {
-                *value = (*value + shift).max(0);
-            }
-        }
+        armor.shift_physical(shift);
     }
     if let (Some(word), Ok(mut name)) = (word, world.get::<&mut crate::entity::Name>(product)) {
         name.0 = format!("{word} {}", name.0);
@@ -983,7 +978,7 @@ mod tests {
                 note: String::new(),
                 gives: match name {
                     "hard" => vec![Give::Damage(1)],
-                    "cold" => vec![Give::Kind(DamageType::Cold)],
+                    "cold" => vec![Give::Kind(DamageTypeId::COLD)],
                     _ => Vec::new(),
                 },
             })
@@ -1073,7 +1068,7 @@ mod tests {
             (2 + shift, 3 + shift),
             "hard: one more damage"
         );
-        assert!(shiv.types.contains(DamageType::Cold), "a cold edge");
+        assert!(shiv.types.contains(DamageTypeId::COLD), "a cold edge");
         assert!(crate::testkit::last_log(&state).starts_with("You make the "));
     }
 
@@ -1207,7 +1202,7 @@ mod tests {
             !weapon_carried(&state)
                 .unwrap()
                 .types
-                .contains(DamageType::Cold)
+                .contains(DamageTypeId::COLD)
         );
     }
 

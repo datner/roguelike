@@ -212,7 +212,7 @@ pub fn status(state: &GameState, aiming: &Aiming) -> String {
     if let Some(problem) = shot.problem {
         return format!("{problem}  {keys}");
     }
-    let kinds = shot.types.words();
+    let kinds = game::damage_words(state, shot.types);
     let kinds = if kinds.is_empty() {
         kinds
     } else {

@@ -249,6 +249,8 @@ pub struct Blueprints {
     reasons: crate::reason::Reasons,
     /// What an action can be (`data/means.ron`, ADR 0037).
     means: crate::means::MeansTable,
+    /// What damages can be (`data/damage.ron`, ADR 0037).
+    damage_types: crate::damage_type::DamageTypeTable,
 }
 
 #[derive(Debug)]
@@ -331,6 +333,8 @@ pub enum BlueprintError {
     /// A reason listed twice, wordless, or the bracket's own missing.
     BadReasons(String),
     BadMeans(String),
+    /// `data/damage.ron` is malformed.
+    BadDamageType(String),
     /// A material, a yield or a property that doesn't add up.
     BadCraft(String),
     /// A thought missing, astray or reading wrong (`thought::resolve`).
@@ -368,6 +372,7 @@ impl std::fmt::Display for BlueprintError {
             Self::BadLegacy(why) => write!(f, "data/legacy.ron: {why}"),
             Self::BadReasons(why) => write!(f, "data/reasons.ron: {why}"),
             Self::BadMeans(why) => write!(f, "means: {why}"),
+            Self::BadDamageType(why) => write!(f, "damage types: {why}"),
             Self::BadTelling(why) => write!(f, "data/telling: {why}"),
             Self::BadCraft(why) => write!(f, "crafting: {why}"),
             Self::BadThoughts(why) => write!(f, "thoughts: {why}"),
@@ -445,6 +450,13 @@ impl Blueprints {
     /// Loads the game's content from `data`: the skill list in `skills.ron`
     /// and every blueprint in `entities/`.
     pub fn load(data: &Path) -> Result<Self, BlueprintError> {
+        // Content names damage types in components and phases: read under the
+        // table it lists, so an unknown name fails the load.
+        let damage = crate::damage_type::read(data)?;
+        crate::damage_type::scoped(&damage, || Self::load_content(data))?.with_damage_types(damage)
+    }
+
+    fn load_content(data: &Path) -> Result<Self, BlueprintError> {
         let skills = SkillBook::load(&data.join("skills.ron"))?;
         let telling = if data.join("telling").is_dir() {
             crate::telling::Words::load(data)?
@@ -685,6 +697,7 @@ impl Blueprints {
             telling: crate::telling::Words::default(),
             reasons: crate::reason::Reasons::default(),
             means: crate::means::MeansTable::default(),
+            damage_types: crate::damage_type::DamageTypeTable::default(),
         })
     }
 
@@ -875,6 +888,21 @@ impl Blueprints {
 
     pub(crate) fn means(&self) -> &crate::means::MeansTable {
         &self.means
+    }
+
+    /// Takes the damage types content gives (checked by `damage_type::read`),
+    /// and the skills striking with each trains, so no name fails in play.
+    pub fn with_damage_types(
+        mut self,
+        table: crate::damage_type::DamageTypeTable,
+    ) -> Result<Self, BlueprintError> {
+        self.skills.train_by_damage(&table)?;
+        self.damage_types = table;
+        Ok(self)
+    }
+
+    pub fn damage_types(&self) -> &crate::damage_type::DamageTypeTable {
+        &self.damage_types
     }
 
     /// Takes telling's words, checking the traces against the blueprints: a family's file is

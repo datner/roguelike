@@ -731,14 +731,14 @@ pub(crate) mod tests {
 
     #[test]
     fn natives_resist_and_deal_their_element() {
-        use crate::entity::{Armor, DamageType, DamageTypes, Natural};
+        use crate::entity::{Armor, DamageTypeId, DamageTypes, Natural};
         let data = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
         let mut state = crate::state::GameState::new(5, data).unwrap();
         for (native, element) in [
-            ("EmberImp", DamageType::Fire),
-            ("RimeWisp", DamageType::Cold),
-            ("StormHawk", DamageType::Shock),
-            ("BogCrawler", DamageType::Acid),
+            ("EmberImp", DamageTypeId::FIRE),
+            ("RimeWisp", DamageTypeId::COLD),
+            ("StormHawk", DamageTypeId::SHOCK),
+            ("BogCrawler", DamageTypeId::ACID),
         ] {
             let it = state.spawn(crate::spawn::Spawn::blueprint(native)).unwrap();
             assert!(

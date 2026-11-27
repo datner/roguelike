@@ -966,7 +966,7 @@ fn cast(state: &mut GameState, action: &Action, verb: Cast, ready: Ready) {
         strike_caught(state, caught, strike, &footprint.caught, &riders);
     }
     if let Some(strike) = ready.strike
-        && strike.types.contains(crate::entity::DamageType::Fire)
+        && strike.types.contains(crate::entity::DamageTypeId::FIRE)
     {
         burn_grass(state, &footprint.area);
     }
@@ -1504,14 +1504,14 @@ mod tests {
 
     #[test]
     fn an_elemental_spell_is_resisted_by_its_element_alone() {
-        use crate::entity::DamageType;
+        use crate::entity::DamageTypeId;
         let (mut state, spell) = caster();
         let _ = state.world.insert_one(
             spell,
             SpellDamage {
                 min: 3,
                 max: 3,
-                types: DamageTypes::single(DamageType::Fire),
+                types: DamageTypes::single(DamageTypeId::FIRE),
             },
         );
         let plated = thing("goblin")
@@ -1524,13 +1524,9 @@ mod tests {
         assert_eq!(health(&state, plated), 7, "plate does not stop fire");
 
         let _ = state.world.remove_one::<Recharging>(spell);
-        let _ = state.world.insert_one(
-            plated,
-            Armor {
-                fire: 2,
-                ..Armor::default()
-            },
-        );
+        let _ = state
+            .world
+            .insert_one(plated, Armor::only(DamageTypeId::FIRE, 2));
         let aimed = crate::aim::aim(
             &state,
             crate::aim::Shot::Cast(crate::view::ItemRef::of(&state.world, spell).unwrap()),

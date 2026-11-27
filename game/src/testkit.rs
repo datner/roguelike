@@ -10,7 +10,7 @@ use std::ops::ControlFlow;
 use crate::cell::Rgb;
 use crate::combat::CERTAIN;
 use crate::entity::{
-    Ammo, AmmoKind, Appearance, Area, Armor, DamageType, DamageTypes, Energy, Equippable, Found,
+    Ammo, AmmoKind, Appearance, Area, Armor, DamageTypeId, DamageTypes, Energy, Equippable, Found,
     Health, Hits, Hostile, Item, Launcher, Melee, Name, PartKind, Projectile, Quiver, School,
     Shape, SpawnSeq, Speed, Spell, SpellDamage, Stat, Stats, Summoned, Throwable, Weapon,
 };
@@ -72,7 +72,7 @@ impl Spawn {
             min,
             max,
             stat,
-            types: DamageTypes::of(&[DamageType::Slashing]),
+            types: DamageTypes::of(&[DamageTypeId::SLASHING]),
         })
     }
 
@@ -81,7 +81,7 @@ impl Spawn {
         range: i32,
         (min, max): (i32, i32),
         stat: Stat,
-        types: &[DamageType],
+        types: &[DamageTypeId],
     ) -> Self {
         self.with(Throwable {
             range,
@@ -138,7 +138,7 @@ impl Spawn {
         self,
         min: i32,
         max: i32,
-        types: &[DamageType],
+        types: &[DamageTypeId],
         break_bp: u32,
     ) -> Self {
         self.with(Projectile {

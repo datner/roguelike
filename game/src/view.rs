@@ -7,9 +7,9 @@ use crate::blueprint::ResolvedBlueprint;
 use crate::cell::Rgb;
 use crate::combat::{Dice, strike};
 use crate::entity::{
-    Ammo, Appearance, Armor, Body, DamageType, DamageTypes, Equippable, Health, Launcher, Lesson,
-    Light, Name, Note, PartKind, Projectile, Quiver, Scroll, Shape, Skills, SpawnSeq, Speed, Spell,
-    Stats, Style, Throwable, Weapon,
+    Ammo, Appearance, Armor, Body, Equippable, Health, Launcher, Lesson, Light, Name, Note,
+    PartKind, Projectile, Quiver, Scroll, Shape, Skills, SpawnSeq, Speed, Spell, Stats, Style,
+    Throwable, Weapon,
 };
 use crate::equipment::equipped;
 use crate::holding;
@@ -65,12 +65,13 @@ pub struct ItemView {
 fn facts(state: &GameState, item: Entity) -> Vec<String> {
     let world = &state.world;
     let mut facts = Vec::new();
+    let table = state.blueprints.damage_types();
     if let Ok(w) = world.get::<&Weapon>(item) {
-        let (min, max, kinds, stat) = (w.min, w.max, w.types.words(), w.stat.abbr());
+        let (min, max, kinds, stat) = (w.min, w.max, w.types.words(table), w.stat.abbr());
         facts.push(format!("melee {min}-{max} {kinds}, +{stat}"));
     }
     if let Ok(t) = world.get::<&Throwable>(item) {
-        let (min, max, kinds, stat) = (t.min, t.max, t.types.words(), t.stat.abbr());
+        let (min, max, kinds, stat) = (t.min, t.max, t.types.words(table), t.stat.abbr());
         let range = t.range;
         facts.push(format!(
             "thrown {min}-{max} {kinds} up to {range} tiles, +{stat}"
@@ -83,7 +84,7 @@ fn facts(state: &GameState, item: Entity) -> Vec<String> {
         ));
     }
     if let Ok(p) = world.get::<&Projectile>(item) {
-        let (min, max, kinds) = (p.min, p.max, p.types.words());
+        let (min, max, kinds) = (p.min, p.max, p.types.words(table));
         let breaks = p.break_bp / 100;
         facts.push(format!("hits for {min}-{max} {kinds}, {breaks}% to break"));
     }
@@ -91,11 +92,12 @@ fn facts(state: &GameState, item: Entity) -> Vec<String> {
         facts.push(format!("holds {} arrows", q.capacity));
     }
     if let Ok(armor) = world.get::<&Armor>(item) {
-        let values: Vec<String> = DamageType::ALL
-            .iter()
-            .filter_map(|&kind| {
+        let values: Vec<String> = table
+            .ids()
+            .filter_map(|kind| {
                 let value = armor.of(kind);
-                (value != 0).then(|| format!("{} {value}", kind.noun()))
+                (value != 0).then_some(())?;
+                Some(format!("{} {value}", table.noun(kind)?))
             })
             .collect();
         if !values.is_empty() {
@@ -217,10 +219,14 @@ pub struct CharacterSheet {
     pub stats: Option<Stats>,
     /// Resistance per kind of damage: the player's own plus everything equipped.
     pub armor: Armor,
+    /// Its armor as the sheet marks it: each damage type with an abbreviation
+    /// in file order (the physical three first), its mark and what it resists.
+    pub armor_marks: Vec<(String, i32)>,
     /// Melee damage before armor, stat bonus included; `None` if unable.
     pub damage: Option<(i32, i32)>,
     /// The kinds of that damage.
-    pub damage_types: DamageTypes,
+    /// The kinds its blow carries, as they read ("slashing+piercing").
+    pub damage_types: String,
     /// What melee hits are made with, if not bare-handed.
     pub wielding: Option<String>,
     pub speed: u32,
@@ -291,6 +297,11 @@ pub fn hit_chance(state: &GameState, at: (i32, i32)) -> Option<HitChance> {
 }
 
 /// How many enemies stand beside the player beyond the first, each making
+/// `types` as they read: "slashing+piercing"; empty for none.
+pub fn damage_words(state: &GameState, types: crate::entity::DamageTypes) -> String {
+    types.words(state.blueprints.damage_types())
+}
+
 /// the player easier to hit (`combat::outnumbered`).
 pub fn outnumbered(state: &GameState) -> u32 {
     crate::combat::outnumbered(state, state.player)
@@ -312,8 +323,17 @@ pub fn character_sheet(state: &GameState) -> CharacterSheet {
         mana_regen_ticks: spell::pool(world, player).map(|(_, rates)| rates.regen_ticks),
         stats: world.get::<&Stats>(player).ok().map(|stats| *stats),
         armor,
+        armor_marks: {
+            let table = state.blueprints.damage_types();
+            table
+                .ids()
+                .filter_map(|kind| Some((table.abbr(kind)?.to_string(), armor.of(kind))))
+                .collect()
+        },
         damage: strike.map(Dice::range),
-        damage_types: strike.map_or_else(DamageTypes::default, |strike| strike.types),
+        damage_types: strike.map_or_else(String::new, |strike| {
+            strike.types.words(state.blueprints.damage_types())
+        }),
         wielding: strike
             .and_then(|strike| strike.weapon)
             .and_then(|weapon| world.get::<&Name>(weapon).ok().map(|name| name.0.clone())),

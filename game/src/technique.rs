@@ -1508,7 +1508,7 @@ fn shown(state: &GameState, steps: &[(u32, Entity)]) -> Entity {
 mod tests {
     use super::*;
     use crate::damage::Damage;
-    use crate::entity::{DamageType, DamageTypes, Health, Learner, Stat, Weapon};
+    use crate::entity::{DamageTypeId, DamageTypes, Health, Learner, Stat, Weapon};
     use crate::input::{Dir, PlayerAction};
     use crate::state::tests::bare_state;
     use crate::testkit::{last_log, see_everything, sure_hits, thing};
@@ -1538,13 +1538,13 @@ mod tests {
     fn lunger() -> (GameState, Entity) {
         let mut state = bare_state();
         see_everything(&mut state);
-        wield(&mut state, &[DamageType::Piercing]);
+        wield(&mut state, &[DamageTypeId::PIERCING]);
         let needs = vec![Need::Wielding(vec![pierce(&state)])];
         let technique = learn(&mut state, lunge(0, needs), Blow::default());
         (state, technique)
     }
 
-    fn wield(state: &mut GameState, kinds: &[DamageType]) -> Entity {
+    fn wield(state: &mut GameState, kinds: &[DamageTypeId]) -> Entity {
         let player = state.player;
         thing("blade")
             .item()
@@ -2055,7 +2055,7 @@ mod tests {
     fn a_lunge_with_a_slashing_blade_is_refused() {
         let mut state = bare_state();
         see_everything(&mut state);
-        wield(&mut state, &[DamageType::Slashing]);
+        wield(&mut state, &[DamageTypeId::SLASHING]);
         let needs = vec![Need::Wielding(vec![pierce(&state)])];
         let technique = learn(&mut state, lunge(0, needs), Blow::default());
         goblin(&mut state, (3, 1));
@@ -2066,7 +2066,7 @@ mod tests {
     fn a_skill_need_asks_for_its_level() {
         let mut state = bare_state();
         see_everything(&mut state);
-        wield(&mut state, &[DamageType::Piercing]);
+        wield(&mut state, &[DamageTypeId::PIERCING]);
         let dagger = state.blueprints.skills().id("Dagger").unwrap();
         let technique = learn(
             &mut state,
@@ -2115,7 +2115,7 @@ mod tests {
         let mut state = bare_state();
         see_everything(&mut state);
         let player = state.player;
-        wield(&mut state, &[DamageType::Piercing]);
+        wield(&mut state, &[DamageTypeId::PIERCING]);
         let technique = learn(&mut state, lunge(3, Vec::new()), Blow::default());
         goblin(&mut state, (3, 1));
         refused(
@@ -2229,7 +2229,7 @@ mod tests {
         see_everything(&mut state);
         let player = state.player;
         sure_hits(&mut state, player);
-        wield(&mut state, &[DamageType::Slashing]);
+        wield(&mut state, &[DamageTypeId::SLASHING]);
         let technique = thing("cleave")
             .with(Technique {
                 ..lunge(0, Vec::new())
@@ -2306,7 +2306,7 @@ mod tests {
         see_everything(&mut state);
         let player = state.player;
         sure_hits(&mut state, player);
-        wield(&mut state, &[DamageType::Piercing]);
+        wield(&mut state, &[DamageTypeId::PIERCING]);
         let technique = thing("shove")
             .with(Technique {
                 reach: 1,
@@ -2598,7 +2598,7 @@ mod tests {
         see_everything(&mut state);
         let player = state.player;
         sure_hits(&mut state, player);
-        wield(&mut state, &[DamageType::Piercing]);
+        wield(&mut state, &[DamageTypeId::PIERCING]);
         let steps = steps_for(&mut state, player);
         (state, steps)
     }
@@ -2784,7 +2784,7 @@ mod tests {
                 min: 2,
                 max: 2,
                 stat: Stat::Agility,
-                types: DamageTypes::of(&[DamageType::Piercing]),
+                types: DamageTypes::of(&[DamageTypeId::PIERCING]),
             })
             .equipped_on(fighter, 2)
             .make(state);

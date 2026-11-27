@@ -382,7 +382,7 @@ fn noun(state: &GameState, entity: Entity) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::entity::{AmmoKind, DamageType, Stat};
+    use crate::entity::{AmmoKind, DamageTypeId, Stat};
     use crate::state::tests::bare_state;
     use crate::testkit::{see_everything, thing};
 
@@ -392,7 +392,7 @@ mod tests {
                 6,
                 (1, 2),
                 Stat::Agility,
-                &[DamageType::Slashing, DamageType::Piercing],
+                &[DamageTypeId::SLASHING, DamageTypeId::PIERCING],
             )
             .item()
             .carried_by(state.player)
@@ -423,10 +423,7 @@ mod tests {
         let shot = knife(&mut state);
         let target = goblin(&mut state, 4, 1);
         thing("mail")
-            .with(crate::entity::Armor {
-                slashing: 1,
-                ..Default::default()
-            })
+            .with(crate::entity::Armor::only(DamageTypeId::SLASHING, 1))
             .attached_to(target)
             .make(&mut state);
         see_everything(&mut state);
@@ -472,7 +469,7 @@ mod tests {
         thing("arrow")
             .item()
             .ammo(AmmoKind::Arrow)
-            .projectile(2, 2, &[DamageType::Piercing], 0)
+            .projectile(2, 2, &[DamageTypeId::PIERCING], 0)
     }
 
     #[test]

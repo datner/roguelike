@@ -779,7 +779,7 @@ mod tests {
         let arrow = thing("arrow")
             .item()
             .ammo(crate::entity::AmmoKind::Arrow)
-            .projectile(2, 2, &[crate::entity::DamageType::Piercing], 0)
+            .projectile(2, 2, &[crate::entity::DamageTypeId::PIERCING], 0)
             .make(&mut state);
         crate::holding::stow(&mut state.world, bow, arrow);
         let before = state.world.get::<&Health>(archer).unwrap().current;

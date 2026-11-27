@@ -3,7 +3,7 @@ permalink: roguelike/plans/modular-resolution
 title: modular-resolution
 type: note
 status: open
-open_slices: 3
+open_slices: 2
 ---
 
 # Plan: modular resolution — every action bracketed by Attempt, Do, Done
@@ -415,7 +415,9 @@ Done when: all of these hold.
 - `scripts/check.sh --changed` is green;
 - the slice is marked done and committed.
 
-### 10. Damage types as data — open (development)
+### 10. Damage types as data — done (development)
+
+As built: `game/src/damage_type.rs` (`DamageTypeTable`, `DamageTypeId`, `DamageTypes` a `u16` set, `Armor` an array of 16; the seven of today must be the first seven, as the means file's three, so code names `BLUNT`/`FIRE`; `data/damage.ron` has `name`, `noun`, `abbr`, `trains`; with no file the seven stand in, so `fixtures/data` needed no file and `scripts/fixtures.sh` was not run). The plain components (`Weapon`, `Armor`, `Natural`, `Projectile`…) keep their types and still serialize as plain serde, in the same RON as before (`types: [Slashing]`, `Armor(slashing: 1)`): ids find their names through a thread-local table set by `damage_type::scoped` (`Blueprints::load`, `save::to_ron`/`from_ron`), not through six new `resolved` components. `SAVE_VERSION` 87. `skill::Core` lost `pierce`/`slash`/`blunt`: `SkillBook::of_damage` reads each type's `trains`. `PhaseView.leans`, `CharacterSheet.damage_types` and the new `armor_marks` carry words, not ids (`front` drew them from `DamageType`). The `HurtBy`/`DamageCause` variants were left as slice 9 had them.
 
 - Replace `DamageType` with `DamageTypeId` from `data/damage.ron`, the seven of today. Armor
   resists by id; saves keep names; bump `SAVE_VERSION`; run `scripts/fixtures.sh`.

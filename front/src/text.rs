@@ -63,10 +63,10 @@ pub fn phase(phase: &PhaseView) -> Row {
 /// the rules it bends and its opposite. The stillness has none.
 pub fn phase_details(phase: &PhaseView) -> Vec<String> {
     let mut lines = Vec::new();
-    if let Some((element, lean)) = phase.leans {
+    if let Some((element, lean)) = &phase.leans {
         lines.push(format!(
             "{} hits {lean}% harder, for everyone",
-            capitalize(element.noun())
+            capitalize(element)
         ));
     }
     lines.extend(phase.rules.iter().map(|&rule| match rule {
@@ -384,20 +384,19 @@ pub fn character(state: &GameState) -> Vec<Row> {
     let damage = sheet
         .damage
         .map_or_else(|| "-".to_string(), |(min, max)| format!("{min}-{max}"));
-    let kinds = sheet.damage_types.words();
-    let armor = sheet.armor;
-    rows.push(vec![
-        quiet("Armor "),
-        plain(format!(
-            "S{} B{} P{}",
-            armor.slashing, armor.blunt, armor.piercing
-        )),
-    ]);
-    if (armor.fire, armor.cold, armor.shock) != (0, 0, 0) {
-        rows.push(vec![
-            quiet("Resist "),
-            plain(format!("F{} C{} E{}", armor.fire, armor.cold, armor.shock)),
-        ]);
+    let kinds = sheet.damage_types.clone();
+    let marks = |kinds: &[(String, i32)]| {
+        kinds
+            .iter()
+            .map(|(mark, value)| format!("{mark}{value}"))
+            .collect::<Vec<_>>()
+            .join(" ")
+    };
+    // The physical three, then the elements: shown only if one is resisted.
+    let (physical, elements) = sheet.armor_marks.split_at(sheet.armor_marks.len().min(3));
+    rows.push(vec![quiet("Armor "), plain(marks(physical))]);
+    if elements.iter().any(|&(_, value)| value != 0) {
+        rows.push(vec![quiet("Resist "), plain(marks(elements))]);
     }
     rows.push(vec![quiet("Dmg "), plain(format!("{damage} {kinds}"))]);
     let wielding = sheet.wielding.unwrap_or_else(|| "bare hands".to_string());

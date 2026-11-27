@@ -44,7 +44,7 @@ use crate::technique::{Missing, Names, TechniqueDef};
 use crate::time::{Tick, Timer, Timers};
 
 /// Bumped on any change to the format. Older saves are refused, not migrated.
-pub const SAVE_VERSION: u32 = 86;
+pub const SAVE_VERSION: u32 = 87;
 
 #[derive(Debug)]
 pub enum SaveError {
@@ -313,6 +313,11 @@ enum CustomSaved {
 /// Serializes `state`. Only valid between player turns, with the command
 /// queue empty.
 pub fn to_ron(state: &GameState) -> Result<String, SaveError> {
+    // Damage types are saved by name, under the table the game was played with.
+    crate::damage_type::scoped(state.blueprints.damage_types(), || write(state))
+}
+
+fn write(state: &GameState) -> Result<String, SaveError> {
     if !state.commands.is_empty() || !state.set_off.is_empty() {
         return Err(SaveError::CommandsPending(
             state.commands.len() + state.set_off.len(),
@@ -396,6 +401,11 @@ pub fn version(text: &str) -> Option<u32> {
 /// Rebuilds a `GameState` from `to_ron` output, resolving blueprint names
 /// against `blueprints`. The visible set is recomputed, not loaded.
 pub fn from_ron(text: &str, blueprints: Blueprints) -> Result<GameState, LoadError> {
+    let table = blueprints.damage_types().clone();
+    crate::damage_type::scoped(&table, || read(text, blueprints))
+}
+
+fn read(text: &str, blueprints: Blueprints) -> Result<GameState, LoadError> {
     let header: Header = ron::from_str(text).map_err(LoadError::Parse)?;
     if header.version != SAVE_VERSION {
         return Err(LoadError::Version {
@@ -827,7 +837,7 @@ mod tests {
 
     use super::*;
     use crate::command::{Attack, Command};
-    use crate::entity::{DamageType, Stat};
+    use crate::entity::{DamageTypeId, Stat};
     use crate::input::{Dir, PlayerAction};
     use crate::map::Tile;
     use crate::spawn::Spawn;
@@ -1022,7 +1032,7 @@ mod tests {
             thing("arrow").item().ammo(AmmoKind::Arrow).projectile(
                 1,
                 3,
-                &[DamageType::Piercing],
+                &[DamageTypeId::PIERCING],
                 2500,
             )
         };
@@ -1353,7 +1363,7 @@ mod tests {
                 6,
                 (1, 2),
                 Stat::Agility,
-                &[DamageType::Slashing, DamageType::Piercing],
+                &[DamageTypeId::SLASHING, DamageTypeId::PIERCING],
             )
             .carried_by(state.player)
             .make(&mut state);

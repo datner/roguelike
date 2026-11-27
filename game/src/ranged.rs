@@ -641,7 +641,7 @@ mod tests {
     use crate::cell::Rgb;
     use crate::combat;
     use crate::command::{Move, Wait};
-    use crate::entity::{AmmoKind, Armor, DamageType, OnHit, OnHitEntry, Stat};
+    use crate::entity::{AmmoKind, Armor, DamageTypeId, OnHit, OnHitEntry, Stat};
     use crate::fx::take_fx;
     use crate::input::PlayerAction;
     use crate::state::tests::bare_state;
@@ -710,7 +710,7 @@ mod tests {
         assert_eq!((flight.landing, flight.hit), ((4, 1), None));
     }
 
-    const CUTS_AND_PIERCES: [DamageType; 2] = [DamageType::Slashing, DamageType::Piercing];
+    const CUTS_AND_PIERCES: [DamageTypeId; 2] = [DamageTypeId::SLASHING, DamageTypeId::PIERCING];
 
     /// A knife in the player's pack that always rolls 3.
     fn knife(state: &mut GameState) -> Entity {
@@ -876,12 +876,10 @@ mod tests {
             let knife = knife(&mut state);
             let goblin = goblin(&mut state, 4);
             thing("mail")
-                .with(Armor {
-                    slashing,
-                    piercing,
-                    blunt: 0,
-                    ..Armor::default()
-                })
+                .with(
+                    Armor::only(DamageTypeId::SLASHING, slashing)
+                        .with(DamageTypeId::PIERCING, piercing),
+                )
                 .attached_to(goblin)
                 .make(&mut state);
             throw_at(&mut state, knife, (4, 1));
@@ -975,7 +973,7 @@ mod tests {
         thing("arrow").item().ammo(AmmoKind::Arrow).projectile(
             damage,
             damage,
-            &[DamageType::Piercing],
+            &[DamageTypeId::PIERCING],
             break_bp,
         )
     }
@@ -1101,10 +1099,7 @@ mod tests {
         stocked_quiver(&mut state, 1);
         let target = goblin(&mut state, 4);
         thing("plate")
-            .with(Armor {
-                piercing: 1,
-                ..Armor::default()
-            })
+            .with(Armor::only(DamageTypeId::PIERCING, 1))
             .attached_to(target)
             .make(&mut state);
         fire_at(&mut state, (4, 1));
@@ -1309,7 +1304,7 @@ mod odds_tests {
                     6,
                     (2, 2),
                     Stat::Agility,
-                    &[crate::entity::DamageType::Piercing],
+                    &[crate::entity::DamageTypeId::PIERCING],
                 )
                 .carried_by(player)
                 .make(state);

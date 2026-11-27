@@ -1364,7 +1364,7 @@ pub(crate) fn despawn_with_holdings(state: &mut GameState, entity: Entity) {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use crate::entity::{DamageType, Melee};
+    use crate::entity::{DamageTypeId, Melee};
     use crate::fx::Fx;
     use crate::spawn::Spawn;
     use crate::state::tests::bare_state;
@@ -1379,7 +1379,7 @@ pub(crate) mod tests {
     /// A melee hit from nobody, for tests about armor.
     pub(crate) const BLOW: DamageCause = DamageCause::Melee {
         attacker: Entity::DANGLING,
-        types: DamageTypes::single(DamageType::Blunt),
+        types: DamageTypes::single(DamageTypeId::BLUNT),
         graze: false,
         opened: false,
     };

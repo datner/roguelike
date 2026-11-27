@@ -973,7 +973,7 @@ pub(crate) mod tests {
                                 max: 2,
                                 stat: crate::entity::Stat::Agility,
                                 types: crate::entity::DamageTypes::single(
-                                    crate::entity::DamageType::Slashing,
+                                    crate::entity::DamageTypeId::SLASHING,
                                 ),
                             }),
                         ],

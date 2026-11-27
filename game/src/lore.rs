@@ -6,8 +6,8 @@
 use hecs::Entity;
 
 use crate::entity::{
-    Attuned, DamageType, DamageTypes, Dead, Health, Item, Learner, Name, Note, Position, Sighted,
-    Spell, SpellDamage,
+    Attuned, DamageTypes, Dead, Health, Item, Learner, Name, Note, Position, Sighted, Spell,
+    SpellDamage,
 };
 use crate::grammar::Subject;
 use crate::skill;
@@ -155,11 +155,13 @@ pub fn inspect(state: &GameState, at: (i32, i32)) -> Option<Inspection> {
         }
         if creature != state.player && level >= ARMOR_FROM {
             let armor = total_armor(world, creature);
-            let kinds: Vec<String> = DamageType::ALL
-                .iter()
-                .filter_map(|&kind| {
+            let table = state.blueprints.damage_types();
+            let kinds: Vec<String> = table
+                .ids()
+                .filter_map(|kind| {
                     let value = armor.against(DamageTypes::single(kind));
-                    (value != 0).then(|| format!("{} {value}", kind.noun()))
+                    (value != 0).then_some(())?;
+                    Some(format!("{} {value}", table.noun(kind)?))
                 })
                 .collect();
             lines.push(if kinds.is_empty() {
@@ -329,10 +331,7 @@ mod tests {
         let mut state = bare_state();
         let goblin = thing("goblin").health(8).at(3, 1).make(&mut state);
         thing("mail")
-            .with(Armor {
-                slashing: 2,
-                ..Armor::default()
-            })
+            .with(Armor::only(crate::entity::DamageTypeId::SLASHING, 2))
             .equipped_on(goblin, 0)
             .make(&mut state);
         see_everything(&mut state);

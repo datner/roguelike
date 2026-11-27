@@ -78,7 +78,8 @@ pub fn place_view(state: &GameState) -> PlaceView {
                 phase: phase_name(phase),
                 leans: crate::phase::current(state)
                     .and_then(|phase| phase.element)
-                    .map(|element| element.noun().to_string()),
+                    .and_then(|element| state.blueprints.damage_types().noun(element))
+                    .map(str::to_string),
             }
         }
     }

@@ -212,7 +212,7 @@ pub(crate) fn return_nocked(world: &mut World, actor: Entity, launcher: Entity) 
 mod tests {
     use super::*;
     use crate::command::Command;
-    use crate::entity::{DamageType, Stat};
+    use crate::entity::{DamageTypeId, Stat};
     use crate::spawn::Spawn;
     use crate::state::tests::bare_state;
     use crate::testkit::{last_log, thing};
@@ -237,7 +237,7 @@ mod tests {
         thing("arrow")
             .item()
             .ammo(AmmoKind::Arrow)
-            .projectile(1, 1, &[DamageType::Piercing], 0)
+            .projectile(1, 1, &[DamageTypeId::PIERCING], 0)
     }
 
     #[test]
