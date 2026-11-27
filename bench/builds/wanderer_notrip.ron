@@ -1,0 +1,8 @@
+// The new wanderer who never trips: the twin that measures what the trip is worth.
+(
+    name: "wanderer (never trips)",
+    note: "the new wanderer without the trip: the twin of the wanderer",
+    extends: "wanderer",
+    origin: "Wanderer",
+    policy: [Draw(far: 4), Fire, Bump],
+)

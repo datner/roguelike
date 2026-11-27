@@ -1,0 +1,8 @@
+// The new duelist who never trips: the twin that measures what the trip is worth.
+(
+    name: "duelist (never trips)",
+    note: "the new duelist without the trip: the twin of the duelist",
+    extends: "duelist",
+    origin: "Duelist",
+    policy: [Bump],
+)

@@ -2,8 +2,8 @@
 permalink: roguelike/plans/openings
 title: openings
 type: note
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 
 # Plan: openings — an opening is seen when it is made and pays the next attack
@@ -188,7 +188,7 @@ committed.
 Done when: `scripts/shots.sh --check` passes with the new strip, `scripts/check.sh --changed` is green,
 the slice is marked done and committed.
 
-### 6. The bench and the docs — open (development)
+### 6. The bench and the docs — done (development)
 
 - Add a never-trip twin of each origin's build in `bench/builds/` (the same policy without
   `Perform("Trip")`), and give the hedge mage's policy `Cast("ArcaneLance")` where its spells sit.

@@ -1,0 +1,8 @@
+// The new hedge mage who never casts the arcane lance, its opening maker: the twin that measures what an opening is worth.
+(
+    name: "hedge mage (never lances)",
+    note: "the new hedge mage without the arcane lance: the twin of the hedge mage",
+    extends: "hedge mage",
+    origin: "HedgeMage",
+    policy: [Cast("Firebolt"), Cast("MagicMissile"), Bump],
+)

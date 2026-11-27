@@ -138,8 +138,15 @@ overpowering an encounter is a choice of its own, paid in HP.
   opening (a shove, a trip, a blocked blow, an ambush, a foe stepping onto rubble); others spend
   one (the heavy techniques hit far harder into it). A style is a way of making and spending
   openings. **Now:** off balance is made by a trip, a headbutt, a lunge at Fencing 5, waking by harm, a blow turned aside (its striker), a step onto rubble, a shove into a wall, a closed door or a creature, and opening a door onto an awake enemy beside it that you had not seen (caught in the doorway: it cuts both ways, and a dozer does not count). Lunge, Vertical slash, Heavy swing and a
-  bump with a knife spend it for +100%; no origin's build starts with one, so the origins' lines
-  make openings (a trip) more than they spend them.
+  bump with a knife spend it for +100%. Every attack into an opening (a bump, a shot, a spell) is
+  sure and pays at least +25% (the larger of its own spend and the opening's bonus); the action
+  ends the opening at the hit, a wind-up counts as open and is not spent, and an opening is short
+  (200 ticks). The trip deals no damage and only makes an opening; making an opening (a trip, a
+  headbutt, a shove, an aimed shot, the arcane lance) staggers a wind-up and leaves it open, while
+  plain damage no longer does. The arcane lance leaves what it hits off balance. It is seen when
+  made: a light shake, streaks at the map's edges, and a `!` over the creature. The bench's twins
+  that never trip match or beat always-trip builds against dolls, so the trip is not the drift; it pays when
+  needed (a brute's wind-up broken), not in damage per turn.
 - **The bump is a choice.** What a plain attack does depends on the weapon and where you stand: a
   spear strikes two tiles deep, an axe everyone adjacent, a rapier lunges across a gap, a mace
   knocks back. **Now:** the rapier strikes through, the sabre in an arc, the bows knock back one

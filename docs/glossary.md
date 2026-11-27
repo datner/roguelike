@@ -51,7 +51,8 @@ you which meaning keeps the bare word.
 - **frontier** — known open ground next to ground never seen, where auto-explore goes next (`explore.rs`). A **sliver** is a frontier cluster whose visit would show almost nothing (value under `SLIVER`); once the stairs are known, the first auto-explore pass on a floor leaves them, and exploring again searches them.
 - **spell** — a castable effect with a payload and a shape (`Spell`).
 - **weapon shape** — what a bump with a weapon does beyond one blow: through, arc or back (`Strikes`, docs/plans/turn-feel.md). Say: "shape" alone is a spell's or technique's area.
-- **opening** — a creature that is off balance (`OffBalance`, "reeling" on screen). An action **makes** one or **spends** one (`Spends`): a spent opening is over.
+- **opening** — a creature that is off balance (`OffBalance`, "off balance" in the look, a `!` over it) or winding up. An action **makes** one or **spends** one: an attack into an opening is sure and pays the larger of its `Spends` and `OffBalance.bonus_pct`, and the action ends the opening at the hit (a wind-up is open but is not spent). Openings never stack; making one again renews it.
+- **stagger** — a wind-up broken by an opening made on it (a trip, a headbutt, a shove, a shot, the arcane lance); the broken creature is left open. Plain damage does not stagger.
 - **quarry** — where a creature last perceived an enemy, which it hunts when it sees none (`Quarry`).
 - **flee** — a broken creature's remembered run (`Fleeing`, the `hostiles` plan): it begins when health falls below its morale and ends in calm, a last stand or a rally, never re-decided from what it sees each turn. A **fleer** is a creature fleeing. Say: a skirmisher keeping range is "backing off", not fleeing.
 - **last stand** — a cornered fleer turning to fight, with the `LastStand` effect ("desperate" in the odds).
