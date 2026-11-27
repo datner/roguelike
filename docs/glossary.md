@@ -36,7 +36,9 @@ you which meaning keeps the bare word.
 - **blueprint** — a RON description of a kind of thing, resolved from its parents (`Blueprint`, ADR 0004). Not: prefab. (`archetype` is hecs storage.)
 - **part** — a reusable property a blueprint names, stored as an ECS component (the `add-part` skill). Say: "body part" in full for `BodyPart`.
 - **command** — a requested state change, queued and applied in order (`Command`, ADR 0002). Say: "action" is the player's input (`PlayerAction`) and the bench's `Act`.
-- **event** — a fact fired at an entity after something happened, for its parts to handle (ADR 0010).
+- **event** — a fact fired at an entity after something happened, for its parts to handle (ADR 0010). A **question** is fired on a cloned RNG and its pushed commands are thrown away (`AttackOdds`, previews); a **notification** is fired for real, with `dispatch` or `set_off` (`docs/events.md`).
+- **use** — one actor's doing and all it causes: actor, delivery, skills, styles followed, weapon, cause (`Use`, `UseId`, ADR 0037; ADR 0036's "action id"). A **reaction** is a use set off by another (a riposte). Not: action (the player's input).
+- **delivery** — how a strike reaches its target: melee, missile or spell (`Delivery`); the part of resolving that differs between them. A **stage** is one fixed step of `resolve::strike`, each with its event (ADR 0037).
 - **tick** — the unit of game time (`time::Tick`); `GameState.now` is the current one. A **turn** is one creature acting.
 - **rng stream** — one seeded random sequence per subsystem (`Rngs`, ADR 0005). Say: "effects stream" in full for `Fx`; bare "stream" is neither.
 - **odds** — a hit's chance with its named reasons (`aim::Chances`). "chance" is fine for the number alone.

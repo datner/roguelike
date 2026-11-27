@@ -602,6 +602,42 @@ mod tests {
         assert!(health(&state) < before, "the riposte landed");
     }
 
+    /// Known bug (docs/modularity.md): a perfect dodge of a shot sets off
+    /// `PerfectDodge` like a melee one, and nothing checks reach, so the
+    /// riposte strikes an archer across the room. Ignored until the
+    /// modular-resolution plan scopes reactions by their use.
+    #[test]
+    #[ignore = "bug: a riposte answers a shot at range (plans/modular-resolution)"]
+    fn a_riposte_never_strikes_beyond_reach() {
+        let (mut state, _) = discovered();
+        take_up(&mut state, "fencing");
+        let player = state.player;
+        let fencing = state.blueprints.skills().id("Fencing").unwrap();
+        state
+            .world
+            .get::<&mut Skills>(player)
+            .unwrap()
+            .set(fencing, skill::xp_for(5));
+        let archer = thing("archer")
+            .health(1000)
+            .melee(1, 1)
+            .hostile()
+            .at(8, 1)
+            .make(&mut state);
+        let health = |state: &GameState| state.world.get::<&Health>(archer).unwrap().current;
+        let before = health(&state);
+        let _ = crate::command::set_off(
+            &mut state,
+            player,
+            PerfectDodge {
+                attacker: archer,
+                defender: player,
+            },
+        );
+        crate::command::apply_commands(&mut state);
+        assert_eq!(health(&state), before, "struck from seven tiles away");
+    }
+
     #[test]
     fn a_riposte_resolves_after_the_action_that_set_it_off() {
         let (mut state, goblin) = discovered();
