@@ -166,7 +166,7 @@ fn log_quivered(state: &mut GameState, actor: Entity, arrow: Entity) {
 /// takes, arrows lying on or next to its tile go back in its quiver while
 /// there is room, at no cost. Oldest arrows first, so it is deterministic.
 pub(crate) fn gather(state: &mut GameState, actor: Entity) {
-    if !crate::style::principle(&state.world, actor, Does::Gather) {
+    if !crate::style::has_principle(&state.world, actor, Does::Gather) {
         return;
     }
     let Some(at) = crate::ranged::position(state, actor) else {

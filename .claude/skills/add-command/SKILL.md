@@ -13,6 +13,7 @@ Every state change goes through `game::Command` and `apply_commands` (ADR 0002).
    - `NAME`, `actor`, `on` (what it acts on), `participants` (whose death interrupts it);
    - `how` (means, reach, skills, weapon or `via`), `cost` (a constant from `cost.rs`; `None` for a consequence);
    - `Ask`, what parts may rewrite (`()` if nothing), with `ask` its value before any part, and `settle` for the verb's own rules after them;
+   - `unreachable`, if its reach can fall short (a contact `Strike` beyond its weapon): the verb's own refusal, a reason from `data/reasons.ron`, read from the world with no draw (`Strike` is the example);
    - `act`, the Do.
 
    Done when `Command` has a variant `Name(Name, Option<ActionId>)` that `apply_commands` sends to `bracket`, `Command::caused_by` fills its cause, `participants` delegates to the verb, and `From<Name> for Command` builds a root one.
@@ -22,7 +23,7 @@ Every state change goes through `game::Command` and `apply_commands` (ADR 0002).
    - Failure: log a player-facing message and return.
    - A step a part might want to hook is its own verb, pushed by this Do (`state.commands.push_back(Command::Next(.., Some(action.id)))`), never a hook.
    - Return the verb's `Result`.
-3. **Parts** answer the verb's `Attempt<V>` (refuse with `ev.refuse(reason)`, a name from `data/reasons.ron`; rewrite `ev.ask`) or its `Done<V>` (push a consequence with `ctx.out.push`, a reaction with `ctx.out.react`). Register them with the side they hear (`Side::Actor`, `On` or `Both`).
+3. **Parts** answer the verb's `Attempt<V>` (refuse with `ev.refuse(reason)`, a name from `data/reasons.ron`; rewrite `ev.ask`) or its `Done<V>` (push a consequence with `ctx.out.push`, a reaction with `ctx.out.react`; a reaction that is a bracketed verb is built with `Action::of` first when the part must ask whether it follows a style, as the riposte does). Register them with the side they hear (`Side::Actor`, `On` or `Both`).
 4. **Checks shared with previews.** A preview is `action::preview(state, verb)`, the Attempt alone, so the preview and the Do get one answer. If the player's input can be refused before it costs time, say so in `reject_input`, from the same function the Attempt uses. Done when no refusal message is written in two places.
 5. **Player input (only if the player triggers it).** Add a `PlayerAction` variant in `game/src/input.rs` (items cross the seam as `ItemRef`) and translate it to the command in `time::take_turn`, resolving each `ItemRef` against the list the player may use. The key and any chooser/aim UI is the `add-ui` skill.
 6. **Re-export** from `game/src/lib.rs` what `front` and `gui` need.

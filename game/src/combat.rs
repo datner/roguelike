@@ -7,7 +7,7 @@ use hecs::{Entity, World};
 use rand::RngExt;
 use rand_pcg::Pcg64;
 
-use crate::action::{Asked, Attempt, Done, Exit};
+use crate::action::{Asked, Attempt, Done, Exit, Reach};
 use crate::command::DamageCause;
 use crate::damage::Damage;
 use crate::effect::BASIS_POINTS;
@@ -401,7 +401,22 @@ pub(crate) fn odds_explained(
     attacker: Entity,
     defender: Entity,
 ) -> (Odds, Vec<Reason>) {
-    let strike = Strike::of(attacker, defender, *dice);
+    odds_explained_by(state, dice, attacker, defender, Reach::Contact)
+}
+
+/// `odds_explained` for a blow that finds its target by `reach`: a shot's
+/// preview is `Flight`, so the contact rule never refuses it.
+pub(crate) fn odds_explained_by(
+    state: &GameState,
+    dice: &Dice,
+    attacker: Entity,
+    defender: Entity,
+    reach: Reach,
+) -> (Odds, Vec<Reason>) {
+    let strike = Strike {
+        reach,
+        ..Strike::of(attacker, defender, *dice)
+    };
     let asked = crate::action::preview(state, strike);
     let reasons = reasons(state, &strike, &asked);
     (asked.ask, reasons)
@@ -946,7 +961,7 @@ mod tests {
     }
 
     fn armored_dummy(state: &mut GameState, av: i32) -> (Entity, Entity) {
-        let dummy = thing("dummy").at(5, 5).health(10).make(state);
+        let dummy = thing("dummy").at(2, 1).health(10).make(state);
         let armor = thing("plate").armor(av).attached_to(dummy).make(state);
         (dummy, armor)
     }
@@ -1104,6 +1119,11 @@ mod tests {
     fn what_a_blow_did_is_an_effect_where_the_player_sees() {
         let mut state = bare_state();
         let (dummy, _) = armored_dummy(&mut state, 2);
+        // Out of reach, near enough to see: the blows here are announced, not struck.
+        state
+            .world
+            .insert_one(dummy, crate::entity::Position { x: 5, y: 5 })
+            .unwrap();
         state.visible.set(5, 5, true);
         state.run(
             Damage {
@@ -1155,7 +1175,7 @@ mod tests {
     /// Health lost by a 10 HP dummy wearing `pieces` when hit for 5.
     fn lost_to(pieces: &[Armor], types: &[DamageType]) -> i32 {
         let mut state = bare_state();
-        let dummy = thing("dummy").at(5, 5).health(10).make(&mut state);
+        let dummy = thing("dummy").at(2, 1).health(10).make(&mut state);
         for &piece in pieces {
             thing("piece")
                 .with(piece)
@@ -1266,7 +1286,7 @@ mod tests {
         let mut state = bare_state();
         let attacker = fighter(&mut state, 16, 16);
         sure_hits(&mut state, attacker);
-        let target = thing("dummy").at(5, 5).health(100).make(&mut state);
+        let target = thing("dummy").at(2, 1).health(100).make(&mut state);
         thing("plate")
             .with(Armor {
                 blunt: 3,

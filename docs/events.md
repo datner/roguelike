@@ -113,7 +113,10 @@ such as the player's input or an AI's choice). `apply_commands` sends it to `bra
 3. asks its **Attempt** (`action::attempt`): `Attempt<V>` fired as a question at the actor
    (`Side::Actor`), then at the entity it acts on (`Side::On`; a tile is none). Each handler gets
    the answer so far (`ev.ask`, the verb's `Ask`) and returns it rewritten (`Continue`) or refused
-   (`ev.refuse(reason)`, a `Break` that skips every later handler). The verb's `settle` runs last.
+   (`ev.refuse(reason)`, a `Break` that skips every later handler). The verb's `settle` runs
+   last, then, if no part refused, its `unreachable` (the verb's own refusal from its reach: a
+   contact `Strike` at a creature beyond its weapon's reach, `out_of_reach`; no draw, no log;
+   `Reach::Flight` strikes, a shot's preview, and a technique's `via` strike are not asked).
    It yields `Asked { ask, refused, trace }`: `refused` names the holder whose part refused
    (`Why.by`) and the reason, a name from `data/reasons.ron`; `trace` lists each part that changed
    the answer;
@@ -144,7 +147,7 @@ such as the player's input or an AI's choice). `apply_commands` sends it to `bra
 | `CastRisk` | question at the caster | `Fizzle`, Actor |
 | `PayCost` | `dispatch` at whoever claimed the cast | the disciplines and `Scroll`, Actor |
 | `Attempt<Strike>` | the bracket: at the attacker (Actor), then the defender (On); `Ask` is `combat::Odds` (hit, perfect, graze, deflect, crit chance and percent); `settle` makes an opening sure; `odds`/`odds_explained` preview it, for shots too until slice 7 | `Footwork` On, `Dozing` On, `Desperate` Actor, test `SureHits` Both |
-| `Done<Strike>` | the bracket, after the Do pushed `Damage`; `Result` is `Struck { outcome, crit }` | `Style`: `RIPOSTE`, On: a perfect dodge, reacts with an `Attack` back |
+| `Done<Strike>` | the bracket, after the Do pushed `Damage`; `Result` is `Struck { outcome, crit }` | `Style`: `RIPOSTE`, On: a perfect dodge; builds the defender's own `Strike` back (`Action::of`) and reacts with it only if `style::principle` says that strike follows the style; its Attempt refuses it beyond reach, and the reaction chain stops at `MAX_REACTIONS` |
 | `Attempt<Move>` | the bracket, at the actor | `Stumbles` (Actor): gives a fleer's step its chance to stumble; the Do rolls it |
 | `Done<V>` for every bracketed verb, `Done<Any>` | the bracket | none in play (tests) |
 
@@ -211,9 +214,9 @@ commands: [Attack{goblin→you}]
 Attack → blow → bracket(Strike{goblin→you})
    Attempt<Strike>  question at goblin, then you (Footwork…); settle: an opening is sure
    Do               resolve → PerfectDodge; announce
-   Done<Strike>     at goblin, then you: Style riposte reacts Attack{you→goblin}
-commands: []   set_off: [Attack{you→goblin}]
-Attack{you→goblin} → blow → Strike → Do: Hit → push Damage
+   Done<Strike>     at goblin, then you: Style riposte reacts Strike{you→goblin}
+commands: []   set_off: [Strike{you→goblin}]   (a Reaction of the goblin's strike)
+Strike{you→goblin} → bracket: Attempt (reach: adjacent, ok) → Do: Hit → push Damage
 Damage → Attempt<Damage> (Armor) → Do: Health -= dealt, dead? push Die
        → Done<Damage> at you (OnHit pushes ApplyEffect)
 commands: [Die, ApplyEffect]

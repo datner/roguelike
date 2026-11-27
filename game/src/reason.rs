@@ -11,6 +11,10 @@ use crate::blueprint::{BlueprintError, ron_options};
 /// A reason the bracket itself gives: the action is too many reactions deep
 /// from its root (`action::MAX_REACTIONS`). Every reasons file must list it.
 pub(crate) const EXHAUSTED: &str = "exhausted";
+/// The other reason the bracket gives: a strike's target is beyond its reach.
+/// A reasons file may word it; one that does not gets this default.
+pub(crate) const OUT_OF_REACH: &str = "out_of_reach";
+const OUT_OF_REACH_SAYS: &str = "It is out of reach.";
 
 /// Index into the reasons, in file order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -30,10 +34,16 @@ pub(crate) struct Reasons(Vec<ReasonDef>);
 /// Content without a reasons file still has the bracket's own.
 impl Default for Reasons {
     fn default() -> Self {
-        Self(vec![ReasonDef {
-            name: EXHAUSTED.to_string(),
-            says: "Too much is happening at once.".to_string(),
-        }])
+        Self(vec![
+            ReasonDef {
+                name: EXHAUSTED.to_string(),
+                says: "Too much is happening at once.".to_string(),
+            },
+            ReasonDef {
+                name: OUT_OF_REACH.to_string(),
+                says: OUT_OF_REACH_SAYS.to_string(),
+            },
+        ])
     }
 }
 
@@ -62,6 +72,12 @@ impl Reasons {
         self.id(EXHAUSTED).unwrap_or(ReasonId(0))
     }
 
+    /// The bracket's refusal of a strike beyond its reach.
+    pub(crate) fn out_of_reach(&self) -> ReasonId {
+        // Always listed: `read` adds it when the file does not.
+        self.id(OUT_OF_REACH).unwrap_or(ReasonId(0))
+    }
+
     #[cfg_attr(
         not(test),
         expect(dead_code, reason = "the preview names refusals from slice 5")
@@ -88,7 +104,13 @@ pub(crate) fn read(data: &Path) -> Result<Reasons, BlueprintError> {
     let list: Vec<ReasonDef> = ron_options()
         .from_str(&text)
         .map_err(|err| BlueprintError::Parse(path.clone(), Box::new(err)))?;
-    let reasons = Reasons(list);
+    let mut reasons = Reasons(list);
+    if reasons.id(OUT_OF_REACH).is_none() {
+        reasons.0.push(ReasonDef {
+            name: OUT_OF_REACH.to_string(),
+            says: OUT_OF_REACH_SAYS.to_string(),
+        });
+    }
     check(&reasons)?;
     Ok(reasons)
 }

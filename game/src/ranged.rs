@@ -204,7 +204,7 @@ pub(crate) fn ready_fire_from(
     ) else {
         return Err("You can't fire that.".to_string());
     };
-    let steady = crate::style::principle(world, actor, crate::entity::Does::SteadyClose);
+    let steady = crate::style::has_principle(world, actor, crate::entity::Does::SteadyClose);
     strike.point_blank = !steady && stand.is_some_and(|stand| point_blank_at(state, actor, stand));
     // A hand-nocked arrow was set before any step, so it is always steady.
     strike.snap = container != launcher && drawn_on_the_move(state, actor, stand);
@@ -423,7 +423,13 @@ pub(crate) fn launch(state: &mut GameState, actor: Entity, ready: Ready, at: (i3
     // The flight is RNG-free; only how it meets its target is rolled. A miss
     // or a dodge comes to rest at the target's feet, so the path the aim
     // preview drew stays true.
-    let (odds, reasons) = combat::odds_explained(state, &ready.strike, actor, target);
+    let (odds, reasons) = combat::odds_explained_by(
+        state,
+        &ready.strike,
+        actor,
+        target,
+        crate::action::Reach::Flight,
+    );
     let outcome = combat::resolve(&mut state.rngs.combat, &odds);
     crate::sleep::harmed(state, target);
     combat::announce(

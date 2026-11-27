@@ -56,7 +56,8 @@ impl On {
 pub(crate) enum Reach {
     /// A creature beside the actor: a melee strike.
     Contact,
-    #[expect(dead_code, reason = "shots and throws, from slice 7")]
+    /// A shot or throw, which finds its target along a line: a shot's odds
+    /// are previewed as this, so the contact rule never refuses one.
     Flight,
     #[expect(dead_code, reason = "casts, from slice 8")]
     Footprint,
@@ -353,6 +354,13 @@ pub(crate) trait Verb: Copy + Debug + 'static {
         ask
     }
 
+    /// The verb's own refusal, if no part refused it: what its reach cannot
+    /// cross (a contact strike at a creature beyond its weapon). It reads the
+    /// world only, so it is no draw and no log.
+    fn unreachable(&self, _state: &GameState, _action: &Action) -> Option<ReasonId> {
+        None
+    }
+
     /// The Do: the one mutation. Reads what parts decided only from `asked`;
     /// fires no event.
     fn act(self, state: &mut GameState, action: &Action, asked: Asked<Self::Ask>) -> Self::Result;
@@ -481,12 +489,21 @@ pub(crate) fn attempt<V: Verb>(state: &GameState, action: &Action, verb: V) -> A
             break;
         }
     }
-    Asked {
-        ask: verb.settle(state, ev.ask),
-        refused: ev.refused.map(|reason| Why {
+    let refused = ev
+        .refused
+        .map(|reason| Why {
             by: by.unwrap_or(action.actor),
             reason,
-        }),
+        })
+        .or_else(|| {
+            verb.unreachable(state, action).map(|reason| Why {
+                by: action.actor,
+                reason,
+            })
+        });
+    Asked {
+        ask: verb.settle(state, ev.ask),
+        refused,
         trace,
     }
 }

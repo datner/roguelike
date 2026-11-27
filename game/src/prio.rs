@@ -56,6 +56,11 @@ pub const RIPOSTE: i32 = 100;
 #[cfg(test)]
 pub const SURE_HITS: i32 = 10_000;
 
+/// `Attempt<Strike>`, tests only: `testkit::SureDodges` makes every blow its
+/// holder takes miss and be dodged perfectly, after `SURE_HITS`.
+#[cfg(test)]
+pub const SURE_DODGES: i32 = 10_100;
+
 /// Any Attempt or Done, tests only: a test's own part (a refusal, a
 /// rewrite, a reaction).
 #[cfg(test)]

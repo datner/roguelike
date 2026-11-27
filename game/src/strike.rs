@@ -4,15 +4,18 @@
 //! answer how it landed (a riposte on a perfect dodge). A bump, and a
 //! technique's blow, run one each through `combat::blow`.
 
-use hecs::Entity;
+use hecs::{Entity, World};
 use rand::RngExt;
 
 use crate::action::{Action, Asked, How, On, Reach, Verb};
+use crate::blueprint::Blueprints;
 use crate::combat::{self, BlowMods, Dice, Odds, Outcome};
 use crate::command::{Command, DamageCause};
 use crate::damage::Damage;
 use crate::effect::BASIS_POINTS;
+use crate::entity::{Position, Strikes};
 use crate::fx;
+use crate::reason::ReasonId;
 use crate::side;
 use crate::skill;
 use crate::state::GameState;
@@ -31,10 +34,13 @@ pub(crate) struct Strike {
     pub damage_pct: i32,
     /// Percent more the attacker learns from it.
     pub xp_pct: u32,
+    /// How it finds its target: `Contact` for every blow, `Flight` for the
+    /// preview of a shot's odds (slice 7 moves shots onto the bracket).
+    pub reach: Reach,
 }
 
 impl Strike {
-    /// A plain strike: no technique, nothing added.
+    /// A plain strike: no technique, nothing added, at arm's length.
     pub(crate) fn of(attacker: Entity, target: Entity, dice: Dice) -> Self {
         Self {
             attacker,
@@ -43,8 +49,42 @@ impl Strike {
             via: None,
             damage_pct: 0,
             xp_pct: 0,
+            reach: Reach::Contact,
         }
     }
+
+    /// Its means, reach, skills and what it is done with, from the world
+    /// alone, so a handler building a riposte builds it as the bracket does.
+    pub(crate) fn how_in(&self, world: &World, blueprints: &Blueprints) -> How {
+        let uses = self.via.and_then(|technique| {
+            world
+                .get::<&crate::entity::Technique>(technique)
+                .ok()
+                .and_then(|technique| technique.uses.clone())
+        });
+        let skills = uses
+            .unwrap_or_else(|| skill::melee(world, blueprints.skills(), self.attacker, &self.dice));
+        How {
+            reach: self.reach,
+            skills,
+            with: self.via.or(self.dice.weapon),
+            ..How::default()
+        }
+    }
+}
+
+/// How far a weapon reaches, in tiles: arm's length, two for one that strikes through.
+/// The reach rule reads it from the weapon (`Dice.weapon`), never from what
+/// the strike is done `with`, which is the technique when there is one.
+fn weapon_reach(world: &World, weapon: Option<Entity>) -> i32 {
+    // A weapon that strikes through its target reaches the creature behind it.
+    let through = weapon.is_some_and(|weapon| {
+        matches!(
+            world.get::<&Strikes>(weapon).as_deref(),
+            Ok(Strikes::Through)
+        )
+    });
+    if through { 2 } else { 1 }
 }
 
 /// What a strike's Do reports: how it landed, and whether a hit was critical.
@@ -74,22 +114,24 @@ impl Verb for Strike {
     /// The skills it uses: the technique's `uses`, else the weapon's
     /// (`skill::melee`), as `combat::blow_strike` names them.
     fn how(&self, state: &GameState) -> How {
-        let world = &state.world;
-        let uses = self.via.and_then(|technique| {
-            world
-                .get::<&crate::entity::Technique>(technique)
-                .ok()
-                .and_then(|technique| technique.uses.clone())
-        });
-        let skills = uses.unwrap_or_else(|| {
-            skill::melee(world, state.blueprints.skills(), self.attacker, &self.dice)
-        });
-        How {
-            reach: Reach::Contact,
-            skills,
-            with: self.via.or(self.dice.weapon),
-            ..How::default()
+        self.how_in(&state.world, &state.blueprints)
+    }
+
+    /// A contact strike at a creature beyond its weapon's reach is refused:
+    /// the riposte, or anything else that strikes from where it stands, never
+    /// lands across a room.
+    fn unreachable(&self, state: &GameState, action: &Action) -> Option<ReasonId> {
+        // A technique's blow reaches as far as its own footprint says
+        // (`technique::inspect`), not as far as the weapon.
+        if action.reach != Reach::Contact || self.via.is_some() {
+            return None;
         }
+        let world = &state.world;
+        let at = |entity| world.get::<&Position>(entity).ok().map(|pos| *pos);
+        let (from, to) = (at(self.attacker)?, at(self.target)?);
+        let apart = (from.x - to.x).abs().max((from.y - to.y).abs());
+        (apart > weapon_reach(world, self.dice.weapon))
+            .then(|| state.blueprints.reasons().out_of_reach())
     }
 
     /// A consequence: the bump or technique that struck it has paid.

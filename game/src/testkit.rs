@@ -238,6 +238,32 @@ pub(crate) fn register(events: &mut EventRegistry) {
             ControlFlow::Continue(ev)
         },
     );
+    register_sure_dodges(events);
+}
+
+/// Test part: every blow its holder takes is dodged perfectly, for tests about
+/// what a perfect dodge sets off.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct SureDodges;
+
+fn register_sure_dodges(events: &mut EventRegistry) {
+    events.on(
+        prio::SURE_DODGES,
+        crate::event::Side::On,
+        |_: &mut Ctx<'_>, _: &SureDodges, mut ev: crate::action::Attempt<Strike>| {
+            ev.ask.hit_bp = 0;
+            ev.ask.perfect_bp = CERTAIN;
+            ControlFlow::Continue(ev)
+        },
+    );
+}
+
+/// Makes every blow `entity` takes a perfect dodge (`SureDodges`).
+pub(crate) fn sure_dodges(state: &mut GameState, entity: Entity) {
+    state
+        .world
+        .insert_one(entity, SureDodges)
+        .expect("entity exists");
 }
 
 /// Makes `entity`'s blows, given and taken, land (`SureHits`).

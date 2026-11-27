@@ -8,9 +8,9 @@ use std::ops::ControlFlow;
 use hecs::{Entity, World};
 use serde::{Deserialize, Serialize};
 
-use crate::action::{Done, Exit};
+use crate::action::{Action, Done, Exit, On, Verb, VerbId};
 use crate::blueprint::BlueprintId;
-use crate::combat::Outcome;
+use crate::combat::{self, Outcome};
 use crate::command::Command;
 use crate::entity::{Does, Principle, Style};
 use crate::event::{Ctx, EventRegistry, Side};
@@ -144,9 +144,13 @@ pub(crate) fn register(registry: &mut EventRegistry) {
 }
 
 /// The defender's followed style, at a high enough level, strikes back
-/// after a perfect dodge (`Done<Strike>`, heard at the defender). The blow is
-/// a reaction (`ctx.out.react`): it waits until the action it answers has
-/// resolved whole (ADR 0036).
+/// after a perfect dodge (`Done<Strike>`, heard at the
+/// defender). The blow is the defender's own `Strike`, built as the bracket
+/// builds one (`Action::of`), and it is set off only if that strike follows
+/// this style (a buckler in the off hand is not fencing). It is a reaction
+/// (`ctx.out.react`): it waits until the action it answers has resolved whole,
+/// and counts toward `MAX_REACTIONS` (ADR 0036, 0037). Its own Attempt refuses
+/// it beyond reach, so an archer across the room is never struck.
 fn riposte(
     ctx: &mut Ctx<'_>,
     style: &Style,
@@ -159,19 +163,26 @@ fn riposte(
             ..
         })
     );
+    if !dodged {
+        return ControlFlow::Continue(ev);
+    }
     let Strike {
         attacker, target, ..
     } = ev.verb;
-    let level = skill::level(skill::xp(ctx.world, target, style.skill));
-    let ripostes = style
-        .principles
-        .iter()
-        .any(|p| p.does == Does::Riposte && level >= p.from_level);
-    if dodged && ripostes {
-        ctx.out.react(Command::Attack {
-            attacker: target,
-            target: attacker,
-        });
+    let Some(dice) = combat::strike(ctx.world, ctx.blueprints.skills(), target) else {
+        return ControlFlow::Continue(ev);
+    };
+    let back = Strike::of(target, attacker, dice);
+    let action = Action::of(
+        ctx.world,
+        ctx.blueprints,
+        VerbId(Strike::NAME),
+        target,
+        On::Creature(attacker),
+        back.how_in(ctx.world, ctx.blueprints),
+    );
+    if principle(ctx.world, style, &action, Does::Riposte) {
+        ctx.out.react(Command::Strike(back, None));
     }
     ControlFlow::Continue(ev)
 }
@@ -305,9 +316,24 @@ pub(crate) fn following(
         .collect()
 }
 
-/// Whether one of `creature`'s followed styles has `does` switched on at
-/// its skill's level.
-pub(crate) fn principle(world: &World, creature: Entity, does: Does) -> bool {
+/// Whether `style` has `does` switched on for `action`: its skill has reached
+/// the level of one of its principles, and the action follows it
+/// (`Action.follows`). A style answers only for what follows it: the same
+/// fencer's buckler hand is not fencing.
+pub(crate) fn principle(world: &World, style: &Style, action: &Action, does: Does) -> bool {
+    let level = skill::level(skill::xp(world, action.actor, style.skill));
+    action.follows.contains(&style.skill)
+        && style
+            .principles
+            .iter()
+            .any(|p| p.does == does && level >= p.from_level)
+}
+
+/// Whether one of `creature`'s followed styles has `does` switched on at its
+/// skill's level, whatever it is doing: for a principle that is not an answer
+/// to an action (bow dancing's gathering, with every action; a shot's steady
+/// close, read before the shot is an action).
+pub(crate) fn has_principle(world: &World, creature: Entity, does: Does) -> bool {
     followed(world, creature).into_iter().any(|thing| {
         world.get::<&Style>(thing).is_ok_and(|style| {
             let level = skill::level(skill::xp(world, creature, style.skill));
@@ -627,12 +653,9 @@ mod tests {
         assert!(health(&state) < before, "the riposte landed");
     }
 
-    /// Known bug (docs/modularity.md): the riposte answers a dodged strike
-    /// whatever its reach, so it strikes an archer across the room. Ignored
-    /// until slice 6 of the modular-resolution plan refuses a contact strike
-    /// beyond reach.
+    /// The riposte answers a dodged strike whatever its reach in the event, but
+    /// its own `Strike` is refused beyond its weapon's reach (docs/modularity.md).
     #[test]
-    #[ignore = "bug: a riposte answers a shot at range (plans/modular-resolution)"]
     fn a_riposte_never_strikes_beyond_reach() {
         let (mut state, _) = discovered();
         take_up(&mut state, "fencing");
@@ -655,6 +678,133 @@ mod tests {
         let _ = dispatch(&mut state, player, Side::On, ev);
         crate::command::apply_commands(&mut state);
         assert_eq!(health(&state), before, "struck from seven tiles away");
+    }
+
+    #[test]
+    fn a_riposte_with_a_buckler_in_the_off_hand_does_not_strike() {
+        let (mut state, goblin) = discovered();
+        take_up(&mut state, "fencing");
+        let player = state.player;
+        let fencing = state.blueprints.skills().id("Fencing").unwrap();
+        state
+            .world
+            .get::<&mut Skills>(player)
+            .unwrap()
+            .set(fencing, skill::xp_for(5));
+        // Something in the other hand: the strike no longer follows fencing.
+        thing("buckler").equipped_on(player, 4).make(&mut state);
+        let before = state.world.get::<&Health>(goblin).unwrap().current;
+        let ev = dodged(&state, goblin, player);
+        let _ = dispatch(&mut state, player, Side::On, ev);
+        assert!(state.commands.is_empty(), "nothing set off");
+        crate::command::apply_commands(&mut state);
+        assert_eq!(state.world.get::<&Health>(goblin).unwrap().current, before);
+    }
+
+    #[test]
+    fn a_perfect_dodge_of_a_shot_sets_off_no_riposte() {
+        let (mut state, _) = discovered();
+        take_up(&mut state, "fencing");
+        let player = state.player;
+        let fencing = state.blueprints.skills().id("Fencing").unwrap();
+        state
+            .world
+            .get::<&mut Skills>(player)
+            .unwrap()
+            .set(fencing, skill::xp_for(5));
+        crate::testkit::sure_dodges(&mut state, player);
+        let archer = thing("archer")
+            .health(1000)
+            .hostile()
+            .at(3, 1)
+            .make(&mut state);
+        let bow = thing("bow")
+            .item()
+            .launcher(
+                8,
+                crate::entity::AmmoKind::Arrow,
+                crate::entity::Stat::Agility,
+            )
+            .equipped_on(archer, 3)
+            .make(&mut state);
+        let arrow = thing("arrow")
+            .item()
+            .ammo(crate::entity::AmmoKind::Arrow)
+            .projectile(2, 2, &[crate::entity::DamageType::Piercing], 0)
+            .make(&mut state);
+        crate::holding::stow(&mut state.world, bow, arrow);
+        let before = state.world.get::<&Health>(archer).unwrap().current;
+        state.run(Command::Fire {
+            actor: archer,
+            at: (1, 1),
+        });
+        assert!(state.commands.is_empty() && state.set_off.is_empty());
+        assert_eq!(state.world.get::<&Health>(archer).unwrap().current, before);
+        assert!(
+            state.world.get::<&Health>(player).unwrap().current > 0,
+            "the shot was dodged, not landed"
+        );
+    }
+
+    #[test]
+    fn two_fencers_who_always_dodge_riposte_each_other_only_to_the_cap() {
+        use crate::action::{Exit, MAX_REACTIONS};
+        use std::cell::RefCell;
+        use std::rc::Rc;
+        let (mut state, goblin) = discovered();
+        take_up(&mut state, "fencing");
+        let player = state.player;
+        let fencing = state.blueprints.skills().id("Fencing").unwrap();
+        let mut skills = {
+            let held = state.world.get::<&Skills>(player).unwrap();
+            (*held).clone()
+        };
+        skills.set(fencing, skill::xp_for(5));
+        state.world.insert_one(goblin, skills.clone()).unwrap();
+        state.world.insert_one(player, skills).unwrap();
+        // The goblin fences too: the player's hands, a rapier in one, the style
+        // followed.
+        let body = {
+            let held = state.world.get::<&crate::entity::Body>(player).unwrap();
+            (*held).clone()
+        };
+        state.world.insert_one(goblin, body).unwrap();
+        let rapier = state.blueprints.id("Rapier").unwrap();
+        state
+            .spawn(Spawn::id(rapier).equipped_on(goblin, 3))
+            .unwrap();
+        let style = state.blueprints.id("Fencing").unwrap();
+        state.spawn(Spawn::id(style).attached_to(goblin)).unwrap();
+        crate::testkit::sure_dodges(&mut state, player);
+        crate::testkit::sure_dodges(&mut state, goblin);
+
+        #[derive(Clone, Copy)]
+        struct Watched;
+        state.world.insert_one(player, Watched).unwrap();
+        let heard = Rc::new(RefCell::new(Vec::new()));
+        let log = Rc::clone(&heard);
+        state
+            .events
+            .on::<Done<Strike>, Watched>(prio::TEST_WATCH, Side::Both, move |_, _, ev| {
+                log.borrow_mut().push(ev.exit.erased());
+                ControlFlow::Continue(ev)
+            });
+        state.run(
+            Strike::of(
+                player,
+                goblin,
+                combat::strike(&state.world, state.blueprints.skills(), player).unwrap(),
+            )
+            .into(),
+        );
+        let heard = heard.borrow();
+        let did = heard.iter().filter(|e| matches!(e, Exit::Did(()))).count();
+        assert_eq!(did, MAX_REACTIONS + 1, "the blow, then a riposte each way");
+        assert!(
+            matches!(heard.last(), Some(Exit::Refused(why))
+                if why.reason == state.blueprints.reasons().exhausted()),
+            "the last was cut off: {heard:?}"
+        );
     }
 
     #[test]

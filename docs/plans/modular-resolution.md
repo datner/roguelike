@@ -3,7 +3,7 @@ permalink: roguelike/plans/modular-resolution
 title: modular-resolution
 type: note
 status: open
-open_slices: 7
+open_slices: 6
 ---
 
 # Plan: modular resolution — every action bracketed by Attempt, Do, Done
@@ -304,7 +304,9 @@ Done when: all of these hold.
 - `scripts/check.sh --changed` is green;
 - the slice is marked done and committed.
 
-### 6. Riposte within reach, principles by action — open (development)
+### 6. Riposte within reach, principles by action — done (development)
+
+As built: the reach refusal is `Verb::unreachable` (a new trait method, asked in `action::attempt` after `settle` when no part refused; reason `out_of_reach`, added to `data/reasons.ron` and to the default and loaded reasons, so the frozen fixtures need no edit). `Strike::unreachable` reads the weapon's reach from `Dice.weapon` (2 for `Strikes::Through`, else 1) and does not ask a technique's `via` strike (its footprint judges it) or a `Flight` one; `Strike` gained a `reach` field (default `Contact`) and `combat::odds_explained_by` previews a shot as `Flight`. `style::principle(world, style, action, does)` is per style and true only if the action follows it; the riposte builds its own `Strike` and `Action::of` (`Strike::how_in`, from the world alone) and reacts with `Command::Strike`, so `MAX_REACTIONS` bounds it (tested with two fencers). Two principles are no answer to an action and keep a creature-only `style::has_principle`: bow dancing's `Gather` (with every action) and a shot's `SteadyClose` (read before the shot is an action). The riposte does not yet check "a melee means" (means are slice 9); a shot's perfect dodge sets off no riposte because shots fire no `Done<Strike>` until slice 7. Tests that struck from beyond reach moved their target adjacent (`armored_dummy`, one effect test that a shove had pushed away).
 
 - Add the reach refusal to `Attempt<Strike>` (Decisions, Reach, principles, draw order).
 - Make `style::principle` take the `Action`. Move `riposte` to `Done<Strike>` as Decisions says,

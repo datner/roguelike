@@ -749,6 +749,12 @@ mod openings {
             .equipped_on(dummy, 2)
             .make(&mut state);
         for _ in 0..500 {
+            // A hit may shove it out of reach (a strike beyond reach is
+            // refused): stand it beside the player again.
+            state
+                .world
+                .insert_one(dummy, crate::entity::Position { x: 2, y: 1 })
+                .unwrap();
             state.run(Command::Attack {
                 attacker: player,
                 target: dummy,

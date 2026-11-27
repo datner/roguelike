@@ -3,6 +3,7 @@
 // `exhausted` is the bracket's own: an action too many reactions deep.
 [
     (name: "exhausted", says: "Too much is happening at once."),
+    (name: "out_of_reach", says: "It is out of reach."),
     (name: "not_ready", says: "It is not ready."),
     (name: "no_mana", says: "Not enough mana."),
     (name: "no_room", says: "You can't hold any more summons."),
