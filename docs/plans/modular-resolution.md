@@ -442,6 +442,11 @@ charm of the beguiling case is the test blueprint `Bleeding` named in the part (
 exists in content). A shield ends through `ModifyDuration` (ScaleTotal 0), since `ExpireEffect`
 no-ops before an effect's end.
 
+Hook added in the main session (ADR 0037, A handler names its side): an action on `On::Tile` has
+as its `On` side every entity with a `Position` on the tile but the actor, in `SpawnSeq` order.
+Finishing the slice: build that in `action::sides` (an edit allowed outside testkit, with its two
+callers), test it, then build and test the lava case.
+
 Build each of these in `testkit.rs` and test data only, and test each:
 
 - a psionic means that does not roll, a spell using it, and a helm part halving it on

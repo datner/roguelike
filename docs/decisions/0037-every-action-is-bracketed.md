@@ -72,7 +72,9 @@ across the room.
 - **A handler names its side.** Both the Attempt and the Done are fired at the actor's holders,
   then at the holders of what it acts on. A handler is registered for `Side::Actor`, `Side::On` or
   both, and the registry skips it on the other side. Armor answers `Attempt<Damage>` on the `On`
-  side only, so a goblin's own mail never softens the blow it deals.
+  side only, so a goblin's own mail never softens the blow it deals. An action on a tile
+  (`On::Tile`) has as its `On` side every entity with a `Position` on that tile but the actor, in
+  `SpawnSeq` order, so a hazard lying there (lava, a trap) hears a step onto it.
 - **A loaded Do is split into actions.** When one action has steps a part might want to hook, each
   step is its own action pushed by the Do before it, never a special hook. A strike's Do rolls and
   pays the opening, then pushes `Damage`; `Damage`'s Do pushes `Die`. The old stage events fold
