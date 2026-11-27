@@ -57,6 +57,13 @@ across the room.
   - **Done** is a notification (`Done<V>`, then `Done<Any>`) at the actor, then at what it acted on.
     It carries an `Exit`: `Did`, `Refused(why)` or `Interrupted` (a participant died first). It
     always fires, as a bracket's release does, so a part can answer a refusal.
+- **Many handlers, one answer.** An Attempt is a fold: each handler, in priority order and then
+  holder order, gets the answer so far and returns it rewritten (`Continue`) or final (`Break`, a
+  veto), as `fire`'s `try_fold` does today. A Done's handlers yield no value, only what they push.
+- **A handler names its side.** Both the Attempt and the Done are fired at the actor's holders,
+  then at the holders of what it acts on. A handler is registered for `Side::Actor`, `Side::On` or
+  both, and the registry skips it on the other side. Armor answers `Attempt<Damage>` on the `On`
+  side only, so a goblin's own mail never softens the blow it deals.
 - **A loaded Do is split into actions.** When one action has steps a part might want to hook, each
   step is its own action pushed by the Do before it, never a special hook. A strike's Do rolls and
   pays the opening, then pushes `Damage`; `Damage`'s Do pushes `Die`. The old stage events fold

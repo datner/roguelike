@@ -65,6 +65,11 @@ Nothing a player sees changes, except that a riposte no longer answers a shot fr
 4. Otherwise charge energy and run `V::act` (the Do).
 5. Fire `Done<V>`, then `Done<Any>`, at the actor, then at `on`, with the exit.
 
+Each fire is a fold over handlers, as `fire` is today. Handlers register with a side,
+`registry.on(prio, Side::On, handler)` (`Actor`, `On` or `Both`), and the registry calls a
+handler only on its side. Why: every Attempt and Done reaches both sides, so without this every
+handler would have to check which side it is on (ADR 0037, A handler names its side).
+
 `Done<Any>` carries no verb payload; it is for cross-verb parts such as "any action wakes a
 sleeper".
 
@@ -174,6 +179,9 @@ Done when: all of these hold.
   `Attempt<V>`, `Done<V>`, `Done<Any>`, `trait Verb` and `bracket` (Decisions, The bracket).
   `Means` is a stub of one id until slice 9.
 - Add `GameState.turn`. Clear it once both queues drain.
+- Add `Side` to `EventRegistry::on`. Register today's handlers on the side their event reaches
+  now: `Armor` on `On`, `OnHit` on `Actor`, and `asking`-based handlers on the side `asking` names
+  (then drop `asking`).
 - Give `Ctx` `during`. Give `Ctx.out` `push`/`react` (Decisions, Pushing); keep today's plain push
   working as `push` until the last verb moves.
 - Move `Wait` and `TryMove` onto `bracket` as the pattern. Bookkeeping stays as it is.
