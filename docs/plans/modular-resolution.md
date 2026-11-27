@@ -432,6 +432,16 @@ Done when: all of these hold.
 
 ### 11. Proof of containment — open (development)
 
+Partly built (blocked on one case): every case below but the lava one is built and tested in
+`game/src/testkit.rs` (`tests`, with the verbs `Eat` and `Resist`; their `Command` variants are
+`cfg(test)`). The lava part cannot hear `Done<Move>`: a step acts on `On::Tile`, `action::sides`
+gives a tile no holders, so a hazard entity there is never a holder. The missing hook is in
+`action::sides`: for `On::Tile(x, y)` also yield the entities standing on that tile (a hazard with a
+`Position`) as `Side::On` (it would take the world, so `attempt` and `command::tell` pass it). The
+charm of the beguiling case is the test blueprint `Bleeding` named in the part (no charm effect
+exists in content). A shield ends through `ModifyDuration` (ScaleTotal 0), since `ExpireEffect`
+no-ops before an effect's end.
+
 Build each of these in `testkit.rs` and test data only, and test each:
 
 - a psionic means that does not roll, a spell using it, and a helm part halving it on

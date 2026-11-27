@@ -123,6 +123,12 @@ pub(crate) enum Command {
     Pay(spell::Pay, Option<Cause>),
     /// Perform `technique`, which `actor` knows, at the tile `at` (ADR 0024).
     Perform(crate::technique::Perform, Option<Cause>),
+    /// Test verbs (`testkit`, the proof that a new verb is contained): a
+    /// creature eats; a creature resists another.
+    #[cfg(test)]
+    Eat(crate::testkit::Eat, Option<Cause>),
+    #[cfg(test)]
+    Resist(crate::testkit::Resist, Option<Cause>),
     Ride(verbs::Ride, Option<Cause>),
     Recharge(verbs::Recharge, Option<Cause>),
     Study(verbs::Study, Option<Cause>),
@@ -241,6 +247,10 @@ impl Command {
             Command::Cast(verb, None) => Command::Cast(verb, cause),
             Command::Pay(verb, None) => Command::Pay(verb, cause),
             Command::Perform(verb, None) => Command::Perform(verb, cause),
+            #[cfg(test)]
+            Command::Eat(verb, None) => Command::Eat(verb, cause),
+            #[cfg(test)]
+            Command::Resist(verb, None) => Command::Resist(verb, cause),
             other => other,
         }
     }
@@ -317,6 +327,10 @@ pub(crate) fn apply_commands(state: &mut GameState) {
             Command::Cast(verb, cause) => bracket(state, verb, cause),
             Command::Pay(verb, cause) => bracket(state, verb, cause),
             Command::Perform(verb, cause) => bracket(state, verb, cause),
+            #[cfg(test)]
+            Command::Eat(verb, cause) => bracket(state, verb, cause),
+            #[cfg(test)]
+            Command::Resist(verb, cause) => bracket(state, verb, cause),
             _ => apply_unbracketed(state, command),
         }
     }
@@ -479,6 +493,8 @@ fn apply_unbracketed(state: &mut GameState, command: Command) {
         | Command::Cast(..)
         | Command::Pay(..)
         | Command::Perform(..) => {}
+        #[cfg(test)]
+        Command::Eat(..) | Command::Resist(..) => {}
         Command::Notice { actor, at } => crate::ai::remember(state, actor, at),
         Command::Break(actor) => crate::ai::break_off(state, actor),
         Command::Stand(actor) => crate::ai::stand(state, actor),
