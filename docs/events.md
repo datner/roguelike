@@ -119,7 +119,8 @@ such as the player's input or an AI's choice). `apply_commands` sends it to `bra
    `exhausted` if it is more than `MAX_REACTIONS` (3) reactions deep from its root (only `Reaction` links count: a riposte's `Damage` and `Die` are no deeper than it); in both cases
    no part is asked;
 3. asks its **Attempt** (`action::attempt`): `Attempt<V>` fired as a question at the actor
-   (`Side::Actor`), then at the entity it acts on (`Side::On`; a tile is none). Each handler gets
+   (`Side::Actor`), then at what it acts on (`Side::On`: the entity, or for a tile every entity with a
+   `Position` there but the actor, in `SpawnSeq` order; `action::sides`). Each handler gets
    the answer so far (`ev.ask`, the verb's `Ask`) and returns it rewritten (`Continue`) or refused
    (`ev.refuse(reason)`, a `Break` that skips every later handler). The verb's `settle` runs
    last, then, if no part refused, its `unreachable` (the verb's own refusal from its reach: a
@@ -281,8 +282,12 @@ show:
   `Done<Resist>` (On) it pushes the strike again, caused by the check, or on a fail the charm effect and
   a strike at someone beside the attacker, picked on `ctx.rng`. The preview of the strike is refused,
   with the reason's words naming the check.
-- **Not buildable yet: a hazard on a tile.** A step acts on `On::Tile`, `action::sides` gives a tile
-  no holders, and so a lava part on `Done<Move>` held by a hazard entity hears nothing.
+- **A hazard on a tile** (`Lava`): a step acts on `On::Tile`, whose `On` side is what stands there
+  but the mover (a `Done<Move>` fires after the Do, so the mover is already there and is left
+  out), in `SpawnSeq` order. A lava part on `Done<Move>` reacts with a `Strike` at the mover with
+  `Reach::Place` (it skips the contact rule), from the hazard's own blow. It names its holder
+  itself, since a handler is not given it. The same reach hears casts, throws and shots at a
+  tile, so an item lying there hears them too.
 
 ## Relations
 

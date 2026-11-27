@@ -3,7 +3,7 @@ permalink: roguelike/plans/modular-resolution
 title: modular-resolution
 type: note
 status: open
-open_slices: 2
+open_slices: 1
 ---
 
 # Plan: modular resolution — every action bracketed by Attempt, Do, Done
@@ -430,15 +430,14 @@ Done when: all of these hold.
 - `scripts/check.sh --changed` is green;
 - the slice is marked done and committed.
 
-### 11. Proof of containment — open (development)
+### 11. Proof of containment — done (development)
 
-Partly built (blocked on one case): every case below but the lava one is built and tested in
-`game/src/testkit.rs` (`tests`, with the verbs `Eat` and `Resist`; their `Command` variants are
-`cfg(test)`). The lava part cannot hear `Done<Move>`: a step acts on `On::Tile`, `action::sides`
-gives a tile no holders, so a hazard entity there is never a holder. The missing hook is in
-`action::sides`: for `On::Tile(x, y)` also yield the entities standing on that tile (a hazard with a
-`Position`) as `Side::On` (it would take the world, so `attempt` and `command::tell` pass it). The
-charm of the beguiling case is the test blueprint `Bleeding` named in the part (no charm effect
+Built: every case below is in `game/src/testkit.rs` (`tests`, with the verbs `Eat` and `Resist`;
+their `Command` variants are `cfg(test)`). The lava case needed one hook, built in
+`action::sides` (it takes the world, so `attempt` and `command::tell` pass it): an action on
+`On::Tile` has as its `On` side every entity with a `Position` there but the actor, in `SpawnSeq`
+order; tested in `action.rs` and by `lava_strikes_whoever_steps_onto_it`. No draw moved and no
+other test changed. The charm of the beguiling case is the test blueprint `Bleeding` named in the part (no charm effect
 exists in content). A shield ends through `ModifyDuration` (ScaleTotal 0), since `ExpireEffect`
 no-ops before an effect's end.
 

@@ -428,7 +428,7 @@ fn tell<E: Clone + 'static>(state: &mut GameState, action: &Action, ev: E) {
         out: &mut out,
     };
     let mut ev = ev;
-    for (target, at) in crate::action::sides(action) {
+    for (target, at) in crate::action::sides(&state.world, action) {
         let flow = state.events.fire(&mut ctx, target, at, ev);
         let stopped = flow.is_break();
         ev = settle(flow);

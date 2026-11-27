@@ -417,12 +417,13 @@ mod tests {
     use super::*;
     use crate::action::{Attempt, Done, Exit, Reach, VerbId, Why, preview};
     use crate::combat::{self, Outcome};
-    use crate::command::{Command, Wait};
+    use crate::command::{Command, Move, Wait};
     use crate::damage::Damage;
     use crate::effect::DurationChange;
     use crate::entity::{Bleeding, CooldownCasting, Dead, Delivers, EffectTarget, Position, Timed};
     use crate::event::Side;
     use crate::holding;
+    use crate::input::Dir;
     use crate::means::{HurtBy, MeansTable};
     use crate::reason::Reasons;
     use crate::skill::{Domain, SkillId};
@@ -606,10 +607,69 @@ mod tests {
 
     // 2. A hazard: a part on `Done<Move>` that reacts with a `Place` strike.
     //
-    // Not built: `Done<Move>` is heard by the mover and by what a move acts
-    // on, and a step acts on `On::Tile`, which `action::sides` gives no
-    // holders, so a hazard on the tile hears nothing: `sides` would have to
-    // yield the creatures and hazards standing on a `Tile`.
+    // A step acts on `On::Tile`, whose `On` side is what stands there but the
+    // mover (ADR 0037, A handler names its side).
+
+    /// Test part: whoever steps onto its holder's tile is struck by it, from
+    /// where it lies (`Reach::Place`). It names its holder, which a handler
+    /// is not given.
+    #[derive(Debug, Clone, Copy)]
+    struct Lava(Entity);
+
+    #[test]
+    fn lava_strikes_whoever_steps_onto_it() {
+        let mut state = arena();
+        let player = state.player;
+        state
+            .events
+            .on::<Done<Move>, Lava>(PART, Side::On, |ctx, lava, ev| {
+                if let Exit::Did(_) = ev.exit
+                    && let Some(dice) = combat::strike(ctx.world, ctx.blueprints.skills(), lava.0)
+                {
+                    let strike = Strike {
+                        reach: Reach::Place,
+                        ..Strike::of(lava.0, ev.verb.actor, dice)
+                    };
+                    ctx.out.react(strike.into());
+                }
+                Continue(ev)
+            });
+        let reaches = hear(&mut state, Side::On, |ctx, _: &Done<Strike>| {
+            ctx.during.map(|action| action.reach)
+        });
+        state.world.insert_one(player, Heard).expect("it exists");
+        let lava = thing("lava")
+            .at(2, 1)
+            .with(Melee { min: 3, max: 3 })
+            .make(&mut state);
+        state.world.insert_one(lava, Lava(lava)).expect("it exists");
+        sure_hits(&mut state, lava);
+        let before = health(&state, player);
+
+        state.run(
+            Move {
+                actor: player,
+                dir: Dir::E,
+            }
+            .into(),
+        );
+
+        let at = *state.world.get::<&Position>(player).expect("it lives");
+        assert_eq!((at.x, at.y), (2, 1), "the lava did not block the step");
+        assert!(health(&state, player) < before, "the lava struck the mover");
+        assert_eq!(*reaches.borrow(), [Some(Reach::Place)]);
+
+        // A step elsewhere is not the lava's to hear.
+        let after = health(&state, player);
+        state.run(
+            Move {
+                actor: player,
+                dir: Dir::S,
+            }
+            .into(),
+        );
+        assert_eq!(health(&state, player), after, "off the lava, unharmed");
+    }
 
     // 3. A new verb, and a part on its Done that starts a poison.
 

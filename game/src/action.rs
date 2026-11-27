@@ -11,6 +11,7 @@ use std::ops::ControlFlow;
 use hecs::{Entity, World};
 
 use crate::blueprint::Blueprints;
+use crate::entity::{Position, SpawnSeq};
 use crate::event::{Ctx, Out, Side, settle};
 use crate::means::Means;
 use crate::reason::ReasonId;
@@ -471,7 +472,7 @@ pub(crate) fn attempt<V: Verb>(state: &GameState, action: &Action, verb: V) -> A
     };
     let mut trace = Vec::new();
     let mut by = None;
-    for (target, at) in sides(action) {
+    for (target, at) in sides(&state.world, action) {
         let flow =
             state
                 .events
@@ -523,14 +524,25 @@ pub(crate) fn preview<V: Verb>(state: &GameState, verb: V) -> Asked<V::Ask> {
 }
 
 /// Where an action's Attempt and Done are heard, in order: the actor, then
-/// what it acts on.
-pub(crate) fn sides(action: &Action) -> impl Iterator<Item = (Entity, Side)> {
-    [
-        Some((action.actor, Side::Actor)),
-        action.on.entity().map(|on| (on, Side::On)),
-    ]
-    .into_iter()
-    .flatten()
+/// what it acts on. A tile's `On` side is everything standing on it but the
+/// actor (a hazard, an item lying there), in `SpawnSeq` order, so a Done<Move>
+/// a step has already made does not count the mover as its own occupant.
+pub(crate) fn sides(world: &World, action: &Action) -> Vec<(Entity, Side)> {
+    let mut heard = vec![(action.actor, Side::Actor)];
+    match action.on {
+        On::Tile(x, y) => {
+            let mut there: Vec<(SpawnSeq, Entity)> = world
+                .query::<(Entity, &Position, &SpawnSeq)>()
+                .iter()
+                .filter(|(entity, at, _)| *entity != action.actor && at.x == x && at.y == y)
+                .map(|(entity, _, seq)| (*seq, entity))
+                .collect();
+            there.sort_by_key(|(seq, _)| *seq);
+            heard.extend(there.into_iter().map(|(_, entity)| (entity, Side::On)));
+        }
+        on => heard.extend(on.entity().map(|on| (on, Side::On))),
+    }
+    heard
 }
 
 #[cfg(test)]
@@ -851,6 +863,33 @@ mod tests {
             "its damage and death are no deeper"
         );
         assert_eq!(state.turn.root(death), root);
+    }
+
+    #[test]
+    fn a_tile_is_heard_by_what_stands_on_it_but_the_actor_in_spawn_order() {
+        let mut state = bare_state();
+        let player = state.player;
+        let (first, second) = (goblin(&mut state, 3, 1), goblin(&mut state, 3, 1));
+        let beside = goblin(&mut state, 4, 1);
+        let mut action = Action::of_verb(&state, &Wait { actor: player });
+        action.on = On::Tile(3, 1);
+
+        assert_eq!(
+            sides(&state.world, &action),
+            [(player, Side::Actor), (first, Side::On), (second, Side::On)]
+        );
+        // The actor is no occupant of the tile it acts on, only its actor.
+        let mut action = Action::of_verb(&state, &Wait { actor: first });
+        action.on = On::Tile(3, 1);
+        assert_eq!(
+            sides(&state.world, &action),
+            [(first, Side::Actor), (second, Side::On)]
+        );
+        assert!(
+            !sides(&state.world, &action)
+                .iter()
+                .any(|(who, _)| *who == beside)
+        );
     }
 
     #[test]
