@@ -33,31 +33,27 @@ builds do (the pit fighter's headbutt and shoves; techniques, knives, later styl
   more and spends it. How much: the attack's own `Spends` if it has one, else the opening's
   `OffBalance(bonus_pct)`, the larger of the two. `OffBalance(hit_bp)` becomes `OffBalance(bonus_pct)`;
   content sets 25. Techniques and knives keep `Spends(100)`.
-- **Spent at once.** The first attack that hits spends it; a second hit in the same action finds it
-  spent. Each creature an area or arc catches spends its own. Spending ends `OffBalance` effects only
-  (ADR 0029: before any rider, so a spender with an `OffBalance` rider reopens its target, the
-  deliberate chain). Openings never stack or bank; re-applying renews.
-- **One spending part per action.** A technique, spell or any composed action has at most one part
-  that spends; if none is marked, its first damaging part does. Content with two is refused at load;
-  a spell builder, when one exists, makes the player mark which part spends. Why: with two spenders
-  in one action the player cannot predict which takes the opening; with one there is nothing to rank.
-- **Whether an action spends is decided once.** When its spending part first resolves, the target's
-  openness is read and held for the whole action. An echo (a crit that recasts, any repeat an action
-  makes of itself) is the same action and takes the same branch: a spend-or-backfire spell that
-  spent echoes its payoff, one that found no opening echoes its backfire. Why: luck amplifies a
-  decision, never reverses one; the player chose by the `!`, and a lucky roll must not punish it.
-  Echoes don't exist yet; this holds for when they do.
-- **An action resolves whole before what it sets off.** Traps it springs, ripostes, delayed effects
-  it triggers resolve after its last entry. Between actions, order is time, which the player sees
-  (a telegraph, a delayed effect's tick, a step onto a trap). So when the player acts, its spending
-  part takes the opening if there is one, and the `!` says whether there is.
-- **Combos inside one action run through state** an earlier entry left (frozen, low health), never
-  through an opening: a part keyed on a state reads the world as the entries before it left it.
-  Opening chains run across actions: a spender with an `OffBalance` rider reopens its target for the
-  next one. No state but `OffBalance` and a wind-up is an opening; a status that should open a
-  creature applies `OffBalance`.
-- **The preview names the taker.** Aim says "spends the opening: <part>, +N%" or "no opening", from
-  the same code the action runs (ADR 0013).
+- **An opening is spent by an action, not by a hit.** The first time an action hits a creature, it
+  reads whether that creature is open and holds the answer for the rest of the action; the opening
+  ends there (ADR 0029: before any rider). Every spending part of that action on that creature takes
+  the same branch: a dagger and its burst both pay into an opening, or neither does. Each creature an
+  area or arc catches is read on its own. Why: two parts of one action never race for one opening,
+  so there is no order for the player to predict.
+- **Echoes are the same action.** A crit that recasts, any repeat an action makes of itself, takes
+  the branch its action took: a spend-or-backfire spell that spent echoes its payoff, one that found
+  no opening echoes its backfire. Why: luck amplifies a decision, never reverses one; the player
+  chose by the `!`, and a lucky roll must not punish it. Echoes don't exist yet; this holds for when
+  they do.
+- **What an action sets off is not the action.** Traps it springs, ripostes, delayed effects resolve
+  after its last entry and find the opening spent, unless something reopened it. Between actions,
+  order is time, which the player sees (a telegraph, a delayed effect's tick, a step onto a trap), and
+  the `!` says whether an opening is still there.
+- **Chains run across actions.** A spender with an `OffBalance` rider reopens its target for the next
+  action. Inside one action, a part may also key on a state an earlier part left (frozen, low health).
+  No state but `OffBalance` and a wind-up is an opening; a status that should open a creature applies
+  `OffBalance`. Openings never stack or bank; re-applying renews.
+- **The preview names what pays.** Aim says "into an opening: <parts>, +N%" or "no opening", from the
+  same code the action runs (ADR 0013).
 - **A wind-up is an opening that is not spent.** Hitting a winding creature is sure and pays the bonus,
   and the wind-up goes on: you strike it and take its blow, or you break it, or you step out.
 - **Making an opening breaks a wind-up; plain damage does not.** `technique::stagger` is called from
@@ -111,17 +107,19 @@ builds do (the pit fighter's headbutt and shoves; techniques, knives, later styl
 - In `ranged.rs`' shot and each `DamageCause::Spell` site in `spell.rs`, apply the same bonus and spend.
   Why: one rule for every attack (Decisions, Every attack spends).
 - Make the odds' reason read "an opening: sure, +N%" (`front/src/targeting.rs` and its test), and the
-  aim line name the spending part or say "no opening" (Decisions, The preview names the taker).
-- At blueprint load, refuse a technique or spell with more than one spending part (Decisions, One
-  spending part per action).
+  aim line name what pays or say "no opening" (Decisions, The preview names what pays).
+- If an action can hit one creature more than once (check techniques, `Strikes`, spells' `Area` and
+  `Chain`), hold each creature's answer for the action and give every later hit the same branch;
+  otherwise read at the hit, and say the rule in `effect::spend`'s doc comment. Why: Decisions, An
+  opening is spent by an action.
 - If an action's reactions (a riposte, a trap, a `Delay`) can resolve between its own entries in the
-  command queue, queue them after its last entry. Why: Decisions, An action resolves whole.
+  command queue, queue them after its last entry. Why: Decisions, What an action sets off.
 - Write ADR 0036 (an opening is sure, spent by any attack; a wind-up is open) superseding the parts of
   ADR 0029 it changes; add it to `docs/decisions/README.md`.
 - Test: a bump, a shot and a spell into an opening each hit, add the bonus and end it; a `Spends`
-  attack adds its own when larger; a second hit in one action gets no bonus; an open player is hit
-  for sure by a hostile; a blueprint with two spending parts fails to load; a riposte set off by an
-  action resolves after the action's last entry.
+  attack adds its own when larger; the next action into the same creature gets no bonus; an open
+  player is hit for sure by a hostile; a riposte set off by an action resolves after the action's last
+  entry and finds the opening spent.
 
 Done when: the tests above pass, `scripts/check.sh --changed` is green, the slice is marked done and
 committed.
