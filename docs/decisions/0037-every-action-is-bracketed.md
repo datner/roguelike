@@ -97,6 +97,33 @@ across the room.
   `set_off` and runs once the action has resolved whole (a riposte). A rule that holds "once per
   action" (ADR 0036's opening, spent by an action) reads the **root**: the first action in the
   cause chain.
+- **Order and ownership.** A Do's pushes and a Done's pushes meet in one queue; these keep them from
+  fighting:
+  - *A Do's consequences always come first.* The Do pushes before its Done fires, so whatever
+    the Done's handlers push runs after them. `Done<V>` means the Do finished, not its
+    consequences: `Done<Strike>` sees the target before `Damage` has run.
+  - *Decide late.* A handler whose choice depends on how the consequences turn out (finish a
+    creature brought below half) either answers the consequence's own Done (`Done<Damage>`), or
+    pushes an action whose Attempt makes the choice against the world as it is when it runs. It
+    never decides from stale reads in the cause's Done.
+  - *To stop or change a consequence, answer its Attempt; never race it.* A death ward refuses
+    `Attempt<Die>`, because a heal pushed from `Done<Damage>` would queue behind the `Die` that
+    `Damage`'s Do already pushed. A missile that sticks in its target rewrites `Attempt<Land>`,
+    because a second action moving it would leave two parts each deciding where it ends.
+  - *One owner per fact.* Where something ends up, whether it lives and what it costs are each
+    decided by one verb's Do; other parts change that through its Attempt.
+  - *Gone is interrupted.* An action whose participant is `Dead` or no longer exists ends
+    `Interrupted` and its Do never runs, so two parts spending the same thing (two shields'
+    ends, a twice-expired effect) cannot do it twice.
+  - *Only the turn's own actor pays.* An action costs energy only when its actor is the actor of
+    its root. A step back taken on someone else's turn costs the stepper nothing, as a riposte
+    costs nothing today.
+  - *Reactions are bounded.* A reaction more than `MAX_REACTIONS` deep from its root (3) ends
+    `Refused` (reason `exhausted`). Without a bound, two fencers who never miss a perfect dodge
+    riposte each other until `MAX_COMMANDS_PER_STEP` clears both queues. Whether a riposte may
+    itself be riposted is content's: its part checks whether `during.cause` is a reaction.
+  - *The actor's side hears first.* A Done fires at the actor, then at what it acted on, so in
+    a mutual reaction the actor's is queued first. That is deterministic, and accepted.
 - **One turn's actions** live in `GameState.turn`, cleared when both queues drain and never saved.
   Commands carry only an `ActionId`, so `Command` stays `Copy`. A cause that outlives the turn (who
   poisoned you) is stored as data on what lasts (the effect), never as an id.

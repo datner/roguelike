@@ -61,8 +61,11 @@ Nothing a player sees changes, except that a riposte no longer answers a shot fr
 
 1. Mint the action into `state.turn`.
 2. Fire `Attempt<V>` as a question (cloned RNG, `out` discarded) at the actor, then at `on`.
-3. If refused, or a participant is `Dead` (`Exit::Interrupted`), skip the Do.
-4. Otherwise charge energy and run `V::act` (the Do).
+3. If refused, if the action is more than `MAX_REACTIONS` (3) reactions deep from its root
+   (`Refused`, reason `exhausted`), or if a participant is `Dead` or no longer exists
+   (`Interrupted`), skip the Do.
+4. Otherwise charge energy, only if the actor is the root's actor (ADR 0037, Order and
+   ownership), and run `V::act` (the Do).
 5. Record the exit in `state.turn`, then fire `Done<V>`, then `Done<Any>`, at the actor, then at
    `on`, with the exit: `Did(V::Result)`, `Refused(Why { by, reason })` or `Interrupted`.
 
@@ -205,7 +208,12 @@ Done when: all of these hold.
   - a part on `Done<Move>` reads, through `ctx.turn`, the cause and exit of the action that
     pushed it, and `Turn::root` finds the first;
   - a part on `Done<Any>` sees both verbs;
-  - a dead actor's queued move ends `Interrupted`;
+  - a dead actor's queued move ends `Interrupted`, and so does one whose actor was despawned;
+  - a move pushed by a testkit handler on another creature's turn costs its mover no energy, and
+    a move the turn's own actor makes does;
+  - a testkit part that reacts to every `Done<Move>` with another move stops at `MAX_REACTIONS`,
+    the last refused `exhausted`;
+  - what a Do pushes runs before what its Done's handlers push.
   - `turn` is empty after `state.run`;
   - a preview (Attempt alone) pushes nothing;
   - a testkit part rewriting `Attempt<Move>`'s destination moves the actor there, and
