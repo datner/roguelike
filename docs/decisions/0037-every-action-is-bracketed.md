@@ -46,10 +46,14 @@ across the room.
 - **Every action is a bracket.** `apply_commands` runs each one the same way:
   - **Attempt** is a question (`Attempt<V>`) at the actor, then at what it acts on. Handlers may
     refuse it or rewrite it (its odds, its target, its amount). It never draws and never pushes.
-    A preview is an Attempt and nothing more, so `aim`, `combat::odds` and `inspect_cast` share the
-    action's code path.
+    It **yields its answer to the Do**: the verb's `Ask` (odds, the armor-reduced amount, the
+    discipline that claimed a cast, a rewritten destination), finished by the verb's own `settle`
+    (rules applied after every part, such as ADR 0036's sure opening), and the trace of which part
+    changed what (the reasons a why-line names). A preview is an Attempt and nothing more, so
+    `aim`, `combat::odds` and `inspect_cast` show exactly what the Do will get.
   - **Do** is the verb's applier, the one place that mutates. It fires no event and has no hooks.
-    Its rolls are on its subsystem's stream, a fixed number of draws.
+    It reads what parts decided only from the `Ask` it was given, never by asking again. Its rolls
+    are on its subsystem's stream, a fixed number of draws.
   - **Done** is a notification (`Done<V>`, then `Done<Any>`) at the actor, then at what it acted on.
     It carries an `Exit`: `Did`, `Refused(why)` or `Interrupted` (a participant died first). It
     always fires, as a bracket's release does, so a part can answer a refusal.
@@ -60,7 +64,11 @@ across the room.
   - `AttackOdds`, and a crit chance, become the `Attempt<Strike>` answer;
   - `PerfectDodge` and `Deflected` become `Done<Strike>` with its outcome;
   - `BeforeTakeDamage` becomes `Attempt<Damage>`;
-  - `Damaged` and `AfterHit` become `Done<Damage>`;
+  - `Damaged` and `AfterHit` become `Done<Damage>`, heard at the target and at the actor (the
+    striker). `AfterHit` is not `Done<Strike>`: an on-hit effect needs the damage dealt after armor
+    (none when armor absorbs it all), and it must come after `Damage` has queued `Die`, so a
+    killing blow's effects fizzle. `Done<Strike>` is for what answers a blow landing at all;
+    `Attempt<Damage>` cannot push;
   - `ModifyCast`, `CheckCast` and `CastRisk` become `Attempt<Cast>`;
   - `PayCost` becomes a `Pay` action.
 - **A verb** is a type with `impl Verb`: its participants, its energy cost, its actor and its Do.

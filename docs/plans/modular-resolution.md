@@ -79,8 +79,13 @@ sleeper".
   - `fn on`;
   - `fn participants`;
   - `fn cost` (replacing `cost::of`'s arm);
-  - `fn ask(&self, state) -> Self::Ask`;
-  - `fn act(self, state, &Action, Self::Ask)`.
+  - `fn ask(&self, state) -> Self::Ask`, the answer before any part;
+  - `fn settle(&self, state, Self::Ask) -> Self::Ask`, the verb's rules after every part (the
+    sure opening; by default it returns the answer as is);
+  - `fn act(self, state, &Action, Asked<Self::Ask>)`.
+- `Asked<A>` is what the Attempt yields: the settled answer and its trace (holder, before and
+  after, per handler that changed it; today's `fire_traced`). `action::preview` and the bracket
+  both produce it the same way, and the Do reads parts' decisions only from it.
 - `Command` becomes one variant per verb, each holding the verb's struct, plus the bookkeeping
   variants. `apply_commands` matches once, to call `bracket` or the bookkeeping fn.
 
@@ -114,8 +119,9 @@ A Do that has a step a part might want is split into actions:
 | `ModifyCast`, `CheckCast`, `CastRisk` | `Attempt<Cast>` |
 | `PayCost` | the `Pay` verb |
 
-Each old handler moves to its new event with its priority. `OnHit` answers `Done<Damage>` only for
-a melee means, so shots keep their untyped damage.
+Each old handler moves to its new event with its priority. `OnHit` answers `Done<Damage>` at the
+actor side, only for a melee means and only when damage was dealt, so shots keep their untyped
+damage and armor that absorbs a blow still stops its poison (ADR 0037).
 
 **`Ctx`.**
 
@@ -176,7 +182,9 @@ Done when: all of these hold.
   - a part on `Done<Any>` sees both verbs;
   - a dead actor's queued move ends `Interrupted`;
   - `turn` is empty after `state.run`;
-  - a preview (Attempt alone) pushes nothing.
+  - a preview (Attempt alone) pushes nothing;
+  - a testkit part rewriting `Attempt<Move>`'s destination moves the actor there, and
+    `action::preview` yields the same `Asked` the Do got.
 
 Done when: all of these hold.
 - the tests above pass;
