@@ -130,6 +130,9 @@ The global session rules apply; here the plans in `docs/plans/` carry state.
   to write is the first unwritten one in the current edition
   (`scripts/doc.sh docs/roadmap.md Next`); `docs/research.md` holds the audit
   and sources behind it.
+- `docs/events.md` — how events, handlers and commands resolve an action (dispatch, set_off,
+  questions, the queue, the three strike paths). Read it before touching resolution code;
+  `docs/modularity.md` holds the findings on how contained a new part can be.
 - `docs/decisions/` — short ADRs explaining _why_ things are the way they are.
   Read the relevant one before changing an invariant below.
 
