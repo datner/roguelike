@@ -28,8 +28,8 @@ use serde::{Deserialize, Serialize};
 use crate::discovery::{self, Discovery, DiscoveryDef};
 use crate::entity::{
     Ability, Desperate, Draws, Hardiness, Keepsake, Made, Material, Natural, Note, OffBalance,
-    Quiet, Rallies, Recipes, Roams, Salvage, Skirmish, Sleeps, SprintAi, Stumbles, TakesCover,
-    Teaches, TechniqueAi, Verb, WindUp, Yields,
+    Quiet, Rallies, Recipes, Roams, Salvage, Skirmish, Sleeps, SpellRiders, SprintAi, Stumbles,
+    TakesCover, Teaches, TechniqueAi, Verb, WindUp, Yields,
 };
 use crate::entity::{
     Ammo, Appearance, Area, Armor, Binding, Blast, Bleeding, BlocksMovement, BloodCasting, Blow,
@@ -43,7 +43,7 @@ use crate::equipment::free_part;
 use crate::holding;
 use crate::skill::{SkillBook, xp_for};
 use crate::style::StyleDef;
-use crate::technique::{Missing, Names, TechniqueDef};
+use crate::technique::{Missing, Names, RiderDef, TechniqueDef};
 
 /// A blueprint's index in the `Blueprints` it was loaded into. Runtime-only:
 /// ids depend on which files were loaded, so it has no serde derives and
@@ -1130,6 +1130,13 @@ fn check_effect_durations(
             .flat_map(|component| match component {
                 ComponentDef::OnHit(entries) => entries.iter().map(|e| &e.effect).collect(),
                 ComponentDef::Technique(def) => def.effects().collect(),
+                ComponentDef::SpellRiders(SpellRiders(riders)) => riders
+                    .iter()
+                    .filter_map(|rider| match rider {
+                        RiderDef::Effect(name) => Some(name),
+                        RiderDef::Shove { .. } => None,
+                    })
+                    .collect(),
                 _ => Vec::new(),
             });
         for effect in effects {

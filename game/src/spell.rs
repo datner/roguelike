@@ -18,8 +18,8 @@ use crate::effect;
 use crate::entity::{
     Appearance, Area, Blast, BlocksMovement, BloodCasting, Chain, CooldownCasting, DamageTypes,
     Dead, Delay, EffectTarget, Fizzle, Focus, Health, Hits, Mana, ManaCasting, Name, Pool,
-    PoolRates, Position, Recharging, School, Scroll, Shape, SpawnSeq, Spell, SpellDamage, Stat,
-    Stats, Summon, SummonLimit, Summoned, Timed,
+    PoolRates, Position, Recharging, Rider, School, Scroll, Shape, SpawnSeq, Spell, SpellDamage,
+    SpellRiders, Stat, Stats, Summon, SummonLimit, Summoned, Timed,
 };
 use crate::event::{Ctx, EventRegistry, settle};
 use crate::fx::Fx;
@@ -32,6 +32,7 @@ use crate::side;
 use crate::skill::{self, SkillId};
 use crate::spawn::Spawn;
 use crate::state::GameState;
+use crate::technique::RiderDef;
 use crate::time::Tick;
 use crate::view::{CostLine, total_armor};
 
@@ -884,6 +885,7 @@ pub(crate) fn cast(state: &mut GameState, actor: Entity, spell: Entity, at: (i32
     }
     if let Some(strike) = ready.strike {
         let falloff = ready.area.map_or(0, |area| area.falloff);
+        let riders = spell_riders(state, spell);
         for &target in &footprint.caught {
             let hit = roll_strike(&mut state.rngs.combat, strike);
             let away = ranged::position(state, target)
@@ -897,6 +899,15 @@ pub(crate) fn cast(state: &mut GameState, actor: Entity, spell: Entity, at: (i32
                     types: strike.types,
                 },
             });
+            // After the damage and its spend, so a lance that spends an
+            // opening leaves its target open again (ADR 0036).
+            for &rider in &riders {
+                state.commands.push_back(Command::Ride {
+                    actor,
+                    target,
+                    rider,
+                });
+            }
         }
     }
     if let Some(strike) = ready.strike
@@ -920,6 +931,22 @@ pub(crate) fn cast(state: &mut GameState, actor: Entity, spell: Entity, at: (i32
         trained.sort();
         skill::train(state, actor, &trained, enemy, skill::BASE_XP);
     }
+}
+
+/// What `spell` does to each creature it damaged: its `SpellRiders`, with
+/// effect names resolved to blueprints. Read here and nowhere else.
+fn spell_riders(state: &GameState, spell: Entity) -> Vec<Rider> {
+    let Ok(riders) = state.world.get::<&SpellRiders>(spell) else {
+        return Vec::new();
+    };
+    riders
+        .0
+        .iter()
+        .filter_map(|rider| match rider {
+            &RiderDef::Shove { tiles } => Some(Rider::Shove { tiles }),
+            RiderDef::Effect(name) => state.blueprints.id(name).map(Rider::Effect),
+        })
+        .collect()
 }
 
 /// Fire spreading over `tiles` burns tall grass to floor
@@ -1256,6 +1283,67 @@ mod tests {
         );
         cast_at(&mut state, spell, (3, 1));
         assert_eq!(health(&state, target), before - 3);
+    }
+
+    /// A bare room with the real content and the real arcane lance, cast
+    /// under a cooldown discipline of the test's own.
+    fn real_lance() -> (GameState, Entity) {
+        let blueprints = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
+        let mut state = crate::state::tests::bare_state_with(blueprints);
+        see_everything(&mut state);
+        let player = state.player;
+        let _ = state.world.insert_one(
+            player,
+            CooldownCasting {
+                school: School::Arcane,
+                ticks_per_power: TICKS_PER_POWER,
+                stat: Stat::Willpower,
+            },
+        );
+        let id = state.blueprints.id("ArcaneLance").unwrap();
+        let lance = state
+            .spawn(crate::spawn::Spawn::id(id).attached_to(player))
+            .unwrap();
+        (state, lance)
+    }
+
+    fn sturdy(state: &mut GameState, x: i32) -> Entity {
+        thing("ogre").at(x, 1).health(100).hostile().make(state)
+    }
+
+    #[test]
+    fn a_lance_through_two_creatures_leaves_both_open() {
+        let (mut state, lance) = real_lance();
+        let near = sturdy(&mut state, 3);
+        let far = sturdy(&mut state, 5);
+        let aside = thing("bystander")
+            .at(3, 2)
+            .health(100)
+            .hostile()
+            .make(&mut state);
+        cast_at(&mut state, lance, (2, 1));
+        let now = state.now;
+        assert!(crate::effect::is_open(&state.world, near, now));
+        assert!(crate::effect::is_open(&state.world, far, now));
+        assert!(!crate::effect::is_open(&state.world, aside, now));
+    }
+
+    #[test]
+    fn a_lance_into_an_opening_pays_it_then_opens_the_creature_again() {
+        let (mut state, lance) = real_lance();
+        let target = sturdy(&mut state, 3);
+        let old = crate::testkit::open(&mut state, target);
+        let min = state.world.get::<&SpellDamage>(lance).unwrap().min;
+        cast_at(&mut state, lance, (2, 1));
+        let pct = i32::try_from(crate::testkit::OPEN_PCT).unwrap();
+        assert!(
+            100 - health(&state, target) >= min * (100 + pct) / 100,
+            "the old opening paid its bonus"
+        );
+        let now = state.now;
+        let open = crate::effect::openings(&state.world, target, now);
+        assert_eq!(open.len(), 1);
+        assert_ne!(open[0], old, "the old opening was spent and a new one made");
     }
 
     #[test]

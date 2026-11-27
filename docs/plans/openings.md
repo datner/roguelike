@@ -3,7 +3,7 @@ permalink: roguelike/plans/openings
 title: openings
 type: note
 status: open
-open_slices: 4
+open_slices: 3
 ---
 
 # Plan: openings — an opening is seen when it is made and pays the next attack
@@ -149,7 +149,7 @@ committed.
 Done when: the tests above pass, `scripts/check.sh --changed` and `scripts/check.sh nudge` are green,
 the slice is marked done and committed.
 
-### 3. The arcane lance makes openings — open (development)
+### 3. The arcane lance makes openings — done (development)
 
 - Add the part `SpellRiders(Vec<Rider>)`, valid on a spell, listed in `with_components!`.
 - In `spell.rs`, after a spell damages a creature (and spends its opening), apply its `SpellRiders`

@@ -29,8 +29,8 @@ macro_rules! with_components {
         $callback! {
             plain: [
                 Name, Appearance, Health, Armor, Melee, Speed, Body, Equippable, Stats, Weapon,
-                Throwable, Ammo, Projectile, Launcher, Quiver, Spell, SpellDamage, Area,
-                SummonLimit, BloodCasting, Focus, Fizzle, Chain, Delay, Blast, CooldownCasting,
+                Throwable, Ammo, Projectile, Launcher, Quiver, Spell, SpellDamage, SpellRiders,
+                Area, SummonLimit, BloodCasting, Focus, Fizzle, Chain, Delay, Blast, CooldownCasting,
                 ManaCasting, Mana, Bleeding, Regeneration, Morale, Hardiness, WindUp, Duration,
                 Graze, Deflect, Light, Strikes, Spends,
                 /// The verb its use is logged with (a language part, like `Name`).
@@ -413,6 +413,12 @@ pub struct Spell {
     pub range: i32,
     pub power: i32,
 }
+
+/// Spell part: what the spell does to each creature it damaged, after the
+/// damage and the spend of any opening (ADR 0036). Effects by blueprint name,
+/// resolved when it is cast; a part of its own so `SpellDamage` stays damage.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SpellRiders(pub Vec<crate::technique::RiderDef>);
 
 /// Spell part: hits the first creature on the line for `min..=max` plus the
 /// caster's modifier for the stat of the discipline casting it, resisted by
