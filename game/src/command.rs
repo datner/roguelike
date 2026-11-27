@@ -6,7 +6,7 @@ use hecs::Entity;
 use rand::RngExt;
 
 use crate::action::{
-    Action, ActionId, Any, Asked, Done, Exit, How, MAX_REACTIONS, On, Reach, Verb, Why,
+    Action, Any, Asked, Cause, Done, Exit, How, MAX_REACTIONS, On, Reach, Verb, Why,
 };
 use crate::ammo;
 use crate::combat;
@@ -94,13 +94,13 @@ impl DamageCause {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Command {
     /// Step, or bump what is in the way.
-    Move(Move, Option<ActionId>),
+    Move(Move, Option<Cause>),
     /// Do nothing for a standard action.
-    Wait(Wait, Option<ActionId>),
-    PickUp(verbs::PickUp, Option<ActionId>),
-    Drop(verbs::Drop, Option<ActionId>),
-    Equip(verbs::Equip, Option<ActionId>),
-    Unequip(verbs::Unequip, Option<ActionId>),
+    Wait(Wait, Option<Cause>),
+    PickUp(verbs::PickUp, Option<Cause>),
+    Drop(verbs::Drop, Option<Cause>),
+    Equip(verbs::Equip, Option<Cause>),
+    Unequip(verbs::Unequip, Option<Cause>),
     /// Hurl `item`, carried or equipped, at the tile `at`. It flies to the
     /// first creature or wall on the line (ADR 0013) and comes to rest there.
     Throw {
@@ -114,9 +114,9 @@ pub(crate) enum Command {
         actor: Entity,
         at: (i32, i32),
     },
-    Draw(verbs::Draw, Option<ActionId>),
-    Nock(verbs::Nock, Option<ActionId>),
-    Quiver(verbs::Quiver, Option<ActionId>),
+    Draw(verbs::Draw, Option<Cause>),
+    Nock(verbs::Nock, Option<Cause>),
+    Quiver(verbs::Quiver, Option<Cause>),
     /// Cast `spell`, which `actor` knows, at the tile `at` (ADR 0014).
     Cast {
         actor: Entity,
@@ -129,34 +129,34 @@ pub(crate) enum Command {
         technique: Entity,
         at: (i32, i32),
     },
-    Ride(verbs::Ride, Option<ActionId>),
-    Recharge(verbs::Recharge, Option<ActionId>),
-    Study(verbs::Study, Option<ActionId>),
-    Practice(verbs::Practice, Option<ActionId>),
-    Salvage(verbs::Salvage, Option<ActionId>),
-    Craft(verbs::Craft, Option<ActionId>),
-    Close(verbs::Close, Option<ActionId>),
-    Fall(verbs::Fall, Option<ActionId>),
-    Sink(verbs::Sink, Option<ActionId>),
-    Sprint(verbs::Sprint, Option<ActionId>),
-    Descend(verbs::Descend, Option<ActionId>),
-    Ascend(verbs::Ascend, Option<ActionId>),
-    WaitForPhase(verbs::WaitForPhase, Option<ActionId>),
-    FollowStyle(verbs::FollowStyle, Option<ActionId>),
-    SpendMana(verbs::SpendMana, Option<ActionId>),
+    Ride(verbs::Ride, Option<Cause>),
+    Recharge(verbs::Recharge, Option<Cause>),
+    Study(verbs::Study, Option<Cause>),
+    Practice(verbs::Practice, Option<Cause>),
+    Salvage(verbs::Salvage, Option<Cause>),
+    Craft(verbs::Craft, Option<Cause>),
+    Close(verbs::Close, Option<Cause>),
+    Fall(verbs::Fall, Option<Cause>),
+    Sink(verbs::Sink, Option<Cause>),
+    Sprint(verbs::Sprint, Option<Cause>),
+    Descend(verbs::Descend, Option<Cause>),
+    Ascend(verbs::Ascend, Option<Cause>),
+    WaitForPhase(verbs::WaitForPhase, Option<Cause>),
+    FollowStyle(verbs::FollowStyle, Option<Cause>),
+    SpendMana(verbs::SpendMana, Option<Cause>),
     Attack {
         attacker: Entity,
         target: Entity,
     },
-    Damage(Damage, Option<ActionId>),
-    Die(verbs::Die, Option<ActionId>),
-    UseUp(verbs::UseUp, Option<ActionId>),
-    Dismiss(verbs::Dismiss, Option<ActionId>),
-    ApplyEffect(verbs::ApplyEffect, Option<ActionId>),
-    ModifyDuration(verbs::ModifyDuration, Option<ActionId>),
-    ExpireEffect(verbs::ExpireEffect, Option<ActionId>),
-    BleedTick(verbs::BleedTick, Option<ActionId>),
-    Regenerate(verbs::Regenerate, Option<ActionId>),
+    Damage(Damage, Option<Cause>),
+    Die(verbs::Die, Option<Cause>),
+    UseUp(verbs::UseUp, Option<Cause>),
+    Dismiss(verbs::Dismiss, Option<Cause>),
+    ApplyEffect(verbs::ApplyEffect, Option<Cause>),
+    ModifyDuration(verbs::ModifyDuration, Option<Cause>),
+    ExpireEffect(verbs::ExpireEffect, Option<Cause>),
+    BleedTick(verbs::BleedTick, Option<Cause>),
+    Regenerate(verbs::Regenerate, Option<Cause>),
     /// Scheduler only: `actor` remembers where it last saw an enemy, or
     /// forgets (`None`). Queued before it decides (`ai::notice`).
     Notice {
@@ -206,7 +206,7 @@ impl Command {
     /// A verb's command with `cause` as its cause, unless it names its own
     /// (a handler may push an action caused by another, ADR 0037's succubus).
     /// Other commands are no actions and have none.
-    pub(crate) fn caused_by(self, cause: Option<ActionId>) -> Self {
+    pub(crate) fn caused_by(self, cause: Option<Cause>) -> Self {
         match self {
             Command::Move(verb, None) => Command::Move(verb, cause),
             Command::Wait(verb, None) => Command::Wait(verb, cause),
@@ -379,7 +379,7 @@ pub(crate) fn apply_commands(state: &mut GameState) {
 /// unless a part refused it, charge its actor and run its Do. Then tell its
 /// `Done<V>` and `Done<Any>`, whatever the exit. What the Do pushes is queued
 /// before what the Done's handlers push.
-pub(crate) fn bracket<V: Verb>(state: &mut GameState, verb: V, cause: Option<ActionId>) {
+pub(crate) fn bracket<V: Verb>(state: &mut GameState, verb: V, cause: Option<Cause>) {
     let id = state.turn.mint(Action::of_verb(state, &verb), cause);
     let Some(action) = state.turn.action(id).cloned() else {
         return;
@@ -412,7 +412,17 @@ pub(crate) fn bracket<V: Verb>(state: &mut GameState, verb: V, cause: Option<Act
                 {
                     charge(state, action.actor, cost);
                 }
-                Exit::Did(verb.act(state, &action, asked))
+                let (pushed, set_off) = (state.commands.len(), state.set_off.len());
+                let result = verb.act(state, &action, asked);
+                // What the Do pushed is caused by it: a consequence, or a
+                // reaction if it went to `set_off` (an unbracketed riposte).
+                for command in state.commands.iter_mut().skip(pushed) {
+                    *command = command.caused_by(Some(Cause::Consequence(id)));
+                }
+                for command in state.set_off.iter_mut().skip(set_off) {
+                    *command = command.caused_by(Some(Cause::Reaction(id)));
+                }
+                Exit::Did(result)
             }
         }
     };

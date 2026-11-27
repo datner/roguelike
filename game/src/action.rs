@@ -201,8 +201,29 @@ pub(crate) struct Turn {
 #[derive(Debug)]
 struct Entry {
     action: Action,
+    /// Whether it was set off as a reaction, so only reactions count toward
+    /// `MAX_REACTIONS`: a riposte's own damage and death are no deeper a
+    /// reaction than the riposte.
+    reacts: bool,
     /// `None` until its Done; the result is its verb's `Result`.
     exit: Option<Exit<Box<dyn std::any::Any>>>,
+}
+
+/// What pushed an action, and how (ADR 0037, Pushing says what it is).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Cause {
+    /// Part of what is resolving: a Do's push, or a handler's `out.push`.
+    Consequence(ActionId),
+    /// Set off once the cause has resolved whole: `out.react` (a riposte).
+    Reaction(ActionId),
+}
+
+impl Cause {
+    pub(crate) fn id(self) -> ActionId {
+        match self {
+            Cause::Consequence(id) | Cause::Reaction(id) => id,
+        }
+    }
 }
 
 impl Turn {
@@ -212,14 +233,15 @@ impl Turn {
     }
 
     /// Records `action`, caused by `cause`, and gives it its id.
-    pub(crate) fn mint(&mut self, action: Action, cause: Option<ActionId>) -> ActionId {
+    pub(crate) fn mint(&mut self, action: Action, cause: Option<Cause>) -> ActionId {
         let id = self.next_id();
         self.entries.push(Entry {
             action: Action {
                 id,
-                cause,
+                cause: cause.map(Cause::id),
                 ..action
             },
+            reacts: matches!(cause, Some(Cause::Reaction(_))),
             exit: None,
         });
         id
@@ -263,7 +285,10 @@ impl Turn {
 
     /// How many reactions deep `id` is from its root.
     pub(crate) fn depth(&self, id: ActionId) -> usize {
-        self.causes(id).count()
+        std::iter::once(id)
+            .chain(self.causes(id))
+            .filter(|&link| self.entry(link).is_some_and(|entry| entry.reacts))
+            .count()
     }
 
     /// `id`'s cause, its cause's cause, … up to the root. A cause is always
@@ -764,7 +789,7 @@ mod tests {
         state
             .events
             .on::<Done<Wait>, Shoves>(prio::TEST_PART, Side::Actor, |ctx, shoves, ev| {
-                ctx.out.push(step(shoves.0).into());
+                ctx.out.react(step(shoves.0).into());
                 ControlFlow::Continue(ev)
             })
             .on::<Done<Move>, Restless>(prio::TEST_PART, Side::Actor, |ctx, _, ev| {
@@ -795,6 +820,49 @@ mod tests {
     }
 
     #[test]
+    fn only_reactions_count_toward_the_depth() {
+        let mut state = bare_state();
+        let action = Action::of_verb(
+            &state,
+            &Wait {
+                actor: state.player,
+            },
+        );
+        let root = state.turn.mint(action.clone(), None);
+        let riposte = state.turn.mint(action.clone(), Some(Cause::Reaction(root)));
+        let damage = state
+            .turn
+            .mint(action.clone(), Some(Cause::Consequence(riposte)));
+        let death = state.turn.mint(action, Some(Cause::Consequence(damage)));
+
+        assert_eq!(state.turn.depth(riposte), 1);
+        assert_eq!(
+            state.turn.depth(death),
+            1,
+            "its damage and death are no deeper"
+        );
+        assert_eq!(state.turn.root(death), root);
+    }
+
+    #[test]
+    fn what_a_do_pushes_is_caused_by_it() {
+        let mut state = bare_state();
+        let goblin = goblin(&mut state, 5, 5);
+        let id = state.turn.next_id();
+
+        bracket(&mut state, crate::verbs::Fall(goblin), None);
+
+        let queued: Vec<Command> = state.commands.iter().copied().collect();
+        assert_eq!(
+            queued,
+            [Command::Die(
+                crate::verbs::Die { entity: goblin },
+                Some(Cause::Consequence(id))
+            )]
+        );
+    }
+
+    #[test]
     fn what_a_do_pushes_runs_before_what_its_done_pushes() {
         let mut state = bare_state();
         let player = state.player;
@@ -820,7 +888,7 @@ mod tests {
             queued,
             [
                 Command::FindItems(player),
-                Command::Wait(Wait { actor: player }, Some(id)),
+                Command::Wait(Wait { actor: player }, Some(Cause::Consequence(id))),
             ]
         );
     }

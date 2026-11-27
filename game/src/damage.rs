@@ -81,7 +81,7 @@ impl Verb for Damage {
         }
     }
 
-    fn act(self, state: &mut GameState, action: &Action, asked: Asked<Taken>) -> i32 {
+    fn act(self, state: &mut GameState, _: &Action, asked: Asked<Taken>) -> i32 {
         let Damage { target, cause, .. } = self;
         if !state.world.satisfies::<&Health>(target) {
             return 0;
@@ -159,9 +159,7 @@ impl Verb for Damage {
         // on-hit effects on the victim fizzle instead of being announced
         // first: `Done<Damage>` fires after this Do.
         if remaining <= 0 {
-            state
-                .commands
-                .push_back(Command::from(Die { entity: target }).caused_by(Some(action.id)));
+            state.commands.push_back(Die { entity: target }.into());
         }
         dealt
     }

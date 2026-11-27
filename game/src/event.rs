@@ -14,7 +14,7 @@ use std::ops::ControlFlow;
 use hecs::{Component, Entity, World};
 use rand_pcg::Pcg64;
 
-use crate::action::{Action, ActionId, Turn};
+use crate::action::{Action, ActionId, Cause, Turn};
 use crate::blueprint::Blueprints;
 use crate::command::Command;
 use crate::entity::Attachments;
@@ -88,7 +88,8 @@ impl Out {
 
     /// A consequence: queued on `commands`, part of what is resolving.
     pub fn push(&mut self, command: Command) {
-        self.pushed.push(command.caused_by(self.cause));
+        self.pushed
+            .push(command.caused_by(self.cause.map(Cause::Consequence)));
     }
 
     #[cfg_attr(
@@ -98,7 +99,8 @@ impl Out {
     /// A reaction: queued on `set_off`, run once the action has resolved
     /// whole (a riposte).
     pub fn react(&mut self, command: Command) {
-        self.reacted.push(command.caused_by(self.cause));
+        self.reacted
+            .push(command.caused_by(self.cause.map(Cause::Reaction)));
     }
 
     /// The consequences, then the reactions.

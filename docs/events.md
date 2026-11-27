@@ -101,13 +101,13 @@ fire(AttackOdds, defender)        holders = [defender, chainmail, OffBalance, St
 ## The bracket (`game/src/action.rs`, `command::bracket`)
 
 Every action runs as Attempt, Do, Done (ADR 0037). A **verb** is a `Copy` struct with
-`impl Verb`; its `Command` variant holds it and the `ActionId` that caused it (`None` for a root,
+`impl Verb`; its `Command` variant holds it and its `Cause` (`Consequence(id)` or `Reaction(id)`; `None` for a root,
 such as the player's input or an AI's choice). `apply_commands` sends it to `bracket`, which:
 
 1. builds the `Action` (`Action::of`: actor, verb, `on`, means, reach, skills, followed styles,
    `with`) and mints it into `state.turn` with its cause;
 2. ends it `Interrupted` if a participant is `Dead` or despawned, or `Refused` with reason
-   `exhausted` if it is more than `MAX_REACTIONS` (3) reactions deep from its root; in both cases
+   `exhausted` if it is more than `MAX_REACTIONS` (3) reactions deep from its root (only `Reaction` links count: a riposte's `Damage` and `Die` are no deeper than it); in both cases
    no part is asked;
 3. asks its **Attempt** (`action::attempt`): `Attempt<V>` fired as a question at the actor
    (`Side::Actor`), then at the entity it acts on (`Side::On`; a tile is none). Each handler gets
@@ -118,7 +118,9 @@ such as the player's input or an AI's choice). `apply_commands` sends it to `bra
    the answer;
 4. unless refused, charges the verb's `cost` (only if the actor is its root's actor: a step pushed
    on someone else's turn is free) and runs the **Do**, `Verb::act`, with the `Asked`. The Do is
-   the only mutation, fires no event, and returns the verb's `Result`;
+   the only mutation, fires no event, and returns the verb's `Result`. What it pushes is stamped
+   caused by it, a `Consequence` on `commands` and a `Reaction` on `set_off`, so a Do never names
+   its own cause;
 5. records the `Exit` (`Did(result)`, `Refused(why)` or `Interrupted`) in the turn, then fires
    `Done<V>` and then `Done<Any>`, for real, at the actor, then at what it acted on, whatever the
    exit.
