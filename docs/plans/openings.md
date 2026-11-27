@@ -41,6 +41,12 @@ builds do (the pit fighter's headbutt and shoves; techniques, knives, later styl
   that spends; if none is marked, its first damaging part does. Content with two is refused at load;
   a spell builder, when one exists, makes the player mark which part spends. Why: with two spenders
   in one action the player cannot predict which takes the opening; with one there is nothing to rank.
+- **Whether an action spends is decided once.** When its spending part first resolves, the target's
+  openness is read and held for the whole action. An echo (a crit that recasts, any repeat an action
+  makes of itself) is the same action and takes the same branch: a spend-or-backfire spell that
+  spent echoes its payoff, one that found no opening echoes its backfire. Why: luck amplifies a
+  decision, never reverses one; the player chose by the `!`, and a lucky roll must not punish it.
+  Echoes don't exist yet; this holds for when they do.
 - **An action resolves whole before what it sets off.** Traps it springs, ripostes, delayed effects
   it triggers resolve after its last entry. Between actions, order is time, which the player sees
   (a telegraph, a delayed effect's tick, a step onto a trap). So when the player acts, its spending
