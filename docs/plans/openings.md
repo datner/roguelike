@@ -3,7 +3,7 @@ permalink: roguelike/plans/openings
 title: openings
 type: note
 status: open
-open_slices: 6
+open_slices: 5
 ---
 
 # Plan: openings — an opening is seen when it is made and pays the next attack
@@ -104,7 +104,7 @@ builds do (the pit fighter's headbutt and shoves; techniques, knives, later styl
 
 ## Slices
 
-### 1. Sure and spent by any attack — open (design)
+### 1. Sure and spent by any attack — done (design)
 
 - Rename `OffBalance.hit_bp` to `bonus_pct`; set it to 25 in `data/entities/OffBalance.ron` (and its
   comment); bump `SAVE_VERSION`; regenerate `fixtures/data/` with `scripts/fixtures.sh`.

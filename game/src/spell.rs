@@ -888,9 +888,10 @@ pub(crate) fn cast(state: &mut GameState, actor: Entity, spell: Entity, at: (i32
             let hit = roll_strike(&mut state.rngs.combat, strike);
             let away = ranged::position(state, target)
                 .map_or(0, |at| ranged::distance(footprint.centre, at));
+            let bonus = crate::effect::pay(state, target, strike.spends);
             state.commands.push_back(Command::DealDamage {
                 target,
-                amount: (hit.amount - falloff * away).max(0),
+                amount: crate::effect::paid((hit.amount - falloff * away).max(0), bonus),
                 cause: DamageCause::Spell {
                     caster: actor,
                     types: strike.types,
@@ -1005,9 +1006,10 @@ pub(crate) fn detonate(state: &mut GameState, caster: Entity, at: (i32, i32), bl
     for target in caught {
         let hit = roll_strike(&mut state.rngs.combat, strike);
         let away = ranged::position(state, target).map_or(0, |pos| ranged::distance(at, pos));
+        let bonus = crate::effect::pay(state, target, strike.spends);
         state.commands.push_back(Command::DealDamage {
             target,
-            amount: (hit.amount - blast.area.falloff * away).max(0),
+            amount: crate::effect::paid((hit.amount - blast.area.falloff * away).max(0), bonus),
             cause: DamageCause::Spell {
                 caster,
                 types: blast.types,
@@ -1224,6 +1226,36 @@ mod tests {
         assert_eq!(Armor::uniform(5).against(DamageTypes::default()), 0);
         cast_at(&mut state, spell, (3, 1));
         assert_eq!(health(&state, target), 7);
+    }
+
+    #[test]
+    fn a_spell_into_an_opening_pays_and_spends_it_and_the_next_cast_does_not() {
+        let (mut state, spell) = caster();
+        let target = goblin(&mut state, 3);
+        crate::testkit::open(&mut state, target);
+        let shot = crate::aim::Shot::Cast(crate::view::ItemRef::of(&state.world, spell).unwrap());
+        let preview = crate::aim::aim(&state, shot, (3, 1)).unwrap().opening;
+        let pct = crate::testkit::OPEN_PCT;
+        assert_eq!(
+            preview,
+            Some(crate::aim::Opening::Open {
+                pays: vec!["firebolt".to_string()],
+                pct
+            })
+        );
+        cast_at(&mut state, spell, (3, 1));
+        let pct = i32::try_from(pct).unwrap();
+        assert_eq!(health(&state, target), 10 - 3 * (100 + pct) / 100);
+        assert!(!crate::effect::is_open(&state.world, target, state.now));
+
+        let before = health(&state, target);
+        let _ = state.world.remove_one::<Recharging>(spell);
+        assert_eq!(
+            crate::aim::aim(&state, shot, (3, 1)).unwrap().opening,
+            Some(crate::aim::Opening::Shut)
+        );
+        cast_at(&mut state, spell, (3, 1));
+        assert_eq!(health(&state, target), before - 3);
     }
 
     #[test]

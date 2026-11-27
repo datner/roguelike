@@ -33,6 +33,8 @@ struct Ready {
     range: i32,
     /// `None` for a spell that does no damage.
     strike: Option<Strike>,
+    /// What strikes, by bare noun: the missile, the spell, the technique.
+    what: String,
 }
 
 /// What a shot at one tile would do.
@@ -70,9 +72,31 @@ pub struct Aim {
     /// A bolt whose first victim stands in cover: the chance, out of 10 000,
     /// that a boulder stops it; 0 otherwise. (A missile's cover is in `chances`.)
     pub cover_bp: u32,
-    /// Percent more damage the blow deals because its target is an opening it
-    /// spends (`Spends`); `None` otherwise.
-    pub opening: Option<u32>,
+    /// Whether the one creature it would strike is an opening, and what pays
+    /// into it (ADR 0036), from the code the attack runs; `None` with no one
+    /// target (nothing caught, an area) or no damage.
+    pub opening: Option<Opening>,
+}
+
+/// The aimed-at creature's opening, as the attack would find it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Opening {
+    /// Not open: the attack pays nothing more.
+    Shut,
+    /// Open: the parts of the attack that pay into it, by bare noun, and the
+    /// percent more each deals.
+    Open { pays: Vec<String>, pct: u32 },
+}
+
+/// `target`'s opening as an attack named `what` that `spends` would find it.
+fn opening(state: &GameState, target: Entity, what: String, spends: u32) -> Opening {
+    match crate::effect::bonus(state, target, spends) {
+        Some(pct) => Opening::Open {
+            pays: vec![what],
+            pct,
+        },
+        None => Opening::Shut,
+    }
 }
 
 /// Chances, out of 10 000, of each way a shot can land that does damage.
@@ -85,31 +109,36 @@ pub struct Chances {
 
 /// The shot as it would go now, or why it can't; for the player.
 fn ready(state: &GameState, shot: Shot) -> Result<Ready, String> {
-    let (range, strike) = match shot {
+    let (range, strike, what) = match shot {
         Shot::Throw(item) => {
             let item = item
                 .find(&state.world, &held(state))
                 .ok_or_else(|| "You do not have that.".to_string())?;
             let ready = ready_throw(state, state.player, item)?;
-            (ready.range, Some(ready.strike))
+            (ready.range, Some(ready.strike), noun(state, item))
         }
         Shot::Fire => {
             let ready = ready_fire(state, state.player)?;
-            (ready.range, Some(ready.strike))
+            (ready.range, Some(ready.strike), noun(state, ready.missile))
         }
         Shot::Cast(spell) => {
             let spell = spell
                 .find(&state.world, &castable(state))
                 .ok_or_else(|| "You don't know that spell.".to_string())?;
             let ready = ready_cast(state, state.player, spell)?;
-            (ready.range, ready.strike)
+            (ready.range, ready.strike, noun(state, spell))
         }
         Shot::Technique(technique) => {
-            let ready = technique::ready(state, state.player, find_technique(state, technique)?)?;
-            (ready.reach, Some(ready.strike))
+            let technique = find_technique(state, technique)?;
+            let ready = technique::ready(state, state.player, technique)?;
+            (ready.reach, Some(ready.strike), noun(state, technique))
         }
     };
-    Ok(Ready { range, strike })
+    Ok(Ready {
+        range,
+        strike,
+        what,
+    })
 }
 
 fn find_technique(state: &GameState, technique: ItemRef) -> Result<Entity, String> {
@@ -223,7 +252,9 @@ pub fn aim(state: &GameState, shot: Shot, at: (i32, i32)) -> Option<Aim> {
         point_blank: matches!(shot, Shot::Fire) && point_blank(state, state.player),
         aimed: strike.aimed,
         cover_bp: 0,
-        opening: None,
+        opening: flight
+            .hit
+            .map(|target| opening(state, target, ready.what.clone(), strike.spends)),
     })
 }
 
@@ -240,6 +271,12 @@ fn aim_cast(state: &GameState, spell: ItemRef, at: (i32, i32)) -> Option<Aim> {
         at,
         &mut state.rngs.spell.clone(),
     )?;
+    let opening = match (ready.strike, ready.area, footprint.caught.first()) {
+        (Some(strike), None, Some(&target)) => {
+            Some(opening(state, target, noun(state, spell), strike.spends))
+        }
+        _ => None,
+    };
     Some(Aim {
         origin: origin(state)?,
         range: ready.range,
@@ -265,7 +302,7 @@ fn aim_cast(state: &GameState, spell: ItemRef, at: (i32, i32)) -> Option<Aim> {
         chances: None,
         point_blank: false,
         aimed: false,
-        opening: None,
+        opening,
     })
 }
 
@@ -331,13 +368,7 @@ fn aim_technique(state: &GameState, technique: ItemRef, at: (i32, i32)) -> Optio
         cover_bp: 0,
         point_blank: shot.is_some()
             && stand.is_some_and(|stand| crate::ranged::point_blank_at(state, state.player, stand)),
-        opening: single
-            .filter(|&target| {
-                shot.is_none()
-                    && !crate::effect::openings(&state.world, target, state.now).is_empty()
-            })
-            .map(|_| strike.spends)
-            .filter(|&pct| pct > 0),
+        opening: single.map(|target| opening(state, target, noun(state, technique), strike.spends)),
     })
 }
 

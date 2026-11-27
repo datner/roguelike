@@ -7,7 +7,7 @@ use hecs::{Entity, World};
 use rand::RngExt;
 use rand_pcg::Pcg64;
 
-use crate::command::{Command, DamageCause, dispatch};
+use crate::command::{Command, DamageCause, set_off};
 use crate::effect::BASIS_POINTS;
 use crate::entity::{
     Armor, DamageType, DamageTypes, Deflect, Footwork, Graze, Health, Launcher, Melee, Natural,
@@ -247,8 +247,8 @@ pub(crate) struct BlowMods {
     pub xp_pct: u32,
     /// Struck with the body, whatever is wielded (`Blow::unarmed`).
     pub unarmed: bool,
-    /// Percent more damage when the target is an opening, and a hit then ends
-    /// it (`Spends`, ADR 0029).
+    /// Percent more damage when the target is an opening, if more than the
+    /// opening's own (`Spends`, ADR 0036).
     pub spends: u32,
 }
 
@@ -304,20 +304,18 @@ pub(crate) fn blow(
     }
     if let Outcome::Hit | Outcome::Graze = outcome {
         let hit = roll_strike(&mut state.rngs.combat, strike);
-        // An opening is spent by a blow that hits it: the bonus is for a hit
-        // alone, so a graze cannot farm one (ADR 0029).
-        let opened = outcome == Outcome::Hit
-            && strike.spends > 0
-            && !crate::effect::openings(&state.world, target, state.now).is_empty();
-        let amount = if opened {
-            BlowMods {
-                damage_pct: mods.damage_pct + i32::try_from(strike.spends).unwrap_or(0),
-                ..mods.clone()
-            }
-            .scale(hit.amount)
-        } else {
-            mods.scale(hit.amount)
-        };
+        // Any blow that hits an opening pays into it and spends it, read at
+        // the hit (ADR 0036). An opening is always hit fully, so a graze here
+        // found none.
+        let bonus = (outcome == Outcome::Hit)
+            .then(|| crate::effect::pay(state, target, strike.spends))
+            .flatten();
+        let opened = bonus.is_some();
+        let amount = BlowMods {
+            damage_pct: mods.damage_pct + i32::try_from(bonus.unwrap_or(0)).unwrap_or(0),
+            ..mods.clone()
+        }
+        .scale(hit.amount);
         let graze = outcome == Outcome::Graze;
         state.commands.push_back(Command::DealDamage {
             target,
@@ -329,9 +327,6 @@ pub(crate) fn blow(
                 opened,
             },
         });
-        if opened {
-            crate::effect::spend(state, target);
-        }
     }
     // Only a fight teaches: hitting a friend or a summon of your own does not.
     if side::enemies(&state.world, attacker, target) {
@@ -676,11 +671,16 @@ pub(crate) fn odds_explained(
         };
         reasons.push(Reason { what, bp });
     }
-    if strike.spends > 0 && !crate::effect::openings(world, defender, state.now).is_empty() {
-        // Not a part of the hit chance, so it moves none of it.
+    // An opening is hit for sure (ADR 0036): after every part has had its say,
+    // so nothing takes it away, and the rest of the odds are asked only after
+    // a miss.
+    if let Some(pct) = crate::effect::bonus(state, defender, strike.spends) {
+        let before = ev.hit_bp;
+        ev.hit_bp = ev.hit_bp.max(CERTAIN);
+        ev.perfect_bp = 0;
         reasons.push(Reason {
-            what: format!("an opening, +{}% damage", strike.spends),
-            bp: 0,
+            what: format!("an opening: sure, +{pct}%"),
+            bp: i32::try_from(ev.hit_bp - before).unwrap_or(0),
         });
     }
     (ev, reasons)
@@ -788,7 +788,7 @@ pub(crate) fn announce(
             state
                 .log
                 .push_with(struck.sentence("dodge", "perfectly"), why);
-            let _ = dispatch(
+            let _ = set_off(
                 state,
                 target,
                 PerfectDodge {
@@ -808,7 +808,7 @@ pub(crate) fn announce(
                 )),
                 why,
             );
-            let _ = dispatch(
+            let _ = set_off(
                 state,
                 target,
                 Deflected {
@@ -1645,21 +1645,26 @@ mod odds_tests {
     }
 
     #[test]
-    fn a_part_that_moves_the_odds_is_named() {
+    fn an_opening_is_named_sure_with_what_it_pays() {
         let data = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
         let mut state = crate::state::tests::bare_state_with(data);
         let goblin = state
             .spawn(crate::spawn::Spawn::blueprint("Goblin").at(2, 1))
             .unwrap();
         let off_balance = state.blueprints.id("OffBalance").unwrap();
+        let pct = state
+            .blueprints
+            .by_id(off_balance)
+            .unwrap()
+            .bonus_pct()
+            .unwrap();
         crate::effect::apply_effect(&mut state, goblin, off_balance);
         let player = state.player;
         let strike = strike_of(&state, player);
         let (odds, reasons) = odds_explained(&state, &strike, player, goblin);
-        assert!(
-            reasons.iter().any(|r| r.what == "reeling" && r.bp > 0),
-            "{reasons:?}"
-        );
+        assert_eq!(odds.hit_bp, CERTAIN);
+        let named = format!("an opening: sure, +{pct}%");
+        assert!(reasons.iter().any(|r| r.what == named), "{reasons:?}");
         let sum: i32 = reasons.iter().map(|r| r.bp).sum();
         assert_eq!(sum, i32::try_from(odds.hit_bp).unwrap());
     }
@@ -1721,7 +1726,13 @@ mod odds_tests {
         assert_eq!(reeling_effects(&state, goblin), 1);
         let (twice, reasons) = odds_explained(&state, &strike, player, goblin);
         assert_eq!(twice.hit_bp, once.hit_bp, "the bonus counts once");
-        assert_eq!(reasons.iter().filter(|r| r.what == "reeling").count(), 1);
+        assert_eq!(
+            reasons
+                .iter()
+                .filter(|r| r.what.contains("opening"))
+                .count(),
+            1
+        );
     }
 
     #[test]
@@ -1770,28 +1781,60 @@ mod odds_tests {
     }
 
     #[test]
-    fn a_blow_that_does_not_hit_leaves_the_opening_and_its_damage_unboosted() {
+    fn a_blow_at_an_opening_always_hits_fully_however_poor() {
         let (mut state, goblin) = knifer();
-        crate::testkit::open(&mut state, goblin);
         let player = state.player;
         let mut mods = BlowMods::bump(&state.world, player);
         mods.accuracy = -1_000;
-        let mut missed = 0;
-        for _ in 0..40 {
-            let before = state.world.get::<&Health>(goblin).unwrap().current;
+        for _ in 0..20 {
+            crate::testkit::open(&mut state, goblin);
             let outcome = blow(&mut state, player, goblin, &mods).unwrap();
             crate::command::apply_commands(&mut state);
-            let open = !crate::effect::openings(&state.world, goblin, state.now).is_empty();
-            let lost = before - state.world.get::<&Health>(goblin).unwrap().current;
-            if outcome == Outcome::Hit {
-                assert!(!open, "a hit spends it");
-                break;
-            }
-            missed += 1;
-            assert!(open, "{outcome:?} leaves it");
-            assert!(lost < 3, "{outcome:?} took {lost}: no bonus without a hit");
+            assert_eq!(outcome, Outcome::Hit);
+            assert!(!crate::effect::is_open(&state.world, goblin, state.now));
         }
-        assert!(missed > 0, "something short of a hit came first");
+    }
+
+    #[test]
+    fn a_hostile_hits_an_open_player_for_sure() {
+        let (mut state, goblin) = knifer();
+        let player = state.player;
+        thing("club")
+            .item()
+            .weapon(2, 2, Stat::Strength)
+            .equipped_on(goblin, 2)
+            .make(&mut state);
+        let mut mods = BlowMods::bump(&state.world, goblin);
+        mods.accuracy = -1_000;
+        crate::testkit::open(&mut state, player);
+        let before = state.world.get::<&Health>(player).unwrap().current;
+        assert_eq!(blow(&mut state, goblin, player, &mods), Some(Outcome::Hit));
+        crate::command::apply_commands(&mut state);
+        assert!(state.world.get::<&Health>(player).unwrap().current < before);
+        assert!(!crate::effect::is_open(&state.world, player, state.now));
+    }
+
+    #[test]
+    fn a_wind_up_is_hit_for_sure_and_paid_into() {
+        let (mut state, goblin) = knifer();
+        let player = state.player;
+        crate::testkit::sure_hits(&mut state, player);
+        let (_, plain) = bump_loss(&mut state, goblin);
+        thing("wind-up")
+            .with(crate::entity::Telegraph {
+                technique: player,
+                tiles: Vec::new(),
+            })
+            .attached_to(goblin)
+            .make(&mut state);
+        let strike = strike_of(&state, player);
+        let mut poor = strike;
+        poor.accuracy = -1_000;
+        assert_eq!(odds(&state, &poor, player, goblin).hit_bp, CERTAIN);
+        let (outcome, paid) = bump_loss(&mut state, goblin);
+        assert_eq!(outcome, Outcome::Hit);
+        // Whether the wind-up goes on is the stagger's rule, not the spend's.
+        assert_eq!(paid, plain * 2, "the knife's Spends(100) is the larger");
     }
 
     #[test]
@@ -1811,16 +1854,16 @@ mod odds_tests {
         let (odds, open) = reasons_now(&state);
         assert!(
             open.iter()
-                .any(|r| r.what == "an opening, +100% damage" && r.bp == 0),
+                .any(|r| r.what == "an opening: sure, +100%" && r.bp > 0),
             "{open:?}"
         );
         let sum: i32 = open.iter().map(|r| r.bp).sum();
         assert_eq!(sum, i32::try_from(odds.hit_bp).unwrap());
-        assert!(explain(&odds, &open).contains("an opening, +100% damage"));
+        assert!(explain(&odds, &open).contains("an opening: sure, +100%"));
     }
 
     #[test]
-    fn a_shot_a_spell_and_a_bump_without_the_part_spend_nothing() {
+    fn only_a_bumps_mods_carry_a_weapons_spends() {
         let (mut state, goblin) = knifer();
         crate::testkit::open(&mut state, goblin);
         let player = state.player;

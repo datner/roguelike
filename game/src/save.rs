@@ -44,7 +44,7 @@ use crate::technique::{Missing, Names, TechniqueDef};
 use crate::time::{Tick, Timer, Timers};
 
 /// Bumped on any change to the format. Older saves are refused, not migrated.
-pub const SAVE_VERSION: u32 = 84;
+pub const SAVE_VERSION: u32 = 85;
 
 #[derive(Debug)]
 pub enum SaveError {
@@ -313,8 +313,10 @@ enum CustomSaved {
 /// Serializes `state`. Only valid between player turns, with the command
 /// queue empty.
 pub fn to_ron(state: &GameState) -> Result<String, SaveError> {
-    if !state.commands.is_empty() {
-        return Err(SaveError::CommandsPending(state.commands.len()));
+    if !state.commands.is_empty() || !state.set_off.is_empty() {
+        return Err(SaveError::CommandsPending(
+            state.commands.len() + state.set_off.len(),
+        ));
     }
 
     let order = save_order(&state.world)?;
@@ -469,6 +471,7 @@ pub fn from_ron(text: &str, blueprints: Blueprints) -> Result<GameState, LoadErr
         log: save.log,
         rngs: save.rngs,
         commands: VecDeque::new(),
+        set_off: VecDeque::new(),
         events: event_registry(),
         blueprints,
         player: entity(save.player)?,
@@ -1134,7 +1137,7 @@ mod tests {
         );
         let goblin = thing("goblin").at(3, 1).health(5).make(&mut state);
         thing("reeling")
-            .with(OffBalance { hit_bp: 2_000 })
+            .with(OffBalance { bonus_pct: 25 })
             .with(crate::entity::Timed {
                 start: Tick::default(),
                 duration: 300,

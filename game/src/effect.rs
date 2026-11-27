@@ -79,10 +79,67 @@ pub(crate) fn openings(world: &World, creature: Entity, now: Tick) -> Vec<Entity
         .collect()
 }
 
+/// Whether `creature` is open (ADR 0036): an active `OffBalance` on it, or a
+/// wind-up under way. Everything that asks whether a creature is open asks
+/// this.
+pub(crate) fn is_open(world: &World, creature: Entity, now: Tick) -> bool {
+    !openings(world, creature, now).is_empty()
+        || crate::technique::winding_up(world, creature).is_some()
+}
+
+/// How much more an attack that `spends` (its own `Spends`, or 0) deals if it
+/// hits `creature` now: `None` when it is not open, else the larger of
+/// `spends` and the opening's `bonus_pct` (a wind-up's is the one content's
+/// `OffBalance` gives). Pure, so the odds, the aim and the attack agree.
+pub(crate) fn bonus(state: &GameState, creature: Entity, spends: u32) -> Option<u32> {
+    let world = &state.world;
+    if !is_open(world, creature, state.now) {
+        return None;
+    }
+    let held = openings(world, creature, state.now)
+        .into_iter()
+        .filter_map(|effect| {
+            world
+                .get::<&OffBalance>(effect)
+                .ok()
+                .map(|off| off.bonus_pct)
+        })
+        .max();
+    let opening = held.or_else(|| {
+        let id = state.blueprints.id("OffBalance")?;
+        state.blueprints.by_id(id)?.bonus_pct()
+    });
+    Some(opening.unwrap_or(0).max(spends))
+}
+
+/// What an attack that `spends` and has just hit `target` pays into an
+/// opening (`bonus`), read at the hit; an open target's opening is spent here
+/// (ADR 0036). Every attack's hit calls it once per creature: a blow, a shot,
+/// a spell's damage at each creature it catches.
+pub(crate) fn pay(state: &mut GameState, target: Entity, spends: u32) -> Option<u32> {
+    let paid = bonus(state, target, spends);
+    if paid.is_some() {
+        spend(state, target);
+    }
+    paid
+}
+
+/// `amount` of damage with `bonus` (from `bonus`) added, in percent.
+pub(crate) fn paid(amount: i32, bonus: Option<u32>) -> i32 {
+    amount * (100 + i32::try_from(bonus.unwrap_or(0)).unwrap_or(0)) / 100
+}
+
 /// Ends `creature`'s opening now, through `ModifyDuration`'s own rule: what is
-/// left of it is scaled to nothing, and its expiry follows at once. Called
-/// by the blow that hit it, so a rider that reopens it in the same blow lands
-/// on a creature that is no longer open.
+/// left of it is scaled to nothing, and its expiry follows at once. A wind-up
+/// is open but not spent: it goes on.
+///
+/// An opening is spent by an action, not by a hit (ADR 0036): the action reads
+/// whether a creature is open when it first hits it (`bonus`) and spends it
+/// there, before any rider, so a rider that reopens it lands on a creature
+/// that is no longer open. No action has an identity yet: today every action
+/// hits a creature at most once and nothing echoes, so reading openness at
+/// the hit is deciding once per action. The first action that hits one
+/// creature twice, or echoes, needs the action id ADR 0036 describes.
 pub(crate) fn spend(state: &mut GameState, creature: Entity) {
     for effect in openings(&state.world, creature, state.now) {
         modify_duration(state, effect, DurationChange::ScaleRemaining(0));

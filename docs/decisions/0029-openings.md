@@ -9,6 +9,9 @@ status: accepted
 
 Date: 2026-11-16
 
+Partly superseded by [[0036-an-opening-is-sure-and-spent-by-an-action]]: what spends an opening,
+why a spent one ends and how it is shown.
+
 ## Context
 
 Off balance only added to the odds of a hit, so nothing rewarded setting one up. The turn-feel plan

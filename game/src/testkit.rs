@@ -246,12 +246,17 @@ pub(crate) fn sure_hits(state: &mut GameState, entity: Entity) {
         .expect("entity exists");
 }
 
+/// What an opening made by `open` pays, in percent: the tests' own number.
+pub(crate) const OPEN_PCT: u32 = 50;
+
 /// Makes `creature` an opening by hand: an `OffBalance` effect on it that has
 /// just started, with no blueprint needed. For tests about what an opening
 /// does, not about how one is made.
 pub(crate) fn open(state: &mut GameState, creature: Entity) -> Entity {
     thing("reeling")
-        .with(crate::entity::OffBalance { hit_bp: 2_000 })
+        .with(crate::entity::OffBalance {
+            bonus_pct: OPEN_PCT,
+        })
         .with(crate::entity::Timed {
             start: state.now,
             duration: 300,

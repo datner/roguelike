@@ -449,12 +449,18 @@ pub(crate) fn launch(state: &mut GameState, actor: Entity, ready: Ready, at: (i3
         land(state, item, flight.landing);
     }
     if let Some(hit) = hit {
+        // A shot that hits an opening pays into it and spends it (ADR 0036),
+        // before the aimed hit below makes a new one.
+        let bonus = (outcome == Outcome::Hit)
+            .then(|| crate::effect::pay(state, target, ready.strike.spends))
+            .flatten();
+        let amount = crate::effect::paid(hit.amount, bonus);
         state.commands.push_back(Command::DealDamage {
             target,
             amount: if outcome == Outcome::Graze {
-                hit.amount / 2
+                amount / 2
             } else {
-                hit.amount
+                amount
             },
             cause: DamageCause::Ranged {
                 attacker: actor,
@@ -585,6 +591,26 @@ mod tests {
     fn position(state: &GameState, entity: Entity) -> Option<(i32, i32)> {
         let at = state.world.get::<&Position>(entity).ok()?;
         Some((at.x, at.y))
+    }
+
+    #[test]
+    fn a_shot_into_an_opening_hits_for_sure_pays_and_spends_it() {
+        let mut state = bare_state();
+        let first = knife(&mut state);
+        let second = knife(&mut state);
+        let target = goblin(&mut state, 4);
+        crate::testkit::open(&mut state, target);
+        throw_at(&mut state, first, (4, 1));
+        let pct = i32::try_from(crate::testkit::OPEN_PCT).unwrap();
+        assert_eq!(health(&state, target), 10 - 3 * (100 + pct) / 100);
+        assert!(!crate::effect::is_open(&state.world, target, state.now));
+
+        // The next action finds it spent: no bonus.
+        let before = health(&state, target);
+        let player = state.player;
+        sure_hits(&mut state, player);
+        throw_at(&mut state, second, (4, 1));
+        assert_eq!(health(&state, target), before - 3);
     }
 
     #[test]

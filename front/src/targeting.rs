@@ -234,12 +234,16 @@ pub fn status(state: &GameState, aiming: &Aiming) -> String {
     } else {
         ""
     };
-    let open = shot
-        .opening
-        .map_or_else(String::new, |pct| format!(", an opening, +{pct}% damage"));
+    let open = match shot.opening {
+        None => String::new(),
+        Some(game::Opening::Shut) => ", no opening".to_string(),
+        Some(game::Opening::Open { pays, pct }) => {
+            format!(", into an opening: {}, +{pct}%", pays.join(" and "))
+        }
+    };
     let odds = shot.chances.map_or_else(String::new, |chances| {
         format!(
-            " ({}% hit, {}% graze{close}{open})",
+            " ({}% hit, {}% graze{close})",
             chances.hit_bp / 100,
             chances.graze_bp / 100
         )
@@ -250,7 +254,7 @@ pub fn status(state: &GameState, aiming: &Aiming) -> String {
         String::new()
     };
     match shot.target {
-        Some(target) => format!("{target}: {low}-{high}{kinds}{odds}{cover}  {keys}"),
+        Some(target) => format!("{target}: {low}-{high}{kinds}{odds}{open}{cover}  {keys}"),
         None => format!("Lands here  {keys}"),
     }
 }
@@ -366,18 +370,17 @@ mod tests {
     }
 
     #[test]
-    fn the_hit_line_names_an_opening_without_a_number() {
+    fn the_hit_line_names_an_opening_and_what_it_adds() {
         let chance = game::HitChance {
-            percent: 95,
+            percent: 100,
             reasons: vec![
                 ("accuracy 2 against dodge 2".into(), 75),
-                ("reeling".into(), 20),
-                ("an opening, +100% damage".into(), 0),
+                ("an opening: sure, +25%".into(), 25),
             ],
         };
         assert_eq!(
             hit_line(&chance),
-            "a blow hits 95% (accuracy 2 against dodge 2 75, reeling +20, an opening, +100% damage)"
+            "a blow hits 100% (accuracy 2 against dodge 2 75, an opening: sure, +25% +25)"
         );
     }
 

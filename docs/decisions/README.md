@@ -42,13 +42,14 @@ Point at code by module path (`game/src/combat.rs`), component, type or `Command
 | [0026](0026-legacy.md) | Legacy: a life ends in a `Record` of names in `<saves>/legacy.ron`; spawns carry `Made(name)` | Accepted |
 | [0027](0027-phases.md) | Phases: data with element, symmetric lean and opposite; `phase::current` and `phase::refusal` the seams | Accepted |
 | [0028](0028-weapon-shapes.md) | Weapon shapes: `Strikes` is a part on the weapon, read in `command::attack`; second victims take ordinary blows | Accepted |
-| [0029](0029-openings.md) | Openings: made by `effect::unbalance`, spent by `Spends` on a hit, one opening never stacks | Accepted |
+| [0029](0029-openings.md) | Openings: made by `effect::unbalance`, one opening never stacks; how one is spent and shown superseded by 0036 | Partly superseded |
 | [0030](0030-intents.md) | Intents: a forecast read from `ai::decide`'s branches (`Plan`), never stored; the telegraph stays the one promise | Accepted |
 | [0031](0031-stay-on-eframe.md) | `gui` stays on eframe/egui: the look is drawn with the `Painter`; two lines (whole-window post-processing, frame time) reopen the engine question | Accepted |
 | [0032](0032-the-palette-is-a-grade.md) | The palette is a grade a phase carries (`data/phases.ron`), applied to world cells in `render_view`; marks laid after it; look only | Accepted |
 | [0033](0033-motion-is-drawn-from-fx.md) | Motion is drawn by the frontend from `fx`: `Move`, `Strike` with a `Weight`, creatures apart from the ground in `render_layers`; `game` never waits | Accepted |
 | [0034](0034-sound-is-heard-from-fx.md) | Sound is heard by the frontend from `fx` on `kira` (not `rodio`); every sound is a stand-in synthesised from a recipe in `gui/assets/sounds.ron` | Accepted |
 | [0035](0035-told-text-is-built-from-facts.md) | Told text is built from facts by angle and role; the ledger keeps the fight's last minute; facts are stored, sentences are not; a person has a pronoun | Accepted |
+| [0036](0036-an-opening-is-sure-and-spent-by-an-action.md) | An opening (`effect::is_open`: `OffBalance` or a wind-up) is hit for sure, every attack pays the larger of its `Spends` and `bonus_pct`, spent by the action at the hit; what an action sets off waits in `set_off`; the action id is for later | Accepted |
 
 ## Template
 

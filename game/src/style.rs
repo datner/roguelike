@@ -142,7 +142,8 @@ pub(crate) fn register(registry: &mut EventRegistry) {
 }
 
 /// The defender's followed style, at a high enough level, strikes back
-/// after a perfect dodge. The blow is queued like any other attack.
+/// after a perfect dodge. The blow is set off (`command::set_off`): it waits
+/// until the action it answers has resolved whole (ADR 0036).
 fn riposte(
     ctx: &mut Ctx<'_>,
     style: &Style,
@@ -599,5 +600,34 @@ mod tests {
         let _ = dispatch(&mut state, player, ev);
         crate::command::apply_commands(&mut state);
         assert!(health(&state) < before, "the riposte landed");
+    }
+
+    #[test]
+    fn a_riposte_resolves_after_the_action_that_set_it_off() {
+        let (mut state, goblin) = discovered();
+        take_up(&mut state, "fencing");
+        let player = state.player;
+        let fencing = state.blueprints.skills().id("Fencing").unwrap();
+        state
+            .world
+            .get::<&mut Skills>(player)
+            .unwrap()
+            .set(fencing, skill::xp_for(5));
+        // The goblin's action: its blow is dodged perfectly, then a later
+        // entry of the same action leaves it open (a turned-aside blow does).
+        let _ = crate::command::set_off(
+            &mut state,
+            player,
+            PerfectDodge {
+                attacker: goblin,
+                defender: player,
+            },
+        );
+        crate::effect::unbalance(&mut state, goblin);
+        crate::command::apply_commands(&mut state);
+        assert!(
+            !crate::effect::is_open(&state.world, goblin, state.now),
+            "the riposte came after the opening was made, and spent it"
+        );
     }
 }

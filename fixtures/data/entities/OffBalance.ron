@@ -4,7 +4,7 @@
 (
     components: [
         Name("reeling"),
-        OffBalance(hit_bp: 2000),
+        OffBalance(bonus_pct: 25),
         Duration(300),
     ],
 )

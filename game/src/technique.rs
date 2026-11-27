@@ -8,21 +8,18 @@ use hecs::{Entity, World};
 use serde::{Deserialize, Serialize};
 
 use crate::blueprint::BlueprintId;
-use std::ops::ControlFlow;
 
-use crate::combat::{self, AttackOdds, BlowMods, Outcome, Strike};
+use crate::combat::{self, BlowMods, Outcome, Strike};
 use crate::command::Command;
 use crate::cost::TICKS_PER_TURN;
 use crate::entity::{
-    Area, Blow, Dash, Name, Need, OffBalance, Pool, PoolRates, Position, Recharging, Rider, Shape,
-    Stamina, Stats, StyleBonus, Technique, Telegraph, WindUp,
+    Area, Blow, Dash, Name, Need, Pool, PoolRates, Position, Recharging, Rider, Shape, Stamina,
+    Stats, StyleBonus, Technique, Telegraph, WindUp,
 };
 use crate::entity::{Combo, Loose, PartKind, Performed};
-use crate::event::EventRegistry;
 use crate::grammar::Subject;
 use crate::holding;
 use crate::map::Tile;
-use crate::prio;
 use crate::ranged;
 use crate::side;
 use crate::skill::{self, Domain, SkillBook, SkillId};
@@ -1259,17 +1256,6 @@ fn shove(state: &mut GameState, pusher: Entity, target: Entity, tiles: i32) {
     }
 }
 
-pub(crate) fn register(registry: &mut EventRegistry) {
-    // A reeling defender is easier to hit and can't dodge perfectly.
-    registry.on::<AttackOdds, OffBalance>(prio::OFF_BALANCE, |_, reeling, mut ev| {
-        if ev.asking == ev.defender {
-            ev.hit_bp = ev.hit_bp.saturating_add(reeling.hit_bp);
-            ev.perfect_bp = 0;
-        }
-        ControlFlow::Continue(ev)
-    });
-}
-
 /// One technique the player knows, for the technique list.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TechniqueView {
@@ -2210,7 +2196,11 @@ mod tests {
                 .any(|line| line == "The goblin starts reeling.")
         );
         let reeling = odds(&state);
-        assert_eq!(reeling.hit_bp, before.hit_bp + 2_000);
+        assert_eq!(
+            reeling.hit_bp,
+            combat::CERTAIN,
+            "an opening is hit for sure"
+        );
         assert_eq!(reeling.perfect_bp, 0);
 
         for _ in 0..3 {
@@ -2630,13 +2620,24 @@ mod tests {
     }
 
     #[test]
-    fn a_technique_that_spends_nothing_leaves_the_opening_alone() {
+    fn a_technique_with_no_spends_pays_the_openings_own_bonus_and_ends_it() {
         let (mut state, technique) = spender(None);
         let (plain, _) = spend_on(&mut state, technique, false);
         let (mut state, technique) = spender(None);
         let (struck, left) = spend_on(&mut state, technique, true);
-        assert_eq!(struck, plain);
-        assert!(left);
+        let pct = i32::try_from(crate::testkit::OPEN_PCT).unwrap();
+        assert_eq!(struck, plain * (100 + pct) / 100);
+        assert!(!left, "every attack spends");
+    }
+
+    #[test]
+    fn a_spends_smaller_than_the_openings_own_bonus_pays_the_bonus() {
+        let (mut state, technique) = spender(None);
+        let (plain, _) = spend_on(&mut state, technique, false);
+        let (mut state, technique) = spender(Some(1));
+        let (struck, _) = spend_on(&mut state, technique, true);
+        let pct = i32::try_from(crate::testkit::OPEN_PCT).unwrap();
+        assert_eq!(struck, plain * (100 + pct) / 100, "the larger of the two");
     }
 
     #[test]
@@ -2657,9 +2658,13 @@ mod tests {
             let (mut closed, technique) = spender(None);
             spend_on(&mut closed, technique, false)
         };
-        let (struck, left) = spend_on(&mut state, technique, true);
-        assert_eq!(struck, plain, "no weapon bonus on a technique's blow");
-        assert!(left);
+        let (struck, _) = spend_on(&mut state, technique, true);
+        let pct = i32::try_from(crate::testkit::OPEN_PCT).unwrap();
+        assert_eq!(
+            struck,
+            plain * (100 + pct) / 100,
+            "no weapon bonus on a technique's blow, only the opening's"
+        );
     }
 
     #[test]
@@ -2667,12 +2672,18 @@ mod tests {
         let (mut state, technique) = spender(Some(100));
         let goblin = tough_goblin(&mut state, (2, 1));
         let shot = crate::aim::Shot::Technique(ItemRef::of(&state.world, technique).unwrap());
-        assert_eq!(crate::aim::aim(&state, shot, (2, 1)).unwrap().opening, None);
-        crate::testkit::open(&mut state, goblin);
         assert_eq!(
             crate::aim::aim(&state, shot, (2, 1)).unwrap().opening,
-            Some(100)
+            Some(crate::aim::Opening::Shut)
         );
+        crate::testkit::open(&mut state, goblin);
+        let Some(crate::aim::Opening::Open { pays, pct }) =
+            crate::aim::aim(&state, shot, (2, 1)).unwrap().opening
+        else {
+            panic!("the goblin is open");
+        };
+        assert_eq!(pct, 100);
+        assert_eq!(pays, vec![name(&state.world, technique)]);
     }
 
     #[test]

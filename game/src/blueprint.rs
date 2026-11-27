@@ -183,9 +183,15 @@ impl ResolvedBlueprint {
 
     /// Whether this makes a creature an opening (it has `OffBalance`).
     pub fn is_opening(&self) -> bool {
-        self.components
-            .iter()
-            .any(|c| matches!(c, ComponentDef::OffBalance(_)))
+        self.bonus_pct().is_some()
+    }
+
+    /// How much more an attack into the opening this makes deals, in percent.
+    pub fn bonus_pct(&self) -> Option<u32> {
+        self.components.iter().find_map(|c| match c {
+            ComponentDef::OffBalance(off) => Some(off.bonus_pct),
+            _ => None,
+        })
     }
 
     /// What things made from this are called (their `Name`).

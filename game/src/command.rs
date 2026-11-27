@@ -367,10 +367,16 @@ impl GameState {
 /// Drains the command queue. This is the only code that mutates the world.
 pub(crate) fn apply_commands(state: &mut GameState) {
     let mut applied = 0;
-    while let Some(command) = state.commands.pop_front() {
+    // What an action set off waits until the action has resolved whole.
+    while let Some(command) = state
+        .commands
+        .pop_front()
+        .or_else(|| state.set_off.pop_front())
+    {
         if applied == MAX_COMMANDS_PER_STEP {
-            let dropped = state.commands.len() + 1;
+            let dropped = state.commands.len() + state.set_off.len() + 1;
             state.commands.clear();
+            state.set_off.clear();
             state.log.push(format!(
                 "Error: command limit ({MAX_COMMANDS_PER_STEP}) reached; dropped {dropped} queued commands."
             ));
@@ -509,6 +515,26 @@ pub(crate) fn dispatch<E: 'static>(
     };
     let flow = state.events.fire(&mut ctx, target, ev);
     state.commands.extend(out);
+    flow
+}
+
+/// `dispatch` for an event whose reactions are set off by an action, not part
+/// of it (a riposte): what its handlers push waits in `set_off` until the
+/// action's last entry has resolved (ADR 0036).
+pub(crate) fn set_off<E: 'static>(
+    state: &mut GameState,
+    target: Entity,
+    ev: E,
+) -> ControlFlow<E, E> {
+    let mut out = Vec::new();
+    let mut ctx = Ctx {
+        world: &state.world,
+        map: &state.map,
+        rng: &mut state.rngs.combat,
+        out: &mut out,
+    };
+    let flow = state.events.fire(&mut ctx, target, ev);
+    state.set_off.extend(out);
     flow
 }
 

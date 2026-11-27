@@ -950,7 +950,7 @@ fn spell_at(state: &GameState, actor: Entity, enemy: Entity, at: Position) -> Op
 fn technique_at(state: &GameState, actor: Entity, enemy: Entity, at: Position) -> Option<Entity> {
     let world = &state.world;
     let target = (at.x, at.y);
-    let open = !crate::effect::openings(world, enemy, state.now).is_empty();
+    let open = crate::effect::is_open(world, enemy, state.now);
     let mut best: Option<(i32, Entity)> = None;
     for known in technique::known(world, actor) {
         let Ok(ready) = technique::ready(state, actor, known) else {

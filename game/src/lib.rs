@@ -81,7 +81,7 @@ pub mod testing;
 mod testkit;
 
 pub use ai::{Intent, IntentKind, Sighted, intents};
-pub use aim::{Aim, Chances, FireStep, Shot, aim, aim_range, aim_targets, fire_step};
+pub use aim::{Aim, Chances, FireStep, Opening, Shot, aim, aim_range, aim_targets, fire_step};
 pub use camera::{Camera, camera};
 pub use camp::Camp;
 pub use command::MAX_COMMANDS_PER_STEP;

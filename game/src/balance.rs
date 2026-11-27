@@ -538,7 +538,7 @@ fn command(state: &GameState, act: &Act, target: Entity) -> Option<Command> {
             at,
         }),
         Act::Spend(name) => {
-            let open = !crate::effect::openings(&state.world, target, state.now).is_empty();
+            let open = crate::effect::is_open(&state.world, target, state.now);
             open.then_some(Command::Perform {
                 actor: player,
                 technique: named(state, technique::known(&state.world, player), name)?,

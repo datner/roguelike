@@ -144,6 +144,10 @@ pub struct GameState {
     /// One stream per subsystem (ADR 0005).
     pub rngs: Rngs,
     pub(crate) commands: VecDeque<Command>,
+    /// What an action sets off (a riposte): taken only once `commands` is
+    /// drained, so it resolves after the action's last entry and finds what
+    /// the action left (ADR 0036). Never saved: empty between turns.
+    pub(crate) set_off: VecDeque<Command>,
     pub(crate) events: EventRegistry,
     pub blueprints: Blueprints,
     pub(crate) player: Entity,
@@ -536,6 +540,7 @@ impl GameState {
             log,
             rngs,
             commands: VecDeque::new(),
+            set_off: VecDeque::new(),
             events: event_registry(),
             blueprints,
             player: Entity::DANGLING,
@@ -636,7 +641,6 @@ pub(crate) fn event_registry() -> EventRegistry {
     combat::register(&mut events);
     spell::register(&mut events);
     crate::style::register(&mut events);
-    crate::technique::register(&mut events);
     crate::sleep::register(&mut events);
     crate::ai::register(&mut events);
     #[cfg(test)]

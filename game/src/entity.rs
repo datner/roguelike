@@ -1123,8 +1123,8 @@ pub enum Strikes {
     Back(i32),
 }
 
-/// Technique or weapon part: its blow into an opening (an `OffBalance`
-/// target) deals this percent more, and a hit ends the opening (ADR 0029). A
+/// Technique or weapon part: its blow into an opening deals this percent
+/// more when that is more than the opening's own `bonus_pct` (ADR 0036). A
 /// weapon's applies to a plain bump only, never to a technique's blow.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Spends(pub u32);
@@ -1424,12 +1424,13 @@ pub enum Rider {
     Effect(crate::blueprint::BlueprintId),
 }
 
-/// Effect part: its target is reeling, so blows at it land more often by
-/// `hit_bp` and it can't dodge perfectly. Active while attached; its expiry
-/// is checked against its timestamps like any effect's (ADR 0006).
+/// Effect part: its target is an opening, so any attack at it lands fully
+/// and deals `bonus_pct` percent more, and the first spends it (ADR 0036).
+/// Active while attached; its expiry is checked against its timestamps like
+/// any effect's (ADR 0006).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OffBalance {
-    pub hit_bp: u32,
+    pub bonus_pct: u32,
 }
 
 /// Effect part (`LastStand`): its holder's blows land more often by `hit_bp`.
