@@ -22,7 +22,7 @@ use crate::entity::{
     PoolRates, Position, Recharging, Rider, School, Scroll, Shape, SpawnSeq, Spell, SpellDamage,
     SpellRiders, Stat, Stats, Summon, SummonLimit, Summoned, Timed,
 };
-use crate::event::{Ctx, EventRegistry, settle};
+use crate::event::{Ctx, EventRegistry, Out, Side, settle};
 use crate::fx::Fx;
 use crate::grammar::{Subject, capitalize};
 use crate::holding;
@@ -108,7 +108,7 @@ pub(crate) struct PayCost {
 }
 
 pub(crate) fn register(registry: &mut EventRegistry) {
-    registry.on::<CheckCast, CooldownCasting>(prio::COOLDOWN, |ctx, rule, mut ev| {
+    registry.on::<CheckCast, CooldownCasting>(prio::COOLDOWN, Side::Actor, |ctx, rule, mut ev| {
         if rule.school != ev.school || ev.claimed {
             return ControlFlow::Continue(ev);
         }
@@ -133,17 +133,21 @@ pub(crate) fn register(registry: &mut EventRegistry) {
         }
         ControlFlow::Continue(ev)
     });
-    registry.on::<PayCost, CooldownCasting>(prio::COOLDOWN, |ctx: &mut Ctx<'_>, rule, ev| {
-        if rule.school == ev.school {
-            ctx.out.push(Command::Recharge {
-                spell: ev.spell,
-                duration: recharge_ticks(rule, ev.power),
-            });
-        }
-        ControlFlow::Continue(ev)
-    });
+    registry.on::<PayCost, CooldownCasting>(
+        prio::COOLDOWN,
+        Side::Actor,
+        |ctx: &mut Ctx<'_>, rule, ev| {
+            if rule.school == ev.school {
+                ctx.out.push(Command::Recharge {
+                    spell: ev.spell,
+                    duration: recharge_ticks(rule, ev.power),
+                });
+            }
+            ControlFlow::Continue(ev)
+        },
+    );
 
-    registry.on::<CheckCast, ManaCasting>(prio::MANA, |ctx, rule, mut ev| {
+    registry.on::<CheckCast, ManaCasting>(prio::MANA, Side::Actor, |ctx, rule, mut ev| {
         if rule.school != ev.school || ev.claimed {
             return ControlFlow::Continue(ev);
         }
@@ -167,7 +171,7 @@ pub(crate) fn register(registry: &mut EventRegistry) {
         }
         ControlFlow::Continue(ev)
     });
-    registry.on::<PayCost, ManaCasting>(prio::MANA, |ctx: &mut Ctx<'_>, rule, ev| {
+    registry.on::<PayCost, ManaCasting>(prio::MANA, Side::Actor, |ctx: &mut Ctx<'_>, rule, ev| {
         if rule.school == ev.school {
             ctx.out.push(Command::SpendMana {
                 caster: ev.caster,
@@ -181,7 +185,7 @@ pub(crate) fn register(registry: &mut EventRegistry) {
         ControlFlow::Continue(ev)
     });
 
-    registry.on::<CheckCast, SummonLimit>(prio::SUMMON_LIMIT, |ctx, limit, mut ev| {
+    registry.on::<CheckCast, SummonLimit>(prio::SUMMON_LIMIT, Side::Actor, |ctx, limit, mut ev| {
         let Ok(summon) = ctx.world.get::<&Summon>(ev.spell).map(|summon| *summon) else {
             return ControlFlow::Continue(ev);
         };
@@ -198,7 +202,7 @@ pub(crate) fn register(registry: &mut EventRegistry) {
         ControlFlow::Continue(ev)
     });
 
-    registry.on::<CheckCast, BloodCasting>(prio::BLOOD, |ctx, rule, mut ev| {
+    registry.on::<CheckCast, BloodCasting>(prio::BLOOD, Side::Actor, |ctx, rule, mut ev| {
         if rule.school != ev.school || ev.claimed {
             return ControlFlow::Continue(ev);
         }
@@ -224,27 +228,31 @@ pub(crate) fn register(registry: &mut EventRegistry) {
         }
         ControlFlow::Continue(ev)
     });
-    registry.on::<PayCost, BloodCasting>(prio::BLOOD, |ctx: &mut Ctx<'_>, rule, ev| {
-        if rule.school == ev.school {
-            ctx.out.push(Command::DealDamage {
-                target: ev.caster,
-                amount: blood_price(
-                    rule,
-                    ev.power,
-                    mastery(ctx.world, ctx.blueprints, ev.caster),
-                ),
-                cause: DamageCause::Spell {
-                    caster: ev.caster,
-                    types: DamageTypes::default(),
-                },
-            });
-        }
-        ControlFlow::Continue(ev)
-    });
+    registry.on::<PayCost, BloodCasting>(
+        prio::BLOOD,
+        Side::Actor,
+        |ctx: &mut Ctx<'_>, rule, ev| {
+            if rule.school == ev.school {
+                ctx.out.push(Command::DealDamage {
+                    target: ev.caster,
+                    amount: blood_price(
+                        rule,
+                        ev.power,
+                        mastery(ctx.world, ctx.blueprints, ev.caster),
+                    ),
+                    cause: DamageCause::Spell {
+                        caster: ev.caster,
+                        types: DamageTypes::default(),
+                    },
+                });
+            }
+            ControlFlow::Continue(ev)
+        },
+    );
 
     // Fired at the scroll itself, which is carried and so not reached
     // through the caster's events.
-    registry.on::<CheckCast, Scroll>(prio::SCROLL, |_, _, mut ev| {
+    registry.on::<CheckCast, Scroll>(prio::SCROLL, Side::Actor, |_, _, mut ev| {
         if ev.claimed {
             return ControlFlow::Continue(ev);
         }
@@ -257,7 +265,7 @@ pub(crate) fn register(registry: &mut EventRegistry) {
         });
         ControlFlow::Continue(ev)
     });
-    registry.on::<PayCost, Scroll>(prio::SCROLL, |ctx: &mut Ctx<'_>, _, ev| {
+    registry.on::<PayCost, Scroll>(prio::SCROLL, Side::Actor, |ctx: &mut Ctx<'_>, _, ev| {
         ctx.out.push(Command::UseUp {
             holder: ev.caster,
             item: ev.spell,
@@ -265,7 +273,7 @@ pub(crate) fn register(registry: &mut EventRegistry) {
         ControlFlow::Continue(ev)
     });
 
-    registry.on::<ModifyCast, Focus>(prio::FOCUS, |_, focus, mut ev| {
+    registry.on::<ModifyCast, Focus>(prio::FOCUS, Side::Actor, |_, focus, mut ev| {
         if focus.school == ev.school {
             ev.range += focus.range;
             ev.power = (ev.power + focus.power).max(0);
@@ -274,7 +282,7 @@ pub(crate) fn register(registry: &mut EventRegistry) {
         ControlFlow::Continue(ev)
     });
 
-    registry.on::<CastRisk, Fizzle>(prio::FIZZLE, |ctx, rule, mut ev| {
+    registry.on::<CastRisk, Fizzle>(prio::FIZZLE, Side::Actor, |ctx, rule, mut ev| {
         let armor = total_armor(ctx.world, ev.caster);
         let worn = i64::from(armor.weight()).max(0);
         let modifier = ctx
@@ -445,18 +453,21 @@ pub(crate) fn inspect_cast(
         .map_or_else(|_| "spell".to_string(), |name| name.0.clone());
 
     let mut rng = state.rngs.combat.clone();
-    let mut out = Vec::new();
+    let mut out = Out::default();
     let mut ctx = Ctx {
         world,
         map: &state.map,
         blueprints: &state.blueprints,
         now: state.now,
+        during: None,
+        turn: &state.turn,
         rng: &mut rng,
         out: &mut out,
     };
     let modified = settle(state.events.fire(
         &mut ctx,
         actor,
+        Side::Actor,
         ModifyCast {
             school: data.school,
             range: data.range,
@@ -478,11 +489,11 @@ pub(crate) fn inspect_cast(
     };
     // The spell's own parts first; the caster's disciplines skip a claimed
     // cast, but a caster's veto (a summon limit) still applies.
-    let asked = settle(state.events.fire(&mut ctx, spell, asked));
+    let asked = settle(state.events.fire(&mut ctx, spell, Side::Actor, asked));
     let check = if asked.blocked.is_some() {
         asked
     } else {
-        settle(state.events.fire(&mut ctx, actor, asked))
+        settle(state.events.fire(&mut ctx, actor, Side::Actor, asked))
     };
     let blocked = match check.blocked {
         Some(reason) => Some(reason),
@@ -492,6 +503,7 @@ pub(crate) fn inspect_cast(
     let risk = settle(state.events.fire(
         &mut ctx,
         actor,
+        Side::Actor,
         CastRisk {
             caster: actor,
             school: data.school,
@@ -828,6 +840,7 @@ pub(crate) fn cast(state: &mut GameState, actor: Entity, spell: Entity, at: (i32
     let _ = dispatch(
         state,
         ready.payer,
+        Side::Actor,
         PayCost {
             caster: actor,
             spell,
@@ -2661,7 +2674,10 @@ mod complex_tests {
         let shaman = shaman(&mut state, (4, 1), 2);
         assert_eq!(
             crate::ai::decide(&state, shaman),
-            Command::TryMove(shaman, crate::input::Dir::W)
+            Command::from(crate::command::Move {
+                actor: shaman,
+                dir: crate::input::Dir::W
+            })
         );
     }
 

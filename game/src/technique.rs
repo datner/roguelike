@@ -2836,7 +2836,7 @@ mod tests {
         spell::recharge(&mut state, known, 500);
         assert!(matches!(
             crate::ai::decide(&state, duelist),
-            Command::TryMove(..)
+            Command::Move(..)
         ));
     }
 
@@ -2857,7 +2857,7 @@ mod tests {
             .make(&mut state);
         assert!(matches!(
             crate::ai::decide(&state, duelist),
-            Command::TryMove(..)
+            Command::Move(..)
         ));
     }
 

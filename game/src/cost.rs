@@ -61,8 +61,6 @@ pub const QUIVER: i64 = STANDARD;
 /// variant is named, so a new command fails to compile until it is priced.
 pub(crate) fn of(command: &Command) -> Option<(Entity, i64)> {
     match *command {
-        Command::TryMove(actor, _) => Some((actor, MOVE)),
-        Command::Wait(actor) => Some((actor, WAIT)),
         Command::PickUp(actor) => Some((actor, PICK_UP)),
         Command::Drop { actor, .. } => Some((actor, DROP)),
         Command::Equip { actor, .. } => Some((actor, EQUIP)),
@@ -82,6 +80,8 @@ pub(crate) fn of(command: &Command) -> Option<(Entity, i64)> {
         Command::WaitForPhase { actor, .. } => Some((actor, WAIT_FOR_PHASE)),
         Command::Nock { actor, .. } => Some((actor, NOCK)),
         Command::Quiver { actor, .. } => Some((actor, QUIVER)),
+        // Bracketed: priced by their `Verb::cost`.
+        Command::Move(..) | Command::Wait(..) => None,
         // Free: the steps pay for sprinting.
         Command::Sprint(_) => None,
         // Consequences of an action, already paid for by it.

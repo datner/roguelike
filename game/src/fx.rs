@@ -322,6 +322,7 @@ pub(crate) fn died(state: &mut GameState, entity: Entity) {
 mod tests {
     use super::*;
     use crate::command::Command;
+    use crate::command::Move;
     use crate::input::Dir;
     use crate::state::tests::bare_state;
     use crate::testkit::{last_log, thing};
@@ -378,7 +379,10 @@ mod tests {
         let player = state.player;
         let who = *state.world.get::<&SpawnSeq>(player).unwrap();
         state.visible.set(1, 1, true);
-        state.run(Command::TryMove(player, Dir::E));
+        state.run(Command::from(Move {
+            actor: player,
+            dir: Dir::E,
+        }));
         assert_eq!(
             take_fx(&mut state),
             [Fx::Move {
@@ -392,11 +396,17 @@ mod tests {
         for x in 1..5 {
             state.visible.set(x, 1, false);
         }
-        state.run(Command::TryMove(player, Dir::E));
+        state.run(Command::from(Move {
+            actor: player,
+            dir: Dir::E,
+        }));
         assert!(take_fx(&mut state).is_empty());
         // Into view from out of it is seen.
         state.visible.set(4, 1, true);
-        state.run(Command::TryMove(player, Dir::E));
+        state.run(Command::from(Move {
+            actor: player,
+            dir: Dir::E,
+        }));
         assert_eq!(take_fx(&mut state).len(), 1, "the tile it went to is seen");
     }
 
@@ -415,7 +425,10 @@ mod tests {
                 state.visible.set(x, 1, seen);
             }
             for _ in 0..4 {
-                state.run(Command::TryMove(player, Dir::E));
+                state.run(Command::from(Move {
+                    actor: player,
+                    dir: Dir::E,
+                }));
             }
             let shown = take_fx(&mut state)
                 .into_iter()

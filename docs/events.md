@@ -7,11 +7,11 @@ permalink: roguelike/events
 # Events and commands
 
 How behaviour flows through `game`: parts react to events, and only commands change the world.
-A reference for working on resolution code, written from the code as of commit `f5bf371`
-(2026-11-27). The why is in [[0002-command-queue]]; what the system does badly, and the
+A reference for working on resolution code, written from the code as of slice 2 of [[modular-resolution]] (2026-11-27). The why is in [[0002-command-queue]]; what the system does badly, and the
 options for fixing it, is in [[modularity]]. **Being replaced:** every action becomes a bracket
 (Attempt, Do, Done), decided in [[0037-every-action-is-bracketed]] and built by
-[[modular-resolution]]; each of its slices brings this page up to date as it lands.
+[[modular-resolution]]; each of its slices brings this page up to date as it lands. So far
+`Move` and `Wait` run in the bracket (below); every other command runs as before.
 
 ## The shape
 
@@ -39,16 +39,22 @@ options for fixing it, is in [[modularity]]. **Being replaced:** every action be
 
 - An event is any `'static` struct (`BeforeTakeDamage`, `AttackOdds`, `CheckCast`,
   `PerfectDodge`). No trait and no enum: the registry keys handler lists by `TypeId`.
-- A handler is registered per (event, component):
-  `registry.on::<E, C>(priority, |ctx, &C, ev| -> ControlFlow<E, E>)`. It runs only on holders
+- A handler is registered per (event, component), with the **side** it hears:
+  `registry.on::<E, C>(priority, Side::On, |ctx, &C, ev| -> ControlFlow<E, E>)`. It runs only on
+  holders that carry `C`, gets that holder's `&C` (the sword's `OnHit`, not the wielder's), and
+  only when `E` is fired at its side: `Actor` (the one acting), `On` (what it acts on) or `Both`.
+  Every fire names the side it fires at, so armor (`On`) never softens the blow its wearer gives.|ctx, &C, ev| -> ControlFlow<E, E>)`. It runs only on holders
   that carry `C`, and gets that holder's `&C` (the sword's `OnHit`, not the wielder's).
 - Priorities are named constants in `game/src/prio.rs`, unique per event type (`on` panics on a
   duplicate), so order never depends on registration order.
 - Registration happens once, in `state.rs` (`combat`, `spell`, `style`, `sleep`, `ai`, and
   `testkit` in tests).
 - `Ctx` is all a handler gets: `world: &World`, `map: &Map`, `rng: &mut Pcg64` (always the
-  combat stream, or a clone of it), `out: &mut Vec<Command>`, `blueprints: &Blueprints` and
-  `now: Tick`. A handler works out what it needs from these (a caster's mastery from the skill
+  combat stream, or a clone of it), `out: &mut Out`, `blueprints: &Blueprints`, `now: Tick`,
+  `during: Option<&Action>` (the action whose Attempt or Done this is) and `turn: &Turn` (the
+  turn's actions so far, with their causes and exits). `out.push` queues a consequence on
+  `commands`; `out.react` queues a reaction on `set_off`; a verb's command pushed without a cause
+  gets `during` as its cause. A handler works out what it needs from these (a caster's mastery from the skill
   book and the core skills; timed state against `ctx.now`), so an event carries neither
   `Mastery` nor a `now`.
 
@@ -75,48 +81,88 @@ fire(AttackOdds, defender)        holders = [defender, chainmail, OffBalance, St
   prio 400 DESPERATE → …
 ```
 
-## Three ways to fire
+## Ways to fire
 
 | How | RNG | What handlers push goes to | For |
 |---|---|---|---|
-| `command::dispatch(state, target, ev)` | real combat stream | back of `state.commands` | what really happens: `BeforeTakeDamage`, `Damaged`, `AfterHit`, `PayCost` |
-| `command::set_off(state, target, ev)` | real combat stream | `state.set_off` | reactions set off by an action, not part of it: `PerfectDodge`, `Deflected` (ADR 0036) |
-| `state.events.fire` with a cloned RNG and a scratch `Vec` | clone, discarded | discarded | questions: `AttackOdds`, `ModifyCast`, `CheckCast`, `CastRisk` |
+| `command::bracket(state, verb, cause)` | Attempt: clone, discarded; Done: real combat stream | Attempt: discarded; Done: `push` to `commands`, `react` to `set_off` | every bracketed verb: `Move`, `Wait` |
+| `command::dispatch(state, target, side, ev)` | real combat stream | `push` to `commands`, `react` to `set_off` | what really happens, until its verb moves: `BeforeTakeDamage`, `Damaged`, `AfterHit`, `PayCost` |
+| `command::set_off(state, target, side, ev)` | real combat stream | `state.set_off`, both | reactions set off by an action, not part of it: `PerfectDodge`, `Deflected` (ADR 0036) |
+| `state.events.fire` with a cloned RNG and a scratch `Out` | clone, discarded | discarded | questions not yet an Attempt: `AttackOdds`, `ModifyCast`, `CheckCast`, `CastRisk` |
 
-- Questions are what make previews safe: `combat::odds` and `spell::inspect_cast` ask the parts
-  without drawing or changing anything, so the aim preview and the action share one code path.
+- Questions are what make previews safe: `combat::odds`, `spell::inspect_cast` and
+  `action::preview` ask the parts without drawing or changing anything, so the aim preview and the
+  action share one code path.
 - A handler on a question that pushes a command does nothing: its `out` is thrown away. Effects
-  belong on notifications fired with `dispatch` or `set_off`.
+  belong on notifications: a Done, or an event fired with `dispatch` or `set_off`.
 - `fire_traced` is a question that calls back after each handler with the event before and after
-  it; `odds_explained` uses it to name the reasons for a hit chance.
+  it; `odds_explained` uses it to name the reasons for a hit chance, and an Attempt to name who
+  changed its answer and who refused it.
+
+## The bracket (`game/src/action.rs`, `command::bracket`)
+
+Every action runs as Attempt, Do, Done (ADR 0037). A **verb** is a `Copy` struct with
+`impl Verb`; its `Command` variant holds it and the `ActionId` that caused it (`None` for a root,
+such as the player's input or an AI's choice). `apply_commands` sends it to `bracket`, which:
+
+1. builds the `Action` (`Action::of`: actor, verb, `on`, means, reach, skills, followed styles,
+   `with`) and mints it into `state.turn` with its cause;
+2. ends it `Interrupted` if a participant is `Dead` or despawned, or `Refused` with reason
+   `exhausted` if it is more than `MAX_REACTIONS` (3) reactions deep from its root; in both cases
+   no part is asked;
+3. asks its **Attempt** (`action::attempt`): `Attempt<V>` fired as a question at the actor
+   (`Side::Actor`), then at the entity it acts on (`Side::On`; a tile is none). Each handler gets
+   the answer so far (`ev.ask`, the verb's `Ask`) and returns it rewritten (`Continue`) or refused
+   (`ev.refuse(reason)`, a `Break` that skips every later handler). The verb's `settle` runs last.
+   It yields `Asked { ask, refused, trace }`: `refused` names the holder whose part refused
+   (`Why.by`) and the reason, a name from `data/reasons.ron`; `trace` lists each part that changed
+   the answer;
+4. unless refused, charges the verb's `cost` (only if the actor is its root's actor: a step pushed
+   on someone else's turn is free) and runs the **Do**, `Verb::act`, with the `Asked`. The Do is
+   the only mutation, fires no event, and returns the verb's `Result`;
+5. records the `Exit` (`Did(result)`, `Refused(why)` or `Interrupted`) in the turn, then fires
+   `Done<V>` and then `Done<Any>`, for real, at the actor, then at what it acted on, whatever the
+   exit.
+
+- `action::preview(state, verb)` is step 3 alone: what the Do would get now.
+- What the Do pushes reaches `commands` before the Done fires, so it runs before anything the
+  Done's handlers push.
+- `GameState.turn` holds every action the turn has caused, with cause, exit and result
+  (`Turn::action`, `exit::<V>`, `ended`, `root`, `depth`). It is cleared once both queues drain
+  and never saved.
 
 ## Handlers in play
 
-| Event | Fired | Handlers (component: priority) |
+| Event | Fired | Handlers (component: priority, side) |
 |---|---|---|
-| `BeforeTakeDamage` | `dispatch`, `deal_damage` | `Armor`: `ARMOR` |
-| `Damaged` | `dispatch`, `deal_damage` | none in play (tests) |
-| `AfterHit` | `dispatch` at the attacker, melee only | `OnHit`: `ON_HIT` |
-| `AttackOdds` | question at the attacker, then the defender (`asking` says which) | `Footwork`, `Dozing`, `Desperate`, test `SureHits` |
-| `PerfectDodge` | `set_off` from `combat::announce` | `Style`: `RIPOSTE` |
-| `Deflected` | `set_off` from `combat::announce` | none |
-| `ModifyCast` | question at the caster | `Focus` |
-| `CheckCast` | question at the spell, then the caster | `CooldownCasting`, `ManaCasting`, `BloodCasting`, `SummonLimit`, `Scroll` |
-| `CastRisk` | question at the caster | `Fizzle` |
-| `PayCost` | `dispatch` at whoever claimed the cast | the disciplines and `Scroll` |
+| `BeforeTakeDamage` | `dispatch` at the target, `deal_damage` | `Armor`: `ARMOR`, On |
+| `Damaged` | `dispatch` at the target, `deal_damage` | none in play (tests) |
+| `AfterHit` | `dispatch` at the attacker, melee only | `OnHit`: `ON_HIT`, Actor |
+| `AttackOdds` | question at the attacker (Actor), then the defender (On) | `Footwork` On, `Dozing` On, `Desperate` Actor, test `SureHits` Both |
+| `PerfectDodge` | `set_off` at the defender from `combat::announce` | `Style`: `RIPOSTE`, On |
+| `Deflected` | `set_off` at the defender from `combat::announce` | none |
+| `ModifyCast` | question at the caster | `Focus`, Actor |
+| `CheckCast` | question at the spell, then the caster | `CooldownCasting`, `ManaCasting`, `BloodCasting`, `SummonLimit`, `Scroll`, all Actor |
+| `CastRisk` | question at the caster | `Fizzle`, Actor |
+| `PayCost` | `dispatch` at whoever claimed the cast | the disciplines and `Scroll`, Actor |
+| `Attempt<Move>`, `Done<Move>`, `Done<Wait>`, `Done<Any>` | the bracket | none in play (tests) |
 
 ## Commands (`game/src/command.rs`)
 
-- `Command` is a `Copy` enum (`TryMove`, `Attack`, `Cast`, `DealDamage`, `ApplyEffect`, `Die`,
-  `SpendMana`, `Recharge`, `Ride`, `UpdateFov`, …). Each variant has a small applier
-  `fn(&mut GameState, …)`.
+- `Command` is a `Copy` enum. A verb's variant (`Move`, `Wait`) holds the verb and its cause; the
+  rest (`Attack`, `Cast`, `DealDamage`, `ApplyEffect`, `Die`, `SpendMana`, `Recharge`, `Ride`,
+  `UpdateFov`, …) have a small applier `fn(&mut GameState, …)` until their verb moves.
+  **Bookkeeping** (`UpdateFov`, `KeepLedger`, `AdvanceClock`) has no actor and is never
+  bracketed.
 - `state.run(cmd)` pushes it and drains the queue. `apply_commands`, for each command:
   1. takes from `commands`, else from `set_off`;
-  2. at `MAX_COMMANDS_PER_STEP` (1000) logs an error, clears both queues and stops;
-  3. skips it if any of `participants()` is `Dead` (the one `Dead` check, so a dying actor's
-     queued follow-ups fizzle);
-  4. charges energy from `cost::of`, adjusted for rubble, doors, the phase's move cost, sprinting;
-  5. runs the applier, which may push commands and fire events.
+  2. at `MAX_COMMANDS_PER_STEP` (1000) logs an error, clears both queues and the turn, and stops;
+  3. a verb: runs it through `bracket`;
+  4. otherwise skips it if any of `participants()` is `Dead` (so a dying actor's queued follow-ups
+     fizzle), charges energy from `cost::of`, and runs the applier, which may push commands and
+     fire events.
+
+  Once both queues are empty it clears `state.turn`.
 - Order is first in, first out: what an applier causes goes to the back of the queue, never runs
   inside it. "A causes B and C, B causes D" runs A, B, C, D. Appliers also push directly
   (`combat::blow` pushes `DealDamage`).

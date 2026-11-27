@@ -3,7 +3,7 @@ permalink: roguelike/plans/modular-resolution
 title: modular-resolution
 type: note
 status: open
-open_slices: 11
+open_slices: 10
 ---
 
 # Plan: modular resolution — every action bracketed by Attempt, Do, Done
@@ -191,7 +191,18 @@ Done when: all of these hold.
 - `scripts/check.sh --changed` is green;
 - the slice is marked done and committed.
 
-### 2. The bracket, with two verbs — open (design)
+### 2. The bracket, with two verbs — done (design)
+
+As built (later slices copy it): `bracket` is in `command.rs`, `attempt` and `preview` in
+`action.rs`. A verb's variant is `Name(Name, Option<ActionId>)` with `From<Name> for Command`
+and an arm in `Command::caused_by`. `Attempt<V>` holds `verb: V` and `ask: V::Ask`; a handler
+refuses with `ev.refuse(reason)` (a `ReasonId`) and the bracket names `Why.by` from the trace, since
+a handler doesn't know its holder. A dead or gone participant (`Interrupted`) and too deep a
+reaction (`Refused`, `exhausted`, `by` the actor) are checked before the Attempt, so no part is
+asked. `Verb::cost` returns `Option<i64>` (`None` for a consequence). A `Break` on the actor side
+skips the `On` side. `Done<V>` fires at both sides, then `Done<Any>`. A sprinting step's stamina is
+paid in `Move`'s Do; its cost reads `sprint::can_step`. Only `fixtures/data/reasons.ron` was added:
+`scripts/fixtures.sh` would also have pulled in unrelated content changes.
 
 - Add `game/src/action.rs` with `Action`, `ActionId`, `On`, `Reach`, `Turn`, `Exit`,
   `Why`, `Attempt<V>`, `Done<V>`, `Done<Any>`, `trait Verb` and `bracket` (Decisions, The

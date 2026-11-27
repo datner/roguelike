@@ -433,7 +433,7 @@ proptest! {
         let flight = (said.kind == K::Fleeing).then_some(command);
         let world = &state.world;
         match (said.kind, command) {
-            (K::Asleep | K::Unaware | K::Waiting | K::WindingUp, Command::Wait(_)) => {}
+            (K::Asleep | K::Unaware | K::Waiting | K::WindingUp, Command::Wait(..)) => {}
             (
                 K::Closing
                 | K::Fleeing
@@ -443,9 +443,9 @@ proptest! {
                 | K::OpensDoor
                 | K::Searching
                 | K::OnRound,
-                Command::TryMove(..),
+                Command::Move(..),
             ) => {}
-            (K::Strikes, Command::TryMove(..)) => {}
+            (K::Strikes, Command::Move(..)) => {}
             (K::Technique, Command::Perform { technique, .. }) => {
                 prop_assert_eq!(said.name, Some(crate::technique::name(world, technique)));
             }

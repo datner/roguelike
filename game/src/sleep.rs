@@ -211,10 +211,8 @@ pub fn hearing(state: &GameState, at: (i32, i32)) -> Vec<(i32, i32)> {
 pub(crate) fn register(registry: &mut EventRegistry) {
     // A blow at a sleeper is the existing opening: it lands more often, and
     // the sleeper can't dodge perfectly. Named "asleep" in the preview.
-    registry.on::<AttackOdds, Dozing>(prio::DOZING, |ctx, _, mut ev| {
-        if ev.asking == ev.defender
-            && let Ok(sleeps) = ctx.world.get::<&Sleeps>(ev.defender)
-        {
+    registry.on::<AttackOdds, Dozing>(prio::DOZING, crate::event::Side::On, |ctx, _, mut ev| {
+        if let Ok(sleeps) = ctx.world.get::<&Sleeps>(ev.defender) {
             ev.hit_bp = ev.hit_bp.saturating_add(sleeps.hit_bp);
             ev.perfect_bp = 0;
         }
@@ -228,6 +226,7 @@ mod tests {
     use crate::blueprint::Blueprints;
     use crate::combat;
     use crate::command::DamageCause;
+    use crate::command::Wait;
     use crate::entity::{OffBalance, Roams, Sprinting, Summoned};
     use crate::input::{Dir, PlayerAction};
     use crate::map::Tile;
@@ -274,9 +273,15 @@ mod tests {
         state.world.insert_one(goblin, Roams).unwrap();
         assert_eq!(ai::notice(&state, goblin), None);
         assert_eq!(ai::route(&state, goblin), None);
-        assert_eq!(ai::decide(&state, goblin), Command::Wait(goblin));
+        assert_eq!(
+            ai::decide(&state, goblin),
+            Command::from(Wait { actor: goblin })
+        );
         state.world.remove_one::<Dozing>(goblin).unwrap();
-        assert_ne!(ai::decide(&state, goblin), Command::Wait(goblin));
+        assert_ne!(
+            ai::decide(&state, goblin),
+            Command::from(Wait { actor: goblin })
+        );
     }
 
     #[test]

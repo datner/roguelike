@@ -924,6 +924,7 @@ pub(crate) fn of_arrival(state: &GameState) -> Facts {
 mod tests {
     use super::*;
     use crate::command::Command;
+    use crate::command::Move;
     use crate::entity::{AmmoKind, BlocksMovement, SpawnSeq, Stat};
     use crate::input::Dir;
     use crate::state::tests::{bare_state, bare_state_seeded};
@@ -1142,7 +1143,13 @@ mod tests {
         let player = state.player;
         crate::testkit::sure_hits(&mut state, player);
         let player = state.player;
-        crate::time::submit(&mut state, Command::TryMove(player, Dir::E));
+        crate::time::submit(
+            &mut state,
+            Command::from(Move {
+                actor: player,
+                dir: Dir::E,
+            }),
+        );
         let ledger = state.world.get::<&Ledger>(state.player).unwrap();
         assert!(ledger.fight.is_some());
         let Some(Exchange::Blow(first)) = ledger.exchanges.first() else {
@@ -1165,7 +1172,13 @@ mod tests {
         foe(&mut state, 2, 1, 30);
         for _ in 0..6 {
             let player = state.player;
-            crate::time::submit(&mut state, Command::TryMove(player, Dir::E));
+            crate::time::submit(
+                &mut state,
+                Command::from(Move {
+                    actor: player,
+                    dir: Dir::E,
+                }),
+            );
         }
         state
     }

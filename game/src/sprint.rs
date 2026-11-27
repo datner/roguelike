@@ -54,6 +54,14 @@ pub(crate) fn toggle(state: &mut GameState, actor: Entity) {
 /// A step `actor` is about to pay for: if it is sprinting and has the
 /// stamina, the stamina is spent and the step is a sprinting one (half the
 /// energy). Out of stamina, the sprint ends and the step is a walk.
+/// Whether `pay_step` would pay for `actor`'s next step: the step's price,
+/// read before the step is taken.
+pub(crate) fn can_step(state: &GameState, actor: Entity) -> bool {
+    is_sprinting(state, actor)
+        && technique::stamina(state, actor)
+            .is_some_and(|(pool, rates)| pool.current(rates, state.now) >= STEP)
+}
+
 pub(crate) fn pay_step(state: &mut GameState, actor: Entity) -> bool {
     if !is_sprinting(state, actor) {
         return false;
@@ -95,6 +103,7 @@ pub(crate) fn decide(state: &GameState, actor: Entity) -> Option<Command> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::command::Move;
     use crate::entity::{Energy, Pool};
     use crate::input::{Dir, PlayerAction};
     use crate::state::tests::bare_state;
@@ -131,7 +140,10 @@ mod tests {
         state.run(Command::Sprint(player));
         assert!(sprinting(&state));
         state.world.insert_one(player, Energy(0)).unwrap();
-        state.run(Command::TryMove(player, Dir::E));
+        state.run(Command::from(Move {
+            actor: player,
+            dir: Dir::E,
+        }));
         assert_eq!(energy(&state), -crate::cost::MOVE / 2);
         assert_eq!(stamina_left(&state, player), 4);
     }
@@ -143,7 +155,10 @@ mod tests {
         state.map.set(2, 1, crate::map::Tile::Rubble);
         state.run(Command::Sprint(player));
         state.world.insert_one(player, Energy(0)).unwrap();
-        state.run(Command::TryMove(player, Dir::E));
+        state.run(Command::from(Move {
+            actor: player,
+            dir: Dir::E,
+        }));
         assert_eq!(energy(&state), -crate::cost::MOVE);
     }
 
@@ -152,9 +167,15 @@ mod tests {
         let mut state = with_stamina(1);
         let player = state.player;
         state.run(Command::Sprint(player));
-        state.run(Command::TryMove(player, Dir::E));
+        state.run(Command::from(Move {
+            actor: player,
+            dir: Dir::E,
+        }));
         state.world.insert_one(player, Energy(0)).unwrap();
-        state.run(Command::TryMove(player, Dir::E));
+        state.run(Command::from(Move {
+            actor: player,
+            dir: Dir::E,
+        }));
         assert!(!sprinting(&state));
         assert_eq!(energy(&state), -crate::cost::MOVE);
         assert_eq!(last_log(&state), "You are out of breath.");

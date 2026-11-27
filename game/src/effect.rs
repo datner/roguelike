@@ -764,9 +764,15 @@ mod openings {
         let mut state = state();
         let player = state.player;
         state.map.set(3, 1, Tile::Rubble);
-        state.run(Command::TryMove(player, Dir::E));
+        state.run(Command::from(crate::command::Move {
+            actor: player,
+            dir: Dir::E,
+        }));
         assert_eq!(reeling_for(&state, player), None, "floor");
-        state.run(Command::TryMove(player, Dir::E));
+        state.run(Command::from(crate::command::Move {
+            actor: player,
+            dir: Dir::E,
+        }));
         assert_eq!(reeling_for(&state, player), Some(shipped_duration(&state)));
     }
 

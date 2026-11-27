@@ -148,6 +148,9 @@ pub struct GameState {
     /// drained, so it resolves after the action's last entry and finds what
     /// the action left (ADR 0036). Never saved: empty between turns.
     pub(crate) set_off: VecDeque<Command>,
+    /// The actions the turn being resolved has caused (ADR 0037); empty
+    /// between turns, never saved.
+    pub(crate) turn: crate::action::Turn,
     pub(crate) events: EventRegistry,
     pub blueprints: Blueprints,
     pub(crate) player: Entity,
@@ -541,6 +544,7 @@ impl GameState {
             rngs,
             commands: VecDeque::new(),
             set_off: VecDeque::new(),
+            turn: crate::action::Turn::default(),
             events: event_registry(),
             blueprints,
             player: Entity::DANGLING,
@@ -874,6 +878,7 @@ fn dim(Rgb(r, g, b): Rgb) -> Rgb {
 
 #[cfg(test)]
 pub(crate) mod tests {
+    use crate::command::Move;
     use std::collections::BTreeMap;
 
     use super::*;
@@ -1413,7 +1418,10 @@ pub(crate) mod tests {
     #[test]
     fn move_onto_open_floor_succeeds() {
         let mut state = bare_state();
-        state.run(Command::TryMove(state.player, Dir::E));
+        state.run(Command::from(Move {
+            actor: state.player,
+            dir: Dir::E,
+        }));
         assert_eq!(player_position(&state), Position { x: 2, y: 1 });
     }
 
@@ -1421,7 +1429,10 @@ pub(crate) mod tests {
     fn move_into_wall_is_blocked_and_logs_a_message() {
         let mut state = bare_state();
         // (1,1) -> north is (1,0), a wall in `room`.
-        state.run(Command::TryMove(state.player, Dir::N));
+        state.run(Command::from(Move {
+            actor: state.player,
+            dir: Dir::N,
+        }));
         assert_eq!(player_position(&state), Position { x: 1, y: 1 });
         assert_eq!(last_log(&state), "You bump into a wall.");
     }
@@ -1430,7 +1441,10 @@ pub(crate) mod tests {
     fn move_into_blocking_entity_is_blocked_and_logs_a_message() {
         let mut state = bare_state();
         state.spawn(Spawn::blueprint("Rubble").at(2, 1)).unwrap();
-        state.run(Command::TryMove(state.player, Dir::E));
+        state.run(Command::from(Move {
+            actor: state.player,
+            dir: Dir::E,
+        }));
         assert_eq!(player_position(&state), Position { x: 1, y: 1 });
         assert_eq!(last_log(&state), "Something blocks your way.");
     }
@@ -1704,7 +1718,10 @@ pub(crate) mod tests {
     #[test]
     fn diagonal_move_succeeds() {
         let mut state = bare_state();
-        state.run(Command::TryMove(state.player, Dir::SE));
+        state.run(Command::from(Move {
+            actor: state.player,
+            dir: Dir::SE,
+        }));
         assert_eq!(player_position(&state), Position { x: 2, y: 2 });
     }
 }

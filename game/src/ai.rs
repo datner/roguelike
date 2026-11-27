@@ -1,9 +1,10 @@
 //! Non-player decisions. AI only chooses a `Command`; the scheduler queues
-//! it like any other action, so moving and bump-attacking reuse `TryMove`.
+//! it like any other action, so moving and bump-attacking reuse `Move`.
 
 use hecs::Entity;
 
 use crate::command::Command;
+use crate::command::{Move, Wait};
 use crate::entity::{
     BlocksMovement, Dead, Desperate, Dozing, EffectTarget, Fleeing, Health, Hostile, Morale,
     Position, Quarry, Rallies, Rider, Roams, Route, SpawnSeq, Spell, SpellAi, Steadied, Summoned,
@@ -90,7 +91,9 @@ enum Plan {
 /// with no enemy in view keeps near its owner. Anything else waits.
 pub(crate) fn decide(state: &GameState, actor: Entity) -> Command {
     match plan(state, actor) {
-        Plan::Step(_, dir) | Plan::Open(dir) | Plan::Bump(dir, _) => Command::TryMove(actor, dir),
+        Plan::Step(_, dir) | Plan::Open(dir) | Plan::Bump(dir, _) => {
+            Command::from(Move { actor, dir })
+        }
         Plan::Cast { spell, at, .. } => Command::Cast { actor, spell, at },
         Plan::Perform { technique, at, .. } => Command::Perform {
             actor,
@@ -99,7 +102,7 @@ pub(crate) fn decide(state: &GameState, actor: Entity) -> Command {
         },
         Plan::Draw { .. } => Command::Draw(actor),
         Plan::Inert | Plan::Asleep | Plan::Winding(_) | Plan::Unaware | Plan::Wait => {
-            Command::Wait(actor)
+            Command::from(Wait { actor })
         }
     }
 }
@@ -1002,12 +1005,14 @@ fn worth(
 /// shove never opens range for nothing (the `ranged` plan reuses this).
 pub(crate) fn register(registry: &mut crate::event::EventRegistry) {
     // A cornered fleer's blows land more often. Named by its effect, "desperate".
-    registry.on::<crate::combat::AttackOdds, Desperate>(prio::DESPERATE, |_, desperate, mut ev| {
-        if ev.asking == ev.attacker {
+    registry.on::<crate::combat::AttackOdds, Desperate>(
+        prio::DESPERATE,
+        crate::event::Side::Actor,
+        |_, desperate, mut ev| {
             ev.hit_bp = ev.hit_bp.saturating_add(desperate.hit_bp);
-        }
-        std::ops::ControlFlow::Continue(ev)
-    });
+            std::ops::ControlFlow::Continue(ev)
+        },
+    );
 }
 
 pub(crate) fn ranged_foe(state: &GameState, foe: Entity) -> bool {
@@ -1232,6 +1237,7 @@ pub(crate) fn passable(state: &GameState, actor: Entity, at: Position) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::command::{Move, Wait};
     use crate::entity::{Dead, Melee};
     use crate::fov::{self, RADIUS};
     use crate::input::PlayerAction;
@@ -1269,7 +1275,13 @@ mod tests {
         // The player is gone from its sight: it walks to the spot.
         state.visible = crate::map::Grid::new(state.map.width, state.map.height, false);
         assert_eq!(notice(&state, goblin), None, "still worth chasing");
-        assert_eq!(decide(&state, goblin), Command::TryMove(goblin, Dir::W));
+        assert_eq!(
+            decide(&state, goblin),
+            Command::from(Move {
+                actor: goblin,
+                dir: Dir::W
+            })
+        );
         *state.world.get::<&mut Position>(goblin).unwrap() = Position { x: 1, y: 1 };
         assert_eq!(
             notice(&state, goblin),
@@ -1297,11 +1309,14 @@ mod tests {
             .unwrap();
         assert_ne!(
             decide(&state, goblin),
-            Command::TryMove(goblin, Dir::E),
+            Command::from(Move {
+                actor: goblin,
+                dir: Dir::E
+            }),
             "unhurt, it fights"
         );
         state.world.get::<&mut Health>(goblin).unwrap().current = 1;
-        let Command::TryMove(_, dir) = decide(&state, goblin) else {
+        let Command::Move(Move { dir, .. }, _) = decide(&state, goblin) else {
             panic!("it moves");
         };
         let (dx, _) = dir.delta();
@@ -1310,7 +1325,13 @@ mod tests {
         for (x, y) in [(3, 0), (3, 1), (3, 2), (2, 0), (2, 2), (1, 0), (1, 2)] {
             state.map.set(x, y, Tile::Wall);
         }
-        assert_eq!(decide(&state, goblin), Command::TryMove(goblin, Dir::W));
+        assert_eq!(
+            decide(&state, goblin),
+            Command::from(Move {
+                actor: goblin,
+                dir: Dir::W
+            })
+        );
     }
 
     #[test]
@@ -1356,7 +1377,7 @@ mod tests {
         );
         state.run(Command::SetRoute { actor: scout, to });
         assert_eq!(route(&state, scout), None, "on its way");
-        assert!(matches!(decide(&state, scout), Command::TryMove(..)));
+        assert!(matches!(decide(&state, scout), Command::Move(..)));
         *state.world.get::<&mut Position>(scout).unwrap() = Position { x: to.0, y: to.1 };
         let Some(Command::SetRoute { to: back, .. }) = route(&state, scout) else {
             panic!("it turns around");
@@ -1370,7 +1391,13 @@ mod tests {
         state.world.insert_one(scout, Roams).unwrap();
         see_everything(&mut state);
         assert_eq!(route(&state, scout), None);
-        assert_eq!(decide(&state, scout), Command::TryMove(scout, Dir::W));
+        assert_eq!(
+            decide(&state, scout),
+            Command::from(Move {
+                actor: scout,
+                dir: Dir::W
+            })
+        );
     }
 
     #[test]
@@ -1433,7 +1460,7 @@ mod tests {
     #[test]
     fn an_archer_steps_away_from_your_elbow_and_shoots_from_afar() {
         let (state, archer) = archer_at(Position { x: 2, y: 1 });
-        let Command::TryMove(_, dir) = decide(&state, archer) else {
+        let Command::Move(Move { dir, .. }, _) = decide(&state, archer) else {
             panic!("it moves");
         };
         assert_eq!(dir.delta().0, 1, "away from the player at (1, 1)");
@@ -1447,7 +1474,7 @@ mod tests {
 
     /// Where an archer's `decide` steps to, if it steps.
     fn step_of(state: &GameState, archer: Entity) -> Option<(i32, i32)> {
-        let Command::TryMove(_, dir) = decide(state, archer) else {
+        let Command::Move(Move { dir, .. }, _) = decide(state, archer) else {
             return None;
         };
         let at = *state.world.get::<&Position>(archer).unwrap();
@@ -1506,7 +1533,10 @@ mod tests {
         state.run(shot);
         assert!(!snap(&state), "it stood to shoot again");
         state.now = state.now.after(100);
-        state.run(Command::TryMove(archer, Dir::E));
+        state.run(Command::from(Move {
+            actor: archer,
+            dir: Dir::E,
+        }));
         assert!(snap(&state), "a step after a shot: drawn on the move");
         state.now = state.now.after(crate::ranged::SETTLE + 1);
         assert!(!snap(&state), "settled again");
@@ -1538,7 +1568,10 @@ mod tests {
 
         state.run(Command::Draw(archer));
         state.now = state.now.after(1);
-        state.run(Command::TryMove(archer, Dir::E));
+        state.run(Command::from(Move {
+            actor: archer,
+            dir: Dir::E,
+        }));
         state.now = state.now.after(1);
         assert!(!aimed(&state), "a step loses it");
         assert_eq!(
@@ -1554,7 +1587,9 @@ mod tests {
         for (x, y) in [(3, 0), (3, 1), (3, 2), (2, 0), (2, 2), (1, 0), (1, 2)] {
             state.map.set(x, y, Tile::Wall);
         }
-        assert!(!matches!(decide(&state, archer), Command::TryMove(_, dir) if dir.delta().0 > 0));
+        assert!(
+            !matches!(decide(&state, archer), Command::Move(Move { dir, .. }, _) if dir.delta().0 > 0)
+        );
     }
 
     #[test]
@@ -1588,7 +1623,13 @@ mod tests {
         let (mut state, goblin) = with_goblin(Position { x: 2, y: 2 });
         let player = state.player;
         sure_hits(&mut state, player);
-        assert_eq!(decide(&state, goblin), Command::TryMove(goblin, Dir::NW));
+        assert_eq!(
+            decide(&state, goblin),
+            Command::from(Move {
+                actor: goblin,
+                dir: Dir::NW
+            })
+        );
         wait(&mut state);
         assert_eq!(position(&state, goblin), Position { x: 2, y: 2 });
         assert!(player_health(&state) < 20);
@@ -1618,7 +1659,10 @@ mod tests {
             x: 2 + RADIUS,
             y: 1,
         });
-        assert_eq!(decide(&state, goblin), Command::Wait(goblin));
+        assert_eq!(
+            decide(&state, goblin),
+            Command::from(Wait { actor: goblin })
+        );
         wait(&mut state);
         assert_eq!(
             position(&state, goblin),
@@ -1636,7 +1680,10 @@ mod tests {
         state.map.set(3, 1, Tile::Wall);
         fov::update(&mut state);
         assert!(!can_see_player(&state, goblin));
-        assert_eq!(decide(&state, goblin), Command::Wait(goblin));
+        assert_eq!(
+            decide(&state, goblin),
+            Command::from(Wait { actor: goblin })
+        );
         wait(&mut state);
         assert_eq!(position(&state, goblin), Position { x: 5, y: 1 });
 
@@ -1652,22 +1699,43 @@ mod tests {
         let (mut state, goblin) = with_goblin(Position { x: 5, y: 1 });
         state.spawn(Spawn::blueprint("Rubble").at(4, 1)).unwrap();
         // W is blocked and N/NW are wall; SW is the only step that gets closer.
-        assert_eq!(decide(&state, goblin), Command::TryMove(goblin, Dir::SW));
+        assert_eq!(
+            decide(&state, goblin),
+            Command::from(Move {
+                actor: goblin,
+                dir: Dir::SW
+            })
+        );
 
         // From (5, 3) to (1, 1), W and NW both end 3 away; NW lines up
         // better (squared distance 10 vs 13)…
         let (mut state, goblin) = with_goblin(Position { x: 5, y: 3 });
-        assert_eq!(decide(&state, goblin), Command::TryMove(goblin, Dir::NW));
+        assert_eq!(
+            decide(&state, goblin),
+            Command::from(Move {
+                actor: goblin,
+                dir: Dir::NW
+            })
+        );
         // …and with NW blocked, W wins.
         state.spawn(Spawn::blueprint("Rubble").at(4, 2)).unwrap();
-        assert_eq!(decide(&state, goblin), Command::TryMove(goblin, Dir::W));
+        assert_eq!(
+            decide(&state, goblin),
+            Command::from(Move {
+                actor: goblin,
+                dir: Dir::W
+            })
+        );
     }
 
     #[test]
     fn non_hostile_actors_wait() {
         let (mut state, goblin) = with_goblin(Position { x: 2, y: 1 });
         state.world.remove_one::<Hostile>(goblin).unwrap();
-        assert_eq!(decide(&state, goblin), Command::Wait(goblin));
+        assert_eq!(
+            decide(&state, goblin),
+            Command::from(Wait { actor: goblin })
+        );
     }
 
     #[test]
@@ -1712,7 +1780,13 @@ mod tests {
         goblin_at(&mut state, (2, 1));
         let behind = goblin_at(&mut state, (3, 1));
         see_everything(&mut state);
-        assert_ne!(decide(&state, behind), Command::TryMove(behind, Dir::W));
+        assert_ne!(
+            decide(&state, behind),
+            Command::from(Move {
+                actor: behind,
+                dir: Dir::W
+            })
+        );
     }
 
     #[test]
@@ -1722,7 +1796,13 @@ mod tests {
         goblin_at(&mut state, (5, 1));
         goblin_at(&mut state, (4, 6));
         see_everything(&mut state);
-        assert_eq!(decide(&state, wolf), Command::TryMove(wolf, Dir::E));
+        assert_eq!(
+            decide(&state, wolf),
+            Command::from(Move {
+                actor: wolf,
+                dir: Dir::E
+            })
+        );
     }
 
     #[test]
@@ -1731,7 +1811,13 @@ mod tests {
         wolf(&mut state, (5, 1));
         let goblin = goblin_at(&mut state, (6, 1));
         see_everything(&mut state);
-        assert_eq!(decide(&state, goblin), Command::TryMove(goblin, Dir::W));
+        assert_eq!(
+            decide(&state, goblin),
+            Command::from(Move {
+                actor: goblin,
+                dir: Dir::W
+            })
+        );
     }
 
     #[test]
@@ -1743,18 +1829,24 @@ mod tests {
         state.visible.set(5, 1, false);
         assert_eq!(
             decide(&state, wolf),
-            Command::TryMove(wolf, Dir::W),
+            Command::from(Move {
+                actor: wolf,
+                dir: Dir::W
+            }),
             "back toward its owner"
         );
         let close = self::wolf(&mut state, (2, 2));
-        assert_eq!(decide(&state, close), Command::Wait(close));
+        assert_eq!(decide(&state, close), Command::from(Wait { actor: close }));
     }
 
     #[test]
     fn the_player_trades_places_with_their_own_summon() {
         let mut state = bare_state();
         let wolf = wolf(&mut state, (2, 1));
-        state.run(Command::TryMove(state.player, Dir::E));
+        state.run(Command::from(Move {
+            actor: state.player,
+            dir: Dir::E,
+        }));
         assert_eq!(position(&state, state.player), Position { x: 2, y: 1 });
         assert_eq!(position(&state, wolf), Position { x: 1, y: 1 });
         assert_eq!(state.world.get::<&Health>(wolf).unwrap().current, 8);
@@ -2415,7 +2507,13 @@ mod tests {
             "no way on: it forgets"
         );
         assert_eq!(notice(&state, goblin), None);
-        assert_eq!(decide(&state, goblin), Command::TryMove(goblin, Dir::NW));
+        assert_eq!(
+            decide(&state, goblin),
+            Command::from(Move {
+                actor: goblin,
+                dir: Dir::NW
+            })
+        );
     }
 
     #[test]
@@ -2475,7 +2573,10 @@ mod tests {
     #[test]
     fn a_goblin_opening_onto_the_player_waiting_beside_the_door_is_caught() {
         let (mut state, goblin) = doorway();
-        state.run(Command::TryMove(goblin, Dir::W));
+        state.run(Command::from(Move {
+            actor: goblin,
+            dir: Dir::W,
+        }));
         assert_eq!(state.map.get(10, 5), Some(&Tile::DoorOpen));
         assert!(reeling(&state, goblin));
         assert!(!reeling(&state, state.player));
@@ -2485,7 +2586,10 @@ mod tests {
     fn the_player_opening_onto_an_awake_goblin_is_caught_and_a_lunge_spends_it() {
         let (mut state, goblin) = doorway();
         let player = state.player;
-        state.run(Command::TryMove(player, Dir::E));
+        state.run(Command::from(Move {
+            actor: player,
+            dir: Dir::E,
+        }));
         assert!(reeling(&state, player));
         assert!(
             state
@@ -2504,16 +2608,25 @@ mod tests {
         let (mut state, goblin) = doorway();
         state.world.insert_one(goblin, Dozing).unwrap();
         let player = state.player;
-        state.run(Command::TryMove(player, Dir::E));
+        state.run(Command::from(Move {
+            actor: player,
+            dir: Dir::E,
+        }));
         assert!(!reeling(&state, player), "a dozer does not count");
 
         let (mut state, goblin) = doorway();
         state.visible.set(11, 5, true);
         let player = state.player;
-        state.run(Command::TryMove(player, Dir::E));
+        state.run(Command::from(Move {
+            actor: player,
+            dir: Dir::E,
+        }));
         assert!(!reeling(&state, player), "seen already");
         state.map.set(10, 5, Tile::Door);
-        state.run(Command::TryMove(goblin, Dir::W));
+        state.run(Command::from(Move {
+            actor: goblin,
+            dir: Dir::W,
+        }));
         assert!(
             !reeling(&state, goblin),
             "it sees you through the open side"

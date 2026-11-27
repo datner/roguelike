@@ -12,7 +12,7 @@ use crate::blueprint::BlueprintId;
 use crate::combat::PerfectDodge;
 use crate::command::Command;
 use crate::entity::{Does, Principle, Style};
-use crate::event::{Ctx, EventRegistry};
+use crate::event::{Ctx, EventRegistry, Side};
 use crate::grammar::{Subject, capitalize};
 use crate::holding;
 use crate::prio;
@@ -138,7 +138,7 @@ pub(crate) fn thriving(state: &GameState, creature: Entity, skill: SkillId) -> u
 }
 
 pub(crate) fn register(registry: &mut EventRegistry) {
-    registry.on(prio::RIPOSTE, riposte);
+    registry.on(prio::RIPOSTE, Side::On, riposte);
 }
 
 /// The defender's followed style, at a high enough level, strikes back
@@ -587,7 +587,7 @@ mod tests {
         };
         let health = |state: &GameState| state.world.get::<&Health>(goblin).unwrap().current;
         let before = health(&state);
-        let _ = dispatch(&mut state, player, ev);
+        let _ = dispatch(&mut state, player, Side::On, ev);
         crate::command::apply_commands(&mut state);
         assert_eq!(health(&state), before, "below level 5: nothing yet");
 
@@ -597,7 +597,7 @@ mod tests {
             .get::<&mut Skills>(player)
             .unwrap()
             .set(fencing, skill::xp_for(5));
-        let _ = dispatch(&mut state, player, ev);
+        let _ = dispatch(&mut state, player, Side::On, ev);
         crate::command::apply_commands(&mut state);
         assert!(health(&state) < before, "the riposte landed");
     }
@@ -629,6 +629,7 @@ mod tests {
         let _ = crate::command::set_off(
             &mut state,
             player,
+            Side::On,
             PerfectDodge {
                 attacker: archer,
                 defender: player,
@@ -654,6 +655,7 @@ mod tests {
         let _ = crate::command::set_off(
             &mut state,
             player,
+            Side::On,
             PerfectDodge {
                 attacker: goblin,
                 defender: player,

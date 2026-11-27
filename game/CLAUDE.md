@@ -21,8 +21,9 @@ can't show at a glance.
 - `holding.rs` — every change to `Attachments`, `Inventory` or `EquippedOn` goes through here. Save and event dispatch read them directly.
 - `blueprint.rs` — inheritance: the child's field wins (per component variant; `equipment` and `spells` absent inherit, present replace, `[]` clears). Names are validated at load and resolved to runtime-only `BlueprintId`s: never serialize one, persist names. `equipment` must fit the owner's `Body` (checked at load).
 - `spawn.rs`/`state.rs` — `GameState::spawn(Spawn)` is the only way to create entities (clippy bans `World::spawn`); it assigns `SpawnSeq` (and `Energy` to anything with `Speed`). Describe placement and holder on the `Spawn` rather than inserting them afterwards.
-- `command.rs` — the only place the world is mutated during play. `GameState::run(command)` queues and applies one command; push several and apply once only when they must share a drain. Commands involving a `Dead` entity are skipped in one check; a new variant lists its entities in `Command::participants`.
-- `event.rs` — handlers get `&World`, the map, an RNG, `blueprints`, `now` and an output `Vec<Command>`; they never mutate the world. An event carries no `now` or other number a handler can compute from `ctx` (a caster's mastery is read in `spell.rs` from the world and blueprints).
+- `command.rs` — the only place the world is mutated during play. `GameState::run(command)` queues and applies one command; push several and apply once only when they must share a drain. A verb's command (`Move`, `Wait`) runs through `bracket` (ADR 0037): one whose participant is dead or gone ends `Interrupted`, and it costs energy only when its actor is its root's. Other commands involving a `Dead` entity are skipped in one check, and list their entities in `Command::participants`, until their verb moves (`docs/plans/modular-resolution.md`).
+- `action.rs` — what the bracket is made of, and nothing that mutates: `Action` (built only by `Action::of`), `Turn` (`GameState.turn`: the turn's actions, causes and exits, cleared when both queues drain, never saved; an `ActionId` never outlives it), `Verb`, `Attempt`/`Done`/`Done<Any>`, `attempt` and `preview` (one code path, so a preview and the Do get the same `Asked`). An Attempt never draws and its pushes are thrown away; a Do reads parts' decisions only from its `Asked`. A refusal's reason is a name from `data/reasons.ron` (`reason.rs`), never a string in code.
+- `event.rs` — handlers get `&World`, the map, an RNG, `blueprints`, `now`, `during` (the action), `turn` and an `Out` (`push` a consequence, `react` a reaction); they never mutate the world. A handler registers with the `Side` it hears (`Actor`, `On`, `Both`) and every fire names its side; never test inside a handler which side it is on. An event carries no `now` or other number a handler can compute from `ctx` (a caster's mastery is read in `spell.rs` from the world and blueprints).
 - `prio.rs` — every handler priority, as a named constant (never inline). Unique per event type (`on` panics on a duplicate).
 - `combat.rs` — armor resists typed (melee) damage per kind, summed over worn pieces; untyped effect damage passes (ADR 0012). Damage previews run on a cloned combat stream. A blow resolves through `combat::odds` (the `AttackOdds` event, side-effect free) then `combat::resolve` (ADR 0017); tests about what a hit does use `testkit::sure_hits`.
 - `fov.rs` — refreshed once per player turn, never per actor; AI sight reuses it (ADR 0007).
@@ -56,9 +57,9 @@ Everything a frontend needs is re-exported from `lib.rs`; keep that list current
 
 **One concern per part:** a component's data describes what it is or does, nothing else. How it reads (words, verbs, phrasing), how it is shown and other auxiliary data go in their own part (`Name`, `Verb`), never as extra fields on a mechanical component like `Technique` or `Spell`. The same holds for any data struct: give a separate concern its own entry instead of growing the struct.
 
-**Reacting to something (a part's behaviour):** register a handler for (event, component) in the `EventRegistry` with a priority from `prio.rs`. It may rewrite the event, stop propagation, or push `Command`s into `ctx.out`. It must not mutate the world.
+**Reacting to something (a part's behaviour):** register a handler for (event, component) in the `EventRegistry` with a priority from `prio.rs` and the side it hears. On an action, answer its `Attempt<V>` (rewrite `ev.ask`, or `ev.refuse(reason)`) or its `Done<V>`/`Done<Any>` (`ctx.out.push` a consequence, `ctx.out.react` a reaction). It must not mutate the world.
 
-**Changing the world:** add a `Command` variant, handle it in `apply_commands` through a small `fn` taking `&mut GameState`. Handlers read what they need in a scoped block, drop the borrow, then write. If a handler wants to trigger follow-up effects, push more commands rather than recursing.
+**Changing the world:** a new action is a verb (`impl Verb`, the `add-command` skill), its Do the one mutation; bookkeeping is a `Command` variant handled in `apply_commands` through a small `fn` taking `&mut GameState`. Handlers read what they need in a scoped block, drop the borrow, then write. If a handler wants to trigger follow-up effects, push more commands rather than recursing.
 
 **hecs borrows:** a live `query` or `get` borrow blocks `get::<&mut _>` on the same component. Collect into a `Vec` (or compute a value) first, then mutate. Don't hold query results across `apply_commands`.
 
@@ -66,7 +67,7 @@ Everything a frontend needs is re-exported from `lib.rs`; keep that list current
 
 **Log messages about an entity:** build them with `grammar::Subject::of(world, entity)` — `sentence("take", "3 damage")`, `possessive()`, `verb(..)` — so the player reads "You take…" and others "The goblin takes…". `Name` holds the bare noun ("goblin"); `Subject` adds "the".
 
-**Time:** anything timed stores `start` + `duration` and derives its end; ask `Timed::is_active(now)`, never a timer. Change durations only with `Command::ModifyDuration`. Timers are idempotent checks, so a new `Timer` variant's applier must re-validate and no-op when stale (ADR 0006). A new player/AI action gets a cost in `cost.rs`.
+**Time:** anything timed stores `start` + `duration` and derives its end; ask `Timed::is_active(now)`, never a timer. Change durations only with `Command::ModifyDuration`. Timers are idempotent checks, so a new `Timer` variant's applier must re-validate and no-op when stale (ADR 0006). A new verb's `Verb::cost` names a constant in `cost.rs`.
 
 **Collections:** `BTreeMap`/`BTreeSet` or `Vec`. If a `HashMap` is truly needed and never iterated, use `#[expect(clippy::disallowed_types, reason = "...")]` with an honest reason.
 
@@ -76,7 +77,7 @@ The standard shape — build a state from a seed, queue commands, apply, assert:
 
 ```rust
 let mut state = bare_state(); // state::tests: the hand-built room, player at (1, 1) only
-state.run(Command::TryMove(state.player, Dir::E)); // queue + apply_commands
+state.run(Move { actor: state.player, dir: Dir::E }.into()); // queue + apply_commands
 assert_eq!(*state.world.get::<&Position>(state.player).unwrap(), Position { x: 2, y: 1 });
 ```
 

@@ -14,7 +14,7 @@ use crate::entity::{
     OnHit, Projectile, Spends, Stat, Stats, Throwable, Weapon,
 };
 use crate::equipment::equipped;
-use crate::event::{Ctx, EventRegistry, settle};
+use crate::event::{Ctx, EventRegistry, Out, Side, settle};
 use crate::fx::{self, Fx};
 use crate::grammar::{Subject, capitalize};
 use crate::prio;
@@ -72,9 +72,9 @@ pub(crate) struct AfterHit {
 }
 
 pub(crate) fn register(registry: &mut EventRegistry) {
-    registry.on(prio::ARMOR, armor_reduces_damage);
-    registry.on(prio::ON_HIT, on_hit_applies_effects);
-    registry.on(prio::FOOTWORK, footwork_steadies_dodges);
+    registry.on(prio::ARMOR, Side::On, armor_reduces_damage);
+    registry.on(prio::ON_HIT, Side::Actor, on_hit_applies_effects);
+    registry.on(prio::FOOTWORK, Side::On, footwork_steadies_dodges);
 }
 
 /// Rolls every entry on the combat stream, even at 0 or 10 000 bp, so the
@@ -103,9 +103,7 @@ fn footwork_steadies_dodges(
     footwork: &Footwork,
     mut ev: AttackOdds,
 ) -> ControlFlow<AttackOdds, AttackOdds> {
-    if ev.asking == ev.defender {
-        ev.perfect_bp = ev.perfect_bp.saturating_add(footwork.perfect_bp);
-    }
+    ev.perfect_bp = ev.perfect_bp.saturating_add(footwork.perfect_bp);
     ControlFlow::Continue(ev)
 }
 
@@ -387,16 +385,14 @@ pub(crate) const DEFAULT_GRAZE_BP: u32 = 3_000;
 const BP_PER_DEFENCE_LEVEL: u32 = 100;
 
 /// The chances of each way a blow can land, in basis points (ADR 0017).
-/// Gathered by firing it at the attacker, then the defender, so parts can
+/// Gathered by firing it at the attacker (`Side::Actor`), then the defender
+/// (`Side::On`), so parts can
 /// adjust them (an ability that makes every dodge perfect sets
 /// `perfect_bp` to `CERTAIN`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct AttackOdds {
     pub attacker: Entity,
     pub defender: Entity,
-    /// Which of the two is being asked now, so a part on either knows
-    /// whether its holder gives the blow or takes it.
-    pub asking: Entity,
     pub hit_bp: u32,
     /// Asked only after a miss: dodged so cleanly that no graze is rolled.
     pub perfect_bp: u32,
@@ -634,7 +630,6 @@ pub(crate) fn odds_explained(
     let mut ev = AttackOdds {
         attacker,
         defender,
-        asking: attacker,
         hit_bp: u32::try_from(hit_bp).unwrap_or(0),
         perfect_bp: BP_PER_DEFENCE_LEVEL * level(core.map(|c| c.poise)),
         graze_bp,
@@ -642,25 +637,30 @@ pub(crate) fn odds_explained(
         deflector: deflector.map(|(_, item)| item),
     };
     let mut rng = state.rngs.combat.clone();
-    let mut scratch = Vec::new();
+    let mut scratch = Out::default();
     let mut ctx = Ctx {
         world,
         map: &state.map,
         blueprints: &state.blueprints,
         now: state.now,
+        during: None,
+        turn: &state.turn,
         rng: &mut rng,
         out: &mut scratch,
     };
     let mut moved: Vec<(Entity, i32)> = Vec::new();
-    for asking in [attacker, defender] {
-        ev.asking = asking;
+    for (target, at) in [(attacker, Side::Actor), (defender, Side::On)] {
         let mut trace = |holder: Entity, before: &AttackOdds, after: &AttackOdds| {
             let change = i64::from(after.hit_bp) - i64::from(before.hit_bp);
             if change != 0 {
                 moved.push((holder, i32::try_from(change).unwrap_or(0)));
             }
         };
-        ev = settle(state.events.fire_traced(&mut ctx, asking, ev, &mut trace));
+        ev = settle(
+            state
+                .events
+                .fire_traced(&mut ctx, target, at, ev, &mut trace),
+        );
     }
     for (holder, bp) in moved {
         // A sleeper's own bonus is its sleep, not its kind.
@@ -793,6 +793,7 @@ pub(crate) fn announce(
             let _ = set_off(
                 state,
                 target,
+                Side::On,
                 PerfectDodge {
                     attacker,
                     defender: target,
@@ -813,6 +814,7 @@ pub(crate) fn announce(
             let _ = set_off(
                 state,
                 target,
+                Side::On,
                 Deflected {
                     attacker,
                     defender: target,
@@ -924,12 +926,14 @@ pub(crate) fn preview_damage(state: &GameState, attacker: Entity, target: Entity
     }
     let mut rng = state.rngs.combat.clone();
     let hit = roll_melee(&state.world, state.blueprints.skills(), &mut rng, attacker)?;
-    let mut scratch = Vec::new();
+    let mut scratch = Out::default();
     let mut ctx = Ctx {
         world: &state.world,
         map: &state.map,
         blueprints: &state.blueprints,
         now: state.now,
+        during: None,
+        turn: &state.turn,
         rng: &mut rng,
         out: &mut scratch,
     };
@@ -940,7 +944,7 @@ pub(crate) fn preview_damage(state: &GameState, attacker: Entity, target: Entity
         opened: false,
     };
     let before = BeforeTakeDamage::new(state, target, hit.amount, cause);
-    let ev = settle(state.events.fire(&mut ctx, target, before));
+    let ev = settle(state.events.fire(&mut ctx, target, Side::On, before));
     Some(ev.dealt())
 }
 
@@ -1494,7 +1498,6 @@ mod odds_tests {
         AttackOdds {
             attacker: Entity::DANGLING,
             defender: Entity::DANGLING,
-            asking: Entity::DANGLING,
             hit_bp,
             perfect_bp,
             graze_bp,

@@ -22,6 +22,7 @@ pub use blueprint::{
     Blueprint, BlueprintError, BlueprintId, Blueprints, ComponentDef, OnHitDef, ResolvedBlueprint,
 };
 
+pub mod action;
 pub mod ai;
 pub mod aim;
 pub mod ammo;
@@ -53,6 +54,7 @@ pub mod origin;
 pub mod phase;
 pub mod prio;
 pub mod ranged;
+pub mod reason;
 pub mod rest;
 pub mod rng;
 pub mod rooms;

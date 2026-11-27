@@ -492,6 +492,7 @@ fn land(state: &mut GameState, item: Entity, (x, y): (i32, i32)) {
 mod tests {
     use super::*;
     use crate::cell::Rgb;
+    use crate::command::{Move, Wait};
     use crate::entity::{AmmoKind, Armor, DamageType, OnHit, OnHitEntry, Stat};
     use crate::fx::take_fx;
     use crate::input::PlayerAction;
@@ -1049,11 +1050,16 @@ mod tests {
     fn a_step_loses_the_draw_a_wait_keeps_it_and_a_loose_spends_it() {
         let (mut state, target) = archery();
         draw_now(&mut state);
-        state.run(Command::Wait(state.player));
+        state.run(Command::from(Wait {
+            actor: state.player,
+        }));
         state.now = state.now.after(1);
         assert!(drawn(&state, state.player), "a wait keeps it");
 
-        state.run(Command::TryMove(state.player, crate::input::Dir::S));
+        state.run(Command::from(Move {
+            actor: state.player,
+            dir: crate::input::Dir::S,
+        }));
         state.now = state.now.after(1);
         assert!(!drawn(&state, state.player), "a step loses it");
 

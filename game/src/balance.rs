@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::blueprint::Blueprints;
 use crate::command::{self, Command};
+use crate::command::{Move, Wait};
 use crate::entity::{Ammo, Health, Learner, Pool, PoolRates, Position, Skills, Stats};
 use crate::fx::{self, Fx, Outcome};
 use crate::input::Dir;
@@ -275,7 +276,9 @@ fn simulate(
             }
         }
         if !took {
-            let wait = Command::Wait(state.player);
+            let wait = Command::from(Wait {
+                actor: state.player,
+            });
             time::submit(&mut state, wait);
         }
         tally(&mut run, &fx::take_fx(&mut state));
@@ -530,7 +533,7 @@ fn command(state: &GameState, act: &Act, target: Entity) -> Option<Command> {
                     at,
                 )?
             };
-            Some(Command::TryMove(player, dir))
+            Some(Command::from(Move { actor: player, dir }))
         }
         Act::Perform(name) => Some(Command::Perform {
             actor: player,

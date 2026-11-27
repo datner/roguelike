@@ -2,9 +2,10 @@
 //!
 //! Handlers are registered per (event type, component type). Firing an event
 //! at an entity runs every handler whose component is present on that entity
-//! or on one of its `Attachments`. Handlers only get a shared `&World`: they
-//! may rewrite the event, stop propagation, and emit commands into `ctx.out`,
-//! but they never mutate the world — the command applier does that.
+//! or on one of its `Attachments`, if the handler listens on the side it is
+//! fired at. Handlers only get a shared `&World`: they may rewrite the event,
+//! stop propagation, and emit commands into `ctx.out`, but they never mutate
+//! the world — the command applier does that.
 
 use std::any::{Any, TypeId};
 use std::collections::BTreeMap;
@@ -13,6 +14,7 @@ use std::ops::ControlFlow;
 use hecs::{Component, Entity, World};
 use rand_pcg::Pcg64;
 
+use crate::action::{Action, ActionId, Turn};
 use crate::blueprint::Blueprints;
 use crate::command::Command;
 use crate::entity::Attachments;
@@ -21,6 +23,7 @@ use crate::time::Tick;
 
 /// What a handler can see and do. The fields are disjoint borrows so a
 /// handler can read the world while drawing from the RNG and emitting commands.
+/// Fixed and typed, grown only by an ADR (0037): no container.
 pub(crate) struct Ctx<'a> {
     pub world: &'a World,
     #[expect(
@@ -32,14 +35,87 @@ pub(crate) struct Ctx<'a> {
     pub blueprints: &'a Blueprints,
     /// The time the event fires at, so events carry no `now` of their own.
     pub now: Tick,
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "parts read the action from slice 4 on")
+    )]
+    /// The action whose Attempt or Done this is; `None` for an event fired
+    /// outside a bracket.
+    pub during: Option<&'a Action>,
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "parts read the turn from slice 4 on")
+    )]
+    /// The actions this turn has caused so far, with their exits: how a part
+    /// tells whether it already answered, or what set this action off.
+    pub turn: &'a Turn,
     pub rng: &'a mut Pcg64,
-    pub out: &'a mut Vec<Command>,
+    pub out: &'a mut Out,
+}
+
+/// Which end of an action a handler hears (ADR 0037): an Attempt and a Done
+/// are fired at the actor, then at what it acts on, and a handler names the
+/// side it listens on, so armor softens the blows its wearer takes, never
+/// the ones it gives. A fire names `Actor` or `On`; `Both` is for handlers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Side {
+    Actor,
+    On,
+    Both,
+}
+
+impl Side {
+    /// Whether a handler registered on `self` hears a fire at `at`.
+    fn hears(self, at: Side) -> bool {
+        self == Side::Both || self == at
+    }
+}
+
+/// What handlers push, kept apart by how it runs (ADR 0037, Pushing). A
+/// bracketed command pushed without a cause is given the action being
+/// resolved as its cause.
+#[derive(Debug, Default)]
+pub(crate) struct Out {
+    cause: Option<ActionId>,
+    pushed: Vec<Command>,
+    reacted: Vec<Command>,
+}
+
+impl Out {
+    /// An `Out` for handlers of `cause`'s Attempt or Done.
+    pub(crate) fn of(cause: Option<ActionId>) -> Self {
+        Self {
+            cause,
+            ..Self::default()
+        }
+    }
+
+    /// A consequence: queued on `commands`, part of what is resolving.
+    pub fn push(&mut self, command: Command) {
+        self.pushed.push(command.caused_by(self.cause));
+    }
+
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "the riposte reacts from slice 6")
+    )]
+    /// A reaction: queued on `set_off`, run once the action has resolved
+    /// whole (a riposte).
+    pub fn react(&mut self, command: Command) {
+        self.reacted.push(command.caused_by(self.cause));
+    }
+
+    /// The consequences, then the reactions.
+    pub(crate) fn into_parts(self) -> (Vec<Command>, Vec<Command>) {
+        (self.pushed, self.reacted)
+    }
 }
 
 type ErasedHandler<E> = Box<dyn Fn(&mut Ctx<'_>, Entity, E) -> ControlFlow<E, E>>;
 
 struct Entry<E> {
     priority: i32,
+    side: Side,
     /// Whether `entity` carries this handler's component.
     applies_to: fn(&World, Entity) -> bool,
     call: ErasedHandler<E>,
@@ -66,7 +142,8 @@ impl EventRegistry {
         Self::default()
     }
 
-    /// Registers `handler` for event `E`, run for entities that carry `C`.
+    /// Registers `handler` for event `E`, run for entities that carry `C`
+    /// when `E` is fired at `side`.
     ///
     /// # Panics
     /// If `E` already has a handler at `priority`. Two handlers at one
@@ -75,6 +152,7 @@ impl EventRegistry {
     pub fn on<E: 'static, C: Component>(
         &mut self,
         priority: i32,
+        side: Side,
         handler: impl Fn(&mut Ctx<'_>, &C, E) -> ControlFlow<E, E> + 'static,
     ) -> &mut Self {
         let call: ErasedHandler<E> = Box::new(move |ctx: &mut Ctx<'_>, holder: Entity, ev: E| {
@@ -99,6 +177,7 @@ impl EventRegistry {
                 at,
                 Entry {
                     priority,
+                    side,
                     applies_to: has_component::<C>,
                     call,
                 },
@@ -107,70 +186,68 @@ impl EventRegistry {
         self
     }
 
-    /// Dispatches `ev` to `target`. Matching handlers run in ascending
-    /// priority; a handler matching several holders runs for the target
-    /// first, then attachments in `Vec` order. `Break` stops the rest.
-    pub fn fire<E: 'static>(&self, ctx: &mut Ctx<'_>, target: Entity, ev: E) -> ControlFlow<E, E> {
+    /// Dispatches `ev` to `target`, on side `at`. Matching handlers run in
+    /// ascending priority; a handler matching several holders runs for the
+    /// target first, then attachments in `Vec` order. `Break` stops the rest.
+    pub fn fire<E: 'static>(
+        &self,
+        ctx: &mut Ctx<'_>,
+        target: Entity,
+        at: Side,
+        ev: E,
+    ) -> ControlFlow<E, E> {
+        self.calls::<E>(ctx.world, target, at)
+            .into_iter()
+            .try_fold(ev, |ev, (entry, holder)| (entry.call)(ctx, holder, ev))
+    }
+
+    /// The handlers `E` fired at `target` on side `at` runs, in order: `E`'s
+    /// entries are sorted by (unique) priority and the holders are in slot
+    /// order, so this nesting already yields (priority, slot) order.
+    fn calls<E: 'static>(
+        &self,
+        world: &World,
+        target: Entity,
+        at: Side,
+    ) -> Vec<(&Entry<E>, Entity)> {
         let Some(entries) = self
             .handlers
             .get(&TypeId::of::<E>())
             .and_then(|list| list.downcast_ref::<Vec<Entry<E>>>())
         else {
-            return ControlFlow::Continue(ev);
+            return Vec::new();
         };
-
         let mut holders = vec![target];
-        if let Ok(attachments) = ctx.world.get::<&Attachments>(target) {
+        if let Ok(attachments) = world.get::<&Attachments>(target) {
             holders.extend(attachments.0.iter().copied());
         }
-
-        // `entries` is sorted by (unique) priority and `holders` is in slot
-        // order, so this nesting already yields (priority, slot) order.
-        let world = ctx.world;
         entries
             .iter()
+            .filter(|entry| entry.side.hears(at))
             .flat_map(|entry| {
                 holders
                     .iter()
                     .filter(move |&&holder| (entry.applies_to)(world, holder))
                     .map(move |&holder| (entry, holder))
             })
-            .try_fold(ev, |ev, (entry, holder)| (entry.call)(ctx, holder, ev))
+            .collect()
     }
 }
 
 impl EventRegistry {
     /// `fire`, telling `trace` after each handler which holder's part ran and
     /// the event before and after it, so a caller can name what changed
-    /// (legibility: odds that carry their reasons). Same order, same result.
+    /// (legibility: odds that carry their reasons; who refused an Attempt).
+    /// Same order, same result.
     pub fn fire_traced<E: 'static + Clone>(
         &self,
         ctx: &mut Ctx<'_>,
         target: Entity,
+        at: Side,
         ev: E,
         trace: &mut dyn FnMut(Entity, &E, &E),
     ) -> ControlFlow<E, E> {
-        let Some(entries) = self
-            .handlers
-            .get(&TypeId::of::<E>())
-            .and_then(|list| list.downcast_ref::<Vec<Entry<E>>>())
-        else {
-            return ControlFlow::Continue(ev);
-        };
-        let mut holders = vec![target];
-        if let Ok(attachments) = ctx.world.get::<&Attachments>(target) {
-            holders.extend(attachments.0.iter().copied());
-        }
-        let world = ctx.world;
-        let calls: Vec<(&Entry<E>, Entity)> = entries
-            .iter()
-            .flat_map(|entry| {
-                holders
-                    .iter()
-                    .filter(move |&&holder| (entry.applies_to)(world, holder))
-                    .map(move |&holder| (entry, holder))
-            })
-            .collect();
+        let calls = self.calls::<E>(ctx.world, target, at);
         let mut ev = ev;
         for (entry, holder) in calls {
             let before = ev.clone();
@@ -236,19 +313,44 @@ mod tests {
         world: &World,
         target: Entity,
     ) -> (ControlFlow<Trace, Trace>, Vec<Command>) {
+        run_at(registry, world, target, Side::Actor)
+    }
+
+    fn run_at(
+        registry: &EventRegistry,
+        world: &World,
+        target: Entity,
+        at: Side,
+    ) -> (ControlFlow<Trace, Trace>, Vec<Command>) {
         let map = Grid::new(1, 1, Tile::Floor);
         let mut rng = Pcg64::seed_from_u64(0);
-        let mut out = Vec::new();
+        let mut out = Out::default();
         let mut ctx = Ctx {
             world,
             map: &map,
             blueprints: &Blueprints::default(),
             now: Tick::default(),
+            during: None,
+            turn: &Turn::default(),
             rng: &mut rng,
             out: &mut out,
         };
-        let flow = registry.fire(&mut ctx, target, Trace(Vec::new()));
-        (flow, out)
+        let flow = registry.fire(&mut ctx, target, at, Trace(Vec::new()));
+        (flow, out.into_parts().0)
+    }
+
+    #[test]
+    fn a_handler_hears_only_its_own_side() {
+        let mut world = World::new();
+        let target = world.spawn((A,));
+        let mut registry = EventRegistry::new();
+        registry.on(1, Side::Actor, record("actor"));
+        registry.on(2, Side::On, record("on"));
+        registry.on(3, Side::Both, record("both"));
+
+        let heard = |at| trace(run_at(&registry, &world, target, at).0);
+        assert_eq!(heard(Side::Actor), ["actor", "both"]);
+        assert_eq!(heard(Side::On), ["on", "both"]);
     }
 
     fn trace(flow: ControlFlow<Trace, Trace>) -> Vec<&'static str> {
@@ -262,9 +364,9 @@ mod tests {
         let target = world.spawn((A, Attachments(vec![gear])));
 
         let mut registry = EventRegistry::new();
-        registry.on(20, record("target A @20"));
-        registry.on(10, record_b("gear B @10"));
-        registry.on(30, record_b("gear B @30"));
+        registry.on(20, Side::Actor, record("target A @20"));
+        registry.on(10, Side::Actor, record_b("gear B @10"));
+        registry.on(30, Side::Actor, record_b("gear B @30"));
 
         let (flow, _) = run(&registry, &world, target);
         assert_eq!(trace(flow), ["gear B @10", "target A @20", "gear B @30"]);
@@ -286,7 +388,7 @@ mod tests {
         let target = world.spawn((Tag("target"), Attachments(vec![second, first])));
 
         let mut registry = EventRegistry::new();
-        registry.on::<Trace, Tag>(0, |_, tag, t| record_tag(tag, t));
+        registry.on::<Trace, Tag>(0, Side::Actor, |_, tag, t| record_tag(tag, t));
 
         let (flow, _) = run(&registry, &world, target);
         assert_eq!(trace(flow), ["target", "second", "first"]);
@@ -300,16 +402,16 @@ mod tests {
 
         let forward = {
             let mut registry = EventRegistry::new();
-            registry.on(10, record("A @10"));
-            registry.on(20, record_b("B @20"));
-            registry.on(5, record_b("B @5"));
+            registry.on(10, Side::Actor, record("A @10"));
+            registry.on(20, Side::Actor, record_b("B @20"));
+            registry.on(5, Side::Actor, record_b("B @5"));
             registry
         };
         let backward = {
             let mut registry = EventRegistry::new();
-            registry.on(5, record_b("B @5"));
-            registry.on(20, record_b("B @20"));
-            registry.on(10, record("A @10"));
+            registry.on(5, Side::Actor, record_b("B @5"));
+            registry.on(20, Side::Actor, record_b("B @20"));
+            registry.on(10, Side::Actor, record("A @10"));
             registry
         };
 
@@ -322,16 +424,16 @@ mod tests {
     #[should_panic(expected = "already has a handler at priority 7")]
     fn duplicate_priority_for_one_event_is_rejected() {
         let mut registry = EventRegistry::new();
-        registry.on(7, record("A"));
-        registry.on(7, record_b("B"));
+        registry.on(7, Side::Actor, record("A"));
+        registry.on(7, Side::Actor, record_b("B"));
     }
 
     #[test]
     fn the_same_priority_may_be_reused_across_events() {
         struct Other;
         let mut registry = EventRegistry::new();
-        registry.on(7, record("A"));
-        registry.on::<Other, A>(7, |_, _, ev| ControlFlow::Continue(ev));
+        registry.on(7, Side::Actor, record("A"));
+        registry.on::<Other, A>(7, Side::Actor, |_, _, ev| ControlFlow::Continue(ev));
     }
 
     #[test]
@@ -340,12 +442,12 @@ mod tests {
         let target = world.spawn((A,));
 
         let mut registry = EventRegistry::new();
-        registry.on(1, record("first"));
-        registry.on::<Trace, A>(2, |_, _, mut t| {
+        registry.on(1, Side::Actor, record("first"));
+        registry.on::<Trace, A>(2, Side::Actor, |_, _, mut t| {
             t.0.push("stop");
             ControlFlow::Break(t)
         });
-        registry.on(3, record("never"));
+        registry.on(3, Side::Actor, record("never"));
 
         let (flow, _) = run(&registry, &world, target);
         assert!(flow.is_break());
@@ -358,9 +460,9 @@ mod tests {
         let target = world.spawn((A,));
 
         let mut registry = EventRegistry::new();
-        registry.on(1, record("A"));
-        registry.on(2, record_b("B"));
-        registry.on::<Trace, Absent>(3, |_, _, mut t| {
+        registry.on(1, Side::Actor, record("A"));
+        registry.on(2, Side::Actor, record_b("B"));
+        registry.on::<Trace, Absent>(3, Side::Actor, |_, _, mut t| {
             t.0.push("absent");
             ControlFlow::Continue(t)
         });
@@ -375,7 +477,7 @@ mod tests {
         let target = world.spawn((A,));
 
         let mut registry = EventRegistry::new();
-        registry.on::<Trace, A>(0, move |ctx, _, t| {
+        registry.on::<Trace, A>(0, Side::Actor, move |ctx, _, t| {
             ctx.out.push(Command::Die { entity: target });
             ControlFlow::Continue(t)
         });

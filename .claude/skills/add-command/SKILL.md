@@ -5,19 +5,28 @@ description: Recipe for adding a new player or world action (move, attack, pick 
 
 # Adding a Command
 
-Every state change goes through `game::Command` and `apply_commands` (ADR 0002). Follow these steps in order; `game/CLAUDE.md` holds the rules each step relies on (borrows, RNG streams, time, log grammar).
+Every state change goes through `game::Command` and `apply_commands` (ADR 0002). Every action runs in a bracket, Attempt, Do, Done (ADR 0037, `docs/events.md`): a new action is a **verb**. A command with no actor (`UpdateFov`) is bookkeeping and skips the verb steps. `game/CLAUDE.md` holds the rules each step relies on (borrows, RNG streams, time, log grammar). Follow these steps in order.
 
-1. **Variant.** Add it to `Command` in `game/src/command.rs`, carrying `Entity` ids and plain `Copy` data. List its entities in `Command::participants` so commands on a `Dead` entity are skipped. Done when `participants` and the `match` in `apply_commands` both compile with the new arm.
-2. **Handler.** A small `fn` in the command's own module (`spell::cast`, `ranged::throw`, …) or in `command.rs`, dispatched from `apply_commands`.
+`Move` and `Wait` in `command.rs` are the worked example. Other commands still run unbracketed until `docs/plans/modular-resolution.md` moves them.
+
+1. **Verb.** Write a `Copy` struct of `Entity` ids and plain data in the action's own module, and `impl action::Verb` for it:
+   - `NAME`, `actor`, `on` (what it acts on), `participants` (whose death interrupts it);
+   - `how` (means, reach, skills, weapon or `via`), `cost` (a constant from `cost.rs`; `None` for a consequence);
+   - `Ask`, what parts may rewrite (`()` if nothing), with `ask` its value before any part, and `settle` for the verb's own rules after them;
+   - `act`, the Do.
+
+   Done when `Command` has a variant `Name(Name, Option<ActionId>)` that `apply_commands` sends to `bracket`, `Command::caused_by` fills its cause, `participants` delegates to the verb, and `From<Name> for Command` builds a root one.
+2. **The Do** (`act`) is the one mutation:
    - Read into locals first, then write.
+   - Read what parts decided only from `asked`; never fire an event or ask again.
    - Failure: log a player-facing message and return.
-   - Reactions from other parts (armor, disciplines): fire an event and apply the commands its handlers emit.
-   - Follow-ups (damage → death): `state.commands.push_back(..)`.
-3. **Checks shared with previews.** If the action can be refused, write one `check_*`/`ready_*` fn returning `Result<_, String>` and call it from the handler, from `reject_input` (so refused input costs no time), and from any `aim`/`view` preview. Done when no refusal message is written in two places.
-4. **Cost.** `cost::of` names every variant, so the build fails until the new one has an arm: an action an actor chooses gets a constant in `cost.rs`; a consequence (damage from a hit) or a scheduler command joins the `None` arms.
+   - A step a part might want to hook is its own verb, pushed by this Do (`state.commands.push_back(Command::Next(.., Some(action.id)))`), never a hook.
+   - Return the verb's `Result`.
+3. **Parts** answer the verb's `Attempt<V>` (refuse with `ev.refuse(reason)`, a name from `data/reasons.ron`; rewrite `ev.ask`) or its `Done<V>` (push a consequence with `ctx.out.push`, a reaction with `ctx.out.react`). Register them with the side they hear (`Side::Actor`, `On` or `Both`).
+4. **Checks shared with previews.** A preview is `action::preview(state, verb)`, the Attempt alone, so the preview and the Do get one answer. If the player's input can be refused before it costs time, say so in `reject_input`, from the same function the Attempt uses. Done when no refusal message is written in two places.
 5. **Player input (only if the player triggers it).** Add a `PlayerAction` variant in `game/src/input.rs` (items cross the seam as `ItemRef`) and translate it to the command in `time::take_turn`, resolving each `ItemRef` against the list the player may use. The key and any chooser/aim UI is the `add-ui` skill.
 6. **Re-export** from `game/src/lib.rs` what `front` and `gui` need.
-7. **Tests** next to the handler: the success path, and each refusal asserting unchanged state and the exact log line (`testkit::last_log`). Use `bare_state()` and `state.run(command)`. A player action also gets one test through `take_turn`.
+7. **Tests** next to the verb: the success path, and each refusal asserting unchanged state and the exact log line (`testkit::last_log`). Use `bare_state()` and `state.run(verb.into())`. A player action also gets one test through `take_turn`.
 8. `scripts/check.sh` passes.
 
 A new dispatch mechanism, scheduler or clock is out of scope for this recipe: note it as a follow-up.

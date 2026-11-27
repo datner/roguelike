@@ -231,6 +231,7 @@ pub(crate) struct SureHits;
 pub(crate) fn register(events: &mut EventRegistry) {
     events.on(
         prio::SURE_HITS,
+        crate::event::Side::Both,
         |_: &mut Ctx<'_>, _: &SureHits, mut ev: AttackOdds| {
             ev.hit_bp = CERTAIN;
             ControlFlow::Continue(ev)

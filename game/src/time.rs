@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::ai;
 use crate::command::{Command, reject_input};
+use crate::command::{Move, Wait};
 use crate::cost::TICKS_PER_TURN;
 use crate::entity::{Dead, Energy, SpawnSeq, Speed};
 use crate::equipment::equipped;
@@ -124,11 +125,11 @@ fn waiting_draws(state: &GameState) -> bool {
 pub fn take_turn(state: &mut GameState, action: PlayerAction) {
     let player = state.player;
     let command = match action {
-        PlayerAction::Move(dir) => Command::TryMove(player, dir),
+        PlayerAction::Move(dir) => Command::from(Move { actor: player, dir }),
         // Holding still with a bow is aiming (docs/plans/ranged.md): the wait key
         // draws when a launcher is ready, a hostile is in view and no draw holds.
         PlayerAction::Wait if waiting_draws(state) => Command::Draw(player),
-        PlayerAction::Wait => Command::Wait(player),
+        PlayerAction::Wait => Command::from(Wait { actor: player }),
         PlayerAction::Draw => Command::Draw(player),
         PlayerAction::PickUp => Command::PickUp(player),
         PlayerAction::Drop(item) => {
@@ -351,7 +352,7 @@ fn act(state: &mut GameState, actor: Entity) {
     // Every AI decision costs energy; if a bug ever breaks that, waiting
     // keeps the scheduler from spinning on a forever-ready actor.
     if before.is_some() && energy(state, actor) >= before {
-        state.run(Command::Wait(actor));
+        state.run(Command::from(Wait { actor }));
     }
 }
 
@@ -411,6 +412,7 @@ pub(crate) fn advance_clock(state: &mut GameState, ticks: u64) {
 
 #[cfg(test)]
 mod tests {
+    use crate::command::{Move, Wait};
     use std::ops::ControlFlow;
 
     use super::*;
@@ -525,7 +527,10 @@ mod tests {
     fn a_bump_attack_costs_one_standard_action() {
         let mut state = bare_state();
         let dummy = blank().at(2, 1).health(100).make(&mut state);
-        state.run(Command::TryMove(state.player, Dir::E));
+        state.run(Command::from(Move {
+            actor: state.player,
+            dir: Dir::E,
+        }));
         assert!(state.world.contains(dummy));
         assert_eq!(
             state.world.get::<&Energy>(state.player).unwrap().0,
@@ -591,9 +596,12 @@ mod tests {
     fn pad_hits(state: &mut GameState, per_hit: usize) {
         state
             .events
-            .on::<Damaged, Health>(i32::MAX, move |ctx, _, ev| {
-                ctx.out
-                    .extend((0..per_hit).map(|_| Command::Wait(Entity::DANGLING)));
+            .on::<Damaged, Health>(i32::MAX, crate::event::Side::On, move |ctx, _, ev| {
+                for _ in 0..per_hit {
+                    ctx.out.push(Command::from(Wait {
+                        actor: Entity::DANGLING,
+                    }));
+                }
                 ControlFlow::Continue(ev)
             });
     }
@@ -614,7 +622,7 @@ mod tests {
             )
             .unwrap();
         sure_hits(&mut state, player);
-        // TryMove, Attack, DealDamage and one pad per hostile's action.
+        // Move, Attack, DealDamage and one pad per hostile's action.
         pad_hits(&mut state, 1);
         assert!(4 * HOSTILES as usize > MAX_COMMANDS_PER_STEP);
         for _ in 0..HOSTILES {
@@ -639,14 +647,16 @@ mod tests {
         let player = state.player;
         sure_hits(&mut state, player);
         // Every hit queues another hit: an endless chain inside one action.
-        state.events.on::<Damaged, Health>(i32::MAX, |ctx, _, ev| {
-            ctx.out.push(Command::DealDamage {
-                target: ev.target,
-                amount: 1,
-                cause: UNSOURCED,
+        state
+            .events
+            .on::<Damaged, Health>(i32::MAX, crate::event::Side::On, |ctx, _, ev| {
+                ctx.out.push(Command::DealDamage {
+                    target: ev.target,
+                    amount: 1,
+                    cause: UNSOURCED,
+                });
+                ControlFlow::Continue(ev)
             });
-            ControlFlow::Continue(ev)
-        });
         state
             .world
             .insert_one(

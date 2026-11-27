@@ -5,6 +5,9 @@ use std::ops::ControlFlow;
 use hecs::Entity;
 use rand::RngExt;
 
+use crate::action::{
+    Action, ActionId, Any, Asked, Done, Exit, How, MAX_REACTIONS, On, Reach, Verb, Why,
+};
 use crate::ammo;
 use crate::blueprint::BlueprintId;
 use crate::combat::{self, AfterHit, BeforeTakeDamage, Damaged};
@@ -15,7 +18,7 @@ use crate::entity::{
     SpawnSeq, Strikes, Summoned, Weapon,
 };
 use crate::equipment;
-use crate::event::{Ctx, settle};
+use crate::event::{Ctx, Out, Side, settle};
 use crate::fov;
 use crate::fx::{self, Fx};
 use crate::grammar::{Subject, capitalize};
@@ -79,14 +82,16 @@ impl DamageCause {
     }
 }
 
-/// Actions (`TryMove`, `Wait`, `PickUp`, `Drop`, `Equip`, `Unequip`) cost
-/// their actor energy;
-/// see `cost::of`.
+/// A verb's variant holds the verb and the action that caused it (`None`
+/// for a root), and runs through `bracket` (ADR 0037). The rest run as
+/// before until their verb moves: actions (`PickUp`, `Drop`, `Equip`…) cost
+/// their actor energy (see `cost::of`); bookkeeping has no actor.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Command {
-    TryMove(Entity, Dir),
+    /// Step, or bump what is in the way.
+    Move(Move, Option<ActionId>),
     /// Do nothing for a standard action.
-    Wait(Entity),
+    Wait(Wait, Option<ActionId>),
     /// Take every floor item on the actor's tile into their `Inventory`.
     PickUp(Entity),
     /// Put `item` from the actor's `Inventory` down on their tile.
@@ -295,13 +300,24 @@ pub(crate) enum Command {
 }
 
 impl Command {
+    /// A verb's command with `cause` as its cause, unless it names its own
+    /// (a handler may push an action caused by another, ADR 0037's succubus).
+    /// Other commands are no actions and have none.
+    pub(crate) fn caused_by(self, cause: Option<ActionId>) -> Self {
+        match self {
+            Command::Move(verb, None) => Command::Move(verb, cause),
+            Command::Wait(verb, None) => Command::Wait(verb, cause),
+            other => other,
+        }
+    }
+
     /// The entities a command acts for or on. If any of them is `Dead`,
-    /// `apply_commands` skips the command.
+    /// `apply_commands` skips the command; a verb's ends `Interrupted`.
     fn participants(&self) -> [Option<Entity>; 2] {
         match *self {
-            Command::TryMove(actor, _)
-            | Command::Wait(actor)
-            | Command::Fire { actor, .. }
+            Command::Move(verb, _) => verb.participants(),
+            Command::Wait(verb, _) => verb.participants(),
+            Command::Fire { actor, .. }
             | Command::Draw(actor)
             | Command::PickUp(actor)
             | Command::FindItems(actor) => [Some(actor), None],
@@ -380,166 +396,267 @@ pub(crate) fn apply_commands(state: &mut GameState) {
             state.log.push(format!(
                 "Error: command limit ({MAX_COMMANDS_PER_STEP}) reached; dropped {dropped} queued commands."
             ));
+            state.turn.clear();
             return;
         }
         applied += 1;
-        // The one place `Dead` is checked: nothing acts for or on the dead,
-        // so a dying actor's queued follow-ups (damage, attacks) fizzle.
-        if command
-            .participants()
-            .into_iter()
-            .flatten()
-            .any(|entity| state.world.satisfies::<&Dead>(entity))
-        {
-            continue;
-        }
-        if let Some((actor, cost)) = cost::of(&command) {
-            let cost = match command {
-                Command::TryMove(_, dir) if onto_rubble(state, actor, dir) => cost::RUBBLE_STEP,
-                Command::TryMove(_, dir) if crate::ai::opens_a_door(state, actor, dir) => {
-                    cost::OPEN_DOOR
-                }
-                _ => cost,
-            };
-            let cost = match command {
-                // The phase's MoveCost, the one place it is read.
-                Command::TryMove(..) => crate::phase::grown(
-                    cost,
-                    crate::phase::rule(state, actor, |rule| match rule {
-                        crate::phase::Rule::MoveCost(pct) => Some(pct),
-                        _ => None,
-                    }),
-                ),
-                _ => cost,
-            };
-            let sprinting =
-                matches!(command, Command::TryMove(..)) && crate::sprint::pay_step(state, actor);
-            spend_energy(state, actor, if sprinting { cost / 2 } else { cost });
-            ammo::gather(state, actor);
-        }
         match command {
-            Command::TryMove(entity, dir) => try_move(state, entity, dir),
-            Command::Wait(_) => {}
-            Command::PickUp(actor) => pick_up(state, actor),
-            Command::Drop { actor, item } => drop_item(state, actor, item),
-            Command::Equip { actor, item, part } => equipment::equip(state, actor, item, part),
-            Command::Unequip { actor, item } => equipment::unequip(state, actor, item),
-            Command::Throw { actor, item, at } => ranged::throw(state, actor, item, at),
-            Command::Cast { actor, spell, at } => spell::cast(state, actor, spell, at),
-            Command::Perform {
-                actor,
-                technique,
-                at,
-            } => crate::technique::perform(state, actor, technique, at),
-            Command::FollowStyle { actor, style } => crate::style::follow(state, actor, style),
-            Command::Study { actor, item } => crate::training::study(state, actor, item),
-            Command::Salvage { actor, item } => crate::craft::salvage(state, actor, item),
-            Command::Craft {
-                actor,
-                recipe,
-                inputs,
-            } => crate::craft::craft(state, actor, recipe, inputs),
-            Command::Practice(actor) => crate::training::practice(state, actor),
-            Command::Close(actor) => close_door(state, actor),
-            Command::Fall(entity) => fall(state, entity),
-            Command::Sink(entity) => sink(state, entity),
-            Command::Sprint(actor) => crate::sprint::toggle(state, actor),
-            Command::Descend(actor) => crate::dive::descend(state, actor),
-            Command::Ascend(actor) => crate::dive::ascend(state, actor),
-            Command::WaitForPhase { actor, phase } => crate::phase::wait_for(state, actor, phase),
-            Command::Recharge { spell, duration } => spell::recharge(state, spell, duration),
-            Command::Ride {
-                actor,
-                target,
-                rider,
-            } => crate::technique::ride(state, actor, target, rider),
-            Command::SpendMana { caster, amount } => spell::spend_mana(state, caster, amount),
-            Command::Fire { actor, at } => ranged::fire(state, actor, at),
-            Command::Draw(actor) => ranged::draw(state, actor),
-            Command::Nock { actor, arrow } => ammo::nock(state, actor, arrow),
-            Command::Quiver { actor, arrow } => ammo::quiver(state, actor, arrow),
-            Command::Attack { attacker, target } => attack(state, attacker, target),
-            Command::DealDamage {
-                target,
-                amount,
-                cause,
-            } => deal_damage(state, target, amount, cause),
-            Command::Die { entity } => die(state, entity),
-            Command::Dismiss(entity) => dismiss(state, entity),
-            Command::UseUp { holder, item } => use_up(state, holder, item),
-            Command::ApplyEffect { target, blueprint } => {
-                effect::apply_effect(state, target, blueprint);
-            }
-            Command::ModifyDuration { effect, change } => {
-                effect::modify_duration(state, effect, change);
-            }
-            Command::ExpireEffect(effect) => effect::expire_effect(state, effect),
-            Command::BleedTick(effect) => effect::bleed_tick(state, effect),
-            Command::Regenerate(holder) => crate::rest::regenerate(state, holder),
-            Command::Notice { actor, at } => crate::ai::remember(state, actor, at),
-            Command::Break(actor) => crate::ai::break_off(state, actor),
-            Command::Stand(actor) => crate::ai::stand(state, actor),
-            Command::Rally(actor) => crate::ai::rally(state, actor),
-            Command::Chased(actor) => crate::ai::chased(state, actor),
-            Command::Steady(actor) => crate::ai::steady(state, actor),
-            Command::Wake { actor, harmed } => crate::sleep::wake(state, actor, harmed),
-            Command::SetRoute { actor, to } => {
-                let _ = state.world.insert_one(actor, crate::entity::Route { to });
-            }
-            Command::AdvanceClock { ticks } => time::advance_clock(state, ticks),
-            Command::UpdateFov => {
-                fov::update(state);
-                crate::lore::sight(state);
-                crate::sleep::note(state);
-            }
-            Command::FindItems(finder) => find_items(state, finder),
-            Command::KeepLedger(_) => crate::telling::ledger::keep(state),
+            Command::Move(verb, cause) => bracket(state, verb, cause),
+            Command::Wait(verb, cause) => bracket(state, verb, cause),
+            _ => apply_unbracketed(state, command),
         }
     }
+    // Both queues are empty: the turn's actions have all resolved.
+    state.turn.clear();
 }
 
-/// Fires `ev` at `target` and queues whatever commands the handlers emitted.
-pub(crate) fn dispatch<E: 'static>(
-    state: &mut GameState,
-    target: Entity,
-    ev: E,
-) -> ControlFlow<E, E> {
-    let mut out = Vec::new();
+/// Runs `verb` as one action (ADR 0037): mint it into `state.turn`; if a
+/// participant is dead or gone it ends `Interrupted`, if it is too many
+/// reactions deep `Refused` (`exhausted`); otherwise ask its Attempt, and
+/// unless a part refused it, charge its actor and run its Do. Then tell its
+/// `Done<V>` and `Done<Any>`, whatever the exit. What the Do pushes is queued
+/// before what the Done's handlers push.
+pub(crate) fn bracket<V: Verb>(state: &mut GameState, verb: V, cause: Option<ActionId>) {
+    let id = state.turn.mint(Action::of_verb(state, &verb), cause);
+    let Some(action) = state.turn.action(id).cloned() else {
+        return;
+    };
+    let gone = verb
+        .participants()
+        .into_iter()
+        .flatten()
+        .any(|entity| !state.world.contains(entity) || state.world.satisfies::<&Dead>(entity));
+    let exit = if gone {
+        Exit::Interrupted
+    } else if state.turn.depth(id) > MAX_REACTIONS {
+        Exit::Refused(Why {
+            by: action.actor,
+            reason: state.blueprints.reasons().exhausted(),
+        })
+    } else {
+        let asked = crate::action::attempt(state, &action, verb);
+        match asked.refused {
+            Some(why) => Exit::Refused(why),
+            None => {
+                // Only the turn's own actor pays: a step taken on someone
+                // else's turn costs nothing, as a riposte does.
+                let root = state
+                    .turn
+                    .action(state.turn.root(id))
+                    .map(|root| root.actor);
+                if let Some(cost) = verb.cost(state)
+                    && root == Some(action.actor)
+                {
+                    charge(state, action.actor, cost);
+                }
+                Exit::Did(verb.act(state, &action, asked))
+            }
+        }
+    };
+    state.turn.end(id, exit);
+    tell(
+        state,
+        &action,
+        Done {
+            action: id,
+            verb,
+            exit,
+        },
+    );
+    tell(
+        state,
+        &action,
+        Done {
+            action: id,
+            verb: Any,
+            exit: exit.erased(),
+        },
+    );
+}
+
+/// Fires a Done at `action`'s actor, then at what it acted on, for real:
+/// handlers draw from the combat stream, their consequences go to
+/// `commands` and their reactions to `set_off`.
+fn tell<E: Clone + 'static>(state: &mut GameState, action: &Action, ev: E) {
+    let mut out = Out::of(Some(action.id));
     let mut ctx = Ctx {
         world: &state.world,
         map: &state.map,
         blueprints: &state.blueprints,
         now: state.now,
+        during: Some(action),
+        turn: &state.turn,
+        rng: &mut state.rngs.combat,
+        out: &mut out,
+    };
+    let mut ev = ev;
+    for (target, at) in crate::action::sides(action) {
+        let flow = state.events.fire(&mut ctx, target, at, ev);
+        let stopped = flow.is_break();
+        ev = settle(flow);
+        if stopped {
+            break;
+        }
+    }
+    let (pushed, reacted) = out.into_parts();
+    state.commands.extend(pushed);
+    state.set_off.extend(reacted);
+}
+
+/// Spends `cost` of `actor`'s energy, and lets it gather what it does as it
+/// acts (`ammo::gather`).
+fn charge(state: &mut GameState, actor: Entity, cost: i64) {
+    spend_energy(state, actor, cost);
+    ammo::gather(state, actor);
+}
+
+/// A command whose verb has not moved onto `bracket` yet, or bookkeeping.
+fn apply_unbracketed(state: &mut GameState, command: Command) {
+    // Nothing acts for or on the dead, so a dying actor's queued follow-ups
+    // (damage, attacks) fizzle.
+    if command
+        .participants()
+        .into_iter()
+        .flatten()
+        .any(|entity| state.world.satisfies::<&Dead>(entity))
+    {
+        return;
+    }
+    if let Some((actor, cost)) = cost::of(&command) {
+        charge(state, actor, cost);
+    }
+    match command {
+        // Bracketed, by `apply_commands`.
+        Command::Move(..) | Command::Wait(..) => {}
+        Command::PickUp(actor) => pick_up(state, actor),
+        Command::Drop { actor, item } => drop_item(state, actor, item),
+        Command::Equip { actor, item, part } => equipment::equip(state, actor, item, part),
+        Command::Unequip { actor, item } => equipment::unequip(state, actor, item),
+        Command::Throw { actor, item, at } => ranged::throw(state, actor, item, at),
+        Command::Cast { actor, spell, at } => spell::cast(state, actor, spell, at),
+        Command::Perform {
+            actor,
+            technique,
+            at,
+        } => crate::technique::perform(state, actor, technique, at),
+        Command::FollowStyle { actor, style } => crate::style::follow(state, actor, style),
+        Command::Study { actor, item } => crate::training::study(state, actor, item),
+        Command::Salvage { actor, item } => crate::craft::salvage(state, actor, item),
+        Command::Craft {
+            actor,
+            recipe,
+            inputs,
+        } => crate::craft::craft(state, actor, recipe, inputs),
+        Command::Practice(actor) => crate::training::practice(state, actor),
+        Command::Close(actor) => close_door(state, actor),
+        Command::Fall(entity) => fall(state, entity),
+        Command::Sink(entity) => sink(state, entity),
+        Command::Sprint(actor) => crate::sprint::toggle(state, actor),
+        Command::Descend(actor) => crate::dive::descend(state, actor),
+        Command::Ascend(actor) => crate::dive::ascend(state, actor),
+        Command::WaitForPhase { actor, phase } => crate::phase::wait_for(state, actor, phase),
+        Command::Recharge { spell, duration } => spell::recharge(state, spell, duration),
+        Command::Ride {
+            actor,
+            target,
+            rider,
+        } => crate::technique::ride(state, actor, target, rider),
+        Command::SpendMana { caster, amount } => spell::spend_mana(state, caster, amount),
+        Command::Fire { actor, at } => ranged::fire(state, actor, at),
+        Command::Draw(actor) => ranged::draw(state, actor),
+        Command::Nock { actor, arrow } => ammo::nock(state, actor, arrow),
+        Command::Quiver { actor, arrow } => ammo::quiver(state, actor, arrow),
+        Command::Attack { attacker, target } => attack(state, attacker, target),
+        Command::DealDamage {
+            target,
+            amount,
+            cause,
+        } => deal_damage(state, target, amount, cause),
+        Command::Die { entity } => die(state, entity),
+        Command::Dismiss(entity) => dismiss(state, entity),
+        Command::UseUp { holder, item } => use_up(state, holder, item),
+        Command::ApplyEffect { target, blueprint } => {
+            effect::apply_effect(state, target, blueprint);
+        }
+        Command::ModifyDuration { effect, change } => {
+            effect::modify_duration(state, effect, change);
+        }
+        Command::ExpireEffect(effect) => effect::expire_effect(state, effect),
+        Command::BleedTick(effect) => effect::bleed_tick(state, effect),
+        Command::Regenerate(holder) => crate::rest::regenerate(state, holder),
+        Command::Notice { actor, at } => crate::ai::remember(state, actor, at),
+        Command::Break(actor) => crate::ai::break_off(state, actor),
+        Command::Stand(actor) => crate::ai::stand(state, actor),
+        Command::Rally(actor) => crate::ai::rally(state, actor),
+        Command::Chased(actor) => crate::ai::chased(state, actor),
+        Command::Steady(actor) => crate::ai::steady(state, actor),
+        Command::Wake { actor, harmed } => crate::sleep::wake(state, actor, harmed),
+        Command::SetRoute { actor, to } => {
+            let _ = state.world.insert_one(actor, crate::entity::Route { to });
+        }
+        Command::AdvanceClock { ticks } => time::advance_clock(state, ticks),
+        Command::UpdateFov => {
+            fov::update(state);
+            crate::lore::sight(state);
+            crate::sleep::note(state);
+        }
+        Command::FindItems(finder) => find_items(state, finder),
+        Command::KeepLedger(_) => crate::telling::ledger::keep(state),
+    }
+}
+
+/// Fires `ev` at `target` on side `at`, outside any bracket, and queues what
+/// the handlers push (`react` to `set_off`). For an event no verb's Attempt
+/// or Done has folded in yet.
+pub(crate) fn dispatch<E: 'static>(
+    state: &mut GameState,
+    target: Entity,
+    at: Side,
+    ev: E,
+) -> ControlFlow<E, E> {
+    let (flow, pushed, reacted) = fire_outside(state, target, at, ev);
+    state.commands.extend(pushed);
+    state.set_off.extend(reacted);
+    flow
+}
+
+/// `dispatch` for an event whose reactions are set off by an action, not part
+/// of it (a riposte): whatever its handlers push waits in `set_off` until the
+/// action's last entry has resolved (ADR 0036). Goes once `ctx.out.react`
+/// says it at the handler (ADR 0037).
+pub(crate) fn set_off<E: 'static>(
+    state: &mut GameState,
+    target: Entity,
+    at: Side,
+    ev: E,
+) -> ControlFlow<E, E> {
+    let (flow, pushed, reacted) = fire_outside(state, target, at, ev);
+    state.set_off.extend(pushed.into_iter().chain(reacted));
+    flow
+}
+
+fn fire_outside<E: 'static>(
+    state: &mut GameState,
+    target: Entity,
+    at: Side,
+    ev: E,
+) -> (ControlFlow<E, E>, Vec<Command>, Vec<Command>) {
+    let mut out = Out::default();
+    let mut ctx = Ctx {
+        world: &state.world,
+        map: &state.map,
+        blueprints: &state.blueprints,
+        now: state.now,
+        during: None,
+        turn: &state.turn,
         // Every handler today is combat; give events their own stream (and a
         // new `rng::stream` id) when another subsystem starts firing them.
         rng: &mut state.rngs.combat,
         out: &mut out,
     };
-    let flow = state.events.fire(&mut ctx, target, ev);
-    state.commands.extend(out);
-    flow
-}
-
-/// `dispatch` for an event whose reactions are set off by an action, not part
-/// of it (a riposte): what its handlers push waits in `set_off` until the
-/// action's last entry has resolved (ADR 0036).
-pub(crate) fn set_off<E: 'static>(
-    state: &mut GameState,
-    target: Entity,
-    ev: E,
-) -> ControlFlow<E, E> {
-    let mut out = Vec::new();
-    let mut ctx = Ctx {
-        world: &state.world,
-        map: &state.map,
-        blueprints: &state.blueprints,
-        now: state.now,
-        rng: &mut state.rngs.combat,
-        out: &mut out,
-    };
-    let flow = state.events.fire(&mut ctx, target, ev);
-    state.set_off.extend(out);
-    flow
+    let flow = state.events.fire(&mut ctx, target, at, ev);
+    let (pushed, reacted) = out.into_parts();
+    (flow, pushed, reacted)
 }
 
 /// Actors without `Energy` (not scheduled, e.g. in tests) act for free.
@@ -555,7 +672,7 @@ fn spend_energy(state: &mut GameState, actor: Entity, cost: i64) {
 /// time passes. Returns whether the input was refused.
 pub(crate) fn reject_input(state: &mut GameState, command: &Command) -> bool {
     match *command {
-        Command::TryMove(entity, dir) => {
+        Command::Move(Move { actor: entity, dir }, _) => {
             let Some(to) = destination(state, entity, dir) else {
                 return false;
             };
@@ -871,11 +988,118 @@ pub(crate) fn relocate(state: &mut GameState, entity: Entity, to: (i32, i32), ho
     fx::moved(state, entity, from, to, how);
 }
 
-fn try_move(state: &mut GameState, entity: Entity, dir: Dir) {
-    let Some(target) = destination(state, entity, dir) else {
-        return;
-    };
+/// A step one tile `dir`ward, or a bump at what is there: a door opens, a
+/// creature is attacked, your own summon trades places.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Move {
+    pub actor: Entity,
+    pub dir: Dir,
+}
 
+impl Verb for Move {
+    const NAME: &'static str = "Move";
+    /// Where it goes: parts may send it elsewhere. `None` for an actor with
+    /// no tile.
+    type Ask = Option<(i32, i32)>;
+    type Result = ();
+
+    fn actor(&self) -> Entity {
+        self.actor
+    }
+
+    fn on(&self, state: &GameState) -> On {
+        destination(state, self.actor, self.dir).map_or(On::Nothing, |(x, y)| On::Tile(x, y))
+    }
+
+    fn how(&self, _state: &GameState) -> How {
+        How {
+            reach: Reach::Place,
+            ..How::default()
+        }
+    }
+
+    /// A step onto rubble or into a closed door costs more, the phase may
+    /// slow every step, and a sprinter's step that its stamina pays for
+    /// costs half.
+    fn cost(&self, state: &GameState) -> Option<i64> {
+        let (actor, dir) = (self.actor, self.dir);
+        let cost = if onto_rubble(state, actor, dir) {
+            cost::RUBBLE_STEP
+        } else if crate::ai::opens_a_door(state, actor, dir) {
+            cost::OPEN_DOOR
+        } else {
+            cost::MOVE
+        };
+        // The phase's MoveCost, the one place it is read.
+        let cost = crate::phase::grown(
+            cost,
+            crate::phase::rule(state, actor, |rule| match rule {
+                crate::phase::Rule::MoveCost(pct) => Some(pct),
+                _ => None,
+            }),
+        );
+        Some(if crate::sprint::can_step(state, actor) {
+            cost / 2
+        } else {
+            cost
+        })
+    }
+
+    fn ask(&self, state: &GameState) -> Self::Ask {
+        destination(state, self.actor, self.dir)
+    }
+
+    fn act(self, state: &mut GameState, _action: &Action, asked: Asked<Self::Ask>) {
+        // Paid for every step, whoever's turn it is; `cost` halved it.
+        crate::sprint::pay_step(state, self.actor);
+        if let Some(to) = asked.ask {
+            try_move(state, self.actor, to);
+        }
+    }
+}
+
+/// Doing nothing for a standard action.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Wait {
+    pub actor: Entity,
+}
+
+impl Verb for Wait {
+    const NAME: &'static str = "Wait";
+    type Ask = ();
+    type Result = ();
+
+    fn actor(&self) -> Entity {
+        self.actor
+    }
+
+    fn on(&self, _state: &GameState) -> On {
+        On::Nothing
+    }
+
+    fn cost(&self, _state: &GameState) -> Option<i64> {
+        Some(cost::WAIT)
+    }
+
+    fn ask(&self, _state: &GameState) {}
+
+    fn act(self, _state: &mut GameState, _action: &Action, _asked: Asked<()>) {}
+}
+
+impl From<Move> for Command {
+    fn from(verb: Move) -> Self {
+        Command::Move(verb, None)
+    }
+}
+
+impl From<Wait> for Command {
+    fn from(verb: Wait) -> Self {
+        Command::Wait(verb, None)
+    }
+}
+
+/// A step to `target`, or a bump at what is there.
+fn try_move(state: &mut GameState, entity: Entity, target: (i32, i32)) {
     // AI moves still pay for a bump; the player's are screened out by
     // `reject_input` before they get here.
     // A closed door is a wall to what has no hands.
@@ -1107,7 +1331,7 @@ fn deal_damage(state: &mut GameState, target: Entity, amount: i32, cause: Damage
     // What the blow carries once the phase has leaned it: "blocked" is
     // measured from here.
     let amount = before.amount;
-    let dealt = settle(dispatch(state, target, before)).dealt();
+    let dealt = settle(dispatch(state, target, Side::On, before)).dealt();
     let victim = Subject::of(&state.world, target);
     // A melee blow's contact, once armor has said how much got through.
     if let DamageCause::Melee {
@@ -1173,6 +1397,7 @@ fn deal_damage(state: &mut GameState, target: Entity, amount: i32, cause: Damage
     let _ = dispatch(
         state,
         target,
+        Side::On,
         Damaged {
             target,
             amount: dealt,
@@ -1192,6 +1417,7 @@ fn deal_damage(state: &mut GameState, target: Entity, amount: i32, cause: Damage
         let _ = dispatch(
             state,
             attacker,
+            Side::Actor,
             AfterHit {
                 attacker,
                 target,
@@ -1357,7 +1583,10 @@ pub(crate) mod tests {
     }
 
     fn bump_east(state: &mut GameState) {
-        state.run(Command::TryMove(state.player, Dir::E));
+        state.run(Command::from(Move {
+            actor: state.player,
+            dir: Dir::E,
+        }));
     }
 
     fn knife_at(state: &mut GameState, x: i32, y: i32) -> Entity {
@@ -1382,14 +1611,20 @@ pub(crate) mod tests {
         let player = state.player;
         state.map.set(2, 1, Tile::Rubble);
         state.world.insert_one(player, Energy(0)).unwrap();
-        state.run(Command::TryMove(player, Dir::E));
+        state.run(Command::from(Move {
+            actor: player,
+            dir: Dir::E,
+        }));
         assert_eq!(energy(&state, player), -cost::RUBBLE_STEP);
         assert_eq!(
             *state.world.get::<&Position>(player).unwrap(),
             Position { x: 2, y: 1 }
         );
         state.world.insert_one(player, Energy(0)).unwrap();
-        state.run(Command::TryMove(player, Dir::E));
+        state.run(Command::from(Move {
+            actor: player,
+            dir: Dir::E,
+        }));
         assert_eq!(
             energy(&state, player),
             -cost::MOVE,
@@ -1408,7 +1643,10 @@ pub(crate) mod tests {
             .at(2, 1)
             .make(&mut state);
         state.world.insert_one(player, Energy(0)).unwrap();
-        state.run(Command::TryMove(player, Dir::E));
+        state.run(Command::from(Move {
+            actor: player,
+            dir: Dir::E,
+        }));
         assert_eq!(energy(&state, player), -cost::MOVE);
     }
 
@@ -1422,7 +1660,10 @@ pub(crate) mod tests {
             .at(5, 5)
             .energy(0)
             .make(&mut state);
-        state.run(Command::TryMove(goblin, Dir::N));
+        state.run(Command::from(Move {
+            actor: goblin,
+            dir: Dir::N,
+        }));
         assert_eq!(energy(&state, goblin), -cost::RUBBLE_STEP);
     }
 
@@ -1443,7 +1684,7 @@ pub(crate) mod tests {
         ] {
             state.map.set(door.0, door.1, Tile::Door);
             state.world.insert_one(who, Energy(0)).unwrap();
-            state.run(Command::TryMove(who, dir));
+            state.run(Command::from(Move { actor: who, dir }));
             assert_eq!(state.map.get(open_at.0, open_at.1), Some(&Tile::DoorOpen));
             assert_eq!(energy(&state, who), -cost::OPEN_DOOR);
             state.world.insert_one(who, Energy(0)).unwrap();
@@ -1474,9 +1715,18 @@ pub(crate) mod tests {
             .energy(0)
             .make(&mut state);
         // The closed one opens the door, then steps; the other just steps.
-        state.run(Command::TryMove(shut, Dir::N));
-        state.run(Command::TryMove(shut, Dir::N));
-        state.run(Command::TryMove(open, Dir::N));
+        state.run(Command::from(Move {
+            actor: shut,
+            dir: Dir::N,
+        }));
+        state.run(Command::from(Move {
+            actor: shut,
+            dir: Dir::N,
+        }));
+        state.run(Command::from(Move {
+            actor: open,
+            dir: Dir::N,
+        }));
         assert_eq!(energy(&state, shut), -(cost::OPEN_DOOR + cost::MOVE));
         assert_eq!(energy(&state, open), -cost::MOVE);
         // A turn was what opening cost before; it is half a turn more now.
@@ -1509,7 +1759,10 @@ pub(crate) mod tests {
     #[test]
     fn a_fleer_that_stumbles_stays_and_reels() {
         let (mut state, goblin) = stumbler(10_000, true);
-        state.run(Command::TryMove(goblin, Dir::N));
+        state.run(Command::from(Move {
+            actor: goblin,
+            dir: Dir::N,
+        }));
         assert_eq!(
             *state.world.get::<&Position>(goblin).unwrap(),
             Position { x: 5, y: 5 }
@@ -1520,7 +1773,10 @@ pub(crate) mod tests {
     #[test]
     fn a_fleer_that_does_not_stumble_steps() {
         let (mut state, goblin) = stumbler(0, true);
-        state.run(Command::TryMove(goblin, Dir::N));
+        state.run(Command::from(Move {
+            actor: goblin,
+            dir: Dir::N,
+        }));
         assert_eq!(
             *state.world.get::<&Position>(goblin).unwrap(),
             Position { x: 5, y: 4 }
@@ -1533,7 +1789,10 @@ pub(crate) mod tests {
         // The part without a flight, and a flight without the part: neither rolls.
         let (mut state, goblin) = stumbler(10_000, false);
         let before = state.rngs.combat.clone();
-        state.run(Command::TryMove(goblin, Dir::N));
+        state.run(Command::from(Move {
+            actor: goblin,
+            dir: Dir::N,
+        }));
         assert_eq!(state.rngs.combat, before);
         assert_eq!(state.world.get::<&Position>(goblin).unwrap().y, 4);
         let (mut state, goblin) = stumbler(10_000, true);
@@ -1542,7 +1801,10 @@ pub(crate) mod tests {
             .remove_one::<crate::entity::Stumbles>(goblin)
             .unwrap();
         let before = state.rngs.combat.clone();
-        state.run(Command::TryMove(goblin, Dir::N));
+        state.run(Command::from(Move {
+            actor: goblin,
+            dir: Dir::N,
+        }));
         assert_eq!(state.rngs.combat, before);
         assert_eq!(state.world.get::<&Position>(goblin).unwrap().y, 4);
     }
@@ -1642,7 +1904,10 @@ pub(crate) mod tests {
             .hands()
             .at(3, 1)
             .make(&mut state);
-        state.run(Command::TryMove(goblin, Dir::W));
+        state.run(Command::from(Move {
+            actor: goblin,
+            dir: Dir::W,
+        }));
         assert_eq!(state.map.get(2, 1), Some(&Tile::DoorOpen));
     }
 
@@ -1655,7 +1920,10 @@ pub(crate) mod tests {
             .hostile()
             .at(3, 1)
             .make(&mut state);
-        state.run(Command::TryMove(rat, Dir::W));
+        state.run(Command::from(Move {
+            actor: rat,
+            dir: Dir::W,
+        }));
         assert_eq!(state.map.get(2, 1), Some(&Tile::Door));
     }
 
@@ -1740,7 +2008,10 @@ pub(crate) mod tests {
         let mut state = bare_state();
         let knife = knife_at(&mut state, 3, 1);
         let walker = thing("goblin").at(2, 1).make(&mut state);
-        state.run(Command::TryMove(walker, Dir::E));
+        state.run(Command::from(Move {
+            actor: walker,
+            dir: Dir::E,
+        }));
         assert_eq!(
             *state.world.get::<&Position>(walker).unwrap(),
             Position { x: 3, y: 1 }
@@ -1989,7 +2260,7 @@ pub(crate) mod tests {
 
     fn bump(state: &mut GameState, dir: Dir) {
         let player = state.player;
-        state.run(Command::TryMove(player, dir));
+        state.run(Command::from(Move { actor: player, dir }));
     }
 
     #[test]

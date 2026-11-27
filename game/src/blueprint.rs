@@ -245,6 +245,8 @@ pub struct Blueprints {
     /// What told text is built from (`data/telling/`, docs/plans/telling.md); empty for content
     /// without any, which then tells nothing.
     telling: crate::telling::Words,
+    /// Why an action may be refused (`data/reasons.ron`, ADR 0037).
+    reasons: crate::reason::Reasons,
 }
 
 #[derive(Debug)]
@@ -324,6 +326,8 @@ pub enum BlueprintError {
     BadPhases(String),
     BadOrigins(String),
     BadLegacy(String),
+    /// A reason listed twice, wordless, or the bracket's own missing.
+    BadReasons(String),
     /// A material, a yield or a property that doesn't add up.
     BadCraft(String),
     /// A thought missing, astray or reading wrong (`thought::resolve`).
@@ -359,6 +363,7 @@ impl std::fmt::Display for BlueprintError {
             Self::BadPhases(why) => write!(f, "data/phases.ron: {why}"),
             Self::BadOrigins(why) => write!(f, "data/origins.ron: {why}"),
             Self::BadLegacy(why) => write!(f, "data/legacy.ron: {why}"),
+            Self::BadReasons(why) => write!(f, "data/reasons.ron: {why}"),
             Self::BadTelling(why) => write!(f, "data/telling: {why}"),
             Self::BadCraft(why) => write!(f, "crafting: {why}"),
             Self::BadThoughts(why) => write!(f, "thoughts: {why}"),
@@ -450,6 +455,7 @@ impl Blueprints {
             .with_phases(phase::read(data)?)?
             .with_dungeons(dungeon::read_dir(&data.join("dungeons"))?)?
             .with_legacy(crate::legacy::read(data)?)?
+            .with_reasons(crate::reason::read(data)?)
             .with_crafting(crate::craft::read(data)?)
             .and_then(|blueprints| blueprints.with_telling(telling))
             .and_then(|blueprints| {
@@ -672,6 +678,7 @@ impl Blueprints {
             legacy: crate::legacy::Legacy::default(),
             crafting: crate::craft::Crafting::default(),
             telling: crate::telling::Words::default(),
+            reasons: crate::reason::Reasons::default(),
         })
     }
 
@@ -819,6 +826,16 @@ impl Blueprints {
 
     pub fn legacy(&self) -> &crate::legacy::Legacy {
         &self.legacy
+    }
+
+    /// Takes the reasons a refusal can give (checked by `reason::read`).
+    pub(crate) fn with_reasons(mut self, reasons: crate::reason::Reasons) -> Self {
+        self.reasons = reasons;
+        self
+    }
+
+    pub(crate) fn reasons(&self) -> &crate::reason::Reasons {
+        &self.reasons
     }
 
     /// Takes telling's words, checking the traces against the blueprints: a family's file is

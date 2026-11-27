@@ -19,7 +19,7 @@ you which meaning keeps the bare word.
 
 - **creature** — anything with a body that takes turns: the player, a hostile, a summon. Not: monster, mob, npc.
 - **hostile** — a creature on a side against the player's (`Hostile`). "enemy" and "foe" stay relative: an enemy *of* some creature.
-- **side** — who fights whom (`Side`, ADR 0015). Not: team. Say: "side panel" in full for the gui's.
+- **side** — who fights whom (`Side`, ADR 0015). Not: team. Say: "side panel" in full for the gui's. A handler's side (`event::Side`: actor, on, both) is which end of an action it hears.
 - **tile** — a terrain kind on the map (`map::Tile`). A `Cell` is what the game draws, not terrain.
 - **floor** — one generated map of a dungeon, visited during a dive. Say: "level" is for skills and attunement, never a floor; a floor's place in its dungeon is its "depth".
 - **dungeon** — a themed set of floors, one RON file (`dungeon::Dungeon`).
@@ -37,10 +37,10 @@ you which meaning keeps the bare word.
 - **part** — a reusable property a blueprint names, stored as an ECS component (the `add-part` skill). Say: "body part" in full for `BodyPart`.
 - **command** — a requested state change, queued and applied in order (`Command`, ADR 0002). A command with an actor is an action; one with none (`UpdateFov`) is **bookkeeping**.
 - **action** — what anything does, a creature, an item, an effect or a hazard: its actor, verb, what it acts on, means, reach, skills, styles followed and cause (`Action`, `ActionId`, ADR 0037). `PlayerAction` is the player's request for one; the bench's is `Act`. A **reaction** is an action set off by another (a riposte). A **verb** is a kind of action (`impl Verb`).
-- **bracket** — how every action runs: **Attempt** (a question parts may refuse or rewrite), **Do** (the one mutation, no hooks), **Done** (a notification with its **exit**: did, refused, interrupted) (ADR 0037). A Do with a step worth hooking is split into actions, never given a hook.
+- **bracket** — how every action runs: **Attempt** (a question parts may refuse or rewrite), **Do** (the one mutation, no hooks), **Done** (a notification with its **exit**: did, refused, interrupted) (ADR 0037). A Do with a step worth hooking is split into actions, never given a hook. A **reason** is why an action was refused: a name from `data/reasons.ron` (`ReasonId`), with the holder that refused it (`Why`).
 - **means** — what an action is: melee, missile, spell, psionic… (`MeansId`, data); parts scope by it. **Reach** is how an action finds what it acts on: contact, flight, footprint, place, own (`Reach`, code).
 - **event** — a fact fired at an entity after something happened, for its parts to handle (ADR 0010). A **question** is fired on a cloned RNG and its pushed commands are thrown away (an Attempt, a preview); a **notification** is fired for real (a Done).
-- **tick** — the unit of game time (`time::Tick`); `GameState.now` is the current one. A **turn** is one creature acting.
+- **tick** — the unit of game time (`time::Tick`); `GameState.now` is the current one. A **turn** is one creature acting. `GameState.turn` (`action::Turn`) holds the actions it causes, cleared when it has resolved.
 - **rng stream** — one seeded random sequence per subsystem (`Rngs`, ADR 0005). Say: "effects stream" in full for `Fx`; bare "stream" is neither.
 - **odds** — a hit's chance with its named reasons (`aim::Chances`). "chance" is fine for the number alone.
 - **effect** — a timed change on a creature (`effect.rs`). Not: buff, debuff. Say: "status line" and "status effect" in full.

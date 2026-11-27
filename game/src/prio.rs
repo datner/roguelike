@@ -52,3 +52,13 @@ pub const RIPOSTE: i32 = 100;
 /// holder gives or takes land, after everything else has had its say.
 #[cfg(test)]
 pub const SURE_HITS: i32 = 10_000;
+
+/// Any Attempt or Done, tests only: a test's own part (a refusal, a
+/// rewrite, a reaction).
+#[cfg(test)]
+pub const TEST_PART: i32 = 500;
+
+/// Any Attempt or Done, tests only: a test's watcher, which records what it
+/// hears; after `TEST_PART`, so it sees what the part did.
+#[cfg(test)]
+pub const TEST_WATCH: i32 = 900;

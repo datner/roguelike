@@ -546,10 +546,10 @@ mod tests {
             .at(2, 1)
             .make(&mut state);
         crate::testkit::sure_hits(&mut state, player);
-        state.run(crate::command::Command::TryMove(
-            player,
-            crate::input::Dir::E,
-        ));
+        state.run(crate::command::Command::from(crate::command::Move {
+            actor: player,
+            dir: crate::input::Dir::E,
+        }));
         assert!(state.world.contains(goblin));
         assert!(skill::xp(&state.world, player, tag) > 0);
         assert!(skills(&state).iter().all(|view| view.name != "Short bow"));

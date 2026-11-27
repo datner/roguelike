@@ -614,10 +614,10 @@ pub(crate) mod tests {
         ] {
             let player = state.player;
             state.world.insert_one(player, Energy(0)).unwrap();
-            state.run(crate::command::Command::TryMove(
-                player,
-                crate::input::Dir::E,
-            ));
+            state.run(crate::command::Command::from(crate::command::Move {
+                actor: player,
+                dir: crate::input::Dir::E,
+            }));
             assert_eq!(state.world.get::<&Energy>(player).unwrap().0, -cost);
         }
     }

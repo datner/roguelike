@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use super::{Act, Build, Tactic, command, dress, health, position};
 use crate::blueprint::Blueprints;
 use crate::command::Command;
+use crate::command::{Move, Wait};
 use crate::dive::Place;
 use crate::entity::{Dead, Name, Position, Skills};
 use crate::explore::{ExploreItems, explore_step, explore_step_past, travel_step};
@@ -237,7 +238,7 @@ fn floor(state: &mut GameState, build: &Build) -> (FloorRun, Option<End>) {
                 "step back".to_string()
             } else {
                 act(state, build, target).unwrap_or_else(|| {
-                    time::submit(state, Command::Wait(player));
+                    time::submit(state, Command::from(Wait { actor: player }));
                     "wait".to_string()
                 })
             };
@@ -449,7 +450,13 @@ fn to_chokepoint(state: &mut GameState) -> bool {
                 seen.push(to);
                 let first = first.unwrap_or(dir);
                 if open_neighbours(state, to) <= 2 {
-                    return time::submit(state, Command::TryMove(player, first));
+                    return time::submit(
+                        state,
+                        Command::from(Move {
+                            actor: player,
+                            dir: first,
+                        }),
+                    );
                 }
                 frontier.push((to, first));
             }

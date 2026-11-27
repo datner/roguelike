@@ -472,6 +472,7 @@ pub fn from_ron(text: &str, blueprints: Blueprints) -> Result<GameState, LoadErr
         rngs: save.rngs,
         commands: VecDeque::new(),
         set_off: VecDeque::new(),
+        turn: crate::action::Turn::default(),
         events: event_registry(),
         blueprints,
         player: entity(save.player)?,
@@ -822,6 +823,7 @@ fn load_grid<T>(saved: SavedGrid<T>) -> Option<Grid<T>> {
 
 #[cfg(test)]
 mod tests {
+    use crate::command::Wait;
 
     use super::*;
     use crate::command::Command;
@@ -1585,7 +1587,9 @@ mod tests {
     #[test]
     fn saving_mid_turn_is_refused() {
         let mut state = bare_state();
-        state.commands.push_back(Command::Wait(state.player));
+        state.commands.push_back(Command::from(Wait {
+            actor: state.player,
+        }));
         assert!(matches!(to_ron(&state), Err(SaveError::CommandsPending(1))));
     }
 

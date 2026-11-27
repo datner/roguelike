@@ -1,0 +1,10 @@
+// Why an action is refused (game::reason, ADR 0037): a part refusing an
+// Attempt names one of these, and a preview reads `says` to the player.
+// `exhausted` is the bracket's own: an action too many reactions deep.
+[
+    (name: "exhausted", says: "Too much is happening at once."),
+    (name: "not_ready", says: "It is not ready."),
+    (name: "no_mana", says: "Not enough mana."),
+    (name: "no_room", says: "You can't hold any more summons."),
+    (name: "fatal", says: "That would kill you."),
+]
