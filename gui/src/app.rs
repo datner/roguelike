@@ -357,6 +357,12 @@ impl App {
                     let at = layers.creatures.iter().find(|c| c.who == player)?;
                     Some((at.at, at.screen))
                 });
+                let open: Vec<_> = layers
+                    .creatures
+                    .iter()
+                    .filter(|c| c.open)
+                    .map(|c| (c.who, c.at, c.screen))
+                    .collect();
                 let (mut grid, light, sliding) = effects.place(layers, state, &layout, now);
                 effects.ground(&mut grid, state, &layout, started, now);
                 // Where the visitor is drawn, not the tile it stands on, while it slides.
@@ -376,6 +382,7 @@ impl App {
                 dust::draw(&painter, &layout, &motes);
                 draw_sliding(&painter, &layout, &sliding, sprites);
                 modes::sleepers(&painter, state, &layout);
+                effects.hover(&painter, &layout, &open, &sliding, started, now);
                 effects.draw(&painter, state, &layout, &sliding, now);
                 let at = modes::pointed(session.state(), &layout, response.hover_pos());
                 let moved = if at == *hovered { None } else { at };

@@ -21,6 +21,18 @@ pub fn put_player(state: &mut GameState, at: (i32, i32)) {
         .insert_one(player, crate::entity::Position { x: at.0, y: at.1 });
 }
 
+/// The creature at `at` left open (an `OffBalance` on it, as a trip leaves
+/// it): a frontend's shot of the `!` over it. Whether one stood there.
+pub fn unbalance(state: &mut GameState, at: (i32, i32)) -> bool {
+    let Some(creature) = crate::technique::creature_at(&state.world, at) else {
+        return false;
+    };
+    crate::effect::unbalance(state, creature);
+    crate::command::apply_commands(state);
+    state.fx.clear();
+    true
+}
+
 /// `count` of blueprint `name` asleep (`Sleeps` with this `hears`, no ambush
 /// bonus) on the nearest open, empty tiles at least `from` tiles from the
 /// player, ring by ring and by rows within a ring: a sleeping group to explore

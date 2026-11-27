@@ -263,6 +263,11 @@ rules above (`scripts/shots.sh`, references in `gui/tests/snapshots/`):
   ![ground](../gui/tests/snapshots/ground.png)
 - `dust`: the pool of light at 0, 4 and 8 s, then a step east with the motes turning aside.
   ![dust](../gui/tests/snapshots/dust.png)
+- `opening`: a trip making an opening (plan `openings`): before, the burst (a jolt lighter than the
+  player's hurt, the `!` leaving the glyph), the `!` rising, hovering in the intent ochre, spent;
+  under them the whole map at the burst, for the streaks at the view's edges (thin lines, fading
+  inside half a second). F3 and `--still` keep the `!`, unbobbing, and drop the rest.
+  ![opening](../gui/tests/snapshots/opening.png)
 
 The capture the 0.0 gate judges is `docs/look/capture.mp4`: thirty seconds on the fixture
 floor, 30 frames a second, every motion on. Remake it with `nix develop -c scripts/capture.sh`

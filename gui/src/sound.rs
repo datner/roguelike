@@ -37,10 +37,11 @@ pub enum Cue {
     Heard,
     Drip,
     SkillRises,
+    Opening,
 }
 
 impl Cue {
-    pub const ALL: [Cue; 18] = [
+    pub const ALL: [Cue; 19] = [
         Cue::Step,
         Cue::StepWet,
         Cue::StepGrass,
@@ -59,6 +60,7 @@ impl Cue {
         Cue::Heard,
         Cue::Drip,
         Cue::SkillRises,
+        Cue::Opening,
     ];
 
     /// Its row's name in `gui/assets/sounds.ron`.
@@ -82,6 +84,7 @@ impl Cue {
             Cue::Heard => "heard",
             Cue::Drip => "drip",
             Cue::SkillRises => "skill-rises",
+            Cue::Opening => "opening",
         }
     }
 
@@ -220,8 +223,8 @@ pub fn soundings(turn: &[Timed], ear: &Ear, ground: &Grid<Terrain>, still: bool)
             Fx::Heard { from, .. } => sound(Cue::Heard, from, start, Track::Heard),
             // The blow's cue says it.
             Fx::Damage { .. } => {}
-            // Slice 5 adds the `opening` cue.
-            Fx::Opened { .. } => {}
+            // With its burst: at the contact of the blow that made it.
+            Fx::Opened { at: tile, .. } => sound(Cue::Opening, tile, start, Track::Events),
             // Unpanned, at the visitor: the rise is theirs.
             Fx::Grew { .. } => sound(Cue::SkillRises, ear.at, start, Track::Events),
         }
@@ -347,6 +350,25 @@ mod tests {
 
     fn cues(soundings: &[Sounding]) -> Vec<(Cue, Duration)> {
         soundings.iter().map(|s| (s.cue, s.start)).collect()
+    }
+
+    #[test]
+    fn an_opening_sounds_with_the_blow_that_made_it() {
+        let opened = Fx::Opened {
+            who: SpawnSeq(2),
+            at: (11, 10),
+        };
+        let trip = strike((11, 10), Weight::Light);
+        let sounded = heard(vec![trip.clone(), opened.clone()], false, &floor());
+        assert_eq!(
+            cues(&sounded),
+            [(Cue::BlowLight, CONTACT), (Cue::Opening, CONTACT)]
+        );
+        let still = heard(vec![trip, opened], true, &floor());
+        assert!(
+            still.iter().any(|s| s.cue == Cue::Opening),
+            "motion off too"
+        );
     }
 
     #[test]

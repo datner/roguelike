@@ -12,7 +12,7 @@ use crate::testing::{WINDOW, harness, press_key, set_clock, setup, type_text, wi
 use super::*;
 
 /// Every shot, in the order they render.
-const SHOTS: [&str; 32] = [
+const SHOTS: [&str; 33] = [
     "menu",
     "origins",
     "play",
@@ -45,6 +45,7 @@ const SHOTS: [&str; 32] = [
     "dust",
     "boulders",
     "grow",
+    "opening",
 ];
 
 /// The `fx` sheet: this many frames, this far apart, from when the effects
@@ -602,6 +603,99 @@ fn strike_sheet(dying: bool) -> RgbaImage {
     side_by_side(&frames)
 }
 
+/// The `opening` strip: on the first floor the hero trips a goblin east of
+/// them (fed by hand: a light blow and `Fx::Opened`, the goblin saved open):
+/// before, the burst (the map jolted, the `!` leaving the glyph), the `!`
+/// rising, hovering, and spent (the same moment from a save where the goblin
+/// is not open). Under it, the whole map at the burst, for the streaks at the
+/// view's edges.
+fn opening_sheet() -> RgbaImage {
+    use crate::fx::{CONTACT, OPENED};
+    let start = Instant::now();
+    set_clock(Some(start));
+    let scene = |name: &str, open: bool| {
+        let setup = setup(name);
+        let mut state = first_floor(&setup);
+        let (w, h) = (state.map.width, state.map.height);
+        let map = state.map.clone();
+        let ground = |x: i32, y: i32| game::Tile::is_open(map.get(x, y));
+        let middle = (0..h)
+            .flat_map(|y| (0..w).map(move |x| (x, y)))
+            .filter(|&(x, y)| (-2..=3).all(|dx| (-1..=1).all(|dy| ground(x + dx, y + dy))))
+            .min_by_key(|&(x, y)| (x - w / 2).abs() + (y - h / 2).abs())
+            .expect("open ground");
+        game::testing::put_player(&mut state, middle);
+        // A turn to see from the new tile, before the goblin is there.
+        game::take_turn(&mut state, game::PlayerAction::Wait);
+        let goblin = game::testing::hostile_along(&mut state, "Goblin", (1, 0), 1).unwrap();
+        if open {
+            assert!(game::testing::unbalance(&mut state, goblin));
+        }
+        let layers = render_layers(&state, 40, 30, Flicker::at(0.0));
+        let seq = |at| {
+            let creature = layers.creatures.iter().find(|creature| creature.at == at);
+            creature.expect("in view").who
+        };
+        let reeling = layers.creatures.iter().any(|creature| creature.open);
+        assert_eq!(reeling, open, "the goblin is open in the save");
+        let trip = vec![
+            game::Fx::Strike {
+                who: seq(middle),
+                whom: seq(goblin),
+                from: middle,
+                at: goblin,
+                weight: game::Weight::Light,
+            },
+            game::Fx::Opened {
+                who: seq(goblin),
+                at: goblin,
+            },
+        ];
+        std::fs::create_dir_all(&setup.saves_dir).unwrap();
+        let save = front::saves::path(&setup.saves_dir, "hero").unwrap();
+        std::fs::write(save, game::save::to_ron(&state).unwrap()).unwrap();
+        let mut harness = harness(App::new(setup, Some("hero".into())));
+        harness.state_mut().started = start;
+        if open {
+            harness.state_mut().effects.add(trip, start, None);
+        }
+        harness
+    };
+    let mut open = scene("shot-opening", true);
+    let mut spent = scene("shot-opening-spent", false);
+    let (x, y, w, h) = region("map").unwrap();
+    let (cw, ch) = AROUND;
+    let around = (x + (w - cw) / 2.0, y + (h - ch) / 2.0, cw, ch);
+    let burst = CONTACT + Duration::from_millis(40);
+    let hovering = CONTACT + OPENED + Duration::from_millis(300);
+    let at = |harness: &mut Harness<'static, App>, when: Duration| {
+        set_clock(Some(start + when));
+        harness.step();
+        harness.render().unwrap()
+    };
+    let before = crop(&at(&mut open, Duration::ZERO), around);
+    let whole = at(&mut open, burst);
+    let frames = [
+        before,
+        crop(&whole, around),
+        crop(&at(&mut open, CONTACT + Duration::from_millis(100)), around),
+        crop(&at(&mut open, hovering), around),
+        crop(&at(&mut spent, hovering), around),
+    ];
+    set_clock(None);
+    let strip = side_by_side(&frames);
+    let map = crop(&whole, (x + MARGIN, y + MARGIN, w - MARGIN, h - MARGIN));
+    // The gap grey, as `side_by_side`'s.
+    let mut sheet = RgbaImage::from_pixel(
+        strip.width().max(map.width()),
+        strip.height() + 2 + map.height(),
+        image::Rgba([128, 128, 128, 255]),
+    );
+    image::imageops::replace(&mut sheet, &strip, 0, 0);
+    image::imageops::replace(&mut sheet, &map, 0, i64::from(strip.height() + 2));
+    sheet
+}
+
 /// The `grow` strip: on the first floor a goblin's blow at the hero is
 /// dodged, which raises Dodge (fed by hand): the blow at its contact, then the
 /// rise "dodge 4" over the hero at 0.2, 0.6 and 1.0 s of its 1.2.
@@ -741,6 +835,7 @@ fn screenshots() {
             "dust" => dust_sheet(),
             "boulders" => boulders_sheet(),
             "grow" => grow_sheet(),
+            "opening" => opening_sheet(),
             _ => crop(&scene(name).render().unwrap(), region),
         };
         save(&dir, name, &image);

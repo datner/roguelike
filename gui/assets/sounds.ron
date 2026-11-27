@@ -167,6 +167,16 @@
             Tone(from: 150, attack: 30, decay: 420, level: 0.08, hz: 588),
         ],
     ))),
+    // A foot scuffing out from under, and a short note bending up after it:
+    // the setup heard, quieter than any blow.
+    ("opening", Synth((
+        length: 420,
+        rms: (-35, -29),
+        parts: [
+            Noise(attack: 3, decay: 110, level: 1.3, low: 1700, high: 350, poles: 2, to: Some(800)),
+            Tone(from: 50, attack: 12, decay: 240, level: 0.12, hz: 220, to: Some(330), glide: Some(90)),
+        ],
+    ))),
     // A single drop, and the cave answering it.
     ("drip", Synth((
         length: 1400,

@@ -3,7 +3,7 @@ permalink: roguelike/plans/openings
 title: openings
 type: note
 status: open
-open_slices: 2
+open_slices: 1
 ---
 
 # Plan: openings — an opening is seen when it is made and pays the next attack
@@ -174,7 +174,7 @@ committed.
 Done when: the tests above pass, `scripts/check.sh --changed` is green, the slice is marked done and
 committed.
 
-### 5. Opened, in the gui — open (design)
+### 5. Opened, in the gui — done (design)
 
 - On `Fx::Opened`: a short shake (its own amplitude and length, below the player's hurt), streaks
   along the window's edges in the intent ochre fading within half a second, a `!` rising from the

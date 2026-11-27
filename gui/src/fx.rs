@@ -1,8 +1,8 @@
-//! Effects on the map (ADR 0022), on the frame clock: a creature slides from tile to tile and the view eases after the player (docs/plans/motion.md), a striker leans in and the struck recoils, a heavy blow holding every motion for a moment at contact, a missile glides from tile to tile, damage and what a blow did rise from the struck tile, a struck tile flashes in reverse video, the dying recoil and sink through blood into the ground (the player's death closing the light), and the map shakes when the player is hurt. Glyphs and text on the cell grid, so they keep the terminal look. Any input finishes them all.
+//! Effects on the map (ADR 0022), on the frame clock: a creature slides from tile to tile and the view eases after the player (docs/plans/motion.md), a striker leans in and the struck recoils, a heavy blow holding every motion for a moment at contact, a missile glides from tile to tile, damage and what a blow did rise from the struck tile, a struck tile flashes in reverse video, the dying recoil and sink through blood into the ground (the player's death closing the light), the map shakes when the player is hurt, and an opening made bursts (a lighter shake, streaks at the view's edges, a `!` rising from the creature into a hover that stays, bobbing, while it is open). Glyphs and text on the cell grid, so they keep the terminal look. Any input finishes them all.
 
 use std::time::{Duration, Instant};
 
-use eframe::egui::{Align2, Color32, FontId, Painter, Rect, Vec2, vec2};
+use eframe::egui::{Align2, Color32, FontId, Painter, Rect, Stroke, Vec2, vec2};
 use game::{
     Camera, Cell, Fx, GameState, Grid, Layers, Lit, Moved, Outcome, Rgb, SpawnSeq, Tile as Terrain,
     Weight, camera, tint,
@@ -74,6 +74,24 @@ const HOLD: f32 = 0.15;
 const SINK: f32 = 0.15;
 /// The start of the player's damage during which the map shakes.
 const SHAKE: f32 = 0.3;
+/// An opening made (`Fx::Opened`, plan `openings`): its burst of streaks
+/// fades inside this, and its `!` rises over the first `OPEN_RISE` of it.
+pub const OPENED: Duration = Duration::from_millis(500);
+const OPEN_RISE: f32 = 0.5;
+/// The start of an opening's burst during which the map shakes: shorter and,
+/// by `OPEN_JOLT`, lighter than the player's hurt.
+const OPEN_SHAKE: f32 = 0.3;
+const OPEN_JOLT: f32 = 0.5;
+/// The `!` over an open creature: how high above its tile's top it hovers and
+/// how it bobs on the frame clock, in tiles and seconds.
+const HOVER: f32 = 0.2;
+const BOB: f32 = 0.08;
+const BOB_PERIOD: f32 = 1.2;
+/// Streaks on each edge of the view at an opening's burst.
+const STREAKS: u32 = 7;
+/// The intent tint's ochre (`game`'s `INTENT_BG`, 70, 50, 10) at three times
+/// its brightness: the game speaking, laid on after the grade (look rule 8).
+const OPENING: Color32 = Color32::from_rgb(210, 150, 30);
 
 /// A world tile.
 type Tile = (i32, i32);
@@ -149,6 +167,10 @@ pub struct Effects {
 /// creatures sliding (`Effects::place`).
 pub type Placed = (Grid<Cell>, Grid<Option<Lit>>, Vec<Sliding>);
 
+/// An open creature for `Effects::hover`: its `SpawnSeq`, world tile and view
+/// cell.
+pub type Open = (SpawnSeq, (i32, i32), (i32, i32));
+
 /// A creature drawn between tiles this frame (sliding, leaning or recoiling):
 /// where, in screen tiles from the view's corner, what it draws as, the light
 /// where it is, the world tile it stands on and whether it is struck (drawn in
@@ -175,8 +197,7 @@ pub fn duration(fx: &Fx) -> Duration {
         Fx::Move { .. } => THROWN,
         // Heard, never shown.
         Fx::Heard { .. } => Duration::ZERO,
-        // Slice 5 plays it.
-        Fx::Opened { .. } => Duration::ZERO,
+        Fx::Opened { .. } => OPENED,
         Fx::Grew { .. } => GROWTH,
         // The lean, and the recoil from contact; the held frame is the motion
         // clock's, not the blow's.
@@ -444,7 +465,17 @@ impl Effects {
                     (ready, duration(fx))
                 }
                 // Heard, never shown.
-                Fx::Heard { .. } | Fx::Opened { .. } => continue,
+                Fx::Heard { .. } => continue,
+                // At the contact of the blow that made it (a trip, a shove),
+                // or when the turn's flights have landed (the lance's riders).
+                // Motion off: no burst; the `!` (`hover`) is there at once.
+                Fx::Opened { .. } => {
+                    if self.still {
+                        continue;
+                    }
+                    let start = contact.map_or(flights, |(_, contact, _)| contact);
+                    (start, duration(fx))
+                }
                 // Placed after the loop, once the turn's blows are known.
                 Fx::Grew { .. } => {
                     rises.push(new.len());
@@ -894,21 +925,65 @@ impl Effects {
     }
 
     /// How far the map is pushed this frame: a short, fading jolt while the
-    /// player is hurt.
+    /// player is hurt, and a lighter one as an opening is made. The strongest
+    /// showing wins.
     pub fn shake(&self, now: Instant) -> Vec2 {
         self.showing(now)
             .filter_map(|(fx, t)| match fx {
                 Fx::Damage {
                     to_player: true, ..
-                } if t < SHAKE => Some(t / SHAKE),
+                } if t < SHAKE => Some((t / SHAKE, 1.0)),
+                Fx::Opened { .. } if t < OPEN_SHAKE => Some((t / OPEN_SHAKE, OPEN_JOLT)),
                 _ => None,
             })
-            .map(|q| {
-                let fade = 1.0 - q;
+            .max_by(|a, b| a.1.total_cmp(&b.1))
+            .map_or(Vec2::ZERO, |(q, jolt)| {
+                let fade = jolt * (1.0 - q);
                 vec2(3.0 * fade * (q * 40.0).sin(), 2.0 * fade * (q * 53.0).cos())
             })
-            .next()
-            .unwrap_or(Vec2::ZERO)
+    }
+
+    /// The `!` over each open creature (`light::Creature.open`), hovering
+    /// above its glyph and bobbing on the frame clock (`started` to `now`),
+    /// still with motion off. `open` is each one's `SpawnSeq`, world tile and
+    /// view cell, read before `place`; one sliding is followed (`sliding`).
+    /// One whose opening is being made is left to its rise (`draw`), drawn
+    /// from the blow's contact.
+    pub fn hover(
+        &self,
+        painter: &Painter,
+        layout: &Layout,
+        open: &[Open],
+        sliding: &[Sliding],
+        started: Instant,
+        now: Instant,
+    ) {
+        let bob = if self.still {
+            0.0
+        } else {
+            let phase = (now - started).as_secs_f32() / BOB_PERIOD;
+            BOB * (phase * std::f32::consts::TAU).sin()
+        };
+        let clock = self.clock(now);
+        for &(who, tile, screen) in open {
+            // Its opening's burst still to come (the state is already open
+            // as the turn's blows play) or rising.
+            let rising = self.playing.iter().any(|playing| {
+                matches!(playing.fx, Fx::Opened { who: one, .. } if one == who)
+                    && clock < playing.start + playing.length
+            });
+            if rising {
+                continue;
+            }
+            let rect = sliding
+                .iter()
+                .find(|creature| creature.tile == tile)
+                .map_or_else(
+                    || layout.tile_rect(screen),
+                    |creature| layout.spot_rect(creature.at),
+                );
+            mark(painter, rect, HOVER + bob, 1.0);
+        }
     }
 
     /// Missiles and rising words, over the drawn map; the words over a struck
@@ -977,11 +1052,15 @@ impl Effects {
                         t,
                     );
                 }
-                Fx::Death { .. }
-                | Fx::Move { .. }
-                | Fx::Strike { .. }
-                | Fx::Heard { .. }
-                | Fx::Opened { .. } => {}
+                &Fx::Opened { who, at } => {
+                    streaks(painter, who, t);
+                    // From the glyph up into its hover, slowing as it comes.
+                    let u = 1.0 - (1.0 - (t / OPEN_RISE).min(1.0)).powi(2);
+                    if let Some(rect) = rect_of(at) {
+                        mark(painter, rect, -0.5 + (HOVER + 0.5) * u, 1.0);
+                    }
+                }
+                Fx::Death { .. } | Fx::Move { .. } | Fx::Strike { .. } | Fx::Heard { .. } => {}
             }
         }
     }
@@ -1058,6 +1137,70 @@ fn rise(painter: &Painter, tile: Option<Rect>, lift: f32, text: &str, colour: Co
     let rect = Align2::CENTER_CENTER.anchor_size(centre, galley.size());
     painter.rect_filled(rect, 0.0, BG.gamma_multiply(fade));
     painter.galley(rect.min, galley, colour.gamma_multiply(fade));
+}
+
+/// The `!` of an opening, centred over `tile` and `lift` tiles above its top
+/// (−0.5: on the glyph), in the intent ochre.
+fn mark(painter: &Painter, tile: Rect, lift: f32, alpha: f32) {
+    let centre = tile.center_top() - vec2(0.0, TILE.y * lift);
+    painter.text(
+        centre,
+        Align2::CENTER_CENTER,
+        '!',
+        FontId::monospace(TILE.y),
+        OPENING.gamma_multiply(alpha),
+    );
+}
+
+/// An opening's burst at the edges of the view (the painter's clip): thin
+/// lines from each edge inward, fading over `t`, laid out by a hash of `who`
+/// so two openings differ and a shot is the same every run. Thin lines only
+/// (look rule 9), never over the panels (the chrome keeps no colour).
+fn streaks(painter: &Painter, who: SpawnSeq, t: f32) {
+    let fade = 1.0 - t;
+    if fade <= 0.0 {
+        return;
+    }
+    let view = painter.clip_rect().shrink(3.0);
+    let short = view.width().min(view.height());
+    let stroke = Stroke::new(1.5, OPENING.gamma_multiply(fade));
+    // The four edges: a corner each starts from, the way along it and the way in.
+    let edges = [
+        (view.left_top(), vec2(1.0, 0.0), vec2(0.0, 1.0)),
+        (view.left_bottom(), vec2(1.0, 0.0), vec2(0.0, -1.0)),
+        (view.left_top(), vec2(0.0, 1.0), vec2(1.0, 0.0)),
+        (view.right_top(), vec2(0.0, 1.0), vec2(-1.0, 0.0)),
+    ];
+    for (edge, (corner, along, inward)) in (0u64..).zip(edges) {
+        let span = if along.x > 0.0 {
+            view.width()
+        } else {
+            view.height()
+        };
+        for k in 0..STREAKS {
+            let roll = hash(who, edge, u64::from(k));
+            let jitter = (roll & 0xff) as f32 / 255.0 - 0.5;
+            let reach = 0.04 + 0.06 * ((roll >> 8) & 0xff) as f32 / 255.0;
+            let along_by = (k as f32 + 0.5 + 0.6 * jitter) / STREAKS as f32 * span;
+            // Drawn inward from the edge, drawing back toward it as it fades.
+            let from = corner + along * along_by;
+            let to = from + inward * short * reach * (0.6 + 0.4 * fade);
+            painter.line_segment([from, to], stroke);
+        }
+    }
+}
+
+/// A fixed mix of three numbers (splitmix64's finaliser): look only, never an
+/// RNG.
+fn hash(who: SpawnSeq, edge: u64, k: u64) -> u64 {
+    let mut z = who
+        .0
+        .wrapping_mul(0x9E37_79B9_7F4A_7C15)
+        .wrapping_add(edge << 32)
+        .wrapping_add(k);
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    z ^ (z >> 31)
 }
 
 #[cfg(test)]
@@ -1367,5 +1510,51 @@ mod tests {
         assert_eq!(effects.shake(now + RISE / 2), Vec2::ZERO, "settled");
         effects.finish();
         assert!(!effects.update(now));
+    }
+
+    #[test]
+    fn an_opening_bursts_at_its_blows_contact_and_shakes_less_than_a_hurt() {
+        let now = Instant::now();
+        let opened = Fx::Opened {
+            who: SpawnSeq(2),
+            at: (1, 0),
+        };
+        let mut effects = Effects::default();
+        let trip = strike(1, 2, (0, 0), (1, 0), Weight::Light);
+        let timed = effects.add(vec![trip, opened.clone()], now, None);
+        assert_eq!(effects.playing[1].start, now + CONTACT, "at the contact");
+        let times = timed[1].times.expect("played");
+        assert_eq!(times.end - times.start, OPENED);
+        // A light blow holds no frame, so the motion clock is the frame clock.
+        let jolt = effects.shake(now + CONTACT + OPENED / 10).length();
+        assert!(jolt > 0.0);
+        assert_eq!(
+            effects.shake(now + CONTACT + OPENED / 2),
+            Vec2::ZERO,
+            "settled"
+        );
+        let hurt = Fx::Damage {
+            at: (0, 0),
+            amount: 2,
+            blocked: 0,
+            to_player: true,
+        };
+        let mut hurting = Effects::default();
+        hurting.add(vec![hurt], now, None);
+        // The same point of each jolt's own curve.
+        let q = OPENED.mul_f32(OPEN_SHAKE / 10.0);
+        let at = RISE.mul_f32(SHAKE / 10.0);
+        assert!(
+            effects.shake(now + CONTACT + q).length() < hurting.shake(now + at).length(),
+            "lighter than the player's hurt"
+        );
+
+        let mut still = Effects {
+            still: true,
+            ..Effects::default()
+        };
+        let timed = still.add(vec![opened], now, None);
+        assert_eq!(timed[0].times, None, "motion off: no burst");
+        assert_eq!(still.shake(now), Vec2::ZERO);
     }
 }
