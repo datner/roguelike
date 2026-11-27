@@ -7,7 +7,7 @@ use rand::RngExt;
 
 use crate::ammo;
 use crate::cell::Rgb;
-use crate::combat::{self, Outcome, Strike, fire_strike, roll_strike, throw_strike};
+use crate::combat::{self, Dice, Outcome, fire_strike, roll_strike, throw_strike};
 use crate::command::DamageCause;
 use crate::damage::Damage;
 use crate::effect::BASIS_POINTS;
@@ -135,7 +135,7 @@ pub struct Trail {
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Ready {
     pub missile: Entity,
-    pub strike: Strike,
+    pub strike: Dice,
     pub range: i32,
     /// Thrown, or fired from which launcher: decides the skills it uses.
     pub launch: Launch,
@@ -483,7 +483,7 @@ pub(crate) fn launch(state: &mut GameState, actor: Entity, ready: Ready, at: (i3
             ready.launch,
             &ready.strike,
         );
-        skill::after_blow(state, &used, &odds, outcome, 0);
+        skill::after_blow(state, (actor, target), &used, &odds, outcome, 0);
     }
 }
 

@@ -1009,11 +1009,11 @@ fn worth(
 /// shove never opens range for nothing (the `ranged` plan reuses this).
 pub(crate) fn register(registry: &mut crate::event::EventRegistry) {
     // A cornered fleer's blows land more often. Named by its effect, "desperate".
-    registry.on::<crate::combat::AttackOdds, Desperate>(
+    registry.on::<crate::action::Attempt<crate::strike::Strike>, Desperate>(
         prio::DESPERATE,
         crate::event::Side::Actor,
         |_, desperate, mut ev| {
-            ev.hit_bp = ev.hit_bp.saturating_add(desperate.hit_bp);
+            ev.ask.hit_bp = ev.ask.hit_bp.saturating_add(desperate.hit_bp);
             std::ops::ControlFlow::Continue(ev)
         },
     );

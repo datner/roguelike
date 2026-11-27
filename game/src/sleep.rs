@@ -9,8 +9,8 @@ use std::ops::ControlFlow;
 
 use hecs::Entity;
 
+use crate::action::Attempt;
 use crate::ai;
-use crate::combat::AttackOdds;
 use crate::command::Command;
 use crate::entity::{Dead, Dozing, Fleeing, Health, Noted, Position, Sleeps, SpawnSeq};
 use crate::event::EventRegistry;
@@ -18,6 +18,7 @@ use crate::grammar::Subject;
 use crate::prio;
 use crate::side;
 use crate::state::GameState;
+use crate::strike::Strike;
 use crate::verbs::ApplyEffect;
 
 /// How far a creature's first sighting of a quarry carries: every sleeper of
@@ -215,13 +216,17 @@ pub fn hearing(state: &GameState, at: (i32, i32)) -> Vec<(i32, i32)> {
 pub(crate) fn register(registry: &mut EventRegistry) {
     // A blow at a sleeper is the existing opening: it lands more often, and
     // the sleeper can't dodge perfectly. Named "asleep" in the preview.
-    registry.on::<AttackOdds, Dozing>(prio::DOZING, crate::event::Side::On, |ctx, _, mut ev| {
-        if let Ok(sleeps) = ctx.world.get::<&Sleeps>(ev.defender) {
-            ev.hit_bp = ev.hit_bp.saturating_add(sleeps.hit_bp);
-            ev.perfect_bp = 0;
-        }
-        ControlFlow::Continue(ev)
-    });
+    registry.on::<Attempt<Strike>, Dozing>(
+        prio::DOZING,
+        crate::event::Side::On,
+        |ctx, _, mut ev| {
+            if let Ok(sleeps) = ctx.world.get::<&Sleeps>(ev.verb.target) {
+                ev.ask.hit_bp = ev.ask.hit_bp.saturating_add(sleeps.hit_bp);
+                ev.ask.perfect_bp = 0;
+            }
+            ControlFlow::Continue(ev)
+        },
+    );
 }
 #[cfg(test)]
 mod tests {

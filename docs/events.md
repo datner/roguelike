@@ -7,12 +7,14 @@ permalink: roguelike/events
 # Events and commands
 
 How behaviour flows through `game`: parts react to events, and only commands change the world.
-A reference for working on resolution code, written from the code as of slice 3 of [[modular-resolution]] (2026-11-27). The why is in [[0002-command-queue]]; what the system does badly, and the
+A reference for working on resolution code, written from the code as of slice 5 of [[modular-resolution]] (2026-11-27). The why is in [[0002-command-queue]]; what the system does badly, and the
 options for fixing it, is in [[modularity]]. **Being replaced:** every action becomes a bracket
 (Attempt, Do, Done), decided in [[0037-every-action-is-bracketed]] and built by
 [[modular-resolution]]; each of its slices brings this page up to date as it lands. So far
-every non-combat verb runs in the bracket (below: `verbs.rs`, and `Move`, `Wait` in `command.rs`); the
-strikes, shots, throws, casts, damage, effects and death run as before.
+every non-combat verb runs in the bracket (below: `verbs.rs`, and `Move`, `Wait` in `command.rs`),
+and so do damage, effects, death (`damage.rs`) and the melee strike (`Strike`, `strike.rs`; a bump
+and a technique's blow run one each through `combat::blow`); shots, throws, casts and techniques
+themselves run as before.
 
 ## The shape
 
@@ -38,7 +40,7 @@ strikes, shots, throws, casts, damage, effects and death run as before.
 
 ## Events and handlers (`game/src/event.rs`)
 
-- An event is any `'static` struct (`AttackOdds`, `CheckCast`, `PerfectDodge`; an `Attempt<V>` or `Done<V>`). No trait and no enum: the registry keys handler lists by `TypeId`.
+- An event is any `'static` struct (`CheckCast`, `PayCost`; an `Attempt<V>` or `Done<V>`). No trait and no enum: the registry keys handler lists by `TypeId`.
 - A handler is registered per (event, component), with the **side** it hears:
   `registry.on::<E, C>(priority, Side::On, |ctx, &C, ev| -> ControlFlow<E, E>)`. It runs only on
   holders that carry `C`, gets that holder's `&C` (the sword's `OnHit`, not the wielder's), and
@@ -74,7 +76,7 @@ strikes, shots, throws, casts, damage, effects and death run as before.
 - Order is priority first, then holder (target, then attachments in `Vec` order):
 
 ```
-fire(AttackOdds, defender)        holders = [defender, chainmail, OffBalance, Style]
+fire(Attempt<Strike>, defender)       holders = [defender, chainmail, OffBalance, Style]
   prio 100 FOOTWORK  → each holder that has Footwork
   prio 300 DOZING    → each holder that has Dozing
   prio 400 DESPERATE → …
@@ -84,19 +86,18 @@ fire(AttackOdds, defender)        holders = [defender, chainmail, OffBalance, St
 
 | How | RNG | What handlers push goes to | For |
 |---|---|---|---|
-| `command::bracket(state, verb, cause)` | Attempt: clone, discarded; Done: real combat stream | Attempt: discarded; Done: `push` to `commands`, `react` to `set_off` | every bracketed verb (the plain ones in `verbs.rs`, `Move`, `Wait`) |
+| `command::bracket(state, verb, cause)` | Attempt: clone, discarded; Done: real combat stream | Attempt: discarded; Done: `push` to `commands`, `react` to `set_off` | every bracketed verb (the plain ones in `verbs.rs`, `Move`, `Wait`, `Damage`, `Strike`) |
 | `command::dispatch(state, target, side, ev)` | real combat stream | `push` to `commands`, `react` to `set_off` | what really happens, until its verb moves: `PayCost` |
-| `command::set_off(state, target, side, ev)` | real combat stream | `state.set_off`, both | reactions set off by an action, not part of it: `PerfectDodge`, `Deflected` (ADR 0036) |
-| `state.events.fire` with a cloned RNG and a scratch `Out` | clone, discarded | discarded | questions not yet an Attempt: `AttackOdds`, `ModifyCast`, `CheckCast`, `CastRisk` |
+| `state.events.fire` with a cloned RNG and a scratch `Out` | clone, discarded | discarded | questions not yet an Attempt: `ModifyCast`, `CheckCast`, `CastRisk` |
 
 - Questions are what make previews safe: `combat::odds`, `spell::inspect_cast` and
   `action::preview` ask the parts without drawing or changing anything, so the aim preview and the
   action share one code path.
 - A handler on a question that pushes a command does nothing: its `out` is thrown away. Effects
-  belong on notifications: a Done, or an event fired with `dispatch` or `set_off`.
+  belong on notifications: a Done, or an event fired with `dispatch`.
 - `fire_traced` is a question that calls back after each handler with the event before and after
-  it; `odds_explained` uses it to name the reasons for a hit chance, and an Attempt to name who
-  changed its answer and who refused it.
+  it; an Attempt uses it to name who changed its answer and who refused it, and `combat::reasons`
+  reads that trace for the reasons of a hit chance.
 
 ## The bracket (`game/src/action.rs`, `command::bracket`)
 
@@ -138,13 +139,12 @@ such as the player's input or an AI's choice). `apply_commands` sends it to `bra
 |---|---|---|
 | `Attempt<Damage>` | the bracket: at the attacker (Actor), then the victim (On); `Ask` is `Taken` (amount, armor, kinds) | `Armor`: `ARMOR`, On |
 | `Done<Damage>` | the bracket, after the Do and the `Die` it pushed; `Result` is the damage dealt | `OnHit`: `ON_HIT`, Actor: only a melee cause that dealt more than 0 |
-| `AttackOdds` | question at the attacker (Actor), then the defender (On) | `Footwork` On, `Dozing` On, `Desperate` Actor, test `SureHits` Both |
-| `PerfectDodge` | `set_off` at the defender from `combat::announce` | `Style`: `RIPOSTE`, On |
-| `Deflected` | `set_off` at the defender from `combat::announce` | none |
 | `ModifyCast` | question at the caster | `Focus`, Actor |
 | `CheckCast` | question at the spell, then the caster | `CooldownCasting`, `ManaCasting`, `BloodCasting`, `SummonLimit`, `Scroll`, all Actor |
 | `CastRisk` | question at the caster | `Fizzle`, Actor |
 | `PayCost` | `dispatch` at whoever claimed the cast | the disciplines and `Scroll`, Actor |
+| `Attempt<Strike>` | the bracket: at the attacker (Actor), then the defender (On); `Ask` is `combat::Odds` (hit, perfect, graze, deflect, crit chance and percent); `settle` makes an opening sure; `odds`/`odds_explained` preview it, for shots too until slice 7 | `Footwork` On, `Dozing` On, `Desperate` Actor, test `SureHits` Both |
+| `Done<Strike>` | the bracket, after the Do pushed `Damage`; `Result` is `Struck { outcome, crit }` | `Style`: `RIPOSTE`, On: a perfect dodge, reacts with an `Attack` back |
 | `Attempt<Move>` | the bracket, at the actor | `Stumbles` (Actor): gives a fleer's step its chance to stumble; the Do rolls it |
 | `Done<V>` for every bracketed verb, `Done<Any>` | the bracket | none in play (tests) |
 
@@ -153,7 +153,7 @@ such as the player's input or an AI's choice). `apply_commands` sends it to `bra
 - `Command` is a `Copy` enum. A verb's variant (`Move`, `Wait`, `PickUp`, `Drop`, `Equip`, `Unequip`, `Draw`,
   `Nock`, `Quiver`, `Study`, `Practice`, `Craft`, `Salvage`, `Close`, `Fall`, `Sink`, `Sprint`,
   `Descend`, `Ascend`, `WaitForPhase`, `FollowStyle`, `Recharge`, `UseUp`, `Dismiss`,
-  `ExpireEffect`, `ModifyDuration`, `Damage` (`damage.rs`), `Die`, `ApplyEffect`, `SpendMana`, `Ride`,
+  `ExpireEffect`, `ModifyDuration`, `Strike` (`strike.rs`), `Damage` (`damage.rs`), `Die`, `ApplyEffect`, `SpendMana`, `Ride`,
   `BleedTick`, `Regenerate`) holds the verb and its cause; the rest (`Attack`, `Throw`, `Fire`, `Cast`,
   `Perform`) have a small applier `fn(&mut GameState, …)` until their verb moves. A timer's tick is
   a verb too: `BleedTick` acts as the effect (reach `Own`), `Regenerate` as its holder.
@@ -169,7 +169,7 @@ such as the player's input or an AI's choice). `apply_commands` sends it to `bra
   Once both queues are empty it clears `state.turn`.
 - Order is first in, first out: what an applier causes goes to the back of the queue, never runs
   inside it. "A causes B and C, B causes D" runs A, B, C, D. Appliers also push directly
-  (`combat::blow` pushes `Damage`).
+  (`Strike`'s Do pushes `Damage`).
 - `Damage`'s Do queues `Die` (caused by the `Damage`) before its Done fires, so a killing blow's on-hit
   effects fizzle on the dead (their `ApplyEffect` ends `Interrupted`), while `OnHit` still rolls
   and the combat stream's draws stay the same.
@@ -196,9 +196,9 @@ The same stages are written three times; most cross-cutting rules touch each.
 
 | Stage | Melee `combat::blow` | Shot `ranged::launch` | Spell `spell::cast` |
 |---|---|---|---|
-| Ask | `AttackOdds` via `odds_explained` | `AttackOdds` via `odds_explained` | `ModifyCast`, `CheckCast`, `CastRisk` via `inspect_cast` |
-| Roll | `resolve` (combat stream) | `resolve` (combat stream) | fizzle, cover (spell stream); spells always strike what they catch |
-| Tell | `announce` (`set_off` `PerfectDodge`/`Deflected`) | `announce` | log line |
+| Ask | `Attempt<Strike>` (the bracket) | `Attempt<Strike>` previewed via `odds_explained` | `ModifyCast`, `CheckCast`, `CastRisk` via `inspect_cast` |
+| Roll | `Strike`'s Do: `resolve`, then a crit only at a chance above 0 (combat stream) | `resolve` (combat stream) | fizzle, cover (spell stream); spells always strike what they catch |
+| Tell | `announce`; `Done<Strike>` with the outcome (riposte) | `announce` (no Done yet) | log line |
 | Opening | `effect::pay` on a hit | `effect::pay`; an aimed hit `unbalance`s | `effect::pay` per target |
 | Damage | push `Damage{Melee}` | push `Damage{Ranged}` | push `Damage{Spell}`, then `Ride` per `SpellRiders` |
 | After | `Done<Damage>` (`OnHit`) | none | none |
@@ -208,12 +208,12 @@ The same stages are written three times; most cross-cutting rules touch each.
 
 ```
 commands: [Attack{goblin→you}]
-Attack → blow
-   odds_explained   question: AttackOdds at goblin, then you
-   resolve          → PerfectDodge
-   announce         → set_off(you, PerfectDodge) → Style riposte pushes Attack{you→goblin}
+Attack → blow → bracket(Strike{goblin→you})
+   Attempt<Strike>  question at goblin, then you (Footwork…); settle: an opening is sure
+   Do               resolve → PerfectDodge; announce
+   Done<Strike>     at goblin, then you: Style riposte reacts Attack{you→goblin}
 commands: []   set_off: [Attack{you→goblin}]
-Attack{you→goblin} → blow → Hit → push Damage
+Attack{you→goblin} → blow → Strike → Do: Hit → push Damage
 Damage → Attempt<Damage> (Armor) → Do: Health -= dealt, dead? push Die
        → Done<Damage> at you (OnHit pushes ApplyEffect)
 commands: [Die, ApplyEffect]

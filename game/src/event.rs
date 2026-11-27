@@ -92,10 +92,6 @@ impl Out {
             .push(command.caused_by(self.cause.map(Cause::Consequence)));
     }
 
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the riposte reacts from slice 6")
-    )]
     /// A reaction: queued on `set_off`, run once the action has resolved
     /// whole (a riposte).
     pub fn react(&mut self, command: Command) {

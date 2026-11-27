@@ -96,6 +96,7 @@ pub(crate) fn of(command: &Command) -> Option<(Entity, i64)> {
         | Command::ModifyDuration(..)
         | Command::Ride(..)
         | Command::SpendMana(..)
+        | Command::Strike(..)
         | Command::Damage(..)
         | Command::Die(..)
         | Command::ApplyEffect(..)

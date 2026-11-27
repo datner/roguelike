@@ -67,6 +67,7 @@ pub mod spawn;
 pub mod spell;
 pub mod sprint;
 pub mod state;
+mod strike;
 pub mod style;
 pub mod technique;
 pub mod telling;

@@ -5,7 +5,7 @@ use hecs::{Entity, World};
 
 use crate::blueprint::ResolvedBlueprint;
 use crate::cell::Rgb;
-use crate::combat::{Strike, strike};
+use crate::combat::{Dice, strike};
 use crate::entity::{
     Ammo, Appearance, Armor, Body, DamageType, DamageTypes, Equippable, Health, Launcher, Lesson,
     Light, Name, Note, PartKind, Projectile, Quiver, Scroll, Shape, Skills, SpawnSeq, Speed, Spell,
@@ -312,7 +312,7 @@ pub fn character_sheet(state: &GameState) -> CharacterSheet {
         mana_regen_ticks: spell::pool(world, player).map(|(_, rates)| rates.regen_ticks),
         stats: world.get::<&Stats>(player).ok().map(|stats| *stats),
         armor,
-        damage: strike.map(Strike::range),
+        damage: strike.map(Dice::range),
         damage_types: strike.map_or_else(DamageTypes::default, |strike| strike.types),
         wielding: strike
             .and_then(|strike| strike.weapon)
@@ -413,7 +413,7 @@ pub fn spells(state: &GameState) -> Vec<SpellView> {
                     .map_or_else(|_| "spell".to_string(), |name| name.0.clone()),
                 range: ready.range,
                 shape: ready.area.map(|area| area.shape),
-                damage: ready.strike.map(Strike::range),
+                damage: ready.strike.map(Dice::range),
                 summons: ready.summon.map(|summon| {
                     let noun = state
                         .blueprints

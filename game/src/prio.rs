@@ -34,24 +34,24 @@ pub const FOCUS: i32 = 100;
 /// `CastRisk`: the caster's chance to fizzle.
 pub const FIZZLE: i32 = 100;
 
-/// `AttackOdds`: a defender's `Footwork` adds to its perfect-dodge chance.
+/// `Attempt<Strike>`: a defender's `Footwork` adds to its perfect-dodge chance.
 /// (An opening's sure hit is no handler: `combat::odds_explained` settles it
 /// after every part, ADR 0036.)
 pub const FOOTWORK: i32 = 100;
-/// `AttackOdds`: a blow at a `Dozing` defender; after `FOOTWORK`.
+/// `Attempt<Strike>`: a blow at a `Dozing` defender; after `FOOTWORK`.
 pub const DOZING: i32 = 300;
 
-/// `AttackOdds`: a cornered fleer's last stand adds to its own blows; after
+/// `Attempt<Strike>`: a cornered fleer's last stand adds to its own blows; after
 /// `DOZING`.
 pub const DESPERATE: i32 = 400;
 
 /// `Attempt<Move>`: a fleer's `Stumbles` gives its step a chance to fail.
 pub const STUMBLES: i32 = 100;
 
-/// `PerfectDodge`: a followed style's Riposte strikes back.
+/// `Done<Strike>`, a perfect dodge: a followed style's Riposte strikes back.
 pub const RIPOSTE: i32 = 100;
 
-/// `AttackOdds`, tests only: `testkit::SureHits` makes every blow its
+/// `Attempt<Strike>`, tests only: `testkit::SureHits` makes every blow its
 /// holder gives or takes land, after everything else has had its say.
 #[cfg(test)]
 pub const SURE_HITS: i32 = 10_000;

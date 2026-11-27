@@ -12,7 +12,7 @@ use rand_pcg::Pcg64;
 use crate::area;
 use crate::blueprint::Blueprints;
 use crate::cell::Rgb;
-use crate::combat::{Strike, roll_strike};
+use crate::combat::{Dice, roll_strike};
 use crate::command::{Command, DamageCause, dispatch};
 use crate::cost::TICKS_PER_TURN;
 use crate::damage::Damage;
@@ -359,7 +359,7 @@ fn mana_price(rule: &ManaCasting, power: i32, mastery: Mastery) -> u32 {
 pub(crate) struct Ready {
     pub range: i32,
     /// `None` for a spell that does no damage, such as a pure summoning.
-    pub strike: Option<Strike>,
+    pub strike: Option<Dice>,
     pub summon: Option<Summon>,
     /// A bolt that leaps on; ignored for an area.
     pub chain: Option<Chain>,
@@ -391,14 +391,14 @@ fn strike(
     spell: Entity,
     stat: Option<Stat>,
     extra: i32,
-) -> Option<Strike> {
+) -> Option<Dice> {
     let damage = *world.get::<&SpellDamage>(spell).ok()?;
     let bonus = world
         .get::<&Stats>(caster)
         .ok()
         .zip(stat)
         .map_or(0, |(stats, stat)| stats.modifier(stat));
-    Some(Strike {
+    Some(Dice {
         min: damage.min,
         max: damage.max,
         bonus: bonus + extra,
@@ -1012,7 +1012,7 @@ fn lay_rune(
     caster: Entity,
     at: (i32, i32),
     delay: Delay,
-    strike: Strike,
+    strike: Dice,
     area: Area,
 ) {
     let blast = Blast {
@@ -1057,7 +1057,7 @@ pub(crate) fn detonate(state: &mut GameState, caster: Entity, at: (i32, i32), bl
         fg: Rgb(255, 90, 20),
         path: tiles,
     }));
-    let strike = Strike {
+    let strike = Dice {
         min: blast.min,
         max: blast.max,
         bonus: blast.bonus,
@@ -2365,7 +2365,7 @@ mod paying_tests {
             .make(&mut state);
         let ready = ready_cast(&state, player, bolt).unwrap();
         assert_eq!((ready.range, ready.power), (8, 1));
-        assert_eq!(ready.strike.map(Strike::range), Some((6, 6)));
+        assert_eq!(ready.strike.map(Dice::range), Some((6, 6)));
         assert_eq!(ready.costs[0].amount, 2, "one power at 2 HP each");
 
         crate::equipment::unequip(&mut state, player, worn);

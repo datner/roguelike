@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use crate::blueprint::BlueprintId;
 use crate::verbs::Ride;
 
-use crate::combat::{self, BlowMods, Outcome, Strike};
+use crate::combat::{self, BlowMods, Dice, Outcome};
 use crate::command::Command;
 use crate::cost::TICKS_PER_TURN;
 use crate::entity::{
@@ -375,7 +375,7 @@ pub(crate) fn knows(world: &World, creature: Entity, name: &str) -> bool {
 pub(crate) struct Ready {
     pub reach: i32,
     /// The blow as it would land, before the target's defences.
-    pub strike: Strike,
+    pub strike: Dice,
     pub mods: BlowMods,
     pub dash: Option<Dash>,
     /// The ground it sweeps; `None` strikes the one creature aimed at.
@@ -1031,7 +1031,7 @@ pub(crate) fn perform(state: &mut GameState, actor: Entity, technique: Entity, a
     for target in footprint.targets {
         // Riders follow a full hit's damage in the queue, so a target the
         // blow kills is neither shoved nor affected.
-        if combat::blow(state, actor, target, &ready.mods) == Some(Outcome::Hit) {
+        if combat::blow(state, actor, target, &ready.mods, Some(technique)) == Some(Outcome::Hit) {
             for rider in &ready.riders {
                 state.commands.push_back(
                     Ride {
@@ -1108,7 +1108,9 @@ pub(crate) fn land(state: &mut GameState, actor: Entity, telegraph: &Telegraph) 
         .collect();
     struck.sort();
     for (_, target) in struck {
-        if combat::blow(state, actor, target, &ready.mods) == Some(Outcome::Hit) {
+        if combat::blow(state, actor, target, &ready.mods, Some(telegraph.technique))
+            == Some(Outcome::Hit)
+        {
             for rider in &ready.riders {
                 state.commands.push_back(
                     Ride {
@@ -1684,7 +1686,7 @@ mod tests {
         let player = state.player;
         let mut mods = crate::combat::BlowMods::bump(&state.world, player);
         mods.accuracy = -1_000;
-        let outcome = crate::combat::blow(&mut state, player, brute, &mods);
+        let outcome = crate::combat::blow(&mut state, player, brute, &mods, None);
         crate::command::apply_commands(&mut state);
         assert_eq!(outcome, Some(crate::combat::Outcome::Hit));
         assert!(winding_up(&state.world, brute).is_some(), "it goes on");

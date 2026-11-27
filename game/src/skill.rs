@@ -10,7 +10,7 @@ use hecs::{Entity, World};
 use serde::{Deserialize, Serialize};
 
 use crate::blueprint::BlueprintError;
-use crate::combat::{AttackOdds, CERTAIN, Outcome, Strike};
+use crate::combat::{CERTAIN, Dice, Odds, Outcome};
 use crate::entity::{
     Area, Body, Chain, DamageType, Delay, EquippedOn, Familiarity, Learner, Name, PartKind, School,
     Shape, Skills, Spell, SpellDamage, Summon, Trains, Weapon,
@@ -260,7 +260,7 @@ pub(crate) fn melee(
     world: &World,
     book: &SkillBook,
     attacker: Entity,
-    strike: &Strike,
+    strike: &Dice,
 ) -> Vec<SkillId> {
     let Some(core) = book.core else {
         return Vec::new();
@@ -322,7 +322,7 @@ pub(crate) fn missile(
     world: &World,
     book: &SkillBook,
     launch: Launch,
-    strike: &Strike,
+    strike: &Dice,
 ) -> Vec<SkillId> {
     let Some(core) = book.core else {
         return Vec::new();
@@ -526,8 +526,9 @@ pub(crate) fn gain(state: &mut GameState, learner: Entity, gains: &[(SkillId, u3
 /// what the attacker learns (a run of a form, ADR 0024).
 pub(crate) fn after_blow(
     state: &mut GameState,
+    (attacker, defender): (Entity, Entity),
     used: &[SkillId],
-    odds: &AttackOdds,
+    odds: &Odds,
     outcome: Outcome,
     extra_pct: u32,
 ) {
@@ -537,7 +538,7 @@ pub(crate) fn after_blow(
         _ => BASE_XP / 2,
     };
     let xp = xp * (100 + extra_pct) / 100;
-    train(state, odds.attacker, used, odds.defender, xp);
+    train(state, attacker, used, defender, xp);
 
     let Some(core) = state.blueprints.skills().core() else {
         return;
@@ -551,7 +552,7 @@ pub(crate) fn after_blow(
         Outcome::PerfectDodge => unlikely(odds.perfect_bp),
         _ => BASE_XP,
     };
-    train(state, odds.defender, &guard, odds.attacker, xp);
+    train(state, defender, &guard, attacker, xp);
 }
 
 impl Skills {
@@ -708,7 +709,7 @@ pub(crate) mod tests {
             .collect()
     }
 
-    fn player_strike(state: &GameState) -> Strike {
+    fn player_strike(state: &GameState) -> Dice {
         crate::combat::strike(&state.world, state.blueprints.skills(), state.player).unwrap()
     }
 

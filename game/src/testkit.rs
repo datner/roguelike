@@ -8,7 +8,7 @@ use hecs::Entity;
 use std::ops::ControlFlow;
 
 use crate::cell::Rgb;
-use crate::combat::{AttackOdds, CERTAIN};
+use crate::combat::CERTAIN;
 use crate::entity::{
     Ammo, AmmoKind, Appearance, Area, Armor, DamageType, DamageTypes, Energy, Equippable, Found,
     Health, Hits, Hostile, Item, Launcher, Melee, Name, PartKind, Projectile, Quiver, School,
@@ -18,6 +18,7 @@ use crate::event::{Ctx, EventRegistry};
 use crate::prio;
 use crate::spawn::{Held, Spawn};
 use crate::state::GameState;
+use crate::strike::Strike;
 
 /// The content tests load: the shipped `data/`, or `ROGUELIKE_TEST_DATA`
 /// when set, so `scripts/nudge.sh` can run every test on a copy with its
@@ -232,8 +233,8 @@ pub(crate) fn register(events: &mut EventRegistry) {
     events.on(
         prio::SURE_HITS,
         crate::event::Side::Both,
-        |_: &mut Ctx<'_>, _: &SureHits, mut ev: AttackOdds| {
-            ev.hit_bp = CERTAIN;
+        |_: &mut Ctx<'_>, _: &SureHits, mut ev: crate::action::Attempt<Strike>| {
+            ev.ask.hit_bp = CERTAIN;
             ControlFlow::Continue(ev)
         },
     );

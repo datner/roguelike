@@ -5,7 +5,7 @@
 use hecs::Entity;
 
 use crate::ammo;
-use crate::combat::{self, Strike};
+use crate::combat::{self, Dice};
 use crate::entity::{DamageTypes, Dead, Health, Name, Position};
 use crate::ranged::{check_range, distance, flight, point_blank, ready_fire, ready_throw};
 use crate::side;
@@ -32,7 +32,7 @@ pub enum Shot {
 struct Ready {
     range: i32,
     /// `None` for a spell that does no damage.
-    strike: Option<Strike>,
+    strike: Option<Dice>,
     /// What strikes, by bare noun: the missile, the spell, the technique.
     what: String,
 }

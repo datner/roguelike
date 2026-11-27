@@ -28,6 +28,7 @@ use crate::map::Tile;
 use crate::ranged;
 use crate::spell;
 use crate::state::GameState;
+use crate::strike::Strike;
 use crate::technique::creature_at;
 use crate::time;
 use crate::verbs::{
@@ -148,6 +149,7 @@ pub(crate) enum Command {
         attacker: Entity,
         target: Entity,
     },
+    Strike(Strike, Option<Cause>),
     Damage(Damage, Option<Cause>),
     Die(verbs::Die, Option<Cause>),
     UseUp(verbs::UseUp, Option<Cause>),
@@ -236,6 +238,7 @@ impl Command {
             Command::ModifyDuration(verb, None) => Command::ModifyDuration(verb, cause),
             Command::Ride(verb, None) => Command::Ride(verb, cause),
             Command::SpendMana(verb, None) => Command::SpendMana(verb, cause),
+            Command::Strike(verb, None) => Command::Strike(verb, cause),
             Command::Damage(verb, None) => Command::Damage(verb, cause),
             Command::Die(verb, None) => Command::Die(verb, cause),
             Command::ApplyEffect(verb, None) => Command::ApplyEffect(verb, cause),
@@ -277,6 +280,7 @@ impl Command {
             Command::ModifyDuration(verb, _) => verb.participants(),
             Command::Ride(verb, _) => verb.participants(),
             Command::SpendMana(verb, _) => verb.participants(),
+            Command::Strike(verb, _) => verb.participants(),
             Command::Damage(verb, _) => verb.participants(),
             Command::Die(verb, _) => verb.participants(),
             Command::ApplyEffect(verb, _) => verb.participants(),
@@ -361,6 +365,7 @@ pub(crate) fn apply_commands(state: &mut GameState) {
             Command::ModifyDuration(verb, cause) => bracket(state, verb, cause),
             Command::Ride(verb, cause) => bracket(state, verb, cause),
             Command::SpendMana(verb, cause) => bracket(state, verb, cause),
+            Command::Strike(verb, cause) => bracket(state, verb, cause),
             Command::Damage(verb, cause) => bracket(state, verb, cause),
             Command::Die(verb, cause) => bracket(state, verb, cause),
             Command::ApplyEffect(verb, cause) => bracket(state, verb, cause),
@@ -528,6 +533,7 @@ fn apply_unbracketed(state: &mut GameState, command: Command) {
         | Command::ModifyDuration(..)
         | Command::Ride(..)
         | Command::SpendMana(..)
+        | Command::Strike(..)
         | Command::Damage(..)
         | Command::Die(..)
         | Command::ApplyEffect(..)
@@ -575,21 +581,6 @@ pub(crate) fn dispatch<E: 'static>(
     let (flow, pushed, reacted) = fire_outside(state, target, at, ev);
     state.commands.extend(pushed);
     state.set_off.extend(reacted);
-    flow
-}
-
-/// `dispatch` for an event whose reactions are set off by an action, not part
-/// of it (a riposte): whatever its handlers push waits in `set_off` until the
-/// action's last entry has resolved (ADR 0036). Goes once `ctx.out.react`
-/// says it at the handler (ADR 0037).
-pub(crate) fn set_off<E: 'static>(
-    state: &mut GameState,
-    target: Entity,
-    at: Side,
-    ev: E,
-) -> ControlFlow<E, E> {
-    let (flow, pushed, reacted) = fire_outside(state, target, at, ev);
-    state.set_off.extend(pushed.into_iter().chain(reacted));
     flow
 }
 
@@ -1222,7 +1213,7 @@ pub(crate) fn drop_item(state: &mut GameState, actor: Entity, item: Entity) {
 fn attack(state: &mut GameState, attacker: Entity, target: Entity) {
     let mods = combat::BlowMods::bump(&state.world, attacker);
     let victims = shaped_victims(state, attacker, target);
-    let outcome = combat::blow(state, attacker, target, &mods);
+    let outcome = combat::blow(state, attacker, target, &mods, None);
     // A hit knocks back through the shove rider, queued after the damage so
     // the dead are not shoved (`technique::ride` checks health too).
     if let (Some(combat::Outcome::Hit), Some(Strikes::Back(tiles))) =
@@ -1239,7 +1230,7 @@ fn attack(state: &mut GameState, attacker: Entity, target: Entity) {
     }
     // Second victims take an ordinary blow each, after the target's (ADR 0028).
     for victim in victims {
-        let _ = combat::blow(state, attacker, victim, &mods);
+        let _ = combat::blow(state, attacker, victim, &mods, None);
     }
 }
 

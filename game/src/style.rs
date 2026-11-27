@@ -8,8 +8,9 @@ use std::ops::ControlFlow;
 use hecs::{Entity, World};
 use serde::{Deserialize, Serialize};
 
+use crate::action::{Done, Exit};
 use crate::blueprint::BlueprintId;
-use crate::combat::PerfectDodge;
+use crate::combat::Outcome;
 use crate::command::Command;
 use crate::entity::{Does, Principle, Style};
 use crate::event::{Ctx, EventRegistry, Side};
@@ -19,6 +20,7 @@ use crate::prio;
 use crate::skill::{self, Domain, SkillBook, SkillId};
 use crate::spawn::Spawn;
 use crate::state::GameState;
+use crate::strike::{Strike, Struck};
 use crate::technique::{Missing, Names};
 use crate::view::ItemRef;
 
@@ -142,22 +144,33 @@ pub(crate) fn register(registry: &mut EventRegistry) {
 }
 
 /// The defender's followed style, at a high enough level, strikes back
-/// after a perfect dodge. The blow is set off (`command::set_off`): it waits
-/// until the action it answers has resolved whole (ADR 0036).
+/// after a perfect dodge (`Done<Strike>`, heard at the defender). The blow is
+/// a reaction (`ctx.out.react`): it waits until the action it answers has
+/// resolved whole (ADR 0036).
 fn riposte(
     ctx: &mut Ctx<'_>,
     style: &Style,
-    ev: PerfectDodge,
-) -> ControlFlow<PerfectDodge, PerfectDodge> {
-    let level = skill::level(skill::xp(ctx.world, ev.defender, style.skill));
+    ev: Done<Strike>,
+) -> ControlFlow<Done<Strike>, Done<Strike>> {
+    let dodged = matches!(
+        ev.exit,
+        Exit::Did(Struck {
+            outcome: Outcome::PerfectDodge,
+            ..
+        })
+    );
+    let Strike {
+        attacker, target, ..
+    } = ev.verb;
+    let level = skill::level(skill::xp(ctx.world, target, style.skill));
     let ripostes = style
         .principles
         .iter()
         .any(|p| p.does == Does::Riposte && level >= p.from_level);
-    if ripostes {
-        ctx.out.push(Command::Attack {
-            attacker: ev.defender,
-            target: ev.attacker,
+    if dodged && ripostes {
+        ctx.out.react(Command::Attack {
+            attacker: target,
+            target: attacker,
         });
     }
     ControlFlow::Continue(ev)
@@ -576,15 +589,27 @@ mod tests {
         assert_eq!(fencing_xp(&state), trained);
     }
 
+    /// `attacker`'s strike at `defender`, dodged perfectly: its `Done`, as the
+    /// bracket tells it at the defender.
+    fn dodged(state: &GameState, attacker: Entity, defender: Entity) -> Done<Strike> {
+        let dice = crate::combat::strike(&state.world, state.blueprints.skills(), attacker)
+            .expect("the attacker strikes with something");
+        Done {
+            action: state.turn.next_id(),
+            verb: Strike::of(attacker, defender, dice),
+            exit: Exit::Did(Struck {
+                outcome: Outcome::PerfectDodge,
+                crit: false,
+            }),
+        }
+    }
+
     #[test]
     fn at_its_level_fencing_ripostes_a_perfect_dodge() {
         let (mut state, goblin) = discovered();
         take_up(&mut state, "fencing");
         let player = state.player;
-        let ev = PerfectDodge {
-            attacker: goblin,
-            defender: player,
-        };
+        let ev = dodged(&state, goblin, player);
         let health = |state: &GameState| state.world.get::<&Health>(goblin).unwrap().current;
         let before = health(&state);
         let _ = dispatch(&mut state, player, Side::On, ev);
@@ -602,10 +627,10 @@ mod tests {
         assert!(health(&state) < before, "the riposte landed");
     }
 
-    /// Known bug (docs/modularity.md): a perfect dodge of a shot sets off
-    /// `PerfectDodge` like a melee one, and nothing checks reach, so the
-    /// riposte strikes an archer across the room. Ignored until the
-    /// modular-resolution plan scopes reactions by their use.
+    /// Known bug (docs/modularity.md): the riposte answers a dodged strike
+    /// whatever its reach, so it strikes an archer across the room. Ignored
+    /// until slice 6 of the modular-resolution plan refuses a contact strike
+    /// beyond reach.
     #[test]
     #[ignore = "bug: a riposte answers a shot at range (plans/modular-resolution)"]
     fn a_riposte_never_strikes_beyond_reach() {
@@ -626,15 +651,8 @@ mod tests {
             .make(&mut state);
         let health = |state: &GameState| state.world.get::<&Health>(archer).unwrap().current;
         let before = health(&state);
-        let _ = crate::command::set_off(
-            &mut state,
-            player,
-            Side::On,
-            PerfectDodge {
-                attacker: archer,
-                defender: player,
-            },
-        );
+        let ev = dodged(&state, archer, player);
+        let _ = dispatch(&mut state, player, Side::On, ev);
         crate::command::apply_commands(&mut state);
         assert_eq!(health(&state), before, "struck from seven tiles away");
     }
@@ -652,15 +670,8 @@ mod tests {
             .set(fencing, skill::xp_for(5));
         // The goblin's action: its blow is dodged perfectly, then a later
         // entry of the same action leaves it open (a turned-aside blow does).
-        let _ = crate::command::set_off(
-            &mut state,
-            player,
-            Side::On,
-            PerfectDodge {
-                attacker: goblin,
-                defender: player,
-            },
-        );
+        let ev = dodged(&state, goblin, player);
+        let _ = dispatch(&mut state, player, Side::On, ev);
         crate::effect::unbalance(&mut state, goblin);
         crate::command::apply_commands(&mut state);
         assert!(

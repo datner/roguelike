@@ -3,7 +3,7 @@ permalink: roguelike/plans/modular-resolution
 title: modular-resolution
 type: note
 status: open
-open_slices: 8
+open_slices: 7
 ---
 
 # Plan: modular resolution — every action bracketed by Attempt, Do, Done
@@ -282,7 +282,9 @@ Done when: all of these hold.
 - `scripts/check.sh --changed` is green;
 - the slice is marked done and committed.
 
-### 5. The melee strike — open (design)
+### 5. The melee strike — done (design)
+
+As built: the verb is `strike::Strike { attacker, target, dice, via, damage_pct, xp_pct }` in `game/src/strike.rs`, and the old dice struct `combat::Strike` is renamed `combat::Dice` to free the name. Its `Ask` is `combat::Odds` (the old `AttackOdds` without attacker and defender, plus `crit_bp`, `crit_pct`); its `Result` is `Struck { outcome, crit }`, so a part on `Done<Strike>` can answer a crit. `combat::blow` (a bump's and a technique's blow, `via` the technique whose `uses` become `Action.skills`) calls `bracket` now and reads the exit from `state.turn`, because the shove and the riders need the outcome; `Attack` stays an unbracketed command, so a bump's strike is a root. The riposte answers `Done<Strike>` (a perfect dodge) and `react`s an `Attack`; `Attack` has no cause, so a riposte chain is still bounded only by the command cap until slice 6 reacts with a `Strike`. `command::set_off` is gone. Shots keep `resolve`/`announce` but their odds are an `Attempt<Strike>` preview (with `Reach::Contact`, which slice 6's reach rule must not refuse) and their perfect dodge no longer sets off a riposte. A strike at a dead or gone target ends `Interrupted`: one test gave its target more health. No seeded test moved.
 
 - Add the `Strike` verb (Decisions, Split, never hook):
   - its `Ask` holds the odds, the crit chance and the crit percent;

@@ -1,5 +1,5 @@
-//! Combat events and handlers, plus the shared rolls used by both the real
-//! command applier and the side-effect-free `preview_damage`.
+//! Combat handlers, odds and rolls: what `Strike` (`strike.rs`) asks and rolls,
+//! shared by the Do and the side-effect-free previews (`odds`, `preview_damage`).
 
 use std::ops::ControlFlow;
 
@@ -7,8 +7,8 @@ use hecs::{Entity, World};
 use rand::RngExt;
 use rand_pcg::Pcg64;
 
-use crate::action::{Attempt, Done, Exit};
-use crate::command::{DamageCause, set_off};
+use crate::action::{Asked, Attempt, Done, Exit};
+use crate::command::DamageCause;
 use crate::damage::Damage;
 use crate::effect::BASIS_POINTS;
 use crate::entity::{
@@ -16,13 +16,14 @@ use crate::entity::{
     OnHit, Projectile, Spends, Stat, Stats, Throwable, Weapon,
 };
 use crate::equipment::equipped;
-use crate::event::{Ctx, EventRegistry, Out, Side, settle};
+use crate::event::{Ctx, EventRegistry, Side};
 use crate::fx::{self, Fx};
 use crate::grammar::{Subject, capitalize};
 use crate::prio;
 use crate::side;
 use crate::skill::{self, Launch, SkillBook, SkillId};
 use crate::state::GameState;
+use crate::strike::Strike;
 use crate::verbs::ApplyEffect;
 
 pub(crate) fn register(registry: &mut EventRegistry) {
@@ -72,9 +73,9 @@ fn on_hit_applies_effects(
 fn footwork_steadies_dodges(
     _ctx: &mut Ctx<'_>,
     footwork: &Footwork,
-    mut ev: AttackOdds,
-) -> ControlFlow<AttackOdds, AttackOdds> {
-    ev.perfect_bp = ev.perfect_bp.saturating_add(footwork.perfect_bp);
+    mut ev: Attempt<Strike>,
+) -> ControlFlow<Attempt<Strike>, Attempt<Strike>> {
+    ev.ask.perfect_bp = ev.ask.perfect_bp.saturating_add(footwork.perfect_bp);
     ControlFlow::Continue(ev)
 }
 
@@ -92,7 +93,7 @@ fn armor_reduces_damage(
 
 /// How `attacker` hits in melee: the dice and the stat bonus added to them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Strike {
+pub(crate) struct Dice {
     pub min: i32,
     pub max: i32,
     pub bonus: i32,
@@ -117,7 +118,7 @@ pub(crate) struct Strike {
     pub spends: u32,
 }
 
-impl Strike {
+impl Dice {
     /// Lowest and highest damage before armor; never negative.
     pub fn range(self) -> (i32, i32) {
         let max = self.max.max(self.min);
@@ -141,7 +142,7 @@ impl Strike {
 /// `Melee` (a Strength, blunt weapon); `None` if `attacker` has neither. The
 /// wielder's `Stats` modifier for the weapon's stat, plus the damage bonus of
 /// their skill level at this strike (ADR 0017), is the bonus.
-pub(crate) fn strike(world: &World, skills: &SkillBook, attacker: Entity) -> Option<Strike> {
+pub(crate) fn strike(world: &World, skills: &SkillBook, attacker: Entity) -> Option<Dice> {
     blow_strike(world, skills, attacker, &BlowMods::default()).map(|(strike, _)| strike)
 }
 
@@ -153,7 +154,7 @@ pub(crate) fn blow_strike(
     skills: &SkillBook,
     attacker: Entity,
     mods: &BlowMods,
-) -> Option<(Strike, Vec<SkillId>)> {
+) -> Option<(Dice, Vec<SkillId>)> {
     let mut worn = equipped(world, attacker);
     worn.sort_by_key(|&(_, part)| part);
     let wielded = worn
@@ -180,7 +181,7 @@ pub(crate) fn blow_strike(
     let bonus = world
         .get::<&Stats>(attacker)
         .map_or(0, |stats| stats.modifier(stat));
-    let strike = Strike {
+    let strike = Dice {
         min,
         max,
         bonus,
@@ -245,66 +246,31 @@ impl BlowMods {
     }
 }
 
-/// One blow from `attacker` at `target`: the odds, how it lands, the damage,
-/// and what both sides learn from it. A bump is a blow with no mods. `None`
-/// if `attacker` has nothing to strike with.
+/// One blow from `attacker` at `target`, `via` a technique if one strikes it:
+/// a `Strike` run through its bracket now, so the caller reads how it landed
+/// (a bump's shove, a technique's riders). A bump is a blow with no mods and
+/// no `via`. `None` if `attacker` has nothing to strike with, or the strike
+/// was refused or interrupted.
 pub(crate) fn blow(
     state: &mut GameState,
     attacker: Entity,
     target: Entity,
     mods: &BlowMods,
+    via: Option<Entity>,
 ) -> Option<Outcome> {
-    let (strike, used) = blow_strike(&state.world, state.blueprints.skills(), attacker, mods)?;
-    let (odds, reasons) = odds_explained(state, &strike, attacker, target);
-    let outcome = resolve(&mut state.rngs.combat, &odds);
-    announce(state, attacker, target, outcome, &explain(&odds, &reasons));
-    crate::telling::ledger::blow(state, attacker, target, odds.hit_bp, outcome);
-    // A blow turned aside leaves its striker open. Here, not in `announce`:
-    // a shot turned aside costs the archer no footing.
-    if let Outcome::Deflected(_) = outcome {
-        crate::effect::unbalance(state, attacker);
+    let (dice, _) = blow_strike(&state.world, state.blueprints.skills(), attacker, mods)?;
+    let strike = Strike {
+        via,
+        damage_pct: mods.damage_pct,
+        xp_pct: mods.xp_pct,
+        ..Strike::of(attacker, target, dice)
+    };
+    let id = state.turn.next_id();
+    crate::command::bracket(state, strike, None);
+    match state.turn.exit::<Strike>(id)? {
+        Exit::Did(struck) => Some(struck.outcome),
+        Exit::Refused(_) | Exit::Interrupted => None,
     }
-    // A miss wakes a sleeper too; a hit's damage would anyway.
-    crate::sleep::harmed(state, target);
-    // A blow that lands is weighed with its damage (`Damage`'s Do); one that
-    // does not is light.
-    if !matches!(outcome, Outcome::Hit | Outcome::Graze) {
-        fx::strike(state, attacker, target, fx::Weight::Light);
-    }
-    if let Outcome::Hit | Outcome::Graze = outcome {
-        let hit = roll_strike(&mut state.rngs.combat, strike);
-        // Any blow that hits an opening pays into it and spends it, read at
-        // the hit (ADR 0036). An opening is always hit fully, so a graze here
-        // found none.
-        let bonus = (outcome == Outcome::Hit)
-            .then(|| crate::effect::pay(state, target, strike.spends))
-            .flatten();
-        let opened = bonus.is_some();
-        let amount = BlowMods {
-            damage_pct: mods.damage_pct + i32::try_from(bonus.unwrap_or(0)).unwrap_or(0),
-            ..mods.clone()
-        }
-        .scale(hit.amount);
-        let graze = outcome == Outcome::Graze;
-        state.commands.push_back(
-            Damage {
-                target,
-                amount: if graze { amount / 2 } else { amount },
-                cause: DamageCause::Melee {
-                    attacker,
-                    types: hit.types,
-                    graze,
-                    opened,
-                },
-            }
-            .into(),
-        );
-    }
-    // Only a fight teaches: hitting a friend or a summon of your own does not.
-    if side::enemies(&state.world, attacker, target) {
-        skill::after_blow(state, &used, &odds, outcome, mods.xp_pct);
-    }
-    Some(outcome)
 }
 
 /// One melee hit before armor: how much, and of which kinds.
@@ -326,7 +292,7 @@ pub(crate) fn roll_melee(
 }
 
 /// One draw from `rng` for `strike`.
-pub(crate) fn roll_strike(rng: &mut Pcg64, strike: Strike) -> Hit {
+pub(crate) fn roll_strike(rng: &mut Pcg64, strike: Dice) -> Hit {
     let roll = rng.random_range(strike.min..=strike.max.max(strike.min));
     Hit {
         amount: strike.aim_damage((roll + strike.bonus).max(0)),
@@ -358,15 +324,12 @@ pub(crate) const DEFAULT_GRAZE_BP: u32 = 3_000;
 /// Perfect-dodge and deflect chance per level of Poise and Deflection.
 const BP_PER_DEFENCE_LEVEL: u32 = 100;
 
-/// The chances of each way a blow can land, in basis points (ADR 0017).
-/// Gathered by firing it at the attacker (`Side::Actor`), then the defender
-/// (`Side::On`), so parts can
-/// adjust them (an ability that makes every dodge perfect sets
-/// `perfect_bp` to `CERTAIN`).
+/// The chances of each way a blow can land, in basis points (ADR 0017): what
+/// `Attempt<Strike>` asks. Parts at the attacker (`Side::Actor`), then the
+/// defender (`Side::On`), adjust them (an ability that makes every dodge
+/// perfect sets `perfect_bp` to `CERTAIN`); the strike's Do rolls them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct AttackOdds {
-    pub attacker: Entity,
-    pub defender: Entity,
+pub(crate) struct Odds {
     pub hit_bp: u32,
     /// Asked only after a miss: dodged so cleanly that no graze is rolled.
     pub perfect_bp: u32,
@@ -376,9 +339,14 @@ pub(crate) struct AttackOdds {
     pub deflect_bp: u32,
     /// The defender's worn item that would turn a graze aside.
     pub deflector: Option<Entity>,
+    /// Asked only of a hit: the chance it is a critical one. No draw at 0,
+    /// which every blow has until content gives one (ADR 0037).
+    pub crit_bp: u32,
+    /// Percent more damage a critical hit deals.
+    pub crit_pct: u32,
 }
 
-impl AttackOdds {
+impl Odds {
     /// The chance, out of `CERTAIN`, that the blow ends as a graze: it
     /// misses, isn't dodged perfectly, grazes, and isn't deflected.
     pub(crate) fn graze_overall_bp(&self) -> u32 {
@@ -410,35 +378,10 @@ pub(crate) enum Outcome {
     PerfectDodge,
 }
 
-/// Fired at the defender after a perfect dodge, for parts that react to it
-/// (a riposte).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct PerfectDodge {
-    pub attacker: Entity,
-    pub defender: Entity,
-}
-
-/// Fired at the defender after `by` turned a graze aside, for parts that
-/// react to it (a shield bash, wear on the item).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Deflected {
-    pub attacker: Entity,
-    pub defender: Entity,
-    pub by: Entity,
-}
-
-/// The odds of `strike` against `defender`. The attacker's accuracy against
-/// the defender's Dodge and Agility gives the hit chance; the weapon, the
-/// graze chance; Poise, the perfect-dodge chance; the best `Deflect` worn
-/// plus Deflection, the deflect chance. Then parts adjust them, on a cloned
-/// RNG with their commands discarded, so asking changes nothing.
-pub(crate) fn odds(
-    state: &GameState,
-    strike: &Strike,
-    attacker: Entity,
-    defender: Entity,
-) -> AttackOdds {
-    odds_explained(state, strike, attacker, defender).0
+/// The odds of `dice` against `defender`: `Attempt<Strike>` asked
+/// (`action::preview`), so the parts have their say and nothing changes.
+pub(crate) fn odds(state: &GameState, dice: &Dice, attacker: Entity, defender: Entity) -> Odds {
+    odds_explained(state, dice, attacker, defender).0
 }
 
 /// One named part of a hit chance (docs/plans/legibility.md): what added it
@@ -454,10 +397,64 @@ pub struct Reason {
 /// limit when it clamps.
 pub(crate) fn odds_explained(
     state: &GameState,
-    strike: &Strike,
+    dice: &Dice,
     attacker: Entity,
     defender: Entity,
-) -> (AttackOdds, Vec<Reason>) {
+) -> (Odds, Vec<Reason>) {
+    let strike = Strike::of(attacker, defender, *dice);
+    let asked = crate::action::preview(state, strike);
+    let reasons = reasons(state, &strike, &asked);
+    (asked.ask, reasons)
+}
+
+/// The why of a strike's settled odds: the base's reasons, then each part that
+/// moved the hit chance (by its name, from the Attempt's trace), then the
+/// opening's sure rule. The Do and a preview build it alike.
+pub(crate) fn reasons(state: &GameState, strike: &Strike, asked: &Asked<Odds>) -> Vec<Reason> {
+    let (base, mut reasons) = base_odds(state, &strike.dice, strike.attacker, strike.target);
+    let world = &state.world;
+    for changed in &asked.trace {
+        let bp = i64::from(changed.after.hit_bp) - i64::from(changed.before.hit_bp);
+        if bp == 0 {
+            continue;
+        }
+        // A sleeper's own bonus is its sleep, not its kind.
+        let what = if world.satisfies::<&crate::entity::Dozing>(changed.by) {
+            "asleep".to_string()
+        } else {
+            world
+                .get::<&crate::entity::Name>(changed.by)
+                .map_or_else(|_| "something".to_string(), |name| name.0.clone())
+        };
+        reasons.push(Reason {
+            what,
+            bp: i32::try_from(bp).unwrap_or(0),
+        });
+    }
+    let before = asked
+        .trace
+        .last()
+        .map_or(base.hit_bp, |changed| changed.after.hit_bp);
+    if let Some(pct) = crate::effect::bonus(state, strike.target, strike.dice.spends) {
+        reasons.push(Reason {
+            what: format!("an opening: sure, +{pct}%"),
+            bp: i32::try_from(asked.ask.hit_bp.saturating_sub(before)).unwrap_or(0),
+        });
+    }
+    reasons
+}
+
+/// The odds of `strike` against `defender` before any part: the attacker's
+/// accuracy against the defender's Dodge and Agility gives the hit chance;
+/// the weapon, the graze chance; Poise, the perfect-dodge chance; the best
+/// `Deflect` worn plus Deflection, the deflect chance. With the hit chance's
+/// own reasons. `Strike`'s `ask`.
+pub(crate) fn base_odds(
+    state: &GameState,
+    strike: &Dice,
+    attacker: Entity,
+    defender: Entity,
+) -> (Odds, Vec<Reason>) {
     let world = &state.world;
     let core = state.blueprints.skills().core();
     let level =
@@ -601,65 +598,27 @@ pub(crate) fn odds_explained(
         bp + BP_PER_DEFENCE_LEVEL * level(core.map(|c| c.deflection))
     });
 
-    let mut ev = AttackOdds {
-        attacker,
-        defender,
+    let odds = Odds {
         hit_bp: u32::try_from(hit_bp).unwrap_or(0),
         perfect_bp: BP_PER_DEFENCE_LEVEL * level(core.map(|c| c.poise)),
         graze_bp,
         deflect_bp,
         deflector: deflector.map(|(_, item)| item),
+        crit_bp: 0,
+        crit_pct: 0,
     };
-    let mut rng = state.rngs.combat.clone();
-    let mut scratch = Out::default();
-    let mut ctx = Ctx {
-        world,
-        map: &state.map,
-        blueprints: &state.blueprints,
-        now: state.now,
-        during: None,
-        turn: &state.turn,
-        rng: &mut rng,
-        out: &mut scratch,
-    };
-    let mut moved: Vec<(Entity, i32)> = Vec::new();
-    for (target, at) in [(attacker, Side::Actor), (defender, Side::On)] {
-        let mut trace = |holder: Entity, before: &AttackOdds, after: &AttackOdds| {
-            let change = i64::from(after.hit_bp) - i64::from(before.hit_bp);
-            if change != 0 {
-                moved.push((holder, i32::try_from(change).unwrap_or(0)));
-            }
-        };
-        ev = settle(
-            state
-                .events
-                .fire_traced(&mut ctx, target, at, ev, &mut trace),
-        );
+    (odds, reasons)
+}
+
+/// An opening is hit for sure (ADR 0036): `Strike`'s `settle`, after every
+/// part has had its say, so nothing takes it away; the rest of the odds are
+/// asked only after a miss.
+pub(crate) fn sure_into_opening(state: &GameState, strike: &Strike, mut odds: Odds) -> Odds {
+    if crate::effect::bonus(state, strike.target, strike.dice.spends).is_some() {
+        odds.hit_bp = odds.hit_bp.max(CERTAIN);
+        odds.perfect_bp = 0;
     }
-    for (holder, bp) in moved {
-        // A sleeper's own bonus is its sleep, not its kind.
-        let what = if world.satisfies::<&crate::entity::Dozing>(holder) {
-            "asleep".to_string()
-        } else {
-            world
-                .get::<&crate::entity::Name>(holder)
-                .map_or_else(|_| "something".to_string(), |name| name.0.clone())
-        };
-        reasons.push(Reason { what, bp });
-    }
-    // An opening is hit for sure (ADR 0036): after every part has had its say,
-    // so nothing takes it away, and the rest of the odds are asked only after
-    // a miss.
-    if let Some(pct) = crate::effect::bonus(state, defender, strike.spends) {
-        let before = ev.hit_bp;
-        ev.hit_bp = ev.hit_bp.max(CERTAIN);
-        ev.perfect_bp = 0;
-        reasons.push(Reason {
-            what: format!("an opening: sure, +{pct}%"),
-            bp: i32::try_from(ev.hit_bp - before).unwrap_or(0),
-        });
-    }
-    (ev, reasons)
+    odds
 }
 
 /// How many enemies stand beside `defender` beyond the first: each makes it
@@ -687,7 +646,7 @@ pub(crate) fn outnumbered(state: &GameState, defender: Entity) -> u32 {
 /// Rolls `odds` on `rng`: hit, else perfect dodge, else graze or miss, and a
 /// graze may be deflected. A chance of 0 or `CERTAIN` draws nothing, so
 /// creatures without the parts involved leave the stream untouched.
-pub(crate) fn resolve(rng: &mut Pcg64, odds: &AttackOdds) -> Outcome {
+pub(crate) fn resolve(rng: &mut Pcg64, odds: &Odds) -> Outcome {
     let mut roll = |bp: u32| match bp {
         0 => false,
         bp if bp >= CERTAIN => true,
@@ -708,12 +667,9 @@ pub(crate) fn resolve(rng: &mut Pcg64, odds: &AttackOdds) -> Outcome {
     }
 }
 
-/// Logs how a blow from `attacker` at `target` resolved, and fires
-/// `PerfectDodge` or `Deflected` at the target. A hit says nothing here:
-/// the damage it deals is logged when dealt.
 /// The why of a blow's outcome line: "75% to hit: accuracy 2 against dodge
 /// 2 75, outnumbered by 1 +10".
-pub(crate) fn explain(odds: &AttackOdds, reasons: &[Reason]) -> String {
+pub(crate) fn explain(odds: &Odds, reasons: &[Reason]) -> String {
     let parts: Vec<String> = reasons
         .iter()
         .enumerate()
@@ -764,15 +720,6 @@ pub(crate) fn announce(
             state
                 .log
                 .push_with(struck.sentence("dodge", "perfectly"), why);
-            let _ = set_off(
-                state,
-                target,
-                Side::On,
-                PerfectDodge {
-                    attacker,
-                    defender: target,
-                },
-            );
         }
         Outcome::Deflected(by) => {
             let item = Subject::of(&state.world, by);
@@ -784,16 +731,6 @@ pub(crate) fn announce(
                     striker.possessive()
                 )),
                 why,
-            );
-            let _ = set_off(
-                state,
-                target,
-                Side::On,
-                Deflected {
-                    attacker,
-                    defender: target,
-                    by,
-                },
             );
         }
     }
@@ -810,12 +747,12 @@ pub(crate) fn fire_strike(
     shooter: Entity,
     (launcher, spec): (Entity, Launcher),
     arrow: Entity,
-) -> Option<(Strike, u32)> {
+) -> Option<(Dice, u32)> {
     let projectile = *world.get::<&Projectile>(arrow).ok()?;
     let bonus = world
         .get::<&Stats>(shooter)
         .map_or(0, |stats| stats.modifier(spec.stat));
-    let strike = Strike {
+    let strike = Dice {
         min: projectile.min,
         max: projectile.max,
         bonus,
@@ -844,12 +781,12 @@ pub(crate) fn throw_strike(
     skills: &SkillBook,
     thrower: Entity,
     missile: Entity,
-) -> Option<Strike> {
+) -> Option<Dice> {
     let throwable = *world.get::<&Throwable>(missile).ok()?;
     let bonus = world
         .get::<&Stats>(thrower)
         .map_or(0, |stats| stats.modifier(throwable.stat));
-    let strike = Strike {
+    let strike = Dice {
         min: throwable.min,
         max: throwable.max,
         bonus,
@@ -874,9 +811,9 @@ fn skilled(
     world: &World,
     skills: &SkillBook,
     attacker: Entity,
-    mut strike: Strike,
+    mut strike: Dice,
     used: &[SkillId],
-) -> Strike {
+) -> Dice {
     strike.level = skill::effective(world, skills, attacker, used);
     strike.accuracy = strike.bonus + i32::try_from(strike.level).unwrap_or(0);
     strike.bonus += skill::damage_bonus(strike.level);
@@ -1461,7 +1398,7 @@ mod odds_tests {
         thing("dummy").health(1000).hostile().at(2, 1).make(state)
     }
 
-    fn odds_of(state: &GameState, attacker: Entity, defender: Entity) -> AttackOdds {
+    fn odds_of(state: &GameState, attacker: Entity, defender: Entity) -> Odds {
         let strike = strike(&state.world, state.blueprints.skills(), attacker).unwrap();
         odds(state, &strike, attacker, defender)
     }
@@ -1475,20 +1412,15 @@ mod odds_tests {
         state.world.insert_one(creature, skills).unwrap();
     }
 
-    fn odds_with(
-        hit_bp: u32,
-        perfect_bp: u32,
-        graze_bp: u32,
-        deflector: Option<Entity>,
-    ) -> AttackOdds {
-        AttackOdds {
-            attacker: Entity::DANGLING,
-            defender: Entity::DANGLING,
+    fn odds_with(hit_bp: u32, perfect_bp: u32, graze_bp: u32, deflector: Option<Entity>) -> Odds {
+        Odds {
             hit_bp,
             perfect_bp,
             graze_bp,
             deflect_bp: CERTAIN,
             deflector,
+            crit_bp: 0,
+            crit_pct: 0,
         }
     }
 
@@ -1633,7 +1565,7 @@ mod odds_tests {
         assert_eq!(sum, i32::try_from(odds.hit_bp).unwrap());
     }
 
-    fn strike_of(state: &GameState, attacker: Entity) -> Strike {
+    fn strike_of(state: &GameState, attacker: Entity) -> Dice {
         strike(&state.world, state.blueprints.skills(), attacker).unwrap()
     }
 
@@ -1697,7 +1629,7 @@ mod odds_tests {
         let before = state.world.get::<&Health>(goblin).unwrap().current;
         let player = state.player;
         let mods = BlowMods::bump(&state.world, player);
-        let outcome = blow(state, player, goblin, &mods).unwrap();
+        let outcome = blow(state, player, goblin, &mods, None).unwrap();
         crate::command::apply_commands(state);
         let after = state.world.get::<&Health>(goblin).unwrap().current;
         (outcome, before - after)
@@ -1779,9 +1711,11 @@ mod odds_tests {
         let player = state.player;
         let mut mods = BlowMods::bump(&state.world, player);
         mods.accuracy = -1_000;
+        // Enough to outlive every blow: a strike at the dead is interrupted.
+        state.world.get::<&mut Health>(goblin).unwrap().current = 10_000;
         for _ in 0..20 {
             crate::testkit::open(&mut state, goblin);
-            let outcome = blow(&mut state, player, goblin, &mods).unwrap();
+            let outcome = blow(&mut state, player, goblin, &mods, None).unwrap();
             crate::command::apply_commands(&mut state);
             assert_eq!(outcome, Outcome::Hit);
             assert!(!crate::effect::is_open(&state.world, goblin, state.now));
@@ -1801,7 +1735,10 @@ mod odds_tests {
         mods.accuracy = -1_000;
         crate::testkit::open(&mut state, player);
         let before = state.world.get::<&Health>(player).unwrap().current;
-        assert_eq!(blow(&mut state, goblin, player, &mods), Some(Outcome::Hit));
+        assert_eq!(
+            blow(&mut state, goblin, player, &mods, None),
+            Some(Outcome::Hit)
+        );
         crate::command::apply_commands(&mut state);
         assert!(state.world.get::<&Health>(player).unwrap().current < before);
         assert!(!crate::effect::is_open(&state.world, player, state.now));

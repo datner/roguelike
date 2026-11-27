@@ -54,7 +54,7 @@ impl On {
 /// resolver code (ADR 0037). What an action *is* is its means, which is data.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) enum Reach {
-    #[expect(dead_code, reason = "the melee strike's, from slice 5")]
+    /// A creature beside the actor: a melee strike.
     Contact,
     #[expect(dead_code, reason = "shots and throws, from slice 7")]
     Flight,
@@ -252,10 +252,6 @@ impl Turn {
     }
 
     /// How `id` ended and what it reported, if it has ended and is a `V`.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "Land reads its strike's, slice 7")
-    )]
     pub(crate) fn exit<V: Verb>(&self, id: ActionId) -> Option<Exit<V::Result>> {
         let entry = self.entry(id)?;
         if entry.action.verb != VerbId(V::NAME) {
@@ -369,10 +365,6 @@ pub(crate) trait Verb: Copy + Debug + 'static {
 pub(crate) struct Attempt<V: Verb> {
     #[expect(dead_code, reason = "a part reads its own action from slice 5 on")]
     pub action: ActionId,
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "a part reads the verb from slice 5 on")
-    )]
     pub verb: V,
     pub ask: V::Ask,
     /// Set by `refuse`. The bracket names who from the trace: a handler
@@ -501,10 +493,6 @@ pub(crate) fn attempt<V: Verb>(state: &GameState, action: &Action, verb: V) -> A
 
 /// What `verb`'s Do would get if its actor took it now: its Attempt and
 /// nothing more, so a preview and the action agree.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "aim and the odds preview from slice 5")
-)]
 pub(crate) fn preview<V: Verb>(state: &GameState, verb: V) -> Asked<V::Ask> {
     let action = Action {
         id: state.turn.next_id(),
