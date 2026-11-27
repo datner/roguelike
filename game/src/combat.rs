@@ -646,6 +646,8 @@ pub(crate) fn odds_explained(
     let mut ctx = Ctx {
         world,
         map: &state.map,
+        blueprints: &state.blueprints,
+        now: state.now,
         rng: &mut rng,
         out: &mut scratch,
     };
@@ -926,6 +928,8 @@ pub(crate) fn preview_damage(state: &GameState, attacker: Entity, target: Entity
     let mut ctx = Ctx {
         world: &state.world,
         map: &state.map,
+        blueprints: &state.blueprints,
+        now: state.now,
         rng: &mut rng,
         out: &mut scratch,
     };

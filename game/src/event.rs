@@ -13,9 +13,11 @@ use std::ops::ControlFlow;
 use hecs::{Component, Entity, World};
 use rand_pcg::Pcg64;
 
+use crate::blueprint::Blueprints;
 use crate::command::Command;
 use crate::entity::Attachments;
 use crate::map::Map;
+use crate::time::Tick;
 
 /// What a handler can see and do. The fields are disjoint borrows so a
 /// handler can read the world while drawing from the RNG and emitting commands.
@@ -26,6 +28,10 @@ pub(crate) struct Ctx<'a> {
         reason = "no handler reads the map yet; part of the handler context"
     )]
     pub map: &'a Map,
+    /// Content, so a handler can name a skill or part without the state.
+    pub blueprints: &'a Blueprints,
+    /// The time the event fires at, so events carry no `now` of their own.
+    pub now: Tick,
     pub rng: &'a mut Pcg64,
     pub out: &'a mut Vec<Command>,
 }
@@ -236,6 +242,8 @@ mod tests {
         let mut ctx = Ctx {
             world,
             map: &map,
+            blueprints: &Blueprints::default(),
+            now: Tick::default(),
             rng: &mut rng,
             out: &mut out,
         };

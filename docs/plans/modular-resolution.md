@@ -3,7 +3,7 @@ permalink: roguelike/plans/modular-resolution
 title: modular-resolution
 type: note
 status: open
-open_slices: 12
+open_slices: 11
 ---
 
 # Plan: modular resolution — every action bracketed by Attempt, Do, Done
@@ -177,7 +177,7 @@ damage and armor that absorbs a blow still stops its poison (ADR 0037).
 
 ## Slices
 
-### 1. A wider `Ctx` — open (development)
+### 1. A wider `Ctx` — done (development)
 
 - Add `blueprints: &Blueprints` and `now: Tick` to `event::Ctx`. Fill them at every place a `Ctx`
   is built (`command::dispatch`, `command::set_off`, the question helpers, `fire_traced`).

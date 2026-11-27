@@ -508,6 +508,8 @@ pub(crate) fn dispatch<E: 'static>(
     let mut ctx = Ctx {
         world: &state.world,
         map: &state.map,
+        blueprints: &state.blueprints,
+        now: state.now,
         // Every handler today is combat; give events their own stream (and a
         // new `rng::stream` id) when another subsystem starts firing them.
         rng: &mut state.rngs.combat,
@@ -530,6 +532,8 @@ pub(crate) fn set_off<E: 'static>(
     let mut ctx = Ctx {
         world: &state.world,
         map: &state.map,
+        blueprints: &state.blueprints,
+        now: state.now,
         rng: &mut state.rngs.combat,
         out: &mut out,
     };

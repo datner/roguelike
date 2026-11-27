@@ -10,6 +10,7 @@ use rand::RngExt;
 use rand_pcg::Pcg64;
 
 use crate::area;
+use crate::blueprint::Blueprints;
 use crate::cell::Rgb;
 use crate::combat::{Strike, roll_strike};
 use crate::command::{Command, DamageCause, dispatch};
@@ -33,7 +34,6 @@ use crate::skill::{self, SkillId};
 use crate::spawn::Spawn;
 use crate::state::GameState;
 use crate::technique::RiderDef;
-use crate::time::Tick;
 use crate::view::{CostLine, total_armor};
 
 /// Fired at the caster first, so worn foci and perks can change a cast
@@ -59,7 +59,6 @@ pub(crate) struct CheckCast {
     pub spell: Entity,
     pub school: School,
     pub power: i32,
-    pub now: Tick,
     pub claimed: bool,
     /// Claimed by the spell's own parts: `PayCost` goes to the spell.
     pub self_paid: bool,
@@ -68,7 +67,6 @@ pub(crate) struct CheckCast {
     pub costs: Vec<CostLine>,
     /// How the claiming discipline takes its price.
     pub way: Option<Way>,
-    pub mastery: Mastery,
 }
 
 /// How a cast is paid for, set by the discipline that claims it. Decides
@@ -81,8 +79,8 @@ pub(crate) enum Way {
     Scroll,
 }
 
-/// The caster's levels at paying, carried by the events because a
-/// discipline's handlers can't see the skill book: every 4 levels take a
+/// The caster's levels at paying, read from `ctx` by the handlers that need
+/// them (events carry none): every 4 levels take a
 /// point off that discipline's price (never below 1).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct Mastery {
@@ -107,8 +105,6 @@ pub(crate) struct PayCost {
     pub spell: Entity,
     pub school: School,
     pub power: i32,
-    pub now: Tick,
-    pub mastery: Mastery,
 }
 
 pub(crate) fn register(registry: &mut EventRegistry) {
@@ -126,7 +122,7 @@ pub(crate) fn register(registry: &mut EventRegistry) {
         let recharging = ctx
             .world
             .get::<&Recharging>(ev.spell)
-            .is_ok_and(|recharging| recharging.0.is_active(ev.now));
+            .is_ok_and(|recharging| recharging.0.is_active(ctx.now));
         if recharging {
             let name = ctx
                 .world
@@ -154,9 +150,13 @@ pub(crate) fn register(registry: &mut EventRegistry) {
         ev.way = Some(Way::Mana);
         ev.claimed = true;
         ev.stat = Some(rule.stat);
-        let price = mana_price(rule, ev.power, ev.mastery);
+        let price = mana_price(
+            rule,
+            ev.power,
+            mastery(ctx.world, ctx.blueprints, ev.caster),
+        );
         let pool =
-            pool(ctx.world, ev.caster).map_or(0, |(mana, rates)| mana.current(rates, ev.now));
+            pool(ctx.world, ev.caster).map_or(0, |(mana, rates)| mana.current(rates, ctx.now));
         ev.costs.push(CostLine {
             resource: "mana".to_string(),
             amount: u64::from(price),
@@ -171,7 +171,11 @@ pub(crate) fn register(registry: &mut EventRegistry) {
         if rule.school == ev.school {
             ctx.out.push(Command::SpendMana {
                 caster: ev.caster,
-                amount: mana_price(rule, ev.power, ev.mastery),
+                amount: mana_price(
+                    rule,
+                    ev.power,
+                    mastery(ctx.world, ctx.blueprints, ev.caster),
+                ),
             });
         }
         ControlFlow::Continue(ev)
@@ -201,7 +205,11 @@ pub(crate) fn register(registry: &mut EventRegistry) {
         ev.way = Some(Way::Blood);
         ev.claimed = true;
         ev.stat = Some(rule.stat);
-        let price = blood_price(rule, ev.power, ev.mastery);
+        let price = blood_price(
+            rule,
+            ev.power,
+            mastery(ctx.world, ctx.blueprints, ev.caster),
+        );
         ev.costs.push(CostLine {
             resource: "HP".to_string(),
             amount: u64::try_from(price).unwrap_or(0),
@@ -220,7 +228,11 @@ pub(crate) fn register(registry: &mut EventRegistry) {
         if rule.school == ev.school {
             ctx.out.push(Command::DealDamage {
                 target: ev.caster,
-                amount: blood_price(rule, ev.power, ev.mastery),
+                amount: blood_price(
+                    rule,
+                    ev.power,
+                    mastery(ctx.world, ctx.blueprints, ev.caster),
+                ),
                 cause: DamageCause::Spell {
                     caster: ev.caster,
                     types: DamageTypes::default(),
@@ -281,8 +293,8 @@ pub(crate) fn register(registry: &mut EventRegistry) {
 const FIZZLE_CERTAIN: u32 = 10_000;
 
 /// The skill paying `way` trains: none for a cooldown.
-fn discipline_skill(state: &GameState, way: Way) -> Option<SkillId> {
-    let core = state.blueprints.skills().core()?;
+fn discipline_skill(blueprints: &Blueprints, way: Way) -> Option<SkillId> {
+    let core = blueprints.skills().core()?;
     match way {
         Way::Cooldown => None,
         Way::Mana => Some(core.channeling),
@@ -291,14 +303,14 @@ fn discipline_skill(state: &GameState, way: Way) -> Option<SkillId> {
     }
 }
 
-fn discipline_level(state: &GameState, caster: Entity, way: Way) -> u32 {
-    discipline_skill(state, way).map_or(0, |id| skill::level(skill::xp(&state.world, caster, id)))
+fn discipline_level(world: &World, blueprints: &Blueprints, caster: Entity, way: Way) -> u32 {
+    discipline_skill(blueprints, way).map_or(0, |id| skill::level(skill::xp(world, caster, id)))
 }
 
-fn mastery(state: &GameState, caster: Entity) -> Mastery {
+fn mastery(world: &World, blueprints: &Blueprints, caster: Entity) -> Mastery {
     Mastery {
-        channeling: discipline_level(state, caster, Way::Mana),
-        bloodletting: discipline_level(state, caster, Way::Blood),
+        channeling: discipline_level(world, blueprints, caster, Way::Mana),
+        bloodletting: discipline_level(world, blueprints, caster, Way::Blood),
     }
 }
 
@@ -350,9 +362,8 @@ pub(crate) struct Ready {
     payer: Entity,
     /// The skills it uses (ADR 0017), trained when it catches an enemy.
     skills: Vec<SkillId>,
-    /// How it is paid for, and the caster's skill at paying.
+    /// How it is paid for.
     way: Option<Way>,
-    mastery: Mastery,
 }
 
 /// What `spell` hits for when `caster` casts it: its dice plus the caster's
@@ -438,6 +449,8 @@ pub(crate) fn inspect_cast(
     let mut ctx = Ctx {
         world,
         map: &state.map,
+        blueprints: &state.blueprints,
+        now: state.now,
         rng: &mut rng,
         out: &mut out,
     };
@@ -456,14 +469,12 @@ pub(crate) fn inspect_cast(
         spell,
         school: data.school,
         power: modified.power,
-        now: state.now,
         claimed: false,
         self_paid: false,
         stat: None,
         blocked: None,
         costs: Vec::new(),
         way: None,
-        mastery: mastery(state, actor),
     };
     // The spell's own parts first; the caster's disciplines skip a claimed
     // cast, but a caster's veto (a summon limit) still applies.
@@ -507,7 +518,9 @@ pub(crate) fn inspect_cast(
             risk.fizzle_bp,
             level
                 + match check.way {
-                    Some(Way::Scroll) => discipline_level(state, actor, Way::Scroll),
+                    Some(Way::Scroll) => {
+                        discipline_level(world, &state.blueprints, actor, Way::Scroll)
+                    }
                     _ => 0,
                 },
         ),
@@ -516,7 +529,6 @@ pub(crate) fn inspect_cast(
         payer: if check.self_paid { spell } else { actor },
         skills,
         way: check.way,
-        mastery: check.mastery,
     };
     Ok((ready, blocked))
 }
@@ -821,8 +833,6 @@ pub(crate) fn cast(state: &mut GameState, actor: Entity, spell: Entity, at: (i32
             spell,
             school: ready.school,
             power: ready.power,
-            now: state.now,
-            mastery: ready.mastery,
         },
     );
 
@@ -927,7 +937,11 @@ pub(crate) fn cast(state: &mut GameState, actor: Entity, spell: Entity, at: (i32
     if let Some(enemy) = enemy {
         // Paying for a cast that counted trains the discipline too.
         let mut trained = ready.skills.clone();
-        trained.extend(ready.way.and_then(|way| discipline_skill(state, way)));
+        trained.extend(
+            ready
+                .way
+                .and_then(|way| discipline_skill(&state.blueprints, way)),
+        );
         trained.sort();
         skill::train(state, actor, &trained, enemy, skill::BASE_XP);
     }
@@ -1102,6 +1116,7 @@ mod tests {
     use crate::input::PlayerAction;
     use crate::state::tests::bare_state;
     use crate::testkit::{last_log, see_everything, thing};
+    use crate::time::Tick;
     use crate::view::ItemRef;
 
     const TICKS_PER_POWER: u64 = 300;

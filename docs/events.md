@@ -47,8 +47,10 @@ options for fixing it, is in [[modularity]]. **Being replaced:** every action be
 - Registration happens once, in `state.rs` (`combat`, `spell`, `style`, `sleep`, `ai`, and
   `testkit` in tests).
 - `Ctx` is all a handler gets: `world: &World`, `map: &Map`, `rng: &mut Pcg64` (always the
-  combat stream, or a clone of it) and `out: &mut Vec<Command>`. No skill book, blueprints or
-  clock, so an event must carry anything else a handler needs (`Mastery`, `now`).
+  combat stream, or a clone of it), `out: &mut Vec<Command>`, `blueprints: &Blueprints` and
+  `now: Tick`. A handler works out what it needs from these (a caster's mastery from the skill
+  book and the core skills; timed state against `ctx.now`), so an event carries neither
+  `Mastery` nor a `now`.
 
 ### ControlFlow
 
