@@ -25,7 +25,7 @@ use crate::grammar::Subject;
 use crate::holding;
 use crate::input::Dir;
 use crate::map::Tile;
-use crate::ranged;
+use crate::ranged::{self, Fire, Throw};
 use crate::spell;
 use crate::state::GameState;
 use crate::strike::Strike;
@@ -89,7 +89,7 @@ impl DamageCause {
 
 /// A verb's variant holds the verb (`verbs.rs`, `Move` and `Wait` here) and the
 /// action that caused it (`None` for a root), and runs through `bracket`
-/// (ADR 0037). The rest run as before until their verb moves: `Throw`, `Fire`,
+/// (ADR 0037). The rest run as before until their verb moves:
 /// `Cast` and `Perform` cost their actor energy (see `cost::of`) and the other
 /// consequences of those, and bookkeeping, have no verb.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -104,17 +104,13 @@ pub(crate) enum Command {
     Unequip(verbs::Unequip, Option<Cause>),
     /// Hurl `item`, carried or equipped, at the tile `at`. It flies to the
     /// first creature or wall on the line (ADR 0013) and comes to rest there.
-    Throw {
-        actor: Entity,
-        item: Entity,
-        at: (i32, i32),
-    },
+    Throw(ranged::Throw, Option<Cause>),
     /// Shoot the launcher `actor` wields at the tile `at`, with the nocked
     /// arrow or else the next one in an equipped quiver.
-    Fire {
-        actor: Entity,
-        at: (i32, i32),
-    },
+    Fire(ranged::Fire, Option<Cause>),
+    /// A missile comes to rest, or breaks, after its flight (`Fire`'s or
+    /// `Throw`'s consequence, with its `Strike`).
+    Land(ranged::Land, Option<Cause>),
     Draw(verbs::Draw, Option<Cause>),
     Nock(verbs::Nock, Option<Cause>),
     Quiver(verbs::Quiver, Option<Cause>),
@@ -239,6 +235,9 @@ impl Command {
             Command::Ride(verb, None) => Command::Ride(verb, cause),
             Command::SpendMana(verb, None) => Command::SpendMana(verb, cause),
             Command::Strike(verb, None) => Command::Strike(verb, cause),
+            Command::Throw(verb, None) => Command::Throw(verb, cause),
+            Command::Fire(verb, None) => Command::Fire(verb, cause),
+            Command::Land(verb, None) => Command::Land(verb, cause),
             Command::Damage(verb, None) => Command::Damage(verb, cause),
             Command::Die(verb, None) => Command::Die(verb, cause),
             Command::ApplyEffect(verb, None) => Command::ApplyEffect(verb, cause),
@@ -286,8 +285,10 @@ impl Command {
             Command::ApplyEffect(verb, _) => verb.participants(),
             Command::BleedTick(verb, _) => verb.participants(),
             Command::Regenerate(verb, _) => verb.participants(),
-            Command::Fire { actor, .. } | Command::FindItems(actor) => [Some(actor), None],
-            Command::Throw { actor, item, .. } => [Some(actor), Some(item)],
+            Command::Throw(verb, _) => verb.participants(),
+            Command::Fire(verb, _) => verb.participants(),
+            Command::Land(verb, _) => verb.participants(),
+            Command::FindItems(actor) => [Some(actor), None],
             Command::Cast { actor, spell, .. } => [Some(actor), Some(spell)],
             Command::Perform {
                 actor, technique, ..
@@ -366,6 +367,9 @@ pub(crate) fn apply_commands(state: &mut GameState) {
             Command::Ride(verb, cause) => bracket(state, verb, cause),
             Command::SpendMana(verb, cause) => bracket(state, verb, cause),
             Command::Strike(verb, cause) => bracket(state, verb, cause),
+            Command::Throw(verb, cause) => bracket(state, verb, cause),
+            Command::Fire(verb, cause) => bracket(state, verb, cause),
+            Command::Land(verb, cause) => bracket(state, verb, cause),
             Command::Damage(verb, cause) => bracket(state, verb, cause),
             Command::Die(verb, cause) => bracket(state, verb, cause),
             Command::ApplyEffect(verb, cause) => bracket(state, verb, cause),
@@ -534,19 +538,20 @@ fn apply_unbracketed(state: &mut GameState, command: Command) {
         | Command::Ride(..)
         | Command::SpendMana(..)
         | Command::Strike(..)
+        | Command::Throw(..)
+        | Command::Fire(..)
+        | Command::Land(..)
         | Command::Damage(..)
         | Command::Die(..)
         | Command::ApplyEffect(..)
         | Command::BleedTick(..)
         | Command::Regenerate(..) => {}
-        Command::Throw { actor, item, at } => ranged::throw(state, actor, item, at),
         Command::Cast { actor, spell, at } => spell::cast(state, actor, spell, at),
         Command::Perform {
             actor,
             technique,
             at,
         } => crate::technique::perform(state, actor, technique, at),
-        Command::Fire { actor, at } => ranged::fire(state, actor, at),
         Command::Attack { attacker, target } => attack(state, attacker, target),
         Command::Notice { actor, at } => crate::ai::remember(state, actor, at),
         Command::Break(actor) => crate::ai::break_off(state, actor),
@@ -701,7 +706,7 @@ pub(crate) fn reject_input(state: &mut GameState, command: &Command) -> bool {
             };
             state.log.push(message);
         }
-        Command::Throw { actor, item, at } => {
+        Command::Throw(Throw { actor, item, at }, _) => {
             let Err(message) = ranged::check_throw(state, actor, item, at) else {
                 return false;
             };
@@ -723,7 +728,7 @@ pub(crate) fn reject_input(state: &mut GameState, command: &Command) -> bool {
             };
             state.log.push(message);
         }
-        Command::Fire { actor, at } => {
+        Command::Fire(Fire { actor, at }, _) => {
             let Err(message) = ranged::check_fire(state, actor, at) else {
                 return false;
             };

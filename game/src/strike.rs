@@ -17,7 +17,7 @@ use crate::entity::{Position, Strikes};
 use crate::fx;
 use crate::reason::ReasonId;
 use crate::side;
-use crate::skill;
+use crate::skill::{self, Launch};
 use crate::state::GameState;
 
 /// `attacker` strikes `target` with `dice`. Its own module, as `Damage` is:
@@ -34,9 +34,12 @@ pub(crate) struct Strike {
     pub damage_pct: i32,
     /// Percent more the attacker learns from it.
     pub xp_pct: u32,
-    /// How it finds its target: `Contact` for every blow, `Flight` for the
-    /// preview of a shot's odds (slice 7 moves shots onto the bracket).
+    /// How it finds its target: `Contact` for a blow, `Flight` for a shot or
+    /// throw (and the preview of its odds).
     pub reach: Reach,
+    /// How a missile left its shooter, for a shot or throw's strike: its
+    /// skills are the missile's, not the weapon's.
+    pub launch: Option<Launch>,
 }
 
 impl Strike {
@@ -50,6 +53,17 @@ impl Strike {
             damage_pct: 0,
             xp_pct: 0,
             reach: Reach::Contact,
+            launch: None,
+        }
+    }
+
+    /// A shot's or throw's strike: it finds its target by flight, and trains
+    /// what the missile trains.
+    pub(crate) fn flown(attacker: Entity, target: Entity, dice: Dice, launch: Launch) -> Self {
+        Self {
+            reach: Reach::Flight,
+            launch: Some(launch),
+            ..Self::of(attacker, target, dice)
         }
     }
 
@@ -62,12 +76,18 @@ impl Strike {
                 .ok()
                 .and_then(|technique| technique.uses.clone())
         });
-        let skills = uses
-            .unwrap_or_else(|| skill::melee(world, blueprints.skills(), self.attacker, &self.dice));
+        let skills = uses.unwrap_or_else(|| match self.launch {
+            Some(launch) => skill::missile(world, blueprints.skills(), launch, &self.dice),
+            None => skill::melee(world, blueprints.skills(), self.attacker, &self.dice),
+        });
+        let with = match self.launch {
+            Some(Launch::Fired(launcher)) => Some(launcher),
+            _ => self.via.or(self.dice.weapon),
+        };
         How {
             reach: self.reach,
             skills,
-            with: self.via.or(self.dice.weapon),
+            with,
             ..How::default()
         }
     }
@@ -161,14 +181,17 @@ impl Verb for Strike {
         crate::telling::ledger::blow(state, attacker, target, odds.hit_bp, outcome);
         // A blow turned aside leaves its striker open. Here, not in `announce`:
         // a shot turned aside costs the archer no footing.
-        if let Outcome::Deflected(_) = outcome {
+        let blow = self.reach == Reach::Contact;
+        if let Outcome::Deflected(_) = outcome
+            && blow
+        {
             crate::effect::unbalance(state, attacker);
         }
         // A miss wakes a sleeper too; a hit's damage would anyway.
         crate::sleep::harmed(state, target);
         // A blow that lands is weighed with its damage (`Damage`'s Do); one that
-        // does not is light.
-        if !matches!(outcome, Outcome::Hit | Outcome::Graze) {
+        // does not is light. A missile has no blow to show.
+        if blow && !matches!(outcome, Outcome::Hit | Outcome::Graze) {
             fx::strike(state, attacker, target, fx::Weight::Light);
         }
         let mut crit = false;
@@ -194,19 +217,33 @@ impl Verb for Strike {
             }
             .scale(hit.amount);
             let graze = outcome == Outcome::Graze;
+            // Missile damage stays untyped for `OnHit`: only a melee cause fires it.
+            let cause = if blow {
+                DamageCause::Melee {
+                    attacker,
+                    types: hit.types,
+                    graze,
+                    opened,
+                }
+            } else {
+                DamageCause::Ranged {
+                    attacker,
+                    types: hit.types,
+                }
+            };
             state.commands.push_back(
                 Damage {
                     target,
                     amount: if graze { amount / 2 } else { amount },
-                    cause: DamageCause::Melee {
-                        attacker,
-                        types: hit.types,
-                        graze,
-                        opened,
-                    },
+                    cause,
                 }
                 .into(),
             );
+        }
+        // An aimed full hit makes an opening (a drawn launcher's); a dead
+        // target is skipped by the queue.
+        if dice.aimed && outcome == Outcome::Hit {
+            crate::effect::unbalance(state, target);
         }
         // Only a fight teaches: hitting a friend or a summon of your own does not.
         if side::enemies(&state.world, attacker, target) {

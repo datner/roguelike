@@ -167,7 +167,7 @@ pub fn take_turn(state: &mut GameState, action: PlayerAction) {
                 item,
             })
         }
-        PlayerAction::Fire { at } => Command::Fire { actor: player, at },
+        PlayerAction::Fire { at } => crate::ranged::Fire { actor: player, at }.into(),
         PlayerAction::Nock(arrow) | PlayerAction::Quiver(arrow) => {
             let Some(found) = arrow.find(&state.world, &carried(state)) else {
                 state.log.push("You do not carry that.");
@@ -270,11 +270,12 @@ pub fn take_turn(state: &mut GameState, action: PlayerAction) {
                 state.log.push("You do not have that.");
                 return;
             };
-            Command::Throw {
+            crate::ranged::Throw {
                 actor: player,
                 item,
                 at,
             }
+            .into()
         }
     };
     submit(state, command);

@@ -60,11 +60,9 @@ pub const QUIVER: i64 = STANDARD;
 /// rather than actions themselves, so a bump-attack costs one move. Every
 /// variant is named, so a new command fails to compile until it is priced. A
 /// verb that has moved onto `bracket` is priced by its `Verb::cost`; only
-/// `Throw`, `Fire`, `Cast` and `Perform` are priced here until their slices.
+/// `Cast` and `Perform` are priced here until their slices.
 pub(crate) fn of(command: &Command) -> Option<(Entity, i64)> {
     match *command {
-        Command::Throw { actor, .. } => Some((actor, THROW)),
-        Command::Fire { actor, .. } => Some((actor, FIRE)),
         Command::Cast { actor, .. } => Some((actor, CAST)),
         Command::Perform { actor, .. } => Some((actor, PERFORM)),
         // Bracketed: priced by their `Verb::cost`.
@@ -97,6 +95,9 @@ pub(crate) fn of(command: &Command) -> Option<(Entity, i64)> {
         | Command::Ride(..)
         | Command::SpendMana(..)
         | Command::Strike(..)
+        | Command::Throw(..)
+        | Command::Fire(..)
+        | Command::Land(..)
         | Command::Damage(..)
         | Command::Die(..)
         | Command::ApplyEffect(..)

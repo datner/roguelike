@@ -7,14 +7,15 @@ permalink: roguelike/events
 # Events and commands
 
 How behaviour flows through `game`: parts react to events, and only commands change the world.
-A reference for working on resolution code, written from the code as of slice 5 of [[modular-resolution]] (2026-11-27). The why is in [[0002-command-queue]]; what the system does badly, and the
+A reference for working on resolution code, written from the code as of slice 7 of [[modular-resolution]] (2026-11-27). The why is in [[0002-command-queue]]; what the system does badly, and the
 options for fixing it, is in [[modularity]]. **Being replaced:** every action becomes a bracket
 (Attempt, Do, Done), decided in [[0037-every-action-is-bracketed]] and built by
 [[modular-resolution]]; each of its slices brings this page up to date as it lands. So far
 every non-combat verb runs in the bracket (below: `verbs.rs`, and `Move`, `Wait` in `command.rs`),
 and so do damage, effects, death (`damage.rs`) and the melee strike (`Strike`, `strike.rs`; a bump
-and a technique's blow run one each through `combat::blow`); shots, throws, casts and techniques
-themselves run as before.
+and a technique's blow run one each through `combat::blow`), and shots and throws (`Fire`,
+`Throw`, `Land` in `ranged.rs`; their flight pushes a `Strike`); casts and techniques themselves
+run as before.
 
 ## The shape
 
@@ -146,8 +147,8 @@ such as the player's input or an AI's choice). `apply_commands` sends it to `bra
 | `CheckCast` | question at the spell, then the caster | `CooldownCasting`, `ManaCasting`, `BloodCasting`, `SummonLimit`, `Scroll`, all Actor |
 | `CastRisk` | question at the caster | `Fizzle`, Actor |
 | `PayCost` | `dispatch` at whoever claimed the cast | the disciplines and `Scroll`, Actor |
-| `Attempt<Strike>` | the bracket: at the attacker (Actor), then the defender (On); `Ask` is `combat::Odds` (hit, perfect, graze, deflect, crit chance and percent); `settle` makes an opening sure; `odds`/`odds_explained` preview it, for shots too until slice 7 | `Footwork` On, `Dozing` On, `Desperate` Actor, test `SureHits` Both |
-| `Done<Strike>` | the bracket, after the Do pushed `Damage`; `Result` is `Struck { outcome, crit }` | `Style`: `RIPOSTE`, On: a perfect dodge; builds the defender's own `Strike` back (`Action::of`) and reacts with it only if `style::principle` says that strike follows the style; its Attempt refuses it beyond reach, and the reaction chain stops at `MAX_REACTIONS` |
+| `Attempt<Strike>` | the bracket: at the attacker (Actor), then the defender (On); `Ask` is `combat::Odds` (hit, perfect, graze, deflect, crit chance and percent); `settle` makes an opening sure; `odds`/`odds_explained` preview it, for shots too (`Reach::Flight`) | `Footwork` On, `Dozing` On, `Desperate` Actor, test `SureHits` Both |
+| `Done<Strike>` | the bracket, after the Do pushed `Damage`; `Result` is `Struck { outcome, crit }` | `Style`: `RIPOSTE`, On: a perfect dodge of a `Contact` strike (a stand-in for "a melee means", slice 9: a shot's or throw's `Flight` strike gets none); builds the defender's own `Strike` back (`Action::of`) and reacts with it only if `style::principle` says that strike follows the style; its Attempt refuses it beyond reach, and the reaction chain stops at `MAX_REACTIONS` |
 | `Attempt<Move>` | the bracket, at the actor | `Stumbles` (Actor): gives a fleer's step its chance to stumble; the Do rolls it |
 | `Done<V>` for every bracketed verb, `Done<Any>` | the bracket | none in play (tests) |
 
@@ -156,8 +157,8 @@ such as the player's input or an AI's choice). `apply_commands` sends it to `bra
 - `Command` is a `Copy` enum. A verb's variant (`Move`, `Wait`, `PickUp`, `Drop`, `Equip`, `Unequip`, `Draw`,
   `Nock`, `Quiver`, `Study`, `Practice`, `Craft`, `Salvage`, `Close`, `Fall`, `Sink`, `Sprint`,
   `Descend`, `Ascend`, `WaitForPhase`, `FollowStyle`, `Recharge`, `UseUp`, `Dismiss`,
-  `ExpireEffect`, `ModifyDuration`, `Strike` (`strike.rs`), `Damage` (`damage.rs`), `Die`, `ApplyEffect`, `SpendMana`, `Ride`,
-  `BleedTick`, `Regenerate`) holds the verb and its cause; the rest (`Attack`, `Throw`, `Fire`, `Cast`,
+  `ExpireEffect`, `ModifyDuration`, `Strike` (`strike.rs`), `Throw`, `Fire`, `Land` (`ranged.rs`), `Damage` (`damage.rs`), `Die`, `ApplyEffect`, `SpendMana`, `Ride`,
+  `BleedTick`, `Regenerate`) holds the verb and its cause; the rest (`Attack`, `Cast`,
   `Perform`) have a small applier `fn(&mut GameState, …)` until their verb moves. A timer's tick is
   a verb too: `BleedTick` acts as the effect (reach `Own`), `Regenerate` as its holder.
   **Bookkeeping** (`UpdateFov`, `KeepLedger`, `AdvanceClock`) has no actor and is never
@@ -166,7 +167,7 @@ such as the player's input or an AI's choice). `apply_commands` sends it to `bra
   1. takes from `commands`, else from `set_off`;
   2. at `MAX_COMMANDS_PER_STEP` (1000) logs an error, clears both queues and the turn, and stops;
   3. a verb: runs it through `bracket`;
-  4. otherwise skips it if any of `participants()` is `Dead`, charges energy from `cost::of` (only `Throw`, `Fire`, `Cast`, `Perform` are priced there), and runs the applier, which may push commands and
+  4. otherwise skips it if any of `participants()` is `Dead`, charges energy from `cost::of` (only `Cast`, `Perform` are priced there), and runs the applier, which may push commands and
      fire events.
 
   Once both queues are empty it clears `state.turn`.
@@ -197,15 +198,23 @@ take_turn → submit(player command)
 
 The same stages are written three times; most cross-cutting rules touch each.
 
-| Stage | Melee `combat::blow` | Shot `ranged::launch` | Spell `spell::cast` |
+A shot or throw is two verbs and a `Strike`: `Fire`/`Throw`'s Do flies (`ranged::flight`, no
+draw), logs, takes the missile from its holder and pushes `Strike` (reach `Flight`, `launch` says
+how it left, so its skills are the missile's) at the creature hit, then `Land`. `Land`'s Do reads
+the strike's exit from the turn (the latest `Strike` with its own cause from its shooter at its
+target; no id is known when both are pushed) and lands the missile found, or, if the strike
+landed (`Hit`, `Graze`, `Deflected`) and the chance comes up, breaks it. Queue order `Strike`,
+`Land`, `Damage` gives the draws outcome, damage roll, break roll.
+
+| Stage | Melee `combat::blow` | Shot `Fire`/`Throw` → `Strike` | Spell `spell::cast` |
 |---|---|---|---|
-| Ask | `Attempt<Strike>` (the bracket) | `Attempt<Strike>` previewed via `odds_explained` | `ModifyCast`, `CheckCast`, `CastRisk` via `inspect_cast` |
-| Roll | `Strike`'s Do: `resolve`, then a crit only at a chance above 0 (combat stream) | `resolve` (combat stream) | fizzle, cover (spell stream); spells always strike what they catch |
-| Tell | `announce`; `Done<Strike>` with the outcome (riposte) | `announce` (no Done yet) | log line |
-| Opening | `effect::pay` on a hit | `effect::pay`; an aimed hit `unbalance`s | `effect::pay` per target |
-| Damage | push `Damage{Melee}` | push `Damage{Ranged}` | push `Damage{Spell}`, then `Ride` per `SpellRiders` |
+| Ask | `Attempt<Strike>` (the bracket) | `Attempt<Strike>`, reach `Flight` (never refused for reach) | `ModifyCast`, `CheckCast`, `CastRisk` via `inspect_cast` |
+| Roll | `Strike`'s Do: `resolve`, then a crit only at a chance above 0 (combat stream) | the same Do; then `Land`'s break roll | fizzle, cover (spell stream); spells always strike what they catch |
+| Tell | `announce`; `Done<Strike>` with the outcome (riposte) | `announce`; `Done<Strike>` (no riposte: not `Contact`) | log line |
+| Opening | `effect::pay` on a hit | the same; an aimed hit (`Dice.aimed`) `unbalance`s the target in `Strike`'s Do | `effect::pay` per target |
+| Damage | push `Damage{Melee}` | push `Damage{Ranged}` (untyped for `OnHit`) | push `Damage{Spell}`, then `Ride` per `SpellRiders` |
 | After | `Done<Damage>` (`OnHit`) | none | none |
-| Train | `skill::after_blow` | `skill::after_blow` | `skill::train` |
+| Train | `skill::after_blow` | `skill::after_blow` (the missile's skills) | `skill::train` |
 
 ## Worked example: a parried goblin and a riposte
 

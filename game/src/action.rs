@@ -265,6 +265,22 @@ impl Turn {
         }
     }
 
+    /// How the latest `V` caused by `cause` that `matching` accepts ended. A
+    /// follow-up (a missile's `Land`) finds its sibling this way: an action
+    /// pushed alongside it has no id yet when it is pushed.
+    pub(crate) fn latest_exit<V: Verb>(
+        &self,
+        cause: Option<ActionId>,
+        matching: impl Fn(&Action) -> bool,
+    ) -> Option<Exit<V::Result>> {
+        let entry = self.entries.iter().rev().find(|entry| {
+            entry.action.verb == VerbId(V::NAME)
+                && entry.action.cause == cause
+                && matching(&entry.action)
+        })?;
+        self.exit::<V>(entry.action.id)
+    }
+
     /// How `id` ended, whatever its verb, if it has.
     #[cfg_attr(
         not(test),

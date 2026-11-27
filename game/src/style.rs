@@ -8,7 +8,7 @@ use std::ops::ControlFlow;
 use hecs::{Entity, World};
 use serde::{Deserialize, Serialize};
 
-use crate::action::{Action, Done, Exit, On, Verb, VerbId};
+use crate::action::{Action, Done, Exit, On, Reach, Verb, VerbId};
 use crate::blueprint::BlueprintId;
 use crate::combat::{self, Outcome};
 use crate::command::Command;
@@ -163,7 +163,9 @@ fn riposte(
             ..
         })
     );
-    if !dodged {
+    // A stand-in for "a melee means" (slice 9): a shot or throw, even at point
+    // blank, is turned aside without a riposte.
+    if !dodged || ev.verb.reach != Reach::Contact {
         return ControlFlow::Continue(ev);
     }
     let Strike {
@@ -716,7 +718,7 @@ mod tests {
         let archer = thing("archer")
             .health(1000)
             .hostile()
-            .at(3, 1)
+            .at(2, 1)
             .make(&mut state);
         let bow = thing("bow")
             .item()
@@ -734,15 +736,45 @@ mod tests {
             .make(&mut state);
         crate::holding::stow(&mut state.world, bow, arrow);
         let before = state.world.get::<&Health>(archer).unwrap().current;
-        state.run(Command::Fire {
-            actor: archer,
-            at: (1, 1),
-        });
+        // The shot is a real bracketed `Strike`, perfectly dodged: the riposte
+        // hears it and answers none, because it flew.
+        #[derive(Clone, Copy)]
+        struct Watched;
+        state.world.insert_one(player, Watched).unwrap();
+        let heard = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+        let log = std::rc::Rc::clone(&heard);
+        state
+            .events
+            .on::<Done<Strike>, Watched>(prio::TEST_WATCH, Side::Both, move |_, _, ev| {
+                log.borrow_mut().push((ev.verb.reach, ev.exit));
+                ControlFlow::Continue(ev)
+            });
+        state.run(
+            crate::ranged::Fire {
+                actor: archer,
+                at: (1, 1),
+            }
+            .into(),
+        );
         assert!(state.commands.is_empty() && state.set_off.is_empty());
         assert_eq!(state.world.get::<&Health>(archer).unwrap().current, before);
         assert!(
             state.world.get::<&Health>(player).unwrap().current > 0,
             "the shot was dodged, not landed"
+        );
+        let heard = heard.borrow();
+        assert!(
+            matches!(
+                heard[..],
+                [(
+                    Reach::Flight,
+                    Exit::Did(Struck {
+                        outcome: Outcome::PerfectDodge,
+                        ..
+                    })
+                )]
+            ),
+            "one flown strike, dodged perfectly: {heard:?}"
         );
     }
 

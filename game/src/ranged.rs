@@ -5,11 +5,12 @@
 use hecs::Entity;
 use rand::RngExt;
 
+use crate::action::{Action, Asked, Exit, How, On, Reach, Verb};
 use crate::ammo;
 use crate::cell::Rgb;
-use crate::combat::{self, Dice, Outcome, fire_strike, roll_strike, throw_strike};
-use crate::command::DamageCause;
-use crate::damage::Damage;
+use crate::combat::{Dice, Outcome, fire_strike, throw_strike};
+use crate::command::Command;
+use crate::cost;
 use crate::effect::BASIS_POINTS;
 use crate::entity::{Appearance, Dead, EquippedOn, Found, Health, Position, Throwable};
 use crate::equipment;
@@ -18,8 +19,9 @@ use crate::grammar::{Subject, capitalize};
 use crate::holding;
 use crate::map::Tile;
 use crate::side;
-use crate::skill::{self, Launch};
+use crate::skill::Launch;
 use crate::state::GameState;
+use crate::strike::{Strike, Struck};
 use crate::time::Tick;
 
 /// The tiles from `from` (not included) to `to` (included): Bresenham's
@@ -416,93 +418,214 @@ pub(crate) fn launch(state: &mut GameState, actor: Entity, ready: Ready, at: (i3
         Subject::of(&state.world, actor).sentence(ready.verb, &format!("{}{aimed}", what.noun()));
     state.log.push(message);
 
-    let Some(target) = flight.hit else {
-        land(state, item, flight.landing);
-        return;
-    };
-    // The flight is RNG-free; only how it meets its target is rolled. A miss
-    // or a dodge comes to rest at the target's feet, so the path the aim
-    // preview drew stays true.
-    let (odds, reasons) = combat::odds_explained_by(
-        state,
-        &ready.strike,
-        actor,
-        target,
-        crate::action::Reach::Flight,
-    );
-    let outcome = combat::resolve(&mut state.rngs.combat, &odds);
-    crate::sleep::harmed(state, target);
-    combat::announce(
-        state,
-        actor,
-        target,
-        outcome,
-        &combat::explain(&odds, &reasons),
-    );
-    crate::telling::ledger::blow(state, actor, target, odds.hit_bp, outcome);
-    let struck = !matches!(outcome, Outcome::Miss | Outcome::PerfectDodge);
-    let hit = matches!(outcome, Outcome::Hit | Outcome::Graze)
-        .then(|| roll_strike(&mut state.rngs.combat, ready.strike));
-    let breaks = struck
-        && ready.break_bp.is_some_and(|chance| {
-            state.rngs.combat.random_range(0..BASIS_POINTS) < u64::from(chance)
-        });
-    if breaks {
-        let _ = state.world.despawn(item);
+    // The flight is RNG-free; only how it meets its target is rolled, by the
+    // `Strike` pushed here. A miss or a dodge comes to rest at the target's
+    // feet, so the path the aim preview drew stays true. The queue order, the
+    // strike (outcome, damage roll), then `Land` (break roll), then the
+    // strike's `Damage`, keeps the draws a shot always made.
+    if let Some(target) = flight.hit {
         state
-            .log
-            .push(format!("{} breaks.", capitalize(what.noun())));
-    } else {
-        land(state, item, flight.landing);
+            .commands
+            .push_back(Strike::flown(actor, target, ready.strike, ready.launch).into());
     }
-    if let Some(hit) = hit {
-        // A shot that hits an opening pays into it and spends it (ADR 0036),
-        // before the aimed hit below makes a new one.
-        let bonus = (outcome == Outcome::Hit)
-            .then(|| crate::effect::pay(state, target, ready.strike.spends))
-            .flatten();
-        let amount = crate::effect::paid(hit.amount, bonus);
-        state.commands.push_back(
-            Damage {
-                target,
-                amount: if outcome == Outcome::Graze {
-                    amount / 2
-                } else {
-                    amount
-                },
-                cause: DamageCause::Ranged {
-                    attacker: actor,
-                    types: hit.types,
-                },
-            }
-            .into(),
-        );
+    state.commands.push_back(
+        Land {
+            shooter: actor,
+            missile: item,
+            at: flight.landing,
+            target: flight.hit,
+            break_bp: ready.break_bp,
+        }
+        .into(),
+    );
+}
+
+/// A missile comes to rest after its flight: on the floor where the flight
+/// ended, found, or broken if it struck a creature and its chance came up.
+/// Its own verb, never a hook in `Strike` (ADR 0037, Split, never hook): it
+/// finds the `Strike` its `Fire` or `Throw` pushed beside it (the latest one
+/// with its own cause, from `shooter` at `target`) and reads how it landed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Land {
+    pub shooter: Entity,
+    pub missile: Entity,
+    /// Where the flight ended.
+    pub at: (i32, i32),
+    /// The creature the flight hit, so there is a strike to read.
+    pub target: Option<Entity>,
+    /// Chance, out of 10 000, that it is lost when it struck a creature.
+    pub break_bp: Option<u32>,
+}
+
+impl Verb for Land {
+    const NAME: &'static str = "Land";
+    type Ask = ();
+    type Result = ();
+
+    fn actor(&self) -> Entity {
+        self.shooter
     }
-    // An aimed full hit makes an opening; a dead target is skipped by the queue.
-    if ready.strike.aimed && outcome == Outcome::Hit {
-        crate::effect::unbalance(state, target);
+
+    fn on(&self, _state: &GameState) -> On {
+        On::Tile(self.at.0, self.at.1)
     }
-    if side::enemies(&state.world, actor, target) {
-        let used = skill::missile(
-            &state.world,
-            state.blueprints.skills(),
-            ready.launch,
-            &ready.strike,
-        );
-        skill::after_blow(state, (actor, target), &used, &odds, outcome, 0);
+
+    /// Only the missile: it lands even if the shooter died on the way.
+    fn participants(&self) -> [Option<Entity>; 2] {
+        [Some(self.missile), None]
+    }
+
+    fn how(&self, _state: &GameState) -> How {
+        How {
+            reach: Reach::Flight,
+            with: Some(self.missile),
+            ..How::default()
+        }
+    }
+
+    /// A consequence: the shot or throw that sent it has paid.
+    fn cost(&self, _state: &GameState) -> Option<i64> {
+        None
+    }
+
+    fn ask(&self, _state: &GameState) {}
+
+    fn act(self, state: &mut GameState, action: &Action, _asked: Asked<()>) {
+        let struck = self.target.is_some_and(|target| {
+            matches!(
+                state.turn.latest_exit::<Strike>(action.cause, |strike| {
+                    strike.actor == self.shooter && strike.on == On::Creature(target)
+                }),
+                Some(Exit::Did(Struck {
+                    outcome: Outcome::Hit | Outcome::Graze | Outcome::Deflected(_),
+                    ..
+                }))
+            )
+        });
+        let breaks = struck
+            && self.break_bp.is_some_and(|chance| {
+                state.rngs.combat.random_range(0..BASIS_POINTS) < u64::from(chance)
+            });
+        if breaks {
+            let what = Subject::of(&state.world, self.missile);
+            let _ = state.world.despawn(self.missile);
+            state
+                .log
+                .push(format!("{} breaks.", capitalize(what.noun())));
+        } else {
+            let (x, y) = self.at;
+            let _ = state.world.insert(self.missile, (Position { x, y }, Found));
+        }
     }
 }
 
-/// Comes to rest on the floor, found: whoever threw it knows where it is.
-fn land(state: &mut GameState, item: Entity, (x, y): (i32, i32)) {
-    let _ = state.world.insert(item, (Position { x, y }, Found));
+impl From<Land> for Command {
+    fn from(verb: Land) -> Self {
+        Command::Land(verb, None)
+    }
+}
+
+/// `actor` hurls `item`, carried or equipped, at the tile `at`: it flies to
+/// the first creature or wall on the line (ADR 0013) and comes to rest there.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Throw {
+    pub actor: Entity,
+    pub item: Entity,
+    pub at: (i32, i32),
+}
+
+impl Verb for Throw {
+    const NAME: &'static str = "Throw";
+    type Ask = ();
+    type Result = ();
+
+    fn actor(&self) -> Entity {
+        self.actor
+    }
+
+    fn on(&self, _state: &GameState) -> On {
+        On::Tile(self.at.0, self.at.1)
+    }
+
+    fn participants(&self) -> [Option<Entity>; 2] {
+        [Some(self.actor), Some(self.item)]
+    }
+
+    fn how(&self, _state: &GameState) -> How {
+        How {
+            reach: Reach::Flight,
+            with: Some(self.item),
+            ..How::default()
+        }
+    }
+
+    fn cost(&self, _state: &GameState) -> Option<i64> {
+        Some(cost::THROW)
+    }
+
+    fn ask(&self, _state: &GameState) {}
+
+    fn act(self, state: &mut GameState, _action: &Action, _asked: Asked<()>) {
+        throw(state, self.actor, self.item, self.at);
+    }
+}
+
+impl From<Throw> for Command {
+    fn from(verb: Throw) -> Self {
+        Command::Throw(verb, None)
+    }
+}
+
+/// `actor` shoots the launcher it wields at the tile `at`, with the nocked
+/// arrow or else the next one in an equipped quiver.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Fire {
+    pub actor: Entity,
+    pub at: (i32, i32),
+}
+
+impl Verb for Fire {
+    const NAME: &'static str = "Fire";
+    type Ask = ();
+    type Result = ();
+
+    fn actor(&self) -> Entity {
+        self.actor
+    }
+
+    fn on(&self, _state: &GameState) -> On {
+        On::Tile(self.at.0, self.at.1)
+    }
+
+    fn how(&self, _state: &GameState) -> How {
+        How {
+            reach: Reach::Flight,
+            ..How::default()
+        }
+    }
+
+    fn cost(&self, _state: &GameState) -> Option<i64> {
+        Some(cost::FIRE)
+    }
+
+    fn ask(&self, _state: &GameState) {}
+
+    fn act(self, state: &mut GameState, _action: &Action, _asked: Asked<()>) {
+        fire(state, self.actor, self.at);
+    }
+}
+
+impl From<Fire> for Command {
+    fn from(verb: Fire) -> Self {
+        Command::Fire(verb, None)
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::cell::Rgb;
-    use crate::command::Command;
+    use crate::combat;
     use crate::command::{Move, Wait};
     use crate::entity::{AmmoKind, Armor, DamageType, OnHit, OnHitEntry, Stat};
     use crate::fx::take_fx;
@@ -589,11 +712,14 @@ mod tests {
     }
 
     fn throw_at(state: &mut GameState, item: Entity, at: (i32, i32)) {
-        state.run(Command::Throw {
-            actor: state.player,
-            item,
-            at,
-        });
+        state.run(
+            Throw {
+                actor: state.player,
+                item,
+                at,
+            }
+            .into(),
+        );
     }
 
     fn health(state: &GameState, entity: Entity) -> i32 {
@@ -853,10 +979,13 @@ mod tests {
     }
 
     fn fire_at(state: &mut GameState, at: (i32, i32)) {
-        state.run(Command::Fire {
-            actor: state.player,
-            at,
-        });
+        state.run(
+            Fire {
+                actor: state.player,
+                at,
+            }
+            .into(),
+        );
     }
 
     #[test]

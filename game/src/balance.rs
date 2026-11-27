@@ -553,7 +553,7 @@ fn command(state: &GameState, act: &Act, target: Entity) -> Option<Command> {
             spell: named(state, crate::view::castable(state), name)?,
             at,
         }),
-        Act::Fire => Some(Command::Fire { actor: player, at }),
+        Act::Fire => Some(crate::ranged::Fire { actor: player, at }.into()),
         Act::Draw { far } => {
             let distance = crate::ranged::distance(from, at);
             (distance >= *far && distance > 1 && !crate::ranged::drawn(state, player))

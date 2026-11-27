@@ -3,7 +3,7 @@ permalink: roguelike/plans/modular-resolution
 title: modular-resolution
 type: note
 status: open
-open_slices: 6
+open_slices: 5
 ---
 
 # Plan: modular resolution — every action bracketed by Attempt, Do, Done
@@ -324,7 +324,9 @@ Done when: all of these hold.
 - `scripts/check.sh --changed` is green;
 - the slice is marked done and committed.
 
-### 7. Shots and throws — open (development)
+### 7. Shots and throws — done (development)
+
+As built: `Fire`, `Throw` and `Land` are verbs in `ranged.rs`; `launch` (still called by a technique's unbracketed `Perform`, so its `Strike` and `Land` carry no cause until slice 8) flies and pushes `Strike::flown` (`Flight`, a new `launch: Option<Launch>` field so `Action.skills` are the missile's) then `Land { shooter, missile, at, target, break_bp }`. `Land` finds its strike with `Turn::latest_exit::<Strike>(its cause, shooter and target match)`, since the strike's id is not minted when both are pushed. An aimed hit's `unbalance` reads `Dice.aimed` in `Strike`'s Do, not the action's `with`. `Strike`'s Do gates by reach `Contact`: the deflected-striker unbalance, the light `fx::strike` of a non-hit, and a `Melee` rather than `Ranged` damage cause. The riposte answers only a `Contact` strike (a stand-in for a melee means, slice 9). The shot's perfect-dodge test now stands the archer adjacent and probes `Done<Strike>`. No seeded test moved.
 
 - Move `Fire` and `Throw` onto `bracket`. Their Do flies (`ranged::flight`) and pushes a `Strike`
   with `Flight` reach at the creature hit.
