@@ -161,6 +161,13 @@ pub(crate) fn apply_effect(state: &mut GameState, target: Entity, blueprint: Blu
     // Making an opening breaks a wind-up; plain damage does not (ADR 0036).
     if opening {
         crate::technique::stagger(state, target);
+        if let Ok(who) = state
+            .world
+            .get::<&crate::entity::SpawnSeq>(target)
+            .map(|who| *who)
+        {
+            crate::fx::at(state, target, |at| crate::fx::Fx::Opened { who, at });
+        }
     }
     // One opening, not two: re-applying `OffBalance` renews the one it has, so
     // its odds count once and one blow spends it all.
@@ -791,5 +798,93 @@ mod openings {
         let target = goblin(&mut state, 2, 1);
         shove(&mut state, target, 2);
         assert_eq!(reeling_for(&state, target), None);
+    }
+
+    fn reel(state: &mut GameState, target: Entity) {
+        let blueprint = state.blueprints.id("OffBalance").unwrap();
+        state.run(Command::ApplyEffect { target, blueprint });
+    }
+
+    fn opened(state: &mut GameState) -> Vec<crate::fx::Fx> {
+        crate::fx::take_fx(state)
+            .into_iter()
+            .filter(|fx| matches!(fx, crate::fx::Fx::Opened { .. }))
+            .collect()
+    }
+
+    fn drawn_open(state: &GameState, who: Entity) -> bool {
+        let seq = *state.world.get::<&crate::entity::SpawnSeq>(who).unwrap();
+        crate::state::creatures(state, 40, 20)
+            .iter()
+            .find(|creature| creature.who == seq)
+            .unwrap()
+            .open
+    }
+
+    #[test]
+    fn making_an_opening_in_view_says_so_once_at_the_creatures_tile() {
+        let mut state = state();
+        crate::testkit::see_everything(&mut state);
+        let target = goblin(&mut state, 3, 1);
+        let who = *state.world.get::<&crate::entity::SpawnSeq>(target).unwrap();
+        reel(&mut state, target);
+        assert_eq!(
+            opened(&mut state),
+            [crate::fx::Fx::Opened { who, at: (3, 1) }]
+        );
+        // Renewed, it says so again.
+        reel(&mut state, target);
+        assert_eq!(opened(&mut state).len(), 1);
+    }
+
+    #[test]
+    fn an_opening_out_of_view_says_nothing() {
+        let mut state = state();
+        crate::testkit::see_everything(&mut state);
+        let target = goblin(&mut state, 3, 1);
+        state.visible.set(3, 1, false);
+        reel(&mut state, target);
+        assert!(opened(&mut state).is_empty());
+    }
+
+    #[test]
+    fn a_creature_is_drawn_open_while_its_opening_lasts_and_not_a_moment_after() {
+        let mut state = state();
+        crate::testkit::see_everything(&mut state);
+        let target = thing("goblin")
+            .health(100)
+            .hostile()
+            .look('g', crate::cell::Rgb(0, 200, 0))
+            .at(3, 1)
+            .make(&mut state);
+        assert!(!drawn_open(&state, target));
+        reel(&mut state, target);
+        assert!(drawn_open(&state, target));
+        spend(&mut state, target);
+        assert!(!drawn_open(&state, target), "spent");
+
+        reel(&mut state, target);
+        assert!(drawn_open(&state, target));
+        state.now = Tick(state.now.0 + shipped_duration(&state));
+        assert!(!drawn_open(&state, target), "run out");
+    }
+
+    #[test]
+    fn looking_at_a_reeling_creature_says_off_balance_until_it_is_spent() {
+        let mut state = state();
+        crate::testkit::see_everything(&mut state);
+        let target = goblin(&mut state, 3, 1);
+        let says = |state: &GameState| {
+            crate::lore::inspect(state, (3, 1))
+                .unwrap()
+                .lines
+                .iter()
+                .any(|line| line == "off balance")
+        };
+        assert!(!says(&state));
+        reel(&mut state, target);
+        assert!(says(&state));
+        spend(&mut state, target);
+        assert!(!says(&state));
     }
 }

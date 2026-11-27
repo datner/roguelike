@@ -174,6 +174,10 @@ pub fn inspect(state: &GameState, at: (i32, i32)) -> Option<Inspection> {
         if creature != state.player {
             lines.extend(spells_known(state, creature));
         }
+        // Seen, not learned: what the creature is doing now needs no lore.
+        if !crate::effect::openings(world, creature, state.now).is_empty() {
+            lines.push("off balance".to_string());
+        }
         return Some(Inspection {
             name: noun(world, creature),
             lines,

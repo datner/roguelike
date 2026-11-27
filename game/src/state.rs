@@ -802,6 +802,7 @@ pub(crate) fn creatures(state: &GameState, width: i32, height: i32) -> Vec<crate
     state
         .world
         .query::<(
+            hecs::Entity,
             &Position,
             &Appearance,
             &SpawnSeq,
@@ -810,16 +811,19 @@ pub(crate) fn creatures(state: &GameState, width: i32, height: i32) -> Vec<crate
         )>()
         .without::<&Item>()
         .iter()
-        .filter(|(pos, ..)| {
+        .filter(|(_, pos, ..)| {
             state.visible.get(pos.x, pos.y) == Some(&true)
                 && !crate::fov::hidden_in_grass(state, **pos)
         })
-        .map(|(pos, look, who, _, asleep)| crate::light::Creature {
-            at: (pos.x, pos.y),
-            screen: camera.world_to_screen((pos.x, pos.y)),
-            who: *who,
-            cell: creature_cell(look, asleep.is_some(), &palette, tiles),
-        })
+        .map(
+            |(entity, pos, look, who, _, asleep)| crate::light::Creature {
+                at: (pos.x, pos.y),
+                screen: camera.world_to_screen((pos.x, pos.y)),
+                who: *who,
+                cell: creature_cell(look, asleep.is_some(), &palette, tiles),
+                open: !crate::effect::openings(&state.world, entity, state.now).is_empty(),
+            },
+        )
         .collect()
 }
 

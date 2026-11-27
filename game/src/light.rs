@@ -387,6 +387,9 @@ pub struct Creature {
     /// The creature's `SpawnSeq`, so a frontend can follow one across effects.
     pub who: SpawnSeq,
     pub cell: Cell,
+    /// Reeling (an active `OffBalance`), not winding up: the telegraph shows
+    /// that. A frontend hangs a `!` over it while this holds (ADR 0036).
+    pub open: bool,
 }
 
 impl Creature {

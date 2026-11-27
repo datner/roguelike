@@ -67,6 +67,13 @@ pub enum Fx {
         skill: String,
         level: u32,
     },
+    /// `who` was made open, or its opening renewed, at `at` (ADR 0036): a
+    /// frontend shakes, streaks and lets a `!` rise. Pushed from
+    /// `effect::apply_effect`, so every way of making an opening shows.
+    Opened {
+        who: SpawnSeq,
+        at: (i32, i32),
+    },
 }
 
 /// How far from the player, in tiles as a step counts them, a blow or a death

@@ -3,7 +3,7 @@ permalink: roguelike/plans/openings
 title: openings
 type: note
 status: open
-open_slices: 3
+open_slices: 2
 ---
 
 # Plan: openings — an opening is seen when it is made and pays the next attack
@@ -161,7 +161,7 @@ the slice is marked done and committed.
 Done when: the tests above pass, `scripts/check.sh --changed` is green, the slice is marked done and
 committed.
 
-### 4. Opened, in game and front — open (development)
+### 4. Opened, in game and front — done (development)
 
 - Add `Fx::Opened { who, at }`; push it from `apply_effect` through `fx::at` when an `OffBalance`
   effect is applied or renewed.

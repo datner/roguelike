@@ -175,6 +175,8 @@ pub fn duration(fx: &Fx) -> Duration {
         Fx::Move { .. } => THROWN,
         // Heard, never shown.
         Fx::Heard { .. } => Duration::ZERO,
+        // Slice 5 plays it.
+        Fx::Opened { .. } => Duration::ZERO,
         Fx::Grew { .. } => GROWTH,
         // The lean, and the recoil from contact; the held frame is the motion
         // clock's, not the blow's.
@@ -442,7 +444,7 @@ impl Effects {
                     (ready, duration(fx))
                 }
                 // Heard, never shown.
-                Fx::Heard { .. } => continue,
+                Fx::Heard { .. } | Fx::Opened { .. } => continue,
                 // Placed after the loop, once the turn's blows are known.
                 Fx::Grew { .. } => {
                     rises.push(new.len());
@@ -975,7 +977,11 @@ impl Effects {
                         t,
                     );
                 }
-                Fx::Death { .. } | Fx::Move { .. } | Fx::Strike { .. } | Fx::Heard { .. } => {}
+                Fx::Death { .. }
+                | Fx::Move { .. }
+                | Fx::Strike { .. }
+                | Fx::Heard { .. }
+                | Fx::Opened { .. } => {}
             }
         }
     }
