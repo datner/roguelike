@@ -834,6 +834,7 @@ mod tests {
     use crate::state::tests::{bare_state, test_blueprints};
     use crate::testkit::thing;
     use crate::time::{Step, step, take_turn};
+    use crate::verbs::{ApplyEffect, Die};
 
     fn data_blueprints() -> Blueprints {
         let dir = crate::testkit::data();
@@ -1522,10 +1523,13 @@ mod tests {
         let mut state = bare_state();
         let goblin_entity = state.spawn(Spawn::blueprint("Goblin").at(12, 10)).unwrap();
         let blueprint = state.blueprints.id("Bleeding").unwrap();
-        state.run(Command::ApplyEffect {
-            target: goblin_entity,
-            blueprint,
-        });
+        state.run(
+            ApplyEffect {
+                target: goblin_entity,
+                blueprint,
+            }
+            .into(),
+        );
         take_turn(&mut state, PlayerAction::Wait);
 
         let mut resumed = reload(&state, test_blueprints());
@@ -1645,13 +1649,19 @@ mod tests {
         let mut state = bare_state();
         let goblin_entity = state.spawn(Spawn::blueprint("Goblin").at(12, 10)).unwrap();
         let blueprint = state.blueprints.id("Bleeding").unwrap();
-        state.commands.push_back(Command::ApplyEffect {
-            target: goblin_entity,
-            blueprint,
-        });
-        state.run(Command::Die {
-            entity: goblin_entity,
-        });
+        state.commands.push_back(
+            ApplyEffect {
+                target: goblin_entity,
+                blueprint,
+            }
+            .into(),
+        );
+        state.run(
+            Die {
+                entity: goblin_entity,
+            }
+            .into(),
+        );
         let queued = state.timers.len();
         assert!(queued > 0);
 

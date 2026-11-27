@@ -33,7 +33,6 @@ pub(crate) struct VerbId(pub &'static str);
 /// What an action acts on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum On {
-    #[expect(dead_code, reason = "the strike acts on a creature from slice 5")]
     Creature(Entity),
     Tile(i32, i32),
     Item(Entity),
@@ -389,14 +388,16 @@ impl Reports for Any {
 
 /// The Done: fired for real at the actor, then at what it acted on, however
 /// the action ended. Its handlers may draw (the combat stream) and push.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the first parts on a Done move in slice 4")
-)]
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Done<V: Reports> {
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "a part reads the action it answers from slice 5 on"
+        )
+    )]
     pub action: ActionId,
-    #[expect(dead_code, reason = "a part reads the verb it answers from slice 4 on")]
     pub verb: V,
     pub exit: Exit<V::Result>,
 }
@@ -641,6 +642,61 @@ mod tests {
                 player
             )]
         );
+    }
+
+    #[test]
+    fn damage_reports_what_it_dealt_and_a_killing_blow_pushes_die() {
+        use crate::command::tests::UNSOURCED;
+        use crate::damage::Damage;
+        let mut state = bare_state();
+        let goblin = goblin(&mut state, 3, 1);
+        state.world.insert_one(goblin, Watched).unwrap();
+        let exits = watch(&mut state, Side::On, |_, ev: &Done<Damage>| ev.exit);
+
+        state.run(
+            Damage {
+                target: goblin,
+                amount: 2,
+                cause: UNSOURCED,
+            }
+            .into(),
+        );
+        assert_eq!(*exits.borrow(), [Exit::Did(2)]);
+        assert!(state.world.contains(goblin));
+
+        state.run(
+            Damage {
+                target: goblin,
+                amount: 9,
+                cause: UNSOURCED,
+            }
+            .into(),
+        );
+        assert_eq!(*exits.borrow(), [Exit::Did(2), Exit::Did(9)]);
+        // `Die` ran after the Do, before the turn drained.
+        assert!(!state.world.contains(goblin));
+    }
+
+    #[test]
+    fn damage_to_the_dead_ends_interrupted() {
+        use crate::command::tests::UNSOURCED;
+        use crate::damage::Damage;
+        let mut state = bare_state();
+        let goblin = goblin(&mut state, 3, 1);
+        state.world.insert_one(goblin, Watched).unwrap();
+        state.world.insert_one(goblin, Dead).unwrap();
+        let exits = watch(&mut state, Side::On, |_, ev: &Done<Damage>| ev.exit);
+
+        state.run(
+            Damage {
+                target: goblin,
+                amount: 2,
+                cause: UNSOURCED,
+            }
+            .into(),
+        );
+
+        assert_eq!(*exits.borrow(), [Exit::Interrupted]);
     }
 
     #[test]

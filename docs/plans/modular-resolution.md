@@ -3,7 +3,7 @@ permalink: roguelike/plans/modular-resolution
 title: modular-resolution
 type: note
 status: open
-open_slices: 9
+open_slices: 8
 ---
 
 # Plan: modular resolution — every action bracketed by Attempt, Do, Done
@@ -263,7 +263,9 @@ Done when: all of these hold.
 - `scripts/check.sh --changed` is green;
 - the slice is marked done and committed.
 
-### 4. Damage, effects and death bracketed — open (development)
+### 4. Damage, effects and death bracketed — done (development)
+
+As built: `Damage` is in its own module, `game/src/damage.rs` (its `Ask` is `Taken { amount, armor, types }`, its `Result` the damage dealt, `i32`); `Die`, `ApplyEffect`, `Ride`, `SpendMana`, `BleedTick`, `Regenerate` are `plain!` verbs in `verbs.rs`. The Damage's actor is whoever dealt it (the attacker, caster or effect; a fall's is its victim), its `on` the victim, and its participants only the victim, as before. `OnHit` reads the melee cause from `Done<Damage>.verb` (means are still a stub), and only for `Exit::Did(dealt)` with `dealt > 0`. `Damage`'s Do pushes `Die` with itself as its cause; pushes from other appliers (`fall`, `sink`, `blow`, `bleed_tick`, the techniques' `Ride`) still carry none. `combat::preview_damage` asks `action::preview`. `BeforeTakeDamage`, `Damaged` and `AfterHit` are gone. No seeded test moved. `Ctx.during` has no reader yet.
 
 - Move `DealDamage` to the `Damage` verb, `ApplyEffect`, `Die`, `Ride`, `SpendMana` and the
   effects' ticks (`BleedTick`, `Regenerate`) onto `bracket`.

@@ -9,19 +9,19 @@ use crate::action::{
     Action, ActionId, Any, Asked, Done, Exit, How, MAX_REACTIONS, On, Reach, Verb, Why,
 };
 use crate::ammo;
-use crate::blueprint::BlueprintId;
-use crate::combat::{self, AfterHit, BeforeTakeDamage, Damaged};
+use crate::combat;
 use crate::cost;
+use crate::damage::Damage;
 use crate::effect;
 use crate::entity::{
-    BlocksMovement, DamageTypes, Dead, Energy, Found, Health, Hits, Item, Position, Rider,
-    SpawnSeq, Strikes, Summoned, Weapon,
+    BlocksMovement, DamageTypes, Dead, Energy, Found, Health, Hits, Item, Position, SpawnSeq,
+    Strikes, Summoned, Weapon,
 };
 use crate::equipment;
 use crate::event::{Ctx, Out, Side, settle};
 use crate::fov;
-use crate::fx::{self, Fx};
-use crate::grammar::{Subject, capitalize};
+use crate::fx;
+use crate::grammar::Subject;
 use crate::holding;
 use crate::input::Dir;
 use crate::map::Tile;
@@ -31,8 +31,8 @@ use crate::state::GameState;
 use crate::technique::creature_at;
 use crate::time;
 use crate::verbs::{
-    self, Ascend, Close, Craft, Descend, Draw, Equip, Nock, PickUp, Quiver, Salvage, Sprint,
-    Unequip, WaitForPhase,
+    self, Ascend, Close, Craft, Descend, Die, Draw, Equip, Nock, PickUp, Quiver, Ride, Salvage,
+    Sprint, Unequip, WaitForPhase,
 };
 
 /// Upper bound on commands applied per `apply_commands` call, so a handler
@@ -49,20 +49,20 @@ pub(crate) enum DamageCause {
     Melee {
         attacker: Entity,
         types: DamageTypes,
-        /// A graze, not a full hit: `AfterHit` says so (ADR 0017).
+        /// A graze, not a full hit: `Done<Damage>`'s on-hit parts read it (ADR 0017).
         graze: bool,
         /// The blow spent an opening on its target: a heavy blow
         /// (`fx::Weight`).
         opened: bool,
     },
-    /// Thrown or fired: armored against like a blow, but not an `AfterHit`
+    /// Thrown or fired: armored against like a blow, but not an on-hit
     /// source, so a missile never triggers its thrower's on-hit parts.
     Ranged {
         attacker: Entity,
         types: DamageTypes,
     },
     /// A spell, resisted by armor of its kinds (none for raw force), and not
-    /// an `AfterHit` source.
+    /// an on-hit source.
     Spell {
         caster: Entity,
         types: DamageTypes,
@@ -129,13 +129,7 @@ pub(crate) enum Command {
         technique: Entity,
         at: (i32, i32),
     },
-    /// What `actor`'s technique does to `target` after a full hit's damage,
-    /// if the target lived (`technique::ride`).
-    Ride {
-        actor: Entity,
-        target: Entity,
-        rider: Rider,
-    },
+    Ride(verbs::Ride, Option<ActionId>),
     Recharge(verbs::Recharge, Option<ActionId>),
     Study(verbs::Study, Option<ActionId>),
     Practice(verbs::Practice, Option<ActionId>),
@@ -149,36 +143,20 @@ pub(crate) enum Command {
     Ascend(verbs::Ascend, Option<ActionId>),
     WaitForPhase(verbs::WaitForPhase, Option<ActionId>),
     FollowStyle(verbs::FollowStyle, Option<ActionId>),
-    /// Take `amount` from `caster`'s mana pool.
-    SpendMana {
-        caster: Entity,
-        amount: u32,
-    },
+    SpendMana(verbs::SpendMana, Option<ActionId>),
     Attack {
         attacker: Entity,
         target: Entity,
     },
-    DealDamage {
-        target: Entity,
-        amount: i32,
-        cause: DamageCause,
-    },
-    Die {
-        entity: Entity,
-    },
+    Damage(Damage, Option<ActionId>),
+    Die(verbs::Die, Option<ActionId>),
     UseUp(verbs::UseUp, Option<ActionId>),
     Dismiss(verbs::Dismiss, Option<ActionId>),
-    /// Spawn the effect `blueprint` (which must carry a `Duration`), start it
-    /// now, and attach it to `target`.
-    ApplyEffect {
-        target: Entity,
-        blueprint: BlueprintId,
-    },
+    ApplyEffect(verbs::ApplyEffect, Option<ActionId>),
     ModifyDuration(verbs::ModifyDuration, Option<ActionId>),
     ExpireEffect(verbs::ExpireEffect, Option<ActionId>),
-    BleedTick(Entity),
-    /// A `Regeneration` holder's tick (`rest::regenerate`).
-    Regenerate(Entity),
+    BleedTick(verbs::BleedTick, Option<ActionId>),
+    Regenerate(verbs::Regenerate, Option<ActionId>),
     /// Scheduler only: `actor` remembers where it last saw an enemy, or
     /// forgets (`None`). Queued before it decides (`ai::notice`).
     Notice {
@@ -256,6 +234,13 @@ impl Command {
             Command::Dismiss(verb, None) => Command::Dismiss(verb, cause),
             Command::ExpireEffect(verb, None) => Command::ExpireEffect(verb, cause),
             Command::ModifyDuration(verb, None) => Command::ModifyDuration(verb, cause),
+            Command::Ride(verb, None) => Command::Ride(verb, cause),
+            Command::SpendMana(verb, None) => Command::SpendMana(verb, cause),
+            Command::Damage(verb, None) => Command::Damage(verb, cause),
+            Command::Die(verb, None) => Command::Die(verb, cause),
+            Command::ApplyEffect(verb, None) => Command::ApplyEffect(verb, cause),
+            Command::BleedTick(verb, None) => Command::BleedTick(verb, cause),
+            Command::Regenerate(verb, None) => Command::Regenerate(verb, cause),
             other => other,
         }
     }
@@ -290,21 +275,20 @@ impl Command {
             Command::Dismiss(verb, _) => verb.participants(),
             Command::ExpireEffect(verb, _) => verb.participants(),
             Command::ModifyDuration(verb, _) => verb.participants(),
+            Command::Ride(verb, _) => verb.participants(),
+            Command::SpendMana(verb, _) => verb.participants(),
+            Command::Damage(verb, _) => verb.participants(),
+            Command::Die(verb, _) => verb.participants(),
+            Command::ApplyEffect(verb, _) => verb.participants(),
+            Command::BleedTick(verb, _) => verb.participants(),
+            Command::Regenerate(verb, _) => verb.participants(),
             Command::Fire { actor, .. } | Command::FindItems(actor) => [Some(actor), None],
             Command::Throw { actor, item, .. } => [Some(actor), Some(item)],
             Command::Cast { actor, spell, .. } => [Some(actor), Some(spell)],
             Command::Perform {
                 actor, technique, ..
             } => [Some(actor), Some(technique)],
-            Command::Ride { actor, target, .. } => [Some(actor), Some(target)],
-            Command::SpendMana { caster, .. } => [Some(caster), None],
             Command::Attack { attacker, target } => [Some(attacker), Some(target)],
-            Command::DealDamage { target, .. } | Command::ApplyEffect { target, .. } => {
-                [Some(target), None]
-            }
-            Command::Die { entity } => [Some(entity), None],
-            Command::BleedTick(effect) => [Some(effect), None],
-            Command::Regenerate(holder) => [Some(holder), None],
             Command::Break(actor)
             | Command::Stand(actor)
             | Command::Rally(actor)
@@ -375,6 +359,13 @@ pub(crate) fn apply_commands(state: &mut GameState) {
             Command::Dismiss(verb, cause) => bracket(state, verb, cause),
             Command::ExpireEffect(verb, cause) => bracket(state, verb, cause),
             Command::ModifyDuration(verb, cause) => bracket(state, verb, cause),
+            Command::Ride(verb, cause) => bracket(state, verb, cause),
+            Command::SpendMana(verb, cause) => bracket(state, verb, cause),
+            Command::Damage(verb, cause) => bracket(state, verb, cause),
+            Command::Die(verb, cause) => bracket(state, verb, cause),
+            Command::ApplyEffect(verb, cause) => bracket(state, verb, cause),
+            Command::BleedTick(verb, cause) => bracket(state, verb, cause),
+            Command::Regenerate(verb, cause) => bracket(state, verb, cause),
             _ => apply_unbracketed(state, command),
         }
     }
@@ -524,7 +515,14 @@ fn apply_unbracketed(state: &mut GameState, command: Command) {
         | Command::UseUp(..)
         | Command::Dismiss(..)
         | Command::ExpireEffect(..)
-        | Command::ModifyDuration(..) => {}
+        | Command::ModifyDuration(..)
+        | Command::Ride(..)
+        | Command::SpendMana(..)
+        | Command::Damage(..)
+        | Command::Die(..)
+        | Command::ApplyEffect(..)
+        | Command::BleedTick(..)
+        | Command::Regenerate(..) => {}
         Command::Throw { actor, item, at } => ranged::throw(state, actor, item, at),
         Command::Cast { actor, spell, at } => spell::cast(state, actor, spell, at),
         Command::Perform {
@@ -532,25 +530,8 @@ fn apply_unbracketed(state: &mut GameState, command: Command) {
             technique,
             at,
         } => crate::technique::perform(state, actor, technique, at),
-        Command::Ride {
-            actor,
-            target,
-            rider,
-        } => crate::technique::ride(state, actor, target, rider),
-        Command::SpendMana { caster, amount } => spell::spend_mana(state, caster, amount),
         Command::Fire { actor, at } => ranged::fire(state, actor, at),
         Command::Attack { attacker, target } => attack(state, attacker, target),
-        Command::DealDamage {
-            target,
-            amount,
-            cause,
-        } => deal_damage(state, target, amount, cause),
-        Command::Die { entity } => die(state, entity),
-        Command::ApplyEffect { target, blueprint } => {
-            effect::apply_effect(state, target, blueprint);
-        }
-        Command::BleedTick(effect) => effect::bleed_tick(state, effect),
-        Command::Regenerate(holder) => crate::rest::regenerate(state, holder),
         Command::Notice { actor, at } => crate::ai::remember(state, actor, at),
         Command::Break(actor) => crate::ai::break_off(state, actor),
         Command::Stand(actor) => crate::ai::stand(state, actor),
@@ -908,13 +889,16 @@ pub(crate) fn fall(state: &mut GameState, entity: Entity) {
         // Shoved in on someone else's turn: look around now, not after the
         // player's next action.
         state.commands.push_back(Command::UpdateFov);
-        state.commands.push_back(Command::DealDamage {
-            target: entity,
-            amount: FALL_DAMAGE,
-            cause: DamageCause::Fall,
-        });
+        state.commands.push_back(
+            Damage {
+                target: entity,
+                amount: FALL_DAMAGE,
+                cause: DamageCause::Fall,
+            }
+            .into(),
+        );
     } else {
-        state.commands.push_back(Command::Die { entity });
+        state.commands.push_back(Die { entity }.into());
     }
 }
 
@@ -932,7 +916,7 @@ pub(crate) fn sink(state: &mut GameState, entity: Entity) {
         state
             .log
             .push(sinker.sentence("sink", "into the deep water"));
-        state.commands.push_back(Command::Die { entity });
+        state.commands.push_back(Die { entity }.into());
     }
 }
 
@@ -1234,11 +1218,14 @@ fn attack(state: &mut GameState, attacker: Entity, target: Entity) {
     if let (Some(combat::Outcome::Hit), Some(Strikes::Back(tiles))) =
         (outcome, wielded_shape(state, attacker))
     {
-        state.commands.push_back(Command::Ride {
-            actor: attacker,
-            target,
-            rider: crate::entity::Rider::Shove { tiles },
-        });
+        state.commands.push_back(
+            Ride {
+                actor: attacker,
+                target,
+                rider: crate::entity::Rider::Shove { tiles },
+            }
+            .into(),
+        );
     }
     // Second victims take an ordinary blow each, after the target's (ADR 0028).
     for victim in victims {
@@ -1298,132 +1285,9 @@ pub(crate) fn shaped_victims(state: &GameState, attacker: Entity, target: Entity
         .collect()
 }
 
-fn deal_damage(state: &mut GameState, target: Entity, amount: i32, cause: DamageCause) {
-    if !state.world.satisfies::<&Health>(target) {
-        return;
-    }
-
-    crate::sleep::harmed(state, target);
-    let before = BeforeTakeDamage::new(state, target, amount, cause);
-    // What the blow carries once the phase has leaned it: "blocked" is
-    // measured from here.
-    let amount = before.amount;
-    let dealt = settle(dispatch(state, target, Side::On, before)).dealt();
-    let victim = Subject::of(&state.world, target);
-    // A melee blow's contact, once armor has said how much got through.
-    if let DamageCause::Melee {
-        attacker,
-        graze,
-        opened,
-        ..
-    } = cause
-        && let Ok(health) = state.world.get::<&Health>(target).map(|health| *health)
-    {
-        fx::strike(
-            state,
-            attacker,
-            target,
-            fx::weigh(dealt, health, graze, opened),
-        );
-    }
-    if dealt == 0 {
-        if amount > 0 {
-            fx::at(state, target, |at| Fx::Outcome {
-                at,
-                kind: fx::Outcome::Absorbed,
-            });
-        }
-        state.log.push(if amount > 0 {
-            capitalize(&format!("{} armor absorbs the blow.", victim.possessive()))
-        } else {
-            victim.sentence("be", "unharmed")
-        });
-        return;
-    }
-
-    let remaining = {
-        let mut health = state
-            .world
-            .get::<&mut Health>(target)
-            .expect("checked above; handlers cannot remove components");
-        health.current -= dealt;
-        health.current
-    };
-    let blocked = amount - dealt;
-    let to_player = target == state.player;
-    if to_player {
-        state.last_hurt = Some((
-            hurt_by(state, cause),
-            dealt,
-            matches!(cause, DamageCause::Fall),
-        ));
-    }
-    crate::telling::ledger::damage(state, target, dealt, cause);
-    fx::at(state, target, |at| Fx::Damage {
-        at,
-        amount: dealt,
-        blocked,
-        to_player,
-    });
-    state.log.push(if blocked > 0 {
-        victim.sentence("take", &format!("{dealt} damage ({blocked} blocked)"))
-    } else {
-        victim.sentence("take", &format!("{dealt} damage"))
-    });
-
-    let _ = dispatch(
-        state,
-        target,
-        Side::On,
-        Damaged {
-            target,
-            amount: dealt,
-        },
-    );
-    crate::health::hurt(state, target, cause, dealt);
-    // Death is queued before anything the hit triggers, so a kill shot's
-    // effects on the victim fizzle instead of being announced first.
-    // `AfterHit` still fires, keeping combat-stream draws the same.
-    if remaining <= 0 {
-        state.commands.push_back(Command::Die { entity: target });
-    }
-    if let DamageCause::Melee {
-        attacker, graze, ..
-    } = cause
-    {
-        let _ = dispatch(
-            state,
-            attacker,
-            Side::Actor,
-            AfterHit {
-                attacker,
-                target,
-                amount: dealt,
-                graze,
-            },
-        );
-    }
-}
-
 /// The player is marked `Dead` and kept, so the frontend can still show
 /// them; everything else is despawned with its attachments.
-/// What `cause` reads as in a death's chain: "the goblin's blow".
-fn hurt_by(state: &GameState, cause: DamageCause) -> String {
-    let of =
-        |who: Entity, what: &str| format!("{} {what}", Subject::of(&state.world, who).possessive());
-    match cause {
-        DamageCause::Melee { attacker, .. } => of(attacker, "blow"),
-        DamageCause::Ranged { attacker, .. } => of(attacker, "shot"),
-        DamageCause::Spell { caster, .. } => of(caster, "spell"),
-        DamageCause::Effect { effect } => state
-            .world
-            .get::<&crate::entity::Name>(effect)
-            .map_or_else(|_| "something".to_string(), |name| name.0.clone()),
-        DamageCause::Fall => "the fall into the chasm".to_string(),
-    }
-}
-
-fn die(state: &mut GameState, entity: Entity) {
+pub(crate) fn die(state: &mut GameState, entity: Entity) {
     if !state.world.contains(entity) {
         return;
     }
@@ -1522,6 +1386,7 @@ pub(crate) fn despawn_with_holdings(state: &mut GameState, entity: Entity) {
 pub(crate) mod tests {
     use super::*;
     use crate::entity::{DamageType, Melee};
+    use crate::fx::Fx;
     use crate::spawn::Spawn;
     use crate::state::tests::bare_state;
     use crate::testkit::{last_log, sure_hits, thing};
@@ -1827,11 +1692,14 @@ pub(crate) mod tests {
         let mut state = bare_state();
         let player = state.player;
         state.world.get::<&mut Health>(player).unwrap().current = 1;
-        state.run(Command::DealDamage {
-            target: player,
-            amount: 4,
-            cause: DamageCause::Fall,
-        });
+        state.run(
+            Damage {
+                target: player,
+                amount: 4,
+                cause: DamageCause::Fall,
+            }
+            .into(),
+        );
         assert_eq!(
             crate::view::death(&state).unwrap().killer,
             "the fall into the chasm"
@@ -1961,7 +1829,7 @@ pub(crate) mod tests {
         let mut state = bare_state();
         let goblin = thing("goblin").at(3, 3).make(&mut state);
         let knife = thing("knife").item().carried_by(goblin).make(&mut state);
-        state.run(Command::Die { entity: goblin });
+        state.run(Die { entity: goblin }.into());
         assert!(!state.world.contains(knife));
     }
 
@@ -2076,11 +1944,14 @@ pub(crate) mod tests {
         let mut state = bare_state();
         let rock = thing("rock").make(&mut state);
         let log_before = state.log.clone();
-        state.run(Command::DealDamage {
-            target: rock,
-            amount: 5,
-            cause: UNSOURCED,
-        });
+        state.run(
+            Damage {
+                target: rock,
+                amount: 5,
+                cause: UNSOURCED,
+            }
+            .into(),
+        );
         assert_eq!(state.log, log_before);
         assert!(state.world.contains(rock));
     }
@@ -2089,11 +1960,14 @@ pub(crate) mod tests {
     fn zero_damage_without_armor_leaves_the_target_unharmed() {
         let mut state = bare_state();
         let dummy = thing("dummy").health(3).make(&mut state);
-        state.run(Command::DealDamage {
-            target: dummy,
-            amount: 0,
-            cause: UNSOURCED,
-        });
+        state.run(
+            Damage {
+                target: dummy,
+                amount: 0,
+                cause: UNSOURCED,
+            }
+            .into(),
+        );
         assert_eq!(state.world.get::<&Health>(dummy).unwrap().current, 3);
         assert_eq!(last_log(&state), "The dummy is unharmed.");
     }
@@ -2101,24 +1975,30 @@ pub(crate) mod tests {
     #[test]
     fn messages_about_the_player_use_the_second_person() {
         let mut state = bare_state();
-        state.run(Command::DealDamage {
-            target: state.player,
-            amount: 3,
-            cause: UNSOURCED,
-        });
+        state.run(
+            Damage {
+                target: state.player,
+                amount: 3,
+                cause: UNSOURCED,
+            }
+            .into(),
+        );
         assert_eq!(last_log(&state), "You take 3 damage.");
 
-        state.run(Command::Die {
-            entity: state.player,
-        });
+        state.run(
+            Die {
+                entity: state.player,
+            }
+            .into(),
+        );
         assert_eq!(last_log(&state), "You die.");
     }
 
     #[test]
     fn dying_twice_is_harmless() {
         let (mut state, goblin, _) = facing_goblin(1);
-        state.commands.push_back(Command::Die { entity: goblin });
-        state.run(Command::Die { entity: goblin });
+        state.commands.push_back(Die { entity: goblin }.into());
+        state.run(Die { entity: goblin }.into());
         assert!(!state.world.contains(goblin));
         assert_eq!(
             state.log.recent(2).collect::<Vec<_>>(),
@@ -2130,9 +2010,12 @@ pub(crate) mod tests {
     fn the_player_dies_once_and_is_kept() {
         let mut state = bare_state();
         for _ in 0..2 {
-            state.commands.push_back(Command::Die {
-                entity: state.player,
-            });
+            state.commands.push_back(
+                Die {
+                    entity: state.player,
+                }
+                .into(),
+            );
         }
         apply_commands(&mut state);
         assert!(state.game_over);
@@ -2147,12 +2030,15 @@ pub(crate) mod tests {
     fn damage_queued_after_the_players_death_does_nothing() {
         let mut state = bare_state();
         let player = state.player;
-        state.commands.push_back(Command::Die { entity: player });
-        state.run(Command::DealDamage {
-            target: player,
-            amount: 5,
-            cause: UNSOURCED,
-        });
+        state.commands.push_back(Die { entity: player }.into());
+        state.run(
+            Damage {
+                target: player,
+                amount: 5,
+                cause: UNSOURCED,
+            }
+            .into(),
+        );
         assert_eq!(state.world.get::<&Health>(player).unwrap().current, 20);
         assert_eq!(
             state.log.recent(2).collect::<Vec<_>>(),
@@ -2164,7 +2050,7 @@ pub(crate) mod tests {
     fn an_attack_from_the_dead_player_does_nothing() {
         let (mut state, goblin, _) = facing_goblin(4);
         let player = state.player;
-        state.run(Command::Die { entity: player });
+        state.run(Die { entity: player }.into());
         let (log, combat) = (state.log.clone(), state.rngs.combat.clone());
 
         state.run(Command::Attack {
@@ -2181,9 +2067,12 @@ pub(crate) mod tests {
     fn exceeding_the_command_cap_logs_an_error_and_empties_the_queue() {
         let mut state = bare_state();
         for _ in 0..MAX_COMMANDS_PER_STEP + 5 {
-            state.commands.push_back(Command::Die {
-                entity: Entity::DANGLING,
-            });
+            state.commands.push_back(
+                Die {
+                    entity: Entity::DANGLING,
+                }
+                .into(),
+            );
         }
         apply_commands(&mut state);
         assert!(state.commands.is_empty());
@@ -2199,9 +2088,12 @@ pub(crate) mod tests {
     fn the_cap_is_not_hit_at_exactly_the_limit() {
         let mut state = bare_state();
         for _ in 0..MAX_COMMANDS_PER_STEP {
-            state.commands.push_back(Command::Die {
-                entity: Entity::DANGLING,
-            });
+            state.commands.push_back(
+                Die {
+                    entity: Entity::DANGLING,
+                }
+                .into(),
+            );
         }
         apply_commands(&mut state);
         assert_eq!(last_log(&state), "Seed: 1");

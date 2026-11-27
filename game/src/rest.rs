@@ -203,10 +203,10 @@ pub fn budget(state: &GameState) -> Option<u32> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::command::Command;
     use crate::entity::Energy;
     use crate::state::tests::bare_state;
     use crate::time::{Step, step};
+    use crate::verbs::Die;
 
     const INTERVAL: u64 = 300;
 
@@ -251,7 +251,7 @@ mod tests {
     fn a_death_says_whether_it_came_in_a_rest_or_just_after_one() {
         let die = |state: &mut GameState| {
             let player = state.player;
-            state.run(Command::Die { entity: player });
+            state.run(Die { entity: player }.into());
             crate::view::death(state).unwrap().clone()
         };
         let mut sleeping = hurt(10);
@@ -439,7 +439,7 @@ mod tests {
     fn the_tick_runs_through_the_command_queue() {
         let mut state = hurt(5);
         let player = state.player;
-        state.run(Command::Regenerate(player));
+        state.run(crate::verbs::Regenerate(player).into());
         assert_eq!(health(&state), 6);
     }
 }

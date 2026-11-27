@@ -3,10 +3,10 @@
 //! Priorities must be unique per event type (`EventRegistry::on` panics
 //! otherwise); they may repeat across different events.
 
-/// `BeforeTakeDamage`: flat armor reduction.
+/// `Attempt<Damage>`: flat armor reduction.
 pub const ARMOR: i32 = 100;
 
-/// `AfterHit`: roll the attacker's (and its equipment's) on-hit effects.
+/// `Done<Damage>`: roll the attacker's (and its equipment's) on-hit effects.
 pub const ON_HIT: i32 = 100;
 
 /// `CheckCast` and `PayCost`: the cooldown discipline.

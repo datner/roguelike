@@ -34,6 +34,7 @@ pub mod combat;
 pub mod command;
 pub mod cost;
 pub mod craft;
+mod damage;
 pub mod discovery;
 pub mod dive;
 pub mod dungeon;

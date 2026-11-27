@@ -18,6 +18,7 @@ use crate::grammar::Subject;
 use crate::prio;
 use crate::side;
 use crate::state::GameState;
+use crate::verbs::ApplyEffect;
 
 /// How far a creature's first sighting of a quarry carries: every sleeper of
 /// its side within this many tiles wakes. Proximity, not group ids, so a
@@ -93,10 +94,13 @@ pub(crate) fn wake(state: &mut GameState, actor: Entity, harmed: bool) {
         state.log.push(sleeper.sentence("wake", ""));
     }
     if harmed && let Some(reeling) = state.blueprints.id("OffBalance") {
-        state.commands.push_back(Command::ApplyEffect {
-            target: actor,
-            blueprint: reeling,
-        });
+        state.commands.push_back(
+            ApplyEffect {
+                target: actor,
+                blueprint: reeling,
+            }
+            .into(),
+        );
     }
 }
 
@@ -227,6 +231,7 @@ mod tests {
     use crate::combat;
     use crate::command::DamageCause;
     use crate::command::Wait;
+    use crate::damage::Damage;
     use crate::entity::{OffBalance, Roams, Sprinting, Summoned};
     use crate::input::{Dir, PlayerAction};
     use crate::map::Tile;
@@ -357,21 +362,27 @@ mod tests {
     fn damage_an_effect_or_a_blow_wakes_it_and_leaves_it_reeling() {
         let mut state = state();
         let goblin = sleeper(&mut state, 2, 1);
-        state.run(Command::DealDamage {
-            target: goblin,
-            amount: 1,
-            cause: DamageCause::Fall,
-        });
+        state.run(
+            Damage {
+                target: goblin,
+                amount: 1,
+                cause: DamageCause::Fall,
+            }
+            .into(),
+        );
         assert!(!dozing(&state, goblin), "damage");
         assert_eq!(reeling(&state), 1);
 
         let mut state = self::state();
         let goblin = sleeper(&mut state, 2, 1);
         let blueprint = state.blueprints.id("OffBalance").unwrap();
-        state.run(Command::ApplyEffect {
-            target: goblin,
-            blueprint,
-        });
+        state.run(
+            ApplyEffect {
+                target: goblin,
+                blueprint,
+            }
+            .into(),
+        );
         assert!(!dozing(&state, goblin), "an effect");
 
         let mut state = self::state();

@@ -23,6 +23,7 @@ use crate::sleep::RALLY_RADIUS;
 use crate::spell;
 use crate::state::GameState;
 use crate::technique;
+use crate::verbs::ApplyEffect;
 
 /// How far a summon with nothing to fight lets its owner get ahead.
 const FOLLOW_DISTANCE: i32 = 2;
@@ -751,10 +752,13 @@ pub(crate) fn stand(state: &mut GameState, actor: Entity) {
         .iter()
         .any(|(target, timed)| target.0 == actor && timed.is_active(now));
     if !standing && let Some(blueprint) = state.blueprints.id("LastStand") {
-        state.commands.push_back(Command::ApplyEffect {
-            target: actor,
-            blueprint,
-        });
+        state.commands.push_back(
+            ApplyEffect {
+                target: actor,
+                blueprint,
+            }
+            .into(),
+        );
     }
     let me = state.world.get::<&Position>(actor).ok().map(|p| *p);
     let foe = me.and_then(|me| nearest_enemy(state, actor, me));

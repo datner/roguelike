@@ -7,7 +7,9 @@ use hecs::{Entity, World};
 use rand::RngExt;
 use rand_pcg::Pcg64;
 
-use crate::command::{Command, DamageCause, set_off};
+use crate::action::{Attempt, Done, Exit};
+use crate::command::{DamageCause, set_off};
+use crate::damage::Damage;
 use crate::effect::BASIS_POINTS;
 use crate::entity::{
     Armor, DamageType, DamageTypes, Deflect, Footwork, Graze, Health, Launcher, Melee, Natural,
@@ -21,55 +23,7 @@ use crate::prio;
 use crate::side;
 use crate::skill::{self, Launch, SkillBook, SkillId};
 use crate::state::GameState;
-
-/// Fired at a target before damage is applied. Handlers may rewrite `amount`
-/// and add the resistance they provide to `armor`; `dealt` combines them.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct BeforeTakeDamage {
-    pub target: Entity,
-    pub amount: i32,
-    pub armor: Armor,
-    pub cause: DamageCause,
-}
-
-impl BeforeTakeDamage {
-    /// The event for `amount` of `cause` at `target`, leaned by the current
-    /// phase first (docs/plans/phases.md). The one place damage enters, so
-    /// real hits and `preview_damage` lean alike.
-    pub fn new(state: &GameState, target: Entity, amount: i32, cause: DamageCause) -> Self {
-        Self {
-            target,
-            amount: crate::phase::leaned(state, amount, cause.types()),
-            armor: Armor::default(),
-            cause,
-        }
-    }
-
-    /// What gets through: `amount` less the gathered armor against this
-    /// blow's kinds, never negative. The one place that sum is made, so real
-    /// hits and `preview_damage` agree.
-    pub fn dealt(&self) -> i32 {
-        (self.amount - self.armor.against(self.cause.types())).max(0)
-    }
-}
-
-/// Notification fired after damage has been applied to `Health`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Damaged {
-    pub target: Entity,
-    pub amount: i32,
-}
-
-/// Fired at the attacker (and so its equipment) after one of its melee hits
-/// dealt more than 0 damage. Effect damage never fires it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct AfterHit {
-    pub attacker: Entity,
-    pub target: Entity,
-    pub amount: i32,
-    /// Only a graze: on-hit effects apply only if meant for grazes.
-    pub graze: bool,
-}
+use crate::verbs::ApplyEffect;
 
 pub(crate) fn register(registry: &mut EventRegistry) {
     registry.on(prio::ARMOR, Side::On, armor_reduces_damage);
@@ -77,21 +31,38 @@ pub(crate) fn register(registry: &mut EventRegistry) {
     registry.on(prio::FOOTWORK, Side::On, footwork_steadies_dodges);
 }
 
-/// Rolls every entry on the combat stream, even at 0 or 10 000 bp, so the
-/// number of draws per hit doesn't depend on the chances.
-/// A graze still rolls every entry but applies only those `on_graze`.
+/// A melee blow that dealt damage rolls every entry on the combat stream, even
+/// at 0 or 10 000 bp, so the number of draws per hit doesn't depend on the
+/// chances. A graze still rolls every entry but applies only those `on_graze`.
+/// Only a melee means counts (today: `DamageCause::Melee`, until means are
+/// data): a shot or a spell never triggers its giver's on-hit parts, and armor
+/// that absorbs the whole blow stops its poison too, since nothing was dealt.
 fn on_hit_applies_effects(
     ctx: &mut Ctx<'_>,
     on_hit: &OnHit,
-    ev: AfterHit,
-) -> ControlFlow<AfterHit, AfterHit> {
+    ev: Done<Damage>,
+) -> ControlFlow<Done<Damage>, Done<Damage>> {
+    let Damage {
+        target,
+        cause: DamageCause::Melee { graze, .. },
+        ..
+    } = ev.verb
+    else {
+        return ControlFlow::Continue(ev);
+    };
+    if !matches!(ev.exit, Exit::Did(dealt) if dealt > 0) {
+        return ControlFlow::Continue(ev);
+    }
     for entry in &on_hit.0 {
         let rolled = ctx.rng.random_range(0..BASIS_POINTS) < u64::from(entry.chance_bp);
-        if rolled && (entry.on_graze || !ev.graze) {
-            ctx.out.push(Command::ApplyEffect {
-                target: ev.target,
-                blueprint: entry.effect,
-            });
+        if rolled && (entry.on_graze || !graze) {
+            ctx.out.push(
+                ApplyEffect {
+                    target,
+                    blueprint: entry.effect,
+                }
+                .into(),
+            );
         }
     }
     ControlFlow::Continue(ev)
@@ -108,14 +79,14 @@ fn footwork_steadies_dodges(
 }
 
 /// Each worn piece adds its resistance; the total is applied once, per kind,
-/// in `BeforeTakeDamage::dealt`. Effect damage such as bleeding is of no kind,
-/// so it passes: armor stops blows, not what is already inside.
+/// in `Taken::dealt`. Effect damage such as bleeding is of no kind, so it
+/// passes: armor stops blows, not what is already inside.
 fn armor_reduces_damage(
     _ctx: &mut Ctx<'_>,
     armor: &Armor,
-    mut ev: BeforeTakeDamage,
-) -> ControlFlow<BeforeTakeDamage, BeforeTakeDamage> {
-    ev.armor = ev.armor.plus(*armor);
+    mut ev: Attempt<Damage>,
+) -> ControlFlow<Attempt<Damage>, Attempt<Damage>> {
+    ev.ask.armor = ev.ask.armor.plus(*armor);
     ControlFlow::Continue(ev)
 }
 
@@ -295,7 +266,7 @@ pub(crate) fn blow(
     }
     // A miss wakes a sleeper too; a hit's damage would anyway.
     crate::sleep::harmed(state, target);
-    // A blow that lands is weighed with its damage (`deal_damage`); one that
+    // A blow that lands is weighed with its damage (`Damage`'s Do); one that
     // does not is light.
     if !matches!(outcome, Outcome::Hit | Outcome::Graze) {
         fx::strike(state, attacker, target, fx::Weight::Light);
@@ -315,16 +286,19 @@ pub(crate) fn blow(
         }
         .scale(hit.amount);
         let graze = outcome == Outcome::Graze;
-        state.commands.push_back(Command::DealDamage {
-            target,
-            amount: if graze { amount / 2 } else { amount },
-            cause: DamageCause::Melee {
-                attacker,
-                types: hit.types,
-                graze,
-                opened,
-            },
-        });
+        state.commands.push_back(
+            Damage {
+                target,
+                amount: if graze { amount / 2 } else { amount },
+                cause: DamageCause::Melee {
+                    attacker,
+                    types: hit.types,
+                    graze,
+                    opened,
+                },
+            }
+            .into(),
+        );
     }
     // Only a fight teaches: hitting a friend or a summon of your own does not.
     if side::enemies(&state.world, attacker, target) {
@@ -926,31 +900,24 @@ pub(crate) fn preview_damage(state: &GameState, attacker: Entity, target: Entity
     }
     let mut rng = state.rngs.combat.clone();
     let hit = roll_melee(&state.world, state.blueprints.skills(), &mut rng, attacker)?;
-    let mut scratch = Out::default();
-    let mut ctx = Ctx {
-        world: &state.world,
-        map: &state.map,
-        blueprints: &state.blueprints,
-        now: state.now,
-        during: None,
-        turn: &state.turn,
-        rng: &mut rng,
-        out: &mut scratch,
-    };
     let cause = DamageCause::Melee {
         attacker,
         types: hit.types,
         graze: false,
         opened: false,
     };
-    let before = BeforeTakeDamage::new(state, target, hit.amount, cause);
-    let ev = settle(state.events.fire(&mut ctx, target, Side::On, before));
-    Some(ev.dealt())
+    let damage = Damage {
+        target,
+        amount: hit.amount,
+        cause,
+    };
+    Some(crate::damage::preview_dealt(state, damage))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::command::Command;
     use crate::command::tests::{BLOW, UNSOURCED};
     use crate::entity::{Bleeding, OnHitEntry};
     use crate::spawn::Spawn;
@@ -1168,11 +1135,14 @@ mod tests {
     fn armor_on_an_attachment_reduces_damage() {
         let mut state = bare_state();
         let (dummy, _) = armored_dummy(&mut state, 2);
-        state.run(Command::DealDamage {
-            target: dummy,
-            amount: 5,
-            cause: BLOW,
-        });
+        state.run(
+            Damage {
+                target: dummy,
+                amount: 5,
+                cause: BLOW,
+            }
+            .into(),
+        );
         assert_eq!(health(&state, dummy), 7);
         assert_eq!(last_log(&state), "The dummy takes 3 damage (2 blocked).");
     }
@@ -1181,11 +1151,14 @@ mod tests {
     fn fully_absorbed_damage_leaves_health_unchanged() {
         let mut state = bare_state();
         let (dummy, _) = armored_dummy(&mut state, 2);
-        state.run(Command::DealDamage {
-            target: dummy,
-            amount: 2,
-            cause: BLOW,
-        });
+        state.run(
+            Damage {
+                target: dummy,
+                amount: 2,
+                cause: BLOW,
+            }
+            .into(),
+        );
         assert_eq!(health(&state, dummy), 10);
         assert_eq!(last_log(&state), "The dummy's armor absorbs the blow.");
     }
@@ -1195,11 +1168,14 @@ mod tests {
         let mut state = bare_state();
         let (dummy, _) = armored_dummy(&mut state, 2);
         state.visible.set(5, 5, true);
-        state.run(Command::DealDamage {
-            target: dummy,
-            amount: 2,
-            cause: BLOW,
-        });
+        state.run(
+            Damage {
+                target: dummy,
+                amount: 2,
+                cause: BLOW,
+            }
+            .into(),
+        );
         let player = state.player;
         announce(&mut state, player, dummy, Outcome::Miss, "");
         let outcome = |kind| Fx::Outcome { at: (5, 5), kind };
@@ -1216,11 +1192,14 @@ mod tests {
     fn armor_does_not_reduce_effect_damage() {
         let mut state = bare_state();
         let (dummy, _) = armored_dummy(&mut state, 2);
-        state.run(Command::DealDamage {
-            target: dummy,
-            amount: 1,
-            cause: UNSOURCED,
-        });
+        state.run(
+            Damage {
+                target: dummy,
+                amount: 1,
+                cause: UNSOURCED,
+            }
+            .into(),
+        );
         assert_eq!(health(&state, dummy), 9);
         assert_eq!(last_log(&state), "The dummy takes 1 damage.");
     }
@@ -1246,11 +1225,14 @@ mod tests {
                 .attached_to(dummy)
                 .make(&mut state);
         }
-        state.run(Command::DealDamage {
-            target: dummy,
-            amount: 5,
-            cause: blow_of(types),
-        });
+        state.run(
+            Damage {
+                target: dummy,
+                amount: 5,
+                cause: blow_of(types),
+            }
+            .into(),
+        );
         10 - health(&state, dummy)
     }
 
@@ -1412,16 +1394,19 @@ mod tests {
         for (from, to) in [(goblin, player), (player, goblin)] {
             for (types, taken) in [(&[DamageType::Fire][..], 15), (&[DamageType::Cold], 10)] {
                 let before = health(&state, to);
-                state.run(Command::DealDamage {
-                    target: to,
-                    amount: 10,
-                    cause: DamageCause::Melee {
-                        attacker: from,
-                        types: DamageTypes::of(types),
-                        graze: false,
-                        opened: false,
-                    },
-                });
+                state.run(
+                    Damage {
+                        target: to,
+                        amount: 10,
+                        cause: DamageCause::Melee {
+                            attacker: from,
+                            types: DamageTypes::of(types),
+                            graze: false,
+                            opened: false,
+                        },
+                    }
+                    .into(),
+                );
                 assert_eq!(before - health(&state, to), taken, "{types:?}");
             }
         }
@@ -1459,6 +1444,7 @@ mod tests {
 #[cfg(test)]
 mod odds_tests {
     use super::*;
+    use crate::command::Command;
     use crate::entity::{Learner, OnHitEntry, Skills};
     use crate::skill::xp_for;
     use crate::state::MessageLog;

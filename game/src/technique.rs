@@ -8,6 +8,7 @@ use hecs::{Entity, World};
 use serde::{Deserialize, Serialize};
 
 use crate::blueprint::BlueprintId;
+use crate::verbs::Ride;
 
 use crate::combat::{self, BlowMods, Outcome, Strike};
 use crate::command::Command;
@@ -1032,11 +1033,14 @@ pub(crate) fn perform(state: &mut GameState, actor: Entity, technique: Entity, a
         // blow kills is neither shoved nor affected.
         if combat::blow(state, actor, target, &ready.mods) == Some(Outcome::Hit) {
             for rider in &ready.riders {
-                state.commands.push_back(Command::Ride {
-                    actor,
-                    target,
-                    rider: *rider,
-                });
+                state.commands.push_back(
+                    Ride {
+                        actor,
+                        target,
+                        rider: *rider,
+                    }
+                    .into(),
+                );
             }
         }
     }
@@ -1106,11 +1110,14 @@ pub(crate) fn land(state: &mut GameState, actor: Entity, telegraph: &Telegraph) 
     for (_, target) in struck {
         if combat::blow(state, actor, target, &ready.mods) == Some(Outcome::Hit) {
             for rider in &ready.riders {
-                state.commands.push_back(Command::Ride {
-                    actor,
-                    target,
-                    rider: *rider,
-                });
+                state.commands.push_back(
+                    Ride {
+                        actor,
+                        target,
+                        rider: *rider,
+                    }
+                    .into(),
+                );
             }
         }
     }
@@ -1415,6 +1422,7 @@ fn shown(state: &GameState, steps: &[(u32, Entity)]) -> Entity {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::damage::Damage;
     use crate::entity::{DamageType, DamageTypes, Health, Learner, Stat, Weapon};
     use crate::input::{Dir, PlayerAction};
     use crate::state::tests::bare_state;
@@ -1657,11 +1665,14 @@ mod tests {
     fn plain_damage_during_the_wind_up_does_not_stagger_it() {
         let (mut state, brute) = brute_beside_player();
         swing(&mut state, brute);
-        state.run(Command::DealDamage {
-            target: brute,
-            amount: 2,
-            cause: crate::command::DamageCause::Fall,
-        });
+        state.run(
+            Damage {
+                target: brute,
+                amount: 2,
+                cause: crate::command::DamageCause::Fall,
+            }
+            .into(),
+        );
         assert!(winding_up(&state.world, brute).is_some());
         assert!(crate::effect::is_open(&state.world, brute, state.now));
     }

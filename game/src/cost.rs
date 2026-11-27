@@ -93,19 +93,18 @@ pub(crate) fn of(command: &Command) -> Option<(Entity, i64)> {
         | Command::UseUp(..)
         | Command::Dismiss(..)
         | Command::ExpireEffect(..)
-        | Command::ModifyDuration(..) => None,
+        | Command::ModifyDuration(..)
+        | Command::Ride(..)
+        | Command::SpendMana(..)
+        | Command::Damage(..)
+        | Command::Die(..)
+        | Command::ApplyEffect(..)
+        | Command::BleedTick(..)
+        | Command::Regenerate(..) => None,
         // Consequences of an action, already paid for by it.
-        Command::Ride { .. }
-        | Command::SpendMana { .. }
-        | Command::Attack { .. }
-        | Command::DealDamage { .. }
-        | Command::Die { .. }
-        | Command::ApplyEffect { .. }
-        | Command::FindItems(_) => None,
+        Command::Attack { .. } | Command::FindItems(_) => None,
         // The scheduler's and timers' own, done by no one.
-        Command::BleedTick(_)
-        | Command::Regenerate(_)
-        | Command::Notice { .. }
+        Command::Notice { .. }
         | Command::Break(_)
         | Command::Stand(_)
         | Command::Rally(_)

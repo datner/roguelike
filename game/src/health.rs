@@ -77,7 +77,7 @@ mod tests {
 
     use super::*;
     use crate::blueprint::Blueprints;
-    use crate::command::Command;
+    use crate::damage::Damage;
     use crate::entity::Skills;
     use crate::state::tests::bare_state_with;
 
@@ -121,22 +121,28 @@ mod tests {
             .spawn(crate::spawn::Spawn::blueprint("Goblin").at(2, 1))
             .unwrap();
         let player = state.player;
-        state.run(Command::DealDamage {
-            target: player,
-            amount: 2,
-            cause: DamageCause::Fall,
-        });
+        state.run(
+            Damage {
+                target: player,
+                amount: 2,
+                cause: DamageCause::Fall,
+            }
+            .into(),
+        );
         assert_eq!(toughness_xp(&state), 0);
-        state.run(Command::DealDamage {
-            target: player,
-            amount: 2,
-            cause: DamageCause::Melee {
-                attacker: goblin,
-                types: crate::entity::DamageTypes::default(),
-                graze: false,
-                opened: false,
-            },
-        });
+        state.run(
+            Damage {
+                target: player,
+                amount: 2,
+                cause: DamageCause::Melee {
+                    attacker: goblin,
+                    types: crate::entity::DamageTypes::default(),
+                    graze: false,
+                    opened: false,
+                },
+            }
+            .into(),
+        );
         assert!(toughness_xp(&state) > 0);
         assert_eq!(
             state.world.get::<&Wounds>(player).unwrap().owed,

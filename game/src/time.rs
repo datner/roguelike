@@ -57,8 +57,8 @@ impl Timer {
     fn command(self) -> Command {
         match self {
             Timer::ExpireEffect(effect) => Command::from(crate::verbs::ExpireEffect(effect)),
-            Timer::BleedTick(effect) => Command::BleedTick(effect),
-            Timer::Regenerate(holder) => Command::Regenerate(holder),
+            Timer::BleedTick(effect) => crate::verbs::BleedTick(effect).into(),
+            Timer::Regenerate(holder) => crate::verbs::Regenerate(holder).into(),
         }
     }
 }
@@ -416,14 +416,16 @@ mod tests {
     use std::ops::ControlFlow;
 
     use super::*;
-    use crate::combat::Damaged;
+    use crate::action::{Done, Exit};
     use crate::command::MAX_COMMANDS_PER_STEP;
     use crate::command::tests::UNSOURCED;
     use crate::cost;
+    use crate::damage::Damage;
     use crate::entity::{Health, Position};
     use crate::input::{Dir, InputEvent};
     use crate::state::tests::{bare_state, test_blueprints};
     use crate::testkit::{blank, last_log, sure_hits};
+    use crate::verbs::Die;
 
     /// A state whose player is not scheduled, so `step` never stops for input.
     fn unscheduled_player() -> GameState {
@@ -548,7 +550,7 @@ mod tests {
     fn a_dead_player_is_kept_but_never_scheduled() {
         let mut state = bare_state();
         let player = state.player;
-        state.run(Command::Die { entity: player });
+        state.run(Die { entity: player }.into());
 
         assert!(state.game_over);
         assert!(state.world.satisfies::<&Dead>(player));
@@ -594,16 +596,20 @@ mod tests {
     /// `per_hit` extra no-op commands for every hit landed, to make each
     /// attack step as long as the test needs.
     fn pad_hits(state: &mut GameState, per_hit: usize) {
-        state
-            .events
-            .on::<Damaged, Health>(i32::MAX, crate::event::Side::On, move |ctx, _, ev| {
-                for _ in 0..per_hit {
+        state.events.on::<Done<Damage>, Health>(
+            i32::MAX,
+            crate::event::Side::On,
+            move |ctx, _, ev| {
+                // A hit that dealt something, as `Damaged` was.
+                let hit = matches!(ev.exit, Exit::Did(dealt) if dealt > 0);
+                for _ in 0..if hit { per_hit } else { 0 } {
                     ctx.out.push(Command::from(Wait {
                         actor: Entity::DANGLING,
                     }));
                 }
                 ControlFlow::Continue(ev)
-            });
+            },
+        );
     }
 
     #[test]
@@ -622,7 +628,7 @@ mod tests {
             )
             .unwrap();
         sure_hits(&mut state, player);
-        // Move, Attack, DealDamage and one pad per hostile's action.
+        // Move, Attack, Damage and one pad per hostile's action.
         pad_hits(&mut state, 1);
         assert!(4 * HOSTILES as usize > MAX_COMMANDS_PER_STEP);
         for _ in 0..HOSTILES {
@@ -649,12 +655,15 @@ mod tests {
         // Every hit queues another hit: an endless chain inside one action.
         state
             .events
-            .on::<Damaged, Health>(i32::MAX, crate::event::Side::On, |ctx, _, ev| {
-                ctx.out.push(Command::DealDamage {
-                    target: ev.target,
-                    amount: 1,
-                    cause: UNSOURCED,
-                });
+            .on::<Done<Damage>, Health>(i32::MAX, crate::event::Side::On, |ctx, _, ev| {
+                ctx.out.push(
+                    Damage {
+                        target: ev.verb.target,
+                        amount: 1,
+                        cause: UNSOURCED,
+                    }
+                    .into(),
+                );
                 ControlFlow::Continue(ev)
             });
         state

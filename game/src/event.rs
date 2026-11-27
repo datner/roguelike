@@ -474,12 +474,14 @@ mod tests {
 
         let mut registry = EventRegistry::new();
         registry.on::<Trace, A>(0, Side::Actor, move |ctx, _, t| {
-            ctx.out.push(Command::Die { entity: target });
+            ctx.out.push(crate::verbs::Die { entity: target }.into());
             ControlFlow::Continue(t)
         });
 
         let (_, out) = run(&registry, &world, target);
-        assert!(matches!(out.as_slice(), [Command::Die { entity }] if *entity == target));
+        assert!(
+            matches!(out.as_slice(), [Command::Die(crate::verbs::Die { entity }, _)] if *entity == target)
+        );
     }
 
     #[test]

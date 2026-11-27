@@ -343,6 +343,90 @@ plain!(UseUp, "UseUp", |v, s| {
     act: command::use_up(s, v.holder, v.item),
 });
 
+/// `entity` dies (`command::die`): pushed by the `Damage` that killed it, a
+/// fall or a drowning. The player is marked `Dead` and kept; the rest despawn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Die {
+    pub entity: Entity,
+}
+plain!(Die, "Die", |v, s| {
+    actor: v.entity,
+    on: On::Nothing,
+    who: [Some(v.entity), None],
+    cost: None,
+    act: command::die(s, v.entity),
+});
+
+/// Spawn the effect `blueprint` (which must carry a `Duration`), start it now,
+/// and attach it to `target` (`effect::apply_effect`). The target is its actor:
+/// an effect has no giver yet.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct ApplyEffect {
+    pub target: Entity,
+    pub blueprint: crate::blueprint::BlueprintId,
+}
+plain!(ApplyEffect, "ApplyEffect", |v, s| {
+    actor: v.target,
+    on: On::Nothing,
+    who: [Some(v.target), None],
+    cost: None,
+    act: crate::effect::apply_effect(s, v.target, v.blueprint),
+});
+
+/// What `actor`'s technique does to `target` after a full hit's damage, if the
+/// target lived (`technique::ride`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Ride {
+    pub actor: Entity,
+    pub target: Entity,
+    pub rider: crate::entity::Rider,
+}
+plain!(Ride, "Ride", |v, s| {
+    actor: v.actor,
+    on: On::Creature(v.target),
+    who: [Some(v.actor), Some(v.target)],
+    cost: None,
+    act: crate::technique::ride(s, v.actor, v.target, v.rider),
+});
+
+/// Take `amount` from `caster`'s mana pool (`spell::spend_mana`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct SpendMana {
+    pub caster: Entity,
+    pub amount: u32,
+}
+plain!(SpendMana, "SpendMana", |v, s| {
+    actor: v.caster,
+    on: On::Nothing,
+    who: [Some(v.caster), None],
+    cost: None,
+    act: crate::spell::spend_mana(s, v.caster, v.amount),
+});
+
+/// A bleeding effect's tick: the effect acts, on its holder (`effect::bleed_tick`).
+/// The scheduler's, so it costs no one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct BleedTick(pub Entity);
+plain!(BleedTick, "BleedTick", |v, s| {
+    actor: v.0,
+    on: On::Nothing,
+    who: [Some(v.0), None],
+    cost: None,
+    act: crate::effect::bleed_tick(s, v.0),
+});
+
+/// A `Regeneration` holder's tick (`rest::regenerate`): the holder acts. The
+/// scheduler's, so it costs no one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Regenerate(pub Entity);
+plain!(Regenerate, "Regenerate", |v, s| {
+    actor: v.0,
+    on: On::Nothing,
+    who: [Some(v.0), None],
+    cost: None,
+    act: crate::rest::regenerate(s, v.0),
+});
+
 /// A summon leaves: its binding ran out or its owner died. Despawned with
 /// what it holds, like a death but without one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

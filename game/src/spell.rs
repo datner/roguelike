@@ -15,6 +15,7 @@ use crate::cell::Rgb;
 use crate::combat::{Strike, roll_strike};
 use crate::command::{Command, DamageCause, dispatch};
 use crate::cost::TICKS_PER_TURN;
+use crate::damage::Damage;
 use crate::effect;
 use crate::entity::{
     Appearance, Area, Blast, BlocksMovement, BloodCasting, Chain, CooldownCasting, DamageTypes,
@@ -34,6 +35,7 @@ use crate::skill::{self, SkillId};
 use crate::spawn::Spawn;
 use crate::state::GameState;
 use crate::technique::RiderDef;
+use crate::verbs::{Ride, SpendMana};
 use crate::view::{CostLine, total_armor};
 
 /// Fired at the caster first, so worn foci and perks can change a cast
@@ -173,14 +175,17 @@ pub(crate) fn register(registry: &mut EventRegistry) {
     });
     registry.on::<PayCost, ManaCasting>(prio::MANA, Side::Actor, |ctx: &mut Ctx<'_>, rule, ev| {
         if rule.school == ev.school {
-            ctx.out.push(Command::SpendMana {
-                caster: ev.caster,
-                amount: mana_price(
-                    rule,
-                    ev.power,
-                    mastery(ctx.world, ctx.blueprints, ev.caster),
-                ),
-            });
+            ctx.out.push(
+                SpendMana {
+                    caster: ev.caster,
+                    amount: mana_price(
+                        rule,
+                        ev.power,
+                        mastery(ctx.world, ctx.blueprints, ev.caster),
+                    ),
+                }
+                .into(),
+            );
         }
         ControlFlow::Continue(ev)
     });
@@ -233,18 +238,21 @@ pub(crate) fn register(registry: &mut EventRegistry) {
         Side::Actor,
         |ctx: &mut Ctx<'_>, rule, ev| {
             if rule.school == ev.school {
-                ctx.out.push(Command::DealDamage {
-                    target: ev.caster,
-                    amount: blood_price(
-                        rule,
-                        ev.power,
-                        mastery(ctx.world, ctx.blueprints, ev.caster),
-                    ),
-                    cause: DamageCause::Spell {
-                        caster: ev.caster,
-                        types: DamageTypes::default(),
-                    },
-                });
+                ctx.out.push(
+                    Damage {
+                        target: ev.caster,
+                        amount: blood_price(
+                            rule,
+                            ev.power,
+                            mastery(ctx.world, ctx.blueprints, ev.caster),
+                        ),
+                        cause: DamageCause::Spell {
+                            caster: ev.caster,
+                            types: DamageTypes::default(),
+                        },
+                    }
+                    .into(),
+                );
             }
             ControlFlow::Continue(ev)
         },
@@ -824,7 +832,7 @@ pub(crate) fn caught(
 }
 
 /// Applies `Command::Cast`: pays the cost, then works out the footprint and
-/// gives every creature caught `DealDamage`. Each takes one combat-stream
+/// gives every creature caught `Damage`. Each takes one combat-stream
 /// roll, in `SpawnSeq` order, less the area's falloff for its distance from
 /// the centre; a bolt that hits nothing draws nothing.
 pub(crate) fn cast(state: &mut GameState, actor: Entity, spell: Entity, at: (i32, i32)) {
@@ -914,22 +922,28 @@ pub(crate) fn cast(state: &mut GameState, actor: Entity, spell: Entity, at: (i32
             let away = ranged::position(state, target)
                 .map_or(0, |at| ranged::distance(footprint.centre, at));
             let bonus = crate::effect::pay(state, target, strike.spends);
-            state.commands.push_back(Command::DealDamage {
-                target,
-                amount: crate::effect::paid((hit.amount - falloff * away).max(0), bonus),
-                cause: DamageCause::Spell {
-                    caster: actor,
-                    types: strike.types,
-                },
-            });
+            state.commands.push_back(
+                Damage {
+                    target,
+                    amount: crate::effect::paid((hit.amount - falloff * away).max(0), bonus),
+                    cause: DamageCause::Spell {
+                        caster: actor,
+                        types: strike.types,
+                    },
+                }
+                .into(),
+            );
             // After the damage and its spend, so a lance that spends an
             // opening leaves its target open again (ADR 0036).
             for &rider in &riders {
-                state.commands.push_back(Command::Ride {
-                    actor,
-                    target,
-                    rider,
-                });
+                state.commands.push_back(
+                    Ride {
+                        actor,
+                        target,
+                        rider,
+                    }
+                    .into(),
+                );
             }
         }
     }
@@ -1061,14 +1075,17 @@ pub(crate) fn detonate(state: &mut GameState, caster: Entity, at: (i32, i32), bl
         let hit = roll_strike(&mut state.rngs.combat, strike);
         let away = ranged::position(state, target).map_or(0, |pos| ranged::distance(at, pos));
         let bonus = crate::effect::pay(state, target, strike.spends);
-        state.commands.push_back(Command::DealDamage {
-            target,
-            amount: crate::effect::paid((hit.amount - blast.area.falloff * away).max(0), bonus),
-            cause: DamageCause::Spell {
-                caster,
-                types: blast.types,
-            },
-        });
+        state.commands.push_back(
+            Damage {
+                target,
+                amount: crate::effect::paid((hit.amount - blast.area.falloff * away).max(0), bonus),
+                cause: DamageCause::Spell {
+                    caster,
+                    types: blast.types,
+                },
+            }
+            .into(),
+        );
     }
 }
 
@@ -1130,6 +1147,7 @@ mod tests {
     use crate::state::tests::bare_state;
     use crate::testkit::{last_log, see_everything, thing};
     use crate::time::Tick;
+    use crate::verbs::Die;
     use crate::view::ItemRef;
 
     const TICKS_PER_POWER: u64 = 300;
@@ -2075,7 +2093,7 @@ mod tests {
             .health(3)
             .summoned_by(shaman)
             .make(&mut state);
-        state.run(Command::Die { entity: shaman });
+        state.run(Die { entity: shaman }.into());
         assert!(!state.world.contains(imp));
         assert_eq!(last_log(&state), "The imp fades away.");
     }

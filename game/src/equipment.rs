@@ -128,6 +128,7 @@ mod tests {
     use super::*;
     use crate::command::Command;
     use crate::command::tests::BLOW;
+    use crate::damage::Damage;
     use crate::entity::{Armor, Health};
     use crate::input::PlayerAction;
     use crate::spawn::Spawn;
@@ -302,11 +303,14 @@ mod tests {
         state.world.insert_one(armor, Armor::uniform(1)).unwrap();
         let hit = |state: &mut GameState| {
             let before = state.world.get::<&Health>(state.player).unwrap().current;
-            state.run(Command::DealDamage {
-                target: state.player,
-                amount: 3,
-                cause: BLOW,
-            });
+            state.run(
+                Damage {
+                    target: state.player,
+                    amount: 3,
+                    cause: BLOW,
+                }
+                .into(),
+            );
             before - state.world.get::<&Health>(state.player).unwrap().current
         };
 

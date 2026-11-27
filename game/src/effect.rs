@@ -8,6 +8,7 @@ use hecs::{Entity, World};
 use crate::blueprint::BlueprintId;
 use crate::blueprint::ResolvedBlueprint;
 use crate::command::{Command, DamageCause};
+use crate::damage::Damage;
 use crate::entity::{
     Binding, Blast, Bleeding, Duration, EffectTarget, Name, OffBalance, Position, Quiet, Timed,
 };
@@ -17,6 +18,7 @@ use crate::spawn::Spawn;
 use crate::spell;
 use crate::state::GameState;
 use crate::time::{Tick, Timer};
+use crate::verbs::ApplyEffect;
 
 /// 10 000 basis points = 100%.
 pub const BASIS_POINTS: u64 = 10_000;
@@ -59,10 +61,13 @@ fn scale(ticks: u64, bp: u32) -> u64 {
 /// re-applying does what `ApplyEffect` does for any effect.
 pub(crate) fn unbalance(state: &mut GameState, creature: Entity) {
     if let Some(reeling) = state.blueprints.id("OffBalance") {
-        state.commands.push_back(Command::ApplyEffect {
-            target: creature,
-            blueprint: reeling,
-        });
+        state.commands.push_back(
+            ApplyEffect {
+                target: creature,
+                blueprint: reeling,
+            }
+            .into(),
+        );
     }
 }
 
@@ -335,11 +340,14 @@ pub(crate) fn bleed_tick(state: &mut GameState, effect: Entity) {
     if !timed.is_active(state.now) {
         return;
     }
-    state.commands.push_back(Command::DealDamage {
-        target,
-        amount: bleeding.damage,
-        cause: DamageCause::Effect { effect },
-    });
+    state.commands.push_back(
+        Damage {
+            target,
+            amount: bleeding.damage,
+            cause: DamageCause::Effect { effect },
+        }
+        .into(),
+    );
     schedule_bleed(state, effect, bleeding.interval);
 }
 
@@ -362,6 +370,7 @@ mod tests {
     use crate::state::tests::bare_state;
     use crate::testkit::{last_log, sure_hits, thing};
     use crate::time::{Step, step};
+    use crate::verbs::Die;
 
     /// Bare state with an unscheduled player, so only timers move the clock.
     fn quiet_state() -> GameState {
@@ -377,7 +386,7 @@ mod tests {
 
     fn apply_bleeding_to(state: &mut GameState, target: Entity) -> Entity {
         let blueprint = state.blueprints.id("Bleeding").unwrap();
-        state.run(Command::ApplyEffect { target, blueprint });
+        state.run(ApplyEffect { target, blueprint }.into());
         *holding::attached(&state.world, target).last().unwrap()
     }
 
@@ -431,7 +440,7 @@ mod tests {
         state.world.despawn(target).unwrap();
         let (entities, log) = (state.world.len(), state.log.clone());
         let blueprint = state.blueprints.id("Bleeding").unwrap();
-        state.run(Command::ApplyEffect { target, blueprint });
+        state.run(ApplyEffect { target, blueprint }.into());
         assert_eq!(state.world.len(), entities);
         assert_eq!(state.log, log);
         assert!(state.timers.is_empty());
@@ -598,7 +607,7 @@ mod tests {
         let mut state = quiet_state();
         let dummy = thing("dummy").health(10).make(&mut state);
         let effect = apply_bleeding_to(&mut state, dummy);
-        state.run(Command::Die { entity: dummy });
+        state.run(Die { entity: dummy }.into());
         assert!(!state.world.contains(effect));
         let log = state.log.clone();
         run_until(&mut state, 1000);
@@ -683,6 +692,7 @@ mod openings {
     use crate::map::Tile;
     use crate::state::tests::bare_state_with;
     use crate::testkit::thing;
+    use crate::verbs::Ride;
 
     /// The real content, the player at (1, 1).
     fn state() -> GameState {
@@ -711,11 +721,14 @@ mod openings {
 
     fn shove(state: &mut GameState, target: Entity, tiles: i32) {
         let actor = state.player;
-        state.run(Command::Ride {
-            actor,
-            target,
-            rider: Rider::Shove { tiles },
-        });
+        state.run(
+            Ride {
+                actor,
+                target,
+                rider: Rider::Shove { tiles },
+            }
+            .into(),
+        );
     }
 
     fn goblin(state: &mut GameState, x: i32, y: i32) -> Entity {
@@ -815,7 +828,7 @@ mod openings {
 
     fn reel(state: &mut GameState, target: Entity) {
         let blueprint = state.blueprints.id("OffBalance").unwrap();
-        state.run(Command::ApplyEffect { target, blueprint });
+        state.run(ApplyEffect { target, blueprint }.into());
     }
 
     fn opened(state: &mut GameState) -> Vec<crate::fx::Fx> {

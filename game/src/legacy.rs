@@ -566,6 +566,7 @@ mod tests {
     use super::*;
     use crate::blueprint::Blueprints;
     use crate::command::{Command, DamageCause};
+    use crate::damage::Damage;
 
     fn pit_fighter() -> GameState {
         let data = Blueprints::load(&crate::testkit::data()).unwrap();
@@ -576,11 +577,14 @@ mod tests {
     fn a_death_records_its_cause_kit_and_skills() {
         let mut state = pit_fighter();
         let player = state.player;
-        state.run(Command::DealDamage {
-            target: player,
-            amount: 1000,
-            cause: DamageCause::Fall,
-        });
+        state.run(
+            Damage {
+                target: player,
+                amount: 1000,
+                cause: DamageCause::Fall,
+            }
+            .into(),
+        );
         assert!(state.game_over);
         let record = record(&state, "Ana");
         assert_eq!(record.name, "Ana");

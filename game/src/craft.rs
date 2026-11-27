@@ -625,10 +625,10 @@ const SCAVENGING_BP_PER_LEVEL: u32 = 250;
 mod tests {
     use super::*;
     use crate::blueprint::ComponentDef;
-    use crate::command::Command;
     use crate::entity::{Item, Name, Yield};
     use crate::state::tests::bare_state;
     use crate::testkit::thing;
+    use crate::verbs::Die;
 
     fn bones_at(state: &GameState, at: (i32, i32)) -> usize {
         state
@@ -655,10 +655,10 @@ mod tests {
     fn a_death_leaves_what_it_yields_where_it_fell() {
         let mut state = bare_state();
         let goblin = yielder(&mut state, CERTAIN_BP);
-        state.run(Command::Die { entity: goblin });
+        state.run(Die { entity: goblin }.into());
         assert_eq!(bones_at(&state, (2, 1)), 1);
         let never = yielder(&mut state, 0);
-        state.run(Command::Die { entity: never });
+        state.run(Die { entity: never }.into());
         assert_eq!(bones_at(&state, (2, 1)), 1, "a zero chance never yields");
         let bone = state
             .world
@@ -684,7 +684,7 @@ mod tests {
                 let player = state.player;
                 let _ = state.world.insert(player, (crate::entity::Learner, skills));
                 let goblin = yielder(&mut state, 2500);
-                state.run(Command::Die { entity: goblin });
+                state.run(Die { entity: goblin }.into());
                 total += bones_at(&state, (2, 1));
                 if total > 0 && level == 0 && bones_at(&state, (2, 1)) > 0 {
                     let xp = crate::skill::xp(&state.world, player, core.scavenging);

@@ -8,7 +8,8 @@ use rand::RngExt;
 use crate::ammo;
 use crate::cell::Rgb;
 use crate::combat::{self, Outcome, Strike, fire_strike, roll_strike, throw_strike};
-use crate::command::{Command, DamageCause};
+use crate::command::DamageCause;
+use crate::damage::Damage;
 use crate::effect::BASIS_POINTS;
 use crate::entity::{Appearance, Dead, EquippedOn, Found, Health, Position, Throwable};
 use crate::equipment;
@@ -373,7 +374,7 @@ pub(crate) fn fire(state: &mut GameState, actor: Entity, at: (i32, i32)) {
 }
 
 /// Sends `ready` toward `at`: it leaves its holder and comes to rest where
-/// `flight` says, and whoever is first in line takes `DealDamage`. The
+/// `flight` says, and whoever is first in line takes `Damage`. The
 /// damage roll is one combat-stream draw, made only when something is hit;
 /// ammunition then makes a second, for breaking.
 pub(crate) fn launch(state: &mut GameState, actor: Entity, ready: Ready, at: (i32, i32)) {
@@ -455,18 +456,21 @@ pub(crate) fn launch(state: &mut GameState, actor: Entity, ready: Ready, at: (i3
             .then(|| crate::effect::pay(state, target, ready.strike.spends))
             .flatten();
         let amount = crate::effect::paid(hit.amount, bonus);
-        state.commands.push_back(Command::DealDamage {
-            target,
-            amount: if outcome == Outcome::Graze {
-                amount / 2
-            } else {
-                amount
-            },
-            cause: DamageCause::Ranged {
-                attacker: actor,
-                types: hit.types,
-            },
-        });
+        state.commands.push_back(
+            Damage {
+                target,
+                amount: if outcome == Outcome::Graze {
+                    amount / 2
+                } else {
+                    amount
+                },
+                cause: DamageCause::Ranged {
+                    attacker: actor,
+                    types: hit.types,
+                },
+            }
+            .into(),
+        );
     }
     // An aimed full hit makes an opening; a dead target is skipped by the queue.
     if ready.strike.aimed && outcome == Outcome::Hit {
@@ -492,6 +496,7 @@ fn land(state: &mut GameState, item: Entity, (x, y): (i32, i32)) {
 mod tests {
     use super::*;
     use crate::cell::Rgb;
+    use crate::command::Command;
     use crate::command::{Move, Wait};
     use crate::entity::{AmmoKind, Armor, DamageType, OnHit, OnHitEntry, Stat};
     use crate::fx::take_fx;

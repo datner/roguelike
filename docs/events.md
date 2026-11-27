@@ -38,14 +38,12 @@ strikes, shots, throws, casts, damage, effects and death run as before.
 
 ## Events and handlers (`game/src/event.rs`)
 
-- An event is any `'static` struct (`BeforeTakeDamage`, `AttackOdds`, `CheckCast`,
-  `PerfectDodge`). No trait and no enum: the registry keys handler lists by `TypeId`.
+- An event is any `'static` struct (`AttackOdds`, `CheckCast`, `PerfectDodge`; an `Attempt<V>` or `Done<V>`). No trait and no enum: the registry keys handler lists by `TypeId`.
 - A handler is registered per (event, component), with the **side** it hears:
   `registry.on::<E, C>(priority, Side::On, |ctx, &C, ev| -> ControlFlow<E, E>)`. It runs only on
   holders that carry `C`, gets that holder's `&C` (the sword's `OnHit`, not the wielder's), and
   only when `E` is fired at its side: `Actor` (the one acting), `On` (what it acts on) or `Both`.
-  Every fire names the side it fires at, so armor (`On`) never softens the blow its wearer gives.|ctx, &C, ev| -> ControlFlow<E, E>)`. It runs only on holders
-  that carry `C`, and gets that holder's `&C` (the sword's `OnHit`, not the wielder's).
+  Every fire names the side it fires at, so armor (`On`) never softens the blow its wearer gives.
 - Priorities are named constants in `game/src/prio.rs`, unique per event type (`on` panics on a
   duplicate), so order never depends on registration order.
 - Registration happens once, in `state.rs` (`combat`, `spell`, `style`, `sleep`, `ai`, and
@@ -87,7 +85,7 @@ fire(AttackOdds, defender)        holders = [defender, chainmail, OffBalance, St
 | How | RNG | What handlers push goes to | For |
 |---|---|---|---|
 | `command::bracket(state, verb, cause)` | Attempt: clone, discarded; Done: real combat stream | Attempt: discarded; Done: `push` to `commands`, `react` to `set_off` | every bracketed verb (the plain ones in `verbs.rs`, `Move`, `Wait`) |
-| `command::dispatch(state, target, side, ev)` | real combat stream | `push` to `commands`, `react` to `set_off` | what really happens, until its verb moves: `BeforeTakeDamage`, `Damaged`, `AfterHit`, `PayCost` |
+| `command::dispatch(state, target, side, ev)` | real combat stream | `push` to `commands`, `react` to `set_off` | what really happens, until its verb moves: `PayCost` |
 | `command::set_off(state, target, side, ev)` | real combat stream | `state.set_off`, both | reactions set off by an action, not part of it: `PerfectDodge`, `Deflected` (ADR 0036) |
 | `state.events.fire` with a cloned RNG and a scratch `Out` | clone, discarded | discarded | questions not yet an Attempt: `AttackOdds`, `ModifyCast`, `CheckCast`, `CastRisk` |
 
@@ -136,9 +134,8 @@ such as the player's input or an AI's choice). `apply_commands` sends it to `bra
 
 | Event | Fired | Handlers (component: priority, side) |
 |---|---|---|
-| `BeforeTakeDamage` | `dispatch` at the target, `deal_damage` | `Armor`: `ARMOR`, On |
-| `Damaged` | `dispatch` at the target, `deal_damage` | none in play (tests) |
-| `AfterHit` | `dispatch` at the attacker, melee only | `OnHit`: `ON_HIT`, Actor |
+| `Attempt<Damage>` | the bracket: at the attacker (Actor), then the victim (On); `Ask` is `Taken` (amount, armor, kinds) | `Armor`: `ARMOR`, On |
+| `Done<Damage>` | the bracket, after the Do and the `Die` it pushed; `Result` is the damage dealt | `OnHit`: `ON_HIT`, Actor: only a melee cause that dealt more than 0 |
 | `AttackOdds` | question at the attacker (Actor), then the defender (On) | `Footwork` On, `Dozing` On, `Desperate` Actor, test `SureHits` Both |
 | `PerfectDodge` | `set_off` at the defender from `combat::announce` | `Style`: `RIPOSTE`, On |
 | `Deflected` | `set_off` at the defender from `combat::announce` | none |
@@ -154,24 +151,26 @@ such as the player's input or an AI's choice). `apply_commands` sends it to `bra
 - `Command` is a `Copy` enum. A verb's variant (`Move`, `Wait`, `PickUp`, `Drop`, `Equip`, `Unequip`, `Draw`,
   `Nock`, `Quiver`, `Study`, `Practice`, `Craft`, `Salvage`, `Close`, `Fall`, `Sink`, `Sprint`,
   `Descend`, `Ascend`, `WaitForPhase`, `FollowStyle`, `Recharge`, `UseUp`, `Dismiss`,
-  `ExpireEffect`, `ModifyDuration`) holds the verb and its cause; the rest (`Attack`, `Throw`,
-  `Fire`, `Cast`, `Perform`, `DealDamage`, `ApplyEffect`, `Die`, `SpendMana`, `Ride`, …) have a small applier `fn(&mut GameState, …)` until their verb moves.
+  `ExpireEffect`, `ModifyDuration`, `Damage` (`damage.rs`), `Die`, `ApplyEffect`, `SpendMana`, `Ride`,
+  `BleedTick`, `Regenerate`) holds the verb and its cause; the rest (`Attack`, `Throw`, `Fire`, `Cast`,
+  `Perform`) have a small applier `fn(&mut GameState, …)` until their verb moves. A timer's tick is
+  a verb too: `BleedTick` acts as the effect (reach `Own`), `Regenerate` as its holder.
   **Bookkeeping** (`UpdateFov`, `KeepLedger`, `AdvanceClock`) has no actor and is never
   bracketed.
 - `state.run(cmd)` pushes it and drains the queue. `apply_commands`, for each command:
   1. takes from `commands`, else from `set_off`;
   2. at `MAX_COMMANDS_PER_STEP` (1000) logs an error, clears both queues and the turn, and stops;
   3. a verb: runs it through `bracket`;
-  4. otherwise skips it if any of `participants()` is `Dead` (so a dying actor's queued follow-ups
-     fizzle), charges energy from `cost::of` (only `Throw`, `Fire`, `Cast`, `Perform` are priced there), and runs the applier, which may push commands and
+  4. otherwise skips it if any of `participants()` is `Dead`, charges energy from `cost::of` (only `Throw`, `Fire`, `Cast`, `Perform` are priced there), and runs the applier, which may push commands and
      fire events.
 
   Once both queues are empty it clears `state.turn`.
 - Order is first in, first out: what an applier causes goes to the back of the queue, never runs
   inside it. "A causes B and C, B causes D" runs A, B, C, D. Appliers also push directly
-  (`combat::blow` pushes `DealDamage`).
-- `deal_damage` queues `Die` before it fires `AfterHit`, so a killing blow's on-hit effects fizzle
-  on the dead, while `AfterHit` still fires and the combat stream's draws stay the same.
+  (`combat::blow` pushes `Damage`).
+- `Damage`'s Do queues `Die` (caused by the `Damage`) before its Done fires, so a killing blow's on-hit
+  effects fizzle on the dead (their `ApplyEffect` ends `Interrupted`), while `OnHit` still rolls
+  and the combat stream's draws stay the same.
 
 ## The turn loop (`game/src/time.rs`)
 
@@ -199,8 +198,8 @@ The same stages are written three times; most cross-cutting rules touch each.
 | Roll | `resolve` (combat stream) | `resolve` (combat stream) | fizzle, cover (spell stream); spells always strike what they catch |
 | Tell | `announce` (`set_off` `PerfectDodge`/`Deflected`) | `announce` | log line |
 | Opening | `effect::pay` on a hit | `effect::pay`; an aimed hit `unbalance`s | `effect::pay` per target |
-| Damage | push `DealDamage{Melee}` | push `DealDamage{Ranged}` | push `DealDamage{Spell}`, then `Ride` per `SpellRiders` |
-| After | `AfterHit` (in `deal_damage`) | none | none |
+| Damage | push `Damage{Melee}` | push `Damage{Ranged}` | push `Damage{Spell}`, then `Ride` per `SpellRiders` |
+| After | `Done<Damage>` (`OnHit`) | none | none |
 | Train | `skill::after_blow` | `skill::after_blow` | `skill::train` |
 
 ## Worked example: a parried goblin and a riposte
@@ -212,11 +211,11 @@ Attack → blow
    resolve          → PerfectDodge
    announce         → set_off(you, PerfectDodge) → Style riposte pushes Attack{you→goblin}
 commands: []   set_off: [Attack{you→goblin}]
-Attack{you→goblin} → blow → Hit → push DealDamage
-DealDamage → dispatch BeforeTakeDamage (Armor) → Health -= dealt → dispatch Damaged
-           → dead? push Die → dispatch(you, AfterHit) → OnHit pushes ApplyEffect
+Attack{you→goblin} → blow → Hit → push Damage
+Damage → Attempt<Damage> (Armor) → Do: Health -= dealt, dead? push Die
+       → Done<Damage> at you (OnHit pushes ApplyEffect)
 commands: [Die, ApplyEffect]
-Die → despawned;  ApplyEffect → participant dead, skipped
+Die → despawned;  ApplyEffect → participant gone, Interrupted
 ```
 
 ## Relations
