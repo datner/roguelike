@@ -3,219 +3,393 @@ permalink: roguelike/plans/modular-resolution
 title: modular-resolution
 type: note
 status: open
-open_slices: 9
+open_slices: 12
 ---
 
-# Plan: modular resolution — one strike pipeline, scoped by its use
+# Plan: modular resolution — every action bracketed by Attempt, Do, Done
 
-Summary: Melee, shots and spells resolve through one `resolve::strike` with a fixed event at every stage, every event knows the use it belongs to, and handlers see blueprints and the clock, so a new part that acts during a strike is a handler and RON, not a resolver edit; a riposte never strikes beyond reach.
-Read first: ADR 0037 (the decisions in short), `docs/modularity.md`, `docs/events.md`, ADR 0036, `game/CLAUDE.md` (event.rs, combat.rs, ranged.rs/aim.rs, spell.rs, technique.rs, style.rs).
+Summary: Every action anyone takes (a step, a pickup, a strike, damage, a cast) runs as Attempt (a question parts may refuse or rewrite), Do (the one mutation, no hooks) and Done (a notification with its exit), knows its actor, means, reach and cause, and handlers see blueprints and the clock, so a new means, damage type, hazard or item is data and a part, a new verb is one type, and a riposte never strikes beyond reach.
+Read first: ADR 0037 (the decisions in short), `docs/modularity.md`, `docs/events.md`, ADR 0036, `game/CLAUDE.md` (command.rs, event.rs, combat.rs, ranged.rs/aim.rs, spell.rs, technique.rs, style.rs).
 
 ## Goal
 
-The owner's aim: most new parts and mechanics are a contained change (a part, a handler, RON) that
-hooks into resolution. Today every new component needs the resolvers tweaked to fit it
-(`docs/modularity.md`, The measurement). Once this is built, the four worked cases in
-`docs/modularity.md` each take a part, a handler and at most one new command, and no edit to
-`resolve.rs`, `combat.rs`, `ranged.rs` or `spell.rs`. Nothing a player sees changes, except that a
-riposte no longer answers a shot from across the room.
+The owner's aim is that most new parts and mechanics are a contained change (a part, a handler,
+RON) that hooks into resolution. Today every new component needs the resolvers tweaked to fit it
+(`docs/modularity.md`). Once this is built, these are contained, and slice 11 proves it:
+
+- psionic attacks;
+- a lava tile;
+- food poisoning;
+- spell crits;
+- heal on any crit;
+- a style's bleed on melee crits.
+
+Nothing a player sees changes, except that a riposte no longer answers a shot from across the room.
 
 ## Decisions
 
-- **Options taken.** 1 (one pipeline), 2 (a use on every event) and 3 (a wider `Ctx`, without a
-  per-event RNG) from `docs/modularity.md`; 4 (a generic reaction part) is the next plan, since it
-  needs these and its content is the owner's to choose. ADR 0037 records them.
-- **Words.** A **use** (`Use`, `UseId`) is ADR 0036's "action": the glossary keeps "action" for
-  the player's input. A **delivery** is how a strike reaches its target; a **stage** one fixed step
-  of `resolve::strike`; a **reaction** a use set off by another. **Question** and **notification**
-  are the two kinds of event, as `docs/events.md` uses them.
-- **The `Use`.** Fields: `id: UseId`, `actor`, `delivery: Delivery` (`Melee`, `Missile`,
-  `Spell`), `via: Option<Entity>` (technique, spell or missile), `skills: Vec<SkillId>`,
-  `follows: Vec<SkillId>` (the followed styles' skills, from `style::following`), `weapon:
-  Option<Entity>`, `cause: Option<UseId>`. Built by `Use::of(world, blueprints, actor, how)`, pure;
-  `How` is `Bump`, `Technique(e)`, `Shot`, `Throw(item)`, `Cast(spell)`. It replaces the skill lists
-  that `skill::melee`, `skill::cast` and `blow_strike` hand around today, where they are the same
-  thing.
-- **Where uses live.** `GameState.uses: Uses`, a `BTreeMap<UseId, Use>` plus a counter, cleared
-  when `apply_commands` has drained `commands` and `set_off`. Not saved; `UseId` is never stored in
-  a component. Commands that carry on a use take `use_id: Option<UseId>`: `DealDamage`, `Ride`,
-  `ApplyEffect`, `Attack`. `None` is a command outside any use (a bleed tick).
-- **Minted where a use starts:** the appliers of `Attack` (a bump, or a reaction), `Fire`,
-  `Throw`, `Cast`, `Perform`, and a rune's burst (its own use, the caster as actor, no cause). A
-  reaction's `Attack` carries the cause's id and the applier mints a new use with `cause` set.
-- **`Ctx`.** Add `blueprints: &Blueprints`, `now: Tick`, `during: Option<&Use>`. `fire`,
-  `dispatch`, `set_off` and the question helpers take the use (`Option<&Use>`) and build `Ctx`
-  with it. Remove event fields a handler can now work out (`Mastery` on the cast events, a carried
-  `now`). The RNG stays the combat stream (ADR 0037).
-- **The stages** are ADR 0037's table, in that order. `resolve::strike(state, &use_, target,
-  roll: Roll) -> Outcome`, `Roll::Odds(strike)` or `Roll::Given(outcome)` (a spell: it always
-  strikes what it catches). `resolve::preview(state, &use_, target, strike) -> (Odds, Reasons)` is
-  the question stages, for `aim`, `combat::odds` and `spell::inspect_cast`.
-- **What stays in a delivery.** Melee: the weapon, reach, `Strikes` victims, the shove, a deflected
-  striker unbalanced. Missile: flight, landing or breaking, the aimed hit's `unbalance`. Spell:
-  footprint, fizzle, cover, `SpellRiders`. A delivery calls `resolve::strike` once per creature it
-  strikes; it never fires a stage's event itself.
-- **Draw order.** Slice 3 keeps melee's draws as they are. Slices 4 and 5 may reorder a path's
-  combat draws to fit the shared order; if they do, run `cargo balance`, commit the report, and
-  name the moved numbers in the report to the main session (noise, not balance).
-- **`Struck`** replaces `PerfectDodge` and `Deflected`: `Struck { outcome, crit, side }`,
-  `set_off` at the defender (`side: Defender`), then at the attacker. Riposte handles it on
-  `Outcome::PerfectDodge` at the defender.
-- **Crit.** `CritOdds { chance_bp: 0, damage_pct: 0 }`, asked at the attacker then the defender;
-  rolled on the combat stream only when `chance_bp > 0`; a crit adds `damage_pct` to the damage.
-  No content answers it in this plan, so no number is set here.
-- **`AfterHit`** fires for every delivery from `deal_damage`; `OnHit` returns at once unless
-  `during` is a melee use, so shots stay untyped (`game/CLAUDE.md`, ranged.rs).
-- **Reach.** The melee delivery refuses (no strike, no draw, no log) a target farther than the
-  weapon's reach (adjacent today). Why: it is the invariant every caller of `Attack` assumed.
-- **Principles follow the use.** `style::principle` takes the `Use` and answers only for a style
-  whose skill is in `use_.follows`. The riposte builds the defender's bump with `Use::of` and
-  strikes only if that use follows the style.
-- **Proof of containment** (slice 7): parts that live in `testkit` only, registered by its
-  `register`, each exercising one worked case through all three deliveries with no edit outside
-  `testkit.rs` and the test module.
+**Words.**
+
+- An **action** is what anything does (`Action`, `ActionId`). `PlayerAction` stays as the player's
+  request for one. A **reaction** is an action with a cause.
+- **Attempt**, **Do** and **Done** are the bracket's three parts. **Exit** is how a Done ended.
+- A **means** is what an action is (melee, psionic…). A **reach** is how it finds what it acts on.
+- A **verb** is a kind of action (`impl Verb`). **Bookkeeping** is a command with no actor.
+- A **turn** keeps its glossary meaning; `GameState.turn` holds the actions one turn causes.
+- All of these are in `docs/glossary.md`.
+
+**The `Action`.**
+
+- Fields:
+  - `id: ActionId`, `verb: VerbId`, `actor: Entity`;
+  - `on: On` (`Creature(e)`, `Tile(x, y)`, `Item(e)`, `Nothing`);
+  - `means: Means`, a small set of `MeansId`;
+  - `reach: Reach` (`Contact`, `Flight`, `Footprint`, `Place`, `Own`);
+  - `skills: Vec<SkillId>`, and `follows: Vec<SkillId>` (the followed styles' skills, from
+    `style::following`);
+  - `with: Option<Entity>`, the weapon, technique, spell or missile;
+  - `cause: Option<ActionId>`.
+- Built by `Action::of(world, blueprints, verb, actor, on, how)`, pure, so appliers, handlers
+  (building a riposte) and previews build it the same way.
+- It replaces the skill lists that `skill::melee`, `skill::cast` and `blow_strike` hand around,
+  where they are the same list.
+- Its actor need not be a creature: an effect's tick acts as the effect, a hazard as itself.
+
+**The bracket.**
+
+`command::bracket<V: Verb>(state, v, cause)` is the one way an action runs. In order:
+
+1. Mint the action into `state.turn`.
+2. Fire `Attempt<V>` as a question (cloned RNG, `out` discarded) at the actor, then at `on`.
+3. If refused, or a participant is `Dead` (`Exit::Interrupted`), skip the Do.
+4. Otherwise charge energy and run `V::act` (the Do).
+5. Fire `Done<V>`, then `Done<Any>`, at the actor, then at `on`, with the exit.
+
+`Done<Any>` carries no verb payload; it is for cross-verb parts such as "any action wakes a
+sleeper".
+
+**Verb types.**
+
+- `Attempt<V>` holds `{ action, verb: V::Ask, refused: Option<Why> }`. `V::Ask` is the verb's
+  answer fields: `Strike` has odds, crit chance and crit percent; `Move` has the destination;
+  `Damage` has the amount. A verb with nothing to ask uses `()`.
+- `trait Verb` has:
+  - `type Ask`;
+  - `fn actor`;
+  - `fn on`;
+  - `fn participants`;
+  - `fn cost` (replacing `cost::of`'s arm);
+  - `fn ask(&self, state) -> Self::Ask`;
+  - `fn act(self, state, &Action, Self::Ask)`.
+- `Command` becomes one variant per verb, each holding the verb's struct, plus the bookkeeping
+  variants. `apply_commands` matches once, to call `bracket` or the bookkeeping fn.
+
+**Pushing.**
+
+- `ctx.out.push(cmd)` carries on the current action (same id, to `commands`).
+- `ctx.out.react(cmd)` is a reaction: a new id, `cause` set, to `set_off`.
+- Today's dispatch-or-set_off choice at the fire site goes away.
+
+**Split, never hook.**
+
+A Do that has a step a part might want is split into actions:
+
+- `Strike`'s Do rolls the outcome and the crit, pays the opening, then pushes `Damage`, then rides.
+- `Damage`'s Do subtracts health and pushes `Die`.
+- `Cast`'s Do pushes `Pay` (the discipline that claimed it in the Attempt), then a `Strike` per
+  creature its footprint catches.
+- `Fire` and `Throw` fly, then push a `Strike` at the creature hit and a `Land { missile, after }`.
+  `Land`'s Do reads the strike's outcome from `state.turn` (which keeps each action's exit, and a
+  strike's outcome) and lands or breaks the missile. The queue order (`Strike`, `Land`, then
+  `Damage`) keeps today's draws: outcome, damage roll, break roll.
+
+**Old events fold in.**
+
+| Old event | Becomes |
+|---|---|
+| `AttackOdds` | `Attempt<Strike>` |
+| `PerfectDodge`, `Deflected` | `Done<Strike>`, by outcome |
+| `BeforeTakeDamage` | `Attempt<Damage>` |
+| `Damaged`, `AfterHit` | `Done<Damage>` |
+| `ModifyCast`, `CheckCast`, `CastRisk` | `Attempt<Cast>` |
+| `PayCost` | the `Pay` verb |
+
+Each old handler moves to its new event with its priority. `OnHit` answers `Done<Damage>` only for
+a melee means, so shots keep their untyped damage.
+
+**`Ctx`.**
+
+- Add `blueprints: &Blueprints`, `now: Tick` and `during: Option<&Action>`.
+- Remove event fields a handler can work out (`Mastery`, a carried `now`).
+- The RNG stays the combat stream.
+- No container (ADR 0037).
+
+**Means and damage types as data.**
+
+- `data/means.ron` lists each means with `rolls: bool`: whether a `Strike` of it rolls odds or
+  always lands. It is loaded into `Blueprints` and named by blueprints (`means: ["Melee"]` on a
+  weapon, a spell, a technique).
+- `DamageType` becomes `DamageTypeId` from `data/damage.ron`, its names saved as names (as skills
+  are), with `SAVE_VERSION` bumped.
+
+**Reach, principles, draw order.**
+
+- **Reach.** `Attempt<Strike>` is refused (no draw, no log) when `reach` is `Contact` and the
+  target is beyond the weapon's reach (adjacent today).
+- **Principles.** `style::principle` takes the `Action` and answers only for a style whose skill is
+  in `follows`. `riposte` handles `Done<Strike>` (outcome `PerfectDodge`, at the defender, a melee
+  means), builds its own `Strike` with `Action::of`, and reacts only if that follows the style.
+- **Draw order.** Every slice keeps today's draws except slice 7, which may reorder a path's combat
+  draws to fit `Strike`. If it does, run `cargo balance`, commit the report and name the moved
+  numbers in the report to the main session (noise, not balance).
+- **Proof of containment** (slice 11): parts, means and one verb that live in `testkit` and test
+  data only, each a worked case, with no edit to `command.rs`, `combat.rs`, `ranged.rs` or
+  `spell.rs`.
 
 ## Slices
 
 ### 1. A wider `Ctx` — open (development)
 
-- Add `blueprints: &Blueprints` and `now: Tick` to `event::Ctx`; fill them at every place a
-  `Ctx` is built (`command::dispatch`, `command::set_off`, the question helpers, `fire_traced`).
-- Remove `Mastery` from the cast events and any carried `now`; let the handlers that read them
-  work it out from `ctx`. Why: ADR 0037, events stop carrying what a handler can compute.
-- Drop the `dead_code` expectation on `Ctx.map` only if a handler now reads it; otherwise leave it.
+- Add `blueprints: &Blueprints` and `now: Tick` to `event::Ctx`. Fill them at every place a `Ctx`
+  is built (`command::dispatch`, `command::set_off`, the question helpers, `fire_traced`).
+- Remove `Mastery` from the cast events and any carried `now`. Let the handlers that read them
+  work it out from `ctx`. Why: ADR 0037; events stop carrying what a handler can compute.
 
-Done when: no event carries `Mastery` or a `now` a handler could read from `ctx`, all tests pass
-unchanged, `cargo balance --check` reports no moved number, `scripts/check.sh --changed` is green,
-the slice is marked done and committed.
+Done when: all of these hold.
+- no event carries `Mastery` or a `now` a handler could read from `ctx`;
+- all tests pass unchanged;
+- `cargo balance --check` reports no moved number;
+- `scripts/check.sh --changed` is green;
+- the slice is marked done and committed.
 
-### 2. The use — open (design)
+### 2. The bracket, with two verbs — open (design)
 
-- Add `game/src/resolve.rs` with `Use`, `UseId`, `Delivery`, `How`, `Uses` and `Use::of`
-  (Decisions, The `Use`). Register the module in `lib.rs`; nothing is re-exported.
-- Add `GameState.uses`; clear it in `apply_commands` once both queues are empty.
-- Mint a use in the appliers Decisions lists; pass it to every `fire`/`dispatch`/`set_off` those
-  paths make, so `ctx.during` is set; add `use_id: Option<UseId>` to `DealDamage`, `Ride`,
-  `ApplyEffect` and `Attack` and pass it on, so `deal_damage` and the riders look it up.
-- Replace the skill lists handed between `skill::melee`/`skill::cast`/`blow_strike` and training
-  with `use_.skills` where they are the same list. Why: one place decides what a use uses.
-- Test: `Use::of` for each `How`; every event a bump, a shot and a cast fire sees `during` with
-  the right delivery (a testkit handler that records it); the table is empty after `state.run`;
-  a bleed tick's `DealDamage` has none.
+- Add `game/src/action.rs` with `Action`, `ActionId`, `On`, `Reach`, `Turn`, `Exit`,
+  `Attempt<V>`, `Done<V>`, `Done<Any>`, `trait Verb` and `bracket` (Decisions, The bracket).
+  `Means` is a stub of one id until slice 9.
+- Add `GameState.turn`. Clear it once both queues drain.
+- Give `Ctx` `during`. Give `Ctx.out` `push`/`react` (Decisions, Pushing); keep today's plain push
+  working as `push` until the last verb moves.
+- Move `Wait` and `TryMove` onto `bracket` as the pattern. Bookkeeping stays as it is.
+- Test:
+  - a testkit part refusing `Attempt<Move>` stops the step and gets `Done<Move>` with `Refused`;
+  - a part on `Done<Any>` sees both verbs;
+  - a dead actor's queued move ends `Interrupted`;
+  - `turn` is empty after `state.run`;
+  - a preview (Attempt alone) pushes nothing.
 
-Done when: the tests above pass, all existing tests pass unchanged, `cargo balance --check`
-reports no moved number, `scripts/check.sh --changed` is green, the slice is marked done and
-committed.
+Done when: all of these hold.
+- the tests above pass;
+- all existing tests pass unchanged;
+- `cargo balance --check` reports no moved number;
+- `scripts/check.sh --changed` is green;
+- the slice is marked done and committed.
 
-### 3. Riposte within reach, principles by use — open (development)
+### 3. Every plain verb bracketed — open (development)
 
-- In `command::attack`, refuse a target beyond the wielded weapon's reach before any draw
-  (Decisions, Reach).
-- Make `style::principle` take the `Use` (Decisions, Principles follow the use); in
-  `style::riposte`, build the defender's bump with `Use::of` and push the `Attack` (with the
-  cause's `UseId`) only when the riposte follows the style and `ctx.during` is a melee use.
-- Remove `#[ignore]` from `a_riposte_never_strikes_beyond_reach` in `style.rs`; add a test that a
-  perfect dodge of a real shot (a sure dodge via a testkit `AttackOdds` part) sets off no riposte,
-  and one that a riposte with a buckler in the off hand (not fencing) does not strike.
+- Move every non-combat verb onto `bracket` in the pattern slice 2 set:
+  - `PickUp`, `Drop`, `Equip`, `Unequip`;
+  - `Draw`, `Nock`, `Quiver`;
+  - `Study`, `Practice`, `Craft`, `Salvage`;
+  - `Close`, `Fall`, `Sink`, `Sprint`, `Descend`, `Ascend`, `WaitForPhase`, `FollowStyle`;
+  - `Recharge`, `UseUp`, `Dismiss`, `ExpireEffect`, `ModifyDuration`.
+- Delete each verb's arm in `cost::of` and `participants` as it moves.
+- Move `Stumbles`' read out of `command.rs` into a handler on `Attempt<Move>`. Why: it is the case
+  that shows the move path is contained.
+- If a verb's applier holds a step a part might want, leave it whole and list it under `Open`.
+  Why: splitting is a design call (Decisions, Split, never hook).
 
-Done when: the tests above pass, the existing riposte tests pass, `scripts/check.sh --changed` is
-green, the slice is marked done and committed.
+Done when: all of these hold.
+- only the verbs slices 4–8 move, and bookkeeping, still have arms in `cost::of`;
+- all tests pass unchanged;
+- `cargo balance --check` reports no moved number;
+- `scripts/check.sh --changed` is green;
+- the slice is marked done and committed.
 
-### 4. The pipeline, melee first — open (design)
+### 4. Damage, effects and death bracketed — open (development)
 
-- Add `resolve::strike` and `resolve::preview` (Decisions, The stages), with the stages that exist
-  today: odds, roll, the outcome's notifications (still `PerfectDodge`/`Deflected` here), opening,
-  damage, after (ledger, `sleep::harmed`, `skill::after_blow`).
-- Make `combat::blow` the melee delivery: weapon, `blow_strike`, then `resolve::strike`; the
-  deflected striker's `unbalance` stays in the delivery. Make `combat::odds` call
-  `resolve::preview`.
+- Move `DealDamage` to the `Damage` verb, `ApplyEffect`, `Die`, `Ride`, `SpendMana` and the
+  effects' ticks (`BleedTick`, `Regenerate`) onto `bracket`.
+- Make an effect's tick act as the effect, with `Own` reach.
+- Fold `BeforeTakeDamage` into `Attempt<Damage>`, and `Damaged` and `AfterHit` into
+  `Done<Damage>` (Decisions, Old events fold in). Scope `OnHit` to a melee means.
+- Keep `deal_damage`'s order: `Die` is pushed before `Done<Damage>` fires, so a killing blow's
+  on-hit effects fizzle as today.
+
+Done when: all of these hold.
+- the `Armor` and `OnHit` tests pass on their new events;
+- all tests pass unchanged;
+- `cargo balance --check` reports no moved number;
+- `scripts/check.sh --changed` is green;
+- the slice is marked done and committed.
+
+### 5. The melee strike — open (design)
+
+- Add the `Strike` verb (Decisions, Split, never hook):
+  - its `Ask` holds the odds, the crit chance and the crit percent;
+  - `Attempt<Strike>` replaces `AttackOdds`, keeping `asking` as which side answers;
+  - its Do runs `combat::resolve`, rolls a crit only when the chance is above zero, pays the
+    opening, and pushes `Damage`.
+- Make `Attack` the bump: weapon shapes, the shove, then a `Strike` per victim.
+- Make `combat::blow` and `combat::odds` go through `Strike`'s Attempt and Do. Keep the opening's
+  sure rule after every part has answered (ADR 0036).
+- Fold `PerfectDodge` and `Deflected` into `Done<Strike>`. The deflected striker's `unbalance` is
+  `Strike`'s Do.
 - Keep melee's combat draws in today's order. Why: this slice is a move, and the bench proves it.
-- If `technique`'s blow already goes through `combat::blow`, leave it; slice 6 moves its own copy.
 
-Done when: `combat::blow` fires no stage event itself, all tests pass unchanged, `cargo balance
---check` reports no moved number, `scripts/check.sh --changed` is green, the slice is marked done
-and committed.
+Done when: all of these hold.
+- `combat.rs` fires no `AttackOdds`, `PerfectDodge` or `Deflected`;
+- all tests pass unchanged;
+- `cargo balance --check` reports no moved number;
+- `scripts/check.sh --changed` is green;
+- the slice is marked done and committed.
 
-### 5. Shots and spells on the pipeline — open (development)
+### 6. Riposte within reach, principles by action — open (development)
 
-- Make `ranged::launch` a missile delivery: flight, then `resolve::strike` with
-  `Roll::Odds(ready.strike)`, then landing or breaking from the outcome.
-- Make the strike half of `spell::cast` (and a rune's burst) a spell delivery: per creature caught,
-  `resolve::strike` with `Roll::Given(Outcome::Hit)`, then `Ride` per `SpellRiders`.
-- Make `spell::inspect_cast`'s strike numbers and `aim`'s shot odds come from `resolve::preview`.
-- If a path's draws reorder, follow Decisions, Draw order.
+- Add the reach refusal to `Attempt<Strike>` (Decisions, Reach, principles, draw order).
+- Make `style::principle` take the `Action`. Move `riposte` to `Done<Strike>` as Decisions says,
+  reacting through `ctx.out.react`.
+- Remove `#[ignore]` from `a_riposte_never_strikes_beyond_reach` in `style.rs`.
+- Add tests:
+  - a perfect dodge of a real shot sets off no riposte (a sure dodge via a testkit
+    `Attempt<Strike>` part);
+  - a riposte with a buckler in the off hand (not fencing) does not strike.
 
-Done when: `ranged.rs` and `spell.rs` fire no stage event and call `effect::pay` nowhere, all
-tests pass (a test that pinned a seeded draw is updated only where the reorder explains it),
-`scripts/check.sh --changed` is green, the slice is marked done and committed.
+Done when: all of these hold.
+- the tests above pass;
+- the existing riposte tests pass;
+- `scripts/check.sh --changed` is green;
+- the slice is marked done and committed.
 
-### 6. Techniques, aim and the new stages — open (development)
+### 7. Shots and throws — open (development)
 
-- Move the copies of odds, opening and damage in `technique.rs` and `aim.rs` onto
-  `resolve::strike`/`resolve::preview`.
-- Add `Struck` and replace `PerfectDodge`/`Deflected` with it (Decisions, `Struck`); move the
-  riposte's handler onto it.
-- Add the crit stage (Decisions, Crit), with its `prio` constants and no handler in play.
-- Fire `AfterHit` for every delivery; scope `OnHit` to melee uses (Decisions, `AfterHit`).
-- Test: the crit stage draws nothing at chance zero (a seeded bump with a testkit part answering
-  `CritOdds` at zero leaves the combat stream where the same bump without it does).
+- Move `Fire` and `Throw` onto `bracket`. Their Do flies (`ranged::flight`) and pushes a `Strike`
+  with `Flight` reach at the creature hit.
+- Add the `Land` verb (Decisions, Split, never hook). An aimed hit's `unbalance` goes in
+  `Strike`'s Do, read from the action's `with` (a drawn launcher).
+- Make `aim`'s shot odds an `Attempt<Strike>` preview.
+- If the draws reorder, follow Decisions, Reach, principles, draw order.
 
-Done when: `rg "fn odds_explained|effect::pay\(" game/src` finds them only in `resolve.rs` and
-`effect.rs`, the test above passes, `cargo balance --check` reports no moved number beyond those
-slice 5 named, `scripts/check.sh --changed` is green, the slice is marked done and committed.
+Done when: all of these hold.
+- `ranged.rs` calls neither `combat::resolve` nor `effect::pay`;
+- all tests pass (a test that pinned a seeded draw is updated only where the reorder explains it);
+- `scripts/check.sh --changed` is green;
+- the slice is marked done and committed.
 
-### 7. Proof of containment — open (development)
+### 8. Casts and techniques — open (design)
 
-- In `testkit.rs` only, add parts and handlers for the worked cases in `docs/modularity.md`: a
-  part answering `CritOdds` for spell uses; a part on `Struck` that applies an effect on any crit;
-  a style-scoped part on `Struck` that skips unless `during.follows` holds its skill.
-- Test each through a bump, a shot and a cast (sure crits via the first part, `sure_hits`).
-- If any case cannot be built without an edit outside `testkit.rs` and the tests, stop and report
-  it as `blocked` with the edit it needs. Why: that edit is a missing stage, the main session's to
-  add to ADR 0037.
+- Move `Cast` onto `bracket`. `ModifyCast`, `CheckCast` and `CastRisk` fold into `Attempt<Cast>`;
+  `PayCost` becomes the `Pay` verb pushed by `Cast`'s Do; each creature caught gets a `Strike`
+  with `Footprint` reach on a non-rolling means.
+- Move a rune's burst onto `bracket` the same way, as its own action with the caster as actor and
+  no cause.
+- Move `Perform` onto `bracket`. Its blows are `Strike`s, and `technique.rs`'s copies of odds,
+  opening and damage go.
+- Make `spell::inspect_cast`, and the technique and spell paths of `aim`, Attempt previews.
+- Test that the echo gap in `docs/modularity.md` is gone in the form this plan allows: a testkit
+  part reacting to `Done<Cast>` with a `Strike` pays nothing and stops when its target is dead.
 
-Done when: the tests pass, `git diff --stat` for the slice touches only `testkit.rs` and test
-modules, `scripts/check.sh --changed` is green, the slice is marked done and committed.
+Done when: all of these hold.
+- `spell.rs` and `technique.rs` call neither `combat::resolve` nor `effect::pay`;
+- all tests pass;
+- `scripts/check.sh --changed` is green;
+- the slice is marked done and committed.
 
-### 8. The docs — open (mechanical)
+### 9. Means as data — open (development)
 
-- Rewrite `docs/events.md`'s "The three strike paths" as the pipeline's stages and deliveries,
-  "Handlers in play" with `Struck`/`CritOdds`, the `Ctx` paragraph with `blueprints`, `now`,
-  `during`, and the worked riposte example with the use.
-- In `docs/modularity.md`, mark each cause and gap fixed by this plan, with its slice; leave the
-  echo and the generic reaction part open.
-- Set ADR 0037's `status` to accepted and its row in `docs/decisions/README.md` to Accepted.
-- Update `game/CLAUDE.md`: a `resolve.rs` rule (the only strike resolver; deliveries never fire a
-  stage event), and `event.rs`'s `Ctx` list.
+- Add `data/means.ron` (`Melee`, `Missile`, `Spell` with today's rolling) and its loader in
+  `Blueprints`.
+- Let blueprints name means on weapons, missiles, spells and techniques; default each to today's
+  delivery. Run `scripts/fixtures.sh` (the data's format changes).
+- Scope `Footwork` and every other part that today assumes a delivery by its means.
+- Test:
+  - a means from data that does not roll always lands;
+  - a part scoped to it answers only its actions.
 
-Done when: `scripts/check.sh --changed` is green, the slice is marked done and committed.
+Done when: all of these hold.
+- no `match` on a delivery remains in `game`;
+- the tests pass;
+- `scripts/check.sh --changed` is green;
+- the slice is marked done and committed.
 
-### 9. The whole check — open (mechanical)
+### 10. Damage types as data — open (development)
 
-- Run `scripts/check.sh full`; fix only what fails because of this plan.
-- Run `cargo balance --check`; if numbers moved, commit `bench/report.*` and list them.
+- Replace `DamageType` with `DamageTypeId` from `data/damage.ron`, the seven of today. Armor
+  resists by id; saves keep names; bump `SAVE_VERSION`; run `scripts/fixtures.sh`.
+- Test that a damage type added only in test data is resisted by armor that names it.
 
-Done when: `scripts/check.sh full` is green, the slice is marked done and committed.
+Done when: all of these hold.
+- `DamageType` is gone;
+- the save round-trip tests pass;
+- `scripts/check.sh --changed` is green;
+- the slice is marked done and committed.
+
+### 11. Proof of containment — open (development)
+
+Build each of these in `testkit.rs` and test data only, and test each:
+
+- a psionic means that does not roll, a spell using it, and a helm part halving it on
+  `Attempt<Damage>`;
+- a lava part on `Done<Move>` reacting with a `Place`-reach `Strike`;
+- an `Eat` verb (one type and `impl Verb`, the one edit allowed outside testkit: its `Command`
+  variant), and a `Tainted` part on `Done<Eat>` applying a poison whose ticks are `Own`-reach
+  actions;
+- a part answering `Attempt<Strike>` with crit chance for spell means only;
+- a part on `Done<Strike>` applying an effect on any crit;
+- a style-scoped part on `Done<Strike>` that skips unless `during.follows` holds its skill.
+
+If any case needs an edit beyond those named, stop and report `blocked` with the edit. Why: that
+edit is a missing hook, the main session's to add to ADR 0037.
+
+Done when: all of these hold.
+- the tests pass;
+- the slice's diff touches only `testkit.rs`, test modules, test data and the one `Command`
+  variant;
+- `scripts/check.sh --changed` is green;
+- the slice is marked done and committed.
+
+### 12. Docs and the whole check — open (mechanical)
+
+- Rewrite `docs/events.md` for the bracket:
+  - the shape;
+  - `Ctx`;
+  - the three ways to fire, which become Attempt, `push` and `react`;
+  - handlers in play;
+  - the riposte example.
+
+  Delete "The three strike paths".
+- In `docs/modularity.md`, mark each cause and gap fixed, with its slice.
+- Set ADR 0037's `status` to accepted, and its row in `docs/decisions/README.md`.
+- Update `game/CLAUDE.md`:
+  - `command.rs`: every action goes through `bracket`, a new verb is an `impl Verb`;
+  - `event.rs`: `Ctx`'s fields;
+  - the `add-command` skill: the verb recipe.
+- Run `scripts/check.sh full` and `cargo balance --check`. If numbers moved, commit
+  `bench/report.*` and list them.
+
+Done when: all of these hold.
+- `scripts/check.sh full` is green;
+- the slice is marked done and committed.
 
 ## Out of scope
 
-- The generic reaction part (`Reacts`, option 4), `Command::Echo` and `Command::Heal`: the next
-  plan, once the owner picks the reactions content needs.
-- Any crit in content, and its numbers.
+- The generic reaction part (`Reacts`), `Echo` and `Heal` as content: the next plan, once the
+  owner picks the reactions content needs.
+- Any crit, psionic, hazard or food in content, and its numbers. Slice 11 builds them in tests
+  only.
 - A per-event RNG stream in `Ctx`.
-- Evented AI (`ai.rs` stays outside).
-- Openings counted per (use, creature): reading at the hit stays as ADR 0036 has it until an
-  action hits one creature twice.
+- Evented AI. AI decides outside events, and what it decides is bracketed.
+- An IoC container (ADR 0037, Consequences).
 
 ## Connections
 
-Exempt: rebuilds how combat, spells and techniques resolve, and builds no game system; no
-mechanism between systems changes.
+Exempt: rebuilds how every action resolves, and builds no game system; no mechanism between
+systems changes.
 
 ## Relations
 
 - part_of [[Plans]]
-- builds_on [[0037-one-strike-pipeline-scoped-by-its-use]]
+- builds_on [[0037-every-action-is-bracketed]]
 - builds_on [[modularity]]
 - builds_on [[events]]
 - builds_on [[0036-an-opening-is-sure-and-spent-by-an-action]]

@@ -1,0 +1,130 @@
+---
+permalink: roguelike/decisions/0037-every-action-is-bracketed
+title: 0037-every-action-is-bracketed
+type: note
+status: proposed
+---
+
+# 0037 — Every action is bracketed: Attempt, Do, Done
+
+Date: 2026-11-27
+
+Builds on [[0002-command-queue]] and gives [[0036-an-opening-is-sure-and-spent-by-an-action]] its
+action id.
+
+## Context
+
+[[modularity]] measured what the owner felt: nearly every new part edits a resolver. Of about 50
+mechanical parts, 13 act through a handler; the rest are switches that `combat`, `ranged`, `spell`
+and `command` read directly. There are four causes:
+
+- hook points exist only where someone once needed one;
+- melee, shot and spell strike repeat the same stages three times;
+- handlers see too little (`Ctx` has no blueprints and no clock);
+- no event says whose action it is or what kind, so no handler can scope itself.
+
+Walking, picking up and the rest fire no events at all, so `Stumbles` is read inside the move path
+for the same reason `Graze` is read inside `combat`. A test in `style.rs`
+(`a_riposte_never_strikes_beyond_reach`) confirmed what the last cause costs: a perfect dodge of a
+shot sets off the same `PerfectDodge` as a melee one, and the Fencing riposte strikes the archer
+across the room.
+
+## Decision
+
+- **An action** (`Action`, `ActionId`) is what anything does: a creature, an item, an effect, a
+  hazard. It records:
+  - its actor and its verb;
+  - what it acts on: a creature, a tile or an item;
+  - its **means**, which say what it is (below);
+  - its reach;
+  - the skills it uses and the styles it follows (`style::following`, computed once);
+  - its weapon or `via` (the technique, spell or missile);
+  - its `cause`, the action that set it off.
+
+  A **reaction** is an action with a cause. "Action" no longer means the player's input:
+  `PlayerAction` is the player's request for one.
+- **Every action is a bracket.** `apply_commands` runs each one the same way:
+  - **Attempt** is a question (`Attempt<V>`) at the actor, then at what it acts on. Handlers may
+    refuse it or rewrite it (its odds, its target, its amount). It never draws and never pushes.
+    A preview is an Attempt and nothing more, so `aim`, `combat::odds` and `inspect_cast` share the
+    action's code path.
+  - **Do** is the verb's applier, the one place that mutates. It fires no event and has no hooks.
+    Its rolls are on its subsystem's stream, a fixed number of draws.
+  - **Done** is a notification (`Done<V>`, then `Done<Any>`) at the actor, then at what it acted on.
+    It carries an `Exit`: `Did`, `Refused(why)` or `Interrupted` (a participant died first). It
+    always fires, as a bracket's release does, so a part can answer a refusal.
+- **A loaded Do is split into actions.** When one action has steps a part might want to hook, each
+  step is its own action pushed by the Do before it, never a special hook. A strike's Do rolls and
+  pays the opening, then pushes `Damage`; `Damage`'s Do pushes `Die`. The old stage events fold
+  in:
+  - `AttackOdds`, and a crit chance, become the `Attempt<Strike>` answer;
+  - `PerfectDodge` and `Deflected` become `Done<Strike>` with its outcome;
+  - `BeforeTakeDamage` becomes `Attempt<Damage>`;
+  - `Damaged` and `AfterHit` become `Done<Damage>`;
+  - `ModifyCast`, `CheckCast` and `CastRisk` become `Attempt<Cast>`;
+  - `PayCost` becomes a `Pay` action.
+- **A verb** is a type with `impl Verb`: its participants, its energy cost, its actor and its Do.
+  `Command` is a list of verbs, and `cost.rs`'s and `participants`'s matches go away. A command
+  with no actor is **bookkeeping** (`UpdateFov`, `KeepLedger`, `AdvanceClock`) and is not
+  bracketed.
+- **Pushing says what it is.** A handler's `ctx.out.push` carries on the current action, goes to
+  `commands` and inherits its id (an echo). `ctx.out.react` mints a reaction with this action as
+  cause and goes to `set_off` (a riposte), as ADR 0036 sketched.
+- **One turn's actions** live in `GameState.turn`, cleared when both queues drain and never saved.
+  Commands carry only an `ActionId`, so `Command` stays `Copy`. A cause that outlives the turn (who
+  poisoned you) is stored as data on what lasts (the effect), never as an id.
+- **Handlers see the action.** `event::Ctx` gains `blueprints`, `now` and `during: Option<&Action>`.
+  Events stop carrying what a handler can work out (`Mastery`, `now`). `Ctx` is the one
+  environment a handler gets: fixed, typed and grown only by an ADR. There is no service locator
+  or container (owner's question; see Consequences).
+- **What it is, is data; how it reaches, is code.** A **means** (melee, missile, spell, psionic,
+  environmental, poison) is a name in content and an id at runtime, as skills are. Each means says
+  whether it rolls odds or always lands. Parts scope by means: `Footwork` answers melee and missile
+  only. `DamageType` moves to data the same way. **Reach** is code, a small closed set: contact,
+  flight, footprint, place (a tile's occupant or enterer) and self.
+- **A melee strike needs reach.** `Attempt<Strike>` is refused beyond the reach of the action's
+  weapon, whoever asked for it. Reactions are actions, so the rule binds them.
+- **Style principles follow the action.** A principle answers only an action whose `follows` holds
+  its style. A riposte is a reaction built like any action, and it strikes only if that action
+  follows the style.
+- **Determinism** (ADR 0005). Attempt never draws. Each Do draws a fixed number of times, and adds
+  a roll only when a chance is above zero. Folding the three strike paths into one `Strike` may
+  reorder combat draws once; the bench is re-run and the moved numbers named.
+
+## Consequences
+
+The cost of each kind of new thing:
+
+| New thing | What it takes |
+|---|---|
+| A means, a damage type, a hazard, an item or a principle | data and at most a part with a handler on an Attempt or a Done |
+| A verb | a type and its `impl Verb` (the `add-command` recipe); its bracket comes free |
+| A reach | resolver code; rare |
+
+- **Worked cases:**
+  - a psionic attack is a means in RON;
+  - lava is a part on `Done<Move>` that reacts with a place-reach `Strike`;
+  - food poisoning is `Done<Eat>` on a `Tainted` food applying an effect whose ticks are self-reach
+    actions;
+  - spell crits answer `Attempt<Strike>` scoped to spell;
+  - heal on any crit, and a style's bleed on melee crits, handle `Done<Strike>`.
+- **No IoC container.** The event registry already inverts control: resolvers call parts they don't
+  know. `Ctx` is a typed reader environment, and the bracket and `turn` are the scope. A runtime
+  type-map container would trade compile-time borrows and visible RNG use for lookups that fail at
+  runtime.
+- **AI** decides outside events. Every action it decides runs through the bracket like the
+  player's.
+- **What waits for its own plan:** the generic reaction part (`Reacts`), `Echo`, `Heal`, and any
+  crit in content.
+- **RNG.** The RNG a handler gets stays the combat stream. Attempt never draws, so only Done
+  handlers could need another stream.
+
+## Relations
+- part_of [[Decisions]]
+- builds_on [[0002-command-queue]]
+- builds_on [[0036-an-opening-is-sure-and-spent-by-an-action]]
+- relates_to [[0005-rng-streams]]
+- relates_to [[0019-styles]]
+- relates_to [[modularity]]
+- relates_to [[events]]
+- relates_to [[modular-resolution]]

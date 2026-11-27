@@ -35,10 +35,11 @@ you which meaning keeps the bare word.
 
 - **blueprint** — a RON description of a kind of thing, resolved from its parents (`Blueprint`, ADR 0004). Not: prefab. (`archetype` is hecs storage.)
 - **part** — a reusable property a blueprint names, stored as an ECS component (the `add-part` skill). Say: "body part" in full for `BodyPart`.
-- **command** — a requested state change, queued and applied in order (`Command`, ADR 0002). Say: "action" is the player's input (`PlayerAction`) and the bench's `Act`.
-- **event** — a fact fired at an entity after something happened, for its parts to handle (ADR 0010). A **question** is fired on a cloned RNG and its pushed commands are thrown away (`AttackOdds`, previews); a **notification** is fired for real, with `dispatch` or `set_off` (`docs/events.md`).
-- **use** — one actor's doing and all it causes: actor, delivery, skills, styles followed, weapon, cause (`Use`, `UseId`, ADR 0037; ADR 0036's "action id"). A **reaction** is a use set off by another (a riposte). Not: action (the player's input).
-- **delivery** — how a strike reaches its target: melee, missile or spell (`Delivery`); the part of resolving that differs between them. A **stage** is one fixed step of `resolve::strike`, each with its event (ADR 0037).
+- **command** — a requested state change, queued and applied in order (`Command`, ADR 0002). A command with an actor is an action; one with none (`UpdateFov`) is **bookkeeping**.
+- **action** — what anything does, a creature, an item, an effect or a hazard: its actor, verb, what it acts on, means, reach, skills, styles followed and cause (`Action`, `ActionId`, ADR 0037). `PlayerAction` is the player's request for one; the bench's is `Act`. A **reaction** is an action set off by another (a riposte). A **verb** is a kind of action (`impl Verb`).
+- **bracket** — how every action runs: **Attempt** (a question parts may refuse or rewrite), **Do** (the one mutation, no hooks), **Done** (a notification with its **exit**: did, refused, interrupted) (ADR 0037). A Do with a step worth hooking is split into actions, never given a hook.
+- **means** — what an action is: melee, missile, spell, psionic… (`MeansId`, data); parts scope by it. **Reach** is how an action finds what it acts on: contact, flight, footprint, place, own (`Reach`, code).
+- **event** — a fact fired at an entity after something happened, for its parts to handle (ADR 0010). A **question** is fired on a cloned RNG and its pushed commands are thrown away (an Attempt, a preview); a **notification** is fired for real (a Done).
 - **tick** — the unit of game time (`time::Tick`); `GameState.now` is the current one. A **turn** is one creature acting.
 - **rng stream** — one seeded random sequence per subsystem (`Rngs`, ADR 0005). Say: "effects stream" in full for `Fx`; bare "stream" is neither.
 - **odds** — a hit's chance with its named reasons (`aim::Chances`). "chance" is fine for the number alone.
