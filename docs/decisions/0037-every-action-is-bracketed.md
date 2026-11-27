@@ -55,8 +55,17 @@ across the room.
     It reads what parts decided only from the `Ask` it was given, never by asking again. Its rolls
     are on its subsystem's stream, a fixed number of draws.
   - **Done** is a notification (`Done<V>`, then `Done<Any>`) at the actor, then at what it acted on.
-    It carries an `Exit`: `Did`, `Refused(why)` or `Interrupted` (a participant died first). It
-    always fires, as a bracket's release does, so a part can answer a refusal.
+    It carries an `Exit`: `Did(result)`, `Refused(why)` or `Interrupted` (a participant died
+    first). It always fires, as a bracket's release does, so a part can answer a refusal. Its
+    handlers may draw (the combat stream, as `OnHit` does today); an Attempt's never do.
+- **A Do reports a result.** Each verb has a `Result` its Do returns (a strike's outcome, a check
+  passed or failed, the damage dealt), carried on `Did` and kept in the turn.
+- **A refusal names who refused and why.** `Why { by: Entity, reason }`: `by` is the holder whose
+  part refused, `reason` a name from content, so a new kind of refusal is data, and the preview can
+  say it ("a shield stands in the way").
+- **Handlers can read the turn.** `ctx.turn` is the turn so far, read-only: each action's cause,
+  exit and result. It is how a part tells whether it has already answered this turn, or whether
+  the action before it passed.
 - **Many handlers, one answer.** An Attempt is a fold: each handler, in priority order and then
   holder order, gets the answer so far and returns it rewritten (`Continue`) or final (`Break`, a
   veto), as `fire`'s `try_fold` does today. A Done's handlers yield no value, only what they push.
@@ -82,13 +91,17 @@ across the room.
   `Command` is a list of verbs, and `cost.rs`'s and `participants`'s matches go away. A command
   with no actor is **bookkeeping** (`UpdateFov`, `KeepLedger`, `AdvanceClock`) and is not
   bracketed.
-- **Pushing says what it is.** A handler's `ctx.out.push` carries on the current action, goes to
-  `commands` and inherits its id (an echo). `ctx.out.react` mints a reaction with this action as
-  cause and goes to `set_off` (a riposte), as ADR 0036 sketched.
+- **Pushing says what it is.** Every bracketed command is its own action with its own id, and its
+  `cause` is the action that pushed it. A handler's `ctx.out.push` is a **consequence**: it goes to
+  `commands` and runs as part of what is resolving. `ctx.out.react` is a **reaction**: it goes to
+  `set_off` and runs once the action has resolved whole (a riposte). A rule that holds "once per
+  action" (ADR 0036's opening, spent by an action) reads the **root**: the first action in the
+  cause chain.
 - **One turn's actions** live in `GameState.turn`, cleared when both queues drain and never saved.
   Commands carry only an `ActionId`, so `Command` stays `Copy`. A cause that outlives the turn (who
   poisoned you) is stored as data on what lasts (the effect), never as an id.
-- **Handlers see the action.** `event::Ctx` gains `blueprints`, `now` and `during: Option<&Action>`.
+- **Handlers see the action.** `event::Ctx` gains `blueprints`, `now`, `during: Option<&Action>`
+  and `turn: &Turn`.
   Events stop carrying what a handler can work out (`Mastery`, `now`). `Ctx` is the one
   environment a handler gets: fixed, typed and grown only by an ADR. There is no service locator
   or container (owner's question; see Consequences).
@@ -102,7 +115,7 @@ across the room.
 - **Style principles follow the action.** A principle answers only an action whose `follows` holds
   its style. A riposte is a reaction built like any action, and it strikes only if that action
   follows the style.
-- **Determinism** (ADR 0005). Attempt never draws. Each Do draws a fixed number of times, and adds
+- **Determinism** (ADR 0005). An Attempt never draws. Each Do draws a fixed number of times, and adds
   a roll only when a chance is above zero. Folding the three strike paths into one `Strike` may
   reorder combat draws once; the bench is re-run and the moved numbers named.
 
@@ -123,6 +136,18 @@ The cost of each kind of new thing:
     actions;
   - spell crits answer `Attempt<Strike>` scoped to spell;
   - heal on any crit, and a style's bleed on melee crits, handle `Done<Strike>`.
+  - **a shield that stops one attack** is an effect whose part refuses `Attempt<Strike>` on the
+    `On` side, unless `ctx.turn` shows it has already refused one. Its `Done<Strike>` handler, on
+    its own refusal, pushes the effect's end: the check is pure, the spending is a Do. A shield
+    that absorbs one hit's damage instead answers `Attempt<Damage>` (before armor, the amount to
+    nothing, `Break`); which is content's choice.
+  - **a beguiling succubus** has a part that refuses `Attempt<Strike>` on the `On` side unless
+    the strike's cause is a `Resist` against her that passed (read from `ctx.turn`). On
+    `Done<Strike>` refused by her, it pushes `Resist { who: the attacker, against: her }`: a
+    check whose Do rolls. On `Done<Resist>`, passed, she pushes the strike again, with the resist
+    as its cause, so her Attempt lets it through; failed, she pushes the charm effect and a strike
+    at someone else beside the attacker, or the attacker itself, chosen on the combat stream.
+    The preview says she will test you before the blow. A check (`Resist`) is the one new verb.
 - **No IoC container.** The event registry already inverts control: resolvers call parts they don't
   know. `Ctx` is a typed reader environment, and the bracket and `turn` are the scope. A runtime
   type-map container would trade compile-time borrows and visible RNG use for lookups that fail at

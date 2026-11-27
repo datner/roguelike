@@ -63,7 +63,11 @@ Nothing a player sees changes, except that a riposte no longer answers a shot fr
 2. Fire `Attempt<V>` as a question (cloned RNG, `out` discarded) at the actor, then at `on`.
 3. If refused, or a participant is `Dead` (`Exit::Interrupted`), skip the Do.
 4. Otherwise charge energy and run `V::act` (the Do).
-5. Fire `Done<V>`, then `Done<Any>`, at the actor, then at `on`, with the exit.
+5. Record the exit in `state.turn`, then fire `Done<V>`, then `Done<Any>`, at the actor, then at
+   `on`, with the exit: `Did(V::Result)`, `Refused(Why { by, reason })` or `Interrupted`.
+
+`Why.reason` is a `ReasonId`, a name from `data/reasons.ron` (as means are), so a new kind of
+refusal is data and the preview can word it.
 
 Each fire is a fold over handlers, as `fire` is today. Handlers register with a side,
 `registry.on(prio, Side::On, handler)` (`Actor`, `On` or `Both`), and the registry calls a
@@ -80,6 +84,8 @@ sleeper".
   `Damage` has the amount. A verb with nothing to ask uses `()`.
 - `trait Verb` has:
   - `type Ask`;
+  - `type Result: Copy` (a strike's `Outcome`, a check's pass or fail, the damage dealt; `()` if
+    none);
   - `fn actor`;
   - `fn on`;
   - `fn participants`;
@@ -87,7 +93,7 @@ sleeper".
   - `fn ask(&self, state) -> Self::Ask`, the answer before any part;
   - `fn settle(&self, state, Self::Ask) -> Self::Ask`, the verb's rules after every part (the
     sure opening; by default it returns the answer as is);
-  - `fn act(self, state, &Action, Asked<Self::Ask>)`.
+  - `fn act(self, state, &Action, Asked<Self::Ask>) -> Self::Result`.
 - `Asked<A>` is what the Attempt yields: the settled answer and its trace (holder, before and
   after, per handler that changed it; today's `fire_traced`). `action::preview` and the bracket
   both produce it the same way, and the Do reads parts' decisions only from it.
@@ -96,9 +102,13 @@ sleeper".
 
 **Pushing.**
 
-- `ctx.out.push(cmd)` carries on the current action (same id, to `commands`).
-- `ctx.out.react(cmd)` is a reaction: a new id, `cause` set, to `set_off`.
+- Every bracketed command is its own action with its own id; its `cause` is the action whose
+  Do or handler pushed it.
+- `ctx.out.push(cmd)` is a consequence: to `commands`, part of what is resolving.
+- `ctx.out.react(cmd)` is a reaction: to `set_off`, after the action has resolved whole.
 - Today's dispatch-or-set_off choice at the fire site goes away.
+- `Turn::root(id)` follows causes to the first action. ADR 0036's "an opening is spent by an
+  action" reads it.
 
 **Split, never hook.**
 
@@ -109,8 +119,8 @@ A Do that has a step a part might want is split into actions:
 - `Cast`'s Do pushes `Pay` (the discipline that claimed it in the Attempt), then a `Strike` per
   creature its footprint catches.
 - `Fire` and `Throw` fly, then push a `Strike` at the creature hit and a `Land { missile, after }`.
-  `Land`'s Do reads the strike's outcome from `state.turn` (which keeps each action's exit, and a
-  strike's outcome) and lands or breaks the missile. The queue order (`Strike`, `Land`, then
+  `Land`'s Do reads the strike's exit (`Did(outcome)`) from `state.turn` and lands or breaks the
+  missile. The queue order (`Strike`, `Land`, then
   `Damage`) keeps today's draws: outcome, damage roll, break roll.
 
 **Old events fold in.**
@@ -130,7 +140,9 @@ damage and armor that absorbs a blow still stops its poison (ADR 0037).
 
 **`Ctx`.**
 
-- Add `blueprints: &Blueprints`, `now: Tick` and `during: Option<&Action>`.
+- Add `blueprints: &Blueprints`, `now: Tick`, `during: Option<&Action>` and `turn: &Turn` (each
+  action's cause, exit and result so far; read-only).
+- An Attempt's handlers never draw. A Done's may, on the combat stream.
 - Remove event fields a handler can work out (`Mastery`, a carried `now`).
 - The RNG stays the combat stream.
 - No container (ADR 0037).
@@ -176,17 +188,22 @@ Done when: all of these hold.
 ### 2. The bracket, with two verbs — open (design)
 
 - Add `game/src/action.rs` with `Action`, `ActionId`, `On`, `Reach`, `Turn`, `Exit`,
-  `Attempt<V>`, `Done<V>`, `Done<Any>`, `trait Verb` and `bracket` (Decisions, The bracket).
-  `Means` is a stub of one id until slice 9.
+  `Why`, `Attempt<V>`, `Done<V>`, `Done<Any>`, `trait Verb` and `bracket` (Decisions, The
+  bracket). `Means` is a stub of one id until slice 9.
+- Add `data/reasons.ron` and its loader in `Blueprints`, with the reasons today's refusals give.
+  Run `scripts/fixtures.sh`.
 - Add `GameState.turn`. Clear it once both queues drain.
 - Add `Side` to `EventRegistry::on`. Register today's handlers on the side their event reaches
   now: `Armor` on `On`, `OnHit` on `Actor`, and `asking`-based handlers on the side `asking` names
   (then drop `asking`).
-- Give `Ctx` `during`. Give `Ctx.out` `push`/`react` (Decisions, Pushing); keep today's plain push
-  working as `push` until the last verb moves.
+- Give `Ctx` `during` and `turn`. Give `Ctx.out` `push`/`react` (Decisions, Pushing); keep today's
+  plain push working as `push` until the last verb moves.
 - Move `Wait` and `TryMove` onto `bracket` as the pattern. Bookkeeping stays as it is.
 - Test:
-  - a testkit part refusing `Attempt<Move>` stops the step and gets `Done<Move>` with `Refused`;
+  - a testkit part refusing `Attempt<Move>` stops the step and gets `Done<Move>` with `Refused`,
+    whose `Why.by` is that part's holder;
+  - a part on `Done<Move>` reads, through `ctx.turn`, the cause and exit of the action that
+    pushed it, and `Turn::root` finds the first;
   - a part on `Done<Any>` sees both verbs;
   - a dead actor's queued move ends `Interrupted`;
   - `turn` is empty after `state.run`;
@@ -347,20 +364,25 @@ Build each of these in `testkit.rs` and test data only, and test each:
 - a psionic means that does not roll, a spell using it, and a helm part halving it on
   `Attempt<Damage>`;
 - a lava part on `Done<Move>` reacting with a `Place`-reach `Strike`;
-- an `Eat` verb (one type and `impl Verb`, the one edit allowed outside testkit: its `Command`
+- an `Eat` verb (one type and `impl Verb`, an edit allowed outside testkit: its `Command`
   variant), and a `Tainted` part on `Done<Eat>` applying a poison whose ticks are `Own`-reach
   actions;
 - a part answering `Attempt<Strike>` with crit chance for spell means only;
 - a part on `Done<Strike>` applying an effect on any crit;
-- a style-scoped part on `Done<Strike>` that skips unless `during.follows` holds its skill.
+- a style-scoped part on `Done<Strike>` that skips unless `during.follows` holds its skill;
+- a shield effect that stops one attack (ADR 0037, Consequences): two strikes in one action, the
+  first refused and the second through, and the effect gone afterwards;
+- a beguiling part and a `Resist` verb (a second allowed `Command` variant), as ADR 0037 describes:
+  a passed check lets the strike through, a failed one charms the attacker and redirects the
+  strike, and the preview names the check.
 
 If any case needs an edit beyond those named, stop and report `blocked` with the edit. Why: that
 edit is a missing hook, the main session's to add to ADR 0037.
 
 Done when: all of these hold.
 - the tests pass;
-- the slice's diff touches only `testkit.rs`, test modules, test data and the one `Command`
-  variant;
+- the slice's diff touches only `testkit.rs`, test modules, test data and the `Command` variants
+  of `Eat` and `Resist`;
 - `scripts/check.sh --changed` is green;
 - the slice is marked done and committed.
 
