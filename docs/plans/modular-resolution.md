@@ -483,6 +483,10 @@ Done when: all of these hold.
 - A per-event RNG stream in `Ctx`.
 - Evented AI. AI decides outside events, and what it decides is bracketed.
 - An IoC container (ADR 0037, Consequences).
+- Follow-up from slice 10: damage type ids find their names through a thread-local table
+  (`damage_type::scoped`) instead of `resolved` components; move them to the `resolved` pattern so
+  no serializer depends on hidden state.
+- Follow-up from slice 8: technique refusals are strings; make them reasons, as casts' are.
 
 ## Connections
 
