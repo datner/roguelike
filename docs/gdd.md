@@ -145,7 +145,8 @@ overpowering an encounter is a choice of its own, paid in HP.
   headbutt, a shove, an aimed shot, the arcane lance) staggers a wind-up and leaves it open, while
   plain damage no longer does. The arcane lance leaves what it hits off balance. It is seen when
   made: a light shake, streaks at the map's edges, and a `!` over the creature. The bench's twins
-  that never trip match or beat always-trip builds against dolls, so the trip is not the drift; it pays when
+  that never trip beat always-trip builds against dolls by 8–25% (the lance ties its twin), so the trip
+  is not the drift; it pays when
   needed (a brute's wind-up broken), not in damage per turn.
 - **The bump is a choice.** What a plain attack does depends on the weapon and where you stand: a
   spear strikes two tiles deep, an axe everyone adjacent, a rapier lunges across a gap, a mace
