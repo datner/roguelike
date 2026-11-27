@@ -1,5 +1,6 @@
-// A technique (ADR 0024): a low blow at the legs with anything at all, weak
-// but leaving the enemy reeling (`OffBalance.ron`) for three turns.
+// A technique (ADR 0024, 0036): a low blow at the legs with anything at all.
+// It deals no damage and is hard to miss: it only makes an opening
+// (`OffBalance.ron`), and breaks a wind-up.
 (
     components: [
         Name("trip"),
@@ -12,6 +13,6 @@
             riders: [Effect("OffBalance")],
             bonuses: [(style: "Bow dancing", from_level: 1, accuracy: 1, recharge_pct: -33)],
         ),
-        Blow(damage_pct: -50),
+        Blow(accuracy: 4, damage_pct: -100),
     ],
 )

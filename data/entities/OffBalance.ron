@@ -1,11 +1,11 @@
 // A timed effect (ADR 0006, ADR 0024): a trip leaves its target reeling, an
 // opening (ADR 0036): any attack at it lands fully and deals a quarter more,
-// and the first spends it. The name completes the messages: "The goblin
-// starts reeling."
+// and the first spends it. Short: it says "now", and outlasts its maker's next
+// turn. The name completes the messages: "The goblin starts reeling."
 (
     components: [
         Name("reeling"),
         OffBalance(bonus_pct: 25),
-        Duration(300),
+        Duration(200),
     ],
 )

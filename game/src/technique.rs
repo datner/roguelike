@@ -1119,8 +1119,8 @@ pub(crate) fn winding_up(world: &World, actor: Entity) -> Option<Entity> {
         .find(|&effect| world.satisfies::<&Telegraph>(effect))
 }
 
-/// A hit that hurt `target` while it winds up staggers it: the wind-up ends
-/// with no blow.
+/// Making `target` an opening, or moving it, while it winds up staggers it:
+/// the wind-up ends with no blow. Plain damage does not (ADR 0036).
 pub(crate) fn stagger(state: &mut GameState, target: Entity) {
     let Some(telegraph) = winding_up(&state.world, target) else {
         return;
@@ -1238,6 +1238,9 @@ fn shove(state: &mut GameState, pusher: Entity, target: Entity, tiles: i32) {
     crate::sleep::harmed(state, target);
     // Before a drop too: the player hauls out of water where the shove left them.
     crate::command::relocate(state, target, at, crate::fx::Moved::Shoved);
+    if at != start {
+        stagger(state, target);
+    }
     match ends {
         Ends::Drop(Tile::DeepWater) => return state.commands.push_back(Command::Sink(target)),
         Ends::Drop(_) => return state.commands.push_back(Command::Fall(target)),
@@ -1608,8 +1611,37 @@ mod tests {
         assert!(step_warning(&state, Dir::S).is_some());
     }
 
+    /// A brute winding up at the player, and a content technique `name` the
+    /// player knows and always hits with.
+    fn winding_brute_and(name: &str) -> (GameState, Entity, Entity) {
+        let (mut state, brute) = brute_beside_player();
+        swing(&mut state, brute);
+        let player = state.player;
+        crate::testkit::sure_hits(&mut state, player);
+        let technique = state
+            .spawn(crate::spawn::Spawn::blueprint(name).attached_to(player))
+            .unwrap();
+        (state, brute, technique)
+    }
+
+    fn perform_at_brute(state: &mut GameState, technique: Entity) {
+        state.run(Command::Perform {
+            actor: state.player,
+            technique,
+            at: (2, 1),
+        });
+    }
+
+    fn brute_health(state: &GameState, brute: Entity) -> i32 {
+        state
+            .world
+            .get::<&crate::entity::Health>(brute)
+            .unwrap()
+            .current
+    }
+
     #[test]
-    fn a_hit_during_the_wind_up_staggers_it() {
+    fn plain_damage_during_the_wind_up_does_not_stagger_it() {
         let (mut state, brute) = brute_beside_player();
         swing(&mut state, brute);
         state.run(Command::DealDamage {
@@ -1617,17 +1649,95 @@ mod tests {
             amount: 2,
             cause: crate::command::DamageCause::Fall,
         });
+        assert!(winding_up(&state.world, brute).is_some());
+        assert!(crate::effect::is_open(&state.world, brute, state.now));
+    }
+
+    #[test]
+    fn a_hit_on_a_winding_brute_lands_sure_and_leaves_the_wind_up() {
+        let (mut state, brute) = brute_beside_player();
+        swing(&mut state, brute);
+        let player = state.player;
+        let mut mods = crate::combat::BlowMods::bump(&state.world, player);
+        mods.accuracy = -1_000;
+        let outcome = crate::combat::blow(&mut state, player, brute, &mods);
+        crate::command::apply_commands(&mut state);
+        assert_eq!(outcome, Some(crate::combat::Outcome::Hit));
+        assert!(winding_up(&state.world, brute).is_some(), "it goes on");
+    }
+
+    #[test]
+    fn a_trip_staggers_a_wind_up_and_leaves_it_open_without_damage() {
+        let (mut state, brute, trip) = winding_brute_and("Trip");
+        let before = brute_health(&state, brute);
+        perform_at_brute(&mut state, trip);
         assert!(winding_up(&state.world, brute).is_none());
         assert!(
             state
                 .log
-                .recent(3)
+                .recent(6)
                 .any(|line| line == "The goblin brute staggers.")
         );
-        assert!(
-            crate::ai::decide(&state, brute) != Command::Wait(brute),
-            "free to act again"
+        assert!(crate::effect::is_open(&state.world, brute, state.now));
+        assert_eq!(
+            brute_health(&state, brute),
+            before,
+            "a trip deals no damage"
         );
+    }
+
+    #[test]
+    fn a_headbutt_staggers_a_wind_up_and_leaves_it_open() {
+        let (mut state, brute, headbutt) = winding_brute_and("Headbutt");
+        perform_at_brute(&mut state, headbutt);
+        assert!(winding_up(&state.world, brute).is_none());
+        assert!(crate::effect::is_open(&state.world, brute, state.now));
+    }
+
+    #[test]
+    fn a_shove_staggers_a_wind_up_and_into_a_wall_leaves_it_open() {
+        let (mut state, brute, shove) = winding_brute_and("Shove");
+        state.map.set(3, 1, Tile::Wall);
+        perform_at_brute(&mut state, shove);
+        assert!(winding_up(&state.world, brute).is_none());
+        assert!(crate::effect::is_open(&state.world, brute, state.now));
+    }
+
+    #[test]
+    fn a_shove_across_open_floor_staggers_a_wind_up() {
+        let (mut state, brute, shove) = winding_brute_and("Shove");
+        perform_at_brute(&mut state, shove);
+        assert!(winding_up(&state.world, brute).is_none());
+    }
+
+    #[test]
+    fn a_trip_shows_at_least_nine_in_ten_to_hit_a_goblin() {
+        let data = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
+        let mut state = crate::state::tests::bare_state_with(data);
+        let goblin = state
+            .spawn(crate::spawn::Spawn::blueprint("Goblin").at(2, 1))
+            .unwrap();
+        let player = state.player;
+        let trip = known(&state.world, player)
+            .into_iter()
+            .find(|&t| {
+                state
+                    .world
+                    .get::<&Name>(t)
+                    .is_ok_and(|name| name.0 == "trip")
+            })
+            .expect("the starting origin knows the trip");
+        let ready = ready(&state, player, trip).unwrap();
+        let odds = crate::combat::odds(&state, &ready.strike, player, goblin);
+        assert!(odds.hit_bp >= 9_000, "{}", odds.hit_bp);
+    }
+
+    #[test]
+    fn a_trips_opening_outlasts_the_trippers_next_turn() {
+        let (mut state, brute, trip) = winding_brute_and("Trip");
+        perform_at_brute(&mut state, trip);
+        state.now = state.now.after(crate::cost::TICKS_PER_TURN);
+        assert!(crate::effect::is_open(&state.world, brute, state.now));
     }
 
     #[test]

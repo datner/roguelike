@@ -3,7 +3,7 @@ permalink: roguelike/plans/openings
 title: openings
 type: note
 status: open
-open_slices: 5
+open_slices: 4
 ---
 
 # Plan: openings — an opening is seen when it is made and pays the next attack
@@ -134,7 +134,7 @@ builds do (the pit fighter's headbutt and shoves; techniques, knives, later styl
 Done when: the tests above pass, `scripts/check.sh --changed` is green, the slice is marked done and
 committed.
 
-### 2. Trip and wind-ups — open (development)
+### 2. Trip and wind-ups — done (development)
 
 - Set `Trip.ron`'s `Blow(damage_pct: -100)` and raise its `accuracy` (Decisions, The trip); fix the
   comment. Set `OffBalance.ron`'s `Duration` to 200.

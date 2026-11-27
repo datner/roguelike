@@ -154,14 +154,17 @@ pub(crate) fn apply_effect(state: &mut GameState, target: Entity, blueprint: Blu
         return;
     }
     crate::sleep::harmed(state, target);
-    // One opening, not two: re-applying `OffBalance` renews the one it has, so
-    // its odds count once and one blow spends it all.
-    if state
+    let opening = state
         .blueprints
         .by_id(blueprint)
-        .is_some_and(ResolvedBlueprint::is_opening)
-        && let Some(&held) = openings(&state.world, target, state.now).first()
-    {
+        .is_some_and(ResolvedBlueprint::is_opening);
+    // Making an opening breaks a wind-up; plain damage does not (ADR 0036).
+    if opening {
+        crate::technique::stagger(state, target);
+    }
+    // One opening, not two: re-applying `OffBalance` renews the one it has, so
+    // its odds count once and one blow spends it all.
+    if opening && let Some(&held) = openings(&state.world, target, state.now).first() {
         let elapsed = state
             .world
             .get::<&Timed>(held)
