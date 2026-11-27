@@ -595,7 +595,7 @@ impl Familiarity {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use crate::command::Command;
+    use crate::command::Attack;
     use crate::entity::{Health, Stat};
     use crate::state::tests::bare_state;
     use crate::testkit::{sure_hits, thing};
@@ -777,10 +777,13 @@ pub(crate) mod tests {
 
         let preview = crate::combat::preview_damage(&state, player, target).unwrap();
         let before = state.world.get::<&Health>(target).unwrap().current;
-        state.run(Command::Attack {
-            attacker: player,
-            target,
-        });
+        state.run(
+            Attack {
+                attacker: player,
+                target,
+            }
+            .into(),
+        );
         let after = state.world.get::<&Health>(target).unwrap().current;
         assert_eq!(before - after, preview);
     }
@@ -792,10 +795,11 @@ pub(crate) mod tests {
         sure_hits(&mut state, player);
         state.world.insert_one(player, Learner).unwrap();
         let target = goblin(&mut state, 2);
-        let attack = Command::Attack {
+        let attack = Attack {
             attacker: player,
             target,
-        };
+        }
+        .into();
         state.run(attack);
         for skill in ["Melee", "Unarmed", "Blunt"] {
             assert_eq!(
@@ -813,10 +817,13 @@ pub(crate) mod tests {
 
         // Something new teaches in full again.
         let rat = thing("rat").health(50).hostile().at(1, 2).make(&mut state);
-        state.run(Command::Attack {
-            attacker: player,
-            target: rat,
-        });
+        state.run(
+            Attack {
+                attacker: player,
+                target: rat,
+            }
+            .into(),
+        );
         assert_eq!(
             xp(&state.world, player, melee),
             2 * BASE_XP + BASE_XP * 10 / 11
@@ -829,17 +836,23 @@ pub(crate) mod tests {
         let player = state.player;
         let friend = thing("friend").health(50).at(2, 1).make(&mut state);
         state.world.insert_one(player, Learner).unwrap();
-        state.run(Command::Attack {
-            attacker: player,
-            target: friend,
-        });
+        state.run(
+            Attack {
+                attacker: player,
+                target: friend,
+            }
+            .into(),
+        );
         assert!(state.world.get::<&Skills>(player).is_err());
 
         let goblin = goblin(&mut state, 1);
-        state.run(Command::Attack {
-            attacker: goblin,
-            target: player,
-        });
+        state.run(
+            Attack {
+                attacker: goblin,
+                target: player,
+            }
+            .into(),
+        );
         assert!(state.world.get::<&Skills>(goblin).is_err());
     }
 
@@ -852,10 +865,13 @@ pub(crate) mod tests {
         skills.set(id(&state, "Unarmed"), xp_for(1) - 1);
         state.world.insert_one(player, skills).unwrap();
         let target = goblin(&mut state, 2);
-        state.run(Command::Attack {
-            attacker: player,
-            target,
-        });
+        state.run(
+            Attack {
+                attacker: player,
+                target,
+            }
+            .into(),
+        );
         assert!(
             state
                 .log

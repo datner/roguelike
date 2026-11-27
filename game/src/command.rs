@@ -133,10 +133,7 @@ pub(crate) enum Command {
     WaitForPhase(verbs::WaitForPhase, Option<Cause>),
     FollowStyle(verbs::FollowStyle, Option<Cause>),
     SpendMana(verbs::SpendMana, Option<Cause>),
-    Attack {
-        attacker: Entity,
-        target: Entity,
-    },
+    Attack(Attack, Option<Cause>),
     Strike(Strike, Option<Cause>),
     Damage(Damage, Option<Cause>),
     Die(verbs::Die, Option<Cause>),
@@ -200,6 +197,7 @@ impl Command {
         match self {
             Command::Move(verb, None) => Command::Move(verb, cause),
             Command::Wait(verb, None) => Command::Wait(verb, cause),
+            Command::Attack(verb, None) => Command::Attack(verb, cause),
             Command::PickUp(verb, None) => Command::PickUp(verb, cause),
             Command::Drop(verb, None) => Command::Drop(verb, cause),
             Command::Equip(verb, None) => Command::Equip(verb, cause),
@@ -241,65 +239,6 @@ impl Command {
             other => other,
         }
     }
-
-    /// The entities a command acts for or on. If any of them is `Dead`,
-    /// `apply_commands` skips the command; a verb's ends `Interrupted`.
-    fn participants(&self) -> [Option<Entity>; 2] {
-        match *self {
-            Command::Move(verb, _) => verb.participants(),
-            Command::Wait(verb, _) => verb.participants(),
-            Command::PickUp(verb, _) => verb.participants(),
-            Command::Drop(verb, _) => verb.participants(),
-            Command::Equip(verb, _) => verb.participants(),
-            Command::Unequip(verb, _) => verb.participants(),
-            Command::Draw(verb, _) => verb.participants(),
-            Command::Nock(verb, _) => verb.participants(),
-            Command::Quiver(verb, _) => verb.participants(),
-            Command::Study(verb, _) => verb.participants(),
-            Command::Practice(verb, _) => verb.participants(),
-            Command::Craft(verb, _) => verb.participants(),
-            Command::Salvage(verb, _) => verb.participants(),
-            Command::Close(verb, _) => verb.participants(),
-            Command::Fall(verb, _) => verb.participants(),
-            Command::Sink(verb, _) => verb.participants(),
-            Command::Sprint(verb, _) => verb.participants(),
-            Command::Descend(verb, _) => verb.participants(),
-            Command::Ascend(verb, _) => verb.participants(),
-            Command::WaitForPhase(verb, _) => verb.participants(),
-            Command::FollowStyle(verb, _) => verb.participants(),
-            Command::Recharge(verb, _) => verb.participants(),
-            Command::UseUp(verb, _) => verb.participants(),
-            Command::Dismiss(verb, _) => verb.participants(),
-            Command::ExpireEffect(verb, _) => verb.participants(),
-            Command::ModifyDuration(verb, _) => verb.participants(),
-            Command::Ride(verb, _) => verb.participants(),
-            Command::SpendMana(verb, _) => verb.participants(),
-            Command::Strike(verb, _) => verb.participants(),
-            Command::Damage(verb, _) => verb.participants(),
-            Command::Die(verb, _) => verb.participants(),
-            Command::ApplyEffect(verb, _) => verb.participants(),
-            Command::BleedTick(verb, _) => verb.participants(),
-            Command::Regenerate(verb, _) => verb.participants(),
-            Command::Throw(verb, _) => verb.participants(),
-            Command::Fire(verb, _) => verb.participants(),
-            Command::Land(verb, _) => verb.participants(),
-            Command::FindItems(actor) => [Some(actor), None],
-            Command::Cast(verb, _) => verb.participants(),
-            Command::Pay(verb, _) => verb.participants(),
-            Command::Perform(verb, _) => verb.participants(),
-            Command::Attack { attacker, target } => [Some(attacker), Some(target)],
-            Command::Break(actor)
-            | Command::Stand(actor)
-            | Command::Rally(actor)
-            | Command::Chased(actor)
-            | Command::Steady(actor) => [Some(actor), None],
-            Command::Notice { actor, .. }
-            | Command::SetRoute { actor, .. }
-            | Command::Wake { actor, .. } => [Some(actor), None],
-            Command::AdvanceClock { .. } | Command::UpdateFov => [None, None],
-            Command::KeepLedger(player) => [Some(player), None],
-        }
-    }
 }
 
 impl GameState {
@@ -334,6 +273,7 @@ pub(crate) fn apply_commands(state: &mut GameState) {
         match command {
             Command::Move(verb, cause) => bracket(state, verb, cause),
             Command::Wait(verb, cause) => bracket(state, verb, cause),
+            Command::Attack(verb, cause) => bracket(state, verb, cause),
             Command::PickUp(verb, cause) => bracket(state, verb, cause),
             Command::Drop(verb, cause) => bracket(state, verb, cause),
             Command::Equip(verb, cause) => bracket(state, verb, cause),
@@ -491,20 +431,11 @@ fn charge(state: &mut GameState, actor: Entity, cost: i64) {
 
 /// A command whose verb has not moved onto `bracket` yet, or bookkeeping.
 fn apply_unbracketed(state: &mut GameState, command: Command) {
-    // Nothing acts for or on the dead, so a dying actor's queued follow-ups
-    // (damage, attacks) fizzle.
-    if command
-        .participants()
-        .into_iter()
-        .flatten()
-        .any(|entity| state.world.satisfies::<&Dead>(entity))
-    {
-        return;
-    }
     match command {
         // Bracketed, by `apply_commands`.
         Command::Move(..)
         | Command::Wait(..)
+        | Command::Attack(..)
         | Command::PickUp(..)
         | Command::Drop(..)
         | Command::Equip(..)
@@ -543,7 +474,6 @@ fn apply_unbracketed(state: &mut GameState, command: Command) {
         | Command::Cast(..)
         | Command::Pay(..)
         | Command::Perform(..) => {}
-        Command::Attack { attacker, target } => attack(state, attacker, target),
         Command::Notice { actor, at } => crate::ai::remember(state, actor, at),
         Command::Break(actor) => crate::ai::break_off(state, actor),
         Command::Stand(actor) => crate::ai::stand(state, actor),
@@ -1055,6 +985,56 @@ impl From<Wait> for Command {
     }
 }
 
+/// A bump at `target`: the weapon's blow at it, then its shape's (a shove, a
+/// sweep, a thrust). Its Do runs each blow as a `Strike` it causes
+/// (`combat::blow`). It costs nothing itself: the `Move` that bumped has paid.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Attack {
+    pub attacker: Entity,
+    pub target: Entity,
+}
+
+impl Verb for Attack {
+    const NAME: &'static str = "Attack";
+    type Ask = ();
+    type Result = ();
+
+    fn actor(&self) -> Entity {
+        self.attacker
+    }
+
+    fn on(&self, _state: &GameState) -> On {
+        On::Creature(self.target)
+    }
+
+    fn participants(&self) -> [Option<Entity>; 2] {
+        [Some(self.attacker), Some(self.target)]
+    }
+
+    fn how(&self, _state: &GameState) -> How {
+        How {
+            reach: Reach::Contact,
+            ..How::default()
+        }
+    }
+
+    fn cost(&self, _state: &GameState) -> Option<i64> {
+        None
+    }
+
+    fn ask(&self, _state: &GameState) {}
+
+    fn act(self, state: &mut GameState, action: &Action, _asked: Asked<()>) {
+        attack(state, action, self.attacker, self.target);
+    }
+}
+
+impl From<Attack> for Command {
+    fn from(verb: Attack) -> Self {
+        Command::Attack(verb, None)
+    }
+}
+
 /// A step to `target`, or a bump at what is there.
 fn try_move(state: &mut GameState, entity: Entity, target: (i32, i32), stumble_bp: Option<u32>) {
     // AI moves still pay for a bump; the player's are screened out by
@@ -1078,10 +1058,13 @@ fn try_move(state: &mut GameState, entity: Entity, target: (i32, i32), stumble_b
         }
         // No attacking at a sprint: the step goes nowhere.
         if !crate::sprint::is_sprinting(state, entity) {
-            state.commands.push_back(Command::Attack {
-                attacker: entity,
-                target: victim,
-            });
+            state.commands.push_back(
+                Attack {
+                    attacker: entity,
+                    target: victim,
+                }
+                .into(),
+            );
         }
         return;
     }
@@ -1198,10 +1181,11 @@ pub(crate) fn drop_item(state: &mut GameState, actor: Entity, item: Entity) {
     state.log.push(message);
 }
 
-fn attack(state: &mut GameState, attacker: Entity, target: Entity) {
+fn attack(state: &mut GameState, action: &Action, attacker: Entity, target: Entity) {
+    let cause = Some(Cause::Consequence(action.id));
     let mods = combat::BlowMods::bump(&state.world, attacker);
     let victims = shaped_victims(state, attacker, target);
-    let outcome = combat::blow(state, attacker, target, &mods, None, None);
+    let outcome = combat::blow(state, attacker, target, &mods, None, cause);
     // A hit knocks back through the shove rider, queued after the damage so
     // the dead are not shoved (`technique::ride` checks health too).
     if let (Some(combat::Outcome::Hit), Some(Strikes::Back(tiles))) =
@@ -1218,7 +1202,7 @@ fn attack(state: &mut GameState, attacker: Entity, target: Entity) {
     }
     // Second victims take an ordinary blow each, after the target's (ADR 0028).
     for victim in victims {
-        let _ = combat::blow(state, attacker, victim, &mods, None, None);
+        let _ = combat::blow(state, attacker, victim, &mods, None, cause);
     }
 }
 
@@ -1665,10 +1649,13 @@ pub(crate) mod tests {
         crate::testkit::sure_hits(&mut state, goblin);
         let player = state.player;
         state.world.get::<&mut Health>(player).unwrap().current = 1;
-        state.run(Command::Attack {
-            attacker: goblin,
-            target: player,
-        });
+        state.run(
+            Attack {
+                attacker: goblin,
+                target: player,
+            }
+            .into(),
+        );
         assert!(state.game_over);
         let death = crate::view::death(&state).unwrap();
         assert_eq!(death.killer, "the goblin's blow");
@@ -2035,6 +2022,41 @@ pub(crate) mod tests {
         );
     }
 
+    #[derive(Debug, Clone, Copy)]
+    struct Seen;
+
+    #[test]
+    fn a_bumps_strike_is_caused_by_its_attack() {
+        let (mut state, goblin, _) = facing_goblin(4);
+        let player = state.player;
+        state.world.insert_one(player, Seen).unwrap();
+        let causes = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+        let log = std::rc::Rc::clone(&causes);
+        state.events.on::<crate::action::Done<Strike>, Seen>(
+            crate::prio::TEST_WATCH,
+            crate::event::Side::Actor,
+            move |ctx, _, ev| {
+                let cause = ctx.during.and_then(|action| action.cause);
+                log.borrow_mut().push(
+                    cause
+                        .and_then(|cause| ctx.turn.action(cause))
+                        .map(|a| a.verb),
+                );
+                std::ops::ControlFlow::Continue(ev)
+            },
+        );
+
+        state.run(
+            Attack {
+                attacker: player,
+                target: goblin,
+            }
+            .into(),
+        );
+
+        assert_eq!(*causes.borrow(), [Some(crate::action::VerbId("Attack"))]);
+    }
+
     #[test]
     fn an_attack_from_the_dead_player_does_nothing() {
         let (mut state, goblin, _) = facing_goblin(4);
@@ -2042,10 +2064,13 @@ pub(crate) mod tests {
         state.run(Die { entity: player }.into());
         let (log, combat) = (state.log.clone(), state.rngs.combat.clone());
 
-        state.run(Command::Attack {
-            attacker: player,
-            target: goblin,
-        });
+        state.run(
+            Attack {
+                attacker: player,
+                target: goblin,
+            }
+            .into(),
+        );
         assert_eq!(state.world.get::<&Health>(goblin).unwrap().current, 8);
         assert_eq!(state.log, log);
         assert_eq!(state.rngs.combat, combat, "no damage was rolled");
@@ -2324,10 +2349,13 @@ pub(crate) mod tests {
             .health(10)
             .summoned_by(player)
             .make(&mut state);
-        state.run(Command::Attack {
-            attacker: goblin,
-            target: wolf,
-        });
+        state.run(
+            Attack {
+                attacker: goblin,
+                target: wolf,
+            }
+            .into(),
+        );
         assert!(hurt(&state, wolf));
         assert!(
             state.world.get::<&Health>(player).unwrap().current

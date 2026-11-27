@@ -235,7 +235,7 @@ mod tests {
     use crate::blueprint::Blueprints;
     use crate::combat;
     use crate::command::DamageCause;
-    use crate::command::Wait;
+    use crate::command::{Attack, Wait};
     use crate::damage::Damage;
     use crate::entity::{OffBalance, Roams, Sprinting, Summoned};
     use crate::input::{Dir, PlayerAction};
@@ -392,10 +392,13 @@ mod tests {
 
         let mut state = self::state();
         let goblin = sleeper(&mut state, 2, 1);
-        state.run(Command::Attack {
-            attacker: state.player,
-            target: goblin,
-        });
+        state.run(
+            Attack {
+                attacker: state.player,
+                target: goblin,
+            }
+            .into(),
+        );
         assert!(!dozing(&state, goblin), "a blow, hit or miss");
     }
 

@@ -3,7 +3,7 @@ permalink: roguelike/plans/modular-resolution
 title: modular-resolution
 type: note
 status: open
-open_slices: 5
+open_slices: 4
 ---
 
 # Plan: modular resolution — every action bracketed by Attempt, Do, Done
@@ -376,7 +376,9 @@ Done when: all of these hold.
 - `scripts/check.sh --changed` is green;
 - the slice is marked done and committed.
 
-### 8b. The bump bracketed — open (development)
+### 8b. The bump bracketed — done (development)
+
+As built: `Attack` is a verb in `command.rs` (reach `Contact`, no cost: the `Move` that bumped paid, and a direct `Attack` never did), its Do the old `attack` with each blow `combat::blow` caused by it; `Command::Attack(Attack, Option<Cause>)`. A wind-up's `land` takes the cause from `ExpireEffect`'s Do (`expire_effect` now takes a `cause`; `ExpireEffect` has its own `impl Verb`, outside `plain!`, to read its action). The cast's `strike_caught` already passed `Consequence`. `Command::participants` and the dead check are gone: only bookkeeping is unbracketed. A rune's `Burst` stays a root.
 
 - Make `Attack` (the bump) a verb through `bracket`, its Do today's `attack` (shapes, shove,
   sweep) and its blows `strike::run` caused by it. Why: slice 5 left it unbracketed, so a bump's

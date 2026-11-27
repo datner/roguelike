@@ -268,7 +268,11 @@ pub(crate) fn schedule_expiry(state: &mut GameState, effect: Entity) {
 
 /// `ExpireEffect` applier: a no-op unless `effect` still exists and its end
 /// has passed.
-pub(crate) fn expire_effect(state: &mut GameState, effect: Entity) {
+pub(crate) fn expire_effect(
+    state: &mut GameState,
+    effect: Entity,
+    cause: Option<crate::action::Cause>,
+) {
     let Some((timed, target)) = timed_target(state, effect) else {
         return;
     };
@@ -303,7 +307,7 @@ pub(crate) fn expire_effect(state: &mut GameState, effect: Entity) {
             .push_back(Command::from(crate::verbs::Dismiss(target)));
     }
     if let Some(telegraph) = telegraph {
-        crate::technique::land(state, target, &telegraph);
+        crate::technique::land(state, target, &telegraph, cause);
     }
     if let (Some(blast), Some(at)) = (blast, at) {
         spell::detonate(state, target, at, blast);
@@ -368,6 +372,7 @@ fn timed_target(state: &GameState, effect: Entity) -> Option<(Timed, Entity)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::command::Attack;
     use crate::entity::{Energy, Health, Melee, OnHit, OnHitEntry};
     use crate::state::tests::bare_state;
     use crate::testkit::{last_log, sure_hits, thing};
@@ -639,7 +644,7 @@ mod tests {
 
     fn player_hits(state: &mut GameState, target: Entity) {
         let attacker = state.player;
-        state.run(Command::Attack { attacker, target });
+        state.run(Attack { attacker, target }.into());
     }
 
     fn attachments(state: &GameState, entity: Entity) -> Vec<Entity> {
@@ -689,6 +694,7 @@ mod openings {
     use super::*;
     use crate::blueprint::Blueprints;
     use crate::combat::CERTAIN;
+    use crate::command::Attack;
     use crate::entity::{Deflect, Melee, OffBalance, Rider};
     use crate::input::Dir;
     use crate::map::Tile;
@@ -757,10 +763,13 @@ mod openings {
                 .world
                 .insert_one(dummy, crate::entity::Position { x: 2, y: 1 })
                 .unwrap();
-            state.run(Command::Attack {
-                attacker: player,
-                target: dummy,
-            });
+            state.run(
+                Attack {
+                    attacker: player,
+                    target: dummy,
+                }
+                .into(),
+            );
             if state.log.recent(usize::MAX).any(|l| l.contains("turns")) {
                 break;
             }
@@ -779,10 +788,13 @@ mod openings {
             .unwrap();
         let dummy = goblin(&mut state, 2, 1);
         for _ in 0..60 {
-            state.run(Command::Attack {
-                attacker: player,
-                target: dummy,
-            });
+            state.run(
+                Attack {
+                    attacker: player,
+                    target: dummy,
+                }
+                .into(),
+            );
         }
         assert_eq!(reeling_for(&state, player), None, "hits, grazes, misses");
     }

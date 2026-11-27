@@ -1145,7 +1145,12 @@ fn wind(
 /// A wind-up's blow, from `effect::expire_effect`: an ordinary blow (the
 /// technique's, as it stands now) on every enemy standing in the marked
 /// tiles. Whoever stepped out is spared.
-pub(crate) fn land(state: &mut GameState, actor: Entity, telegraph: &Telegraph) {
+pub(crate) fn land(
+    state: &mut GameState,
+    actor: Entity,
+    telegraph: &Telegraph,
+    cause: Option<Cause>,
+) {
     if state.world.satisfies::<&crate::entity::Dead>(actor) {
         return;
     }
@@ -1180,7 +1185,7 @@ pub(crate) fn land(state: &mut GameState, actor: Entity, telegraph: &Telegraph) 
             target,
             &ready.mods,
             Some(telegraph.technique),
-            None,
+            cause,
         ) == Some(Outcome::Hit)
         {
             for rider in &ready.riders {
@@ -1651,7 +1656,7 @@ mod tests {
         let telegraph = winding_up(&state.world, brute).unwrap();
         crate::effect::schedule_expiry(&mut state, telegraph);
         state.now = state.now.after(150);
-        crate::effect::expire_effect(&mut state, telegraph);
+        crate::effect::expire_effect(&mut state, telegraph, None);
         crate::command::apply_commands(&mut state);
         assert!(player_health(&state) < before, "it landed");
         assert!(telegraphed(&state).is_empty());
@@ -1667,7 +1672,7 @@ mod tests {
         let player = state.player;
         *state.world.get::<&mut Position>(player).unwrap() = Position { x: 5, y: 1 };
         state.now = state.now.after(150);
-        crate::effect::expire_effect(&mut state, telegraph);
+        crate::effect::expire_effect(&mut state, telegraph, None);
         crate::command::apply_commands(&mut state);
         assert_eq!(player_health(&state), before);
     }

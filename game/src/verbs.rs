@@ -5,7 +5,7 @@
 
 use hecs::Entity;
 
-use crate::action::{Action, Asked, On, Verb};
+use crate::action::{Action, Asked, Cause, On, Verb};
 use crate::command;
 use crate::cost;
 use crate::effect::DurationChange;
@@ -443,13 +443,36 @@ plain!(Dismiss, "Dismiss", |v, s| {
 /// and the scheduler's own, so it costs no one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct ExpireEffect(pub Entity);
-plain!(ExpireEffect, "ExpireEffect", |v, s| {
-    actor: v.0,
-    on: On::Nothing,
-    who: [Some(v.0), None],
-    cost: None,
-    act: crate::effect::expire_effect(s, v.0),
-});
+impl Verb for ExpireEffect {
+    const NAME: &'static str = "ExpireEffect";
+    type Ask = ();
+    type Result = ();
+
+    fn actor(&self) -> Entity {
+        self.0
+    }
+
+    fn on(&self, _state: &GameState) -> On {
+        On::Nothing
+    }
+
+    fn cost(&self, _state: &GameState) -> Option<i64> {
+        None
+    }
+
+    fn ask(&self, _state: &GameState) {}
+
+    /// A wind-up's blow lands inside this action, so its `Strike` is caused by it.
+    fn act(self, state: &mut GameState, action: &Action, _asked: Asked<()>) {
+        crate::effect::expire_effect(state, self.0, Some(Cause::Consequence(action.id)));
+    }
+}
+
+impl From<ExpireEffect> for command::Command {
+    fn from(verb: ExpireEffect) -> Self {
+        command::Command::ExpireEffect(verb, None)
+    }
+}
 
 /// The only way an effect's duration changes (ADR 0006).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

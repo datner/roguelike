@@ -826,7 +826,7 @@ mod tests {
     use crate::command::Wait;
 
     use super::*;
-    use crate::command::Command;
+    use crate::command::{Attack, Command};
     use crate::entity::{DamageType, Stat};
     use crate::input::{Dir, PlayerAction};
     use crate::map::Tile;
@@ -1317,10 +1317,13 @@ mod tests {
             .with(Trains(vec![dagger]))
             .equipped_on(player, 2)
             .make(&mut state);
-        state.run(Command::Attack {
-            attacker: player,
-            target: goblin,
-        });
+        state.run(
+            Attack {
+                attacker: player,
+                target: goblin,
+            }
+            .into(),
+        );
         let skills = (*state.world.get::<&Skills>(player).unwrap()).clone();
         let familiarity = (*state.world.get::<&Familiarity>(player).unwrap()).clone();
         assert!(skills.xp(melee) > 0 && skills.xp(dagger) > 0);

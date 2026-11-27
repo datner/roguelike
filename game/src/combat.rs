@@ -866,7 +866,7 @@ pub(crate) fn preview_damage(state: &GameState, attacker: Entity, target: Entity
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::command::Command;
+    use crate::command::Attack;
     use crate::command::tests::{BLOW, UNSOURCED};
     use crate::entity::{Bleeding, OnHitEntry};
     use crate::spawn::Spawn;
@@ -982,10 +982,13 @@ mod tests {
     }
 
     fn player_hits(state: &mut GameState, target: Entity) {
-        state.run(Command::Attack {
-            attacker: state.player,
-            target,
-        });
+        state.run(
+            Attack {
+                attacker: state.player,
+                target,
+            }
+            .into(),
+        );
     }
 
     fn bleeds(state: &GameState, entity: Entity) -> usize {
@@ -1295,7 +1298,7 @@ mod tests {
             .world
             .insert_one(attacker, Melee { min: 4, max: 4 })
             .unwrap();
-        state.run(Command::Attack { attacker, target });
+        state.run(Attack { attacker, target }.into());
         assert_eq!(health(&state, target), 99);
     }
 
@@ -1325,10 +1328,13 @@ mod tests {
             assert_eq!(state.world.len(), entities_before);
             assert_eq!(health(&state, dummy), health_before);
 
-            state.run(Command::Attack {
-                attacker: state.player,
-                target: dummy,
-            });
+            state.run(
+                Attack {
+                    attacker: state.player,
+                    target: dummy,
+                }
+                .into(),
+            );
             assert_eq!(health_before - health(&state, dummy), preview);
         }
     }
@@ -1378,10 +1384,13 @@ mod tests {
         for _ in 0..10 {
             let before = health(&state, goblin);
             let preview = preview_damage(&state, player, goblin).unwrap();
-            state.run(Command::Attack {
-                attacker: player,
-                target: goblin,
-            });
+            state.run(
+                Attack {
+                    attacker: player,
+                    target: goblin,
+                }
+                .into(),
+            );
             assert_eq!(before - health(&state, goblin), preview);
         }
     }
@@ -1398,7 +1407,7 @@ mod tests {
 #[cfg(test)]
 mod odds_tests {
     use super::*;
-    use crate::command::Command;
+    use crate::command::Attack;
     use crate::entity::{Learner, OnHitEntry, Skills};
     use crate::skill::xp_for;
     use crate::state::MessageLog;
@@ -1448,10 +1457,13 @@ mod odds_tests {
         for _ in 0..500 {
             let before = state.world.get::<&Health>(target).unwrap().current;
             state.log = MessageLog::default();
-            state.run(Command::Attack {
-                attacker: state.player,
-                target,
-            });
+            state.run(
+                Attack {
+                    attacker: state.player,
+                    target,
+                }
+                .into(),
+            );
             if state
                 .log
                 .recent(usize::MAX)
@@ -2040,10 +2052,13 @@ mod odds_tests {
         for _ in 0..500 {
             let before = crate::skill::xp(&state.world, player, dodge);
             state.log = MessageLog::default();
-            state.run(Command::Attack {
-                attacker: goblin,
-                target: player,
-            });
+            state.run(
+                Attack {
+                    attacker: goblin,
+                    target: player,
+                }
+                .into(),
+            );
             gains.push(crate::skill::xp(&state.world, player, dodge) - before);
             if state
                 .log

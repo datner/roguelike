@@ -1791,6 +1791,31 @@ mod tests {
     }
 
     #[test]
+    fn a_casts_strike_is_caused_by_its_cast() {
+        let (mut state, _, missile) = mage();
+        let player = state.player;
+        state.world.insert_one(player, Echo).unwrap();
+        let causes = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+        let log = std::rc::Rc::clone(&causes);
+        state.events.on::<crate::action::Done<Strike>, Echo>(
+            prio::TEST_PART,
+            Side::Actor,
+            move |ctx, _, ev| {
+                let cause = ctx.during.and_then(|action| action.cause);
+                log.borrow_mut().push(
+                    cause
+                        .and_then(|cause| ctx.turn.action(cause))
+                        .map(|a| a.verb),
+                );
+                ControlFlow::Continue(ev)
+            },
+        );
+        goblin(&mut state, 3);
+        cast_at(&mut state, missile, (3, 1));
+        assert_eq!(*causes.borrow(), [Some(crate::action::VerbId("Cast"))]);
+    }
+
+    #[test]
     fn a_refused_cast_is_done_refused_by_the_caster_for_its_reason() {
         let (mut state, _, missile) = mage();
         let player = state.player;

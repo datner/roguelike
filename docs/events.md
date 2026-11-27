@@ -154,10 +154,10 @@ such as the player's input or an AI's choice). `apply_commands` sends it to `bra
 - `Command` is a `Copy` enum. A verb's variant (`Move`, `Wait`, `PickUp`, `Drop`, `Equip`, `Unequip`, `Draw`,
   `Nock`, `Quiver`, `Study`, `Practice`, `Craft`, `Salvage`, `Close`, `Fall`, `Sink`, `Sprint`,
   `Descend`, `Ascend`, `WaitForPhase`, `FollowStyle`, `Recharge`, `UseUp`, `Dismiss`,
-  `ExpireEffect`, `ModifyDuration`, `Strike` (`strike.rs`), `Throw`, `Fire`, `Land` (`ranged.rs`), `Damage` (`damage.rs`), `Die`, `ApplyEffect`, `SpendMana`, `Ride`,
+  `ExpireEffect`, `ModifyDuration`, `Attack`, `Strike` (`strike.rs`), `Throw`, `Fire`, `Land` (`ranged.rs`), `Damage` (`damage.rs`), `Die`, `ApplyEffect`, `SpendMana`, `Ride`,
   `BleedTick`, `Regenerate`, `Cast`, `Pay` (`spell.rs`), `Perform` (`technique.rs`)) holds the
-  verb and its cause; `Attack`, the bump, is the one action left with a small applier
-  `fn(&mut GameState, …)` (its strikes are bracketed, as roots). A timer's tick is
+  verb and its cause. `Attack`, the bump, is a verb that costs nothing (the `Move` that bumped
+  paid) whose Do runs each blow as a nested `Strike` it causes. A timer's tick is
   a verb too: `BleedTick` acts as the effect (reach `Own`), `Regenerate` as its holder.
   **Bookkeeping** (`UpdateFov`, `KeepLedger`, `AdvanceClock`) has no actor and is never
   bracketed.
@@ -165,8 +165,8 @@ such as the player's input or an AI's choice). `apply_commands` sends it to `bra
   1. takes from `commands`, else from `set_off`;
   2. at `MAX_COMMANDS_PER_STEP` (1000) logs an error, clears both queues and the turn, and stops;
   3. a verb: runs it through `bracket`;
-  4. otherwise skips it if any of `participants()` is `Dead` and runs the applier (free: every
-     priced action is a verb), which may push commands.
+  4. otherwise runs the bookkeeping applier (`apply_unbracketed`: a `Command` with no actor, free),
+     which may push commands.
 
   Once both queues are empty it clears `state.turn`.
 - Order is first in, first out: what an applier causes goes to the back of the queue, never runs
@@ -221,7 +221,7 @@ verb (reach `Footprint`, cost `PERFORM`) whose blows are `Strike`s caused by it.
 ### Nested brackets
 
 A Do may bracket a sub-action directly (`strike::run`, `combat::blow`, `spell::detonate`) when it
-must see that action's exit before its own next step: a cast's strikes, a technique's blows (a
+must see that action's exit before its own next step: a bump's blows, a cast's strikes, a technique's blows (a
 rider follows only a blow that landed), a rune's `Burst`. The nested action is caused by the Do's
 action and its Attempt and Done run at once, inside the Do. A Do never calls `state.run` (it would
 drain the queue under the applier), and pushes what need not be seen end (ADR 0037, Order and
@@ -231,7 +231,7 @@ ownership).
 
 ```
 commands: [Attack{goblin→you}]
-Attack → blow → bracket(Strike{goblin→you})
+Attack → bracket: Do → blow → bracket(Strike{goblin→you}, caused by the Attack)
    Attempt<Strike>  question at goblin, then you (Footwork…); settle: an opening is sure
    Do               resolve → PerfectDodge; announce
    Done<Strike>     at goblin, then you: Style riposte reacts Strike{you→goblin}

@@ -441,7 +441,7 @@ mod tests {
 
     use super::*;
     use crate::blueprint::Blueprints;
-    use crate::command::dispatch;
+    use crate::command::{Attack, dispatch};
     use crate::entity::{Health, Learner, Skills};
     use crate::input::PlayerAction;
     use crate::spawn::Spawn;
@@ -502,10 +502,13 @@ mod tests {
 
     fn hit(state: &mut GameState, target: Entity) {
         let player = state.player;
-        state.run(Command::Attack {
-            attacker: player,
-            target,
-        });
+        state.run(
+            Attack {
+                attacker: player,
+                target,
+            }
+            .into(),
+        );
     }
 
     fn fencing_xp(state: &GameState) -> u32 {
