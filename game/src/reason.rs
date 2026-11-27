@@ -104,13 +104,7 @@ pub(crate) fn read(data: &Path) -> Result<Reasons, BlueprintError> {
     let list: Vec<ReasonDef> = ron_options()
         .from_str(&text)
         .map_err(|err| BlueprintError::Parse(path.clone(), Box::new(err)))?;
-    let mut reasons = Reasons(list);
-    if reasons.id(OUT_OF_REACH).is_none() {
-        reasons.0.push(ReasonDef {
-            name: OUT_OF_REACH.to_string(),
-            says: OUT_OF_REACH_SAYS.to_string(),
-        });
-    }
+    let reasons = Reasons(list);
     check(&reasons)?;
     Ok(reasons)
 }
@@ -128,8 +122,10 @@ fn check(reasons: &Reasons) -> Result<(), BlueprintError> {
             return bad(format!("{:?} says nothing", def.name));
         }
     }
-    if reasons.id(EXHAUSTED).is_none() {
-        return bad(format!("{EXHAUSTED:?}, the bracket's own, is missing"));
+    for own in [EXHAUSTED, OUT_OF_REACH] {
+        if reasons.id(own).is_none() {
+            return bad(format!("{own:?}, the bracket's own, is missing"));
+        }
     }
     Ok(())
 }
@@ -150,9 +146,10 @@ mod tests {
             name: name.into(),
             says: "No.".into(),
         };
-        let twice = Reasons(vec![def(EXHAUSTED), def("shield"), def("shield")]);
+        let own = || [def(EXHAUSTED), def(OUT_OF_REACH)];
+        let twice = Reasons([own().to_vec(), vec![def("shield"), def("shield")]].concat());
         assert!(matches!(check(&twice), Err(BlueprintError::BadReasons(_))));
-        assert!(check(&Reasons(vec![def("shield")])).is_err());
-        assert!(check(&Reasons(vec![def(EXHAUSTED), def("shield")])).is_ok());
+        assert!(check(&Reasons(vec![def(EXHAUSTED), def("shield")])).is_err());
+        assert!(check(&Reasons([own().to_vec(), vec![def("shield")]].concat())).is_ok());
     }
 }
