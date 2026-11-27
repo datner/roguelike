@@ -2,8 +2,8 @@
 permalink: roguelike/plans/modular-resolution
 title: modular-resolution
 type: note
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 
 # Plan: modular resolution — every action bracketed by Attempt, Do, Done
@@ -474,7 +474,7 @@ Done when: all of these hold.
 - `scripts/check.sh --changed` is green;
 - the slice is marked done and committed.
 
-### 12. Docs and the whole check — open (mechanical)
+### 12. Docs and the whole check — done (mechanical)
 
 - Read `docs/events.md`, `game/CLAUDE.md` (command.rs, event.rs) and the `add-command` skill
   against the code; fix what the slices left stale. "The three strike paths" is gone by now; if

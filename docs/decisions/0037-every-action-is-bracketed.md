@@ -2,7 +2,7 @@
 permalink: roguelike/decisions/0037-every-action-is-bracketed
 title: 0037-every-action-is-bracketed
 type: note
-status: proposed
+status: accepted
 ---
 
 # 0037 — Every action is bracketed: Attempt, Do, Done

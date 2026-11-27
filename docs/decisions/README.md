@@ -50,7 +50,7 @@ Point at code by module path (`game/src/combat.rs`), component, type or `Command
 | [0034](0034-sound-is-heard-from-fx.md) | Sound is heard by the frontend from `fx` on `kira` (not `rodio`); every sound is a stand-in synthesised from a recipe in `gui/assets/sounds.ron` | Accepted |
 | [0035](0035-told-text-is-built-from-facts.md) | Told text is built from facts by angle and role; the ledger keeps the fight's last minute; facts are stored, sentences are not; a person has a pronoun | Accepted |
 | [0036](0036-an-opening-is-sure-and-spent-by-an-action.md) | An opening (`effect::is_open`: `OffBalance` or a wind-up) is hit for sure, every attack pays the larger of its `Spends` and `bonus_pct`, spent by the action at the hit; what an action sets off waits in `set_off`; the action id is for later | Accepted |
-| [0037](0037-every-action-is-bracketed.md) | Every action anyone takes runs Attempt (a question), Do (the one mutation, no hooks), Done (with its exit); a loaded Do is split into actions; means and damage types are data, reach is code; handlers see the action, blueprints and the clock; no IoC container | Proposed |
+| [0037](0037-every-action-is-bracketed.md) | Every action anyone takes runs Attempt (a question), Do (the one mutation, no hooks), Done (with its exit); a loaded Do is split into actions; means and damage types are data, reach is code; handlers see the action, blueprints and the clock; no IoC container | Accepted |
 
 ## Template
 

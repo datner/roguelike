@@ -7,15 +7,15 @@ permalink: roguelike/events
 # Events and commands
 
 How behaviour flows through `game`: parts react to events, and only commands change the world.
-A reference for working on resolution code, written from the code as of slice 7 of [[modular-resolution]] (2026-11-27). The why is in [[0002-command-queue]]; what the system does badly, and the
-options for fixing it, is in [[modularity]]. **Being replaced:** every action becomes a bracket
-(Attempt, Do, Done), decided in [[0037-every-action-is-bracketed]] and built by
-[[modular-resolution]]; each of its slices brings this page up to date as it lands. So far
-every non-combat verb runs in the bracket (below: `verbs.rs`, and `Move`, `Wait` in `command.rs`),
-and so do damage, effects, death (`damage.rs`) and the melee strike (`Strike`, `strike.rs`; a bump
-and a technique's blow run one each through `combat::blow`), and shots and throws (`Fire`,
-`Throw`, `Land` in `ranged.rs`; their flight pushes a `Strike`); casts and techniques themselves
-run as before.
+A reference for working on resolution code, as built by [[modular-resolution]]. The why is in
+[[0002-command-queue]]; the decision that made every action a bracket is
+[[0037-every-action-is-bracketed]] (accepted), and what the system did before it, and the options
+that led there, is in [[modularity]]. Every action runs as a bracket (Attempt, Do, Done): the
+plain verbs (`verbs.rs`), `Move`, `Wait` and `Attack` (`command.rs`), damage, effects and death
+(`damage.rs`), the melee strike (`Strike`, `strike.rs`; a bump and a technique's blow run one each
+through `combat::blow`), shots and throws (`Fire`, `Throw`, `Land` in `ranged.rs`; their flight
+pushes a `Strike`), and casts and techniques (`Cast`, `Pay` in `spell.rs`, `Perform` in
+`technique.rs`). Only bookkeeping runs unbracketed.
 
 ## The shape
 
@@ -145,6 +145,34 @@ such as the player's input or an AI's choice). `apply_commands` sends it to `bra
   (`Turn::action`, `exit::<V>`, `ended`, `root`, `depth`). It is cleared once both queues drain
   and never saved.
 
+### The Strike verb and its paths
+
+One `Strike` verb (`strike.rs`) serves every blow, and its means and reach pick the path. A melee
+blow (`combat::blow`) asks `Attempt<Strike>`, rolls in its Do, pays the opening on a hit, pushes
+`Damage{Melee}`, and gets `Done<Strike>` (the riposte) and `Done<Damage>` (`OnHit`). A shot or
+throw is `Fire`/`Throw`: its Do flies (`ranged::flight`, no draw), logs, takes the missile from its
+holder and pushes a `Strike` (reach `Flight`, never refused for reach, so `launch` says how it left
+and its skills are the missile's) at the creature hit, then a `Land`. `Land`'s Do reads that strike's
+exit from the turn (the latest `Strike` with its own cause from its shooter at its target: no id is
+known when both are pushed) and lands the missile, or, if the strike landed (`Hit`, `Graze`,
+`Deflected`) and the chance comes up, breaks it. Queue order `Strike`, `Land`, `Damage` gives the
+draws outcome, damage roll, break roll. A cast's strike is `Strike::caught` (reach `Footprint`): a
+`Footprint` strike draws no odds, always lands, pays no opening, and makes no announce or ledger
+entry. It is the only strike that does not roll for odds, so a spell's blow lands on a dodger.
+
+A cast's price is the `Pay` verb: `Cast`'s Do pushes it first, and its Do pushes `Recharge`,
+`SpendMana`, `Damage` (blood) or `UseUp` by the `Casting`'s `price`. A technique is a `Perform`
+verb (reach `Footprint`, cost `PERFORM`) whose blows are `Strike`s caused by it.
+
+### Nested brackets
+
+A Do may bracket a sub-action directly (`strike::run`, `combat::blow`, `spell::detonate`) when it
+must see that action's exit before its own next step: a bump's blows, a cast's strikes, a technique's
+blows (a rider follows only a blow that landed), a rune's `Burst`. The nested action is caused by the
+Do's action and its Attempt and Done run at once, inside the Do. A Do never calls `state.run` (it
+would drain the queue under the applier), and pushes what need not be seen end (ADR 0037, Order and
+ownership).
+
 ## Handlers in play
 
 | Event | Fired | Handlers (component: priority, side) |
@@ -201,48 +229,13 @@ take_turn → submit(player command)
 - Each `run` drains completely, so one action and all it sets off resolve before any other actor
   or timer moves. A creature killed by your action, or by what it set off, never takes its turn.
 
-## The three strike paths
-
-The same stages are written three times; most cross-cutting rules touch each.
-
-A shot or throw is two verbs and a `Strike`: `Fire`/`Throw`'s Do flies (`ranged::flight`, no
-draw), logs, takes the missile from its holder and pushes `Strike` (reach `Flight`, `launch` says
-how it left, so its skills are the missile's) at the creature hit, then `Land`. `Land`'s Do reads
-the strike's exit from the turn (the latest `Strike` with its own cause from its shooter at its
-target; no id is known when both are pushed) and lands the missile found, or, if the strike
-landed (`Hit`, `Graze`, `Deflected`) and the chance comes up, breaks it. Queue order `Strike`,
-`Land`, `Damage` gives the draws outcome, damage roll, break roll.
-
-| Stage | Melee `combat::blow` | Shot `Fire`/`Throw` → `Strike` | Spell `Cast` → `Strike::caught` |
-|---|---|---|---|
-| Ask | `Attempt<Strike>` (the bracket) | `Attempt<Strike>`, reach `Flight` (never refused for reach) | `Attempt<Cast>` (`inspect_cast` previews it), then per creature caught a `Strike` with reach `Footprint` |
-| Roll | `Strike`'s Do: `resolve`, then a crit only at a chance above 0 (combat stream) | the same Do; then `Land`'s break roll | fizzle, cover (spell stream); a `Footprint` strike draws no odds and always lands |
-| Tell | `announce`; `Done<Strike>` with the outcome (riposte) | `announce`; `Done<Strike>` (no riposte: not `Contact`) | log line; `Done<Cast>`; a `Footprint` strike makes no announce or ledger entry |
-| Opening | `effect::pay` on a hit | the same; an aimed hit (`Dice.aimed`) `unbalance`s the target in `Strike`'s Do | none: a `Footprint` strike pays no opening |
-| Damage | push `Damage{Melee}` | push `Damage{Ranged}` (untyped for `OnHit`) | push `Damage{Spell}`, then `Ride` per `SpellRiders` |
-| After | `Done<Damage>` (`OnHit`) | none | none |
-| Train | `skill::after_blow` | `skill::after_blow` (the missile's skills) | `skill::train` (not by the `Footprint` strike) |
-
-A cast's price is the `Pay` verb: `Cast`'s Do pushes it first, and its Do pushes `Recharge`,
-`SpendMana`, `Damage` (blood) or `UseUp` by the `Casting`'s `price`. A technique is a `Perform`
-verb (reach `Footprint`, cost `PERFORM`) whose blows are `Strike`s caused by it.
-
-### Nested brackets
-
-A Do may bracket a sub-action directly (`strike::run`, `combat::blow`, `spell::detonate`) when it
-must see that action's exit before its own next step: a bump's blows, a cast's strikes, a technique's blows (a
-rider follows only a blow that landed), a rune's `Burst`. The nested action is caused by the Do's
-action and its Attempt and Done run at once, inside the Do. A Do never calls `state.run` (it would
-drain the queue under the applier), and pushes what need not be seen end (ADR 0037, Order and
-ownership).
-
 ## Worked example: a parried goblin and a riposte
 
 ```
 commands: [Attack{goblin→you}]
 Attack → bracket: Do → blow → bracket(Strike{goblin→you}, caused by the Attack)
    Attempt<Strike>  question at goblin, then you (Footwork…); settle: an opening is sure
-   Do               resolve → PerfectDodge; announce
+   Do               resolve → outcome PerfectDodge; announce
    Done<Strike>     at goblin, then you: Style riposte reacts Strike{you→goblin}
 commands: []   set_off: [Strike{you→goblin}]   (a Reaction of the goblin's strike)
 Strike{you→goblin} → bracket: Attempt (reach: adjacent, ok) → Do: Hit → push Damage
