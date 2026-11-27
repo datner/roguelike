@@ -44,6 +44,15 @@ builds do (the pit fighter's headbutt and shoves; techniques, knives, later styl
   no opening echoes its backfire. Why: luck amplifies a decision, never reverses one; the player
   chose by the `!`, and a lucky roll must not punish it. Echoes don't exist yet; this holds for when
   they do.
+- **No action has an identity yet, and this plan does not add one.** Commands are a flat queue: an
+  echo a handler pushes today would be a fresh `Cast`, read the world anew and find the opening spent.
+  Today every action hits a creature at most once and nothing echoes, so reading openness at the hit
+  *is* deciding once per action. The mechanism, for the first echo or the first action that hits one
+  creature twice (ADR 0036 records it): an action id minted when an actor's action is submitted,
+  carried on every command it pushes and every event it fires; a handler that pushes commands either
+  inherits the id (an echo: the same action) or mints one (a riposte, a trap, a delay: set off); the
+  answers held as (action id, creature) → open on `GameState`, never saved, cleared when the queue
+  drains.
 - **What an action sets off is not the action.** Traps it springs, ripostes, delayed effects resolve
   after its last entry and find the opening spent, unless something reopened it. Between actions,
   order is time, which the player sees (a telegraph, a delayed effect's tick, a step onto a trap), and
@@ -108,14 +117,15 @@ builds do (the pit fighter's headbutt and shoves; techniques, knives, later styl
   Why: one rule for every attack (Decisions, Every attack spends).
 - Make the odds' reason read "an opening: sure, +N%" (`front/src/targeting.rs` and its test), and the
   aim line name what pays or say "no opening" (Decisions, The preview names what pays).
-- If an action can hit one creature more than once (check techniques, `Strikes`, spells' `Area` and
-  `Chain`), hold each creature's answer for the action and give every later hit the same branch;
-  otherwise read at the hit, and say the rule in `effect::spend`'s doc comment. Why: Decisions, An
-  opening is spent by an action.
+- Read openness at the hit, and say the rule in `effect::spend`'s doc comment (Decisions, No action
+  has an identity yet). If any action today can hit one creature more than once (check techniques,
+  `Strikes`, spells' `Area` and `Chain`), stop and report `blocked: design`: that needs the action id,
+  not a workaround.
 - If an action's reactions (a riposte, a trap, a `Delay`) can resolve between its own entries in the
   command queue, queue them after its last entry. Why: Decisions, What an action sets off.
-- Write ADR 0036 (an opening is sure, spent by any attack; a wind-up is open) superseding the parts of
-  ADR 0029 it changes; add it to `docs/decisions/README.md`.
+- Write ADR 0036 (an opening is sure, spent by an action; a wind-up is open; echoes and the action id
+  for when they come) superseding the parts of ADR 0029 it changes; add it to
+  `docs/decisions/README.md`.
 - Test: a bump, a shot and a spell into an opening each hit, add the bonus and end it; a `Spends`
   attack adds its own when larger; the next action into the same creature gets no bonus; an open
   player is hit for sure by a hostile; a riposte set off by an action resolves after the action's last
@@ -194,6 +204,7 @@ done and committed.
 
 ## Out of scope
 
+- The action id, echoes, and spell crits (Decisions, No action has an identity yet).
 - A zoom on the moment (Decisions, seen when made).
 - Creatures that dodge trips; hostiles that trip on purpose.
 - Style principles keyed on openings, and chains beyond a spender with an `OffBalance` rider (a later
