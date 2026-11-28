@@ -3,7 +3,7 @@ title: first-hour
 type: note
 permalink: roguelike/plans/first-hour
 status: open
-open_slices: 4
+open_slices: 3
 ---
 
 # Plan: first-hour (a first life that needs no wiki)
@@ -249,3 +249,9 @@ fires from the systems' own decision points (`hint::fire`); the fixed first dive
 - `fixtures/data/hints.ron` is `[]`, not a copy of `data/hints.ron`: with real hints, two `front` flow tests and the shots read a hint as the last log line. The next `scripts/fixtures.sh` run overwrites it. Fix before then: let those tests tolerate a hint line (as `game`'s `testkit::last_log` now does), then copy the real hints and re-run the shots.
 - "First item worth banking" was read as the first pickup of an item with `Material` (`command::pick_up`); the owner has not confirmed it.
 - Help opens only in play; the title menu's hint says "? help once playing". Help on the title menu itself is unbuilt.
+
+## Follow-ups from slice 4
+
+- The fix refuses in `command::reject_input` (`dive::fixed_entrance_refusal`) and `phase::refusal`, not in a handler on `Attempt<Descend>`/`Attempt<WaitForPhase>`: neither verb has an Attempt handler, and both already refuse there. The reasons are data (`sky_holds`, `way_shut`), as decided. Accepted.
+- `way_shut` in `data/reasons.ron` says "west"; it is wrong if `first_dive.dungeon` names another entrance. It is owner text, so it stays.
+- Slice 4 updated no game docs: the GDD's "The first dive" and `game/CLAUDE.md` (camp, phase) need the as-built fix (`first_dive_fixed`, `GameState::lift_first_dive` for the bench). Slice 5 writes to that GDD section and takes this.
