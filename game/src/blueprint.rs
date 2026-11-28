@@ -251,6 +251,8 @@ pub struct Blueprints {
     hints: crate::hint::Hints,
     /// The rarities a rolled thing's odds come from (`data/rarity.ron`, docs/plans/vaults.md).
     rarities: crate::rarity::Rarities,
+    /// Handmade layouts stamped into floors (`data/vaults/`, docs/plans/vaults.md).
+    vaults: BTreeMap<String, crate::vault::Vault>,
     /// What an action can be (`data/means.ron`, ADR 0037).
     means: crate::means::MeansTable,
     /// What damages can be (`data/damage.ron`, ADR 0037).
@@ -328,6 +330,11 @@ pub enum BlueprintError {
         dungeon: String,
         why: String,
     },
+    /// `data/vaults/<vault>.ron` breaks a rule (`vault::check`).
+    BadVault {
+        vault: String,
+        why: String,
+    },
     /// A new game needs a dungeon to start in.
     NoDungeon,
     BadCamp(String),
@@ -374,6 +381,7 @@ impl std::fmt::Display for BlueprintError {
             Self::SpriteWithoutFrames(name) => write!(f, "sprite {name:?} has no frames"),
             Self::TooManySprites => write!(f, "too many sprites"),
             Self::BadDungeon { dungeon, why } => write!(f, "dungeon {dungeon:?}: {why}"),
+            Self::BadVault { vault, why } => write!(f, "vault {vault:?}: {why}"),
             Self::NoDungeon => write!(f, "no dungeons in data/dungeons"),
             Self::BadCamp(why) => write!(f, "data/camp.ron: {why}"),
             Self::BadPhases(why) => write!(f, "data/phases.ron: {why}"),
@@ -482,6 +490,7 @@ impl Blueprints {
             .with_phases(phase::read(data)?)?
             .with_dungeons(dungeon::read_dir(&data.join("dungeons"))?)?
             .with_rarities(crate::rarity::read(data)?)
+            .with_vaults(crate::vault::read(data)?)?
             .with_legacy(crate::legacy::read(data)?)?
             .with_reasons(crate::reason::read(data)?)
             .with_hints(crate::hint::read(data)?)
@@ -711,6 +720,7 @@ impl Blueprints {
             reasons: crate::reason::Reasons::default(),
             hints: crate::hint::Hints::default(),
             rarities: crate::rarity::Rarities::default(),
+            vaults: BTreeMap::new(),
             means: crate::means::MeansTable::default(),
             damage_types: crate::damage_type::DamageTypeTable::default(),
         })
@@ -1007,6 +1017,23 @@ impl Blueprints {
 
     pub fn tiles(&self) -> &Tiles {
         &self.tiles
+    }
+
+    /// Every vault is checked against these blueprints, dungeons and rarities
+    /// (`vault::check`), so set after them.
+    pub fn with_vaults(
+        mut self,
+        vaults: BTreeMap<String, crate::vault::Vault>,
+    ) -> Result<Self, BlueprintError> {
+        for (key, vault) in &vaults {
+            crate::vault::check(key, vault, &self)?;
+        }
+        self.vaults = vaults;
+        Ok(self)
+    }
+
+    pub fn vaults(&self) -> &BTreeMap<String, crate::vault::Vault> {
+        &self.vaults
     }
 
     /// Every dungeon is checked against these blueprints

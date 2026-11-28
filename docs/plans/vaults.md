@@ -3,7 +3,7 @@ permalink: roguelike/plans/vaults
 title: vaults
 type: note
 status: open
-open_slices: 5
+open_slices: 3
 ---
 
 # Plan: vaults — handmade set pieces stamped into rolled floors
@@ -240,7 +240,7 @@ marked done and committed.
 Done when: `cargo test -p game rope` passes, `scripts/shots.sh --check` is clean,
 `scripts/check.sh --changed` is green, the slice is marked done and committed.
 
-### 3. Vaults in data — open (mechanical)
+### 3. Vaults in data — done (mechanical)
 
 - If slices 1 and 2 are not done, stop and report.
 - Make `dungeon::read_dir` (`dungeon.rs:330`) generic, body unchanged:

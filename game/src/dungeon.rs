@@ -53,6 +53,9 @@ pub struct Dungeon {
     /// every blueprint with an `Item`.
     #[serde(default)]
     pub items: Vec<Scatter>,
+    /// Vaults rolled on each floor (docs/plans/vaults.md).
+    #[serde(default)]
+    pub vaults: u32,
 }
 
 impl Dungeon {
@@ -327,7 +330,9 @@ pub(crate) fn gather(
 }
 
 /// Every `*.ron` in `dir`, by file stem.
-pub(crate) fn read_dir(dir: &Path) -> Result<BTreeMap<String, Dungeon>, BlueprintError> {
+pub(crate) fn read_dir<T: serde::de::DeserializeOwned>(
+    dir: &Path,
+) -> Result<BTreeMap<String, T>, BlueprintError> {
     let io_err = |err| BlueprintError::Io(dir.to_path_buf(), err);
     let mut dungeons = BTreeMap::new();
     for entry in std::fs::read_dir(dir).map_err(io_err)? {
@@ -421,6 +426,7 @@ pub(crate) mod tests {
             water: 0,
             rubble: 0,
             boulders: 0,
+            vaults: 0,
             encounters: vec![Encounter {
                 per_floor: 1,
                 ..Encounter::of(&[("Goblin", 1)], 6)
