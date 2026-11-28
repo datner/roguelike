@@ -117,6 +117,13 @@ Done when: the tests pass, `scripts/check.sh --changed` is green, shots updated 
 
 ### 1b. Seen before it happens — open (development)
 
+Built: `opportunity::step_punishers` / `Aim.provokes` / `Intent.provokes` (a `Punisher` is a name and
+`hit_pct`); `Session` holds a provoking step or shot once per fight (`told`, cleared when no hostile
+is in view), the aim status line adds ", free blow: the goblin 70%", `text::words` says "steps away
+(provokes)". Tests: game (`the_warning_names_each_punisher...`), front text. Left: the `Session`
+flow test (warn, then go; once per fight): the frozen `fixtures/data/` has no `Punishes` part, so
+the flow needs the fixtures regenerated (`scripts/fixtures.sh`) or a part inserted in the test.
+
 - The warning for a provoking step or shot, as `technique::step_warning` warns a step into a
   telegraphed tile (refused once, then confirmed; `front::Session::handle_game`), naming the
   punishers (`opportunity::punishers` with `Provoked::Step`/`Shot`; a step that does not walk,

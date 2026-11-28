@@ -22,6 +22,58 @@ pub(crate) enum Provoked {
     Shot,
 }
 
+/// A foe that would get its free blow, for the warning and the odds panel.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Punisher {
+    /// "the goblin".
+    pub name: String,
+    /// The percent chance its blow hits `mover`, from the odds it would roll.
+    pub hit_pct: u32,
+}
+
+fn named(state: &GameState, mover: Entity, provoked: Provoked) -> Vec<Punisher> {
+    punishers(state, mover, provoked)
+        .into_iter()
+        .filter_map(|foe| {
+            let dice = crate::combat::strike(&state.world, state.blueprints.skills(), foe)?;
+            let odds = crate::combat::odds(state, &dice, foe, mover);
+            Some(Punisher {
+                name: Subject::of(&state.world, foe).noun().to_string(),
+                hit_pct: odds.hit_bp / 100,
+            })
+        })
+        .collect()
+}
+
+/// Who would strike the player for a step in `dir`; none if the step does not
+/// walk (a bump, a wall, a door).
+pub fn step_punishers(state: &GameState, dir: crate::input::Dir) -> Vec<Punisher> {
+    let Some(at) = state
+        .world
+        .get::<&Position>(state.player)
+        .ok()
+        .map(|pos| *pos)
+    else {
+        return Vec::new();
+    };
+    let (dx, dy) = dir.delta();
+    let to = (at.x + dx, at.y + dy);
+    if !crate::command::walks_to(state, state.player, to) {
+        return Vec::new();
+    }
+    named(state, state.player, Provoked::Step { to })
+}
+
+/// Who would strike the player for a shot loosed from where it stands.
+pub(crate) fn shot_punishers(state: &GameState) -> Vec<Punisher> {
+    named(state, state.player, Provoked::Shot)
+}
+
+/// Whether `actor`'s step to `to` would draw a free blow: a hostile's intent.
+pub(crate) fn step_provokes(state: &GameState, actor: Entity, to: (i32, i32)) -> bool {
+    !punishers(state, actor, Provoked::Step { to }).is_empty()
+}
+
 /// The foes that strike `mover` for `provoked`, in `SpawnSeq` order: each has
 /// `Punishes`, is awake, not off balance, not fleeing, perceives the mover and
 /// has a melee blow that reaches it where it stands (and, for a step, not where
@@ -168,6 +220,18 @@ mod tests {
             Position { x: 4, y: 5 },
             "a hit does not stop the mover"
         );
+    }
+
+    #[test]
+    fn the_warning_names_each_punisher_with_its_odds_and_only_for_a_walk() {
+        let (state, _) = standoff(&[(6, 5), (5, 6)]);
+        let named = step_punishers(&state, Dir::NW);
+        assert_eq!(named.len(), 2);
+        assert!(named.iter().all(|foe| foe.name == "the goblin"));
+        assert!(named.iter().all(|foe| foe.hit_pct == 100), "sure hits");
+        assert_eq!(shot_punishers(&state).len(), 2);
+        // A bump at a creature is no walk, so it warns of nothing.
+        assert!(step_punishers(&state, Dir::E).is_empty());
     }
 
     #[test]

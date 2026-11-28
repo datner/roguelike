@@ -76,6 +76,9 @@ pub struct Aim {
     /// into it (ADR 0036), from the code the attack runs; `None` with no one
     /// target (nothing caught, an area) or no damage.
     pub opening: Option<Opening>,
+    /// The foes whose free blow this shot would draw, with the odds of each
+    /// (docs/plans/opportunity.md); empty when it provokes none or can't be taken.
+    pub provokes: Vec<crate::opportunity::Punisher>,
 }
 
 /// The aimed-at creature's opening, as the attack would find it.
@@ -231,7 +234,13 @@ pub fn aim(state: &GameState, shot: Shot, at: (i32, i32)) -> Option<Aim> {
     let resisted = flight.hit.map_or(0, |target| {
         total_armor(&state.world, target).against(strike.types)
     });
+    let problem = check_range(state, state.player, ready.range, at).err();
     Some(Aim {
+        provokes: if problem.is_none() {
+            crate::opportunity::shot_punishers(state)
+        } else {
+            Vec::new()
+        },
         origin,
         range: ready.range,
         path: flight.path,
@@ -239,7 +248,7 @@ pub fn aim(state: &GameState, shot: Shot, at: (i32, i32)) -> Option<Aim> {
         target: flight.hit.map(|target| noun(state, target)),
         damage: ((low - resisted).max(0), (high - resisted).max(0)),
         types: strike.types,
-        problem: check_range(state, state.player, ready.range, at).err(),
+        problem,
         area: Vec::new(),
         caught: usize::from(flight.hit.is_some()),
         summons: Vec::new(),
@@ -278,7 +287,14 @@ fn aim_cast(state: &GameState, spell: ItemRef, at: (i32, i32)) -> Option<Aim> {
         }
         _ => None,
     };
+    let problem = check_target(state, state.player, &ready, at).err();
+    let provokes = if problem.is_none() && crate::spell::is_missile(&ready) {
+        crate::opportunity::shot_punishers(state)
+    } else {
+        Vec::new()
+    };
     Some(Aim {
+        provokes,
         origin: origin(state)?,
         range: ready.range,
         target: footprint.caught.first().map(|&target| noun(state, target)),
@@ -293,7 +309,7 @@ fn aim_cast(state: &GameState, spell: ItemRef, at: (i32, i32)) -> Option<Aim> {
         types: ready
             .strike
             .map_or_else(DamageTypes::default, |strike| strike.types),
-        problem: check_target(state, state.player, &ready, at).err(),
+        problem,
         cover_bp: crate::spell::cover_bp(state, state.player, &ready, &footprint),
         caught: footprint.caught.len(),
         path: footprint.path,
@@ -343,7 +359,13 @@ fn aim_technique(state: &GameState, technique: ItemRef, at: (i32, i32)) -> Optio
             .map(|k| (origin.0 + step.0 * k, origin.1 + step.1 * k))
             .collect(),
     };
+    let provokes = if footprint.is_ok() && ready.loose {
+        crate::opportunity::shot_punishers(state)
+    } else {
+        Vec::new()
+    };
     Some(Aim {
+        provokes,
         origin,
         range: ready.reach,
         path,

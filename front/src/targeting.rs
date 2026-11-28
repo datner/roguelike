@@ -253,8 +253,16 @@ pub fn status(state: &GameState, aiming: &Aiming) -> String {
     } else {
         String::new()
     };
+    // The free blows this shot draws, with their odds (docs/plans/opportunity.md).
+    let free = if shot.provokes.is_empty() {
+        String::new()
+    } else {
+        format!(", free blow: {}", crate::text::blows(&shot.provokes))
+    };
     match shot.target {
-        Some(target) => format!("{target}: {low}-{high}{kinds}{odds}{open}{cover}  {keys}"),
+        Some(target) => {
+            format!("{target}: {low}-{high}{kinds}{odds}{open}{cover}{free}  {keys}")
+        }
         None => format!("Lands here  {keys}"),
     }
 }

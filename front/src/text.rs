@@ -415,11 +415,39 @@ pub fn inspection(state: &GameState, at: (i32, i32)) -> Vec<Row> {
     }
 }
 
+/// The foes with their odds: "the goblin 70% and the rat 50%".
+pub fn blows(punishers: &[game::Punisher]) -> String {
+    punishers
+        .iter()
+        .map(|foe| format!("{} {}%", foe.name, foe.hit_pct))
+        .collect::<Vec<_>>()
+        .join(" and ")
+}
+
+/// The warning for a step (`step`) or a shot that gives free blows: shown once
+/// a fight for each kind, then the same key goes through.
+pub fn provoke_warning(punishers: &[game::Punisher], step: bool) -> String {
+    let (doing, again) = if step {
+        ("Stepping away", "Step again")
+    } else {
+        ("Shooting from here", "Do it again")
+    };
+    format!(
+        "{doing} gives a free blow to {}. {again} to go anyway.",
+        blows(punishers)
+    )
+}
+
 /// What a hostile will do next, as a status line reads it: plain, lower case.
 /// A technique takes the log's own verb (`Intent::verb`), else "Name: target".
 pub fn words(intent: &Intent) -> String {
     let target = intent.target.as_ref().map_or("", |who| who.noun());
     let name = intent.name.as_deref().unwrap_or_default();
+    // A step out of a foe's reach gives that foe a free blow: say so over the
+    // gait's own word.
+    if intent.provokes {
+        return "steps away (provokes)".into();
+    }
     match intent.kind {
         IntentKind::Asleep => "asleep".into(),
         IntentKind::Unaware => "has not seen you".into(),
@@ -583,6 +611,27 @@ mod tests {
     }
 
     #[test]
+    fn a_provoking_step_says_so_and_the_warning_names_the_odds() {
+        let intent = Intent {
+            kind: IntentKind::BackingOff,
+            target: None,
+            name: None,
+            verb: None,
+            tiles: vec![],
+            provokes: true,
+        };
+        assert_eq!(words(&intent), "steps away (provokes)");
+        let foes = [game::Punisher {
+            name: "the goblin".into(),
+            hit_pct: 70,
+        }];
+        assert_eq!(
+            provoke_warning(&foes, true),
+            "Stepping away gives a free blow to the goblin 70%. Step again to go anyway."
+        );
+    }
+
+    #[test]
     fn each_kind_has_its_words() {
         let intent =
             |kind, target: Option<game::Subject>, name: Option<&str>, verb: Option<&str>| Intent {
@@ -591,6 +640,7 @@ mod tests {
                 name: name.map(String::from),
                 verb: verb.map(String::from),
                 tiles: vec![],
+                provokes: false,
             };
         let you = || Some(game::Subject::you());
         let cases = [

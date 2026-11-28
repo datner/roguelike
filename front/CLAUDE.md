@@ -10,7 +10,7 @@ as a `Command`.
 What each module is for is in the index (`docs/MAP.md`); its API is
 `scripts/map.sh --sigs <path>`.
 
-- `session.rs` — the one place a frontend's input becomes a turn or a mode change. A flow rule (a refused shot keeps the cursor up, an uncastable spell keeps the list up with the reason logged, any key stops a run) lives here once; never in a frontend.
+- `session.rs` — the one place a frontend's input becomes a turn or a mode change. A flow rule (a refused shot keeps the cursor up, an uncastable spell keeps the list up with the reason logged, any key stops a run) lives here once; never in a frontend. The free-blow warning (`game::step_punishers`, `Aim.provokes`) holds a provoking step or shot once per fight for each kind (`told`; a fight ends when `game::intents` is empty); the aim status line names each punisher's odds.
 - `menu.rs`, `overlay.rs`, `targeting.rs` — pure state: `handle` takes input (plus fresh `game` views) and returns an action; `Session` or `title` performs it. Frontends draw them from accessors and `view`s, never from private fields.
 - `targeting.rs` — what a shot does is `game::aim`, what a spell costs is `game::spells`, what looking reveals is `game::inspect` (never name a resource or a rule here).
 - `prompt.rs` — the status line's keys, as actions (`Input`) with a verb; chosen from the mode and `game::underfoot`. The gui finds each action's key in its tables (`input::key_of`); never name a key here.

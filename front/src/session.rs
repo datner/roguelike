@@ -4,14 +4,15 @@ use std::collections::BTreeSet;
 
 use game::{
     Dir, FireStep, Fx, GameState, InputEvent, PlayerAction, Shot, cycle_explore_items,
-    explore_step, fire_step, phases, practice_step, rest_step, spells, step_warning, take_fx,
-    take_turn, techniques, throwables, travel_step, wait_refusal,
+    explore_step, fire_step, phases, practice_step, rest_step, spells, step_punishers,
+    step_warning, take_fx, take_turn, techniques, throwables, travel_step, wait_refusal,
 };
 
 use crate::crafting::{Batch, CraftAction, Making, Recipes, batch_action};
 use crate::input::{Input, OverlayInput};
 use crate::overlay::{Overlay, OverlayAction, Tab, Views};
 use crate::targeting::{self, AimAction, Aiming, Chooser, ChooserAction, LookAction, Looking};
+use crate::text;
 
 /// What takes the keys, and what is drawn over the map.
 #[derive(Debug)]
@@ -84,6 +85,10 @@ pub struct Session {
     /// The step just refused with a warning (`game::step_warning`): pressed
     /// again next, it goes.
     warned: Option<Dir>,
+    /// Whether the free-blow warning for a step and for a shot was shown in
+    /// this fight (docs/plans/opportunity.md); a fight ends when no hostile is
+    /// in view.
+    told: (bool, bool),
     /// The batch `Auto::Craft` makes.
     batch: Option<Batch>,
     /// Skills (as the log names them) that rose since the Skills tab was last
@@ -139,6 +144,7 @@ impl Session {
             why: false,
             keypresses: 0,
             warned: None,
+            told: (false, false),
             batch: None,
             grown: BTreeSet::new(),
             help_extent: 0,
@@ -345,6 +351,9 @@ impl Session {
         self.why = input == Input::Game(InputEvent::Why);
         // A warning holds for the very next key only.
         let warned = self.warned.take();
+        if game::intents(&self.state).is_empty() {
+            self.told = (false, false);
+        }
         if self.auto.take().is_some() {
             return Outcome::Continue;
         }
@@ -396,7 +405,17 @@ impl Session {
                     state.log.push(warning);
                     self.warned = Some(dir);
                 }
-                _ => take_turn(state, PlayerAction::Move(dir)),
+                _ => {
+                    let blows = step_punishers(state, dir);
+                    if blows.is_empty() || self.told.0 {
+                        take_turn(state, PlayerAction::Move(dir));
+                    } else {
+                        // Once a fight: the same key again goes, and so does
+                        // every later provoking step.
+                        self.told.0 = true;
+                        state.log.push(text::provoke_warning(&blows, true));
+                    }
+                }
             },
             InputEvent::Wait => take_turn(state, PlayerAction::Wait),
             InputEvent::PickUp => take_turn(state, PlayerAction::PickUp),
@@ -577,12 +596,26 @@ impl Session {
             Mode::Aim(aiming) => match aiming.handle(input, state) {
                 Some(AimAction::Cancel) => self.mode = Mode::Play,
                 Some(AimAction::Take(action)) => {
-                    // A refused throw (out of range, unseen) keeps the cursor
-                    // up, with the reason in the log, so it can be nudged.
-                    let before = state.now;
-                    take_turn(state, action);
-                    if state.now != before || state.game_over {
-                        self.mode = Mode::Play;
+                    // A shot that gives free blows is held once a fight, the
+                    // cursor kept up, with the warning in the log.
+                    let blows = if self.told.1 {
+                        Vec::new()
+                    } else {
+                        game::aim(state, aiming.shot(), aiming.cursor())
+                            .map(|shot| shot.provokes)
+                            .unwrap_or_default()
+                    };
+                    if blows.is_empty() {
+                        // A refused throw (out of range, unseen) keeps the cursor
+                        // up, with the reason in the log, so it can be nudged.
+                        let before = state.now;
+                        take_turn(state, action);
+                        if state.now != before || state.game_over {
+                            self.mode = Mode::Play;
+                        }
+                    } else {
+                        self.told.1 = true;
+                        state.log.push(text::provoke_warning(&blows, false));
                     }
                 }
                 None => {}

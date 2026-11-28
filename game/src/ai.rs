@@ -298,6 +298,9 @@ pub struct Intent {
     /// the hostile: "shoves", "lunges at" (its `Verb`).
     pub verb: Option<String>,
     pub tiles: Vec<(i32, i32)>,
+    /// A step that leaves a foe's reach: it gives that foe a free blow
+    /// (docs/plans/opportunity.md).
+    pub provokes: bool,
 }
 
 /// A hostile in the player's view with its forecast.
@@ -323,6 +326,7 @@ pub(crate) fn intent(state: &GameState, actor: Entity) -> Option<Intent> {
         name: None,
         verb: None,
         tiles: Vec::new(),
+        provokes: false,
     };
     Some(match plan(state, actor) {
         Plan::Inert => return None,
@@ -330,16 +334,23 @@ pub(crate) fn intent(state: &GameState, actor: Entity) -> Option<Intent> {
         Plan::Open(_) => plain(IntentKind::OpensDoor),
         Plan::Unaware => plain(IntentKind::Unaware),
         Plan::Wait | Plan::Step(Gait::Follow, _) => plain(IntentKind::Waiting),
-        Plan::Step(gait, _) => plain(match gait {
-            Gait::Flee => IntentKind::Fleeing,
-            Gait::Rally => IntentKind::Rallying,
-            Gait::Back => IntentKind::BackingOff,
-            Gait::Cover => IntentKind::TakingCover,
-            Gait::Close => IntentKind::Closing,
-            Gait::Search => IntentKind::Searching,
-            Gait::Round => IntentKind::OnRound,
-            Gait::Follow => IntentKind::Waiting,
-        }),
+        Plan::Step(gait, dir) => Intent {
+            provokes: world.get::<&Position>(actor).is_ok_and(|at| {
+                let (dx, dy) = dir.delta();
+                crate::command::walks_to(state, actor, (at.x + dx, at.y + dy))
+                    && crate::opportunity::step_provokes(state, actor, (at.x + dx, at.y + dy))
+            }),
+            ..plain(match gait {
+                Gait::Flee => IntentKind::Fleeing,
+                Gait::Rally => IntentKind::Rallying,
+                Gait::Back => IntentKind::BackingOff,
+                Gait::Cover => IntentKind::TakingCover,
+                Gait::Close => IntentKind::Closing,
+                Gait::Search => IntentKind::Searching,
+                Gait::Round => IntentKind::OnRound,
+                Gait::Follow => IntentKind::Waiting,
+            })
+        },
         Plan::Winding(telegraph) => Intent {
             name: world
                 .get::<&crate::entity::Telegraph>(telegraph)
