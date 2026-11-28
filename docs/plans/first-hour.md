@@ -141,7 +141,7 @@ Done when: each trigger in the first list has a hint in `data/hints.ron` and a t
 fires from play, the tests above pass, `scripts/check.sh` is green, the slice is marked done and
 committed.
 
-### 4. The first dive is fixed — open (development)
+### 4. The first dive is fixed — done (development)
 
 - Add optional `first_dive: (phase: "<key>", dungeon: "<Key>")` to `data/camp.ron`, checked at
   load against the phases and the camp's entrances. Set it to the Stillness and the Caves.

@@ -25,4 +25,6 @@
     (name: "in_the_way", says: "Something is in the way."),
     (name: "no_enemy", says: "No enemy in reach."),
     (name: "no_room_behind", says: "There is no room behind you."),
+    (name: "sky_holds", says: "The sky will not turn yet."),
+    (name: "way_shut", says: "The way west is drifted shut."),
 ]

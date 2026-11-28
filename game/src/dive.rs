@@ -414,6 +414,18 @@ fn unstash(state: &mut GameState) {
     }
 }
 
+/// Why `actor` may not take the camp entrance they stand on: the first dive is fixed to another
+/// (`camp::FirstDive`). Only at camp, only while the fix holds.
+pub(crate) fn fixed_entrance_refusal(state: &GameState, actor: Entity) -> Option<String> {
+    let fixed = crate::camp::fix(state)?;
+    if state.place != Place::Camp {
+        return None;
+    }
+    let at = state.world.get::<&Position>(actor).ok()?;
+    let entrance = state.blueprints.camp()?.entrance_at((at.x, at.y))?;
+    (entrance != fixed.dungeon).then(|| crate::camp::words(state, crate::reason::WAY_SHUT))
+}
+
 /// `Command::Descend` applier: from camp, the first floor of a new dive
 /// into the dungeon this entrance leads to; from a floor, the next one.
 /// `reject_input` has checked the player stands on stairs down.
@@ -495,6 +507,7 @@ pub(crate) fn ascend(state: &mut GameState, actor: Entity) {
         return;
     };
     enter(state, camp_floor(state.seed, &camp), Place::Camp);
+    state.first_dive_fixed = false;
     state.log.push("You climb back to camp.");
     crate::hint::fire(state, crate::hint::Trigger::ArrivalHome);
     if let Err(err) = state.populate() {

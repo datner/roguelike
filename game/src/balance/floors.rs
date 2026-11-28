@@ -141,6 +141,7 @@ pub fn dive_death(
 }
 
 fn wait_for(state: &mut GameState, phase: &str) -> Result<(), String> {
+    state.lift_first_dive();
     let index = state
         .blueprints
         .phases()
@@ -157,6 +158,8 @@ fn wait_for(state: &mut GameState, phase: &str) -> Result<(), String> {
 /// Walks from wherever the player stands in camp to `dungeon`'s entrance and
 /// takes it, exploring camp when the way is not yet known.
 pub(crate) fn enter(state: &mut GameState, dungeon: &str) -> Result<(), String> {
+    // The bot is no newcomer: the first dive's fix is for a person's first character.
+    state.lift_first_dive();
     let Some(entrance) = state.blueprints.camp().and_then(|camp| {
         camp.entrances
             .iter()

@@ -199,6 +199,9 @@ pub struct GameState {
     /// The keys of the hints this character, and the lineage before them, has been
     /// shown (`hint.rs`). Saved, and written into the `Record`.
     pub(crate) hints: std::collections::BTreeSet<String>,
+    /// The camp's `first_dive` still binds this character: they are a lineage's first and have
+    /// not yet come home from a dive. Saved; cleared where a dive ends at camp.
+    pub(crate) first_dive_fixed: bool,
     /// Effects since the frontend last took them, for animation only:
     /// never read by the simulation, never saved (ADR 0022).
     pub(crate) fx: Vec<crate::fx::Fx>,
@@ -237,6 +240,8 @@ impl GameState {
                 .iter()
                 .flat_map(|record| record.hints.iter().cloned()),
         );
+        // A lineage's first character is held to the camp's first dive.
+        state.first_dive_fixed = records.is_empty();
         state.populate()?;
         crate::legacy::build_ruins(&mut state, records)?;
         let deepest = crate::legacy::deepest(records);
@@ -257,6 +262,12 @@ impl GameState {
     /// entities.
     pub fn bare(seed: u64, blueprints: Blueprints) -> Result<Self, BlueprintError> {
         Self::bare_as(seed, blueprints, None)
+    }
+
+    /// Lifts the camp's first-dive fix: for the bench and tests that start a game and then
+    /// take any entrance or phase. Content lifts it for everyone by dropping `first_dive`.
+    pub fn lift_first_dive(&mut self) {
+        self.first_dive_fixed = false;
     }
 
     /// `bare`, the player starting as `origin`.
@@ -577,6 +588,7 @@ impl GameState {
             dives: 0,
             phase: first_phase,
             hints: std::collections::BTreeSet::new(),
+            first_dive_fixed: false,
             fx: Vec::new(),
         };
         state.player = state.spawn_player(origin, player_at)?;

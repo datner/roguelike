@@ -38,10 +38,14 @@ pub(crate) const UNSEEN: &str = "unseen";
 pub(crate) const IN_THE_WAY: &str = "in_the_way";
 pub(crate) const NO_ENEMY: &str = "no_enemy";
 pub(crate) const NO_ROOM_BEHIND: &str = "no_room_behind";
+/// Why a lineage's first dive is fixed (`camp::FirstDive`): another phase can't be waited for,
+/// another entrance can't be taken.
+pub(crate) const SKY_HOLDS: &str = "sky_holds";
+pub(crate) const WAY_SHUT: &str = "way_shut";
 
 /// Every reason the game's own code names, with the words a reasons file
 /// without one gets.
-const OWN: [(&str, &str); 19] = [
+const OWN: [(&str, &str); 21] = [
     (EXHAUSTED, "Too much is happening at once."),
     (OUT_OF_REACH, "That is out of reach."),
     (NOT_READY, "Your {with} is not ready."),
@@ -61,6 +65,8 @@ const OWN: [(&str, &str); 19] = [
     (IN_THE_WAY, "Something is in the way."),
     (NO_ENEMY, "No enemy in reach."),
     (NO_ROOM_BEHIND, "There is no room behind you."),
+    (SKY_HOLDS, "The sky will not turn yet."),
+    (WAY_SHUT, "That way is drifted shut."),
 ];
 
 /// Index into the reasons, in file order.

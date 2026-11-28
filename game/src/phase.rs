@@ -357,8 +357,14 @@ pub(crate) fn refusal(state: &GameState, index: u32) -> Option<String> {
     if let Some(why) = wait_refusal(state) {
         return Some(why.to_string());
     }
-    let known = usize::try_from(index).is_ok_and(|i| i < state.blueprints.phases().len());
-    (!known).then(|| "There is no such phase.".to_string())
+    let phase = usize::try_from(index)
+        .ok()
+        .and_then(|i| state.blueprints.phases().get(i));
+    let Some(phase) = phase else {
+        return Some("There is no such phase.".to_string());
+    };
+    let held = crate::camp::fix(state).is_some_and(|fixed| fixed.phase != phase.key);
+    held.then(|| crate::camp::words(state, crate::reason::SKY_HOLDS))
 }
 
 /// Why the player can't wait for a phase now, if they can't: only at camp.

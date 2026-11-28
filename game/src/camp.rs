@@ -18,6 +18,20 @@ struct CampDef {
     /// Entrance characters, each to the dungeon (`data/dungeons/<Key>.ron`)
     /// it leads into.
     entrances: BTreeMap<char, String>,
+    /// Where a lineage's first character's first dive must go (`FirstDive`);
+    /// absent, nothing is fixed.
+    #[serde(default)]
+    first_dive: Option<FirstDive>,
+}
+
+/// What a lineage's first dive is fixed to, until its character first comes
+/// home: the phase waited for (a key in `data/phases.ron`) and the dungeon
+/// entered (one of the camp's entrances).
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FirstDive {
+    pub phase: String,
+    pub dungeon: String,
 }
 
 /// The camp, checked: its map, where you arrive, and which dungeon each
@@ -32,6 +46,23 @@ pub struct Camp {
     /// arrival first (ties by row, then column), so the newest is nearest
     /// the fire.
     pub ruins: Vec<(i32, i32)>,
+    /// The first dive's fix, if content has one.
+    pub first_dive: Option<FirstDive>,
+}
+
+/// The fix on `state`'s first dive, while it holds: the camp has one, and this character is a
+/// lineage's first and has not yet come home.
+pub(crate) fn fix(state: &crate::state::GameState) -> Option<&FirstDive> {
+    if !state.first_dive_fixed {
+        return None;
+    }
+    state.blueprints.camp()?.first_dive.as_ref()
+}
+
+/// The words of the game's own reason `name`, from `data/reasons.ron`.
+pub(crate) fn words(state: &crate::state::GameState, name: &str) -> String {
+    let reasons = state.blueprints.reasons();
+    reasons.words(reasons.own(name), "", "")
 }
 
 impl Camp {
@@ -77,6 +108,28 @@ fn parse(def: CampDef, blueprints: &Blueprints) -> Result<Camp, BlueprintError> 
         if blueprints.dungeon(dungeon).is_none() {
             return Err(bad(format!(
                 "an entrance leads into unknown dungeon {dungeon:?}"
+            )));
+        }
+    }
+    if let Some(fixed) = &def.first_dive {
+        if !blueprints
+            .phases()
+            .iter()
+            .any(|phase| phase.key == fixed.phase)
+        {
+            return Err(bad(format!(
+                "first_dive names unknown phase {:?}",
+                fixed.phase
+            )));
+        }
+        if !def
+            .entrances
+            .values()
+            .any(|dungeon| *dungeon == fixed.dungeon)
+        {
+            return Err(bad(format!(
+                "first_dive names {:?}, which no entrance leads into",
+                fixed.dungeon
             )));
         }
     }
@@ -126,6 +179,7 @@ fn parse(def: CampDef, blueprints: &Blueprints) -> Result<Camp, BlueprintError> 
         arrival,
         entrances,
         ruins,
+        first_dive: def.first_dive,
     })
 }
 
@@ -146,6 +200,7 @@ pub(crate) mod tests {
                 "#######".into(),
             ],
             entrances: BTreeMap::from([('1', "Test".to_string())]),
+            first_dive: None,
         };
         parse(def, &test_blueprints()).unwrap()
     }
@@ -166,6 +221,7 @@ pub(crate) mod tests {
             arrival: String::new(),
             layout: layout.iter().map(|row| row.to_string()).collect(),
             entrances: BTreeMap::from([('1', dungeon.to_string())]),
+            first_dive: None,
         };
         let blueprints = test_blueprints();
         let fails = |layout: &[&str], dungeon: &str, why: &str| {
@@ -189,6 +245,7 @@ pub(crate) mod tests {
             arrival: String::new(),
             layout: layout.iter().map(|row| row.to_string()).collect(),
             entrances: BTreeMap::new(),
+            first_dive: None,
         };
         let camp = parse(def(&["x...x@x.x"]), &data).unwrap();
         assert_eq!(camp.ruins, [(4, 0), (6, 0), (8, 0), (0, 0)]);
@@ -197,6 +254,126 @@ pub(crate) mod tests {
             panic!("three lives kept, two spots");
         };
         assert!(why.contains("ruin spots"), "{why}");
+    }
+
+    /// A game in the shipped content, standing on the entrance into `dungeon`.
+    fn at_entrance(
+        blueprints: Blueprints,
+        dungeon: &str,
+        records: &[crate::legacy::Record],
+    ) -> crate::state::GameState {
+        let state = crate::state::GameState::new_in_lineage(3, blueprints, None, records).unwrap();
+        let (x, y) = state
+            .blueprints
+            .camp()
+            .and_then(|camp| camp.entrances.iter().find(|(_, d)| d == dungeon))
+            .map(|(at, _)| *at)
+            .expect("the camp has that entrance");
+        *state
+            .world
+            .get::<&mut crate::entity::Position>(state.player)
+            .unwrap() = crate::entity::Position { x, y };
+        state
+    }
+
+    fn shipped() -> Blueprints {
+        Blueprints::load(&crate::testkit::data()).unwrap()
+    }
+
+    #[test]
+    fn a_first_character_is_held_to_the_first_dive_until_they_come_home() {
+        use crate::input::PlayerAction;
+        let blueprints = shipped();
+        let fixed = blueprints
+            .camp()
+            .and_then(|camp| camp.first_dive.clone())
+            .expect("the shipped camp fixes the first dive");
+        let other = blueprints
+            .camp()
+            .and_then(|camp| camp.entrances.iter().find(|(_, d)| *d != fixed.dungeon))
+            .map(|(_, d)| d.clone())
+            .expect("another entrance");
+        let mut state = at_entrance(blueprints, &other, &[]);
+        let before = state.now;
+        crate::time::take_turn(&mut state, PlayerAction::Descend);
+        assert_eq!(state.place, crate::dive::Place::Camp);
+        assert_eq!(state.now, before);
+        let shut = words(&state, crate::reason::WAY_SHUT);
+        assert_eq!(crate::testkit::last_log(&state), shut);
+
+        let refused: Vec<_> = crate::phase::phases(&state)
+            .into_iter()
+            .filter_map(|view| view.refused)
+            .collect();
+        assert!(!refused.is_empty());
+        assert!(
+            refused
+                .iter()
+                .all(|why| *why == words(&state, crate::reason::SKY_HOLDS))
+        );
+        let index = (0..)
+            .zip(state.blueprints.phases())
+            .find(|(_, phase)| phase.key != fixed.phase)
+            .map(|(index, _)| index)
+            .unwrap();
+        crate::time::take_turn(&mut state, PlayerAction::WaitForPhase(index));
+        assert_ne!(state.phase, state.blueprints.phases()[index as usize].key);
+
+        // One dive home opens both.
+        let player = state.player;
+        let mut state = at_entrance(shipped(), &fixed.dungeon, &[]);
+        crate::time::take_turn(&mut state, PlayerAction::Descend);
+        assert!(matches!(state.place, crate::dive::Place::Floor { .. }));
+        crate::dive::ascend(&mut state, player);
+        let open = crate::phase::phases(&state);
+        assert!(open.iter().all(|view| view.refused.is_none()));
+    }
+
+    #[test]
+    fn a_later_character_of_the_lineage_is_never_held() {
+        let blueprints = shipped();
+        let first = crate::state::GameState::new(3, shipped()).unwrap();
+        let record = crate::legacy::record(&first, "Before");
+        let state = at_entrance(blueprints, "Castle", std::slice::from_ref(&record));
+        assert!(fix(&state).is_none());
+        assert!(
+            crate::phase::phases(&state)
+                .iter()
+                .all(|view| view.refused.is_none())
+        );
+        assert!(crate::dive::fixed_entrance_refusal(&state, state.player).is_none());
+    }
+
+    #[test]
+    fn content_without_a_first_dive_refuses_nothing() {
+        let blueprints = shipped();
+        let mut camp = blueprints.camp().cloned().unwrap();
+        camp.first_dive = None;
+        let state = at_entrance(blueprints.with_camp(Some(camp)), "Castle", &[]);
+        assert!(
+            crate::phase::phases(&state)
+                .iter()
+                .all(|view| view.refused.is_none())
+        );
+        assert!(crate::dive::fixed_entrance_refusal(&state, state.player).is_none());
+    }
+
+    #[test]
+    fn a_first_dive_must_name_a_known_phase_and_an_entrance() {
+        let blueprints = test_blueprints();
+        let def = |phase: &str, dungeon: &str| CampDef {
+            arrival: String::new(),
+            layout: vec!["@.1".to_string()],
+            entrances: BTreeMap::from([('1', "Test".to_string())]),
+            first_dive: Some(FirstDive {
+                phase: phase.to_string(),
+                dungeon: dungeon.to_string(),
+            }),
+        };
+        let Err(BlueprintError::BadCamp(why)) = parse(def("Nowhere", "Test"), &blueprints) else {
+            panic!("unknown phase");
+        };
+        assert!(why.contains("unknown phase"), "{why}");
     }
 
     #[test]
