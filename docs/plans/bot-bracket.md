@@ -3,7 +3,7 @@ permalink: roguelike/plans/bot-bracket
 title: bot-bracket
 type: note
 status: open
-open_slices: 2
+open_slices: 1
 ---
 
 # Plan: bot-bracket (naive, careful and competent bots, calibrated against real play)
@@ -168,9 +168,11 @@ Done when: tests pass, the report is committed.
 
 Done when: tests pass, the report is committed.
 
-### 6. Ammo, and throwing as a choice — open (development)
+### 6. Ammo, and throwing as a choice — done (development)
 
-- `Tactic::Ammo` as in Decisions; remove `Throw` from the competent melee twins' policies.
+- `Tactic::Ammo` as in Decisions; remove `Throw` from the competent melee twins' policies
+  (none had one: the policy has no `Act::Throw`, so the bot never throws and the "with `Throw`"
+  figure does not exist).
 - Tests: a ranged bot adjacent to a foe bumps; with 5 arrows it does not shoot a melee goblin;
   after a fight it walks to a landed arrow in view.
 - `cargo balance`; agent report: competent melee survival with and without throwing (run the

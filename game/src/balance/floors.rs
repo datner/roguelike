@@ -352,6 +352,12 @@ fn floor(state: &mut GameState, build: &Build) -> (FloorRun, Option<End>) {
                     continue;
                 }
             }
+            if gather_missiles(state, build) {
+                (exploring, resting) = (false, false);
+                run.keypresses += 1;
+                run.turns += 1;
+                continue;
+            }
             if equip_better(state, build) {
                 (exploring, resting) = (false, false);
                 run.keypresses += 1;
@@ -859,9 +865,89 @@ fn end_fight(run: &mut FloorRun, fight: Fight, kinds: BTreeMap<String, u32>, kil
     }
 }
 
+/// Missiles at or above which `Tactic::Ammo` shoots at any foe; below, only at ranged ones
+/// (tuned in slice 7 of docs/plans/bot-bracket.md).
+pub const KEEP_AMMO: usize = 6;
+
+/// Missiles the player can still shoot: the nocked one, loose ones, and each quiver's.
+fn missiles(state: &GameState) -> usize {
+    let world = &state.world;
+    let player = state.player;
+    let nocked = crate::ammo::wielded_launcher(world, player)
+        .and_then(|(launcher, _)| crate::ammo::nocked(world, launcher))
+        .is_some();
+    let held = crate::holding::carried(world, player)
+        .into_iter()
+        .chain(crate::holding::attached(world, player))
+        .map(|item| {
+            if world.satisfies::<&crate::entity::Quiver>(item) {
+                crate::ammo::stored(world, item)
+            } else {
+                usize::from(world.satisfies::<&crate::entity::Ammo>(item))
+            }
+        })
+        .sum::<usize>();
+    usize::from(nocked) + held
+}
+
+/// `Tactic::Ammo`: whether a shot at `target` is held back. Inside a foe's reach it provokes, so
+/// the bot bumps; with few missiles left it keeps them for ranged foes.
+fn keeps_the_shot(state: &GameState, build: &Build, act: &Act, target: Entity) -> bool {
+    if !build.tactics.contains(&Tactic::Ammo) || *act != Act::Fire {
+        return false;
+    }
+    let (Some(from), Some(at)) = (position(state, state.player), position(state, target)) else {
+        return false;
+    };
+    crate::ranged::distance(from, at) <= 1
+        || (missiles(state) < KEEP_AMMO && !crate::ai::ranged_foe(state, target))
+}
+
+/// `Tactic::Ammo`: after a fight, walks to a missile that landed in view and picks it up.
+/// Whether it took a turn.
+fn gather_missiles(state: &mut GameState, build: &Build) -> bool {
+    if !build.tactics.contains(&Tactic::Ammo) {
+        return false;
+    }
+    let Some(from) = position(state, state.player) else {
+        return false;
+    };
+    let lying: Vec<(Entity, (i32, i32))> = state
+        .world
+        .query::<(Entity, &Position, &crate::entity::Ammo)>()
+        .without::<&crate::entity::Left>()
+        .iter()
+        .filter(|&(_, pos, _)| state.visible.get(pos.x, pos.y) == Some(&true))
+        .map(|(entity, pos, _)| (entity, (pos.x, pos.y)))
+        .collect();
+    let Some(&(_, to)) = lying
+        .iter()
+        .min_by_key(|(_, at)| crate::ranged::distance(from, *at))
+    else {
+        return false;
+    };
+    let before = state.now;
+    if to == from {
+        take_turn(state, PlayerAction::PickUp);
+        // What could not be taken is never walked back to.
+        for (item, at) in lying {
+            if at == from {
+                let _ = state.world.insert_one(item, crate::entity::Left);
+            }
+        }
+    } else {
+        travel_step(state, to);
+    }
+    fx::take_fx(state);
+    state.now != before
+}
+
 /// The action kind of the entry that fired, `None` if none did.
 fn act(state: &mut GameState, build: &Build, target: Entity) -> Option<String> {
     for act in &build.policy {
+        if keeps_the_shot(state, build, act, target) {
+            continue;
+        }
         let Some(command) = command(state, act, target) else {
             continue;
         };
@@ -1283,6 +1369,77 @@ mod tests {
             .unwrap();
         crate::fov::update(&mut state);
         (state, archer)
+    }
+
+    /// The competent bot with a bow policy and `arrows` loose arrows in its pack, one goblin at
+    /// the given place in the room.
+    fn archer_with(arrows: usize, goblin: (i32, i32)) -> (GameState, Build, Entity) {
+        let mut state = room_and_corridor(&[goblin]);
+        let player = state.player;
+        for _ in 0..arrows {
+            state
+                .spawn(crate::spawn::Spawn::blueprint("Arrow").carried_by(player))
+                .unwrap();
+        }
+        let foe = nearest_enemy(&state, &[]).unwrap();
+        let build = Build {
+            policy: vec![Act::Fire, Act::Bump],
+            ..competent()
+        };
+        (state, build, foe)
+    }
+
+    #[test]
+    fn a_ranged_bot_inside_a_foes_reach_bumps_instead_of_shooting() {
+        let (state, build, foe) = archer_with(20, (7, 4));
+        assert!(keeps_the_shot(&state, &build, &Act::Fire, foe));
+        assert!(!keeps_the_shot(&state, &build, &Act::Bump, foe));
+    }
+
+    #[test]
+    fn a_ranged_bot_shoots_a_foe_at_range_while_it_has_arrows_to_spare() {
+        let (state, build, foe) = archer_with(KEEP_AMMO, (2, 4));
+        assert_eq!(missiles(&state), KEEP_AMMO);
+        assert!(!keeps_the_shot(&state, &build, &Act::Fire, foe));
+    }
+
+    #[test]
+    fn a_ranged_bot_with_few_arrows_does_not_shoot_a_melee_goblin() {
+        let (state, build, foe) = archer_with(KEEP_AMMO - 1, (2, 4));
+        assert!(keeps_the_shot(&state, &build, &Act::Fire, foe));
+        let naive = Build {
+            tactics: Vec::new(),
+            tier: Tier::Naive,
+            ..build
+        };
+        assert!(!keeps_the_shot(&state, &naive, &Act::Fire, foe));
+    }
+
+    #[test]
+    fn after_a_fight_a_competent_bot_walks_to_a_landed_arrow_in_view() {
+        let (mut state, build, _) = archer_with(0, (1, 1));
+        despawn_enemies(&mut state);
+        state
+            .spawn(crate::spawn::Spawn::blueprint("Arrow").at(8, 4))
+            .unwrap();
+        crate::fov::update(&mut state);
+        for _ in 0..6 {
+            gather_missiles(&mut state, &build);
+        }
+        assert_eq!(position(&state, state.player), Some((8, 4)));
+        assert_eq!(missiles(&state), 1);
+        assert!(!gather_missiles(&mut state, &build));
+    }
+
+    #[test]
+    fn a_naive_bot_leaves_a_landed_arrow() {
+        let (mut state, _, _) = archer_with(0, (1, 1));
+        despawn_enemies(&mut state);
+        state
+            .spawn(crate::spawn::Spawn::blueprint("Arrow").at(8, 4))
+            .unwrap();
+        crate::fov::update(&mut state);
+        assert!(!gather_missiles(&mut state, &bumper()));
     }
 
     #[test]

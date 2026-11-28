@@ -6,6 +6,6 @@
     equipment: ["Sabre", "Torch"],
     techniques: ["HorizontalSlash", "VerticalSlash", "Stab"],
     policy: [Perform("Stab"), Perform("VerticalSlash"), Perform("HorizontalSlash"), Bump],
-    tactics: [Chokepoint, Equip, Close, Flee],
+    tactics: [Chokepoint, Equip, Close, Flee, Ammo],
     tier: Competent,
 )

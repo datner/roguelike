@@ -119,7 +119,7 @@ pub struct Build {
 
 impl Build {
     /// `tactics` are exactly the ones `tier` plays with: none for naive, `Chokepoint` for
-    /// careful, and for competent that plus every competent tactic built so far (`Equip`, `Close`, `Flee`).
+    /// careful, and for competent that plus every competent tactic built so far (`Equip`, `Close`, `Flee`, `Ammo`).
     pub fn check_tier(&self) -> Result<(), String> {
         let want = self.tier.tactics();
         let missing = want.iter().find(|t| !self.tactics.contains(t));
@@ -170,6 +170,7 @@ impl Tier {
                 Tactic::Equip,
                 Tactic::Close,
                 Tactic::Flee,
+                Tactic::Ammo,
             ],
         }
     }
@@ -191,6 +192,10 @@ pub enum Tactic {
     /// every threatening hostile's sight and rest; after `FLEES_PER_FLOOR` flees on a floor, walk
     /// to the stairs down if known and descend (competent tier).
     Flee,
+    /// A ranged build inside a foe's reach bumps instead of shooting; below `KEEP_AMMO` missiles
+    /// it shoots only at ranged foes; after a fight it walks to missiles that landed in view
+    /// (competent tier).
+    Ammo,
 }
 
 /// One entry of a build's policy, tried every turn in order. One the game
