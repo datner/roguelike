@@ -183,7 +183,8 @@ pub struct Account {
     pub origin: Option<String>,
     /// The death as the narrator tells it from its facts. Names no mechanic.
     pub told: String,
-    /// How far they got, and what they were good at.
+    /// How far they got and what they were known for, told (`telling` occasion `Life`);
+    /// empty when the account has neither to say.
     pub life: String,
     /// The exact numbers, the one place a mechanic is named: "Blow 5.
     /// Outnumbered by 2. Rest 0."
@@ -196,21 +197,6 @@ pub struct Account {
 fn with_article(noun: &str) -> String {
     let an = noun.starts_with(['a', 'e', 'i', 'o', 'u', 'A', 'E', 'I', 'O', 'U']);
     format!("{} {noun}", if an { "an" } else { "a" })
-}
-
-/// A floor as an ordinal word up to the ninth ("the third floor of the
-/// Caves"); past that the number ("floor 12 of the Caves").
-fn floor_words(dungeon: &str, floor: u32) -> String {
-    const ORDINALS: [&str; 9] = [
-        "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth",
-    ];
-    match floor
-        .checked_sub(1)
-        .and_then(|index| ORDINALS.get(index as usize))
-    {
-        Some(ordinal) => format!("the {ordinal} floor of {dungeon}"),
-        None => format!("floor {floor} of {dungeon}"),
-    }
 }
 
 /// The account of a dead character. `death` is how they died, `life` the record the
@@ -246,22 +232,11 @@ pub fn account(name: &str, death: Option<&game::DeathView>, life: &game::LifeVie
             numbers.push(format!("Rest {left}."));
         }
     }
-    let far = match death.and_then(|death| death.floor.as_ref()) {
-        Some((dungeon, floor)) => format!("{name} got as far as {}", floor_words(dungeon, *floor)),
-        None => format!("{name} got no further than camp"),
-    };
-    let life_line = match life.best.first() {
-        Some((skill, _)) => format!(
-            "{far}, and was good at {}, for what that was worth.",
-            skill.to_lowercase()
-        ),
-        None => format!("{far}."),
-    };
     Account {
         heading,
         origin,
         told,
-        life: life_line,
+        life: life.life.clone().unwrap_or_default(),
         numbers: numbers.join(" "),
         camp: "The camp will be ruins by the time anyone else comes.".to_string(),
     }
@@ -784,10 +759,34 @@ mod tests {
         assert_eq!(account.origin.as_deref(), Some("A wanderer."));
         assert_eq!(account.told, life.told.join(" "));
         assert!(account.told.contains("Ana"), "{}", account.told);
-        assert_eq!(
-            account.life,
-            "Ana got as far as the third floor of the Caves, and was good at bow, for what that was worth."
+        assert_eq!(account.life, "");
+        let mut facts = facts();
+        facts.0.extend([
+            game::Weighed {
+                fact: game::Fact::Depth {
+                    dungeon: "Caves".into(),
+                    floor: 3,
+                    deepest: false,
+                },
+                weight: 10,
+            },
+            game::Weighed {
+                fact: game::Fact::Skill {
+                    name: "Bow".into(),
+                    level: 4,
+                    kind: game::SkillKind::Ranged,
+                },
+                weight: 10,
+            },
+        ]);
+        let known = life_of(&record(Some(facts), 7));
+        let told = self::account("Ana", Some(&death_of(Some(0))), &known).life;
+        assert_eq!(Some(&told), known.life.as_ref());
+        assert!(
+            !told.is_empty(),
+            "the life is told when it has something to say"
         );
+        assert!(!told.contains("Bow"), "{told}");
         assert_eq!(account.numbers, "Blow 5. Outnumbered by 2. Rest 0.");
         let spare = self::account("Ana", Some(&death_of(Some(9))), &life);
         assert_eq!(spare.numbers, "Blow 5. Outnumbered by 2. Rest 9.");
@@ -828,12 +827,6 @@ mod tests {
             ..record(None, 7)
         };
         assert!(life_of(&abandoned).told.is_empty());
-    }
-
-    #[test]
-    fn floors_are_ordinal_words_up_to_the_ninth() {
-        assert_eq!(floor_words("the Caves", 9), "the ninth floor of the Caves");
-        assert_eq!(floor_words("the Caves", 12), "floor 12 of the Caves");
     }
 
     #[test]

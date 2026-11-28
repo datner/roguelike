@@ -2,8 +2,8 @@
 permalink: roguelike/plans/epitaph-fixes
 title: epitaph-fixes
 type: note
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 
 # Plan: epitaph-fixes — the account of a real death, read by the owner
@@ -185,7 +185,7 @@ Done when: the tests pass, the samples show life lines with no raw skill name an
 was worth" no more often than the ornament budget allows, `scripts/check.sh --changed` is green,
 the slice is marked done and committed.
 
-### 5. The death screen shows the told life — open (development)
+### 5. The death screen shows the told life — done (development)
 
 - In `front/src/text.rs`, replace the fixed life line (`far` and `life_line`) with
   `life.life`; when it is `None`, the `Account.life` line is empty and drawn as nothing (check the

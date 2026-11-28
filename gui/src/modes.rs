@@ -420,8 +420,10 @@ pub fn death(ui: &egui::Ui, account: &Account) {
                             ui.label(theme::line(&account.told, FG));
                             gap(ui);
                         }
-                        ui.label(theme::line(&account.life, FG));
-                        gap(ui);
+                        if !account.life.is_empty() {
+                            ui.label(theme::line(&account.life, FG));
+                            gap(ui);
+                        }
                         if !account.numbers.is_empty() {
                             ui.label(theme::line(&account.numbers, DIM));
                             gap(ui);
