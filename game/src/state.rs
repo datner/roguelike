@@ -1854,13 +1854,15 @@ pub(crate) mod tests {
         }];
         state.populate().unwrap();
         let player = state.player;
-        let inside = state
+        let others: Vec<_> = state
             .world
             .query::<(hecs::Entity, &Position, &crate::entity::BlocksMovement)>()
             .iter()
             .filter(|&(e, ..)| e != player)
-            .any(|(_, pos, _)| footprint.contains(&(pos.x, pos.y)));
-        assert!(!inside);
+            .map(|(_, pos, _)| (pos.x, pos.y))
+            .collect();
+        assert!(!others.is_empty(), "the floor spawned no encounter");
+        assert!(others.iter().all(|at| !footprint.contains(at)));
     }
 
     #[test]

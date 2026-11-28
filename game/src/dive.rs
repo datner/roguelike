@@ -132,7 +132,6 @@ pub(crate) struct Floor {
 
 /// What `build` may stamp: the content's vaults and rarities, and whether
 /// the first dive's two are due (`GameState.first_dive_fixed`).
-#[expect(dead_code, reason = "slice 5 reads it in build")]
 pub(crate) struct Stamp<'a> {
     pub vaults: &'a BTreeMap<String, crate::vault::Vault>,
     pub rarities: &'a crate::rarity::Rarities,
@@ -150,7 +149,7 @@ pub(crate) fn build(
     phase: &str,
     dive: u32,
     floor: u32,
-    _stamp: Option<&Stamp<'_>>,
+    stamp: Option<&Stamp<'_>>,
 ) -> Floor {
     let seed = floor_seed(world_seed, dungeon, phase, dive, floor);
     let (mut map, mut map_stream, suggested) = found.generator.generate(seed);
@@ -193,6 +192,24 @@ pub(crate) fn build(
     if found.boulders > 0 {
         boulders(&mut map, &mut map_stream, found.boulders, arrival, stairs);
     }
+    // Last of the draws, so a floor with no vault is the floor it was.
+    let vaults = stamp
+        .map(|stamp| {
+            crate::vault::stamp_floor(
+                &mut map,
+                &mut map_stream,
+                stamp,
+                found,
+                dungeon,
+                phase,
+                dive,
+                floor,
+                world_seed,
+                arrival,
+                stairs,
+            )
+        })
+        .unwrap_or_default();
     // After every tile is set: `region` walks plain floor.
     let near = region(&map, arrival, &mut Grid::new(map.width, map.height, false));
     if found.is_landing(floor) {
@@ -204,7 +221,7 @@ pub(crate) fn build(
         spawn_stream: Rngs::new(world_seed, seed).spawn,
         arrival,
         near,
-        vaults: Vec::new(),
+        vaults,
     }
 }
 

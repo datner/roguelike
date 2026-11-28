@@ -97,10 +97,6 @@ pub(crate) fn read(data: &Path) -> Result<Rarities, BlueprintError> {
 /// Rolls one entry: a rarity by its odds (one draw), then an entry of that rarity by weight
 /// (a second draw). A rarity with no entry here falls to the next commoner one, never a rarer;
 /// with none left, nothing, and no second draw.
-#[allow(
-    dead_code,
-    reason = "the stamping slice (vaults 5) is roll's first caller"
-)]
 pub(crate) fn roll<'a, T>(
     rarities: &Rarities,
     entries: &'a [T],

@@ -3,7 +3,7 @@ permalink: roguelike/plans/vaults
 title: vaults
 type: note
 status: open
-open_slices: 2
+open_slices: 1
 ---
 
 # Plan: vaults — handmade set pieces stamped into rolled floors
@@ -408,7 +408,7 @@ Done when: `ast-grep run -l rust -p 'build($A, $B, $C, $D, $E, $F)' game/src/div
 nothing, the three tests pass, `scripts/check.sh --changed` is green, the slice is marked done
 and committed.
 
-### 5. Stamping — open (development)
+### 5. Stamping — done (development)
 
 - If slice 4 is not done, stop and report.
 - In `vault.rs`, as Decisions says (When a floor gets one; The first dive is code; Stamped in
