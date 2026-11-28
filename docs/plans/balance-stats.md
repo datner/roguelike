@@ -205,12 +205,19 @@ green, the slice is marked done and committed.
   `full_seeds: u64`, default 200, to `Dives` and `bench/dives.ron`), then `bench/raw.json`. It
   writes no `report.*` and refuses `--check`. Plain `cargo balance` is unchanged and writes no raw
   rows. Narrowed runs combine with `--full` and only print. Add `bench/raw.json` to `.gitignore`.
+- In `bench/src/jobs.rs` `Progress`, when stderr is not a terminal, print one plain line as each
+  part starts and at every 10% of its jobs: `bench: <part> <done>/<total> <pct>% <elapsed>, ~<eta>
+  left` (ETA from the mean time per finished job). The terminal's rewritten line is unchanged.
+  Why: the report run takes minutes inside an agent session, where stderr is a pipe; these lines
+  are what the `/balance-report` skill relays to the owner instead of a silent wait.
 - Update the header of `bench/src/main.rs`, and `CLAUDE.md`'s Commands line on `cargo balance`:
   the indicator run (~20 s) after changing numbers; `--full` only for a balance report, never
   as a check.
 - Tests in `raw.rs`: one hand-made `DiveRow` of two runs (one died on floor 2 to a named cause, one
   reached depth) gives the expected rows, `end` codes, `cause` indices and `fights` rows pointing at
   their floor row; the output parses as JSON (`serde_json` is in the workspace; tests only).
+- Test in `jobs.rs`: a non-terminal `Progress` over 20 jobs writes the start line and one line at
+  each 10% step (11 lines), the last at 100% (make the writer injectable for the test).
 
 Done when: the tests pass, `cargo balance --full` writes `bench/raw.json` under 5 MB, plain
 `cargo balance --check` passes in about the time it took before, `scripts/check.sh --changed` is
@@ -283,7 +290,10 @@ passes right after, `scripts/check.sh --changed` is green, the slice is marked d
   of 1 for two identical builds and > 1 for a build dying twice as often.
 - `bench::page` embeds `bench/raw.json` (`/*RAW*/null`); `--page` requires `--full` and reads
   the raw rows it just wrote. Update the `/balance-report` skill's step 1 to
-  `cargo balance --full --page <scratchpad>/balance.html`, run in the background.
+  `cargo balance --full --page <scratchpad>/balance.html 2>&1`, run in the background, with a
+  `Monitor` on its output matching `^bench: ` lines, each relayed to the owner as one short line
+  (part, percent, time left) while it runs; the skill waits for the run's exit notification, never
+  polls.
 - On the page: replace the Floors strip with survival curves, cumulative incidence by cause, the
   hazard per floor, and the hazard-ratio forest plot with a baseline picker over the precomputed
   baselines.
