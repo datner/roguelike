@@ -1,0 +1,11 @@
+// The sabre build after ten dives of its own play (docs/plans/bot-bracket.md): the bench dresses
+// it from the sabre's runs in the same bench run, each skill at the level its mean XP per floor
+// buys over ten dives, Toughness and Recovery included because the bot earned them. Dived only.
+(
+    name: "sabre after 10",
+    note: "the sabre build after ten dives",
+    extends: "sabre",
+    after: 10,
+    equipment: ["Sabre", "Torch"],
+    policy: [Bump],
+)

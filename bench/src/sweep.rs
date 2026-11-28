@@ -80,7 +80,7 @@ pub fn sweep(blueprints: &Blueprints, bench: &Bench) -> Result<Sweep, String> {
     let seeds = bench.levels.sweep_seeds;
     let per = usize::try_from(seeds).map_err(|err| err.to_string())?;
     let mut cells = Vec::new();
-    for build in &bench.builds {
+    for build in bench.builds.iter().filter(|build| build.after.is_none()) {
         for scenario in &bench.scenarios {
             for &level in &levels {
                 for window in [BURST, SUSTAINED] {
@@ -120,7 +120,7 @@ pub fn sweep(blueprints: &Blueprints, bench: &Bench) -> Result<Sweep, String> {
         levels: levels.clone(),
         ..Sweep::default()
     };
-    for build in &bench.builds {
+    for build in bench.builds.iter().filter(|build| build.after.is_none()) {
         let xp = levels
             .iter()
             .map(|&level| balance::cost(blueprints, build, Level::At(level)).xp)

@@ -57,10 +57,12 @@ pub struct Levels {
 }
 
 impl Bench {
-    /// Every build at every indicator level: what a row of the doll tables is.
+    /// Every build at every indicator level: what a row of the doll tables is. An "after N
+    /// dives" build is dived only: its skills are made from its start build's runs.
     pub fn cells(&self) -> Vec<(&Build, Level)> {
         self.builds
             .iter()
+            .filter(|build| build.after.is_none())
             .flat_map(|build| {
                 self.levels
                     .indicator
@@ -125,6 +127,27 @@ pub fn load(dir: &Path) -> Result<Bench, String> {
 /// pair from the dominance check (docs/plans/fair-bench.md) without a word.
 fn check_extends(builds: &[Build]) -> Result<(), String> {
     for build in builds {
+        if build.after.is_some() {
+            let start = build
+                .extends
+                .as_ref()
+                .and_then(|name| builds.iter().find(|b| &b.name == name));
+            match start {
+                None => {
+                    return Err(format!(
+                        "build {:?} is after dives, so it must extend its start build",
+                        build.name
+                    ));
+                }
+                Some(start) if start.tier != build.tier || start.after.is_some() => {
+                    return Err(format!(
+                        "build {:?} grows from {:?}, which must be a start build of the same tier",
+                        build.name, start.name
+                    ));
+                }
+                Some(_) => {}
+            }
+        }
         let mut at = build;
         for _ in 0..=builds.len() {
             let Some(next) = &at.extends else { break };
@@ -709,6 +732,7 @@ mod tests {
             crafts: vec![],
             tactics: Vec::new(),
             tier: Tier::Naive,
+            after: None,
         }
     }
 
@@ -730,6 +754,21 @@ mod tests {
         assert!(check_extends(&cycle).unwrap_err().contains("cycle"));
         let itself = check_extends(&[named("a", Some("a"))]).unwrap_err();
         assert!(itself.contains("cycle"), "{itself}");
+    }
+
+    #[test]
+    fn an_after_build_must_extend_a_start_build_of_its_tier() {
+        let mut after = named("a after 10", Some("a"));
+        after.after = Some(10);
+        assert!(check_extends(&[named("a", None), after.clone()]).is_ok());
+        let mut orphan = after.clone();
+        orphan.extends = None;
+        let err = check_extends(&[named("a", None), orphan]).unwrap_err();
+        assert!(err.contains("must extend"), "{err}");
+        let mut careful = named("a", None);
+        careful.tier = Tier::Careful;
+        let err = check_extends(&[careful, after]).unwrap_err();
+        assert!(err.contains("same tier"), "{err}");
     }
 
     /// `builds` are `(name, extends, xp)`; `table` is `(build, scenario, dealt, taken)`.

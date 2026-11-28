@@ -97,7 +97,7 @@
     <p class="note" id="strength-note"></p>
     <div class="tabs" id="scenario-tabs" role="group" aria-label="Scenario"></div>
     <div class="tabs" id="window-tabs" role="group" aria-label="Window"></div>
-    <h3>Damage per turn by skill level</h3>
+    <h3>Damage per turn by skill level (dolls)</h3>
     <div class="legend" id="band-legend"></div>
     <div class="multiples" id="multiples"></div>
     <h3>Strength against XP to build</h3>
@@ -612,6 +612,7 @@ function renderStrength() {
           svg.append(el("text", { x: L - 4, y: sy(v) + 4, "text-anchor": "end", "font-size": 10, fill: "var(--muted)" }, fmt(v, 1)));
         });
         [lo, hi].forEach((v) => svg.append(el("text", { x: sx(v), y: H - 4, "text-anchor": "middle", "font-size": 10, fill: "var(--muted)" }, v)));
+        svg.append(el("text", { x: (L + W - R) / 2, y: H - 4, "text-anchor": "middle", "font-size": 10, fill: "var(--muted)" }, "skill level (dolls)"));
         svg.append(el("path", { d: band(pts, "p10", "p90"), fill: "var(--mark-soft)", "fill-opacity": 0.45 }));
         svg.append(el("path", { d: band(pts, "p25", "p75"), fill: "var(--mark)", "fill-opacity": 0.5 }));
         const median = el("path", { d: path(pts.map((c) => [c.level, c.p50]), sx, sy), fill: "none", stroke: "var(--fg)", "stroke-width": 1.5 });

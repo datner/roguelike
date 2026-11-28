@@ -122,9 +122,9 @@ plays the rule it will be judged under; 7 needs the owner's recorded floors.
 
 Done when: tests pass, the committed report has a tier column.
 
-### 2. After N dives — open (development)
+### 2. After N dives — done (development)
 
-- `FloorRun.xp_by_skill`; `Build.after`; the dressing and run order in Decisions; replace the four
+- `FloorRun.xp` was already per skill, so no `xp_by_skill` field; `Build.after`; the dressing and run order in Decisions; replace the four
   level-10 dive builds in `bench/builds/` and `bench/dives.ron` with `sabre after 10` and
   `tri-sword after 10`.
 - Tests: an "after" build whose start build is missing is a load error; dressing from a hand-made

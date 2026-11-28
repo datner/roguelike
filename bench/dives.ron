@@ -16,10 +16,11 @@
                 (name: "Castle", dungeon: "Castle"),
             ],
         ),
-        // Strong builds, to see the floors give way to strength.
+        // Strong builds, to see the floors give way to strength: the start builds, and what ten
+        // dives of their own play make of them (the "after" builds are dressed from the start
+        // builds' runs, so those come with them).
         (
-            builds: ["sabre", "tri-sword", "sabre veteran", "tri-sword veteran"],
-            levels: [At(10)],
+            builds: ["sabre", "tri-sword", "sabre after 10", "tri-sword after 10"],
             dives: [(name: "Caves", dungeon: "Caves")],
         ),
     ],

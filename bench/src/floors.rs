@@ -87,6 +87,119 @@ pub fn measure(
             }
         }
     }
+    // Start builds first: an "after" build is dressed from their runs, then played in its turn.
+    let (grown, plain): (Vec<_>, Vec<_>) = cells
+        .iter()
+        .enumerate()
+        .partition(|(_, (build, _, _))| build.after.is_some());
+    let plain_cells: Vec<_> = plain.iter().map(|&(_, &cell)| cell).collect();
+    let plain_rows = measure_cells(blueprints, &plain_cells, seeds, twins)?;
+    let mut grown_builds = Vec::new();
+    for &(_, &(build, _, dive)) in &grown {
+        let start_name = build.extends.as_deref().unwrap_or_default();
+        let start_rows: Vec<&DiveRow> = plain_rows
+            .iter()
+            .filter(|row| row.build == start_name && row.level == Level::Start)
+            .collect();
+        let start: Vec<&DiveRun> = start_rows.iter().flat_map(|row| &row.runs).collect();
+        if start_rows.is_empty() {
+            return Err(format!(
+                "build {:?} is after {} dives of {start_name:?}, which is not in this run",
+                build.name,
+                build.after.unwrap_or_default()
+            ));
+        }
+        let landing = blueprints
+            .dungeon(&dive.dungeon)
+            .ok_or_else(|| format!("dive {:?}: no dungeon {:?}", dive.name, dive.dungeon))?
+            .way_back(1);
+        let dressed = grow(build, &start, landing);
+        eprintln!(
+            "{} in {}: {}",
+            build.name,
+            dive.name,
+            dressed
+                .skills
+                .iter()
+                .map(|(skill, level)| format!("{skill} {level}"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        );
+        grown_builds.push(dressed);
+    }
+    let grown_cells: Vec<_> = grown
+        .iter()
+        .zip(&grown_builds)
+        .map(|(&(_, &(_, level, dive)), build)| (build, level, dive))
+        .collect();
+    let grown_rows = measure_cells(blueprints, &grown_cells, seeds, twins)?;
+    let mut slots: Vec<Option<DiveRow>> = cells.iter().map(|_| None).collect();
+    for (&(at, _), row) in plain.iter().zip(plain_rows) {
+        slots[at] = Some(row);
+    }
+    for (&(at, _), row) in grown.iter().zip(grown_rows) {
+        slots[at] = Some(row);
+    }
+    Ok(slots.into_iter().flatten().collect())
+}
+
+/// The mean XP a floor gave the start build, by skill, over every floor of every run.
+fn xp_per_floor(runs: &[&DiveRun]) -> BTreeMap<String, f64> {
+    let floors: usize = runs.iter().map(|run| run.floors.len()).sum();
+    let mut sum: BTreeMap<String, f64> = BTreeMap::new();
+    for floor in runs.iter().flat_map(|run| &run.floors) {
+        for (skill, &xp) in &floor.xp {
+            *sum.entry(skill.clone()).or_default() += f64::from(xp);
+        }
+    }
+    let n = floors.max(1) as f64;
+    sum.into_iter().map(|(skill, xp)| (skill, xp / n)).collect()
+}
+
+/// `build` (an "after N dives" build) dressed by arithmetic, not play: each skill starts where its
+/// start build's dive began and gains N dives of `dive_floors` floors at the start build's mean
+/// XP per floor; the level is what that XP buys (docs/plans/bot-bracket.md, Decisions). Styles,
+/// techniques and the rest stay the file's.
+fn grow(build: &Build, start_runs: &[&DiveRun], dive_floors: u32) -> Build {
+    let per_floor = xp_per_floor(start_runs);
+    let mut xp: BTreeMap<String, f64> = start_runs
+        .first()
+        .map(|run| {
+            run.start
+                .iter()
+                .map(|(skill, &xp)| (skill.clone(), f64::from(xp)))
+                .collect()
+        })
+        .unwrap_or_default();
+    let floors = f64::from(build.after.unwrap_or_default()) * f64::from(dive_floors);
+    for (skill, gain) in per_floor {
+        *xp.entry(skill).or_default() += gain * floors;
+    }
+    let mut dressed = build.clone();
+    dressed.skills = xp
+        .into_iter()
+        .map(|(skill, xp)| (skill, level_for(xp)))
+        .filter(|&(_, level)| level > 0)
+        .collect();
+    dressed
+}
+
+/// The highest level whose XP `xp` reaches (`skill::xp_for` inverted).
+fn level_for(xp: f64) -> u32 {
+    let mut level = 0;
+    while f64::from(game::skill::xp_for(level + 1)) <= xp {
+        level += 1;
+    }
+    level
+}
+
+/// Every cell played over seeds `0..seeds`, in order.
+fn measure_cells(
+    blueprints: &Blueprints,
+    cells: &[(&Build, Level, &Dive)],
+    seeds: u64,
+    twins: bool,
+) -> Result<Vec<DiveRow>, String> {
     let modes: &[bool] = if twins { &[false, true] } else { &[false] };
     let jobs: Vec<(&Build, Level, &Dive, u64, bool)> = cells
         .iter()
@@ -114,8 +227,8 @@ pub fn measure(
     .into_iter();
     let per = usize::try_from(seeds).map_err(|err| err.to_string())?;
     Ok(cells
-        .into_iter()
-        .map(|(build, level, dive)| {
+        .iter()
+        .map(|&(build, level, dive)| {
             let own = runs.by_ref().take(per).collect();
             DiveRow {
                 build: build.name.clone(),
@@ -552,6 +665,77 @@ mod tests {
             hp_low: 16,
             won: Vec::new(),
             materials: 2,
+        }
+    }
+
+    #[test]
+    fn an_after_build_is_dressed_from_its_start_builds_xp_per_floor() {
+        // Two runs of two floors, each floor 30 Melee and 10 Dodge XP: per floor 30 and 10.
+        let run = DiveRun {
+            start: BTreeMap::from([("Melee".to_string(), 1250)]),
+            floors: vec![floor(20, vec![6]), floor(20, vec![6])],
+            ended: End::Depth,
+        };
+        let runs = [&run, &run];
+        let mut build = balance_build();
+        build.after = Some(10);
+        // Ten dives of three floors: 30 floors. Melee 1250 + 900 = 2150 XP buys level 6 (1800,
+        // not 7's 2450); Dodge 300 buys level 2 (200, not 3's 450).
+        let grown = grow(&build, &runs, 3);
+        assert_eq!(
+            grown.skills,
+            BTreeMap::from([("Dodge".to_string(), 2), ("Melee".to_string(), 6)])
+        );
+        // No dives: the start build's own levels, and what it never trained stays out.
+        build.after = Some(0);
+        let same = grow(&build, &runs, 3);
+        assert_eq!(same.skills, BTreeMap::from([("Melee".to_string(), 5)]));
+    }
+
+    #[test]
+    fn an_after_build_with_no_start_build_in_the_run_is_an_error() {
+        let data =
+            Blueprints::load(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../data"))
+                .unwrap();
+        let mut build = balance_build();
+        build.after = Some(10);
+        build.extends = Some("missing".into());
+        let dive = Dive {
+            name: "Caves".into(),
+            dungeon: "Caves".into(),
+            phase: None,
+            floors: 1,
+        };
+        let dives = Dives {
+            seeds: 1,
+            full_seeds: 1,
+            sets: vec![DiveSet {
+                builds: vec![build.name.clone()],
+                dives: vec![dive],
+                levels: vec![Level::Start],
+            }],
+        };
+        let err = measure(&data, &[build], &dives, 1, false).unwrap_err();
+        assert!(err.contains("not in this run"), "{err}");
+    }
+
+    fn balance_build() -> Build {
+        Build {
+            name: "grown".into(),
+            note: String::new(),
+            extends: None,
+            origin: None,
+            skills: BTreeMap::new(),
+            stats: None,
+            equipment: None,
+            techniques: Vec::new(),
+            spells: Vec::new(),
+            style: None,
+            policy: vec![balance::Act::Bump],
+            crafts: Vec::new(),
+            tactics: Vec::new(),
+            tier: Tier::Naive,
+            after: None,
         }
     }
 

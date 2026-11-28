@@ -1,0 +1,10 @@
+// The tri-sword build after ten dives of its own play; see `sabre_after.ron`.
+(
+    name: "tri-sword after 10",
+    note: "the tri-sword build after ten dives",
+    extends: "tri-sword",
+    after: 10,
+    equipment: ["Sabre", "Torch"],
+    techniques: ["HorizontalSlash", "VerticalSlash", "Stab"],
+    policy: [Perform("Stab"), Perform("VerticalSlash"), Perform("HorizontalSlash"), Bump],
+)

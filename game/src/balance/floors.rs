@@ -686,6 +686,7 @@ mod tests {
             policy: vec![Act::Bump],
             crafts: Vec::new(),
             tactics: Vec::new(),
+            after: None,
             tier: crate::balance::Tier::Naive,
         }
     }

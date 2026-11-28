@@ -33,7 +33,7 @@ Damage per turn (100 ticks) over the first 10000 ticks against "One doll, adjace
 | hedge mage (never lances) | 0 | 3.33 (3.14–3.40) | 2.34 | dry: mana in burst |
 | hedge mage (never lances) @10 | 14700 | 3.75 (3.56–3.82) | 2.34 | dry: mana in burst |
 | fencing lunger | 7500 | 4.28 (4.07–4.57) | 2.25 |  |
-| fencing lunger @10 | 34950 | 5.40 (5.16–5.68) | 2.25 |  |
+| fencing lunger @10 | 34950 | 5.40 (5.16–5.68) | 2.25 | outlier |
 | pit fighter | 0 | 2.10 (1.97–2.27) | 1.12 |  |
 | pit fighter @10 | 14550 | 3.27 (3.13–3.37) | 0.53 |  |
 | pit fighter (careful) | 0 | 2.10 (1.97–2.27) | 1.12 |  |
@@ -41,15 +41,11 @@ Damage per turn (100 ticks) over the first 10000 ticks against "One doll, adjace
 | pit fighter (never trips) | 0 | 2.60 (2.44–2.72) | 1.15 |  |
 | pit fighter (never trips) @10 | 14550 | 4.03 (3.85–4.18) | 0.55 |  |
 | pyromancer | 3500 | 3.09 (2.90–3.19) | 2.31 |  |
-| pyromancer @10 | 19700 | 3.26 (3.07–3.36) | 2.31 | dominated by duelist @10, fencing lunger @10, pit fighter (never trips) @10, sabre veteran @10 |
-| sabre | 5000 | 4.34 (4.19–4.46) | 2.28 |  |
+| pyromancer @10 | 19700 | 3.26 (3.07–3.36) | 2.31 | dominated by duelist @10, fencing lunger @10, pit fighter (never trips) @10 |
+| sabre | 5000 | 4.34 (4.19–4.46) | 2.28 | outlier |
 | sabre @10 | 24950 | 5.30 (5.14–5.43) | 2.28 | outlier |
-| sabre veteran | 7500 | 4.34 (4.19–4.46) | 2.25 |  |
-| sabre veteran @10 | 34950 | 5.30 (5.14–5.43) | 2.22 |  |
-| tri-sword | 6250 | 4.08 (3.89–4.25) | 1.92 |  |
+| tri-sword | 6250 | 4.08 (3.89–4.25) | 1.92 | outlier |
 | tri-sword @10 | 29950 | 6.07 (5.84–6.27) | 1.92 | outlier |
-| tri-sword veteran | 8750 | 4.08 (3.89–4.25) | 1.87 |  |
-| tri-sword veteran @10 | 39950 | 6.07 (5.84–6.27) | 1.84 | outlier |
 | wanderer | 0 | 1.37 (1.30–1.48) | 0.50 | dominated by fletcher; dry: arrows |
 | wanderer @10 | 4950 | 1.37 (1.30–1.50) | 0.50 | dry: arrows |
 | wanderer (careful) | 0 | 1.37 (1.30–1.48) | 0.50 | dry: arrows |
@@ -98,7 +94,9 @@ The floor bot (`docs/plans/floor-bot.md`) plays each build from camp through rea
 - pit fighter (careful) in Castle: keypresses per floor 64 (target 150–300)
 - duelist (careful) in Castle: keypresses per floor 31 (target 150–300)
 - wanderer (careful) in Castle: keypresses per floor 60 (target 150–300)
-- sabre @10 in Caves: keypresses per floor 99 (target 150–300)
+- sabre in Caves: keypresses per floor 312 (target 150–300)
+- tri-sword in Caves: keypresses per floor 86 (target 150–300)
+- tri-sword in Caves: floors to Toughness 15 ~90 (target 36–90)
 
 ### Caves
 
@@ -114,10 +112,10 @@ Caves, the starting phase, 6 floors.
 | pit fighter (careful) | careful | 0% | 2 | goblin 70% |
 | duelist (careful) | careful | 0% | 1 | goblin 70% |
 | wanderer (careful) | careful | 0% | 3 | goblin 60% |
-| sabre @10 | naive | 0% | 3 | goblin 25% |
-| tri-sword @10 | naive | 0% | 3 | rat 35% |
-| sabre veteran @10 | naive | 35% | 6 | rat 25% |
-| tri-sword veteran @10 | naive | 30% | 6 | rat 30% |
+| sabre | naive | 0% | 2 | goblin 25% |
+| tri-sword | naive | 0% | 2 | goblin 45% |
+| sabre after 10 | naive | 25% | 5 | rat 20% |
+| tri-sword after 10 | naive | 15% | 5 | rat 30% |
 
 ### Caves in the Embers
 

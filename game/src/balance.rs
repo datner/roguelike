@@ -110,6 +110,11 @@ pub struct Build {
     /// `tactics` by `check_tier`, so a row's tier is never guessed from its name.
     #[serde(default)]
     pub tier: Tier,
+    /// A count of dives: the build is `extends` grown by that many dives of its own play, its
+    /// skills the bench's arithmetic (`bench::floors::grow`) and not written here. Such a build
+    /// is dived only, never in the doll tables (docs/plans/bot-bracket.md).
+    #[serde(default)]
+    pub after: Option<u32>,
 }
 
 impl Build {
@@ -958,6 +963,7 @@ mod tests {
             crafts: Vec::new(),
             tactics: Vec::new(),
             tier: Tier::Naive,
+            after: None,
         }
     }
 
