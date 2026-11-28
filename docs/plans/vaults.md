@@ -3,7 +3,7 @@ permalink: roguelike/plans/vaults
 title: vaults
 type: note
 status: open
-open_slices: 3
+open_slices: 2
 ---
 
 # Plan: vaults — handmade set pieces stamped into rolled floors
@@ -329,7 +329,7 @@ Done when: `cargo test -p game rope` passes, `scripts/shots.sh --check` is clean
 Done when: `cargo test -p game vault` passes, `scripts/check.sh --changed` is green, the slice is
 marked done and committed.
 
-### 4. Floors carry their vaults — open (mechanical)
+### 4. Floors carry their vaults — done (development)
 
 - If slice 3 is not done, stop and report.
 - `vault.rs`: add

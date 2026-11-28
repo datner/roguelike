@@ -202,6 +202,9 @@ pub struct GameState {
     /// The camp's `first_dive` still binds this character: they are a lineage's first and have
     /// not yet come home from a dive. Saved; cleared where a dive ends at camp.
     pub(crate) first_dive_fixed: bool,
+    /// The vaults stamped on this floor (`vault.rs`): their things are placed, and their
+    /// footprints kept clear of encounters. Saved.
+    pub(crate) vaults: Vec<crate::vault::Placed>,
     /// Effects since the frontend last took them, for animation only:
     /// never read by the simulation, never saved (ADR 0022).
     pub(crate) fx: Vec<crate::fx::Fx>,
@@ -300,13 +303,26 @@ impl GameState {
             .first()
             .map(|phase| phase.key.clone())
             .unwrap_or_default();
-        let floor = crate::dive::build(seed, &found, &dungeon, &phase, 1, 1);
+        let floor = crate::dive::build(
+            seed,
+            &found,
+            &dungeon,
+            &phase,
+            1,
+            1,
+            Some(&crate::dive::Stamp {
+                vaults: blueprints.vaults(),
+                rarities: blueprints.rarities(),
+                first: false,
+            }),
+        );
         let mut rngs = Rngs::new(seed, 0);
         rngs.map = floor.map_stream;
         rngs.spawn = floor.spawn_stream;
         let (x, y) = floor.arrival;
         let mut state =
             Self::with_map(seed, rngs, floor.map, Position { x, y }, blueprints, origin)?;
+        state.vaults = floor.vaults;
         state.place = crate::dive::Place::Floor {
             dungeon,
             phase,
@@ -377,6 +393,19 @@ impl GameState {
         let Some(dungeon) = self.blueprints.dungeon(&dungeon_key).cloned() else {
             return Ok(());
         };
+        // A placed vault's things stand where its layout put them, before any encounter.
+        let things: Vec<_> = self
+            .vaults
+            .iter()
+            .flat_map(|placed| placed.things.clone())
+            .collect();
+        for ((x, y), thing) in things {
+            let spawned = self.spawn(Spawn::blueprint(&thing.blueprint).at(x, y))?;
+            if thing.asleep && self.world.satisfies::<&crate::entity::Sleeps>(spawned) {
+                // Entity just spawned, so the insert cannot miss.
+                let _ = self.world.insert_one(spawned, crate::entity::Dozing);
+            }
+        }
         for encounter in dungeon.encounters.iter().filter(|e| e.in_phase(&phase)) {
             for _ in 0..encounter.on_floor(floor) {
                 if !self.place(encounter, from)? {
@@ -448,7 +477,13 @@ impl GameState {
         encounter: &Encounter,
         from: (i32, i32),
     ) -> Result<bool, BlueprintError> {
-        let occupied = self.occupied();
+        let mut occupied = self.occupied();
+        // A vault is arranged by hand: no encounter stands in one (docs/plans/vaults.md).
+        occupied.extend(
+            self.vaults
+                .iter()
+                .flat_map(|placed| placed.footprint.iter().copied()),
+        );
         // A spot with no free candidate on this floor falls back to open
         // ground, so a dungeon without doors can still list a door group.
         let spot: Vec<(i32, i32)> = encounter
@@ -597,6 +632,7 @@ impl GameState {
             phase: first_phase,
             hints: std::collections::BTreeSet::new(),
             first_dive_fixed: false,
+            vaults: Vec::new(),
             fx: Vec::new(),
         };
         state.player = state.spawn_player(origin, player_at)?;
@@ -1746,6 +1782,85 @@ pub(crate) mod tests {
             state.visible.set(x, 1, false);
         }
         assert_eq!(bg_at(&state, (3, 1)), Rgb(0, 0, 0));
+    }
+
+    fn open_tiles(state: &GameState) -> Vec<(i32, i32)> {
+        let mut tiles = Vec::new();
+        for y in 0..state.map.height {
+            for x in 0..state.map.width {
+                if state.map.get(x, y).is_some_and(|t| Tile::is_open(Some(t))) {
+                    tiles.push((x, y));
+                }
+            }
+        }
+        tiles
+    }
+
+    /// `GameState::new`'s floor with nothing but the player on it.
+    fn emptied_floor() -> GameState {
+        let mut state = GameState::new(3, test_blueprints()).unwrap();
+        let others: Vec<_> = state
+            .world
+            .iter()
+            .map(|e| e.entity())
+            .filter(|&e| e != state.player)
+            .collect();
+        for entity in others {
+            let _ = state.world.despawn(entity);
+        }
+        state
+    }
+
+    #[test]
+    fn a_placed_vaults_things_stand_where_it_put_them() {
+        let mut state = emptied_floor();
+        let me = player_position(&state);
+        let at = open_tiles(&state)
+            .into_iter()
+            .find(|&(x, y)| state.map.get(x, y) == Some(&Tile::Floor) && (x, y) != (me.x, me.y))
+            .unwrap();
+        state.vaults = vec![crate::vault::Placed {
+            key: "Test".to_string(),
+            footprint: vec![at],
+            things: vec![(
+                at,
+                crate::vault::Thing {
+                    blueprint: "Bone".to_string(),
+                    asleep: false,
+                },
+            )],
+        }];
+        state.populate().unwrap();
+        let found = state
+            .world
+            .query::<(&Position, &crate::entity::Name)>()
+            .iter()
+            .any(|(pos, name)| (pos.x, pos.y) == at && name.0 == "bone");
+        assert!(found);
+    }
+
+    #[test]
+    fn no_encounter_stands_in_a_vault() {
+        let mut state = emptied_floor();
+        let half = state.map.width / 2;
+        let footprint: Vec<_> = open_tiles(&state)
+            .into_iter()
+            .filter(|&(x, _)| x < half)
+            .collect();
+        state.vaults = vec![crate::vault::Placed {
+            key: "Test".to_string(),
+            footprint: footprint.clone(),
+            things: Vec::new(),
+        }];
+        state.populate().unwrap();
+        let player = state.player;
+        let inside = state
+            .world
+            .query::<(hecs::Entity, &Position, &crate::entity::BlocksMovement)>()
+            .iter()
+            .filter(|&(e, ..)| e != player)
+            .any(|(_, pos, _)| footprint.contains(&(pos.x, pos.y)));
+        assert!(!inside);
     }
 
     #[test]

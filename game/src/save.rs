@@ -44,7 +44,7 @@ use crate::technique::{Missing, Names, TechniqueDef};
 use crate::time::{Tick, Timer, Timers};
 
 /// Bumped on any change to the format. Older saves are refused, not migrated.
-pub const SAVE_VERSION: u32 = 90;
+pub const SAVE_VERSION: u32 = 91;
 
 #[derive(Debug)]
 pub enum SaveError {
@@ -152,6 +152,8 @@ struct Save {
     hints: std::collections::BTreeSet<String>,
     /// Whether the camp's first dive still binds this character (`GameState.first_dive_fixed`).
     first_dive_fixed: bool,
+    /// The vaults stamped on this floor (`GameState.vaults`).
+    vaults: Vec<crate::vault::Placed>,
     rngs: Rngs,
     map: SavedGrid<crate::map::Tile>,
     seen: SavedGrid<bool>,
@@ -380,6 +382,7 @@ fn write(state: &GameState) -> Result<String, SaveError> {
         phase: state.phase.clone(),
         hints: state.hints.clone(),
         first_dive_fixed: state.first_dive_fixed,
+        vaults: state.vaults.clone(),
         rngs: state.rngs.clone(),
         map: saved_grid(&state.map),
         seen: saved_grid(&state.seen),
@@ -514,6 +517,7 @@ fn read(text: &str, blueprints: Blueprints) -> Result<GameState, LoadError> {
         phase: save.phase,
         hints: save.hints,
         first_dive_fixed: save.first_dive_fixed,
+        vaults: save.vaults,
     })
 }
 
@@ -867,6 +871,24 @@ mod tests {
 
     fn reload(state: &GameState, blueprints: Blueprints) -> GameState {
         from_ron(&to_ron(state).unwrap(), blueprints).unwrap()
+    }
+
+    #[test]
+    fn vaults_survive_a_round_trip() {
+        let mut state = new_game(1);
+        state.vaults = vec![crate::vault::Placed {
+            key: "Test".to_string(),
+            footprint: vec![(3, 4), (4, 4)],
+            things: vec![(
+                (3, 4),
+                crate::vault::Thing {
+                    blueprint: "Bone".to_string(),
+                    asleep: true,
+                },
+            )],
+        }];
+        let back = reload(&state, data_blueprints().with_camp(None));
+        assert_eq!(back.vaults, state.vaults);
     }
 
     #[test]

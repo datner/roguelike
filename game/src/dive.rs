@@ -1,5 +1,7 @@
 //! Dives (docs/plans/dives.md): going down the stairs to a new floor. A floor exists only while you are on it: going down builds the next one from its own seed and forgets this one, keeping only you, what you hold, your effects and your summons.
 
+use std::collections::BTreeMap;
+
 use hecs::Entity;
 use serde::{Deserialize, Serialize};
 
@@ -124,6 +126,17 @@ pub(crate) struct Floor {
     pub arrival: (i32, i32),
     /// Floor around the arrival, nearest first: where summons land.
     pub near: Vec<(i32, i32)>,
+    /// The vaults this floor stamps (`vault::Placed`), saved into `GameState.vaults`.
+    pub vaults: Vec<crate::vault::Placed>,
+}
+
+/// What `build` may stamp: the content's vaults and rarities, and whether
+/// the first dive's two are due (`GameState.first_dive_fixed`).
+#[expect(dead_code, reason = "slice 5 reads it in build")]
+pub(crate) struct Stamp<'a> {
+    pub vaults: &'a BTreeMap<String, crate::vault::Vault>,
+    pub rarities: &'a crate::rarity::Rarities,
+    pub first: bool,
 }
 
 /// Generates `floor` of `dive` into `dungeon` (`found`, keyed `dungeon`): its
@@ -137,6 +150,7 @@ pub(crate) fn build(
     phase: &str,
     dive: u32,
     floor: u32,
+    _stamp: Option<&Stamp<'_>>,
 ) -> Floor {
     let seed = floor_seed(world_seed, dungeon, phase, dive, floor);
     let (mut map, mut map_stream, suggested) = found.generator.generate(seed);
@@ -190,6 +204,7 @@ pub(crate) fn build(
         spawn_stream: Rngs::new(world_seed, seed).spawn,
         arrival,
         near,
+        vaults: Vec::new(),
     }
 }
 
@@ -336,6 +351,7 @@ fn camp_floor(world_seed: u64, camp: &Camp) -> Floor {
         spawn_stream: rngs.spawn,
         arrival: camp.arrival,
         near,
+        vaults: Vec::new(),
     }
 }
 
@@ -366,6 +382,7 @@ fn enter(state: &mut GameState, next: Floor, place: Place) {
     state.remembered_items = Grid::new(width, height, None);
     state.explore_slivers = false;
     state.place = place;
+    state.vaults = next.vaults;
 
     let arrival = next.arrival;
     let mut spots =
@@ -465,7 +482,19 @@ pub(crate) fn descend(state: &mut GameState, actor: Entity) {
         return;
     };
     let found = found.clone();
-    let next = build(state.seed, &found, &dungeon, &phase, dive, floor);
+    let next = build(
+        state.seed,
+        &found,
+        &dungeon,
+        &phase,
+        dive,
+        floor,
+        Some(&Stamp {
+            vaults: state.blueprints.vaults(),
+            rarities: state.blueprints.rarities(),
+            first: state.first_dive_fixed,
+        }),
+    );
     let name = found.name.clone();
     state.dives = dive;
     enter(
@@ -723,7 +752,7 @@ mod tests {
     #[test]
     fn only_landings_have_a_way_back_and_the_bottom_no_way_down() {
         let dungeon = deep();
-        let floor = |n| build(9, &dungeon, "Test", "Still", 1, n);
+        let floor = |n| build(9, &dungeon, "Test", "Still", 1, n, None);
         for (n, up, down) in [
             (1, false, true),
             (2, false, true),
@@ -745,8 +774,8 @@ mod tests {
     fn depth_changes_no_layout_but_the_stairs() {
         let shallow = crate::dungeon::tests::test_dungeon();
         let (a, b) = (
-            build(9, &deep(), "Test", "Still", 1, 1),
-            build(9, &shallow, "Test", "Still", 1, 1),
+            build(9, &deep(), "Test", "Still", 1, 1, None),
+            build(9, &shallow, "Test", "Still", 1, 1, None),
         );
         let mut expected = b.map.clone();
         expected.set(b.arrival.0, b.arrival.1, Tile::Floor);
@@ -771,12 +800,13 @@ mod tests {
             "Still",
             1,
             1,
+            None,
         );
         let dungeon = Dungeon {
             chasms: 6,
             ..crate::dungeon::tests::test_dungeon()
         };
-        let with = build(9, &dungeon, "Test", "Still", 1, 1);
+        let with = build(9, &dungeon, "Test", "Still", 1, 1, None);
         assert!(has(&with.map, Tile::Chasm));
         assert_eq!(
             without(&with.map, Tile::Chasm),
@@ -801,6 +831,7 @@ mod tests {
             "Still",
             1,
             1,
+            None,
         );
         assert!(
             !has(&bottom.map, Tile::Chasm),
@@ -826,9 +857,9 @@ mod tests {
     #[test]
     fn water_leaves_the_stairs_reachable_and_changes_nothing_else() {
         let test = crate::dungeon::tests::test_dungeon;
-        let plain = build(9, &test(), "Test", "Still", 1, 1);
+        let plain = build(9, &test(), "Test", "Still", 1, 1, None);
         let dungeon = Dungeon { water: 6, ..test() };
-        let with = build(9, &dungeon, "Test", "Still", 1, 1);
+        let with = build(9, &dungeon, "Test", "Still", 1, 1, None);
         assert!(has(&with.map, Tile::DeepWater));
         assert_eq!(
             without(&with.map, Tile::DeepWater),
@@ -847,14 +878,17 @@ mod tests {
     #[test]
     fn boulders_stand_in_the_open_leave_the_stairs_reachable_and_change_nothing_else() {
         let test = crate::dungeon::tests::test_dungeon;
-        let plain = build(9, &test(), "Test", "Still", 1, 1);
+        let plain = build(9, &test(), "Test", "Still", 1, 1, None);
         let dungeon = Dungeon {
             boulders: 8,
             ..test()
         };
-        let with = build(9, &dungeon, "Test", "Still", 1, 1);
+        let with = build(9, &dungeon, "Test", "Still", 1, 1, None);
         assert!(has(&with.map, Tile::Boulder));
-        assert_eq!(with.map, build(9, &dungeon, "Test", "Still", 1, 1).map);
+        assert_eq!(
+            with.map,
+            build(9, &dungeon, "Test", "Still", 1, 1, None).map
+        );
         assert_eq!(
             without(&with.map, Tile::Boulder),
             plain.map,
@@ -889,14 +923,17 @@ mod tests {
     #[test]
     fn rubble_covers_only_floor_and_is_the_same_from_the_same_seed() {
         let test = crate::dungeon::tests::test_dungeon;
-        let plain = build(9, &test(), "Test", "Still", 1, 1);
+        let plain = build(9, &test(), "Test", "Still", 1, 1, None);
         let dungeon = Dungeon {
             rubble: 5,
             ..test()
         };
-        let with = build(9, &dungeon, "Test", "Still", 1, 1);
+        let with = build(9, &dungeon, "Test", "Still", 1, 1, None);
         assert!(has(&with.map, Tile::Rubble));
-        assert_eq!(with.map, build(9, &dungeon, "Test", "Still", 1, 1).map);
+        assert_eq!(
+            with.map,
+            build(9, &dungeon, "Test", "Still", 1, 1, None).map
+        );
         assert_eq!(
             without(&with.map, Tile::Rubble),
             plain.map,

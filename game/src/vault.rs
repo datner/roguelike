@@ -9,7 +9,7 @@ use crate::blueprint::{BlueprintError, Blueprints};
 use crate::map::Tile;
 
 /// The one-armed man's vaults, placed by code on a first dive, never rolled (docs/plans/vaults.md, Decisions).
-#[expect(dead_code, reason = "slice 4 places the first dive's vaults")]
+#[expect(dead_code, reason = "slice 5 places the first dive's vaults")]
 pub const FIRST_DIVE: [&str; 2] = ["LostArm", "FirstSign"];
 /// The largest a layout may be, in cells, each way.
 pub const MAX_SIDE: usize = 20;
@@ -42,6 +42,15 @@ pub struct Thing {
     pub blueprint: String,
     #[serde(default)]
     pub asleep: bool,
+}
+
+/// A vault as stamped on this floor (saved in `GameState.vaults`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Placed {
+    pub key: String,
+    /// Every tile the layout laid, kept tiles excluded.
+    pub footprint: Vec<(i32, i32)>,
+    pub things: Vec<((i32, i32), Thing)>,
 }
 
 /// Where a vault sits: off in a corner of the floor, or on the way to the stairs.
