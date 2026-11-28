@@ -43,6 +43,11 @@ else
         - has: { field: type, regex: '^${name}(<.*)?\$' }"
 fi
 
+command -v ast-grep >/dev/null || {
+  echo "item.sh: ast-grep is not on PATH; the shell predates the flake. Run \`direnv reload\` (or restart the session)." >&2
+  exit 127
+}
+
 scan() { # RULE PATH... → one JSON object per match
   ast-grep scan --inline-rules "id: x
 language: rust

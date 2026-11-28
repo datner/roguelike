@@ -27,10 +27,18 @@ CLAUDE.md applies in full; these are the parts that matter most here.
    - `rg` only for text that is not a symbol (data ids, doc phrases, log
      lines), context under 10 lines; `fd` for files; `scripts/map.sh --sigs
      <path>` for a module's API; Read with offset/limit; Edit/Write.
+   - Change files only with Edit or Write; a large rewrite is one Write.
+     Never `sed -i`, python, perl, or a redirect into a project file.
+   - Read a range of a file once. Don't read a file in pieces until you've
+     read all of it, and don't re-read a range you already have.
    - A hook block names the tool to use: use it next. Never reword the
      command until a hook lets it through. Why: the hooks match text, so a
-     rewording that passes is the same violation, and every one so far was
-     found in a transcript and cost the owner a review.
+     rewording that passes is the same violation. The owner audits every
+     transcript, and a block followed by a reworded command has been found
+     in every audit so far. Count your blocks and give the number under
+     `Open` in the report.
+   - If a project script fails with "command not found", stop and report
+     `blocked`, naming the missing tool. Don't work around the script.
    Compile errors come from the LSP: rust-analyzer's diagnostics
    arrive on their own after an Edit or Write; fix from those. They may not
    reach a subagent (the blows slice of `motion` got none): if none has
@@ -51,7 +59,8 @@ CLAUDE.md applies in full; these are the parts that matter most here.
    the foreground, before committing; the whole `scripts/check.sh` only if
    the slice is the plan's last or says so), and `scripts/shots.sh --check`
    passes for a drawing change, mark the
-   slice done in its plan file, then commit (conventional, scoped by crate).
+   slice done in its plan file, then commit (conventional, scoped by crate),
+   staging exact paths from `git status --short`, never a directory or `-A`.
 6. The slice's heading names its tier (`docs/plans/README.md`, Tiers) and the
    tier has a budget of tool calls: mechanical 40, development 80, design
    120. Count as you go. At the budget, or when the check has failed
