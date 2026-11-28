@@ -2,6 +2,8 @@
 // through each of its dives, from camp, over seeds 0..seeds.
 (
     seeds: 20,
+    // The report run's (`cargo balance --full`): 200 runs tell apart a hazard ratio of ~1.4.
+    full_seeds: 200,
     sets: [
         // Each origin as it starts, bumping, shooting or casting with what it
         // has: the naive player of the GDD's Fights.

@@ -3,7 +3,7 @@ permalink: roguelike/plans/balance-stats
 title: balance-stats
 type: note
 status: open
-open_slices: 8
+open_slices: 7
 ---
 
 # Plan: balance-stats — the bench as data for analysis
@@ -197,7 +197,7 @@ None is `mechanical`: each is new logic or touches code whose shape the plan onl
 Done when: the tests pass, `cargo balance --check` is clean, `scripts/check.sh --changed` is
 green, the slice is marked done and committed.
 
-### 2. Raw dive rows — open (development)
+### 2. Raw dive rows — done (development)
 
 - Add `bench/src/raw.rs` with `pub fn json(dives: &[DiveRow], sweep: Option<&Sweep>) -> String`
   writing the shape in Decisions (`sweep` absent until slice 4), dictionaries in first-seen order.

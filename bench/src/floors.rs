@@ -17,7 +17,14 @@ use crate::{number, text};
 pub struct Dives {
     /// Seeds `0..seeds` per dive, unless `--seeds` says otherwise.
     pub seeds: u64,
+    /// Seeds per dive for the report run (`--full`), enough for the statistics.
+    #[serde(default = "full_seeds")]
+    pub full_seeds: u64,
     pub sets: Vec<DiveSet>,
+}
+
+fn full_seeds() -> u64 {
+    200
 }
 
 /// Every build listed played through every dive listed.

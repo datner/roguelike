@@ -6,6 +6,7 @@ pub mod calibrate;
 mod floors;
 mod jobs;
 pub mod moved;
+pub mod raw;
 mod targets;
 
 use std::fmt::Write as _;

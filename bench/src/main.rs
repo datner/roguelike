@@ -6,6 +6,12 @@
 //! hour. `--seeds N` sets the doll and the dive seeds alike; `--build`, `--scenario`, `--dive`
 //! (each repeatable), `--dolls` and `--dives` narrow a run. A run unlike the committed one
 //! (narrowed, or other seeds) only prints.
+//!
+//! Plain `cargo balance` is the indicator run (~20 s): run it after changing numbers. `--full` is
+//! the report run, only for a balance report (`/balance-report`), never as a check: the dives at
+//! `full_seeds` (`bench/dives.ron`), written as `bench/raw.json` (gitignored), no `report.*`.
+//! It refuses `--check`; narrowed, it prints the rows instead. Off a terminal, stderr carries a
+//! plain progress line at every 10% of each part.
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -31,6 +37,7 @@ enum Mode {
 fn run() -> Result<(), String> {
     let mut seeds = None;
     let mut mode = Mode::Write;
+    let mut full = false;
     let mut only = bench::Narrow::default();
     let mut args = std::env::args().skip(1).peekable();
     while let Some(arg) = args.next() {
@@ -44,6 +51,7 @@ fn run() -> Result<(), String> {
             "--seeds" => {
                 seeds = Some(value()?.parse().map_err(|_| "--seeds takes a number")?);
             }
+            "--full" => full = true,
             "--check" => mode = Mode::Check,
             "--print" => mode = Mode::Print,
             "--page" => mode = Mode::Page(value()?),
@@ -63,6 +71,9 @@ fn run() -> Result<(), String> {
             other => return Err(format!("unknown argument {other:?}")),
         }
     }
+    if full && matches!(mode, Mode::Check | Mode::Page(_)) {
+        return Err("--full is not a check, and its --page comes with the headlines".into());
+    }
     // Only a run like the committed one may stand for it or be compared with it.
     let comparable = only.is_full() && seeds.is_none();
     if !comparable && matches!(mode, Mode::Check | Mode::Page(_)) {
@@ -72,6 +83,20 @@ fn run() -> Result<(), String> {
     let blueprints =
         game::Blueprints::load(&root.join("../data")).map_err(|err| err.to_string())?;
     let bench = bench::narrow(bench::load(root)?, &only)?;
+    if full {
+        // The report run: the dives at `full_seeds`, raw rows out; no doll rows or headlines yet.
+        let dives =
+            bench::measure_dives(&blueprints, &bench, seeds.unwrap_or(bench.dives.full_seeds))?;
+        let raw = bench::raw::json(&dives, None);
+        if !only.is_full() || mode == Mode::Print {
+            print!("{raw}");
+            return Ok(());
+        }
+        let path = root.join("raw.json");
+        std::fs::write(&path, &raw).map_err(|err| format!("{}: {err}", path.display()))?;
+        eprintln!("wrote {} ({} bytes)", path.display(), raw.len());
+        return Ok(());
+    }
     // `--seeds` sets both, for a quick look; else each its own default.
     let dive_seeds = seeds.unwrap_or(bench.dives.seeds);
     let seeds = seeds.unwrap_or(bench::SEEDS);

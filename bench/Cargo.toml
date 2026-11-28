@@ -8,3 +8,7 @@ game = { path = "../game" }
 front = { path = "../front" }
 serde.workspace = true
 ron.workspace = true
+
+[dev-dependencies]
+# Tests only: proves `raw.json` parses. The file itself is written by hand, like `report.json`.
+serde_json.workspace = true

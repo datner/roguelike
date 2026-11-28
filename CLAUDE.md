@@ -16,8 +16,9 @@ The direnv dev shell is already loaded; commands need no `nix develop` prefix.
   `front`/`gui` tests and shots load the frozen `fixtures/data/`
   (`scripts/fixtures.sh`, only when the data's format changes).
 - After changing numbers in content, combat, skills or techniques: `cargo
-  balance` (~20 s), commit `bench/report.*` with it, mention moved numbers.
-  Options: the header of `bench/src/main.rs`.
+  balance` (~20 s, the indicator run), commit `bench/report.*` with it,
+  mention moved numbers. `--full` (minutes, writes the gitignored
+  `bench/raw.json`) only for a balance report, never as a check. Options: the header of `bench/src/main.rs`.
 - Drawing: `scripts/shots.sh --check` after any drawing change, commit
   `--update`d references with it; render only the shots a change touches,
   cropped (an image costs about width × height / 750 tokens).
