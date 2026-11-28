@@ -253,7 +253,7 @@ As built (all `[Claude]` drafts, the owner's to rewrite):
   (a real first dive meets the sign, and seeing it logs the shipped hint). A first dive whose floor
   has no fitting site still drops a vault (`vaults`, Decisions); none did in 50 seeds.
 
-### 8. He was here — open (development)
+### 8. He was here — done (development)
 
 - If slice 7 is not done, stop and report.
 - Test in `camp.rs` `mod tests`, `the_first_dive_holds_what_he_left`: for seeds 0..50,

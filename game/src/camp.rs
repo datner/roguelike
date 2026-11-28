@@ -418,6 +418,115 @@ pub(crate) mod tests {
         assert_eq!(seen(&state), 1);
     }
 
+    /// Dives from the entrance by the stairs until the first way-landing, and returns what each
+    /// floor above it held: its vaults, and whether the stairs down are reached from the
+    /// arrival without stepping on a given vault's footprint (`None` if it is not there).
+    fn dive_to_landing(
+        seed: u64,
+        records: &[crate::legacy::Record],
+        round: &str,
+    ) -> (Vec<String>, Option<bool>) {
+        use crate::input::PlayerAction;
+        let blueprints = shipped();
+        let fixed = blueprints
+            .camp()
+            .and_then(|camp| camp.first_dive.clone())
+            .expect("the shipped camp fixes the first dive");
+        let state = crate::state::GameState::new_in_lineage(seed, blueprints, None, records);
+        let mut state = state.unwrap();
+        let entrance = state
+            .blueprints
+            .camp()
+            .and_then(|camp| camp.entrances.iter().find(|(_, d)| *d == fixed.dungeon))
+            .map(|(at, _)| *at)
+            .expect("the camp has that entrance");
+        *state
+            .world
+            .get::<&mut crate::entity::Position>(state.player)
+            .unwrap() = crate::entity::Position {
+            x: entrance.0,
+            y: entrance.1,
+        };
+        let mut keys = Vec::new();
+        let mut went_round = None;
+        loop {
+            crate::time::take_turn(&mut state, PlayerAction::Descend);
+            let crate::dive::Place::Floor { floor, .. } = state.place else {
+                panic!("left the dive before the landing");
+            };
+            if state
+                .blueprints
+                .dungeon(&fixed.dungeon)
+                .is_some_and(|dungeon| dungeon.is_landing(floor))
+            {
+                return (keys, went_round);
+            }
+            keys.extend(state.vaults.iter().map(|placed| placed.key.clone()));
+            let stairs = (0..state.map.height)
+                .flat_map(|y| (0..state.map.width).map(move |x| (x, y)))
+                .find(|&(x, y)| state.map.get(x, y) == Some(&crate::map::Tile::StairsDown))
+                .expect("stairs down");
+            if let Some(vault) = state.vaults.iter().find(|placed| placed.key == round) {
+                let start = *state
+                    .world
+                    .get::<&crate::entity::Position>(state.player)
+                    .unwrap();
+                let mut seen = vec![(start.x, start.y)];
+                let mut next = 0;
+                while next < seen.len() {
+                    let (x, y) = seen[next];
+                    next += 1;
+                    for (dx, dy) in (-1..=1).flat_map(|dx| (-1..=1).map(move |dy| (dx, dy))) {
+                        let at = (x + dx, y + dy);
+                        if !seen.contains(&at)
+                            && !vault.footprint.contains(&at)
+                            && (crate::map::Tile::is_open(state.map.get(at.0, at.1))
+                                || state.map.get(at.0, at.1) == Some(&crate::map::Tile::Door))
+                        {
+                            seen.push(at);
+                        }
+                    }
+                }
+                went_round = Some(seen.contains(&stairs));
+            }
+            *state
+                .world
+                .get::<&mut crate::entity::Position>(state.player)
+                .unwrap() = crate::entity::Position {
+                x: stairs.0,
+                y: stairs.1,
+            };
+        }
+    }
+
+    /// A first life's first dive holds each of what the one-armed man left, once, above the
+    /// first way-landing, and the stairs down never need the footprint of where he lost the arm;
+    /// a later character's dive holds neither.
+    #[test]
+    fn the_first_dive_holds_what_he_left() {
+        let keys = crate::vault::FIRST_DIVE;
+        for seed in 0..50 {
+            let (held, round) = dive_to_landing(seed, &[], keys[0]);
+            for key in keys {
+                assert_eq!(
+                    held.iter().filter(|held| *held == key).count(),
+                    1,
+                    "{key} (seed {seed})"
+                );
+            }
+            assert_eq!(round, Some(true), "round the arm's footprint (seed {seed})");
+        }
+        let first = crate::state::GameState::new_in_lineage(0, shipped(), None, &[]).unwrap();
+        let records = [crate::legacy::record(&first, "Old")];
+        for seed in 0..10 {
+            let (held, _) = dive_to_landing(seed, &records, keys[0]);
+            assert!(
+                held.iter().all(|held| !keys.contains(&held.as_str())),
+                "seed {seed}: {held:?}"
+            );
+        }
+    }
+
     #[test]
     fn a_rope_climbs_home() {
         use crate::input::PlayerAction;

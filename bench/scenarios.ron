@@ -25,4 +25,7 @@
     (name: "One archer doll, five tiles away", dolls: [("ArcherDoll", (5, 0))]),
     // Backs off from your elbow and shoots, as `GoblinArcher` does.
     (name: "One skirmisher doll, five tiles away", dolls: [("SkirmisherDoll", (5, 0))]),
+    // What took the one-armed man's arm (docs/plans/first-hour.md): a fair fight
+    // costs a first life most of its health; going round it costs nothing.
+    (name: "One big rat, adjacent", dolls: [("BigRatDoll", (1, 0))]),
 ]
