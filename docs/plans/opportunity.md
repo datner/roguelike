@@ -54,8 +54,12 @@ the GDD's "stepping back is not free" asks, and the styles make it theirs.
     counts); a thrown or shot weapon never punishes.
   - The free blow is a reaction, so a riposte to it is one reaction deeper, under `MAX_REACTIONS`.
   - It is not an action of the punisher's: it costs it no time and never breaks its chain of a
-    form. It spends an opening on the mover like any blow; it breaks the mover's wind-up as any
-    opening made does (ADR 0036).
+    form. Both follow from what exists, nothing to build: a chain ends only where an action
+    becomes a turn (`technique::end_chain`, from `time::submit`/`time::act`), and a reaction
+    never does. It spends an opening on the mover like any melee `Strike`.
+  - A plain free blow does not break the mover's wind-up: plain damage never does (`openings`
+    plan, "Making an opening breaks a wind-up; plain damage does not"). Fencing's free blow,
+    which makes an opening, does, through `technique::stagger` as any opening made.
   - Only foes punish (by `side`), never allies; a sleeper or a creature that does not perceive the
     mover never does.
   - The warning is shown once per fight for each kind (a step, a shot), not before every step,
