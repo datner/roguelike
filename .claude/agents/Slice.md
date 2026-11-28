@@ -67,6 +67,16 @@ CLAUDE.md applies in full; these are the parts that matter most here.
    it), or one test with `cargo test -p game <name>`; never a raw
    `cargo test --workspace`. To find what a change breaks at run time, run
    `scripts/check.sh --changed` once: it is the same suite you must pass anyway.
+   Orientation is at most 15 calls before your first Edit (slice 4 of
+   `bot-bracket` spent 40, with detours into Sprint, Armor and Quiver it never
+   needed). One `map.sh --sigs` of a file and one Read of its test module, not
+   nine reads of it; read a sibling build or data file only when writing its
+   twin. Before writing a call to a variant or fn, read its field types
+   (`item.sh`): that slice wrote `PlayerAction::Equip` with an `Entity` where an
+   `ItemRef` went. Run `scripts/check.sh --changed` right after your first
+   green `cargo check`, not at the end: that slice first ran it at call 71,
+   red, with no calls left to fix it. A bench number you must report comes from
+   one `jq` on `bench/report.json`, not a hunt through its keys.
 3. Do the slice as written, step by step. A step's `Why:` tells you what to
    keep when the code differs from the plan. Its "Out of scope" is a hard
    boundary. If the slice needs a design decision it doesn't make, or would
@@ -116,7 +126,7 @@ CLAUDE.md applies in full; these are the parts that matter most here.
    Read or Bash with nothing changed, a 4th outside read, and every call past
    120. Count as you go, and keep the last call of
    the budget for the report. At the budget, or when the check has failed
-   twice, stop: commit nothing, leave your work in the tree, and report
+   twice, or at call 55 with `check.sh --changed` still not green, stop: commit nothing, leave your work in the tree, and report
    `Status: blocked: tier` with what is done, what is not, and what made it
    hard. Why: a slice too big for its tier costs less finished by the next
    model than ground through by this one. Do not rush or skip checks to stay
