@@ -1400,7 +1400,7 @@ mod tests {
         assert_eq!(recharging.0.duration, 600);
         assert_eq!(
             crate::spell::check_cast(&loaded, loaded.player, known[0], (3, 1)),
-            Err("It is not ready.".to_string())
+            Err("Your firebolt is not ready.".to_string())
         );
     }
 

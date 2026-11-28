@@ -2,10 +2,12 @@
 // Attempt names one of these, and a preview reads `says` to the player.
 // `exhausted` (an action too many reactions deep) and `out_of_reach` are the bracket's own;
 // `not_ready` to `no_way` refuse a cast (game::spell). The game's code names all of these.
+// `says` may name two slots the refusing caller fills: `{with}` (the technique or spell the action is
+// done with) and `{need}` (a technique's first unmet need). Any other `{…}` fails the load.
 [
     (name: "exhausted", says: "Too much is happening at once."),
-    (name: "out_of_reach", says: "It is out of reach."),
-    (name: "not_ready", says: "It is not ready."),
+    (name: "out_of_reach", says: "That is out of reach."),
+    (name: "not_ready", says: "Your {with} is not ready."),
     (name: "no_mana", says: "Not enough mana."),
     (name: "no_room", says: "You can't hold any more summons."),
     (name: "fatal", says: "That would kill you."),

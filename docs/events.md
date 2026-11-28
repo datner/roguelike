@@ -131,7 +131,10 @@ such as the player's input or an AI's choice). `apply_commands` sends it to `bra
    `Reach::Flight` strikes, a shot's preview, and a technique's `via` strike are not asked).
    It yields `Asked { ask, refused, trace }`: `refused` names the holder whose part refused
    (`Why.by`) and the reason, a name from `data/reasons.ron`; `trace` lists each part that changed
-   the answer;
+   the answer. A reason's `says` may name two slots, `{with}` (what the action is done with: a
+   spell's or technique's name) and `{need}` (a technique's first unmet need), and nothing else
+   (`reason::check` refuses it at load). `Why` carries no payload: the caller that words the
+   refusal fills both through `Reasons::words`;
 4. unless refused, charges the verb's `cost` (only if the actor is its root's actor: a step pushed
    on someone else's turn is free) and runs the **Do**, `Verb::act`, with the `Asked`. The Do is
    the only mutation, fires no event, and returns the verb's `Result`. What it pushes is stamped

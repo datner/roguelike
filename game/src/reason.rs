@@ -26,8 +26,8 @@ pub(crate) const NO_WAY: &str = "no_way";
 /// without one gets.
 const OWN: [(&str, &str); 7] = [
     (EXHAUSTED, "Too much is happening at once."),
-    (OUT_OF_REACH, "It is out of reach."),
-    (NOT_READY, "It is not ready."),
+    (OUT_OF_REACH, "That is out of reach."),
+    (NOT_READY, "Your {with} is not ready."),
     (NO_MANA, "Not enough mana."),
     (NO_ROOM, "You can't hold any more summons."),
     (FATAL, "That would kill you."),
@@ -102,7 +102,16 @@ impl Reasons {
         self.0.get(usize::from(id.0)).map_or("", |def| &def.name)
     }
 
-    /// What the player reads for a refusal.
+    /// A refusal's words with its slots filled: `{with}` is what the action is
+    /// done with, `{need}` the words for the first unmet need. The caller that
+    /// words the refusal knows both, so `Why` carries no payload.
+    pub(crate) fn words(&self, id: ReasonId, with: &str, need: &str) -> String {
+        self.says(id)
+            .replace("{with}", with)
+            .replace("{need}", need)
+    }
+
+    /// What the player reads for a refusal, slots unfilled.
     pub(crate) fn says(&self, id: ReasonId) -> &str {
         self.0.get(usize::from(id.0)).map_or("", |def| &def.says)
     }
@@ -124,6 +133,21 @@ pub(crate) fn read(data: &Path) -> Result<Reasons, BlueprintError> {
     Ok(reasons)
 }
 
+/// The first `{…}` in `says` that is not a slot `words` fills.
+fn unknown_slot(says: &str) -> Option<&str> {
+    let mut rest = says;
+    while let Some(open) = rest.find('{') {
+        let inner = &rest[open..];
+        let end = inner.find('}').map_or(inner.len(), |close| close + 1);
+        let slot = &inner[..end];
+        if slot != "{with}" && slot != "{need}" {
+            return Some(slot);
+        }
+        rest = &inner[end..];
+    }
+    None
+}
+
 fn check(reasons: &Reasons) -> Result<(), BlueprintError> {
     let bad = |why: String| Err(BlueprintError::BadReasons(why));
     if reasons.0.len() > usize::from(u16::MAX) {
@@ -135,6 +159,12 @@ fn check(reasons: &Reasons) -> Result<(), BlueprintError> {
         }
         if def.says.is_empty() {
             return bad(format!("{:?} says nothing", def.name));
+        }
+        if let Some(slot) = unknown_slot(&def.says) {
+            return bad(format!(
+                "{:?} names the slot {slot:?}; only {{with}} and {{need}} exist",
+                def.name
+            ));
         }
     }
     for (own, _) in OWN {
@@ -166,5 +196,36 @@ mod tests {
         assert!(matches!(check(&twice), Err(BlueprintError::BadReasons(_))));
         assert!(check(&Reasons(vec![def(EXHAUSTED), def("shield")])).is_err());
         assert!(check(&Reasons([own().to_vec(), vec![def("shield")]].concat())).is_ok());
+    }
+
+    #[test]
+    fn words_fill_both_slots() {
+        let slotted = Reasons(vec![ReasonDef {
+            name: "x".into(),
+            says: "Your {with} needs {need}.".into(),
+        }]);
+        assert_eq!(
+            slotted.words(ReasonId(0), "Kick", "feet"),
+            "Your Kick needs feet."
+        );
+    }
+
+    #[test]
+    fn a_slot_nobody_fills_is_refused() {
+        let def = |says: &str| ReasonDef {
+            name: "shield".into(),
+            says: says.into(),
+        };
+        let with = |says: &str| {
+            let own = OWN.map(|(name, says)| ReasonDef {
+                name: name.into(),
+                says: says.into(),
+            });
+            check(&Reasons([own.to_vec(), vec![def(says)]].concat()))
+        };
+        assert!(with("Your {with} needs {need}.").is_ok());
+        assert!(with("Your {whom} is hurt.").is_err());
+        assert!(with("Your {with is hurt.").is_err());
+        assert!(with("{}").is_err());
     }
 }

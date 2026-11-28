@@ -384,9 +384,10 @@ pub(crate) fn inspect_cast(
     // No part asks where a cast is aimed: its own tile stands in.
     let at = ranged::position(state, actor).unwrap_or_default();
     let asked = crate::action::preview(state, Cast { actor, spell, at });
-    let blocked = asked
-        .refused
-        .map(|why| state.blueprints.reasons().says(why.reason).to_string());
+    let blocked = asked.refused.map(|why| {
+        let with = name(world, spell);
+        state.blueprints.reasons().words(why.reason, &with, "")
+    });
     Ok((ready_from(state, actor, spell, asked.ask), blocked))
 }
 
@@ -1559,7 +1560,7 @@ mod tests {
 
         assert_eq!(
             check_cast(&state, player, spell, (3, 1)),
-            Err("It is not ready.".to_string())
+            Err("Your firebolt is not ready.".to_string())
         );
         cast_at(&mut state, spell, (3, 1));
         assert_eq!(health(&state, target), 7, "a refused cast changes nothing");
@@ -1658,7 +1659,7 @@ mod tests {
         let listed = crate::view::spells(&state);
         assert_eq!(
             listed[0].preview.blocked.as_deref(),
-            Some("It is not ready.")
+            Some("Your firebolt is not ready.")
         );
     }
 

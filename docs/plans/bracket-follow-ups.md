@@ -3,7 +3,7 @@ permalink: roguelike/plans/bracket-follow-ups
 title: bracket-follow-ups
 type: note
 status: open
-open_slices: 6
+open_slices: 4
 ---
 
 # Plan: bracket follow-ups — holders, technique reasons, a loud damage-type scope
@@ -91,7 +91,7 @@ place. And no serializer should quietly depend on a table nobody set.
 Done when: the lava, shield and new holder tests pass, no test part stores its own `Entity`,
 `scripts/check.sh --changed` is green, and the slice is marked done and committed.
 
-### 2. Reason slots — open (development)
+### 2. Reason slots — done (development)
 
 - In reason.rs, add `Reasons::words(id, with: &str, need: &str) -> String`, which fills `{with}`
   and `{need}` in `says`. Make `check` refuse a `says` naming any other `{…}`, and test both.
