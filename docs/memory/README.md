@@ -16,7 +16,7 @@ How to write one: the `knowledge-base` skill.
 - [[Fix the need for batch edits]] — repeated multi-site edits mean the design is wrong
 - [[Commits and breaking changes]] — commit at slice ends without asking; land by rebase, never a merge commit; breaking changes OK
 - [[Plan the whole task]] — a requested plan covers every slice
-- [[Slices by tier]] — tag slices mechanical/development/design; Haiku/Sonnet/Opus; trip one tier up, split past design
+- [[Slices by tier]] — tag slices mechanical/development/design; Haiku/Sonnet/Opus; make as many mechanical as can be; trip one tier up, split past design; dispatch on a Sonnet main session
 - [[Check only what changed]] — slices run `check.sh --changed`; the whole check at a plan's end and a gate; the bench only at a plan's end, never as a refactor's guard
 - [[Keep the knowledge base current]] — design answers go into their ADR/plan the same turn; each slice updates the docs for what it changed
 - [[Agent tooling is mine to decide]] — implement agent-facing tooling without asking

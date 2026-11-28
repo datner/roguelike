@@ -70,6 +70,13 @@ a plan, or one slice of one.
   up with the report; split one that trips out of `design`.
 - A brief is the plan name and slice plus what the plan can't know (earlier
   departures, what was tried, the worktree path).
+- Pick the main session's model by the job. Dispatching a written plan's slices
+  (send, review the report, audit, commit, re-tier) is Sonnet's; design talk,
+  writing a plan, and a `blocked: tier` question the plan leaves open are
+  Opus's. A Sonnet main session that meets an Opus job stops and hands off.
+  Why: the main session is the biggest cost, and dispatching needs no design.
+- Every handoff prompt (`Next: /clear`) starts with the model line to run it
+  on: `/model sonnet` to dispatch, `/model opus` for design or plan writing.
 - Use `docs/glossary.md`'s words everywhere; a new concept gets its entry when
   its plan is written.
 

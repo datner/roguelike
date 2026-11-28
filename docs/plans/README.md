@@ -75,13 +75,30 @@ judges it when the slice is written; the main session sends the slice to that mo
 
 | Tier | Model | A slice is this when | Stops and reports at |
 | --- | --- | --- | --- |
-| `mechanical` | Haiku | every step names its files and the change, and nothing is left to judge: a rename, rows of data, regenerated references, docs brought up to date | 40 tool calls |
+| `mechanical` | Haiku | every step names its sites and the change, nothing is left to judge, and a tool proves it done: a rename, rows of data, regenerated references, docs brought up to date, and code the plan has made mechanical (below) | 40 tool calls |
 | `development` | Sonnet | code and tests inside one crate or along a seam that exists, with every choice made in `## Decisions` | 80 tool calls |
 | `design` | Opus | it makes a seam or crosses crates, turns on feel or wording, or the code may not be as the plan assumes | 120 tool calls |
 
-- Write slices so that most are `development`. Pull a run of mechanical steps out into a slice
-  of its own when it is more than a few steps; split a `design` slice that would not fit its
+- Write slices so that as many as can be are `mechanical`. A plan's author naming sites and
+  code costs less than Sonnet finding them, and Haiku costs a fraction of either. Make a
+  `development` slice mechanical while writing the plan:
+  - List its sites by running the query now (the LSP's references, or an `ast-grep run -p`
+    from the `ast-grep` skill) and name them in the step; never "every caller of X".
+  - Write the code the step needs: a new type, signature or variant written out; a short body
+    given as its behaviour, case by case; a change across many sites given as one ast-grep
+    rewrite (`-p '…' -r '…'`) the step applies.
+  - Name each test with what it sets up and asserts.
+  - End with a `Done when:` a tool decides: named tests pass, an ast-grep rule reports nothing,
+    `scripts/check.sh --changed` is green. A Haiku slice whose result only a reader could judge
+    is a `development` slice.
+
+  What stays `development`: a body whose logic the plan can only describe in prose, tests whose
+  cases need choosing, code the plan's author has not read. Pull a run of mechanical steps out
+  of a development slice into a slice of its own; split a `design` slice that would not fit its
   budget before it is ever sent.
+- If a slice trips out of `mechanical` on a judgement a tool could make (finding the sites,
+  checking a rule held), add the tool (a script, an ast-grep rule, a query in the plan) rather
+  than tagging future slices like it `development`.
 - A slice trips upward, one tier at a time. The agent stops at its tier's budget, or when
   `check.sh` has failed twice, or when it meets a choice the plan does not make; it leaves its
   work uncommitted in the tree and reports `blocked: tier` with what is done and what is not.
