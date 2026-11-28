@@ -63,6 +63,12 @@ CLAUDE.md applies in full; these are the parts that matter most here.
    per edit. Why: rust-analyzer's diagnostics often never reach a subagent
    (the blows slice of `motion` got none), and a wrong guess about a type
    found at the end costs a rewrite. Fix from diagnostics when they do come.
+   The stop at call 55 is a hard handback: red there means `blocked: tier`
+   (slice 5 ground on to call 73 and got green, but the rule is the budget's).
+   A rg's context stays under 10 lines (`-A25` refuses the whole call), no
+   python even to probe, and before a new field on `FloorRun` or `Tactic`
+   `findReferences` it: `bench/src/floors.rs`, the sweep test and
+   `bench/builds/*_competent.ron` read them.
    Tests run through `scripts/check.sh` (`tests`, or a step name, to narrow
    it), or one test with `cargo test -p game <name>`; never a raw
    `cargo test --workspace`. To find what a change breaks at run time, run

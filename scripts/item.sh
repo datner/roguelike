@@ -87,7 +87,12 @@ while IFS=$'\t' read -r file kind start end; do
     jq -r --argjson s "$start" --argjson e "$end" \
       'select(.range.start.line + 1 < $s and .range.end.line + 1 >= $e) | .text | split("{")[0] | gsub("\\s+$"; "")' | tail -n1)
   if ((range)); then
-    echo "$file offset=$start limit=$((end - start + 1))${in:+  ($in)}"
+    # The Read hook refuses a limit over 150: split a long item into windows.
+    for ((from = start; from <= end; from += 150)); do
+      len=$((end - from + 1))
+      ((len > 150)) && len=150
+      echo "$file offset=$from limit=$len${in:+  ($in)}"
+    done
     continue
   fi
   echo "== $file:$start-$end${in:+ ($in)}"
