@@ -32,6 +32,11 @@ case ${1:?$usage} in
   mode=${1#--}
   dir=$(mktemp -d)
   ;;
+-*)
+  # Why: an unknown flag (`--help`) was once taken for <dir> and created.
+  echo "$usage" >&2
+  exit 2
+  ;;
 *)
   mode=render
   dir=$1
