@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use game::Blueprints;
-use game::balance::{self, Build, Dive, DiveRun, End, FloorRun};
+use game::balance::{self, Build, Dive, DiveRun, End, FloorRun, Level};
 use serde::Deserialize;
 
 use crate::targets::{self, Targets};
@@ -33,14 +33,30 @@ pub struct DiveSet {
     /// Build names, from `bench/builds/`.
     pub builds: Vec<String>,
     pub dives: Vec<Dive>,
+    /// The levels each build starts the dive at.
+    #[serde(default = "start_only")]
+    pub levels: Vec<Level>,
 }
 
-/// One build through one dive, every seed.
+fn start_only() -> Vec<Level> {
+    vec![Level::Start]
+}
+
+/// One build at one level through one dive, every seed.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DiveRow {
+    /// The build's own name; `name` adds the level.
     pub build: String,
+    pub level: Level,
     pub dive: Dive,
     pub runs: Vec<DiveRun>,
+}
+
+impl DiveRow {
+    /// What the report calls the row: `"<build>"` at `Start`, else `"<build> @<L>"`.
+    pub fn name(&self) -> String {
+        self.level.name(&self.build)
+    }
 }
 
 /// Every set's builds through its dives, over seeds `0..seeds`.
@@ -58,26 +74,31 @@ pub fn measure(
                     .iter()
                     .find(|build| &build.name == name)
                     .ok_or_else(|| format!("dives.ron: no build named {name:?}"))?;
-                cells.push((build, dive));
+                for &level in &set.levels {
+                    cells.push((build, level, dive));
+                }
             }
         }
     }
-    let jobs: Vec<(&Build, &Dive, u64)> = cells
+    let jobs: Vec<(&Build, Level, &Dive, u64)> = cells
         .iter()
-        .flat_map(|&(build, dive)| (0..seeds).map(move |seed| (build, dive, seed)))
+        .flat_map(|&(build, level, dive)| (0..seeds).map(move |seed| (build, level, dive, seed)))
         .collect();
     let mut runs = crate::jobs::run_all(
         "dives",
         &jobs,
-        |&(build, dive, seed)| format!("{} in {} seed {seed}", build.name, dive.name),
-        |&(build, dive, seed)| balance::dive(blueprints, build, dive, seed),
+        |&(build, level, dive, seed)| {
+            format!("{} in {} seed {seed}", level.name(&build.name), dive.name)
+        },
+        |&(build, level, dive, seed)| balance::dive(blueprints, (build, level), dive, seed),
     )?
     .into_iter();
     let per = usize::try_from(seeds).map_err(|err| err.to_string())?;
     Ok(cells
         .into_iter()
-        .map(|(build, dive)| DiveRow {
+        .map(|(build, level, dive)| DiveRow {
             build: build.name.clone(),
+            level,
             dive: dive.clone(),
             runs: runs.by_ref().take(per).collect(),
         })
@@ -326,7 +347,7 @@ pub fn report(out: &mut String, rows: &[DiveRow], seeds: u64, targets: &Targets)
                 let _ = writeln!(
                     out,
                     "| {} | {} | {}/{} | {} | {:.0} | {:.0}{top} | {:.1} | {:.0} | {:.1} | {} | {:.1} |",
-                    row.build,
+                    row.name(),
                     index + 1,
                     floor.reached,
                     row.runs.len(),
@@ -362,7 +383,11 @@ pub fn report(out: &mut String, rows: &[DiveRow], seeds: u64, targets: &Targets)
             let _ = writeln!(
                 out,
                 "- **{}**: {} reached floor {}{bottom}, {} died{causes}, {} stuck.",
-                row.build, ended.depth, dive.floors, ended.died, ended.stuck
+                row.name(),
+                ended.depth,
+                dive.floors,
+                ended.died,
+                ended.stuck
             );
         }
         varieties(out, &mine);
@@ -388,7 +413,7 @@ fn varieties(out: &mut String, rows: &[&DiveRow]) {
         let _ = writeln!(
             out,
             "| {} | {} | {:.1} | {} | {most} | {:.0}% |",
-            row.build,
+            row.name(),
             variety.won,
             variety.kinds,
             variety.pooled,
@@ -432,7 +457,7 @@ fn progression(out: &mut String, rows: &[&DiveRow], targets: &Targets) {
         let _ = writeln!(
             out,
             "| {} | {skill} | {} | {:.1} |",
-            row.build,
+            row.name(),
             reaches.join(" | "),
             keypresses * 60.0 / targets.actions_per_hour
         );
@@ -523,7 +548,7 @@ pub fn json(rows: &[DiveRow], targets: &Targets) -> String {
                 "{{\"build\":{},\"dive\":{},\"dungeon\":{},\"phase\":{},\"floors_asked\":{},\
                  \"runs\":{},\"floors\":[{}],\"depth\":{},\"bottom\":{},\"died\":{},\"stuck\":{},\"causes\":[{}],\
                  \"top_skill\":{},\"reach\":[{}],\"variety\":{{\"won\":{},\"kinds\":{},\"pooled\":{},\"most\":{most},\"approach\":{}}}}}",
-                text(&row.build),
+                text(&row.name()),
                 text(&row.dive.name),
                 text(&row.dive.dungeon),
                 row.dive
@@ -617,6 +642,7 @@ mod tests {
         died.died_to = Some("goblin".into());
         DiveRow {
             build: "bumper".into(),
+            level: game::balance::Level::Start,
             dive: Dive {
                 name: "Caves".into(),
                 dungeon: "Caves".into(),

@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use hecs::Entity;
 use serde::{Deserialize, Serialize};
 
-use super::{Act, Build, Tactic, command, dress, health, position};
+use super::{Act, Build, Level, Tactic, command, dress, health, position};
 use crate::blueprint::Blueprints;
 use crate::command::Command;
 use crate::command::{Move, Wait};
@@ -122,24 +122,24 @@ impl FloorRun {
 /// dungeon's entrance, the phase waited for, then floor after floor.
 pub fn dive(
     blueprints: &Blueprints,
-    build: &Build,
+    (build, level): (&Build, Level),
     dive: &Dive,
     seed: u64,
 ) -> Result<DiveRun, String> {
-    dive_death(blueprints, build, dive, seed).map(|(run, _)| run)
+    dive_death(blueprints, (build, level), dive, seed).map(|(run, _)| run)
 }
 
 /// `dive`, and how the build died if it did (what the telling's proof reads:
 /// docs/plans/telling.md, Proof).
 pub fn dive_death(
     blueprints: &Blueprints,
-    build: &Build,
+    (build, level): (&Build, Level),
     dive: &Dive,
     seed: u64,
 ) -> Result<(DiveRun, Option<DeathView>), String> {
     let mut state = GameState::new_as(seed, blueprints.clone(), build.origin.as_deref())
         .map_err(|err| format!("{}: {err}", build.name))?;
-    dress(&mut state, build)?;
+    dress(&mut state, build, level)?;
     state.explore_items = ExploreItems::PickUp;
     if let Some(phase) = &dive.phase {
         wait_for(&mut state, phase).map_err(|err| format!("{}: {err}", dive.name))?;
@@ -689,7 +689,7 @@ mod tests {
     /// The game as `dive` leaves it on the first floor, before playing.
     fn on_the_first_floor(build: &Build, seed: u64) -> GameState {
         let mut state = GameState::new_as(seed, data(), build.origin.as_deref()).unwrap();
-        dress(&mut state, build).unwrap();
+        dress(&mut state, build, Level::Start).unwrap();
         state.explore_items = ExploreItems::PickUp;
         enter(&mut state, "Caves").unwrap();
         state
@@ -774,8 +774,11 @@ mod tests {
     #[test]
     fn a_dive_is_the_same_per_seed() {
         let (build, dive) = (bumper(), caves(2));
-        let first = super::dive(&data(), &build, &dive, 3).unwrap();
-        assert_eq!(first, super::dive(&data(), &build, &dive, 3).unwrap());
+        let first = super::dive(&data(), (&build, Level::Start), &dive, 3).unwrap();
+        assert_eq!(
+            first,
+            super::dive(&data(), (&build, Level::Start), &dive, 3).unwrap()
+        );
     }
 
     #[test]
@@ -816,7 +819,7 @@ mod tests {
 
     #[test]
     fn the_bot_fights_and_learns() {
-        let run = super::dive(&data(), &bumper(), &caves(2), 1).unwrap();
+        let run = super::dive(&data(), (&bumper(), Level::Start), &caves(2), 1).unwrap();
         let fights: usize = run.floors.iter().map(|floor| floor.fights.len()).sum();
         assert!(fights > 0, "goblins prowl the caves: {run:?}");
         assert!(run.floors.iter().any(|floor| floor.xp_total() > 0));

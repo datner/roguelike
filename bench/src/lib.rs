@@ -16,7 +16,8 @@ pub use floors::{DiveRow, DiveSet, Dives};
 pub use targets::{LevelTarget, Reach, Targets, misses};
 
 use game::Blueprints;
-use game::balance::{self, Build, Cost, Scenario, Summary};
+use game::balance::{self, Build, Cost, Level, Scenario, Summary};
+use serde::Deserialize;
 
 /// The start of a fight: everything off recharge, every pool full.
 pub const BURST: u64 = 1000;
@@ -38,6 +39,32 @@ pub struct Bench {
     pub scenarios: Vec<Scenario>,
     pub dives: Dives,
     pub targets: Targets,
+    pub levels: Levels,
+}
+
+/// `bench/levels.ron`: the levels each measurement is taken at.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Levels {
+    /// What the indicator run measures every build at.
+    pub indicator: Vec<Level>,
+    /// The doll sweep's first and last level.
+    pub sweep: (u32, u32),
+    pub sweep_seeds: u64,
+}
+
+impl Bench {
+    /// Every build at every indicator level: what a row of the doll tables is.
+    pub fn cells(&self) -> Vec<(&Build, Level)> {
+        self.builds
+            .iter()
+            .flat_map(|build| {
+                self.levels
+                    .indicator
+                    .iter()
+                    .map(move |&level| (build, level))
+            })
+            .collect()
+    }
 }
 
 /// Reads `dir/builds/*.ron`, `dir/scenarios.ron`, `dir/dives.ron` and
@@ -74,11 +101,16 @@ pub fn load(dir: &Path) -> Result<Bench, String> {
     let targets = ron
         .from_str(&read(&path)?)
         .map_err(|err| format!("{}: {err}", path.display()))?;
+    let path = dir.join("levels.ron");
+    let levels = ron
+        .from_str(&read(&path)?)
+        .map_err(|err| format!("{}: {err}", path.display()))?;
     Ok(Bench {
         builds,
         scenarios,
         dives,
         targets,
+        levels,
     })
 }
 
@@ -190,38 +222,55 @@ pub fn narrow(mut bench: Bench, narrow: &Narrow) -> Result<Bench, String> {
 /// One build against one scenario, both windows.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Row {
+    /// The build's own name; `name` adds the level.
     pub build: String,
+    pub level: Level,
     pub scenario: String,
     pub burst: Summary,
     pub sustained: Summary,
 }
 
+impl Row {
+    /// What the report calls the row: `"<build>"` at `Start`, else `"<build> @<L>"`.
+    pub fn name(&self) -> String {
+        self.level.name(&self.build)
+    }
+}
+
 /// Every build against every scenario, over seeds `0..seeds`.
 pub fn measure(blueprints: &Blueprints, bench: &Bench, seeds: u64) -> Result<Vec<Row>, String> {
-    let cells: Vec<(&Scenario, &Build)> = bench
+    let cells: Vec<(&Scenario, &Build, Level)> = bench
         .scenarios
         .iter()
-        .flat_map(|scenario| bench.builds.iter().map(move |build| (scenario, build)))
+        .flat_map(|scenario| {
+            bench
+                .cells()
+                .into_iter()
+                .map(move |(build, level)| (scenario, build, level))
+        })
         .collect();
     // Every cell's burst seeds, then its sustained ones: one run a job.
-    let jobs: Vec<(&Scenario, &Build, u64, u64)> = cells
+    let jobs: Vec<(&Scenario, &Build, Level, u64, u64)> = cells
         .iter()
-        .flat_map(|&(scenario, build)| {
-            [BURST, SUSTAINED]
-                .into_iter()
-                .flat_map(move |ticks| (0..seeds).map(move |seed| (scenario, build, ticks, seed)))
+        .flat_map(|&(scenario, build, level)| {
+            [BURST, SUSTAINED].into_iter().flat_map(move |ticks| {
+                (0..seeds).map(move |seed| (scenario, build, level, ticks, seed))
+            })
         })
         .collect();
     let runs = jobs::run_all(
         "dolls",
         &jobs,
-        |&(scenario, build, ticks, seed)| {
+        |&(scenario, build, level, ticks, seed)| {
             format!(
                 "{} vs {} ({ticks} ticks) seed {seed}",
-                build.name, scenario.name
+                level.name(&build.name),
+                scenario.name
             )
         },
-        |&(scenario, build, ticks, seed)| balance::run(blueprints, build, scenario, ticks, seed),
+        |&(scenario, build, level, ticks, seed)| {
+            balance::run(blueprints, (build, level), scenario, ticks, seed)
+        },
     )?;
     // Cell `i`'s burst runs are window `2i`, its sustained ones `2i + 1`.
     let per = runs.len() / (2 * cells.len()).max(1);
@@ -229,8 +278,9 @@ pub fn measure(blueprints: &Blueprints, bench: &Bench, seeds: u64) -> Result<Vec
     let rows = cells
         .iter()
         .enumerate()
-        .map(|(i, &(scenario, build))| Row {
+        .map(|(i, &(scenario, build, level))| Row {
             build: build.name.clone(),
+            level,
             scenario: scenario.name.clone(),
             burst: window(2 * i),
             sustained: window(2 * i + 1),
@@ -267,13 +317,9 @@ pub fn report(
          blow, over the sustained window. Taken is the health the build lost per turn to the dolls \
          that hit back (sustained window; 0.00 against dolls that never act).\n"
     );
-    let costs: Vec<Cost> = bench
-        .builds
-        .iter()
-        .map(|build| balance::cost(blueprints, build))
-        .collect();
+    let costs = costs(blueprints, bench);
     let _ = writeln!(out, "## Builds\n");
-    for (build, cost) in bench.builds.iter().zip(&costs) {
+    for (build, cost) in bench.builds.iter().zip(costs_of_builds(&costs, bench)) {
         let _ = writeln!(out, "- **{}**: {}", build.name, build.note);
         for need in &cost.needs {
             let from = if need.from.is_empty() {
@@ -295,7 +341,7 @@ pub fn report(
             let _ = writeln!(
                 out,
                 "| {} | {} | {} | {:.0}% | {:.0}% | {:.2} |",
-                row.build,
+                row.name(),
                 spread(&row.burst),
                 spread(&row.sustained),
                 row.sustained.landed * 100.0,
@@ -313,6 +359,21 @@ pub fn report(
     out
 }
 
+/// What each of `bench.cells()` costs to reach, in the cells' order.
+fn costs(blueprints: &Blueprints, bench: &Bench) -> Vec<Cost> {
+    bench
+        .cells()
+        .into_iter()
+        .map(|(build, level)| balance::cost(blueprints, build, level))
+        .collect()
+}
+
+/// Each build's cost as written (its first cell's), for the `## Builds` list of what a build
+/// holds: the needs do not depend on the level.
+fn costs_of_builds<'a>(costs: &'a [Cost], bench: &Bench) -> impl Iterator<Item = &'a Cost> {
+    costs.iter().step_by(bench.levels.indicator.len().max(1))
+}
+
 /// Each build's damage per turn (sustained, against `scenario`) as a
 /// multiple of its peers' median: builds whose XP to build is within a
 /// factor of two of its own. XP grows steeply with level, so only builds
@@ -324,37 +385,40 @@ pub fn standing(
     rows: &[Row],
     scenario: &Scenario,
 ) -> Vec<Option<f64>> {
-    let dealt = |build: &Build| {
+    let dealt = |build: &Build, level: Level| {
         rows.iter()
-            .find(|row| row.scenario == scenario.name && row.build == build.name)
+            .find(|row| {
+                row.scenario == scenario.name && row.build == build.name && row.level == level
+            })
             .map_or(0.0, |row| row.sustained.mean)
     };
-    bench
-        .builds
+    let cells = bench.cells();
+    cells
         .iter()
         .zip(costs)
-        .map(|(build, cost)| {
+        .map(|(&(build, level), cost)| {
             if cost.xp == 0 {
                 return None;
             }
-            let mut peers: Vec<f64> = bench
-                .builds
+            // Only rows at the same level are compared.
+            let mut peers: Vec<f64> = cells
                 .iter()
                 .zip(costs)
-                .filter(|(other, peer)| {
-                    other.name != build.name
+                .filter(|((other, at), peer)| {
+                    *at == level
+                        && other.name != build.name
                         && peer.xp > 0
                         && peer.xp * 2 >= cost.xp
                         && peer.xp <= cost.xp * 2
                 })
-                .map(|(other, _)| dealt(other))
+                .map(|(&(other, at), _)| dealt(other, at))
                 .collect();
             if peers.len() < 2 {
                 return None;
             }
             peers.sort_by(f64::total_cmp);
             let median = peers[peers.len() / 2];
-            (median > 0.0).then(|| dealt(build) / median)
+            (median > 0.0).then(|| dealt(build, level) / median)
         })
         .collect()
 }
@@ -377,10 +441,12 @@ fn costing(out: &mut String, bench: &Bench, costs: &[Cost], rows: &[Row], scenar
         "| build | XP to build | damage per turn | against peers | |"
     );
     let _ = writeln!(out, "|---|---|---|---|---|");
-    for ((build, cost), standing) in bench.builds.iter().zip(costs).zip(&standing) {
+    for (((build, level), cost), standing) in bench.cells().into_iter().zip(costs).zip(&standing) {
         let mean = rows
             .iter()
-            .find(|row| row.scenario == scenario.name && row.build == build.name)
+            .find(|row| {
+                row.scenario == scenario.name && row.build == build.name && row.level == level
+            })
             .map_or(0.0, |row| row.sustained.mean);
         let flag = if standing.is_some_and(|s| s >= OUTLIER) {
             "**outlier**"
@@ -390,7 +456,7 @@ fn costing(out: &mut String, bench: &Bench, costs: &[Cost], rows: &[Row], scenar
         let _ = writeln!(
             out,
             "| {} | {} | {mean:.2} | {} | {flag} |",
-            build.name,
+            level.name(&build.name),
             cost.xp,
             standing.map_or_else(|| "—".to_string(), |s| format!("{s:.2}×")),
         );
@@ -426,9 +492,10 @@ pub fn dominated(
     rows: &[Row],
     scenarios: &[Scenario],
 ) -> Vec<(String, String)> {
-    let row = |build: &Build, scenario: &Scenario| {
-        rows.iter()
-            .find(|row| row.scenario == scenario.name && row.build == build.name)
+    let row = |build: &Build, level: Level, scenario: &Scenario| {
+        rows.iter().find(|row| {
+            row.scenario == scenario.name && row.build == build.name && row.level == level
+        })
     };
     let peers = |a: u32, b: u32| {
         if a == 0 || b == 0 {
@@ -441,9 +508,12 @@ pub fn dominated(
     if scenarios.is_empty() {
         return out;
     }
-    for (loser, lost) in bench.builds.iter().zip(costs) {
-        for (winner, won) in bench.builds.iter().zip(costs) {
-            if loser.name == winner.name
+    let cells = bench.cells();
+    for (&(loser, at), lost) in cells.iter().zip(costs) {
+        for (&(winner, with), won) in cells.iter().zip(costs) {
+            // Only rows at the same level are compared.
+            if at != with
+                || loser.name == winner.name
                 || !peers(lost.xp, won.xp)
                 || related(&bench.builds, loser, winner)
             {
@@ -451,7 +521,8 @@ pub fn dominated(
             }
             let mut clear = false;
             let beats = scenarios.iter().all(|scenario| {
-                let (Some(l), Some(w)) = (row(loser, scenario), row(winner, scenario)) else {
+                let (Some(l), Some(w)) = (row(loser, at, scenario), row(winner, at, scenario))
+                else {
                     return false;
                 };
                 let (l, w) = (&l.sustained, &w.sustained);
@@ -460,7 +531,7 @@ pub fn dominated(
                 w.mean >= l.mean && w.taken <= l.taken
             });
             if beats && clear {
-                out.push((loser.name.clone(), winner.name.clone()));
+                out.push((at.name(&loser.name), at.name(&winner.name)));
             }
         }
     }
@@ -531,7 +602,7 @@ fn spending(out: &mut String, rows: &[Row], scenario: &Scenario) {
         let _ = writeln!(
             out,
             "| {} | {:.1} | {:.1} | {:.1} ({:.1}) | {:.1} | {} |",
-            row.build,
+            row.name(),
             s.mana.spent,
             s.stamina.spent,
             s.arrows.spent,
@@ -562,11 +633,7 @@ pub fn json(
     dives: &[DiveRow],
     seeds: u64,
 ) -> String {
-    let costs: Vec<Cost> = bench
-        .builds
-        .iter()
-        .map(|build| balance::cost(blueprints, build))
-        .collect();
+    let costs = costs(blueprints, bench);
     let dominated: Vec<String> = dominated(bench, &costs, rows, &bench.scenarios)
         .into_iter()
         .map(|(build, by)| format!("{{\"build\":{},\"by\":{}}}", text(&build), text(&by)))
@@ -576,11 +643,11 @@ pub fn json(
         .first()
         .map_or_else(Vec::new, |first| standing(bench, &costs, rows, first));
     let builds: Vec<String> = bench
-        .builds
-        .iter()
+        .cells()
+        .into_iter()
         .zip(&costs)
         .zip(standing.iter().copied().chain(std::iter::repeat(None)))
-        .map(|((build, cost), standing)| {
+        .map(|(((build, level), cost), standing)| {
             let needs: Vec<String> = cost
                 .needs
                 .iter()
@@ -595,7 +662,7 @@ pub fn json(
                 .collect();
             format!(
                 "{{\"name\":{},\"note\":{},\"xp\":{},\"standing\":{},\"needs\":[{}]}}",
-                text(&build.name),
+                text(&level.name(&build.name)),
                 text(&build.note),
                 cost.xp,
                 standing.map_or_else(|| "null".to_string(), number),
@@ -762,6 +829,7 @@ mod tests {
             scenarios: scenarios.clone(),
             dives: Dives::default(),
             targets: Targets::default(),
+            levels: one_level(),
         };
         let costs: Vec<Cost> = builds
             .iter()
@@ -771,6 +839,7 @@ mod tests {
             .iter()
             .map(|&(build, scenario, dealt, taken)| Row {
                 build: build.into(),
+                level: Level::Start,
                 scenario: scenarios[scenario].name.clone(),
                 burst: Summary::default(),
                 sustained: Summary {
@@ -781,6 +850,70 @@ mod tests {
             })
             .collect();
         dominated(&bench, &costs, &rows, &scenarios)
+    }
+
+    fn one_level() -> Levels {
+        Levels {
+            indicator: vec![Level::Start],
+            sweep: (1, 15),
+            sweep_seeds: 1,
+        }
+    }
+
+    /// A row at one level is never beaten by a row at another: the higher
+    /// level would win only by its investment.
+    #[test]
+    fn rows_of_different_levels_are_never_paired() {
+        let scenario = Scenario {
+            name: "near".into(),
+            dolls: vec![],
+        };
+        let bench = Bench {
+            builds: vec![named("a", None), named("b", None)],
+            scenarios: vec![scenario.clone()],
+            dives: Dives::default(),
+            targets: Targets::default(),
+            levels: Levels {
+                indicator: vec![Level::Start, Level::At(10)],
+                ..one_level()
+            },
+        };
+        // Cells: a, a @10, b, b @10; all peers by cost.
+        let costs: Vec<Cost> = (0..4)
+            .map(|_| Cost {
+                xp: 100,
+                needs: vec![],
+            })
+            .collect();
+        let row = |build: &str, level, mean| Row {
+            build: build.into(),
+            level,
+            scenario: scenario.name.clone(),
+            burst: Summary::default(),
+            sustained: Summary {
+                mean,
+                taken: 1.0,
+                ..Summary::default()
+            },
+        };
+        let rows = [
+            row("a", Level::Start, 5.0),
+            row("a", Level::At(10), 9.0),
+            row("b", Level::Start, 5.0),
+            row("b", Level::At(10), 9.0),
+        ];
+        assert_eq!(dominated(&bench, &costs, &rows, &bench.scenarios), vec![]);
+        // The same numbers within one level do pair: the test can fail.
+        let rows = [
+            row("a", Level::Start, 5.0),
+            row("b", Level::Start, 9.0),
+            row("a", Level::At(10), 9.0),
+            row("b", Level::At(10), 9.0),
+        ];
+        assert_eq!(
+            dominated(&bench, &costs, &rows, &[scenario]),
+            vec![("a".to_string(), "b".to_string())]
+        );
     }
 
     #[test]
@@ -886,7 +1019,7 @@ mod tests {
         let bench = load(&dir()).unwrap();
         assert!(!bench.builds.is_empty() && !bench.scenarios.is_empty());
         let rows = measure(&data(), &bench, 1).unwrap();
-        assert_eq!(rows.len(), bench.builds.len() * bench.scenarios.len());
+        assert_eq!(rows.len(), bench.cells().len() * bench.scenarios.len());
         // No seeds: only that every dive names a build that exists.
         assert!(!measure_dives(&data(), &bench, 0).unwrap().is_empty());
     }
@@ -957,6 +1090,7 @@ mod tests {
             scenarios: bench.scenarios.into_iter().take(1).collect(),
             dives: Dives::default(),
             targets: Targets::default(),
+            levels: one_level(),
         };
         let summary = |mean| Summary {
             mean,
@@ -970,6 +1104,7 @@ mod tests {
             .into_iter()
             .map(|(build, mean)| Row {
                 build: build.into(),
+                level: Level::Start,
                 scenario: bench.scenarios[0].name.clone(),
                 burst: summary(mean + 0.25),
                 sustained: summary(mean),

@@ -1,17 +1,18 @@
 // The sabre build mastered as a veteran would be (docs/plans/sturdiness.md):
-// the slashing skills at 10, and the hurts of getting there, Toughness and
-// Recovery at 10. For the dives; the doll tables compare it with its peers.
+// the slashing skills, and the hurts of getting there, Toughness and
+// Recovery. Every skill is written at 5 so a level raises them all; the dives
+// measure it at level 10. The doll tables compare it with its peers.
 (
     name: "sabre veteran",
-    note: "the sabre (10) build with Toughness and Recovery at 10",
-    extends: "sabre (10)",
+    note: "the sabre build with Toughness and Recovery",
+    extends: "sabre",
     skills: {
-        "Melee": 10,
-        "Sword": 10,
-        "Slash": 10,
-        "One-handed": 10,
-        "Toughness": 10,
-        "Recovery": 10,
+        "Melee": 5,
+        "Sword": 5,
+        "Slash": 5,
+        "One-handed": 5,
+        "Toughness": 5,
+        "Recovery": 5,
     },
     equipment: ["Sabre", "Torch"],
     policy: [Bump],

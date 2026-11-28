@@ -1,0 +1,10 @@
+// The levels every measurement is taken at (docs/plans/balance-stats.md): a build is a kit, and how
+// trained it is comes from here. `Start` is the build as written; `At(L)` sets every skill it has
+// above 0 to L.
+(
+    // The indicator run (`cargo balance`): every build at each.
+    indicator: [Start, At(10)],
+    // The doll sweep's levels, first to last, and its seeds a cell.
+    sweep: (1, 15),
+    sweep_seeds: 200,
+)

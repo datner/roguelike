@@ -181,7 +181,7 @@ pub fn misses(rows: &[DiveRow], targets: &Targets) -> Vec<Miss> {
     for row in rows {
         let floors = floors(&row.runs);
         let miss = |what: &str, value: String, range| Miss {
-            build: row.build.clone(),
+            build: row.name(),
             dive: row.dive.name.clone(),
             what: what.into(),
             value,
@@ -321,6 +321,7 @@ mod tests {
     fn only_numbers_outside_their_range_are_marked() {
         let row = DiveRow {
             build: "bumper".into(),
+            level: game::balance::Level::Start,
             dive: Dive {
                 name: "Caves".into(),
                 dungeon: "Caves".into(),
@@ -378,6 +379,7 @@ mod tests {
         };
         DiveRow {
             build: "bumper".into(),
+            level: game::balance::Level::Start,
             dive: Dive {
                 name: "Caves".into(),
                 dungeon: "Caves".into(),

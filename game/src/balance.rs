@@ -32,6 +32,34 @@ const DOLL_ARROWS: usize = 150;
 /// Where the build stands; dolls are placed relative to it.
 const START: (i32, i32) = (10, 7);
 
+/// How trained a measurement takes its build: a coordinate of the measurement, never of the build
+/// file (docs/plans/balance-stats.md).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum Level {
+    /// As written: the file's levels over the origin's, so an origin build is a fresh character.
+    Start,
+    /// Every skill the build has above 0, its own and its origin's, set to this level.
+    At(u32),
+}
+
+impl Level {
+    /// `0` for `Start`, else the level: the raw rows' column.
+    pub fn number(self) -> u32 {
+        match self {
+            Level::Start => 0,
+            Level::At(level) => level,
+        }
+    }
+
+    /// A row's name: the build's own at `Start`, else `"<build> @<L>"`.
+    pub fn name(self, build: &str) -> String {
+        match self {
+            Level::Start => build.to_string(),
+            Level::At(level) => format!("{build} @{level}"),
+        }
+    }
+}
+
 /// A character to measure, as written in `bench/builds/*.ron`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Build {
@@ -225,23 +253,23 @@ impl Run {
 /// `build` against `scenario` for `window` ticks on `seed`.
 pub fn run(
     blueprints: &Blueprints,
-    build: &Build,
+    (build, level): (&Build, Level),
     scenario: &Scenario,
     window: u64,
     seed: u64,
 ) -> Result<Run, String> {
-    simulate(blueprints, build, scenario, window, seed).map(|(_, run)| run)
+    simulate(blueprints, (build, level), scenario, window, seed).map(|(_, run)| run)
 }
 
 fn simulate(
     blueprints: &Blueprints,
-    build: &Build,
+    (build, level): (&Build, Level),
     scenario: &Scenario,
     window: u64,
     seed: u64,
 ) -> Result<(GameState, Run), String> {
     let mut state = arena(blueprints, build, seed)?;
-    dress(&mut state, build)?;
+    dress(&mut state, build, level)?;
     // The window measures one fixed build, not one that levels as it goes.
     let _ = state.world.remove_one::<Learner>(state.player);
     let mine = ammo(&state);
@@ -374,7 +402,7 @@ fn arena(blueprints: &Blueprints, build: &Build, seed: u64) -> Result<GameState,
 
 /// The origin's player made into `build`: its skills, stats, gear,
 /// techniques and style.
-fn dress(state: &mut GameState, build: &Build) -> Result<(), String> {
+fn dress(state: &mut GameState, build: &Build, level: Level) -> Result<(), String> {
     let player = state.player;
     let mut skills = state
         .world
@@ -388,6 +416,14 @@ fn dress(state: &mut GameState, build: &Build) -> Result<(), String> {
             .id(name)
             .ok_or_else(|| format!("{}: unknown skill {name:?}", build.name))?;
         skills.set(id, skill::xp_for(level));
+    }
+    // After the file's levels: the origin's skills are only known once the player is made.
+    if let Level::At(at) = level {
+        for (_, xp) in &mut skills.0 {
+            if *xp > 0 {
+                *xp = skill::xp_for(at);
+            }
+        }
     }
     let _ = state.world.insert_one(player, skills);
     // Toughness set by hand raises max health as if earned.
@@ -689,7 +725,7 @@ pub struct Source {
 /// What `build` costs, read from the content: origins' starts, what lies
 /// about in dungeons, what their creatures wear, manuals, discoveries and
 /// styles' inventions. XP is what it takes beyond its origin's skills.
-pub fn cost(blueprints: &Blueprints, build: &Build) -> Cost {
+pub fn cost(blueprints: &Blueprints, build: &Build, level: Level) -> Cost {
     let origin = match &build.origin {
         Some(key) => blueprints.origin(key),
         None => blueprints.origins().first(),
@@ -698,17 +734,35 @@ pub fn cost(blueprints: &Blueprints, build: &Build) -> Cost {
         .and_then(|origin| blueprints.get(&origin.blueprint))
         .and_then(|bp| bp.skills.clone())
         .unwrap_or_default();
-    let xp = build
-        .skills
+    let had = |id| {
+        start
+            .0
+            .iter()
+            .find(|&&(skill, _)| skill == id)
+            .map_or(0, |&(_, xp)| xp)
+    };
+    // Each skill the build holds above 0, with the level it is measured at.
+    let mut held: Vec<(_, u32)> = Vec::new();
+    for (name, &own) in &build.skills {
+        if let Some(id) = blueprints.skills().id(name) {
+            held.push((id, own));
+        }
+    }
+    if let Level::At(at) = level {
+        // The origin's own count too, as in `dress`.
+        for &(id, xp) in &start.0 {
+            if !held.iter().any(|&(other, _)| other == id) {
+                held.push((id, xp.min(1)));
+            }
+        }
+        held.retain(|&(_, own)| own > 0);
+        for (_, own) in &mut held {
+            *own = at;
+        }
+    }
+    let xp = held
         .iter()
-        .map(|(name, &level)| {
-            let had = blueprints
-                .skills()
-                .id(name)
-                .and_then(|id| start.0.iter().find(|&&(skill, _)| skill == id))
-                .map_or(0, |&(_, xp)| xp);
-            skill::xp_for(level).saturating_sub(had)
-        })
+        .map(|&(id, level)| skill::xp_for(level).saturating_sub(had(id)))
         .sum();
     let needs = build
         .equipment
@@ -838,6 +892,79 @@ mod tests {
             crafts: Vec::new(),
             tactics: Vec::new(),
         }
+    }
+
+    /// The tests' `run` and `simulate` measure at `Start`, as before levels existed.
+    fn run(
+        blueprints: &Blueprints,
+        build: &Build,
+        scenario: &Scenario,
+        window: u64,
+        seed: u64,
+    ) -> Result<Run, String> {
+        super::run(blueprints, (build, Level::Start), scenario, window, seed)
+    }
+
+    fn simulate(
+        blueprints: &Blueprints,
+        build: &Build,
+        scenario: &Scenario,
+        window: u64,
+        seed: u64,
+    ) -> Result<(GameState, Run), String> {
+        super::simulate(blueprints, (build, Level::Start), scenario, window, seed)
+    }
+
+    fn skills_of(state: &GameState) -> Vec<(skill::SkillId, u32)> {
+        state.world.get::<&Skills>(state.player).unwrap().0.clone()
+    }
+
+    #[test]
+    fn at_a_level_raises_every_skill_the_origin_has_and_leaves_the_rest() {
+        let data = data();
+        let mut bare = build(&[], &[]);
+        bare.equipment = None;
+        let scenario = one("Doll");
+        let (start, _) = simulate(&data, &bare, &scenario, 100, 1).unwrap();
+        let (at, _) = super::simulate(&data, (&bare, Level::At(10)), &scenario, 100, 1).unwrap();
+        let before = skills_of(&start);
+        assert!(
+            before.iter().any(|&(_, xp)| xp > 0),
+            "the origin has skills"
+        );
+        for (id, xp) in skills_of(&at) {
+            let was = before
+                .iter()
+                .find(|&&(s, _)| s == id)
+                .map_or(0, |&(_, xp)| xp);
+            assert_eq!(xp, if was > 0 { skill::xp_for(10) } else { 0 });
+        }
+    }
+
+    #[test]
+    fn start_is_the_file_as_written() {
+        let data = data();
+        let scenario = one("Doll");
+        let (state, _) = simulate(&data, &fencer(), &scenario, 100, 1).unwrap();
+        let melee = data.skills().id("Melee").unwrap();
+        let skills = skills_of(&state);
+        assert_eq!(
+            skills.iter().find(|&&(id, _)| id == melee).unwrap().1,
+            skill::xp_for(5)
+        );
+        let a = run(&data, &fencer(), &scenario, 3000, 4).unwrap();
+        let b = super::run(&data, (&fencer(), Level::Start), &scenario, 3000, 4).unwrap();
+        assert_eq!(a, b);
+    }
+
+    #[test]
+    fn a_level_costs_what_its_skills_cost() {
+        let data = data();
+        let bare = build(&[], &[("Melee", 3)]);
+        let start = cost(&data, &bare, Level::Start).xp;
+        let ten = cost(&data, &bare, Level::At(10)).xp;
+        assert!(ten > start);
+        assert_eq!(cost(&data, &build(&[], &[]), Level::Start).xp, 0);
     }
 
     fn one(doll: &str) -> Scenario {
@@ -1073,7 +1200,7 @@ mod tests {
     #[test]
     fn a_build_costs_the_xp_of_its_levels() {
         let fencer = fencer();
-        let cost = cost(&data(), &fencer);
+        let cost = cost(&data(), &fencer, Level::Start);
         assert_eq!(cost.xp, 4 * skill::xp_for(5), "four skills at 5");
     }
 
@@ -1083,7 +1210,7 @@ mod tests {
         lunger.equipment = Some(vec!["ShortBow".into()]);
         lunger.techniques = vec!["Lunge".into(), "Cleave".into()];
         lunger.style = Some("Brawling".into());
-        let cost = cost(&data(), &lunger);
+        let cost = cost(&data(), &lunger, Level::Start);
         let from = |thing: &str| {
             cost.needs
                 .iter()
@@ -1158,7 +1285,7 @@ mod tests {
         assert_eq!(xp("Sword"), declared("Sword"), "the origin's, untouched");
 
         // What the origin gave is not paid for; only the rest is.
-        let cost = cost(&data(), &duelist);
+        let cost = cost(&data(), &duelist, Level::Start);
         assert_eq!(cost.xp, skill::xp_for(5) - declared("Pierce"));
         assert_eq!(cost.needs[0].from[0], "origin: Duelist");
 

@@ -49,8 +49,8 @@ fn int(n: impl TryInto<i64>) -> i64 {
 /// One row per floor each run played (a run's rows stop at the floor it ended on), and one fight
 /// row per fight, pointing at its floor row. `xp` is the build's XP at the floor's end: what it
 /// began the dive with plus all it gained. `end` is 0 on a floor the run went on from, then 1
-/// depth, 2 died, 3 stuck, 4 bottom; `cause` indexes `causes` (-1 for none). `level` is 0 (the
-/// build as written) until the plan's slice 3 makes level a coordinate.
+/// depth, 2 died, 3 stuck, 4 bottom; `cause` indexes `causes` (-1 for none). `level` is the
+/// level the build was dressed at, 0 for the build as written (`Level::number`).
 pub fn json(dives: &[DiveRow], sweep: Option<&Sweep>) -> String {
     let (mut builds, mut causes, mut names) = (Dict::default(), Dict::default(), Dict::default());
     let mut floors: Vec<Vec<i64>> = Vec::new();
@@ -58,6 +58,7 @@ pub fn json(dives: &[DiveRow], sweep: Option<&Sweep>) -> String {
     for row in dives {
         let build = builds.id(&row.build);
         let dive = names.id(&row.dive.name);
+        let level = i64::from(row.level.number());
         for (seed, run) in row.runs.iter().enumerate() {
             let mut xp = i64::from(run.start.values().sum::<u32>());
             for (at, floor) in run.floors.iter().enumerate() {
@@ -83,7 +84,7 @@ pub fn json(dives: &[DiveRow], sweep: Option<&Sweep>) -> String {
                 }
                 floors.push(vec![
                     build,
-                    0,
+                    level,
                     dive,
                     int(seed),
                     int(at + 1),
@@ -167,6 +168,7 @@ mod tests {
         };
         let rows = vec![DiveRow {
             build: "pit fighter".to_string(),
+            level: game::balance::Level::At(10),
             dive,
             runs: vec![
                 DiveRun {
@@ -192,10 +194,10 @@ mod tests {
         assert_eq!(
             parsed["floors"]["rows"],
             serde_json::json!([
-                [0, 0, 0, 0, 1, 15, 6, 3, 4, 6, 3, 1, 1, 0, -1],
-                [0, 0, 0, 0, 2, 25, 8, 4, 4, 0, 0, 2, 1, 2, 0],
-                [0, 0, 0, 1, 1, 10, 6, 3, 4, 6, 3, 0, 1, 0, -1],
-                [0, 0, 0, 1, 2, 20, 10, 5, 4, 6, 3, 1, 1, 1, -1],
+                [0, 10, 0, 0, 1, 15, 6, 3, 4, 6, 3, 1, 1, 0, -1],
+                [0, 10, 0, 0, 2, 25, 8, 4, 4, 0, 0, 2, 1, 2, 0],
+                [0, 10, 0, 1, 1, 10, 6, 3, 4, 6, 3, 0, 1, 0, -1],
+                [0, 10, 0, 1, 2, 20, 10, 5, 4, 6, 3, 1, 1, 1, -1],
             ])
         );
         assert_eq!(

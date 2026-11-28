@@ -1,9 +1,0 @@
-// The fencer mastered: the skills at 10, to set beside the sabre (10) and the tri-sword (10).
-(
-    name: "fencer (10)",
-    note: "rapier and an empty off hand, the fencing skills at 10",
-    extends: "fencer",
-    skills: {"Melee": 10, "Sword": 10, "Pierce": 10, "One-handed": 10, "Empty offhand": 10},
-    equipment: ["Rapier"],
-    policy: [Bump],
-)

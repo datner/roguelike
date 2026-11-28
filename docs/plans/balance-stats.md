@@ -3,7 +3,7 @@ permalink: roguelike/plans/balance-stats
 title: balance-stats
 type: note
 status: open
-open_slices: 7
+open_slices: 6
 ---
 
 # Plan: balance-stats — the bench as data for analysis
@@ -223,7 +223,7 @@ Done when: the tests pass, `cargo balance --full` writes `bench/raw.json` under 
 `cargo balance --check` passes in about the time it took before, `scripts/check.sh --changed` is
 green, the slice is marked done and committed.
 
-### 3. Level as a coordinate — open (development)
+### 3. Level as a coordinate — done (development)
 
 - In `game/src/balance.rs`, add `pub enum Level { Start, At(u32) }` (serde, `Ord`), and make `run`
   and `dive` take a `Level`. `At(L)` sets, after `dress`, every skill the player has above 0 to

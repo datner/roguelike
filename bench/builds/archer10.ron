@@ -1,9 +1,0 @@
-// The archer mastered: the skills at 10, to set beside the other level-10 builds.
-(
-    name: "archer (10)",
-    note: "short bow and a full quiver, the archery skills at 10; shoots, bashes when out of arrows",
-    extends: "archer",
-    skills: {"Melee": 10, "Archery": 10, "Bow": 10, "Pierce": 10, "Blunt": 10},
-    equipment: ["ShortBow", "Quiver", "Torch"],
-    policy: [Draw(far: 4), Fire, Bump],
-)

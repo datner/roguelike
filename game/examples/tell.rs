@@ -11,7 +11,7 @@ use std::fmt::Write as _;
 use std::path::Path;
 
 use game::Blueprints;
-use game::balance::{Act, Build, Dive, dive_death};
+use game::balance::{Act, Build, Dive, Level, dive_death};
 
 use game::telling::samples::{self, Sample};
 use game::telling::{
@@ -215,7 +215,7 @@ fn proof(blueprints: &Blueprints, words: &Words) {
                 break;
             }
             dives += 1;
-            let death = match dive_death(blueprints, &build, &route, seed) {
+            let death = match dive_death(blueprints, (&build, Level::Start), &route, seed) {
                 Ok((_, Some(death))) => death,
                 Ok(_) => continue,
                 Err(err) => {
