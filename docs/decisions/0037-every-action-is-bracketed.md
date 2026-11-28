@@ -96,7 +96,8 @@ across the room.
 - **Pushing says what it is.** Every bracketed command is its own action with its own id, and its
   `cause` is the action that pushed it. A handler's `ctx.out.push` is a **consequence**: it goes to
   `commands` and runs as part of what is resolving. `ctx.out.react` is a **reaction**: it goes to
-  `set_off` and runs once the action has resolved whole (a riposte). A rule that holds "once per
+  `set_off` and runs once the action has resolved whole (a riposte). What a Do pushes is a
+  consequence of the Do's own action, stamped so by the bracket. A rule that holds "once per
   action" (ADR 0036's opening, spent by an action) reads the **root**: the first action in the
   cause chain.
 - **Order and ownership.** A Do's pushes and a Done's pushes meet in one queue; these keep them from
@@ -125,7 +126,9 @@ across the room.
     its root. A step back taken on someone else's turn costs the stepper nothing, as a riposte
     costs nothing today.
   - *Reactions are bounded.* A reaction more than `MAX_REACTIONS` deep from its root (3) ends
-    `Refused` (reason `exhausted`). Without a bound, two fencers who never miss a perfect dodge
+    `Refused` (reason `exhausted`). Only reaction links count: a riposte's own `Damage` and
+    `Die` are its consequences, and counting them would refuse a counter-riposte one link
+    early. Without a bound, two fencers who never miss a perfect dodge
     riposte each other until `MAX_COMMANDS_PER_STEP` clears both queues. A riposte may itself be
     riposted (the owner's call): the cap is the only bound.
   - *The actor's side hears first.* A Done fires at the actor, then at what it acted on, so in

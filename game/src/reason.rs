@@ -12,9 +12,7 @@ use crate::blueprint::{BlueprintError, ron_options};
 /// from its root (`action::MAX_REACTIONS`). Every reasons file must list it.
 pub(crate) const EXHAUSTED: &str = "exhausted";
 /// The other reason the bracket gives: a strike's target is beyond its reach.
-/// A reasons file may word it; one that does not gets this default.
 pub(crate) const OUT_OF_REACH: &str = "out_of_reach";
-const OUT_OF_REACH_SAYS: &str = "It is out of reach.";
 /// Why `Attempt<Cast>` is refused (`spell.rs`): the spell is recharging, the
 /// pool is short, the caster holds too many summons, blood would kill, or no
 /// discipline claims it. Every reasons file must list them, as the bracket's.
@@ -28,7 +26,7 @@ pub(crate) const NO_WAY: &str = "no_way";
 /// without one gets.
 const OWN: [(&str, &str); 7] = [
     (EXHAUSTED, "Too much is happening at once."),
-    (OUT_OF_REACH, OUT_OF_REACH_SAYS),
+    (OUT_OF_REACH, "It is out of reach."),
     (NOT_READY, "It is not ready."),
     (NO_MANA, "Not enough mana."),
     (NO_ROOM, "You can't hold any more summons."),
@@ -92,7 +90,7 @@ impl Reasons {
 
     /// The bracket's refusal of a strike beyond its reach.
     pub(crate) fn out_of_reach(&self) -> ReasonId {
-        // Always listed: `read` adds it when the file does not.
+        // Checked at load, and in the default.
         self.id(OUT_OF_REACH).unwrap_or(ReasonId(0))
     }
 
