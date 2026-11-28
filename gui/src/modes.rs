@@ -334,6 +334,11 @@ pub fn windows(ui: &egui::Ui, session: &Session, scrolled: &mut Option<usize>) -
             tab_inputs.extend(inputs);
             tab_inputs
         }
+        Mode::Help { scroll } => {
+            *scrolled = None;
+            crate::help::window(ui, *scroll);
+            Vec::new()
+        }
         Mode::Play | Mode::Aim(_) | Mode::Look(_) => {
             *scrolled = None;
             Vec::new()
@@ -378,7 +383,7 @@ fn row(segs: Vec<Seg>, selected: bool) -> LayoutJob {
 const DETAILS: f32 = 6.0;
 
 /// A box in the middle of the map, 56 cells wide.
-fn centred_window(ui: &egui::Ui, id: &str, contents: impl FnOnce(&mut egui::Ui)) {
+pub(crate) fn centred_window(ui: &egui::Ui, id: &str, contents: impl FnOnce(&mut egui::Ui)) {
     egui::Window::new(id)
         .title_bar(false)
         .collapsible(false)

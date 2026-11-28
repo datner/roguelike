@@ -3,7 +3,7 @@ title: first-hour
 type: note
 permalink: roguelike/plans/first-hour
 status: open
-open_slices: 7
+open_slices: 6
 ---
 
 # Plan: first-hour (a first life that needs no wiki)
@@ -76,7 +76,7 @@ enter either dungeon before knowing what a phase is, and the first dive holds no
 
 Each slice ends with `scripts/check.sh` green and a commit, and is marked done here first.
 
-### 1. The help screen — open (development)
+### 1. The help screen — done (development)
 
 - If the gui's key bindings are match arms, turn them into one table first: mode, key, action,
   a few words on what it does. Keep behaviour identical; the existing key tests must pass

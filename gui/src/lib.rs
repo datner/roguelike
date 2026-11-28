@@ -4,6 +4,7 @@ pub mod app;
 pub mod dust;
 pub mod fx;
 pub mod ground;
+pub mod help;
 pub mod input;
 pub mod map_view;
 pub mod menu_view;

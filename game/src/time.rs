@@ -708,6 +708,7 @@ mod tests {
                 | InputEvent::Practice
                 | InputEvent::Rest
                 | InputEvent::Why
+                | InputEvent::Help
                 | InputEvent::Look
                 | InputEvent::Throw
                 | InputEvent::Fire

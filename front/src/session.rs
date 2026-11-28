@@ -9,7 +9,7 @@ use game::{
 };
 
 use crate::crafting::{Batch, CraftAction, Making, Recipes, batch_action};
-use crate::input::Input;
+use crate::input::{Input, OverlayInput};
 use crate::overlay::{Overlay, OverlayAction, Tab, Views};
 use crate::targeting::{self, AimAction, Aiming, Chooser, ChooserAction, LookAction, Looking};
 
@@ -33,6 +33,11 @@ pub enum Mode {
     Aim(Aiming),
     /// Looking around (`;`).
     Look(Looking),
+    /// The help screen: only how far it is scrolled. Its rows are the
+    /// frontend's (it binds the keys), so no text lives here.
+    Help {
+        scroll: usize,
+    },
 }
 
 /// Which of a frontend's key maps applies now.
@@ -72,7 +77,7 @@ pub struct Session {
     character: String,
     mode: Mode,
     auto: Option<Auto>,
-    /// The log shows its whys until the next key (`?`).
+    /// The log shows its whys until the next key (`/`).
     why: bool,
     /// Inputs that took a turn or started a run (docs/plans/calibration.md).
     keypresses: u64,
@@ -84,6 +89,8 @@ pub struct Session {
     /// Skills (as the log names them) that rose since the Skills tab was last
     /// shown; handed to the overlay when it shows that tab. Not saved.
     grown: BTreeSet<String>,
+    /// How far the help screen can scroll, as the frontend last said.
+    help_extent: usize,
 }
 
 impl Session {
@@ -98,6 +105,7 @@ impl Session {
             warned: None,
             batch: None,
             grown: BTreeSet::new(),
+            help_extent: 0,
         }
     }
 
@@ -108,7 +116,7 @@ impl Session {
         self.keypresses
     }
 
-    /// Whether the log shows why its lines happened (`?`, until the next key).
+    /// Whether the log shows why its lines happened (`/`, until the next key).
     pub fn showing_why(&self) -> bool {
         self.why
     }
@@ -125,6 +133,15 @@ impl Session {
 
     pub fn character(&self) -> &str {
         &self.character
+    }
+
+    /// How many rows the help screen can scroll past its first screenful;
+    /// the frontend, which owns the rows, says it before each key.
+    pub fn set_help_extent(&mut self, extent: usize) {
+        self.help_extent = extent;
+        if let Mode::Help { scroll } = &mut self.mode {
+            *scroll = (*scroll).min(extent);
+        }
     }
 
     pub fn mode(&self) -> &Mode {
@@ -158,7 +175,8 @@ impl Session {
             | Mode::ChooseTechnique(_)
             | Mode::ChoosePhase(_)
             | Mode::ChooseRecipe(_)
-            | Mode::Making(_) => Keys::List,
+            | Mode::Making(_)
+            | Mode::Help { .. } => Keys::List,
             Mode::Aim(_) | Mode::Look(_) => Keys::Cursor,
         }
     }
@@ -203,7 +221,7 @@ impl Session {
 
     /// Any input during a run only stops it.
     pub fn handle(&mut self, input: Input) -> Outcome {
-        // `?` shows the whys; any other key puts them away again.
+        // `/` shows the whys; any other key puts them away again.
         self.why = input == Input::Game(InputEvent::Why);
         // A warning holds for the very next key only.
         let warned = self.warned.take();
@@ -269,6 +287,7 @@ impl Session {
             InputEvent::Explore => self.auto = Some(Auto::Explore),
             InputEvent::Practice => self.auto = Some(Auto::Practice),
             InputEvent::Why => {}
+            InputEvent::Help => self.mode = Mode::Help { scroll: 0 },
             InputEvent::Rest => self.auto = Some(Auto::Rest),
             InputEvent::Look => {
                 if let Some(looking) = Looking::new(state) {
@@ -290,7 +309,7 @@ impl Session {
         Outcome::Continue
     }
 
-    fn handle_list(&mut self, input: crate::input::OverlayInput) {
+    fn handle_list(&mut self, input: OverlayInput) {
         let state = &mut self.state;
         match &mut self.mode {
             Mode::Overlay(overlay) => {
@@ -382,6 +401,12 @@ impl Session {
                 let action = making.handle(input, state);
                 self.craft(action);
             }
+            Mode::Help { scroll } => match input {
+                OverlayInput::Up => *scroll = scroll.saturating_sub(1),
+                OverlayInput::Down => *scroll = (*scroll + 1).min(self.help_extent),
+                OverlayInput::Close => self.mode = Mode::Play,
+                _ => {}
+            },
             Mode::Play | Mode::Aim(_) | Mode::Look(_) => {}
         }
     }
@@ -449,7 +474,8 @@ impl Session {
             | Mode::ChooseTechnique(_)
             | Mode::ChoosePhase(_)
             | Mode::ChooseRecipe(_)
-            | Mode::Making(_) => {}
+            | Mode::Making(_)
+            | Mode::Help { .. } => {}
         }
     }
 
@@ -1105,7 +1131,27 @@ mod tests {
     }
 
     #[test]
-    fn question_mark_shows_the_whys_until_the_next_key() {
+    fn help_opens_scrolls_within_its_rows_and_closes_without_a_turn() {
+        let mut session = session();
+        session.set_help_extent(2);
+        let now = session.state().now;
+        session.handle(Input::Game(InputEvent::Help));
+        assert!(matches!(session.mode(), Mode::Help { scroll: 0 }));
+        assert_eq!(session.keys(), Keys::List);
+        session.handle(Input::List(OverlayInput::Up));
+        for _ in 0..5 {
+            session.handle(Input::List(OverlayInput::Down));
+        }
+        assert!(matches!(session.mode(), Mode::Help { scroll: 2 }));
+        session.handle(Input::List(OverlayInput::Select));
+        assert!(matches!(session.mode(), Mode::Help { .. }));
+        session.handle(Input::List(OverlayInput::Close));
+        assert!(matches!(session.mode(), Mode::Play));
+        assert_eq!(session.state().now, now);
+    }
+
+    #[test]
+    fn why_shows_the_whys_until_the_next_key() {
         let mut state = state();
         state.log.push_with(
             "You miss the goblin.",

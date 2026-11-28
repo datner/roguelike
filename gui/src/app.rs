@@ -250,6 +250,7 @@ impl App {
             };
         };
         let session = &mut game.session;
+        session.set_help_extent(crate::help::extent());
         let input = match session.keys() {
             Keys::Game => map_game(press).map(Input::Game),
             Keys::List => map_list(press).map(Input::List),

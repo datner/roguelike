@@ -421,7 +421,11 @@ impl Menu {
                         },
                     })
                     .collect();
-                ("Those Who Came", Body::List(rows), "↑↓ Enter")
+                (
+                    "Those Who Came",
+                    Body::List(rows),
+                    "↑↓ Enter  ? help once playing",
+                )
             }
             Screen::Load { selected } => (
                 "Load",

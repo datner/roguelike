@@ -82,102 +82,252 @@ fn named(key: Key, shift: bool) -> Option<Press> {
     })
 }
 
+/// One key binding: the keys that do it, what it does, and a few words for
+/// the help screen. The tables below are the one source of both the maps and
+/// the help (docs/plans/first-hour.md, Decisions), so a key cannot move
+/// without its help line moving.
+pub struct Bind<A: 'static> {
+    pub keys: &'static [Press],
+    pub action: A,
+    pub what: &'static str,
+}
+
+const fn bind<A>(keys: &'static [Press], action: A, what: &'static str) -> Bind<A> {
+    Bind { keys, action, what }
+}
+
+use Press::{Char, Down, Left, Right, Up};
+
+/// Playing: the map, no window open.
+pub static GAME: &[Bind<InputEvent>] = &[
+    bind(&[Up, Char('k')], InputEvent::Move(Dir::N), "step north"),
+    bind(&[Down, Char('j')], InputEvent::Move(Dir::S), "step south"),
+    bind(&[Left, Char('h')], InputEvent::Move(Dir::W), "step west"),
+    bind(&[Right, Char('l')], InputEvent::Move(Dir::E), "step east"),
+    bind(&[Char('y')], InputEvent::Move(Dir::NW), "step north-west"),
+    bind(&[Char('u')], InputEvent::Move(Dir::NE), "step north-east"),
+    bind(&[Char('b')], InputEvent::Move(Dir::SW), "step south-west"),
+    bind(&[Char('n')], InputEvent::Move(Dir::SE), "step south-east"),
+    bind(&[Char('.')], InputEvent::Wait, "wait a turn (draws a bow)"),
+    bind(
+        &[Char('x')],
+        InputEvent::Explore,
+        "explore on its own; again for the nooks",
+    ),
+    bind(
+        &[Char('X')],
+        InputEvent::CycleExploreItems,
+        "change what explore does at items",
+    ),
+    bind(&[Char('>')], InputEvent::Descend, "take the stairs down"),
+    bind(&[Char('<')], InputEvent::Ascend, "climb the stairs up"),
+    bind(
+        &[Char('W')],
+        InputEvent::WaitForPhase,
+        "at camp: wait for a phase",
+    ),
+    bind(
+        &[Char('p')],
+        InputEvent::Practice,
+        "practise what you wield",
+    ),
+    bind(&[Char('R')], InputEvent::Rest, "rest until healed"),
+    bind(&[Char('C')], InputEvent::Close, "close a door beside you"),
+    bind(&[Char('Z')], InputEvent::Sprint, "start or stop sprinting"),
+    bind(&[Char('?')], InputEvent::Help, "this help"),
+    bind(
+        &[Char('/')],
+        InputEvent::Why,
+        "why the log's lines happened",
+    ),
+    bind(&[Char(';')], InputEvent::Look, "look around"),
+    bind(
+        &[Char('g'), Char(',')],
+        InputEvent::PickUp,
+        "pick up what is here",
+    ),
+    bind(&[Char('i')], InputEvent::Inventory, "inventory"),
+    bind(&[Char('e')], InputEvent::Equipment, "equipment"),
+    bind(&[Char('s')], InputEvent::Skills, "skills"),
+    bind(&[Char('S')], InputEvent::Styles, "styles"),
+    bind(&[Char('t')], InputEvent::Throw, "throw something"),
+    bind(&[Char('f')], InputEvent::Fire, "fire the bow"),
+    bind(&[Char('c')], InputEvent::Cast, "cast a spell"),
+    bind(&[Char('a')], InputEvent::Techniques, "perform a technique"),
+    bind(&[Char('m')], InputEvent::Craft, "make something"),
+    bind(&[Char('q'), Press::Esc], InputEvent::Quit, "leave the game"),
+];
+
+/// A list or panel is open.
+pub static LIST: &[Bind<OverlayInput>] = &[
+    bind(&[Up, Char('k')], OverlayInput::Up, "previous row"),
+    bind(&[Down, Char('j')], OverlayInput::Down, "next row"),
+    bind(&[Left, Char('h')], OverlayInput::Left, "previous choice"),
+    bind(&[Right, Char('l')], OverlayInput::Right, "next choice"),
+    bind(&[Press::Enter], OverlayInput::Select, "choose the row"),
+    bind(&[Press::Tab], OverlayInput::SwitchTab, "next view"),
+    bind(
+        &[Press::BackTab],
+        OverlayInput::PreviousTab,
+        "previous view",
+    ),
+    bind(&[Char('d')], OverlayInput::Drop, "inventory: drop"),
+    bind(&[Char('x')], OverlayInput::Salvage, "inventory: take apart"),
+    bind(&[Char('n')], OverlayInput::Nock, "inventory: nock an arrow"),
+    bind(
+        &[Char('v')],
+        OverlayInput::Quiver,
+        "inventory: put an arrow in the quiver",
+    ),
+    bind(
+        &[Char('r')],
+        OverlayInput::Study,
+        "inventory: study a manual",
+    ),
+    bind(
+        &[Char('a')],
+        OverlayInput::Batch,
+        "recipes: make as many as fit",
+    ),
+    bind(&[Char('i')], OverlayInput::Inventory, "inventory view"),
+    bind(&[Char('e')], OverlayInput::Equipment, "equipment view"),
+    bind(&[Char('s')], OverlayInput::Skills, "skills view"),
+    bind(&[Char('S')], OverlayInput::Styles, "styles view"),
+    bind(&[Press::Esc, Char('q')], OverlayInput::Close, "close"),
+];
+
+/// A cursor is on the map: looking or aiming.
+pub static CURSOR: &[Bind<AimInput>] = &[
+    bind(&[Up, Char('k')], AimInput::Move(Dir::N), "move north"),
+    bind(&[Down, Char('j')], AimInput::Move(Dir::S), "move south"),
+    bind(&[Left, Char('h')], AimInput::Move(Dir::W), "move west"),
+    bind(&[Right, Char('l')], AimInput::Move(Dir::E), "move east"),
+    bind(&[Char('y')], AimInput::Move(Dir::NW), "move north-west"),
+    bind(&[Char('u')], AimInput::Move(Dir::NE), "move north-east"),
+    bind(&[Char('b')], AimInput::Move(Dir::SW), "move south-west"),
+    bind(&[Char('n')], AimInput::Move(Dir::SE), "move south-east"),
+    bind(&[Press::Tab], AimInput::Next, "next creature in view"),
+    bind(
+        &[Press::BackTab],
+        AimInput::Previous,
+        "previous creature in view",
+    ),
+    bind(
+        &[Press::Enter, Char(' ')],
+        AimInput::Confirm,
+        "confirm: walk there, or take the shot",
+    ),
+    bind(&[Char('f')], AimInput::Fire, "fire"),
+    bind(&[Press::Esc, Char('q')], AimInput::Cancel, "stop"),
+];
+
+/// The title menu (its text fields take every printable key as text).
+pub static MENU: &[Bind<MenuInput>] = &[
+    bind(&[Up, Char('k')], MenuInput::Up, "previous"),
+    bind(&[Down, Char('j')], MenuInput::Down, "next"),
+    bind(&[Press::Enter], MenuInput::Select, "choose"),
+    bind(&[Press::Esc, Char('q')], MenuInput::Back, "back"),
+    bind(
+        &[Char('d'), Press::Delete],
+        MenuInput::Delete,
+        "load: delete a save",
+    ),
+    bind(&[Char('r')], MenuInput::Rename, "load: rename a save"),
+];
+
+fn lookup<A: Copy>(table: &[Bind<A>], press: Press) -> Option<A> {
+    table
+        .iter()
+        .find(|bind| bind.keys.contains(&press))
+        .map(|bind| bind.action)
+}
+
 pub fn map_game(press: Press) -> Option<InputEvent> {
-    match press {
-        Press::Up | Press::Char('k') => Some(InputEvent::Move(Dir::N)),
-        Press::Down | Press::Char('j') => Some(InputEvent::Move(Dir::S)),
-        Press::Left | Press::Char('h') => Some(InputEvent::Move(Dir::W)),
-        Press::Right | Press::Char('l') => Some(InputEvent::Move(Dir::E)),
-        Press::Char('y') => Some(InputEvent::Move(Dir::NW)),
-        Press::Char('u') => Some(InputEvent::Move(Dir::NE)),
-        Press::Char('b') => Some(InputEvent::Move(Dir::SW)),
-        Press::Char('n') => Some(InputEvent::Move(Dir::SE)),
-        Press::Char('.') => Some(InputEvent::Wait),
-        Press::Char('x') => Some(InputEvent::Explore),
-        Press::Char('>') => Some(InputEvent::Descend),
-        Press::Char('<') => Some(InputEvent::Ascend),
-        Press::Char('W') => Some(InputEvent::WaitForPhase),
-        Press::Char('p') => Some(InputEvent::Practice),
-        Press::Char('R') => Some(InputEvent::Rest),
-        Press::Char('C') => Some(InputEvent::Close),
-        Press::Char('Z') => Some(InputEvent::Sprint),
-        Press::Char('?') => Some(InputEvent::Why),
-        Press::Char(';') => Some(InputEvent::Look),
-        Press::Char('X') => Some(InputEvent::CycleExploreItems),
-        Press::Char('g' | ',') => Some(InputEvent::PickUp),
-        Press::Char('i') => Some(InputEvent::Inventory),
-        Press::Char('e') => Some(InputEvent::Equipment),
-        Press::Char('s') => Some(InputEvent::Skills),
-        Press::Char('S') => Some(InputEvent::Styles),
-        Press::Char('t') => Some(InputEvent::Throw),
-        Press::Char('f') => Some(InputEvent::Fire),
-        Press::Char('c') => Some(InputEvent::Cast),
-        Press::Char('a') => Some(InputEvent::Techniques),
-        Press::Char('m') => Some(InputEvent::Craft),
-        Press::Char('q') | Press::Esc => Some(InputEvent::Quit),
-        _ => None,
-    }
+    lookup(GAME, press)
 }
 
 pub fn map_list(press: Press) -> Option<OverlayInput> {
-    match press {
-        Press::Up | Press::Char('k') => Some(OverlayInput::Up),
-        Press::Down | Press::Char('j') => Some(OverlayInput::Down),
-        Press::Enter => Some(OverlayInput::Select),
-        Press::Char('d') => Some(OverlayInput::Drop),
-        Press::Char('n') => Some(OverlayInput::Nock),
-        Press::Char('v') => Some(OverlayInput::Quiver),
-        Press::Char('r') => Some(OverlayInput::Study),
-        Press::Char('x') => Some(OverlayInput::Salvage),
-        Press::Esc | Press::Char('q') => Some(OverlayInput::Close),
-        Press::Char('i') => Some(OverlayInput::Inventory),
-        Press::Char('e') => Some(OverlayInput::Equipment),
-        Press::Char('s') => Some(OverlayInput::Skills),
-        Press::Char('S') => Some(OverlayInput::Styles),
-        Press::Tab => Some(OverlayInput::SwitchTab),
-        Press::BackTab => Some(OverlayInput::PreviousTab),
-        Press::Left | Press::Char('h') => Some(OverlayInput::Left),
-        Press::Right | Press::Char('l') => Some(OverlayInput::Right),
-        Press::Char('a') => Some(OverlayInput::Batch),
-        _ => None,
-    }
+    lookup(LIST, press)
 }
 
 pub fn map_cursor(press: Press) -> Option<AimInput> {
-    match press {
-        Press::Up | Press::Char('k') => Some(AimInput::Move(Dir::N)),
-        Press::Down | Press::Char('j') => Some(AimInput::Move(Dir::S)),
-        Press::Left | Press::Char('h') => Some(AimInput::Move(Dir::W)),
-        Press::Right | Press::Char('l') => Some(AimInput::Move(Dir::E)),
-        Press::Char('y') => Some(AimInput::Move(Dir::NW)),
-        Press::Char('u') => Some(AimInput::Move(Dir::NE)),
-        Press::Char('b') => Some(AimInput::Move(Dir::SW)),
-        Press::Char('n') => Some(AimInput::Move(Dir::SE)),
-        Press::Tab => Some(AimInput::Next),
-        Press::BackTab => Some(AimInput::Previous),
-        Press::Enter | Press::Char(' ') => Some(AimInput::Confirm),
-        Press::Char('f') => Some(AimInput::Fire),
-        Press::Esc | Press::Char('q') => Some(AimInput::Cancel),
-        _ => None,
-    }
+    lookup(CURSOR, press)
 }
 
 /// `typing` is true while a text field has focus: every printable key is
 /// then text, so `j` or `q` type a letter instead of navigating.
 pub fn map_menu(press: Press, typing: bool) -> Option<MenuInput> {
     match press {
-        Press::Enter => Some(MenuInput::Select),
-        Press::Esc => Some(MenuInput::Back),
         Press::Backspace if typing => Some(MenuInput::Backspace),
         Press::Char(c) if typing => Some(MenuInput::Char(c)),
         Press::Tab if typing => Some(MenuInput::Pronoun),
-        Press::Up | Press::Char('k') => Some(MenuInput::Up),
-        Press::Down | Press::Char('j') => Some(MenuInput::Down),
-        Press::Char('q') => Some(MenuInput::Back),
-        Press::Char('d') | Press::Delete => Some(MenuInput::Delete),
-        Press::Char('r') => Some(MenuInput::Rename),
-        _ => None,
+        _ => lookup(MENU, press),
     }
+}
+
+/// How a key is named on the help screen.
+pub fn label(press: Press) -> String {
+    match press {
+        Press::Char(' ') => "Space".into(),
+        Press::Char(c) => c.to_string(),
+        Press::Up => "↑".into(),
+        Press::Down => "↓".into(),
+        Press::Left => "←".into(),
+        Press::Right => "→".into(),
+        Press::Enter => "Enter".into(),
+        Press::Esc => "Esc".into(),
+        Press::Tab => "Tab".into(),
+        Press::BackTab => "Shift-Tab".into(),
+        Press::Backspace => "Backspace".into(),
+        Press::Delete => "Del".into(),
+        Press::F2 => "F2".into(),
+        Press::F3 => "F3".into(),
+        Press::F4 => "F4".into(),
+    }
+}
+
+/// The help screen's rows, by mode: a heading, then a line per binding with
+/// its keys and what it does.
+pub fn help() -> Vec<HelpRow> {
+    fn section<A>(rows: &mut Vec<HelpRow>, title: &'static str, table: &[Bind<A>]) {
+        rows.push(HelpRow::Heading(title));
+        rows.extend(table.iter().map(|bind| {
+            HelpRow::Key {
+                keys: bind
+                    .keys
+                    .iter()
+                    .map(|&key| label(key))
+                    .collect::<Vec<_>>()
+                    .join(" "),
+                what: bind.what,
+            }
+        }));
+    }
+    let mut rows = Vec::new();
+    section(&mut rows, "Playing", GAME);
+    rows.push(HelpRow::Key {
+        keys: "F2".into(),
+        what: "window: glyphs or sprites",
+    });
+    rows.push(HelpRow::Key {
+        keys: "F3".into(),
+        what: "window: motion off or on",
+    });
+    rows.push(HelpRow::Key {
+        keys: "F4".into(),
+        what: "window: sound off or on",
+    });
+    section(&mut rows, "In a list or panel", LIST);
+    section(&mut rows, "With a cursor (looking, aiming)", CURSOR);
+    section(&mut rows, "On the title menu", MENU);
+    rows
+}
+
+/// One line of the help screen.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HelpRow {
+    Heading(&'static str),
+    Key { keys: String, what: &'static str },
 }
 
 #[cfg(test)]
@@ -229,6 +379,8 @@ mod tests {
             (Press::Char(';'), InputEvent::Look),
             (Press::Char('x'), InputEvent::Explore),
             (Press::Char('X'), InputEvent::CycleExploreItems),
+            (Press::Char('?'), InputEvent::Help),
+            (Press::Char('/'), InputEvent::Why),
             (Press::Char('S'), InputEvent::Styles),
             (Press::Char('>'), InputEvent::Descend),
             (Press::Char('<'), InputEvent::Ascend),
@@ -240,6 +392,50 @@ mod tests {
             assert_eq!(map_game(press), Some(event), "{press:?}");
         }
         assert_eq!(map_game(Press::Enter), None);
+    }
+
+    /// Every key a mode maps appears in the help rows of that mode, with a
+    /// line saying what it does: the check that keeps help from going stale.
+    #[test]
+    fn every_bound_key_is_in_the_help() {
+        let mut presses: Vec<Press> = (' '..='~').map(Press::Char).collect();
+        presses.extend([
+            Press::Up,
+            Press::Down,
+            Press::Left,
+            Press::Right,
+            Press::Enter,
+            Press::Esc,
+            Press::Tab,
+            Press::BackTab,
+            Press::Delete,
+        ]);
+        let rows = help();
+        let listed = |section: &str, press: Press| {
+            let mut in_section = false;
+            rows.iter().any(|row| match row {
+                HelpRow::Heading(title) => {
+                    in_section = *title == section;
+                    false
+                }
+                HelpRow::Key { keys, what } => {
+                    in_section && !what.is_empty() && keys.split(' ').any(|key| key == label(press))
+                }
+            })
+        };
+        for press in presses {
+            for (section, bound) in [
+                ("Playing", map_game(press).is_some()),
+                ("In a list or panel", map_list(press).is_some()),
+                (
+                    "With a cursor (looking, aiming)",
+                    map_cursor(press).is_some(),
+                ),
+                ("On the title menu", map_menu(press, false).is_some()),
+            ] {
+                assert_eq!(bound, listed(section, press), "{press:?} in {section}");
+            }
+        }
     }
 
     #[test]

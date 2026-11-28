@@ -12,7 +12,7 @@ use crate::testing::{WINDOW, harness, press_key, set_clock, setup, type_text, wi
 use super::*;
 
 /// Every shot, in the order they render.
-const SHOTS: [&str; 33] = [
+const SHOTS: [&str; 34] = [
     "menu",
     "origins",
     "play",
@@ -20,6 +20,7 @@ const SHOTS: [&str; 33] = [
     "equipment",
     "styles",
     "look",
+    "help",
     "spells",
     "techniques",
     "aim",
@@ -350,6 +351,7 @@ fn scene(name: &str) -> Harness<'static, App> {
             type_text(&mut harness, "jjj");
         }
         "look" => type_text(&mut harness, ";"),
+        "help" => type_text(&mut harness, "?"),
         "spells" => type_text(&mut harness, "c"),
         "techniques" => type_text(&mut harness, "a"),
         "aim" => type_text(&mut harness, "f"),
