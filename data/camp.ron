@@ -9,8 +9,8 @@
     // for a lineage's first character. Hearsay: the rope is true, the goblin is wrong, the
     // blue torch is the thing that did not fit.
     first_arrival: [
-        "A man is struggling to tie a pack by the fire.",
-        "His jaw clenched on one end of a cord, his one hand pulls a flimsy knot taut. Your eyes meet.",
+        "A man with one arm is struggling to tie a pack by the fire.",
+        "His jaw clenched on one end of a cord, he pulls a flimsy knot taut. Your eyes meet.",
         // [Claude] draft: the three spoken lines.
         "\"My rope still hangs down there. Follow it and you find the way back up,\" he says.",
         "\"A goblin took the arm. A big one, with a cleaver. I nearly had him.\"",
