@@ -2,8 +2,8 @@
 permalink: roguelike/plans/balance-stats
 title: balance-stats
 type: note
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 
 # Plan: balance-stats — the bench as data for analysis
@@ -94,7 +94,9 @@ only the headlines a diff should show.
     "scenarios": ["One doll, adjacent", ...],
     "floors": { "columns": ["build","level","dive","seed","floor","xp","turns","keys","hp_lost",
                 "hp_left","hp_low","fights","rested","end","cause"], "rows": [ [0, 0, 0, 1, ...] ] },
-    // slice 9 adds "frozen" (0 learning, 1 twin), "max_hp" and "eff_level" (× 100) to floors
+    // slice 9 adds "frozen" (0 learning, 1 twin), "max_hp" and "eff_level" (× 100, -1 without a
+    // sweep XP for the build) to floors. Twin rows are in `floors` only: their `end` is coded as
+    // the learning build's, their `cause` is -1, and no fight, checkpoint or spread row comes from them
     "fights": { "columns": ["floor_row","keys","hp_lost"], "rows": [...] },
     "sweep": { "levels": [1, ..., 15], "xp": {"<build>": [xp to build at each level]},
                "columns": ["build","scenario","level","window","n","mean","sd","p10","p25",
@@ -157,7 +159,14 @@ only the headlines a diff should show.
   - Survivorship: deep floors see only the runs still alive, the twin's fewer; the death rule
     above and the intervals carry that, and the page says so beside the beta. If a seed's deeper
     floors are not the same for build and twin (slice 9 tests it), the twin is compared as a
-    distribution, not paired by seed.
+    distribution, not paired by seed. Slice 9's test found floors 1 and 2 of a seed the same for
+    both, so the bootstrap pairs them by seed.
+  - **Verdicts** on the page: out-paces where the whole beta interval is below −0.2, matches where
+    it lies within ±0.2, falls behind where it is above 0.2, "can't say" otherwise. Why 0.2: a build
+    feeling a fifth of the world's rise is matching it for any reading the owner makes; the
+    constant is `MATCH` in `bench/page.html`.
+  - The effective level is drawn as its own small chart under the pressure chart, on the same
+    floor axis, not on a second y-axis: two scales on one plot invite reading a crossing as meaning.
   - Cost: the twins double the report run's dives (~4 → ~7 min). The indicator run has no twins.
 - **Left out, with the reason**: item-response models (dolls never die, so there is no win or loss
   to fit; revisit if scenarios gain a pass mark), Cox regression with covariates (a handful of
@@ -367,7 +376,12 @@ No page section lost its numbers, so none was dropped.
 Done when: the tests pass, the page fills from a real run without errors,
 `scripts/check.sh --changed` is green, the slice is marked done and committed.
 
-### 9. Growth against the floors — open (development)
+### 9. Growth against the floors — done (development)
+
+Built: `dive(.., frozen)` and `FloorRun.max_hp` (game); `DiveRow.twins` under `--full`;
+`bench/src/growth.rs` (pressure, beta, absorption, effective level, `stats.growth`); the floors
+table's `frozen`, `max_hp`, `eff_level`; the page's Growth panel (small multiples, beta forest plot,
+absorption table), tested on a DOM stub. Not yet drawn from a real `--full` run.
 
 - In `game/src/balance/floors.rs`, give `dive` a `frozen: bool`: when set, remove `Learner` after
   dressing, as `run` does. Add `max_hp` to `FloorRun` (max health on leaving the floor).

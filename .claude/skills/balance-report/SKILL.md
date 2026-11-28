@@ -33,6 +33,11 @@ never type one into the page yourself.
      and call a pair a win only when its interval clears 50%; say what 200 seeds cannot tell apart
      (the min-detectable footnote), and that a build with a thin tail (mean against worst 5%) can
      still lose to one with a fatter tail on the same mean;
+   - growth against the floors (the Growth panel): each build's difficulty beta and its verdict
+     (out-paces, matches, falls behind, or "can't say" where the interval spans zones), and the floor
+     where its absorption turns (rises to its peak or drops away, from the table under the forest
+     plot). None of the three verdicts is good or bad: say which, where and how sure, never "better";
+     deep floors are survivors only, so a beta driven by the last floors is weak;
    - one sentence on what the bench cannot see (dolls never hit back; policies are simple priority
      lists; the floor bot never retreats, rests or equips), when it bears on a conclusion.
    Name builds and numbers exactly as the report has them. Say "likely" when tying a move to a commit

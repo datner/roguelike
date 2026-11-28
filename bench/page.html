@@ -149,6 +149,19 @@
     <div class="chart" id="tail"></div>
   </section>
 
+  <section class="panel" id="growth-panel" hidden>
+    <h2>Growth against the floors</h2>
+    <p class="note" id="growth-note"></p>
+    <div class="tabs" id="growth-tabs" role="group" aria-label="Dive"></div>
+    <h3>Pressure by floor, and the effective level under it</h3>
+    <div class="legend" id="growth-legend"></div>
+    <div class="multiples" id="growth-multiples"></div>
+    <h3>Difficulty beta</h3>
+    <p class="note" id="beta-note"></p>
+    <div class="chart" id="beta"></div>
+    <div class="scroll"><table id="growth-table"></table></div>
+  </section>
+
   <section class="panel" id="off-panel">
     <h2>Off target</h2>
     <div id="off"></div>
@@ -212,6 +225,7 @@ function render() {
 
   renderStrength();
   renderSpread();
+  renderGrowth();
 
   // What moved since the committed report: sustained means that shifted.
   const moved = $("moved");
@@ -858,6 +872,186 @@ function renderSpread() {
       svg.append(el("text", { x: cx + 9, y: ly, "font-size": 11, fill: "var(--fg)" }, subjects[p.subject]));
     });
     $("tail").replaceChildren(svg);
+  }
+  draw();
+}
+
+// ---- Growth: RAW.stats.growth (bench/src/growth.rs): pressure against the frozen twin, the
+// difficulty beta, absorption and the effective level. ----
+const GROWTH = RAW && RAW.stats && RAW.stats.growth && RAW.stats.growth.cells.length ? RAW.stats.growth : null;
+/** How far from 0 a beta still "matches" the floors. A verdict needs its whole interval in one zone. */
+const MATCH = 0.2;
+
+function verdict(beta) {
+  if (!beta) return null;
+  const [, lo, hi] = beta;
+  if (hi < -MATCH) return "out-paces";
+  if (lo > MATCH) return "falls behind";
+  if (lo >= -MATCH && hi <= MATCH) return "matches";
+  return null;
+}
+
+/** Runs of consecutive floors (from 1) that have a value, as [[floor, value], ...]. */
+function runs(values) {
+  const out = [];
+  let cur = null;
+  values.forEach((v, i) => {
+    if (v == null) { cur = null; return; }
+    if (!cur) out.push((cur = []));
+    cur.push([i + 1, v]);
+  });
+  return out;
+}
+
+function renderGrowth() {
+  const panel = $("growth-panel");
+  if (!GROWTH || !RAW.dives || !RAW.dives.length) { panel.hidden = true; return; }
+  panel.hidden = false;
+  const names = GROWTH.subjects;
+  const dives = RAW.dives.map((_, i) => i).filter((d) => GROWTH.cells.some((c) => c.dive === d));
+  let current = dives[0];
+  try { const saved = Number(localStorage.getItem("growth-dive")); if (dives.includes(saved)) current = saved; } catch {}
+  $("growth-note").textContent =
+    "Every dive is also played by a frozen twin: the same build, start level and seed, learning nothing. " +
+    "Pressure is the mean share of max HP a fight costs, a death counting as all HP left lost. The twin's rises " +
+    "only because the floors grow harder; the build's is that rise less its own growth. None of out-pacing, " +
+    "matching or falling behind is good or bad in itself. Survivorship: deep floors see only the runs still " +
+    "alive, the twin's fewer, so read their bands, not their lines.";
+  $("growth-legend").innerHTML =
+    '<span><i style="background:var(--accent)"></i>learning build, 95% band</span>' +
+    '<span><i style="background:var(--muted)"></i>frozen twin (dashed), 95% band</span>' +
+    '<span><i style="background:var(--mark)"></i>effective level, p10–p90</span>';
+  const tabs = $("growth-tabs");
+  dives.forEach((d) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = RAW.dives[d];
+    b.addEventListener("click", () => { current = d; try { localStorage.setItem("growth-dive", String(d)); } catch {} draw(); });
+    tabs.append(b);
+  });
+
+  function draw() {
+    [...tabs.children].forEach((b, i) => b.setAttribute("aria-pressed", String(dives[i] === current)));
+    const cells = GROWTH.cells.filter((c) => c.dive === current).sort((a, b) => a.subject - b.subject);
+    drawMultiples(cells);
+    drawBeta(cells);
+    drawTable(cells);
+  }
+
+  // One small multiple a build: pressure on top, effective level below, one shared floor axis.
+  function drawMultiples(cells) {
+    const depth = Math.max(1, ...cells.map((c) => Math.max(c.learning.length, c.twin.length)));
+    const pTop = ticks(Math.max(0.05, ...cells.flatMap((c) => [...c.learning, ...c.twin].filter(Boolean).map((v) => v[2])))).top;
+    const levels = cells.flatMap((c) => c.level.filter(Boolean));
+    const lTop = levels.length ? ticks(Math.max(1, ...levels.map((v) => v[2]))).top : 0;
+    const W = 260, L = 36, R = 8, T = 8, pH = 110, gap = 18, lH = levels.length ? 50 : 0, B = 18;
+    const H = T + pH + (lH ? gap + lH : 0) + B;
+    const sx = (f) => (depth === 1 ? (L + W - R) / 2 : L + ((f - 1) / (depth - 1)) * (W - L - R));
+    const sp = (v) => T + pH - (v / pTop) * pH;
+    const l0 = T + pH + gap;
+    const sl = (v) => l0 + lH - (v / (lTop || 1)) * lH;
+    const tip = (v) => (v ? `${pct(v[0])} (${pct(v[1])}–${pct(v[2])})` : "no run");
+    const boxes = cells.map((c) => {
+      const box = document.createElement("div");
+      const head = document.createElement("h4");
+      head.textContent = `${names[c.subject]} · ${c.n} seeds`;
+      const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `Pressure by floor for ${names[c.subject]} and its frozen twin, ${RAW.dives[current]}` });
+      [0, pTop / 2, pTop].forEach((v) => {
+        svg.append(el("line", { x1: L, x2: W - R, y1: sp(v), y2: sp(v), stroke: "var(--rule)" }));
+        svg.append(el("text", { x: L - 4, y: sp(v) + 4, "text-anchor": "end", "font-size": 10, fill: "var(--muted)" }, pct(v)));
+      });
+      const series = (values, colour, dash) => runs(values).forEach((seg) => {
+        if (seg.length > 1) {
+          const down = seg.slice().reverse().map(([f, v]) => `L${sx(f).toFixed(1)},${sp(v[1]).toFixed(1)}`).join(" ");
+          svg.append(el("path", { d: `${path(seg.map(([f, v]) => [f, v[2]]), sx, sp)} ${down} Z`, fill: colour, "fill-opacity": 0.15 }));
+          svg.append(el("path", { d: path(seg.map(([f, v]) => [f, v[0]]), sx, sp), fill: "none", stroke: colour, "stroke-width": 2, "stroke-dasharray": dash }));
+        }
+        seg.forEach(([f, v]) => svg.append(el("circle", { cx: sx(f), cy: sp(v[0]), r: 2.5, fill: colour })));
+      });
+      series(c.twin, "var(--muted)", "4 3");
+      series(c.learning, "var(--accent)", "none");
+      if (lH) {
+        [0, lTop].forEach((v) => {
+          svg.append(el("line", { x1: L, x2: W - R, y1: sl(v), y2: sl(v), stroke: "var(--rule)" }));
+          svg.append(el("text", { x: L - 4, y: sl(v) + 4, "text-anchor": "end", "font-size": 10, fill: "var(--muted)" }, `L${v}`));
+        });
+        runs(c.level).forEach((seg) => {
+          if (seg.length > 1) {
+            const down = seg.slice().reverse().map(([f, v]) => `L${sx(f).toFixed(1)},${sl(v[1]).toFixed(1)}`).join(" ");
+            svg.append(el("path", { d: `${path(seg.map(([f, v]) => [f, v[2]]), sx, sl)} ${down} Z`, fill: "var(--mark)", "fill-opacity": 0.2 }));
+            svg.append(el("path", { d: path(seg.map(([f, v]) => [f, v[0]]), sx, sl), fill: "none", stroke: "var(--mark)", "stroke-width": 2 }));
+          }
+          seg.forEach(([f, v]) => svg.append(el("circle", { cx: sx(f), cy: sl(v[0]), r: 2.5, fill: "var(--mark)" })));
+        });
+      }
+      const every = depth > 8 ? 2 : 1;
+      for (let f = 1; f <= depth; f += every) {
+        svg.append(el("text", { x: sx(f), y: H - 4, "text-anchor": "middle", "font-size": 10, fill: "var(--muted)" }, `${f}`));
+      }
+      // Hover: one column a floor, wider than any mark, naming every number on that floor.
+      const colW = depth === 1 ? W - L - R : (W - L - R) / (depth - 1);
+      for (let f = 1; f <= depth; f++) {
+        const hit = el("rect", { x: sx(f) - colW / 2, y: T, width: colW, height: H - T - B, fill: "transparent" });
+        const lv = c.level[f - 1];
+        hit.append(el("title", {}, `${names[c.subject]}, floor ${f}\nbuild ${tip(c.learning[f - 1])}\ntwin ${tip(c.twin[f - 1])}` +
+          `\nabsorbed ${tip(c.absorption[f - 1])}` + (lv ? `\neffective level ${fmt(lv[0], 1)} (${fmt(lv[1], 1)}–${fmt(lv[2], 1)})` : "")));
+        svg.append(hit);
+      }
+      box.append(head, svg);
+      return box;
+    });
+    $("growth-multiples").replaceChildren(...boxes);
+  }
+
+  // Forest plot of the betas on a linear axis: 0 is "matches", 1 is "absorbed nothing".
+  function drawBeta(cells) {
+    $("beta-note").textContent =
+      `The slope of the build's log pressure on its twin's over the floors, with a bootstrap 95% interval over seeds. ` +
+      `Below 0 the build out-paces the floors (its pressure falls while theirs rises); near 0 it matches them; ` +
+      `between 0 and 1 the floors gain on it; at 1 its growth absorbed nothing. A verdict is written only where ` +
+      `the whole interval sits in one zone (out-paces below −${MATCH}, matches within ±${MATCH}, falls behind above ${MATCH}).`;
+    const L = 150, R = 110, T = 10, rowH = 22, W = 720;
+    const H = T + cells.length * rowH + 28;
+    const ends = cells.filter((c) => c.beta).flatMap((c) => [c.beta[1], c.beta[2]]);
+    const lo = Math.max(-3, Math.min(-0.5, ...ends)), hi = Math.min(3, Math.max(1.5, ...ends));
+    const sx = (v) => L + ((Math.min(Math.max(v, lo), hi) - lo) / (hi - lo)) * (W - L - R);
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `Difficulty beta per build, ${RAW.dives[current]}` });
+    svg.append(el("rect", { x: sx(-MATCH), y: T - 4, width: sx(MATCH) - sx(-MATCH), height: H - T - 20, fill: "var(--rule)", "fill-opacity": 0.5 }));
+    const t = ticks(hi - lo).step;
+    for (let v = Math.ceil(lo / t) * t; v <= hi + 1e-9; v += t) {
+      const x = sx(v);
+      svg.append(el("line", { x1: x, x2: x, y1: T - 4, y2: H - 24, stroke: Math.abs(v) < 1e-9 ? "var(--fg)" : "var(--rule)", "stroke-dasharray": Math.abs(v - 1) < 1e-9 ? "4 3" : "none" }));
+      svg.append(el("text", { x, y: H - 8, "text-anchor": "middle", "font-size": 11, fill: "var(--muted)" }, fmt(v, 1)));
+    }
+    cells.forEach((c, i) => {
+      const y = T + i * rowH + rowH / 2;
+      svg.append(el("text", { x: L - 10, y: y + 4, "text-anchor": "end", "font-size": 12, fill: "var(--fg)" }, names[c.subject]));
+      if (!c.beta) { svg.append(el("text", { x: L + 6, y: y + 4, "font-size": 11, fill: "var(--muted)" }, "no fit")); return; }
+      const [b, blo, bhi] = c.beta;
+      const said = verdict(c.beta);
+      const colour = said ? "var(--mark)" : "var(--mark-soft)";
+      const bar = el("line", { x1: sx(blo), x2: sx(bhi), y1: y, y2: y, stroke: colour, "stroke-width": 2 });
+      bar.append(el("title", {}, `${names[c.subject]}: β ${fmt(b)} (${fmt(blo)}–${fmt(bhi)})`));
+      svg.append(bar);
+      svg.append(el("circle", { cx: sx(b), cy: y, r: 4, fill: colour }));
+      svg.append(el("text", { x: W - R + 8, y: y + 4, "font-size": 11, fill: said ? "var(--fg)" : "var(--muted)" }, said || "can't say"));
+    });
+    $("beta").replaceChildren(svg);
+  }
+
+  // The same numbers as a table: beta, verdict, and absorption on every floor after the first.
+  function drawTable(cells) {
+    const depth = Math.max(1, ...cells.map((c) => c.absorption.length));
+    const floors = Array.from({ length: Math.max(0, depth - 1) }, (_, i) => i + 2);
+    const head = `<tr><th>build</th><th>seeds</th><th>β</th><th>verdict</th>${floors.map((f) => `<th>absorbed f${f}</th>`).join("")}</tr>`;
+    const body = cells.map((c) => {
+      const b = c.beta ? `${fmt(c.beta[0])} <span class="spread">${fmt(c.beta[1])}–${fmt(c.beta[2])}</span>` : "—";
+      const abs = floors.map((f) => {
+        const a = c.absorption[f - 1];
+        return a ? `<td title="${pct(a[1])}–${pct(a[2])}">${pct(a[0])}</td>` : "<td>—</td>";
+      }).join("");
+      return `<tr><td>${esc(names[c.subject])}</td><td>${c.n}</td><td>${b}</td><td>${c.beta ? verdict(c.beta) || "can't say" : "no fit"}</td>${abs}</tr>`;
+    }).join("");
+    $("growth-table").innerHTML = head + body;
   }
   draw();
 }

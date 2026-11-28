@@ -4,6 +4,7 @@
 
 pub mod calibrate;
 mod floors;
+mod growth;
 mod jobs;
 pub mod moved;
 pub mod raw;
@@ -291,13 +292,15 @@ pub fn measure(blueprints: &Blueprints, bench: &Bench, seeds: u64) -> Result<Vec
     Ok(rows)
 }
 
-/// Every set's builds through its dives (`dives.ron`), over seeds `0..seeds`.
+/// Every set's builds through its dives (`dives.ron`), over seeds `0..seeds`; `twins` also plays
+/// each frozen (the report run's, for the growth statistics).
 pub fn measure_dives(
     blueprints: &Blueprints,
     bench: &Bench,
     seeds: u64,
+    twins: bool,
 ) -> Result<Vec<DiveRow>, String> {
-    floors::measure(blueprints, &bench.builds, &bench.dives, seeds)
+    floors::measure(blueprints, &bench.builds, &bench.dives, seeds, twins)
 }
 
 /// The report, as markdown: the headlines (docs/plans/balance-stats.md, Decisions), a row a build
@@ -932,7 +935,7 @@ mod tests {
         let rows = measure(&data(), &bench, 1).unwrap();
         assert_eq!(rows.len(), bench.cells().len() * bench.scenarios.len());
         // No seeds: only that every dive names a build that exists.
-        assert!(!measure_dives(&data(), &bench, 0).unwrap().is_empty());
+        assert!(!measure_dives(&data(), &bench, 0, false).unwrap().is_empty());
     }
 
     #[test]

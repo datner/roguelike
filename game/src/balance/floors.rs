@@ -8,12 +8,12 @@ use std::collections::BTreeMap;
 use hecs::Entity;
 use serde::{Deserialize, Serialize};
 
-use super::{Act, Build, Level, Tactic, command, dress, health, position};
+use super::{Act, Build, Level, Tactic, command, dress, health, max_health, position};
 use crate::blueprint::Blueprints;
 use crate::command::Command;
 use crate::command::{Move, Wait};
 use crate::dive::Place;
-use crate::entity::{Dead, Name, Position, Skills};
+use crate::entity::{Dead, Learner, Name, Position, Skills};
 use crate::explore::{ExploreItems, explore_step, explore_step_past, travel_step};
 use crate::fx::{self, Fx};
 use crate::input::{Dir, PlayerAction};
@@ -94,6 +94,8 @@ pub struct FloorRun {
     pub hp_lost: u32,
     /// Health on leaving the floor (0 on a death).
     pub hp_left: u32,
+    /// Maximum health on leaving the floor: what a fight's cost is a share of.
+    pub max_hp: u32,
     /// What it died to: the nearest enemy in view at the end, or "unseen".
     pub died_to: Option<String>,
     /// Turns spent resting.
@@ -120,13 +122,18 @@ impl FloorRun {
 
 /// `build` played through `dive` on `seed`: a new game in camp, walked to the
 /// dungeon's entrance, the phase waited for, then floor after floor.
+///
+/// `frozen` removes `Learner` after dressing, as the dolls run: the same build, level and seed
+/// as a twin that never grows, so its floors' pressure is the world's rise alone
+/// (docs/plans/balance-stats.md, Decisions).
 pub fn dive(
     blueprints: &Blueprints,
     (build, level): (&Build, Level),
     dive: &Dive,
     seed: u64,
+    frozen: bool,
 ) -> Result<DiveRun, String> {
-    dive_death(blueprints, (build, level), dive, seed).map(|(run, _)| run)
+    dive_death(blueprints, (build, level), dive, seed, frozen).map(|(run, _)| run)
 }
 
 /// `dive`, and how the build died if it did (what the telling's proof reads:
@@ -136,10 +143,14 @@ pub fn dive_death(
     (build, level): (&Build, Level),
     dive: &Dive,
     seed: u64,
+    frozen: bool,
 ) -> Result<(DiveRun, Option<DeathView>), String> {
     let mut state = GameState::new_as(seed, blueprints.clone(), build.origin.as_deref())
         .map_err(|err| format!("{}: {err}", build.name))?;
     dress(&mut state, build, level)?;
+    if frozen {
+        let _ = state.world.remove_one::<Learner>(state.player);
+    }
     state.explore_items = ExploreItems::PickUp;
     if let Some(phase) = &dive.phase {
         wait_for(&mut state, phase).map_err(|err| format!("{}: {err}", dive.name))?;
@@ -366,6 +377,7 @@ fn floor(state: &mut GameState, build: &Build) -> (FloorRun, Option<End>) {
         health(state, player)
     };
     run.hp_lost = hp_before.saturating_sub(run.hp_left);
+    run.max_hp = max_health(state, player);
     run.materials = materials(state);
     (run, end)
 }
@@ -790,11 +802,44 @@ mod tests {
     #[test]
     fn a_dive_is_the_same_per_seed() {
         let (build, dive) = (bumper(), caves(2));
-        let first = super::dive(&data(), (&build, Level::Start), &dive, 3).unwrap();
+        let first = super::dive(&data(), (&build, Level::Start), &dive, 3, false).unwrap();
         assert_eq!(
             first,
-            super::dive(&data(), (&build, Level::Start), &dive, 3).unwrap()
+            super::dive(&data(), (&build, Level::Start), &dive, 3, false).unwrap()
         );
+    }
+
+    /// The frozen twin is compared with its build seed by seed (docs/plans/balance-stats.md): that
+    /// holds only if the floors do not depend on who walks them.
+    #[test]
+    fn a_build_and_its_frozen_twin_see_the_same_floors_of_a_seed() {
+        let build = bumper();
+        let mut maps = Vec::new();
+        for frozen in [false, true] {
+            let mut state = on_the_first_floor(&build, 5);
+            if frozen {
+                let _ = state.world.remove_one::<Learner>(state.player);
+            }
+            despawn_enemies(&mut state);
+            let mut layouts = vec![state.map.clone()];
+            let run = play(&mut state, &build, 1);
+            assert_eq!(run.ended, End::Depth);
+            state.run(Command::from(crate::verbs::Descend(state.player)));
+            layouts.push(state.map.clone());
+            maps.push(layouts);
+        }
+        assert_eq!(maps[0], maps[1]);
+    }
+
+    #[test]
+    fn a_frozen_dive_gains_no_xp_and_reports_max_health() {
+        let (build, dive) = (bumper(), caves(2));
+        let run = super::dive(&data(), (&build, Level::Start), &dive, 1, true).unwrap();
+        assert!(
+            run.floors.iter().all(|floor| floor.xp_total() == 0),
+            "{run:?}"
+        );
+        assert!(run.floors.iter().all(|floor| floor.max_hp > 0));
     }
 
     #[test]
@@ -835,7 +880,7 @@ mod tests {
 
     #[test]
     fn the_bot_fights_and_learns() {
-        let run = super::dive(&data(), (&bumper(), Level::Start), &caves(2), 1).unwrap();
+        let run = super::dive(&data(), (&bumper(), Level::Start), &caves(2), 1, false).unwrap();
         let fights: usize = run.floors.iter().map(|floor| floor.fights.len()).sum();
         assert!(fights > 0, "goblins prowl the caves: {run:?}");
         assert!(run.floors.iter().any(|floor| floor.xp_total() > 0));

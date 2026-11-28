@@ -9,7 +9,8 @@
 //!
 //! Plain `cargo balance` is the indicator run (~20 s): run it after changing numbers. `--full` is
 //! the report run, only for a balance report (`/balance-report`), never as a check: the dives at
-//! `full_seeds` (`bench/dives.ron`), written as `bench/raw.json` (gitignored), no `report.*`.
+//! `full_seeds` (`bench/dives.ron`), each also played by its frozen twin (no `Learner`; twice the
+//! dives, ~7 min in all), written as `bench/raw.json` (gitignored), no `report.*`.
 //! It refuses `--check`; narrowed, it prints the rows instead. Off a terminal, stderr carries a
 //! plain progress line at every 10% of each part.
 
@@ -91,7 +92,8 @@ fn run() -> Result<(), String> {
         let dives = if only.part == Some(bench::Part::Dolls) {
             Vec::new()
         } else {
-            bench::measure_dives(&blueprints, &bench, seeds.unwrap_or(bench.dives.full_seeds))?
+            let seeds = seeds.unwrap_or(bench.dives.full_seeds);
+            bench::measure_dives(&blueprints, &bench, seeds, true)?
         };
         let sweep = if only.part == Some(bench::Part::Dives) {
             None
@@ -111,7 +113,7 @@ fn run() -> Result<(), String> {
         if let Mode::Page(out) = &mode {
             // The page's other panels draw the indicator run's numbers; the raw rows are the report run's.
             let rows = bench::measure(&blueprints, &bench, bench::SEEDS)?;
-            let indicator = bench::measure_dives(&blueprints, &bench, bench.dives.seeds)?;
+            let indicator = bench::measure_dives(&blueprints, &bench, bench.dives.seeds, false)?;
             let numbers = bench::json(&blueprints, &bench, &rows, &indicator, bench::SEEDS);
             let template = std::fs::read_to_string(root.join("page.html"))
                 .map_err(|err| format!("page.html: {err}"))?;
@@ -124,7 +126,7 @@ fn run() -> Result<(), String> {
     let dive_seeds = seeds.unwrap_or(bench.dives.seeds);
     let seeds = seeds.unwrap_or(bench::SEEDS);
     let rows = bench::measure(&blueprints, &bench, seeds)?;
-    let dives = bench::measure_dives(&blueprints, &bench, dive_seeds)?;
+    let dives = bench::measure_dives(&blueprints, &bench, dive_seeds, false)?;
     let write = |path: &Path, text: &str| {
         std::fs::write(path, text).map_err(|err| format!("{}: {err}", path.display()))
     };

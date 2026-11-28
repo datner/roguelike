@@ -7,6 +7,7 @@ use std::fmt::Write as _;
 use game::balance::End;
 
 use crate::floors::DiveRow;
+use crate::growth::{Entry as GrowthEntry, effective_level, growth_json};
 use crate::stats::{Floor, Outcome, Spread, spread_json, survival_json, sweep_json};
 use crate::text;
 
@@ -30,10 +31,29 @@ const SWEEP_COLUMNS: [&str; 14] = [
     "taken_p90",
 ];
 
-const FLOOR_COLUMNS: [&str; 15] = [
-    "build", "level", "dive", "seed", "floor", "xp", "turns", "keys", "hp_lost", "hp_left",
-    "hp_low", "fights", "rested", "end", "cause",
+/// `frozen` is 0 for the learning build and 1 for its twin; `max_hp` the health ceiling on
+/// leaving the floor; `eff_level` the sweep level the build's XP equals, times 100.
+const FLOOR_COLUMNS: [&str; 18] = [
+    "build",
+    "level",
+    "dive",
+    "seed",
+    "floor",
+    "xp",
+    "turns",
+    "keys",
+    "hp_lost",
+    "hp_left",
+    "hp_low",
+    "fights",
+    "rested",
+    "end",
+    "cause",
+    "frozen",
+    "max_hp",
+    "eff_level",
 ];
+const FROZEN: usize = 15;
 const FIGHT_COLUMNS: [&str; 3] = ["floor_row", "keys", "hp_lost"];
 
 /// Strings in first-seen order, so the file is the same for the same run.
@@ -63,6 +83,17 @@ fn int(n: impl TryInto<i64>) -> i64 {
     n.try_into().unwrap_or(i64::MAX)
 }
 
+/// The `end` column: 0 on a floor the run went on from, else how the run ended there.
+fn end_code(ended: Option<End>) -> i64 {
+    match ended {
+        None => 0,
+        Some(End::Depth) => 1,
+        Some(End::Died) => 2,
+        Some(End::Stuck) => 3,
+        Some(End::Bottom) => 4,
+    }
+}
+
 /// One row per floor each run played (a run's rows stop at the floor it ended on), and one fight
 /// row per fight, pointing at its floor row. `xp` is the build's XP at the floor's end: what it
 /// began the dive with plus all it gained. `end` is 0 on a floor the run went on from, then 1
@@ -77,6 +108,32 @@ pub fn json(dives: &[DiveRow], sweep: Option<&Sweep>) -> String {
     let mut checkpoints: Vec<Floor> = Vec::new();
     let mut outcomes: Vec<Outcome> = Vec::new();
     let mut fight_costs: Vec<(usize, f64)> = Vec::new();
+    let mut growth: Vec<GrowthEntry> = Vec::new();
+    // None without a sweep, or for a build the sweep has no XP for: written -1 and null.
+    let eff = |build: &str, xp: i64| -> Option<i64> {
+        sweep.and_then(|s| {
+            let (_, xps) = s.xp.iter().find(|(name, _)| name == build)?;
+            Some((effective_level(xp as f64, &s.levels, xps) * 100.0).round() as i64)
+        })
+    };
+    let entry = |subject: usize,
+                 dive: i64,
+                 seed: usize,
+                 (at, floor): (usize, &game::balance::FloorRun),
+                 frozen: bool,
+                 died: bool,
+                 level: Option<i64>| GrowthEntry {
+        subject,
+        dive: usize::try_from(dive).unwrap_or(0),
+        frozen,
+        run: seed,
+        floor: u32::try_from(at + 1).unwrap_or(u32::MAX),
+        max_hp: floor.max_hp,
+        lost: floor.fights.iter().map(|f| f.hp_lost).collect(),
+        died,
+        hp_lost: floor.hp_lost,
+        level: level.map(|l| l as f64 / 100.0),
+    };
     for row in dives {
         let build = builds.id(&row.build);
         let dive = names.id(&row.dive.name);
@@ -95,13 +152,7 @@ pub fn json(dives: &[DiveRow], sweep: Option<&Sweep>) -> String {
                 xp += i64::from(floor.xp_total());
                 let last = at + 1 == run.floors.len();
                 let ended = last.then_some(run.ended);
-                let end = match ended {
-                    None => 0,
-                    Some(End::Depth) => 1,
-                    Some(End::Died) => 2,
-                    Some(End::Stuck) => 3,
-                    Some(End::Bottom) => 4,
-                };
+                let end = end_code(ended);
                 let cause = match &floor.died_to {
                     Some(cause) if last && run.ended == End::Died => causes.id(cause),
                     _ => -1,
@@ -138,7 +189,59 @@ pub fn json(dives: &[DiveRow], sweep: Option<&Sweep>) -> String {
                     i64::from(floor.rested),
                     end,
                     cause,
+                    0,
+                    i64::from(floor.max_hp),
+                    eff(&row.build, xp).unwrap_or(-1),
                 ]);
+                growth.push(entry(
+                    subject,
+                    dive,
+                    seed,
+                    (at, floor),
+                    false,
+                    last && run.ended == End::Died,
+                    eff(&row.build, xp),
+                ));
+            }
+        }
+        // The frozen twins: floors rows and growth entries only, never the survival statistics.
+        for (seed, run) in row.twins.iter().enumerate() {
+            let mut xp = i64::from(run.start.values().sum::<u32>());
+            for (at, floor) in run.floors.iter().enumerate() {
+                xp += i64::from(floor.xp_total());
+                let last = at + 1 == run.floors.len();
+                let died = last && run.ended == End::Died;
+                floors.push(vec![
+                    build,
+                    level,
+                    dive,
+                    int(seed),
+                    int(at + 1),
+                    xp,
+                    i64::from(floor.turns),
+                    i64::from(floor.keypresses),
+                    i64::from(floor.hp_lost),
+                    i64::from(floor.hp_left),
+                    i64::from(floor.hp_low),
+                    int(floor.fights.len()),
+                    i64::from(floor.rested),
+                    end_code(last.then_some(run.ended)),
+                    // A twin's death cause stays out of `causes`: the incidence is the
+                    // learning build's alone.
+                    -1,
+                    1,
+                    i64::from(floor.max_hp),
+                    eff(&row.build, xp).unwrap_or(-1),
+                ]);
+                growth.push(entry(
+                    subject,
+                    dive,
+                    seed,
+                    (at, floor),
+                    true,
+                    died,
+                    eff(&row.build, xp),
+                ));
             }
         }
     }
@@ -204,6 +307,11 @@ pub fn json(dives: &[DiveRow], sweep: Option<&Sweep>) -> String {
             sweep_json(sweep, &builds.0, &scenarios.0)
         );
     }
+    let _ = write!(
+        out,
+        ",\n\"growth\":{}",
+        growth_json(&growth, &subjects.0, names.0.len(), 200)
+    );
     // Correlated columns: `floor` … `rested`.
     let first = FLOOR_COLUMNS
         .iter()
@@ -215,6 +323,7 @@ pub fn json(dives: &[DiveRow], sweep: Option<&Sweep>) -> String {
         .unwrap_or(0);
     let floor_values: Vec<(usize, Vec<f64>)> = floors
         .iter()
+        .filter(|row| row[FROZEN] == 0)
         .map(|row| {
             let values = row[first..=last].iter().map(|&x| x as f64).collect();
             (usize::try_from(row[2]).unwrap_or(0), values)
@@ -270,6 +379,7 @@ mod tests {
             keypresses: keys,
             hp_lost: 4,
             hp_left: if died_to.is_some() { 0 } else { 6 },
+            max_hp: 20,
             hp_low: if died_to.is_some() { 0 } else { 3 },
             rested: 1,
             died_to: died_to.map(str::to_string),
@@ -291,6 +401,7 @@ mod tests {
             floors: 2,
         };
         let rows = vec![DiveRow {
+            twins: Vec::new(),
             build: "pit fighter".to_string(),
             level: game::balance::Level::At(10),
             dive,
@@ -314,16 +425,19 @@ mod tests {
         assert_eq!(parsed["builds"], serde_json::json!(["pit fighter"]));
         assert_eq!(parsed["causes"], serde_json::json!(["goblin"]));
         assert_eq!(parsed["dives"], serde_json::json!(["Caves"]));
-        assert_eq!(parsed["floors"]["columns"].as_array().unwrap().len(), 15);
+        assert_eq!(parsed["floors"]["columns"].as_array().unwrap().len(), 18);
+        // No sweep, so no effective level: -1.
         assert_eq!(
             parsed["floors"]["rows"],
             serde_json::json!([
-                [0, 10, 0, 0, 1, 15, 6, 3, 4, 6, 3, 1, 1, 0, -1],
-                [0, 10, 0, 0, 2, 25, 8, 4, 4, 0, 0, 2, 1, 2, 0],
-                [0, 10, 0, 1, 1, 10, 6, 3, 4, 6, 3, 0, 1, 0, -1],
-                [0, 10, 0, 1, 2, 20, 10, 5, 4, 6, 3, 1, 1, 1, -1],
+                [0, 10, 0, 0, 1, 15, 6, 3, 4, 6, 3, 1, 1, 0, -1, 0, 20, -1],
+                [0, 10, 0, 0, 2, 25, 8, 4, 4, 0, 0, 2, 1, 2, 0, 0, 20, -1],
+                [0, 10, 0, 1, 1, 10, 6, 3, 4, 6, 3, 0, 1, 0, -1, 0, 20, -1],
+                [0, 10, 0, 1, 2, 20, 10, 5, 4, 6, 3, 1, 1, 1, -1, 0, 20, -1],
             ])
         );
+        // No twins, so no growth cells.
+        assert_eq!(parsed["stats"]["growth"]["cells"], serde_json::json!([]));
         assert_eq!(
             parsed["fights"]["rows"],
             serde_json::json!([[0, 2, 1], [1, 1, 4], [1, 2, 0], [3, 3, 2]])
@@ -342,6 +456,56 @@ mod tests {
             5
         );
         assert_eq!(survival["ratio"]["columns"][3], "ratio");
+    }
+
+    #[test]
+    fn a_twin_is_a_frozen_floors_row_and_a_growth_cell_only() {
+        let dive = Dive {
+            name: "Caves".to_string(),
+            dungeon: "Caves".to_string(),
+            phase: None,
+            floors: 2,
+        };
+        let run = |ended| DiveRun {
+            start: Default::default(),
+            floors: vec![floor(3, None, &[(2, 2)]), floor(4, None, &[(1, 4)])],
+            ended,
+        };
+        let mut twin = run(End::Died);
+        twin.floors[1] = floor(4, Some("goblin"), &[(1, 6)]);
+        let rows = vec![DiveRow {
+            twins: vec![twin],
+            build: "pit fighter".to_string(),
+            level: game::balance::Level::Start,
+            dive,
+            runs: vec![run(End::Depth)],
+        }];
+        let parsed: serde_json::Value = serde_json::from_str(&json(&rows, None)).unwrap();
+        let floors = parsed["floors"]["rows"].as_array().unwrap();
+        assert_eq!(floors.len(), 4);
+        // The twin's last floor: frozen, died (2), its cause kept out of `causes`.
+        assert_eq!(floors[3][15], 1);
+        assert_eq!(floors[3][13], 2);
+        assert_eq!(floors[3][14], -1);
+        assert_eq!(parsed["causes"], serde_json::json!([]));
+        // Only the learning run's fights and checkpoints.
+        assert_eq!(parsed["fights"]["rows"].as_array().unwrap().len(), 2);
+        assert_eq!(
+            parsed["stats"]["survival"]["hazard"]["rows"]
+                .as_array()
+                .unwrap()
+                .len(),
+            2
+        );
+        let cells = parsed["stats"]["growth"]["cells"].as_array().unwrap();
+        assert_eq!(cells.len(), 1);
+        let cell = &cells[0];
+        assert_eq!(cell["subject"], 0);
+        assert_eq!(cell["n"], 1);
+        // Pressure 2/20 then 4/20 learning, 2/20 then 6/20 for the twin.
+        assert_eq!(cell["learning"][1][0], serde_json::json!(0.2));
+        assert_eq!(cell["twin"][1][0], serde_json::json!(0.3));
+        assert_eq!(cell["level"], serde_json::json!([null, null]));
     }
 
     #[test]

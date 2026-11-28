@@ -215,7 +215,7 @@ fn proof(blueprints: &Blueprints, words: &Words) {
                 break;
             }
             dives += 1;
-            let death = match dive_death(blueprints, (&build, Level::Start), &route, seed) {
+            let death = match dive_death(blueprints, (&build, Level::Start), &route, seed, false) {
                 Ok((_, Some(death))) => death,
                 Ok(_) => continue,
                 Err(err) => {

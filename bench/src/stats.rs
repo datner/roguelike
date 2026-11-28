@@ -302,7 +302,7 @@ fn solve(a: &[[f64; 3]; 3], b: &[f64; 3], k: usize) -> Option<[f64; 3]> {
 }
 
 /// A real as the file writes it: whole numbers bare, else four decimals without trailing zeros.
-fn num(x: f64) -> String {
+pub(crate) fn num(x: f64) -> String {
     if !x.is_finite() {
         return "null".to_string();
     }
@@ -1055,7 +1055,7 @@ pub struct Beat {
 }
 
 /// A fixed-seed splitmix64, so the bootstrap is the same every run (ADR 0005).
-struct Split(u64);
+pub(crate) struct Split(pub(crate) u64);
 
 impl Split {
     fn next(&mut self) -> u64 {
@@ -1066,7 +1066,7 @@ impl Split {
         z ^ (z >> 31)
     }
 
-    fn below(&mut self, n: usize) -> usize {
+    pub(crate) fn below(&mut self, n: usize) -> usize {
         (self.next() % n as u64) as usize
     }
 }

@@ -50,6 +50,9 @@ pub struct DiveRow {
     pub level: Level,
     pub dive: Dive,
     pub runs: Vec<DiveRun>,
+    /// The frozen twin of each run (same seed, `Learner` removed); empty unless measured with
+    /// `twins` (the report run), where `twins[i]` is `runs[i]`'s.
+    pub twins: Vec<DiveRun>,
 }
 
 impl DiveRow {
@@ -59,12 +62,14 @@ impl DiveRow {
     }
 }
 
-/// Every set's builds through its dives, over seeds `0..seeds`.
+/// Every set's builds through its dives, over seeds `0..seeds`; with `twins`, each also played
+/// frozen on the same seeds.
 pub fn measure(
     blueprints: &Blueprints,
     builds: &[Build],
     dives: &Dives,
     seeds: u64,
+    twins: bool,
 ) -> Result<Vec<DiveRow>, String> {
     let mut cells = Vec::new();
     for set in &dives.sets {
@@ -80,27 +85,47 @@ pub fn measure(
             }
         }
     }
-    let jobs: Vec<(&Build, Level, &Dive, u64)> = cells
+    let modes: &[bool] = if twins { &[false, true] } else { &[false] };
+    let jobs: Vec<(&Build, Level, &Dive, u64, bool)> = cells
         .iter()
-        .flat_map(|&(build, level, dive)| (0..seeds).map(move |seed| (build, level, dive, seed)))
+        .flat_map(|&(build, level, dive)| {
+            modes.iter().flat_map(move |&frozen| {
+                (0..seeds).map(move |seed| (build, level, dive, seed, frozen))
+            })
+        })
         .collect();
     let mut runs = crate::jobs::run_all(
         "dives",
         &jobs,
-        |&(build, level, dive, seed)| {
-            format!("{} in {} seed {seed}", level.name(&build.name), dive.name)
+        |&(build, level, dive, seed, frozen)| {
+            let twin = if frozen { " (frozen)" } else { "" };
+            format!(
+                "{} in {} seed {seed}{twin}",
+                level.name(&build.name),
+                dive.name
+            )
         },
-        |&(build, level, dive, seed)| balance::dive(blueprints, (build, level), dive, seed),
+        |&(build, level, dive, seed, frozen)| {
+            balance::dive(blueprints, (build, level), dive, seed, frozen)
+        },
     )?
     .into_iter();
     let per = usize::try_from(seeds).map_err(|err| err.to_string())?;
     Ok(cells
         .into_iter()
-        .map(|(build, level, dive)| DiveRow {
-            build: build.name.clone(),
-            level,
-            dive: dive.clone(),
-            runs: runs.by_ref().take(per).collect(),
+        .map(|(build, level, dive)| {
+            let own = runs.by_ref().take(per).collect();
+            DiveRow {
+                build: build.name.clone(),
+                level,
+                dive: dive.clone(),
+                runs: own,
+                twins: if twins {
+                    runs.by_ref().take(per).collect()
+                } else {
+                    Vec::new()
+                },
+            }
         })
         .collect())
 }
@@ -508,6 +533,7 @@ mod tests {
             xp: BTreeMap::from([("Melee".to_string(), 30), ("Dodge".to_string(), 10)]),
             hp_lost: 4,
             hp_left: 16,
+            max_hp: 20,
             died_to: None,
             rested: 0,
             fights: fights
@@ -532,6 +558,7 @@ mod tests {
                 phase: None,
                 floors: 2,
             },
+            twins: Vec::new(),
             runs: vec![
                 DiveRun {
                     start: BTreeMap::new(),

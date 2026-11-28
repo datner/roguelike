@@ -328,6 +328,7 @@ mod tests {
                 phase: None,
                 floors: 6,
             },
+            twins: Vec::new(),
             runs: vec![run(0, &[250, 250, 250, 250, 250, 250])],
         };
         let targets = Targets {
@@ -386,6 +387,7 @@ mod tests {
                 phase: None,
                 floors: 1,
             },
+            twins: Vec::new(),
             runs: vec![DiveRun {
                 start: BTreeMap::new(),
                 floors: vec![FloorRun {

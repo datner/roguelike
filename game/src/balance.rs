@@ -350,6 +350,13 @@ fn deathless(state: &mut GameState, dolls: &[Entity]) {
     }
 }
 
+fn max_health(state: &GameState, creature: Entity) -> u32 {
+    state
+        .world
+        .get::<&Health>(creature)
+        .map_or(0, |health| u32::try_from(health.max).unwrap_or(0))
+}
+
 fn health(state: &GameState, creature: Entity) -> u32 {
     state
         .world
