@@ -130,7 +130,8 @@ fn ready(state: &GameState, shot: Shot) -> Result<Ready, String> {
         }
         Shot::Technique(technique) => {
             let technique = find_technique(state, technique)?;
-            let ready = technique::ready(state, state.player, technique)?;
+            let ready = technique::ready(state, state.player, technique)
+                .map_err(|why| why.words(state, technique))?;
             (ready.reach, Some(ready.strike), noun(state, technique))
         }
     };

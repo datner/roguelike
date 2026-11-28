@@ -168,7 +168,12 @@ entry. It is the only strike that does not roll for odds, so a spell's blow land
 
 A cast's price is the `Pay` verb: `Cast`'s Do pushes it first, and its Do pushes `Recharge`,
 `SpendMana`, `Damage` (blood) or `UseUp` by the `Casting`'s `price`. A technique is a `Perform`
-verb (reach `Footprint`, cost `PERFORM`) whose blows are `Strike`s caused by it.
+verb (reach `Footprint`, cost `PERFORM`) whose blows are `Strike`s caused by it. Why a technique
+is not ready is a reason from `data/reasons.ron` (`unknown`, `unarmed`, `not_ready`, `unmet`,
+`out_of_step`, `no_stamina`), given by `technique::inspect` as a `Refusal` (the reason, and for
+`unmet` the need's place in `requires`); `Refusal::words` fills `{with}` with the technique's name
+and `{need}` through `need_words`, from the world. A shot's own refusals (`ranged::ready_fire`)
+are still strings, kept as `Refusal::Shot` until `ranged` has reasons.
 
 ### Nested brackets
 

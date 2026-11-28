@@ -21,10 +21,17 @@ pub(crate) const NO_MANA: &str = "no_mana";
 pub(crate) const NO_ROOM: &str = "no_room";
 pub(crate) const FATAL: &str = "fatal";
 pub(crate) const NO_WAY: &str = "no_way";
+/// Why a technique is not ready (`technique.rs`): not known, nothing to strike
+/// with, a need unmet, out of its chain, too little stamina.
+pub(crate) const UNKNOWN: &str = "unknown";
+pub(crate) const UNARMED: &str = "unarmed";
+pub(crate) const UNMET: &str = "unmet";
+pub(crate) const OUT_OF_STEP: &str = "out_of_step";
+pub(crate) const NO_STAMINA: &str = "no_stamina";
 
 /// Every reason the game's own code names, with the words a reasons file
 /// without one gets.
-const OWN: [(&str, &str); 7] = [
+const OWN: [(&str, &str); 12] = [
     (EXHAUSTED, "Too much is happening at once."),
     (OUT_OF_REACH, "That is out of reach."),
     (NOT_READY, "Your {with} is not ready."),
@@ -32,6 +39,11 @@ const OWN: [(&str, &str); 7] = [
     (NO_ROOM, "You can't hold any more summons."),
     (FATAL, "That would kill you."),
     (NO_WAY, "You have no way to cast that."),
+    (UNKNOWN, "You don't know that technique."),
+    (UNARMED, "You have nothing to strike with."),
+    (UNMET, "Your {with} needs {need}."),
+    (OUT_OF_STEP, "Your {with} only follows the step before it."),
+    (NO_STAMINA, "Not enough stamina."),
 ];
 
 /// Index into the reasons, in file order.
@@ -86,6 +98,12 @@ impl Reasons {
     pub(crate) fn exhausted(&self) -> ReasonId {
         // Checked at load, and in the default.
         self.id(EXHAUSTED).unwrap_or(ReasonId(0))
+    }
+
+    /// The reason named `name`, one of the game's own (`OWN`, checked at load);
+    /// the bracket's own if content somehow lacks it.
+    pub(crate) fn own(&self, name: &str) -> ReasonId {
+        self.id(name).unwrap_or_else(|| self.exhausted())
     }
 
     /// The bracket's refusal of a strike beyond its reach.

@@ -23,6 +23,7 @@ use crate::grammar::Subject;
 use crate::holding;
 use crate::map::Tile;
 use crate::ranged;
+use crate::reason::{self, ReasonId};
 use crate::side;
 use crate::skill::{self, Domain, SkillBook, SkillId};
 use crate::spell;
@@ -418,11 +419,11 @@ pub(crate) fn inspect(
     state: &GameState,
     actor: Entity,
     technique: Entity,
-) -> Result<(Ready, Option<String>), String> {
+) -> Result<(Ready, Option<Refusal>), Refusal> {
     let world = &state.world;
     let data = match world.get::<&Technique>(technique) {
         Ok(data) if known(world, actor).contains(&technique) => (*data).clone(),
-        _ => return Err("You don't know that technique.".to_string()),
+        _ => return Err(Refusal::of(state, reason::UNKNOWN)),
     };
     let blow = world
         .get::<&Blow>(technique)
@@ -469,13 +470,13 @@ pub(crate) fn inspect(
         }
         Some(Err(reason)) => {
             let Some((strike, used)) = combat::blow_strike(world, book, actor, &mods) else {
-                return Err(reason);
+                return Err(Refusal::Shot(reason));
             };
             (strike, used, Some(reason))
         }
         None => {
             let Some((strike, used)) = combat::blow_strike(world, book, actor, &mods) else {
-                return Err("You have nothing to strike with.".to_string());
+                return Err(Refusal::of(state, reason::UNARMED));
             };
             (strike, used, None)
         }
@@ -518,8 +519,66 @@ pub(crate) fn inspect(
         ready.stamina,
         run.is_some(),
     )
-    .or(unfired);
+    .or(unfired.map(Refusal::Shot));
     Ok((ready, blocked))
+}
+
+/// Why a technique can't be performed: a reason from `data/reasons.ron`, which
+/// `words` fills, or, until `ranged`'s refusals are reasons too, the words of
+/// a shot's own. `Why` carries no payload, so the need an `Unmet` names is
+/// kept here, by its place in `requires`, and worded again from the world.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Refusal {
+    Reason {
+        reason: ReasonId,
+        need: Option<usize>,
+    },
+    Shot(String),
+}
+
+impl Refusal {
+    fn of(state: &GameState, name: &str) -> Self {
+        Self::Reason {
+            reason: state.blueprints.reasons().own(name),
+            need: None,
+        }
+    }
+
+    /// What the player reads, for `technique`.
+    pub(crate) fn words(&self, state: &GameState, technique: Entity) -> String {
+        match self {
+            Self::Shot(words) => words.clone(),
+            Self::Reason { reason, need } => {
+                let with = name(&state.world, technique);
+                let need = need.map_or_else(String::new, |at| need_words(state, technique, at));
+                state.blueprints.reasons().words(*reason, &with, &need)
+            }
+        }
+    }
+}
+
+/// The words for `technique`'s need number `index` in `requires`: the skills a
+/// blow must use, a skill and its level, a body part's noun, or the style to
+/// follow. A need that is not about the creature (`Continuing`) has none.
+pub(crate) fn need_words(state: &GameState, technique: Entity, index: usize) -> String {
+    let book = state.blueprints.skills();
+    let named = |ids: &[SkillId]| {
+        let names: Vec<String> = ids
+            .iter()
+            .filter_map(|&id| book.get(id).map(|def| def.name.clone()))
+            .collect();
+        names.join(" and ")
+    };
+    let Ok(data) = state.world.get::<&Technique>(technique) else {
+        return String::new();
+    };
+    match data.requires.get(index) {
+        Some(Need::Wielding(skills)) => named(skills),
+        Some(&Need::Skill(skill, level)) => format!("{} {level}", named(&[skill])),
+        Some(&Need::Part(kind)) => kind.noun().to_string(),
+        Some(&Need::Following(style)) => format!("you to follow {}", named(&[style])),
+        Some(Need::Continuing) | None => String::new(),
+    }
 }
 
 /// `base` changed by `pct` percent; never below 0.
@@ -634,7 +693,7 @@ fn following(world: &World, actor: Entity, style: SkillId) -> bool {
 
 /// `actor` performing `technique`: they know it, it has recharged, and every
 /// need is met.
-pub(crate) fn ready(state: &GameState, actor: Entity, technique: Entity) -> Result<Ready, String> {
+pub(crate) fn ready(state: &GameState, actor: Entity, technique: Entity) -> Result<Ready, Refusal> {
     match inspect(state, actor, technique)? {
         (_, Some(reason)) => Err(reason),
         (ready, None) => Ok(ready),
@@ -652,9 +711,8 @@ fn unmet(
     used: &[SkillId],
     stamina_cost: u32,
     continuing: bool,
-) -> Option<String> {
+) -> Option<Refusal> {
     let world = &state.world;
-    let name = name(world, technique);
     let recharging = world
         .get::<&Recharging>(technique)
         .is_ok_and(|recharging| recharging.0.is_active(state.now));
@@ -669,57 +727,35 @@ fn unmet(
                 .is_some_and(|&(_, opener)| opener == technique)
     });
     if recharging || mid_chain {
-        return Some(format!("Your {name} is not ready."));
+        return Some(Refusal::of(state, reason::NOT_READY));
     }
-    let book = state.blueprints.skills();
-    let named = |ids: &[SkillId]| {
-        let names: Vec<String> = ids
-            .iter()
-            .filter_map(|&id| book.get(id).map(|def| def.name.clone()))
-            .collect();
-        names.join(" and ")
-    };
-    for need in &data.requires {
-        match need {
-            Need::Wielding(skills) => {
-                if !skills.iter().all(|skill| used.contains(skill)) {
-                    return Some(format!("Your {name} needs {}.", named(skills)));
-                }
-            }
-            &Need::Skill(skill, level) => {
-                if skill::level(skill::xp(world, actor, skill)) < level {
-                    return Some(format!("Your {name} needs {} {level}.", named(&[skill])));
-                }
-            }
+    for (index, need) in data.requires.iter().enumerate() {
+        let met = match need {
+            Need::Wielding(skills) => skills.iter().all(|skill| used.contains(skill)),
+            &Need::Skill(skill, level) => skill::level(skill::xp(world, actor, skill)) >= level,
             Need::Continuing => {
                 if !continuing {
-                    return Some(format!("Your {name} only follows the step before it."));
+                    return Some(Refusal::of(state, reason::OUT_OF_STEP));
                 }
+                true
             }
-            &Need::Part(kind) => {
-                let has = world
-                    .get::<&crate::entity::Body>(actor)
-                    .is_ok_and(|body| body.0.iter().any(|part| part.kind == kind));
-                if !has {
-                    return Some(format!("Your {name} needs {}.", kind.noun()));
-                }
-            }
-            &Need::Following(style) => {
-                if !following(world, actor, style) {
-                    return Some(format!(
-                        "Your {name} needs you to follow {}.",
-                        named(&[style])
-                    ));
-                }
-            }
+            &Need::Part(kind) => world
+                .get::<&crate::entity::Body>(actor)
+                .is_ok_and(|body| body.0.iter().any(|part| part.kind == kind)),
+            &Need::Following(style) => following(world, actor, style),
+        };
+        if !met {
+            return Some(Refusal::Reason {
+                reason: state.blueprints.reasons().own(reason::UNMET),
+                need: Some(index),
+            });
         }
     }
     if stamina_cost > 0 {
-        let Some((pool, rates)) = stamina(state, actor) else {
-            return Some("You have no stamina for that.".to_string());
-        };
-        if pool.current(rates, state.now) < stamina_cost {
-            return Some("Not enough stamina.".to_string());
+        let enough = stamina(state, actor)
+            .is_some_and(|(pool, rates)| pool.current(rates, state.now) >= stamina_cost);
+        if !enough {
+            return Some(Refusal::of(state, reason::NO_STAMINA));
         }
     }
     None
@@ -949,7 +985,8 @@ pub(crate) fn check_perform(
     technique: Entity,
     at: (i32, i32),
 ) -> Result<(), String> {
-    footprint(state, actor, &ready(state, actor, technique)?, at).map(|_| ())
+    let ready = ready(state, actor, technique).map_err(|why| why.words(state, technique))?;
+    footprint(state, actor, &ready, at).map(|_| ())
 }
 
 /// `actor` performs `technique`, which it knows, at the tile `at` (ADR 0024):
@@ -1481,7 +1518,7 @@ pub fn techniques(state: &GameState) -> Vec<TechniqueView> {
                     .unwrap_or_default(),
                 step,
                 ability: world.satisfies::<&crate::entity::Ability>(technique),
-                blocked,
+                blocked: blocked.map(|why| why.words(state, technique)),
             })
         })
         .collect()
@@ -2118,12 +2155,7 @@ mod tests {
         wield(&mut state, &[DamageTypeId::PIERCING]);
         let technique = learn(&mut state, lunge(3, Vec::new()), Blow::default());
         goblin(&mut state, (3, 1));
-        refused(
-            &mut state,
-            technique,
-            (3, 1),
-            "You have no stamina for that.",
-        );
+        refused(&mut state, technique, (3, 1), "Not enough stamina.");
 
         let _ = state.world.insert_one(player, pool(2));
         refused(&mut state, technique, (3, 1), "Not enough stamina.");

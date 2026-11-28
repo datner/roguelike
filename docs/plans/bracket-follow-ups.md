@@ -3,7 +3,7 @@ permalink: roguelike/plans/bracket-follow-ups
 title: bracket-follow-ups
 type: note
 status: open
-open_slices: 4
+open_slices: 3
 ---
 
 # Plan: bracket follow-ups — holders, technique reasons, a loud damage-type scope
@@ -105,7 +105,7 @@ Done when: a reason with an unknown slot fails to load, a recharging spell's pre
 <spell> is not ready.", `scripts/check.sh --changed` is green, and the slice is marked done and
 committed.
 
-### 3. A technique's readiness as reasons — open (development)
+### 3. A technique's readiness as reasons — done (development)
 
 - Add the reasons `unknown`, `unarmed`, `unmet`, `out_of_step` and `no_stamina` to `OWN` and to
   both reasons files, worded as Decisions give.

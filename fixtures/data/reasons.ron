@@ -1,7 +1,8 @@
 // Why an action is refused (game::reason, ADR 0037): a part refusing an
 // Attempt names one of these, and a preview reads `says` to the player.
 // `exhausted` (an action too many reactions deep) and `out_of_reach` are the bracket's own;
-// `not_ready` to `no_way` refuse a cast (game::spell). The game's code names all of these.
+// `not_ready` to `no_way` refuse a cast (game::spell); `not_ready` also refuses a technique, as
+// `unknown` to `no_stamina` do (game::technique). The game's code names all of these.
 // `says` may name two slots the refusing caller fills: `{with}` (the technique or spell the action is
 // done with) and `{need}` (a technique's first unmet need). Any other `{…}` fails the load.
 [
@@ -12,4 +13,9 @@
     (name: "no_room", says: "You can't hold any more summons."),
     (name: "fatal", says: "That would kill you."),
     (name: "no_way", says: "You have no way to cast that."),
+    (name: "unknown", says: "You don't know that technique."),
+    (name: "unarmed", says: "You have nothing to strike with."),
+    (name: "unmet", says: "Your {with} needs {need}."),
+    (name: "out_of_step", says: "Your {with} only follows the step before it."),
+    (name: "no_stamina", says: "Not enough stamina."),
 ]
