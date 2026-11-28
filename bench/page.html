@@ -131,6 +131,24 @@
     <div class="scroll"><table id="floors-table"></table></div>
   </section>
 
+  <section class="panel" id="spread-panel" hidden>
+    <h2>Luck and tail risk</h2>
+    <p class="note" id="spread-note"></p>
+    <div class="tabs" id="spread-tabs" role="group" aria-label="Dive"></div>
+    <h3>Luck share</h3>
+    <p class="note" id="luck-note"></p>
+    <div class="chart" id="luck"></div>
+    <h3>P(row reaches deeper than column)</h3>
+    <p class="note" id="beats-note"></p>
+    <div class="scroll"><table id="beats"></table></div>
+    <h3>Correlation of the floor columns</h3>
+    <p class="note" id="corr-note"></p>
+    <div class="chart" id="corr"></div>
+    <h3>Mean fight cost against its worst 5%</h3>
+    <p class="note" id="tail-note"></p>
+    <div class="chart" id="tail"></div>
+  </section>
+
   <section class="panel" id="off-panel">
     <h2>Off target</h2>
     <div id="off"></div>
@@ -193,6 +211,7 @@ function render() {
   if (!reading.querySelector("p, ul, ol")) reading.hidden = true;
 
   renderStrength();
+  renderSpread();
 
   // What moved since the committed report: sustained means that shifted.
   const moved = $("moved");
@@ -700,6 +719,145 @@ function renderStrength() {
       });
       $("hill").replaceChildren(svg);
     }
+  }
+  draw();
+}
+
+// ---- Spread: RAW.stats.spread (bench/src/stats.rs): correlation, luck share, P(deeper), tail risk. ----
+const SPREAD = RAW && RAW.stats && RAW.stats.spread ? RAW.stats.spread : null;
+
+/** A diverging fill for a correlation in [-1, 1]: green up, red down, faint near zero. */
+function diverge(r) {
+  if (r == null) return "none";
+  return `color-mix(in srgb, ${r >= 0 ? "var(--up)" : "var(--down)"} ${Math.round(Math.abs(r) * 85)}%, transparent)`;
+}
+
+function renderSpread() {
+  const panel = $("spread-panel");
+  if (!SPREAD || !RAW.dives || !RAW.dives.length) { panel.hidden = true; return; }
+  panel.hidden = false;
+  const subjects = SPREAD.beats.subjects;
+  $("spread-note").textContent =
+    `Seeds are the luck: two builds on a seed play the same floors${SPREAD.beats.paired ? ", so comparisons are paired by seed" : " (unpaired here)"}. ` +
+    `Read a luck share before any "A beats B".`;
+  let current = 0;
+  try { const saved = Number(localStorage.getItem("spread-dive")); if (saved >= 0 && saved < RAW.dives.length) current = saved; } catch {}
+  const tabs = $("spread-tabs");
+  RAW.dives.forEach((name, i) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = name;
+    b.addEventListener("click", () => { current = i; try { localStorage.setItem("spread-dive", String(i)); } catch {} draw(); });
+    tabs.append(b);
+  });
+
+  function draw() {
+    [...tabs.children].forEach((b, i) => b.setAttribute("aria-pressed", String(i === current)));
+    drawLuck();
+    drawBeats();
+    drawCorrelation();
+    drawTail();
+  }
+
+  function drawLuck() {
+    const cells = SPREAD.luck.dives[current] || [];
+    const rows = SPREAD.luck.outcomes.map((o, i) => ({ name: o, c: cells[i] }));
+    const W = 720, L = 120, R = 70, rowH = 34, H = rows.length * rowH + 28;
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Share of variance the build explains and the share that is luck" });
+    const sx = (v) => L + v * (W - L - R);
+    rows.forEach(({ name, c }, i) => {
+      const y = 10 + i * rowH;
+      svg.append(el("text", { x: L - 8, y: y + 15, "text-anchor": "end", "font-size": 12, fill: "var(--fg)" }, name === "hp_lost" ? "hp lost" : name));
+      if (!c) { svg.append(el("text", { x: L, y: y + 15, "font-size": 11, fill: "var(--muted)" }, "no spread to split")); return; }
+      const split = sx(c.build);
+      const build = el("rect", { x: L, y, width: Math.max(split - L, 0), height: 20, fill: "var(--mark)" });
+      build.append(el("title", {}, `build ${pct(c.build)}`));
+      const luck = el("rect", { x: split, y, width: Math.max(sx(1) - split, 0), height: 20, fill: "var(--accent)" });
+      luck.append(el("title", {}, `luck ${pct(c.luck)}`));
+      svg.append(build, luck);
+      svg.append(el("text", { x: sx(1) + 8, y: y + 15, "font-size": 11, fill: "var(--muted)" }, `luck ${pct(c.luck)}`));
+    });
+    const ly = rows.length * rowH + 20;
+    svg.append(el("rect", { x: L, y: ly - 9, width: 10, height: 10, fill: "var(--mark)" }));
+    svg.append(el("text", { x: L + 15, y: ly, "font-size": 11, fill: "var(--muted)" }, "explained by the build"));
+    svg.append(el("rect", { x: L + 190, y: ly - 9, width: 10, height: 10, fill: "var(--accent)" }));
+    svg.append(el("text", { x: L + 205, y: ly, "font-size": 11, fill: "var(--muted)" }, "luck: what is left once the build is known"));
+    $("luck").replaceChildren(svg);
+    const [d, h] = cells;
+    const bits = [];
+    if (d) bits.push(`${fmt(d.min, 2)} floors`);
+    if (h) bits.push(`${fmt(h.min, 0)} HP`);
+    $("luck-note").textContent = bits.length
+      ? `With ${fmt((d || h).n, 0)} runs a build, two builds' means must differ by ${bits.join(" in depth, ")}${d && h ? " in health lost" : ""} to be told apart (5% level, 80% power, unpaired); anything smaller is noise.`
+      : "Not enough runs to split.";
+  }
+
+  function drawBeats() {
+    const m = SPREAD.beats.dives[current];
+    const rows = subjects.map((_, i) => m.p[i].some((v) => v != null));
+    const keep = subjects.map((_, i) => i).filter((i) => rows[i]);
+    $("beats-note").textContent =
+      "Ties count half. A cell is solid when its 95% interval stays on one side of 50%; otherwise it is dimmed: the data cannot say.";
+    const head = `<tr><th></th>${keep.map((j) => `<th>${esc(subjects[j])}</th>`).join("")}</tr>`;
+    const body = keep.map((i) => `<tr><td>${esc(subjects[i])}</td>` + keep.map((j) => {
+      const p = m.p[i][j];
+      if (p == null) return "<td></td>";
+      const sure = m.lo[i][j] > 0.5 || m.hi[i][j] < 0.5;
+      return `<td style="background:${diverge((p - 0.5) * 2)};${sure ? "" : "opacity:.45"}" title="${pct(m.lo[i][j])}–${pct(m.hi[i][j])}">${pct(p)}</td>`;
+    }).join("") + "</tr>").join("");
+    $("beats").innerHTML = head + body;
+  }
+
+  function drawCorrelation() {
+    const cols = SPREAD.correlation.columns;
+    const m = SPREAD.correlation.dives[current] || SPREAD.correlation.pooled;
+    $("corr-note").textContent =
+      "Spearman rank correlation over every floor row of this dive (green together, red opposed, blank where a column never varies).";
+    const n = cols.length, cell = 44, L = 80, T = 70, W = L + n * cell + 10, H = T + n * cell + 10;
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Correlation of the floor columns", style: `max-width:${W}px` });
+    cols.forEach((c, j) => {
+      const t = el("text", { x: L + j * cell + cell / 2, y: T - 8, "font-size": 11, fill: "var(--muted)", transform: `rotate(-40 ${L + j * cell + cell / 2} ${T - 8})` }, c);
+      svg.append(t);
+      svg.append(el("text", { x: L - 6, y: T + j * cell + cell / 2 + 4, "text-anchor": "end", "font-size": 11, fill: "var(--muted)" }, c));
+    });
+    m.forEach((row, i) => row.forEach((r, j) => {
+      const rect = el("rect", { x: L + j * cell, y: T + i * cell, width: cell - 1, height: cell - 1, fill: diverge(r), stroke: "var(--rule)" });
+      rect.append(el("title", {}, `${cols[i]} × ${cols[j]}: ${r == null ? "undefined" : fmt(r)}`));
+      svg.append(rect);
+      if (r != null) svg.append(el("text", { x: L + j * cell + cell / 2, y: T + i * cell + cell / 2 + 4, "text-anchor": "middle", "font-size": 10, fill: "var(--fg)" }, fmt(r, 1)));
+    }));
+    $("corr").replaceChildren(svg);
+  }
+
+  function drawTail() {
+    const pts = SPREAD.tail.filter((t) => t.n > 0);
+    if (!pts.length) { $("tail").replaceChildren(); $("tail-note").textContent = "No fights recorded."; return; }
+    $("tail-note").textContent =
+      "Health lost per fight, all dives together: each build's mean against the mean of its worst 5% of fights. " +
+      "A build far above the diagonal has rare fights that blow up.";
+    const W = 720, H = 300, L = 46, R = 14, T = 10, B = 30;
+    const max = Math.max(...pts.map((p) => p.cvar), 1);
+    const t = ticks(max);
+    const sx = (v) => L + (v / t.top) * (W - L - R);
+    const sy = (v) => H - B - (v / t.top) * (H - T - B);
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Mean fight cost against the cost of the worst 5 percent" });
+    for (let v = 0; v <= t.top + 1e-9; v += t.step) {
+      svg.append(el("line", { x1: L, x2: W - R, y1: sy(v), y2: sy(v), stroke: "var(--rule)" }));
+      svg.append(el("text", { x: L - 6, y: sy(v) + 4, "text-anchor": "end", "font-size": 11, fill: "var(--muted)" }, fmt(v, 0)));
+      svg.append(el("text", { x: sx(v), y: H - 12, "text-anchor": "middle", "font-size": 11, fill: "var(--muted)" }, fmt(v, 0)));
+    }
+    svg.append(el("line", { x1: sx(0), y1: sy(0), x2: sx(t.top), y2: sy(t.top), stroke: "var(--muted)", "stroke-dasharray": "4 4" }));
+    const placed = [];
+    pts.forEach((p) => {
+      const cx = sx(p.mean), cy = sy(p.cvar);
+      const dot = el("circle", { cx, cy, r: 4.5, fill: "var(--mark)" });
+      dot.append(el("title", {}, `${subjects[p.subject]}: mean ${fmt(p.mean, 1)}, worst 5% ${fmt(p.cvar, 1)} HP (${p.n} fights)`));
+      svg.append(dot);
+      let ly = cy + 4;
+      while (placed.some((q) => Math.abs(q.y - ly) < 13 && Math.abs(q.x - cx) < 130)) ly += 13;
+      placed.push({ x: cx, y: ly });
+      svg.append(el("text", { x: cx + 9, y: ly, "font-size": 11, fill: "var(--fg)" }, subjects[p.subject]));
+    });
+    $("tail").replaceChildren(svg);
   }
   draw();
 }

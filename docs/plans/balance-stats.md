@@ -3,7 +3,7 @@ permalink: roguelike/plans/balance-stats
 title: balance-stats
 type: note
 status: open
-open_slices: 2
+open_slices: 1
 ---
 
 # Plan: balance-stats — the bench as data for analysis
@@ -339,7 +339,14 @@ replaces the two old ones; a hollow dot in half-max against slope is a curve tha
 Done when: the tests pass, the page fills from a real run without errors,
 `scripts/check.sh --changed` is green, the slice is marked done and committed.
 
-### 8. Correlation, luck and tail risk — open (development)
+### 8. Correlation, luck and tail risk — done (development)
+
+Built: the floor-layout test passes (two origins on one seed share floor 1), so the bootstrap is
+paired by seed. `stats.rs` has `spearman`/`spearman_pair`, `luck_share` (luck = within-build share,
+build = eta squared, ICC), `min_detectable` (5%, 80% power, unpaired), `beats` (splitmix64 bootstrap,
+200 resamples), `cvar`, and `spread_json` (written as `stats.spread`; one matrix per dive, not per
+build pair of dives). The page has one "Luck and tail risk" panel, hidden without `stats.spread`.
+No page section lost its numbers, so none was dropped.
 
 - Add a test in `game/src/balance/floors.rs`: two builds of different origins on one seed get the
   same floor-1 layout. If it fails, pairing by seed is off: the bootstrap stays unpaired and the

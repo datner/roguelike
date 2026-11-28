@@ -26,6 +26,13 @@ never type one into the page yourself.
    - what moved since the committed report, and the commit that most likely moved it;
    - the floors: which builds survive how deep, what kills them, and the Off target list against
      `bench/targets.ron` (docs/plans/floor-bot.md); a "~" level is extrapolated, say so;
+   - the hazards and their causes: the floor where each build's hazard climbs, what kills it there
+     (cumulative incidence), and any hazard ratio whose interval excludes 1;
+   - the frontier: which builds sit on it and which lag it at their own XP (the Strength panel);
+   - luck share before any "A beats B": read the Luck panel's luck share and P(deeper) matrix first,
+     and call a pair a win only when its interval clears 50%; say what 200 seeds cannot tell apart
+     (the min-detectable footnote), and that a build with a thin tail (mean against worst 5%) can
+     still lose to one with a fatter tail on the same mean;
    - one sentence on what the bench cannot see (dolls never hit back; policies are simple priority
      lists; the floor bot never retreats, rests or equips), when it bears on a conclusion.
    Name builds and numbers exactly as the report has them. Say "likely" when tying a move to a commit

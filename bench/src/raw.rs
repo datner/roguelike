@@ -7,7 +7,7 @@ use std::fmt::Write as _;
 use game::balance::End;
 
 use crate::floors::DiveRow;
-use crate::stats::{Floor, survival_json, sweep_json};
+use crate::stats::{Floor, Outcome, Spread, spread_json, survival_json, sweep_json};
 use crate::text;
 
 pub use crate::sweep::Sweep;
@@ -75,12 +75,21 @@ pub fn json(dives: &[DiveRow], sweep: Option<&Sweep>) -> String {
     // The same floors for `stats`, whose subject is a build at a level.
     let mut subjects = Dict::default();
     let mut checkpoints: Vec<Floor> = Vec::new();
+    let mut outcomes: Vec<Outcome> = Vec::new();
+    let mut fight_costs: Vec<(usize, f64)> = Vec::new();
     for row in dives {
         let build = builds.id(&row.build);
         let dive = names.id(&row.dive.name);
         let level = i64::from(row.level.number());
         let subject = usize::try_from(subjects.id(&row.name())).unwrap_or(0);
         for (seed, run) in row.runs.iter().enumerate() {
+            outcomes.push(Outcome {
+                subject,
+                dive: usize::try_from(dive).unwrap_or(0),
+                run: seed,
+                depth: run.floors.len() as f64,
+                hp_lost: run.floors.iter().map(|f| f64::from(f.hp_lost)).sum(),
+            });
             let mut xp = i64::from(run.start.values().sum::<u32>());
             for (at, floor) in run.floors.iter().enumerate() {
                 xp += i64::from(floor.xp_total());
@@ -106,6 +115,7 @@ pub fn json(dives: &[DiveRow], sweep: Option<&Sweep>) -> String {
                     cause: usize::try_from(cause).ok(),
                 });
                 for fight in &floor.fights {
+                    fight_costs.push((subject, f64::from(fight.hp_lost)));
                     fights.push(vec![
                         int(floors.len()),
                         i64::from(fight.keys),
@@ -194,6 +204,37 @@ pub fn json(dives: &[DiveRow], sweep: Option<&Sweep>) -> String {
             sweep_json(sweep, &builds.0, &scenarios.0)
         );
     }
+    // Correlated columns: `floor` … `rested`.
+    let first = FLOOR_COLUMNS
+        .iter()
+        .position(|c| *c == "floor")
+        .unwrap_or(0);
+    let last = FLOOR_COLUMNS
+        .iter()
+        .position(|c| *c == "rested")
+        .unwrap_or(0);
+    let floor_values: Vec<(usize, Vec<f64>)> = floors
+        .iter()
+        .map(|row| {
+            let values = row[first..=last].iter().map(|&x| x as f64).collect();
+            (usize::try_from(row[2]).unwrap_or(0), values)
+        })
+        .collect();
+    let _ = write!(
+        out,
+        ",\n\"spread\":{}",
+        spread_json(&Spread {
+            subjects: &subjects.0,
+            dives: names.0.len(),
+            columns: &FLOOR_COLUMNS[first..=last],
+            floors: &floor_values,
+            outcomes: &outcomes,
+            fights: &fight_costs,
+            // Two builds on a seed play the same floors (`balance::floors` tests).
+            paired: true,
+            resamples: 200,
+        })
+    );
     out.push('}');
     out.push_str("}\n");
     out

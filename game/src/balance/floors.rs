@@ -771,6 +771,22 @@ mod tests {
         assert_eq!(position(&state, state.player), Some((6, 4)));
     }
 
+    /// Pairing builds by seed (balance-stats slice 8) holds only if the floors are the seed's.
+    #[test]
+    fn builds_of_different_origins_share_the_first_floor_of_a_seed() {
+        let duelist = Build {
+            origin: Some("Duelist".into()),
+            ..bumper()
+        };
+        for seed in [3, 4] {
+            let (a, b) = (
+                on_the_first_floor(&bumper(), seed),
+                on_the_first_floor(&duelist, seed),
+            );
+            assert_eq!(a.map, b.map, "seed {seed}");
+        }
+    }
+
     #[test]
     fn a_dive_is_the_same_per_seed() {
         let (build, dive) = (bumper(), caves(2));
