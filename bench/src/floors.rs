@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use game::Blueprints;
-use game::balance::{self, Build, Dive, DiveRun, End, FloorRun, Level};
+use game::balance::{self, Build, Dive, DiveRun, End, FloorRun, Level, Tier};
 use serde::Deserialize;
 
 use crate::targets::{self, Targets};
@@ -47,6 +47,8 @@ fn start_only() -> Vec<Level> {
 pub struct DiveRow {
     /// The build's own name; `name` adds the level.
     pub build: String,
+    /// How the build is played; rows of different tiers are never compared.
+    pub tier: Tier,
     pub level: Level,
     pub dive: Dive,
     pub runs: Vec<DiveRun>,
@@ -117,6 +119,7 @@ pub fn measure(
             let own = runs.by_ref().take(per).collect();
             DiveRow {
                 build: build.name.clone(),
+                tier: build.tier,
                 level,
                 dive: dive.clone(),
                 runs: own,
@@ -358,7 +361,7 @@ pub fn report(out: &mut String, rows: &[DiveRow], seeds: u64, targets: &Targets)
         );
         let _ = writeln!(
             out,
-            "| build | reached last floor | median depth | top death cause |\n|---|---|---|---|"
+            "| build | tier | reached last floor | median depth | top death cause |\n|---|---|---|---|---|"
         );
         for row in rows.iter().filter(|row| &row.dive == dive) {
             let n = row.runs.len().max(1) as f64;
@@ -374,7 +377,12 @@ pub fn report(out: &mut String, rows: &[DiveRow], seeds: u64, targets: &Targets)
                     format!("{cause} {:.0}%", *count as f64 / n * 100.0)
                 },
             );
-            let _ = writeln!(out, "| {} | {last:.0}% | {median} | {top} |", row.name());
+            let _ = writeln!(
+                out,
+                "| {} | {} | {last:.0}% | {median} | {top} |",
+                row.name(),
+                row.tier.name()
+            );
         }
     }
 }
@@ -453,10 +461,11 @@ pub fn json(rows: &[DiveRow], targets: &Targets) -> String {
                     .collect()
             });
             format!(
-                "{{\"build\":{},\"dive\":{},\"dungeon\":{},\"phase\":{},\"floors_asked\":{},\
+                "{{\"build\":{},\"tier\":{},\"dive\":{},\"dungeon\":{},\"phase\":{},\"floors_asked\":{},\
                  \"runs\":{},\"floors\":[{}],\"depth\":{},\"bottom\":{},\"died\":{},\"stuck\":{},\"causes\":[{}],\
                  \"top_skill\":{},\"reach\":[{}],\"variety\":{{\"won\":{},\"kinds\":{},\"pooled\":{},\"most\":{most},\"approach\":{}}}}}",
                 text(&row.name()),
+                text(row.tier.name()),
                 text(&row.dive.name),
                 text(&row.dive.dungeon),
                 row.dive
@@ -551,6 +560,7 @@ mod tests {
         died.died_to = Some("goblin".into());
         DiveRow {
             build: "bumper".into(),
+            tier: Tier::Naive,
             level: game::balance::Level::Start,
             dive: Dive {
                 name: "Caves".into(),
@@ -580,7 +590,7 @@ mod tests {
         let mut out = String::new();
         report(&mut out, &[row()], 2, &Targets::default());
         let lines: Vec<&str> = out.lines().collect();
-        for expected in ["### Caves", "| bumper | 50% | 2 | goblin 50% |"] {
+        for expected in ["### Caves", "| bumper | naive | 50% | 2 | goblin 50% |"] {
             assert!(lines.contains(&expected), "{expected:?} not in\n{out}");
         }
     }

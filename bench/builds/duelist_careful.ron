@@ -6,4 +6,5 @@
     origin: "Duelist",
     policy: [Perform("Trip"), Bump],
     tactics: [Chokepoint],
+    tier: Careful,
 )

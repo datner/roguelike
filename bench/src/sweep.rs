@@ -33,6 +33,9 @@ pub struct Sweep {
     pub xp: Vec<(String, Vec<u32>)>,
     /// Per build, the XP it takes as written (`Level::Start`): its own point on the curve.
     pub own: Vec<(String, u32)>,
+    /// Per build, its tier: the frontier is drawn within one (docs/plans/bot-bracket.md). A build
+    /// missing here is naive.
+    pub tiers: Vec<(String, game::balance::Tier)>,
     pub cells: Vec<Cell>,
 }
 
@@ -123,6 +126,7 @@ pub fn sweep(blueprints: &Blueprints, bench: &Bench) -> Result<Sweep, String> {
             .map(|&level| balance::cost(blueprints, build, Level::At(level)).xp)
             .collect();
         out.xp.push((build.name.clone(), xp));
+        out.tiers.push((build.name.clone(), build.tier));
         out.own.push((
             build.name.clone(),
             balance::cost(blueprints, build, Level::Start).xp,

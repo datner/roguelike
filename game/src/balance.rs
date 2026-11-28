@@ -106,6 +106,62 @@ pub struct Build {
     /// none by default, the naive player.
     #[serde(default)]
     pub tactics: Vec<Tactic>,
+    /// How well the floor bot plays this build (docs/plans/bot-bracket.md); checked against
+    /// `tactics` by `check_tier`, so a row's tier is never guessed from its name.
+    #[serde(default)]
+    pub tier: Tier,
+}
+
+impl Build {
+    /// `tactics` are exactly the ones `tier` plays with: none for naive, `Chokepoint` for
+    /// careful, and for competent that plus every competent tactic (none exist yet).
+    pub fn check_tier(&self) -> Result<(), String> {
+        let want = self.tier.tactics();
+        let missing = want.iter().find(|t| !self.tactics.contains(t));
+        let extra = self.tactics.iter().find(|t| !want.contains(t));
+        match (missing, extra) {
+            (None, None) => Ok(()),
+            (Some(t), _) => Err(format!(
+                "build {:?} is {} but lacks the tactic {t:?}",
+                self.name,
+                self.tier.name()
+            )),
+            (_, Some(t)) => Err(format!(
+                "build {:?} is {} but has the tactic {t:?}",
+                self.name,
+                self.tier.name()
+            )),
+        }
+    }
+}
+
+/// How the floor bot plays a build: the naive policy alone, with a chokepoint, or like a
+/// competent player. Rows of different tiers are never compared (docs/plans/bot-bracket.md).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Tier {
+    #[default]
+    Naive,
+    Careful,
+    Competent,
+}
+
+impl Tier {
+    /// What the report and `raw.json` call it.
+    pub fn name(self) -> &'static str {
+        match self {
+            Tier::Naive => "naive",
+            Tier::Careful => "careful",
+            Tier::Competent => "competent",
+        }
+    }
+
+    /// The tactics a build of this tier has, no more and no fewer.
+    pub fn tactics(self) -> Vec<Tactic> {
+        match self {
+            Tier::Naive => Vec::new(),
+            Tier::Careful | Tier::Competent => vec![Tactic::Chokepoint],
+        }
+    }
 }
 
 /// A habit of the careful floor bot, beside its policy.
@@ -901,6 +957,7 @@ mod tests {
             policy: vec![Act::Bump],
             crafts: Vec::new(),
             tactics: Vec::new(),
+            tier: Tier::Naive,
         }
     }
 

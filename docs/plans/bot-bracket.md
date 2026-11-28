@@ -3,7 +3,7 @@ permalink: roguelike/plans/bot-bracket
 title: bot-bracket
 type: note
 status: open
-open_slices: 6
+open_slices: 5
 ---
 
 # Plan: bot-bracket (naive, careful and competent bots, calibrated against real play)
@@ -108,12 +108,14 @@ Each slice ends with `scripts/check.sh --changed` green and a commit, and is mar
 first. Slices 1–3 can run in any order; 4–6 need `opportunity` slice 2 built first, so the bot
 plays the rule it will be judged under; 7 needs the owner's recorded floors.
 
-### 1. Tiers on every row — open (development)
+### 1. Tiers on every row — done (development; page styling and headline moved to slice 7)
 
 - `Tier` and `Build.tier` with the load check in Decisions; set `tier: Careful` on the three
   careful builds.
-- `raw.json`, `report.md` and the page carry the tier; hazard ratios, frontier, dominance and luck
-  share grouped by it; the headline wording in Decisions.
+- `raw.json` and `report.md` carry the tier (a `tier` column, last in `floors`, over a top-level
+  `tiers` dictionary; `stats.survival.tiers`, `luck.by_tier`); hazard ratios, frontier, dominance
+  and luck share grouped by it. The page's tier line styling and the headline wording moved to
+  slice 7.
 - Tests (bench): a careful build without `Chokepoint` fails to load; dominance is never computed
   between a naive and a careful row.
 - `cargo balance`; commit `bench/report.*`.
@@ -180,6 +182,13 @@ Done when: tests pass, the report is committed.
 ### 7. Calibrate — open (development)
 
 Gated: the owner has played at least 5 recorded runs of two origins.
+- Moved from slice 3: `cargo balance --calibrate FILE` adds the owner rows to the page, as
+  tier-tagged series with interval bars (needs slices 1 and 2). The bench's `died_to` is a bare
+  noun, the front's is `DeathView.killer` text: normalise before comparing.
+- Moved from slice 1: the page draws each tier's series in its line style (naive dashed, careful
+  dotted, competent solid, owner as points with interval bars), reading `raw.json`'s `tiers`;
+  the report's headline names "naive floor", "competent estimate" and "owner measured (n runs)"
+  per build where they exist (Decisions, "The report never mixes tiers").
 - `cargo balance --calibrate <saves dir>/floors.csv`; tune `FLEE_AT`, `FLEES_PER_FLOOR`,
   `KEEP_AMMO` only, toward the rule in Decisions; record the chosen values and the owner's n in
   this plan's Decisions.

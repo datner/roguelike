@@ -8,10 +8,19 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
-use game::balance::End;
+use game::balance::{End, Tier};
 
 use crate::sweep::Sweep;
 use crate::text;
+
+/// A build's tier in the sweep; naive when the sweep does not name it.
+fn tier_of(sweep: &Sweep, build: &str) -> Tier {
+    sweep
+        .tiers
+        .iter()
+        .find(|(name, _)| name == build)
+        .map_or(Tier::Naive, |(_, tier)| *tier)
+}
 
 /// One run's floor. `subject` indexes a build at a level, `dive` the dive, `run` the seed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -325,7 +334,7 @@ fn table(columns: &[&str], rows: &[Vec<String>]) -> String {
 /// `subjects` names it) and dive index; `cause` indexes the file's `causes`, -1 for none. A hazard
 /// ratio is written for every subject against each other subject and, as baseline -1, against the
 /// others pooled; a fit with no answer is left out.
-pub fn survival_json(rows: &[Floor], subjects: &[String], dives: usize) -> String {
+pub fn survival_json(rows: &[Floor], subjects: &[String], tiers: &[Tier], dives: usize) -> String {
     let int = |n: usize| n.to_string();
     let cause = |c: Option<usize>| c.map_or("-1".to_string(), |c| c.to_string());
     let hazards: Vec<Vec<String>> = hazard(rows)
@@ -372,10 +381,16 @@ pub fn survival_json(rows: &[Floor], subjects: &[String], dives: usize) -> Strin
     let mut ratios: Vec<Vec<String>> = Vec::new();
     for dive in 0..dives {
         for subject in 0..subjects.len() {
-            let baselines = std::iter::once(None)
-                .chain((0..subjects.len()).filter(|&b| b != subject).map(Some));
+            // Within the subject's tier: the pooled baseline and each pair are its tier's alone.
+            let same = |b: usize| tiers.get(b) == tiers.get(subject);
+            let in_tier: Vec<Floor> = rows.iter().copied().filter(|r| same(r.subject)).collect();
+            let baselines = std::iter::once(None).chain(
+                (0..subjects.len())
+                    .filter(|&b| b != subject && same(b))
+                    .map(Some),
+            );
             for baseline in baselines {
-                if let Some(r) = hazard_ratio(rows, dive, subject, baseline) {
+                if let Some(r) = hazard_ratio(&in_tier, dive, subject, baseline) {
                     ratios.push(vec![
                         int(dive),
                         int(subject),
@@ -389,9 +404,13 @@ pub fn survival_json(rows: &[Floor], subjects: &[String], dives: usize) -> Strin
         }
     }
     let names: Vec<String> = subjects.iter().map(|s| text(s)).collect();
+    let tier_names: Vec<String> = (0..subjects.len())
+        .map(|i| text(tiers.get(i).copied().unwrap_or_default().name()))
+        .collect();
     format!(
-        "{{\"subjects\":[{}],\n\"hazard\":{},\n\"km\":{},\n\"incidence\":{},\n\"ratio\":{}}}",
+        "{{\"subjects\":[{}],\n\"tiers\":[{}],\n\"hazard\":{},\n\"km\":{},\n\"incidence\":{},\n\"ratio\":{}}}",
         names.join(","),
+        tier_names.join(","),
         table(
             &[
                 "subject", "dive", "floor", "entered", "deaths", "p", "lo", "hi"
@@ -635,41 +654,53 @@ pub fn sweep_json(sweep: &Sweep, builds: &[String], scenarios: &[String]) -> Str
                     ]);
                 }
             }
-            let all: Vec<(usize, u32, f64, f64)> = curves
-                .iter()
-                .flat_map(|(b, pts)| pts.iter().map(|p| (*b, p.0, p.1, p.2)))
-                .collect();
-            let plane: Vec<(f64, f64)> = all.iter().map(|p| (p.2, p.3)).collect();
-            let kept = frontier(&plane);
-            for &i in &kept {
-                let (b, level, xp, value) = all[i];
-                fronts.push(vec![
-                    s.to_string(),
-                    window.to_string(),
-                    b.to_string(),
-                    level.to_string(),
-                    num(xp),
-                    num(value),
-                ]);
-            }
-            let line: Vec<(f64, f64)> = kept.iter().map(|&i| plane[i]).collect();
-            for (b, pts) in &curves {
-                let Some((_, own_xp)) = sweep.own.iter().find(|(name, _)| *name == builds[*b])
-                else {
+            // One frontier per tier: a build is never measured against another tier's.
+            for tier in [Tier::Naive, Tier::Careful, Tier::Competent] {
+                let mine: Vec<&(usize, Vec<Point>)> = curves
+                    .iter()
+                    .filter(|(b, _)| tier_of(sweep, &builds[*b]) == tier)
+                    .collect();
+                if mine.is_empty() {
                     continue;
-                };
-                let mut curve: Vec<(f64, f64)> = pts.iter().map(|p| (p.1, p.2)).collect();
-                curve.sort_by(|a, b| a.0.total_cmp(&b.0));
-                if let Some(g) = frontier_gap(f64::from(*own_xp), &curve, &line) {
-                    gaps.push(vec![
-                        b.to_string(),
+                }
+                let all: Vec<(usize, u32, f64, f64)> = mine
+                    .iter()
+                    .flat_map(|(b, pts)| pts.iter().map(|p| (*b, p.0, p.1, p.2)))
+                    .collect();
+                let plane: Vec<(f64, f64)> = all.iter().map(|p| (p.2, p.3)).collect();
+                let kept = frontier(&plane);
+                for &i in &kept {
+                    let (b, level, xp, value) = all[i];
+                    fronts.push(vec![
                         s.to_string(),
                         window.to_string(),
-                        own_xp.to_string(),
-                        num(g.own),
-                        num(g.frontier),
-                        num(g.gap),
+                        b.to_string(),
+                        level.to_string(),
+                        num(xp),
+                        num(value),
+                        text(tier.name()),
                     ]);
+                }
+                let line: Vec<(f64, f64)> = kept.iter().map(|&i| plane[i]).collect();
+                for (b, pts) in &mine {
+                    let Some((_, own_xp)) = sweep.own.iter().find(|(name, _)| *name == builds[*b])
+                    else {
+                        continue;
+                    };
+                    let mut curve: Vec<(f64, f64)> = pts.iter().map(|p| (p.1, p.2)).collect();
+                    curve.sort_by(|a, b| a.0.total_cmp(&b.0));
+                    if let Some(g) = frontier_gap(f64::from(*own_xp), &curve, &line) {
+                        gaps.push(vec![
+                            b.to_string(),
+                            s.to_string(),
+                            window.to_string(),
+                            own_xp.to_string(),
+                            num(g.own),
+                            num(g.frontier),
+                            num(g.gap),
+                            text(tier.name()),
+                        ]);
+                    }
                 }
             }
         }
@@ -681,12 +712,14 @@ pub fn sweep_json(sweep: &Sweep, builds: &[String], scenarios: &[String]) -> Str
             &hills
         ),
         table(
-            &["scenario", "window", "build", "level", "xp", "value"],
+            &[
+                "scenario", "window", "build", "level", "xp", "value", "tier"
+            ],
             &fronts
         ),
         table(
             &[
-                "build", "scenario", "window", "xp", "own", "frontier", "gap"
+                "build", "scenario", "window", "xp", "own", "frontier", "gap", "tier"
             ],
             &gaps
         ),
@@ -758,6 +791,7 @@ mod curve_tests {
             levels: vec![1, 2, 3],
             xp: vec![("a".into(), vec![10, 20, 30])],
             own: vec![("a".into(), 20)],
+            tiers: Vec::new(),
             cells: vec![cell(1, 1.0), cell(2, 3.0), cell(3, 4.0)],
         };
         let json = sweep_json(&sweep, &["a".into()], &["s".into()]);
@@ -918,8 +952,8 @@ mod tests {
     #[test]
     fn the_json_names_every_table() {
         let rows = table_of(&[(0, 2, 1, End::Died), (0, 8, 2, End::Depth)]);
-        let out = survival_json(&rows, &["a".to_string()], 1);
-        for key in ["subjects", "hazard", "km", "incidence", "ratio"] {
+        let out = survival_json(&rows, &["a".to_string()], &[Tier::Naive], 1);
+        for key in ["subjects", "tiers", "hazard", "km", "incidence", "ratio"] {
             assert!(out.contains(&format!("\"{key}\"")), "{key}");
         }
     }
@@ -1141,6 +1175,8 @@ pub struct Outcome {
 /// run; every fight's health cost by subject.
 pub struct Spread<'a> {
     pub subjects: &'a [String],
+    /// Each subject's tier; luck and "beats" are only between subjects of one tier.
+    pub tiers: &'a [Tier],
     pub dives: usize,
     pub columns: &'a [&'a str],
     /// `(dive, values by column)` per floor row.
@@ -1191,34 +1227,50 @@ pub fn spread_json(s: &Spread) -> String {
     );
     let subjects: Vec<String> = s.subjects.iter().map(|n| text(n)).collect();
     // Luck, per dive and outcome.
-    let mut luck = Vec::new();
-    for d in 0..s.dives {
-        let mut cells = Vec::new();
-        for pick in [|o: &Outcome| o.depth, |o: &Outcome| o.hp_lost] {
-            let values: Vec<(usize, f64)> = s
-                .outcomes
-                .iter()
-                .filter(|o| o.dive == d)
-                .map(|o| (o.subject, pick(o)))
-                .collect();
-            cells.push(match luck_share(&values) {
-                Some(l) => format!(
-                    "{{\"build\":{},\"luck\":{},\"icc\":{},\"min\":{},\"n\":{}}}",
-                    num(l.build),
-                    num(l.luck),
-                    num(l.icc),
-                    min_detectable(&values).map_or("null".into(), num),
-                    num(l.n),
-                ),
-                None => "null".to_string(),
-            });
+    // Within a tier only: `dives` is the first tier present's, `by_tier` has every tier's.
+    let present: Vec<Tier> = [Tier::Naive, Tier::Careful, Tier::Competent]
+        .into_iter()
+        .filter(|t| s.tiers.contains(t))
+        .collect();
+    let mut by_tier = Vec::new();
+    for &tier in &present {
+        let mut luck = Vec::new();
+        for d in 0..s.dives {
+            let mut cells = Vec::new();
+            for pick in [|o: &Outcome| o.depth, |o: &Outcome| o.hp_lost] {
+                let values: Vec<(usize, f64)> = s
+                    .outcomes
+                    .iter()
+                    .filter(|o| o.dive == d && s.tiers.get(o.subject) == Some(&tier))
+                    .map(|o| (o.subject, pick(o)))
+                    .collect();
+                cells.push(match luck_share(&values) {
+                    Some(l) => format!(
+                        "{{\"build\":{},\"luck\":{},\"icc\":{},\"min\":{},\"n\":{}}}",
+                        num(l.build),
+                        num(l.luck),
+                        num(l.icc),
+                        min_detectable(&values).map_or("null".into(), num),
+                        num(l.n),
+                    ),
+                    None => "null".to_string(),
+                });
+            }
+            luck.push(format!("[{}]", cells.join(",")));
         }
-        luck.push(format!("[{}]", cells.join(",")));
+        by_tier.push(luck);
     }
+    let tier_names: Vec<String> = present.iter().map(|t| text(t.name())).collect();
+    let tables: Vec<String> = by_tier
+        .iter()
+        .map(|l| format!("[{}]", l.join(",")))
+        .collect();
     let _ = write!(
         out,
-        ",\"luck\":{{\"outcomes\":[\"depth\",\"hp_lost\"],\"dives\":[{}]}}",
-        luck.join(",")
+        ",\"luck\":{{\"outcomes\":[\"depth\",\"hp_lost\"],\"tiers\":[{}],\"dives\":[{}],\"by_tier\":[{}]}}",
+        tier_names.join(","),
+        by_tier.first().map_or(String::new(), |l| l.join(",")),
+        tables.join(",")
     );
     // P(row deeper than column), per dive.
     let mut dives = Vec::new();
@@ -1230,7 +1282,7 @@ pub fn spread_json(s: &Spread) -> String {
             by_run[o.subject].push(o.depth);
         }
         let cell = |i: usize, j: usize, pick: fn(&Beat) -> f64| {
-            if i == j {
+            if i == j || s.tiers.get(i) != s.tiers.get(j) {
                 return "null".to_string();
             }
             beats(&by_run[i], &by_run[j], s.paired, s.resamples)
@@ -1355,6 +1407,7 @@ mod spread_tests {
         let subjects = ["a".to_string(), "b".to_string()];
         let out = spread_json(&Spread {
             subjects: &subjects,
+            tiers: &[Tier::Naive, Tier::Naive],
             dives: 1,
             columns: &["floor", "turns"],
             floors: &floors,

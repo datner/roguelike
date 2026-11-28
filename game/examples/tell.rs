@@ -201,6 +201,7 @@ fn proof(blueprints: &Blueprints, words: &Words) {
             policy: policy(&origin.key),
             crafts: Vec::new(),
             tactics: Vec::new(),
+            tier: game::balance::Tier::Naive,
         };
         let route = Dive {
             name: "Caves".into(),

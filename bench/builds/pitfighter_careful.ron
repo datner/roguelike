@@ -6,4 +6,5 @@
     origin: "PitFighter",
     policy: [Perform("Headbutt"), Perform("Trip"), Bump],
     tactics: [Chokepoint],
+    tier: Careful,
 )

@@ -9,7 +9,7 @@ Damage per turn (100 ticks) over the first 10000 ticks against "One doll, adjace
 | build | XP to build | damage per turn | taken | flags |
 |---|---|---|---|---|
 | arcanist | 6000 | 2.94 (2.79–3.05) | 2.29 | dominated by fencing lunger; dry: mana in burst |
-| arcanist @10 | 29700 | 3.17 (3.02–3.28) | 2.29 | dominated by duelist @10, duelist (careful) @10, fencing lunger @10; dry: mana in burst |
+| arcanist @10 | 29700 | 3.17 (3.02–3.28) | 2.29 | dominated by duelist @10, fencing lunger @10; dry: mana in burst |
 | archer | 6200 | 3.05 (2.91–3.16) | 0.39 | dry: arrows |
 | archer @10 | 24950 | 4.20 (4.10–4.27) | 0.27 | dry: arrows |
 | bow dancer | 8700 | 2.47 (2.06–2.71) | 1.91 | dry: arrows |
@@ -41,7 +41,7 @@ Damage per turn (100 ticks) over the first 10000 ticks against "One doll, adjace
 | pit fighter (never trips) | 0 | 2.60 (2.44–2.72) | 1.15 |  |
 | pit fighter (never trips) @10 | 14550 | 4.03 (3.85–4.18) | 0.55 |  |
 | pyromancer | 3500 | 3.09 (2.90–3.19) | 2.31 |  |
-| pyromancer @10 | 19700 | 3.26 (3.07–3.36) | 2.31 | dominated by duelist @10, duelist (careful) @10, fencing lunger @10, pit fighter (never trips) @10, sabre veteran @10 |
+| pyromancer @10 | 19700 | 3.26 (3.07–3.36) | 2.31 | dominated by duelist @10, fencing lunger @10, pit fighter (never trips) @10, sabre veteran @10 |
 | sabre | 5000 | 4.34 (4.19–4.46) | 2.28 |  |
 | sabre @10 | 24950 | 5.30 (5.14–5.43) | 2.28 | outlier |
 | sabre veteran | 7500 | 4.34 (4.19–4.46) | 2.25 |  |
@@ -52,7 +52,7 @@ Damage per turn (100 ticks) over the first 10000 ticks against "One doll, adjace
 | tri-sword veteran @10 | 39950 | 6.07 (5.84–6.27) | 1.84 | outlier |
 | wanderer | 0 | 1.37 (1.30–1.48) | 0.50 | dominated by fletcher; dry: arrows |
 | wanderer @10 | 4950 | 1.37 (1.30–1.50) | 0.50 | dry: arrows |
-| wanderer (careful) | 0 | 1.37 (1.30–1.48) | 0.50 | dominated by fletcher, wanderer (never trips); dry: arrows |
+| wanderer (careful) | 0 | 1.37 (1.30–1.48) | 0.50 | dry: arrows |
 | wanderer (careful) @10 | 4950 | 1.37 (1.30–1.50) | 0.50 | dry: arrows |
 | wanderer (never trips) | 0 | 1.83 (1.73–1.95) | 0.35 | dry: arrows |
 | wanderer (never trips) @10 | 4950 | 1.85 (1.73–1.95) | 0.35 | outlier; dry: arrows |
@@ -104,47 +104,47 @@ The floor bot (`docs/plans/floor-bot.md`) plays each build from camp through rea
 
 Caves, the starting phase, 6 floors.
 
-| build | reached last floor | median depth | top death cause |
-|---|---|---|---|
-| pit fighter | 0% | 2 | goblin 75% |
-| duelist | 0% | 1 | goblin 75% |
-| hedge mage | 15% | 4 | goblin brute 25% |
-| wanderer | 0% | 3 | goblin 55% |
-| fletcher | 0% | 3 | goblin 40% |
-| pit fighter (careful) | 0% | 2 | goblin 70% |
-| duelist (careful) | 0% | 1 | goblin 70% |
-| wanderer (careful) | 0% | 3 | goblin 60% |
-| sabre @10 | 0% | 3 | goblin 25% |
-| tri-sword @10 | 0% | 3 | rat 35% |
-| sabre veteran @10 | 35% | 6 | rat 25% |
-| tri-sword veteran @10 | 30% | 6 | rat 30% |
+| build | tier | reached last floor | median depth | top death cause |
+|---|---|---|---|---|
+| pit fighter | naive | 0% | 2 | goblin 75% |
+| duelist | naive | 0% | 1 | goblin 75% |
+| hedge mage | naive | 15% | 4 | goblin brute 25% |
+| wanderer | naive | 0% | 3 | goblin 55% |
+| fletcher | naive | 0% | 3 | goblin 40% |
+| pit fighter (careful) | careful | 0% | 2 | goblin 70% |
+| duelist (careful) | careful | 0% | 1 | goblin 70% |
+| wanderer (careful) | careful | 0% | 3 | goblin 60% |
+| sabre @10 | naive | 0% | 3 | goblin 25% |
+| tri-sword @10 | naive | 0% | 3 | rat 35% |
+| sabre veteran @10 | naive | 35% | 6 | rat 25% |
+| tri-sword veteran @10 | naive | 30% | 6 | rat 30% |
 
 ### Caves in the Embers
 
 Caves, Embers, 6 floors.
 
-| build | reached last floor | median depth | top death cause |
-|---|---|---|---|
-| pit fighter | 0% | 1 | goblin 35% |
-| duelist | 0% | 1 | goblin brute 40% |
-| hedge mage | 30% | 5 | goblin 20% |
-| wanderer | 0% | 2 | goblin 50% |
-| fletcher | 0% | 2 | goblin 35% |
-| pit fighter (careful) | 0% | 1 | goblin 35% |
-| duelist (careful) | 0% | 1 | goblin brute 45% |
-| wanderer (careful) | 0% | 2 | goblin 50% |
+| build | tier | reached last floor | median depth | top death cause |
+|---|---|---|---|---|
+| pit fighter | naive | 0% | 1 | goblin 35% |
+| duelist | naive | 0% | 1 | goblin brute 40% |
+| hedge mage | naive | 30% | 5 | goblin 20% |
+| wanderer | naive | 0% | 2 | goblin 50% |
+| fletcher | naive | 0% | 2 | goblin 35% |
+| pit fighter (careful) | careful | 0% | 1 | goblin 35% |
+| duelist (careful) | careful | 0% | 1 | goblin brute 45% |
+| wanderer (careful) | careful | 0% | 2 | goblin 50% |
 
 ### Castle
 
 Castle, the starting phase, 6 floors.
 
-| build | reached last floor | median depth | top death cause |
-|---|---|---|---|
-| pit fighter | 0% | 1 | goblin archer 40% |
-| duelist | 0% | 1 | goblin archer 45% |
-| hedge mage | 80% | 6 | goblin archer 15% |
-| wanderer | 0% | 3 | goblin 45% |
-| fletcher | 10% | 3 | goblin archer 50% |
-| pit fighter (careful) | 0% | 2 | goblin archer 50% |
-| duelist (careful) | 0% | 1 | goblin archer 50% |
-| wanderer (careful) | 0% | 2 | goblin 50% |
+| build | tier | reached last floor | median depth | top death cause |
+|---|---|---|---|---|
+| pit fighter | naive | 0% | 1 | goblin archer 40% |
+| duelist | naive | 0% | 1 | goblin archer 45% |
+| hedge mage | naive | 80% | 6 | goblin archer 15% |
+| wanderer | naive | 0% | 3 | goblin 45% |
+| fletcher | naive | 10% | 3 | goblin archer 50% |
+| pit fighter (careful) | careful | 0% | 2 | goblin archer 50% |
+| duelist (careful) | careful | 0% | 1 | goblin archer 50% |
+| wanderer (careful) | careful | 0% | 2 | goblin 50% |

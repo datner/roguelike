@@ -19,6 +19,7 @@ pub use floors::{DiveRow, DiveSet, Dives};
 pub use targets::{LevelTarget, Reach, Targets, misses};
 
 use game::Blueprints;
+pub use game::balance::Tier;
 use game::balance::{self, Build, Cost, Level, Scenario, Summary};
 use serde::Deserialize;
 
@@ -93,6 +94,9 @@ pub fn load(dir: &Path) -> Result<Bench, String> {
         })
         .collect::<Result<Vec<Build>, String>>()?;
     check_extends(&builds)?;
+    for build in &builds {
+        build.check_tier()?;
+    }
     let path = dir.join("scenarios.ron");
     let scenarios =
         ron::from_str(&read(&path)?).map_err(|err| format!("{}: {err}", path.display()))?;
@@ -514,6 +518,7 @@ pub fn dominated(
             if at != with
                 || loser.name == winner.name
                 || !peers(lost.xp, won.xp)
+                || loser.tier != winner.tier
                 || related(&bench.builds, loser, winner)
             {
                 continue;
@@ -703,6 +708,7 @@ mod tests {
             policy: vec![game::balance::Act::Bump],
             crafts: vec![],
             tactics: Vec::new(),
+            tier: Tier::Naive,
         }
     }
 
@@ -826,6 +832,76 @@ mod tests {
         ];
         assert_eq!(
             dominated(&bench, &costs, &rows, &[scenario]),
+            vec![("a".to_string(), "b".to_string())]
+        );
+    }
+
+    /// A row's tier is never guessed: a careful build plays with `Chokepoint`, and one
+    /// without it is refused on load, before anything else is read.
+    #[test]
+    fn a_careful_build_without_chokepoint_fails_to_load() {
+        let mut careful = named("a (careful)", None);
+        careful.tier = Tier::Careful;
+        let err = careful.check_tier().unwrap_err();
+        assert!(err.contains("Chokepoint"), "{err}");
+        careful.tactics = vec![game::balance::Tactic::Chokepoint];
+        assert!(careful.check_tier().is_ok());
+
+        let root = std::env::temp_dir().join(format!("bench-tier-{}", std::process::id()));
+        let builds = root.join("builds");
+        std::fs::create_dir_all(&builds).unwrap();
+        std::fs::write(
+            builds.join("a.ron"),
+            "(name: \"a (careful)\", note: \"\", policy: [Bump], tier: Careful)",
+        )
+        .unwrap();
+        let err = load(&root).map(|_| ()).unwrap_err();
+        let _ = std::fs::remove_dir_all(&root);
+        assert!(err.contains("Chokepoint"), "{err}");
+    }
+
+    /// Tiers are compared within themselves: a careful row that beats a naive one
+    /// everywhere is not a dominance, only the tactic at work.
+    #[test]
+    fn naive_and_careful_rows_are_never_paired() {
+        let scenario = Scenario {
+            name: "near".into(),
+            dolls: vec![],
+        };
+        let mut careful = named("b", None);
+        careful.tier = Tier::Careful;
+        careful.tactics = vec![game::balance::Tactic::Chokepoint];
+        let mut bench = Bench {
+            builds: vec![named("a", None), careful],
+            scenarios: vec![scenario.clone()],
+            dives: Dives::default(),
+            targets: Targets::default(),
+            levels: one_level(),
+        };
+        let costs = vec![
+            Cost {
+                xp: 100,
+                needs: vec![],
+            };
+            2
+        ];
+        let row = |build: &str, mean| Row {
+            build: build.into(),
+            level: Level::Start,
+            scenario: scenario.name.clone(),
+            burst: Summary::default(),
+            sustained: Summary {
+                mean,
+                taken: 1.0,
+                ..Summary::default()
+            },
+        };
+        let rows = [row("a", 5.0), row("b", 9.0)];
+        assert_eq!(dominated(&bench, &costs, &rows, &bench.scenarios), vec![]);
+        // The same numbers within one tier do pair: the test can fail.
+        bench.builds[1] = named("b", None);
+        assert_eq!(
+            dominated(&bench, &costs, &rows, &bench.scenarios),
             vec![("a".to_string(), "b".to_string())]
         );
     }

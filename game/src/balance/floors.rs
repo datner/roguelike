@@ -686,6 +686,7 @@ mod tests {
             policy: vec![Act::Bump],
             crafts: Vec::new(),
             tactics: Vec::new(),
+            tier: crate::balance::Tier::Naive,
         }
     }
 
@@ -754,6 +755,7 @@ mod tests {
     fn careful() -> Build {
         Build {
             tactics: vec![Tactic::Chokepoint],
+            tier: crate::balance::Tier::Careful,
             ..bumper()
         }
     }

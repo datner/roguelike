@@ -321,6 +321,7 @@ mod tests {
     fn only_numbers_outside_their_range_are_marked() {
         let row = DiveRow {
             build: "bumper".into(),
+            tier: game::balance::Tier::Naive,
             level: game::balance::Level::Start,
             dive: Dive {
                 name: "Caves".into(),
@@ -380,6 +381,7 @@ mod tests {
         };
         DiveRow {
             build: "bumper".into(),
+            tier: game::balance::Tier::Naive,
             level: game::balance::Level::Start,
             dive: Dive {
                 name: "Caves".into(),

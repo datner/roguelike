@@ -4,7 +4,7 @@
 
 use std::fmt::Write as _;
 
-use game::balance::End;
+use game::balance::{End, Tier};
 
 use crate::floors::DiveRow;
 use crate::growth::{Entry as GrowthEntry, effective_level, growth_json};
@@ -32,8 +32,9 @@ const SWEEP_COLUMNS: [&str; 14] = [
 ];
 
 /// `frozen` is 0 for the learning build and 1 for its twin; `max_hp` the health ceiling on
-/// leaving the floor; `eff_level` the sweep level the build's XP equals, times 100.
-const FLOOR_COLUMNS: [&str; 18] = [
+/// leaving the floor; `eff_level` the sweep level the build's XP equals, times 100; `tier`
+/// indexes `tiers`, last so the older columns keep their indices.
+const FLOOR_COLUMNS: [&str; 19] = [
     "build",
     "level",
     "dive",
@@ -52,6 +53,7 @@ const FLOOR_COLUMNS: [&str; 18] = [
     "frozen",
     "max_hp",
     "eff_level",
+    "tier",
 ];
 const FROZEN: usize = 15;
 const FIGHT_COLUMNS: [&str; 3] = ["floor_row", "keys", "hp_lost"];
@@ -105,6 +107,9 @@ pub fn json(dives: &[DiveRow], sweep: Option<&Sweep>) -> String {
     let mut fights: Vec<Vec<i64>> = Vec::new();
     // The same floors for `stats`, whose subject is a build at a level.
     let mut subjects = Dict::default();
+    // Each subject's tier, by subject index, so the statistics compare within a tier.
+    let mut subject_tiers: Vec<Tier> = Vec::new();
+    let mut tiers = Dict::default();
     let mut checkpoints: Vec<Floor> = Vec::new();
     let mut outcomes: Vec<Outcome> = Vec::new();
     let mut fight_costs: Vec<(usize, f64)> = Vec::new();
@@ -139,6 +144,10 @@ pub fn json(dives: &[DiveRow], sweep: Option<&Sweep>) -> String {
         let dive = names.id(&row.dive.name);
         let level = i64::from(row.level.number());
         let subject = usize::try_from(subjects.id(&row.name())).unwrap_or(0);
+        if subject == subject_tiers.len() {
+            subject_tiers.push(row.tier);
+        }
+        let tier = tiers.id(row.tier.name());
         for (seed, run) in row.runs.iter().enumerate() {
             outcomes.push(Outcome {
                 subject,
@@ -192,6 +201,7 @@ pub fn json(dives: &[DiveRow], sweep: Option<&Sweep>) -> String {
                     0,
                     i64::from(floor.max_hp),
                     eff(&row.build, xp).unwrap_or(-1),
+                    tier,
                 ]);
                 growth.push(entry(
                     subject,
@@ -232,6 +242,7 @@ pub fn json(dives: &[DiveRow], sweep: Option<&Sweep>) -> String {
                     1,
                     i64::from(floor.max_hp),
                     eff(&row.build, xp).unwrap_or(-1),
+                    tier,
                 ]);
                 growth.push(entry(
                     subject,
@@ -268,10 +279,11 @@ pub fn json(dives: &[DiveRow], sweep: Option<&Sweep>) -> String {
         }
     }
     let mut out = format!(
-        "{{\"version\":1,\"builds\":{},\"causes\":{},\"dives\":{},\"scenarios\":{},\n\"floors\":{},\n\"fights\":{}",
+        "{{\"version\":1,\"builds\":{},\"causes\":{},\"dives\":{},\"tiers\":{},\"scenarios\":{},\n\"floors\":{},\n\"fights\":{}",
         builds.json(),
         causes.json(),
         names.json(),
+        tiers.json(),
         scenarios.json(),
         table(&FLOOR_COLUMNS, &floors),
         table(&FIGHT_COLUMNS, &fights),
@@ -298,7 +310,7 @@ pub fn json(dives: &[DiveRow], sweep: Option<&Sweep>) -> String {
     let _ = write!(
         out,
         ",\n\"stats\":{{\"survival\":{}",
-        survival_json(&checkpoints, &subjects.0, names.0.len()),
+        survival_json(&checkpoints, &subjects.0, &subject_tiers, names.0.len()),
     );
     if let Some(sweep) = sweep {
         let _ = write!(
@@ -334,6 +346,7 @@ pub fn json(dives: &[DiveRow], sweep: Option<&Sweep>) -> String {
         ",\n\"spread\":{}",
         spread_json(&Spread {
             subjects: &subjects.0,
+            tiers: &subject_tiers,
             dives: names.0.len(),
             columns: &FLOOR_COLUMNS[first..=last],
             floors: &floor_values,
@@ -403,6 +416,7 @@ mod tests {
         let rows = vec![DiveRow {
             twins: Vec::new(),
             build: "pit fighter".to_string(),
+            tier: game::balance::Tier::Naive,
             level: game::balance::Level::At(10),
             dive,
             runs: vec![
@@ -425,16 +439,24 @@ mod tests {
         assert_eq!(parsed["builds"], serde_json::json!(["pit fighter"]));
         assert_eq!(parsed["causes"], serde_json::json!(["goblin"]));
         assert_eq!(parsed["dives"], serde_json::json!(["Caves"]));
-        assert_eq!(parsed["floors"]["columns"].as_array().unwrap().len(), 18);
-        // No sweep, so no effective level: -1.
+        assert_eq!(parsed["tiers"], serde_json::json!(["naive"]));
+        assert_eq!(parsed["floors"]["columns"].as_array().unwrap().len(), 19);
+        assert_eq!(parsed["floors"]["columns"][FROZEN], "frozen");
+        // No sweep, so no effective level: -1. The last column is the tier.
         assert_eq!(
             parsed["floors"]["rows"],
             serde_json::json!([
-                [0, 10, 0, 0, 1, 15, 6, 3, 4, 6, 3, 1, 1, 0, -1, 0, 20, -1],
-                [0, 10, 0, 0, 2, 25, 8, 4, 4, 0, 0, 2, 1, 2, 0, 0, 20, -1],
-                [0, 10, 0, 1, 1, 10, 6, 3, 4, 6, 3, 0, 1, 0, -1, 0, 20, -1],
-                [0, 10, 0, 1, 2, 20, 10, 5, 4, 6, 3, 1, 1, 1, -1, 0, 20, -1],
+                [0, 10, 0, 0, 1, 15, 6, 3, 4, 6, 3, 1, 1, 0, -1, 0, 20, -1, 0],
+                [0, 10, 0, 0, 2, 25, 8, 4, 4, 0, 0, 2, 1, 2, 0, 0, 20, -1, 0],
+                [0, 10, 0, 1, 1, 10, 6, 3, 4, 6, 3, 0, 1, 0, -1, 0, 20, -1, 0],
+                [
+                    0, 10, 0, 1, 2, 20, 10, 5, 4, 6, 3, 1, 1, 1, -1, 0, 20, -1, 0
+                ],
             ])
+        );
+        assert_eq!(
+            parsed["stats"]["survival"]["tiers"],
+            serde_json::json!(["naive"])
         );
         // No twins, so no growth cells.
         assert_eq!(parsed["stats"]["growth"]["cells"], serde_json::json!([]));
@@ -476,6 +498,7 @@ mod tests {
         let rows = vec![DiveRow {
             twins: vec![twin],
             build: "pit fighter".to_string(),
+            tier: game::balance::Tier::Naive,
             level: game::balance::Level::Start,
             dive,
             runs: vec![run(End::Depth)],
@@ -514,6 +537,7 @@ mod tests {
             own: vec![("pit fighter".into(), 5)],
             levels: vec![1, 2],
             xp: vec![("pit fighter".into(), vec![10, 30])],
+            tiers: Vec::new(),
             cells: vec![crate::sweep::Cell {
                 build: "pit fighter".into(),
                 scenario: "near".into(),

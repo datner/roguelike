@@ -6,4 +6,5 @@
     origin: "Wanderer",
     policy: [Perform("Trip"), Draw(far: 4), Fire, Bump],
     tactics: [Chokepoint],
+    tier: Careful,
 )
