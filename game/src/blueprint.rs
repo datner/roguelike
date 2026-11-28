@@ -249,6 +249,8 @@ pub struct Blueprints {
     reasons: crate::reason::Reasons,
     /// What to tell a newcomer the first time a thing happens (`data/hints.ron`).
     hints: crate::hint::Hints,
+    /// The rarities a rolled thing's odds come from (`data/rarity.ron`, docs/plans/vaults.md).
+    rarities: crate::rarity::Rarities,
     /// What an action can be (`data/means.ron`, ADR 0037).
     means: crate::means::MeansTable,
     /// What damages can be (`data/damage.ron`, ADR 0037).
@@ -336,6 +338,9 @@ pub enum BlueprintError {
     BadReasons(String),
     /// A hint listed twice or wordless (`hint::Hints::new`).
     BadHints(String),
+    /// `data/rarity.ron` lists no rarity, one twice, odds 0, or odds not summing to 100
+    /// (`rarity::Rarities::new`).
+    BadRarity(String),
     BadMeans(String),
     /// `data/damage.ron` is malformed.
     BadDamageType(String),
@@ -376,6 +381,7 @@ impl std::fmt::Display for BlueprintError {
             Self::BadLegacy(why) => write!(f, "data/legacy.ron: {why}"),
             Self::BadReasons(why) => write!(f, "data/reasons.ron: {why}"),
             Self::BadHints(why) => write!(f, "data/hints.ron: {why}"),
+            Self::BadRarity(why) => write!(f, "rarity.ron: {why}"),
             Self::BadMeans(why) => write!(f, "means: {why}"),
             Self::BadDamageType(why) => write!(f, "damage types: {why}"),
             Self::BadTelling(why) => write!(f, "data/telling: {why}"),
@@ -475,6 +481,7 @@ impl Blueprints {
             .with_origins(crate::origin::read(data)?)?
             .with_phases(phase::read(data)?)?
             .with_dungeons(dungeon::read_dir(&data.join("dungeons"))?)?
+            .with_rarities(crate::rarity::read(data)?)
             .with_legacy(crate::legacy::read(data)?)?
             .with_reasons(crate::reason::read(data)?)
             .with_hints(crate::hint::read(data)?)
@@ -703,6 +710,7 @@ impl Blueprints {
             telling: crate::telling::Words::default(),
             reasons: crate::reason::Reasons::default(),
             hints: crate::hint::Hints::default(),
+            rarities: crate::rarity::Rarities::default(),
             means: crate::means::MeansTable::default(),
             damage_types: crate::damage_type::DamageTypeTable::default(),
         })
@@ -863,6 +871,15 @@ impl Blueprints {
     pub fn with_hints(mut self, hints: crate::hint::Hints) -> Self {
         self.hints = hints;
         self
+    }
+
+    pub fn with_rarities(mut self, rarities: crate::rarity::Rarities) -> Self {
+        self.rarities = rarities;
+        self
+    }
+
+    pub fn rarities(&self) -> &crate::rarity::Rarities {
+        &self.rarities
     }
 
     pub fn hints(&self) -> &crate::hint::Hints {

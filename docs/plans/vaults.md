@@ -3,7 +3,7 @@ permalink: roguelike/plans/vaults
 title: vaults
 type: note
 status: open
-open_slices: 6
+open_slices: 5
 ---
 
 # Plan: vaults — handmade set pieces stamped into rolled floors
@@ -126,7 +126,7 @@ the last runs it whole.
 Sites below were found by query on 2026-11-28 (`497056f`). If a named line has moved, find it by
 the code quoted beside it, not by the number.
 
-### 1. Rarity — open (mechanical)
+### 1. Rarity — done (mechanical)
 
 - Add `game/src/rarity.rs` (`mod rarity;` in `lib.rs`, `pub use rarity::{Rarities, Rarity};`
   beside the other content types), with this API; bodies below:

@@ -58,6 +58,7 @@ pub mod origin;
 pub mod phase;
 pub mod prio;
 pub mod ranged;
+mod rarity;
 pub mod reason;
 pub mod rest;
 pub mod rng;
@@ -116,6 +117,7 @@ pub use phase::{
     Palette, Phase, PhaseView, Rule, Weather, WeatherKind, air, phases, wait_refusal, weather,
 };
 pub use ranged::Trail;
+pub use rarity::{Rarities, Rarity};
 pub use rest::{rest_refusal, rest_step};
 pub use rng::Rngs;
 pub use rooms::RoomsParams;
