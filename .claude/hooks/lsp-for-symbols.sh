@@ -14,14 +14,20 @@ grep -qE '(^|[;&|]\s*)rg\b' <<<"$cmd" || exit 0
 key=$(jq -r '[.session_id, .agent_id] | map(select(. != null)) | join("-")' <<<"$input")
 seen="${TMPDIR:-/tmp}/lsp-for-symbols-${key:-none}"
 
+# rg's own flags are not patterns: `--type rust` read as the keyword `type` made
+# `rust` a blocked "symbol" for the rest of the session.
+pattern_text=$(sed -E \
+  -e 's/--(type-add|type-not|type|glob|iglob)([= ]+)[^ ]+//g' \
+  -e 's/(^|[[:space:]])-[tTg][[:space:]]*[^ ]+//g' <<<"$cmd")
+
 kw='\b(fn|struct|enum|trait|impl|type|mod|const|static|macro_rules!)\s+'
 # `fn name` and `fn (a|b|c)` alike: every name after a keyword.
-names=$(grep -oE "${kw}(\(?[A-Za-z_][A-Za-z0-9_|]*)" <<<"$cmd" |
+names=$(grep -oE "${kw}(\(?[A-Za-z_][A-Za-z0-9_|]*)" <<<"$pattern_text" |
   sed -E "s/^[a-z_!]+[[:space:]]+\(?//" | tr '|' '\n' | grep -E '^[A-Za-z_]' | sort -u)
 
 if [[ -z $names && -s $seen ]]; then
   # A retry without the keyword: any word of the command that was blocked before.
-  names=$(grep -oE '[A-Za-z_][A-Za-z0-9_]{2,}' <<<"$cmd" | sort -u | grep -xFf "$seen")
+  names=$(grep -oE '[A-Za-z_][A-Za-z0-9_]{2,}' <<<"$pattern_text" | sort -u | grep -xFf "$seen")
   again=1
 fi
 [[ -n $names ]] || exit 0
