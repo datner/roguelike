@@ -5,8 +5,23 @@
 # still reached for rg every time, so the lookup is refused with the LSP call.
 # Agents then retried the same rg without the keyword (`rg "fn x" -A40` →
 # `rg "x"`), so a blocked name stays blocked for the rest of the session.
+# PostToolUse(LSP): an answer that it is still indexing left the agent with no
+# LSP and no rg, and it thrashed; so rg is let through until the LSP answers.
 input=$(cat) || exit 0
 command -v jq >/dev/null || exit 0
+
+key=$(jq -r '[.session_id, .agent_id] | map(select(. != null)) | join("-")' <<<"$input")
+seen="${TMPDIR:-/tmp}/lsp-for-symbols-${key:-none}"
+indexing="$seen.indexing"
+
+if [[ $(jq -r '.hook_event_name // empty' <<<"$input") == PostToolUse ]]; then
+  if jq -e '.tool_response | tostring | test("not finished indexing")' <<<"$input" >/dev/null; then
+    : >"$indexing"
+  else
+    rm -f "$indexing"
+  fi
+  exit 0
+fi
 
 cmd=$(jq -r '.tool_input.command // empty' <<<"$input")
 # Only an rg/grep that reads files or paths is a lookup. One fed by a pipe
@@ -35,15 +50,16 @@ for ((i = 0; i < ${#cmd}; i++)); do
 done
 scan=$(sed -E 's/^[[:space:]]+//' <<<"$segs" | grep -E '^(rg|grep|egrep|fgrep)([[:space:]]|$)')
 [[ -n $scan ]] || exit 0
-
-key=$(jq -r '[.session_id, .agent_id] | map(select(. != null)) | join("-")' <<<"$input")
-seen="${TMPDIR:-/tmp}/lsp-for-symbols-${key:-none}"
+[[ -e $indexing ]] && exit 0
 
 # rg's own flags are not patterns: `--type rust` read as the keyword `type` made
 # `rust` a blocked "symbol" for the rest of the session.
+# A path (`Tile::Boulder`) searches uses, not a definition; rg finds those as
+# well as findReferences does and cheaper, so paths are not names here.
 pattern_text=$(sed -E \
   -e 's/--(type-add|type-not|type|glob|iglob)([= ]+)[^ ]+//g' \
-  -e 's/(^|[[:space:]])-[tTg][[:space:]]*[^ ]+//g' <<<"$scan")
+  -e 's/(^|[[:space:]])-[tTg][[:space:]]*[^ ]+//g' \
+  -e 's/[A-Za-z_][A-Za-z0-9_]*(::[A-Za-z_][A-Za-z0-9_]*)+//g' <<<"$scan")
 
 kw='\b(fn|struct|enum|trait|impl|type|mod|const|static|macro_rules!)\s+'
 # `fn name` and `fn (a|b|c)` alike: every name after a keyword.
@@ -59,7 +75,7 @@ names=$(
 )
 # A keyword with no name (`^fn |^    fn `) lists a file's symbols: documentSymbol.
 if [[ -z $names ]] && grep -qE "${kw}(\||\"|'|\)|\$)" <<<"$pattern_text"; then
-  echo 'Blocked: that rg lists symbols by keyword. Use LSP documentSymbol on the file (ToolSearch "select:LSP" once), or scripts/map.sh --sigs <path>.' >&2
+  echo 'Blocked: that rg lists symbols by keyword. Only that part of the call is refused: resend the same call with scripts/map.sh --sigs <path> in its place, its other commands kept. LSP documentSymbol on the file also works (ToolSearch "select:LSP" once).' >&2
   exit 2
 fi
 
@@ -91,15 +107,14 @@ files=$(grep -oE '[A-Za-z0-9_./-]+\.rs\b' <<<"$cmd" | sort -u)
   else
     echo "Blocked: that rg looks up Rust symbols ($list)."
   fi
-  echo "To read it: scripts/item.sh $first (Type::method for a method; --range for the Read an Edit needs). One call, exactly the item."
-  echo "To find it or its uses, do this instead, now (don't skip the lookup and guess):"
-  echo '1. ToolSearch query "select:LSP" (once per session; skip if LSP is already loaded).'
+  echo "Only that rg is refused. Resend the same call with it replaced by \`scripts/item.sh $first [PATH]\` (one per name; Type::method for a method), keeping the call's other commands: item.sh prints exactly the item, doc comment included, and --range gives the Read an Edit needs."
+  echo "To find where it is used or called (don't skip the lookup and guess): LSP (ToolSearch \"select:LSP\" once),"
   if [[ $(wc -l <<<"$files") -eq 1 && -n $files ]]; then
-    echo "2. LSP operation documentSymbol on $files: every symbol in it with its line, in one call."
+    echo "documentSymbol on $files for its line, then findReferences / incomingCalls from it."
   else
-    echo "2. LSP operation workspaceSymbol, query \"$first\" (one per name): its file and line."
+    echo "workspaceSymbol \"$first\" for its file and line, then findReferences / incomingCalls from it."
   fi
-  echo "3. Read the file at those lines with offset/limit, or LSP findReferences / incomingCalls from one."
-  echo "rg stays for text that is not a symbol (log lines, data names, doc phrases)."
+  echo "If the LSP answers that it has not finished indexing, rg is allowed until it answers."
+  echo "rg stays for what is not a definition: uses (Type::Variant), names by regex (fn [a-z_]*camp), log lines, data names, doc phrases."
 } >&2
 exit 2

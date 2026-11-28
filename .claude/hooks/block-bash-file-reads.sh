@@ -62,7 +62,7 @@ while IFS= read -r seg; do
   # Unquoted on purpose: split into words (set -f keeps them from globbing).
   # shellcheck disable=SC2086
   *) if ((! piped)) && reads_file $seg; then
-    echo "Blocked: don't read files through Bash. Use Read (offset/limit for a range); parallel calls are fine. Piping command output into head/tail is fine. rg's context stays under 10 lines; past that, Read from the rg -n line." >&2
+    echo "Blocked: don't read files through Bash. Only that part of the call is refused: resend the call's other commands as they were, with a Read (offset/limit for a range) beside it in the same turn. Piping command output into head/tail is fine. rg's context stays under 10 lines; past that, Read from the rg -n line." >&2
     exit 2
   fi ;;
   esac
