@@ -48,6 +48,22 @@ the GDD's "stepping back is not free" asks, and the styles make it theirs.
   picks the seam; the order (blow, then the move or shot, unless refused) is fixed here.
 - **A hit does not stop the mover**, except through a style (brawling, below). A miss costs the
   mover nothing.
+- **Edge cases, decided:**
+  - A sprint is checked step by step; only the step that leaves reach provokes.
+  - Reach is the punisher's melee reach as its weapon shape gives it (the rapier's strike-through
+    counts); a thrown or shot weapon never punishes.
+  - The free blow is a reaction, so a riposte to it is one reaction deeper, under `MAX_REACTIONS`.
+  - It is not an action of the punisher's: it costs it no time and never breaks its chain of a
+    form. It spends an opening on the mover like any blow; it breaks the mover's wind-up as any
+    opening made does (ADR 0036).
+  - Only foes punish (by `side`), never allies; a sleeper or a creature that does not perceive the
+    mover never does.
+  - The warning is shown once per fight for each kind (a step, a shot), not before every step,
+    so a fight with several foes does not nag.
+- **Unverified seam (why slice 1 is `design`):** an Attempt asks the actor's and participants'
+  parts (`docs/events.md`); a punisher is neither. Slice 1 finds or makes the place where a
+  bystander answers another's action, and records it in `docs/events.md` (and an ADR if it is a
+  new kind of question).
 - **Hostiles choose by what they are** (owner's idea, decided here as data): a hostile that is
   not fleeing never steps out of a foe's reach and never shoots inside it, unless its blueprint
   has `Skittish`; it fights from where it stands (an archer with its knife or bow-bump). A
