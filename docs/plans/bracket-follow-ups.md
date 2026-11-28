@@ -56,6 +56,13 @@ place. And no serializer should quietly depend on a table nobody set.
   - `TechniqueView.blocked` is that refusal, worded.
   - AI and aim keep calling `ready`/`footprint`, which now return `Result<_, ReasonId>`. Aim words
     the reason where it shows one.
+  - Departure (slice 3): `inspect`/`ready` return `technique::Refusal`, not a bare `ReasonId`:
+    `Reason { reason, need }` keeps the unmet need's index, and `Shot(String)` carries
+    `ranged::ready_fire`'s words until `ranged` has reasons (out of scope). `footprint`, `loosed`
+    and `fired` return `Refusal` too. `Perform::unreachable` gives a `Reason`'s reason, and
+    `not_ready` for a `Shot`. The refused input decides from `action::preview` whether it is
+    refused, then words it from `ready`/`footprint` again with `Refusal::words`: the same world,
+    so the same refusal, and the shot keeps its own words.
 - **Damage types keep the scoped table, made loud.** The follow-up asked to move them to
   `resolved` components. That would mean a name twin and a `CustomSaved` arm for each of seven
   plain components (`Armor`, `Natural`, `Throwable`, `SpellDamage`, `Blast`, `Projectile`,
