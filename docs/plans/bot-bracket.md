@@ -74,8 +74,8 @@ melee finding (hazard ratio ~1.2 against 0.17 for the veteran) compares against 
     scenarios for `sabre after 10` and `tri-sword after 10` (and their tiers). The doll sweep keeps
     its skill-level axis: it measures a weapon's curve, and the page labels it "skill level
     (dolls)".
-  - Per-skill XP per floor is a new `FloorRun` field (`xp_by_skill: BTreeMap<String, u32>`); the
-    summed `xp` stays.
+  - Per-skill XP per floor is `FloorRun.xp` (`BTreeMap<String, u32>`, already by skill name); no
+    new field.
 - **The owner's floors, recorded** (owner: a per-floor log now; replays later replace it):
   `front` appends one line per floor left to `<saves dir>/floors.csv`:
   `character,origin,dungeon,phase,depth,keypresses,hp_lost,max_hp,died_to` (`died_to` empty when

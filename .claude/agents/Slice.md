@@ -78,6 +78,9 @@ CLAUDE.md applies in full; these are the parts that matter most here.
    literals is one `ast-grep run -l rust -p … -r …` rewrite, not one Edit per
    literal (slice 1: ~11 calls). Read windows are at most 150 lines, taken
    from `item.sh --range`, never guessed (slice 1: five blocked Reads).
+   When you do not build a Decisions bullet as written, edit that bullet in
+   the same commit (slice 2 left it contradicting the slice text); when you
+   delete a data file, say in the report what else read it.
    Update the docs that describe what you changed (`game/CLAUDE.md`, the
    GDD section the plan names, the glossary for a new term) in the same
    commit, or list each one skipped under `Open`.
