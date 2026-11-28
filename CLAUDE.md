@@ -57,6 +57,13 @@ errors, map --sigs, rg/fd, Read, Edit); these are the rest.
 
 ## Reading policy
 
+- Know before you read: a question about how the game works, why it is
+  built so, or where something is decided starts with `bm_search` (project
+  `roguelike`), and the answer comes from the hits' sections. The tools below
+  are for reading what a search pointed at, and code is for checking or
+  filling a gap; a gap or a contradiction found there is fixed in the doc
+  the same turn. A hook (`kb-first.sh`) blocks reading `docs/` until the
+  session has searched.
 - Orient from `docs/MAP.md` one crate at a time: `scripts/doc.sh docs/MAP.md
   game` (or `front`, `gui`, `bench`).
 - Read a whole file only if you're editing it.
@@ -67,13 +74,13 @@ errors, map --sigs, rg/fd, Read, Edit); these are the rest.
 - Other long docs (`docs/gdd.md`, a long ADR or CLAUDE.md): `scripts/doc.sh
   FILE` outlines it (headings, sizes, opening words), `doc.sh FILE PART...`
   prints the parts a task touches by words of their heading.
-- "Where do the docs say anything about X" (across the GDD, plans, ADRs,
-  memory): `bm_search` in the knowledge base below, then read the hit's part.
 
 ## Knowledge base
 
-`docs/` is the basic-memory project `roguelike`. Load the `knowledge-base`
-skill before any `bm_*` call or writing a memory note. Memory: what the user
+`docs/` is the basic-memory project `roguelike`. Searching and reading need
+no skill: `bm_search`/`bm_read` with `project: "roguelike"`. Load the
+`knowledge-base` skill before writing to it (`bm_write`, `bm_edit`, a memory
+note) or for its search filters. Memory: what the user
 has taught about working here, one note each in `docs/memory/`, indexed
 below; save a correction or confirmed approach there (auto-memory is off).
 

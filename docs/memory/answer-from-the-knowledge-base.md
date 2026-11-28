@@ -18,3 +18,4 @@ To explain how the game works (a system, a seam, what goes through what), search
 - part_of [[Memory]]
 - relates_to [[Keep the knowledge base current]]
 - relates_to [[events]]
+- [apply] Enforced by `.claude/hooks/kb-first.sh` (docs reads blocked until a `bm_search`) and step 2 of the SessionStart checklist; searching needs no skill load.
