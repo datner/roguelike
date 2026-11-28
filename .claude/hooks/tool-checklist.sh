@@ -1,18 +1,16 @@
 #!/usr/bin/env bash
-# SessionStart: puts the start-of-task tool checklist into the session's
-# context (on startup, resume, clear and compaction alike), because a line in
-# CLAUDE.md and a memory were both not enough to keep the agent using its tools.
+# SessionStart: puts the tool checklist into the session's context (on
+# startup, resume, clear and compaction alike), because a line in CLAUDE.md
+# and a memory were both not enough to keep the agent using its tools.
 set -euo pipefail
 
 read -r -d '' checklist <<'EOF' || true
-Tool checklist for this project (run it at the start of each task, and again after compaction or a background job):
-1. IDE: the mcp__ide__* tools are optional (the editor may be closed). Nothing below depends on them.
-2. Knowledge first: any question about how the game works, why it is built so, or where something is decided starts with bm_search (project "roguelike") over docs/. Load the tools with LSP in one ToolSearch ("select:LSP,mcp__plugin_hm_basic-memory__bm_search,mcp__plugin_hm_basic-memory__bm_read"). Answer from the hits' sections (bm_read with section, or scripts/doc.sh FILE PART); go to code only for the names the docs gave, to check or fill a gap. If code and docs disagree, fix the doc in the same turn. Reading docs/ before a search is blocked by a hook.
-3. LSP: load it (ToolSearch "select:LSP") and use goToDefinition / findReferences / incomingCalls for symbols. Never rg for a symbol.
-4. Compile errors come from the LSP: rust-analyzer's diagnostics arrive on their own after an Edit or Write (a new-diagnostics note). They lag a moment and can show a state another agent is mid-way through, so read the latest. Run `cargo check -q 2>&1 | head -30` only if none has arrived and the next step needs a clean build; never build just to find errors that a diagnostic already gave.
-5. A module's API: scripts/map.sh --sigs <path>, before opening the file.
-6. Text search: rg in Bash (several searches can share one call); finding files: fd. Reading: Read with offset/limit. Never cat/sed/head on files.
-7. Changes: Edit/Write (the rustfmt hook runs). Repeated multi-site edits mean the design needs fixing or a tool, not a script.
+Tool checklist (each task, and again after compaction):
+1. Knowledge first: a question about how the game works, why, or where something is decided starts with bm_search (project "roguelike"; basic-memory's tools are loaded). Answer from the hits' sections (bm_read with section). Code only checks or fills a gap; fix the doc where it is wrong. Reading docs/ before a search is blocked.
+2. Symbols: the LSP (ToolSearch "select:LSP" once): workspaceSymbol by name, then goToDefinition / findReferences / incomingCalls. An rg for a definition is blocked. Its first query waits for indexing.
+3. Compile errors: the LSP's diagnostics arrive after an Edit or Write; read the latest. `cargo check -q 2>&1 | tail -30` only if none came and the next step needs a clean build.
+4. Text that is not a symbol: rg (several in one call); files: fd; a module's API: scripts/map.sh --sigs <path>; reading: Read with offset/limit (cat/sed/head on files are blocked).
+5. Changes: Edit/Write (rustfmt runs). Repeated multi-site edits mean the design needs fixing or a tool.
 EOF
 
 jq -n --arg context "$checklist" \

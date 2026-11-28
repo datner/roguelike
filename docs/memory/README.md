@@ -11,7 +11,7 @@ How the user wants Claude to work on this repo: corrections and confirmed approa
 How to write one: the `knowledge-base` skill.
 
 ## Notes
-- [[Use the project tools]] — start-of-task checklist: LSP (symbols and compile errors), map --sigs, rg/Read, Edit
+- [[Use the project tools]] — start-of-task checklist: knowledge base, LSP (symbols and compile errors), rg/Read, Edit; hooks enforce the first two
 - [[Use the LSP]] — LSP first for symbols; rg only for non-symbol text
 - [[Fix the need for batch edits]] — repeated multi-site edits mean the design is wrong
 - [[Commits and breaking changes]] — commit at slice ends without asking; land by rebase, never a merge commit; breaking changes OK
