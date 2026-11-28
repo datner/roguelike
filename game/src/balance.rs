@@ -637,6 +637,8 @@ fn lost(state: &GameState, doll: Entity) -> i64 {
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Summary {
     pub mean: f64,
+    /// Median damage per turn (the headlines' figure; the mean is skewed by a few lucky runs).
+    pub median: f64,
     /// 10th and 90th percentile of damage per turn.
     pub low: f64,
     pub high: f64,
@@ -686,6 +688,7 @@ pub fn summarize(runs: &[Run]) -> Summary {
     let blows = f64::from((landed + misses).max(1));
     Summary {
         mean: per_turn.iter().sum::<f64>() / per_turn.len() as f64,
+        median: at(0.5),
         low: at(0.1),
         high: at(0.9),
         landed: f64::from(landed) / blows,

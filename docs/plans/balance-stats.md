@@ -3,7 +3,7 @@ permalink: roguelike/plans/balance-stats
 title: balance-stats
 type: note
 status: open
-open_slices: 5
+open_slices: 4
 ---
 
 # Plan: balance-stats — the bench as data for analysis
@@ -273,7 +273,7 @@ Done when: the tests pass, `cargo balance --full` finishes with the sweep in `be
 plain `cargo balance --check` still passes, `scripts/check.sh --changed` is green, the slice is
 marked done and committed.
 
-### 5. Headlines — open (development)
+### 5. Headlines — done (development)
 
 - Rewrite `bench::report` and `floors::report` to the Headlines in Decisions; `bench::json` keeps
   every number it has now (the page's older sections still read them until slice 8).

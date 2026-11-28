@@ -299,10 +299,9 @@ pub fn report(out: &mut String, rows: &[DiveRow], seeds: u64, targets: &Targets)
         out,
         "The floor bot (`docs/plans/floor-bot.md`) plays each build from camp through real floors, \
          {seeds} seeds per dive: it fights what it sees with its policy and explores the rest. \
-         Keypresses count a run of explore steps as one. Per floor, over the runs that reached \
-         it: mean (10th–90th percentile). Targets are `bench/targets.ron`; minutes assume {} \
-         keypresses an hour.",
-        targets.actions_per_hour
+         Per dive and build: the share of runs that reached the last floor (or explored the \
+         bottom), the median floors reached, and what killed the most runs (its share of all \
+         runs). Per-floor numbers are in `bench/report.json`. Targets are `bench/targets.ron`."
     );
     let misses = targets::misses(rows, targets);
     if !misses.is_empty() {
@@ -334,133 +333,24 @@ pub fn report(out: &mut String, rows: &[DiveRow], seeds: u64, targets: &Targets)
         );
         let _ = writeln!(
             out,
-            "| build | floor | reached | keypresses | turns | XP (most to) | HP lost | rested | fights | fight length | materials |"
+            "| build | reached last floor | median depth | top death cause |\n|---|---|---|---|"
         );
-        let _ = writeln!(out, "|---|---|---|---|---|---|---|---|---|---|---|");
-        let mine: Vec<&DiveRow> = rows.iter().filter(|row| &row.dive == dive).collect();
-        for row in &mine {
-            for (index, floor) in floors(&row.runs).iter().enumerate() {
-                let top = floor
-                    .top_skill
-                    .as_ref()
-                    .map_or_else(String::new, |(skill, xp)| format!(" ({skill} {xp:.0})"));
-                let _ = writeln!(
-                    out,
-                    "| {} | {} | {}/{} | {} | {:.0} | {:.0}{top} | {:.1} | {:.0} | {:.1} | {} | {:.1} |",
-                    row.name(),
-                    index + 1,
-                    floor.reached,
-                    row.runs.len(),
-                    spread(&floor.keypresses, 0),
-                    floor.turns,
-                    floor.xp,
-                    floor.hp_lost,
-                    floor.rested,
-                    floor.fights,
-                    spread(&floor.fight, 1),
-                    floor.materials,
-                );
-            }
-        }
-        let _ = writeln!(out);
-        for row in &mine {
+        for row in rows.iter().filter(|row| &row.dive == dive) {
+            let n = row.runs.len().max(1) as f64;
             let ended = endings(&row.runs);
-            let causes: Vec<String> = ended
-                .causes
-                .iter()
-                .map(|(cause, count)| format!("{cause} {count}"))
-                .collect();
-            let causes = if causes.is_empty() {
-                String::new()
-            } else {
-                format!(" ({})", causes.join(", "))
-            };
-            let bottom = if ended.bottom > 0 {
-                format!(", {} explored the bottom", ended.bottom)
-            } else {
-                String::new()
-            };
-            let _ = writeln!(
-                out,
-                "- **{}**: {} reached floor {}{bottom}, {} died{causes}, {} stuck.",
-                row.name(),
-                ended.depth,
-                dive.floors,
-                ended.died,
-                ended.stuck
+            let last = (ended.depth + ended.bottom) as f64 / n * 100.0;
+            let mut depths: Vec<usize> = row.runs.iter().map(|run| run.floors.len()).collect();
+            depths.sort_unstable();
+            let median = depths.get(depths.len() / 2).copied().unwrap_or(0);
+            let top = ended.causes.first().map_or_else(
+                || "—".to_string(),
+                |(cause, count)| {
+                    let cause = if cause.is_empty() { "unknown" } else { cause };
+                    format!("{cause} {:.0}%", *count as f64 / n * 100.0)
+                },
             );
+            let _ = writeln!(out, "| {} | {last:.0}% | {median} | {top} |", row.name());
         }
-        varieties(out, &mine);
-        progression(out, &mine, targets);
-    }
-}
-
-/// Per build over the whole dive, not per floor (a floor has too few won fights to say much): how
-/// many action kinds its won fights used. `kinds` is the mean distinct kinds per won fight,
-/// `kinds pooled` the kinds holding 5% or more of all acting turns, `most used` the commonest, all over
-/// acting turns (not `approach` or `wait`); `approach` is the share of won-fight turns left out.
-fn varieties(out: &mut String, rows: &[&DiveRow]) {
-    let _ = writeln!(
-        out,
-        "\n| build | won fights | kinds | kinds pooled | most used | approach |\n|---|---|---|---|---|---|"
-    );
-    for row in rows {
-        let variety = variety(&row.runs);
-        let most = variety.most.as_ref().map_or_else(
-            || "-".to_string(),
-            |(kind, share)| format!("{kind} {:.0}%", share * 100.0),
-        );
-        let _ = writeln!(
-            out,
-            "| {} | {} | {:.1} | {} | {most} | {:.0}% |",
-            row.name(),
-            variety.won,
-            variety.kinds,
-            variety.pooled,
-            variety.approach * 100.0
-        );
-    }
-}
-
-/// Per build: the most-trained skill, the floors it takes to reach each
-/// target level, and minutes per floor.
-fn progression(out: &mut String, rows: &[&DiveRow], targets: &Targets) {
-    if targets.levels.is_empty() {
-        return;
-    }
-    let levels: Vec<String> = targets
-        .levels
-        .iter()
-        .map(|target| format!("floors to {}", target.level))
-        .collect();
-    let _ = writeln!(
-        out,
-        "\n| build | most trained | {} | minutes per floor |",
-        levels.join(" | ")
-    );
-    let _ = writeln!(out, "|---|---|{}---|", "---|".repeat(levels.len()));
-    for row in rows {
-        let Some(skill) = targets::top_skill(&row.runs) else {
-            continue;
-        };
-        let reaches: Vec<String> = targets
-            .levels
-            .iter()
-            .map(|target| targets::reach(&row.runs, &skill, target.level).label())
-            .collect();
-        let summaries = floors(&row.runs);
-        let keypresses = summaries
-            .iter()
-            .map(|floor| floor.keypresses.mean)
-            .sum::<f64>()
-            / summaries.len().max(1) as f64;
-        let _ = writeln!(
-            out,
-            "| {} | {skill} | {} | {:.1} |",
-            row.name(),
-            reaches.join(" | "),
-            keypresses * 60.0 / targets.actions_per_hour
-        );
     }
 }
 
@@ -471,13 +361,6 @@ fn range_text((low, high): (f64, f64)) -> String {
     } else {
         format!("{low}–{high}")
     }
-}
-
-fn spread(spread: &Spread, decimals: usize) -> String {
-    format!(
-        "{:.*} ({:.*}–{:.*})",
-        decimals, spread.mean, decimals, spread.low, decimals, spread.high
-    )
 }
 
 /// The Floors section as JSON: every dive row with its floors, endings and
@@ -670,12 +553,7 @@ mod tests {
         let mut out = String::new();
         report(&mut out, &[row()], 2, &Targets::default());
         let lines: Vec<&str> = out.lines().collect();
-        for expected in [
-            "### Caves",
-            "| bumper | 1 | 2/2 | 40 (30–50) | 400 | 40 (Melee 30) | 4.0 | 0 | 1.5 | 5.0 (3.0–8.0) | 2.0 |",
-            "| bumper | 2 | 2/2 | 30 (20–40) | 300 | 40 (Melee 30) | 4.0 | 0 | 0.5 | 6.0 (6.0–6.0) | 2.0 |",
-            "- **bumper**: 1 reached floor 2, 1 died (goblin 1), 0 stuck.",
-        ] {
+        for expected in ["### Caves", "| bumper | 50% | 2 | goblin 50% |"] {
             assert!(lines.contains(&expected), "{expected:?} not in\n{out}");
         }
     }

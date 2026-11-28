@@ -10,12 +10,15 @@ never type one into the page yourself.
 
 1. **Make the page.** `cargo balance --page <scratchpad>/balance.html` runs the bench and fills
    `bench/page.html` with its JSON, and with the committed `bench/report.json` for "What moved".
-2. **Read it.** Read the generated `bench/report.md`'s numbers (or `cargo balance --print`), and
-   `git log --oneline -15 -- data game/src bench` for what changed lately.
+2. **Read it.** Read the generated `bench/report.md` (the headlines: one row a build with XP to build,
+   damage per turn, damage taken and flags; one row a build per dive; Off target; or `cargo balance
+   --print`), and `git log --oneline -15 -- data game/src bench` for what changed lately. The
+   per-scenario numbers are in `bench/report.json` and the page, not the markdown.
 3. **Write the reading.** Replace the `<!--READING-->` comment in the generated page (not the template)
    with three to six short `<p>` paragraphs, plain words, no headings:
-   - what stands out: a flagged outlier, a build that runs dry inside the burst, a build far behind its
-     peers, a scenario that flips the order;
+   - what stands out, from the headline flags: an outlier, a build dominated by a peer, a build that runs
+     dry (in burst or not), a build far behind its peers; the per-scenario tables are the page's, so
+     look there only for a scenario that flips the order;
    - what moved since the committed report, and the commit that most likely moved it;
    - the floors: which builds survive how deep, what kills them, and the Off target list against
      `bench/targets.ron` (docs/plans/floor-bot.md); a "~" level is extrapolated, say so;
