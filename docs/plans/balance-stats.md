@@ -1,0 +1,256 @@
+---
+permalink: roguelike/plans/balance-stats
+title: balance-stats
+type: note
+status: open
+open_slices: 7
+---
+
+# Plan: balance-stats — the bench as data for analysis
+Summary: A doll sweep over skill levels 1–15 and 200-seed dives write raw rows to `bench/raw.json`, the balance page computes the statistics from them (survival hazards by cause, strength curves, the XP frontier, luck share, tail risk), and `bench/report.md` shrinks to headlines.
+Read first: `docs/plans/balance.md`, `docs/plans/floor-bot.md`, `docs/plans/bench-cli.md`,
+`docs/plans/fair-bench.md`, the header of `bench/src/main.rs`, `bench/page.html`, and the
+`dataviz` skill before any chart.
+
+## Goal
+
+The bench report is a stack of discrete tables: each build at the one skill level its file names,
+50 doll seeds, 20 dive seeds, a mean and a 10–90 spread. That says whether a build is out of line
+today; it can't say how a build grows, where and why builds die, how much of a result is luck, or
+whether "A beats B" would survive another 200 seeds. This plan makes the bench produce data rather
+than verdicts: a **sweep** of every listed build over skill levels 1–15, dives on 200 seeds logged
+as raw **checkpoint rows**, and a page that does the statistics. The checked-in bench report keeps
+only the headlines a diff should show.
+
+## Decisions
+
+- **What is committed.** `bench/report.md` (headlines) and `bench/report.json` (the numbers behind
+  them, which "What moved" and `--check` compare) stay committed. `bench/raw.json` is **not**: it is
+  gitignored and rewritten by every full `cargo balance`. Why: it is a few MB, every content change
+  rewrites all of it, a diff of it says nothing, and it is deterministic (ADR 0005), so any checkout
+  regenerates it. The page embeds it at `--page` time, so the published artifact carries the data.
+- **Parallelism is already there.** `bench/src/jobs.rs` `run_all` (bench-cli slice 2) runs one job
+  per run on every core with results in job order. The sweep and the bigger dives add jobs to it;
+  nothing new. Estimated on 10 cores: the sweep ~15 builds × 10 scenarios × 15 levels × 2 windows
+  × 200 seeds ≈ 900k runs at ~0.24 ms ≈ 25 s; dives at 200 seeds ≈ 10× today's ~20 s ≈ 3.5 min.
+  A full `cargo balance` becomes ~4 min; iterate with `--seeds 20` or `--build` (those only print).
+- **The sweep sets every skill the build lists to the level**, keeping its stats, gear,
+  techniques, style and policy. Why: one number per point ("this kit at skill L") is what a curve
+  needs; a build's own mix of levels is what `measure` already reports. Which builds are swept, the
+  levels and the seeds are data, `bench/sweep.ron`: `(levels: (1, 15), seeds: 200, builds: [...])`,
+  first filled with every build that has no `extends` (a `10` or `veteran` build is its base's
+  curve at another point). The build keeps no `Learner`, as in `run`.
+- **A level the build can't be dressed at is a gap, not an error.** If a technique or style refuses
+  a low skill, its policy entry falls through as at any refusal and the point is measured; if
+  `dress` itself fails, the cell is recorded missing and the curve shows the gap.
+- **Doll cells are summaries, dive rows are raw.** 900k doll runs as raw rows would be ~15 MB of
+  near-identical numbers; per cell (build, scenario, level, window) the sweep stores `n`, mean, sd,
+  p10/p25/p50/p75/p90 of damage per turn, and mean and p90 of damage taken per turn, computed in
+  Rust with `floors::Spread`. Dives are where seeds diverge, so every dive keeps one row per floor.
+- **A checkpoint is a floor's end** in a dive: the row is taken there, XP cumulative. A run's rows
+  stop at the floor it ended on.
+- **Per-fight numbers come from the game side.** `FloorRun.fights: Vec<u32>` (lengths) becomes
+  `Vec<Fight>` with `Fight { keys: u32, hp_lost: u32 }`, and `FloorRun` gains `hp_low: u32`, the
+  lowest health on the floor. Why: tail risk is about the worst fights, which floor totals hide,
+  and `hp_low` is the floor's drawdown.
+- **`bench/raw.json` is columnar**: each table is `columns` (names), string dictionaries, and
+  `rows` as arrays of integers, so ~40k dive rows stay near 1 MB:
+  ```json
+  { "version": 1,
+    "builds": ["pit fighter", ...], "causes": ["goblin", ...], "dives": ["Caves", ...],
+    "scenarios": ["One doll, adjacent", ...],
+    "floors": { "columns": ["build","dive","seed","floor","xp","turns","keys","hp_lost",
+                "hp_left","hp_low","fights","rested","end","cause"], "rows": [ [0, 0, 0, 1, ...] ] },
+    "fights": { "columns": ["floor_row","keys","hp_lost"], "rows": [...] },
+    "sweep": { "levels": [1, ..., 15], "xp": {"<build>": [xp to build at each level]},
+               "columns": ["build","scenario","level","window","n","mean","sd","p10","p25",
+                           "p50","p75","p90","taken_mean","taken_p90"], "rows": [...] } }
+  ```
+  `end` is `0` on a floor the run went on from, then `1` depth, `2` died, `3` stuck, `4` bottom;
+  `cause` indexes `causes`, `-1` for none; real numbers are written rounded to 3 decimals, hand-written
+  like `report.json` (no new crate).
+- **Statistics live in the page, in one tested module.** `bench/stats.js`: pure functions over the
+  raw tables, an ES module inlined into the page by `bench::page`. The page can then re-slice
+  (choose the baseline build, a dive, a window) without a rerun. It is tested with `bun test`, so
+  the dev shell gains `bun` and `scripts/check.sh` a `stats` step when `bench/*.js` changed. Why
+  bun: no JS runtime is in the flake yet; bun is a single binary that runs tests with no config.
+  Charts stay inline SVG drawn by the page's own script, no library (balance slice 6).
+- **What the page computes** (the user's list plus the best of a survey of methods):
+  - **Percentile bands**: strength curves per build (p10–p90 and p25–p75 over levels, median
+    line), and XP against floor per build.
+  - **Survival by floor with death causes**: per-floor **hazard** (deaths on a floor / runs
+    entering it, Wilson interval), Kaplan–Meier survival with depth, stuck and bottom ends
+    censored, and cumulative incidence per cause (competing risks) as a stacked area.
+  - **Hazard ratio per build** against a chosen baseline (default: the pooled builds), from a
+    discrete-time logistic fit on the floor rows (Newton, two parameters), with a 95% interval, as
+    a forest plot. The bench's nearest thing to a beta: one number for "how much riskier per floor".
+  - **Strength against XP to build**: every sweep point of every build (sustained median damage per
+    turn against `sweep.xp`), the upper envelope across builds as the **frontier**, and each
+    build's gap to it at its own level; a build above its peers' band is marked as today's outliers.
+  - **Dose–response**: a Hill fit per build of median damage per turn over level (half-max level
+    and slope), so "when does this build come online, and how sharply" is two numbers.
+  - **Correlation matrix** over the per-floor columns (Spearman, since they are skewed and
+    capped), per dive and pooled.
+  - **Luck share**: the share of variance in depth reached and HP lost that seed explains versus
+    build (one-way ANOVA, ICC), and a pairwise matrix of P(build A reaches deeper than B) from a
+    bootstrap, paired by seed when slice 6 confirms seeds share their floors, unpaired otherwise.
+    Its footnote gives the smallest difference 200 seeds can tell apart.
+  - **Tail risk**: per build, mean HP lost per fight against the mean of its worst 5% (CVaR),
+    builds above the diagonal blowing up.
+- **Left out, with the reason**: item-response models (dolls never die, so there is no win or loss
+  to fit; revisit if scenarios gain a pass mark), Cox regression with covariates (a handful of
+  builds and discrete floors: the per-build hazard ratio says the same), Markov chains of floors
+  (floors only go down), Sharpe-like ratios (depth is capped and skewed; the frontier says it
+  better), changepoint detection (the hazard plot shows a cliff as plainly).
+- **Headlines** in `bench/report.md`: per build one row: XP to build, sustained damage per turn
+  in the reference scenario (`One doll, adjacent`) at its own levels (median, p10–p90), damage
+  taken per turn against the sparring doll, the frontier gap, flags (outlier, dominated, runs dry);
+  per dive one row per build: share reaching the last floor, median depth, the top death cause and
+  its share; then **Off target** as now. The per-scenario tables, What it spends and What it costs
+  leave the markdown; their numbers stay in `report.json` for the page.
+- **Seeds.** `measure` (builds as written) goes from 50 to 200 doll seeds (cheap); `bench/dives.ron`
+  from 20 to 200. The survey's rule of thumb: 200 runs tell apart a hazard ratio of ~1.4; per-cause
+  splits on deep floors stay thin, which the intervals show.
+
+## Slices
+
+Each slice ends with `scripts/check.sh --changed` green and a commit, and is marked done here first.
+None is `mechanical`: each is new logic or touches code whose shape the plan only describes.
+
+### 1. Fights and drawdown in the floor bot — open (development)
+
+- In `game/src/balance/floors.rs`, add `pub struct Fight { pub keys: u32, pub hp_lost: u32 }` and
+  change `FloorRun.fights` to `Vec<Fight>`; `hp_lost` is health on a fight's start less health on
+  its end (0 if healed).
+- Add `FloorRun.hp_low`: the lowest health seen on the floor (0 on a death).
+- Update every reader of `fights` (LSP `findReferences` on the field: `bench/src/floors.rs`,
+  `bench/src/targets.rs`, the tests in `floors.rs`) to read `.keys` where it read the length.
+  Why: fight-length targets and the bench report must not move.
+- Test: in `the_bot_fights_and_learns`'s setup, the summed fight `hp_lost` is ≤ the floor's
+  `hp_lost` plus what resting restored, and `hp_low` ≤ `hp_left`.
+- Check `cargo balance --check` reports nothing moved.
+
+Done when: the tests pass, `cargo balance --check` is clean, `scripts/check.sh --changed` is
+green, the slice is marked done and committed.
+
+### 2. Raw dive rows — open (development)
+
+- Add `bench/src/raw.rs` with `pub fn json(dives: &[DiveRow], sweep: Option<&Sweep>) -> String`
+  writing the shape in Decisions (`sweep` absent until slice 3), dictionaries in first-seen order.
+- In `main.rs`, the full run writes `bench/raw.json` beside `report.*`; narrowed runs don't.
+  Add `bench/raw.json` to `.gitignore`.
+- Set `seeds: 200` in `bench/dives.ron`; regenerate and commit `bench/report.*`.
+- Update `CLAUDE.md`'s Commands line on `cargo balance`: ~4 min; iterate with `--seeds 20` or
+  `--build`.
+- Tests in `raw.rs`: one hand-made `DiveRow` of two runs (one died on floor 2 to a named cause, one
+  reached depth) gives the expected rows, `end` codes, `cause` indices and `fights` rows pointing at
+  their floor row; the output parses as JSON (`serde_json` is in the workspace; tests only).
+
+Done when: the tests pass, a full `cargo balance` writes `bench/raw.json` under 5 MB,
+`scripts/check.sh --changed` is green, the slice is marked done and committed with the report.
+
+### 3. The doll sweep — open (development)
+
+- Add `bench/sweep.ron` (Decisions) and `Sweep` loading in `bench::load`; reject a build name that
+  is no build.
+- Add `pub fn sweep(blueprints, bench, sweep) -> Result<SweepResult, String>` in `bench/src/lib.rs`:
+  jobs over build × scenario × level × window × seed through `jobs::run_all`, each the build cloned
+  with every listed skill set to the level, then `balance::run`; cells summarized per Decisions;
+  `xp` per build per level from `balance::cost`.
+- If `dress` fails at a level, record the cell missing (no row) and go on.
+- `raw::json` writes the `sweep` table. `--dolls`, `--build` and `--seeds` narrow the sweep too;
+  add `--no-sweep` to skip it while iterating.
+- Set `measure`'s seeds (`SEEDS`) to 200.
+- Tests: a sweep of one build, one scenario, levels 1–2, 3 seeds: two cells per window with `n = 3`
+  and p10 ≤ p50 ≤ p90; the level-2 cell's `xp` is the level-1's or more; a build whose `dress`
+  fails at level 1 yields no level-1 cell and no error.
+
+Done when: the tests pass, a full `cargo balance` finishes with the sweep in `bench/raw.json`,
+`scripts/check.sh --changed` is green, the slice is marked done and committed with `bench/report.*`.
+
+### 4. Headlines — open (development)
+
+- Rewrite `bench::report` and `floors::report` to the Headlines in Decisions; `bench::json` keeps
+  every number it has now (the page's older sections still read them until slice 7).
+- Add the frontier gap: for each build, its sustained median in the reference scenario against the
+  sweep's best median at the same XP to build or less (linear between sweep points); computed in
+  Rust for the headline, the page recomputes it.
+- Adapt `moved.rs` to the new markdown if it reads tables by heading.
+- Update the `/balance-report` skill's step 3 for the headline report (no per-scenario tables).
+
+Done when: `cargo balance` writes the headline `bench/report.md` (under 200 lines), `--check`
+passes right after, `scripts/check.sh --changed` is green, the slice is marked done and committed.
+
+### 5. stats.js and survival — open (development)
+
+- Add `bun` to the `flake.nix` devShell; `git add -N` new files before `nix flake check`.
+- Add `bench/stats.js` (ES module, no imports) with: `table(raw, name)` (rows as objects),
+  `hazard(rows, by)` per floor with Wilson intervals, `kaplanMeier(rows, by)` with censoring per
+  Decisions, `incidence(rows, by)` per cause, `hazardRatio(rows, build, baseline)` (discrete-time
+  logistic, Newton) with a 95% interval.
+- Add `bench/stats.test.js` (`bun test`): hazard on a hand table (10 enter floor 1, 2 die → 0.2);
+  KM where a censored run drops from the risk set without a step; incidences summing to 1 − S;
+  a hazard ratio of 1 for two identical builds and > 1 for a build dying twice as often.
+- Add a `stats` step to `scripts/check.sh`, run by `--changed` when `bench/*.js` changed.
+- `bench::page` inlines `bench/stats.js` into the template (a `/*STATS*/` marker) and embeds
+  `bench/raw.json` (`/*RAW*/null`); `--page` reads the fresh raw rows.
+- On the page: replace the Floors strip with survival curves, cumulative incidence by cause, the
+  hazard per floor, and the hazard-ratio forest plot with a baseline picker.
+
+Done when: `bun test bench` passes, the page fills from a real run without errors (run its script
+once on a DOM stub, as floor-bot slice 4 did), `scripts/check.sh --changed` is green, the slice is
+marked done and committed.
+
+### 6. Strength curves and the frontier — open (development)
+
+- Add to `stats.js`: `bands(cells, build, scenario, window)`, `hill(points)` (half-max level and
+  slope; least squares on the log-logistic, Newton), `frontier(points)` (upper envelope in damage
+  over XP to build).
+- Tests: `hill` recovers half-max 7 and slope 2 from exact points of that curve within 0.1;
+  `frontier` of four points drops the one under the envelope.
+- On the page: strength curves with bands per build (small multiples), a scenario and window
+  picker, strength against XP to build with the frontier and each build's own-level point marked,
+  half-max level against slope per build. These replace "Damage against what it takes" and
+  "Burst and sustained".
+
+Done when: `bun test bench` passes, the page fills from a real run without errors,
+`scripts/check.sh --changed` is green, the slice is marked done and committed.
+
+### 7. Correlation, luck and tail risk — open (development)
+
+- Add a test in `game/src/balance/floors.rs`: two builds of different origins on one seed get the
+  same floor-1 layout. If it fails, pairing by seed is off: the bootstrap stays unpaired and the
+  Decisions bullet is corrected.
+- Add to `stats.js`: `spearman(rows, columns)`, `luckShare(rows, outcome)` (one-way ANOVA, ICC),
+  `beats(rows, a, b, paired, n)` (bootstrap, seeded LCG so the page is stable), `minDetectable(rows,
+  outcome)`, `cvar(fights, build, q)`.
+- Tests: Spearman of a monotone column with itself is 1; luck share is 0 when every build's runs
+  are identical within the build; `beats` is 1 when A is deeper on every seed; CVaR at 5% of 1..100
+  is 98.
+- On the page: the correlation heatmap (diverging scale), the luck-share bars with the
+  min-detectable footnote, the P(A deeper than B) matrix, mean against CVaR per build. Drop the
+  page's sections whose numbers left `report.json`, if any.
+- Update the `/balance-report` skill: the reading covers hazards and their causes, the frontier,
+  luck share before any "A beats B", and what 200 seeds can't tell apart.
+
+Done when: `bun test bench` passes, the page fills from a real run without errors, the whole
+`scripts/check.sh` is green, the slice is marked done and committed.
+
+## Out of scope
+
+- Tuning anything in `data/`: the bench reports, the owner decides.
+- A smarter floor bot, new scenarios, scenarios with a pass mark (what an item-response model
+  would need).
+- Committing `bench/raw.json`, or keeping its history.
+- A charting library, a stats crate, or statistics computed in Rust beyond the headlines.
+- Publishing the page with releases (roadmap item 10): its own step.
+
+Exempt: the balance bench, a tool; builds no game system.
+
+## Relations
+
+- part_of [[Plans]]
+- builds_on [[balance]]
+- builds_on [[floor-bot]]
+- builds_on [[bench-cli]]
+- builds_on [[fair-bench]]
