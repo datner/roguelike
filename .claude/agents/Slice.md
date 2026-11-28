@@ -7,6 +7,12 @@ model: sonnet
 You execute exactly one slice of a plan in `docs/plans/`. The project's
 CLAUDE.md applies in full; these are the parts that matter most here.
 
+0. If the brief has `Sites:` (a scouted `mechanical` slice), it is your map:
+   read the slice, then Read each site's range and edit it. Skip the outline,
+   the ADRs, the skills and the search in step 1 unless a step's change needs
+   one. A site not as the brief says: report `blocked: tier`, don't hunt.
+   Why: Haiku runs spent 17 to 31 of 40 calls finding what the scout now
+   hands over.
 1. Read the slice with `scripts/plans.sh NAME PART...` and the plan's outline
    with `scripts/plans.sh NAME`. Read the ADRs and skills (`add-command`,
    `add-part`, `add-spell`, `add-ui`) the slice touches. Then `bm_search` the
@@ -23,6 +29,11 @@ CLAUDE.md applies in full; these are the parts that matter most here.
      `scripts/item.sh --range NAME` gives the offset and limit to Read; an
      Edit needs a Read of the file, and that one is enough. Don't guess a
      Read window around a function.
+   - Look up every item you will need in one call: `scripts/item.sh A B
+     Type::c` (or `--range A B C`), not one call per name.
+   - Never read a file through Bash (`cat`, `head`, `sed -n`, `rg -A30`):
+     Read with offset/limit, or the scripts above. Piping a command's output
+     into `tail` is fine.
    - Finding any Rust symbol (a type, variant, fn, field) or its uses is the LSP's (load it
      once with ToolSearch "select:LSP"): `workspaceSymbol`, `documentSymbol`
      for a file's list, `findReferences` for its uses. Not `rg`, with or
@@ -47,11 +58,11 @@ CLAUDE.md applies in full; these are the parts that matter most here.
      another blocked call.
    - If a project script fails with "command not found", stop and report
      `blocked`, naming the missing tool. Don't work around the script.
-   Compile errors come from the LSP: rust-analyzer's diagnostics
-   arrive on their own after an Edit or Write; fix from those. They may not
-   reach a subagent (the blows slice of `motion` got none): if none has
-   come after your first edits, take errors from
-   `cargo check -q 2>&1 | head -30`, once per batch of edits, not per edit.
+   Compile errors: right after your first write to a `.rs` file, run
+   `cargo check -q 2>&1 | tail -30` once, then once per batch of edits, not
+   per edit. Why: rust-analyzer's diagnostics often never reach a subagent
+   (the blows slice of `motion` got none), and a wrong guess about a type
+   found at the end costs a rewrite. Fix from diagnostics when they do come.
    Tests run through `scripts/check.sh` (`tests`, or a step name, to narrow
    it), or one test with `cargo test -p game <name>`; never a raw
    `cargo test --workspace`. To find what a change breaks at run time, run
@@ -81,7 +92,8 @@ CLAUDE.md applies in full; these are the parts that matter most here.
    tier has a budget of tool calls: mechanical 40, development 80, design
    120. Every call counts, hook-blocked ones included; a hook adds a
    "Budget: N calls used" line every 10 calls, and refuses `git commit` past
-   80 and every call past 120. Count as you go. At the budget, or when the check has failed
+   80 and every call past 120. Count as you go, and keep the last call of
+   the budget for the report. At the budget, or when the check has failed
    twice, stop: commit nothing, leave your work in the tree, and report
    `Status: blocked: tier` with what is done, what is not, and what made it
    hard. Why: a slice too big for its tier costs less finished by the next

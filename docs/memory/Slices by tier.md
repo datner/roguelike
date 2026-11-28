@@ -16,6 +16,10 @@ Every slice in a plan is tagged `mechanical`, `development` or `design` and is s
 - [apply] Write plans so as many slices as can be are `mechanical`: name the sites (a query run while planning), write out the code or an ast-grep rewrite, name the tests, end on a tool-decided `Done when:`. The main session doesn't build slices itself.
 - [rule] Dispatching a written plan runs on a Sonnet main session; design and plan writing on Opus. Every handoff prompt starts with its `/model` line.
 - [why] The owner wants Haiku used as much as it can be (2026-11-28); the main session's model is the biggest cost.
+- [rule] Scout every `mechanical` slice before sending it: one `item.sh --range` in the main session when all sites are named items, else a Haiku `Explore` with the README's scout brief; paste its lines into the brief as `Sites:`. A missing site means fix the plan first.
+- [rule] Split logic (a new module, tests whose cases need choosing, a saved field plus its save bump) into a `development` slice; its data, docs, wiring and regenerated files stay `mechanical`.
+- [rule] A mechanical slice is planned at ~15 calls of overhead plus one per site; over ~25 it is `development` or two slices.
+- [why] In `vaults` and `first-hour`, 3 of 6 mechanical slices tripped and Haiku spent 17–31 of 40 calls orienting; pushing every slice up a tier would waste the cheap model, so the orienting moved to a cheap scout instead.
 
 ## Relations
 

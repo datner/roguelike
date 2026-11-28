@@ -96,6 +96,38 @@ judges it when the slice is written; the main session sends the slice to that mo
   cases need choosing, code the plan's author has not read. Pull a run of mechanical steps out
   of a development slice into a slice of its own; split a `design` slice that would not fit its
   budget before it is ever sent.
+- Split by kind of work, not by feature. The logic goes to a `development` slice: a new module,
+  a test whose cases need choosing, a new saved field with its save-version bump. Its data (RON
+  rows), docs, wiring the plan writes out (a `mod` line, a registration, a match arm) and
+  regenerated files (`MAP.md`, fixtures, shots, `bench/report.*`) go to a `mechanical` slice
+  before or after it. Why: one piece of logic in a slice makes the whole slice `development`,
+  and a Haiku slice that trips on it costs more than Sonnet from the start.
+- Count a slice's calls when writing it: about 15 of overhead (the slice, the brief's ranges,
+  `cargo check`, `check.sh --changed`, marking done, the commit, the report) plus one per site
+  (an Edit; its Read comes from the scout's ranges). Over about 25 expected, it is
+  `development` or two slices. Why: 40 is Haiku's budget, and a slice planned near it trips on
+  the first surprise.
+- Before sending a `mechanical` slice, the main session scouts it. Why: the Haiku runs of
+  `vaults` and `first-hour` spent 17 to 31 of their 40 calls orienting (finding sites, guessing
+  which file a symbol is in), and three of six tripped; ranges written into the plan drift as
+  earlier slices land, so they are resolved just before the slice is sent.
+  - If every site is a named Rust item, run one `scripts/item.sh --range NAME...` in the main
+    session and pair each line with its name.
+  - Otherwise send an `Explore` agent with `model: "haiku"` the brief below; it returns one line
+    per site, nothing else.
+  - Paste the result into the Slice brief as `Sites:`. If the scout reports a site missing or
+    not as the plan says, the slice is not mechanical: fix the plan (or re-tier it) first.
+
+  ```
+  Scout slice N of plan NAME (read it: scripts/plans.sh NAME N). Do not edit anything.
+  For every site the slice changes, return one line:
+    <path> — <item or place> — offset=N limit=M
+  Rust items: one scripts/item.sh --range NAME... [PATH] call for all of them; Type::method for
+  a method; give a PATH when a name is ambiguous. A new item: the file and the item it goes
+  after. Data and docs: rg -n the id or heading, then the line range. Never read files
+  through Bash (cat, head, sed); rg context under 10 lines. Budget: 15 calls.
+  Then one line `Missing: …` for every site that is not where or as the slice says.
+  ```
 - If a slice trips out of `mechanical` on a judgement a tool could make (finding the sites,
   checking a rule held), add the tool (a script, an ast-grep rule, a query in the plan) rather
   than tagging future slices like it `development`.
