@@ -385,6 +385,11 @@ sound muted (F4 toggles).
 A save that fails to load is left untouched and the error is shown in the
 menu.
 
+To replay a lineage's first hour (the one-armed man, the fixed first dive),
+`scripts/reset-progress.sh` moves the lineage and every character save into
+a timestamped backup beside the saves; `--restore` moves the newest back.
+For a one-off look, `--saves <empty dir>` does the same without touching them.
+
 With direnv installed and `direnv allow`'d in this directory, the `nix
 develop` shell activates automatically and you can just run `cargo run -p
 gui`.
