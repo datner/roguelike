@@ -1,6 +1,6 @@
 ---
 name: knowledge-base
-description: How to search, read and write the project's docs as the basic-memory project `roguelike` (bm_search, bm_read, bm_context, bm_write, bm_edit), when to change a doc with bm_edit and when with Edit, and the format of a memory note in docs/memory/. Use before any bm_* call, when asked where the docs say something about X, when changing a doc you have not read, and when saving a correction or confirmed approach as a memory.
+description: How to search, read and write the project's docs as the basic-memory project `roguelike` (bm_search, bm_read, bm_context, bm_write, bm_edit), when to change a doc with bm_edit and when with Edit, and the format of a memory note in docs/memory/. Use before writing with bm_write or bm_edit, for search filters (decisions in force, open plans), when changing a doc you have not read, and when saving a correction or confirmed approach as a memory.
 ---
 
 # Knowledge base
