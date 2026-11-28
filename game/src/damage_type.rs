@@ -6,8 +6,9 @@
 //! serialize straight from blueprints and into saves, so an id has to find its
 //! name with no table in its hand: the table of the content being read or
 //! saved is set for that reading with `scoped` (`Blueprints::load`, the save
-//! and load), and without one the game's own seven stand in. Ids are file
-//! order, so one build's ids never reach a save.
+//! and load). Outside one there is no table, and reading or writing a type is
+//! a serde error: a fallback to the game's own seven would work until content
+//! added an eighth. Ids are file order, so one build's ids never reach a save.
 
 use std::cell::RefCell;
 use std::fmt;
@@ -78,6 +79,7 @@ fn interned(name: &str) -> &'static str {
 impl Serialize for DamageTypeId {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let name = with(|table| table.name(*self).map(interned))
+            .map_err(serde::ser::Error::custom)?
             .ok_or_else(|| serde::ser::Error::custom("a damage type the content does not list"))?;
         serializer.serialize_unit_variant("DamageTypeId", u32::from(self.0), name)
     }
@@ -119,6 +121,7 @@ impl<'de> Deserialize<'de> for DamageTypeId {
                 let (Name(name), variant) = data.variant()?;
                 variant.unit_variant()?;
                 with(|table| table.id(&name))
+                    .map_err(de::Error::custom)?
                     .ok_or_else(|| de::Error::custom(format!("unknown damage type {name:?}")))
             }
         }
@@ -255,7 +258,8 @@ impl Serialize for Armor {
                     Some((table.noun(kind)?.to_string(), value))
                 })
                 .collect()
-        });
+        })
+        .map_err(serde::ser::Error::custom)?;
         let mut armor = serializer.serialize_struct("Armor", named.len())?;
         for (noun, value) in &named {
             armor.serialize_field(interned(noun), value)?;
@@ -277,9 +281,11 @@ impl<'de> Deserialize<'de> for Armor {
             fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Armor, A::Error> {
                 let mut armor = Armor::default();
                 while let Some((Name(noun), value)) = map.next_entry::<Name, i32>()? {
-                    let kind = with(|table| table.by_noun(&noun)).ok_or_else(|| {
-                        de::Error::custom(format!("armor resists unknown damage type {noun:?}"))
-                    })?;
+                    let kind = with(|table| table.by_noun(&noun))
+                        .map_err(de::Error::custom)?
+                        .ok_or_else(|| {
+                            de::Error::custom(format!("armor resists unknown damage type {noun:?}"))
+                        })?;
                     armor = armor.with(kind, value);
                 }
                 Ok(armor)
@@ -405,10 +411,13 @@ pub(crate) fn scoped<T>(table: &DamageTypeTable, read: impl FnOnce() -> T) -> T 
     read()
 }
 
-fn with<T>(read: impl FnOnce(&DamageTypeTable) -> T) -> T {
+/// What `read` finds in the table in scope. Outside `scoped` there is none, so
+/// reading or writing a damage type is an error, not a fallback to the game's
+/// own seven: that would work until content added an eighth.
+fn with<T>(read: impl FnOnce(&DamageTypeTable) -> T) -> Result<T, &'static str> {
     SCOPE.with(|scope| match &*scope.borrow() {
-        Some(table) => read(table),
-        None => read(&DamageTypeTable::default()),
+        Some(table) => Ok(read(table)),
+        None => Err("a damage type read outside a content scope"),
     })
 }
 
@@ -491,14 +500,32 @@ mod tests {
         });
         // Under a table that does not list it, the name is refused.
         let text = scoped(&table, || ron::to_string(&types).expect("saves"));
-        assert!(ron::from_str::<DamageTypes>(&text).is_err());
+        let own = DamageTypeTable::default();
+        scoped(&own, || {
+            assert!(ron::from_str::<DamageTypes>(&text).is_err())
+        });
+    }
+
+    #[test]
+    fn a_damage_type_outside_a_content_scope_is_an_error() {
+        let armor = Armor::uniform(1);
+        let err = ron::to_string(&armor).expect_err("no table, no writing");
+        assert!(err.to_string().contains("outside a content scope"), "{err}");
+        assert!(ron::to_string(&DamageTypeId::FIRE).is_err());
+        assert!(ron::from_str::<DamageTypes>("[Fire]").is_err());
+        let own = DamageTypeTable::default();
+        scoped(&own, || {
+            let text = ron::to_string(&armor).expect("saves");
+            assert_eq!(ron::from_str::<Armor>(&text).expect("loads"), armor);
+        });
     }
 
     #[test]
     fn armor_reads_the_struct_syntax_content_writes() {
-        let armor: Armor = ron_options()
-            .from_str("Armor(slashing: 1, fire: 3)")
-            .expect("reads");
+        let armor: Armor = scoped(&DamageTypeTable::default(), || {
+            ron_options().from_str("Armor(slashing: 1, fire: 3)")
+        })
+        .expect("reads");
         assert_eq!(
             armor,
             Armor::only(DamageTypeId::SLASHING, 1).with(DamageTypeId::FIRE, 3)

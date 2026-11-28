@@ -2,8 +2,8 @@
 permalink: roguelike/plans/bracket-follow-ups
 title: bracket-follow-ups
 type: note
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 
 # Plan: bracket follow-ups — holders, technique reasons, a loud damage-type scope
@@ -161,7 +161,7 @@ the slice is marked done and committed.
 Done when: `Wake` is bracketed, the new test passes, `scripts/check.sh --changed` is green, and
 the slice is marked done and committed.
 
-### 5. A loud damage-type scope — open (development)
+### 5. A loud damage-type scope — done (development)
 
 - In damage_type.rs, make `with` return an error when no table is scoped, so `Serialize` and
   `Deserialize` of `DamageTypeId`, `DamageTypes` and `Armor` fail with "a damage type read

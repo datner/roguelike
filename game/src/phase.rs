@@ -499,10 +499,19 @@ pub(crate) mod tests {
         assert_eq!(last_log(&state), "There is no such phase.");
     }
 
+    /// The data's phases, read under the game's own damage types (their
+    /// elements are names).
+    fn shipped(data: &std::path::Path) -> Vec<Phase> {
+        crate::damage_type::scoped(&crate::damage_type::DamageTypeTable::default(), || {
+            read(data)
+        })
+        .unwrap()
+    }
+
     #[test]
     fn the_shipped_phases_load() {
         let data = crate::testkit::data();
-        let phases = read(&data).unwrap();
+        let phases = shipped(&data);
         let keys: Vec<&str> = phases.iter().map(|p| p.key.as_str()).collect();
         assert_eq!(keys, ["Stillness", "Embers", "Rime", "Tempest", "Mire"]);
         assert_eq!(phases[0].element, None, "the stillness leans nowhere");
@@ -543,14 +552,14 @@ pub(crate) mod tests {
 
     #[test]
     fn only_the_stillness_in_content_has_an_air() {
-        let phases = read(&crate::testkit::data()).unwrap();
+        let phases = shipped(&crate::testkit::data());
         assert!(phases[0].air.is_some(), "the first phase has an air");
         assert!(phases[1..].iter().all(|phase| phase.air.is_none()));
     }
 
     #[test]
     fn the_stillness_in_content_holds_dust() {
-        let phases = read(&crate::testkit::data()).unwrap();
+        let phases = shipped(&crate::testkit::data());
         let weather = phases[0].weather.expect("the first phase has weather");
         assert_eq!(weather.kind, WeatherKind::Dust);
         assert!(phases[1..].iter().all(|phase| phase.weather.is_none()));

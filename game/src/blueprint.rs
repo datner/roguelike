@@ -1764,7 +1764,11 @@ mod tests {
         let data = data_dir();
         let skills = || SkillBook::load(&data.join("skills.ron")).unwrap();
         let refused = |ability: &str| {
-            let mut raw = Blueprints::read_dir(&data.join("entities")).unwrap();
+            let mut raw =
+                crate::damage_type::scoped(&crate::damage_type::DamageTypeTable::default(), || {
+                    Blueprints::read_dir(&data.join("entities"))
+                })
+                .unwrap();
             let marked = raw.get_mut(ability).unwrap();
             marked.components.push(ComponentDef::Ability);
             Blueprints::resolve_with(raw, skills())

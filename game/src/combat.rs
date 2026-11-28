@@ -1262,10 +1262,12 @@ mod tests {
 
     #[test]
     fn damage_types_read_as_a_list_in_data() {
-        let types: DamageTypes = ron::from_str("[Slashing, Piercing]").unwrap();
-        assert_eq!(types, DamageTypes::of(&[PIERCING, SLASHING]));
-        let again: DamageTypes = ron::from_str(&ron::to_string(&types).unwrap()).unwrap();
-        assert_eq!(again, types);
+        crate::damage_type::scoped(&crate::damage_type::DamageTypeTable::default(), || {
+            let types: DamageTypes = ron::from_str("[Slashing, Piercing]").unwrap();
+            assert_eq!(types, DamageTypes::of(&[PIERCING, SLASHING]));
+            let again: DamageTypes = ron::from_str(&ron::to_string(&types).unwrap()).unwrap();
+            assert_eq!(again, types);
+        });
     }
 
     #[test]
