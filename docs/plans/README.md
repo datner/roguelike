@@ -96,17 +96,18 @@ judges it when the slice is written; the main session sends the slice to that mo
   cases need choosing, code the plan's author has not read. Pull a run of mechanical steps out
   of a development slice into a slice of its own; split a `design` slice that would not fit its
   budget before it is ever sent.
-- Split by kind of work, not by feature. The logic goes to a `development` slice: a new module,
-  a test whose cases need choosing, a new saved field with its save-version bump. Its data (RON
-  rows), docs, wiring the plan writes out (a `mod` line, a registration, a match arm) and
-  regenerated files (`MAP.md`, fixtures, shots, `bench/report.*`) go to a `mechanical` slice
-  before or after it. Why: one piece of logic in a slice makes the whole slice `development`,
-  and a Haiku slice that trips on it costs more than Sonnet from the start.
-- Count a slice's calls when writing it: about 15 of overhead (the slice, the brief's ranges,
-  `cargo check`, `check.sh --changed`, marking done, the commit, the report) plus one per site
-  (an Edit; its Read comes from the scout's ranges). Over about 25 expected, it is
-  `development` or two slices. Why: 40 is Haiku's budget, and a slice planned near it trips on
-  the first surprise.
+- A `mechanical` slice is a body of work the plan has written out: types, signatures and
+  bodies given case by case, a sweep of sites from a query, an ast-grep rewrite, tests named
+  with what they set up and assert. Logic only prose can describe (a new algorithm, tests whose
+  cases need choosing) goes to a `development` slice, and that slice keeps its own small tail:
+  the `mod` line, the docs, the regenerated `MAP.md` or shots. Never make a slice of the tail
+  alone. Why: a slice costs about 15 calls before its first edit, and a tail is two or three;
+  Sonnet does those in passing for less than a Haiku slice of its own.
+- Count a slice's calls when writing it: about 10 of overhead (the slice, one `item.sh`, two
+  `cargo check`s, `check.sh --changed`, the commit, the report), one Read per file area and one
+  Edit per site. Over about 30 expected, it is `development` or two slices. Why: 40 is Haiku's
+  budget, and a compile error costs two or three more. The replay of `vaults` slice 3 (15 sites
+  in 7 files) took 40: 16 before its first edit, 13 of them Reads.
 - Before sending a `mechanical` slice, the main session scouts it. Why: the Haiku runs of
   `vaults` and `first-hour` spent 17 to 31 of their 40 calls orienting (finding sites, guessing
   which file a symbol is in), and three of six tripped; ranges written into the plan drift as
@@ -115,8 +116,10 @@ judges it when the slice is written; the main session sends the slice to that mo
     session and pair each line with its name.
   - Otherwise send an `Explore` agent with `model: "haiku"` the brief below; it returns one line
     per site, nothing else.
-  - Paste the result into the Slice brief as `Sites:`. If the scout reports a site missing or
-    not as the plan says, the slice is not mechanical: fix the plan (or re-tier it) first.
+  - Paste the result into the Slice brief as `Sites:`, corrected lines and all. A moved line or
+    an unnamed site the change forces (a second struct literal) only goes into the brief. A site
+    that is gone or not as the plan describes means the plan's code is stale: fix the plan (or
+    re-tier the slice) first.
 
   ```
   Scout slice N of plan NAME (read it: scripts/plans.sh NAME N). Do not edit anything.
@@ -124,7 +127,8 @@ judges it when the slice is written; the main session sends the slice to that mo
     <path> — <item or place> — offset=N limit=M
   Rust items: one scripts/item.sh --range NAME... [PATH] call for all of them; Type::method for
   a method; give a PATH when a name is ambiguous. A new item: the file and the item it goes
-  after. Data and docs: rg -n the id or heading, then the line range. Never read files
+  after. Data and docs: rg -n the id or heading, then the line range. Sites in one file less
+  than 150 lines apart share one range, listed once with each site under it. Never read files
   through Bash (cat, head, sed); rg context under 10 lines. Budget: 15 calls.
   Then one line `Missing: …` for every site that is not where or as the slice says.
   ```

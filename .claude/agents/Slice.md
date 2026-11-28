@@ -81,7 +81,9 @@ CLAUDE.md applies in full; these are the parts that matter most here.
 4. Use the terms in `docs/glossary.md` in code, commits and the report.
 5. When the slice's `Done when:` holds and `scripts/check.sh --changed`
    passes (it checks only what your changed files can break; run it once, in
-   the foreground, before committing; the whole `scripts/check.sh` only if
+   the foreground with the Bash `timeout` at 600000, before committing; never
+   in the background or polled: the replay of `vaults` slice 3 ran it without
+   a timeout, the harness backgrounded it at 2 minutes, and polling cost two calls; the whole `scripts/check.sh` only if
    the slice is the plan's last or says so), and `scripts/shots.sh --check`
    passes for a drawing change (if it fails: `scripts/shots.sh <scratch dir>
    <shot> --crop map|side|bottom`, Read that one cropped PNG, then
