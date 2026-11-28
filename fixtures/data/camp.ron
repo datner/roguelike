@@ -5,6 +5,11 @@
 // names for it.
 (
     arrival: "You are at camp. Two ways lead down: the caves to the east, the castle to the west.",
+    first_arrival: [
+        "Someone is leaving camp as you arrive.",
+        "\"The rope below leads back up,\" they say.",
+        "\"Something odd down there,\" they say, and go.",
+    ],
     layout: [
         "##############################",
         "#............................#",

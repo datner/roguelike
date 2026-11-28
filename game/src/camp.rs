@@ -12,6 +12,10 @@ use crate::map::{Grid, Map, Tile};
 #[serde(deny_unknown_fields)]
 struct CampDef {
     arrival: String,
+    /// The one-armed man's lines, logged in order in place of `arrival` for a
+    /// lineage's first character; absent or empty, they get `arrival`.
+    #[serde(default)]
+    first_arrival: Vec<String>,
     /// `#` wall, `.` floor, `@` where you stand on arriving, `x` a ruin spot
     /// (floor), `=` a workbench, and an entrance's character for its stairs.
     layout: Vec<String>,
@@ -39,6 +43,9 @@ pub struct FirstDive {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Camp {
     pub arrival_line: String,
+    /// The one-armed man's lines (docs/gdd.md, The first dive): fixed lines,
+    /// not a telling, since one of them is wrong on purpose.
+    pub first_arrival: Vec<String>,
     pub map: Map,
     pub arrival: (i32, i32),
     pub entrances: Vec<((i32, i32), String)>,
@@ -66,6 +73,16 @@ pub(crate) fn words(state: &crate::state::GameState, name: &str) -> String {
 }
 
 impl Camp {
+    /// What the log opens with on arriving: the one-armed man's lines for a
+    /// lineage's first character (`first`) when the camp has them, else `arrival`.
+    pub fn arrival_lines(&self, first: bool) -> Vec<String> {
+        if first && !self.first_arrival.is_empty() {
+            self.first_arrival.clone()
+        } else {
+            vec![self.arrival_line.clone()]
+        }
+    }
+
     /// The dungeon whose entrance is at `at`.
     pub fn entrance_at(&self, at: (i32, i32)) -> Option<&str> {
         self.entrances
@@ -175,6 +192,7 @@ fn parse(def: CampDef, blueprints: &Blueprints) -> Result<Camp, BlueprintError> 
     ruins.sort_by_key(|&(x, y)| (crate::ranged::distance(arrival, (x, y)), y, x));
     Ok(Camp {
         arrival_line: def.arrival,
+        first_arrival: def.first_arrival,
         map,
         arrival,
         entrances,
@@ -193,6 +211,7 @@ pub(crate) mod tests {
     pub(crate) fn test_camp() -> Camp {
         let def = CampDef {
             arrival: "The fire is warm.".into(),
+            first_arrival: Vec::new(),
             layout: vec![
                 "#######".into(),
                 "#.@.1.#".into(),
@@ -219,6 +238,7 @@ pub(crate) mod tests {
     fn a_bad_layout_fails_at_load() {
         let def = |layout: &[&str], dungeon: &str| CampDef {
             arrival: String::new(),
+            first_arrival: Vec::new(),
             layout: layout.iter().map(|row| row.to_string()).collect(),
             entrances: BTreeMap::from([('1', dungeon.to_string())]),
             first_dive: None,
@@ -243,6 +263,7 @@ pub(crate) mod tests {
         let data = Blueprints::load(&crate::testkit::data()).unwrap();
         let def = |layout: &[&str]| CampDef {
             arrival: String::new(),
+            first_arrival: Vec::new(),
             layout: layout.iter().map(|row| row.to_string()).collect(),
             entrances: BTreeMap::new(),
             first_dive: None,
@@ -344,6 +365,50 @@ pub(crate) mod tests {
         assert!(crate::dive::fixed_entrance_refusal(&state, state.player).is_none());
     }
 
+    /// The log's lines after the seed, oldest first, hints left out.
+    fn opening(state: &crate::state::GameState) -> Vec<String> {
+        let mut lines: Vec<String> = state
+            .log
+            .recent_with_kind(usize::MAX / 2)
+            .filter(|(_, _, kind)| *kind != crate::state::LineKind::Hint)
+            .map(|(line, ..)| line.clone())
+            .collect();
+        lines.reverse();
+        // A new game's log first names its seed.
+        lines
+            .into_iter()
+            .skip_while(|line| line.starts_with("Seed:"))
+            .collect()
+    }
+
+    #[test]
+    fn a_first_character_meets_the_one_armed_man_and_a_later_one_does_not() {
+        let camp = shipped().camp().cloned().unwrap();
+        assert!(
+            !camp.first_arrival.is_empty(),
+            "the shipped camp has his lines"
+        );
+        let first = crate::state::GameState::new_in_lineage(3, shipped(), None, &[]).unwrap();
+        let log = opening(&first);
+        assert!(log.starts_with(&camp.first_arrival), "{log:?}");
+        assert!(!log.contains(&camp.arrival_line), "{log:?}");
+
+        let record = crate::legacy::record(&first, "Before");
+        let later = crate::state::GameState::new_in_lineage(
+            3,
+            shipped(),
+            None,
+            std::slice::from_ref(&record),
+        )
+        .unwrap();
+        let log = opening(&later);
+        assert_eq!(log.first(), Some(&camp.arrival_line), "{log:?}");
+        assert!(
+            camp.first_arrival.iter().all(|line| !log.contains(line)),
+            "{log:?}"
+        );
+    }
+
     #[test]
     fn content_without_a_first_dive_refuses_nothing() {
         let blueprints = shipped();
@@ -363,6 +428,7 @@ pub(crate) mod tests {
         let blueprints = test_blueprints();
         let def = |phase: &str, dungeon: &str| CampDef {
             arrival: String::new(),
+            first_arrival: Vec::new(),
             layout: vec!["@.1".to_string()],
             entrances: BTreeMap::from([('1', "Test".to_string())]),
             first_dive: Some(FirstDive {

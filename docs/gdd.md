@@ -286,7 +286,8 @@ must be obvious on a lineage's first dive, not hours in. The owner's ways to do 
 of the first dive; or open with the character already talking to someone at camp, a wanderer who
 dove twice, lost his arm, and is leaving, and who tells you something; or a mysterious stranger.
 
-Take the wanderer, and author only what his words need:
+Take the wanderer, and author only what his words need. In plans, code and data he is **the
+one-armed man**, since Wanderer is an origin.
 
 - **A lineage's first character arrives as he is leaving.** He says three or four lines and goes,
   and is never seen again. The lines are hearsay like any other: one is true and useful, one is
@@ -303,6 +304,21 @@ Take the wanderer, and author only what his words need:
   taken out of the player's hands, and later lives get no such scene.
 - **Not the stranger.** Someone who knows more than they say is a narrator who knows, which the
   bible rules out. The wanderer knows only what happened to him, and is wrong about part of it.
+
+As built (the `first-hour` plan):
+
+- **His lines** are `first_arrival` in `data/camp.ron`, logged in order in place of `arrival`
+  when a game starts with no records (`GameState::new_in_lineage` with an empty slice); every
+  later character gets `arrival`. They are fixed lines, outside the telling, because one is wrong
+  on purpose and a telling never states a falsehood. He is no entity: he is gone when the player
+  can act. The lines are `[Claude]` drafts until the owner rewrites them.
+- **The first dive is fixed** by `first_dive: (phase, dungeon)` in `data/camp.ron`. A lineage's
+  first character (the same condition) has `GameState.first_dive_fixed` set, saved with them, and
+  `dive::ascend` clears it on first coming home. While it holds and the camp has a `first_dive`
+  (`camp::fix`), no other phase can be waited for and no other dungeon entered; the refusals are
+  reasons from `data/reasons.ron` (`sky_holds`, `way_shut`), checked in `phase::refusal` and
+  `command::reject_input`. Deleting the field lifts the fix; the bench lifts it with
+  `GameState::lift_first_dive`.
 
 ## Phases
 

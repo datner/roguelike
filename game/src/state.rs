@@ -360,7 +360,15 @@ impl GameState {
             ..
         } = &self.place
         else {
-            if let Some(line) = self.blueprints.camp().map(|camp| camp.arrival_line.clone()) {
+            // `first_dive_fixed` is set only for a lineage's first character and
+            // cleared on coming home, so the one-armed man is met once.
+            let first = self.first_dive_fixed;
+            let lines = self
+                .blueprints
+                .camp()
+                .map(|camp| camp.arrival_lines(first))
+                .unwrap_or_default();
+            for line in lines {
                 self.log.push(line);
             }
             return Ok(());

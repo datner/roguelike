@@ -5,6 +5,16 @@
 // names for it.
 (
     arrival: "You are at camp. Two ways lead down: the Caves to the east, the Castle to the west.",
+    // The one-armed man (docs/gdd.md, The first dive): logged in order in place of `arrival`
+    // for a lineage's first character. Hearsay: the rope is true, the goblin is wrong, the
+    // blue torch is the thing that did not fit.
+    // [Claude] draft
+    first_arrival: [
+        "A man with one arm is tying a pack by the fire. He is leaving.",
+        "\"My rope still hangs down there. Follow it and you find the way back up,\" he says.",
+        "\"A goblin took the arm. A big one, with a cleaver. I nearly had him.\"",
+        "\"One room was cold, and my torch burned blue in it. Make of that what you like.\" He goes, and does not look back.",
+    ],
     layout: [
         "##############################",
         "#............................#",

@@ -3,7 +3,7 @@ title: first-hour
 type: note
 permalink: roguelike/plans/first-hour
 status: open
-open_slices: 3
+open_slices: 2
 ---
 
 # Plan: first-hour (a first life that needs no wiki)
@@ -163,7 +163,7 @@ committed.
 Done when: the tests above pass, `bench/report.*` is unchanged, `scripts/check.sh` is green, the
 slice is marked done and committed.
 
-### 5. The one-armed man — open (design)
+### 5. The one-armed man — done (design)
 
 - Add `first_arrival: [..]` to `data/camp.ron`: three or four lines, logged in place of
   `arrival` when the lineage has no records. `arrival` is unchanged for every later character.
