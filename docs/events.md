@@ -196,13 +196,15 @@ ownership).
   verb and its cause. `Attack`, the bump, is a verb that costs nothing (the `Move` that bumped
   paid) whose Do runs each blow as a nested `Strike` it causes. A timer's tick is
   a verb too: `BleedTick` acts as the effect (reach `Own`), `Regenerate` as its holder.
-  **Bookkeeping** (`UpdateFov`, `KeepLedger`, `AdvanceClock`) has no actor and is never
-  bracketed.
+  **Bookkeeping** is never bracketed. It is either a command with no actor (`UpdateFov`,
+  `KeepLedger`, `AdvanceClock`) or a change to a creature's mind (`Notice`, `Break`, `Stand`,
+  `Rally`, `Chased`, `Steady`, `SetRoute`, `FindItems`). AI decides outside events, so no part
+  answers those (ADR 0037). `Wake` still runs here until [[bracket-follow-ups]] makes it a verb.
 - `state.run(cmd)` pushes it and drains the queue. `apply_commands`, for each command:
   1. takes from `commands`, else from `set_off`;
   2. at `MAX_COMMANDS_PER_STEP` (1000) logs an error, clears both queues and the turn, and stops;
   3. a verb: runs it through `bracket`;
-  4. otherwise runs the bookkeeping applier (`apply_unbracketed`: a `Command` with no actor, free),
+  4. otherwise runs the bookkeeping applier (`apply_unbracketed`: free),
      which may push commands.
 
   Once both queues are empty it clears `state.turn`.

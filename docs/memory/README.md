@@ -26,3 +26,4 @@ How to write one: the `knowledge-base` skill.
 - [[Engine line]] — gui stays on eframe (ADR 0031); stop and ask only at its two lines
 - [[Ponytail mode off]] — don't re-enable; offer the audit after big features
 - [[Design talk with the owner]] — search the GDD and bible before asking; its words are terms; a story is feeling, not rules
+- [[Answer from the knowledge base]] — explain the game from `bm_search` first; code only to check; fix the docs where they're wrong

@@ -90,9 +90,15 @@ across the room.
   - `ModifyCast`, `CheckCast` and `CastRisk` become `Attempt<Cast>`;
   - `PayCost` becomes a `Pay` action.
 - **A verb** is a type with `impl Verb`: its participants, its energy cost, its actor and its Do.
-  `Command` is a list of verbs, and `cost.rs`'s and `participants`'s matches go away. A command
-  with no actor is **bookkeeping** (`UpdateFov`, `KeepLedger`, `AdvanceClock`) and is not
-  bracketed.
+  `Command` is a list of verbs, and `cost.rs`'s and `participants`'s matches go away.
+  **Bookkeeping** is not bracketed, and there are two kinds of it:
+  - a command with no actor (`UpdateFov`, `KeepLedger`, `AdvanceClock`);
+  - a change to a creature's mind: what it knows or intends (`Notice`, `Break`, `Stand`,
+    `Rally`, `Chased`, `Steady`, `SetRoute`, `FindItems`).
+
+  Why the mind: AI decides outside events (evented AI is out of scope), so nothing a part could
+  answer changes there. What the AI then does is bracketed. `Wake` changes the world (it ends
+  `Dozing`) and becomes a verb ([[bracket-follow-ups]]).
 - **Pushing says what it is.** Every bracketed command is its own action with its own id, and its
   `cause` is the action that pushed it. A handler's `ctx.out.push` is a **consequence**: it goes to
   `commands` and runs as part of what is resolving. `ctx.out.react` is a **reaction**: it goes to

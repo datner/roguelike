@@ -3,7 +3,7 @@ permalink: roguelike/plans/bracket-follow-ups
 title: bracket-follow-ups
 type: note
 status: open
-open_slices: 5
+open_slices: 6
 ---
 
 # Plan: bracket follow-ups — holders, technique reasons, a loud damage-type scope
@@ -64,6 +64,11 @@ place. And no serializer should quietly depend on a table nobody set.
   once content adds an eighth. So `damage_type::with` stops falling back, and reading or writing
   a damage type outside `scoped` is a serde error. Code that names an id (`DamageTypeId::BLUNT`)
   still needs no table.
+- **`Wake` becomes a verb.** It ends `Dozing`, which is a fact in the world, so a part ("sleeps
+  like the dead") must be able to refuse it. The other commands that change only a creature's mind
+  (`Notice`, `Break`, `Stand`, `Rally`, `Chased`, `Steady`, `SetRoute`, `FindItems`) stay
+  bookkeeping (ADR 0037). `Wake`'s actor is the sleeper, it acts on itself (reach `Own`), it costs
+  nothing, and its Do is `sleep::wake`. `harmed` stays a field of the verb.
 - No save format change: reasons and `Ctx` are never saved, and damage types are written as
   before. No `SAVE_VERSION` bump, and no numbers move, so no bench run.
 
@@ -134,6 +139,19 @@ slice is marked done and committed.
 
 Done when: no technique refusal anywhere is a `String` (`rg 'Result<.*, String>'
 game/src/technique.rs` finds none), the tests pass, `scripts/check.sh --changed` is green, and
+the slice is marked done and committed.
+
+### 4b. Wake as a verb — open (development)
+
+- Make `Wake` a plain verb in verbs.rs (the `plain!` macro), as Decisions give. Move its
+  `apply_unbracketed` arm out.
+- Add a test: a test part refusing `Attempt<Wake>` keeps a harmed sleeper `Dozing`, and `Wake`
+  ends `Refused` with that part's reason.
+- Keep the sleep tests passing unchanged.
+- Remove "`Wake` still runs here until…" from `docs/events.md` and the `Wake` line from ADR
+  0037's bookkeeping note, and name `Wake` among the plain verbs in `game/CLAUDE.md`.
+
+Done when: `Wake` is bracketed, the new test passes, `scripts/check.sh --changed` is green, and
 the slice is marked done and committed.
 
 ### 5. A loud damage-type scope — open (development)
