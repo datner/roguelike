@@ -11,7 +11,7 @@ A start-of-task checklist, run at the start of every coding task and again after
 1. The IDE tools (`mcp__ide__*`) are optional: the editor may be closed, and nothing below depends on them.
 2. Load `LSP` (ToolSearch `select:LSP`); use it for definitions, references and callers.
 3. Compile errors come from the LSP: rust-analyzer's diagnostics arrive on their own after an Edit or Write, with or without the IDE connected. `cargo check -q | head` only if none has arrived and the next step needs a clean build; never `cargo build | grep`. Build only to run tests, the bench or shots.
-4. A module's API comes from `scripts/map.sh --sigs <path>`, not from opening the file.
+4. A module's API comes from `scripts/map.sh --sigs <path>`, not from opening the file. One item comes from `scripts/item.sh NAME [PATH]` (exactly it, doc comment included), not a guessed Read window; the Read an Edit needs is its `--range`. Why: slices spent ~56k tokens in 85 Reads, mostly windows of 100–150 lines guessed around one function.
 5. Text search is `rg` in Bash (several searches per call), finding files `fd`; reading is Read with offset/limit. Never `cat`/`sed`/`head` on files, and never `rg` for a symbol LSP can answer.
 6. Changes go through Edit/Write (the formatter hook runs); scripts only for a genuinely one-off mechanical splice, said so up front.
 

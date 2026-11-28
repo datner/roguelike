@@ -14,7 +14,13 @@ CLAUDE.md applies in full; these are the parts that matter most here.
    - How the game works or why: `bm_search` (project `roguelike`) first,
      then `bm_read` the hits' sections; reading `docs/` before a search is
      blocked.
-   - Any Rust symbol (a type, variant, fn, field) is the LSP's (load it
+   - Reading one item (fn, method, struct, enum, impl):
+     `scripts/item.sh NAME [PATH]` prints exactly it (`Type::method` for a
+     method; a long impl comes back as an outline). Before an Edit,
+     `scripts/item.sh --range NAME` gives the offset and limit to Read; an
+     Edit needs a Read of the file, and that one is enough. Don't guess a
+     Read window around a function.
+   - Finding any Rust symbol (a type, variant, fn, field) or its uses is the LSP's (load it
      once with ToolSearch "select:LSP"): `workspaceSymbol`, `documentSymbol`
      for a file's list, `findReferences` for its uses. Not `rg`, with or
      without the keyword: `rg "Depth \{"` is a symbol lookup too.

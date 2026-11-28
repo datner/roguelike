@@ -56,7 +56,8 @@ files=$(grep -oE '[A-Za-z0-9_./-]+\.rs\b' <<<"$cmd" | sort -u)
   else
     echo "Blocked: that rg looks up Rust symbols ($list)."
   fi
-  echo "Do this instead, now (don't skip the lookup and guess):"
+  echo "To read it: scripts/item.sh $first (Type::method for a method; --range for the Read an Edit needs). One call, exactly the item."
+  echo "To find it or its uses, do this instead, now (don't skip the lookup and guess):"
   echo '1. ToolSearch query "select:LSP" (once per session; skip if LSP is already loaded).'
   if [[ $(wc -l <<<"$files") -eq 1 && -n $files ]]; then
     echo "2. LSP operation documentSymbol on $files: every symbol in it with its line, in one call."

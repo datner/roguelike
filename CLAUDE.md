@@ -40,7 +40,9 @@ The SessionStart checklist names the tools; hooks enforce the order.
   Compile errors come from its diagnostics.
 - Read part of a file, never a whole one you aren't editing: plans with
   `scripts/plans.sh [NAME [PART...]]`, other long docs with `scripts/doc.sh
-  FILE [PART...]`, a module's API with `scripts/map.sh --sigs <path>`.
+  FILE [PART...]`, a module's API with `scripts/map.sh --sigs <path>`, one
+  item (fn, `Type::method`, struct, impl) with `scripts/item.sh NAME [PATH]`;
+  before an Edit, Read only its `scripts/item.sh --range NAME`.
 - Never read test or build output whole; pipe it into `tail`.
 
 ## Knowledge base

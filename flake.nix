@@ -87,6 +87,7 @@
             pkgs.fd # scripts/map.sh
             pkgs.ripgrep # scripts/connections.sh
             pkgs.ffmpeg # scripts/capture.sh
+            pkgs.ast-grep # scripts/item.sh
           ];
         };
       }
