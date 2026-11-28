@@ -62,6 +62,7 @@ you which meaning keeps the bare word.
 - **stagger** — a wind-up broken by an opening made on it (a trip, a headbutt, a shove, a shot, the arcane lance); the broken creature is left open. Plain damage does not stagger.
 - **quarry** — where a creature last perceived an enemy, which it hunts when it sees none (`Quarry`).
 - **flee** — a broken creature's remembered run (`Fleeing`, the `hostiles` plan): it begins when health falls below its morale and ends in calm, a last stand or a rally, never re-decided from what it sees each turn. A **fleer** is a creature fleeing. Say: a skirmisher keeping range is "backing off", not fleeing.
+- **opportunity** — the free blow a foe gets when a creature inside its melee reach steps out of it or shoots or casts a bolt there (`Punishes`, the `opportunity` plan); the creature **provokes** it. Forced movement never provokes; an off-balance foe gets none. **Skittish** — a hostile that provokes to get away (rats, goblin archers); others fight on.
 - **last stand** — a cornered fleer turning to fight, with the `LastStand` effect ("desperate" in the odds).
 - **rally** — a fleer reaching its kin: it raises the alarm and hands them its quarry (`Rallies`).
 - **steadied** — a creature whose flee has ended; it breaks again only lower (`Steadied`, `Morale.again_below`).
@@ -108,6 +109,8 @@ you which meaning keeps the bare word.
 - **indicator run** — plain `cargo balance` (~20 s): the committed headlines, run during development to see what moved; never a check. **report run** — `cargo balance --full` (~7 min): the sweep, 200-seed dives with their frozen twins, and the statistics, run only for a balance report (the `balance-stats` plan).
 - **checkpoint row** — one row of `bench/raw.json`: a dive at the end of one floor (cumulative XP, turns, HP lost, fights, how it ended). Raw rows are regenerated, never committed.
 - **frozen twin** — a dive replayed by the same build, level and seed without `Learner`, so its rising **pressure** (HP lost per fight as a share of max HP, on a floor) is the world's rise alone. **difficulty beta** — the slope of a learning build's log pressure on its twin's over the floors: 0 its growth matches the floors, below 0 it out-paces them, toward 1 the floors gain on it (the `balance-stats` plan).
+- **tier** (of the floor bot) — **naive** (the policy, resting, crafting: the floor), **careful** (naive plus `Chokepoint`) or **competent** (careful plus equip, close, flee and ammo tactics, calibrated against the owner's recorded floors); `Build.tier`, the `bot-bracket` plan. Numbers of different tiers are never compared as one. **owner measured** — survival and keypresses per floor from the owner's `floors.csv`.
+- **after N dives** — a build dressed with the XP per skill that N dives of its start build give, by arithmetic from measured per-floor XP, never by playing them (`Build.after`, the `bot-bracket` plan). Say: "level N" only for the doll sweep's skill-level axis.
 - **hazard** — of the runs entering a floor, the share that die on it. Say: "survival" for the share still alive at a depth.
 - **run** — one bench measurement (`balance::Run`). Say: "dive" for the trip, "run" a command only as a verb.
 - **bench report** — `bench/report.md`; **agent report** — what a spawned agent returns. Never bare "report" when both are in play.

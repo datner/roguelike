@@ -1,0 +1,142 @@
+---
+permalink: roguelike/plans/opportunity
+title: opportunity
+type: note
+status: open
+open_slices: 3
+---
+
+# Plan: opportunity (stepping away and shooting close are not free)
+
+Summary: A creature that steps out of a foe's reach, or shoots or casts a bolt inside it, gives that foe a free blow, so a caught archer pays either way, a hostile chooses whether to flee by what it is, and brawling, fencing and bow dancing each answer the blow their own way.
+
+Read first: `docs/gdd.md` (Fights: telegraphs, retreat works, shooting), `docs/events.md`
+(reactions, `set_off`, `MAX_REACTIONS`), ADR 0036 (openings), ADR 0037 (the bracket),
+`docs/plans/hostiles.md` (fleeing), `docs/plans/ranged.md`, `docs/plans/bow-dancing.md`.
+
+## Goal
+
+The 2026-11-28 balance report: melee builds deal about nothing to a skirmisher in the first 1,000
+ticks, goblin archers are the first or second killer in Castle (17–38%), and ranged start builds
+outlive melee ones, because nothing punishes a shooter for being caught or a foe for walking away.
+The owner settled that ranged and fleeing enemies need a punishing mechanic and that throwing
+should become a choice for melee, not its only answer to a shooter. The **opportunity** is that
+mechanic: leaving a foe's reach, or shooting inside it, costs one free blow. It cuts both ways, as
+the GDD's "stepping back is not free" asks, and the styles make it theirs.
+
+## Decisions
+
+- **What provokes** (owner, 2026-11-28): an action by a creature (the **mover**) that is inside a
+  foe's melee reach and either
+  - steps to a tile outside that reach (a walk, a sprint step, a technique's own step such as
+    `PartingShot`'s), or
+  - fires, throws or casts a spell that flies (a bolt) while inside it.
+  Forced movement (a push, a knockback, a shove) never provokes: the mover did not choose it.
+  Waiting, drawing, bumping, a melee technique or a touch spell never provokes.
+- **Both sides** (owner): the player provokes as hostiles do. The clean ways out are the ones the
+  game already has: make the foe an opening first (trip, push kick, shove: an off-balance creature
+  gets no free blow), close a door, or be out of its reach before stepping.
+- **Who gets the blow**: every creature with a `Punishes` part (on `Player` and on the base
+  creature blueprint, so inherited by all; content may remove it) that is awake, not off balance,
+  not fleeing, perceives the mover and has a melee means that reaches it. One blow per foe per
+  provoking action; several foes each get theirs.
+- **The blow is a reaction**, queued with `out.react` on `set_off` (ADR 0037), a plain melee
+  `Strike` with the foe's own weapon and its shape, counted against `MAX_REACTIONS`. It resolves
+  **before** the provoking action's Do (the mover is still in reach, so the riposte's reach rule
+  holds): an `Attempt<Move>` / `Attempt<Fire>` / `Attempt<Throw>` / `Attempt<Cast>` question at the
+  world level, not on the mover's parts, since the punisher is not a participant. The design slice
+  picks the seam; the order (blow, then the move or shot, unless refused) is fixed here.
+- **A hit does not stop the mover**, except through a style (brawling, below). A miss costs the
+  mover nothing.
+- **Hostiles choose by what they are** (owner's idea, decided here as data): a hostile that is
+  not fleeing never steps out of a foe's reach and never shoots inside it, unless its blueprint
+  has `Skittish`; it fights from where it stands (an archer with its knife or bow-bump). A
+  **fleer** steps anyway (it is broken). `Skittish` creatures (rats, goblin archers) take the blow
+  to get away; a brute, with no `Morale` and no `Skittish`, fights on. `ai::plan` reads it.
+- **Seen before it happens.** A step or shot that would provoke gets the warning the `fights-2`
+  plan gives a step into a telegraphed tile (once, then confirm), names the punishers, and the
+  odds panel shows the blow's odds. Intents show a hostile's "steps away (provokes)".
+- **Styles answer it** (owner's ideas, decided here):
+  - **Brawling**: its free blow, if it lands, refuses the provoking action (the mover stays where
+    it is; the shot is not loosed). Reason `pinned` in `data/reasons.ron`.
+  - **Fencing**: its free blow, if it lands, makes an opening on the mover (ADR 0036), so the
+    two-tile lunge that spends one follows.
+  - **Bow dancing**: its own shots and kicks never provoke (point-blank is its art), and its free
+    blow is a point-blank shot when a bow is drawn.
+- **The bot needs no model of it to be punished or to punish**: the reaction happens to whoever
+  acts. The careful and competent bots weigh it in their own retreats (`docs/plans/bot-bracket.md`).
+
+## Slices
+
+Each slice ends with `scripts/check.sh --changed` green and a commit, and is marked done here
+first; the last runs `scripts/check.sh full` and `cargo balance`.
+
+### 1. The free blow — open (design)
+
+- Add `Punishes` (unit part) and its `ComponentDef`; put it on `Player` and the base creature
+  blueprint.
+- The provoking rule and the before-the-Do reaction as in Decisions, through the bracket; forced
+  movement and off-balance or fleeing punishers excluded; `MAX_REACTIONS` respected.
+- Log line ("The goblin strikes as you step away."), fx as a normal blow.
+- The warning and the odds line for a provoking step or shot; the intent word.
+- Tests (game, content-free where possible): stepping away from an adjacent awake foe draws one
+  blow before the step; from an off-balance foe, none; a push moving a creature out of reach,
+  none; a shot fired inside reach, one blow; two adjacent foes, two blows.
+- `docs/events.md` gains the reaction; glossary's **opportunity** gets its code names.
+
+Done when: the tests pass, `scripts/check.sh --changed` is green, shots updated if the warning
+  draws.
+
+### 2. Hostiles choose — open (development)
+
+- `Skittish` part; `ai::plan`: a non-fleeing hostile without `Skittish` inside a foe's reach does
+  not step out or shoot; it bumps (or uses a melee technique). Fleers and `Skittish` creatures
+  step anyway.
+- `Skittish` on `Rat` and `GoblinArcher` in `data/entities/`.
+- Tests: an adjacent non-skittish archer doll bumps instead of backing off; a skittish one steps
+  and is struck; a fleeing goblin steps and is struck.
+- `cargo balance`; commit `bench/report.*`. In the report: the burst window against the
+  skirmisher for melee builds, goblin archers' share of deaths in Castle and Caves, fletcher and
+  pit fighter survival of Caves floor 3, before and after.
+
+Done when: tests pass, the report is committed with those numbers in the agent report.
+
+### 3. Styles answer it — open (design)
+
+- Brawling's `pinned` refusal, fencing's opening, bow dancing's exemption and point-blank free
+  blow, as in Decisions, as style data read by the slice 1 seam (no style name in code).
+- Tests: one per style, asserting the effect, not numbers.
+- GDD Fights ("Retreat works" and the styles) gets a **Now:** line; `cargo balance` whole,
+  `scripts/check.sh full`.
+
+Done when: tests pass, the report is committed, the GDD says what is built.
+
+## Out of scope
+
+- Tuning weapons, creatures or styles to the new numbers: the bench reports, the owner decides.
+- Removing `Throw` from melee builds' policies: `bot-bracket` slice 6 measures that.
+- Reach weapons (spears) punishing at two tiles: no spear exists.
+
+## Connections
+
+**Reads**
+- combat: the punisher's melee means and reach (`combat::blow`, `Strike`), off balance (ADR 0036).
+- styles: brawling, fencing and bow dancing data decide what a landed free blow does (slice 3).
+- techniques: a technique's own step provokes; push kick, trip and shove are the clean way out
+  by making the foe off balance.
+- spells: a bolt cast inside reach provokes (`Attempt<Cast>`).
+
+**Read by**
+- combat: hostiles' `ai::plan` reads `Skittish` and reach before backing off or shooting.
+- styles: fencing's lunge spends the opening a landed free blow makes.
+- skills: the free blow trains the punisher's weapon skill and the struck's Toughness like any
+  blow.
+
+## Relations
+- part_of [[Plans]]
+- builds_on [[gdd]]
+- builds_on [[0036-an-opening-is-sure-and-spent-by-an-action]]
+- builds_on [[0037-every-action-is-bracketed]]
+- builds_on [[hostiles]]
+- builds_on [[ranged]]
+- builds_on [[bow-dancing]]
