@@ -31,6 +31,10 @@ This is a Cargo workspace with four crates:
     into a dungeon. Taking one starts a dive; climbing any floor's stairs
     up comes back to camp and ends it. What you leave on camp's floor is
     still there when you come back.
+  - Hints (`data/hints.ron`, `game/src/hint.rs`): a log line shown once a lineage, the first
+    time the thing it explains happens; the status line names the three or four keys that
+    matter now. A lineage's first character is held to one dive (`first_dive` in
+    `data/camp.ron`) until they come home, and finds what the one-armed man left below.
   - Crafting (`data/properties.ron`, `data/recipes.ron`): creatures leave
     materials (goblin bone, rat hide) and floors hold more (flint, saplings,
     each phase's own); a recipe makes a thing from materials with the

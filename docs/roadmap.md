@@ -244,6 +244,9 @@ its sound and its name in the setting, or it does not arrive.
 - Five people who have not seen the game play a first life unaided. Asked "what would you do
   differently next time?", at least four name a choice of their own (a find, a fight, a route),
   not a confusion.
+  How to run it: a fresh lineage, the window, and the player alone with it. Say nothing, answer
+  nothing. Write down each question asked aloud and where it was asked, and at the end the
+  answer to "what would you do differently next time?" word for word.
 - You want to play another dive after finishing one. If not, the edition is not done. The
   nearest game to the bet, Unexplored 2, had a praised legacy over a dive reviewers did not enjoy
   ([[research]], Lineage precedents); no later edition repairs this one.

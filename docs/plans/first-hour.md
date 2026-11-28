@@ -2,8 +2,8 @@
 title: first-hour
 type: note
 permalink: roguelike/plans/first-hour
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 
 # Plan: first-hour (a first life that needs no wiki)
@@ -361,7 +361,7 @@ Done when: `a_first_life_needs_no_wiki` passes, `scripts/shots.sh --check` is cl
 references committed, `scripts/check.sh --changed` is green, the slice is marked done and
 committed.
 
-### 10. Docs, and the gate's playtest — open (mechanical)
+### 10. Docs, and the gate's playtest — done (mechanical)
 
 - If slice 9 is not done, stop and report.
 - `README.md`, Structure: after the Camp bullet (it ends "still there when you come back.", line
@@ -422,8 +422,6 @@ fires from the systems' own decision points (`hint::fire`); the fixed first dive
 - `vault.rs` `walkable` counts a closed `Tile::Door` as walkable.
 - First-dive placement has no fallback when no site fits a `FIRST_DIVE` vault; none missed in 50
   seeds.
-- Beasts "want to be left alone" (bible): the cave ape fights like any hostile once woken; no
-  part makes a beast hold ground rather than chase.
 - The bench's "One cave ape, adjacent" measures a fair fight only; going round is unmeasured.
 
 ## Follow-ups from slice 4
