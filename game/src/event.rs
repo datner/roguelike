@@ -42,8 +42,9 @@ pub(crate) struct Ctx<'a> {
     /// tells whether it already answered, or what set this action off.
     pub turn: &'a Turn,
     /// The entity whose part the running handler belongs to: the target or
-    /// one of its attachments. `fire` sets it before each call; code that
-    /// builds a `Ctx` outside `fire` leaves `Entity::DANGLING`.
+    /// one of its attachments. The wrapper `on` registers sets it before the
+    /// handler runs; code that builds a `Ctx` outside `fire` leaves
+    /// `Entity::DANGLING`.
     pub holder: Entity,
     pub rng: &'a mut Pcg64,
     pub out: &'a mut Out,
@@ -150,6 +151,7 @@ impl EventRegistry {
         handler: impl Fn(&mut Ctx<'_>, &C, E) -> ControlFlow<E, E> + 'static,
     ) -> &mut Self {
         let call: ErasedHandler<E> = Box::new(move |ctx: &mut Ctx<'_>, holder: Entity, ev: E| {
+            ctx.holder = holder;
             let world = ctx.world;
             match world.get::<&C>(holder) {
                 Ok(component) => handler(ctx, &component, ev),
@@ -192,10 +194,7 @@ impl EventRegistry {
     ) -> ControlFlow<E, E> {
         self.calls::<E>(ctx.world, target, at)
             .into_iter()
-            .try_fold(ev, |ev, (entry, holder)| {
-                ctx.holder = holder;
-                (entry.call)(ctx, holder, ev)
-            })
+            .try_fold(ev, |ev, (entry, holder)| (entry.call)(ctx, holder, ev))
     }
 
     /// The handlers `E` fired at `target` on side `at` runs, in order: `E`'s
@@ -248,7 +247,6 @@ impl EventRegistry {
         let mut ev = ev;
         for (entry, holder) in calls {
             let before = ev.clone();
-            ctx.holder = holder;
             match (entry.call)(ctx, holder, ev) {
                 ControlFlow::Continue(after) => {
                     trace(holder, &before, &after);
