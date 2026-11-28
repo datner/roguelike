@@ -14,8 +14,10 @@ grep -qE '(^|[;&|]\s*)rg\b' <<<"$cmd" || exit 0
 key=$(jq -r '[.session_id, .agent_id] | map(select(. != null)) | join("-")' <<<"$input")
 seen="${TMPDIR:-/tmp}/lsp-for-symbols-${key:-none}"
 
-kw='\b(fn|struct|enum|trait|impl|type|mod|const|static|macro_rules!)\s+[A-Za-z_][A-Za-z0-9_]*'
-names=$(grep -oE "$kw" <<<"$cmd" | awk '{print $NF}' | sort -u)
+kw='\b(fn|struct|enum|trait|impl|type|mod|const|static|macro_rules!)\s+'
+# `fn name` and `fn (a|b|c)` alike: every name after a keyword.
+names=$(grep -oE "${kw}(\(?[A-Za-z_][A-Za-z0-9_|]*)" <<<"$cmd" |
+  sed -E "s/^[a-z_!]+[[:space:]]+\(?//" | tr '|' '\n' | grep -E '^[A-Za-z_]' | sort -u)
 
 if [[ -z $names && -s $seen ]]; then
   # A retry without the keyword: any word of the command that was blocked before.
@@ -26,18 +28,23 @@ fi
 printf '%s\n' "$names" >>"$seen"
 
 first=$(head -n1 <<<"$names")
+list=$(paste -sd, - <<<"$names" | sed 's/,/, /g')
+# One .rs file named in the command: documentSymbol lists all its symbols in one call.
+files=$(grep -oE '[A-Za-z0-9_./-]+\.rs\b' <<<"$cmd" | sort -u)
 {
   if [[ -n ${again:-} ]]; then
-    echo "Blocked: \`$first\` is the symbol lookup refused earlier, without its keyword. Dropping the keyword doesn't make it text."
+    echo "Blocked: \`$list\` was refused earlier as a symbol lookup; this rg looks it up again."
   else
-    echo "Blocked: that rg looks up a Rust symbol (\`$first\`)."
+    echo "Blocked: that rg looks up Rust symbols ($list)."
   fi
-  cat <<EOF
-Do this instead, now:
-1. ToolSearch query "select:LSP" (once per session; skip if LSP is already loaded).
-2. LSP operation workspaceSymbol, query "$first": its file and line.
-3. Read that file at that line with offset/limit, or LSP findReferences / incomingCalls from it.
-rg stays for text that is not a symbol (log lines, data names, doc phrases).
-EOF
+  echo "Do this instead, now (don't skip the lookup and guess):"
+  echo '1. ToolSearch query "select:LSP" (once per session; skip if LSP is already loaded).'
+  if [[ $(wc -l <<<"$files") -eq 1 && -n $files ]]; then
+    echo "2. LSP operation documentSymbol on $files: every symbol in it with its line, in one call."
+  else
+    echo "2. LSP operation workspaceSymbol, query \"$first\" (one per name): its file and line."
+  fi
+  echo "3. Read the file at those lines with offset/limit, or LSP findReferences / incomingCalls from one."
+  echo "rg stays for text that is not a symbol (log lines, data names, doc phrases)."
 } >&2
 exit 2
