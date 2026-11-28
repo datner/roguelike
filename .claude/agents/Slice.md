@@ -69,6 +69,13 @@ CLAUDE.md applies in full; these are the parts that matter most here.
    python even to probe, and before a new field on `FloorRun` or `Tactic`
    `findReferences` it: `bench/src/floors.rs`, the sweep test and
    `bench/builds/*_competent.ron` read them.
+   Run `cargo check` in a call of its own, never bundled with a read or an
+   `rg` (a refusal of the bundle loses the check). Read a `CLAUDE.md` the
+   brief or a skill names in one Read of its whole file (they are 25 to 60
+   lines), never a one-line window: slice 1b of `opportunity` missed the line
+   saying front tests run on the frozen `fixtures/data/`. Twin or data files
+   that get one repeated edit: one `rg -n` for the line, then Edit each, never
+   a whole-file Read of each. `bench/report.json` rows are `.dives.rows[]`.
    Tests run through `scripts/check.sh` (`tests`, or a step name, to narrow
    it), or one test with `cargo test -p game <name>`; never a raw
    `cargo test --workspace`. To find what a change breaks at run time, run
