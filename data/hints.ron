@@ -29,4 +29,6 @@
     (key: "home", trigger: ArrivalHome, text: "Camp keeps what is brought up the stairs, and mends what the dungeon has done."),
     // [Claude] draft
     (key: "bench", trigger: Workbench, text: "The bench lends the worth of what goes into it to what comes out."),
+    // [Claude] draft
+    (key: "sign", trigger: FirstSign, text: "Move the look cursor onto a sign to read what it says."),
 ]

@@ -41,6 +41,8 @@ pub enum Trigger {
     ArrivalHome,
     /// Made something at the workbench.
     Workbench,
+    /// The first sign (the `FirstSign` vault's thing) in view.
+    FirstSign,
 }
 
 /// One entry of `data/hints.ron`.
@@ -135,6 +137,9 @@ pub(crate) fn sight(state: &mut GameState) {
     if pending(state, Trigger::Outnumbered) && crate::combat::outnumbered(state, state.player) > 0 {
         fire(state, Trigger::Outnumbered);
     }
+    if pending(state, Trigger::FirstSign) && crate::vault::sign_in_view(state) {
+        fire(state, Trigger::FirstSign);
+    }
 }
 
 /// Hints of a test's own, one per trigger given, so a test never pins the shipped words: the
@@ -182,7 +187,7 @@ mod tests {
     use crate::state::tests::{bare_state, bare_state_with};
     use crate::testkit::{blank, thing};
 
-    const ALL: [Trigger; 13] = [
+    const ALL: [Trigger; 14] = [
         Trigger::HostileSeen,
         Trigger::SleeperSeen,
         Trigger::Telegraph,
@@ -196,6 +201,7 @@ mod tests {
         Trigger::ItemToBank,
         Trigger::ArrivalHome,
         Trigger::Workbench,
+        Trigger::FirstSign,
     ];
 
     fn goblin(state: &mut GameState, at: (i32, i32)) -> Entity {
@@ -209,6 +215,28 @@ mod tests {
 
     fn look(state: &mut GameState) {
         state.run(Command::UpdateFov);
+    }
+
+    #[test]
+    fn the_first_sign_coming_into_view_fires_once() {
+        let mut state = bare_state();
+        teach(&mut state, &[Trigger::FirstSign]);
+        look(&mut state);
+        assert_eq!(shown(&state, Trigger::FirstSign), 0);
+        state.vaults = vec![crate::vault::Placed {
+            key: crate::vault::FIRST_DIVE[1].into(),
+            footprint: vec![(3, 1)],
+            things: vec![(
+                (3, 1),
+                crate::vault::Thing {
+                    blueprint: "Bone".into(),
+                    asleep: false,
+                },
+            )],
+        }];
+        look(&mut state);
+        look(&mut state);
+        assert_eq!(shown(&state, Trigger::FirstSign), 1);
     }
 
     #[test]

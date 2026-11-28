@@ -199,6 +199,17 @@ pub(crate) fn applies(vault: &Vault, dungeon_key: &str, floor: u32, phase: &str)
         && (vault.phases.is_empty() || vault.phases.iter().any(|p| p == phase))
 }
 
+/// Whether a thing of the first dive's `FirstSign` vault is in the player's view.
+pub(crate) fn sign_in_view(state: &crate::state::GameState) -> bool {
+    state.vaults.iter().any(|placed| {
+        placed.key == FIRST_DIVE[1]
+            && placed
+                .things
+                .iter()
+                .any(|((x, y), _)| state.visible.get(*x, *y) == Some(&true))
+    })
+}
+
 /// The floor of this dive that holds the `index`th of `FIRST_DIVE`: one of those above the
 /// dungeon's first landing, picked from the dive's own seed so no stream is drawn and every
 /// floor agrees without seeing the others.

@@ -185,7 +185,7 @@ Slices 6–10 were re-tiered on 2026-11-28 (`497056f`) from the old 6 (What he l
 (Proof); sites were found by query then. If a named line has moved, find it by the code quoted
 beside it.
 
-### 6. The first sign's hint — open (mechanical)
+### 6. The first sign's hint — done (mechanical)
 
 - If the `vaults` plan is not done, stop and report `blocked: vaults`.
 - `hint.rs`: add the last `Trigger` variant, `/// The first sign (the `FirstSign` vault's thing) in
