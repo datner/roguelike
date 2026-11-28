@@ -1,0 +1,62 @@
+---
+name: tool-friction
+description: Measure how often agents trip on this project's hooks and tools, from the session transcripts, and fix the causes so blocks go down. Use when the owner asks how agents are doing with the tools or hooks, why a session fought the hooks, or to tune a hook, a block message, the SessionStart checklist or a helper script; and after any such change, to compare against the numbers before it.
+---
+
+# Tool friction
+
+The hooks in `.claude/hooks/` refuse habits that cost tokens (an rg for a
+definition, reading files through Bash, shell edits). Each refusal costs a
+turn, and an agent that doesn't know what to do instead costs several. The
+goal is fewer blocks, not more rules: a block that keeps firing means the
+right tool doesn't fit the habit yet.
+
+## Measure
+
+```bash
+scripts/friction.sh 10                 # last 10 sessions: calls, errors, blocks, top hook; then blocks per hook
+scripts/friction.sh --blocks 5         # every blocked command, by hook
+scripts/friction.sh --session d3d7df29 # one session, subagents included
+```
+
+Blocks per 100 calls is the number to compare; sessions differ in size.
+Before a change, note the current rate in the commit message; after a few
+sessions, run it again.
+
+## Read the blocks
+
+Sort each blocked command into one of these, and fix by its kind:
+
+- **Habit, right block.** The agent did what its training does (`rg "fn x"`,
+  `sed -n`, `head file`). Make the right tool fit the habit's shape: take the
+  same inputs (several names at once, as `scripts/item.sh` does), batch in the
+  same Bash call, and have the block message print the ready replacement
+  command. A command to copy is followed; a procedure to re-plan is not.
+- **False positive.** The command was not what the hook targets (a use like
+  `Tile::Boulder`, a regex name search, a filter on a pipe). Narrow the hook's
+  pattern, and add the case to its header comment.
+- **Dead end.** The right tool failed and the fallback is blocked too (the
+  LSP still indexing). Give the hook a way out while that holds, set from a
+  PostToolUse hook on the failing tool, as `.claude/hooks/lsp-for-symbols.sh` does.
+- **Retry.** The same blocked thing reworded. The message didn't give a way
+  forward the agent took; fix the message, not the retry detection.
+- **Conflicting instruction.** Something else in the context said the
+  opposite (the harness's auto mode prompt encourages cat, sed and grep). Name
+  the conflict in the checklist line, with the replacement.
+
+## Rules
+
+- Keep batching: several commands in one Bash call save turns. A block
+  refuses one part; its message says to resend the call with that part
+  replaced, never to split it.
+- A rule that lives only in the SessionStart checklist fades by mid-session;
+  the block message is where teaching works. Put a before → after example in
+  both.
+- Rewrite a command in place (a PreToolUse hook returning a changed input)
+  only when the translation is exact and the numbers show it still dominates
+  after the block message hands over a ready command. Print a banner line
+  saying what was rewritten; never rewrite silently.
+- Never shadow a tool with a shell alias or function: scripts and the owner's
+  terminal use the real one.
+- After changing a hook, replay the blocked commands from `--blocks` through
+  it (pipe a PreToolUse JSON into the script) and check each one's exit code.
