@@ -184,13 +184,14 @@ slice is marked done and committed.
 ### 6. What he left below — open (development)
 
 - If the `vaults` plan is not done, stop and report `blocked: vaults`.
-- Add two vaults in `vaults`' format (`data/vaults/`), each `first_dive: Only`, `once: true`,
-  `dungeons: ["Caves"]`, `floors: (1, 2)` (above the first way-landing).
-- The first, `site: Aside`: where he lost the arm. What took it is still there, above par for its
+- Add the two vaults `vault::FIRST_DIVE` names, `data/vaults/LostArm.ron` and
+  `data/vaults/FirstSign.ron`: `layout`, `things` and `site` only. The code places each once
+  above the first way-landing, on the first dive only (`vaults`, Decisions).
+- The first, `LostArm`, `site: Aside`: where he lost the arm. What took it is still there, above par for its
   depth, with a way round; what he dropped lies beside it; his rope (`|`, `Tile::Rope`, which
   climbs home) hangs in it, reached by the way round, so a careful first life can climb home. Build what
   took it from an existing creature's blueprint by inheritance.
-- The second: the thing that did not fit, the first sign. One placed thing with a `Name` and a
+- The second, `FirstSign`: the thing that did not fit, the first sign. One placed thing with a `Name` and a
   look description that states what is seen and draws no conclusion (GDD, Signs), with
   `site: OnTheWay` so every first dive passes it.
 - Add the hint trigger "the first sign seen" and its line.

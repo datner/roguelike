@@ -7,7 +7,7 @@ open_slices: 4
 ---
 
 # Plan: vaults — handmade set pieces stamped into rolled floors
-Summary: Small handmade layouts in `data/vaults/`, each with its creatures and things, are stamped into a floor by its dungeon's conditions (depth, phase, the first dive, once a dive), aside from or on the way to the stairs; the one-armed man's rope is a vault tile that climbs home.
+Summary: Small handmade layouts in `data/vaults/`, each with its creatures and things, are stamped into a floor by its dungeon's conditions (depth, phase, chance), aside from or on the way to the stairs; the one-armed man's rope is a vault tile that climbs home.
 Read first: `docs/gdd.md` (Terrain, The first dive, Dives), `docs/plans/encounters.md` (Decisions),
 `docs/plans/first-hour.md` (Decisions, slice 6), ADR 0004 (content is data), ADR 0005 (streams),
 ADR 0008 (saves), ADR 0009 (zones), `game/CLAUDE.md` (`dive.rs`, `dungeon.rs`, `camp.rs`).
@@ -37,23 +37,27 @@ rope, and the first ordinary Caves vaults; `first-hour` slice 6 then writes his 
   - `dungeons: ["Caves"]` (empty: every dungeon);
   - `floors: (from, to)` inclusive depths (default `(1, 999)`);
   - `phases: [..]` as `Encounter.phases`, filtered by the dive's phase;
-  - `first_dive: Any | Only | Never` (default `Any`): `Only` stamps it only while
-    `first_dive_fixed` holds, `Never` only while it does not. Why: the one-armed man's vaults are
-    `Only`, so later lives roll that stretch like any other (`first-hour`, Decisions).
   - `chance: u32`, percent a floor in range (default 100);
-  - `once: bool` (default false): at most one floor of `floors` a dive gets it, the floor picked
-    by `floor_seed(world, dungeon, phase, dive, 0)` modulo the range's length, so no stream draws
-    and every floor of the dive agrees without seeing the others. `once` requires `chance: 100`
-    (checked at load). Why: "each exactly once on the first stretch".
   - `site: Aside | OnTheWay` (default `Aside`), below.
+- **The first dive is code, not data** (the owner's call). The format knows nothing of the first
+  dive. `vault::FIRST_DIVE: [&str; 2] = ["LostArm", "FirstSign"]` names the one-armed man's two
+  vaults; their files carry only `layout`, `things` and `site`, and no condition of theirs is
+  read. They are never rolled as ordinary vaults. While `first_dive_fixed` holds, each is stamped
+  on exactly one floor above the dungeon's first way-landing (`Dungeon::is_landing`), that floor
+  picked by `floor_seed(world, dungeon, phase, dive, 0)` modulo the count of such floors, so no
+  stream draws and every floor of the dive agrees without seeing the others; with no such floor,
+  or no such file, nothing is placed. Why: the first dive is one authored scene, not a feature a
+  vault opts into; a data flag for it would be read by two files and mean nothing elsewhere.
+  Mods that want another first dive edit those two files or the code.
 - **Checked at load** (`vault::check`, errors as `BlueprintError` like `dungeon::check`): the
   layout is a non-empty rectangle of at most 20×20; every character is a tile character or a key
   of `things`; every `things` blueprint exists; `floors.0 >= 1` and `from <= to`; `chance` in
-  1..=100; `once` only with `chance: 100`; every dungeon named exists; at least one walkable tile
-  on the layout's border (its way in).
+  1..=100; every dungeon named exists; at least one walkable tile on the layout's border (its way
+  in).
 - **Stamped in `dive::build`, after every generated tile and before `region`.** `build` gains
   `first: bool` (the caller passes `state.first_dive_fixed`; the bench and `start` pass what they
-  hold). For each vault that applies, in key order: if `chance < 100`, roll it on the map stream;
+  hold). The first dive's vaults go first, when `first` holds and this is their floor; then each
+  ordinary vault that applies, in key order: if `chance < 100`, roll it on the map stream;
   draw one of 8 orientations (4 turns × mirror) and up to `SITE_TRIES` (40, a constant in
   `vault.rs`) top-left corners in bounds, all on the map stream; the first that fits is stamped,
   and none fitting drops the vault for that floor. Why last: the generator's and terrain's draws
@@ -95,8 +99,8 @@ the last runs it whole.
 
 ### 1. Vaults in data — open (development)
 
-- Add `game/src/vault.rs`: `Vault { layout, things, dungeons, floors, phases, first_dive, chance,
-  once, site }`, `Thing { blueprint, asleep }`, `FirstDive`, `Site`, `#[serde(deny_unknown_fields)]`,
+- Add `game/src/vault.rs`: `Vault { layout, things, dungeons, floors, phases, chance, site }`,
+  `Thing { blueprint, asleep }`, `Site`, `FIRST_DIVE`, `#[serde(deny_unknown_fields)]`,
   defaults as in Decisions; `vault::check` with every rule in Decisions.
 - Load `data/vaults/*.ron` into `Blueprints::vaults()` the way dungeons load; no directory means
   none.
@@ -113,7 +117,8 @@ committed.
 - If slice 1 is not done, stop and report.
 - Add `first: bool` to `dive::build`; pass `state.first_dive_fixed` from `descend` and the new
   game, and what the bench holds from `balance`.
-- In `vault.rs`: `applies(vault, dungeon_key, floor, phase, first, world_seed, dive)`,
+- In `vault.rs`: `applies(vault, dungeon_key, floor, phase)` for ordinary vaults,
+  `first_dive_floor(dungeon, world_seed, dungeon_key, phase, dive, index)` for `FIRST_DIVE`'s,
   `orient(layout, n)` (8 orientations), `fits(..)` and `stamp(..)` as Decisions says, with
   `SITE_TRIES` and `VAULT_CLEARANCE` as named constants. Call them from `build` after
   `boulders`, before `region`.
@@ -125,8 +130,9 @@ committed.
   same seed, same floor and same vaults; a floor no vault applies to is tile-for-tile the floor
   the old `build` made (compare against `build` with no vaults loaded); over 200 seeds an `Aside`
   vault never stands on the shortest walk and the stairs stay reachable without its footprint,
-  and an `OnTheWay` vault's thing is within 2 of it; `once` lands on exactly one floor of its range
-  per dive; `Only` never appears when `first` is false, `Never` never when true; vault things
+  and an `OnTheWay` vault's thing is within 2 of it; with `first`, each `FIRST_DIVE` vault lands on
+  exactly one floor above the first way-landing per dive, and without it on none, nor is it ever
+  rolled as an ordinary vault; vault things
   spawn where the layout put them, asleep ones dozing; no encounter member stands on a footprint.
 - Add to `properties.rs`' invariants: the stairs down are reachable from the arrival on every
   floor.
@@ -184,8 +190,9 @@ committed.
 ## Connections
 
 **Reads**
-- dives: `dive::build` passes the dungeon, depth, dive and `first_dive_fixed` to `vault::applies`,
-  and stamps after the generator's tiles and the stairs it placed
+- dives: `dive::build` passes the dungeon and depth to `vault::applies`, and `first_dive_fixed`
+  and the dive to `vault::first_dive_floor`, and stamps after the generator's tiles and the
+  stairs it placed
 - phases: `Vault.phases` is filtered by the dive's phase in `vault::applies`
 - encounters: a vault thing with `asleep` and `Sleeps` starts `Dozing`, as an asleep encounter's
   member does
