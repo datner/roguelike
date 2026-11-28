@@ -14,17 +14,17 @@
 #   nudge reruns game's tests on moved numbers and is the slowest step by far, so it runs only
 #   when named (`nudge` or `full`): after adding or changing game tests that read content, and
 #   at a gate. Each step prints the seconds it took.
-#   steps:  fmt map plan-status decisions boundary connections plans links skills clippy
-#           test-data test nudge
+#   steps:  fmt map plan-status decisions boundary connections plans links skills rules
+#           clippy test-data test nudge
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 MAX_LINES=${CHECK_MAX_LINES:-120}
 
-STEPS=(fmt map plan-status decisions boundary connections plans links glossary skills clippy test-data test nudge)
+STEPS=(fmt map plan-status decisions boundary connections plans links glossary skills rules clippy test-data test nudge)
 declare -A STEP_GROUPS=(
   [docs]="map plan-status decisions connections plans links glossary skills"
-  [lint]="fmt map plan-status decisions boundary connections plans links glossary skills clippy test-data"
+  [lint]="fmt map plan-status decisions boundary connections plans links glossary skills rules clippy test-data"
   [tests]="test"
   [full]="${STEPS[*]}"
 )
@@ -46,7 +46,7 @@ if [[ ${1:-} == --changed ]]; then
     hit '^bench/' && PKGS+=(bench)
     set -- docs
     if ((${#PKGS[@]} > 0)); then
-      set -- docs fmt boundary clippy test-data test
+      set -- docs fmt boundary rules clippy test-data test
       mapfile -t PKGS < <(printf '%s\n' "${PKGS[@]}" | sort -u)
     fi
   fi
@@ -195,6 +195,8 @@ test_data() {
     return 1
   fi
 }
+# sgconfig.yml: the invariants clippy can't express, as ast-grep rules, each checked by its own cases.
+run rules    bash -c 'ast-grep test --skip-snapshot-tests >/dev/null && ast-grep scan --report-style short'
 run clippy   cargo clippy "${pkg_flags[@]}" --all-targets --quiet -- -D warnings
 run test-data test_data
 run test     cargo test "${pkg_flags[@]}" --quiet

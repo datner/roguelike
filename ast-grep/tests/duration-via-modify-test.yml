@@ -1,0 +1,9 @@
+id: duration-via-modify
+valid:
+  - "fn modify_duration(t: &mut Timed) { t.duration = 3; }"
+  - "fn f(row: &mut Row) { row.start = 2; }"
+  - "fn f() -> Timed { Timed { start: 0, duration: 3 } }"
+invalid:
+  - "fn f(t: &mut Timed) { t.duration = 3; }"
+  - "fn f(t: &mut Timed) { t.duration += 3; }"
+  - "fn f(t: &mut Timed) { t.timed.duration -= 1; }"

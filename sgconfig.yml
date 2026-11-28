@@ -1,0 +1,5 @@
+# ast-grep: structural lints for invariants clippy can't express (`scripts/check.sh rules`).
+# A rule is ast-grep/rules/<id>.yml with its cases in ast-grep/tests/<id>-test.yml.
+ruleDirs: [ast-grep/rules]
+testConfigs:
+  - testDir: ast-grep/tests

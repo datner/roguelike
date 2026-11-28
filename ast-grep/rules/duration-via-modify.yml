@@ -1,0 +1,15 @@
+# Invariant 5 (ADR 0006): durations change only via `ModifyDuration`, whose
+# applier is `effect::modify_duration`. Building a timed thing with a duration
+# is fine; reassigning one anywhere else skips the expiry reschedule.
+id: duration-via-modify
+language: rust
+severity: error
+message: a duration changes only through the ModifyDuration verb (invariant 5, ADR 0006)
+note: push `verbs::ModifyDuration`; `effect::modify_duration` is its one writer
+files: [game/src/**/*.rs]
+rule:
+  any:
+    - kind: assignment_expression
+    - kind: compound_assignment_expr
+  has: { field: left, kind: field_expression, has: { field: field, regex: ^duration$ } }
+  not: { inside: { kind: function_item, has: { field: name, regex: ^modify_duration$ }, stopBy: end } }
