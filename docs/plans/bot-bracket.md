@@ -3,7 +3,7 @@ permalink: roguelike/plans/bot-bracket
 title: bot-bracket
 type: note
 status: open
-open_slices: 5
+open_slices: 4
 ---
 
 # Plan: bot-bracket (naive, careful and competent bots, calibrated against real play)
