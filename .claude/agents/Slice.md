@@ -73,7 +73,10 @@ CLAUDE.md applies in full; these are the parts that matter most here.
    inside the budget.
 7. Report in the agent report format (global CLAUDE.md, Writing for agents).
    The first two lines are `Calls: N / budget` (all calls, blocked ones
-   included, against your tier's budget) and `Hook blocks: N`. Then `Status`,
+   included, against your tier's budget) and `Hook blocks: N`. N is the
+   hook's last "Budget:" figure plus the calls you made after it, never an
+   estimate. Why: slice 3 of `first-hour` reported "about 75 of 80" after 145
+   calls; the parent checks N against the harness's count. Then `Status`,
    `Changed` with the commit hash, `Failed`, `Open`. `Failed` lists every
    script or tool failure, even one you worked around. Anything you were
    unsure of goes under `Open` so the reviewer looks at it.
