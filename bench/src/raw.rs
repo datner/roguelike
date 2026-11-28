@@ -9,9 +9,25 @@ use game::balance::End;
 use crate::floors::DiveRow;
 use crate::text;
 
-/// The doll sweep's cells (slice 4 of the plan fills it; until then the file has no `sweep`).
-#[derive(Debug, Clone, Default)]
-pub struct Sweep {}
+pub use crate::sweep::Sweep;
+
+/// The sweep's real columns (`mean` … `taken_p90`) are written times 1000, rounded.
+const SWEEP_COLUMNS: [&str; 14] = [
+    "build",
+    "scenario",
+    "level",
+    "window",
+    "n",
+    "mean",
+    "sd",
+    "p10",
+    "p25",
+    "p50",
+    "p75",
+    "p90",
+    "taken_mean",
+    "taken_p90",
+];
 
 const FLOOR_COLUMNS: [&str; 15] = [
     "build", "level", "dive", "seed", "floor", "xp", "turns", "keys", "hp_lost", "hp_left",
@@ -102,16 +118,56 @@ pub fn json(dives: &[DiveRow], sweep: Option<&Sweep>) -> String {
             }
         }
     }
+    // The sweep's rows share the build dictionary with the dives'.
+    let mut scenarios = Dict::default();
+    let mut sweep_rows: Vec<Vec<i64>> = Vec::new();
+    if let Some(sweep) = sweep {
+        let milli = |x: f64| (x * 1000.0).round() as i64;
+        for cell in &sweep.cells {
+            let mut row = vec![
+                builds.id(&cell.build),
+                scenarios.id(&cell.scenario),
+                i64::from(cell.level),
+                // 0 the burst window, 1 the sustained.
+                i64::from(cell.window != crate::BURST),
+                int(cell.n),
+                milli(cell.mean),
+                milli(cell.sd),
+            ];
+            row.extend(cell.p.map(milli));
+            row.push(milli(cell.taken_mean));
+            row.push(milli(cell.taken_p90));
+            sweep_rows.push(row);
+        }
+    }
     let mut out = format!(
-        "{{\"version\":1,\"builds\":{},\"causes\":{},\"dives\":{},\"scenarios\":[],\n\"floors\":{},\n\"fights\":{}",
+        "{{\"version\":1,\"builds\":{},\"causes\":{},\"dives\":{},\"scenarios\":{},\n\"floors\":{},\n\"fights\":{}",
         builds.json(),
         causes.json(),
         names.json(),
+        scenarios.json(),
         table(&FLOOR_COLUMNS, &floors),
         table(&FIGHT_COLUMNS, &fights),
     );
-    // The sweep's table joins here in slice 4.
-    let _ = sweep;
+    if let Some(sweep) = sweep {
+        let levels: Vec<String> = sweep.levels.iter().map(u32::to_string).collect();
+        let xp: Vec<String> = sweep
+            .xp
+            .iter()
+            .map(|(build, xp)| {
+                let xp: Vec<String> = xp.iter().map(u32::to_string).collect();
+                format!("{}:[{}]", text(build), xp.join(","))
+            })
+            .collect();
+        // `table` opens with its own brace, which this object shares.
+        let _ = write!(
+            out,
+            ",\n\"sweep\":{{\"levels\":[{}],\"xp\":{{{}}},{}",
+            levels.join(","),
+            xp.join(","),
+            &table(&SWEEP_COLUMNS, &sweep_rows)[1..],
+        );
+    }
     out.push_str("}\n");
     out
 }
@@ -205,5 +261,38 @@ mod tests {
             serde_json::json!([[0, 2, 1], [1, 1, 4], [1, 2, 0], [3, 3, 2]])
         );
         assert!(parsed.get("sweep").is_none());
+    }
+
+    #[test]
+    fn the_sweep_is_a_table_with_levels_and_xp() {
+        let sweep = Sweep {
+            levels: vec![1, 2],
+            xp: vec![("pit fighter".into(), vec![10, 30])],
+            cells: vec![crate::sweep::Cell {
+                build: "pit fighter".into(),
+                scenario: "near".into(),
+                level: 2,
+                window: crate::SUSTAINED,
+                n: 3,
+                mean: 1.5,
+                sd: 0.25,
+                p: [1.0, 1.25, 1.5, 1.75, 2.0],
+                taken_mean: 0.5,
+                taken_p90: 0.75,
+            }],
+        };
+        let parsed: serde_json::Value = serde_json::from_str(&json(&[], Some(&sweep))).unwrap();
+        assert_eq!(parsed["scenarios"], serde_json::json!(["near"]));
+        assert_eq!(parsed["sweep"]["levels"], serde_json::json!([1, 2]));
+        assert_eq!(
+            parsed["sweep"]["xp"]["pit fighter"],
+            serde_json::json!([10, 30])
+        );
+        assert_eq!(
+            parsed["sweep"]["rows"],
+            serde_json::json!([[
+                0, 0, 2, 1, 3, 1500, 250, 1000, 1250, 1500, 1750, 2000, 500, 750
+            ]])
+        );
     }
 }

@@ -3,7 +3,7 @@ permalink: roguelike/plans/balance-stats
 title: balance-stats
 type: note
 status: open
-open_slices: 6
+open_slices: 5
 ---
 
 # Plan: balance-stats — the bench as data for analysis
@@ -251,7 +251,12 @@ Done when: the tests pass, `cargo balance --check` passes after the regeneration
 `(10)` and veteran numbers are unchanged under their new names, `scripts/check.sh --changed` is
 green, the slice is marked done and committed with `bench/report.*`.
 
-### 4. The doll sweep — open (development)
+### 4. The doll sweep — done (development)
+
+Built in `bench/src/sweep.rs` (`bench::sweep::sweep`, `Sweep`), not `lib.rs`. In `raw.json`'s
+`sweep` table the real columns (`mean` … `taken_p90`) are integers times 1000; `window` is 0 burst,
+1 sustained; `build` indexes the shared `builds` dictionary. `--dolls` runs only the sweep,
+`--dives` only the dives.
 
 - Add `pub fn sweep(blueprints, bench) -> Result<SweepResult, String>` in `bench/src/lib.rs`:
   jobs over build × scenario × level × window × seed (`bench/levels.ron`'s `sweep` and

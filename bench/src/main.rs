@@ -85,9 +85,19 @@ fn run() -> Result<(), String> {
     let bench = bench::narrow(bench::load(root)?, &only)?;
     if full {
         // The report run: the dives at `full_seeds`, raw rows out; no doll rows or headlines yet.
-        let dives =
-            bench::measure_dives(&blueprints, &bench, seeds.unwrap_or(bench.dives.full_seeds))?;
-        let raw = bench::raw::json(&dives, None);
+        let dives = if only.part == Some(bench::Part::Dolls) {
+            Vec::new()
+        } else {
+            bench::measure_dives(&blueprints, &bench, seeds.unwrap_or(bench.dives.full_seeds))?
+        };
+        let sweep = if only.part == Some(bench::Part::Dives) {
+            None
+        } else {
+            let mut bench = bench.clone();
+            bench.levels.sweep_seeds = seeds.unwrap_or(bench.levels.sweep_seeds);
+            Some(bench::sweep::sweep(&blueprints, &bench)?)
+        };
+        let raw = bench::raw::json(&dives, sweep.as_ref());
         if !only.is_full() || mode == Mode::Print {
             print!("{raw}");
             return Ok(());

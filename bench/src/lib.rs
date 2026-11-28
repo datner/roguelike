@@ -7,6 +7,7 @@ mod floors;
 mod jobs;
 pub mod moved;
 pub mod raw;
+pub mod sweep;
 mod targets;
 
 use std::fmt::Write as _;
