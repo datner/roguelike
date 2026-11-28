@@ -30,6 +30,7 @@ you which meaning keeps the bare word.
 - **encounter** — a group of creatures placed together on a floor (`dungeon::Encounter`); its creatures are members.
 - **spot** — the kind of ground an encounter is placed on (`dungeon::Spot`).
 - **vault** — a handmade layout with its creatures and things, stamped into a rolled floor when its conditions hold (`vault::Vault`, `data/vaults/`; the `vaults` plan). Say: not "prefab"; not "room", which is the Castle generator's.
+- **rarity** — how often a rolled thing comes up: common, uncommon, rare (`data/rarity.ron`, `rarity::roll`; the `vaults` plan). A roll picks the rarity first at its fixed odds, then an entry within it by weight, so adding an entry never makes another rarity rarer. Say: never "tier", which is a slice's.
 - **rope** — the one-armed man's rope (`Tile::Rope`): laid only by his vault, climbed like stairs up to go home. Not the find "a rope down a chasm".
 - **zone** — the chunk of world the simulation pages in (`zone.rs`, ADR 0009). Say: "area" is a spell's shape (`area.rs`), "room" is the generator's.
 

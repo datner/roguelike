@@ -7,7 +7,7 @@ open_slices: 4
 ---
 
 # Plan: vaults — handmade set pieces stamped into rolled floors
-Summary: Small handmade layouts in `data/vaults/`, each with its creatures and things, are stamped into a floor by its dungeon's conditions (depth, phase, chance), aside from or on the way to the stairs; the one-armed man's rope is a vault tile that climbs home.
+Summary: Small handmade layouts in `data/vaults/`, each with its creatures and things, are stamped into a floor by a shared rarity roller (a rarity first, then a vault within it by weight) among those whose depth and phase fit, aside from or on the way to the stairs; the one-armed man's rope is a vault tile that climbs home.
 Read first: `docs/gdd.md` (Terrain, The first dive, Dives), `docs/plans/encounters.md` (Decisions),
 `docs/plans/first-hour.md` (Decisions, slice 6), ADR 0004 (content is data), ADR 0005 (streams),
 ADR 0008 (saves), ADR 0009 (zones), `game/CLAUDE.md` (`dive.rs`, `dungeon.rs`, `camp.rs`).
@@ -33,12 +33,32 @@ rope, and the first ordinary Caves vaults; `first-hour` slice 6 then writes his 
   `asleep` (default false) makes a member with `Sleeps` start `Dozing`, as `Encounter.asleep` does.
   Why fixed tile characters: they are the gui's own glyphs, so a vault reads in its file as it
   will look.
-- **When a floor gets one** (all fields default to "any"):
+- **Rarity is rolled before the thing** (the owner's call), by a roller shared with what comes
+  after vaults (`finds`' drops, item scatter). `data/rarity.ron` lists the rarities, rarest
+  first, each with its odds in percent: `[(name: "rare", odds: 5), (name: "uncommon", odds: 20),
+  (name: "common", odds: 75)]` (numbers `// [Claude] draft`). Checked at load: at least one,
+  names unique, odds above 0, summing to 100. A rollable entry names its `rarity` (default the
+  last, most common) and a `weight` (default 1).
+  - **One draw picks the rarity**: 0..100 against the bands, rarest first, so each rarity's odds
+    are exactly its number. Why one draw and not a check per rarity: checked one by one, the
+    uncommon's real odds would be its number times what the rare left over.
+  - **A second draw picks the entry** among that rarity's entries that apply here, by weight.
+    Why: adding a common vault never makes a rare one rarer, and weight tunes within a rarity.
+  - **An empty rarity falls to the next commoner one**, never to a rarer one; with none left,
+    nothing. Why: a rare vault only allowed from floor 6 must not leave floors 1–5 empty; the
+    rare odds are an upper bound, and the commoner rarities take up what is left.
+  - `game/src/rarity.rs`: `Rarities` (the table, in `Blueprints`, content without the file gets
+    a single `common` at 100) and `roll<'a, T>(rarities, entries: &'a [T], rarity_of, weight_of,
+    rng) -> Option<&'a T>`, generic so items reuse it; it draws only from the `rng` it is given.
+  - Glossary: **rarity** (common, uncommon, rare). Not "tier", which is a slice's.
+- **When a floor gets one.** The dungeon says how many: `Dungeon.vaults: u32` (default 0), the
+  rolls a floor makes. Each roll goes through the roller over the vaults that apply here and are
+  not yet on this floor; a roll that finds no site places nothing. A vault applies by (all
+  default to "any"):
   - `dungeons: ["Caves"]` (empty: every dungeon);
   - `floors: (from, to)` inclusive depths (default `(1, 999)`);
   - `phases: [..]` as `Encounter.phases`, filtered by the dive's phase;
-  - `chance: u32`, percent a floor in range (default 100);
-  - `site: Aside | OnTheWay` (default `Aside`), below.
+  - and carries `rarity`, `weight`, and `site: Aside | OnTheWay` (default `Aside`), below.
 - **The first dive is code, not data** (the owner's call). The format knows nothing of the first
   dive. `vault::FIRST_DIVE: [&str; 2] = ["LostArm", "FirstSign"]` names the one-armed man's two
   vaults; their files carry only `layout`, `things` and `site`, and no condition of theirs is
@@ -51,13 +71,13 @@ rope, and the first ordinary Caves vaults; `first-hour` slice 6 then writes his 
   Mods that want another first dive edit those two files or the code.
 - **Checked at load** (`vault::check`, errors as `BlueprintError` like `dungeon::check`): the
   layout is a non-empty rectangle of at most 20×20; every character is a tile character or a key
-  of `things`; every `things` blueprint exists; `floors.0 >= 1` and `from <= to`; `chance` in
-  1..=100; every dungeon named exists; at least one walkable tile on the layout's border (its way
+  of `things`; every `things` blueprint exists; `floors.0 >= 1` and `from <= to`; `rarity` is
+  in `data/rarity.ron`; `weight` above 0; every dungeon named exists; at least one walkable tile on the layout's border (its way
   in).
 - **Stamped in `dive::build`, after every generated tile and before `region`.** `build` gains
   `first: bool` (the caller passes `state.first_dive_fixed`; the bench and `start` pass what they
-  hold). The first dive's vaults go first, when `first` holds and this is their floor; then each
-  ordinary vault that applies, in key order: if `chance < 100`, roll it on the map stream;
+  hold). The first dive's vaults go first, when `first` holds and this is their floor; then the
+  dungeon's `vaults` rolls, each through `rarity::roll` on the map stream; for each vault placed,
   draw one of 8 orientations (4 turns × mirror) and up to `SITE_TRIES` (40, a constant in
   `vault.rs`) top-left corners in bounds, all on the map stream; the first that fits is stamped,
   and none fitting drops the vault for that floor. Why last: the generator's and terrain's draws
@@ -97,11 +117,18 @@ rope, and the first ordinary Caves vaults; `first-hour` slice 6 then writes his 
 Each slice ends with `scripts/check.sh --changed` green and a commit, marked done here first;
 the last runs it whole.
 
-### 1. Vaults in data — open (development)
+### 1. Rarity, and vaults in data — open (development)
 
-- Add `game/src/vault.rs`: `Vault { layout, things, dungeons, floors, phases, chance, site }`,
-  `Thing { blueprint, asleep }`, `Site`, `FIRST_DIVE`, `#[serde(deny_unknown_fields)]`,
-  defaults as in Decisions; `vault::check` with every rule in Decisions.
+- Add `game/src/rarity.rs` and `data/rarity.ron` as Decisions says (`Rarities`, its load check,
+  `roll`), loaded into `Blueprints`; copy the file to `fixtures/data/`.
+- Tests for `roll`, with tables and entries of the test's own over many seeded draws: each
+  rarity is picked at its odds within a tolerance; adding entries to one rarity leaves the
+  others' rates unchanged; weights split a rarity as given; an empty rarity falls to the next
+  commoner one and never to a rarer one; nothing applicable gives `None`; same seed, same picks.
+- Add `game/src/vault.rs`: `Vault { layout, things, dungeons, floors, phases, rarity, weight,
+  site }`, `Thing { blueprint, asleep }`, `Site`, `FIRST_DIVE`, `#[serde(deny_unknown_fields)]`,
+  defaults as in Decisions; `vault::check` with every rule in Decisions. Add `Dungeon.vaults`
+  (`serde(default)`).
 - Load `data/vaults/*.ron` into `Blueprints::vaults()` the way dungeons load; no directory means
   none.
 - Add one test vault under `fixtures/data/vaults/` (a 5×5 room with one thing) through
@@ -164,10 +191,12 @@ slice is marked done and committed.
 - Add `data/vaults/WarCamp.ron`: a goblin war party asleep round a fire pit (a brute and goblins,
   as the Caves' war party encounter lists them), with two or three things worth having among
   them, drawn from item blueprints that carry `Material` or are weapons above the floor's par;
-  Caves, floors 3–9, `chance` 25, `Aside`.
+  Caves, floors 3–9, `uncommon`, `Aside`.
 - Add `data/vaults/TakeOrLeave.ron`: a dead-end room of three good things whose one way in passes
-  a rat den (asleep), behind rubble; Caves, floors 2–9, `chance` 20, `Aside`.
-- Mark both files' numbers `// [Claude] draft`: the owner tunes them.
+  a rat den (asleep), behind rubble; Caves, floors 2–9, `common`, `Aside`.
+- Give `data/dungeons/Caves.ron` `vaults: 1`.
+- Mark the new numbers (`vaults`, rarities, `data/rarity.ron`'s odds) `// [Claude] draft`: the
+  owner tunes them.
 - Run `cargo balance`; commit `bench/report.*` and list in the report what moved.
 - Update the GDD's Terrain "vaults" line to "**Now:**" what is built, and the roadmap's `vaults`
   entry to built; check `docs/glossary.md`'s **vault** entry still fits.
@@ -186,6 +215,9 @@ committed.
   floors.
 - A rope as a find the player carries and ties (`finds`' "a rope down a chasm").
 - Telling a vault's story on arrival.
+- Moving item scatter (`Dungeon.items`) or encounters onto `rarity::roll`: `finds` decides how
+  drops roll, on this roller.
+- Rarity odds that shift with depth or phase.
 
 ## Connections
 
