@@ -27,15 +27,15 @@ Ornaments: 24 of 200 tellings.
 
 ### ironic (106 of 200)
 
-- Ana had trained in archery. She died to the goblin's blow. There were two goblins, which was one too many, and she had nothing left.  
+- Ana had trained in shooting arrows. She died to the goblin's blow. There were two goblins, which was one too many, and she had nothing left.  
   `skill-trained · blow-died-to · numbers-were + spent-left`
-- Ana had trained in archery. The goblin that killed her was close enough to touch. It was two goblins against one; she had nothing left.  
+- Ana had trained in shooting arrows. The goblin that killed her was close enough to touch. It was two goblins against one; she had nothing left.  
   `skill-trained · blow-touch · numbers-against + spent-left`
 - Ana could put an arrow wherever she liked. The goblin that killed her was close enough to touch. There were two goblins, which was one too many; she had nothing more to give.  
   `skill-arrow · blow-touch · numbers-were + spent-with-nothing`
-- Ana had trained in archery. The goblin's blow took her. There were two goblins, which was one too many; she had nothing more to give.  
+- Ana had trained in shooting arrows. The goblin's blow took her. There were two goblins, which was one too many; she had nothing more to give.  
   `skill-trained · blow-took · numbers-were + spent-with-nothing`
-- Ana was good at archery. The goblin that killed her was close enough to touch. There had been two of them, and she had been tired a while.  
+- Ana was good at shooting arrows. The goblin that killed her was close enough to touch. There had been two of them, and she had been tired a while.  
   `skill-good · blow-touch · numbers-had-been + spent-while`
 - Ana could put an arrow wherever she liked. The goblin's blow was the death of her. There were two goblins, which was one too many; she had nothing left.  
   `skill-arrow · blow-death-of · numbers-were + spent-left`
@@ -272,7 +272,7 @@ Angles that fit: went-down 60, what-they-had 50, who-says 60.
 
 Tics: tic-blunt-all, tic-blunt-nothing-more, tic-blunt-anyway, tic-blunt-there.
 
-Ornaments: 28 of 200 tellings.
+Ornaments: 29 of 200 tellings.
 
 ### went-down (131 of 200)
 
@@ -291,17 +291,17 @@ Ornaments: 28 of 200 tellings.
 
 ### what-they-had (33 of 200)
 
-- Ana knew archery better than most of us, and she came here as a wanderer. She had gone down into the Caves. We waited, and she did not come back.  
-  `skill-person-better-than-most + origin-came-as · went-down-aside-had-gone · not-back-waited`
+- Ana knew a bow and arrow better than most of us; she was a wanderer. She went down like the others. She did not come back, anyway.  
+  `skill-person-better-than-most + origin-was · went-down-aside-others · not-back-did-not · (tic-blunt-anyway)`
 - Ana could handle herself, and she came here as a wanderer. She had gone down into the Caves. The place kept her.  
   `skill-person-handle + origin-came-as · went-down-aside-had-gone · not-back-place-kept`
-- Ana knew archery better than most of us, and she was a wanderer. She had gone down into the Caves. We waited, and she did not come back.  
+- Ana knew a bow and arrow better than most of us; she was a wanderer. She had gone down into the Caves. We waited, and she did not come back.  
   `skill-person-better-than-most + origin-was · went-down-aside-had-gone · not-back-waited`
 - Ana could handle herself, and she came as a wanderer, like so many. She had gone down into the Caves. She did not come back.  
   `skill-person-handle + origin-so-many · went-down-aside-had-gone · not-back-did-not`
-- Ana knew archery better than most of us; she was a wanderer. She had gone down into the Caves. The place kept her.  
+- Ana knew a bow and arrow better than most of us; she was a wanderer. She had gone down into the Caves. The place kept her.  
   `skill-person-better-than-most + origin-was · went-down-aside-had-gone · not-back-place-kept`
-- Ana knew archery better than most of us; she was a wanderer. She had gone down into the Caves. She did not come back.  
+- Ana knew a bow and arrow better than most of us; she was a wanderer. She had gone down into the Caves. She did not come back.  
   `skill-person-better-than-most + origin-was · went-down-aside-had-gone · not-back-did-not`
 
 ### who-says (36 of 200)
@@ -327,7 +327,7 @@ Angles that fit: went-down 60, what-they-had 50, who-says 60.
 
 Tics: tic-fond-liked, tic-fond-poor-thing, tic-fond-shame, tic-fond-miss.
 
-Ornaments: 16 of 200 tellings.
+Ornaments: 17 of 200 tellings.
 
 ### went-down (40 of 200)
 
@@ -346,18 +346,18 @@ Ornaments: 16 of 200 tellings.
 
 ### what-they-had (104 of 200)
 
-- Ana had a gift for archery; she had come to us as a wanderer. She had gone down into the Caves. She was not back by dark, or after.  
+- Ana had a gift for shooting arrows; she had come to us as a wanderer. She had gone down into the Caves. She was not back by dark, or after.  
   `skill-person-gift + origin-had-come · went-down-aside-had-gone · not-back-not-by-dark`
-- Ana knew archery better than most of us, and she came here as a wanderer. She went down into the Caves. She was not back by dark, or after, poor thing.  
-  `skill-person-better-than-most + origin-came-as · went-down-aside · not-back-not-by-dark · (tic-fond-poor-thing)`
-- Ana knew archery better than most of us, and she came here as a wanderer. She had gone down into the Caves. The place kept her.  
-  `skill-person-better-than-most + origin-came-as · went-down-aside-had-gone · not-back-place-kept`
-- Ana had a gift for archery; she had come to us as a wanderer. She went down like the others. The place kept her.  
+- Ana knew a bow and arrow better than most of us; she was a wanderer. She had gone down into the Caves. We waited, and she did not come back.  
+  `skill-person-better-than-most + origin-was · went-down-aside-had-gone · not-back-waited`
+- Ana knew a bow and arrow better than most of us; she was a wanderer. She went down like the others. We waited, and she did not come back.  
+  `skill-person-better-than-most + origin-was · went-down-aside-others · not-back-waited`
+- Ana had a gift for shooting arrows; she had come to us as a wanderer. She went down like the others. The place kept her.  
   `skill-person-gift + origin-had-come · went-down-aside-others · not-back-place-kept`
-- Ana knew archery better than most of us, and she came here as a wanderer. She went down into the Caves. We waited, and she did not come back.  
-  `skill-person-better-than-most + origin-came-as · went-down-aside · not-back-waited`
-- Ana knew archery better than most of us, and she came here as a wanderer. She had gone down into the Caves. She never came back, and most don't.  
-  `skill-person-better-than-most + origin-came-as · went-down-aside-had-gone · not-back-most-dont`
+- Ana knew a bow and arrow better than most of us; she was a wanderer. She went down into the Caves. The place kept her.  
+  `skill-person-better-than-most + origin-was · went-down-aside · not-back-place-kept`
+- Ana knew a bow and arrow better than most of us; she was a wanderer. She went down into the Caves. She did not come back.  
+  `skill-person-better-than-most + origin-was · went-down-aside · not-back-did-not`
 
 ### who-says (56 of 200)
 
@@ -382,7 +382,7 @@ Angles that fit: went-down 60, what-they-had 50, who-says 60.
 
 Tics: tic-bitter-most-dont, tic-bitter-nobody-learns, tic-bitter-same, tic-bitter-why.
 
-Ornaments: 23 of 200 tellings.
+Ornaments: 24 of 200 tellings.
 
 ### went-down (97 of 200)
 
@@ -401,18 +401,18 @@ Ornaments: 23 of 200 tellings.
 
 ### what-they-had (27 of 200)
 
-- Ana was good at archery, for what good it did; she was a wanderer. She went down like the others. She did not come back.  
+- Ana was good at shooting arrows, for what good it did; she was a wanderer. She went down like the others. She did not come back.  
   `skill-person-much-good + origin-was · went-down-aside-others · not-back-did-not`
-- Ana had a gift for archery, and she had come to us as a wanderer. She went down like the others. We waited, and she did not come back.  
-  `skill-person-gift + origin-had-come · went-down-aside-others · not-back-waited`
-- Ana knew archery better than most of us, and she was a wanderer. She had gone down into the Caves. We waited, and she did not come back.  
+- Ana had a gift for shooting arrows; she came as a wanderer, like so many. She went down like the others. We waited, and she did not come back, same as ever.  
+  `skill-person-gift + origin-so-many · went-down-aside-others · not-back-waited · (tic-bitter-same)`
+- Ana knew a bow and arrow better than most of us; she was a wanderer. She had gone down into the Caves. We waited, and she did not come back.  
   `skill-person-better-than-most + origin-was · went-down-aside-had-gone · not-back-waited`
-- Ana was handy with archery, and she had come to us as a wanderer. She had gone down into the Caves. We waited, and she did not come back.  
-  `skill-person-handy + origin-had-come · went-down-aside-had-gone · not-back-waited`
-- Ana knew archery better than most of us, and she came here as a wanderer. She had gone down into the Caves. She never came back up.  
-  `skill-person-better-than-most + origin-came-as · went-down-aside-had-gone · not-back-never-came-up`
-- Ana knew archery better than most of us, and she came here as a wanderer. She went down like the others. She never came back, and most don't.  
-  `skill-person-better-than-most + origin-came-as · went-down-aside-others · not-back-most-dont`
+- Ana was handy with a bow and arrow; she was a wanderer. She went down like the others. We waited, and she did not come back.  
+  `skill-person-handy + origin-was · went-down-aside-others · not-back-waited`
+- Ana knew a bow and arrow better than most of us; she was a wanderer. She went down into the Caves. She never came back, and most don't.  
+  `skill-person-better-than-most + origin-was · went-down-aside · not-back-most-dont`
+- Ana knew a bow and arrow better than most of us; she was a wanderer. She went down like the others. We waited, and she did not come back.  
+  `skill-person-better-than-most + origin-was · went-down-aside-others · not-back-waited`
 
 ### who-says (76 of 200)
 
@@ -456,16 +456,16 @@ Ornaments: 10 of 200 tellings.
 
 ### what-they-had (39 of 200)
 
-- Ana had a gift for archery; she came as a wanderer, like so many. She had gone down into the Caves. She was not back by dark, or after.  
+- Ana had a gift for shooting arrows; she came as a wanderer, like so many. She had gone down into the Caves. She was not back by dark, or after.  
   `skill-person-gift + origin-so-many · went-down-aside-had-gone · not-back-not-by-dark`
-- Ana was handy with archery, and she had come to us as a wanderer. She had gone down into the Caves. We waited, and she did not come back.  
-  `skill-person-handy + origin-had-come · went-down-aside-had-gone · not-back-waited`
-- Ana knew archery better than most of us; she came here as a wanderer. She had gone down into the Caves. The place kept her.  
-  `skill-person-better-than-most + origin-came-as · went-down-aside-had-gone · not-back-place-kept`
-- Ana had a gift for archery; she was a wanderer. She had gone down into the Caves. The place kept her.  
+- Ana was handy with a bow and arrow; she was a wanderer. She went down like the others. We waited, and she did not come back.  
+  `skill-person-handy + origin-was · went-down-aside-others · not-back-waited`
+- Ana knew a bow and arrow better than most of us; she was a wanderer. She had gone down into the Caves. The place kept her.  
+  `skill-person-better-than-most + origin-was · went-down-aside-had-gone · not-back-place-kept`
+- Ana had a gift for shooting arrows; she was a wanderer. She had gone down into the Caves. The place kept her.  
   `skill-person-gift + origin-was · went-down-aside-had-gone · not-back-place-kept`
-- Ana had a gift for archery, and she came as a wanderer, like so many. She had gone down into the Caves. The place kept her.  
-  `skill-person-gift + origin-so-many · went-down-aside-had-gone · not-back-place-kept`
+- Ana had a gift for shooting arrows; she had come to us as a wanderer. She had gone down into the Caves. We waited, and she did not come back.  
+  `skill-person-gift + origin-had-come · went-down-aside-had-gone · not-back-waited`
 - Ana could handle herself; she had come to us as a wanderer. She had gone down into the Caves. Nobody saw her again.  
   `skill-person-handle + origin-had-come · went-down-aside-had-gone · not-back-nobody-saw`
 
@@ -511,18 +511,18 @@ Ornaments: 16 of 200 tellings.
 
 ### what-they-had (82 of 200)
 
-- Ana was handy with archery; she came as a wanderer, like so many. She had gone down into the Caves. She was not back by dark, or after.  
-  `skill-person-handy + origin-so-many · went-down-aside-had-gone · not-back-not-by-dark`
-- Ana knew archery better than most of us, and she came here as a wanderer. She had gone down into the Caves. She was not back by dark, or after.  
-  `skill-person-better-than-most + origin-came-as · went-down-aside-had-gone · not-back-not-by-dark`
-- Ana was handy with archery; she had come to us as a wanderer. She went down like the others. She was not back by dark, or after.  
-  `skill-person-handy + origin-had-come · went-down-aside-others · not-back-not-by-dark`
-- Ana was good at archery, for what good it did, and she was a wanderer. She went down into the Caves. She was not back by dark, or after.  
-  `skill-person-much-good + origin-was · went-down-aside · not-back-not-by-dark`
-- Ana was good at archery, for what good it did; she was a wanderer. She went down into the Caves. She did not come back.  
+- Ana was handy with a bow and arrow; she was a wanderer. She went down into the Caves. She was not back by dark, or after.  
+  `skill-person-handy + origin-was · went-down-aside · not-back-not-by-dark`
+- Ana knew a bow and arrow better than most of us; she was a wanderer. She went down like the others. We waited, and she did not come back.  
+  `skill-person-better-than-most + origin-was · went-down-aside-others · not-back-waited`
+- Ana was handy with a bow and arrow; she was a wanderer. She went down into the Caves. We waited, and she did not come back.  
+  `skill-person-handy + origin-was · went-down-aside · not-back-waited`
+- Ana was good at shooting arrows, for what good it did. She came here as a wanderer, and she went down into the Caves. We waited, and she did not come back.  
+  `skill-person-much-good · origin-came-as + went-down-aside · not-back-waited`
+- Ana was good at shooting arrows, for what good it did; she was a wanderer. She went down into the Caves. She did not come back.  
   `skill-person-much-good + origin-was · went-down-aside · not-back-did-not`
-- Ana was handy with archery, and she had come to us as a wanderer. She had gone down into the Caves. We waited, and she did not come back.  
-  `skill-person-handy + origin-had-come · went-down-aside-had-gone · not-back-waited`
+- Ana was handy with a bow and arrow; she came here as a wanderer. She went down like the others. We waited, and she did not come back.  
+  `skill-person-handy + origin-came-as · went-down-aside-others · not-back-waited`
 
 ### who-says (78 of 200)
 

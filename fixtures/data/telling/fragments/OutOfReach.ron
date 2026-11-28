@@ -4,8 +4,8 @@
     (id: "reach-touch", role: Headline, form: Sentence, tone: Wry, text: "{the_killer} was close enough to touch", when: [Creature], needs: [Blow]),
     (id: "reach-too-close", role: Headline, form: Sentence, tone: Flat, text: "It was too close for any of that"),
     (id: "reach-closed", role: Headline, form: Sentence, tone: Flat, text: "The distance had closed"),
-    (id: "reach-arm", role: Headline, form: Sentence, tone: Wry, text: "{whose} {skill} was no use at arm's length", needs: [Skill]),
+    (id: "reach-arm", role: Headline, form: Sentence, tone: Wry, text: "{whose} skill at {skill_at} was no use at arm's length", needs: [Skill]),
     (id: "reach-shoot", role: Aside, form: Clause, tone: Flat, text: "it was too close to shoot", when: [Kind(Ranged)]),
-    (id: "reach-too-close-for", role: Aside, form: Clause, tone: Wry, text: "it was too close for {their} {skill}", needs: [Skill]),
+    (id: "reach-too-close-for", role: Aside, form: Clause, tone: Wry, text: "it was too close for {skill_at}", needs: [Skill]),
     (id: "reach-closed-a", role: Aside, form: Clause, tone: Flat, text: "the distance had closed"),
 ]

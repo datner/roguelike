@@ -748,7 +748,7 @@ struct Refs {
 }
 
 /// Fills a fragment's slots.
-fn fill(text: &str, about: &About, facts: &Facts, refs: &mut Refs) -> String {
+fn fill(text: &str, words: &Words, about: &About, facts: &Facts, refs: &mut Refs) -> String {
     let (they, them, their, themselves) = match about.pronoun {
         Pronoun::She => ("she", "her", "her", "herself"),
         Pronoun::He => ("he", "him", "his", "himself"),
@@ -843,8 +843,14 @@ fn fill(text: &str, about: &About, facts: &Facts, refs: &mut Refs) -> String {
                 }
                 _ => String::new(),
             },
-            "skill" => match fact(Key::Skill) {
-                Some(Fact::Skill { name, .. }) => name.to_lowercase(),
+            "skill_at" | "skill_with" => match fact(Key::Skill) {
+                Some(Fact::Skill { name, .. }) => words.skill(name).map_or_else(String::new, |s| {
+                    if slot == "skill_at" {
+                        s.at.clone()
+                    } else {
+                        s.with.clone()
+                    }
+                }),
                 _ => String::new(),
             },
             "missed" => match fact(Key::BadLuck) {
@@ -984,7 +990,7 @@ fn realise(
             let usable: Vec<&Fragment> = words
                 .of(slot.fact)
                 .iter()
-                .filter(|f| f.role == role && f.fits(facts, before))
+                .filter(|f| f.role == role && words.can_word(f, facts, before))
                 // Nothing it states on the side may be a fact the angle leaves out.
                 .filter(|f| !f.needs.iter().any(|&k| angle.shuns(k).is_some()))
                 .filter(|f| !f.after.iter().any(|&k| angle.never(k)))
@@ -1041,7 +1047,7 @@ fn realise(
                     continue;
                 };
                 let mut trial = refs;
-                let filled = fill(&fragment.text, about, facts, &mut trial);
+                let filled = fill(&fragment.text, words, about, facts, &mut trial);
                 let stem = host.text.trim_end_matches('.');
                 let text = tidy(&format!("{stem}{join}{filled}."));
                 if words_in(&text) > SENTENCE_WORDS {
@@ -1067,7 +1073,7 @@ fn realise(
                     let mut trial = refs;
                     let text = format!(
                         "{}.",
-                        capitalise(&fill(&fragment.text, about, facts, &mut trial))
+                        capitalise(&fill(&fragment.text, words, about, facts, &mut trial))
                     );
                     if words_in(&text) > SENTENCE_WORDS {
                         continue;

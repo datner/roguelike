@@ -436,11 +436,24 @@ pub struct Words {
     pub stumbles: Stumbles,
     /// What a visitor notices of each family on arriving at a floor (`traces/`).
     pub traces: Traces,
+    /// How each skill is told (`skills.ron`); a skill with no entry is never named.
+    pub skills: Vec<SkillWords>,
+}
+
+/// A skill in words of its own: a telling concern, not a field of the skill.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct SkillWords {
+    /// The skill's name in `data/skills.ron`.
+    pub name: String,
+    /// What doing it is, after "good at": "swinging a club".
+    pub at: String,
+    /// The thing, after "handy with": "a club".
+    pub with: String,
 }
 
 /// The slots a fragment's text may hold, and the fact each one reads (`None`: the
 /// character, who is always there).
-const SLOTS: [(&str, Option<Key>); 22] = [
+const SLOTS: [(&str, Option<Key>); 23] = [
     ("went", Some(Key::WentDown)),
     ("origin", Some(Key::Origin)),
     ("carried", Some(Key::Carried)),
@@ -460,7 +473,8 @@ const SLOTS: [(&str, Option<Key>); 22] = [
     ("foes", Some(Key::Numbers)),
     ("floor", Some(Key::Depth)),
     ("dungeon", Some(Key::Depth)),
-    ("skill", Some(Key::Skill)),
+    ("skill_at", Some(Key::Skill)),
+    ("skill_with", Some(Key::Skill)),
     ("missed", Some(Key::BadLuck)),
     ("hits", Some(Key::NoEffect)),
 ];
@@ -506,6 +520,12 @@ impl Words {
         } else {
             Stumbles::default()
         };
+        let skills_path = dir.join("skills.ron");
+        let skills = if skills_path.exists() {
+            read(&skills_path)?
+        } else {
+            Vec::new()
+        };
         let mut fragments = Vec::new();
         for key in Key::ALL {
             let path = dir.join("fragments").join(format!("{key:?}.ron"));
@@ -522,6 +542,7 @@ impl Words {
             tempers,
             stumbles,
             traces: Traces::load(&dir.join("traces"))?,
+            skills,
         };
         words.check().map_err(BlueprintError::BadTelling)?;
         Ok(words)
@@ -539,6 +560,29 @@ impl Words {
             .iter()
             .find(|(of, _)| *of == key)
             .map_or(&[], |(_, fragments)| fragments.as_slice())
+    }
+
+    /// The words a skill is told in, if it has any.
+    #[must_use]
+    pub fn skill(&self, name: &str) -> Option<&SkillWords> {
+        self.skills.iter().find(|skill| skill.name == name)
+    }
+
+    /// Whether the fragment can word its fact here: it fits, and if it names the best skill,
+    /// that skill has words of its own.
+    #[must_use]
+    pub fn can_word(&self, fragment: &Fragment, facts: &Facts, before: Option<Key>) -> bool {
+        if !fragment.fits(facts, before) {
+            return false;
+        }
+        let names_skill = slots(&fragment.text)
+            .iter()
+            .any(|slot| matches!(*slot, "skill_at" | "skill_with"));
+        !names_skill
+            || facts.0.iter().any(|weighed| match &weighed.fact {
+                Fact::Skill { name, .. } => self.skill(name).is_some(),
+                _ => false,
+            })
     }
 
     #[must_use]
@@ -743,6 +787,7 @@ pub(super) fn read<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T, Blu
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::telling::Weighed;
 
     fn data() -> std::path::PathBuf {
         crate::testkit::data()
@@ -862,6 +907,54 @@ mod tests {
             tempers: Vec::new(),
             stumbles: Stumbles::default(),
             traces: Traces::default(),
+            skills: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn a_fragment_with_the_raw_skill_slot_is_refused() {
+        let mut words = small();
+        words.fragments.push((
+            Key::Skill,
+            vec![fragment("s", Role::Headline, "{who} was good at {skill}")],
+        ));
+        assert!(words.check().is_err_and(|err| err.contains("{skill}")));
+    }
+
+    #[test]
+    fn a_skill_with_no_words_is_never_named() {
+        let mut words = small();
+        words.skills.push(SkillWords {
+            name: "Blunt".into(),
+            at: "swinging a club".into(),
+            with: "a club".into(),
+        });
+        let naming = fragment("s", Role::Headline, "{who} was good at {skill_at}");
+        let skill = |name: &str| {
+            Facts(vec![Weighed {
+                fact: Fact::Skill {
+                    name: name.into(),
+                    level: 3,
+                    kind: SkillKind::Melee,
+                },
+                weight: 50,
+            }])
+        };
+        assert!(words.can_word(&naming, &skill("Blunt"), None));
+        assert!(!words.can_word(&naming, &skill("Nothing"), None));
+    }
+
+    #[test]
+    fn every_skill_in_the_data_has_words() {
+        let words = Words::load(&data()).unwrap();
+        #[derive(Deserialize)]
+        struct Named {
+            name: String,
+        }
+        let named: Vec<Named> = read(&data().join("skills.ron")).unwrap();
+        assert!(!named.is_empty());
+        for Named { name } in named {
+            assert!(words.skill(&name).is_some(), "{name} has no words");
         }
     }
 

@@ -3,7 +3,7 @@ permalink: roguelike/plans/epitaph-fixes
 title: epitaph-fixes
 type: note
 status: open
-open_slices: 3
+open_slices: 2
 ---
 
 # Plan: epitaph-fixes — the account of a real death, read by the owner
@@ -149,7 +149,7 @@ Done when: the new tests pass and the first failed before the change, `scripts/c
 Done when: `rg "did for" docs/telling/samples.md` finds nothing, the samples show the bled
 headlines, `scripts/check.sh --changed` is green, the slice is marked done and committed.
 
-### 3. Skills have words of their own — open (development)
+### 3. Skills have words of their own — done (development)
 
 - Add `data/telling/skills.ron` (Decisions, "A skill is told in words of its own") with an entry
   for every skill in `data/skills.ron`; load it in `words::Words::load` into the telling content.
