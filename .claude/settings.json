@@ -50,7 +50,7 @@
         ]
       },
       {
-        "matcher": "mcp__plugin_hm_basic-memory__bm_(search|context)",
+        "matcher": "mcp__(plugin_hm_)?basic-memory__bm_(search|context)",
         "hooks": [
           {
             "type": "command",
@@ -101,5 +101,8 @@
         ]
       }
     ]
-  }
+  },
+  "enabledMcpjsonServers": [
+    "basic-memory"
+  ]
 }

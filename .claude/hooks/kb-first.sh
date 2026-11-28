@@ -39,6 +39,6 @@ esac
 $gated || exit 0
 
 cat >&2 <<'EOF'
-Blocked: search the knowledge base first. Load the tools (ToolSearch "select:mcp__plugin_hm_basic-memory__bm_search,mcp__plugin_hm_basic-memory__bm_read"), run bm_search with project "roguelike" for the question, then read the hits' sections (bm_read with section, or scripts/doc.sh FILE PART). This unlocks once per session.
+Blocked: search the knowledge base first. Run mcp__basic-memory__bm_search (loaded upfront by the project's .mcp.json) with project "roguelike" for the question, then read the hits' sections (bm_read with section, or scripts/doc.sh FILE PART). This unlocks once per session.
 EOF
 exit 2

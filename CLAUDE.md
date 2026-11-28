@@ -45,7 +45,9 @@ The SessionStart checklist names the tools; hooks enforce the order.
 
 ## Knowledge base
 
-`docs/` is the basic-memory project `roguelike`; its tools load upfront.
+`docs/` is the basic-memory project `roguelike`. The project's `.mcp.json`
+loads a basic-memory server restricted to it upfront (`mcp__basic-memory__bm_*`);
+use those, not the global plugin's deferred copies.
 Load the `knowledge-base` skill before writing to it (`bm_write`, `bm_edit`)
 or for its search filters. Memory is what the user has taught about working
 here, one note each in `docs/memory/`, indexed below; save a correction or
