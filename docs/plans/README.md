@@ -75,7 +75,7 @@ judges it when the slice is written; the main session sends the slice to that mo
 
 | Tier | Model | A slice is this when | Stops and reports at |
 | --- | --- | --- | --- |
-| `mechanical` | Haiku | every step names its sites and the change, nothing is left to judge, and a tool proves it done: a rename, rows of data, regenerated references, docs brought up to date, and code the plan has made mechanical (below) | 40 tool calls |
+| `mechanical` | Haiku | every step names its sites and the change, nothing is left to judge, and a tool proves it done: a rename, rows of data, regenerated references, docs brought up to date, and code the plan has made mechanical (below) | no edit by call 20, a repeated call, a 4th outside read, or 80 calls |
 | `development` | Sonnet | code and tests inside one crate or along a seam that exists, with every choice made in `## Decisions` | 80 tool calls |
 | `design` | Opus | it makes a seam or crosses crates, turns on feel or wording, or the code may not be as the plan assumes | 120 tool calls |
 

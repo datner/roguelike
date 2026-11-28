@@ -1,41 +1,124 @@
 #!/usr/bin/env bash
-# PreToolUse(all tools) hook: counts the tool calls of each Slice agent run,
-# blocked calls included, and enforces Slice.md rule 6. A subagent's hook input
-# carries `agent_id` and `agent_type` (absent in the main session), so any
-# other caller passes untouched. Why: a Slice agent made 102 calls against a
-# budget of 80, committed anyway and never said so; the rule was written down
-# and ignored, so it is counted here. The tier is not in the input, so the
-# reminder names all three budgets. State lives outside the repo, one file per
-# agent id. Fails open on odd input.
+# PreToolUse(all tools) hook: guards for each Slice agent run (docs/plans/slice-guards.md).
+# A subagent's hook input carries `agent_id` and `agent_type` (absent in the main
+# session), so any other caller passes untouched. Every call counts, blocked ones
+# included. The tier comes from the model of the last assistant message in the
+# agent's own transcript (haiku mechanical, sonnet development, opus design); with
+# no model to read, the development limits apply. Why: a Slice agent made 102 calls
+# against a budget of 80 and committed anyway; Haiku thrashes (orients for long,
+# repeats calls) and any tier wanders into the cargo registry. So: Haiku is stopped
+# by signs of thrashing, every tier by repeats and tangents, and the count caps
+# effort only for Sonnet and Opus.
+# State: one directory per agent id under $SLICE_BUDGET_STATE (default
+# $TMPDIR/slice-budget). Each block is logged as a JSON line to $SLICE_GUARDS_LOG
+# (default .claude/state/slice-guards.jsonl, gitignored). Fails open on odd input.
 input=$(cat) || exit 0
 command -v jq >/dev/null || exit 0
 read -r id type tool < <(jq -r '[.agent_id // "", .agent_type // "", .tool_name // ""] | @tsv' <<<"$input" 2>/dev/null) || exit 0
 [[ $type == Slice && -n $id ]] || exit 0
 
-dir="${TMPDIR:-/tmp}/slice-budget"
+root="${SLICE_BUDGET_STATE:-${TMPDIR:-/tmp}/slice-budget}"
+dir="$root/${id//[^A-Za-z0-9_-]/_}"
 mkdir -p "$dir" 2>/dev/null || exit 0
-f="$dir/${id//[^A-Za-z0-9_-]/_}"
-n=$(cat "$f" 2>/dev/null)
+log="${SLICE_GUARDS_LOG:-$(cd "$(dirname "$0")/.." 2>/dev/null && pwd)/state/slice-guards.jsonl}"
+
+n=$(cat "$dir/n" 2>/dev/null)
 [[ $n =~ ^[0-9]+$ ]] || n=0
 n=$((n + 1))
-printf '%s\n' "$n" >"$f" 2>/dev/null
+printf '%s\n' "$n" >"$dir/n" 2>/dev/null
 
 # Handing the report back is always allowed.
 [[ $tool == SubagentHandback ]] && exit 0
 
-if ((n > 120)); then
-  echo "Blocked: $n tool calls, past the largest budget (design 120). Stop now: commit nothing, and report Status: blocked: tier with what is done and what is not." >&2
-  exit 2
+# The tier, from the agent's own transcript.
+tp=$(jq -r '.agent_transcript_path // empty' <<<"$input" 2>/dev/null)
+if [[ -z $tp ]]; then
+  mp=$(jq -r '.transcript_path // empty' <<<"$input" 2>/dev/null)
+  [[ -n $mp ]] && tp="${mp%.jsonl}/subagents/agent-$id.jsonl"
 fi
-if ((n > 80)); then
-  cmd=$(jq -r '.tool_input.command // empty' <<<"$input" 2>/dev/null)
-  if [[ $tool == Bash && $cmd =~ (^|[^[:alnum:]_-])git[[:space:]]+(-[^[:space:]]+[[:space:]]+)*commit([[:space:]]|$) ]]; then
-    echo "Blocked: git commit at call $n, past the development budget (80). Unless your slice is design-tier (budget 120), commit nothing and report Status: blocked: tier with what is done, what is not and what made it hard." >&2
-    exit 2
+model=""
+if [[ -n $tp && -r $tp ]]; then
+  model=$(jq -r 'select(.type == "assistant") | .message.model // empty | select(. != "<synthetic>")' "$tp" 2>/dev/null | tail -1)
+fi
+case $model in
+*haiku*) tier=mechanical ;;
+*opus*) tier=design ;;
+*) tier=development ;;
+esac
+
+block() { # GUARD MESSAGE
+  jq -nc --arg t "$(date -u +%FT%TZ)" --arg a "$id" --arg m "${model:-unknown}" --arg g "$1" --argjson n "$n" \
+    '{time: $t, agent: $a, model: $m, guard: $g, call: $n}' >>"$log" 2>/dev/null || {
+    mkdir -p "$(dirname "$log")" 2>/dev/null && jq -nc --arg t "$(date -u +%FT%TZ)" --arg a "$id" --arg m "${model:-unknown}" --arg g "$1" --argjson n "$n" \
+      '{time: $t, agent: $a, model: $m, guard: $g, call: $n}' >>"$log" 2>/dev/null
+  }
+  echo "Blocked: $2" >&2
+  exit 2
+}
+hash() { printf '%s' "$1" | cksum | cut -d' ' -f1; }
+
+cmd=$(jq -r '.tool_input.command // empty' <<<"$input" 2>/dev/null)
+file=$(jq -r '.tool_input.file_path // empty' <<<"$input" 2>/dev/null)
+
+# An edit resets the repeated-command memory and ends orientation.
+case $tool in
+Edit | Write | MultiEdit | NotebookEdit | mcp__basic-memory__bm_write | mcp__basic-memory__bm_edit)
+  : >"$dir/edited"
+  : >"$dir/cmds"
+  ;;
+esac
+
+# Runaway ceilings.
+if ((n > 120)); then
+  block ceiling "$n tool calls, past the largest budget (design 120). Stop now: commit nothing, and report Status: blocked: tier with what is done and what is not."
+fi
+if [[ $tier == mechanical ]] && ((n > 80)); then
+  block ceiling "$n tool calls, past the runaway ceiling (80). Stop now: commit nothing, and report Status: blocked: tier with what is done, what is not and what made it hard."
+fi
+if [[ $tier != design ]] && ((n > 80)) && [[ $tool == Bash && $cmd =~ (^|[^[:alnum:]_-])git[[:space:]]+(-[^[:space:]]+[[:space:]]+)*commit([[:space:]]|$) ]]; then
+  block commit "git commit at call $n, past the $tier budget (80). Commit nothing and report Status: blocked: tier with what is done, what is not and what made it hard."
+fi
+
+# Orientation: Haiku with no edit by call 20.
+if [[ $tier == mechanical ]] && ((n >= 20)) && [[ ! -e $dir/edited ]]; then
+  block orientation "no edit by call 20: report blocked: tier, naming what you could not find."
+fi
+
+# Repetition, every tier.
+if [[ $tool == Read && -n $file ]]; then
+  key=$(hash "$file:$(jq -r '[.tool_input.offset // "", .tool_input.limit // ""] | @tsv' <<<"$input" 2>/dev/null)")
+  if grep -qxF "$key" "$dir/reads" 2>/dev/null; then
+    block repeat-read "you already read this range; use what you have."
+  fi
+  echo "$key" >>"$dir/reads"
+elif [[ $tool == Bash && -n $cmd ]]; then
+  key=$(hash "$cmd")
+  if tail -10 "$dir/cmds" 2>/dev/null | grep -qxF "$key"; then
+    block repeat-bash "nothing changed since you ran this; change something first or move on."
+  fi
+  echo "$key" >>"$dir/cmds"
+fi
+
+# Tangents, every tier: the first 3 outside reads pass (moved APIs live in the registry).
+target="$file"
+[[ $tool == Bash ]] && target="$cmd"
+if [[ $tool == Read || $tool == Bash ]] && [[ $target =~ (\.cargo/registry|\.rustup|/nix/store|(^|[^[:alnum:]_-])target/) ]]; then
+  o=$(cat "$dir/outside" 2>/dev/null)
+  [[ $o =~ ^[0-9]+$ ]] || o=0
+  o=$((o + 1))
+  printf '%s\n' "$o" >"$dir/outside"
+  if ((o > 3)); then
+    block tangent "outside read number $o: a tangent. Put the question under Open and go on without it, or report blocked."
   fi
 fi
+
 if ((n % 10 == 0)); then
-  msg="Budget: $n calls used; development is 80, mechanical 40, design 120. Blocked calls count."
+  case $tier in
+  mechanical) lim="mechanical: no edit by call 20, a repeated call, a 4th outside read, or 80 calls stops you" ;;
+  design) lim="design: 120 calls; repeated calls and a 4th outside read are blocked" ;;
+  *) lim="development: 80 calls, git commit refused past 80; repeated calls and a 4th outside read are blocked" ;;
+  esac
+  msg="Budget: $n calls used; your tier is $lim. Blocked calls count."
   jq -n --arg m "$msg" '{hookSpecificOutput: {hookEventName: "PreToolUse", additionalContext: $m}}'
 fi
 exit 0

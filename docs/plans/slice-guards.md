@@ -2,8 +2,8 @@
 permalink: roguelike/plans/slice-guards
 title: slice-guards
 type: note
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 
 # Plan: slice guards that catch thrashing, not a count
@@ -61,7 +61,7 @@ ignored a changed-on-disk notice to save a call). Guard each worst case by its o
 Each slice ends with `scripts/check.sh --changed` green and a commit, and is marked done here
 first.
 
-### 1. The guards — open (development)
+### 1. The guards — done (development)
 
 - Rewrite `.claude/hooks/slice-budget.sh` to the Decisions. Keep it failing open on odd input,
   `agent_type == Slice` only, `SubagentHandback` always allowed. Find in the hook input where

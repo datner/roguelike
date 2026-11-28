@@ -21,6 +21,7 @@ Every slice in a plan is tagged `mechanical`, `development` or `design` and is s
 - [why] The owner (2026-11-28): handing Haiku only data, docs and regenerated files is busywork the delegator already did while writing the brief; a slice's ~15 calls of overhead outweigh a 2–3 edit tail.
 - [rule] A mechanical slice is planned at ~15 calls of overhead plus one per site; over ~25 it is `development` or two slices.
 - [why] In `vaults` and `first-hour`, 3 of 6 mechanical slices tripped and Haiku spent 17–31 of 40 calls orienting; pushing every slice up a tier would waste the cheap model, so the orienting moved to a cheap scout instead.
+- [rule] The `slice-budget` hook stops a mechanical run (no edit by call 20, 80 calls) and every tier (a repeated call, a 4th outside read); development and design keep their 80 and 120 counts. Blocks are logged to `.claude/state/slice-guards.jsonl` (plan `slice-guards`).
 
 ## Relations
 

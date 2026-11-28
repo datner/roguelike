@@ -91,10 +91,13 @@ CLAUDE.md applies in full; these are the parts that matter most here.
    slice done in its plan file, then commit (conventional, scoped by crate),
    staging exact paths from `git status --short`, never a directory or `-A`.
 6. The slice's heading names its tier (`docs/plans/README.md`, Tiers) and the
-   tier has a budget of tool calls: mechanical 40, development 80, design
-   120. Every call counts, hook-blocked ones included; a hook adds a
-   "Budget: N calls used" line every 10 calls, and refuses `git commit` past
-   80 and every call past 120. Count as you go, and keep the last call of
+   tier has a budget of tool calls: development 80, design 120; mechanical
+   stops at no edit by call 20, a repeated call, a 4th outside read (the
+   cargo registry, `/nix/store`, `target/`) or 80 calls. Every call counts,
+   hook-blocked ones included; a hook adds a "Budget: N calls used" line
+   every 10 calls, and refuses `git commit` past 80 (not design), a repeated
+   Read or Bash with nothing changed, a 4th outside read, and every call past
+   120. Count as you go, and keep the last call of
    the budget for the report. At the budget, or when the check has failed
    twice, stop: commit nothing, leave your work in the tree, and report
    `Status: blocked: tier` with what is done, what is not, and what made it
