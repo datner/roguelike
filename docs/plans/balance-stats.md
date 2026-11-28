@@ -24,16 +24,30 @@ only the headlines a diff should show.
 
 ## Decisions
 
+- **Two runs: an indicator and a report.** The bench serves two uses that want different costs.
+  - The **indicator run** is plain `cargo balance` (and `--check`), run during development after a
+    change to content, combat, skills or techniques, to catch obvious anomalies and see what moved.
+    It stays at today's size and time (~20 s on 10 cores): builds as written, 50 doll seeds, the
+    dives at `bench/dives.ron`'s `seeds` (20), no sweep, no raw rows. It writes the committed
+    headlines. It is never part of `scripts/check.sh` and never blocks a slice: a moved number is
+    mentioned, not failed on (CLAUDE.md, Commands).
+  - The **report run** is `cargo balance --full`: the sweep, the dives at `full_seeds` (200, a new
+    field in `bench/dives.ron`), `bench/raw.json` with its statistics (~4 min). Only the
+    `/balance-report` skill runs it (`--full --page FILE`), when the owner asks for a report. It
+    writes nothing committed.
+  Why: tests take ~100 s and `check.sh full` ~200 s; the bench is an indicator, not a blocker, and
+  must not become the slowest thing an agent waits on. The statistics need the seeds; a diff of
+  headlines does not.
 - **What is committed.** `bench/report.md` (headlines) and `bench/report.json` (the numbers behind
   them, which "What moved" and `--check` compare) stay committed. `bench/raw.json` is **not**: it is
-  gitignored and rewritten by every full `cargo balance`. Why: it is a few MB, every content change
+  gitignored and rewritten by every report run. Why: it is a few MB, every content change
   rewrites all of it, a diff of it says nothing, and it is deterministic (ADR 0005), so any checkout
   regenerates it. The page embeds it at `--page` time, so the published artifact carries the data.
 - **Parallelism is already there.** `bench/src/jobs.rs` `run_all` (bench-cli slice 2) runs one job
   per run on every core with results in job order. The sweep and the bigger dives add jobs to it;
   nothing new. Estimated on 10 cores: the sweep ~15 builds × 10 scenarios × 15 levels × 2 windows
   × 200 seeds ≈ 900k runs at ~0.24 ms ≈ 25 s; dives at 200 seeds ≈ 10× today's ~20 s ≈ 3.5 min.
-  A full `cargo balance` becomes ~4 min; iterate with `--seeds 20` or `--build` (those only print).
+  So a report run takes ~4 min; the indicator run is unchanged.
 - **The sweep sets every skill the build lists to the level**, keeping its stats, gear,
   techniques, style and policy. Why: one number per point ("this kit at skill L") is what a curve
   needs; a build's own mix of levels is what `measure` already reports. Which builds are swept, the
@@ -107,13 +121,15 @@ only the headlines a diff should show.
   better), changepoint detection (the hazard plot shows a cliff as plainly).
 - **Headlines** in `bench/report.md`: per build one row: XP to build, sustained damage per turn
   in the reference scenario (`One doll, adjacent`) at its own levels (median, p10–p90), damage
-  taken per turn against the sparring doll, the frontier gap, flags (outlier, dominated, runs dry);
+  taken per turn against the sparring doll, flags (outlier, dominated, runs dry);
   per dive one row per build: share reaching the last floor, median depth, the top death cause and
   its share; then **Off target** as now. The per-scenario tables, What it spends and What it costs
-  leave the markdown; their numbers stay in `report.json` for the page.
-- **Seeds.** `measure` (builds as written) goes from 50 to 200 doll seeds (cheap); `bench/dives.ron`
-  from 20 to 200. The survey's rule of thumb: 200 runs tell apart a hazard ratio of ~1.4; per-cause
-  splits on deep floors stay thin, which the intervals show.
+  leave the markdown; their numbers stay in `report.json` for the page. The headlines come from
+  the indicator run, so they hold nothing the sweep computes (the frontier gap is the page's).
+- **Seeds.** The indicator run keeps 50 doll seeds and 20 dive seeds: enough to see a number jump,
+  not to rank close builds. The report run uses 200 for both. The survey's rule of thumb: 200 runs
+  tell apart a hazard ratio of ~1.4; per-cause splits on deep floors stay thin, which the
+  intervals show.
 
 ## Slices
 
@@ -140,17 +156,20 @@ green, the slice is marked done and committed.
 
 - Add `bench/src/raw.rs` with `pub fn json(dives: &[DiveRow], sweep: Option<&Sweep>) -> String`
   writing the shape in Decisions (`sweep` absent until slice 3), dictionaries in first-seen order.
-- In `main.rs`, the full run writes `bench/raw.json` beside `report.*`; narrowed runs don't.
-  Add `bench/raw.json` to `.gitignore`.
-- Set `seeds: 200` in `bench/dives.ron`; regenerate and commit `bench/report.*`.
-- Update `CLAUDE.md`'s Commands line on `cargo balance`: ~4 min; iterate with `--seeds 20` or
-  `--build`.
+- Add `--full` to `main.rs` (the report run, Decisions): dives at `full_seeds` (add
+  `full_seeds: u64`, default 200, to `Dives` and `bench/dives.ron`), then `bench/raw.json`. It
+  writes no `report.*` and refuses `--check`. Plain `cargo balance` is unchanged and writes no raw
+  rows. Narrowed runs combine with `--full` and only print. Add `bench/raw.json` to `.gitignore`.
+- Update the header of `bench/src/main.rs`, and `CLAUDE.md`'s Commands line on `cargo balance`:
+  the indicator run (~20 s) after changing numbers; `--full` only for a balance report, never
+  as a check.
 - Tests in `raw.rs`: one hand-made `DiveRow` of two runs (one died on floor 2 to a named cause, one
   reached depth) gives the expected rows, `end` codes, `cause` indices and `fights` rows pointing at
   their floor row; the output parses as JSON (`serde_json` is in the workspace; tests only).
 
-Done when: the tests pass, a full `cargo balance` writes `bench/raw.json` under 5 MB,
-`scripts/check.sh --changed` is green, the slice is marked done and committed with the report.
+Done when: the tests pass, `cargo balance --full` writes `bench/raw.json` under 5 MB, plain
+`cargo balance --check` passes in about the time it took before, `scripts/check.sh --changed` is
+green, the slice is marked done and committed.
 
 ### 3. The doll sweep — open (development)
 
@@ -161,23 +180,20 @@ Done when: the tests pass, a full `cargo balance` writes `bench/raw.json` under 
   with every listed skill set to the level, then `balance::run`; cells summarized per Decisions;
   `xp` per build per level from `balance::cost`.
 - If `dress` fails at a level, record the cell missing (no row) and go on.
-- `raw::json` writes the `sweep` table. `--dolls`, `--build` and `--seeds` narrow the sweep too;
-  add `--no-sweep` to skip it while iterating.
-- Set `measure`'s seeds (`SEEDS`) to 200.
+- Only `--full` runs the sweep; `raw::json` writes the `sweep` table. `--dolls` and `--build`
+  narrow it too.
 - Tests: a sweep of one build, one scenario, levels 1–2, 3 seeds: two cells per window with `n = 3`
   and p10 ≤ p50 ≤ p90; the level-2 cell's `xp` is the level-1's or more; a build whose `dress`
   fails at level 1 yields no level-1 cell and no error.
 
-Done when: the tests pass, a full `cargo balance` finishes with the sweep in `bench/raw.json`,
-`scripts/check.sh --changed` is green, the slice is marked done and committed with `bench/report.*`.
+Done when: the tests pass, `cargo balance --full` finishes with the sweep in `bench/raw.json`,
+plain `cargo balance --check` still passes, `scripts/check.sh --changed` is green, the slice is
+marked done and committed.
 
 ### 4. Headlines — open (development)
 
 - Rewrite `bench::report` and `floors::report` to the Headlines in Decisions; `bench::json` keeps
   every number it has now (the page's older sections still read them until slice 7).
-- Add the frontier gap: for each build, its sustained median in the reference scenario against the
-  sweep's best median at the same XP to build or less (linear between sweep points); computed in
-  Rust for the headline, the page recomputes it.
 - Adapt `moved.rs` to the new markdown if it reads tables by heading.
 - Update the `/balance-report` skill's step 3 for the headline report (no per-scenario tables).
 
@@ -194,7 +210,9 @@ passes right after, `scripts/check.sh --changed` is green, the slice is marked d
 - Tests in `stats.rs`: hazard on a hand table (10 enter floor 1, 2 die → 0.2); KM where a
   censored run drops from the risk set without a step; incidences summing to 1 − S; a hazard ratio
   of 1 for two identical builds and > 1 for a build dying twice as often.
-- `bench::page` embeds `bench/raw.json` (`/*RAW*/null`); `--page` reads the fresh one.
+- `bench::page` embeds `bench/raw.json` (`/*RAW*/null`); `--page` requires `--full` and reads
+  the raw rows it just wrote. Update the `/balance-report` skill's step 1 to
+  `cargo balance --full --page <scratchpad>/balance.html`, run in the background.
 - On the page: replace the Floors strip with survival curves, cumulative incidence by cause, the
   hazard per floor, and the hazard-ratio forest plot with a baseline picker over the precomputed
   baselines.
@@ -210,6 +228,8 @@ done and committed.
   damage over XP to build) per window; written under `stats.sweep`. The bands are the sweep cells.
 - Tests: `hill` recovers half-max 7 and slope 2 from exact points of that curve within 0.1;
   `frontier` of four points drops the one under the envelope.
+- Add `frontier_gap` per build: its sustained median in the reference scenario at its own levels
+  against the frontier at the same XP to build (linear between sweep points), for the page.
 - On the page: strength curves with bands per build (small multiples), a scenario and window
   picker, strength against XP to build with the frontier and each build's own-level point marked,
   half-max level against slope per build. These replace "Damage against what it takes" and
