@@ -354,7 +354,10 @@ fn aim_technique(state: &GameState, technique: ItemRef, at: (i32, i32)) -> Optio
             (scale(high) - resisted).max(0),
         ),
         types: strike.types,
-        problem: footprint.as_ref().err().cloned(),
+        problem: footprint
+            .as_ref()
+            .err()
+            .map(|refusal| refusal.words(state, technique)),
         area: footprint.map_or_else(|_| Vec::new(), |footprint| footprint.area),
         caught: targets.len(),
         summons: Vec::new(),

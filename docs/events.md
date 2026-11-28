@@ -175,6 +175,13 @@ is not ready is a reason from `data/reasons.ron` (`unknown`, `unarmed`, `not_rea
 and `{need}` through `need_words`, from the world. A shot's own refusals (`ranged::ready_fire`)
 are still strings, kept as `Refusal::Shot` until `ranged` has reasons.
 
+Where it is aimed is a reason too, given by `technique::footprint` (`nowhere`, `at_self`,
+`not_in_line`, `out_of_reach`, `unseen`, `in_the_way`, `no_enemy`, `no_room_behind`). `Perform`
+refuses through its own Attempt: `Perform::unreachable` returns the first reason `technique::refusal`
+finds, readiness before footprint (a `Shot` is `not_ready`), so a refused `Perform` ends `Refused`
+and its Do never runs. The refused input asks `action::preview` whether it is refused, then words
+it with `Refusal::words` from the same world; it has no check of its own.
+
 ### Nested brackets
 
 A Do may bracket a sub-action directly (`strike::run`, `combat::blow`, `spell::detonate`) when it

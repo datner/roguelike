@@ -28,10 +28,20 @@ pub(crate) const UNARMED: &str = "unarmed";
 pub(crate) const UNMET: &str = "unmet";
 pub(crate) const OUT_OF_STEP: &str = "out_of_step";
 pub(crate) const NO_STAMINA: &str = "no_stamina";
+/// Why a technique can't be aimed there (`technique::footprint`): no place to
+/// act from, the performer's own tile, off the line, unseen, blocked, nothing
+/// to strike, no room to dash back.
+pub(crate) const NOWHERE: &str = "nowhere";
+pub(crate) const AT_SELF: &str = "at_self";
+pub(crate) const NOT_IN_LINE: &str = "not_in_line";
+pub(crate) const UNSEEN: &str = "unseen";
+pub(crate) const IN_THE_WAY: &str = "in_the_way";
+pub(crate) const NO_ENEMY: &str = "no_enemy";
+pub(crate) const NO_ROOM_BEHIND: &str = "no_room_behind";
 
 /// Every reason the game's own code names, with the words a reasons file
 /// without one gets.
-const OWN: [(&str, &str); 12] = [
+const OWN: [(&str, &str); 19] = [
     (EXHAUSTED, "Too much is happening at once."),
     (OUT_OF_REACH, "That is out of reach."),
     (NOT_READY, "Your {with} is not ready."),
@@ -44,6 +54,13 @@ const OWN: [(&str, &str); 12] = [
     (UNMET, "Your {with} needs {need}."),
     (OUT_OF_STEP, "Your {with} only follows the step before it."),
     (NO_STAMINA, "Not enough stamina."),
+    (NOWHERE, "You can't act from nowhere."),
+    (AT_SELF, "You can't aim at yourself."),
+    (NOT_IN_LINE, "Only in a straight line."),
+    (UNSEEN, "You can't see that spot."),
+    (IN_THE_WAY, "Something is in the way."),
+    (NO_ENEMY, "No enemy in reach."),
+    (NO_ROOM_BEHIND, "There is no room behind you."),
 ];
 
 /// Index into the reasons, in file order.

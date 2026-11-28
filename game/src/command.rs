@@ -659,8 +659,22 @@ pub(crate) fn reject_input(state: &mut GameState, command: &Command) -> bool {
             },
             _,
         ) => {
-            let Err(message) = crate::technique::check_perform(state, actor, technique, at) else {
+            let verb = crate::technique::Perform {
+                actor,
+                technique,
+                at,
+            };
+            let Some(why) = crate::action::preview(state, verb).refused else {
                 return false;
+            };
+            // The same world the Attempt read, so `refusal` finds what it did;
+            // a part's own refusal has no `Refusal`, only its reason.
+            let message = match crate::technique::refusal(state, actor, technique, at) {
+                Some(refusal) => refusal.words(state, technique),
+                None => {
+                    let with = crate::technique::name(&state.world, technique);
+                    state.blueprints.reasons().words(why.reason, &with, "")
+                }
             };
             state.log.push(message);
         }

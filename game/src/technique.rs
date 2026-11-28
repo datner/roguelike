@@ -788,9 +788,9 @@ pub(crate) fn footprint(
     actor: Entity,
     ready: &Ready,
     at: (i32, i32),
-) -> Result<Footprint, String> {
+) -> Result<Footprint, Refusal> {
     let Some(from) = ranged::position(state, actor) else {
-        return Err("You can't act from nowhere.".to_string());
+        return Err(Refusal::of(state, reason::NOWHERE));
     };
     if let Some(area) = ready.area {
         return swept(state, actor, ready, area, from, at);
@@ -799,29 +799,29 @@ pub(crate) fn footprint(
         return loosed(state, actor, ready, from, at);
     }
     if from == at {
-        return Err("You can't aim at yourself.".to_string());
+        return Err(Refusal::of(state, reason::AT_SELF));
     }
     let (dx, dy) = (at.0 - from.0, at.1 - from.1);
     if dx != 0 && dy != 0 && dx.abs() != dy.abs() {
-        return Err("Only in a straight line.".to_string());
+        return Err(Refusal::of(state, reason::NOT_IN_LINE));
     }
     let distance = dx.abs().max(dy.abs());
     if distance > ready.reach {
-        return Err("That is out of reach.".to_string());
+        return Err(Refusal::of(state, reason::OUT_OF_REACH));
     }
     if !in_view(state, actor, at) {
-        return Err("You can't see that spot.".to_string());
+        return Err(Refusal::of(state, reason::UNSEEN));
     }
     let step = (dx.signum(), dy.signum());
     let between = (1..distance).map(|k| (from.0 + step.0 * k, from.1 + step.1 * k));
     for tile in between {
         if !Tile::is_open(state.map.get(tile.0, tile.1)) || spell::occupied(&state.world, tile) {
-            return Err("Something is in the way.".to_string());
+            return Err(Refusal::of(state, reason::IN_THE_WAY));
         }
     }
     let target = creature_at(&state.world, at)
         .filter(|&target| side::enemies(&state.world, actor, target))
-        .ok_or_else(|| "There is no enemy there.".to_string())?;
+        .ok_or_else(|| Refusal::of(state, reason::NO_ENEMY))?;
     let moves = ready
         .dash
         .map_or(0, |dash| dash.tiles.clamp(0, distance - 1));
@@ -866,15 +866,15 @@ pub(crate) fn loosed(
     ready: &Ready,
     from: (i32, i32),
     at: (i32, i32),
-) -> Result<Footprint, String> {
+) -> Result<Footprint, Refusal> {
     if from == at {
-        return Err("You can't aim at yourself.".to_string());
+        return Err(Refusal::of(state, reason::AT_SELF));
     }
     if ranged::distance(from, at) > ready.reach {
-        return Err("That is out of reach.".to_string());
+        return Err(Refusal::of(state, reason::OUT_OF_REACH));
     }
     if !in_view(state, actor, at) {
-        return Err("You can't see that spot.".to_string());
+        return Err(Refusal::of(state, reason::UNSEEN));
     }
     let mut stand = from;
     if let Some(dash) = ready.dash.filter(|dash| dash.away) {
@@ -883,7 +883,7 @@ pub(crate) fn loosed(
             let next = (stand.0 + back.0, stand.1 + back.1);
             if !Tile::is_open(state.map.get(next.0, next.1)) || spell::occupied(&state.world, next)
             {
-                return Err("There is no room behind you.".to_string());
+                return Err(Refusal::of(state, reason::NO_ROOM_BEHIND));
             }
             stand = next;
         }
@@ -893,7 +893,7 @@ pub(crate) fn loosed(
     let target = flight
         .hit
         .filter(|&target| side::enemies(&state.world, actor, target))
-        .ok_or_else(|| "There is no enemy in line.".to_string())?;
+        .ok_or_else(|| Refusal::of(state, reason::NO_ENEMY))?;
     Ok(Footprint {
         targets: vec![target],
         stand,
@@ -910,8 +910,8 @@ pub(crate) fn fired(
     actor: Entity,
     ready: &Ready,
     stand: (i32, i32),
-) -> Result<ranged::Ready, String> {
-    let mut shot = ranged::ready_fire_from(state, actor, Some(stand))?;
+) -> Result<ranged::Ready, Refusal> {
+    let mut shot = ranged::ready_fire_from(state, actor, Some(stand)).map_err(Refusal::Shot)?;
     let (low, high) = shot.strike.range();
     shot.strike.accuracy += ready.mods.accuracy;
     shot.strike.min = ready.mods.scale(low);
@@ -934,19 +934,19 @@ fn swept(
     area: Area,
     from: (i32, i32),
     at: (i32, i32),
-) -> Result<Footprint, String> {
+) -> Result<Footprint, Refusal> {
     match area.shape {
         Shape::Nova { .. } => {}
         Shape::Cone | Shape::Beam if from == at => {
-            return Err("You can't aim at yourself.".to_string());
+            return Err(Refusal::of(state, reason::AT_SELF));
         }
         Shape::Cone | Shape::Beam => {}
         Shape::Burst { .. } => {
             if ranged::distance(from, at) > ready.reach {
-                return Err("That is out of reach.".to_string());
+                return Err(Refusal::of(state, reason::OUT_OF_REACH));
             }
             if !in_view(state, actor, at) {
-                return Err("You can't see that spot.".to_string());
+                return Err(Refusal::of(state, reason::UNSEEN));
             }
         }
     }
@@ -959,7 +959,7 @@ fn swept(
         .iter()
         .any(|&target| side::enemies(&state.world, actor, target))
     {
-        return Err("No enemy in reach.".to_string());
+        return Err(Refusal::of(state, reason::NO_ENEMY));
     }
     Ok(Footprint {
         targets: caught,
@@ -978,15 +978,18 @@ pub(crate) fn creature_at(world: &World, at: (i32, i32)) -> Option<Entity> {
         .map(|(entity, _, _)| entity)
 }
 
-/// Why `Perform` is refused, if it is.
-pub(crate) fn check_perform(
+/// Why `Perform` can't go: readiness first, then where it is aimed.
+/// `Refusal::words` words it for the refused input, from the same world.
+pub(crate) fn refusal(
     state: &GameState,
     actor: Entity,
     technique: Entity,
     at: (i32, i32),
-) -> Result<(), String> {
-    let ready = ready(state, actor, technique).map_err(|why| why.words(state, technique))?;
-    footprint(state, actor, &ready, at).map(|_| ())
+) -> Option<Refusal> {
+    match ready(state, actor, technique) {
+        Err(refusal) => Some(refusal),
+        Ok(ready) => footprint(state, actor, &ready, at).err(),
+    }
 }
 
 /// `actor` performs `technique`, which it knows, at the tile `at` (ADR 0024):
@@ -1037,6 +1040,15 @@ impl Verb for Perform {
     }
 
     fn ask(&self, _state: &GameState) {}
+
+    /// What `refusal` finds: the technique isn't ready, or can't be aimed
+    /// there. A shot's own refusal (`ranged`, no reasons yet) is `not_ready`.
+    fn unreachable(&self, state: &GameState, _action: &Action, _ask: &()) -> Option<ReasonId> {
+        Some(match refusal(state, self.actor, self.technique, self.at)? {
+            Refusal::Reason { reason, .. } => reason,
+            Refusal::Shot(_) => state.blueprints.reasons().own(reason::NOT_READY),
+        })
+    }
 
     fn act(self, state: &mut GameState, action: &Action, _asked: Asked<()>) {
         perform(state, action, self);
@@ -2078,7 +2090,7 @@ mod tests {
         refused(&mut state, technique, (4, 1), "That is out of reach.");
         goblin(&mut state, (3, 2));
         refused(&mut state, technique, (3, 2), "Only in a straight line.");
-        refused(&mut state, technique, (1, 3), "There is no enemy there.");
+        refused(&mut state, technique, (1, 3), "No enemy in reach.");
         goblin(&mut state, (3, 3));
         thing("rubble")
             .at(2, 2)
@@ -2086,6 +2098,37 @@ mod tests {
             .make(&mut state);
         refused(&mut state, technique, (3, 3), "Something is in the way.");
         refused(&mut state, technique, (1, 1), "You can't aim at yourself.");
+    }
+
+    #[test]
+    fn a_perform_out_of_reach_is_refused_by_its_own_attempt_and_never_runs() {
+        let (mut state, technique) = lunger();
+        let player = state.player;
+        sure_hits(&mut state, player);
+        let goblin = goblin(&mut state, (4, 1));
+        let verb = Perform {
+            actor: player,
+            technique,
+            at: (4, 1),
+        };
+
+        let refused = crate::action::preview(&state, verb).refused;
+        let out_of_reach = state.blueprints.reasons().out_of_reach();
+        assert_eq!(
+            refused,
+            Some(crate::action::Why {
+                by: player,
+                reason: out_of_reach
+            })
+        );
+        // The bracket refuses it too, so its Do (pay, step, strike) never runs.
+        state.run(verb.into());
+        assert_eq!(at(&state, player), (1, 1));
+        assert_eq!(health(&state, goblin), 10);
+        assert!(
+            !state.world.satisfies::<&Recharging>(technique),
+            "no recharge started"
+        );
     }
 
     #[test]

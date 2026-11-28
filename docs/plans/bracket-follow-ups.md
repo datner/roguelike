@@ -3,7 +3,7 @@ permalink: roguelike/plans/bracket-follow-ups
 title: bracket-follow-ups
 type: note
 status: open
-open_slices: 3
+open_slices: 2
 ---
 
 # Plan: bracket follow-ups — holders, technique reasons, a loud damage-type scope
@@ -129,7 +129,7 @@ Done when: every readiness test in technique.rs passes with its message, techniq
 readiness message with `format!` or `to_string()`, `scripts/check.sh --changed` is green, and the
 slice is marked done and committed.
 
-### 4. Aiming reasons, and Perform refuses in its Attempt — open (development)
+### 4. Aiming reasons, and Perform refuses in its Attempt — done (development)
 
 - Add the reasons `nowhere`, `at_self`, `not_in_line`, `unseen`, `in_the_way`, `no_enemy` and
   `no_room_behind` to `OWN` and to both reasons files.
