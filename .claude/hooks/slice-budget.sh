@@ -68,6 +68,9 @@ Edit | Write | MultiEdit | NotebookEdit | mcp__basic-memory__bm_write | mcp__bas
   ;;
 esac
 
+# A compile or the check ends the "edited but never compiled" nudge.
+[[ $tool == Bash && $cmd =~ (cargo[[:space:]]+(check|build|test|clippy)|check\.sh) ]] && : >"$dir/compiled"
+
 # Runaway ceilings.
 if ((n > 120)); then
   block ceiling "$n tool calls, past the largest budget (design 120). Stop now: commit nothing, and report Status: blocked: tier with what is done and what is not."
@@ -119,6 +122,14 @@ if ((n % 10 == 0)); then
   *) lim="development: 80 calls, git commit refused past 80; repeated calls and a 4th outside read are blocked" ;;
   esac
   msg="Budget: $n calls used; your tier is $lim. Blocked calls count."
+  budget=80
+  [[ $tier == design ]] && budget=120
+  if ((n >= budget - 20)) && [[ $tier != mechanical ]]; then
+    msg="$msg $((budget - n)) left. If nothing has compiled yet, run cargo check -q now. At $((budget - 4)) calls stop and report blocked: tier, counting every call after this line in your report's Calls figure."
+  fi
+  if [[ -e $dir/edited && ! -e $dir/compiled ]]; then
+    msg="$msg You have edited without running cargo yet: cargo check -q 2>&1 | tail -30."
+  fi
   jq -n --arg m "$msg" '{hookSpecificOutput: {hookEventName: "PreToolUse", additionalContext: $m}}'
 fi
 exit 0
