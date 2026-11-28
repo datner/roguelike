@@ -43,13 +43,13 @@ else
         - has: { field: type, regex: '^${name}(<.*)?\$' }"
 fi
 
-command -v ast-grep >/dev/null || {
-  echo "item.sh: ast-grep is not on PATH; the shell predates the flake. Run \`direnv reload\` (or restart the session)." >&2
-  exit 127
-}
+# A session's shell keeps the environment it started with, so a tool the flake
+# gained since is missing until restart; direnv's current one has it.
+sg=(ast-grep)
+command -v ast-grep >/dev/null || sg=(env DIRENV_LOG_FORMAT= direnv exec "$(git rev-parse --show-toplevel)" ast-grep)
 
 scan() { # RULE PATH... → one JSON object per match
-  ast-grep scan --inline-rules "id: x
+  "${sg[@]}" scan --inline-rules "id: x
 language: rust
 $1" --json=stream "${@:2}"
 }
