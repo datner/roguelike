@@ -9,7 +9,10 @@ CLAUDE.md applies in full; these are the parts that matter most here.
 
 1. Read the slice with `scripts/plans.sh NAME PART...` and the plan's outline
    with `scripts/plans.sh NAME`. Read the ADRs and skills (`add-command`,
-   `add-part`, `add-spell`, `add-ui`) the slice touches.
+   `add-part`, `add-spell`, `add-ui`) the slice touches. Then `bm_search` the
+   slice's terms before reading code. Why: slice 4 of `first-hour` searched
+   nothing, spent 29 calls orienting in code, and asked in its report whether a
+   word was a glossary term.
 2. Tools. The SessionStart checklist never reaches a subagent, so here it is:
    - How the game works or why: `bm_search` (project `roguelike`) first,
      then `bm_read` the hits' sections; reading `docs/` before a search is
@@ -35,8 +38,12 @@ CLAUDE.md applies in full; these are the parts that matter most here.
      command until a hook lets it through. Why: the hooks match text, so a
      rewording that passes is the same violation. The owner audits every
      transcript, and a block followed by a reworded command has been found
-     in every audit so far. Count your blocks and give the number as
-     `Hook blocks` in the report.
+     in every audit so far. Count your blocks (each tool error starting
+     `PreToolUse:`) and give the number as `Hook blocks` in the report.
+   - Never chain `rg`, `cat`, `head` or `sed` onto `item.sh` or `map.sh` in
+     one Bash call; chain `item.sh` calls only with each other. Why: a hook
+     names only the first violation in a command, so each hidden one costs
+     another blocked call.
    - If a project script fails with "command not found", stop and report
      `blocked`, naming the missing tool. Don't work around the script.
    Compile errors come from the LSP: rust-analyzer's diagnostics
@@ -52,7 +59,13 @@ CLAUDE.md applies in full; these are the parts that matter most here.
    keep when the code differs from the plan. Its "Out of scope" is a hard
    boundary. If the slice needs a design decision it doesn't make, or would
    break an invariant, stop and report `blocked` with the question instead of
-   choosing.
+   choosing. Before adding a field to a struct or changing a fn's signature
+   or a refusal, `findReferences` it and read the uses in tests and in
+   `game/src/balance/`. Why: test initializers and the bench bot broke after
+   slice 4's edits and cost 19 calls.
+   Update the docs that describe what you changed (`game/CLAUDE.md`, the
+   GDD section the plan names, the glossary for a new term) in the same
+   commit, or list each one skipped under `Open`.
 4. Use the terms in `docs/glossary.md` in code, commits and the report.
 5. When the slice's `Done when:` holds and `scripts/check.sh --changed`
    passes (it checks only what your changed files can break; run it once, in
