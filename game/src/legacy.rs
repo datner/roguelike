@@ -241,6 +241,9 @@ pub struct LifeView {
     /// How a death is told, a sentence each (`telling::tell`); empty for a life abandoned and
     /// for content with no telling.
     pub told: Vec<String>,
+    /// What the account left out of the life (its depth, its skill), told in one sentence
+    /// (`life_of`); `None` where there is nothing left to tell.
+    pub life: Option<String>,
 }
 
 /// How many skills a summary names.
@@ -265,6 +268,11 @@ pub fn summary(blueprints: &crate::blueprint::Blueprints, record: &Record) -> Li
             format!("{name}, floor {floor}")
         }
     };
+    let account = telling_of(blueprints, record);
+    let life = account
+        .as_ref()
+        .and_then(|account| life_of(blueprints, record, account))
+        .map(|life| life.text());
     LifeView {
         name: record.name.clone(),
         origin,
@@ -275,7 +283,10 @@ pub fn summary(blueprints: &crate::blueprint::Blueprints, record: &Record) -> Li
         place,
         turn: record.turn,
         best: record.skills.iter().take(BEST).cloned().collect(),
-        told: told(blueprints, record),
+        told: account.map_or_else(Vec::new, |telling| {
+            telling.lines.into_iter().map(|line| line.text).collect()
+        }),
+        life,
     }
 }
 
@@ -341,11 +352,62 @@ fn telling_of(
     Some(telling)
 }
 
-/// A death's account, a sentence each; empty where there is nothing to tell.
-fn told(blueprints: &crate::blueprint::Blueprints, record: &Record) -> Vec<String> {
-    telling_of(blueprints, record)
-        .map(|telling| telling.lines.into_iter().map(|line| line.text).collect())
-        .unwrap_or_default()
+/// The life line (`Occasion::Life`): the record's `Depth` and `Skill` less what its `account`
+/// stated, told by the narrator right after it, so an ornament the account used is barred
+/// from it. Its seed is derived from the account's, so the record keeps no field for it.
+/// `None` for a record with no facts, and when nothing is left to say or the content has no
+/// words for what is.
+fn life_of(
+    blueprints: &crate::blueprint::Blueprints,
+    record: &Record,
+    account: &crate::telling::Telling,
+) -> Option<crate::telling::Telling> {
+    use crate::telling::{About, Facts, Key, Occasion, Speaker, Weighed, tell};
+    /// Mixed into the account's seed; any odd constant that is not the seed itself.
+    const LIFE_SEED: u64 = 0x9E37_79B9_7F4A_7C15;
+    let stated = account.stated();
+    let facts = Facts(
+        record
+            .facts
+            .as_ref()?
+            .0
+            .iter()
+            .filter(|weighed| matches!(weighed.fact.key(), Key::Depth | Key::Skill))
+            .filter(|weighed| !stated.contains(&weighed.fact.key()))
+            .map(|weighed| Weighed {
+                fact: weighed.fact.clone(),
+                // The account weighed them against a death; here they are all there is.
+                weight: 100,
+            })
+            .collect(),
+    );
+    if facts.0.is_empty() {
+        return None;
+    }
+    let dungeon = match &record.place {
+        Place::Floor { dungeon, .. } => Some(
+            blueprints
+                .dungeon(dungeon)
+                .map_or(dungeon.clone(), |found| found.name.clone()),
+        ),
+        Place::Camp => None,
+    };
+    let about = About {
+        name: record.name.clone(),
+        pronoun: record.pronoun,
+        dungeon,
+    };
+    let mut narrator = Speaker::narrator_with(record.bar.clone(), record.recent.clone());
+    narrator.used(account);
+    let telling = tell(
+        blueprints.telling(),
+        Occasion::Life,
+        &about,
+        &facts,
+        &narrator,
+        record.seed.wrapping_add(LIFE_SEED),
+    );
+    (!telling.lines.is_empty()).then_some(telling)
 }
 
 /// The narrator's memory for the next life of a lineage (`records`, newest first): the newest
@@ -362,6 +424,13 @@ pub(crate) fn bar(
         crate::telling::Speaker::narrator_with(newest.bar.clone(), newest.recent.clone());
     if let Some(telling) = telling_of(blueprints, newest) {
         narrator.used(&telling);
+        if let Some(life) = life_of(blueprints, newest, &telling) {
+            // Its ornament spends the same budget; its angle is no death's, so the death
+            // angles' memory keeps its two places.
+            let recent = narrator.recent.clone();
+            narrator.used(&life);
+            narrator.recent = recent;
+        }
     }
     crate::telling::Bar {
         ornaments: narrator.bar,
@@ -989,7 +1058,13 @@ mod tests {
         let loaded = from_ron(&text).unwrap();
         assert_eq!(loaded, records);
         let after = bar(&blueprints, &loaded);
-        assert_eq!(after.ornaments, vec![Some(ornament.clone())]);
+        // The death's ornament, then its life line's if it has one: each is a telling.
+        let account = telling_of(&blueprints, &loaded[0]).unwrap();
+        let mut held_bar = vec![Some(ornament.clone())];
+        if let Some(life) = life_of(&blueprints, &loaded[0], &account) {
+            held_bar.push(life.ornament);
+        }
+        assert_eq!(after.ornaments, held_bar);
         // The angles ride with it.
         let angle = telling_of(&blueprints, &loaded[0]).map(|told| told.angle);
         assert_eq!(after.recent, Vec::from_iter(angle.clone()));
@@ -1000,7 +1075,7 @@ mod tests {
             .unwrap();
         assert_eq!(*held, after);
         // The next death records the bar it was told under.
-        assert_eq!(record(&state, "Next").bar, vec![Some(ornament)]);
+        assert_eq!(record(&state, "Next").bar, held_bar);
         assert_eq!(record(&state, "Next").recent, Vec::from_iter(angle));
         // And the bar never grows past its window.
         let long = Record {
@@ -1011,6 +1086,158 @@ mod tests {
             bar(&blueprints, &[long]).ornaments.len(),
             crate::telling::tell::BAR
         );
+    }
+
+    /// A death of the goblin's blow with these extra facts, `Depth` and a `Skill` named `skill`.
+    fn lived(seed: u64, depth: bool, skill: &str) -> Record {
+        use crate::telling::{Fact, Facts, SkillKind, Weighed};
+        let mut list = vec![Weighed {
+            fact: Fact::Blow {
+                by: "the goblin's blow".into(),
+                amount: 5,
+                who: Some("goblin".into()),
+                fall: false,
+                bled: false,
+            },
+            weight: 41,
+        }];
+        if depth {
+            list.push(Weighed {
+                fact: Fact::Depth {
+                    dungeon: "Caves".into(),
+                    floor: 2,
+                    deepest: false,
+                },
+                weight: 30,
+            });
+        }
+        list.push(Weighed {
+            fact: Fact::Skill {
+                name: skill.into(),
+                level: 9,
+                kind: SkillKind::Melee,
+            },
+            weight: 30,
+        });
+        Record {
+            facts: Some(Facts(list)),
+            seed,
+            ..life("Ana", &[], &[])
+        }
+    }
+
+    fn worded_skill(blueprints: &Blueprints) -> String {
+        blueprints.telling().skills[0].name.clone()
+    }
+
+    /// The life tells what the account left out, and no fact twice.
+    #[test]
+    fn the_life_tells_no_fact_the_account_stated() {
+        use crate::telling::Key;
+        let blueprints = data();
+        let skill = worded_skill(&blueprints);
+        let (mut told_life, mut left_out) = (0, 0);
+        for seed in 0..600 {
+            // Alternately a death that tells its depth and one that leaves it out.
+            let record = if seed % 2 == 0 {
+                lived(seed, true, &skill)
+            } else {
+                Record {
+                    facts: Some(crate::telling::samples::tired_archer().facts),
+                    seed,
+                    ..life("Ana", &[], &[])
+                }
+            };
+            let account = telling_of(&blueprints, &record).unwrap();
+            let stated = account.stated();
+            let Some(life) = life_of(&blueprints, &record, &account) else {
+                assert!(
+                    stated.contains(&Key::Depth) && stated.contains(&Key::Skill),
+                    "seed {seed}: a Depth or Skill the account left out went untold"
+                );
+                continue;
+            };
+            told_life += 1;
+            for key in life.stated() {
+                assert!(
+                    matches!(key, Key::Depth | Key::Skill),
+                    "seed {seed}: {key:?}"
+                );
+                assert!(!stated.contains(&key), "seed {seed}: {key:?} told twice");
+            }
+            left_out += usize::from(!stated.contains(&Key::Depth));
+            assert_eq!(life.lines.len(), 1, "seed {seed}: one sentence");
+        }
+        assert!(told_life > 0, "no life line was told");
+        assert!(
+            left_out > 0,
+            "the account always stated Depth ({told_life} lives)"
+        );
+    }
+
+    /// No dungeon and no skill: nothing to tell, so no life line.
+    #[test]
+    fn a_death_outside_a_dungeon_with_no_skill_has_no_life_line() {
+        let blueprints = data();
+        for seed in 0..50 {
+            let mut record = lived(seed, false, "Blunt");
+            if let Some(facts) = record.facts.as_mut() {
+                facts
+                    .0
+                    .retain(|weighed| weighed.fact.key() != crate::telling::Key::Skill);
+            }
+            let account = telling_of(&blueprints, &record).unwrap();
+            assert!(life_of(&blueprints, &record, &account).is_none());
+            assert_eq!(summary(&blueprints, &record).life, None);
+        }
+        // And none for a record with no facts.
+        let old = Record {
+            facts: None,
+            ..life("Ana", &[], &[])
+        };
+        assert_eq!(summary(&blueprints, &old).life, None);
+    }
+
+    /// The life is a telling of the same narrator: it never carries what the account's bar
+    /// holds, and never what the account just carried.
+    #[test]
+    fn the_life_never_carries_an_ornament_barred_by_the_account() {
+        let blueprints = data();
+        let skill = worded_skill(&blueprints);
+        let mut ornamented = 0;
+        for seed in 0..600 {
+            let record = lived(seed, true, &skill);
+            let account = telling_of(&blueprints, &record).unwrap();
+            let Some(life) = life_of(&blueprints, &record, &account) else {
+                continue;
+            };
+            let Some(ornament) = life.ornament else {
+                continue;
+            };
+            ornamented += 1;
+            assert_ne!(Some(&ornament), account.ornament.as_ref(), "seed {seed}");
+            assert!(!record.bar.contains(&Some(ornament)), "seed {seed}");
+        }
+        assert!(ornamented > 0, "no life line took an ornament");
+        // Told under a bar that holds every ornament, neither takes one.
+        let all: Vec<Option<String>> = blueprints
+            .telling()
+            .ornaments
+            .iter()
+            .map(|o| Some(o.id.clone()))
+            .collect();
+        for seed in 0..300 {
+            let record = Record {
+                bar: all.clone(),
+                ..lived(seed, true, &skill)
+            };
+            let account = telling_of(&blueprints, &record).unwrap();
+            let life = life_of(&blueprints, &record, &account);
+            assert!(
+                life.is_none_or(|life| life.ornament.is_none()),
+                "seed {seed}"
+            );
+        }
     }
 
     #[test]

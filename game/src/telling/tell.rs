@@ -214,6 +214,16 @@ impl Telling {
             .join(" ")
     }
 
+    /// The keys of the facts it states, once each: what a later telling of the same life
+    /// (`Occasion::Life`) leaves out.
+    #[must_use]
+    pub fn stated(&self) -> Vec<Key> {
+        let mut keys: Vec<Key> = self.lines.iter().flat_map(Line::facts).collect();
+        keys.sort_unstable();
+        keys.dedup();
+        keys
+    }
+
     /// Its shape without its words: the angle, and each fact's role and joining.
     #[must_use]
     pub fn skeleton(&self) -> String {
@@ -438,7 +448,7 @@ fn told(
     let angle = candidates[chosen].0;
     let slots = layout(words, angle, facts);
     let mut telling = realise(words, angle, about, facts, &slots, speaker, &mut rng);
-    adorn(words, speaker, &mut telling, &mut rng);
+    adorn(words, speaker, angle.sentences, &mut telling, &mut rng);
     if aloud {
         stumble(words, speaker, facts, &mut telling, &mut rng);
     }
@@ -648,7 +658,13 @@ pub(super) fn choose(
 /// used in its last `BAR` tellings and whose role the last sentence plays. The narrator's are
 /// `ornaments.ron`; a person's are their own tics, on the same budget. The rolls are drawn
 /// after the words, so a telling's words do not move with its ornament.
-fn adorn(words: &Words, speaker: &Speaker, telling: &mut Telling, rng: &mut Pcg64) {
+fn adorn(
+    words: &Words,
+    speaker: &Speaker,
+    sentences: usize,
+    telling: &mut Telling,
+    rng: &mut Pcg64,
+) {
     let roll = rng.random_range(0..ORNAMENT_IN);
     let Some(role) = telling
         .lines
@@ -688,7 +704,7 @@ fn adorn(words: &Words, speaker: &Speaker, telling: &mut Telling, rng: &mut Pcg6
                 continue;
             }
             last.text = text;
-        } else if telling.lines.len() < SENTENCES {
+        } else if telling.lines.len() < sentences {
             telling.lines.push(Line {
                 text: capitalise(&ornament.text),
                 told: Vec::new(),
@@ -980,7 +996,7 @@ fn realise(
             .iter()
             .filter(|later| later.role != Role::Aside && !stated.contains(&later.fact))
             .count();
-        let room = lines.len() + kept < SENTENCES;
+        let room = lines.len() + kept < angle.sentences;
         let roles: &[Role] = if slot.shunned {
             &[Role::Aside]
         } else {

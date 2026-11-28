@@ -131,6 +131,8 @@ pub enum Occasion {
     Ruin,
     /// A floor's traces, as the visitor arriving notices them.
     Arrival,
+    /// A life's line after its account: what the account left out, in the narrator's voice.
+    Life,
 }
 
 fn skill_kind(facts: &Facts) -> Option<SkillKind> {
@@ -188,6 +190,14 @@ pub struct Angle {
     /// reading is told from it, not as nothing much.
     #[serde(default)]
     pub fallback: bool,
+    /// The most sentences it tells (a clause or phrase hangs on one, so is none); a life's line
+    /// is one.
+    #[serde(default = "sentences")]
+    pub sentences: usize,
+}
+
+fn sentences() -> usize {
+    super::tell::SENTENCES
 }
 
 impl Angle {
@@ -881,6 +891,7 @@ mod tests {
                 shuns: Vec::new(),
                 alone: true,
                 fallback: true,
+                sentences: crate::telling::tell::SENTENCES,
             }],
             fragments: vec![(
                 Key::Blow,

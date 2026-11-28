@@ -539,6 +539,100 @@ Ornaments: 16 of 200 tellings.
 - Years ago, this was. Ana went down into the Caves one morning, and nobody saw her again. Or so the story goes.  
   `ago-this-was · went-down-one-morning + not-back-aside-nobody · hearsay-story-goes`
 
+# Lives
+
+The line after a death's account: the `Depth` and `Skill` the account left out, in one sentence, the narrator's ornament bar shared with the account.
+
+## tired archer
+
+A life line after 200 of 200 accounts; 29 with an ornament, 0 of them "for what that was worth".
+
+- Ana was good from a distance.  
+  `skill-distance`
+- Ana had been getting better at shooting arrows.  
+  `skill-better`
+- Ana got as far as the third floor of the Caves.  
+  `depth-far`
+- Ana had gone down to the third floor of the Caves.  
+  `depth-down`
+- Ana was good at shooting arrows.  
+  `skill-good`
+- It was the third floor of the Caves, and Ana's aim had been good.  
+  `depth-floor + skill-aim`
+
+## bare
+
+A life line after 0 of 200 accounts; 0 with an ornament, 0 of them "for what that was worth".
+
+
+## rich
+
+A life line after 200 of 200 accounts; 24 with an ornament, 0 of them "for what that was worth".
+
+- Oren was good at swordwork.  
+  `skill-good`
+- Oren had been getting better at swordwork.  
+  `skill-better`
+- Oren had trained in swordwork.  
+  `skill-trained`
+- Oren knew how to fight up close.  
+  `skill-close`
+- Oren knew how to fight up close, as it turned out.  
+  `skill-close · (ornament-turned-out)`
+- Oren was good at swordwork, all the same.  
+  `skill-good · (ornament-all-the-same)`
+
+## sleeper
+
+A life line after 200 of 200 accounts; 35 with an ornament, 0 of them "for what that was worth".
+
+- It was the second floor of the Caves.  
+  `depth-floor`
+- Tova got as far as the second floor of the Caves.  
+  `depth-far`
+- Tova had gone down to the second floor of the Caves.  
+  `depth-down`
+- Tova had gone down to the second floor of the Caves, all the same.  
+  `depth-down · (ornament-all-the-same)`
+- It was the second floor of the Caves, as it turned out.  
+  `depth-floor · (ornament-turned-out)`
+- Tova got as far as the second floor of the Caves, in the end.  
+  `depth-far · (ornament-in-the-end)`
+
+## faller
+
+A life line after 200 of 200 accounts; 24 with an ornament, 0 of them "for what that was worth".
+
+- Bek was good at calling fire.  
+  `skill-good`
+- Bek had been getting better at calling fire.  
+  `skill-better`
+- Bek had trained in calling fire.  
+  `skill-trained`
+- Bek knew his spells.  
+  `skill-spells`
+- It was the fourth floor of the Caves; Bek had been good at calling fire.  
+  `depth-floor + skill-good-at-it`
+- Bek knew his spells, as it turned out.  
+  `skill-spells · (ornament-turned-out)`
+
+## bleeder
+
+A life line after 200 of 200 accounts; 27 with an ornament, 0 of them "for what that was worth".
+
+- Ilse was good at working a dagger.  
+  `skill-good`
+- Ilse had been getting better at working a dagger.  
+  `skill-better`
+- Ilse had trained in working a dagger.  
+  `skill-trained`
+- Ilse knew how to fight up close.  
+  `skill-close`
+- Ilse knew how to fight up close, as it turned out.  
+  `skill-close · (ornament-turned-out)`
+- Ilse was good at working a dagger, in the end.  
+  `skill-good · (ornament-in-the-end)`
+
 # Disfluency
 
 Spoken by a person who was there (`say`), with their state set; a speaker who is not steady stumbles in about one telling in three, once at most: a number said wrong and put right, a telling that trails off, a word said twice. The narrator and written text never do. 6 of each kind shown, with the plain telling beneath for comparison.

@@ -14,7 +14,9 @@ use game::Blueprints;
 use game::balance::{Act, Build, Dive, dive_death};
 
 use game::telling::samples::{self, Sample};
-use game::telling::{Know, Occasion, Speaker, State, Stumble, Telling, Words, say, tell, traces};
+use game::telling::{
+    Facts, Key, Know, Occasion, Speaker, State, Stumble, Telling, Weighed, Words, say, tell, traces,
+};
 
 /// The owner's two examples, and the angle each is told under.
 const OWNER: [(&str, &str); 2] = [
@@ -426,8 +428,80 @@ fn main() {
             &format!("{}, {}", ruin.name, temper.name),
         );
     }
+    lives(&words, count);
     stumbles(&words, count);
     arrivals(&words, count);
+}
+
+/// The life line after each sample's account: the narrator tells the account, then what it
+/// left of `Depth` and `Skill` as the `Life` occasion, on the one ornament bar, as
+/// `legacy::life_of` does.
+fn lives(words: &Words, count: u64) {
+    println!(
+        "# Lives\n\nThe line after a death's account: the `Depth` and `Skill` the account \
+         left out, in one sentence, the narrator's ornament bar shared with the account.\n"
+    );
+    for sample in samples::all() {
+        let mut narrator = Speaker::narrator();
+        let (mut told, mut ornaments, mut worth) = (0u64, 0u64, 0u64);
+        let mut shown: Vec<(String, String)> = Vec::new();
+        for seed in 0..count {
+            let account = tell(
+                words,
+                Occasion::Death,
+                &sample.about,
+                &sample.facts,
+                &narrator,
+                seed,
+            );
+            let stated = account.stated();
+            let left = Facts(
+                sample
+                    .facts
+                    .0
+                    .iter()
+                    .filter(|w| matches!(w.fact.key(), Key::Depth | Key::Skill))
+                    .filter(|w| !stated.contains(&w.fact.key()))
+                    .map(|w| Weighed {
+                        fact: w.fact.clone(),
+                        weight: 100,
+                    })
+                    .collect(),
+            );
+            let mut after = narrator.clone();
+            after.used(&account);
+            let life = tell(
+                words,
+                Occasion::Life,
+                &sample.about,
+                &left,
+                &after,
+                seed.wrapping_add(0x9E37_79B9_7F4A_7C15),
+            );
+            narrator.used(&account);
+            if life.lines.is_empty() {
+                continue;
+            }
+            let recent = narrator.recent.clone();
+            narrator.used(&life);
+            narrator.recent = recent;
+            told += 1;
+            ornaments += u64::from(life.ornament.is_some());
+            worth += u64::from(life.ornament.as_deref() == Some("ornament-worth"));
+            if shown.len() < SHOWN && !shown.iter().any(|(_, text)| *text == life.text()) {
+                shown.push((ids(&life), life.text()));
+            }
+        }
+        println!(
+            "## {}\n\nA life line after {told} of {count} accounts; {ornaments} with an \
+             ornament, {worth} of them \"for what that was worth\".\n",
+            sample.name
+        );
+        for (ids, text) in shown {
+            println!("- {text}  \n  `{ids}`");
+        }
+        println!();
+    }
 }
 
 /// A floor's traces, as the visitor arriving notices them, from each sample floor's facts.

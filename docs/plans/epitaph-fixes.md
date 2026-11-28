@@ -3,7 +3,7 @@ permalink: roguelike/plans/epitaph-fixes
 title: epitaph-fixes
 type: note
 status: open
-open_slices: 2
+open_slices: 1
 ---
 
 # Plan: epitaph-fixes — the account of a real death, read by the owner
@@ -167,7 +167,7 @@ Done when: no fragment in `data/telling/` contains `{skill}`, the samples name n
 name (`rg -i "good at (blunt|slashing|piercing|archery)" docs/telling/samples.md` finds nothing),
 `scripts/check.sh --changed` is green, the slice is marked done and committed.
 
-### 4. The life is told — open (development)
+### 4. The life is told — done (development)
 
 - Add the occasion `Life` and its two angles to `data/telling/angles.ron` (Decisions, "The life
   line is a telling"); the narrator speaks it, at most one sentence.

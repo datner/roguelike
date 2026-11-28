@@ -1,7 +1,8 @@
 // The angles a telling can be told from (docs/plans/telling.md, An angle is a reading).
 // [Claude]: not yet passed by the owner.
 //
-// `occasion`: what it tells (Death, Ruin or Arrival); an angle is a candidate only for its own,
+// `occasion`: what it tells (Death, Ruin, Arrival or Life); `sentences`: at most this many
+// sentences (3 if absent); an angle is a candidate only for its own,
 // and names are unique within an occasion.
 // `reading`: every condition must hold; the weakest one's strength is the angle's fit, and
 // an angle fitting under 40 is no candidate. `wants`: facts it would like told, the first
@@ -314,5 +315,30 @@
             (facts: [Dwellers], place: First),
         ],
         alone: true, // everything else
+    ),
+    // The life line (docs/plans/epitaph-fixes.md): what the account left out of the life, in
+    // one sentence. No fallback: with neither `Depth` nor `Skill` there is no line.
+    (
+        name: "reach",
+        occasion: Life,
+        // How far they got, and what they could do.
+        tone: Flat,
+        reading: [Has(Depth)],
+        wants: [
+            (facts: [Depth], place: First),
+            (facts: [Skill], place: Late, role: Aside),
+        ],
+        sentences: 1,
+    ),
+    (
+        name: "known-for",
+        occasion: Life,
+        // No floor to speak of: what they were good at.
+        tone: Flat,
+        reading: [Has(Skill), Not(Depth)],
+        wants: [
+            (facts: [Skill], place: First),
+        ],
+        sentences: 1,
     ),
 ]

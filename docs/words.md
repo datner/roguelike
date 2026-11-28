@@ -117,7 +117,7 @@ Shown in the side panel's "In sight" box (`Name intent`, six rows, then "and n m
 
 ## Look, slice 4: the page
 
-The play screen, the title menu and the death screen as `docs/look.md` rules them (`docs/plans/look.md`). The death screen's text is the **account** (`docs/glossary.md`): third person and the name, never "you", its told part naming no mechanic. `{name}` is the character's, `{floor}` an ordinal word up to "ninth" and the number after, `{skill}` the best skill in lower case, `{n}` a count in words up to ten and digits after.
+The play screen, the title menu and the death screen as `docs/look.md` rules them (`docs/plans/look.md`). The death screen's text is the **account** (`docs/glossary.md`): third person and the name, never "you", its told part naming no mechanic. `{name}` is the character's, `{floor}` an ordinal word up to "ninth" and the number after, `{skill_at}` and `{skill_with}` the best skill's words from `data/telling/skills.ron` ("swinging a club", "a club"; never its raw name), `{n}` a count in words up to ten and digits after.
 
 | Where | Before | After |
 | --- | --- | --- |
@@ -131,8 +131,8 @@ The play screen, the title menu and the death screen as `docs/look.md` rules the
 | Death screen, heading | {name} is dead. | {name} is dead. |
 | Death screen, the origin | — | A wanderer. |
 | Death screen, the told part | (the six rows above, see "telling: the account") | built from the death's facts, see "telling: the account" |
-| Death screen, how far | The Caves, floor 3. | {name} got as far as the third floor of the Caves, and was good at {skill}, for what that was worth. |
-| Death screen, how far, at camp | camp | {name} got no further than camp, and was good at {skill}, for what that was worth. |
+| Death screen, how far | The Caves, floor 3. | The **life line**: a telling of the `Life` occasion (angles `reach`, `known-for` in `angles.ron`), one sentence of the `Depth` and `Skill` the account left out, e.g. "Ana got as far as the third floor of the Caves." (`LifeView.life`); "for what that was worth" only when the narrator's ornament budget allows it |
+| Death screen, how far, at camp | camp | No `Depth`, so only what the account left of `Skill`; with nothing left, no line (the camp wording is gone) |
 | Death screen, the numbers (dim) | Killed by the goblin's blow (5). Outnumbered by 2. No rest left. | Blow 5. Outnumbered by 2. Rest 0. |
 | Death screen, the camp | The camp will be ruins when the next one comes. | The camp will be ruins by the time anyone else comes. |
 | Death screen, the hint | any key: title | Any key |
