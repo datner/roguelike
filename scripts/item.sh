@@ -3,7 +3,7 @@
 # trait, impl, mod, const, static, type, macro) by name, with its doc comment
 # and attributes, numbered like Read.
 #
-#   scripts/item.sh NAME [PATH...]          print it (PATH: files or dirs;
+#   scripts/item.sh NAME... [PATH...]       print each (PATH: files or dirs;
 #                                           default game front gui bench)
 #   scripts/item.sh Type::method [PATH...]  a method of one type's impls
 #   scripts/item.sh --range NAME [PATH...]  only `path offset=N limit=M`, for
@@ -19,10 +19,28 @@ cd "$(dirname "$0")/.."
 BIG=60
 range=0
 [[ ${1:-} == --range ]] && { range=1; shift; }
-name=${1:-}
-[[ $name =~ ^([A-Za-z_][A-Za-z0-9_]*::)?[A-Za-z_][A-Za-z0-9_]*$ ]] ||
-  { sed -n '2,13s/^# \{0,1\}//p' "$0" >&2; exit 2; }
-shift
+# Agents look up several names at once (`rg "fn a|struct B|C"`); this is the
+# same sweep in one call. An argument that exists on disk is a path, any
+# other a name.
+names=() paths=()
+for a in "$@"; do
+  if [[ -e $a ]]; then paths+=("$a"); else names+=("$a"); fi
+done
+for n in "${names[@]}"; do
+  [[ $n =~ ^([A-Za-z_][A-Za-z0-9_]*::)?[A-Za-z_][A-Za-z0-9_]*$ ]] ||
+    { sed -n '2,13s/^# \{0,1\}//p' "$0" >&2; exit 2; }
+done
+((${#names[@]})) || { sed -n '2,13s/^# \{0,1\}//p' "$0" >&2; exit 2; }
+if ((${#names[@]} > 1)); then
+  status=0 flag=()
+  ((range)) && flag=(--range)
+  for n in "${names[@]}"; do
+    "$0" "${flag[@]}" "$n" "${paths[@]}" || status=1
+  done
+  exit $status
+fi
+name=${names[0]}
+set -- "${paths[@]}"
 (($#)) || set -- game front gui bench
 
 kinds='[function_item, function_signature_item, struct_item, enum_item, enum_variant, trait_item, mod_item, const_item, static_item, type_item, macro_definition, union_item]'

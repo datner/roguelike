@@ -63,8 +63,11 @@ pattern_text=$(sed -E \
 
 kw='\b(fn|struct|enum|trait|impl|type|mod|const|static|macro_rules!)\s+'
 # `fn name` and `fn (a|b|c)` alike: every name after a keyword.
-names=$(grep -oE "${kw}(\(?[A-Za-z_][A-Za-z0-9_|]*)" <<<"$pattern_text" |
-  sed -E "s/^[a-z_!]+[[:space:]]+\(?//" | tr '|' '\n' | grep -E '^[A-Za-z_]' | sort -u)
+# `|` belongs to a name list only inside parentheses: `enum Tile|fn populate`
+# is two lookups, not the names `Tile` and `fn`.
+names=$(grep -oE "${kw}(\([A-Za-z_][A-Za-z0-9_|]*|[A-Za-z_][A-Za-z0-9_]*)" <<<"$pattern_text" |
+  sed -E "s/^[a-z_!]+[[:space:]]+\(?//" | tr '|' '\n' | grep -E '^[A-Za-z_]' |
+  grep -vxE 'fn|struct|enum|trait|impl|type|mod|const|static|pub' | sort -u)
 # Agents dropped the keyword for the shape: `Depth \{`, `Skill \(` find a
 # type's or variant's definition and uses just the same.
 names=$(
@@ -99,6 +102,11 @@ printf '%s\n' "$names" >>"$seen"
 
 first=$(head -n1 <<<"$names")
 list=$(paste -sd, - <<<"$names" | sed 's/,/, /g')
+# The replacement, ready to paste: a command to copy is followed where a
+# procedure to re-plan was not. The rg's paths carry over.
+rgpaths=$(cd "${CLAUDE_PROJECT_DIR:-.}" 2>/dev/null &&
+  for w in $(tr -d "\"'" <<<"$scan"); do [[ $w != -* && -e $w ]] && printf ' %s' "$w"; done)
+rewrite="scripts/item.sh $(paste -sd' ' - <<<"$names")$rgpaths"
 # One .rs file named in the command: documentSymbol lists all its symbols in one call.
 files=$(grep -oE '[A-Za-z0-9_./-]+\.rs\b' <<<"$cmd" | sort -u)
 {
@@ -107,7 +115,9 @@ files=$(grep -oE '[A-Za-z0-9_./-]+\.rs\b' <<<"$cmd" | sort -u)
   else
     echo "Blocked: that rg looks up Rust symbols ($list)."
   fi
-  echo "Only that rg is refused. Resend the same call with it replaced by \`scripts/item.sh $first [PATH]\` (one per name; Type::method for a method), keeping the call's other commands: item.sh prints exactly the item, doc comment included, and --range gives the Read an Edit needs."
+  echo "Only that rg is refused. Resend the same call with it replaced by:"
+  echo "  $rewrite"
+  echo "keeping the call's other commands. item.sh prints exactly each item, doc comment included (Type::method for a method; --range for the Read an Edit needs)."
   echo "To find where it is used or called (don't skip the lookup and guess): LSP (ToolSearch \"select:LSP\" once),"
   if [[ $(wc -l <<<"$files") -eq 1 && -n $files ]]; then
     echo "documentSymbol on $files for its line, then findReferences / incomingCalls from it."
