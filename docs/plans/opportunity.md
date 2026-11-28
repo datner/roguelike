@@ -3,7 +3,7 @@ permalink: roguelike/plans/opportunity
 title: opportunity
 type: note
 status: open
-open_slices: 3
+open_slices: 2
 ---
 
 # Plan: opportunity (stepping away and shooting close are not free)
@@ -115,14 +115,14 @@ so it lands after the step. `Punishes` is on `Creature`, which `Player` inherits
 Done when: the tests pass, `scripts/check.sh --changed` is green, shots updated if the warning
   draws.
 
-### 1b. Seen before it happens — open (development)
+### 1b. Seen before it happens — done (development)
 
 Built: `opportunity::step_punishers` / `Aim.provokes` / `Intent.provokes` (a `Punisher` is a name and
 `hit_pct`); `Session` holds a provoking step or shot once per fight (`told`, cleared when no hostile
 is in view), the aim status line adds ", free blow: the goblin 70%", `text::words` says "steps away
-(provokes)". Tests: game (`the_warning_names_each_punisher...`), front text. Left: the `Session`
-flow test (warn, then go; once per fight): the frozen `fixtures/data/` has no `Punishes` part, so
-the flow needs the fixtures regenerated (`scripts/fixtures.sh`) or a part inserted in the test.
+(provokes)". Tests: game (`the_warning_names_each_punisher...`), front text, and the `Session`
+flow tests (warn then go; once per fight; a shot held with the cursor up). The frozen
+`fixtures/data/` has no `Punishes` part, so they use `game::testing::punisher_along`.
 
 - The warning for a provoking step or shot, as `technique::step_warning` warns a step into a
   telegraphed tile (refused once, then confirmed; `front::Session::handle_game`), naming the

@@ -1070,6 +1070,88 @@ mod tests {
         assert!(!session.status().contains("Drawn"), "a step clears it");
     }
 
+    /// A session with a punishing goblin adjacent, and a step away from it
+    /// (that walks, so it provokes) with the direction of the goblin. The
+    /// frozen fixtures have no `Punishes`, so the helper gives it.
+    fn beside_a_punisher() -> (Session, Dir, Dir) {
+        for (away, toward) in [
+            (Dir::W, Dir::E),
+            (Dir::E, Dir::W),
+            (Dir::N, Dir::S),
+            (Dir::S, Dir::N),
+        ] {
+            let mut session = session();
+            let (dx, dy) = toward.delta();
+            if game::testing::punisher_along(&mut session.state, "Goblin", (dx, dy), 1).is_some()
+                && !game::step_punishers(&session.state, away).is_empty()
+            {
+                return (session, away, toward);
+            }
+        }
+        panic!("no open tile pair beside the player");
+    }
+
+    fn warnings(session: &Session) -> usize {
+        session
+            .state()
+            .log
+            .recent(50)
+            .filter(|line| line.contains("free blow") || line.contains("provoke"))
+            .count()
+    }
+
+    #[test]
+    fn a_provoking_step_is_held_once_with_the_warning_and_the_same_key_goes() {
+        let (mut session, away, _) = beside_a_punisher();
+        let at = |s: &Session| s.state().now;
+        let before = at(&session);
+        session.handle(Input::Game(InputEvent::Move(away)));
+        assert_eq!(at(&session), before, "held: no turn passed");
+        assert_eq!(warnings(&session), 1, "the warning is logged");
+        assert!(session.told.0);
+        session.handle(Input::Game(InputEvent::Move(away)));
+        assert!(at(&session) > before, "the same key goes");
+        assert_eq!(warnings(&session), 1, "and warns no more");
+    }
+
+    #[test]
+    fn a_provoking_step_after_the_first_goes_straight_through_and_a_quiet_floor_clears_it() {
+        let (mut session, away, _) = beside_a_punisher();
+        session.told = (true, false);
+        let before = session.state().now;
+        session.handle(Input::Game(InputEvent::Move(away)));
+        assert!(session.state().now > before, "told already: it goes");
+        assert_eq!(warnings(&session), 0);
+
+        let mut quiet = Session::new(state(), "hero");
+        quiet.told = (true, true);
+        quiet.handle(Input::Game(InputEvent::Wait));
+        assert_eq!(
+            quiet.told,
+            (false, false),
+            "no hostile in view: a new fight"
+        );
+    }
+
+    #[test]
+    fn a_provoking_shot_is_held_once_with_the_cursor_up_then_fires() {
+        let (mut session, _, toward) = beside_a_punisher();
+        session.handle(Input::Game(InputEvent::Fire));
+        session.handle(Input::Cursor(AimInput::Move(toward)));
+        let before = session.state().now;
+        session.handle(Input::Cursor(AimInput::Confirm));
+        assert_eq!(session.state().now, before, "held");
+        assert!(
+            matches!(session.mode(), Mode::Aim(_)),
+            "the cursor stays up"
+        );
+        assert_eq!(warnings(&session), 1);
+        assert!(session.told.1);
+        session.handle(Input::Cursor(AimInput::Confirm));
+        assert!(session.state().now > before, "the second confirm fires");
+        assert!(matches!(session.mode(), Mode::Play));
+    }
+
     #[test]
     fn modes_choose_the_key_map() {
         let mut session = session();

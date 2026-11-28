@@ -80,6 +80,26 @@ pub fn sleeping_group(
     placed
 }
 
+/// `hostile_along`, and the creature gets the `Punishes` part: the frozen
+/// `fixtures/data/` creatures lack it, so `front` flow tests of the free-blow
+/// warning (docs/plans/opportunity.md) call this instead of regenerating them.
+pub fn punisher_along(
+    state: &mut GameState,
+    name: &str,
+    dir: (i32, i32),
+    reach: i32,
+) -> Option<(i32, i32)> {
+    let at = hostile_along(state, name, dir, reach)?;
+    let foe = state
+        .world
+        .query::<(hecs::Entity, &crate::entity::Position)>()
+        .iter()
+        .find(|(entity, pos)| (pos.x, pos.y) == at && *entity != state.player)
+        .map(|(entity, _)| entity)?;
+    let _ = state.world.insert_one(foe, crate::entity::Punishes);
+    Some(at)
+}
+
 /// One of blueprint `name`, awake, on the open tile furthest from the player
 /// along `dir` (a unit step) within `reach` tiles, with a clear line to the
 /// player; an archer's quiver is stocked. Where it stands: a hostile whose

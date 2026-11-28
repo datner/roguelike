@@ -22,4 +22,4 @@ What each module is for is in the index (`docs/MAP.md`); its API is
 
 - No ratatui, crossterm, egui or other drawing crate; never refer to hecs; never name `Command` or `Entity` (all checked by `scripts/check.sh`).
 - Timing is the frontend's: `Session::auto_step` is one turn of a run, the caller paces it. No clock here.
-- Test flows by driving a `Session` with `Input`s (`session.rs` tests); `crate::tests::state()` is a seed-3 game from the frozen test content (`fixtures/data/`, `crate::tests::data()`), never the shipped `data/`, so balance never moves a flow test.
+- Test flows by driving a `Session` with `Input`s (`session.rs` tests); `crate::tests::state()` is a seed-3 game from the frozen test content (`fixtures/data/`, `crate::tests::data()`), never the shipped `data/`, so balance never moves a flow test. A fixture creature lacking a part a flow needs gets it from a `game::testing` helper (`punisher_along`: a hostile with `Punishes`, for the free-blow warning tests) rather than regenerated fixtures.
