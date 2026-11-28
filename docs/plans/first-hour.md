@@ -3,7 +3,7 @@ title: first-hour
 type: note
 permalink: roguelike/plans/first-hour
 status: open
-open_slices: 2
+open_slices: 5
 ---
 
 # Plan: first-hour (a first life that needs no wiki)
@@ -181,41 +181,120 @@ slice is marked done and committed.
 Done when: the tests above pass, the glossary has both entries, `scripts/check.sh` is green, the
 slice is marked done and committed.
 
-### 6. What he left below — open (development)
+Slices 6–10 were re-tiered on 2026-11-28 (`497056f`) from the old 6 (What he left below) and 7
+(Proof); sites were found by query then. If a named line has moved, find it by the code quoted
+beside it.
+
+### 6. The first sign's hint — open (mechanical)
 
 - If the `vaults` plan is not done, stop and report `blocked: vaults`.
+- `hint.rs`: add the last `Trigger` variant, `/// The first sign (the `FirstSign` vault's thing) in
+  view.` `FirstSign,`; in its tests' `ALL` (`hint.rs:185`) make the array `[Trigger; 14]` and add
+  `Trigger::FirstSign`.
+- `vault.rs`: add
+
+  ```rust
+  /// Whether a thing of the first dive's `FirstSign` vault is in the player's view.
+  pub(crate) fn sign_in_view(state: &GameState) -> bool
+  ```
+
+  true when some `Placed` in `state.vaults` with `key == FIRST_DIVE[1]` has a thing whose tile is
+  `Some(&true)` in `state.visible`.
+- `hint::sight` (`hint.rs:128`): add after the `Outnumbered` check
+  `if pending(state, Trigger::FirstSign) && crate::vault::sign_in_view(state) { fire(state,
+  Trigger::FirstSign); }`.
+- Test in `hint.rs` `mod tests`, `the_first_sign_coming_into_view_fires_once`: `bare_state()`,
+  `teach(&mut state, &[Trigger::FirstSign])`, `look`; `shown == 0`; set `state.vaults` to one
+  `Placed { key: FIRST_DIVE[1].into(), footprint: vec![(3, 1)], things: vec![((3, 1), Thing {
+  blueprint: "Bone".into(), asleep: false })] }`; `look` twice; `shown == 1`.
+
+Done when: `cargo test -p game hint` passes, `scripts/check.sh --changed` is green, the slice is
+marked done and committed.
+
+### 7. What he left below — open (design)
+
+- If slice 6 is not done, stop and report.
 - Add the two vaults `vault::FIRST_DIVE` names, `data/vaults/LostArm.ron` and
-  `data/vaults/FirstSign.ron`: `layout`, `things` and `site` only. The code places each once
-  above the first way-landing, on the first dive only (`vaults`, Decisions).
-- The first, `LostArm`, `site: Aside`: where he lost the arm. What took it is still there, above par for its
+  `data/vaults/FirstSign.ron`: `layout`, `things` and `site` only, every line of words and every
+  number marked `// [Claude] draft`. The code places each once above the first way-landing, on
+  the first dive only (`vaults`, Decisions).
+- `LostArm`, `site: Aside`: where he lost the arm. What took it is still there, above par for its
   depth, with a way round; what he dropped lies beside it; his rope (`|`, `Tile::Rope`, which
-  climbs home) hangs in it, reached by the way round, so a careful first life can climb home. Build what
-  took it from an existing creature's blueprint by inheritance.
-- The second, `FirstSign`: the thing that did not fit, the first sign. One placed thing with a `Name` and a
-  look description that states what is seen and draws no conclusion (GDD, Signs), with
-  `site: OnTheWay` so every first dive passes it.
-- Add the hint trigger "the first sign seen" and its line.
-- Add a bench scenario for what took the arm: naive loses, going round costs nothing.
-- Test over many seeds: on a first character's first dive both vaults are placed above the first
-  way-landing and the stairs are reachable without entering the first; on any other dive
-  neither is placed.
+  climbs home) hangs in it, reached by the way round, so a careful first life can climb home.
+  Build what took it in `data/entities/` from an existing creature's blueprint by inheritance.
+  Why design: "above par", "a way round" and what he dropped turn on feel.
+- `FirstSign`, `site: OnTheWay`: the thing that did not fit, the first sign. One placed thing
+  with a `Name` and a look description that states what is seen and draws no conclusion (GDD,
+  Signs; bible, How the game's text sounds).
+- Add its hint to `data/hints.ron`: trigger `FirstSign`, a line in the world's voice that names no
+  key (bible), marked `// [Claude] draft`.
+- Check both load: `cargo test -p game the_shipped` (the shipped-content load tests).
 
-Done when: the tests above pass, `cargo balance` is run and `bench/report.*` committed,
-`scripts/check.sh` is green, the slice is marked done and committed.
+Done when: `cargo test -p game the_shipped` passes, `scripts/check.sh --changed` is green, the slice
+is marked done and committed.
 
-### 7. Proof — open (development)
+### 8. He was here — open (development)
 
-- Add a `front::Session` test that plays a scripted first life on the fixtures: the first
-  arrival lines, a refused entrance, the dive, each hint met at most once, home, both ways open.
-- Add a `first-hour` shot set: camp on arrival, the help screen, a hint in the log.
-- Update the README's Controls (help, the status line's keys) and Structure (`hint.rs`,
-  `data/hints.ron`).
-- Add to `docs/roadmap.md`'s 0.1 gate notes how to run the unaided first-life playtest: what to
-  say (nothing), what to write down (each question asked aloud, the answer to "what would you do
-  differently?").
+- If slice 7 is not done, stop and report.
+- Test in `camp.rs` `mod tests`, `the_first_dive_holds_what_he_left`: for seeds 0..50,
+  `at_entrance(shipped(), &fixed.dungeon, &[])` (`fixed` as
+  `a_first_character_is_held_to_the_first_dive_until_they_come_home` reads it), descending with
+  `take_turn(.., PlayerAction::Descend)` from each floor's stairs down until the first way-landing;
+  each `FIRST_DIVE` key is in `state.vaults` on exactly one of those floors, and on the
+  `LostArm` floor the stairs down are reached from the arrival without stepping on its footprint.
+  The same with a record in `records` (a later character): neither key is ever in `state.vaults`.
+- Add a bench scenario for what took the arm, as the bench's existing creature scenarios do (the
+  header of `bench/src/main.rs`): naive loses, going round costs nothing.
+- Run `cargo balance`; commit `bench/report.*`; list in the report what moved.
 
-Done when: the test passes, the shots are committed, README is updated, `scripts/check.sh` is
-green, the slice is marked done, the plan's status is done, and it is committed.
+Done when: `the_first_dive_holds_what_he_left` passes, the new scenario is in `bench/report.*`
+and committed, `scripts/check.sh --changed` is green, the slice is marked done and committed.
+
+### 9. Proof — open (development)
+
+- If slice 8 is not done, stop and report.
+- Take the follow-up from slices 1–3 first: copy `data/hints.ron` over `fixtures/data/hints.ron`
+  (that file only, not `scripts/fixtures.sh`); run `cargo test -p front 2>&1 | tail -30` and
+  `cargo test -p gui 2>&1 | tail -30`; each test that now fails on a hint as the last log line
+  learns to tolerate one, as `game`'s `testkit::last_log` does; `scripts/shots.sh --check`, then
+  `--update` the references a hint moved. Strike that follow-up from this plan.
+- Add a `front::Session` test, `a_first_life_needs_no_wiki`, on the fixtures, from
+  `GameState::new_in_lineage(seed, blueprints, None, &[])`: the first arrival lines are logged;
+  `Descend` at the other entrance is refused; the fixed entrance's dive starts; each hint key is
+  logged at most once over the dive; `Ascend` brings the player home; then no phase is refused
+  and both entrances open.
+- Add two shots to `gui/src/app/shots.rs` (`SHOTS` and `scene`): `first-arrival` (camp as a
+  lineage's first character sees it on arrival) and `hint` (a hint as the log's last line); the
+  help screen is the existing `help` shot. `scripts/shots.sh --update first-arrival hint`, and
+  commit the references.
+
+Done when: `a_first_life_needs_no_wiki` passes, `scripts/shots.sh --check` is clean with the new
+references committed, `scripts/check.sh --changed` is green, the slice is marked done and
+committed.
+
+### 10. Docs, and the gate's playtest — open (mechanical)
+
+- If slice 9 is not done, stop and report.
+- `README.md`, Structure: after the Camp bullet (it ends "still there when you come back.", line
+  33) add:
+
+  ```markdown
+    - Hints (`data/hints.ron`, `game/src/hint.rs`): a log line shown once a lineage, the first
+      time the thing it explains happens; the status line names the three or four keys that
+      matter now. A lineage's first character is held to one dive (`first_dive` in
+      `data/camp.ron`) until they come home, and finds what the one-armed man left below.
+  ```
+
+- `docs/roadmap.md`, 0.1's **Gate**: after the bullet "Five people who have not seen the game play
+  a first life unaided. …" (line 244) add, indented under it:
+
+  ```markdown
+    How to run it: a fresh lineage, the window, and the player alone with it. Say nothing, answer
+    nothing. Write down each question asked aloud and where it was asked, and at the end the
+    answer to "what would you do differently next time?" word for word.
+  ```
+
+Done when: `scripts/check.sh` (whole) is green, the slice is marked done and committed.
 
 ## Out of scope
 
