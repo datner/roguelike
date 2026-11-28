@@ -694,6 +694,7 @@ mod tests {
                         ApplyEffect {
                             target: ev.verb.actor,
                             blueprint: poison,
+                            giver: None,
                         }
                         .into(),
                     );
@@ -827,6 +828,7 @@ mod tests {
                         ApplyEffect {
                             target: ev.verb.target,
                             blueprint,
+                            giver: None,
                         }
                         .into(),
                     );
@@ -909,6 +911,7 @@ mod tests {
                         ApplyEffect {
                             target: ev.verb.target,
                             blueprint,
+                            giver: None,
                         }
                         .into(),
                     );
@@ -1161,6 +1164,7 @@ mod tests {
                                 ApplyEffect {
                                     target: who,
                                     blueprint,
+                                    giver: None,
                                 }
                                 .into(),
                             );

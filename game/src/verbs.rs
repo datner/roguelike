@@ -374,19 +374,21 @@ plain!(Die, "Die", |v, s| {
 });
 
 /// Spawn the effect `blueprint` (which must carry a `Duration`), start it now,
-/// and attach it to `target` (`effect::apply_effect`). The target is its actor:
-/// an effect has no giver yet.
+/// and attach it to `target` (`effect::apply_effect`). The target is its actor;
+/// `giver` is who caused it (a `Giver` on the effect, so a bleed's death can
+/// name them), `None` when nothing did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct ApplyEffect {
     pub target: Entity,
     pub blueprint: crate::blueprint::BlueprintId,
+    pub giver: Option<Entity>,
 }
 plain!(ApplyEffect, "ApplyEffect", |v, s| {
     actor: v.target,
     on: On::Nothing,
     who: [Some(v.target), None],
     cost: None,
-    act: crate::effect::apply_effect(s, v.target, v.blueprint),
+    act: crate::effect::apply_effect(s, v.target, v.blueprint, v.giver),
 });
 
 /// What `actor`'s technique does to `target` after a full hit's damage, if the

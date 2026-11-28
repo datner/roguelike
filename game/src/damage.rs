@@ -135,10 +135,13 @@ impl Verb for Damage {
         let blocked = amount - dealt;
         let to_player = target == state.player;
         if to_player {
+            let bled = matches!(cause, DamageCause::Effect { effect }
+                if state.world.satisfies::<&crate::entity::Bleeding>(effect));
             state.last_hurt = Some((
                 hurt_by(state, cause),
                 dealt,
                 matches!(cause, DamageCause::Fall),
+                bled,
             ));
         }
         crate::telling::ledger::damage(state, target, dealt, cause);

@@ -1165,6 +1165,7 @@ mod tests {
                 amount: 4,
                 who: Some("goblin".into()),
                 fall: false,
+                bled: false,
             },
             Key::Numbers => Fact::Numbers(1),
             Key::Spent => Fact::Spent(vec![Pool::Stamina]),

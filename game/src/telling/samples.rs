@@ -38,6 +38,7 @@ fn blow(by: &str, who: Option<&str>, weight: u32) -> (Fact, u32) {
             amount: 5,
             who: who.map(str::to_string),
             fall: by.starts_with("the fall"),
+            bled: false,
         },
         weight,
     )

@@ -321,6 +321,7 @@ fn telling_of(
                     amount: 0,
                     who: None,
                     fall: by.starts_with("the fall"),
+                    bled: false,
                 },
                 weight: 40,
             }];

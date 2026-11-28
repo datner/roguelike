@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::combat::Outcome;
 use crate::command::DamageCause;
-use crate::entity::{Ammo, Dead, Health, Launcher, Name, Position, SpawnSeq};
+use crate::entity::{Ammo, Dead, Giver, Health, Launcher, Name, Position, SpawnSeq};
 use crate::map::Tile;
 use crate::state::GameState;
 
@@ -359,15 +359,36 @@ pub(crate) fn damage(state: &mut GameState, target: Entity, dealt: i32, cause: D
         DamageCause::Spell { caster, .. } => Some(caster),
         DamageCause::Effect { .. } | DamageCause::Fall => None,
     };
+    // A bleed's giver is kept on the effect by seq and name, so it is named even
+    // when it is gone; an effect with none is the world's own.
+    let given = match cause {
+        DamageCause::Effect { effect } => state
+            .world
+            .get::<&Giver>(effect)
+            .ok()
+            .map(|giver| (giver.seq, giver.name.clone())),
+        _ => None,
+    };
     let player = state.player;
-    if target != player && source != Some(player) {
+    let giver_is_player = given.as_ref().is_some_and(|(seq, _)| {
+        state
+            .world
+            .get::<&SpawnSeq>(player)
+            .is_ok_and(|own| own.0 == *seq)
+    });
+    if target != player && source != Some(player) && !giver_is_player {
         return;
     }
     let rolled = matches!(
         cause,
         DamageCause::Melee { .. } | DamageCause::Ranged { .. }
     );
-    let striker = source.map_or(Who::World, |source| who(state, source));
+    let (striker, source) = match (source, given) {
+        (Some(source), _) => (who(state, source), Some(source)),
+        (None, Some(_)) if giver_is_player => (Who::You, Some(player)),
+        (None, Some((seq, name))) => (Who::Creature { seq, name }, find(&state.world, seq)),
+        (None, None) => (Who::World, None),
+    };
     let struck = who(state, target);
     let distance = source
         .and_then(|source| {

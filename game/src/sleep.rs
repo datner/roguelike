@@ -105,6 +105,7 @@ pub(crate) fn wake(state: &mut GameState, actor: Entity, harmed: bool) {
             ApplyEffect {
                 target: actor,
                 blueprint: reeling,
+                giver: None,
             }
             .into(),
         );
@@ -400,6 +401,7 @@ mod tests {
             ApplyEffect {
                 target: goblin,
                 blueprint,
+                giver: None,
             }
             .into(),
         );

@@ -40,6 +40,10 @@ pub enum Fact {
         /// It was a fall, which the character did to themselves: told as something they did.
         #[serde(default)]
         fall: bool,
+        /// It was a bleed: told as bleeding out, whoever gave it. A flag beside `fall`
+        /// rather than one enum, so records already kept read as not bled.
+        #[serde(default)]
+        bled: bool,
     },
     /// Enemies beside the character beyond the first.
     Numbers(u32),
@@ -537,10 +541,10 @@ pub(crate) fn of_death(state: &GameState) -> Facts {
     let killer_health = killer
         .and_then(|seq| super::ledger::find(world, seq))
         .and_then(|entity| world.get::<&Health>(entity).ok().map(|health| *health));
-    let (by, amount, fall) = state
+    let (by, amount, fall, bled) = state
         .last_hurt
         .clone()
-        .unwrap_or_else(|| ("something unseen".to_string(), 0, false));
+        .unwrap_or_else(|| ("something unseen".to_string(), 0, false, false));
     let who = last.and_then(|blow| match &blow.striker {
         Who::Creature { name, .. } => Some(name.clone()),
         _ => None,
@@ -551,6 +555,7 @@ pub(crate) fn of_death(state: &GameState) -> Facts {
             amount,
             who,
             fall,
+            bled,
         },
         30 + share(amount, max) * 7 / 10,
     );
@@ -1124,7 +1129,7 @@ mod tests {
     }
 
     #[test]
-    fn bleeding_or_a_fall_is_their_own_doing_and_a_creature_is_not() {
+    fn a_fall_or_the_world_is_their_own_doing_and_a_creature_is_not() {
         let mut state = bare_state();
         let (_, seq) = foe(&mut state, 3, 3, 10);
         ledger(&mut state).exchanges = vec![blow(by(seq), Who::You, None, Landed::Unrolled, 2)];
@@ -1133,6 +1138,68 @@ mod tests {
         assert!(has(&state, |fact| *fact == Fact::OwnDoing));
         state.resting = true;
         assert!(has(&state, |fact| *fact == Fact::Asleep));
+    }
+
+    /// Bleeds the player at 1 health to death from a bleed `giver` gave, through
+    /// the real `ApplyEffect` and `BleedTick`.
+    fn bled_out(state: &mut GameState, giver: Option<hecs::Entity>) {
+        let player = state.player;
+        state.world.get::<&mut Health>(player).unwrap().current = 1;
+        let blueprint = state.blueprints.id("Bleeding").unwrap();
+        state.run(
+            crate::verbs::ApplyEffect {
+                target: player,
+                blueprint,
+                giver,
+            }
+            .into(),
+        );
+        let effect = *crate::holding::attached(&state.world, player)
+            .last()
+            .unwrap();
+        state.run(crate::verbs::BleedTick(effect).into());
+    }
+
+    #[test]
+    fn a_bleed_a_creature_gave_is_not_their_own_doing_and_names_it() {
+        let mut state = bare_state();
+        let (brute, seq) = foe(&mut state, 3, 3, 10);
+        bled_out(&mut state, Some(brute));
+        assert!(!has(&state, |fact| *fact == Fact::OwnDoing));
+        let last = state
+            .world
+            .get::<&Ledger>(state.player)
+            .unwrap()
+            .exchanges
+            .last()
+            .cloned();
+        assert!(
+            matches!(last, Some(Exchange::Blow(Blow { striker, .. })) if striker == by(seq)),
+            "the last exchange's striker is the giver"
+        );
+        assert!(has(&state, |fact| matches!(
+            fact,
+            Fact::Blow { who: Some(who), bled: true, .. } if who == "brute"
+        )));
+    }
+
+    #[test]
+    fn a_bleed_the_character_gave_themselves_is_their_own_doing() {
+        let mut state = bare_state();
+        let player = state.player;
+        bled_out(&mut state, Some(player));
+        assert!(has(&state, |fact| *fact == Fact::OwnDoing));
+        assert!(has(&state, |fact| matches!(
+            fact,
+            Fact::Blow {
+                who: None,
+                bled: true,
+                ..
+            }
+        )));
+        let mut state = bare_state();
+        bled_out(&mut state, None);
+        assert!(has(&state, |fact| *fact == Fact::OwnDoing));
     }
 
     #[test]

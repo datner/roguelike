@@ -1311,7 +1311,9 @@ pub(crate) fn ride(state: &mut GameState, actor: Entity, target: Entity, rider: 
     }
     match rider {
         Rider::Shove { tiles } => shove(state, actor, target, tiles),
-        Rider::Effect(blueprint) => crate::effect::apply_effect(state, target, blueprint),
+        Rider::Effect(blueprint) => {
+            crate::effect::apply_effect(state, target, blueprint, Some(actor));
+        }
     }
 }
 

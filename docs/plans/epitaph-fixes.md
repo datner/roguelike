@@ -3,7 +3,7 @@ permalink: roguelike/plans/epitaph-fixes
 title: epitaph-fixes
 type: note
 status: open
-open_slices: 5
+open_slices: 4
 ---
 
 # Plan: epitaph-fixes — the account of a real death, read by the owner
@@ -110,7 +110,7 @@ good at …, for what that was worth") becomes a telling of a new occasion, `Lif
 
 ## Slices
 
-### 1. Bleeding remembers who caused it — open (development)
+### 1. Bleeding remembers who caused it — done (development)
 
 - Reproduce first, in `facts.rs` tests: a creature's `OnHit` bleeding kills the player (a bleed
   with damage enough to finish them, through the real `ApplyEffect` and `BleedTick` path); assert

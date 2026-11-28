@@ -10,7 +10,8 @@ use crate::blueprint::ResolvedBlueprint;
 use crate::command::{Command, DamageCause};
 use crate::damage::Damage;
 use crate::entity::{
-    Binding, Blast, Bleeding, Duration, EffectTarget, Name, OffBalance, Position, Quiet, Timed,
+    Binding, Blast, Bleeding, Duration, EffectTarget, Giver, Name, OffBalance, Position, Quiet,
+    SpawnSeq, Timed,
 };
 use crate::grammar::Subject;
 use crate::holding;
@@ -65,6 +66,7 @@ pub(crate) fn unbalance(state: &mut GameState, creature: Entity) {
             ApplyEffect {
                 target: creature,
                 blueprint: reeling,
+                giver: None,
             }
             .into(),
         );
@@ -156,7 +158,12 @@ pub(crate) fn spend(state: &mut GameState, creature: Entity) {
 /// `ApplyEffect` applier: spawns `blueprint`, starts it now, and attaches it
 /// to `target`. A target that is gone (e.g. killed by the hit that applied
 /// the effect) is a silent no-op.
-pub(crate) fn apply_effect(state: &mut GameState, target: Entity, blueprint: BlueprintId) {
+pub(crate) fn apply_effect(
+    state: &mut GameState,
+    target: Entity,
+    blueprint: BlueprintId,
+    giver: Option<Entity>,
+) {
     if !state.world.contains(target) {
         return;
     }
@@ -203,10 +210,19 @@ pub(crate) fn apply_effect(state: &mut GameState, target: Entity, blueprint: Blu
         start: state.now,
         duration,
     };
-    let spawn = Spawn::id(blueprint)
+    let mut spawn = Spawn::id(blueprint)
         .with(timed)
         .with(EffectTarget(target))
         .attached_to(target);
+    if let Some(giver) = giver
+        && let Ok(seq) = state.world.get::<&SpawnSeq>(giver).map(|seq| seq.0)
+    {
+        let name = state
+            .world
+            .get::<&Name>(giver)
+            .map_or_else(|_| "something".to_string(), |name| name.0.clone());
+        spawn = spawn.with(Giver { seq, name });
+    }
     let effect = match state.spawn(spawn) {
         Ok(effect) => effect,
         Err(err) => {
@@ -393,7 +409,14 @@ mod tests {
 
     fn apply_bleeding_to(state: &mut GameState, target: Entity) -> Entity {
         let blueprint = state.blueprints.id("Bleeding").unwrap();
-        state.run(ApplyEffect { target, blueprint }.into());
+        state.run(
+            ApplyEffect {
+                target,
+                blueprint,
+                giver: None,
+            }
+            .into(),
+        );
         *holding::attached(&state.world, target).last().unwrap()
     }
 
@@ -447,7 +470,14 @@ mod tests {
         state.world.despawn(target).unwrap();
         let (entities, log) = (state.world.len(), state.log.clone());
         let blueprint = state.blueprints.id("Bleeding").unwrap();
-        state.run(ApplyEffect { target, blueprint }.into());
+        state.run(
+            ApplyEffect {
+                target,
+                blueprint,
+                giver: None,
+            }
+            .into(),
+        );
         assert_eq!(state.world.len(), entities);
         assert_eq!(state.log, log);
         assert!(state.timers.is_empty());
@@ -848,7 +878,14 @@ mod openings {
 
     fn reel(state: &mut GameState, target: Entity) {
         let blueprint = state.blueprints.id("OffBalance").unwrap();
-        state.run(ApplyEffect { target, blueprint }.into());
+        state.run(
+            ApplyEffect {
+                target,
+                blueprint,
+                giver: None,
+            }
+            .into(),
+        );
     }
 
     fn opened(state: &mut GameState) -> Vec<crate::fx::Fx> {

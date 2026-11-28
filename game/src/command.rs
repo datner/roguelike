@@ -1300,10 +1300,10 @@ pub(crate) fn die(state: &mut GameState, entity: Entity) {
         return;
     }
     if entity == state.player {
-        let (killer, amount, _) = state
+        let (killer, amount, ..) = state
             .last_hurt
             .clone()
-            .unwrap_or_else(|| ("something unseen".to_string(), 0, false));
+            .unwrap_or_else(|| ("something unseen".to_string(), 0, false, false));
         let place = match crate::dive::place_view(state) {
             crate::dive::PlaceView::Camp { .. } => "camp".to_string(),
             crate::dive::PlaceView::Floor { dungeon, floor, .. } => {

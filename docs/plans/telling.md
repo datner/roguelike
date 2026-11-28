@@ -51,7 +51,7 @@ the same facts and voice with a different structure and emphasis:
   | `NoEffect` (hits, total damage) | the ledger | ≥ 3 hits landed in the fight for under a tenth of the killer's health |
   | `OutOfReach` (best skill, the killer's distance) | `Record` skills, the ledger | the best skill is ranged or a spell and the killer stood adjacent for the last 3 turns |
   | `Fled` | the ledger | the last 3 moves each ended further from the killer |
-  | `OwnDoing` | `DeathView.killer` | the killer is terrain, bleeding, or the character's own spell |
+  | `OwnDoing` | `DeathView.killer` | the killer is terrain, a fall, the character's own spell, or a bleed the character gave themselves (a bleed a creature gave is that creature's; an effect remembers its giver, `Giver`) |
   | `Depth` (dungeon, floor, deepest of the lineage?) | `DeathView.floor`, lineage records | in a dungeon |
   | `Skill` (best skill, level) | `legacy::record` | always |
   | `Hurt` (health entering the fight) | the ledger | under half when the fight began |

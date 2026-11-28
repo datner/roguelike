@@ -51,7 +51,7 @@ macro_rules! with_components {
                 Fleeing,
                 Route, Strode, Loosed, Drawn, BaseHealth, Wounds, Discovered, Origin, Studied, Sighted,
                 Attuned, Performed, Made, Stashed, Memoir, Reveals, Revealed, Quality,
-                Pronoun, Ledger, Deepest, Bar, Epitaph,
+                Pronoun, Ledger, Deepest, Bar, Epitaph, Giver,
             ],
             markers: [
                 BlocksMovement, Player, Hostile, Item, Binding, Scroll, SpellAi, TechniqueAi,
@@ -751,6 +751,16 @@ impl Timed {
 /// target's `Attachments`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct EffectTarget(pub Entity);
+
+/// Who caused a timed effect: the giver's `SpawnSeq` and bare name, so the
+/// ledger can still name a giver that is dead or gone when the effect kills,
+/// and a save needs no remapping. Absent when nothing gave it (the ground, a
+/// last stand).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Giver {
+    pub seq: u64,
+    pub name: String,
+}
 
 /// Effect part: `damage` to the target every `interval` ticks while active.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

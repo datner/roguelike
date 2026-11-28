@@ -744,6 +744,7 @@ mod tests {
                     amount: 5,
                     who: Some("goblin".into()),
                     fall: false,
+                    bled: false,
                 },
                 60,
             ),

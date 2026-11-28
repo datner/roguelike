@@ -757,6 +757,7 @@ pub(crate) fn stand(state: &mut GameState, actor: Entity) {
             ApplyEffect {
                 target: actor,
                 blueprint,
+                giver: None,
             }
             .into(),
         );

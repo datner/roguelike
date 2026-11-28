@@ -56,6 +56,11 @@ fn on_hit_applies_effects(
         return ControlFlow::Continue(ev);
     }
     let graze = cause.grazed();
+    // Only a melee blow gets here, so the giver is whoever struck.
+    let attacker = match cause {
+        DamageCause::Melee { attacker, .. } => Some(attacker),
+        _ => None,
+    };
     for entry in &on_hit.0 {
         let rolled = ctx.rng.random_range(0..BASIS_POINTS) < u64::from(entry.chance_bp);
         if rolled && (entry.on_graze || !graze) {
@@ -63,6 +68,7 @@ fn on_hit_applies_effects(
                 ApplyEffect {
                     target,
                     blueprint: entry.effect,
+                    giver: attacker,
                 }
                 .into(),
             );
@@ -1625,7 +1631,7 @@ mod odds_tests {
             .unwrap()
             .bonus_pct()
             .unwrap();
-        crate::effect::apply_effect(&mut state, goblin, off_balance);
+        crate::effect::apply_effect(&mut state, goblin, off_balance, None);
         let player = state.player;
         let strike = strike_of(&state, player);
         let (odds, reasons) = odds_explained(&state, &strike, player, goblin);
@@ -1684,12 +1690,12 @@ mod odds_tests {
         let player = state.player;
         let strike = strike_of(&state, player);
         let (once, _) = {
-            crate::effect::apply_effect(&mut state, goblin, reeling);
+            crate::effect::apply_effect(&mut state, goblin, reeling, None);
             odds_explained(&state, &strike, player, goblin)
         };
         crate::effect::unbalance(&mut state, goblin);
         crate::command::apply_commands(&mut state);
-        crate::effect::apply_effect(&mut state, goblin, reeling);
+        crate::effect::apply_effect(&mut state, goblin, reeling, None);
         assert_eq!(reeling_effects(&state, goblin), 1);
         let (twice, reasons) = odds_explained(&state, &strike, player, goblin);
         assert_eq!(twice.hit_bp, once.hit_bp, "the bonus counts once");
@@ -1706,7 +1712,7 @@ mod odds_tests {
     fn re_applying_off_balance_renews_its_time() {
         let (mut state, goblin) = knifer();
         let reeling = state.blueprints.id("OffBalance").unwrap();
-        crate::effect::apply_effect(&mut state, goblin, reeling);
+        crate::effect::apply_effect(&mut state, goblin, reeling, None);
         let effect = crate::effect::openings(&state.world, goblin, state.now)[0];
         let end = |state: &GameState| {
             state
@@ -1717,7 +1723,7 @@ mod odds_tests {
         };
         let first = end(&state);
         state.now = crate::time::Tick(state.now.0 + 100);
-        crate::effect::apply_effect(&mut state, goblin, reeling);
+        crate::effect::apply_effect(&mut state, goblin, reeling, None);
         assert_eq!(end(&state), crate::time::Tick(first.0 + 100));
     }
 

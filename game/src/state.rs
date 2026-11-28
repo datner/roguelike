@@ -161,8 +161,8 @@ pub struct GameState {
     /// Set when the player dies; the scheduler stops and input is ignored.
     pub game_over: bool,
     /// What last hurt the player, as it reads ("the goblin's blow"), and by
-    /// how much: what a death names (docs/plans/legibility.md). The third is whether it was a fall. Not saved.
-    pub(crate) last_hurt: Option<(String, i32, bool)>,
+    /// how much: what a death names (docs/plans/legibility.md). The third is whether it was a fall, the fourth whether it was a bleed. Not saved.
+    pub(crate) last_hurt: Option<(String, i32, bool, bool)>,
     /// Whether a turn of rest (`rest::rest_step`) is being taken, and the turn
     /// the last one ended: what a death says of rest (`DeathView`). Not saved.
     pub(crate) resting: bool,
