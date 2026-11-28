@@ -9,7 +9,32 @@ input=$(cat) || exit 0
 command -v jq >/dev/null || exit 0
 
 cmd=$(jq -r '.tool_input.command // empty' <<<"$input")
-grep -qE '(^|[;&|]\s*)rg\b' <<<"$cmd" || exit 0
+# Only an rg/grep that reads files or paths is a lookup. One fed by a pipe
+# (`git status | rg -v png`) filters text, and `grep` gets the same rules as rg
+# (swapping rg for grep got past this hook). Split the command into pipeline
+# segments, drop those that follow a `|`, and keep the rg/grep ones.
+# Separators inside quotes (`rg "fn (a|b)"`) belong to the pattern: walk the
+# command and split only outside them.
+segs=
+q=
+for ((i = 0; i < ${#cmd}; i++)); do
+  c=${cmd:i:1}
+  if [[ -n $q ]]; then
+    [[ $c == "$q" ]] && q=
+  elif [[ $c == '"' || $c == "'" ]]; then
+    q=$c
+  elif [[ $c == '|' ]]; then
+    [[ ${cmd:i+1:1} == '|' ]] && ((i++)) && c=$'\n' || c=$'\n|'
+  elif [[ $c == ';' || $c == $'\n' ]]; then
+    c=$'\n'
+  elif [[ $c == '&' && ${cmd:i+1:1} == '&' ]]; then
+    ((i++))
+    c=$'\n'
+  fi
+  segs+=$c
+done
+scan=$(sed -E 's/^[[:space:]]+//' <<<"$segs" | grep -E '^(rg|grep|egrep|fgrep)([[:space:]]|$)')
+[[ -n $scan ]] || exit 0
 
 key=$(jq -r '[.session_id, .agent_id] | map(select(. != null)) | join("-")' <<<"$input")
 seen="${TMPDIR:-/tmp}/lsp-for-symbols-${key:-none}"
@@ -18,7 +43,7 @@ seen="${TMPDIR:-/tmp}/lsp-for-symbols-${key:-none}"
 # `rust` a blocked "symbol" for the rest of the session.
 pattern_text=$(sed -E \
   -e 's/--(type-add|type-not|type|glob|iglob)([= ]+)[^ ]+//g' \
-  -e 's/(^|[[:space:]])-[tTg][[:space:]]*[^ ]+//g' <<<"$cmd")
+  -e 's/(^|[[:space:]])-[tTg][[:space:]]*[^ ]+//g' <<<"$scan")
 
 kw='\b(fn|struct|enum|trait|impl|type|mod|const|static|macro_rules!)\s+'
 # `fn name` and `fn (a|b|c)` alike: every name after a keyword.
