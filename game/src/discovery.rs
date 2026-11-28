@@ -185,6 +185,9 @@ pub(crate) fn inspire(state: &mut GameState, learner: Entity) {
                 state
                     .log
                     .push_kind(format!("Inspiration. {message}"), LineKind::Growth);
+                if learner == state.player {
+                    crate::hint::fire(state, crate::hint::Trigger::Discovery);
+                }
                 discovered.push(name);
                 continue;
             }
@@ -201,13 +204,19 @@ pub(crate) fn inspire(state: &mut GameState, learner: Entity) {
         } else {
             spawn.attached_to(learner)
         };
-        if state.spawn(spawn).is_err() {
+        let Ok(made) = state.spawn(spawn) else {
             continue;
-        }
+        };
         let message = Subject::of(&state.world, learner).sentence("discover", &name);
         state
             .log
             .push_kind(format!("Inspiration. {message}"), LineKind::Growth);
+        if learner == state.player {
+            crate::hint::fire(state, crate::hint::Trigger::Discovery);
+            if state.world.satisfies::<&crate::entity::Proficiency>(made) {
+                crate::hint::fire(state, crate::hint::Trigger::Proficiency);
+            }
+        }
         discovered.push(name);
     }
     discovered.sort();

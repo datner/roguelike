@@ -389,6 +389,9 @@ pub(crate) fn follow(state: &mut GameState, actor: Entity, style: Entity) {
     holding::attach(&mut state.world, actor, style);
     let message = who.sentence("take", &format!("up {}", name(state, style)));
     state.log.push(message);
+    if actor == state.player {
+        crate::hint::fire(state, crate::hint::Trigger::StyleFollowed);
+    }
 }
 
 fn set_aside(state: &mut GameState, actor: Entity, style: Entity) {
@@ -567,6 +570,28 @@ mod tests {
                 .iter()
                 .all(|item| item.name != "fencing")
         );
+    }
+
+    #[test]
+    fn a_discovery_and_a_style_taken_up_each_fire_a_hint_once() {
+        use crate::hint::{Trigger, shown, teach};
+        let mut state = fencer(&[
+            ("Melee", 3),
+            ("Pierce", 3),
+            ("One-handed", 3),
+            ("Empty offhand", 3),
+        ]);
+        teach(&mut state, &[Trigger::Discovery, Trigger::StyleFollowed]);
+        let player = state.player;
+        sure_hits(&mut state, player);
+        let goblin = goblin(&mut state);
+        hit(&mut state, goblin);
+        assert_eq!(shown(&state, Trigger::Discovery), 1);
+        assert_eq!(shown(&state, Trigger::StyleFollowed), 0);
+        take_up(&mut state, "fencing");
+        take_up(&mut state, "fencing");
+        take_up(&mut state, "fencing");
+        assert_eq!(shown(&state, Trigger::StyleFollowed), 1);
     }
 
     #[test]

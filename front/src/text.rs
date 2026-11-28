@@ -162,6 +162,7 @@ pub fn log(state: &GameState, rows: usize, why: bool) -> Vec<Row> {
         out.push(vec![match kind {
             LineKind::Growth => Seg::Bright(line.clone()),
             LineKind::Event => Seg::Plain(line.clone()),
+            LineKind::Hint => Seg::Quiet(line.clone()),
         }]);
         if out.len() >= rows {
             break;
@@ -707,6 +708,7 @@ mod tests {
             seed,
             bar: vec![],
             recent: vec![],
+            hints: vec![],
         }
     }
 

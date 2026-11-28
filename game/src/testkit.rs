@@ -209,9 +209,14 @@ impl Spawn {
     }
 }
 
-/// The newest log message, or `""` if the log is empty.
+/// The newest log message that is not a hint, or `""` if there is none: a test about what
+/// happened reads past the hint the shipped content may add after it (`hint.rs`).
 pub(crate) fn last_log(state: &GameState) -> &str {
-    state.log.recent(1).next().map_or("", String::as_str)
+    state
+        .log
+        .recent_with_kind(usize::MAX / 2)
+        .find(|(_, _, kind)| *kind != crate::state::LineKind::Hint)
+        .map_or("", |(line, ..)| line.as_str())
 }
 
 /// Everything on the map is in the player's view, for tests that aim.

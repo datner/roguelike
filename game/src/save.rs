@@ -44,7 +44,7 @@ use crate::technique::{Missing, Names, TechniqueDef};
 use crate::time::{Tick, Timer, Timers};
 
 /// Bumped on any change to the format. Older saves are refused, not migrated.
-pub const SAVE_VERSION: u32 = 88;
+pub const SAVE_VERSION: u32 = 89;
 
 #[derive(Debug)]
 pub enum SaveError {
@@ -148,6 +148,8 @@ struct Save {
     place: crate::dive::Place,
     dives: u32,
     phase: String,
+    /// The hints shown so far (`hint.rs`), by key.
+    hints: std::collections::BTreeSet<String>,
     rngs: Rngs,
     map: SavedGrid<crate::map::Tile>,
     seen: SavedGrid<bool>,
@@ -374,6 +376,7 @@ fn write(state: &GameState) -> Result<String, SaveError> {
         place: state.place.clone(),
         dives: state.dives,
         phase: state.phase.clone(),
+        hints: state.hints.clone(),
         rngs: state.rngs.clone(),
         map: saved_grid(&state.map),
         seen: saved_grid(&state.seen),
@@ -506,6 +509,7 @@ fn read(text: &str, blueprints: Blueprints) -> Result<GameState, LoadError> {
         place: save.place,
         dives: save.dives,
         phase: save.phase,
+        hints: save.hints,
     })
 }
 

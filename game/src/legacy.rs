@@ -126,6 +126,11 @@ pub struct Record {
     /// bar and for the same reasons.
     #[serde(default)]
     pub recent: Vec<String>,
+    /// The keys of the hints this life was shown (`hint.rs`): the next character starts having
+    /// seen them. Names only (ADR 0026); `default`, so a lineage file from before still loads
+    /// and `LINEAGE_VERSION` stays.
+    #[serde(default)]
+    pub hints: Vec<String>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -222,6 +227,7 @@ pub fn record(state: &GameState, name: &str) -> Record {
             .get::<&crate::telling::Bar>(player)
             .map(|bar| bar.recent.clone())
             .unwrap_or_default(),
+        hints: state.hints.iter().cloned().collect(),
     }
 }
 

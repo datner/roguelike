@@ -81,6 +81,9 @@ pub(crate) fn regenerate(state: &mut GameState, entity: Entity) {
             },
         );
         repay(state, entity, healed);
+        if entity == state.player {
+            crate::hint::fire(state, crate::hint::Trigger::RestSpent);
+        }
     }
     schedule(state, entity);
 }
@@ -291,6 +294,17 @@ mod tests {
         wait(&mut state, INTERVAL * 5);
         assert_eq!(health(&state), 20);
         assert_eq!(budget(&state), Some(24));
+    }
+
+    #[test]
+    fn the_first_healing_fires_its_hint_once() {
+        let mut state = hurt(1);
+        crate::hint::teach(&mut state, &[crate::hint::Trigger::RestSpent]);
+        wait(&mut state, INTERVAL * 10);
+        assert_eq!(
+            crate::hint::shown(&state, crate::hint::Trigger::RestSpent),
+            1
+        );
     }
 
     #[test]

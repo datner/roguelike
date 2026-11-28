@@ -54,12 +54,14 @@ pub struct MessageLog {
 
 /// What a log line is, for a frontend to draw: most are `Event`s, plain; a
 /// `Growth` line (a skill's rise, an inspiration, a style's lesson) is drawn
-/// bright, so the player finds it (docs/plans/growth-felt.md).
+/// bright, so the player finds it (docs/plans/growth-felt.md). A `Hint` line
+/// (`hint.rs`) explains a thing the first time it happens, drawn quiet.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum LineKind {
     #[default]
     Event,
     Growth,
+    Hint,
 }
 
 /// Logs are the same when their messages are: the whys are for now.
@@ -194,6 +196,9 @@ pub struct GameState {
     pub dives: u32,
     /// The phase the next dive will be in, chosen at camp (`phase`).
     pub phase: String,
+    /// The keys of the hints this character, and the lineage before them, has been
+    /// shown (`hint.rs`). Saved, and written into the `Record`.
+    pub(crate) hints: std::collections::BTreeSet<String>,
     /// Effects since the frontend last took them, for animation only:
     /// never read by the simulation, never saved (ADR 0022).
     pub(crate) fx: Vec<crate::fx::Fx>,
@@ -226,6 +231,12 @@ impl GameState {
         records: &[crate::legacy::Record],
     ) -> Result<Self, BlueprintError> {
         let mut state = Self::bare_as(seed, blueprints, origin)?;
+        // What an earlier life was shown, this one has seen.
+        state.hints.extend(
+            records
+                .iter()
+                .flat_map(|record| record.hints.iter().cloned()),
+        );
         state.populate()?;
         crate::legacy::build_ruins(&mut state, records)?;
         let deepest = crate::legacy::deepest(records);
@@ -565,6 +576,7 @@ impl GameState {
             place,
             dives: 0,
             phase: first_phase,
+            hints: std::collections::BTreeSet::new(),
             fx: Vec::new(),
         };
         state.player = state.spawn_player(origin, player_at)?;

@@ -476,6 +476,9 @@ pub(crate) fn descend(state: &mut GameState, actor: Entity) {
     } else if found.is_landing(floor) {
         state.log.push("Stairs lead back up to camp from here.");
     }
+    if found.is_bottom(floor) || found.is_landing(floor) {
+        crate::hint::fire(state, crate::hint::Trigger::WayLanding);
+    }
     if let Err(err) = state.populate() {
         state.log.push(format!("The floor is empty: {err}."));
     }
@@ -493,6 +496,7 @@ pub(crate) fn ascend(state: &mut GameState, actor: Entity) {
     };
     enter(state, camp_floor(state.seed, &camp), Place::Camp);
     state.log.push("You climb back to camp.");
+    crate::hint::fire(state, crate::hint::Trigger::ArrivalHome);
     if let Err(err) = state.populate() {
         state.log.push(format!("The camp is empty: {err}."));
     }
@@ -938,6 +942,31 @@ mod tests {
         assert_eq!(crate::testkit::last_log(&state), "The fire is warm.");
         let others = state.world.query::<&Position>().iter().count();
         assert_eq!(others, 1, "only the player");
+    }
+
+    #[test]
+    fn reaching_a_landing_and_coming_home_each_fire_a_hint_once() {
+        use crate::hint::{Trigger, shown, teach};
+        let mut state = at_camp();
+        teach(&mut state, &[Trigger::WayLanding, Trigger::ArrivalHome]);
+        walk_to_the_entrance(&mut state);
+        take_turn(&mut state, PlayerAction::Descend);
+        let player = state.player;
+        // Down until a floor with a way back; a dungeon has one before its bottom.
+        for _ in 0..12 {
+            if shown(&state, Trigger::WayLanding) > 0 {
+                break;
+            }
+            descend(&mut state, player);
+        }
+        assert_eq!(shown(&state, Trigger::WayLanding), 1);
+        assert_eq!(shown(&state, Trigger::ArrivalHome), 0);
+        ascend(&mut state, player);
+        walk_to_the_entrance(&mut state);
+        take_turn(&mut state, PlayerAction::Descend);
+        ascend(&mut state, player);
+        assert_eq!(shown(&state, Trigger::ArrivalHome), 1);
+        assert_eq!(shown(&state, Trigger::WayLanding), 1);
     }
 
     #[test]

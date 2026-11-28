@@ -243,6 +243,17 @@ fn invariants(state: &GameState) -> Result<(), TestCaseError> {
     let before = standing.len();
     standing.dedup();
     prop_assert_eq!(standing.len(), before, "two creatures share a tile");
+    // A hint is shown once in a life (`hint.rs`).
+    let mut hints: Vec<&String> = state
+        .log
+        .recent_with_kind(usize::MAX / 2)
+        .filter(|(_, _, kind)| *kind == crate::state::LineKind::Hint)
+        .map(|(line, ..)| line)
+        .collect();
+    hints.sort_unstable();
+    let shown = hints.len();
+    hints.dedup();
+    prop_assert_eq!(hints.len(), shown, "a hint was logged twice");
     Ok(())
 }
 

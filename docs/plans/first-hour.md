@@ -3,7 +3,7 @@ title: first-hour
 type: note
 permalink: roguelike/plans/first-hour
 status: open
-open_slices: 5
+open_slices: 4
 ---
 
 # Plan: first-hour (a first life that needs no wiki)
@@ -111,7 +111,9 @@ committed, `scripts/check.sh` is green, the slice is marked done and committed.
 Done when: the tests above pass, the shots are updated, `scripts/check.sh` is green, the slice is
 marked done and committed.
 
-### 3. Hints — open (development)
+### 3. Hints — done (development)
+
+As built: `hint::fire` is called from `dive::descend`/`ascend` (way-landing, home), `rest::regenerate`, `craft::craft`, `command::pick_up` (a `Material`, the plan's "item worth banking"), `style::follow`, `discovery::inspire` (a discovery; a proficiency when the thing made is one), `effect::unbalance` (an opening on anyone but the player) and the `UpdateFov` applier (`hint::sight`: hostile, telegraphed ground, outnumbered; `sleep::note`: sleeper), each check run only while its hint is unseen. `LineKind::Hint` is drawn quiet (`Seg::Quiet`). `Record.hints` is `serde(default)`, so `LINEAGE_VERSION` stays 2; `SAVE_VERSION` is 89. `fixtures/data/hints.ron` is empty on purpose (a hint is a log line; flow tests and shots read the last line), and `testkit::last_log` reads past hint lines. The seen-once property is in `invariants`.
 
 - Add `game/src/hint.rs`: `Trigger` (a closed enum), `Hint { key, trigger, text }` read from
   `data/hints.ron` and checked at load (unique keys, known triggers), and

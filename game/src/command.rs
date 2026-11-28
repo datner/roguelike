@@ -508,6 +508,7 @@ fn apply_unbracketed(state: &mut GameState, command: Command) {
             fov::update(state);
             crate::lore::sight(state);
             crate::sleep::note(state);
+            crate::hint::sight(state);
         }
         Command::FindItems(finder) => find_items(state, finder),
         Command::KeepLedger(_) => crate::telling::ledger::keep(state),
@@ -1192,6 +1193,10 @@ pub(crate) fn pick_up(state: &mut GameState, actor: Entity) {
         let message =
             Subject::of(&state.world, actor).sentence("pick", &format!("up {}", what.noun()));
         state.log.push(message);
+        // What camp keeps and the bench works: a material, the first thing worth the walk home.
+        if actor == state.player && state.world.satisfies::<&crate::entity::Material>(item) {
+            crate::hint::fire(state, crate::hint::Trigger::ItemToBank);
+        }
         holding::stow(&mut state.world, actor, item);
     }
 }

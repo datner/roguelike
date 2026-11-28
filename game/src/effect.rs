@@ -61,6 +61,9 @@ fn scale(ticks: u64, bp: u32) -> u64 {
 /// place the openings made by the ground, a shove and a deflected blow share;
 /// re-applying does what `ApplyEffect` does for any effect.
 pub(crate) fn unbalance(state: &mut GameState, creature: Entity) {
+    if creature != state.player {
+        crate::hint::fire(state, crate::hint::Trigger::Opening);
+    }
     if let Some(reeling) = state.blueprints.id("OffBalance") {
         state.commands.push_back(
             ApplyEffect {

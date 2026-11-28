@@ -48,6 +48,7 @@ pub mod fov;
 pub mod fx;
 pub mod grammar;
 pub mod health;
+pub mod hint;
 pub mod holding;
 pub mod legacy;
 pub mod light;
@@ -106,6 +107,7 @@ pub use entity::{
 pub use explore::{ExploreItems, cycle_explore_items, explore_step, travel_step};
 pub use fx::{EARSHOT, Fx, Moved, Noise, Outcome, Weight, take_fx};
 pub use grammar::{Subject, capitalize};
+pub use hint::{Hint, Hints, Trigger};
 pub use legacy::{LifeView, Record, summary};
 pub use light::{Creature, Flicker, Layers, Lit, fade, render_layers, strength_bp, tint};
 pub use lore::{Inspection, inspect, look_targets};

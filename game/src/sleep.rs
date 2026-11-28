@@ -188,10 +188,14 @@ pub(crate) fn note(state: &mut GameState) {
         .map(|(entity, ..)| entity)
         .filter(|&entity| !state.world.satisfies::<&Noted>(entity))
         .collect();
+    let any = !fresh.is_empty();
     for entity in fresh {
         let _ = state.world.insert_one(entity, Noted);
         let line = Subject::of(&state.world, entity).sentence("be", "asleep");
         state.log.push(line);
+    }
+    if any {
+        crate::hint::fire(state, crate::hint::Trigger::SleeperSeen);
     }
 }
 

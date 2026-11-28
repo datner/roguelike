@@ -247,6 +247,8 @@ pub struct Blueprints {
     telling: crate::telling::Words,
     /// Why an action may be refused (`data/reasons.ron`, ADR 0037).
     reasons: crate::reason::Reasons,
+    /// What to tell a newcomer the first time a thing happens (`data/hints.ron`).
+    hints: crate::hint::Hints,
     /// What an action can be (`data/means.ron`, ADR 0037).
     means: crate::means::MeansTable,
     /// What damages can be (`data/damage.ron`, ADR 0037).
@@ -332,6 +334,8 @@ pub enum BlueprintError {
     BadLegacy(String),
     /// A reason listed twice, wordless, or the bracket's own missing.
     BadReasons(String),
+    /// A hint listed twice or wordless (`hint::Hints::new`).
+    BadHints(String),
     BadMeans(String),
     /// `data/damage.ron` is malformed.
     BadDamageType(String),
@@ -371,6 +375,7 @@ impl std::fmt::Display for BlueprintError {
             Self::BadOrigins(why) => write!(f, "data/origins.ron: {why}"),
             Self::BadLegacy(why) => write!(f, "data/legacy.ron: {why}"),
             Self::BadReasons(why) => write!(f, "data/reasons.ron: {why}"),
+            Self::BadHints(why) => write!(f, "data/hints.ron: {why}"),
             Self::BadMeans(why) => write!(f, "means: {why}"),
             Self::BadDamageType(why) => write!(f, "damage types: {why}"),
             Self::BadTelling(why) => write!(f, "data/telling: {why}"),
@@ -472,6 +477,7 @@ impl Blueprints {
             .with_dungeons(dungeon::read_dir(&data.join("dungeons"))?)?
             .with_legacy(crate::legacy::read(data)?)?
             .with_reasons(crate::reason::read(data)?)
+            .with_hints(crate::hint::read(data)?)
             .with_means(crate::means::read(data)?)?
             .with_crafting(crate::craft::read(data)?)
             .and_then(|blueprints| blueprints.with_telling(telling))
@@ -696,6 +702,7 @@ impl Blueprints {
             crafting: crate::craft::Crafting::default(),
             telling: crate::telling::Words::default(),
             reasons: crate::reason::Reasons::default(),
+            hints: crate::hint::Hints::default(),
             means: crate::means::MeansTable::default(),
             damage_types: crate::damage_type::DamageTypeTable::default(),
         })
@@ -851,6 +858,15 @@ impl Blueprints {
     pub(crate) fn with_reasons(mut self, reasons: crate::reason::Reasons) -> Self {
         self.reasons = reasons;
         self
+    }
+
+    pub fn with_hints(mut self, hints: crate::hint::Hints) -> Self {
+        self.hints = hints;
+        self
+    }
+
+    pub fn hints(&self) -> &crate::hint::Hints {
+        &self.hints
     }
 
     pub(crate) fn reasons(&self) -> &crate::reason::Reasons {

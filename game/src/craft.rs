@@ -510,6 +510,7 @@ pub(crate) fn craft(
     let thing = Subject::of(&state.world, product);
     let line = Subject::of(&state.world, actor).sentence("make", thing.noun());
     state.log.push(line);
+    crate::hint::fire(state, crate::hint::Trigger::Workbench);
     // Working something rare can inspire; common materials never do.
     if properties.iter().any(|property| property == "rare") {
         crate::discovery::inspire(state, actor);
@@ -1039,6 +1040,21 @@ mod tests {
                 inputs: chosen,
             }),
         )
+    }
+
+    #[test]
+    fn the_first_thing_made_fires_the_bench_hint_once() {
+        let (mut state, _) = crafter(
+            vec![shiv()],
+            &[&["flexible"], &["hard"], &["hard"], &["flexible"]],
+        );
+        crate::hint::teach(&mut state, &[crate::hint::Trigger::Workbench]);
+        assert!(craft_now(&mut state, [None; MAX_SLOTS]));
+        assert!(craft_now(&mut state, [None; MAX_SLOTS]));
+        assert_eq!(
+            crate::hint::shown(&state, crate::hint::Trigger::Workbench),
+            1
+        );
     }
 
     #[test]
