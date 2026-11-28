@@ -63,7 +63,17 @@ if [[ -z $names ]] && grep -qE "${kw}(\||\"|'|\)|\$)" <<<"$pattern_text"; then
   exit 2
 fi
 
-if [[ -z $names && -s $seen ]]; then
+# A search of prose or data (README.md, docs/, data/) is not a retry, even for
+# a word once blocked as a symbol: `rg 'saves' README.md` was refused because
+# `fn saves` had been. Only an rg that may read Rust is checked against $seen.
+code='\.rs\b|(^|[/[:space:]])src\b|(-t|--type)[= ]*rust'
+prose='\.(md|ron|toml|json|sh|txt|csv|nix|ya?ml)\b|(^|[[:space:]])(docs|data|fixtures)(/|[[:space:]]|$)'
+reads_code=1
+if grep -qE "$prose" <<<"$scan" && ! grep -qE "$code" <<<"$scan"; then
+  reads_code=
+fi
+
+if [[ -z $names && -s $seen && -n $reads_code ]]; then
   # A retry without the keyword: any word of the command that was blocked before.
   names=$(grep -oE '[A-Za-z_][A-Za-z0-9_]{2,}' <<<"$pattern_text" | sort -u | grep -xFf "$seen")
   again=1
