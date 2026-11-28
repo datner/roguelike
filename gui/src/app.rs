@@ -138,8 +138,8 @@ impl App {
     /// for a closing window to say where it can still be seen.
     fn leave_game(&mut self) -> Option<String> {
         let mut failed = None;
-        if let Some(game) = self.game.take() {
-            let message = match title::finish(&game, self.played.as_secs()) {
+        if let Some(mut game) = self.game.take() {
+            let message = match title::finish(&mut game, self.played.as_secs()) {
                 Ok(message) => message,
                 Err(message) => failed.insert(message).clone(),
             };

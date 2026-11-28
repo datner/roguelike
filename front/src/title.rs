@@ -223,11 +223,14 @@ fn load_or_new(
 
 /// Saves the game on the way back to the menu, or after a death buries the
 /// character (docs/plans/legacy.md), and returns the menu's message.
-pub fn finish(game: &Game, seconds: u64) -> Result<String, String> {
+pub fn finish(game: &mut Game, seconds: u64) -> Result<String, String> {
+    let dir = game.path.parent().unwrap_or(Path::new(".")).to_path_buf();
+    let dir = dir.as_path();
+    // Calibration only: a failure here never costs the save.
+    let floors = game.session.take_floors();
+    let _ = saves::record_floors(dir, &floors);
     let state = game.session.state();
     let character = game.session.character();
-    let dir = game.path.parent().unwrap_or(Path::new("."));
-    // Calibration only: a failure here never costs the save.
     let _ = saves::record_play(dir, character, game.session.keypresses(), seconds);
     if state.game_over {
         saves::bury(dir, character, state)?;
@@ -254,8 +257,8 @@ mod tests {
         let mut game = start(&setup, "hero", None, game::Pronoun::They).unwrap();
         game.session
             .handle(crate::input::Input::Game(game::InputEvent::Wait));
-        finish(&game, 90).unwrap();
-        finish(&game, 30).unwrap();
+        finish(&mut game, 90).unwrap();
+        finish(&mut game, 30).unwrap();
         let text = std::fs::read_to_string(dir.join("playtime.csv")).unwrap();
         assert_eq!(text, "character,keypresses,seconds\nhero,1,90\nhero,1,30\n");
         let _ = std::fs::remove_dir_all(&dir);
@@ -295,8 +298,8 @@ mod tests {
     #[test]
     fn a_death_buries_the_character() {
         let setup = setup("death");
-        let game = start(&setup, "hero", None, game::Pronoun::They).unwrap();
-        finish(&game, 1).unwrap();
+        let mut game = start(&setup, "hero", None, game::Pronoun::They).unwrap();
+        finish(&mut game, 1).unwrap();
         assert!(game.path.exists(), "a living quit saves as before");
         let blueprints = Blueprints::load(&setup.data_dir).unwrap();
         let Ok(Loaded::Saved(mut state)) = saves::load(&game.path, blueprints) else {
@@ -304,12 +307,12 @@ mod tests {
         };
         // What the frontend reads of a death; how dying works is `game`'s.
         state.game_over = true;
-        let dead = Game {
+        let mut dead = Game {
             saved_at: state.place.clone(),
             session: Session::new(*state, "hero"),
             path: game.path.clone(),
         };
-        assert_eq!(finish(&dead, 1).unwrap(), "hero died on turn 0.");
+        assert_eq!(finish(&mut dead, 1).unwrap(), "hero died on turn 0.");
         assert!(!game.path.exists(), "death is final");
         let lineage = saves::lineage(&setup.saves_dir).unwrap();
         assert_eq!(lineage.len(), 1);
@@ -320,8 +323,8 @@ mod tests {
     #[test]
     fn deleting_a_living_character_records_it_as_abandoned() {
         let setup = setup("abandon");
-        let game = start(&setup, "hero", None, game::Pronoun::They).unwrap();
-        finish(&game, 1).unwrap();
+        let mut game = start(&setup, "hero", None, game::Pronoun::They).unwrap();
+        finish(&mut game, 1).unwrap();
         let mut menu = Menu::new(Vec::new());
         assert_eq!(
             perform(&mut menu, &setup, Action::Delete("hero".into())),

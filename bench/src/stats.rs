@@ -87,7 +87,7 @@ const Z: f64 = 1.96;
 
 /// Wilson's score interval: it stays inside 0..1 and is honest at 0 deaths, where the normal
 /// interval is a point.
-fn wilson(deaths: u32, n: u32) -> (f64, f64) {
+pub(crate) fn wilson(deaths: u32, n: u32) -> (f64, f64) {
     let (k, n) = (f64::from(deaths), f64::from(n));
     let p = k / n;
     let denom = 1.0 + Z * Z / n;

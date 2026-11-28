@@ -118,6 +118,48 @@ pub fn record_play(
         .map_err(|err| format!("{}: {err}", path.display()))
 }
 
+/// Appends the floors left to `<dir>/floors.csv`, one line each
+/// (`character,origin,dungeon,phase,depth,keypresses,hp_lost,max_hp,died_to`,
+/// `died_to` empty for a floor left by stairs): the owner's play, which the
+/// bench's `--calibrate` reads against the bot tiers (docs/plans/bot-bracket.md).
+/// Beside `playtime.csv`, never in a save.
+pub fn record_floors(dir: &Path, floors: &[crate::session::FloorLeft]) -> Result<(), String> {
+    use std::io::Write as _;
+    if floors.is_empty() {
+        return Ok(());
+    }
+    std::fs::create_dir_all(dir).map_err(|err| format!("{}: {err}", dir.display()))?;
+    let path = dir.join("floors.csv");
+    let new = !path.exists();
+    let mut file = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&path)
+        .map_err(|err| format!("{}: {err}", path.display()))?;
+    // Commas would split the line: a name keeps its letters.
+    let clean = |text: &str| text.replace([',', '\n'], " ");
+    let mut text = String::new();
+    if new {
+        text.push_str("character,origin,dungeon,phase,depth,keypresses,hp_lost,max_hp,died_to\n");
+    }
+    for floor in floors {
+        text.push_str(&format!(
+            "{},{},{},{},{},{},{},{},{}\n",
+            clean(&floor.character),
+            clean(&floor.origin),
+            clean(&floor.dungeon),
+            clean(&floor.phase),
+            floor.depth,
+            floor.keypresses,
+            floor.hp_lost,
+            floor.max_hp,
+            clean(floor.died_to.as_deref().unwrap_or("")),
+        ));
+    }
+    file.write_all(text.as_bytes())
+        .map_err(|err| format!("{}: {err}", path.display()))
+}
+
 pub fn list(dir: &Path) -> Result<Vec<String>, String> {
     let entries = match fs::read_dir(dir) {
         Ok(entries) => entries,

@@ -3,7 +3,7 @@ permalink: roguelike/plans/bot-bracket
 title: bot-bracket
 type: note
 status: open
-open_slices: 7
+open_slices: 6
 ---
 
 # Plan: bot-bracket (naive, careful and competent bots, calibrated against real play)
@@ -132,7 +132,7 @@ Done when: tests pass, the committed report has a tier column.
 
 Done when: tests pass, the report is committed, the page's sweep axis reads "skill level (dolls)".
 
-### 3. The owner's floors — open (development)
+### 3. The owner's floors — done (development; page rows wait for the tier slices)
 
 - `front`: the `floors.csv` line as in Decisions, written where a floor is left (descent, death);
   beside `saves::record_play`.

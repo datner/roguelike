@@ -183,8 +183,12 @@ This is a Cargo workspace with four crates:
   turns already-mapped input into turns and mode changes (play, the
   hovering panel, choosers, the aiming and look cursors, auto-explore and
   practice runs), the status text, the title menu, and save files: one per
-  character, loaded from the menu and written (atomically) on quit. No
-  drawing and no key bindings.
+  character, loaded from the menu and written (atomically) on quit. Beside
+  the saves, never in one, `playtime.csv` (keypresses and seconds per sitting)
+  and `floors.csv` (a line per floor left: character, origin, dungeon, phase,
+  depth, keypresses, health lost, max health, what killed) calibrate the
+  bench: `cargo balance --calibrate <file>` reads either. No drawing and no
+  key bindings.
 - `gui/` — the windowed frontend (eframe/egui, ADR 0020), on the same
   `front` crate with the same keys: the title menu (the title as lettering
   in a ruled box, a small pool of light below it), then the map (in the

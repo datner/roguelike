@@ -91,11 +91,47 @@ pub struct Session {
     grown: BTreeSet<String>,
     /// How far the help screen can scroll, as the frontend last said.
     help_extent: usize,
+    /// The floor being played, as first seen (a game resumed mid-floor counts
+    /// from the resume).
+    entered: Option<Entered>,
+    /// Floors left and not yet handed to `take_floors`.
+    floors_left: Vec<FloorLeft>,
+}
+
+/// The floor the player is on: where, and the numbers it is measured from.
+#[derive(Debug)]
+struct Entered {
+    dungeon: String,
+    phase: String,
+    depth: u32,
+    /// `Session::keypresses` on arrival.
+    keypresses: u64,
+    hp_in: u32,
+    /// Health and ceiling at the last look.
+    last_hp: u32,
+    max_hp: u32,
+}
+
+/// One floor left, a line of the owner's `floors.csv` (docs/plans/bot-bracket.md):
+/// what calibrates the competent bot tier against the owner's own play.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FloorLeft {
+    pub character: String,
+    /// The origin's key; empty for a character made without one.
+    pub origin: String,
+    pub dungeon: String,
+    pub phase: String,
+    pub depth: u32,
+    pub keypresses: u64,
+    pub hp_lost: u32,
+    pub max_hp: u32,
+    /// What killed the character; `None` when the floor was left by stairs.
+    pub died_to: Option<String>,
 }
 
 impl Session {
     pub fn new(state: GameState, character: impl Into<String>) -> Self {
-        Self {
+        let mut session = Self {
             state,
             character: character.into(),
             mode: Mode::Play,
@@ -106,7 +142,11 @@ impl Session {
             batch: None,
             grown: BTreeSet::new(),
             help_extent: 0,
-        }
+            entered: None,
+            floors_left: Vec::new(),
+        };
+        session.track_floor();
+        session
     }
 
     /// What a person pressed that counted (docs/plans/calibration.md): an
@@ -200,6 +240,7 @@ impl Session {
         if !going || self.state.game_over {
             self.auto = None;
         }
+        self.track_floor();
         self.auto.is_some()
     }
 
@@ -221,6 +262,85 @@ impl Session {
 
     /// Any input during a run only stops it.
     pub fn handle(&mut self, input: Input) -> Outcome {
+        let outcome = self.handle_input(input);
+        self.track_floor();
+        outcome
+    }
+
+    /// Notes where the player stands after a key or a run's step: a floor
+    /// left by stairs, or the character's death, closes the floor's line
+    /// (`FloorLeft`). Health and the floor's keypresses are read as they stood
+    /// at the last look, so the stairs' own turn counts to the floor it left.
+    fn track_floor(&mut self) {
+        let sheet = game::character_sheet(&self.state);
+        let here = match &self.state.place {
+            game::Place::Floor {
+                dungeon,
+                phase,
+                floor,
+                ..
+            } => Some((dungeon.clone(), phase.clone(), *floor)),
+            game::Place::Camp => None,
+        };
+        let died = self.state.game_over;
+        let same = self
+            .entered
+            .as_ref()
+            .map(|e| (&e.dungeon, &e.phase, e.depth))
+            == here.as_ref().map(|(d, p, f)| (d, p, *f));
+        if let Some(entered) = self.entered.take_if(|_| died || !same) {
+            let died_to = died
+                .then(|| game::death(&self.state).map(|death| death.killer.clone()))
+                .flatten()
+                .or_else(|| died.then(|| "unknown".to_string()));
+            let origin = game::legacy::record(&self.state, &self.character)
+                .origin
+                .unwrap_or_default();
+            let hp_left = if died { 0 } else { entered.last_hp };
+            self.floors_left.push(FloorLeft {
+                character: self.character.clone(),
+                origin,
+                dungeon: entered.dungeon,
+                phase: entered.phase,
+                depth: entered.depth,
+                keypresses: self.keypresses - entered.keypresses,
+                hp_lost: entered.hp_in.saturating_sub(hp_left),
+                max_hp: entered.max_hp,
+                died_to,
+            });
+        }
+        if died {
+            return;
+        }
+        let hp = u32::try_from(sheet.health).unwrap_or(0);
+        let max_hp = u32::try_from(sheet.max_health).unwrap_or(0);
+        match (&mut self.entered, here) {
+            (Some(entered), _) => {
+                entered.last_hp = hp;
+                entered.max_hp = max_hp;
+            }
+            (None, Some((dungeon, phase, depth))) => {
+                self.entered = Some(Entered {
+                    dungeon,
+                    phase,
+                    depth,
+                    keypresses: self.keypresses,
+                    hp_in: hp,
+                    last_hp: hp,
+                    max_hp,
+                });
+            }
+            (None, None) => {}
+        }
+    }
+
+    /// The floors left since the last call, for the frontend's `floors.csv`
+    /// (`saves::record_floors`). A floor still being played is not among them.
+    pub fn take_floors(&mut self) -> Vec<FloorLeft> {
+        std::mem::take(&mut self.floors_left)
+    }
+
+    fn handle_input(&mut self, input: Input) -> Outcome {
         // `/` shows the whys; any other key puts them away again.
         self.why = input == Input::Game(InputEvent::Why);
         // A warning holds for the very next key only.
@@ -1544,5 +1664,82 @@ mod tests {
                 "a line breaks the voice: {line:?}"
             );
         }
+    }
+
+    fn on_floor(depth: u32) -> game::Place {
+        game::Place::Floor {
+            dungeon: "Caves".into(),
+            phase: "Dusk".into(),
+            dive: 1,
+            floor: depth,
+        }
+    }
+
+    #[test]
+    fn leaving_a_floor_by_stairs_writes_its_line_with_its_keypresses() {
+        let mut state = crate::tests::state();
+        state.place = on_floor(1);
+        let mut session = Session::new(state, "hero");
+        assert!(
+            session.take_floors().is_empty(),
+            "a floor in play has no line"
+        );
+        session.keypresses = 12;
+        session.state.place = on_floor(2);
+        session.track_floor();
+        let floors = session.take_floors();
+        assert_eq!(floors.len(), 1);
+        assert_eq!(floors[0].depth, 1);
+        assert_eq!(floors[0].keypresses, 12);
+        assert_eq!(floors[0].died_to, None);
+        assert!(session.take_floors().is_empty());
+        // The next floor counts from its arrival.
+        session.keypresses = 15;
+        session.state.place = on_floor(3);
+        session.track_floor();
+        let floors = session.take_floors();
+        assert_eq!((floors[0].depth, floors[0].keypresses), (2, 3));
+    }
+
+    #[test]
+    fn dying_on_a_floor_writes_its_line_with_what_killed() {
+        let mut state = crate::tests::state();
+        state.place = on_floor(2);
+        let mut session = Session::new(state, "hero");
+        session.state.game_over = true;
+        session.track_floor();
+        let floors = session.take_floors();
+        assert_eq!(floors.len(), 1);
+        assert_eq!(floors[0].depth, 2);
+        assert!(floors[0].died_to.is_some());
+        session.track_floor();
+        assert!(session.take_floors().is_empty(), "one line a death");
+    }
+
+    #[test]
+    fn floors_csv_has_a_header_once_and_a_line_a_floor() {
+        let dir = std::env::temp_dir().join(format!("roguelike-floors-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let floor = |depth, died_to: Option<&str>| FloorLeft {
+            character: "hero".into(),
+            origin: "Wanderer".into(),
+            dungeon: "Caves".into(),
+            phase: "Dusk".into(),
+            depth,
+            keypresses: 40,
+            hp_lost: 7,
+            max_hp: 20,
+            died_to: died_to.map(String::from),
+        };
+        crate::saves::record_floors(&dir, &[floor(1, None)]).unwrap();
+        crate::saves::record_floors(&dir, &[floor(2, Some("the rat, bleeding"))]).unwrap();
+        let text = std::fs::read_to_string(dir.join("floors.csv")).unwrap();
+        assert_eq!(
+            text,
+            "character,origin,dungeon,phase,depth,keypresses,hp_lost,max_hp,died_to\n\
+             hero,Wanderer,Caves,Dusk,1,40,7,20,\n\
+             hero,Wanderer,Caves,Dusk,2,40,7,20,the rat  bleeding\n"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
