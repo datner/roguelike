@@ -23,6 +23,15 @@ Blocks per 100 calls is the number to compare; sessions differ in size.
 Before a change, note the current rate in the commit message; after a few
 sessions, run it again.
 
+`.claude/hooks/lsp-for-symbols.sh` doesn't block: it notes an rg for a
+definition, because that rg used to start an exploratory phase (rg, a Read
+window, rg again) that `scripts/item.sh`, the LSP or ast-grep end in one call.
+Its columns are `sym` (definition rgs, blocked before the switch or noted
+after) and `chain` (mean search calls right after one). Under blocks
+`chain` was about 0.5 (sessions of 2026-11-28); the note works if it stays
+near that. If it climbs past 1, agents are exploring again: make it a block
+again.
+
 ## Read the blocks
 
 Sort each blocked command into one of these, and fix by its kind:
@@ -52,6 +61,10 @@ Sort each blocked command into one of these, and fix by its kind:
 - A rule that lives only in the SessionStart checklist fades by mid-session;
   the block message is where teaching works. Put a before → after example in
   both.
+- Block only where letting the command run does harm a note can't undo (a
+  shell edit skips rustfmt and the Edit's read check; a whole-file cat costs
+  the file). Where the cost is what comes after the command, a note on its
+  result lands when the next step is chosen.
 - Rewrite a command in place (a PreToolUse hook returning a changed input)
   only when the translation is exact and the numbers show it still dominates
   after the block message hands over a ready command. Print a banner line

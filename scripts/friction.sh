@@ -3,7 +3,9 @@
 # transcripts of this project (main sessions and their subagents).
 #
 #   scripts/friction.sh [N]            the last N sessions (default 5): one row
-#                                      each, then blocks per hook over all of them
+#                                      each, then blocks per hook over all of them;
+#                                      sym: definition rgs (blocked or noted),
+#                                      chain: mean search calls right after one
 #   scripts/friction.sh --blocks [N]   every blocked command in them, by hook
 #   scripts/friction.sh --session ID   one session (an id prefix is enough)
 #
@@ -54,7 +56,7 @@ if [[ $mode == blocks ]]; then
   exit 0
 fi
 
-printf '%-8s %-16s %-17s %6s %6s %6s %6s %6s  %s\n' session date model agents calls errors blocks /100 "top hook"
+printf '%-8s %-16s %-17s %6s %6s %6s %6s %6s %5s %6s  %s\n' session date model agents calls errors blocks /100 sym chain "top hook"
 all=
 while read -r s; do
   row=$(files_of "$s" | xargs jq -s '
@@ -67,13 +69,32 @@ while read -r s; do
         | (.content | if type == "array" then map(.text? // "") | join(" ") else . end)]
     }
     | .blocks = [.errs[] | capture("hooks/(?<h>[a-z0-9-]+)\\.sh").h]')
+  # A definition lookup by rg, blocked (before) or noted (since the hook became
+  # a note), and the run of search calls (rg, Read) right after it: the
+  # exploration lsp-for-symbols exists to end.
+  sym=$(files_of "$s" | xargs jq -s '
+    [.[] | select(.type == "assistant") | .message.content[]? | select(.type == "tool_use")
+      | {id, k: (if .name == "Read" then "s"
+          elif .name == "Bash" and ((.input.command // "") | test("(^|[;&|(]\\s*)(rg|grep)\\s"))
+            and ((.input.command // "") | test("item\\.sh|map\\.sh") | not) then "s"
+          else "o" end)}] as $uses
+    | ([.[] | select(.type == "user") | .message.content[]?
+        | select(.type == "tool_result" and .is_error == true and ((.content | tostring) | test("lsp-for-symbols")))
+        | .tool_use_id]
+      + [.[] | select(.type == "attachment" and .attachment.type == "hook_additional_context")
+        | select(.attachment.content | tostring | test("Note \\(lsp-for-symbols\\)")) | .attachment.toolUseID])
+    | map(. as $id | ($uses | map(.id) | index($id)) as $i | select($i != null)
+        | ($uses[$i + 1:] | map(.k) | index("o") // length))
+    | {n: length, chain: (if length > 0 then (add / length * 10 | round / 10) else "-" end)}')
+  row=$(jq -s '.[0] + {sym: .[1]}' <(echo "$row") <(echo "$sym"))
   agents=$(($(files_of "$s" | wc -l) - 1))
   jq -r --arg id "$(basename "$s" .jsonl | cut -c1-8)" --arg a "$agents" '
     [$id, .date, (.model | sub("^claude-"; "")), $a, .calls, (.errs | length), (.blocks | length),
      (if .calls > 0 then (.blocks | length) * 1000 / .calls | round / 10 else 0 end),
+     .sym.n, .sym.chain,
      (.blocks | group_by(.) | map({h: .[0], n: length}) | max_by(.n) // {h: "-", n: 0} | "\(.h) \(.n)")]
-    | "\(.[0]|.[0:8]) \(.[1]) \(.[2]|.[0:17]) \(.[3]) \(.[4]) \(.[5]) \(.[6]) \(.[7]) \(.[8])"' <<<"$row" |
-    awk '{ printf "%-8s %-16s %-17s %6s %6s %6s %6s %6s  %s %s\n", $1, $2, $3, $4, $5, $6, $7, $8, $9, $10 }'
+    | map(tostring) | join(" ")' <<<"$row" |
+    awk '{ printf "%-8s %-16s %-17s %6s %6s %6s %6s %6s %5s %6s  %s %s\n", substr($1, 1, 8), $2, substr($3, 1, 17), $4, $5, $6, $7, $8, $9, $10, $11, $12 }'
   all+=$(jq -r '.blocks[]' <<<"$row")$'\n'
 done <<<"$sessions"
 
