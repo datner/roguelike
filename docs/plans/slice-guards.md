@@ -46,6 +46,13 @@ ignored a changed-on-disk notice to save a call). Guard each worst case by its o
 - The `Budget:` reminder every 10 calls names the run's own tier and what applies to it.
 - State stays in one file per agent id under `$TMPDIR/slice-budget/` (now a directory per id:
   count, first-edit flag, outside-read count, read keys, recent commands).
+- Every block is appended as one JSON line to `.claude/state/slice-guards.jsonl` (gitignored):
+  time, agent id, model, guard, call number. Why: judging the guards after the fact means
+  joining each trip with what came next (the next tier's calls, whether the left work was kept,
+  a plan fix), and `$TMPDIR` does not survive a reboot. A trip whose next tier kept the work
+  and finished in under 15 calls with no plan change was a false alarm; a run never tripped
+  whose work the audit or a later commit had to fix was a miss. The `tool-friction` skill does
+  the joining.
 - Faulty work is caught by verification, not by the hook: a tool-decided `Done when:` and the
   main session's audit of the transcript (memory: Audit agent transcripts).
 
@@ -65,7 +72,9 @@ first.
   haiku model) and asserts: call 20 with no Edit is blocked and with an Edit at 5 is not; a
   repeated Read is blocked; the same Bash command after an Edit passes; the 4th registry read
   is blocked; a sonnet run's `git commit` at 81 is blocked and a haiku run's at 50 is not; the
-  hand-back always passes. Run it from `scripts/check.sh` with the other script checks.
+  hand-back always passes; each block appends one line to the log (pointed at a scratch path
+  for the test). Run it from `scripts/check.sh` with the other script checks. Add
+  `.claude/state/` to `.gitignore`.
 - Docs, in the same commit: `docs/plans/README.md` Tiers table, the mechanical row's "Stops and
   reports at" becomes "no edit by call 20, a repeated call, a 4th outside read, or 80 calls";
   `.claude/agents/Slice.md` rule 6 says the same and loses "mechanical 40"; the memory note
