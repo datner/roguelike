@@ -254,6 +254,10 @@ pub enum When {
     Fall,
     /// It was not.
     NotFall,
+    /// The blow was a bleed: the effect's tick killed them.
+    Bled,
+    /// It was not.
+    NotBled,
     /// The floor is the deepest the lineage has reached.
     Deepest,
 }
@@ -274,9 +278,32 @@ impl When {
             Self::Thing => facts.has(|fact| matches!(fact, Fact::Blow { who: None, .. })),
             Self::Fall => facts.has(|fact| matches!(fact, Fact::Blow { fall: true, .. })),
             Self::NotFall => !facts.has(|fact| matches!(fact, Fact::Blow { fall: true, .. })),
+            Self::Bled => facts.has(|fact| matches!(fact, Fact::Blow { bled: true, .. })),
+            Self::NotBled => !facts.has(|fact| matches!(fact, Fact::Blow { bled: true, .. })),
             Self::Count(n) => numbers == Some(*n),
             Self::Many(n) => numbers.is_some_and(|numbers| numbers >= *n),
             Self::Deepest => facts.has(|fact| matches!(fact, Fact::Depth { deepest: true, .. })),
+        }
+    }
+}
+
+/// What a clause or phrase hangs on.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub enum On {
+    /// One fragment, by id.
+    Id(String),
+    /// Every fragment of this fact in this role, so a new one is hung on without editing
+    /// the clause.
+    Of(Key, Role),
+}
+
+impl On {
+    /// Whether the fragment told last in a sentence is one it hangs on.
+    #[must_use]
+    pub fn holds(&self, told: &crate::telling::Told) -> bool {
+        match self {
+            Self::Id(id) => *id == told.fragment,
+            Self::Of(key, role) => told.fact == *key && told.role == *role,
         }
     }
 }
@@ -302,7 +329,7 @@ pub struct Fragment {
     /// A clause or phrase that reads right only on certain sentences hangs only on these
     /// fragments (by id).
     #[serde(default)]
-    pub on: Vec<String>,
+    pub on: Vec<On>,
     /// In a person's words, not the narrator's: only a person says it, and a person says
     /// it before the narrator's words for the same (fact, role).
     #[serde(default)]
@@ -550,15 +577,18 @@ impl Words {
             {
                 for (key, role) in Self::asks(angle) {
                     let count = self.of(key).iter().filter(|f| f.role == role).count();
-                    // Open to any facts, whether the blow was a fall or not: one of each.
-                    let open_to = |kind: When| {
+                    // Open to any facts, whether the blow was a fall, a bleed or a strike: one
+                    // of each.
+                    let open_to = |kinds: &[When]| {
                         self.of(key).iter().any(|f| {
                             f.role == role
                                 && f.after.is_empty()
-                                && f.when.iter().all(|when| *when == kind)
+                                && f.when.iter().all(|when| kinds.contains(when))
                         })
                     };
-                    let open = open_to(When::Fall) && open_to(When::NotFall);
+                    let open = open_to(&[When::Fall])
+                        && open_to(&[When::NotFall, When::NotBled])
+                        && open_to(&[When::Bled]);
                     if count < AT_LEAST || !open {
                         return Err(format!(
                             "angle {:?} asks for {key:?} as {role:?}: {count} fragments, \
@@ -599,7 +629,14 @@ impl Words {
         }
         for (_, fragments) in &self.fragments {
             for fragment in fragments {
-                if let Some(on) = fragment.on.iter().find(|on| !ids.contains(on.as_str())) {
+                let missing = fragment.on.iter().find(|on| match on {
+                    On::Id(id) => !ids.contains(id.as_str()),
+                    On::Of(key, role) => !self
+                        .of(*key)
+                        .iter()
+                        .any(|f| f.role == *role && f.id != fragment.id),
+                });
+                if let Some(on) = missing {
                     return Err(format!(
                         "fragment {:?} hangs on no fragment {on:?}",
                         fragment.id

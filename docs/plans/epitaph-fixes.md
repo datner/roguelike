@@ -3,7 +3,7 @@ permalink: roguelike/plans/epitaph-fixes
 title: epitaph-fixes
 type: note
 status: open
-open_slices: 4
+open_slices: 3
 ---
 
 # Plan: epitaph-fixes — the account of a real death, read by the owner
@@ -132,7 +132,7 @@ good at …, for what that was worth") becomes a telling of a new occasion, `Lif
 Done when: the new tests pass and the first failed before the change, `scripts/check.sh
 --changed` is green, the slice is marked done and committed.
 
-### 2. A bleeding death is told as bleeding — open (development)
+### 2. A bleeding death is told as bleeding — done (development)
 
 - Add `Bled` and `NotBled` to the fragment conditions in `telling/words.rs`, beside `Fall` and
   `NotFall`, reading `Fact::Blow { bled, .. }`.

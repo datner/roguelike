@@ -1027,10 +1027,11 @@ fn realise(
                 }
                 let Some(host) = lines.last() else { break };
                 // One clause or phrase a sentence, so a sentence never runs on.
-                let host_last = host.told.last().map(|t| t.fragment.as_str());
+                let host_last = host.told.last();
                 if host.told.len() >= 2
                     || (!fragment.on.is_empty()
-                        && !host_last.is_some_and(|id| fragment.on.iter().any(|on| on == id)))
+                        && !host_last
+                            .is_some_and(|told| fragment.on.iter().any(|on| on.holds(told))))
                 {
                     continue;
                 }
@@ -1150,7 +1151,7 @@ mod tests {
     use crate::telling::facts::{SkillKind, Weighed};
     use crate::telling::ledger::Pool;
     use crate::telling::samples;
-    use crate::telling::words::Cond;
+    use crate::telling::words::{Cond, When};
 
     fn words() -> Words {
         let data = crate::testkit::data();
@@ -1310,6 +1311,63 @@ mod tests {
                 for line in &telling.lines {
                     assert!(words_in(&line.text) <= SENTENCE_WORDS, "{}", line.text);
                     assert!(!line.text.contains(['{', '}', '!']), "{}", line.text);
+                }
+            }
+        }
+    }
+
+    /// Every fragment id a telling used for the blow.
+    fn blow_fragments(telling: &Telling) -> Vec<&str> {
+        telling
+            .lines
+            .iter()
+            .flat_map(|line| &line.told)
+            .filter(|told| told.fact == Key::Blow)
+            .map(|told| told.fragment.as_str())
+            .collect()
+    }
+
+    #[test]
+    fn a_bleeding_death_is_told_only_by_bled_fragments() {
+        let words = words();
+        let sample = samples::bleeder();
+        let bled: Vec<&str> = words
+            .of(Key::Blow)
+            .iter()
+            .filter(|f| f.when.contains(&When::Bled))
+            .map(|f| f.id.as_str())
+            .collect();
+        assert!(!bled.is_empty());
+        for seed in 0..200 {
+            let telling = tell(
+                &words,
+                Occasion::Death,
+                &sample.about,
+                &sample.facts,
+                &Speaker::narrator(),
+                seed,
+            );
+            for id in blow_fragments(&telling) {
+                assert!(bled.contains(&id), "{id} told a bleed: {telling:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn no_telling_of_any_sample_says_did_for() {
+        let words = words();
+        for sample in samples::all() {
+            for seed in 0..200 {
+                let telling = tell(
+                    &words,
+                    Occasion::Death,
+                    &sample.about,
+                    &sample.facts,
+                    &Speaker::narrator(),
+                    seed,
+                );
+                for line in &telling.lines {
+                    assert!(!line.text.contains("did for"), "{}", line.text);
                 }
             }
         }

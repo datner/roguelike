@@ -187,6 +187,35 @@ pub fn faller() -> Sample {
     }
 }
 
+/// Bled out from a cut a goblin gave, on the second floor.
+#[must_use]
+pub fn bleeder() -> Sample {
+    Sample {
+        name: "bleeder",
+        about: About {
+            name: String::from("Ilse"),
+            pronoun: Pronoun::She,
+            dungeon: Some(String::from("the Caves")),
+        },
+        facts: facts(vec![
+            (
+                Fact::Blow {
+                    by: String::from("the bleeding"),
+                    amount: 2,
+                    who: Some(String::from("goblin")),
+                    fall: false,
+                    bled: true,
+                },
+                60,
+            ),
+            (Fact::Numbers(1), 50),
+            depth(2, false),
+            skill("Dagger", 3, SkillKind::Melee),
+            (Fact::Hurt { health: 4 }, 60),
+        ]),
+    }
+}
+
 /// A ruin at camp, years after the life ended below: the death's facts (the tired archer's)
 /// and what camp knew, weighed as `facts::of_life` weighs them. A person at camp knows only
 /// `facts::CAMP_KNOWS` of it.
@@ -234,7 +263,14 @@ pub fn ruin() -> Sample {
 /// Every named set, in the order the samples print them.
 #[must_use]
 pub fn all() -> Vec<Sample> {
-    vec![tired_archer(), bare(), rich(), sleeper(), faller()]
+    vec![
+        tired_archer(),
+        bare(),
+        rich(),
+        sleeper(),
+        faller(),
+        bleeder(),
+    ]
 }
 
 /// A floor to arrive at: its families, weighed by `facts::arrival` as play weighs them.
