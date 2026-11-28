@@ -9,7 +9,9 @@
         // has: the naive player of the GDD's Fights.
         (
             builds: ["pit fighter", "duelist", "hedge mage", "wanderer", "fletcher",
-                "pit fighter (careful)", "duelist (careful)", "wanderer (careful)"],
+                "pit fighter (careful)", "duelist (careful)", "wanderer (careful)",
+                "pit fighter (competent)", "duelist (competent)", "hedge mage (competent)",
+                "wanderer (competent)", "fletcher (competent)"],
             dives: [
                 (name: "Caves", dungeon: "Caves"),
                 (name: "Caves in the Embers", dungeon: "Caves", phase: "Embers"),
@@ -20,7 +22,8 @@
         // dives of their own play make of them (the "after" builds are dressed from the start
         // builds' runs, so those come with them).
         (
-            builds: ["sabre", "tri-sword", "sabre after 10", "tri-sword after 10"],
+            builds: ["sabre", "tri-sword", "sabre after 10", "tri-sword after 10",
+                "sabre (competent)", "tri-sword (competent)"],
             dives: [(name: "Caves", dungeon: "Caves")],
         ),
     ],

@@ -119,7 +119,7 @@ pub struct Build {
 
 impl Build {
     /// `tactics` are exactly the ones `tier` plays with: none for naive, `Chokepoint` for
-    /// careful, and for competent that plus every competent tactic (none exist yet).
+    /// careful, and for competent that plus every competent tactic built so far (`Equip`, `Close`).
     pub fn check_tier(&self) -> Result<(), String> {
         let want = self.tier.tactics();
         let missing = want.iter().find(|t| !self.tactics.contains(t));
@@ -164,7 +164,8 @@ impl Tier {
     pub fn tactics(self) -> Vec<Tactic> {
         match self {
             Tier::Naive => Vec::new(),
-            Tier::Careful | Tier::Competent => vec![Tactic::Chokepoint],
+            Tier::Careful => vec![Tactic::Chokepoint],
+            Tier::Competent => vec![Tactic::Chokepoint, Tactic::Equip, Tactic::Close],
         }
     }
 }
@@ -175,6 +176,12 @@ pub enum Tactic {
     /// Against a group, back to the nearest corridor or doorway and fight
     /// there, where the outnumbered rule can add at most one foe.
     Chokepoint,
+    /// After a pickup, wear an armour piece that beats the slot's and wield a weapon of a skill
+    /// the build trains that hits harder than the held one (competent tier).
+    Equip,
+    /// Against a ranged foe out of reach, sprint when stamina allows and step to the tile that
+    /// breaks its line (a boulder, a corner) on the way (competent tier).
+    Close,
 }
 
 /// One entry of a build's policy, tried every turn in order. One the game

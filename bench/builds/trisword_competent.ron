@@ -1,0 +1,11 @@
+(
+    name: "tri-sword (competent)",
+    note: "the sabre build performing the tri-sword form; wears better finds, fights groups from a chokepoint and closes on ranged foes",
+    extends: "tri-sword",
+    skills: {"Melee": 5, "Sword": 5, "Slash": 5, "Pierce": 5, "One-handed": 5},
+    equipment: ["Sabre", "Torch"],
+    techniques: ["HorizontalSlash", "VerticalSlash", "Stab"],
+    policy: [Perform("Stab"), Perform("VerticalSlash"), Perform("HorizontalSlash"), Bump],
+    tactics: [Chokepoint, Equip, Close],
+    tier: Competent,
+)

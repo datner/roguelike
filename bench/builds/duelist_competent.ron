@@ -1,0 +1,10 @@
+// The duelist who wears what it finds, backs into a corridor and closes on archers.
+(
+    name: "duelist (competent)",
+    note: "a new duelist that wears better finds, fights groups from a chokepoint and closes on ranged foes",
+    extends: "duelist",
+    origin: "Duelist",
+    policy: [Perform("Trip"), Bump],
+    tactics: [Chokepoint, Equip, Close],
+    tier: Competent,
+)

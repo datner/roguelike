@@ -3,7 +3,7 @@ permalink: roguelike/plans/bot-bracket
 title: bot-bracket
 type: note
 status: open
-open_slices: 4
+open_slices: 3
 ---
 
 # Plan: bot-bracket (naive, careful and competent bots, calibrated against real play)
@@ -147,7 +147,7 @@ Done when: tests pass, the report is committed, the page's sweep axis reads "ski
 
 Done when: tests pass; `scripts/check.sh --changed` is green.
 
-### 4. Equip and close — open (development)
+### 4. Equip and close — done (development)
 
 - `Tactic::Equip`, `Tactic::Close` as in Decisions; competent twins of the seven origin builds
   (`<name> (competent)`, `extends` the naive one, `tier: Competent`), tactics so far.

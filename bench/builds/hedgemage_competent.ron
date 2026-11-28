@@ -1,0 +1,10 @@
+// The hedge mage who wears what it finds, backs into a corridor and closes on archers.
+(
+    name: "hedge mage (competent)",
+    note: "a new hedge mage that wears better finds, fights groups from a chokepoint and closes on ranged foes",
+    extends: "hedge mage",
+    origin: "HedgeMage",
+    policy: [Cast("Firebolt"), Cast("ArcaneLance"), Cast("MagicMissile"), Bump],
+    tactics: [Chokepoint, Equip, Close],
+    tier: Competent,
+)

@@ -1,0 +1,10 @@
+// The pit fighter who wears what it finds, backs into a corridor and closes on archers.
+(
+    name: "pit fighter (competent)",
+    note: "a new pit fighter that wears better finds, fights groups from a chokepoint and closes on ranged foes",
+    extends: "pit fighter",
+    origin: "PitFighter",
+    policy: [Perform("Headbutt"), Perform("Trip"), Bump],
+    tactics: [Chokepoint, Equip, Close],
+    tier: Competent,
+)

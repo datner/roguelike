@@ -1,0 +1,10 @@
+(
+    name: "sabre (competent)",
+    note: "sabre and a torch, the slashing skills at 5; wears better finds, fights groups from a chokepoint and closes on ranged foes",
+    extends: "sabre",
+    skills: {"Melee": 5, "Sword": 5, "Slash": 5, "One-handed": 5},
+    equipment: ["Sabre", "Torch"],
+    policy: [Bump],
+    tactics: [Chokepoint, Equip, Close],
+    tier: Competent,
+)

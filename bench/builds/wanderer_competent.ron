@@ -1,0 +1,10 @@
+// The wanderer who wears what it finds, backs into a corridor and closes on archers.
+(
+    name: "wanderer (competent)",
+    note: "a new wanderer that wears better finds, fights groups from a chokepoint and closes on ranged foes",
+    extends: "wanderer",
+    origin: "Wanderer",
+    policy: [Perform("Trip"), Draw(far: 4), Fire, Bump],
+    tactics: [Chokepoint, Equip, Close],
+    tier: Competent,
+)

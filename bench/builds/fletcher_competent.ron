@@ -1,0 +1,11 @@
+// The fletcher who wears what it finds, backs into a corridor and closes on archers.
+(
+    name: "fletcher (competent)",
+    note: "a new wanderer who makes arrows, wears better finds, fights groups from a chokepoint and closes on ranged foes",
+    extends: "fletcher",
+    origin: "Wanderer",
+    policy: [Draw(far: 4), Fire, Bump],
+    crafts: ["Arrow"],
+    tactics: [Chokepoint, Equip, Close],
+    tier: Competent,
+)

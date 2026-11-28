@@ -267,6 +267,8 @@ fn floor(state: &mut GameState, build: &Build) -> (FloorRun, Option<End>) {
             *fight.get_or_insert(0) += 1;
             let kind = if retreat(state, build) {
                 "step back".to_string()
+            } else if close(state, build, target) {
+                "close".to_string()
             } else {
                 act(state, build, target).unwrap_or_else(|| {
                     time::submit(state, Command::from(Wait { actor: player }));
@@ -321,6 +323,12 @@ fn floor(state: &mut GameState, build: &Build) -> (FloorRun, Option<End>) {
                 continue;
             }
             resting = false;
+            if equip_better(state, build) {
+                (exploring, resting) = (false, false);
+                run.keypresses += 1;
+                run.turns += 1;
+                continue;
+            }
             if craft(state, build) {
                 (exploring, resting) = (false, false);
                 run.keypresses += 1;
@@ -512,6 +520,116 @@ fn to_chokepoint(state: &mut GameState) -> bool {
             .collect();
     }
     false
+}
+
+/// An armour piece's weight, if it is one.
+fn armour_of(state: &GameState, item: Entity) -> Option<i32> {
+    state
+        .world
+        .get::<&crate::damage_type::Armor>(item)
+        .ok()
+        .map(|armor| armor.weight())
+}
+
+/// A weapon's average blow (doubled, to stay whole), if it is one: the blueprint's, as the
+/// doll rows are not at hand inside one dive.
+fn weapon_of(state: &GameState, item: Entity) -> Option<i32> {
+    state
+        .world
+        .get::<&crate::entity::Weapon>(item)
+        .ok()
+        .map(|weapon| weapon.min + weapon.max)
+}
+
+/// `Tactic::Equip`: wears one carried armour piece that beats what its slot holds, or wields a
+/// carried weapon of skills the build already trains that hits harder than the held one (never
+/// displacing something that is not a weapon). One keypress. Whether it did.
+fn equip_better(state: &mut GameState, build: &Build) -> bool {
+    if !build.tactics.contains(&Tactic::Equip) {
+        return false;
+    }
+    let player = state.player;
+    let pack = crate::holding::carried(&state.world, player);
+    let pick = pack.into_iter().find(|&item| {
+        let Ok((_, displaced)) = crate::equipment::plan_equip(state, player, item, None) else {
+            return false;
+        };
+        if let Some(new) = armour_of(state, item) {
+            return new > displaced.and_then(|old| armour_of(state, old)).unwrap_or(0);
+        }
+        let Some(new) = weapon_of(state, item) else {
+            return false;
+        };
+        let trained = state
+            .world
+            .get::<&crate::entity::Trains>(item)
+            .is_ok_and(|trains| {
+                !trains.0.is_empty()
+                    && trains
+                        .0
+                        .iter()
+                        .all(|&skill| crate::skill::xp(&state.world, player, skill) > 0)
+            });
+        trained && displaced.is_none_or(|old| weapon_of(state, old).is_some_and(|held| new > held))
+    });
+    let Some(item) = pick else {
+        return false;
+    };
+    time::submit(
+        state,
+        Command::from(crate::verbs::Equip {
+            actor: player,
+            item,
+            part: None,
+        }),
+    );
+    !crate::holding::carried(&state.world, player).contains(&item)
+}
+
+/// `Tactic::Close`: against a ranged foe out of reach, sprints when stamina allows and takes one
+/// step nearer, preferring a tile its line to the foe does not cross (a boulder or a wall on the
+/// way). Walks on a sprint only while such a foe is out of reach. Whether it moved; `false`
+/// means act as the naive bot.
+fn close(state: &mut GameState, build: &Build, target: Entity) -> bool {
+    if !build.tactics.contains(&Tactic::Close) {
+        return false;
+    }
+    let player = state.player;
+    let (Some(from), Some(foe)) = (position(state, player), position(state, target)) else {
+        return false;
+    };
+    let here = crate::ranged::distance(from, foe);
+    let sprinting = crate::sprint::is_sprinting(state, player);
+    if here <= 1 || !crate::ai::ranged_foe(state, target) {
+        if sprinting {
+            take_turn(state, PlayerAction::Sprint);
+        }
+        return false;
+    }
+    if !sprinting && crate::sprint::refusal(state, player).is_none() {
+        take_turn(state, PlayerAction::Sprint);
+    }
+    let mut best: Option<((bool, i32), Dir)> = None;
+    for dir in Dir::ALL {
+        let (dx, dy) = dir.delta();
+        let to = (from.0 + dx, from.1 + dy);
+        let nearer = crate::ranged::distance(to, foe);
+        if nearer >= here || !crate::ai::passable(state, player, Position { x: to.0, y: to.1 }) {
+            continue;
+        }
+        let covered = crate::ranged::in_cover(state, foe, to)
+            || !crate::ranged::flight(state, target, foe, to, here + 1)
+                .path
+                .contains(&to);
+        let key = (!covered, nearer);
+        if best.is_none_or(|(held, _)| key < held) {
+            best = Some((key, dir));
+        }
+    }
+    let Some((_, dir)) = best else {
+        return false;
+    };
+    time::submit(state, Command::from(Move { actor: player, dir }))
 }
 
 /// The first entry of the policy the game takes, at `target`.
@@ -784,6 +902,95 @@ mod tests {
         let mut state = room_and_corridor(&[(3, 2)]);
         assert!(!retreat(&mut state, &careful()));
         assert_eq!(position(&state, state.player), Some((6, 4)));
+    }
+
+    fn competent() -> Build {
+        Build {
+            tactics: vec![Tactic::Chokepoint, Tactic::Equip, Tactic::Close],
+            tier: crate::balance::Tier::Competent,
+            ..bumper()
+        }
+    }
+
+    /// A carried piece for the feet slot, of the given armour.
+    fn carry_boots(state: &mut GameState, armour: i32) -> Entity {
+        let player = state.player;
+        crate::testkit::thing("boots")
+            .item()
+            .fits(crate::entity::PartKind::Feet)
+            .armor(armour)
+            .carried_by(player)
+            .make(state)
+    }
+
+    #[test]
+    fn a_competent_bot_wears_the_better_armour_it_picked_up() {
+        let mut state = room_and_corridor(&[]);
+        let boots = carry_boots(&mut state, 50);
+        assert!(
+            !equip_better(&mut state, &bumper()),
+            "a naive bot never does"
+        );
+        assert!(equip_better(&mut state, &competent()));
+        let worn = crate::equipment::equipped(&state.world, state.player);
+        assert!(worn.iter().any(|&(item, _)| item == boots));
+        assert!(
+            !equip_better(&mut state, &competent()),
+            "nothing left to wear"
+        );
+    }
+
+    #[test]
+    fn a_competent_bot_leaves_worse_armour_in_the_pack() {
+        let mut state = room_and_corridor(&[]);
+        let player = state.player;
+        let good = carry_boots(&mut state, 50);
+        assert!(equip_better(&mut state, &competent()));
+        let poor = carry_boots(&mut state, 1);
+        assert!(!equip_better(&mut state, &competent()));
+        assert!(crate::holding::carried(&state.world, player).contains(&poor));
+        let worn = crate::equipment::equipped(&state.world, player);
+        assert!(worn.iter().any(|&(item, _)| item == good));
+    }
+
+    /// An archer at the west end of the row, a boulder two tiles before the bot.
+    fn archer_across_a_boulder() -> (GameState, Entity) {
+        let mut state = room_and_corridor(&[]);
+        state.map.set(3, 4, Tile::Boulder);
+        let player = state.player;
+        *state.world.get::<&mut Position>(player).unwrap() = Position { x: 5, y: 4 };
+        let archer = state
+            .spawn(crate::spawn::Spawn::blueprint("GoblinArcher").at(1, 4))
+            .unwrap();
+        let quiver = crate::equipment::equipped(&state.world, archer)
+            .into_iter()
+            .map(|(item, _)| item)
+            .find(|&item| state.world.satisfies::<&crate::entity::Quiver>(item))
+            .unwrap();
+        state
+            .spawn(crate::spawn::Spawn::blueprint("Arrow").carried_by(quiver))
+            .unwrap();
+        crate::fov::update(&mut state);
+        (state, archer)
+    }
+
+    #[test]
+    fn a_competent_bot_closes_on_an_archer_from_behind_the_boulder() {
+        let (mut state, archer) = archer_across_a_boulder();
+        assert!(
+            crate::ai::ranged_foe(&state, archer),
+            "{:?}",
+            crate::ranged::ready_fire(&state, archer).err()
+        );
+        assert!(close(&mut state, &competent(), archer));
+        assert_eq!(position(&state, state.player), Some((4, 4)));
+    }
+
+    #[test]
+    fn a_naive_bot_does_not_close() {
+        let (mut state, archer) = archer_across_a_boulder();
+        assert!(!close(&mut state, &bumper(), archer));
+        assert_eq!(position(&state, state.player), Some((5, 4)));
     }
 
     /// Pairing builds by seed (balance-stats slice 8) holds only if the floors are the seed's.
