@@ -29,6 +29,8 @@ you which meaning keeps the bare word.
 - **palette** — what a phase does to the world's colours: how much colour things keep, the tone the rest leans to, the colour of the held light and of the dark (the `look` plan; until slice 2 only the mock shots have one). Say: "theme" is `gui's` fonts and chrome (`theme.rs`), never a palette.
 - **encounter** — a group of creatures placed together on a floor (`dungeon::Encounter`); its creatures are members.
 - **spot** — the kind of ground an encounter is placed on (`dungeon::Spot`).
+- **vault** — a handmade layout with its creatures and things, stamped into a rolled floor when its conditions hold (`vault::Vault`, `data/vaults/`; the `vaults` plan). Say: not "prefab"; not "room", which is the Castle generator's.
+- **rope** — the one-armed man's rope (`Tile::Rope`): laid only by his vault, climbed like stairs up to go home. Not the find "a rope down a chasm".
 - **zone** — the chunk of world the simulation pages in (`zone.rs`, ADR 0009). Say: "area" is a spell's shape (`area.rs`), "room" is the generator's.
 
 ## Content and rules

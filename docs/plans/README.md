@@ -125,7 +125,7 @@ that plan's section, so a system is judged once, whole.
 `scripts/connections.sh` checks this, run by `scripts/check.sh`. A new system joins the list below
 when its first plan is written.
 
-Systems: skills, styles, discovery, techniques, spells, combat, lore, training, origins, phases, dives, legacy, health, ai, factions, situations, talking, crafting, endings, judgement, settlers, encounters, telling
+Systems: skills, styles, discovery, techniques, spells, combat, lore, training, origins, phases, dives, legacy, health, ai, factions, situations, talking, crafting, endings, judgement, settlers, encounters, telling, vaults
 
 ## Template
 

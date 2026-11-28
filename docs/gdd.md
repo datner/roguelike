@@ -294,6 +294,10 @@ one-armed man**, since Wanderer is an origin.
   wrong, and one is about a thing below that did not fit. They are log lines; walking on ends them.
 - **The camp is his.** The fire, the workbench and the pot are what he left, which is why a first
   life has them.
+- **His rope is a way home.** It hangs in the place he lost the arm and climbs to camp like stairs
+  up: how he got out with one arm, and why his true line is "follow it and you find the way back
+  up". It is the one authored exception to "between landings the only way is down", and exists
+  only on a first dive (the owner's call; the `vaults` plan).
 - **What he left is below.** On the first stretch: his rope, and the place where he lost the arm,
   with what took it still there and what he dropped still beside it. It is above par for its
   depth and can be gone round. So the first life already digs up a predecessor's history, before
