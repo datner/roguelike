@@ -3,7 +3,7 @@ title: first-hour
 type: note
 permalink: roguelike/plans/first-hour
 status: open
-open_slices: 5
+open_slices: 3
 ---
 
 # Plan: first-hour (a first life that needs no wiki)
@@ -211,7 +211,7 @@ beside it.
 Done when: `cargo test -p game hint` passes, `scripts/check.sh --changed` is green, the slice is
 marked done and committed.
 
-### 7. What he left below — open (design)
+### 7. What he left below — done (design)
 
 - If slice 6 is not done, stop and report.
 - Add the two vaults `vault::FIRST_DIVE` names, `data/vaults/LostArm.ron` and
@@ -232,6 +232,26 @@ marked done and committed.
 
 Done when: `cargo test -p game the_shipped` passes, `scripts/check.sh --changed` is green, the slice
 is marked done and committed.
+
+As built (all `[Claude]` drafts, the owner's to rewrite):
+- **What took the arm is a big rat** (`BigRat`, inheriting `Rat`: 14 health, blows 2–4, the rat's
+  speed and hearing, `R`), not the goblin with a cleaver he tells of: his wrong line is wrong about
+  the kind, out of pride, and the truth is on the floor for whoever looks. Why a rat: the
+  Stillness' Caves hold goblins and the rat only (`setting`, Decisions), and a fast sleeper is
+  what makes going round, not running, the careful answer.
+- **`LostArm`** (13×12, one way in at the bottom): straight up through the den passes the big rat
+  asleep with his `Sabre` beside it (what he dropped: the greedy choice); a corridor round the
+  right keeps four tiles from it (a rat hears from three) and reaches the rope from above.
+- **`FirstSign`** is a diamond of floor (9×7) round a `BlueFlame`: "A flame on bare stone, with
+  nothing under it to burn. It is blue. It leans, though no air moves." It matches his torch
+  burning blue; it is a thing with a `Note`, read by the look cursor (`lore::inspect`). Its size
+  is for fit: a 7×5 one missed an on-the-way site on 2 of 50 first dives.
+- The `sign` hint (slice 6's draft named the look cursor) now reads "What does not fit the place
+  is worth a closer look."
+- Tests: `vault::tests::his_vaults_fit_every_first_dive` (both shipped vaults on exactly one floor
+  above the landing for seeds 0..50) and `camp::tests::the_first_sign_is_met_on_the_first_dive_with_its_hint`
+  (a real first dive meets the sign, and seeing it logs the shipped hint). A first dive whose floor
+  has no fitting site still drops a vault (`vaults`, Decisions); none did in 50 seeds.
 
 ### 8. He was here — open (development)
 

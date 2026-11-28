@@ -850,4 +850,49 @@ mod tests {
             }
         }
     }
+
+    /// The one-armed man's two vaults, as shipped, find a site on every first dive of the
+    /// shipped camp's `first_dive`: a dive that drops one would miss its scene.
+    #[test]
+    fn his_vaults_fit_every_first_dive() {
+        let blueprints = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
+        let fixed = blueprints
+            .camp()
+            .and_then(|camp| camp.first_dive.clone())
+            .expect("the shipped camp fixes the first dive");
+        let dungeon = blueprints.dungeon(&fixed.dungeon).unwrap();
+        let stamp = Stamp {
+            vaults: blueprints.vaults(),
+            rarities: blueprints.rarities(),
+            first: true,
+        };
+        let above: Vec<u32> = (1..).take_while(|&f| !dungeon.is_landing(f)).collect();
+        let mut missed = Vec::new();
+        for seed in 0..50 {
+            let built: Vec<_> = above
+                .iter()
+                .map(|&floor| {
+                    crate::dive::build(
+                        seed,
+                        dungeon,
+                        &fixed.dungeon,
+                        &fixed.phase,
+                        1,
+                        floor,
+                        Some(&stamp),
+                    )
+                })
+                .collect();
+            for key in FIRST_DIVE {
+                let on = built
+                    .iter()
+                    .filter(|floor| floor.vaults.iter().any(|v| v.key == key))
+                    .count();
+                if on != 1 {
+                    missed.push(format!("{key} on {on} floors (seed {seed})"));
+                }
+            }
+        }
+        assert!(missed.is_empty(), "{missed:?}");
+    }
 }

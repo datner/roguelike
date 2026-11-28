@@ -350,6 +350,74 @@ pub(crate) mod tests {
         assert!(open.iter().all(|view| view.refused.is_none()));
     }
 
+    /// The shipped `FirstSign` vault is met on a first dive, and seeing its thing logs the
+    /// shipped `FirstSign` hint.
+    #[test]
+    fn the_first_sign_is_met_on_the_first_dive_with_its_hint() {
+        use crate::input::PlayerAction;
+        let blueprints = shipped();
+        let fixed = blueprints
+            .camp()
+            .and_then(|camp| camp.first_dive.clone())
+            .expect("the shipped camp fixes the first dive");
+        let text = blueprints
+            .hints()
+            .all()
+            .iter()
+            .find(|hint| hint.trigger == crate::hint::Trigger::FirstSign)
+            .map(|hint| hint.text.clone())
+            .expect("a shipped hint for the first sign");
+        let mut state = at_entrance(blueprints, &fixed.dungeon, &[]);
+        crate::time::take_turn(&mut state, PlayerAction::Descend);
+        let sign = loop {
+            let found = state
+                .vaults
+                .iter()
+                .find(|placed| placed.key == crate::vault::FIRST_DIVE[1])
+                .and_then(|placed| placed.things.first().map(|(at, _)| *at));
+            if let Some(at) = found {
+                break at;
+            }
+            let crate::dive::Place::Floor { floor, .. } = state.place else {
+                panic!("left the dive before the sign");
+            };
+            let landing = state
+                .blueprints
+                .dungeon(&fixed.dungeon)
+                .is_some_and(|dungeon| dungeon.is_landing(floor));
+            assert!(!landing, "no sign above the first landing");
+            let stairs = (0..state.map.height)
+                .flat_map(|y| (0..state.map.width).map(move |x| (x, y)))
+                .find(|&(x, y)| state.map.get(x, y) == Some(&crate::map::Tile::StairsDown))
+                .expect("stairs down");
+            *state
+                .world
+                .get::<&mut crate::entity::Position>(state.player)
+                .unwrap() = crate::entity::Position {
+                x: stairs.0,
+                y: stairs.1,
+            };
+            crate::time::take_turn(&mut state, PlayerAction::Descend);
+        };
+        let seen = |state: &crate::state::GameState| {
+            state
+                .log
+                .recent_with_kind(10_000)
+                .filter(|(line, ..)| **line == text)
+                .count()
+        };
+        assert_eq!(seen(&state), 0, "the hint waits for the sign");
+        *state
+            .world
+            .get::<&mut crate::entity::Position>(state.player)
+            .unwrap() = crate::entity::Position {
+            x: sign.0,
+            y: sign.1,
+        };
+        state.run(crate::command::Command::UpdateFov);
+        assert_eq!(seen(&state), 1);
+    }
+
     #[test]
     fn a_rope_climbs_home() {
         use crate::input::PlayerAction;

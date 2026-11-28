@@ -302,9 +302,12 @@ one-armed man**, since Wanderer is an origin.
 - **What he left is below.** On the first stretch: his rope, and the place where he lost the arm,
   with what took it still there and what he dropped still beside it. It is above par for its
   depth and can be gone round. So the first life already digs up a predecessor's history, before
-  the player has a predecessor of their own.
+  the player has a predecessor of their own. **[Claude]** What took it is a big rat asleep in its
+  den, not the goblin he tells of; his sabre lies beside it, and a corridor round reaches the rope
+  out of its hearing.
 - **The thing that did not fit is the first sign**, placed by a vault so that every first dive
-  meets it.
+  meets it. **[Claude]** A blue flame on bare stone, with nothing to burn, leaning in still air:
+  the torch that burned blue in his telling.
 - **Only this is authored**: his lines and two vaults in an otherwise rolled layout. Nothing is
   taken out of the player's hands, and later lives get no such scene.
 - **Not the stranger.** Someone who knows more than they say is a narrator who knows, which the

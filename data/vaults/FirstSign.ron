@@ -1,0 +1,20 @@
+// The thing that did not fit, the first sign (docs/plans/first-hour.md, slice 7; docs/gdd.md,
+// The first dive). One of `vault::FIRST_DIVE`: laid once on a lineage's first dive, above the
+// first way-landing, and never rolled; so only `layout`, `things` and `site` are read. On the
+// way: every first dive walks within two tiles of it.
+// [Claude] draft: the layout and what stands in it.
+(
+    layout: [
+        "   ...   ",
+        "  .....  ",
+        " ....... ",
+        "....*....",
+        " ....... ",
+        "  .....  ",
+        "   ...   ",
+    ],
+    things: {
+        '*': (blueprint: "BlueFlame"),
+    },
+    site: OnTheWay,
+)

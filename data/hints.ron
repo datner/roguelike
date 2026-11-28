@@ -30,5 +30,5 @@
     // [Claude] draft
     (key: "bench", trigger: Workbench, text: "The bench lends the worth of what goes into it to what comes out."),
     // [Claude] draft
-    (key: "sign", trigger: FirstSign, text: "Move the look cursor onto a sign to read what it says."),
+    (key: "sign", trigger: FirstSign, text: "What does not fit the place is worth a closer look."),
 ]

@@ -1,0 +1,29 @@
+// Where the one-armed man lost the arm (docs/plans/first-hour.md, slice 7; docs/gdd.md, The
+// first dive). One of `vault::FIRST_DIVE`: laid once on a lineage's first dive, above the first
+// way-landing, and never rolled; so only `layout`, `things` and `site` are read.
+//
+// One way in, at the bottom. Straight up through the den passes what took the arm, asleep, with
+// his sabre beside it; the corridor round the right keeps four tiles from it (a rat hears from
+// three) and reaches his rope from above. The rope climbs home.
+// [Claude] draft: the layout, the sleeper and what he dropped.
+(
+    layout: [
+        "#############",
+        "#|.,........#",
+        "#...#######.#",
+        "##.########.#",
+        "#....######.#",
+        "#..s.######.#",
+        "#.,R.######.#",
+        "#....######.#",
+        "#....######.#",
+        "##.########.#",
+        "#...........#",
+        "######.######",
+    ],
+    things: {
+        'R': (blueprint: "BigRat", asleep: true),
+        's': (blueprint: "Sabre"),
+    },
+    site: Aside,
+)

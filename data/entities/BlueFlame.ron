@@ -1,0 +1,11 @@
+// The thing that did not fit, the first sign (docs/gdd.md, The first dive;
+// Signs and understanding). Only the `FirstSign` vault lays it. Looking at it
+// says what is seen and draws no conclusion (docs/bible.md, A sign).
+// [Claude] draft: the name and the words.
+(
+    components: [
+        Name("blue flame"), // [Claude] draft
+        Appearance(glyph: '*', fg: (110, 150, 255), bg: (0, 0, 0)),
+        Note("A flame on bare stone, with nothing under it to burn. It is blue. It leans, though no air moves."), // [Claude] draft
+    ],
+)
