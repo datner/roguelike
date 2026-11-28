@@ -1,8 +1,8 @@
 //! Balance bench entry point, run as `cargo balance` (docs/plans/bench-cli.md). With no mode it
 //! runs everything and rewrites `bench/report.md` and `bench/report.json`, then says what moved;
-//! `--check` compares instead and fails if anything moved; `--print` prints; `--page FILE` writes
-//! the readable page (`bench/page.html` filled in, with what moved since the committed JSON);
-//! `--calibrate [FILE]` reads a `playtime.csv` (the gui's, by default) and prints keypresses an
+//! `--check` compares instead and fails if anything moved; `--print` prints; `--full --page FILE`
+//! writes the readable page (`bench/page.html` filled in with the raw rows and statistics of the
+//! report run it just made, and what moved since the committed JSON); `--calibrate [FILE]` reads a `playtime.csv` (the gui's, by default) and prints keypresses an
 //! hour. `--seeds N` sets the doll and the dive seeds alike; `--build`, `--scenario`, `--dive`
 //! (each repeatable), `--dolls` and `--dives` narrow a run. A run unlike the committed one
 //! (narrowed, or other seeds) only prints.
@@ -71,8 +71,11 @@ fn run() -> Result<(), String> {
             other => return Err(format!("unknown argument {other:?}")),
         }
     }
-    if full && matches!(mode, Mode::Check | Mode::Page(_)) {
-        return Err("--full is not a check, and its --page comes with the headlines".into());
+    if full && mode == Mode::Check {
+        return Err("--full is not a check".into());
+    }
+    if !full && matches!(mode, Mode::Page(_)) {
+        return Err("--page draws the report run's raw rows: add --full".into());
     }
     // Only a run like the committed one may stand for it or be compared with it.
     let comparable = only.is_full() && seeds.is_none();
@@ -105,6 +108,16 @@ fn run() -> Result<(), String> {
         let path = root.join("raw.json");
         std::fs::write(&path, &raw).map_err(|err| format!("{}: {err}", path.display()))?;
         eprintln!("wrote {} ({} bytes)", path.display(), raw.len());
+        if let Mode::Page(out) = &mode {
+            // The page's other panels draw the indicator run's numbers; the raw rows are the report run's.
+            let rows = bench::measure(&blueprints, &bench, bench::SEEDS)?;
+            let indicator = bench::measure_dives(&blueprints, &bench, bench.dives.seeds)?;
+            let numbers = bench::json(&blueprints, &bench, &rows, &indicator, bench::SEEDS);
+            let template = std::fs::read_to_string(root.join("page.html"))
+                .map_err(|err| format!("page.html: {err}"))?;
+            let page = bench::page(&template, &numbers, committed_json().as_deref(), &raw);
+            std::fs::write(out, page).map_err(|err| format!("{out}: {err}"))?;
+        }
         return Ok(());
     }
     // `--seeds` sets both, for a quick look; else each its own default.
@@ -145,13 +158,8 @@ fn run() -> Result<(), String> {
             }
             Err("balance moved: run `cargo balance` and commit bench/report.md and .json with the change".into())
         }
-        Mode::Page(path) => {
-            let template = read(&root.join("page.html"))?;
-            write(
-                Path::new(&path),
-                &bench::page(&template, &numbers(), committed_json().as_deref()),
-            )
-        }
+        // Refused above: the page draws the report run's raw rows.
+        Mode::Page(_) => Err("--page draws the report run's raw rows: add --full".into()),
         Mode::Write | Mode::Print => {
             eprint!("{}", bench::moved::summary(&changes.1));
             write(&committed, &report)?;

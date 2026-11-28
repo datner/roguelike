@@ -7,6 +7,7 @@ use std::fmt::Write as _;
 use game::balance::End;
 
 use crate::floors::DiveRow;
+use crate::stats::{Floor, survival_json};
 use crate::text;
 
 pub use crate::sweep::Sweep;
@@ -71,26 +72,39 @@ pub fn json(dives: &[DiveRow], sweep: Option<&Sweep>) -> String {
     let (mut builds, mut causes, mut names) = (Dict::default(), Dict::default(), Dict::default());
     let mut floors: Vec<Vec<i64>> = Vec::new();
     let mut fights: Vec<Vec<i64>> = Vec::new();
+    // The same floors for `stats`, whose subject is a build at a level.
+    let mut subjects = Dict::default();
+    let mut checkpoints: Vec<Floor> = Vec::new();
     for row in dives {
         let build = builds.id(&row.build);
         let dive = names.id(&row.dive.name);
         let level = i64::from(row.level.number());
+        let subject = usize::try_from(subjects.id(&row.name())).unwrap_or(0);
         for (seed, run) in row.runs.iter().enumerate() {
             let mut xp = i64::from(run.start.values().sum::<u32>());
             for (at, floor) in run.floors.iter().enumerate() {
                 xp += i64::from(floor.xp_total());
                 let last = at + 1 == run.floors.len();
-                let end = match (last, run.ended) {
-                    (false, _) => 0,
-                    (true, End::Depth) => 1,
-                    (true, End::Died) => 2,
-                    (true, End::Stuck) => 3,
-                    (true, End::Bottom) => 4,
+                let ended = last.then_some(run.ended);
+                let end = match ended {
+                    None => 0,
+                    Some(End::Depth) => 1,
+                    Some(End::Died) => 2,
+                    Some(End::Stuck) => 3,
+                    Some(End::Bottom) => 4,
                 };
                 let cause = match &floor.died_to {
                     Some(cause) if last && run.ended == End::Died => causes.id(cause),
                     _ => -1,
                 };
+                checkpoints.push(Floor {
+                    subject,
+                    dive: usize::try_from(dive).unwrap_or(0),
+                    run: seed,
+                    floor: u32::try_from(at + 1).unwrap_or(u32::MAX),
+                    end: ended,
+                    cause: usize::try_from(cause).ok(),
+                });
                 for fight in &floor.fights {
                     fights.push(vec![
                         int(floors.len()),
@@ -168,6 +182,11 @@ pub fn json(dives: &[DiveRow], sweep: Option<&Sweep>) -> String {
             &table(&SWEEP_COLUMNS, &sweep_rows)[1..],
         );
     }
+    let _ = write!(
+        out,
+        ",\n\"stats\":{{\"survival\":{}}}",
+        survival_json(&checkpoints, &subjects.0, names.0.len()),
+    );
     out.push_str("}\n");
     out
 }
@@ -261,6 +280,19 @@ mod tests {
             serde_json::json!([[0, 2, 1], [1, 1, 4], [1, 2, 0], [3, 3, 2]])
         );
         assert!(parsed.get("sweep").is_none());
+        // The page reads these by column name; the subject is a build at its level.
+        let survival = &parsed["stats"]["survival"];
+        assert_eq!(survival["subjects"], serde_json::json!(["pit fighter @10"]));
+        assert_eq!(
+            survival["hazard"]["rows"][1],
+            serde_json::json!([0, 0, 2, 2, 1, 0.5, 0.0945, 0.9055])
+        );
+        assert_eq!(survival["km"]["rows"][1][6], serde_json::json!(0.5));
+        assert_eq!(
+            survival["incidence"]["columns"].as_array().unwrap().len(),
+            5
+        );
+        assert_eq!(survival["ratio"]["columns"][3], "ratio");
     }
 
     #[test]

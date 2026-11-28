@@ -2,8 +2,8 @@
 <!--
   The balance bench's readable report (docs/plans/balance.md, slice 6; the
   Floors and Off target panels, docs/plans/floor-bot.md).
-  `cargo balance --page FILE` fills the REPORT and PREVIOUS constants with the bench's
-  JSON; the /balance-report skill may replace the READING comment below
+  `cargo balance --full --page FILE` fills the REPORT and PREVIOUS constants with the bench's
+  JSON and RAW with the report run's raw rows and statistics (balance-stats); the /balance-report skill may replace the READING comment below
   with a short written reading before publishing. Nothing here works out a
   number: it only draws what the bench measured.
 -->
@@ -74,6 +74,12 @@
   details ul { margin: .4rem 0 0; padding-left: 1.2rem; font-size: .85rem; }
   details li span { color: var(--muted); }
   .empty { color: var(--muted); font-size: .85rem; margin: 0; }
+  h3 { font-family: var(--font-data); font-weight: 600; font-size: .8rem; margin: .5rem 0 0; }
+  .pick { font-family: var(--font-data); font-size: .8rem; display: flex; gap: .5rem; align-items: center; }
+  select { font: inherit; color: var(--fg); background: var(--panel); border: 1px solid var(--rule); border-radius: 3px; padding: .2rem .4rem; max-width: 100%; }
+  select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .legend { display: flex; flex-wrap: wrap; gap: .25rem 1rem; font-family: var(--font-data); font-size: .75rem; color: var(--muted); }
+  .legend i { display: inline-block; width: .7rem; height: .7rem; margin-right: .35rem; vertical-align: -1px; }
 </style>
 
 <main>
@@ -101,7 +107,21 @@
     <h2>Floors</h2>
     <p class="note" id="floors-note"></p>
     <div class="tabs" id="dive-tabs" role="group" aria-label="Dive"></div>
-    <div class="chart" id="survival"></div>
+    <div id="survival-block">
+      <p class="note" id="survival-note"></p>
+      <div class="pick"><label for="focus">Focus build</label> <select id="focus"></select></div>
+      <h3>Survival by floor</h3>
+      <div class="chart" id="km"></div>
+      <h3>What kills the focus build</h3>
+      <div class="chart" id="cif"></div>
+      <div class="legend" id="cif-legend"></div>
+      <h3>Hazard per floor</h3>
+      <div class="chart" id="hazard"></div>
+      <h3>Hazard ratio</h3>
+      <div class="pick"><label for="baseline">Against</label> <select id="baseline"></select></div>
+      <p class="note" id="forest-note"></p>
+      <div class="chart" id="forest"></div>
+    </div>
     <div class="scroll"><table id="floors-table"></table></div>
   </section>
 
@@ -130,6 +150,7 @@
 <script>
 const REPORT = /*REPORT*/null;
 const PREVIOUS = /*PREVIOUS*/null;
+const RAW = /*RAW*/null;
 
 const $ = (id) => document.getElementById(id);
 const NS = "http://www.w3.org/2000/svg";
@@ -343,27 +364,7 @@ function renderFloors() {
   function draw() {
     [...tabs.children].forEach((b) => b.setAttribute("aria-pressed", String(b.textContent === current)));
     const rows = dives.rows.filter((r) => r.dive === current);
-    const floors = Math.max(...rows.map((r) => r.floors_asked), 1);
-    const W = 720, rowH = 34, L = 130, R = 10, T = 18, gap = 4;
-    const H = T + rows.length * rowH + 6;
-    const cell = (W - L - R) / floors;
-    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `Runs reaching each floor, ${current}` });
-    for (let f = 0; f < floors; f++) {
-      svg.append(el("text", { x: L + f * cell + cell / 2, y: 12, "text-anchor": "middle", "font-size": 11, fill: "var(--muted)" }, `floor ${f + 1}`));
-    }
-    rows.forEach((r, i) => {
-      const y = T + i * rowH;
-      svg.append(el("text", { x: L - 10, y: y + rowH / 2 + 4, "text-anchor": "end", "font-size": 12, fill: "var(--fg)" }, r.build));
-      for (let f = 0; f < floors; f++) {
-        const share = (r.floors[f]?.reached ?? 0) / r.runs;
-        const h = (rowH - 8) * share;
-        svg.append(el("rect", { x: L + f * cell + gap, y: y + 2, width: cell - 2 * gap, height: rowH - 8, fill: "var(--rule)" }));
-        const bar = el("rect", { x: L + f * cell + gap, y: y + 2 + (rowH - 8 - h), width: cell - 2 * gap, height: h, fill: "var(--mark)" });
-        bar.append(el("title", {}, `${r.build}, floor ${f + 1}: ${Math.round(share * 100)}% of runs`));
-        svg.append(bar);
-      }
-    });
-    $("survival").replaceChildren(svg);
+    renderSurvival(current);
 
     const levels = t.levels.map((l) => l.level);
     const head = `<tr><th>build</th><th>keypresses / floor</th><th>fight length</th><th>most trained</th>` +
@@ -393,6 +394,176 @@ function renderFloors() {
       off.map((m) => `<tr><td>${esc(m.build)}</td><td>${esc(m.dive)}</td><td>${esc(m.what)}</td>` +
         `<td class="flag">${esc(m.value)}</td><td>${m.range[0]}–${m.range[1]}</td></tr>`).join("") + `</table></div>`
     : '<p class="empty">Every number is inside its target.</p>';
+}
+
+// ---- Survival: drawn from RAW.stats.survival, which the bench computed (bench/src/stats.rs). ----
+const SURV = RAW && RAW.stats ? RAW.stats.survival : null;
+const records = (t) => t.rows.map((r) => Object.fromEntries(t.columns.map((c, i) => [c, r[i]])));
+const pct = (v) => `${Math.round(v * 100)}%`;
+const state = { focus: null, baseline: "pool" };
+const CAUSE_COLOURS = ["var(--down)", "var(--accent)", "var(--mark)", "var(--up)", "var(--mark-soft)"];
+
+/** An svg with a floor axis and a percentage axis up to `ymax`; returns it with its scales. */
+function frame(label, xmax, ymax) {
+  const W = 720, H = 240, L = 46, R = 14, T = 10, B = 28;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": label });
+  const t = ticks(ymax);
+  const sx = (v) => L + (v / xmax) * (W - L - R);
+  const sy = (v) => H - B - (v / t.top) * (H - T - B);
+  for (let v = 0; v <= t.top + 1e-9; v += t.step) {
+    svg.append(el("line", { x1: L, x2: W - R, y1: sy(v), y2: sy(v), stroke: "var(--rule)" }));
+    svg.append(el("text", { x: L - 6, y: sy(v) + 4, "text-anchor": "end", "font-size": 11, fill: "var(--muted)" }, pct(v)));
+  }
+  const every = xmax > 12 ? 2 : 1;
+  for (let f = 0; f <= xmax; f += every) {
+    svg.append(el("text", { x: sx(f), y: H - 10, "text-anchor": "middle", "font-size": 11, fill: "var(--muted)" }, f === 0 ? "start" : `floor ${f}`));
+  }
+  return { svg, sx, sy };
+}
+
+const path = (pts, sx, sy) => pts.map(([x, y], i) => `${i ? "L" : "M"}${sx(x).toFixed(1)},${sy(y).toFixed(1)}`).join(" ");
+
+function option(select, value, text) {
+  const o = document.createElement("option");
+  o.value = value; o.textContent = text;
+  select.append(o);
+}
+
+function renderSurvival(diveName) {
+  const block = $("survival-block");
+  const dive = RAW && RAW.dives ? RAW.dives.indexOf(diveName) : -1;
+  if (!SURV || dive < 0) { block.hidden = true; return; }
+  block.hidden = false;
+  const names = SURV.subjects;
+  const km = records(SURV.km).filter((r) => r.dive === dive);
+  const hazard = records(SURV.hazard).filter((r) => r.dive === dive);
+  const incidence = records(SURV.incidence).filter((r) => r.dive === dive);
+  const ratios = records(SURV.ratio).filter((r) => r.dive === dive);
+  const present = [...new Set(km.map((r) => r.subject))];
+  if (!present.length) { block.hidden = true; return; }
+  const floors = Math.max(...km.map((r) => r.floor), 1);
+  if (!present.includes(names.indexOf(state.focus))) state.focus = names[present[0]];
+  const focus = names.indexOf(state.focus);
+  const again = () => renderSurvival(diveName);
+
+  $("survival-note").textContent =
+    "Only a death is an event: a run that ends at the dive's last floor, stuck or at the bottom leaves the " +
+    "risk set without a step. Deep floors see only the runs still alive, so their intervals widen.";
+  const pick = $("focus");
+  pick.replaceChildren();
+  present.forEach((s) => option(pick, names[s], names[s]));
+  pick.value = state.focus;
+  pick.onchange = () => { state.focus = pick.value; again(); };
+
+  // Survival: every build thin, the focus build on top.
+  {
+    const { svg, sx, sy } = frame(`Survival by floor, ${diveName}`, floors, 1);
+    const curve = (s) => [[0, 1], ...km.filter((r) => r.subject === s).sort((a, b) => a.floor - b.floor).map((r) => [r.floor, r.survival])];
+    [...present.filter((s) => s !== focus), focus].forEach((s) => {
+      const on = s === focus;
+      const line = el("path", { d: path(curve(s), sx, sy), fill: "none", stroke: on ? "var(--accent)" : "var(--mark-soft)", "stroke-width": on ? 2.5 : 1.2 });
+      line.append(el("title", {}, `${names[s]}: chance of surviving to the end of each floor`));
+      svg.append(line);
+    });
+    $("km").replaceChildren(svg);
+  }
+
+  // Cumulative incidence by cause for the focus build: the stack's height is 1 less its survival.
+  {
+    const mine = incidence.filter((r) => r.subject === focus);
+    const causes = [...new Set(mine.map((r) => r.cause))];
+    const last = (c) => Math.max(0, ...mine.filter((r) => r.cause === c && r.floor === floors).map((r) => r.cumulative));
+    causes.sort((a, b) => last(b) - last(a));
+    const label = (c) => (c < 0 ? "unknown" : RAW.causes[c]);
+    const groups = causes.slice(0, CAUSE_COLOURS.length).map((c, i) => ({ name: label(c), colour: CAUSE_COLOURS[i], keys: [c] }));
+    if (causes.length > CAUSE_COLOURS.length) groups.push({ name: "other", colour: "var(--muted)", keys: causes.slice(CAUSE_COLOURS.length) });
+    const at = (g, f) => g.keys.reduce((s, c) => s + (mine.find((r) => r.cause === c && r.floor === f)?.cumulative ?? 0), 0);
+    const total = (f) => groups.reduce((s, g) => s + at(g, f), 0);
+    const top = Math.max(0.05, total(floors));
+    const { svg, sx, sy } = frame(`Cumulative incidence by cause, ${state.focus}`, floors, top);
+    let below = (f) => 0;
+    groups.forEach((g) => {
+      const lo = below;
+      const hi = (f) => lo(f) + at(g, f);
+      const xs = Array.from({ length: floors + 1 }, (_, f) => f);
+      const d = path(xs.map((f) => [f, hi(f)]), sx, sy) + " " +
+        xs.slice().reverse().map((f) => `L${sx(f).toFixed(1)},${sy(lo(f)).toFixed(1)}`).join(" ") + " Z";
+      const area = el("path", { d, fill: g.colour, "fill-opacity": 0.85 });
+      area.append(el("title", {}, `${g.name}: ${pct(at(g, floors))} of runs by floor ${floors}`));
+      svg.append(area);
+      below = hi;
+    });
+    $("cif").replaceChildren(svg);
+    $("cif-legend").innerHTML = groups.length
+      ? groups.map((g) => `<span><i style="background:${g.colour}"></i>${esc(g.name)} ${pct(at(g, floors))}</span>`).join("")
+      : '<span>no deaths</span>';
+  }
+
+  // Hazard per floor: every build's line, the focus build's Wilson interval as a band.
+  {
+    const mine = hazard.filter((r) => r.subject === focus).sort((a, b) => a.floor - b.floor);
+    const top = Math.max(0.05, ...hazard.map((r) => r.p), ...mine.map((r) => r.hi));
+    const { svg, sx, sy } = frame(`Hazard per floor, ${diveName}`, floors, top);
+    present.filter((s) => s !== focus).forEach((s) => {
+      const pts = hazard.filter((r) => r.subject === s).sort((a, b) => a.floor - b.floor).map((r) => [r.floor, r.p]);
+      const line = el("path", { d: path(pts, sx, sy), fill: "none", stroke: "var(--mark-soft)", "stroke-width": 1.2 });
+      line.append(el("title", {}, names[s]));
+      svg.append(line);
+    });
+    if (mine.length) {
+      const up = mine.map((r) => [r.floor, r.hi]);
+      const down = mine.slice().reverse().map((r) => `L${sx(r.floor).toFixed(1)},${sy(r.lo).toFixed(1)}`).join(" ");
+      svg.append(el("path", { d: `${path(up, sx, sy)} ${down} Z`, fill: "var(--accent)", "fill-opacity": 0.2 }));
+      svg.append(el("path", { d: path(mine.map((r) => [r.floor, r.p]), sx, sy), fill: "none", stroke: "var(--accent)", "stroke-width": 2.5 }));
+      mine.forEach((r) => {
+        const dot = el("circle", { cx: sx(r.floor), cy: sy(r.p), r: 3, fill: "var(--accent)" });
+        dot.append(el("title", {}, `${state.focus}, floor ${r.floor}: ${r.deaths} of ${r.entered} died (${pct(r.lo)}–${pct(r.hi)})`));
+        svg.append(dot);
+      });
+    }
+    $("hazard").replaceChildren(svg);
+  }
+
+  // Forest plot: each build's hazard ratio against the picked baseline, on a log axis.
+  {
+    const base = $("baseline");
+    base.replaceChildren();
+    option(base, "pool", "the other builds pooled");
+    present.forEach((s) => option(base, names[s], names[s]));
+    if (state.baseline !== "pool" && !present.includes(names.indexOf(state.baseline))) state.baseline = "pool";
+    base.value = state.baseline;
+    base.onchange = () => { state.baseline = base.value; again(); };
+    const b = state.baseline === "pool" ? -1 : names.indexOf(state.baseline);
+    const shown = present.filter((s) => s !== b);
+    const got = (s) => ratios.find((r) => r.subject === s && r.baseline === b);
+    $("forest-note").textContent =
+      "Above 1, a floor kills the build more often than the baseline. A discrete-time logistic fit over the floors " +
+      "each run entered, adjusted for the floor number; the bars are 95% intervals. A build with no deaths (or only " +
+      "deaths) has no fit.";
+    const L = 150, R = 20, T = 22, rowH = 22, W = 720;
+    const H = T + shown.length * rowH + 28;
+    const logs = ratios.filter((r) => r.baseline === b).flatMap((r) => [Math.log(Math.max(r.lo, 0.05)), Math.log(Math.min(r.hi, 20))]);
+    const span = Math.max(Math.log(2), ...logs.map(Math.abs));
+    const sx = (v) => L + ((Math.log(v) + span) / (2 * span)) * (W - L - R);
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `Hazard ratios against ${state.baseline === "pool" ? "the other builds" : state.baseline}, ${diveName}` });
+    [0.05, 0.1, 0.25, 0.5, 1, 2, 4, 10, 20].filter((v) => Math.abs(Math.log(v)) <= span).forEach((v) => {
+      svg.append(el("line", { x1: sx(v), x2: sx(v), y1: T - 6, y2: H - 24, stroke: v === 1 ? "var(--fg)" : "var(--rule)" }));
+      svg.append(el("text", { x: sx(v), y: H - 8, "text-anchor": "middle", "font-size": 11, fill: "var(--muted)" }, `${v}×`));
+    });
+    shown.forEach((s, i) => {
+      const y = T + i * rowH + rowH / 2;
+      svg.append(el("text", { x: L - 10, y: y + 4, "text-anchor": "end", "font-size": 12, fill: s === focus ? "var(--accent)" : "var(--fg)" }, names[s]));
+      const r = got(s);
+      if (!r) { svg.append(el("text", { x: L + 6, y: y + 4, "font-size": 11, fill: "var(--muted)" }, "no fit")); return; }
+      const lo = Math.max(r.lo, Math.exp(-span)), hi = Math.min(r.hi, Math.exp(span));
+      const colour = r.lo > 1 ? "var(--down)" : r.hi < 1 ? "var(--up)" : "var(--mark)";
+      const bar = el("line", { x1: sx(lo), x2: sx(hi), y1: y, y2: y, stroke: colour, "stroke-width": 2 });
+      bar.append(el("title", {}, `${names[s]}: ${r.ratio.toFixed(2)}× (${r.lo.toFixed(2)}–${r.hi.toFixed(2)})`));
+      svg.append(bar);
+      svg.append(el("circle", { cx: sx(Math.min(Math.max(r.ratio, Math.exp(-span)), Math.exp(span))), cy: y, r: 4, fill: colour }));
+    });
+    $("forest").replaceChildren(svg);
+  }
 }
 
 render();

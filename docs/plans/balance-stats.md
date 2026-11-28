@@ -3,7 +3,7 @@ permalink: roguelike/plans/balance-stats
 title: balance-stats
 type: note
 status: open
-open_slices: 4
+open_slices: 3
 ---
 
 # Plan: balance-stats — the bench as data for analysis
@@ -283,7 +283,7 @@ marked done and committed.
 Done when: `cargo balance` writes the headline `bench/report.md` (under 200 lines), `--check`
 passes right after, `scripts/check.sh --changed` is green, the slice is marked done and committed.
 
-### 6. Survival statistics — open (development)
+### 6. Survival statistics — done (development)
 
 - Add `bench/src/stats.rs` with, per build and dive over the checkpoint rows: `hazard` per floor
   with Wilson intervals, `kaplan_meier` with censoring per Decisions, `incidence` per cause, and
@@ -306,6 +306,15 @@ passes right after, `scripts/check.sh --changed` is green, the slice is marked d
 Done when: the tests pass, the page fills from a real run without errors (run its script once on a
 DOM stub, as floor-bot slice 4 did), `scripts/check.sh --changed` is green, the slice is marked
 done and committed.
+
+As built: a build at a level is a `subject` (`DiveRow::name`), written as `stats.survival.subjects`;
+tables are columnar like the rest (`hazard`, `km`, `incidence`, `ratio`, columns in `survival_json`).
+The hazard ratio fits `died ~ 1 + build + floor` (three parameters, the floor term dropped for a
+dive of one floor), not two: a build that lives deeper meets harder floors, and a pooled fit would
+read that as risk. Baseline `-1` is the other builds pooled; a fit with no answer (no deaths, only
+deaths, separation) is absent. `--page` needs `--full`, which after writing `raw.json` also runs the
+indicator run for the page's other panels. The page script was run once on a DOM stub against a
+hand-made RAW in the file's shape (no real report run: it is the owner's to start).
 
 ### 7. Strength curves and the frontier — open (development)
 

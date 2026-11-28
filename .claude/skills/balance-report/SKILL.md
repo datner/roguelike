@@ -8,8 +8,12 @@ description: Runs the balance bench and publishes its readable report as a priva
 The bench measures; you only read. Every number on the page comes from `bench` (docs/plans/balance.md);
 never type one into the page yourself.
 
-1. **Make the page.** `cargo balance --page <scratchpad>/balance.html` runs the bench and fills
-   `bench/page.html` with its JSON, and with the committed `bench/report.json` for "What moved".
+1. **Make the page.** Run `cargo balance --full --page <scratchpad>/balance.html 2>&1` in the background
+   (Bash `run_in_background: true`; it takes several minutes). It is the report run: the sweep, the dives
+   at `full_seeds`, `bench/raw.json` and its statistics, then the indicator run's numbers, all filled into
+   `bench/page.html` along with the committed `bench/report.json` for "What moved". Start a `Monitor` on
+   its output matching `^bench: ` lines and relay each to the owner as one short line (part, percent,
+   time left) while it runs. Wait for the run's exit notification; never poll or sleep.
 2. **Read it.** Read the generated `bench/report.md` (the headlines: one row a build with XP to build,
    damage per turn, damage taken and flags; one row a build per dive; Off target; or `cargo balance
    --print`), and `git log --oneline -15 -- data game/src bench` for what changed lately. The

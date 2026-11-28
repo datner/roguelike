@@ -7,6 +7,7 @@ mod floors;
 mod jobs;
 pub mod moved;
 pub mod raw;
+mod stats;
 pub mod sweep;
 mod targets;
 
@@ -664,9 +665,10 @@ fn text(value: &str) -> String {
 }
 
 /// The page template with `report` (and the committed one, `previous`, to
-/// show what moved) filled in.
-pub fn page(template: &str, report: &str, previous: Option<&str>) -> String {
+/// show what moved) and the report run's `raw` rows and statistics filled in.
+pub fn page(template: &str, report: &str, previous: Option<&str>, raw: &str) -> String {
     template
+        .replace("/*RAW*/null", raw.trim())
         .replace("/*REPORT*/null", report.trim())
         .replace("/*PREVIOUS*/null", previous.map_or("null", str::trim))
 }
@@ -1047,6 +1049,7 @@ mod tests {
     fn the_page_template_is_filled_in_full() {
         let template = std::fs::read_to_string(dir().join("page.html")).unwrap();
         assert!(template.contains("/*REPORT*/null") && template.contains("/*PREVIOUS*/null"));
+        assert!(template.contains("/*RAW*/null"));
         assert!(
             template.contains("<!--READING-->"),
             "the skill writes its reading there"
@@ -1054,9 +1057,12 @@ mod tests {
         let bench = load(&dir()).unwrap();
         let rows = measure(&data(), &bench, 1).unwrap();
         let numbers = json(&data(), &bench, &rows, &[], 1);
-        let page = page(&template, &numbers, Some(&numbers));
+        let raw = raw::json(&[], None);
+        let page = page(&template, &numbers, Some(&numbers), &raw);
         assert!(!page.contains("/*REPORT*/") && !page.contains("/*PREVIOUS*/"));
+        assert!(!page.contains("/*RAW*/"));
         assert_eq!(page.matches(numbers.trim()).count(), 2);
+        assert_eq!(page.matches(raw.trim()).count(), 1);
         let opens = numbers.matches(['{', '[']).count();
         let closes = numbers.matches(['}', ']']).count();
         assert_eq!(opens, closes);
