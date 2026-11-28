@@ -18,6 +18,10 @@ CLAUDE.md applies in full; these are the parts that matter most here.
    reach a subagent (the blows slice of `motion` got none): if none has
    come after your first edits, take errors from
    `cargo check -q 2>&1 | head -30`, once per batch of edits, not per edit.
+   Tests run through `scripts/check.sh` (`tests`, or a step name, to narrow
+   it), or one test with `cargo test -p game <name>`; never a raw
+   `cargo test --workspace`. To find what a change breaks at run time, run
+   `scripts/check.sh --changed` once: it is the same suite you must pass anyway.
 3. Do the slice as written, step by step. A step's `Why:` tells you what to
    keep when the code differs from the plan. Its "Out of scope" is a hard
    boundary. If the slice needs a design decision it doesn't make, or would
