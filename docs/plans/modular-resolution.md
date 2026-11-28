@@ -499,11 +499,13 @@ Done when: all of these hold.
 - An IoC container (ADR 0037, Consequences).
 - Follow-up from slice 10: damage type ids find their names through a thread-local table
   (`damage_type::scoped`) instead of `resolved` components; move them to the `resolved` pattern so
-  no serializer depends on hidden state.
+  no serializer depends on hidden state. Planned in [[bracket-follow-ups]], which keeps the table
+  and makes it loud instead (its Decisions).
 - Follow-up from slice 8: technique refusals are strings; make them reasons, as casts' are.
+  Planned in [[bracket-follow-ups]].
 - Follow-up from slice 11: a handler is not told its holder, so the test lava part stores its own
   `Entity` and the shield finds its refusal through `Turn::latest_exit`; give `Ctx` the holder
-  before a real hazard or shield lands in content.
+  before a real hazard or shield lands in content. Planned in [[bracket-follow-ups]].
 
 ## Connections
 
