@@ -31,6 +31,8 @@ pub struct Sweep {
     pub levels: Vec<u32>,
     /// Per build, the XP it takes to build it at each of `levels` (`balance::cost`).
     pub xp: Vec<(String, Vec<u32>)>,
+    /// Per build, the XP it takes as written (`Level::Start`): its own point on the curve.
+    pub own: Vec<(String, u32)>,
     pub cells: Vec<Cell>,
 }
 
@@ -121,6 +123,10 @@ pub fn sweep(blueprints: &Blueprints, bench: &Bench) -> Result<Sweep, String> {
             .map(|&level| balance::cost(blueprints, build, Level::At(level)).xp)
             .collect();
         out.xp.push((build.name.clone(), xp));
+        out.own.push((
+            build.name.clone(),
+            balance::cost(blueprints, build, Level::Start).xp,
+        ));
     }
     for (&(build, scenario, level, window), chunk) in cells.iter().zip(runs.chunks(per.max(1))) {
         let Ok(runs) = chunk.iter().cloned().collect::<Result<Vec<_>, _>>() else {

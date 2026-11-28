@@ -10,6 +10,7 @@ use std::fmt::Write as _;
 
 use game::balance::End;
 
+use crate::sweep::Sweep;
 use crate::text;
 
 /// One run's floor. `subject` indexes a build at a level, `dive` the dive, `run` the seed.
@@ -412,6 +413,360 @@ pub fn survival_json(rows: &[Floor], subjects: &[String], dives: usize) -> Strin
             &ratios
         ),
     )
+}
+
+/// A Hill curve `max * L^slope / (half^slope + L^slope)` fitted to a build's strength over level:
+/// `half` is the level it reaches half its plateau, `slope` how sharply it comes online.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Hill {
+    pub half: f64,
+    pub slope: f64,
+    pub max: f64,
+}
+
+/// Fits a Hill curve to `(level, strength)` points by least squares, Levenberg–Marquardt (damped
+/// Newton) over `(max, ln half, slope)` from a few starts, keeping the best. `None` with fewer than
+/// three points or no strength above zero. A curve that never bends over the levels has no
+/// plateau to find: its `max` runs to the bound (100 times the best point) and `half` is a guess.
+pub fn hill(points: &[(f64, f64)]) -> Option<Hill> {
+    let pts: Vec<(f64, f64)> = points
+        .iter()
+        .filter(|&&(x, y)| x > 0.0 && x.is_finite() && y.is_finite())
+        .map(|&(x, y)| (x.ln(), y))
+        .collect();
+    let top = pts.iter().map(|p| p.1).fold(f64::MIN, f64::max);
+    if pts.len() < 3 || top <= 0.0 {
+        return None;
+    }
+    let (lo, hi) = pts.iter().fold((f64::MAX, f64::MIN), |(lo, hi), p| {
+        (lo.min(p.0), hi.max(p.0))
+    });
+    let mut best: Option<([f64; 3], f64)> = None;
+    for max in [1.2 * top, 3.0 * top] {
+        for k in [
+            lo + (hi - lo) * 0.25,
+            (lo + hi) / 2.0,
+            lo + (hi - lo) * 0.75,
+        ] {
+            for slope in [1.0, 2.0, 4.0] {
+                let (fit, err) = levenberg_marquardt(&pts, [max, k, slope], top);
+                if best.is_none_or(|(_, e)| err < e) {
+                    best = Some((fit, err));
+                }
+            }
+        }
+    }
+    best.map(|([max, k, slope], _)| Hill {
+        half: k.exp(),
+        slope,
+        max,
+    })
+}
+
+/// The Hill model on `ln level`: a logistic of the log.
+fn logistic(p: &[f64; 3], ln_level: f64) -> f64 {
+    p[0] / (1.0 + (-p[2] * (ln_level - p[1])).exp())
+}
+
+fn squared_error(pts: &[(f64, f64)], p: &[f64; 3]) -> f64 {
+    pts.iter().map(|&(x, y)| (y - logistic(p, x)).powi(2)).sum()
+}
+
+fn levenberg_marquardt(pts: &[(f64, f64)], start: [f64; 3], top: f64) -> ([f64; 3], f64) {
+    let mut p = start;
+    let mut err = squared_error(pts, &p);
+    let mut lambda = 1e-3;
+    for _ in 0..200 {
+        let mut jtj = [[0.0; 3]; 3];
+        let mut jtr = [0.0; 3];
+        for &(x, y) in pts {
+            let s = 1.0 / (1.0 + (-p[2] * (x - p[1])).exp());
+            let g = p[0] * s * (1.0 - s);
+            let j = [s, -g * p[2], g * (x - p[1])];
+            let r = y - p[0] * s;
+            for a in 0..3 {
+                jtr[a] += j[a] * r;
+                for b in 0..3 {
+                    jtj[a][b] += j[a] * j[b];
+                }
+            }
+        }
+        let mut step = None;
+        for _ in 0..12 {
+            let mut damped = jtj;
+            for (i, row) in damped.iter_mut().enumerate() {
+                row[i] += lambda * jtj[i][i].max(1e-9);
+            }
+            if let Some(d) = solve(&damped, &jtr, 3) {
+                let q = [
+                    (p[0] + d[0]).clamp(1e-9, 100.0 * top),
+                    (p[1] + d[1]).clamp(-3.0, 7.0),
+                    (p[2] + d[2]).clamp(0.1, 12.0),
+                ];
+                let e = squared_error(pts, &q);
+                if e < err {
+                    step = Some((q, e));
+                    lambda = (lambda / 3.0).max(1e-12);
+                    break;
+                }
+            }
+            lambda *= 4.0;
+        }
+        let Some((q, e)) = step else { break };
+        let done = err - e < 1e-14 * (1.0 + err);
+        (p, err) = (q, e);
+        if done {
+            break;
+        }
+    }
+    (p, err)
+}
+
+/// The upper envelope of `(cost, strength)` points: the indexes, cheapest first, of every point
+/// stronger than all the cheaper ones. At equal cost the strongest counts. Why: a point under it
+/// is bought out by a cheaper build that is at least as strong.
+pub fn frontier(points: &[(f64, f64)]) -> Vec<usize> {
+    let mut order: Vec<usize> = (0..points.len()).collect();
+    order.sort_by(|&a, &b| {
+        points[a]
+            .0
+            .total_cmp(&points[b].0)
+            .then(points[b].1.total_cmp(&points[a].1))
+    });
+    let mut best = f64::NEG_INFINITY;
+    order.retain(|&i| {
+        let keep = points[i].1 > best;
+        if keep {
+            best = points[i].1;
+        }
+        keep
+    });
+    order
+}
+
+/// `points` (sorted by x) read at `x`, linear between neighbours; `None` outside their range.
+fn interpolate(points: &[(f64, f64)], x: f64) -> Option<f64> {
+    let (first, last) = (points.first()?, points.last()?);
+    if x < first.0 || x > last.0 {
+        return None;
+    }
+    let at = points.partition_point(|p| p.0 < x);
+    let (a, b) = (points[at.saturating_sub(1)], points[at]);
+    if b.0 <= a.0 || x <= a.0 {
+        return Some(if x <= a.0 { a.1 } else { b.1 });
+    }
+    Some(a.1 + (b.1 - a.1) * (x - a.0) / (b.0 - a.0))
+}
+
+/// A build's own point against the frontier at the same cost.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Gap {
+    /// The build's strength at its own XP, read off its curve.
+    pub own: f64,
+    pub frontier: f64,
+    /// `frontier - own`: how much the cheapest-for-the-strength builds beat it at its price, below
+    /// 0 when its own point is above the line drawn between sweep points.
+    pub gap: f64,
+}
+
+/// `curve` is a build's `(xp to build, strength)` over its sweep levels, `frontier` the envelope
+/// (`frontier`, as points), `own_xp` what the build as written costs. The frontier is flat beyond
+/// its last point (nothing costlier is stronger) and unknown below its first. `None` when the
+/// build's own XP is off its curve or under the frontier's start.
+pub fn frontier_gap(own_xp: f64, curve: &[(f64, f64)], frontier: &[(f64, f64)]) -> Option<Gap> {
+    let own = interpolate(curve, own_xp)?;
+    let edge = if frontier.last().is_some_and(|last| own_xp > last.0) {
+        frontier.last().map(|last| last.1)
+    } else {
+        interpolate(frontier, own_xp)
+    }?;
+    Some(Gap {
+        own,
+        frontier: edge,
+        gap: edge - own,
+    })
+}
+
+/// One sweep point of a build: `(level, xp to build, median)`.
+type Point = (u32, f64, f64);
+
+/// The `sweep` object of `raw.json`'s `stats`: per build, scenario and window (0 burst, 1
+/// sustained), the Hill fit of median damage per turn over level; per scenario and window, the
+/// frontier across builds (each point names its build and level); and per build the gap of its own
+/// XP to that frontier. `builds` and `scenarios` are the file's dictionaries, so rows hold indexes.
+pub fn sweep_json(sweep: &Sweep, builds: &[String], scenarios: &[String]) -> String {
+    let (mut hills, mut fronts, mut gaps) = (Vec::new(), Vec::new(), Vec::new());
+    for (s, scenario) in scenarios.iter().enumerate() {
+        for window in 0..2usize {
+            // Per build: (level, xp to build, median).
+            let mut curves: Vec<(usize, Vec<Point>)> = Vec::new();
+            for (b, build) in builds.iter().enumerate() {
+                let Some((_, xps)) = sweep.xp.iter().find(|(name, _)| name == build) else {
+                    continue;
+                };
+                let mut pts: Vec<Point> = sweep
+                    .cells
+                    .iter()
+                    .filter(|c| {
+                        c.build == *build
+                            && c.scenario == *scenario
+                            && (c.window != crate::BURST) == (window == 1)
+                    })
+                    .filter_map(|c| {
+                        let at = sweep.levels.iter().position(|&l| l == c.level)?;
+                        Some((c.level, f64::from(*xps.get(at)?), c.p[2]))
+                    })
+                    .collect();
+                pts.sort_by_key(|p| p.0);
+                if !pts.is_empty() {
+                    curves.push((b, pts));
+                }
+            }
+            for (b, pts) in &curves {
+                let by_level: Vec<(f64, f64)> = pts.iter().map(|p| (f64::from(p.0), p.2)).collect();
+                if let Some(h) = hill(&by_level) {
+                    hills.push(vec![
+                        b.to_string(),
+                        s.to_string(),
+                        window.to_string(),
+                        num(h.half),
+                        num(h.slope),
+                        num(h.max),
+                    ]);
+                }
+            }
+            let all: Vec<(usize, u32, f64, f64)> = curves
+                .iter()
+                .flat_map(|(b, pts)| pts.iter().map(|p| (*b, p.0, p.1, p.2)))
+                .collect();
+            let plane: Vec<(f64, f64)> = all.iter().map(|p| (p.2, p.3)).collect();
+            let kept = frontier(&plane);
+            for &i in &kept {
+                let (b, level, xp, value) = all[i];
+                fronts.push(vec![
+                    s.to_string(),
+                    window.to_string(),
+                    b.to_string(),
+                    level.to_string(),
+                    num(xp),
+                    num(value),
+                ]);
+            }
+            let line: Vec<(f64, f64)> = kept.iter().map(|&i| plane[i]).collect();
+            for (b, pts) in &curves {
+                let Some((_, own_xp)) = sweep.own.iter().find(|(name, _)| *name == builds[*b])
+                else {
+                    continue;
+                };
+                let mut curve: Vec<(f64, f64)> = pts.iter().map(|p| (p.1, p.2)).collect();
+                curve.sort_by(|a, b| a.0.total_cmp(&b.0));
+                if let Some(g) = frontier_gap(f64::from(*own_xp), &curve, &line) {
+                    gaps.push(vec![
+                        b.to_string(),
+                        s.to_string(),
+                        window.to_string(),
+                        own_xp.to_string(),
+                        num(g.own),
+                        num(g.frontier),
+                        num(g.gap),
+                    ]);
+                }
+            }
+        }
+    }
+    format!(
+        "{{\"hill\":{},\n\"frontier\":{},\n\"gap\":{}}}",
+        table(
+            &["build", "scenario", "window", "half", "slope", "max"],
+            &hills
+        ),
+        table(
+            &["scenario", "window", "build", "level", "xp", "value"],
+            &fronts
+        ),
+        table(
+            &[
+                "build", "scenario", "window", "xp", "own", "frontier", "gap"
+            ],
+            &gaps
+        ),
+    )
+}
+
+#[cfg(test)]
+mod curve_tests {
+    use super::*;
+
+    #[test]
+    fn hill_recovers_half_max_and_slope_from_its_own_points() {
+        let points: Vec<(f64, f64)> = (1..=15)
+            .map(|l| {
+                let l = f64::from(l);
+                (l, 10.0 * l.powi(2) / (49.0 + l.powi(2)))
+            })
+            .collect();
+        let fit = hill(&points).expect("a fit");
+        assert!((fit.half - 7.0).abs() < 0.1, "half {}", fit.half);
+        assert!((fit.slope - 2.0).abs() < 0.1, "slope {}", fit.slope);
+        assert!((fit.max - 10.0).abs() < 0.5, "max {}", fit.max);
+    }
+
+    #[test]
+    fn hill_needs_three_points_and_some_strength() {
+        assert!(hill(&[(1.0, 1.0), (2.0, 2.0)]).is_none());
+        assert!(hill(&[(1.0, 0.0), (2.0, 0.0), (3.0, 0.0)]).is_none());
+    }
+
+    #[test]
+    fn the_frontier_drops_a_point_under_the_envelope() {
+        // (3, 2) costs more than (2, 3) and is weaker.
+        let points = [(1.0, 1.0), (2.0, 3.0), (3.0, 2.0), (4.0, 5.0)];
+        assert_eq!(frontier(&points), vec![0, 1, 3]);
+        assert_eq!(frontier(&[(1.0, 2.0), (1.0, 3.0)]), vec![1], "equal cost");
+    }
+
+    #[test]
+    fn the_gap_reads_both_lines_at_the_builds_own_cost() {
+        let line = [(1.0, 1.0), (3.0, 5.0)];
+        let curve = [(1.0, 0.5), (5.0, 2.5)];
+        // At 2: the frontier is 3, the curve 1.0.
+        let g = frontier_gap(2.0, &curve, &line).expect("a gap");
+        assert!((g.frontier - 3.0).abs() < 1e-12 && (g.own - 1.0).abs() < 1e-12);
+        assert!((g.gap - 2.0).abs() < 1e-12);
+        // Beyond the frontier's last point it stays flat.
+        let far = frontier_gap(4.0, &curve, &line).expect("a gap");
+        assert!((far.frontier - 5.0).abs() < 1e-12);
+        assert!(frontier_gap(0.5, &curve, &line).is_none(), "off the curve");
+    }
+
+    #[test]
+    fn the_sweep_json_names_each_curve_and_the_gap() {
+        use crate::sweep::Cell;
+        let cell = |level: u32, median: f64| Cell {
+            build: "a".into(),
+            scenario: "s".into(),
+            level,
+            window: crate::SUSTAINED,
+            n: 1,
+            mean: median,
+            sd: 0.0,
+            p: [median; 5],
+            taken_mean: 0.0,
+            taken_p90: 0.0,
+        };
+        let sweep = Sweep {
+            levels: vec![1, 2, 3],
+            xp: vec![("a".into(), vec![10, 20, 30])],
+            own: vec![("a".into(), 20)],
+            cells: vec![cell(1, 1.0), cell(2, 3.0), cell(3, 4.0)],
+        };
+        let json = sweep_json(&sweep, &["a".into()], &["s".into()]);
+        let parsed: serde_json::Value = serde_json::from_str(&json).expect("json");
+        assert_eq!(parsed["frontier"]["rows"].as_array().map(Vec::len), Some(3));
+        assert_eq!(parsed["gap"]["rows"][0][4], serde_json::json!(3));
+        assert_eq!(parsed["gap"]["rows"][0][6], serde_json::json!(0));
+        assert_eq!(parsed["hill"]["rows"].as_array().map(Vec::len), Some(1));
+    }
 }
 
 #[cfg(test)]

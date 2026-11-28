@@ -79,6 +79,8 @@
   select { font: inherit; color: var(--fg); background: var(--panel); border: 1px solid var(--rule); border-radius: 3px; padding: .2rem .4rem; max-width: 100%; }
   select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .legend { display: flex; flex-wrap: wrap; gap: .25rem 1rem; font-family: var(--font-data); font-size: .75rem; color: var(--muted); }
+  .multiples { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: .75rem .5rem; }
+  .multiples h4 { margin: 0; font-family: var(--font-data); font-weight: 400; font-size: .75rem; }
   .legend i { display: inline-block; width: .7rem; height: .7rem; margin-right: .35rem; vertical-align: -1px; }
 </style>
 
@@ -90,17 +92,21 @@
 
   <section class="panel" id="reading"><!--READING--></section>
 
-  <section class="panel">
-    <h2>Damage against what it takes</h2>
-    <p class="note" id="scatter-note"></p>
-    <div class="chart" id="scatter"></div>
-  </section>
-
-  <section class="panel">
-    <h2>Burst and sustained</h2>
-    <div class="tabs" id="tabs" role="group" aria-label="Scenario"></div>
-    <div class="chart" id="bars"></div>
-    <div class="scroll"><table id="table"></table></div>
+  <section class="panel" id="strength-panel">
+    <h2>Strength</h2>
+    <p class="note" id="strength-note"></p>
+    <div class="tabs" id="scenario-tabs" role="group" aria-label="Scenario"></div>
+    <div class="tabs" id="window-tabs" role="group" aria-label="Window"></div>
+    <h3>Damage per turn by skill level</h3>
+    <div class="legend" id="band-legend"></div>
+    <div class="multiples" id="multiples"></div>
+    <h3>Strength against XP to build</h3>
+    <p class="note" id="frontier-note"></p>
+    <div class="chart" id="frontier"></div>
+    <div class="scroll"><table id="gap-table"></table></div>
+    <h3>When a build comes online</h3>
+    <p class="note" id="hill-note"></p>
+    <div class="chart" id="hill"></div>
   </section>
 
   <section class="panel" id="floors-panel">
@@ -186,83 +192,7 @@ function render() {
   const reading = $("reading");
   if (!reading.querySelector("p, ul, ol")) reading.hidden = true;
 
-  // Scatter: damage per turn (sustained, first scenario) against XP to build.
-  const points = REPORT.builds.map((b) => ({ name: b.name, xp: b.xp, dmg: row(b.name, first)?.sustained.mean ?? 0, standing: b.standing }));
-  const outlier = (p) => p.standing != null && p.standing >= REPORT.outlier;
-  $("scatter-note").textContent =
-    `Sustained damage per turn against "${first}", by the XP its skills hold. ` +
-    `Amber marks a build ${REPORT.outlier}× or more above its peers, the builds within a factor of two of its XP.`;
-  {
-    const W = 720, H = 340, L = 56, R = 140, T = 16, B = 44;
-    const x = ticks(Math.max(...points.map((p) => p.xp), 1));
-    const y = ticks(Math.max(...points.map((p) => p.dmg), 1));
-    const sx = (v) => L + (v / x.top) * (W - L - R);
-    const sy = (v) => H - B - (v / y.top) * (H - T - B);
-    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Damage per turn against XP to build" });
-    for (let v = 0; v <= y.top + 1e-9; v += y.step) {
-      svg.append(el("line", { x1: L, x2: W - R, y1: sy(v), y2: sy(v), stroke: "var(--rule)" }));
-      svg.append(el("text", { x: L - 8, y: sy(v) + 4, "text-anchor": "end", "font-size": 11, fill: "var(--muted)" }, fmt(v, 1)));
-    }
-    for (let v = 0; v <= x.top + 1e-9; v += x.step) {
-      svg.append(el("text", { x: sx(v), y: H - B + 18, "text-anchor": "middle", "font-size": 11, fill: "var(--muted)" }, Math.round(v)));
-    }
-    svg.append(el("text", { x: (L + W - R) / 2, y: H - 6, "text-anchor": "middle", "font-size": 11, fill: "var(--muted)" }, "XP to build"));
-    svg.append(el("text", { x: 12, y: (T + H - B) / 2, "font-size": 11, fill: "var(--muted)", transform: `rotate(-90 12 ${(T + H - B) / 2})`, "text-anchor": "middle" }, "damage per turn"));
-    // Labels sorted top to bottom, nudged apart so none overlap.
-    const placed = [];
-    [...points].sort((a, b) => b.dmg - a.dmg).forEach((p) => {
-      const flagged = outlier(p);
-      const cx = sx(p.xp), cy = sy(p.dmg);
-      svg.append(el("circle", { cx, cy, r: flagged ? 6 : 4.5, fill: flagged ? "var(--accent)" : "var(--mark)" }));
-      let ly = cy + 4;
-      while (placed.some((q) => Math.abs(q.y - ly) < 13 && Math.abs(q.x - cx) < 130)) ly += 13;
-      placed.push({ x: cx, y: ly });
-      svg.append(el("text", { x: cx + 9, y: ly, "font-size": 11, fill: flagged ? "var(--accent)" : "var(--fg)" }, p.name));
-    });
-    $("scatter").append(svg);
-  }
-
-  // Scenario tabs, remembered per viewer.
-  let current = first;
-  try { const saved = localStorage.getItem("scenario"); if (REPORT.scenarios.includes(saved)) current = saved; } catch {}
-  const tabs = $("tabs");
-  REPORT.scenarios.forEach((name) => {
-    const b = document.createElement("button");
-    b.type = "button"; b.textContent = name; b.id = "tab-" + REPORT.scenarios.indexOf(name);
-    b.addEventListener("click", () => { current = name; try { localStorage.setItem("scenario", name); } catch {} drawScenario(); });
-    tabs.append(b);
-  });
-
-  function drawScenario() {
-    [...tabs.children].forEach((b) => b.setAttribute("aria-pressed", String(b.textContent === current)));
-    const rows = REPORT.builds.map((b) => ({ name: b.name, r: row(b.name, current) })).filter((x) => x.r);
-    const W = 720, rowH = 30, L = 130, R = 60, T = 24;
-    const H = T + rows.length * rowH + 10;
-    const top = ticks(Math.max(...rows.map((x) => Math.max(x.r.burst.high, x.r.sustained.high)), 1)).top;
-    const sx = (v) => L + (v / top) * (W - L - R);
-    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `Burst and sustained damage, ${current}` });
-    svg.append(el("rect", { x: L, y: 4, width: 10, height: 10, fill: "var(--mark-soft)" }));
-    svg.append(el("text", { x: L + 15, y: 13, "font-size": 11, fill: "var(--muted)" }, "burst"));
-    svg.append(el("rect", { x: L + 70, y: 4, width: 10, height: 10, fill: "var(--mark)" }));
-    svg.append(el("text", { x: L + 85, y: 13, "font-size": 11, fill: "var(--muted)" }, "sustained (line: 10th–90th)"));
-    rows.forEach(({ name, r }, i) => {
-      const y = T + i * rowH;
-      svg.append(el("text", { x: L - 10, y: y + 16, "text-anchor": "end", "font-size": 12, fill: "var(--fg)" }, name));
-      svg.append(el("rect", { x: L, y: y + 3, width: Math.max(0, sx(r.burst.mean) - L), height: 9, fill: "var(--mark-soft)" }));
-      svg.append(el("rect", { x: L, y: y + 13, width: Math.max(0, sx(r.sustained.mean) - L), height: 9, fill: "var(--mark)" }));
-      svg.append(el("line", { x1: sx(r.sustained.low), x2: sx(r.sustained.high), y1: y + 17.5, y2: y + 17.5, stroke: "var(--fg)", "stroke-width": 1 }));
-      svg.append(el("text", { x: sx(Math.max(r.burst.mean, r.sustained.high)) + 6, y: y + 16, "font-size": 11, fill: "var(--muted)" }, fmt(r.sustained.mean)));
-    });
-    $("bars").replaceChildren(svg);
-
-    const head = "<tr><th>build</th><th>burst</th><th>sustained</th><th>10th–90th</th><th>landed</th><th>grazed</th></tr>";
-    const body = rows.map(({ name, r }) =>
-      `<tr><td>${esc(name)}</td><td>${fmt(r.burst.mean)}</td><td>${fmt(r.sustained.mean)}</td>` +
-      `<td class="spread">${fmt(r.sustained.low)}–${fmt(r.sustained.high)}</td>` +
-      `<td>${Math.round(r.sustained.landed * 100)}%</td><td>${Math.round(r.sustained.grazed * 100)}%</td></tr>`).join("");
-    $("table").innerHTML = head + body;
-  }
-  drawScenario();
+  renderStrength();
 
   // What moved since the committed report: sustained means that shifted.
   const moved = $("moved");
@@ -564,6 +494,214 @@ function renderSurvival(diveName) {
     });
     $("forest").replaceChildren(svg);
   }
+}
+
+// ---- Strength: the doll sweep's bands, and what bench/src/stats.rs made of them (Hill, frontier). ----
+const SWEEP = RAW && RAW.sweep && RAW.stats && RAW.stats.sweep ? RAW.sweep : null;
+const WINDOWS = ["burst", "sustained"];
+const choice = { scenario: 0, window: 1 };
+
+function renderStrength() {
+  const panel = $("strength-panel");
+  if (!SWEEP) { panel.hidden = true; return; }
+  const stats = RAW.stats.sweep;
+  // Sweep columns are written times 1000.
+  const cells = records(SWEEP).map((c) => ({
+    build: c.build, scenario: c.scenario, window: c.window, level: c.level,
+    p10: c.p10 / 1000, p25: c.p25 / 1000, p50: c.p50 / 1000, p75: c.p75 / 1000, p90: c.p90 / 1000,
+  }));
+  const hills = records(stats.hill);
+  const front = records(stats.frontier);
+  const gaps = records(stats.gap);
+  const names = RAW.builds;
+  const flagged = (build) => {
+    const b = REPORT && REPORT.builds.find((x) => x.name === names[build]);
+    return !!b && b.standing != null && b.standing >= REPORT.outlier;
+  };
+  try {
+    const s = Number(localStorage.getItem("strength-scenario"));
+    if (Number.isInteger(s) && s >= 0 && s < RAW.scenarios.length) choice.scenario = s;
+    const w = Number(localStorage.getItem("strength-window"));
+    if (w === 0 || w === 1) choice.window = w;
+  } catch {}
+
+  $("strength-note").textContent =
+    "Every build dressed at each skill level of the doll sweep, its stats, gear and style as written. " +
+    "Damage is per turn; XP to build is what those skills cost.";
+  const scenarioTabs = $("scenario-tabs"), windowTabs = $("window-tabs");
+  scenarioTabs.replaceChildren();
+  windowTabs.replaceChildren();
+  const tab = (parent, text, on) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = text;
+    b.addEventListener("click", () => { on(); draw(); });
+    parent.append(b);
+  };
+  RAW.scenarios.forEach((name, i) => tab(scenarioTabs, name, () => { choice.scenario = i; try { localStorage.setItem("strength-scenario", String(i)); } catch {} }));
+  WINDOWS.forEach((name, i) => tab(windowTabs, name, () => { choice.window = i; try { localStorage.setItem("strength-window", String(i)); } catch {} }));
+  $("band-legend").innerHTML =
+    '<span><i style="background:var(--mark-soft)"></i>10th–90th percentile</span>' +
+    '<span><i style="background:var(--mark)"></i>25th–75th</span>' +
+    '<span><i style="background:var(--fg)"></i>median</span><span>dashed: Hill fit</span>';
+
+  function draw() {
+    const { scenario: s, window: w } = choice;
+    [...scenarioTabs.children].forEach((b, i) => b.setAttribute("aria-pressed", String(i === s)));
+    [...windowTabs.children].forEach((b, i) => b.setAttribute("aria-pressed", String(i === w)));
+    const here = cells.filter((c) => c.scenario === s && c.window === w);
+    const present = [...new Set(here.map((c) => c.build))];
+    if (!present.length) {
+      $("multiples").innerHTML = '<p class="empty">Nothing measured for this choice.</p>';
+      $("frontier").replaceChildren(); $("hill").replaceChildren(); $("gap-table").innerHTML = "";
+      return;
+    }
+    const mine = (b) => here.filter((c) => c.build === b).sort((a, c) => a.level - c.level);
+    const fit = (b) => hills.find((h) => h.build === b && h.scenario === s && h.window === w);
+    const levels = SWEEP.levels;
+    const lo = levels[0], hi = levels[levels.length - 1];
+
+    // Small multiples on one shared scale, so builds compare by eye.
+    {
+      const W = 220, H = 120, L = 30, R = 6, T = 6, B = 18;
+      const y = ticks(Math.max(...here.map((c) => c.p90), 0.1));
+      const sx = (v) => L + ((v - lo) / Math.max(hi - lo, 1)) * (W - L - R);
+      const sy = (v) => H - B - (v / y.top) * (H - T - B);
+      const band = (pts, a, b) => {
+        const up = pts.map((c) => [c.level, c[b]]);
+        const down = pts.slice().reverse().map((c) => `L${sx(c.level).toFixed(1)},${sy(c[a]).toFixed(1)}`).join(" ");
+        return `${path(up, sx, sy)} ${down} Z`;
+      };
+      const cards = present.map((b) => {
+        const pts = mine(b);
+        const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `${names[b]}: damage per turn by skill level` });
+        [0, y.top].forEach((v) => {
+          svg.append(el("line", { x1: L, x2: W - R, y1: sy(v), y2: sy(v), stroke: "var(--rule)" }));
+          svg.append(el("text", { x: L - 4, y: sy(v) + 4, "text-anchor": "end", "font-size": 10, fill: "var(--muted)" }, fmt(v, 1)));
+        });
+        [lo, hi].forEach((v) => svg.append(el("text", { x: sx(v), y: H - 4, "text-anchor": "middle", "font-size": 10, fill: "var(--muted)" }, v)));
+        svg.append(el("path", { d: band(pts, "p10", "p90"), fill: "var(--mark-soft)", "fill-opacity": 0.45 }));
+        svg.append(el("path", { d: band(pts, "p25", "p75"), fill: "var(--mark)", "fill-opacity": 0.5 }));
+        const median = el("path", { d: path(pts.map((c) => [c.level, c.p50]), sx, sy), fill: "none", stroke: "var(--fg)", "stroke-width": 1.5 });
+        median.append(el("title", {}, `${names[b]}: median damage per turn at each level`));
+        svg.append(median);
+        const h = fit(b);
+        if (h) {
+          const curve = levels.map((l) => [l, h.max * l ** h.slope / (h.half ** h.slope + l ** h.slope)]);
+          svg.append(el("path", { d: path(curve, sx, sy), fill: "none", stroke: "var(--accent)", "stroke-width": 1, "stroke-dasharray": "3 3" }));
+        }
+        const card = document.createElement("div");
+        const title = document.createElement("h4");
+        title.textContent = names[b];
+        card.append(title, svg);
+        return card;
+      });
+      $("multiples").replaceChildren(...cards);
+    }
+
+    // Strength against XP to build: every sweep point, the frontier, each build's own point.
+    {
+      const xpOf = (b, level) => {
+        const row = RAW.sweep.xp[names[b]];
+        const at = levels.indexOf(level);
+        return row && at >= 0 ? row[at] : null;
+      };
+      const line = front.filter((f) => f.scenario === s && f.window === w).sort((a, b) => a.xp - b.xp);
+      const own = gaps.filter((g) => g.scenario === s && g.window === w);
+      const all = present.flatMap((b) => mine(b).map((c) => ({ b, xp: xpOf(b, c.level), v: c.p50 }))).filter((p) => p.xp != null);
+      const W = 720, H = 340, L = 56, R = 150, T = 16, B = 44;
+      const x = ticks(Math.max(...all.map((p) => p.xp), ...own.map((g) => g.xp), 1));
+      const y = ticks(Math.max(...all.map((p) => p.v), ...own.map((g) => g.own), 0.1));
+      const sx = (v) => L + (v / x.top) * (W - L - R);
+      const sy = (v) => H - B - (v / y.top) * (H - T - B);
+      const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Median damage per turn against XP to build, with the frontier" });
+      for (let v = 0; v <= y.top + 1e-9; v += y.step) {
+        svg.append(el("line", { x1: L, x2: W - R, y1: sy(v), y2: sy(v), stroke: "var(--rule)" }));
+        svg.append(el("text", { x: L - 8, y: sy(v) + 4, "text-anchor": "end", "font-size": 11, fill: "var(--muted)" }, fmt(v, 1)));
+      }
+      for (let v = 0; v <= x.top + 1e-9; v += x.step) {
+        svg.append(el("text", { x: sx(v), y: H - B + 18, "text-anchor": "middle", "font-size": 11, fill: "var(--muted)" }, Math.round(v)));
+      }
+      svg.append(el("text", { x: (L + W - R) / 2, y: H - 6, "text-anchor": "middle", "font-size": 11, fill: "var(--muted)" }, "XP to build"));
+      svg.append(el("text", { x: 12, y: (T + H - B) / 2, "font-size": 11, fill: "var(--muted)", transform: `rotate(-90 12 ${(T + H - B) / 2})`, "text-anchor": "middle" }, "median damage per turn"));
+      present.forEach((b) => {
+        const pts = all.filter((p) => p.b === b).sort((a, c) => a.xp - c.xp);
+        const curve = el("path", { d: path(pts.map((p) => [p.xp, p.v]), sx, sy), fill: "none", stroke: "var(--mark-soft)", "stroke-width": 1.2 });
+        curve.append(el("title", {}, `${names[b]}: every sweep level`));
+        svg.append(curve);
+      });
+      if (line.length) {
+        svg.append(el("path", { d: path(line.map((f) => [f.xp, f.value]), sx, sy), fill: "none", stroke: "var(--fg)", "stroke-width": 2 }));
+        line.forEach((f) => {
+          const dot = el("circle", { cx: sx(f.xp), cy: sy(f.value), r: 3, fill: "var(--fg)" });
+          dot.append(el("title", {}, `frontier: ${names[f.build]} at level ${f.level}, ${f.xp} XP, ${fmt(f.value)} per turn`));
+          svg.append(dot);
+        });
+      }
+      // Own points, labels sorted top to bottom and nudged apart so none overlap.
+      const placed = [];
+      [...own].sort((a, c) => c.own - a.own).forEach((g) => {
+        const hot = flagged(g.build);
+        const cx = sx(g.xp), cy = sy(g.own);
+        const dot = el("circle", { cx, cy, r: hot ? 6 : 4.5, fill: hot ? "var(--accent)" : "var(--mark)" });
+        dot.append(el("title", {}, `${names[g.build]} as written: ${g.xp} XP, ${fmt(g.own)} per turn, ${fmt(g.gap)} under the frontier`));
+        svg.append(dot);
+        let ly = cy + 4;
+        while (placed.some((q) => Math.abs(q.y - ly) < 13 && Math.abs(q.x - cx) < 130)) ly += 13;
+        placed.push({ x: cx, y: ly });
+        svg.append(el("text", { x: cx + 9, y: ly, "font-size": 11, fill: hot ? "var(--accent)" : "var(--fg)" }, names[g.build]));
+      });
+      $("frontier").replaceChildren(svg);
+      $("frontier-note").textContent =
+        "Thin lines: each build at levels 1 to " + hi + ". Dark line: the frontier, the strongest damage any build gets for that XP. " +
+        "Dots: each build as written" + (REPORT ? `; amber is ${REPORT.outlier}× or more above its peers` : "") + ".";
+      $("gap-table").innerHTML =
+        "<tr><th>build</th><th>XP as written</th><th>damage</th><th>frontier at that XP</th><th>gap</th></tr>" +
+        (own.length
+          ? [...own].sort((a, c) => c.gap - a.gap).map((g) =>
+            `<tr><td>${esc(names[g.build])}</td><td>${g.xp}</td><td>${fmt(g.own)}</td><td>${fmt(g.frontier)}</td>` +
+            `<td class="${g.gap > 0.05 ? "down" : "up"}">${g.gap > 0 ? "-" : "+"}${fmt(Math.abs(g.gap))}</td></tr>`).join("")
+          : '<tr><td colspan="5" class="empty">No build as written falls inside its sweep levels.</td></tr>');
+    }
+
+    // Half-max level against slope: where along the levels a build comes online, and how sharply.
+    {
+      const fits = present.map((b) => ({ b, h: fit(b) })).filter((p) => p.h);
+      $("hill-note").textContent =
+        "A Hill curve fitted to each build's median over level: the level where it reaches half its plateau, and how sharply it climbs. " +
+        "A hollow dot's curve never bends over these levels, so its plateau and half-max are a guess.";
+      if (!fits.length) { $("hill").innerHTML = '<p class="empty">No curve could be fitted.</p>'; return; }
+      const W = 720, H = 300, L = 56, R = 150, T = 16, B = 44;
+      const x = ticks(Math.max(...fits.map((p) => p.h.half), hi));
+      const y = ticks(Math.max(...fits.map((p) => p.h.slope), 1));
+      const sx = (v) => L + (v / x.top) * (W - L - R);
+      const sy = (v) => H - B - (v / y.top) * (H - T - B);
+      const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Half-max level against slope" });
+      for (let v = 0; v <= y.top + 1e-9; v += y.step) {
+        svg.append(el("line", { x1: L, x2: W - R, y1: sy(v), y2: sy(v), stroke: "var(--rule)" }));
+        svg.append(el("text", { x: L - 8, y: sy(v) + 4, "text-anchor": "end", "font-size": 11, fill: "var(--muted)" }, fmt(v, 1)));
+      }
+      for (let v = 0; v <= x.top + 1e-9; v += x.step) {
+        svg.append(el("text", { x: sx(v), y: H - B + 18, "text-anchor": "middle", "font-size": 11, fill: "var(--muted)" }, Math.round(v)));
+      }
+      svg.append(el("text", { x: (L + W - R) / 2, y: H - 6, "text-anchor": "middle", "font-size": 11, fill: "var(--muted)" }, "half-max level"));
+      svg.append(el("text", { x: 12, y: (T + H - B) / 2, "font-size": 11, fill: "var(--muted)", transform: `rotate(-90 12 ${(T + H - B) / 2})`, "text-anchor": "middle" }, "slope"));
+      const placed = [];
+      [...fits].sort((a, c) => c.h.slope - a.h.slope).forEach(({ b, h }) => {
+        const best = Math.max(...mine(b).map((c) => c.p50), 1e-9);
+        const open = h.max > 10 * best || h.half > hi;
+        const cx = sx(h.half), cy = sy(h.slope);
+        const dot = el("circle", { cx, cy, r: 4.5, fill: open ? "none" : "var(--mark)", stroke: "var(--mark)", "stroke-width": 1.5 });
+        dot.append(el("title", {}, `${names[b]}: half-max level ${fmt(h.half, 1)}, slope ${fmt(h.slope, 1)}, plateau ${fmt(h.max)}`));
+        svg.append(dot);
+        let ly = cy + 4;
+        while (placed.some((q) => Math.abs(q.y - ly) < 13 && Math.abs(q.x - cx) < 130)) ly += 13;
+        placed.push({ x: cx, y: ly });
+        svg.append(el("text", { x: cx + 9, y: ly, "font-size": 11, fill: "var(--fg)" }, names[b]));
+      });
+      $("hill").replaceChildren(svg);
+    }
+  }
+  draw();
 }
 
 render();

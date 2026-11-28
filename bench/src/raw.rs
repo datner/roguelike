@@ -7,7 +7,7 @@ use std::fmt::Write as _;
 use game::balance::End;
 
 use crate::floors::DiveRow;
-use crate::stats::{Floor, survival_json};
+use crate::stats::{Floor, survival_json, sweep_json};
 use crate::text;
 
 pub use crate::sweep::Sweep;
@@ -184,9 +184,17 @@ pub fn json(dives: &[DiveRow], sweep: Option<&Sweep>) -> String {
     }
     let _ = write!(
         out,
-        ",\n\"stats\":{{\"survival\":{}}}",
+        ",\n\"stats\":{{\"survival\":{}",
         survival_json(&checkpoints, &subjects.0, names.0.len()),
     );
+    if let Some(sweep) = sweep {
+        let _ = write!(
+            out,
+            ",\n\"sweep\":{}",
+            sweep_json(sweep, &builds.0, &scenarios.0)
+        );
+    }
+    out.push('}');
     out.push_str("}\n");
     out
 }
@@ -298,6 +306,7 @@ mod tests {
     #[test]
     fn the_sweep_is_a_table_with_levels_and_xp() {
         let sweep = Sweep {
+            own: vec![("pit fighter".into(), 5)],
             levels: vec![1, 2],
             xp: vec![("pit fighter".into(), vec![10, 30])],
             cells: vec![crate::sweep::Cell {

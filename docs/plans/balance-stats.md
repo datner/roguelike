@@ -3,7 +3,7 @@ permalink: roguelike/plans/balance-stats
 title: balance-stats
 type: note
 status: open
-open_slices: 3
+open_slices: 2
 ---
 
 # Plan: balance-stats — the bench as data for analysis
@@ -316,7 +316,13 @@ deaths, separation) is absent. `--page` needs `--full`, which after writing `raw
 indicator run for the page's other panels. The page script was run once on a DOM stub against a
 hand-made RAW in the file's shape (no real report run: it is the owner's to start).
 
-### 7. Strength curves and the frontier — open (development)
+### 7. Strength curves and the frontier — done (development)
+
+Built: `hill` (Levenberg–Marquardt over max, ln half, slope; multi-start), `frontier` (indexes),
+`frontier_gap`, `sweep_json` in `stats.rs`, written under `stats.sweep` (`hill`, `frontier`, `gap`
+tables, per scenario and window). `Sweep.own` holds each build's XP as written; the gap reads its
+curve and the frontier at that XP (frontier flat beyond its last point). The page's Strength panel
+replaces the two old ones; a hollow dot in half-max against slope is a curve that never bends.
 
 - Add to `stats.rs`: `hill(points)` (half-max level and slope; least squares on the
   log-logistic, Newton) per build, scenario and window, and `frontier(points)` (upper envelope in
