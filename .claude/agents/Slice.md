@@ -88,7 +88,9 @@ CLAUDE.md applies in full; these are the parts that matter most here.
    passes for a drawing change (if it fails: `scripts/shots.sh <scratch dir>
    <shot> --crop map|side|bottom`, Read that one cropped PNG, then
    `--update`; the usage is in the script's header), mark the
-   slice done in its plan file, then commit (conventional, scoped by crate),
+   slice done in its plan file (a bullet you did not build keeps the slice
+   open, or moves to a named later slice in the same commit; never "done"
+   with a caveat), then commit (conventional, scoped by crate),
    staging exact paths from `git status --short`, never a directory or `-A`.
 6. The slice's heading names its tier (`docs/plans/README.md`, Tiers) and the
    tier has a budget of tool calls: development 80, design 120; mechanical
