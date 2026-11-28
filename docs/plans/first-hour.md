@@ -13,7 +13,8 @@ Summary: A help screen, the keys that matter now in the status line, hints that 
 Read first: `docs/gdd.md` (The first dive; Interface; Signs and understanding), `docs/bible.md`
 (How story reaches the player; How the game's text sounds), `docs/plans/legibility.md`,
 `docs/plans/legacy.md`, ADR 0026 (the lineage file), `front/CLAUDE.md`, `gui/CLAUDE.md` and
-`game/CLAUDE.md` (`camp.rs`, `phase.rs`, `legacy.rs`, `dive.rs`).
+`game/CLAUDE.md` (`camp.rs`, `phase.rs`, `legacy.rs`, `dive.rs`, `verbs.rs`, `action.rs`), ADR 0037
+and `docs/events.md` (a refusal is a reason), `docs/plans/telling.md` (Decisions: speakers).
 
 ## Goal
 
@@ -47,7 +48,12 @@ enter either dungeon before knowing what a phase is, and the first dive holds no
   a lineage's first character, until they first come home, no other phase can be waited for and no
   other dungeon entered. Deleting the field lifts it (the owner's playtests; the phase selector
   itself stays, per the GDD). A refusal is a line about the world ("The way west is drifted
-  shut."), never about rules.
+  shut."), never about rules. `Descend` and `WaitForPhase` are verbs (ADR 0037), so the fix
+  refuses their Attempt with a reason from `data/reasons.ron`, never a string in code or a line
+  in `camp.ron`.
+- **`?` opens help; the log's why moves to `/`.** `?` has been the why since legibility. Why:
+  `?` is where a newcomer looks for help in every roguelike, and the first hour is for
+  newcomers; a player who knows the why learns its key from help.
 - **"A lineage's first character"** is a game started with no records
   (`GameState::new_in_lineage` with an empty slice). No new flag in the lineage file.
 - **The man who is leaving is "the one-armed man"** in plans, code and data. Why: Wanderer is an
@@ -56,6 +62,9 @@ enter either dungeon before knowing what a phase is, and the first dive holds no
 - **His lines are drafts.** The slice writes them to the bible's rules and marks them
   `// [Claude] draft` in the data; the owner rewrites them (roadmap, "Who writes the game's
   words").
+- **His lines are authored, not told.** `telling` builds what a person says from recorded
+  facts and never states a falsehood; a first character has no records, and one of his lines
+  is wrong on purpose. So they are fixed lines in data, outside `telling`, and the only ones.
 - **What he left below is two vaults**, placed only on a lineage's first dive, on the first
   stretch (above the first way-landing): the place he lost the arm, and the thing that did not
   fit. Later lives roll that stretch like any other.
@@ -75,7 +84,8 @@ Each slice ends with `scripts/check.sh` green and a commit, and is marked done h
 - Add `Mode::Help` to `front::Session`: opened by a new input from `Keys::Game`, closed by
   cancel, scrolled by the list keys. It holds no text; the frontend passes rows.
 - Draw it in `gui` from the table, grouped by mode, in the boxed style of the overlay.
-- Bind `?` to it and name it on the title menu's hint line.
+- Bind `?` to it, move `InputEvent::Why` to `/` (Decisions), and name help on the title menu's
+  hint line. Update the README's Controls and any test or shot that presses `?` for the why.
 - Add a shot of the help screen (`scripts/shots.sh`, usage in its header) and commit its
   reference.
 - Test: every action a mode accepts appears in the help rows for that mode.
@@ -113,8 +123,10 @@ marked done and committed.
 - Fire from where each thing is already decided, never from a new scan each turn. First list:
   the first hostile seen, the first sleeper seen, the first telegraphed tile, first outnumbered,
   rest budget first spent, first way-landing reached, first discovery, first proficiency, a
-  style first followed, first item worth banking, first arrival home, first use of the
-  workbench.
+  style first followed, first opening made (`effect::unbalance`, ADR 0029), first item worth
+  banking, first arrival home, first use of the workbench.
+- Call `hint::fire` only from a verb's Do or a command's applier, never from an event handler
+  (handlers never mutate) or a view.
 - Write each text as one sentence in the bible's voice that says what the thing does. No key
   names, no "you can".
 - Give the log line a kind the frontend can tint, so a hint reads apart from an event.
@@ -133,16 +145,16 @@ committed.
   load against the phases and the camp's entrances. Set it to the Stillness and the Caves.
 - Add a saved fact to `GameState`: this character has come home from a dive. Set it where a dive
   ends at camp; bump `SAVE_VERSION` (share slice 3's bump if they land together).
-- While the lineage has no records and that fact is false, make `phase::refusal` refuse every
-  phase but the fixed one, and refuse the other entrances where `dive.rs` reads
-  `Camp::entrance_at`. Each refusal logs a line from `data/camp.ron` (`first_dive.closed`),
-  about the world.
+- While the lineage has no records and that fact is false, refuse `Attempt<WaitForPhase>` for
+  every phase but the fixed one and `Attempt<Descend>` at every other entrance, each with a new
+  reason in `data/reasons.ron` worded about the world (and in the fixtures' reasons). Make
+  `phase::refusal` word the same reason, so the chooser and the verb agree.
 - Leave `PhaseView.refused` as the one thing frontends read; the phase chooser needs no change.
 - If the bench or a property test starts through this path and is refused, give those callers a
   `GameState` method that lifts the fix. Never add a data flag the game reads for them.
 - Run `cargo balance`; the report must not move. If it moves, the bench was caught by the fix:
   repair that, do not commit the moved report.
-- Test: a first character is refused the Castle and any other phase, with the data's line; after
+- Test: a first character is refused the Castle and any other phase, with the reason's words; after
   one dive home, both are open; a second character of the lineage is never refused; content
   without `first_dive` refuses nothing.
 
