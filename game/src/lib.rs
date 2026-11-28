@@ -130,6 +130,6 @@ pub use time::{Tick, Timers, advance, take_turn};
 pub use training::practice_step;
 pub use view::{
     CastPreview, CharacterSheet, CostLine, DeathView, HitChance, ItemRef, ItemView, PartView,
-    SkillView, SpellView, character_sheet, damage_words, death, equipment_view, hit_chance,
-    inventory_view, outnumbered, skills, spells, throwables,
+    SkillView, SpellView, Underfoot, character_sheet, damage_words, death, equipment_view,
+    hit_chance, inventory_view, outnumbered, skills, spells, throwables, underfoot,
 };

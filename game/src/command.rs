@@ -1167,7 +1167,7 @@ fn find_items(state: &mut GameState, finder: Entity) {
 }
 
 /// The floor items on `entity`'s tile, in spawn order.
-fn floor_items_under(state: &GameState, entity: Entity) -> Vec<Entity> {
+pub(crate) fn floor_items_under(state: &GameState, entity: Entity) -> Vec<Entity> {
     let Some(at) = state.world.get::<&Position>(entity).ok().map(|pos| *pos) else {
         return Vec::new();
     };

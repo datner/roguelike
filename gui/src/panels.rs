@@ -135,8 +135,42 @@ pub fn bottom(ui: &mut egui::Ui, session: &Session) {
 /// The status line under a hairline across the whole window.
 pub fn status(ui: &mut egui::Ui, session: &Session) {
     theme::hairline(ui);
+    let row = session.status_row();
+    let left = text::flat(&row).chars().count();
+    let width = ui.available_width();
+    let prompts = fitted_prompts(session, left, width);
     ui.horizontal(|ui| {
         ui.add_space(CELL.x);
-        ui.add(egui::Label::new(job(session.status_row(), FG)).truncate());
+        if prompts.is_empty() {
+            ui.add(egui::Label::new(job(row, FG)).truncate());
+            return;
+        }
+        // A cell at each edge.
+        let gap = theme::cells_in(width).saturating_sub(left + prompts.chars().count() + 2);
+        ui.add(egui::Label::new(job(row, FG)).extend());
+        ui.add_space(gap as f32 * CELL.x);
+        ui.label(theme::line(&prompts, DIM));
     });
+}
+
+/// The prompts as `key verb` joined by gaps, dropped from the end until they
+/// fit beside the status text in `width` (a cell each side, two between).
+fn fitted_prompts(session: &Session, status: usize, width: f32) -> String {
+    let mut parts: Vec<String> = session
+        .prompts()
+        .iter()
+        .filter_map(|prompt| {
+            let key = crate::input::key_of(prompt.action)?;
+            Some(format!("{key} {}", prompt.verb))
+        })
+        .collect();
+    let room = theme::cells_in(width).saturating_sub(status + 4);
+    let length = |parts: &[String]| {
+        parts.iter().map(|part| part.chars().count()).sum::<usize>()
+            + 3 * parts.len().saturating_sub(1)
+    };
+    while !parts.is_empty() && length(&parts) > room {
+        parts.pop();
+    }
+    parts.join("   ")
 }

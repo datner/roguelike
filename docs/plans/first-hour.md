@@ -3,7 +3,7 @@ title: first-hour
 type: note
 permalink: roguelike/plans/first-hour
 status: open
-open_slices: 6
+open_slices: 5
 ---
 
 # Plan: first-hour (a first life that needs no wiki)
@@ -94,7 +94,7 @@ Each slice ends with `scripts/check.sh` green and a commit, and is marked done h
 Done when: `?` opens help listing every bound key by mode, the test above passes, the shot is
 committed, `scripts/check.sh` is green, the slice is marked done and committed.
 
-### 2. Keys in the status line — open (development)
+### 2. Keys in the status line — done (development)
 
 - Add `Session::prompts() -> Vec<Prompt>`, at most four, most useful first. A `Prompt` is an
   action and a short verb ("descend", "pick up", "look", "help"), chosen from the mode and from

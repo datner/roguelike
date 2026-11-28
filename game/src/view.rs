@@ -17,6 +17,43 @@ use crate::skill::{self, Domain, SkillId};
 use crate::spell;
 use crate::state::GameState;
 
+/// What is true where the player stands, for the keys worth naming now
+/// (the status line's prompts): the same checks the refused input makes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Underfoot {
+    pub stairs_down: bool,
+    pub stairs_up: bool,
+    /// At camp, on a tile that leads into a dungeon.
+    pub entrance: bool,
+    /// Something on the floor here to pick up.
+    pub item: bool,
+    /// A hostile creature in view.
+    pub hostile_in_view: bool,
+    pub at_camp: bool,
+}
+
+/// Where the player stands and what is around them; see `Underfoot`.
+pub fn underfoot(state: &GameState) -> Underfoot {
+    let at = state
+        .world
+        .get::<&crate::entity::Position>(state.player)
+        .ok()
+        .map(|pos| (pos.x, pos.y));
+    let tile = at.and_then(|(x, y)| state.map.get(x, y));
+    let at_camp = matches!(state.place, crate::dive::Place::Camp);
+    Underfoot {
+        stairs_down: tile == Some(&crate::map::Tile::StairsDown),
+        stairs_up: tile == Some(&crate::map::Tile::StairsUp),
+        entrance: at_camp
+            && at
+                .zip(state.blueprints.camp())
+                .is_some_and(|(at, camp)| camp.entrance_at(at).is_some()),
+        item: !crate::command::floor_items_under(state, state.player).is_empty(),
+        hostile_in_view: !crate::ai::intents(state).is_empty(),
+        at_camp,
+    }
+}
+
 /// A frontend's handle on an item: its `SpawnSeq`, which is unique, stable
 /// across saves, and says nothing about hecs ids. Public, since a made-up
 /// one is harmless: `take_turn` only resolves refs to items the player holds.

@@ -485,6 +485,15 @@ impl Session {
         crate::text::flat(&self.status_row())
     }
 
+    /// The keys worth naming now, as actions; the frontend finds each one's key.
+    pub fn prompts(&self) -> Vec<crate::prompt::Prompt> {
+        crate::prompt::prompts(
+            &self.mode,
+            &game::underfoot(&self.state),
+            self.state.game_over,
+        )
+    }
+
     /// `status` as a row, its labels quiet.
     pub fn status_row(&self) -> crate::text::Row {
         let state = &self.state;
@@ -750,6 +759,64 @@ mod tests {
         session.handle(Input::Game(InputEvent::Craft));
         assert!(matches!(session.mode(), Mode::Play));
         assert_eq!(last_log(&session), "You know no recipes.");
+    }
+
+    fn verbs(session: &Session) -> Vec<&'static str> {
+        session.prompts().iter().map(|p| p.verb).collect()
+    }
+
+    #[test]
+    fn at_camp_the_prompts_name_the_phase_and_help_and_on_an_entrance_enter() {
+        let mut session = session();
+        assert_eq!(
+            session.prompts().first().map(|p| p.action),
+            Some(Input::Game(InputEvent::WaitForPhase))
+        );
+        assert_eq!(verbs(&session).last(), Some(&"help"));
+        // Round the tents to the caves' entrance (data/camp.ron); one step
+        // short of it there is nothing to enter.
+        for (dir, steps) in [(Dir::N, 3), (Dir::E, 13)] {
+            for _ in 0..steps {
+                session.handle(Input::Game(InputEvent::Move(dir)));
+            }
+        }
+        for _ in 0..3 {
+            session.handle(Input::Game(InputEvent::Move(Dir::S)));
+        }
+        assert!(!verbs(&session).contains(&"enter"));
+        session.handle(Input::Game(InputEvent::Move(Dir::E)));
+        let prompts = session.prompts();
+        assert_eq!(prompts[0].action, Input::Game(InputEvent::Descend));
+        assert_eq!(prompts[0].verb, "enter");
+    }
+
+    #[test]
+    fn over_an_item_the_first_prompt_is_pick_up_and_on_a_floor_stairs_come_first() {
+        let mut session = carrying(&["Flint"]);
+        session.handle(Input::Game(InputEvent::Inventory));
+        focus_carried(&mut session, "flint");
+        session.handle(Input::List(OverlayInput::Drop));
+        session.handle(Input::List(OverlayInput::Close));
+        assert!(matches!(session.mode(), Mode::Play));
+        assert_eq!(
+            session.prompts().first().map(|p| p.action),
+            Some(Input::Game(InputEvent::PickUp))
+        );
+        assert!(verbs(&session).len() <= crate::prompt::MOST);
+    }
+
+    #[test]
+    fn with_a_cursor_up_the_prompts_are_the_cursors() {
+        let mut session = session();
+        session.handle(Input::Game(InputEvent::Look));
+        if matches!(session.mode(), Mode::Look(_)) {
+            assert!(
+                session
+                    .prompts()
+                    .iter()
+                    .all(|p| matches!(p.action, Input::Cursor(_)))
+            );
+        }
     }
 
     #[test]

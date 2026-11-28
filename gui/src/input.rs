@@ -1,7 +1,7 @@
 //! Key bindings: the only place an egui key event becomes a `game::InputEvent` or a `front::input` value. Printable keys come from text events, so shifted symbols work on any layout.
 
 use eframe::egui::{Event, Key};
-use front::input::{AimInput, MenuInput, OverlayInput};
+use front::input::{AimInput, Input, MenuInput, OverlayInput};
 use game::{Dir, InputEvent};
 
 /// One key press: a typed character, or a named key.
@@ -283,6 +283,21 @@ pub fn label(press: Press) -> String {
         Press::F2 => "F2".into(),
         Press::F3 => "F3".into(),
         Press::F4 => "F4".into(),
+    }
+}
+
+/// The label of the first key bound to `action`, looked up in the same tables
+/// the maps and the help read: what the status line shows for a `Prompt`.
+pub fn key_of(action: Input) -> Option<String> {
+    fn first<A: PartialEq>(table: &[Bind<A>], action: A) -> Option<String> {
+        let bind = table.iter().find(|bind| bind.action == action)?;
+        bind.keys.first().map(|&key| label(key))
+    }
+    match action {
+        Input::Game(event) => first(GAME, event),
+        Input::List(input) => first(LIST, input),
+        Input::Cursor(input) => first(CURSOR, input),
+        Input::TravelTo(_) | Input::Any => None,
     }
 }
 
