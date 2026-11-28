@@ -467,6 +467,7 @@ pub(crate) fn attempt<V: Verb>(state: &GameState, action: &Action, verb: V) -> A
         now: state.now,
         during: Some(action),
         turn: &state.turn,
+        holder: Entity::DANGLING,
         rng: &mut rng,
         out: &mut out,
     };

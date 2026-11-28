@@ -41,6 +41,10 @@ pub(crate) struct Ctx<'a> {
     /// The actions this turn has caused so far, with their exits: how a part
     /// tells whether it already answered, or what set this action off.
     pub turn: &'a Turn,
+    /// The entity whose part the running handler belongs to: the target or
+    /// one of its attachments. `fire` sets it before each call; code that
+    /// builds a `Ctx` outside `fire` leaves `Entity::DANGLING`.
+    pub holder: Entity,
     pub rng: &'a mut Pcg64,
     pub out: &'a mut Out,
 }
@@ -188,7 +192,10 @@ impl EventRegistry {
     ) -> ControlFlow<E, E> {
         self.calls::<E>(ctx.world, target, at)
             .into_iter()
-            .try_fold(ev, |ev, (entry, holder)| (entry.call)(ctx, holder, ev))
+            .try_fold(ev, |ev, (entry, holder)| {
+                ctx.holder = holder;
+                (entry.call)(ctx, holder, ev)
+            })
     }
 
     /// The handlers `E` fired at `target` on side `at` runs, in order: `E`'s
@@ -241,6 +248,7 @@ impl EventRegistry {
         let mut ev = ev;
         for (entry, holder) in calls {
             let before = ev.clone();
+            ctx.holder = holder;
             match (entry.call)(ctx, holder, ev) {
                 ControlFlow::Continue(after) => {
                     trace(holder, &before, &after);
@@ -322,6 +330,7 @@ mod tests {
             now: Tick::default(),
             during: None,
             turn: &Turn::default(),
+            holder: Entity::DANGLING,
             rng: &mut rng,
             out: &mut out,
         };
@@ -382,6 +391,25 @@ mod tests {
 
         let (flow, _) = run(&registry, &world, target);
         assert_eq!(trace(flow), ["target", "second", "first"]);
+    }
+
+    #[test]
+    fn a_handler_hears_the_holder_of_its_part() {
+        let mut world = World::new();
+        let gear = world.spawn((Tag("gear"),));
+        let target = world.spawn((Tag("target"), Attachments(vec![gear])));
+
+        let mut registry = EventRegistry::new();
+        // The handler is given the part, not its holder: it names the holder
+        // it ran for through `ctx.holder`.
+        registry.on::<Trace, Tag>(0, Side::Actor, |ctx, _, mut t| {
+            let held = ctx.world.get::<&Tag>(ctx.holder).expect("holds the part");
+            t.0.push(held.0);
+            ControlFlow::Continue(t)
+        });
+
+        let (flow, _) = run(&registry, &world, target);
+        assert_eq!(trace(flow), ["target", "gear"]);
     }
 
     #[test]

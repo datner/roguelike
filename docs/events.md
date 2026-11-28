@@ -47,6 +47,9 @@ pushes a `Strike`), and casts and techniques (`Cast`, `Pay` in `spell.rs`, `Perf
   holders that carry `C`, gets that holder's `&C` (the sword's `OnHit`, not the wielder's), and
   only when `E` is fired at its side: `Actor` (the one acting), `On` (what it acts on) or `Both`.
   Every fire names the side it fires at, so armor (`On`) never softens the blow its wearer gives.
+- A handler also gets `ctx.holder`: the entity whose part it runs for (the target or one of its
+  attachments), set by `fire` before each call. The signature stays `(ctx, &C, ev)`; a part never
+  stores its own `Entity`. A `Ctx` built outside `fire` holds `Entity::DANGLING`.
 - Priorities are named constants in `game/src/prio.rs`, unique per event type (`on` panics on a
   duplicate), so order never depends on registration order.
 - Registration happens once, in `state.rs` (`combat`, `spell`, `style`, `sleep`, `ai`, and
@@ -267,8 +270,8 @@ show:
   meal; the poison's `BleedTick`s are actions of the effect with `Reach::Own`.
 - **A shield** refuses `Attempt<Strike>` (On) unless `ctx.turn.latest_exit::<Strike>` finds an earlier
   strike at the same target, with the same cause, that it refused (`Why.reason`): the check is pure.
-  The spending is a Do: on its own refusal's `Done<Strike>`, `Why.by` names the effect, and a
-  `ModifyDuration` pushed there ends it after the strike already queued behind, so two strikes of one
+  The spending is a Do: on a `Done<Strike>` refused with `Why.by == ctx.holder` (its own refusal,
+  not another shield's), a `ModifyDuration` pushed there ends it after the strike already queued behind, so two strikes of one
   action meet the first refused, the second through.
 - **A check** (`Resist`): a verb whose Do rolls (the Attempt's `Ask` is the chance, a part on
   `Attempt<Resist>` changes it) and whose `Result` is whether it passed. The **beguiling** part
@@ -280,8 +283,8 @@ show:
 - **A hazard on a tile** (`Lava`): a step acts on `On::Tile`, whose `On` side is what stands there
   but the mover (a `Done<Move>` fires after the Do, so the mover is already there and is left
   out), in `SpawnSeq` order. A lava part on `Done<Move>` reacts with a `Strike` at the mover with
-  `Reach::Place` (it skips the contact rule), from the hazard's own blow. It names its holder
-  itself, since a handler is not given it. The same reach hears casts, throws and shots at a
+  `Reach::Place` (it skips the contact rule), from the hazard's own blow. The hazard is
+  `ctx.holder`, so the part is a unit marker. The same reach hears casts, throws and shots at a
   tile, so an item lying there hears them too.
 
 ## Relations

@@ -424,6 +424,7 @@ fn tell<E: Clone + 'static>(state: &mut GameState, action: &Action, ev: E) {
         now: state.now,
         during: Some(action),
         turn: &state.turn,
+        holder: Entity::DANGLING,
         rng: &mut state.rngs.combat,
         out: &mut out,
     };
@@ -534,6 +535,7 @@ pub(crate) fn dispatch<E: 'static>(
         now: state.now,
         during: None,
         turn: &state.turn,
+        holder: Entity::DANGLING,
         rng: &mut state.rngs.combat,
         out: &mut out,
     };

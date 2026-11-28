@@ -74,7 +74,7 @@ place. And no serializer should quietly depend on a table nobody set.
 
 ## Slices
 
-### 1. A handler's holder — open (development)
+### 1. A handler's holder — done (development)
 
 - Add `holder: Entity` to `Ctx` (event.rs) and set it in `fire` and the traced fire before each
   handler call. Set `Entity::DANGLING` where code builds a `Ctx` outside them.

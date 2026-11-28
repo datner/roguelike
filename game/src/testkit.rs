@@ -611,10 +611,9 @@ mod tests {
     // mover (ADR 0037, A handler names its side).
 
     /// Test part: whoever steps onto its holder's tile is struck by it, from
-    /// where it lies (`Reach::Place`). It names its holder, which a handler
-    /// is not given.
+    /// where it lies (`Reach::Place`). A marker: the lava is `ctx.holder`.
     #[derive(Debug, Clone, Copy)]
-    struct Lava(Entity);
+    struct Lava;
 
     #[test]
     fn lava_strikes_whoever_steps_onto_it() {
@@ -622,13 +621,14 @@ mod tests {
         let player = state.player;
         state
             .events
-            .on::<Done<Move>, Lava>(PART, Side::On, |ctx, lava, ev| {
+            .on::<Done<Move>, Lava>(PART, Side::On, |ctx, _, ev| {
+                let lava = ctx.holder;
                 if let Exit::Did(_) = ev.exit
-                    && let Some(dice) = combat::strike(ctx.world, ctx.blueprints.skills(), lava.0)
+                    && let Some(dice) = combat::strike(ctx.world, ctx.blueprints.skills(), lava)
                 {
                     let strike = Strike {
                         reach: Reach::Place,
-                        ..Strike::of(lava.0, ev.verb.actor, dice)
+                        ..Strike::of(lava, ev.verb.actor, dice)
                     };
                     ctx.out.react(strike.into());
                 }
@@ -642,7 +642,7 @@ mod tests {
             .at(2, 1)
             .with(Melee { min: 3, max: 3 })
             .make(&mut state);
-        state.world.insert_one(lava, Lava(lava)).expect("it exists");
+        state.world.insert_one(lava, Lava).expect("it exists");
         sure_hits(&mut state, lava);
         let before = health(&state, player);
 
@@ -1019,6 +1019,7 @@ mod tests {
                 let shielded = ctx.blueprints.reasons().id(SHIELDED).expect("listed");
                 if let Exit::Refused(Why { by, reason }) = ev.exit
                     && reason == shielded
+                    && by == ctx.holder
                 {
                     ctx.out.push(
                         ModifyDuration {
