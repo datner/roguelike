@@ -377,6 +377,20 @@ pub(crate) trait Verb: Copy + Debug + 'static {
         None
     }
 
+    /// What it does that may give a foe a free blow (docs/plans/opportunity.md):
+    /// a step, or a shot or bolt loosed. Read from the settled answer once no
+    /// part refused it; the bracket lets each foe it provokes strike before the
+    /// Do (`opportunity::punish`). A punisher is no participant, so it answers
+    /// here, through the verb, not as a part hearing the Attempt. `None`, the
+    /// default, for everything that never provokes.
+    fn provokes(
+        &self,
+        _state: &GameState,
+        _ask: &Self::Ask,
+    ) -> Option<crate::opportunity::Provoked> {
+        None
+    }
+
     /// The Do: the one mutation. Reads what parts decided only from `asked`;
     /// fires no event.
     fn act(self, state: &mut GameState, action: &Action, asked: Asked<Self::Ask>) -> Self::Result;

@@ -91,14 +91,20 @@ the GDD's "stepping back is not free" asks, and the styles make it theirs.
 Each slice ends with `scripts/check.sh --changed` green and a commit, and is marked done here
 first; the last runs `scripts/check.sh full` and `cargo balance`.
 
-### 1. The free blow — open (design)
+### 1. The free blow — done (design)
+
+Built: the seam is `Verb::provokes` read by `command::bracket` after the Attempt and before the
+Do; `opportunity::punish` brackets each foe's `Strike` nested, caused as a `Reaction`
+(`docs/events.md`, The bracket, step 4). The blow's roll is before the Do; its `Damage` is queued,
+so it lands after the step. `Punishes` is on `Creature`, which `Player` inherits. A shooting
+`Perform` (`PartingShot`, its step back included) provokes as a shot; a melee technique never does.
 
 - Add `Punishes` (unit part) and its `ComponentDef`; put it on `Player` and the base creature
   blueprint.
 - The provoking rule and the before-the-Do reaction as in Decisions, through the bracket; forced
   movement and off-balance or fleeing punishers excluded; `MAX_REACTIONS` respected.
 - Log line ("The goblin strikes as you step away."), fx as a normal blow.
-- The warning and the odds line for a provoking step or shot; the intent word.
+- (Moved to slice 1b: the warning, the odds line, the intent word.)
 - Tests (game, content-free where possible): stepping away from an adjacent awake foe draws one
   blow before the step; from an off-balance foe, none; a push moving a creature out of reach,
   none; a shot fired inside reach, one blow; two adjacent foes, two blows.
@@ -106,6 +112,19 @@ first; the last runs `scripts/check.sh full` and `cargo balance`.
 
 Done when: the tests pass, `scripts/check.sh --changed` is green, shots updated if the warning
   draws.
+
+### 1b. Seen before it happens — open (development)
+
+- The warning for a provoking step or shot, as `technique::step_warning` warns a step into a
+  telegraphed tile (refused once, then confirmed; `front::Session::handle_game`), naming the
+  punishers (`opportunity::punishers` with `Provoked::Step`/`Shot`; a step that does not walk,
+  `command::walks_to`, is none), shown once per fight for each kind.
+- The odds line: the aim preview and the odds panel show each punisher's blow
+  (`combat::odds` for its `Strike::of` at the player).
+- The intent word: a hostile's "steps away (provokes)".
+
+Done when: `front` session tests cover the warn-then-go flow and the once-per-fight rule,
+  `scripts/check.sh --changed` is green, shots updated if the warning draws.
 
 ### 2. Hostiles choose — open (development)
 

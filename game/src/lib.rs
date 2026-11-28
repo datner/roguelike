@@ -54,6 +54,7 @@ pub mod legacy;
 pub mod light;
 pub mod lore;
 mod means;
+mod opportunity;
 pub mod origin;
 pub mod phase;
 pub mod prio;

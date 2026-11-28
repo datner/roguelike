@@ -363,6 +363,11 @@ pub(crate) fn bracket<V: Verb>(state: &mut GameState, verb: V, cause: Option<Cau
         match asked.refused {
             Some(why) => Exit::Refused(why),
             None => {
+                // Foes it leaves or shoots past strike first, while it is
+                // still in their reach (docs/plans/opportunity.md).
+                if let Some(provoked) = verb.provokes(state, &asked.ask) {
+                    crate::opportunity::punish(state, id, action.actor, provoked);
+                }
                 // Only the turn's own actor pays: a step taken on someone
                 // else's turn costs nothing, as a riposte does.
                 let root = state
@@ -726,6 +731,23 @@ pub(crate) fn fightable_at(state: &GameState, entity: Entity, to: (i32, i32)) ->
         .is_some_and(|other| other != entity && !own_summon(state, entity, other))
 }
 
+/// Whether a step to `to` would put `entity` there: open ground, or your own
+/// summon to trade places with. A wall, a door (opening it is the move), a
+/// creature to bump or a blocking thing keep it where it is (`try_move`).
+pub(crate) fn walks_to(state: &GameState, entity: Entity, to: (i32, i32)) -> bool {
+    if is_wall(state, to) || state.map.get(to.0, to.1) == Some(&Tile::Door) {
+        return false;
+    }
+    match creature_at(&state.world, to).filter(|&other| other != entity) {
+        Some(other) => own_summon(state, entity, other),
+        None => !state
+            .world
+            .query::<(&Position, &BlocksMovement)>()
+            .iter()
+            .any(|(pos, _)| (pos.x, pos.y) == to),
+    }
+}
+
 /// Walking into your own summon trades places with it.
 fn own_summon(state: &GameState, owner: Entity, other: Entity) -> bool {
     state
@@ -975,6 +997,13 @@ impl Verb for Move {
             to: destination(state, self.actor, self.dir),
             stumble_bp: None,
         }
+    }
+
+    /// A step that goes somewhere; a bump, a door or a wall never does.
+    fn provokes(&self, state: &GameState, ask: &Step) -> Option<crate::opportunity::Provoked> {
+        ask.to
+            .filter(|&to| walks_to(state, self.actor, to))
+            .map(|to| crate::opportunity::Provoked::Step { to })
     }
 
     fn act(self, state: &mut GameState, _action: &Action, asked: Asked<Self::Ask>) {

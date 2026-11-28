@@ -1050,6 +1050,16 @@ impl Verb for Perform {
         })
     }
 
+    /// A technique that looses a shot provokes as a shot, its own step back
+    /// with it (`PartingShot`): both are one action, begun inside reach. A
+    /// melee technique never provokes.
+    fn provokes(&self, state: &GameState, _ask: &()) -> Option<crate::opportunity::Provoked> {
+        ready(state, self.actor, self.technique)
+            .ok()
+            .filter(|ready| ready.loose)
+            .map(|_| crate::opportunity::Provoked::Shot)
+    }
+
     fn act(self, state: &mut GameState, action: &Action, _asked: Asked<()>) {
         perform(state, action, self);
     }
@@ -1376,7 +1386,7 @@ pub(crate) fn shove_landing(
 
 /// `target` moves straight away from `pusher` (`shove_landing`). No RNG and
 /// no damage from what it meets.
-fn shove(state: &mut GameState, pusher: Entity, target: Entity, tiles: i32) {
+pub(crate) fn shove(state: &mut GameState, pusher: Entity, target: Entity, tiles: i32) {
     let Some(start) = ranged::position(state, target) else {
         return;
     };

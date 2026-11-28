@@ -56,6 +56,7 @@ macro_rules! with_components {
             markers: [
                 BlocksMovement, Player, Hostile, Item, Binding, Scroll, SpellAi, TechniqueAi,
                 Roams, SprintAi, Skirmish, Draws, TakesCover, Rallies, Learner, Quiet, Proficiency,
+                Punishes,
                 /// From what the holder is, never learned (ADR 0025).
                 Ability,
                 /// Made for one place, never found lying about.
@@ -859,6 +860,12 @@ pub struct SprintAi;
 /// farthest open ground it can reach, then picks the farthest from there.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Roams;
+
+/// It strikes a foe that steps out of its reach, or shoots inside it: a free
+/// blow (docs/plans/opportunity.md, `opportunity::punish`). On the base
+/// creature, so every creature and the player has it; content may take it off.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Punishes;
 
 /// Where a roamer is walking to (`Roams`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

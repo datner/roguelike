@@ -578,6 +578,14 @@ impl Verb for Throw {
 
     fn ask(&self, _state: &GameState) {}
 
+    /// Only a throw that will leave the hand: a refused one is none.
+    fn provokes(&self, state: &GameState, _ask: &()) -> Option<crate::opportunity::Provoked> {
+        ready_throw(state, self.actor, self.item)
+            .and_then(|ready| check(state, self.actor, &ready, self.at))
+            .is_ok()
+            .then_some(crate::opportunity::Provoked::Shot)
+    }
+
     fn act(self, state: &mut GameState, _action: &Action, _asked: Asked<()>) {
         throw(state, self.actor, self.item, self.at);
     }
@@ -623,6 +631,14 @@ impl Verb for Fire {
     }
 
     fn ask(&self, _state: &GameState) {}
+
+    /// Only a shot that will be loosed: a refused one (`fire` logs why) is none.
+    fn provokes(&self, state: &GameState, _ask: &()) -> Option<crate::opportunity::Provoked> {
+        ready_fire(state, self.actor)
+            .and_then(|ready| check(state, self.actor, &ready, self.at))
+            .is_ok()
+            .then_some(crate::opportunity::Provoked::Shot)
+    }
 
     fn act(self, state: &mut GameState, _action: &Action, _asked: Asked<()>) {
         fire(state, self.actor, self.at);

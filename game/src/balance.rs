@@ -1069,14 +1069,13 @@ mod tests {
     fn a_melee_build_is_shot_before_it_reaches_an_archer_doll() {
         let mut far = one("ArcherDoll");
         far.dolls[0].1 = (5, 0);
-        // Four steps to be next to it: no blow can land inside this window.
+        // Four steps to be next to it. The build may still deal something in
+        // this window: a shot from inside its reach gives it a free blow
+        // (docs/plans/opportunity.md), so only the shots taken are claimed.
         // Summed over seeds, so a miss or two cannot decide it.
-        let (dealt, taken) = (1..=8)
-            .map(|seed| run(&data(), &fencer(), &far, 350, seed).unwrap())
-            .fold((0, 0), |(dealt, health), run| {
-                (dealt + run.dealt, health + run.health)
-            });
-        assert_eq!(dealt, 0);
+        let taken: u32 = (1..=8)
+            .map(|seed| run(&data(), &fencer(), &far, 350, seed).unwrap().health)
+            .sum();
         assert!(taken > 0, "it shoots while the build closes");
     }
 

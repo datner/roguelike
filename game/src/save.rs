@@ -30,9 +30,9 @@ use crate::entity::{
     Throwable, Timed, Trains, Weapon,
 };
 use crate::entity::{
-    BaseHealth, Desperate, Dozing, Drawn, Draws, Fleeing, Hardiness, Left, Loosed, Noted, Quiet,
-    Rallies, Roams, Route, Skirmish, Sleeps, SprintAi, Sprinting, Steadied, Strode, Stumbles,
-    TakesCover, Telegraph, WindUp, Wounds,
+    BaseHealth, Desperate, Dozing, Drawn, Draws, Fleeing, Hardiness, Left, Loosed, Noted, Punishes,
+    Quiet, Rallies, Roams, Route, Skirmish, Sleeps, SprintAi, Sprinting, Steadied, Strode,
+    Stumbles, TakesCover, Telegraph, WindUp, Wounds,
 };
 use crate::explore::ExploreItems;
 use crate::map::Grid;

@@ -138,7 +138,7 @@ impl Strike {
 /// How far a weapon reaches, in tiles: arm's length, two for one that strikes through.
 /// The reach rule reads it from the weapon (`Dice.weapon`), never from what
 /// the strike is done `with`, which is the technique when there is one.
-fn weapon_reach(world: &World, weapon: Option<Entity>) -> i32 {
+pub(crate) fn weapon_reach(world: &World, weapon: Option<Entity>) -> i32 {
     // A weapon that strikes through its target reaches the creature behind it.
     let through = weapon.is_some_and(|weapon| {
         matches!(

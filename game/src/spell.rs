@@ -507,6 +507,12 @@ impl Verb for Cast {
         })
     }
 
+    /// A bolt flies, so it provokes; an area, a touch or a summons does not.
+    fn provokes(&self, state: &GameState, ask: &Casting) -> Option<crate::opportunity::Provoked> {
+        let ready = ready_from(state, self.actor, self.spell, ask.clone());
+        is_missile(&ready).then_some(crate::opportunity::Provoked::Shot)
+    }
+
     fn act(self, state: &mut GameState, action: &Action, asked: Asked<Casting>) {
         let ready = ready_from(state, self.actor, self.spell, asked.ask);
         cast(state, action, self, ready);

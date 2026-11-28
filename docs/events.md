@@ -135,12 +135,22 @@ such as the player's input or an AI's choice). `apply_commands` sends it to `bra
    spell's or technique's name) and `{need}` (a technique's first unmet need), and nothing else
    (`reason::check` refuses it at load). `Why` carries no payload: the caller that words the
    refusal fills both through `Reasons::words`;
-4. unless refused, charges the verb's `cost` (only if the actor is its root's actor: a step pushed
+4. unless refused, lets **bystanders** answer first: if `Verb::provokes` (from the settled `Ask`)
+   says the action gives a free blow (a step that goes somewhere, `Move`; a shot, throw or bolt
+   that will be loosed, `Fire`, `Throw`, a bolt's `Cast`, a shooting `Perform`), each foe
+   `opportunity::punishers` finds (`Punishes`, awake, not off balance, not fleeing, perceiving the
+   mover, its melee reach covering the mover and, for a step, not where it goes) strikes now:
+   `opportunity::punish` logs the line and brackets one plain `Strike` each, nested, caused as a
+   `Reaction` of this action, so it counts toward `MAX_REACTIONS` and costs the punisher nothing.
+   A punisher is no participant, so it answers through the verb, not as a part hearing the
+   Attempt; a preview never reaches this step. The strike's `Damage` is queued, so it lands after
+   the Do, and nothing here stops the mover (docs/plans/opportunity.md);
+5. charges the verb's `cost` (only if the actor is its root's actor: a step pushed
    on someone else's turn is free) and runs the **Do**, `Verb::act`, with the `Asked`. The Do is
    the only mutation, fires no event, and returns the verb's `Result`. What it pushes is stamped
    caused by it, a `Consequence` on `commands` and a `Reaction` on `set_off`, so a Do never names
    its own cause;
-5. records the `Exit` (`Did(result)`, `Refused(why)` or `Interrupted`) in the turn, then fires
+6. records the `Exit` (`Did(result)`, `Refused(why)` or `Interrupted`) in the turn, then fires
    `Done<V>` and then `Done<Any>`, for real, at the actor, then at what it acted on, whatever the
    exit.
 
