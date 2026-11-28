@@ -24,6 +24,19 @@ kw='\b(fn|struct|enum|trait|impl|type|mod|const|static|macro_rules!)\s+'
 # `fn name` and `fn (a|b|c)` alike: every name after a keyword.
 names=$(grep -oE "${kw}(\(?[A-Za-z_][A-Za-z0-9_|]*)" <<<"$pattern_text" |
   sed -E "s/^[a-z_!]+[[:space:]]+\(?//" | tr '|' '\n' | grep -E '^[A-Za-z_]' | sort -u)
+# Agents dropped the keyword for the shape: `Depth \{`, `Skill \(` find a
+# type's or variant's definition and uses just the same.
+names=$(
+  {
+    [[ -n $names ]] && printf '%s\n' "$names"
+    grep -oE '\b[A-Z][A-Za-z0-9_]*[[:space:]]*\\?[{(]' <<<"$pattern_text" | grep -oE '^[A-Za-z0-9_]+'
+  } | sort -u
+)
+# A keyword with no name (`^fn |^    fn `) lists a file's symbols: documentSymbol.
+if [[ -z $names ]] && grep -qE "${kw}(\||\"|'|\)|\$)" <<<"$pattern_text"; then
+  echo 'Blocked: that rg lists symbols by keyword. Use LSP documentSymbol on the file (ToolSearch "select:LSP" once), or scripts/map.sh --sigs <path>.' >&2
+  exit 2
+fi
 
 if [[ -z $names && -s $seen ]]; then
   # A retry without the keyword: any word of the command that was blocked before.

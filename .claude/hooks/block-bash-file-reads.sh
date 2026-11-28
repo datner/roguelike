@@ -17,6 +17,18 @@ cmd=${cmd//'|'/$'\n|\n'}
 reads_file() {
   while [[ $1 == [A-Za-z_]*=* ]]; do shift; done
   local name=${1##*/} min n=0 a
+  # rg with a long context (`-A40`, `-C 60`) is reading the file around a hit.
+  if [[ $name == rg ]]; then
+    local w next=0
+    for w in "$@"; do
+      if ((next)) || [[ $w =~ ^-[ABC]?[0-9]+$ || $w =~ ^--(after|before)?-?context=?[0-9]*$ ]]; then
+        [[ ${w//[^0-9]/} =~ ^[0-9]+$ ]] && ((${w//[^0-9]/} >= 10)) && return 0
+        next=0
+      fi
+      [[ $w == -[ABC] || $w == --context || $w == --after-context || $w == --before-context ]] && next=1
+    done
+    return 1
+  fi
   case $name in
   cat | head | tail | less | more | nl) min=1 ;;
   sed | awk) min=2 ;; # program + file
@@ -50,7 +62,7 @@ while IFS= read -r seg; do
   # Unquoted on purpose: split into words (set -f keeps them from globbing).
   # shellcheck disable=SC2086
   *) if ((! piped)) && reads_file $seg; then
-    echo "Blocked: don't read files through Bash. Use Read (offset/limit for a range); parallel calls are fine. Piping command output into head/tail is fine." >&2
+    echo "Blocked: don't read files through Bash. Use Read (offset/limit for a range); parallel calls are fine. Piping command output into head/tail is fine. rg's context stays under 10 lines; past that, Read from the rg -n line." >&2
     exit 2
   fi ;;
   esac

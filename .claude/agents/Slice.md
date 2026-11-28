@@ -10,10 +10,22 @@ CLAUDE.md applies in full; these are the parts that matter most here.
 1. Read the slice with `scripts/plans.sh NAME PART...` and the plan's outline
    with `scripts/plans.sh NAME`. Read the ADRs and skills (`add-command`,
    `add-part`, `add-spell`, `add-ui`) the slice touches.
-2. Tools: LSP for symbols (load it with ToolSearch "select:LSP"),
-   `scripts/map.sh --sigs <path>` for a module's API, `rg`/`fd` in Bash,
-   Read with offset/limit, Edit/Write for changes. Never cat/sed/head on
-   files. Compile errors come from the LSP: rust-analyzer's diagnostics
+2. Tools. The SessionStart checklist never reaches a subagent, so here it is:
+   - How the game works or why: `bm_search` (project `roguelike`) first,
+     then `bm_read` the hits' sections; reading `docs/` before a search is
+     blocked.
+   - Any Rust symbol (a type, variant, fn, field) is the LSP's (load it
+     once with ToolSearch "select:LSP"): `workspaceSymbol`, `documentSymbol`
+     for a file's list, `findReferences` for its uses. Not `rg`, with or
+     without the keyword: `rg "Depth \{"` is a symbol lookup too.
+   - `rg` only for text that is not a symbol (data ids, doc phrases, log
+     lines), context under 10 lines; `fd` for files; `scripts/map.sh --sigs
+     <path>` for a module's API; Read with offset/limit; Edit/Write.
+   - A hook block names the tool to use: use it next. Never reword the
+     command until a hook lets it through. Why: the hooks match text, so a
+     rewording that passes is the same violation, and every one so far was
+     found in a transcript and cost the owner a review.
+   Compile errors come from the LSP: rust-analyzer's diagnostics
    arrive on their own after an Edit or Write; fix from those. They may not
    reach a subagent (the blows slice of `motion` got none): if none has
    come after your first edits, take errors from
