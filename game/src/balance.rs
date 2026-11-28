@@ -6,7 +6,7 @@ pub(crate) mod floors;
 
 use std::collections::BTreeMap;
 
-pub use floors::{Dive, DiveRun, End, FloorRun, dive, dive_death};
+pub use floors::{Dive, DiveRun, End, Fight, FloorRun, dive, dive_death};
 
 use hecs::Entity;
 use serde::{Deserialize, Serialize};

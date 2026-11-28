@@ -72,6 +72,13 @@ pub enum End {
     Bottom,
 }
 
+/// One fight: its length in keypresses and the health it cost (0 if healed).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Fight {
+    pub keys: u32,
+    pub hp_lost: u32,
+}
+
 /// What one floor cost and gave.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct FloorRun {
@@ -93,7 +100,9 @@ pub struct FloorRun {
     pub rested: u32,
     /// Each fight's length in keypresses: from an enemy coming into view to
     /// none being in view.
-    pub fights: Vec<u32>,
+    pub fights: Vec<Fight>,
+    /// The lowest health seen on the floor (0 on a death).
+    pub hp_low: u32,
     /// Of the fights that were won (ended with no enemy in view, the build
     /// alive and a foe dead in it), the turns spent on each action kind.
     /// A kind is `bump`, `step back`, `approach`, `wait`, `shot`, or a technique's or spell's
@@ -225,10 +234,15 @@ fn floor(state: &mut GameState, build: &Build) -> (FloorRun, Option<End>) {
     // Foes given up on, and turns on the current one without a blow given.
     let (mut ignored, mut fruitless): (Vec<Entity>, (Option<Entity>, u32)) =
         (Vec::new(), (None, 0));
+    // Health when the open fight began, and the lowest seen on the floor.
+    let mut fight_hp = hp_before;
+    let mut low = hp_before;
     let end = loop {
         if state.game_over {
             break Some(End::Died);
         }
+        let hp = health(state, player);
+        low = low.min(hp);
         if run.turns >= TURNS_PER_FLOOR {
             break Some(End::Stuck);
         }
@@ -236,6 +250,9 @@ fn floor(state: &mut GameState, build: &Build) -> (FloorRun, Option<End>) {
         if let Some(target) = nearest_enemy(state, &ignored) {
             (exploring, resting) = (false, false);
             run.keypresses += 1;
+            if fight.is_none() {
+                fight_hp = hp;
+            }
             *fight.get_or_insert(0) += 1;
             let kind = if retreat(state, build) {
                 "step back".to_string()
@@ -272,7 +289,10 @@ fn floor(state: &mut GameState, build: &Build) -> (FloorRun, Option<End>) {
             if let Some(length) = fight.take() {
                 end_fight(
                     &mut run,
-                    length,
+                    Fight {
+                        keys: length,
+                        hp_lost: fight_hp.saturating_sub(hp),
+                    },
                     std::mem::take(&mut kinds),
                     std::mem::take(&mut killed),
                 );
@@ -318,9 +338,19 @@ fn floor(state: &mut GameState, build: &Build) -> (FloorRun, Option<End>) {
             run.turns += 1;
         }
     };
+    let hp_end = if state.game_over {
+        0
+    } else {
+        health(state, player)
+    };
+    low = low.min(hp_end);
     if let Some(length) = fight {
-        run.fights.push(length);
+        run.fights.push(Fight {
+            keys: length,
+            hp_lost: fight_hp.saturating_sub(hp_end),
+        });
     }
+    run.hp_low = low;
     if end == Some(End::Died) {
         run.died_to = Some(
             nearest_enemy(state, &[])
@@ -475,8 +505,8 @@ fn to_chokepoint(state: &mut GameState) -> bool {
 /// The first entry of the policy the game takes, at `target`.
 /// Records a fight that ended with no enemy in view and the build alive: a won
 /// fight only if a foe died in it.
-fn end_fight(run: &mut FloorRun, length: u32, kinds: BTreeMap<String, u32>, killed: bool) {
-    run.fights.push(length);
+fn end_fight(run: &mut FloorRun, fight: Fight, kinds: BTreeMap<String, u32>, killed: bool) {
+    run.fights.push(fight);
     if killed {
         run.won.push(kinds);
     }
@@ -790,6 +820,17 @@ mod tests {
         let fights: usize = run.floors.iter().map(|floor| floor.fights.len()).sum();
         assert!(fights > 0, "goblins prowl the caves: {run:?}");
         assert!(run.floors.iter().any(|floor| floor.xp_total() > 0));
+        for floor in &run.floors {
+            let in_fights: u32 = floor.fights.iter().map(|fight| fight.hp_lost).sum();
+            // Only resting (or healing between fights) can make the fights cost
+            // more than the floor did.
+            assert!(
+                floor.rested > 0 || in_fights <= floor.hp_lost,
+                "fights cost {in_fights}, floor {}: {floor:?}",
+                floor.hp_lost
+            );
+            assert!(floor.hp_low <= floor.hp_left, "{floor:?}");
+        }
     }
 
     #[test]
@@ -824,7 +865,7 @@ mod tests {
             .won
             .first()
             .unwrap_or_else(|| panic!("no goblin died: {run:?}"));
-        assert_eq!(kinds.values().sum::<u32>(), run.fights[0]);
+        assert_eq!(kinds.values().sum::<u32>(), run.fights[0].keys);
         assert!(kinds["approach"] >= 1 && kinds["bump"] >= 1, "{kinds:?}");
     }
 
@@ -832,10 +873,14 @@ mod tests {
     fn a_fight_with_no_death_is_not_won() {
         let mut run = FloorRun::default();
         let kinds = BTreeMap::from([("approach".to_string(), 2), ("bump".to_string(), 1)]);
-        end_fight(&mut run, 3, kinds.clone(), false);
-        assert_eq!(run.fights, [3]);
+        let fight = Fight {
+            keys: 3,
+            hp_lost: 0,
+        };
+        end_fight(&mut run, fight, kinds.clone(), false);
+        assert_eq!(run.fights.iter().map(|f| f.keys).collect::<Vec<_>>(), [3]);
         assert!(run.won.is_empty(), "a foe fled or was given up on");
-        end_fight(&mut run, 3, kinds.clone(), true);
+        end_fight(&mut run, fight, kinds.clone(), true);
         assert_eq!(run.won, [kinds]);
     }
 

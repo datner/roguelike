@@ -3,7 +3,7 @@ permalink: roguelike/plans/balance-stats
 title: balance-stats
 type: note
 status: open
-open_slices: 9
+open_slices: 8
 ---
 
 # Plan: balance-stats — the bench as data for analysis
@@ -181,7 +181,7 @@ only the headlines a diff should show.
 Each slice ends with `scripts/check.sh --changed` green and a commit, and is marked done here first.
 None is `mechanical`: each is new logic or touches code whose shape the plan only describes.
 
-### 1. Fights and drawdown in the floor bot — open (development)
+### 1. Fights and drawdown in the floor bot — done (development)
 
 - In `game/src/balance/floors.rs`, add `pub struct Fight { pub keys: u32, pub hp_lost: u32 }` and
   change `FloorRun.fights` to `Vec<Fight>`; `hp_lost` is health on a fight's start less health on

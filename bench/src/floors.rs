@@ -157,7 +157,7 @@ pub fn floors(runs: &[DiveRun]) -> Vec<FloorSummary> {
                 fight: Spread::of(
                     reached
                         .iter()
-                        .flat_map(|f| f.fights.iter().map(|&length| f64::from(length))),
+                        .flat_map(|f| f.fights.iter().map(|fight| f64::from(fight.keys))),
                 ),
             }
         })
@@ -595,7 +595,11 @@ mod tests {
             hp_left: 16,
             died_to: None,
             rested: 0,
-            fights,
+            fights: fights
+                .into_iter()
+                .map(|keys| balance::Fight { keys, hp_lost: 0 })
+                .collect(),
+            hp_low: 16,
             won: Vec::new(),
             materials: 2,
         }

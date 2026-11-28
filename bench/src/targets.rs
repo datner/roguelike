@@ -191,7 +191,7 @@ pub fn misses(rows: &[DiveRow], targets: &Targets) -> Vec<Miss> {
             .runs
             .iter()
             .flat_map(|run| &run.floors)
-            .flat_map(|floor| floor.fights.iter().map(|&l| f64::from(l)))
+            .flat_map(|floor| floor.fights.iter().map(|fight| f64::from(fight.keys)))
             .collect();
         if !fights.is_empty() {
             let fight = fights.iter().sum::<f64>() / fights.len() as f64;
@@ -280,7 +280,7 @@ pub fn misses(rows: &[DiveRow], targets: &Targets) -> Vec<Miss> {
 mod tests {
     use std::collections::BTreeMap;
 
-    use game::balance::{Dive, End, FloorRun};
+    use game::balance::{Dive, End, Fight, FloorRun};
 
     use super::*;
 
@@ -292,7 +292,10 @@ mod tests {
                 .map(|&xp| FloorRun {
                     keypresses: 40,
                     xp: BTreeMap::from([("Melee".to_string(), xp)]),
-                    fights: vec![5],
+                    fights: vec![Fight {
+                        keys: 5,
+                        hp_lost: 0,
+                    }],
                     ..FloorRun::default()
                 })
                 .collect(),
