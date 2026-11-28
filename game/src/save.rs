@@ -869,6 +869,18 @@ mod tests {
         from_ron(&to_ron(state).unwrap(), blueprints).unwrap()
     }
 
+    #[test]
+    fn a_rope_tile_survives_a_round_trip() {
+        let mut state = new_game(1);
+        let at = *state
+            .world
+            .get::<&crate::entity::Position>(state.player)
+            .expect("the player has a position");
+        state.map.set(at.x, at.y, crate::map::Tile::Rope);
+        let loaded = reload(&state, data_blueprints().with_camp(None));
+        assert_eq!(loaded.map, state.map);
+    }
+
     fn goblin(state: &GameState) -> Option<Entity> {
         state
             .world

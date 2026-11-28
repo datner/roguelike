@@ -43,7 +43,10 @@ pub fn underfoot(state: &GameState) -> Underfoot {
     let at_camp = matches!(state.place, crate::dive::Place::Camp);
     Underfoot {
         stairs_down: tile == Some(&crate::map::Tile::StairsDown),
-        stairs_up: tile == Some(&crate::map::Tile::StairsUp),
+        stairs_up: matches!(
+            tile,
+            Some(crate::map::Tile::StairsUp | crate::map::Tile::Rope)
+        ),
         entrance: at_camp
             && at
                 .zip(state.blueprints.camp())

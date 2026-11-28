@@ -747,6 +747,7 @@ pub(crate) fn render_ground(state: &GameState, width: i32, height: i32) -> Grid<
                 // Drawn as rubble is, a step heavier (docs/look.md has no rule
                 // yet for ground that blocks walking but not sight).
                 Tile::Boulder => ('●', Rgb(175, 155, 125)),
+                Tile::Rope => ('|', Rgb(170, 120, 60)),
             };
             let remembered = state
                 .remembered_items

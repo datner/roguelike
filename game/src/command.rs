@@ -616,10 +616,10 @@ pub(crate) fn reject_input(state: &mut GameState, command: &Command) -> bool {
                 Command::Descend(..) => (Tile::StairsDown, "There are no stairs down here."),
                 _ => (Tile::StairsUp, "There are no stairs up here."),
             };
-            let on_stairs = state
-                .world
-                .get::<&Position>(entity)
-                .is_ok_and(|at| state.map.get(at.x, at.y) == Some(&stairs));
+            let on_stairs = state.world.get::<&Position>(entity).is_ok_and(|at| {
+                let here = state.map.get(at.x, at.y);
+                here == Some(&stairs) || (stairs == Tile::StairsUp && here == Some(&Tile::Rope))
+            });
             if on_stairs {
                 if matches!(*command, Command::Descend(..))
                     && let Some(why) = crate::dive::fixed_entrance_refusal(state, entity)

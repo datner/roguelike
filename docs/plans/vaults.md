@@ -199,7 +199,7 @@ the code quoted beside it, not by the number.
 Done when: `cargo test -p game rarity` passes, `scripts/check.sh --changed` is green, the slice is
 marked done and committed.
 
-### 2. The rope — open (mechanical)
+### 2. The rope — done (mechanical)
 
 - Add the variant last in `Tile` (`map.rs:39`, after `Boulder`):
 

@@ -506,9 +506,17 @@ pub(crate) fn ascend(state: &mut GameState, actor: Entity) {
         state.log.push("There is nowhere to climb back to.");
         return;
     };
+    let on_rope = state
+        .world
+        .get::<&Position>(actor)
+        .is_ok_and(|at| state.map.get(at.x, at.y) == Some(&crate::map::Tile::Rope));
     enter(state, camp_floor(state.seed, &camp), Place::Camp);
     state.first_dive_fixed = false;
-    state.log.push("You climb back to camp.");
+    state.log.push(if on_rope {
+        "You climb the rope back to camp."
+    } else {
+        "You climb back to camp."
+    });
     crate::hint::fire(state, crate::hint::Trigger::ArrivalHome);
     if let Err(err) = state.populate() {
         state.log.push(format!("The camp is empty: {err}."));

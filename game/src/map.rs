@@ -37,6 +37,9 @@ pub enum Tile {
     /// A boulder (`0`): never walked, seen and shot across. It covers whoever
     /// stands beside it from a missile that crosses it (docs/plans/ranged.md).
     Boulder,
+    /// A rope (`|`): walked and seen through like floor; `Ascend` on it climbs
+    /// home as stairs up do. Only a vault lays one (docs/plans/vaults.md).
+    Rope,
 }
 
 impl Tile {
@@ -53,6 +56,7 @@ impl Tile {
                     | Tile::Grass
                     | Tile::Rubble
                     | Tile::Workbench
+                    | Tile::Rope
             )
         )
     }
@@ -206,6 +210,11 @@ pub(crate) mod tests {
             grid.set(8, y, Tile::Wall);
         }
         grid
+    }
+
+    #[test]
+    fn a_rope_is_open_ground() {
+        assert!(Tile::is_open(Some(&Tile::Rope)));
     }
 
     #[test]

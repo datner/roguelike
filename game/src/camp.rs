@@ -351,6 +351,33 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_rope_climbs_home() {
+        use crate::input::PlayerAction;
+        let fixed = shipped()
+            .camp()
+            .and_then(|camp| camp.first_dive.clone())
+            .expect("the shipped camp fixes the first dive");
+        let mut state = at_entrance(shipped(), &fixed.dungeon, &[]);
+        crate::time::take_turn(&mut state, PlayerAction::Descend);
+        assert!(matches!(state.place, crate::dive::Place::Floor { .. }));
+        let player = state.player;
+        let at = *state
+            .world
+            .get::<&crate::entity::Position>(player)
+            .expect("the player has a position");
+        state.map.set(at.x, at.y, Tile::Rope);
+        crate::time::take_turn(&mut state, PlayerAction::Ascend);
+        assert_eq!(state.place, crate::dive::Place::Camp);
+        assert!(!state.first_dive_fixed);
+        assert!(
+            state
+                .log
+                .recent_with_kind(50)
+                .any(|(line, _, _)| line.as_str() == "You climb the rope back to camp.")
+        );
+    }
+
+    #[test]
     fn a_later_character_of_the_lineage_is_never_held() {
         let blueprints = shipped();
         let first = crate::state::GameState::new(3, shipped()).unwrap();
