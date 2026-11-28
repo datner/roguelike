@@ -3,7 +3,7 @@ permalink: roguelike/plans/balance-stats
 title: balance-stats
 type: note
 status: open
-open_slices: 8
+open_slices: 9
 ---
 
 # Plan: balance-stats — the bench as data for analysis
@@ -32,7 +32,7 @@ only the headlines a diff should show.
     headlines. It is never part of `scripts/check.sh` and never blocks a slice: a moved number is
     mentioned, not failed on (CLAUDE.md, Commands).
   - The **report run** is `cargo balance --full`: the sweep, the dives at `full_seeds` (200, a new
-    field in `bench/dives.ron`), `bench/raw.json` with its statistics (~4 min). Only the
+    field in `bench/dives.ron`), `bench/raw.json` with its statistics (~7 min with slice 9's twins). Only the
     `/balance-report` skill runs it (`--full --page FILE`), when the owner asks for a report. It
     writes nothing committed.
   Why: tests take ~100 s and `check.sh full` ~200 s; the bench is an indicator, not a blocker, and
@@ -47,7 +47,7 @@ only the headlines a diff should show.
   per run on every core with results in job order. The sweep and the bigger dives add jobs to it;
   nothing new. Estimated on 10 cores: the sweep ~15 builds × 10 scenarios × 15 levels × 2 windows
   × 200 seeds ≈ 900k runs at ~0.24 ms ≈ 25 s; dives at 200 seeds ≈ 10× today's ~20 s ≈ 3.5 min.
-  So a report run takes ~4 min; the indicator run is unchanged.
+  So a report run takes ~4 min, ~7 with the frozen twins; the indicator run is unchanged.
 - **A build is a kit; level is a coordinate of every measurement.** A build file says what the
   character holds, knows and does; how trained it is comes from the measurement, as a
   `balance::Level`: `Start` (as written: the file's levels over the origin's, so an origin build
@@ -94,6 +94,7 @@ only the headlines a diff should show.
     "scenarios": ["One doll, adjacent", ...],
     "floors": { "columns": ["build","level","dive","seed","floor","xp","turns","keys","hp_lost",
                 "hp_left","hp_low","fights","rested","end","cause"], "rows": [ [0, 0, 0, 1, ...] ] },
+    // slice 9 adds "frozen" (0 learning, 1 twin), "max_hp" and "eff_level" (× 100) to floors
     "fights": { "columns": ["floor_row","keys","hp_lost"], "rows": [...] },
     "sweep": { "levels": [1, ..., 15], "xp": {"<build>": [xp to build at each level]},
                "columns": ["build","scenario","level","window","n","mean","sd","p10","p25",
@@ -133,6 +134,31 @@ only the headlines a diff should show.
     Its footnote gives the smallest difference 200 seeds can tell apart.
   - **Tail risk**: per build, mean HP lost per fight against the mean of its worst 5% (CVaR),
     builds above the diagonal blowing up.
+  - **Growth against the floors**: whether a build out-paces the rise in difficulty between
+    floors, matches it, or falls behind until the floors grow oppressive. None of the three is
+    good or bad in itself; the page shows which, where, and how sure.
+- **The world is measured by a frozen twin.** In the report run, every dive is also played by a
+  **frozen twin**: the same build, level and seed with `Learner` removed (as the dolls run). Its
+  per-floor **pressure** rises only because the floors grow harder; the learning build's pressure on
+  the same floors is that rise less its own growth. Pressure on a floor is the mean over the runs
+  that entered it of HP lost per fight as a share of max HP, a death counting as all HP left lost.
+  Why a twin and not a model: one unit for both sides, measured by the real game (foes, packs,
+  armour, the policy), with no hand-made scale of foe strength to keep in step with `data/`.
+  - **Difficulty beta**, one number per build and start level: the slope of log pressure
+    (learning) on log pressure (twin) over the floors played, with a bootstrap interval. β ≈ 0:
+    growth matches the floors (pressure flat while the world rises); β < 0: it out-paces them;
+    0 < β < 1: the floors gain on it; β ≈ 1: growth absorbed nothing. It is the build's beta to
+    the world, in the CAPM sense: how much of the world's rise it feels.
+  - **Absorption** per floor, where it happens: 1 − (rise in learning pressure since floor 1) /
+    (rise in the twin's), shown with its interval; undefined while the twin's rise is within noise.
+  - **Effective level** per checkpoint, the strength side in its own units: the sweep level whose
+    XP to build equals the build's XP so far, and the sweep's strength there. It explains a beta;
+    it doesn't define it.
+  - Survivorship: deep floors see only the runs still alive, the twin's fewer; the death rule
+    above and the intervals carry that, and the page says so beside the beta. If a seed's deeper
+    floors are not the same for build and twin (slice 9 tests it), the twin is compared as a
+    distribution, not paired by seed.
+  - Cost: the twins double the report run's dives (~4 → ~7 min). The indicator run has no twins.
 - **Left out, with the reason**: item-response models (dolls never die, so there is no win or loss
   to fit; revisit if scenarios gain a pass mark), Cox regression with covariates (a handful of
   builds and discrete floors: the per-build hazard ratio says the same), Markov chains of floors
@@ -301,8 +327,37 @@ Done when: the tests pass, the page fills from a real run without errors,
 - Update the `/balance-report` skill: the reading covers hazards and their causes, the frontier,
   luck share before any "A beats B", and what 200 seeds can't tell apart.
 
-Done when: the tests pass, the page fills from a real run without errors, the whole
-`scripts/check.sh` is green, the slice is marked done and committed.
+Done when: the tests pass, the page fills from a real run without errors,
+`scripts/check.sh --changed` is green, the slice is marked done and committed.
+
+### 9. Growth against the floors — open (development)
+
+- In `game/src/balance/floors.rs`, give `dive` a `frozen: bool`: when set, remove `Learner` after
+  dressing, as `run` does. Add `max_hp` to `FloorRun` (max health on leaving the floor).
+- Add a test there: a build and its frozen twin on one seed see the same layout on every floor
+  both reach. If it fails, set the twin comparison to unpaired in Decisions and the stats.
+- In `floors::measure`, only under `--full`, run every dive job a second time frozen; `raw::json`
+  writes `frozen`, `max_hp` and `eff_level` (Decisions; from `levels.ron`'s sweep XP, linear
+  between levels, × 100 as an integer) on the floors table.
+- Add to `stats.rs`, under `stats.growth` per build, level and dive: `pressure(rows, frozen)` per
+  floor with a bootstrap interval, `difficulty_beta` (least squares of log pressure on log twin
+  pressure over floors, bootstrap interval over seeds), `absorption` per floor (undefined, written
+  `null`, where the twin's rise is inside its own interval), effective level per floor (median and
+  p10–p90).
+- Tests: pressure on hand rows (two runs, one fight each losing 5 of 20 and 10 of 20 → 0.375; a
+  death with 4 HP left counts 4); beta is 0 when the learning pressure is flat while the twin's
+  rises, 1 when the two are equal, negative when the learning pressure falls; absorption is 1 for
+  flat learning pressure; effective level of the XP exactly at sweep level 6 is 6.
+- On the page, a section "Growth against the floors": per build, the twin's and the learning
+  pressure by floor with bands and the effective level on a second axis (small multiples); a
+  forest plot of difficulty betas with intervals, marked out-paces / matches / falls behind only
+  where the interval excludes the other two; the survivorship note.
+- Update the `/balance-report` skill: the reading names each build's beta and where its absorption
+  turns, without calling any of the three good or bad.
+
+Done when: the tests pass, `cargo balance --full --page` fills the section from a real run without
+errors, plain `cargo balance --check` still passes, the whole `scripts/check.sh` is green, the
+slice is marked done and committed.
 
 ## Out of scope
 
