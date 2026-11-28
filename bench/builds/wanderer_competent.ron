@@ -5,6 +5,6 @@
     extends: "wanderer",
     origin: "Wanderer",
     policy: [Perform("Trip"), Draw(far: 4), Fire, Bump],
-    tactics: [Chokepoint, Equip, Close],
+    tactics: [Chokepoint, Equip, Close, Flee],
     tier: Competent,
 )

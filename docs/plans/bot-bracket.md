@@ -3,7 +3,7 @@ permalink: roguelike/plans/bot-bracket
 title: bot-bracket
 type: note
 status: open
-open_slices: 3
+open_slices: 2
 ---
 
 # Plan: bot-bracket (naive, careful and competent bots, calibrated against real play)
@@ -158,7 +158,7 @@ Done when: tests pass; `scripts/check.sh --changed` is green.
 
 Done when: tests pass, the report is committed.
 
-### 5. Flee and heal — open (development)
+### 5. Flee and heal — done (development)
 
 - `Tactic::Flee` as in Decisions, with `FloorRun.provoked` and a `flees` count; added to the
   competent twins.

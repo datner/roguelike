@@ -665,6 +665,8 @@ mod tests {
             hp_low: 16,
             won: Vec::new(),
             materials: 2,
+            flees: 0,
+            provoked: 0,
         }
     }
 

@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use hecs::Entity;
 use serde::{Deserialize, Serialize};
 
-use super::{Act, Build, Level, Tactic, command, dress, health, max_health, position};
+use super::{Act, Build, Level, Tactic, command, dress, health, max_health, named, position};
 use crate::blueprint::Blueprints;
 use crate::command::Command;
 use crate::command::{Move, Wait};
@@ -112,6 +112,11 @@ pub struct FloorRun {
     pub won: Vec<BTreeMap<String, u32>>,
     /// Materials carried on leaving: what the dive would bank so far.
     pub materials: u32,
+    /// Times the bot began to flee on the floor (`Tactic::Flee`).
+    pub flees: u32,
+    /// Free blows the bot's own steps out of reach gave a foe: a flee step taken with an
+    /// untripped foe beside it (docs/plans/opportunity.md).
+    pub provoked: u32,
 }
 
 impl FloorRun {
@@ -240,6 +245,8 @@ fn floor(state: &mut GameState, build: &Build) -> (FloorRun, Option<End>) {
     let hp_before = health(state, player);
     let mut run = FloorRun::default();
     let (mut exploring, mut resting, mut fight) = (false, false, None::<u32>);
+    // Whether the open fight is being fled (`Tactic::Flee`); a flee counts once.
+    let mut fleeing = false;
     // The kinds of the open fight's turns, and whether a foe has died in it.
     let (mut kinds, mut killed) = (BTreeMap::<String, u32>::new(), false);
     // Foes given up on, and turns on the current one without a blow given.
@@ -265,7 +272,9 @@ fn floor(state: &mut GameState, build: &Build) -> (FloorRun, Option<End>) {
                 fight_hp = hp;
             }
             *fight.get_or_insert(0) += 1;
-            let kind = if retreat(state, build) {
+            let kind = if let Some(kind) = flee(state, build, &mut run, &mut fleeing, target) {
+                kind
+            } else if retreat(state, build) {
                 "step back".to_string()
             } else if close(state, build, target) {
                 "close".to_string()
@@ -275,6 +284,7 @@ fn floor(state: &mut GameState, build: &Build) -> (FloorRun, Option<End>) {
                     "wait".to_string()
                 })
             };
+            let ran = kind == "flee";
             *kinds.entry(kind).or_insert(0) += 1;
             let effects = fx::take_fx(state);
             killed |= effects
@@ -290,6 +300,8 @@ fn floor(state: &mut GameState, build: &Build) -> (FloorRun, Option<End>) {
                 )
             });
             fruitless = match fruitless {
+                // Running is no blow given, and no reason to give up on the foe.
+                _ if ran => (None, 0),
                 _ if engaged => (Some(target), 0),
                 (Some(on), turns) if on == target => (Some(target), turns + 1),
                 _ => (Some(target), 1),
@@ -299,6 +311,7 @@ fn floor(state: &mut GameState, build: &Build) -> (FloorRun, Option<End>) {
                 fruitless = (None, 0);
             }
         } else {
+            fleeing = false;
             if let Some(length) = fight.take() {
                 end_fight(
                     &mut run,
@@ -323,6 +336,22 @@ fn floor(state: &mut GameState, build: &Build) -> (FloorRun, Option<End>) {
                 continue;
             }
             resting = false;
+            if let Some(to) = stairs_after_flees(state, build, &run) {
+                if on_stairs_down(state) {
+                    run.keypresses += 1;
+                    break None;
+                }
+                if !exploring {
+                    run.keypresses += 1;
+                    exploring = true;
+                }
+                travel_step(state, to);
+                fx::take_fx(state);
+                if state.now != before {
+                    run.turns += 1;
+                    continue;
+                }
+            }
             if equip_better(state, build) {
                 (exploring, resting) = (false, false);
                 run.keypresses += 1;
@@ -632,6 +661,194 @@ fn close(state: &mut GameState, build: &Build, target: Entity) -> bool {
     time::submit(state, Command::from(Move { actor: player, dir }))
 }
 
+/// Health, as a percentage of the maximum, at or below which `Tactic::Flee` runs (tuned in
+/// docs/plans/bot-bracket.md slice 7).
+pub const FLEE_AT: u32 = 35;
+/// Flees on a floor after which the bot walks to the stairs down, if known, and descends.
+pub const FLEES_PER_FLOOR: u32 = 3;
+
+/// `Tactic::Flee`: in a fight at or below `FLEE_AT` health, first makes the adjacent foe an
+/// opening with an action of the policy that does (a trip, a push kick) when one is ready, then
+/// steps along the shortest path to a seen tile no threatening hostile can see, preferring a first
+/// step that leaves every foe's reach. A step that cannot is a free blow, counted in
+/// `FloorRun.provoked`. The fight branch rests once nothing is in view. Returns the action kind
+/// taken, `None` to fight as usual.
+fn flee(
+    state: &mut GameState,
+    build: &Build,
+    run: &mut FloorRun,
+    fleeing: &mut bool,
+    target: Entity,
+) -> Option<String> {
+    if !build.tactics.contains(&Tactic::Flee) {
+        return None;
+    }
+    let player = state.player;
+    let (hp, max) = (health(state, player), max_health(state, player));
+    if !*fleeing && hp * 100 > FLEE_AT * max {
+        return None;
+    }
+    let from = position(state, player)?;
+    let here = Position {
+        x: from.0,
+        y: from.1,
+    };
+    let mut foes: Vec<(Entity, (i32, i32))> = Vec::new();
+    {
+        let mut query = state
+            .world
+            .query::<(Entity, &Position)>()
+            .without::<&Dead>();
+        for (entity, pos) in query.iter() {
+            if state.visible.get(pos.x, pos.y) == Some(&true)
+                && crate::side::enemies(&state.world, player, entity)
+                && crate::ai::threatens(state, entity, here)
+            {
+                foes.push((entity, (pos.x, pos.y)));
+            }
+        }
+    }
+    if foes.is_empty() {
+        return None;
+    }
+    // Hurt and beside the foe: an opening first, the clean way out.
+    let beside = |foes: &[(Entity, (i32, i32))]| {
+        foes.iter()
+            .any(|&(_, at)| crate::ranged::distance(from, at) <= 1)
+    };
+    let untripped = beside(&foes)
+        && position(state, target).is_some_and(|at| crate::ranged::distance(from, at) <= 1)
+        && !crate::effect::is_open(&state.world, target, state.now);
+    if untripped {
+        for act in &build.policy {
+            if !makes_an_opening(state, act) {
+                continue;
+            }
+            let Some(command) = command(state, act, target) else {
+                continue;
+            };
+            let kind = kind(state, act, target);
+            if time::submit(state, command) {
+                if !*fleeing {
+                    *fleeing = true;
+                    run.flees += 1;
+                }
+                return Some(kind);
+            }
+        }
+    }
+    let seen_by: Vec<_> = foes
+        .iter()
+        .map(|&(_, at)| crate::fov::compute(&state.map, at, crate::fov::RADIUS))
+        .collect();
+    let dir = flee_step(state, from, &foes, &seen_by, true)
+        .or_else(|| flee_step(state, from, &foes, &seen_by, false))?;
+    let provoking = foes.iter().any(|&(foe, at)| {
+        crate::ranged::distance(from, at) <= 1
+            && !crate::effect::is_open(&state.world, foe, state.now)
+    });
+    if !*fleeing {
+        *fleeing = true;
+        run.flees += 1;
+    }
+    if time::submit(state, Command::from(Move { actor: player, dir })) {
+        if provoking {
+            run.provoked += 1;
+        }
+        return Some("flee".to_string());
+    }
+    None
+}
+
+/// Whether `act` is a technique whose blow leaves its target an opening: a shove (a trip's
+/// effect, a push kick's wall).
+fn makes_an_opening(state: &GameState, act: &Act) -> bool {
+    let (Act::Perform(name) | Act::Spend(name)) = act else {
+        return false;
+    };
+    let Some(technique) = named(
+        state,
+        crate::technique::known(&state.world, state.player),
+        name,
+    ) else {
+        return false;
+    };
+    state
+        .world
+        .get::<&crate::entity::Technique>(technique)
+        .is_ok_and(|technique| {
+            technique.riders.iter().any(|rider| match rider {
+                crate::entity::Rider::Shove { .. } => true,
+                crate::entity::Rider::Effect(id) => state
+                    .blueprints
+                    .by_id(*id)
+                    .is_some_and(|blueprint| blueprint.is_opening()),
+            })
+        })
+}
+
+/// The first step of the shortest path over seen open ground from `from` to the nearest tile
+/// none of `seen_by` (each foe's field of view) covers. With `clear`, a path whose every tile
+/// is out of every foe's reach, so the step gives no free blow.
+fn flee_step(
+    state: &GameState,
+    from: (i32, i32),
+    foes: &[(Entity, (i32, i32))],
+    seen_by: &[crate::map::Grid<bool>],
+    clear: bool,
+) -> Option<Dir> {
+    let player = state.player;
+    let hidden = |at: (i32, i32)| {
+        seen_by
+            .iter()
+            .all(|view| view.get(at.0, at.1) != Some(&true))
+    };
+    let reachable = |at: (i32, i32)| {
+        state.seen.get(at.0, at.1) == Some(&true)
+            && crate::ai::passable(state, player, Position { x: at.0, y: at.1 })
+            && !(clear
+                && foes
+                    .iter()
+                    .any(|&(_, foe)| crate::ranged::distance(at, foe) <= 1))
+    };
+    let mut seen = vec![from];
+    let mut layer: Vec<((i32, i32), Option<Dir>)> = vec![(from, None)];
+    while !layer.is_empty() {
+        let mut next = Vec::new();
+        for &(at, first) in &layer {
+            for dir in Dir::ALL {
+                let (dx, dy) = dir.delta();
+                let to = (at.0 + dx, at.1 + dy);
+                if seen.contains(&to) || !reachable(to) {
+                    continue;
+                }
+                seen.push(to);
+                let first = first.unwrap_or(dir);
+                if hidden(to) {
+                    return Some(first);
+                }
+                next.push((to, Some(first)));
+            }
+        }
+        layer = next;
+    }
+    None
+}
+
+/// The stairs down, if the bot has fled `FLEES_PER_FLOOR` times on this floor and has seen
+/// them: where to walk instead of exploring on.
+fn stairs_after_flees(state: &GameState, build: &Build, run: &FloorRun) -> Option<(i32, i32)> {
+    if !build.tactics.contains(&Tactic::Flee) || run.flees < FLEES_PER_FLOOR {
+        return None;
+    }
+    (0..state.map.height).find_map(|y| {
+        (0..state.map.width).find_map(|x| {
+            (state.seen.get(x, y) == Some(&true) && state.map.get(x, y) == Some(&Tile::StairsDown))
+                .then_some((x, y))
+        })
+    })
+}
+
 /// The first entry of the policy the game takes, at `target`.
 /// Records a fight that ended with no enemy in view and the build alive: a won
 /// fight only if a foe died in it.
@@ -783,6 +1000,7 @@ fn gained(state: &GameState, before: &BTreeMap<String, u32>) -> BTreeMap<String,
 mod tests {
 
     use super::*;
+    use crate::balance::Tier;
     use crate::entity::Health;
 
     fn data() -> Blueprints {
@@ -906,10 +1124,103 @@ mod tests {
 
     fn competent() -> Build {
         Build {
-            tactics: vec![Tactic::Chokepoint, Tactic::Equip, Tactic::Close],
-            tier: crate::balance::Tier::Competent,
+            tactics: Tier::Competent.tactics(),
+            tier: Tier::Competent,
             ..bumper()
         }
+    }
+
+    /// The room and corridor with every floor tile seen and the bot at a third of its health,
+    /// goblin at the given place.
+    fn hurt_beside_a_goblin(goblin: (i32, i32)) -> GameState {
+        let mut state = room_and_corridor(&[goblin]);
+        for y in 0..state.map.height {
+            for x in 0..state.map.width {
+                if state.map.get(x, y) == Some(&Tile::Floor) {
+                    state.seen.set(x, y, true);
+                }
+            }
+        }
+        let player = state.player;
+        let mut health = state
+            .world
+            .get::<&mut crate::entity::Health>(player)
+            .unwrap();
+        health.current = health.max * 30 / 100;
+        drop(health);
+        state
+    }
+
+    #[test]
+    fn a_hurt_competent_bot_leaves_its_foes_sight_and_counts_the_free_blow() {
+        let mut state = hurt_beside_a_goblin((5, 4));
+        let goblin = nearest_enemy(&state, &[]).unwrap();
+        let mut run = FloorRun::default();
+        let mut fleeing = false;
+        let kind = flee(&mut state, &competent(), &mut run, &mut fleeing, goblin);
+        assert_eq!(kind.as_deref(), Some("flee"));
+        assert!(fleeing);
+        assert_eq!((run.flees, run.provoked), (1, 1));
+        let (x, _) = position(&state, state.player).unwrap();
+        assert_eq!(x, 7, "a step east, toward the corridor out of sight");
+    }
+
+    #[test]
+    fn a_healthy_or_naive_bot_does_not_flee() {
+        let mut state = hurt_beside_a_goblin((5, 4));
+        let goblin = nearest_enemy(&state, &[]).unwrap();
+        let mut run = FloorRun::default();
+        assert_eq!(
+            flee(&mut state, &careful(), &mut run, &mut false, goblin),
+            None
+        );
+        let player = state.player;
+        let mut health = state
+            .world
+            .get::<&mut crate::entity::Health>(player)
+            .unwrap();
+        health.current = health.max;
+        drop(health);
+        assert_eq!(
+            flee(&mut state, &competent(), &mut run, &mut false, goblin),
+            None
+        );
+    }
+
+    #[test]
+    fn a_hurt_bot_beside_a_goblin_trips_it_first_when_it_can() {
+        let mut state = hurt_beside_a_goblin((5, 4));
+        let player = state.player;
+        state
+            .spawn(crate::spawn::Spawn::blueprint("Trip").attached_to(player))
+            .unwrap();
+        let build = Build {
+            policy: vec![Act::Perform("Trip".into()), Act::Bump],
+            ..competent()
+        };
+        let goblin = nearest_enemy(&state, &[]).unwrap();
+        let mut run = FloorRun::default();
+        let kind = flee(&mut state, &build, &mut run, &mut false, goblin);
+        assert_eq!(kind.as_deref(), Some("Trip"));
+        assert_eq!(run.flees, 1);
+        assert_eq!(run.provoked, 0, "the trip is no step");
+        assert_eq!(position(&state, state.player), Some((6, 4)));
+    }
+
+    #[test]
+    fn after_three_flees_a_competent_bot_heads_for_known_stairs() {
+        let mut state = hurt_beside_a_goblin((5, 4));
+        despawn_enemies(&mut state);
+        state.map.set(2, 2, Tile::StairsDown);
+        state.seen.set(2, 2, true);
+        let mut run = FloorRun {
+            flees: FLEES_PER_FLOOR - 1,
+            ..FloorRun::default()
+        };
+        assert_eq!(stairs_after_flees(&state, &competent(), &run), None);
+        run.flees = FLEES_PER_FLOOR;
+        assert_eq!(stairs_after_flees(&state, &competent(), &run), Some((2, 2)));
+        assert_eq!(stairs_after_flees(&state, &careful(), &run), None);
     }
 
     /// A carried piece for the feet slot, of the given armour.

@@ -6,6 +6,6 @@
     origin: "Wanderer",
     policy: [Draw(far: 4), Fire, Bump],
     crafts: ["Arrow"],
-    tactics: [Chokepoint, Equip, Close],
+    tactics: [Chokepoint, Equip, Close, Flee],
     tier: Competent,
 )

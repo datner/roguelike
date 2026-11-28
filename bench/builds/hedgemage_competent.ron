@@ -5,6 +5,6 @@
     extends: "hedge mage",
     origin: "HedgeMage",
     policy: [Cast("Firebolt"), Cast("ArcaneLance"), Cast("MagicMissile"), Bump],
-    tactics: [Chokepoint, Equip, Close],
+    tactics: [Chokepoint, Equip, Close, Flee],
     tier: Competent,
 )

@@ -5,6 +5,6 @@
     extends: "pit fighter",
     origin: "PitFighter",
     policy: [Perform("Headbutt"), Perform("Trip"), Bump],
-    tactics: [Chokepoint, Equip, Close],
+    tactics: [Chokepoint, Equip, Close, Flee],
     tier: Competent,
 )
