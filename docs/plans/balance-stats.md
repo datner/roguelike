@@ -3,7 +3,7 @@ permalink: roguelike/plans/balance-stats
 title: balance-stats
 type: note
 status: open
-open_slices: 7
+open_slices: 8
 ---
 
 # Plan: balance-stats — the bench as data for analysis
@@ -52,8 +52,19 @@ only the headlines a diff should show.
   techniques, style and policy. Why: one number per point ("this kit at skill L") is what a curve
   needs; a build's own mix of levels is what `measure` already reports. Which builds are swept, the
   levels and the seeds are data, `bench/sweep.ron`: `(levels: (1, 15), seeds: 200, builds: [...])`,
-  first filled with every build that has no `extends` (a `10` or `veteran` build is its base's
-  curve at another point). The build keeps no `Learner`, as in `run`.
+  first filled with every build but the veterans (whose point is an uneven mix of skills). The
+  build keeps no `Learner`, as in `run`.
+- **A build at another level is derived, not written.** `arcanist (10)`, `archer (10)`,
+  `fencer (10)`, `sabre (10)` and `tri-sword (10)` are each their base with every listed skill at
+  10 and nothing else changed (checked by diff when this plan was written), which is the sweep's
+  rule. They become `also_at: [10]` on the base (`Build.also_at: Vec<u32>`, default empty), and
+  `bench::load` derives `"<name> (<L>)"` builds, `extends` the base, through the same
+  `balance::Build::at(level)` the sweep uses. Why: one rule for "this kit at level L", and a new
+  archetype gets its level-10 point with one field, not a second file to keep in step. The names
+  stay, so `bench/dives.ron`, the veterans' `extends`, dominance and the committed headlines
+  don't move; only each derived build's note changes to the base's note plus "; every skill at
+  10". The indicator run keeps measuring them: dominance among level-10 builds needs them, and
+  the sweep is only in the report run.
 - **A level the build can't be dressed at is a gap, not an error.** If a technique or style refuses
   a low skill, its policy entry falls through as at any refusal and the point is measured; if
   `dress` itself fails, the cell is recorded missing and the curve shows the gap.
@@ -110,7 +121,7 @@ only the headlines a diff should show.
     capped), per dive and pooled.
   - **Luck share**: the share of variance in depth reached and HP lost that seed explains versus
     build (one-way ANOVA, ICC), and a pairwise matrix of P(build A reaches deeper than B) from a
-    bootstrap, paired by seed when slice 6 confirms seeds share their floors, unpaired otherwise.
+    bootstrap, paired by seed when slice 8 confirms seeds share their floors, unpaired otherwise.
     Its footnote gives the smallest difference 200 seeds can tell apart.
   - **Tail risk**: per build, mean HP lost per fight against the mean of its worst 5% (CVaR),
     builds above the diagonal blowing up.
@@ -155,7 +166,7 @@ green, the slice is marked done and committed.
 ### 2. Raw dive rows — open (development)
 
 - Add `bench/src/raw.rs` with `pub fn json(dives: &[DiveRow], sweep: Option<&Sweep>) -> String`
-  writing the shape in Decisions (`sweep` absent until slice 3), dictionaries in first-seen order.
+  writing the shape in Decisions (`sweep` absent until slice 4), dictionaries in first-seen order.
 - Add `--full` to `main.rs` (the report run, Decisions): dives at `full_seeds` (add
   `full_seeds: u64`, default 200, to `Dives` and `bench/dives.ron`), then `bench/raw.json`. It
   writes no `report.*` and refuses `--check`. Plain `cargo balance` is unchanged and writes no raw
@@ -171,13 +182,34 @@ Done when: the tests pass, `cargo balance --full` writes `bench/raw.json` under 
 `cargo balance --check` passes in about the time it took before, `scripts/check.sh --changed` is
 green, the slice is marked done and committed.
 
-### 3. The doll sweep — open (development)
+### 3. Level variants derived — open (development)
+
+- Add `pub fn at(&self, level: u32) -> Build` to `balance::Build` in `game/src/balance.rs`: a clone
+  named `"<name> (<level>)"`, `extends: Some(<name>)`, every key of `skills` set to `level`,
+  `also_at` empty, note `"<note>; every skill at <level>"`.
+- Add `#[serde(default)] pub also_at: Vec<u32>` to `Build`, doc-commented with the why
+  (Decisions).
+- In `bench::load`, after reading the build files and before resolving `extends`, push
+  `build.at(level)` for every level in each build's `also_at`; a derived name that a file also
+  defines is an error naming both.
+- Delete `bench/builds/{arcanist,archer,fencer,sabre,trisword}10.ron`; add `also_at: [10],` to
+  `arcanist.ron`, `archer.ron`, `fencer.ron`, `sabre.ron`, `trisword.ron`.
+- Tests: `Build::at` on a two-skill build gives both skills at the level, the name, `extends` and
+  no `also_at`; `bench::load` on the real `bench/builds` yields `"sabre (10)"` equal to
+  `sabre.at(10)`; a file named like a derived build is rejected.
+- Run `cargo balance --check`: only the five derived builds' notes may move; regenerate and commit
+  `bench/report.*` with that.
+
+Done when: the tests pass, `cargo balance --check` shows no moved number, `scripts/check.sh
+--changed` is green, the slice is marked done and committed.
+
+### 4. The doll sweep — open (development)
 
 - Add `bench/sweep.ron` (Decisions) and `Sweep` loading in `bench::load`; reject a build name that
   is no build.
 - Add `pub fn sweep(blueprints, bench, sweep) -> Result<SweepResult, String>` in `bench/src/lib.rs`:
-  jobs over build × scenario × level × window × seed through `jobs::run_all`, each the build cloned
-  with every listed skill set to the level, then `balance::run`; cells summarized per Decisions;
+  jobs over build × scenario × level × window × seed through `jobs::run_all`, each
+  `build.at(level)` (slice 3), then `balance::run`; cells summarized per Decisions;
   `xp` per build per level from `balance::cost`.
 - If `dress` fails at a level, record the cell missing (no row) and go on.
 - Only `--full` runs the sweep; `raw::json` writes the `sweep` table. `--dolls` and `--build`
@@ -190,17 +222,17 @@ Done when: the tests pass, `cargo balance --full` finishes with the sweep in `be
 plain `cargo balance --check` still passes, `scripts/check.sh --changed` is green, the slice is
 marked done and committed.
 
-### 4. Headlines — open (development)
+### 5. Headlines — open (development)
 
 - Rewrite `bench::report` and `floors::report` to the Headlines in Decisions; `bench::json` keeps
-  every number it has now (the page's older sections still read them until slice 7).
+  every number it has now (the page's older sections still read them until slice 8).
 - Adapt `moved.rs` to the new markdown if it reads tables by heading.
 - Update the `/balance-report` skill's step 3 for the headline report (no per-scenario tables).
 
 Done when: `cargo balance` writes the headline `bench/report.md` (under 200 lines), `--check`
 passes right after, `scripts/check.sh --changed` is green, the slice is marked done and committed.
 
-### 5. Survival statistics — open (development)
+### 6. Survival statistics — open (development)
 
 - Add `bench/src/stats.rs` with, per build and dive over the checkpoint rows: `hazard` per floor
   with Wilson intervals, `kaplan_meier` with censoring per Decisions, `incidence` per cause, and
@@ -221,7 +253,7 @@ Done when: the tests pass, the page fills from a real run without errors (run it
 DOM stub, as floor-bot slice 4 did), `scripts/check.sh --changed` is green, the slice is marked
 done and committed.
 
-### 6. Strength curves and the frontier — open (development)
+### 7. Strength curves and the frontier — open (development)
 
 - Add to `stats.rs`: `hill(points)` (half-max level and slope; least squares on the
   log-logistic, Newton) per build, scenario and window, and `frontier(points)` (upper envelope in
@@ -238,7 +270,7 @@ done and committed.
 Done when: the tests pass, the page fills from a real run without errors,
 `scripts/check.sh --changed` is green, the slice is marked done and committed.
 
-### 7. Correlation, luck and tail risk — open (development)
+### 8. Correlation, luck and tail risk — open (development)
 
 - Add a test in `game/src/balance/floors.rs`: two builds of different origins on one seed get the
   same floor-1 layout. If it fails, pairing by seed is off: the bootstrap stays unpaired and the
