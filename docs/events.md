@@ -213,11 +213,13 @@ ownership).
   `BleedTick`, `Regenerate`, `Cast`, `Pay` (`spell.rs`), `Perform` (`technique.rs`)) holds the
   verb and its cause. `Attack`, the bump, is a verb that costs nothing (the `Move` that bumped
   paid) whose Do runs each blow as a nested `Strike` it causes. A timer's tick is
-  a verb too: `BleedTick` acts as the effect (reach `Own`), `Regenerate` as its holder.
+  a verb too: `BleedTick` acts as the effect (reach `Own`), `Regenerate` as its holder. So is
+  `Wake`: it ends `Dozing`, a fact in the world, so a part can refuse it (the sleeper acts on
+  itself, free).
   **Bookkeeping** is never bracketed. It is either a command with no actor (`UpdateFov`,
   `KeepLedger`, `AdvanceClock`) or a change to a creature's mind (`Notice`, `Break`, `Stand`,
   `Rally`, `Chased`, `Steady`, `SetRoute`, `FindItems`). AI decides outside events, so no part
-  answers those (ADR 0037). `Wake` still runs here until [[bracket-follow-ups]] makes it a verb.
+  answers those (ADR 0037).
 - `state.run(cmd)` pushes it and drains the queue. `apply_commands`, for each command:
   1. takes from `commands`, else from `set_off`;
   2. at `MAX_COMMANDS_PER_STEP` (1000) logs an error, clears both queues and the turn, and stops;

@@ -155,6 +155,7 @@ pub(crate) enum Command {
     ExpireEffect(verbs::ExpireEffect, Option<Cause>),
     BleedTick(verbs::BleedTick, Option<Cause>),
     Regenerate(verbs::Regenerate, Option<Cause>),
+    Wake(verbs::Wake, Option<Cause>),
     /// Scheduler only: `actor` remembers where it last saw an enemy, or
     /// forgets (`None`). Queued before it decides (`ai::notice`).
     Notice {
@@ -175,12 +176,6 @@ pub(crate) enum Command {
     /// Scheduler only: a fleer unchased for `Morale.calm` steadies
     /// (`ai::morale`).
     Steady(Entity),
-    /// `actor` wakes from sleep (`sleep::wake`): it perceived an enemy, a
-    /// fellow raised the alarm, or, `harmed`, something was aimed at it.
-    Wake {
-        actor: Entity,
-        harmed: bool,
-    },
     /// Scheduler only: a roamer sets off for `to` (`ai::route`).
     SetRoute {
         actor: Entity,
@@ -244,6 +239,7 @@ impl Command {
             Command::ApplyEffect(verb, None) => Command::ApplyEffect(verb, cause),
             Command::BleedTick(verb, None) => Command::BleedTick(verb, cause),
             Command::Regenerate(verb, None) => Command::Regenerate(verb, cause),
+            Command::Wake(verb, None) => Command::Wake(verb, cause),
             Command::Cast(verb, None) => Command::Cast(verb, cause),
             Command::Pay(verb, None) => Command::Pay(verb, cause),
             Command::Perform(verb, None) => Command::Perform(verb, cause),
@@ -324,6 +320,7 @@ pub(crate) fn apply_commands(state: &mut GameState) {
             Command::ApplyEffect(verb, cause) => bracket(state, verb, cause),
             Command::BleedTick(verb, cause) => bracket(state, verb, cause),
             Command::Regenerate(verb, cause) => bracket(state, verb, cause),
+            Command::Wake(verb, cause) => bracket(state, verb, cause),
             Command::Cast(verb, cause) => bracket(state, verb, cause),
             Command::Pay(verb, cause) => bracket(state, verb, cause),
             Command::Perform(verb, cause) => bracket(state, verb, cause),
@@ -491,6 +488,7 @@ fn apply_unbracketed(state: &mut GameState, command: Command) {
         | Command::ApplyEffect(..)
         | Command::BleedTick(..)
         | Command::Regenerate(..)
+        | Command::Wake(..)
         | Command::Cast(..)
         | Command::Pay(..)
         | Command::Perform(..) => {}
@@ -502,7 +500,6 @@ fn apply_unbracketed(state: &mut GameState, command: Command) {
         Command::Rally(actor) => crate::ai::rally(state, actor),
         Command::Chased(actor) => crate::ai::chased(state, actor),
         Command::Steady(actor) => crate::ai::steady(state, actor),
-        Command::Wake { actor, harmed } => crate::sleep::wake(state, actor, harmed),
         Command::SetRoute { actor, to } => {
             let _ = state.world.insert_one(actor, crate::entity::Route { to });
         }

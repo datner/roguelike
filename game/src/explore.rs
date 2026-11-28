@@ -769,10 +769,13 @@ mod tests {
         let mut state = bare_state();
         let goblin = sleeper(&mut state, 9, 3, 3);
         crate::testkit::see_everything(&mut state);
-        state.run(crate::command::Command::Wake {
-            actor: goblin,
-            harmed: false,
-        });
+        state.run(
+            crate::verbs::Wake {
+                actor: goblin,
+                harmed: false,
+            }
+            .into(),
+        );
         assert!(!explore_step(&mut state));
         assert_eq!(last_log(&state), "The goblin is in view.");
     }

@@ -126,9 +126,12 @@ pub fn wake_all(state: &mut GameState) {
         .iter()
         .collect();
     for actor in sleepers {
-        state.run(crate::command::Command::Wake {
-            actor,
-            harmed: false,
-        });
+        state.run(
+            crate::verbs::Wake {
+                actor,
+                harmed: false,
+            }
+            .into(),
+        );
     }
 }

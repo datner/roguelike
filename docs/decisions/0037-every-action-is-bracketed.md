@@ -97,8 +97,8 @@ across the room.
     `Rally`, `Chased`, `Steady`, `SetRoute`, `FindItems`).
 
   Why the mind: AI decides outside events (evented AI is out of scope), so nothing a part could
-  answer changes there. What the AI then does is bracketed. `Wake` changes the world (it ends
-  `Dozing`) and becomes a verb ([[bracket-follow-ups]]).
+  answer changes there. What the AI then does is bracketed. `Wake` is not among them: it ends
+  `Dozing`, a fact in the world, so it is a verb ([[bracket-follow-ups]]).
 - **Pushing says what it is.** Every bracketed command is its own action with its own id, and its
   `cause` is the action that pushed it. A handler's `ctx.out.push` is a **consequence**: it goes to
   `commands` and runs as part of what is resolving. `ctx.out.react` is a **reaction**: it goes to

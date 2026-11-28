@@ -19,7 +19,7 @@ use crate::prio;
 use crate::side;
 use crate::state::GameState;
 use crate::strike::Strike;
-use crate::verbs::ApplyEffect;
+use crate::verbs::{ApplyEffect, Wake};
 
 /// How far a creature's first sighting of a quarry carries: every sleeper of
 /// its side within this many tiles wakes. Proximity, not group ids, so a
@@ -66,10 +66,13 @@ pub(crate) fn stir(state: &GameState, actor: Entity) -> Option<Command> {
             };
             chebyshev(me, at) <= reach && ai::perceives(state, actor, me, other, at)
         })
-        .then_some(Command::Wake {
-            actor,
-            harmed: false,
-        })
+        .then_some(
+            Wake {
+                actor,
+                harmed: false,
+            }
+            .into(),
+        )
 }
 
 /// Something aimed at `target` has resolved (a blow, hit or miss, a shot, a
@@ -77,10 +80,13 @@ pub(crate) fn stir(state: &GameState, actor: Entity) -> Option<Command> {
 /// resolution, never from odds or previews.
 pub(crate) fn harmed(state: &mut GameState, target: Entity) {
     if state.world.satisfies::<&Dozing>(target) {
-        state.commands.push_back(Command::Wake {
-            actor: target,
-            harmed: true,
-        });
+        state.commands.push_back(
+            Wake {
+                actor: target,
+                harmed: true,
+            }
+            .into(),
+        );
     }
 }
 
@@ -132,10 +138,13 @@ pub(crate) fn alarm(state: &mut GameState, caller: Entity) {
         state.log.push(shouter.sentence("shout", ""));
     }
     for (_, sleeper) in sleepers {
-        state.commands.push_back(Command::Wake {
-            actor: sleeper,
-            harmed: false,
-        });
+        state.commands.push_back(
+            Wake {
+                actor: sleeper,
+                harmed: false,
+            }
+            .into(),
+        );
     }
 }
 
@@ -301,10 +310,13 @@ mod tests {
         let far = sleeper(&mut state, 6, 3);
         assert_eq!(
             stir(&state, near),
-            Some(Command::Wake {
-                actor: near,
-                harmed: false
-            })
+            Some(
+                Wake {
+                    actor: near,
+                    harmed: false
+                }
+                .into()
+            )
         );
         assert_eq!(stir(&state, far), None, "five tiles off, past its hearing");
         state.run(stir(&state, near).unwrap());
@@ -345,10 +357,13 @@ mod tests {
         assert_eq!(stir(&state, goblin), None);
         harmed(&mut state, goblin);
         assert!(state.commands.is_empty());
-        state.run(Command::Wake {
-            actor: goblin,
-            harmed: true,
-        });
+        state.run(
+            Wake {
+                actor: goblin,
+                harmed: true,
+            }
+            .into(),
+        );
         assert_eq!(reeling(&state), 0);
     }
 

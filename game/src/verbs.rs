@@ -262,6 +262,22 @@ plain!(Sprint, "Sprint", |v, s| {
     act: crate::sprint::toggle(s, v.0),
 });
 
+/// `actor` wakes from sleep (`sleep::wake`): it perceived an enemy, a fellow
+/// raised the alarm, or, `harmed`, something was aimed at it. It ends `Dozing`,
+/// a fact in the world, so a part can refuse it. Free, and it acts on itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Wake {
+    pub actor: Entity,
+    pub harmed: bool,
+}
+plain!(Wake, "Wake", |v, s| {
+    actor: v.actor,
+    on: On::Nothing,
+    who: [Some(v.actor), None],
+    cost: None,
+    act: crate::sleep::wake(s, v.actor, v.harmed),
+});
+
 /// Take the stairs down to the next floor (`dive::descend`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Descend(pub Entity);

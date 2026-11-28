@@ -3,7 +3,7 @@ permalink: roguelike/plans/bracket-follow-ups
 title: bracket-follow-ups
 type: note
 status: open
-open_slices: 2
+open_slices: 1
 ---
 
 # Plan: bracket follow-ups — holders, technique reasons, a loud damage-type scope
@@ -148,7 +148,7 @@ Done when: no technique refusal anywhere is a `String` (`rg 'Result<.*, String>'
 game/src/technique.rs` finds none), the tests pass, `scripts/check.sh --changed` is green, and
 the slice is marked done and committed.
 
-### 4b. Wake as a verb — open (development)
+### 4b. Wake as a verb — done (development)
 
 - Make `Wake` a plain verb in verbs.rs (the `plain!` macro), as Decisions give. Move its
   `apply_unbracketed` arm out.

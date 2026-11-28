@@ -1242,4 +1242,49 @@ mod tests {
         let struck = (1000 - health(&state, bystander)) + (before - health(&state, player));
         assert!(struck >= 4, "someone beside the attacker took the blow");
     }
+
+    // 9. A sleeper that cannot be woken.
+
+    const SOUND: &str = "she sleeps like the dead";
+
+    /// Test part: its holder's `Wake` is refused.
+    #[derive(Debug, Clone, Copy)]
+    struct Deep;
+
+    #[test]
+    fn a_part_can_refuse_a_wake_and_the_sleeper_keeps_dozing() {
+        let mut state = arena();
+        state.blueprints = state
+            .blueprints
+            .clone()
+            .with_reasons(Reasons::listing(&[SOUND]));
+        let sleeper = dummy(&mut state, (3, 1));
+        state
+            .world
+            .insert(sleeper, (crate::entity::Dozing, Deep, Heard))
+            .expect("it exists");
+        state
+            .events
+            .on::<Attempt<crate::verbs::Wake>, Deep>(PART, Side::Actor, |ctx, _, ev| {
+                ev.refuse(ctx.blueprints.reasons().id(SOUND).expect("listed"))
+            });
+        let exits = hear(
+            &mut state,
+            Side::Actor,
+            |_, ev: &Done<crate::verbs::Wake>| ev.exit.map(|_| ()),
+        );
+
+        crate::sleep::harmed(&mut state, sleeper);
+        crate::command::apply_commands(&mut state);
+
+        let sound = state.blueprints.reasons().id(SOUND).expect("listed");
+        assert_eq!(
+            *exits.borrow(),
+            [Exit::Refused(Why {
+                by: sleeper,
+                reason: sound
+            })]
+        );
+        assert!(state.world.satisfies::<&crate::entity::Dozing>(sleeper));
+    }
 }
