@@ -221,7 +221,8 @@ in the Rime, mud holds, fire spreads and leaves ash. A phase then changes what t
 do. **Now:** planned (`terrain-reactions`).
 
 Handmade **vaults** are placed by the generators: a safety-or-greed room, a guarded cache, a
-sleeping war party round something worth having. **Now:** planned.
+sleeping war party round something worth having. **Now:** the Caves have the war
+party and a room taken or left, one roll a floor; the guarded cache waits on finds.
 
 ## Health and rest
 

@@ -1,0 +1,23 @@
+// A dead-end room of good things whose one way in passes a rat den (docs/plans/vaults.md).
+// [Claude] draft: the owner tunes the layout and what lies in it.
+(
+    layout: [
+        "#########",
+        "#f..h..b#",
+        "#.......#",
+        "####,####",
+        "  #r,r#  ",
+        "  #.r.#  ",
+        "  #,.,#  ",
+        "  ##.##  ",
+    ],
+    things: {
+        'r': (blueprint: "Rat", asleep: true),
+        'f': (blueprint: "Flint"),
+        'h': (blueprint: "RatHide"),
+        'b': (blueprint: "GoblinBone"),
+    },
+    dungeons: ["Caves"],
+    floors: (2, 9), // [Claude] draft
+    site: Aside,
+)

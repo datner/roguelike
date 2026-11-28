@@ -800,4 +800,43 @@ mod tests {
     fn no_vault_directory_means_none() {
         assert!(read(Path::new("no/such/dir")).unwrap().is_empty());
     }
+
+    #[test]
+    fn every_shipped_vault_finds_a_site() {
+        let data = crate::testkit::data();
+        let vaults = read(&data).unwrap();
+        let dungeons: BTreeMap<String, crate::dungeon::Dungeon> =
+            crate::dungeon::read_dir(&data.join("dungeons")).unwrap();
+        let rarities = crate::rarity::Rarities::default();
+        for (key, vault) in &vaults {
+            if FIRST_DIVE.contains(&key.as_str()) {
+                continue;
+            }
+            for name in &vault.dungeons {
+                let mut dungeon = dungeons[name].clone();
+                dungeon.vaults = 1;
+                let mut only = vault.clone();
+                only.rarity = None;
+                let only = BTreeMap::from([(key.clone(), only)]);
+                let stamp = Stamp {
+                    vaults: &only,
+                    rarities: &rarities,
+                    first: false,
+                };
+                let found = (0..50).any(|seed| {
+                    let floor = crate::dive::build(
+                        seed,
+                        &dungeon,
+                        name,
+                        "Still",
+                        1,
+                        vault.floors.0,
+                        Some(&stamp),
+                    );
+                    floor.vaults.iter().any(|placed| placed.key == *key)
+                });
+                assert!(found, "{key} never fits in {name}");
+            }
+        }
+    }
 }

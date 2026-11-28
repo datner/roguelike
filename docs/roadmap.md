@@ -216,7 +216,7 @@ its sound and its name in the setting, or it does not arrive.
    restless dead and its own terrain (darkness as a trade, the GDD's last unbuilt fight piece;
    portcullises, arrow slits); the Caves keep goblins and gain beasts. Six to eight new creatures,
    each with its question and its bench scenario.
-4. `vaults` — handmade set pieces placed by the generators: a safety-or-greed room, a guarded
+4. `vaults` — built: handmade set pieces placed by the generators: a safety-or-greed room, a guarded
    cache, a sleeping war party round something worth having. Data, like encounters.
 5. `terrain-reactions` — elements meet terrain in ways a player can predict: water carries
    lightning and freezes to a floor in the Rime, mud holds, fire spreads and leaves ash. Each phase

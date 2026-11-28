@@ -2,8 +2,8 @@
 permalink: roguelike/plans/vaults
 title: vaults
 type: note
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 
 # Plan: vaults — handmade set pieces stamped into rolled floors
@@ -449,7 +449,7 @@ and committed.
 Done when: the tests above pass, `cargo balance` leaves `bench/report.*` unchanged (no vault in
 `data/` yet), `scripts/check.sh --changed` is green, the slice is marked done and committed.
 
-### 6. The Caves' first vaults — open (mechanical)
+### 6. The Caves' first vaults — done (development)
 
 - If slice 5 is not done, stop and report.
 - Add `data/vaults/WarCamp.ron` as written (no fire-pit tile exists; the spoils lie among them):

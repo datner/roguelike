@@ -74,4 +74,5 @@
         (count: 1, phases: ["Embers"], blueprint: "EmberSlag"),
         (count: 1, phases: ["Rime"], blueprint: "RimeShard"),
     ],
+    vaults: 1, // [Claude] draft
 )

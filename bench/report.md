@@ -483,24 +483,24 @@ The floor bot (`docs/plans/floor-bot.md`) plays each build from camp through rea
 
 ### Off target
 
-- pit fighter in Caves: keypresses per floor 123 (target 150–300)
-- pit fighter in Caves: runs reaching floor 3 20% (target 0.6–0.9)
-- duelist in Caves: keypresses per floor 29 (target 150–300)
-- duelist in Caves: runs reaching floor 3 0% (target 0.6–0.9)
-- duelist in Caves: kinds pooled 2 (target at least 3)
-- duelist in Caves: share of bump 66% (target 0–0.6)
-- hedge mage in Caves: keypresses per floor 73 (target 150–300)
-- wanderer in Caves: keypresses per floor 92 (target 150–300)
-- fletcher in Caves: keypresses per floor 110 (target 150–300)
-- pit fighter (careful) in Caves: keypresses per floor 124 (target 150–300)
-- duelist (careful) in Caves: keypresses per floor 35 (target 150–300)
-- wanderer (careful) in Caves: keypresses per floor 98 (target 150–300)
+- pit fighter in Caves: keypresses per floor 107 (target 150–300)
+- pit fighter in Caves: runs reaching floor 3 0% (target 0.6–0.9)
+- duelist in Caves: keypresses per floor 42 (target 150–300)
+- duelist in Caves: runs reaching floor 3 5% (target 0.6–0.9)
+- duelist in Caves: share of bump 65% (target 0–0.6)
+- hedge mage in Caves: keypresses per floor 68 (target 150–300)
+- wanderer in Caves: keypresses per floor 74 (target 150–300)
+- fletcher in Caves: fight length 9.3 (target 3–8)
+- pit fighter (careful) in Caves: keypresses per floor 107 (target 150–300)
+- duelist (careful) in Caves: keypresses per floor 36 (target 150–300)
+- duelist (careful) in Caves: share of bump 64% (target 0–0.6)
+- wanderer (careful) in Caves: keypresses per floor 73 (target 150–300)
 - pit fighter in Caves in the Embers: fight length 11.1 (target 3–8)
 - pit fighter in Caves in the Embers: keypresses per floor 66 (target 150–300)
 - duelist in Caves in the Embers: keypresses per floor 18 (target 150–300)
 - hedge mage in Caves in the Embers: keypresses per floor 82 (target 150–300)
-- wanderer in Caves in the Embers: keypresses per floor 94 (target 150–300)
-- fletcher in Caves in the Embers: keypresses per floor 93 (target 150–300)
+- wanderer in Caves in the Embers: keypresses per floor 80 (target 150–300)
+- fletcher in Caves in the Embers: keypresses per floor 94 (target 150–300)
 - pit fighter (careful) in Caves in the Embers: fight length 11.2 (target 3–8)
 - pit fighter (careful) in Caves in the Embers: keypresses per floor 67 (target 150–300)
 - duelist (careful) in Caves in the Embers: keypresses per floor 20 (target 150–300)
@@ -518,10 +518,7 @@ The floor bot (`docs/plans/floor-bot.md`) plays each build from camp through rea
 - pit fighter (careful) in Castle: keypresses per floor 64 (target 150–300)
 - duelist (careful) in Castle: keypresses per floor 31 (target 150–300)
 - wanderer (careful) in Castle: keypresses per floor 60 (target 150–300)
-- sabre (10) in Caves: keypresses per floor 124 (target 150–300)
-- tri-sword (10) in Caves: keypresses per floor 109 (target 150–300)
-- sabre veteran in Caves: keypresses per floor 143 (target 150–300)
-- tri-sword veteran in Caves: keypresses per floor 149 (target 150–300)
+- sabre (10) in Caves: keypresses per floor 99 (target 150–300)
 
 ### Caves
 
@@ -530,106 +527,98 @@ Caves, the starting phase, 6 floors.
 | build | floor | reached | keypresses | turns | XP (most to) | HP lost | rested | fights | fight length | materials |
 |---|---|---|---|---|---|---|---|---|---|---|
 | pit fighter | 1 | 20/20 | 151 (35–174) | 1009 | 1489 (Dodge 257) | 8.8 | 27 | 34.0 | 3.4 (1.0–4.0) | 5.5 |
-| pit fighter | 2 | 16/20 | 60 (23–103) | 540 | 972 (Dodge 184) | 17.9 | 42 | 3.4 | 16.1 (3.0–21.0) | 9.3 |
-| pit fighter | 3 | 4/20 | 113 (89–156) | 865 | 1317 (Dodge 241) | 6.0 | 77 | 14.5 | 6.6 (1.0–15.0) | 18.8 |
-| pit fighter | 4 | 2/20 | 166 (45–286) | 548 | 726 (Toughness 154) | 16.0 | 80 | 19.0 | 7.6 (1.0–17.0) | 20.0 |
+| pit fighter | 2 | 16/20 | 63 (22–90) | 472 | 1051 (Dodge 189) | 20.6 | 28 | 4.2 | 13.9 (2.0–36.0) | 10.4 |
 | duelist | 1 | 20/20 | 28 (10–40) | 654 | 1264 (Toughness 182) | 14.7 | 23 | 4.0 | 5.7 (1.0–11.0) | 3.5 |
-| duelist | 2 | 9/20 | 31 (17–47) | 270 | 951 (Toughness 143) | 17.2 | 25 | 2.3 | 11.9 (5.0–35.0) | 7.7 |
+| duelist | 2 | 9/20 | 39 (21–63) | 423 | 1200 (Toughness 151) | 14.7 | 18 | 3.4 | 10.0 (6.0–13.0) | 9.3 |
+| duelist | 3 | 1/20 | 58 (58–58) | 400 | 1550 (Toughness 235) | 26.0 | 53 | 6.0 | 8.5 (4.0–14.0) | 15.0 |
 | hedge mage | 1 | 20/20 | 35 (19–37) | 948 | 663 (Magic 95) | 0.0 | 2 | 6.3 | 4.2 (1.0–10.0) | 6.7 |
-| hedge mage | 2 | 19/20 | 46 (22–54) | 926 | 626 (Magic 116) | 1.8 | 1 | 9.7 | 3.6 (1.0–9.0) | 14.8 |
-| hedge mage | 3 | 17/20 | 61 (45–78) | 922 | 671 (Magic 114) | 1.9 | 7 | 14.0 | 3.2 (1.0–8.0) | 25.4 |
-| hedge mage | 4 | 15/20 | 90 (52–153) | 867 | 993 (Magic 148) | 6.9 | 5 | 18.5 | 3.8 (1.0–9.0) | 38.1 |
-| hedge mage | 5 | 10/20 | 100 (60–149) | 898 | 1032 (Magic 144) | 5.8 | 17 | 18.4 | 4.3 (1.0–10.0) | 52.2 |
-| hedge mage | 6 | 6/20 | 106 (106–178) | 748 | 839 (Magic 115) | 7.5 | 8 | 21.8 | 3.8 (1.0–9.0) | 67.8 |
+| hedge mage | 2 | 19/20 | 45 (20–59) | 816 | 715 (Magic 123) | 3.7 | 8 | 9.2 | 3.7 (1.0–9.0) | 16.6 |
+| hedge mage | 3 | 15/20 | 63 (46–107) | 923 | 844 (Magic 127) | 4.1 | 14 | 13.9 | 3.4 (1.0–9.0) | 30.5 |
+| hedge mage | 4 | 12/20 | 74 (35–95) | 867 | 934 (Magic 127) | 5.0 | 12 | 17.1 | 3.2 (1.0–8.0) | 45.7 |
+| hedge mage | 5 | 9/20 | 79 (34–108) | 842 | 984 (Magic 124) | 6.2 | 3 | 16.4 | 3.7 (1.0–9.0) | 61.3 |
+| hedge mage | 6 | 6/20 | 113 (93–147) | 967 | 1061 (Magic 122) | 13.5 | 32 | 23.3 | 3.8 (1.0–8.0) | 87.0 |
 | wanderer | 1 | 20/20 | 51 (28–76) | 941 | 916 (Bow 139) | 2.2 | 2 | 7.6 | 5.5 (1.0–11.0) | 6.2 |
-| wanderer | 2 | 17/20 | 51 (16–68) | 916 | 861 (Bow 135) | 5.8 | 11 | 6.8 | 6.3 (2.0–10.0) | 13.3 |
-| wanderer | 3 | 14/20 | 118 (68–168) | 897 | 1235 (Bow 148) | 10.2 | 13 | 22.6 | 4.1 (1.0–10.0) | 22.7 |
-| wanderer | 4 | 8/20 | 114 (39–203) | 527 | 1532 (Dodge 198) | 20.9 | 3 | 11.4 | 8.9 (1.0–18.0) | 28.4 |
-| wanderer | 5 | 1/20 | 129 (129–129) | 605 | 2481 (Dodge 311) | 20.0 | 0 | 13.0 | 8.9 (4.0–12.0) | 43.0 |
+| wanderer | 2 | 17/20 | 64 (47–85) | 853 | 1119 (Bow 166) | 6.3 | 6 | 9.2 | 5.8 (2.0–11.0) | 16.5 |
+| wanderer | 3 | 13/20 | 80 (38–114) | 740 | 1221 (Bow 142) | 11.5 | 4 | 9.8 | 7.0 (2.0–16.0) | 26.1 |
+| wanderer | 4 | 6/20 | 102 (64–169) | 434 | 1675 (Dodge 203) | 24.3 | 8 | 14.0 | 6.2 (1.0–14.0) | 36.7 |
 | fletcher | 1 | 20/20 | 55 (33–77) | 958 | 876 (Bow 130) | 2.2 | 2 | 7.5 | 5.3 (1.0–11.0) | 1.3 |
-| fletcher | 2 | 17/20 | 61 (30–81) | 957 | 867 (Bow 143) | 4.0 | 17 | 7.1 | 6.5 (2.0–12.0) | 2.1 |
-| fletcher | 3 | 14/20 | 92 (56–132) | 958 | 973 (Bow 139) | 3.8 | 11 | 12.1 | 5.8 (2.0–10.0) | 3.4 |
-| fletcher | 4 | 12/20 | 132 (51–176) | 713 | 1735 (Dodge 221) | 17.1 | 9 | 10.4 | 11.0 (2.0–20.0) | 3.2 |
-| fletcher | 5 | 3/20 | 144 (99–181) | 695 | 2018 (Blunt 279) | 15.0 | 18 | 14.7 | 8.2 (2.0–18.0) | 4.0 |
-| fletcher | 6 | 1/20 | 177 (177–177) | 598 | 923 (Blunt 103) | 5.0 | 62 | 36.0 | 3.7 (1.0–13.0) | 1.0 |
+| fletcher | 2 | 17/20 | 65 (31–95) | 795 | 929 (Bow 147) | 6.7 | 5 | 8.4 | 5.6 (1.0–11.0) | 1.8 |
+| fletcher | 3 | 12/20 | 102 (41–155) | 969 | 1368 (Bow 159) | 9.0 | 9 | 13.2 | 5.9 (1.0–12.0) | 2.5 |
+| fletcher | 4 | 7/20 | 129 (46–137) | 729 | 1484 (Bow 168) | 14.9 | 21 | 11.4 | 9.5 (2.0–16.0) | 3.4 |
+| fletcher | 5 | 3/20 | 678 (81–1780) | 1168 | 993 (Blunt 120) | 7.0 | 18 | 11.3 | 58.1 (1.0–19.0) | 2.3 |
 | pit fighter (careful) | 1 | 20/20 | 156 (35–174) | 1014 | 1479 (Dodge 255) | 8.8 | 27 | 35.5 | 3.3 (1.0–3.0) | 5.5 |
-| pit fighter (careful) | 2 | 16/20 | 60 (23–103) | 539 | 970 (Dodge 184) | 17.9 | 42 | 3.4 | 16.0 (3.0–21.0) | 9.2 |
-| pit fighter (careful) | 3 | 4/20 | 113 (89–156) | 865 | 1317 (Dodge 241) | 6.0 | 77 | 14.5 | 6.6 (1.0–15.0) | 18.8 |
-| pit fighter (careful) | 4 | 2/20 | 166 (45–286) | 548 | 726 (Toughness 154) | 16.0 | 80 | 19.0 | 7.6 (1.0–17.0) | 20.0 |
+| pit fighter (careful) | 2 | 16/20 | 58 (22–101) | 438 | 953 (Dodge 176) | 20.6 | 28 | 4.2 | 12.5 (1.0–22.0) | 10.2 |
 | duelist (careful) | 1 | 20/20 | 33 (10–46) | 660 | 1244 (Toughness 180) | 14.3 | 23 | 5.5 | 4.9 (1.0–11.0) | 3.4 |
-| duelist (careful) | 2 | 9/20 | 36 (17–47) | 273 | 910 (Toughness 143) | 17.9 | 25 | 2.3 | 14.3 (5.0–35.0) | 7.6 |
+| duelist (careful) | 2 | 9/20 | 38 (17–46) | 331 | 1126 (Toughness 158) | 17.9 | 13 | 3.0 | 11.4 (5.0–12.0) | 8.3 |
 | wanderer (careful) | 1 | 20/20 | 51 (28–76) | 941 | 916 (Bow 139) | 2.2 | 2 | 7.6 | 5.5 (1.0–11.0) | 6.2 |
-| wanderer (careful) | 2 | 17/20 | 55 (16–82) | 944 | 893 (Bow 139) | 4.9 | 11 | 7.0 | 6.5 (2.0–10.0) | 13.8 |
-| wanderer (careful) | 3 | 15/20 | 119 (68–168) | 927 | 1275 (Bow 153) | 10.1 | 9 | 21.9 | 4.4 (1.0–10.0) | 23.2 |
-| wanderer (careful) | 4 | 9/20 | 135 (54–203) | 589 | 1783 (Dodge 264) | 19.3 | 2 | 15.4 | 7.7 (1.0–16.0) | 30.0 |
-| wanderer (careful) | 5 | 1/20 | 129 (129–129) | 605 | 2481 (Dodge 311) | 20.0 | 0 | 13.0 | 8.9 (4.0–12.0) | 43.0 |
+| wanderer (careful) | 2 | 17/20 | 62 (47–85) | 859 | 1067 (Bow 159) | 6.5 | 3 | 9.0 | 5.7 (2.0–10.0) | 16.0 |
+| wanderer (careful) | 3 | 13/20 | 90 (42–144) | 766 | 1351 (Dodge 169) | 12.5 | 8 | 12.6 | 6.0 (1.0–12.0) | 27.2 |
+| wanderer (careful) | 4 | 5/20 | 88 (45–150) | 337 | 1434 (Dodge 165) | 24.4 | 0 | 8.6 | 9.3 (2.0–18.0) | 35.4 |
 | sabre (10) | 1 | 20/20 | 132 (30–151) | 981 | 805 (Toughness 119) | 3.0 | 6 | 33.8 | 2.8 (1.0–3.0) | 6.2 |
-| sabre (10) | 2 | 17/20 | 66 (28–102) | 818 | 876 (Toughness 125) | 9.1 | 3 | 4.7 | 12.7 (5.0–27.0) | 14.0 |
-| sabre (10) | 3 | 12/20 | 198 (31–201) | 908 | 845 (Toughness 129) | 10.0 | 11 | 51.2 | 2.8 (1.0–5.0) | 23.3 |
-| sabre (10) | 4 | 6/20 | 139 (95–300) | 773 | 960 (Toughness 138) | 15.3 | 14 | 13.3 | 9.3 (1.0–13.0) | 34.3 |
-| sabre (10) | 5 | 2/20 | 107 (95–119) | 984 | 876 (Melee 116) | 6.5 | 19 | 14.0 | 6.5 (1.0–11.0) | 47.5 |
-| sabre (10) | 6 | 1/20 | 102 (102–102) | 139 | 720 (Toughness 130) | 15.0 | 0 | 6.0 | 16.0 (8.0–56.0) | 57.0 |
+| sabre (10) | 2 | 17/20 | 62 (23–88) | 726 | 898 (Melee 116) | 13.4 | 8 | 5.3 | 10.3 (3.0–22.0) | 15.4 |
+| sabre (10) | 3 | 10/20 | 92 (36–128) | 765 | 1073 (Toughness 154) | 12.2 | 19 | 11.8 | 6.7 (1.0–13.0) | 29.7 |
+| sabre (10) | 4 | 4/20 | 100 (77–164) | 600 | 849 (Dodge 112) | 7.2 | 32 | 9.5 | 9.4 (2.0–22.0) | 44.5 |
+| sabre (10) | 5 | 1/20 | 107 (107–107) | 561 | 830 (Toughness 156) | 16.0 | 0 | 33.0 | 2.2 (1.0–7.0) | 44.0 |
 | tri-sword (10) | 1 | 20/20 | 131 (29–150) | 979 | 795 (Toughness 107) | 3.1 | 7 | 33.6 | 2.8 (1.0–3.0) | 6.1 |
-| tri-sword (10) | 2 | 17/20 | 62 (17–104) | 797 | 870 (Melee 116) | 8.1 | 6 | 4.5 | 12.2 (3.0–26.0) | 13.9 |
-| tri-sword (10) | 3 | 12/20 | 212 (63–188) | 956 | 986 (Melee 133) | 11.3 | 10 | 55.2 | 2.8 (1.0–3.0) | 24.6 |
-| tri-sword (10) | 4 | 5/20 | 104 (28–309) | 544 | 797 (Dodge 106) | 12.0 | 0 | 11.6 | 7.9 (1.0–12.0) | 32.4 |
-| tri-sword (10) | 5 | 2/20 | 88 (84–93) | 574 | 821 (Dodge 123) | 17.0 | 18 | 22.0 | 3.0 (1.0–9.0) | 42.5 |
-| tri-sword (10) | 6 | 1/20 | 54 (54–54) | 140 | 500 (Toughness 78) | 8.0 | 50 | 6.0 | 7.8 (6.0–10.0) | 60.0 |
+| tri-sword (10) | 2 | 17/20 | 159 (49–104) | 850 | 990 (Melee 130) | 10.4 | 11 | 8.9 | 16.6 (1.0–19.0) | 16.6 |
+| tri-sword (10) | 3 | 10/20 | 87 (62–113) | 820 | 1194 (Melee 166) | 14.0 | 16 | 11.3 | 6.6 (1.0–14.0) | 33.0 |
+| tri-sword (10) | 4 | 5/20 | 445 (70–1861) | 975 | 883 (Melee 128) | 9.4 | 43 | 134.2 | 2.3 (2.0–2.0) | 45.0 |
+| tri-sword (10) | 5 | 1/20 | 82 (82–82) | 628 | 948 (Melee 137) | 1.0 | 67 | 12.0 | 5.8 (2.0–10.0) | 63.0 |
 | sabre veteran | 1 | 20/20 | 132 (30–156) | 987 | 885 (Toughness 136) | 4.2 | 0 | 33.9 | 2.9 (1.0–3.0) | 6.3 |
-| sabre veteran | 2 | 17/20 | 82 (48–114) | 908 | 1075 (Toughness 159) | 7.4 | 0 | 8.9 | 8.0 (1.0–16.0) | 14.9 |
-| sabre veteran | 3 | 14/20 | 202 (75–208) | 1095 | 1039 (Toughness 154) | 3.0 | 0 | 49.6 | 3.0 (1.0–6.0) | 25.2 |
-| sabre veteran | 4 | 12/20 | 146 (99–243) | 970 | 1247 (Toughness 176) | 8.4 | 2 | 17.8 | 7.1 (1.0–12.0) | 38.2 |
-| sabre veteran | 5 | 10/20 | 146 (125–165) | 1092 | 1276 (Toughness 172) | 0.3 | 0 | 19.4 | 6.4 (1.0–11.0) | 53.5 |
-| sabre veteran | 6 | 10/20 | 148 (70–199) | 913 | 1120 (Toughness 154) | 9.7 | 0 | 17.1 | 7.6 (1.0–12.0) | 71.7 |
+| sabre veteran | 2 | 17/20 | 168 (67–106) | 1118 | 1145 (Melee 146) | 0.0 | 0 | 7.9 | 19.9 (1.0–24.0) | 18.9 |
+| sabre veteran | 3 | 16/20 | 108 (83–163) | 1054 | 1229 (Toughness 171) | 2.6 | 0 | 17.7 | 5.0 (1.0–10.0) | 33.8 |
+| sabre veteran | 4 | 15/20 | 261 (89–322) | 1037 | 1229 (Toughness 181) | 8.5 | 0 | 61.2 | 3.2 (1.0–6.0) | 48.9 |
+| sabre veteran | 5 | 13/20 | 302 (114–299) | 1108 | 1175 (Toughness 167) | 8.2 | 4 | 33.8 | 7.9 (1.0–9.0) | 67.2 |
+| sabre veteran | 6 | 10/20 | 510 (107–1893) | 1192 | 880 (Recovery 131) | 8.8 | 3 | 15.1 | 32.7 (1.0–14.0) | 84.5 |
 | tri-sword veteran | 1 | 20/20 | 132 (29–153) | 982 | 887 (Toughness 126) | 4.2 | 0 | 33.8 | 2.9 (1.0–3.0) | 6.3 |
-| tri-sword veteran | 2 | 17/20 | 79 (47–112) | 929 | 1106 (Toughness 147) | 6.9 | 0 | 8.9 | 7.7 (1.0–14.0) | 15.3 |
-| tri-sword veteran | 3 | 15/20 | 208 (76–324) | 1094 | 1209 (Toughness 183) | 7.5 | 1 | 52.9 | 2.9 (1.0–5.0) | 25.8 |
-| tri-sword veteran | 4 | 13/20 | 154 (91–265) | 932 | 1334 (Melee 165) | 10.8 | 5 | 23.4 | 5.5 (1.0–11.0) | 38.9 |
-| tri-sword veteran | 5 | 9/20 | 140 (116–165) | 949 | 1213 (Recovery 161) | 9.3 | 0 | 14.8 | 8.4 (1.0–12.0) | 52.4 |
-| tri-sword veteran | 6 | 7/20 | 183 (126–282) | 834 | 1105 (Recovery 160) | 12.1 | 0 | 37.0 | 3.9 (1.0–10.0) | 73.3 |
+| tri-sword veteran | 2 | 17/20 | 176 (68–148) | 1025 | 1209 (Dodge 157) | 4.9 | 0 | 10.5 | 15.5 (1.0–16.0) | 18.5 |
+| tri-sword veteran | 3 | 14/20 | 98 (68–145) | 1039 | 1374 (Toughness 181) | 2.9 | 0 | 13.2 | 6.3 (1.0–13.0) | 34.6 |
+| tri-sword veteran | 4 | 14/20 | 267 (87–316) | 1056 | 1281 (Melee 172) | 3.6 | 2 | 61.9 | 3.3 (1.0–6.0) | 51.1 |
+| tri-sword veteran | 5 | 12/20 | 283 (92–271) | 1048 | 1141 (Melee 151) | 5.7 | 0 | 23.5 | 11.0 (1.0–11.0) | 66.8 |
+| tri-sword veteran | 6 | 10/20 | 526 (144–1892) | 1211 | 926 (Recovery 121) | 10.4 | 0 | 20.5 | 24.6 (1.0–12.0) | 85.1 |
 
-- **pit fighter**: 0 reached floor 6, 19 died (goblin 11, goblin archer 4, rat 2, unseen 2), 1 stuck.
-- **duelist**: 0 reached floor 6, 20 died (goblin 13, rat 4, goblin archer 2, unseen 1), 0 stuck.
-- **hedge mage**: 4 reached floor 6, 14 died (goblin 7, goblin archer 4, rat 2, goblin shaman 1), 2 stuck.
-- **wanderer**: 0 reached floor 6, 17 died (goblin 8, rat 6, goblin archer 2, goblin brute 1), 3 stuck.
-- **fletcher**: 0 reached floor 6, 17 died (goblin archer 7, goblin 6, rat 3, unseen 1), 3 stuck.
-- **pit fighter (careful)**: 0 reached floor 6, 19 died (goblin 11, goblin archer 4, rat 2, unseen 2), 1 stuck.
-- **duelist (careful)**: 0 reached floor 6, 20 died (goblin 15, rat 3, goblin archer 2), 0 stuck.
-- **wanderer (careful)**: 0 reached floor 6, 16 died (goblin 8, rat 6, goblin archer 1, goblin brute 1), 4 stuck.
-- **sabre (10)**: 0 reached floor 6, 14 died (rat 6, goblin archer 4, goblin 3, unseen 1), 6 stuck.
-- **tri-sword (10)**: 0 reached floor 6, 16 died (rat 8, goblin 4, unseen 2, goblin archer 1, goblin scout 1), 4 stuck.
-- **sabre veteran**: 9 reached floor 6, 8 died (rat 8), 3 stuck.
-- **tri-sword veteran**: 5 reached floor 6, 11 died (rat 10, goblin 1), 4 stuck.
+- **pit fighter**: 0 reached floor 6, 19 died (goblin 15, goblin archer 2, goblin scout 1, rat 1), 1 stuck.
+- **duelist**: 0 reached floor 6, 20 died (goblin 15, rat 4, goblin archer 1), 0 stuck.
+- **hedge mage**: 3 reached floor 6, 15 died (goblin brute 5, goblin archer 4, goblin 3, rat 2, goblin scout 1), 2 stuck.
+- **wanderer**: 0 reached floor 6, 19 died (goblin 11, rat 4, goblin brute 2, goblin archer 1, unseen 1), 1 stuck.
+- **fletcher**: 0 reached floor 6, 17 died (goblin 8, goblin archer 4, goblin brute 2, rat 2, goblin shaman 1), 3 stuck.
+- **pit fighter (careful)**: 0 reached floor 6, 19 died (goblin 14, goblin archer 2, goblin scout 2, rat 1), 1 stuck.
+- **duelist (careful)**: 0 reached floor 6, 20 died (goblin 14, rat 5, goblin archer 1), 0 stuck.
+- **wanderer (careful)**: 0 reached floor 6, 19 died (goblin 12, rat 3, goblin archer 2, goblin brute 2), 1 stuck.
+- **sabre (10)**: 0 reached floor 6, 17 died (goblin 5, rat 5, unseen 4, goblin archer 2, goblin scout 1), 3 stuck.
+- **tri-sword (10)**: 0 reached floor 6, 14 died (rat 7, goblin archer 4, goblin 1, goblin brute 1, goblin scout 1), 6 stuck.
+- **sabre veteran**: 7 reached floor 6, 7 died (rat 5, goblin archer 1, unseen 1), 6 stuck.
+- **tri-sword veteran**: 6 reached floor 6, 7 died (rat 6, goblin archer 1), 7 stuck.
 
 | build | won fights | kinds | kinds pooled | most used | approach |
 |---|---|---|---|---|---|
-| pit fighter | 129 | 2.8 | 3 | bump 55% | 46% |
-| duelist | 47 | 2.1 | 2 | bump 66% | 43% |
-| hedge mage | 719 | 2.3 | 4 | ArcaneLance 38% | 30% |
-| wanderer | 342 | 2.3 | 4 | shot 41% | 18% |
-| fletcher | 423 | 2.0 | 4 | shot 43% | 24% |
-| pit fighter (careful) | 128 | 2.8 | 3 | bump 55% | 45% |
-| duelist (careful) | 44 | 2.2 | 3 | bump 55% | 41% |
-| wanderer (careful) | 369 | 2.3 | 5 | shot 40% | 22% |
-| sabre (10) | 269 | 1.4 | 2 | bump 70% | 73% |
-| tri-sword (10) | 249 | 2.4 | 4 | HorizontalSlash 40% | 71% |
-| sabre veteran | 587 | 1.4 | 2 | bump 73% | 72% |
-| tri-sword veteran | 532 | 2.5 | 4 | HorizontalSlash 40% | 72% |
+| pit fighter | 108 | 2.8 | 3 | bump 53% | 47% |
+| duelist | 61 | 2.2 | 3 | bump 65% | 41% |
+| hedge mage | 712 | 2.2 | 4 | ArcaneLance 38% | 26% |
+| wanderer | 344 | 2.2 | 4 | shot 44% | 19% |
+| fletcher | 387 | 2.0 | 4 | shot 45% | 17% |
+| pit fighter (careful) | 107 | 2.7 | 3 | bump 52% | 43% |
+| duelist (careful) | 50 | 2.3 | 3 | bump 64% | 34% |
+| wanderer (careful) | 340 | 2.2 | 3 | shot 44% | 18% |
+| sabre (10) | 260 | 1.4 | 2 | bump 74% | 71% |
+| tri-sword (10) | 266 | 2.4 | 4 | HorizontalSlash 39% | 69% |
+| sabre veteran | 711 | 1.4 | 2 | bump 76% | 70% |
+| tri-sword veteran | 662 | 2.4 | 4 | HorizontalSlash 39% | 69% |
 
 | build | most trained | floors to 5 | floors to 10 | floors to 15 | minutes per floor |
 |---|---|---|---|---|---|
-| pit fighter | Dodge | ~6 | ~26 | ~60 | 7.4 |
-| duelist | Toughness | ~7 | ~28 | ~62 | 1.8 |
-| hedge mage | Magic | ~8 | ~34 | ~78 | 4.4 |
-| wanderer | Bow | ~9 | ~34 | ~76 | 5.5 |
-| fletcher | Bow | ~8 | ~31 | ~68 | 6.6 |
-| pit fighter (careful) | Dodge | ~6 | ~27 | ~61 | 7.4 |
+| pit fighter | Dodge | ~6 | ~26 | ~59 | 6.4 |
+| duelist | Toughness | ~7 | ~28 | ~62 | 2.5 |
+| hedge mage | Magic | ~9 | ~38 | ~87 | 4.1 |
+| wanderer | Bow | ~9 | ~35 | ~79 | 4.5 |
+| fletcher | Bow | ~8 | ~32 | ~71 | 12.4 |
+| pit fighter (careful) | Dodge | ~6 | ~28 | ~63 | 6.4 |
 | duelist (careful) | Toughness | ~7 | ~28 | ~63 | 2.1 |
-| wanderer (careful) | Bow | ~8 | ~33 | ~74 | 5.9 |
-| sabre (10) | Toughness | ~10 | ~39 | ~88 | 7.4 |
-| tri-sword (10) | Toughness | ~10 | ~39 | ~87 | 6.5 |
-| sabre veteran | Toughness | start | start | ~41 | 8.6 |
-| tri-sword veteran | Toughness | start | start | ~38 | 9.0 |
+| wanderer (careful) | Bow | ~8 | ~34 | ~76 | 4.4 |
+| sabre (10) | Toughness | ~9 | ~33 | ~73 | 5.9 |
+| tri-sword (10) | Melee | start | start | ~38 | 10.8 |
+| sabre veteran | Toughness | start | start | ~48 | 14.8 |
+| tri-sword veteran | Toughness | start | start | ~51 | 14.8 |
 
 ### Caves in the Embers
 
@@ -639,59 +628,58 @@ Caves, Embers, 6 floors.
 |---|---|---|---|---|---|---|---|---|---|---|
 | pit fighter | 1 | 20/20 | 66 (30–88) | 432 | 1815 (Dodge 263) | 26.0 | 20 | 5.4 | 11.1 (4.0–18.0) | 4.3 |
 | duelist | 1 | 20/20 | 27 (9–42) | 310 | 1398 (Toughness 194) | 21.9 | 24 | 3.2 | 7.0 (4.0–11.0) | 2.2 |
-| duelist | 2 | 1/20 | 10 (10–10) | 106 | 588 (Toughness 92) | 4.0 | 60 | 1.0 | 8.0 (8.0–8.0) | 5.0 |
+| duelist | 2 | 1/20 | 10 (10–10) | 112 | 573 (Toughness 99) | 4.0 | 60 | 1.0 | 8.0 (8.0–8.0) | 5.0 |
 | hedge mage | 1 | 20/20 | 55 (46–63) | 950 | 1326 (Magic 191) | 1.6 | 3 | 10.6 | 4.0 (1.0–11.0) | 9.1 |
-| hedge mage | 2 | 18/20 | 72 (54–89) | 891 | 1193 (Magic 184) | 4.8 | 3 | 15.6 | 3.5 (1.0–9.0) | 20.2 |
-| hedge mage | 3 | 14/20 | 91 (72–130) | 961 | 1145 (Magic 172) | 4.0 | 7 | 20.0 | 3.4 (1.0–9.0) | 34.4 |
-| hedge mage | 4 | 11/20 | 86 (74–98) | 986 | 1183 (Magic 162) | 1.8 | 14 | 17.4 | 3.8 (1.0–8.0) | 49.8 |
-| hedge mage | 5 | 10/20 | 89 (50–114) | 993 | 1004 (Magic 143) | 0.1 | 7 | 19.5 | 3.4 (1.0–8.0) | 65.1 |
-| hedge mage | 6 | 10/20 | 101 (83–121) | 774 | 1011 (Embers attunement 133) | 7.2 | 7 | 17.9 | 4.5 (1.0–11.0) | 80.1 |
+| hedge mage | 2 | 18/20 | 75 (46–90) | 885 | 1198 (Magic 200) | 3.1 | 6 | 14.9 | 3.9 (1.0–9.0) | 22.6 |
+| hedge mage | 3 | 15/20 | 90 (63–140) | 1151 | 1213 (Magic 181) | 2.3 | 10 | 18.0 | 3.9 (1.0–10.0) | 39.7 |
+| hedge mage | 4 | 13/20 | 78 (36–104) | 1002 | 1062 (Magic 152) | 3.6 | 8 | 16.1 | 3.7 (1.0–9.0) | 55.2 |
+| hedge mage | 5 | 11/20 | 84 (51–104) | 708 | 1067 (Embers attunement 130) | 7.5 | 10 | 17.6 | 3.7 (1.0–10.0) | 70.9 |
+| hedge mage | 6 | 6/20 | 107 (80–142) | 1192 | 1123 (Embers attunement 151) | 0.0 | 0 | 21.7 | 3.8 (1.0–9.0) | 95.2 |
 | wanderer | 1 | 20/20 | 73 (65–83) | 923 | 1812 (Bow 271) | 4.5 | 7 | 10.4 | 5.8 (2.0–12.0) | 8.1 |
-| wanderer | 2 | 17/20 | 84 (47–120) | 685 | 1716 (Bow 213) | 15.6 | 6 | 11.9 | 6.0 (2.0–12.0) | 16.3 |
-| wanderer | 3 | 6/20 | 92 (65–133) | 635 | 1786 (Embers attunement 196) | 15.8 | 14 | 10.2 | 8.0 (2.0–19.0) | 27.7 |
-| wanderer | 4 | 1/20 | 128 (128–128) | 496 | 2883 (Blunt 387) | 26.0 | 0 | 12.0 | 9.7 (4.0–14.0) | 36.0 |
+| wanderer | 2 | 17/20 | 94 (61–120) | 587 | 2125 (Bow 243) | 18.8 | 11 | 10.8 | 7.7 (1.0–18.0) | 17.8 |
+| wanderer | 3 | 3/20 | 74 (44–107) | 358 | 1791 (Embers attunement 218) | 19.0 | 41 | 7.0 | 9.5 (2.0–22.0) | 27.0 |
 | fletcher | 1 | 20/20 | 80 (73–91) | 956 | 1767 (Bow 274) | 2.6 | 4 | 10.8 | 5.7 (2.0–12.0) | 2.8 |
-| fletcher | 2 | 18/20 | 103 (81–129) | 736 | 1839 (Bow 219) | 16.8 | 6 | 12.4 | 6.7 (2.0–15.0) | 4.9 |
-| fletcher | 3 | 6/20 | 65 (48–110) | 408 | 1350 (Blunt 149) | 15.2 | 16 | 6.2 | 8.8 (2.0–19.0) | 7.2 |
-| fletcher | 4 | 1/20 | 124 (124–124) | 735 | 2444 (Blunt 283) | 24.0 | 0 | 14.0 | 7.5 (1.0–12.0) | 13.0 |
+| fletcher | 2 | 18/20 | 109 (64–152) | 750 | 2070 (Bow 240) | 16.4 | 16 | 14.3 | 5.9 (1.0–12.0) | 4.5 |
+| fletcher | 3 | 8/20 | 86 (48–122) | 520 | 1816 (Blunt 204) | 15.1 | 26 | 8.1 | 9.0 (2.0–17.0) | 6.5 |
+| fletcher | 4 | 1/20 | 102 (102–102) | 273 | 978 (Toughness 168) | 4.0 | 60 | 5.0 | 17.8 (1.0–61.0) | 11.0 |
 | pit fighter (careful) | 1 | 20/20 | 67 (30–88) | 434 | 1831 (Dodge 266) | 26.0 | 20 | 5.5 | 11.2 (4.0–19.0) | 4.5 |
 | duelist (careful) | 1 | 20/20 | 30 (9–42) | 317 | 1410 (Toughness 199) | 21.9 | 26 | 4.7 | 5.2 (1.0–11.0) | 2.2 |
-| duelist (careful) | 2 | 1/20 | 10 (10–10) | 106 | 588 (Toughness 92) | 4.0 | 60 | 1.0 | 8.0 (8.0–8.0) | 5.0 |
+| duelist (careful) | 2 | 1/20 | 10 (10–10) | 112 | 573 (Toughness 99) | 4.0 | 60 | 1.0 | 8.0 (8.0–8.0) | 5.0 |
 | wanderer (careful) | 1 | 20/20 | 73 (65–83) | 923 | 1812 (Bow 271) | 4.5 | 7 | 10.4 | 5.8 (2.0–12.0) | 8.1 |
-| wanderer (careful) | 2 | 17/20 | 85 (47–125) | 687 | 1734 (Bow 215) | 15.6 | 6 | 11.9 | 6.1 (2.0–12.0) | 16.4 |
-| wanderer (careful) | 3 | 6/20 | 82 (60–133) | 462 | 1732 (Embers attunement 190) | 15.8 | 15 | 9.0 | 8.1 (2.0–19.0) | 25.7 |
-| wanderer (careful) | 4 | 1/20 | 128 (128–128) | 496 | 2883 (Blunt 387) | 26.0 | 0 | 12.0 | 9.7 (4.0–14.0) | 36.0 |
+| wanderer (careful) | 2 | 17/20 | 99 (64–135) | 612 | 2084 (Bow 241) | 18.6 | 9 | 11.1 | 7.8 (1.0–18.0) | 17.8 |
+| wanderer (careful) | 3 | 4/20 | 98 (44–170) | 556 | 1979 (Embers attunement 241) | 14.2 | 46 | 9.0 | 9.8 (2.0–25.0) | 30.8 |
+| wanderer (careful) | 4 | 1/20 | 97 (97–97) | 385 | 980 (Embers attunement 189) | 4.0 | 63 | 32.0 | 2.0 (1.0–5.0) | 50.0 |
 
 - **pit fighter**: 0 reached floor 6, 20 died (goblin 7, ember imp 4, goblin brute 3, unseen 3, goblin scout 1, goblin shaman 1, rat 1), 0 stuck.
 - **duelist**: 0 reached floor 6, 20 died (goblin brute 8, goblin 6, ember imp 4, goblin shaman 1, rat 1), 0 stuck.
-- **hedge mage**: 7 reached floor 6, 11 died (goblin 3, ember imp 2, goblin brute 2, rat 2, goblin archer 1, unseen 1), 2 stuck.
-- **wanderer**: 0 reached floor 6, 20 died (goblin 6, goblin brute 6, ember imp 2, goblin archer 2, goblin scout 2, goblin shaman 2), 0 stuck.
-- **fletcher**: 0 reached floor 6, 17 died (goblin 5, ember imp 3, goblin brute 3, goblin archer 2, rat 2, goblin scout 1, unseen 1), 3 stuck.
+- **hedge mage**: 6 reached floor 6, 12 died (goblin 4, goblin brute 4, ember imp 2, goblin scout 1, rat 1), 2 stuck.
+- **wanderer**: 0 reached floor 6, 19 died (goblin 10, goblin archer 4, ember imp 2, goblin brute 1, goblin scout 1, goblin shaman 1), 1 stuck.
+- **fletcher**: 0 reached floor 6, 19 died (goblin 7, goblin archer 7, ember imp 2, goblin brute 2, rat 1), 1 stuck.
 - **pit fighter (careful)**: 0 reached floor 6, 20 died (goblin 7, ember imp 5, goblin brute 3, unseen 2, goblin scout 1, goblin shaman 1, rat 1), 0 stuck.
 - **duelist (careful)**: 0 reached floor 6, 20 died (goblin brute 9, goblin 7, ember imp 3, goblin shaman 1), 0 stuck.
-- **wanderer (careful)**: 0 reached floor 6, 20 died (goblin 7, goblin brute 6, ember imp 2, goblin archer 2, goblin scout 2, goblin shaman 1), 0 stuck.
+- **wanderer (careful)**: 0 reached floor 6, 18 died (goblin 10, goblin archer 3, ember imp 2, goblin brute 1, goblin scout 1, goblin shaman 1), 2 stuck.
 
 | build | won fights | kinds | kinds pooled | most used | approach |
 |---|---|---|---|---|---|
 | pit fighter | 53 | 2.5 | 3 | bump 54% | 44% |
 | duelist | 26 | 2.2 | 2 | bump 65% | 36% |
-| hedge mage | 979 | 2.2 | 4 | ArcaneLance 37% | 27% |
-| wanderer | 294 | 2.3 | 4 | shot 42% | 10% |
-| fletcher | 317 | 2.1 | 4 | shot 47% | 13% |
+| hedge mage | 1023 | 2.1 | 4 | ArcaneLance 37% | 27% |
+| wanderer | 261 | 2.3 | 4 | shot 43% | 13% |
+| fletcher | 353 | 2.1 | 4 | shot 44% | 17% |
 | pit fighter (careful) | 53 | 2.5 | 3 | bump 53% | 44% |
 | duelist (careful) | 26 | 2.2 | 2 | bump 64% | 35% |
-| wanderer (careful) | 289 | 2.3 | 4 | shot 42% | 10% |
+| wanderer (careful) | 280 | 2.4 | 5 | shot 40% | 16% |
 
 | build | most trained | floors to 5 | floors to 10 | floors to 15 | minutes per floor |
 |---|---|---|---|---|---|
 | pit fighter | Dodge | ~5 | ~19 | ~43 | 3.9 |
 | duelist | Toughness | ~6 | ~26 | ~58 | 1.1 |
-| hedge mage | Magic | ~7 | ~37 | ~87 | 4.9 |
-| wanderer | Bow | ~6 | ~23 | ~53 | 5.6 |
-| fletcher | Bow | ~5 | ~23 | ~51 | 5.6 |
+| hedge mage | Magic | ~7 | ~36 | ~86 | 4.9 |
+| wanderer | Bow | ~5 | ~20 | ~46 | 4.8 |
+| fletcher | Bow | ~5 | ~21 | ~47 | 5.6 |
 | pit fighter (careful) | Dodge | ~5 | ~19 | ~42 | 4.0 |
 | duelist (careful) | Toughness | ~6 | ~25 | ~57 | 1.2 |
-| wanderer (careful) | Bow | ~6 | ~23 | ~52 | 5.5 |
+| wanderer (careful) | Bow | ~5 | ~21 | ~46 | 5.5 |
 
 ### Castle
 
