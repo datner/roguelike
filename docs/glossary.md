@@ -103,7 +103,8 @@ you which meaning keeps the bare word.
 - **build** — a character the bench measures (`balance::Build`). Say: "compile" for cargo's.
 - **doll** — a target creature in a bench scenario. Say: `dummy` is the testkit's helper, not a doll.
 - **scenario** — where a build and its dolls stand (`balance::Scenario`).
-- **sweep** — the doll bench run over skill levels 1–15 for each build in `bench/sweep.ron`, every skill the build lists set to the level; a build's **strength curve** is its damage per turn across the sweep, and the **frontier** is the best damage any build reaches for its XP to build (the `balance-stats` plan).
+- **bench level** — how trained a build is in one measurement (`balance::Level`): `Start` as the build file and origin give it, or `At(L)`, every skill it has set to L. A build is a kit; its level is a coordinate of each row, never part of its name (rows read `"sabre @10"`).
+- **sweep** — the doll bench run at `At(1)` … `At(15)` for every build (`bench/levels.ron`); a build's **strength curve** is its damage per turn across the sweep, and the **frontier** is the best damage any build reaches for its XP to build (the `balance-stats` plan).
 - **indicator run** — plain `cargo balance` (~20 s): the committed headlines, run during development to see what moved; never a check. **report run** — `cargo balance --full` (~4 min): the sweep, 200-seed dives and the statistics, run only for a balance report (the `balance-stats` plan).
 - **checkpoint row** — one row of `bench/raw.json`: a dive at the end of one floor (cumulative XP, turns, HP lost, fights, how it ended). Raw rows are regenerated, never committed.
 - **hazard** — of the runs entering a floor, the share that die on it. Say: "survival" for the share still alive at a depth.

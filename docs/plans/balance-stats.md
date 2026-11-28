@@ -48,23 +48,31 @@ only the headlines a diff should show.
   nothing new. Estimated on 10 cores: the sweep ~15 builds × 10 scenarios × 15 levels × 2 windows
   × 200 seeds ≈ 900k runs at ~0.24 ms ≈ 25 s; dives at 200 seeds ≈ 10× today's ~20 s ≈ 3.5 min.
   So a report run takes ~4 min; the indicator run is unchanged.
-- **The sweep sets every skill the build lists to the level**, keeping its stats, gear,
-  techniques, style and policy. Why: one number per point ("this kit at skill L") is what a curve
-  needs; a build's own mix of levels is what `measure` already reports. Which builds are swept, the
-  levels and the seeds are data, `bench/sweep.ron`: `(levels: (1, 15), seeds: 200, builds: [...])`,
-  first filled with every build but the veterans (whose point is an uneven mix of skills). The
-  build keeps no `Learner`, as in `run`.
-- **A build at another level is derived, not written.** `arcanist (10)`, `archer (10)`,
-  `fencer (10)`, `sabre (10)` and `tri-sword (10)` are each their base with every listed skill at
-  10 and nothing else changed (checked by diff when this plan was written), which is the sweep's
-  rule. They become `also_at: [10]` on the base (`Build.also_at: Vec<u32>`, default empty), and
-  `bench::load` derives `"<name> (<L>)"` builds, `extends` the base, through the same
-  `balance::Build::at(level)` the sweep uses. Why: one rule for "this kit at level L", and a new
-  archetype gets its level-10 point with one field, not a second file to keep in step. The names
-  stay, so `bench/dives.ron`, the veterans' `extends`, dominance and the committed headlines
-  don't move; only each derived build's note changes to the base's note plus "; every skill at
-  10". The indicator run keeps measuring them: dominance among level-10 builds needs them, and
-  the sweep is only in the report run.
+- **A build is a kit; level is a coordinate of every measurement.** A build file says what the
+  character holds, knows and does; how trained it is comes from the measurement, as a
+  `balance::Level`: `Start` (as written: the file's levels over the origin's, so an origin build
+  is a fresh character) or `At(L)` (every skill the build has above 0, its own and its origin's,
+  set to L, through `Build::at`). Every doll row, dive and raw row is keyed by (build, level).
+  Why: `archer` and `archer (10)` were two builds for one kit, so a dive of each looked like two
+  builds learning, the dominance check and the hazard ratios compared a kit with itself, and every
+  new archetype needed a second file kept in step. As one build at two start levels, the dive
+  asks a real question: do the floors give way to strength? When this plan was written, every
+  build file's skills were at one level (10 at 5, 7 at 10, the rest the origin's), and the five
+  `(10)` files were their base with every skill at 10 and nothing else changed (checked by diff),
+  so nothing is lost.
+  - The `(10)` files go. The veterans keep their kit (the sabre's or tri-sword's plus Toughness
+    and Recovery) at `Start` 5 and `extends` the base; a dive at `At(10)` measures what they
+    measured.
+  - The levels each run measures are data. `bench/levels.ron`: `(indicator: [Start, At(10)],
+    sweep: (1, 15), sweep_seeds: 200)`. `bench/dives.ron` sets gain `levels: [...]` (default
+    `[Start]`); the strong set becomes `levels: [At(10)]` over `sabre`, `tri-sword` and the
+    veterans.
+  - Rows are named `"<build>"` at `Start` and `"<build> @<L>"` otherwise. Outliers and dominance
+    compare builds at the same level only; `extends` still keeps a kit and its variant (tri-sword
+    and sabre, careful and naive) from being compared.
+- **The sweep measures every build at `At(1)` … `At(15)`**, keeping its stats, gear, techniques,
+  style and policy, without `Learner` as in `run`. Why: one number per point ("this kit at skill
+  L") is what a curve needs.
 - **A level the build can't be dressed at is a gap, not an error.** If a technique or style refuses
   a low skill, its policy entry falls through as at any refusal and the point is measured; if
   `dress` itself fails, the cell is recorded missing and the curve shows the gap.
@@ -84,7 +92,7 @@ only the headlines a diff should show.
   { "version": 1,
     "builds": ["pit fighter", ...], "causes": ["goblin", ...], "dives": ["Caves", ...],
     "scenarios": ["One doll, adjacent", ...],
-    "floors": { "columns": ["build","dive","seed","floor","xp","turns","keys","hp_lost",
+    "floors": { "columns": ["build","level","dive","seed","floor","xp","turns","keys","hp_lost",
                 "hp_left","hp_low","fights","rested","end","cause"], "rows": [ [0, 0, 0, 1, ...] ] },
     "fights": { "columns": ["floor_row","keys","hp_lost"], "rows": [...] },
     "sweep": { "levels": [1, ..., 15], "xp": {"<build>": [xp to build at each level]},
@@ -182,34 +190,39 @@ Done when: the tests pass, `cargo balance --full` writes `bench/raw.json` under 
 `cargo balance --check` passes in about the time it took before, `scripts/check.sh --changed` is
 green, the slice is marked done and committed.
 
-### 3. Level variants derived — open (development)
+### 3. Level as a coordinate — open (development)
 
-- Add `pub fn at(&self, level: u32) -> Build` to `balance::Build` in `game/src/balance.rs`: a clone
-  named `"<name> (<level>)"`, `extends: Some(<name>)`, every key of `skills` set to `level`,
-  `also_at` empty, note `"<note>; every skill at <level>"`.
-- Add `#[serde(default)] pub also_at: Vec<u32>` to `Build`, doc-commented with the why
-  (Decisions).
-- In `bench::load`, after reading the build files and before resolving `extends`, push
-  `build.at(level)` for every level in each build's `also_at`; a derived name that a file also
-  defines is an error naming both.
-- Delete `bench/builds/{arcanist,archer,fencer,sabre,trisword}10.ron`; add `also_at: [10],` to
-  `arcanist.ron`, `archer.ron`, `fencer.ron`, `sabre.ron`, `trisword.ron`.
-- Tests: `Build::at` on a two-skill build gives both skills at the level, the name, `extends` and
-  no `also_at`; `bench::load` on the real `bench/builds` yields `"sabre (10)"` equal to
-  `sabre.at(10)`; a file named like a derived build is rejected.
-- Run `cargo balance --check`: only the five derived builds' notes may move; regenerate and commit
-  `bench/report.*` with that.
+- In `game/src/balance.rs`, add `pub enum Level { Start, At(u32) }` (serde, `Ord`), and make `run`
+  and `dive` take a `Level`. `At(L)` sets, after `dress`, every skill the player has above 0 to
+  `skill::xp_for(L)`; `Start` is today's behaviour. Why after `dress`: the origin's skills are only
+  known once the player is made.
+- Add `bench/levels.ron` (Decisions) and load it in `bench::load`.
+- Key `Row` and `DiveRow` by (build, level); `measure` runs every build at each `indicator`
+  level; `floors::measure` runs each set's builds at each of its `levels` (new field on `DiveSet`,
+  default `[Start]`). Name rows per Decisions.
+- Make `standing` and `dominated` compare rows at the same level only.
+- Add the `level` column to `raw::json`'s floors table (`0` for `Start`, else L), and a level
+  to the test's hand-made rows.
+- Delete `bench/builds/{arcanist,archer,fencer,sabre,trisword}10.ron`. In
+  `sabre_veteran.ron` and `trisword_veteran.ron`, set every skill to 5 and `extends` to `"sabre"`
+  and `"tri-sword"`. In `bench/dives.ron`, the strong set becomes `builds: ["sabre", "tri-sword",
+  "sabre veteran", "tri-sword veteran"], levels: [At(10)]`.
+- Tests: `At(10)` on an origin build with no skills of its own raises the origin's skills to 10
+  and leaves the others at 0; `Start` equals today's `run` on a fixed seed; `"sabre @10"` at seed 0
+  deals what `"sabre (10)"` dealt before the change (record the number before deleting the file);
+  `dominated` never pairs rows of different levels.
+- Regenerate `bench/report.*`: rows are renamed and level-10 rows appear for every build; numbers
+  for the old `(10)` builds, now `@10`, must match.
 
-Done when: the tests pass, `cargo balance --check` shows no moved number, `scripts/check.sh
---changed` is green, the slice is marked done and committed.
+Done when: the tests pass, `cargo balance --check` passes after the regeneration, the old
+`(10)` and veteran numbers are unchanged under their new names, `scripts/check.sh --changed` is
+green, the slice is marked done and committed with `bench/report.*`.
 
 ### 4. The doll sweep — open (development)
 
-- Add `bench/sweep.ron` (Decisions) and `Sweep` loading in `bench::load`; reject a build name that
-  is no build.
-- Add `pub fn sweep(blueprints, bench, sweep) -> Result<SweepResult, String>` in `bench/src/lib.rs`:
-  jobs over build × scenario × level × window × seed through `jobs::run_all`, each
-  `build.at(level)` (slice 3), then `balance::run`; cells summarized per Decisions;
+- Add `pub fn sweep(blueprints, bench) -> Result<SweepResult, String>` in `bench/src/lib.rs`:
+  jobs over build × scenario × level × window × seed (`bench/levels.ron`'s `sweep` and
+  `sweep_seeds`) through `jobs::run_all`, each `balance::run` at `At(level)` (slice 3); cells summarized per Decisions;
   `xp` per build per level from `balance::cost`.
 - If `dress` fails at a level, record the cell missing (no row) and go on.
 - Only `--full` runs the sweep; `raw::json` writes the `sweep` table. `--dolls` and `--build`
