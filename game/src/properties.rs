@@ -475,13 +475,17 @@ proptest! {
                 .world
                 .get::<&crate::entity::Quarry>(hostile)
                 .map_or((player.x, player.y), |quarry| quarry.at);
+            // Stepping out of a foe's reach gives it a free blow (opportunity),
+            // which can kill the fleer: a dead one is nowhere nearer.
             let gap = |state: &GameState| {
-                let at = state.world.get::<&Position>(hostile).map(|p| *p).unwrap();
-                (at.x - quarry.0).abs().max((at.y - quarry.1).abs())
+                let at = state.world.get::<&Position>(hostile).map(|p| *p).ok()?;
+                Some((at.x - quarry.0).abs().max((at.y - quarry.1).abs()))
             };
-            let before = gap(&state);
+            let before = gap(&state).unwrap_or(0);
             state.run(step);
-            prop_assert!(gap(&state) >= before, "a fleer stepped nearer its quarry");
+            if let Some(after) = gap(&state) {
+                prop_assert!(after >= before, "a fleer stepped nearer its quarry");
+            }
         }
     }
 }
