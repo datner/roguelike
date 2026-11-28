@@ -27,7 +27,9 @@ after, so the owner corrects words in one file and never hunts through source.
   and shooting as a direction, unfinished). Turned down: the Castle's first wrong detail; a
   second is proposed, and it does not touch this floor.
 - **The floor is the Caves in the Stillness, title to death.** Its creatures are the goblins and
-  the rat; no native and no restless dead appear, so no text here rests on an unruled line.
+  the rat; no native and no restless dead appear, so no text here rests on an unruled line. This
+  was a restriction to limit content editing, not law: it did not stop the goblin shaman or brute,
+  and it binds nothing new (the owner, 2026-11-28; `first-hour` slice 7b).
 - **A line that passes the voice is kept as it is.** Why: about 200 log lines exist and most are
   already plain; tests pin many; a change that fixes nothing is noise in the word list.
 - **Folk names take "the" and a capital** (bible, The game's own voice): the Caves, the Castle,

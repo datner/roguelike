@@ -1,0 +1,21 @@
+// What took the one-armed man's arm (docs/plans/first-hour.md, slice 7b; docs/gdd.md, The first
+// dive). A beast that wandered in (docs/bible.md, Those below): it holds its den and eats what
+// comes into it, goblins first. Risen, it is a goblin's height; one forearm ends in a claw long and
+// flat as a blade. In torchlight, in caves goblins live in, a frightened man saw a big goblin with
+// a cleaver; the look says what is seen and leaves the rest to the player.
+// Only his `LostArm` vault lays it, above the first way-landing, where nothing else is this strong.
+// [Claude] draft: the name, the words and every number.
+(
+    inherits: "Creature",
+    components: [
+        Name("cave ape"), // [Claude] draft
+        Appearance(glyph: 'Y', fg: (150, 140, 125), bg: (0, 0, 0)), // [Claude] draft: the colours
+        Note("Risen, it stands as tall as a goblin. One forearm ends in a single claw, long, flat and straight-edged."), // [Claude] draft
+        Health(current: 16, max: 16), // [Claude] draft
+        Melee(min: 2, max: 5), // [Claude] draft
+        Hostile,
+        Morale(flee_below: 25, again_below: 15, calm: 800), // [Claude] draft
+        // As a goblin hears: the way round `LostArm` keeps five tiles from it.
+        Sleeps(hears: 4, hit_bp: 2000), // [Claude] draft
+    ],
+)

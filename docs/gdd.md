@@ -302,9 +302,13 @@ one-armed man**, since Wanderer is an origin.
 - **What he left is below.** On the first stretch: his rope, and the place where he lost the arm,
   with what took it still there and what he dropped still beside it. It is above par for its
   depth and can be gone round. So the first life already digs up a predecessor's history, before
-  the player has a predecessor of their own. **[Claude]** What took it is a big rat asleep in its
-  den, not the goblin he tells of; his sabre lies beside it, and a corridor round reaches the rope
-  out of its hearing.
+  the player has a predecessor of their own. He believed a goblin took it, and
+  a player must be able to work out why he believed it while seeing that what is there is
+  something else; nobody mistakes a giant rat for a goblin (the owner's ruling, 2026-11-28;
+  `first-hour` slice 7b). **[Claude]** It is a cave ape, a beast, asleep in its den: risen, a
+  goblin's height, one forearm ending in a claw long and flat as a blade, and a goblin's bone by
+  it. In torchlight, in caves goblins live in, that is a big goblin with a cleaver. His sabre lies
+  beside it, and a corridor round reaches the rope out of its hearing.
 - **The thing that did not fit is the first sign**, placed by a vault so that every first dive
   meets it. **[Claude]** A blue flame on bare stone, with nothing to burn, leaning in still air:
   the torch that burned blue in his telling.

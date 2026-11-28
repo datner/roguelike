@@ -3,7 +3,7 @@ title: first-hour
 type: note
 permalink: roguelike/plans/first-hour
 status: open
-open_slices: 3
+open_slices: 2
 ---
 
 # Plan: first-hour (a first life that needs no wiki)
@@ -234,14 +234,11 @@ Done when: `cargo test -p game the_shipped` passes, `scripts/check.sh --changed`
 is marked done and committed.
 
 As built (all `[Claude]` drafts, the owner's to rewrite):
-- **What took the arm is a big rat** (`BigRat`, inheriting `Rat`: 14 health, blows 2–4, the rat's
-  speed and hearing, `R`), not the goblin with a cleaver he tells of: his wrong line is wrong about
-  the kind, out of pride, and the truth is on the floor for whoever looks. Why a rat: the
-  Stillness' Caves hold goblins and the rat only (`setting`, Decisions), and a fast sleeper is
-  what makes going round, not running, the careful answer.
-- **`LostArm`** (13×12, one way in at the bottom): straight up through the den passes the big rat
+- **What took the arm** was first built as a big rat (`BigRat`), his line wrong about the kind.
+  The owner turned that down; slice 7b replaces it with a goblin brute and reworks `LostArm`.
+- **`LostArm`** (now 13×13, slice 7b): straight up through the den passes what took the arm
   asleep with his `Sabre` beside it (what he dropped: the greedy choice); a corridor round the
-  right keeps four tiles from it (a rat hears from three) and reaches the rope from above.
+  right keeps out of its hearing and reaches the rope from above.
 - **`FirstSign`** is a diamond of floor (9×7) round a `BlueFlame`: "A flame on bare stone, with
   nothing under it to burn. It is blue. It leans, though no air moves." It matches his torch
   burning blue; it is a thing with a `Note`, read by the look cursor (`lore::inspect`). Its size
@@ -269,6 +266,68 @@ As built (all `[Claude]` drafts, the owner's to rewrite):
 
 Done when: `the_first_dive_holds_what_he_left` passes, the new scenario is in `bench/report.*`
 and committed, `scripts/check.sh --changed` is green, the slice is marked done and committed.
+
+As built: the scenario was "One big rat, adjacent" (`BigRatDoll`); slice 7b replaced it with the
+cave ape's, and cut the test's sweep (below).
+
+### 7b. A goblin took the arm — done (design)
+
+The owner's ruling (2026-11-28): a big rat is wrong. His line is "A goblin took the arm. A big
+one, with a cleaver." He genuinely believed a goblin took it: a player must be able to work out,
+from what the vault shows, why he believed it, and also see that what is there is something else.
+Nobody mistakes a giant rat for a goblin. Relabelling a goblin brute is no answer either (a first
+attempt this slice, turned down). `setting`'s "only goblins and the rat" was a restriction to
+limit content editing, not law (it did not stop the shaman or the brute), so a new creature may
+be added (amended there).
+
+- Replace `BigRat` in `data/vaults/LostArm.ron` with a new creature that is neither goblin nor rat,
+  and leave clues to why he took it for a goblin; re-check the way round against its hearing and
+  speed. Delete `data/entities/BigRat.ron` and `BigRatDoll.ron`.
+- Replace the bench's big rat scenario with the new creature's doll, as the other creature
+  scenarios do; run `cargo balance`, commit `bench/report.*`.
+- Fix every test and doc that names the big rat; write the ruling here, in the GDD (The first
+  dive) and in `setting`'s Decisions.
+- Leave the sign as it is: `BlueFlame`, its `Note` (and its "leans") and the hint "What does not
+  fit the place is worth a closer look." The owner revisits them once the secret behind the
+  Stillness is decided conclusively, with whether the hint obeys the bible's "noticed and not
+  remarked on".
+
+Done when: no `BigRat`/"big rat" is left outside `docs/MAP.md` and history notes, the shipped
+vault tests pass over fifty seeds, the new creature's scenario is in `bench/report.*`, and
+`scripts/check.sh --changed` is green.
+
+As built (`[Claude]` drafts, the owner's to rewrite):
+- **What took the arm is a cave ape** (`CaveApe`, `Y`, a beast: it wandered in and holds its den,
+  bible, Those below): 16 health, blows 2–5, a goblin's hearing (4), the ordinary speed. Above par:
+  nothing on the first stretch has that much health or hits that hard.
+- **The clue chain.** His words: a goblin, a big one, a cleaver, "I nearly had him". What the
+  vault shows: (1) its look's note, "Risen, it stands as tall as a goblin. One forearm ends in a
+  single claw, long, flat and straight-edged." (a goblin's height; the cleaver); (2) a
+  `GoblinBone` on its den floor: it eats goblins, so it is found where goblins are, in caves where
+  the arrival line has just said "Goblins live here." Why he believed it: alone, by a torch, in a
+  goblin cave, a thing of a goblin's height came up off the floor and swung a blade. Why the player
+  sees otherwise: its name, glyph and note say beast, and goblins are named goblins. The look says
+  only what is seen (bible, How the game's text sounds); the player joins the two.
+- **Recognition** (this is the thing that took the arm): it sleeps where his rope hangs, his
+  `Sabre` lies beside it, and its claw is the cleaver of his words. **Subversion, not betrayal**:
+  the player comes expecting a goblin because he said so and finds "that's not a goblin!"; in
+  hindsight his account is fair, since what he saw (a goblin's height, a blade, a goblin cave) is
+  all there in its look and its den. The game never lied: his line is his, in quotes.
+- **Considered and not built**: rats wearing a goblin brute's corpse from inside (the strongest
+  punch, but it needs a part that spills creatures when struck, which does not exist); a goblin
+  brute relabelled (no subversion); something clouding his memory (touches the Stillness' secret,
+  which the owner has not decided).
+- **A creature's look reads its `Note`** (`lore::inspect`, first, before any lore line): what is
+  seen needs no beast lore. Before, only things' notes were read.
+- **`LostArm` is 13×13**: one more neck row under the den, so the bottom corridor and the top
+  corridor are both five tiles (Chebyshev, as `sleep::stir` counts) from the sleeper, out of its
+  four. Running along them (sprinting doubles the reach) is heard.
+- **Bench**: "One cave ape, adjacent" (`CaveApeDoll`, in a doll's pool). It measures a fair
+  fight's cost per turn; going round is not measured.
+- **Tests**: `testkit::sweep` runs 8 seeds in the default step and 50 under the nudge (it sets
+  `ROGUELIKE_TEST_DATA`); `his_vaults_fit_every_first_dive` and `the_first_dive_holds_what_he_left`
+  (both the first-life and the records case) use it. `testkit::first_dive` is the one way the
+  tests read the shipped camp's fixed dive.
 
 ### 9. Proof — open (development)
 
@@ -348,6 +407,15 @@ fires from the systems' own decision points (`hint::fire`); the fixed first dive
 - `fixtures/data/hints.ron` is `[]`, not a copy of `data/hints.ron`: with real hints, two `front` flow tests and the shots read a hint as the last log line. The next `scripts/fixtures.sh` run overwrites it. Fix before then: let those tests tolerate a hint line (as `game`'s `testkit::last_log` now does), then copy the real hints and re-run the shots.
 - "First item worth banking" was read as the first pickup of an item with `Material` (`command::pick_up`); the owner has not confirmed it.
 - Help opens only in play; the title menu's hint says "? help once playing". Help on the title menu itself is unbuilt.
+
+## Follow-ups from slices 7, 8 and 7b
+
+- `vault.rs` `walkable` counts a closed `Tile::Door` as walkable.
+- First-dive placement has no fallback when no site fits a `FIRST_DIVE` vault; none missed in 50
+  seeds.
+- Beasts "want to be left alone" (bible): the cave ape fights like any hostile once woken; no
+  part makes a beast hold ground rather than chase.
+- The bench's "One cave ape, adjacent" measures a fair fight only; going round is unmeasured.
 
 ## Follow-ups from slice 4
 

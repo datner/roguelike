@@ -856,10 +856,7 @@ mod tests {
     #[test]
     fn his_vaults_fit_every_first_dive() {
         let blueprints = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
-        let fixed = blueprints
-            .camp()
-            .and_then(|camp| camp.first_dive.clone())
-            .expect("the shipped camp fixes the first dive");
+        let fixed = crate::testkit::first_dive(&blueprints);
         let dungeon = blueprints.dungeon(&fixed.dungeon).unwrap();
         let stamp = Stamp {
             vaults: blueprints.vaults(),
@@ -868,7 +865,7 @@ mod tests {
         };
         let above: Vec<u32> = (1..).take_while(|&f| !dungeon.is_landing(f)).collect();
         let mut missed = Vec::new();
-        for seed in 0..50 {
+        for seed in crate::testkit::sweep() {
             let built: Vec<_> = above
                 .iter()
                 .map(|&floor| {

@@ -5,7 +5,7 @@
 (
     components: [
         Name("blue flame"), // [Claude] draft
-        Appearance(glyph: '*', fg: (110, 150, 255), bg: (0, 0, 0)),
+        Appearance(glyph: '*', fg: (110, 150, 255), bg: (0, 0, 0)), // [Claude] draft: the colours
         Note("A flame on bare stone, with nothing under it to burn. It is blue. It leans, though no air moves."), // [Claude] draft
     ],
 )

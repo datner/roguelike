@@ -148,7 +148,13 @@ pub fn inspect(state: &GameState, at: (i32, i32)) -> Option<Inspection> {
         let level = state.blueprints.skills().core().map_or(0, |core| {
             skill::level(skill::xp(world, state.player, core.beast_lore))
         });
-        let mut lines = Vec::new();
+        // What its look shows needs no lore: a note says what is seen, as a thing's does
+        // (docs/plans/first-hour.md, slice 7b: what took the one-armed man's arm).
+        let mut lines: Vec<String> = world
+            .get::<&Note>(creature)
+            .map(|note| note.0.clone())
+            .into_iter()
+            .collect();
         // You always know your own health.
         if creature == state.player || level >= HEALTH_FROM {
             lines.push(format!("health {}/{}", health.current, health.max));
@@ -324,6 +330,23 @@ mod tests {
         let look = inspect(&state, (3, 1)).unwrap();
         assert_eq!(look.name, "abandoned camp");
         assert_eq!(look.lines, ["An abandoned camp, left years ago."]);
+    }
+
+    #[test]
+    fn looking_at_a_creature_reads_its_note_before_any_lore() {
+        let mut state = bare_state();
+        thing("ape")
+            .health(5)
+            .with(Note("It stands up.".into()))
+            .at(3, 1)
+            .make(&mut state);
+        see_everything(&mut state);
+        let look = inspect(&state, (3, 1)).unwrap();
+        assert_eq!(look.name, "ape");
+        assert_eq!(
+            look.lines.first().map(String::as_str),
+            Some("It stands up.")
+        );
     }
 
     #[test]

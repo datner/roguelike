@@ -30,6 +30,25 @@ pub(crate) fn data() -> std::path::PathBuf {
     )
 }
 
+/// The seeds a sweep over shipped first dives runs: a few in the default test step, all fifty
+/// under `scripts/nudge.sh` (which sets `ROGUELIKE_TEST_DATA`). Why: a fifty-seed dive sweep
+/// takes about a minute in debug, and the slow step is where slow sweeps belong.
+pub(crate) fn sweep() -> std::ops::Range<u64> {
+    if std::env::var_os("ROGUELIKE_TEST_DATA").is_some() {
+        0..50
+    } else {
+        0..8
+    }
+}
+
+/// The shipped camp's fixed first dive, which the tests of the one-armed man's vaults share.
+pub(crate) fn first_dive(blueprints: &crate::blueprint::Blueprints) -> crate::camp::FirstDive {
+    blueprints
+        .camp()
+        .and_then(|camp| camp.first_dive.clone())
+        .expect("the shipped camp fixes the first dive")
+}
+
 /// An entity named `name` (the bare noun, as `Name` holds it).
 pub(crate) fn thing(name: &str) -> Spawn {
     Spawn::blank().with(Name(name.to_string()))
