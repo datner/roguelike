@@ -40,7 +40,9 @@ the GDD's "stepping back is not free" asks, and the styles make it theirs.
   creature blueprint, so inherited by all; content may remove it) that is awake, not off balance,
   not fleeing, perceives the mover and has a melee means that reaches it. One blow per foe per
   provoking action; several foes each get theirs.
-- **The blow is a reaction**, queued with `out.react` on `set_off` (ADR 0037), a plain melee
+- **The blow is a reaction** (built in slice 1: a nested bracket caused as `Reaction`, run by
+  `opportunity::punish` before the Do, because `set_off` drains only after the Do; see
+  `docs/events.md` step 4), a plain melee
   `Strike` with the foe's own weapon and its shape, counted against `MAX_REACTIONS`. It resolves
   **before** the provoking action's Do (the mover is still in reach, so the riposte's reach rule
   holds): an `Attempt<Move>` / `Attempt<Fire>` / `Attempt<Throw>` / `Attempt<Cast>` question at the
@@ -64,10 +66,10 @@ the GDD's "stepping back is not free" asks, and the styles make it theirs.
     mover never does.
   - The warning is shown once per fight for each kind (a step, a shot), not before every step,
     so a fight with several foes does not nag.
-- **Unverified seam (why slice 1 is `design`):** an Attempt asks the actor's and participants'
-  parts (`docs/events.md`); a punisher is neither. Slice 1 finds or makes the place where a
-  bystander answers another's action, and records it in `docs/events.md` (and an ADR if it is a
-  new kind of question).
+- **The seam (settled in slice 1):** a bystander answers another's action through
+  `Verb::provokes` and `opportunity::punish`, recorded in `docs/events.md` step 4. Open for the
+  owner: an ADR, since it is a new kind of question; and a lethal blow lets the mover finish its
+  step, because the strike's `Damage` is queued past the Do.
 - **Hostiles choose by what they are** (owner's idea, decided here as data): a hostile that is
   not fleeing never steps out of a foe's reach and never shoots inside it, unless its blueprint
   has `Skittish`; it fights from where it stands (an archer with its knife or bow-bump). A

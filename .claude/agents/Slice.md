@@ -80,7 +80,16 @@ CLAUDE.md applies in full; these are the parts that matter most here.
    from `item.sh --range`, never guessed (slice 1: five blocked Reads).
    When you do not build a Decisions bullet as written, edit that bullet in
    the same commit (slice 2 left it contradicting the slice text); when you
-   delete a data file, say in the report what else read it.
+   delete a data file, say in the report what else read it. A slice too big
+   for its budget is cut before the first edit, not at call 87 (opportunity 1
+   wrote and deleted a warning it then moved to 1b): size it from the plan
+   after orientation, and move the bullets you will not build then. The
+   `findReferences` goes on the trait or struct you change, not on a
+   neighbour; the impls of one trait method are one batch of Edits. A test
+   you weaken (an assertion dropped, a part removed from a fixture) is its
+   own line in the report, and so is a one-line judgement on moved bench
+   numbers. Do not dress a file read as a pipeline (`sed -n … | head -0`):
+   the hook refuses it.
    Update the docs that describe what you changed (`game/CLAUDE.md`, the
    GDD section the plan names, the glossary for a new term) in the same
    commit, or list each one skipped under `Open`.
