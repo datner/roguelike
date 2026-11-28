@@ -7,7 +7,7 @@ open_slices: 7
 ---
 
 # Plan: balance-stats — the bench as data for analysis
-Summary: A doll sweep over skill levels 1–15 and 200-seed dives write raw rows to `bench/raw.json`, the balance page computes the statistics from them (survival hazards by cause, strength curves, the XP frontier, luck share, tail risk), and `bench/report.md` shrinks to headlines.
+Summary: A doll sweep over skill levels 1–15 and 200-seed dives write raw rows to `bench/raw.json` with statistics computed from them in Rust, which the balance page draws (survival hazards by cause, strength curves, the XP frontier, luck share, tail risk), and `bench/report.md` shrinks to headlines.
 Read first: `docs/plans/balance.md`, `docs/plans/floor-bot.md`, `docs/plans/bench-cli.md`,
 `docs/plans/fair-bench.md`, the header of `bench/src/main.rs`, `bench/page.html`, and the
 `dataviz` skill before any chart.
@@ -69,13 +69,16 @@ only the headlines a diff should show.
   `end` is `0` on a floor the run went on from, then `1` depth, `2` died, `3` stuck, `4` bottom;
   `cause` indexes `causes`, `-1` for none; real numbers are written rounded to 3 decimals, hand-written
   like `report.json` (no new crate).
-- **Statistics live in the page, in one tested module.** `bench/stats.js`: pure functions over the
-  raw tables, an ES module inlined into the page by `bench::page`. The page can then re-slice
-  (choose the baseline build, a dive, a window) without a rerun. It is tested with `bun test`, so
-  the dev shell gains `bun` and `scripts/check.sh` a `stats` step when `bench/*.js` changed. Why
-  bun: no JS runtime is in the flake yet; bun is a single binary that runs tests with no config.
-  Charts stay inline SVG drawn by the page's own script, no library (balance slice 6).
-- **What the page computes** (the user's list plus the best of a survey of methods):
+- **Statistics are computed in Rust; the page only draws.** `bench/src/stats.rs`: pure functions
+  over the raw tables, tested by `cargo test`, no new crate (Newton fits, a bootstrap on a fixed
+  seed, ranks are a few dozen lines each). `raw::json` writes their results as a `stats` section
+  of `bench/raw.json`, and `--page` embeds that file (`/*RAW*/null`). Why not in the page: no JS
+  runtime is wanted in the flake, and untested statistics in page script would be worse than none.
+  The cost is that the page can only pick among precomputed slices, so every choice it offers is
+  computed for every value: a hazard ratio against each build and against the pool, bands per
+  scenario and window, the frontier per window. These are small (builds² numbers at most). Charts
+  stay inline SVG drawn by the page's own script, no library (balance slice 6).
+- **What the statistics are** (the user's list plus the best of a survey of methods):
   - **Percentile bands**: strength curves per build (p10–p90 and p25–p75 over levels, median
     line), and XP against floor per build.
   - **Survival by floor with death causes**: per-floor **hazard** (deaths on a floor / runs
@@ -181,31 +184,30 @@ Done when: the tests pass, a full `cargo balance` finishes with the sweep in `be
 Done when: `cargo balance` writes the headline `bench/report.md` (under 200 lines), `--check`
 passes right after, `scripts/check.sh --changed` is green, the slice is marked done and committed.
 
-### 5. stats.js and survival — open (development)
+### 5. Survival statistics — open (development)
 
-- Add `bun` to the `flake.nix` devShell; `git add -N` new files before `nix flake check`.
-- Add `bench/stats.js` (ES module, no imports) with: `table(raw, name)` (rows as objects),
-  `hazard(rows, by)` per floor with Wilson intervals, `kaplanMeier(rows, by)` with censoring per
-  Decisions, `incidence(rows, by)` per cause, `hazardRatio(rows, build, baseline)` (discrete-time
-  logistic, Newton) with a 95% interval.
-- Add `bench/stats.test.js` (`bun test`): hazard on a hand table (10 enter floor 1, 2 die → 0.2);
-  KM where a censored run drops from the risk set without a step; incidences summing to 1 − S;
-  a hazard ratio of 1 for two identical builds and > 1 for a build dying twice as often.
-- Add a `stats` step to `scripts/check.sh`, run by `--changed` when `bench/*.js` changed.
-- `bench::page` inlines `bench/stats.js` into the template (a `/*STATS*/` marker) and embeds
-  `bench/raw.json` (`/*RAW*/null`); `--page` reads the fresh raw rows.
+- Add `bench/src/stats.rs` with, per build and dive over the checkpoint rows: `hazard` per floor
+  with Wilson intervals, `kaplan_meier` with censoring per Decisions, `incidence` per cause, and
+  `hazard_ratio(rows, build, baseline)` (discrete-time logistic, Newton) with a 95% interval,
+  computed against every other build and against the pool.
+- `raw::json` writes them under `stats.survival`.
+- Tests in `stats.rs`: hazard on a hand table (10 enter floor 1, 2 die → 0.2); KM where a
+  censored run drops from the risk set without a step; incidences summing to 1 − S; a hazard ratio
+  of 1 for two identical builds and > 1 for a build dying twice as often.
+- `bench::page` embeds `bench/raw.json` (`/*RAW*/null`); `--page` reads the fresh one.
 - On the page: replace the Floors strip with survival curves, cumulative incidence by cause, the
-  hazard per floor, and the hazard-ratio forest plot with a baseline picker.
+  hazard per floor, and the hazard-ratio forest plot with a baseline picker over the precomputed
+  baselines.
 
-Done when: `bun test bench` passes, the page fills from a real run without errors (run its script
-once on a DOM stub, as floor-bot slice 4 did), `scripts/check.sh --changed` is green, the slice is
-marked done and committed.
+Done when: the tests pass, the page fills from a real run without errors (run its script once on a
+DOM stub, as floor-bot slice 4 did), `scripts/check.sh --changed` is green, the slice is marked
+done and committed.
 
 ### 6. Strength curves and the frontier — open (development)
 
-- Add to `stats.js`: `bands(cells, build, scenario, window)`, `hill(points)` (half-max level and
-  slope; least squares on the log-logistic, Newton), `frontier(points)` (upper envelope in damage
-  over XP to build).
+- Add to `stats.rs`: `hill(points)` (half-max level and slope; least squares on the
+  log-logistic, Newton) per build, scenario and window, and `frontier(points)` (upper envelope in
+  damage over XP to build) per window; written under `stats.sweep`. The bands are the sweep cells.
 - Tests: `hill` recovers half-max 7 and slope 2 from exact points of that curve within 0.1;
   `frontier` of four points drops the one under the envelope.
 - On the page: strength curves with bands per build (small multiples), a scenario and window
@@ -213,7 +215,7 @@ marked done and committed.
   half-max level against slope per build. These replace "Damage against what it takes" and
   "Burst and sustained".
 
-Done when: `bun test bench` passes, the page fills from a real run without errors,
+Done when: the tests pass, the page fills from a real run without errors,
 `scripts/check.sh --changed` is green, the slice is marked done and committed.
 
 ### 7. Correlation, luck and tail risk — open (development)
@@ -221,8 +223,9 @@ Done when: `bun test bench` passes, the page fills from a real run without error
 - Add a test in `game/src/balance/floors.rs`: two builds of different origins on one seed get the
   same floor-1 layout. If it fails, pairing by seed is off: the bootstrap stays unpaired and the
   Decisions bullet is corrected.
-- Add to `stats.js`: `spearman(rows, columns)`, `luckShare(rows, outcome)` (one-way ANOVA, ICC),
-  `beats(rows, a, b, paired, n)` (bootstrap, seeded LCG so the page is stable), `minDetectable(rows,
+- Add to `stats.rs`, written under `stats.spread`: `spearman(rows, columns)` per dive and pooled,
+  `luck_share(rows, outcome)` (one-way ANOVA, ICC), `beats(rows, a, b, paired, n)` for every pair
+  (bootstrap on a fixed-seed generator so the bench stays deterministic), `min_detectable(rows,
   outcome)`, `cvar(fights, build, q)`.
 - Tests: Spearman of a monotone column with itself is 1; luck share is 0 when every build's runs
   are identical within the build; `beats` is 1 when A is deeper on every seed; CVaR at 5% of 1..100
@@ -233,7 +236,7 @@ Done when: `bun test bench` passes, the page fills from a real run without error
 - Update the `/balance-report` skill: the reading covers hazards and their causes, the frontier,
   luck share before any "A beats B", and what 200 seeds can't tell apart.
 
-Done when: `bun test bench` passes, the page fills from a real run without errors, the whole
+Done when: the tests pass, the page fills from a real run without errors, the whole
 `scripts/check.sh` is green, the slice is marked done and committed.
 
 ## Out of scope
@@ -242,7 +245,7 @@ Done when: `bun test bench` passes, the page fills from a real run without error
 - A smarter floor bot, new scenarios, scenarios with a pass mark (what an item-response model
   would need).
 - Committing `bench/raw.json`, or keeping its history.
-- A charting library, a stats crate, or statistics computed in Rust beyond the headlines.
+- A charting library, a stats crate, a JS runtime, or statistics computed in the page.
 - Publishing the page with releases (roadmap item 10): its own step.
 
 Exempt: the balance bench, a tool; builds no game system.
