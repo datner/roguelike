@@ -243,3 +243,9 @@ fires from the systems' own decision points (`hint::fire`); the fixed first dive
 - builds_on [[0026-legacy]]
 - relates_to [[roadmap]]
 - relates_to [[depth]]
+
+## Follow-ups from slices 1–3
+
+- `fixtures/data/hints.ron` is `[]`, not a copy of `data/hints.ron`: with real hints, two `front` flow tests and the shots read a hint as the last log line. The next `scripts/fixtures.sh` run overwrites it. Fix before then: let those tests tolerate a hint line (as `game`'s `testkit::last_log` now does), then copy the real hints and re-run the shots.
+- "First item worth banking" was read as the first pickup of an item with `Material` (`command::pick_up`); the owner has not confirmed it.
+- Help opens only in play; the title menu's hint says "? help once playing". Help on the title menu itself is unbuilt.
