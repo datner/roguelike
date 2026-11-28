@@ -3,7 +3,7 @@ title: first-hour
 type: note
 permalink: roguelike/plans/first-hour
 status: open
-open_slices: 2
+open_slices: 1
 ---
 
 # Plan: first-hour (a first life that needs no wiki)
@@ -329,7 +329,17 @@ As built (`[Claude]` drafts, the owner's to rewrite):
   (both the first-life and the records case) use it. `testkit::first_dive` is the one way the
   tests read the shipped camp's fixed dive.
 
-### 9. Proof — open (development)
+### 9. Proof — done (development)
+
+As built: `fixtures/data/hints.ron` is a copy of `data/hints.ron`; `front`'s test `last_log` reads past a
+hint line (two tests failed; `gui` tests and shots did not move). `a_first_life_needs_no_wiki`
+(`front/src/session.rs`) fixes the first dive on the fixtures' camp in the test (`Camp.first_dive`
+set, `with_camp`) because the fixtures' camp fixes nothing, so the `castle` and `phases` shots and
+other flows stay free. The fixtures' first floor is no landing and holds no rope, so the test makes
+the arrival tile `StairsUp` to climb home. Shots: `first-arrival` is the plain new game's window
+(a lineage's first character, its camp lines in the log); `hint` is `craft_scene` after one
+make, the bench's hint last.
+
 
 - If slice 8 is not done, stop and report.
 - Take the follow-up from slices 1–3 first: copy `data/hints.ron` over `fixtures/data/hints.ron`
@@ -404,7 +414,6 @@ fires from the systems' own decision points (`hint::fire`); the fixed first dive
 
 ## Follow-ups from slices 1–3
 
-- `fixtures/data/hints.ron` is `[]`, not a copy of `data/hints.ron`: with real hints, two `front` flow tests and the shots read a hint as the last log line. The next `scripts/fixtures.sh` run overwrites it. Fix before then: let those tests tolerate a hint line (as `game`'s `testkit::last_log` now does), then copy the real hints and re-run the shots.
 - "First item worth banking" was read as the first pickup of an item with `Material` (`command::pick_up`); the owner has not confirmed it.
 - Help opens only in play; the title menu's hint says "? help once playing". Help on the title menu itself is unbuilt.
 

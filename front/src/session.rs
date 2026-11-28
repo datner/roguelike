@@ -600,12 +600,14 @@ mod tests {
     }
 
     fn last_log(session: &Session) -> String {
+        // Reads past a hint line, as `game`'s `testkit::last_log` does: the shipped hints
+        // may follow what happened.
         session
             .state()
             .log
-            .recent(1)
-            .next()
-            .cloned()
+            .recent_with_kind(usize::MAX / 2)
+            .find(|(_, _, kind)| *kind != game::LineKind::Hint)
+            .map(|(line, ..)| line.clone())
             .unwrap_or_default()
     }
 
@@ -1380,6 +1382,100 @@ mod tests {
             shown.extend(account.origin);
         }
         shown
+    }
+
+    /// The roadmap's 0.1 gate in miniature: a lineage's first character is told what it needs,
+    /// held to the first dive, shown each hint once, and freed by coming home.
+    #[test]
+    fn a_first_life_needs_no_wiki() {
+        // The fixtures' camp fixes nothing (so the shots and flows of other tests are free):
+        // fix the first dive here, as the shipped camp does.
+        let blueprints = game::Blueprints::load(&crate::tests::data()).unwrap();
+        let mut camp = blueprints.camp().cloned().unwrap();
+        camp.first_dive = Some(game::camp::FirstDive {
+            phase: "Stillness".into(),
+            dungeon: "Caves".into(),
+        });
+        let blueprints = blueprints.with_camp(Some(camp));
+        let state = GameState::new_in_lineage(3, blueprints, None, &[]).unwrap();
+        let mut session = Session::new(state, "hero");
+        let lines = |session: &Session| -> Vec<String> {
+            session
+                .state()
+                .log
+                .recent(usize::MAX / 2)
+                .cloned()
+                .collect()
+        };
+        assert!(
+            lines(&session)
+                .iter()
+                .any(|line| line.contains("Someone is leaving camp")),
+            "the first arrival lines are logged"
+        );
+        let walk = |session: &mut Session, legs: &[(Dir, usize)]| {
+            for &(dir, steps) in legs {
+                for _ in 0..steps {
+                    session.handle(Input::Game(InputEvent::Move(dir)));
+                }
+            }
+        };
+        let to_castle = [(Dir::N, 3), (Dir::W, 12), (Dir::S, 3)];
+
+        // The other entrance is refused, with a reason.
+        session.handle(Input::Game(InputEvent::WaitForPhase));
+        session.handle(Input::List(OverlayInput::Select));
+        walk(&mut session, &to_castle);
+        let before = lines(&session).len();
+        session.handle(Input::Game(InputEvent::Descend));
+        assert!(session.status().starts_with("Camp"), "{}", session.status());
+        assert!(lines(&session).len() > before, "a refusal is a reason");
+
+        // The fixed entrance's dive starts, and each hint shows at most once over it.
+        walk(&mut session, &[(Dir::N, 3), (Dir::E, 26), (Dir::S, 3)]);
+        session.handle(Input::Game(InputEvent::Descend));
+        assert!(
+            !session.status().starts_with("Camp"),
+            "{}",
+            session.status()
+        );
+        for _ in 0..30 {
+            session.handle(Input::Game(InputEvent::Wait));
+        }
+        let hints: Vec<String> = session
+            .state()
+            .log
+            .recent_with_kind(usize::MAX / 2)
+            .filter(|(_, _, kind)| *kind == game::LineKind::Hint)
+            .map(|(line, ..)| line.clone())
+            .collect();
+        let mut once = hints.clone();
+        once.sort();
+        once.dedup();
+        assert_eq!(once.len(), hints.len(), "{hints:?}");
+
+        // Home again, nothing is refused.
+        // The first floor is no landing, so it has no stairs up (a rope hangs only in the
+        // shipped vault): make the arrival tile one.
+        let at = game::fx::player_at(session.state()).expect("the player is on the floor");
+        session.state.map.set(at.0, at.1, game::Tile::StairsUp);
+        session.handle(Input::Game(InputEvent::Ascend));
+        assert!(
+            session.status().starts_with("Camp"),
+            "{} / {:?}",
+            session.status(),
+            lines(&session).first()
+        );
+        // From the caves' entrance to the castle's.
+        session.handle(Input::Game(InputEvent::WaitForPhase));
+        session.handle(Input::List(OverlayInput::Select));
+        walk(&mut session, &[(Dir::N, 3), (Dir::W, 26), (Dir::S, 3)]);
+        session.handle(Input::Game(InputEvent::Descend));
+        assert!(
+            !session.status().starts_with("Camp"),
+            "{}",
+            session.status()
+        );
     }
 
     /// The voice (docs/bible.md, the checklist in docs/plans/setting.md): no

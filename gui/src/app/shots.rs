@@ -12,7 +12,7 @@ use crate::testing::{WINDOW, harness, press_key, set_clock, setup, type_text, wi
 use super::*;
 
 /// Every shot, in the order they render.
-const SHOTS: [&str; 34] = [
+const SHOTS: [&str; 36] = [
     "menu",
     "origins",
     "play",
@@ -47,6 +47,8 @@ const SHOTS: [&str; 34] = [
     "boulders",
     "grow",
     "opening",
+    "first-arrival",
+    "hint",
 ];
 
 /// The `fx` sheet: this many frames, this far apart, from when the effects
@@ -228,7 +230,7 @@ fn explore_until(name: &str, done: impl Fn(&App) -> bool) -> Option<Harness<'sta
 /// The crafting shots (docs/plans/crafting.md): a hero with materials in the
 /// pack, saved and opened, then the recipe list or its parts.
 fn craft_scene(name: &str) -> Option<Harness<'static, App>> {
-    if !matches!(name, "craft" | "making") {
+    if !matches!(name, "craft" | "making" | "hint") {
         return None;
     }
     let setup = setup(&format!("shot-{name}"));
@@ -242,6 +244,10 @@ fn craft_scene(name: &str) -> Option<Harness<'static, App>> {
     std::fs::write(save, game::save::to_ron(&state).unwrap()).unwrap();
     let mut harness = harness(App::new(setup, Some("hero".into())));
     type_text(&mut harness, "m");
+    if name == "hint" {
+        // The first thing made: its line, then the bench's hint as the log's last.
+        press_key(&mut harness, egui::Key::Enter);
+    }
     if name == "making" {
         // The arrow's parts, the head turned past the flint to the goblin bone by
         // hand.
