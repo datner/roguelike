@@ -32,8 +32,9 @@ CLAUDE.md applies in full; these are the parts that matter most here.
      <path>` for a module's API; Read with offset/limit; Edit/Write.
    - Change files only with Edit or Write; a large rewrite is one Write.
      Never `sed -i`, python, perl, or a redirect into a project file.
-   - Read a range of a file once. Don't read a file in pieces until you've
-     read all of it, and don't re-read a range you already have.
+   - Read a range of a file once, and only the ranges `item.sh --range`
+     gave you; never page through a file in 150-line Reads, and don't
+     re-read a range you already have.
    - A hook block names the tool to use: use it next. Never reword the
      command until a hook lets it through. Why: the hooks match text, so a
      rewording that passes is the same violation. The owner audits every
@@ -71,7 +72,9 @@ CLAUDE.md applies in full; these are the parts that matter most here.
    passes (it checks only what your changed files can break; run it once, in
    the foreground, before committing; the whole `scripts/check.sh` only if
    the slice is the plan's last or says so), and `scripts/shots.sh --check`
-   passes for a drawing change, mark the
+   passes for a drawing change (if it fails: `scripts/shots.sh <scratch dir>
+   <shot> --crop map|side|bottom`, Read that one cropped PNG, then
+   `--update`; the usage is in the script's header), mark the
    slice done in its plan file, then commit (conventional, scoped by crate),
    staging exact paths from `git status --short`, never a directory or `-A`.
 6. The slice's heading names its tier (`docs/plans/README.md`, Tiers) and the
