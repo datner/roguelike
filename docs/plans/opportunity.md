@@ -186,6 +186,8 @@ Build ADR 0038's bracket and move the free blow onto it.
   Draw order on the combat stream moves (the blow's damage now lands before the Do): say so in the
   report; the bench is run at the plan's end, not here.
 
+**Blocked (2026-11-29, opus Slice agent, nothing changed):** a `Punishes` Commit handler gets only a `Ctx`, but `opportunity::punishers(state: &GameState, …)` calls `ai::perceives` (ai.rs:1149), which reads `state.visible`, `state.player` and `fov::in_grass_beyond(state, …)` (fov.rs:211). `Ctx` (event.rs:27) has `world, map, blueprints, now, during, turn, holder, rng, out`, "grown only by an ADR (0037)". Open question: how does the handler get the player's view? Options: **A** (agent's recommendation) add `visible: &Grid<bool>` and `player: Entity` to `Ctx`, one line in ADR 0038, and change `perceives`, `can_see_player`, `in_grass_beyond`, `punishers` to take a narrow view instead of `&GameState` (~37 call sites in game/src: ai, aim, sleep, sprint, command, opportunity, fov; front/src/session.rs), so handler, warning, aim line and AI share one judge. **B** the handler reacts with `FreeBlow` on cheap checks and `FreeBlow`'s Consider refuses it when the foe is not a punisher (rejected by the agent: mints refused verbs, its `Done<Any>` could wake a dozer, muddies "an action nobody answers is considered once"). **C** hand `Near` handlers `&GameState` (rejected: breaks ADR 0037's handler context). The rest of 1d is clear from the plan and ADR.
+
 Done when: the tests pass, `opportunity::punish` is gone, `scripts/check.sh --changed` is green.
 
 ### 2. Hostiles choose — open (development)
