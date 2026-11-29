@@ -832,6 +832,25 @@ pub(crate) fn footprint(
     })
 }
 
+/// Whom the wielded weapon's shape strikes besides a one-creature
+/// technique's target, from where the performer stands when the blow lands
+/// (`footprint.stand`, after a dash): what `Perform`'s Do strikes through
+/// `command::shaped_blow`, for the preview and the forecast. Nothing for an
+/// area (its footprint is its shape), a shot or an unarmed blow (ADR 0028).
+pub(crate) fn shaped(
+    state: &GameState,
+    actor: Entity,
+    ready: &Ready,
+    footprint: &Footprint,
+) -> Vec<Entity> {
+    match footprint.targets.as_slice() {
+        [target] if ready.area.is_none() && !ready.loose && !ready.mods.unarmed => {
+            crate::command::shaped_victims_from(state, actor, footprint.stand, *target)
+        }
+        _ => Vec::new(),
+    }
+}
+
 /// The ground a performance of `ready` at `at` would strike, for a forecast
 /// (`ai::intent`): a shot's line of flight from where it is loosed, an area's
 /// tiles, else the struck creatures' tiles (as a wind-up marks them).
@@ -853,6 +872,7 @@ pub(crate) fn marked(
     footprint
         .targets
         .iter()
+        .chain(&shaped(state, actor, ready, footprint))
         .filter_map(|&target| ranged::position(state, target))
         .collect()
 }
@@ -1156,13 +1176,20 @@ fn perform(state: &mut GameState, action: &Action, verb: Perform) {
     };
     let message = Subject::of(&state.world, actor).sentence(&verb, &aimed);
     state.log.push(message);
+    let one = ready.area.is_none();
     for target in footprint.targets {
         // Riders follow a full hit's damage in the queue, so a target the
-        // blow kills is neither shoved nor affected.
+        // blow kills is neither shoved nor affected. A one-creature blow
+        // also strikes what the weapon's shape catches, riderless; an area's
+        // footprint is already its shape (ADR 0028).
         let cause = Some(Cause::Consequence(action.id));
-        if combat::blow(state, actor, target, &ready.mods, Some(technique), cause)
-            == Some(Outcome::Hit)
-        {
+        let via = Some(technique);
+        let outcome = if one {
+            crate::command::shaped_blow(state, actor, target, &ready.mods, via, cause)
+        } else {
+            combat::blow(state, actor, target, &ready.mods, via, cause)
+        };
+        if outcome == Some(Outcome::Hit) {
             for rider in &ready.riders {
                 state.commands.push_back(
                     Ride {
@@ -2005,6 +2032,76 @@ mod tests {
                 .recent(10)
                 .any(|line| line == "You lunge at the goblin.")
         );
+    }
+
+    /// Effects `who` is under.
+    fn effects_on(state: &GameState, who: Entity) -> usize {
+        state
+            .world
+            .query::<&crate::entity::EffectTarget>()
+            .iter()
+            .filter(|target| target.0 == who)
+            .count()
+    }
+
+    /// Gives the wielded weapon `shape`.
+    fn shape_the_blade(state: &mut GameState, shape: crate::entity::Strikes) {
+        let blades: Vec<Entity> = state
+            .world
+            .query::<(Entity, &Weapon)>()
+            .iter()
+            .map(|(blade, _)| blade)
+            .collect();
+        for blade in blades {
+            let _ = state.world.insert_one(blade, shape);
+        }
+    }
+
+    #[test]
+    fn a_lunge_with_a_through_blade_strikes_the_one_behind_without_its_rider() {
+        let mut state = bare_state();
+        see_everything(&mut state);
+        let player = state.player;
+        sure_hits(&mut state, player);
+        wield(&mut state, &[DamageTypeId::PIERCING]);
+        shape_the_blade(&mut state, crate::entity::Strikes::Through);
+        let bleeding = state.blueprints.id("Bleeding").unwrap();
+        let technique = learn(
+            &mut state,
+            Technique {
+                riders: vec![Rider::Effect(bleeding)],
+                ..lunge(0, Vec::new())
+            },
+            Blow::default(),
+        );
+        let front = goblin(&mut state, (3, 1));
+        let behind = goblin(&mut state, (4, 1));
+        let far = goblin(&mut state, (5, 1));
+        // The preview reads the line from where the dash ends, as the Do does.
+        let ready = ready(&state, player, technique).unwrap();
+        let footprint = footprint(&state, player, &ready, (3, 1)).unwrap();
+        assert_eq!(shaped(&state, player, &ready, &footprint), [behind]);
+
+        perform(&mut state, technique, (3, 1));
+
+        assert_eq!(at(&state, player), (2, 1));
+        assert!(health(&state, front) < 10 && health(&state, behind) < 10);
+        assert_eq!(health(&state, far), 10);
+        assert!(effects_on(&state, front) > 0);
+        assert_eq!(effects_on(&state, behind), 0);
+    }
+
+    #[test]
+    fn an_area_technique_with_a_through_blade_strikes_no_second_creature() {
+        let (mut state, technique) = sweeper(Shape::Nova { radius: 1 });
+        shape_the_blade(&mut state, crate::entity::Strikes::Through);
+        let east = goblin(&mut state, (2, 1));
+        let behind = goblin(&mut state, (3, 1));
+
+        perform(&mut state, technique, (1, 1));
+
+        assert!(health(&state, east) < 10);
+        assert_eq!(health(&state, behind), 10);
     }
 
     #[test]

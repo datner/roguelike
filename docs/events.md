@@ -13,7 +13,8 @@ A reference for working on resolution code, as built by [[modular-resolution]]. 
 that led there, is in [[modularity]]. Every action runs as a bracket (Consider, Do, Done): the
 plain verbs (`verbs.rs`), `Move`, `Wait` and `Attack` (`command.rs`), damage, effects and death
 (`damage.rs`), the melee strike (`Strike`, `strike.rs`; a bump and a technique's blow run one each
-through `combat::blow`), shots and throws (`Fire`, `Throw`, `Land` in `ranged.rs`; their flight
+through `combat::blow`, and a bump and a one-creature technique add one per victim of the
+weapon's shape through `command::shaped_blow`, ADR 0028), shots and throws (`Fire`, `Throw`, `Land` in `ranged.rs`; their flight
 pushes a `Strike`), and casts and techniques (`Cast`, `Pay` in `spell.rs`, `Perform` in
 `technique.rs`). Only bookkeeping runs unbracketed.
 
@@ -140,7 +141,8 @@ such as the player's input or an AI's choice). `apply_commands` sends it to `bra
    last, then, if no part refused, its `unreachable` (the verb's own refusal from its reach: a
    contact `Strike` at a creature beyond its weapon's reach (`strike::weapon_reach`, 1 for every
    weapon: `Strikes(Through)` shapes the impact, never the reach), `out_of_reach`; no draw, no log;
-   `Reach::Shaped` strikes (a bump's second victims), `Reach::Flight` strikes, a shot's preview, and a technique's `via` strike are not asked).
+   `Reach::Shaped` strikes (the second victims of a bump's or a one-creature technique's weapon
+   shape, struck from where the attacker stands at the blow, after a dash; riderless), `Reach::Flight` strikes, a shot's preview, and a technique's `via` strike are not asked).
    It yields `Asked { ask, refused, trace }`: `refused` names the holder whose part refused
    (`Why.by`) and the reason, a name from `data/reasons.ron`; `trace` lists each part that changed
    the answer. A reason's `says` may name two slots, `{with}` (what the action is done with: a

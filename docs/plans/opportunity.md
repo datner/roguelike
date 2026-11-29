@@ -2,8 +2,8 @@
 permalink: roguelike/plans/opportunity
 title: opportunity
 type: note
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 
 # Plan: opportunity (stepping away and shooting close are not free)
@@ -356,7 +356,7 @@ plan's own part, not a shape.
 Done when: `scripts/check.sh full` passes, the report is committed, no doc says a rapier reaches two
 tiles.
 
-### 5. A shape follows the blow, bump or technique — open (design)
+### 5. A shape follows the blow, bump or technique — done (design)
 
 Settled (owner, 2026-11-29): `Strikes` is the weapon's impact whichever way it is swung. A `Lunge`
 at a foe two tiles off (a step, then the thrust at the foe, now adjacent) also strikes the creature

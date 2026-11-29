@@ -281,7 +281,7 @@ pub(crate) fn blow(
     blow_reaching(state, attacker, target, mods, via, cause, Reach::Contact)
 }
 
-/// `blow` finding its target as `reach` says: a bump's shaped victim is
+/// `blow` finding its target as `reach` says: a weapon shape's second victim is
 /// `Reach::Shaped`, which the weapon's reach never refuses.
 pub(crate) fn blow_reaching(
     state: &mut GameState,

@@ -351,6 +351,11 @@ fn aim_technique(state: &GameState, technique: ItemRef, at: (i32, i32)) -> Optio
     let targets = footprint
         .as_ref()
         .map_or_else(|_| Vec::new(), |footprint| footprint.targets.clone());
+    // What the weapon's shape strikes besides a one-creature blow, as the Do
+    // strikes it (ADR 0028).
+    let shaped = footprint.as_ref().map_or(0, |footprint| {
+        technique::shaped(state, state.player, &ready, footprint).len()
+    });
     // One blow is shown after its target's armor and with its odds; an area's
     // before, since each creature caught meets the blow on its own.
     let single = targets.first().copied().filter(|_| ready.area.is_none());
@@ -403,7 +408,7 @@ fn aim_technique(state: &GameState, technique: ItemRef, at: (i32, i32)) -> Optio
             .err()
             .map(|refusal| refusal.words(state, technique)),
         area: footprint.map_or_else(|_| Vec::new(), |footprint| footprint.area),
-        caught: targets.len(),
+        caught: targets.len() + shaped,
         summons: Vec::new(),
         chances: single.map(|target| {
             let odds = combat::odds(state, &strike, state.player, target);

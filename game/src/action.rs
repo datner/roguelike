@@ -58,8 +58,8 @@ impl On {
 pub(crate) enum Reach {
     /// A creature beside the actor: a melee strike.
     Contact,
-    /// A creature the wielded weapon's shape catches beside or behind a bump's
-    /// target (`Strikes`): it lands where the shape says, so no reach refuses it.
+    /// A creature the wielded weapon's shape catches beside or behind a melee
+    /// blow's target (`Strikes`): it lands where the shape says, so no reach refuses it.
     Shaped,
     /// A shot or throw, which finds its target along a line: a shot's odds
     /// are previewed as this, so the contact rule never refuses one.

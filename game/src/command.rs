@@ -1425,8 +1425,7 @@ pub(crate) fn drop_item(state: &mut GameState, actor: Entity, item: Entity) {
 fn attack(state: &mut GameState, action: &Action, attacker: Entity, target: Entity) {
     let cause = Some(Cause::Consequence(action.id));
     let mods = combat::BlowMods::bump(&state.world, attacker);
-    let victims = shaped_victims(state, attacker, target);
-    let outcome = combat::blow(state, attacker, target, &mods, None, cause);
+    let outcome = shaped_blow(state, attacker, target, &mods, None, cause);
     // A hit knocks back through the shove rider, queued after the damage so
     // the dead are not shoved (`technique::ride` checks health too).
     if let (Some(combat::Outcome::Hit), Some(Strikes::Back(tiles))) =
@@ -1441,10 +1440,32 @@ fn attack(state: &mut GameState, action: &Action, attacker: Entity, target: Enti
             .into(),
         );
     }
-    // Second victims take an ordinary blow each, after the target's (ADR 0028).
+}
+
+/// A melee blow at `target` and at whoever the wielded weapon's shape strikes
+/// besides (`shaped_victims`, from where `attacker` stands now): the one path
+/// of a bump and of a one-creature technique's blow (ADR 0028). The second
+/// victims take the same blow (`mods`, `via`) after the target's, each
+/// `Reach::Shaped`; riders are the caller's and land on `target` only. An
+/// unarmed blow has no weapon, so no shape. Returns how the target's landed.
+pub(crate) fn shaped_blow(
+    state: &mut GameState,
+    attacker: Entity,
+    target: Entity,
+    mods: &combat::BlowMods,
+    via: Option<Entity>,
+    cause: Option<Cause>,
+) -> Option<combat::Outcome> {
+    let victims = if mods.unarmed {
+        Vec::new()
+    } else {
+        shaped_victims(state, attacker, target)
+    };
+    let outcome = combat::blow(state, attacker, target, mods, via, cause);
     for victim in victims {
-        let _ = combat::blow_reaching(state, attacker, victim, &mods, None, cause, Reach::Shaped);
+        let _ = combat::blow_reaching(state, attacker, victim, mods, via, cause, Reach::Shaped);
     }
+    outcome
 }
 
 /// The `Strikes` of the weapon `combat::blow_strike` picks: the first one worn.
@@ -1458,15 +1479,26 @@ pub(crate) fn wielded_shape(state: &GameState, attacker: Entity) -> Option<Strik
     world.get::<&Strikes>(weapon).ok().map(|shape| *shape)
 }
 
-/// Who a bump's weapon shape strikes besides `target`: enemies of `attacker`
-/// on the tiles the wielded weapon's `Strikes` covers, in `SpawnSeq` order.
-/// Nothing unless the target is adjacent (a bump).
+/// Who a melee blow's weapon shape strikes besides `target`, `attacker`
+/// standing where it is now (`shaped_victims_from`).
 pub(crate) fn shaped_victims(state: &GameState, attacker: Entity, target: Entity) -> Vec<Entity> {
+    ranged::position(state, attacker)
+        .map(|from| shaped_victims_from(state, attacker, from, target))
+        .unwrap_or_default()
+}
+
+/// Who the wielded weapon's shape strikes besides `target` when `attacker`
+/// strikes it from `from` (a technique's preview reads where its dash ends):
+/// enemies of `attacker` on the tiles its `Strikes` covers, in `SpawnSeq`
+/// order. Nothing unless the target is adjacent to `from`.
+pub(crate) fn shaped_victims_from(
+    state: &GameState,
+    attacker: Entity,
+    from: (i32, i32),
+    target: Entity,
+) -> Vec<Entity> {
     let world = &state.world;
-    let (Some(from), Some(at)) = (
-        ranged::position(state, attacker),
-        ranged::position(state, target),
-    ) else {
+    let Some(at) = ranged::position(state, target) else {
         return Vec::new();
     };
     let (dx, dy) = (at.0 - from.0, at.1 - from.1);
