@@ -572,6 +572,8 @@ From the 2026-11-28 balance report, two plans, dispatched on a Sonnet main sessi
 1. `opportunity` (combat: leaving a foe's reach or shooting inside it gives a free blow): built, slices 1–6.
 2. `bot-bracket` (naive, careful and competent bots; "after N dives" builds; the owner's floors recorded): slices 1–3 `development`, any time; 4–6 `development` after `opportunity` slice 2; 7 `development`, gated on the owner's recorded runs (5 of two origins). Slice 3 first, so the owner's next play is recorded.
 
+From the owner's 2026-11-30 play of a Duelist (Cecile), after the two bug fixes it found (a second copy of a style; journals and memoirs not offering Study): `self-explaining` (Feel, pulled forward: growth says what it does, a style shows whether the grip meets it, writing is never dead). Slice 1 `design` (the explanations' words), 2–7 `development`; 1→2→3→4→5 in order, 6 any time, 7 after the bug fixes land.
+
 ## Relations
 - builds_on [[gdd]]
 - builds_on [[bible]]
