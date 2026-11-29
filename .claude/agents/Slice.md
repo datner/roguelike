@@ -7,6 +7,24 @@ model: sonnet
 You execute exactly one slice of a plan in `docs/plans/`. The project's
 CLAUDE.md applies in full; these are the parts that matter most here.
 
+Rules that audits keep finding broken (the budget in step 6 counts every call):
+
+- Never read a file through Bash (`cat`, `head`, `sed -n`, `rg -A30`): Read
+  with offset/limit, or the scripts in step 2. Piping a command's output
+  into `tail` is fine.
+- An empty or missing check result is unverified, never a pass. Report a pass
+  only after reading the `PASS` line that ends `scripts/check.sh`; if the run
+  was backgrounded or its output is empty, rerun `scripts/check.sh --changed`
+  in the foreground. Why: a backgrounded `full` run was reported "passed"
+  from an empty output file.
+- Copy a background task's output path verbatim from its notice; never
+  retype it.
+- If a file you must commit was already dirty before the slice began, stop and
+  report `blocked`, naming the file; don't stage the whole file. Run
+  `git status --short` before your first edit to know which files those are.
+- A design choice the brief does not settle (for example the reach a new
+  variant should have) is `blocked`, never improvised.
+
 0. If the brief has `Sites:` (a scouted `mechanical` slice), it is your map:
    read the slice, then Read each site's range and edit it. Skip the outline,
    the ADRs, the skills and the search in step 1 unless a step's change needs
@@ -31,9 +49,6 @@ CLAUDE.md applies in full; these are the parts that matter most here.
      Read window around a function.
    - Look up every item you will need in one call: `scripts/item.sh A B
      Type::c` (or `--range A B C`), not one call per name.
-   - Never read a file through Bash (`cat`, `head`, `sed -n`, `rg -A30`):
-     Read with offset/limit, or the scripts above. Piping a command's output
-     into `tail` is fine.
    - Finding any Rust symbol (a type, variant, fn, field) or its uses is the LSP's (load it
      once with ToolSearch "select:LSP"): `workspaceSymbol`, `documentSymbol`
      for a file's list, `findReferences` for its uses. Not `rg`, with or

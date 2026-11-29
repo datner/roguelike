@@ -37,6 +37,7 @@ if [[ ${1:-} == --changed ]]; then
   hit() { grep -qE "$1" <<<"$changed"; }
   if [[ -z $changed ]]; then
     echo "nothing changed"
+    echo "PASS"
     exit 0
   elif hit '^(game|data|scripts|\.cargo)/|^(Cargo\.(toml|lock)|rust-toolchain\.toml|flake\.(nix|lock))$'; then
     : # Everything depends on these: every step, the whole workspace.
@@ -84,10 +85,12 @@ run() {
     echo "FAIL $name ($((SECONDS - began))s)"
     echo "$out" | head -n "$MAX_LINES"
     failed=1
+    failed_steps+=("$name")
   fi
 }
 # Every step runs, so one run shows every problem.
 failed=0
+failed_steps=()
 
 # ADR 0001: game (and front, ADR 0020) must not depend on terminal/graphics crates.
 boundary() {
@@ -204,4 +207,10 @@ run test-data test_data
 run test     cargo test "${pkg_flags[@]}" --quiet
 # Game tests may not pin the shipped numbers: they run again on a copy with the numbers moved.
 run nudge    scripts/nudge.sh
+# The explicit last line: an empty or cut-off output (a backgrounded run) is never a pass.
+if ((failed)); then
+  echo "FAIL: ${failed_steps[*]}"
+else
+  echo "PASS"
+fi
 exit "$failed"

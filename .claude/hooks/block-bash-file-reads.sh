@@ -55,6 +55,23 @@ reads_file() {
   ((n >= min))
 }
 
+# item.sh and map.sh chain only with each other: a hook names the first violation only, so a
+# chained rg/sed/head/cat hides one more blocked call.
+chain_nav=0 chain_other=0
+while IFS= read -r seg; do
+  # shellcheck disable=SC2086
+  set -- $seg
+  while [[ ${1:-} == [A-Za-z_]*=* ]]; do shift; done
+  case ${1##*/} in
+  item.sh | map.sh) chain_nav=1 ;;
+  rg | sed | head | cat) chain_other=1 ;;
+  esac
+done <<<"$cmd"
+if ((chain_nav && chain_other)); then
+  echo "Blocked: don't chain rg, sed, head or cat with scripts/item.sh or scripts/map.sh in one Bash call. The whole call is refused and nothing in it ran: resend it as separate calls, item.sh/map.sh alone (or batched with other item.sh/map.sh calls) and the rest in its own call." >&2
+  exit 2
+fi
+
 piped=0
 while IFS= read -r seg; do
   case $seg in

@@ -89,7 +89,9 @@ fi
 
 # Repetition, every tier.
 if [[ $tool == Read && -n $file ]]; then
-  key=$(hash "$file:$(jq -r '[.tool_input.offset // "", .tool_input.limit // ""] | @tsv' <<<"$input" 2>/dev/null)")
+  # The file's size and mtime are part of the key: a growing file (background output) may be read again.
+  fstat=$(stat -c '%s %Y' "$file" 2>/dev/null || stat -f '%z %m' "$file" 2>/dev/null)
+  key=$(hash "$file:$(jq -r '[.tool_input.offset // "", .tool_input.limit // ""] | @tsv' <<<"$input" 2>/dev/null):$fstat")
   if grep -qxF "$key" "$dir/reads" 2>/dev/null; then
     block repeat-read "you already read this range; use what you have."
   fi
