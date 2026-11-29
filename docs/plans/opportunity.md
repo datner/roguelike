@@ -67,9 +67,9 @@ the GDD's "stepping back is not free" asks, and the styles make it theirs.
   - The warning is shown once per fight for each kind (a step, a shot), not before every step,
     so a fight with several foes does not nag.
 - **The seam (settled in slice 1):** a bystander answers another's action through
-  `Verb::provokes` and `opportunity::punish`, recorded in `docs/events.md` step 4. Open for the
-  owner: an ADR, since it is a new kind of question; and a lethal blow lets the mover finish its
-  step, because the strike's `Damage` is queued past the Do.
+  `Verb::provokes` and `opportunity::punish`, recorded in `docs/events.md` step 4, and in ADR 0038 (2026-11-29: a new kind of question, so an ADR). A
+  lethal blow lets the mover finish its step or loose its shot, then die: kept, since the strike's
+  `Damage` is queued past the Do and draining it first would be a Do-time `state.run` (ADR 0038).
 - **Hostiles choose by what they are** (owner's idea, decided here as data): a hostile that is
   not fleeing never steps out of a foe's reach and never shoots inside it, unless its blueprint
   has `Skittish`; it fights from where it stands (an archer with its knife or bow-bump). A
@@ -137,23 +137,79 @@ Done when: `front` session tests cover the warn-then-go flow and the once-per-fi
 
 ### 2. Hostiles choose — open (development)
 
-- `Skittish` part; `ai::plan`: a non-fleeing hostile without `Skittish` inside a foe's reach does
-  not step out or shoot; it bumps (or uses a melee technique). Fleers and `Skittish` creatures
-  step anyway.
+Settled (2026-11-29):
+- **The test is `punishers`, nothing new.** `ai::plan` asks `opportunity::punishers` for the step
+  it would take (`Provoked::Step { to }`) and for a shot, throw or bolt (`Provoked::Shot`), the
+  same function the player's warning and `Intent.provokes` read. So a step that stays in reach (a
+  sidestep) is free, and a foe that is off balance, asleep, fleeing or blind to it holds nobody:
+  an opening still lets a hostile go, as it lets the player.
+- **Every AI creature, not only `Hostile`**: a summon on the player's side obeys it too, and holds
+  its ground unless its blueprint is `Skittish`.
+- **What it does instead**: bump (or a melee technique `ai::plan` would choose) a foe whose reach
+  holds it, the first punisher in `SpawnSeq` order, even if its chosen target was another; if it
+  has no melee blow, it waits. A route step and a wander step are steps like any other.
+- `Skittish` is a unit part (`with_components!`, blueprint-declarable), read only by `ai::plan`.
+
+- `Skittish` part; `ai::plan`: a non-fleeing AI creature without `Skittish` whose step or shot
+  `punishers` answers does not take it; it bumps the first punisher (or uses a melee technique),
+  else waits. Fleers and `Skittish` creatures step and shoot anyway.
 - `Skittish` on `Rat` and `GoblinArcher` in `data/entities/`.
 - Tests: an adjacent non-skittish archer doll bumps instead of backing off; a skittish one steps
-  and is struck; a fleeing goblin steps and is struck.
+  and is struck; a fleeing goblin steps and is struck; a non-skittish one beside an off-balance foe
+  steps away.
 - `cargo balance`; commit `bench/report.*`. In the report: the burst window against the
   skirmisher for melee builds, goblin archers' share of deaths in Castle and Caves, fletcher and
   pit fighter survival of Caves floor 3, before and after.
 
 Done when: tests pass, the report is committed with those numbers in the agent report.
 
-### 3. Styles answer it — open (design)
+### 3. Styles answer it — open (development)
 
-- Brawling's `pinned` refusal, fencing's opening, bow dancing's exemption and point-blank free
-  blow, as in Decisions, as style data read by the slice 1 seam (no style name in code).
-- Tests: one per style, asserting the effect, not numbers.
+Settled (2026-11-29; re-tiered from design, nothing left open):
+- **Each answer is a `Does` principle** in the style's `principles` (ADR 0019), so the level is
+  data and no style name is in code. New variants, their words in `style.rs`'s list:
+  - `Pins` (Brawling, from 2): "a free blow that lands holds them where they are".
+  - `Opens` (Fencing, from 3, with the lunge it feeds): "a free blow that lands leaves them open".
+  - `ShootsFree` (Bow dancing, from 3): "your shots give no free blow".
+  - `PointBlank` (Bow dancing, from 4, with `PartingShot`): "your free blow is a shot, bow drawn".
+  `PointBlank` is never below `ShootsFree`, so the point-blank shot itself provokes nothing.
+- **Lands** means `Hit` or `Graze` (it dealt something); `Deflected`, `Miss` and `PerfectDodge` do not.
+- **Read by the seam, not by `Style` handlers** (ADR 0038): `opportunity::punish` takes the free
+  blow's `Struck` from `strike::run` and its `Action` from `state.turn`, and asks
+  `style::principle` of each style the punisher follows. A handler on `Done<Strike>` could not tell
+  a free blow from any other strike. So the answer is scoped like every principle: a brawler's free
+  blow with a sword follows Brawling only if the strike does.
+- **Pinned**: `punish` returns `Option<Why>` (by the first pinning punisher, reason `pinned`, new in
+  `data/reasons.ron`, no slots). All punishers still strike; then `bracket` charges the action's cost
+  and ends it `Refused(pinned)` without the Do: the step is not taken, the shot not loosed, a
+  sprint's later steps not taken, `PartingShot`'s shot and step neither. Charging matters: a pinned
+  AI that spent nothing would try again in the same turn. Log "The brute pins you in place."
+- **Opens**: on a landed blow, `punish` reacts with the opening (`effect::unbalance`, as any opening
+  made, so it breaks a wind-up through `technique::stagger`); it is queued, so the mover takes its
+  step and stands open one tile away, where a lunge reaches.
+- **ShootsFree** is the mover's: asked with the shot's own `Action` (`style::principle`), so only a
+  shot that follows Bow dancing (a short bow in hand) is exempt; a step never is, except
+  `PartingShot`'s, which provokes as a shot. One function (`opportunity::exempt`) answers it for
+  both `bracket` and `aim`'s `Aim.provokes` (which builds the same `Action` through
+  `action::preview`), so the warning never names a blow that will not come.
+- **PointBlank**: a punisher with the principle, a launcher wielded and a missile to nock,
+  answers with a `Fire` at the mover (caused as the `Reaction`, so `MAX_REACTIONS` holds, and
+  `SteadyClose` applies) in place of its `Strike`; it spends the arrow like any shot (`Gather`
+  brings it back). Its reach is 1 (point-blank), whatever its bow-bump's. Without a missile it is
+  the plain blow. `Pins`/`Opens` read the shot's `Strike` the same way, should a style have both.
+- **Seen before it happens**: `Punisher` gains what its blow does past damage (pins, opens, a shot),
+  and the aim line and the step warning say it (", free blow: the brute 70%, pins").
+
+- The four principles in `entity::Does`, `style.rs`'s words, and the three style blueprints.
+- `pinned` in `data/reasons.ron`; `punish` returns the refusal, `bracket` charges and refuses.
+- `opportunity::exempt`, asked by `bracket` before `punish` and by `aim` before it names punishers.
+- `PointBlank`'s `Fire` in `punish`; `Opens`' opening.
+- `Punisher`'s extra word, in the warning and the aim line (`front` text tests).
+- Tests (game): one per principle asserting the effect, not numbers: a pinning blow leaves the mover
+  on its tile, its turn spent, the action `Refused(pinned)`; an opening blow leaves it open on the
+  new tile; a bow dancer's shot inside reach draws no blow and its warning names none; a bow
+  dancer's free blow is a shot that spends an arrow. Each with the principle below its level: the
+  plain blow.
 - GDD Fights ("Retreat works" and the styles) gets a **Now:** line; `cargo balance` whole,
   `scripts/check.sh full`.
 

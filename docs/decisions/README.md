@@ -51,6 +51,7 @@ Point at code by module path (`game/src/combat.rs`), component, type or `Command
 | [0035](0035-told-text-is-built-from-facts.md) | Told text is built from facts by angle and role; the ledger keeps the fight's last minute; facts are stored, sentences are not; a person has a pronoun | Accepted |
 | [0036](0036-an-opening-is-sure-and-spent-by-an-action.md) | An opening (`effect::is_open`: `OffBalance` or a wind-up) is hit for sure, every attack pays the larger of its `Spends` and `bonus_pct`, spent by the action at the hit; what an action sets off waits in `set_off`; the action id is for later | Accepted |
 | [0037](0037-every-action-is-bracketed.md) | Every action anyone takes runs Attempt (a question), Do (the one mutation, no hooks), Done (with its exit); a loaded Do is split into actions; means and damage types are data, reach is code; handlers see the action, blueprints and the clock; no IoC container | Accepted |
+| [0038](0038-a-bystander-answers-through-the-verb.md) | A bystander (not a participant) answers an action through `Verb::provokes`: a world query finds it, its answer is a nested `Reaction` before the Do, which may refuse the action (`pinned`, cost charged); a lethal answer lets the Do finish | Accepted |
 
 ## Template
 

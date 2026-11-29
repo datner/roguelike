@@ -144,7 +144,8 @@ such as the player's input or an AI's choice). `apply_commands` sends it to `bra
    `Reaction` of this action, so it counts toward `MAX_REACTIONS` and costs the punisher nothing.
    A punisher is no participant, so it answers through the verb, not as a part hearing the
    Attempt; a preview never reaches this step. The strike's `Damage` is queued, so it lands after
-   the Do, and nothing here stops the mover (docs/plans/opportunity.md);
+   the Do, and nothing here stops the mover (docs/plans/opportunity.md; ADR 0038, which also
+   lets a style's answer refuse the action, `pinned`, opportunity slice 3);
 5. charges the verb's `cost` (only if the actor is its root's actor: a step pushed
    on someone else's turn is free) and runs the **Do**, `Verb::act`, with the `Asked`. The Do is
    the only mutation, fires no event, and returns the verb's `Result`. What it pushes is stamped
