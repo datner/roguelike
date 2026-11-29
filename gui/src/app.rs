@@ -330,7 +330,7 @@ impl App {
             .show_separator_line(false)
             .resizable(false)
             .exact_size(panels::BOTTOM_HEIGHT)
-            .show(ui, |ui| panels::bottom(ui, session));
+            .show(ui, |ui| inputs.extend(panels::bottom(ui, session)));
         egui::CentralPanel::default()
             .frame(egui::Frame::new().fill(BG))
             .show(ui, |ui| {

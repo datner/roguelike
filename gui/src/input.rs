@@ -18,6 +18,8 @@ pub enum Press {
     BackTab,
     Backspace,
     Delete,
+    PageUp,
+    PageDown,
     /// Shows sprites or glyphs: the window's own setting, no game key.
     F2,
     /// Turns every motion off or on: the window's own setting, no game key.
@@ -75,6 +77,8 @@ fn named(key: Key, shift: bool) -> Option<Press> {
         Key::Tab => Press::Tab,
         Key::Backspace => Press::Backspace,
         Key::Delete => Press::Delete,
+        Key::PageUp => Press::PageUp,
+        Key::PageDown => Press::PageDown,
         Key::F2 => Press::F2,
         Key::F3 => Press::F3,
         Key::F4 => Press::F4,
@@ -155,6 +159,12 @@ pub static GAME: &[Bind<InputEvent>] = &[
     bind(&[Char('c')], InputEvent::Cast, "cast a spell"),
     bind(&[Char('a')], InputEvent::Techniques, "perform a technique"),
     bind(&[Char('m')], InputEvent::Craft, "make something"),
+    bind(&[Press::PageUp], InputEvent::LogBack, "scroll the log back"),
+    bind(
+        &[Press::PageDown],
+        InputEvent::LogForward,
+        "scroll the log forward",
+    ),
     bind(&[Char('q'), Press::Esc], InputEvent::Quit, "leave the game"),
 ];
 
@@ -280,6 +290,8 @@ pub fn label(press: Press) -> String {
         Press::BackTab => "Shift-Tab".into(),
         Press::Backspace => "Backspace".into(),
         Press::Delete => "Del".into(),
+        Press::PageUp => "PgUp".into(),
+        Press::PageDown => "PgDn".into(),
         Press::F2 => "F2".into(),
         Press::F3 => "F3".into(),
         Press::F4 => "F4".into(),
@@ -359,6 +371,19 @@ mod tests {
             repeat: false,
             modifiers,
         }
+    }
+
+    #[test]
+    fn page_keys_scroll_the_log() {
+        let events = [
+            key(Key::PageUp, Modifiers::NONE),
+            key(Key::PageDown, Modifiers::NONE),
+        ];
+        let got: Vec<_> = presses(&events).into_iter().map(map_game).collect();
+        assert_eq!(
+            got,
+            [Some(InputEvent::LogBack), Some(InputEvent::LogForward)]
+        );
     }
 
     #[test]

@@ -12,7 +12,7 @@ use crate::testing::{WINDOW, harness, press_key, set_clock, setup, type_text, wi
 use super::*;
 
 /// Every shot, in the order they render.
-const SHOTS: [&str; 36] = [
+const SHOTS: [&str; 37] = [
     "menu",
     "origins",
     "play",
@@ -49,6 +49,7 @@ const SHOTS: [&str; 36] = [
     "opening",
     "first-arrival",
     "hint",
+    "log-back",
 ];
 
 /// The `fx` sheet: this many frames, this far apart, from when the effects
@@ -257,6 +258,27 @@ fn craft_scene(name: &str) -> Option<Harness<'static, App>> {
     Some(harness)
 }
 
+/// The log scrolled back a page (docs/plans/log-scroll.md): twelve lines in a
+/// saved game, `PageUp` once, so the title counts the lines before the five
+/// shown.
+fn log_scene(name: &str) -> Option<Harness<'static, App>> {
+    if name != "log-back" {
+        return None;
+    }
+    let setup = setup("shot-log-back");
+    let blueprints = game::Blueprints::load(&setup.data_dir).unwrap();
+    let mut state = game::GameState::new(3, blueprints).unwrap();
+    for n in 1..=12 {
+        state.log.push(format!("The goblin hits you, number {n}."));
+    }
+    std::fs::create_dir_all(&setup.saves_dir).unwrap();
+    let save = front::saves::path(&setup.saves_dir, "hero").unwrap();
+    std::fs::write(save, game::save::to_ron(&state).unwrap()).unwrap();
+    let mut harness = harness(App::new(setup, Some("hero".into())));
+    press_key(&mut harness, egui::Key::PageUp);
+    Some(harness)
+}
+
 /// The sleeping group (docs/plans/encounters.md): three goblins asleep in the
 /// camp, the look cursor on the nearest, so the side panel says it is asleep and
 /// the ground it hears across is marked.
@@ -316,6 +338,9 @@ fn scene(name: &str) -> Harness<'static, App> {
     }
     if name == "chasm" {
         return chasm_scene().expect("a chasm's rim comes into view");
+    }
+    if let Some(harness) = log_scene(name) {
+        return harness;
     }
     if let Some(harness) = sleeper_scene(name) {
         return harness;

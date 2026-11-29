@@ -1,8 +1,10 @@
 //! The panels around the map: the side column (character sheet, equipment) and the bottom strip (log and status), drawn from `front::text` and `Session::status_row` in the theme's ruled boxes.
 
 use eframe::egui::{self, Color32, Frame, Margin, text::LayoutJob};
+use front::input::Input;
 use front::session::{Mode, Session};
 use front::text::{self, Seg};
+use game::input::InputEvent;
 
 use crate::map_view::color;
 use crate::theme::CELL;
@@ -115,11 +117,18 @@ pub fn side(ui: &mut egui::Ui, session: &Session) {
     }
 }
 
-pub fn bottom(ui: &mut egui::Ui, session: &Session) {
-    let mut lines = text::log(session.state(), LOG_LINES, session.showing_why(), 0);
+// A page is the rows shown less the one that stays for the eye to hold.
+const _: () = assert!(LOG_LINES == text::LOG_PAGE + 1);
+
+/// The log box, and the inputs a wheel turned over it makes: one `LogBack` or
+/// `LogForward` per three lines of scroll, at least one for any turn.
+pub fn bottom(ui: &mut egui::Ui, session: &Session) -> Vec<Input> {
+    let back = session.log_back();
+    let mut lines = text::log(session.state(), LOG_LINES, session.showing_why(), back);
     // Always five rows high, so the map doesn't jump.
     lines.resize(LOG_LINES, Vec::new());
-    boxed(ui, title("Log"), None, |ui| {
+    let heading = text::log_title(back, session.log_older(LOG_LINES));
+    let shown = boxed(ui, title(&heading), None, |ui| {
         for line in lines {
             // An empty row still takes a line's height.
             let line = if line.is_empty() {
@@ -129,7 +138,39 @@ pub fn bottom(ui: &mut egui::Ui, session: &Session) {
             };
             ui.add(egui::Label::new(line).truncate());
         }
+        ui.min_rect()
     });
+    let wheel = if ui.rect_contains_pointer(shown) {
+        ui.input(|input| {
+            input
+                .events
+                .iter()
+                .map(|event| match event {
+                    egui::Event::MouseWheel { unit, delta, .. } => match unit {
+                        egui::MouseWheelUnit::Point => delta.y / CELL.y,
+                        egui::MouseWheelUnit::Line => delta.y,
+                        egui::MouseWheelUnit::Page => delta.y * LOG_LINES as f32,
+                    },
+                    _ => 0.0,
+                })
+                .sum()
+        })
+    } else {
+        0.0
+    };
+    wheel_inputs(wheel)
+}
+
+/// Wheel travel in lines (positive scrolls the content down, back in time) as
+/// log inputs.
+fn wheel_inputs(delta: f32) -> Vec<Input> {
+    let steps = (delta.abs() / 3.0).round().max(1.0) as usize;
+    let input = match delta {
+        d if d > 0.0 => InputEvent::LogBack,
+        d if d < 0.0 => InputEvent::LogForward,
+        _ => return Vec::new(),
+    };
+    vec![Input::Game(input); steps]
 }
 
 /// The status line under a hairline across the whole window.
@@ -173,4 +214,17 @@ fn fitted_prompts(session: &Session, status: usize, width: f32) -> String {
         parts.pop();
     }
     parts.join("   ")
+}
+
+#[cfg(test)]
+mod wheel_tests {
+    use super::*;
+
+    #[test]
+    fn three_lines_of_wheel_make_one_input_each_way() {
+        assert_eq!(wheel_inputs(3.0), [Input::Game(InputEvent::LogBack)]);
+        assert_eq!(wheel_inputs(-6.0), [Input::Game(InputEvent::LogForward); 2]);
+        assert_eq!(wheel_inputs(1.0), [Input::Game(InputEvent::LogBack)]);
+        assert!(wheel_inputs(0.0).is_empty());
+    }
 }

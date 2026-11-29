@@ -248,6 +248,9 @@ In game:
   (`~`), chasms (`:`) and boulders (`●`) are never walked, but a shove can put something in.
 - `.`: wait a turn. With a bow wielded, an arrow ready and a hostile in view, it draws
   instead: the next shot (if you have not stepped) is aimed, and the status line says "Drawn".
+- `PageUp` / `PageDown`, or the mouse wheel over the log: scroll the log back
+  a page and forward (the title says how many lines are older); any other key
+  returns it to the newest.
 - `g` or `,`: pick up everything on your tile (one turn; nothing there costs
   nothing).
 - `x`: auto-explore: find every item, explore the floor, then walk to the

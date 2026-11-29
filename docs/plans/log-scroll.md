@@ -2,8 +2,8 @@
 permalink: roguelike/plans/log-scroll
 title: log-scroll
 type: note
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 
 # Plan: log-scroll — scroll back through the log
@@ -52,7 +52,7 @@ happened in what order. The player can look back through the log without leaving
   right n; a short log never scrolls.
 Done when: `scripts/check.sh --changed` passes and the tests above exist.
 
-### 2. Keys, wheel and cue in `gui` — open (development)
+### 2. Keys, wheel and cue in `gui` — done (development)
 - In `gui/src/input.rs` map `Key::PageUp`/`PageDown` to new `Press` variants bound to the two inputs;
   README "Controls" lists them.
 - In `gui/src/panels.rs` pass `session.log_back()` to `text::log`, draw the title from `log_title`, and
