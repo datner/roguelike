@@ -295,6 +295,19 @@ impl Session {
         self.log_width = width;
     }
 
+    /// The log, for a frontend's shots to lay a thread the bracket would have
+    /// marked (a saved game keeps no marks). Nothing in play calls it.
+    pub fn log_mut(&mut self) -> &mut game::MessageLog {
+        &mut self.state.log
+    }
+
+    /// How many lines the log had pushed at the player's last input: it
+    /// changes at each input, so a frontend times its lift of the new lines
+    /// from the frame it sees this change.
+    pub fn log_at_input(&self) -> u64 {
+        self.log_input
+    }
+
     /// The log's last `rows` rows as drawn: rail, class, freshness and text.
     pub fn log_view(&self, rows: usize) -> Vec<text::LogRow> {
         text::log_rows(
@@ -1432,14 +1445,14 @@ mod tests {
     fn a_rises_line_is_bright_and_a_blows_is_plain() {
         let mut session = session();
         practise_to_a_rise(&mut session);
-        let rows = crate::text::log(session.state(), 6, false, 0);
+        let rows = log_text(session.state(), 6, false, 0);
         let growth: Vec<_> = rows
             .iter()
             .filter(|row| matches!(row[..], [crate::text::Seg::Bright(ref l)] if l.contains("skill rises")))
             .collect();
         assert!(!growth.is_empty(), "the rise is bright");
         session.state.log.push("You hit the goblin.");
-        let rows = crate::text::log(session.state(), 1, false, 0);
+        let rows = log_text(session.state(), 1, false, 0);
         assert!(matches!(rows[0][..], [crate::text::Seg::Plain(_)]));
     }
 
@@ -1537,7 +1550,7 @@ mod tests {
         let mut session = Session::new(state, "hero");
         session.handle(Input::Game(InputEvent::Why));
         assert!(session.showing_why());
-        let rows: Vec<String> = crate::text::log(session.state(), 5, session.showing_why(), 0)
+        let rows: Vec<String> = log_text(session.state(), 5, session.showing_why(), 0)
             .iter()
             .map(|row| crate::text::flat(row))
             .collect();
@@ -1563,8 +1576,16 @@ mod tests {
         Session::new(state, "hero")
     }
 
+    /// The text of the log's last `rows` rows, railless, at the default width.
+    fn log_text(state: &GameState, rows: usize, why: bool, back: usize) -> Vec<crate::text::Row> {
+        crate::text::log_rows(state, rows, crate::text::LOG_WIDTH, why, back, u64::MAX)
+            .into_iter()
+            .map(|row| row.text)
+            .collect()
+    }
+
     fn log_rows(session: &Session, why: bool) -> Vec<String> {
-        crate::text::log(session.state(), 5, why, session.log_back())
+        log_text(session.state(), 5, why, session.log_back())
             .iter()
             .map(|row| crate::text::flat(row))
             .collect()

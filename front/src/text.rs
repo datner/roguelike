@@ -155,21 +155,6 @@ const STATUS_GAP: &str = "    ";
 /// overlaps. `gui` keeps it in step with its `LOG_LINES` (it asserts them so).
 pub const LOG_PAGE: usize = 4;
 
-/// The log's last `rows` rows, oldest first; with `why`, each line that says
-/// why it happened is followed by that, indented and quiet, and older lines
-/// make room for it.
-///
-/// `back` lines are left off the newest end (the scrolled log,
-/// docs/plans/log-scroll.md); 0 is the newest.
-///
-/// The unwrapped, railless text: what `gui` draws until it takes `log_rows`.
-pub fn log(state: &GameState, rows: usize, why: bool, back: usize) -> Vec<Row> {
-    log_rows(state, rows, usize::MAX / 2, why, back, u64::MAX)
-        .into_iter()
-        .map(|row| row.text)
-        .collect()
-}
-
 /// How many lines lie before the first one `log_rows` shows for the same arguments.
 pub fn log_older(state: &GameState, rows: usize, width: usize, why: bool, back: usize) -> usize {
     let shown = log_blocks(state, rows, width, why, back).0.len();
@@ -451,7 +436,9 @@ fn rail_rows(blocks: &[Block], below: &[Mark], settled: bool, seen: u64) -> Vec<
 
 /// The log's last `rows` rows as drawn, oldest first, wrapped to `width` cells
 /// (the rail's `RAIL_CELLS` included); `seen` is `pushed` at the player's last
-/// input, which decides `fresh`; `back` as for `log`.
+/// input, which decides `fresh`. With `why`, each line that says why it
+/// happened is followed by that, indented and quiet. `back` lines are left off
+/// the newest end (the scrolled log); 0 is the newest.
 pub fn log_rows(
     state: &GameState,
     rows: usize,

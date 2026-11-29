@@ -55,6 +55,9 @@ pub struct App {
     /// Whether the last frame had a held light in view: it flickers, so the
     /// window keeps repainting while it does.
     lit_in_view: bool,
+    /// The log's `Session::log_at_input` as of the last frame and when it last
+    /// changed (the player's input): the lift of the new lines runs from it.
+    log_mark: Option<(u64, Instant)>,
     /// Time the game in progress has been played, and the last frame: what
     /// calibrates the pacing targets (docs/plans/calibration.md). A gap
     /// longer than `IDLE` between frames counts as `IDLE`: the window away.
@@ -93,6 +96,7 @@ impl App {
             atlas: None,
             started: Instant::now(),
             lit_in_view: false,
+            log_mark: None,
             played: Duration::ZERO,
             last_frame: None,
         };
@@ -302,6 +306,22 @@ impl App {
                 }
             }
         }
+        game.session
+            .set_log_width(panels::log_cells(ui.available_width()));
+        // The lift runs from the frame the player's last input was first seen;
+        // a log first seen has none to play.
+        let seen = game.session.log_at_input();
+        let settled = now - std::time::Duration::from_secs(10);
+        let mark = match self.log_mark {
+            Some((was, at)) if was == seen => at,
+            Some(_) => now,
+            None => settled,
+        };
+        self.log_mark = Some((seen, mark));
+        let age = (!self.effects.still).then(|| (now - mark).as_secs_f32());
+        if age.is_some_and(|age| age < 0.7) {
+            ui.ctx().request_repaint_after(FLICKER_FRAME);
+        }
         let session = &game.session;
         let hovered = &mut self.hovered;
         let effects = &self.effects;
@@ -330,7 +350,7 @@ impl App {
             .show_separator_line(false)
             .resizable(false)
             .exact_size(panels::BOTTOM_HEIGHT)
-            .show(ui, |ui| inputs.extend(panels::bottom(ui, session)));
+            .show(ui, |ui| inputs.extend(panels::bottom(ui, session, age)));
         egui::CentralPanel::default()
             .frame(egui::Frame::new().fill(BG))
             .show(ui, |ui| {

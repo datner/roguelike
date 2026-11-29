@@ -6,6 +6,7 @@ use eframe::egui::{
     Sense, Shadow, Shape, Stroke, TextFormat, TextStyle, Ui, UiBuilder, Vec2, pos2,
     text::LayoutJob, vec2,
 };
+use game::LineClass;
 
 /// One cell of text, in pixels: a terminal cell, taller than wide. Panels
 /// and boxes are laid out on this grid; the map has its own square tiles
@@ -27,6 +28,44 @@ pub const MARKED: Color32 = Color32::from_rgb(181, 173, 157);
 /// What a followed style changes in a technique's details: the cool sage
 /// beside the ochre, so a bonus reads apart from a warning.
 pub const STYLED: Color32 = Color32::from_rgb(143, 175, 150);
+
+/// How the log draws a line of a class: its text, and a band behind the
+/// row's text. The lines are the game speaking (look rule 8), so they may
+/// carry colour; the rail and the box stay chrome.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ClassStyle {
+    pub text: Color32,
+    pub band: Option<Color32>,
+}
+
+/// The `Hurt` band as a fresh line arrives: brighter than its own.
+pub const HURT_ARRIVES: Color32 = Color32::from_rgb(132, 30, 26);
+
+/// The palette of the log's classes. Every two classes differ by a band or by
+/// 30 in text luma (`class_palette_tells_classes_apart`), so greyscale or a
+/// colour-blind reader still tells them apart.
+pub const fn class_style(class: LineClass) -> ClassStyle {
+    let (text, band) = match class {
+        LineClass::Plain => (FG, None),
+        // Harm to the player: a dull red on the blood colour, dark.
+        LineClass::Hurt => (
+            Color32::from_rgb(214, 96, 84),
+            Some(Color32::from_rgb(64, 12, 12)),
+        ),
+        LineClass::Struck => (Color32::from_gray(238), None),
+        LineClass::Missed => (DIM, None),
+        // An opening made: amber on the intent tint.
+        LineClass::Opening => (
+            Color32::from_rgb(236, 176, 64),
+            Some(Color32::from_rgb(58, 40, 8)),
+        ),
+        LineClass::Status => (Color32::from_rgb(150, 165, 190), None),
+        LineClass::Death => (BRIGHT, Some(Color32::from_rgb(72, 72, 72))),
+        LineClass::Growth => (BRIGHT, Some(Color32::from_rgb(28, 54, 40))),
+        LineClass::Hint => (DIM, Some(Color32::from_rgb(24, 24, 34))),
+    };
+    ClassStyle { text, band }
+}
 
 /// DejaVu Sans Mono for all text, as a terminal has one font; egui's own
 /// fonts stay behind it. It also has what egui's lack (`☺` on the map,
@@ -335,4 +374,43 @@ pub fn reversed(text: &str) -> LayoutJob {
         section.format.background = FG;
     }
     job
+}
+
+#[cfg(test)]
+mod palette_tests {
+    use super::*;
+
+    fn luma(c: Color32) -> f32 {
+        0.299 * f32::from(c.r()) + 0.587 * f32::from(c.g()) + 0.114 * f32::from(c.b())
+    }
+
+    fn apart(a: Color32, b: Color32) -> u32 {
+        [(a.r(), b.r()), (a.g(), b.g()), (a.b(), b.b())]
+            .iter()
+            .map(|&(x, y)| u32::from(x.abs_diff(y)))
+            .sum()
+    }
+
+    #[test]
+    fn class_palette_tells_classes_apart() {
+        use LineClass::*;
+        let all = [
+            Plain, Hurt, Struck, Missed, Opening, Status, Death, Growth, Hint,
+        ];
+        for (i, &a) in all.iter().enumerate() {
+            for &b in &all[i + 1..] {
+                let (a_style, b_style) = (class_style(a), class_style(b));
+                let banded = match (a_style.band, b_style.band) {
+                    (None, None) => false,
+                    (Some(x), Some(y)) => apart(x, y) >= 30,
+                    _ => true,
+                };
+                let lumas = (luma(a_style.text) - luma(b_style.text)).abs();
+                assert!(
+                    banded || lumas >= 30.0,
+                    "{a:?} and {b:?} differ by neither a band nor 30 in luma ({lumas})"
+                );
+            }
+        }
+    }
 }

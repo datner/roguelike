@@ -12,7 +12,7 @@ use crate::testing::{WINDOW, harness, press_key, set_clock, setup, type_text, wi
 use super::*;
 
 /// Every shot, in the order they render.
-const SHOTS: [&str; 37] = [
+const SHOTS: [&str; 38] = [
     "menu",
     "origins",
     "play",
@@ -50,6 +50,7 @@ const SHOTS: [&str; 37] = [
     "first-arrival",
     "hint",
     "log-back",
+    "log-colour",
 ];
 
 /// The `fx` sheet: this many frames, this far apart, from when the effects
@@ -262,10 +263,10 @@ fn craft_scene(name: &str) -> Option<Harness<'static, App>> {
 /// saved game, `PageUp` once, so the title counts the lines before the five
 /// shown.
 fn log_scene(name: &str) -> Option<Harness<'static, App>> {
-    if name != "log-back" {
+    if name != "log-back" && name != "log-colour" {
         return None;
     }
-    let setup = setup("shot-log-back");
+    let setup = setup(&format!("shot-{name}"));
     let blueprints = game::Blueprints::load(&setup.data_dir).unwrap();
     let mut state = game::GameState::new(3, blueprints).unwrap();
     for n in 1..=12 {
@@ -275,8 +276,62 @@ fn log_scene(name: &str) -> Option<Harness<'static, App>> {
     let save = front::saves::path(&setup.saves_dir, "hero").unwrap();
     std::fs::write(save, game::save::to_ron(&state).unwrap()).unwrap();
     let mut harness = harness(App::new(setup, Some("hero".into())));
-    press_key(&mut harness, egui::Key::PageUp);
+    if name == "log-colour" {
+        log_trigger(&mut harness);
+    } else {
+        press_key(&mut harness, egui::Key::PageUp);
+    }
     Some(harness)
+}
+
+/// The trigger of docs/plans/log-colour.md as the bracket would have marked it
+/// (a saved game keeps no marks): a stagger and its reeling, a hit that starts
+/// a bleed, the bleed's tick, then a long plain line that wraps.
+fn log_trigger(harness: &mut Harness<'static, App>) {
+    use game::{LineClass, Mark, Rgb};
+    let Some(game) = harness.state_mut().game.as_mut() else {
+        return;
+    };
+    let log = game.session.log_mut();
+    let n = log.pushed();
+    let player = Some(('@', Rgb(220, 220, 220)));
+    let goblin = Some(('g', Rgb(110, 190, 90)));
+    let mark = |class, parent: Option<u64>, glyph, lasting| Mark {
+        class,
+        parent,
+        reaction: false,
+        glyph,
+        lasting,
+    };
+    log.push_marked(
+        "The goblin brute staggers.",
+        None,
+        mark(LineClass::Opening, None, player, None),
+    );
+    log.push_marked(
+        "It starts reeling.",
+        None,
+        mark(LineClass::Opening, Some(n + 1), None, None),
+    );
+    log.push_marked(
+        "You take 1 damage.",
+        None,
+        mark(LineClass::Hurt, None, goblin, None),
+    );
+    log.push_marked(
+        "You start bleeding.",
+        None,
+        mark(LineClass::Status, Some(n + 3), None, Some(n + 4)),
+    );
+    log.push_marked(
+        "You take 1 damage.",
+        None,
+        mark(LineClass::Hurt, None, None, Some(n + 4)),
+    );
+    log.push(
+        "The goblin brute shouts something long and rude across the whole camp, so that the line is too long to sit in the strip and wraps under its own text for the reader.",
+    );
+    harness.run();
 }
 
 /// The sleeping group (docs/plans/encounters.md): three goblins asleep in the

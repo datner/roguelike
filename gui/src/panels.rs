@@ -122,21 +122,23 @@ const _: () = assert!(LOG_LINES == text::LOG_PAGE + 1);
 
 /// The log box, and the inputs a wheel turned over it makes: one `LogBack` or
 /// `LogForward` per three lines of scroll, at least one for any turn.
-pub fn bottom(ui: &mut egui::Ui, session: &Session) -> Vec<Input> {
+///
+/// `age` is the seconds since the player's last input on the frontend clock
+/// (`None`: no effects), which times the lift of the new lines.
+pub fn bottom(ui: &mut egui::Ui, session: &Session, age: Option<f32>) -> Vec<Input> {
     let back = session.log_back();
-    let mut lines = text::log(session.state(), LOG_LINES, session.showing_why(), back);
-    // Always five rows high, so the map doesn't jump.
-    lines.resize(LOG_LINES, Vec::new());
+    let rows = session.log_view(LOG_LINES);
     let heading = text::log_title(back, session.log_older(LOG_LINES));
     let shown = boxed(ui, title(&heading), None, |ui| {
-        for line in lines {
-            // An empty row still takes a line's height.
-            let line = if line.is_empty() {
-                theme::line("", FG)
-            } else {
-                job(line, FG)
-            };
-            ui.add(egui::Label::new(line).truncate());
+        // Always five rows high, so the map doesn't jump.
+        for at in 0..LOG_LINES {
+            let (rect, _) = ui.allocate_exact_size(
+                egui::vec2(ui.available_width(), CELL.y),
+                egui::Sense::hover(),
+            );
+            if let Some(row) = rows.get(at) {
+                log_row(ui, rect, row, age);
+            }
         }
         ui.min_rect()
     });
@@ -159,6 +161,71 @@ pub fn bottom(ui: &mut egui::Ui, session: &Session) -> Vec<Input> {
         0.0
     };
     wheel_inputs(wheel)
+}
+
+/// How long a fresh line's lift takes to settle.
+const LIFT: f32 = 0.4;
+/// How long a fresh `Hurt` band takes to settle to its own colour.
+const HURT_SETTLE: f32 = 0.6;
+
+/// The width in cells `front` wraps the log to, for a window `window` pixels
+/// wide: the strip less the side column, the frame's margins and the box's
+/// border and padding.
+pub fn log_cells(window: f32) -> usize {
+    let strip = window - SIDE_WIDTH - 6.0 * CELL.x;
+    theme::cells_in(strip).max(8) - 4
+}
+
+/// Seconds a fresh row has left of settling, as a fraction from 1 (new) to 0.
+fn settling(age: Option<f32>, over: f32) -> f32 {
+    age.map_or(0.0, |age| (1.0 - age / over).clamp(0.0, 1.0))
+}
+
+fn mix(from: Color32, to: Color32, t: f32) -> Color32 {
+    let channel = |a: u8, b: u8| (f32::from(a) + (f32::from(b) - f32::from(a)) * t).round() as u8;
+    Color32::from_rgb(
+        channel(from.r(), to.r()),
+        channel(from.g(), to.g()),
+        channel(from.b(), to.b()),
+    )
+}
+
+/// One log row in `rect`: the rail (quiet; an actor's glyph in its colour),
+/// then the text in its class's colour on its band. A fresh row is lifted by
+/// a faint light that settles, and a fresh `Hurt` band arrives brighter.
+fn log_row(ui: &egui::Ui, rect: egui::Rect, row: &text::LogRow, age: Option<f32>) {
+    let painter = ui.painter();
+    let style = theme::class_style(row.class);
+    let after_rail = rect.min.x + text::RAIL_CELLS as f32 * CELL.x;
+    let text_rect = egui::Rect::from_min_max(egui::pos2(after_rail, rect.min.y), rect.max);
+    let fresh = |over| if row.fresh { settling(age, over) } else { 0.0 };
+    if let Some(band) = style.band {
+        let band = if row.class == game::LineClass::Hurt {
+            mix(band, theme::HURT_ARRIVES, fresh(HURT_SETTLE))
+        } else {
+            band
+        };
+        painter.rect_filled(text_rect, 0.0, band);
+    }
+    let lift = fresh(LIFT);
+    if lift > 0.0 {
+        painter.rect_filled(rect, 0.0, Color32::from_white_alpha((28.0 * lift) as u8));
+    }
+    let mut segs: Vec<Seg> = row
+        .rail
+        .iter()
+        .map(|cell| match *cell {
+            text::Rail::Blank => Seg::Plain(" ".into()),
+            text::Rail::Shape(glyph) => Seg::Quiet(glyph.to_string()),
+            text::Rail::Actor(glyph, fg) => Seg::Glyph(glyph, fg),
+        })
+        .collect();
+    segs.push(Seg::Plain(" ".into()));
+    // The rail is chrome, so its spaces and shapes never take the class colour.
+    let galley = painter.layout_job(job(segs, FG));
+    painter.galley(rect.min, galley, FG);
+    let galley = painter.layout_job(job(row.text.clone(), style.text));
+    painter.galley(text_rect.min, galley, style.text);
 }
 
 /// Wheel travel in lines (positive scrolls the content down, back in time) as
