@@ -274,6 +274,10 @@ impl MessageLog {
     }
 
     fn push_line(&mut self, message: impl Into<String>, why: Option<String>, kind: LineKind) {
+        // A loaded log has its messages but a `pushed` of 0 (never saved):
+        // count what it holds as pushed, so line numbers stay above the
+        // oldest kept line and the cap's `oldest` below can't underflow.
+        self.pushed = self.pushed.max(self.messages.len() as u64);
         let mark = self.mark_for(kind, self.pushed + 1);
         self.messages.push_back(message.into());
         self.whys.push_back(why);
@@ -1181,6 +1185,20 @@ pub(crate) mod tests {
     use std::collections::BTreeMap;
 
     use super::*;
+
+    #[test]
+    fn a_loaded_full_log_takes_new_lines_without_underflow() {
+        let mut log = MessageLog::default();
+        for i in 0..500 {
+            log.push(format!("line {i}"));
+        }
+        // What a save holds: the messages alone, `pushed` back at 0.
+        let text = ron::to_string(&log).unwrap();
+        let mut loaded: MessageLog = ron::from_str(&text).unwrap();
+        loaded.push("one more");
+        assert_eq!(loaded.len(), 500);
+        assert_eq!(loaded.pushed(), 501);
+    }
     use crate::blueprint::{Blueprint, ComponentDef, SummonDef};
     use crate::combat::roll_melee;
     use crate::entity::{
