@@ -198,6 +198,19 @@ pub(crate) fn inspire(state: &mut GameState, learner: Entity) {
             discovered.push(name);
             continue;
         }
+        // A style may already be held, from an origin: never a second copy.
+        let held = crate::style::known(&state.world, learner)
+            .into_iter()
+            .any(|style| {
+                state
+                    .world
+                    .get::<&crate::entity::Made>(style)
+                    .is_ok_and(|made| state.blueprints.id(&made.0) == Some(grants))
+            });
+        if held {
+            discovered.push(name);
+            continue;
+        }
         let spawn = Spawn::id(grants);
         let spawn = if carried {
             spawn.carried_by(learner)
@@ -391,6 +404,23 @@ mod tests {
                     |style| state.world.get::<&crate::entity::Name>(style).unwrap().0
                         == "bow dancing"
                 )
+        );
+    }
+
+    #[test]
+    fn a_style_already_held_is_not_made_again() {
+        let mut state = learner(&[("Archery", 3), ("Unarmed", 2)]);
+        let player = state.player;
+        let id = state.blueprints.id("BowDancing").unwrap();
+        state.spawn(Spawn::id(id).carried_by(player)).unwrap();
+        let before = state.log.len();
+        train_once(&mut state);
+        let styles = crate::style::known(&state.world, player);
+        assert_eq!(styles.len(), 1, "one style, not two");
+        assert!(made(&state, player).contains(&"Bow dancing".to_string()));
+        assert!(
+            state.log.len() == before || !last_log(&state).starts_with("Inspiration"),
+            "no inspiration for a style already held"
         );
     }
 
