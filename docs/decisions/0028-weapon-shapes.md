@@ -41,6 +41,10 @@ depend on the weapon wielded and where you stand, with no extra key (docs/plans/
 ## Consequences
 
 - Rapier and sabre wielders' seeded outcomes changed; the bench report moved with them.
+- A shape is impact only (2026-11-29): `Through` adds the creature behind the target to a bump and
+  never lengthens it, so every weapon's reach is 1 (`strike::weapon_reach`) and a rapier's free
+  blow needs a foe adjacent. The second victims' strikes are `Reach::Shaped`, which no reach
+  refuses. A weapon that reaches further is a later plan's own part.
 - `Back` and openings are later slices of the same plan and read the same place.
 
 ## Relations

@@ -278,8 +278,23 @@ pub(crate) fn blow(
     via: Option<Entity>,
     cause: Option<Cause>,
 ) -> Option<Outcome> {
+    blow_reaching(state, attacker, target, mods, via, cause, Reach::Contact)
+}
+
+/// `blow` finding its target as `reach` says: a bump's shaped victim is
+/// `Reach::Shaped`, which the weapon's reach never refuses.
+pub(crate) fn blow_reaching(
+    state: &mut GameState,
+    attacker: Entity,
+    target: Entity,
+    mods: &BlowMods,
+    via: Option<Entity>,
+    cause: Option<Cause>,
+    reach: Reach,
+) -> Option<Outcome> {
     let (dice, _) = blow_strike(&state.world, state.blueprints.skills(), attacker, mods)?;
     let strike = Strike {
+        reach,
         via,
         damage_pct: mods.damage_pct,
         xp_pct: mods.xp_pct,

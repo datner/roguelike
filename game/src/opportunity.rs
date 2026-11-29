@@ -466,6 +466,19 @@ mod tests {
     }
 
     #[test]
+    fn a_foe_two_tiles_off_with_a_through_weapon_gives_no_blow() {
+        let (mut state, foes) = standoff(&[(7, 5)]);
+        thing("rapier")
+            .item()
+            .weapon(3, 3, crate::entity::Stat::Strength)
+            .with(crate::entity::Strikes::Through)
+            .equipped_on(foes[0], 2)
+            .make(&mut state);
+        step(&mut state, Dir::W);
+        assert_eq!(blows(&state), 0, "Through shapes the impact, not the reach");
+    }
+
+    #[test]
     fn a_step_that_stays_in_reach_draws_none() {
         let (mut state, _) = standoff(&[(6, 5)]);
         step(&mut state, Dir::N);

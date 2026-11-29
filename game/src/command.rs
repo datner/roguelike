@@ -1443,7 +1443,7 @@ fn attack(state: &mut GameState, action: &Action, attacker: Entity, target: Enti
     }
     // Second victims take an ordinary blow each, after the target's (ADR 0028).
     for victim in victims {
-        let _ = combat::blow(state, attacker, victim, &mods, None, cause);
+        let _ = combat::blow_reaching(state, attacker, victim, &mods, None, cause, Reach::Shaped);
     }
 }
 
@@ -2399,6 +2399,24 @@ pub(crate) mod tests {
         );
         bump(&mut state, Dir::E);
         assert!(hurt(&state, front) && hurt(&state, behind) && !hurt(&state, far));
+    }
+
+    #[test]
+    fn through_does_not_lengthen_the_bump() {
+        let mut state = wielder(Some(Strikes::Through));
+        let player = state.player;
+        let two_away = foe(&mut state, (7, 5));
+        state.run(
+            Attack {
+                attacker: player,
+                target: two_away,
+            }
+            .into(),
+        );
+        assert!(
+            !hurt(&state, two_away),
+            "out_of_reach: shape is impact only"
+        );
     }
 
     #[test]

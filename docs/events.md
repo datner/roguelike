@@ -90,7 +90,7 @@ fire(Consider<Strike>, defender)       holders = [defender, chainmail, OffBalanc
 - A fire names its side: `Actor`, `On` or `Near`. A handler registers `Actor`, `On`, `Both`
   (`Actor` and `On`) or `Near`; `Both` never hears `Near`.
 - **`Near`** is a bystander's side (ADR 0038), told only an action's Commit: everything with a
-  `Position` within `action::NEAR` (2, the longest melee reach) of the actor's tile or of what it
+  `Position` within `action::NEAR` (1, the longest melee reach: every weapon's is arm's length) of the actor's tile or of what it
   acts on (a creature's tile, or the tile: a step's destination), that `sides` does not already
   tell, in `SpawnSeq` order (`action::near`). Every action is told, nested ones included. Only
   holders of a part with a `Near` handler for the event are gathered
@@ -138,8 +138,9 @@ such as the player's input or an AI's choice). `apply_commands` sends it to `bra
    the answer so far (`ev.ask`, the verb's `Ask`) and returns it rewritten (`Continue`) or refused
    (`ev.refuse(reason)`, a `Break` that skips every later handler). The verb's `settle` runs
    last, then, if no part refused, its `unreachable` (the verb's own refusal from its reach: a
-   contact `Strike` at a creature beyond its weapon's reach, `out_of_reach`; no draw, no log;
-   `Reach::Flight` strikes, a shot's preview, and a technique's `via` strike are not asked).
+   contact `Strike` at a creature beyond its weapon's reach (`strike::weapon_reach`, 1 for every
+   weapon: `Strikes(Through)` shapes the impact, never the reach), `out_of_reach`; no draw, no log;
+   `Reach::Shaped` strikes (a bump's second victims), `Reach::Flight` strikes, a shot's preview, and a technique's `via` strike are not asked).
    It yields `Asked { ask, refused, trace }`: `refused` names the holder whose part refused
    (`Why.by`) and the reason, a name from `data/reasons.ron`; `trace` lists each part that changed
    the answer. A reason's `says` may name two slots, `{with}` (what the action is done with: a

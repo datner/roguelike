@@ -58,6 +58,9 @@ impl On {
 pub(crate) enum Reach {
     /// A creature beside the actor: a melee strike.
     Contact,
+    /// A creature the wielded weapon's shape catches beside or behind a bump's
+    /// target (`Strikes`): it lands where the shape says, so no reach refuses it.
+    Shaped,
     /// A shot or throw, which finds its target along a line: a shot's odds
     /// are previewed as this, so the contact rule never refuses one.
     Flight,
@@ -484,8 +487,10 @@ impl<V: Reports> Attempt<V> {
 }
 
 /// How far from an action a bystander hears its Commit (`Side::Near`): the
-/// longest melee reach, a weapon that strikes through.
-pub(crate) const NEAR: i32 = 2;
+/// longest melee reach (`strike::weapon_reach`, arm's length for every weapon),
+/// which is all the `Opportunist` needs: it strikes a mover standing within its
+/// reach of the actor's tile. Raise it with the first weapon that reaches further.
+pub(crate) const NEAR: i32 = 1;
 
 /// Who hears an action's Commit at `Side::Near`, in `SpawnSeq` order:
 /// everything with a `Position` within `NEAR` of the actor's tile or of what

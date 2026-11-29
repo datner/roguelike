@@ -13,7 +13,7 @@ use crate::combat::{self, BlowMods, Dice, Odds, Outcome};
 use crate::command::{Command, DamageCause};
 use crate::damage::Damage;
 use crate::effect::BASIS_POINTS;
-use crate::entity::{Position, Strikes};
+use crate::entity::Position;
 use crate::fx;
 use crate::means::{HurtBy, MeansId};
 use crate::reason::ReasonId;
@@ -135,18 +135,14 @@ impl Strike {
     }
 }
 
-/// How far a weapon reaches, in tiles: arm's length, two for one that strikes through.
+/// How far a weapon reaches, in tiles: arm's length for every weapon today.
+/// `Strikes(Through)` shapes where a blow lands (the creature behind the
+/// target), never how far it is made, so it is not read here; a weapon that
+/// reaches further is a later part's, and this is the seam it fills.
 /// The reach rule reads it from the weapon (`Dice.weapon`), never from what
 /// the strike is done `with`, which is the technique when there is one.
-pub(crate) fn weapon_reach(world: &World, weapon: Option<Entity>) -> i32 {
-    // A weapon that strikes through its target reaches the creature behind it.
-    let through = weapon.is_some_and(|weapon| {
-        matches!(
-            world.get::<&Strikes>(weapon).as_deref(),
-            Ok(Strikes::Through)
-        )
-    });
-    if through { 2 } else { 1 }
+pub(crate) fn weapon_reach(_world: &World, _weapon: Option<Entity>) -> i32 {
+    1
 }
 
 /// What a strike's Do reports: how it landed, and whether a hit was critical.

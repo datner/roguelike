@@ -2,8 +2,8 @@
 permalink: roguelike/plans/opportunity
 title: opportunity
 type: note
-status: done
-open_slices: 0
+status: open
+open_slices: 1
 ---
 
 # Plan: opportunity (stepping away and shooting close are not free)
@@ -52,8 +52,10 @@ the GDD's "stepping back is not free" asks, and the styles make it theirs.
   mover nothing.
 - **Edge cases, decided:**
   - A sprint is checked step by step; only the step that leaves reach provokes.
-  - Reach is the opportunist's melee reach as its weapon shape gives it (the rapier's strike-through
-    counts); a thrown or shot weapon never gives a free blow.
+  - Reach is the opportunist's melee reach: arm's length, 1, for every weapon (owner, 2026-11-29:
+    `Strikes(Through)` shapes where a blow lands, the creature behind the target, never how far it
+    is made; a long reach is a future spear's own part, slice 4); a thrown or shot weapon never
+    gives a free blow.
   - The free blow is a reaction, so a riposte to it is one reaction deeper, under `MAX_REACTIONS`.
   - It is not an action of the opportunist's: it costs it no time and never breaks its chain of a
     form. Both follow from what exists, nothing to build: a chain ends only where an action
@@ -206,8 +208,8 @@ Build ADR 0038's bracket and move the free blow onto it.
   `Commit<V>` and `Commit<Any>` to the actor, what it acts on, and `Side::Near`. `Commit<Any>`
   carries what the verb provokes (`Verb::provokes`, computed once by the bracket), so a part that
   answers every provoking verb registers once.
-- `Side::Near` in `event.rs`/`action::near`: everything with a `Position` within `NEAR` (2, the
-  longest melee reach: a weapon that strikes through) of the actor's tile, of what it acts on, and
+- `Side::Near` in `event.rs`/`action::near`: everything with a `Position` within `NEAR` (1, the
+  longest melee reach; slice 4 lowered it from 2) of the actor's tile, of what it acts on, and
   for a step of its destination, that is not a participant, in `SpawnSeq` order; for every action,
   nested ones included (ADR 0038). Gather only holders of a component with a `Near` handler for
   the event (`EventRegistry` knows them). Its parts judge themselves.
@@ -325,11 +327,75 @@ Settled (2026-11-29; re-tiered from design, nothing left open; builds on slice 1
 
 Done when: tests pass, the report is committed, the GDD says what is built.
 
+### 4. Through shapes the impact, not the reach — done (development)
+
+Built: a bump's second victims strike as `Reach::Shaped` (new, `combat::blow_reaching`), else
+reach 1 would have refused the creature behind a `Through` target; `NEAR` is now 1.
+
+Settled (owner, 2026-11-29): the rapier's `Strikes(Through)` only adds the creature behind the
+target to a bump (ADR 0028); it never lengthens the attack. At two tiles the free blow reached a foe
+the Duelist could not bump, which left a ranger or shaman standing there out of its turn's reach
+while it shot or cast at it. A weapon that reaches two tiles (spear, glaive, halberd) is a later
+plan's own part, not a shape.
+
+- `strike::weapon_reach` returns 1 for every weapon (drop the `Strikes` read; keep the function, it
+  is the seam a reach part will fill). Update its doc comment and the `Strike::unreachable` text in
+  `game/CLAUDE.md`.
+- If `action::NEAR` (2, "the longest melee reach") is now larger than any reach plus a step needs,
+  lower it to what the Opportunist's hearing requires and say why in its doc comment; if a step's
+  destination still needs 2, keep it and reword the comment.
+- Tests that stood a foe two tiles from a `Through` wielder to be struck or to strike free move it
+  adjacent or are rewritten to the new rule: add one that a foe at distance 2 stepping away from a
+  rapier gives no blow, and one that a rapier bump at distance 2 is refused `out_of_reach`.
+- Docs: ADR 0028 (a `Consequences` line: shape is impact only), `docs/events.md` line 141,
+  `docs/gdd.md` (the rapier "lunges across a gap" stays, the lunge is a technique's own footprint),
+  `docs/glossary.md` if it says reach, `lore::inspect`'s text is already right.
+- `cargo balance` (the Duelist and fencing builds move), commit `bench/report.*`, mention the moved
+  numbers.
+
+Done when: `scripts/check.sh full` passes, the report is committed, no doc says a rapier reaches two
+tiles.
+
+### 5. A shape follows the blow, bump or technique — open (design)
+
+Settled (owner, 2026-11-29): `Strikes` is the weapon's impact whichever way it is swung. A `Lunge`
+at a foe two tiles off (a step, then the thrust at the foe, now adjacent) also strikes the creature
+behind it, three tiles from where the lunge began. Why: a shape read only on the bump loses its
+worth as a build uses more techniques and fewer bumps. Builds on slice 4 (reach no longer comes from
+a shape, so the shape here is impact only).
+
+Decided here (recommended, nothing left open):
+
+- **The shape is read where a melee blow with the weapon lands**, not in `command::attack`: the
+  second victims come from the blow's own target and the attacker's tile at the moment of the blow
+  (after a dash), so a lunge's line runs from where the thrust is made. `shaped_victims` keeps its
+  tiles and its rules (enemies only, `SpawnSeq` order, wall or shut door stops it, an ordinary
+  `combat::blow` each, no mods); only its caller moves, so a bump and a technique share one path.
+- **Only a technique whose footprint is one creature adds it** (Lunge, a thrust, a slash at one foe).
+  A technique whose footprint already is a shape (heavy swing, sweep, cleave) strikes what its
+  footprint says and takes no second shape: the weapon's shape would double it.
+- **The second victim's blow is the technique's blow minus its riders**: damage and accuracy mods of
+  the technique apply to it as the first's do (`Blow`), but a rider (`OffBalance`, a push) lands on
+  the target only. Why: the shape is the weapon's, the rider the technique's.
+- The preview, `aim` and the bot's `shaped bump` read (ADR 0028) move with it; the look text in
+  `lore::inspect` ("Strikes the one behind as well.") stays true.
+
+Done when: a test lunges at a foe two tiles off with another foe behind it and both are hurt, one
+with a footprint technique and a `Through` weapon strikes no second creature, ADR 0028 (`only a bump
+is shaped` replaced) and `docs/events.md` say so, `scripts/check.sh full` passes, `cargo balance` is
+committed with its moved numbers.
+
 ## Out of scope
 
 - Tuning weapons, creatures or styles to the new numbers: the bench reports, the owner decides.
 - Removing `Throw` from melee builds' policies: `bot-bracket` slice 6 measures that.
-- Reach weapons (spears) punishing at two tiles: no spear exists.
+- Reach weapons (spear, glaive, halberd) punishing at two tiles: none exists. Owner's design for when
+  one does (2026-11-29): reach is the weapon's own part (never a shape), and an unwieldy weapon has a
+  **dead zone**: its strike zone is a band (a glaive's is distance 2 only), so it cannot punish, or
+  bump, a foe close enough to cramp its swing. The free blow reads the same band: a foe stepping
+  from 2 to 3 draws it, one stepping from 1 to 2 or staying adjacent does not, and a glaive-bearer's
+  answer to a foe that closes is to step back or switch weapons. A plan of its own, with the
+  weapons.
 
 ## Connections
 
