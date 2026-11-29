@@ -567,7 +567,7 @@ CI (Automation, step 1) is agent work that runs beside these and waits on none o
 
 From the 2026-11-28 balance report, two plans, dispatched on a Sonnet main session:
 
-1. `opportunity` (combat: leaving a foe's reach or shooting inside it gives a free blow): built, slices 1–5. Open follow-up: the free blow itself carries no weapon shape (the plan's Decisions say it should).
+1. `opportunity` (combat: leaving a foe's reach or shooting inside it gives a free blow): built, slices 1–6.
 2. `bot-bracket` (naive, careful and competent bots; "after N dives" builds; the owner's floors recorded): slices 1–3 `development`, any time; 4–6 `development` after `opportunity` slice 2; 7 `development`, gated on the owner's recorded runs (5 of two origins). Slice 3 first, so the owner's next play is recorded.
 
 ## Relations
