@@ -41,8 +41,14 @@ Every action runs Consider, Commit, Attempt, Do, Done (`command::bracket`).
 - **Commit** happens only in the real bracket, never in a preview. The action's cost is charged
   here (the turn is spent once the mover resolves; the root-actor rule of ADR 0037 holds). Then
   `Commit<V>` is told to the actor, what it acts on, and **`Side::Near`**: everything with a
-  `Position` within `NEAR` tiles of where the actor stands (and, for a step, of where it goes)
-  that is neither, in `SpawnSeq` order. Each part judges for itself whether it answers (a
+  `Position` within `NEAR` tiles of where the actor stands, of what it acts on (a creature's tile,
+  or the tile), and for a step of where it goes, that is neither, in `SpawnSeq` order. Every
+  action is told, nested ones included (a bump's strikes, a spell's strike at each creature it
+  catches), and around its target as well as its actor, so a guard beside its ward can answer a
+  strike at the ward whoever looses it (decided 2026-11-29: guarding, interposing and auras all
+  need it; a scope of "only what provokes" would shut them out). Only entities holding a part
+  with a `Near` handler for the event are gathered (the registry knows which components have
+  one), so an action nobody near can answer costs one lookup. Each part judges for itself whether it answers (a
   `Punishes` foe: its reach, awake, not off balance, perceiving the mover); no search in the
   bracket decides for it. Answers are reactions (`ctx.out.react`), caused as `Reaction`s of the
   action, so they count toward `MAX_REACTIONS`.
@@ -70,6 +76,10 @@ Every action runs Consider, Commit, Attempt, Do, Done (`command::bracket`).
   changes. An aura that hurts on entering hears the step's Done at the tile it reached.
 - `Attempt<V>` handlers become `Consider<V>` handlers (a rename, every part that answers today's
   Attempt); `Attempt<V>` is new and has only the last-chance parts.
+- A price may be paid at the Commit: a discipline part that hears `Commit<Cast>` (actor side) and
+  reacts with its payment pays it before the Attempt, so an interrupted or pinned cast has paid
+  it. Proposed for blood casting (the cut is made to begin, and a caster it kills never casts);
+  mana, scrolls and cooldowns stay paid in the Do. Not yet in any plan.
 - An action answered at its Commit is considered twice. One that nobody answers is considered
   once, as today.
 - A refusal at the Consider is free, at the Attempt it costs: a pinned mover loses its turn, so a

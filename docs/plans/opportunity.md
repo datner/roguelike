@@ -163,8 +163,10 @@ Build ADR 0038's bracket and move the free blow onto it.
   carries what the verb provokes (`Verb::provokes`, computed once by the bracket), so a part that
   answers every provoking verb registers once.
 - `Side::Near` in `event.rs`/`action::sides`: everything with a `Position` within `NEAR` (2, the
-  longest melee reach: a weapon that strikes through) of the actor's tile, and for a step of its
-  destination, that is not a participant, in `SpawnSeq` order. Its parts judge themselves.
+  longest melee reach: a weapon that strikes through) of the actor's tile, of what it acts on, and
+  for a step of its destination, that is not a participant, in `SpawnSeq` order; for every action,
+  nested ones included (ADR 0038). Gather only holders of a component with a `Near` handler for
+  the event (`EventRegistry` knows them). Its parts judge themselves.
 - The Commit's reactions resolve whole on queues of their own (`commands` and `set_off` swapped
   for empty ones, drained by the applier's loop, swapped back), so their `Damage` and `Die` land
   before the Attempt and nothing queued earlier runs among them.
