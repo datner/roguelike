@@ -45,18 +45,26 @@ only once both fixes are committed.
       principles: { Riposte: "…", … },        // every `Does` variant
   )
   ```
-  Why one file, not a part on each blueprint nor a field on `SkillDef`: skills are not blueprints,
-  so a `Name`-like part could cover only two of the four; a field on `SkillDef` or `Style` breaks
-  the one-concern rule (`game/CLAUDE.md`, Patterns); and one file with one check is what
-  `thoughts.ron` already is, so an author keeps both the same way. Picked over a part per blueprint.
-- **The check** (`explain::resolve`, run from `Blueprints::load_content` after `with_thoughts`, as
-  `BlueprintError::BadExplanations(String)`): every skill, every blueprint with `Proficiency` or
-  `Style`, and every `Does` variant has one; no key names anything else (an unknown skill, a
-  blueprint that is neither, a misspelt one); each text is non-empty, holds no digit, no `{` or
-  `}`, no `!` or `?`, at most two sentences, each at most 20 words.
-  Why no digit: the GDD says rules and numbers are stated in full and are true. Numbers come from
-  where they live (a principle's `from_level`, a part's field, a skill's weight), so an explanation
-  never goes stale when a number moves.
+  Why one file: the texts have three homes (skills in `skills.ron`, blueprints, `Does` variants in
+  code, which have no data home at all), so words beside each would be three mechanisms with a
+  check each; one file is one mechanism and one check. Picked over an `Explains` part per
+  blueprint plus an entry per skill plus a map for principles.
+- **An explanation never states what the view derives.** No numbers (a principle's `from_level`, a
+  part's field, a skill's weight), and no skill a style follows or asks to wield (the readout lists
+  them from data). It says only the gist: what the thing is for, which changes only when the design
+  does. Why: the file sits apart from the blueprints, so an agent changing what Fencing follows
+  will not open it; whatever the text does not state cannot go stale.
+- **The load check** (`explain::resolve`, run from `Blueprints::load_content` after
+  `with_thoughts`, as `BlueprintError::BadExplanations(String)`) checks structure only: every
+  skill, every blueprint with `Proficiency` or `Style`, and every `Does` variant has one; no key
+  names anything else (an unknown skill, a blueprint that is neither, a misspelt one); no text is
+  empty.
+- **The text rules are a test, not a load error** (`words_keep_their_rules`, in `explain.rs`, over
+  `testkit::data()`): no digit, no `{` or `}`, no `!` or `?`, at most two sentences, each at most
+  20 words. `thoughts.ron`'s text rules (no digit, exclamation or question, no sentence over
+  fifteen words, none naming its own skill) move out of `thought::resolve` into the same test.
+  Why: they are rules of voice, not of whether content works; `check.sh` catches a broken one as
+  surely, and content never refuses to load over a sentence's length.
 - **Principles' words move to data.** `style::says` (seven strings in code) goes; its lines become
   the `principles` map verbatim. `Does` gains `PartialOrd, Ord` to key it.
 - **Explanations say what a thing does, never what it is** (GDD, Rules every system shares): what
@@ -179,8 +187,9 @@ nothing from the start. One approach per kind:
   `rg` the name in `game/src` and `data/`): what raises it and what its level changes. A tag
   (weight 0, `Short bow`) says what it names.
   Why: an explanation must be true; a guess about Channeling or Scroll lore is not.
-- Keep to the check (Decisions): no digit, no braces, no `!`/`?`, at most two sentences of at most
-  20 words; mark every line `// [Claude]`. Use `docs/glossary.md`'s words and the bible's voice
+- Keep to the text rules (Decisions): no digit, no braces, no `!`/`?`, at most two sentences of at
+  most 20 words; state nothing the view derives (no numbers, no skill a style follows or wields);
+  mark every line `// [Claude]`. Use `docs/glossary.md`'s words and the bible's voice
   (plain, no "you will").
 - Add a `## self-explaining: explanations` section to `docs/words.md` (After column only; Before is
   "—"), naming the file as the source.
@@ -204,13 +213,22 @@ marked done and committed.
   the rest of the fixtures must not move).
 - Tests in `explain.rs`, each from a written `ExplanationsDef` against `testkit::data()`'s
   blueprints: the shipped file loads; a missing skill, a missing style, a missing principle, a
-  stray key and each text rule (digit, brace, `?`, three sentences, a 21-word sentence) fail with
-  `BadExplanations` naming the entry.
-- Add `explain.rs` to `game/CLAUDE.md`'s module rules (explanations are their own data, checked at
-  load; numbers never in the text) and update `docs/MAP.md` (`check.sh` rewrites it).
+  stray key and an empty text fail with `BadExplanations` naming the entry.
+- Move the text rules out of `thought::resolve` (keep its structure checks) into one pure
+  function per file in `explain.rs` that returns the offending entries, and add the test
+  `words_keep_their_rules`: over `testkit::data()`, no explanation and no thought breaks its rules
+  (Decisions, The text rules). Unit-test each rule on a written entry (digit, brace, `?`, `!`,
+  three sentences, a 21-word sentence; for a thought, a 16-word sentence and one naming its
+  skill). Fix `thought.rs`'s tests that expected a load error for a text rule, and the header
+  comment of `data/thoughts.ron` ("Checked by a test", not "at load").
+- Add `explain.rs` to `game/CLAUDE.md`'s module rules (explanations are their own data; load
+  checks structure, `words_keep_their_rules` the text; the text states nothing the view derives),
+  fix `discovery.rs`'s line there if it says thoughts' text is checked at load, and update
+  `docs/MAP.md` (`check.sh` rewrites it).
 
 Done when: the tests above pass, `game` loads `data/` and `fixtures/data/`, `style::says` is gone,
-`scripts/check.sh --changed` is green, the slice is marked done and committed.
+`thought::resolve` holds no text rule, `scripts/check.sh --changed` is green, the slice is marked
+done and committed.
 
 ### 3. The views — open (development)
 

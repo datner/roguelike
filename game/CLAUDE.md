@@ -64,7 +64,7 @@ Everything a frontend needs is re-exported from `lib.rs`; keep that list current
 
 ## Patterns
 
-**One concern per part:** a component's data describes what it is or does, nothing else. How it reads (words, verbs, phrasing), how it is shown and other auxiliary data go in their own part (`Name`, `Verb`), never as extra fields on a mechanical component like `Technique` or `Spell`. The same holds for any data struct: give a separate concern its own entry instead of growing the struct.
+**One concern per part:** a component's data describes what it is or does, nothing else. How it reads (words, verbs, phrasing), how it is shown and other auxiliary data go in their own part (`Name`, `Verb`), never as extra fields on a mechanical component like `Technique` or `Spell`. The same holds for any data struct: give a separate concern its own entry instead of growing the struct. The entry may sit in the same file as what it describes (a words half beside a rule half in one row); a separate file is for words written and reviewed as a body (`thoughts.ron`), or whose subjects have no one home (`explanations.ron`). Why the rule: a change to one concern must never force a change to another unless the code needs it, and mechanical data stays free of noise; a separate file, when it splits names across files for no such reason, breaks the same rule.
 
 **Reacting to something (a part's behaviour):** register a handler for (event, component) in the `EventRegistry` with a priority from `prio.rs` and the side it hears. On an action, answer its `Consider<V>` (rewrite `ev.ask`, or `ev.refuse(reason)`) or its `Done<V>`/`Done<Any>` (`ctx.out.push` a consequence, `ctx.out.react` a reaction). It must not mutate the world.
 

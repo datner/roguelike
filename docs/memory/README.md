@@ -20,7 +20,7 @@ How to write one: the `knowledge-base` skill.
 - [[Check only what changed]] — slices run `check.sh --changed`; the whole check at a plan's end and a gate; the bench only at a plan's end, never as a refactor's guard
 - [[Keep the knowledge base current]] — design answers go into their ADR/plan the same turn; each slice updates the docs for what it changed
 - [[Agent tooling is mine to decide]] — implement agent-facing tooling without asking
-- [[One concern per part]] — language/display data get their own component
+- [[One concern per part]] — language/display data get their own component or entry, in the same file unless the words are a body or have no one home
 - [[Keyboard-first controls]] — mouse only complements keyboard flows
 - [[GUI terminal look]] — terminal-looking chrome; light, sprites, effects welcome
 - [[Engine line]] — gui stays on eframe (ADR 0031); stop and ask only at its two lines
