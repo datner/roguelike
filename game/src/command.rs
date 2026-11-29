@@ -422,6 +422,8 @@ fn tell<E: Clone + 'static>(state: &mut GameState, action: &Action, ev: E) {
     let mut ctx = Ctx {
         world: &state.world,
         map: &state.map,
+        visible: &state.visible,
+        player: state.player,
         blueprints: &state.blueprints,
         now: state.now,
         during: Some(action),
@@ -534,6 +536,8 @@ pub(crate) fn dispatch<E: 'static>(
     let mut ctx = Ctx {
         world: &state.world,
         map: &state.map,
+        visible: &state.visible,
+        player: state.player,
         blueprints: &state.blueprints,
         now: state.now,
         during: None,
@@ -773,12 +777,12 @@ fn open_door(state: &mut GameState, entity: Entity, (x, y): (i32, i32)) {
     // opener ends off balance for them to spend.
     let caught = !ambushers(state, entity, (x, y)).is_empty();
     state.map.set(x, y, Tile::DoorOpen);
-    if crate::ai::can_see_player(state, entity) || entity == state.player {
+    if crate::ai::can_see_player(&state.sight(), entity) || entity == state.player {
         let opener = Subject::of(&state.world, entity);
         state.log.push(opener.sentence("open", "the door"));
     }
     if caught {
-        if crate::ai::can_see_player(state, entity) || entity == state.player {
+        if crate::ai::can_see_player(&state.sight(), entity) || entity == state.player {
             let opener = Subject::of(&state.world, entity);
             state
                 .log
@@ -810,7 +814,7 @@ fn ambushers(state: &GameState, opener: Entity, door: (i32, i32)) -> Vec<Entity>
                 && if opener == state.player {
                     state.visible.get(at.x, at.y) != Some(&true)
                 } else {
-                    !crate::ai::perceives(state, opener, me, other, *at)
+                    !crate::ai::perceives(&state.sight(), opener, me, other, *at)
                 }
         })
         .map(|(other, _)| other)
@@ -1156,7 +1160,7 @@ fn try_move(state: &mut GameState, entity: Entity, target: (i32, i32), stumble_b
     // A fleeing creature that stumbles keeps its place, off balance. Only a
     // fleer with the part draws, so every other seeded world is unchanged.
     if stumbles(state, stumble_bp) {
-        if crate::ai::can_see_player(state, entity) {
+        if crate::ai::can_see_player(&state.sight(), entity) {
             let line = Subject::of(&state.world, entity).sentence("stumble", "");
             state.log.push(line);
         }

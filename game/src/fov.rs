@@ -16,6 +16,17 @@ use crate::state::GameState;
 /// the viewer is at most `RADIUS²`, so the view is a circle, not a square.
 pub const RADIUS: i32 = 8;
 
+/// What perception reads: the world, the map and the player's view. Built by
+/// `GameState::sight` or `Ctx::sight`, so a handler perceives with a `Ctx`
+/// alone (ADR 0038).
+#[derive(Clone, Copy)]
+pub(crate) struct Sight<'a> {
+    pub world: &'a World,
+    pub map: &'a Map,
+    pub visible: &'a Grid<bool>,
+    pub player: Entity,
+}
+
 /// The brightest light `holder` has equipped, if any.
 pub(crate) fn held_light(world: &World, holder: Entity) -> Option<Light> {
     equipment::equipped(world, holder)
@@ -201,15 +212,15 @@ impl Scan<'_> {
 /// seen only from the next tile (docs/plans/fights.md).
 pub(crate) fn hidden_in_grass(state: &GameState, at: Position) -> bool {
     in_grass_beyond(
-        state,
+        &state.map,
         at,
         state.world.get::<&Position>(state.player).ok().map(|p| *p),
     )
 }
 
 /// Whether `at` is grass and `from` (if any) more than a tile away.
-pub(crate) fn in_grass_beyond(state: &GameState, at: Position, from: Option<Position>) -> bool {
-    state.map.get(at.x, at.y) == Some(&Tile::Grass)
+pub(crate) fn in_grass_beyond(map: &Map, at: Position, from: Option<Position>) -> bool {
+    map.get(at.x, at.y) == Some(&Tile::Grass)
         && from.is_some_and(|from| (from.x - at.x).abs().max((from.y - at.y).abs()) > 1)
 }
 

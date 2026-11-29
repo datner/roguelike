@@ -742,7 +742,7 @@ pub(crate) fn break_off(state: &mut GameState, actor: Entity) {
             toward,
         },
     );
-    if can_see_player(state, actor) {
+    if can_see_player(&state.sight(), actor) {
         let line = Subject::of(&state.world, actor).sentence("run", "");
         state.log.push(line);
     }
@@ -776,7 +776,7 @@ pub(crate) fn stand(state: &mut GameState, actor: Entity) {
     let me = state.world.get::<&Position>(actor).ok().map(|p| *p);
     let foe = me.and_then(|me| nearest_enemy(state, actor, me));
     if let Some((foe, _)) = foe
-        && can_see_player(state, actor)
+        && can_see_player(&state.sight(), actor)
     {
         let whom = Subject::of(&state.world, foe);
         let line =
@@ -842,7 +842,7 @@ pub(crate) fn steady(state: &mut GameState, actor: Entity) {
         return;
     }
     let _ = state.world.insert_one(actor, Steadied);
-    if can_see_player(state, actor) {
+    if can_see_player(&state.sight(), actor) {
         let line = Subject::of(&state.world, actor).sentence("steady", "");
         state.log.push(line);
     }
@@ -928,7 +928,7 @@ fn nearest_enemy(state: &GameState, actor: Entity, me: Position) -> Option<(Enti
         .collect();
     candidates
         .into_iter()
-        .filter(|&(other, at, _)| perceives(state, actor, me, other, at))
+        .filter(|&(other, at, _)| perceives(&state.sight(), actor, me, other, at))
         .min_by_key(|&(_, at, seq)| (chebyshev(me, at), seq))
         .map(|(other, at, _)| (other, at))
 }
@@ -1124,7 +1124,7 @@ fn shove_worth(state: &GameState, actor: Entity, foe: Entity, tiles: i32) -> i32
         && open_around(state, landing.at) > 2
         && side.iter().any(|&(ally, at)| {
             perceives(
-                state,
+                &state.sight(),
                 ally,
                 at,
                 foe,
@@ -1147,26 +1147,26 @@ fn shove_worth(state: &GameState, actor: Entity, foe: Entity, tiles: i32) -> i32
 /// no view per actor, so creatures out of the player's sight never fight
 /// each other (ADR 0015).
 pub(crate) fn perceives(
-    state: &GameState,
+    sight: &crate::fov::Sight<'_>,
     actor: Entity,
     me: Position,
     other: Entity,
     at: Position,
 ) -> bool {
-    if crate::fov::in_grass_beyond(state, at, Some(me)) {
+    if crate::fov::in_grass_beyond(sight.map, at, Some(me)) {
         return false;
     }
-    if other == state.player {
-        return can_see_player(state, actor);
+    if other == sight.player {
+        return can_see_player(sight, actor);
     }
-    let shown = |pos: Position| state.visible.get(pos.x, pos.y) == Some(&true);
+    let shown = |pos: Position| sight.visible.get(pos.x, pos.y) == Some(&true);
     let (dx, dy) = (at.x - me.x, at.y - me.y);
     shown(me)
         && shown(at)
         && dx * dx + dy * dy <= fov::RADIUS * fov::RADIUS
         && line((me.x, me.y), (at.x, at.y))
             .into_iter()
-            .all(|(x, y)| Tile::is_transparent(state.map.get(x, y)))
+            .all(|(x, y)| Tile::is_transparent(sight.map.get(x, y)))
 }
 
 /// Whether `actor` perceives the player.
@@ -1182,11 +1182,11 @@ pub(crate) fn perceives(
 ///   lit, so being seen from as far as they see is the point, not a bug.
 ///
 /// Break any of them and this needs the actor's own view. ADR 0007.
-pub(crate) fn can_see_player(state: &GameState, actor: Entity) -> bool {
-    state
+pub(crate) fn can_see_player(sight: &crate::fov::Sight<'_>, actor: Entity) -> bool {
+    sight
         .world
         .get::<&Position>(actor)
-        .is_ok_and(|pos| state.visible.get(pos.x, pos.y) == Some(&true))
+        .is_ok_and(|pos| sight.visible.get(pos.x, pos.y) == Some(&true))
 }
 
 /// The passable direction that ends closest to `goal` (Chebyshev, then
@@ -1722,7 +1722,7 @@ mod tests {
         let (mut state, goblin) = with_goblin(Position { x: 5, y: 1 });
         state.map.set(3, 1, Tile::Wall);
         fov::update(&mut state);
-        assert!(!can_see_player(&state, goblin));
+        assert!(!can_see_player(&state.sight(), goblin));
         assert_eq!(
             decide(&state, goblin),
             Command::from(Wait { actor: goblin })
@@ -1733,7 +1733,7 @@ mod tests {
         // Stepping out from behind the pillar brings the goblin into view
         // before it acts.
         take_turn(&mut state, PlayerAction::Move(Dir::SE));
-        assert!(can_see_player(&state, goblin));
+        assert!(can_see_player(&state.sight(), goblin));
         assert_eq!(position(&state, goblin), Position { x: 4, y: 2 });
     }
 

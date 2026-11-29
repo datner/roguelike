@@ -64,7 +64,7 @@ pub(crate) fn stir(state: &GameState, actor: Entity) -> Option<Command> {
             } else {
                 hears
             };
-            chebyshev(me, at) <= reach && ai::perceives(state, actor, me, other, at)
+            chebyshev(me, at) <= reach && ai::perceives(&state.sight(), actor, me, other, at)
         })
         .then_some(
             Wake {
@@ -96,7 +96,7 @@ pub(crate) fn wake(state: &mut GameState, actor: Entity, harmed: bool) {
     if state.world.remove_one::<Dozing>(actor).is_err() {
         return;
     }
-    if ai::can_see_player(state, actor) {
+    if ai::can_see_player(&state.sight(), actor) {
         let sleeper = Subject::of(&state.world, actor);
         state.log.push(sleeper.sentence("wake", ""));
     }
@@ -134,7 +134,7 @@ pub(crate) fn alarm(state: &mut GameState, caller: Entity) {
         return;
     }
     sleepers.sort_unstable();
-    if ai::can_see_player(state, caller) {
+    if ai::can_see_player(&state.sight(), caller) {
         let shouter = Subject::of(&state.world, caller);
         state.log.push(shouter.sentence("shout", ""));
     }

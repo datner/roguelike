@@ -211,6 +211,16 @@ pub struct GameState {
 }
 
 impl GameState {
+    /// The player's view, for perception (ADR 0038).
+    pub(crate) fn sight(&self) -> crate::fov::Sight<'_> {
+        crate::fov::Sight {
+            world: &self.world,
+            map: &self.map,
+            visible: &self.visible,
+            player: self.player,
+        }
+    }
+
     /// The first floor of the first dungeon (`dive::build`), filled from
     /// the dungeon's spawn table by the spawn stream.
     pub fn new(seed: u64, blueprints: Blueprints) -> Result<Self, BlueprintError> {

@@ -3,7 +3,7 @@ permalink: roguelike/plans/opportunity
 title: opportunity
 type: note
 status: open
-open_slices: 4
+open_slices: 3
 ---
 
 # Plan: opportunity (stepping away and shooting close are not free)
@@ -181,7 +181,7 @@ calls the free blow a punishment. No behaviour changes; every test passes unchan
 Done when: `rg -n -i punish game front bench data` finds only `opportunity::punish`, its call
 and the comments naming it; `scripts/check.sh --changed` is green.
 
-### 1c3. Handlers see the player's view — open (development)
+### 1c3. Handlers see the player's view — done (development)
 
 ADR 0038 (A handler sees the player's view): the `Opportunist` handler in 1d gets only a `Ctx`,
 and perception reads the player's view. No behaviour changes; every test passes unchanged.

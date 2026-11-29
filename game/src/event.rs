@@ -18,7 +18,8 @@ use crate::action::{Action, ActionId, Cause, Turn};
 use crate::blueprint::Blueprints;
 use crate::command::Command;
 use crate::entity::Attachments;
-use crate::map::Map;
+use crate::fov::Sight;
+use crate::map::{Grid, Map};
 use crate::time::Tick;
 
 /// What a handler can see and do. The fields are disjoint borrows so a
@@ -26,11 +27,14 @@ use crate::time::Tick;
 /// Fixed and typed, grown only by an ADR (0037): no container.
 pub(crate) struct Ctx<'a> {
     pub world: &'a World,
-    #[expect(
-        dead_code,
-        reason = "no handler reads the map yet; part of the handler context"
-    )]
+    #[expect(dead_code, reason = "read by `sight`, which 1d's handler first calls")]
     pub map: &'a Map,
+    /// The player's view and who the player is: what perception reads
+    /// (`sight`), so a handler perceives from a `Ctx` alone (ADR 0038).
+    #[expect(dead_code, reason = "read by `sight`, which 1d's handler first calls")]
+    pub visible: &'a Grid<bool>,
+    #[expect(dead_code, reason = "read by `sight`, which 1d's handler first calls")]
+    pub player: Entity,
     /// Content, so a handler can name a skill or part without the state.
     pub blueprints: &'a Blueprints,
     /// The time the event fires at, so events carry no `now` of their own.
@@ -48,6 +52,22 @@ pub(crate) struct Ctx<'a> {
     pub holder: Entity,
     pub rng: &'a mut Pcg64,
     pub out: &'a mut Out,
+}
+
+impl<'a> Ctx<'a> {
+    /// The player's view, for perception (ADR 0038).
+    #[expect(
+        dead_code,
+        reason = "the Opportunist handler of slice 1d is its first caller"
+    )]
+    pub(crate) fn sight(&self) -> Sight<'a> {
+        Sight {
+            world: self.world,
+            map: self.map,
+            visible: self.visible,
+            player: self.player,
+        }
+    }
 }
 
 /// Which end of an action a handler hears (ADR 0037): a Consider and a Done
@@ -324,6 +344,8 @@ mod tests {
         let mut ctx = Ctx {
             world,
             map: &map,
+            visible: &Grid::new(1, 1, false),
+            player: Entity::DANGLING,
             blueprints: &Blueprints::default(),
             now: Tick::default(),
             during: None,

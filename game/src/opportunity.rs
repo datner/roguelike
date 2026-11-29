@@ -32,17 +32,23 @@ pub struct Threat {
 }
 
 fn named(state: &GameState, mover: Entity, provoked: Provoked) -> Vec<Threat> {
-    opportunists(state, mover, provoked)
-        .into_iter()
-        .filter_map(|foe| {
-            let dice = crate::combat::strike(&state.world, state.blueprints.skills(), foe)?;
-            let odds = crate::combat::odds(state, &dice, foe, mover);
-            Some(Threat {
-                name: Subject::of(&state.world, foe).noun().to_string(),
-                hit_pct: odds.hit_bp / 100,
-            })
+    opportunists(
+        &state.sight(),
+        &state.blueprints,
+        state.now,
+        mover,
+        provoked,
+    )
+    .into_iter()
+    .filter_map(|foe| {
+        let dice = crate::combat::strike(&state.world, state.blueprints.skills(), foe)?;
+        let odds = crate::combat::odds(state, &dice, foe, mover);
+        Some(Threat {
+            name: Subject::of(&state.world, foe).noun().to_string(),
+            hit_pct: odds.hit_bp / 100,
         })
-        .collect()
+    })
+    .collect()
 }
 
 /// Who would strike the player for a step in `dir`; none if the step does not
@@ -71,15 +77,28 @@ pub(crate) fn shot_opportunists(state: &GameState) -> Vec<Threat> {
 
 /// Whether `actor`'s step to `to` would draw a free blow: a hostile's intent.
 pub(crate) fn step_provokes(state: &GameState, actor: Entity, to: (i32, i32)) -> bool {
-    !opportunists(state, actor, Provoked::Step { to }).is_empty()
+    !opportunists(
+        &state.sight(),
+        &state.blueprints,
+        state.now,
+        actor,
+        Provoked::Step { to },
+    )
+    .is_empty()
 }
 
 /// The foes that strike `mover` for `provoked`, in `SpawnSeq` order: each has
 /// `Opportunist`, is awake, not off balance, not fleeing, perceives the mover and
 /// has a melee blow that reaches it where it stands (and, for a step, not where
 /// it goes). Forced movement never asks: it is no verb that provokes.
-pub(crate) fn opportunists(state: &GameState, mover: Entity, provoked: Provoked) -> Vec<Entity> {
-    let world = &state.world;
+pub(crate) fn opportunists(
+    sight: &crate::fov::Sight<'_>,
+    blueprints: &crate::blueprint::Blueprints,
+    now: crate::time::Tick,
+    mover: Entity,
+    provoked: Provoked,
+) -> Vec<Entity> {
+    let world = sight.world;
     let Some(at) = world.get::<&Position>(mover).ok().map(|pos| *pos) else {
         return Vec::new();
     };
@@ -98,12 +117,12 @@ pub(crate) fn opportunists(state: &GameState, mover: Entity, provoked: Provoked)
         .into_iter()
         .filter(|&(_, foe, from)| {
             if !crate::side::enemies(world, foe, mover)
-                || !crate::effect::openings(world, foe, state.now).is_empty()
-                || !crate::ai::perceives(state, foe, from, mover, at)
+                || !crate::effect::openings(world, foe, now).is_empty()
+                || !crate::ai::perceives(sight, foe, from, mover, at)
             {
                 return false;
             }
-            let Some(dice) = crate::combat::strike(world, state.blueprints.skills(), foe) else {
+            let Some(dice) = crate::combat::strike(world, blueprints.skills(), foe) else {
                 return false;
             };
             let reach = crate::strike::weapon_reach(world, dice.weapon);
@@ -129,11 +148,20 @@ pub(crate) fn punish(
     mover: Entity,
     provoked: Provoked,
 ) {
-    for foe in opportunists(state, mover, provoked) {
+    for foe in opportunists(
+        &state.sight(),
+        &state.blueprints,
+        state.now,
+        mover,
+        provoked,
+    ) {
         let Some(dice) = crate::combat::strike(&state.world, state.blueprints.skills(), foe) else {
             continue;
         };
-        if mover == state.player || foe == state.player || crate::ai::can_see_player(state, foe) {
+        if mover == state.player
+            || foe == state.player
+            || crate::ai::can_see_player(&state.sight(), foe)
+        {
             let as_ = Subject::of(&state.world, mover);
             let doing = match provoked {
                 Provoked::Step { .. } => as_.verb("step") + " away",
