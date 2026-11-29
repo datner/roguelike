@@ -8,7 +8,7 @@
             domains: [Martial],
             skill: "Brawling",
             follows: ["Melee", "Unarmed"],
-            principles: [(from_level: 4, does: Riposte)],
+            principles: [(from_level: 2, does: Pins), (from_level: 4, does: Riposte)],
             invents: [(3, "Shove")],
             // The heat of the pits: half again the style XP in the embers.
             thrives: [("Embers", 50)],

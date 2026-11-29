@@ -30,7 +30,7 @@ use crate::entity::{
     Throwable, Timed, Trains, Weapon,
 };
 use crate::entity::{
-    BaseHealth, Desperate, Dozing, Drawn, Draws, Fleeing, Hardiness, Left, Loosed, Noted,
+    BaseHealth, Desperate, Dozing, Drawn, Draws, Fleeing, Hardiness, Held, Left, Loosed, Noted,
     Opportunist, Quiet, Rallies, Roams, Route, Skirmish, Skittish, Sleeps, SprintAi, Sprinting,
     Steadied, Strode, Stumbles, TakesCover, Telegraph, WindUp, Wounds,
 };

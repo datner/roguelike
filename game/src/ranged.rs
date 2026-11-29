@@ -532,6 +532,19 @@ impl From<Land> for Command {
     }
 }
 
+/// The skills a shot or throw of `ready` uses, as its `Strike` will; none for
+/// one that cannot leave the hand.
+fn shot_skills(state: &GameState, ready: Option<Ready>) -> Vec<crate::skill::SkillId> {
+    ready.map_or_else(Vec::new, |ready| {
+        crate::skill::missile(
+            &state.world,
+            state.blueprints.skills(),
+            ready.launch,
+            &ready.strike,
+        )
+    })
+}
+
 /// `actor` hurls `item`, carried or equipped, at the tile `at`: it flies to
 /// the first creature or wall on the line (ADR 0013) and comes to rest there.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -567,8 +580,8 @@ impl Verb for Throw {
                 MeansId::MISSILE,
             ),
             reach: Reach::Flight,
+            skills: shot_skills(state, ready_throw(state, self.actor, self.item).ok()),
             with: Some(self.item),
-            ..How::default()
         }
     }
 
@@ -618,10 +631,14 @@ impl Verb for Fire {
         On::Tile(self.at.0, self.at.1)
     }
 
-    fn how(&self, _state: &GameState) -> How {
+    /// Its skills are its arrow's strike's (`skill::missile`), so a style's
+    /// principle that answers the shot (bow dancing's `ShootsFree`) scopes to
+    /// the launcher in hand, as a strike's does to the weapon.
+    fn how(&self, state: &GameState) -> How {
         How {
             means: Means::of(MeansId::MISSILE),
             reach: Reach::Flight,
+            skills: shot_skills(state, ready_fire(state, self.actor).ok()),
             ..How::default()
         }
     }

@@ -114,7 +114,7 @@ pub use hint::{Hint, Hints, Trigger};
 pub use legacy::{LifeView, Record, summary};
 pub use light::{Creature, Flicker, Layers, Lit, fade, render_layers, strength_bp, tint};
 pub use lore::{Inspection, inspect, look_targets};
-pub use opportunity::{Threat, step_opportunists};
+pub use opportunity::{Answer, Threat, step_opportunists};
 pub use origin::{OriginDef, OriginView, origins};
 pub use phase::{
     Palette, Phase, PhaseView, Rule, Weather, WeatherKind, air, phases, wait_refusal, weather,

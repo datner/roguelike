@@ -415,11 +415,23 @@ pub fn inspection(state: &GameState, at: (i32, i32)) -> Vec<Row> {
     }
 }
 
-/// The foes with their odds: "the goblin 70% and the rat 50%".
+/// The foes with their odds and what each blow does past damage: "the goblin
+/// 70% and the brute 50%, pins".
 pub fn blows(opportunists: &[game::Threat]) -> String {
     opportunists
         .iter()
-        .map(|foe| format!("{} {}%", foe.name, foe.hit_pct))
+        .map(|foe| {
+            let answers: String = foe
+                .answers
+                .iter()
+                .map(|answer| match answer {
+                    game::Answer::Pins => ", pins",
+                    game::Answer::Opens => ", opens",
+                    game::Answer::Shot => ", a shot",
+                })
+                .collect();
+            format!("{} {}%{answers}", foe.name, foe.hit_pct)
+        })
         .collect::<Vec<_>>()
         .join(" and ")
 }
@@ -624,10 +636,31 @@ mod tests {
         let foes = [game::Threat {
             name: "the goblin".into(),
             hit_pct: 70,
+            answers: vec![],
         }];
         assert_eq!(
             provoke_warning(&foes, true),
             "Stepping away gives a free blow to the goblin 70%. Step again to go anyway."
+        );
+    }
+
+    #[test]
+    fn a_blow_that_does_more_than_harm_says_so() {
+        let threat = |name: &str, answers| game::Threat {
+            name: name.into(),
+            hit_pct: 70,
+            answers,
+        };
+        let foes = [
+            threat("the brute", vec![game::Answer::Pins]),
+            threat("the fencer", vec![game::Answer::Opens]),
+            threat("the archer", vec![game::Answer::Shot]),
+            threat("the goblin", vec![]),
+        ];
+        assert_eq!(
+            blows(&foes),
+            "the brute 70%, pins and the fencer 70%, opens and the archer 70%, a shot \
+             and the goblin 70%"
         );
     }
 

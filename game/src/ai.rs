@@ -131,7 +131,8 @@ fn hold_ground(state: &GameState, actor: Entity, plan: Plan) -> Plan {
     let Ok(me) = world.get::<&Position>(actor).map(|p| *p) else {
         return plan;
     };
-    let provoked = match plan {
+    use crate::action::Action;
+    let (action, provoked) = match plan {
         Plan::Step(Gait::Flee | Gait::Rally, _) => return plan,
         Plan::Step(_, dir) => {
             let (dx, dy) = dir.delta();
@@ -139,14 +140,21 @@ fn hold_ground(state: &GameState, actor: Entity, plan: Plan) -> Plan {
             if !crate::command::walks_to(state, actor, to) {
                 return plan;
             }
-            crate::opportunity::Provoked::Step { to }
+            let step = crate::command::Move { actor, dir };
+            (
+                Action::of_verb(state, &step),
+                crate::opportunity::Provoked::Step { to },
+            )
         }
         Plan::Cast { spell, at, .. } => {
             let cast = crate::spell::Cast { actor, spell, at };
             if cast.provokes(state, &cast.ask(state)).is_none() {
                 return plan;
             }
-            crate::opportunity::Provoked::Shot
+            (
+                Action::of_verb(state, &cast),
+                crate::opportunity::Provoked::Shot,
+            )
         }
         Plan::Perform { technique, at, .. } => {
             let perform = technique::Perform {
@@ -157,7 +165,10 @@ fn hold_ground(state: &GameState, actor: Entity, plan: Plan) -> Plan {
             if perform.provokes(state, &()).is_none() {
                 return plan;
             }
-            crate::opportunity::Provoked::Shot
+            (
+                Action::of_verb(state, &perform),
+                crate::opportunity::Provoked::Shot,
+            )
         }
         _ => return plan,
     };
@@ -168,7 +179,7 @@ fn hold_ground(state: &GameState, actor: Entity, plan: Plan) -> Plan {
         &state.sight(),
         &state.blueprints,
         state.now,
-        actor,
+        &action,
         provoked,
     );
     let Some(&foe) = foes.first() else {
@@ -405,7 +416,7 @@ pub(crate) fn intent(state: &GameState, actor: Entity) -> Option<Intent> {
             provokes: world.get::<&Position>(actor).is_ok_and(|at| {
                 let (dx, dy) = dir.delta();
                 crate::command::walks_to(state, actor, (at.x + dx, at.y + dy))
-                    && crate::opportunity::step_provokes(state, actor, (at.x + dx, at.y + dy))
+                    && crate::opportunity::step_provokes(state, actor, dir)
             }),
             ..plain(match gait {
                 Gait::Flee => IntentKind::Fleeing,

@@ -55,6 +55,9 @@ pub const RIPOSTE: i32 = 100;
 /// step out of its reach or shoot inside it with its free blow.
 pub const OPPORTUNIST: i32 = 100;
 
+/// `Attempt<Any>`: a `Held` creature's action that provokes is refused.
+pub const HELD: i32 = 100;
+
 /// `Consider<Strike>`, tests only: `testkit::SureHits` makes every blow its
 /// holder gives or takes land, after everything else has had its say.
 #[cfg(test)]

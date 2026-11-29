@@ -57,6 +57,8 @@ macro_rules! with_components {
                 BlocksMovement, Player, Hostile, Item, Binding, Scroll, SpellAi, TechniqueAi,
                 Roams, SprintAi, Skirmish, Draws, TakesCover, Rallies, Learner, Quiet, Proficiency,
                 Opportunist, Skittish,
+                /// Effect part: its target is pinned (`opportunity::register`).
+                Held,
                 /// From what the holder is, never learned (ADR 0025).
                 Ability,
                 /// Made for one place, never found lying about.
@@ -824,6 +826,12 @@ pub struct Skirmish;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Skittish;
 
+/// Effect part: while its effect is active, its target's action that
+/// provokes is refused (`pinned`) at the Attempt, its cost already spent. A
+/// free blow that lands pins its mover with it, for one tick (ADR 0038).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Held;
+
 /// A shooter that draws before it looses (docs/plans/ranged.md): about to
 /// perform a `Loose` technique it draws first unless its draw holds, so its
 /// rhythm is draw, loose, draw, loose, and a step costs it the draw.
@@ -1204,6 +1212,15 @@ pub enum Does {
     SteadyClose,
     /// With every action, arrows lying within a tile go back in the quiver.
     Gather,
+    /// A free blow that lands holds its mover where it is (`Held`).
+    Pins,
+    /// A free blow that lands leaves its mover open.
+    Opens,
+    /// The creature's shots give no foe a free blow.
+    ShootsFree,
+    /// The creature's free blow is a shot, bow drawn, when it can loose one.
+    /// Never below `ShootsFree`, so that shot provokes nothing.
+    PointBlank,
 }
 
 /// Item part: studying it teaches these skills this much XP, once per kind

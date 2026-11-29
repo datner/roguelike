@@ -9,12 +9,14 @@ use std::ops::ControlFlow;
 
 use hecs::Entity;
 
-use crate::action::{Action, Any, Asked, Cause, Commit, On, Verb};
-use crate::command::Command;
-use crate::entity::{Dead, Dozing, Fleeing, Opportunist, Position, SpawnSeq};
+use crate::action::{Action, Any, Asked, Attempt, Cause, Commit, On, Verb, VerbId};
+use crate::combat::{Dice, Outcome};
+use crate::command::{Command, Move};
+use crate::entity::{Dead, Does, Dozing, Fleeing, Held, Opportunist, Position, SpawnSeq, Timed};
 use crate::event::{EventRegistry, Side};
 use crate::grammar::Subject;
 use crate::prio;
+use crate::ranged::Fire;
 use crate::state::GameState;
 use crate::strike::{Strike, Struck};
 
@@ -34,23 +36,98 @@ pub struct Threat {
     pub name: String,
     /// The percent chance its blow hits `mover`, from the odds it would roll.
     pub hit_pct: u32,
+    /// What its blow does past damage, from its style's principles.
+    pub answers: Vec<Answer>,
 }
 
-fn named(state: &GameState, mover: Entity, provoked: Provoked) -> Vec<Threat> {
+/// What a free blow does past its damage (docs/plans/opportunity.md, slice 3),
+/// named in the warning so it is seen before it happens.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Answer {
+    /// If it lands, the mover is held where it is (`Does::Pins`).
+    Pins,
+    /// If it lands, the mover is left open (`Does::Opens`).
+    Opens,
+    /// It is a shot, bow drawn (`Does::PointBlank`).
+    Shot,
+}
+
+/// The free blow `foe` gives `mover`: a point-blank shot when a style answers
+/// with one and a missile is ready to fly, else the plain melee `Strike`.
+enum Blow {
+    /// A `Fire` at the mover's tile, and the dice its arrow strikes with.
+    Shot(Fire, Dice),
+    /// A melee strike, its action (what its principles ask) and its dice.
+    Strike(Strike, Box<Action>, Dice),
+}
+
+impl Blow {
+    fn of(state: &GameState, foe: Entity, mover: Entity) -> Option<Self> {
+        let at = crate::ranged::position(state, mover)?;
+        let fire = Fire { actor: foe, at };
+        if let Ok(ready) = crate::ranged::ready_fire(state, foe)
+            && crate::ranged::check(state, foe, &ready, at).is_ok()
+            && crate::style::answers(
+                &state.world,
+                foe,
+                &Action::of_verb(state, &fire),
+                Does::PointBlank,
+            )
+        {
+            return Some(Self::Shot(fire, ready.strike));
+        }
+        let dice = crate::combat::strike(&state.world, state.blueprints.skills(), foe)?;
+        let strike = Strike::of(foe, mover, dice);
+        let action = Action::of(
+            &state.world,
+            &state.blueprints,
+            VerbId(Strike::NAME),
+            foe,
+            On::Creature(mover),
+            strike.how_in(&state.world, &state.blueprints),
+        );
+        Some(Self::Strike(strike, Box::new(action), dice))
+    }
+
+    fn dice(&self) -> Dice {
+        match self {
+            Self::Shot(_, dice) | Self::Strike(_, _, dice) => *dice,
+        }
+    }
+
+    /// What it does past damage. A shot's landing is not read for `Pins` or
+    /// `Opens`: no style has both today.
+    fn answers(&self, state: &GameState, foe: Entity) -> Vec<Answer> {
+        match self {
+            Self::Shot(..) => vec![Answer::Shot],
+            Self::Strike(_, action, _) => {
+                [(Does::Pins, Answer::Pins), (Does::Opens, Answer::Opens)]
+                    .into_iter()
+                    .filter(|&(does, _)| crate::style::answers(&state.world, foe, action, does))
+                    .map(|(_, answer)| answer)
+                    .collect()
+            }
+        }
+    }
+}
+
+fn named(state: &GameState, action: &Action, provoked: Provoked) -> Vec<Threat> {
+    let mover = action.actor;
     opportunists(
         &state.sight(),
         &state.blueprints,
         state.now,
-        mover,
+        action,
         provoked,
     )
     .into_iter()
     .filter_map(|foe| {
-        let dice = crate::combat::strike(&state.world, state.blueprints.skills(), foe)?;
-        let odds = crate::combat::odds(state, &dice, foe, mover);
+        let blow = Blow::of(state, foe, mover)?;
+        let odds = crate::combat::odds(state, &blow.dice(), foe, mover);
         Some(Threat {
             name: Subject::of(&state.world, foe).noun().to_string(),
             hit_pct: odds.hit_bp / 100,
+            answers: blow.answers(state, foe),
         })
     })
     .collect()
@@ -72,38 +149,56 @@ pub fn step_opportunists(state: &GameState, dir: crate::input::Dir) -> Vec<Threa
     if !crate::command::walks_to(state, state.player, to) {
         return Vec::new();
     }
-    named(state, state.player, Provoked::Step { to })
+    let step = Move {
+        actor: state.player,
+        dir,
+    };
+    named(state, &Action::of_verb(state, &step), Provoked::Step { to })
 }
 
-/// Who would strike the player for a shot loosed from where it stands.
-pub(crate) fn shot_opportunists(state: &GameState) -> Vec<Threat> {
-    named(state, state.player, Provoked::Shot)
+/// Who would strike the player for the shot `action` (a `Fire`, `Throw`,
+/// `Cast` or `Perform` as `Action::of_verb` builds it) loosed from where it
+/// stands.
+pub(crate) fn shot_opportunists(state: &GameState, action: &Action) -> Vec<Threat> {
+    named(state, action, Provoked::Shot)
 }
 
-/// Whether `actor`'s step to `to` would draw a free blow: a hostile's intent.
-pub(crate) fn step_provokes(state: &GameState, actor: Entity, to: (i32, i32)) -> bool {
+/// Whether `actor`'s step in `dir` would draw a free blow: a hostile's intent.
+pub(crate) fn step_provokes(state: &GameState, actor: Entity, dir: crate::input::Dir) -> bool {
+    let Some((x, y)) = crate::ranged::position(state, actor) else {
+        return false;
+    };
+    let (dx, dy) = dir.delta();
     !opportunists(
         &state.sight(),
         &state.blueprints,
         state.now,
-        actor,
-        Provoked::Step { to },
+        &Action::of_verb(state, &Move { actor, dir }),
+        Provoked::Step {
+            to: (x + dx, y + dy),
+        },
     )
     .is_empty()
 }
 
-/// The foes that strike `mover` for `provoked`, in `SpawnSeq` order: each has
-/// `Opportunist`, is awake, not off balance, not fleeing, perceives the mover and
-/// has a melee blow that reaches it where it stands (and, for a step, not where
-/// it goes). Forced movement never asks: it is no verb that provokes.
+/// The foes that strike the mover (`action`'s actor) for `provoked`, in
+/// `SpawnSeq` order: each has `Opportunist`, is awake, not off balance, not
+/// fleeing, perceives the mover and has a melee blow that reaches it where it
+/// stands (and, for a step, not where it goes). None for a shot that follows a
+/// style with `ShootsFree`; a step is never exempt. Forced movement never
+/// asks: it is no verb that provokes.
 pub(crate) fn opportunists(
     sight: &crate::fov::Sight<'_>,
     blueprints: &crate::blueprint::Blueprints,
     now: crate::time::Tick,
-    mover: Entity,
+    action: &Action,
     provoked: Provoked,
 ) -> Vec<Entity> {
     let world = sight.world;
+    let mover = action.actor;
+    if provoked == Provoked::Shot && crate::style::answers(world, mover, action, Does::ShootsFree) {
+        return Vec::new();
+    }
     let Some(at) = world.get::<&Position>(mover).ok().map(|pos| *pos) else {
         return Vec::new();
     };
@@ -153,7 +248,7 @@ pub(crate) fn register(registry: &mut EventRegistry) {
             return ControlFlow::Continue(ev);
         };
         let (opportunist, mover) = (ctx.holder, action.actor);
-        if opportunists(&ctx.sight(), ctx.blueprints, ctx.now, mover, provoked)
+        if opportunists(&ctx.sight(), ctx.blueprints, ctx.now, action, provoked)
             .contains(&opportunist)
         {
             ctx.out.react(
@@ -167,13 +262,28 @@ pub(crate) fn register(registry: &mut EventRegistry) {
         }
         ControlFlow::Continue(ev)
     });
+    // A pinned creature's action that provokes is refused at its Attempt, its
+    // cost spent at the Commit: the step not taken, the shot not loosed.
+    registry.on::<Attempt<Any>, Held>(prio::HELD, Side::Actor, |ctx, _, ev| {
+        let held = ctx
+            .world
+            .get::<&Timed>(ctx.holder)
+            .is_ok_and(|timed| timed.is_active(ctx.now));
+        if held && ev.provokes.is_some() {
+            let pinned = ctx.blueprints.reasons().own(crate::reason::PINNED);
+            return ev.refuse(pinned);
+        }
+        ControlFlow::Continue(ev)
+    });
 }
 
 /// An opportunist's free blow at `mover`, for what it `provoked`: a reaction
 /// to the mover's Commit, so it counts toward `MAX_REACTIONS`, costs the
 /// opportunist no time and ends no chain of a form. Its Do logs the line and
-/// brackets one plain melee `Strike` with the opportunist's own weapon,
-/// nested, and reports how it landed.
+/// brackets its `Blow` nested: a point-blank `Fire` (`Does::PointBlank`), else
+/// one melee `Strike` with the opportunist's own weapon, which, if it lands,
+/// its style may answer: `Does::Pins` holds the mover (`Held`), `Does::Opens`
+/// leaves it open. It reports how a strike landed (`None` for a shot).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct FreeBlow {
     pub opportunist: Entity,
@@ -206,25 +316,58 @@ impl Verb for FreeBlow {
 
     fn act(self, state: &mut GameState, action: &Action, _asked: Asked<()>) -> Option<Struck> {
         let (foe, mover) = (self.opportunist, self.mover);
-        let dice = crate::combat::strike(&state.world, state.blueprints.skills(), foe)?;
-        if mover == state.player
+        let blow = Blow::of(state, foe, mover)?;
+        let told = mover == state.player
             || foe == state.player
-            || crate::ai::can_see_player(&state.sight(), foe)
-        {
+            || crate::ai::can_see_player(&state.sight(), foe);
+        if told {
             let as_ = Subject::of(&state.world, mover);
             let doing = match self.provoked {
                 Provoked::Step { .. } => as_.verb("step") + " away",
                 Provoked::Shot => as_.verb("shoot"),
             };
+            let does = match blow {
+                Blow::Shot(..) => "shoot",
+                Blow::Strike(..) => "strike",
+            };
             let line = Subject::of(&state.world, foe)
-                .sentence("strike", &format!("as {} {doing}", as_.noun()));
+                .sentence(does, &format!("as {} {doing}", as_.noun()));
             state.log.push(line);
         }
-        crate::strike::run(
-            state,
-            Strike::of(foe, mover, dice),
-            Some(Cause::Consequence(action.id)),
-        )
+        let cause = Some(Cause::Consequence(action.id));
+        let (strike, blow) = match blow {
+            Blow::Shot(fire, _) => {
+                crate::command::bracket(state, fire, cause);
+                return None;
+            }
+            Blow::Strike(strike, blow, _) => (strike, blow),
+        };
+        let struck = crate::strike::run(state, strike, cause)?;
+        if !matches!(struck.outcome, Outcome::Hit | Outcome::Graze) {
+            return Some(struck);
+        }
+        if crate::style::answers(&state.world, foe, &blow, Does::Pins)
+            && let Some(held) = state.blueprints.id("Held")
+        {
+            if told {
+                let mover = Subject::of(&state.world, mover).noun().to_string();
+                let line =
+                    Subject::of(&state.world, foe).sentence("pin", &format!("{mover} in place"));
+                state.log.push(line);
+            }
+            state.commands.push_back(
+                crate::verbs::ApplyEffect {
+                    target: mover,
+                    blueprint: held,
+                    giver: Some(foe),
+                }
+                .into(),
+            );
+        }
+        if crate::style::answers(&state.world, foe, &blow, Does::Opens) {
+            crate::effect::unbalance(state, mover);
+        }
+        Some(struck)
     }
 }
 
@@ -312,7 +455,12 @@ mod tests {
         assert_eq!(named.len(), 2);
         assert!(named.iter().all(|foe| foe.name == "the goblin"));
         assert!(named.iter().all(|foe| foe.hit_pct == 100), "sure hits");
-        assert_eq!(shot_opportunists(&state).len(), 2);
+        let fire = Fire {
+            actor: state.player,
+            at: (5, 9),
+        };
+        let shot = Action::of_verb(&state, &fire);
+        assert_eq!(shot_opportunists(&state, &shot).len(), 2);
         // A bump at a creature is no walk, so it warns of nothing.
         assert!(step_opportunists(&state, Dir::E).is_empty());
     }
@@ -433,6 +581,179 @@ mod tests {
             state.world.get::<&Position>(rock).is_err(),
             "the rock is never loosed"
         );
+    }
+
+    /// The shipped content's player at (5, 5), sure to hit, with a goblin
+    /// opportunist sure to hit at (6, 5): the content holds `Held`,
+    /// `OffBalance`, the skills and the player's bow and arrows.
+    fn content_standoff() -> (GameState, Entity) {
+        let blueprints = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
+        let mut state = crate::state::tests::bare_state_with(blueprints);
+        let player = state.player;
+        state
+            .world
+            .insert_one(player, Position { x: 5, y: 5 })
+            .unwrap();
+        sure_hits(&mut state, player);
+        let foe = thing("goblin")
+            .health(100)
+            .melee(1, 1)
+            .hostile()
+            .at(6, 5)
+            .make(&mut state);
+        state.world.insert_one(foe, Opportunist).unwrap();
+        sure_hits(&mut state, foe);
+        see_everything(&mut state);
+        (state, foe)
+    }
+
+    /// `who` follows a style of its own, martial and asking nothing more of a
+    /// use, that answers with `does` from level 2; its skill is at `level`.
+    fn follows(state: &mut GameState, who: Entity, does: Does, level: u32) {
+        let skill = state.blueprints.skills().id("Brawling").unwrap();
+        let mut skills = state
+            .world
+            .get::<&crate::entity::Skills>(who)
+            .map(|skills| (*skills).clone())
+            .unwrap_or_default();
+        skills.set(skill, crate::skill::xp_for(level));
+        state.world.insert_one(who, skills).unwrap();
+        thing("style")
+            .with(crate::entity::Style {
+                domains: vec![crate::Domain::Martial],
+                skill,
+                follows: Vec::new(),
+                wielding: Vec::new(),
+                principles: vec![crate::entity::Principle {
+                    from_level: 2,
+                    does,
+                }],
+                invents: Vec::new(),
+                thrives: Vec::new(),
+            })
+            .attached_to(who)
+            .make(state);
+    }
+
+    fn held(state: &GameState, who: Entity) -> bool {
+        state
+            .world
+            .query::<(&crate::entity::EffectTarget, &Timed)>()
+            .with::<&Held>()
+            .iter()
+            .any(|(target, timed)| target.0 == who && timed.is_active(state.now))
+    }
+
+    fn at(state: &GameState, who: Entity) -> Position {
+        *state.world.get::<&Position>(who).unwrap()
+    }
+
+    #[test]
+    fn a_pinning_blow_refuses_the_step_and_lets_the_next_turn_go() {
+        let (mut state, foe) = content_standoff();
+        follows(&mut state, foe, Does::Pins, 2);
+        let player = state.player;
+        let id = state.turn.next_id();
+        crate::command::bracket(
+            &mut state,
+            Move {
+                actor: player,
+                dir: Dir::W,
+            },
+            None,
+        );
+        let refused = match state.turn.exit::<Move>(id) {
+            Some(crate::action::Exit::Refused(why)) => {
+                Some(state.blueprints.reasons().name(why.reason).to_string())
+            }
+            _ => None,
+        };
+        assert_eq!(refused.as_deref(), Some(crate::reason::PINNED));
+        assert!(held(&state, player), "held at the Attempt");
+        apply_commands(&mut state);
+        assert_eq!(at(&state, player), Position { x: 5, y: 5 });
+        assert!(
+            state
+                .log
+                .recent_with_kind(usize::MAX)
+                .any(|(line, ..)| line.contains("pins you in place"))
+        );
+        // The mover's next turn: the hold is gone, and a step goes.
+        crate::time::take_turn(&mut state, crate::input::PlayerAction::Wait);
+        assert!(!held(&state, player), "gone by the next turn");
+        assert!(
+            state.world.query::<&Held>().iter().next().is_none(),
+            "its expiry removed it"
+        );
+        step(&mut state, Dir::N);
+        assert_eq!(at(&state, player), Position { x: 5, y: 4 });
+    }
+
+    #[test]
+    fn below_its_level_the_blow_does_not_pin() {
+        let (mut state, foe) = content_standoff();
+        follows(&mut state, foe, Does::Pins, 1);
+        step(&mut state, Dir::W);
+        assert_eq!(blows(&state), 1);
+        assert_eq!(at(&state, state.player), Position { x: 4, y: 5 });
+    }
+
+    #[test]
+    fn an_opening_blow_leaves_the_mover_open_on_its_new_tile() {
+        for (level, open) in [(2, true), (1, false)] {
+            let (mut state, foe) = content_standoff();
+            follows(&mut state, foe, Does::Opens, level);
+            let player = state.player;
+            step(&mut state, Dir::W);
+            assert_eq!(blows(&state), 1);
+            assert_eq!(at(&state, player), Position { x: 4, y: 5 });
+            let opened = !crate::effect::openings(&state.world, player, state.now).is_empty();
+            assert_eq!(opened, open, "level {level}");
+        }
+    }
+
+    #[test]
+    fn a_bow_dancers_shot_inside_reach_draws_no_blow_nor_warning() {
+        for (level, drawn) in [(2, 0), (1, 1)] {
+            let (mut state, _) = content_standoff();
+            let player = state.player;
+            follows(&mut state, player, Does::ShootsFree, level);
+            let fire = Fire {
+                actor: player,
+                at: (5, 9),
+            };
+            let warned = shot_opportunists(&state, &Action::of_verb(&state, &fire));
+            assert_eq!(warned.len(), drawn, "level {level}");
+            state.run(fire.into());
+            assert_eq!(blows(&state), drawn, "level {level}");
+            // A step is never exempt.
+            assert_eq!(step_opportunists(&state, Dir::W).len(), 1);
+        }
+    }
+
+    #[test]
+    fn a_bow_dancers_free_blow_is_a_shot_that_spends_an_arrow() {
+        for (level, shot) in [(2, true), (1, false)] {
+            let (mut state, foe) = content_standoff();
+            let player = state.player;
+            state.world.remove_one::<Opportunist>(foe).unwrap();
+            state.world.insert_one(player, Opportunist).unwrap();
+            follows(&mut state, player, Does::PointBlank, level);
+            let nocked = crate::ranged::ready_fire(&state, player).unwrap().missile;
+            state.run(
+                Move {
+                    actor: foe,
+                    dir: Dir::E,
+                }
+                .into(),
+            );
+            let loosed = state.world.satisfies::<&crate::entity::Loosed>(player);
+            assert_eq!(loosed, shot, "level {level}");
+            let spent = crate::ranged::ready_fire(&state, player)
+                .map_or(true, |ready| ready.missile != nocked);
+            assert_eq!(spent, shot, "level {level}");
+            assert!(health(&state, foe) < 100, "either blow lands");
+        }
     }
 
     #[test]

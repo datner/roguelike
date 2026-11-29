@@ -42,10 +42,12 @@ pub(crate) const NO_ROOM_BEHIND: &str = "no_room_behind";
 /// another entrance can't be taken.
 pub(crate) const SKY_HOLDS: &str = "sky_holds";
 pub(crate) const WAY_SHUT: &str = "way_shut";
+/// Why a pinned creature's step or shot is not taken (`Held`, ADR 0038).
+pub(crate) const PINNED: &str = "pinned";
 
 /// Every reason the game's own code names, with the words a reasons file
 /// without one gets.
-const OWN: [(&str, &str); 21] = [
+const OWN: [(&str, &str); 22] = [
     (EXHAUSTED, "Too much is happening at once."),
     (OUT_OF_REACH, "That is out of reach."),
     (NOT_READY, "Your {with} is not ready."),
@@ -67,6 +69,7 @@ const OWN: [(&str, &str); 21] = [
     (NO_ROOM_BEHIND, "There is no room behind you."),
     (SKY_HOLDS, "The sky will not turn yet."),
     (WAY_SHUT, "That way is drifted shut."),
+    (PINNED, "You are held where you stand."),
 ];
 
 /// Index into the reasons, in file order.

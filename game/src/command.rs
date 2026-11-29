@@ -431,7 +431,7 @@ fn resolve<V: Verb>(state: &mut GameState, action: &Action, verb: V) -> Exit<V::
     } else {
         asked
     };
-    if let Some(why) = attempt(state, action, verb) {
+    if let Some(why) = attempt(state, action, verb, provokes) {
         return Exit::Refused(why);
     }
     // Do.
@@ -489,7 +489,22 @@ fn commit<V: Verb>(
 
 /// Fires `Attempt<V>` for real at the actor, then at what it acts on; who
 /// refused it and why, if a part did.
-fn attempt<V: Verb>(state: &mut GameState, action: &Action, verb: V) -> Option<Why> {
+fn attempt<V: Verb>(
+    state: &mut GameState,
+    action: &Action,
+    verb: V,
+    provokes: Option<crate::opportunity::Provoked>,
+) -> Option<Why> {
+    attempt_as(state, action, verb, provokes).or_else(|| attempt_as(state, action, Any, provokes))
+}
+
+/// `attempt` for one event type: `Attempt<V>` or `Attempt<Any>`.
+fn attempt_as<V: crate::action::Reports>(
+    state: &mut GameState,
+    action: &Action,
+    verb: V,
+    provokes: Option<crate::opportunity::Provoked>,
+) -> Option<Why> {
     let mut out = Out::of(Some(action.id));
     let mut ctx = Ctx {
         world: &state.world,
@@ -507,6 +522,7 @@ fn attempt<V: Verb>(state: &mut GameState, action: &Action, verb: V) -> Option<W
     let mut ev = Attempt {
         action: action.id,
         verb,
+        provokes,
         refused: None,
     };
     let mut by = None;

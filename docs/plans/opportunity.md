@@ -2,8 +2,8 @@
 permalink: roguelike/plans/opportunity
 title: opportunity
 type: note
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 
 # Plan: opportunity (stepping away and shooting close are not free)
@@ -267,7 +267,7 @@ Settled (2026-11-29):
 
 Done when: tests pass, the report is committed with those numbers in the agent report.
 
-### 3. Styles answer it — open (development)
+### 3. Styles answer it — done (design)
 
 Settled (2026-11-29; re-tiered from design, nothing left open; builds on slice 1d):
 - **Each answer is a `Does` principle** in the style's `principles` (ADR 0019), so the level is
@@ -279,7 +279,8 @@ Settled (2026-11-29; re-tiered from design, nothing left open; builds on slice 1
   `PointBlank` is never below `ShootsFree`, so the point-blank shot itself provokes nothing.
 - **Lands** means `Hit` or `Graze` (it dealt something); `Deflected`, `Miss` and `PerfectDodge` do not.
 - **Read in `FreeBlow`'s Do, not by `Style` handlers** (slice 1d's verb): it has the blow's
-  `Struck` from `strike::run` and its `Action` from `state.turn`, and asks `style::principle` of
+  `Struck` from `strike::run` and its `Action` (built by `Action::of` as the riposte builds its
+  own, the same for the warning), and asks `style::principle` of
   each style the opportunist follows. A handler on `Done<Strike>` could not tell a free blow from any
   other strike. So the answer is scoped like every principle: a brawler's free blow with a sword
   follows Brawling only if the strike does.
@@ -297,13 +298,15 @@ Settled (2026-11-29; re-tiered from design, nothing left open; builds on slice 1
 - **ShootsFree** is the mover's: `opportunity::opportunists` takes the provoking `Action` and asks
   `style::principle` of it, so only a shot that follows Bow dancing (a short bow in hand) is
   exempt; a step never is, except `PartingShot`'s, which provokes as a shot. The `Opportunist`
-  handler has the action (`ctx.during`); `aim` builds the same `Action` through `action::preview`,
-  so the warning never names a blow that will not come.
+  handler has the action (`ctx.during`); `aim`, `step_opportunists` and the AI's `hold_ground`
+  build the same `Action` through `Action::of_verb`, so the warning never names a blow that will
+  not come. Built: `Fire`'s and `Throw`'s `Action` now carry the skills their missile's `Strike`
+  uses (`skill::missile`), so a principle scopes to a shot as it does to a strike.
 - **PointBlank**: an opportunist with the principle, a launcher wielded and a missile to nock, has
   `FreeBlow` loose a `Fire` at the mover (nested, so `MAX_REACTIONS` holds, and `SteadyClose`
   applies) in place of its `Strike`; it spends the arrow like any shot (`Gather` brings it back).
   Its reach is 1 (point-blank), whatever its bow-bump's. Without a missile it is the plain blow.
-  `Pins`/`Opens` read the shot's `Strike` the same way, should a style have both.
+  `Pins`/`Opens` do not read the shot's landing: no style has both, so it is not built.
 - **Seen before it happens**: `Threat` gains what its blow does past damage (pins, opens, a shot),
   and the aim line and the step warning say it (", free blow: the brute 70%, pins").
 

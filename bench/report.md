@@ -14,8 +14,8 @@ Damage per turn (100 ticks) over the first 10000 ticks against "One doll, adjace
 | archer @10 | 24950 | 4.20 (4.10–4.27) | 0.27 | dry: arrows |
 | bow dancer | 8700 | 2.47 (2.06–2.71) | 1.91 | dry: arrows |
 | bow dancer @10 | 34950 | 3.14 (2.68–3.47) | 1.89 | dry: arrows |
-| brawler | 5000 | 3.10 (2.95–3.22) | 2.26 | dominated by fencing lunger |
-| brawler @10 | 24950 | 3.91 (3.76–4.02) | 2.26 | dominated by fencing lunger @10 |
+| brawler | 5000 | 3.10 (2.95–3.22) | 2.26 |  |
+| brawler @10 | 24950 | 3.91 (3.76–4.02) | 2.26 |  |
 | cleaver | 5000 | 3.77 (3.62–3.89) | 2.28 |  |
 | cleaver @10 | 24950 | 4.62 (4.47–4.77) | 2.28 |  |
 | duelist | 0 | 2.09 (1.90–2.28) | 2.23 |  |

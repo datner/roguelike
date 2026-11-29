@@ -464,18 +464,19 @@ pub(crate) struct Commit<V: Reports> {
 /// (`refuse`), and may draw from its subsystem's stream: it is never a
 /// preview. A refusal here is `Refused`, its cost already spent.
 #[derive(Debug, Clone, Copy)]
-pub(crate) struct Attempt<V: Verb> {
+pub(crate) struct Attempt<V: Reports> {
     #[expect(dead_code, reason = "a part reads its own action from slice 5 on")]
     pub action: ActionId,
-    #[expect(dead_code, reason = "slice 3's `Held` is its first reader")]
+    #[expect(dead_code, reason = "no part reads the verb itself yet")]
     pub verb: V,
+    /// What the action provokes (`Verb::provokes`, as the Commit had it).
+    pub provokes: Option<crate::opportunity::Provoked>,
     /// Set by `refuse`; the bracket names who from the trace.
     pub refused: Option<ReasonId>,
 }
 
-impl<V: Verb> Attempt<V> {
+impl<V: Reports> Attempt<V> {
     /// Refuses the action for `reason`, and stops every later part.
-    #[expect(dead_code, reason = "slice 3's `Held` is its first caller")]
     pub(crate) fn refuse(mut self, reason: ReasonId) -> ControlFlow<Self, Self> {
         self.refused = Some(reason);
         ControlFlow::Break(self)

@@ -337,6 +337,15 @@ pub(crate) fn principle(world: &World, style: &Style, action: &Action, does: Doe
             .any(|p| p.does == does && level >= p.from_level)
 }
 
+/// Whether one of `creature`'s followed styles answers `action` with `does`.
+pub(crate) fn answers(world: &World, creature: Entity, action: &Action, does: Does) -> bool {
+    followed(world, creature).into_iter().any(|thing| {
+        world
+            .get::<&Style>(thing)
+            .is_ok_and(|style| principle(world, &style, action, does))
+    })
+}
+
 /// Whether one of `creature`'s followed styles has `does` switched on at its
 /// skill's level, whatever it is doing: for a principle that is not an answer
 /// to an action (bow dancing's gathering, with every action; a shot's steady
@@ -416,6 +425,10 @@ fn says(does: Does) -> &'static str {
         Does::Riposte => "after a perfect dodge, strike back once, free",
         Does::SteadyClose => "shooting with a foe alongside costs no accuracy",
         Does::Gather => "arrows on or next to your tile go back in the quiver",
+        Does::Pins => "a free blow that lands holds them where they are",
+        Does::Opens => "a free blow that lands leaves them open",
+        Does::ShootsFree => "your shots give no free blow",
+        Does::PointBlank => "your free blow is a shot, bow drawn",
     }
 }
 

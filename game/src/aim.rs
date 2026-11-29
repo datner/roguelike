@@ -4,6 +4,7 @@
 
 use hecs::Entity;
 
+use crate::action::Action;
 use crate::ammo;
 use crate::combat::{self, Dice};
 use crate::entity::{DamageTypes, Dead, Health, Name, Position};
@@ -235,11 +236,22 @@ pub fn aim(state: &GameState, shot: Shot, at: (i32, i32)) -> Option<Aim> {
         total_armor(&state.world, target).against(strike.types)
     });
     let problem = check_range(state, state.player, ready.range, at).err();
+    // The shot as `Action::of_verb` builds it, so the warning asks what the
+    // Commit will (a bow dancer's shot gives no blow).
+    let actor = state.player;
+    let shot_action = match shot {
+        Shot::Fire => Some(Action::of_verb(state, &crate::ranged::Fire { actor, at })),
+        Shot::Throw(item) => item
+            .find(&state.world, &held(state))
+            .map(|item| Action::of_verb(state, &crate::ranged::Throw { actor, item, at })),
+        Shot::Cast(_) | Shot::Technique(_) => None,
+    };
     Some(Aim {
-        provokes: if problem.is_none() {
-            crate::opportunity::shot_opportunists(state)
-        } else {
-            Vec::new()
+        provokes: match shot_action {
+            Some(action) if problem.is_none() => {
+                crate::opportunity::shot_opportunists(state, &action)
+            }
+            _ => Vec::new(),
         },
         origin,
         range: ready.range,
@@ -289,7 +301,12 @@ fn aim_cast(state: &GameState, spell: ItemRef, at: (i32, i32)) -> Option<Aim> {
     };
     let problem = check_target(state, state.player, &ready, at).err();
     let provokes = if problem.is_none() && crate::spell::is_missile(&ready) {
-        crate::opportunity::shot_opportunists(state)
+        let cast = crate::spell::Cast {
+            actor: state.player,
+            spell,
+            at,
+        };
+        crate::opportunity::shot_opportunists(state, &Action::of_verb(state, &cast))
     } else {
         Vec::new()
     };
@@ -360,7 +377,12 @@ fn aim_technique(state: &GameState, technique: ItemRef, at: (i32, i32)) -> Optio
             .collect(),
     };
     let provokes = if footprint.is_ok() && ready.loose {
-        crate::opportunity::shot_opportunists(state)
+        let perform = technique::Perform {
+            actor: state.player,
+            technique,
+            at,
+        };
+        crate::opportunity::shot_opportunists(state, &Action::of_verb(state, &perform))
     } else {
         Vec::new()
     };
