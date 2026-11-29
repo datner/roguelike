@@ -378,11 +378,10 @@ pub(crate) trait Verb: Copy + Debug + 'static {
     }
 
     /// What it does that may give a foe a free blow (docs/plans/opportunity.md):
-    /// a step, or a shot or bolt loosed. Read from the settled answer once no
-    /// part refused it; the bracket lets each foe it provokes strike before the
-    /// Do (`opportunity::punish`). An opportunist is no participant, so it answers
-    /// here, through the verb, not as a part hearing the Consider. `None`, the
-    /// default, for everything that never provokes.
+    /// a step, or a shot or bolt loosed. Read once by the bracket from the
+    /// settled answer, and carried on `Commit<Any>`, so a part at `Side::Near`
+    /// that answers every provoking verb registers once (ADR 0038). `None`,
+    /// the default, for everything that never provokes.
     fn provokes(
         &self,
         _state: &GameState,
@@ -444,6 +443,88 @@ pub(crate) struct Done<V: Reports> {
     pub action: ActionId,
     pub verb: V,
     pub exit: Exit<V::Result>,
+}
+
+/// The Commit (ADR 0038): told for real, once the actor has resolved to act
+/// and paid, to the actor, what it acts on and what stands `Near`, as
+/// `Commit<V>` and then `Commit<Any>`. Its handlers may draw and push; their
+/// answers resolve whole before the Attempt.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Commit<V: Reports> {
+    #[expect(dead_code, reason = "a part reads its own action from slice 5 on")]
+    pub action: ActionId,
+    #[expect(dead_code, reason = "no part hears a verb's own Commit yet")]
+    pub verb: V,
+    /// What the action provokes (`Verb::provokes`, read once by the bracket).
+    pub provokes: Option<crate::opportunity::Provoked>,
+}
+
+/// The Attempt (ADR 0038): the last chance, fired for real at the actor, then
+/// at what it acts on, against the world the Commit left. A part may refuse
+/// (`refuse`), and may draw from its subsystem's stream: it is never a
+/// preview. A refusal here is `Refused`, its cost already spent.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Attempt<V: Verb> {
+    #[expect(dead_code, reason = "a part reads its own action from slice 5 on")]
+    pub action: ActionId,
+    #[expect(dead_code, reason = "slice 3's `Held` is its first reader")]
+    pub verb: V,
+    /// Set by `refuse`; the bracket names who from the trace.
+    pub refused: Option<ReasonId>,
+}
+
+impl<V: Verb> Attempt<V> {
+    /// Refuses the action for `reason`, and stops every later part.
+    #[expect(dead_code, reason = "slice 3's `Held` is its first caller")]
+    pub(crate) fn refuse(mut self, reason: ReasonId) -> ControlFlow<Self, Self> {
+        self.refused = Some(reason);
+        ControlFlow::Break(self)
+    }
+}
+
+/// How far from an action a bystander hears its Commit (`Side::Near`): the
+/// longest melee reach, a weapon that strikes through.
+pub(crate) const NEAR: i32 = 2;
+
+/// Who hears an action's Commit at `Side::Near`, in `SpawnSeq` order:
+/// everything with a `Position` within `NEAR` of the actor's tile or of what
+/// it acts on (a creature's tile, or the tile: a step's destination), that
+/// `sides` does not already tell, and that `listens` (holds a part that
+/// answers there).
+pub(crate) fn near(
+    world: &World,
+    action: &Action,
+    listens: impl Fn(Entity) -> bool,
+) -> Vec<Entity> {
+    let at = |entity: Entity| {
+        world
+            .get::<&Position>(entity)
+            .ok()
+            .map(|pos| (pos.x, pos.y))
+    };
+    let mut centres: Vec<(i32, i32)> = at(action.actor).into_iter().collect();
+    match action.on {
+        On::Tile(x, y) => centres.push((x, y)),
+        on => centres.extend(on.entity().and_then(at)),
+    }
+    let told = sides(world, action);
+    let mut found: Vec<(SpawnSeq, Entity)> = world
+        .query::<(Entity, &Position, &SpawnSeq)>()
+        .iter()
+        .filter(|(entity, pos, _)| {
+            centres
+                .iter()
+                .any(|&(x, y)| (pos.x - x).abs().max((pos.y - y).abs()) <= NEAR)
+                && !told.iter().any(|&(heard, _)| heard == *entity)
+        })
+        .map(|(entity, _, seq)| (*seq, entity))
+        .collect();
+    found.sort_by_key(|&(seq, _)| seq);
+    found
+        .into_iter()
+        .map(|(_, entity)| entity)
+        .filter(|&entity| listens(entity))
+        .collect()
 }
 
 /// What the Consider yields: the settled answer, who refused it, and which
@@ -664,6 +745,57 @@ mod tests {
                 reason: rooted
             })]
         );
+    }
+
+    #[test]
+    fn a_refusal_at_the_consider_costs_no_energy() {
+        let mut state = bare_state();
+        let player = state.player;
+        state.blueprints = state
+            .blueprints
+            .clone()
+            .with_reasons(Reasons::listing(&["rooted"]));
+        state.world.insert_one(player, Rooted).unwrap();
+        state.world.insert_one(player, Energy(cost::MOVE)).unwrap();
+        state
+            .events
+            .on::<Consider<Move>, Rooted>(prio::TEST_PART, Side::Actor, |ctx, _, ev| {
+                let reason = ctx.blueprints.reasons().id("rooted").unwrap();
+                ev.refuse(reason)
+            });
+
+        state.run(step(player).into());
+
+        assert_eq!(energy(&state, player), cost::MOVE);
+    }
+
+    #[test]
+    fn an_action_nobody_answers_is_considered_once() {
+        let mut state = bare_state();
+        let player = state.player;
+        state.world.insert_one(player, Watched).unwrap();
+        let asked = watch(&mut state, Side::Actor, |_, ev: &Consider<Move>| ev.ask.to);
+
+        state.run(step(player).into());
+
+        assert_eq!(asked.borrow().len(), 1);
+    }
+
+    #[test]
+    fn a_commit_is_heard_near_the_action_and_not_beyond() {
+        let mut state = bare_state();
+        let player = state.player;
+        let (x, y) = at(&state, player);
+        let near = goblin(&mut state, x + NEAR, y);
+        let far = goblin(&mut state, x + NEAR + 1, y + NEAR + 1);
+        for who in [near, far] {
+            state.world.insert_one(who, Watched).unwrap();
+        }
+        let heard = watch(&mut state, Side::Near, |ctx, _: &Commit<Any>| ctx.holder);
+
+        state.run(Wait { actor: player }.into());
+
+        assert_eq!(*heard.borrow(), [near]);
     }
 
     #[test]

@@ -3,7 +3,7 @@ permalink: roguelike/plans/opportunity
 title: opportunity
 type: note
 status: open
-open_slices: 3
+open_slices: 2
 ---
 
 # Plan: opportunity (stepping away and shooting close are not free)
@@ -198,7 +198,7 @@ and perception reads the player's view. No behaviour changes; every test passes 
 
 Done when: none of the four takes a `&GameState`, `scripts/check.sh --changed` is green.
 
-### 1d. The intent is heard — open (design)
+### 1d. The intent is heard — done (design)
 
 Build ADR 0038's bracket and move the free blow onto it.
 
@@ -206,7 +206,7 @@ Build ADR 0038's bracket and move the free blow onto it.
   `Commit<V>` and `Commit<Any>` to the actor, what it acts on, and `Side::Near`. `Commit<Any>`
   carries what the verb provokes (`Verb::provokes`, computed once by the bracket), so a part that
   answers every provoking verb registers once.
-- `Side::Near` in `event.rs`/`action::sides`: everything with a `Position` within `NEAR` (2, the
+- `Side::Near` in `event.rs`/`action::near`: everything with a `Position` within `NEAR` (2, the
   longest melee reach: a weapon that strikes through) of the actor's tile, of what it acts on, and
   for a step of its destination, that is not a participant, in `SpawnSeq` order; for every action,
   nested ones included (ADR 0038). Gather only holders of a component with a `Near` handler for
@@ -219,7 +219,8 @@ Build ADR 0038's bracket and move the free blow onto it.
   handlers yet; slice 3 adds `Held`). A refusal here is `Refused`, its cost spent.
 - The free blow becomes the `Opportunist` part's handler on `Commit<Any>` at `Near`: if it is
   among `opportunity::opportunists(&ctx.sight(), …)` for the action (slice 1c3), it reacts with a
-  `FreeBlow { opportunist, mover }` verb
+  `FreeBlow { opportunist, mover, provoked }` verb (`provoked` words the line: "steps away" or
+  "shoots")
   (in `opportunity.rs`, no cost) whose Do logs the line and brackets the `Strike` nested
   (`strike::run`), so slice 3 reads how it landed. `opportunity::punish` and its call in
   `bracket` go.

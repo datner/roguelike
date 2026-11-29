@@ -51,6 +51,10 @@ pub const STUMBLES: i32 = 100;
 /// `Done<Strike>`, a perfect dodge: a followed style's Riposte strikes back.
 pub const RIPOSTE: i32 = 100;
 
+/// `Commit<Any>` at `Near`: an `Opportunist` foe answers a mover's intent to
+/// step out of its reach or shoot inside it with its free blow.
+pub const OPPORTUNIST: i32 = 100;
+
 /// `Consider<Strike>`, tests only: `testkit::SureHits` makes every blow its
 /// holder gives or takes land, after everything else has had its say.
 #[cfg(test)]

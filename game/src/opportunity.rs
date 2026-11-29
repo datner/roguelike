@@ -1,17 +1,22 @@
 //! Opportunity (docs/plans/opportunity.md): a creature that steps out of a
 //! foe's melee reach, or shoots, throws or casts a bolt inside it, gives that
-//! foe a free blow. The blow is a reaction to the provoking action, struck
-//! before its Do while the mover is still in reach. An opportunist is no
-//! participant of that action, so it is not asked as a part: the verb says
-//! what it provokes (`Verb::provokes`) and the bracket calls `punish`.
+//! foe a free blow. The blow answers the mover's intent (ADR 0038): the verb
+//! says what it provokes (`Verb::provokes`), the bracket tells it on
+//! `Commit<Any>`, and an `Opportunist` within `NEAR` hears it there and
+//! reacts with a `FreeBlow`, resolved before the mover's Attempt.
+
+use std::ops::ControlFlow;
 
 use hecs::Entity;
 
-use crate::action::Cause;
+use crate::action::{Action, Any, Asked, Cause, Commit, On, Verb};
+use crate::command::Command;
 use crate::entity::{Dead, Dozing, Fleeing, Opportunist, Position, SpawnSeq};
+use crate::event::{EventRegistry, Side};
 use crate::grammar::Subject;
+use crate::prio;
 use crate::state::GameState;
-use crate::strike::Strike;
+use crate::strike::{Strike, Struck};
 
 /// What an action does that may give a foe its free blow.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -137,33 +142,77 @@ pub(crate) fn opportunists(
         .collect()
 }
 
-/// Each opportunist strikes `mover` once, now, inside the provoking action's
-/// bracket (`action`), before its Do: a plain melee `Strike` with its own
-/// weapon, caused as a reaction, so it counts toward `MAX_REACTIONS`, costs
-/// the opportunist no time and ends no chain of a form. It does not stop the
-/// mover; its `Damage` is queued, so it lands after the Do.
-pub(crate) fn punish(
-    state: &mut GameState,
-    action: crate::action::ActionId,
-    mover: Entity,
-    provoked: Provoked,
-) {
-    for foe in opportunists(
-        &state.sight(),
-        &state.blueprints,
-        state.now,
-        mover,
-        provoked,
-    ) {
-        let Some(dice) = crate::combat::strike(&state.world, state.blueprints.skills(), foe) else {
-            continue;
+/// The `Opportunist` part answers a mover's Commit (ADR 0038): heard at
+/// `Side::Near` on `Commit<Any>`, it reacts with a `FreeBlow` if it is among
+/// the `opportunists` of what the action provokes. Its answer resolves whole
+/// before the mover's Attempt, so a blow that kills the mover ends its action
+/// `Interrupted`.
+pub(crate) fn register(registry: &mut EventRegistry) {
+    registry.on::<Commit<Any>, Opportunist>(prio::OPPORTUNIST, Side::Near, |ctx, _, ev| {
+        let (Some(provoked), Some(action)) = (ev.provokes, ctx.during) else {
+            return ControlFlow::Continue(ev);
         };
+        let (opportunist, mover) = (ctx.holder, action.actor);
+        if opportunists(&ctx.sight(), ctx.blueprints, ctx.now, mover, provoked)
+            .contains(&opportunist)
+        {
+            ctx.out.react(
+                FreeBlow {
+                    opportunist,
+                    mover,
+                    provoked,
+                }
+                .into(),
+            );
+        }
+        ControlFlow::Continue(ev)
+    });
+}
+
+/// An opportunist's free blow at `mover`, for what it `provoked`: a reaction
+/// to the mover's Commit, so it counts toward `MAX_REACTIONS`, costs the
+/// opportunist no time and ends no chain of a form. Its Do logs the line and
+/// brackets one plain melee `Strike` with the opportunist's own weapon,
+/// nested, and reports how it landed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct FreeBlow {
+    pub opportunist: Entity,
+    pub mover: Entity,
+    pub provoked: Provoked,
+}
+
+impl Verb for FreeBlow {
+    const NAME: &'static str = "FreeBlow";
+    type Ask = ();
+    type Result = Option<Struck>;
+
+    fn actor(&self) -> Entity {
+        self.opportunist
+    }
+
+    fn on(&self, _state: &GameState) -> On {
+        On::Creature(self.mover)
+    }
+
+    fn participants(&self) -> [Option<Entity>; 2] {
+        [Some(self.opportunist), Some(self.mover)]
+    }
+
+    fn cost(&self, _state: &GameState) -> Option<i64> {
+        None
+    }
+
+    fn ask(&self, _state: &GameState) -> Self::Ask {}
+
+    fn act(self, state: &mut GameState, action: &Action, _asked: Asked<()>) -> Option<Struck> {
+        let (foe, mover) = (self.opportunist, self.mover);
+        let dice = crate::combat::strike(&state.world, state.blueprints.skills(), foe)?;
         if mover == state.player
             || foe == state.player
             || crate::ai::can_see_player(&state.sight(), foe)
         {
             let as_ = Subject::of(&state.world, mover);
-            let doing = match provoked {
+            let doing = match self.provoked {
                 Provoked::Step { .. } => as_.verb("step") + " away",
                 Provoked::Shot => as_.verb("shoot"),
             };
@@ -174,8 +223,14 @@ pub(crate) fn punish(
         crate::strike::run(
             state,
             Strike::of(foe, mover, dice),
-            Some(Cause::Reaction(action)),
-        );
+            Some(Cause::Consequence(action.id)),
+        )
+    }
+}
+
+impl From<FreeBlow> for Command {
+    fn from(verb: FreeBlow) -> Self {
+        Command::FreeBlow(verb, None)
     }
 }
 
@@ -331,6 +386,53 @@ mod tests {
         let (mut state, _) = standoff(&[(6, 5), (6, 6)]);
         step(&mut state, Dir::W);
         assert_eq!(blows(&state), 2);
+    }
+
+    fn at_death_door(state: &mut GameState, who: Entity) {
+        state.world.get::<&mut Health>(who).unwrap().current = 1;
+    }
+
+    #[test]
+    fn a_free_blow_that_kills_the_mover_interrupts_its_step() {
+        let (mut state, _) = standoff(&[(6, 5)]);
+        let player = state.player;
+        at_death_door(&mut state, player);
+        step(&mut state, Dir::W);
+        assert_eq!(blows(&state), 1);
+        assert!(health(&state, player) <= 0);
+        assert_eq!(
+            *state.world.get::<&Position>(player).unwrap(),
+            Position { x: 5, y: 5 },
+            "the blow lands before the step, and the dead take none"
+        );
+    }
+
+    #[test]
+    fn a_free_blow_that_kills_the_thrower_keeps_the_throw_in_hand() {
+        let (mut state, _) = standoff(&[(6, 5)]);
+        let player = state.player;
+        at_death_door(&mut state, player);
+        let rock = thing("rock")
+            .item()
+            .throwable(
+                5,
+                (1, 1),
+                crate::entity::Stat::Strength,
+                &[crate::damage_type::DamageTypeId::BLUNT],
+            )
+            .carried_by(player)
+            .make(&mut state);
+        let throw = crate::ranged::Throw {
+            actor: player,
+            item: rock,
+            at: (5, 8),
+        };
+        state.run(throw.into());
+        assert_eq!(blows(&state), 1);
+        assert!(
+            state.world.get::<&Position>(rock).is_err(),
+            "the rock is never loosed"
+        );
     }
 
     #[test]

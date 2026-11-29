@@ -87,11 +87,21 @@ fire(Consider<Strike>, defender)       holders = [defender, chainmail, OffBalanc
   prio 400 DESPERATE → …
 ```
 
+- A fire names its side: `Actor`, `On` or `Near`. A handler registers `Actor`, `On`, `Both`
+  (`Actor` and `On`) or `Near`; `Both` never hears `Near`.
+- **`Near`** is a bystander's side (ADR 0038), told only an action's Commit: everything with a
+  `Position` within `action::NEAR` (2, the longest melee reach) of the actor's tile or of what it
+  acts on (a creature's tile, or the tile: a step's destination), that `sides` does not already
+  tell, in `SpawnSeq` order (`action::near`). Every action is told, nested ones included. Only
+  holders of a part with a `Near` handler for the event are gathered
+  (`EventRegistry::heard_at`, then `hears`), so an event nobody answers there costs one lookup.
+  Each part judges for itself whether it answers; nothing in `bracket` decides for it.
+
 ## Ways to fire
 
 | How | RNG | What handlers push goes to | For |
 |---|---|---|---|
-| `command::bracket(state, verb, cause)` | Consider: clone, discarded; Done: real combat stream | Consider: discarded; Done: `push` to `commands`, `react` to `set_off` | every action: every verb's command (the plain ones in `verbs.rs`, `Move`, `Wait`, `Damage`, `Strike`, `Fire`, `Throw`, `Land`, `Cast`, `Pay`, `Perform`), and `Burst`, run by `spell::detonate` |
+| `command::bracket(state, verb, cause)` | Consider: clone, discarded; Commit, Attempt, Done: real combat stream | Consider: discarded; Commit: its own queues, drained before the Attempt; Attempt, Done: `push` to `commands`, `react` to `set_off` | every action: every verb's command (the plain ones in `verbs.rs`, `Move`, `Wait`, `Damage`, `Strike`, `Fire`, `Throw`, `Land`, `Cast`, `Pay`, `Perform`), and `Burst`, run by `spell::detonate` |
 | `command::dispatch(state, target, side, ev)` (tests only) | real combat stream | `push` to `commands`, `react` to `set_off` | a test telling a part one Done by hand |
 
 - Questions are what make previews safe: `combat::odds`, `spell::inspect_cast` and
@@ -105,7 +115,7 @@ fire(Consider<Strike>, defender)       holders = [defender, chainmail, OffBalanc
 
 ## The bracket (`game/src/action.rs`, `command::bracket`)
 
-Every action runs as Consider, Do, Done (ADR 0037). A **verb** is a `Copy` struct with
+Every action runs as Consider, Commit, Attempt, Do, Done (ADR 0037, 0038). A **verb** is a `Copy` struct with
 `impl Verb`; its `Command` variant holds it and its `Cause` (`Consequence(id)` or `Reaction(id)`; `None` for a root,
 such as the player's input or an AI's choice). `apply_commands` sends it to `bracket`, which:
 
@@ -136,27 +146,38 @@ such as the player's input or an AI's choice). `apply_commands` sends it to `bra
    spell's or technique's name) and `{need}` (a technique's first unmet need), and nothing else
    (`reason::check` refuses it at load). `Why` carries no payload: the caller that words the
    refusal fills both through `Reasons::words`;
-4. unless refused, lets **bystanders** answer first: if `Verb::provokes` (from the settled `Ask`)
-   says the action gives a free blow (a step that goes somewhere, `Move`; a shot, throw or bolt
-   that will be loosed, `Fire`, `Throw`, a bolt's `Cast`, a shooting `Perform`), each foe
-   `opportunity::opportunists` finds (`Opportunist`, awake, not off balance, not fleeing, perceiving the
-   mover, its melee reach covering the mover and, for a step, not where it goes) strikes now:
-   `opportunity::punish` logs the line and brackets one plain `Strike` each, nested, caused as a
-   `Reaction` of this action, so it counts toward `MAX_REACTIONS` and costs the opportunist nothing.
-   An opportunist is no participant, so it answers through the verb, not as a part hearing the
-   Consider; a preview never reaches this step. The strike's `Damage` is queued, so it lands after
-   the Do, and nothing here stops the mover (docs/plans/opportunity.md). ADR 0038 replaces this
-   step with Commit and Consider (opportunity slice 1d), after which a lethal blow stops the action;
-5. charges the verb's `cost` (only if the actor is its root's actor: a step pushed
-   on someone else's turn is free) and runs the **Do**, `Verb::act`, with the `Asked`. The Do is
+   A refusal here costs nothing: the mover never resolved to act (ADR 0038);
+4. unless refused, **Commits** (ADR 0038; never in a preview): charges the verb's `cost` (only if
+   the actor is its root's actor: a step pushed on someone else's turn is free), then tells
+   `Commit<V>` and then `Commit<Any>`, for real, at the actor, at what it acts on, and at
+   `Side::Near` (see Who receives an event). Both carry what the action provokes
+   (`Verb::provokes`, read once from the settled `Ask`: a step that goes somewhere, `Move`; a
+   shot, throw or bolt that will be loosed, `Fire`, `Throw`, a bolt's `Cast`, a shooting
+   `Perform`), so a part answering every provoking verb registers once, on `Commit<Any>`. The
+   answers resolve whole before the Attempt, consequences included: `bracket` swaps `commands`
+   and `set_off` for empty queues, drains them with the applier's loop (`command::drain`) and
+   swaps them back, so a free blow's `Damage` and `Die` land first and nothing queued earlier runs
+   among them. The free blow is such an answer: the `Opportunist` part, heard at `Near`, reacts
+   with a `FreeBlow` (`opportunity.rs`, no cost) if `opportunity::opportunists` finds it
+   (awake, not off balance, not fleeing, perceiving the mover through `ctx.sight()`, its melee
+   reach covering the mover and, for a step, not where it goes); `FreeBlow`'s Do logs the line
+   and brackets one plain `Strike`, nested (`strike::run`), and reports how it landed;
+5. **Attempts**, the last chance against the world the Commit left: a dead or gone participant
+   ends the action `Interrupted` (a mover a free blow killed never takes its step or looses its
+   shot); if any Commit answer ran, the Consider is asked again, so the Do's `Asked` is fresh;
+   then `Attempt<V>` is fired for real at the actor, then at what it acts on. A part may refuse
+   there (`ev.refuse(reason)`) and may draw: it is never a preview. A refusal at the Attempt (or
+   at the second Consider) is `Refused`, its cost already spent;
+6. runs the **Do**, `Verb::act`, with the `Asked`. The Do is
    the only mutation, fires no event, and returns the verb's `Result`. What it pushes is stamped
    caused by it, a `Consequence` on `commands` and a `Reaction` on `set_off`, so a Do never names
    its own cause;
-6. records the `Exit` (`Did(result)`, `Refused(why)` or `Interrupted`) in the turn, then fires
+7. records the `Exit` (`Did(result)`, `Refused(why)` or `Interrupted`) in the turn, then fires
    `Done<V>` and then `Done<Any>`, for real, at the actor, then at what it acted on, whatever the
    exit.
 
 - `action::preview(state, verb)` is step 3 alone: what the Do would get now.
+- An action no part answers at its Commit is considered once; one answered, twice.
 - What the Do pushes reaches `commands` before the Done fires, so it runs before anything the
   Done's handlers push.
 - `GameState.turn` holds every action the turn has caused, with cause, exit and result

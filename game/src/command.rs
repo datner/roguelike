@@ -4,7 +4,8 @@ use hecs::Entity;
 use rand::RngExt;
 
 use crate::action::{
-    Action, Any, Asked, Cause, Done, Exit, How, MAX_REACTIONS, On, Reach, Verb, Why,
+    Action, Any, Asked, Attempt, Cause, Commit, Done, Exit, How, MAX_REACTIONS, On, Reach, Verb,
+    Why,
 };
 use crate::ammo;
 use crate::combat;
@@ -16,7 +17,7 @@ use crate::entity::{
     Strikes, Summoned, Weapon,
 };
 use crate::equipment;
-use crate::event::{Ctx, Out, settle};
+use crate::event::{Ctx, Out, Side, settle};
 use crate::fov;
 use crate::fx;
 use crate::grammar::Subject;
@@ -123,6 +124,9 @@ pub(crate) enum Command {
     Pay(spell::Pay, Option<Cause>),
     /// Perform `technique`, which `actor` knows, at the tile `at` (ADR 0024).
     Perform(crate::technique::Perform, Option<Cause>),
+    /// An opportunist's free blow at a mover, its answer to the mover's
+    /// Commit (`opportunity.rs`).
+    FreeBlow(crate::opportunity::FreeBlow, Option<Cause>),
     /// Test verbs (`testkit`, the proof that a new verb is contained): a
     /// creature eats; a creature resists another.
     #[cfg(test)]
@@ -243,6 +247,7 @@ impl Command {
             Command::Cast(verb, None) => Command::Cast(verb, cause),
             Command::Pay(verb, None) => Command::Pay(verb, cause),
             Command::Perform(verb, None) => Command::Perform(verb, cause),
+            Command::FreeBlow(verb, None) => Command::FreeBlow(verb, cause),
             #[cfg(test)]
             Command::Eat(verb, None) => Command::Eat(verb, cause),
             #[cfg(test)]
@@ -263,6 +268,15 @@ impl GameState {
 
 /// Drains the command queue. This is the only code that mutates the world.
 pub(crate) fn apply_commands(state: &mut GameState) {
+    drain(state);
+    // Both queues are empty: the turn's actions have all resolved.
+    state.turn.clear();
+}
+
+/// Applies `commands`, then what was `set_off`, until both are empty, or
+/// drops the rest at `MAX_COMMANDS_PER_STEP`. A Commit's answers are drained
+/// here too, nested, on queues of their own (`bracket`).
+fn drain(state: &mut GameState) {
     let mut applied = 0;
     // What an action set off waits until the action has resolved whole.
     while let Some(command) = state
@@ -277,7 +291,6 @@ pub(crate) fn apply_commands(state: &mut GameState) {
             state.log.push(format!(
                 "Error: command limit ({MAX_COMMANDS_PER_STEP}) reached; dropped {dropped} queued commands."
             ));
-            state.turn.clear();
             return;
         }
         applied += 1;
@@ -324,6 +337,7 @@ pub(crate) fn apply_commands(state: &mut GameState) {
             Command::Cast(verb, cause) => bracket(state, verb, cause),
             Command::Pay(verb, cause) => bracket(state, verb, cause),
             Command::Perform(verb, cause) => bracket(state, verb, cause),
+            Command::FreeBlow(verb, cause) => bracket(state, verb, cause),
             #[cfg(test)]
             Command::Eat(verb, cause) => bracket(state, verb, cause),
             #[cfg(test)]
@@ -331,27 +345,20 @@ pub(crate) fn apply_commands(state: &mut GameState) {
             _ => apply_unbracketed(state, command),
         }
     }
-    // Both queues are empty: the turn's actions have all resolved.
-    state.turn.clear();
 }
 
-/// Runs `verb` as one action (ADR 0037): mint it into `state.turn`; if a
-/// participant is dead or gone it ends `Interrupted`, if it is too many
-/// reactions deep `Refused` (`exhausted`); otherwise ask its Consider, and
-/// unless a part refused it, charge its actor and run its Do. Then tell its
-/// `Done<V>` and `Done<Any>`, whatever the exit. What the Do pushes is queued
-/// before what the Done's handlers push.
+/// Runs `verb` as one action (ADR 0037, 0038): mint it into `state.turn`; if
+/// a participant is dead or gone it ends `Interrupted`, if it is too many
+/// reactions deep `Refused` (`exhausted`); otherwise Consider, Commit,
+/// Attempt and Do (`resolve`). Then tell its `Done<V>` and `Done<Any>`,
+/// whatever the exit. What the Do pushes is queued before what the Done's
+/// handlers push.
 pub(crate) fn bracket<V: Verb>(state: &mut GameState, verb: V, cause: Option<Cause>) {
     let id = state.turn.mint(Action::of_verb(state, &verb), cause);
     let Some(action) = state.turn.action(id).cloned() else {
         return;
     };
-    let gone = verb
-        .participants()
-        .into_iter()
-        .flatten()
-        .any(|entity| !state.world.contains(entity) || state.world.satisfies::<&Dead>(entity));
-    let exit = if gone {
+    let exit = if gone(state, &verb) {
         Exit::Interrupted
     } else if state.turn.depth(id) > MAX_REACTIONS {
         Exit::Refused(Why {
@@ -359,39 +366,7 @@ pub(crate) fn bracket<V: Verb>(state: &mut GameState, verb: V, cause: Option<Cau
             reason: state.blueprints.reasons().exhausted(),
         })
     } else {
-        let asked = crate::action::consider(state, &action, verb);
-        match asked.refused {
-            Some(why) => Exit::Refused(why),
-            None => {
-                // Foes it leaves or shoots past strike first, while it is
-                // still in their reach (docs/plans/opportunity.md).
-                if let Some(provoked) = verb.provokes(state, &asked.ask) {
-                    crate::opportunity::punish(state, id, action.actor, provoked);
-                }
-                // Only the turn's own actor pays: a step taken on someone
-                // else's turn costs nothing, as a riposte does.
-                let root = state
-                    .turn
-                    .action(state.turn.root(id))
-                    .map(|root| root.actor);
-                if let Some(cost) = verb.cost(state)
-                    && root == Some(action.actor)
-                {
-                    charge(state, action.actor, cost);
-                }
-                let (pushed, set_off) = (state.commands.len(), state.set_off.len());
-                let result = verb.act(state, &action, asked);
-                // What the Do pushed is caused by it: a consequence, or a
-                // reaction if it went to `set_off` (an unbracketed riposte).
-                for command in state.commands.iter_mut().skip(pushed) {
-                    *command = command.caused_by(Some(Cause::Consequence(id)));
-                }
-                for command in state.set_off.iter_mut().skip(set_off) {
-                    *command = command.caused_by(Some(Cause::Reaction(id)));
-                }
-                Exit::Did(result)
-            }
-        }
+        resolve(state, &action, verb)
     };
     state.turn.end(id, exit);
     tell(
@@ -414,10 +389,180 @@ pub(crate) fn bracket<V: Verb>(state: &mut GameState, verb: V, cause: Option<Cau
     );
 }
 
+/// Whether one of `verb`'s participants is dead or gone.
+fn gone<V: Verb>(state: &GameState, verb: &V) -> bool {
+    verb.participants()
+        .into_iter()
+        .flatten()
+        .any(|entity| !state.world.contains(entity) || state.world.satisfies::<&Dead>(entity))
+}
+
+/// Consider, Commit, Attempt, Do (ADR 0038). A refusal at the Consider costs
+/// nothing; past it the actor has resolved to act and paid.
+fn resolve<V: Verb>(state: &mut GameState, action: &Action, verb: V) -> Exit<V::Result> {
+    let id = action.id;
+    let asked = crate::action::consider(state, action, verb);
+    if let Some(why) = asked.refused {
+        return Exit::Refused(why);
+    }
+    // Commit. Only the turn's own actor pays: a step taken on someone else's
+    // turn costs nothing, as a riposte does.
+    let root = state
+        .turn
+        .action(state.turn.root(id))
+        .map(|root| root.actor);
+    if let Some(cost) = verb.cost(state)
+        && root == Some(action.actor)
+    {
+        charge(state, action.actor, cost);
+    }
+    let provokes = verb.provokes(state, &asked.ask);
+    let answered = commit(state, action, verb, provokes);
+    // Attempt: the last chance, against the world the Commit left.
+    if gone(state, &verb) {
+        return Exit::Interrupted;
+    }
+    let asked = if answered {
+        let again = crate::action::consider(state, action, verb);
+        if let Some(why) = again.refused {
+            return Exit::Refused(why);
+        }
+        again
+    } else {
+        asked
+    };
+    if let Some(why) = attempt(state, action, verb) {
+        return Exit::Refused(why);
+    }
+    // Do.
+    let (pushed, set_off) = (state.commands.len(), state.set_off.len());
+    let result = verb.act(state, action, asked);
+    // What the Do pushed is caused by it: a consequence, or a reaction if it
+    // went to `set_off` (an unbracketed riposte).
+    for command in state.commands.iter_mut().skip(pushed) {
+        *command = command.caused_by(Some(Cause::Consequence(id)));
+    }
+    for command in state.set_off.iter_mut().skip(set_off) {
+        *command = command.caused_by(Some(Cause::Reaction(id)));
+    }
+    Exit::Did(result)
+}
+
+/// Tells `Commit<V>`, then `Commit<Any>`, to the actor, what it acts on and
+/// what stands `Near`, and resolves their answers whole, consequences
+/// included, on queues of their own: nothing queued earlier runs among them,
+/// and their `Damage` and `Die` land before the Attempt. Whether any part
+/// answered.
+fn commit<V: Verb>(
+    state: &mut GameState,
+    action: &Action,
+    verb: V,
+    provokes: Option<crate::opportunity::Provoked>,
+) -> bool {
+    let commands = std::mem::take(&mut state.commands);
+    let set_off = std::mem::take(&mut state.set_off);
+    let id = action.id;
+    tell_near(
+        state,
+        action,
+        Commit {
+            action: id,
+            verb,
+            provokes,
+        },
+    );
+    tell_near(
+        state,
+        action,
+        Commit {
+            action: id,
+            verb: Any,
+            provokes,
+        },
+    );
+    let answered = !state.commands.is_empty() || !state.set_off.is_empty();
+    drain(state);
+    state.commands = commands;
+    state.set_off = set_off;
+    answered
+}
+
+/// Fires `Attempt<V>` for real at the actor, then at what it acts on; who
+/// refused it and why, if a part did.
+fn attempt<V: Verb>(state: &mut GameState, action: &Action, verb: V) -> Option<Why> {
+    let mut out = Out::of(Some(action.id));
+    let mut ctx = Ctx {
+        world: &state.world,
+        map: &state.map,
+        visible: &state.visible,
+        player: state.player,
+        blueprints: &state.blueprints,
+        now: state.now,
+        during: Some(action),
+        turn: &state.turn,
+        holder: Entity::DANGLING,
+        rng: &mut state.rngs.combat,
+        out: &mut out,
+    };
+    let mut ev = Attempt {
+        action: action.id,
+        verb,
+        refused: None,
+    };
+    let mut by = None;
+    for (target, at) in crate::action::sides(&state.world, action) {
+        let flow =
+            state
+                .events
+                .fire_traced(&mut ctx, target, at, ev, &mut |holder, before, after| {
+                    if before.refused.is_none() && after.refused.is_some() {
+                        by = Some(holder);
+                    }
+                });
+        let stopped = flow.is_break();
+        ev = settle(flow);
+        if stopped {
+            break;
+        }
+    }
+    let (pushed, reacted) = out.into_parts();
+    state.commands.extend(pushed);
+    state.set_off.extend(reacted);
+    ev.refused.map(|reason| Why {
+        by: by.unwrap_or(action.actor),
+        reason,
+    })
+}
+
 /// Fires a Done at `action`'s actor, then at what it acted on, for real:
 /// handlers draw from the combat stream, their consequences go to
 /// `commands` and their reactions to `set_off`.
 fn tell<E: Clone + 'static>(state: &mut GameState, action: &Action, ev: E) {
+    let heard = crate::action::sides(&state.world, action);
+    tell_to(state, action, &heard, ev);
+}
+
+/// `tell`, and then at each bystander `Side::Near` that holds a part
+/// answering `E` there (gathered only if some handler of `E` hears it).
+fn tell_near<E: Clone + 'static>(state: &mut GameState, action: &Action, ev: E) {
+    let mut heard = crate::action::sides(&state.world, action);
+    if state.events.heard_at::<E>(Side::Near) {
+        let near = crate::action::near(&state.world, action, |entity| {
+            state.events.hears::<E>(&state.world, entity, Side::Near)
+        });
+        heard.extend(near.into_iter().map(|entity| (entity, Side::Near)));
+    }
+    tell_to(state, action, &heard, ev);
+}
+
+/// Fires `ev` for real at each of `heard`, in order, until a handler stops
+/// it.
+fn tell_to<E: Clone + 'static>(
+    state: &mut GameState,
+    action: &Action,
+    heard: &[(Entity, Side)],
+    ev: E,
+) {
     let mut out = Out::of(Some(action.id));
     let mut ctx = Ctx {
         world: &state.world,
@@ -433,7 +578,7 @@ fn tell<E: Clone + 'static>(state: &mut GameState, action: &Action, ev: E) {
         out: &mut out,
     };
     let mut ev = ev;
-    for (target, at) in crate::action::sides(&state.world, action) {
+    for &(target, at) in heard {
         let flow = state.events.fire(&mut ctx, target, at, ev);
         let stopped = flow.is_break();
         ev = settle(flow);
@@ -498,7 +643,8 @@ fn apply_unbracketed(state: &mut GameState, command: Command) {
         | Command::Wake(..)
         | Command::Cast(..)
         | Command::Pay(..)
-        | Command::Perform(..) => {}
+        | Command::Perform(..)
+        | Command::FreeBlow(..) => {}
         #[cfg(test)]
         Command::Eat(..) | Command::Resist(..) => {}
         Command::Notice { actor, at } => crate::ai::remember(state, actor, at),

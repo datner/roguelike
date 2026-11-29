@@ -27,13 +27,10 @@ use crate::time::Tick;
 /// Fixed and typed, grown only by an ADR (0037): no container.
 pub(crate) struct Ctx<'a> {
     pub world: &'a World,
-    #[expect(dead_code, reason = "read by `sight`, which 1d's handler first calls")]
     pub map: &'a Map,
     /// The player's view and who the player is: what perception reads
     /// (`sight`), so a handler perceives from a `Ctx` alone (ADR 0038).
-    #[expect(dead_code, reason = "read by `sight`, which 1d's handler first calls")]
     pub visible: &'a Grid<bool>,
-    #[expect(dead_code, reason = "read by `sight`, which 1d's handler first calls")]
     pub player: Entity,
     /// Content, so a handler can name a skill or part without the state.
     pub blueprints: &'a Blueprints,
@@ -56,10 +53,6 @@ pub(crate) struct Ctx<'a> {
 
 impl<'a> Ctx<'a> {
     /// The player's view, for perception (ADR 0038).
-    #[expect(
-        dead_code,
-        reason = "the Opportunist handler of slice 1d is its first caller"
-    )]
     pub(crate) fn sight(&self) -> Sight<'a> {
         Sight {
             world: self.world,
@@ -73,18 +66,22 @@ impl<'a> Ctx<'a> {
 /// Which end of an action a handler hears (ADR 0037): a Consider and a Done
 /// are fired at the actor, then at what it acts on, and a handler names the
 /// side it listens on, so armor softens the blows its wearer takes, never
-/// the ones it gives. A fire names `Actor` or `On`; `Both` is for handlers.
+/// the ones it gives. A fire names `Actor`, `On` or `Near`; `Both` is for
+/// handlers, and hears `Actor` and `On`, never `Near`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Side {
     Actor,
     On,
     Both,
+    /// A bystander: what stands within `action::NEAR` of the actor or of what
+    /// it acts on, and is neither (ADR 0038). Only a Commit is told here.
+    Near,
 }
 
 impl Side {
     /// Whether a handler registered on `self` hears a fire at `at`.
     fn hears(self, at: Side) -> bool {
-        self == Side::Both || self == at
+        self == at || (self == Side::Both && at != Side::Near)
     }
 }
 
@@ -215,6 +212,21 @@ impl EventRegistry {
         self.calls::<E>(ctx.world, target, at)
             .into_iter()
             .try_fold(ev, |ev, (entry, holder)| (entry.call)(ctx, holder, ev))
+    }
+
+    /// Whether any handler of `E` hears side `at`: one lookup, so an event
+    /// nobody answers there costs no search for who might.
+    pub fn heard_at<E: 'static>(&self, at: Side) -> bool {
+        self.handlers
+            .get(&TypeId::of::<E>())
+            .and_then(|list| list.downcast_ref::<Vec<Entry<E>>>())
+            .is_some_and(|entries| entries.iter().any(|entry| entry.side.hears(at)))
+    }
+
+    /// Whether `E` fired at `target` on side `at` runs any handler: `target`
+    /// or one of its attachments holds a part that answers it there.
+    pub fn hears<E: 'static>(&self, world: &World, target: Entity, at: Side) -> bool {
+        !self.calls::<E>(world, target, at).is_empty()
     }
 
     /// The handlers `E` fired at `target` on side `at` runs, in order: `E`'s

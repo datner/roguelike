@@ -862,7 +862,8 @@ pub struct SprintAi;
 pub struct Roams;
 
 /// It strikes a foe that steps out of its reach, or shoots inside it: a free
-/// blow (docs/plans/opportunity.md, `opportunity::punish`). On the base
+/// blow (docs/plans/opportunity.md), its answer at `Side::Near` to the
+/// mover's Commit (`opportunity::register`, ADR 0038). On the base
 /// creature, so every creature and the player has it; content may take it off.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Opportunist;
