@@ -122,6 +122,8 @@ you which meaning keeps the bare word.
 - **action kind** — what the floor bot chose on one turn of a fight, as the bench counts it: bump, shaped bump, a technique or spell by name, shot, step back, approach, wait. **won fight** — one that ended with no enemy in view, the build alive and a foe dead.
 - **word list** — `docs/words.md`: the lines a player reads that a plan changed, before and after, which the owner corrects in place.
 - **brief** — the prompt a spawned agent gets (global CLAUDE.md, Writing for agents).
+- **line class** — what a log line is about (`LineClass`: hurt, struck, missed, opening, status, death, growth, hint, plain), decided in `game` from the action that pushed it; the gui colours and bands by it (plan `log-colour`). Say: a **line kind** (`LineKind`) is what a push site says; the class is derived.
+- **rail** — the log's left gutter, three lanes that draw what caused what, git-history style; a chain starts at its actor's glyph. **lasting thread** — a rail lane joining an effect's start line to the lines it later causes (a bleed's ticks).
 
 ## Relations
 
