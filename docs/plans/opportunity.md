@@ -3,7 +3,7 @@ permalink: roguelike/plans/opportunity
 title: opportunity
 type: note
 status: open
-open_slices: 2
+open_slices: 1
 ---
 
 # Plan: opportunity (stepping away and shooting close are not free)
@@ -239,7 +239,7 @@ in slice 1c3; the part is `Opportunist` (slice 1c2). The question, as the blocke
 
 Done when: the tests pass, `opportunity::punish` is gone, `scripts/check.sh --changed` is green.
 
-### 2. Hostiles choose — open (development)
+### 2. Hostiles choose — done (development)
 
 Settled (2026-11-29):
 - **The test is `opportunists`, nothing new.** `ai::plan` asks `opportunity::opportunists` for the step

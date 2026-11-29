@@ -10,6 +10,7 @@
         Appearance(glyph: 'g', fg: (200, 180, 80), bg: (0, 0, 0), sprite: "goblin"),
         Health(current: 7, max: 7),
         Skirmish,
+        Skittish,
         Draws,
         TakesCover,
         Skills({"Archery": 2, "Bow": 2, "Melee": 1}),

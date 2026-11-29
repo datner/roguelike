@@ -112,12 +112,79 @@ pub(crate) fn decide(state: &GameState, actor: Entity) -> Command {
 /// The one list of branches behind `decide` and `intent`. A step into a closed
 /// door is told apart as an opening, so the forecast says so.
 fn plan(state: &GameState, actor: Entity) -> Plan {
-    match branches(state, actor) {
+    let plan = match branches(state, actor) {
         Plan::Step(gait, dir) if gait != Gait::Follow && opens_a_door(state, actor, dir) => {
             Plan::Open(dir)
         }
         plan => plan,
+    };
+    hold_ground(state, actor, plan)
+}
+
+/// A creature that is not in flight and not `Skittish` does not take a step or
+/// a shot that gives a foe its free blow (ADR 0038, `opportunity::opportunists`,
+/// the same answer the warning reads): it bumps the first opportunist, or waits
+/// when none is beside it. A fleer and a `Skittish` creature go anyway.
+fn hold_ground(state: &GameState, actor: Entity, plan: Plan) -> Plan {
+    use crate::action::Verb;
+    let world = &state.world;
+    let Ok(me) = world.get::<&Position>(actor).map(|p| *p) else {
+        return plan;
+    };
+    let provoked = match plan {
+        Plan::Step(Gait::Flee | Gait::Rally, _) => return plan,
+        Plan::Step(_, dir) => {
+            let (dx, dy) = dir.delta();
+            let to = (me.x + dx, me.y + dy);
+            if !crate::command::walks_to(state, actor, to) {
+                return plan;
+            }
+            crate::opportunity::Provoked::Step { to }
+        }
+        Plan::Cast { spell, at, .. } => {
+            let cast = crate::spell::Cast { actor, spell, at };
+            if cast.provokes(state, &cast.ask(state)).is_none() {
+                return plan;
+            }
+            crate::opportunity::Provoked::Shot
+        }
+        Plan::Perform { technique, at, .. } => {
+            let perform = technique::Perform {
+                actor,
+                technique,
+                at,
+            };
+            if perform.provokes(state, &()).is_none() {
+                return plan;
+            }
+            crate::opportunity::Provoked::Shot
+        }
+        _ => return plan,
+    };
+    if world.satisfies::<&crate::entity::Skittish>(actor) || fleeing(state, actor) {
+        return plan;
     }
+    let foes = crate::opportunity::opportunists(
+        &state.sight(),
+        &state.blueprints,
+        state.now,
+        actor,
+        provoked,
+    );
+    let Some(&foe) = foes.first() else {
+        return plan;
+    };
+    let Ok(at) = world.get::<&Position>(foe).map(|p| *p) else {
+        return Plan::Wait;
+    };
+    if chebyshev(me, at) != 1 {
+        return Plan::Wait;
+    }
+    let toward = ((at.x - me.x).signum(), (at.y - me.y).signum());
+    Dir::ALL
+        .into_iter()
+        .find(|dir| dir.delta() == toward)
+        .map_or(Plan::Wait, |dir| Plan::Bump(dir, foe))
 }
 
 fn branches(state: &GameState, actor: Entity) -> Plan {
@@ -1970,6 +2037,68 @@ mod tests {
         state.world.get::<&mut Health>(goblin).unwrap().current = 1;
         assert_eq!(kind_of(&state, goblin), IntentKind::Fleeing);
         let (state, archer) = archer_at(Position { x: 2, y: 1 });
+        assert_eq!(kind_of(&state, archer), IntentKind::BackingOff);
+    }
+
+    fn bump_west(actor: Entity) -> Command {
+        Command::from(Move { actor, dir: Dir::W })
+    }
+
+    #[test]
+    fn a_non_skittish_archer_at_your_elbow_bumps_instead_of_backing_off() {
+        let (mut state, archer) = archer_at(Position { x: 2, y: 1 });
+        state
+            .world
+            .remove_one::<crate::entity::Skittish>(archer)
+            .unwrap();
+        assert_eq!(kind_of(&state, archer), IntentKind::Strikes);
+        assert_eq!(decide(&state, archer), bump_west(archer));
+    }
+
+    #[test]
+    fn a_skittish_archer_steps_away_and_gives_the_free_blow() {
+        let (state, archer) = archer_at(Position { x: 2, y: 1 });
+        let intent = intent(&state, archer).unwrap();
+        assert_eq!(intent.kind, IntentKind::BackingOff);
+        assert!(intent.provokes);
+    }
+
+    #[test]
+    fn a_fleeing_goblin_steps_away_though_not_skittish() {
+        let data = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
+        let mut state = crate::state::tests::bare_state_with(data);
+        let goblin = state
+            .spawn(Spawn::blueprint("Goblin").with(Position { x: 2, y: 1 }))
+            .unwrap();
+        see_everything(&mut state);
+        state
+            .world
+            .insert_one(
+                goblin,
+                Morale {
+                    flee_below: 25,
+                    again_below: 13,
+                    calm: 1000,
+                },
+            )
+            .unwrap();
+        state.world.get::<&mut Health>(goblin).unwrap().current = 1;
+        assert!(!state.world.satisfies::<&crate::entity::Skittish>(goblin));
+        let intent = intent(&state, goblin).unwrap();
+        assert_eq!(intent.kind, IntentKind::Fleeing);
+        assert!(intent.provokes);
+    }
+
+    #[test]
+    fn a_non_skittish_archer_beside_an_off_balance_foe_steps_away() {
+        let (mut state, archer) = archer_at(Position { x: 2, y: 1 });
+        state
+            .world
+            .remove_one::<crate::entity::Skittish>(archer)
+            .unwrap();
+        let player = state.player;
+        crate::effect::unbalance(&mut state, player);
+        crate::command::apply_commands(&mut state);
         assert_eq!(kind_of(&state, archer), IntentKind::BackingOff);
     }
 

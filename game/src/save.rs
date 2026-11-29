@@ -31,8 +31,8 @@ use crate::entity::{
 };
 use crate::entity::{
     BaseHealth, Desperate, Dozing, Drawn, Draws, Fleeing, Hardiness, Left, Loosed, Noted,
-    Opportunist, Quiet, Rallies, Roams, Route, Skirmish, Sleeps, SprintAi, Sprinting, Steadied,
-    Strode, Stumbles, TakesCover, Telegraph, WindUp, Wounds,
+    Opportunist, Quiet, Rallies, Roams, Route, Skirmish, Skittish, Sleeps, SprintAi, Sprinting,
+    Steadied, Strode, Stumbles, TakesCover, Telegraph, WindUp, Wounds,
 };
 use crate::explore::ExploreItems;
 use crate::map::Grid;
