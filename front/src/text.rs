@@ -1,8 +1,9 @@
 //! Text the player reads in panels, as rows of segments a frontend styles: the character sheet, the equipment list, an item's name. Built once here so every frontend says the same thing.
 
 use game::{
-    ExploreItems, GameState, Intent, IntentKind, ItemView, LineKind, PhaseView, PlaceView, Rgb,
-    Stat, capitalize, character_sheet, equipment_view, inspect, intents, place_view, styles,
+    ExploreItems, GameState, Intent, IntentKind, ItemView, LineClass, LineKind, Mark, PhaseView,
+    PlaceView, Rgb, Stat, capitalize, character_sheet, equipment_view, inspect, intents,
+    place_view, styles,
 };
 
 /// A run of text and how to show it.
@@ -160,14 +161,307 @@ pub const LOG_PAGE: usize = 4;
 ///
 /// `back` lines are left off the newest end (the scrolled log,
 /// docs/plans/log-scroll.md); 0 is the newest.
+///
+/// The unwrapped, railless text: what `gui` draws until it takes `log_rows`.
 pub fn log(state: &GameState, rows: usize, why: bool, back: usize) -> Vec<Row> {
-    log_window(state, rows, why, back).0
+    log_rows(state, rows, usize::MAX / 2, why, back, u64::MAX)
+        .into_iter()
+        .map(|row| row.text)
+        .collect()
 }
 
-/// How many lines lie before the first one `log` shows for the same arguments.
-pub fn log_older(state: &GameState, rows: usize, why: bool, back: usize) -> usize {
-    let shown = log_window(state, rows, why, back).1;
+/// How many lines lie before the first one `log_rows` shows for the same arguments.
+pub fn log_older(state: &GameState, rows: usize, width: usize, why: bool, back: usize) -> usize {
+    let shown = log_blocks(state, rows, width, why, back).0.len();
     state.log.len().saturating_sub(back + shown)
+}
+
+/// Lines `LOG_ROWS` rows show at `back`.
+fn log_shown(state: &GameState, width: usize, why: bool, back: usize) -> usize {
+    log_blocks(state, LOG_ROWS, width, why, back).0.len()
+}
+
+/// `back` after PageUp: the lines shown minus one, so one overlaps and a page
+/// of wrapped lines skips none; stops where the oldest line is at the top.
+pub fn log_page_back(state: &GameState, width: usize, why: bool, back: usize) -> usize {
+    let step = log_shown(state, width, why, back).saturating_sub(1).max(1);
+    let len = state.log.len();
+    let oldest = (0..len)
+        .find(|&b| b + log_shown(state, width, why, b) >= len)
+        .unwrap_or(0);
+    (back + step).min(oldest.max(back))
+}
+
+/// `back` after PageDown: the largest step that still keeps the line that was
+/// newest on the page in view.
+pub fn log_page_forward(state: &GameState, width: usize, why: bool, back: usize) -> usize {
+    let mut step = log_shown(state, width, why, back)
+        .saturating_sub(1)
+        .clamp(1, back.max(1))
+        .min(back);
+    while step > 1 {
+        let to = back - step;
+        if (to + log_shown(state, width, why, to)).saturating_sub(1) >= back {
+            break;
+        }
+        step -= 1;
+    }
+    back - step
+}
+
+/// Cells the rail takes from the strip: three lanes and a space.
+pub const RAIL_CELLS: usize = 4;
+/// Rows the log box holds.
+pub const LOG_ROWS: usize = LOG_PAGE + 1;
+/// The strip's width before a frontend says (`Session::set_log_width`).
+pub const LOG_WIDTH: usize = 120;
+
+/// One cell of the rail. It names a shape or an actor's glyph, never a colour:
+/// the frontend styles shapes quietly and draws an actor in its own colour.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Rail {
+    Blank,
+    Shape(char),
+    Actor(char, Rgb),
+}
+
+/// A row of the log as drawn: lanes 1 to 3 (lasting thread, chain, reactions),
+/// the class its line has, whether the line is new since the player's last
+/// input, and the text (a wrapped line's rows each carry the class).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LogRow {
+    pub rail: [Rail; 3],
+    pub class: LineClass,
+    pub fresh: bool,
+    pub text: Row,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Part {
+    Head,
+    Cont,
+    Why,
+}
+
+struct Block {
+    number: u64,
+    mark: Mark,
+    rows: Vec<(Part, Row)>,
+}
+
+/// `text` broken at spaces into rows of at most `width` cells; a word longer
+/// than a row is split.
+fn wrap(text: &str, width: usize) -> Vec<String> {
+    let width = width.max(1);
+    let mut out = Vec::new();
+    let mut cur = String::new();
+    let mut len = 0;
+    for word in text.split_whitespace() {
+        let mut word: Vec<char> = word.chars().collect();
+        loop {
+            if len == 0 {
+                if word.len() <= width {
+                    len = word.len();
+                    cur.extend(word);
+                    break;
+                }
+                out.push(word.drain(..width).collect());
+            } else if len + 1 + word.len() <= width {
+                len += 1 + word.len();
+                cur.push(' ');
+                cur.extend(word);
+                break;
+            } else {
+                out.push(std::mem::take(&mut cur));
+                len = 0;
+            }
+        }
+    }
+    if !cur.is_empty() || out.is_empty() {
+        out.push(cur);
+    }
+    out
+}
+
+/// The window's lines, oldest first, each as its rows; and the marks of the
+/// `back` newer lines left off.
+fn log_blocks(
+    state: &GameState,
+    rows: usize,
+    width: usize,
+    why: bool,
+    back: usize,
+) -> (Vec<Block>, Vec<Mark>) {
+    let mut blocks: Vec<Block> = Vec::new();
+    let mut below = Vec::new();
+    if rows == 0 {
+        return (blocks, below);
+    }
+    let pushed = state.log.pushed();
+    let width = width.saturating_sub(RAIL_CELLS).max(1);
+    let mut used = 0;
+    for (i, (line, because, kind, mark)) in state.log.recent_with_mark(usize::MAX).enumerate() {
+        if i < back {
+            below.push(mark);
+            continue;
+        }
+        let mut body: Vec<(Part, Row)> = wrap(line, width)
+            .into_iter()
+            .enumerate()
+            .map(|(n, text)| {
+                let seg = match kind {
+                    LineKind::Growth => Seg::Bright(text),
+                    LineKind::Event => Seg::Plain(text),
+                    LineKind::Hint => Seg::Quiet(text),
+                };
+                (if n == 0 { Part::Head } else { Part::Cont }, vec![seg])
+            })
+            .collect();
+        if why && let Some(because) = because {
+            for text in wrap(because, width.saturating_sub(2)) {
+                body.push((Part::Why, vec![Seg::Quiet(format!("  {text}"))]));
+            }
+        }
+        if used + body.len() > rows {
+            if !blocks.is_empty() {
+                break;
+            }
+            // Too long for the whole box: its last rows, the rest above.
+            body.drain(..body.len() - rows);
+        }
+        used += body.len();
+        blocks.push(Block {
+            number: pushed.saturating_sub(i as u64),
+            mark,
+            rows: body,
+        });
+        if used >= rows {
+            break;
+        }
+    }
+    blocks.reverse();
+    (blocks, below)
+}
+
+fn actor(mark: &Mark) -> Rail {
+    mark.glyph.map_or(Rail::Shape('\u{2022}'), |(glyph, rgb)| {
+        Rail::Actor(glyph, rgb)
+    })
+}
+
+/// The window's rail (docs/plans/log-colour.md). Built from the window alone:
+/// a parent above it enters from the top, a child below it (`below`, the
+/// marks of the newer lines left off) leaves through the bottom.
+fn rail_rows(blocks: &[Block], below: &[Mark], settled: bool, seen: u64) -> Vec<LogRow> {
+    // The chain of each line: its root's number, or the parent's when the root
+    // lies above the window.
+    let mut chain: Vec<u64> = Vec::with_capacity(blocks.len());
+    for (k, block) in blocks.iter().enumerate() {
+        chain.push(match block.mark.parent {
+            None => block.number,
+            Some(p) => blocks[..k]
+                .iter()
+                .position(|other| other.number == p)
+                .map_or(p, |j| chain[j]),
+        });
+    }
+    let goes_on = |k: usize| {
+        chain[k + 1..].contains(&chain[k])
+            || below.iter().any(|m| {
+                m.parent.is_some_and(|p| {
+                    blocks
+                        .iter()
+                        .enumerate()
+                        .any(|(j, o)| chain[j] == chain[k] && o.number == p)
+                })
+            })
+    };
+    // A reaction's run: its first line has the reactor's glyph, the rest none.
+    let run_first = |k: usize| {
+        blocks[k].mark.glyph.is_some()
+            || !(k > 0 && blocks[k - 1].mark.reaction && chain[k - 1] == chain[k])
+    };
+    let run_goes_on = |k: usize| {
+        blocks.get(k + 1).is_some_and(|next| {
+            next.mark.reaction && next.mark.glyph.is_none() && chain[k + 1] == chain[k]
+        })
+    };
+    // Lane 1: the newest lasting thread in the window.
+    let chosen = blocks.iter().filter_map(|b| b.mark.lasting).max();
+    let opener = chosen.and_then(|t| blocks.iter().position(|b| b.number == t));
+    let last_join = chosen.and_then(|t| blocks.iter().rposition(|b| b.mark.lasting == Some(t)));
+    let leaves = chosen.is_some_and(|t| below.iter().any(|m| m.lasting == Some(t)));
+
+    let pipe = Rail::Shape('\u{2502}');
+    let mut out = Vec::new();
+    for (k, block) in blocks.iter().enumerate() {
+        let m = &block.mark;
+        for (part, text) in &block.rows {
+            let head = *part == Part::Head;
+            let lane1 = match chosen {
+                Some(t) if head && m.lasting == Some(t) => {
+                    let ends = Some(k) == last_join && !leaves && m.class == LineClass::Status;
+                    Rail::Shape(if ends { '\u{256f}' } else { '\u{2524}' })
+                }
+                Some(t) if head && block.number == t => Rail::Shape('\u{256d}'),
+                _ if head && m.lasting.is_some() => Rail::Shape('\u{2506}'),
+                Some(_)
+                    if opener.is_none_or(|o| k > o || (k == o && !head))
+                        && (leaves || last_join.is_some_and(|l| k < l)) =>
+                {
+                    pipe
+                }
+                _ => Rail::Blank,
+            };
+            let on = if goes_on(k) { pipe } else { Rail::Blank };
+            let (lane2, lane3) = match (m.reaction, head) {
+                (true, true) => {
+                    let first = run_first(k);
+                    let lane2 = if first { Rail::Shape('\u{2570}') } else { on };
+                    let lane3 = if first {
+                        actor(m)
+                    } else if run_goes_on(k) {
+                        pipe
+                    } else {
+                        Rail::Shape('\u{256f}')
+                    };
+                    (lane2, lane3)
+                }
+                (false, true) => {
+                    let node = if m.parent.is_none() {
+                        actor(m)
+                    } else {
+                        Rail::Shape(if goes_on(k) { '\u{251c}' } else { '\u{2514}' })
+                    };
+                    (node, Rail::Blank)
+                }
+                (true, false) => (on, if run_goes_on(k) { pipe } else { Rail::Blank }),
+                (false, false) => (on, Rail::Blank),
+            };
+            out.push(LogRow {
+                rail: [lane1, lane2, lane3],
+                class: m.class,
+                fresh: settled && block.number > seen,
+                text: text.clone(),
+            });
+        }
+    }
+    out
+}
+
+/// The log's last `rows` rows as drawn, oldest first, wrapped to `width` cells
+/// (the rail's `RAIL_CELLS` included); `seen` is `pushed` at the player's last
+/// input, which decides `fresh`; `back` as for `log`.
+pub fn log_rows(
+    state: &GameState,
+    rows: usize,
+    width: usize,
+    why: bool,
+    back: usize,
+    seen: u64,
+) -> Vec<LogRow> {
+    let (blocks, below) = log_blocks(state, rows, width, why, back);
+    rail_rows(&blocks, &below, back == 0, seen)
 }
 
 /// The log box's title: `Log`, or with `back` > 0 how many lines are older.
@@ -177,36 +471,6 @@ pub fn log_title(back: usize, older: usize) -> String {
     } else {
         format!("Log  \u{2191} {older} older")
     }
-}
-
-/// The rows, and how many log lines they hold.
-fn log_window(state: &GameState, rows: usize, why: bool, back: usize) -> (Vec<Row>, usize) {
-    let mut out: Vec<Row> = Vec::new();
-    let mut lines = 0;
-    for (line, because, kind) in state.log.recent_with_kind(usize::MAX).skip(back) {
-        if out.len() >= rows {
-            break;
-        }
-        lines += 1;
-        if why && let Some(because) = because {
-            out.push(vec![Seg::Quiet(format!("  {because}"))]);
-        }
-        out.push(vec![match kind {
-            LineKind::Growth => Seg::Bright(line.clone()),
-            LineKind::Event => Seg::Plain(line.clone()),
-            LineKind::Hint => Seg::Quiet(line.clone()),
-        }]);
-        if out.len() >= rows {
-            break;
-        }
-    }
-    if out.len() > rows {
-        // A why row took the last place: its line is cut, so it isn't shown.
-        lines -= 1;
-    }
-    out.truncate(rows);
-    out.reverse();
-    (out, lines)
 }
 
 /// The death screen's text (docs/glossary.md, account): a dead character's

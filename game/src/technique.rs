@@ -1919,6 +1919,24 @@ mod tests {
         assert_eq!(head.glyph, tripper);
     }
 
+    /// docs/plans/log-colour.md: the brute's own action is a chain of its own,
+    /// started with the brute's glyph, never one that follows the player's.
+    #[test]
+    fn a_brutes_own_action_starts_a_new_chain_with_its_glyph() {
+        let (mut state, brute) = brute_beside_player();
+        swing(&mut state, brute);
+        let lines = crate::testkit::marked(&state);
+        let (_, _, first) = lines.last().expect("the swing says something");
+        assert_eq!(first.parent, None);
+        let brutes = state
+            .world
+            .get::<&crate::entity::Appearance>(brute)
+            .ok()
+            .map(|look| (look.glyph, look.fg));
+        assert!(brutes.is_some());
+        assert_eq!(first.glyph, brutes, "{lines:?}");
+    }
+
     #[test]
     fn a_headbutt_staggers_a_wind_up_and_leaves_it_open() {
         let (mut state, brute, headbutt) = winding_brute_and("Headbutt");

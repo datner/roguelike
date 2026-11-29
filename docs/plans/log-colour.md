@@ -3,7 +3,7 @@ permalink: roguelike/plans/log-colour
 title: log-colour
 type: note
 status: open
-open_slices: 2
+open_slices: 1
 ---
 
 # Plan: log-colour — a log that is read: colour, bands, the rail, and no cut lines
@@ -138,7 +138,15 @@ Struck/Missed, and a riposte; the brute's own later hit is not tested (a tick's 
   thread; a saved and loaded log has `Plain` marks.
 Done when: those tests pass and `scripts/check.sh --changed` is quiet.
 
-### 2. Rail and wrap in `front` — open (development)
+### 2. Rail and wrap in `front` — done (development)
+As built: the plan's `log` is `text::log_rows(state, rows, width, why, back, seen)` and `Session::log_view`;
+the old four-argument `text::log` stays (railless, unwrapped) so `gui` compiles until slice 3 switches
+and deletes it. A line that does not fit the rows left is left off whole (only the newest, if taller than
+the box, shows its last rows). `├` marks a chain line that more of its chain follows, else `└` (the
+plan's sketch shows `├` on "You start bleeding.", but the tick starts its own chain). `╯` closes lane 1
+at a last joiner that is a `Status` line (an expiry), else `┤`. A reaction's first line draws `╰` in
+lane 2 and the reactor's glyph in lane 3; the rest of its run `│`, then `╯`. `MessageLog::push_marked`
+(game) lets `front` tests draw a thread.
 - `front/src/text.rs`: `log` takes `width` and returns `LogRow { rail: [Rail; 3], class, fresh,
   text: Row }` (a new type; `Rail` names the glyph or an actor glyph, never a colour); wraps by
   words; builds the rail from the window (entering and leaving edges, why rows, wrapped rows).

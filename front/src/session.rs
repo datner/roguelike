@@ -12,7 +12,9 @@ use crate::crafting::{Batch, CraftAction, Making, Recipes, batch_action};
 use crate::input::{Input, OverlayInput};
 use crate::overlay::{Overlay, OverlayAction, Tab, Views};
 use crate::targeting::{self, AimAction, Aiming, Chooser, ChooserAction, LookAction, Looking};
-use crate::text::{self, LOG_PAGE};
+use crate::text;
+#[cfg(test)]
+use crate::text::LOG_PAGE;
 
 /// What takes the keys, and what is drawn over the map.
 #[derive(Debug)]
@@ -85,6 +87,11 @@ pub struct Session {
     log_back: usize,
     /// `MessageLog::pushed` as last seen, to tell a new line.
     log_seen: u64,
+    /// `pushed` when the player last pressed a key (a scroll key aside): the
+    /// lines above it are fresh and the log draws them lifted.
+    log_input: u64,
+    /// The log strip's width in cells, told by the frontend each frame.
+    log_width: usize,
     /// Inputs that took a turn or started a run (docs/plans/calibration.md).
     keypresses: u64,
     /// The step just refused with a warning (`game::step_warning`): pressed
@@ -150,6 +157,8 @@ impl Session {
             why: false,
             log_back: 0,
             log_seen,
+            log_input: log_seen,
+            log_width: text::LOG_WIDTH,
             keypresses: 0,
             warned: None,
             told: (false, false),
@@ -277,7 +286,25 @@ impl Session {
     /// How many log lines lie before the first one `text::log` shows for
     /// `rows` rows, for the box's title.
     pub fn log_older(&self, rows: usize) -> usize {
-        text::log_older(&self.state, rows, self.why, self.log_back)
+        text::log_older(&self.state, rows, self.log_width, self.why, self.log_back)
+    }
+
+    /// The frontend tells the log strip's width in cells (rail included), so
+    /// lines wrap and a page counts the lines it shows.
+    pub fn set_log_width(&mut self, width: usize) {
+        self.log_width = width;
+    }
+
+    /// The log's last `rows` rows as drawn: rail, class, freshness and text.
+    pub fn log_view(&self, rows: usize) -> Vec<text::LogRow> {
+        text::log_rows(
+            &self.state,
+            rows,
+            self.log_width,
+            self.why,
+            self.log_back,
+            self.log_input,
+        )
     }
 
     pub fn stop_auto(&mut self) {
@@ -386,6 +413,7 @@ impl Session {
             Input::Game(InputEvent::LogBack | InputEvent::LogForward)
         ) {
             self.log_back = 0;
+            self.log_input = self.state.log.pushed();
         }
         // A warning holds for the very next key only.
         let warned = self.warned.take();
@@ -465,10 +493,12 @@ impl Session {
             InputEvent::Practice => self.auto = Some(Auto::Practice),
             InputEvent::Why => {}
             InputEvent::LogBack => {
-                let kept = state.log.len().saturating_sub(LOG_PAGE + 1);
-                self.log_back = (self.log_back + LOG_PAGE).min(kept);
+                self.log_back = text::log_page_back(state, self.log_width, self.why, self.log_back);
             }
-            InputEvent::LogForward => self.log_back = self.log_back.saturating_sub(LOG_PAGE),
+            InputEvent::LogForward => {
+                self.log_back =
+                    text::log_page_forward(state, self.log_width, self.why, self.log_back);
+            }
             InputEvent::Help => self.mode = Mode::Help { scroll: 0 },
             InputEvent::Rest => self.auto = Some(Auto::Rest),
             InputEvent::Look => {
@@ -1601,13 +1631,179 @@ mod tests {
         // Now the why shows: the box holds 2 lines and a half, so the older count follows.
         session.why = true;
         let rows = log_rows(&session, true);
-        assert_eq!(rows.len(), 5);
+        assert_eq!(rows.len(), 4, "a line that does not fit whole is left off");
         let older = session.log_older(5);
         assert_eq!(older, 12 - LOG_PAGE - 2);
         assert_eq!(crate::text::log_title(0, 0), "Log");
         assert_eq!(
             crate::text::log_title(session.log_back(), older),
             format!("Log  \u{2191} {older} older")
+        );
+    }
+
+    /// A row as the owner reads it: the three lanes, then the text.
+    fn drawn(row: &crate::text::LogRow) -> String {
+        use crate::text::Rail;
+        let lanes: String = row
+            .rail
+            .iter()
+            .map(|lane| match lane {
+                Rail::Blank => ' ',
+                Rail::Shape(shape) => *shape,
+                Rail::Actor(glyph, _) => *glyph,
+            })
+            .collect();
+        format!("{lanes} {}", crate::text::flat(&row.text))
+    }
+
+    fn marked_log(lines: &[(&str, Option<&str>, game::Mark)]) -> Session {
+        let mut state = state();
+        state.log = Default::default();
+        for (text, why, mark) in lines {
+            state.log.push_marked(*text, *why, *mark);
+        }
+        Session::new(state, "hero")
+    }
+
+    fn mark(class: game::LineClass, parent: Option<u64>, glyph: Option<char>) -> game::Mark {
+        game::Mark {
+            class,
+            parent,
+            glyph: glyph.map(|glyph| (glyph, game::Rgb(200, 200, 200))),
+            ..Default::default()
+        }
+    }
+
+    /// The trigger of docs/plans/log-colour.md.
+    fn trigger() -> Session {
+        use game::LineClass::*;
+        let tick = game::Mark {
+            lasting: Some(4),
+            ..mark(Hurt, None, None)
+        };
+        marked_log(&[
+            (
+                "The goblin brute staggers.",
+                None,
+                mark(Opening, None, Some('@')),
+            ),
+            ("It starts reeling.", None, mark(Opening, Some(1), None)),
+            ("You take 1 damage.", None, mark(Hurt, None, Some('g'))),
+            ("You start bleeding.", None, mark(Status, Some(3), None)),
+            ("You take 1 damage.", None, tick),
+        ])
+    }
+
+    #[test]
+    fn the_rail_draws_the_trigger_rows() {
+        let session = trigger();
+        let rows: Vec<String> = session.log_view(5).iter().map(drawn).collect();
+        assert_eq!(
+            rows,
+            [
+                " @  The goblin brute staggers.",
+                " \u{2514}  It starts reeling.",
+                " g  You take 1 damage.",
+                "\u{256d}\u{2514}  You start bleeding.",
+                "\u{2524}\u{2022}  You take 1 damage.",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_parent_above_the_window_enters_from_the_top() {
+        let mut session = trigger();
+        session.log_back = 3;
+        let rows = session.log_view(1);
+        // "It starts reeling." alone: its chain began above, so it is a child, not a root.
+        assert_eq!(drawn(&rows[0]), " \u{2514}  It starts reeling.");
+        assert!(
+            rows.iter().all(|row| !row.fresh),
+            "scrolled back: nothing fresh"
+        );
+    }
+
+    #[test]
+    fn a_child_below_the_window_leaves_through_its_bottom() {
+        let mut session = trigger();
+        session.log_back = 4;
+        session.set_log_width(crate::text::RAIL_CELLS + 14);
+        let rows: Vec<String> = session.log_view(5).iter().map(drawn).collect();
+        assert_eq!(
+            rows,
+            [" @  The goblin", " \u{2502}  brute", " \u{2502}  staggers."]
+        );
+    }
+
+    #[test]
+    fn a_line_longer_than_the_box_shows_its_last_rows() {
+        let mut session = logged(0);
+        session.state.log.push("aaaa bbbb cccc dddd eeee ffff");
+        session.set_log_width(crate::text::RAIL_CELLS + 10);
+        let rows = session.log_view(2);
+        let text: Vec<String> = rows
+            .iter()
+            .map(|row| crate::text::flat(&row.text))
+            .collect();
+        assert_eq!(text, ["cccc dddd", "eeee ffff"]);
+        assert_eq!(session.log_older(2), 0, "the line is shown, in part");
+    }
+
+    #[test]
+    fn page_up_over_wrapped_lines_skips_none() {
+        let mut state = state();
+        state.log = Default::default();
+        for i in 0..9 {
+            state.log.push(format!("line {i} xxxxxxxxxxxx"));
+        }
+        let mut session = Session::new(state, "hero");
+        session.set_log_width(crate::text::RAIL_CELLS + 14);
+        let mut seen = std::collections::BTreeSet::new();
+        loop {
+            for row in session.log_view(crate::text::LOG_ROWS) {
+                if let Some(head) = crate::text::flat(&row.text).strip_prefix("line ") {
+                    seen.insert(head.chars().next().unwrap_or('?'));
+                }
+            }
+            let before = session.log_back();
+            session.handle(Input::Game(InputEvent::LogBack));
+            if session.log_back() == before {
+                break;
+            }
+        }
+        assert_eq!(seen.len(), 9, "{seen:?}");
+    }
+
+    #[test]
+    fn a_why_row_carries_the_lanes_that_pass_through_and_no_node() {
+        use game::LineClass::Plain;
+        let mut session = marked_log(&[
+            ("A.", None, mark(Plain, None, Some('@'))),
+            ("B.", Some("because"), mark(Plain, Some(1), None)),
+            ("C.", None, mark(Plain, Some(1), None)),
+        ]);
+        session.why = true;
+        let rows: Vec<String> = session.log_view(5).iter().map(drawn).collect();
+        assert_eq!(
+            rows,
+            [
+                " @  A.",
+                " \u{251c}  B.",
+                " \u{2502}    because",
+                " \u{2514}  C."
+            ]
+        );
+    }
+
+    #[test]
+    fn lines_new_since_the_last_input_are_fresh_until_scrolled_back() {
+        let mut session = logged(6);
+        assert!(session.log_view(5).iter().all(|row| !row.fresh));
+        session.state.log.push("new");
+        let rows = session.log_view(5);
+        assert_eq!(
+            rows.iter().map(|row| row.fresh).collect::<Vec<_>>(),
+            [false, false, false, false, true]
         );
     }
 

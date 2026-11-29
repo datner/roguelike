@@ -264,6 +264,15 @@ impl MessageLog {
         }
     }
 
+    /// A line with the mark given, as if a resolving action had stamped it:
+    /// lets `front`'s tests draw a thread without playing the fight.
+    pub fn push_marked(&mut self, message: impl Into<String>, why: Option<&str>, mark: Mark) {
+        self.push_line(message, why.map(str::to_string), LineKind::Event);
+        if let Some(last) = self.marks.back_mut() {
+            *last = mark;
+        }
+    }
+
     fn push_line(&mut self, message: impl Into<String>, why: Option<String>, kind: LineKind) {
         let mark = self.mark_for(kind, self.pushed + 1);
         self.messages.push_back(message.into());
