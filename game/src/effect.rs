@@ -167,6 +167,23 @@ pub(crate) fn apply_effect(
     blueprint: BlueprintId,
     giver: Option<Entity>,
 ) {
+    // Every line an opening makes (the stagger, the effect's start) is an
+    // `Opening` to the log.
+    let opening = state
+        .blueprints
+        .by_id(blueprint)
+        .is_some_and(ResolvedBlueprint::is_opening);
+    state.log.making_opening(opening);
+    make_effect(state, target, blueprint, giver);
+    state.log.making_opening(false);
+}
+
+fn make_effect(
+    state: &mut GameState,
+    target: Entity,
+    blueprint: BlueprintId,
+    giver: Option<Entity>,
+) {
     if !state.world.contains(target) {
         return;
     }
@@ -242,7 +259,14 @@ pub(crate) fn apply_effect(
         && !state.world.satisfies::<&Quiet>(effect)
     {
         let subject = Subject::of(&state.world, target);
+        let before = state.log.pushed();
         state.log.push(subject.sentence("start", &name));
+        // Its later lines (a bleed's damage, its end) join this one.
+        if state.log.pushed() > before
+            && let Ok(seq) = state.world.get::<&SpawnSeq>(effect).map(|seq| seq.0)
+        {
+            state.log.opened(seq);
+        }
     }
 
     let interval = state
@@ -717,6 +741,49 @@ mod tests {
             assert!(attachments(&state, dummy).len() <= 1, "tick {tick}");
         }
         assert_eq!(state.world.get::<&Health>(dummy).unwrap().current, 95);
+    }
+
+    /// The trigger of docs/plans/log-colour.md: "You start bleeding." opens a
+    /// lasting thread, and the tick's and the expiry's lines join it.
+    #[test]
+    fn a_bleeds_lines_join_the_thread_its_start_line_opened() {
+        use crate::state::LineClass;
+        let mut state = quiet_state();
+        apply_bleeding(&mut state);
+        let start = crate::testkit::marked(&state).pop().expect("a start line");
+        assert_eq!(start.2.class, LineClass::Status);
+        assert_eq!(
+            start.2.lasting, None,
+            "the opening line is the thread's own"
+        );
+
+        run_until(&mut state, 100);
+        let tick = crate::testkit::marked(&state).pop().expect("a tick line");
+        assert_eq!(tick.2.class, LineClass::Hurt, "{tick:?}");
+        assert_eq!(tick.2.lasting, Some(start.0));
+        assert_eq!(tick.2.parent, None, "a tick starts a chain of its own");
+
+        run_until(&mut state, 1000);
+        let end = crate::testkit::marked(&state).pop().expect("a stop line");
+        assert_eq!(end.2.class, LineClass::Status, "{end:?}");
+        assert_eq!(end.2.lasting, Some(start.0));
+    }
+
+    #[test]
+    fn a_loaded_log_reads_plain_with_no_thread() {
+        use crate::state::LineClass;
+        let mut state = quiet_state();
+        apply_bleeding(&mut state);
+        let saved = ron::to_string(&state.log).expect("it saves");
+        let loaded: crate::state::MessageLog = ron::from_str(&saved).expect("it loads");
+        let lines = loaded.recent_with_mark(usize::MAX / 2).collect::<Vec<_>>();
+        assert!(!lines.is_empty());
+        assert!(
+            lines
+                .iter()
+                .all(|(_, _, _, mark)| *mark == crate::state::Mark::default()
+                    && mark.class == LineClass::Plain)
+        );
     }
 }
 

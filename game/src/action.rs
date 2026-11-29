@@ -309,6 +309,17 @@ impl Turn {
         })
     }
 
+    /// `id`'s causes, nearest first: where the log looks for the line a new
+    /// one follows from.
+    pub(crate) fn ancestors(&self, id: ActionId) -> Vec<ActionId> {
+        self.causes(id).collect()
+    }
+
+    /// Whether `id` was set off as a reaction (a riposte).
+    pub(crate) fn reacts(&self, id: ActionId) -> bool {
+        self.entry(id).is_some_and(|entry| entry.reacts)
+    }
+
     #[cfg_attr(not(test), expect(dead_code, reason = "tests check the turn drains"))]
     pub(crate) fn is_empty(&self) -> bool {
         self.entries.is_empty()

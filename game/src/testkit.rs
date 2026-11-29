@@ -290,6 +290,20 @@ pub(crate) fn sure_dodges(state: &mut GameState, entity: Entity) {
         .expect("entity exists");
 }
 
+/// The log's kept lines, oldest first, each with its number and mark.
+pub(crate) fn marked(state: &GameState) -> Vec<(u64, String, crate::state::Mark)> {
+    let pushed = state.log.pushed();
+    let mut lines: Vec<_> = state
+        .log
+        .recent_with_mark(usize::MAX / 2)
+        .take(state.log.len())
+        .enumerate()
+        .map(|(back, (line, _, _, mark))| (pushed - back as u64, line.clone(), mark))
+        .collect();
+    lines.reverse();
+    lines
+}
+
 /// Makes `entity`'s blows, given and taken, land (`SureHits`).
 pub(crate) fn sure_hits(state: &mut GameState, entity: Entity) {
     state
@@ -866,6 +880,30 @@ mod tests {
                 ev.ask.crit_pct = 100;
                 Continue(ev)
             });
+    }
+
+    /// docs/plans/log-colour.md: what a blow logs is `Struck` when it lands
+    /// on a foe, `Missed` when it does not.
+    #[test]
+    fn a_blow_logs_struck_when_it_lands_and_missed_when_it_does_not() {
+        use crate::state::LineClass;
+        let mut state = arena();
+        let player = state.player;
+        sure_hits(&mut state, player);
+        let hit = dummy(&mut state, (2, 1));
+        let dodger = dummy(&mut state, (1, 2));
+        sure_dodges(&mut state, dodger);
+
+        state.run(blow(&state, player, hit).into());
+        let (_, _, landed) = marked(&state).pop().expect("a line");
+        assert_eq!(landed.class, LineClass::Struck);
+
+        let before = state.log.pushed();
+        state.run(blow(&state, player, dodger).into());
+        let lines = marked(&state);
+        assert!(state.log.pushed() > before, "a dodge says so");
+        let (_, _, missed) = lines.last().expect("a line");
+        assert_eq!(missed.class, LineClass::Missed);
     }
 
     #[test]

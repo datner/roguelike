@@ -3,7 +3,7 @@ permalink: roguelike/plans/log-colour
 title: log-colour
 type: note
 status: open
-open_slices: 3
+open_slices: 2
 ---
 
 # Plan: log-colour — a log that is read: colour, bands, the rail, and no cut lines
@@ -112,7 +112,17 @@ Roadmap, Feel, 0.1: "the log groups and colours what matters". This is that step
 
 ## Slices
 
-### 1. Marks in `game` — open (development)
+### 1. Marks in `game` — done (development)
+As built: the class table held unchanged. `Stamp` carries `reaction_root` (the nearest of the action
+and its causes set off as a reaction) and `reactor_glyph`: every line under a reaction is `reaction`,
+and the first of them has the reactor's glyph. `by_action` records a line against the action and all
+its causes, so a later sibling follows the latest line of the whole subtree. The opening class comes
+from a `MessageLog::making_opening` flag `apply_effect` sets (it wraps the old body, `make_effect`),
+so the stagger's lines and the start line are all `Opening`. A bleed tick's `Damage` is its own
+chain (the scheduler pushes it with no cause); it joins the thread through its actor being the effect
+(`EffectTarget`), as does `ExpireEffect`. Tests: the trip chain, the bleed thread, the loaded log,
+Struck/Missed, and a riposte; the brute's own later hit is not tested (a tick's new chain is).
+`front` reads `recent_with_mark` (a line's number is `pushed()` minus its place from the newest).
 - `game/src/state.rs`: `LineClass`, `Mark`, `Stamp`; `MessageLog` gains the aligned `marks`, `during`,
   the action-to-line list and the lasting map, all `#[serde(skip)]`, trimmed with `messages` in
   `push_line`; `recent_with_mark` (or `recent_with_kind` returning the mark) for `front`.

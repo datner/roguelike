@@ -13,8 +13,8 @@ use crate::cost;
 use crate::damage::Damage;
 use crate::effect;
 use crate::entity::{
-    BlocksMovement, DamageTypes, Dead, Energy, Found, Health, Hits, Item, Position, SpawnSeq,
-    Strikes, Summoned, Weapon,
+    Appearance, BlocksMovement, DamageTypes, Dead, Energy, Found, Health, Hits, Item, Position,
+    SpawnSeq, Strikes, Summoned, Weapon,
 };
 use crate::equipment;
 use crate::event::{Ctx, Out, Side, settle};
@@ -271,6 +271,7 @@ pub(crate) fn apply_commands(state: &mut GameState) {
     drain(state);
     // Both queues are empty: the turn's actions have all resolved.
     state.turn.clear();
+    state.log.end_turn();
 }
 
 /// Applies `commands`, then what was `set_off`, until both are empty, or
@@ -358,6 +359,10 @@ pub(crate) fn bracket<V: Verb>(state: &mut GameState, verb: V, cause: Option<Cau
     let Some(action) = state.turn.action(id).cloned() else {
         return;
     };
+    // The log marks what it pushes with this action until the Done; a nested
+    // bracket hands the stamp back.
+    let stamp = log_stamp(state, &action);
+    let outer = state.log.stamp(Some(stamp));
     let exit = if gone(state, &verb) {
         Exit::Interrupted
     } else if state.turn.depth(id) > MAX_REACTIONS {
@@ -387,6 +392,53 @@ pub(crate) fn bracket<V: Verb>(state: &mut GameState, verb: V, cause: Option<Cau
             exit: exit.erased(),
         },
     );
+    state.log.stamp(outer);
+}
+
+/// What the log needs to know of `action` (docs/plans/log-colour.md).
+fn log_stamp(state: &GameState, action: &Action) -> crate::state::Stamp {
+    let glyph = |entity: Entity| {
+        state
+            .world
+            .get::<&Appearance>(entity)
+            .ok()
+            .map(|look| (look.glyph, look.fg))
+    };
+    let root = state.turn.root(action.id);
+    let root_actor = state
+        .turn
+        .action(root)
+        .map_or(action.actor, |root| root.actor);
+    // An effect's own action (a bleed's damage, its expiry) is its thread's.
+    let lasting = if state
+        .world
+        .satisfies::<&crate::entity::EffectTarget>(action.actor)
+    {
+        state
+            .world
+            .get::<&SpawnSeq>(action.actor)
+            .ok()
+            .map(|seq| seq.0)
+    } else {
+        None
+    };
+    let ancestors = state.turn.ancestors(action.id);
+    let reaction_root = std::iter::once(action.id)
+        .chain(ancestors.iter().copied())
+        .find(|&link| state.turn.reacts(link));
+    let reactor = reaction_root
+        .and_then(|link| state.turn.action(link))
+        .map(|link| link.actor);
+    crate::state::Stamp {
+        id: action.id,
+        ancestors,
+        verb: action.verb,
+        to_player: action.on == On::Creature(state.player),
+        reaction_root,
+        root_glyph: glyph(root_actor),
+        reactor_glyph: reactor.and_then(glyph),
+        lasting,
+    }
 }
 
 /// Whether one of `verb`'s participants is dead or gone.

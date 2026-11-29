@@ -927,6 +927,36 @@ mod tests {
         );
     }
 
+    /// docs/plans/log-colour.md: a riposte's lines are a reaction, and the
+    /// first carries the reactor's glyph.
+    #[test]
+    fn a_ripostes_lines_are_a_reaction_with_the_reactors_glyph() {
+        let (mut state, goblin) = discovered();
+        take_up(&mut state, "fencing");
+        let player = state.player;
+        let fencing = state.blueprints.skills().id("Fencing").unwrap();
+        state
+            .world
+            .get::<&mut Skills>(player)
+            .unwrap()
+            .set(fencing, skill::xp_for(5));
+        crate::testkit::sure_dodges(&mut state, player);
+        crate::testkit::sure_hits(&mut state, player);
+        let dice = crate::combat::strike(&state.world, state.blueprints.skills(), goblin)
+            .expect("the goblin can strike");
+        state.run(Strike::of(goblin, player, dice).into());
+        let lines = crate::testkit::marked(&state);
+        let reacted: Vec<_> = lines.iter().filter(|(_, _, mark)| mark.reaction).collect();
+        assert!(!reacted.is_empty(), "the riposte logged: {lines:?}");
+        let me = state
+            .world
+            .get::<&crate::entity::Appearance>(player)
+            .ok()
+            .map(|look| (look.glyph, look.fg));
+        assert_eq!(reacted[0].2.glyph, me, "the reactor's glyph, first");
+        assert!(reacted[0].2.parent.is_some(), "it follows the dodged blow");
+    }
+
     #[test]
     fn a_riposte_resolves_after_the_action_that_set_it_off() {
         let (mut state, goblin) = discovered();

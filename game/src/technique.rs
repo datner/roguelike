@@ -1883,6 +1883,42 @@ mod tests {
         );
     }
 
+    /// docs/plans/log-colour.md: a trip's lines are openings that follow one
+    /// another in one chain, started by the tripper.
+    #[test]
+    fn a_trips_lines_are_openings_in_one_chain_the_tripper_started() {
+        use crate::state::LineClass;
+        let (mut state, _brute, trip) = winding_brute_and("Trip");
+        perform_at_brute(&mut state, trip);
+        let lines = crate::testkit::marked(&state);
+        let at = lines
+            .iter()
+            .position(|(_, line, _)| line == "The goblin brute staggers.")
+            .expect("it staggers");
+        let (number, _, first) = &lines[at];
+        assert_eq!(first.class, LineClass::Opening);
+        let (_, _, next) = &lines[at + 1];
+        assert_eq!(next.class, LineClass::Opening);
+        assert_eq!(next.parent, Some(*number));
+        assert_eq!(next.glyph, None);
+        assert!(!next.reaction);
+        // Back along the parents is the line the trip started, with its glyph.
+        let mut head = first;
+        while let Some(parent) = head.parent {
+            head = &lines
+                .iter()
+                .find(|(n, _, _)| *n == parent)
+                .expect("the parent is kept")
+                .2;
+        }
+        let tripper = state
+            .world
+            .get::<&crate::entity::Appearance>(state.player)
+            .ok()
+            .map(|look| (look.glyph, look.fg));
+        assert_eq!(head.glyph, tripper);
+    }
+
     #[test]
     fn a_headbutt_staggers_a_wind_up_and_leaves_it_open() {
         let (mut state, brute, headbutt) = winding_brute_and("Headbutt");
