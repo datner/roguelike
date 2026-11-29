@@ -3,7 +3,7 @@ permalink: roguelike/plans/opportunity
 title: opportunity
 type: note
 status: open
-open_slices: 2
+open_slices: 4
 ---
 
 # Plan: opportunity (stepping away and shooting close are not free)
@@ -66,10 +66,13 @@ the GDD's "stepping back is not free" asks, and the styles make it theirs.
     mover never does.
   - The warning is shown once per fight for each kind (a step, a shot), not before every step,
     so a fight with several foes does not nag.
-- **The seam (settled in slice 1):** a bystander answers another's action through
-  `Verb::provokes` and `opportunity::punish`, recorded in `docs/events.md` step 4, and in ADR 0038 (2026-11-29: a new kind of question, so an ADR). A
-  lethal blow lets the mover finish its step or loose its shot, then die: kept, since the strike's
-  `Damage` is queued past the Do and draining it first would be a Do-time `state.run` (ADR 0038).
+- **The seam** (owner, 2026-11-29; ADR 0038, replacing slice 1's): the blow answers the mover's
+  **intent**, not its deed. Every action runs Consider (today's Attempt, the free question),
+  Commit (real only, its cost charged, told to `Side::Near` as well), Attempt (the last chance,
+  real), Do, Done. The `Punishes` part hears the Commit and answers; its answers resolve whole,
+  damage included, before the Attempt. So a **lethal free blow stops the action** (owner): the
+  mover never takes its step or looses its shot. Slice 1 built it as a search from `bracket`
+  (`opportunity::punish`) with the damage after the Do; slices 1c and 1d replace that.
 - **Hostiles choose by what they are** (owner's idea, decided here as data): a hostile that is
   not fleeing never steps out of a foe's reach and never shoots inside it, unless its blueprint
   has `Skittish`; it fights from where it stands (an archer with its knife or bow-bump). A
@@ -135,6 +138,54 @@ flow tests (warn then go; once per fight; a shot held with the cursor up). The f
 Done when: `front` session tests cover the warn-then-go flow and the once-per-fight rule,
   `scripts/check.sh --changed` is green, shots updated if the warning draws.
 
+### 1c. Attempt becomes Consider — open (mechanical)
+
+The rename ADR 0038 starts with; no behaviour changes, so every test passes unchanged.
+
+- Rename the question: the event `Attempt<V>` → `Consider<V>`, `action::attempt` →
+  `action::consider`, and every handler, priority constant, comment and test name that says
+  attempt for it, across `game`, `front`, `bench` (`ast-grep run -p` / `rg --replace`). Leave
+  `Exit`, `Asked`, `Verb` and `MAX_REACTIONS` as they are.
+- Docs: the same rename in `docs/events.md`, `docs/glossary.md` and `game/CLAUDE.md`; ADR 0037
+  stays as written (a record) with one line under its title: "Its Attempt is Consider since ADR
+  0038."
+- Sites: scouted by the dispatcher (about 90 lines in 15 files of code).
+
+Done when: `rg -n "Attempt<|fn attempt" game front bench` finds nothing, `scripts/check.sh
+  --changed` is green.
+
+### 1d. The intent is heard — open (design)
+
+Build ADR 0038's bracket and move the free blow onto it.
+
+- `command::bracket`: Consider (as now), then Commit: charge the cost (root-actor rule), tell
+  `Commit<V>` and `Commit<Any>` to the actor, what it acts on, and `Side::Near`. `Commit<Any>`
+  carries what the verb provokes (`Verb::provokes`, computed once by the bracket), so a part that
+  answers every provoking verb registers once.
+- `Side::Near` in `event.rs`/`action::sides`: everything with a `Position` within `NEAR` (2, the
+  longest melee reach: a weapon that strikes through) of the actor's tile, and for a step of its
+  destination, that is not a participant, in `SpawnSeq` order. Its parts judge themselves.
+- The Commit's reactions resolve whole on queues of their own (`commands` and `set_off` swapped
+  for empty ones, drained by the applier's loop, swapped back), so their `Damage` and `Die` land
+  before the Attempt and nothing queued earlier runs among them.
+- Attempt: the participant check (dead or gone → `Interrupted`); if a Commit answer ran, Consider
+  again for a fresh `Asked`; then `Attempt<V>` fired real at the actor and what it acts on (no
+  handlers yet; slice 3 adds `Held`). A refusal here is `Refused`, its cost spent.
+- The free blow becomes the `Punishes` part's handler on `Commit<Any>` at `Near`: if it is among
+  `opportunity::punishers` for the action, it reacts with a `FreeBlow { punisher, mover }` verb
+  (in `opportunity.rs`, no cost) whose Do logs the line and brackets the `Strike` nested
+  (`strike::run`), so slice 3 reads how it landed. `opportunity::punish` and its call in
+  `bracket` go.
+- `docs/events.md` (The bracket: the five steps; Who receives an event: `Near`), `game/CLAUDE.md`
+  (`action.rs`, `opportunity.rs`), glossary entries **consider**, **commit**, **near**.
+- Tests: slice 1's tests pass unchanged; a free blow that kills the mover interrupts its step (it
+  stays where it was) and its shot (the arrow is not loosed); a refusal at the Consider costs no
+  energy; an action nobody answers is considered once; an off-balance `Near` foe does not answer.
+  Draw order on the combat stream moves (the blow's damage now lands before the Do): say so in the
+  report; the bench is run at the plan's end, not here.
+
+Done when: the tests pass, `opportunity::punish` is gone, `scripts/check.sh --changed` is green.
+
 ### 2. Hostiles choose — open (development)
 
 Settled (2026-11-29):
@@ -165,7 +216,7 @@ Done when: tests pass, the report is committed with those numbers in the agent r
 
 ### 3. Styles answer it — open (development)
 
-Settled (2026-11-29; re-tiered from design, nothing left open):
+Settled (2026-11-29; re-tiered from design, nothing left open; builds on slice 1d):
 - **Each answer is a `Does` principle** in the style's `principles` (ADR 0019), so the level is
   data and no style name is in code. New variants, their words in `style.rs`'s list:
   - `Pins` (Brawling, from 2): "a free blow that lands holds them where they are".
@@ -174,39 +225,42 @@ Settled (2026-11-29; re-tiered from design, nothing left open):
   - `PointBlank` (Bow dancing, from 4, with `PartingShot`): "your free blow is a shot, bow drawn".
   `PointBlank` is never below `ShootsFree`, so the point-blank shot itself provokes nothing.
 - **Lands** means `Hit` or `Graze` (it dealt something); `Deflected`, `Miss` and `PerfectDodge` do not.
-- **Read by the seam, not by `Style` handlers** (ADR 0038): `opportunity::punish` takes the free
-  blow's `Struck` from `strike::run` and its `Action` from `state.turn`, and asks
-  `style::principle` of each style the punisher follows. A handler on `Done<Strike>` could not tell
-  a free blow from any other strike. So the answer is scoped like every principle: a brawler's free
-  blow with a sword follows Brawling only if the strike does.
-- **Pinned**: `punish` returns `Option<Why>` (by the first pinning punisher, reason `pinned`, new in
-  `data/reasons.ron`, no slots). All punishers still strike; then `bracket` charges the action's cost
-  and ends it `Refused(pinned)` without the Do: the step is not taken, the shot not loosed, a
-  sprint's later steps not taken, `PartingShot`'s shot and step neither. Charging matters: a pinned
-  AI that spent nothing would try again in the same turn. Log "The brute pins you in place."
-- **Opens**: on a landed blow, `punish` reacts with the opening (`effect::unbalance`, as any opening
-  made, so it breaks a wind-up through `technique::stagger`); it is queued, so the mover takes its
-  step and stands open one tile away, where a lunge reaches.
-- **ShootsFree** is the mover's: asked with the shot's own `Action` (`style::principle`), so only a
-  shot that follows Bow dancing (a short bow in hand) is exempt; a step never is, except
-  `PartingShot`'s, which provokes as a shot. One function (`opportunity::exempt`) answers it for
-  both `bracket` and `aim`'s `Aim.provokes` (which builds the same `Action` through
-  `action::preview`), so the warning never names a blow that will not come.
-- **PointBlank**: a punisher with the principle, a launcher wielded and a missile to nock,
-  answers with a `Fire` at the mover (caused as the `Reaction`, so `MAX_REACTIONS` holds, and
-  `SteadyClose` applies) in place of its `Strike`; it spends the arrow like any shot (`Gather`
-  brings it back). Its reach is 1 (point-blank), whatever its bow-bump's. Without a missile it is
-  the plain blow. `Pins`/`Opens` read the shot's `Strike` the same way, should a style have both.
+- **Read in `FreeBlow`'s Do, not by `Style` handlers** (slice 1d's verb): it has the blow's
+  `Struck` from `strike::run` and its `Action` from `state.turn`, and asks `style::principle` of
+  each style the punisher follows. A handler on `Done<Strike>` could not tell a free blow from any
+  other strike. So the answer is scoped like every principle: a brawler's free blow with a sword
+  follows Brawling only if the strike does.
+- **Pinned** (ADR 0038): on a landed blow, `Pins` pushes `Held` on the mover, a timed effect
+  (ADR 0006) active from now for one tick, so it covers this action's Attempt and is gone by the
+  mover's next turn. It resolves at the Commit like the blow, so the Attempt finds it: `Held`
+  answers `Attempt<Any>` and refuses, reason `pinned` (new in `data/reasons.ron`, no slots), an
+  action whose verb provokes. The step is not taken, the shot not loosed, a sprint's later steps
+  not taken, `PartingShot`'s shot and step neither. Its cost was spent at the Commit, so a pinned
+  AI cannot try again this turn. Log "The brute pins you in place." Every punisher still strikes:
+  all answer the Commit before the Attempt.
+- **Opens**: on a landed blow, `FreeBlow` makes the opening (`effect::unbalance`, as any opening
+  made, so it breaks a wind-up through `technique::stagger`). The mover, not held, takes its step
+  and stands open one tile away, where a lunge reaches.
+- **ShootsFree** is the mover's: `opportunity::punishers` takes the provoking `Action` and asks
+  `style::principle` of it, so only a shot that follows Bow dancing (a short bow in hand) is
+  exempt; a step never is, except `PartingShot`'s, which provokes as a shot. The `Punishes`
+  handler has the action (`ctx.during`); `aim` builds the same `Action` through `action::preview`,
+  so the warning never names a blow that will not come.
+- **PointBlank**: a punisher with the principle, a launcher wielded and a missile to nock, has
+  `FreeBlow` loose a `Fire` at the mover (nested, so `MAX_REACTIONS` holds, and `SteadyClose`
+  applies) in place of its `Strike`; it spends the arrow like any shot (`Gather` brings it back).
+  Its reach is 1 (point-blank), whatever its bow-bump's. Without a missile it is the plain blow.
+  `Pins`/`Opens` read the shot's `Strike` the same way, should a style have both.
 - **Seen before it happens**: `Punisher` gains what its blow does past damage (pins, opens, a shot),
   and the aim line and the step warning say it (", free blow: the brute 70%, pins").
 
 - The four principles in `entity::Does`, `style.rs`'s words, and the three style blueprints.
-- `pinned` in `data/reasons.ron`; `punish` returns the refusal, `bracket` charges and refuses.
-- `opportunity::exempt`, asked by `bracket` before `punish` and by `aim` before it names punishers.
-- `PointBlank`'s `Fire` in `punish`; `Opens`' opening.
+- `Held` (effect and part answering `Attempt<Any>`), `pinned` in `data/reasons.ron`.
+- `punishers` takes the provoking `Action` for `ShootsFree`; its callers pass it.
+- In `FreeBlow`'s Do: `Pins`' `Held`, `Opens`' opening, `PointBlank`'s `Fire`.
 - `Punisher`'s extra word, in the warning and the aim line (`front` text tests).
 - Tests (game): one per principle asserting the effect, not numbers: a pinning blow leaves the mover
-  on its tile, its turn spent, the action `Refused(pinned)`; an opening blow leaves it open on the
+  on its tile, its turn spent, the action `Refused(pinned)`, and free to step on its next turn; an opening blow leaves it open on the
   new tile; a bow dancer's shot inside reach draws no blow and its warning names none; a bow
   dancer's free blow is a shot that spends an arrow. Each with the principle below its level: the
   plain blow.

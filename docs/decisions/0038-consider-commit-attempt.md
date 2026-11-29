@@ -1,0 +1,82 @@
+---
+permalink: roguelike/decisions/0038-consider-commit-attempt
+title: 0038-consider-commit-attempt
+type: note
+status: accepted
+---
+
+# 0038 — Consider, Commit, Attempt: the intent is heard
+
+Date: 2026-11-29
+
+## Context
+
+ADR 0037 brackets every action as Attempt, Do, Done, and only participants (the actor and what it
+acts on) hear it. The free blow ([[opportunity]]) is answered by neither: a foe the mover turns its
+back on is no participant, yet it must strike before the step, and a blow that lands well can stop
+the step (brawling's pin) or kill the mover. Slice 1 of the plan built it as a search
+(`opportunity::punishers`) called from `bracket` before the Do, with the blow's damage queued past
+it, so a killed mover finished its step.
+
+The owner's objections (2026-11-29): a search from the bracket makes every new bystander (an
+aura, a guard) a new search in the bracket, where things should handle their own events; and a
+reaction that runs before its action and cancels it draws the wrong picture. The blow answers the
+**intent** to go: the gaze leaving the attacker, the back turning. Nor can the answer be decided by
+predicting the roll in the Attempt: the Attempt is also the preview, so the warning would leak the
+dice, and any draw between the guess and the blow would make them disagree.
+
+The owner's model of deciding to act (the jump from a plane): **Consider** (looking at the door,
+weighing it), **Commit** (resolving to go, the weight starting to shift), **Attempt** (the last
+moment one could still back down), **Do** (past going back), **Done** (on the ground).
+
+## Decision
+
+Every action runs Consider, Commit, Attempt, Do, Done (`command::bracket`).
+
+- **Consider** is today's Attempt, renamed: the question. `Consider<V>` is fired at the actor,
+  then at what it acts on; parts rewrite the `Ask` or refuse. It never draws and changes nothing,
+  so a preview, the AI's planning, the bot and the warning ask it as often as they like
+  (`action::consider`, `action::preview`). A refusal here costs nothing: the mover never resolved
+  to act.
+- **Commit** happens only in the real bracket, never in a preview. The action's cost is charged
+  here (the turn is spent once the mover resolves; the root-actor rule of ADR 0037 holds). Then
+  `Commit<V>` is told to the actor, what it acts on, and **`Side::Near`**: everything with a
+  `Position` within `NEAR` tiles of where the actor stands (and, for a step, of where it goes)
+  that is neither, in `SpawnSeq` order. Each part judges for itself whether it answers (a
+  `Punishes` foe: its reach, awake, not off balance, perceiving the mover); no search in the
+  bracket decides for it. Answers are reactions (`ctx.out.react`), caused as `Reaction`s of the
+  action, so they count toward `MAX_REACTIONS`.
+- **The Commit's answers resolve whole before the Attempt**, their own consequences included
+  (a strike's `Damage`, a `Die`): `bracket` runs them on queues of their own (swapped in empty,
+  drained, swapped back), so nothing queued earlier runs among them. This is the applier's drain
+  nested, not a Do calling `state.run`; ADR 0037's rule for Dos stands.
+- **Attempt** is the last chance, asked for real against the world the Commit left. A dead or
+  gone participant ends the action `Interrupted` (a mover killed by a free blow never takes its
+  step or looses its shot). If any Commit answer ran, `Consider` is asked again, so the Do's
+  `Asked` is fresh. Then `Attempt<V>` is fired at the actor and what it acts on, real: a part may
+  refuse there (`Held` refuses a step or shot, reason `pinned`), and, since it is never a preview,
+  may draw from its subsystem's stream. A refusal here is `Refused`, its cost already spent.
+- **Do and Done** are as in ADR 0037.
+- **`punishers` stays the one judge** of who would strike: the `Punishes` part's Commit handler
+  asks it of itself, and the warning, the aim line and the AI ask it of everyone, so what is
+  shown and what happens agree.
+- **Exceptions are the verb's.** A verb that must go through even if its actor dies at the Commit
+  (a self-destruct) would say so through `Verb`; none does yet.
+
+## Consequences
+
+- A new bystander (an aura, a guard's readied blow, overwatch) is a part with a handler on
+  `Commit<V>` or `Done<V>` at `Side::Near`, and at most a larger `NEAR`; nothing in `bracket`
+  changes. An aura that hurts on entering hears the step's Done at the tile it reached.
+- `Attempt<V>` handlers become `Consider<V>` handlers (a rename, every part that answers today's
+  Attempt); `Attempt<V>` is new and has only the last-chance parts.
+- An action answered at its Commit is considered twice. One that nobody answers is considered
+  once, as today.
+- A refusal at the Consider is free, at the Attempt it costs: a pinned mover loses its turn, so a
+  pinned AI cannot try again in the same turn.
+- `opportunity::punish` and its call from `bracket` go: the free blow is the `Punishes` part's.
+
+## Relations
+- part_of [[Decisions]]
+- amends [[0037-every-action-is-bracketed]]
+- relates_to [[opportunity]]
