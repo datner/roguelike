@@ -455,7 +455,7 @@ pub(crate) struct Asked<A> {
     pub trace: Vec<Changed<A>>,
 }
 
-/// One part's change to an Consider's answer: the reasons a why-line names.
+/// One part's change to a Consider's answer: the reasons a why-line names.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Changed<A> {
     pub by: Entity,

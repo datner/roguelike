@@ -381,7 +381,7 @@ pub(crate) struct Pass {
 }
 
 /// A check: `who` resists `against`. Its Do rolls (one draw on the combat
-/// stream, as an Consider may not draw) and reports whether it passed, so a
+/// stream, as a Consider may not draw) and reports whether it passed, so a
 /// part on `Done<Resist>` answers either way.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Resist {

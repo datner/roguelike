@@ -50,7 +50,7 @@ pub(crate) struct Ctx<'a> {
     pub out: &'a mut Out,
 }
 
-/// Which end of an action a handler hears (ADR 0037): an Consider and a Done
+/// Which end of an action a handler hears (ADR 0037): a Consider and a Done
 /// are fired at the actor, then at what it acts on, and a handler names the
 /// side it listens on, so armor softens the blows its wearer takes, never
 /// the ones it gives. A fire names `Actor` or `On`; `Both` is for handlers.
@@ -233,7 +233,7 @@ impl EventRegistry {
 impl EventRegistry {
     /// `fire`, telling `trace` after each handler which holder's part ran and
     /// the event before and after it, so a caller can name what changed
-    /// (legibility: odds that carry their reasons; who refused an Consider).
+    /// (legibility: odds that carry their reasons; who refused a Consider).
     /// Same order, same result.
     pub fn fire_traced<E: 'static + Clone>(
         &self,

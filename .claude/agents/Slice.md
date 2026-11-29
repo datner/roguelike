@@ -99,7 +99,15 @@ CLAUDE.md applies in full; these are the parts that matter most here.
    `game/src/balance/`. Why: test initializers and the bench bot broke after
    slice 4's edits and cost 19 calls. A field added to a struct with many
    literals is one `ast-grep run -l rust -p … -r …` rewrite, not one Edit per
-   literal (slice 1: ~11 calls). Read windows are at most 150 lines, taken
+   literal (slice 1: ~11 calls). A rename across files: dry-run the
+   `ast-grep run` without `-U` and require a match count near the brief's
+   `Sites:` (zero or far above means the pattern is wrong; a generic type
+   needs `kind: type_identifier` in a `scan` rule); never an unanchored word
+   pattern with `-U` (slice 1c: 1588 changes, 40 wasted calls); check
+   `git status` before any `git checkout --`; in zsh, write paths out (an
+   unquoted `$F` does not split); `rg -n` each bare word before a
+   `replace_all` (1c left "an Consider"); `mcp__basic-memory__*` tools need
+   a ToolSearch load, and a `Sites:` slice needs no search. Read windows are at most 150 lines, taken
    from `item.sh --range`, never guessed (slice 1: five blocked Reads).
    When you do not build a Decisions bullet as written, edit that bullet in
    the same commit (slice 2 left it contradicting the slice text); when you

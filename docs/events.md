@@ -99,7 +99,7 @@ fire(Consider<Strike>, defender)       holders = [defender, chainmail, OffBalanc
 - A handler on a question that pushes a command does nothing: its `out` is thrown away. Effects
   belong on notifications: a Done.
 - `fire_traced` is a question that calls back after each handler with the event before and after
-  it; an Consider uses it to name who changed its answer and who refused it, and `combat::reasons`
+  it; a Consider uses it to name who changed its answer and who refused it, and `combat::reasons`
   reads that trace for the reasons of a hit chance.
 
 ## The bracket (`game/src/action.rs`, `command::bracket`)
