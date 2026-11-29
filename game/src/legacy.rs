@@ -782,6 +782,67 @@ mod tests {
     }
 
     #[test]
+    fn a_carried_journal_and_memoir_offer_study_and_a_ruined_page_does_not() {
+        let mut state = pit_fighter();
+        let player = state.player;
+        let journal = Spawn::blueprint("Journal")
+            .with(Name("journal of Ana".into()))
+            .with(Reveals(vec!["Footwork".into()]))
+            .carried_by(player);
+        state.spawn(journal).unwrap();
+        let again = Spawn::blueprint("Journal")
+            .with(Name("journal of Bo".into()))
+            .with(Reveals(vec!["Footwork".into()]))
+            .carried_by(player);
+        let again = state.spawn(again).unwrap();
+        let gap = Gap {
+            name: "years".into(),
+            weight: 1,
+            survives: 0,
+            lesson: 50,
+            journal: true,
+        };
+        let record = Record {
+            skills: vec![("Bow".into(), 8)],
+            ..life("Ana", &[], &[])
+        };
+        let book = memoir(&state, &record, &gap).carried_by(player);
+        state.spawn(book).unwrap();
+        state
+            .spawn(Spawn::blueprint("RuinedPage").carried_by(player))
+            .unwrap();
+        let studiable: Vec<_> = crate::view::inventory_view(&state)
+            .into_iter()
+            .filter(|item| item.lesson)
+            .map(|item| item.name)
+            .collect();
+        assert_eq!(studiable.len(), 3, "{studiable:?}");
+        assert!(!studiable.iter().any(|name| name.contains("ruined")));
+        // A second journal of other hands, naming the same discovery.
+        state.run(Command::from(crate::verbs::Study {
+            actor: player,
+            item: again,
+        }));
+        assert_eq!(crate::testkit::last_log(&state), "You read of Footwork.");
+        let second = state
+            .spawn(
+                Spawn::blueprint("Journal")
+                    .with(Name("journal of Cy".into()))
+                    .with(Reveals(vec!["Footwork".into()]))
+                    .carried_by(player),
+            )
+            .unwrap();
+        state.run(Command::from(crate::verbs::Study {
+            actor: player,
+            item: second,
+        }));
+        assert_eq!(
+            crate::testkit::last_log(&state),
+            "You read nothing you did not already know."
+        );
+    }
+
+    #[test]
     fn the_stash_is_what_camp_keeps() {
         let mut state = pit_fighter();
         assert_eq!(state.place, Place::Camp);

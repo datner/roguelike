@@ -71,8 +71,16 @@ pub(crate) fn study(state: &mut GameState, actor: Entity, item: Entity) {
     for technique in teaches.into_iter().flatten() {
         learn(state, actor, technique);
     }
+    let mut told = false;
+    let mut any = false;
     for discovery in reveals.into_iter().flatten() {
-        reveal(state, actor, discovery);
+        any = true;
+        told |= reveal(state, actor, discovery);
+    }
+    if any && !told {
+        state
+            .log
+            .push(who.sentence("read", "nothing you did not already know"));
     }
 }
 
@@ -91,20 +99,22 @@ fn up_to(state: &GameState, learner: Entity, caps: &[(String, u32)]) -> Vec<(Ski
 
 /// `learner` reads of `discovery`: `discovery::ideas` lists it with all its
 /// requirements from now on. Inspiration still needs a use with stakes.
-fn reveal(state: &mut GameState, learner: Entity, discovery: String) {
+/// Whether it was news.
+fn reveal(state: &mut GameState, learner: Entity, discovery: String) -> bool {
     let mut revealed = state
         .world
         .get::<&Revealed>(learner)
         .map(|r| (*r).clone())
         .unwrap_or_default();
     if revealed.0.contains(&discovery) {
-        return;
+        return false;
     }
     let message = Subject::of(&state.world, learner).sentence("read", &format!("of {discovery}"));
     state.log.push(message);
     revealed.0.push(discovery);
     revealed.0.sort();
     let _ = state.world.insert_one(learner, revealed);
+    true
 }
 
 /// `learner` comes to know the technique `blueprint` (ADR 0024), unless it

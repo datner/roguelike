@@ -93,7 +93,8 @@ pub struct ItemView {
     pub note: Option<String>,
     /// The skills using it trains, by name (ADR 0017), in skill-file order.
     pub trains: Vec<String>,
-    /// It holds a lesson or a technique to study.
+    /// It can be studied: it holds a lesson, a technique, a memoir's
+    /// skills or a journal's discoveries (what `training::study` reads).
     pub lesson: bool,
     /// It can be taken apart (it has a `Salvage` part).
     pub salvage: bool,
@@ -197,7 +198,9 @@ impl ItemView {
             ammo: world.satisfies::<&Ammo>(item),
             note: note(world, item),
             lesson: world.satisfies::<&Lesson>(item)
-                || world.satisfies::<&crate::entity::Teaches>(item),
+                || world.satisfies::<&crate::entity::Teaches>(item)
+                || world.satisfies::<&crate::entity::Memoir>(item)
+                || world.satisfies::<&crate::entity::Reveals>(item),
             salvage: world.satisfies::<&crate::entity::Salvage>(item),
             trains: skill::of_item(world, book, item)
                 .into_iter()
