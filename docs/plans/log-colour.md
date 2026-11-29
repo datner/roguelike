@@ -2,7 +2,7 @@
 permalink: roguelike/plans/log-colour
 title: log-colour
 type: note
-status: open
+status: done
 open_slices: 1
 ---
 
@@ -75,7 +75,7 @@ Roadmap, Feel, 0.1: "the log groups and colours what matters". This is that step
    @ The goblin brute staggers.
    └ It starts reeling.
    g You take 1 damage.
-  ╭├ You start bleeding.
+  ╭└ You start bleeding.
   ┤• You take 1 damage.
   ```
 - **The rail and scroll-back.** The rail is built from the window, not the whole log: a parent above
@@ -157,7 +157,18 @@ lane 2 and the reactor's glyph in lane 3; the rest of its run `│`, then `╯`.
   `?` rows carry lanes and no node.
 Done when: those tests pass, `scripts/check.sh --changed` is quiet.
 
-### 3. Colour, bands, rail and lift in `gui` — open (development)
+### 3. Colour, bands, rail and lift in `gui` — done (development)
+
+As built: `Session::log_at_input` (the log's push count at the last input, so the frontend
+times its lift from the frame it changes; `log_seen` was taken by a field) and `Session::log_mut`
+(shots only, to lay marked lines a saved game keeps none of) in `front`. `panels::log_cells` is
+the width of the strip's inner cells (box chrome 4, frame margins 6, plus `SIDE_WIDTH`), handed to
+`set_log_width` each frame; `bottom` draws `Session::log_view` through `log_row`. The shot
+`log-colour` shows the rail, bands and a wrapped line: the wrapping sits flush at the box's inner
+edge, no constant needed changing. The palette (`theme::class_style`, `HURT_ARRIVES`) held as
+first set (Hurt a red band, Status a cool blue-grey, hint dim with a quiet band) after the Ash
+shots; the luma test passes. Every shot with a log changed by the rail's four-cell indent and its
+dim bullets, `--update`d.
 - `gui/src/theme.rs`: the class palette (text colour, band) and the luma test.
 - `gui/src/panels.rs` `bottom`: pass the width, draw the rail (quiet; actor glyphs in colour), the
   bands, the wrapped rows, no `.truncate()`; the lift and the `Hurt` arrival on the frontend clock.

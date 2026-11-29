@@ -221,7 +221,9 @@ is two boulders east of the hero and two rubble tiles west (`gui/tests/snapshots
 - **920 px of window height is tight** on a 13-inch laptop (open).
 - The real character box is taller than the mock's, so the window is 136 × 46 cells, not the mock's.
 - The torch's `/` in the Equipment box is white, not the mock's amber (rule 5; open).
-- The log is all bright, where the mock dims its older lines (open).
+- The log is all bright, where the mock dims its older lines (open). It now carries colour: each
+  line class has a text colour and some a band, a quiet rail (shapes, and an actor's glyph in its
+  colour) sits in the gutter, and long lines wrap (plan `log-colour`; shot `log-colour`).
 - The log opens on debug lines the mock had no room for ("Seed: 3", "--seed ignored ...") and the
   character is "hero" (the fixture's name; rule 10 forbids the word in play, a new game asks a name).
 - The "In sight" box is plain text, as in the mock (the page text above says its `strikes you`
@@ -247,6 +249,9 @@ The owner, 2026-11-16, on the first mock shots (full text: plan `look`, Decision
 - **The torch flickers organically and erratically** (the owner, 2026-11-17, in the game): the
   first flicker, summed waves, was "like a LED with a dimmer". The flicker strip's rule above is
   the answer; the owner has not yet seen it in the window.
+- **The log may carry colour, even in the Stillness** (the owner's ask, 2026-11-29, plan
+  `log-colour`): log lines are the game speaking (rule 8), so their class colours and bands are
+  allowed; the box, its title and the rail are chrome and stay plain (rule 9).
 
 ## Motion, built
 

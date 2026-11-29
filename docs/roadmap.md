@@ -563,7 +563,7 @@ The owner's calls. Each has a recommendation, taken as the plan until changed.
 
 Edition 0.0's plan queue is built up to `sound`; the playtest plans (`play-fixes`, `hostiles`, `ranged`, `growth-felt`, `salvage`) are built too. What remains is the owner's next play and the gate; the goblins' arrival traces are built with `telling`.
 
-`log-colour` (Feel, 0.1's "the log groups and colours what matters", pulled forward on the owner's ask): line classes, bands, the causal rail, wrapped lines; slices 1–3 `development`, in order.
+`log-colour` (Feel, 0.1's "the log groups and colours what matters", pulled forward on the owner's ask): line classes, bands, the causal rail, wrapped lines; slices 1–3 `development`, in order. Built.
 
 CI (Automation, step 1) is agent work that runs beside these and waits on none of them.
 
