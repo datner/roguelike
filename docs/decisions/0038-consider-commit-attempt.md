@@ -49,7 +49,7 @@ Every action runs Consider, Commit, Attempt, Do, Done (`command::bracket`).
   need it; a scope of "only what provokes" would shut them out). Only entities holding a part
   with a `Near` handler for the event are gathered (the registry knows which components have
   one), so an action nobody near can answer costs one lookup. Each part judges for itself whether it answers (a
-  `Punishes` foe: its reach, awake, not off balance, perceiving the mover); no search in the
+  `Opportunist` foe: its reach, awake, not off balance, perceiving the mover); no search in the
   bracket decides for it. Answers are reactions (`ctx.out.react`), caused as `Reaction`s of the
   action, so they count toward `MAX_REACTIONS`.
 - **The Commit's answers resolve whole before the Attempt**, their own consequences included
@@ -63,9 +63,21 @@ Every action runs Consider, Commit, Attempt, Do, Done (`command::bracket`).
   refuse there (`Held` refuses a step or shot, reason `pinned`), and, since it is never a preview,
   may draw from its subsystem's stream. A refusal here is `Refused`, its cost already spent.
 - **Do and Done** are as in ADR 0037.
-- **`punishers` stays the one judge** of who would strike: the `Punishes` part's Commit handler
-  asks it of itself, and the warning, the aim line and the AI ask it of everyone, so what is
-  shown and what happens agree.
+- **`opportunists` stays the one judge** of who would strike: the `Opportunist` part's Commit
+  handler asks it of itself, and the warning, the aim line and the AI ask it of everyone, so what
+  is shown and what happens agree. The part was `Punishes` until 2026-11-29 (owner): the hook
+  carries no judgment, and nothing makes an answer at the Commit a punishment.
+- **A handler sees the player's view through `Ctx`** (decided 2026-11-29). Perception
+  approximates every creature's sight by the player's (ADR 0007, 0015), so a `Near` part judging
+  whether it perceives the mover needs that view. `Ctx` grows `visible` (the player's view, as of
+  the last FOV update, the same one the warning and the AI read) and `player`; this is the ADR
+  0037 asks for to grow it. `ai::perceives`, `ai::can_see_player`, `fov::in_grass_beyond` and
+  `opportunity::opportunists` take a narrow `Sight` (world, map, visible, player; `opportunists`
+  also the blueprints and `now`) instead of `&GameState`, built from a state or from a `Ctx`, so
+  the handler, the warning, the aim line and the AI share one judge. Rejected: a handler that
+  answers on cheap checks and lets `FreeBlow`'s Consider refuse the rest (it mints refused verbs,
+  whose Done could wake a dozer, and an action nobody answers would no longer be considered
+  once); `&GameState` in `Near` handlers (breaks ADR 0037's handler context).
 - **Exceptions are the verb's.** A verb that must go through even if its actor dies at the Commit
   (a self-destruct) would say so through `Verb`; none does yet.
 
@@ -87,7 +99,7 @@ Every action runs Consider, Commit, Attempt, Do, Done (`command::bracket`).
   once, as today.
 - A refusal at the Consider is free, at the Attempt it costs: a pinned mover loses its turn, so a
   pinned AI cannot try again in the same turn.
-- `opportunity::punish` and its call from `bracket` go: the free blow is the `Punishes` part's.
+- `opportunity::punish` and its call from `bracket` go: the free blow is the `Opportunist` part's.
 
 ## Relations
 - part_of [[Decisions]]

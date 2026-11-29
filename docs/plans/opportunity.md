@@ -3,7 +3,7 @@ permalink: roguelike/plans/opportunity
 title: opportunity
 type: note
 status: open
-open_slices: 4
+open_slices: 5
 ---
 
 # Plan: opportunity (stepping away and shooting close are not free)
@@ -154,6 +154,50 @@ The rename ADR 0038 starts with; no behaviour changes, so every test passes unch
 Done when: `rg -n "Attempt<|fn attempt" game front bench` finds nothing, `scripts/check.sh
   --changed` is green.
 
+### 1c2. Punishes becomes Opportunist — open (mechanical)
+
+The owner's rename (2026-11-29, ADR 0038): the hook carries no judgment, so nothing in the code
+calls the free blow a punishment. No behaviour changes; every test passes unchanged.
+
+- Rename, with `rg --replace` / `ast-grep run -p` (dry-run first), in code and doc comments:
+  - `entity::Punishes` → `Opportunist` (the struct, its `ComponentDef`, the imports in
+    `blueprint.rs` and `save.rs`, `style.rs`, `testing.rs`, `data/entities/Creature.ron`).
+  - `opportunity::Punisher` (the warning's `{ name, hit_pct }`) → `Threat`, so it is not a second
+    `Opportunist`; the `lib.rs` re-export and `front` follow.
+  - `opportunity::punishers` → `opportunists`, `step_punishers` → `step_opportunists`,
+    `shot_punishers` → `shot_opportunists`, `testing::punisher_along` → `opportunist_along`.
+  - Locals, fields, test names and comments: `punisher(s)` → `opportunist(s)`; "punishes" /
+    "punish" as a verb in a comment → "strikes" / "answers".
+  - Leave `opportunity::punish` and its call in `bracket`: slice 1d removes them.
+- Bump `SAVE_VERSION` (the component's name is saved).
+- Docs, the same rename: `docs/glossary.md` (**opportunity**), `docs/events.md` (step 4 of the
+  bracket), `game/CLAUDE.md` (`opportunity.rs`), `front/CLAUDE.md` (`session.rs`, the
+  `punisher_along` note), and this plan from `## Decisions` and from slice 1d on. Done slices
+  and ADR 0038's Context stay as written (records). `docs/MAP.md` regenerates.
+- Sites: `game/src/{opportunity (25), aim (4), entity (3), testing (3), action, blueprint,
+  command, lib, save, style}.rs`, `front/src/{session (10), text (5)}.rs`,
+  `data/entities/Creature.ron`; no player-facing string says it.
+
+Done when: `rg -n -i punish game front bench data` finds only `opportunity::punish`, its call
+and the comments naming it; `scripts/check.sh --changed` is green.
+
+### 1c3. Handlers see the player's view — open (development)
+
+ADR 0038 (A handler sees the player's view): the `Opportunist` handler in 1d gets only a `Ctx`,
+and perception reads the player's view. No behaviour changes; every test passes unchanged.
+
+- `fov::Sight<'a> { world, map, visible, player }`, built by `GameState::sight()` and
+  `Ctx::sight()`.
+- `Ctx` grows `visible: &'a Grid<bool>` and `player: Entity`; every place that builds one fills
+  them (`fire`, the preview, tests).
+- `ai::perceives` and `ai::can_see_player` take a `&Sight` instead of `&GameState`;
+  `fov::in_grass_beyond` takes the `&Map`; `opportunity::opportunists` takes the `&Sight`, the
+  blueprints and `now`. Their callers (~37 sites in `ai`, `aim`, `sleep`, `sprint`, `command`,
+  `opportunity`, `fov`, `front/src/session.rs`) pass `&state.sight()`.
+- `docs/events.md` (the handler context) and `game/CLAUDE.md` (`event.rs`) name the new fields.
+
+Done when: none of the four takes a `&GameState`, `scripts/check.sh --changed` is green.
+
 ### 1d. The intent is heard — open (design)
 
 Build ADR 0038's bracket and move the free blow onto it.
@@ -173,8 +217,9 @@ Build ADR 0038's bracket and move the free blow onto it.
 - Attempt: the participant check (dead or gone → `Interrupted`); if a Commit answer ran, Consider
   again for a fresh `Asked`; then `Attempt<V>` fired real at the actor and what it acts on (no
   handlers yet; slice 3 adds `Held`). A refusal here is `Refused`, its cost spent.
-- The free blow becomes the `Punishes` part's handler on `Commit<Any>` at `Near`: if it is among
-  `opportunity::punishers` for the action, it reacts with a `FreeBlow { punisher, mover }` verb
+- The free blow becomes the `Opportunist` part's handler on `Commit<Any>` at `Near`: if it is
+  among `opportunity::opportunists(&ctx.sight(), …)` for the action (slice 1c3), it reacts with a
+  `FreeBlow { opportunist, mover }` verb
   (in `opportunity.rs`, no cost) whose Do logs the line and brackets the `Strike` nested
   (`strike::run`), so slice 3 reads how it landed. `opportunity::punish` and its call in
   `bracket` go.
@@ -185,6 +230,9 @@ Build ADR 0038's bracket and move the free blow onto it.
   energy; an action nobody answers is considered once; an off-balance `Near` foe does not answer.
   Draw order on the combat stream moves (the blow's damage now lands before the Do): say so in the
   report; the bench is run at the plan's end, not here.
+
+**Settled (2026-11-29):** option A, in ADR 0038 (A handler sees the player's view), built
+in slice 1c3; the part is `Opportunist` (slice 1c2). The question, as the blocked agent wrote it:
 
 **Blocked (2026-11-29, opus Slice agent, nothing changed):** a `Punishes` Commit handler gets only a `Ctx`, but `opportunity::punishers(state: &GameState, …)` calls `ai::perceives` (ai.rs:1149), which reads `state.visible`, `state.player` and `fov::in_grass_beyond(state, …)` (fov.rs:211). `Ctx` (event.rs:27) has `world, map, blueprints, now, during, turn, holder, rng, out`, "grown only by an ADR (0037)". Open question: how does the handler get the player's view? Options: **A** (agent's recommendation) add `visible: &Grid<bool>` and `player: Entity` to `Ctx`, one line in ADR 0038, and change `perceives`, `can_see_player`, `in_grass_beyond`, `punishers` to take a narrow view instead of `&GameState` (~37 call sites in game/src: ai, aim, sleep, sprint, command, opportunity, fov; front/src/session.rs), so handler, warning, aim line and AI share one judge. **B** the handler reacts with `FreeBlow` on cheap checks and `FreeBlow`'s Consider refuses it when the foe is not a punisher (rejected by the agent: mints refused verbs, its `Done<Any>` could wake a dozer, muddies "an action nobody answers is considered once"). **C** hand `Near` handlers `&GameState` (rejected: breaks ADR 0037's handler context). The rest of 1d is clear from the plan and ADR.
 
