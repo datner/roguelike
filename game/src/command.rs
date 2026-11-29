@@ -337,7 +337,7 @@ pub(crate) fn apply_commands(state: &mut GameState) {
 
 /// Runs `verb` as one action (ADR 0037): mint it into `state.turn`; if a
 /// participant is dead or gone it ends `Interrupted`, if it is too many
-/// reactions deep `Refused` (`exhausted`); otherwise ask its Attempt, and
+/// reactions deep `Refused` (`exhausted`); otherwise ask its Consider, and
 /// unless a part refused it, charge its actor and run its Do. Then tell its
 /// `Done<V>` and `Done<Any>`, whatever the exit. What the Do pushes is queued
 /// before what the Done's handlers push.
@@ -359,7 +359,7 @@ pub(crate) fn bracket<V: Verb>(state: &mut GameState, verb: V, cause: Option<Cau
             reason: state.blueprints.reasons().exhausted(),
         })
     } else {
-        let asked = crate::action::attempt(state, &action, verb);
+        let asked = crate::action::consider(state, &action, verb);
         match asked.refused {
             Some(why) => Exit::Refused(why),
             None => {
@@ -676,7 +676,7 @@ pub(crate) fn reject_input(state: &mut GameState, command: &Command) -> bool {
             let Some(why) = crate::action::preview(state, verb).refused else {
                 return false;
             };
-            // The same world the Attempt read, so `refusal` finds what it did;
+            // The same world the Consider read, so `refusal` finds what it did;
             // a part's own refusal has no `Refusal`, only its reason.
             let message = match crate::technique::refusal(state, actor, technique, at) {
                 Some(refusal) => refusal.words(state, technique),

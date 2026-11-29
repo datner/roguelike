@@ -1,4 +1,4 @@
-//! The `Strike` verb: one attack at one creature (ADR 0037). Its Attempt is
+//! The `Strike` verb: one attack at one creature (ADR 0037). Its Consider is
 //! where parts shape the odds (`combat::Odds`), its Do rolls how it lands and
 //! the crit, pays the opening and pushes `Damage`, and its Done is where parts
 //! answer how it landed (a riposte on a perfect dodge). A bump, and a
@@ -346,7 +346,7 @@ mod tests {
     use std::rc::Rc;
 
     use super::*;
-    use crate::action::{Attempt, Done, Exit};
+    use crate::action::{Consider, Done, Exit};
     use crate::combat::CERTAIN;
     use crate::entity::Health;
     use crate::event::Side;
@@ -416,7 +416,7 @@ mod tests {
         state.world.insert_one(dummy, Slippery).unwrap();
         state
             .events
-            .on::<Attempt<Strike>, Slippery>(prio::TEST_PART, Side::On, |_, _, mut ev| {
+            .on::<Consider<Strike>, Slippery>(prio::TEST_PART, Side::On, |_, _, mut ev| {
                 ev.ask.hit_bp = 0;
                 ev.ask.perfect_bp = CERTAIN;
                 ControlFlow::Continue(ev)
@@ -449,7 +449,7 @@ mod tests {
         state.world.insert_one(player, Keen).unwrap();
         state
             .events
-            .on::<Attempt<Strike>, Keen>(prio::TEST_PART, Side::Actor, |_, _, mut ev| {
+            .on::<Consider<Strike>, Keen>(prio::TEST_PART, Side::Actor, |_, _, mut ev| {
                 ev.ask.crit_bp = CERTAIN;
                 ev.ask.crit_pct = 100;
                 ControlFlow::Continue(ev)
@@ -473,7 +473,7 @@ mod tests {
         let log = Rc::clone(&heard);
         state
             .events
-            .on::<Attempt<Strike>, Slippery>(prio::TEST_PART, Side::On, |_, _, mut ev| {
+            .on::<Consider<Strike>, Slippery>(prio::TEST_PART, Side::On, |_, _, mut ev| {
                 ev.ask.hit_bp = 0;
                 ev.ask.perfect_bp = CERTAIN;
                 ControlFlow::Continue(ev)

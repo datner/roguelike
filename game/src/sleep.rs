@@ -9,7 +9,7 @@ use std::ops::ControlFlow;
 
 use hecs::Entity;
 
-use crate::action::Attempt;
+use crate::action::Consider;
 use crate::ai;
 use crate::command::Command;
 use crate::entity::{Dead, Dozing, Fleeing, Health, Noted, Position, Sleeps, SpawnSeq};
@@ -230,7 +230,7 @@ pub fn hearing(state: &GameState, at: (i32, i32)) -> Vec<(i32, i32)> {
 pub(crate) fn register(registry: &mut EventRegistry) {
     // A blow at a sleeper is the existing opening: it lands more often, and
     // the sleeper can't dodge perfectly. Named "asleep" in the preview.
-    registry.on::<Attempt<Strike>, Dozing>(
+    registry.on::<Consider<Strike>, Dozing>(
         prio::DOZING,
         crate::event::Side::On,
         |ctx, _, mut ev| {

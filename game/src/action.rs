@@ -1,5 +1,5 @@
 //! Actions and their bracket (ADR 0037): every action anything takes runs as
-//! an **Attempt** (`Attempt<V>`, a question parts may refuse or rewrite), a
+//! an **Consider** (`Consider<V>`, a question parts may refuse or rewrite), a
 //! **Do** (`Verb::act`, the one mutation) and a **Done** (`Done<V>`, then
 //! `Done<Any>`, a notification with the action's `Exit`). The bracket itself
 //! is `command::bracket`; this module is what it is made of, and nothing here
@@ -332,7 +332,7 @@ impl Turn {
 pub(crate) trait Verb: Copy + Debug + 'static {
     /// Its `VerbId`.
     const NAME: &'static str;
-    /// What the Attempt asks parts about (a strike's odds, a step's
+    /// What the Consider asks parts about (a strike's odds, a step's
     /// destination); `()` if nothing.
     type Ask: Clone + PartialEq + Debug + 'static;
     /// What the Do reports, carried on `Exit::Did` and kept in the turn.
@@ -381,7 +381,7 @@ pub(crate) trait Verb: Copy + Debug + 'static {
     /// a step, or a shot or bolt loosed. Read from the settled answer once no
     /// part refused it; the bracket lets each foe it provokes strike before the
     /// Do (`opportunity::punish`). A punisher is no participant, so it answers
-    /// here, through the verb, not as a part hearing the Attempt. `None`, the
+    /// here, through the verb, not as a part hearing the Consider. `None`, the
     /// default, for everything that never provokes.
     fn provokes(
         &self,
@@ -396,11 +396,11 @@ pub(crate) trait Verb: Copy + Debug + 'static {
     fn act(self, state: &mut GameState, action: &Action, asked: Asked<Self::Ask>) -> Self::Result;
 }
 
-/// The Attempt: fired as a question at the actor, then at what it acts on.
+/// The Consider: fired as a question at the actor, then at what it acts on.
 /// Each handler gets the answer so far and returns it rewritten
 /// (`Continue`) or final (`Break`, a veto). It never draws and never pushes.
 #[derive(Debug, Clone)]
-pub(crate) struct Attempt<V: Verb> {
+pub(crate) struct Consider<V: Verb> {
     #[expect(dead_code, reason = "a part reads its own action from slice 5 on")]
     pub action: ActionId,
     pub verb: V,
@@ -410,7 +410,7 @@ pub(crate) struct Attempt<V: Verb> {
     pub refused: Option<ReasonId>,
 }
 
-impl<V: Verb> Attempt<V> {
+impl<V: Verb> Consider<V> {
     /// Refuses the action for `reason`, and stops every later part.
     pub(crate) fn refuse(mut self, reason: ReasonId) -> ControlFlow<Self, Self> {
         self.refused = Some(reason);
@@ -446,7 +446,7 @@ pub(crate) struct Done<V: Reports> {
     pub exit: Exit<V::Result>,
 }
 
-/// What the Attempt yields: the settled answer, who refused it, and which
+/// What the Consider yields: the settled answer, who refused it, and which
 /// part changed what. The Do and a preview get it the same way.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Asked<A> {
@@ -455,7 +455,7 @@ pub(crate) struct Asked<A> {
     pub trace: Vec<Changed<A>>,
 }
 
-/// One part's change to an Attempt's answer: the reasons a why-line names.
+/// One part's change to an Consider's answer: the reasons a why-line names.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Changed<A> {
     pub by: Entity,
@@ -463,10 +463,10 @@ pub(crate) struct Changed<A> {
     pub after: A,
 }
 
-/// Asks `verb`'s Attempt for `action`: a question on a cloned combat stream,
+/// Asks `verb`'s Consider for `action`: a question on a cloned combat stream,
 /// whatever its handlers push thrown away, then the verb's `settle`.
-pub(crate) fn attempt<V: Verb>(state: &GameState, action: &Action, verb: V) -> Asked<V::Ask> {
-    let mut ev = Attempt {
+pub(crate) fn consider<V: Verb>(state: &GameState, action: &Action, verb: V) -> Asked<V::Ask> {
+    let mut ev = Consider {
         action: action.id,
         verb,
         ask: verb.ask(state),
@@ -528,17 +528,17 @@ pub(crate) fn attempt<V: Verb>(state: &GameState, action: &Action, verb: V) -> A
     }
 }
 
-/// What `verb`'s Do would get if its actor took it now: its Attempt and
+/// What `verb`'s Do would get if its actor took it now: its Consider and
 /// nothing more, so a preview and the action agree.
 pub(crate) fn preview<V: Verb>(state: &GameState, verb: V) -> Asked<V::Ask> {
     let action = Action {
         id: state.turn.next_id(),
         ..Action::of_verb(state, &verb)
     };
-    attempt(state, &action, verb)
+    consider(state, &action, verb)
 }
 
-/// Where an action's Attempt and Done are heard, in order: the actor, then
+/// Where an action's Consider and Done are heard, in order: the actor, then
 /// what it acts on. A tile's `On` side is everything standing on it but the
 /// actor (a hazard, an item lying there), in `SpawnSeq` order, so a Done<Move>
 /// a step has already made does not count the mover as its own occupant.
@@ -644,7 +644,7 @@ mod tests {
         state.world.insert_one(player, Watched).unwrap();
         state
             .events
-            .on::<Attempt<Move>, Rooted>(prio::TEST_PART, Side::Actor, |ctx, _, ev| {
+            .on::<Consider<Move>, Rooted>(prio::TEST_PART, Side::Actor, |ctx, _, ev| {
                 let reason = ctx.blueprints.reasons().id("rooted").unwrap();
                 ev.refuse(reason)
             });
@@ -970,7 +970,7 @@ mod tests {
         state.world.insert_one(player, Drifts).unwrap();
         state
             .events
-            .on::<Attempt<Move>, Drifts>(prio::TEST_PART, Side::Actor, |ctx, _, ev| {
+            .on::<Consider<Move>, Drifts>(prio::TEST_PART, Side::Actor, |ctx, _, ev| {
                 ctx.out.push(
                     Wait {
                         actor: ev.verb.actor,
@@ -1002,7 +1002,7 @@ mod tests {
             .make(&mut state);
         state
             .events
-            .on::<Attempt<Move>, Drifts>(prio::TEST_PART, Side::Actor, |_, _, mut ev| {
+            .on::<Consider<Move>, Drifts>(prio::TEST_PART, Side::Actor, |_, _, mut ev| {
                 ev.ask.to = ev.ask.to.map(|(x, y)| (x, y + 1));
                 ControlFlow::Continue(ev)
             });

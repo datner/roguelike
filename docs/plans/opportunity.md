@@ -138,7 +138,7 @@ flow tests (warn then go; once per fight; a shot held with the cursor up). The f
 Done when: `front` session tests cover the warn-then-go flow and the once-per-fight rule,
   `scripts/check.sh --changed` is green, shots updated if the warning draws.
 
-### 1c. Attempt becomes Consider — open (mechanical)
+### 1c. Attempt becomes Consider — done (mechanical)
 
 The rename ADR 0038 starts with; no behaviour changes, so every test passes unchanged.
 

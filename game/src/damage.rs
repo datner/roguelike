@@ -1,5 +1,5 @@
 //! The `Damage` verb: what a blow, a shot, a spell, an effect or a fall does to
-//! a creature's health (ADR 0037). Its Attempt is where parts shape the damage
+//! a creature's health (ADR 0037). Its Consider is where parts shape the damage
 //! (armor), its Do subtracts health and pushes `Die`, and its Done is where
 //! parts answer what was dealt (on-hit effects).
 
@@ -15,7 +15,7 @@ use crate::verbs::Die;
 
 /// `amount` of `cause` at `target`. Its own module, not `verbs.rs`, because it
 /// asks and reports (the `Taken` and the damage dealt) and has handlers on both
-/// its Attempt and its Done (`combat::register`).
+/// its Consider and its Done (`combat::register`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Damage {
     pub target: Entity,
@@ -23,7 +23,7 @@ pub(crate) struct Damage {
     pub cause: DamageCause,
 }
 
-/// What `Attempt<Damage>` asks: the amount, leaned by the phase first
+/// What `Consider<Damage>` asks: the amount, leaned by the phase first
 /// (docs/plans/phases.md), and the resistance parts add, which `dealt` sums
 /// against this blow's kinds. The one place that sum is made, so a real hit and
 /// a preview agree.

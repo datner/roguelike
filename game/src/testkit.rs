@@ -257,7 +257,7 @@ pub(crate) fn register(events: &mut EventRegistry) {
     events.on(
         prio::SURE_HITS,
         crate::event::Side::Both,
-        |_: &mut Ctx<'_>, _: &SureHits, mut ev: crate::action::Attempt<Strike>| {
+        |_: &mut Ctx<'_>, _: &SureHits, mut ev: crate::action::Consider<Strike>| {
             ev.ask.hit_bp = CERTAIN;
             ControlFlow::Continue(ev)
         },
@@ -274,7 +274,7 @@ fn register_sure_dodges(events: &mut EventRegistry) {
     events.on(
         prio::SURE_DODGES,
         crate::event::Side::On,
-        |_: &mut Ctx<'_>, _: &SureDodges, mut ev: crate::action::Attempt<Strike>| {
+        |_: &mut Ctx<'_>, _: &SureDodges, mut ev: crate::action::Consider<Strike>| {
             ev.ask.hit_bp = 0;
             ev.ask.perfect_bp = CERTAIN;
             ControlFlow::Continue(ev)
@@ -374,14 +374,14 @@ impl From<Eat> for crate::command::Command {
     }
 }
 
-/// What `Attempt<Resist>` asks: the chance, out of 10 000, that it passes.
+/// What `Consider<Resist>` asks: the chance, out of 10 000, that it passes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Pass {
     pub pass_bp: u32,
 }
 
 /// A check: `who` resists `against`. Its Do rolls (one draw on the combat
-/// stream, as an Attempt may not draw) and reports whether it passed, so a
+/// stream, as an Consider may not draw) and reports whether it passed, so a
 /// part on `Done<Resist>` answers either way.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Resist {
@@ -439,7 +439,7 @@ mod tests {
     use std::rc::Rc;
 
     use super::*;
-    use crate::action::{Attempt, Done, Exit, Reach, VerbId, Why, preview};
+    use crate::action::{Consider, Done, Exit, Reach, VerbId, Why, preview};
     use crate::combat::{self, Outcome};
     use crate::command::{Command, Move, Wait};
     use crate::damage::Damage;
@@ -588,7 +588,7 @@ mod tests {
         sure_dodges(&mut state, helmed);
         state
             .events
-            .on::<Attempt<Damage>, Helm>(PART, Side::On, |_, _, mut ev| {
+            .on::<Consider<Damage>, Helm>(PART, Side::On, |_, _, mut ev| {
                 ev.ask.amount /= 2;
                 Continue(ev)
             });
@@ -788,7 +788,7 @@ mod tests {
     fn spellwise(state: &mut GameState) {
         state
             .events
-            .on::<Attempt<Strike>, Spellwise>(PART_THEN, Side::Actor, |ctx, _, mut ev| {
+            .on::<Consider<Strike>, Spellwise>(PART_THEN, Side::Actor, |ctx, _, mut ev| {
                 let spell = ctx
                     .during
                     .is_some_and(|a| ctx.blueprints.means().hurt(&a.means) == HurtBy::Spell);
@@ -861,7 +861,7 @@ mod tests {
             });
         state
             .events
-            .on::<Attempt<Strike>, Keen>(PART, Side::Actor, |_, _, mut ev| {
+            .on::<Consider<Strike>, Keen>(PART, Side::Actor, |_, _, mut ev| {
                 ev.ask.crit_bp = CERTAIN;
                 ev.ask.crit_pct = 100;
                 Continue(ev)
@@ -1020,7 +1020,7 @@ mod tests {
         // The check is pure: it reads the turn for a strike it already refused.
         state
             .events
-            .on::<Attempt<Strike>, Shield>(PART, Side::On, |ctx, _, ev| {
+            .on::<Consider<Strike>, Shield>(PART, Side::On, |ctx, _, ev| {
                 let Some(during) = ctx.during else {
                     return Continue(ev);
                 };
@@ -1135,7 +1135,7 @@ mod tests {
             .with_reasons(Reasons::listing(&[TESTED]));
         state
             .events
-            .on::<Attempt<Strike>, Beguiling>(PART, Side::On, |ctx, _, ev| {
+            .on::<Consider<Strike>, Beguiling>(PART, Side::On, |ctx, _, ev| {
                 let Some(during) = ctx.during else {
                     return Continue(ev);
                 };
@@ -1177,7 +1177,7 @@ mod tests {
                     return Continue(ev);
                 };
                 match ev.exit {
-                    // Passed: the blow, caused by the check, so her Attempt
+                    // Passed: the blow, caused by the check, so her Consider
                     // lets it through.
                     Exit::Did(true) => ctx.out.push(Strike::of(who, against, dice).into()),
                     // Failed: charmed, and the blow goes astray, to whoever
@@ -1206,7 +1206,7 @@ mod tests {
             });
         state
             .events
-            .on::<Attempt<Resist>, Willful>(PART, Side::Actor, |_, will, mut ev| {
+            .on::<Consider<Resist>, Willful>(PART, Side::Actor, |_, will, mut ev| {
                 ev.ask.pass_bp = will.0;
                 Continue(ev)
             });
@@ -1293,7 +1293,7 @@ mod tests {
             .expect("it exists");
         state
             .events
-            .on::<Attempt<crate::verbs::Wake>, Deep>(PART, Side::Actor, |ctx, _, ev| {
+            .on::<Consider<crate::verbs::Wake>, Deep>(PART, Side::Actor, |ctx, _, ev| {
                 ev.refuse(ctx.blueprints.reasons().id(SOUND).expect("listed"))
             });
         let exits = hear(

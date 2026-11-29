@@ -559,7 +559,7 @@ mod tests {
             .with(Numb)
             .attached_to(player)
             .make(&mut state);
-        state.events.on::<crate::action::Attempt<PickUp>, Numb>(
+        state.events.on::<crate::action::Consider<PickUp>, Numb>(
             prio::TEST_PART,
             crate::event::Side::Actor,
             |ctx, _, ev| ev.refuse(ctx.blueprints.reasons().id("numb").unwrap()),

@@ -1022,7 +1022,7 @@ fn worth(
 /// shove never opens range for nothing (the `ranged` plan reuses this).
 pub(crate) fn register(registry: &mut crate::event::EventRegistry) {
     // A cornered fleer's blows land more often. Named by its effect, "desperate".
-    registry.on::<crate::action::Attempt<crate::strike::Strike>, Desperate>(
+    registry.on::<crate::action::Consider<crate::strike::Strike>, Desperate>(
         prio::DESPERATE,
         crate::event::Side::Actor,
         |_, desperate, mut ev| {
@@ -1031,7 +1031,7 @@ pub(crate) fn register(registry: &mut crate::event::EventRegistry) {
         },
     );
     // A fleer's step may stumble: the Do rolls the chance this gives it.
-    registry.on::<crate::action::Attempt<crate::command::Move>, crate::entity::Stumbles>(
+    registry.on::<crate::action::Consider<crate::command::Move>, crate::entity::Stumbles>(
         prio::STUMBLES,
         crate::event::Side::Actor,
         |ctx, stumbles, mut ev| {

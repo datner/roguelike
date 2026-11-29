@@ -35,7 +35,7 @@ pub(crate) struct Ctx<'a> {
     pub blueprints: &'a Blueprints,
     /// The time the event fires at, so events carry no `now` of their own.
     pub now: Tick,
-    /// The action whose Attempt or Done this is; `None` for an event fired
+    /// The action whose Consider or Done this is; `None` for an event fired
     /// outside a bracket.
     pub during: Option<&'a Action>,
     /// The actions this turn has caused so far, with their exits: how a part
@@ -50,7 +50,7 @@ pub(crate) struct Ctx<'a> {
     pub out: &'a mut Out,
 }
 
-/// Which end of an action a handler hears (ADR 0037): an Attempt and a Done
+/// Which end of an action a handler hears (ADR 0037): an Consider and a Done
 /// are fired at the actor, then at what it acts on, and a handler names the
 /// side it listens on, so armor softens the blows its wearer takes, never
 /// the ones it gives. A fire names `Actor` or `On`; `Both` is for handlers.
@@ -79,7 +79,7 @@ pub(crate) struct Out {
 }
 
 impl Out {
-    /// An `Out` for handlers of `cause`'s Attempt or Done.
+    /// An `Out` for handlers of `cause`'s Consider or Done.
     pub(crate) fn of(cause: Option<ActionId>) -> Self {
         Self {
             cause,
@@ -233,7 +233,7 @@ impl EventRegistry {
 impl EventRegistry {
     /// `fire`, telling `trace` after each handler which holder's part ran and
     /// the event before and after it, so a caller can name what changed
-    /// (legibility: odds that carry their reasons; who refused an Attempt).
+    /// (legibility: odds that carry their reasons; who refused an Consider).
     /// Same order, same result.
     pub fn fire_traced<E: 'static + Clone>(
         &self,

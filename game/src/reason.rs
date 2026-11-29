@@ -13,7 +13,7 @@ use crate::blueprint::{BlueprintError, ron_options};
 pub(crate) const EXHAUSTED: &str = "exhausted";
 /// The other reason the bracket gives: a strike's target is beyond its reach.
 pub(crate) const OUT_OF_REACH: &str = "out_of_reach";
-/// Why `Attempt<Cast>` is refused (`spell.rs`): the spell is recharging, the
+/// Why `Consider<Cast>` is refused (`spell.rs`): the spell is recharging, the
 /// pool is short, the caster holds too many summons, blood would kill, or no
 /// discipline claims it. Every reasons file must list them, as the bracket's.
 pub(crate) const NOT_READY: &str = "not_ready";

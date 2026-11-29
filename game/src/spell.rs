@@ -1,7 +1,7 @@
 //! Spells (ADR 0014): what makes a cast possible and what it costs lives in
 //! the caster's disciplines, what it does lives in the spell. A cast is the
 //! `Cast` verb (ADR 0037): a discipline claims, prices or refuses it in
-//! `Attempt<Cast>`, and `Pay` takes that price, so a discipline is a part
+//! `Consider<Cast>`, and `Pay` takes that price, so a discipline is a part
 //! with a handler and `cast` never learns which resources exist.
 
 use std::ops::ControlFlow;
@@ -10,7 +10,7 @@ use hecs::{Entity, World};
 use rand::RngExt;
 use rand_pcg::Pcg64;
 
-use crate::action::{Action, ActionId, Asked, Attempt, Cause, How, On, Reach, Verb};
+use crate::action::{Action, ActionId, Asked, Cause, Consider, How, On, Reach, Verb};
 use crate::area;
 use crate::blueprint::Blueprints;
 use crate::cell::Rgb;
@@ -44,7 +44,7 @@ use crate::verbs::{Recharge, Ride, SpendMana, UseUp};
 use crate::view::{CostLine, total_armor};
 
 /// `actor` casts `spell` at the tile `at` (ADR 0014): a verb (ADR 0037).
-/// Its Attempt is where foci change the cast, a discipline claims and prices
+/// Its Consider is where foci change the cast, a discipline claims and prices
 /// it (or refuses it) and armor adds a fizzle chance; its Do pushes `Pay`,
 /// rolls the fizzle, then strikes every creature its footprint catches.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -54,7 +54,7 @@ pub(crate) struct Cast {
     pub at: (i32, i32),
 }
 
-/// What `Attempt<Cast>` asks, in priority order: a worn focus changes
+/// What `Consider<Cast>` asks, in priority order: a worn focus changes
 /// `range`, `power` and `damage` first (`prio::FOCUS`); then the discipline
 /// for the spell's school claims it (`way`), names the `stat` it scales with,
 /// describes its price in `costs` (even when it then refuses, so a list can
@@ -78,7 +78,7 @@ pub(crate) struct Casting {
     pub fizzle_bp: u32,
 }
 
-/// What a cast costs, set in its Attempt by the discipline that claimed it,
+/// What a cast costs, set in its Consider by the discipline that claimed it,
 /// and taken by `Pay`'s Do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Price {
@@ -110,8 +110,8 @@ pub(crate) struct Mastery {
     pub bloodletting: u32,
 }
 
-/// `Attempt<Cast>` as its handlers get it: the cast and the answer so far.
-type Asking = Attempt<Cast>;
+/// `Consider<Cast>` as its handlers get it: the cast and the answer so far.
+type Asking = Consider<Cast>;
 
 /// The reason named `name`, which `reason::read` requires of every reasons
 /// file (`reason::SPELL`); the bracket's own if content somehow lacks it.
@@ -370,7 +370,7 @@ pub(crate) fn ready_cast(state: &GameState, actor: Entity, spell: Entity) -> Res
 
 /// `ready_cast`, except that a cast the disciplines refuse still comes back,
 /// with the reason worded from its `Why`, so a spell list can show it; `Err`
-/// only if `actor` doesn't know `spell`. It is `Attempt<Cast>` and nothing
+/// only if `actor` doesn't know `spell`. It is `Consider<Cast>` and nothing
 /// more (`action::preview`), so it is what the Do will get.
 pub(crate) fn inspect_cast(
     state: &GameState,
@@ -399,7 +399,7 @@ fn knows(world: &World, actor: Entity, spell: Entity) -> bool {
         && (world.satisfies::<&SpellDamage>(spell) || world.satisfies::<&Summon>(spell))
 }
 
-/// The cast `casting` (its Attempt's answer) describes, as `actor` would
+/// The cast `casting` (its Consider's answer) describes, as `actor` would
 /// cast `spell` now: one answer for the Do and every preview.
 fn ready_from(state: &GameState, actor: Entity, spell: Entity, casting: Casting) -> Ready {
     let world = &state.world;
@@ -471,7 +471,7 @@ impl Verb for Cast {
     }
 
     /// The spell as written. A scroll pays its own way: it is carried, so no
-    /// part of it hears the caster's Attempt, and a caster's discipline must
+    /// part of it hears the caster's Consider, and a caster's discipline must
     /// never claim it.
     fn ask(&self, state: &GameState) -> Casting {
         let world = &state.world;
@@ -526,7 +526,7 @@ impl From<Cast> for Command {
 }
 
 /// `caster` pays for a cast what the discipline that claimed it priced in
-/// `Attempt<Cast>`: the cast's first consequence, its own action so a part
+/// `Consider<Cast>`: the cast's first consequence, its own action so a part
 /// may answer it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Pay {

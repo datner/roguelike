@@ -149,7 +149,7 @@ pub(crate) fn register(registry: &mut EventRegistry) {
 /// builds one (`Action::of`), and it is set off only if that strike follows
 /// this style (a buckler in the off hand is not fencing). It is a reaction
 /// (`ctx.out.react`): it waits until the action it answers has resolved whole,
-/// and counts toward `MAX_REACTIONS` (ADR 0036, 0037). Its own Attempt refuses
+/// and counts toward `MAX_REACTIONS` (ADR 0036, 0037). Its own Consider refuses
 /// it beyond reach, so an archer across the room is never struck.
 fn riposte(
     ctx: &mut Ctx<'_>,

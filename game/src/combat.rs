@@ -7,7 +7,7 @@ use hecs::{Entity, World};
 use rand::RngExt;
 use rand_pcg::Pcg64;
 
-use crate::action::{Asked, Attempt, Cause, Done, Exit, Reach};
+use crate::action::{Asked, Cause, Consider, Done, Exit, Reach};
 use crate::command::DamageCause;
 use crate::damage::Damage;
 use crate::effect::BASIS_POINTS;
@@ -83,8 +83,8 @@ fn on_hit_applies_effects(
 fn footwork_steadies_dodges(
     ctx: &mut Ctx<'_>,
     footwork: &Footwork,
-    mut ev: Attempt<Strike>,
-) -> ControlFlow<Attempt<Strike>, Attempt<Strike>> {
+    mut ev: Consider<Strike>,
+) -> ControlFlow<Consider<Strike>, Consider<Strike>> {
     let rolls = ctx
         .during
         .is_some_and(|action| ctx.blueprints.means().rolls(&action.means));
@@ -101,8 +101,8 @@ fn footwork_steadies_dodges(
 fn armor_reduces_damage(
     _ctx: &mut Ctx<'_>,
     armor: &Armor,
-    mut ev: Attempt<Damage>,
-) -> ControlFlow<Attempt<Damage>, Attempt<Damage>> {
+    mut ev: Consider<Damage>,
+) -> ControlFlow<Consider<Damage>, Consider<Damage>> {
     ev.ask.armor = ev.ask.armor.plus(*armor);
     ControlFlow::Continue(ev)
 }
@@ -340,7 +340,7 @@ pub(crate) const DEFAULT_GRAZE_BP: u32 = 3_000;
 const BP_PER_DEFENCE_LEVEL: u32 = 100;
 
 /// The chances of each way a blow can land, in basis points (ADR 0017): what
-/// `Attempt<Strike>` asks. Parts at the attacker (`Side::Actor`), then the
+/// `Consider<Strike>` asks. Parts at the attacker (`Side::Actor`), then the
 /// defender (`Side::On`), adjust them (an ability that makes every dodge
 /// perfect sets `perfect_bp` to `CERTAIN`); the strike's Do rolls them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -393,7 +393,7 @@ pub(crate) enum Outcome {
     PerfectDodge,
 }
 
-/// The odds of `dice` against `defender`: `Attempt<Strike>` asked
+/// The odds of `dice` against `defender`: `Consider<Strike>` asked
 /// (`action::preview`), so the parts have their say and nothing changes.
 pub(crate) fn odds(state: &GameState, dice: &Dice, attacker: Entity, defender: Entity) -> Odds {
     odds_explained(state, dice, attacker, defender).0
@@ -438,7 +438,7 @@ pub(crate) fn odds_explained_by(
 }
 
 /// The why of a strike's settled odds: the base's reasons, then each part that
-/// moved the hit chance (by its name, from the Attempt's trace), then the
+/// moved the hit chance (by its name, from the Consider's trace), then the
 /// opening's sure rule. The Do and a preview build it alike.
 pub(crate) fn reasons(state: &GameState, strike: &Strike, asked: &Asked<Odds>) -> Vec<Reason> {
     let (base, mut reasons) = base_odds(state, &strike.dice, strike.attacker, strike.target);

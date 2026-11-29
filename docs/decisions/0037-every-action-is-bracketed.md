@@ -7,6 +7,8 @@ status: accepted
 
 # 0037 — Every action is bracketed: Attempt, Do, Done
 
+Its Attempt is Consider since ADR 0038.
+
 Date: 2026-11-27
 
 Builds on [[0002-command-queue]] and gives [[0036-an-opening-is-sure-and-spent-by-an-action]] its
