@@ -43,7 +43,9 @@ The SessionStart checklist names the tools; hooks enforce the order.
   `scripts/plans.sh [NAME [PART...]]`, other long docs with `scripts/doc.sh
   FILE [PART...]`, a module's API with `scripts/map.sh --sigs <path>`, one
   item (fn, `Type::method`, struct, impl) with `scripts/item.sh NAME [PATH]`;
-  before an Edit, Read only its `scripts/item.sh --range NAME`.
+  before an Edit, Read only its `scripts/item.sh --range NAME`. Run
+  `item.sh`/`map.sh` alone in their Bash call: chaining them with `rg`,
+  `head` or `sed` is blocked.
 - Never read test or build output whole; pipe it into `tail`.
 
 ## Knowledge base
