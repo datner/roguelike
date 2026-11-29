@@ -78,8 +78,11 @@ Every action runs Consider, Commit, Attempt, Do, Done (`command::bracket`).
   Attempt); `Attempt<V>` is new and has only the last-chance parts.
 - A price may be paid at the Commit: a discipline part that hears `Commit<Cast>` (actor side) and
   reacts with its payment pays it before the Attempt, so an interrupted or pinned cast has paid
-  it. Proposed for blood casting (the cut is made to begin, and a caster it kills never casts);
-  mana, scrolls and cooldowns stay paid in the Do. Not yet in any plan.
+  it. Agreed by the owner for blood casting (the cut is made to begin, and a caster it kills
+  never casts); mana, scrolls and cooldowns stay paid in the Do. A discipline may split its price
+  across both, which is where unorthodox ones find their costs and payoffs: the owner's example, a
+  pyromancer's heat, is paid at the Commit while the cooldown starts only in the Do, so an
+  interrupted cast has run hot but is not recharging. Not yet in any plan.
 - An action answered at its Commit is considered twice. One that nobody answers is considered
   once, as today.
 - A refusal at the Consider is free, at the Attempt it costs: a pinned mover loses its turn, so a
