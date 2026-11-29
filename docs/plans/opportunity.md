@@ -385,6 +385,24 @@ with a footprint technique and a `Through` weapon strikes no second creature, AD
 is shaped` replaced) and `docs/events.md` say so, `scripts/check.sh full` passes, `cargo balance` is
 committed with its moved numbers.
 
+### 6. The free blow carries the weapon's shape — done (development)
+
+Settled (owner, 2026-11-29, from slice 5's open items): the Decisions already say the free blow is a
+blow "with the foe's own weapon and its shape", but `FreeBlow`'s Do brackets one plain `Strike`. A
+rapier's free blow also strikes the creature directly behind the mover, by slice 5's path.
+
+- In `FreeBlow`'s Do (`opportunity.rs`), take the second victims through `command::shaped_blow` (or
+  `shaped_victims_from` from the opportunist's tile), as a bump and a one-creature technique do:
+  enemies of the opportunist only, a wall or shut door stops it, one `Reach::Shaped` blow each, the
+  style's answer (`Pins`, `Opens`) on the mover only.
+- The warning's odds (`Threat`) stay the mover's; the line says nothing new.
+- Test: a rapier opportunist gives a free blow that hurts a second foe standing behind the mover;
+  a plain weapon's does not.
+- `Strikes::Back` stays a bump's (ADR 0028); no change to the wind-up landing.
+
+Done when: the test passes, `scripts/check.sh full` shows a pass in the foreground, `cargo balance`
+is committed with its moved numbers.
+
 ## Out of scope
 
 - Tuning weapons, creatures or styles to the new numbers: the bench reports, the owner decides.

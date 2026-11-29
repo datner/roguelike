@@ -9,7 +9,7 @@ use std::ops::ControlFlow;
 
 use hecs::Entity;
 
-use crate::action::{Action, Any, Asked, Attempt, Cause, Commit, On, Verb, VerbId};
+use crate::action::{Action, Any, Asked, Attempt, Cause, Commit, On, Reach, Verb, VerbId};
 use crate::combat::{Dice, Outcome};
 use crate::command::{Command, Move};
 use crate::entity::{Dead, Does, Dozing, Fleeing, Held, Opportunist, Position, SpawnSeq, Timed};
@@ -281,7 +281,8 @@ pub(crate) fn register(registry: &mut EventRegistry) {
 /// to the mover's Commit, so it counts toward `MAX_REACTIONS`, costs the
 /// opportunist no time and ends no chain of a form. Its Do logs the line and
 /// brackets its `Blow` nested: a point-blank `Fire` (`Does::PointBlank`), else
-/// one melee `Strike` with the opportunist's own weapon, which, if it lands,
+/// one melee `Strike` with the opportunist's own weapon (and a `Reach::Shaped`
+/// one at each second victim its shape strikes, as a bump's), which, if it lands,
 /// its style may answer: `Does::Pins` holds the mover (`Held`), `Does::Opens`
 /// leaves it open. It reports how a strike landed (`None` for a shot).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -342,7 +343,23 @@ impl Verb for FreeBlow {
             }
             Blow::Strike(strike, blow, _) => (strike, blow),
         };
-        let struck = crate::strike::run(state, strike, cause)?;
+        // The weapon's shape is its impact however it is swung (ADR 0028): who
+        // it strikes besides the mover is read from the opportunist's tile, and
+        // each takes one `Reach::Shaped` blow after the mover's. Riders stay
+        // the mover's.
+        let seconds: Vec<Strike> = crate::command::shaped_victims(state, foe, mover)
+            .into_iter()
+            .map(|victim| Strike {
+                target: victim,
+                reach: Reach::Shaped,
+                ..strike
+            })
+            .collect();
+        let struck = crate::strike::run(state, strike, cause);
+        for second in seconds {
+            let _ = crate::strike::run(state, second, cause);
+        }
+        let struck = struck?;
         if !matches!(struck.outcome, Outcome::Hit | Outcome::Graze) {
             return Some(struck);
         }
@@ -476,6 +493,36 @@ mod tests {
             .make(&mut state);
         step(&mut state, Dir::W);
         assert_eq!(blows(&state), 0, "Through shapes the impact, not the reach");
+    }
+
+    /// A foe at (6, 5) and a creature of the mover's side at (4, 5), directly
+    /// behind the mover; the foe wields `shape`, if any. Returns the one behind.
+    fn behind_the_mover(shape: Option<crate::entity::Strikes>) -> (GameState, Entity) {
+        let (mut state, foes) = standoff(&[(6, 5)]);
+        let weapon = thing("blade")
+            .item()
+            .weapon(3, 3, crate::entity::Stat::Strength)
+            .equipped_on(foes[0], 2);
+        match shape {
+            Some(shape) => weapon.with(shape).make(&mut state),
+            None => weapon.make(&mut state),
+        };
+        let behind = thing("ally").health(100).at(4, 5).make(&mut state);
+        (state, behind)
+    }
+
+    #[test]
+    fn a_through_weapons_free_blow_also_strikes_the_one_behind_the_mover() {
+        let (mut state, behind) = behind_the_mover(Some(crate::entity::Strikes::Through));
+        step(&mut state, Dir::NW);
+        assert!(health(&state, behind) < 100);
+    }
+
+    #[test]
+    fn a_plain_weapons_free_blow_strikes_only_the_mover() {
+        let (mut state, behind) = behind_the_mover(None);
+        step(&mut state, Dir::NW);
+        assert_eq!(health(&state, behind), 100);
     }
 
     #[test]

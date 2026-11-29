@@ -86,7 +86,7 @@ The floor bot (`docs/plans/floor-bot.md`) plays each build from camp through rea
 - pit fighter (careful) in Caves: keypresses per floor 124 (target 150–300)
 - duelist (careful) in Caves: keypresses per floor 45 (target 150–300)
 - wanderer (careful) in Caves: keypresses per floor 77 (target 150–300)
-- duelist (competent) in Caves: keypresses per floor 37 (target 150–300)
+- duelist (competent) in Caves: keypresses per floor 38 (target 150–300)
 - hedge mage (competent) in Caves: fight length 2.9 (target 3–8)
 - hedge mage (competent) in Caves: keypresses per floor 101 (target 150–300)
 - hedge mage (competent) in Caves: floors to Magic 15 ~96 (target 36–90)
@@ -133,9 +133,8 @@ The floor bot (`docs/plans/floor-bot.md`) plays each build from camp through rea
 - wanderer (competent) in Castle: fight length 8.1 (target 3–8)
 - wanderer (competent) in Castle: keypresses per floor 118 (target 150–300)
 - fletcher (competent) in Castle: keypresses per floor 122 (target 150–300)
-- sabre in Caves: keypresses per floor 303 (target 150–300)
-- tri-sword in Caves: keypresses per floor 112 (target 150–300)
-- sabre (competent) in Caves: fight length 2.5 (target 3–8)
+- tri-sword in Caves: keypresses per floor 122 (target 150–300)
+- sabre (competent) in Caves: fight length 2.6 (target 3–8)
 
 ### Caves
 
@@ -152,16 +151,16 @@ Caves, the starting phase, 6 floors.
 | duelist (careful) | careful | 0% | 1 | goblin 75% |
 | wanderer (careful) | careful | 0% | 3 | goblin 55% |
 | pit fighter (competent) | competent | 0% | 2 | goblin 55% |
-| duelist (competent) | competent | 0% | 1 | goblin 80% |
+| duelist (competent) | competent | 0% | 1 | goblin 75% |
 | hedge mage (competent) | competent | 10% | 4 | goblin archer 45% |
 | wanderer (competent) | competent | 0% | 2 | goblin 70% |
 | fletcher (competent) | competent | 0% | 3 | goblin 70% |
-| sabre | naive | 0% | 3 | goblin 25% |
-| tri-sword | naive | 0% | 4 | goblin 55% |
-| sabre after 10 | naive | 40% | 6 | rat 15% |
-| tri-sword after 10 | naive | 30% | 6 | rat 20% |
-| sabre (competent) | competent | 0% | 2 | goblin 45% |
-| tri-sword (competent) | competent | 0% | 2 | goblin 55% |
+| sabre | naive | 0% | 3 | goblin 30% |
+| tri-sword | naive | 0% | 4 | goblin 30% |
+| sabre after 10 | naive | 40% | 6 | rat 20% |
+| tri-sword after 10 | naive | 40% | 6 | rat 20% |
+| sabre (competent) | competent | 0% | 2 | goblin 35% |
+| tri-sword (competent) | competent | 0% | 3 | goblin 45% |
 
 ### Caves in the Embers
 
@@ -190,7 +189,7 @@ Castle, the starting phase, 6 floors.
 | build | tier | reached last floor | median depth | top death cause |
 |---|---|---|---|---|
 | pit fighter | naive | 0% | 3 | goblin 45% |
-| duelist | naive | 0% | 1 | goblin 40% |
+| duelist | naive | 0% | 1 | goblin 45% |
 | hedge mage | naive | 60% | 6 | goblin archer 30% |
 | wanderer | naive | 0% | 3 | goblin archer 35% |
 | fletcher | naive | 40% | 4 | goblin archer 40% |
@@ -198,7 +197,7 @@ Castle, the starting phase, 6 floors.
 | duelist (careful) | careful | 0% | 1 | goblin archer 30% |
 | wanderer (careful) | careful | 0% | 3 | goblin archer 50% |
 | pit fighter (competent) | competent | 0% | 2 | goblin archer 45% |
-| duelist (competent) | competent | 0% | 1 | goblin 65% |
+| duelist (competent) | competent | 0% | 1 | goblin 60% |
 | hedge mage (competent) | competent | 25% | 3 | goblin 25% |
 | wanderer (competent) | competent | 0% | 2 | goblin 40% |
 | fletcher (competent) | competent | 15% | 3 | goblin 35% |
