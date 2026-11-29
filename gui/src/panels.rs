@@ -116,7 +116,7 @@ pub fn side(ui: &mut egui::Ui, session: &Session) {
 }
 
 pub fn bottom(ui: &mut egui::Ui, session: &Session) {
-    let mut lines = text::log(session.state(), LOG_LINES, session.showing_why());
+    let mut lines = text::log(session.state(), LOG_LINES, session.showing_why(), 0);
     // Always five rows high, so the map doesn't jump.
     lines.resize(LOG_LINES, Vec::new());
     boxed(ui, title("Log"), None, |ui| {

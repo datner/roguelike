@@ -2,6 +2,8 @@
 permalink: roguelike/plans/log-scroll
 title: log-scroll
 type: note
+status: open
+open_slices: 1
 ---
 
 # Plan: log-scroll — scroll back through the log
@@ -36,7 +38,7 @@ happened in what order. The player can look back through the log without leaving
 
 ## Slices
 
-### 1. The scrolled log in `front` — open (development)
+### 1. The scrolled log in `front` — done (development)
 - In `game/src/state.rs`, make `MessageLog::recent_with_kind` (or a sibling) take an offset from the
   newest; apply the Retention decision.
 - In `front/src/text.rs`, give `log` a `back` argument and add `log_title(back, older)`; callers pass 0
@@ -48,7 +50,7 @@ happened in what order. The player can look back through the log without leaving
 - Tests: driving a `Session` with 20 pushed lines: PageUp moves the rows back one page and clamps at the
   oldest; PageDown returns; any other key and a new line snap to 0; `why` rows count; the title says the
   right n; a short log never scrolls.
-- Done when: `scripts/check.sh --changed` passes and the tests above exist.
+Done when: `scripts/check.sh --changed` passes and the tests above exist.
 
 ### 2. Keys, wheel and cue in `gui` — open (development)
 - In `gui/src/input.rs` map `Key::PageUp`/`PageDown` to new `Press` variants bound to the two inputs;
@@ -57,7 +59,7 @@ happened in what order. The player can look back through the log without leaving
   turn a wheel scroll over the log box into the same inputs (a step of three lines is one input each).
 - A shot in `app/shots.rs` of the scrolled log; `scripts/shots.sh --check`, `--update` the reference,
   cropped to the strip.
-- Done when: `scripts/check.sh` passes, the new shot is committed, and README's Controls name the keys.
+Done when: `scripts/check.sh` passes, the new shot is committed, and README's Controls name the keys.
 
 ## Out of scope
 

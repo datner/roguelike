@@ -150,12 +150,44 @@ pub fn status(state: &GameState) -> Row {
 /// Between the status line's items.
 const STATUS_GAP: &str = "    ";
 
+/// Lines one PageUp scrolls the log: the box's rows minus one, so one line
+/// overlaps. `gui` keeps it in step with its `LOG_LINES` (it asserts them so).
+pub const LOG_PAGE: usize = 4;
+
 /// The log's last `rows` rows, oldest first; with `why`, each line that says
 /// why it happened is followed by that, indented and quiet, and older lines
 /// make room for it.
-pub fn log(state: &GameState, rows: usize, why: bool) -> Vec<Row> {
+///
+/// `back` lines are left off the newest end (the scrolled log,
+/// docs/plans/log-scroll.md); 0 is the newest.
+pub fn log(state: &GameState, rows: usize, why: bool, back: usize) -> Vec<Row> {
+    log_window(state, rows, why, back).0
+}
+
+/// How many lines lie before the first one `log` shows for the same arguments.
+pub fn log_older(state: &GameState, rows: usize, why: bool, back: usize) -> usize {
+    let shown = log_window(state, rows, why, back).1;
+    state.log.len().saturating_sub(back + shown)
+}
+
+/// The log box's title: `Log`, or with `back` > 0 how many lines are older.
+pub fn log_title(back: usize, older: usize) -> String {
+    if back == 0 {
+        "Log".to_string()
+    } else {
+        format!("Log  \u{2191} {older} older")
+    }
+}
+
+/// The rows, and how many log lines they hold.
+fn log_window(state: &GameState, rows: usize, why: bool, back: usize) -> (Vec<Row>, usize) {
     let mut out: Vec<Row> = Vec::new();
-    for (line, because, kind) in state.log.recent_with_kind(rows) {
+    let mut lines = 0;
+    for (line, because, kind) in state.log.recent_with_kind(usize::MAX).skip(back) {
+        if out.len() >= rows {
+            break;
+        }
+        lines += 1;
         if why && let Some(because) = because {
             out.push(vec![Seg::Quiet(format!("  {because}"))]);
         }
@@ -168,9 +200,13 @@ pub fn log(state: &GameState, rows: usize, why: bool) -> Vec<Row> {
             break;
         }
     }
+    if out.len() > rows {
+        // A why row took the last place: its line is cut, so it isn't shown.
+        lines -= 1;
+    }
     out.truncate(rows);
     out.reverse();
-    out
+    (out, lines)
 }
 
 /// The death screen's text (docs/glossary.md, account): a dead character's

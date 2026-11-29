@@ -12,7 +12,7 @@ use crate::crafting::{Batch, CraftAction, Making, Recipes, batch_action};
 use crate::input::{Input, OverlayInput};
 use crate::overlay::{Overlay, OverlayAction, Tab, Views};
 use crate::targeting::{self, AimAction, Aiming, Chooser, ChooserAction, LookAction, Looking};
-use crate::text;
+use crate::text::{self, LOG_PAGE};
 
 /// What takes the keys, and what is drawn over the map.
 #[derive(Debug)]
@@ -80,6 +80,11 @@ pub struct Session {
     auto: Option<Auto>,
     /// The log shows its whys until the next key (`/`).
     why: bool,
+    /// Lines the log is scrolled back from the newest (docs/plans/log-scroll.md);
+    /// the session's, never saved, and 0 on any other key or new line.
+    log_back: usize,
+    /// `MessageLog::pushed` as last seen, to tell a new line.
+    log_seen: u64,
     /// Inputs that took a turn or started a run (docs/plans/calibration.md).
     keypresses: u64,
     /// The step just refused with a warning (`game::step_warning`): pressed
@@ -136,12 +141,15 @@ pub struct FloorLeft {
 
 impl Session {
     pub fn new(state: GameState, character: impl Into<String>) -> Self {
+        let log_seen = state.log.pushed();
         let mut session = Self {
             state,
             character: character.into(),
             mode: Mode::Play,
             auto: None,
             why: false,
+            log_back: 0,
+            log_seen,
             keypresses: 0,
             warned: None,
             told: (false, false),
@@ -247,7 +255,29 @@ impl Session {
             self.auto = None;
         }
         self.track_floor();
+        self.snap_log();
         self.auto.is_some()
+    }
+
+    /// A new line puts the log back at the newest: the player is acting, and
+    /// a log that stayed scrolled while the world moved would hide danger.
+    fn snap_log(&mut self) {
+        let pushed = self.state.log.pushed();
+        if pushed != self.log_seen {
+            self.log_seen = pushed;
+            self.log_back = 0;
+        }
+    }
+
+    /// Lines the log is scrolled back from the newest (0 is the newest).
+    pub fn log_back(&self) -> usize {
+        self.log_back
+    }
+
+    /// How many log lines lie before the first one `text::log` shows for
+    /// `rows` rows, for the box's title.
+    pub fn log_older(&self, rows: usize) -> usize {
+        text::log_older(&self.state, rows, self.why, self.log_back)
     }
 
     pub fn stop_auto(&mut self) {
@@ -270,6 +300,7 @@ impl Session {
     pub fn handle(&mut self, input: Input) -> Outcome {
         let outcome = self.handle_input(input);
         self.track_floor();
+        self.snap_log();
         outcome
     }
 
@@ -349,6 +380,13 @@ impl Session {
     fn handle_input(&mut self, input: Input) -> Outcome {
         // `/` shows the whys; any other key puts them away again.
         self.why = input == Input::Game(InputEvent::Why);
+        // Only the two scroll keys leave the log where it is.
+        if !matches!(
+            input,
+            Input::Game(InputEvent::LogBack | InputEvent::LogForward)
+        ) {
+            self.log_back = 0;
+        }
         // A warning holds for the very next key only.
         let warned = self.warned.take();
         if game::intents(&self.state).is_empty() {
@@ -426,6 +464,11 @@ impl Session {
             InputEvent::Explore => self.auto = Some(Auto::Explore),
             InputEvent::Practice => self.auto = Some(Auto::Practice),
             InputEvent::Why => {}
+            InputEvent::LogBack => {
+                let kept = state.log.len().saturating_sub(LOG_PAGE + 1);
+                self.log_back = (self.log_back + LOG_PAGE).min(kept);
+            }
+            InputEvent::LogForward => self.log_back = self.log_back.saturating_sub(LOG_PAGE),
             InputEvent::Help => self.mode = Mode::Help { scroll: 0 },
             InputEvent::Rest => self.auto = Some(Auto::Rest),
             InputEvent::Look => {
@@ -1359,14 +1402,14 @@ mod tests {
     fn a_rises_line_is_bright_and_a_blows_is_plain() {
         let mut session = session();
         practise_to_a_rise(&mut session);
-        let rows = crate::text::log(session.state(), 6, false);
+        let rows = crate::text::log(session.state(), 6, false, 0);
         let growth: Vec<_> = rows
             .iter()
             .filter(|row| matches!(row[..], [crate::text::Seg::Bright(ref l)] if l.contains("skill rises")))
             .collect();
         assert!(!growth.is_empty(), "the rise is bright");
         session.state.log.push("You hit the goblin.");
-        let rows = crate::text::log(session.state(), 1, false);
+        let rows = crate::text::log(session.state(), 1, false, 0);
         assert!(matches!(rows[0][..], [crate::text::Seg::Plain(_)]));
     }
 
@@ -1464,7 +1507,7 @@ mod tests {
         let mut session = Session::new(state, "hero");
         session.handle(Input::Game(InputEvent::Why));
         assert!(session.showing_why());
-        let rows: Vec<String> = crate::text::log(session.state(), 5, session.showing_why())
+        let rows: Vec<String> = crate::text::log(session.state(), 5, session.showing_why(), 0)
             .iter()
             .map(|row| crate::text::flat(row))
             .collect();
@@ -1478,6 +1521,104 @@ mod tests {
         );
         session.handle(Input::Game(InputEvent::Wait));
         assert!(!session.showing_why());
+    }
+
+    /// A session whose log holds `n` lines "line 0" ..., the newest last.
+    fn logged(n: usize) -> Session {
+        let mut state = state();
+        state.log = Default::default();
+        for i in 0..n {
+            state.log.push(format!("line {i}"));
+        }
+        Session::new(state, "hero")
+    }
+
+    fn log_rows(session: &Session, why: bool) -> Vec<String> {
+        crate::text::log(session.state(), 5, why, session.log_back())
+            .iter()
+            .map(|row| crate::text::flat(row))
+            .collect()
+    }
+
+    #[test]
+    fn page_up_scrolls_back_a_page_and_clamps_at_the_oldest() {
+        let mut session = logged(20);
+        assert_eq!(log_rows(&session, false)[4], "line 19");
+        session.handle(Input::Game(InputEvent::LogBack));
+        assert_eq!(session.log_back(), LOG_PAGE);
+        let rows = log_rows(&session, false);
+        assert_eq!((rows[0].as_str(), rows[4].as_str()), ("line 11", "line 15"));
+        assert_eq!(session.log_older(5), 11);
+        for _ in 0..10 {
+            session.handle(Input::Game(InputEvent::LogBack));
+        }
+        let rows = log_rows(&session, false);
+        assert_eq!((rows[0].as_str(), rows[4].as_str()), ("line 0", "line 4"));
+        assert_eq!(session.log_older(5), 0);
+        assert_eq!(session.state().now, logged(20).state().now, "no turn");
+    }
+
+    #[test]
+    fn page_down_returns_and_stops_at_the_newest() {
+        let mut session = logged(20);
+        session.handle(Input::Game(InputEvent::LogBack));
+        session.handle(Input::Game(InputEvent::LogBack));
+        session.handle(Input::Game(InputEvent::LogForward));
+        assert_eq!(session.log_back(), LOG_PAGE);
+        session.handle(Input::Game(InputEvent::LogForward));
+        session.handle(Input::Game(InputEvent::LogForward));
+        assert_eq!(session.log_back(), 0);
+        assert_eq!(log_rows(&session, false)[4], "line 19");
+    }
+
+    #[test]
+    fn another_key_or_a_new_line_snaps_to_the_newest() {
+        let mut session = logged(20);
+        session.handle(Input::Game(InputEvent::LogBack));
+        session.handle(Input::Game(InputEvent::Why));
+        assert_eq!(session.log_back(), 0);
+        session.handle(Input::Game(InputEvent::LogBack));
+        session.state.log.push("a new line");
+        session.handle(Input::Game(InputEvent::LogBack));
+        assert_eq!(
+            session.log_back(),
+            0,
+            "the new line snapped it, then the key did not move it past"
+        );
+    }
+
+    #[test]
+    fn scrolled_back_counts_why_rows_and_the_title_says_how_many_are_older() {
+        let mut state = state();
+        state.log = Default::default();
+        for i in 0..12 {
+            state
+                .log
+                .push_with(format!("line {i}"), format!("because {i}"));
+        }
+        let mut session = Session::new(state, "hero");
+        session.handle(Input::Game(InputEvent::LogBack));
+        // Now the why shows: the box holds 2 lines and a half, so the older count follows.
+        session.why = true;
+        let rows = log_rows(&session, true);
+        assert_eq!(rows.len(), 5);
+        let older = session.log_older(5);
+        assert_eq!(older, 12 - LOG_PAGE - 2);
+        assert_eq!(crate::text::log_title(0, 0), "Log");
+        assert_eq!(
+            crate::text::log_title(session.log_back(), older),
+            format!("Log  \u{2191} {older} older")
+        );
+    }
+
+    #[test]
+    fn a_short_log_never_scrolls() {
+        let mut session = logged(3);
+        session.handle(Input::Game(InputEvent::LogBack));
+        assert_eq!(session.log_back(), 0);
+        let mut session = logged(5);
+        session.handle(Input::Game(InputEvent::LogBack));
+        assert_eq!(session.log_back(), 0);
     }
 
     #[test]

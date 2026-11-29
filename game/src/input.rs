@@ -64,6 +64,11 @@ pub enum InputEvent {
     /// Frontend only: show why the latest log lines happened, until the next
     /// key (docs/plans/legibility.md).
     Why,
+    /// Frontend only: scroll the log back a page (docs/plans/log-scroll.md).
+    /// Costs no turn; any other key returns to the newest line.
+    LogBack,
+    /// Frontend only: scroll the log forward a page.
+    LogForward,
     /// Frontend only: open the help screen (docs/plans/first-hour.md).
     Help,
     /// Frontend only: rest until healed, the floor's budget is spent or an

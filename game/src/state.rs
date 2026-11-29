@@ -50,6 +50,10 @@ pub struct MessageLog {
     /// and never saved: a loaded log reads as `Event`s.
     #[serde(skip)]
     kinds: VecDeque<LineKind>,
+    /// Lines ever pushed, never saved: a frontend that scrolls the log sees a
+    /// new line by it moving, which `len` can't show once the log is full.
+    #[serde(skip)]
+    pushed: u64,
 }
 
 /// What a log line is, for a frontend to draw: most are `Event`s, plain; a
@@ -72,6 +76,20 @@ impl PartialEq for MessageLog {
 }
 
 impl MessageLog {
+    /// How many lines are kept.
+    pub fn len(&self) -> usize {
+        self.messages.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.messages.is_empty()
+    }
+
+    /// How many lines were ever pushed (not saved): it moves with each new one.
+    pub fn pushed(&self) -> u64 {
+        self.pushed
+    }
+
     pub fn push(&mut self, message: impl Into<String>) {
         self.push_why(message, None);
     }
@@ -94,7 +112,10 @@ impl MessageLog {
         self.messages.push_back(message.into());
         self.whys.push_back(why);
         self.kinds.push_back(kind);
-        if self.messages.len() > 200 {
+        self.pushed += 1;
+        // Scroll-back (docs/plans/log-scroll.md) reaches what is kept here; a
+        // saved log is a list of strings, so the cap needs no format bump.
+        if self.messages.len() > 500 {
             if self.whys.len() >= self.messages.len() {
                 self.whys.pop_front();
             }
