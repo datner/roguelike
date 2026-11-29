@@ -380,7 +380,7 @@ pub(crate) trait Verb: Copy + Debug + 'static {
     /// What it does that may give a foe a free blow (docs/plans/opportunity.md):
     /// a step, or a shot or bolt loosed. Read from the settled answer once no
     /// part refused it; the bracket lets each foe it provokes strike before the
-    /// Do (`opportunity::punish`). A punisher is no participant, so it answers
+    /// Do (`opportunity::punish`). An opportunist is no participant, so it answers
     /// here, through the verb, not as a part hearing the Consider. `None`, the
     /// default, for everything that never provokes.
     fn provokes(

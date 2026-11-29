@@ -10,7 +10,7 @@ as a `Command`.
 What each module is for is in the index (`docs/MAP.md`); its API is
 `scripts/map.sh --sigs <path>`.
 
-- `session.rs` — the one place a frontend's input becomes a turn or a mode change. A flow rule (a refused shot keeps the cursor up, an uncastable spell keeps the list up with the reason logged, any key stops a run) lives here once; never in a frontend. The free-blow warning (`game::step_punishers`, `Aim.provokes`) holds a provoking step or shot once per fight for each kind (`told`; a fight ends when `game::intents` is empty); the aim status line names each punisher's odds.
+- `session.rs` — the one place a frontend's input becomes a turn or a mode change. A flow rule (a refused shot keeps the cursor up, an uncastable spell keeps the list up with the reason logged, any key stops a run) lives here once; never in a frontend. The free-blow warning (`game::step_opportunists`, `Aim.provokes`) holds a provoking step or shot once per fight for each kind (`told`; a fight ends when `game::intents` is empty); the aim status line names each opportunist's odds.
 - `menu.rs`, `overlay.rs`, `targeting.rs` — pure state: `handle` takes input (plus fresh `game` views) and returns an action; `Session` or `title` performs it. Frontends draw them from accessors and `view`s, never from private fields.
 - `targeting.rs` — what a shot does is `game::aim`, what a spell costs is `game::spells`, what looking reveals is `game::inspect` (never name a resource or a rule here).
 - `prompt.rs` — the status line's keys, as actions (`Input`) with a verb; chosen from the mode and `game::underfoot`. The gui finds each action's key in its tables (`input::key_of`); never name a key here.
@@ -22,4 +22,4 @@ What each module is for is in the index (`docs/MAP.md`); its API is
 
 - No ratatui, crossterm, egui or other drawing crate; never refer to hecs; never name `Command` or `Entity` (all checked by `scripts/check.sh`).
 - Timing is the frontend's: `Session::auto_step` is one turn of a run, the caller paces it. No clock here.
-- Test flows by driving a `Session` with `Input`s (`session.rs` tests); `crate::tests::state()` is a seed-3 game from the frozen test content (`fixtures/data/`, `crate::tests::data()`), never the shipped `data/`, so balance never moves a flow test. A fixture creature lacking a part a flow needs gets it from a `game::testing` helper (`punisher_along`: a hostile with `Punishes`, for the free-blow warning tests) rather than regenerated fixtures.
+- Test flows by driving a `Session` with `Input`s (`session.rs` tests); `crate::tests::state()` is a seed-3 game from the frozen test content (`fixtures/data/`, `crate::tests::data()`), never the shipped `data/`, so balance never moves a flow test. A fixture creature lacking a part a flow needs gets it from a `game::testing` helper (`opportunist_along`: a hostile with `Opportunist`, for the free-blow warning tests) rather than regenerated fixtures.

@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use game::{
     Dir, FireStep, Fx, GameState, InputEvent, PlayerAction, Shot, cycle_explore_items,
-    explore_step, fire_step, phases, practice_step, rest_step, spells, step_punishers,
+    explore_step, fire_step, phases, practice_step, rest_step, spells, step_opportunists,
     step_warning, take_fx, take_turn, techniques, throwables, travel_step, wait_refusal,
 };
 
@@ -406,7 +406,7 @@ impl Session {
                     self.warned = Some(dir);
                 }
                 _ => {
-                    let blows = step_punishers(state, dir);
+                    let blows = step_opportunists(state, dir);
                     if blows.is_empty() || self.told.0 {
                         take_turn(state, PlayerAction::Move(dir));
                     } else {
@@ -1070,10 +1070,10 @@ mod tests {
         assert!(!session.status().contains("Drawn"), "a step clears it");
     }
 
-    /// A session with a punishing goblin adjacent, and a step away from it
+    /// A session with an opportunist goblin adjacent, and a step away from it
     /// (that walks, so it provokes) with the direction of the goblin. The
-    /// frozen fixtures have no `Punishes`, so the helper gives it.
-    fn beside_a_punisher() -> (Session, Dir, Dir) {
+    /// frozen fixtures have no `Opportunist`, so the helper gives it.
+    fn beside_an_opportunist() -> (Session, Dir, Dir) {
         for (away, toward) in [
             (Dir::W, Dir::E),
             (Dir::E, Dir::W),
@@ -1082,8 +1082,8 @@ mod tests {
         ] {
             let mut session = session();
             let (dx, dy) = toward.delta();
-            if game::testing::punisher_along(&mut session.state, "Goblin", (dx, dy), 1).is_some()
-                && !game::step_punishers(&session.state, away).is_empty()
+            if game::testing::opportunist_along(&mut session.state, "Goblin", (dx, dy), 1).is_some()
+                && !game::step_opportunists(&session.state, away).is_empty()
             {
                 return (session, away, toward);
             }
@@ -1102,7 +1102,7 @@ mod tests {
 
     #[test]
     fn a_provoking_step_is_held_once_with_the_warning_and_the_same_key_goes() {
-        let (mut session, away, _) = beside_a_punisher();
+        let (mut session, away, _) = beside_an_opportunist();
         let at = |s: &Session| s.state().now;
         let before = at(&session);
         session.handle(Input::Game(InputEvent::Move(away)));
@@ -1116,7 +1116,7 @@ mod tests {
 
     #[test]
     fn a_provoking_step_after_the_first_goes_straight_through_and_a_quiet_floor_clears_it() {
-        let (mut session, away, _) = beside_a_punisher();
+        let (mut session, away, _) = beside_an_opportunist();
         session.told = (true, false);
         let before = session.state().now;
         session.handle(Input::Game(InputEvent::Move(away)));
@@ -1135,7 +1135,7 @@ mod tests {
 
     #[test]
     fn a_provoking_shot_is_held_once_with_the_cursor_up_then_fires() {
-        let (mut session, _, toward) = beside_a_punisher();
+        let (mut session, _, toward) = beside_an_opportunist();
         session.handle(Input::Game(InputEvent::Fire));
         session.handle(Input::Cursor(AimInput::Move(toward)));
         let before = session.state().now;

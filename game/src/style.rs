@@ -789,7 +789,7 @@ mod tests {
         crate::testkit::sure_dodges(&mut state, player);
         // The shot from beside the player would give it a free blow
         // (`opportunity`); this test is about the riposte alone.
-        let _ = state.world.remove_one::<crate::entity::Punishes>(player);
+        let _ = state.world.remove_one::<crate::entity::Opportunist>(player);
         let archer = thing("archer")
             .health(1000)
             .hostile()

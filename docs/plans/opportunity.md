@@ -3,7 +3,7 @@ permalink: roguelike/plans/opportunity
 title: opportunity
 type: note
 status: open
-open_slices: 5
+open_slices: 4
 ---
 
 # Plan: opportunity (stepping away and shooting close are not free)
@@ -36,7 +36,7 @@ the GDD's "stepping back is not free" asks, and the styles make it theirs.
 - **Both sides** (owner): the player provokes as hostiles do. The clean ways out are the ones the
   game already has: make the foe an opening first (trip, push kick, shove: an off-balance creature
   gets no free blow), close a door, or be out of its reach before stepping.
-- **Who gets the blow**: every creature with a `Punishes` part (on `Player` and on the base
+- **Who gets the blow**: every creature with an `Opportunist` part (on `Player` and on the base
   creature blueprint, so inherited by all; content may remove it) that is awake, not off balance,
   not fleeing, perceives the mover and has a melee means that reaches it. One blow per foe per
   provoking action; several foes each get theirs.
@@ -46,30 +46,30 @@ the GDD's "stepping back is not free" asks, and the styles make it theirs.
   `Strike` with the foe's own weapon and its shape, counted against `MAX_REACTIONS`. It resolves
   **before** the provoking action's Do (the mover is still in reach, so the riposte's reach rule
   holds): an `Attempt<Move>` / `Attempt<Fire>` / `Attempt<Throw>` / `Attempt<Cast>` question at the
-  world level, not on the mover's parts, since the punisher is not a participant. The design slice
+  world level, not on the mover's parts, since the opportunist is not a participant. The design slice
   picks the seam; the order (blow, then the move or shot, unless refused) is fixed here.
 - **A hit does not stop the mover**, except through a style (brawling, below). A miss costs the
   mover nothing.
 - **Edge cases, decided:**
   - A sprint is checked step by step; only the step that leaves reach provokes.
-  - Reach is the punisher's melee reach as its weapon shape gives it (the rapier's strike-through
-    counts); a thrown or shot weapon never punishes.
+  - Reach is the opportunist's melee reach as its weapon shape gives it (the rapier's strike-through
+    counts); a thrown or shot weapon never gives a free blow.
   - The free blow is a reaction, so a riposte to it is one reaction deeper, under `MAX_REACTIONS`.
-  - It is not an action of the punisher's: it costs it no time and never breaks its chain of a
+  - It is not an action of the opportunist's: it costs it no time and never breaks its chain of a
     form. Both follow from what exists, nothing to build: a chain ends only where an action
     becomes a turn (`technique::end_chain`, from `time::submit`/`time::act`), and a reaction
     never does. It spends an opening on the mover like any melee `Strike`.
   - A plain free blow does not break the mover's wind-up: plain damage never does (`openings`
     plan, "Making an opening breaks a wind-up; plain damage does not"). Fencing's free blow,
     which makes an opening, does, through `technique::stagger` as any opening made.
-  - Only foes punish (by `side`), never allies; a sleeper or a creature that does not perceive the
+  - Only foes strike (by `side`), never allies; a sleeper or a creature that does not perceive the
     mover never does.
   - The warning is shown once per fight for each kind (a step, a shot), not before every step,
     so a fight with several foes does not nag.
 - **The seam** (owner, 2026-11-29; ADR 0038, replacing slice 1's): the blow answers the mover's
   **intent**, not its deed. Every action runs Consider (today's Attempt, the free question),
   Commit (real only, its cost charged, told to `Side::Near` as well), Attempt (the last chance,
-  real), Do, Done. The `Punishes` part hears the Commit and answers; its answers resolve whole,
+  real), Do, Done. The `Opportunist` part hears the Commit and answers; its answers resolve whole,
   damage included, before the Attempt. So a **lethal free blow stops the action** (owner): the
   mover never takes its step or looses its shot. Slice 1 built it as a search from `bracket`
   (`opportunity::punish`) with the damage after the Do; slices 1c and 1d replace that.
@@ -79,7 +79,7 @@ the GDD's "stepping back is not free" asks, and the styles make it theirs.
   **fleer** steps anyway (it is broken). `Skittish` creatures (rats, goblin archers) take the blow
   to get away; a brute, with no `Morale` and no `Skittish`, fights on. `ai::plan` reads it.
 - **Seen before it happens.** A step or shot that would provoke gets the warning the `fights-2`
-  plan gives a step into a telegraphed tile (once, then confirm), names the punishers, and the
+  plan gives a step into a telegraphed tile (once, then confirm), names the opportunists, and the
   odds panel shows the blow's odds. Intents show a hostile's "steps away (provokes)".
 - **Styles answer it** (owner's ideas, decided here):
   - **Brawling**: its free blow, if it lands, refuses the provoking action (the mover stays where
@@ -88,7 +88,7 @@ the GDD's "stepping back is not free" asks, and the styles make it theirs.
     two-tile lunge that spends one follows.
   - **Bow dancing**: its own shots and kicks never provoke (point-blank is its art), and its free
     blow is a point-blank shot when a bow is drawn.
-- **The bot needs no model of it to be punished or to punish**: the reaction happens to whoever
+- **The bot needs no model of it to take a free blow or to give one**: the reaction happens to whoever
   acts. The careful and competent bots weigh it in their own retreats (`docs/plans/bot-bracket.md`).
 
 ## Slices
@@ -154,7 +154,7 @@ The rename ADR 0038 starts with; no behaviour changes, so every test passes unch
 Done when: `rg -n "Attempt<|fn attempt" game front bench` finds nothing, `scripts/check.sh
   --changed` is green.
 
-### 1c2. Punishes becomes Opportunist — open (mechanical)
+### 1c2. Punishes becomes Opportunist — done (mechanical)
 
 The owner's rename (2026-11-29, ADR 0038): the hook carries no judgment, so nothing in the code
 calls the free blow a punishment. No behaviour changes; every test passes unchanged.
@@ -234,14 +234,14 @@ Build ADR 0038's bracket and move the free blow onto it.
 **Settled (2026-11-29):** option A, in ADR 0038 (A handler sees the player's view), built
 in slice 1c3; the part is `Opportunist` (slice 1c2). The question, as the blocked agent wrote it:
 
-**Blocked (2026-11-29, opus Slice agent, nothing changed):** a `Punishes` Commit handler gets only a `Ctx`, but `opportunity::punishers(state: &GameState, …)` calls `ai::perceives` (ai.rs:1149), which reads `state.visible`, `state.player` and `fov::in_grass_beyond(state, …)` (fov.rs:211). `Ctx` (event.rs:27) has `world, map, blueprints, now, during, turn, holder, rng, out`, "grown only by an ADR (0037)". Open question: how does the handler get the player's view? Options: **A** (agent's recommendation) add `visible: &Grid<bool>` and `player: Entity` to `Ctx`, one line in ADR 0038, and change `perceives`, `can_see_player`, `in_grass_beyond`, `punishers` to take a narrow view instead of `&GameState` (~37 call sites in game/src: ai, aim, sleep, sprint, command, opportunity, fov; front/src/session.rs), so handler, warning, aim line and AI share one judge. **B** the handler reacts with `FreeBlow` on cheap checks and `FreeBlow`'s Consider refuses it when the foe is not a punisher (rejected by the agent: mints refused verbs, its `Done<Any>` could wake a dozer, muddies "an action nobody answers is considered once"). **C** hand `Near` handlers `&GameState` (rejected: breaks ADR 0037's handler context). The rest of 1d is clear from the plan and ADR.
+**Blocked (2026-11-29, opus Slice agent, nothing changed):** an `Opportunist` Commit handler gets only a `Ctx`, but `opportunity::opportunists(state: &GameState, …)` calls `ai::perceives` (ai.rs:1149), which reads `state.visible`, `state.player` and `fov::in_grass_beyond(state, …)` (fov.rs:211). `Ctx` (event.rs:27) has `world, map, blueprints, now, during, turn, holder, rng, out`, "grown only by an ADR (0037)". Open question: how does the handler get the player's view? Options: **A** (agent's recommendation) add `visible: &Grid<bool>` and `player: Entity` to `Ctx`, one line in ADR 0038, and change `perceives`, `can_see_player`, `in_grass_beyond`, `opportunists` to take a narrow view instead of `&GameState` (~37 call sites in game/src: ai, aim, sleep, sprint, command, opportunity, fov; front/src/session.rs), so handler, warning, aim line and AI share one judge. **B** the handler reacts with `FreeBlow` on cheap checks and `FreeBlow`'s Consider refuses it when the foe is not an opportunist (rejected by the agent: mints refused verbs, its `Done<Any>` could wake a dozer, muddies "an action nobody answers is considered once"). **C** hand `Near` handlers `&GameState` (rejected: breaks ADR 0037's handler context). The rest of 1d is clear from the plan and ADR.
 
 Done when: the tests pass, `opportunity::punish` is gone, `scripts/check.sh --changed` is green.
 
 ### 2. Hostiles choose — open (development)
 
 Settled (2026-11-29):
-- **The test is `punishers`, nothing new.** `ai::plan` asks `opportunity::punishers` for the step
+- **The test is `opportunists`, nothing new.** `ai::plan` asks `opportunity::opportunists` for the step
   it would take (`Provoked::Step { to }`) and for a shot, throw or bolt (`Provoked::Shot`), the
   same function the player's warning and `Intent.provokes` read. So a step that stays in reach (a
   sidestep) is free, and a foe that is off balance, asleep, fleeing or blind to it holds nobody:
@@ -249,12 +249,12 @@ Settled (2026-11-29):
 - **Every AI creature, not only `Hostile`**: a summon on the player's side obeys it too, and holds
   its ground unless its blueprint is `Skittish`.
 - **What it does instead**: bump (or a melee technique `ai::plan` would choose) a foe whose reach
-  holds it, the first punisher in `SpawnSeq` order, even if its chosen target was another; if it
+  holds it, the first opportunist in `SpawnSeq` order, even if its chosen target was another; if it
   has no melee blow, it waits. A route step and a wander step are steps like any other.
 - `Skittish` is a unit part (`with_components!`, blueprint-declarable), read only by `ai::plan`.
 
 - `Skittish` part; `ai::plan`: a non-fleeing AI creature without `Skittish` whose step or shot
-  `punishers` answers does not take it; it bumps the first punisher (or uses a melee technique),
+  `opportunists` answers does not take it; it bumps the first opportunist (or uses a melee technique),
   else waits. Fleers and `Skittish` creatures step and shoot anyway.
 - `Skittish` on `Rat` and `GoblinArcher` in `data/entities/`.
 - Tests: an adjacent non-skittish archer doll bumps instead of backing off; a skittish one steps
@@ -279,7 +279,7 @@ Settled (2026-11-29; re-tiered from design, nothing left open; builds on slice 1
 - **Lands** means `Hit` or `Graze` (it dealt something); `Deflected`, `Miss` and `PerfectDodge` do not.
 - **Read in `FreeBlow`'s Do, not by `Style` handlers** (slice 1d's verb): it has the blow's
   `Struck` from `strike::run` and its `Action` from `state.turn`, and asks `style::principle` of
-  each style the punisher follows. A handler on `Done<Strike>` could not tell a free blow from any
+  each style the opportunist follows. A handler on `Done<Strike>` could not tell a free blow from any
   other strike. So the answer is scoped like every principle: a brawler's free blow with a sword
   follows Brawling only if the strike does.
 - **Pinned** (ADR 0038): on a landed blow, `Pins` pushes `Held` on the mover, a timed effect
@@ -288,29 +288,29 @@ Settled (2026-11-29; re-tiered from design, nothing left open; builds on slice 1
   answers `Attempt<Any>` and refuses, reason `pinned` (new in `data/reasons.ron`, no slots), an
   action whose verb provokes. The step is not taken, the shot not loosed, a sprint's later steps
   not taken, `PartingShot`'s shot and step neither. Its cost was spent at the Commit, so a pinned
-  AI cannot try again this turn. Log "The brute pins you in place." Every punisher still strikes:
+  AI cannot try again this turn. Log "The brute pins you in place." Every opportunist still strikes:
   all answer the Commit before the Attempt.
 - **Opens**: on a landed blow, `FreeBlow` makes the opening (`effect::unbalance`, as any opening
   made, so it breaks a wind-up through `technique::stagger`). The mover, not held, takes its step
   and stands open one tile away, where a lunge reaches.
-- **ShootsFree** is the mover's: `opportunity::punishers` takes the provoking `Action` and asks
+- **ShootsFree** is the mover's: `opportunity::opportunists` takes the provoking `Action` and asks
   `style::principle` of it, so only a shot that follows Bow dancing (a short bow in hand) is
-  exempt; a step never is, except `PartingShot`'s, which provokes as a shot. The `Punishes`
+  exempt; a step never is, except `PartingShot`'s, which provokes as a shot. The `Opportunist`
   handler has the action (`ctx.during`); `aim` builds the same `Action` through `action::preview`,
   so the warning never names a blow that will not come.
-- **PointBlank**: a punisher with the principle, a launcher wielded and a missile to nock, has
+- **PointBlank**: an opportunist with the principle, a launcher wielded and a missile to nock, has
   `FreeBlow` loose a `Fire` at the mover (nested, so `MAX_REACTIONS` holds, and `SteadyClose`
   applies) in place of its `Strike`; it spends the arrow like any shot (`Gather` brings it back).
   Its reach is 1 (point-blank), whatever its bow-bump's. Without a missile it is the plain blow.
   `Pins`/`Opens` read the shot's `Strike` the same way, should a style have both.
-- **Seen before it happens**: `Punisher` gains what its blow does past damage (pins, opens, a shot),
+- **Seen before it happens**: `Threat` gains what its blow does past damage (pins, opens, a shot),
   and the aim line and the step warning say it (", free blow: the brute 70%, pins").
 
 - The four principles in `entity::Does`, `style.rs`'s words, and the three style blueprints.
 - `Held` (effect and part answering `Attempt<Any>`), `pinned` in `data/reasons.ron`.
-- `punishers` takes the provoking `Action` for `ShootsFree`; its callers pass it.
+- `opportunists` takes the provoking `Action` for `ShootsFree`; its callers pass it.
 - In `FreeBlow`'s Do: `Pins`' `Held`, `Opens`' opening, `PointBlank`'s `Fire`.
-- `Punisher`'s extra word, in the warning and the aim line (`front` text tests).
+- `Threat`'s extra word, in the warning and the aim line (`front` text tests).
 - Tests (game): one per principle asserting the effect, not numbers: a pinning blow leaves the mover
   on its tile, its turn spent, the action `Refused(pinned)`, and free to step on its next turn; an opening blow leaves it open on the
   new tile; a bow dancer's shot inside reach draws no blow and its warning names none; a bow
@@ -330,7 +330,7 @@ Done when: tests pass, the report is committed, the GDD says what is built.
 ## Connections
 
 **Reads**
-- combat: the punisher's melee means and reach (`combat::blow`, `Strike`), off balance (ADR 0036).
+- combat: the opportunist's melee means and reach (`combat::blow`, `Strike`), off balance (ADR 0036).
 - styles: brawling, fencing and bow dancing data decide what a landed free blow does (slice 3).
 - techniques: a technique's own step provokes; push kick, trip and shove are the clean way out
   by making the foe off balance.
@@ -339,7 +339,7 @@ Done when: tests pass, the report is committed, the GDD says what is built.
 **Read by**
 - combat: hostiles' `ai::plan` reads `Skittish` and reach before backing off or shooting.
 - styles: fencing's lunge spends the opening a landed free blow makes.
-- skills: the free blow trains the punisher's weapon skill and the struck's Toughness like any
+- skills: the free blow trains the opportunist's weapon skill and the struck's Toughness like any
   blow.
 
 ## Relations

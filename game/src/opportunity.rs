@@ -1,14 +1,14 @@
 //! Opportunity (docs/plans/opportunity.md): a creature that steps out of a
 //! foe's melee reach, or shoots, throws or casts a bolt inside it, gives that
 //! foe a free blow. The blow is a reaction to the provoking action, struck
-//! before its Do while the mover is still in reach. A punisher is no
+//! before its Do while the mover is still in reach. An opportunist is no
 //! participant of that action, so it is not asked as a part: the verb says
 //! what it provokes (`Verb::provokes`) and the bracket calls `punish`.
 
 use hecs::Entity;
 
 use crate::action::Cause;
-use crate::entity::{Dead, Dozing, Fleeing, Position, Punishes, SpawnSeq};
+use crate::entity::{Dead, Dozing, Fleeing, Opportunist, Position, SpawnSeq};
 use crate::grammar::Subject;
 use crate::state::GameState;
 use crate::strike::Strike;
@@ -24,20 +24,20 @@ pub(crate) enum Provoked {
 
 /// A foe that would get its free blow, for the warning and the odds panel.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Punisher {
+pub struct Threat {
     /// "the goblin".
     pub name: String,
     /// The percent chance its blow hits `mover`, from the odds it would roll.
     pub hit_pct: u32,
 }
 
-fn named(state: &GameState, mover: Entity, provoked: Provoked) -> Vec<Punisher> {
-    punishers(state, mover, provoked)
+fn named(state: &GameState, mover: Entity, provoked: Provoked) -> Vec<Threat> {
+    opportunists(state, mover, provoked)
         .into_iter()
         .filter_map(|foe| {
             let dice = crate::combat::strike(&state.world, state.blueprints.skills(), foe)?;
             let odds = crate::combat::odds(state, &dice, foe, mover);
-            Some(Punisher {
+            Some(Threat {
                 name: Subject::of(&state.world, foe).noun().to_string(),
                 hit_pct: odds.hit_bp / 100,
             })
@@ -47,7 +47,7 @@ fn named(state: &GameState, mover: Entity, provoked: Provoked) -> Vec<Punisher> 
 
 /// Who would strike the player for a step in `dir`; none if the step does not
 /// walk (a bump, a wall, a door).
-pub fn step_punishers(state: &GameState, dir: crate::input::Dir) -> Vec<Punisher> {
+pub fn step_opportunists(state: &GameState, dir: crate::input::Dir) -> Vec<Threat> {
     let Some(at) = state
         .world
         .get::<&Position>(state.player)
@@ -65,27 +65,27 @@ pub fn step_punishers(state: &GameState, dir: crate::input::Dir) -> Vec<Punisher
 }
 
 /// Who would strike the player for a shot loosed from where it stands.
-pub(crate) fn shot_punishers(state: &GameState) -> Vec<Punisher> {
+pub(crate) fn shot_opportunists(state: &GameState) -> Vec<Threat> {
     named(state, state.player, Provoked::Shot)
 }
 
 /// Whether `actor`'s step to `to` would draw a free blow: a hostile's intent.
 pub(crate) fn step_provokes(state: &GameState, actor: Entity, to: (i32, i32)) -> bool {
-    !punishers(state, actor, Provoked::Step { to }).is_empty()
+    !opportunists(state, actor, Provoked::Step { to }).is_empty()
 }
 
 /// The foes that strike `mover` for `provoked`, in `SpawnSeq` order: each has
-/// `Punishes`, is awake, not off balance, not fleeing, perceives the mover and
+/// `Opportunist`, is awake, not off balance, not fleeing, perceives the mover and
 /// has a melee blow that reaches it where it stands (and, for a step, not where
 /// it goes). Forced movement never asks: it is no verb that provokes.
-pub(crate) fn punishers(state: &GameState, mover: Entity, provoked: Provoked) -> Vec<Entity> {
+pub(crate) fn opportunists(state: &GameState, mover: Entity, provoked: Provoked) -> Vec<Entity> {
     let world = &state.world;
     let Some(at) = world.get::<&Position>(mover).ok().map(|pos| *pos) else {
         return Vec::new();
     };
     let mut found: Vec<(SpawnSeq, Entity, Position)> = world
         .query::<(Entity, &Position, &SpawnSeq)>()
-        .with::<&Punishes>()
+        .with::<&Opportunist>()
         .without::<&Dead>()
         .without::<&Dozing>()
         .without::<&Fleeing>()
@@ -118,10 +118,10 @@ pub(crate) fn punishers(state: &GameState, mover: Entity, provoked: Provoked) ->
         .collect()
 }
 
-/// Each punisher strikes `mover` once, now, inside the provoking action's
+/// Each opportunist strikes `mover` once, now, inside the provoking action's
 /// bracket (`action`), before its Do: a plain melee `Strike` with its own
 /// weapon, caused as a reaction, so it counts toward `MAX_REACTIONS`, costs
-/// the punisher no time and ends no chain of a form. It does not stop the
+/// the opportunist no time and ends no chain of a form. It does not stop the
 /// mover; its `Damage` is queued, so it lands after the Do.
 pub(crate) fn punish(
     state: &mut GameState,
@@ -129,7 +129,7 @@ pub(crate) fn punish(
     mover: Entity,
     provoked: Provoked,
 ) {
-    for foe in punishers(state, mover, provoked) {
+    for foe in opportunists(state, mover, provoked) {
         let Some(dice) = crate::combat::strike(&state.world, state.blueprints.skills(), foe) else {
             continue;
         };
@@ -161,7 +161,7 @@ mod tests {
     use crate::state::tests::bare_state;
     use crate::testkit::{see_everything, sure_hits, thing};
 
-    /// The player at (5, 5) with a goblin that punishes at each of `foes`.
+    /// The player at (5, 5) with a goblin that strikes at each of `foes`.
     fn standoff(foes: &[(i32, i32)]) -> (GameState, Vec<Entity>) {
         let mut state = bare_state();
         let player = state.player;
@@ -178,7 +178,7 @@ mod tests {
                     .hostile()
                     .at(x, y)
                     .make(&mut state);
-                state.world.insert_one(foe, Punishes).unwrap();
+                state.world.insert_one(foe, Opportunist).unwrap();
                 sure_hits(&mut state, foe);
                 foe
             })
@@ -223,15 +223,15 @@ mod tests {
     }
 
     #[test]
-    fn the_warning_names_each_punisher_with_its_odds_and_only_for_a_walk() {
+    fn the_warning_names_each_opportunist_with_its_odds_and_only_for_a_walk() {
         let (state, _) = standoff(&[(6, 5), (5, 6)]);
-        let named = step_punishers(&state, Dir::NW);
+        let named = step_opportunists(&state, Dir::NW);
         assert_eq!(named.len(), 2);
         assert!(named.iter().all(|foe| foe.name == "the goblin"));
         assert!(named.iter().all(|foe| foe.hit_pct == 100), "sure hits");
-        assert_eq!(shot_punishers(&state).len(), 2);
+        assert_eq!(shot_opportunists(&state).len(), 2);
         // A bump at a creature is no walk, so it warns of nothing.
-        assert!(step_punishers(&state, Dir::E).is_empty());
+        assert!(step_opportunists(&state, Dir::E).is_empty());
     }
 
     #[test]
@@ -267,7 +267,7 @@ mod tests {
     fn a_push_out_of_reach_gives_no_blow() {
         let (mut state, foes) = standoff(&[(6, 5)]);
         let player = state.player;
-        state.world.insert_one(player, Punishes).unwrap();
+        state.world.insert_one(player, Opportunist).unwrap();
         let before = health(&state, foes[0]);
         crate::technique::shove(&mut state, player, foes[0], 2);
         apply_commands(&mut state);
@@ -308,7 +308,7 @@ mod tests {
     #[test]
     fn a_foe_without_the_part_gives_no_blow() {
         let (mut state, foes) = standoff(&[(6, 5)]);
-        state.world.remove_one::<Punishes>(foes[0]).unwrap();
+        state.world.remove_one::<Opportunist>(foes[0]).unwrap();
         step(&mut state, Dir::W);
         assert_eq!(blows(&state), 0);
     }

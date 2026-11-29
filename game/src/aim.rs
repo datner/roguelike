@@ -78,7 +78,7 @@ pub struct Aim {
     pub opening: Option<Opening>,
     /// The foes whose free blow this shot would draw, with the odds of each
     /// (docs/plans/opportunity.md); empty when it provokes none or can't be taken.
-    pub provokes: Vec<crate::opportunity::Punisher>,
+    pub provokes: Vec<crate::opportunity::Threat>,
 }
 
 /// The aimed-at creature's opening, as the attack would find it.
@@ -237,7 +237,7 @@ pub fn aim(state: &GameState, shot: Shot, at: (i32, i32)) -> Option<Aim> {
     let problem = check_range(state, state.player, ready.range, at).err();
     Some(Aim {
         provokes: if problem.is_none() {
-            crate::opportunity::shot_punishers(state)
+            crate::opportunity::shot_opportunists(state)
         } else {
             Vec::new()
         },
@@ -289,7 +289,7 @@ fn aim_cast(state: &GameState, spell: ItemRef, at: (i32, i32)) -> Option<Aim> {
     };
     let problem = check_target(state, state.player, &ready, at).err();
     let provokes = if problem.is_none() && crate::spell::is_missile(&ready) {
-        crate::opportunity::shot_punishers(state)
+        crate::opportunity::shot_opportunists(state)
     } else {
         Vec::new()
     };
@@ -360,7 +360,7 @@ fn aim_technique(state: &GameState, technique: ItemRef, at: (i32, i32)) -> Optio
             .collect(),
     };
     let provokes = if footprint.is_ok() && ready.loose {
-        crate::opportunity::shot_punishers(state)
+        crate::opportunity::shot_opportunists(state)
     } else {
         Vec::new()
     };

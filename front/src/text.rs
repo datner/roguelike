@@ -416,8 +416,8 @@ pub fn inspection(state: &GameState, at: (i32, i32)) -> Vec<Row> {
 }
 
 /// The foes with their odds: "the goblin 70% and the rat 50%".
-pub fn blows(punishers: &[game::Punisher]) -> String {
-    punishers
+pub fn blows(opportunists: &[game::Threat]) -> String {
+    opportunists
         .iter()
         .map(|foe| format!("{} {}%", foe.name, foe.hit_pct))
         .collect::<Vec<_>>()
@@ -426,7 +426,7 @@ pub fn blows(punishers: &[game::Punisher]) -> String {
 
 /// The warning for a step (`step`) or a shot that gives free blows: shown once
 /// a fight for each kind, then the same key goes through.
-pub fn provoke_warning(punishers: &[game::Punisher], step: bool) -> String {
+pub fn provoke_warning(opportunists: &[game::Threat], step: bool) -> String {
     let (doing, again) = if step {
         ("Stepping away", "Step again")
     } else {
@@ -434,7 +434,7 @@ pub fn provoke_warning(punishers: &[game::Punisher], step: bool) -> String {
     };
     format!(
         "{doing} gives a free blow to {}. {again} to go anyway.",
-        blows(punishers)
+        blows(opportunists)
     )
 }
 
@@ -621,7 +621,7 @@ mod tests {
             provokes: true,
         };
         assert_eq!(words(&intent), "steps away (provokes)");
-        let foes = [game::Punisher {
+        let foes = [game::Threat {
             name: "the goblin".into(),
             hit_pct: 70,
         }];

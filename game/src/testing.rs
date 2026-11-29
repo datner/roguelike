@@ -80,10 +80,10 @@ pub fn sleeping_group(
     placed
 }
 
-/// `hostile_along`, and the creature gets the `Punishes` part: the frozen
+/// `hostile_along`, and the creature gets the `Opportunist` part: the frozen
 /// `fixtures/data/` creatures lack it, so `front` flow tests of the free-blow
 /// warning (docs/plans/opportunity.md) call this instead of regenerating them.
-pub fn punisher_along(
+pub fn opportunist_along(
     state: &mut GameState,
     name: &str,
     dir: (i32, i32),
@@ -96,7 +96,7 @@ pub fn punisher_along(
         .iter()
         .find(|(entity, pos)| (pos.x, pos.y) == at && *entity != state.player)
         .map(|(entity, _)| entity)?;
-    let _ = state.world.insert_one(foe, crate::entity::Punishes);
+    let _ = state.world.insert_one(foe, crate::entity::Opportunist);
     Some(at)
 }
 
