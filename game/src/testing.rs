@@ -21,6 +21,58 @@ pub fn put_player(state: &mut GameState, at: (i32, i32)) {
         .insert_one(player, crate::entity::Position { x: at.0, y: at.1 });
 }
 
+/// Width and height of the room `lay_shapes` makes: four 18 × 9 rooms that
+/// share their walls, 35 × 17 in all.
+pub const SHAPES_ROOM: (i32, i32) = (35, 17);
+
+/// A walled 35 × 17 arena with its top-left at `at`, in four rooms that meet
+/// at an opening in the middle, each holding one shape made by the floor's own
+/// code: a rift (top left), a pool (top right), a glade (bottom left) and a
+/// rubble fall (bottom right). Everything that stood in it is gone, all of it
+/// counts as seen, and the player stands in the opening. Where the player
+/// stands: a frontend's shot of the shapes.
+pub fn lay_shapes(state: &mut GameState, at: (i32, i32), seed: u64) -> (i32, i32) {
+    use crate::map::Tile;
+    const STRIDE: (i32, i32) = (17, 8);
+    let (w, h) = SHAPES_ROOM;
+    let doomed: Vec<hecs::Entity> = state
+        .world
+        .query::<(hecs::Entity, &crate::entity::Position)>()
+        .iter()
+        .filter(|(e, p)| {
+            *e != state.player && (at.0..at.0 + w).contains(&p.x) && (at.1..at.1 + h).contains(&p.y)
+        })
+        .map(|(e, _)| e)
+        .collect();
+    for e in doomed {
+        let _ = state.world.despawn(e);
+    }
+    let rooms = [
+        (Tile::Chasm, (0, 0)),
+        (Tile::DeepWater, (1, 0)),
+        (Tile::Grass, (0, 1)),
+        (Tile::Rubble, (1, 1)),
+    ];
+    for (tile, (cx, cy)) in rooms {
+        let room = crate::dive::sample_room(tile, STRIDE.0 + 1, STRIDE.1 + 1, seed);
+        for y in 0..room.height {
+            for x in 0..room.width {
+                let Some(&t) = room.get(x, y) else { continue };
+                let (wx, wy) = (at.0 + cx * STRIDE.0 + x, at.1 + cy * STRIDE.1 + y);
+                state.map.set(wx, wy, t);
+                state.seen.set(wx, wy, true);
+            }
+        }
+    }
+    let middle = (at.0 + STRIDE.0, at.1 + STRIDE.1);
+    for dy in -1..=1 {
+        for dx in -1..=1 {
+            state.map.set(middle.0 + dx, middle.1 + dy, Tile::Floor);
+        }
+    }
+    middle
+}
+
 /// The creature at `at` left open (an `OffBalance` on it, as a trip leaves
 /// it): a frontend's shot of the `!` over it. Whether one stood there.
 pub fn unbalance(state: &mut GameState, at: (i32, i32)) -> bool {

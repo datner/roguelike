@@ -225,6 +225,45 @@ pub(crate) fn build(
     }
 }
 
+/// A walled room of `width` × `height` with one shape of `tile` (a chasm, deep
+/// water, grass or rubble) laid in it by the floor's own shape code: a frontend's
+/// shot of what the shapes look like. Tries seeds from `seed` on until the shape
+/// is big enough to read, so the shot never frames a stub.
+#[cfg(feature = "testing")]
+pub(crate) fn sample_room(tile: Tile, width: i32, height: i32, seed: u64) -> Map {
+    use rand::SeedableRng;
+    let wanted = match tile {
+        Tile::Chasm => 9,
+        Tile::DeepWater => 12,
+        Tile::Grass => 14,
+        _ => 6,
+    };
+    let mut room = Map::new(width, height, Tile::Wall);
+    for attempt in 0..400 {
+        room = Map::new(width, height, Tile::Wall);
+        for y in 1..height - 1 {
+            for x in 1..width - 1 {
+                room.set(x, y, Tile::Floor);
+            }
+        }
+        let mut rng = Pcg64::seed_from_u64(seed + attempt);
+        match tile {
+            Tile::Chasm => rift(&mut room, &mut rng, 1, (-9, -9), None, tile),
+            Tile::DeepWater => pool(&mut room, &mut rng, 1, (-9, -9), None, tile),
+            Tile::Grass => glade(&mut room, &mut rng, 1),
+            _ => fall(&mut room, &mut rng, 1),
+        }
+        let made = (0..height)
+            .flat_map(|y| (0..width).map(move |x| (x, y)))
+            .filter(|&(x, y)| room.get(x, y) == Some(&tile))
+            .count();
+        if made >= wanted {
+            break;
+        }
+    }
+    room
+}
+
 /// A rift's length in steps (docs/plans/terrain-look.md).
 const RIFT_STEPS: std::ops::RangeInclusive<u32> = 6..=14;
 /// A pool's size before smoothing.
