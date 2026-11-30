@@ -60,7 +60,9 @@ only once both fixes are committed.
 - [decision] **Where they are shown:**
   - Skills tab: the selected skill gets a details pane (today it has none): its name, its
     explanation, then `counts ×N in an action's level` (its `weight`), or for weight 0
-    `a tag: counts toward no level`. Why not "weight": the glossary keeps that word for a blow.
+    `a tag: counts toward no level`. The style skills (Fencing, Brawling, Bow dancing) have weight 1 but
+    never count toward a use's level (ADR 0019): they get the tag line too, so `SkillView` carries
+    whether a skill counts, not only its `weight`. Why not "weight": the glossary keeps that word for a blow.
   - Styles tab, a style: see the readout below.
   - Styles tab, a proficiency: its name, its explanation, then its facts, one per line, from
     `view::facts` (made `pub(crate)`), which gains a `Footwork` line:
