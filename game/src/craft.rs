@@ -932,6 +932,38 @@ mod tests {
             },
         );
         assert!(!view_line.contains("how to make"));
+        let vellum = Salvage {
+            recipe: None,
+            returns: vec!["Vellum".into()],
+        };
+        assert_eq!(salvage_gives(&state, &vellum), "vellum");
+    }
+
+    #[test]
+    fn every_kind_of_writing_in_the_data_returns_vellum_and_no_recipe() {
+        let state = learner();
+        for name in [
+            "EdgeManual",
+            "LungeTreatise",
+            "KickingPrimer",
+            "FencingManual",
+            "TriSwordScroll",
+            "Journal",
+            "Memoir",
+        ] {
+            let salvage = state
+                .blueprints
+                .get(name)
+                .and_then(|bp| {
+                    bp.components.iter().find_map(|def| match def {
+                        ComponentDef::Salvage(s) => Some(s),
+                        _ => None,
+                    })
+                })
+                .unwrap_or_else(|| panic!("{name} has no Salvage"));
+            assert_eq!(salvage.recipe, None, "{name}");
+            assert_eq!(salvage.returns, ["Vellum"], "{name}");
+        }
     }
 
     #[test]
