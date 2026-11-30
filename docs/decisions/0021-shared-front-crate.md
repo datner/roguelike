@@ -1,7 +1,7 @@
 ---
 permalink: roguelike/decisions/0021-shared-front-crate
 title: 0021-shared-front-crate
-type: note
+type: adr
 status: accepted
 ---
 
@@ -16,23 +16,14 @@ the modal dispatch, the inventory/equipment panel, the throw and spell
 choosers, the aiming and look cursors, the title menu and save files, were
 ratatui-free apart from drawing, and the dispatch carries real rules: a
 refused shot keeps the cursor up, an uncastable spell keeps the list up
-with the reason logged, any key stops auto-explore. Two copies of those
-would drift.
+with the reason logged, any key stops auto-explore.
 
 ## Decision
 
-- A library crate `front` holds what every frontend shares: `Session`
-  (game state, the current `Mode`, auto runs, the status line), the modes'
-  pure state machines, the title menu's state, the title flow (`title`:
-  start a character's game, save on the way out) and save file IO.
-- A frontend maps its keys to `front::input` values, choosing the map from
-  `Session::keys`, and draws `Session::mode`, `Menu::view` and `game`'s
-  views. It paces `Session::auto_step` and animates `Session::take_trails`
-  on its own clock.
-- `front` draws nothing and binds no keys: no terminal or graphics crate,
-  no hecs, no `Command` or `Entity` (checked by `scripts/check.sh`). Text
-  the player reads (status lines, row text, hints) is built in `front`;
-  styling is the frontend's.
+- [decision] A library crate `front` holds what every frontend shares: `Session` (game state, the current `Mode`, auto runs, the status line), the modes' pure state machines, the title menu's state, the title flow (`title`: start a character's game, save on the way out) and save file IO.
+- [why] Two copies of those flows would drift.
+- [decision] A frontend maps its keys to `front::input` values, choosing the map from `Session::keys`, and draws `Session::mode`, `Menu::view` and `game`'s views. It paces `Session::auto_step` and animates `Session::take_trails` on its own clock.
+- [decision] `front` draws nothing and binds no keys: no terminal or graphics crate, no hecs, no `Command` or `Entity` (checked by `scripts/check.sh`). Text the player reads (status lines, row text, hints) is built in `front`; styling is the frontend's.
 
 ## Consequences
 

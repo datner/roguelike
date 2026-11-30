@@ -1,7 +1,7 @@
 ---
 permalink: roguelike/decisions/0037-every-action-is-bracketed
 title: 0037-every-action-is-bracketed
-type: note
+type: adr
 status: accepted
 ---
 
@@ -33,8 +33,7 @@ across the room.
 
 ## Decision
 
-- **An action** (`Action`, `ActionId`) is what anything does: a creature, an item, an effect, a
-  hazard. It records:
+- [decision] **An action** (`Action`, `ActionId`) is what anything does: a creature, an item, an effect, a hazard. It records:
   - its actor and its verb;
   - what it acts on: a creature, a tile or an item;
   - its **means**, which say what it is (below);
@@ -43,9 +42,8 @@ across the room.
   - its weapon or `via` (the technique, spell or missile);
   - its `cause`, the action that set it off.
 
-  A **reaction** is an action with a cause. "Action" no longer means the player's input:
-  `PlayerAction` is the player's request for one.
-- **Every action is a bracket.** `apply_commands` runs each one the same way:
+- [decision] A **reaction** is an action with a cause. "Action" no longer means the player's input: `PlayerAction` is the player's request for one.
+- [decision] **Every action is a bracket.** `apply_commands` runs each one the same way:
   - **Attempt** is a question (`Attempt<V>`) at the actor, then at what it acts on. Handlers may
     refuse it or rewrite it (its odds, its target, its amount). It never draws and never pushes.
     It **yields its answer to the Do**: the verb's `Ask` (odds, the armor-reduced amount, the
@@ -60,27 +58,13 @@ across the room.
     It carries an `Exit`: `Did(result)`, `Refused(why)` or `Interrupted` (a participant died
     first). It always fires, as a bracket's release does, so a part can answer a refusal. Its
     handlers may draw (the combat stream, as `OnHit` does today); an Attempt's never do.
-- **A Do reports a result.** Each verb has a `Result` its Do returns (a strike's outcome, a check
-  passed or failed, the damage dealt), carried on `Did` and kept in the turn.
-- **A refusal names who refused and why.** `Why { by: Entity, reason }`: `by` is the holder whose
-  part refused, `reason` a name from content, so a new kind of refusal is data, and the preview can
-  say it ("a shield stands in the way").
-- **Handlers can read the turn.** `ctx.turn` is the turn so far, read-only: each action's cause,
-  exit and result. It is how a part tells whether it has already answered this turn, or whether
-  the action before it passed.
-- **Many handlers, one answer.** An Attempt is a fold: each handler, in priority order and then
-  holder order, gets the answer so far and returns it rewritten (`Continue`) or final (`Break`, a
-  veto), as `fire`'s `try_fold` does today. A Done's handlers yield no value, only what they push.
-- **A handler names its side.** Both the Attempt and the Done are fired at the actor's holders,
-  then at the holders of what it acts on. A handler is registered for `Side::Actor`, `Side::On` or
-  both, and the registry skips it on the other side. Armor answers `Attempt<Damage>` on the `On`
-  side only, so a goblin's own mail never softens the blow it deals. An action on a tile
-  (`On::Tile`) has as its `On` side every entity with a `Position` on that tile but the actor, in
-  `SpawnSeq` order, so a hazard lying there (lava, a trap) hears a step onto it.
-- **A loaded Do is split into actions.** When one action has steps a part might want to hook, each
-  step is its own action pushed by the Do before it, never a special hook. A strike's Do rolls and
-  pays the opening, then pushes `Damage`; `Damage`'s Do pushes `Die`. The old stage events fold
-  in:
+- [decision] **A Do reports a result.** Each verb has a `Result` its Do returns (a strike's outcome, a check passed or failed, the damage dealt), carried on `Did` and kept in the turn.
+- [decision] **A refusal names who refused and why.** `Why { by: Entity, reason }`: `by` is the holder whose part refused, `reason` a name from content, and the preview can say it ("a shield stands in the way").
+- [why] Refusals name their reason as data, so a new kind of refusal is data.
+- [decision] **Handlers can read the turn.** `ctx.turn` is the turn so far, read-only: each action's cause, exit and result. It is how a part tells whether it has already answered this turn, or whether the action before it passed.
+- [decision] **Many handlers, one answer.** An Attempt is a fold: each handler, in priority order and then holder order, gets the answer so far and returns it rewritten (`Continue`) or final (`Break`, a veto), as `fire`'s `try_fold` does today. A Done's handlers yield no value, only what they push.
+- [decision] **A handler names its side.** Both the Attempt and the Done are fired at the actor's holders, then at the holders of what it acts on. A handler is registered for `Side::Actor`, `Side::On` or both, and the registry skips it on the other side. Armor answers `Attempt<Damage>` on the `On` side only, so a goblin's own mail never softens the blow it deals. An action on a tile (`On::Tile`) has as its `On` side every entity with a `Position` on that tile but the actor, in `SpawnSeq` order, so a hazard lying there (lava, a trap) hears a step onto it.
+- [decision] **A loaded Do is split into actions.** When one action has steps a part might want to hook, each step is its own action pushed by the Do before it, never a special hook. A strike's Do rolls and pays the opening, then pushes `Damage`; `Damage`'s Do pushes `Die`. The old stage events fold in:
   - `AttackOdds`, and a crit chance, become the `Attempt<Strike>` answer;
   - `PerfectDodge` and `Deflected` become `Done<Strike>` with its outcome;
   - `BeforeTakeDamage` becomes `Attempt<Damage>`;
@@ -91,25 +75,15 @@ across the room.
     `Attempt<Damage>` cannot push;
   - `ModifyCast`, `CheckCast` and `CastRisk` become `Attempt<Cast>`;
   - `PayCost` becomes a `Pay` action.
-- **A verb** is a type with `impl Verb`: its participants, its energy cost, its actor and its Do.
-  `Command` is a list of verbs, and `cost.rs`'s and `participants`'s matches go away.
-  **Bookkeeping** is not bracketed, and there are two kinds of it:
+- [decision] **A verb** is a type with `impl Verb`: its participants, its energy cost, its actor and its Do. `Command` is a list of verbs, and `cost.rs`'s and `participants`'s matches go away. **Bookkeeping** is not bracketed, and there are two kinds of it:
   - a command with no actor (`UpdateFov`, `KeepLedger`, `AdvanceClock`);
   - a change to a creature's mind: what it knows or intends (`Notice`, `Break`, `Stand`,
     `Rally`, `Chased`, `Steady`, `SetRoute`, `FindItems`).
 
-  Why the mind: AI decides outside events (evented AI is out of scope), so nothing a part could
-  answer changes there. What the AI then does is bracketed. `Wake` is not among them: it ends
-  `Dozing`, a fact in the world, so it is a verb ([[bracket-follow-ups]]).
-- **Pushing says what it is.** Every bracketed command is its own action with its own id, and its
-  `cause` is the action that pushed it. A handler's `ctx.out.push` is a **consequence**: it goes to
-  `commands` and runs as part of what is resolving. `ctx.out.react` is a **reaction**: it goes to
-  `set_off` and runs once the action has resolved whole (a riposte). What a Do pushes is a
-  consequence of the Do's own action, stamped so by the bracket. A rule that holds "once per
-  action" (ADR 0036's opening, spent by an action) reads the **root**: the first action in the
-  cause chain.
-- **Order and ownership.** A Do's pushes and a Done's pushes meet in one queue; these keep them from
-  fighting:
+- [why] AI decides outside events (evented AI is out of scope), so nothing a part could answer changes there.
+- [decision] What the AI then does is bracketed. `Wake` is not among them: it ends `Dozing`, a fact in the world, so it is a verb ([[bracket-follow-ups]]).
+- [decision] **Pushing says what it is.** Every bracketed command is its own action with its own id, and its `cause` is the action that pushed it. A handler's `ctx.out.push` is a **consequence**: it goes to `commands` and runs as part of what is resolving. `ctx.out.react` is a **reaction**: it goes to `set_off` and runs once the action has resolved whole (a riposte). What a Do pushes is a consequence of the Do's own action, stamped so by the bracket. A rule that holds "once per action" (ADR 0036's opening, spent by an action) reads the **root**: the first action in the cause chain.
+- [decision] **Order and ownership.** A Do's pushes and a Done's pushes meet in one queue; these keep them from fighting:
   - *A Do's consequences always come first.* The Do pushes before its Done fires, so whatever
     the Done's handlers push runs after them. `Done<V>` means the Do finished, not its
     consequences: `Done<Strike>` sees the target before `Damage` has run.
@@ -141,27 +115,12 @@ across the room.
     riposted (the owner's call): the cap is the only bound.
   - *The actor's side hears first.* A Done fires at the actor, then at what it acted on, so in
     a mutual reaction the actor's is queued first. That is deterministic, and accepted.
-- **One turn's actions** live in `GameState.turn`, cleared when both queues drain and never saved.
-  Commands carry only an `ActionId`, so `Command` stays `Copy`. A cause that outlives the turn (who
-  poisoned you) is stored as data on what lasts (the effect), never as an id.
-- **Handlers see the action.** `event::Ctx` gains `blueprints`, `now`, `during: Option<&Action>`
-  and `turn: &Turn`.
-  Events stop carrying what a handler can work out (`Mastery`, `now`). `Ctx` is the one
-  environment a handler gets: fixed, typed and grown only by an ADR. There is no service locator
-  or container (owner's question; see Consequences).
-- **What it is, is data; how it reaches, is code.** A **means** (melee, missile, spell, psionic,
-  environmental, poison) is a name in content and an id at runtime, as skills are. Each means says
-  whether it rolls odds or always lands. Parts scope by means: `Footwork` answers melee and missile
-  only. `DamageType` moves to data the same way. **Reach** is code, a small closed set: contact,
-  flight, footprint, place (a tile's occupant or enterer) and self.
-- **A melee strike needs reach.** `Attempt<Strike>` is refused beyond the reach of the action's
-  weapon, whoever asked for it. Reactions are actions, so the rule binds them.
-- **Style principles follow the action.** A principle answers only an action whose `follows` holds
-  its style. A riposte is a reaction built like any action, and it strikes only if that action
-  follows the style.
-- **Determinism** (ADR 0005). An Attempt never draws. Each Do draws a fixed number of times, and adds
-  a roll only when a chance is above zero. Reordering draws to simplify the code is allowed;
-  the numbers the bench then moves are tuned as balance.
+- [decision] **One turn's actions** live in `GameState.turn`, cleared when both queues drain and never saved. Commands carry only an `ActionId`, so `Command` stays `Copy`. A cause that outlives the turn (who poisoned you) is stored as data on what lasts (the effect), never as an id.
+- [decision] **Handlers see the action.** `event::Ctx` gains `blueprints`, `now`, `during: Option<&Action>` and `turn: &Turn`. Events stop carrying what a handler can work out (`Mastery`, `now`). `Ctx` is the one environment a handler gets: fixed, typed and grown only by an ADR. There is no service locator or container (owner's question; see Consequences).
+- [decision] **What it is, is data; how it reaches, is code.** A **means** (melee, missile, spell, psionic, environmental, poison) is a name in content and an id at runtime, as skills are. Each means says whether it rolls odds or always lands. Parts scope by means: `Footwork` answers melee and missile only. `DamageType` moves to data the same way. **Reach** is code, a small closed set: contact, flight, footprint, place (a tile's occupant or enterer) and self.
+- [decision] **A melee strike needs reach.** `Attempt<Strike>` is refused beyond the reach of the action's weapon, whoever asked for it. Reactions are actions, so the rule binds them.
+- [decision] **Style principles follow the action.** A principle answers only an action whose `follows` holds its style. A riposte is a reaction built like any action, and it strikes only if that action follows the style.
+- [decision] **Determinism** (ADR 0005). An Attempt never draws. Each Do draws a fixed number of times, and adds a roll only when a chance is above zero. Reordering draws to simplify the code is allowed; the numbers the bench then moves are tuned as balance.
 
 ## Consequences
 

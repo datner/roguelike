@@ -1,7 +1,7 @@
 ---
 permalink: roguelike/decisions/0007-fov-and-ai-sight
 title: 0007-fov-and-ai-sight
-type: note
+type: adr
 status: accepted
 ---
 
@@ -10,13 +10,13 @@ status: accepted
 Date: 2026-09-28
 
 ## Context
-The player needs a field of view and remembered terrain, and hostiles need to stop noticing the player through walls. Most FOV algorithms are asymmetric: the player can see a creature that can't see them back, or the other way round, which reads as unfair and makes "can this creature see me?" a separate question needing its own computation per actor.
-
+The player needs a field of view and remembered terrain, and hostiles need to stop noticing the player through walls.
 ## Decision
-- **Algorithm.** Albert Ford's symmetric shadowcasting (`game/src/fov.rs`): four quadrants, rows scanned outward, exact rational slopes in integer math. A floor tile is visible only if its centre lies inside the lit sector; opaque tiles are visible if any part is. Between floor tiles, A sees B iff B sees A. Every non-floor tile (and off-map) is opaque.
-- **Radius.** Circular: a tile is in range iff `dx² + dy² ≤ radius²` (the constant in `game/src/fov.rs`). The radius only gates what is revealed, not how shadows propagate, so it keeps the symmetry.
-- **When.** Once per player turn: the turn entry point (`game/src/time.rs`) applies the player's action, drains its follow-ups, then applies `Command::UpdateFov`, then runs the world. A new game computes the first view. The result is the visible set on `GameState` (one flag per tile), which accumulates into the seen set. Terrain is remembered, and so is the item last seen on each tile (refreshed only while the tile is visible); creatures never are.
-- **AI sight is an assumption, not a computation.** A creature sees the player iff the creature's tile is in the player's visible set. That is valid only while FOV is symmetric, lighting is uniform, and every creature's sight radius equals the player's. All AI perception goes through one function in `game/src/ai.rs`.
+- [decision] **Algorithm.** Albert Ford's symmetric shadowcasting (`game/src/fov.rs`): four quadrants, rows scanned outward, exact rational slopes in integer math. A floor tile is visible only if its centre lies inside the lit sector; opaque tiles are visible if any part is. Between floor tiles, A sees B iff B sees A. Every non-floor tile (and off-map) is opaque.
+- [why] Symmetric shadowcasting, because most FOV algorithms are asymmetric: the player can see a creature that can't see them back, or the other way round, which reads as unfair and makes "can this creature see me?" a separate question needing its own computation per actor.
+- [decision] **Radius.** Circular: a tile is in range iff `dx² + dy² ≤ radius²` (the constant in `game/src/fov.rs`). The radius only gates what is revealed, not how shadows propagate, so it keeps the symmetry.
+- [decision] **When.** Once per player turn: the turn entry point (`game/src/time.rs`) applies the player's action, drains its follow-ups, then applies `Command::UpdateFov`, then runs the world. A new game computes the first view. The result is the visible set on `GameState` (one flag per tile), which accumulates into the seen set. Terrain is remembered, and so is the item last seen on each tile (refreshed only while the tile is visible); creatures never are.
+- [decision] **AI sight is an assumption, not a computation.** A creature sees the player iff the creature's tile is in the player's visible set. That is valid only while FOV is symmetric, lighting is uniform, and every creature's sight radius equals the player's. All AI perception goes through one function in `game/src/ai.rs`.
 
 ## Consequences
 - One FOV per player turn instead of one per actor. Creatures don't block sight, so moving creatures between player turns never invalidates the set.

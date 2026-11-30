@@ -1,7 +1,7 @@
 ---
 permalink: roguelike/decisions/0001-workspace-and-rendering-seam
 title: 0001-workspace-and-rendering-seam
-type: note
+type: adr
 status: accepted
 ---
 
@@ -10,10 +10,13 @@ status: accepted
 Date: 2026-09-27
 
 ## Context
-The game should run in a terminal now, and possibly get a windowed/tileset frontend later, without rewriting the simulation.
+The game should run in a terminal now.
 
 ## Decision
-A Cargo workspace with `game` (library: all simulation) and `term` (binary: crossterm + ratatui). `game` produces a `Grid<Cell { glyph, fg, bg }>` and consumes an abstract `InputEvent`. `game/Cargo.toml` never lists a terminal or graphics crate; `scripts/check.sh` fails if one appears in its dependency tree. `term` reaches crossterm only through `ratatui::crossterm`.
+- [decision] A Cargo workspace with `game` (library: all simulation) and `term` (binary: crossterm + ratatui).
+- [why] The `game`/`term` split: the game may get a windowed/tileset frontend later, without rewriting the simulation.
+- [decision] `game` produces a `Grid<Cell { glyph, fg, bg }>` and consumes an abstract `InputEvent`. `game/Cargo.toml` never lists a terminal or graphics crate; `scripts/check.sh` fails if one appears in its dependency tree.
+- [decision] `term` reaches crossterm only through `ratatui::crossterm`.
 
 ## Consequences
 - A new frontend is a new crate depending on `game`; `game` is untouched.

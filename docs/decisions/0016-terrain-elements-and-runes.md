@@ -1,7 +1,7 @@
 ---
 permalink: roguelike/decisions/0016-terrain-elements-and-runes
 title: 0016-terrain-elements-and-runes
-type: note
+type: adr
 status: proposed
 ---
 
@@ -27,25 +27,11 @@ before any code.
 
 ## Proposal
 
-1. **A timed overlay on the map, not new tiles.** `Grid<Option<Overlay>>`
-   beside `Map`, each overlay a `Timed` with what it makes the tile (wall,
-   water, oil, fire). `Tile::is_open` becomes `map::is_open(map, overlay,
-   at)`, and every caller moves to it in one change; `check.sh` can ban the
-   old call. Expiry is lazy (read against `now`), plus one idempotent timer
-   per overlay for side effects such as fire spreading (ADR 0006). Saved
-   with the map.
-2. **Statuses are effects; interactions are handlers.** `Wet`, `Oiled`,
-   `Burning` become timed effect entities on creatures (ADR 0006), and
-   overlays on tiles. Interactions are `BeforeTakeDamage` handlers keyed on
-   the status part (`Wet` doubles `Shock`, `Oiled` adds a `Burning` effect on
-   `Fire`), with priorities in `prio.rs`. Nothing in `combat` names an
-   element. Tile interactions run in the applier that changes the overlay.
-3. **Runes are a fourth discipline plus an assembly step.** A rune is an
-   item part (`Rune::Form(Shape)`, `Rune::Element(DamageType)`,
-   `Rune::Modifier(..)`); casting from runes builds a transient spell entity
-   from the chosen parts (spawned, attached, despawned after the cast), so
-   `CheckCast`/`PayCost` and `footprint` stay unchanged. A `RuneCasting`
-   discipline prices it from the parts: power is their sum.
+- [decision] **A timed overlay on the map, not new tiles.** `Grid<Option<Overlay>>` beside `Map`, each overlay a `Timed` with what it makes the tile (wall, water, oil, fire). `Tile::is_open` becomes `map::is_open(map, overlay, at)`, and every caller moves to it in one change; `check.sh` can ban the old call. Expiry is lazy (read against `now`), plus one idempotent timer per overlay for side effects such as fire spreading (ADR 0006). Saved with the map.
+- [decision] **Statuses are effects; interactions are handlers.** `Wet`, `Oiled`, `Burning` become timed effect entities on creatures (ADR 0006), and overlays on tiles. Interactions are `BeforeTakeDamage` handlers keyed on the status part (`Wet` doubles `Shock`, `Oiled` adds a `Burning` effect on `Fire`), with priorities in `prio.rs`. Nothing in `combat` names an element. Tile interactions run in the applier that changes the overlay.
+- [decision] **Runes are a fourth discipline plus an assembly step.** A rune is an item part (`Rune::Form(Shape)`, `Rune::Element(DamageType)`, `Rune::Modifier(..)`); casting from runes builds a transient spell entity from the chosen parts (spawned, attached, despawned after the cast).
+- [why] The transient spell entity keeps `CheckCast`/`PayCost` and `footprint` unchanged.
+- [decision] A `RuneCasting` discipline prices it from the parts: power is their sum.
 
 ## Consequences
 

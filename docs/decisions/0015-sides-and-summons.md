@@ -1,7 +1,7 @@
 ---
 permalink: roguelike/decisions/0015-sides-and-summons
 title: 0015-sides-and-summons
-type: note
+type: adr
 status: accepted
 ---
 
@@ -18,33 +18,14 @@ one viewer: the player's field of view, reused by every hostile (ADR 0007).
 
 ## Decision
 
-- **Two sides, derived, not stored.** `side::side` is `Hostile` for a
-  creature with `Hostile`, `Player` otherwise, and a summon's is its
-  owner's (`Summoned { owner }`, followed a few owners deep). Factions can
-  replace the derivation later without touching its callers.
-- **AI goes for the nearest enemy it perceives** (ties by `SpawnSeq`).
-  Hostiles and summons act; anything else waits. A summon with nothing to
-  fight follows its owner. Walking into your own summon trades places.
-- **Perception stays one view.** The player is perceived through the
-  player's view, as before. Anyone else is perceived only when both
-  creatures are in the player's view, within sight radius, with open
-  ground on the line between. No view is computed per actor, so creatures
-  the player can't see don't fight each other: off-screen battles never
-  happen. That's a deliberate simplification, not a sight model.
-- **A summon is a spawn plus a timed effect.** The `Summon { blueprint,
-  count, lifetime }` spell part spawns through `GameState::spawn` with
-  `Summoned`, then attaches a `Binding` effect (`Binding.ron`) whose
-  `Timed` is the lifetime. Expiry goes through `effect::expire_effect`,
-  which dismisses the target (`Command::Dismiss`); `ModifyDuration`
-  lengthens or shortens it like any effect (ADR 0006). An owner's death
-  dismisses its summons.
-- **Placement is seeded.** Summons appear on the free open tiles nearest
-  the aimed spot, in view of it and within 2 tiles. Equally near tiles are
-  shuffled from a new `spell` RNG stream (ADR 0005), ring by ring and only
-  as far as needed. The aim preview places them on a clone of the stream,
-  so it shows the tiles the cast will use.
-- **A limit is a veto, not a discipline.** `SummonLimit { max }` on the
-  caster refuses, in `CheckCast`, a summoning that would take it over.
+- [decision] **Two sides, derived, not stored.** `side::side` is `Hostile` for a creature with `Hostile`, `Player` otherwise, and a summon's is its owner's (`Summoned { owner }`, followed a few owners deep). Factions can replace the derivation later without touching its callers.
+- [decision] **AI goes for the nearest enemy it perceives** (ties by `SpawnSeq`). Hostiles and summons act; anything else waits. A summon with nothing to fight follows its owner. Walking into your own summon trades places.
+- [decision] **Perception stays one view.** The player is perceived through the player's view, as before. Anyone else is perceived only when both creatures are in the player's view, within sight radius, with open ground on the line between. No view is computed per actor, so creatures the player can't see don't fight each other: off-screen battles never happen. That's a deliberate simplification, not a sight model.
+- [decision] **A summon is a spawn plus a timed effect.** The `Summon { blueprint, count, lifetime }` spell part spawns through `GameState::spawn` with `Summoned`, then attaches a `Binding` effect (`Binding.ron`) whose `Timed` is the lifetime. Expiry goes through `effect::expire_effect`, which dismisses the target (`Command::Dismiss`); `ModifyDuration` lengthens or shortens it like any effect (ADR 0006). An owner's death dismisses its summons.
+- [decision] **Placement is seeded.** Summons appear on the free open tiles nearest the aimed spot, in view of it and within 2 tiles. Equally near tiles are shuffled from a new `spell` RNG stream (ADR 0005), ring by ring and only as far as needed.
+- [decision] The aim preview places them on a clone of the stream.
+- [why] The aim preview shows the tiles the cast will use.
+- [decision] **A limit is a veto, not a discipline.** `SummonLimit { max }` on the caster refuses, in `CheckCast`, a summoning that would take it over.
 
 ## Consequences
 

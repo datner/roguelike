@@ -1,7 +1,7 @@
 ---
 permalink: roguelike/decisions/0003-determinism
 title: 0003-determinism
-type: note
+type: adr
 status: superseded
 superseded_by: "0005"
 ---
@@ -11,10 +11,12 @@ superseded_by: "0005"
 Date: 2026-09-27
 
 ## Context
-Worlds and bugs should be reproducible from a seed.
+The simulation needs randomness, and the rule for it needs deciding.
 
 ## Decision
-All simulation randomness comes from `GameState.rng` (`rand_pcg::Pcg64`, seeded from `--seed` or `random_seed()`). `game/clippy.toml` disallows `rand::rng`, `rand::random`, clock reads, and `HashMap`/`HashSet` (random iteration order) inside `game`. `random_seed()` is the single, annotated exception.
+- [decision] @effective[2026-09-27,2026-09-28) All simulation randomness comes from `GameState.rng` (`rand_pcg::Pcg64`, seeded from `--seed` or `random_seed()`).
+- [why] Seeding the randomness: worlds and bugs should be reproducible from a seed.
+- [decision] @effective[2026-09-27,2026-09-28) `game/clippy.toml` disallows `rand::rng`, `rand::random`, clock reads, and `HashMap`/`HashSet` (random iteration order) inside `game`. `random_seed()` is the single, annotated exception.
 
 ## Consequences
 - Same seed + same input sequence ⇒ same state; tests can assert exact positions.

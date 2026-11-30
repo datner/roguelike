@@ -1,7 +1,7 @@
 ---
 permalink: roguelike/decisions/0005-rng-streams
 title: 0005-rng-streams
-type: note
+type: adr
 status: accepted
 supersedes: "0003"
 ---
@@ -11,13 +11,13 @@ supersedes: "0003"
 Date: 2026-09-27
 
 ## Context
-ADR 0003 routed all randomness through a single `GameState.rng`. With one shared stream, any extra draw anywhere (a new spawn roll, a reroll, a handler that consults the RNG) shifts every later draw in every other subsystem. Adding a goblin would change combat rolls; tweaking combat would move spawns. Seeded worlds and recorded bug repros break for unrelated reasons, and tests pinned to exact values churn.
-
+ADR 0003 routed all randomness through a single `GameState.rng`.
 ## Decision
-- `Rngs` on `GameState` holds one `rand_pcg::Pcg64` per subsystem: map (generation), spawn (placement), combat (attack rolls and the RNG event handlers get).
-- Each is a PCG stream seeded with the same seed and a different stream id per subsystem. Stream ids are named constants in `game/src/rng.rs`, the only place they're defined.
-- A subsystem draws only from its own stream. A new subsystem that needs randomness gets a new stream id and a new `Rngs` field. It doesn't borrow another subsystem's stream.
-- Everything else from 0003 stands: `game/clippy.toml` disallows `rand::rng`, `rand::random`, clock reads, and `HashMap`/`HashSet` in `game`; the fresh-seed function in `game/src/map.rs` is the single annotated exception.
+- [decision] `Rngs` on `GameState` holds one `rand_pcg::Pcg64` per subsystem: map (generation), spawn (placement), combat (attack rolls and the RNG event handlers get).
+- [why] With one shared stream, any extra draw anywhere (a new spawn roll, a reroll, a handler that consults the RNG) shifts every later draw in every other subsystem. Adding a goblin would change combat rolls; tweaking combat would move spawns. Seeded worlds and recorded bug repros break for unrelated reasons, and tests pinned to exact values churn.
+- [decision] Each stream is a PCG stream seeded with the same seed and a different stream id per subsystem. Stream ids are named constants in `game/src/rng.rs`, the only place they're defined.
+- [decision] A subsystem draws only from its own stream. A new subsystem that needs randomness gets a new stream id and a new `Rngs` field. It doesn't borrow another subsystem's stream.
+- [decision] Everything else from 0003 stands: `game/clippy.toml` disallows `rand::rng`, `rand::random`, clock reads, and `HashMap`/`HashSet` in `game`; the fresh-seed function in `game/src/map.rs` is the single annotated exception.
 
 ## Guarantees
 - Same seed + same inputs ⇒ same state (map, spawns, combat rolls, log).

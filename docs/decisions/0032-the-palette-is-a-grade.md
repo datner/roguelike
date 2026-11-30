@@ -1,7 +1,7 @@
 ---
 permalink: roguelike/decisions/0032-the-palette-is-a-grade
 title: 0032-the-palette-is-a-grade
-type: note
+type: adr
 status: accepted
 ---
 
@@ -12,26 +12,17 @@ Date: 2026-11-16
 ## Context
 
 The art direction (`docs/look.md`) gives each phase its own colours, and the owner ruled Ash for
-the Stillness on the mock shots. Content (`Appearance`, terrain) already has colours of its own;
-a palette that replaced them would need a sweep over blueprints for every phase and every new
-thing.
+the Stillness on the mock shots. Content (`Appearance`, terrain) already has colours of its own.
 
 ## Decision
 
-- **A phase carries a `Palette` in `data/phases.ron`**: `sat`, `tone`, `gain`, `contrast`,
-  `dark`, `remembered` (how the world's colours are graded), and `dim`, `light`, `light_deep`,
-  `light_pale` (for the frontend's light). Percents are integers so `Phase` stays `Eq`. A missing
-  field is the identity, today's colours; only the Stillness is filled until the other editions.
-- **`game` grades world cells** (`Palette::world`, in `render_unlit`) as their colours are made:
-  terrain, remembered ground and items, creatures. Marks that are the game speaking (telegraph,
-  intent, cursor) set backgrounds after the grade and keep their colour. The item colours the
-  panels show are graded by the same function (`ItemView`), so the page and the map agree.
-  `Palette::grade` is the grade without `gain`, for text.
-- **It is look only.** No rule reads it, it is not saved, sight and light strength are
-  unchanged, and it draws no randomness; the invariants on determinism and time are untouched.
-- **The mock renderer reads the same `Palette`** from `data/phases.ron` and calls the same
-  functions, so a mock shot and the game cannot drift. Only the mock's own marks (blood, intent)
-  stay in `docs/look/scenes/marks.palette`.
+- [decision] **A phase carries a `Palette` in `data/phases.ron`**: `sat`, `tone`, `gain`, `contrast`, `dark`, `remembered` (how the world's colours are graded), and `dim`, `light`, `light_deep`, `light_pale` (for the frontend's light). A missing field is the identity, today's colours; only the Stillness is filled until the other editions.
+- [why] A palette that replaced the content's own colours would need a sweep over blueprints for every phase and every new thing.
+- [why] Percents are integers so `Phase` stays `Eq`.
+- [decision] **`game` grades world cells** (`Palette::world`, in `render_unlit`) as their colours are made: terrain, remembered ground and items, creatures. Marks that are the game speaking (telegraph, intent, cursor) set backgrounds after the grade and keep their colour. The item colours the panels show are graded by the same function (`ItemView`), so the page and the map agree. `Palette::grade` is the grade without `gain`, for text.
+- [decision] **The palette is look only.** No rule reads it, it is not saved, sight and light strength are unchanged, and it draws no randomness; the invariants on determinism and time are untouched.
+- [decision] **The mock renderer reads the same `Palette`** from `data/phases.ron` and calls the same functions. Only the mock's own marks (blood, intent) stay in `docs/look/scenes/marks.palette`.
+- [why] A mock shot and the game cannot drift.
 
 ## Consequences
 

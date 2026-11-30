@@ -1,7 +1,7 @@
 ---
 permalink: roguelike/decisions/0002-command-queue
 title: 0002-command-queue
-type: note
+type: adr
 status: accepted
 ---
 
@@ -10,10 +10,12 @@ status: accepted
 Date: 2026-09-27
 
 ## Context
-Qud-style parts react to events and change other entities. Doing that by mutating the hecs `World` from inside handlers fights the borrow checker (live query borrows) and makes bugs hard to trace.
+Qud-style parts react to events and change other entities.
 
 ## Decision
-Input handlers and systems push `Command`s onto the queue on `GameState`. The applier in `game/src/command.rs` drains the queue and applies each one. Handlers read state, drop their borrows, then write; follow-up effects are pushed as further commands rather than applied recursively.
+- [decision] Input handlers and systems push `Command`s onto the queue on `GameState`. The applier in `game/src/command.rs` drains the queue and applies each one.
+- [why] The queue: mutating the hecs `World` from inside handlers fights the borrow checker (live query borrows) and makes bugs hard to trace.
+- [decision] Handlers read state, drop their borrows, then write; follow-up effects are pushed as further commands rather than applied recursively.
 
 ## Consequences
 - Borrowing stays simple; every state change has one entry point to log, replay, or test.

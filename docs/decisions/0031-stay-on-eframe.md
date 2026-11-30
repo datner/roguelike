@@ -1,7 +1,7 @@
 ---
 permalink: roguelike/decisions/0031-stay-on-eframe
 title: 0031-stay-on-eframe
-type: note
+type: adr
 status: accepted
 ---
 
@@ -12,31 +12,18 @@ Date: 2026-11-16
 ## Context
 
 ADR 0020 listed seven triggers for moving `gui` to `bevy_egui`, and the roadmap's look (smooth
-flickering light, sliding motion, weather, sound that mixes) hits four of them. When the `look`
-plan priced the move, the owner judged the buy-in too large for what the game wants from it:
-Bevy 0.20 with `bevy_egui` 0.43 means a second ECS, a port of every panel back to egui 0.36, a
-new headless shots harness and Bevy's compile times. macroquad was weighed again and is worse
-here: its egui bridge is on egui 0.31, and it draws through its own GL layer, so the
-`egui_kittest` shots would not carry over.
-
-The triggers were written as "this means building engine features by hand". Measured against
-the look, the by-hand part is small: egui's `Painter` is a batched 2D triangle renderer with
-per-vertex colour, textures, rotated text and (through premultiplied colours with zero alpha)
-additive blending.
+flickering light, sliding motion, weather, sound that mixes) hits four of them. The triggers were written as "this means building engine features by hand".
 
 ## Decision
 
-- **`gui` stays on eframe/egui.** The look, motion, weather and the page are drawn with the
-  `Painter`: light as a subdivided mesh whose vertex colours carry the falloff, particles as
-  quads in one mesh, motion as tweens on the frame clock, as `fx.rs` already does.
-- **Sound needs no engine**: an audio crate beside eframe, chosen in the `sound` plan.
-- **What the game gives up** is anything computed per pixel over the whole window: bloom, a
-  curved CRT, distortion, effects that feed on the previous frame, sharp cast shadows, blend
-  modes other than normal and additive.
-- **A wgpu paint callback for the map is allowed** (`egui::PaintCallback`, one shader) when a
-  phase's look needs a per-pixel effect on the map only. It is a step to propose and agree
-  first, not a trigger to leave egui.
-- **Two lines still mean stop and ask about an engine**, before building, not after:
+- [decision] **`gui` stays on eframe/egui.** The look, motion, weather and the page are drawn with the `Painter`: light as a subdivided mesh whose vertex colours carry the falloff, particles as quads in one mesh, motion as tweens on the frame clock, as `fx.rs` already does.
+- [why] Moving `gui` to an engine (Bevy) costs more than the game wants from it, the owner judged: Bevy 0.20 with `bevy_egui` 0.43 means a second ECS, a port of every panel back to egui 0.36, a new headless shots harness and Bevy's compile times.
+- [why] Staying on eframe leaves little to build by hand for the look: egui's `Painter` is a batched 2D triangle renderer with per-vertex colour, textures, rotated text and (through premultiplied colours with zero alpha) additive blending.
+- [why] macroquad, the other engine weighed, is worse here: its egui bridge is on egui 0.31, and it draws through its own GL layer, so the `egui_kittest` shots would not carry over.
+- [decision] **Sound needs no engine**: an audio crate beside eframe, chosen in the `sound` plan.
+- [decision] **What the game gives up** is anything computed per pixel over the whole window: bloom, a curved CRT, distortion, effects that feed on the previous frame, sharp cast shadows, blend modes other than normal and additive.
+- [decision] **A wgpu paint callback for the map is allowed** (`egui::PaintCallback`, one shader) when a phase's look needs a per-pixel effect on the map only. It is a step to propose and agree first, not a trigger to leave egui.
+- [decision] **Two lines still mean stop and ask about an engine**, before building, not after:
   1. a look the owner wants that needs post-processing over the whole window, panels included;
   2. frame time over ~8 ms on a full map view in a release build that the `Painter` cannot be
      brought under (measured, with weather on).

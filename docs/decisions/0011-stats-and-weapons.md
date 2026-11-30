@@ -1,7 +1,7 @@
 ---
 permalink: roguelike/decisions/0011-stats-and-weapons
 title: 0011-stats-and-weapons
-type: note
+type: adr
 status: accepted
 ---
 
@@ -12,21 +12,15 @@ Date: 2026-10-16
 ## Context
 
 Damage came straight from a creature's `Melee` range, and gear could only
-add on-hit effects. Outcomes should come from the creature's attributes
-meeting the attributes of what it wields, as in Caves of Qud.
+add on-hit effects.
 
 ## Decision
 
-- Creatures have `Stats` (`strength`, `agility`; 16 is average). The
-  modifier is Qud's: `(score - 16).div_euclid(2)`.
-- An item's `Weapon { min, max, stat }` names its dice and which stat
-  boosts it (a knife uses Agility). The wielded weapon is the `Weapon` on
-  the lowest-numbered equipped body part; with none, natural `Melee` is a
-  Strength weapon.
-- One function in `game/src/combat.rs` decides this; real hits, the damage
-  preview and the character sheet all use it. Damage =
-  roll + modifier, never below 0, then armor as before.
-- A hit is still exactly one draw from the combat stream.
+- [decision] Creatures have `Stats` (`strength`, `agility`; 16 is average). The modifier is Qud's: `(score - 16).div_euclid(2)`.
+- [decision] An item's `Weapon { min, max, stat }` names its dice and which stat boosts it (a knife uses Agility). The wielded weapon is the `Weapon` on the lowest-numbered equipped body part; with none, natural `Melee` is a Strength weapon.
+- [why] Outcomes should come from the creature's attributes meeting the attributes of what it wields, as in Caves of Qud.
+- [decision] One function in `game/src/combat.rs` decides this; real hits, the damage preview and the character sheet all use it. Damage = roll + modifier, never below 0, then armor as before.
+- [decision] A hit is still exactly one draw from the combat stream.
 
 ## Consequences
 

@@ -149,7 +149,8 @@ plan_status() {
 # knowledge-base searches filter on, so a typo or a one-sided supersession hides a decision.
 decisions() {
   local adr status by sup out=""
-  field() { rg -m1 -N "^$1: \"?([^\"]*)\"?\$" -r '$1' "$2" || true; }
+  # Either quote: bm_edit's set_metadata writes '0005'.
+  field() { rg -m1 -N "^$1: [\"']?([^\"']*)[\"']?\$" -r '$1' "$2" || true; }
   adr_file() { fd -1 "^$1-" docs/decisions; }
   for adr in docs/decisions/0*.md; do
     status=$(field status "$adr") by=$(field superseded_by "$adr") sup=$(field supersedes "$adr")
@@ -169,6 +170,16 @@ decisions() {
     fi
   done
   [[ -z $out ]] || { printf '%s' "$out"; return 1; }
+  # docs/schemas/adr.md: every ADR states its decisions as `- [decision]` lines, which searches
+  # return one fact at a time. The index is refreshed first so the check sees the files as they are.
+  local report
+  bm reindex -p roguelike --search >/dev/null 2>&1
+  report=$(bm schema validate adr --project roguelike --strict 2>&1) || true
+  if ! rg -q ' 0 errors$' <<<"$report"; then
+    echo "an ADR has no '- [decision]' line (docs/schemas/adr.md, docs/decisions/README.md):"
+    rg '│ *fail|Summary|rror' <<<"$report" || printf '%s\n' "$report"
+    return 1
+  fi
 }
 
 # File names only; `cargo fmt` fixes them, so the diff is noise.

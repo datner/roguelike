@@ -1,7 +1,7 @@
 ---
 permalink: roguelike/decisions/0018-discovery
 title: 0018-discovery
-type: note
+type: adr
 status: accepted
 ---
 
@@ -18,28 +18,14 @@ qualification. Plan: `docs/plans/skills.md`, slice 6.
 
 ## Decision
 
-- **Discoveries are data.** `data/discoveries.ron` lists each discovery's
-  name, its requirements (`Skill(name, level)` for now; styles later) and
-  what it grants (`Proficiency(blueprint)`). They load with the blueprints
-  (`Blueprints::with_discoveries`), and every skill and blueprint named is
-  checked then; the granted blueprint must carry `Proficiency`.
-- **Inspiration needs stakes.** Discoveries are checked only at the end of
-  `skill::train`, which only uses with stakes reach (blows and casts
-  against enemies). Practice, when it comes, will train without it.
-  Discoveries are checked in file order; each is made once.
-- **A proficiency is a blueprint attached to the learner**, marked
-  `Proficiency`, whose other parts take part in the learner's events like
-  equipment's do. The first, `Footwork`, adds perfect-dodge chance through
-  an `AttackOdds` handler.
-- **`AttackOdds` says who is being asked** (`asking`), since it is fired at
-  the attacker and then the defender: a part learns whether its holder gives
-  or takes the blow.
-- **What has been discovered is saved by name** (`Discovered`), so the
-  discovery file can be reordered or grow.
-- **The journal is legible but keeps a surprise.** `discovery::ideas`
-  lists undiscovered entries with at least half their requirements met,
-  naming only the met requirements; the skills panel shows them without
-  the discovery's name.
+- [decision] **Discoveries are data.** `data/discoveries.ron` lists each discovery's name, its requirements (`Skill(name, level)` for now; styles later) and what it grants (`Proficiency(blueprint)`). They load with the blueprints (`Blueprints::with_discoveries`), and every skill and blueprint named is checked then; the granted blueprint must carry `Proficiency`.
+- [decision] **Inspiration needs stakes.** Discoveries are checked only at the end of `skill::train`, which only uses with stakes reach (blows and casts against enemies). Practice, when it comes, will train without it. Discoveries are checked in file order; each is made once.
+- [decision] **A proficiency is a blueprint attached to the learner**, marked `Proficiency`, whose other parts take part in the learner's events like equipment's do. The first, `Footwork`, adds perfect-dodge chance through an `AttackOdds` handler.
+- [decision] **`AttackOdds` says who is being asked** (`asking`): a part learns whether its holder gives or takes the blow.
+- [why] `AttackOdds` is fired at the attacker and then the defender.
+- [decision] **What has been discovered is saved by name** (`Discovered`).
+- [why] Saved by name, so the discovery file can be reordered or grow.
+- [decision] **The journal is legible but keeps a surprise.** `discovery::ideas` lists undiscovered entries with at least half their requirements met, naming only the met requirements; the skills panel shows them without the discovery's name.
 
 ## Consequences
 

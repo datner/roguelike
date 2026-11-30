@@ -39,6 +39,6 @@ esac
 $gated || exit 0
 
 cat >&2 <<'EOF'
-Blocked: search the knowledge base first. Run mcp__basic-memory__bm_search (loaded upfront by the project's .mcp.json) with project "roguelike" for the question, then read the hits' sections (bm_read with section, or scripts/doc.sh FILE PART). This unlocks once per session.
+Blocked: search the knowledge base first. Run mcp__basic-memory__bm_search (loaded upfront by the project's .mcp.json) with project "roguelike" for the question, first with items: ["observation"] (ADR decisions and whys, memory rules, as single facts), then a plain search for the notes; read the hits' sections (bm_read with section, or scripts/doc.sh FILE PART). This unlocks once per session.
 EOF
 exit 2

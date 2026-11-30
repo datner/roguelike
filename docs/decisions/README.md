@@ -58,7 +58,7 @@ Point at code by module path (`game/src/combat.rs`), component, type or `Command
 ```markdown
 ---
 title: NNNN-kebab-title
-type: note
+type: adr
 status: proposed | accepted | superseded
 superseded_by: "NNNN"           (only when superseded)
 supersedes: "NNNN"              (only when it replaces one)
@@ -72,7 +72,8 @@ Date: YYYY-MM-DD
 What forced a decision.
 
 ## Decision
-What we're doing.
+- [decision] **Name.** What we're doing, one decision per line.
+- [why] Why this over the alternative (only where Context or the line gave a reason).
 
 ## Consequences
 What this makes easier, what it makes harder, what we'd revisit and when.
@@ -83,6 +84,15 @@ What this makes easier, what it makes harder, what we'd revisit and when.
 - builds_on [[NNNN-kebab-title]]       (each ADR it says it builds on or depends on)
 - relates_to [[plan or ADR]]           (each other ADR or plan it names)
 ```
+
+The Decision lines are basic-memory observations: each `- [decision]` / `- [why]` line is indexed
+as its own fact, so `bm_search` with `items: ["observation"]` answers from the line itself. A
+`[why]` sits right under the decision it justifies and is moved out of Context, not copied. When a
+later ADR replaces a decision, its line gets `@effective[START,END)` after the category (this
+ADR's date, the replacing one's). Write each line as one unwrapped line (a hit shows only the first), and make a `[why]` name what
+it justifies, since it is read without its note. Never end such a line with `)`: basic-memory takes a trailing
+parenthetical as a separate context field. `docs/schemas/adr.md` requires a `[decision]` line in
+every ADR (`type: adr`); `scripts/check.sh` (step `decisions`) validates it.
 
 `## Relations` is for basic-memory: `bm_context` walks these links, both ways. Every target is a
 note's `title` (an ADR's is its file name without `.md`); `scripts/links.sh`, run by
