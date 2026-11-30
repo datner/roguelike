@@ -83,6 +83,8 @@ run() {
   local out began=$SECONDS
   if out=$("$@" 2>&1); then
     echo "ok   $name ($((SECONDS - began))s)"
+    # the eval's score is its result: show it so nobody reruns the script for the number
+    if [[ $name == kb-eval ]]; then grep '^kb-eval: ' <<<"$out" || true; fi
   else
     echo "FAIL $name ($((SECONDS - began))s)"
     echo "$out" | head -n "$MAX_LINES"
