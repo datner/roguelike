@@ -164,7 +164,7 @@ pub(crate) fn build(
     };
     // None on the bottom: there is nowhere to fall to.
     if found.chasms > 0 && !found.is_bottom(floor) {
-        dig(
+        rift(
             &mut map,
             &mut map_stream,
             found.chasms,
@@ -174,7 +174,7 @@ pub(crate) fn build(
         );
     }
     if found.water > 0 {
-        dig(
+        pool(
             &mut map,
             &mut map_stream,
             found.water,
@@ -184,10 +184,10 @@ pub(crate) fn build(
         );
     }
     if found.grass > 0 {
-        cover(&mut map, &mut map_stream, found.grass, Tile::Grass, 2);
+        glade(&mut map, &mut map_stream, found.grass);
     }
     if found.rubble > 0 {
-        cover(&mut map, &mut map_stream, found.rubble, Tile::Rubble, 1);
+        fall(&mut map, &mut map_stream, found.rubble);
     }
     if found.boulders > 0 {
         boulders(&mut map, &mut map_stream, found.boulders, arrival, stairs);
@@ -225,12 +225,111 @@ pub(crate) fn build(
     }
 }
 
-/// `count` patches of `tile`, never walked (chasms, docs/plans/fights.md;
-/// deep water, fights-2.md), each a floor tile and the floor around it, drawn
-/// on the map stream after the layout. Never within two tiles of the arrival
-/// or the stairs, and a patch that would cut the stairs off from the arrival
-/// is filled back in.
-fn dig(
+/// A rift's length in steps (docs/plans/terrain-look.md).
+const RIFT_STEPS: std::ops::RangeInclusive<u32> = 6..=14;
+/// A pool's size before smoothing.
+const POOL_SIZE: std::ops::RangeInclusive<usize> = 8..=25;
+/// A glade's core radius.
+const GLADE_RADIUS: std::ops::RangeInclusive<i32> = 1..=2;
+/// How many steps a fall walks along a wall.
+const FALL_STEPS: std::ops::RangeInclusive<u32> = 3..=7;
+
+const DIRS8: [(i32, i32); 8] = [
+    (0, -1),
+    (1, -1),
+    (1, 0),
+    (1, 1),
+    (0, 1),
+    (-1, 1),
+    (-1, 0),
+    (-1, -1),
+];
+const DIRS4: [(i32, i32); 4] = [(0, -1), (1, 0), (0, 1), (-1, 0)];
+
+fn plain(map: &Map, (x, y): (i32, i32)) -> bool {
+    map.get(x, y) == Some(&Tile::Floor)
+}
+
+fn floor_tiles(map: &Map) -> Vec<(i32, i32)> {
+    (0..map.height)
+        .flat_map(|y| (0..map.width).map(move |x| (x, y)))
+        .filter(|&p| plain(map, p))
+        .collect()
+}
+
+fn walled(map: &Map, (x, y): (i32, i32)) -> bool {
+    DIRS4
+        .iter()
+        .any(|&(dx, dy)| map.get(x + dx, y + dy) == Some(&Tile::Wall))
+}
+
+/// Sets `shape` to `tile` where it is plain floor and not within two tiles of
+/// the arrival or the stairs; a shape that would cut the stairs off from the
+/// arrival is filled back in, whole. Chasms and pools share it (docs/plans/fights.md,
+/// fights-2.md).
+fn dug(
+    map: &mut Map,
+    shape: &[(i32, i32)],
+    arrival: (i32, i32),
+    stairs: Option<(i32, i32)>,
+    tile: Tile,
+) {
+    let keep: Vec<(i32, i32)> = std::iter::once(arrival).chain(stairs).collect();
+    let near_kept = |(x, y): (i32, i32)| {
+        keep.iter()
+            .any(|&(kx, ky)| (kx - x).abs().max((ky - y).abs()) <= 2)
+    };
+    let patch: Vec<(i32, i32)> = shape
+        .iter()
+        .copied()
+        .filter(|&p| plain(map, p) && !near_kept(p))
+        .collect();
+    for &(x, y) in &patch {
+        map.set(x, y, tile);
+    }
+    if let Some(stairs) = stairs
+        && !reachable(map, arrival, stairs)
+    {
+        for &(x, y) in &patch {
+            map.set(x, y, Tile::Floor);
+        }
+    }
+}
+
+/// The tiles of one rift: a crack of 1 to 2 tiles wide that runs 6 to 14 steps
+/// and bends now and then, so a shove has somewhere to go along its length.
+fn rift_shape(map: &Map, rng: &mut Pcg64) -> Vec<(i32, i32)> {
+    use rand::RngExt;
+    let floor = floor_tiles(map);
+    if floor.is_empty() {
+        return Vec::new();
+    }
+    let mut pos = floor[rng.random_range(0..floor.len())];
+    let mut dir = rng.random_range(0..8usize);
+    let mut shape = Vec::new();
+    for step in 0..rng.random_range(RIFT_STEPS) {
+        if !plain(map, pos) {
+            break;
+        }
+        shape.push(pos);
+        if step > 0 && rng.random_range(0..2) == 0 {
+            let (dx, dy) = DIRS8[dir];
+            let side = (pos.0 - dy, pos.1 + dx);
+            if plain(map, side) {
+                shape.push(side);
+            }
+        }
+        if rng.random_range(0..3) == 0 {
+            dir = (dir + if rng.random_range(0..2) == 0 { 1 } else { 7 }) % 8;
+        }
+        pos = (pos.0 + DIRS8[dir].0, pos.1 + DIRS8[dir].1);
+    }
+    shape
+}
+
+/// `count` rifts of `tile` (chasms), never walked, drawn on the map stream
+/// after the layout. A crack across a cave reads as a cave.
+fn rift(
     map: &mut Map,
     rng: &mut Pcg64,
     count: u32,
@@ -238,57 +337,155 @@ fn dig(
     stairs: Option<(i32, i32)>,
     tile: Tile,
 ) {
-    use rand::RngExt;
-    let keep: Vec<(i32, i32)> = std::iter::once(arrival).chain(stairs).collect();
-    let near_kept = |(x, y): (i32, i32)| {
-        keep.iter()
-            .any(|&(kx, ky)| (kx - x).abs().max((ky - y).abs()) <= 2)
-    };
     for _ in 0..count {
-        let floor: Vec<(i32, i32)> = (0..map.height)
-            .flat_map(|y| (0..map.width).map(move |x| (x, y)))
-            .filter(|&(x, y)| map.get(x, y) == Some(&Tile::Floor))
+        let shape = rift_shape(map, rng);
+        dug(map, &shape, arrival, stairs, tile);
+    }
+}
+
+/// The tiles of one pool: grown tile by tile from a floor tile, then smoothed
+/// once so it rounds off.
+fn pool_shape(map: &Map, rng: &mut Pcg64) -> Vec<(i32, i32)> {
+    use rand::RngExt;
+    let floor = floor_tiles(map);
+    if floor.is_empty() {
+        return Vec::new();
+    }
+    let mut pool = vec![floor[rng.random_range(0..floor.len())]];
+    let size = rng.random_range(POOL_SIZE);
+    while pool.len() < size {
+        let mut edge: Vec<(i32, i32)> = pool
+            .iter()
+            .flat_map(|&(x, y)| DIRS4.iter().map(move |&(dx, dy)| (x + dx, y + dy)))
+            .filter(|&p| plain(map, p) && !pool.contains(&p))
             .collect();
-        if floor.is_empty() {
-            return;
+        edge.sort_unstable();
+        edge.dedup();
+        if edge.is_empty() {
+            break;
         }
-        let (cx, cy) = floor[rng.random_range(0..floor.len())];
-        let patch: Vec<(i32, i32)> = (-1..=1)
-            .flat_map(|dy| (-1..=1).map(move |dx| (cx + dx, cy + dy)))
-            .filter(|&(x, y)| map.get(x, y) == Some(&Tile::Floor) && !near_kept((x, y)))
-            .collect();
-        for &(x, y) in &patch {
-            map.set(x, y, tile);
-        }
-        if let Some(stairs) = stairs
-            && !reachable(map, arrival, stairs)
-        {
-            for &(x, y) in &patch {
-                map.set(x, y, Tile::Floor);
+        pool.push(edge[rng.random_range(0..edge.len())]);
+    }
+    let around = |pool: &[(i32, i32)], (x, y): (i32, i32)| {
+        DIRS8
+            .iter()
+            .filter(|&&(dx, dy)| pool.contains(&(x + dx, y + dy)))
+            .count()
+    };
+    let mut joins: Vec<(i32, i32)> = pool
+        .iter()
+        .flat_map(|&(x, y)| DIRS8.iter().map(move |&(dx, dy)| (x + dx, y + dy)))
+        .filter(|&p| plain(map, p) && !pool.contains(&p) && around(&pool, p) >= 5)
+        .collect();
+    joins.sort_unstable();
+    joins.dedup();
+    let mut smooth: Vec<(i32, i32)> = pool
+        .iter()
+        .copied()
+        .filter(|&p| around(&pool, p) > 2)
+        .collect();
+    smooth.extend(joins);
+    smooth
+}
+
+/// `count` pools of `tile` (deep water), never walked.
+fn pool(
+    map: &mut Map,
+    rng: &mut Pcg64,
+    count: u32,
+    arrival: (i32, i32),
+    stairs: Option<(i32, i32)>,
+    tile: Tile,
+) {
+    for _ in 0..count {
+        let shape = pool_shape(map, rng);
+        dug(map, &shape, arrival, stairs, tile);
+    }
+}
+
+/// One glade: returns its centre and core radius. Tall grass is walked
+/// through, so it needs no keep-clear rule.
+fn glade_one(map: &mut Map, rng: &mut Pcg64) -> Option<((i32, i32), i32)> {
+    use rand::RngExt;
+    let floor = floor_tiles(map);
+    if floor.is_empty() {
+        return None;
+    }
+    let (cx, cy) = floor[rng.random_range(0..floor.len())];
+    let r = rng.random_range(GLADE_RADIUS);
+    let reach = |r: i32| r * r + r;
+    for dy in -(r + 2)..=(r + 2) {
+        for dx in -(r + 2)..=(r + 2) {
+            let (x, y) = (cx + dx, cy + dy);
+            let d = dx * dx + dy * dy;
+            if !plain(map, (x, y)) {
+                continue;
             }
+            let grows = if d <= reach(r) {
+                true
+            } else if d <= reach(r + 1) {
+                rng.random_range(0..2) == 0
+            } else if d <= reach(r + 2) {
+                rng.random_range(0..4) == 0
+            } else {
+                false
+            };
+            if grows {
+                map.set(x, y, Tile::Grass);
+            }
+        }
+    }
+    Some(((cx, cy), r))
+}
+
+/// `count` glades of tall grass: a solid core that thins out at its edge,
+/// where light gets in.
+fn glade(map: &mut Map, rng: &mut Pcg64, count: u32) {
+    for _ in 0..count {
+        if glade_one(map, rng).is_none() {
+            return;
         }
     }
 }
 
-/// `count` patches of `tile` (tall grass, rubble), each the plain floor within
-/// `radius` tiles of a floor tile, drawn on the map stream after the chasms.
-/// Both are walked through, so a patch never cuts anything off.
-fn cover(map: &mut Map, rng: &mut Pcg64, count: u32, tile: Tile, radius: i32) {
+/// `count` rubble falls: stone that came off the wall lies at its foot, so a
+/// fall walks along a wall and scatters a little beyond it.
+fn fall(map: &mut Map, rng: &mut Pcg64, count: u32) {
     use rand::RngExt;
     for _ in 0..count {
-        let floor: Vec<(i32, i32)> = (0..map.height)
-            .flat_map(|y| (0..map.width).map(move |x| (x, y)))
-            .filter(|&(x, y)| map.get(x, y) == Some(&Tile::Floor))
+        let starts: Vec<(i32, i32)> = floor_tiles(map)
+            .into_iter()
+            .filter(|&p| walled(map, p))
             .collect();
-        if floor.is_empty() {
+        if starts.is_empty() {
             return;
         }
-        let (cx, cy) = floor[rng.random_range(0..floor.len())];
-        for y in cy - radius..=cy + radius {
-            for x in cx - radius..=cx + radius {
-                if map.get(x, y) == Some(&Tile::Floor) {
-                    map.set(x, y, tile);
-                }
+        let mut pos = starts[rng.random_range(0..starts.len())];
+        let mut walk = vec![pos];
+        map.set(pos.0, pos.1, Tile::Rubble);
+        for _ in 1..rng.random_range(FALL_STEPS) {
+            let next: Vec<(i32, i32)> = DIRS4
+                .iter()
+                .map(|&(dx, dy)| (pos.0 + dx, pos.1 + dy))
+                .filter(|&p| plain(map, p) && walled(map, p))
+                .collect();
+            if next.is_empty() {
+                break;
+            }
+            pos = next[rng.random_range(0..next.len())];
+            map.set(pos.0, pos.1, Tile::Rubble);
+            walk.push(pos);
+        }
+        let mut scatter: Vec<(i32, i32)> = walk
+            .iter()
+            .flat_map(|&(x, y)| DIRS8.iter().map(move |&(dx, dy)| (x + dx, y + dy)))
+            .filter(|&p| plain(map, p) && !walled(map, p))
+            .collect();
+        scatter.sort_unstable();
+        scatter.dedup();
+        for (x, y) in scatter {
+            if rng.random_range(0..3) == 0 {
+                map.set(x, y, Tile::Rubble);
             }
         }
     }
@@ -747,6 +944,118 @@ mod tests {
             landing_every: 3,
             ..crate::dungeon::tests::test_dungeon()
         }
+    }
+
+    fn made(seed: u64, shape: impl FnOnce(&mut Map, &mut Pcg64)) -> Map {
+        use rand::SeedableRng;
+        let mut map = crate::map::tests::room();
+        shape(&mut map, &mut Pcg64::seed_from_u64(seed));
+        map
+    }
+
+    fn tiles_of(map: &Map, tile: Tile) -> Vec<(i32, i32)> {
+        (0..map.height)
+            .flat_map(|y| (0..map.width).map(move |x| (x, y)))
+            .filter(|&(x, y)| map.get(x, y) == Some(&tile))
+            .collect()
+    }
+
+    /// Whether `tiles` form one piece, stepping to `dirs`' neighbours.
+    fn joined(tiles: &[(i32, i32)], dirs: &[(i32, i32)]) -> bool {
+        let Some(&first) = tiles.first() else {
+            return true;
+        };
+        let mut seen = vec![first];
+        let mut open = vec![first];
+        while let Some((x, y)) = open.pop() {
+            for &(dx, dy) in dirs {
+                let p = (x + dx, y + dy);
+                if tiles.contains(&p) && !seen.contains(&p) {
+                    seen.push(p);
+                    open.push(p);
+                }
+            }
+        }
+        seen.len() == tiles.len()
+    }
+
+    #[test]
+    fn a_rift_is_one_connected_line() {
+        let mut long = 0;
+        for seed in 0..40 {
+            let map = made(seed, |m, r| rift(m, r, 1, (-9, -9), None, Tile::Chasm));
+            let tiles = tiles_of(&map, Tile::Chasm);
+            assert!(tiles.len() <= 28, "seed {seed}");
+            assert!(joined(&tiles, &DIRS8), "seed {seed}: one piece");
+            // A wall can cut a rift short; one that ran its length is a line.
+            if tiles.len() >= 6 {
+                long += 1;
+                let (x0, x1) = tiles
+                    .iter()
+                    .fold((99, -99), |(a, b), t| (a.min(t.0), b.max(t.0)));
+                let (y0, y1) = tiles
+                    .iter()
+                    .fold((99, -99), |(a, b), t| (a.min(t.1), b.max(t.1)));
+                assert!((x1 - x0).max(y1 - y0) >= 4, "seed {seed}: a line");
+            }
+        }
+        assert!(long >= 10, "most rifts run their length");
+    }
+
+    #[test]
+    fn a_pool_is_connected_and_sized() {
+        for seed in 0..40 {
+            let map = made(seed, |m, r| pool(m, r, 1, (-9, -9), None, Tile::DeepWater));
+            let tiles = tiles_of(&map, Tile::DeepWater);
+            assert!((4..=35).contains(&tiles.len()), "seed {seed}");
+            assert!(joined(&tiles, &DIRS4), "seed {seed}: one piece");
+        }
+    }
+
+    #[test]
+    fn a_glade_has_a_solid_core() {
+        use rand::SeedableRng;
+        for seed in 0..40 {
+            let mut map = crate::map::tests::room();
+            let before = map.clone();
+            let ((cx, cy), r) = glade_one(&mut map, &mut Pcg64::seed_from_u64(seed)).unwrap();
+            for dy in -r..=r {
+                for dx in -r..=r {
+                    let p = (cx + dx, cy + dy);
+                    if dx * dx + dy * dy <= r * r + r && plain(&before, p) {
+                        assert_eq!(map.get(p.0, p.1), Some(&Tile::Grass), "seed {seed}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn rubble_falls_at_the_foot_of_a_wall() {
+        for seed in 0..40 {
+            let map = made(seed, |m, r| fall(m, r, 1));
+            let tiles = tiles_of(&map, Tile::Rubble);
+            assert!(tiles.iter().any(|&p| walled(&map, p)), "seed {seed}");
+            for &(x, y) in &tiles {
+                let near = (-2..=2)
+                    .any(|dy| (-2..=2).any(|dx| map.get(x + dx, y + dy) == Some(&Tile::Wall)));
+                assert!(near, "seed {seed}: ({x}, {y}) lies far from any wall");
+            }
+        }
+    }
+
+    #[test]
+    fn each_shape_is_the_same_from_the_same_seed() {
+        let all = |seed| {
+            made(seed, |m, r| {
+                rift(m, r, 2, (-9, -9), None, Tile::Chasm);
+                pool(m, r, 2, (-9, -9), None, Tile::DeepWater);
+                glade(m, r, 2);
+                fall(m, r, 2);
+            })
+        };
+        assert_eq!(all(3), all(3));
+        assert_ne!(all(3), all(4));
     }
 
     fn has(map: &Map, tile: Tile) -> bool {

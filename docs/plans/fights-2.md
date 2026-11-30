@@ -52,7 +52,7 @@ Each slice ends with `scripts/check.sh` green and a commit, and is marked done h
   draws nothing new; same seed, same rubble.
 - Bench rerun.
 - As built: `tiles.ron`'s `terrain` is now a map from `Tile` to sprite name (`{Floor: "floor", …}`),
-  so a new tile needs no new field in `tiles.rs`. Grass and rubble share `dive::cover` (rubble a
+  so a new tile needs no new field in `tiles.rs`. (Since terrain-look slice 1, grass is a `glade` and rubble a `fall`: see docs/plans/terrain-look.md.) Grass and rubble shared `dive::cover` (rubble a
   radius of 1, grass 2). `zone::region` walks rubble like a door (never listed), so a rubble patch in a
   castle corridor can't cut the spawn region. Bench: nothing moved past noise (keypresses per floor
   ±10, the castle pit fighter's fights 9.9 → 9.6 actions); the duelist's runs reaching floor 3 in the
@@ -66,7 +66,7 @@ Each slice ends with `scripts/check.sh` green and a commit, and is marked done h
   walking in is refused with the message; water is seen and shot across; the stairs stay reachable;
   a dungeon without it draws nothing new.
 - Bench rerun.
-- As built: `dive::dig` digs chasms and pools alike (pools on the bottom too). The player hauls out
+- As built: `dive::dig` dug chasms and pools alike (pools on the bottom too); since terrain-look slice 1 they are a `rift` and a `pool` sharing `dive::dug`'s keep-clear and fill-back. The player hauls out
   with "You plunge into the deep water and haul yourself out." and pays `cost::FLOUNDER` (a turn),
   with no damage. Bench, caves: rats now kill the veterans (sabre 20 → 18 of 20 reaching floor 6,
   tri-sword 20 → 17) and the level-10 tri-sword (19 → 14); the pit fighter is stuck in 3 of 20

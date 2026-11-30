@@ -3,7 +3,7 @@ permalink: roguelike/plans/terrain-look
 title: terrain-look
 type: plan
 status: open
-open_slices: 3
+open_slices: 2
 ---
 
 # Plan: terrain-look
@@ -82,7 +82,7 @@ The masonry glyphs, by which of N, E, S, W it joins toward:
 
 ## Slices
 
-### 1. Feature shapes — open (development)
+### 1. Feature shapes — done
 
 - In `game/src/dive.rs`, replace `dig` and `cover` with `rift`, `pool`, `glade` and `fall`, as in Decisions (Shapes), each taking `(map, rng, count, …)` the way `dig` and `cover` do. Keep `dig`'s keep-clear and fill-back as one helper that `rift` and `pool` share. Name the size ranges as constants.
 - Change `dive::build` to call them in the same order as now: chasms (not on the bottom floor), water, grass, rubble, then boulders.
