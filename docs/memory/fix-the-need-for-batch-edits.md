@@ -2,6 +2,7 @@
 title: Fix the need for batch edits
 type: memory
 permalink: roguelike/memory/fix-the-need-for-batch-edits
+summary: repeated multi-site edits mean the design is wrong
 ---
 
 # Fix the need for batch edits

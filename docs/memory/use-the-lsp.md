@@ -2,6 +2,7 @@
 title: Use the LSP
 type: memory
 permalink: roguelike/memory/use-the-lsp
+summary: LSP first for symbols; rg only for non-symbol text
 ---
 
 # Use the LSP

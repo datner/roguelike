@@ -2,6 +2,8 @@
 title: Use the project tools
 type: memory
 permalink: roguelike/memory/use-the-project-tools
+summary: 'start-of-task checklist: knowledge base, LSP (symbols and compile errors),
+  rg/Read, Edit; hooks enforce the first two'
 ---
 
 # Use the project tools

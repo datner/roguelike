@@ -2,6 +2,7 @@
 title: Engine line
 type: memory
 permalink: roguelike/memory/engine-line
+summary: gui stays on eframe (ADR 0031); stop and ask only at its two lines
 ---
 
 # Engine line

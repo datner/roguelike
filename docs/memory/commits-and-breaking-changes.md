@@ -2,6 +2,8 @@
 title: Commits and breaking changes
 type: memory
 permalink: roguelike/memory/commits-and-breaking-changes
+summary: commit at slice ends without asking; land by rebase, never a merge commit;
+  breaking changes OK
 ---
 
 # Commits and breaking changes

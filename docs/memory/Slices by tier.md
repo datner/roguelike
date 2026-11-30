@@ -2,6 +2,10 @@
 title: Slices by tier
 type: memory
 permalink: roguelike/memory/slices-by-tier
+summary: tag slices mechanical/development/design; Haiku/Sonnet/Opus; make as many
+  mechanical as can be; scout a mechanical slice's sites first, mechanical means written-out
+  work with a body, never a tail alone, ~25 calls max; trip one tier up, split past
+  design; dispatch on a Sonnet main session
 ---
 
 # Slices by tier

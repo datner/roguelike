@@ -2,6 +2,7 @@
 title: Agent tooling is mine to decide
 type: memory
 permalink: roguelike/memory/agent-tooling-is-mine
+summary: implement agent-facing tooling without asking
 ---
 
 # Agent tooling is mine to decide

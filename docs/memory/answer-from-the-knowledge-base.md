@@ -2,6 +2,8 @@
 title: Answer from the knowledge base
 type: memory
 permalink: roguelike/memory/answer-from-the-knowledge-base
+summary: explain the game from `bm_search` first; code only to check; fix the docs
+  where they're wrong
 ---
 
 # Answer from the knowledge base

@@ -2,6 +2,7 @@
 title: Ponytail mode off
 type: memory
 permalink: roguelike/memory/ponytail-mode-off
+summary: don't re-enable; offer the audit after big features
 ---
 
 # Ponytail mode off

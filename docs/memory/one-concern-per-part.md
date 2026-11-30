@@ -2,6 +2,8 @@
 title: One concern per part
 type: memory
 permalink: roguelike/memory/one-concern-per-part
+summary: language/display data get their own component or entry, in the same file
+  unless the words are a body or have no one home
 ---
 
 # One concern per part

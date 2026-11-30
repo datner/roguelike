@@ -2,6 +2,8 @@
 title: Audit agent transcripts
 type: memory
 permalink: roguelike/memory/audit-agent-transcripts
+summary: after an agent returns and the next is dispatched, audit its transcript (Explore,
+  jq) and fix what it did wrong at the cause
 ---
 
 # Audit agent transcripts

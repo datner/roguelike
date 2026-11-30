@@ -2,6 +2,7 @@
 title: Plan the whole task
 type: memory
 permalink: roguelike/memory/plan-the-whole-task
+summary: a requested plan covers every slice
 ---
 
 # Plan the whole task

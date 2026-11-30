@@ -10,6 +10,8 @@ schema:
   preference?(array): string, a stated preference
 settings:
   validation: warn
+  frontmatter:
+    summary: string
 permalink: roguelike/schemas/memory
 ---
 

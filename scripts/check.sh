@@ -14,7 +14,7 @@
 #   nudge reruns game's tests on moved numbers and is the slowest step by far, so it runs only
 #   when named (`nudge` or `full`): after adding or changing game tests that read content, and
 #   at a gate. Each step prints the seconds it took.
-#   steps:  fmt map plan-status decisions boundary connections plans links skills slice-budget rules
+#   steps:  fmt map memory-index plan-status decisions boundary connections plans links skills slice-budget rules
 #           clippy test-data test nudge kb-eval
 #   kb-eval runs scripts/kb-eval.sh, the search question set; like nudge it runs only when named
 #   (`kb-eval` or `full`), since it measures the docs, not the code.
@@ -23,10 +23,10 @@ cd "$(dirname "$0")/.."
 
 MAX_LINES=${CHECK_MAX_LINES:-120}
 
-STEPS=(fmt map plan-status decisions boundary connections plans links glossary skills slice-budget rules clippy test-data test nudge kb-eval)
+STEPS=(fmt map memory-index plan-status decisions boundary connections plans links glossary skills slice-budget rules clippy test-data test nudge kb-eval)
 declare -A STEP_GROUPS=(
-  [docs]="map plan-status decisions connections plans links glossary skills"
-  [lint]="fmt map plan-status decisions boundary connections plans links glossary skills slice-budget rules clippy test-data"
+  [docs]="map memory-index plan-status decisions connections plans links glossary skills"
+  [lint]="fmt map memory-index plan-status decisions boundary connections plans links glossary skills slice-budget rules clippy test-data"
   [tests]="test"
   [full]="${STEPS[*]}"
 )
@@ -140,6 +140,19 @@ map() {
   fi
 }
 
+# The README list under `## Notes` is generated from the notes' summaries (CLAUDE.md imports it
+# into every session), so a stale one is rewritten like the map.
+memory_index() {
+  local tmp
+  tmp=$(mktemp)
+  trap 'rm -f "$tmp"' RETURN
+  scripts/memory-index.sh "$tmp"
+  if ! cmp -s "$tmp" docs/memory/README.md; then
+    cp "$tmp" docs/memory/README.md
+    echo "note docs/memory/README.md list was stale: rewritten, commit it with the change"
+  fi
+}
+
 # A plan's frontmatter status mirrors its slice headings (scripts/plans.sh --sync); generated, so
 # rewritten like the map.
 plan_status() {
@@ -210,6 +223,7 @@ decisions() {
 # File names only; `cargo fmt` fixes them, so the diff is noise.
 run fmt      cargo fmt --all --check -- -l
 ! want map || map # Prints only when it rewrote the map.
+! want memory-index || memory_index # Prints only when it rewrote the list.
 ! want plan-status || plan_status # Prints only when it rewrote a plan.
 run decisions decisions
 run boundary boundary

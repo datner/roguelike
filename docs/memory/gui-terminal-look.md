@@ -2,6 +2,7 @@
 title: GUI terminal look
 type: memory
 permalink: roguelike/memory/gui-terminal-look
+summary: terminal-looking chrome; light, sprites, effects welcome
 ---
 
 # GUI terminal look

@@ -2,6 +2,8 @@
 title: Keep the knowledge base current
 type: memory
 permalink: roguelike/memory/keep-the-knowledge-base-current
+summary: design answers go into their ADR/plan the same turn; each slice updates the
+  docs for what it changed
 ---
 
 # Keep the knowledge base current

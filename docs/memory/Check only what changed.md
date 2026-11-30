@@ -2,6 +2,8 @@
 title: Check only what changed
 type: memory
 permalink: roguelike/memory/check-only-what-changed
+summary: slices run `check.sh --changed`; the whole check at a plan's end and a gate;
+  the bench only at a plan's end, never as a refactor's guard
 ---
 
 # Check only what changed

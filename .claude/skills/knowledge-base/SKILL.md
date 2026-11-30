@@ -42,8 +42,7 @@ Basic-memory gives every note a frontmatter block (title, type, permalink); keep
   `scripts/links.sh` rejects the rest.
 - A memory is one note in `docs/memory/`, written with `bm_write` with `note_type: "memory"`: a `# Title`, a short body,
   `## Observations` as `- [rule|why|apply|preference] …`, and `## Relations` with
-  `- part_of [[Memory]]` plus links to related notes and docs. Add it to the list in
-  `docs/memory/README.md`.
+  `- part_of [[Memory]]` plus links to related notes and docs. Give it a `summary:` in frontmatter; `scripts/check.sh` writes the README list from it.
 - Update a note rather than adding a near-duplicate; delete one that turns out wrong.
 - Facts about the game belong in the GDD, the bible, plans and ADRs, not in memory.
 

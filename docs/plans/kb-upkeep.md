@@ -3,7 +3,7 @@ permalink: roguelike/plans/kb-upkeep
 title: kb-upkeep
 type: plan
 status: open
-open_slices: 2
+open_slices: 1
 ---
 
 # Plan: kb-upkeep — the knowledge base answers "where in the code" and keeps its own shape
@@ -103,7 +103,7 @@ As built: (1) a new plain file was found by `bm_search` text after `bm status --
 
 Done when: the probe's outcomes are written above; `rg -c 'kb-probe' docs -g '!plans/kb-upkeep.md'` prints nothing; `scripts/check.sh docs` passes.
 
-### 6. Generated memory index — open (development)
+### 6. Generated memory index — done (development)
 
 1. Give each memory note (every `docs/memory/*.md` but `README.md`) a frontmatter `summary:` holding its line's text after ` — ` in `docs/memory/README.md`'s `## Notes`, with `bm_edit` `set_metadata`.
 2. In `docs/schemas/memory.md` (slice 3), add `summary: string` under `settings.frontmatter`.

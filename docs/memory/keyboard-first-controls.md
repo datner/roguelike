@@ -2,6 +2,7 @@
 title: Keyboard-first controls
 type: memory
 permalink: roguelike/memory/keyboard-first-controls
+summary: mouse only complements keyboard flows
 ---
 
 # Keyboard-first controls

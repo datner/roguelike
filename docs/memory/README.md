@@ -11,23 +11,23 @@ How the user wants Claude to work on this repo: corrections and confirmed approa
 How to write one: the `knowledge-base` skill.
 
 ## Notes
-- [[Use the project tools]] — start-of-task checklist: knowledge base, LSP (symbols and compile errors), rg/Read, Edit; hooks enforce the first two
-- [[Use the LSP]] — LSP first for symbols; rg only for non-symbol text
-- [[Fix the need for batch edits]] — repeated multi-site edits mean the design is wrong
-- [[Commits and breaking changes]] — commit at slice ends without asking; land by rebase, never a merge commit; breaking changes OK
-- [[Plan the whole task]] — a requested plan covers every slice
-- [[Slices by tier]] — tag slices mechanical/development/design; Haiku/Sonnet/Opus; make as many mechanical as can be; scout a mechanical slice's sites first, mechanical means written-out work with a body, never a tail alone, ~25 calls max; trip one tier up, split past design; dispatch on a Sonnet main session
-- [[Check only what changed]] — slices run `check.sh --changed`; the whole check at a plan's end and a gate; the bench only at a plan's end, never as a refactor's guard
-- [[Keep the knowledge base current]] — design answers go into their ADR/plan the same turn; each slice updates the docs for what it changed
 - [[Agent tooling is mine to decide]] — implement agent-facing tooling without asking
-- [[One concern per part]] — language/display data get their own component or entry, in the same file unless the words are a body or have no one home
-- [[Keyboard-first controls]] — mouse only complements keyboard flows
-- [[GUI terminal look]] — terminal-looking chrome; light, sprites, effects welcome
-- [[Engine line]] — gui stays on eframe (ADR 0031); stop and ask only at its two lines
-- [[Ponytail mode off]] — don't re-enable; offer the audit after big features
-- [[Design talk with the owner]] — search the GDD and bible before asking; its words are terms; a story is feeling, not rules
 - [[Answer from the knowledge base]] — explain the game from `bm_search` first; code only to check; fix the docs where they're wrong
 - [[Audit agent transcripts]] — after an agent returns and the next is dispatched, audit its transcript (Explore, jq) and fix what it did wrong at the cause
+- [[Check only what changed]] — slices run `check.sh --changed`; the whole check at a plan's end and a gate; the bench only at a plan's end, never as a refactor's guard
+- [[Commits and breaking changes]] — commit at slice ends without asking; land by rebase, never a merge commit; breaking changes OK
+- [[Design talk with the owner]] — search the GDD and bible before asking; its words are terms; a story is feeling, not rules
+- [[Engine line]] — gui stays on eframe (ADR 0031); stop and ask only at its two lines
+- [[Fix the need for batch edits]] — repeated multi-site edits mean the design is wrong
+- [[GUI terminal look]] — terminal-looking chrome; light, sprites, effects welcome
+- [[Keep the knowledge base current]] — design answers go into their ADR/plan the same turn; each slice updates the docs for what it changed
+- [[Keyboard-first controls]] — mouse only complements keyboard flows
+- [[One concern per part]] — language/display data get their own component or entry, in the same file unless the words are a body or have no one home
+- [[Plan the whole task]] — a requested plan covers every slice
+- [[Ponytail mode off]] — don't re-enable; offer the audit after big features
+- [[Slices by tier]] — tag slices mechanical/development/design; Haiku/Sonnet/Opus; make as many mechanical as can be; scout a mechanical slice's sites first, mechanical means written-out work with a body, never a tail alone, ~25 calls max; trip one tier up, split past design; dispatch on a Sonnet main session
+- [[Use the LSP]] — LSP first for symbols; rg only for non-symbol text
+- [[Use the project tools]] — start-of-task checklist: knowledge base, LSP (symbols and compile errors), rg/Read, Edit; hooks enforce the first two
 
 ## Relations
 

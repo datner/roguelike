@@ -2,6 +2,8 @@
 title: Design talk with the owner
 type: memory
 permalink: roguelike/memory/design-talk-with-the-owner
+summary: search the GDD and bible before asking; its words are terms; a story is feeling,
+  not rules
 ---
 
 # Design talk with the owner
