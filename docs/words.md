@@ -215,7 +215,7 @@ here, and an agent applies the difference. Every line is **[Claude]**; the princ
 | Skill, Dagger | — | Blows and throws with a dagger use it, and each one at an enemy raises it. With the strike's other skills, its level makes strikes land more often and hit harder. |
 | Skill, Sword | — | Blows with a sword use it, and each one at an enemy raises it. With the blow's other skills, its level makes blows land more often and hit harder. |
 | Skill, One-handed | — | A blow with a weapon held in one hand uses it, and each one at an enemy raises it. With the blow's other skills, its level makes blows land more often and hit harder. |
-| Skill, Empty offhand | — | A blow with a weapon while every other hand is empty uses it, and each one at an enemy raises it. With the blow's other skills, its level makes blows land more often and hit harder. |
+| Skill, Empty offhand | — | A blow with a weapon while every other hand is empty uses it, and one at an enemy raises it. With the blow's other skills, its level makes blows land more often and hit harder. |
 | Skill, Thrown | — | Every throw uses it, and each one at an enemy raises it. With the throw's other skills, its level makes throws land more often and hit harder. |
 | Skill, Archery | — | Everything loosed from a launcher uses it, and each one at an enemy raises it. With its other skills, its level makes what is loosed land more often and hit harder. |
 | Skill, Bow | — | Arrows loosed from a bow and blows struck with one use it; each one at an enemy raises it. With the strike's other skills, its level makes strikes land more often and hit harder. |
@@ -237,7 +237,7 @@ here, and an agent applies the difference. Every line is **[Claude]**; the princ
 | Skill, Cone | — | A spell that spreads in a cone uses it, and each cast that catches an enemy raises it. With the spell's other skills, its level makes casts stronger and less likely to fizzle. |
 | Skill, Beam | — | A spell that runs out in a line uses it, and each cast that catches an enemy raises it. With the spell's other skills, its level makes casts stronger and less likely to fizzle. |
 | Skill, Nova | — | A spell that bursts out all around the caster uses it, and each cast that catches an enemy raises it. With the spell's other skills, its level makes casts stronger and less likely to fizzle. |
-| Skill, Chain | — | A spell that leaps from its target to others nearby uses it, and each cast that catches an enemy raises it. With the spell's other skills, its level makes casts stronger and less likely to fizzle. |
+| Skill, Chain | — | A spell that leaps from its target to others nearby uses it, and one that catches an enemy raises it. With the spell's other skills, its level makes casts stronger and less likely to fizzle. |
 | Skill, Rune | — | A spell laid on the ground to burst later uses it. With the spell's other skills, its level makes such casts stronger and less likely to fizzle. |
 | Skill, Summoning | — | A spell that calls a creature to fight beside the caster uses it. With the spell's other skills, its level makes such casts less likely to fizzle. |
 | Skill, Channeling | — | Paying mana for a cast that catches an enemy raises it. Its level lowers what a spell costs in mana, never to nothing. |
