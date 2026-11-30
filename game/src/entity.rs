@@ -1125,7 +1125,9 @@ pub struct Recipes(pub Vec<String>);
 /// name, and the materials it returns, by blueprint. Taking it apart (`Command::Salvage`) does it, from the pack.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Salvage {
-    pub recipe: String,
+    /// Writing has none: taken apart it gives vellum and teaches nothing.
+    #[serde(default)]
+    pub recipe: Option<String>,
     #[serde(default)]
     pub returns: Vec<String>,
 }

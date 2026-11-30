@@ -3,7 +3,7 @@ permalink: roguelike/plans/self-explaining
 title: self-explaining
 type: plan
 status: open
-open_slices: 2
+open_slices: 1
 ---
 
 # Plan: self-explaining — growth that says what it does, and writing that is never dead
@@ -246,7 +246,7 @@ committed, `scripts/check.sh --changed` is green, the slice is marked done and c
 Done when: the tests above pass, `scripts/check.sh --changed` is green, the slice is marked done and
 committed.
 
-### 6. Vellum from writing — open (development)
+### 6. Vellum from writing — done (development)
 
 - `Salvage.recipe` → `Option<String>` with `#[serde(default)]`; fix `craft::salvage`,
   `craft::salvageable`, `craft::salvage_gives` and the load check of recipe names as Decisions,

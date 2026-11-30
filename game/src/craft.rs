@@ -354,10 +354,16 @@ pub(crate) fn salvageable(
     let Ok(salvage) = state.world.get::<&Salvage>(item) else {
         return Err("You cannot take that apart.");
     };
+    let Some(recipe) = &salvage.recipe else {
+        if salvage.returns.is_empty() {
+            return Err("There is nothing worth keeping in it.");
+        }
+        return Ok(());
+    };
     let knows = state
         .world
         .get::<&Recipes>(actor)
-        .is_ok_and(|known| known.0.contains(&salvage.recipe));
+        .is_ok_and(|known| known.0.contains(recipe));
     if salvage.returns.is_empty() && knows {
         return Err("It is scrap already. Apart, it would be smaller scrap.");
     }
@@ -375,7 +381,9 @@ pub(crate) fn salvage_gives(state: &GameState, salvage: &Salvage) -> String {
             noun.unwrap_or(part).to_string()
         })
         .collect();
-    parts.push(format!("how to make {}", salvage.recipe.to_lowercase()));
+    if let Some(recipe) = &salvage.recipe {
+        parts.push(format!("how to make {}", recipe.to_lowercase()));
+    }
     parts.join(", ")
 }
 
@@ -425,7 +433,9 @@ pub(crate) fn salvage(state: &mut GameState, actor: Entity, item: Entity) {
         };
         state.log.push(who.sentence("keep", &list));
     }
-    learn(state, actor, &salvage.recipe);
+    if let Some(recipe) = &salvage.recipe {
+        learn(state, actor, recipe);
+    }
 }
 
 /// On or beside a workbench.
@@ -755,13 +765,13 @@ mod tests {
         let mut state = learner();
         let (name, salvage) = salvage_kinds(&state)
             .into_iter()
-            .find(|(_, s)| !s.returns.is_empty())
+            .find(|(_, s)| !s.returns.is_empty() && s.recipe.is_some())
             .expect("something in the data returns parts");
         let before = state.now;
         let first = take_apart(&mut state, &name);
         assert!(!state.world.contains(first), "taken apart");
         assert!(state.now > before, "it takes time");
-        assert!(knows(&state, &salvage.recipe));
+        assert!(knows(&state, salvage.recipe.as_deref().unwrap()));
         assert_eq!(made(&state), salvage.returns);
         let keep = state
             .log
@@ -785,13 +795,13 @@ mod tests {
         let mut state = learner();
         let Some((name, salvage)) = salvage_kinds(&state)
             .into_iter()
-            .find(|(_, s)| s.returns.is_empty())
+            .find(|(_, s)| s.returns.is_empty() && s.recipe.is_some())
         else {
             return;
         };
         let first = take_apart(&mut state, &name);
         assert!(!state.world.contains(first), "the first teaches");
-        assert!(knows(&state, &salvage.recipe));
+        assert!(knows(&state, salvage.recipe.as_deref().unwrap()));
         let before = state.now;
         let second = take_apart(&mut state, &name);
         assert!(state.world.contains(second), "refused");
@@ -848,7 +858,10 @@ mod tests {
     #[test]
     fn study_leaves_a_thing_with_only_salvage_whole() {
         let mut state = learner();
-        let (name, _) = salvage_kinds(&state).remove(0);
+        let (name, _) = salvage_kinds(&state)
+            .into_iter()
+            .find(|(_, s)| s.recipe.is_some())
+            .expect("something salvages a recipe");
         let player = state.player;
         let thing = state
             .spawn(Spawn::blueprint(&name).carried_by(player))
@@ -862,7 +875,10 @@ mod tests {
     #[test]
     fn the_view_says_what_taking_apart_gives() {
         let mut state = learner();
-        let (name, salvage) = salvage_kinds(&state).remove(0);
+        let (name, salvage) = salvage_kinds(&state)
+            .into_iter()
+            .find(|(_, s)| s.recipe.is_some())
+            .expect("something salvages a recipe");
         let player = state.player;
         let _ = state
             .spawn(Spawn::blueprint(&name).carried_by(player))
@@ -874,7 +890,65 @@ mod tests {
             .iter()
             .find(|fact| fact.starts_with("take apart: "))
             .expect("a fact line");
-        assert!(line.ends_with(&format!("how to make {}", salvage.recipe.to_lowercase())));
+        let recipe = salvage.recipe.unwrap().to_lowercase();
+        assert!(line.ends_with(&format!("how to make {recipe}")));
+    }
+
+    /// Writing: a `Salvage` with no recipe. Every lesson book is one.
+    fn writing_kinds(state: &GameState) -> Vec<(String, Salvage)> {
+        salvage_kinds(state)
+            .into_iter()
+            .filter(|(_, s)| s.recipe.is_none() && !s.returns.is_empty())
+            .collect()
+    }
+
+    #[test]
+    fn taking_writing_apart_returns_vellum_and_teaches_no_recipe_every_copy() {
+        let mut state = learner();
+        let (name, salvage) = writing_kinds(&state)
+            .into_iter()
+            .next()
+            .expect("something in the data is writing");
+        let known = state
+            .world
+            .get::<&Recipes>(state.player)
+            .map_or(0, |r| r.0.len());
+        let first = take_apart(&mut state, &name);
+        assert!(!state.world.contains(first));
+        assert_eq!(made(&state), salvage.returns);
+        let second = take_apart(&mut state, &name);
+        assert!(!state.world.contains(second), "a second copy goes too");
+        assert_eq!(made(&state).len(), 2 * salvage.returns.len());
+        let after = state
+            .world
+            .get::<&Recipes>(state.player)
+            .map_or(0, |r| r.0.len());
+        assert_eq!(known, after, "no recipe learned");
+        let view_line = salvage_gives(
+            &state,
+            &Salvage {
+                recipe: None,
+                returns: salvage.returns.clone(),
+            },
+        );
+        assert!(!view_line.contains("how to make"));
+    }
+
+    #[test]
+    fn a_salvage_with_no_recipe_and_no_returns_is_refused() {
+        let mut state = learner();
+        let bare = Salvage {
+            recipe: None,
+            returns: vec![],
+        };
+        let player = state.player;
+        let thing = state
+            .spawn(Spawn::blueprint("Knife").carried_by(player).with(bare))
+            .unwrap();
+        assert_eq!(
+            salvageable(&state, player, thing),
+            Err("There is nothing worth keeping in it.")
+        );
     }
 
     #[test]

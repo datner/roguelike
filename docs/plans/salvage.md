@@ -118,6 +118,7 @@ here and committed.
 
 ## Out of scope
 
+- Writing taken apart for vellum (a `Salvage` with no recipe): `docs/plans/self-explaining.md`, slice 6.
 - New `Salvage` content, a metal or scrap material, and taking apart crafted products.
 - A skill check, XP or Scavenging raising what taking apart returns.
 - Creatures dropping their equipment on death (Open questions).

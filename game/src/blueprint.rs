@@ -796,10 +796,10 @@ impl Blueprints {
             for def in &blueprint.components {
                 match def {
                     ComponentDef::Salvage(salvage) => {
-                        if !recipe_known(&salvage.recipe) {
+                        if let Some(recipe) = salvage.recipe.as_ref().filter(|r| !recipe_known(r)) {
                             return bad(format!(
-                                "{:?} teaches unknown recipe {:?}",
-                                blueprint.name, salvage.recipe
+                                "{:?} teaches unknown recipe {recipe:?}",
+                                blueprint.name
                             ));
                         }
                         if let Some(part) = salvage.returns.iter().find(|p| self.id(p).is_none()) {

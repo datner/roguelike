@@ -324,7 +324,7 @@ Three sources.
 - [rule] **Cooking**: a meal is composed like any recipe and lasts the dive ahead. It is a choice before a dive. A dish can be discovered and become a signature; feeding people is a deed.
 - [rule] **Scribing**: a character can write manuals of their own techniques for whoever comes next. It costs what they would otherwise spend on themselves and needs real expertise.
 - [rule] **Things carry their maker.** A masterwork survives the gap better; a renowned maker's work becomes a relic. Crafts carry tags for judgement: poisons and bone-craft make a reputation.
-- [rule] **Now:** materials, property recipes, the workbench, taking things apart, Scavenging, Fletching, Smithing. Not yet: the maker's mark, cooking, scribing, alchemy, tinkering, specialist places, a stash of materials.
+- [rule] **Now:** materials, property recipes, the workbench, taking things apart (writing taken apart for vellum), Scavenging, Fletching, Smithing. Not yet: the maker's mark, cooking, scribing, alchemy, tinkering, specialist places, a stash of materials.
 
 ## Camp
 

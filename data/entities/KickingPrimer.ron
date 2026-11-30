@@ -5,6 +5,7 @@
         Name("kicking primer"),
         Appearance(glyph: '"', fg: (190, 170, 140), bg: (0, 0, 0)),
         Item,
+        Salvage(returns: ["Vellum"]),
         Lesson({"Unarmed": 100}),
         Teaches(["PushKick"]),
     ],

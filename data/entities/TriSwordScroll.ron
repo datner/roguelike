@@ -5,6 +5,7 @@
         Name("tri-sword scroll"),
         Appearance(glyph: '"', fg: (210, 180, 200), bg: (0, 0, 0)),
         Item,
+        Salvage(returns: ["Vellum"]),
         Lesson({"Sword": 100}),
         Teaches(["HorizontalSlash", "VerticalSlash", "Stab"]),
     ],

@@ -44,7 +44,7 @@ use crate::technique::{Missing, Names, TechniqueDef};
 use crate::time::{Tick, Timer, Timers};
 
 /// Bumped on any change to the format. Older saves are refused, not migrated.
-pub const SAVE_VERSION: u32 = 92;
+pub const SAVE_VERSION: u32 = 93;
 
 #[derive(Debug)]
 pub enum SaveError {
@@ -1042,6 +1042,30 @@ mod tests {
                 .any(|&timer| timer == Timer::Regenerate(loaded.player))
         );
         assert_eq!(to_ron(&loaded).unwrap(), to_ron(&state).unwrap());
+    }
+
+    #[test]
+    fn a_salvage_with_no_recipe_survives_a_round_trip() {
+        let mut state = bare_state();
+        thing("page")
+            .item()
+            .at(1, 1)
+            .with(crate::entity::Salvage {
+                recipe: None,
+                returns: vec!["page".into()],
+            })
+            .make(&mut state);
+        take_turn(&mut state, PlayerAction::PickUp);
+        let loaded = reload(&state, test_blueprints());
+        assert_eq!(to_ron(&loaded).unwrap(), to_ron(&state).unwrap());
+        let kept = loaded
+            .world
+            .query::<&crate::entity::Salvage>()
+            .iter()
+            .cloned()
+            .collect::<Vec<_>>();
+        assert_eq!(kept.len(), 1);
+        assert_eq!(kept[0].recipe, None);
     }
 
     #[test]

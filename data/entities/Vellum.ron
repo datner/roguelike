@@ -1,0 +1,10 @@
+// [Claude] What writing is taken apart into: scraped, flexible, light stuff for
+// the crafting that wants a `flexible` input (docs/plans/self-explaining.md).
+(
+    components: [
+        Name("vellum"),
+        Appearance(glyph: '~', fg: (215, 200, 165), bg: (0, 0, 0)),
+        Item,
+        Material(["flexible", "light"]),
+    ],
+)
