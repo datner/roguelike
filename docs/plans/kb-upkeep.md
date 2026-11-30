@@ -101,7 +101,7 @@ Done when: `rg --files-without-match '^## Relations' docs -g '*.md'` prints only
 
 As built: (1) a new plain file was found by `bm_search` text after `bm status --wait`, no reindex (the watcher also wrote frontmatter into it); (2) the `Edit` of its token was found the same way, the old token no longer matched the file; (3) after `bm_delete` the file no longer appeared in search. So step 2 applied: `## Changing a note` is now five bullets and an intro, without the `bm reindex` advice; check.sh keeps its reindex. Also checked: the plan schema's `status(enum): [open, done]` is enforced. With one plan's `status:` set to `bogus`, `bm schema validate plan --strict --project roguelike` failed (53/54 valid, exit 1; the flag is `--project`, not `-p`); the plan was restored and its `git diff` is empty.
 
-Done when: the probe's outcomes are written above; `rg -c 'kb-probe' docs` prints nothing; `scripts/check.sh docs` passes.
+Done when: the probe's outcomes are written above; `rg -c 'kb-probe' docs -g '!plans/kb-upkeep.md'` prints nothing; `scripts/check.sh docs` passes.
 
 ### 6. Generated memory index — open (development)
 
