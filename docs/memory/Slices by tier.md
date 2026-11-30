@@ -5,7 +5,7 @@ permalink: roguelike/memory/slices-by-tier
 summary: tag slices mechanical/development/design; Haiku/Sonnet/Opus; make as many
   mechanical as can be; scout a mechanical slice's sites first, mechanical means written-out
   work with a body, never a tail alone, ~25 calls max; trip one tier up, split past
-  design; dispatch on a Sonnet main session
+  design; dispatch on a Sonnet main session; images are looked at by Haiku only
 ---
 
 # Slices by tier
@@ -25,6 +25,8 @@ Every slice in a plan is tagged `mechanical`, `development` or `design` and is s
 - [why] The owner (2026-11-28): handing Haiku only data, docs and regenerated files is busywork the delegator already did while writing the brief; a slice's ~15 calls of overhead outweigh a 2–3 edit tail.
 - [rule] A mechanical slice is planned at ~15 calls of overhead plus one per site; over ~25 it is `development` or two slices.
 - [why] In `vaults` and `first-hour`, 3 of 6 mechanical slices tripped and Haiku spent 17–31 of 40 calls orienting; pushing every slice up a tier would waste the cheap model, so the orienting moved to a cheap scout instead.
+- [rule] Looking at images (shots, mocks, references) goes to a Haiku agent with a question to answer ("is the rim drawn on every chasm edge?"), never to the main session or a Sonnet/Opus slice; it returns the answer in words. Plans say which steps are image checks and send them to Haiku.
+- [why] The owner (2026-11-30): images are the dearest input, and judging a shot against a written rule is a cheap model's work.
 - [rule] The `slice-budget` hook stops a mechanical run (no edit by call 20, 80 calls) and every tier (a repeated call, a 4th outside read); development and design keep their 80 and 120 counts. Blocks are logged to `.claude/state/slice-guards.jsonl` (plan `slice-guards`).
 
 ## Relations

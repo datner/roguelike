@@ -25,7 +25,7 @@ How to write one: the `knowledge-base` skill.
 - [[One concern per part]] — language/display data get their own component or entry, in the same file unless the words are a body or have no one home
 - [[Plan the whole task]] — a requested plan covers every slice
 - [[Ponytail mode off]] — don't re-enable; offer the audit after big features
-- [[Slices by tier]] — tag slices mechanical/development/design; Haiku/Sonnet/Opus; make as many mechanical as can be; scout a mechanical slice's sites first, mechanical means written-out work with a body, never a tail alone, ~25 calls max; trip one tier up, split past design; dispatch on a Sonnet main session
+- [[Slices by tier]] — tag slices mechanical/development/design; Haiku/Sonnet/Opus; make as many mechanical as can be; scout a mechanical slice's sites first, mechanical means written-out work with a body, never a tail alone, ~25 calls max; trip one tier up, split past design; dispatch on a Sonnet main session; images are looked at by Haiku only
 - [[Use the LSP]] — LSP first for symbols; rg only for non-symbol text
 - [[Use the project tools]] — start-of-task checklist: knowledge base, LSP (symbols and compile errors), rg/Read, Edit; hooks enforce the first two
 
