@@ -417,19 +417,8 @@ pub struct StyleView {
     pub level: u32,
     pub followed: bool,
     /// Its principles: the level each switches on at, and what it does.
-    pub principles: Vec<(u32, &'static str)>,
-}
-
-fn says(does: Does) -> &'static str {
-    match does {
-        Does::Riposte => "after a perfect dodge, strike back once, free",
-        Does::SteadyClose => "shooting with a foe alongside costs no accuracy",
-        Does::Gather => "arrows on or next to your tile go back in the quiver",
-        Does::Pins => "a free blow that lands holds them where they are",
-        Does::Opens => "a free blow that lands leaves them open",
-        Does::ShootsFree => "your shots give no free blow",
-        Does::PointBlank => "your free blow is a shot, bow drawn",
-    }
+    /// `None` for content with no explanations.
+    pub principles: Vec<(u32, Option<String>)>,
 }
 
 /// The styles the player knows: followed ones first.
@@ -451,7 +440,10 @@ pub fn styles(state: &GameState) -> Vec<StyleView> {
                 principles: style
                     .principles
                     .iter()
-                    .map(|p| (p.from_level, says(p.does)))
+                    .map(|p| {
+                        let says = state.blueprints.explanations().principle(p.does);
+                        (p.from_level, says.map(str::to_string))
+                    })
                     .collect(),
             })
         })

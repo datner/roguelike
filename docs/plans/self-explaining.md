@@ -3,7 +3,7 @@ permalink: roguelike/plans/self-explaining
 title: self-explaining
 type: plan
 status: open
-open_slices: 6
+open_slices: 5
 ---
 
 # Plan: self-explaining — growth that says what it does, and writing that is never dead
@@ -145,7 +145,7 @@ Done when: the file holds one entry per skill, the five blueprints and the seven
 them with `rg -c`), `docs/words.md` lists them, `scripts/check.sh --changed` is green, the slice is
 marked done and committed.
 
-### 2. Loading and checking them — open (development)
+### 2. Loading and checking them — done (development)
 
 - Add `game/src/explain.rs`: `ExplanationsDef` (the three `BTreeMap`s, serde), `Explanations`
   (`skills: BTreeMap<SkillId, String>`, `blueprints: BTreeMap<BlueprintId, String>`, `principles:

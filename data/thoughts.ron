@@ -3,7 +3,7 @@
 // skill name; a `Phase` requirement has none, its row names the phase), and one
 // per style invention (`inventions`, by the technique's blueprint). Shown in
 // quotes under an idea in the Styles tab: the first unmet requirement's.
-// Checked at load: none names its own skill or holds a digit, an exclamation
+// Checked by a test (`words_keep_their_rules`): none names its own skill or holds a digit, an exclamation
 // or a question, or a sentence over fifteen words. Lines marked [Claude] wait
 // for the owner (docs/words.md, growth-felt: thoughts).
 (

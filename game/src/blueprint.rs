@@ -223,6 +223,10 @@ pub struct Blueprints {
     /// What an idea still lacks, in the character's words
     /// (`data/thoughts.ron`, docs/plans/growth-felt.md).
     thoughts: crate::thought::Thoughts,
+    /// What each skill, proficiency, style and principle does
+    /// (`data/explanations.ron`, docs/plans/self-explaining.md); empty for
+    /// content without the file.
+    explanations: crate::explain::Explanations,
     /// Sprites (`data/tiles.ron`, ADR 0023).
     tiles: Tiles,
     /// The dungeons (`data/dungeons/`), by file stem: how their floors are
@@ -355,6 +359,8 @@ pub enum BlueprintError {
     BadCraft(String),
     /// A thought missing, astray or reading wrong (`thought::resolve`).
     BadThoughts(String),
+    /// An explanation missing, astray or empty (`explain::resolve`).
+    BadExplanations(String),
     /// An angle, fragment or connective that doesn't add up (`telling::words`).
     BadTelling(String),
     /// A technique without the `Verb` its log needs.
@@ -395,6 +401,7 @@ impl std::fmt::Display for BlueprintError {
             Self::BadTelling(why) => write!(f, "data/telling: {why}"),
             Self::BadCraft(why) => write!(f, "crafting: {why}"),
             Self::BadThoughts(why) => write!(f, "thoughts: {why}"),
+            Self::BadExplanations(why) => write!(f, "explanations: {why}"),
             Self::UnknownOrigin(key) => write!(f, "no origin {key:?}"),
             Self::TechniqueWithoutVerb(name) => {
                 write!(f, "technique {name:?} has no Verb to be logged with")
@@ -485,6 +492,7 @@ impl Blueprints {
         Self::resolve_with(Self::read_dir(&data.join("entities"))?, skills)?
             .with_discoveries(discovery::read(&data.join("discoveries.ron"))?)?
             .with_thoughts(crate::thought::read(data)?)?
+            .with_explanations(crate::explain::read(data)?)?
             .with_tiles(Tiles::load(data)?)?
             .with_origins(crate::origin::read(data)?)?
             .with_phases(phase::read(data)?)?
@@ -709,6 +717,7 @@ impl Blueprints {
             skills,
             discoveries: Vec::new(),
             thoughts: crate::thought::Thoughts::default(),
+            explanations: crate::explain::Explanations::default(),
             tiles: Tiles::default(),
             dungeons: BTreeMap::new(),
             camp: None,
@@ -992,6 +1001,20 @@ impl Blueprints {
 
     pub(crate) fn thoughts(&self) -> &crate::thought::Thoughts {
         &self.thoughts
+    }
+
+    /// Set after the skills and blueprints: every skill, proficiency, style
+    /// and principle needs an explanation (`explain::resolve`).
+    pub fn with_explanations(
+        mut self,
+        def: crate::explain::ExplanationsDef,
+    ) -> Result<Self, BlueprintError> {
+        self.explanations = crate::explain::resolve(def, &self)?;
+        Ok(self)
+    }
+
+    pub fn explanations(&self) -> &crate::explain::Explanations {
+        &self.explanations
     }
 
     /// Every sprite a blueprint names must be in `tiles`.

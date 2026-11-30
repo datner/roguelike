@@ -194,6 +194,10 @@ impl SkillBook {
         self.core
     }
 
+    pub(crate) fn names(&self) -> impl Iterator<Item = &str> {
+        self.defs.iter().map(|d| d.name.as_str())
+    }
+
     pub fn id(&self, name: &str) -> Option<SkillId> {
         self.ids.get(name).copied()
     }

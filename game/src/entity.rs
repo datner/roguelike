@@ -1204,7 +1204,7 @@ pub struct Principle {
 }
 
 /// The effects a principle can have.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum Does {
     /// After a perfect dodge, strike back at once, for free.
     Riposte,
@@ -1221,6 +1221,19 @@ pub enum Does {
     /// The creature's free blow is a shot, bow drawn, when it can loose one.
     /// Never below `ShootsFree`, so that shot provokes nothing.
     PointBlank,
+}
+
+impl Does {
+    /// Every variant, for what must have one entry each (its explanation).
+    pub const ALL: [Does; 7] = [
+        Does::Riposte,
+        Does::SteadyClose,
+        Does::Gather,
+        Does::Pins,
+        Does::Opens,
+        Does::ShootsFree,
+        Does::PointBlank,
+    ];
 }
 
 /// Item part: studying it teaches these skills this much XP, once per kind

@@ -546,12 +546,11 @@ fn style_details(style: &StyleView) -> Vec<Row> {
     if style.principles.is_empty() {
         rows.push(vec![quiet("No principles yet.")]);
     }
-    rows.extend(style.principles.iter().map(|&(level, says)| {
-        let state = if style.level >= level { "on" } else { "off" };
-        vec![
-            quiet(format!("level {level:>2} ({state})  ")),
-            Seg::Plain(says.to_string()),
-        ]
+    rows.extend(style.principles.iter().map(|(level, says)| {
+        let state = if style.level >= *level { "on" } else { "off" };
+        let mut row = vec![quiet(format!("level {level:>2} ({state})  "))];
+        row.extend(says.iter().map(|s| Seg::Plain(s.clone())));
+        row
     }));
     rows
 }

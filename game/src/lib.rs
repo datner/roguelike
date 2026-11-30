@@ -43,6 +43,7 @@ pub mod effect;
 pub mod entity;
 pub mod equipment;
 pub mod event;
+pub mod explain;
 pub mod explore;
 pub mod fov;
 pub mod fx;

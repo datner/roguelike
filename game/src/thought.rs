@@ -3,7 +3,7 @@
 //! and one per style invention. Listed in `data/thoughts.ron`, their own data
 //! because how a thing reads is its own concern (`game/CLAUDE.md`, One
 //! concern per part). A thought points at its requirement and never names it,
-//! so the checks here keep the words honest at load.
+//! load checks that each exists, `explain::words_keep_their_rules` the words.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -12,10 +12,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::blueprint::{BlueprintError, BlueprintId, Blueprints, ron_options};
 use crate::skill::SkillId;
-
-/// The longest sentence a thought may have, in words: the bible's "rarely
-/// over fifteen".
-const MAX_WORDS: usize = 15;
 
 /// `data/thoughts.ron` as written.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -60,7 +56,8 @@ pub(crate) fn read(data: &Path) -> Result<ThoughtsDef, BlueprintError> {
 
 /// Resolves `def` against `blueprints`, whose discoveries are already set:
 /// every skill requirement of every discovery and every style invention has
-/// a thought, every thought belongs to one, and each passes `check`.
+/// a thought, and every thought belongs to one. How a thought reads is
+/// `explain::thought_faults`'s, a test.
 pub(crate) fn resolve(
     def: ThoughtsDef,
     blueprints: &Blueprints,
@@ -78,7 +75,6 @@ pub(crate) fn resolve(
             let thought = written
                 .and_then(|w| w.get(name))
                 .ok_or_else(|| bad(format!("{entry} has no thought")))?;
-            check(thought, name).map_err(|why| bad(format!("{entry}: {why}")))?;
             thoughts
                 .discoveries
                 .entry(discovery.name.clone())
@@ -116,8 +112,6 @@ pub(crate) fn resolve(
                 .inventions
                 .get(&invented.name)
                 .ok_or_else(|| bad(format!("{entry} has no thought")))?;
-            check(thought, skill_name(style.skill))
-                .map_err(|why| bad(format!("{entry}: {why}")))?;
             thoughts.inventions.insert(technique, thought.clone());
         }
     }
@@ -132,42 +126,6 @@ pub(crate) fn resolve(
         }
     }
     Ok(thoughts)
-}
-
-/// Why `thought`, pointing at `skill`, reads wrong, if it does: it names the
-/// skill (a whole word, any case), holds a digit, an exclamation or a
-/// question, or has a sentence over `MAX_WORDS` words.
-fn check(thought: &str, skill: &str) -> Result<(), String> {
-    if names(thought, skill) {
-        return Err(format!("names its skill: {thought:?}"));
-    }
-    if thought.chars().any(|c| c.is_ascii_digit()) {
-        return Err(format!("holds a number: {thought:?}"));
-    }
-    if thought.contains(['!', '?']) {
-        return Err(format!("exclaims or asks: {thought:?}"));
-    }
-    if thought
-        .split('.')
-        .any(|sentence| sentence.split_whitespace().count() > MAX_WORDS)
-    {
-        return Err(format!(
-            "has a sentence over {MAX_WORDS} words: {thought:?}"
-        ));
-    }
-    Ok(())
-}
-
-/// Whether `text` holds `word` as a whole word (or phrase), in any case.
-fn names(text: &str, word: &str) -> bool {
-    let (text, word) = (text.to_lowercase(), word.to_lowercase());
-    if word.is_empty() {
-        return false;
-    }
-    let edge = |c: Option<char>| c.is_none_or(|c| !c.is_alphanumeric());
-    text.match_indices(&word).any(|(at, _)| {
-        edge(text[..at].chars().next_back()) && edge(text[at + word.len()..].chars().next())
-    })
 }
 
 #[cfg(test)]
@@ -205,23 +163,10 @@ mod tests {
     fn a_thought_must_be_there_point_without_naming_and_stay_short() {
         let fine = "Not there yet.";
         assert_eq!(load(&[("Dodge", fine), ("Poise", fine)]), Ok(()));
-        let refused = |dodge: &str| load(&[("Dodge", dodge), ("Poise", fine)]).unwrap_err();
         assert_eq!(
             load(&[("Dodge", fine)]).unwrap_err(),
             r#"thoughts: discovery "Odd", "Poise" has no thought"#
         );
-        assert_eq!(
-            refused("I never DODGE."),
-            r#"thoughts: discovery "Odd", "Dodge": names its skill: "I never DODGE.""#
-        );
-        assert!(
-            refused("Twice, maybe 3 times.")
-                .starts_with(r#"thoughts: discovery "Odd", "Dodge": holds a number"#)
-        );
-        assert!(refused("Why not?").contains("exclaims or asks"));
-        let long = "one two three four five six seven eight nine ten eleven twelve thirteen \
-                    fourteen fifteen sixteen.";
-        assert!(refused(long).starts_with(r#"thoughts: discovery "Odd", "Dodge": has a sentence"#));
         assert!(
             load(&[("Dodge", fine), ("Poise", fine), ("Melee", fine)])
                 .unwrap_err()
@@ -244,13 +189,5 @@ mod tests {
             error,
             format!("thoughts: invention {technique:?} has no thought")
         );
-    }
-
-    #[test]
-    fn a_skill_is_named_only_as_a_whole_word() {
-        assert!(names("Your Bow is fine.", "bow"));
-        assert!(names("No empty offhand here.", "Empty offhand"));
-        assert!(!names("He bows low.", "Bow"));
-        assert!(!names("An elbow.", "Bow"));
     }
 }
