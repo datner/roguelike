@@ -25,6 +25,9 @@ Basic-memory gives every note a frontmatter block (title, type, permalink); keep
 - Narrow by kind with `note_types`: `["plan"]`, `["memory"]`, `["adr"]`, `["map"]`.
 - `mode: "text"` for an exact identifier (`HashMap`, a command name); the default hybrid for a
   concept.
+- `min_similarity: 0.7` with the default page size 5 scored best on `scripts/kb-eval.sh`: 18/20
+  against 17/20 with no floor, 0.3 or 0.5, and 17/20 at page size 3 for every floor. The one
+  question it gained is a single point, so treat the floor as optional; page size 5 beats 3.
 - Decisions in force: `filters: {"status": {"$in": ["accepted", "proposed"]}}`. ADRs carry
   `status`/`supersedes` in frontmatter; other docs have none, so the filter also drops them.
 - Open plans: `filters: {"status": "open"}` with `path: "plans"`. Plans carry `status: open|done`

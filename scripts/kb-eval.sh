@@ -6,6 +6,8 @@
 #                        (top five), counts a hit when the expected path is among
 #                        them, prints `miss: <question> (got: <top 3>)` per miss and
 #                        `kb-eval: H/N`; exit 1 when H is below the floor.
+# Tuning: KB_MIN_SIM=0.3 sets the search's minimum similarity, KB_PAGE_SIZE=3 the
+# number of results counted (default 5).
 # Run by `scripts/check.sh kb-eval` (and `full`), never by default: it measures the
 # docs, which a code slice does not change.
 set -euo pipefail
@@ -23,7 +25,8 @@ while IFS=$'\t' read -r question expected mode; do
   [[ -z $question || $question == \#* ]] && continue
   total=$((total + 1))
   paths=$(bm tool search "$question" --project roguelike --json --compact \
-    --page-size 5 --items "$mode" | jq -r '.results[].file_path')
+    --page-size "${KB_PAGE_SIZE:-5}" ${KB_MIN_SIM:+--min-similarity "$KB_MIN_SIM"} \
+    --items "$mode" | jq -r '.results[].file_path')
   if grep -qxF "$expected" <<<"$paths"; then
     hits=$((hits + 1))
   else

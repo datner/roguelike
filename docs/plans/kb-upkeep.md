@@ -2,8 +2,8 @@
 permalink: roguelike/plans/kb-upkeep
 title: kb-upkeep
 type: plan
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 
 # Plan: kb-upkeep — the knowledge base answers "where in the code" and keeps its own shape
@@ -114,7 +114,7 @@ Done when: the probe's outcomes are written above; `rg -c 'kb-probe' docs -g '!p
 
 Done when: `scripts/memory-index.sh` on a clean tree leaves `git status` clean; `scripts/check.sh docs` passes.
 
-### 7. Measure, tune and close — open (development)
+### 7. Measure, tune and close — done (development)
 
 1. Run `scripts/check.sh full`; write `As built: kb-eval H/20 (why H/10, where H/10)` here, against slice 1's baseline and slice 2's.
 2. Add a `KB_MIN_SIM` environment variable to `scripts/kb-eval.sh`, passed as the search's minimum similarity when set (`bm tool search --help` names the flag). Run the eval with no floor, 0.3, 0.5 and 0.7, and with `--page-size` 3 and 5. Write the table here; put the best pair into `.claude/skills/knowledge-base/SKILL.md`, Searching, as one bullet with the score that justifies it.
@@ -124,6 +124,17 @@ Done when: `scripts/memory-index.sh` on a clean tree leaves `git status` clean; 
 6. Mark done, commit (`docs: kb-upkeep done`).
 
 Done when: `scripts/check.sh full` passes; `docs/basic-memory.md` has a line for each of the four watched risks.
+
+As built: kb-eval 17/20 (why 10/10, where 7/10) against slice 1's 14/20 (why 10/10, where 4/10); `full` passed. Grid (hits of 20; `KB_MIN_SIM` x `KB_PAGE_SIZE`):
+
+| min similarity | page size 5 | page size 3 |
+| --- | --- | --- |
+| none | 17 | 17 |
+| 0.3 | 17 | 17 |
+| 0.5 | 17 | 17 |
+| 0.7 | 18 | 17 |
+
+The best pair (0.7, 5) gained "health reduced by damage" only, so it went into the skill as an optional bullet. The floor stays 17: `check.sh` runs the defaults, which still score 17. Risks: MAP and done-plan decisions did not push why hits out (checked), where questions still miss (gap: a `Built in:` line per done slice), the whole score is above half (checked).
 
 ## Out of scope
 
