@@ -23,10 +23,12 @@ after, so the owner corrects words in one file and never hunts through source.
 
 - [decision] **The owner's rulings (2026-11-16).** Taken up: the name _Those Who Came_; the voice as written; "says what a thing does, never what it is"; goblins as the oldest visitors; beasts; natives; the restless dead; the line; the one-armed wanderer; the bottom; and every GDD proposal (casting and shooting as a direction, unfinished). Turned down: the Castle's first wrong detail; a second is proposed, and it does not touch this floor.
 - [decision] **The floor is the Caves in the Stillness, title to death.** Its creatures are the goblins and the rat; no native and no restless dead appear, so no text here rests on an unruled line. This was a restriction to limit content editing, not law: it did not stop the goblin shaman or brute, and it binds nothing new (the owner, 2026-11-28; `first-hour` slice 7b).
-- [decision] **A line that passes the voice is kept as it is.** Why: about 200 log lines exist and most are already plain; tests pin many; a change that fixes nothing is noise in the word list.
+- [decision] **A line that passes the voice is kept as it is.**
+- [why] A line that passes the voice is kept as it is: about 200 log lines exist and most are already plain; tests pin many; a change that fixes nothing is noise in the word list.
 - [decision] **Folk names take "the" and a capital** (bible, The game's own voice): the Caves, the Castle, the Stillness, the Embers, the Rime, the Tempest, the Mire. Every phase and both dungeons get the capital, since it is one rule; only the Caves' and the Stillness' other words are rewritten.
 - [decision] **No goblin line says what goblins believe or call the place**: both are Undecided.
-- [decision] **No new mechanism.** No description field on blueprints, no terrain look text, no central text module. The pass changes strings where they stand. Why: 0.0 is one floor; `first-hour` adds the help and hints, `look` the page's ornament.
+- [decision] **No new mechanism.** No description field on blueprints, no terrain look text, no central text module. The pass changes strings where they stand.
+- [why] No new mechanism: 0.0 is one floor; `first-hour` adds the help and hints, `look` the page's ornament.
 - [decision] **Menus and labels are the plainest noun, and never a question** (bible, By kind of text): the choosers lose their "what?".
 - [decision] **The death chain is sentences**, as the bible's Death row: "Killed by the goblin's blow (5). Outnumbered by 2. No rest left. The Caves, floor 3."
 - [decision] **Fixtures stay frozen.** `data/` words change; `fixtures/data/` does not, as the data's format does not change. Shots change only through `front` and `gui` words.

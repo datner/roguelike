@@ -64,7 +64,8 @@ Nothing a player sees changes, except that a riposte no longer answers a shot fr
 
 - [decision] `Why.reason` is a `ReasonId`, a name from `data/reasons.ron` (as means are), so a new kind of refusal is data and the preview can word it.
 
-- [decision] Each fire is a fold over handlers, as `fire` is today. Handlers register with a side, `registry.on(prio, Side::On, handler)` (`Actor`, `On` or `Both`), and the registry calls a handler only on its side. Why: every Attempt and Done reaches both sides, so without this every handler would have to check which side it is on (ADR 0037, A handler names its side).
+- [decision] Each fire is a fold over handlers, as `fire` is today. Handlers register with a side, `registry.on(prio, Side::On, handler)` (`Actor`, `On` or `Both`), and the registry calls a handler only on its side.
+- [why] Handlers register with a side: every Attempt and Done reaches both sides, so without this every handler would have to check which side it is on (ADR 0037, A handler names its side).
 
 - [decision] `Done<Any>` carries no verb payload; it is for cross-verb parts such as "any action wakes a sleeper".
 

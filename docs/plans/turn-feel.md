@@ -27,7 +27,8 @@ opening and spending it, and the bench report shows whether each origin's line d
 ## Decisions
 
 - [decision] **An action kind** is what the bot chose on a turn of a fight: `bump` (an attack on an adjacent foe), `shaped bump` (a bump whose weapon shape struck a second creature or knocked one back), each technique and each spell by its name, `shot`, `step back` (a move that is not toward a foe), `approach` (a move toward one) and `wait`. Why by name: Trip and Lunge are different decisions. The cost: a build that cycles three spells passes on names alone; the owner's weekly play is the instrument for that.
-- [decision] **The target is judged over acting turns**: the turns of won fights that are not `approach` or `wait`. Why: walking to the foe is not a choice among actions, and counting it let walk-and-bump pass as two kinds under 60% each. The share left out is reported beside the numbers.
+- [decision] **The target is judged over acting turns**: the turns of won fights that are not `approach` or `wait`. The share left out is reported beside the numbers.
+- [why] The target is judged over acting turns: walking to the foe is not a choice among actions, and counting it let walk-and-bump pass as two kinds under 60% each.
 - [decision] **A won fight** is one that ended with no enemy in view, the build alive, and at least one foe dead in it. A fight a foe fled or the bot gave up on is not won.
 - [decision] **The target is judged per build over a dive, pooled**: over all acting turns of its won fights, at least three kinds each hold 5% or more, and no kind holds over 60%. Per-fight means are shown beside it. Why pooled: most fights last five turns, too few for three kinds each.
 - [decision] **"At par" is the four origins' builds, naive and careful, on the Caves dive.** The bench has no par number; these are the builds the 0.0 gate names ("every origin on this floor").

@@ -18,7 +18,8 @@ happened in what order. The player can look back through the log without leaving
 
 ## Decisions
 
-- [decision] **Scroll state is the session's, not the game's.** `Session.log_back: usize`, lines back from the newest, a frontend thing like `why`; never saved, never in `GameState`. Any key other than the two scroll keys sets it to 0 (the newest), as `why` goes away on the next key. A new line while scrolled back also snaps to 0: the player is acting, so they want the latest. Why: a log that stays scrolled while the world moves hides the danger.
+- [decision] **Scroll state is the session's, not the game's.** `Session.log_back: usize`, lines back from the newest, a frontend thing like `why`; never saved, never in `GameState`. Any key other than the two scroll keys sets it to 0 (the newest), as `why` goes away on the next key. A new line while scrolled back also snaps to 0: the player is acting, so they want the latest.
+- [why] A new line snaps the scroll to the newest: a log that stays scrolled while the world moves hides the danger.
 - [decision] **Keys.** `PageUp` scrolls back one page (the box's rows minus one, so one line overlaps), `PageDown` forward, both clamped to the kept log. They are `InputEvent::LogBack` and `LogForward`, which cost no turn. The mouse wheel over the log box sends the same inputs (keyboard-first: the wheel only complements). `Home`/`End` are not bound.
 - [decision] **What is shown.** `text::log` takes the offset: its last `rows` rows ending `back` lines before the newest, `why` rows counted as now. The offset is clamped so a full page is always shown.
 - [decision] **The cue.** While `log_back > 0` the box title reads `Log  ↑ n older` where n is how many lines lie before the first one shown, drawn quiet; at the newest it reads `Log`. Words come from `front`.
