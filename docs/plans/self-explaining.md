@@ -3,7 +3,7 @@ permalink: roguelike/plans/self-explaining
 title: self-explaining
 type: plan
 status: open
-open_slices: 3
+open_slices: 2
 ---
 
 # Plan: self-explaining — growth that says what it does, and writing that is never dead
@@ -109,7 +109,7 @@ pub enum Unmet {
   Why words, not marks or colour: `docs/look.md` rule 9 forbids colour on the chrome, and Plain
   against Quiet is the tab's existing contrast.
 - [decision] **The list row** reads `fencing  4  following` when met and `fencing  4  following, unmet` when not (`unmet` Quiet). **The side panel's style row** (`text.rs`, `Style fencing 4`) gains a Quiet `  unmet` when the followed style is unmet.
-- [decision] **A hint, once.** `Trigger::StyleUnmet`, key `style_unmet`, fired from `equipment::equip` and `equipment::unequip` (the Do of `Equip`/`Unequip`) when the actor is the player and a followed style's `fit` went from `Met` to `Unmet`, and from `style::follow` when the style taken up is `Unmet`. Text `[Claude]`: "A style grows only from blows that keep to it. What you hold now does not keep to yours."
+- [decision] **A hint, once.** `Trigger::StyleUnmet`, key `style_unmet`, fired from `equipment::equip` and `equipment::unequip` (the Do of `Equip`/`Unequip`) when the actor is the player and a followed style's `fit` went from `Met` to `Unmet`, and from `style::follow` when the style taken up is `Unmet`. Text `[Claude]`: "A style grows only from blows that keep to it, and what you hold now does not keep to yours." (One sentence: `the_shipped_hints_cover_every_trigger_in_one_sentence` requires it.)
 - [why] The hint is a log line because the owner played many floors without opening the Styles tab; the log is where a change of grip is seen.
 
 **Writing with nothing to do.**
@@ -231,7 +231,7 @@ Use the `add-ui` skill; all wording is in Decisions, so nothing here is judged.
 Done when: the tests above pass, `scripts/shots.sh --check` is green with the updated references
 committed, `scripts/check.sh --changed` is green, the slice is marked done and committed.
 
-### 5. The unmet hint — open (development)
+### 5. The unmet hint — done (development)
 
 - Add `Trigger::StyleUnmet` (`hint.rs`) and `(key: "style_unmet", trigger: StyleUnmet, text: …)` to
   `data/hints.ron` and `fixtures/data/hints.ron` (text in Decisions, marked `[Claude]`, and in
@@ -302,13 +302,6 @@ the roadmap, the slice is marked done and committed.
 ## Follow-ups
 
 - A non-martial style (magic, crafting) needs `fit` to judge domain and a use other than the bump.
-- Test hardening left by the slices 1–3 audits (fold into slice 4's commit, small): add a weight-0
-  assertion (`Short bow`, `counts == false`) to `a_style_skill_is_listed_but_does_not_count`; a test
-  that every Style and Proficiency blueprint resolves in `explanation_of` (it matches the `Name`
-  noun, so nouns must be unique); split the five fit cases in `style.rs` into separate tests; make
-  the Footwork test in `discovery.rs` assert the `perfect dodge chance +` prefix, not re-derive the
-  formula; `view::facts` truncates the Footwork percentage (5.25% prints 5.2%); a
-  non-empty guard in `words_keep_their_rules`; a direct `thought_faults` test of the naming rule.
 - Design gaps found writing the explanations, for the owner: Rune and Summoning are trained by
   nothing (`spell.rs`); the Embers attunement softens only hardships and the Embers' one rule
   (`LightReach`) is not one.

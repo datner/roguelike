@@ -21,6 +21,7 @@
     (key: "proficiency", trigger: Proficiency, text: "A proficiency is something the body now knows without being told, and it asks nothing to keep."),
     // [Claude] draft
     (key: "style", trigger: StyleFollowed, text: "A style followed shapes how the same blows fall, and two of one kind cannot be followed together."),
+    (key: "style_unmet", trigger: StyleUnmet, text: "A style grows only from blows that keep to it, and what you hold now does not keep to yours."),
     // [Claude] draft
     (key: "opening", trigger: Opening, text: "A creature thrown off balance is open, and the next blow against it finds its mark more surely."),
     // [Claude] draft

@@ -458,6 +458,20 @@ pub(crate) fn fit(
     (needs, fit)
 }
 
+/// The styles `creature` follows that what is in hand does not meet now.
+pub(crate) fn unmet_followed(state: &GameState, creature: Entity) -> Vec<Entity> {
+    let world = &state.world;
+    followed(world, creature)
+        .into_iter()
+        .filter(|&thing| {
+            world.get::<&Style>(thing).is_ok_and(|style| {
+                let (_, fit) = fit(world, state.blueprints.skills(), creature, &style);
+                matches!(fit, Fit::Unmet(_))
+            })
+        })
+        .collect()
+}
+
 /// Whether `style` has `does` switched on for `action`: its skill has reached
 /// the level of one of its principles, and the action follows it
 /// (`Action.follows`). A style answers only for what follows it: the same
@@ -534,6 +548,9 @@ pub(crate) fn follow(state: &mut GameState, actor: Entity, style: Entity) {
     state.log.push(message);
     if actor == state.player {
         crate::hint::fire(state, crate::hint::Trigger::StyleFollowed);
+        if unmet_followed(state, actor).contains(&style) {
+            crate::hint::fire(state, crate::hint::Trigger::StyleUnmet);
+        }
     }
 }
 
@@ -954,6 +971,42 @@ mod tests {
         });
         assert_eq!(fit, Fit::Unmet(vec![Unmet::OffhandHolds("rapier".into())]));
         assert!(!trained);
+    }
+
+    fn unmet_hint_state() -> GameState {
+        let (mut state, _) = discovered();
+        crate::hint::teach(&mut state, &[crate::hint::Trigger::StyleUnmet]);
+        state
+    }
+
+    #[test]
+    fn a_buckler_beside_a_followed_style_logs_the_unmet_hint_once() {
+        use crate::hint::{Trigger, shown};
+        let mut state = unmet_hint_state();
+        take_up(&mut state, "fencing");
+        assert_eq!(shown(&state, Trigger::StyleUnmet), 0);
+        wield(&mut state, "Buckler", "buckler");
+        assert_eq!(shown(&state, Trigger::StyleUnmet), 1);
+        put_away(&mut state, "buckler");
+        wield(&mut state, "Buckler", "buckler");
+        assert_eq!(shown(&state, Trigger::StyleUnmet), 1);
+    }
+
+    #[test]
+    fn a_buckler_with_no_followed_style_logs_no_unmet_hint() {
+        use crate::hint::{Trigger, shown};
+        let mut state = unmet_hint_state();
+        wield(&mut state, "Buckler", "buckler");
+        assert_eq!(shown(&state, Trigger::StyleUnmet), 0);
+    }
+
+    #[test]
+    fn following_a_style_while_unmet_logs_the_unmet_hint() {
+        use crate::hint::{Trigger, shown};
+        let mut state = unmet_hint_state();
+        wield(&mut state, "Buckler", "buckler");
+        take_up(&mut state, "fencing");
+        assert_eq!(shown(&state, Trigger::StyleUnmet), 1);
     }
 
     #[test]

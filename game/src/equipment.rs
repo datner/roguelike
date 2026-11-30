@@ -72,7 +72,20 @@ pub(crate) fn plan_equip(
     Ok((part, displaced))
 }
 
+/// Tells the player, once, when a change of grip left a followed style unmet
+/// that `before` (from `style::unmet_followed`) had met.
+fn warn_unmet(state: &mut GameState, actor: Entity, before: &[Entity]) {
+    if actor == state.player
+        && crate::style::unmet_followed(state, actor)
+            .iter()
+            .any(|style| !before.contains(style))
+    {
+        crate::hint::fire(state, crate::hint::Trigger::StyleUnmet);
+    }
+}
+
 pub(crate) fn equip(state: &mut GameState, actor: Entity, item: Entity, part: Option<u32>) {
+    let before = crate::style::unmet_followed(state, actor);
     let (part, displaced) = match plan_equip(state, actor, item, part) {
         Ok(plan) => plan,
         Err(message) => {
@@ -81,7 +94,8 @@ pub(crate) fn equip(state: &mut GameState, actor: Entity, item: Entity, part: Op
         }
     };
     if let Some(old) = displaced {
-        unequip(state, actor, old);
+        // Not `unequip`: the hint judges the grip after the swap, not between its halves.
+        take_off(state, actor, old);
     }
     holding::unstow(&mut state.world, actor, item);
     holding::put_on(&mut state.world, actor, item, part);
@@ -96,6 +110,7 @@ pub(crate) fn equip(state: &mut GameState, actor: Entity, item: Entity, part: Op
     let what = Subject::of(&state.world, item);
     let rest = format!("{} on {} {part_name}", what.noun(), you.possessive());
     state.log.push(you.sentence("equip", &rest));
+    warn_unmet(state, actor, &before);
 }
 
 /// `Err` is the message for why `actor` can't unequip `item`.
@@ -111,6 +126,12 @@ pub(crate) fn check_unequip(state: &GameState, actor: Entity, item: Entity) -> R
 }
 
 pub(crate) fn unequip(state: &mut GameState, actor: Entity, item: Entity) {
+    let before = crate::style::unmet_followed(state, actor);
+    take_off(state, actor, item);
+    warn_unmet(state, actor, &before);
+}
+
+fn take_off(state: &mut GameState, actor: Entity, item: Entity) {
     if let Err(message) = check_unequip(state, actor, item) {
         state.log.push(message);
         return;

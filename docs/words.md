@@ -264,6 +264,7 @@ here, and an agent applies the difference. Every line is **[Claude]**; the princ
 | Principle, Opens | — | a free blow that lands leaves them open (from `style::says`) |
 | Principle, ShootsFree | — | your shots give no free blow (from `style::says`) |
 | Principle, PointBlank | — | your free blow is a shot, bow drawn (from `style::says`) |
+| Hint, `style_unmet` | — | A style grows only from blows that keep to it, and what you hold now does not keep to yours. |
 
 ## Relations
 

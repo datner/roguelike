@@ -593,6 +593,19 @@ mod tests {
     }
 
     #[test]
+    fn footwork_facts_round_to_a_tenth_of_a_percent() {
+        let mut state = crate::state::tests::bare_state();
+        let read = |state: &mut GameState, bp| {
+            let item = crate::testkit::thing("footwork")
+                .with(crate::entity::Footwork { perfect_bp: bp })
+                .make(state);
+            facts(state, item)
+        };
+        assert_eq!(read(&mut state, 525), ["perfect dodge chance +5.3%"]);
+        assert_eq!(read(&mut state, 500), ["perfect dodge chance +5%"]);
+    }
+
+    #[test]
     fn the_hit_chance_on_a_creature_comes_with_its_reasons() {
         let mut state = crate::state::tests::bare_state();
         crate::testkit::thing("goblin")

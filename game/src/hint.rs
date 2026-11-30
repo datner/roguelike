@@ -33,6 +33,8 @@ pub enum Trigger {
     Proficiency,
     /// A style taken up.
     StyleFollowed,
+    /// What is in hand stopped meeting a followed style, or a style was taken up unmet.
+    StyleUnmet,
     /// An opening made on a creature.
     Opening,
     /// Picked up something camp would keep: a material.
@@ -187,7 +189,7 @@ mod tests {
     use crate::state::tests::{bare_state, bare_state_with};
     use crate::testkit::{blank, thing};
 
-    const ALL: [Trigger; 14] = [
+    const ALL: [Trigger; 15] = [
         Trigger::HostileSeen,
         Trigger::SleeperSeen,
         Trigger::Telegraph,
@@ -197,6 +199,7 @@ mod tests {
         Trigger::Discovery,
         Trigger::Proficiency,
         Trigger::StyleFollowed,
+        Trigger::StyleUnmet,
         Trigger::Opening,
         Trigger::ItemToBank,
         Trigger::ArrivalHome,
