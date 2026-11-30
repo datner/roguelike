@@ -516,10 +516,34 @@ impl Overlay {
                 .get(self.selected)
                 .map(item_details)
                 .unwrap_or_default(),
+            (Tab::Skills, _, _) => contents
+                .skills
+                .get(self.selected.min(contents.skills.len().saturating_sub(1)))
+                .map(skill_details)
+                .unwrap_or_default(),
             // The Styles tab's come with its lines, from `way_lines`.
-            (Tab::Styles | Tab::Skills, _, _) => Vec::new(),
+            (Tab::Styles, _, _) => Vec::new(),
         }
     }
+}
+
+/// The focused skill: its name, what it does, and whether it counts in a use's
+/// level. Not "weight": the glossary keeps that word for a blow.
+fn skill_details(skill: &SkillView) -> Vec<Row> {
+    let mut rows = vec![vec![Seg::Plain(skill.name.clone())]];
+    rows.extend(
+        skill
+            .explains
+            .iter()
+            .map(|says| vec![Seg::Plain(says.clone())]),
+    );
+    let counts = if skill.counts && skill.weight > 0 {
+        format!("counts \u{d7}{} in an action's level", skill.weight)
+    } else {
+        "a tag: counts toward no level".to_string()
+    };
+    rows.push(vec![quiet(counts)]);
+    rows
 }
 
 fn quiet(text: impl Into<String>) -> Seg {
@@ -540,9 +564,38 @@ fn item_details(item: &ItemView) -> Vec<Row> {
     rows
 }
 
-/// The focused style's principles, each from the level it switches on at.
+/// The focused style: its name and explanation, what it follows and whether
+/// each need is met, whether what is in hand meets it now, then its
+/// principles, each from the level it switches on at.
 fn style_details(style: &StyleView) -> Vec<Row> {
     let mut rows = vec![vec![Seg::Plain(style.name.clone())]];
+    rows.extend(
+        style
+            .explains
+            .iter()
+            .map(|says| vec![Seg::Plain(says.clone())]),
+    );
+    rows.push(vec![quiet("follows")]);
+    for need in &style.needs {
+        let what = if need.in_hand {
+            format!("  {} in hand", need.skill.to_lowercase())
+        } else {
+            format!("  {}", need.skill.to_lowercase())
+        };
+        let state = if need.met {
+            Seg::Plain("  met".to_string())
+        } else {
+            quiet("  unmet")
+        };
+        rows.push(vec![Seg::Plain(what), state]);
+    }
+    rows.push(vec![Seg::Plain(match &style.fit {
+        game::Fit::Met => "Right now: met.".to_string(),
+        game::Fit::Unmet(why) => {
+            let why: Vec<String> = why.iter().map(text::unmet_words).collect();
+            format!("Right now: unmet, because {}.", why.join("; "))
+        }
+    })]);
     if style.principles.is_empty() {
         rows.push(vec![quiet("No principles yet.")]);
     }
@@ -634,10 +687,13 @@ fn way_lines(contents: &Contents, selected: usize) -> Ways {
     }
     for style in contents.styles {
         let following = if style.followed { "  following" } else { "" };
-        let row = vec![
+        let mut row = vec![
             Seg::Plain(format!("  {}  {:>2}", style.name, style.level)),
             quiet(following),
         ];
+        if style.followed && style.fit != game::Fit::Met {
+            row.push(quiet(", unmet"));
+        }
         ways.add(row, || style_details(style));
     }
     ways.lines.push(PanelLine::heading("Proficiencies"));
@@ -646,10 +702,10 @@ fn way_lines(contents: &Contents, selected: usize) -> Ways {
     }
     for p in contents.proficiencies {
         ways.add(vec![Seg::Plain(format!("  {}", p.name))], || {
-            vec![
-                vec![Seg::Plain(p.name.clone())],
-                vec![quiet("A proficiency: it is always part of what you do.")],
-            ]
+            let mut rows = vec![vec![Seg::Plain(p.name.clone())]];
+            rows.extend(p.explains.iter().map(|says| vec![Seg::Plain(says.clone())]));
+            rows.extend(p.facts.iter().map(|fact| vec![quiet(fact.clone())]));
+            rows
         });
     }
     let (abilities, learned): (Vec<&TechniqueView>, Vec<&TechniqueView>) =
@@ -925,6 +981,108 @@ mod tests {
         assert_eq!(
             styled,
             ["4 turn recharge", "Bow dancing: +1 to hit, -33% recharge"]
+        );
+    }
+
+    fn words(rows: &[Row]) -> Vec<String> {
+        rows.iter()
+            .map(|row| {
+                row.iter()
+                    .map(|seg| match seg {
+                        Seg::Plain(t)
+                        | Seg::Quiet(t)
+                        | Seg::Bright(t)
+                        | Seg::Marked(t)
+                        | Seg::Styled(t) => t.clone(),
+                        Seg::Glyph(..) => String::new(),
+                    })
+                    .collect::<String>()
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_skills_tab_details_name_the_selected_skill_and_say_what_it_does() {
+        let views = Views::of(&state());
+        let overlay = Overlay::new(Tab::Skills);
+        let contents = views.contents();
+        let skill = &contents.skills[0];
+        let rows = words(&overlay.view(&contents).details);
+        assert_eq!(rows[0], skill.name);
+        if let Some(says) = &skill.explains {
+            assert_eq!(&rows[1], says);
+        }
+        assert!(rows.last().unwrap().starts_with("counts"), "{rows:?}");
+    }
+
+    #[test]
+    fn a_skill_that_counts_toward_no_level_is_tagged() {
+        let mut skill = Views::of(&state()).skills[0].clone();
+        skill.counts = false;
+        let rows = words(&skill_details(&skill));
+        assert_eq!(rows.last().unwrap(), "a tag: counts toward no level");
+        skill.counts = true;
+        skill.weight = 0;
+        let rows = words(&skill_details(&skill));
+        assert_eq!(rows.last().unwrap(), "a tag: counts toward no level");
+    }
+
+    #[test]
+    fn a_styles_details_list_each_need_and_how_it_stands_right_now() {
+        let need = |skill: &str, in_hand, met| game::Need {
+            skill: skill.into(),
+            in_hand,
+            met,
+        };
+        let mut style = Views::of(&state())
+            .styles
+            .first()
+            .cloned()
+            .unwrap_or_else(|| {
+                let mut state = state();
+                game::testing::give(&mut state, "Fencing").expect("a fencing style");
+                Views::of(&state).styles[0].clone()
+            });
+        style.needs = vec![
+            need("Pierce", false, true),
+            need("Empty offhand", false, false),
+        ];
+        style.fit = game::Fit::Unmet(vec![game::Unmet::OffhandHolds("buckler".into())]);
+        let rows = words(&style_details(&style));
+        assert_eq!(rows[0], style.name);
+        assert!(rows.contains(&"  pierce  met".to_string()), "{rows:?}");
+        assert!(
+            rows.contains(&"  empty offhand  unmet".to_string()),
+            "{rows:?}"
+        );
+        assert!(
+            rows.contains(
+                &"Right now: unmet, because your other hand holds a buckler.".to_string()
+            )
+        );
+        style.fit = game::Fit::Met;
+        assert!(words(&style_details(&style)).contains(&"Right now: met.".to_string()));
+    }
+
+    #[test]
+    fn each_unmet_reason_is_worded() {
+        use game::Unmet::*;
+        let said = |why| text::unmet_words(&why);
+        assert_eq!(
+            said(OffhandHolds("axe".into())),
+            "your other hand holds an axe"
+        );
+        assert_eq!(said(NoWeapon), "you hold no weapon");
+        assert_eq!(
+            said(BlowLacks {
+                with: "sabre".into(),
+                skill: "Pierce".into()
+            }),
+            "a blow with your sabre uses no pierce"
+        );
+        assert_eq!(
+            said(NotWielding("Short bow".into())),
+            "it needs a short bow in hand"
         );
     }
 

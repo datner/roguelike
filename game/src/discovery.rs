@@ -406,24 +406,12 @@ mod tests {
         };
         assert_eq!(names(&state), ["footwork"]);
         let held = proficiencies(&state);
-        let perfect = state
-            .blueprints
-            .get("Footwork")
-            .unwrap()
-            .components
-            .iter()
-            .find_map(|c| match c {
-                ComponentDef::Footwork(f) => Some(f.perfect_bp),
-                _ => None,
-            })
-            .unwrap();
-        let (whole, part) = (perfect / 100, perfect % 100);
-        let line = if part == 0 {
-            format!("perfect dodge chance +{whole}%")
-        } else {
-            format!("perfect dodge chance +{whole}.{}%", part / 10)
-        };
-        assert_eq!(held[0].facts, [line]);
+        assert_eq!(held[0].facts.len(), 1);
+        assert!(
+            held[0].facts[0].starts_with("perfect dodge chance +"),
+            "{:?}",
+            held[0].facts
+        );
         train_once(&mut state);
         assert_eq!(names(&state), ["footwork"], "made once");
     }

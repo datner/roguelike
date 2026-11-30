@@ -12,13 +12,14 @@ use crate::testing::{WINDOW, harness, press_key, set_clock, setup, type_text, wi
 use super::*;
 
 /// Every shot, in the order they render.
-const SHOTS: [&str; 41] = [
+const SHOTS: [&str; 42] = [
     "menu",
     "origins",
     "play",
     "inventory",
     "equipment",
     "styles",
+    "skills",
     "look",
     "help",
     "spells",
@@ -472,6 +473,7 @@ fn scene(name: &str) -> Harness<'static, App> {
     let mut harness = match name {
         "spells" => window_as("shot-spells", "HedgeMage"),
         "styles" => window_as("shot-styles", "PitFighter"),
+        "skills" => window_as("shot-skills", "PitFighter"),
         _ => window(&format!("shot-{name}")),
     };
     harness.state_mut().started = start;
@@ -485,6 +487,13 @@ fn scene(name: &str) -> Harness<'static, App> {
                 press_key(&mut harness, egui::Key::Tab);
             }
             type_text(&mut harness, &"j".repeat(20));
+        }
+        // The first skill focused on the Skills tab: its explanation and tag line.
+        "skills" => {
+            type_text(&mut harness, "i");
+            for _ in 0..2 {
+                press_key(&mut harness, egui::Key::Tab);
+            }
         }
         // The bow in the right hand, its details under the list.
         "equipment" => {

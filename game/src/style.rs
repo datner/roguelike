@@ -924,12 +924,15 @@ mod tests {
     }
 
     #[test]
-    fn a_styles_fit_is_judged_on_what_is_in_hand_and_agrees_with_training() {
+    fn a_style_is_met_by_what_it_asks_and_trains() {
         let (needs, fit, trained) = fencing_case(|_| {});
         assert_eq!(fit, Fit::Met);
         assert!(needs.iter().all(|need| need.met) && !needs.is_empty());
         assert!(trained);
+    }
 
+    #[test]
+    fn a_buckler_in_the_other_hand_leaves_fencing_unmet_and_untrained() {
         let (needs, fit, trained) = fencing_case(|s| {
             let player = s.player;
             thing("buckler").equipped_on(player, 4).make(s);
@@ -941,18 +944,27 @@ mod tests {
                 .any(|need| need.skill == "Empty offhand" && !need.met)
         );
         assert!(!trained);
+    }
 
+    #[test]
+    fn a_second_weapon_in_the_other_hand_leaves_fencing_unmet() {
         let (_, fit, trained) = fencing_case(|s| {
             let player = s.player;
             thing("rapier").equipped_on(player, 4).make(s);
         });
         assert_eq!(fit, Fit::Unmet(vec![Unmet::OffhandHolds("rapier".into())]));
         assert!(!trained);
+    }
 
+    #[test]
+    fn bare_hands_leave_fencing_unmet() {
         let (_, fit, trained) = fencing_case(|s| put_away(s, "rapier"));
         assert!(matches!(&fit, Fit::Unmet(why) if why.first() == Some(&Unmet::NoWeapon)));
         assert!(!trained);
+    }
 
+    #[test]
+    fn a_blow_that_does_not_pierce_leaves_fencing_unmet() {
         let (_, fit, trained) = fencing_case(|s| {
             put_away(s, "rapier");
             wield(s, "Sabre", "sabre");
@@ -988,10 +1000,13 @@ mod tests {
 
     #[test]
     fn a_style_skill_is_listed_but_does_not_count() {
-        let state = fencer(&[("Melee", 3), ("Fencing", 2)]);
+        let state = fencer(&[("Melee", 3), ("Fencing", 2), ("Short bow", 1)]);
         let views = crate::view::skills(&state);
         let by = |name: &str| views.iter().find(|v| v.name == name).unwrap();
         assert!(!by("Fencing").counts);
+        // A weightless skill is a tag left out of the list altogether, so it
+        // can never show as one that counts.
+        assert!(views.iter().all(|v| v.name != "Short bow"));
         assert!(by("Melee").counts);
         assert!(by("Melee").explains.is_some());
     }

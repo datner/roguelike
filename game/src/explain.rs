@@ -335,6 +335,44 @@ mod tests {
             &blueprints,
         ));
         assert!(faults.is_empty(), "{}", faults.join("\n"));
+        // An empty list of faults over empty data would prove nothing.
+        let def = read(&data).unwrap();
+        assert!(!def.skills.is_empty() && !def.blueprints.is_empty() && !def.principles.is_empty());
+        assert!(!crate::thought::read(&data).unwrap().discoveries.is_empty());
+    }
+
+    #[test]
+    fn every_style_and_proficiency_resolves_by_its_noun() {
+        let blueprints = Blueprints::load(&crate::testkit::data()).unwrap();
+        let mut seen = 0;
+        for (_, blueprint) in blueprints.all() {
+            let held = blueprint.style.is_some()
+                || blueprint.components.contains(&ComponentDef::Proficiency);
+            if !held {
+                continue;
+            }
+            seen += 1;
+            let noun = blueprint.noun().unwrap_or_default();
+            assert!(
+                blueprints.explanation_of(noun).is_some(),
+                "{} ({noun:?}) has no explanation by its noun",
+                blueprint.name
+            );
+        }
+        assert!(seen > 0);
+    }
+
+    #[test]
+    fn a_thought_naming_its_own_skill_is_a_fault() {
+        let blueprints = Blueprints::load(&crate::testkit::data()).unwrap();
+        let mut def = ThoughtsDef::default();
+        let mut written = BTreeMap::new();
+        written.insert("Dodge".to_string(), "My dodge is sharper now.".to_string());
+        written.insert("Poise".to_string(), "My feet are steady.".to_string());
+        def.discoveries.insert("Footwork".into(), written);
+        let faults = thought_faults(&def, &blueprints);
+        assert_eq!(faults.len(), 1, "{faults:?}");
+        assert!(faults[0].contains("Dodge") && faults[0].contains("names its skill"));
     }
 
     #[test]

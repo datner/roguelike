@@ -3,7 +3,7 @@ permalink: roguelike/plans/self-explaining
 title: self-explaining
 type: plan
 status: open
-open_slices: 4
+open_slices: 3
 ---
 
 # Plan: self-explaining — growth that says what it does, and writing that is never dead
@@ -206,7 +206,7 @@ Needs the two prerequisite fixes committed (it edits `discovery.rs` and `view.rs
 Done when: the tests above pass, `scripts/check.sh --changed` is green, the slice is marked done and
 committed.
 
-### 4. Showing them — open (development)
+### 4. Showing them — done (development)
 
 Use the `add-ui` skill; all wording is in Decisions, so nothing here is judged.
 

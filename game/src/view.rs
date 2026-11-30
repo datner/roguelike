@@ -107,11 +107,13 @@ pub(crate) fn facts(state: &GameState, item: Entity) -> Vec<String> {
     let world = &state.world;
     let mut facts = Vec::new();
     if let Ok(f) = world.get::<&crate::entity::Footwork>(item) {
-        let (whole, part) = (f.perfect_bp / 100, f.perfect_bp % 100);
+        // Rounded to a tenth of a percent, so 5.25% reads 5.3%, not 5.2%.
+        let tenths = (f.perfect_bp + 5) / 10;
+        let (whole, part) = (tenths / 10, tenths % 10);
         facts.push(if part == 0 {
             format!("perfect dodge chance +{whole}%")
         } else {
-            format!("perfect dodge chance +{whole}.{}%", part / 10)
+            format!("perfect dodge chance +{whole}.{part}%")
         });
     }
     let table = state.blueprints.damage_types();

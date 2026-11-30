@@ -487,6 +487,19 @@ fn with_article(noun: &str) -> String {
     format!("{} {noun}", if an { "an" } else { "a" })
 }
 
+/// Why a style is unmet, in words, for the Styles tab's details: the one place
+/// that words an `Unmet`.
+pub(crate) fn unmet_words(why: &game::Unmet) -> String {
+    match why {
+        game::Unmet::OffhandHolds(item) => format!("your other hand holds {}", with_article(item)),
+        game::Unmet::NoWeapon => "you hold no weapon".to_string(),
+        game::Unmet::BlowLacks { with, skill } => {
+            format!("a blow with your {with} uses no {}", skill.to_lowercase())
+        }
+        game::Unmet::NotWielding(skill) => format!("it needs a {} in hand", skill.to_lowercase()),
+    }
+}
+
 /// The account of a dead character. `death` is how they died, `life` the record the
 /// lineage keeps, which holds the death's telling (`telling::tell`, docs/plans/telling.md);
 /// the numbers line is the one place a mechanic is named.
@@ -664,13 +677,20 @@ pub fn character(state: &GameState) -> Vec<Row> {
     rows.push(vec![quiet("Dmg "), plain(format!("{damage} {kinds}"))]);
     let wielding = sheet.wielding.unwrap_or_else(|| "bare hands".to_string());
     rows.push(vec![quiet("Wielding "), plain(wielding)]);
-    let followed: Vec<String> = styles(state)
+    let followed: Vec<game::StyleView> = styles(state)
         .into_iter()
         .filter(|style| style.followed)
-        .map(|style| format!("{} {}", style.name, style.level))
         .collect();
     if !followed.is_empty() {
-        rows.push(vec![quiet("Style "), plain(followed.join(", "))]);
+        let names: Vec<String> = followed
+            .iter()
+            .map(|style| format!("{} {}", style.name, style.level))
+            .collect();
+        let mut row = vec![quiet("Style "), plain(names.join(", "))];
+        if followed.iter().any(|style| style.fit != game::Fit::Met) {
+            row.push(quiet("  unmet"));
+        }
+        rows.push(row);
     }
     rows.push(vec![quiet("Speed "), plain(sheet.speed.to_string())]);
     let explore = match state.explore_items {
