@@ -1,9 +1,9 @@
 ---
 permalink: roguelike/plans/kb-upkeep
 title: kb-upkeep
-type: note
+type: plan
 status: open
-open_slices: 5
+open_slices: 4
 ---
 
 # Plan: kb-upkeep — the knowledge base answers "where in the code" and keeps its own shape
@@ -70,7 +70,7 @@ As built: kb-eval 17/20 (why 10/10, where 7/10); `# floor:` raised to 17. Relati
 
 Done when: `rg -c '^- \[module\] ' docs/MAP.md` equals `fd -e rs . game front gui bench | wc -l`; `rg -n '\)$' docs/MAP.md` prints nothing; `scripts/check.sh docs` passes.
 
-### 3. Plan and memory types, with schemas — open (development)
+### 3. Plan and memory types, with schemas — done (development)
 
 1. In `scripts/plans.sh --sync`, write `type: plan` into each plan's frontmatter beside `status`/`open_slices` (replacing `type: note`); run it.
 2. Set `type: memory` on every `docs/memory/*.md` but `README.md`, with `bm_edit` `set_metadata` (one call per note).
@@ -80,6 +80,8 @@ Done when: `rg -c '^- \[module\] ' docs/MAP.md` equals `fd -e rs . game front gu
 6. `scripts/check.sh docs`, `scripts/check.sh kb-eval`; mark done, commit (`docs: plan and memory note types with schemas`).
 
 Done when: `rg -L '^type: (plan|memory|adr|map|schema|index|reference)$' docs -g '*.md'` lists only the GDD, bible, glossary, roadmap, words, telling and README-type notes; `scripts/check.sh docs` passes.
+
+As built: the plan schema is strict (all 54 plans pass; every field is optional); the memory schema is `warn`, since two notes (the ones whose `bm schema validate` rows warn) lack a `[rule]` line, and check.sh fails it only on an error. `docs/modularity.md`, `research.md`, `events.md` and `plans/README.md` also stay `note`.
 
 ### 4. Every note has relations — open (development)
 

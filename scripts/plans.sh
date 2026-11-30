@@ -7,7 +7,7 @@
 #   plans.sh NAME PART...         just those parts: a slice by its number ("3", "1b"), a section by
 #                                 words of its heading ("goal", "out of scope")
 #   plans.sh --lint [--test]      check every plan follows the format (fixtures with --test)
-#   plans.sh --sync               set each plan's frontmatter `status`/`open_slices` from its slices
+#   plans.sh --sync               set each plan's frontmatter `type: plan`, `status` and `open_slices` from its slices
 # NAME is a file stem (`fights-2`).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -48,15 +48,15 @@ with_status() {
   open=${open:-0}
   status=$( ((open)) && echo open || echo done)
   if [[ $(head -n 1 "$plan") != --- ]]; then
-    printf -- '---\ntitle: %s\ntype: note\n---\n\n' "$(basename "$plan" .md)"
+    printf -- '---\ntitle: %s\n---\n\n' "$(basename "$plan" .md)"
   fi | cat - "$plan" | while IFS= read -r line || [[ -n $line ]]; do
     n=$((n + 1))
     if ((n == 1)) && [[ $line == --- ]]; then
       in_front=1
     elif ((in_front)) && [[ $line == --- ]]; then
-      printf 'status: %s\nopen_slices: %d\n' "$status" "$open"
+      printf 'type: plan\nstatus: %s\nopen_slices: %d\n' "$status" "$open"
       in_front=0
-    elif ((in_front)) && [[ $line == status:* || $line == open_slices:* ]]; then
+    elif ((in_front)) && [[ $line == status:* || $line == open_slices:* || $line == type:* ]]; then
       continue
     fi
     printf '%s\n' "$line"

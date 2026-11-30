@@ -1,7 +1,7 @@
 ---
 permalink: roguelike/plans/floor-bot
 title: floor-bot
-type: note
+type: plan
 status: done
 open_slices: 0
 ---

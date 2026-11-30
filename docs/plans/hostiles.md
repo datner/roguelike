@@ -1,7 +1,7 @@
 ---
 permalink: roguelike/plans/hostiles
 title: hostiles
-type: note
+type: plan
 status: done
 open_slices: 0
 ---

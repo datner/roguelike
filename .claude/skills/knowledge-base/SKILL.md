@@ -22,6 +22,7 @@ Basic-memory gives every note a frontmatter block (title, type, permalink); keep
   (`decisions`, `memory`, `plans`, `gdd.md`). A decision a later ADR replaced is dated
   `@effective[from,to)` (shown with the hit): it held only then. Don't filter with `valid_at`:
   it drops every undated line, which is every decision still in force.
+- Narrow by kind with `note_types`: `["plan"]`, `["memory"]`, `["adr"]`, `["map"]`.
 - `mode: "text"` for an exact identifier (`HashMap`, a command name); the default hybrid for a
   concept.
 - Decisions in force: `filters: {"status": {"$in": ["accepted", "proposed"]}}`. ADRs carry
@@ -39,7 +40,7 @@ Basic-memory gives every note a frontmatter block (title, type, permalink); keep
 - Link new docs (plans, ADRs, memory notes) to what they build on with `[[title]]` relations, so
   `bm_context` can walk them. Link only notes that exist (`[[title]]` as bm shows it);
   `scripts/links.sh` rejects the rest.
-- A memory is one note in `docs/memory/`, written with `bm_write`: a `# Title`, a short body,
+- A memory is one note in `docs/memory/`, written with `bm_write` with `note_type: "memory"`: a `# Title`, a short body,
   `## Observations` as `- [rule|why|apply|preference] …`, and `## Relations` with
   `- part_of [[Memory]]` plus links to related notes and docs. Add it to the list in
   `docs/memory/README.md`.

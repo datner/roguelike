@@ -1,7 +1,7 @@
 ---
 permalink: roguelike/plans/content-free-tests
 title: content-free-tests
-type: note
+type: plan
 status: done
 open_slices: 0
 ---

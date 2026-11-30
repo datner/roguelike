@@ -1,7 +1,7 @@
 ---
 permalink: roguelike/plans/techniques
 title: techniques
-type: note
+type: plan
 status: done
 open_slices: 0
 ---

@@ -1,7 +1,7 @@
 ---
 permalink: roguelike/plans/calibration
 title: calibration
-type: note
+type: plan
 status: done
 open_slices: 0
 ---

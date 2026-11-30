@@ -1,6 +1,6 @@
 ---
 title: Use the project tools
-type: feedback
+type: memory
 permalink: roguelike/memory/use-the-project-tools
 ---
 

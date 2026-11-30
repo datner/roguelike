@@ -182,6 +182,19 @@ decisions() {
     rg '│ *fail|Summary|rror' <<<"$report" || printf '%s\n' "$report"
     return 1
   fi
+  # docs/schemas/plan.md (strict) and memory.md (warn: two notes lack a `[rule]`, so only errors fail).
+  report=$(bm schema validate plan --project roguelike --strict 2>&1) || true
+  if ! rg -q ' 0 errors$' <<<"$report"; then
+    echo "a plan fails docs/schemas/plan.md (status, open_slices, decision/why lines):"
+    rg '│ *(fail|error)|Summary|rror' <<<"$report" || printf '%s\n' "$report"
+    return 1
+  fi
+  report=$(bm schema validate memory --project roguelike 2>&1) || true
+  if ! rg -q ' 0 errors$' <<<"$report"; then
+    echo "a memory note fails docs/schemas/memory.md:"
+    rg '│ *(fail|error)|Summary|rror' <<<"$report" || printf '%s\n' "$report"
+    return 1
+  fi
   # A search hit shows only an observation's first line, so a `- [category] …` line must not wrap.
   local wrapped
   wrapped=$(rg -n -U --pcre2 '^- \[[a-z-]+\][^\n]*\n {2,}(?!- |\d+\. )\S' docs --glob '!MAP.md')

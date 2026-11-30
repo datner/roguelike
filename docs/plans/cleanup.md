@@ -1,7 +1,7 @@
 ---
 permalink: roguelike/plans/cleanup
 title: cleanup
-type: note
+type: plan
 status: done
 open_slices: 0
 ---

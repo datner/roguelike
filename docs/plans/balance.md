@@ -1,7 +1,7 @@
 ---
 permalink: roguelike/plans/balance
 title: balance
-type: note
+type: plan
 status: done
 open_slices: 0
 ---

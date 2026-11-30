@@ -1,6 +1,6 @@
 ---
 title: GUI terminal look
-type: feedback
+type: memory
 permalink: roguelike/memory/gui-terminal-look
 ---
 

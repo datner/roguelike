@@ -1,6 +1,6 @@
 ---
 title: Agent tooling is mine to decide
-type: feedback
+type: memory
 permalink: roguelike/memory/agent-tooling-is-mine
 ---
 

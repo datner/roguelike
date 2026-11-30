@@ -1,7 +1,7 @@
 ---
 permalink: roguelike/plans/encounters
 title: encounters
-type: note
+type: plan
 status: done
 open_slices: 0
 ---

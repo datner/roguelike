@@ -1,7 +1,7 @@
 ---
 title: growth-felt
-type: note
 permalink: roguelike/plans/growth-felt
+type: plan
 status: done
 open_slices: 0
 ---

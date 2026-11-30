@@ -1,7 +1,7 @@
 ---
 permalink: roguelike/plans/play-fixes
 title: play-fixes
-type: note
+type: plan
 status: done
 open_slices: 0
 ---

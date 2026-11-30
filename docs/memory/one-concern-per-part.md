@@ -1,6 +1,6 @@
 ---
 title: One concern per part
-type: feedback
+type: memory
 permalink: roguelike/memory/one-concern-per-part
 ---
 

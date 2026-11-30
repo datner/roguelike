@@ -1,7 +1,7 @@
 ---
 permalink: roguelike/plans/ranged
 title: ranged
-type: note
+type: plan
 status: done
 open_slices: 0
 ---

@@ -1,7 +1,7 @@
 ---
 permalink: roguelike/plans/knowledge-graph
 title: knowledge-graph
-type: note
+type: plan
 status: done
 open_slices: 0
 ---

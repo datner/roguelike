@@ -1,7 +1,7 @@
 ---
 permalink: roguelike/plans/dives
 title: dives
-type: note
+type: plan
 status: done
 open_slices: 0
 ---

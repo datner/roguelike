@@ -1,7 +1,7 @@
 ---
 permalink: roguelike/plans/telling
 title: telling
-type: note
+type: plan
 status: done
 open_slices: 0
 ---

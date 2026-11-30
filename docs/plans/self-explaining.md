@@ -1,7 +1,7 @@
 ---
 permalink: roguelike/plans/self-explaining
 title: self-explaining
-type: note
+type: plan
 status: open
 open_slices: 7
 ---

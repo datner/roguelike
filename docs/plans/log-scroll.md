@@ -1,7 +1,7 @@
 ---
 permalink: roguelike/plans/log-scroll
 title: log-scroll
-type: note
+type: plan
 status: done
 open_slices: 0
 ---

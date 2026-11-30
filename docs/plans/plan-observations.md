@@ -1,7 +1,7 @@
 ---
 title: plan-observations
-type: note
 permalink: roguelike/plans/plan-observations
+type: plan
 status: done
 open_slices: 0
 ---

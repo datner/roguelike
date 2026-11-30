@@ -1,7 +1,7 @@
 ---
 permalink: roguelike/plans/vaults
 title: vaults
-type: note
+type: plan
 status: done
 open_slices: 0
 ---

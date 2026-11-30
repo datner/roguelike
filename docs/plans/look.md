@@ -1,7 +1,7 @@
 ---
 title: look
-type: note
 permalink: roguelike/plans/look
+type: plan
 status: done
 open_slices: 0
 ---

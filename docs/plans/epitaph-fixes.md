@@ -1,7 +1,7 @@
 ---
 permalink: roguelike/plans/epitaph-fixes
 title: epitaph-fixes
-type: note
+type: plan
 status: done
 open_slices: 0
 ---

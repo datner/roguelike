@@ -1,7 +1,7 @@
 ---
 permalink: roguelike/plans/motion
 title: motion
-type: note
+type: plan
 status: done
 open_slices: 0
 ---

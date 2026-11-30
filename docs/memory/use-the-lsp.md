@@ -1,6 +1,6 @@
 ---
 title: Use the LSP
-type: feedback
+type: memory
 permalink: roguelike/memory/use-the-lsp
 ---
 

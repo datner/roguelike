@@ -1,7 +1,7 @@
 ---
 permalink: roguelike/plans/agent-tooling
 title: agent-tooling
-type: note
+type: plan
 status: done
 open_slices: 0
 ---

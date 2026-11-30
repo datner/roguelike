@@ -1,6 +1,6 @@
 ---
 title: Plan the whole task
-type: feedback
+type: memory
 permalink: roguelike/memory/plan-the-whole-task
 ---
 

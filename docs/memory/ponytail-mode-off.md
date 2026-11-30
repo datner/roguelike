@@ -1,6 +1,6 @@
 ---
 title: Ponytail mode off
-type: feedback
+type: memory
 permalink: roguelike/memory/ponytail-mode-off
 ---
 

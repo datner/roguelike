@@ -1,7 +1,7 @@
 ---
 permalink: roguelike/plans/spells
 title: spells
-type: note
+type: plan
 status: done
 open_slices: 0
 ---

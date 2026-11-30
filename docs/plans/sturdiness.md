@@ -1,7 +1,7 @@
 ---
 permalink: roguelike/plans/sturdiness
 title: sturdiness
-type: note
+type: plan
 status: done
 open_slices: 0
 ---

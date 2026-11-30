@@ -1,6 +1,6 @@
 ---
 title: Slices by tier
-type: note
+type: memory
 permalink: roguelike/memory/slices-by-tier
 ---
 

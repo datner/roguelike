@@ -1,7 +1,7 @@
 ---
 permalink: roguelike/plans/modular-resolution
 title: modular-resolution
-type: note
+type: plan
 status: done
 open_slices: 0
 ---

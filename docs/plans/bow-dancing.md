@@ -1,7 +1,7 @@
 ---
 permalink: roguelike/plans/bow-dancing
 title: bow-dancing
-type: note
+type: plan
 status: done
 open_slices: 0
 ---

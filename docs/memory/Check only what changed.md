@@ -1,6 +1,6 @@
 ---
 title: Check only what changed
-type: note
+type: memory
 permalink: roguelike/memory/check-only-what-changed
 ---
 

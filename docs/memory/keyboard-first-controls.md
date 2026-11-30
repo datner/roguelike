@@ -1,6 +1,6 @@
 ---
 title: Keyboard-first controls
-type: user
+type: memory
 permalink: roguelike/memory/keyboard-first-controls
 ---
 

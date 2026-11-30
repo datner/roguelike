@@ -1,7 +1,7 @@
 ---
 title: first-hour
-type: note
 permalink: roguelike/plans/first-hour
+type: plan
 status: done
 open_slices: 0
 ---

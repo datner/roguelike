@@ -1,7 +1,7 @@
 ---
 permalink: roguelike/plans/bench-cli
 title: bench-cli
-type: note
+type: plan
 status: done
 open_slices: 0
 ---

@@ -1,7 +1,7 @@
 ---
 permalink: roguelike/plans/interconnection
 title: interconnection
-type: note
+type: plan
 status: done
 open_slices: 0
 ---

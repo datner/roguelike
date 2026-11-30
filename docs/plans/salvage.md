@@ -1,7 +1,7 @@
 ---
 permalink: roguelike/plans/salvage
 title: salvage
-type: note
+type: plan
 status: done
 open_slices: 0
 ---

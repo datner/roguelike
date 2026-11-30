@@ -1,7 +1,7 @@
 ---
 permalink: roguelike/plans/turn-feel
 title: turn-feel
-type: note
+type: plan
 status: done
 open_slices: 0
 ---

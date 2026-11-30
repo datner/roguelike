@@ -1,6 +1,6 @@
 ---
 title: Answer from the knowledge base
-type: note
+type: memory
 permalink: roguelike/memory/answer-from-the-knowledge-base
 ---
 

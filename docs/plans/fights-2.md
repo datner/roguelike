@@ -1,7 +1,7 @@
 ---
 permalink: roguelike/plans/fights-2
 title: fights-2
-type: note
+type: plan
 status: done
 open_slices: 0
 ---

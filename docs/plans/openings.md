@@ -1,7 +1,7 @@
 ---
 permalink: roguelike/plans/openings
 title: openings
-type: note
+type: plan
 status: done
 open_slices: 0
 ---

@@ -1,6 +1,6 @@
 ---
 title: Fix the need for batch edits
-type: feedback
+type: memory
 permalink: roguelike/memory/fix-the-need-for-batch-edits
 ---
 

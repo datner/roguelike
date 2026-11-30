@@ -1,7 +1,7 @@
 ---
 permalink: roguelike/plans/opportunity
 title: opportunity
-type: note
+type: plan
 status: done
 open_slices: 0
 ---

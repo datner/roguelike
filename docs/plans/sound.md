@@ -1,7 +1,7 @@
 ---
 permalink: roguelike/plans/sound
 title: sound
-type: note
+type: plan
 status: done
 open_slices: 0
 ---

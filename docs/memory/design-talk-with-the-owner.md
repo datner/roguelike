@@ -1,6 +1,6 @@
 ---
 title: Design talk with the owner
-type: feedback
+type: memory
 permalink: roguelike/memory/design-talk-with-the-owner
 ---
 

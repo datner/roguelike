@@ -1,7 +1,7 @@
 ---
 permalink: roguelike/plans/fair-bench
 title: fair-bench
-type: note
+type: plan
 status: done
 open_slices: 0
 ---

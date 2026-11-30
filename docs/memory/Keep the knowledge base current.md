@@ -1,6 +1,6 @@
 ---
 title: Keep the knowledge base current
-type: note
+type: memory
 permalink: roguelike/memory/keep-the-knowledge-base-current
 ---
 

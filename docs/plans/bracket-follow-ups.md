@@ -1,7 +1,7 @@
 ---
 permalink: roguelike/plans/bracket-follow-ups
 title: bracket-follow-ups
-type: note
+type: plan
 status: done
 open_slices: 0
 ---

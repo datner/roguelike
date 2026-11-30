@@ -1,7 +1,7 @@
 ---
 permalink: roguelike/plans/bot-bracket
 title: bot-bracket
-type: note
+type: plan
 status: open
 open_slices: 1
 ---

@@ -1,7 +1,7 @@
 ---
 permalink: roguelike/plans/depth
 title: depth
-type: note
+type: plan
 status: done
 open_slices: 0
 ---

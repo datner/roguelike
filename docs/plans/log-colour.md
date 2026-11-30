@@ -1,7 +1,7 @@
 ---
 permalink: roguelike/plans/log-colour
 title: log-colour
-type: note
+type: plan
 status: done
 open_slices: 0
 ---

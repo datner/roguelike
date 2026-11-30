@@ -1,7 +1,7 @@
 ---
 permalink: roguelike/plans/legacy
 title: legacy
-type: note
+type: plan
 status: done
 open_slices: 0
 ---

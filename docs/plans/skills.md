@@ -1,7 +1,7 @@
 ---
 permalink: roguelike/plans/skills
 title: skills
-type: note
+type: plan
 status: done
 open_slices: 0
 ---

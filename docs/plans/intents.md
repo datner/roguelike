@@ -1,7 +1,7 @@
 ---
 permalink: roguelike/plans/intents
 title: intents
-type: note
+type: plan
 status: done
 open_slices: 0
 ---

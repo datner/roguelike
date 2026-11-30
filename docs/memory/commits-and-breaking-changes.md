@@ -1,6 +1,6 @@
 ---
 title: Commits and breaking changes
-type: feedback
+type: memory
 permalink: roguelike/memory/commits-and-breaking-changes
 ---
 

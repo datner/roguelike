@@ -1,7 +1,7 @@
 ---
 permalink: roguelike/plans/gui
 title: gui
-type: note
+type: plan
 status: done
 open_slices: 0
 ---

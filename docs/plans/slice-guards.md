@@ -1,7 +1,7 @@
 ---
 permalink: roguelike/plans/slice-guards
 title: slice-guards
-type: note
+type: plan
 status: done
 open_slices: 0
 ---

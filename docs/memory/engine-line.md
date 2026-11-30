@@ -1,6 +1,6 @@
 ---
 title: Engine line
-type: project
+type: memory
 permalink: roguelike/memory/engine-line
 ---
 
