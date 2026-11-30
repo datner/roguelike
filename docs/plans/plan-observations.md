@@ -2,8 +2,8 @@
 title: plan-observations
 type: note
 permalink: roguelike/plans/plan-observations
-status: open
-open_slices: 4
+status: done
+open_slices: 0
 ---
 
 # Plan: plan-observations — a plan's decisions answer a search on their own
@@ -20,7 +20,7 @@ ADRs, the GDD, the bible and the glossary are observation lines (commits 9c8e02e
 - [decision] **Only `## Decisions` becomes observations.** Goal, slices, `As built:` notes, Out of scope and Connections stay prose.
 - [why] Only Decisions holds what was chosen and why; slices are procedures and history, and as observations they would crowd every search with steps.
 - [decision] **Every plan, done ones included.** All 48 plans with a `## Decisions` section are converted; `gui` has none (its `Ground rules` restate the invariants) and stays as it is.
-- [why] Done plans are converted because they hold most of the built game's reasons; the log-colour classes, for one, are written nowhere else.
+- [why] Done plans are converted because they hold most of the built game's reasons, many of them written nowhere else.
 - [decision] **A plan's decision is what was planned.** No `@effective` dates: a search hit from `plans/` is read as the plan's intent, and its slices' `As built:` notes and any later ADR win over it. The knowledge-base skill says so.
 - [why] A plan has no supersede chain to date its lines from, and dating 575 lines by hand is not worth what it buys.
 - [decision] **Categories: `[decision]` and `[why]`, as ADRs.** A search narrows to plans with `path: "plans"`; no plan-only category.
@@ -57,25 +57,25 @@ ADRs, the GDD, the bible and the glossary are observation lines (commits 9c8e02e
 
 Done when: `scripts/plans.sh --lint` and `scripts/plans.sh --lint --test` print nothing; `scripts/check.sh docs` passes; `rg -c '^- \[decision\]' docs/plans` sums to at least 575.
 
-### 2. `[why]` lines: telling, slice-guards, look — open (mechanical)
+### 2. `[why]` lines: telling, slice-guards, look — done
 
 Apply the `Why:` decision above to `docs/plans/telling.md`, `slice-guards.md`, `look.md` (12 lines). Sites: `rg -n '^- \[decision\] .*\bWhy[:?]' <files>`.
 
 Done when: that `rg` prints nothing; `scripts/check.sh docs` passes.
 
-### 3. `[why]` lines: self-explaining, first-hour, vaults — open (mechanical)
+### 3. `[why]` lines: self-explaining, first-hour, vaults — done
 
 Apply the `Why:` decision above to `docs/plans/self-explaining.md`, `first-hour.md`, `vaults.md` (11 lines). Sites: `rg -n '^- \[decision\] .*\bWhy[:?]' <files>`.
 
 Done when: that `rg` prints nothing; `scripts/check.sh docs` passes.
 
-### 4. `[why]` lines: balance-stats, sound, salvage, epitaph-fixes — open (mechanical)
+### 4. `[why]` lines: balance-stats, sound, salvage, epitaph-fixes — done
 
 Apply the `Why:` decision above to `docs/plans/balance-stats.md`, `sound.md`, `salvage.md`, `epitaph-fixes.md` (11 lines). Sites: `rg -n '^- \[decision\] .*\bWhy[:?]' <files>`.
 
 Done when: that `rg` prints nothing; `scripts/check.sh docs` passes.
 
-### 5. `[why]` lines: ranged, setting, openings, turn-feel, motion, modular-resolution, log-scroll — open (mechanical)
+### 5. `[why]` lines: ranged, setting, openings, turn-feel, motion, modular-resolution, log-scroll — done
 
 Apply the `Why:` decision above to `docs/plans/ranged.md`, `setting.md`, `openings.md`, `turn-feel.md`, `motion.md`, `modular-resolution.md`, `log-scroll.md` (11 lines). Sites: `rg -n '^- \[decision\] .*\bWhy[:?]' <files>`.
 
