@@ -10,8 +10,8 @@ stale=()
 git diff --quiet -- docs/MAP.md || stale+=(docs/MAP.md)
 # A plan whose unstaged change is only generated frontmatter lines.
 while IFS= read -r plan; do
-  changed=$(git diff -U0 -- "$plan" | rg '^[+-][^+-]' | rg -v '^[+-](status|open_slices):')
-  [[ -z $changed ]] && stale+=("$plan")
+  lines=$(git diff -U0 -- "$plan" | rg '^[+-]' | rg -v '^(\+\+\+|---) ')
+  [[ -n $lines && -z $(rg -v '^[+-](status|open_slices):' <<<"$lines") ]] && stale+=("$plan")
 done < <(git diff --name-only -- 'docs/plans/*.md')
 
 # The hook runs before the call, so a path the same call stages (`git add … && git commit`) is fine.
