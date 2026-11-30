@@ -27,58 +27,39 @@ the same facts and voice with a different structure and emphasis:
 
 ## Decisions
 
-- **Three layers, each data.** *Facts* (what happened; code gathers them), *angles* (what a
-  text is about; `data/telling/angles.ron`), *fragments* (the words; `data/telling/fragments/`).
-  A telling is: gather facts, the speaker picks one angle the facts support, a planner chooses
-  and orders facts under that angle's pulls, each (fact, role) is worded by a fragment, a
-  realiser joins them. Why: wording alone varies the words and leaves the shape; the angle
-  varies the shape. (ADR 0004: all three are content.)
-- **A fact is typed and weighed.** `Fact` is an enum with its numbers and names, plus a
-  `weight` 0–100 saying how much it mattered (two goblins: low; five: high). No fact is ever
-  invented by wording: a fragment names the facts it states, and a test proves a telling states
-  nothing outside its facts. Why: the account is the game telling the player why they died;
-  legibility forbids a nice line that did not happen.
-- **The facts of a death**, from what the simulation has or can cheaply keep:
+- [decision] **Three layers, each data.** *Facts* (what happened; code gathers them), *angles* (what a text is about; `data/telling/angles.ron`), *fragments* (the words; `data/telling/fragments/`). A telling is: gather facts, the speaker picks one angle the facts support, a planner chooses and orders facts under that angle's pulls, each (fact, role) is worded by a fragment, a realiser joins them. Why: wording alone varies the words and leaves the shape; the angle varies the shape. All three are content, per ADR 0004.
+- [decision] **A fact is typed and weighed.** `Fact` is an enum with its numbers and names, plus a `weight` 0–100 saying how much it mattered (two goblins: low; five: high). No fact is ever invented by wording: a fragment names the facts it states, and a test proves a telling states nothing outside its facts. Why: the account is the game telling the player why they died; legibility forbids a nice line that did not happen.
+- [decision] **The facts of a death**, from what the simulation has or can cheaply keep:
 
-  | Fact | From | Fires when |
-  | --- | --- | --- |
-  | `Blow` (who, with what, how much) | `DeathView.killer`, `amount` | always |
-  | `Numbers` (n) | `DeathView.outnumbered` | n ≥ 1 |
-  | `Spent` (rest, stamina, mana, arrows) | budgets at death | a pool the character used this fight is at nil |
-  | `Asleep`, `JustWoken` | `DeathView.resting`, `just_woken` | set |
-  | `Cornered` | free tiles beside the character at death | at most one |
-  | `BadLuck` (missed k of n) | the ledger | k ≥ 3 misses or grazes in the last 5 attacks at 60% or better |
-  | `NoEffect` (hits, total damage) | the ledger | ≥ 3 hits landed in the fight for under a tenth of the killer's health |
-  | `OutOfReach` (best skill, the killer's distance) | `Record` skills, the ledger | the best skill is ranged or a spell and the killer stood adjacent for the last 3 turns |
-  | `Fled` | the ledger | the last 3 moves each ended further from the killer |
-  | `OwnDoing` | `DeathView.killer` | the killer is terrain, a fall, the character's own spell, or a bleed the character gave themselves (a bleed a creature gave is that creature's; an effect remembers its giver, `Giver`) |
-  | `Depth` (dungeon, floor, deepest of the lineage?) | `DeathView.floor`, lineage records | in a dungeon |
-  | `Skill` (best skill, level) | `legacy::record` | always |
-  | `Hurt` (health entering the fight) | the ledger | under half when the fight began |
-  | `Favoured` | the ledger's first exchange | the fight began with health over half, no pool spent, at most one enemy beyond the first, and, for a ranged or spell skill, the killer four or more tiles away |
-  | `Worn` (fights, turns) | the ledger's wear tally | three or more fights since health was last full, or health under a third for 30 turns or more |
-  | `NoBigBlow` | the ledger | no single blow of the fight took over a third of full health |
-  | `Fresh` | the ledger | health over two thirds and no pool spent when the fight began |
-  | `Quick` | the ledger | the fight lasted four exchanges or fewer, or the last blow took half of full health |
-  | `Nearly` | the killer's health at the blow | the killer was under a fifth of its health |
-  | `Stayed` | the ledger | health under a third for three turns or more with a free step away from every enemy, none taken |
-  | `Beyond` | lineage records, the wear tally | the floor is the lineage's deepest and the character arrived on it `Hurt` or `Spent` |
+| Fact | From | Fires when |
+| --- | --- | --- |
+| `Blow` (who, with what, how much) | `DeathView.killer`, `amount` | always |
+| `Numbers` (n) | `DeathView.outnumbered` | n ≥ 1 |
+| `Spent` (rest, stamina, mana, arrows) | budgets at death | a pool the character used this fight is at nil |
+| `Asleep`, `JustWoken` | `DeathView.resting`, `just_woken` | set |
+| `Cornered` | free tiles beside the character at death | at most one |
+| `BadLuck` (missed k of n) | the ledger | k ≥ 3 misses or grazes in the last 5 attacks at 60% or better |
+| `NoEffect` (hits, total damage) | the ledger | ≥ 3 hits landed in the fight for under a tenth of the killer's health |
+| `OutOfReach` (best skill, the killer's distance) | `Record` skills, the ledger | the best skill is ranged or a spell and the killer stood adjacent for the last 3 turns |
+| `Fled` | the ledger | the last 3 moves each ended further from the killer |
+| `OwnDoing` | `DeathView.killer` | the killer is terrain, a fall, the character's own spell, or a bleed the character gave themselves (a bleed a creature gave is that creature's; an effect remembers its giver, `Giver`) |
+| `Depth` (dungeon, floor, deepest of the lineage?) | `DeathView.floor`, lineage records | in a dungeon |
+| `Skill` (best skill, level) | `legacy::record` | always |
+| `Hurt` (health entering the fight) | the ledger | under half when the fight began |
+| `Favoured` | the ledger's first exchange | the fight began with health over half, no pool spent, at most one enemy beyond the first, and, for a ranged or spell skill, the killer four or more tiles away |
+| `Worn` (fights, turns) | the ledger's wear tally | three or more fights since health was last full, or health under a third for 30 turns or more |
+| `NoBigBlow` | the ledger | no single blow of the fight took over a third of full health |
+| `Fresh` | the ledger | health over two thirds and no pool spent when the fight began |
+| `Quick` | the ledger | the fight lasted four exchanges or fewer, or the last blow took half of full health |
+| `Nearly` | the killer's health at the blow | the killer was under a fifth of its health |
+| `Stayed` | the ledger | health under a third for three turns or more with a free step away from every enemy, none taken |
+| `Beyond` | lineage records, the wear tally | the floor is the lineage's deepest and the character arrived on it `Hurt` or `Spent` |
 
   The upper rows are things that happened; the lower eight are *readings*, judgements over the
   fight as a whole, and they are what angles are mostly made of. More are added with the systems that make them (a deed, a truce, a find used); adding a fact
   is one enum arm, its gathering, and fragments for the roles angles ask of it.
-- **The ledger.** A saved part on the player: the last 16 exchanges of the current fight (who
-  struck whom, the odds shown, the outcome, the damage, the distance, the mover's step), the
-  state the fight began in (health, pools, the killer's distance, the count), and a *wear
-  tally* that outlives a fight (fights since health was last full, turns spent under a third
-  of health, health and pools on arriving at each floor). The exchanges are
-  cleared when no hostile has been in view for 20 turns; the tally when health is full. It reads the same values the log's
-  why-lines print, draws no randomness and changes no rule. Why: misses, grazes, flight and
-  wasted hits are gone the moment they are logged; the account needs the last minute, not the
-  last blow.
-- **An angle is a reading of the whole death, not a fact put first** (the owner, 2026-11-16:
-  the ironic angle, the slow decline). It is an attitude a teller takes to what happened, and
-  it has reasons for what it shows and hides. An angle in `angles.ron` has:
+- [decision] **The ledger.** A saved part on the player: the last 16 exchanges of the current fight (who struck whom, the odds shown, the outcome, the damage, the distance, the mover's step), the state the fight began in (health, pools, the killer's distance, the count), and a *wear tally* that outlives a fight (fights since health was last full, turns spent under a third of health, health and pools on arriving at each floor). The exchanges are cleared when no hostile has been in view for 20 turns; the tally when health is full. It reads the same values the log's why-lines print, draws no randomness and changes no rule. Why: misses, grazes, flight and wasted hits are gone the moment they are logged; the account needs the last minute, not the last blow.
+- [decision] **An angle is a reading of the whole death, not a fact put first** (the owner, 2026-11-16: the ironic angle, the slow decline). It is an attitude a teller takes to what happened, and it has reasons for what it shows and hides. An angle in `angles.ron` has:
   - `reading`: conditions over several facts together (present, absent, a weight at least n).
     Each met condition gives a strength, and the angle's `fit` is the weakest of them; an
     angle is a candidate at fit 40 or more. The irony is not "the skill was out of reach", it
@@ -92,123 +73,50 @@ the same facts and voice with a different structure and emphasis:
 
   The first set, for the account:
 
-  | Angle | What the teller is saying | Reads as that when | Wants, in order | Tries to leave out, and why |
-  | --- | --- | --- | --- | --- |
-  | `ironic` | the thing they were good at should have settled it | `Skill` is ranged or a spell, `Favoured` or `Fresh`, `OutOfReach`, and its ammunition or mana is not `Spent` | `Skill` first, `Blow` early, `Numbers` late | `Depth`, `Beyond` (an achievement would cover the shame); `BadLuck` (an excuse) |
-  | `slow-decline` | they were worn away, and the end was only the last of it | `Worn`, `NoBigBlow`, and `Spent` or `Hurt` | `Spent` or `Hurt` first, `Depth` early, `Blow` last | `Skill` (it did not save them); `BadLuck`, `Quick` never |
-  | `sudden` | they were fine, and then they were not | `Fresh`, `Quick` | `Blow` first, `Fresh` early | `Depth`, `Skill` (nothing led up to it); `Worn` never |
-  | `overreach` | they went further than they could carry | `Beyond` | `Depth` first, `Hurt` or `Spent` early, `Blow` last | `BadLuck`, `Numbers` (the choice did it, not the fight) |
-  | `swarmed` | the count decided it | `Numbers` of 2 or more, not `Favoured` | `Numbers` first, `Blow` early, `Cornered` late | `Skill`, `BadLuck` (no skill or luck answers a count) |
-  | `robbed` | they did it right and the dice did not care | `BadLuck`, and `Favoured` or `Nearly` | `Nearly` or `Favoured` first, `BadLuck` early, `Blow` last | `Spent`, `Worn`, `Stayed` (there is no lesson, so none is offered) |
-  | `outclassed` | there was never a way to win it | `NoEffect`, not `Favoured`, not `Nearly` | `NoEffect` first, `Blow` early, `Skill` late | `BadLuck` (it was not luck); `Depth` |
-  | `stayed` | they could have left | `Stayed` | `Stayed` first, `Hurt` early, `Blow` last | `Cornered` never; `Numbers`, `BadLuck` (reasons to pity them) |
-  | `caught` | they ran, and not far enough | `Fled` or `Cornered`, not `Stayed` | `Fled` first, `Cornered` early, `Blow` last | `Skill` (they had stopped using it) |
-  | `unready` | it began without them | `Asleep` or `JustWoken` | that first, `Blow` early | `BadLuck`, `NoEffect`, `Skill` (they never got to try) |
-  | `own-doing` | nobody else was needed | `OwnDoing` | `Blow` first, `Skill` late | `Numbers`, `Depth` |
-  | `plain` | someone died, and that is all there is | no other angle fits (a `fallback`), at a fixed fit of 40 | `Blow` first, `Depth` late | everything else |
+| Angle | What the teller is saying | Reads as that when | Wants, in order | Tries to leave out, and why |
+| --- | --- | --- | --- | --- |
+| `ironic` | the thing they were good at should have settled it | `Skill` is ranged or a spell, `Favoured` or `Fresh`, `OutOfReach`, and its ammunition or mana is not `Spent` | `Skill` first, `Blow` early, `Numbers` late | `Depth`, `Beyond` (an achievement would cover the shame); `BadLuck` (an excuse) |
+| `slow-decline` | they were worn away, and the end was only the last of it | `Worn`, `NoBigBlow`, and `Spent` or `Hurt` | `Spent` or `Hurt` first, `Depth` early, `Blow` last | `Skill` (it did not save them); `BadLuck`, `Quick` never |
+| `sudden` | they were fine, and then they were not | `Fresh`, `Quick` | `Blow` first, `Fresh` early | `Depth`, `Skill` (nothing led up to it); `Worn` never |
+| `overreach` | they went further than they could carry | `Beyond` | `Depth` first, `Hurt` or `Spent` early, `Blow` last | `BadLuck`, `Numbers` (the choice did it, not the fight) |
+| `swarmed` | the count decided it | `Numbers` of 2 or more, not `Favoured` | `Numbers` first, `Blow` early, `Cornered` late | `Skill`, `BadLuck` (no skill or luck answers a count) |
+| `robbed` | they did it right and the dice did not care | `BadLuck`, and `Favoured` or `Nearly` | `Nearly` or `Favoured` first, `BadLuck` early, `Blow` last | `Spent`, `Worn`, `Stayed` (there is no lesson, so none is offered) |
+| `outclassed` | there was never a way to win it | `NoEffect`, not `Favoured`, not `Nearly` | `NoEffect` first, `Blow` early, `Skill` late | `BadLuck` (it was not luck); `Depth` |
+| `stayed` | they could have left | `Stayed` | `Stayed` first, `Hurt` early, `Blow` last | `Cornered` never; `Numbers`, `BadLuck` (reasons to pity them) |
+| `caught` | they ran, and not far enough | `Fled` or `Cornered`, not `Stayed` | `Fled` first, `Cornered` early, `Blow` last | `Skill` (they had stopped using it) |
+| `unready` | it began without them | `Asleep` or `JustWoken` | that first, `Blow` early | `BadLuck`, `NoEffect`, `Skill` (they never got to try) |
+| `own-doing` | nobody else was needed | `OwnDoing` | `Blow` first, `Skill` late | `Numbers`, `Depth` |
+| `plain` | someone died, and that is all there is | no other angle fits (a `fallback`), at a fixed fit of 40 | `Blow` first, `Depth` late | everything else |
 
   `plain` qualifies whenever nothing else does, so a death with nothing notable gets one
   plain line and no invented drama; a death with a reading is told from it (the proof: as
   one candidate among others at 40, `plain` took 46% of the floor bot's deaths). The owner's first example is `slow-decline` and the second `ironic`.
-- **The speaker chooses among the angles that fit.** The chance of each candidate is its fit,
-  times the speaker's temper for it, halved if that voice used it in either of its last two
-  tellings (kept with the ornament bar). The same death can be told as `ironic` by one
-  speaker and `swarmed` by another, and both are true.
-- **A planner turns the angle's pulls into a layout.** Each fact the speaker knows scores its
-  weight, plus 40 if the angle wants it, minus 60 if the angle shuns it; a `never` is removed.
-  The planner takes the angle's first present want as the lead, then the best-scoring facts
-  at 50 or more, to four in all. Wanted facts go to their places; the rest fall in the order
-  things happened (the state going in, the fight, the blow, what it amounted to). A fact
-  without a wanted role takes one from where it lands: the lead is the headline, a fact that
-  explains the one before it (a table of which fact can cause which) is a cause, a light one
-  an aside, the last a close. A shunned fact that still scores 50 (the deepest floor any of
-  the lineage reached, under `ironic`) is told only as an aside, never a sentence of its
-  own: this is "tries to leave out". The rest go untold, and the dim numbers line under the
-  account still carries the exact chain. Why a planner and not a fixed layout per angle: an
-  angle then yields many shapes as the facts around it change, and a new fact needs no
-  change to old angles.
-- **A role is the job a fact does in a text**: `headline` (a sentence of its own, opens),
-  `cause` (explains the fact before it), `aside` (a clause hung on another sentence), `turn`
-  (sets up a contrast with what follows), `close` (the last short sentence). A fragment is
-  keyed by (fact, role) and typed by form (sentence, clause, noun phrase), so "tired" is "Ana
-  had been tired since well before the third floor" as a headline, "and she had been tired a
-  while" as an aside, and "Tired is how two goblins happen" as a cause. Each key has at least
-  three fragments before its angle ships (checked at load).
-- **The realiser joins, it does not write.** It walks the angle's layout, picks a fragment per
-  (fact, role), and joins by form: sentence + sentence with a full stop; sentence + clause with
-  a connective from `connectives.ron` chosen by the pair of roles (", and", ". There had been",
-  "; "). It enforces the bible mechanically: no sentence over fifteen words (a join that would
-  exceed it becomes two sentences), no exclamation mark, at most three sentences for the
-  account's told part.
-- **Referring expressions.** The realiser tracks who has been mentioned. First mention is the
-  full form ("Ana", "two goblins", "a goblin's blow"); later ones are shorter ("she", "one of
-  them", "the goblin that killed her"). A pronoun is used only when the last-mentioned referent
-  of that pronoun is the one meant; a new paragraph starts again from the name. Why: the fixed
-  account repeats "Ana" because it cannot know what came before.
-- **A person has a pronoun.** A `Pronoun` part (she, he, they) beside `Name`, set with the
-  name when a character is made and kept in the `Record`; creatures are "it". This supersedes
-  the look plan's "no pronoun for the character" (the owner's examples use "she" for Ana).
-  Recommended and taken: the pronoun is rolled with the name and shown on the naming screen,
-  where one key changes it.
-- **A speaker.** A telling has a `Speaker`: what they `know` (a filter over facts), their
-  `temper` (weights over angles), up to three `tics`, and a `state` (steady, shaken, grieving,
-  drunk, failing). The **narrator** speaks the account: knows every fact, steady, no tics, the
-  game's own voice. A **person** knows only what could be known: someone at camp when a
-  character died below knows they went down, what they carried and were good at, and that they
-  did not come back (GDD: "dying mid-dive leaves how things looked"). Tempers are data
-  (`data/telling/tempers.ron`: blunt, fond, bitter, pious, practical), each a row of angle
-  weights and a fragment tag it prefers.
-- **The two axes plug in here, and are not built here.** Renown (how widely a life is known)
-  will set how many facts a person's `know` passes, and how worn they are; repute (what it is
-  known as) will add facts of its own (a deed as the teller's beliefs read it) and angles that
-  need them. `judgement` and `tellers` (0.4) add those rows; this plan leaves `know` and
-  `reading` able to read them and builds nothing of either.
-- **Ornaments are budgeted.** An ornament is a signature phrase of a voice ("for what that was
-  worth", "It happens.", "So they say."): a fragment tagged `ornament`, attached to a role. A
-  telling carries at most one, with a 1 in 5 chance, and an ornament just used is barred for
-  the next 12 tellings by that voice. The bar is a short list kept in the lineage file, so it
-  holds across lives. A speaker's tics draw on the same budget, one phrase a telling at most.
-  Why: the phrase that makes the voice is the first thing a player notices repeating.
-- **Disfluency is for people, never the narrator, and only from state.** Three kinds:
-  self-correction ("Two of them. Three."), trailing off, a word repeated for weight. One a
-  telling at most, only when the speaker's `state` is not steady, at 1 in 3. A self-correction
-  may only correct towards a fact the speaker knows; it is never a way to state a falsehood.
-  Written text (an epitaph cut in stone) has none.
-- **Deterministic and stored as facts.** Choices draw from a new stream, `rng::stream::TELLING`,
-  so a telling never shifts combat or the map. A `Record` keeps the death's facts and the
-  telling's seed, not the sentences, and the text is realised again when shown. Why: ADR 0026
-  keeps records as names so content can change under them; a reworded fragment then improves
-  old accounts and cannot break a save.
-- **It lives in `game`.** `game/src/telling/` (facts, angle, realise, speaker), beside
-  `grammar.rs`, which already builds the log's sentences there; `front::text` lays the result on
-  the death screen and styles nothing. No new crate.
-- **The owner reads samples, not RON.** `scripts/tell.sh` prints tellings for named fact sets
-  (and for N random deaths from the floor bot) grouped by angle, with the fragment ids beside
-  each line; a struck line is struck by id. Every slice that adds words regenerates
-  `docs/telling/samples.md`, and its fragments stay `[Claude]`-marked in the data until the
-  owner has passed that file.
-- **Variety is measured.** A test tells 200 accounts from one fact set and from 50 bot deaths
-  and counts skeletons (angle, fact order, roles, connectives): at least 12 distinct for a rich
-  fact set, no skeleton over a quarter of the tellings, no ornament twice inside its bar, no
-  two consecutive tellings equal.
-- **A floor's arrival is observed, not announced** (slice 5b; the owner, 2026-11-17: "there
-  are obvious signs of goblins" in place of "Goblins live here"). On reaching a floor the
-  log's arrival line is the dungeon's own words for the place ("Stone and standing water.")
-  and then a telling of what lives there, from its traces. It is the one telling the log
-  carries; all other log text stays fixed. Why here: the line then says something true about
-  this floor that the player can act on (a patrol is awake, something new is below), and it is
-  the first test of the realiser on text that is not about a death.
+- [decision] **The speaker chooses among the angles that fit.** The chance of each candidate is its fit, times the speaker's temper for it, halved if that voice used it in either of its last two tellings (kept with the ornament bar). The same death can be told as `ironic` by one speaker and `swarmed` by another, and both are true.
+- [decision] **A planner turns the angle's pulls into a layout.** Each fact the speaker knows scores its weight, plus 40 if the angle wants it, minus 60 if the angle shuns it; a `never` is removed. The planner takes the angle's first present want as the lead, then the best-scoring facts at 50 or more, to four in all. Wanted facts go to their places; the rest fall in the order things happened (the state going in, the fight, the blow, what it amounted to). A fact without a wanted role takes one from where it lands: the lead is the headline, a fact that explains the one before it (a table of which fact can cause which) is a cause, a light one an aside, the last a close. A shunned fact that still scores 50 (the deepest floor any of the lineage reached, under `ironic`) is told only as an aside, never a sentence of its own: this is "tries to leave out". The rest go untold, and the dim numbers line under the account still carries the exact chain. Why a planner and not a fixed layout per angle: an angle then yields many shapes as the facts around it change, and a new fact needs no change to old angles.
+- [decision] **A role is the job a fact does in a text**: `headline` (a sentence of its own, opens), `cause` (explains the fact before it), `aside` (a clause hung on another sentence), `turn` (sets up a contrast with what follows), `close` (the last short sentence). A fragment is keyed by (fact, role) and typed by form (sentence, clause, noun phrase), so "tired" is "Ana had been tired since well before the third floor" as a headline, "and she had been tired a while" as an aside, and "Tired is how two goblins happen" as a cause. Each key has at least three fragments before its angle ships (checked at load).
+- [decision] **The realiser joins, it does not write.** It walks the angle's layout, picks a fragment per (fact, role), and joins by form: sentence + sentence with a full stop; sentence + clause with a connective from `connectives.ron` chosen by the pair of roles (", and", ". There had been", "; "). It enforces the bible mechanically: no sentence over fifteen words (a join that would exceed it becomes two sentences), no exclamation mark, at most three sentences for the account's told part.
+- [decision] **Referring expressions.** The realiser tracks who has been mentioned. First mention is the full form ("Ana", "two goblins", "a goblin's blow"); later ones are shorter ("she", "one of them", "the goblin that killed her"). A pronoun is used only when the last-mentioned referent of that pronoun is the one meant; a new paragraph starts again from the name. Why: the fixed account repeats "Ana" because it cannot know what came before.
+- [decision] **A person has a pronoun.** A `Pronoun` part (she, he, they) beside `Name`, set with the name when a character is made and kept in the `Record`; creatures are "it". This supersedes the look plan's "no pronoun for the character" (the owner's examples use "she" for Ana). Recommended and taken: the pronoun is rolled with the name and shown on the naming screen, where one key changes it.
+- [decision] **A speaker.** A telling has a `Speaker`: what they `know` (a filter over facts), their `temper` (weights over angles), up to three `tics`, and a `state` (steady, shaken, grieving, drunk, failing). The **narrator** speaks the account: knows every fact, steady, no tics, the game's own voice. A **person** knows only what could be known: someone at camp when a character died below knows they went down, what they carried and were good at, and that they did not come back (GDD: "dying mid-dive leaves how things looked"). Tempers are data (`data/telling/tempers.ron`: blunt, fond, bitter, pious, practical), each a row of angle weights and a fragment tag it prefers.
+- [decision] **The two axes plug in here, and are not built here.** Renown (how widely a life is known) will set how many facts a person's `know` passes, and how worn they are; repute (what it is known as) will add facts of its own (a deed as the teller's beliefs read it) and angles that need them. `judgement` and `tellers` (0.4) add those rows; this plan leaves `know` and `reading` able to read them and builds nothing of either.
+- [decision] **Ornaments are budgeted.** An ornament is a signature phrase of a voice ("for what that was worth", "It happens.", "So they say."): a fragment tagged `ornament`, attached to a role. A telling carries at most one, with a 1 in 5 chance, and an ornament just used is barred for the next 12 tellings by that voice. The bar is a short list kept in the lineage file, so it holds across lives. A speaker's tics draw on the same budget, one phrase a telling at most. Why: the phrase that makes the voice is the first thing a player notices repeating.
+- [decision] **Disfluency is for people, never the narrator, and only from state.** Three kinds: self-correction ("Two of them. Three."), trailing off, a word repeated for weight. One a telling at most, only when the speaker's `state` is not steady, at 1 in 3. A self-correction may only correct towards a fact the speaker knows; it is never a way to state a falsehood. Written text (an epitaph cut in stone) has none.
+- [decision] **Deterministic and stored as facts.** Choices draw from a new stream, `rng::stream::TELLING`, so a telling never shifts combat or the map. A `Record` keeps the death's facts and the telling's seed, not the sentences, and the text is realised again when shown. Why: ADR 0026 keeps records as names so content can change under them; a reworded fragment then improves old accounts and cannot break a save.
+- [decision] **It lives in `game`.** `game/src/telling/` (facts, angle, realise, speaker), beside `grammar.rs`, which already builds the log's sentences there; `front::text` lays the result on the death screen and styles nothing. No new crate.
+- [decision] **The owner reads samples, not RON.** `scripts/tell.sh` prints tellings for named fact sets (and for N random deaths from the floor bot) grouped by angle, with the fragment ids beside each line; a struck line is struck by id. Every slice that adds words regenerates `docs/telling/samples.md`, and its fragments stay `[Claude]`-marked in the data until the owner has passed that file.
+- [decision] **Variety is measured.** A test tells 200 accounts from one fact set and from 50 bot deaths and counts skeletons (angle, fact order, roles, connectives): at least 12 distinct for a rich fact set, no skeleton over a quarter of the tellings, no ornament twice inside its bar, no two consecutive tellings equal.
+- [decision] **A floor's arrival is observed, not announced** (slice 5b; the owner, 2026-11-17: "there are obvious signs of goblins" in place of "Goblins live here"). On reaching a floor the log's arrival line is the dungeon's own words for the place ("Stone and standing water.") and then a telling of what lives there, from its traces. It is the one telling the log carries; all other log text stays fixed. Why here: the line then says something true about this floor that the player can act on (a patrol is awake, something new is below), and it is the first test of the realiser on text that is not about a death.
   - *Facts*, gathered by `telling::facts::of_arrival` from the creatures just placed, grouped
     by **family**: a blueprint that has a traces file, or its nearest ancestor that has one,
     so a goblin scout counts as a goblin and a brute as a brute.
 
-    | Fact | Fires when |
-    | --- | --- |
-    | `Dwellers` (family, count) | a member of the family is on the floor; weight by its share of the floor's creatures |
-    | `Sleeping` (family, count) | members of it are `Dozing` |
-    | `Roaming` (family, count) | members of it are awake (a patrol) |
-    | `New` (family) | it lives on no earlier floor of this dungeon in this phase (its encounters' `from` and `phases`) |
-    | `Unknown` (family) | the player's beast lore has not sighted it |
+| Fact | Fires when |
+| --- | --- |
+| `Dwellers` (family, count) | a member of the family is on the floor; weight by its share of the floor's creatures |
+| `Sleeping` (family, count) | members of it are `Dozing` |
+| `Roaming` (family, count) | members of it are awake (a patrol) |
+| `New` (family) | it lives on no earlier floor of this dungeon in this phase (its encounters' `from` and `phases`) |
+| `Unknown` (family) | the player's beast lore has not sighted it |
 
     A count is told in bands, never digits: `Few` (1–2), `Several` (3–5), `Many` (6 or more).
   - *Angles* carry an `occasion`: `Death` for the account's, `Ruin` for slice 5's, `Arrival`

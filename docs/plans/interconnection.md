@@ -24,32 +24,18 @@ honest.
 
 ## Decisions
 
-- **A connection is a mechanism, not a mention**: a function, a data field, an event or a condition
-  through which one system changes what another does. "Phases affect styles" is not one; "`Style.thrives`
-  multiplies style XP in a phase, read in `style.rs`'s training" is. A connection that only shows text
-  (a log line, a panel) does not count.
-- **Every game-system plan has a `## Connections` section** with two lists:
+- [decision] **A connection is a mechanism, not a mention**: a function, a data field, an event or a condition through which one system changes what another does. "Phases affect styles" is not one; "`Style.thrives` multiplies style XP in a phase, read in `style.rs`'s training" is. A connection that only shows text (a log line, a panel) does not count.
+- [decision] **Every game-system plan has a `## Connections` section** with two lists:
   - **Reads**: systems this one takes as input, each with its mechanism;
   - **Read by**: systems that take this one as input, each with its mechanism.
   Each list has **at least two other systems**. A connection planned but not built is marked
   *(planned: <plan or slice>)*; one only in the vision is marked *(gdd)* and does not count toward
   the two.
-- **The systems** a connection may name (one word each, so the check can read them): skills, styles,
-  discovery, techniques, spells, combat, lore, training, origins, phases, dives (camp, dungeons and
-  floors), legacy, factions, situations, talking, crafting, endings, judgement, settlers. New systems
-  join this list in `docs/plans/README.md` when their first plan is written.
-- **Exempt** plans: tools and frontends, which build no game system: `gui.md`, `agent-tooling.md`,
-  `balance.md`. They carry `Exempt: <reason>` in place of the section.
-- **Built plans are not rewritten.** Their history stays; the `## Connections` section is added at the
-  end, describing what exists with code pointers, and any missing connection becomes a slice of a new
-  plan (below), never a silent edit to a finished one.
-- **Enforced by `scripts/check.sh`**: every `docs/plans/*.md` other than the README has either a
-  `## Connections` section whose **Reads** and **Read by** lists each name at least two systems from the
-  README's list (counting only entries not marked *(gdd)*), or an `Exempt:` line. Quiet on success,
-  names the plan and what it lacks on failure, like the other steps.
-- **The map**: `docs/plans/README.md` holds the systems list, the rule above, the plan template's
-  `## Connections` stub, and one line per plan (status and the systems it connects). The vision's
-  "Interconnection" section points at it. `CLAUDE.md`'s pointer to `docs/plans/` mentions the rule.
+- [decision] **The systems** a connection may name (one word each, so the check can read them): skills, styles, discovery, techniques, spells, combat, lore, training, origins, phases, dives (camp, dungeons and floors), legacy, factions, situations, talking, crafting, endings, judgement, settlers. New systems join this list in `docs/plans/README.md` when their first plan is written.
+- [decision] **Exempt** plans: tools and frontends, which build no game system: `gui.md`, `agent-tooling.md`, `balance.md`. They carry `Exempt: <reason>` in place of the section.
+- [decision] **Built plans are not rewritten.** Their history stays; the `## Connections` section is added at the end, describing what exists with code pointers, and any missing connection becomes a slice of a new plan (below), never a silent edit to a finished one.
+- [decision] **Enforced by `scripts/check.sh`**: every `docs/plans/*.md` other than the README has either a `## Connections` section whose **Reads** and **Read by** lists each name at least two systems from the README's list (counting only entries not marked *(gdd)*), or an `Exempt:` line. Quiet on success, names the plan and what it lacks on failure, like the other steps.
+- [decision] **The map**: `docs/plans/README.md` holds the systems list, the rule above, the plan template's `## Connections` stub, and one line per plan (status and the systems it connects). The vision's "Interconnection" section points at it. `CLAUDE.md`'s pointer to `docs/plans/` mentions the rule.
 
 ## Slices
 

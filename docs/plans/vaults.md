@@ -22,23 +22,9 @@ rope, and the first ordinary Caves vaults; `first-hour` slice 7 then writes his 
 
 ## Decisions
 
-- **One file a vault**, `data/vaults/<Key>.ron`, known by its stem, loaded like dungeons
-  (`dungeon::read_dir`'s shape) into `Blueprints::vaults()` (a `BTreeMap`, so data order is key
-  order). New module `game/src/vault.rs` holds the type, its check and its stamping; `dive.rs`
-  calls it. Content with no `data/vaults/` has no vaults.
-- **The picture is a layout of fixed characters**, as camp's is: `#` wall, `.` floor, `+` door,
-  `:` chasm, `~` deep water, `"` grass, `,` rubble, `0` boulder, `|` rope (below), and a space
-  for "keep what the generator laid". Any other character is a key into `things`: what stands
-  there, on floor: `things: { 'g': (blueprint: "Goblin", asleep: true), '$': (blueprint: "...") }`.
-  `asleep` (default false) makes a member with `Sleeps` start `Dozing`, as `Encounter.asleep` does.
-  Why fixed tile characters: they are the gui's own glyphs, so a vault reads in its file as it
-  will look.
-- **Rarity is rolled before the thing** (the owner's call), by a roller shared with what comes
-  after vaults (`finds`' drops, item scatter). `data/rarity.ron` lists the rarities, rarest
-  first, each with its odds in percent: `[(name: "rare", odds: 5), (name: "uncommon", odds: 20),
-  (name: "common", odds: 75)]` (numbers `// [Claude] draft`). Checked at load: at least one,
-  names unique, odds above 0, summing to 100. A rollable entry names its `rarity` (default the
-  last, most common) and a `weight` (default 1).
+- [decision] **One file a vault**, `data/vaults/<Key>.ron`, known by its stem, loaded like dungeons (`dungeon::read_dir`'s shape) into `Blueprints::vaults()` (a `BTreeMap`, so data order is key order). New module `game/src/vault.rs` holds the type, its check and its stamping; `dive.rs` calls it. Content with no `data/vaults/` has no vaults.
+- [decision] **The picture is a layout of fixed characters**, as camp's is: `#` wall, `.` floor, `+` door, `:` chasm, `~` deep water, `"` grass, `,` rubble, `0` boulder, `|` rope (below), and a space for "keep what the generator laid". Any other character is a key into `things`: what stands there, on floor: `things: { 'g': (blueprint: "Goblin", asleep: true), '$': (blueprint: "...") }`. `asleep` (default false) makes a member with `Sleeps` start `Dozing`, as `Encounter.asleep` does. Why fixed tile characters: they are the gui's own glyphs, so a vault reads in its file as it will look.
+- [decision] **Rarity is rolled before the thing** (the owner's call), by a roller shared with what comes after vaults (`finds`' drops, item scatter). `data/rarity.ron` lists the rarities, rarest first, each with its odds in percent: `[(name: "rare", odds: 5), (name: "uncommon", odds: 20), (name: "common", odds: 75)]` (numbers `// [Claude] draft`). Checked at load: at least one, names unique, odds above 0, summing to 100. A rollable entry names its `rarity` (default the last, most common) and a `weight` (default 1).
   - **One draw picks the rarity**: 0..100 against the bands, rarest first, so each rarity's odds
     are exactly its number. Why one draw and not a check per rarity: checked one by one, the
     uncommon's real odds would be its number times what the rare left over.
@@ -51,72 +37,20 @@ rope, and the first ordinary Caves vaults; `first-hour` slice 7 then writes his 
     a single `common` at 100) and `roll<'a, T>(rarities, entries: &'a [T], rarity_of, weight_of,
     rng) -> Option<&'a T>`, generic so items reuse it; it draws only from the `rng` it is given.
   - Glossary: **rarity** (common, uncommon, rare). Not "tier", which is a slice's.
-- **When a floor gets one.** The dungeon says how many: `Dungeon.vaults: u32` (default 0), the
-  rolls a floor makes. Each roll goes through the roller over the vaults that apply here and are
-  not yet on this floor; a roll that finds no site places nothing. A vault applies by (all
-  default to "any"):
+- [decision] **When a floor gets one.** The dungeon says how many: `Dungeon.vaults: u32` (default 0), the rolls a floor makes. Each roll goes through the roller over the vaults that apply here and are not yet on this floor; a roll that finds no site places nothing. A vault applies by (all default to "any"):
   - `dungeons: ["Caves"]` (empty: every dungeon);
   - `floors: (from, to)` inclusive depths (default `(1, 999)`);
   - `phases: [..]` as `Encounter.phases`, filtered by the dive's phase;
   - and carries `rarity`, `weight`, and `site: Aside | OnTheWay` (default `Aside`), below.
-- **The first dive is code, not data** (the owner's call). The format knows nothing of the first
-  dive. `vault::FIRST_DIVE: [&str; 2] = ["LostArm", "FirstSign"]` names the one-armed man's two
-  vaults; their files carry only `layout`, `things` and `site`, and no condition of theirs is
-  read. They are never rolled as ordinary vaults. While `first_dive_fixed` holds, each is stamped
-  on exactly one floor above the dungeon's first way-landing (`Dungeon::is_landing`), that floor
-  picked by `mix(floor_seed(world, dungeon, phase, dive, 1), index)` (`index` the vault's place
-  in `FIRST_DIVE`; `floor_seed`'s floor 0 is floor 1's seed) modulo the count of such floors, so no
-  stream draws and every floor of the dive agrees without seeing the others; with no such floor,
-  or no such file, nothing is placed. Why: the first dive is one authored scene, not a feature a
-  vault opts into; a data flag for it would be read by two files and mean nothing elsewhere.
-  Mods that want another first dive edit those two files or the code.
-- **Checked at load** (`vault::check`, errors as `BlueprintError` like `dungeon::check`): the
-  layout is a non-empty rectangle of at most 20×20; every character is a tile character or a key
-  of `things`; every `things` blueprint exists; `floors.0 >= 1` and `from <= to`; `rarity` is
-  in `data/rarity.ron`; `weight` above 0; every dungeon named exists; at least one walkable tile on the layout's border (its way
-  in).
-- **Stamped in `dive::build`, after every generated tile and before `region`.** `build` gains
-  `stamp: Option<&Stamp>`: the content's vaults and rarities, and `first` (`descend` passes
-  `state.first_dive_fixed`, which the bench clears with `lift_first_dive`; a new game with no camp
-  passes false, since only a camp has a first dive); tests that build bare floors pass `None`.
-  The first dive's vaults go first, when `first` holds and this is their floor; then the
-  dungeon's `vaults` rolls, each through `rarity::roll` on the map stream; for each vault placed,
-  draw one of 8 orientations (4 turns × mirror) and up to `SITE_TRIES` (40, a constant in
-  `vault.rs`) top-left corners in bounds, all on the map stream; the first that fits is stamped,
-  and none fitting drops the vault for that floor. Why last: the generator's and terrain's draws
-  stay as they were, so only a floor that gets a vault changes, and a floor with none is the same
-  floor as before this plan.
-- **A site fits when**, with the vault stamped: its footprint is at least `VAULT_CLEARANCE` (6)
-  from the arrival and the stairs down and overlaps no earlier vault; its way in is reached from
-  the arrival; and the stairs down are reached from the arrival. For `Aside` the stairs must be
-  reached *without stepping on the footprint*: a vault is always a choice. For `OnTheWay` the
-  shortest walk from arrival to stairs (unweighted, through `Tile::is_open`) must pass within 2
-  tiles of one of the vault's things: every first dive walks past it. Reachability is a plain
-  flood fill in `vault.rs`, no RNG.
-- **What a floor knows about its vaults.** `Floor.vaults: Vec<Placed>` (`key`, the footprint's
-  tiles, its things as `(tile, Thing)`); `dive::enter` moves them into `GameState.vaults`, saved
-  (`SAVE_VERSION` bumps) and cleared on every floor change. Why saved: encounters and tests read
-  it after load, and a later telling of a place may.
-- **Things before encounters.** `populate` spawns every placed vault's things first (through
-  `GameState::spawn`, on the spawn stream only if a blueprint's spawn draws), then encounters as
-  now; an encounter's anchor and members never stand on a vault's footprint (`GameState::place`
-  counts footprint tiles as occupied, so `Spot::candidates` and `gather` stay as they are). The
-  footprint is every tile the layout lays, spaces (kept tiles) excluded. Why: a vault is
-  arranged by hand, and a goblin pack wandered into it would spoil the picture.
-- **The rope is a tile that climbs home** (the owner's call). `Tile::Rope` (`|`): walked and seen
-  through like floor, and `Ascend` on it does what it does on stairs up: home to camp, which is
-  coming home (the phase turns, `first_dive_fixed` clears). Only a vault lays it, and only the
-  one-armed man's vault does, so it exists only on a first dive. Why: his true line is "Follow it
-  and you find the way back up"; it is how he got out with one arm, and it means a first life is
-  never trapped two floors from home. The GDD's "between landings the only way is down" keeps
-  this one authored exception. Auto-explore never heads for stairs up, so it leaves the rope
-  alone too; the status line's climb prompt (`view.rs`' `stairs_up`) holds on it.
-- **Ordinary vaults in this plan are the Caves'**: a sleeping war party round something worth
-  having, and a room taken or left (a dead-end room of good things whose way in passes a den).
-  The guarded cache waits on `finds` (a cache is a find); the Castle's wait on `dungeon-identity`.
-  Numbers are the owner's to tune; the bench reports.
-- **Words.** A **vault** is a handmade layout stamped into a floor (glossary); not "room" (a
-  room is the Castle generator's).
+- [decision] **The first dive is code, not data** (the owner's call). The format knows nothing of the first dive. `vault::FIRST_DIVE: [&str; 2] = ["LostArm", "FirstSign"]` names the one-armed man's two vaults; their files carry only `layout`, `things` and `site`, and no condition of theirs is read. They are never rolled as ordinary vaults. While `first_dive_fixed` holds, each is stamped on exactly one floor above the dungeon's first way-landing (`Dungeon::is_landing`), that floor picked by `mix(floor_seed(world, dungeon, phase, dive, 1), index)` (`index` the vault's place in `FIRST_DIVE`; `floor_seed`'s floor 0 is floor 1's seed) modulo the count of such floors, so no stream draws and every floor of the dive agrees without seeing the others; with no such floor, or no such file, nothing is placed. Why: the first dive is one authored scene, not a feature a vault opts into; a data flag for it would be read by two files and mean nothing elsewhere. Mods that want another first dive edit those two files or the code.
+- [decision] **Checked at load** (`vault::check`, errors as `BlueprintError` like `dungeon::check`): the layout is a non-empty rectangle of at most 20×20; every character is a tile character or a key of `things`; every `things` blueprint exists; `floors.0 >= 1` and `from <= to`; `rarity` is in `data/rarity.ron`; `weight` above 0; every dungeon named exists; at least one walkable tile on the layout's border (its way in).
+- [decision] **Stamped in `dive::build`, after every generated tile and before `region`.** `build` gains `stamp: Option<&Stamp>`: the content's vaults and rarities, and `first` (`descend` passes `state.first_dive_fixed`, which the bench clears with `lift_first_dive`; a new game with no camp passes false, since only a camp has a first dive); tests that build bare floors pass `None`. The first dive's vaults go first, when `first` holds and this is their floor; then the dungeon's `vaults` rolls, each through `rarity::roll` on the map stream; for each vault placed, draw one of 8 orientations (4 turns × mirror) and up to `SITE_TRIES` (40, a constant in `vault.rs`) top-left corners in bounds, all on the map stream; the first that fits is stamped, and none fitting drops the vault for that floor. Why last: the generator's and terrain's draws stay as they were, so only a floor that gets a vault changes, and a floor with none is the same floor as before this plan.
+- [decision] **A site fits when**, with the vault stamped: its footprint is at least `VAULT_CLEARANCE` (6) from the arrival and the stairs down and overlaps no earlier vault; its way in is reached from the arrival; and the stairs down are reached from the arrival. For `Aside` the stairs must be reached *without stepping on the footprint*: a vault is always a choice. For `OnTheWay` the shortest walk from arrival to stairs (unweighted, through `Tile::is_open`) must pass within 2 tiles of one of the vault's things: every first dive walks past it. Reachability is a plain flood fill in `vault.rs`, no RNG.
+- [decision] **What a floor knows about its vaults.** `Floor.vaults: Vec<Placed>` (`key`, the footprint's tiles, its things as `(tile, Thing)`); `dive::enter` moves them into `GameState.vaults`, saved (`SAVE_VERSION` bumps) and cleared on every floor change. Why saved: encounters and tests read it after load, and a later telling of a place may.
+- [decision] **Things before encounters.** `populate` spawns every placed vault's things first (through `GameState::spawn`, on the spawn stream only if a blueprint's spawn draws), then encounters as now; an encounter's anchor and members never stand on a vault's footprint (`GameState::place` counts footprint tiles as occupied, so `Spot::candidates` and `gather` stay as they are). The footprint is every tile the layout lays, spaces (kept tiles) excluded. Why: a vault is arranged by hand, and a goblin pack wandered into it would spoil the picture.
+- [decision] **The rope is a tile that climbs home** (the owner's call). `Tile::Rope` (`|`): walked and seen through like floor, and `Ascend` on it does what it does on stairs up: home to camp, which is coming home (the phase turns, `first_dive_fixed` clears). Only a vault lays it, and only the one-armed man's vault does, so it exists only on a first dive. Why: his true line is "Follow it and you find the way back up"; it is how he got out with one arm, and it means a first life is never trapped two floors from home. The GDD's "between landings the only way is down" keeps this one authored exception. Auto-explore never heads for stairs up, so it leaves the rope alone too; the status line's climb prompt (`view.rs`' `stairs_up`) holds on it.
+- [decision] **Ordinary vaults in this plan are the Caves'**: a sleeping war party round something worth having, and a room taken or left (a dead-end room of good things whose way in passes a den). The guarded cache waits on `finds` (a cache is a find); the Castle's wait on `dungeon-identity`. Numbers are the owner's to tune; the bench reports.
+- [decision] **Words.** A **vault** is a handmade layout stamped into a floor (glossary); not "room" (a room is the Castle generator's).
 
 ## Slices
 

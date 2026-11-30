@@ -24,31 +24,14 @@ in its context. It is a tool for the owner and for agents changing content, not 
 
 ## Decisions
 
-- **The simulation lives in `game`, the program outside it.** `game/src/balance.rs` turns a build and
-  a scenario into a report through the real systems (`GameState`, `take_turn`, commands, events), so it
-  measures the game, not a model of it. A new workspace crate `bench` (a binary, depends on `game`
-  only) reads the files, runs, and prints. `game` still does no I/O beyond loading data.
-- **Builds and scenarios are data**, in `bench/builds/*.ron` and `bench/scenarios.ron`, not in `data/`:
-  they are not game content. A build names a base blueprint (`Player`), skill levels, stats, equipment
-  by blueprint, techniques and spells known, the style followed, and a **policy**.
-- **A policy is a priority list**, re-read every turn: `Perform(technique)`, `Cast(spell)`, `Fire`,
-  `Bump`, each taken when ready and a doll is in reach, else the next. It drives the same
-  `PlayerAction`s the keyboard does, so a refusal costs nothing and falls through. Smarter play (kiting,
-  combos by intent) is out of scope; a combo is its steps listed in order.
-- **The build does not learn during a run.** `Learner` is removed from the build's creature, so the
-  window measures one fixed build, not one that levels as it goes.
-- **Dolls are creatures that never act and never die**: a blueprint with no `Speed` (the scheduler never
-  gives it a turn), huge health, and variants for what changes a blow: `Doll` (bare), `ArmoredDoll`
-  (armor like a castle guard's), `NimbleDoll` (a Dodge skill, for hit chance and grazes). They live in
-  `data/entities/` as ordinary blueprints, since the vision's "sparring a dummy" practice can use them
-  later. Damage is read from their lost health.
-- **Two windows, both in ticks.** **Burst: 1000 ticks** (10 standard turns): what a fresh build does
-  at the start of a fight, with everything off recharge and full pools. **Sustained: 10000 ticks**
-  (100 turns): recharges, pools and ammunition come into it. Both are reported per 100 ticks (per
-  standard turn), so they compare directly.
-- **Many seeds, a spread, not one number.** Each scenario runs on 50 seeds (`0..50`); the report gives
-  the mean and the 10th and 90th percentiles. Same builds, same data, same report (ADR 0005).
-- **Cost is computed from data, not judged by hand:**
+- [decision] **The simulation lives in `game`, the program outside it.** `game/src/balance.rs` turns a build and a scenario into a report through the real systems (`GameState`, `take_turn`, commands, events), so it measures the game, not a model of it. A new workspace crate `bench` (a binary, depends on `game` only) reads the files, runs, and prints. `game` still does no I/O beyond loading data.
+- [decision] **Builds and scenarios are data**, in `bench/builds/*.ron` and `bench/scenarios.ron`, not in `data/`: they are not game content. A build names a base blueprint (`Player`), skill levels, stats, equipment by blueprint, techniques and spells known, the style followed, and a **policy**.
+- [decision] **A policy is a priority list**, re-read every turn: `Perform(technique)`, `Cast(spell)`, `Fire`, `Bump`, each taken when ready and a doll is in reach, else the next. It drives the same `PlayerAction`s the keyboard does, so a refusal costs nothing and falls through. Smarter play (kiting, combos by intent) is out of scope; a combo is its steps listed in order.
+- [decision] **The build does not learn during a run.** `Learner` is removed from the build's creature, so the window measures one fixed build, not one that levels as it goes.
+- [decision] **Dolls are creatures that never act and never die**: a blueprint with no `Speed` (the scheduler never gives it a turn), huge health, and variants for what changes a blow: `Doll` (bare), `ArmoredDoll` (armor like a castle guard's), `NimbleDoll` (a Dodge skill, for hit chance and grazes). They live in `data/entities/` as ordinary blueprints, since the vision's "sparring a dummy" practice can use them later. Damage is read from their lost health.
+- [decision] **Two windows, both in ticks.** **Burst: 1000 ticks** (10 standard turns): what a fresh build does at the start of a fight, with everything off recharge and full pools. **Sustained: 10000 ticks** (100 turns): recharges, pools and ammunition come into it. Both are reported per 100 ticks (per standard turn), so they compare directly.
+- [decision] **Many seeds, a spread, not one number.** Each scenario runs on 50 seeds (`0..50`); the report gives the mean and the 10th and 90th percentiles. Same builds, same data, same report (ADR 0005).
+- [decision] **Cost is computed from data, not judged by hand:**
   - **XP to build**: the sum of `skill::xp_for` over the build's skill levels, and the levels of the
     style it follows. The headline "how hard to reach".
   - **What it needs**: each item, technique, spell and style, with where it comes from, read from the
@@ -56,12 +39,8 @@ in its context. It is a tool for the owner and for agents changing content, not 
     requirements), a style's invention (and at what level).
   - **What it spends**, measured during the run: mana, health (blood casting), stamina, arrows shot and
     broken, and the tick a pool or the quiver first ran dry, if it did.
-- **Outliers are flagged, not judged.** Builds are compared to each other: damage per turn divided by
-  XP to build, and the report marks any build more than 1.5× the median of that ratio, or any build
-  whose resources run dry inside the burst window. The owner decides whether a flag is a problem.
-- **The report is checked in.** `bench/report.md`, regenerated by `scripts/balance.sh` and compared by
-  `scripts/balance.sh --check` (like `shots.sh`), so a content change that moves balance shows as a
-  diff in review. Not part of `check.sh`: it is slower and a balance shift is not an error.
+- [decision] **Outliers are flagged, not judged.** Builds are compared to each other: damage per turn divided by XP to build, and the report marks any build more than 1.5× the median of that ratio, or any build whose resources run dry inside the burst window. The owner decides whether a flag is a problem.
+- [decision] **The report is checked in.** `bench/report.md`, regenerated by `scripts/balance.sh` and compared by `scripts/balance.sh --check` (like `shots.sh`), so a content change that moves balance shows as a diff in review. Not part of `check.sh`: it is slower and a balance shift is not an error.
 
 ## Slices
 

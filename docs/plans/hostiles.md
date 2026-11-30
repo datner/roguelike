@@ -36,22 +36,14 @@ and a door is worth a turn to close.
 
 ## Decisions
 
-- **Why goblins always shove.** `ai::technique_at` returns the first technique that fits (a
-  spender first into an opening), and `ai::plan` performs any technique that fits before it
-  bumps. Shove (`data/entities/Shove.ron`, on `Goblin`) fits whenever it is recharged, so it is
-  chosen every 4 turns whatever the ground.
-- **A technique is weighed against the bump.** `technique_at` gives each fitting technique a
-  worth and returns the best one whose worth is above the bump's (0), ties in learned order; with
-  none, `plan` bumps. Worths, in one function in `ai.rs`:
+- [decision] **Why goblins always shove.** `ai::technique_at` returns the first technique that fits (a spender first into an opening), and `ai::plan` performs any technique that fits before it bumps. Shove (`data/entities/Shove.ron`, on `Goblin`) fits whenever it is recharged, so it is chosen every 4 turns whatever the ground.
+- [decision] **A technique is weighed against the bump.** `technique_at` gives each fitting technique a worth and returns the best one whose worth is above the bump's (0), ties in learned order; with none, `plan` bumps. Worths, in one function in `ai.rs`:
   - a spender into an open foe: 2 (as today, it goes first);
   - a technique with no `Shove` rider: 1 (today's behaviour for `Trip`, `HeavySwing`, `Snipe`,
     which this plan does not touch);
   - a technique with a `Shove` rider: the shove's worth, read from where the foe would land.
-- **Where a shove lands is one function.** `technique::shove_landing(state, pusher, target,
-  tiles) -> Landing { at, ends }` with `ends` one of `Drop(Tile)`, `Stopped` (a wall, a closed
-  door or a creature), `Free`. The rider's `shove` applies it and `ai` scores it, so the forecast
-  and the shove agree as `footprint` makes aim and cast agree.
-- **A shove's worth** (higher wins; the bump is 0):
+- [decision] **Where a shove lands is one function.** `technique::shove_landing(state, pusher, target, tiles) -> Landing { at, ends }` with `ends` one of `Drop(Tile)`, `Stopped` (a wall, a closed door or a creature), `Free`. The rider's `shove` applies it and `ai` scores it, so the forecast and the shove agree as `footprint` makes aim and cast agree.
+- [decision] **A shove's worth** (higher wins; the bump is 0):
   - into a drop (chasm or deep water): 3. A kill, or the player a floor down or a turn lost.
   - onto a tile a telegraph of the shover's side will strike (`Telegraph.tiles`; the brute's
     swing): 2.
@@ -64,18 +56,9 @@ and a door is worth a turn to close.
   A **ranged foe** can strike from beyond reach 1 now: `ranged::ready_fire` succeeds, or a spell
   it holds passes `spell::ready_cast`. The rule for every foe, player or creature: a shove never
   opens range for nothing.
-- **Why fleeing flickers.** In `ai::plan` the flee is a branch under `nearest_enemy`: a shaken
-  creature steps away only while it perceives an enemy. The turn a door or tall grass breaks its
-  sight it falls to the `Quarry` branch and steps back toward where it last saw you, sees you
-  again and turns to flee again; the intent flips between "fleeing" and "searching" with it. It
-  is re-decided from sight every turn and remembers nothing.
-- **A flee is a remembered state.** `Fleeing { chased: Tick, toward: Option<(i32, i32)> }` is
-  saved and not declared by blueprints. It begins (`Command::Break`) when a creature with
-  `Morale` is shaken and perceives an enemy or has a quarry. While it lasts, `plan` steps away
-  from the nearest enemy it perceives, else away from its quarry, never toward either; `notice`
-  keeps a fleer's quarry (it is what it runs from). `ai::threatens` reads `Fleeing`, not health.
-- **It ends three ways, each checked before the fleer acts** (`ai::morale`, queued by
-  `time::next_command` after `notice`, like `route`):
+- [decision] **Why fleeing flickers.** In `ai::plan` the flee is a branch under `nearest_enemy`: a shaken creature steps away only while it perceives an enemy. The turn a door or tall grass breaks its sight it falls to the `Quarry` branch and steps back toward where it last saw you, sees you again and turns to flee again; the intent flips between "fleeing" and "searching" with it. It is re-decided from sight every turn and remembers nothing.
+- [decision] **A flee is a remembered state.** `Fleeing { chased: Tick, toward: Option<(i32, i32)> }` is saved and not declared by blueprints. It begins (`Command::Break`) when a creature with `Morale` is shaken and perceives an enemy or has a quarry. While it lasts, `plan` steps away from the nearest enemy it perceives, else away from its quarry, never toward either; `notice` keeps a fleer's quarry (it is what it runs from). `ai::threatens` reads `Fleeing`, not health.
+- [decision] **It ends three ways, each checked before the fleer acts** (`ai::morale`, queued by `time::next_command` after `notice`, like `route`):
   - **Calm.** Each turn the fleer perceives an enemy, `Command::Chased` stamps `chased = now`.
     Once `now ≥ chased + Morale.calm`, `Command::Steady` removes `Fleeing` and adds `Steadied`:
     it goes back to hunting its quarry. Timestamps, never a countdown (ADR 0006); no timer is
@@ -85,58 +68,15 @@ and a door is worth a turn to close.
     blueprint with `Desperate { hit_bp }`, an `AttackOdds` handler for its holder's blows, named
     "desperate" in the odds). It then fights as any hostile does.
   - **A rally** (creatures with `Rallies`, below).
-- **Steadied, morale partly back.** A `Steadied` creature is shaken only below
-  `Morale.again_below` (lower than `flee_below`), so it can break a second time, later. `Morale`
-  becomes `Morale(flee_below, again_below, calm)`.
-- **A rally runs for kin.** At the break a creature with `Rallies` picks `toward`: the nearest
-  creature of its side (awake or dozing, not fleeing) by walking distance over ways (`ai::reach`)
-  within `RALLY_RADIUS` (16), counted only if it is nearer the fleer than the fleer's threat is
-  (Chebyshev), so it never runs past you to reach them. It steps toward `toward` by `path_step`,
-  unless that step ends beside an enemy it perceives; then it steps away instead. A dozer of its
-  side wakes when a fleer passes within its `Sleeps.hears` (`sleep::stir` counts a fleeing ally
-  as it counts an enemy). Within 2 tiles of `toward`, `Command::Rally` raises the alarm
-  (`sleep::alarm`: dozers within `ALARM_RADIUS` wake, "The goblin shouts!"), hands its quarry to
-  every awake ally within `ALARM_RADIUS` that has none (`Command::Notice`), and steadies it. With
-  no ally to run to it flees plainly.
-- **A stumble is the fallback, and both are data.** `Stumbles { chance_bp }`: a fleer's step
-  rolls on the combat stream; a stumble keeps it in place and off balance ("The goblin
-  stumbles."), so a chaser catches it with an opening to spend. The roll happens in the move's
-  applier, never in `decide`, and only for a fleer with the part, so seeded worlds without it are
-  unchanged. Content starts with `Rallies` on `Goblin` and no `Stumbles`. Slice 6 benches both;
-  if rallying makes floors measurably harder, the plan says so and the owner picks.
-- **Why doors do nothing.** Opening is already a full turn (`command::open_door`; the move into
-  the door is the turn) and closing is one too (`cost::CLOSE`), so a pursuer pays back exactly
-  what the closer paid. A closed door already breaks sight and the hunter already walks to its
-  quarry, but it reaches the door, opens it and sees you again. Everyone can open every door.
-- **Hands open doors.** A creature opens a closed door only if its `Body` has a `Hand`; no new
-  part, since anatomy is already data (the player, goblins: yes; rats, the spirit wolf and the
-  phase creatures, which have no `Body`: no). For a creature without hands a closed door is a
-  wall: `ai::passable`, `step_toward`, `step_away`, `path_step` and `reach` take the actor, and
-  `try_move` treats the door as a wall for it. A beast whose quarry is behind a closed door can
-  get no closer and forgets it (`notice`, as now). The GDD's "can be closed behind you" then
-  means a swarm or a wolf is left behind.
-- **Opening costs more than closing.** `cost::OPEN_DOOR` is one and a half turns, for everyone;
-  closing stays one. A pursuer that opens a door you closed has lost half a turn on you each
-  time. The intent says it: `IntentKind::OpensDoor` ("opens the door"), from a `Plan::Open(Dir)`
-  that `decide` turns into the same `TryMove`.
-- **Caught in the doorway.** A creature that opens a closed door with an awake enemy beside the
-  door tile, one it did not perceive before the door opened, ends off balance
-  (`effect::unbalance`; "The goblin is caught in the doorway."). It cuts both ways: wait beside
-  a door a goblin is shown opening and spend the opening; open a door blind and a goblin on the
-  far side gets it. Dozers don't count, so the castle's sleepers by doors stay an ambush for the
-  player. This is the GDD's "openings are the currency" given a door; drop slice 9 if the owner
-  would rather doors only break sight and hold a chokepoint (Open questions).
-- **Archers.** The rule "a shove never opens range for nothing" is what protects a player
-  archer; the `ranged` plan, written alongside, may want the same "ranged foe" test
-  (`ai::ranged_foe`) and should reuse it. `GoblinArcher` inherits `Goblin`'s `Morale` and
-  `Rallies`, so archers flee and rally too. This plan designs nothing about shooting. Both plans
-  add branches to `ai::plan` (`ranged`: taking cover; this one: fleeing, opening doors): each
-  touches only its own branches, and whichever lands second rebases onto the other. A boulder
-  (`ranged`) stops a shove like a wall, so `shove_landing` reports it `Stopped` with no change
-  here.
-- **The bench reports, the owner tunes.** Slices 1, 4, 6, 7, 8 and 9 run `cargo balance` and
-  commit `bench/report.*` with what moved in the slice's as-built note. Numbers in content
-  (`calm`, `again_below`, `LastStand`'s bonus, `OPEN_DOOR`) are first guesses.
+- [decision] **Steadied, morale partly back.** A `Steadied` creature is shaken only below `Morale.again_below` (lower than `flee_below`), so it can break a second time, later. `Morale` becomes `Morale(flee_below, again_below, calm)`.
+- [decision] **A rally runs for kin.** At the break a creature with `Rallies` picks `toward`: the nearest creature of its side (awake or dozing, not fleeing) by walking distance over ways (`ai::reach`) within `RALLY_RADIUS` (16), counted only if it is nearer the fleer than the fleer's threat is (Chebyshev), so it never runs past you to reach them. It steps toward `toward` by `path_step`, unless that step ends beside an enemy it perceives; then it steps away instead. A dozer of its side wakes when a fleer passes within its `Sleeps.hears` (`sleep::stir` counts a fleeing ally as it counts an enemy). Within 2 tiles of `toward`, `Command::Rally` raises the alarm (`sleep::alarm`: dozers within `ALARM_RADIUS` wake, "The goblin shouts!"), hands its quarry to every awake ally within `ALARM_RADIUS` that has none (`Command::Notice`), and steadies it. With no ally to run to it flees plainly.
+- [decision] **A stumble is the fallback, and both are data.** `Stumbles { chance_bp }`: a fleer's step rolls on the combat stream; a stumble keeps it in place and off balance ("The goblin stumbles."), so a chaser catches it with an opening to spend. The roll happens in the move's applier, never in `decide`, and only for a fleer with the part, so seeded worlds without it are unchanged. Content starts with `Rallies` on `Goblin` and no `Stumbles`. Slice 6 benches both; if rallying makes floors measurably harder, the plan says so and the owner picks.
+- [decision] **Why doors do nothing.** Opening is already a full turn (`command::open_door`; the move into the door is the turn) and closing is one too (`cost::CLOSE`), so a pursuer pays back exactly what the closer paid. A closed door already breaks sight and the hunter already walks to its quarry, but it reaches the door, opens it and sees you again. Everyone can open every door.
+- [decision] **Hands open doors.** A creature opens a closed door only if its `Body` has a `Hand`; no new part, since anatomy is already data (the player, goblins: yes; rats, the spirit wolf and the phase creatures, which have no `Body`: no). For a creature without hands a closed door is a wall: `ai::passable`, `step_toward`, `step_away`, `path_step` and `reach` take the actor, and `try_move` treats the door as a wall for it. A beast whose quarry is behind a closed door can get no closer and forgets it (`notice`, as now). The GDD's "can be closed behind you" then means a swarm or a wolf is left behind.
+- [decision] **Opening costs more than closing.** `cost::OPEN_DOOR` is one and a half turns, for everyone; closing stays one. A pursuer that opens a door you closed has lost half a turn on you each time. The intent says it: `IntentKind::OpensDoor` ("opens the door"), from a `Plan::Open(Dir)` that `decide` turns into the same `TryMove`.
+- [decision] **Caught in the doorway.** A creature that opens a closed door with an awake enemy beside the door tile, one it did not perceive before the door opened, ends off balance (`effect::unbalance`; "The goblin is caught in the doorway."). It cuts both ways: wait beside a door a goblin is shown opening and spend the opening; open a door blind and a goblin on the far side gets it. Dozers don't count, so the castle's sleepers by doors stay an ambush for the player. This is the GDD's "openings are the currency" given a door; drop slice 9 if the owner would rather doors only break sight and hold a chokepoint (Open questions).
+- [decision] **Archers.** The rule "a shove never opens range for nothing" is what protects a player archer; the `ranged` plan, written alongside, may want the same "ranged foe" test (`ai::ranged_foe`) and should reuse it. `GoblinArcher` inherits `Goblin`'s `Morale` and `Rallies`, so archers flee and rally too. This plan designs nothing about shooting. Both plans add branches to `ai::plan` (`ranged`: taking cover; this one: fleeing, opening doors): each touches only its own branches, and whichever lands second rebases onto the other. A boulder (`ranged`) stops a shove like a wall, so `shove_landing` reports it `Stopped` with no change here.
+- [decision] **The bench reports, the owner tunes.** Slices 1, 4, 6, 7, 8 and 9 run `cargo balance` and commit `bench/report.*` with what moved in the slice's as-built note. Numbers in content (`calm`, `again_below`, `LastStand`'s bonus, `OPEN_DOOR`) are first guesses.
 
 ## Slices
 

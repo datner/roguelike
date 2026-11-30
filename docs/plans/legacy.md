@@ -31,51 +31,17 @@ on them; the decisions below say where each one will attach.
 
 ## Decisions
 
-- **Death is final.** On death the character's save file is deleted and a record is appended to the
-  lineage. Today the last save stays and can be continued, which undoes permadeath. `saves.rs`'s rule
-  "no save after death" becomes "no save after death, and the old one is removed".
-- **Deleting a living character counts as a death.** It writes a record (cause: abandoned) like any
-  death, so the ruins and gap rolled at its creation stand. Making and deleting characters can't
-  reroll the ruins.
-- **A record is plain data, not the save**: `legacy::Record { name, origin, turn, ending, place, skills,
-  styles, techniques, discoveries, gear, stash }`. Everything is a name (skill, blueprint, style,
-  dungeon, phase), never an id, so content changes don't break a record: a name that no longer exists
-  is skipped when the ruins are built, never an error. `skills` holds each skill's level, not its XP.
-  `techniques` leaves out abilities, which come from what a creature is and can't be passed on.
-- **A life ends in an `Ending`, not only a death**: `Ending::Died(Cause)` is the only variant this plan
-  builds. Retiring will be another variant, so nothing may assume a record means a death; text says
-  "how it ended". Deeds and judgement will be new record fields (records are versioned), not a
-  reworking of these.
-- **Nobody judges or buries anyone yet.** No one lives at camp before the first retirement, so there is
-  no grave, no epitaph and no tale. The dead are unknown. What they left is their own: the camp they
-  kept, their writings, and whatever was in it. Their **gear died with them in the dungeon** and is
-  recorded but not spawned (a later remains or revenant may use it). If they died in camp it is with
-  the rest.
-- **One lineage per saves directory.** `<saves dir>/legacy.ron` holds the records, newest first,
-  trimmed to `keep` (data) whenever one is added. Every new character in that directory finds the
-  ruins of the last `keep` lives. **One living character per lineage**: a new character can be made
-  only once the last one has died (later, retired), so ruins, gaps and mentors always follow one line.
-  Another lineage is another saves directory.
-- **Records are an input to a new game, like the seed and the origin.** `GameState::new_as` takes
-  `&[Record]`. Ruins are built once, at creation, from a new `rng::stream::LEGACY` stream seeded from
-  the world seed. After that they are ordinary entities in camp and are saved like anything else, and
-  the lineage file is never read again for that character. The same seed, origin and records give the
-  same game. Later lineage state (understandings, recognized origins, places) joins the records as the
-  same kind of input.
-- **The gap is counted in lives and rolled per set of ruins**, at creation: the newest ruins get one
-  roll from the gap table, and each older set gets its newer neighbour's gap plus another roll. So older
-  ruins are never better kept than newer ones, no file is changed when a character is made, and nothing
-  ages during play.
-- **How much a legacy is worth is data**: `data/legacy.ron` sets `keep` and a weighted gap table. Each
-  gap entry has `name` (the words used for it: "a season", "years", "an age"), `weight`, `survives`
-  (the % chance each stashed item lasts), `lesson` (the % of the predecessor's level that a memoir can
-  teach) and `journal` (whether it can still be read). The first numbers are a guess (keep 3; lesson
-  25–50%); tuning them is the vision's open question and comes after playing. Renown will later scale
-  `survives` and how long ruins last; the table is where it will hook in.
-- **The camp keeps what's left in it.** Legacy needs a camp stash and nothing persists in camp today.
-  Items dropped on the camp floor are still there when you come back from a dive. They are `stash` in
-  the record, and in ruins each item survives by the gap's `survives`.
-- **Ruins are spawned from blueprints through channels that already exist:**
+- [decision] **Death is final.** On death the character's save file is deleted and a record is appended to the lineage. Today the last save stays and can be continued, which undoes permadeath. `saves.rs`'s rule "no save after death" becomes "no save after death, and the old one is removed".
+- [decision] **Deleting a living character counts as a death.** It writes a record (cause: abandoned) like any death, so the ruins and gap rolled at its creation stand. Making and deleting characters can't reroll the ruins.
+- [decision] **A record is plain data, not the save**: `legacy::Record { name, origin, turn, ending, place, skills, styles, techniques, discoveries, gear, stash }`. Everything is a name (skill, blueprint, style, dungeon, phase), never an id, so content changes don't break a record: a name that no longer exists is skipped when the ruins are built, never an error. `skills` holds each skill's level, not its XP. `techniques` leaves out abilities, which come from what a creature is and can't be passed on.
+- [decision] **A life ends in an `Ending`, not only a death**: `Ending::Died(Cause)` is the only variant this plan builds. Retiring will be another variant, so nothing may assume a record means a death; text says "how it ended". Deeds and judgement will be new record fields (records are versioned), not a reworking of these.
+- [decision] **Nobody judges or buries anyone yet.** No one lives at camp before the first retirement, so there is no grave, no epitaph and no tale. The dead are unknown. What they left is their own: the camp they kept, their writings, and whatever was in it. Their **gear died with them in the dungeon** and is recorded but not spawned (a later remains or revenant may use it). If they died in camp it is with the rest.
+- [decision] **One lineage per saves directory.** `<saves dir>/legacy.ron` holds the records, newest first, trimmed to `keep` (data) whenever one is added. Every new character in that directory finds the ruins of the last `keep` lives. **One living character per lineage**: a new character can be made only once the last one has died (later, retired), so ruins, gaps and mentors always follow one line. Another lineage is another saves directory.
+- [decision] **Records are an input to a new game, like the seed and the origin.** `GameState::new_as` takes `&[Record]`. Ruins are built once, at creation, from a new `rng::stream::LEGACY` stream seeded from the world seed. After that they are ordinary entities in camp and are saved like anything else, and the lineage file is never read again for that character. The same seed, origin and records give the same game. Later lineage state (understandings, recognized origins, places) joins the records as the same kind of input.
+- [decision] **The gap is counted in lives and rolled per set of ruins**, at creation: the newest ruins get one roll from the gap table, and each older set gets its newer neighbour's gap plus another roll. So older ruins are never better kept than newer ones, no file is changed when a character is made, and nothing ages during play.
+- [decision] **How much a legacy is worth is data**: `data/legacy.ron` sets `keep` and a weighted gap table. Each gap entry has `name` (the words used for it: "a season", "years", "an age"), `weight`, `survives` (the % chance each stashed item lasts), `lesson` (the % of the predecessor's level that a memoir can teach) and `journal` (whether it can still be read). The first numbers are a guess (keep 3; lesson 25–50%); tuning them is the vision's open question and comes after playing. Renown will later scale `survives` and how long ruins last; the table is where it will hook in.
+- [decision] **The camp keeps what's left in it.** Legacy needs a camp stash and nothing persists in camp today. Items dropped on the camp floor are still there when you come back from a dive. They are `stash` in the record, and in ruins each item survives by the gap's `survives`.
+- [decision] **Ruins are spawned from blueprints through channels that already exist:**
   - **Abandoned camp** (`AbandonedCamp.ron`): a ruined tent feature at the ruin spot, with a `Note` part
     giving only what can be seen ("An abandoned camp, left years ago."). Whose it was is learned by
     reading what is in it, not given.
@@ -89,12 +55,9 @@ on them; the decisions below say where each one will attach.
     requirements, met or not. The inspiration still needs stakes. If the gap makes the journal
     unreadable, it spawns as a ruined page that teaches nothing.
   - **Stash**: each surviving item is spawned by blueprint name around the ruin spot.
-- **Where ruins go is camp data**: `camp.ron` marks ruin spots, one per kept record, newest nearest the
-  fire. A camp with no records is the camp of today.
-- **Cause of death is recorded where it happens**: `Command::Die` gains `cause: Cause` (`By(Entity)`,
-  meaning a killer whose name is read at death, or `Of(String)`, for "burned" or "bled out"). Every
-  path that pushes `Die` says why. Later, when tales are told, this is the fact a teller reads.
-- New ADR **0026 — Legacy**, written in slice 1 and amended in each slice.
+- [decision] **Where ruins go is camp data**: `camp.ron` marks ruin spots, one per kept record, newest nearest the fire. A camp with no records is the camp of today.
+- [decision] **Cause of death is recorded where it happens**: `Command::Die` gains `cause: Cause` (`By(Entity)`, meaning a killer whose name is read at death, or `Of(String)`, for "burned" or "bled out"). Every path that pushes `Die` says why. Later, when tales are told, this is the fact a teller reads.
+- [decision] New ADR **0026 — Legacy**, written in slice 1 and amended in each slice.
 
 ## Slices
 

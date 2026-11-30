@@ -21,18 +21,11 @@ generated cave whose exit leads nowhere.
 
 ## Decisions
 
-- **Dungeons reroll every dive** (the vision's first open question). A floor's seed mixes the world seed,
-  the dungeon, the phase, the dive number and the floor; dropping the dive number from the mix would make
-  each phase keep its layout instead, a one-line change if the answer changes.
-- **Only the current place exists.** Leaving a floor forgets it: going down makes a new floor, going up
-  ends the dive. Camp is rebuilt from data on every visit; nothing left there persists yet (a stash is a
-  follow-up, needed by legacy).
-- **What comes along:** the player, everything they hold, their timed effects, and their summons (placed
-  next to them on arrival). Everything else on the floor is despawned.
-- **Keys:** `>` goes down stairs, `<` goes up (from floor 1 that is back to camp), `W` waits for a phase
-  (camp only). All three are free in both key maps.
-- **`term` is frozen** (`term/CLAUDE.md`): it gets the `>`/`<` bindings so it stays playable, and the
-  phase chooser's one-line fallback. Everything else is `front` + `gui`.
+- [decision] **Dungeons reroll every dive** (the vision's first open question). A floor's seed mixes the world seed, the dungeon, the phase, the dive number and the floor; dropping the dive number from the mix would make each phase keep its layout instead, a one-line change if the answer changes.
+- [decision] **Only the current place exists.** Leaving a floor forgets it: going down makes a new floor, going up ends the dive. Camp is rebuilt from data on every visit; nothing left there persists yet (a stash is a follow-up, needed by legacy).
+- [decision] **What comes along:** the player, everything they hold, their timed effects, and their summons (placed next to them on arrival). Everything else on the floor is despawned.
+- [decision] **Keys:** `>` goes down stairs, `<` goes up (from floor 1 that is back to camp), `W` waits for a phase (camp only). All three are free in both key maps.
+- [decision] **`term` is frozen** (`term/CLAUDE.md`): it gets the `>`/`<` bindings so it stays playable, and the phase chooser's one-line fallback. Everything else is `front` + `gui`.
 
 ## Slices
 

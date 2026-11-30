@@ -104,7 +104,7 @@ outline() {
 
 # Prints what one plan breaks of the format, nothing if it follows it.
 lacks() {
-  local plan=$1 line in_slices=0 n=0 undone=""
+  local plan=$1 line in_slices=0 in_decisions=0 fence=0 n=0 undone=""
   [[ $(body "$plan" | rg -m1 -v '^$' || true) == '# Plan: '* ]] ||
     echo "$plan: first line (after the frontmatter) is not '# Plan: <title>'"
   rg -q '^Summary: \S' "$plan" || echo "$plan: no 'Summary: <one sentence>' line"
@@ -114,8 +114,14 @@ lacks() {
   unfinished() { [[ -z $undone ]] || echo "$plan: '$undone' has no 'Done when:' line"; undone=""; }
   while IFS= read -r line; do
     case $line in
-    '## Slices') in_slices=1 ;;
-    '## '*) unfinished; in_slices=0 ;;
+    '## Decisions') in_decisions=1 ;;
+    '```'*) fence=$((!fence)) ;;
+    '- '* | [0-9]*'. '*)
+      ((in_decisions && !fence)) && [[ ! $line =~ ^-\ \[[a-z-]+\]\ [^[:space:]] ]] &&
+        echo "$plan: a decision is not one '- [decision] …' line: '${line:0:60}'"
+      ;;
+    '## Slices') in_slices=1 in_decisions=0 fence=0 ;;
+    '## '*) unfinished; in_slices=0 in_decisions=0 fence=0 ;;
     'Done when: '?*) ((in_slices)) && undone="" ;;
     '### '*)
       unfinished

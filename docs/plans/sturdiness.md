@@ -23,27 +23,12 @@ plan adds the health layers and the recovery that refills them.
 
 ## Decisions
 
-- **Origins start at different health**, written in each origin's blueprint (the pit fighter 26, the
-  duelist 20, the wanderer 20, the hedge mage 16). Data, not a formula: stats are the same for every
-  origin today.
-- **Toughness is a skill trained by being hurt in a fight** (Defence domain). Damage dealt by an enemy
-  (a blow, a shot, a spell, an effect it caused) trains it through `skill::train`, so stakes,
-  familiarity and novelty apply: a new kind of foe teaches more than the hundredth goblin. Practice
-  never trains it. A fall is not a fight.
-- **Toughness pays off in max health**: a `Hardiness { per_level }` part (2 on `Player`) makes max
-  health the blueprint's base plus `per_level` × Toughness level. The base is kept in `BaseHealth`;
-  max health is refreshed whenever Toughness trains, and the gain is healed (growing tougher doesn't
-  leave you hurt). One place pays it off (`health::refresh`), as the skills ADR asks.
-- **Regeneration heals a share of max health**, not a point: `Regeneration { share }` is a percent of
-  max per tick (5), so a rest takes as long at 40 health as at 20; the floor budget was already a
-  percent of max.
-- **Recovery is a skill trained by healing real wounds** (Defence). Health lost to an enemy on a floor
-  is owed (`Wounds`); each point regeneration pays back trains Recovery through `skill::gain`. Healing
-  from idle (nothing owed) teaches nothing, so resting can't be farmed. Recovery shortens the
-  regeneration interval (10% per level) and deepens the floor budget (+10 percentage points per
-  level): careful play gets its own reward.
-- **Legible enough**: Toughness is part of max health, not a stat of its own; the skills tab shows
-  the level. A breakdown of max health belongs to the vision's numbers-explain-themselves work.
+- [decision] **Origins start at different health**, written in each origin's blueprint (the pit fighter 26, the duelist 20, the wanderer 20, the hedge mage 16). Data, not a formula: stats are the same for every origin today.
+- [decision] **Toughness is a skill trained by being hurt in a fight** (Defence domain). Damage dealt by an enemy (a blow, a shot, a spell, an effect it caused) trains it through `skill::train`, so stakes, familiarity and novelty apply: a new kind of foe teaches more than the hundredth goblin. Practice never trains it. A fall is not a fight.
+- [decision] **Toughness pays off in max health**: a `Hardiness { per_level }` part (2 on `Player`) makes max health the blueprint's base plus `per_level` × Toughness level. The base is kept in `BaseHealth`; max health is refreshed whenever Toughness trains, and the gain is healed (growing tougher doesn't leave you hurt). One place pays it off (`health::refresh`), as the skills ADR asks.
+- [decision] **Regeneration heals a share of max health**, not a point: `Regeneration { share }` is a percent of max per tick (5), so a rest takes as long at 40 health as at 20; the floor budget was already a percent of max.
+- [decision] **Recovery is a skill trained by healing real wounds** (Defence). Health lost to an enemy on a floor is owed (`Wounds`); each point regeneration pays back trains Recovery through `skill::gain`. Healing from idle (nothing owed) teaches nothing, so resting can't be farmed. Recovery shortens the regeneration interval (10% per level) and deepens the floor budget (+10 percentage points per level): careful play gets its own reward.
+- [decision] **Legible enough**: Toughness is part of max health, not a stat of its own; the skills tab shows the level. A breakdown of max health belongs to the vision's numbers-explain-themselves work.
 
 ## Slices
 

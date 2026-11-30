@@ -26,123 +26,42 @@ the cause found in the code first and pinned by a test that fails before the fix
 
 ## Decisions
 
-**What the technique finding is (the root cause).** No save is polluted and nothing appends: the
-owner's save (`~/Library/Application Support/roguelike/saves/Datner.ron`, version 69) holds each
-technique once. The bow-dancing plan (slice 5) made push kick, trip and parting shot steps 1–3 of
-a `Steps` form, "the bow dance". `TechniqueView.step` is "which step, of how many steps of the
-group the player knows", so the trip, known from the start, became "step 2 of 2" when bow dancing
-invented the push kick and "2 of 3" with the parting shot: a static index that grows, not a
-chain's progress. "with Bow dancing" is the trip's style bonus while bow dancing is followed
-(`TechniqueView.styled`). Under it, forms do not work as the owner means either: a chain lasts
-`within: 200` ticks whatever the actor does meanwhile, so a wait between steps still continues it,
-and each step recharges on its own from the moment it is performed, so the opener's recharge runs
-while the chain is still going.
+- [decision] **What the technique finding is (the root cause).** No save is polluted and nothing appends: the owner's save (`~/Library/Application Support/roguelike/saves/Datner.ron`, version 69) holds each technique once. The bow-dancing plan (slice 5) made push kick, trip and parting shot steps 1–3 of a `Steps` form, "the bow dance". `TechniqueView.step` is "which step, of how many steps of the group the player knows", so the trip, known from the start, became "step 2 of 2" when bow dancing invented the push kick and "2 of 3" with the parting shot: a static index that grows, not a chain's progress. "with Bow dancing" is the trip's style bonus while bow dancing is followed (`TechniqueView.styled`). Under it, forms do not work as the owner means either: a chain lasts `within: 200` ticks whatever the actor does meanwhile, so a wait between steps still continues it, and each step recharges on its own from the moment it is performed, so the opener's recharge runs while the chain is still going.
 
-**A form is a chain.** A form is the techniques sharing a `Combo` group, in the order of `step`. A
-chain is one go at a form: it opens when the actor performs the form's first step, and stays open
-only while each action of the actor is the form's next step.
-- It ends when the actor's next action is anything else (a move, a wait, another technique, a
-  refused-then-chosen other action: whatever reaches `time::submit` for the player or `time::act`
-  for a creature), or when the step just performed has no next step the actor knows.
-- When it ends, the form's first step (the opener) starts its recharge (its `recharge`, scaled by
-  its style bonuses, as today) at that tick. Steps after the first start no recharge of their own.
-- While a chain is open, the opener is not ready ("Your horizontal slash is not ready."), so it
-  cannot restart the form mid-chain.
-- `Performed` exists only while a chain is open; it is removed when the chain ends. Its `run` is
-  renamed `chain` (the steps so far), since "run" is the bench's word. `Combo.within` is dropped:
-  the window is the next action, not a span of ticks. Why not ticks: an actor's next action comes
-  after its own action's cost, which speed and sprinting change; "the next action" is what the
-  owner said and needs no number.
-- This is not timed state (ADR 0006): a chain is a fact about the actor's last action. The
-  recharge it starts is the usual `Recharging { start, duration }`.
-- A technique with no `Combo` recharges at performing, as today.
+- [decision] **A form is a chain.** A form is the techniques sharing a `Combo` group, in the order of `step`. A chain is one go at a form: it opens when the actor performs the form's first step, and stays open only while each action of the actor is the form's next step.
+- [decision] It ends when the actor's next action is anything else (a move, a wait, another technique, a refused-then-chosen other action: whatever reaches `time::submit` for the player or `time::act` for a creature), or when the step just performed has no next step the actor knows.
+- [decision] When it ends, the form's first step (the opener) starts its recharge (its `recharge`, scaled by its style bonuses, as today) at that tick. Steps after the first start no recharge of their own.
+- [decision] While a chain is open, the opener is not ready ("Your horizontal slash is not ready."), so it cannot restart the form mid-chain.
+- [decision] `Performed` exists only while a chain is open; it is removed when the chain ends. Its `run` is renamed `chain` (the steps so far), since "run" is the bench's word. `Combo.within` is dropped: the window is the next action, not a span of ticks. Why not ticks: an actor's next action comes after its own action's cost, which speed and sprinting change; "the next action" is what the owner said and needs no number.
+- [decision] This is not timed state (ADR 0006): a chain is a fact about the actor's last action. The recharge it starts is the usual `Recharging { start, duration }`.
+- [decision] A technique with no `Combo` recharges at performing, as today.
 
-**The list shows a form as one row.** `ComboDisplay` and `Combo.display` are dropped: with the bow
-dance gone no `Steps` form is left, and the owner reads a form as one thing. A form the player knows
-two or more steps of is one row: the next step while a chain is open, else the opener. Its
-`step` is `Some((next step, steps known))`, so "step 2 of 3" now says where the chain is. Its
-`recharge` and `recharging` are the opener's. A form of one known step is a plain row (as today).
+- [decision] **The list shows a form as one row.** `ComboDisplay` and `Combo.display` are dropped: with the bow dance gone no `Steps` form is left, and the owner reads a form as one thing. A form the player knows two or more steps of is one row: the next step while a chain is open, else the opener. Its `step` is `Some((next step, steps known))`, so "step 2 of 3" now says where the chain is. Its `recharge` and `recharging` are the opener's. A form of one known step is a plain row (as today).
 
-**The bow dance is dropped.** Push kick, trip and parting shot lose their `combo` and stand alone.
-Bow dancing keeps their style bonuses (data, shown as "with Bow dancing" while followed): they are
-what following the style gives, built and ruled in the bow-dancing plan. Whether the note should say
-what the bonus is, or the bonuses go, is the owner's (Open questions).
+- [decision] **The bow dance is dropped.** Push kick, trip and parting shot lose their `combo` and stand alone. Bow dancing keeps their style bonuses (data, shown as "with Bow dancing" while followed): they are what following the style gives, built and ruled in the bow-dancing plan. Whether the note should say what the bonus is, or the bonuses go, is the owner's (Open questions).
 
-**Saves.** `Combo` and `Performed` change, so `SAVE_VERSION` goes up once, in slice 1. Older saves
-are refused, not migrated (ADR 0008); the title menu marks them outdated. Slices 5 and 6 add saved
-markers and bump it again. Breaking saves is fine in this project.
+- [decision] **Saves.** `Combo` and `Performed` change, so `SAVE_VERSION` goes up once, in slice 1. Older saves are refused, not migrated (ADR 0008); the title menu marks them outdated. Slices 5 and 6 add saved markers and bump it again. Breaking saves is fine in this project.
 
-**`f f`.** A new `AimInput::Fire`, bound to `f` in `gui`'s cursor map. While the cursor aims the
-wielded launcher (`Shot::Fire`) it does what `Confirm` does; in any other cursor (throw, cast,
-technique, look) it does nothing. The flow rule is `front`'s (`targeting.rs`), the key is `gui`'s.
+- [decision] **`f f`.** A new `AimInput::Fire`, bound to `f` in `gui`'s cursor map. While the cursor aims the wielded launcher (`Shot::Fire`) it does what `Confirm` does; in any other cursor (throw, cast, technique, look) it does nothing. The flow rule is `front`'s (`targeting.rs`), the key is `gui`'s.
 
-**The gait is for auto turns only.** `sound/player.rs`'s gait (`GAIT`, one footfall per 170 ms per
-walker) exists because an auto turn comes every 25 ms. A turn the player keyed plays every footfall
-(the visitor's and the others'), still under the cap of eight. `App` already knows which is which
-(`session.auto()`); it passes it to `hear_turn`. The merge of two same cues within 40 ms (`SAME`)
-is within one turn's soundings, so it never eats a manual step and stays.
+- [decision] **The gait is for auto turns only.** `sound/player.rs`'s gait (`GAIT`, one footfall per 170 ms per walker) exists because an auto turn comes every 25 ms. A turn the player keyed plays every footfall (the visitor's and the others'), still under the cap of eight. `App` already knows which is which (`session.auto()`); it passes it to `hear_turn`. The merge of two same cues within 40 ms (`SAME`) is within one turn's soundings, so it never eats a manual step and stays.
 
-**A sleeper is noted on first sight.** The first time a sleeper is in the player's view (as
-`sleep::seen_sleepers(state, false)` sees it, after `fov::update`, beside `lore::sight` in
-`Command::UpdateFov`), it gets the saved marker `Noted` and the log says "The goblin is asleep."
-(`Subject::sentence("be", "asleep")`), one line per sleeper, in manual play too. A sleeper is
-noted once ever, even if it wakes and sleeps again. Auto-explore stops after a step that noted a
-sleeper (it counts `Noted` before and after, as it counts unfound items); pressing `x` again goes
-on, keeping out of its hearing as today. Travel (`travel_step`) is unchanged.
+- [decision] **A sleeper is noted on first sight.** The first time a sleeper is in the player's view (as `sleep::seen_sleepers(state, false)` sees it, after `fov::update`, beside `lore::sight` in `Command::UpdateFov`), it gets the saved marker `Noted` and the log says "The goblin is asleep." (`Subject::sentence("be", "asleep")`), one line per sleeper, in manual play too. A sleeper is noted once ever, even if it wakes and sleeps again. Auto-explore stops after a step that noted a sleeper (it counts `Noted` before and after, as it counts unfound items); pressing `x` again goes on, keeping out of its hearing as today. Travel (`travel_step`) is unchanged.
 
-**Pick up means everything reachable.** Today auto-explore's item targets are floor items without
-`Found`, and its pick-up fires only when a step found a new one. But a yield seen falling
-(`craft::leave_yields`), a landed missile (`ranged::land`: thrown things and arrows) and a dropped
-item (`command::drop_item`) are marked `Found` at once, so after a fight nothing is left to
-target. The cause is that `Found` means "announced", not "dealt with". The fix:
-- New saved marker `Left`: an item the player dropped on purpose (`drop_item` with the player as
-  actor), including what is stashed at camp. Auto-explore never takes a `Left` item back.
-- With `ExploreItems::PickUp`, the first target is every remembered floor item (in
-  `state.remembered_items`) that is not `Left` and is reachable along the quiet paths, found or not;
-  stepping onto a tile with such items picks them up (a turn), whether or not the step found them.
-- After that pick-up turn, any item still under the player is marked `Left`, so a thing that
-  cannot be picked up is never walked back to forever.
-- `Find` and `Stop` are unchanged: they still mean unfound items.
+**Pick up means everything reachable.** Today auto-explore's item targets are floor items without `Found`, and its pick-up fires only when a step found a new one. But a yield seen falling (`craft::leave_yields`), a landed missile (`ranged::land`: thrown things and arrows) and a dropped item (`command::drop_item`) are marked `Found` at once, so after a fight nothing is left to target. The cause is that `Found` means "announced", not "dealt with". The fix:
+- [decision] New saved marker `Left`: an item the player dropped on purpose (`drop_item` with the player as actor), including what is stashed at camp. Auto-explore never takes a `Left` item back.
+- [decision] With `ExploreItems::PickUp`, the first target is every remembered floor item (in `state.remembered_items`) that is not `Left` and is reachable along the quiet paths, found or not; stepping onto a tile with such items picks them up (a turn), whether or not the step found them.
+- [decision] After that pick-up turn, any item still under the player is marked `Left`, so a thing that cannot be picked up is never walked back to forever.
+- [decision] `Find` and `Stop` are unchanged: they still mean unfound items.
 
-**Explore by value, and leave slivers.** Auto-explore's frontier (known open ground next to
-unseen ground, `explore::is_frontier`) is chosen nearest-first today (`Paths.order`). With a sight
-radius of 8 in winding caves, the nearest frontier is often a pocket behind a corner while a big
-opening waits, and corner tiles a shadowcast never shows stay frontiers until walked to: hence the
-second pass. The fix:
-- A frontier's **value** is how many unseen tiles a visit there would likely show: the unseen
-  tiles within `fov::sight_radius` of it that `fov::compute` sees from it on the known map with
-  unseen tiles taken as wall: what a visit would show of the unknown edge. (Ruled 2026-11-17 after
-  the first try: taken as open, the rock behind every corner counts as ground to see, every
-  frontier scores 6 to 40+, and corners cannot be told from openings; taken as wall is the only
-  value that ranks corners low.) Frontier tiles 8-adjacent to each other are one cluster; a cluster's
-  value is its best tile's, and its distance its nearest tile's.
-- The target is the cluster with the highest value per step of travel (`value / (distance + K)`),
-  among the nearest `N` clusters by path, so the cost stays bounded. Ties go to path order, so it
-  stays deterministic.
-- A **sliver** is a cluster whose value is under `SLIVER`. Two passes (ruled 2026-11-17): once the
-  stairs down are known, the first explore on a floor passes slivers over, walks to the stairs and
-  stops with "Only nooks and crannies are left; explore again to search them." (`NOOKS`). Exploring
-  again on that floor (`GameState::explore_slivers`, saved, reset with each floor) explores
-  everything left, slivers included, so a skipped item is the player's choice, not a loss. While
-  the stairs are unknown, slivers are explored, since one may hide the way down. Auto-explore does
-  not stop the moment the stairs are seen: that would skip loot. The floor bot's camp walk
-  (`floors::enter`) presses explore again after a `NOOKS` stop.
-- `K`, `N` and `SLIVER` are named constants in `explore.rs`, set by the measure (slice 7), not by
-  guess. Start from `K = 4`, `N = 8`, `SLIVER = 12` (tuned between 8 and 12).
-- Vision is not changed: the measure says whether a wider sight would matter more than targeting,
-  and a change there is a follow-up, not this plan.
+**Explore by value, and leave slivers.** Auto-explore's frontier (known open ground next to unseen ground, `explore::is_frontier`) is chosen nearest-first today (`Paths.order`). With a sight radius of 8 in winding caves, the nearest frontier is often a pocket behind a corner while a big opening waits, and corner tiles a shadowcast never shows stay frontiers until walked to: hence the second pass. The fix:
+- [decision] A frontier's **value** is how many unseen tiles a visit there would likely show: the unseen tiles within `fov::sight_radius` of it that `fov::compute` sees from it on the known map with unseen tiles taken as wall: what a visit would show of the unknown edge. (Ruled 2026-11-17 after the first try: taken as open, the rock behind every corner counts as ground to see, every frontier scores 6 to 40+, and corners cannot be told from openings; taken as wall is the only value that ranks corners low.) Frontier tiles 8-adjacent to each other are one cluster; a cluster's value is its best tile's, and its distance its nearest tile's.
+- [decision] The target is the cluster with the highest value per step of travel (`value / (distance + K)`), among the nearest `N` clusters by path, so the cost stays bounded. Ties go to path order, so it stays deterministic.
+- [decision] A **sliver** is a cluster whose value is under `SLIVER`. Two passes (ruled 2026-11-17): once the stairs down are known, the first explore on a floor passes slivers over, walks to the stairs and stops with "Only nooks and crannies are left; explore again to search them." (`NOOKS`). Exploring again on that floor (`GameState::explore_slivers`, saved, reset with each floor) explores everything left, slivers included, so a skipped item is the player's choice, not a loss. While the stairs are unknown, slivers are explored, since one may hide the way down. Auto-explore does not stop the moment the stairs are seen: that would skip loot. The floor bot's camp walk (`floors::enter`) presses explore again after a `NOOKS` stop.
+- [decision] `K`, `N` and `SLIVER` are named constants in `explore.rs`, set by the measure (slice 7), not by guess. Start from `K = 4`, `N = 8`, `SLIVER = 12` (tuned between 8 and 12).
+- [decision] Vision is not changed: the measure says whether a wider sight would matter more than targeting, and a change there is a follow-up, not this plan.
 
-**The measure.** An ignored test, `explore::tests::explore_cost`, plays the first floor of the
-dungeon the floor bot dives (as `balance/floors.rs` builds it from `testkit::data()`) for seeds
-1 to 10, with every creature but the player despawned and `ExploreItems::Find`, calling
-`explore_step` until it stops. Per seed it prints the steps taken, the **tail** (steps after the
-player had seen 90% of the open tiles they end up seeing), the open tiles seen, remembered items
-left unfound, and whether the stairs are known; then the sums. The walk to the stairs that ends
-the first pass (the trailing steps headed for `Target::Stairs`) is not tail (ruled 2026-11-17).
-After the first pass it explores again and prints the second pass's steps, open tiles seen and
-unfound items. `cargo test -p game explore_cost --
---ignored --nocapture`. It asserts nothing about the numbers (content moves them), only that it
-ends.
+- [decision] **The measure.** An ignored test, `explore::tests::explore_cost`, plays the first floor of the dungeon the floor bot dives (as `balance/floors.rs` builds it from `testkit::data()`) for seeds 1 to 10, with every creature but the player despawned and `ExploreItems::Find`, calling `explore_step` until it stops. Per seed it prints the steps taken, the **tail** (steps after the player had seen 90% of the open tiles they end up seeing), the open tiles seen, remembered items left unfound, and whether the stairs are known; then the sums. The walk to the stairs that ends the first pass (the trailing steps headed for `Target::Stairs`) is not tail (ruled 2026-11-17). After the first pass it explores again and prints the second pass's steps, open tiles seen and unfound items. `cargo test -p game explore_cost -- --ignored --nocapture`. It asserts nothing about the numbers (content moves them), only that it ends.
 
 ## Slices
 

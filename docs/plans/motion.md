@@ -21,81 +21,37 @@ game do not change by one number.
 
 ## Decisions
 
-- **Motion is the frontend's, from the effects stream.** `game` stays instantaneous and
-  deterministic; it says what happened in `game::fx` (ADR 0022) and `gui` plays it on the
-  frame clock. Nothing in `game` waits for an animation or reads a clock. The stream gains
-  what motion needs and nothing else: `Fx::Move { who, from, to, how }` (`how`: step, shoved,
-  leapt), `Fx::Strike { from, at, weight }`, and `Fx::Death` carries the glyph that died and
-  the tile the killing blow came from. `who` is the entity's `SpawnSeq`, so `gui` can follow
-  one creature across several effects without an `Entity`.
-- **A blow's weight is the game's to say**, in three steps, from numbers combat already has:
-  `Light` (under 15% of the struck's full health, or any miss, graze or blocked blow), `Solid`,
-  and `Heavy` (40% or more of full health, or a blow that spent an opening). Why in `game`: weight is a fact about the blow, and
-  `sound` will read the same field.
-- **Lengths follow importance** (GDD): the times below are constants in `gui/src/fx.rs`, in one
-  table, tuned by the owner's play, not by the bench.
+- [decision] **Motion is the frontend's, from the effects stream.** `game` stays instantaneous and deterministic; it says what happened in `game::fx` (ADR 0022) and `gui` plays it on the frame clock. Nothing in `game` waits for an animation or reads a clock. The stream gains what motion needs and nothing else: `Fx::Move { who, from, to, how }` (`how`: step, shoved, leapt), `Fx::Strike { from, at, weight }`, and `Fx::Death` carries the glyph that died and the tile the killing blow came from. `who` is the entity's `SpawnSeq`, so `gui` can follow one creature across several effects without an `Entity`.
+- [decision] **A blow's weight is the game's to say**, in three steps, from numbers combat already has: `Light` (under 15% of the struck's full health, or any miss, graze or blocked blow), `Solid`, and `Heavy` (40% or more of full health, or a blow that spent an opening). Why in `game`: weight is a fact about the blow, and `sound` will read the same field.
+- [decision] **Lengths follow importance** (GDD): the times below are constants in `gui/src/fx.rs`, in one table, tuned by the owner's play, not by the bench.
 
-  | Motion | Length | Shape |
-  | --- | --- | --- |
-  | a step | 90 ms | the glyph eases from tile to tile; the player's and every creature's in view at once |
-  | a shove or leap | 140 ms | the same, faster in and slow to stop |
-  | a lean | 120 ms | the attacker moves a third of a tile toward the struck and back; contact at 50 ms |
-  | a recoil | 110 ms | from contact, the struck moves a fifth of a tile away and back (a quarter and 160 ms when `Heavy`) |
-  | the held frame | 0, 40 or 110 ms | at contact, by weight: every motion on the map stops, the struck tile is in reverse video |
-  | a death | 450 ms | after the recoil: the glyph holds, then sinks through the palette's blood colour to the ground beneath |
-  | the player's death | 1.5 s | the same, slower, the light closing to nothing before the account |
+| Motion | Length | Shape |
+| --- | --- | --- |
+| a step | 90 ms | the glyph eases from tile to tile; the player's and every creature's in view at once |
+| a shove or leap | 140 ms | the same, faster in and slow to stop |
+| a lean | 120 ms | the attacker moves a third of a tile toward the struck and back; contact at 50 ms |
+| a recoil | 110 ms | from contact, the struck moves a fifth of a tile away and back (a quarter and 160 ms when `Heavy`) |
+| the held frame | 0, 40 or 110 ms | at contact, by weight: every motion on the map stops, the struck tile is in reverse video |
+| a death | 450 ms | after the recoil: the glyph holds, then sinks through the palette's blood colour to the ground beneath |
+| the player's death | 1.5 s | the same, slower, the light closing to nothing before the account |
 
   A light hit is over in about 200 ms and a heavy kill in under a second; only the player's
   death takes the GDD's second and a half.
-- **Input never waits.** A key pressed during motion is taken at once: the motion in play
-  finishes instantly (as `Effects::finish` does today) and the turn resolves. The one
-  exception is the held frame, which a held-down key's repeats do not cut, so walking into a
-  fight by holding a direction still shows the blow; a fresh press cuts it. A turn's effects
-  play in the order the stream gives them, one actor's lean and recoil after another's, and a
-  turn whose motions would total over 600 ms plays its creature actors together instead.
-  Auto runs (explore, travel, rest) shorten a step to the auto step's delay and skip leans of
-  things out of view.
-- **The view slides, not only the visitor.** The camera follows the player
-  (`game::camera`), so when it scrolls every tile jumps a cell. `gui` eases the camera's
-  origin over the step's length, and draws creatures at eased positions over the ground that
-  is under them. For that the grid must give the ground beneath a creature: `render_layers`
-  returns the creature glyphs as a separate list (tile, cell, `SpawnSeq`), and the cell grid
-  without them. Why not ease only glyphs: a scroll that jumps while the visitor glides reads
-  as a stutter.
-- **A death is seen and is not bright.** The red flash on a dying tile is dropped (look rule 7:
-  blood is dull, no red glow). The glyph recoils, holds for the blow's held frame, and sinks
-  through the palette's blood colour into the ground; what it leaves (a corpse, blood) is
-  already on the grid beneath.
-- **The living ground, in the Stillness, moves slowly and slightly.** The bible has the
-  Stillness nearly without sound; its motion is the same. Each is a function of the tile and
-  the frame clock, never of `GameState.rngs`:
+- [decision] **Input never waits.** A key pressed during motion is taken at once: the motion in play finishes instantly (as `Effects::finish` does today) and the turn resolves. The one exception is the held frame, which a held-down key's repeats do not cut, so walking into a fight by holding a direction still shows the blow; a fresh press cuts it. A turn's effects play in the order the stream gives them, one actor's lean and recoil after another's, and a turn whose motions would total over 600 ms plays its creature actors together instead. Auto runs (explore, travel, rest) shorten a step to the auto step's delay and skip leans of things out of view.
+- [decision] **The view slides, not only the visitor.** The camera follows the player (`game::camera`), so when it scrolls every tile jumps a cell. `gui` eases the camera's origin over the step's length, and draws creatures at eased positions over the ground that is under them. For that the grid must give the ground beneath a creature: `render_layers` returns the creature glyphs as a separate list (tile, cell, `SpawnSeq`), and the cell grid without them. Why not ease only glyphs: a scroll that jumps while the visitor glides reads as a stutter.
+- [decision] **A death is seen and is not bright.** The red flash on a dying tile is dropped (look rule 7: blood is dull, no red glow). The glyph recoils, holds for the blow's held frame, and sinks through the palette's blood colour into the ground; what it leaves (a corpse, blood) is already on the grid beneath.
+- [decision] **The living ground, in the Stillness, moves slowly and slightly.** The bible has the Stillness nearly without sound; its motion is the same. Each is a function of the tile and the frame clock, never of `GameState.rngs`:
   - *Water* swaps between `~` and `≈` and breathes a tenth in brightness, each tile on its own
     slow period (4 to 7 s, from a hash of its position), so a pool never pulses as one.
   - *Grass* leans (`"` to `'` and back, 300 ms) when something steps onto it or off it, read
     from `Fx::Move`, on tiles in view. The GDD's "grass bends where something hides" waits for
     hiding to be a rule: nothing hides today, and a tell with no rule behind it would lie.
   - *Embers* are not on this floor; they belong to fire and to the Embers (out of scope).
-- **One weather: dust in the light.** In the Caves in the Stillness the air holds dust that is
-  seen only inside the held light: sparse `·` motes (about one to twelve lit tiles), drawn
-  between glyphs at sub-cell positions, as bright as the light is strong where they hang,
-  drifting a tile in ten seconds and turning when the visitor passes. Weather is data: a phase
-  in `data/phases.ron` carries `weather: Some((kind: Dust, density, drift))` and the other
-  phases carry `None` until `seasons-seen`. It is the frontend's (a rule never reads it), and
-  it is the only motion that plays when nothing has happened.
-- **Motion can be turned off.** One key (F3) and a `--still` flag set every length to nil and
-  stop the ground and the dust; the light's flicker stays. Why: a player who is made ill by
-  motion, and shots that must not move.
-- **The frame budget holds** (ADR 0031): under 8 ms a frame on a full map view in release, with
-  a step, a blow, water and dust all in play. Measured in slice 7 by the test that measured the
-  flicker; if it cannot be held, stop and say which motion costs it.
-- **Shots are strips on the stopped clock.** Each motion gets a strip (four or five frames at
-  named times) so a change is checked without running the window. A strip sets the stopped
-  clock and `App.started` before its first frame (the `fx` flake of `look` slice 5).
-- **The gate needs a capture.** `scripts/capture.sh` plays a recorded fight (a seed and a key
-  list) through the headless window at 30 frames a second on a stepped clock and writes the
-  frames, then `ffmpeg` (added to the dev shell) joins them into an mp4 and a gif. Why here:
-  the gate's first line is a thirty-second capture, and nobody may run the window from a
-  session.
+- [decision] **One weather: dust in the light.** In the Caves in the Stillness the air holds dust that is seen only inside the held light: sparse `·` motes (about one to twelve lit tiles), drawn between glyphs at sub-cell positions, as bright as the light is strong where they hang, drifting a tile in ten seconds and turning when the visitor passes. Weather is data: a phase in `data/phases.ron` carries `weather: Some((kind: Dust, density, drift))` and the other phases carry `None` until `seasons-seen`. It is the frontend's (a rule never reads it), and it is the only motion that plays when nothing has happened.
+- [decision] **Motion can be turned off.** One key (F3) and a `--still` flag set every length to nil and stop the ground and the dust; the light's flicker stays. Why: a player who is made ill by motion, and shots that must not move.
+- [decision] **The frame budget holds** (ADR 0031): under 8 ms a frame on a full map view in release, with a step, a blow, water and dust all in play. Measured in slice 7 by the test that measured the flicker; if it cannot be held, stop and say which motion costs it.
+- [decision] **Shots are strips on the stopped clock.** Each motion gets a strip (four or five frames at named times) so a change is checked without running the window. A strip sets the stopped clock and `App.started` before its first frame (the `fx` flake of `look` slice 5).
+- [decision] **The gate needs a capture.** `scripts/capture.sh` plays a recorded fight (a seed and a key list) through the headless window at 30 frames a second on a stepped clock and writes the frames, then `ffmpeg` (added to the dev shell) joins them into an mp4 and a gif. Why here: the gate's first line is a thirty-second capture, and nobody may run the window from a session.
 
 ## Slices
 

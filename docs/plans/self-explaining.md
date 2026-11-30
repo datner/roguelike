@@ -36,44 +36,26 @@ only once both fixes are committed.
 
 **Explanations.**
 
-- **One data file, its own concern.** `data/explanations.ron` holds what each skill, proficiency,
-  style and principle does, in three maps:
-  ```ron
-  (
-      skills: { "Melee": "…", … },            // every entry of skills.ron, by name
-      blueprints: { "Footwork": "…", "Fencing": "…", … }, // every blueprint with `Proficiency` or `Style`
-      principles: { Riposte: "…", … },        // every `Does` variant
-  )
-  ```
+- [decision] **One data file, its own concern.** `data/explanations.ron` holds what each skill, proficiency, style and principle does, in three maps:
+
+```ron
+(
+    skills: { "Melee": "…", … },            // every entry of skills.ron, by name
+    blueprints: { "Footwork": "…", "Fencing": "…", … }, // every blueprint with `Proficiency` or `Style`
+    principles: { Riposte: "…", … },        // every `Does` variant
+)
+```
   Why one file: the texts have three homes (skills in `skills.ron`, blueprints, `Does` variants in
   code, which have no data home at all), so words beside each would be three mechanisms with a
   check each; one file is one mechanism and one check. Picked over an `Explains` part per
   blueprint plus an entry per skill plus a map for principles.
-- **An explanation never states what the view derives.** No numbers (a principle's `from_level`, a
-  part's field, a skill's weight), and no skill a style follows or asks to wield (the readout lists
-  them from data). It says only the gist: what the thing is for, which changes only when the design
-  does. Why: the file sits apart from the blueprints, so an agent changing what Fencing follows
-  will not open it; whatever the text does not state cannot go stale.
-- **The load check** (`explain::resolve`, run from `Blueprints::load_content` after
-  `with_thoughts`, as `BlueprintError::BadExplanations(String)`) checks structure only: every
-  skill, every blueprint with `Proficiency` or `Style`, and every `Does` variant has one; no key
-  names anything else (an unknown skill, a blueprint that is neither, a misspelt one); no text is
-  empty.
-- **The text rules are a test, not a load error** (`words_keep_their_rules`, in `explain.rs`, over
-  `testkit::data()`): no digit, no `{` or `}`, no `!` or `?`, at most two sentences, each at most
-  20 words. `thoughts.ron`'s text rules (no digit, exclamation or question, no sentence over
-  fifteen words, none naming its own skill) move out of `thought::resolve` into the same test.
-  Why: they are rules of voice, not of whether content works; `check.sh` catches a broken one as
-  surely, and content never refuses to load over a sentence's length.
-- **Principles' words move to data.** `style::says` (seven strings in code) goes; its lines become
-  the `principles` map verbatim. `Does` gains `PartialOrd, Ord` to key it.
-- **Explanations say what a thing does, never what it is** (GDD, Rules every system shares): what
-  raises the skill and what its level changes; for a style, the behaviour it asks for and gives.
-  Every first draft is `[Claude]`, listed in `docs/words.md` for the owner.
-- **Content without the file** (`test_blueprints`, inline test content) has empty explanations;
-  the accessors return `Option<&str>` and views show nothing for `None`. Shipped `data/` and
-  `fixtures/data/` must have it (`read` fails on a missing file, as `thought::read` does).
-- **Where they are shown:**
+- [decision] **An explanation never states what the view derives.** No numbers (a principle's `from_level`, a part's field, a skill's weight), and no skill a style follows or asks to wield (the readout lists them from data). It says only the gist: what the thing is for, which changes only when the design does. Why: the file sits apart from the blueprints, so an agent changing what Fencing follows will not open it; whatever the text does not state cannot go stale.
+- [decision] **The load check** (`explain::resolve`, run from `Blueprints::load_content` after `with_thoughts`, as `BlueprintError::BadExplanations(String)`) checks structure only: every skill, every blueprint with `Proficiency` or `Style`, and every `Does` variant has one; no key names anything else (an unknown skill, a blueprint that is neither, a misspelt one); no text is empty.
+- [decision] **The text rules are a test, not a load error** (`words_keep_their_rules`, in `explain.rs`, over `testkit::data()`): no digit, no `{` or `}`, no `!` or `?`, at most two sentences, each at most 20 words. `thoughts.ron`'s text rules (no digit, exclamation or question, no sentence over fifteen words, none naming its own skill) move out of `thought::resolve` into the same test. Why: they are rules of voice, not of whether content works; `check.sh` catches a broken one as surely, and content never refuses to load over a sentence's length.
+- [decision] **Principles' words move to data.** `style::says` (seven strings in code) goes; its lines become the `principles` map verbatim. `Does` gains `PartialOrd, Ord` to key it.
+- [decision] **Explanations say what a thing does, never what it is** (GDD, Rules every system shares): what raises the skill and what its level changes; for a style, the behaviour it asks for and gives. Every first draft is `[Claude]`, listed in `docs/words.md` for the owner.
+- [decision] **Content without the file** (`test_blueprints`, inline test content) has empty explanations; the accessors return `Option<&str>` and views show nothing for `None`. Shipped `data/` and `fixtures/data/` must have it (`read` fails on a missing file, as `thought::read` does).
+- [decision] **Where they are shown:**
   - Skills tab: the selected skill gets a details pane (today it has none): its name, its
     explanation, then `counts ×N in an action's level` (its `weight`), or for weight 0
     `a tag: counts toward no level`. Why not "weight": the glossary keeps that word for a blow.
@@ -86,37 +68,30 @@ only once both fixes are committed.
 
 **The style readout.**
 
-- **Fit is judged by the use a bump would be now.** `style::fit(world, book, creature, style_entity)
-  -> (Vec<Need>, Fit)` takes the skills `combat::blow_strike(.., &Default::default())` returns
-  (the plain blow with what is in hand: the use most blows are) and the hand's skills, and judges
-  every skill the style `follows` and every skill it asks to be `wielding`. `following` is
-  rewritten to share its predicate (`fn meets(style, book, used, hand) -> bool`) so the readout and
-  training can never disagree. Why the bump: a technique or shot has its own skills, but which
-  techniques the player will use is unknowable; the bump is what the hand implies, and it is what
-  the owner's buckler broke.
-- **Types** (in `style.rs`, re-exported from `lib.rs`):
-  ```rust
-  /// One thing a style asks of a use, and whether the use a bump would be now meets it.
-  pub struct Need { pub skill: String, pub in_hand: bool, pub met: bool }
-  /// Whether what is in hand meets a style right now.
-  pub enum Fit { Met, Unmet(Vec<Unmet>) }
-  /// Why a style is unmet, one per missing need, in `follows` then `wielding` order.
-  pub enum Unmet {
-      /// `Empty offhand` is missing and another hand holds this item (its name, the first in SpawnSeq order).
-      OffhandHolds(String),
-      /// Nothing is wielded, so the bump is bare-handed (given once, for the first need it explains).
-      NoWeapon,
-      /// The blow with this weapon (its name) does not use this skill (its name).
-      BlowLacks { with: String, skill: String },
-      /// The style asks for this skill in hand (`wielding`) and the hand lacks it.
-      NotWielding(String),
-  }
-  ```
+- [decision] **Fit is judged by the use a bump would be now.** `style::fit(world, book, creature, style_entity) -> (Vec<Need>, Fit)` takes the skills `combat::blow_strike(.., &Default::default())` returns (the plain blow with what is in hand: the use most blows are) and the hand's skills, and judges every skill the style `follows` and every skill it asks to be `wielding`. `following` is rewritten to share its predicate (`fn meets(style, book, used, hand) -> bool`) so the readout and training can never disagree. Why the bump: a technique or shot has its own skills, but which techniques the player will use is unknowable; the bump is what the hand implies, and it is what the owner's buckler broke.
+- [decision] **Types** (in `style.rs`, re-exported from `lib.rs`):
+
+```rust
+/// One thing a style asks of a use, and whether the use a bump would be now meets it.
+pub struct Need { pub skill: String, pub in_hand: bool, pub met: bool }
+/// Whether what is in hand meets a style right now.
+pub enum Fit { Met, Unmet(Vec<Unmet>) }
+/// Why a style is unmet, one per missing need, in `follows` then `wielding` order.
+pub enum Unmet {
+    /// `Empty offhand` is missing and another hand holds this item (its name, the first in SpawnSeq order).
+    OffhandHolds(String),
+    /// Nothing is wielded, so the bump is bare-handed (given once, for the first need it explains).
+    NoWeapon,
+    /// The blow with this weapon (its name) does not use this skill (its name).
+    BlowLacks { with: String, skill: String },
+    /// The style asks for this skill in hand (`wielding`) and the hand lacks it.
+    NotWielding(String),
+}
+```
   `in_hand` is true for a `wielding` need. Domains are not judged: a bump is always martial, and
   every style today is martial; a non-martial style is a follow-up.
-- **`StyleView` gains** `explains: Option<String>`, `needs: Vec<Need>`, `fit: Fit` (for every
-  known style, followed or not); `principles` becomes `Vec<(u32, Option<String>)>` from the data.
-- **The Styles tab's style details**, built in `front` (`style_details`), each a row:
+- [decision] **`StyleView` gains** `explains: Option<String>`, `needs: Vec<Need>`, `fit: Fit` (for every known style, followed or not); `principles` becomes `Vec<(u32, Option<String>)>` from the data.
+- [decision] **The Styles tab's style details**, built in `front` (`style_details`), each a row:
   1. the name (Plain), then its explanation (Plain) if any;
   2. `follows` (Quiet heading), then one row per need: `  pierce` and, right of it, `met` (Plain)
      or `unmet` (Quiet); a `wielding` need reads `  short bow in hand`;
@@ -129,52 +104,18 @@ only once both fixes are committed.
   4. the principles as today (`level  5 (on)`), each with its explanation from the data.
   Why words, not marks or colour: `docs/look.md` rule 9 forbids colour on the chrome, and Plain
   against Quiet is the tab's existing contrast.
-- **The list row** reads `fencing  4  following` when met and `fencing  4  following, unmet` when
-  not (`unmet` Quiet). **The side panel's style row** (`text.rs`, `Style fencing 4`) gains a Quiet
-  `  unmet` when the followed style is unmet.
-- **A hint, once.** `Trigger::StyleUnmet`, key `style_unmet`, fired from `equipment::equip` and
-  `equipment::unequip` (the Do of `Equip`/`Unequip`) when the actor is the player and a followed
-  style's `fit` went from `Met` to `Unmet`, and from `style::follow` when the style taken up is
-  `Unmet`. Text `[Claude]`: "A style grows only from blows that keep to it. What you hold now does
-  not keep to yours." Why: the owner played many floors without opening the Styles tab; the log is
-  where a change of grip is seen.
+- [decision] **The list row** reads `fencing  4  following` when met and `fencing  4  following, unmet` when not (`unmet` Quiet). **The side panel's style row** (`text.rs`, `Style fencing 4`) gains a Quiet `  unmet` when the followed style is unmet.
+- [decision] **A hint, once.** `Trigger::StyleUnmet`, key `style_unmet`, fired from `equipment::equip` and `equipment::unequip` (the Do of `Equip`/`Unequip`) when the actor is the player and a followed style's `fit` went from `Met` to `Unmet`, and from `style::follow` when the style taken up is `Unmet`. Text `[Claude]`: "A style grows only from blows that keep to it. What you hold now does not keep to yours." Why: the owner played many floors without opening the Styles tab; the log is where a change of grip is seen.
 
 **Writing with nothing to do.**
 
-Writing is a lesson book (`Lesson`, `Teaches`: the manuals, treatise, primer, tri-sword scroll), a
-journal, a memoir or a ruined page. Each, once read, had nothing left to do, and a ruined page had
-nothing from the start. One approach per kind:
+Writing is a lesson book (`Lesson`, `Teaches`: the manuals, treatise, primer, tri-sword scroll), a journal, a memoir or a ruined page. Each, once read, had nothing left to do, and a ruined page had nothing from the start. One approach per kind:
 
-- **Lesson books: take apart for vellum.** Each gets `Salvage(returns: ["Vellum"])`, no recipe.
-  `Vellum` is a new material blueprint, `Material(["flexible", "light"])` (glyph `~`, a parchment
-  colour; Name "vellum" `[Claude]`). Study stays once per kind (the GDD's Growth: "Lessons: once
-  per kind of thing"), so a second copy of a studied manual is vellum and nothing else. Why this
-  and not a lesser second reading: a copy that teaches again breaks the GDD's rule and is a slow,
-  safe, rewarding loop ("What earns a place"); a material feeds the crafting that exists (any
-  `flexible` slot: a jerkin, a bow, a shaft) and, later, scribing (GDD, Crafting), so no haul is
-  worthless. Why not a use in camp: camp has no use for writing today and the camp's teachings
-  are their own system (follow-ups).
-- **Journals and memoirs: read, then take apart for vellum.** `Journal` and `Memoir` get the same
-  `Salvage`. Reading first is the player's choice, not enforced: taking an unread one apart loses
-  it, which is the stake a remain of a past life must have (GDD, What earns a place). Why not
-  consume them when read: they are keepsakes the stash carries forward, and the next life may want
-  the shelf; the choice to unmake them is the function.
-- **Ruined pages: one passage, then dust.** A ruined page is spawned only when the record has a
-  discovery; it is named `ruined page of {name}` (so each life's page is its own kind for study),
-  carries `Reveals(vec![first discovery in the record's order])` and a new marker part `Crumbles`.
-  Studying an item with `Crumbles` uses it up after its lesson, logging "It falls apart in your
-  hands." `[Claude]`. Its `Note` becomes "Most of it is gone. One passage can still be read."
-  `[Claude]`. No `LEGACY` draw is added (the first discovery, not a rolled one), so the same seed and
-  records give the same ruins. Why: a page is what is left of a journal, so it should do a little of
-  what a journal does; crumbling leaves nothing behind once it has.
-- **No writing that carries nothing.** A journal is spawned only when `record.discoveries` is not
-  empty (otherwise its tile is left as it is). The tile is still taken from `around`, so later
-  remains keep their places.
-- **`Salvage.recipe` becomes `Option<String>`** (`#[serde(default)]`; blueprints load with
-  `IMPLICIT_SOME`, so `Salvage(recipe: "Knife")` still reads). `craft::salvage` learns a recipe only
-  when there is one; `salvageable`'s "nothing worth keeping" refusal holds when `returns` is empty
-  and the recipe is `None` or known; `salvage_gives` leaves out the `how to make` part when `None`.
-  Saves write `Salvage` without `IMPLICIT_SOME`, so `SAVE_VERSION` moves (93 or the next free).
+- [decision] **Lesson books: take apart for vellum.** Each gets `Salvage(returns: ["Vellum"])`, no recipe. `Vellum` is a new material blueprint, `Material(["flexible", "light"])` (glyph `~`, a parchment colour; Name "vellum" `[Claude]`). Study stays once per kind (the GDD's Growth: "Lessons: once per kind of thing"), so a second copy of a studied manual is vellum and nothing else. Why this and not a lesser second reading: a copy that teaches again breaks the GDD's rule and is a slow, safe, rewarding loop ("What earns a place"); a material feeds the crafting that exists (any `flexible` slot: a jerkin, a bow, a shaft) and, later, scribing (GDD, Crafting), so no haul is worthless. Why not a use in camp: camp has no use for writing today and the camp's teachings are their own system (follow-ups).
+- [decision] **Journals and memoirs: read, then take apart for vellum.** `Journal` and `Memoir` get the same `Salvage`. Reading first is the player's choice, not enforced: taking an unread one apart loses it, which is the stake a remain of a past life must have (GDD, What earns a place). Why not consume them when read: they are keepsakes the stash carries forward, and the next life may want the shelf; the choice to unmake them is the function.
+- [decision] **Ruined pages: one passage, then dust.** A ruined page is spawned only when the record has a discovery; it is named `ruined page of {name}` (so each life's page is its own kind for study), carries `Reveals(vec![first discovery in the record's order])` and a new marker part `Crumbles`. Studying an item with `Crumbles` uses it up after its lesson, logging "It falls apart in your hands." `[Claude]`. Its `Note` becomes "Most of it is gone. One passage can still be read." `[Claude]`. No `LEGACY` draw is added (the first discovery, not a rolled one), so the same seed and records give the same ruins. Why: a page is what is left of a journal, so it should do a little of what a journal does; crumbling leaves nothing behind once it has.
+- [decision] **No writing that carries nothing.** A journal is spawned only when `record.discoveries` is not empty (otherwise its tile is left as it is). The tile is still taken from `around`, so later remains keep their places.
+- [decision] **`Salvage.recipe` becomes `Option<String>`** (`#[serde(default)]`; blueprints load with `IMPLICIT_SOME`, so `Salvage(recipe: "Knife")` still reads). `craft::salvage` learns a recipe only when there is one; `salvageable`'s "nothing worth keeping" refusal holds when `returns` is empty and the recipe is `None` or known; `salvage_gives` leaves out the `how to make` part when `None`. Saves write `Salvage` without `IMPLICIT_SOME`, so `SAVE_VERSION` moves (93 or the next free).
 
 ## Slices
 

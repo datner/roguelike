@@ -40,24 +40,12 @@ reagents, HP). Spells must support single-target bolts, areas, cones, lines and 
 
 **Separate what a spell does from how it is paid for.**
 
-1. **Spell** = a blueprint entity attached to its caster (`Attachments`, not `Inventory`).
-   It holds targeting (`Spell { school, range, power }`) and payload parts (`SpellDamage`, later
-   others). `power` is an abstract magnitude. A spell never names a resource.
-2. **Discipline** = a part on the caster with handlers for two events:
-   `CheckCast` (claim the school, or veto with a reason) and `PayCost` (emit commands that take
-   the price). A school no discipline claims cannot be cast. Handler priorities live in `prio.rs`.
-3. **Per-spell state** (e.g. `Recharging(Timed)`) lives on the spell entity; **pools** (mana, heat)
-   live on the caster. Lazy regeneration: store `value` + `as_of` tick and compute on read; no
-   per-tick timer.
-4. **One `Command::Cast { actor, spell, at }`**, costing `cost::CAST`. `spell::ready_cast` runs the
-   check on a cloned RNG stream and a scratch buffer so the input check and any UI preview cannot
-   disagree with the cast.
-5. **Targeting layers** (for slice 3 onward): target mode (self / point / direction) -> `area()`
-   (a pure function returning an ordered tile list, using `fov.rs` shadowcasting for bursts and
-   cones, `ranged::line` for beams) -> payload applied per affected creature, ordered by `SpawnSeq`,
-   emitting commands (collect-then-apply).
-6. A planned `ModifyCast` event between check and pay lets equipment and perks adjust range, cost
-   or power. Add it only when something needs it.
+- [decision] **Spell** = a blueprint entity attached to its caster (`Attachments`, not `Inventory`). It holds targeting (`Spell { school, range, power }`) and payload parts (`SpellDamage`, later others). `power` is an abstract magnitude. A spell never names a resource.
+- [decision] **Discipline** = a part on the caster with handlers for two events: `CheckCast` (claim the school, or veto with a reason) and `PayCost` (emit commands that take the price). A school no discipline claims cannot be cast. Handler priorities live in `prio.rs`.
+- [decision] **Per-spell state** (e.g. `Recharging(Timed)`) lives on the spell entity; **pools** (mana, heat) live on the caster. Lazy regeneration: store `value` + `as_of` tick and compute on read; no per-tick timer.
+- [decision] **One `Command::Cast { actor, spell, at }`**, costing `cost::CAST`. `spell::ready_cast` runs the check on a cloned RNG stream and a scratch buffer so the input check and any UI preview cannot disagree with the cast.
+- [decision] **Targeting layers** (for slice 3 onward): target mode (self / point / direction) -> `area()` (a pure function returning an ordered tile list, using `fov.rs` shadowcasting for bursts and cones, `ranged::line` for beams) -> payload applied per affected creature, ordered by `SpawnSeq`, emitting commands (collect-then-apply).
+- [decision] A planned `ModifyCast` event between check and pay lets equipment and perks adjust range, cost or power. Add it only when something needs it.
 
 ## Current state: every slice is done, as far as this plan goes
 

@@ -182,7 +182,7 @@ decisions() {
   fi
   # A search hit shows only an observation's first line, so a `- [category] …` line must not wrap.
   local wrapped
-  wrapped=$(rg -n -U --pcre2 '^- \[[a-z-]+\][^\n]*\n {2,}(?!- |\d+\. )\S' docs --glob '!plans/**' --glob '!MAP.md')
+  wrapped=$(rg -n -U --pcre2 '^- \[[a-z-]+\][^\n]*\n {2,}(?!- |\d+\. )\S' docs --glob '!MAP.md')
   if [[ -n $wrapped ]]; then
     echo "a '- [category]' observation wraps; join it into one line (docs/decisions/README.md):"
     printf '%s\n' "$wrapped"

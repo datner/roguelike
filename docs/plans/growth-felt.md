@@ -32,8 +32,7 @@ The third finding (the Caves' arrival line) is the `telling` plan's slice 5b, no
 
 ## Decisions
 
-- **A rise is three marks, none of them a window.** Nothing stops play (bible: found, not
-  delivered).
+- [decision] **A rise is three marks, none of them a window.** Nothing stops play (bible: found, not delivered).
   - *On the map:* the skill's name and new level ("dodge 4", lower case as the log has it)
     rises from the visitor's tile as a damage number does (`gui::fx::rise`), slower (1.2 s)
     and a row higher (lift 2.5) than a miss, in the plain foreground colour. It plays after
@@ -49,56 +48,25 @@ The third finding (the Caves' arrival line) is the `telling` plan's slice 5b, no
   - *In the Skills tab:* a skill that rose since the tab was last shown has its row drawn
     bright with a quiet "  risen" after it, until the tab has been shown once. A fight's rises
     are then found when the fight is over.
-- **The rise is an effect, `Fx::Grew { at, skill, level }`**, pushed in `skill::gain` for the
-  player only, through `fx::at`, after the XP is set. `skill::gain` is the one place every
-  rise passes (use, lessons, practice), so all three show. Like every effect it is never saved
-  and no rule reads it (ADR 0022).
-- **A log line has a kind.** `MessageLog` keeps a `LineKind` per line beside its whys (`Event`
-  by default, `Growth`), not saved, as the whys are not: a loaded log draws plain. If the
-  `first-hour` plan's hints slice has already given the log a kind, add `Growth` to that one
-  instead of a second.
-- **Which skills rose is the front session's.** `Session::take_fx` notes each `Fx::Grew`'s
-  skill name in a `grown` set before handing the effects on; opening the Skills tab shows the
-  set and clears it on the next tab change or close. Nothing about it reaches `game` or a save.
-- **A rise has a cue.** The `sound` plan gives each kind of event one cue; `Fx::Grew` gets
-  `skill-rises`, a quiet stand-in (two soft notes, a fifth apart, under the level of a light
-  blow) in `gui/assets/sounds.ron`, played at the rise's start, unpanned.
-- **An idea's hidden requirement comes with a thought.** A thought is the character's own
-  words, first person, in quotes, one or two short sentences, that points at what the missing
-  requirement is about and never names a skill or a number. Why first person while the log is
-  second: a thought is something the character says to themself, so it is marked as theirs the
-  way the bible marks what people say; the game's own voice still never says "you feel".
-- **One thought per skill requirement of an idea**, not one per idea and not one per skill.
-  Which requirement is missing changes as the character grows (Footwork's missing half is Dodge
-  for one character and Poise for another), so one per idea would point at the wrong thing half
-  the time; and the same skill missing from two ideas (Dodge, for Footwork and for Brawling)
-  leads somewhere different, so one per skill would say nothing about the idea. A `Phase` requirement gets none: the row already names the phase.
-- **The thought shown is the first unmet skill requirement's, in `requires` order.** When it is
-  met, the next one's shows. An idea that was read of (its needs already named) shows none. A
-  style's near-invention (`style::near_inventions`) has one thought for its invention, since
-  what it lacks is always more of the style.
-- **Thoughts are their own data, `data/thoughts.ron`**, keyed by discovery name and then by
-  skill name, with a second map for inventions keyed by the invented technique's blueprint.
-  Why not a field on `DiscoveryDef` or `Style`: how a thing reads is its own concern (memory,
-  One concern per part; `game/CLAUDE.md`, Patterns). Checked at load: every skill requirement
-  of every discovery and every style invention has a thought; none names a skill (as a whole
-  word, any case) of its own requirement or holds a digit; none has an exclamation mark, a
-  question mark or a sentence over fifteen words.
-- **Footwork's thoughts, the sample** (the owner corrects words; the slice writes the rest to
-  match):
+- [decision] **The rise is an effect, `Fx::Grew { at, skill, level }`**, pushed in `skill::gain` for the player only, through `fx::at`, after the XP is set. `skill::gain` is the one place every rise passes (use, lessons, practice), so all three show. Like every effect it is never saved and no rule reads it (ADR 0022).
+- [decision] **A log line has a kind.** `MessageLog` keeps a `LineKind` per line beside its whys (`Event` by default, `Growth`), not saved, as the whys are not: a loaded log draws plain. If the `first-hour` plan's hints slice has already given the log a kind, add `Growth` to that one instead of a second.
+- [decision] **Which skills rose is the front session's.** `Session::take_fx` notes each `Fx::Grew`'s skill name in a `grown` set before handing the effects on; opening the Skills tab shows the set and clears it on the next tab change or close. Nothing about it reaches `game` or a save.
+- [decision] **A rise has a cue.** The `sound` plan gives each kind of event one cue; `Fx::Grew` gets `skill-rises`, a quiet stand-in (two soft notes, a fifth apart, under the level of a light blow) in `gui/assets/sounds.ron`, played at the rise's start, unpanned.
+- [decision] **An idea's hidden requirement comes with a thought.** A thought is the character's own words, first person, in quotes, one or two short sentences, that points at what the missing requirement is about and never names a skill or a number. Why first person while the log is second: a thought is something the character says to themself, so it is marked as theirs the way the bible marks what people say; the game's own voice still never says "you feel".
+- [decision] **One thought per skill requirement of an idea**, not one per idea and not one per skill. Which requirement is missing changes as the character grows (Footwork's missing half is Dodge for one character and Poise for another), so one per idea would point at the wrong thing half the time; and the same skill missing from two ideas (Dodge, for Footwork and for Brawling) leads somewhere different, so one per skill would say nothing about the idea. A `Phase` requirement gets none: the row already names the phase.
+- [decision] **The thought shown is the first unmet skill requirement's, in `requires` order.** When it is met, the next one's shows. An idea that was read of (its needs already named) shows none. A style's near-invention (`style::near_inventions`) has one thought for its invention, since what it lacks is always more of the style.
+- [decision] **Thoughts are their own data, `data/thoughts.ron`**, keyed by discovery name and then by skill name, with a second map for inventions keyed by the invented technique's blueprint. Why not a field on `DiscoveryDef` or `Style`: how a thing reads is its own concern (memory, One concern per part; `game/CLAUDE.md`, Patterns). Checked at load: every skill requirement of every discovery and every style invention has a thought; none names a skill (as a whole word, any case) of its own requirement or holds a digit; none has an exclamation mark, a question mark or a sentence over fifteen words.
+- [decision] **Footwork's thoughts, the sample** (the owner corrects words; the slice writes the rest to match):
 
-  | Idea | Missing | Thought |
-  | --- | --- | --- |
-  | Footwork | Dodge | "My feet are steady enough. I'm just still standing where the blows land." |
-  | Footwork | Poise | "I get out of the way often enough. I just never land where I meant to." |
+| Idea | Missing | Thought |
+| --- | --- | --- |
+| Footwork | Dodge | "My feet are steady enough. I'm just still standing where the blows land." |
+| Footwork | Poise | "I get out of the way often enough. I just never land where I meant to." |
 
   The first is the owner's case (`Poise 2 + 1 more`): Poise is met, so the feet are steady;
   what is missing is not being there. The second turns the same idea round.
-- **Where a thought is shown.** In the Styles tab's Ideas, under the idea's row as quiet
-  lines, wrapped to the tab's width and indented past the row's `? `; and in the focused
-  idea's details, after "An idea, half-formed" and the row text. The row text itself stays.
-- **Words.** Every thought and any changed line go into `docs/words.md` under a table for this
-  plan, and the thoughts stay `// [Claude]`-marked in the data until the owner has read them.
+- [decision] **Where a thought is shown.** In the Styles tab's Ideas, under the idea's row as quiet lines, wrapped to the tab's width and indented past the row's `? `; and in the focused idea's details, after "An idea, half-formed" and the row text. The row text itself stays.
+- [decision] **Words.** Every thought and any changed line go into `docs/words.md` under a table for this plan, and the thoughts stay `// [Claude]`-marked in the data until the owner has read them.
 
 ## Slices
 

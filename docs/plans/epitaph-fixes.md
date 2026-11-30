@@ -28,41 +28,18 @@ Four findings; three are fixed here:
 
 ## Decisions
 
-**Why bleeding was their own doing (the root cause).** An effect has no giver: `ApplyEffect`
-carries only `target` and `blueprint` (`verbs.rs`: "an effect has no giver yet"), a bleed tick's
-`Damage` has `DamageCause::Effect { effect }`, and `telling::ledger::damage` maps that cause to
-no source, so the exchange's striker is `Who::World`. `facts::of_death` adds `OwnDoing` when the
-last blow's striker is `Who::You` or `Who::World`. Every bleed is therefore the world's, and the
-world's is the character's own doing.
+- [decision] **Why bleeding was their own doing (the root cause).** An effect has no giver: `ApplyEffect` carries only `target` and `blueprint` (`verbs.rs`: "an effect has no giver yet"), a bleed tick's `Damage` has `DamageCause::Effect { effect }`, and `telling::ledger::damage` maps that cause to no source, so the exchange's striker is `Who::World`. `facts::of_death` adds `OwnDoing` when the last blow's striker is `Who::You` or `Who::World`. Every bleed is therefore the world's, and the world's is the character's own doing.
 
-**An effect remembers its giver.** A new saved part on the effect entity, `Giver { seq, name }`
-(the giver's `SpawnSeq` and its bare name), set when the effect is applied. One concern per part:
-it is not a field of `Bleeding` or `Timed`. Why seq and name and not an `Entity`: the giver may be
-dead or gone when the bleed kills, and the ledger must still name it; a seq needs no remapping in
-saves. `ApplyEffect` gains `giver: Option<Entity>`; `OnHit` passes its attacker, `technique::ride`
-its actor. Its actor stays the target (the bracket is unchanged). Bump `SAVE_VERSION`.
+- [decision] **An effect remembers its giver.** A new saved part on the effect entity, `Giver { seq, name }` (the giver's `SpawnSeq` and its bare name), set when the effect is applied. One concern per part: it is not a field of `Bleeding` or `Timed`. Why seq and name and not an `Entity`: the giver may be dead or gone when the bleed kills, and the ledger must still name it; a seq needs no remapping in saves. `ApplyEffect` gains `giver: Option<Entity>`; `OnHit` passes its attacker, `technique::ride` its actor. Its actor stays the target (the bracket is unchanged). Bump `SAVE_VERSION`.
 
-**The ledger names the giver as the striker of a bleed tick.** In `ledger::damage`, a
-`DamageCause::Effect` whose effect has a `Giver` records the striker as that giver
-(`Who::You` when the seq is the player's, else `Who::Creature { seq, name }`), unrolled as today;
-its distance is from the giver if it is still on the floor, else none. An effect with no giver
-stays `Who::World`. So:
+**The ledger names the giver as the striker of a bleed tick.** In `ledger::damage`, a `DamageCause::Effect` whose effect has a `Giver` records the striker as that giver (`Who::You` when the seq is the player's, else `Who::Creature { seq, name }`), unrolled as today; its distance is from the giver if it is still on the floor, else none. An effect with no giver stays `Who::World`. So:
 
-- `OwnDoing` fires for terrain, a fall, the character's own spell, and a bleed the character
-  gave themselves; a bleed a creature gave is that creature's, and it is the killer.
-- The telling plan's facts table changes its `OwnDoing` row to say so.
+- [decision] `OwnDoing` fires for terrain, a fall, the character's own spell, and a bleed the character gave themselves; a bleed a creature gave is that creature's, and it is the killer.
+- [decision] The telling plan's facts table changes its `OwnDoing` row to say so.
 
-**`Blow` knows a bleed.** `Fact::Blow` gains `bled: bool` (`#[serde(default)]`, so old records
-read as not bled), set when the killing damage came from an effect with `Bleeding`. `who` is the
-giver's name when the giver was a creature, so `{the_killer}` and the `Creature` condition work
-for a bleed. `last_hurt` carries the same flag to `of_death`. Why a flag beside `fall` and not one
-`How` enum: records are kept in the lineage file, and a defaulted field needs no migration.
+- [decision] **`Blow` knows a bleed.** `Fact::Blow` gains `bled: bool` (`#[serde(default)]`, so old records read as not bled), set when the killing damage came from an effect with `Bleeding`. `who` is the giver's name when the giver was a creature, so `{the_killer}` and the `Creature` condition work for a bleed. `last_hurt` carries the same flag to `of_death`. Why a flag beside `fall` and not one `How` enum: records are kept in the lineage file, and a defaulted field needs no migration.
 
-**Bleeding has its own words, and "did for" goes.** Two conditions beside `Fall`/`NotFall`:
-`Bled` and `NotBled`. Every `Blow` fragment that words a strike (all with `NotFall` today) gains
-`NotBled`, so a bleeding death is told only by bled fragments. `blow-did-for` is removed and
-replaced, keeping three headlines for a strike. The words, `[Claude]` until the owner passes
-`docs/telling/samples.md`:
+**Bleeding has its own words, and "did for" goes.** Two conditions beside `Fall`/`NotFall`: `Bled` and `NotBled`. Every `Blow` fragment that words a strike (all with `NotFall` today) gains `NotBled`, so a bleeding death is told only by bled fragments. `blow-did-for` is removed and replaced, keeping three headlines for a strike. The words, `[Claude]` until the owner passes `docs/telling/samples.md`:
 
 | id | role | tone | when | text |
 | --- | --- | --- | --- | --- |
@@ -78,35 +55,17 @@ replaced, keeping three headlines for a strike. The words, `[Claude]` until the 
 | `blow-wound-rest` | Aside | Hard | Bled | the wound did the rest |
 | `blow-blood-ran-out` | Aside | Gentle | Bled | {their} blood ran out |
 
-**Depth asides attach to Blow headlines by key, not by id list.** `Depth.ron` repeats the same
-nine Blow headline ids in three `on:` lists; renaming one and adding four would edit all three.
-`on` also takes a (fact, role) entry, meaning every fragment of that key, and the three lists
-become that entry. Why: the repeated list is the batch edit the memory "Fix the need for batch
-edits" warns of.
+- [decision] **Depth asides attach to Blow headlines by key, not by id list.** `Depth.ron` repeats the same nine Blow headline ids in three `on:` lists; renaming one and adding four would edit all three. `on` also takes a (fact, role) entry, meaning every fragment of that key, and the three lists become that entry. Why: the repeated list is the batch edit the memory "Fix the need for batch edits" warns of.
 
-**A skill is told in words of its own.** `data/telling/skills.ron`: one entry per skill name with
-`at` (what doing it is, after "good at" / "trained in" / "a gift for": Blunt, "swinging a club")
-and `with` (the thing, after "handy with" / "knew … well": Blunt, "a club"). Fragments use
-`{skill_at}` and `{skill_with}`; `{skill}` (the raw name) is removed and refused at load. A skill
-with no entry is not told: a fragment needing its words is skipped, and when none is left the
-`Skill` fact goes untold. Why its own file: a skill's words are a telling concern, not a field of
-the skill (one concern per part). Drafts for every skill in `data/skills.ron` are written by the
-slice, `[Claude]`-marked.
+- [decision] **A skill is told in words of its own.** `data/telling/skills.ron`: one entry per skill name with `at` (what doing it is, after "good at" / "trained in" / "a gift for": Blunt, "swinging a club") and `with` (the thing, after "handy with" / "knew … well": Blunt, "a club"). Fragments use `{skill_at}` and `{skill_with}`; `{skill}` (the raw name) is removed and refused at load. A skill with no entry is not told: a fragment needing its words is skipped, and when none is left the `Skill` fact goes untold. Why its own file: a skill's words are a telling concern, not a field of the skill (one concern per part). Drafts for every skill in `data/skills.ron` are written by the slice, `[Claude]`-marked.
 
-**The life line is a telling.** The fixed line in `front/src/text.rs` ("got as far as …, and was
-good at …, for what that was worth") becomes a telling of a new occasion, `Life`:
+**The life line is a telling.** The fixed line in `front/src/text.rs` ("got as far as …, and was good at …, for what that was worth") becomes a telling of a new occasion, `Life`:
 
-- *Facts*: `Depth` and `Skill` from the record's death facts, less any the account already
-  stated (`tell` reports the keys it stated). A death outside a dungeon has no `Depth`, so the
-  camp wording ("got no further than camp") goes.
-- *Angles* in `angles.ron`, occasion `Life`: `reach` (`Has(Depth)`: `Depth` first, `Skill`
-  late) and `known-for` (`Has(Skill)`, no `Depth`: `Skill` first). No fallback: with neither
-  fact there is no line.
-- *Speaker*: the narrator, at most one sentence. Its ornament is drawn on the same budget and
-  bar as the account's, so "for what that was worth" appears only when that budget allows it.
-- *Seed*: derived from the account's stored seed, so no new field in the `Record`.
-- `legacy::summary` tells it into a new `LifeView.life: Option<String>`; `front::text` shows it
-  as is and builds no words of its own.
+- [decision] *Facts*: `Depth` and `Skill` from the record's death facts, less any the account already stated (`tell` reports the keys it stated). A death outside a dungeon has no `Depth`, so the camp wording ("got no further than camp") goes.
+- [decision] *Angles* in `angles.ron`, occasion `Life`: `reach` (`Has(Depth)`: `Depth` first, `Skill` late) and `known-for` (`Has(Skill)`, no `Depth`: `Skill` first). No fallback: with neither fact there is no line.
+- [decision] *Speaker*: the narrator, at most one sentence. Its ornament is drawn on the same budget and bar as the account's, so "for what that was worth" appears only when that budget allows it.
+- [decision] *Seed*: derived from the account's stored seed, so no new field in the `Record`.
+- [decision] `legacy::summary` tells it into a new `LifeView.life: Option<String>`; `front::text` shows it as is and builds no words of its own.
 
 ## Slices
 

@@ -20,82 +20,38 @@ is data a phase carries.
 
 ## Decisions
 
-**No engine move.** `gui` stays on eframe/egui and everything here is drawn with the `Painter`
-(ADR 0031, the owner's call on 2026-11-16). What that gives up (bloom, haze, a curved screen)
-the Stillness does not ask for.
+- [decision] **No engine move.** `gui` stays on eframe/egui and everything here is drawn with the `Painter` (ADR 0031, the owner's call on 2026-11-16). What that gives up (bloom, haze, a curved screen) the Stillness does not ask for.
 
-**The document comes first and is ruled on.** `docs/look.md` is the art direction: the rules of
-the look in general, then the Stillness in the Caves in particular, with mock shots. No slice
-after 1 starts before the owner has ruled; the rulings are written into `docs/look.md` (the
-rejected variants and their shots deleted) and, where they change a later slice, into this plan.
+- [decision] **The document comes first and is ruled on.** `docs/look.md` is the art direction: the rules of the look in general, then the Stillness in the Caves in particular, with mock shots. No slice after 1 starts before the owner has ruled; the rulings are written into `docs/look.md` (the rejected variants and their shots deleted) and, where they change a later slice, into this plan.
 
-**A mock shot is a real PNG from a hand-written scene.** A test-only module draws a scene file
-(an ASCII map, a legend of glyphs and colours, a light, or a page of text with colour spans)
-through the drawing code that exists, with the game's font. Why: an agent can read a PNG and
-cannot see a browser page; the owner sees the same pixels the game will make; nothing in `game`
-changes to make one. The module and its script stay: the next phase's palette is ruled on the
-same way.
+- [decision] **A mock shot is a real PNG from a hand-written scene.** A test-only module draws a scene file (an ASCII map, a legend of glyphs and colours, a light, or a page of text with colour spans) through the drawing code that exists, with the game's font. Why: an agent can read a PNG and cannot see a browser page; the owner sees the same pixels the game will make; nothing in `game` changes to make one. The module and its script stay: the next phase's palette is ruled on the same way.
 
-**What the mock shots offer.** Three palettes for the same cave room (rock, water, grass, a
-chasm, remembered ground, the visitor, two goblins), each at rest and in a fight (an intent's
-ochre tint, a struck tile, blood):
+**What the mock shots offer.** Three palettes for the same cave room (rock, water, grass, a chasm, remembered ground, the visitor, two goblins), each at rest and in a fight (an intent's ochre tint, a struck tile, blood):
 
-- **Ash** (recommended): the world in neutral greys, a tenth of its colour left; the held
-  light warm, the only warmth on the screen; blood dull, never bright.
-- **Bone**: warm greys, the held light near white.
-- **Slate**: cool blue-greys, low contrast, the held light warm.
+- [decision] **Ash** (recommended): the world in neutral greys, a tenth of its colour left; the held light warm, the only warmth on the screen; blood dull, never bright.
+- [decision] **Bone**: warm greys, the held light near white.
+- [decision] **Slate**: cool blue-greys, low contrast, the held light warm.
 
-Then, in the recommended palette unless ruled otherwise: a strip of four frames of the held
-light flickering; the whole page (side panel, log, status) with its ornament; the title screen;
-the death screen. The bible's rules bind them all: not dressed as evil, people small in a large
-dark, the Stillness the clue (nothing in it leans, so nothing in it is tinted by the phase).
+- [decision] Then, in the recommended palette unless ruled otherwise: a strip of four frames of the held light flickering; the whole page (side panel, log, status) with its ornament; the title screen; the death screen. The bible's rules bind them all: not dressed as evil, people small in a large dark, the Stillness the clue (nothing in it leans, so nothing in it is tinted by the phase).
 
-**The palette is a grade, not a colour table.** Content keeps its own colours (`Appearance`,
-terrain). A phase carries a `Palette` in `data/phases.ron`: how much colour the world keeps
-(saturation), the tone what is lost leans to, the colour of light, the colour of dark. `game`'s
-render grades every world cell with it; marks that are the game speaking (telegraphs, intents,
-cursors) are laid on after the grade and keep their colour. Why: one small record recolours
-everything, including content not yet written, and a new phase costs one record and no sweep
-over blueprints. This plan fills the Stillness; the other phases get the identity palette
-(today's colours) until their editions.
+- [decision] **The palette is a grade, not a colour table.** Content keeps its own colours (`Appearance`, terrain). A phase carries a `Palette` in `data/phases.ron`: how much colour the world keeps (saturation), the tone what is lost leans to, the colour of light, the colour of dark. `game`'s render grades every world cell with it; marks that are the game speaking (telegraphs, intents, cursors) are laid on after the grade and keep their colour. Why: one small record recolours everything, including content not yet written, and a new phase costs one record and no sweep over blueprints. This plan fills the Stillness; the other phases get the identity palette (today's colours) until their editions.
 
-**The palette is look only.** No rule reads it; it is not saved; sight and light strength are
-unchanged. `front` grades the item colours it shows in panels with the same function, so the
-page and the map agree.
+- [decision] **The palette is look only.** No rule reads it; it is not saved; sight and light strength are unchanged. `front` grades the item colours it shows in panels with the same function, so the page and the map agree.
 
-**Light.** `game` still computes it per tile (ADR 0020). `gui` draws it as a mesh finer than
-the tiles (each tile cut into sub-quads, the strength interpolated between tile centres), so
-the falloff shows no tile edges; a glyph takes the light at its tile's centre. The held light
-may add a soft halo by additive blending (a premultiplied colour with zero alpha). Flicker is
-the frontend's, from its clock and never from `GameState.rngs`: it changes how light looks, not
-what is lit. Unlit, unseen ground is black; remembered ground is the palette's dark tone,
-glyphs only. The stopped clock gives one fixed flicker frame, so shots stay exact.
+- [decision] **Light.** `game` still computes it per tile (ADR 0020). `gui` draws it as a mesh finer than the tiles (each tile cut into sub-quads, the strength interpolated between tile centres), so the falloff shows no tile edges; a glyph takes the light at its tile's centre. The held light may add a soft halo by additive blending (a premultiplied colour with zero alpha). Flicker is the frontend's, from its clock and never from `GameState.rngs`: it changes how light looks, not what is lit. Unlit, unseen ground is black; remembered ground is the palette's dark tone, glyphs only. The stopped clock gives one fixed flicker frame, so shots stay exact.
 
-**The page** follows the ruled mock shot: ornament from box characters only, one typeface, the
-title and death screens given room, words from `docs/words.md` in the voice.
+- [decision] **The page** follows the ruled mock shot: ornament from box characters only, one typeface, the title and death screens given room, words from `docs/words.md` in the voice.
 
 **Rulings (the owner, 2026-11-16, on slice 1's mock shots).**
 
-- The palette is **Ash**, brighter than first mocked: the dark stays black, the lit ground and
-  the walls must read clearly. Bone "just reads monochrome" and is dropped. Ash reads as a
-  hotter room and Slate as a colder one, which is worth keeping for the Embers and the Rime.
-- The held light's colour stands. It flickers **more, in colour and in intensity**.
-- The page's ornament stands, but the page is **too crammed**: give it room.
-- The title is **ASCII art**, as is traditional; the rest of the title screen stands.
-- The death screen reads **like an epitaph, not a stat callout**.
-- The words are too dry: analytical, robotic. They are to sound jaded and indifferent with
-  some humanity in them. **Person follows whose mind the reader is in**: "you" while the
-  character lives, the name and the third person once they are dead ("Ana is dead.", never
-  "You are dead."), and no text slides between the two (`docs/bible.md`, Tone and The game's
-  own voice, amended the same day).
+- [decision] The palette is **Ash**, brighter than first mocked: the dark stays black, the lit ground and the walls must read clearly. Bone "just reads monochrome" and is dropped. Ash reads as a hotter room and Slate as a colder one, which is worth keeping for the Embers and the Rime.
+- [decision] The held light's colour stands. It flickers **more, in colour and in intensity**.
+- [decision] The page's ornament stands, but the page is **too crammed**: give it room.
+- [decision] The title is **ASCII art**, as is traditional; the rest of the title screen stands.
+- [decision] The death screen reads **like an epitaph, not a stat callout**.
+- [decision] The words are too dry: analytical, robotic. They are to sound jaded and indifferent with some humanity in them. **Person follows whose mind the reader is in**: "you" while the character lives, the name and the third person once they are dead ("Ana is dead.", never "You are dead."), and no text slides between the two (`docs/bible.md`, Tone and The game's own voice, amended the same day).
 
-Slice 1b redrew the mock shots to these. The owner passed the redrawn page, title art and
-epitaph the same day: "We will probably make more passes on the visuals at a later time, but
-this is sufficient." Slice 4 builds to `docs/look/page.png`, `title.png` and `death.png` as
-they stand; nothing in `look` waits on the owner any more. One change after: the death
-screen's text is called the **account** (glossary; "epitaph" is the in-world one), and its
-told part names no mechanic, and tells rest three ways by what happened (`docs/look.md`, The
-death screen); slice 4 builds that into `front::text`'s death chain and `docs/words.md`.
+- [decision] Slice 1b redrew the mock shots to these. The owner passed the redrawn page, title art and epitaph the same day: "We will probably make more passes on the visuals at a later time, but this is sufficient." Slice 4 builds to `docs/look/page.png`, `title.png` and `death.png` as they stand; nothing in `look` waits on the owner any more. One change after: the death screen's text is called the **account** (glossary; "epitaph" is the in-world one), and its told part names no mechanic, and tells rest three ways by what happened (`docs/look.md`, The death screen); slice 4 builds that into `front::text`'s death chain and `docs/words.md`.
 
 ## Slices
 

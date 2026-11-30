@@ -30,51 +30,26 @@ has things to take apart, and shows it. It builds no new crafting.
 
 ## Decisions
 
-- **Taking apart is its own action, not study.** `PlayerAction::Salvage(ItemRef)` becomes
-  `Command::Salvage { actor, item }`, applied by `craft::salvage`. `Salvage` leaves `training::study`'s
-  list: study is a lesson, once per kind, and leaves the thing whole; taking apart uses up this one
-  thing and works on every copy. This reverses crafting slice 6's "through study rather than a new
-  action"; `game/CLAUDE.md`'s rule (a new way to *learn* from a studied thing is a part `study` reads)
-  still holds, because taking apart is no longer a way to learn. An item with both a lesson and a
-  `Salvage` part is studied and taken apart separately.
-- **What it gives.** Every time: the item is gone (with anything it holds, as today) and each blueprint
-  in `Salvage.returns` is spawned carried by the actor. The first time per recipe: `craft::learn` teaches
-  `Salvage.recipe` (it already skips a known recipe). No XP, no skill check, no RNG.
-  Why: an XP or a roll would make taking apart every copy a slow, safe, rewarding loop (GDD, What earns
-  a place, "Any option"); what it gives is materials, which a recipe then turns into an option, and
-  materials already train Scavenging and the crafting skills where they are used.
-- **One check**, `craft::salvageable(state, actor, item) -> Result<(), &'static str>`, shared by the
-  applier's guard and `reject_input` (so a refusal logs its reason and costs no time, like a craft):
+- [decision] **Taking apart is its own action, not study.** `PlayerAction::Salvage(ItemRef)` becomes `Command::Salvage { actor, item }`, applied by `craft::salvage`. `Salvage` leaves `training::study`'s list: study is a lesson, once per kind, and leaves the thing whole; taking apart uses up this one thing and works on every copy. This reverses crafting slice 6's "through study rather than a new action"; `game/CLAUDE.md`'s rule (a new way to *learn* from a studied thing is a part `study` reads) still holds, because taking apart is no longer a way to learn. An item with both a lesson and a `Salvage` part is studied and taken apart separately.
+- [decision] **What it gives.** Every time: the item is gone (with anything it holds, as today) and each blueprint in `Salvage.returns` is spawned carried by the actor. The first time per recipe: `craft::learn` teaches `Salvage.recipe` (it already skips a known recipe). No XP, no skill check, no RNG. Why: an XP or a roll would make taking apart every copy a slow, safe, rewarding loop (GDD, What earns a place, "Any option"); what it gives is materials, which a recipe then turns into an option, and materials already train Scavenging and the crafting skills where they are used.
+- [decision] **One check**, `craft::salvageable(state, actor, item) -> Result<(), &'static str>`, shared by the applier's guard and `reject_input` (so a refusal logs its reason and costs no time, like a craft):
   - not carried by the actor (in the pack, not equipped): "You do not carry that." (the existing line
     in `time::submit`, which already finds the item among `view::carried`);
   - no `Salvage` part: "You cannot take that apart.";
   - `returns` is empty and the actor already knows `recipe`: "There is nothing worth keeping in it."
     Why: taking it apart would only destroy it; the rusty knife is the case today.
-- **Anywhere, any time.** No workbench and no hostile check. Why: the GDD keeps trivial crafts for the
-  dive, and taking apart is the most trivial one; its cost in turns is what makes it a choice in a fight.
-- **Cost**: `cost::SALVAGE = 3 * STANDARD`. Why: shorter than study's five (nothing is read), long enough
-  that nobody does it next to a goblin.
-- **The log**: "You take the crude bow apart." (today's line), then, if it returned anything, one line
-  naming every return with its article: "You keep a sapling." (several: "You keep a sapling and a
-  flint."; build it with `grammar::Subject` for the actor, joining the returns with ", " and a last
-  " and "), then today's "You learn to make …" line on the first time.
-- **The view**: `ItemView` gets `salvage: bool` (the item has a `Salvage` part), its own field beside
-  `lesson` (one concern per part: `lesson` stays "a lesson or a technique to study"). `facts` gains one
-  line for a `Salvage` part: `take apart: sapling, how to make shortbow` (each return's `Name`, then the
-  recipe as `craft::learn` words it, lowercased), or `take apart: how to make knife` with no returns.
-  The GDD's "every find shows what it does" covers it.
-- **The key is `x` in the inventory** (unbound there; `x` on the map is explore, a different mode).
-  `OverlayInput::Salvage`, offered on a row whose `ItemView.salvage` is true; the game refuses the rest.
-  The context menu (`Overlay::actions`) and the hint line list the same choices:
+- [decision] **Anywhere, any time.** No workbench and no hostile check. Why: the GDD keeps trivial crafts for the dive, and taking apart is the most trivial one; its cost in turns is what makes it a choice in a fight.
+- [decision] **Cost**: `cost::SALVAGE = 3 * STANDARD`. Why: shorter than study's five (nothing is read), long enough that nobody does it next to a goblin.
+- [decision] **The log**: "You take the crude bow apart." (today's line), then, if it returned anything, one line naming every return with its article: "You keep a sapling." (several: "You keep a sapling and a flint."; build it with `grammar::Subject` for the actor, joining the returns with ", " and a last " and "), then today's "You learn to make …" line on the first time.
+- [decision] **The view**: `ItemView` gets `salvage: bool` (the item has a `Salvage` part), its own field beside `lesson` (one concern per part: `lesson` stays "a lesson or a technique to study"). `facts` gains one line for a `Salvage` part: `take apart: sapling, how to make shortbow` (each return's `Name`, then the recipe as `craft::learn` words it, lowercased), or `take apart: how to make knife` with no returns. The GDD's "every find shows what it does" covers it.
+- [decision] **The key is `x` in the inventory** (unbound there; `x` on the map is explore, a different mode). `OverlayInput::Salvage`, offered on a row whose `ItemView.salvage` is true; the game refuses the rest. The context menu (`Overlay::actions`) and the hint line list the same choices:
   - a salvageable thing that is not a lesson: `Equip`, `Take apart`, `Drop`; hint
     `Enter equip  x take apart  d drop  Tab equipment  Esc close`;
   - a lesson that is also salvageable: `Study`, `Take apart`, `Drop`; hint
     `r study  x take apart  d drop  Tab equipment  Esc close`;
   - ammo keeps its own arm first (no ammo has a `Salvage` part).
-- **Content stays as it is**: the crude bow returns a sapling and teaches `ShortBow`, the rusty knife
-  teaches `Knife` and returns nothing. More `Salvage` content is a taste call (Open questions).
-- **No save change**: `Salvage`, `Recipes` and carried items are saved already, and the command keeps
-  no state. No `SAVE_VERSION` bump.
+- [decision] **Content stays as it is**: the crude bow returns a sapling and teaches `ShortBow`, the rusty knife teaches `Knife` and returns nothing. More `Salvage` content is a taste call (Open questions).
+- [decision] **No save change**: `Salvage`, `Recipes` and carried items are saved already, and the command keeps no state. No `SAVE_VERSION` bump.
 
 ## Slices
 

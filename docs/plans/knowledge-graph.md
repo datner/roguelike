@@ -18,23 +18,16 @@ mechanically from the references it already makes, so the graph can be walked wi
 
 ## Decisions
 
-- **Add, never rewrite.** A slice appends one `## Relations` section to each file and changes
-  nothing else: no prose, no frontmatter, no other section. The prose is already searchable.
-- **Relations come from references already in the file**, not from judgement, so a small model can
-  build them and two runs agree:
+- [decision] **Add, never rewrite.** A slice appends one `## Relations` section to each file and changes nothing else: no prose, no frontmatter, no other section. The prose is already searchable.
+- [decision] **Relations come from references already in the file**, not from judgement, so a small model can build them and two runs agree:
   - every file: `- part_of [[Plans]]` (a plan) or `- part_of [[Decisions]]` (an ADR), first;
   - an ADR whose frontmatter has `supersedes: "NNNN"`: `- supersedes [[<that ADR's title>]]`;
   - a plan: each doc, plan or ADR named in its `Read first:` lines: `- builds_on [[…]]`;
   - every other plan, ADR or `docs/gdd.md` the file names anywhere: `- relates_to [[…]]`.
-- **One line per target**, the first that applies in the order above; never the file itself.
-- **Targets are titles**: an ADR's is its file name without `.md` (`0005-rng-streams`), a plan's its
-  file name without `.md` (`fights`), the vision's `vision`. Anything else (`CLAUDE.md`, code paths,
-  `MAP.md`, crates) gets no link.
-- `scripts/links.sh` (in `check.sh`'s `docs` group) rejects a link to a missing note and a malformed
-  `## Relations` line; the index notes are retitled `Plans` and `Decisions` so `[[README]]` is never
-  needed.
-- `encounters` is being built in other worktrees while this runs; it, the vision and the index notes
-  are done last, after those merge.
+- [decision] **One line per target**, the first that applies in the order above; never the file itself.
+- [decision] **Targets are titles**: an ADR's is its file name without `.md` (`0005-rng-streams`), a plan's its file name without `.md` (`fights`), the vision's `vision`. Anything else (`CLAUDE.md`, code paths, `MAP.md`, crates) gets no link.
+- [decision] `scripts/links.sh` (in `check.sh`'s `docs` group) rejects a link to a missing note and a malformed `## Relations` line; the index notes are retitled `Plans` and `Decisions` so `[[README]]` is never needed.
+- [decision] `encounters` is being built in other worktrees while this runs; it, the vision and the index notes are done last, after those merge.
 
 ## Slices
 

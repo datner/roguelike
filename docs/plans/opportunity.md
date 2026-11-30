@@ -26,31 +26,17 @@ the GDD's "stepping back is not free" asks, and the styles make it theirs.
 
 ## Decisions
 
-- **What provokes** (owner, 2026-11-28): an action by a creature (the **mover**) that is inside a
-  foe's melee reach and either
+- [decision] **What provokes** (owner, 2026-11-28): an action by a creature (the **mover**) that is inside a foe's melee reach and either
   - steps to a tile outside that reach (a walk, a sprint step, a technique's own step such as
     `PartingShot`'s), or
   - fires, throws or casts a spell that flies (a bolt) while inside it.
   Forced movement (a push, a knockback, a shove) never provokes: the mover did not choose it.
   Waiting, drawing, bumping, a melee technique or a touch spell never provokes.
-- **Both sides** (owner): the player provokes as hostiles do. The clean ways out are the ones the
-  game already has: make the foe an opening first (trip, push kick, shove: an off-balance creature
-  gets no free blow), close a door, or be out of its reach before stepping.
-- **Who gets the blow**: every creature with an `Opportunist` part (on `Player` and on the base
-  creature blueprint, so inherited by all; content may remove it) that is awake, not off balance,
-  not fleeing, perceives the mover and has a melee means that reaches it. One blow per foe per
-  provoking action; several foes each get theirs.
-- **The blow is a reaction** (built in slice 1: a nested bracket caused as `Reaction`, run by
-  `opportunity::punish` before the Do, because `set_off` drains only after the Do; see
-  `docs/events.md` step 4), a plain melee
-  `Strike` with the foe's own weapon and its shape, counted against `MAX_REACTIONS`. It resolves
-  **before** the provoking action's Do (the mover is still in reach, so the riposte's reach rule
-  holds): an `Attempt<Move>` / `Attempt<Fire>` / `Attempt<Throw>` / `Attempt<Cast>` question at the
-  world level, not on the mover's parts, since the opportunist is not a participant. The design slice
-  picks the seam; the order (blow, then the move or shot, unless refused) is fixed here.
-- **A hit does not stop the mover**, except through a style (brawling, below). A miss costs the
-  mover nothing.
-- **Edge cases, decided:**
+- [decision] **Both sides** (owner): the player provokes as hostiles do. The clean ways out are the ones the game already has: make the foe an opening first (trip, push kick, shove: an off-balance creature gets no free blow), close a door, or be out of its reach before stepping.
+- [decision] **Who gets the blow**: every creature with an `Opportunist` part (on `Player` and on the base creature blueprint, so inherited by all; content may remove it) that is awake, not off balance, not fleeing, perceives the mover and has a melee means that reaches it. One blow per foe per provoking action; several foes each get theirs.
+- [decision] **The blow is a reaction** (built in slice 1: a nested bracket caused as `Reaction`, run by `opportunity::punish` before the Do, because `set_off` drains only after the Do; see `docs/events.md` step 4), a plain melee `Strike` with the foe's own weapon and its shape, counted against `MAX_REACTIONS`. It resolves **before** the provoking action's Do (the mover is still in reach, so the riposte's reach rule holds): an `Attempt<Move>` / `Attempt<Fire>` / `Attempt<Throw>` / `Attempt<Cast>` question at the world level, not on the mover's parts, since the opportunist is not a participant. The design slice picks the seam; the order (blow, then the move or shot, unless refused) is fixed here.
+- [decision] **A hit does not stop the mover**, except through a style (brawling, below). A miss costs the mover nothing.
+- [decision] **Edge cases, decided:**
   - A sprint is checked step by step; only the step that leaves reach provokes.
   - Reach is the opportunist's melee reach: arm's length, 1, for every weapon (owner, 2026-11-29:
     `Strikes(Through)` shapes where a blow lands, the creature behind the target, never how far it
@@ -68,30 +54,17 @@ the GDD's "stepping back is not free" asks, and the styles make it theirs.
     mover never does.
   - The warning is shown once per fight for each kind (a step, a shot), not before every step,
     so a fight with several foes does not nag.
-- **The seam** (owner, 2026-11-29; ADR 0038, replacing slice 1's): the blow answers the mover's
-  **intent**, not its deed. Every action runs Consider (today's Attempt, the free question),
-  Commit (real only, its cost charged, told to `Side::Near` as well), Attempt (the last chance,
-  real), Do, Done. The `Opportunist` part hears the Commit and answers; its answers resolve whole,
-  damage included, before the Attempt. So a **lethal free blow stops the action** (owner): the
-  mover never takes its step or looses its shot. Slice 1 built it as a search from `bracket`
-  (`opportunity::punish`) with the damage after the Do; slices 1c and 1d replace that.
-- **Hostiles choose by what they are** (owner's idea, decided here as data): a hostile that is
-  not fleeing never steps out of a foe's reach and never shoots inside it, unless its blueprint
-  has `Skittish`; it fights from where it stands (an archer with its knife or bow-bump). A
-  **fleer** steps anyway (it is broken). `Skittish` creatures (rats, goblin archers) take the blow
-  to get away; a brute, with no `Morale` and no `Skittish`, fights on. `ai::plan` reads it.
-- **Seen before it happens.** A step or shot that would provoke gets the warning the `fights-2`
-  plan gives a step into a telegraphed tile (once, then confirm), names the opportunists, and the
-  odds panel shows the blow's odds. Intents show a hostile's "steps away (provokes)".
-- **Styles answer it** (owner's ideas, decided here):
+- [decision] **The seam** (owner, 2026-11-29; ADR 0038, replacing slice 1's): the blow answers the mover's **intent**, not its deed. Every action runs Consider (today's Attempt, the free question), Commit (real only, its cost charged, told to `Side::Near` as well), Attempt (the last chance, real), Do, Done. The `Opportunist` part hears the Commit and answers; its answers resolve whole, damage included, before the Attempt. So a **lethal free blow stops the action** (owner): the mover never takes its step or looses its shot. Slice 1 built it as a search from `bracket` (`opportunity::punish`) with the damage after the Do; slices 1c and 1d replace that.
+- [decision] **Hostiles choose by what they are** (owner's idea, decided here as data): a hostile that is not fleeing never steps out of a foe's reach and never shoots inside it, unless its blueprint has `Skittish`; it fights from where it stands (an archer with its knife or bow-bump). A **fleer** steps anyway (it is broken). `Skittish` creatures (rats, goblin archers) take the blow to get away; a brute, with no `Morale` and no `Skittish`, fights on. `ai::plan` reads it.
+- [decision] **Seen before it happens.** A step or shot that would provoke gets the warning the `fights-2` plan gives a step into a telegraphed tile (once, then confirm), names the opportunists, and the odds panel shows the blow's odds. Intents show a hostile's "steps away (provokes)".
+- [decision] **Styles answer it** (owner's ideas, decided here):
   - **Brawling**: its free blow, if it lands, refuses the provoking action (the mover stays where
     it is; the shot is not loosed). Reason `pinned` in `data/reasons.ron`.
   - **Fencing**: its free blow, if it lands, makes an opening on the mover (ADR 0036), so the
     two-tile lunge that spends one follows.
   - **Bow dancing**: its own shots and kicks never provoke (point-blank is its art), and its free
     blow is a point-blank shot when a bow is drawn.
-- **The bot needs no model of it to take a free blow or to give one**: the reaction happens to whoever
-  acts. The careful and competent bots weigh it in their own retreats (`docs/plans/bot-bracket.md`).
+- [decision] **The bot needs no model of it to take a free blow or to give one**: the reaction happens to whoever acts. The careful and competent bots weigh it in their own retreats (`docs/plans/bot-bracket.md`).
 
 ## Slices
 

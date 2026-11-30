@@ -24,7 +24,7 @@ only the headlines a diff should show.
 
 ## Decisions
 
-- **Two runs: an indicator and a report.** The bench serves two uses that want different costs.
+- [decision] **Two runs: an indicator and a report.** The bench serves two uses that want different costs.
   - The **indicator run** is plain `cargo balance` (and `--check`), run during development after a
     change to content, combat, skills or techniques, to catch obvious anomalies and see what moved.
     It stays at today's size and time (~20 s on 10 cores): builds as written, 50 doll seeds, the
@@ -38,28 +38,9 @@ only the headlines a diff should show.
   Why: tests take ~100 s and `check.sh full` ~200 s; the bench is an indicator, not a blocker, and
   must not become the slowest thing an agent waits on. The statistics need the seeds; a diff of
   headlines does not.
-- **What is committed.** `bench/report.md` (headlines) and `bench/report.json` (the numbers behind
-  them, which "What moved" and `--check` compare) stay committed. `bench/raw.json` is **not**: it is
-  gitignored and rewritten by every report run. Why: it is a few MB, every content change
-  rewrites all of it, a diff of it says nothing, and it is deterministic (ADR 0005), so any checkout
-  regenerates it. The page embeds it at `--page` time, so the published artifact carries the data.
-- **Parallelism is already there.** `bench/src/jobs.rs` `run_all` (bench-cli slice 2) runs one job
-  per run on every core with results in job order. The sweep and the bigger dives add jobs to it;
-  nothing new. Estimated on 10 cores: the sweep ~15 builds × 10 scenarios × 15 levels × 2 windows
-  × 200 seeds ≈ 900k runs at ~0.24 ms ≈ 25 s; dives at 200 seeds ≈ 10× today's ~20 s ≈ 3.5 min.
-  So a report run takes ~4 min, ~7 with the frozen twins; the indicator run is unchanged.
-- **A build is a kit; level is a coordinate of every measurement.** A build file says what the
-  character holds, knows and does; how trained it is comes from the measurement, as a
-  `balance::Level`: `Start` (as written: the file's levels over the origin's, so an origin build
-  is a fresh character) or `At(L)` (every skill the build has above 0, its own and its origin's,
-  set to L, through `Build::at`). Every doll row, dive and raw row is keyed by (build, level).
-  Why: `archer` and `archer (10)` were two builds for one kit, so a dive of each looked like two
-  builds learning, the dominance check and the hazard ratios compared a kit with itself, and every
-  new archetype needed a second file kept in step. As one build at two start levels, the dive
-  asks a real question: do the floors give way to strength? When this plan was written, every
-  build file's skills were at one level (10 at 5, 7 at 10, the rest the origin's), and the five
-  `(10)` files were their base with every skill at 10 and nothing else changed (checked by diff),
-  so nothing is lost.
+- [decision] **What is committed.** `bench/report.md` (headlines) and `bench/report.json` (the numbers behind them, which "What moved" and `--check` compare) stay committed. `bench/raw.json` is **not**: it is gitignored and rewritten by every report run. Why: it is a few MB, every content change rewrites all of it, a diff of it says nothing, and it is deterministic (ADR 0005), so any checkout regenerates it. The page embeds it at `--page` time, so the published artifact carries the data.
+- [decision] **Parallelism is already there.** `bench/src/jobs.rs` `run_all` (bench-cli slice 2) runs one job per run on every core with results in job order. The sweep and the bigger dives add jobs to it; nothing new. Estimated on 10 cores: the sweep ~15 builds × 10 scenarios × 15 levels × 2 windows × 200 seeds ≈ 900k runs at ~0.24 ms ≈ 25 s; dives at 200 seeds ≈ 10× today's ~20 s ≈ 3.5 min. So a report run takes ~4 min, ~7 with the frozen twins; the indicator run is unchanged.
+- [decision] **A build is a kit; level is a coordinate of every measurement.** A build file says what the character holds, knows and does; how trained it is comes from the measurement, as a `balance::Level`: `Start` (as written: the file's levels over the origin's, so an origin build is a fresh character) or `At(L)` (every skill the build has above 0, its own and its origin's, set to L, through `Build::at`). Every doll row, dive and raw row is keyed by (build, level). Why: `archer` and `archer (10)` were two builds for one kit, so a dive of each looked like two builds learning, the dominance check and the hazard ratios compared a kit with itself, and every new archetype needed a second file kept in step. As one build at two start levels, the dive asks a real question: do the floors give way to strength? When this plan was written, every build file's skills were at one level (10 at 5, 7 at 10, the rest the origin's), and the five `(10)` files were their base with every skill at 10 and nothing else changed (checked by diff), so nothing is lost.
   - The `(10)` files go. The veterans keep their kit (the sabre's or tri-sword's plus Toughness
     and Recovery) at `Start` 5 and `extends` the base; a dive at `At(10)` measures what they
     measured.
@@ -70,51 +51,32 @@ only the headlines a diff should show.
   - Rows are named `"<build>"` at `Start` and `"<build> @<L>"` otherwise. Outliers and dominance
     compare builds at the same level only; `extends` still keeps a kit and its variant (tri-sword
     and sabre, careful and naive) from being compared.
-- **The sweep measures every build at `At(1)` … `At(15)`**, keeping its stats, gear, techniques,
-  style and policy, without `Learner` as in `run`. Why: one number per point ("this kit at skill
-  L") is what a curve needs.
-- **A level the build can't be dressed at is a gap, not an error.** If a technique or style refuses
-  a low skill, its policy entry falls through as at any refusal and the point is measured; if
-  `dress` itself fails, the cell is recorded missing and the curve shows the gap.
-- **Doll cells are summaries, dive rows are raw.** 900k doll runs as raw rows would be ~15 MB of
-  near-identical numbers; per cell (build, scenario, level, window) the sweep stores `n`, mean, sd,
-  p10/p25/p50/p75/p90 of damage per turn, and mean and p90 of damage taken per turn, computed in
-  Rust with `floors::Spread`. Dives are where seeds diverge, so every dive keeps one row per floor.
-- **A checkpoint is a floor's end** in a dive: the row is taken there, XP cumulative. A run's rows
-  stop at the floor it ended on.
-- **Per-fight numbers come from the game side.** `FloorRun.fights: Vec<u32>` (lengths) becomes
-  `Vec<Fight>` with `Fight { keys: u32, hp_lost: u32 }`, and `FloorRun` gains `hp_low: u32`, the
-  lowest health on the floor. Why: tail risk is about the worst fights, which floor totals hide,
-  and `hp_low` is the floor's drawdown.
-- **`bench/raw.json` is columnar**: each table is `columns` (names), string dictionaries, and
-  `rows` as arrays of integers, so ~40k dive rows stay near 1 MB:
-  ```json
-  { "version": 1,
-    "builds": ["pit fighter", ...], "causes": ["goblin", ...], "dives": ["Caves", ...],
-    "scenarios": ["One doll, adjacent", ...],
-    "floors": { "columns": ["build","level","dive","seed","floor","xp","turns","keys","hp_lost",
-                "hp_left","hp_low","fights","rested","end","cause"], "rows": [ [0, 0, 0, 1, ...] ] },
-    // slice 9 adds "frozen" (0 learning, 1 twin), "max_hp" and "eff_level" (× 100, -1 without a
-    // sweep XP for the build) to floors. Twin rows are in `floors` only: their `end` is coded as
-    // the learning build's, their `cause` is -1, and no fight, checkpoint or spread row comes from them
-    "fights": { "columns": ["floor_row","keys","hp_lost"], "rows": [...] },
-    "sweep": { "levels": [1, ..., 15], "xp": {"<build>": [xp to build at each level]},
-               "columns": ["build","scenario","level","window","n","mean","sd","p10","p25",
-                           "p50","p75","p90","taken_mean","taken_p90"], "rows": [...] } }
-  ```
+- [decision] **The sweep measures every build at `At(1)` … `At(15)`**, keeping its stats, gear, techniques, style and policy, without `Learner` as in `run`. Why: one number per point ("this kit at skill L") is what a curve needs.
+- [decision] **A level the build can't be dressed at is a gap, not an error.** If a technique or style refuses a low skill, its policy entry falls through as at any refusal and the point is measured; if `dress` itself fails, the cell is recorded missing and the curve shows the gap.
+- [decision] **Doll cells are summaries, dive rows are raw.** 900k doll runs as raw rows would be ~15 MB of near-identical numbers; per cell (build, scenario, level, window) the sweep stores `n`, mean, sd, p10/p25/p50/p75/p90 of damage per turn, and mean and p90 of damage taken per turn, computed in Rust with `floors::Spread`. Dives are where seeds diverge, so every dive keeps one row per floor.
+- [decision] **A checkpoint is a floor's end** in a dive: the row is taken there, XP cumulative. A run's rows stop at the floor it ended on.
+- [decision] **Per-fight numbers come from the game side.** `FloorRun.fights: Vec<u32>` (lengths) becomes `Vec<Fight>` with `Fight { keys: u32, hp_lost: u32 }`, and `FloorRun` gains `hp_low: u32`, the lowest health on the floor. Why: tail risk is about the worst fights, which floor totals hide, and `hp_low` is the floor's drawdown.
+- [decision] **`bench/raw.json` is columnar**: each table is `columns` (names), string dictionaries, and `rows` as arrays of integers, so ~40k dive rows stay near 1 MB:
+
+```json
+{ "version": 1,
+  "builds": ["pit fighter", ...], "causes": ["goblin", ...], "dives": ["Caves", ...],
+  "scenarios": ["One doll, adjacent", ...],
+  "floors": { "columns": ["build","level","dive","seed","floor","xp","turns","keys","hp_lost",
+              "hp_left","hp_low","fights","rested","end","cause"], "rows": [ [0, 0, 0, 1, ...] ] },
+  // slice 9 adds "frozen" (0 learning, 1 twin), "max_hp" and "eff_level" (× 100, -1 without a
+  // sweep XP for the build) to floors. Twin rows are in `floors` only: their `end` is coded as
+  // the learning build's, their `cause` is -1, and no fight, checkpoint or spread row comes from them
+  "fights": { "columns": ["floor_row","keys","hp_lost"], "rows": [...] },
+  "sweep": { "levels": [1, ..., 15], "xp": {"<build>": [xp to build at each level]},
+             "columns": ["build","scenario","level","window","n","mean","sd","p10","p25",
+                         "p50","p75","p90","taken_mean","taken_p90"], "rows": [...] } }
+```
   `end` is `0` on a floor the run went on from, then `1` depth, `2` died, `3` stuck, `4` bottom;
   `cause` indexes `causes`, `-1` for none; real numbers are written rounded to 3 decimals, hand-written
   like `report.json` (no new crate).
-- **Statistics are computed in Rust; the page only draws.** `bench/src/stats.rs`: pure functions
-  over the raw tables, tested by `cargo test`, no new crate (Newton fits, a bootstrap on a fixed
-  seed, ranks are a few dozen lines each). `raw::json` writes their results as a `stats` section
-  of `bench/raw.json`, and `--page` embeds that file (`/*RAW*/null`). Why not in the page: no JS
-  runtime is wanted in the flake, and untested statistics in page script would be worse than none.
-  The cost is that the page can only pick among precomputed slices, so every choice it offers is
-  computed for every value: a hazard ratio against each build and against the pool, bands per
-  scenario and window, the frontier per window. These are small (builds² numbers at most). Charts
-  stay inline SVG drawn by the page's own script, no library (balance slice 6).
-- **What the statistics are** (the user's list plus the best of a survey of methods):
+- [decision] **Statistics are computed in Rust; the page only draws.** `bench/src/stats.rs`: pure functions over the raw tables, tested by `cargo test`, no new crate (Newton fits, a bootstrap on a fixed seed, ranks are a few dozen lines each). `raw::json` writes their results as a `stats` section of `bench/raw.json`, and `--page` embeds that file (`/*RAW*/null`). Why not in the page: no JS runtime is wanted in the flake, and untested statistics in page script would be worse than none. The cost is that the page can only pick among precomputed slices, so every choice it offers is computed for every value: a hazard ratio against each build and against the pool, bands per scenario and window, the frontier per window. These are small (builds² numbers at most). Charts stay inline SVG drawn by the page's own script, no library (balance slice 6).
+- [decision] **What the statistics are** (the user's list plus the best of a survey of methods):
   - **Percentile bands**: strength curves per build (p10–p90 and p25–p75 over levels, median
     line), and XP against floor per build.
   - **Survival by floor with death causes**: per-floor **hazard** (deaths on a floor / runs
@@ -139,13 +101,7 @@ only the headlines a diff should show.
   - **Growth against the floors**: whether a build out-paces the rise in difficulty between
     floors, matches it, or falls behind until the floors grow oppressive. None of the three is
     good or bad in itself; the page shows which, where, and how sure.
-- **The world is measured by a frozen twin.** In the report run, every dive is also played by a
-  **frozen twin**: the same build, level and seed with `Learner` removed (as the dolls run). Its
-  per-floor **pressure** rises only because the floors grow harder; the learning build's pressure on
-  the same floors is that rise less its own growth. Pressure on a floor is the mean over the runs
-  that entered it of HP lost per fight as a share of max HP, a death counting as all HP left lost.
-  Why a twin and not a model: one unit for both sides, measured by the real game (foes, packs,
-  armour, the policy), with no hand-made scale of foe strength to keep in step with `data/`.
+- [decision] **The world is measured by a frozen twin.** In the report run, every dive is also played by a **frozen twin**: the same build, level and seed with `Learner` removed (as the dolls run). Its per-floor **pressure** rises only because the floors grow harder; the learning build's pressure on the same floors is that rise less its own growth. Pressure on a floor is the mean over the runs that entered it of HP lost per fight as a share of max HP, a death counting as all HP left lost. Why a twin and not a model: one unit for both sides, measured by the real game (foes, packs, armour, the policy), with no hand-made scale of foe strength to keep in step with `data/`.
   - **Difficulty beta**, one number per build and start level: the slope of log pressure
     (learning) on log pressure (twin) over the floors played, with a bootstrap interval. β ≈ 0:
     growth matches the floors (pressure flat while the world rises); β < 0: it out-paces them;
@@ -168,22 +124,9 @@ only the headlines a diff should show.
   - The effective level is drawn as its own small chart under the pressure chart, on the same
     floor axis, not on a second y-axis: two scales on one plot invite reading a crossing as meaning.
   - Cost: the twins double the report run's dives (~4 → ~7 min). The indicator run has no twins.
-- **Left out, with the reason**: item-response models (dolls never die, so there is no win or loss
-  to fit; revisit if scenarios gain a pass mark), Cox regression with covariates (a handful of
-  builds and discrete floors: the per-build hazard ratio says the same), Markov chains of floors
-  (floors only go down), Sharpe-like ratios (depth is capped and skewed; the frontier says it
-  better), changepoint detection (the hazard plot shows a cliff as plainly).
-- **Headlines** in `bench/report.md`: per build one row: XP to build, sustained damage per turn
-  in the reference scenario (`One doll, adjacent`) at its own levels (median, p10–p90), damage
-  taken per turn against the sparring doll, flags (outlier, dominated, runs dry);
-  per dive one row per build: share reaching the last floor, median depth, the top death cause and
-  its share; then **Off target** as now. The per-scenario tables, What it spends and What it costs
-  leave the markdown; their numbers stay in `report.json` for the page. The headlines come from
-  the indicator run, so they hold nothing the sweep computes (the frontier gap is the page's).
-- **Seeds.** The indicator run keeps 50 doll seeds and 20 dive seeds: enough to see a number jump,
-  not to rank close builds. The report run uses 200 for both. The survey's rule of thumb: 200 runs
-  tell apart a hazard ratio of ~1.4; per-cause splits on deep floors stay thin, which the
-  intervals show.
+- [decision] **Left out, with the reason**: item-response models (dolls never die, so there is no win or loss to fit; revisit if scenarios gain a pass mark), Cox regression with covariates (a handful of builds and discrete floors: the per-build hazard ratio says the same), Markov chains of floors (floors only go down), Sharpe-like ratios (depth is capped and skewed; the frontier says it better), changepoint detection (the hazard plot shows a cliff as plainly).
+- [decision] **Headlines** in `bench/report.md`: per build one row: XP to build, sustained damage per turn in the reference scenario (`One doll, adjacent`) at its own levels (median, p10–p90), damage taken per turn against the sparring doll, flags (outlier, dominated, runs dry); per dive one row per build: share reaching the last floor, median depth, the top death cause and its share; then **Off target** as now. The per-scenario tables, What it spends and What it costs leave the markdown; their numbers stay in `report.json` for the page. The headlines come from the indicator run, so they hold nothing the sweep computes (the frontier gap is the page's).
+- [decision] **Seeds.** The indicator run keeps 50 doll seeds and 20 dive seeds: enough to see a number jump, not to rank close builds. The report run uses 200 for both. The survey's rule of thumb: 200 runs tell apart a hazard ratio of ~1.4; per-cause splits on deep floors stay thin, which the intervals show.
 
 ## Slices
 

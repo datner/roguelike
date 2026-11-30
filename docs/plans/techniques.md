@@ -23,41 +23,16 @@ learned from a manual, invented by a followed style, or, for a creature, simply 
 
 ## Decisions
 
-- **A technique is a blueprint entity attached to its holder**, like a spell (ADR 0014): in use, saved
-  and despawned with them. `Technique { domain, reach, recharge, stamina, requires }` says how it is
-  aimed, what it asks and what it costs; payload parts say what it does.
-- **It shares the spell's effect half, not its source or payment.** Areas reuse `Area` and `area::tiles`;
-  aiming reuses `aim` with a new `Shot::Technique`. No discipline, no `CheckCast`/`PayCost`, no scroll.
-- **Price: a turn, a recharge, and stamina.** `cost::PERFORM`, then `Recharging(Timed)` on the
-  technique (the type spells use, read from timestamps, ADR 0006), counted in ticks so speed does not
-  shorten it. A technique whose recharge should follow its holder's speed gets a flag when one needs it.
-  **Stamina is real but dormant**: every technique has `stamina: 0`, and a `Stamina` pool exists as a
-  part (computed on read like `Mana`, sharing its math) that no blueprint has yet and no view shows.
-  Turning stamina on is a data change: give techniques a cost and creatures a `Stamina` part. A cost above
-  0 with no pool is refused ("You have no stamina for that."), so a half-done data change fails loudly
-  in tests, not silently in play.
-- **Requirements are an open list**, `requires: Vec<Need>`, each checked by one function with its own
-  refusal message. Weapon gating is the common case, not the only one. First variants: `Wielding(skills)`
-  (the blow uses these skills: a thrusting weapon, an empty off hand), `Skill(name, level)`,
-  `Following(style)`; `After(..)` comes with combos. A new kind of requirement is a variant and a match
-  arm, never a special case in `perform`.
-- **A technique's blow is a blow, unless it says otherwise.** It strikes through the same
-  `combat::odds` / `combat::resolve` / roll as a bump, so grazes, dodges, deflection and on-hit parts
-  apply, and it trains what it uses through `skill::after_blow`, which also trains the followed style when
-  the use follows it (ADR 0019). A technique that is something else (a qi strike) names the skills it
-  uses instead with `Uses { skills }`, which then decide both its level and what it trains.
-- **Styles change techniques, per technique.** A technique may list `bonuses` that apply while a given
-  style is followed: higher numbers, an extra rider (shove, trip), lower recharge or stamina. Whether a
-  technique *only* works under its style is its `requires` (`Following`), also per technique.
-- **Combos are data, built on the two above.** A technique can require or reward having just performed
-  another (`After { technique, within }`, read from a timestamp on the actor, ADR 0006). A form like the
-  tri-sword is three techniques in a `group`: performed in order within the window, each step gets the
-  bonus the next lists and extra XP. Whether a group shows as one entry that turns into its next step, or
-  as three entries, is the group's `display` choice, so both shapes the owner described can be content.
-- **Abilities need no new mechanism**: a creature's `techniques:` list in its blueprint (like `spells:`).
-  What distinguishes an ability (it comes from the body or origin) waits for origins.
-- **Key:** `a` (act) opens the technique list, then the aim cursor, like `c` for spells. Free in `gui`.
-- New ADR **0024 — Techniques**, written in slice 1 and amended per slice.
+- [decision] **A technique is a blueprint entity attached to its holder**, like a spell (ADR 0014): in use, saved and despawned with them. `Technique { domain, reach, recharge, stamina, requires }` says how it is aimed, what it asks and what it costs; payload parts say what it does.
+- [decision] **It shares the spell's effect half, not its source or payment.** Areas reuse `Area` and `area::tiles`; aiming reuses `aim` with a new `Shot::Technique`. No discipline, no `CheckCast`/`PayCost`, no scroll.
+- [decision] **Price: a turn, a recharge, and stamina.** `cost::PERFORM`, then `Recharging(Timed)` on the technique (the type spells use, read from timestamps, ADR 0006), counted in ticks so speed does not shorten it. A technique whose recharge should follow its holder's speed gets a flag when one needs it. **Stamina is real but dormant**: every technique has `stamina: 0`, and a `Stamina` pool exists as a part (computed on read like `Mana`, sharing its math) that no blueprint has yet and no view shows. Turning stamina on is a data change: give techniques a cost and creatures a `Stamina` part. A cost above 0 with no pool is refused ("You have no stamina for that."), so a half-done data change fails loudly in tests, not silently in play.
+- [decision] **Requirements are an open list**, `requires: Vec<Need>`, each checked by one function with its own refusal message. Weapon gating is the common case, not the only one. First variants: `Wielding(skills)` (the blow uses these skills: a thrusting weapon, an empty off hand), `Skill(name, level)`, `Following(style)`; `After(..)` comes with combos. A new kind of requirement is a variant and a match arm, never a special case in `perform`.
+- [decision] **A technique's blow is a blow, unless it says otherwise.** It strikes through the same `combat::odds` / `combat::resolve` / roll as a bump, so grazes, dodges, deflection and on-hit parts apply, and it trains what it uses through `skill::after_blow`, which also trains the followed style when the use follows it (ADR 0019). A technique that is something else (a qi strike) names the skills it uses instead with `Uses { skills }`, which then decide both its level and what it trains.
+- [decision] **Styles change techniques, per technique.** A technique may list `bonuses` that apply while a given style is followed: higher numbers, an extra rider (shove, trip), lower recharge or stamina. Whether a technique *only* works under its style is its `requires` (`Following`), also per technique.
+- [decision] **Combos are data, built on the two above.** A technique can require or reward having just performed another (`After { technique, within }`, read from a timestamp on the actor, ADR 0006). A form like the tri-sword is three techniques in a `group`: performed in order within the window, each step gets the bonus the next lists and extra XP. Whether a group shows as one entry that turns into its next step, or as three entries, is the group's `display` choice, so both shapes the owner described can be content.
+- [decision] **Abilities need no new mechanism**: a creature's `techniques:` list in its blueprint (like `spells:`). What distinguishes an ability (it comes from the body or origin) waits for origins.
+- [decision] **Key:** `a` (act) opens the technique list, then the aim cursor, like `c` for spells. Free in `gui`.
+- [decision] New ADR **0024 — Techniques**, written in slice 1 and amended per slice.
 
 ## Slices
 

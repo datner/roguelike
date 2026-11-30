@@ -31,45 +31,15 @@ changes no content numbers outside the bench's own dolls and builds.
 
 ## Decisions
 
-- **Acting dolls are creatures that can't die.** A new doll blueprint inherits a real creature
-  (`Goblin`, `GoblinArcher`) for its weapon, `Speed` and AI, and overrides `Health` to the inert
-  `Doll`'s pool and drops its `Morale`, so it fights the whole window and never flees.
-  `simulate`'s end condition (no doll left) and `dealt` stay as they are.
-- **The build can't die in a scenario either.** `dress` raises the build's `Health` pool to the
-  doll's for scenario runs (not dives), so a run lasts its window and `Run.health` (already recorded)
-  becomes damage taken. Staying power (Toughness, Recovery, the rest budget) is measured by dives,
-  where death is real; scenarios measure the trade per turn.
-- **`taken` is a column of every scenario table**, per 100 ticks like `sustained`, sustained
-  window only. Inert-doll scenarios read 0.00; one table form beats a second table per scenario.
-  Adding it moves every scenario row once; the slice notes that, not a balance change.
-- **New scenarios**, in `bench/scenarios.ron`: one sparring doll adjacent (melee, hits back); three
-  sparring dolls round you (the outnumbered rule applies to the build); one archer doll five tiles
-  away (stands and shoots: closing costs); one skirmisher doll five tiles away (backs off and shoots,
-  as `GoblinArcher` does). The inert scenarios stay, so old numbers keep their meaning.
-- **Builds name what they extend.** `Build.extends: Option<String>` (a build name): `tri-sword`
-  extends `sabre`, `sabre (10)` extends `sabre`, a veteran extends its level-10 build, a careful
-  twin its naive build. A build and what it extends (transitively) are never compared for
-  dominance: tri-sword beating sabre is investment, not dominance.
-- **Dominance** is checked among peers: builds with `xp > 0` within a factor of two of each other's
-  XP (the "against peers" rule in `standing`), and the 0-XP starting builds among themselves.
-  A dominates B when, in every scenario, A's sustained mean is ≥ B's and A's `taken` ≤ B's, and in
-  at least one A is better by `DOMINANCE` (5%) or more. The margin keeps two near-equal builds from
-  flagging on noise. A new `## Dominated` table lists `build | dominated by`; an empty one says
-  "none".
-- **Level-10 builds for three more archetypes**: `fencer (10)`, `archer (10)`, `arcanist (10)`,
-  copies of their level-5 builds with every skill at 10 and `extends` set. Only their skills
-  change: techniques, spells and styles that unlock later are a content question, out of scope.
-- **The careful bot is a build field, not a second bot.** `Build.tactics: Vec<Tactic>`, empty for
-  every existing build, so the naive bot stays the vision's naive player. `Tactic::Chokepoint`:
-  when two or more hostiles that `ai::threatens` are within 4 tiles, and `combat::outnumbered` for
-  the player would be 1 or more where it stands, move to the nearest tile within 6 moves that has
-  at most two walkable neighbours (8-way; a corridor or a doorway) and whose path never passes
-  next to a hostile; fight from there with the build's policy until no hostile threatens. With no
-  such tile, fight as the naive bot. A corridor holds the outnumbered rule to at most one extra
-  foe, which is the whole answer the vision names for groups.
-- Careful twins: `pit fighter (careful)`, `duelist (careful)`, `wanderer (careful)`: the starting
-  builds the encounters made worst, each extending its naive build with `tactics: [Chokepoint]`.
-  Their dive rows beside the naive ones are the naive-versus-answer numbers.
+- [decision] **Acting dolls are creatures that can't die.** A new doll blueprint inherits a real creature (`Goblin`, `GoblinArcher`) for its weapon, `Speed` and AI, and overrides `Health` to the inert `Doll`'s pool and drops its `Morale`, so it fights the whole window and never flees. `simulate`'s end condition (no doll left) and `dealt` stay as they are.
+- [decision] **The build can't die in a scenario either.** `dress` raises the build's `Health` pool to the doll's for scenario runs (not dives), so a run lasts its window and `Run.health` (already recorded) becomes damage taken. Staying power (Toughness, Recovery, the rest budget) is measured by dives, where death is real; scenarios measure the trade per turn.
+- [decision] **`taken` is a column of every scenario table**, per 100 ticks like `sustained`, sustained window only. Inert-doll scenarios read 0.00; one table form beats a second table per scenario. Adding it moves every scenario row once; the slice notes that, not a balance change.
+- [decision] **New scenarios**, in `bench/scenarios.ron`: one sparring doll adjacent (melee, hits back); three sparring dolls round you (the outnumbered rule applies to the build); one archer doll five tiles away (stands and shoots: closing costs); one skirmisher doll five tiles away (backs off and shoots, as `GoblinArcher` does). The inert scenarios stay, so old numbers keep their meaning.
+- [decision] **Builds name what they extend.** `Build.extends: Option<String>` (a build name): `tri-sword` extends `sabre`, `sabre (10)` extends `sabre`, a veteran extends its level-10 build, a careful twin its naive build. A build and what it extends (transitively) are never compared for dominance: tri-sword beating sabre is investment, not dominance.
+- [decision] **Dominance** is checked among peers: builds with `xp > 0` within a factor of two of each other's XP (the "against peers" rule in `standing`), and the 0-XP starting builds among themselves. A dominates B when, in every scenario, A's sustained mean is ≥ B's and A's `taken` ≤ B's, and in at least one A is better by `DOMINANCE` (5%) or more. The margin keeps two near-equal builds from flagging on noise. A new `## Dominated` table lists `build | dominated by`; an empty one says "none".
+- [decision] **Level-10 builds for three more archetypes**: `fencer (10)`, `archer (10)`, `arcanist (10)`, copies of their level-5 builds with every skill at 10 and `extends` set. Only their skills change: techniques, spells and styles that unlock later are a content question, out of scope.
+- [decision] **The careful bot is a build field, not a second bot.** `Build.tactics: Vec<Tactic>`, empty for every existing build, so the naive bot stays the vision's naive player. `Tactic::Chokepoint`: when two or more hostiles that `ai::threatens` are within 4 tiles, and `combat::outnumbered` for the player would be 1 or more where it stands, move to the nearest tile within 6 moves that has at most two walkable neighbours (8-way; a corridor or a doorway) and whose path never passes next to a hostile; fight from there with the build's policy until no hostile threatens. With no such tile, fight as the naive bot. A corridor holds the outnumbered rule to at most one extra foe, which is the whole answer the vision names for groups.
+- [decision] Careful twins: `pit fighter (careful)`, `duelist (careful)`, `wanderer (careful)`: the starting builds the encounters made worst, each extending its naive build with `tactics: [Chokepoint]`. Their dive rows beside the naive ones are the naive-versus-answer numbers.
 
 ## Slices
 

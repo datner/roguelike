@@ -20,21 +20,10 @@ place. And no serializer should quietly depend on a table nobody set.
 
 ## Decisions
 
-- **The holder is a `Ctx` field.** `Ctx.holder: Entity` is the entity whose part the running
-  handler belongs to. `EventRegistry::fire` sets it before each call. The handler signature
-  `(ctx, &C, ev)` stays as it is: changing it would touch all 51 registrations, and only a few
-  handlers need the holder. Code that builds a `Ctx` outside `fire` sets `Entity::DANGLING`, and
-  `fire` always overwrites it.
-- **A reason's words may have slots.** A `says` can name `{with}` and `{need}`, and nothing else.
-  `reason::check` refuses any other `{…}` at load. `{with}` is the name of the thing the action is
-  done with (a technique or a spell, from `How.with`). `{need}` is the words for the technique's
-  first unmet need. The caller that words the refusal fills both. `Why` stays `{ by, reason }` and
-  carries no payload: the need is worded again from the same world the Attempt read, so it matches.
-- **Casts and techniques share the readiness reasons.** `not_ready` becomes "Your {with} is not
-  ready.", and a cast's preview fills `{with}` as well. `out_of_reach` becomes "That is out of
-  reach." Today it only words a strike's refusal, which nobody logs.
-- **The technique reasons** (name: says). Every one goes on reason.rs's `OWN` list, in
-  `data/reasons.ron` and in `fixtures/data/reasons.ron`:
+- [decision] **The holder is a `Ctx` field.** `Ctx.holder: Entity` is the entity whose part the running handler belongs to. `EventRegistry::fire` sets it before each call. The handler signature `(ctx, &C, ev)` stays as it is: changing it would touch all 51 registrations, and only a few handlers need the holder. Code that builds a `Ctx` outside `fire` sets `Entity::DANGLING`, and `fire` always overwrites it.
+- [decision] **A reason's words may have slots.** A `says` can name `{with}` and `{need}`, and nothing else. `reason::check` refuses any other `{…}` at load. `{with}` is the name of the thing the action is done with (a technique or a spell, from `How.with`). `{need}` is the words for the technique's first unmet need. The caller that words the refusal fills both. `Why` stays `{ by, reason }` and carries no payload: the need is worded again from the same world the Attempt read, so it matches.
+- [decision] **Casts and techniques share the readiness reasons.** `not_ready` becomes "Your {with} is not ready.", and a cast's preview fills `{with}` as well. `out_of_reach` becomes "That is out of reach." Today it only words a strike's refusal, which nobody logs.
+- [decision] **The technique reasons** (name: says). Every one goes on reason.rs's `OWN` list, in `data/reasons.ron` and in `fixtures/data/reasons.ron`:
   - `unknown`: "You don't know that technique."
   - `unarmed`: "You have nothing to strike with."
   - `unmet`: "Your {with} needs {need}." The need's words keep today's forms: the wielded skills
@@ -50,8 +39,7 @@ place. And no serializer should quietly depend on a table nobody set.
   - `no_enemy`: "No enemy in reach." This one reason replaces three messages: "There is no enemy
     there.", "There is no enemy in line." and "No enemy in reach."
   - `no_room_behind`: "There is no room behind you." (`no_room` is already the summons'.)
-- **`Perform` refuses through its own Attempt.** `Perform::unreachable` (the verb's own refusal,
-  as `Strike`'s is) returns the first reason from readiness, then from the footprint.
+- [decision] **`Perform` refuses through its own Attempt.** `Perform::unreachable` (the verb's own refusal, as `Strike`'s is) returns the first reason from readiness, then from the footprint.
   - The refused-input path in `command.rs` words `action::preview`'s refusal, as a cast's does.
   - `TechniqueView.blocked` is that refusal, worded.
   - AI and aim keep calling `ready`/`footprint`, which now return `Result<_, ReasonId>`. Aim words
@@ -63,21 +51,9 @@ place. And no serializer should quietly depend on a table nobody set.
     `not_ready` for a `Shot`. The refused input decides from `action::preview` whether it is
     refused, then words it from `ready`/`footprint` again with `Refusal::words`: the same world,
     so the same refusal, and the shot keeps its own words.
-- **Damage types keep the scoped table, made loud.** The follow-up asked to move them to
-  `resolved` components. That would mean a name twin and a `CustomSaved` arm for each of seven
-  plain components (`Armor`, `Natural`, `Throwable`, `SpellDamage`, `Blast`, `Projectile`,
-  `Weapon`), the repeated edit the [[Fix the need for batch edits]] note warns against. The real
-  hazard is the silent fallback: a serializer outside a scope works for the seven and breaks only
-  once content adds an eighth. So `damage_type::with` stops falling back, and reading or writing
-  a damage type outside `scoped` is a serde error. Code that names an id (`DamageTypeId::BLUNT`)
-  still needs no table.
-- **`Wake` becomes a verb.** It ends `Dozing`, which is a fact in the world, so a part ("sleeps
-  like the dead") must be able to refuse it. The other commands that change only a creature's mind
-  (`Notice`, `Break`, `Stand`, `Rally`, `Chased`, `Steady`, `SetRoute`, `FindItems`) stay
-  bookkeeping (ADR 0037). `Wake`'s actor is the sleeper, it acts on itself (reach `Own`), it costs
-  nothing, and its Do is `sleep::wake`. `harmed` stays a field of the verb.
-- No save format change: reasons and `Ctx` are never saved, and damage types are written as
-  before. No `SAVE_VERSION` bump, and no numbers move, so no bench run.
+- [decision] **Damage types keep the scoped table, made loud.** The follow-up asked to move them to `resolved` components. That would mean a name twin and a `CustomSaved` arm for each of seven plain components (`Armor`, `Natural`, `Throwable`, `SpellDamage`, `Blast`, `Projectile`, `Weapon`), the repeated edit the [[Fix the need for batch edits]] note warns against. The real hazard is the silent fallback: a serializer outside a scope works for the seven and breaks only once content adds an eighth. So `damage_type::with` stops falling back, and reading or writing a damage type outside `scoped` is a serde error. Code that names an id (`DamageTypeId::BLUNT`) still needs no table.
+- [decision] **`Wake` becomes a verb.** It ends `Dozing`, which is a fact in the world, so a part ("sleeps like the dead") must be able to refuse it. The other commands that change only a creature's mind (`Notice`, `Break`, `Stand`, `Rally`, `Chased`, `Steady`, `SetRoute`, `FindItems`) stay bookkeeping (ADR 0037). `Wake`'s actor is the sleeper, it acts on itself (reach `Own`), it costs nothing, and its Do is `sleep::wake`. `harmed` stays a field of the verb.
+- [decision] No save format change: reasons and `Ctx` are never saved, and damage types are written as before. No `SAVE_VERSION` bump, and no numbers move, so no bench run.
 
 ## Slices
 

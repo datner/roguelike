@@ -23,33 +23,12 @@ and the smarter bot are their own plans.
 
 ## Decisions
 
-- **The warning is a keyboard flow, the danger is the game's.** `game::step_warning(state, dir)` says
-  whether the player's step in `dir` would end on a tile a wind-up in view will strike (a bump at a
-  creature is no step, so never warned). `front::Session` refuses the first such step with the warning
-  logged ("A blow is about to land there. Step again to go anyway.") and lets the same step through on
-  the next key; any other key forgets it. No time passes on the refused key. Runs and travel already
-  stop for threats, so only the keyboard step is warned.
-- **Rubble slows.** `Tile::Rubble` (`,`) is walked, seen and shot across, but a step onto it costs
-  double (`cost::RUBBLE_STEP`). It's the destination that counts: a bump at a creature standing in
-  rubble is an ordinary attack. Sprinting halves it as it halves any step. Creatures pay it too, so it
-  slows a chase both ways: a retreat across rubble gives ground, and a foe crossing it gives you time.
-- **Deep water drowns what is forced into it.** `Tile::DeepWater` (`~`) is seen and shot across but
-  never walked ("You stop at the water's edge."). A shove that would carry a creature into it sinks it
-  (`Command::Sink`): a creature drowns, which is a kill like the chasm's. The player hauls out where
-  they went in and loses a turn (`cost::FLOUNDER`), so being shoved in costs tempo, not a floor:
-  that's what separates water from a chasm. Chasms and deep water are both "drops" to a shove
-  (`Tile::is_drop`).
-- **Generated like the others.** `Dungeon.water` and `Dungeon.rubble` count patches, dug in
-  `dive::build` on the map stream: water after the chasms, with the same keep-clear and
-  stairs-reachable rules (a pool that cuts the stairs off is filled back in), on any floor including
-  the bottom; rubble after the grass, on plain floor only (it is walked, so it cuts nothing off). A
-  dungeon with neither draws nothing new. The caves get water and rubble, the castle rubble (ruined
-  halls).
-- **Tiles and sprites.** Glyphs in `state.rs`; `tiles.ron` may name `water` and `rubble` sprites like
-  the other terrain. Saves store tiles by name, so adding variants is no format change: no
-  `SAVE_VERSION` bump.
-- **The bench reports, the owner tunes.** The slices that change the dungeons rerun
-  `scripts/balance.sh` and note what moved.
+- [decision] **The warning is a keyboard flow, the danger is the game's.** `game::step_warning(state, dir)` says whether the player's step in `dir` would end on a tile a wind-up in view will strike (a bump at a creature is no step, so never warned). `front::Session` refuses the first such step with the warning logged ("A blow is about to land there. Step again to go anyway.") and lets the same step through on the next key; any other key forgets it. No time passes on the refused key. Runs and travel already stop for threats, so only the keyboard step is warned.
+- [decision] **Rubble slows.** `Tile::Rubble` (`,`) is walked, seen and shot across, but a step onto it costs double (`cost::RUBBLE_STEP`). It's the destination that counts: a bump at a creature standing in rubble is an ordinary attack. Sprinting halves it as it halves any step. Creatures pay it too, so it slows a chase both ways: a retreat across rubble gives ground, and a foe crossing it gives you time.
+- [decision] **Deep water drowns what is forced into it.** `Tile::DeepWater` (`~`) is seen and shot across but never walked ("You stop at the water's edge."). A shove that would carry a creature into it sinks it (`Command::Sink`): a creature drowns, which is a kill like the chasm's. The player hauls out where they went in and loses a turn (`cost::FLOUNDER`), so being shoved in costs tempo, not a floor: that's what separates water from a chasm. Chasms and deep water are both "drops" to a shove (`Tile::is_drop`).
+- [decision] **Generated like the others.** `Dungeon.water` and `Dungeon.rubble` count patches, dug in `dive::build` on the map stream: water after the chasms, with the same keep-clear and stairs-reachable rules (a pool that cuts the stairs off is filled back in), on any floor including the bottom; rubble after the grass, on plain floor only (it is walked, so it cuts nothing off). A dungeon with neither draws nothing new. The caves get water and rubble, the castle rubble (ruined halls).
+- [decision] **Tiles and sprites.** Glyphs in `state.rs`; `tiles.ron` may name `water` and `rubble` sprites like the other terrain. Saves store tiles by name, so adding variants is no format change: no `SAVE_VERSION` bump.
+- [decision] **The bench reports, the owner tunes.** The slices that change the dungeons rerun `scripts/balance.sh` and note what moved.
 
 ## Slices
 

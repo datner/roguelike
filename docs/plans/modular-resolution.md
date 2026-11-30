@@ -30,17 +30,16 @@ Nothing a player sees changes, except that a riposte no longer answers a shot fr
 
 **Words.**
 
-- An **action** is what anything does (`Action`, `ActionId`). `PlayerAction` stays as the player's
-  request for one. A **reaction** is an action with a cause.
-- **Attempt**, **Do** and **Done** are the bracket's three parts. **Exit** is how a Done ended.
-- A **means** is what an action is (melee, psionic…). A **reach** is how it finds what it acts on.
-- A **verb** is a kind of action (`impl Verb`). **Bookkeeping** is a command with no actor.
-- A **turn** keeps its glossary meaning; `GameState.turn` holds the actions one turn causes.
-- All of these are in `docs/glossary.md`.
+- [decision] An **action** is what anything does (`Action`, `ActionId`). `PlayerAction` stays as the player's request for one. A **reaction** is an action with a cause.
+- [decision] **Attempt**, **Do** and **Done** are the bracket's three parts. **Exit** is how a Done ended.
+- [decision] A **means** is what an action is (melee, psionic…). A **reach** is how it finds what it acts on.
+- [decision] A **verb** is a kind of action (`impl Verb`). **Bookkeeping** is a command with no actor.
+- [decision] A **turn** keeps its glossary meaning; `GameState.turn` holds the actions one turn causes.
+- [decision] All of these are in `docs/glossary.md`.
 
 **The `Action`.**
 
-- Fields:
+- [decision] Fields:
   - `id: ActionId`, `verb: VerbId`, `actor: Entity`;
   - `on: On` (`Creature(e)`, `Tile(x, y)`, `Item(e)`, `Nothing`);
   - `means: Means`, a small set of `MeansId`;
@@ -49,43 +48,30 @@ Nothing a player sees changes, except that a riposte no longer answers a shot fr
     `style::following`);
   - `with: Option<Entity>`, the weapon, technique, spell or missile;
   - `cause: Option<ActionId>`.
-- Built by `Action::of(world, blueprints, verb, actor, on, how)`, pure, so appliers, handlers
-  (building a riposte) and previews build it the same way.
-- It replaces the skill lists that `skill::melee`, `skill::cast` and `blow_strike` hand around,
-  where they are the same list.
-- Its actor need not be a creature: an effect's tick acts as the effect, a hazard as itself.
+- [decision] Built by `Action::of(world, blueprints, verb, actor, on, how)`, pure, so appliers, handlers (building a riposte) and previews build it the same way.
+- [decision] It replaces the skill lists that `skill::melee`, `skill::cast` and `blow_strike` hand around, where they are the same list.
+- [decision] Its actor need not be a creature: an effect's tick acts as the effect, a hazard as itself.
 
 **The bracket.**
 
 `command::bracket<V: Verb>(state, v, cause)` is the one way an action runs. In order:
 
-1. Mint the action into `state.turn`.
-2. Fire `Attempt<V>` as a question (cloned RNG, `out` discarded) at the actor, then at `on`.
-3. If refused, if the action is more than `MAX_REACTIONS` (3) reactions deep from its root
-   (`Refused`, reason `exhausted`), or if a participant is `Dead` or no longer exists
-   (`Interrupted`), skip the Do.
-4. Otherwise charge energy, only if the actor is the root's actor (ADR 0037, Order and
-   ownership), and run `V::act` (the Do).
-5. Record the exit in `state.turn`, then fire `Done<V>`, then `Done<Any>`, at the actor, then at
-   `on`, with the exit: `Did(V::Result)`, `Refused(Why { by, reason })` or `Interrupted`.
+- [decision] Mint the action into `state.turn`.
+- [decision] Fire `Attempt<V>` as a question (cloned RNG, `out` discarded) at the actor, then at `on`.
+- [decision] If refused, if the action is more than `MAX_REACTIONS` (3) reactions deep from its root (`Refused`, reason `exhausted`), or if a participant is `Dead` or no longer exists (`Interrupted`), skip the Do.
+- [decision] Otherwise charge energy, only if the actor is the root's actor (ADR 0037, Order and ownership), and run `V::act` (the Do).
+- [decision] Record the exit in `state.turn`, then fire `Done<V>`, then `Done<Any>`, at the actor, then at `on`, with the exit: `Did(V::Result)`, `Refused(Why { by, reason })` or `Interrupted`.
 
-`Why.reason` is a `ReasonId`, a name from `data/reasons.ron` (as means are), so a new kind of
-refusal is data and the preview can word it.
+- [decision] `Why.reason` is a `ReasonId`, a name from `data/reasons.ron` (as means are), so a new kind of refusal is data and the preview can word it.
 
-Each fire is a fold over handlers, as `fire` is today. Handlers register with a side,
-`registry.on(prio, Side::On, handler)` (`Actor`, `On` or `Both`), and the registry calls a
-handler only on its side. Why: every Attempt and Done reaches both sides, so without this every
-handler would have to check which side it is on (ADR 0037, A handler names its side).
+- [decision] Each fire is a fold over handlers, as `fire` is today. Handlers register with a side, `registry.on(prio, Side::On, handler)` (`Actor`, `On` or `Both`), and the registry calls a handler only on its side. Why: every Attempt and Done reaches both sides, so without this every handler would have to check which side it is on (ADR 0037, A handler names its side).
 
-`Done<Any>` carries no verb payload; it is for cross-verb parts such as "any action wakes a
-sleeper".
+- [decision] `Done<Any>` carries no verb payload; it is for cross-verb parts such as "any action wakes a sleeper".
 
 **Verb types.**
 
-- `Attempt<V>` holds `{ action, verb: V::Ask, refused: Option<Why> }`. `V::Ask` is the verb's
-  answer fields: `Strike` has odds, crit chance and crit percent; `Move` has the destination;
-  `Damage` has the amount. A verb with nothing to ask uses `()`.
-- `trait Verb` has:
+- [decision] `Attempt<V>` holds `{ action, verb: V::Ask, refused: Option<Why> }`. `V::Ask` is the verb's answer fields: `Strike` has odds, crit chance and crit percent; `Move` has the destination; `Damage` has the amount. A verb with nothing to ask uses `()`.
+- [decision] `trait Verb` has:
   - `type Ask`;
   - `type Result: Copy` (a strike's `Outcome`, a check's pass or fail, the damage dealt; `()` if
     none);
@@ -97,34 +83,25 @@ sleeper".
   - `fn settle(&self, state, Self::Ask) -> Self::Ask`, the verb's rules after every part (the
     sure opening; by default it returns the answer as is);
   - `fn act(self, state, &Action, Asked<Self::Ask>) -> Self::Result`.
-- `Asked<A>` is what the Attempt yields: the settled answer and its trace (holder, before and
-  after, per handler that changed it; today's `fire_traced`). `action::preview` and the bracket
-  both produce it the same way, and the Do reads parts' decisions only from it.
-- `Command` becomes one variant per verb, each holding the verb's struct, plus the bookkeeping
-  variants. `apply_commands` matches once, to call `bracket` or the bookkeeping fn.
+- [decision] `Asked<A>` is what the Attempt yields: the settled answer and its trace (holder, before and after, per handler that changed it; today's `fire_traced`). `action::preview` and the bracket both produce it the same way, and the Do reads parts' decisions only from it.
+- [decision] `Command` becomes one variant per verb, each holding the verb's struct, plus the bookkeeping variants. `apply_commands` matches once, to call `bracket` or the bookkeeping fn.
 
 **Pushing.**
 
-- Every bracketed command is its own action with its own id; its `cause` is the action whose
-  Do or handler pushed it.
-- `ctx.out.push(cmd)` is a consequence: to `commands`, part of what is resolving.
-- `ctx.out.react(cmd)` is a reaction: to `set_off`, after the action has resolved whole.
-- Today's dispatch-or-set_off choice at the fire site goes away.
-- `Turn::root(id)` follows causes to the first action. ADR 0036's "an opening is spent by an
-  action" reads it.
+- [decision] Every bracketed command is its own action with its own id; its `cause` is the action whose Do or handler pushed it.
+- [decision] `ctx.out.push(cmd)` is a consequence: to `commands`, part of what is resolving.
+- [decision] `ctx.out.react(cmd)` is a reaction: to `set_off`, after the action has resolved whole.
+- [decision] Today's dispatch-or-set_off choice at the fire site goes away.
+- [decision] `Turn::root(id)` follows causes to the first action. ADR 0036's "an opening is spent by an action" reads it.
 
 **Split, never hook.**
 
 A Do that has a step a part might want is split into actions:
 
-- `Strike`'s Do rolls the outcome and the crit, pays the opening, then pushes `Damage`, then rides.
-- `Damage`'s Do subtracts health and pushes `Die`.
-- `Cast`'s Do pushes `Pay` (the discipline that claimed it in the Attempt), then a `Strike` per
-  creature its footprint catches.
-- `Fire` and `Throw` fly, then push a `Strike` at the creature hit and a `Land { missile, after }`.
-  `Land`'s Do reads the strike's exit (`Did(outcome)`) from `state.turn` and lands or breaks the
-  missile. The queue order (`Strike`, `Land`, then
-  `Damage`) keeps today's draws: outcome, damage roll, break roll.
+- [decision] `Strike`'s Do rolls the outcome and the crit, pays the opening, then pushes `Damage`, then rides.
+- [decision] `Damage`'s Do subtracts health and pushes `Die`.
+- [decision] `Cast`'s Do pushes `Pay` (the discipline that claimed it in the Attempt), then a `Strike` per creature its footprint catches.
+- [decision] `Fire` and `Throw` fly, then push a `Strike` at the creature hit and a `Land { missile, after }`. `Land`'s Do reads the strike's exit (`Did(outcome)`) from `state.turn` and lands or breaks the missile. The queue order (`Strike`, `Land`, then `Damage`) keeps today's draws: outcome, damage roll, break roll.
 
 **Old events fold in.**
 
@@ -137,43 +114,28 @@ A Do that has a step a part might want is split into actions:
 | `ModifyCast`, `CheckCast`, `CastRisk` | `Attempt<Cast>` |
 | `PayCost` | the `Pay` verb |
 
-Each old handler moves to its new event with its priority. `OnHit` answers `Done<Damage>` at the
-actor side, only for a melee means and only when damage was dealt, so shots keep their untyped
-damage and armor that absorbs a blow still stops its poison (ADR 0037).
+- [decision] Each old handler moves to its new event with its priority. `OnHit` answers `Done<Damage>` at the actor side, only for a melee means and only when damage was dealt, so shots keep their untyped damage and armor that absorbs a blow still stops its poison (ADR 0037).
 
 **`Ctx`.**
 
-- Add `blueprints: &Blueprints`, `now: Tick`, `during: Option<&Action>` and `turn: &Turn` (each
-  action's cause, exit and result so far; read-only).
-- An Attempt's handlers never draw. A Done's may, on the combat stream.
-- Remove event fields a handler can work out (`Mastery`, a carried `now`).
-- The RNG stays the combat stream.
-- No container (ADR 0037).
+- [decision] Add `blueprints: &Blueprints`, `now: Tick`, `during: Option<&Action>` and `turn: &Turn` (each action's cause, exit and result so far; read-only).
+- [decision] An Attempt's handlers never draw. A Done's may, on the combat stream.
+- [decision] Remove event fields a handler can work out (`Mastery`, a carried `now`).
+- [decision] The RNG stays the combat stream.
+- [decision] No container (ADR 0037).
 
 **Means and damage types as data.**
 
-- `data/means.ron` lists each means with `rolls: bool`: whether a `Strike` of it rolls odds or
-  always lands. It is loaded into `Blueprints` and named by blueprints (`means: ["Melee"]` on a
-  weapon, a spell, a technique).
-- `DamageType` becomes `DamageTypeId` from `data/damage.ron`, its names saved as names (as skills
-  are), with `SAVE_VERSION` bumped.
+- [decision] `data/means.ron` lists each means with `rolls: bool`: whether a `Strike` of it rolls odds or always lands. It is loaded into `Blueprints` and named by blueprints (`means: ["Melee"]` on a weapon, a spell, a technique).
+- [decision] `DamageType` becomes `DamageTypeId` from `data/damage.ron`, its names saved as names (as skills are), with `SAVE_VERSION` bumped.
 
 **Reach, principles, draw order.**
 
-- **Reach.** `Attempt<Strike>` is refused (no draw, no log) when `reach` is `Contact` and the
-  target is beyond the weapon's reach (adjacent today).
-- **Principles.** `style::principle` takes the `Action` and answers only for a style whose skill is
-  in `follows`. `riposte` handles `Done<Strike>` (outcome `PerfectDodge`, at the defender, a melee
-  means), builds its own `Strike` with `Action::of`, and reacts only if that follows the style.
-- **Draw order.** Any slice may reorder combat draws when it makes the code simpler; the test suite
-  is the guard, not the bench. A test that pinned a seeded draw is updated, with the reorder named
-  in the commit. The bench runs once, in slice 12; numbers it moved get tuned later, as balance.
-- **Docs move with the code.** Each slice updates `docs/events.md`, `game/CLAUDE.md` and the
-  `add-command` skill for what it changed, so the knowledge base answers questions about the
-  system as it stands after every commit, not only after slice 12.
-- **Proof of containment** (slice 11): parts, means and one verb that live in `testkit` and test
-  data only, each a worked case, with no edit to `command.rs`, `combat.rs`, `ranged.rs` or
-  `spell.rs`.
+- [decision] **Reach.** `Attempt<Strike>` is refused (no draw, no log) when `reach` is `Contact` and the target is beyond the weapon's reach (adjacent today).
+- [decision] **Principles.** `style::principle` takes the `Action` and answers only for a style whose skill is in `follows`. `riposte` handles `Done<Strike>` (outcome `PerfectDodge`, at the defender, a melee means), builds its own `Strike` with `Action::of`, and reacts only if that follows the style.
+- [decision] **Draw order.** Any slice may reorder combat draws when it makes the code simpler; the test suite is the guard, not the bench. A test that pinned a seeded draw is updated, with the reorder named in the commit. The bench runs once, in slice 12; numbers it moved get tuned later, as balance.
+- [decision] **Docs move with the code.** Each slice updates `docs/events.md`, `game/CLAUDE.md` and the `add-command` skill for what it changed, so the knowledge base answers questions about the system as it stands after every commit, not only after slice 12.
+- [decision] **Proof of containment** (slice 11): parts, means and one verb that live in `testkit` and test data only, each a worked case, with no edit to `command.rs`, `combat.rs`, `ranged.rs` or `spell.rs`.
 
 ## Slices
 

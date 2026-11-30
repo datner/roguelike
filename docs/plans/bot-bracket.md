@@ -27,7 +27,7 @@ melee finding (hazard ratio ~1.2 against 0.17 for the veteran) compares against 
 
 ## Decisions
 
-- **Three tiers, one bot** (extends fair-bench's "a build field, not a second bot"):
+- [decision] **Three tiers, one bot** (extends fair-bench's "a build field, not a second bot"):
   - **naive**: today's bot, unchanged: the policy, resting below half, crafting. Resting stays:
     it is one key and every player does it (the floor-bot Goal's "never rests" predates `rest`).
   - **careful**: naive plus `Tactic::Chokepoint`, as built.
@@ -35,7 +35,7 @@ melee finding (hazard ratio ~1.2 against 0.17 for the veteran) compares against 
   `Build.tier: Tier` (`Naive` default, `Careful`, `Competent`), checked against `tactics` on load
   (a careful build has `Chokepoint` and nothing else; a competent one has every competent
   tactic), so a row's tier is never guessed from its name.
-- **Competent tactics, in this order** (each a `Tactic` variant, each benched as it lands):
+- [decision] **Competent tactics, in this order** (each a `Tactic` variant, each benched as it lands):
   1. `Equip`: after a pickup, wear an armour piece whose armour beats the slot's, and a weapon
      whose proficiency the build already trains and whose doll damage per turn (from the same
      bench run's doll rows, else the blueprint's average) beats the held one. One keypress each.
@@ -54,13 +54,8 @@ melee finding (hazard ratio ~1.2 against 0.17 for the veteran) compares against 
      walks to missiles that landed in view before exploring on.
   5. Throwing is never a fallback: a competent melee build's policy has no `Throw` unless the
      build's note says it is a thrower.
-- **The opportunity in the bot** (`docs/plans/opportunity.md`): the naive bot needs no model; the
-  free blow happens to it and for it. `Chokepoint` and `Flee` prefer a first step that leaves no
-  foe's reach; when there is none they take the step and the free blow is counted in the floor's
-  `FloorRun` (`provoked`).
-- **"After N dives" replaces level-N for dive rows** (owner, 2026-11-28): a build no play can reach
-  is never produced. `Build.after: Option<u32>`, a count of dives, with `extends` naming the start
-  build it grows from. Dressing is arithmetic, not play:
+- [decision] **The opportunity in the bot** (`docs/plans/opportunity.md`): the naive bot needs no model; the free blow happens to it and for it. `Chokepoint` and `Flee` prefer a first step that leaves no foe's reach; when there is none they take the step and the free blow is counted in the floor's `FloorRun` (`provoked`).
+- [decision] **"After N dives" replaces level-N for dive rows** (owner, 2026-11-28): a build no play can reach is never produced. `Build.after: Option<u32>`, a count of dives, with `extends` naming the start build it grows from. Dressing is arithmetic, not play:
   - From the start build's own dives in the same bench run (its tier's, so a competent "after"
     build grows from the competent start build), take mean XP gained **per skill** per floor
     played, over every floor of every run.
@@ -76,21 +71,9 @@ melee finding (hazard ratio ~1.2 against 0.17 for the veteran) compares against 
     (dolls)".
   - Per-skill XP per floor is `FloorRun.xp` (`BTreeMap<String, u32>`, already by skill name); no
     new field.
-- **The owner's floors, recorded** (owner: a per-floor log now; replays later replace it):
-  `front` appends one line per floor left to `<saves dir>/floors.csv`:
-  `character,origin,dungeon,phase,depth,keypresses,hp_lost,max_hp,died_to` (`died_to` empty when
-  the floor was left by stairs; a quit mid-floor writes no line). It sits beside `playtime.csv`
-  and, like it, is never in the game's save. Keypresses are `Session::keypresses()`'s, so they
-  count what the bot's count.
-- **Calibration**: `bench --calibrate FILE` (exists, for keypresses an hour) also reads a
-  `floors.csv`: per origin × dungeon, the runs entering each floor, the share surviving it with a
-  Wilson 95% interval, keypresses per floor and health lost per floor. The competent tier is
-  calibrated when its floor-3 survival for each origin the owner has played at least 5 runs of
-  falls inside the owner's interval; slice 7 tunes only `FLEE_AT`, `FLEES_PER_FLOOR` and
-  `KEEP_AMMO` to get there, and says so if it cannot. The keypress target (150–300) is judged
-  against the owner's per-floor keypresses, not the bot's: if the owner's are under 150 too, the
-  target moves (a design change, committed with the reason).
-- **The report never mixes tiers**:
+- [decision] **The owner's floors, recorded** (owner: a per-floor log now; replays later replace it): `front` appends one line per floor left to `<saves dir>/floors.csv`: `character,origin,dungeon,phase,depth,keypresses,hp_lost,max_hp,died_to` (`died_to` empty when the floor was left by stairs; a quit mid-floor writes no line). It sits beside `playtime.csv` and, like it, is never in the game's save. Keypresses are `Session::keypresses()`'s, so they count what the bot's count.
+- [decision] **Calibration**: `bench --calibrate FILE` (exists, for keypresses an hour) also reads a `floors.csv`: per origin × dungeon, the runs entering each floor, the share surviving it with a Wilson 95% interval, keypresses per floor and health lost per floor. The competent tier is calibrated when its floor-3 survival for each origin the owner has played at least 5 runs of falls inside the owner's interval; slice 7 tunes only `FLEE_AT`, `FLEES_PER_FLOOR` and `KEEP_AMMO` to get there, and says so if it cannot. The keypress target (150–300) is judged against the owner's per-floor keypresses, not the bot's: if the owner's are under 150 too, the target moves (a design change, committed with the reason).
+- [decision] **The report never mixes tiers**:
   - Every dive row, table and chart series carries its tier: a column in `report.md`, a field in
     `raw.json`, line style on the page (naive dashed, careful dotted, competent solid, owner as
     points with interval bars).

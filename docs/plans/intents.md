@@ -20,20 +20,10 @@ is what the openings and weapon shapes of `turn-feel` need to be worth anything.
 
 ## Decisions
 
-- **An intent is a forecast, not a promise.** It is what the hostile would do if it acted now,
-  with the world as it stands: the answer of `ai::decide`, read early. The player's move may
-  change it, and that is the point of showing it. Why not a promise (the action chosen a turn
-  early and held): it would give every hostile action a wind-up, change every seeded fight and
-  weaken archers and shamans by rule; that is a redesign of fights, and the brute's telegraph
-  stays the one promised blow. An archer that draws for a turn before loosing is a later plan's
-  call, the owner's.
-- **Computed, never stored.** `ai::intent(&GameState, Entity)` beside `decide`, sharing its
-  branches so the two cannot drift. No component, no save change, no rng draw (a spell's
-  placement reads a clone of its stream, as `decide` does today).
-- **Shown for hostiles the player sees**, nearest first, ties by `SpawnSeq`. Nothing out of view
-  has an intent on screen; `sound` reports what is out of sight. Summons and allies show none.
-- **The kinds**, each with the words a player reads (the bible's voice: plain, flat, no
-  exclamation mark). `{target}` is "you" or the creature's name with its article.
+- [decision] **An intent is a forecast, not a promise.** It is what the hostile would do if it acted now, with the world as it stands: the answer of `ai::decide`, read early. The player's move may change it, and that is the point of showing it. Why not a promise (the action chosen a turn early and held): it would give every hostile action a wind-up, change every seeded fight and weaken archers and shamans by rule; that is a redesign of fights, and the brute's telegraph stays the one promised blow. An archer that draws for a turn before loosing is a later plan's call, the owner's.
+- [decision] **Computed, never stored.** `ai::intent(&GameState, Entity)` beside `decide`, sharing its branches so the two cannot drift. No component, no save change, no rng draw (a spell's placement reads a clone of its stream, as `decide` does today).
+- [decision] **Shown for hostiles the player sees**, nearest first, ties by `SpawnSeq`. Nothing out of view has an intent on screen; `sound` reports what is out of sight. Summons and allies show none.
+- [decision] **The kinds**, each with the words a player reads (the bible's voice: plain, flat, no exclamation mark). `{target}` is "you" or the creature's name with its article.
   - asleep: "asleep"
   - has not perceived any enemy and remembers none: "has not seen you"
   - walking a round: "on its round"
@@ -47,7 +37,7 @@ is what the openings and weapon shapes of `turn-feel` need to be worth anything.
   - a spell: "casts {spell} at {target}"
   - winding up: "winding up {technique}"
   - otherwise: "waiting"
-- **Three places show it.**
+- [decision] **Three places show it.**
   1. A side-panel box, "In sight": one row per hostile in view, name then intent, at most six
      rows, then "and {n} more". Empty when no hostile is in view (the box is not drawn).
   2. The Look box: one line, "Next: {intent}.", from `lore::inspect`, which stays the one place
@@ -55,15 +45,10 @@ is what the openings and weapon shapes of `turn-feel` need to be worth anything.
   3. The map: the tiles a forecast shot, spell or technique would strike get a background tint,
      dimmer than the telegraph's and a different hue, so a promised blow still stands out. A
      shot marks its line of flight. A plain bump and a move mark nothing.
-- **The tint is a cell style from `game`'s render**, like the telegraph's, so every frontend gets
-  it and `gui` adds no rule.
-- **No warning before stepping into a tinted tile.** The warning stays for telegraphed tiles: a
-  forecast moves with the player, a telegraph does not.
-- **The bot does not read intents.** The bench's builds play as before; whether reading intents
-  wins fights is the owner's play to judge in this edition.
-- **Truth is tested as a property**: for a lone hostile and a player who waits, the intent's kind
-  and target match the command the hostile then issues; and computing intents leaves the state
-  and every rng stream unchanged.
+- [decision] **The tint is a cell style from `game`'s render**, like the telegraph's, so every frontend gets it and `gui` adds no rule.
+- [decision] **No warning before stepping into a tinted tile.** The warning stays for telegraphed tiles: a forecast moves with the player, a telegraph does not.
+- [decision] **The bot does not read intents.** The bench's builds play as before; whether reading intents wins fights is the owner's play to judge in this edition.
+- [decision] **Truth is tested as a property**: for a lone hostile and a player who waits, the intent's kind and target match the command the hostile then issues; and computing intents leaves the state and every rng stream unchanged.
 
 ## Slices
 

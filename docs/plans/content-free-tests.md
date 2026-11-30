@@ -27,21 +27,11 @@ wanderer carries a bow, a quiver and a torch") instead of what the code does. Af
 
 ## Decisions
 
-- **One data path per test crate**: `game::testkit::data()`, `front`'s `tests::data()`, `gui`'s
-  `testing::data()`. The game's honours `ROGUELIKE_TEST_DATA`, so a script can point every game test at
-  another copy; a check fails on any other `../data` in test code.
-- **Nudged content** (`scripts/nudge.sh`): copy `data/`, raise the balance numbers (health, damage,
-  armor, skill levels, spawn counts), run the game tests on the copy. A test that fails there pins
-  content. Part of `scripts/check.sh`: the tests are already built, so it costs one more test run.
-- **Frozen content for `front`, `gui` and shots**: `fixtures/data/`, a copy of `data/`, refreshed by
-  `scripts/fixtures.sh` only when the format changes (a refresh that moves a shot is then a deliberate
-  act, committed with the format change). Loading real `data/` is the game's tests' business.
-- **Design claims belong to the bench**: "the rat pack is at least four" is a balance target, not a
-  test.
-- **Properties with `proptest`** (dev-dependency of `game` only, so the no-global-RNG rule in play is
-  untouched). States are generated as a seed plus a sequence of `PlayerAction`s played through the real
-  turn loop, so every generated state is reachable and a failure shrinks to a short sequence. Cases are
-  capped (64) in `check.sh`; `PROPTEST_CASES` raises them by hand.
+- [decision] **One data path per test crate**: `game::testkit::data()`, `front`'s `tests::data()`, `gui`'s `testing::data()`. The game's honours `ROGUELIKE_TEST_DATA`, so a script can point every game test at another copy; a check fails on any other `../data` in test code.
+- [decision] **Nudged content** (`scripts/nudge.sh`): copy `data/`, raise the balance numbers (health, damage, armor, skill levels, spawn counts), run the game tests on the copy. A test that fails there pins content. Part of `scripts/check.sh`: the tests are already built, so it costs one more test run.
+- [decision] **Frozen content for `front`, `gui` and shots**: `fixtures/data/`, a copy of `data/`, refreshed by `scripts/fixtures.sh` only when the format changes (a refresh that moves a shot is then a deliberate act, committed with the format change). Loading real `data/` is the game's tests' business.
+- [decision] **Design claims belong to the bench**: "the rat pack is at least four" is a balance target, not a test.
+- [decision] **Properties with `proptest`** (dev-dependency of `game` only, so the no-global-RNG rule in play is untouched). States are generated as a seed plus a sequence of `PlayerAction`s played through the real turn loop, so every generated state is reachable and a failure shrinks to a short sequence. Cases are capped (64) in `check.sh`; `PROPTEST_CASES` raises them by hand.
 
 ## Slices
 

@@ -24,17 +24,10 @@ into the binary and the script goes, replaced by a cargo alias: `cargo balance [
 
 ## Decisions
 
-- **No new dependencies.** Threads are `std::thread::scope`, the progress line is a rewritten stderr
-  line, arguments stay hand-parsed: a handful of flags, a tool for the owner and the agent.
-- **Parallel without changing a number.** All runs go in one job list; workers take jobs in turn and
-  each result goes back to its job's slot, so rows come out in the order they always did and the
-  report is byte-identical. Every run builds its own `GameState` from its seed (ADR 0005), so the
-  order runs finish in can't change them.
-- **No nix fallback in scripts.** direnv loads the flake's dev shell; a script run outside it should
-  fail on `cargo` missing, not start a second shell. The rust-analyzer wrapper keeps its own:
-  Claude Code starts it outside the shell.
-- **A narrowed run never touches the committed report.** `--build`, `--scenario` and `--dive` print
-  only what they ran; with any of them, `--check` and writing `bench/report.*` are refused.
+- [decision] **No new dependencies.** Threads are `std::thread::scope`, the progress line is a rewritten stderr line, arguments stay hand-parsed: a handful of flags, a tool for the owner and the agent.
+- [decision] **Parallel without changing a number.** All runs go in one job list; workers take jobs in turn and each result goes back to its job's slot, so rows come out in the order they always did and the report is byte-identical. Every run builds its own `GameState` from its seed (ADR 0005), so the order runs finish in can't change them.
+- [decision] **No nix fallback in scripts.** direnv loads the flake's dev shell; a script run outside it should fail on `cargo` missing, not start a second shell. The rust-analyzer wrapper keeps its own: Claude Code starts it outside the shell.
+- [decision] **A narrowed run never touches the committed report.** `--build`, `--scenario` and `--dive` print only what they ran; with any of them, `--check` and writing `bench/report.*` are refused.
 
 ## Slices
 

@@ -25,51 +25,28 @@ five phases: the Stillness, which looks neutral, and two opposed pairs.
 
 ## Decisions
 
-- **The five phases** (`data/phases.ron`, in wheel order; the first is where a world starts):
+- [decision] **The five phases** (`data/phases.ron`, in wheel order; the first is where a world starts):
 
-  | Phase | Element | Rule it bends | Opposite |
-  |---|---|---|---|
-  | Stillness | none | none | none yet |
-  | Embers | Fire | light reaches farther (the dark glows) | Rime |
-  | Rime | Cold | stamina recovers more slowly | Embers |
-  | Tempest | Shock | missiles lose accuracy with distance | Mire |
-  | Mire | Acid (new) | moving costs more energy | Tempest |
+| Phase | Element | Rule it bends | Opposite |
+|---|---|---|---|
+| Stillness | none | none | none yet |
+| Embers | Fire | light reaches farther (the dark glows) | Rime |
+| Rime | Cold | stamina recovers more slowly | Embers |
+| Tempest | Shock | missiles lose accuracy with distance | Mire |
+| Mire | Acid (new) | moving costs more energy | Tempest |
 
   Acid is a new `DamageType`. It also lets the Mire reach into armor (ADR 0012); its natives corrode
   rather than burn. The Stillness has no element, rule or opposite **on purpose**. It is not modelled
   as "no phase": it is a `Phase` like the others whose lists happen to be empty, so revealing it later
   is new data on an existing entry, not a new kind of thing.
-- **An element is one kind of lean, not what a phase is.** Later phases (Lush, Forgotten, Shining,
-  Regretful, Hungry) lean other systems and may have no element. So `element` is optional and holds no
-  special place: the lean and rules sit beside it, and nothing may treat "the phase's element" as the
-  phase's identity (no `match` on element to decide behaviour, no UI that assumes every non-Stillness
-  phase has one).
-- **The element lean is symmetric**: in a phase with element E, all damage of type E is multiplied by
-  the phase's `lean` (data; first guess +50%), whoever deals it. It is applied in the one function
-  where typed damage is finished, which the shot, the cast, the technique and the previews share, so
-  `aim` and `preview_damage` agree with the blow.
-- **A rule is data, read where its system already decides**: `Rule` is an enum with a strength
-  (`LightReach(pct)`, `StaminaRecovery(pct)`, `RangedFalloff(pct per tile)`, `MoveCost(pct)`). Each
-  variant is read in exactly one place: `light.rs`, the `Stamina` pool's rate, `combat::odds` for
-  missiles, `cost.rs` for moves. A phase lists any number of rules; today each has one or none.
-- **The current phase has one accessor**: `phase::current(state) -> &Phase`. Every system that reads the
-  phase goes through it, so how the phase is decided can change without touching the readers. A
-  dive keeps its phase (unchanged); camp reads the phase being waited for.
-- **Choosing a phase is behind one seam**: `phase::choices(state) -> Vec<PhaseChoice>` lists what can be
-  chosen and why not, and `WaitForPhase` is the one command that sets the next phase. Today every phase
-  is a choice at camp. Nothing else (menu, session, gui, bench) may assume waiting, a list, or that all
-  phases are always available. A cycle, a ritual or an earned phase replaces these two functions and
-  nothing else.
-- **Natives and finds are dungeon data**, as today: spawn entries with `phases:`. Each new phase gets at
-  least one native kind (resistant to its element, and dealing it) and one find only it has. A new
-  kind is novelty, so Beast lore and familiarity reward visiting a phase you haven't seen (pillar 2),
-  with no extra code.
-- **Attunement is a skill per phase** (`Embers attunement`, …) in `data/skills.ron`, under a new
-  `attunement` domain. A use with stakes during a phase also trains that phase's attunement, added in
-  `skill::train` itself, so every kind of action counts the same. Attunement pays off in one place:
-  it softens the phase's rules **for you** (each level takes a % off a rule's strength, capped). Your
-  element lean is untouched: it stays symmetric. The Stillness has no attunement yet.
-- **Styles and discoveries read the phase**:
+- [decision] **An element is one kind of lean, not what a phase is.** Later phases (Lush, Forgotten, Shining, Regretful, Hungry) lean other systems and may have no element. So `element` is optional and holds no special place: the lean and rules sit beside it, and nothing may treat "the phase's element" as the phase's identity (no `match` on element to decide behaviour, no UI that assumes every non-Stillness phase has one).
+- [decision] **The element lean is symmetric**: in a phase with element E, all damage of type E is multiplied by the phase's `lean` (data; first guess +50%), whoever deals it. It is applied in the one function where typed damage is finished, which the shot, the cast, the technique and the previews share, so `aim` and `preview_damage` agree with the blow.
+- [decision] **A rule is data, read where its system already decides**: `Rule` is an enum with a strength (`LightReach(pct)`, `StaminaRecovery(pct)`, `RangedFalloff(pct per tile)`, `MoveCost(pct)`). Each variant is read in exactly one place: `light.rs`, the `Stamina` pool's rate, `combat::odds` for missiles, `cost.rs` for moves. A phase lists any number of rules; today each has one or none.
+- [decision] **The current phase has one accessor**: `phase::current(state) -> &Phase`. Every system that reads the phase goes through it, so how the phase is decided can change without touching the readers. A dive keeps its phase (unchanged); camp reads the phase being waited for.
+- [decision] **Choosing a phase is behind one seam**: `phase::choices(state) -> Vec<PhaseChoice>` lists what can be chosen and why not, and `WaitForPhase` is the one command that sets the next phase. Today every phase is a choice at camp. Nothing else (menu, session, gui, bench) may assume waiting, a list, or that all phases are always available. A cycle, a ritual or an earned phase replaces these two functions and nothing else.
+- [decision] **Natives and finds are dungeon data**, as today: spawn entries with `phases:`. Each new phase gets at least one native kind (resistant to its element, and dealing it) and one find only it has. A new kind is novelty, so Beast lore and familiarity reward visiting a phase you haven't seen (pillar 2), with no extra code.
+- [decision] **Attunement is a skill per phase** (`Embers attunement`, …) in `data/skills.ron`, under a new `attunement` domain. A use with stakes during a phase also trains that phase's attunement, added in `skill::train` itself, so every kind of action counts the same. Attunement pays off in one place: it softens the phase's rules **for you** (each level takes a % off a rule's strength, capped). Your element lean is untouched: it stays symmetric. The Stillness has no attunement yet.
+- [decision] **Styles and discoveries read the phase**:
   - `Style.thrives: Vec<phase>`: a use that follows the style gains more style XP in those phases (data
     multiplier). It's a data field read in `style.rs`'s training, beside `wielding`.
   - `Requirement::Phase(key)` in `data/discoveries.ron`: met only while in that phase, so the moment of
@@ -77,10 +54,9 @@ five phases: the Stillness, which looks neutral, and two opposed pairs.
   - Content: at least one style that thrives in a phase, and at least one discovery that needs one
     (e.g. Pyromancy + Embers attunement, with stakes in the Embers, inspires a fire style or a
     proficiency).
-- **Legacy reads the phase too**: a record's `place` already names it; the grave note says it.
-- **The bench stays in the Stillness** by default, so this plan moves no existing number.
-  `Scenario.phase` lets a scenario name one.
-- New ADR **0027 — Phases**, written in slice 1 and amended in each slice.
+- [decision] **Legacy reads the phase too**: a record's `place` already names it; the grave note says it.
+- [decision] **The bench stays in the Stillness** by default, so this plan moves no existing number. `Scenario.phase` lets a scenario name one.
+- [decision] New ADR **0027 — Phases**, written in slice 1 and amended in each slice.
 
 ## Slices
 

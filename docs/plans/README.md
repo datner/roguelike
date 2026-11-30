@@ -30,7 +30,7 @@ Summary: <one sentence: what exists once it is built>
 Read first: <docs, ADRs and code a builder needs, optional>.
 
 ## Goal
-## Decisions
+## Decisions                  (observation lines, below)
 ## Slices
 ### <n>. <title> — open        (`— done` once committed; `— done (ADR 0022)` may name what it added)
 ## Out of scope
@@ -40,6 +40,8 @@ Read first: <docs, ADRs and code a builder needs, optional>.
 
 Other `##` sections (follow-ups, as built, open questions) go after these and before `## Relations`;
 `###` is only for slices.
+
+Decisions are basic-memory observations, as an ADR's are (`docs/decisions/README.md`): each is one unwrapped `- [decision] **Name.** …` line, its reason a `- [why] …` line right under it that names what it justifies. A lead paragraph (a bold name alone, or ending in `:`) may introduce a run of them; a table or code block sits at column 0 after a blank line; nested bullets may follow a line. No line ends in `)`. `scripts/plans.sh --lint` rejects a plain bullet in Decisions and `scripts/check.sh` a wrapped line.
 
 ### A slice
 

@@ -34,10 +34,9 @@ Why it is dull today is under `## Diagnosis`. The design in `## Decisions` is th
 
 ## Decisions
 
-The owner ruled on every question (under them); what he took up carries no `[Claude]`. Directions
-weighed and left out are at the end of this section.
+- [decision] The owner ruled on every question (under them); what he took up carries no `[Claude]`. Directions weighed and left out are at the end of this section.
 
-- **A ranged shot has three grades, by the draw.**
+- [decision] **A ranged shot has three grades, by the draw.**
   - **snap**: loosed within `SETTLE` of the shooter's last shot with a step between (as now): −20%.
   - **plain**: anything else (as now): no change.
   - **aimed**: loosed while the shooter's draw holds: `AIMED_BP` (+2000, +20%) to hit and
@@ -45,105 +44,30 @@ weighed and left out are at the end of this section.
     (`effect::unbalance`). Named in the odds' reasons as "aimed".
   Why one scale: the snap rule already says how settled a draw is; aimed is its other end, so the
   rule reads as one sentence and the existing reason line ("drawn on the move") has its opposite.
-- **Drawing is an action.** `Command::Draw(actor)`, `cost::DRAW` (a standard turn), refused
-  without a ready launcher and arrow (the same `ranged::ready_fire` refusals). It stores `Drawn { at:
-  Tick }` on the shooter. The draw holds while `Drawn.at` is later than the shooter's `Strode.at`
-  and `Loosed.at`: the next ranged shot spends it, a step loses it, anything else (a trip, a bump,
-  a wait) keeps it. Why timestamps and no duration: it is the `Strode`/`Loosed` pattern already
-  used for snap shots (ADR 0006: read from timestamps, no countdown); nothing expires on its own,
-  so no timer exists.
-- **Being hit does not spoil a draw.** Why: if it did, a shooter loosing plain every
-  turn would keep an archer from ever aiming, and the best action would again never change.
-- **Expected damage is even on purpose.** Two plain shots against one draw and one aimed shot:
-  at 75% to hit, 1.5 against 1.43 blows' damage plus an opening; at 50% (far past steady), 1.0
-  against 1.05. Which is better is decided by the situation (how far the foe is, how many, whether
-  an opening will be spent, whether you are in cover), not by the numbers. The bench moves them.
-- **The player draws with the wait key.** A `PlayerAction::Wait` becomes
-  `Command::Draw` when the player wields a launcher with an arrow ready, a hostile is in view, and
-  the player is not already drawn; otherwise it is a plain wait. The status line shows "Drawn" while
-  the draw holds. No new key. Why: holding still to aim is what waiting with a bow means, and
-  pillar 3 asks for the fewest keys.
-- **An aimed hit is an opening.** It is the GDD's "a pinned cloak": shots make openings like shoves
-  do, and the existing spenders (`Lunge`, `VerticalSlash`, `HeavySwing`, the knives) spend it. The
-  opening's +20% to hit applies to the shooter's next ranged shot too. On screen it stays
-  "reeling".
-- **Cover is a terrain: the boulder.** `Tile::Boulder`: not walked, seen across, missiles
-  and areas cross it (`is_clear` and `is_transparent`, not `is_open`, not `is_way`, not `is_drop`).
-  It does one thing: **a missile whose line crosses a boulder on the tile next to its target
-  loses `COVER_BP`** (2500, 25%), named "cover" in the odds' reasons. A boulder next to the shooter
-  costs it nothing (you loose over your own cover). Missiles are fired or thrown shots (a strike
-  with a `steady` range, as the phase's falloff is judged) **and missile spells** (owner, 2026-11-17).
-  It gives existing techniques a target: a shove or push kick into a boulder stops, so the shoved
-  is off balance (the existing rule for anything not open).
-- **A missile spell is a bolt; the rest ignore cover.** The code already tells them apart: in
-  `spell::footprint` a spell flies its line when it has no `Area` and a `strike` (a bolt: firebolt,
-  magic missile, blood bolt, chain lightning's first leg; the arcane lance is a beam, so not), or an `Area` of `Shape::Burst`
-  (it flies, then bursts). Owner: cover blocks "a bolt that flies its line"; an area, a touch and
-  a summons ignore it. So a **missile spell is one with a `strike` and no `Area`** (`spell::
-  is_missile(&Ready)`); a `Burst` is an area, so a fireball ignores cover, as do cone, beam, nova,
-  summons and runes. A spell rolls no to-hit (a bolt hits the first creature on its line), so
-  cover cannot take hit chance off it: a covered bolt is **stopped by the boulder** with chance
-  `COVER_BP` (the same 25%), one roll on the spell stream (`state.rngs.spell`, after the fizzle
-  roll, only when covered), and the log and the aim preview say "cover". A chain checks its first
-  leg only (the line from the caster to its first victim). Why a stop chance: it reads as "blocks",
-  keeps the 25% one number for arrows and bolts, and has a precedent in the fizzle chance (basis
-  points, spell stream, shown before casting).
-- **The line cover reads is the flight's line.** `ranged::line(attacker, defender)`, its
-  second-to-last tile. Why: `flight` follows the same Bresenham line to the target's tile, so the
-  preview, the odds and the arrow agree (ADR 0013).
-- **Boulders are dug like grass.** `Dungeon.boulders` (a count of single tiles), placed by
-  `dive::build` after the grass, on the map stream, on floor tiles next to at least one other
-  floor tile on each side of a line (so it stands in the open, not in a wall's nook), never on the
-  arrival or the stairs and never cutting the stairs off (the region re-check chasms use). A
-  dungeon without them draws nothing new. Caves: 8 to start.
-- **The goblin archer draws before it looses.** A part `Draws` (a marker, its own concern): a
-  hostile with it, about to perform a `Loose` technique that `technique_at` accepts, draws first
-  (`Plan::Draw`, `Command::Draw`) unless its draw already holds. So its rhythm is draw, loose,
-  draw, loose, and an archer that stepped (kited, was pressed, took cover) must draw again.
-- **A hostile's draw is a forecast, not a telegraph.** Its intent reads "draws on
-  {target}", and its map tint marks the line its shot would fly now, as a shot's forecast does
-  today (ADR 0030). At its next turn it looses at its enemy wherever it is then (re-aimed). The
-  answers: step behind a boulder (cover), break its sight (it searches, and its step loses the
-  draw), press it (a skirmisher at your elbow steps away and loses the draw), loose first, or take
-  it. Why not a telegraph with fixed tiles: a sidestep would waste every drawn shot, and archers
-  would ask nothing; the brute's swing stays the one promised blow.
-- **The goblin archer takes cover.** A part `TakesCover`: a hostile with it that is not pressed,
-  not in cover from its nearest enemy, and has a passable tile one step away that is in cover
-  from that enemy (same rule as the odds: a boulder on the line's tile next to it), not adjacent
-  to any enemy, and from which `technique_at` would still accept its shot, steps there (`Plan::Step`
-  with a new gait, intent "taking cover"). Ties in `Dir::ALL` order. It runs after the
-  shaken/pressed branches (flight and rally, then a skirmisher's `Gait::Back`) and before its
-  spell, technique and drawing branches. Why one step only: no search, no rng, readable; the
-  player flanks by moving so the boulder is off the line.
-- **The bot draws by policy, not by judgement.** A bench act `Act::Draw` draws when the nearest
-  foe is at least `far` tiles off and not adjacent to the build, and a new action kind, `draw`, is
-  counted as acting. The bot does not seek cover (owner play judges that; the bench's floor bot
-  stays naive, `fights` Out of scope).
-- **Words**, in the bible's voice (owner corrects them in `docs/words.md`): reasons "aimed" and
-  "cover"; intent "draws on {target}", "taking cover"; log "You draw." / "The goblin archer draws."
-  (built with `grammar::Subject`); status line "Drawn"; the boulder's name "boulder". Look text of
-  a short bow and the crude bow unchanged.
-- **Saves.** `Drawn`, `Draws`, `TakesCover` and the new tile bump `SAVE_VERSION`.
-- **Determinism.** The draw, cover on a shot and taking cover read the world only. The one new
-  rng draw is a covered missile spell's stop roll, on the spell stream, only when covered, so
-  no seeded cast changes unless a boulder covers it. Boulders
-  draw on the map stream after the grass, so seeded Caves floors change (expected, mentioned in
-  the slice's commit).
+- [decision] **Drawing is an action.** `Command::Draw(actor)`, `cost::DRAW` (a standard turn), refused without a ready launcher and arrow (the same `ranged::ready_fire` refusals). It stores `Drawn { at: Tick }` on the shooter. The draw holds while `Drawn.at` is later than the shooter's `Strode.at` and `Loosed.at`: the next ranged shot spends it, a step loses it, anything else (a trip, a bump, a wait) keeps it. Why timestamps and no duration: it is the `Strode`/`Loosed` pattern already used for snap shots (ADR 0006: read from timestamps, no countdown); nothing expires on its own, so no timer exists.
+- [decision] **Being hit does not spoil a draw.** Why: if it did, a shooter loosing plain every turn would keep an archer from ever aiming, and the best action would again never change.
+- [decision] **Expected damage is even on purpose.** Two plain shots against one draw and one aimed shot: at 75% to hit, 1.5 against 1.43 blows' damage plus an opening; at 50% (far past steady), 1.0 against 1.05. Which is better is decided by the situation (how far the foe is, how many, whether an opening will be spent, whether you are in cover), not by the numbers. The bench moves them.
+- [decision] **The player draws with the wait key.** A `PlayerAction::Wait` becomes `Command::Draw` when the player wields a launcher with an arrow ready, a hostile is in view, and the player is not already drawn; otherwise it is a plain wait. The status line shows "Drawn" while the draw holds. No new key. Why: holding still to aim is what waiting with a bow means, and pillar 3 asks for the fewest keys.
+- [decision] **An aimed hit is an opening.** It is the GDD's "a pinned cloak": shots make openings like shoves do, and the existing spenders (`Lunge`, `VerticalSlash`, `HeavySwing`, the knives) spend it. The opening's +20% to hit applies to the shooter's next ranged shot too. On screen it stays "reeling".
+- [decision] **Cover is a terrain: the boulder.** `Tile::Boulder`: not walked, seen across, missiles and areas cross it (`is_clear` and `is_transparent`, not `is_open`, not `is_way`, not `is_drop`). It does one thing: **a missile whose line crosses a boulder on the tile next to its target loses `COVER_BP`** (2500, 25%), named "cover" in the odds' reasons. A boulder next to the shooter costs it nothing (you loose over your own cover). Missiles are fired or thrown shots (a strike with a `steady` range, as the phase's falloff is judged) **and missile spells** (owner, 2026-11-17). It gives existing techniques a target: a shove or push kick into a boulder stops, so the shoved is off balance (the existing rule for anything not open).
+- [decision] **A missile spell is a bolt; the rest ignore cover.** The code already tells them apart: in `spell::footprint` a spell flies its line when it has no `Area` and a `strike` (a bolt: firebolt, magic missile, blood bolt, chain lightning's first leg; the arcane lance is a beam, so not), or an `Area` of `Shape::Burst` (it flies, then bursts). Owner: cover blocks "a bolt that flies its line"; an area, a touch and a summons ignore it. So a **missile spell is one with a `strike` and no `Area`** (`spell:: is_missile(&Ready)`); a `Burst` is an area, so a fireball ignores cover, as do cone, beam, nova, summons and runes. A spell rolls no to-hit (a bolt hits the first creature on its line), so cover cannot take hit chance off it: a covered bolt is **stopped by the boulder** with chance `COVER_BP` (the same 25%), one roll on the spell stream (`state.rngs.spell`, after the fizzle roll, only when covered), and the log and the aim preview say "cover". A chain checks its first leg only (the line from the caster to its first victim). Why a stop chance: it reads as "blocks", keeps the 25% one number for arrows and bolts, and has a precedent in the fizzle chance (basis points, spell stream, shown before casting).
+- [decision] **The line cover reads is the flight's line.** `ranged::line(attacker, defender)`, its second-to-last tile. Why: `flight` follows the same Bresenham line to the target's tile, so the preview, the odds and the arrow agree (ADR 0013).
+- [decision] **Boulders are dug like grass.** `Dungeon.boulders` (a count of single tiles), placed by `dive::build` after the grass, on the map stream, on floor tiles next to at least one other floor tile on each side of a line (so it stands in the open, not in a wall's nook), never on the arrival or the stairs and never cutting the stairs off (the region re-check chasms use). A dungeon without them draws nothing new. Caves: 8 to start.
+- [decision] **The goblin archer draws before it looses.** A part `Draws` (a marker, its own concern): a hostile with it, about to perform a `Loose` technique that `technique_at` accepts, draws first (`Plan::Draw`, `Command::Draw`) unless its draw already holds. So its rhythm is draw, loose, draw, loose, and an archer that stepped (kited, was pressed, took cover) must draw again.
+- [decision] **A hostile's draw is a forecast, not a telegraph.** Its intent reads "draws on {target}", and its map tint marks the line its shot would fly now, as a shot's forecast does today (ADR 0030). At its next turn it looses at its enemy wherever it is then (re-aimed). The answers: step behind a boulder (cover), break its sight (it searches, and its step loses the draw), press it (a skirmisher at your elbow steps away and loses the draw), loose first, or take it. Why not a telegraph with fixed tiles: a sidestep would waste every drawn shot, and archers would ask nothing; the brute's swing stays the one promised blow.
+- [decision] **The goblin archer takes cover.** A part `TakesCover`: a hostile with it that is not pressed, not in cover from its nearest enemy, and has a passable tile one step away that is in cover from that enemy (same rule as the odds: a boulder on the line's tile next to it), not adjacent to any enemy, and from which `technique_at` would still accept its shot, steps there (`Plan::Step` with a new gait, intent "taking cover"). Ties in `Dir::ALL` order. It runs after the shaken/pressed branches (flight and rally, then a skirmisher's `Gait::Back`) and before its spell, technique and drawing branches. Why one step only: no search, no rng, readable; the player flanks by moving so the boulder is off the line.
+- [decision] **The bot draws by policy, not by judgement.** A bench act `Act::Draw` draws when the nearest foe is at least `far` tiles off and not adjacent to the build, and a new action kind, `draw`, is counted as acting. The bot does not seek cover (owner play judges that; the bench's floor bot stays naive, `fights` Out of scope).
+- [decision] **Words**, in the bible's voice (owner corrects them in `docs/words.md`): reasons "aimed" and "cover"; intent "draws on {target}", "taking cover"; log "You draw." / "The goblin archer draws." (built with `grammar::Subject`); status line "Drawn"; the boulder's name "boulder". Look text of a short bow and the crude bow unchanged.
+- [decision] **Saves.** `Drawn`, `Draws`, `TakesCover` and the new tile bump `SAVE_VERSION`.
+- [decision] **Determinism.** The draw, cover on a shot and taking cover read the world only. The one new rng draw is a covered missile spell's stop roll, on the spell stream, only when covered, so no seeded cast changes unless a boulder covers it. Boulders draw on the map stream after the grass, so seeded Caves floors change (expected, mentioned in the slice's commit).
 
 Directions weighed and left out:
-- **Ammunition and its recovery as the choice.** Arrows already run out (the bench's builds spend
-  all 12 in a sustained run) and land where they stop, but scarcity is a budget between fights, not
-  a choice between turns, and the GDD's crafting line is "options, never upkeep".
-- **More ranged techniques with recharge.** `PartingShot` exists (bow dancing). A button on a
-  recharge adds a kind for the bench's count without making the situation choose it.
-- **Line of fire blocked by fellows.** Built: `ranged::flight` stops at the first creature, and
-  `ai::technique_at` already refuses a shot through a fellow. With the draw, a fellow stepping into
-  the line makes the archer hold its draw, which is shown.
-- **Kiting and closing in.** The snap rule and `Skirmish` cover them, and how hostiles move away
-  belongs to the `hostiles` plan, written beside this one.
-- **Cover from wall corners** (a diagonal last step squeezing past a wall). Geometric and free of new
-  terrain, but not readable before acting, which the GDD's Fights opening asks for.
-- **Rubble as cover.** It already does one thing (a step onto it costs two).
+- [decision] **Ammunition and its recovery as the choice.** Arrows already run out (the bench's builds spend all 12 in a sustained run) and land where they stop, but scarcity is a budget between fights, not a choice between turns, and the GDD's crafting line is "options, never upkeep".
+- [decision] **More ranged techniques with recharge.** `PartingShot` exists (bow dancing). A button on a recharge adds a kind for the bench's count without making the situation choose it.
+- [decision] **Line of fire blocked by fellows.** Built: `ranged::flight` stops at the first creature, and `ai::technique_at` already refuses a shot through a fellow. With the draw, a fellow stepping into the line makes the archer hold its draw, which is shown.
+- [decision] **Kiting and closing in.** The snap rule and `Skirmish` cover them, and how hostiles move away belongs to the `hostiles` plan, written beside this one.
+- [decision] **Cover from wall corners** (a diagonal last step squeezing past a wall). Geometric and free of new terrain, but not readable before acting, which the GDD's Fights opening asks for.
+- [decision] **Rubble as cover.** It already does one thing (a step onto it costs two).
 
 ## Slices
 

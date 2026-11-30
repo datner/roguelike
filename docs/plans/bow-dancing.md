@@ -25,35 +25,13 @@ with; only a short bow qualifies.
 
 ## Decisions
 
-- **Point blank is hard for everyone.** Firing a launcher while an enemy stands next to the shooter
-  costs `POINT_BLANK` accuracy (start at 4, the size of a few skill levels). It is worked out in
-  `ranged::ready_fire`, which the command, `aim` and AI share, so the preview shows the lower chance.
-  Thrown things are not affected (a knife thrown up close is fine). No creature shoots yet, so in play
-  this only touches the player today; it is a rule, not a player special case.
-- **"Short bow" is a skill tag.** A new skill with `weight: 0`: it never counts toward a use's level
-  (`skill::level` already skips weightless skills in its average) but is among a weapon's skills, so
-  `Need::Wielding(["Short bow"])` and a style can name it. The short bow `Trains(["Bow", "Short
-  bow"])`; a longbow later trains only `"Bow"`. A weightless skill gains XP like any other; it is not
-  shown in the skills panel.
-- **A kick is a general technique.** `Blow { unarmed: true }` strikes with the creature's natural
-  `Melee`, whatever it wields, and trains what an unarmed blow trains. It needs feet, nothing in hand:
-  a new `Need::Part(PartKind)` ("Your push kick needs feet."). A brawler, a swordsman or an archer can
-  all learn one.
-- **A style can follow what is in hand.** `Style.wielding: Vec<skill>`: a use follows the style when it
-  uses all of `follows` *and* the wielded weapon has all of `wielding` (`skill::melee`'s weapon skills,
-  read from the hand, not from the blow). Bow dancing follows `[]` while wielding `["Short bow"]`, so a
-  kick, a shot and a bash with a short bow in hand all train it, and the same kick with a sabre in
-  hand does not. Existing styles have `wielding: []` and behave as before.
-- **A technique can shoot.** A `Shot { accuracy, damage_pct }` payload fires the next arrow through
-  `ranged::ready_fire` and the same launch a plain shot uses (flight, odds, breaking, training), with
-  the bonuses added. Its reach is the technique's `reach`. `Dash` gains `away: bool` to step back from
-  the target before acting.
-- **The style shapes kicks, it does not own them.** Through `StyleBonus` on the kicks and the parting
-  shot (surer, harder, cheaper recharge while following it), and by inventing them for a follower who
-  does not know them yet. Discovered from Archery 3 and Unarmed 2. Named "Bow dancing" (skill and
-  style; renaming it is a data change).
-- Amendments, not new ADRs: ADR 0013 (point blank), ADR 0019 (`wielding`), ADR 0024 (unarmed blows,
-  `Part`, `Shot`, `Dash` away).
+- [decision] **Point blank is hard for everyone.** Firing a launcher while an enemy stands next to the shooter costs `POINT_BLANK` accuracy (start at 4, the size of a few skill levels). It is worked out in `ranged::ready_fire`, which the command, `aim` and AI share, so the preview shows the lower chance. Thrown things are not affected (a knife thrown up close is fine). No creature shoots yet, so in play this only touches the player today; it is a rule, not a player special case.
+- [decision] **"Short bow" is a skill tag.** A new skill with `weight: 0`: it never counts toward a use's level (`skill::level` already skips weightless skills in its average) but is among a weapon's skills, so `Need::Wielding(["Short bow"])` and a style can name it. The short bow `Trains(["Bow", "Short bow"])`; a longbow later trains only `"Bow"`. A weightless skill gains XP like any other; it is not shown in the skills panel.
+- [decision] **A kick is a general technique.** `Blow { unarmed: true }` strikes with the creature's natural `Melee`, whatever it wields, and trains what an unarmed blow trains. It needs feet, nothing in hand: a new `Need::Part(PartKind)` ("Your push kick needs feet."). A brawler, a swordsman or an archer can all learn one.
+- [decision] **A style can follow what is in hand.** `Style.wielding: Vec<skill>`: a use follows the style when it uses all of `follows` *and* the wielded weapon has all of `wielding` (`skill::melee`'s weapon skills, read from the hand, not from the blow). Bow dancing follows `[]` while wielding `["Short bow"]`, so a kick, a shot and a bash with a short bow in hand all train it, and the same kick with a sabre in hand does not. Existing styles have `wielding: []` and behave as before.
+- [decision] **A technique can shoot.** A `Shot { accuracy, damage_pct }` payload fires the next arrow through `ranged::ready_fire` and the same launch a plain shot uses (flight, odds, breaking, training), with the bonuses added. Its reach is the technique's `reach`. `Dash` gains `away: bool` to step back from the target before acting.
+- [decision] **The style shapes kicks, it does not own them.** Through `StyleBonus` on the kicks and the parting shot (surer, harder, cheaper recharge while following it), and by inventing them for a follower who does not know them yet. Discovered from Archery 3 and Unarmed 2. Named "Bow dancing" (skill and style; renaming it is a data change).
+- [decision] Amendments, not new ADRs: ADR 0013 (point blank), ADR 0019 (`wielding`), ADR 0024 (unarmed blows, `Part`, `Shot`, `Dash` away).
 
 ## Slices
 

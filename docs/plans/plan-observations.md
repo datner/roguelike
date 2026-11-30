@@ -3,7 +3,7 @@ title: plan-observations
 type: note
 permalink: roguelike/plans/plan-observations
 status: open
-open_slices: 5
+open_slices: 4
 ---
 
 # Plan: plan-observations — a plan's decisions answer a search on their own
@@ -33,7 +33,7 @@ ADRs, the GDD, the bible and the glossary are observation lines (commits 9c8e02e
 
 ## Slices
 
-### 1. Decisions as observation lines in every plan — open (mechanical)
+### 1. Decisions as observation lines in every plan — done (mechanical)
 
 1. Run `scripts/observe-decisions.sh $(fd -e md . docs/plans -E README.md)`. It rewrites the files and prints `path:line` for each observation line that ends in `)` (the prototype printed two: `fights.md` and `telling.md`). For each, Read that line and Edit it so it ends in `.`, with the parenthetical inside the sentence (`… the rune (ADR 0016)` → `… the rune, per ADR 0016.`).
 2. `git rm -q scripts/observe-decisions.sh`.

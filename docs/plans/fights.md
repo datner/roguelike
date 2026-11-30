@@ -24,45 +24,17 @@ tall grass, sprinting, a brute's telegraphed blow, a skirmisher and a swarm.
 
 ## Decisions
 
-- **Outnumbered is one rule for everyone**: each enemy adjacent to the defender beyond the first adds
-  `OUTNUMBERED_BP` (1000, +10%) to the attacker's hit chance. It lives in `combat::odds`, so previews and
-  rolls agree, and ganging up on a goblin works the same. No facing, so no flanking. (The vision said
-  "lowers your deflection"; in this combat model deflection is a worn item's, so the rule is written
-  as being easier to hit, and the vision is corrected.)
-- **Foes remember where they last saw you** (`Quarry { at }`), and go there when they lose sight: that
-  is what makes hiding a lure. Noticing is a command (`Command::Notice`) the scheduler queues before an
-  actor decides, so `ai::decide` stays a pure choice (ADR 0002).
-- **Morale is a threshold**, `Morale { flee_below }` (percent of max health): below it a creature steps
-  away from the nearest enemy and only fights when cornered. Data on `Goblin` (25).
-- **Roamers patrol without randomness**: `Roams` makes a creature with no quarry walk to the farthest
-  open tile it can reach from where it stands (`Route { to }`, chosen by a command when reached), so
-  two roamers on a floor cover it and no RNG stream is touched. A dungeon lists roamers as their own
-  blueprint (`GoblinScout`), so spawn counts stay data.
-- **Terrain is tiles, each doing one thing.** `Door` (closed: blocks walking and sight; bumping opens
-  it, a turn; `C` and a direction closes one), `Chasm` (see-through, never walkable; a creature forced
-  into it falls: a creature dies, the player falls to the next floor and takes damage), `Grass` (tall:
-  walkable, hides what stands in it beyond the next tile and blocks sight past it; fire burns it to
-  floor). Generators place them from dungeon data (`doors` in rooms, `chasms` and `grass` patches in
-  caves), after the layout, on the map stream, so a dungeon without them draws nothing new.
-- **Hiding is not stealth**: the one rule is "unseen beyond the next tile while in grass", for the
-  player (`ai::can_see_player`) and for creatures (drawing and `perceives`). A foe that loses sight goes
-  to its quarry: show yourself, step into the grass, meet it there.
-- **Sprinting is a toggle** (`Z`): while sprinting, a step costs half the energy and a point of
-  stamina, and bumping a creature is refused ("You can't attack while sprinting."). It ends when
-  stamina runs out or on `Z` again. A creature with `SprintAi` sprints when chasing an enemy more than
-  three tiles away (the spirit wolf's charge).
-- **A telegraph is a technique with a wind-up.** `WindUp { ticks }` on a technique: performing it
-  marks the tiles it will strike (`Telegraph`, a timed effect on the performer, ADR 0006) and the
-  blow lands when the wind-up ends, on whoever stands there then. A hit that deals damage to the
-  performer during the wind-up staggers it: the telegraph ends with no blow. The tiles are drawn (a
-  `Cell` mark from `render_layers`) and the log says it ("The brute raises its club."). The **brute**
-  (`GoblinBrute`) performs `HeavySwing`: the three tiles in front of it, heavy damage, a long wind-up.
-- **The skirmisher keeps its distance**: `Skirmish { range }` steps away from an adjacent enemy when it
-  can, and otherwise uses its `SpellAi`; its sling (`SlingStone`, a cooldown spell) is the ranged
-  attack, so casting rules and previews are the ones spells already have. `GoblinSlinger`.
-- **The swarm is content**: `Rat`, fast and weak, in packs; corridors and doors are the answer.
-- **The bench reports, the owner tunes.** Each slice that changes creature behaviour reruns
-  `scripts/balance.sh` and commits the report with what moved in the slice's as-built note.
+- [decision] **Outnumbered is one rule for everyone**: each enemy adjacent to the defender beyond the first adds `OUTNUMBERED_BP` (1000, +10%) to the attacker's hit chance. It lives in `combat::odds`, so previews and rolls agree, and ganging up on a goblin works the same. No facing, so no flanking. The vision said "lowers your deflection"; in this combat model deflection is a worn item's, so the rule is written as being easier to hit, and the vision is corrected.
+- [decision] **Foes remember where they last saw you** (`Quarry { at }`), and go there when they lose sight: that is what makes hiding a lure. Noticing is a command (`Command::Notice`) the scheduler queues before an actor decides, so `ai::decide` stays a pure choice (ADR 0002).
+- [decision] **Morale is a threshold**, `Morale { flee_below }` (percent of max health): below it a creature steps away from the nearest enemy and only fights when cornered. Data on `Goblin` (25).
+- [decision] **Roamers patrol without randomness**: `Roams` makes a creature with no quarry walk to the farthest open tile it can reach from where it stands (`Route { to }`, chosen by a command when reached), so two roamers on a floor cover it and no RNG stream is touched. A dungeon lists roamers as their own blueprint (`GoblinScout`), so spawn counts stay data.
+- [decision] **Terrain is tiles, each doing one thing.** `Door` (closed: blocks walking and sight; bumping opens it, a turn; `C` and a direction closes one), `Chasm` (see-through, never walkable; a creature forced into it falls: a creature dies, the player falls to the next floor and takes damage), `Grass` (tall: walkable, hides what stands in it beyond the next tile and blocks sight past it; fire burns it to floor). Generators place them from dungeon data (`doors` in rooms, `chasms` and `grass` patches in caves), after the layout, on the map stream, so a dungeon without them draws nothing new.
+- [decision] **Hiding is not stealth**: the one rule is "unseen beyond the next tile while in grass", for the player (`ai::can_see_player`) and for creatures (drawing and `perceives`). A foe that loses sight goes to its quarry: show yourself, step into the grass, meet it there.
+- [decision] **Sprinting is a toggle** (`Z`): while sprinting, a step costs half the energy and a point of stamina, and bumping a creature is refused ("You can't attack while sprinting."). It ends when stamina runs out or on `Z` again. A creature with `SprintAi` sprints when chasing an enemy more than three tiles away (the spirit wolf's charge).
+- [decision] **A telegraph is a technique with a wind-up.** `WindUp { ticks }` on a technique: performing it marks the tiles it will strike (`Telegraph`, a timed effect on the performer, ADR 0006) and the blow lands when the wind-up ends, on whoever stands there then. A hit that deals damage to the performer during the wind-up staggers it: the telegraph ends with no blow. The tiles are drawn (a `Cell` mark from `render_layers`) and the log says it ("The brute raises its club."). The **brute** (`GoblinBrute`) performs `HeavySwing`: the three tiles in front of it, heavy damage, a long wind-up.
+- [decision] **The skirmisher keeps its distance**: `Skirmish { range }` steps away from an adjacent enemy when it can, and otherwise uses its `SpellAi`; its sling (`SlingStone`, a cooldown spell) is the ranged attack, so casting rules and previews are the ones spells already have. `GoblinSlinger`.
+- [decision] **The swarm is content**: `Rat`, fast and weak, in packs; corridors and doors are the answer.
+- [decision] **The bench reports, the owner tunes.** Each slice that changes creature behaviour reruns `scripts/balance.sh` and commits the report with what moved in the slice's as-built note.
 
 ## Slices
 

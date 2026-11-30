@@ -46,10 +46,8 @@ origins and legacy are separate plans; this one stops where they start.
 
 ## Decisions
 
-1. **Skills are flat, data-defined tags.** `data/skills.ron` lists every skill with its domain and
-   weight: `(name: "Dagger", domain: Martial, weight: 3)`. Load assigns each a `SkillId` (index in file
-   order, like `BlueprintId`); saves store names. Every skill named in data is checked at load.
-2. **An action's skill set** comes from:
+- [decision] **Skills are flat, data-defined tags.** `data/skills.ron` lists every skill with its domain and weight: `(name: "Dagger", domain: Martial, weight: 3)`. Load assigns each a `SkillId` (index in file order, like `BlueprintId`); saves store names. Every skill named in data is checked at load.
+- [decision] **An action's skill set** comes from:
    - the action kind, in code: Melee, Thrown, Archery, Magic;
    - the tool, in data: a `Trains([..])` part on the item, spell or creature (natural attacks), e.g. the
      rusty knife has `Trains(["Dagger"])`;
@@ -60,23 +58,11 @@ origins and legacy are separate plans; this one stops where they start.
    `skill::used(world, actor, action) -> SkillSet` collects them (sorted, deduplicated `Vec<SkillId>`).
    A `GatherSkills` event that lets parts add skills is the extension point for proficiencies and styles;
    add it when the first one needs it.
-3. **Effective level is a weighted average**: `Σ weight × level / Σ weight`, integer, rounded down.
-   Specific skills weigh more (Melee 1, Pierce 2, Dagger 3). A sum would make the most-tagged tool best.
-4. **Storage: XP only, levels derived.** `Skills(Vec<(SkillId, u32)>)` on the creature, sorted by id.
-   `skill::level(xp)` is pure, so the curve can change without a save migration. Missing = level 0.
-5. **Gain by use** through `Command::Train { actor, skills, subject, xp }`. Every skill in the set gets
-   the XP. A use counts only if it passes its domain's test (`docs/gdd.md`): combat and magic use
-   *stakes* — it was aimed at a creature of an enemy side (`side::enemies`). A miss teaches too, but
-   less; an unlikely hit teaches more (slice 1b).
-6. **Repetition decays.** `Familiarity(Vec<(SkillId, BlueprintId, u32)>)` counts uses per skill and
-   subject kind (the target's blueprint). XP = `base × K / (K + uses)`. Your 50th goblin teaches less than
-   your first troll; variety restores the rate.
-7. **Attacks can miss** (owner's decision; changes ADR 0013). Combat skill raises hit chance and adds a
-   damage bonus to `Strike.bonus` next to the stat modifier. Hit chance = attacker's effective level and
-   stat modifier against the defender's Dodge level and Agility modifier, clamped, in basis points, rolled
-   from the combat stream. Preview and `aim` show it, from the same function the attack uses.
-   **A miss can still graze.** An attack resolves to *hit*, *graze*, *deflected*, *miss* or *perfect
-   dodge*:
+- [decision] **Effective level is a weighted average**: `Σ weight × level / Σ weight`, integer, rounded down. Specific skills weigh more (Melee 1, Pierce 2, Dagger 3). A sum would make the most-tagged tool best.
+- [decision] **Storage: XP only, levels derived.** `Skills(Vec<(SkillId, u32)>)` on the creature, sorted by id. `skill::level(xp)` is pure, so the curve can change without a save migration. Missing = level 0.
+- [decision] **Gain by use** through `Command::Train { actor, skills, subject, xp }`. Every skill in the set gets the XP. A use counts only if it passes its domain's test (`docs/gdd.md`): combat and magic use *stakes* — it was aimed at a creature of an enemy side (`side::enemies`). A miss teaches too, but less; an unlikely hit teaches more (slice 1b).
+- [decision] **Repetition decays.** `Familiarity(Vec<(SkillId, BlueprintId, u32)>)` counts uses per skill and subject kind (the target's blueprint). XP = `base × K / (K + uses)`. Your 50th goblin teaches less than your first troll; variety restores the rate.
+- [decision] **Attacks can miss** (owner's decision; changes ADR 0013). Combat skill raises hit chance and adds a damage bonus to `Strike.bonus` next to the stat modifier. Hit chance = attacker's effective level and stat modifier against the defender's Dodge level and Agility modifier, clamped, in basis points, rolled from the combat stream. Preview and `aim` show it, from the same function the attack uses. **A miss can still graze.** An attack resolves to *hit*, *graze*, *deflected*, *miss* or *perfect dodge*:
    1. Hit roll. Success → hit.
    2. Otherwise the defender's perfect-dodge chance (the body: Poise): success → perfect dodge, and no
       graze is calculated at all.
@@ -96,15 +82,10 @@ origins and legacy are separate plans; this one stops where they start.
    react to them: a Fencing riposte on a perfect dodge, a shield bash or wear on the deflecting item on a
    deflection. A perfect dodge teaches more. Deflection names the item that turned the blow
    (`Deflected { attacker, defender, by }`). Blocking full hits with a shield is a separate, later thing.
-8. **Only the player learns** (owner's decision). Creatures have fixed `Skills` from their blueprint and
-   never gain XP: they do not live long or act consistently enough for growth to mean anything. The
-   `Learner` part marks the player.
-9. **Feedback.** A log line when a skill gains a level ("Your dagger skill rises to 3."), never per hit.
+- [decision] **Only the player learns** (owner's decision). Creatures have fixed `Skills` from their blueprint and never gain XP: they do not live long or act consistently enough for growth to mean anything. The `Learner` part marks the player.
+- [decision] **Feedback.** A log line when a skill gains a level ("Your dagger skill rises to 3."), never per hit.
 
-Defaults (in data or one `const` each, so tuning needs no code change): levels 0 to 20; level `n` needs
-`25 × n²` XP in total; base 5 XP per counted use; decay `K` = 10; bonus = effective level / 4; hit chance
-75% at equal footing, ±4% per point of difference, clamped to 5–95%; weapon graze chance 30% unless the
-weapon says otherwise; a miss or graze teaches half; a hit teaches `base × (1 + miss chance)`.
+- [decision] Defaults (in data or one `const` each, so tuning needs no code change): levels 0 to 20; level `n` needs `25 × n²` XP in total; base 5 XP per counted use; decay `K` = 10; bonus = effective level / 4; hit chance 75% at equal footing, ±4% per point of difference, clamped to 5–95%; weapon graze chance 30% unless the weapon says otherwise; a miss or graze teaches half; a hit teaches `base × (1 + miss chance)`.
 
 ## Slices
 

@@ -31,52 +31,19 @@ found or started with. After this plan:
 
 ## Decisions
 
-- **Properties are data** (`data/properties.ron`): a name and what it does to each kind of product,
-  as small edits to the product's own parts: `cold` adds `Cold` to a `Weapon`'s types, `hard` raises its
-  damage, `light` lowers a weapon's energy cost, `brittle` gives it a chance to break. No new combat
-  rules: a crafted blade is an ordinary `Weapon`, so combat, aim and the bench read it unchanged.
-- **A material is an item with a `Material { properties }` part** (ADR 0004): `GoblinBone.ron` is a
-  blueprint like any other. Materials stack by kind in the inventory view, never in the world (no weight,
-  no stack component: the vision's "no juggling").
-- **Yields**: a creature's `Yields([(blueprint, chance_bp)])` part drops materials on its tile when it
-  dies. Scavenging raises each chance. A dungeon's `items` scatter lists materials like any item, with
-  `phases` for a phase's own (Ember slag only in the Embers), so phases feed crafting through data only.
-- **Recipes** (`data/recipes.ron`): `slots` (a role and the properties a filling material needs),
-  `makes` (the product's base blueprint), `skills` (trained, and setting the odds), `field: bool`, and
-  for authored recipes `inputs` by blueprint name. Loaded and checked with the blueprints, so a typo
-  fails at load.
-- **Known recipes** are a `Recipes(Vec<String>)` part on the player, by name (saves and legacy keep
-  names, never ids).
-- **One check** (`craft::ready`), shared by the command, refused input, the recipe list and the bench,
-  as `aim`/`technique::inspect` are: what the recipe needs, which carried materials fill each slot,
-  where (workbench or field), and the odds.
-- **`Command::Craft { actor, recipe, inputs }`** consumes the inputs and spawns the product. `inputs`
-  is one choice per slot, each optional: a chosen material fills its slot, an empty one is filled by
-  `ready` with the first carried material, by `SpawnSeq`, that fits. So crafting is automatic by
-  default and manual when it matters (the cold shard for the edge, the common bone for the grip), and
-  either way deterministic. `ready` refuses a chosen material that does not fit its slot, with the
-  reason. Across the seam, a choice is an `ItemRef`. A batch reuses the slots chosen by hand and fills
-  the rest anew each craft, stopping when a chosen kind runs out. One craft costs `cost::CRAFT`; a batch is a run like
-  practice (`front::Session` auto), one craft a turn until the materials run out or something
-  interrupts.
-- **Quality**: the craft's level (weighted average of its skills, as for any use) against the recipe's
-  `difficulty` decides crude, plain or fine, a `Quality` part that shifts the product's numbers (−1, 0,
-  +1 on damage or armor). Drawn from a new `craft` RNG stream (ADR 0005), seeded from the world seed.
-- **Growth** (ADR 0017): a craft trains its recipe's skills through `skill::train`, the subject being
-  the material used (familiarity by material name), so a new material teaches and repetition decays.
-  The use passes the consumption test; it has no stakes, so it never inspires except for a material
-  marked `rare` (the vision: "working a rare material can inspire, common ones never do").
-- **A new skill domain, `Craft`**, so crafting skills never count toward a martial or magic use, and a
-  future crafting style has a domain to follow.
-- **The maker's mark** (after the game knows the character's name): a crafted thing carries
-  `MadeBy(name)`. Legacy keeps it
-  with `Made` (a predecessor's blade in the ruins says whose it was); relics are the judgement plan's.
-- **Taking apart** is its own action (`docs/plans/salvage.md`): `Command::Salvage` on a carried item with a
-  `Salvage { recipe, returns }` part uses it up, returns its materials every time and teaches its
-  recipe the first time.
-- **The workbench is camp data**: a tile in `data/camp.ron` (a new `Tile::Workbench`, open, drawn like
-  furniture). "At the workbench" means standing next to it. The specialist places (forge, alchemist's
-  table) are settlers' and later.
+- [decision] **Properties are data** (`data/properties.ron`): a name and what it does to each kind of product, as small edits to the product's own parts: `cold` adds `Cold` to a `Weapon`'s types, `hard` raises its damage, `light` lowers a weapon's energy cost, `brittle` gives it a chance to break. No new combat rules: a crafted blade is an ordinary `Weapon`, so combat, aim and the bench read it unchanged.
+- [decision] **A material is an item with a `Material { properties }` part** (ADR 0004): `GoblinBone.ron` is a blueprint like any other. Materials stack by kind in the inventory view, never in the world (no weight, no stack component: the vision's "no juggling").
+- [decision] **Yields**: a creature's `Yields([(blueprint, chance_bp)])` part drops materials on its tile when it dies. Scavenging raises each chance. A dungeon's `items` scatter lists materials like any item, with `phases` for a phase's own (Ember slag only in the Embers), so phases feed crafting through data only.
+- [decision] **Recipes** (`data/recipes.ron`): `slots` (a role and the properties a filling material needs), `makes` (the product's base blueprint), `skills` (trained, and setting the odds), `field: bool`, and for authored recipes `inputs` by blueprint name. Loaded and checked with the blueprints, so a typo fails at load.
+- [decision] **Known recipes** are a `Recipes(Vec<String>)` part on the player, by name (saves and legacy keep names, never ids).
+- [decision] **One check** (`craft::ready`), shared by the command, refused input, the recipe list and the bench, as `aim`/`technique::inspect` are: what the recipe needs, which carried materials fill each slot, where (workbench or field), and the odds.
+- [decision] **`Command::Craft { actor, recipe, inputs }`** consumes the inputs and spawns the product. `inputs` is one choice per slot, each optional: a chosen material fills its slot, an empty one is filled by `ready` with the first carried material, by `SpawnSeq`, that fits. So crafting is automatic by default and manual when it matters (the cold shard for the edge, the common bone for the grip), and either way deterministic. `ready` refuses a chosen material that does not fit its slot, with the reason. Across the seam, a choice is an `ItemRef`. A batch reuses the slots chosen by hand and fills the rest anew each craft, stopping when a chosen kind runs out. One craft costs `cost::CRAFT`; a batch is a run like practice (`front::Session` auto), one craft a turn until the materials run out or something interrupts.
+- [decision] **Quality**: the craft's level (weighted average of its skills, as for any use) against the recipe's `difficulty` decides crude, plain or fine, a `Quality` part that shifts the product's numbers (−1, 0, +1 on damage or armor). Drawn from a new `craft` RNG stream (ADR 0005), seeded from the world seed.
+- [decision] **Growth** (ADR 0017): a craft trains its recipe's skills through `skill::train`, the subject being the material used (familiarity by material name), so a new material teaches and repetition decays. The use passes the consumption test; it has no stakes, so it never inspires except for a material marked `rare` (the vision: "working a rare material can inspire, common ones never do").
+- [decision] **A new skill domain, `Craft`**, so crafting skills never count toward a martial or magic use, and a future crafting style has a domain to follow.
+- [decision] **The maker's mark** (after the game knows the character's name): a crafted thing carries `MadeBy(name)`. Legacy keeps it with `Made` (a predecessor's blade in the ruins says whose it was); relics are the judgement plan's.
+- [decision] **Taking apart** is its own action (`docs/plans/salvage.md`): `Command::Salvage` on a carried item with a `Salvage { recipe, returns }` part uses it up, returns its materials every time and teaches its recipe the first time.
+- [decision] **The workbench is camp data**: a tile in `data/camp.ron` (a new `Tile::Workbench`, open, drawn like furniture). "At the workbench" means standing next to it. The specialist places (forge, alchemist's table) are settlers' and later.
 
 ## Slices
 

@@ -26,26 +26,13 @@ opening and spending it, and the bench report shows whether each origin's line d
 
 ## Decisions
 
-- **An action kind** is what the bot chose on a turn of a fight: `bump` (an attack on an adjacent
-  foe), `shaped bump` (a bump whose weapon shape struck a second creature or knocked one back),
-  each technique and each spell by its name, `shot`, `step back` (a move that is not toward a
-  foe), `approach` (a move toward one) and `wait`. Why by name: Trip and Lunge are different
-  decisions. The cost: a build that cycles three spells passes on names alone; the owner's weekly
-  play is the instrument for that.
-- **The target is judged over acting turns**: the turns of won fights that are not `approach` or
-  `wait`. Why: walking to the foe is not a choice among actions, and counting it let walk-and-bump
-  pass as two kinds under 60% each. The share left out is reported beside the numbers.
-- **A won fight** is one that ended with no enemy in view, the build alive, and at least one foe
-  dead in it. A fight a foe fled or the bot gave up on is not won.
-- **The target is judged per build over a dive, pooled**: over all acting turns of its won fights, at
-  least three kinds each hold 5% or more, and no kind holds over 60%. Per-fight means are shown
-  beside it. Why pooled: most fights last five turns, too few for three kinds each.
-- **"At par" is the four origins' builds, naive and careful, on the Caves dive.** The bench has no
-  par number; these are the builds the 0.0 gate names ("every origin on this floor").
-- **The tally lives in the bench's floor bot**, at the point it chooses an `Act`, never in a
-  counter in play (`game/CLAUDE.md`: the bench reads the world and fx).
-- **A weapon shape is a part on the weapon blueprint**, `Strikes`, with three variants, read
-  where a bump becomes a blow. Whoever wields the weapon gets it, hostiles too.
+- [decision] **An action kind** is what the bot chose on a turn of a fight: `bump` (an attack on an adjacent foe), `shaped bump` (a bump whose weapon shape struck a second creature or knocked one back), each technique and each spell by its name, `shot`, `step back` (a move that is not toward a foe), `approach` (a move toward one) and `wait`. Why by name: Trip and Lunge are different decisions. The cost: a build that cycles three spells passes on names alone; the owner's weekly play is the instrument for that.
+- [decision] **The target is judged over acting turns**: the turns of won fights that are not `approach` or `wait`. Why: walking to the foe is not a choice among actions, and counting it let walk-and-bump pass as two kinds under 60% each. The share left out is reported beside the numbers.
+- [decision] **A won fight** is one that ended with no enemy in view, the build alive, and at least one foe dead in it. A fight a foe fled or the bot gave up on is not won.
+- [decision] **The target is judged per build over a dive, pooled**: over all acting turns of its won fights, at least three kinds each hold 5% or more, and no kind holds over 60%. Per-fight means are shown beside it. Why pooled: most fights last five turns, too few for three kinds each.
+- [decision] **"At par" is the four origins' builds, naive and careful, on the Caves dive.** The bench has no par number; these are the builds the 0.0 gate names ("every origin on this floor").
+- [decision] **The tally lives in the bench's floor bot**, at the point it chooses an `Act`, never in a counter in play (`game/CLAUDE.md`: the bench reads the world and fx).
+- [decision] **A weapon shape is a part on the weapon blueprint**, `Strikes`, with three variants, read where a bump becomes a blow. Whoever wields the weapon gets it, hostiles too.
   - `Through`: the blow also strikes the creature directly behind the target. The rapier.
     Why not the roadmap's lunge across a gap: the Lunge technique is that, and Fencing invents it.
   - `Arc`: the blow also strikes the creatures on the two tiles that touch both the attacker and
@@ -55,30 +42,18 @@ opening and spending it, and the bench report shows whether each origin's line d
     distance its shot needs.
   - No spear, axe or mace is added: the roadmap says the weapons that exist. Fists and the
     knives get no shape; the knives spend openings instead (below).
-- **Second victims take an ordinary blow each** (`combat::blow`), enemies of the attacker only,
-  rolled after the target's, and riders are queued after the damage so the dead are not shoved.
-  This draws more from the combat stream on such bumps: seeded fights change, which is expected.
-- **Openings made.** Besides Trip, Headbutt, Lunge at Fencing 5 and waking by harm, which exist:
+- [decision] **Second victims take an ordinary blow each** (`combat::blow`), enemies of the attacker only, rolled after the target's, and riders are queued after the damage so the dead are not shoved. This draws more from the combat stream on such bumps: seeded fights change, which is expected.
+- [decision] **Openings made.** Besides Trip, Headbutt, Lunge at Fencing 5 and waking by harm, which exist:
   - a blow that is deflected leaves its attacker off balance;
   - a creature that steps onto rubble is off balance;
   - a creature shoved into a wall, a closed door or another creature is off balance. A shove
     across open floor makes none. Why: otherwise Shove is Trip with a push and a shorter recharge.
-- **Openings spent.** A part `Spends(damage_pct)` on a technique or a weapon: its blow into an
-  off-balance target deals that much more, and a hit ends the target's off balance. One opening
-  buys one heavy blow. First numbers, for the bench to move: Lunge, Vertical slash and Heavy
-  swing +100%; Knife and Rusty knife +100% on a plain bump.
-- **The bonus is shown before it is taken**: the odds' reasons name the opening and its percent,
-  and a weapon's or technique's look text states its shape or what it spends.
-- **Hostiles spend too.** A hostile with a spending technique ready uses it first when its enemy
-  is open. The goblins' rusty knives spend the opening their shove into a wall made.
-- **The bot learns two things**: `Act::Spend(name)` performs a technique only into an opening,
-  and a spender in a policy is held for one. It does not seek shapes by positioning; a shaped
-  bump is counted when it happens.
-- **No new key and no new screen.** Out of this plan: a bump preview on the map (`intents` and
-  `look` own what the board shows).
-- **Words** follow the bible's voice. Look text, exactly: "Strikes the one behind as well.",
-  "Strikes those beside the target as well.", "A hit knocks back {n}.", "Into an opening:
-  +{n}%." Off balance keeps its on-screen name, "reeling".
+- [decision] **Openings spent.** A part `Spends(damage_pct)` on a technique or a weapon: its blow into an off-balance target deals that much more, and a hit ends the target's off balance. One opening buys one heavy blow. First numbers, for the bench to move: Lunge, Vertical slash and Heavy swing +100%; Knife and Rusty knife +100% on a plain bump.
+- [decision] **The bonus is shown before it is taken**: the odds' reasons name the opening and its percent, and a weapon's or technique's look text states its shape or what it spends.
+- [decision] **Hostiles spend too.** A hostile with a spending technique ready uses it first when its enemy is open. The goblins' rusty knives spend the opening their shove into a wall made.
+- [decision] **The bot learns two things**: `Act::Spend(name)` performs a technique only into an opening, and a spender in a policy is held for one. It does not seek shapes by positioning; a shaped bump is counted when it happens.
+- [decision] **No new key and no new screen.** Out of this plan: a bump preview on the map (`intents` and `look` own what the board shows).
+- [decision] **Words** follow the bible's voice. Look text, exactly: "Strikes the one behind as well.", "Strikes those beside the target as well.", "A hit knocks back {n}.", "Into an opening: +{n}%." Off balance keeps its on-screen name, "reeling".
 
 ## Slices
 

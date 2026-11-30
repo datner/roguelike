@@ -25,34 +25,15 @@ its whole head start).
 
 ## Decisions
 
-- **An origin is data**, listed in `data/origins.ron` in the order the menu shows them: a key, the name
-  the player reads, a one-line summary, and the blueprint the character is made from. Each origin's
-  blueprint `inherits: "Player"`, so the body, stats, disciplines and `Learner` stay in one place and an
-  origin only adds what makes it different (skills, `equipment`, `techniques`, `spells`, a known
-  style). Loaded and checked with the blueprints; an origin naming a missing blueprint, or one that
-  does not inherit `Player`, fails at load. The first origin is the default: `GameState::new`, the tests
-  and the bench start from it.
-- **The `Player` blueprint becomes the bare person**: body, stats, the disciplines, `Learner`, no kit,
-  no spells, no techniques. Everything a character holds or knows at the start comes from its origin.
-- **The origin is remembered**: an `Origin(key)` component on the player, saved by key, shown on the
-  character sheet. Legacy will read it.
-- **A starting style is known, maybe followed.** An origin's `styles:` list spawns them carried (known);
-  `follow:` names one to take up from the start. "A style in progress" is its skill at a level, set
-  like any other skill.
-- **Abilities are marked, not a new mechanism.** An `Ability` marker on a blueprint (a technique, or a
-  passive part like a proficiency) says it comes from what the creature is. Load refuses an ability
-  named by a manual (`Teaches`), a discovery or a style's `invents`; the techniques list and the Styles
-  panel show abilities apart from what was learned. Creatures' natural techniques (the spirit wolf's
-  trip is the general trip, so it stays as it is) may be marked later; nothing depends on it.
-- **Choosing is a menu step**, keyboard first: New game → name → origin (a list with each origin's
-  summary and what it starts with, from a `game` view so every frontend says the same) → play. Loading
-  a save never asks. `Action::Play` gains the origin for a new character.
-- **Spells move to an origin.** Today every character knows seven spells, a leftover from building
-  them. They go to the hedge mage; the wanderer keeps today's bow, quiver, torch and trip. This changes
-  what a default new game can do, and the `spells`/`aim` shots are rebuilt from the hedge mage.
-- **Determinism:** the origin is part of the new game's input, like the seed. Its kit spawns without
-  RNG, so a seed's world is the same for every origin; only `SpawnSeq` numbers after the player shift.
-- New ADR **0025 — Origins**, written in slice 1 and amended per slice.
+- [decision] **An origin is data**, listed in `data/origins.ron` in the order the menu shows them: a key, the name the player reads, a one-line summary, and the blueprint the character is made from. Each origin's blueprint `inherits: "Player"`, so the body, stats, disciplines and `Learner` stay in one place and an origin only adds what makes it different (skills, `equipment`, `techniques`, `spells`, a known style). Loaded and checked with the blueprints; an origin naming a missing blueprint, or one that does not inherit `Player`, fails at load. The first origin is the default: `GameState::new`, the tests and the bench start from it.
+- [decision] **The `Player` blueprint becomes the bare person**: body, stats, the disciplines, `Learner`, no kit, no spells, no techniques. Everything a character holds or knows at the start comes from its origin.
+- [decision] **The origin is remembered**: an `Origin(key)` component on the player, saved by key, shown on the character sheet. Legacy will read it.
+- [decision] **A starting style is known, maybe followed.** An origin's `styles:` list spawns them carried (known); `follow:` names one to take up from the start. "A style in progress" is its skill at a level, set like any other skill.
+- [decision] **Abilities are marked, not a new mechanism.** An `Ability` marker on a blueprint (a technique, or a passive part like a proficiency) says it comes from what the creature is. Load refuses an ability named by a manual (`Teaches`), a discovery or a style's `invents`; the techniques list and the Styles panel show abilities apart from what was learned. Creatures' natural techniques (the spirit wolf's trip is the general trip, so it stays as it is) may be marked later; nothing depends on it.
+- [decision] **Choosing is a menu step**, keyboard first: New game → name → origin (a list with each origin's summary and what it starts with, from a `game` view so every frontend says the same) → play. Loading a save never asks. `Action::Play` gains the origin for a new character.
+- [decision] **Spells move to an origin.** Today every character knows seven spells, a leftover from building them. They go to the hedge mage; the wanderer keeps today's bow, quiver, torch and trip. This changes what a default new game can do, and the `spells`/`aim` shots are rebuilt from the hedge mage.
+- [decision] **Determinism:** the origin is part of the new game's input, like the seed. Its kit spawns without RNG, so a seed's world is the same for every origin; only `SpawnSeq` numbers after the player shift.
+- [decision] New ADR **0025 — Origins**, written in slice 1 and amended per slice.
 
 ## Slices
 

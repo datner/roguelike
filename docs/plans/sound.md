@@ -21,24 +21,11 @@ agent can hear, so every part is checked by numbers and by a file the owner can 
 
 ## Decisions
 
-**Sound is the frontend's, from the effects stream.** As motion is (ADR 0033): `game` plays
-nothing and depends on no audio crate; `gui` hears `game::fx` and the motion plan's timing.
-`scripts/check.sh`'s boundary step forbids `kira`, `rodio` and `cpal` in `game` and `front`.
+- [decision] **Sound is the frontend's, from the effects stream.** As motion is (ADR 0033): `game` plays nothing and depends on no audio crate; `gui` hears `game::fx` and the motion plan's timing. `scripts/check.sh`'s boundary step forbids `kira`, `rodio` and `cpal` in `game` and `front`.
 
-**The crate is `kira`.** Why: the plan needs three things `rodio` lacks without building them:
-mixer sub-tracks (the air, the events and the heard, each with its own level and effects),
-tweens (the air fading as the visitor dies or the window loses focus) and a filter effect on a
-track (the heard are low-passed). It plays `StaticSoundData` built from frames in memory, so
-synthesised sounds need no files. `rodio` is simpler and far more used, and would do if the
-plan were only "play a file". Take the version from `~/.cargo/registry` or crates.io at build
-time and check its API there, not from memory.
+- [decision] **The crate is `kira`.** Why: the plan needs three things `rodio` lacks without building them: mixer sub-tracks (the air, the events and the heard, each with its own level and effects), tweens (the air fading as the visitor dies or the window loses focus) and a filter effect on a track (the heard are low-passed). It plays `StaticSoundData` built from frames in memory, so synthesised sounds need no files. `rodio` is simpler and far more used, and would do if the plan were only "play a file". Take the version from `~/.cargo/registry` or crates.io at build time and check its API there, not from memory.
 
-**Every sound is a stand-in, made from a recipe.** The roadmap recommends art and sound made by
-people for release, and no agent can judge a recording. So for 0.0 each sound is synthesised at
-start-up from a recipe (noise, sines, envelopes, a filter): code and numbers, no generated or
-downloaded audio. A sound is a row in `gui/assets/sounds.ron`: its name and either
-`Synth(recipe)` or `File("name.ogg")`; replacing a stand-in with a recording is a change to
-that row and no code. The owner rules on the stand-ins by ear from `scripts/hear.sh`.
+- [decision] **Every sound is a stand-in, made from a recipe.** The roadmap recommends art and sound made by people for release, and no agent can judge a recording. So for 0.0 each sound is synthesised at start-up from a recipe (noise, sines, envelopes, a filter): code and numbers, no generated or downloaded audio. A sound is a row in `gui/assets/sounds.ron`: its name and either `Synth(recipe)` or `File("name.ogg")`; replacing a stand-in with a recording is a change to that row and no code. The owner rules on the stand-ins by ear from `scripts/hear.sh`.
 
 **A cue is one kind of event, heard once.** The cues of 0.0, each named for what happened:
 
@@ -57,59 +44,21 @@ that row and no code. The owner rules on the stand-ins by ear from `scripts/hear
 | `heard` | `Fx::Heard` (below) | a blow-solid, low-passed and far, from its side |
 | `drip` | the air | a single drop with a long tail |
 
-No cue for the page, menus or choosers in 0.0: the bible keeps people small in the sound, and
-interface sounds are 0.1's (`first-hour`).
+- [decision] No cue for the page, menus or choosers in 0.0: the bible keeps people small in the sound, and interface sounds are 0.1's (`first-hour`).
 
-**Cues are timed by the motion plan.** `Effects::plan` already says when each effect starts on
-the motion clock; a cue starts with its effect (a blow's at contact, a death's when the sinking
-starts). A blow's cue starts as its held frame starts, with the flash, and rings through it
-(Why: a blow heard after its stop reads as lag; slice 1 built it at the stop's end and slice
-3 moves it). Nothing else starts in a held frame, and what is sounding is not cut. With motion off (`still`) the cues of a turn start together at once.
+- [decision] **Cues are timed by the motion plan.** `Effects::plan` already says when each effect starts on the motion clock; a cue starts with its effect (a blow's at contact, a death's when the sinking starts). A blow's cue starts as its held frame starts, with the flash, and rings through it (Why: a blow heard after its stop reads as lag; slice 1 built it at the stop's end and slice 3 moves it). Nothing else starts in a held frame, and what is sounding is not cut. With motion off (`still`) the cues of a turn start together at once.
 
-**Small, placed, and never doubled.** A cue's level falls with distance from the visitor
-(nothing past 12 tiles), it sits left or right by its column (a pan of at most 0.6, so nothing
-is ever in one ear only), and its pitch is moved a few percent by a hash of its tile and the
-turn, so two steps never sound the same and no RNG is drawn. Two of the same cue within 40 ms
-are one, a little louder. At most eight soundings sound at once; a ninth louder
-than the quietest fades that one out over 30 ms (the cap is the one thing that cuts a sound),
-and a ninth no louder is not played. An auto turn's footfalls keep a gait: the visitor's, and the others',
-start at most once in 170 ms each, so an auto run (a step every 25 ms) is heard as quick
-steps and not a buzz; a keyed turn's are all played.
-Why: the research's warning that instant event sound turns to noise.
+- [decision] **Small, placed, and never doubled.** A cue's level falls with distance from the visitor (nothing past 12 tiles), it sits left or right by its column (a pan of at most 0.6, so nothing is ever in one ear only), and its pitch is moved a few percent by a hash of its tile and the turn, so two steps never sound the same and no RNG is drawn. Two of the same cue within 40 ms are one, a little louder. At most eight soundings sound at once; a ninth louder than the quietest fades that one out over 30 ms (the cap is the one thing that cuts a sound), and a ninth no louder is not played. An auto turn's footfalls keep a gait: the visitor's, and the others', start at most once in 170 ms each, so an auto run (a step every 25 ms) is heard as quick steps and not a buzz; a keyed turn's are all played. Why: the research's warning that instant event sound turns to noise.
 
-**What is out of sight is heard, and said.** When a blow lands or a creature dies where the
-visitor cannot see it, within 12 tiles, `game` pushes `Fx::Heard { from, kind }` (`fx::at`
-drops it today) and, at most once a turn, logs it through `grammar` as the GDD words it:
-"You hear fighting to the east." Why the line: sound may never be the only carrier of a fact
-(the window may be muted). The eight-way bearing is from the visitor's tile. It is told, never
-shown: no mark on the map, and auto-explore does not stop for it (a later plan may). The 12 is
-a constant beside `Fx::Heard`, not content: it is not a rule creatures read (their hearing is
-`Sleeps.hears`).
+- [decision] **What is out of sight is heard, and said.** When a blow lands or a creature dies where the visitor cannot see it, within 12 tiles, `game` pushes `Fx::Heard { from, kind }` (`fx::at` drops it today) and, at most once a turn, logs it through `grammar` as the GDD words it: "You hear fighting to the east." Why the line: sound may never be the only carrier of a fact (the window may be muted). The eight-way bearing is from the visitor's tile. It is told, never shown: no mark on the map, and auto-explore does not stop for it (a later plan may). The 12 is a constant beside `Fx::Heard`, not content: it is not a rule creatures read (their hearing is `Sleeps.hears`).
 
-**The air is the phase's.** A phase names its air in `data/phases.ron` (`air: "still"`, as it
-names its `weather`; look and sound only, no rule reads it). The Stillness's air is a room tone
-(noise low-passed to a hum, at the edge of hearing, breathing slowly in level) and a `drip`
-at irregular gaps of 6 to 25 s from a hash of the clock, placed at a random side and far. It
-loops without a seam. A phase with no air is silent. The air is on its own track: it fades out
-over 1.5 s with the visitor's death, over 0.3 s when the window loses focus, and back in.
+- [decision] **The air is the phase's.** A phase names its air in `data/phases.ron` (`air: "still"`, as it names its `weather`; look and sound only, no rule reads it). The Stillness's air is a room tone (noise low-passed to a hum, at the edge of hearing, breathing slowly in level) and a `drip` at irregular gaps of 6 to 25 s from a hash of the clock, placed at a random side and far. It loops without a seam. A phase with no air is silent. The air is on its own track: it fades out over 1.5 s with the visitor's death, over 0.3 s when the window loses focus, and back in.
 
-**Levels.** Three tracks under the main one: air, events, heard. Stand-in levels: air −30 dB,
-events −12 dB at the visitor's tile, heard −22 dB and low-passed at 900 Hz. F4 mutes and
-unmutes everything (the window's own setting, like F2 and F3); `--mute` starts muted. A volume
-setting and its saving wait for an options screen.
+- [decision] **Levels.** Three tracks under the main one: air, events, heard. Stand-in levels: air −30 dB, events −12 dB at the visitor's tile, heard −22 dB and low-passed at 900 Hz. F4 mutes and unmutes everything (the window's own setting, like F2 and F3); `--mute` starts muted. A volume setting and its saving wait for an options screen.
 
-**No device is not an error.** If no audio device opens (a headless machine, the test
-harness), sound is off and the game runs. Tests and shots never open one.
+- [decision] **No device is not an error.** If no audio device opens (a headless machine, the test harness), sound is off and the game runs. Tests and shots never open one.
 
-**Checked by numbers, judged by ear.** What a turn sounds like is a pure function: effects and
-the plan's times in, a list of soundings out (cue, start, level, pan, pitch, track), tested like
-`plan`. A recipe is a pure function to frames, tested for length, peak under 1.0, no offset
-from zero and a level in its ruled range. An offline mixer (plain addition and a one-pole
-low-pass, in `gui`) renders soundings to a WAV with the same levels the device gets:
-`scripts/hear.sh` writes a sheet of every cue with a gap between and a short fight, and
-`scripts/capture.sh` lays the fight's sound under the capture. The live path and the offline
-path share the soundings, so what the owner plays is what the window plays, short of `kira`'s own
-mixing.
+- [decision] **Checked by numbers, judged by ear.** What a turn sounds like is a pure function: effects and the plan's times in, a list of soundings out (cue, start, level, pan, pitch, track), tested like `plan`. A recipe is a pure function to frames, tested for length, peak under 1.0, no offset from zero and a level in its ruled range. An offline mixer (plain addition and a one-pole low-pass, in `gui`) renders soundings to a WAV with the same levels the device gets: `scripts/hear.sh` writes a sheet of every cue with a gap between and a short fight, and `scripts/capture.sh` lays the fight's sound under the capture. The live path and the offline path share the soundings, so what the owner plays is what the window plays, short of `kira`'s own mixing.
 
 ## Slices
 

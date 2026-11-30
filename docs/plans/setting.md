@@ -21,44 +21,28 @@ after, so the owner corrects words in one file and never hunts through source.
 
 ## Decisions
 
-- **The owner's rulings (2026-11-16).** Taken up: the name _Those Who Came_; the voice as written;
-  "says what a thing does, never what it is"; goblins as the oldest visitors; beasts; natives; the
-  restless dead; the line; the one-armed wanderer; the bottom; and every GDD proposal (casting
-  and shooting as a direction, unfinished). Turned down: the Castle's first wrong detail; a
-  second is proposed, and it does not touch this floor.
-- **The floor is the Caves in the Stillness, title to death.** Its creatures are the goblins and
-  the rat; no native and no restless dead appear, so no text here rests on an unruled line. This
-  was a restriction to limit content editing, not law: it did not stop the goblin shaman or brute,
-  and it binds nothing new (the owner, 2026-11-28; `first-hour` slice 7b).
-- **A line that passes the voice is kept as it is.** Why: about 200 log lines exist and most are
-  already plain; tests pin many; a change that fixes nothing is noise in the word list.
-- **Folk names take "the" and a capital** (bible, The game's own voice): the Caves, the Castle,
-  the Stillness, the Embers, the Rime, the Tempest, the Mire. Every phase and both dungeons get
-  the capital, since it is one rule; only the Caves' and the Stillness' other words are rewritten.
-- **No goblin line says what goblins believe or call the place**: both are Undecided.
-- **No new mechanism.** No description field on blueprints, no terrain look text, no central text
-  module. The pass changes strings where they stand. Why: 0.0 is one floor; `first-hour` adds
-  the help and hints, `look` the page's ornament.
-- **Menus and labels are the plainest noun, and never a question** (bible, By kind of text): the
-  choosers lose their "what?".
-- **The death chain is sentences**, as the bible's Death row: "Killed by the goblin's blow (5).
-  Outnumbered by 2. No rest left. The Caves, floor 3."
-- **Fixtures stay frozen.** `data/` words change; `fixtures/data/` does not, as the data's format
-  does not change. Shots change only through `front` and `gui` words.
-- **Who writes.** Slices 2 and 3 carry exact words, written in this plan. Slice 4's lines are
-  chosen by the agent under the checklist below and reviewed in the word list.
+- [decision] **The owner's rulings (2026-11-16).** Taken up: the name _Those Who Came_; the voice as written; "says what a thing does, never what it is"; goblins as the oldest visitors; beasts; natives; the restless dead; the line; the one-armed wanderer; the bottom; and every GDD proposal (casting and shooting as a direction, unfinished). Turned down: the Castle's first wrong detail; a second is proposed, and it does not touch this floor.
+- [decision] **The floor is the Caves in the Stillness, title to death.** Its creatures are the goblins and the rat; no native and no restless dead appear, so no text here rests on an unruled line. This was a restriction to limit content editing, not law: it did not stop the goblin shaman or brute, and it binds nothing new (the owner, 2026-11-28; `first-hour` slice 7b).
+- [decision] **A line that passes the voice is kept as it is.** Why: about 200 log lines exist and most are already plain; tests pin many; a change that fixes nothing is noise in the word list.
+- [decision] **Folk names take "the" and a capital** (bible, The game's own voice): the Caves, the Castle, the Stillness, the Embers, the Rime, the Tempest, the Mire. Every phase and both dungeons get the capital, since it is one rule; only the Caves' and the Stillness' other words are rewritten.
+- [decision] **No goblin line says what goblins believe or call the place**: both are Undecided.
+- [decision] **No new mechanism.** No description field on blueprints, no terrain look text, no central text module. The pass changes strings where they stand. Why: 0.0 is one floor; `first-hour` adds the help and hints, `look` the page's ornament.
+- [decision] **Menus and labels are the plainest noun, and never a question** (bible, By kind of text): the choosers lose their "what?".
+- [decision] **The death chain is sentences**, as the bible's Death row: "Killed by the goblin's blow (5). Outnumbered by 2. No rest left. The Caves, floor 3."
+- [decision] **Fixtures stay frozen.** `data/` words change; `fixtures/data/` does not, as the data's format does not change. Shots change only through `front` and `gui` words.
+- [decision] **Who writes.** Slices 2 and 3 carry exact words, written in this plan. Slice 4's lines are chosen by the agent under the checklist below and reviewed in the word list.
 
 **The checklist.** A line a player reads fails, and is rewritten, if it has any of:
 
-1. An exclamation mark, a question put to the player, or "you feel".
-2. A word from: slain, slay, loot, boss, okay, hero, anew, behold, naught, or any coined word.
-3. More than one adjective on a noun, or an adverb of feeling.
-4. The place as the subject of a verb of feeling or wanting (hungers, watches, waits, wants).
-5. An explanation of what a phase, a dungeon or a creature is.
-6. A sentence over fifteen words where two short ones would do.
-7. A folk name without its capital, or a rule stated loosely where a number exists.
+- [decision] An exclamation mark, a question put to the player, or "you feel".
+- [decision] A word from: slain, slay, loot, boss, okay, hero, anew, behold, naught, or any coined word.
+- [decision] More than one adjective on a noun, or an adverb of feeling.
+- [decision] The place as the subject of a verb of feeling or wanting (hungers, watches, waits, wants).
+- [decision] An explanation of what a phase, a dungeon or a creature is.
+- [decision] A sentence over fifteen words where two short ones would do.
+- [decision] A folk name without its capital, or a rule stated loosely where a number exists.
 
-What happens to the player is second person, present. Numbers stay exact.
+- [decision] What happens to the player is second person, present. Numbers stay exact.
 
 ## Slices
 

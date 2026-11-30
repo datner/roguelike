@@ -29,37 +29,11 @@ decision of a fight is made before the first blow.
 
 ## Decisions
 
-- **One list: encounters replace inhabitants.** `Dungeon.creatures: Vec<Inhabitant>` becomes
-  `Dungeon.encounters: Vec<Encounter>`. An `Encounter` has `members: Vec<Member>`
-  (`Member { blueprint, count }`) plus the occurrence fields `Inhabitant` has now (`count` groups on
-  its first floor, `per_floor` more below, `from`, `phases`), and `at: Spot` and `asleep: bool`
-  (below). A loner (the scout, a roamer) is an encounter of one; there is no second way to place a
-  creature. Checked at load like inhabitants are (`dungeon::check`: every member a blueprint, at
-  least one member). `balance.rs`'s "worn by the … in …" walks members. Breaking data change:
-  `scripts/fixtures.sh` refreshes `fixtures/data/`.
-- **A group gathers round an anchor.** `populate` places each encounter in list order: an anchor
-  tile drawn on the spawn stream from the candidates its `Spot` allows, at least
-  `CREATURE_MIN_DISTANCE` from the arrival and from earlier anchors' members; then members on the
-  free open tiles nearest the anchor by walking distance (ties in `Dir::ALL` order, no RNG), in the
-  order the data lists them, within `GROUP_RADIUS` (a constant beside `CREATURE_MIN_DISTANCE`).
-  Listing order is the formation: the front line first, the archer or shaman last, so it stands
-  behind. Members that don't fit are dropped, as `place` drops creatures now. Placement changes
-  every seeded world's spawns (spawn stream only; map stream untouched).
-- **Spots read the floor `dive::build` made.** `Spot` is `Open` (any floor tile, as now), `Grass`
-  (anchor in tall grass), `Door` (anchor on floor beside a door, inside a room in the castle),
-  `Edge` (anchor beside a chasm or deep water, `Tile::is_drop`) and `Den` (a dead end: open floor
-  with at most two open neighbours, walked inward). A spot with no candidate on this floor falls
-  back to `Open`, so a dungeon with no doors can still list a `Door` group. Candidates are computed
-  in `dungeon.rs` as pure functions of the map (tested on `map::tests::room`), placement stays in
-  `state.rs`.
-- **Sleep is the creature's, asleep is the encounter's.** A blueprint part
-  `Sleeps { hears: i32, hit_bp: u32 }` says a kind of creature can be caught asleep and how
-  (goblins, rats and brutes; not wisps, hawks or imps, who never rest). `Encounter.asleep` makes
-  its members that have `Sleeps` start with `Dozing`, a marker that is saved but not declared by
-  blueprints (`with_components!`, saved list). `SAVE_VERSION` bumps.
-- **A dozer does nothing until something wakes it.** `ai::notice` and `ai::route` return `None`
-  for a `Dozing` actor and `ai::decide` waits, so it neither remembers, roams nor fights. It wakes
-  (`Command::Wake { actor, harmed }`, which removes `Dozing` and logs "The goblin wakes.") when:
+- [decision] **One list: encounters replace inhabitants.** `Dungeon.creatures: Vec<Inhabitant>` becomes `Dungeon.encounters: Vec<Encounter>`. An `Encounter` has `members: Vec<Member>` (`Member { blueprint, count }`) plus the occurrence fields `Inhabitant` has now (`count` groups on its first floor, `per_floor` more below, `from`, `phases`), and `at: Spot` and `asleep: bool` (below). A loner (the scout, a roamer) is an encounter of one; there is no second way to place a creature. Checked at load like inhabitants are (`dungeon::check`: every member a blueprint, at least one member). `balance.rs`'s "worn by the … in …" walks members. Breaking data change: `scripts/fixtures.sh` refreshes `fixtures/data/`.
+- [decision] **A group gathers round an anchor.** `populate` places each encounter in list order: an anchor tile drawn on the spawn stream from the candidates its `Spot` allows, at least `CREATURE_MIN_DISTANCE` from the arrival and from earlier anchors' members; then members on the free open tiles nearest the anchor by walking distance (ties in `Dir::ALL` order, no RNG), in the order the data lists them, within `GROUP_RADIUS` (a constant beside `CREATURE_MIN_DISTANCE`). Listing order is the formation: the front line first, the archer or shaman last, so it stands behind. Members that don't fit are dropped, as `place` drops creatures now. Placement changes every seeded world's spawns (spawn stream only; map stream untouched).
+- [decision] **Spots read the floor `dive::build` made.** `Spot` is `Open` (any floor tile, as now), `Grass` (anchor in tall grass), `Door` (anchor on floor beside a door, inside a room in the castle), `Edge` (anchor beside a chasm or deep water, `Tile::is_drop`) and `Den` (a dead end: open floor with at most two open neighbours, walked inward). A spot with no candidate on this floor falls back to `Open`, so a dungeon with no doors can still list a `Door` group. Candidates are computed in `dungeon.rs` as pure functions of the map (tested on `map::tests::room`), placement stays in `state.rs`.
+- [decision] **Sleep is the creature's, asleep is the encounter's.** A blueprint part `Sleeps { hears: i32, hit_bp: u32 }` says a kind of creature can be caught asleep and how (goblins, rats and brutes; not wisps, hawks or imps, who never rest). `Encounter.asleep` makes its members that have `Sleeps` start with `Dozing`, a marker that is saved but not declared by blueprints (`with_components!`, saved list). `SAVE_VERSION` bumps.
+- [decision] **A dozer does nothing until something wakes it.** `ai::notice` and `ai::route` return `None` for a `Dozing` actor and `ai::decide` waits, so it neither remembers, roams nor fights. It wakes (`Command::Wake { actor, harmed }`, which removes `Dozing` and logs "The goblin wakes.") when:
   - it **perceives** an enemy (`ai::perceives`, so grass still hides) within `Sleeps.hears` tiles,
     doubled while that enemy sprints (`sprint::sprinting`): running past sleepers is loud;
   - anything **aimed at it resolves** — a blow (hit or miss), damage, a shove, an effect. Pushed
@@ -67,29 +41,11 @@ decision of a fight is made before the first blow.
   - a fellow **raises the alarm**: when a creature's `Notice` first gives it a quarry, every dozer
     on its side within `ALARM_RADIUS` wakes ("The goblin shouts!"). Proximity, not group ids:
     members stand together, and a roamer passing a den wakes it too.
-- **An ambush is the existing opening.** A blow at a `Dozing` target gets `Sleeps.hit_bp` through a
-  handler on `AttackOdds` (priority in `prio.rs`), so the preview shows the better odds and says
-  why ("asleep"). Woken by harm, it starts `OffBalance` (the existing effect blueprint), so the
-  second blow keeps the edge. No new damage rule: the ambush trades through the hit chance like
-  every other opening.
-- **Explore goes round sleepers.** A dozer in view no longer refuses auto-explore and travel
-  (`explore::visible_hostile` skips `Dozing`), but their paths treat every tile within its `hears`
-  as a wall, so a run never wakes it. If that leaves no way, the run stops with "The goblin sleeps
-  in the way." A dozer that wakes is an ordinary hostile in view and stops the run as now.
-- **Seen, not guessed.** Look and the creature list say "asleep" (from a view field, not text
-  built in the frontend); the gui marks a dozer (dimmed glyph and a small `z`, through the
-  `add-ui` recipe), and the tiles a dozer hears are shown while looking at it, like a telegraph's.
-- **The same creatures, arranged.** The first content keeps each dungeon's creatures per floor
-  about where they are now, so the bench's change measures arrangement and sleep, not numbers.
-  Starting groups for the caves (the castle gets its own, behind doors): a goblin pack (goblins,
-  open, some asleep), a war party from floor 4 (a brute before two goblins), an archer post (two
-  goblins before an archer, at an edge), a shaman's circle from floor 5 (goblins before a shaman,
-  in grass), a rat den (a swarm, den, asleep), the scout alone. Phase creatures join as groups of
-  their own. Numbers are the owner's to tune; the bench reports.
-- **The bench reports, the owner tunes.** Each slice that changes placement or content reruns
-  `cargo balance` and commits the report. The naive floor bot bumps what it sees, so it walks up to
-  sleepers and ambushes them; that is the bump's share of the gain, and what an answer build would
-  add stays for the smarter bot.
+- [decision] **An ambush is the existing opening.** A blow at a `Dozing` target gets `Sleeps.hit_bp` through a handler on `AttackOdds` (priority in `prio.rs`), so the preview shows the better odds and says why ("asleep"). Woken by harm, it starts `OffBalance` (the existing effect blueprint), so the second blow keeps the edge. No new damage rule: the ambush trades through the hit chance like every other opening.
+- [decision] **Explore goes round sleepers.** A dozer in view no longer refuses auto-explore and travel (`explore::visible_hostile` skips `Dozing`), but their paths treat every tile within its `hears` as a wall, so a run never wakes it. If that leaves no way, the run stops with "The goblin sleeps in the way." A dozer that wakes is an ordinary hostile in view and stops the run as now.
+- [decision] **Seen, not guessed.** Look and the creature list say "asleep" (from a view field, not text built in the frontend); the gui marks a dozer (dimmed glyph and a small `z`, through the `add-ui` recipe), and the tiles a dozer hears are shown while looking at it, like a telegraph's.
+- [decision] **The same creatures, arranged.** The first content keeps each dungeon's creatures per floor about where they are now, so the bench's change measures arrangement and sleep, not numbers. Starting groups for the caves (the castle gets its own, behind doors): a goblin pack (goblins, open, some asleep), a war party from floor 4 (a brute before two goblins), an archer post (two goblins before an archer, at an edge), a shaman's circle from floor 5 (goblins before a shaman, in grass), a rat den (a swarm, den, asleep), the scout alone. Phase creatures join as groups of their own. Numbers are the owner's to tune; the bench reports.
+- [decision] **The bench reports, the owner tunes.** Each slice that changes placement or content reruns `cargo balance` and commits the report. The naive floor bot bumps what it sees, so it walks up to sleepers and ambushes them; that is the bump's share of the gain, and what an answer build would add stays for the smarter bot.
 
 ## Slices
 

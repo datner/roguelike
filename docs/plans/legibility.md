@@ -23,27 +23,13 @@ starting where a player asks most: "why did I miss?", "why did that hit so hard?
 
 ## Decisions
 
-- **Odds carry their reasons.** `combat::odds` already builds the hit chance in one place: its base
-  (accuracy against dodge) and the outnumbered rule are named as they are added, and whatever the
-  parts change afterwards (off balance, principles) is named after the part that changed it, read as
-  the difference across each part's handler. `AttackOdds.why: Vec<Reason>` (`Reason { what, bp }`).
-  Nothing about the roll changes, so no stream moves.
-- **The log keeps the why beside the line.** A log entry may carry a why (`Log::push_with`): a blow's
-  outcome carries its odds ("hit 85%: base 75, outnumbered +10"); damage carries what armor took.
-  Most lines have none. Saves keep only the text (the why is for now, not for later).
-- **One key shows the whys**, `?`: the bottom strip expands the latest lines with their whys indented
-  under them, until the next key. Keyboard first; no mouse-only path.
-- **Previews say the same.** The look cursor on a creature you could hit, and the aim status, show
-  the hit chance with its reasons, from the same `odds`.
-- **A death names its chain**: when the player dies, `GameState` keeps a `DeathView`: the blow that
-  killed (who, with what, how much), how outnumbered you were, the rest budget left on the floor,
-  the floor. The death status line and the session say it. Not saved: a dead character's save is
-  gone.
-- **Hidden is hidden everywhere**: a creature hidden in grass is left out of the look and aim lists
-  as well as the drawing (a gap the fights plan left).
-- **Bonuses summed under caps is not in this plan.** The vision's one-place sum needs the bonus
-  sources (phases, attunement, meals, relics) that do not exist yet; the odds' reasons are the seam
-  it will grow from.
+- [decision] **Odds carry their reasons.** `combat::odds` already builds the hit chance in one place: its base (accuracy against dodge) and the outnumbered rule are named as they are added, and whatever the parts change afterwards (off balance, principles) is named after the part that changed it, read as the difference across each part's handler. `AttackOdds.why: Vec<Reason>` (`Reason { what, bp }`). Nothing about the roll changes, so no stream moves.
+- [decision] **The log keeps the why beside the line.** A log entry may carry a why (`Log::push_with`): a blow's outcome carries its odds ("hit 85%: base 75, outnumbered +10"); damage carries what armor took. Most lines have none. Saves keep only the text (the why is for now, not for later).
+- [decision] **One key shows the whys**, `?`: the bottom strip expands the latest lines with their whys indented under them, until the next key. Keyboard first; no mouse-only path.
+- [decision] **Previews say the same.** The look cursor on a creature you could hit, and the aim status, show the hit chance with its reasons, from the same `odds`.
+- [decision] **A death names its chain**: when the player dies, `GameState` keeps a `DeathView`: the blow that killed (who, with what, how much), how outnumbered you were, the rest budget left on the floor, the floor. The death status line and the session say it. Not saved: a dead character's save is gone.
+- [decision] **Hidden is hidden everywhere**: a creature hidden in grass is left out of the look and aim lists as well as the drawing (a gap the fights plan left).
+- [decision] **Bonuses summed under caps is not in this plan.** The vision's one-place sum needs the bonus sources (phases, attunement, meals, relics) that do not exist yet; the odds' reasons are the seam it will grow from.
 
 ## Slices
 

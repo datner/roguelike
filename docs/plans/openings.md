@@ -24,83 +24,25 @@ builds do (the pit fighter's headbutt and shoves; techniques, knives, later styl
 
 ## Decisions
 
-- **Sure.** An attack at a creature that is open always hits fully: no miss, graze, dodge or deflect.
-  `OffBalance`'s `AttackOdds` handler sets `hit_bp` to `CERTAIN` for the defender (the rest of the odds
-  are asked only after a miss). Shots already go through `combat::odds_explained`, so they get it too.
-- **Open** is `effect::is_open(world, who, now)`: an active `OffBalance` effect, or winding up
-  (`technique::winding_up`). Everything that asks whether a creature is open asks this.
-- **Every attack spends.** A melee blow, a shot or a spell's damage that hits an open creature deals
-  more and spends it. How much: the attack's own `Spends` if it has one, else the opening's
-  `OffBalance(bonus_pct)`, the larger of the two. `OffBalance(hit_bp)` becomes `OffBalance(bonus_pct)`;
-  content sets 25. Techniques and knives keep `Spends(100)`.
-- **An opening is spent by an action, not by a hit.** The first time an action hits a creature, it
-  reads whether that creature is open and holds the answer for the rest of the action; the opening
-  ends there (ADR 0029: before any rider). Every spending part of that action on that creature takes
-  the same branch: a dagger and its burst both pay into an opening, or neither does. Each creature an
-  area or arc catches is read on its own. Why: two parts of one action never race for one opening,
-  so there is no order for the player to predict.
-- **Echoes are the same action.** A crit that recasts, any repeat an action makes of itself, takes
-  the branch its action took: a spend-or-backfire spell that spent echoes its payoff, one that found
-  no opening echoes its backfire. Why: luck amplifies a decision, never reverses one; the player
-  chose by the `!`, and a lucky roll must not punish it. Echoes don't exist yet; this holds for when
-  they do.
-- **No action has an identity yet, and this plan does not add one.** Commands are a flat queue: an
-  echo a handler pushes today would be a fresh `Cast`, read the world anew and find the opening spent.
-  Today every action hits a creature at most once and nothing echoes, so reading openness at the hit
-  *is* deciding once per action. The mechanism, for the first echo or the first action that hits one
-  creature twice (ADR 0036 records it): an action id minted when an actor's action is submitted,
-  carried on every command it pushes and every event it fires; a handler that pushes commands either
-  inherits the id (an echo: the same action) or mints one (a riposte, a trap, a delay: set off); the
-  answers held as (action id, creature) → open on `GameState`, never saved, cleared when the queue
-  drains.
-- **What an action sets off is not the action.** Traps it springs, ripostes, delayed effects resolve
-  after its last entry and find the opening spent, unless something reopened it. Between actions,
-  order is time, which the player sees (a telegraph, a delayed effect's tick, a step onto a trap), and
-  the `!` says whether an opening is still there.
-- **Chains run across actions.** A spender with an `OffBalance` rider reopens its target for the next
-  action. Inside one action, a part may also key on a state an earlier part left (frozen, low health).
-  No state but `OffBalance` and a wind-up is an opening; a status that should open a creature applies
-  `OffBalance`. Openings never stack or bank; re-applying renews.
-- **The preview names what pays.** Aim says "into an opening: <parts>, +N%" or "no opening", from the
-  same code the action runs (ADR 0013).
-- **A wind-up is an opening that is not spent.** Hitting a winding creature is sure and pays the bonus,
-  and the wind-up goes on: you strike it and take its blow, or you break it, or you step out.
-- **Making an opening breaks a wind-up; plain damage does not.** `technique::stagger` is called from
-  `apply_effect` when a blueprint that makes an opening (`Blueprint` "makes a creature an opening",
-  `blueprint.rs`) lands on a winding creature, and from the shove's applier when a winding creature is
-  moved; no longer from `DealDamage`. So trip, headbutt, a shove, a turned-aside blow, an aimed shot
-  and the lance all break one, and the broken creature is left open.
-- **The trip only makes an opening.** `Blow(damage_pct: -100)`, and enough `Blow.accuracy` that a
-  starting origin's trip at a goblin shows at least 90% to hit in its aim preview. A creature that
-  dodges trips is a later part, not chance.
-- **An opening is short.** `OffBalance`'s `Duration` 300 → 200: it says "now", and still outlasts the
-  maker's next turn at any speed in play.
-- **The arcane lance makes openings.** A new spell part `SpellRiders(Vec<Rider>)` (one concern per
-  part: `SpellDamage` stays damage), applied to each creature the spell damaged, after its damage and
-  its spend. `ArcaneLance` gets `[Effect("OffBalance")]`: a shock that runs through a line leaves it
-  reeling. The mage's other two spells spend only.
-- **It is seen when made.** `game` pushes `Fx::Opened { who, at }` from `apply_effect` whenever an
-  opening is made or renewed on a creature in view (`fx::at`). `gui` plays it: a short shake of the
-  map (shorter and lighter than the player's hurt), streaks along the window's four edges that fade
-  inside half a second, a `!` that rises from the creature's tile, and one sound cue `opening`. No
-  zoom: it rescales the grid against "people are small, the dark is large"; the owner may ask for it
-  once the rest is felt.
-- **It is seen while it lasts.** `light::Creature` gets `open: bool` (an `OffBalance`, not a wind-up:
-  the telegraph already shows that). `gui` draws a `!` hovering above the creature's glyph, bobbing on
-  the frame clock, in the intent ochre laid on after the grade (look rule 8: the game speaking). It
-  hangs over the player too. Gone the frame the opening is spent or runs out. F3 and `--still` keep the
-  `!` (it is information) and drop the bob, shake and streaks. Look rule 10 bans `!` in the page's
-  words, not this mark; the owner asked for it.
-- **It is seen when spent.** A melee blow that spends already weighs `Heavy` (`fx::weigh`, the held
-  frame). No new effect.
-- **Words.** `lore::inspect` says "off balance" for an open creature (and the wind-up's own line
-  stays). The odds' reason reads "an opening: sure, +N%". The log line on making one stays "starts
-  reeling"; on breaking a wind-up, "staggers".
-- **The bench's question** is whether the trip is the drift: each origin's build gets a twin that never
-  trips (its policy without `Perform("Trip")`). Against dolls, the always-trip build should not beat its
-  twin's damage per turn by more than about 10%; if it does, `bonus_pct` comes down before the plan
-  closes. Whether a trip pays when it is needed is a scripted test in `game` (a brute's wind-up broken),
-  not a bench number.
+- [decision] **Sure.** An attack at a creature that is open always hits fully: no miss, graze, dodge or deflect. `OffBalance`'s `AttackOdds` handler sets `hit_bp` to `CERTAIN` for the defender (the rest of the odds are asked only after a miss). Shots already go through `combat::odds_explained`, so they get it too.
+- [decision] **Open** is `effect::is_open(world, who, now)`: an active `OffBalance` effect, or winding up (`technique::winding_up`). Everything that asks whether a creature is open asks this.
+- [decision] **Every attack spends.** A melee blow, a shot or a spell's damage that hits an open creature deals more and spends it. How much: the attack's own `Spends` if it has one, else the opening's `OffBalance(bonus_pct)`, the larger of the two. `OffBalance(hit_bp)` becomes `OffBalance(bonus_pct)`; content sets 25. Techniques and knives keep `Spends(100)`.
+- [decision] **An opening is spent by an action, not by a hit.** The first time an action hits a creature, it reads whether that creature is open and holds the answer for the rest of the action; the opening ends there (ADR 0029: before any rider). Every spending part of that action on that creature takes the same branch: a dagger and its burst both pay into an opening, or neither does. Each creature an area or arc catches is read on its own. Why: two parts of one action never race for one opening, so there is no order for the player to predict.
+- [decision] **Echoes are the same action.** A crit that recasts, any repeat an action makes of itself, takes the branch its action took: a spend-or-backfire spell that spent echoes its payoff, one that found no opening echoes its backfire. Why: luck amplifies a decision, never reverses one; the player chose by the `!`, and a lucky roll must not punish it. Echoes don't exist yet; this holds for when they do.
+- [decision] **No action has an identity yet, and this plan does not add one.** Commands are a flat queue: an echo a handler pushes today would be a fresh `Cast`, read the world anew and find the opening spent. Today every action hits a creature at most once and nothing echoes, so reading openness at the hit *is* deciding once per action. The mechanism, for the first echo or the first action that hits one creature twice (ADR 0036 records it): an action id minted when an actor's action is submitted, carried on every command it pushes and every event it fires; a handler that pushes commands either inherits the id (an echo: the same action) or mints one (a riposte, a trap, a delay: set off); the answers held as (action id, creature) → open on `GameState`, never saved, cleared when the queue drains.
+- [decision] **What an action sets off is not the action.** Traps it springs, ripostes, delayed effects resolve after its last entry and find the opening spent, unless something reopened it. Between actions, order is time, which the player sees (a telegraph, a delayed effect's tick, a step onto a trap), and the `!` says whether an opening is still there.
+- [decision] **Chains run across actions.** A spender with an `OffBalance` rider reopens its target for the next action. Inside one action, a part may also key on a state an earlier part left (frozen, low health). No state but `OffBalance` and a wind-up is an opening; a status that should open a creature applies `OffBalance`. Openings never stack or bank; re-applying renews.
+- [decision] **The preview names what pays.** Aim says "into an opening: <parts>, +N%" or "no opening", from the same code the action runs (ADR 0013).
+- [decision] **A wind-up is an opening that is not spent.** Hitting a winding creature is sure and pays the bonus, and the wind-up goes on: you strike it and take its blow, or you break it, or you step out.
+- [decision] **Making an opening breaks a wind-up; plain damage does not.** `technique::stagger` is called from `apply_effect` when a blueprint that makes an opening (`Blueprint` "makes a creature an opening", `blueprint.rs`) lands on a winding creature, and from the shove's applier when a winding creature is moved; no longer from `DealDamage`. So trip, headbutt, a shove, a turned-aside blow, an aimed shot and the lance all break one, and the broken creature is left open.
+- [decision] **The trip only makes an opening.** `Blow(damage_pct: -100)`, and enough `Blow.accuracy` that a starting origin's trip at a goblin shows at least 90% to hit in its aim preview. A creature that dodges trips is a later part, not chance.
+- [decision] **An opening is short.** `OffBalance`'s `Duration` 300 → 200: it says "now", and still outlasts the maker's next turn at any speed in play.
+- [decision] **The arcane lance makes openings.** A new spell part `SpellRiders(Vec<Rider>)` (one concern per part: `SpellDamage` stays damage), applied to each creature the spell damaged, after its damage and its spend. `ArcaneLance` gets `[Effect("OffBalance")]`: a shock that runs through a line leaves it reeling. The mage's other two spells spend only.
+- [decision] **It is seen when made.** `game` pushes `Fx::Opened { who, at }` from `apply_effect` whenever an opening is made or renewed on a creature in view (`fx::at`). `gui` plays it: a short shake of the map (shorter and lighter than the player's hurt), streaks along the window's four edges that fade inside half a second, a `!` that rises from the creature's tile, and one sound cue `opening`. No zoom: it rescales the grid against "people are small, the dark is large"; the owner may ask for it once the rest is felt.
+- [decision] **It is seen while it lasts.** `light::Creature` gets `open: bool` (an `OffBalance`, not a wind-up: the telegraph already shows that). `gui` draws a `!` hovering above the creature's glyph, bobbing on the frame clock, in the intent ochre laid on after the grade (look rule 8: the game speaking). It hangs over the player too. Gone the frame the opening is spent or runs out. F3 and `--still` keep the `!` (it is information) and drop the bob, shake and streaks. Look rule 10 bans `!` in the page's words, not this mark; the owner asked for it.
+- [decision] **It is seen when spent.** A melee blow that spends already weighs `Heavy` (`fx::weigh`, the held frame). No new effect.
+- [decision] **Words.** `lore::inspect` says "off balance" for an open creature (and the wind-up's own line stays). The odds' reason reads "an opening: sure, +N%". The log line on making one stays "starts reeling"; on breaking a wind-up, "staggers".
+- [decision] **The bench's question** is whether the trip is the drift: each origin's build gets a twin that never trips (its policy without `Perform("Trip")`). Against dolls, the always-trip build should not beat its twin's damage per turn by more than about 10%; if it does, `bonus_pct` comes down before the plan closes. Whether a trip pays when it is needed is a scripted test in `game` (a brute's wind-up broken), not a bench number.
 
 ## Slices
 
