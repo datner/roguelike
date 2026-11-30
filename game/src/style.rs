@@ -10,9 +10,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::action::{Action, Done, Exit, On, Verb, VerbId};
 use crate::blueprint::BlueprintId;
+use crate::blueprint::Blueprints;
 use crate::combat::{self, Outcome};
 use crate::command::Command;
-use crate::entity::{Does, Principle, Style};
+use crate::entity::{Body, Does, EquippedOn, PartKind, Principle, SpawnSeq, Style};
 use crate::event::{Ctx, EventRegistry, Side};
 use crate::grammar::{Subject, capitalize};
 use crate::holding;
@@ -302,26 +303,159 @@ pub(crate) fn following(
     creature: Entity,
     used: &[SkillId],
 ) -> Vec<SkillId> {
-    let in_hand = || {
-        crate::combat::blow_strike(world, book, creature, &Default::default())
-            .map_or_else(Vec::new, |(_, skills)| skills)
-    };
     followed(world, creature)
         .into_iter()
         .filter_map(|thing| {
             let style = world.get::<&Style>(thing).ok()?;
-            let in_domain = used.iter().any(|&skill| {
-                book.get(skill)
-                    .is_some_and(|def| style.domains.contains(&def.domain))
-            });
-            let follows = style.follows.iter().all(|skill| used.contains(skill));
-            let wielding = style.wielding.is_empty() || {
-                let hand = in_hand();
-                style.wielding.iter().all(|skill| hand.contains(skill))
+            let hand = if style.wielding.is_empty() {
+                Vec::new()
+            } else {
+                bump(world, book, creature).0
             };
-            (in_domain && follows && wielding).then_some(style.skill)
+            meets(&style, book, used, &hand).then_some(style.skill)
         })
         .collect()
+}
+
+/// The skills a bump would use now, and the weapon in hand (`None` bare-handed).
+fn bump(world: &World, book: &SkillBook, creature: Entity) -> (Vec<SkillId>, Option<Entity>) {
+    crate::combat::blow_strike(world, book, creature, &Default::default())
+        .map_or_else(Default::default, |(dice, skills)| (skills, dice.weapon))
+}
+
+/// Whether a use of `used` skills, with `hand` the skills of what is in
+/// hand, follows `style`: it is in one of its domains, uses all it `follows`
+/// and the hand has all it asks to be `wielding`. `following` and `fit` share
+/// it, so the readout and training never disagree.
+fn meets(style: &Style, book: &SkillBook, used: &[SkillId], hand: &[SkillId]) -> bool {
+    let in_domain = used.iter().any(|&skill| {
+        book.get(skill)
+            .is_some_and(|def| style.domains.contains(&def.domain))
+    });
+    in_domain
+        && style.follows.iter().all(|skill| used.contains(skill))
+        && style.wielding.iter().all(|skill| hand.contains(skill))
+}
+
+/// Whether `skill` is a style's own skill (Fencing): trained by uses that
+/// follow the style, never counted toward a use's level (ADR 0019), whatever
+/// its `weight`.
+pub(crate) fn is_style_skill(blueprints: &Blueprints, skill: SkillId) -> bool {
+    blueprints
+        .all()
+        .any(|(_, blueprint)| blueprint.style.as_ref().is_some_and(|s| s.skill == skill))
+}
+
+/// One thing a style asks of a use, and whether the use a bump would be now meets it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Need {
+    pub skill: String,
+    /// Asked of what is in hand (`wielding`), not of the use (`follows`).
+    pub in_hand: bool,
+    pub met: bool,
+}
+
+/// Whether what is in hand meets a style right now.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Fit {
+    Met,
+    Unmet(Vec<Unmet>),
+}
+
+/// Why a style is unmet, one per missing need, in `follows` then `wielding` order.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Unmet {
+    /// `Empty offhand` is missing and another hand holds this item (its name,
+    /// the first in SpawnSeq order).
+    OffhandHolds(String),
+    /// Nothing is wielded, so the bump is bare-handed (given once).
+    NoWeapon,
+    /// The blow with this weapon (its name) does not use this skill (its name).
+    BlowLacks { with: String, skill: String },
+    /// The style asks for this skill in hand (`wielding`) and the hand lacks it.
+    NotWielding(String),
+}
+
+/// The first item (in SpawnSeq order) in a hand other than the one holding `weapon`.
+fn offhand_holder(world: &World, wielder: Entity, weapon: Entity) -> Option<Entity> {
+    let on = world.get::<&EquippedOn>(weapon).ok()?.0;
+    let body = world.get::<&Body>(wielder).ok()?;
+    let hands: Vec<u32> = (0..)
+        .zip(&body.0)
+        .filter(|&(index, part)| part.kind == PartKind::Hand && index != on)
+        .map(|(index, _)| index)
+        .collect();
+    crate::equipment::equipped(world, wielder)
+        .into_iter()
+        .filter(|&(_, part)| hands.contains(&part))
+        .map(|(item, _)| item)
+        .min_by_key(|&item| world.get::<&SpawnSeq>(item).ok().map(|seq| *seq))
+}
+
+fn noun(world: &World, thing: Entity) -> String {
+    Subject::of(world, thing)
+        .noun()
+        .trim_start_matches("the ")
+        .to_string()
+}
+
+/// What `style` asks of the use a bump would be now, and whether what
+/// `creature` holds meets it. The bump is the use most blows are, so what is
+/// in hand decides; domains are not judged (a bump is martial).
+pub(crate) fn fit(
+    world: &World,
+    book: &SkillBook,
+    creature: Entity,
+    style: &Style,
+) -> (Vec<Need>, Fit) {
+    let (used, weapon) = bump(world, book, creature);
+    let name = |skill: SkillId| {
+        book.get(skill)
+            .map_or_else(String::new, |def| def.name.clone())
+    };
+    let needs: Vec<Need> = style
+        .follows
+        .iter()
+        .map(|&skill| (skill, false, used.contains(&skill)))
+        .chain(
+            style
+                .wielding
+                .iter()
+                .map(|&skill| (skill, true, used.contains(&skill))),
+        )
+        .map(|(skill, in_hand, met)| Need {
+            skill: name(skill),
+            in_hand,
+            met,
+        })
+        .collect();
+    let mut why = Vec::new();
+    let empty_offhand = book.core().map(|core| core.empty_offhand);
+    let ids = style.follows.iter().chain(&style.wielding);
+    for (&skill, need) in ids.zip(&needs).filter(|(_, need)| !need.met) {
+        let reason = match weapon {
+            None => Unmet::NoWeapon,
+            Some(_) if need.in_hand => Unmet::NotWielding(need.skill.clone()),
+            Some(weapon) => match Some(skill) == empty_offhand {
+                true => offhand_holder(world, creature, weapon)
+                    .map(|item| Unmet::OffhandHolds(noun(world, item))),
+                false => None,
+            }
+            .unwrap_or_else(|| Unmet::BlowLacks {
+                with: noun(world, weapon),
+                skill: need.skill.clone(),
+            }),
+        };
+        if !why.contains(&reason) {
+            why.push(reason);
+        }
+    }
+    let fit = if why.is_empty() {
+        Fit::Met
+    } else {
+        Fit::Unmet(why)
+    };
+    (needs, fit)
 }
 
 /// Whether `style` has `does` switched on for `action`: its skill has reached
@@ -416,6 +550,12 @@ pub struct StyleView {
     pub name: String,
     pub level: u32,
     pub followed: bool,
+    /// What it does; `None` for content with no explanations.
+    pub explains: Option<String>,
+    /// What it asks of a use, each with whether the hand meets it now.
+    pub needs: Vec<Need>,
+    /// Whether what is in hand meets it right now (`fit`).
+    pub fit: Fit,
     /// Its principles: the level each switches on at, and what it does.
     /// `None` for content with no explanations.
     pub principles: Vec<(u32, Option<String>)>,
@@ -429,14 +569,18 @@ pub fn styles(state: &GameState) -> Vec<StyleView> {
         .into_iter()
         .filter_map(|thing| {
             let style = world.get::<&Style>(thing).ok()?;
+            let (needs, fit) = fit(world, state.blueprints.skills(), state.player, &style);
             Some(StyleView {
                 style: ItemRef::of(world, thing)?,
-                name: Subject::of(world, thing)
-                    .noun()
-                    .trim_start_matches("the ")
-                    .to_string(),
+                name: noun(world, thing),
                 level: skill::level(skill::xp(world, state.player, style.skill)),
                 followed: followed.contains(&thing),
+                explains: state
+                    .blueprints
+                    .explanation_of(&noun(world, thing))
+                    .map(str::to_string),
+                needs,
+                fit,
                 principles: style
                     .principles
                     .iter()
@@ -741,6 +885,115 @@ mod tests {
         assert!(state.commands.is_empty(), "nothing set off");
         crate::command::apply_commands(&mut state);
         assert_eq!(state.world.get::<&Health>(goblin).unwrap().current, before);
+    }
+
+    fn put_away(state: &mut GameState, name: &str) {
+        let held = crate::view::equipment_view(state)
+            .into_iter()
+            .find_map(|part| part.item.filter(|item| item.name == name))
+            .unwrap()
+            .item;
+        take_turn(state, PlayerAction::Unequip(held));
+    }
+
+    fn wield(state: &mut GameState, blueprint: &str, name: &str) {
+        let id = state.blueprints.id(blueprint).unwrap();
+        let player = state.player;
+        state.spawn(Spawn::id(id).carried_by(player)).unwrap();
+        let item = inventory_view(state)
+            .into_iter()
+            .find(|item| item.name == name)
+            .unwrap()
+            .item;
+        take_turn(state, PlayerAction::Equip { item, part: None });
+    }
+
+    /// Fencing's fit with what is in hand after `setup`, and whether one
+    /// following blow then trained it.
+    fn fencing_case(setup: impl FnOnce(&mut GameState)) -> (Vec<Need>, Fit, bool) {
+        let (mut state, goblin) = discovered();
+        take_up(&mut state, "fencing");
+        setup(&mut state);
+        let view = styles(&state)
+            .into_iter()
+            .find(|s| s.name == "fencing")
+            .unwrap();
+        let before = fencing_xp(&state);
+        hit(&mut state, goblin);
+        (view.needs, view.fit, fencing_xp(&state) > before)
+    }
+
+    #[test]
+    fn a_styles_fit_is_judged_on_what_is_in_hand_and_agrees_with_training() {
+        let (needs, fit, trained) = fencing_case(|_| {});
+        assert_eq!(fit, Fit::Met);
+        assert!(needs.iter().all(|need| need.met) && !needs.is_empty());
+        assert!(trained);
+
+        let (needs, fit, trained) = fencing_case(|s| {
+            let player = s.player;
+            thing("buckler").equipped_on(player, 4).make(s);
+        });
+        assert_eq!(fit, Fit::Unmet(vec![Unmet::OffhandHolds("buckler".into())]));
+        assert!(
+            needs
+                .iter()
+                .any(|need| need.skill == "Empty offhand" && !need.met)
+        );
+        assert!(!trained);
+
+        let (_, fit, trained) = fencing_case(|s| {
+            let player = s.player;
+            thing("rapier").equipped_on(player, 4).make(s);
+        });
+        assert_eq!(fit, Fit::Unmet(vec![Unmet::OffhandHolds("rapier".into())]));
+        assert!(!trained);
+
+        let (_, fit, trained) = fencing_case(|s| put_away(s, "rapier"));
+        assert!(matches!(&fit, Fit::Unmet(why) if why.first() == Some(&Unmet::NoWeapon)));
+        assert!(!trained);
+
+        let (_, fit, trained) = fencing_case(|s| {
+            put_away(s, "rapier");
+            wield(s, "Sabre", "sabre");
+        });
+        assert_eq!(
+            fit,
+            Fit::Unmet(vec![Unmet::BlowLacks {
+                with: "sabre".into(),
+                skill: "Pierce".into()
+            }])
+        );
+        assert!(!trained);
+    }
+
+    #[test]
+    fn a_style_that_asks_for_a_skill_in_hand_is_unmet_without_it() {
+        let (mut state, _) = discovered();
+        let player = state.player;
+        let dancing = state.blueprints.id("BowDancing").unwrap();
+        state.spawn(Spawn::id(dancing).carried_by(player)).unwrap();
+        put_away(&mut state, "rapier");
+        wield(&mut state, "Sabre", "sabre");
+        let view = styles(&state)
+            .into_iter()
+            .find(|s| s.name == "bow dancing")
+            .unwrap();
+        assert_eq!(
+            view.fit,
+            Fit::Unmet(vec![Unmet::NotWielding("Short bow".into())])
+        );
+        assert!(view.needs.iter().any(|n| n.in_hand && !n.met));
+    }
+
+    #[test]
+    fn a_style_skill_is_listed_but_does_not_count() {
+        let state = fencer(&[("Melee", 3), ("Fencing", 2)]);
+        let views = crate::view::skills(&state);
+        let by = |name: &str| views.iter().find(|v| v.name == name).unwrap();
+        assert!(!by("Fencing").counts);
+        assert!(by("Melee").counts);
+        assert!(by("Melee").explains.is_some());
     }
 
     /// The riposte is scoped to a melee means: a blow delivered by a means the

@@ -25,7 +25,7 @@ pub struct Contents<'a> {
     pub inventory: &'a [ItemView],
     pub equipment: &'a [PartView],
     pub skills: &'a [SkillView],
-    pub proficiencies: &'a [String],
+    pub proficiencies: &'a [game::ProficiencyView],
     pub ideas: &'a [IdeaView],
     pub styles: &'a [StyleView],
     pub techniques: &'a [TechniqueView],
@@ -36,7 +36,7 @@ pub struct Views {
     pub inventory: Vec<ItemView>,
     pub equipment: Vec<PartView>,
     pub skills: Vec<SkillView>,
-    pub proficiencies: Vec<String>,
+    pub proficiencies: Vec<game::ProficiencyView>,
     pub ideas: Vec<IdeaView>,
     pub styles: Vec<StyleView>,
     pub techniques: Vec<TechniqueView>,
@@ -645,9 +645,9 @@ fn way_lines(contents: &Contents, selected: usize) -> Ways {
         ways.lines.push(none("None attained yet."));
     }
     for p in contents.proficiencies {
-        ways.add(vec![Seg::Plain(format!("  {p}"))], || {
+        ways.add(vec![Seg::Plain(format!("  {}", p.name))], || {
             vec![
-                vec![Seg::Plain(p.clone())],
+                vec![Seg::Plain(p.name.clone())],
                 vec![quiet("A proficiency: it is always part of what you do.")],
             ]
         });

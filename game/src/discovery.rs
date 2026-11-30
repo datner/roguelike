@@ -330,16 +330,31 @@ pub fn ideas(state: &GameState) -> Vec<IdeaView> {
         .collect()
 }
 
-/// The names of the proficiencies the player has.
-pub fn proficiencies(state: &GameState) -> Vec<String> {
+/// One proficiency the player has, for the Styles tab.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProficiencyView {
+    pub name: String,
+    /// What it does; `None` for content with no explanations.
+    pub explains: Option<String>,
+    /// What it does in numbers, read from its parts, one per line.
+    pub facts: Vec<String>,
+}
+
+/// The proficiencies the player has.
+pub fn proficiencies(state: &GameState) -> Vec<ProficiencyView> {
     holding::attached(&state.world, state.player)
         .into_iter()
         .filter(|&thing| state.world.satisfies::<&Proficiency>(thing))
         .map(|thing| {
-            Subject::of(&state.world, thing)
+            let name = Subject::of(&state.world, thing)
                 .noun()
                 .trim_start_matches("the ")
-                .to_string()
+                .to_string();
+            ProficiencyView {
+                explains: state.blueprints.explanation_of(&name).map(str::to_string),
+                facts: crate::view::facts(state, thing),
+                name,
+            }
         })
         .collect()
 }
@@ -386,9 +401,44 @@ mod tests {
         let mut state = learner(&[("Dodge", 4), ("Poise", 2)]);
         train_once(&mut state);
         assert_eq!(last_log(&state), "Inspiration. You discover Footwork.");
-        assert_eq!(proficiencies(&state), ["footwork"]);
+        let names = |state: &GameState| -> Vec<String> {
+            proficiencies(state).into_iter().map(|p| p.name).collect()
+        };
+        assert_eq!(names(&state), ["footwork"]);
+        let held = proficiencies(&state);
+        let perfect = state
+            .blueprints
+            .get("Footwork")
+            .unwrap()
+            .components
+            .iter()
+            .find_map(|c| match c {
+                ComponentDef::Footwork(f) => Some(f.perfect_bp),
+                _ => None,
+            })
+            .unwrap();
+        let (whole, part) = (perfect / 100, perfect % 100);
+        let line = if part == 0 {
+            format!("perfect dodge chance +{whole}%")
+        } else {
+            format!("perfect dodge chance +{whole}.{}%", part / 10)
+        };
+        assert_eq!(held[0].facts, [line]);
         train_once(&mut state);
-        assert_eq!(proficiencies(&state), ["footwork"], "made once");
+        assert_eq!(names(&state), ["footwork"], "made once");
+    }
+
+    #[test]
+    fn an_armor_proficiency_states_its_armor_as_a_fact() {
+        let mut state = learner(&[]);
+        let player = state.player;
+        let id = state.blueprints.id("EmberHardened").unwrap();
+        let held = state.spawn(Spawn::id(id).carried_by(player)).unwrap();
+        let facts = crate::view::facts(&state, held);
+        assert!(
+            facts.iter().any(|line| line.starts_with("armor: fire ")),
+            "{facts:?}"
+        );
     }
 
     #[test]

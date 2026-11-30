@@ -52,6 +52,11 @@ how they act once developed (`docs/gdd.md`). Plan:
 - [decision] A second principle, `SteadyClose`, waives point blank (ADR 0013); `style::principle` answers whether a followed style has one switched on.
 - [decision] A third principle, `Gather` (bow dancing from level 1): with every action its follower takes, arrows lying on or next to its tile go back in its quiver, free (`ammo::gather`, run where an action's energy is charged).
 
+## Amendment (docs/plans/self-explaining.md): fit
+
+- [decision] Whether what is in hand meets a style now is `style::fit`, judged on the use a bump would be (`combat::blow_strike`'s default strike). It shares `following`'s predicate (`meets`), so the Styles tab's readout and training never disagree.
+- [decision] A style's own skill (Fencing, weight 1) never counts toward a use's level, so `SkillView.counts` is false for it and the Skills tab shows it as a tag.
+
 ## Relations
 - part_of [[Decisions]]
 - relates_to [[0018-discovery]]

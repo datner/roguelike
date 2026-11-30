@@ -103,9 +103,17 @@ pub struct ItemView {
 }
 
 /// What `item` does, read from its parts: dice, reach, armor, light, notes.
-fn facts(state: &GameState, item: Entity) -> Vec<String> {
+pub(crate) fn facts(state: &GameState, item: Entity) -> Vec<String> {
     let world = &state.world;
     let mut facts = Vec::new();
+    if let Ok(f) = world.get::<&crate::entity::Footwork>(item) {
+        let (whole, part) = (f.perfect_bp / 100, f.perfect_bp % 100);
+        facts.push(if part == 0 {
+            format!("perfect dodge chance +{whole}%")
+        } else {
+            format!("perfect dodge chance +{whole}.{}%", part / 10)
+        });
+    }
     let table = state.blueprints.damage_types();
     if let Ok(w) = world.get::<&Weapon>(item) {
         let (min, max, kinds, stat) = (w.min, w.max, w.types.words(table), w.stat.abbr());
@@ -504,6 +512,13 @@ pub struct SkillView {
     pub xp: u32,
     /// Total XP the next level needs; `None` at the highest level.
     pub next: Option<u32>,
+    /// What it does; `None` for content with no explanations.
+    pub explains: Option<String>,
+    /// How much it counts in an action's level (`SkillDef.weight`).
+    pub weight: u32,
+    /// Whether it counts toward a use's level at all: false for a style's own
+    /// skill (weight 1, but ADR 0019), so the panel shows it as a tag.
+    pub counts: bool,
 }
 
 /// The skills the player has any XP in, by domain, then in skill-file
@@ -528,6 +543,13 @@ pub fn skills(state: &GameState) -> Vec<SkillView> {
                 level,
                 xp,
                 next: (level < skill::MAX_LEVEL).then(|| skill::xp_for(level + 1)),
+                explains: state
+                    .blueprints
+                    .explanations()
+                    .skill(id)
+                    .map(str::to_string),
+                weight: def.weight,
+                counts: def.weight > 0 && !crate::style::is_style_skill(&state.blueprints, id),
             };
             Some((def.domain, id, view))
         })

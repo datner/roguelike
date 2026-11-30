@@ -3,7 +3,7 @@ permalink: roguelike/plans/self-explaining
 title: self-explaining
 type: plan
 status: open
-open_slices: 5
+open_slices: 4
 ---
 
 # Plan: self-explaining — growth that says what it does, and writing that is never dead
@@ -177,7 +177,7 @@ Done when: the tests above pass, `game` loads `data/` and `fixtures/data/`, `sty
 `thought::resolve` holds no text rule, `scripts/check.sh --changed` is green, the slice is marked
 done and committed.
 
-### 3. The views — open (development)
+### 3. The views — done (development)
 
 Needs the two prerequisite fixes committed (it edits `discovery.rs` and `view.rs`).
 

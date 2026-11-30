@@ -1147,6 +1147,14 @@ impl Blueprints {
             .map(|(key, dungeon)| (key.as_str(), dungeon))
     }
 
+    /// The explanation of the style or proficiency whose things are called
+    /// `noun` (entities keep no link to their blueprint, only their `Name`).
+    pub(crate) fn explanation_of(&self, noun: &str) -> Option<&str> {
+        self.all()
+            .filter(|(_, blueprint)| blueprint.noun() == Some(noun))
+            .find_map(|(id, _)| self.explanations().blueprint(id))
+    }
+
     /// Every blueprint, in id (name) order.
     pub(crate) fn all(&self) -> impl Iterator<Item = (BlueprintId, &ResolvedBlueprint)> {
         (0..)

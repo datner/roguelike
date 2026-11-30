@@ -785,7 +785,9 @@ pub(crate) mod tests {
                 .unwrap();
             assert_eq!(idea.phase, Some((embers, phase == "Embers")));
             crate::skill::train(&mut state, player, &[], goblin, 10);
-            crate::discovery::proficiencies(&state).contains(&"ember-hardened".to_string())
+            crate::discovery::proficiencies(&state)
+                .iter()
+                .any(|p| p.name == "ember-hardened")
         };
         assert!(!hardened("Mire"));
         assert!(hardened("Embers"));

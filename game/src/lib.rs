@@ -99,7 +99,9 @@ pub use camera::{Camera, camera};
 pub use camp::Camp;
 pub use command::MAX_COMMANDS_PER_STEP;
 pub use craft::{MAX_SLOTS, RecipeView, SlotView, recipe, recipes};
-pub use discovery::{DiscoveryDef, Grant, IdeaView, Requirement, ideas, proficiencies};
+pub use discovery::{
+    DiscoveryDef, Grant, IdeaView, ProficiencyView, Requirement, ideas, proficiencies,
+};
 pub use dive::{Place, PlaceView, place_view};
 pub use dungeon::{Dungeon, Encounter, Generator, Member, Scatter, Spot};
 pub use effect::DurationChange;
@@ -131,7 +133,7 @@ pub use skill::{Domain, SkillBook, SkillDef};
 pub use sleep::{hearing, sleepers};
 pub use sprint::sprinting;
 pub use state::{GameState, LineClass, LineKind, Mark, MessageLog, render_view};
-pub use style::{StyleDef, StyleView, styles};
+pub use style::{Fit, Need, StyleDef, StyleView, Unmet, styles};
 pub use technique::{NeedDef, StyleChange, TechniqueDef, TechniqueView, step_warning, techniques};
 pub use telling::{About, Fact, Facts, Key, SkillKind, Speaker, Telling, Weighed, Words};
 pub use tiles::{Sprite, SpriteId, Tiles};
