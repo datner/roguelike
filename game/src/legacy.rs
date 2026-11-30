@@ -1067,6 +1067,90 @@ mod tests {
         );
     }
 
+    /// A writing: blueprint, name, what it reveals, x, y.
+    type Placed = (String, String, Option<Vec<String>>, i32, i32);
+
+    /// Every writing with where it lies, so a journal's place and words are compared too.
+    fn writings_placed(state: &GameState) -> Vec<Placed> {
+        let mut found: Vec<_> = state
+            .world
+            .query::<(&Made, &Name, Option<&Reveals>, &Position)>()
+            .iter()
+            .filter(|(made, ..)| WRITINGS.contains(&made.0.as_str()))
+            .map(|(made, name, reveals, at)| {
+                (
+                    made.0.clone(),
+                    name.0.clone(),
+                    reveals.map(|r| r.0.clone()),
+                    at.x,
+                    at.y,
+                )
+            })
+            .collect();
+        found.sort();
+        found
+    }
+
+    #[test]
+    fn the_same_seed_and_records_give_the_same_ruins_writings_included() {
+        let stash = ["Torch", "RustyKnife", "Quiver", "Torch", "Torch"];
+        let known = Record {
+            discoveries: vec!["Footwork".into(), "Fencing".into()],
+            ..life("Ana", &stash, &["Torch"; 4])
+        };
+        let bare = life("Ana", &stash, &["Torch"; 4]);
+        for seed in 0..20 {
+            let again = new_game(seed, std::slice::from_ref(&known));
+            let once = new_game(seed, std::slice::from_ref(&known));
+            assert_eq!(
+                writings_placed(&once),
+                writings_placed(&again),
+                "seed {seed}"
+            );
+            assert_eq!(ruins(&once), ruins(&again), "seed {seed}");
+            // Writing draws nothing from the legacy stream: what survives of the
+            // stash is the same whether or not the life left a discovery.
+            let none = new_game(seed, std::slice::from_ref(&bare));
+            assert_eq!(ruins(&once), ruins(&none), "seed {seed}");
+        }
+    }
+
+    #[test]
+    fn a_ruined_page_of_a_known_discovery_still_crumbles() {
+        // Per the plan's Decisions: studying a `Crumbles` item that got past the `Studied`
+        // check uses it up, whatever it taught; the page is gone either way.
+        let mut state = pit_fighter();
+        let player = state.player;
+        let journal = Spawn::blueprint("Journal")
+            .with(Name("journal of Ana".into()))
+            .with(Reveals(vec!["Footwork".into()]))
+            .carried_by(player);
+        let journal = state.spawn(journal).unwrap();
+        state.run(Command::from(crate::verbs::Study {
+            actor: player,
+            item: journal,
+        }));
+        let page = Spawn::blueprint("RuinedPage")
+            .with(Name("ruined page of Bo".into()))
+            .with(Reveals(vec!["Footwork".into()]))
+            .carried_by(player);
+        let page = state.spawn(page).unwrap();
+        state.run(Command::from(crate::verbs::Study {
+            actor: player,
+            item: page,
+        }));
+        let log: Vec<String> = state.log.recent(4).cloned().collect();
+        assert!(
+            log.contains(&"You read nothing you did not already know.".to_string()),
+            "{log:?}"
+        );
+        assert_eq!(
+            crate::testkit::last_log(&state),
+            "It falls apart in your hands."
+        );
+        assert!(!state.world.contains(page));
+    }
+
     #[test]
     fn a_record_with_no_discovery_leaves_no_journal_and_no_page() {
         for seed in 0..20 {
