@@ -3,7 +3,7 @@ permalink: roguelike/plans/self-explaining
 title: self-explaining
 type: plan
 status: open
-open_slices: 7
+open_slices: 6
 ---
 
 # Plan: self-explaining — growth that says what it does, and writing that is never dead
@@ -123,7 +123,7 @@ Writing is a lesson book (`Lesson`, `Teaches`: the manuals, treatise, primer, tr
 
 ## Slices
 
-### 1. The explanations, written — open (design)
+### 1. The explanations, written — done (design)
 
 - Write `data/explanations.ron` in the shape under Decisions, Explanations: one line for each of the
   45 skills in `data/skills.ron`, for `Footwork`, `EmberHardened`, `Fencing`, `Brawling`,

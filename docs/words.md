@@ -198,6 +198,73 @@ The death screen's told part and the Fallen list's life line, built from the dea
 | Fallen list, a life's line | Ana, Wanderer: killed by the goblin's blow in the caves, floor 3, turn 9. Best: Bow 4. | Ana, Wanderer: The goblin's blow did for Ana. Turn 9. Best: Bow 4. (the first sentence of the same telling) |
 | Fallen list, an abandoned life | Ana: abandoned in camp, turn 9. | (unchanged) |
 
+## self-explaining: explanations
+
+What each skill, proficiency, style and principle does, shown in the Skills and Styles tabs
+(`docs/plans/self-explaining.md`). The source is `data/explanations.ron`: correct a line there or
+here, and an agent applies the difference. Every line is **[Claude]**; the principles' are
+`style::says`'s lines, moved to data unchanged.
+
+| Where | Before | After |
+| --- | --- | --- |
+| Skill, Melee | — | Every melee blow uses it, armed or not, and each one at an enemy raises it. With the blow's other skills, its level makes blows land more often and hit harder. |
+| Skill, Unarmed | — | A blow struck without a weapon uses it, and each one at an enemy raises it. With the blow's other skills, its level makes blows land more often and hit harder. |
+| Skill, Pierce | — | Any blow or missile dealing piercing damage uses it, and each one at an enemy raises it. With the strike's other skills, its level makes strikes land more often and hit harder. |
+| Skill, Slash | — | Any blow or missile dealing slashing damage uses it, and each one at an enemy raises it. With the strike's other skills, its level makes strikes land more often and hit harder. |
+| Skill, Blunt | — | Any blow or missile dealing blunt damage uses it, and each one at an enemy raises it. With the strike's other skills, its level makes strikes land more often and hit harder. |
+| Skill, Dagger | — | Blows and throws with a dagger use it, and each one at an enemy raises it. With the strike's other skills, its level makes strikes land more often and hit harder. |
+| Skill, Sword | — | Blows with a sword use it, and each one at an enemy raises it. With the blow's other skills, its level makes blows land more often and hit harder. |
+| Skill, One-handed | — | A blow with a weapon held in one hand uses it, and each one at an enemy raises it. With the blow's other skills, its level makes blows land more often and hit harder. |
+| Skill, Empty offhand | — | A blow with a weapon while every other hand is empty uses it, and each one at an enemy raises it. With the blow's other skills, its level makes blows land more often and hit harder. |
+| Skill, Thrown | — | Every throw uses it, and each one at an enemy raises it. With the throw's other skills, its level makes throws land more often and hit harder. |
+| Skill, Archery | — | Everything loosed from a launcher uses it, and each one at an enemy raises it. With its other skills, its level makes what is loosed land more often and hit harder. |
+| Skill, Bow | — | Arrows loosed from a bow and blows struck with one use it; each one at an enemy raises it. With the strike's other skills, its level makes strikes land more often and hit harder. |
+| Skill, Short bow | — | It marks a use made with a short bow in hand, for the techniques and styles that need one. |
+| Skill, Fencing | — | Every use that counts and keeps to fencing, while it is followed, raises it. Its level switches on the style's principles and invents its techniques. |
+| Skill, Brawling | — | Every use that counts and keeps to brawling, while it is followed, raises it. Its level switches on the style's principles and invents its techniques. |
+| Skill, Bow dancing | — | Every use that counts and keeps to bow dancing, while it is followed, raises it. Its level switches on the style's principles and invents its techniques. |
+| Skill, Dodge | — | Every blow or missile an enemy aims at you raises it. Each level makes blows and missiles aimed at you land less often. |
+| Skill, Poise | — | Every blow or missile an enemy aims at you raises it, a perfect dodge most of all. Each level makes a perfect dodge more likely, a blow that meets nothing at all. |
+| Skill, Deflection | — | Every blow or missile an enemy aims at you while you wear something that deflects raises it. Each level makes that thing turn them aside more often. |
+| Skill, Toughness | — | Taking damage in a fight raises it, though a fall does not. Each level adds to your maximum health, and what it adds comes healed. |
+| Skill, Recovery | — | Healing back wounds taken in a fight raises it. Each level makes healing come sooner and lets each floor's rest budget go further. |
+| Skill, Magic | — | Every spell uses it, and each cast that catches an enemy raises it. With the spell's other skills, its level makes casts stronger and less likely to fizzle. |
+| Skill, Pyromancy | — | Spells of fire use it, and each cast that catches an enemy raises it. With the spell's other skills, its level makes casts stronger and less likely to fizzle. |
+| Skill, Arcane | — | Arcane spells use it, and each cast that catches an enemy raises it. With the spell's other skills, its level makes casts stronger and less likely to fizzle. |
+| Skill, Hemomancy | — | Spells of blood use it, and each cast that catches an enemy raises it. With the spell's other skills, its level makes casts stronger and less likely to fizzle. |
+| Skill, Bolt | — | A damaging spell with no area uses it, and each cast that catches an enemy raises it. With the spell's other skills, its level makes casts stronger and less likely to fizzle. |
+| Skill, Burst | — | A spell that bursts over an area uses it, and each cast that catches an enemy raises it. With the spell's other skills, its level makes casts stronger and less likely to fizzle. |
+| Skill, Cone | — | A spell that spreads in a cone uses it, and each cast that catches an enemy raises it. With the spell's other skills, its level makes casts stronger and less likely to fizzle. |
+| Skill, Beam | — | A spell that runs out in a line uses it, and each cast that catches an enemy raises it. With the spell's other skills, its level makes casts stronger and less likely to fizzle. |
+| Skill, Nova | — | A spell that bursts out all around the caster uses it, and each cast that catches an enemy raises it. With the spell's other skills, its level makes casts stronger and less likely to fizzle. |
+| Skill, Chain | — | A spell that leaps from its target to others nearby uses it, and each cast that catches an enemy raises it. With the spell's other skills, its level makes casts stronger and less likely to fizzle. |
+| Skill, Rune | — | A spell laid on the ground to burst later uses it. With the spell's other skills, its level makes such casts stronger and less likely to fizzle. |
+| Skill, Summoning | — | A spell that calls a creature to fight beside the caster uses it. With the spell's other skills, its level makes such casts less likely to fizzle. |
+| Skill, Channeling | — | Paying mana for a cast that catches an enemy raises it. Its level lowers what a spell costs in mana, never to nothing. |
+| Skill, Bloodletting | — | Paying health for a cast that catches an enemy raises it. Its level lowers what a spell costs in health, never to nothing. |
+| Skill, Scroll lore | — | Reading a scroll that catches an enemy raises it. Its level makes a scroll less likely to fizzle. |
+| Skill, Beast lore | — | Seeing a kind of creature for the first time raises it. Its level shows more when looking at a creature: its health, then its armor. |
+| Skill, Arcana | — | Casting a spell for the first time raises it. Its level shows which spells a creature knows when looked at, then how hard they hit. |
+| Skill, Embers attunement | — | Every use that counts on a dive in the Embers raises it. Each level softens for you the hardships the Embers bring, never their element's strength. |
+| Skill, Rime attunement | — | Every use that counts on a dive in the Rime raises it. Each level softens for you the hardships the Rime brings, never its element's strength. |
+| Skill, Tempest attunement | — | Every use that counts on a dive in the Tempest raises it. Each level softens for you the hardships the Tempest brings, never its element's strength. |
+| Skill, Mire attunement | — | Every use that counts on a dive in the Mire raises it. Each level softens for you the hardships the Mire brings, never its element's strength. |
+| Skill, Scavenging | — | Seeing a dead creature leave something behind raises it. Each level makes every death more likely to leave something. |
+| Skill, Fletching | — | Making arrows and bows raises it, a new material more than a known one. Its level against a recipe's difficulty sways whether the thing comes out crude, plain or fine. |
+| Skill, Smithing | — | Making blades and armor raises it, a new material more than a known one. Its level against a recipe's difficulty sways whether the thing comes out crude, plain or fine. |
+| Proficiency, Footwork | — | Perfect dodges come more often, so more blows and missiles meet nothing at all. |
+| Proficiency, EmberHardened | — | Fire does less harm, an answer to the heat the Embers lean on you. |
+| Style, Fencing | — | A duelist's art. Blows that keep to it train it, and in time it turns a foe's mistakes into openings and free blows. |
+| Style, Brawling | — | Fighting with the body alone. Blows that keep to it train it, and in time it pins foes and punishes their misses. |
+| Style, BowDancing | — | Close work with a bow in hand, the legs doing the rest. Uses that keep to it train it; in time arrows come back and close shots draw no free blow. |
+| Principle, Riposte | — | after a perfect dodge, strike back once, free (from `style::says`) |
+| Principle, SteadyClose | — | shooting with a foe alongside costs no accuracy (from `style::says`) |
+| Principle, Gather | — | arrows on or next to your tile go back in the quiver (from `style::says`) |
+| Principle, Pins | — | a free blow that lands holds them where they are (from `style::says`) |
+| Principle, Opens | — | a free blow that lands leaves them open (from `style::says`) |
+| Principle, ShootsFree | — | your shots give no free blow (from `style::says`) |
+| Principle, PointBlank | — | your free blow is a shot, bow drawn (from `style::says`) |
+
 ## Relations
 
 - part_of [[Plans]]
