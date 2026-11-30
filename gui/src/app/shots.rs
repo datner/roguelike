@@ -385,6 +385,24 @@ fn sleeper_scene(name: &str) -> Option<Harness<'static, App>> {
     Some(harness)
 }
 
+/// The camp (docs/plans/terrain-look.md, The new camp) with all of it seen, so
+/// the ends the arrival can't see (both entrances, the far glades) draw as
+/// remembered ground beside what is in view.
+fn camp_scene() -> Harness<'static, App> {
+    let setup = setup("shot-camp");
+    let blueprints = game::Blueprints::load(&setup.data_dir).unwrap();
+    let mut state = game::GameState::new(3, blueprints).unwrap();
+    for y in 0..state.map.height {
+        for x in 0..state.map.width {
+            state.seen.set(x, y, true);
+        }
+    }
+    std::fs::create_dir_all(&setup.saves_dir).unwrap();
+    let save = front::saves::path(&setup.saves_dir, "hero").unwrap();
+    std::fs::write(save, game::save::to_ron(&state).unwrap()).unwrap();
+    harness(App::new(setup, Some("hero".into())))
+}
+
 /// The forecast on the map (docs/plans/intents.md): an archer along one line
 /// and a shaman along another, awake and in view, so the ground each would
 /// strike is tinted.
@@ -425,6 +443,9 @@ fn scene(name: &str) -> Harness<'static, App> {
     }
     if name == "chasm" {
         return chasm_scene().expect("a chasm's rim comes into view");
+    }
+    if name == "camp" {
+        return camp_scene();
     }
     if name == "terrain" || name == "pit" {
         return terrain_scene(name == "pit");
