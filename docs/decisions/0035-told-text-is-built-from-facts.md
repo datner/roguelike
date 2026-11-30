@@ -28,3 +28,9 @@ The death screen's account is three fixed sentences with slots, and every later 
 - Adding a fact is one enum arm, its gathering in `telling::facts`, and fragments for the roles angles ask of it; old angles need no change.
 - The ledger is one more saved part to keep in step with combat: a new way to strike or be struck records an exchange where its why-line is built, or the facts miss it.
 - Readings (`Favoured`, `Worn`, `Stayed`…) are judgements with thresholds in code; moving a threshold changes which angles fit, never the simulation.
+
+## Relations
+
+- part_of [[Decisions]]
+- relates_to [[telling]]
+- builds_on [[0026-legacy]]

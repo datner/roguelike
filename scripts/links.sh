@@ -3,6 +3,7 @@
 # outside code names a note that exists — its frontmatter `title` (any case) or its path under
 # docs/ without `.md` — and every line under `## Relations` is `- <relation> [[target]]`.
 # A link to nothing makes basic-memory invent an empty note, so a wrong target is an error.
+# A note with no `## Relations` section is an error too (but docs/telling/samples.md and proof.md).
 # Usage: links.sh [file.md...]   (default: every docs/**/*.md but the generated MAP.md)
 # Quiet on success; names each file, line and bad link on failure.
 set -euo pipefail
@@ -48,6 +49,11 @@ for doc in "${files[@]}"; do
       [[ $known == *$'\n'"${target,,}"$'\n'* ]] || out+="$doc:$n: [[$target]] names no note"$'\n'
     done
   done <"$doc"
+  # Every note is walked by bm_context through its relations; two telling files are fixtures.
+  if [[ $doc != docs/telling/samples.md && $doc != docs/telling/proof.md ]] &&
+    ! rg -q '^## Relations' "$doc"; then
+    out+="$doc: no '## Relations' section (docs/plans/README.md, Relations paragraph)"$'\n'
+  fi
 done
 
 if [[ -n $out ]]; then

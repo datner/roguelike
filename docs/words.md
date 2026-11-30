@@ -197,3 +197,9 @@ The death screen's told part and the Fallen list's life line, built from the dea
 | Death screen, a record from before facts | A goblin's blow ended it. | One plain line: The goblin's blow did for Ana on the third floor of the caves. |
 | Fallen list, a life's line | Ana, Wanderer: killed by the goblin's blow in the caves, floor 3, turn 9. Best: Bow 4. | Ana, Wanderer: The goblin's blow did for Ana. Turn 9. Best: Bow 4. (the first sentence of the same telling) |
 | Fallen list, an abandoned life | Ana: abandoned in camp, turn 9. | (unchanged) |
+
+## Relations
+
+- part_of [[Plans]]
+- relates_to [[setting]]
+- relates_to [[telling]]

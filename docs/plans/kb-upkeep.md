@@ -83,7 +83,7 @@ Done when: `rg -L '^type: (plan|memory|adr|map|schema|index|reference)$' docs -g
 
 As built: the plan schema is strict (all 54 plans pass; every field is optional); the memory schema is `warn`, since two notes (the ones whose `bm schema validate` rows warn) lack a `[rule]` line, and check.sh fails it only on an error. `docs/modularity.md`, `research.md`, `events.md` and `plans/README.md` also stay `note`.
 
-### 4. Every note has relations — open (development)
+### 4. Every note has relations — done (development)
 
 1. In `scripts/links.sh`, fail on a note under `docs/` with no `^## Relations` line, except `docs/telling/samples.md` and `docs/telling/proof.md`; message names the file and `docs/plans/README.md` (the Relations paragraph).
 2. Add `## Relations` to `docs/decisions/0035-told-text-is-built-from-facts.md` (`relates_to` the telling plan and the ADRs it names) and `docs/words.md` (`part_of` or `relates_to` the notes that use it; read its first lines to decide). Link only notes that exist.
