@@ -386,7 +386,13 @@ fn fits(
 }
 
 /// Draws an orientation and up to `SITE_TRIES` corners for one vault; the first that fits is
-/// stamped into `map` and recorded, none drops the vault.
+/// stamped into `map` and recorded, none drops the vault. A vault that `must` land (the first
+/// dive's: a dive without one misses its scene) then tries every corner in rows, drawing
+/// nothing, so a floor where the draws found a site is as it was.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "one vault and the floor it goes on"
+)]
 fn place(
     map: &mut Map,
     rng: &mut Pcg64,
@@ -395,6 +401,7 @@ fn place(
     arrival: (i32, i32),
     stairs: Option<(i32, i32)>,
     taken: &mut Vec<Placed>,
+    must: bool,
 ) {
     let base: Vec<Vec<char>> = vault
         .layout
@@ -407,11 +414,14 @@ fn place(
     if width > map.width || height > map.height {
         return;
     }
-    for _ in 0..SITE_TRIES {
-        let corner = (
-            rng.random_range(0..=map.width - width),
-            rng.random_range(0..=map.height - height),
-        );
+    // Drawn one at a time, as each is tried: the stream stops at the corner that fits.
+    let (right, bottom) = (map.width - width, map.height - height);
+    let drawn =
+        (0..SITE_TRIES).map(|_| (rng.random_range(0..=right), rng.random_range(0..=bottom)));
+    let every = (0..=bottom)
+        .flat_map(|y| (0..=right).map(move |x| (x, y)))
+        .filter(|_| must);
+    for corner in drawn.into_iter().chain(every) {
         let mut laid = map.clone();
         let placed = stamp(&mut laid, key, vault, &layout, corner);
         if fits(
@@ -447,7 +457,7 @@ pub(crate) fn stamp_floor(
             let due =
                 first_dive_floor(found, world_seed, dungeon_key, phase, dive, index) == Some(floor);
             if let (true, Some(vault)) = (due, stamp.vaults.get(key)) {
-                place(map, rng, key, vault, arrival, stairs, &mut taken);
+                place(map, rng, key, vault, arrival, stairs, &mut taken, true);
             }
         }
     }
@@ -475,7 +485,7 @@ pub(crate) fn stamp_floor(
             rng,
         );
         if let Some(&(key, vault)) = rolled {
-            place(map, rng, key, vault, arrival, stairs, &mut taken);
+            place(map, rng, key, vault, arrival, stairs, &mut taken, false);
         }
     }
     taken
