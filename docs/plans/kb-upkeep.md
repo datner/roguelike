@@ -3,7 +3,7 @@ permalink: roguelike/plans/kb-upkeep
 title: kb-upkeep
 type: note
 status: open
-open_slices: 5
+open_slices: 7
 ---
 
 # Plan: kb-upkeep — the knowledge base answers "where in the code" and keeps its own shape
@@ -30,6 +30,15 @@ A search answers "why" from ADRs, plans, the GDD and the bible, but never "where
 - [decision] **A question set measures search.** `scripts/kb-eval.tsv` holds one question per line with the path that must answer it and the search mode; `scripts/kb-eval.sh` runs each through `bm tool search`, counts a hit when that path is in the top five, prints misses and fails below the floor in the file's first line. It runs as check step `kb-eval`, only when named or in `full`, like `nudge`.
 - [why] The eval runs only in `full`: each question is a search over the whole index, and it measures the knowledge base, which a code slice does not change.
 - [decision] **Not built: the `bm hook` lifecycle hooks, the wiki `index.md`/`log.md`, OKF export, an LLM-judged contradiction audit.** Plans and the SessionStart checklist carry state; MAP is the index; a contradiction between a plan and a later ADR is already resolved by the ADR, per the knowledge-base skill.
+- [decision] **Editing rules follow a probe, not an assumption.** The knowledge-base skill's longest section (`bm_edit` versus `Edit`, then `bm reindex`) assumes the index lags a plain file edit; slice 5 tests whether the server indexes a written and an edited file by itself, and shrinks the section if it does.
+- [why] The probe first: every agent carries those rules, and they may guard against a lag that no longer exists.
+- [decision] **The memory index is generated.** Each memory note carries a `summary:` in frontmatter; `scripts/memory-index.sh` writes `docs/memory/README.md`'s `## Notes` list from them, as `map.sh` writes MAP. The README stays, since CLAUDE.md imports it into every session.
+- [why] The generated list: "add it to the list" is a manual sync step that a forgotten memory note silently breaks.
+- [decision] **An agent audit names where each lesson went.** A memory note, a plan's `As built:` line or an ADR; a lesson left in a commit message or the conversation is lost to search. Written into the memory note on auditing agent transcripts.
+- [decision] **Search tuning comes from the eval.** The closing slice tries minimum-similarity floors and page sizes against `kb-eval` and writes the best into the knowledge-base skill. A first search in this plan's design session returned unrelated memory notes at scores near the real answers' (about 1.1 against 1.2), so the default ranking alone tells an agent little.
+- [decision] **`scripts/doc.sh` stays, part reading included.** `bm_read` `section` needs the exact heading; `doc.sh` matches a part by number or any words of a heading, and `scripts/plans.sh` is built on it.
+- [decision] **Four risks are watched, not built against.** The closing slice judges each from the eval and records it in `docs/basic-memory.md`: MAP's ~150 `[module]` lines push "why" hits out of the top five (the why-score falls after slice 2); a done plan's `[decision]` outranks the ADR that replaced it (then date done plans' decisions by script from their commits); "where" questions still miss after slice 2 (then a `Built in:` paths line on each done slice); the whole score stays below half (then `kb-first.sh` enforces a search that does not help, and is loosened rather than tightened).
+- [why] Watching over building: each fix costs a sweep over many notes, and the eval shows which of them the knowledge base actually needs.
 
 ## Slices
 
@@ -76,14 +85,37 @@ Done when: `rg -L '^type: (plan|memory|adr|map|schema|index|reference)$' docs -g
 
 Done when: `rg --files-without-match '^## Relations' docs -g '*.md'` prints only the two telling files; `scripts/check.sh docs` passes.
 
-### 5. Measure and close — open (mechanical)
+### 5. The index follows plain edits — open (development)
 
-1. Run `scripts/check.sh full`; write `As built: kb-eval H/20 (why H/10, where H/10)` here, against slice 1's baseline.
-2. If the score rose, raise the floor in `scripts/kb-eval.tsv` to it.
-3. In `docs/basic-memory.md`, `## Observations`: each `[gap]` and `[idea]` line this plan closed becomes `[in-use]`, with `bm_edit` `find_replace`.
-4. Mark done, commit (`docs: kb-upkeep done`).
+1. Probe: `Write` `docs/kb-probe.md` holding a `# kb probe` heading and the line `zqxprobe7731`; run `bm status --project roguelike --wait` (no `bm reindex`); `bm_search` `zqxprobe7731` with `mode: "text"`. Then `Edit` the token to `zqxprobe7732`, wait again, search for the new token. Delete the file (`bm_delete`) and confirm it is gone from search. Write the three outcomes here as `As built:`.
+2. If both the new file and the edit were found without a reindex: rewrite `.claude/skills/knowledge-base/SKILL.md`'s `## Changing a note` to at most five bullets: change docs with `Edit`/`Write` like any file; `bm_edit` when you know the place but have not read the file (its commands as now, one line); never `bm_edit` what a script owns; `expected_checksum` only when someone else may be editing. Drop the `bm reindex` bullet and the "index lags" reasoning. Keep the `bm reindex` in `scripts/check.sh`: a check should not depend on the watcher's timing.
+3. If either was missed: keep the section, and replace its `bm reindex` advice with whatever the probe shows works (`bm status --wait`, or the reindex), with the probe's result as the why.
+4. In `docs/memory/Audit agent transcripts.md`, read its `## Observations` with `bm_read` `section`, then with `bm_edit` `replace_section` on it add, after its last line, `- [rule] The audit names where each lesson went: a memory note, a plan's As built line or an ADR.` and `- [why] A lesson left only in a commit message or the conversation is lost to search.`
+5. `scripts/check.sh docs`; mark done, commit (`docs: knowledge-base editing rules follow the index watcher probe`).
 
-Done when: `scripts/check.sh full` passes.
+Done when: the probe's outcomes are written above; `rg -c 'kb-probe' docs` prints nothing; `scripts/check.sh docs` passes.
+
+### 6. Generated memory index — open (development)
+
+1. Give each memory note (every `docs/memory/*.md` but `README.md`) a frontmatter `summary:` holding its line's text after ` — ` in `docs/memory/README.md`'s `## Notes`, with `bm_edit` `set_metadata`.
+2. In `docs/schemas/memory.md` (slice 3), add `summary: string` under `settings.frontmatter`.
+3. Write `scripts/memory-index.sh` (header comment as `scripts/map.sh`'s): rewrite only the list under `## Notes` in `docs/memory/README.md` as `- [[title]] — summary`, one line per memory note, sorted by title; everything else in the file untouched.
+4. Add step `memory-index` to `scripts/check.sh` beside `map`, behaving as `map` does: a stale list is rewritten and reported, to be committed with the change.
+5. In `.claude/skills/knowledge-base/SKILL.md`, Writing, the memory bullet: replace `Add it to the list in \`docs/memory/README.md\`.` with `Give it a \`summary:\` in frontmatter; \`scripts/check.sh\` writes the README list from it.`
+6. `scripts/check.sh docs`; mark done, commit (`docs: memory index generated from notes' summaries`).
+
+Done when: `scripts/memory-index.sh` on a clean tree leaves `git status` clean; `scripts/check.sh docs` passes.
+
+### 7. Measure, tune and close — open (development)
+
+1. Run `scripts/check.sh full`; write `As built: kb-eval H/20 (why H/10, where H/10)` here, against slice 1's baseline and slice 2's.
+2. Add a `KB_MIN_SIM` environment variable to `scripts/kb-eval.sh`, passed as the search's minimum similarity when set (`bm tool search --help` names the flag). Run the eval with no floor, 0.3, 0.5 and 0.7, and with `--page-size` 3 and 5. Write the table here; put the best pair into `.claude/skills/knowledge-base/SKILL.md`, Searching, as one bullet with the score that justifies it.
+3. Judge the four watched risks (Decisions, the last lines) from the eval's output, and write each outcome into `docs/basic-memory.md` with `bm_edit`: a risk that showed becomes a `[gap]` line naming the follow-up; one that did not becomes a `[checked]` line with the numbers.
+4. If the score rose, raise the floor in `scripts/kb-eval.tsv` to it.
+5. In `docs/basic-memory.md`, `## Observations`: each `[gap]` and `[idea]` line this plan closed becomes `[in-use]`, with `bm_edit` `find_replace`.
+6. Mark done, commit (`docs: kb-upkeep done`).
+
+Done when: `scripts/check.sh full` passes; `docs/basic-memory.md` has a line for each of the four watched risks.
 
 ## Out of scope
 
