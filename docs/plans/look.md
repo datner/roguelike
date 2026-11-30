@@ -24,7 +24,8 @@ is data a phase carries.
 
 - [decision] **The document comes first and is ruled on.** `docs/look.md` is the art direction: the rules of the look in general, then the Stillness in the Caves in particular, with mock shots. No slice after 1 starts before the owner has ruled; the rulings are written into `docs/look.md` (the rejected variants and their shots deleted) and, where they change a later slice, into this plan.
 
-- [decision] **A mock shot is a real PNG from a hand-written scene.** A test-only module draws a scene file (an ASCII map, a legend of glyphs and colours, a light, or a page of text with colour spans) through the drawing code that exists, with the game's font. Why: an agent can read a PNG and cannot see a browser page; the owner sees the same pixels the game will make; nothing in `game` changes to make one. The module and its script stay: the next phase's palette is ruled on the same way.
+- [decision] **A mock shot is a real PNG from a hand-written scene.** A test-only module draws a scene file (an ASCII map, a legend of glyphs and colours, a light, or a page of text with colour spans) through the drawing code that exists, with the game's font.
+- [why] A mock shot is a real PNG because an agent can read a PNG and cannot see a browser page; the owner sees the same pixels the game will make; nothing in `game` changes to make one. The module and its script stay: the next phase's palette is ruled on the same way.
 
 **What the mock shots offer.** Three palettes for the same cave room (rock, water, grass, a chasm, remembered ground, the visitor, two goblins), each at rest and in a fight (an intent's ochre tint, a struck tile, blood):
 
@@ -34,7 +35,8 @@ is data a phase carries.
 
 - [decision] Then, in the recommended palette unless ruled otherwise: a strip of four frames of the held light flickering; the whole page (side panel, log, status) with its ornament; the title screen; the death screen. The bible's rules bind them all: not dressed as evil, people small in a large dark, the Stillness the clue (nothing in it leans, so nothing in it is tinted by the phase).
 
-- [decision] **The palette is a grade, not a colour table.** Content keeps its own colours (`Appearance`, terrain). A phase carries a `Palette` in `data/phases.ron`: how much colour the world keeps (saturation), the tone what is lost leans to, the colour of light, the colour of dark. `game`'s render grades every world cell with it; marks that are the game speaking (telegraphs, intents, cursors) are laid on after the grade and keep their colour. Why: one small record recolours everything, including content not yet written, and a new phase costs one record and no sweep over blueprints. This plan fills the Stillness; the other phases get the identity palette (today's colours) until their editions.
+- [decision] **The palette is a grade, not a colour table.** Content keeps its own colours (`Appearance`, terrain). A phase carries a `Palette` in `data/phases.ron`: how much colour the world keeps (saturation), the tone what is lost leans to, the colour of light, the colour of dark. `game`'s render grades every world cell with it; marks that are the game speaking (telegraphs, intents, cursors) are laid on after the grade and keep their colour.
+- [why] The palette is a grade because one small record recolours everything, including content not yet written, and a new phase costs one record and no sweep over blueprints. This plan fills the Stillness; the other phases get the identity palette (today's colours) until their editions.
 
 - [decision] **The palette is look only.** No rule reads it; it is not saved; sight and light strength are unchanged. `front` grades the item colours it shows in panels with the same function, so the page and the map agree.
 

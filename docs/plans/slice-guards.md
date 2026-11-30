@@ -23,7 +23,8 @@ ignored a changed-on-disk notice to save a call). Guard each worst case by its o
 
 ## Decisions
 
-- [decision] The hook tells the tier from the model: the last assistant message's `.message.model` in the agent's transcript (`haiku` → mechanical, `sonnet` → development, `opus` → design). If the hook input gives no transcript with a model, it applies the development limits. Why: the hook input has no tier, and a brief's text is not visible to a hook.
+- [decision] The hook tells the tier from the model: the last assistant message's `.message.model` in the agent's transcript (`haiku` → mechanical, `sonnet` → development, `opus` → design). If the hook input gives no transcript with a model, it applies the development limits.
+- [why] The tier comes from the model because the hook input has no tier, and a brief's text is not visible to a hook.
 - [decision] Mechanical (Haiku), no count cap below the runaway ceiling:
   - Orientation: if call 20 is reached with no Edit or Write in the run, every further call but
     the hand-back is blocked: "no edit by call 20: report blocked: tier, naming what you could
@@ -33,12 +34,15 @@ ignored a changed-on-disk notice to save a call). Guard each worst case by its o
     blocked ("you already read this range"); a Bash command identical to one of the last 10
     with no Edit or Write since it is blocked ("nothing changed since you ran this").
   - Runaway ceiling 80: every call past it is blocked.
-- [decision] Development and design keep their counts (80 and 120; the `git commit` refusal past 80 stays for development). Why: for Sonnet and Opus the count is meant to cap effort.
+- [decision] Development and design keep their counts (80 and 120; the `git commit` refusal past 80 stays for development).
+- [why] Development and design keep their counts because, for Sonnet and Opus, the count is meant to cap effort.
 - [decision] Tangents, every tier: a Read, or a Bash command naming a path, under `~/.cargo/registry`, `~/.rustup`, `/nix/store` or a `target/` directory counts as an outside read. The first 3 in a run pass (CLAUDE.md sends agents to the registry for moved APIs); the 4th and after are blocked: "a tangent: put the question under Open and go on without it, or report blocked".
-- [decision] The repetition rule applies to every tier. Why: a repeated identical call is waste at any price.
+- [decision] The repetition rule applies to every tier.
+- [why] The repetition rule applies to every tier because a repeated identical call is waste at any price.
 - [decision] The `Budget:` reminder every 10 calls names the run's own tier and what applies to it.
 - [decision] State stays in one file per agent id under `$TMPDIR/slice-budget/` (now a directory per id: count, first-edit flag, outside-read count, read keys, recent commands).
-- [decision] Every block is appended as one JSON line to `.claude/state/slice-guards.jsonl` (gitignored): time, agent id, model, guard, call number. Why: judging the guards after the fact means joining each trip with what came next (the next tier's calls, whether the left work was kept, a plan fix), and `$TMPDIR` does not survive a reboot. A trip whose next tier kept the work and finished in under 15 calls with no plan change was a false alarm; a run never tripped whose work the audit or a later commit had to fix was a miss. The `tool-friction` skill does the joining.
+- [decision] Every block is appended as one JSON line to `.claude/state/slice-guards.jsonl` (gitignored): time, agent id, model, guard, call number.
+- [why] Blocks are logged to a file because judging the guards after the fact means joining each trip with what came next (the next tier's calls, whether the left work was kept, a plan fix), and `$TMPDIR` does not survive a reboot. A trip whose next tier kept the work and finished in under 15 calls with no plan change was a false alarm; a run never tripped whose work the audit or a later commit had to fix was a miss. The `tool-friction` skill does the joining.
 - [decision] Faulty work is caught by verification, not by the hook: a tool-decided `Done when:` and the main session's audit of the transcript (memory: Audit agent transcripts).
 
 ## Slices
