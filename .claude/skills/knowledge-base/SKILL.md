@@ -49,31 +49,16 @@ Basic-memory gives every note a frontmatter block (title, type, permalink); keep
 
 ## Changing a note
 
-`bm_edit` changes a note by heading or by exact text without the file being read first,
-touches only the lines it names, and updates the index at once. `Edit` needs the file read, and
-the index is only sure to know a plain file change after `bm reindex -p roguelike`.
+The index watcher picks up plain file changes (a probe's new file and its edit were both
+searchable after `bm status --project roguelike --wait`, no reindex), so either tool is safe.
 
-- Call the `bm_*` tools by default. The CLI form (`bm tool edit PATH --project roguelike
-  --command …`) is for scripts and for a single one-line change in a session that has loaded no
-  `bm_*` tool. Why: the shell mangles multi-line markdown (backticks, quotes, `$`), which the
-  tool takes as plain text.
-- Use `bm_edit` when you know the place but have not read the file:
-  - `append` to add a line at a note's end; `insert_after_section` / `insert_before_section` to
-    add under a heading (a new observation in a memory note, a row under a `##` list).
-  - `replace_section` to rewrite one section of a long doc (a GDD system, an ADR's Consequences)
-    after reading only that section with `bm_read` `section` or `scripts/doc.sh`.
-  - `find_replace` for one exact phrase, such as a slice heading's `— open` to `— done` or a
-    renamed `[[link]]`; set `expected_replacements` when it occurs more than once, so a miss
-    fails instead of half-applying.
-  - `set_metadata` for frontmatter (an ADR's `status`, `supersedes`).
-- Use `bm_edit` for every change to a memory note. Why: they are small, sectioned, and searched
-  by the next session, so the index should never lag them.
-- Use `Edit` when the file is already read for the task, when the change is several scattered
-  lines or prose reworked in place, and for a new doc that is not a memory note (`Write`).
+- Change docs with `Edit`/`Write` like any file.
+- Use `bm_edit` when you know the place but have not read the file: `append`,
+  `insert_after_section` / `insert_before_section`, `replace_section` (read the section first with
+  `bm_read` `section`), `find_replace` (set `expected_replacements` when the text recurs),
+  `set_metadata` (frontmatter).
 - Never use `bm_edit` on what a script owns: a plan's `status` / `open_slices`
   (`scripts/plans.sh --sync`) and `docs/MAP.md` (`scripts/map.sh`).
 - Pass `expected_checksum` (from `bm_read`) only when someone else may be editing the note
   meanwhile: the owner in their editor, or another agent on the same doc.
-- After a batch of plain `Edit`s to `docs/` that a later search in the same session depends on,
-  run `bm reindex -p roguelike` (without `-p` it reindexes every project; `--search` skips the
-  embeddings when only text search is needed).
+- Prefer the `bm_*` tools to the CLI (`bm tool edit`): the shell mangles multi-line markdown.

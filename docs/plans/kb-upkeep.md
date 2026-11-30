@@ -3,7 +3,7 @@ permalink: roguelike/plans/kb-upkeep
 title: kb-upkeep
 type: plan
 status: open
-open_slices: 4
+open_slices: 2
 ---
 
 # Plan: kb-upkeep — the knowledge base answers "where in the code" and keeps its own shape
@@ -91,13 +91,15 @@ As built: the plan schema is strict (all 54 plans pass; every field is optional)
 
 Done when: `rg --files-without-match '^## Relations' docs -g '*.md'` prints only the two telling files; `scripts/check.sh docs` passes.
 
-### 5. The index follows plain edits — open (development)
+### 5. The index follows plain edits — done (development)
 
 1. Probe: `Write` `docs/kb-probe.md` holding a `# kb probe` heading and the line `zqxprobe7731`; run `bm status --project roguelike --wait` (no `bm reindex`); `bm_search` `zqxprobe7731` with `mode: "text"`. Then `Edit` the token to `zqxprobe7732`, wait again, search for the new token. Delete the file (`bm_delete`) and confirm it is gone from search. Write the three outcomes here as `As built:`.
 2. If both the new file and the edit were found without a reindex: rewrite `.claude/skills/knowledge-base/SKILL.md`'s `## Changing a note` to at most five bullets: change docs with `Edit`/`Write` like any file; `bm_edit` when you know the place but have not read the file (its commands as now, one line); never `bm_edit` what a script owns; `expected_checksum` only when someone else may be editing. Drop the `bm reindex` bullet and the "index lags" reasoning. Keep the `bm reindex` in `scripts/check.sh`: a check should not depend on the watcher's timing.
 3. If either was missed: keep the section, and replace its `bm reindex` advice with whatever the probe shows works (`bm status --wait`, or the reindex), with the probe's result as the why.
 4. In `docs/memory/Audit agent transcripts.md`, read its `## Observations` with `bm_read` `section`, then with `bm_edit` `replace_section` on it add, after its last line, `- [rule] The audit names where each lesson went: a memory note, a plan's As built line or an ADR.` and `- [why] A lesson left only in a commit message or the conversation is lost to search.`
 5. `scripts/check.sh docs`; mark done, commit (`docs: knowledge-base editing rules follow the index watcher probe`).
+
+As built: (1) a new plain file was found by `bm_search` text after `bm status --wait`, no reindex (the watcher also wrote frontmatter into it); (2) the `Edit` of its token was found the same way, the old token no longer matched the file; (3) after `bm_delete` the file no longer appeared in search. So step 2 applied: `## Changing a note` is now five bullets and an intro, without the `bm reindex` advice; check.sh keeps its reindex. Also checked: the plan schema's `status(enum): [open, done]` is enforced. With one plan's `status:` set to `bogus`, `bm schema validate plan --strict --project roguelike` failed (53/54 valid, exit 1; the flag is `--project`, not `-p`); the plan was restored and its `git diff` is empty.
 
 Done when: the probe's outcomes are written above; `rg -c 'kb-probe' docs` prints nothing; `scripts/check.sh docs` passes.
 

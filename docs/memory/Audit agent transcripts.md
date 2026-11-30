@@ -14,6 +14,8 @@ When a Slice (or other) agent returns, review its report, then dispatch the next
 - [why] The report says what the agent claims it did; the transcript shows how. Problems there (skipped tools, blocked-hook workarounds, whole-file reads, unverified claims) should be corrected in hooks, the Slice agent or project rules.
 - [apply] Dispatch first, so the audit doesn't hold up the plan. Hand the audit to an `Explore` subagent (sonnet) that reads the JSONL with `jq`, because the transcript is too large for the main session. It checks the transcript against CLAUDE.md, the memory notes and the tool checklist, and returns findings only.
 - [apply] For each finding, fix the cause (hook, agent definition, rule) or note it as a follow-up. Don't just report it.
+- [rule] The audit names where each lesson went: a memory note, a plan's As built line or an ADR.
+- [why] A lesson left only in a commit message or the conversation is lost to search.
 
 ## Relations
 
