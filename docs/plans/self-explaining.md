@@ -2,8 +2,8 @@
 permalink: roguelike/plans/self-explaining
 title: self-explaining
 type: plan
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 
 # Plan: self-explaining — growth that says what it does, and writing that is never dead
@@ -267,7 +267,10 @@ committed.
 Done when: the tests above pass, `game` loads `data/` and `fixtures/data/`, `scripts/check.sh
 --changed` is green, the slice is marked done and committed.
 
-### 7. A ruined page holds a passage — open (development)
+### 7. A ruined page holds a passage — done (development)
+
+As built: `Crumbles` is a saved marker (`SAVE_VERSION` 94); tests are in `legacy.rs`'s module (the
+study half too, for its `pit_fighter`), not `training.rs`.
 
 Needs the two prerequisite fixes committed (it edits `training.rs` and `legacy.rs`).
 

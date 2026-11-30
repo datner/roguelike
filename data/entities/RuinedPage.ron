@@ -5,6 +5,7 @@
         Appearance(glyph: '"', fg: (110, 100, 90), bg: (0, 0, 0)),
         Item,
         Keepsake,
-        Note("Too far gone to read."),
+        Crumbles,
+        Note("Most of it is gone. One passage can still be read."),
     ],
 )

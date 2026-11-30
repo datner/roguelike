@@ -139,6 +139,8 @@ component: blueprint `ComponentDef` where content sets it, `SavedComponent` + ro
 - `Reveals(Vec<String>)` on a journal; studying it adds to `Revealed` on the learner;
   `discovery::ideas` lists revealed discoveries with their full requirements, marked as revealed.
 - Ruins spawn one memoir and one journal per record (or a ruined page when `journal` is false).
+- As built (`self-explaining` 7): a record with no discovery leaves no journal and no page; a ruined
+  page is `ruined page of {name}`, reveals the record's first discovery and crumbles once studied.
 - Tests: the cap is a % of the recorded level; a skill already above the cap is untouched; studied once
   only; a revealed idea lists its requirements before any are met; studying gives no inspiration.
 

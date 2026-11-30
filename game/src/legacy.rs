@@ -495,14 +495,21 @@ pub(crate) fn build_ruins(state: &mut GameState, records: &[Record]) -> Result<(
         let (x, y) = around.next().unwrap_or(spot);
         state.spawn(memoir(state, record, this).at(x, y))?;
         let (x, y) = around.next().unwrap_or(spot);
-        state.spawn(if this.journal {
-            Spawn::blueprint("Journal")
-                .with(Name(format!("journal of {}", record.name)))
-                .with(Reveals(record.discoveries.clone()))
-                .at(x, y)
-        } else {
-            Spawn::blueprint("RuinedPage").at(x, y)
-        })?;
+        // Writing that carries nothing is not left: the tile is taken either way.
+        if let Some(first) = record.discoveries.first() {
+            state.spawn(if this.journal {
+                Spawn::blueprint("Journal")
+                    .with(Name(format!("journal of {}", record.name)))
+                    .with(Reveals(record.discoveries.clone()))
+                    .at(x, y)
+            } else {
+                // Named for its life, so each life's page is its own kind to study.
+                Spawn::blueprint("RuinedPage")
+                    .with(Name(format!("ruined page of {}", record.name)))
+                    .with(Reveals(vec![first.clone()]))
+                    .at(x, y)
+            })?;
+        }
         for name in left {
             let lasts = rng.random_range(0..100) < this.survives;
             if !lasts || state.blueprints.id(&name).is_none() {
@@ -1008,6 +1015,103 @@ mod tests {
             .filter(|(name, ..)| name == "Torch")
             .count();
         assert!(torches > 0);
+    }
+
+    /// The writing a camp holds: (blueprint, name, what it reveals).
+    fn writings(state: &GameState) -> Vec<(String, String, Option<Vec<String>>)> {
+        state
+            .world
+            .query::<(&Made, &Name, Option<&Reveals>)>()
+            .iter()
+            .filter(|(made, ..)| ["Journal", "RuinedPage"].contains(&made.0.as_str()))
+            .map(|(made, name, reveals)| {
+                (made.0.clone(), name.0.clone(), reveals.map(|r| r.0.clone()))
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_gap_without_a_journal_leaves_a_ruined_page_that_reveals_the_first_discovery() {
+        let known = Record {
+            discoveries: vec!["Footwork".into(), "Fencing".into()],
+            ..life("Ana", &[], &[])
+        };
+        let gaps = data().legacy().gaps.clone();
+        let (mut journals, mut pages) = (0, 0);
+        for seed in 0..60 {
+            let state = new_game(seed, std::slice::from_ref(&known));
+            let spot = state.blueprints.camp().unwrap().ruins[0];
+            let gap = state
+                .world
+                .query::<(&Note, &Position)>()
+                .iter()
+                .find(|(_, at)| (at.x, at.y) == spot)
+                .and_then(|(note, _)| gaps.iter().find(|g| note.0.contains(&g.name)).cloned())
+                .unwrap();
+            let found = writings(&state);
+            let kinds: Vec<&str> = found.iter().map(|w| w.0.as_str()).collect();
+            if gap.journal {
+                journals += 1;
+                assert_eq!(kinds, ["Journal"], "seed {seed}");
+                assert_eq!(found[0].2, Some(known.discoveries.clone()));
+            } else {
+                pages += 1;
+                assert_eq!(kinds, ["RuinedPage"], "seed {seed}");
+                assert_eq!(found[0].1, "ruined page of Ana");
+                assert_eq!(found[0].2, Some(vec!["Footwork".to_string()]));
+            }
+        }
+        assert!(
+            journals > 0 && pages > 0,
+            "{journals} journals, {pages} pages"
+        );
+    }
+
+    #[test]
+    fn a_record_with_no_discovery_leaves_no_journal_and_no_page() {
+        for seed in 0..20 {
+            let state = new_game(seed, &[life("Ana", &[], &[])]);
+            assert!(writings(&state).is_empty(), "seed {seed}");
+        }
+    }
+
+    #[test]
+    fn studying_a_ruined_page_reveals_its_discovery_and_it_crumbles() {
+        let mut state = pit_fighter();
+        let player = state.player;
+        let study = |state: &mut GameState, who: &str| {
+            let page = Spawn::blueprint("RuinedPage")
+                .with(Name(format!("ruined page of {who}")))
+                .with(Reveals(vec!["Footwork".into()]))
+                .carried_by(player);
+            let page = state.spawn(page).unwrap();
+            state.run(Command::from(crate::verbs::Study {
+                actor: player,
+                item: page,
+            }));
+            page
+        };
+        let first = study(&mut state, "Ana");
+        let log: Vec<String> = state.log.recent(4).cloned().collect();
+        assert!(
+            log.contains(&"You read of Footwork.".to_string()),
+            "{log:?}"
+        );
+        assert_eq!(
+            crate::testkit::last_log(&state),
+            "It falls apart in your hands."
+        );
+        assert!(!state.world.contains(first));
+        // A page of another life is its own kind.
+        let second = study(&mut state, "Bo");
+        assert_eq!(
+            crate::testkit::last_log(&state),
+            "It falls apart in your hands."
+        );
+        assert!(!state.world.contains(second));
+        let studied = state.world.get::<&crate::entity::Studied>(player).unwrap();
+        assert!(studied.0.contains(&"ruined page of Ana".to_string()));
+        assert!(studied.0.contains(&"ruined page of Bo".to_string()));
     }
 
     #[test]

@@ -6,7 +6,9 @@ use hecs::Entity;
 
 use crate::blueprint::{BlueprintId, ResolvedBlueprint};
 use crate::combat::strike;
-use crate::entity::{Learner, Lesson, Memoir, Name, Note, Revealed, Reveals, Studied, Teaches};
+use crate::entity::{
+    Crumbles, Learner, Lesson, Memoir, Name, Note, Revealed, Reveals, Studied, Teaches,
+};
 use crate::explore::visible_hostile;
 use crate::grammar::Subject;
 use crate::input::PlayerAction;
@@ -81,6 +83,11 @@ pub(crate) fn study(state: &mut GameState, actor: Entity, item: Entity) {
         state
             .log
             .push(who.sentence("read", "nothing you did not already know"));
+    }
+    if state.world.satisfies::<&Crumbles>(item) {
+        state.log.push("It falls apart in your hands.".to_string());
+        crate::holding::unstow(&mut state.world, actor, item);
+        crate::command::despawn_with_holdings(state, item);
     }
 }
 

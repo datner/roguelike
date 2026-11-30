@@ -63,6 +63,8 @@ macro_rules! with_components {
                 Ability,
                 /// Made for one place, never found lying about.
                 Keepsake,
+                /// Studying it uses it up once its lesson is read (a ruined page).
+                Crumbles,
             ],
             state_markers: [Dead, Found, Sprinting, Dozing, Noted, Left, Steadied],
             resolved: [
@@ -1148,6 +1150,11 @@ pub struct Yield {
 /// a floor.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Keepsake;
+
+/// Marker (docs/plans/self-explaining.md): a thing studying uses up once its
+/// lesson is read, as a ruined page is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Crumbles;
 
 /// Item part (docs/plans/legacy.md): studying it raises each skill to at
 /// most this level, never lowering one. By skill name, like the record it
