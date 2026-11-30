@@ -180,6 +180,14 @@ decisions() {
     rg '│ *fail|Summary|rror' <<<"$report" || printf '%s\n' "$report"
     return 1
   fi
+  # A search hit shows only an observation's first line, so a `- [category] …` line must not wrap.
+  local wrapped
+  wrapped=$(rg -n -U --pcre2 '^- \[[a-z-]+\][^\n]*\n {2,}(?!- |\d+\. )\S' docs --glob '!plans/**' --glob '!MAP.md')
+  if [[ -n $wrapped ]]; then
+    echo "a '- [category]' observation wraps; join it into one line (docs/decisions/README.md):"
+    printf '%s\n' "$wrapped"
+    return 1
+  fi
 }
 
 # File names only; `cargo fmt` fixes them, so the diff is noise.

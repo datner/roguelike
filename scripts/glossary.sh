@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 
 glossary=docs/glossary.md
 # "- **creature** — … Not: monster, mob, npc." → "monster|mob|npc", over every entry.
-banned=$(rg -o '^- \*\*.*Not: ([^.]+)\.' -r '$1' "$glossary" | tr ',' '\n' | tr -d ' ' | paste -sd '|' -)
+banned=$(rg -o '^- (?:\[term\] )?\*\*.*Not: ([^.]+)\.' -r '$1' "$glossary" | tr ',' '\n' | tr -d ' ' | paste -sd '|' -)
 [[ -n $banned ]] || { echo "$glossary: no 'Not:' words found; is the entry format intact?"; exit 1; }
 
 # A match is outside backticks when an even number of them follows it on the line.

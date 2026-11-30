@@ -43,21 +43,10 @@ across the room.
   - its `cause`, the action that set it off.
 
 - [decision] A **reaction** is an action with a cause. "Action" no longer means the player's input: `PlayerAction` is the player's request for one.
-- [decision] **Every action is a bracket.** `apply_commands` runs each one the same way:
-  - **Attempt** is a question (`Attempt<V>`) at the actor, then at what it acts on. Handlers may
-    refuse it or rewrite it (its odds, its target, its amount). It never draws and never pushes.
-    It **yields its answer to the Do**: the verb's `Ask` (odds, the armor-reduced amount, the
-    discipline that claimed a cast, a rewritten destination), finished by the verb's own `settle`
-    (rules applied after every part, such as ADR 0036's sure opening), and the trace of which part
-    changed what (the reasons a why-line names). A preview is an Attempt and nothing more, so
-    `aim`, `combat::odds` and `inspect_cast` show exactly what the Do will get.
-  - **Do** is the verb's applier, the one place that mutates. It fires no event and has no hooks.
-    It reads what parts decided only from the `Ask` it was given, never by asking again. Its rolls
-    are on its subsystem's stream, a fixed number of draws.
-  - **Done** is a notification (`Done<V>`, then `Done<Any>`) at the actor, then at what it acted on.
-    It carries an `Exit`: `Did(result)`, `Refused(why)` or `Interrupted` (a participant died
-    first). It always fires, as a bracket's release does, so a part can answer a refusal. Its
-    handlers may draw (the combat stream, as `OnHit` does today); an Attempt's never do.
+- [decision] **Every action is a bracket.** `apply_commands` runs each one the same way: an Attempt, then its Do, then its Done.
+- [decision] **Attempt** (in the action bracket) is a question (`Attempt<V>`) at the actor, then at what it acts on. Handlers may refuse it or rewrite it (its odds, its target, its amount). It never draws and never pushes. It **yields its answer to the Do**: the verb's `Ask` (odds, the armor-reduced amount, the discipline that claimed a cast, a rewritten destination), finished by the verb's own `settle` (rules applied after every part, such as ADR 0036's sure opening), and the trace of which part changed what (the reasons a why-line names). A preview is an Attempt and nothing more, so `aim`, `combat::odds` and `inspect_cast` show exactly what the Do will get.
+- [decision] **Do** (in the action bracket) is the verb's applier, the one place that mutates. It fires no event and has no hooks. It reads what parts decided only from the `Ask` it was given, never by asking again. Its rolls are on its subsystem's stream, a fixed number of draws.
+- [decision] **Done** (in the action bracket) is a notification (`Done<V>`, then `Done<Any>`) at the actor, then at what it acted on. It carries an `Exit`: `Did(result)`, `Refused(why)` or `Interrupted` (a participant died first). It always fires, as a bracket's release does, so a part can answer a refusal. Its handlers may draw (the combat stream, as `OnHit` does today); an Attempt's never do.
 - [decision] **A Do reports a result.** Each verb has a `Result` its Do returns (a strike's outcome, a check passed or failed, the damage dealt), carried on `Did` and kept in the turn.
 - [decision] **A refusal names who refused and why.** `Why { by: Entity, reason }`: `by` is the holder whose part refused, `reason` a name from content, and the preview can say it ("a shield stands in the way").
 - [why] Refusals name their reason as data, so a new kind of refusal is data.
@@ -80,41 +69,19 @@ across the room.
   - a change to a creature's mind: what it knows or intends (`Notice`, `Break`, `Stand`,
     `Rally`, `Chased`, `Steady`, `SetRoute`, `FindItems`).
 
-- [why] AI decides outside events (evented AI is out of scope), so nothing a part could answer changes there.
+- [why] A change to a creature's mind is bookkeeping, not bracketed, because AI decides outside events (evented AI is out of scope), so nothing a part could answer changes there.
 - [decision] What the AI then does is bracketed. `Wake` is not among them: it ends `Dozing`, a fact in the world, so it is a verb ([[bracket-follow-ups]]).
 - [decision] **Pushing says what it is.** Every bracketed command is its own action with its own id, and its `cause` is the action that pushed it. A handler's `ctx.out.push` is a **consequence**: it goes to `commands` and runs as part of what is resolving. `ctx.out.react` is a **reaction**: it goes to `set_off` and runs once the action has resolved whole (a riposte). What a Do pushes is a consequence of the Do's own action, stamped so by the bracket. A rule that holds "once per action" (ADR 0036's opening, spent by an action) reads the **root**: the first action in the cause chain.
-- [decision] **Order and ownership.** A Do's pushes and a Done's pushes meet in one queue; these keep them from fighting:
-  - *A Do's consequences always come first.* The Do pushes before its Done fires, so whatever
-    the Done's handlers push runs after them. `Done<V>` means the Do finished, not its
-    consequences: `Done<Strike>` sees the target before `Damage` has run.
-  - *Decide late.* A handler whose choice depends on how the consequences turn out (finish a
-    creature brought below half) either answers the consequence's own Done (`Done<Damage>`), or
-    pushes an action whose Attempt makes the choice against the world as it is when it runs. It
-    never decides from stale reads in the cause's Done.
-  - *To stop or change a consequence, answer its Attempt; never race it.* A death ward refuses
-    `Attempt<Die>`, because a heal pushed from `Done<Damage>` would queue behind the `Die` that
-    `Damage`'s Do already pushed. A missile that sticks in its target rewrites `Attempt<Land>`,
-    because a second action moving it would leave two parts each deciding where it ends.
-  - *One owner per fact.* Where something ends up, whether it lives and what it costs are each
-    decided by one verb's Do; other parts change that through its Attempt.
-  - *A Do may nest an action it must see end.* When a Do's next step depends on a sub-action's
-    exit (a rider follows only a blow that landed), it brackets that action directly, caused by
-    its own, instead of pushing it. The sub-action still has its own Attempt and Done; the Do
-    never calls `state.run`, which would clear the turn mid-action.
-  - *Gone is interrupted.* An action whose participant is `Dead` or no longer exists ends
-    `Interrupted` and its Do never runs, so two parts spending the same thing (two shields'
-    ends, a twice-expired effect) cannot do it twice.
-  - *Only the turn's own actor pays.* An action costs energy only when its actor is the actor of
-    its root. A step back taken on someone else's turn costs the stepper nothing, as a riposte
-    costs nothing today.
-  - *Reactions are bounded.* A reaction more than `MAX_REACTIONS` deep from its root (3) ends
-    `Refused` (reason `exhausted`). Only reaction links count: a riposte's own `Damage` and
-    `Die` are its consequences, and counting them would refuse a counter-riposte one link
-    early. Without a bound, two fencers who never miss a perfect dodge
-    riposte each other until `MAX_COMMANDS_PER_STEP` clears both queues. A riposte may itself be
-    riposted (the owner's call): the cap is the only bound.
-  - *The actor's side hears first.* A Done fires at the actor, then at what it acted on, so in
-    a mutual reaction the actor's is queued first. That is deterministic, and accepted.
+- [decision] **Order and ownership.** A Do's pushes and a Done's pushes meet in one queue; the rules below keep them from fighting.
+- [decision] *A Do's consequences always come first.* The Do pushes before its Done fires, so whatever the Done's handlers push runs after them. `Done<V>` means the Do finished, not its consequences: `Done<Strike>` sees the target before `Damage` has run.
+- [decision] *Decide late* (order and ownership). A handler whose choice depends on how the Do's consequences turn out (finish a creature brought below half) either answers the consequence's own Done (`Done<Damage>`), or pushes an action whose Attempt makes the choice against the world as it is when it runs. It never decides from stale reads in the cause's Done.
+- [decision] *To stop or change a consequence, answer its Attempt; never race it.* A death ward refuses `Attempt<Die>`, because a heal pushed from `Done<Damage>` would queue behind the `Die` that `Damage`'s Do already pushed. A missile that sticks in its target rewrites `Attempt<Land>`, because a second action moving it would leave two parts each deciding where it ends.
+- [decision] *One owner per fact.* Where something ends up, whether it lives and what it costs are each decided by one verb's Do; other parts change that through its Attempt.
+- [decision] *A Do may nest an action it must see end.* When a Do's next step depends on a sub-action's exit (a rider follows only a blow that landed), it brackets that action directly, caused by its own, instead of pushing it. The sub-action still has its own Attempt and Done; the Do never calls `state.run`, which would clear the turn mid-action.
+- [decision] *Gone is interrupted.* An action whose participant is `Dead` or no longer exists ends `Interrupted` and its Do never runs, so two parts spending the same thing (two shields' ends, a twice-expired effect) cannot do it twice.
+- [decision] *Only the turn's own actor pays.* An action costs energy only when its actor is the actor of its root. A step back taken on someone else's turn costs the stepper nothing, as a riposte costs nothing today.
+- [decision] *Reactions are bounded.* A reaction more than `MAX_REACTIONS` deep from its root (3) ends `Refused` (reason `exhausted`). Only reaction links count: a riposte's own `Damage` and `Die` are its consequences, and counting them would refuse a counter-riposte one link early. Without a bound, two fencers who never miss a perfect dodge riposte each other until `MAX_COMMANDS_PER_STEP` clears both queues. A riposte may itself be riposted (the owner's call): the cap is the only bound.
+- [decision] *The actor's side hears first.* A Done fires at the actor, then at what it acted on, so in a mutual reaction the actor's is queued first. That is deterministic, and accepted.
 - [decision] **One turn's actions** live in `GameState.turn`, cleared when both queues drain and never saved. Commands carry only an `ActionId`, so `Command` stays `Copy`. A cause that outlives the turn (who poisoned you) is stored as data on what lasts (the effect), never as an id.
 - [decision] **Handlers see the action.** `event::Ctx` gains `blueprints`, `now`, `during: Option<&Action>` and `turn: &Turn`. Events stop carrying what a handler can work out (`Mastery`, `now`). `Ctx` is the one environment a handler gets: fixed, typed and grown only by an ADR. There is no service locator or container (owner's question; see Consequences).
 - [decision] **What it is, is data; how it reaches, is code.** A **means** (melee, missile, spell, psionic, environmental, poison) is a name in content and an id at runtime, as skills are. Each means says whether it rolls odds or always lands. Parts scope by means: `Footwork` answers melee and missile only. `DamageType` moves to data the same way. **Reach** is code, a small closed set: contact, flight, footprint, place (a tile's occupant or enterer) and self.

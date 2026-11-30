@@ -14,7 +14,7 @@ Qud-style parts react to events and change other entities.
 
 ## Decision
 - [decision] Input handlers and systems push `Command`s onto the queue on `GameState`. The applier in `game/src/command.rs` drains the queue and applies each one.
-- [why] The queue: mutating the hecs `World` from inside handlers fights the borrow checker (live query borrows) and makes bugs hard to trace.
+- [why] Mutations go through the queue because mutating the hecs `World` from inside handlers fights the borrow checker (live query borrows) and makes bugs hard to trace.
 - [decision] Handlers read state, drop their borrows, then write; follow-up effects are pushed as further commands rather than applied recursively.
 
 ## Consequences

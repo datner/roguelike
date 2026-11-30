@@ -14,9 +14,12 @@ Basic-memory gives every note a frontmatter block (title, type, permalink); keep
 ## Searching
 
 - Start a "why" or "what was decided" question with `items: ["observation"]`: every
-  `- [category] fact` line is indexed on its own, so ADRs' `[decision]`/`[why]` lines and memory
-  notes' `[rule]`/`[why]` lines come back as the answer, not as a whole note. Narrow with
-  `categories: ["decision"]` or `["why"]`. A decision a later ADR replaced is dated
+  `- [category] fact` line is indexed on its own, so it comes back as the answer, not as a whole
+  note. The categories: ADRs `[decision]`/`[why]`; memory notes `[rule]`/`[why]`/`[apply]`/
+  `[preference]`; the GDD `[rule]`, `[pillar]`, `[test]`, `[non-goal]`; the bible `[principle]`,
+  `[voice]`, `[check]`, `[fact]`; the glossary `[term]`; GDD and bible `[proposal]` (a `[Claude]`
+  line, not yet the owner's) and `[open]` (undecided). Narrow with `categories` or `path`
+  (`decisions`, `memory`, `gdd.md`). A decision a later ADR replaced is dated
   `@effective[from,to)` (shown with the hit): it held only then. Don't filter with `valid_at`:
   it drops every undated line, which is every decision still in force.
 - `mode: "text"` for an exact identifier (`HashMap`, a command name); the default hybrid for a

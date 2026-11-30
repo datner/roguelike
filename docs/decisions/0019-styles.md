@@ -47,7 +47,7 @@ how they act once developed (`docs/gdd.md`). Plan:
 - [decision] A style may also ask what is in hand: `wielding` lists skills the wielded weapon must have (read from the hand through `combat::blow_strike`'s default strike, not from the use).
 - [decision] Bow dancing follows nothing in particular (`follows: []`) while wielding a short bow, so a shot, a bash and a kick all train it, and the same kick with a sabre does not.
 - [decision] A use now also follows a style only if one of its skills is in one of the style's domains.
-- [why] The domain check, so casting a spell with a bow in hand trains no martial style.
+- [why] A use follows a style only if one of its skills is in the style's domains, so casting a spell with a bow in hand trains no martial style.
 - [decision] Existing styles behave as before.
 - [decision] A second principle, `SteadyClose`, waives point blank (ADR 0013); `style::principle` answers whether a followed style has one switched on.
 - [decision] A third principle, `Gather` (bow dancing from level 1): with every action its follower takes, arrows lying on or next to its tile go back in its quiver, free (`ammo::gather`, run where an action's energy is charged).
