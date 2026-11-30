@@ -3,7 +3,7 @@ permalink: roguelike/plans/log-colour
 title: log-colour
 type: note
 status: done
-open_slices: 1
+open_slices: 0
 ---
 
 # Plan: log-colour — a log that is read: colour, bands, the rail, and no cut lines
