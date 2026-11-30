@@ -1,0 +1,22 @@
+# floor: 14
+# question	expected path	mode
+why is the log coloured by class of line	plans/log-colour.md	observation
+what does a dive keep when you go down the stairs	plans/dives.md	observation
+why craft by properties instead of recipes	plans/crafting.md	observation
+why does salvage give the same every time	plans/salvage.md	observation
+why is help generated from the key bindings	plans/first-hour.md	observation
+why is every action bracketed in a Consider and a Do	decisions/0037-every-action-is-bracketed.md	observation
+why is randomness one stream per subsystem	decisions/0005-rng-streams.md	observation
+why does the gui stay on eframe	decisions/0031-stay-on-eframe.md	note
+why is field of view symmetric shadowcasting	decisions/0007-fov-and-ai-sight.md	note
+why is time stored as a start and a duration	decisions/0006-time-model.md	note
+where is ammunition nocked	MAP.md	note
+which tiles does an area spell cover	MAP.md	note
+where does the bracket of an action run	MAP.md	note
+where does the AI pick a command	MAP.md	note
+where does the save version live	MAP.md	note
+where is the flight of a thrown or fired thing worked out	MAP.md	note
+where does auto-explore choose the next step	MAP.md	note
+where is the player's field of view computed	MAP.md	note
+where does a foe get a free blow when you step out of reach	MAP.md	note
+where is a creature's health reduced by damage	MAP.md	note

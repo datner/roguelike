@@ -3,7 +3,7 @@ permalink: roguelike/plans/kb-upkeep
 title: kb-upkeep
 type: note
 status: open
-open_slices: 7
+open_slices: 6
 ---
 
 # Plan: kb-upkeep — the knowledge base answers "where in the code" and keeps its own shape
@@ -42,7 +42,7 @@ A search answers "why" from ADRs, plans, the GDD and the bible, but never "where
 
 ## Slices
 
-### 1. Question set and baseline — open (development)
+### 1. Question set and baseline — done (development)
 
 1. The script runs searches through the CLI; your own lookups while writing questions go through `bm_search` and `bm_read`. Run `bm tool search --help` once and settle the script's flags for a top-5 JSON result (`--json`, `--page-size 5`, `--compact`, `--items`).
 2. Write `scripts/kb-eval.tsv`: first line `# floor: N` (set in step 4), then tab-separated `question	expected path	mode`, where mode is `observation` (`--items observation`) or `note`. 20 questions: 10 "why"/"what was decided" whose answer is an ADR, plan or GDD line (include the plan-observations baseline three: log classes, what a dive keeps, crafting over properties), 10 "where in the code" whose expected path is `map.md` (MAP's path as `bm_search` returns it) and whose question names a behaviour, not a file (where ammunition is nocked, which tiles an area spell covers, where the bracket runs, where AI picks a command, where the save version lives, …). Confirm each expected answer by reading it.
@@ -52,6 +52,8 @@ A search answers "why" from ADRs, plans, the GDD and the bible, but never "where
 6. Mark this slice done, `scripts/check.sh docs kb-eval`, commit (`docs: kb-eval question set and baseline`).
 
 Done when: `scripts/check.sh kb-eval` passes and the baseline is written above.
+
+As built: baseline 14/20 (why 10/10, where 4/10); floor 14. `bm tool search` flags: `--json --compact --page-size 5 --items observation|note`; paths come from `.results[].file_path`. The "where" questions use mode `note` because MAP is not yet observations (slice 2 switches them to `observation`); MAP is `MAP.md`. Four "where" questions hit now (ammunition nocked, flight of a thrown thing, auto-explore, field of view); six miss (area spell, bracket, AI, save version, free blow, damage).
 
 ### 2. MAP as module observations — open (mechanical)
 

@@ -15,13 +15,15 @@
 #   when named (`nudge` or `full`): after adding or changing game tests that read content, and
 #   at a gate. Each step prints the seconds it took.
 #   steps:  fmt map plan-status decisions boundary connections plans links skills slice-budget rules
-#           clippy test-data test nudge
+#           clippy test-data test nudge kb-eval
+#   kb-eval runs scripts/kb-eval.sh, the search question set; like nudge it runs only when named
+#   (`kb-eval` or `full`), since it measures the docs, not the code.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 MAX_LINES=${CHECK_MAX_LINES:-120}
 
-STEPS=(fmt map plan-status decisions boundary connections plans links glossary skills slice-budget rules clippy test-data test nudge)
+STEPS=(fmt map plan-status decisions boundary connections plans links glossary skills slice-budget rules clippy test-data test nudge kb-eval)
 declare -A STEP_GROUPS=(
   [docs]="map plan-status decisions connections plans links glossary skills"
   [lint]="fmt map plan-status decisions boundary connections plans links glossary skills slice-budget rules clippy test-data"
@@ -60,7 +62,7 @@ if ((${#PKGS[@]} > 0)); then
 fi
 if (($# == 0)); then
   for step in "${STEPS[@]}"; do selected[$step]=1; done
-  unset "selected[nudge]"
+  unset "selected[nudge]" "selected[kb-eval]"
 fi
 for arg in "$@"; do
   if [[ -n ${STEP_GROUPS[$arg]:-} ]]; then
@@ -226,6 +228,8 @@ run test-data test_data
 run test     cargo test "${pkg_flags[@]}" --quiet
 # Game tests may not pin the shipped numbers: they run again on a copy with the numbers moved.
 run nudge    scripts/nudge.sh
+# docs/plans/kb-upkeep.md: the search question set, a floor on how many the docs still answer.
+run kb-eval  scripts/kb-eval.sh
 # The explicit last line: an empty or cut-off output (a backgrounded run) is never a pass.
 if ((failed)); then
   echo "FAIL: ${failed_steps[*]}"
