@@ -994,6 +994,7 @@ pub(crate) fn render_ground(state: &GameState, width: i32, height: i32) -> Grid<
     );
     let tiles = state.blueprints.tiles();
     let flag = |flags: &Grid<bool>, x, y| flags.get(x, y) == Some(&true);
+    let (salt, walls) = crate::surface::of_place(state);
     for screen_y in 0..camera.height {
         for screen_x in 0..camera.width {
             let (x, y) = camera.screen_to_world((screen_x, screen_y));
@@ -1019,6 +1020,13 @@ pub(crate) fn render_ground(state: &GameState, width: i32, height: i32) -> Grid<
                 Tile::Boulder => ('●', Rgb(175, 155, 125)),
                 Tile::Rope => ('|', Rgb(170, 120, 60)),
             };
+            // Floor, wall and chasm draw their still look (docs/plans/
+            // terrain-look.md): a glyph, and a shade of the colour above.
+            let (glyph, fg) =
+                crate::surface::look(&state.map, (x, y), salt, walls).map_or((glyph, fg), |look| {
+                    let shaded = |c: u8| (u16::from(c) * u16::from(look.shade) / 100) as u8;
+                    (look.glyph, Rgb(shaded(fg.0), shaded(fg.1), shaded(fg.2)))
+                });
             let remembered = state
                 .remembered_items
                 .get(x, y)
@@ -1781,9 +1789,20 @@ pub(crate) mod tests {
         // The whole room fits, so screen and world coordinates agree.
         let view = render_view(&state, 40, 20);
         let remembered = view.get(2, 1).unwrap();
-        assert_eq!((remembered.glyph, remembered.fg), ('.', Rgb(45, 45, 45)));
+        // Floor's still look (`surface`) picks its glyph and a shade of 90.
+        let floor = |x, y| {
+            let (salt, walls) = crate::surface::of_place(&state);
+            let look = crate::surface::look(&state.map, (x, y), salt, walls).unwrap();
+            (look.glyph, (90 * u16::from(look.shade) / 100) as u8)
+        };
+        let (glyph, grey) = floor(2, 1);
+        assert_eq!(
+            (remembered.glyph, remembered.fg),
+            (glyph, Rgb(grey / 2, grey / 2, grey / 2))
+        );
         let in_view = view.get(10, 1).unwrap();
-        assert_eq!((in_view.glyph, in_view.fg), ('.', Rgb(90, 90, 90)));
+        let (glyph, grey) = floor(10, 1);
+        assert_eq!((in_view.glyph, in_view.fg), (glyph, Rgb(grey, grey, grey)));
         let never_seen = view.get(38, 18).unwrap();
         assert_eq!(never_seen.glyph, ' ');
     }
@@ -1816,10 +1835,16 @@ pub(crate) mod tests {
             tint: Rgb(255, 150, 50),
             strength_bp: crate::light::strength_bp(crate::light::fade(81.0, 11.0), 2_000.0),
         };
+        let grey = |state: &GameState, x, y| {
+            let (salt, walls) = crate::surface::of_place(state);
+            let look = crate::surface::look(&state.map, (x, y), salt, walls).unwrap();
+            let grey = (90 * u16::from(look.shade) / 100) as u8;
+            Rgb(grey, grey, grey)
+        };
         assert_eq!(
             (lit.fg, lit.bg),
             (
-                crate::light::tint(Rgb(90, 90, 90), glow),
+                crate::light::tint(grey(&state, 10, 1), glow),
                 crate::light::tint(Rgb(0, 0, 0), glow)
             )
         );
@@ -1831,7 +1856,7 @@ pub(crate) mod tests {
         crate::time::take_turn(&mut state, PlayerAction::Wait);
         assert_eq!(state.visible.get(12, 1), Some(&false));
         let unlit = *render_view(&state, 40, 20).get(5, 1).unwrap();
-        assert_eq!((unlit.fg, unlit.bg), (Rgb(90, 90, 90), Rgb(0, 0, 0)));
+        assert_eq!((unlit.fg, unlit.bg), (grey(&state, 5, 1), Rgb(0, 0, 0)));
     }
 
     fn knife_at(state: &mut GameState, x: i32, y: i32) -> Entity {

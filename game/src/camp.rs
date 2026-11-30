@@ -26,6 +26,9 @@ struct CampDef {
     /// absent, nothing is fixed.
     #[serde(default)]
     first_dive: Option<FirstDive>,
+    /// How its walls are drawn (`surface::Walls`).
+    #[serde(default)]
+    walls: crate::surface::Walls,
 }
 
 /// What a lineage's first dive is fixed to, until its character first comes
@@ -55,6 +58,8 @@ pub struct Camp {
     pub ruins: Vec<(i32, i32)>,
     /// The first dive's fix, if content has one.
     pub first_dive: Option<FirstDive>,
+    /// How its walls are drawn.
+    pub walls: crate::surface::Walls,
 }
 
 /// The fix on `state`'s first dive, while it holds: the camp has one, and this character is a
@@ -198,6 +203,7 @@ fn parse(def: CampDef, blueprints: &Blueprints) -> Result<Camp, BlueprintError> 
         entrances,
         ruins,
         first_dive: def.first_dive,
+        walls: def.walls,
     })
 }
 
@@ -220,6 +226,7 @@ pub(crate) mod tests {
             ],
             entrances: BTreeMap::from([('1', "Test".to_string())]),
             first_dive: None,
+            walls: crate::surface::Walls::default(),
         };
         parse(def, &test_blueprints()).unwrap()
     }
@@ -242,6 +249,7 @@ pub(crate) mod tests {
             layout: layout.iter().map(|row| row.to_string()).collect(),
             entrances: BTreeMap::from([('1', dungeon.to_string())]),
             first_dive: None,
+            walls: crate::surface::Walls::default(),
         };
         let blueprints = test_blueprints();
         let fails = |layout: &[&str], dungeon: &str, why: &str| {
@@ -267,6 +275,7 @@ pub(crate) mod tests {
             layout: layout.iter().map(|row| row.to_string()).collect(),
             entrances: BTreeMap::new(),
             first_dive: None,
+            walls: crate::surface::Walls::default(),
         };
         let camp = parse(def(&["x...x@x.x"]), &data).unwrap();
         assert_eq!(camp.ruins, [(4, 0), (6, 0), (8, 0), (0, 0)]);
@@ -634,6 +643,7 @@ pub(crate) mod tests {
                 phase: phase.to_string(),
                 dungeon: dungeon.to_string(),
             }),
+            walls: crate::surface::Walls::default(),
         };
         let Err(BlueprintError::BadCamp(why)) = parse(def("Nowhere", "Test"), &blueprints) else {
             panic!("unknown phase");

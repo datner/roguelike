@@ -317,8 +317,9 @@ pub fn render_layers(state: &GameState, width: i32, height: i32, flicker: Flicke
             let Some(cell) = cells.get_mut(x, y) else {
                 continue;
             };
-            // Only the bare terrain: a thing hovering over it keeps its glyph.
-            if cell.glyph != ':' {
+            // Only the bare terrain (`surface` leaves its inside blank): a
+            // thing hovering over it keeps its glyph.
+            if !matches!(cell.glyph, ':' | ' ') {
                 continue;
             }
             if rim {
@@ -429,7 +430,10 @@ mod tests {
         let who = *state.world.get::<&SpawnSeq>(state.player).unwrap();
         assert_eq!(player.who, who);
         let ground = *layers.cells.get(player.screen.0, player.screen.1).unwrap();
-        assert_eq!(ground.glyph, '.', "the ground beneath, not the creature");
+        assert!(
+            matches!(ground.glyph, '.' | '·'),
+            "the ground beneath, not the creature"
+        );
         let (flat, _) = layers.clone().flat();
         let drawn = *flat.get(player.screen.0, player.screen.1).unwrap();
         assert_eq!(drawn.glyph, player.cell.glyph);

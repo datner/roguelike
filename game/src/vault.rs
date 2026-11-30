@@ -583,6 +583,7 @@ mod tests {
     fn dungeon() -> Dungeon {
         Dungeon {
             vaults: 1,
+            walls: Default::default(),
             floors: 9,
             landing_every: 3,
             encounters: Vec::new(),

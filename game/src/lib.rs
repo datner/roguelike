@@ -74,6 +74,7 @@ pub mod sprint;
 pub mod state;
 mod strike;
 pub mod style;
+pub mod surface;
 pub mod technique;
 pub mod telling;
 pub mod thought;

@@ -18,6 +18,7 @@
     // Fallen masonry in the halls: a step onto it costs double
     // (docs/plans/fights-2.md).
     rubble: 5,
+    walls: Masonry,
     // Groups (see Caves.ron): `members` front line first.
     encounters: [
         (members: [(blueprint: "Goblin", count: 2)], count: 2),

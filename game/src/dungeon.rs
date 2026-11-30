@@ -56,6 +56,9 @@ pub struct Dungeon {
     /// Vaults rolled on each floor (docs/plans/vaults.md).
     #[serde(default)]
     pub vaults: u32,
+    /// How its walls are drawn (docs/plans/terrain-look.md).
+    #[serde(default)]
+    pub walls: crate::surface::Walls,
 }
 
 impl Dungeon {
@@ -427,6 +430,7 @@ pub(crate) mod tests {
             rubble: 0,
             boulders: 0,
             vaults: 0,
+            walls: Default::default(),
             encounters: vec![Encounter {
                 per_floor: 1,
                 ..Encounter::of(&[("Goblin", 1)], 6)

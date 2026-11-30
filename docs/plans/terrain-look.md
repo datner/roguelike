@@ -3,7 +3,7 @@ permalink: roguelike/plans/terrain-look
 title: terrain-look
 type: plan
 status: open
-open_slices: 2
+open_slices: 1
 ---
 
 # Plan: terrain-look
@@ -99,7 +99,7 @@ The masonry glyphs, by which of N, E, S, W it joins toward:
 
 Done when: the tests above and the existing `dive` tests pass, `bench/report.*` is committed, `scripts/check.sh --changed` is green, and the slice is marked done and committed.
 
-### 2. Ground look and walls — open (development)
+### 2. Ground look and walls — done (development)
 
 - Add `game/src/surface.rs` with:
 

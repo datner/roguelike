@@ -233,6 +233,8 @@ is two boulders east of the hero and two rubble tiles west (`gui/tests/snapshots
   `death`'s run is a real death (auto-explore and waiting on the first floor until a goblin
   kills the hero), so it is exact for this fixture only.
 
+Ground look (docs/plans/terrain-look.md): floor, wall and chasm draw a still glyph and shade from `game/src/surface.rs`, a hash of the tile's position and the place, never an RNG. Floor is `.` (`·` on 15%) at 80 to 100% of its grey, darker against a wall or by deep water: brightness, never hue. A cave wall is `#` at 85 to 100%; a Castle wall (`walls: Masonry`) is box lines (`═ ║ ╔ ╗ ╚ ╝ ╠ ╣ ╦ ╩ ╬`, `■` alone) joined to its neighbouring faces and doors. A chasm's rim is `:` (`░` where light meets it) and its inside blank, black.
+
 ## Rulings
 
 The owner, 2026-11-16, on the first mock shots (full text: plan `look`, Decisions).
