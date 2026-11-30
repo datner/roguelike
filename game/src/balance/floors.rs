@@ -1558,7 +1558,7 @@ mod tests {
 
     #[test]
     fn the_bot_fights_and_learns() {
-        let run = super::dive(&data(), (&bumper(), Level::Start), &caves(2), 1, false).unwrap();
+        let run = super::dive(&data(), (&bumper(), Level::Start), &caves(2), 3, false).unwrap();
         let fights: usize = run.floors.iter().map(|floor| floor.fights.len()).sum();
         assert!(fights > 0, "goblins prowl the caves: {run:?}");
         assert!(run.floors.iter().any(|floor| floor.xp_total() > 0));

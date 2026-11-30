@@ -47,6 +47,13 @@ pub fn lay_shapes(state: &mut GameState, at: (i32, i32), seed: u64) -> (i32, i32
     for e in doomed {
         let _ = state.world.despawn(e);
     }
+    // What the real floor showed around the arena is forgotten, so the shot
+    // holds the arena and nothing outside its walls.
+    for y in at.1 - 8..at.1 + h + 8 {
+        for x in at.0 - 8..at.0 + w + 8 {
+            state.seen.set(x, y, false);
+        }
+    }
     let rooms = [
         (Tile::Chasm, (0, 0)),
         (Tile::DeepWater, (1, 0)),

@@ -236,7 +236,7 @@ pub(crate) fn sample_room(tile: Tile, width: i32, height: i32, seed: u64) -> Map
         Tile::Chasm => 9,
         Tile::DeepWater => 12,
         Tile::Grass => 14,
-        _ => 6,
+        _ => 10,
     };
     let mut room = Map::new(width, height, Tile::Wall);
     for attempt in 0..400 {
@@ -257,7 +257,18 @@ pub(crate) fn sample_room(tile: Tile, width: i32, height: i32, seed: u64) -> Map
             .flat_map(|y| (0..width).map(move |x| (x, y)))
             .filter(|&(x, y)| room.get(x, y) == Some(&tile))
             .count();
-        if made >= wanted {
+        // A rift must also bend: wider and taller than a straight band.
+        let (mut xs, mut ys) = ((99, -99), (99, -99));
+        for y in 0..height {
+            for x in 0..width {
+                if room.get(x, y) == Some(&tile) {
+                    xs = (xs.0.min(x), xs.1.max(x));
+                    ys = (ys.0.min(y), ys.1.max(y));
+                }
+            }
+        }
+        let bends = tile != Tile::Chasm || (xs.1 - xs.0 >= 3 && ys.1 - ys.0 >= 3);
+        if made >= wanted && bends {
             break;
         }
     }
@@ -351,14 +362,16 @@ fn rift_shape(map: &Map, rng: &mut Pcg64) -> Vec<(i32, i32)> {
             break;
         }
         shape.push(pos);
-        if step > 0 && rng.random_range(0..2) == 0 {
+        if step > 0 && rng.random_range(0..5) == 0 {
             let (dx, dy) = DIRS8[dir];
             let side = (pos.0 - dy, pos.1 + dx);
             if plain(map, side) {
                 shape.push(side);
             }
         }
-        if rng.random_range(0..3) == 0 {
+        // Bends often, or a crack of 6 steps lies as a straight band that
+        // reads as a block.
+        if rng.random_range(0..2) == 0 {
             dir = (dir + if rng.random_range(0..2) == 0 { 1 } else { 7 }) % 8;
         }
         pos = (pos.0 + DIRS8[dir].0, pos.1 + DIRS8[dir].1);
@@ -1020,7 +1033,7 @@ mod tests {
 
     #[test]
     fn a_rift_is_one_connected_line() {
-        let mut long = 0;
+        let (mut long, mut bent) = (0, 0);
         for seed in 0..40 {
             let map = made(seed, |m, r| rift(m, r, 1, (-9, -9), None, Tile::Chasm));
             let tiles = tiles_of(&map, Tile::Chasm);
@@ -1036,9 +1049,16 @@ mod tests {
                     .iter()
                     .fold((99, -99), |(a, b), t| (a.min(t.1), b.max(t.1)));
                 assert!((x1 - x0).max(y1 - y0) >= 4, "seed {seed}: a line");
+                if x1 - x0 >= 2 && y1 - y0 >= 2 {
+                    bent += 1;
+                }
             }
         }
         assert!(long >= 10, "most rifts run their length");
+        assert!(
+            bent * 2 >= long,
+            "rifts wander, not a straight band: {bent}/{long}"
+        );
     }
 
     #[test]
