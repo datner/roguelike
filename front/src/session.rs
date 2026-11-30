@@ -1016,16 +1016,13 @@ mod tests {
         assert_eq!(verbs(&session).last(), Some(&"help"));
         // Round the tents to the caves' entrance (data/camp.ron); one step
         // short of it there is nothing to enter.
-        for (dir, steps) in [(Dir::N, 3), (Dir::E, 13)] {
+        for (dir, steps) in [(Dir::N, 2), (Dir::E, 22)] {
             for _ in 0..steps {
                 session.handle(Input::Game(InputEvent::Move(dir)));
             }
         }
-        for _ in 0..3 {
-            session.handle(Input::Game(InputEvent::Move(Dir::S)));
-        }
         assert!(!verbs(&session).contains(&"enter"));
-        session.handle(Input::Game(InputEvent::Move(Dir::E)));
+        session.handle(Input::Game(InputEvent::Move(Dir::N)));
         let prompts = session.prompts();
         assert_eq!(prompts[0].action, Input::Game(InputEvent::Descend));
         assert_eq!(prompts[0].verb, "enter");
@@ -1084,7 +1081,7 @@ mod tests {
         session.handle(Input::List(OverlayInput::Down));
         session.handle(Input::List(OverlayInput::Select));
         // Round the tents to the caves' entrance (data/camp.ron), then down.
-        let moves = [(Dir::N, 3), (Dir::E, 14), (Dir::S, 3)];
+        let moves = [(Dir::N, 2), (Dir::E, 22), (Dir::N, 1)];
         for (dir, steps) in moves {
             for _ in 0..steps {
                 session.handle(Input::Game(InputEvent::Move(dir)));
@@ -1136,8 +1133,9 @@ mod tests {
         assert!(!session.status().contains("Drawn"), "no hostile: it waits");
         assert_ne!(last_log(&session), "You draw.");
 
-        let at = game::testing::hostile_along(&mut session.state, "Goblin", (1, 0), 3);
-        assert!(at.is_some());
+        // West: east of the arrival are the workbench and the pool (camp.ron).
+        let at = game::testing::hostile_along(&mut session.state, "Goblin", (-1, 0), 3);
+        assert_eq!(at.map(|(x, _)| (x - 18).abs()), Some(3), "three tiles off");
         session.handle(Input::Game(InputEvent::Wait));
         assert_eq!(last_log(&session), "You draw.");
         assert!(session.status().contains("Drawn"), "{}", session.status());
@@ -1873,13 +1871,18 @@ mod tests {
     }
 
     /// A camp with a sleeping group of three goblins, hearing three tiles,
-    /// at least five away.
+    /// at least four away to the west: beside the way a run takes to the
+    /// unseen west end of camp (data/camp.ron).
     fn camp_with_sleepers() -> (Session, Vec<(i32, i32)>) {
         let mut state = state();
-        let group = game::testing::sleeping_group(&mut state, "Goblin", 3, 5, 3);
+        let group = sleepers_west(&mut state);
         assert_eq!(group.len(), 3, "room for the group");
 
         (Session::new(state, "hero"), group)
+    }
+
+    fn sleepers_west(state: &mut GameState) -> Vec<(i32, i32)> {
+        game::testing::sleeping_group_toward(state, "Goblin", 3, 4, 3, (-1, 0))
     }
 
     fn lines(session: &Session) -> Vec<String> {
@@ -1914,7 +1917,7 @@ mod tests {
                     "{me:?} heard {x},{y}"
                 );
             }
-            passed |= group.iter().all(|&(x, _)| me.0 > x);
+            passed |= group.iter().all(|&(x, _)| me.0 < x);
         }
         assert!(passed, "it walked past all of them");
         assert!(stops >= 1, "a sleeper first seen stopped the run");
@@ -1933,7 +1936,7 @@ mod tests {
         );
         // The same group, woken: now a run stops for them.
         let mut state = state();
-        game::testing::sleeping_group(&mut state, "Goblin", 3, 5, 3);
+        sleepers_west(&mut state);
         game::testing::wake_all(&mut state);
         let mut session = Session::new(state, "hero");
         session.handle(Input::Game(InputEvent::Explore));
@@ -2013,7 +2016,7 @@ mod tests {
                 }
             }
         };
-        let to_castle = [(Dir::N, 3), (Dir::W, 12), (Dir::S, 3)];
+        let to_castle = [(Dir::N, 2), (Dir::W, 14), (Dir::N, 1), (Dir::W, 1)];
 
         // The other entrance is refused, with a reason.
         session.handle(Input::Game(InputEvent::WaitForPhase));
@@ -2025,7 +2028,10 @@ mod tests {
         assert!(lines(&session).len() > before, "a refusal is a reason");
 
         // The fixed entrance's dive starts, and each hint shows at most once over it.
-        walk(&mut session, &[(Dir::N, 3), (Dir::E, 26), (Dir::S, 3)]);
+        walk(
+            &mut session,
+            &[(Dir::E, 1), (Dir::S, 1), (Dir::E, 36), (Dir::N, 1)],
+        );
         session.handle(Input::Game(InputEvent::Descend));
         assert!(
             !session.status().starts_with("Camp"),
@@ -2059,10 +2065,10 @@ mod tests {
             session.status(),
             lines(&session).first()
         );
-        // From the caves' entrance to the castle's.
+        // Home is the arrival again; from there to the castle's entrance.
         session.handle(Input::Game(InputEvent::WaitForPhase));
         session.handle(Input::List(OverlayInput::Select));
-        walk(&mut session, &[(Dir::N, 3), (Dir::W, 26), (Dir::S, 3)]);
+        walk(&mut session, &to_castle);
         session.handle(Input::Game(InputEvent::Descend));
         assert!(
             !session.status().starts_with("Camp"),
@@ -2089,7 +2095,7 @@ mod tests {
         press(&mut session, Input::Game(InputEvent::WaitForPhase));
         press(&mut session, Input::List(OverlayInput::Select));
         // Round the tents to the caves' entrance (data/camp.ron), then down.
-        for (dir, steps) in [(Dir::N, 3), (Dir::E, 14), (Dir::S, 3)] {
+        for (dir, steps) in [(Dir::N, 2), (Dir::E, 22), (Dir::N, 1)] {
             for _ in 0..steps {
                 press(&mut session, Input::Game(InputEvent::Move(dir)));
             }
@@ -2128,7 +2134,12 @@ mod tests {
         for text in [&account.heading, &account.told, &account.life] {
             assert!(!text.to_lowercase().contains("you"), "{text}");
         }
-        assert!(account.told.contains("hero"), "{}", account.told);
+        // Lowercased: the name opens a sentence as often as not.
+        assert!(
+            account.told.to_lowercase().contains("hero"),
+            "{}",
+            account.told
+        );
         assert_eq!(session.death_panel().unwrap().told, account.told);
         press(&mut session, Input::Any);
         for line in seen.borrow().iter() {

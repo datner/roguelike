@@ -238,7 +238,7 @@ fn a_full_map_view_draws_in_under_eight_milliseconds() {
     use std::time::Duration;
 
     let mut harness = window("frame-time");
-    type_text(&mut harness, &format!("kkk{}jjj>", "l".repeat(14)));
+    type_text(&mut harness, &format!("kk{}k>", "l".repeat(22)));
     let start = harness.state().started;
     let frames = 100;
     let begun = Instant::now();

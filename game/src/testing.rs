@@ -138,15 +138,31 @@ pub fn unbalance(state: &mut GameState, at: (i32, i32)) -> bool {
 }
 
 /// `count` of blueprint `name` asleep (`Sleeps` with this `hears`, no ambush
-/// bonus) on the nearest open, empty tiles at least `from` tiles from the
-/// player, ring by ring and by rows within a ring: a sleeping group to explore
-/// round or to look at. Where each lies.
+/// bonus), lying together: the first on the nearest open, empty tile in the
+/// player's view (not in grass, which hides who lies in it) at least `from`
+/// tiles from the player, the rest on the nearest such tiles to it, each ring
+/// by rows. A sleeping group to explore round or to look at: in view, because
+/// a run walks round only the sleepers it sees, and together, so there is a
+/// side of it to pass to. Where each lies.
 pub fn sleeping_group(
     state: &mut GameState,
     name: &str,
     hears: i32,
     from: i32,
     count: usize,
+) -> Vec<(i32, i32)> {
+    sleeping_group_toward(state, name, hears, from, count, (0, 0))
+}
+
+/// `sleeping_group`, its first sleeper on the player's `toward` side (a sign
+/// per axis, 0 for either): a group lying where a run will pass it.
+pub fn sleeping_group_toward(
+    state: &mut GameState,
+    name: &str,
+    hears: i32,
+    from: i32,
+    count: usize,
+    toward: (i32, i32),
 ) -> Vec<(i32, i32)> {
     let Some(me) = state
         .world
@@ -156,28 +172,44 @@ pub fn sleeping_group(
     else {
         return Vec::new();
     };
+    let far = |at: (i32, i32), to: (i32, i32)| (at.0 - to.0).abs().max((at.1 - to.1).abs());
+    let fits = |state: &GameState, (x, y): (i32, i32)| {
+        far((x, y), me) >= from
+            && crate::map::Tile::is_open(state.map.get(x, y))
+            && crate::map::Tile::is_transparent(state.map.get(x, y))
+            && state.visible.get(x, y) == Some(&true)
+            && !crate::spell::occupied(&state.world, (x, y))
+    };
+    // Tiles round `center` from ring `start` outward, each ring by rows.
+    let reach = state.map.width.max(state.map.height);
+    let rings = move |center: (i32, i32), start: i32| {
+        (start..=start + reach).flat_map(move |ring| {
+            (center.1 - ring..=center.1 + ring).flat_map(move |y| {
+                (center.0 - ring..=center.0 + ring)
+                    .map(move |x| (x, y))
+                    .filter(move |&at| far(at, center) == ring)
+            })
+        })
+    };
+    let side = |at: (i32, i32)| {
+        (at.0 - me.0).signum() * toward.0 >= toward.0.abs()
+            && (at.1 - me.1).signum() * toward.1 >= toward.1.abs()
+    };
+    let Some(first) = rings(me, from).find(|&at| side(at) && fits(state, at)) else {
+        return Vec::new();
+    };
     let mut placed = Vec::new();
-    for ring in from.. {
-        if ring > from + state.map.width.max(state.map.height) || placed.len() == count {
+    for at in std::iter::once(first).chain(rings(first, 1)) {
+        if placed.len() == count {
             break;
         }
-        for y in me.1 - ring..=me.1 + ring {
-            for x in me.0 - ring..=me.0 + ring {
-                let on_ring = (x - me.0).abs().max((y - me.1).abs()) == ring;
-                let open = crate::map::Tile::is_open(state.map.get(x, y));
-                if placed.len() < count
-                    && on_ring
-                    && open
-                    && !crate::spell::occupied(&state.world, (x, y))
-                {
-                    let spawn = Spawn::blueprint(name)
-                        .at(x, y)
-                        .with(crate::entity::Sleeps { hears, hit_bp: 0 })
-                        .with(crate::entity::Dozing);
-                    if state.spawn(spawn).is_ok() {
-                        placed.push((x, y));
-                    }
-                }
+        if fits(state, at) {
+            let spawn = Spawn::blueprint(name)
+                .at(at.0, at.1)
+                .with(crate::entity::Sleeps { hears, hit_bp: 0 })
+                .with(crate::entity::Dozing);
+            if state.spawn(spawn).is_ok() {
+                placed.push(at);
             }
         }
     }

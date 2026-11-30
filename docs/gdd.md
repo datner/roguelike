@@ -328,7 +328,7 @@ Three sources.
 
 ## Camp
 
-- [rule] **Camp starts as yours alone.** A fire, a workbench, a pot, a stash, and whatever earlier lives left in ruins. (For a lineage's first character, see "The first dive".) **Now:** one room with a workbench and three ruin slots.
+- [rule] **Camp starts as yours alone.** A fire, a workbench, a pot, a stash, and whatever earlier lives left in ruins. (For a lineage's first character, see "The first dive".) **Now:** a clearing under rock (`data/camp.ron`, laid with the vaults' legend): a workbench beside a pool, glades, rubble and boulders at the cliffs' foot, three ruin slots near the middle, the Castle's way down at the west end and the Caves' at the east.
 - [rule] **Before a dive**, each in one action at most: which dungeon, the meal, the teller, a teaching.
 - [rule] **Settlers come for reasons**, each a condition over the lineage. A handful of people, each with a role (teacher, trader, healer, storyteller), a reason and a few beliefs. They arrive from the first retirement on.
 - [rule] **Places last; people change.** A settler founds a place (an inn, a shrine, a forge, a library) and it outlives them. After a short gap the same person, older; after a medium one a named successor; after a long one the place is abandoned or taken up by a newcomer.

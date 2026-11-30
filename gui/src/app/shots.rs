@@ -12,7 +12,7 @@ use crate::testing::{WINDOW, harness, press_key, set_clock, setup, type_text, wi
 use super::*;
 
 /// Every shot, in the order they render.
-const SHOTS: [&str; 40] = [
+const SHOTS: [&str; 41] = [
     "menu",
     "origins",
     "play",
@@ -41,6 +41,7 @@ const SHOTS: [&str; 40] = [
     "chasm",
     "terrain",
     "pit",
+    "camp",
     "slide",
     "blow",
     "dying",
@@ -241,7 +242,7 @@ const RIM_VIEW: (i32, i32) = (100, 40);
 /// auto-explore's steps fall due.
 fn explore_until(name: &str, done: impl Fn(&App) -> bool) -> Option<Harness<'static, App>> {
     let mut harness = window(name);
-    type_text(&mut harness, &format!("kkk{}jjj>", "l".repeat(14)));
+    type_text(&mut harness, &format!("kk{}k>", "l".repeat(22)));
     let start = harness.state().started;
     for k in 0..3000_u32 {
         if done(harness.state()) {
@@ -479,10 +480,10 @@ fn scene(name: &str) -> Harness<'static, App> {
             type_text(&mut harness, "W");
             press_key(&mut harness, egui::Key::ArrowDown);
         }
-        // Round the tents to the camp's entrance (data/camp.ron), then down.
-        "floor" => type_text(&mut harness, &format!("kkk{}jjj>", "l".repeat(14))),
-        // The same round the tents, west to the castle's entrance.
-        "castle" => type_text(&mut harness, &format!("kkk{}jjj>", "h".repeat(12))),
+        // Along the clearing's row 4 to the camp's entrance (data/camp.ron), then down.
+        "floor" => type_text(&mut harness, &format!("kk{}k>", "l".repeat(22))),
+        // The same, west to the castle's entrance.
+        "castle" => type_text(&mut harness, &format!("kk{}kh>", "h".repeat(14))),
         "effects" => {
             // A tenth of the way into their rise.
             let fx = effects_around(player_tile(&mut harness));
@@ -606,8 +607,8 @@ fn slide_sheet() -> RgbaImage {
 pub(super) fn first_floor(setup: &front::title::Setup) -> game::GameState {
     let blueprints = game::Blueprints::load(&setup.data_dir).unwrap();
     let mut state = game::GameState::new(3, blueprints).unwrap();
-    // Round the tents to the camp's entrance (data/camp.ron), then down.
-    let path = [(game::Dir::N, 3), (game::Dir::E, 14), (game::Dir::S, 3)];
+    // Along the clearing's row 4 to the Caves' entrance (data/camp.ron), then down.
+    let path = [(game::Dir::N, 2), (game::Dir::E, 22), (game::Dir::N, 1)];
     for (dir, times) in path {
         for _ in 0..times {
             game::take_turn(&mut state, game::PlayerAction::Move(dir));

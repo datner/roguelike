@@ -2,8 +2,8 @@
 permalink: roguelike/plans/terrain-look
 title: terrain-look
 type: plan
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 
 # Plan: terrain-look
@@ -140,7 +140,7 @@ pub(crate) fn look(map: &Map, at: (i32, i32), salt: u64, walls: Walls) -> Option
 
 Done when: the tests above pass, `scripts/check.sh --changed` is green, the changed shots are updated, and the slice is marked done and committed.
 
-### 3. The new camp — open (development)
+### 3. The new camp — done (development)
 
 - In `game/src/camp.rs`'s layout parsing, read each character through `vault::mark`: `Mark::Tile` lays that tile; `=`, `@` and `x` are read before `mark` as now; a `Mark::Thing(c)` is an entrance only if `c` is a key of `entrances`, and is otherwise a `BlueprintError` naming the character and its row. `Mark::Keep` (a space) is an error at camp.
 - Replace `layout` in `data/camp.ron` with the picture in Decisions (Camp). Update the file's header comment to say the vaults' legend applies.
@@ -159,18 +159,16 @@ The main session doesn't look at shots itself (memory: Slices by tier). After ea
 
 - Slice 1: Is any chasm, pool, grass or rubble patch a plain square? Do chasms run as lines and pools look rounded? Is rubble against walls?
 - Slice 2: Do Castle walls show as joined lines with no gaps at corners or doors? Do cave walls vary in brightness? Is any colour other than the palette's on floor or wall? Is the inside of a chasm black?
-- Slice 3: Does camp show the pool, the glades, rubble along the cliffs, and both entrances at the ends? Is the player in reach of both?
+- Slice 3: Does camp show the pool, the glades, rubble along the cliffs, and both entrances at the ends? Is there an open walk from the player to each entrance?
 
-## Slice 3 state (2026-11-30, blocked: tier)
+## Slice 3 departures (2026-11-30)
 
-Slices 1 and 2 are done and image-checked (7412ee3, ece7631, 98f2de4, 6335aec, 869196c). Slice 3's work is in the tree, **uncommitted**: `game/src/camp.rs` (layout read through `vault::mark`, two tests), `data/camp.ron` (44x12 clearing), `fixtures/data/camp.ron` (camp only; a full `scripts/fixtures.sh` pulls ~40 drifted files and breaks front tests, so don't run it), the fixed-coordinate camp walks in `front/src/session.rs` (six sites), `gui/src/app/shots.rs`, `gui/src/app/tests.rs`, and a new `camp` shot (`SHOTS` is 41). Entrances: Castle `2` at (3,3), Caves `1` at (40,3), player `@` (18,6), workbench (19,6).
-
-Open for the design tier:
-- Three tests still red because `game::testing::sleeping_group` (`from` 5, `hears` 3) puts sleepers at distance 3 and out of sight in the open clearing: `explore_passes_a_sleeping_group_and_stops_once_one_wakes`, `looking_at_a_sleeper_says_it_is_asleep`, `waiting_with_a_bow_and_a_hostile_in_view_draws_and_a_step_clears_it`. Decide the placement (larger `from`, a chosen quarter, or `map::tests::room`); don't weaken them.
-- The Image check "player in reach of both entrances" fails by the plan's own picture: the player is 14 steps from the Castle entrance and 22 from the Caves one. Decide whether the check or the layout moves.
-- Walks by fixed coordinates remain in `front`/`gui`; the plan wants `Camp::entrance_at`, which they have no handle on.
-- Not yet run: `a_first_life_needs_no_wiki` recheck, `text::tests`, shots `--check`/`--update`, GDD camp "Now:" line, `cargo balance`, `check.sh full`.
-- Fixtures have drifted far from `data/`; refreshing them is its own slice.
+- [decision] **A test's sleeping group lies together, in view.** `game::testing::sleeping_group` puts its first sleeper on the nearest seen, see-through tile at `from` and the rest nearest to it; `sleeping_group_toward` also picks the player's side for the first. The explore test lays its group west at 4, where the run to the unseen west end passes it.
+- [why] The ring scan by rows dropped sleepers into glades (grass hides who lies in it) and on both sides of the player, so a run could neither see them nor pass them all. A group is together and seen by what the helper is for.
+- [decision] **The layout stays; the image check moves.** "In reach of both" means an open walk to each entrance, not a short one: the clearing puts the Castle's way 14 steps west and the Caves' 22 east, as the picture in Decisions (Camp) does.
+- [decision] **Camp walks in `front`/`gui` tests keep fixed legs.** They drive a `Session` by key, with no handle on `Camp::entrance_at`; each names `data/camp.ron`. Coming home lands on `@`, so the way back to the Castle is the same walk as the first.
+- Fixtures: only `fixtures/data/camp.ron` was refreshed. A whole `scripts/fixtures.sh` pulls ~40 drifted files and breaks front tests; refreshing them is its own slice.
+- No content, combat or skill number moved, so no `cargo balance`.
 
 ## Out of scope
 

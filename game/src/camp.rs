@@ -163,8 +163,6 @@ fn parse(def: CampDef, blueprints: &Blueprints) -> Result<Camp, BlueprintError> 
     for (y, row) in (0..).zip(&def.layout) {
         for (x, ch) in (0..).zip(row.chars()) {
             let tile = match ch {
-                '#' => Tile::Wall,
-                '.' => Tile::Floor,
                 '=' => Tile::Workbench,
                 'x' => {
                     ruins.push((x, y));
@@ -176,13 +174,21 @@ fn parse(def: CampDef, blueprints: &Blueprints) -> Result<Camp, BlueprintError> 
                     }
                     Tile::Floor
                 }
-                other => {
-                    let dungeon = def.entrances.get(&other).ok_or_else(|| {
-                        bad(format!("{other:?} is not a wall, floor or entrance"))
-                    })?;
-                    entrances.push(((x, y), dungeon.clone()));
-                    Tile::StairsDown
-                }
+                other => match crate::vault::mark(other) {
+                    crate::vault::Mark::Tile(tile) => tile,
+                    crate::vault::Mark::Thing(key) => {
+                        let dungeon = def.entrances.get(&key).ok_or_else(|| {
+                            bad(format!(
+                                "{key:?} in row {y} is not a terrain mark or an entrance"
+                            ))
+                        })?;
+                        entrances.push(((x, y), dungeon.clone()));
+                        Tile::StairsDown
+                    }
+                    crate::vault::Mark::Keep => {
+                        return Err(bad(format!("a space in row {y} lays nothing")));
+                    }
+                },
             };
             map.set(x, y, tile);
         }
@@ -264,6 +270,39 @@ pub(crate) mod tests {
         fails(&["..1"], "Test", "no @");
         fails(&["@.?"], "Test", "'?'");
         fails(&["@.1"], "Lair", "unknown dungeon");
+    }
+
+    #[test]
+    fn a_camp_layout_lays_terrain_by_the_vault_legend() {
+        let def = CampDef {
+            arrival: String::new(),
+            first_arrival: Vec::new(),
+            layout: vec!["@\"~,1".to_string()],
+            entrances: BTreeMap::from([('1', "Test".to_string())]),
+            first_dive: None,
+            walls: crate::surface::Walls::default(),
+        };
+        let camp = parse(def, &test_blueprints()).unwrap();
+        assert_eq!(camp.map.get(1, 0), Some(&Tile::Grass));
+        assert_eq!(camp.map.get(2, 0), Some(&Tile::DeepWater));
+        assert_eq!(camp.map.get(3, 0), Some(&Tile::Rubble));
+        assert_eq!(camp.entrance_at((4, 0)), Some("Test"));
+    }
+
+    #[test]
+    fn an_unknown_camp_character_fails_to_load() {
+        let def = CampDef {
+            arrival: String::new(),
+            first_arrival: Vec::new(),
+            layout: vec!["@.?".to_string()],
+            entrances: BTreeMap::new(),
+            first_dive: None,
+            walls: crate::surface::Walls::default(),
+        };
+        let Err(BlueprintError::BadCamp(message)) = parse(def, &test_blueprints()) else {
+            panic!("a ? is no terrain and no entrance");
+        };
+        assert!(message.contains("'?'"), "{message}");
     }
 
     #[test]
