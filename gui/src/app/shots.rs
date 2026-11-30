@@ -12,7 +12,7 @@ use crate::testing::{WINDOW, harness, press_key, set_clock, setup, type_text, wi
 use super::*;
 
 /// Every shot, in the order they render.
-const SHOTS: [&str; 39] = [
+const SHOTS: [&str; 40] = [
     "menu",
     "origins",
     "play",
@@ -40,6 +40,7 @@ const SHOTS: [&str; 39] = [
     "intents",
     "chasm",
     "terrain",
+    "pit",
     "slide",
     "blow",
     "dying",
@@ -207,12 +208,20 @@ fn chasm_scene() -> Option<Harness<'static, App>> {
 /// `game::testing::lay_shapes` in a walled arena with the hero in its middle,
 /// so a viewer finds each in a known quarter whatever the generated floors
 /// hold.
-fn terrain_scene() -> Harness<'static, App> {
-    let setup = setup("shot-terrain");
+fn terrain_scene(pit: bool) -> Harness<'static, App> {
+    let setup = setup(if pit { "shot-pit" } else { "shot-terrain" });
     let mut state = first_floor(&setup);
-    let (w, h) = game::testing::SHAPES_ROOM;
+    let (w, h) = if pit {
+        game::testing::PIT_ROOM
+    } else {
+        game::testing::SHAPES_ROOM
+    };
     let at = ((state.map.width - w) / 2, (state.map.height - h) / 2);
-    let middle = game::testing::lay_shapes(&mut state, at, 11);
+    let middle = if pit {
+        game::testing::lay_pit(&mut state, at)
+    } else {
+        game::testing::lay_shapes(&mut state, at, 11)
+    };
     game::testing::put_player(&mut state, middle);
     game::take_turn(&mut state, game::PlayerAction::Wait);
     std::fs::create_dir_all(&setup.saves_dir).unwrap();
@@ -416,8 +425,8 @@ fn scene(name: &str) -> Harness<'static, App> {
     if name == "chasm" {
         return chasm_scene().expect("a chasm's rim comes into view");
     }
-    if name == "terrain" {
-        return terrain_scene();
+    if name == "terrain" || name == "pit" {
+        return terrain_scene(name == "pit");
     }
     if let Some(harness) = log_scene(name) {
         return harness;

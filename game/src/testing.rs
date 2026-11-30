@@ -21,6 +21,51 @@ pub fn put_player(state: &mut GameState, at: (i32, i32)) {
         .insert_one(player, crate::entity::Position { x: at.0, y: at.1 });
 }
 
+/// Width and height of the room `lay_pit` makes.
+pub const PIT_ROOM: (i32, i32) = (19, 13);
+
+/// A walled `PIT_ROOM` at `at` with a 7 × 7 chasm in its middle, the rest plain
+/// floor, all of it seen and nothing else in it. Returns the floor tile beside
+/// the pit's west edge, where the player stands: a frontend's shot of what a
+/// chasm's inside looks like, which a rift 1 or 2 wide has none of.
+pub fn lay_pit(state: &mut GameState, at: (i32, i32)) -> (i32, i32) {
+    use crate::map::Tile;
+    let (w, h) = PIT_ROOM;
+    let doomed: Vec<hecs::Entity> = state
+        .world
+        .query::<(hecs::Entity, &crate::entity::Position)>()
+        .iter()
+        .filter(|(e, p)| {
+            *e != state.player && (at.0..at.0 + w).contains(&p.x) && (at.1..at.1 + h).contains(&p.y)
+        })
+        .map(|(e, _)| e)
+        .collect();
+    for e in doomed {
+        let _ = state.world.despawn(e);
+    }
+    for y in at.1 - 8..at.1 + h + 8 {
+        for x in at.0 - 8..at.0 + w + 8 {
+            state.seen.set(x, y, false);
+        }
+    }
+    for y in 0..h {
+        for x in 0..w {
+            let edge = x == 0 || y == 0 || x == w - 1 || y == h - 1;
+            let pit = (6..13).contains(&x) && (3..10).contains(&y);
+            let tile = if edge {
+                Tile::Wall
+            } else if pit {
+                Tile::Chasm
+            } else {
+                Tile::Floor
+            };
+            state.map.set(at.0 + x, at.1 + y, tile);
+            state.seen.set(at.0 + x, at.1 + y, true);
+        }
+    }
+    (at.0 + 4, at.1 + h / 2)
+}
+
 /// Width and height of the room `lay_shapes` makes: four 18 × 9 rooms that
 /// share their walls, 35 × 17 in all.
 pub const SHAPES_ROOM: (i32, i32) = (35, 17);

@@ -117,9 +117,21 @@ fn masonry(map: &Map, at: (i32, i32)) -> char {
     if !is_face(map, at) {
         return '#';
     }
+    let is_door = |p: (i32, i32)| matches!(map.get(p.0, p.1), Some(Tile::Door | Tile::DoorOpen));
+    // A wall beside a door ends at it: the corridor's walls beyond are out of
+    // sight, and a join toward them would show as a stray tick. Both ends of a
+    // join agree, so a corridor wall never reaches back to the flank either.
+    let by_door = |p: (i32, i32), dx: i32| {
+        let across = if dx == 0 {
+            [(1, 0), (-1, 0)]
+        } else {
+            [(0, 1), (0, -1)]
+        };
+        across.iter().any(|&(ax, ay)| is_door((p.0 + ax, p.1 + ay)))
+    };
     let joins = |dx: i32, dy: i32| {
         let to = (at.0 + dx, at.1 + dy);
-        is_face(map, to) || matches!(map.get(to.0, to.1), Some(Tile::Door | Tile::DoorOpen))
+        is_door(to) || (is_face(map, to) && !by_door(at, dx) && !by_door(to, dx))
     };
     let (n, e, s, w) = (joins(0, -1), joins(1, 0), joins(0, 1), joins(-1, 0));
     match (n, e, s, w) {
@@ -193,6 +205,21 @@ mod tests {
         assert_eq!(glyph(&map, (3, 3)), '═');
         assert_eq!(glyph(&map, (0, 1)), '║');
         assert_eq!(glyph(&map, (5, 2)), '║');
+    }
+
+    #[test]
+    fn a_wall_beside_a_door_ends_at_it() {
+        // A corridor's walls run up from the door; the flanks must not tee
+        // toward them (a tick the viewer cannot place), nor they back.
+        let map = rows(&[".#.#.", ".#.#.", "##+##", "....."]);
+        assert_eq!(glyph(&map, (1, 2)), '═');
+        assert_eq!(glyph(&map, (3, 2)), '═');
+        assert_eq!(glyph(&map, (1, 1)), '║');
+        assert_eq!(glyph(&map, (3, 1)), '║');
+        // A door in a side wall, the same way.
+        let side = rows(&["#...", "#...", "+...", "#...", "#..."]);
+        assert_eq!(glyph(&side, (0, 1)), '║');
+        assert_eq!(glyph(&side, (0, 3)), '║');
     }
 
     #[test]
