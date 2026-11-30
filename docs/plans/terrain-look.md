@@ -161,6 +161,17 @@ The main session doesn't look at shots itself (memory: Slices by tier). After ea
 - Slice 2: Do Castle walls show as joined lines with no gaps at corners or doors? Do cave walls vary in brightness? Is any colour other than the palette's on floor or wall? Is the inside of a chasm black?
 - Slice 3: Does camp show the pool, the glades, rubble along the cliffs, and both entrances at the ends? Is the player in reach of both?
 
+## Slice 3 state (2026-11-30, blocked: tier)
+
+Slices 1 and 2 are done and image-checked (7412ee3, ece7631, 98f2de4, 6335aec, 869196c). Slice 3's work is in the tree, **uncommitted**: `game/src/camp.rs` (layout read through `vault::mark`, two tests), `data/camp.ron` (44x12 clearing), `fixtures/data/camp.ron` (camp only; a full `scripts/fixtures.sh` pulls ~40 drifted files and breaks front tests, so don't run it), the fixed-coordinate camp walks in `front/src/session.rs` (six sites), `gui/src/app/shots.rs`, `gui/src/app/tests.rs`, and a new `camp` shot (`SHOTS` is 41). Entrances: Castle `2` at (3,3), Caves `1` at (40,3), player `@` (18,6), workbench (19,6).
+
+Open for the design tier:
+- Three tests still red because `game::testing::sleeping_group` (`from` 5, `hears` 3) puts sleepers at distance 3 and out of sight in the open clearing: `explore_passes_a_sleeping_group_and_stops_once_one_wakes`, `looking_at_a_sleeper_says_it_is_asleep`, `waiting_with_a_bow_and_a_hostile_in_view_draws_and_a_step_clears_it`. Decide the placement (larger `from`, a chosen quarter, or `map::tests::room`); don't weaken them.
+- The Image check "player in reach of both entrances" fails by the plan's own picture: the player is 14 steps from the Castle entrance and 22 from the Caves one. Decide whether the check or the layout moves.
+- Walks by fixed coordinates remain in `front`/`gui`; the plan wants `Camp::entrance_at`, which they have no handle on.
+- Not yet run: `a_first_life_needs_no_wiki` recheck, `text::tests`, shots `--check`/`--update`, GDD camp "Now:" line, `cargo balance`, `check.sh full`.
+- Fixtures have drifted far from `data/`; refreshing them is its own slice.
+
 ## Out of scope
 
 - New gameplay tiles (shallow water, moss): the owner chose cosmetics only (2026-11-30).
