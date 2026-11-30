@@ -3,7 +3,7 @@ permalink: roguelike/plans/kb-upkeep
 title: kb-upkeep
 type: note
 status: open
-open_slices: 6
+open_slices: 5
 ---
 
 # Plan: kb-upkeep — the knowledge base answers "where in the code" and keeps its own shape
@@ -55,7 +55,7 @@ Done when: `scripts/check.sh kb-eval` passes and the baseline is written above.
 
 As built: baseline 14/20 (why 10/10, where 4/10); floor 14. `bm tool search` flags: `--json --compact --page-size 5 --items observation|note`; paths come from `.results[].file_path`. The "where" questions use mode `note` because MAP is not yet observations (slice 2 switches them to `observation`); MAP is `MAP.md`. Four "where" questions hit now (ammunition nocked, flight of a thrown thing, auto-explore, field of view); six miss (area spell, bracket, AI, save version, free blow, damage).
 
-### 2. MAP as module observations — open (mechanical)
+### 2. MAP as module observations — done (mechanical)
 
 1. In `scripts/map.sh`, `index_line`: the `printf` becomes `printf -- '- [module] \`%s\` (~%d) — %s\n' "$f" "$lines" "$s"`, where `s=$(summary "$f")` and, when `$s` ends in `)`, `s+=.`.
 2. In the index block, the frontmatter `printf` becomes `'---\npermalink: roguelike/map\ntitle: Code map\ntype: map\nlocked: true\n---\n\n'`.
@@ -65,6 +65,8 @@ As built: baseline 14/20 (why 10/10, where 4/10); floor 14. `bm tool search` fla
 6. In `.claude/skills/knowledge-base/SKILL.md`, Searching, first bullet: after `the glossary \`[term]\`;` insert `\`MAP.md\` \`[module]\` (a source file and what it does: \`categories: ["module"]\` answers "where in the code");`.
 7. In `.claude/hooks/tool-checklist.sh`, item 1's text: after `the glossary's \`[term]\` definitions` insert `, and MAP's \`[module]\` lines (where in the code)`.
 8. Run `scripts/map.sh`, `scripts/check.sh docs`, `scripts/check.sh kb-eval`; write `As built: kb-eval H/20` here. Mark done, commit (`docs: MAP module lines as basic-memory observations, locked`), staging `scripts/map.sh`, `docs/MAP.md`, the skill, the hook and this plan.
+
+As built: kb-eval 17/20 (why 10/10, where 7/10); `# floor:` raised to 17. Relations are collected from a captured `$body` before the write, not in the braces.
 
 Done when: `rg -c '^- \[module\] ' docs/MAP.md` equals `fd -e rs . game front gui bench | wc -l`; `rg -n '\)$' docs/MAP.md` prints nothing; `scripts/check.sh docs` passes.
 

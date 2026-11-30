@@ -17,7 +17,7 @@ Basic-memory gives every note a frontmatter block (title, type, permalink); keep
   `- [category] fact` line is indexed on its own, so it comes back as the answer, not as a whole
   note. The categories: ADRs `[decision]`/`[why]`; memory notes `[rule]`/`[why]`/`[apply]`/
   `[preference]`; the GDD `[rule]`, `[pillar]`, `[test]`, `[non-goal]`; the bible `[principle]`,
-  `[voice]`, `[check]`, `[fact]`; the glossary `[term]`; plans `[decision]`/`[why]` (a plan's intent: its slices' `As built:` notes and later ADRs win over it); GDD and bible `[proposal]` (a `[Claude]`
+  `[voice]`, `[check]`, `[fact]`; the glossary `[term]`; `MAP.md` `[module]` (a source file and what it does: `categories: ["module"]` answers "where in the code"); plans `[decision]`/`[why]` (a plan's intent: its slices' `As built:` notes and later ADRs win over it); GDD and bible `[proposal]` (a `[Claude]`
   line, not yet the owner's) and `[open]` (undecided). Narrow with `categories` or `path`
   (`decisions`, `memory`, `plans`, `gdd.md`). A decision a later ADR replaced is dated
   `@effective[from,to)` (shown with the hit): it held only then. Don't filter with `valid_at`:
