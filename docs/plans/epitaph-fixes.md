@@ -55,7 +55,8 @@ Four findings; three are fixed here:
 | `blow-wound-rest` | Aside | Hard | Bled | the wound did the rest |
 | `blow-blood-ran-out` | Aside | Gentle | Bled | {their} blood ran out |
 
-- [decision] **Depth asides attach to Blow headlines by key, not by id list.** `Depth.ron` repeats the same nine Blow headline ids in three `on:` lists; renaming one and adding four would edit all three. `on` also takes a (fact, role) entry, meaning every fragment of that key, and the three lists become that entry. Why: the repeated list is the batch edit the memory "Fix the need for batch edits" warns of.
+- [decision] **Depth asides attach to Blow headlines by key, not by id list.** `Depth.ron` repeats the same nine Blow headline ids in three `on:` lists; renaming one and adding four would edit all three. `on` also takes a (fact, role) entry, meaning every fragment of that key, and the three lists become that entry.
+- [why] Attaching by key, not by id list: the repeated list is the batch edit the memory "Fix the need for batch edits" warns of.
 
 - [decision] **A skill is told in words of its own.** `data/telling/skills.ron`: one entry per skill name with `at` (what doing it is, after "good at" / "trained in" / "a gift for": Blunt, "swinging a club") and `with` (the thing, after "handy with" / "knew … well": Blunt, "a club"). Fragments use `{skill_at}` and `{skill_with}`; `{skill}` (the raw name) is removed and refused at load. A skill with no entry is not told: a fragment needing its words is skipped, and when none is left the `Skill` fact goes untold. Why its own file: a skill's words are a telling concern, not a field of the skill (one concern per part). Drafts for every skill in `data/skills.ron` are written by the slice, `[Claude]`-marked.
 
