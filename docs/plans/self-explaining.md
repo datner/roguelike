@@ -302,6 +302,16 @@ the roadmap, the slice is marked done and committed.
 ## Follow-ups
 
 - A non-martial style (magic, crafting) needs `fit` to judge domain and a use other than the bump.
+- Test hardening left by the slices 1–3 audits (fold into slice 4's commit, small): add a weight-0
+  assertion (`Short bow`, `counts == false`) to `a_style_skill_is_listed_but_does_not_count`; a test
+  that every Style and Proficiency blueprint resolves in `explanation_of` (it matches the `Name`
+  noun, so nouns must be unique); split the five fit cases in `style.rs` into separate tests; make
+  the Footwork test in `discovery.rs` assert the `perfect dodge chance +` prefix, not re-derive the
+  formula; `view::facts` truncates the Footwork percentage (5.25% prints 5.2%); a
+  non-empty guard in `words_keep_their_rules`; a direct `thought_faults` test of the naming rule.
+- Design gaps found writing the explanations, for the owner: Rune and Summoning are trained by
+  nothing (`spell.rs`); the Embers attunement softens only hardships and the Embers' one rule
+  (`LightReach`) is not one.
 - Scribing (GDD, Crafting) reads vellum: a manual of your own techniques for the next life.
 - Camp's "a teaching" before a dive (GDD, Camp) could read a lesson book in the stash.
 - Materials pile up too (saplings, bones, hides in Cecile's save): the GDD's stash of materials and
