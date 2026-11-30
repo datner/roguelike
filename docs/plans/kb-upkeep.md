@@ -79,7 +79,7 @@ Done when: `rg -c '^- \[module\] ' docs/MAP.md` equals `fd -e rs . game front gu
 5. In `.claude/skills/knowledge-base/SKILL.md`: Searching, add a bullet `Narrow by kind with \`note_types\`: \`["plan"]\`, \`["memory"]\`, \`["adr"]\`, \`["map"]\`.`; Writing, the memory bullet gains `with \`note_type: "memory"\``.
 6. `scripts/check.sh docs`, `scripts/check.sh kb-eval`; mark done, commit (`docs: plan and memory note types with schemas`).
 
-Done when: `rg -L '^type: (plan|memory|adr|map|schema|index|reference)$' docs -g '*.md'` lists only the GDD, bible, glossary, roadmap, words, telling and README-type notes; `scripts/check.sh docs` passes.
+Done when: `rg --files-without-match '^type: (plan|memory|adr|map|schema|index|reference)$' docs -g '*.md'` lists only the GDD, bible, glossary, roadmap, words, telling, plans/README, modularity, research, events and README-type notes; `scripts/check.sh docs` passes.
 
 As built: the plan schema is strict (all 54 plans pass; every field is optional); the memory schema is `warn`, since two notes (the ones whose `bm schema validate` rows warn) lack a `[rule]` line, and check.sh fails it only on an error. `docs/modularity.md`, `research.md`, `events.md` and `plans/README.md` also stay `note`.
 
