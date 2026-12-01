@@ -580,6 +580,7 @@ pub fn render_layers(state: &GameState, width: i32, height: i32, flicker: Flicke
         light,
         creatures: crate::state::creatures(state, width, height),
         mounted: crate::state::mounted(state, width, height),
+        flames: flames(state, &view, flicker.colour(&palette)),
         player: state
             .world
             .get::<&SpawnSeq>(state.player)
@@ -598,6 +599,9 @@ pub struct Layers {
     /// The things on a wall in view (a sconce), drawn over their wall, which
     /// `cells` keeps as it is.
     pub mounted: Vec<Mounted>,
+    /// Every light source in view, for a frontend that sheds embers from
+    /// them; `flat` ignores them.
+    pub flames: Vec<Flame>,
     /// The player's `SpawnSeq`: the creature the camera follows, so a
     /// frontend knows which slide moves the view.
     pub player: Option<SpawnSeq>,
@@ -629,6 +633,38 @@ impl Layers {
         }
         (cells, light)
     }
+}
+
+/// A light source in view: where it burns and the colour its pool is shaded
+/// in. Read-side only; a frontend sheds embers from it (`seq` seeds them).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Flame {
+    /// The cell of the view it burns in.
+    pub at: (i32, i32),
+    pub seq: SpawnSeq,
+    pub tint: Rgb,
+}
+
+/// Every light source whose tile is in view, in `SpawnSeq` order. The
+/// player's held light takes the phase's colour (`held_tint`), any other
+/// shines in its own.
+fn flames(state: &GameState, view: &crate::Camera, held_tint: Rgb) -> Vec<Flame> {
+    sources(state)
+        .into_iter()
+        .filter(|source| state.visible.get(source.at.x, source.at.y) == Some(&true))
+        .filter_map(|source| {
+            let at = view.world_to_screen((source.at.x, source.at.y));
+            ((0..view.width).contains(&at.0) && (0..view.height).contains(&at.1)).then_some(Flame {
+                at,
+                seq: source.seq,
+                tint: if source.held_by_player {
+                    held_tint
+                } else {
+                    source.light.tint
+                },
+            })
+        })
+        .collect()
 }
 
 /// A thing on a wall in view (a sconce, a mounted torch): the view's cell of

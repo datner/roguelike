@@ -517,6 +517,7 @@ fn read(text: &str, blueprints: Blueprints) -> Result<GameState, LoadError> {
         phase: save.phase,
         hints: save.hints,
         first_dive_fixed: save.first_dive_fixed,
+        baseline: false,
         vaults: save.vaults,
     })
 }

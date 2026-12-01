@@ -12,7 +12,7 @@ use crate::testing::{WINDOW, harness, press_key, set_clock, setup, type_text, wi
 use super::*;
 
 /// Every shot, in the order they render.
-const SHOTS: [&str; 44] = [
+const SHOTS: [&str; 45] = [
     "menu",
     "origins",
     "play",
@@ -49,6 +49,7 @@ const SHOTS: [&str; 44] = [
     "dying",
     "ground",
     "dust",
+    "embers",
     "boulders",
     "sconce",
     "grow",
@@ -1082,6 +1083,7 @@ fn screenshots() {
             "dying" => strike_sheet(true),
             "ground" => ground_sheet(),
             "dust" => dust_sheet(),
+            "embers" => embers_sheet(),
             "boulders" => boulders_sheet(),
             "sconce" => sconce_sheet(),
             "grow" => grow_sheet(),
@@ -1106,6 +1108,58 @@ fn references() -> PathBuf {
 fn compare(name: &str, image: &RgbaImage) -> Result<(), String> {
     let options = egui_kittest::SnapshotOptions::new().output_path(references());
     egui_kittest::try_image_snapshot_options(image, name, &options).map_err(|err| err.to_string())
+}
+
+/// The `embers` strip: the hero with the held torch in the open, three frames
+/// at 6.0, 6.7 and 7.4 s on the stopped clock (the flame already shedding
+/// steadily; at 0 s none is born yet), each cropped to 5 × 4 tiles with the
+/// hero's tile at the bottom centre.
+fn embers_sheet() -> RgbaImage {
+    let start = Instant::now();
+    set_clock(Some(start));
+    let setup = setup("shot-embers");
+    let mut state = first_floor(&setup);
+    let (w, h) = (state.map.width, state.map.height);
+    let map = state.map.clone();
+    let open = |x: i32, y: i32| game::Tile::is_open(map.get(x, y));
+    let middle = (0..h)
+        .flat_map(|y| (0..w).map(move |x| (x, y)))
+        .filter(|&(x, y)| (-4..=5).all(|dx| (-4..=3).all(|dy| open(x + dx, y + dy))))
+        .min_by_key(|&(x, y)| (x - w / 2).abs() + (y - h / 2).abs())
+        .expect("open ground");
+    game::testing::put_player(&mut state, middle);
+    // The baseline palette, so the embers show their light's own tint; the
+    // phase stays the Embers one.
+    state.phase = "Embers".into();
+    game::take_turn(&mut state, game::PlayerAction::Wait);
+    std::fs::create_dir_all(&setup.saves_dir).unwrap();
+    let save = front::saves::path(&setup.saves_dir, "hero").unwrap();
+    std::fs::write(save, game::save::to_ron(&state).unwrap()).unwrap();
+    let mut harness = harness(App::new(setup, Some("hero".into())));
+    harness.state_mut().started = start;
+    harness.state_mut().effects.no_embers = false;
+    harness
+        .state_mut()
+        .game_mut()
+        .unwrap()
+        .session
+        .look_state_mut()
+        .baseline = true;
+    let (x, y, w, h) = region("map").unwrap();
+    let around = (
+        x + w / 2.0 - 2.0 * 18.0,
+        y + h / 2.0 - 3.0 * 18.0,
+        5.0 * 18.0,
+        4.0 * 18.0,
+    );
+    let mut frames = Vec::new();
+    for at in [6000, 6700, 7400].map(Duration::from_millis) {
+        set_clock(Some(start + at));
+        harness.step();
+        frames.push(crop(&harness.render().unwrap(), around));
+    }
+    set_clock(None);
+    side_by_side(&frames)
 }
 
 /// The `dust` strip: the hero in the open on the first floor, in the
@@ -1261,6 +1315,13 @@ fn sconce_sheet() -> RgbaImage {
     let save = front::saves::path(&setup.saves_dir, "hero").unwrap();
     std::fs::write(save, game::save::to_ron(&state).unwrap()).unwrap();
     let mut harness = harness(App::new(setup, Some("hero".into())));
+    harness
+        .state_mut()
+        .game_mut()
+        .unwrap()
+        .session
+        .look_state_mut()
+        .baseline = true;
     harness.step();
     let (x, y, w, h) = region("map").unwrap();
     // The hero stands at the middle of the map, the sconce three tiles north;

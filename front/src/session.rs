@@ -188,6 +188,12 @@ impl Session {
         &self.state
     }
 
+    /// The state to set a look-only switch on (`GameState.baseline`, for a
+    /// shot); never a way to play, which is `submit`.
+    pub fn look_state_mut(&mut self) -> &mut GameState {
+        &mut self.state
+    }
+
     /// A line in the game's log from outside the game, such as a save that
     /// failed.
     pub(crate) fn log(&mut self, message: String) {

@@ -425,6 +425,9 @@ pub struct GameState {
     /// The camp's `first_dive` still binds this character: they are a lineage's first and have
     /// not yet come home from a dive. Saved; cleared where a dive ends at camp.
     pub(crate) first_dive_fixed: bool,
+    /// Look only, never saved: draw under `Palette::BASELINE` whatever the
+    /// phase grades, so a shot of light shows a light's own tint. A shot sets it.
+    pub baseline: bool,
     /// The vaults stamped on this floor (`vault.rs`): their things are placed, and their
     /// footprints kept clear of encounters. Saved.
     pub(crate) vaults: Vec<crate::vault::Placed>,
@@ -887,6 +890,7 @@ impl GameState {
             phase: first_phase,
             hints: std::collections::BTreeSet::new(),
             first_dive_fixed: false,
+            baseline: false,
             vaults: Vec::new(),
             fx: Vec::new(),
         };

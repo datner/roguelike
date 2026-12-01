@@ -2,6 +2,7 @@
 
 pub mod app;
 pub mod dust;
+pub mod embers;
 pub mod fx;
 pub mod ground;
 pub mod help;

@@ -114,22 +114,29 @@ pub struct Palette {
     pub light_pale: Rgb,
 }
 
-impl Default for Palette {
-    /// The identity: today's colours. `remembered` is half, as remembered
+impl Palette {
+    /// The identity: full colour kept, no tone shift, the held light and the
+    /// dark unchanged, so a light shows its own tint. What a shot of light is
+    /// drawn under (`GameState.baseline`); `remembered` is half, as remembered
     /// ground has always been drawn; the light is the torch's.
+    pub const BASELINE: Self = Self {
+        sat: 100,
+        tone: Rgb(255, 255, 255),
+        gain: 100,
+        contrast: 100,
+        dark: Rgb(0, 0, 0),
+        remembered: 50,
+        dim: 100,
+        light: Rgb(255, 150, 50),
+        light_deep: Rgb(255, 150, 50),
+        light_pale: Rgb(255, 150, 50),
+    };
+}
+
+impl Default for Palette {
+    /// The identity (`BASELINE`): today's colours.
     fn default() -> Self {
-        Self {
-            sat: 100,
-            tone: Rgb(255, 255, 255),
-            gain: 100,
-            contrast: 100,
-            dark: Rgb(0, 0, 0),
-            remembered: 50,
-            dim: 100,
-            light: Rgb(255, 150, 50),
-            light_deep: Rgb(255, 150, 50),
-            light_pale: Rgb(255, 150, 50),
-        }
+        Self::BASELINE
     }
 }
 
@@ -191,6 +198,9 @@ impl Palette {
 
 /// The current phase's palette, the identity when content has no phases.
 pub(crate) fn palette(state: &GameState) -> Palette {
+    if state.baseline {
+        return Palette::BASELINE;
+    }
     current(state).map_or_else(Palette::default, |phase| phase.palette)
 }
 
@@ -438,6 +448,21 @@ pub(crate) mod tests {
     use crate::input::PlayerAction;
     use crate::testkit::last_log;
     use crate::time::take_turn;
+
+    #[test]
+    fn the_baseline_palette_changes_no_colour() {
+        let baseline = Palette::BASELINE;
+        for colour in [
+            Rgb(0, 0, 0),
+            Rgb(255, 150, 50),
+            Rgb(12, 200, 90),
+            Rgb(255, 255, 255),
+        ] {
+            assert_eq!(baseline.world(colour), colour);
+            assert_eq!(baseline.grade(colour), colour);
+        }
+        assert_eq!(baseline, Palette::default());
+    }
 
     /// Phases for tests: a still one, where the world starts, and embers.
     pub(crate) fn test_phases() -> Vec<Phase> {

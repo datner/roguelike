@@ -9,6 +9,7 @@ use game::{
 };
 
 use crate::dust::{self, Mote};
+use crate::embers::{self, Ember};
 use crate::ground;
 use crate::map_view::{Layout, TILE, atlas_cell, color, fit, glyph, map_font, screen_tile};
 use crate::sprites::Atlas;
@@ -153,6 +154,9 @@ pub struct Effects {
     /// No weather (`dust`), whatever the phase holds: tests and shots whose
     /// references predate it, until a strip asks for it.
     pub no_weather: bool,
+    /// No embers (`embers`): tests and shots whose references predate them,
+    /// until the `embers` strip asks for them.
+    pub no_embers: bool,
     /// The player's `SpawnSeq` (`game::fx::player`): when a turn's motions
     /// would run over `TURN`, the player's blows still play in turn and the
     /// creatures' together after them.
@@ -685,6 +689,28 @@ impl Effects {
                 }
             }
         }
+    }
+
+    /// The embers to draw over the ground this frame (`embers::emit`) on the
+    /// motion clock, so a held frame stops them too: none with motion off or
+    /// `no_embers`. `near` is the player's tile centre in screen tiles, which
+    /// the cap's order measures from.
+    pub fn embers(
+        &self,
+        flames: &[game::Flame],
+        layout: &Layout,
+        near: (f32, f32),
+        started: Instant,
+        now: Instant,
+    ) -> Vec<Ember> {
+        if self.still || self.no_embers {
+            return Vec::new();
+        }
+        let seconds = self
+            .clock(now)
+            .saturating_duration_since(started)
+            .as_secs_f32();
+        embers::emit(flames, (layout.width, layout.height), near, seconds)
     }
 
     /// The dust to draw over the ground this frame (`dust::motes`) on the

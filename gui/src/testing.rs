@@ -63,6 +63,8 @@ pub fn window_as(name: &str, origin: &str) -> Harness<'static, App> {
 pub fn harness(mut app: App) -> Harness<'static, App> {
     // The shots predate dust; the `dust` strip turns it back on.
     app.effects.no_weather = true;
+    // Likewise embers; the `embers` strip turns them back on.
+    app.effects.no_embers = true;
     let mut fonts_installed = false;
     let mut harness = Harness::builder().with_size(WINDOW).build_ui_state(
         move |ui, app: &mut App| {

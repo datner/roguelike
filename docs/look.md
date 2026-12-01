@@ -297,6 +297,9 @@ rules above (`scripts/shots.sh`, references in `gui/tests/snapshots/`):
   ![ground](../gui/tests/snapshots/ground.png)
 - `dust`: the pool of light at 0, 4 and 8 s, then a step east with the motes turning aside.
   ![dust](../gui/tests/snapshots/dust.png)
+- Shots of light (`embers`, `sconce`) are drawn under the baseline palette (`GameState.baseline`, `Palette::BASELINE`: the identity), so a light shows its own tint, not a phase's grade.
+- `embers`: the hero's torch at 6.0, 6.7 and 7.4 s, each frame 5 × 4 tiles with the hero at the bottom centre. `PERIOD`, `LIFE` and the rest are draft numbers from `fixed-lights` slice 5, tuned by eye later.
+  ![embers](../gui/tests/snapshots/embers.png)
 - `opening`: a trip making an opening (plan `openings`): before, the burst (a jolt lighter than the
   player's hurt, the `!` leaving the glyph), the `!` rising, hovering in the intent ochre, spent;
   under them the whole map at the burst, for the streaks at the view's edges (thin lines, fading

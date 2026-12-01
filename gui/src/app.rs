@@ -9,7 +9,6 @@ use front::session::{Keys, Outcome};
 use front::title::{self, Game, Next, Setup};
 use game::{Flicker, render_layers};
 
-use crate::dust;
 use crate::fx::{Effects, draw_sliding};
 use crate::input::{Press, map_cursor, map_game, map_list, map_menu, presses, repeating};
 use crate::map_view::{self, Layout};
@@ -19,6 +18,7 @@ use crate::panels::{self, SIDE_WIDTH};
 use crate::sound::player::Player;
 use crate::sprites::Atlas;
 use crate::theme::BG;
+use crate::{dust, embers};
 
 /// Pause between auto-explore or practice steps, so the walk is visible and
 /// a key press can interrupt it.
@@ -126,6 +126,11 @@ impl App {
 
     pub fn game(&self) -> Option<&Game> {
         self.game.as_ref()
+    }
+
+    /// The game, to set a look-only switch for a shot (`baseline`).
+    pub fn game_mut(&mut self) -> Option<&mut Game> {
+        self.game.as_mut()
     }
 
     fn play(&mut self, character: &str, origin: Option<&str>, pronoun: game::Pronoun) {
@@ -385,6 +390,7 @@ impl App {
                     .map(|c| (c.who, c.at, c.screen))
                     .collect();
                 let mounted = layers.mounted.clone();
+                let flames = layers.flames.clone();
                 let (mut grid, light, sliding) = effects.place(layers, state, &layout, now);
                 effects.ground(&mut grid, state, &layout, started, now);
                 // Where the visitor is drawn, not the tile it stands on, while it slides.
@@ -396,6 +402,8 @@ impl App {
                     (x + 0.5, y + 0.5)
                 });
                 let motes = effects.dust((&grid, &light), state, &layout, visitor, started, now);
+                let embers =
+                    effects.embers(&flames, &layout, visitor.unwrap_or_default(), started, now);
                 lit_in_view = (0..layout.height).any(|y| {
                     (0..layout.width).any(|x| light.get(x, y).is_some_and(Option::is_some))
                 });
@@ -403,6 +411,7 @@ impl App {
                 map_view::draw(&painter, &layout, &grid, &light, sprites);
                 map_view::draw_mounted(&painter, &layout, &mounted, sprites);
                 dust::draw(&painter, &layout, &motes);
+                embers::draw(&painter, &layout, &embers);
                 draw_sliding(&painter, &layout, &sliding, sprites);
                 modes::sleepers(&painter, state, &layout);
                 effects.hover(&painter, &layout, &open, &sliding, started, now);
