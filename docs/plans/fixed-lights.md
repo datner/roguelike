@@ -3,7 +3,7 @@ permalink: roguelike/plans/fixed-lights
 title: fixed-lights
 type: plan
 status: open
-open_slices: 4
+open_slices: 5
 ---
 
 # Plan: fixed lights — every light shines, and the caves and castle have fires of their own
@@ -136,7 +136,26 @@ Tests: `a_wall_fixture_keeps_the_wall_glyph` (`render_view` at a sconce's wall s
 
 Done when: the named tests pass; `scripts/shots.sh --check` is green with the new shot committed (`--update`); `scripts/check.sh --changed` is green.
 
-### 5. Fires in the caves and the castle — open (mechanical)
+### 5. Embers rise from fires — open (development)
+
+The owner (2026-12-01) finds the fire's light still not organic and wants particles; they do not care about the nuances of the look for now. Every number below is decided: build it as written, do not tune by taste. Drawing only; `gui` on the `Painter` (ADR 0020 names particles as a `gui` effect, ADR 0031 keeps eframe). Beside `gui/src/dust.rs`, read its module line and `Effects::dust` first: embers are built the same way.
+
+- `game`, read-side only (no state, no save, no RNG): `Layers` gains `flames: Vec<Flame>` (`at: (i32, i32)` screen tile, `seq: SpawnSeq`, `tint: Rgb`), one per light source (`light::sources`) whose tile is in view, the tint as the pool is shaded with it (the player's held light: the phase's light colour, as in Decisions). Every light in the game is a flame (torch, lantern, sconce, pyre, the blue flame), so no warm/cold test: all emit, each in its own tint. `Layers::flat` ignores them; re-export `Flame` from `lib.rs`. Write the collection beside where slice 4 collects `mounted` if that is built, else beside the creatures'.
+- New `gui/src/embers.rs` (module line in `gui/CLAUDE.md`, as `dust.rs` has) holds the pure part; `Effects::embers(&self, flames, layout, started, now) -> Vec<Ember>` in `fx.rs` (motion clock, as `dust`: none with `still` or `no_embers`; a new `Effects::no_embers` field that `testing::harness` sets, so existing shots do not move, and the `embers` strip clears); `app.rs` draws them with `embers::draw` right after `dust::draw`.
+- The rule, a pure function of the flame's `SpawnSeq` and the motion clock in seconds `t`, never an RNG stream, never the wall clock:
+  - Each flame has ember slots `n` born every `PERIOD = 0.4` s (2.5 a second): ember `n` is born at `n * PERIOD + hash(seq, n, 0) * 0.2` s and lives `LIFE = 1.6` s (so at most 4 alive per flame). Why: a slot grid makes "alive at `t`" a lookup over `n = floor((t - LIFE) / PERIOD) ..= floor(t / PERIOD)`, with no stored particles.
+  - With `u = age / LIFE` in `[0, 1)` and `h(k) = hash(seq, n, k)` in `[0, 1)`: it starts `(h(1) - 0.5) * 0.4` tiles off the tile's centre sideways and `0.1` tile above it; it rises `1.8 * u * (2 - u)` tiles (fast, then slowing: smoke rises slowest at the top); it drifts sideways `0.35 * sin(TAU * (0.8 * u + h(2))) * u` tiles (a slow wobble, growing as it rises); its radius is `(0.07 - 0.04 * u)` of a tile, at least 1 px; its alpha is `0.9 * min(u / 0.1, 1) * (1 - u)` (in quickly, out slowly).
+  - Colour: the flame's tint with each channel moved 40% of the way to 255 (a spark is brighter than the light it throws). Drawn as filled circles, normal blending, over the map and under the sliding creatures.
+  - `hash` is a splitmix64 of `seq`, `n` and `k` mapped to `[0, 1)` (a pure fn in `embers.rs`).
+  - At most `CAP = 36` embers alive at once overall (ADR 0020's "few dozen" line): flames ordered by distance to the player's screen tile, then `seq`, emit in that order until the cap; the rest of a far flame's embers are dropped, not thinned.
+
+Tests (`gui/src/embers.rs`): `an_ember_is_a_function_of_seed_and_time` (same `seq`, `n`, `t` give equal values; a different `seq` gives a different start offset for some `n` in `0..8`); `an_ember_stays_in_bounds` (over `seq` in `0..50`, `t` in steps of 0.05 s up to 20 s: height in `[0, 1.8]`, sideways in `[-0.55, 0.55]`, alpha in `[0, 0.9]`, radius in `[0.03, 0.07]` tiles; none alive before its birth or at `LIFE`); `a_flame_has_at_most_four_alive`; `embers_are_capped` (60 flames in view at `t = 10`: `Effects::embers` returns at most 36, and the nearest flame's four are all there); `no_embers_with_motion_off` (`still` returns none); `a_flame_out_of_view_has_none` (a flame at a screen tile outside the layout gives none).
+
+Shot: `embers` in `app/shots.rs` (add to `SHOTS` and `scripts/shots.sh`'s header, as `dust` is): the hero with the held torch in the open, at 0.0, 0.7 and 1.4 s on the stopped clock after clearing `no_embers` (set up like `dust_sheet`), each frame cropped to 5 × 4 tiles with the hero's tile at the bottom centre, so the strip is about 1000 × 250 px or less. Docs: `docs/look.md` gets the shot and one line ("embers: `PERIOD`, `LIFE` and the rest are draft numbers from `fixed-lights` slice 5, tuned by eye later"); `docs/gdd.md`'s "Light is the actor" rule's `Now:` gains "Fires shed embers that rise a tile or two and fade (`fixed-lights` slice 5)"; `game/CLAUDE.md`'s `light.rs` line names `Layers.flames`; `docs/glossary.md`: **ember**. Check the new `ember`/`flame` names do not collide with existing items (`rg -n "struct Flame|struct Ember"`).
+
+Done when: the named tests pass; `scripts/shots.sh --check` is green with the `embers` reference committed (`--update`) and every other shot unmoved; a Haiku look at the `embers` crop (only Haiku looks at images) reports small warm specks above the hero's tile that thin out and rise at most two tiles, none below the hero and none past the crop's top, and a `scripts/check.sh --changed` that is green.
+
+### 6. Fires in the caves and the castle — open (mechanical)
 
 New files in `data/entities/` (all `[Claude]` drafts, say so in the first comment line):
 

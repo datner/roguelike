@@ -28,6 +28,7 @@ you which meaning keeps the bare word. Each entry is one `- [term] **word** — 
 - [term] **camp** — the map between dives (`camp::Camp`). Not: hub.
 - [term] **phase** — the world's current lean on elements, skills and spawns (`phase::Phase`). Say: never for a part of a plan; that is a slice.
 - [term] **palette** — what a phase does to the world's colours: how much colour things keep, the tone the rest leans to, the colour of the held light and of the dark (the `look` plan; until slice 2 only the mock shots have one). Say: "theme" is `gui's` fonts and chrome (`theme.rs`), never a palette.
+- [term] **ember** — a small glowing speck that rises from a fire and fades, drawn by `gui` (`embers.rs`) as a pure function of the flame's `SpawnSeq` and the frame clock; not a game entity, never saved. A **flame** (`light::Flame`) is a light source in view, as `Layers` lists them for it.
 - [term] **encounter** — a group of creatures placed together on a floor (`dungeon::Encounter`); its creatures are members.
 - [term] **spot** — the kind of ground an encounter is placed on (`dungeon::Spot`).
 - [term] **vault** — a handmade layout with its creatures and things, stamped into a rolled floor when its conditions hold (`vault::Vault`, `data/vaults/`; the `vaults` plan). Say: not "prefab"; not "room", which is the Castle generator's.
