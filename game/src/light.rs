@@ -579,6 +579,7 @@ pub fn render_layers(state: &GameState, width: i32, height: i32, flicker: Flicke
         cells,
         light,
         creatures: crate::state::creatures(state, width, height),
+        mounted: crate::state::mounted(state, width, height),
         player: state
             .world
             .get::<&SpawnSeq>(state.player)
@@ -594,6 +595,9 @@ pub struct Layers {
     pub cells: Grid<Cell>,
     pub light: Grid<Option<Lit>>,
     pub creatures: Vec<Creature>,
+    /// The things on a wall in view (a sconce), drawn over their wall, which
+    /// `cells` keeps as it is.
+    pub mounted: Vec<Mounted>,
     /// The player's `SpawnSeq`: the creature the camera follows, so a
     /// frontend knows which slide moves the view.
     pub player: Option<SpawnSeq>,
@@ -603,13 +607,21 @@ impl Layers {
     /// The cells with every creature drawn on its tile, and the light: the
     /// picture before anything moves. Where a creature stands only its glyph,
     /// colour and sprite replace the ground's; the ground's background stays.
+    /// A wall with a thing on it keeps its glyph in the thing's colour, not
+    /// dimmed by the falloff, so one glyph a cell still marks the fixture.
     pub fn flat(self) -> (Grid<Cell>, Grid<Option<Lit>>) {
         let Self {
             mut cells,
             light,
             creatures,
+            mounted,
             ..
         } = self;
+        for thing in &mounted {
+            if let Some(cell) = cells.get_mut(thing.at.0, thing.at.1) {
+                cell.fg = thing.fg;
+            }
+        }
         for creature in &creatures {
             if let Some(cell) = cells.get_mut(creature.screen.0, creature.screen.1) {
                 creature.paint(cell);
@@ -617,6 +629,19 @@ impl Layers {
         }
         (cells, light)
     }
+}
+
+/// A thing on a wall in view (a sconce, a mounted torch): the view's cell of
+/// its wall and what it draws as. A frontend draws it over the wall's glyph,
+/// smaller, in the tile's light (docs/look.md, fixtures).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Mounted {
+    /// The cell of the view its wall is in.
+    pub at: (i32, i32),
+    pub glyph: char,
+    /// The phase's grade already laid on (`Palette::world`), as the ground's.
+    pub fg: Rgb,
+    pub sprite: Option<crate::tiles::SpriteId>,
 }
 
 /// A creature in view: where it stands, what it draws as, and which it is.
@@ -884,6 +909,83 @@ mod tests {
         state.world.insert_one(floor, lamp(3, 1_600)).unwrap();
         crate::testkit::see_everything(&mut state);
         assert!(lit_by(&state)(6, 5).is_some());
+    }
+
+    /// A fixture with a light at `(x, y)`: no `Item`, no `Health`.
+    fn sconce(state: &mut GameState, x: i32, y: i32) {
+        let fixture = thing("sconce")
+            .look('*', Rgb(255, 200, 90))
+            .at(x, y)
+            .make(state);
+        state.world.insert_one(fixture, lamp(3, 1_600)).unwrap();
+    }
+
+    fn brightness(Rgb(r, g, b): Rgb) -> u32 {
+        u32::from(r) + u32::from(g) + u32::from(b)
+    }
+
+    #[test]
+    fn a_wall_fixture_keeps_the_wall_glyph() {
+        let mut state = bare_state();
+        crate::testkit::see_everything(&mut state);
+        let before = crate::state::render_view(&state, 40, 20);
+        sconce(&mut state, 5, 0);
+        let layers = render_layers(&state, 40, 20, Flicker::REST);
+        let [mounted] = layers.mounted.as_slice() else {
+            panic!("one thing on a wall: {:?}", layers.mounted);
+        };
+        assert_eq!(mounted.glyph, '*');
+        assert!(
+            lit_by(&state)(5, 1).is_some(),
+            "its light on the floor below it"
+        );
+        let (x, y) = mounted.at;
+        let view = crate::state::render_view(&state, 40, 20);
+        let wall = *view.get(x, y).unwrap();
+        assert_eq!(
+            wall.glyph,
+            before.get(x, y).unwrap().glyph,
+            "the wall's glyph"
+        );
+        assert_ne!(wall.glyph, '*');
+        let beside = *view.get(x + 1, y).unwrap();
+        assert!(
+            brightness(wall.fg) > brightness(beside.fg),
+            "the sconce's wall {:?} stands out from the wall beside it {:?}",
+            wall.fg,
+            beside.fg
+        );
+    }
+
+    #[test]
+    fn a_floor_fixture_replaces_the_floor_glyph() {
+        let mut state = bare_state();
+        crate::testkit::see_everything(&mut state);
+        sconce(&mut state, 5, 5);
+        let layers = render_layers(&state, 40, 20, Flicker::REST);
+        assert!(layers.mounted.is_empty(), "on the floor, not on a wall");
+        let camera = crate::camera::camera(&state, 40, 20);
+        let (x, y) = camera.world_to_screen((5, 5));
+        assert_eq!(
+            crate::state::render_view(&state, 40, 20)
+                .get(x, y)
+                .unwrap()
+                .glyph,
+            '*'
+        );
+    }
+
+    #[test]
+    fn a_mounted_fixture_out_of_view_is_not_listed() {
+        let mut state = bare_state();
+        crate::testkit::see_everything(&mut state);
+        sconce(&mut state, 5, 0);
+        state.visible.set(5, 0, false);
+        assert!(
+            render_layers(&state, 40, 20, Flicker::REST)
+                .mounted
+                .is_empty()
+        );
     }
 
     #[test]

@@ -11,7 +11,7 @@ pub(crate) enum Source {
     Blueprint(String),
     Id(BlueprintId),
     /// Nothing but what registration adds; tests build these up by hand.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "testing"))]
     Blank,
 }
 
@@ -56,7 +56,7 @@ impl Spawn {
         Self::of(Source::Id(id))
     }
 
-    #[cfg(test)]
+    #[cfg(any(test, feature = "testing"))]
     pub(crate) fn blank() -> Self {
         Self::of(Source::Blank)
     }

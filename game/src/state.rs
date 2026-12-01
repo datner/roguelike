@@ -914,7 +914,7 @@ impl GameState {
                 self.blueprints.spawn_id(&mut self.world, id)?
             }
             Source::Id(id) => self.blueprints.spawn_id(&mut self.world, id)?,
-            #[cfg(test)]
+            #[cfg(any(test, feature = "testing"))]
             Source::Blank => self.spawn_blank(),
         };
         // Extras go in before registration, so a `Speed` among them counts.
@@ -951,7 +951,7 @@ impl GameState {
         }
     }
 
-    #[cfg(test)]
+    #[cfg(any(test, feature = "testing"))]
     #[expect(
         clippy::disallowed_methods,
         reason = "the blank half of GameState::spawn, which registers it"
@@ -1090,7 +1090,9 @@ pub(crate) fn render_ground(state: &GameState, width: i32, height: i32) -> Grid<
         }
     }
 
-    // Items, then things like a ruin: the ground a creature stands over.
+    // Items, then things like a ruin: the ground a creature stands over. A
+    // thing on a wall (a sconce) is not ground: it leaves the wall's glyph,
+    // and `mounted` lists it to draw over the wall.
     let mut shown: Vec<(Position, Cell, u8)> = state
         .world
         .query::<(
@@ -1101,7 +1103,7 @@ pub(crate) fn render_ground(state: &GameState, width: i32, height: i32) -> Grid<
         )>()
         .iter()
         .filter(|(pos, _, item, creature)| {
-            (item.is_some() || creature.is_none())
+            (item.is_some() || (creature.is_none() && Tile::is_open(state.map.get(pos.x, pos.y))))
                 && flag(&state.visible, pos.x, pos.y)
                 && !crate::fov::hidden_in_grass(state, **pos)
         })
@@ -1127,6 +1129,32 @@ pub(crate) fn render_ground(state: &GameState, width: i32, height: i32) -> Grid<
     }
 
     grid
+}
+
+/// The things on a wall in view (a sconce, a mounted torch: no `Item`, no
+/// `Health`, on a tile that is not `Tile::is_open`), each to be drawn over
+/// its wall, never in place of it (docs/plans/fixed-lights.md, Decisions).
+pub(crate) fn mounted(state: &GameState, width: i32, height: i32) -> Vec<crate::light::Mounted> {
+    let camera = camera(state, width, height);
+    let palette = crate::phase::palette(state);
+    let tiles = state.blueprints.tiles();
+    state
+        .world
+        .query::<(&Position, &Appearance)>()
+        .without::<&Item>()
+        .without::<&crate::entity::Health>()
+        .iter()
+        .filter(|(pos, _)| {
+            state.visible.get(pos.x, pos.y) == Some(&true)
+                && !Tile::is_open(state.map.get(pos.x, pos.y))
+        })
+        .map(|(pos, look)| crate::light::Mounted {
+            at: camera.world_to_screen((pos.x, pos.y)),
+            glyph: look.glyph,
+            fg: palette.world(look.fg),
+            sprite: look.sprite.as_deref().and_then(|name| tiles.id(name)),
+        })
+        .collect()
 }
 
 /// The creatures in view, each as the cell it draws over the ground, in the

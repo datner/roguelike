@@ -12,7 +12,7 @@ use crate::testing::{WINDOW, harness, press_key, set_clock, setup, type_text, wi
 use super::*;
 
 /// Every shot, in the order they render.
-const SHOTS: [&str; 43] = [
+const SHOTS: [&str; 44] = [
     "menu",
     "origins",
     "play",
@@ -50,6 +50,7 @@ const SHOTS: [&str; 43] = [
     "ground",
     "dust",
     "boulders",
+    "sconce",
     "grow",
     "opening",
     "first-arrival",
@@ -1082,6 +1083,7 @@ fn screenshots() {
             "ground" => ground_sheet(),
             "dust" => dust_sheet(),
             "boulders" => boulders_sheet(),
+            "sconce" => sconce_sheet(),
             "grow" => grow_sheet(),
             "opening" => opening_sheet(),
             _ => crop(&scene(name).render().unwrap(), region),
@@ -1215,6 +1217,61 @@ fn ground_sheet() -> RgbaImage {
     }
     set_clock(None);
     side_by_side(&frames)
+}
+
+/// The `sconce` shot: on the castle's first floor (`Masonry` walls), a wall
+/// sconce mounted by hand in a straight run of wall north of the hero (the
+/// frozen fixture data has no fixture), so the sconce is judged over its wall
+/// and its light on the floor below it (docs/plans/fixed-lights.md, slice 4).
+fn sconce_sheet() -> RgbaImage {
+    set_clock(Some(Instant::now()));
+    let setup = setup("shot-sconce");
+    let blueprints = game::Blueprints::load(&setup.data_dir).unwrap();
+    let mut state = game::GameState::new(3, blueprints).unwrap();
+    // Along the clearing's row 4 to the castle's entrance (data/camp.ron), then down.
+    let path = [
+        (game::Dir::N, 2),
+        (game::Dir::W, 14),
+        (game::Dir::N, 1),
+        (game::Dir::W, 1),
+    ];
+    for (dir, times) in path {
+        for _ in 0..times {
+            game::take_turn(&mut state, game::PlayerAction::Move(dir));
+        }
+    }
+    game::take_turn(&mut state, game::PlayerAction::Descend);
+    let (w, h) = (state.map.width, state.map.height);
+    let map = state.map.clone();
+    let open = |x: i32, y: i32| game::Tile::is_open(map.get(x, y));
+    let wall = |x: i32, y: i32| map.get(x, y) == Some(&game::Tile::Wall);
+    let sconce = (0..h)
+        .flat_map(|y| (0..w).map(move |x| (x, y)))
+        .filter(|&(x, y)| {
+            (-3..=3).all(|dx| wall(x + dx, y) && (1..=3).all(|dy| open(x + dx, y + dy)))
+        })
+        .min_by_key(|&(x, y)| (x - w / 2).abs() + (y - h / 2).abs())
+        .expect("a straight wall over open floor");
+    game::testing::mount_sconce(&mut state, sconce);
+    game::testing::put_player(&mut state, (sconce.0, sconce.1 + 3));
+    game::take_turn(&mut state, game::PlayerAction::Wait);
+    std::fs::create_dir_all(&setup.saves_dir).unwrap();
+    let save = front::saves::path(&setup.saves_dir, "hero").unwrap();
+    std::fs::write(save, game::save::to_ron(&state).unwrap()).unwrap();
+    let mut harness = harness(App::new(setup, Some("hero".into())));
+    harness.step();
+    let (x, y, w, h) = region("map").unwrap();
+    // The hero stands at the middle of the map, the sconce three tiles north;
+    // a tile is 18 px.
+    let around = (
+        x + w / 2.0 - 4.5 * 18.0,
+        y + h / 2.0 - 4.5 * 18.0,
+        9.0 * 18.0,
+        6.0 * 18.0,
+    );
+    let image = crop(&harness.render().unwrap(), around);
+    set_clock(None);
+    image
 }
 
 /// The `boulders` shot: on the first floor, two boulders east of the hero and

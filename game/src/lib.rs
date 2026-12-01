@@ -116,7 +116,7 @@ pub use fx::{EARSHOT, Fx, Moved, Noise, Outcome, Weight, take_fx};
 pub use grammar::{Subject, capitalize};
 pub use hint::{Hint, Hints, Trigger};
 pub use legacy::{LifeView, Record, summary};
-pub use light::{Creature, Flicker, Layers, Lit, fade, render_layers, strength_bp, tint};
+pub use light::{Creature, Flicker, Layers, Lit, Mounted, fade, render_layers, strength_bp, tint};
 pub use lore::{Inspection, inspect, look_targets};
 pub use opportunity::{Answer, Threat, step_opportunists};
 pub use origin::{OriginDef, OriginView, origins};

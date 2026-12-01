@@ -3,7 +3,7 @@
 use eframe::egui::{Align2, Color32, FontId, Mesh, Painter, Pos2, Rect, Vec2, vec2};
 use std::time::Duration;
 
-use game::{Camera, Cell, GameState, Grid, Lit, Rgb, camera, tint};
+use game::{Camera, Cell, GameState, Grid, Lit, Mounted, Rgb, camera, tint};
 
 use crate::sprites::Atlas;
 
@@ -210,6 +210,43 @@ pub fn draw(
     }
     for (rect, ch, fg) in glyphs {
         glyph(painter, rect, ch, fg, &font);
+    }
+}
+
+/// How large a thing on a wall is drawn, of a tile: smaller than its wall,
+/// so the wall still reads round it (docs/look.md, fixtures; a draft).
+const MOUNTED_SCALE: f32 = 0.6;
+
+/// Paints each thing on a wall (a sconce) over its wall's glyph, centred and
+/// smaller, glyph or sprite, in its tile's light as the ground is. After the
+/// ground, before the creatures.
+pub fn draw_mounted(
+    painter: &Painter,
+    layout: &Layout,
+    mounted: &[Mounted],
+    light: &Grid<Option<Lit>>,
+    sprites: Option<(&Atlas, Duration)>,
+) {
+    let font = FontId::monospace(TILE.y * MOUNTED_SCALE);
+    for thing in mounted {
+        let tile = layout.tile_rect(thing.at);
+        let rect = Rect::from_center_size(tile.center(), tile.size() * MOUNTED_SCALE);
+        let lit = light.get(thing.at.0, thing.at.1).copied().flatten();
+        let sprite = sprites
+            .zip(thing.sprite)
+            .and_then(|((atlas, elapsed), sprite)| Some((atlas, atlas.uv(sprite, elapsed)?)));
+        if let Some((atlas, uv)) = sprite {
+            let shade = lit.map_or(Rgb(255, 255, 255), |lit| tint(Rgb(255, 255, 255), lit));
+            painter.image(
+                atlas.texture(),
+                fit(rect, atlas_cell(sprites)),
+                uv,
+                color(shade),
+            );
+        } else {
+            let fg = lit.map_or(thing.fg, |lit| tint(thing.fg, lit));
+            glyph(painter, rect, thing.glyph, color(fg), &font);
+        }
     }
 }
 

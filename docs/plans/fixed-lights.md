@@ -126,6 +126,8 @@ Done when: the named tests pass and `scripts/check.sh --changed` is green.
 
 ### 4. Wall fixtures drawn over their wall — open (design)
 
+Built, awaiting the owner's ruling on the `sconce` shot (`gui/tests/snapshots/sconce.png`: a castle `Masonry` run with a wall sconce mounted by hand through `game::testing::mount_sconce`, slice 6's `WallSconce` draft, since the frozen `fixtures/data/` has no fixture). Haiku's look: the `Y` reads as fixed on the wall line, the wall's `═` runs on both sides; its pool is subtle, merged with the hero's torch three tiles below (brightest wins), and the `Y` looks pale under its own light. On the ruling: record it in `docs/look.md` and mark this done.
+
 Crosses `game` (`light::render_layers`, `Layers`, `state::render_ground`) and `gui` (the map painter); read `docs/look.md` and `gui/CLAUDE.md` first.
 
 - `render_ground` skips an entity with no `Item`/`Health` whose tile is not `Tile::is_open`; `render_layers` collects those in view into `Layers.mounted` (Decisions); `Layers::flat` ignores them; re-export `Mounted` from `lib.rs` if the gui needs the type.

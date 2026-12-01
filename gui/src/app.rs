@@ -384,6 +384,7 @@ impl App {
                     .filter(|c| c.open)
                     .map(|c| (c.who, c.at, c.screen))
                     .collect();
+                let mounted = layers.mounted.clone();
                 let (mut grid, light, sliding) = effects.place(layers, state, &layout, now);
                 effects.ground(&mut grid, state, &layout, started, now);
                 // Where the visitor is drawn, not the tile it stands on, while it slides.
@@ -400,6 +401,7 @@ impl App {
                 });
                 modes::mark(&mut grid, &layout, session);
                 map_view::draw(&painter, &layout, &grid, &light, sprites);
+                map_view::draw_mounted(&painter, &layout, &mounted, &light, sprites);
                 dust::draw(&painter, &layout, &motes);
                 draw_sliding(&painter, &layout, &sliding, sprites);
                 modes::sleepers(&painter, state, &layout);

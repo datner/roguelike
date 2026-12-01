@@ -21,6 +21,29 @@ pub fn put_player(state: &mut GameState, at: (i32, i32)) {
         .insert_one(player, crate::entity::Position { x: at.0, y: at.1 });
 }
 
+/// A wall sconce on the wall at `at`, as slice 6 of docs/plans/fixed-lights.md
+/// drafts it (the frozen `fixtures/data/` has no fixture blueprint): a
+/// frontend's shot of a fixture drawn over its wall.
+pub fn mount_sconce(state: &mut GameState, at: (i32, i32)) {
+    use crate::cell::Rgb;
+    use crate::entity::{Appearance, Light, Name};
+    let sconce = Spawn::blank()
+        .with(Name("wall sconce".into()))
+        .with(Appearance {
+            glyph: 'Y',
+            fg: Rgb(255, 170, 60),
+            bg: Rgb(0, 0, 0),
+            sprite: None,
+        })
+        .with(Light {
+            radius: 6,
+            tint: Rgb(255, 150, 50),
+            tint_bp: 3500,
+        })
+        .at(at.0, at.1);
+    let _ = state.spawn(sconce);
+}
+
 /// Width and height of the room `lay_pit` makes.
 pub const PIT_ROOM: (i32, i32) = (19, 13);
 
