@@ -44,6 +44,12 @@ fn noise(t: f32, salt: u32) -> f32 {
     a + (b - a) * smooth(t - whole)
 }
 
+/// Smooth noise in about -1..1 of three speeds at once (each next one about
+/// twice as quick and half as strong), so it never settles into one rhythm.
+fn octaves(t: f32, salt: u32) -> f32 {
+    (noise(t, salt) + 0.5 * noise(t * 2.13, salt + 100) + 0.25 * noise(t * 4.37, salt + 200)) / 1.75
+}
+
 /// The flame's gutters (below zero) and flares (above) at `seconds`. Time is
 /// cut into slots; a hash of each slot says whether one starts in it, when,
 /// how deep and how fast it comes back, so no two are alike and their spacing
@@ -108,6 +114,12 @@ pub struct Flicker {
     /// Where the flame's heart has swayed to, in tiles from its source: the
     /// pool's distances are measured from here, so the pool leans with it.
     pub sway: (f32, f32),
+    /// The flame's lean, as the cosine and sine parts of how far the pool's
+    /// edge reaches out on the side it leans to and pulls in on the other (a
+    /// scale on the reach): the pool goes lopsided, so which tiles are lit
+    /// moves, not only how brightly. Light is drawn per tile, so a lean of a
+    /// fraction of a tile shows as nothing.
+    pub lean: (f32, f32),
     /// The pool's lobes, one per `HARMONICS` entry, as the cosine and sine
     /// parts of how far its edge bulges (a scale on the reach) and toward
     /// what angle, so the pool is never a perfect disc and its shape drifts;
@@ -134,12 +146,15 @@ impl Flicker {
     pub const REACH: (f32, f32) = (0.86, 1.12);
     pub const STRENGTH: (f32, f32) = (0.60, 1.40);
     /// How far the heart may sway from its source, in tiles on each axis.
-    pub const SWAY: f32 = 0.5;
+    pub const SWAY: f32 = 1.0;
+    /// The most the lean may stretch the reach on one side and pull it in
+    /// on the other.
+    pub const LEAN: f32 = 0.35;
     /// The angular harmonics of the lobes: how many bulges each one puts
-    /// round the pool. No first harmonic: a one-sided bulge is the sway's.
+    /// round the pool. No first harmonic: a one-sided bulge is the lean's.
     pub const HARMONICS: [f32; 3] = [2.0, 3.0, 5.0];
     /// The most all the lobes together may bulge or pinch the reach.
-    pub const LOBE: f32 = 0.15;
+    pub const LOBE: f32 = 0.2;
 
     /// The light at rest: the stopped clock, a terminal, a test.
     pub const REST: Flicker = Flicker {
@@ -147,6 +162,7 @@ impl Flicker {
         strength: 1.0,
         warmth: 0.0,
         sway: (0.0, 0.0),
+        lean: (0.0, 0.0),
         lobes: [(0.0, 0.0); 3],
         seconds: None,
     };
@@ -160,6 +176,12 @@ impl Flicker {
         } else {
             1.0
         };
+        let leaning = self.lean.0.hypot(self.lean.1);
+        let upright = if leaning > Self::LEAN {
+            0.999 * Self::LEAN / leaning
+        } else {
+            1.0
+        };
         Self {
             reach: self.reach.clamp(Self::REACH.0, Self::REACH.1),
             strength: self.strength.clamp(Self::STRENGTH.0, Self::STRENGTH.1),
@@ -168,18 +190,22 @@ impl Flicker {
                 self.sway.0.clamp(-Self::SWAY, Self::SWAY),
                 self.sway.1.clamp(-Self::SWAY, Self::SWAY),
             ),
+            lean: (self.lean.0 * upright, self.lean.1 * upright),
             lobes: self.lobes.map(|(a, b)| (a * shrink, b * shrink)),
             seconds: self.seconds,
         }
     }
 
-    /// The scale the lobes put on the reach toward `angle` (radians).
+    /// The scale the lean and the lobes put on the reach toward `angle`
+    /// (radians).
     pub fn lobe(self, angle: f32) -> f32 {
-        1.0 + Self::HARMONICS
-            .iter()
-            .zip(self.lobes)
-            .map(|(k, (a, b))| a * (k * angle).cos() + b * (k * angle).sin())
-            .sum::<f32>()
+        1.0 + self.lean.0 * angle.cos()
+            + self.lean.1 * angle.sin()
+            + Self::HARMONICS
+                .iter()
+                .zip(self.lobes)
+                .map(|(k, (a, b))| a * (k * angle).cos() + b * (k * angle).sin())
+                .sum::<f32>()
     }
 
     /// How much of the strength's swing reaches a tile `t` of the way out
@@ -201,10 +227,33 @@ impl Flicker {
         let seconds = seconds.max(0.0);
         let shiver = 0.08 * noise(seconds * 11.0, 11) + 0.05 * noise(seconds * 23.0, 12);
         let wander = 0.12 * noise(seconds * 0.6, 13);
-        let body = wander + gusts(seconds);
+        let gust = gusts(seconds);
+        let body = wander + gust;
         // The first moments ease out of rest, so the stopped clock's frame
         // and the running one's first frames meet.
         let ease = smooth((seconds / 0.3).min(1.0));
+        // The lean: one direction for the whole flame, a draught's, wandering
+        // over seconds, never one wave per axis (two unrelated axes read as
+        // a wobble). How far it goes over is restless noise of several
+        // speeds, more while a draught passes; a gutter is the flame blown
+        // over, so it leans hard as it dims and stands back up as it climbs;
+        // a flare stands it upright.
+        let draught = noise(seconds * 0.21, 7).max(0.0);
+        // The blow-over follows a gutter, and the standing up a flare, through
+        // the last 0.6 s, so the flame bends and does not hop: a gutter's own
+        // fall and a flare's rise take a twentieth (the measure's `hop`).
+        let (blown, lifted) = (0..12)
+            .map(|k| gusts(seconds - k as f32 * 0.05))
+            .fold((0.0, 0.0), |(down, up), g| {
+                (down + (-g).max(0.0) / 12.0, up + g.max(0.0) / 12.0)
+            });
+        let toward = std::f32::consts::TAU * 1.5 * noise(seconds * 0.08, 61)
+            + 0.6 * octaves(seconds * 0.45, 62);
+        let over = (0.06 + 0.08 * octaves(seconds * 0.5, 63) + 0.10 * draught + 0.3 * blown
+            - 0.1 * lifted)
+            .max(0.0)
+            * ease;
+        let lean = (over * toward.cos(), over * toward.sin());
         let scale = |v: f32, (low, high): (f32, f32)| {
             let v = (v * ease).clamp(-1.0, 1.0);
             if v < 0.0 {
@@ -220,18 +269,15 @@ impl Flicker {
             strength: scale(body + shiver, Self::STRENGTH),
             // A guttering flame goes deep, a flare pale.
             warmth: ((1.3 * body + 0.15 * noise(seconds * 5.0, 14)) * ease).clamp(-1.0, 1.0),
-            // The heart sways on two unrelated seeds, slower than the
-            // shiver: a slow lean and a quicker waver over it.
-            sway: (
-                (0.24 * noise(seconds * 0.8, 21) + 0.08 * noise(seconds * 3.0, 23)) * ease,
-                (0.24 * noise(seconds * 0.8, 22) + 0.08 * noise(seconds * 3.0, 24)) * ease,
-            ),
-            // Each lobe's size and angle drift slowly, its angle wandering
-            // round rather than spinning at a fixed rate.
+            // The heart goes over with the lean: a tile at the most.
+            sway: (lean.0 * 3.0, lean.1 * 3.0),
+            lean,
+            // Each lobe's size and angle drift, its angle wandering round
+            // rather than spinning at a fixed rate: tongues of the flame.
             lobes: [0_u32, 1, 2].map(|k| {
-                let size = 0.03 + 0.02 * noise(seconds * 0.35, 31 + k);
-                let angle = std::f32::consts::TAU * noise(seconds * 0.12, 41 + k)
-                    + 0.6 * noise(seconds * 0.9, 51 + k);
+                let size = 0.06 + 0.04 * octaves(seconds * 0.6, 31 + k);
+                let angle = std::f32::consts::TAU * noise(seconds * 0.15, 41 + k)
+                    + 1.2 * octaves(seconds * 0.8, 51 + k);
                 (size * ease * angle.cos(), size * ease * angle.sin())
             }),
             seconds: Some(seconds),
@@ -309,7 +355,7 @@ fn pool(state: &GameState, flicker: Flicker) -> impl Fn(i32, i32) -> Option<(Lit
         // Every tile the swayed, lobed pool could touch; each is then
         // measured from the swayed heart against the reach toward it.
         let (sx, sy) = own.sway;
-        let span = reach * (1.0 + Flicker::LOBE) + sx.abs().max(sy.abs()) * 1.5;
+        let span = reach * (1.0 + Flicker::LEAN + Flicker::LOBE) + sx.abs().max(sy.abs()) * 1.5;
         // The player's own light is the player's view; any other is its own
         // view, cut to what the player sees.
         let tiles = if source.held_by_player {
@@ -1015,6 +1061,111 @@ mod tests {
         }
         let range = |k: usize| (high[k] - low[k]) as f32 / high[k] as f32;
         assert!(range(0) < range(1), "heart {} rim {}", range(0), range(1));
+    }
+
+    /// Not a check: how alive a torch's pool is, printed for the owner's
+    /// ruling (docs/plans/fixed-lights.md, slice 2). A torch (reach 11, the
+    /// game's own) on the floor of the hand-built room, sixty seconds at ten
+    /// frames a second. `shape` counts tiles a frame whose light moves by a
+    /// visible step (`VISIBLE` basis points, about five levels of red on dark
+    /// ground) once the whole pool's brightening and dimming is taken out:
+    /// the pool changing shape, not a dimmer. `hop` is the most the centre
+    /// moves in one frame (a hop reads as a kick, not a gust). `lean` is how far the pool's
+    /// brightness-weighted centre strays from where it rests, `lopsided` how
+    /// much of its light sits to one side.
+    #[test]
+    #[ignore = "a measure, printed for the owner"]
+    fn how_alive() {
+        const VISIBLE: f64 = 250.0;
+        let mut state = bare_state();
+        let floor = thing("lamp").item().at(20, 10).make(&mut state);
+        state.world.insert_one(floor, lamp(11, 4_200)).unwrap();
+        crate::testkit::see_everything(&mut state);
+        let tiles: Vec<(i32, i32)> = (0..20).flat_map(|y| (0..40).map(move |x| (x, y))).collect();
+        let shine = |flicker: Flicker| -> Vec<f64> {
+            let lit = pool(&state, flicker);
+            tiles
+                .iter()
+                .map(|&(x, y)| lit(x, y).map_or(0.0, |(lit, _)| f64::from(lit.strength_bp)))
+                .collect()
+        };
+        let centre = |f: &[f64]| {
+            let total: f64 = f.iter().sum();
+            let (mut cx, mut cy) = (0.0, 0.0);
+            for (&(x, y), v) in tiles.iter().zip(f) {
+                cx += f64::from(x - 20) * v;
+                cy += f64::from(y - 10) * v;
+            }
+            (cx / total, cy / total)
+        };
+        let lopsided = |f: &[f64]| {
+            let (mut vx, mut vy, mut all) = (0.0, 0.0, 0.0);
+            for (&(x, y), v) in tiles.iter().zip(f) {
+                let (dx, dy) = (f64::from(x - 20), f64::from(y - 10));
+                vx += dx * v;
+                vy += dy * v;
+                all += dx.hypot(dy) * v;
+            }
+            vx.hypot(vy) / all
+        };
+        let rest = shine(Flicker::REST);
+        let rest_total: f64 = rest.iter().sum();
+        let (rx, ry) = centre(&rest);
+        let frames: Vec<Vec<f64>> = (0..600)
+            .map(|k| shine(Flicker::at(20.0 + k as f32 * 0.1)))
+            .collect();
+        let even = |f: &[f64]| -> Vec<f64> {
+            let total: f64 = f.iter().sum();
+            f.iter().map(|v| v * rest_total / total).collect()
+        };
+        let n = frames.len() as f64;
+        let (mut lean_sq, mut lean_max, mut drift, mut shape, mut raw, mut edge) =
+            (0.0, 0.0_f64, 0.0, 0.0, 0.0, 0.0);
+        let mut sided: Vec<f64> = Vec::new();
+        let mut hop = 0.0_f64;
+        for (k, f) in frames.iter().enumerate() {
+            let (cx, cy) = centre(f);
+            let lean = (cx - rx).hypot(cy - ry);
+            lean_sq += lean * lean;
+            lean_max = lean_max.max(lean);
+            sided.push(lopsided(f));
+            if k == 0 {
+                continue;
+            }
+            let before = &frames[k - 1];
+            let (bx, by) = centre(before);
+            drift += (cx - bx).hypot(cy - by);
+            hop = hop.max((cx - bx).hypot(cy - by));
+            let (now_even, before_even) = (even(f), even(before));
+            shape += now_even
+                .iter()
+                .zip(&before_even)
+                .filter(|(a, b)| (*a - *b).abs() >= VISIBLE)
+                .count() as f64;
+            raw += f
+                .iter()
+                .zip(before)
+                .filter(|(a, b)| (*a - *b).abs() >= VISIBLE)
+                .count() as f64;
+            edge += f
+                .iter()
+                .zip(before)
+                .filter(|(a, b)| (**a > 0.0) != (**b > 0.0))
+                .count() as f64;
+        }
+        sided.sort_by(f64::total_cmp);
+        println!(
+            "alive: lean rms {:.2} max {:.2} tiles; drift {:.3} tiles/frame, hop {hop:.2} at most; shape {:.1} tiles/frame; raw {:.1} tiles/frame; edge {:.1} tiles/frame; lopsided rest {:.3} median {:.3} p95 {:.3}",
+            (lean_sq / n).sqrt(),
+            lean_max,
+            drift / (n - 1.0),
+            shape / (n - 1.0),
+            raw / (n - 1.0),
+            edge / (n - 1.0),
+            lopsided(&rest),
+            sided[sided.len() / 2],
+            sided[sided.len() * 95 / 100],
+        );
     }
 
     #[test]

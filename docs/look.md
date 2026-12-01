@@ -125,12 +125,21 @@ is a function of the frontend's clock, not `GameState.rngs`. The same bounds
 are in `scenes/flicker.scene`; the light's three colours are in `data/phases.ron`.
 
 Fire moves its light (plan `fixed-lights`, slice 2; awaiting the owner's ruling from the `sway`
-frames): every pool, the held light's too, is measured from the flame's swayed heart (up to half
-a tile on each axis, a slow lean with a quicker waver, never faster than the shiver), its edge
-bulges in three lobes (2, 3 and 5 round the pool, 15% of the reach at most together) whose size
-and angle drift over seconds, and the strength's swing reaches the tiles beside the flame at a
-fifth and the rim in full. At rest none of it moves. The `sway` shot is the torch's pool in a
-cave room above a corridor, half a second a frame.
+frames): every pool, the held light's too, leans. The flame leans one way at a time, a
+draught's direction that wanders over seconds, so the pool goes lopsided: its reach stretches on
+that side and pulls in on the other (35% of the reach at most), and its heart goes over with it
+(a tile at most). How far it leans is noise of three speeds, more while a draught passes; a
+gutter is the flame blown over, so it leans hard as it dims and stands back up as it climbs, and
+a flare stands it upright. Its edge also bulges in three drifting tongues (2, 3 and 5 round the
+pool, 20% of the reach at most together), and the strength's swing reaches the tiles beside the
+flame at a fifth and the rim in full. At rest none of it moves. Why so far: light is drawn per
+tile, so the first try's sway of half a tile and lobes of 15% changed a few levels of colour and
+read as nothing (the owner: "exactly identical"). The measure (`light::tests::how_alive`, a
+torch of reach 11 over a minute) puts the pool's bright centre a tile and a quarter from rest on
+average (it was 0.01 before the slice, 0.16 at the first try) and its light 18% to one side at
+the median (0.4%, 2.7%); the centre moves half a tile in a tenth of a second at most, since a
+gutter or flare bends the flame over 0.6 s rather than at once. The `sway` shot is the torch's pool in a cave room above a corridor,
+half a second a frame.
 
 ### The page
 
