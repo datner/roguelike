@@ -668,6 +668,28 @@ impl GameState {
                 self.scatter_items(vec![id], scatter.on_floor(floor), from)?;
             }
         }
+        // Fixtures last of all, on the map stream, so everything drawn before them stays put.
+        for fixture in dungeon.fixtures.iter().filter(|f| f.in_phase(&phase)) {
+            for _ in 0..fixture.on_floor(floor) {
+                let mut taken = self.occupied();
+                taken.extend(
+                    self.vaults
+                        .iter()
+                        .flat_map(|placed| placed.footprint.iter().copied()),
+                );
+                let spots: Vec<(i32, i32)> = fixture
+                    .at
+                    .candidates(&self.map)
+                    .into_iter()
+                    .filter(|at| !taken.contains(at))
+                    .collect();
+                if spots.is_empty() {
+                    break;
+                }
+                let (x, y) = spots[self.rngs.map.random_range(0..spots.len())];
+                self.spawn(Spawn::blueprint(&fixture.blueprint).at(x, y))?;
+            }
+        }
         // The place's words, then what a visitor notices of the floor's creatures. The telling
         // reads the world and draws from a local generator on the TELLING stream, seeded from
         // the floor's address, so it moves no shared stream.
@@ -1309,6 +1331,37 @@ pub(crate) mod tests {
                     "Rubble".to_string(),
                     blueprint(
                         vec![name("rubble"), look('%'), ComponentDef::BlocksMovement],
+                        &[],
+                    ),
+                ),
+                (
+                    "Sconce".to_string(),
+                    blueprint(
+                        vec![
+                            name("sconce"),
+                            look('!'),
+                            ComponentDef::Light(crate::entity::Light {
+                                radius: 4,
+                                tint: Rgb(255, 160, 60),
+                                tint_bp: 5_000,
+                            }),
+                        ],
+                        &[],
+                    ),
+                ),
+                (
+                    "Fire".to_string(),
+                    blueprint(
+                        vec![
+                            name("fire"),
+                            look('&'),
+                            ComponentDef::BlocksMovement,
+                            ComponentDef::Light(crate::entity::Light {
+                                radius: 5,
+                                tint: Rgb(255, 120, 40),
+                                tint_bp: 5_000,
+                            }),
+                        ],
                         &[],
                     ),
                 ),

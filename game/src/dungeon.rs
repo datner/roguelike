@@ -56,6 +56,10 @@ pub struct Dungeon {
     /// Vaults rolled on each floor (docs/plans/vaults.md).
     #[serde(default)]
     pub vaults: u32,
+    /// Fixtures (sconces, braziers) placed on each floor after the items
+    /// (docs/plans/fixed-lights.md).
+    #[serde(default)]
+    pub fixtures: Vec<Fixture>,
     /// How its walls are drawn (docs/plans/terrain-look.md).
     #[serde(default)]
     pub walls: crate::surface::Walls,
@@ -96,6 +100,32 @@ pub struct Scatter {
 }
 
 impl Scatter {
+    pub fn on_floor(&self, floor: u32) -> usize {
+        grow(self.count, self.per_floor, floor)
+    }
+
+    pub fn in_phase(&self, phase: &str) -> bool {
+        self.phases.is_empty() || self.phases.iter().any(|p| p == phase)
+    }
+}
+
+/// Fixtures (docs/plans/fixed-lights.md) on a dungeon's floors.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Fixture {
+    pub blueprint: String,
+    pub count: usize,
+    #[serde(default)]
+    pub per_floor: usize,
+    /// The phases it stands in; none means every phase.
+    #[serde(default)]
+    pub phases: Vec<String>,
+    /// Where it stands: `Wall` for one on a wall, `Clear` for one that blocks.
+    #[serde(default)]
+    pub at: Spot,
+}
+
+impl Fixture {
     pub fn on_floor(&self, floor: u32) -> usize {
         grow(self.count, self.per_floor, floor)
     }
@@ -197,6 +227,12 @@ pub enum Spot {
     /// A dead end: floor with at most two open neighbours, the two touching
     /// (a cap, not a corridor), so the group is walked into.
     Den,
+    /// A wall with open ground beside it (orthogonally, so a fixture on it
+    /// is not seen only across a corner): where a sconce hangs.
+    Wall,
+    /// Floor with floor on all eight sides: a thing that blocks walking
+    /// here can never cut a way.
+    Clear,
 }
 
 impl Spot {
@@ -226,11 +262,18 @@ impl Spot {
         };
         match self {
             Spot::Grass => here == Some(&Tile::Grass),
+            Spot::Wall => {
+                here == Some(&Tile::Wall)
+                    && [(0, -1), (1, 0), (0, 1), (-1, 0)]
+                        .into_iter()
+                        .any(|(dx, dy)| Tile::is_open(map.get(x + dx, y + dy)))
+            }
             _ if here != Some(&Tile::Floor) => false,
             Spot::Open => true,
             Spot::Door => around()
                 .any(|(nx, ny)| matches!(map.get(nx, ny), Some(Tile::Door | Tile::DoorOpen))),
             Spot::Edge => around().any(|(nx, ny)| Tile::is_drop(map.get(nx, ny))),
+            Spot::Clear => around().all(|(nx, ny)| map.get(nx, ny) == Some(&Tile::Floor)),
             Spot::Den => {
                 let open: Vec<_> = around()
                     .filter(|&(nx, ny)| Tile::is_open(map.get(nx, ny)))
@@ -390,7 +433,8 @@ pub(crate) fn check(
                 .items
                 .iter()
                 .filter_map(|scatter| scatter.blueprint.as_ref()),
-        );
+        )
+        .chain(dungeon.fixtures.iter().map(|fixture| &fixture.blueprint));
     for name in blueprints_named {
         if blueprints.id(name).is_none() {
             return Err(bad(format!("unknown blueprint {name:?}")));
@@ -400,7 +444,8 @@ pub(crate) fn check(
         .encounters
         .iter()
         .flat_map(|encounter| &encounter.phases)
-        .chain(dungeon.items.iter().flat_map(|scatter| &scatter.phases));
+        .chain(dungeon.items.iter().flat_map(|scatter| &scatter.phases))
+        .chain(dungeon.fixtures.iter().flat_map(|fixture| &fixture.phases));
     for phase in named {
         if !blueprints.phases().iter().any(|known| &known.key == phase) {
             return Err(bad(format!("unknown phase {phase:?}")));
@@ -412,6 +457,7 @@ pub(crate) fn check(
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use crate::input::Dir;
     use crate::zone::tests::test_cave;
 
     /// A dungeon for tests: goblins on every floor, one more each floor down.
@@ -430,6 +476,7 @@ pub(crate) mod tests {
             rubble: 0,
             boulders: 0,
             vaults: 0,
+            fixtures: Vec::new(),
             walls: Default::default(),
             encounters: vec![Encounter {
                 per_floor: 1,
@@ -615,6 +662,229 @@ pub(crate) mod tests {
                 .candidates(&map)
                 .iter()
                 .all(|&(x, y)| map.get(x, y) == Some(&Tile::Floor))
+        );
+    }
+
+    #[test]
+    fn spot_wall_is_a_wall_beside_open_ground() {
+        let mut map = crate::map::tests::room();
+        let wall = Spot::Wall.candidates(&map);
+        assert!(
+            wall.contains(&(5, 0)) && wall.contains(&(0, 5)),
+            "the room's rim"
+        );
+        assert!(
+            !wall.contains(&(0, 0)),
+            "a corner is seen only across a diagonal"
+        );
+        assert!(
+            wall.iter()
+                .all(|&(x, y)| map.get(x, y) == Some(&Tile::Wall))
+        );
+        // A wall deep in rock has no open neighbour.
+        for x in 0..map.width {
+            for y in 0..map.height {
+                map.set(x, y, Tile::Wall);
+            }
+        }
+        map.set(10, 10, Tile::Floor);
+        let beside = Spot::Wall.candidates(&map);
+        assert_eq!(beside.len(), 4, "only the four orthogonal neighbours");
+        assert!(!beside.contains(&(11, 11)));
+    }
+
+    #[test]
+    fn spot_clear_has_floor_all_round() {
+        let mut map = crate::map::tests::room();
+        map.set(20, 10, Tile::Grass);
+        map.set(30, 10, Tile::Door);
+        let clear = Spot::Clear.candidates(&map);
+        assert!(clear.contains(&(10, 10)));
+        assert!(!clear.contains(&(1, 1)), "beside the wall");
+        assert!(!clear.contains(&(21, 11)), "grass touches it");
+        assert!(!clear.contains(&(20, 10)), "not grass itself");
+        assert!(!clear.contains(&(29, 10)), "a door touches it");
+        assert!(clear.iter().all(|&(x, y)| {
+            Dir::ALL.into_iter().all(|dir| {
+                let (dx, dy) = dir.delta();
+                map.get(x + dx, y + dy) == Some(&Tile::Floor)
+            })
+        }));
+    }
+
+    fn fixture(blueprint: &str, at: Spot, count: usize) -> Fixture {
+        Fixture {
+            blueprint: blueprint.into(),
+            count,
+            per_floor: 0,
+            phases: Vec::new(),
+            at,
+        }
+    }
+
+    fn game_with_fixtures(seed: u64, fixtures: Vec<Fixture>) -> crate::state::GameState {
+        let dungeon = Dungeon {
+            fixtures,
+            ..test_dungeon()
+        };
+        let blueprints = crate::state::tests::test_blueprints()
+            .with_dungeons(BTreeMap::from([("Test".to_string(), dungeon)]))
+            .unwrap();
+        crate::state::GameState::new(seed, blueprints).unwrap()
+    }
+
+    fn named_at(state: &crate::state::GameState, name: &str) -> Vec<(i32, i32)> {
+        let mut found: Vec<_> = state
+            .world
+            .query::<(
+                &crate::entity::Name,
+                &crate::entity::Position,
+                &crate::entity::SpawnSeq,
+            )>()
+            .iter()
+            .filter(|(n, ..)| n.0 == name)
+            .map(|(_, at, seq)| (*seq, (at.x, at.y)))
+            .collect();
+        found.sort();
+        found.into_iter().map(|(_, at)| at).collect()
+    }
+
+    #[test]
+    fn fixtures_are_placed_by_their_spot() {
+        let state = game_with_fixtures(
+            6,
+            vec![
+                fixture("Sconce", Spot::Wall, 3),
+                fixture("Fire", Spot::Clear, 2),
+            ],
+        );
+        let sconces = named_at(&state, "sconce");
+        let fires = named_at(&state, "fire");
+        assert_eq!((sconces.len(), fires.len()), (3, 2));
+        for (x, y) in sconces {
+            assert_eq!(state.map.get(x, y), Some(&Tile::Wall));
+        }
+        for (x, y) in fires {
+            assert!(Spot::Clear.candidates(&state.map).contains(&(x, y)));
+        }
+    }
+
+    #[test]
+    fn a_floor_with_fixtures_is_the_same_for_the_same_seed() {
+        let fixtures = || {
+            vec![
+                fixture("Sconce", Spot::Wall, 3),
+                fixture("Fire", Spot::Clear, 2),
+            ]
+        };
+        let a = game_with_fixtures(8, fixtures());
+        let b = game_with_fixtures(8, fixtures());
+        assert_eq!(named_at(&a, "sconce"), named_at(&b, "sconce"));
+        assert_eq!(named_at(&a, "fire"), named_at(&b, "fire"));
+        assert_eq!(a.map, b.map);
+    }
+
+    #[test]
+    fn fixtures_leave_creatures_and_items_where_they_were() {
+        let others = |state: &crate::state::GameState| {
+            let mut found: Vec<_> = state
+                .world
+                .query::<(
+                    &crate::entity::Name,
+                    &crate::entity::Position,
+                    &crate::entity::SpawnSeq,
+                )>()
+                .iter()
+                .filter(|(n, ..)| n.0 != "sconce" && n.0 != "fire")
+                .map(|(n, at, seq)| (*seq, n.0.clone(), (at.x, at.y)))
+                .collect();
+            found.sort();
+            found
+        };
+        let without = game_with_fixtures(11, Vec::new());
+        let with = game_with_fixtures(
+            11,
+            vec![
+                fixture("Sconce", Spot::Wall, 4),
+                fixture("Fire", Spot::Clear, 2),
+            ],
+        );
+        assert!(!others(&without).is_empty());
+        assert_eq!(others(&without), others(&with));
+    }
+
+    #[test]
+    fn a_blocking_fixture_cannot_be_walked_onto() {
+        use crate::input::PlayerAction;
+        let mut state = crate::state::tests::bare_state();
+        crate::testkit::thing("fire")
+            .look('&', crate::cell::Rgb(255, 120, 40))
+            .with(crate::entity::BlocksMovement)
+            .at(2, 1)
+            .make(&mut state);
+        let before = state.now;
+        crate::time::take_turn(&mut state, PlayerAction::Move(Dir::E));
+        assert_eq!(state.now, before, "no time spent");
+        let player = state
+            .world
+            .get::<&crate::entity::Position>(state.player)
+            .unwrap();
+        assert_eq!((player.x, player.y), (1, 1));
+    }
+
+    #[test]
+    fn explore_routes_round_a_blocking_fixture() {
+        let mut state = crate::state::tests::bare_state();
+        for x in 0..state.map.width {
+            for y in 0..state.map.height {
+                state.map.set(x, y, Tile::Wall);
+            }
+        }
+        // A 3-wide room, the fire in its middle row across the way.
+        for x in 1..=12 {
+            for y in 1..=3 {
+                state.map.set(x, y, Tile::Floor);
+            }
+        }
+        state.map.set(12, 2, Tile::StairsDown);
+        let fire = crate::testkit::thing("fire")
+            .look('&', crate::cell::Rgb(255, 120, 40))
+            .with(crate::entity::BlocksMovement)
+            .at(6, 2)
+            .make(&mut state);
+        crate::fov::update(&mut state);
+        let spot = state
+            .world
+            .get::<&crate::entity::Position>(fire)
+            .map(|p| (p.x, p.y))
+            .unwrap();
+        for _ in 0..200 {
+            if !crate::explore::explore_step(&mut state) {
+                break;
+            }
+            let player = state
+                .world
+                .get::<&crate::entity::Position>(state.player)
+                .unwrap();
+            assert_ne!((player.x, player.y), spot, "walked onto the fire");
+        }
+        let player = state
+            .world
+            .get::<&crate::entity::Position>(state.player)
+            .unwrap();
+        assert_eq!((player.x, player.y), (12, 2), "went round to the stairs");
+    }
+
+    #[test]
+    fn a_dungeon_naming_an_unknown_fixture_fails_to_load() {
+        let dungeon = Dungeon {
+            fixtures: vec![fixture("Brazier", Spot::Clear, 1)],
+            ..test_dungeon()
+        };
+        let loaded = crate::state::tests::test_blueprints()
+            .with_dungeons(BTreeMap::from([("Lair".to_string(), dungeon)]));
+        assert!(
+            matches!(loaded, Err(BlueprintError::BadDungeon { why, .. }) if why.contains("Brazier"))
         );
     }
 

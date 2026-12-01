@@ -786,6 +786,12 @@ pub(crate) fn reject_input(state: &mut GameState, command: &Command) -> bool {
             };
             if is_wall(state, to) {
                 log_wall_bump(state, entity, to);
+            } else if thing_blocks(state, to) {
+                // A fixture or other blocking thing: refused like a wall, for free.
+                let mover = Subject::of(&state.world, entity);
+                state
+                    .log
+                    .push(format!("Something blocks {} way.", mover.possessive()));
             } else if crate::sprint::is_sprinting(state, entity) && fightable_at(state, entity, to)
             {
                 state.log.push("You can't attack while sprinting.");
@@ -964,6 +970,17 @@ pub(crate) fn walks_to(state: &GameState, entity: Entity, to: (i32, i32)) -> boo
             .iter()
             .any(|(pos, _)| (pos.x, pos.y) == to),
     }
+}
+
+/// Whether a blocking thing that is no creature (a fixture such as a campfire,
+/// rubble) stands on `at`: a creature there is bumped, a thing is not.
+fn thing_blocks(state: &GameState, at: (i32, i32)) -> bool {
+    creature_at(&state.world, at).is_none()
+        && state
+            .world
+            .query::<(&Position, &BlocksMovement)>()
+            .iter()
+            .any(|(pos, _)| (pos.x, pos.y) == at)
 }
 
 /// Walking into your own summon trades places with it.

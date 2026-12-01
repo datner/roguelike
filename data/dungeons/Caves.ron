@@ -3,7 +3,9 @@
 // placed in the order listed, then items; `per_floor` adds that many more on
 // each floor below the first they live on (`from`, 1 when absent), and
 // `phases` limits an entry to those phases (data/phases.ron). Changing the
-// cave tuning or the counts changes every seeded world.
+// cave tuning or the counts changes every seeded world. `fixtures` (sconces,
+// braziers; `at: Wall` or `Clear`) are placed last of all, so adding one
+// moves nothing placed before it.
 (
     name: "the Caves",
     arrival: "Stone and standing water.",

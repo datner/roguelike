@@ -30,7 +30,8 @@ you which meaning keeps the bare word. Each entry is one `- [term] **word** — 
 - [term] **palette** — what a phase does to the world's colours: how much colour things keep, the tone the rest leans to, the colour of the held light and of the dark (the `look` plan; until slice 2 only the mock shots have one). Say: "theme" is `gui's` fonts and chrome (`theme.rs`), never a palette.
 - [term] **ember** — a small glowing speck that rises from a fire and fades, drawn by `gui` (`embers.rs`) as a pure function of the flame's `SpawnSeq` and the frame clock; not a game entity, never saved. A **flame** (`light::Flame`) is a light source in view, as `Layers` lists them for it.
 - [term] **encounter** — a group of creatures placed together on a floor (`dungeon::Encounter`); its creatures are members.
-- [term] **spot** — the kind of ground an encounter is placed on (`dungeon::Spot`).
+- [term] **spot** — the kind of ground an encounter or fixture is placed on (`dungeon::Spot`).
+- [term] **fixture** — a thing placed in the world that is not an item or a creature: a sconce, a campfire; it may light (`Light`) and may block walking (`BlocksMovement`). Dungeons place them from data (`dungeon::Fixture`, the `fixed-lights` plan).
 - [term] **vault** — a handmade layout with its creatures and things, stamped into a rolled floor when its conditions hold (`vault::Vault`, `data/vaults/`; the `vaults` plan). Say: not "prefab"; not "room", which is the Castle generator's.
 - [term] **rarity** — how often a rolled thing comes up: common, uncommon, rare (`data/rarity.ron`, `rarity::roll`; the `vaults` plan). A roll picks the rarity first at its fixed odds, then an entry within it by weight, so adding an entry never makes another rarity rarer. Say: never "tier", which is a slice's.
 - [term] **rope** — the one-armed man's rope (`Tile::Rope`): laid only by his vault, climbed like stairs up to go home. Not the find "a rope down a chasm".

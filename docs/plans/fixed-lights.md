@@ -3,7 +3,7 @@ permalink: roguelike/plans/fixed-lights
 title: fixed-lights
 type: plan
 status: open
-open_slices: 4
+open_slices: 3
 ---
 
 # Plan: fixed lights — every light shines, and the caves and castle have fires of their own
@@ -85,7 +85,7 @@ Tests: `rest_is_still` (`REST` gives the same pool as before this slice); `the_p
 
 Done when: the named tests pass; the owner has ruled; `scripts/shots.sh --check` green with any moved shot looked at and `--update`d; `scripts/check.sh --changed` green.
 
-### 3. Fixtures and where they stand — open (development)
+### 3. Fixtures and where they stand — done (development)
 
 In `game/src/dungeon.rs` and the floor's populate step (find it with the LSP: callers of `Scatter::on_floor`):
 
