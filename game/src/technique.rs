@@ -3602,7 +3602,7 @@ mod tests {
     }
 
     #[test]
-    fn bow_dancing_steadies_a_shot_up_close_from_its_level_2() {
+    fn bow_dancing_steadies_a_shot_up_close_from_its_level_3() {
         let pressed = |level| {
             let (state, _) = bow_dancer(level);
             ranged::ready_fire(&state, state.player)
@@ -3611,8 +3611,9 @@ mod tests {
                 .point_blank
         };
         assert!(pressed(1), "a goblin at its elbow");
-        // From level 2 the style steadies it: the shot is as sure as with room.
-        assert!(!pressed(2));
+        assert!(pressed(2), "a goblin at its elbow");
+        // From level 3 the style steadies it: the shot is as sure as with room.
+        assert!(!pressed(3));
     }
 
     #[test]
