@@ -3,7 +3,7 @@ permalink: roguelike/plans/fixed-lights
 title: fixed-lights
 type: plan
 status: open
-open_slices: 3
+open_slices: 4
 ---
 
 # Plan: fixed lights — every light shines, and the caves and castle have fires of their own
@@ -24,6 +24,10 @@ sconces and braziers, cave camps have campfires, and the war camp sleeps round a
 - [decision] **A light source is anything in the world with a `Light`, or a creature holding one.** Sources: every entity with `Position` and `Light` (an item on the floor, a fixture), and every creature with `Position` whose `fov::held_light` is some (the player among them). An item carried in a pack has no `Position` and lights nothing.
 - [decision] **Lights do not change sight.** A light only lights tiles already in the player's view; only the player's held light widens the player's sight radius, as today. ADR 0007's assumption (uniform lighting for AI sight) holds unchanged. Why: seeing a lit hall from beyond sight radius, or hiding in the dark from a creature, is darkness as a rule, which ADR 0007 says breaks the shared view; that is a plan of its own (Out of scope).
 - [decision] **A light is blocked by walls.** Each source lights only tiles in its own view: `fov::compute(&state.map, source, radius)`, intersected with the player's `visible`. The player's held light already equals the player's view, so its pool does not change. Computed on each `render_layers` call, never stored: no state, no save change. Why not cached per turn: a handful of sources with radius ≤ 11 is a few hundred tiles a frame, and a cache is state that can go stale.
+- [decision] **What is lit is simulation; the flicker is look.** Slice 1 splits the pool: `pub(crate) fn sources(state) -> Vec<Source>` (every light, with its position, `Light`, `SpawnSeq` and whether it is the player's held one) and `pub(crate) fn lit_tiles(state, &Source) -> Vec<((i32, i32), f32)>` (the tiles it reaches at rest and the falloff left there, blocked by walls, no flicker, not limited to the player's view); `pool` shades those with the flicker and keeps what the player sees. Neither draws or stores anything.
+- [why] The owner's direction (2026-12-01): vision will come from light — light sources are seen, a creature can see your light, and a player with no torch can spot a torch-bearer one-sidedly from the dark. That plan (Out of scope) reads `sources` and `lit_tiles` once a turn from the simulation; splitting them now costs nothing and spares it unpicking a render-only pool.
+- [decision] **A fixture on a wall is drawn over the wall, never in place of it.** A fixture whose tile is not `Tile::is_open` (a wall) leaves the cell's wall glyph and sprite as `render_ground` makes them; `Layers` gains `mounted: Vec<Mounted>` (`at: (i32, i32)` screen tile, `glyph`, `fg`, `sprite`), only for tiles in view, and the gui draws each over its wall at a smaller scale (draft: 60%, centred), lit as the tile is. `Layers::flat` (and so `render_view`, one glyph a cell) keeps the wall glyph: there the fixture shows only by its light. No new part: "on a wall" is read from the tile. A floor fixture is drawn as today.
+- [why] A fixture that replaced the wall glyph would break the wall's joined lines (`Masonry`) and its still look; the owner, 2026-12-01.
 - [decision] **Where pools overlap, the brightest wins.** Per tile, the source whose `Lit.strength_bp` is highest gives the tile's `Lit` and its fade; ties go to the lower `SpawnSeq`. Why not additive: brightest-wins needs no new blending rule in `look.md`, and overlapping fires read as one pool.
 - [decision] **Every light takes the phase's light colour** (`Flicker::colour(&palette)`, as the held light does); `Light.tint` stays unread. Why: look rule 2, the phase is the palette; a lantern and a pyre differ in reach (`radius`) and strength (`tint_bp`), not in hue.
 - [decision] **Each source flickers on its own.** `Flicker` keeps the clock it was made at: add a private field `seconds: Option<f32>` (`None` in `REST`). New `pub fn Flicker::of(self, seq: u64) -> Flicker`: `REST` stays `REST`; otherwise `Flicker::at(seconds + offset)`, `offset = (seq % 97) as f32 * 0.37`. The player's held light uses `flicker` itself, unshifted, so the shots of the player's pool do not move. The gui's calls to `render_layers` do not change. No RNG and no clock in `game` (the seconds come from the frontend, as today).
@@ -46,8 +50,9 @@ sconces and braziers, cave camps have campfires, and the war camp sleeps round a
 In `game/src/light.rs` (read `scripts/item.sh pool render_layers lit_by Flicker game/src/light.rs`) and `game/src/fov.rs`:
 
 - Add `Flicker.seconds: Option<f32>` and `Flicker::of` (Decisions). Every constructor of `Flicker` sets it (`at` → `Some(seconds)`, `REST` → `None`, `clamped` keeps it).
-- Add `fn sources(state: &GameState) -> Vec<(Light, Position, SpawnSeq, bool)>` (the last: is it the player's): entities with `Position` + `Light` (no `Health` needed), then creatures (`Position` + `Health`) with `fov::held_light`, sorted by `SpawnSeq`. The phase's `LightReach` grows the player's held light only, as today.
-- Rewrite `pool` over the sources: per source, its `fov::compute(&state.map, (pos.x, pos.y), reach.ceil() as i32)` (skip it for the player's own light: the player's `visible` is that view), then for each tile in view of both the player and the source within reach, the `Lit` as today with the source's flicker (`flicker` for the player's, `flicker.of(seq)` for others); keep the brightest (Decisions). Skip a source whose reach cannot touch the camera's area before computing its view.
+- Add `pub(crate) struct Source { light: Light, at: Position, seq: SpawnSeq, held_by_player: bool }` and `pub(crate) fn sources(state: &GameState) -> Vec<Source>`: entities with `Position` + `Light` (no `Health` needed), then creatures (`Position` + `Health`) with `fov::held_light`, sorted by `SpawnSeq`. The phase's `LightReach` grows the player's held light only, as today.
+- Add `pub(crate) fn lit_tiles(state: &GameState, source: &Source) -> Vec<((i32, i32), f32)>`: `fov::compute(&state.map, (at.x, at.y), radius)`, each tile within `radius` with its `fade` at rest (Decisions: simulation, no flicker, no player view).
+- Rewrite `pool` over them: per source in reach of the camera's area, scale its reach by the source's flicker (`flicker` for the player's, `flicker.of(seq)` for others), keep the tiles the player sees (the player's own light needs no `fov::compute`: the player's `visible` is that view), compute the `Lit` as today; keep the brightest (Decisions).
 - `render_layers`: `held` stays the player's held light (Decisions).
 - Keep `lit_by` (`cfg(test)`) working over the new pool.
 
@@ -57,6 +62,7 @@ Tests in `light.rs` (inline blueprints, `bare_state`):
 - `a_light_does_not_shine_through_a_wall`: a source with a wall between it and a tile the player sees (pillar room or a wall placed by hand): that tile has no `Lit` from it.
 - `the_brightest_light_wins_where_pools_overlap`: two sources of different `tint_bp` overlapping on one tile: that tile's `strength_bp` equals the stronger one's alone.
 - `lights_do_not_widen_sight`: a lit creature beyond `fov::RADIUS` of a torchless player: `state.visible` is the same as with no light.
+- `lit_tiles_ignore_the_players_view`: a source far outside the player's view still has `lit_tiles`.
 - `each_light_flickers_on_its_own`: `Flicker::at(1.0).of(1) != Flicker::at(1.0).of(2)`, and `Flicker::REST.of(5) == Flicker::REST`.
 
 Docs: `game/CLAUDE.md`'s `light.rs` line ("every `Light` in view lights round it, blocked by walls, brightest wins; only the held light widens sight"); `docs/gdd.md` rule "Light is the actor": its **Now** (lights other than the player's shine; fire's moving light is still not built); ADR 0007 Consequences: one line, "Other lights (a creature's torch, a fixture) only light tiles already in view; they never widen sight (docs/plans/fixed-lights.md)."
@@ -102,7 +108,19 @@ Docs: `game/CLAUDE.md`'s `dungeon.rs` line (fixtures are data, placed after item
 
 Done when: the named tests pass and `scripts/check.sh --changed` is green.
 
-### 3. Fires in the caves and the castle — open (mechanical)
+### 3. Wall fixtures drawn over their wall — open (design)
+
+Crosses `game` (`light::render_layers`, `Layers`, `state::render_ground`) and `gui` (the map painter); read `docs/look.md` and `gui/CLAUDE.md` first.
+
+- `render_ground` skips an entity with no `Item`/`Health` whose tile is not `Tile::is_open`; `render_layers` collects those in view into `Layers.mounted` (Decisions); `Layers::flat` ignores them; re-export `Mounted` from `lib.rs` if the gui needs the type.
+- The gui draws each `Mounted` after the ground and before creatures, its glyph (or sprite) at 60% of the tile, centred, coloured by the tile's light as the ground is.
+- A shot (`scripts/shots.sh`): a `Masonry` wall run with a sconce in it, lit. Show it to the owner as the draft; record the ruling in `docs/look.md` (a line under the rules for fixtures).
+
+Tests: `a_wall_fixture_keeps_the_wall_glyph` (`render_view` at a sconce's wall shows the wall's glyph, and `render_layers(..).mounted` holds the sconce); `a_floor_fixture_replaces_the_floor_glyph` (as today); `a_mounted_fixture_out_of_view_is_not_listed`.
+
+Done when: the named tests pass; `scripts/shots.sh --check` is green with the new shot committed (`--update`); `scripts/check.sh --changed` is green.
+
+### 4. Fires in the caves and the castle — open (mechanical)
 
 New files in `data/entities/` (all `[Claude]` drafts, say so in the first comment line):
 
@@ -199,7 +217,7 @@ Done when: `cargo test -p game` loads the data (a bad name fails the load test);
 
 ## Out of scope
 
-- Darkness as a rule: being hidden in the dark, seeing lit places from beyond sight, creatures with their own sight radius (breaks ADR 0007; its own plan).
+- Vision from light (the owner's direction, 2026-12-01; its own plan, after this one): light sources are seen from beyond sight radius; a creature can see your light, to an artificially limited degree that enriches play and never draws a swarm to the player; with no torch you spot a torch-bearer one-sidedly while you stand in the dark. It breaks ADR 0007's shared view (a new ADR), so it needs its own sight rules, noticing limits and bench numbers. It reads `light::sources` and `lit_tiles` from slice 1.
 - Fire that spreads, burns or hurts: stepping into a campfire, lighting grass from a brazier, putting a fixture out, carrying a pyre's fire.
 - Taking a mounted torch or sconce off the wall.
 - Remembering fixtures once out of view, sprites for fixtures, light colours per source.
