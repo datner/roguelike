@@ -124,8 +124,8 @@ and calm between. Never a smooth swell up and down, and never a new random point
 is a function of the frontend's clock, not `GameState.rngs`. The same bounds
 are in `scenes/flicker.scene`; the light's three colours are in `data/phases.ron`.
 
-Fire moves its light (plan `fixed-lights`, slice 2; awaiting the owner's ruling from the `sway`
-frames): every pool, the held light's too, leans. The flame leans one way at a time, a
+Fire moves its light (plan `fixed-lights`, slice 2; ruled by the owner, 2026-12-01, on the
+`sway` frames: "This is good"): every pool, the held light's too, leans. The flame leans one way at a time, a
 draught's direction that wanders over seconds, so the pool goes lopsided: its reach stretches on
 that side and pulls in on the other (35% of the reach at most), and its heart goes over with it
 (a tile at most). How far it leans is noise of three speeds, more while a draught passes; a
@@ -267,10 +267,14 @@ The owner, 2026-11-16, on the first mock shots (full text: plan `look`, Decision
   rules of the look do not name, is fine.
 - **The torch flickers organically and erratically** (the owner, 2026-11-17, in the game): the
   first flicker, summed waves, was "like a LED with a dimmer". The flicker strip's rule above is
-  the answer; the owner has not yet seen it in the window.
+  the answer; the owner saw it in the window and had fire move it further (next entry).
 - **The log may carry colour, even in the Stillness** (the owner's ask, 2026-11-29, plan
   `log-colour`): log lines are the game speaking (rule 8), so their class colours and bands are
   allowed; the box, its title and the rail are chrome and stay plain (rule 9).
+- **Fire leans its light** (the owner, 2026-12-01, plan `fixed-lights`, slice 2, second try): the
+  first try, a half-tile sway, was "exactly identical" and "not organic at all"; the lean, lobes
+  and heart-weighted swing in "Fire moves its light" above are ruled as built: "This is good,
+  continue to the end".
 
 ## Motion, built
 

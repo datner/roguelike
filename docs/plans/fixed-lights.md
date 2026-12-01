@@ -3,7 +3,7 @@ permalink: roguelike/plans/fixed-lights
 title: fixed-lights
 type: plan
 status: open
-open_slices: 5
+open_slices: 4
 ---
 
 # Plan: fixed lights — every light shines, and the caves and castle have fires of their own
@@ -70,9 +70,9 @@ Docs: `game/CLAUDE.md`'s `light.rs` line ("every `Light` in view lights round it
 
 Done when: the named tests pass; `scripts/shots.sh --check` is green (the player's pool is unchanged; if a shot holds another light and moves, look at it, then `--update` and commit it); `scripts/check.sh --changed` is green.
 
-### 2. Fire that moves — open (design)
+### 2. Fire that moves — done (design)
 
-Awaiting the owner's ruling (second try). The first try (2775b7b: a sway of ±0.5 tile on two unrelated axes, lobes of 15%) the owner ruled "exactly identical" to before and "not organic at all". Measured (`light::tests::how_alive`, ignored, prints: a reach-11 torch over a minute at 10 fps), it moved the pool's bright centre 0.16 tile rms (0.01 before) and put 2.7% of its light to one side at the median (0.4% before): per-tile light shows that as a few levels of colour. Rebuilt: a lean, `Flicker.lean`, a first harmonic on the reach (35% at most) in one direction for the whole flame that wanders over seconds (three-speed noise, more in a draught, hard over in a gutter, upright in a flare, both followed through the last 0.6 s so the flame bends and never hops), the heart going over with it (`sway` = 3 × lean, a tile at most), lobes 2, 3, 5 up to 20% together and drifting quicker; the swing weighted 0.2 at the heart to 1 at the rim (`Flicker::swing_at`) as before; the `sway` shot and the ignored `sway_clip` test for a clip. Targets, set from the measure: the centre at least a tile from rest rms (the first try's 0.16 read as nothing), at most 0.5 tile in one frame (a first build that followed gutters at once hopped a tile, and Haiku read the hops as kicks), light at least 10% to one side at the median. Measured: the centre 1.25 tile rms (2.8 at most), 0.48 tile a frame at most, lopsided 17.8% at the median (41% p95), 14 tiles a frame changing shape visibly with the whole pool's dimming taken out (7.9 before, 11.5 at the first try). Left: the owner's ruling on the frames, then the ruling into `docs/look.md` in place of the old one.
+Ruled by the owner, 2026-12-01, on the second try: "This is good, continue to the end". The first try (2775b7b: a sway of ±0.5 tile on two unrelated axes, lobes of 15%) the owner ruled "exactly identical" to before and "not organic at all". Measured (`light::tests::how_alive`, ignored, prints: a reach-11 torch over a minute at 10 fps), it moved the pool's bright centre 0.16 tile rms (0.01 before) and put 2.7% of its light to one side at the median (0.4% before): per-tile light shows that as a few levels of colour. Rebuilt: a lean, `Flicker.lean`, a first harmonic on the reach (35% at most) in one direction for the whole flame that wanders over seconds (three-speed noise, more in a draught, hard over in a gutter, upright in a flare, both followed through the last 0.6 s so the flame bends and never hops), the heart going over with it (`sway` = 3 × lean, a tile at most), lobes 2, 3, 5 up to 20% together and drifting quicker; the swing weighted 0.2 at the heart to 1 at the rim (`Flicker::swing_at`) as before; the `sway` shot and the ignored `sway_clip` test for a clip. Targets, set from the measure: the centre at least a tile from rest rms (the first try's 0.16 read as nothing), at most 0.5 tile in one frame (a first build that followed gutters at once hopped a tile, and Haiku read the hops as kicks), light at least 10% to one side at the median. Measured: the centre 1.25 tile rms (2.8 at most), 0.48 tile a frame at most, lopsided 17.8% at the median (41% p95), 14 tiles a frame changing shape visibly with the whole pool's dimming taken out (7.9 before, 11.5 at the first try). The ruling is in `docs/look.md` (Rulings).
 
 In `game/src/light.rs` (`Flicker`, `pool`) and `docs/look.md` (the light's rule and the owner's flicker ruling); read both first.
 
@@ -83,7 +83,7 @@ In `game/src/light.rs` (`Flicker`, `pool`) and `docs/look.md` (the light's rule 
 
 Tests: `rest_is_still` (`REST` gives the same pool as before this slice); `the_pool_sways` (two times give pools whose brightest tile differs, or whose left and right halves trade strength); `the_heart_is_steadier_than_the_rim` (over a sample of times, the strength range at distance 1 is smaller than at 3/4 of reach); `the_flicker_is_a_function_of_time` (same seconds and seq, same pool).
 
-Done when: the named tests pass; the owner has ruled (or the slice reports the frames as awaiting ruling); `scripts/shots.sh --check` green with any moved shot looked at and `--update`d; `scripts/check.sh --changed` green.
+Done when: the named tests pass; the owner has ruled; `scripts/shots.sh --check` green with any moved shot looked at and `--update`d; `scripts/check.sh --changed` green.
 
 ### 3. Fixtures and where they stand — open (development)
 
