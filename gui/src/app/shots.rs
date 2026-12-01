@@ -1253,6 +1253,8 @@ fn sconce_sheet() -> RgbaImage {
         .min_by_key(|&(x, y)| (x - w / 2).abs() + (y - h / 2).abs())
         .expect("a straight wall over open floor");
     game::testing::mount_sconce(&mut state, sconce);
+    // The hero's torch is put out: the pool in the shot is the sconce's alone.
+    game::testing::snuff_held_lights(&mut state);
     game::testing::put_player(&mut state, (sconce.0, sconce.1 + 3));
     game::take_turn(&mut state, game::PlayerAction::Wait);
     std::fs::create_dir_all(&setup.saves_dir).unwrap();
@@ -1262,12 +1264,12 @@ fn sconce_sheet() -> RgbaImage {
     harness.step();
     let (x, y, w, h) = region("map").unwrap();
     // The hero stands at the middle of the map, the sconce three tiles north;
-    // a tile is 18 px.
+    // a tile is 18 px. The crop takes the sconce's whole pool (radius 6).
     let around = (
-        x + w / 2.0 - 4.5 * 18.0,
-        y + h / 2.0 - 4.5 * 18.0,
-        9.0 * 18.0,
-        6.0 * 18.0,
+        x + w / 2.0 - 7.5 * 18.0,
+        y + h / 2.0 - 7.5 * 18.0,
+        15.0 * 18.0,
+        10.0 * 18.0,
     );
     let image = crop(&harness.render().unwrap(), around);
     set_clock(None);

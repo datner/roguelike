@@ -633,7 +633,7 @@ impl Layers {
 
 /// A thing on a wall in view (a sconce, a mounted torch): the view's cell of
 /// its wall and what it draws as. A frontend draws it over the wall's glyph,
-/// smaller, in the tile's light (docs/look.md, fixtures).
+/// smaller, in its own colour, not the tile's light (docs/look.md, Rulings).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Mounted {
     /// The cell of the view its wall is in.

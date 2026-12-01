@@ -218,34 +218,31 @@ pub fn draw(
 const MOUNTED_SCALE: f32 = 0.6;
 
 /// Paints each thing on a wall (a sconce) over its wall's glyph, centred and
-/// smaller, glyph or sprite, in its tile's light as the ground is. After the
+/// smaller, glyph or sprite, in its own vivid colour, never tinted by the
+/// tile's light (it is the light; owner's ruling, docs/look.md). After the
 /// ground, before the creatures.
 pub fn draw_mounted(
     painter: &Painter,
     layout: &Layout,
     mounted: &[Mounted],
-    light: &Grid<Option<Lit>>,
     sprites: Option<(&Atlas, Duration)>,
 ) {
     let font = FontId::monospace(TILE.y * MOUNTED_SCALE);
     for thing in mounted {
         let tile = layout.tile_rect(thing.at);
         let rect = Rect::from_center_size(tile.center(), tile.size() * MOUNTED_SCALE);
-        let lit = light.get(thing.at.0, thing.at.1).copied().flatten();
         let sprite = sprites
             .zip(thing.sprite)
             .and_then(|((atlas, elapsed), sprite)| Some((atlas, atlas.uv(sprite, elapsed)?)));
         if let Some((atlas, uv)) = sprite {
-            let shade = lit.map_or(Rgb(255, 255, 255), |lit| tint(Rgb(255, 255, 255), lit));
             painter.image(
                 atlas.texture(),
                 fit(rect, atlas_cell(sprites)),
                 uv,
-                color(shade),
+                color(Rgb(255, 255, 255)),
             );
         } else {
-            let fg = lit.map_or(thing.fg, |lit| tint(thing.fg, lit));
-            glyph(painter, rect, thing.glyph, color(fg), &font);
+            glyph(painter, rect, thing.glyph, color(thing.fg), &font);
         }
     }
 }

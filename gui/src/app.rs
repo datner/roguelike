@@ -401,7 +401,7 @@ impl App {
                 });
                 modes::mark(&mut grid, &layout, session);
                 map_view::draw(&painter, &layout, &grid, &light, sprites);
-                map_view::draw_mounted(&painter, &layout, &mounted, &light, sprites);
+                map_view::draw_mounted(&painter, &layout, &mounted, sprites);
                 dust::draw(&painter, &layout, &motes);
                 draw_sliding(&painter, &layout, &sliding, sprites);
                 modes::sleepers(&painter, state, &layout);

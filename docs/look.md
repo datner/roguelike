@@ -275,6 +275,12 @@ The owner, 2026-11-16, on the first mock shots (full text: plan `look`, Decision
   first try, a half-tile sway, was "exactly identical" and "not organic at all"; the lean, lobes
   and heart-weighted swing in "Fire moves its light" above are ruled as built: "This is good,
   continue to the end".
+- **Fixtures: a wall fixture is drawn vivid, and its light must be seen** (the owner, 2026-12-01,
+  plan `fixed-lights`, slice 4, on the `sconce` shot): a thing on a wall (a sconce's `Y`) is drawn
+  over its wall at 60% of a tile in its own colour, never tinted by the tile's light ("the Y blends
+  into the wall too much"); a shot of a fixed light is taken without the hero's torch, so the pool it
+  throws on the floor and the wall is plainly its own ("we're trying to see the light the sconce is
+  emitting").
 
 ## Motion, built
 

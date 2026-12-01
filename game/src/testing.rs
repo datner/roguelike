@@ -44,6 +44,22 @@ pub fn mount_sconce(state: &mut GameState, at: (i32, i32)) {
     let _ = state.spawn(sconce);
 }
 
+/// Every light that is carried (no `Position`: a torch in the hero's hand) is
+/// put out, so a shot of a fixed light shows only that light's pool.
+pub fn snuff_held_lights(state: &mut GameState) {
+    use crate::entity::{Light, Position};
+    let held: Vec<_> = state
+        .world
+        .query::<(hecs::Entity, &Light)>()
+        .without::<&Position>()
+        .iter()
+        .map(|(entity, _)| entity)
+        .collect();
+    for entity in held {
+        let _ = state.world.remove_one::<Light>(entity);
+    }
+}
+
 /// Width and height of the room `lay_pit` makes.
 pub const PIT_ROOM: (i32, i32) = (19, 13);
 
