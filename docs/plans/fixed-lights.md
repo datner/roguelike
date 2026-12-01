@@ -1,0 +1,220 @@
+---
+permalink: roguelike/plans/fixed-lights
+title: fixed-lights
+type: plan
+status: open
+open_slices: 3
+---
+
+# Plan: fixed lights — every light shines, and the caves and castle have fires of their own
+Summary: Every `Light` in the world lights the ground around it, not only the player's: a torch a goblin holds, a torch or lantern lying on the floor, and fixtures (wall sconces, mounted torches, braziers, campfires, a war camp's pyre) that dungeons and vaults place from data.
+Read first: `docs/gdd.md` (Look and sound: "Light is the actor"), `docs/look.md` (rules 2 and 4), ADR 0007, ADR 0020, ADR 0004, `docs/plans/vaults.md`, `game/CLAUDE.md` (`light.rs`, `fov.rs`, `dungeon.rs`, `vault.rs`), the `add-part` skill.
+
+## Goal
+
+The owner, in play: a goblin scout given a torch (`data/entities/GoblinScout.ron`) casts no light.
+`light::pool` reads one source, `fov::held_light(state.player)`, so only the player's held light
+exists. The GDD's rule says "fire throws moving light", and its **Now** says that is not built.
+Done, any thing with a `Light` lights what the player sees around it: a scout's torch bobs through
+the dark before the scout is near, a dropped torch keeps burning where it fell, castle halls have
+sconces and braziers, cave camps have campfires, and the war camp sleeps round a pyre.
+
+## Decisions
+
+- [decision] **A light source is anything in the world with a `Light`, or a creature holding one.** Sources: every entity with `Position` and `Light` (an item on the floor, a fixture), and every creature with `Position` whose `fov::held_light` is some (the player among them). An item carried in a pack has no `Position` and lights nothing.
+- [decision] **Lights do not change sight.** A light only lights tiles already in the player's view; only the player's held light widens the player's sight radius, as today. ADR 0007's assumption (uniform lighting for AI sight) holds unchanged. Why: seeing a lit hall from beyond sight radius, or hiding in the dark from a creature, is darkness as a rule, which ADR 0007 says breaks the shared view; that is a plan of its own (Out of scope).
+- [decision] **A light is blocked by walls.** Each source lights only tiles in its own view: `fov::compute(&state.map, source, radius)`, intersected with the player's `visible`. The player's held light already equals the player's view, so its pool does not change. Computed on each `render_layers` call, never stored: no state, no save change. Why not cached per turn: a handful of sources with radius ≤ 11 is a few hundred tiles a frame, and a cache is state that can go stale.
+- [decision] **Where pools overlap, the brightest wins.** Per tile, the source whose `Lit.strength_bp` is highest gives the tile's `Lit` and its fade; ties go to the lower `SpawnSeq`. Why not additive: brightest-wins needs no new blending rule in `look.md`, and overlapping fires read as one pool.
+- [decision] **Every light takes the phase's light colour** (`Flicker::colour(&palette)`, as the held light does); `Light.tint` stays unread. Why: look rule 2, the phase is the palette; a lantern and a pyre differ in reach (`radius`) and strength (`tint_bp`), not in hue.
+- [decision] **Each source flickers on its own.** `Flicker` keeps the clock it was made at: add a private field `seconds: Option<f32>` (`None` in `REST`). New `pub fn Flicker::of(self, seq: u64) -> Flicker`: `REST` stays `REST`; otherwise `Flicker::at(seconds + offset)`, `offset = (seq % 97) as f32 * 0.37`. The player's held light uses `flicker` itself, unshifted, so the shots of the player's pool do not move. The gui's calls to `render_layers` do not change. No RNG and no clock in `game` (the seconds come from the frontend, as today).
+- [decision] **"Beyond the pool looks remembered" stays keyed on the player's held light.** With a torch in hand, a tile in view outside every pool is drawn as remembered (today); a tile inside any pool is lit. Without one, nothing changes but the pools. Why: a sconce must not darken the view of a player with no torch.
+- [decision] **A fixture is a blueprint with `Position`, `Appearance` and `Light`, no `Item` and no `Health`.** It is drawn as "things like a ruin" are (`render_ground` already draws any entity with neither `Item` nor `Health`). It is not picked up, has no actions, and is not remembered once out of view (like a ruin). Glossary: **fixture**.
+- [decision] **Fixtures on the floor block walking** (`BlocksMovement`): a campfire, a brazier, a pyre. Fixtures on a wall stand on the wall tile itself (a sconce, a mounted torch) and need nothing. Floor fixtures are placed only where blocking cannot cut a way (`Spot::Clear`, below).
+- [decision] **Two new spots** in `dungeon::Spot`, used by fixtures (encounters may use them too): `Wall` is a `Tile::Wall` with at least one orthogonal neighbour that `Tile::is_open`; `Clear` is a `Tile::Floor` whose 8 neighbours are all `Tile::Floor` (not stairs, door, grass, water). `Spot::allows` returns false for every non-`Floor` tile after the `Grass` arm, so `Wall` gets its arm before that line.
+- [why] `Wall` needs an orthogonal neighbour because a sconce seen only across a diagonal corner reads as floating in rock; `Clear` needs floor all round because an obstacle with open ground on every side can never disconnect two tiles, so no path is lost.
+- [decision] **Dungeons place fixtures from data**: `Dungeon.fixtures: Vec<Fixture>` (`#[serde(default)]`), a new struct in `dungeon.rs` written out in slice 2, with `on_floor`/`in_phase` like `Scatter`'s. `dungeon::check` refuses an unknown blueprint (as for items). Placed in `populate` after the items, on the map stream, each one drawn uniformly from `at.candidates(&map)` minus tiles already holding a fixture and vault footprints; none placed when the spot has no candidates (no fallback to `Open`: a wall fixture on the floor would be wrong).
+- [why] Fixtures are placed after the items so every draw before them is unchanged: creatures and items stay where seeded worlds put them; floors with fixtures change only from there on.
+- [decision] **Vaults place fixtures as things**: a vault's `things` already spawn any blueprint, so the war camp's pyre is a `'p'` in its layout. A floor fixture in a vault is placed by hand, so `Clear` does not apply; the layout must leave a way round it.
+- [decision] **Lanterns are items**, as torches are: held, they are a hand light; lying on the floor they glow (first decision). The castle scatters a few lit on its floors.
+- [decision] **Content is a [Claude] draft**: names, glyphs, radii and counts below are for the owner to tune. Glyphs stay in printable ASCII so the font has them.
+- [decision] **No save change.** Fixtures are ordinary spawned entities with saved components (`Position`, `Light`, `Appearance`, `BlocksMovement`); the new fields are dungeon data, not saved. No `SAVE_VERSION` bump.
+
+## Slices
+
+### 1. Every light shines — open (development)
+
+In `game/src/light.rs` (read `scripts/item.sh pool render_layers lit_by Flicker game/src/light.rs`) and `game/src/fov.rs`:
+
+- Add `Flicker.seconds: Option<f32>` and `Flicker::of` (Decisions). Every constructor of `Flicker` sets it (`at` → `Some(seconds)`, `REST` → `None`, `clamped` keeps it).
+- Add `fn sources(state: &GameState) -> Vec<(Light, Position, SpawnSeq, bool)>` (the last: is it the player's): entities with `Position` + `Light` (no `Health` needed), then creatures (`Position` + `Health`) with `fov::held_light`, sorted by `SpawnSeq`. The phase's `LightReach` grows the player's held light only, as today.
+- Rewrite `pool` over the sources: per source, its `fov::compute(&state.map, (pos.x, pos.y), reach.ceil() as i32)` (skip it for the player's own light: the player's `visible` is that view), then for each tile in view of both the player and the source within reach, the `Lit` as today with the source's flicker (`flicker` for the player's, `flicker.of(seq)` for others); keep the brightest (Decisions). Skip a source whose reach cannot touch the camera's area before computing its view.
+- `render_layers`: `held` stays the player's held light (Decisions).
+- Keep `lit_by` (`cfg(test)`) working over the new pool.
+
+Tests in `light.rs` (inline blueprints, `bare_state`):
+- `a_creature_holding_a_torch_lights_the_ground_round_it`: a creature with an equipped `Light` item 4 tiles from a player without one, both in view: a tile beside the creature has a `Lit`, a tile far from both has none.
+- `a_light_on_the_floor_lights_round_it`: an item with `Light` and `Position`, no holder: the tile next to it is lit.
+- `a_light_does_not_shine_through_a_wall`: a source with a wall between it and a tile the player sees (pillar room or a wall placed by hand): that tile has no `Lit` from it.
+- `the_brightest_light_wins_where_pools_overlap`: two sources of different `tint_bp` overlapping on one tile: that tile's `strength_bp` equals the stronger one's alone.
+- `lights_do_not_widen_sight`: a lit creature beyond `fov::RADIUS` of a torchless player: `state.visible` is the same as with no light.
+- `each_light_flickers_on_its_own`: `Flicker::at(1.0).of(1) != Flicker::at(1.0).of(2)`, and `Flicker::REST.of(5) == Flicker::REST`.
+
+Docs: `game/CLAUDE.md`'s `light.rs` line ("every `Light` in view lights round it, blocked by walls, brightest wins; only the held light widens sight"); `docs/gdd.md` rule "Light is the actor": its **Now** (lights other than the player's shine; fire's moving light is still not built); ADR 0007 Consequences: one line, "Other lights (a creature's torch, a fixture) only light tiles already in view; they never widen sight (docs/plans/fixed-lights.md)."
+
+Done when: the named tests pass; `scripts/shots.sh --check` is green (the player's pool is unchanged; if a shot holds another light and moves, look at it, then `--update` and commit it); `scripts/check.sh --changed` is green.
+
+### 2. Fixtures and where they stand — open (development)
+
+In `game/src/dungeon.rs` and the floor's populate step (find it with the LSP: callers of `Scatter::on_floor`):
+
+- `Spot::Wall`, `Spot::Clear` (Decisions), with their doc lines.
+- `Fixture` (below, with `on_floor`/`in_phase` as `Scatter` has them), `Dungeon.fixtures` (`#[serde(default)]`), `dungeon::check` for its blueprint names and phases (as items are checked).
+
+  ```rust
+  /// Fixtures (docs/plans/fixed-lights.md) on a dungeon's floors.
+  #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+  #[serde(deny_unknown_fields)]
+  pub struct Fixture {
+      pub blueprint: String,
+      pub count: usize,
+      #[serde(default)]
+      pub per_floor: usize,
+      #[serde(default)]
+      pub phases: Vec<String>,
+      /// Where it stands: `Wall` for one on a wall, `Clear` for one that blocks.
+      #[serde(default)]
+      pub at: Spot,
+  }
+  ```
+- Placement in populate after the items (Decisions).
+- A fixture with `BlocksMovement` must stop walking: check `Move` refuses a step onto a tile holding a non-creature `BlocksMovement` entity, and that the pathers (`explore.rs`, `ai` routes, `Roams`' farthest tile) treat such a tile as not a way. Where one does not, make it read the same check (one function, beside where `Move` decides it); do not change how creatures block each other.
+- Test content in `testkit`/inline: a `Sconce` blueprint (`Appearance`, `Light`) and a `Fire` (`Appearance`, `Light`, `BlocksMovement`).
+
+Tests:
+- `spot_wall_is_a_wall_beside_open_ground` and `spot_clear_has_floor_all_round` on `map::tests::room` with tiles set by hand.
+- `fixtures_are_placed_by_their_spot`: a dungeon with one `Wall` and one `Clear` fixture: after `dive::build`, the first stands on a `Tile::Wall`, the second on a floor tile whose 8 neighbours are floor.
+- `a_floor_with_fixtures_is_the_same_for_the_same_seed` (generation determinism).
+- `fixtures_leave_creatures_and_items_where_they_were`: the same seed with and without a `fixtures` entry gives the same positions for every creature and item.
+- `a_blocking_fixture_cannot_be_walked_onto`: `Move` into it is refused, no time spent; and `explore` routes round it (a corridor of floor with the fixture in a 3-wide room).
+- `a_dungeon_naming_an_unknown_fixture_fails_to_load`.
+
+Docs: `game/CLAUDE.md`'s `dungeon.rs` line (fixtures are data, placed after items); `docs/glossary.md`: **fixture** ("a thing placed in the world that is not an item or a creature: a sconce, a campfire; it may light and may block walking"); the comment block at the top of `data/dungeons/Caves.ron` gains one sentence for `fixtures`.
+
+Done when: the named tests pass and `scripts/check.sh --changed` is green.
+
+### 3. Fires in the caves and the castle — open (mechanical)
+
+New files in `data/entities/` (all `[Claude]` drafts, say so in the first comment line):
+
+```ron
+// WallSconce.ron — [Claude] draft. An iron cup of fire on a castle wall (docs/plans/fixed-lights.md).
+(
+    components: [
+        Name("wall sconce"),
+        Appearance(glyph: 'Y', fg: (255, 170, 60), bg: (0, 0, 0)),
+        Light(radius: 6, tint: (255, 150, 50), tint_bp: 3500),
+    ],
+)
+```
+```ron
+// MountedTorch.ron — [Claude] draft. A torch jammed in a crack of the rock.
+(
+    components: [
+        Name("mounted torch"),
+        Appearance(glyph: '/', fg: (255, 170, 60), bg: (0, 0, 0)),
+        Light(radius: 7, tint: (255, 150, 50), tint_bp: 3800),
+    ],
+)
+```
+```ron
+// Brazier.ron — [Claude] draft. A bowl of coals on legs, in a castle hall.
+(
+    components: [
+        Name("brazier"),
+        Appearance(glyph: 'u', fg: (255, 130, 50), bg: (0, 0, 0)),
+        Light(radius: 8, tint: (255, 150, 50), tint_bp: 4500),
+        BlocksMovement,
+    ],
+)
+```
+```ron
+// Campfire.ron — [Claude] draft. A goblin cookfire, ringed with stones.
+(
+    components: [
+        Name("campfire"),
+        Appearance(glyph: '^', fg: (255, 140, 50), bg: (0, 0, 0)),
+        Light(radius: 8, tint: (255, 150, 50), tint_bp: 4500),
+        BlocksMovement,
+    ],
+)
+```
+```ron
+// Pyre.ron — [Claude] draft. A war party's bonfire, piled high.
+(
+    components: [
+        Name("pyre"),
+        Appearance(glyph: 'A', fg: (255, 120, 40), bg: (0, 0, 0)),
+        Light(radius: 11, tint: (255, 150, 50), tint_bp: 5500),
+        BlocksMovement,
+    ],
+)
+```
+```ron
+// Lantern.ron — [Claude] draft. Held, a smaller and steadier light than a torch.
+(
+    components: [
+        Name("lantern"),
+        Appearance(glyph: '%', fg: (255, 200, 110), bg: (0, 0, 0)),
+        Item,
+        Equippable(part: Hand),
+        Light(radius: 9, tint: (255, 170, 80), tint_bp: 3500),
+    ],
+)
+```
+
+`data/dungeons/Caves.ron`, after `items`:
+```ron
+    // Fixtures (docs/plans/fixed-lights.md): goblin fires. [Claude] draft
+    fixtures: [
+        (blueprint: "MountedTorch", count: 2, at: Wall),
+        (blueprint: "Campfire", count: 1, at: Clear),
+    ],
+```
+`data/dungeons/Castle.ron`, after `items`:
+```ron
+    // Fixtures (docs/plans/fixed-lights.md): the halls are kept lit. [Claude] draft
+    fixtures: [
+        (blueprint: "WallSconce", count: 6, at: Wall),
+        (blueprint: "MountedTorch", count: 2, at: Wall),
+        (blueprint: "Brazier", count: 2, at: Clear),
+    ],
+```
+and in Castle's `items`, one line: `(count: 1, blueprint: "Lantern"),`.
+
+`data/vaults/WarCamp.ron`: the third layout row `"....B...."` stays (the way through); the second row `"#g.f.b.g#"` becomes `"#g.fpb.g#"` and `things` gains `'p': (blueprint: "Pyre"),`. If `vault::check` refuses `'p'` (a `mark` character), use `'P'`.
+
+Then: `cargo balance` (fixtures block and lights draw nothing, so numbers should hold; commit `bench/report.*` and name any number that moved), `scripts/check.sh full`, mark the plan done (`status: done`, `open_slices: 0`).
+
+Done when: `cargo test -p game` loads the data (a bad name fails the load test); `scripts/check.sh full` is green; the plan is marked done.
+
+## Out of scope
+
+- Darkness as a rule: being hidden in the dark, seeing lit places from beyond sight, creatures with their own sight radius (breaks ADR 0007; its own plan).
+- Fire that spreads, burns or hurts: stepping into a campfire, lighting grass from a brazier, putting a fixture out, carrying a pyre's fire.
+- Taking a mounted torch or sconce off the wall.
+- Remembering fixtures once out of view, sprites for fixtures, light colours per source.
+- Sound for fires (`air`).
+
+## Connections
+
+Exempt: extends light (`light.rs`) and dungeon generation, and builds no system of its own. Light reads the world's `Light` parts (held, lying, fixed) and the map's walls; generation places fixtures from dungeon data and vault things. Nothing reads light but drawing, as before.
+
+## Relations
+
+- part_of [[Plans]]
+- builds_on [[gdd]]
+- builds_on [[look]]
+- builds_on [[0007-fov-and-ai-sight]]
+- builds_on [[0020-windowed-frontend-egui]]
+- builds_on [[0004-data-driven-blueprints]]
+- builds_on [[vaults]]
