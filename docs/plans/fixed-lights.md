@@ -3,7 +3,7 @@ permalink: roguelike/plans/fixed-lights
 title: fixed-lights
 type: plan
 status: open
-open_slices: 4
+open_slices: 5
 ---
 
 # Plan: fixed lights — every light shines, and the caves and castle have fires of their own
@@ -26,8 +26,9 @@ sconces and braziers, cave camps have campfires, and the war camp sleeps round a
 - [decision] **A light is blocked by walls.** Each source lights only tiles in its own view: `fov::compute(&state.map, source, radius)`, intersected with the player's `visible`. The player's held light already equals the player's view, so its pool does not change. Computed on each `render_layers` call, never stored: no state, no save change. Why not cached per turn: a handful of sources with radius ≤ 11 is a few hundred tiles a frame, and a cache is state that can go stale.
 - [decision] **What is lit is simulation; the flicker is look.** Slice 1 splits the pool: `pub(crate) fn sources(state) -> Vec<Source>` (every light, with its position, `Light`, `SpawnSeq` and whether it is the player's held one) and `pub(crate) fn lit_tiles(state, &Source) -> Vec<((i32, i32), f32)>` (the tiles it reaches at rest and the falloff left there, blocked by walls, no flicker, not limited to the player's view); `pool` shades those with the flicker and keeps what the player sees. Neither draws or stores anything.
 - [why] The owner's direction (2026-12-01): vision will come from light — light sources are seen, a creature can see your light, and a player with no torch can spot a torch-bearer one-sidedly from the dark. That plan (Out of scope) reads `sources` and `lit_tiles` once a turn from the simulation; splitting them now costs nothing and spares it unpicking a render-only pool.
-- [decision] **A fixture on a wall is drawn over the wall, never in place of it.** A fixture whose tile is not `Tile::is_open` (a wall) leaves the cell's wall glyph and sprite as `render_ground` makes them; `Layers` gains `mounted: Vec<Mounted>` (`at: (i32, i32)` screen tile, `glyph`, `fg`, `sprite`), only for tiles in view, and the gui draws each over its wall at a smaller scale (draft: 60%, centred), lit as the tile is. `Layers::flat` (and so `render_view`, one glyph a cell) keeps the wall glyph: there the fixture shows only by its light. No new part: "on a wall" is read from the tile. A floor fixture is drawn as today.
+- [decision] **A fixture on a wall is drawn over the wall, never in place of it.** A fixture whose tile is not `Tile::is_open` (a wall) leaves the cell's wall glyph and sprite as `render_ground` makes them; `Layers` gains `mounted: Vec<Mounted>` (`at: (i32, i32)` screen tile, `glyph`, `fg`, `sprite`), only for tiles in view, and the gui draws each over its wall at a smaller scale (draft: 60%, centred), lit as the tile is. `Layers::flat` (and so `render_view`, one glyph a cell) keeps the wall glyph but gives it the fixture's colour (`palette.world` of its `fg`), never dimmed by the falloff: a wall glyph bright in fire's colour marks the fixture in a terminal. No new part: "on a wall" is read from the tile. A floor fixture is drawn as today.
 - [why] A fixture that replaced the wall glyph would break the wall's joined lines (`Masonry`) and its still look; the owner, 2026-12-01.
+- [decision] **Fire moves its light, not only its strength.** Today one `Flicker` scales the whole pool at once, so every tile brightens and dims together around a fixed centre: a dimming LED, however irregular its timing (the owner, 2026-12-01). The flame instead (1) sways: the pool's centre drifts within a fraction of a tile, following the flame's body, so one side brightens while the other dims; (2) has an uneven edge: the reach varies slowly with the angle around the source, in a few broad lobes that turn and swell, never a per-tile tremble; (3) flickers at the rim, steady at the heart: tiles near the source change little, the outer pool carries most of the swing. It stays a pure function of the clock and the source's `SpawnSeq`, a hash, never an RNG; `Flicker::REST` is still the still frame. The numbers are the design slice's, ruled on by the owner in motion.
 - [decision] **Where pools overlap, the brightest wins.** Per tile, the source whose `Lit.strength_bp` is highest gives the tile's `Lit` and its fade; ties go to the lower `SpawnSeq`. Why not additive: brightest-wins needs no new blending rule in `look.md`, and overlapping fires read as one pool.
 - [decision] **Every light takes the phase's light colour** (`Flicker::colour(&palette)`, as the held light does); `Light.tint` stays unread. Why: look rule 2, the phase is the palette; a lantern and a pyre differ in reach (`radius`) and strength (`tint_bp`), not in hue.
 - [decision] **Each source flickers on its own.** `Flicker` keeps the clock it was made at: add a private field `seconds: Option<f32>` (`None` in `REST`). New `pub fn Flicker::of(self, seq: u64) -> Flicker`: `REST` stays `REST`; otherwise `Flicker::at(seconds + offset)`, `offset = (seq % 97) as f32 * 0.37`. The player's held light uses `flicker` itself, unshifted, so the shots of the player's pool do not move. The gui's calls to `render_layers` do not change. No RNG and no clock in `game` (the seconds come from the frontend, as today).
@@ -36,7 +37,7 @@ sconces and braziers, cave camps have campfires, and the war camp sleeps round a
 - [decision] **Fixtures on the floor block walking** (`BlocksMovement`): a campfire, a brazier, a pyre. Fixtures on a wall stand on the wall tile itself (a sconce, a mounted torch) and need nothing. Floor fixtures are placed only where blocking cannot cut a way (`Spot::Clear`, below).
 - [decision] **Two new spots** in `dungeon::Spot`, used by fixtures (encounters may use them too): `Wall` is a `Tile::Wall` with at least one orthogonal neighbour that `Tile::is_open`; `Clear` is a `Tile::Floor` whose 8 neighbours are all `Tile::Floor` (not stairs, door, grass, water). `Spot::allows` returns false for every non-`Floor` tile after the `Grass` arm, so `Wall` gets its arm before that line.
 - [why] `Wall` needs an orthogonal neighbour because a sconce seen only across a diagonal corner reads as floating in rock; `Clear` needs floor all round because an obstacle with open ground on every side can never disconnect two tiles, so no path is lost.
-- [decision] **Dungeons place fixtures from data**: `Dungeon.fixtures: Vec<Fixture>` (`#[serde(default)]`), a new struct in `dungeon.rs` written out in slice 2, with `on_floor`/`in_phase` like `Scatter`'s. `dungeon::check` refuses an unknown blueprint (as for items). Placed in `populate` after the items, on the map stream, each one drawn uniformly from `at.candidates(&map)` minus tiles already holding a fixture and vault footprints; none placed when the spot has no candidates (no fallback to `Open`: a wall fixture on the floor would be wrong).
+- [decision] **Dungeons place fixtures from data**: `Dungeon.fixtures: Vec<Fixture>` (`#[serde(default)]`), a new struct in `dungeon.rs` written out in slice 3, with `on_floor`/`in_phase` like `Scatter`'s. `dungeon::check` refuses an unknown blueprint (as for items). Placed in `populate` after the items, on the map stream, each one drawn uniformly from `at.candidates(&map)` minus tiles already holding a fixture and vault footprints; none placed when the spot has no candidates (no fallback to `Open`: a wall fixture on the floor would be wrong).
 - [why] Fixtures are placed after the items so every draw before them is unchanged: creatures and items stay where seeded worlds put them; floors with fixtures change only from there on.
 - [decision] **Vaults place fixtures as things**: a vault's `things` already spawn any blueprint, so the war camp's pyre is a `'p'` in its layout. A floor fixture in a vault is placed by hand, so `Clear` does not apply; the layout must leave a way round it.
 - [decision] **Lanterns are items**, as torches are: held, they are a hand light; lying on the floor they glow (first decision). The castle scatters a few lit on its floors.
@@ -69,7 +70,20 @@ Docs: `game/CLAUDE.md`'s `light.rs` line ("every `Light` in view lights round it
 
 Done when: the named tests pass; `scripts/shots.sh --check` is green (the player's pool is unchanged; if a shot holds another light and moves, look at it, then `--update` and commit it); `scripts/check.sh --changed` is green.
 
-### 2. Fixtures and where they stand — open (development)
+### 2. Fire that moves — open (design)
+
+In `game/src/light.rs` (`Flicker`, `pool`) and `docs/look.md` (the light's rule and the owner's flicker ruling); read both first.
+
+- `Flicker` gains the flame's sway (`dx`, `dy`, a fraction of a tile, from the body's noise on two unrelated seeds) and its lobes (a few angular harmonics whose phase and size drift slowly). `Flicker::of(seq)` gives each source its own.
+- `pool` measures distance from the swayed centre, scales reach by the lobe at each tile's angle, and applies the strength swing weighted by distance (near the source little, at the rim most). The held light takes the same treatment.
+- Keep: a pure function of the time, `REST` still, the ease out of rest, no tile changing faster than the shiver does today.
+- Show the owner: a short gif or frame strip of a torch pool in a room and a corridor (the gui's capture path or `scripts/mocks.sh`), before and after. Record the ruling in `docs/look.md` in place of the old flicker ruling.
+
+Tests: `rest_is_still` (`REST` gives the same pool as before this slice); `the_pool_sways` (two times give pools whose brightest tile differs, or whose left and right halves trade strength); `the_heart_is_steadier_than_the_rim` (over a sample of times, the strength range at distance 1 is smaller than at 3/4 of reach); `the_flicker_is_a_function_of_time` (same seconds and seq, same pool).
+
+Done when: the named tests pass; the owner has ruled (or the slice reports the frames as awaiting ruling); `scripts/shots.sh --check` green with any moved shot looked at and `--update`d; `scripts/check.sh --changed` green.
+
+### 3. Fixtures and where they stand — open (development)
 
 In `game/src/dungeon.rs` and the floor's populate step (find it with the LSP: callers of `Scatter::on_floor`):
 
@@ -108,7 +122,7 @@ Docs: `game/CLAUDE.md`'s `dungeon.rs` line (fixtures are data, placed after item
 
 Done when: the named tests pass and `scripts/check.sh --changed` is green.
 
-### 3. Wall fixtures drawn over their wall — open (design)
+### 4. Wall fixtures drawn over their wall — open (design)
 
 Crosses `game` (`light::render_layers`, `Layers`, `state::render_ground`) and `gui` (the map painter); read `docs/look.md` and `gui/CLAUDE.md` first.
 
@@ -116,11 +130,11 @@ Crosses `game` (`light::render_layers`, `Layers`, `state::render_ground`) and `g
 - The gui draws each `Mounted` after the ground and before creatures, its glyph (or sprite) at 60% of the tile, centred, coloured by the tile's light as the ground is.
 - A shot (`scripts/shots.sh`): a `Masonry` wall run with a sconce in it, lit. Show it to the owner as the draft; record the ruling in `docs/look.md` (a line under the rules for fixtures).
 
-Tests: `a_wall_fixture_keeps_the_wall_glyph` (`render_view` at a sconce's wall shows the wall's glyph, and `render_layers(..).mounted` holds the sconce); `a_floor_fixture_replaces_the_floor_glyph` (as today); `a_mounted_fixture_out_of_view_is_not_listed`.
+Tests: `a_wall_fixture_keeps_the_wall_glyph` (`render_view` at a sconce's wall shows the wall's glyph in the sconce's colour, brighter than the wall beside it, and `render_layers(..).mounted` holds the sconce); `a_floor_fixture_replaces_the_floor_glyph` (as today); `a_mounted_fixture_out_of_view_is_not_listed`.
 
 Done when: the named tests pass; `scripts/shots.sh --check` is green with the new shot committed (`--update`); `scripts/check.sh --changed` is green.
 
-### 4. Fires in the caves and the castle — open (mechanical)
+### 5. Fires in the caves and the castle — open (mechanical)
 
 New files in `data/entities/` (all `[Claude]` drafts, say so in the first comment line):
 
