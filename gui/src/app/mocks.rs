@@ -294,7 +294,7 @@ impl Room {
             reach: reach_scale,
             strength,
             warmth,
-            seconds: None,
+            ..game::Flicker::REST
         };
         assert_eq!(
             flicker,

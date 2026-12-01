@@ -18,7 +18,9 @@
 # recoil, the glyph sinking through blood, bare ground; ground is a pool at
 # 0, 2 and 4 s then grass leaning as the hero steps off it (mid-step, leaned,
 # upright); dust is the hero's pool of light at 0, 4 and 8 s then a step
-# east, the motes turning (the other shots have no weather); grow is a dodge
+# east, the motes turning (the other shots have no weather); sway is the held
+# torch's pool moving, half a second a frame, a cave room above a corridor
+# (frames for a clip: the ignored test sway_clip); grow is a dodge
 # that raises Dodge: the blow, then the word rising at 0.2, 0.6 and 1.0 s;
 # opening is a trip making an opening: before, the burst, the `!` rising,
 # hovering, spent, and under them the whole map at the burst (the streaks at

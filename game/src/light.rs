@@ -105,6 +105,14 @@ pub struct Flicker {
     pub reach: f32,
     pub strength: f32,
     pub warmth: f32,
+    /// Where the flame's heart has swayed to, in tiles from its source: the
+    /// pool's distances are measured from here, so the pool leans with it.
+    pub sway: (f32, f32),
+    /// The pool's lobes, one per `HARMONICS` entry, as the cosine and sine
+    /// parts of how far its edge bulges (a scale on the reach) and toward
+    /// what angle, so the pool is never a perfect disc and its shape drifts;
+    /// at rest both are nil.
+    pub lobes: [(f32, f32); 3],
     /// The clock this was made at, so `of` can shift it per source; `None`
     /// for the still frame.
     pub seconds: Option<f32>,
@@ -125,23 +133,60 @@ impl Flicker {
     /// lit values. The mock shots read these too, so they cannot drift.
     pub const REACH: (f32, f32) = (0.86, 1.12);
     pub const STRENGTH: (f32, f32) = (0.60, 1.40);
+    /// How far the heart may sway from its source, in tiles on each axis.
+    pub const SWAY: f32 = 0.5;
+    /// The angular harmonics of the lobes: how many bulges each one puts
+    /// round the pool. No first harmonic: a one-sided bulge is the sway's.
+    pub const HARMONICS: [f32; 3] = [2.0, 3.0, 5.0];
+    /// The most all the lobes together may bulge or pinch the reach.
+    pub const LOBE: f32 = 0.15;
 
     /// The light at rest: the stopped clock, a terminal, a test.
     pub const REST: Flicker = Flicker {
         reach: 1.0,
         strength: 1.0,
         warmth: 0.0,
+        sway: (0.0, 0.0),
+        lobes: [(0.0, 0.0); 3],
         seconds: None,
     };
 
     /// `self` held inside the bounds.
     pub fn clamped(self) -> Self {
+        let total: f32 = self.lobes.iter().map(|(a, b)| a.hypot(*b)).sum();
+        // A hair inside the bound, so clamping again changes nothing.
+        let shrink = if total > Self::LOBE {
+            0.999 * Self::LOBE / total
+        } else {
+            1.0
+        };
         Self {
             reach: self.reach.clamp(Self::REACH.0, Self::REACH.1),
             strength: self.strength.clamp(Self::STRENGTH.0, Self::STRENGTH.1),
             warmth: self.warmth.clamp(-1.0, 1.0),
+            sway: (
+                self.sway.0.clamp(-Self::SWAY, Self::SWAY),
+                self.sway.1.clamp(-Self::SWAY, Self::SWAY),
+            ),
+            lobes: self.lobes.map(|(a, b)| (a * shrink, b * shrink)),
             seconds: self.seconds,
         }
+    }
+
+    /// The scale the lobes put on the reach toward `angle` (radians).
+    pub fn lobe(self, angle: f32) -> f32 {
+        1.0 + Self::HARMONICS
+            .iter()
+            .zip(self.lobes)
+            .map(|(k, (a, b))| a * (k * angle).cos() + b * (k * angle).sin())
+            .sum::<f32>()
+    }
+
+    /// How much of the strength's swing reaches a tile `t` of the way out
+    /// (0 at the heart, 1 at the edge): little at the heart, all at the rim,
+    /// as a flame's core burns steady while its fringe comes and goes.
+    pub fn swing_at(t: f32) -> f32 {
+        0.2 + 0.8 * t.clamp(0.0, 1.0)
     }
 
     /// The flicker `seconds` into the frontend's clock: a flame, not a
@@ -175,8 +220,23 @@ impl Flicker {
             strength: scale(body + shiver, Self::STRENGTH),
             // A guttering flame goes deep, a flare pale.
             warmth: ((1.3 * body + 0.15 * noise(seconds * 5.0, 14)) * ease).clamp(-1.0, 1.0),
+            // The heart sways on two unrelated seeds, slower than the
+            // shiver: a slow lean and a quicker waver over it.
+            sway: (
+                (0.24 * noise(seconds * 0.8, 21) + 0.08 * noise(seconds * 3.0, 23)) * ease,
+                (0.24 * noise(seconds * 0.8, 22) + 0.08 * noise(seconds * 3.0, 24)) * ease,
+            ),
+            // Each lobe's size and angle drift slowly, its angle wandering
+            // round rather than spinning at a fixed rate.
+            lobes: [0_u32, 1, 2].map(|k| {
+                let size = 0.03 + 0.02 * noise(seconds * 0.35, 31 + k);
+                let angle = std::f32::consts::TAU * noise(seconds * 0.12, 41 + k)
+                    + 0.6 * noise(seconds * 0.9, 51 + k);
+                (size * ease * angle.cos(), size * ease * angle.sin())
+            }),
             seconds: Some(seconds),
         }
+        .clamped()
     }
 
     /// The light's colour at this warmth: along the line from the palette's
@@ -221,8 +281,11 @@ pub(crate) fn lit_by(state: &GameState) -> impl Fn(i32, i32) -> Option<Lit> + '_
 
 /// The held light's pool: for world tile `(x, y)` the light on it and how
 /// much of the falloff is left, for tiles in view within its reach (the
-/// radius, scaled by the flicker). Tiles out of view stay unlit, so
-/// remembered ground never glows.
+/// radius, scaled by the flicker). Each flame moves its light: distance is
+/// measured from its swayed heart, the reach toward each tile is scaled by
+/// its lobes, and the strength's swing is weighted by how far out the tile
+/// is (`Flicker::swing_at`). Tiles out of view stay unlit, so remembered
+/// ground never glows.
 fn pool(state: &GameState, flicker: Flicker) -> impl Fn(i32, i32) -> Option<(Lit, f32)> + '_ {
     let colours = crate::phase::palette(state);
     let mut lit: BTreeMap<(i32, i32), (Lit, f32)> = BTreeMap::new();
@@ -242,24 +305,37 @@ fn pool(state: &GameState, flicker: Flicker) -> impl Fn(i32, i32) -> Option<(Lit
             source.light.tint
         };
         let reach = source.light.radius as f32 * own.reach;
-        let bp = source.light.tint_bp.min(10_000) as f32 * own.strength;
+        let bp = source.light.tint_bp.min(10_000) as f32;
+        // Every tile the swayed, lobed pool could touch; each is then
+        // measured from the swayed heart against the reach toward it.
+        let (sx, sy) = own.sway;
+        let span = reach * (1.0 + Flicker::LOBE) + sx.abs().max(sy.abs()) * 1.5;
         // The player's own light is the player's view; any other is its own
         // view, cut to what the player sees.
         let tiles = if source.held_by_player {
-            within(source.at, reach, |x, y| {
+            within(source.at, span, |x, y| {
                 state.visible.get(x, y) == Some(&true)
             })
         } else {
-            let seen = fov::compute(&state.map, (source.at.x, source.at.y), reach.ceil() as i32);
-            within(source.at, reach, |x, y| {
+            let seen = fov::compute(&state.map, (source.at.x, source.at.y), span.ceil() as i32);
+            within(source.at, span, |x, y| {
                 seen.get(x, y) == Some(&true) && state.visible.get(x, y) == Some(&true)
             })
         };
-        for (tile, distance_sq) in tiles {
-            let left = fade(distance_sq, reach);
+        for ((x, y), _) in tiles {
+            let (dx, dy) = ((x - source.at.x) as f32 - sx, (y - source.at.y) as f32 - sy);
+            let distance_sq = dx * dx + dy * dy;
+            let here_reach = reach * own.lobe(dy.atan2(dx));
+            if distance_sq > here_reach * here_reach {
+                continue;
+            }
+            let tile = (x, y);
+            let left = fade(distance_sq, here_reach);
+            let out = distance_sq.sqrt() / here_reach.max(f32::EPSILON);
+            let strength = 1.0 + (own.strength - 1.0) * Flicker::swing_at(out);
             let here = Lit {
                 tint,
-                strength_bp: strength_bp(left, bp),
+                strength_bp: strength_bp(left, bp * strength),
             };
             if lit
                 .get(&tile)
@@ -866,5 +942,86 @@ mod tests {
     fn each_light_flickers_on_its_own() {
         assert_ne!(Flicker::at(1.0).of(1), Flicker::at(1.0).of(2));
         assert_eq!(Flicker::REST.of(5), Flicker::REST);
+    }
+
+    /// The strength of a floor lamp's pool at `tiles`, the lamp at (20, 10)
+    /// in the hand-built room, everything seen.
+    fn lamp_strengths(radius: i32, flicker: Flicker, tiles: &[(i32, i32)]) -> Vec<Option<u32>> {
+        let mut state = bare_state();
+        let floor = thing("lamp").item().at(20, 10).make(&mut state);
+        state.world.insert_one(floor, lamp(radius, 4_000)).unwrap();
+        crate::testkit::see_everything(&mut state);
+        let lit = pool(&state, flicker);
+        tiles
+            .iter()
+            .map(|&(x, y)| lit(x, y).map(|(lit, _)| lit.strength_bp))
+            .collect()
+    }
+
+    /// The square of tiles `span` round the lamp, row by row.
+    fn round_lamp(span: i32) -> Vec<(i32, i32)> {
+        (10 - span..=10 + span)
+            .flat_map(|y| (20 - span..=20 + span).map(move |x| (x, y)))
+            .collect()
+    }
+
+    #[test]
+    fn rest_is_still() {
+        // At rest the pool is the plain disc it was before the flame moved.
+        let tiles = round_lamp(8);
+        let expected: Vec<Option<u32>> = tiles
+            .iter()
+            .map(|&(x, y)| {
+                let distance_sq = ((x - 20) * (x - 20) + (y - 10) * (y - 10)) as f32;
+                (distance_sq <= 36.0).then(|| strength_bp(fade(distance_sq, 6.0), 4_000.0))
+            })
+            .collect();
+        assert_eq!(lamp_strengths(6, Flicker::REST, &tiles), expected);
+        assert_eq!(Flicker::REST.clamped(), Flicker::REST);
+    }
+
+    #[test]
+    fn the_pool_sways() {
+        // The left half's strength less the right half's, over a minute: the
+        // pool must lean both ways.
+        let tiles = round_lamp(8);
+        let lean = |flicker| -> i64 {
+            tiles
+                .iter()
+                .zip(lamp_strengths(6, flicker, &tiles))
+                .map(|(&(x, _), bp)| (x - 20).signum() as i64 * -i64::from(bp.unwrap_or(0)))
+                .sum()
+        };
+        let leans: Vec<i64> = (1..60).map(|s| lean(Flicker::at(s as f32))).collect();
+        assert!(
+            leans.iter().any(|l| *l > 0) && leans.iter().any(|l| *l < 0),
+            "{leans:?}"
+        );
+    }
+
+    #[test]
+    fn the_heart_is_steadier_than_the_rim() {
+        // A tile beside the lamp and one at three quarters of its reach, over
+        // two minutes: each one's swing as a share of its brightest.
+        let tiles = [(21, 10), (26, 10)];
+        let (mut low, mut high) = ([u32::MAX; 2], [0_u32; 2]);
+        for step in 0..480 {
+            let flicker = Flicker::at(step as f32 * 0.25);
+            for (k, bp) in lamp_strengths(8, flicker, &tiles).into_iter().enumerate() {
+                let bp = bp.unwrap_or(0);
+                low[k] = low[k].min(bp);
+                high[k] = high[k].max(bp);
+            }
+        }
+        let range = |k: usize| (high[k] - low[k]) as f32 / high[k] as f32;
+        assert!(range(0) < range(1), "heart {} rim {}", range(0), range(1));
+    }
+
+    #[test]
+    fn the_flicker_is_a_function_of_time() {
+        let tiles = round_lamp(8);
+        let at = |seconds| lamp_strengths(6, Flicker::at(seconds), &tiles);
+        assert_eq!(at(7.3), at(7.3), "same seconds, same source: same pool");
+        assert_ne!(at(7.3), at(19.1), "and it does move");
     }
 }

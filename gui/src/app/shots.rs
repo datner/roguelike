@@ -12,7 +12,7 @@ use crate::testing::{WINDOW, harness, press_key, set_clock, setup, type_text, wi
 use super::*;
 
 /// Every shot, in the order they render.
-const SHOTS: [&str; 42] = [
+const SHOTS: [&str; 43] = [
     "menu",
     "origins",
     "play",
@@ -33,6 +33,7 @@ const SHOTS: [&str; 42] = [
     "making",
     "floor",
     "light",
+    "sway",
     "castle",
     "death",
     "fallen",
@@ -556,6 +557,99 @@ fn light_sheet() -> RgbaImage {
     side_by_side(&frames)
 }
 
+/// The `sway` strip (docs/plans/fixed-lights.md, slice 2): the held torch's
+/// pool moving, half a second a frame, in a cave room (top: the `floor`
+/// scene) and in a corridor cut through the first floor (bottom). The times
+/// start a while in, past the ease out of rest.
+const SWAY_TIMES: [f32; 6] = [20.0, 20.5, 21.0, 21.5, 22.0, 22.5];
+
+fn sway_sheet() -> RgbaImage {
+    let frames = sway_frames(&SWAY_TIMES);
+    side_by_side(&frames)
+}
+
+/// The room above the corridor at each of `times` (seconds on the frame
+/// clock), each cropped to `POOL` round the player.
+fn sway_frames(times: &[f32]) -> Vec<RgbaImage> {
+    let (x, y, w, h) = region("map").unwrap();
+    let (cw, ch) = POOL;
+    let around = (x + (w - cw) / 2.0, y + (h - ch) / 2.0, cw, ch);
+    let shoot = |harness: &mut Harness<'static, App>| -> Vec<RgbaImage> {
+        let start = harness.state().started;
+        times
+            .iter()
+            .map(|seconds| {
+                set_clock(Some(start + Duration::from_secs_f32(*seconds)));
+                harness.step();
+                crop(&harness.render().unwrap(), around)
+            })
+            .collect()
+    };
+    let room = shoot(&mut scene("floor"));
+    let corridor = shoot(&mut corridor_window());
+    set_clock(None);
+    room.iter()
+        .zip(&corridor)
+        .map(|(top, bottom)| {
+            let (fw, fh) = top.dimensions();
+            let mut frame =
+                RgbaImage::from_pixel(fw, fh * 2 + 2, image::Rgba([128, 128, 128, 255]));
+            image::imageops::replace(&mut frame, top, 0, 0);
+            image::imageops::replace(&mut frame, bottom, 0, i64::from(fh + 2));
+            frame
+        })
+        .collect()
+}
+
+/// The first floor with a straight corridor, one tile wide and 19 long, cut
+/// round the open ground nearest its middle, the hero in the middle of it.
+fn corridor_window() -> Harness<'static, App> {
+    let start = Instant::now();
+    set_clock(Some(start));
+    let setup = setup("shot-sway");
+    let mut state = first_floor(&setup);
+    let (w, h) = (state.map.width, state.map.height);
+    let map = state.map.clone();
+    let open = |x: i32, y: i32| game::Tile::is_open(map.get(x, y));
+    let (mx, my) = (0..h)
+        .flat_map(|y| (0..w).map(move |x| (x, y)))
+        .filter(|&(x, y)| open(x, y))
+        .min_by_key(|&(x, y)| (x - w / 2).abs() + (y - h / 2).abs())
+        .expect("open ground");
+    for y in my - 4..=my + 4 {
+        for x in mx - 9..=mx + 9 {
+            let tile = if y == my {
+                game::Tile::Floor
+            } else {
+                game::Tile::Wall
+            };
+            state.map.set(x, y, tile);
+        }
+    }
+    game::testing::put_player(&mut state, (mx, my));
+    game::take_turn(&mut state, game::PlayerAction::Wait);
+    std::fs::create_dir_all(&setup.saves_dir).unwrap();
+    let save = front::saves::path(&setup.saves_dir, "hero").unwrap();
+    std::fs::write(save, game::save::to_ron(&state).unwrap()).unwrap();
+    let mut harness = harness(App::new(setup, Some("hero".into())));
+    harness.state_mut().started = start;
+    harness
+}
+
+/// Not a shot: `SWAY_CLIP` frames of the `sway` strip, a tenth of a second
+/// apart, written to `GUI_SCREENSHOTS` as `sway-NNNN.png` for a clip of the
+/// moving pool (`ffmpeg -framerate 10 -i sway-%04d.png sway.gif`).
+#[test]
+#[ignore = "needs a GPU; frames for the owner to judge the flame's motion"]
+fn sway_clip() {
+    const SWAY_CLIP: usize = 60;
+    let dir = out_dir();
+    let times: Vec<f32> = (0..SWAY_CLIP).map(|k| 20.0 + k as f32 * 0.1).collect();
+    for (k, frame) in sway_frames(&times).iter().enumerate() {
+        save(&dir, &format!("sway-{k:04}"), frame);
+    }
+}
+
 /// The effects around the player every `FRAME`, left to right with a thin
 /// gap: one image shows how they move, rise and fade.
 fn fx_sheet() -> RgbaImage {
@@ -981,6 +1075,7 @@ fn screenshots() {
         let image = match name {
             "fx" => fx_sheet(),
             "light" => light_sheet(),
+            "sway" => sway_sheet(),
             "slide" => slide_sheet(),
             "blow" => strike_sheet(false),
             "dying" => strike_sheet(true),

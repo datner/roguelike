@@ -72,6 +72,8 @@ Done when: the named tests pass; `scripts/shots.sh --check` is green (the player
 
 ### 2. Fire that moves — open (design)
 
+Awaiting the owner's ruling. Built: the sway (±0.5 tile, a 0.8 Hz lean and a 3 Hz waver on their own seeds), three lobes (harmonics 2, 3, 5; 15% of the reach at most), the swing weighted 0.2 at the heart to 1 at the rim (`Flicker::swing_at`), and the `sway` shot (room above corridor) with the ignored `sway_clip` test for a clip. The heart-and-rim test compares each tile's swing as a share of its brightest. Left: the owner's ruling on the frames, then the ruling into `docs/look.md` in place of the old one.
+
 In `game/src/light.rs` (`Flicker`, `pool`) and `docs/look.md` (the light's rule and the owner's flicker ruling); read both first.
 
 - `Flicker` gains the flame's sway (`dx`, `dy`, a fraction of a tile, from the body's noise on two unrelated seeds) and its lobes (a few angular harmonics whose phase and size drift slowly). `Flicker::of(seq)` gives each source its own.

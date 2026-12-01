@@ -124,6 +124,14 @@ and calm between. Never a smooth swell up and down, and never a new random point
 is a function of the frontend's clock, not `GameState.rngs`. The same bounds
 are in `scenes/flicker.scene`; the light's three colours are in `data/phases.ron`.
 
+Fire moves its light (plan `fixed-lights`, slice 2; awaiting the owner's ruling from the `sway`
+frames): every pool, the held light's too, is measured from the flame's swayed heart (up to half
+a tile on each axis, a slow lean with a quicker waver, never faster than the shiver), its edge
+bulges in three lobes (2, 3 and 5 round the pool, 15% of the reach at most together) whose size
+and angle drift over seconds, and the strength's swing reaches the tiles beside the flame at a
+fifth and the rim in full. At rest none of it moves. The `sway` shot is the torch's pool in a
+cave room above a corridor, half a second a frame.
+
 ### The page
 
 ![The page](look/page.png)
