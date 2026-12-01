@@ -7,4 +7,5 @@
         Name("goblin scout"),
         Roams,
     ],
+    equipment: ["LeatherArmor", "RustyKnife", "Torch"],
 )
