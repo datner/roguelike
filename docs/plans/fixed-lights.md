@@ -2,8 +2,8 @@
 permalink: roguelike/plans/fixed-lights
 title: fixed-lights
 type: plan
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 
 # Plan: fixed lights — every light shines, and the caves and castle have fires of their own
@@ -157,7 +157,7 @@ Shot: `embers` in `app/shots.rs` (add to `SHOTS` and `scripts/shots.sh`'s header
 
 Done when: the named tests pass; `scripts/shots.sh --check` is green with the `embers` reference committed (`--update`) and every other shot unmoved; a Haiku look at the `embers` crop (only Haiku looks at images) reports small warm specks above the hero's tile that thin out and rise at most two tiles, none below the hero and none past the crop's top, and a `scripts/check.sh --changed` that is green.
 
-### 6. Fires in the caves and the castle — open (mechanical)
+### 6. Fires in the caves and the castle — done (mechanical)
 
 New files in `data/entities/` (all `[Claude]` drafts, say so in the first comment line):
 

@@ -45,5 +45,12 @@
         (count: 1, phases: ["Rime"], blueprint: "RimeCharm"),
         (count: 1, phases: ["Tempest"], blueprint: "StormJavelin"),
         (count: 1, phases: ["Mire"], blueprint: "BogWaders"),
+        (count: 1, blueprint: "Lantern"),
+    ],
+    // Fixtures (docs/plans/fixed-lights.md): the halls are kept lit. [Claude] draft
+    fixtures: [
+        (blueprint: "WallSconce", count: 6, at: Wall),
+        (blueprint: "MountedTorch", count: 2, at: Wall),
+        (blueprint: "Brazier", count: 2, at: Clear),
     ],
 )

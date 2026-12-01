@@ -1,0 +1,10 @@
+// Lantern.ron — [Claude] draft. Held, a smaller and steadier light than a torch.
+(
+    components: [
+        Name("lantern"),
+        Appearance(glyph: '%', fg: (255, 200, 110), bg: (0, 0, 0)),
+        Item,
+        Equippable(part: Hand),
+        Light(radius: 9, tint: (255, 170, 80), tint_bp: 3500),
+    ],
+)

@@ -4,7 +4,7 @@
     layout: [
         "#########",
         "#..,.,..#",
-        "#g.f.b.g#",
+        "#g.fpb.g#",
         "....B....",
         "#g.h.f.g#",
         "#..,.,..#",
@@ -16,6 +16,7 @@
         'f': (blueprint: "Flint"),
         'b': (blueprint: "GoblinBone"),
         'h': (blueprint: "RatHide"),
+        'p': (blueprint: "Pyre"),
     },
     dungeons: ["Caves"],
     floors: (3, 9), // [Claude] draft

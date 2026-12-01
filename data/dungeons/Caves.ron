@@ -76,5 +76,10 @@
         (count: 1, phases: ["Embers"], blueprint: "EmberSlag"),
         (count: 1, phases: ["Rime"], blueprint: "RimeShard"),
     ],
+    // Fixtures (docs/plans/fixed-lights.md): goblin fires. [Claude] draft
+    fixtures: [
+        (blueprint: "MountedTorch", count: 2, at: Wall),
+        (blueprint: "Campfire", count: 1, at: Clear),
+    ],
     vaults: 1, // [Claude] draft
 )
