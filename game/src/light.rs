@@ -2,13 +2,14 @@
 
 use crate::camera::camera;
 use crate::cell::{Cell, Rgb};
-use crate::entity::{Health, Position, SpawnSeq};
+use crate::entity::{Health, Light, Position, SpawnSeq};
 use crate::fov;
 use crate::map::Grid;
 use crate::map::Tile;
 use crate::phase::Palette;
 use crate::state::{GameState, render_ground};
-use std::collections::BTreeSet;
+use hecs::Entity;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Light on one tile: colours move `strength_bp` / 10 000 of the way toward
 /// `tint`.
@@ -104,9 +105,22 @@ pub struct Flicker {
     pub reach: f32,
     pub strength: f32,
     pub warmth: f32,
+    /// The clock this was made at, so `of` can shift it per source; `None`
+    /// for the still frame.
+    pub seconds: Option<f32>,
 }
 
 impl Flicker {
+    /// This flame's own moment for the source `seq`: the same clock, shifted
+    /// by a fixed offset of the source's `SpawnSeq`, so lights never pulse
+    /// together. The still frame stays still.
+    pub fn of(self, seq: u64) -> Self {
+        match self.seconds {
+            None => self,
+            Some(seconds) => Self::at(seconds + (seq % 97) as f32 * 0.37),
+        }
+    }
+
     /// The ruled bounds (docs/look.md, The flicker strip), each a scale on the
     /// lit values. The mock shots read these too, so they cannot drift.
     pub const REACH: (f32, f32) = (0.86, 1.12);
@@ -117,6 +131,7 @@ impl Flicker {
         reach: 1.0,
         strength: 1.0,
         warmth: 0.0,
+        seconds: None,
     };
 
     /// `self` held inside the bounds.
@@ -125,6 +140,7 @@ impl Flicker {
             reach: self.reach.clamp(Self::REACH.0, Self::REACH.1),
             strength: self.strength.clamp(Self::STRENGTH.0, Self::STRENGTH.1),
             warmth: self.warmth.clamp(-1.0, 1.0),
+            seconds: self.seconds,
         }
     }
 
@@ -159,6 +175,7 @@ impl Flicker {
             strength: scale(body + shiver, Self::STRENGTH),
             // A guttering flame goes deep, a flare pale.
             warmth: ((1.3 * body + 0.15 * noise(seconds * 5.0, 14)) * ease).clamp(-1.0, 1.0),
+            seconds: Some(seconds),
         }
     }
 
@@ -207,40 +224,142 @@ pub(crate) fn lit_by(state: &GameState) -> impl Fn(i32, i32) -> Option<Lit> + '_
 /// radius, scaled by the flicker). Tiles out of view stay unlit, so
 /// remembered ground never glows.
 fn pool(state: &GameState, flicker: Flicker) -> impl Fn(i32, i32) -> Option<(Lit, f32)> + '_ {
-    let tint = flicker.colour(&crate::phase::palette(state));
-    let source = fov::held_light(&state.world, state.player).zip(
-        state
-            .world
-            .get::<&Position>(state.player)
-            .ok()
-            .map(|pos| *pos),
-    );
+    let colours = crate::phase::palette(state);
+    let mut lit: BTreeMap<(i32, i32), (Lit, f32)> = BTreeMap::new();
+    // Sources come in `SpawnSeq` order and only a strictly brighter pool
+    // replaces one, so a tie goes to the lower `SpawnSeq`.
+    for source in sources(state) {
+        let own = if source.held_by_player {
+            flicker
+        } else {
+            flicker.of(source.seq.0)
+        };
+        // The player's held light takes the phase's colour; any other
+        // shines in its own (a blue flame is blue).
+        let tint = if source.held_by_player {
+            own.colour(&colours)
+        } else {
+            source.light.tint
+        };
+        let reach = source.light.radius as f32 * own.reach;
+        let bp = source.light.tint_bp.min(10_000) as f32 * own.strength;
+        // The player's own light is the player's view; any other is its own
+        // view, cut to what the player sees.
+        let tiles = if source.held_by_player {
+            within(source.at, reach, |x, y| {
+                state.visible.get(x, y) == Some(&true)
+            })
+        } else {
+            let seen = fov::compute(&state.map, (source.at.x, source.at.y), reach.ceil() as i32);
+            within(source.at, reach, |x, y| {
+                seen.get(x, y) == Some(&true) && state.visible.get(x, y) == Some(&true)
+            })
+        };
+        for (tile, distance_sq) in tiles {
+            let left = fade(distance_sq, reach);
+            let here = Lit {
+                tint,
+                strength_bp: strength_bp(left, bp),
+            };
+            if lit
+                .get(&tile)
+                .is_none_or(|(held, _)| here.strength_bp > held.strength_bp)
+            {
+                lit.insert(tile, (here, left));
+            }
+        }
+    }
+    move |x, y| lit.get(&(x, y)).copied()
+}
+
+/// One thing that shines: where, how, and whether it is the player's own
+/// held light (the only one that widens sight and takes the phase's reach).
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Source {
+    pub light: Light,
+    pub at: Position,
+    pub seq: SpawnSeq,
+    pub held_by_player: bool,
+}
+
+/// Every light in the world, by `SpawnSeq`: whatever has a `Position` and a
+/// `Light` (an item on the floor, a fixture), then the creatures holding one.
+/// A light in a pack has no `Position` and shines on nothing.
+pub(crate) fn sources(state: &GameState) -> Vec<Source> {
+    let mut found: Vec<Source> = state
+        .world
+        .query::<(&Position, &Light, &SpawnSeq)>()
+        .iter()
+        .map(|(at, light, seq)| Source {
+            light: *light,
+            at: *at,
+            seq: *seq,
+            held_by_player: false,
+        })
+        .collect();
+    let holders: Vec<(Entity, Position, SpawnSeq)> = state
+        .world
+        .query::<(Entity, &Position, &Health, &SpawnSeq)>()
+        .iter()
+        .map(|(who, at, _, seq)| (who, *at, *seq))
+        .collect();
     // The phase's LightReach, the one place it is read.
     let farther = crate::phase::rule(state, state.player, |rule| match rule {
         crate::phase::Rule::LightReach(pct) => Some(pct),
         _ => None,
     });
-    let source = source.map(|(mut light, at)| {
-        light.radius = i32::try_from(crate::phase::grown(i64::from(light.radius), farther))
-            .unwrap_or(light.radius);
-        (light, at)
-    });
-    move |x, y| {
-        let (light, at) = source?;
-        let (dx, dy) = ((x - at.x) as f32, (y - at.y) as f32);
-        let distance_sq = dx * dx + dy * dy;
-        let reach = light.radius as f32 * flicker.reach;
-        if state.visible.get(x, y) != Some(&true) || distance_sq > reach * reach {
-            return None;
-        }
-        let left = fade(distance_sq, reach);
-        let bp = light.tint_bp.min(10_000) as f32 * flicker.strength;
-        let lit = Lit {
-            tint,
-            strength_bp: strength_bp(left, bp),
+    for (who, at, seq) in holders {
+        let Some(mut light) = fov::held_light(&state.world, who) else {
+            continue;
         };
-        Some((lit, left))
+        let held_by_player = who == state.player;
+        if held_by_player {
+            light.radius = i32::try_from(crate::phase::grown(i64::from(light.radius), farther))
+                .unwrap_or(light.radius);
+        }
+        found.push(Source {
+            light,
+            at,
+            seq,
+            held_by_player,
+        });
     }
+    found.sort_by_key(|source| source.seq.0);
+    found
+}
+
+/// The tiles `source` reaches at rest and the falloff left on each, blocked by
+/// walls. The simulation's answer: no flicker, and not cut to the player's
+/// view, so a rule that reads who is lit (docs/plans/fixed-lights.md) can ask
+/// it for any source.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "read by the vision plan; tests read it now")
+)]
+pub(crate) fn lit_tiles(state: &GameState, source: &Source) -> Vec<((i32, i32), f32)> {
+    let reach = source.light.radius as f32;
+    let seen = fov::compute(&state.map, (source.at.x, source.at.y), source.light.radius);
+    within(source.at, reach, |x, y| seen.get(x, y) == Some(&true))
+        .into_iter()
+        .map(|(tile, distance_sq)| (tile, fade(distance_sq, reach)))
+        .collect()
+}
+
+/// The tiles within `reach` of `at` that `open` admits, each with its squared
+/// distance.
+fn within(at: Position, reach: f32, open: impl Fn(i32, i32) -> bool) -> Vec<((i32, i32), f32)> {
+    let span = reach.ceil() as i32;
+    let mut tiles = Vec::new();
+    for y in at.y - span..=at.y + span {
+        for x in at.x - span..=at.x + span {
+            let (dx, dy) = ((x - at.x) as f32, (y - at.y) as f32);
+            let distance_sq = dx * dx + dy * dy;
+            if distance_sq <= reach * reach && open(x, y) {
+                tiles.push(((x, y), distance_sq));
+            }
+        }
+    }
+    tiles
 }
 
 /// `colour` under `lit`.
@@ -487,7 +606,10 @@ mod tests {
     fn a_flicker_is_the_same_for_the_same_clock_and_stays_in_its_bounds() {
         assert_eq!(
             Flicker::at(0.0),
-            Flicker::REST,
+            Flicker {
+                seconds: Some(0.0),
+                ..Flicker::REST
+            },
             "a stopped clock is at rest"
         );
         let (mut low, mut high) = (f32::MAX, f32::MIN);
@@ -551,7 +673,13 @@ mod tests {
     fn a_flicker_leaves_rest_gently() {
         let first = Flicker::at(1.0 / 60.0);
         assert!((first.strength - 1.0).abs() < 0.02);
-        assert_eq!(Flicker::at(-1.0), Flicker::REST);
+        assert_eq!(
+            Flicker::at(-1.0),
+            Flicker {
+                seconds: Some(0.0),
+                ..Flicker::REST
+            }
+        );
     }
 
     #[test]
@@ -602,5 +730,141 @@ mod tests {
         assert_eq!(at(3, 2).0, '░', "beside ground: the rim");
         assert!(at(3, 2).1.is_some(), "the light catches it");
         assert_eq!(at(4, 2), (' ', None), "deeper in: black, nothing there");
+    }
+
+    fn lamp(radius: i32, tint_bp: u32) -> Light {
+        Light {
+            radius,
+            tint: Rgb(255, 150, 50),
+            tint_bp,
+        }
+    }
+
+    #[test]
+    fn a_creature_holding_a_torch_lights_the_ground_round_it() {
+        let mut state = bare_state();
+        let holder = thing("goblin").health(5).at(5, 1).make(&mut state);
+        let torch = thing("torch")
+            .item()
+            .equipped_on(holder, 4)
+            .make(&mut state);
+        state.world.insert_one(torch, lamp(3, 1_600)).unwrap();
+        crate::testkit::see_everything(&mut state);
+        let lit = lit_by(&state);
+        assert!(lit(6, 1).is_some(), "beside the creature");
+        assert!(lit(15, 10).is_none(), "far from both");
+    }
+
+    #[test]
+    fn a_light_on_the_floor_lights_round_it() {
+        let mut state = bare_state();
+        let floor = thing("lamp").item().at(5, 5).make(&mut state);
+        state.world.insert_one(floor, lamp(3, 1_600)).unwrap();
+        crate::testkit::see_everything(&mut state);
+        assert!(lit_by(&state)(6, 5).is_some());
+    }
+
+    #[test]
+    fn a_light_does_not_shine_through_a_wall() {
+        let mut state = bare_state();
+        let floor = thing("lamp").item().at(5, 5).make(&mut state);
+        state.world.insert_one(floor, lamp(5, 1_600)).unwrap();
+        state.map.set(7, 5, Tile::Wall);
+        crate::testkit::see_everything(&mut state);
+        let lit = lit_by(&state);
+        assert!(lit(6, 5).is_some(), "before the wall");
+        assert!(lit(9, 5).is_none(), "behind it");
+    }
+
+    #[test]
+    fn the_brightest_light_wins_where_pools_overlap() {
+        let strength_at_6_5 = |lamps: &[(i32, u32)]| {
+            let mut state = bare_state();
+            for &(x, bp) in lamps {
+                let floor = thing("lamp").item().at(x, 5).make(&mut state);
+                state.world.insert_one(floor, lamp(4, bp)).unwrap();
+            }
+            crate::testkit::see_everything(&mut state);
+            lit_by(&state)(6, 5).map(|lit| lit.strength_bp)
+        };
+        let strong = strength_at_6_5(&[(5, 1_600)]);
+        assert!(strong.is_some());
+        assert_eq!(strength_at_6_5(&[(5, 1_600), (7, 800)]), strong);
+        assert_eq!(strength_at_6_5(&[(7, 800), (5, 1_600)]), strong);
+    }
+
+    #[test]
+    fn lights_do_not_widen_sight() {
+        let seen = |with_torch: bool| {
+            let mut state = bare_state();
+            if with_torch {
+                let holder = thing("goblin").health(5).at(35, 10).make(&mut state);
+                let torch = thing("torch")
+                    .item()
+                    .equipped_on(holder, 4)
+                    .make(&mut state);
+                state.world.insert_one(torch, lamp(6, 1_600)).unwrap();
+            }
+            crate::time::take_turn(&mut state, PlayerAction::Wait);
+            let mut tiles = Vec::new();
+            for y in 0..state.visible.height {
+                for x in 0..state.visible.width {
+                    tiles.push(state.visible.get(x, y).copied());
+                }
+            }
+            tiles
+        };
+        assert_eq!(seen(true), seen(false));
+    }
+
+    #[test]
+    fn lit_tiles_ignore_the_players_view() {
+        let mut state = bare_state();
+        let floor = thing("lamp").item().at(30, 10).make(&mut state);
+        state.world.insert_one(floor, lamp(3, 1_600)).unwrap();
+        state.visible.set(30, 10, false);
+        let all = sources(&state);
+        let source = all
+            .iter()
+            .find(|source| source.at == Position { x: 30, y: 10 })
+            .unwrap();
+        let tiles = lit_tiles(&state, source);
+        assert!(tiles.iter().any(|&(tile, _)| tile == (30, 10)));
+        assert!(tiles.iter().any(|&(tile, _)| tile == (31, 10)));
+        assert!(
+            lit_by(&state)(31, 10).is_none(),
+            "the pool shows only in view"
+        );
+    }
+
+    #[test]
+    fn the_first_signs_blue_flame_shines_blue_on_the_ground_round_it() {
+        let blueprints = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
+        let mut state = crate::state::tests::bare_state_with(blueprints);
+        let flame = state
+            .spawn(crate::spawn::Spawn::blueprint("BlueFlame").at(20, 10))
+            .unwrap();
+        let blue = state.world.get::<&Light>(flame).unwrap().tint;
+        crate::testkit::see_everything(&mut state);
+        let palette = crate::phase::palette(&state);
+        assert_ne!(blue, palette.light, "its own colour, not the phase's");
+        let lit = lit_by(&state)(21, 10).expect("the ground beside it is lit");
+        assert_eq!(lit.tint, blue);
+        let all = sources(&state);
+        let source = all
+            .iter()
+            .find(|source| source.at == Position { x: 20, y: 10 })
+            .expect("the flame is a source");
+        assert!(
+            lit_tiles(&state, source)
+                .iter()
+                .any(|&(tile, _)| tile == (21, 10))
+        );
+    }
+
+    #[test]
+    fn each_light_flickers_on_its_own() {
+        assert_ne!(Flicker::at(1.0).of(1), Flicker::at(1.0).of(2));
+        assert_eq!(Flicker::REST.of(5), Flicker::REST);
     }
 }

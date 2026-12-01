@@ -6,6 +6,7 @@
     components: [
         Name("blue flame"), // [Claude] draft
         Appearance(glyph: '*', fg: (110, 150, 255), bg: (0, 0, 0)), // [Claude] draft: the colours
+        Light(radius: 5, tint: (110, 150, 255), tint_bp: 3000), // [Claude] draft: it shines blue, not in the phase's warm light
         Note("A flame on bare stone, with nothing under it to burn. It is blue. It leans, though no air moves."), // [Claude] draft
     ],
 )

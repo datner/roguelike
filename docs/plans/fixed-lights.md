@@ -3,7 +3,7 @@ permalink: roguelike/plans/fixed-lights
 title: fixed-lights
 type: plan
 status: open
-open_slices: 5
+open_slices: 4
 ---
 
 # Plan: fixed lights — every light shines, and the caves and castle have fires of their own
@@ -30,7 +30,7 @@ sconces and braziers, cave camps have campfires, and the war camp sleeps round a
 - [why] A fixture that replaced the wall glyph would break the wall's joined lines (`Masonry`) and its still look; the owner, 2026-12-01.
 - [decision] **Fire moves its light, not only its strength.** Today one `Flicker` scales the whole pool at once, so every tile brightens and dims together around a fixed centre: a dimming LED, however irregular its timing (the owner, 2026-12-01). The flame instead (1) sways: the pool's centre drifts within a fraction of a tile, following the flame's body, so one side brightens while the other dims; (2) has an uneven edge: the reach varies slowly with the angle around the source, in a few broad lobes that turn and swell, never a per-tile tremble; (3) flickers at the rim, steady at the heart: tiles near the source change little, the outer pool carries most of the swing. It stays a pure function of the clock and the source's `SpawnSeq`, a hash, never an RNG; `Flicker::REST` is still the still frame. The numbers are the design slice's, ruled on by the owner in motion.
 - [decision] **Where pools overlap, the brightest wins.** Per tile, the source whose `Lit.strength_bp` is highest gives the tile's `Lit` and its fade; ties go to the lower `SpawnSeq`. Why not additive: brightest-wins needs no new blending rule in `look.md`, and overlapping fires read as one pool.
-- [decision] **Every light takes the phase's light colour** (`Flicker::colour(&palette)`, as the held light does); `Light.tint` stays unread. Why: look rule 2, the phase is the palette; a lantern and a pyre differ in reach (`radius`) and strength (`tint_bp`), not in hue.
+- [decision] **The player's held light takes the phase's light colour** (`Flicker::colour(&palette)`); every other light shines in its own `Light.tint` (the flicker moves its reach and strength, not its hue). Why: the owner (2026-12-01) wants the first dive's blue flame to shine blue; the held light keeps the phase palette (look rule 2), so the player's pool and its shots do not move. A lantern and a pyre author their tint in data. Built in slice 1; `BlueFlame` now carries a `Light` (radius 5, blue, [Claude] draft numbers).
 - [decision] **Each source flickers on its own.** `Flicker` keeps the clock it was made at: add a private field `seconds: Option<f32>` (`None` in `REST`). New `pub fn Flicker::of(self, seq: u64) -> Flicker`: `REST` stays `REST`; otherwise `Flicker::at(seconds + offset)`, `offset = (seq % 97) as f32 * 0.37`. The player's held light uses `flicker` itself, unshifted, so the shots of the player's pool do not move. The gui's calls to `render_layers` do not change. No RNG and no clock in `game` (the seconds come from the frontend, as today).
 - [decision] **"Beyond the pool looks remembered" stays keyed on the player's held light.** With a torch in hand, a tile in view outside every pool is drawn as remembered (today); a tile inside any pool is lit. Without one, nothing changes but the pools. Why: a sconce must not darken the view of a player with no torch.
 - [decision] **A fixture is a blueprint with `Position`, `Appearance` and `Light`, no `Item` and no `Health`.** It is drawn as "things like a ruin" are (`render_ground` already draws any entity with neither `Item` nor `Health`). It is not picked up, has no actions, and is not remembered once out of view (like a ruin). Glossary: **fixture**.
@@ -46,7 +46,7 @@ sconces and braziers, cave camps have campfires, and the war camp sleeps round a
 
 ## Slices
 
-### 1. Every light shines — open (development)
+### 1. Every light shines — done (development)
 
 In `game/src/light.rs` (read `scripts/item.sh pool render_layers lit_by Flicker game/src/light.rs`) and `game/src/fov.rs`:
 
