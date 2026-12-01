@@ -6,7 +6,8 @@
 # Usage: scripts/check.sh [STEP|GROUP]...   (none: every step but nudge)
 #        scripts/check.sh --changed [REF]   only what the changed files can break: the files
 #          differing from REF (default HEAD) plus untracked ones pick the steps and the crates.
-#          game/, data/, the manifests or scripts/ -> everything; front/ or fixtures/ -> front
+#          game/ or the manifests -> everything; data/ -> game and bench; scripts/ alone -> docs, rules
+#          and boundary; front/ or fixtures/ -> front
 #          and gui; gui/ -> gui; bench/ -> bench; docs only -> the docs group. Never nudge. A slice runs
 #          this; a plan's last slice runs the whole, and the main session at a gate runs `full`.
 #   groups: docs (the doc checks, no cargo), lint (docs + fmt, boundary, test-data, clippy),
@@ -41,8 +42,16 @@ if [[ ${1:-} == --changed ]]; then
     echo "nothing changed"
     echo "PASS"
     exit 0
-  elif hit '^(game|data|scripts|\.cargo)/|^(Cargo\.(toml|lock)|rust-toolchain\.toml|flake\.(nix|lock))$'; then
+  elif hit '^(game|\.cargo)/|^(Cargo\.(toml|lock)|rust-toolchain\.toml|flake\.(nix|lock))$'; then
     : # Everything depends on these: every step, the whole workspace.
+  elif hit '^data/'; then
+    # Only game's tests and the bench read `data/`; front and gui load the frozen `fixtures/data/`.
+    PKGS+=(game bench)
+    set -- docs fmt boundary rules clippy test-data test
+    hit '^(front|fixtures|gui)/' && PKGS+=(front gui)
+    mapfile -t PKGS < <(printf '%s\n' "${PKGS[@]}" | sort -u)
+  elif hit '^scripts/' && ! hit '^(front|fixtures|gui|bench)/'; then
+    set -- docs rules boundary # Scripts hold no Rust: the doc and rule checks cover them.
   else
     hit '^(front|fixtures)/' && PKGS+=(front gui)
     hit '^gui/' && PKGS+=(gui)
