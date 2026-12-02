@@ -1,0 +1,10 @@
+// A dense dark stone: hard, and heavy enough to knock a foe off balance. [Claude] draft
+(
+    components: [
+        Name("ironstone"),
+        Called("ironstone"),
+        Appearance(glyph: '*', fg: (110, 110, 125), bg: (0, 0, 0)),
+        Item,
+        Material(["hard", "heavy"]),
+    ],
+)

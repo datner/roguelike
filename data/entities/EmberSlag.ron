@@ -2,6 +2,7 @@
 (
     components: [
         Name("ember slag"),
+        Called("slag"),
         Appearance(glyph: '*', fg: (230, 110, 40), bg: (0, 0, 0)),
         Item,
         Material(["hard", "hot", "rare"]),

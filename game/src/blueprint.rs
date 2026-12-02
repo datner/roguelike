@@ -27,10 +27,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::discovery::{self, Discovery, DiscoveryDef};
 use crate::entity::{
-    Ability, Crumbles, Delivers, Descends, Desperate, Draws, Hardiness, Held, Keepsake, Made,
-    Material, Natural, Note, OffBalance, Opportunist, Quiet, Rallies, Recipes, Roams, Salvage,
-    Shatters, Skirmish, Skittish, Sleeps, SpellRiders, SprintAi, Stumbles, TakesCover, Teaches,
-    TechniqueAi, Verb, WindUp, Yields,
+    Ability, Called, Crumbles, Delivers, Descends, Desperate, Draws, Hardiness, Held, Keepsake,
+    Made, Material, Natural, Note, OffBalance, Opportunist, Quiet, Rallies, Recipes, Roams,
+    Salvage, Shatters, Skirmish, Skittish, Sleeps, SpellRiders, SprintAi, Stumbles, TakesCover,
+    Teaches, TechniqueAi, Verb, WindUp, Yields,
 };
 use crate::entity::{
     Ammo, Appearance, Area, Armor, Binding, Blast, Bleeding, BlocksMovement, BloodCasting, Blow,
@@ -755,6 +755,13 @@ impl Blueprints {
         let bad = |why: String| Err(BlueprintError::BadCraft(why));
         let properties = &crafting.properties;
         let property = |name: &String| properties.iter().any(|known| &known.name == name);
+        for give in properties.iter().flat_map(|p| &p.gives) {
+            if let crate::craft::Give::Rider(effect) = give
+                && self.id(effect).is_none()
+            {
+                return bad(format!("a property's rider is unknown {effect:?}"));
+            }
+        }
         for recipe in &crafting.recipes {
             if self.id(&recipe.makes).is_none() {
                 return bad(format!(
@@ -871,6 +878,36 @@ impl Blueprints {
     #[cfg(test)]
     pub(crate) fn with_crafting_unchecked(mut self, crafting: crate::craft::Crafting) -> Self {
         self.crafting = crafting;
+        self
+    }
+
+    /// A blueprint of `components` named `name`, appended unchecked (the last
+    /// id): for tests whose things must come from a blueprint, as a craft's
+    /// materials do, with parts of their own. A name already present is kept.
+    #[cfg(test)]
+    pub(crate) fn with_unchecked(mut self, name: &str, components: Vec<ComponentDef>) -> Self {
+        if self.ids.contains_key(name) {
+            return self;
+        }
+        let id = BlueprintId(u32::try_from(self.resolved.len()).unwrap_or(u32::MAX));
+        self.ids.insert(name.to_string(), id);
+        self.resolved.push(ResolvedBlueprint {
+            name: name.to_string(),
+            inherits: None,
+            components,
+            on_hit: None,
+            summon: None,
+            skills: None,
+            trains: None,
+            style: None,
+            lesson: None,
+            equipment: Vec::new(),
+            equipped_on: Vec::new(),
+            spells: Vec::new(),
+            technique: None,
+            techniques: Vec::new(),
+            teaches: None,
+        });
         self
     }
 

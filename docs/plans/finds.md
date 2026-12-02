@@ -3,7 +3,7 @@ permalink: roguelike/plans/finds
 title: finds
 type: plan
 status: open
-open_slices: 6
+open_slices: 5
 ---
 
 # Plan: finds — things found change the dive
@@ -51,7 +51,7 @@ Everything found says, when looked at, what it does, in full; nothing is identif
 - [decision] **Signature finds come from new gives**, so a property changes behaviour, not only a number. `Give` gains `Rider(effect)` (an `OnHit` entry on a `Weapon` product: its melee blows that deal damage apply that effect), `Resist(kind, n)` (adds to an `Armor` product's resistance to `kind`) and `School(school)` (sets a `Focus` product's school). As before, an edit to a part the product lacks does nothing. Properties gain them in data: `hot` gives `School(Pyromancy)` and `Resist(Fire, 2)` beside `Kind(Fire)`; `cold` gives `Resist(Cold, 2)` beside `Kind(Cold)`; new `barbed` gives `Rider(Bleeding)`; new `heavy` gives `Rider(OffBalance)` (numbers `[Claude] draft`).
 - [decision] **New materials and recipes** (all `[Claude] draft`): `RatTooth` (hard, barbed; rats yield it), `Ironstone` (hard, heavy; the Caves scatter one, the Castle two), `Staff` (workbench, Smithing; `core`: anything hard, `haft`: anything flexible; makes `Staff`: a two-handed blunt `Weapon` with `Focus(school: Arcane)`), `Charm` (workbench, Smithing; `bead`: anything hard, `cord`: anything flexible; makes `Charm`: worn on the neck, `Armor` of nothing). Every recipe product's blueprint carries `Salvage` naming its recipe, so a signature find taken apart teaches how to make more (the `salvage` plan).
 - [decision] **A product is named by its first slot's material**: a material blueprint gains a words part `Called("slag")`, and `craft::make` names its product "`{called} {name}`" ("slag staff", "rat-tooth knife") before quality's word ("fine slag staff"). Crafted things get the same name. A material with no `Called` adds nothing.
-- [decision] **`craft::make(state, recipe, materials: &[BlueprintId], quality) -> Option<Entity>`** is pulled out of `craft`: spawn `makes`, set quality, name it, apply every property's gives. `craft` calls it after consuming its inputs, with the quality it rolled; a rolled find calls it with no carrier and `Quality::Plain`.
+- [decision] **`craft::make(state, recipe, materials: &[BlueprintId], quality, carrier: Option<Entity>) -> Option<Entity>`** is pulled out of `craft`: spawn `makes`, set quality, name it, apply every property's gives. `craft` calls it after consuming its inputs, with the quality it rolled; a rolled find calls it with no carrier and `Quality::Plain`.
 - [decision] **A signature find is rolled, then made**: for a `recipe` entry, each slot draws one material on the spawn stream from the **materials of here** that fit it, by blueprint id order: `Dungeon::materials(phase)` (every material its named scatters lay in this phase, plus every material its encounters in this phase yield), the dungeon's own data only. A slot nothing here fits fails the roll, which is rolled again once over the other entries, then gives up. The product lies where the scatter put it.
 - [why] Materials of here, so the Embers' staff burns and the Rime's charm turns cold: the phase leans the finds, through data only (GDD, Phases), and one recipe gives as many finds as a dungeon has materials.
 - [decision] **The cache is a vault** (`data/vaults/Cache.ron`, `Aside`, floors 2 and down, the Caves first, `[Claude] draft`): a dead-end room of three pedestals behind a sleeping guard. A vault thing gains `find: Some(FindRoll { least, tags })` in place of `blueprint`: rolled through `find::roll` when the floor is populated (spawn stream), with `offered: true` it gets an `Offered(u32)` part, the number being the vault's place in `GameState.vaults`. Cache.ron asks for three different tags (a weapon, a focus or charm, a tool), so the three suit different characters.
@@ -117,12 +117,12 @@ Done when: those tests and `scripts/shots.sh --check` pass; `scripts/check.sh --
 
 Done when: those tests pass; `scripts/check.sh --changed` green.
 
-### 6. Properties that change play — open (development)
+### 6. Properties that change play — done (development)
 
 - `Give::{Rider(EffectName), Resist(DamageTypeId, i32), School(School)}` in `craft.rs`, each applied in `craft::apply` to the part named in Decisions (a `Rider` appends to the product's `OnHit`, inserting one if absent; the effect name is checked at load).
 - `Called(String)` (material words part); `craft::make` pulled out of `craft` (Decisions), naming the product.
 - Data: properties `barbed`, `heavy` and the new gives on `hot` and `cold`; materials `RatTooth`, `Ironstone` with `Called`, and `Called` on every existing material; `Rat` yields `RatTooth`; Caves and Castle scatter `Ironstone`; recipes `Staff` and `Charm`; blueprints `Staff`, `Charm`, each with `Salvage`.
-- `lore::inspect`: an `OnHit` rider line, a `Resist` line, a `Focus`'s school; `explanations`/words for the two properties' notes.
+- The item's look (`view::facts`, where slices 2 and 5 put theirs): an `OnHit` rider line, a `Focus`'s school and bonuses; a `Resist` shows on the existing armor line; the two properties' words are their `note`s in `data/properties.ron`.
 - Tests: a knife made with a barbed edge makes its victim bleed on a damaging hit; a heavy one opens; a charm of a cold bead resists cold; a staff with a hot core is a pyromancy focus; a product is named by its first slot's material; `craft` and `make` give the same thing from the same materials (a property in `properties.rs` over generated recipes).
 
 Done when: those tests pass; `scripts/check.sh --changed` green.

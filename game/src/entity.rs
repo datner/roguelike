@@ -37,6 +37,9 @@ macro_rules! with_components {
                 Verb,
                 /// What looking at it reads (a language part).
                 Note,
+                /// What a material makes its product's name begin with
+                /// ("slag staff"); a language part.
+                Called,
                 /// What its own blows carry.
                 Natural,
                 Footwork, Blow, Dash, Loose, Stamina, OffBalance, Material, Yields,
@@ -1103,6 +1106,11 @@ pub struct Made(pub String);
 /// abandoned camp, left years ago.").
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Note(pub String);
+
+/// Language part of a material: the word a thing made first from it is named
+/// by ("slag" staff). One concern apart from `Material`'s properties.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Called(pub String);
 
 /// A material for crafting (docs/plans/crafting.md): its properties, by
 /// name from `data/properties.ron`, which decide what it can fill in a

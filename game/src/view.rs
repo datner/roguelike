@@ -123,6 +123,41 @@ pub(crate) fn facts(state: &GameState, item: Entity) -> Vec<String> {
         let (min, max, kinds, stat) = (w.min, w.max, w.types.words(table), w.stat.abbr());
         facts.push(format!("melee {min}-{max} {kinds}, +{stat}"));
     }
+    if let Ok(on_hit) = world.get::<&crate::entity::OnHit>(item) {
+        for entry in &on_hit.0 {
+            let Some(noun) = state
+                .blueprints
+                .by_id(entry.effect)
+                .and_then(|effect| effect.noun())
+            else {
+                continue;
+            };
+            let pct = entry.chance_bp / 100;
+            facts.push(format!("its blows may leave a foe {noun} ({pct}%)"));
+        }
+    }
+    if let Ok(focus) = world.get::<&crate::entity::Focus>(item) {
+        let school = match focus.school {
+            crate::entity::School::Pyromancy => "pyromancy",
+            crate::entity::School::Arcane => "the arcane",
+            crate::entity::School::Hemomancy => "hemomancy",
+        };
+        let mut bonuses = Vec::new();
+        for (value, what) in [
+            (focus.range, "range"),
+            (focus.damage, "damage"),
+            (-focus.power, "cheaper"),
+        ] {
+            if value != 0 {
+                bonuses.push(format!("{value:+} {what}"));
+            }
+        }
+        facts.push(if bonuses.is_empty() {
+            format!("a focus for {school}")
+        } else {
+            format!("a focus for {school}: {}", bonuses.join(", "))
+        });
+    }
     if let Ok(t) = world.get::<&Throwable>(item) {
         let (min, max, kinds, stat) = (t.min, t.max, t.types.words(table), t.stat.abbr());
         let range = t.range;

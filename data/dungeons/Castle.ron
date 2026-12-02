@@ -46,6 +46,7 @@
         (count: 1, phases: ["Tempest"], blueprint: "StormJavelin"),
         (count: 1, phases: ["Mire"], blueprint: "BogWaders"),
         (count: 1, blueprint: "Lantern"),
+        (count: 2, blueprint: "Ironstone"),
     ],
     // Fixtures (docs/plans/fixed-lights.md): the halls are kept lit. [Claude] draft
     fixtures: [

@@ -73,6 +73,7 @@
         // phase's, never in another.
         (count: 2, blueprint: "Flint"),
         (count: 2, blueprint: "Sapling"),
+        (count: 1, blueprint: "Ironstone"),
         (count: 1, phases: ["Embers"], blueprint: "EmberSlag"),
         (count: 1, phases: ["Rime"], blueprint: "RimeShard"),
     ],

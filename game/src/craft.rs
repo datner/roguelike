@@ -9,10 +9,10 @@ use hecs::Entity;
 use rand::RngExt;
 use serde::Deserialize;
 
-use crate::blueprint::{BlueprintError, ron_options};
+use crate::blueprint::{BlueprintError, BlueprintId, ComponentDef, ron_options};
 use crate::entity::{
-    DamageTypeId, Found, Material, Position, Projectile, Quality, Recipes, Salvage, SpawnSeq,
-    Weapon, Yields,
+    Armor, DamageTypeId, Focus, Found, Made, Material, Name, OnHit, OnHitEntry, Position,
+    Projectile, Quality, Recipes, Salvage, School, SpawnSeq, Weapon, Yields,
 };
 use crate::grammar::Subject;
 use crate::holding;
@@ -38,13 +38,25 @@ pub struct PropertyDef {
 /// What a property does to a product: small edits to the product's own
 /// parts, so a crafted thing is an ordinary weapon or arrow to everything
 /// that reads it. An edit to a part the product lacks does nothing.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub enum Give {
     /// Added to a weapon's or a missile's damage, both ends.
     Damage(i32),
     /// A kind of damage its blows carry as well.
     Kind(DamageTypeId),
+    /// An effect (a blueprint name, checked at load) its melee blows that
+    /// deal damage also apply, at `RIDER_BP`: a weapon's `OnHit` entry.
+    Rider(String),
+    /// Added to an armor's resistance to a kind of damage.
+    Resist(DamageTypeId, i32),
+    /// The school a focus is for.
+    School(School),
 }
+
+/// The chance, out of `effect::BASIS_POINTS`, of a property's rider: a
+/// bleeding cut's own, so a barbed edge is no better than a rusty knife at it
+/// (`[Claude] draft`).
+pub(crate) const RIDER_BP: u32 = 2500;
 
 /// A recipe: what it makes from materials filling its slots.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -470,20 +482,15 @@ pub(crate) fn craft(
     else {
         return;
     };
-    let mut properties: Vec<String> = ready
+    let materials: Vec<BlueprintId> = ready
         .inputs
         .iter()
         .filter_map(|&input| {
-            state
-                .world
-                .get::<&Material>(input)
-                .ok()
-                .map(|m| m.0.clone())
+            let made = state.world.get::<&Made>(input).ok()?;
+            state.blueprints.id(&made.0)
         })
-        .flatten()
         .collect();
-    properties.sort();
-    properties.dedup();
+    let properties = properties_of(state, &materials);
     let book = state.blueprints.skills().clone();
     let skills: Vec<_> = def.skills.iter().filter_map(|name| book.id(name)).collect();
     let level = crate::skill::effective(&state.world, &book, actor, &skills);
@@ -499,11 +506,67 @@ pub(crate) fn craft(
         holding::unstow(&mut state.world, actor, input);
         crate::command::despawn_with_holdings(state, input);
     }
-    let Ok(product) = state.spawn(Spawn::blueprint(&def.makes).carried_by(actor)) else {
+    let Some(product) = make(state, &def, &materials, made, Some(actor)) else {
         return;
     };
-    set_quality(state, product, made);
-    let gives: Vec<Give> = properties
+    let thing = Subject::of(&state.world, product);
+    let line = Subject::of(&state.world, actor).sentence("make", thing.noun());
+    state.log.push(line);
+    crate::hint::fire(state, crate::hint::Trigger::Workbench);
+    // Working something rare can inspire; common materials never do.
+    if properties.iter().any(|property| property == "rare") {
+        crate::discovery::inspire(state, actor);
+    }
+}
+
+/// The properties of `materials`, each once, in name order.
+fn properties_of(state: &GameState, materials: &[BlueprintId]) -> Vec<String> {
+    let mut properties: Vec<String> = materials
+        .iter()
+        .filter_map(|&id| state.blueprints.by_id(id))
+        .flat_map(|blueprint| &blueprint.components)
+        .filter_map(|part| match part {
+            ComponentDef::Material(material) => Some(material.0.clone()),
+            _ => None,
+        })
+        .flatten()
+        .collect();
+    properties.sort();
+    properties.dedup();
+    properties
+}
+
+/// Makes what `recipe` makes from `materials`, one per slot in order: spawns
+/// the product (carried by `carrier`, else nowhere, for a find to place),
+/// names it by the first material's `Called`, sets its quality and applies
+/// every property's gives. `craft` calls it after using its inputs up, with
+/// the quality it rolled; a rolled find calls it with no carrier and `Plain`.
+pub(crate) fn make(
+    state: &mut GameState,
+    recipe: &RecipeDef,
+    materials: &[BlueprintId],
+    quality: Quality,
+    carrier: Option<Entity>,
+) -> Option<Entity> {
+    let mut spawn = Spawn::blueprint(&recipe.makes);
+    if let Some(carrier) = carrier {
+        spawn = spawn.carried_by(carrier);
+    }
+    let product = state.spawn(spawn).ok()?;
+    let called = materials
+        .first()
+        .and_then(|&id| state.blueprints.by_id(id))
+        .and_then(|blueprint| {
+            blueprint.components.iter().find_map(|part| match part {
+                ComponentDef::Called(called) => Some(called.0.clone()),
+                _ => None,
+            })
+        });
+    if let (Some(called), Ok(mut name)) = (called, state.world.get::<&mut Name>(product)) {
+        name.0 = format!("{called} {}", name.0);
+    }
+    set_quality(state, product, quality);
+    let gives: Vec<Give> = properties_of(state, materials)
         .iter()
         .filter_map(|name| {
             state
@@ -517,14 +580,7 @@ pub(crate) fn craft(
     for give in gives {
         apply(state, product, give);
     }
-    let thing = Subject::of(&state.world, product);
-    let line = Subject::of(&state.world, actor).sentence("make", thing.noun());
-    state.log.push(line);
-    crate::hint::fire(state, crate::hint::Trigger::Workbench);
-    // Working something rare can inspire; common materials never do.
-    if properties.iter().any(|property| property == "rare") {
-        crate::discovery::inspire(state, actor);
-    }
+    Some(product)
 }
 
 /// Marks `product` with how it turned out: one off its damage or armor, and
@@ -578,6 +634,36 @@ fn apply(state: &mut GameState, product: Entity, give: Give) {
             }
             if let Ok(mut missile) = world.get::<&mut Projectile>(product) {
                 missile.types = add(missile.types);
+            }
+        }
+        Give::Rider(name) => {
+            let Some(effect) = state.blueprints.id(&name) else {
+                return;
+            };
+            let entry = OnHitEntry {
+                effect,
+                chance_bp: RIDER_BP,
+                on_graze: false,
+            };
+            if world.get::<&Weapon>(product).is_err() {
+                return;
+            }
+            if let Ok(mut on_hit) = world.get::<&mut OnHit>(product) {
+                if !on_hit.0.contains(&entry) {
+                    on_hit.0.push(entry);
+                }
+                return;
+            }
+            let _ = world.insert_one(product, OnHit(vec![entry]));
+        }
+        Give::Resist(kind, more) => {
+            if let Ok(mut armor) = world.get::<&mut Armor>(product) {
+                *armor = armor.plus(Armor::only(kind, more));
+            }
+        }
+        Give::School(school) => {
+            if let Ok(mut focus) = world.get::<&mut Focus>(product) {
+                focus.school = school;
             }
         }
     }
@@ -1099,15 +1185,26 @@ mod tests {
         let _ = state.world.insert_one(player, known);
         let held = materials
             .iter()
-            .map(|props| {
-                thing("scrap")
-                    .item()
-                    .with(Material(props.iter().map(|p| p.to_string()).collect()))
-                    .carried_by(player)
-                    .make(&mut state)
-            })
+            .map(|props| scrap(&mut state, props, player))
             .collect();
         (state, held)
+    }
+
+    /// A scrap of `props` carried by `carrier`, spawned from a blueprint of
+    /// its own (`craft` reads a material's properties from its blueprint).
+    fn scrap(state: &mut GameState, props: &[&str], carrier: Entity) -> Entity {
+        let name = format!("Scrap-{}", props.join("-"));
+        state.blueprints = state.blueprints.clone().with_unchecked(
+            &name,
+            vec![
+                ComponentDef::Name(crate::entity::Name("scrap".into())),
+                ComponentDef::Item,
+                ComponentDef::Material(Material(props.iter().map(|p| p.to_string()).collect())),
+            ],
+        );
+        state
+            .spawn(Spawn::blueprint(&name).carried_by(carrier))
+            .expect("a scrap spawns")
     }
 
     fn shiv() -> RecipeDef {
@@ -1297,11 +1394,7 @@ mod tests {
             let _ = state.world.insert_one(player, Recipes(vec!["Shiv".into()]));
             let edge: &[&str] = if rare { &["hard", "rare"] } else { &["hard"] };
             for props in [edge, &["flexible"][..]] {
-                thing("scrap")
-                    .item()
-                    .with(Material(props.iter().map(|p| p.to_string()).collect()))
-                    .carried_by(player)
-                    .make(&mut state);
+                scrap(&mut state, props, player);
             }
             assert!(craft_now(&mut state, [None; MAX_SLOTS]));
             crate::discovery::made(&state, player).contains(&name)
@@ -1399,5 +1492,191 @@ mod tests {
                 .any(|def| matches!(def, crate::blueprint::ComponentDef::Material(_)))
         };
         assert!(!blueprints.items().into_iter().any(material));
+    }
+
+    /// The bare room, the player holding the product's hand, with properties
+    /// `barbed` (a bleed rider), `heavy` (an opening rider), `cold` (resists
+    /// cold) and `hot` (a pyromancy focus), a scrap blueprint of each of
+    /// `materials` (ids in order), and `Charm`, `Staff` and `Reeling` beside
+    /// the test blueprints' `Shiv` and `Bleeding`.
+    fn maker(materials: &[(&str, &[&str])]) -> (GameState, Vec<BlueprintId>) {
+        let mut state = bare_state();
+        let gives = |name: &str| match name {
+            "barbed" => vec![Give::Rider("Bleeding".into())],
+            "heavy" => vec![Give::Rider("Reeling".into())],
+            "cold" => vec![Give::Resist(DamageTypeId::COLD, 2)],
+            "hot" => vec![Give::School(School::Pyromancy)],
+            _ => Vec::new(),
+        };
+        let properties = ["hard", "flexible", "barbed", "heavy", "cold", "hot"]
+            .map(|name| PropertyDef {
+                name: name.into(),
+                note: String::new(),
+                gives: gives(name),
+            })
+            .to_vec();
+        let name = |n: &str| ComponentDef::Name(Name(n.into()));
+        state.blueprints = state
+            .blueprints
+            .clone()
+            .with_crafting_unchecked(Crafting {
+                properties,
+                recipes: Vec::new(),
+            })
+            .with_unchecked(
+                "Reeling",
+                vec![
+                    name("reeling"),
+                    ComponentDef::OffBalance(crate::entity::OffBalance { bonus_pct: 50 }),
+                    ComponentDef::Duration(crate::entity::Duration(300)),
+                ],
+            )
+            .with_unchecked(
+                "Charm",
+                vec![
+                    name("charm"),
+                    ComponentDef::Item,
+                    ComponentDef::Armor(Armor::default()),
+                ],
+            )
+            .with_unchecked(
+                "Staff",
+                vec![
+                    name("staff"),
+                    ComponentDef::Item,
+                    ComponentDef::Focus(Focus {
+                        school: School::Arcane,
+                        range: 0,
+                        power: 0,
+                        damage: 0,
+                    }),
+                ],
+            );
+        let ids = materials
+            .iter()
+            .map(|&(called, props)| {
+                let blueprint = format!("Scrap-{}", props.join("-"));
+                let mut parts = vec![
+                    name("scrap"),
+                    ComponentDef::Item,
+                    ComponentDef::Material(Material(props.iter().map(|p| p.to_string()).collect())),
+                ];
+                if !called.is_empty() {
+                    parts.push(ComponentDef::Called(crate::entity::Called(called.into())));
+                }
+                state.blueprints = state.blueprints.clone().with_unchecked(&blueprint, parts);
+                state.blueprints.id(&blueprint).unwrap()
+            })
+            .collect();
+        (state, ids)
+    }
+
+    fn makes(name: &str) -> RecipeDef {
+        RecipeDef {
+            name: name.into(),
+            makes: name.into(),
+            ..shiv()
+        }
+    }
+
+    /// The player, sure to hit, wields `weapon` and strikes a sturdy dummy
+    /// beside them until `shows` holds of it (at most a hundred blows).
+    fn strike_until(
+        state: &mut GameState,
+        weapon: Entity,
+        shows: impl Fn(&GameState, Entity) -> bool,
+    ) -> bool {
+        let player = state.player;
+        crate::testkit::sure_hits(state, player);
+        holding::put_on(&mut state.world, player, weapon, 2);
+        let dummy = thing("dummy").health(10_000).at(2, 1).make(state);
+        (0..100).any(|_| {
+            let target = dummy;
+            state.run(
+                crate::command::Attack {
+                    attacker: player,
+                    target,
+                }
+                .into(),
+            );
+            shows(state, dummy)
+        })
+    }
+
+    fn bears<T: hecs::Component>(state: &GameState, creature: Entity) -> bool {
+        holding::attached(&state.world, creature)
+            .into_iter()
+            .any(|effect| state.world.satisfies::<&T>(effect))
+    }
+
+    #[test]
+    fn a_barbed_edge_makes_its_victim_bleed_on_a_damaging_hit() {
+        let (mut state, ids) = maker(&[("", &["hard", "barbed"]), ("", &["flexible"])]);
+        let knife = make(&mut state, &shiv(), &ids, Quality::Plain, None).unwrap();
+        let bleeding = state.blueprints.id("Bleeding").unwrap();
+        assert!(
+            state
+                .world
+                .get::<&OnHit>(knife)
+                .is_ok_and(|on_hit| on_hit.0.iter().any(|e| e.effect == bleeding))
+        );
+        assert!(strike_until(&mut state, knife, |state, dummy| {
+            bears::<crate::entity::Bleeding>(state, dummy)
+        }));
+    }
+
+    #[test]
+    fn a_heavy_edge_opens_its_victim() {
+        let (mut state, ids) = maker(&[("", &["hard", "heavy"]), ("", &["flexible"])]);
+        let knife = make(&mut state, &shiv(), &ids, Quality::Plain, None).unwrap();
+        assert!(strike_until(&mut state, knife, |state, dummy| {
+            bears::<crate::entity::OffBalance>(state, dummy)
+        }));
+    }
+
+    #[test]
+    fn a_rider_on_what_is_no_weapon_does_nothing() {
+        let (mut state, ids) = maker(&[("", &["hard", "barbed"]), ("", &["flexible"])]);
+        let charm = make(&mut state, &makes("Charm"), &ids, Quality::Plain, None).unwrap();
+        assert!(!state.world.satisfies::<&OnHit>(charm));
+    }
+
+    #[test]
+    fn a_charm_of_a_cold_bead_resists_cold() {
+        let (mut state, ids) = maker(&[("", &["hard", "cold"]), ("", &["flexible"])]);
+        let charm = make(&mut state, &makes("Charm"), &ids, Quality::Plain, None).unwrap();
+        let armor = *state.world.get::<&Armor>(charm).unwrap();
+        assert_eq!(armor.of(DamageTypeId::COLD), 2);
+        assert_eq!(armor.of(DamageTypeId::FIRE), 0);
+    }
+
+    #[test]
+    fn a_staff_with_a_hot_core_is_a_pyromancy_focus() {
+        let (mut state, ids) = maker(&[("", &["hard", "hot"]), ("", &["flexible"])]);
+        let staff = make(&mut state, &makes("Staff"), &ids, Quality::Plain, None).unwrap();
+        assert_eq!(
+            state.world.get::<&Focus>(staff).unwrap().school,
+            School::Pyromancy
+        );
+        let (mut plain, ids) = maker(&[("", &["hard"]), ("", &["flexible"])]);
+        let staff = make(&mut plain, &makes("Staff"), &ids, Quality::Plain, None).unwrap();
+        assert_eq!(
+            plain.world.get::<&Focus>(staff).unwrap().school,
+            School::Arcane
+        );
+    }
+
+    #[test]
+    fn a_product_is_named_by_its_first_slots_material() {
+        let (mut state, ids) = maker(&[("slag", &["hard"]), ("hide", &["flexible"])]);
+        let knife = make(&mut state, &shiv(), &ids, Quality::Plain, None).unwrap();
+        assert_eq!(state.world.get::<&Name>(knife).unwrap().0, "slag shiv");
+        let (mut state, ids) = maker(&[("", &["hard"]), ("hide", &["flexible"])]);
+        let knife = make(&mut state, &shiv(), &ids, Quality::Plain, None).unwrap();
+        assert_eq!(
+            state.world.get::<&Name>(knife).unwrap().0,
+            "shiv",
+            "no word, no change"
+        );
     }
 }

@@ -1,0 +1,14 @@
+// A charm strung at the workbench (data/recipes.ron): it protects from
+// nothing until its bead's properties make it resist. [Claude] draft
+(
+    components: [
+        Name("charm"),
+        Appearance(glyph: '"', fg: (200, 190, 120), bg: (0, 0, 0)),
+        Item,
+        // Only ever made, never found lying about.
+        Keepsake,
+        Equippable(part: Back),
+        Armor(),
+        Salvage(recipe: "Charm"),
+    ],
+)

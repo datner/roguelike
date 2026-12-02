@@ -499,4 +499,93 @@ proptest! {
             }
         }
     }
+
+    /// docs/plans/finds.md: a signature find is what a crafter would have
+    /// made, so `craft` and `make` give the same thing from the same
+    /// materials, for every recipe and any materials that fit it.
+    #[test]
+    fn crafting_and_making_give_the_same_thing(
+        recipe in 0..64usize,
+        picks in proptest::collection::vec(0..64usize, MAX_SLOTS),
+    ) {
+        let blueprints = blueprints();
+        let recipes = blueprints.recipes();
+        prop_assume!(!recipes.is_empty());
+        let index = recipe % recipes.len();
+        let def = recipes[index].clone();
+        let mut materials = Vec::new();
+        for (slot, &pick) in def.slots.iter().zip(&picks) {
+            let fitting: Vec<_> = blueprints
+                .all()
+                .filter(|(_, blueprint)| {
+                    blueprint.components.iter().any(|part| matches!(
+                        part,
+                        crate::blueprint::ComponentDef::Material(material)
+                            if slot.needs.iter().all(|need| material.0.contains(need))
+                    ))
+                })
+                .map(|(id, _)| id)
+                .collect();
+            prop_assume!(!fitting.is_empty());
+            materials.push(fitting[pick % fitting.len()]);
+        }
+
+        let mut crafted = crate::state::tests::bare_state_with(blueprints.clone());
+        let player = crafted.player;
+        crafted.map.set(2, 2, Tile::Workbench);
+        let _ = crafted
+            .world
+            .insert_one(player, crate::entity::Recipes(vec![def.name.clone()]));
+        let mut chosen = [None; MAX_SLOTS];
+        for (choice, &id) in chosen.iter_mut().zip(&materials) {
+            let name = blueprints.by_id(id).map(|b| b.name.clone()).unwrap_or_default();
+            *choice = Some(
+                crafted
+                    .spawn(crate::spawn::Spawn::blueprint(&name).carried_by(player))
+                    .unwrap(),
+            );
+        }
+        crate::craft::craft(&mut crafted, player, u32::try_from(index).unwrap(), chosen);
+        let product = crate::holding::carried(&crafted.world, player)
+            .into_iter()
+            .find(|&thing| {
+                crafted
+                    .world
+                    .get::<&crate::entity::Made>(thing)
+                    .is_ok_and(|made| made.0 == def.makes)
+            });
+        let product = product.expect("the craft made its product");
+        let quality = *crafted.world.get::<&crate::entity::Quality>(product).unwrap();
+
+        let mut made = crate::state::tests::bare_state_with(blueprints.clone());
+        let found = crate::craft::make(&mut made, &def, &materials, quality, None);
+        let found = found.expect("make made its product");
+        prop_assert_eq!(what_it_is(&crafted, product), what_it_is(&made, found));
+    }
+}
+
+/// The parts of a made thing that a property or quality can change.
+fn what_it_is(state: &GameState, thing: hecs::Entity) -> String {
+    let world = &state.world;
+    format!(
+        "{:?}",
+        (
+            world
+                .get::<&crate::entity::Name>(thing)
+                .ok()
+                .map(|n| n.0.clone()),
+            world.get::<&crate::entity::Quality>(thing).ok().map(|q| *q),
+            world.get::<&crate::entity::Weapon>(thing).ok().map(|w| *w),
+            world.get::<&crate::entity::Armor>(thing).ok().map(|a| *a),
+            world.get::<&crate::entity::Focus>(thing).ok().map(|f| *f),
+            world
+                .get::<&crate::entity::OnHit>(thing)
+                .ok()
+                .map(|o| o.0.clone()),
+            world
+                .get::<&crate::entity::Projectile>(thing)
+                .ok()
+                .map(|p| *p),
+        )
+    )
 }
