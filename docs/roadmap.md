@@ -208,20 +208,22 @@ its sound and its name in the setting, or it does not arrive.
    **cache**: a room offering one of three, the dive's visible "which character am I" choice.
    Every find shows what it does; nothing is identified by use. Knowing is lore's job, which
    already carries across a lineage.
-2. `dungeon-identity` — the Caves and the Castle stop sharing a roster. The Castle gets the
+2. `bottoms` — every dungeon's bottom has a guardian and something to bring home, different by
+   phase. This is the first thing in the game worth reaching. The phase chooser names the
+   guardian, so the dive is planned against it.
+3. `longer-floors` — floors reach the 150–300 action target and early lives the survival target,
+   by size, vaults and encounter density rather than by more HP. With `bottoms`, it makes the
+   first way-landing a choice (bank, or push on into floors that cost something), which the
+   owner's floors showed it never was.
+4. `dungeon-identity` — the Caves and the Castle stop sharing a roster. The Castle gets the
    restless dead and its own terrain (darkness as a trade, the GDD's last unbuilt fight piece;
    portcullises, arrow slits); the Caves keep goblins and gain beasts. Six to eight new creatures,
    each with its question and its bench scenario.
-3. `vaults` — built: handmade set pieces placed by the generators: a safety-or-greed room, a guarded
+5. `vaults` — built: handmade set pieces placed by the generators: a safety-or-greed room, a guarded
    cache, a sleeping war party round something worth having. Data, like encounters.
-4. `terrain-reactions` — elements meet terrain in ways a player can predict: water carries
+6. `terrain-reactions` — elements meet terrain in ways a player can predict: water carries
    lightning and freezes to a floor in the Rime, mud holds, fire spreads and leaves ash. Each phase
    then changes what the ground lets you do, which makes a phase more than a damage type.
-5. `bottoms` — every dungeon's bottom has a guardian and something to bring home, different by
-   phase. This is the first thing in the game worth reaching. The phase chooser names the
-   guardian, so the dive is planned against it.
-6. `longer-floors` — floors reach the 150–300 action target and early lives the survival target,
-   by size, vaults and encounter density rather than by more HP.
 7. `telling` — built (`docs/plans/telling.md`; the proof is `docs/telling/proof.md`): the
    death's account, a ruin's epitaph, the arrival line and every line a person says are built from recorded facts by a speaker who picks an
    angle, worded from fragments by fact and role. Here because the account is where a first
@@ -577,7 +579,7 @@ From the 2026-11-28 balance report, two plans, dispatched on a Sonnet main sessi
 
 From the owner's 2026-11-30 play of a Duelist (Cecile), after the two bug fixes it found (a second copy of a style; journals and memoirs not offering Study): `self-explaining` (Feel, pulled forward: growth says what it does, a style shows whether the grip meets it, writing is never dead). Slice 1 `design` (the explanations' words), 2–7 `development`; 1→2→3→4→5 in order, 6 any time, 7 after the bug fixes land.
 
-From the owner's floors as of 2026-12-02 (44 floors, five characters: 33 cost no HP, every dive but one banked at the first way-landing, the game flat after two or three dives): the next plan to write is `finds`, 0.1's first; `fair-builds` moved to 0.1's last (see its entry).
+From the owner's floors as of 2026-12-02 (44 floors, five characters: 33 cost no HP, every dive but one banked at the first way-landing, the game flat after two or three dives): the next plan to write is `finds`, 0.1's first, then `bottoms` and `longer-floors`; `fair-builds` moved to 0.1's last (see its entry).
 
 ## Relations
 - builds_on [[gdd]]
