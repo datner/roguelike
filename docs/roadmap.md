@@ -201,41 +201,44 @@ its sound and its name in the setting, or it does not arrive.
 
 **Plans**, in order:
 
-1. `fair-builds` — no dominated build. Use the bench's dominated flag as the test: magic and bows
-   get answers melee lacks (range that matters, areas, control) until the flag is empty, and
-   `ChainLightning` and anything else no content gives is given or cut. First because every later
-   number is tuned against these.
-2. `finds` — things found change the dive. Three kinds: **tools** used once for a bad moment
+1. `finds` — things found change the dive. Three kinds: **tools** used once for a bad moment
    (smoke, a fire flask, caltrops, a rope down a chasm; never plain healing, which would undo the
    rest budget), **signature finds** that change how a build plays (a staff, a charm, a weapon with
    a property, rolled by the crafting rules over materials so one rule gives many), and a
    **cache**: a room offering one of three, the dive's visible "which character am I" choice.
    Every find shows what it does; nothing is identified by use. Knowing is lore's job, which
    already carries across a lineage.
-3. `dungeon-identity` — the Caves and the Castle stop sharing a roster. The Castle gets the
+2. `dungeon-identity` — the Caves and the Castle stop sharing a roster. The Castle gets the
    restless dead and its own terrain (darkness as a trade, the GDD's last unbuilt fight piece;
    portcullises, arrow slits); the Caves keep goblins and gain beasts. Six to eight new creatures,
    each with its question and its bench scenario.
-4. `vaults` — built: handmade set pieces placed by the generators: a safety-or-greed room, a guarded
+3. `vaults` — built: handmade set pieces placed by the generators: a safety-or-greed room, a guarded
    cache, a sleeping war party round something worth having. Data, like encounters.
-5. `terrain-reactions` — elements meet terrain in ways a player can predict: water carries
+4. `terrain-reactions` — elements meet terrain in ways a player can predict: water carries
    lightning and freezes to a floor in the Rime, mud holds, fire spreads and leaves ash. Each phase
    then changes what the ground lets you do, which makes a phase more than a damage type.
-6. `bottoms` — every dungeon's bottom has a guardian and something to bring home, different by
+5. `bottoms` — every dungeon's bottom has a guardian and something to bring home, different by
    phase. This is the first thing in the game worth reaching. The phase chooser names the
    guardian, so the dive is planned against it.
-7. `longer-floors` — floors reach the 150–300 action target and early lives the survival target,
+6. `longer-floors` — floors reach the 150–300 action target and early lives the survival target,
    by size, vaults and encounter density rather than by more HP.
-8. `telling` — built (`docs/plans/telling.md`; the proof is `docs/telling/proof.md`): the
+7. `telling` — built (`docs/plans/telling.md`; the proof is `docs/telling/proof.md`): the
    death's account, a ruin's epitaph, the arrival line and every line a person says are built from recorded facts by a speaker who picks an
    angle, worded from fragments by fact and role. Here because the account is where a first
    life learns what to do differently, and before `first-hour` so its people can speak.
-9. `first-hour` — a help screen, key hints in the status line, and a first life that is guided by
+8. `first-hour` — a help screen, key hints in the status line, and a first life that is guided by
    the world and not by pop-ups: the Stillness is already "where the game loop is learned", so the
    first dive is fixed to it and to the Caves, and other phases and the Castle open on coming home.
    Hints are log lines shown once, when the thing they explain first happens; never a window.
-10. `seasons-seen` — what 0.0 did for one floor in one season, for both dungeons in all five:
+9. `seasons-seen` — what 0.0 did for one floor in one season, for both dungeons in all five:
    each phase its palette, weather, ambience and ground.
+10. `fair-builds` — no dominated build. Use the bench's dominated flag as the test: magic and bows
+   get answers melee lacks (range that matters, areas, control) until the flag is empty, and
+   `ChainLightning` and anything else no content gives is given or cut. Last, by the owner's call
+   (2026-12-02): balance does not make a flat dive fun, and the owner's floors showed dives flat
+   after two or three (most floors cost no HP, every dive banked at the first way-landing), so
+   the plans that add finds, danger and a reason to go down come first; balance is tuned once
+   they exist.
 
 **Gate**
 
@@ -573,6 +576,8 @@ From the 2026-11-28 balance report, two plans, dispatched on a Sonnet main sessi
 2. `bot-bracket` (naive, careful and competent bots; "after N dives" builds; the owner's floors recorded): slices 1–3 `development`, any time; 4–6 `development` after `opportunity` slice 2; 7 `development`, gated on the owner's recorded runs (5 of two origins). Slice 3 first, so the owner's next play is recorded.
 
 From the owner's 2026-11-30 play of a Duelist (Cecile), after the two bug fixes it found (a second copy of a style; journals and memoirs not offering Study): `self-explaining` (Feel, pulled forward: growth says what it does, a style shows whether the grip meets it, writing is never dead). Slice 1 `design` (the explanations' words), 2–7 `development`; 1→2→3→4→5 in order, 6 any time, 7 after the bug fixes land.
+
+From the owner's floors as of 2026-12-02 (44 floors, five characters: 33 cost no HP, every dive but one banked at the first way-landing, the game flat after two or three dives): the next plan to write is `finds`, 0.1's first; `fair-builds` moved to 0.1's last (see its entry).
 
 ## Relations
 - builds_on [[gdd]]
