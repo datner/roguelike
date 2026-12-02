@@ -445,6 +445,18 @@ plain!(Regenerate, "Regenerate", |v, s| {
     act: crate::rest::regenerate(s, v.0),
 });
 
+/// A laid thing's `Lasts` is due (`laid::last_out`): the thing is its actor,
+/// and the scheduler's, so it costs no one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct LastOut(pub Entity);
+plain!(LastOut, "LastOut", |v, s| {
+    actor: v.0,
+    on: On::Nothing,
+    who: [Some(v.0), None],
+    cost: None,
+    act: crate::laid::last_out(s, v.0),
+});
+
 /// A summon leaves: its binding ran out or its owner died. Despawned with
 /// what it holds, like a death but without one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

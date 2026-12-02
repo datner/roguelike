@@ -498,13 +498,23 @@ impl Verb for Land {
     fn ask(&self, _state: &GameState) {}
 
     fn act(self, state: &mut GameState, action: &Action, _asked: Asked<()>) {
-        if let Some(blast) = crate::spell::blast_of(&state.world, self.missile) {
+        if state
+            .world
+            .satisfies::<&crate::entity::Shatters>(self.missile)
+        {
+            let blast = crate::spell::blast_of(&state.world, self.missile);
+            let lays = crate::laid::lays_of(state, self.missile);
             let what = Subject::of(&state.world, self.missile);
             let _ = state.world.despawn(self.missile);
             state
                 .log
                 .push(format!("{} shatters.", capitalize(what.noun())));
-            crate::spell::shatter(state, self.shooter, self.at, blast, action.id);
+            if let Some(blast) = blast {
+                crate::spell::shatter(state, self.shooter, self.at, blast, action.id);
+            }
+            if let Some((blueprint, area)) = lays {
+                crate::laid::lay(state, &blueprint, area, self.at);
+            }
             return;
         }
         let struck = self.target.is_some_and(|target| {
@@ -850,6 +860,29 @@ mod tests {
             })
             .carried_by(state.player)
             .make(state)
+    }
+
+    #[test]
+    fn a_missile_thrown_through_smoke_lands_beyond_it() {
+        let mut state = bare_state();
+        thing("smoke")
+            .with(crate::entity::Obscures)
+            .with(crate::entity::Lasts {
+                start: crate::time::Tick(0),
+                duration: 10_000,
+            })
+            .at(3, 1)
+            .make(&mut state);
+        let knife = thing("knife")
+            .item()
+            .throwable(5, (1, 1), Stat::Agility, &[DamageTypeId::BLUNT])
+            .carried_by(state.player)
+            .make(&mut state);
+        throw_at(&mut state, knife, (5, 1));
+        assert_eq!(
+            state.world.get::<&Position>(knife).map(|pos| *pos).ok(),
+            Some(Position { x: 5, y: 1 })
+        );
     }
 
     #[test]

@@ -162,6 +162,7 @@ pub(crate) enum Command {
     ExpireEffect(verbs::ExpireEffect, Option<Cause>),
     BleedTick(verbs::BleedTick, Option<Cause>),
     Regenerate(verbs::Regenerate, Option<Cause>),
+    LastOut(verbs::LastOut, Option<Cause>),
     Wake(verbs::Wake, Option<Cause>),
     /// Scheduler only: `actor` remembers where it last saw an enemy, or
     /// forgets (`None`). Queued before it decides (`ai::notice`).
@@ -247,6 +248,7 @@ impl Command {
             Command::ApplyEffect(verb, None) => Command::ApplyEffect(verb, cause),
             Command::BleedTick(verb, None) => Command::BleedTick(verb, cause),
             Command::Regenerate(verb, None) => Command::Regenerate(verb, cause),
+            Command::LastOut(verb, None) => Command::LastOut(verb, cause),
             Command::Wake(verb, None) => Command::Wake(verb, cause),
             Command::Cast(verb, None) => Command::Cast(verb, cause),
             Command::Pay(verb, None) => Command::Pay(verb, cause),
@@ -339,6 +341,7 @@ fn drain(state: &mut GameState) {
             Command::ApplyEffect(verb, cause) => bracket(state, verb, cause),
             Command::BleedTick(verb, cause) => bracket(state, verb, cause),
             Command::Regenerate(verb, cause) => bracket(state, verb, cause),
+            Command::LastOut(verb, cause) => bracket(state, verb, cause),
             Command::Wake(verb, cause) => bracket(state, verb, cause),
             Command::Cast(verb, cause) => bracket(state, verb, cause),
             Command::Pay(verb, cause) => bracket(state, verb, cause),
@@ -714,6 +717,7 @@ fn apply_unbracketed(state: &mut GameState, command: Command) {
         | Command::ApplyEffect(..)
         | Command::BleedTick(..)
         | Command::Regenerate(..)
+        | Command::LastOut(..)
         | Command::Wake(..)
         | Command::Cast(..)
         | Command::Pay(..)
@@ -987,7 +991,7 @@ pub(crate) fn walks_to(state: &GameState, entity: Entity, to: (i32, i32)) -> boo
 
 /// Whether a blocking thing that is no creature (a fixture such as a campfire,
 /// rubble) stands on `at`: a creature there is bumped, a thing is not.
-fn thing_blocks(state: &GameState, at: (i32, i32)) -> bool {
+pub(crate) fn thing_blocks(state: &GameState, at: (i32, i32)) -> bool {
     creature_at(&state.world, at).is_none()
         && state
             .world

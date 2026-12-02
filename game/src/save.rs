@@ -15,9 +15,9 @@ use serde::{Deserialize, Serialize};
 use crate::blueprint::{BlueprintId, Blueprints, OnHitDef, SummonDef};
 use crate::entity::{
     Ability, Attuned, Bar, Blow, Called, Crumbles, Dash, Deepest, Delivers, Descends, Epitaph,
-    Giver, Keepsake, Ledger, Lesson, Loose, Made, Material, Memoir, Natural, Note, OffBalance,
-    Origin, Performed, Pronoun, Quality, Recipes, Revealed, Reveals, Salvage, Shatters, Sighted,
-    Stamina, Stashed, Studied, Teaches, Technique, TechniqueAi, Verb, Yields,
+    Giver, Keepsake, Lasts, Lays, Ledger, Lesson, Loose, Made, Material, Memoir, Natural, Note,
+    Obscures, OffBalance, Origin, Performed, Pronoun, Quality, Recipes, Revealed, Reveals, Salvage,
+    Shatters, Sighted, Stamina, Stashed, Studied, Teaches, Technique, TechniqueAi, Verb, Yields,
 };
 use crate::entity::{
     Ammo, Appearance, Area, Armor, Attachments, Binding, Blast, Bleeding, BlocksMovement,
@@ -44,7 +44,7 @@ use crate::technique::{Missing, Names, TechniqueDef};
 use crate::time::{Tick, Timer, Timers};
 
 /// Bumped on any change to the format. Older saves are refused, not migrated.
-pub const SAVE_VERSION: u32 = 97;
+pub const SAVE_VERSION: u32 = 98;
 
 #[derive(Debug)]
 pub enum SaveError {
@@ -195,6 +195,7 @@ enum SavedTimerKind {
     ExpireEffect(Option<u32>),
     BleedTick(Option<u32>),
     Regenerate(Option<u32>),
+    LastOut(Option<u32>),
 }
 
 /// The code that saves and loads every component of
@@ -364,6 +365,7 @@ fn write(state: &GameState) -> Result<String, SaveError> {
                 Timer::ExpireEffect(e) => SavedTimerKind::ExpireEffect(refer(e)),
                 Timer::BleedTick(e) => SavedTimerKind::BleedTick(refer(e)),
                 Timer::Regenerate(e) => SavedTimerKind::Regenerate(refer(e)),
+                Timer::LastOut(e) => SavedTimerKind::LastOut(refer(e)),
             },
         })
         .collect();
@@ -467,6 +469,7 @@ fn read(text: &str, blueprints: Blueprints) -> Result<GameState, LoadError> {
             SavedTimerKind::ExpireEffect(e) => Timer::ExpireEffect(timer_entity(e)?),
             SavedTimerKind::BleedTick(e) => Timer::BleedTick(timer_entity(e)?),
             SavedTimerKind::Regenerate(e) => Timer::Regenerate(timer_entity(e)?),
+            SavedTimerKind::LastOut(e) => Timer::LastOut(timer_entity(e)?),
         };
         queue.insert((at, seq), timer);
     }

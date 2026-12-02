@@ -108,6 +108,8 @@ Design: it changes what `fov` sees, which every perception, light and the gui re
 
 Done when: those tests and `scripts/shots.sh --check` pass; `scripts/check.sh --changed` green.
 
+Built so far (open): the parts, `laid.rs`, the `LastOut` timer and verb, `fov`, `Land` laying, `lore::inspect` and `view::facts` lines, `Smoke`/`SmokePot` data and finds entry, `SAVE_VERSION` 98, and tests for smoke seen but not through, an archer's sight (`ai::can_see_player`) lost and regained as the smoke lasts out, a missile through smoke, and `Lasts` starting at spawn. Left: the smoke-patch shot (`scripts/shots.sh`), a test that a thrown `SmokePot` lays smoke (needs a state with `Smoke` loaded), the archer test driven through a turn (does not shoot), and a same-seed test with smoke. Smoke draws through `render_ground`'s things-on-open-ground layer (its `Appearance`), so no gui code changed.
+
 ### 5. The knotted rope — done (development)
 
 - `Descends` (item part), `PlayerAction::Use { item: ItemRef }`, `ClimbDown { actor, item }` verb (`add-command`), `cost::CLIMB` (a step's cost), reasons `no_chasm` and `no_floor_below` in `data/reasons.ron`; `Verb::provokes` as a shot (`Provoked::Shot`: every foe in reach strikes; a step's only strikes from the foes it leaves, and a chasm tile leaves none). Built as `PlayerAction::Use(ItemRef)`.

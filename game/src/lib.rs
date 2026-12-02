@@ -53,6 +53,7 @@ pub mod grammar;
 pub mod health;
 pub mod hint;
 pub mod holding;
+mod laid;
 pub mod legacy;
 pub mod light;
 pub mod lore;

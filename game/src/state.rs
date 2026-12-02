@@ -953,6 +953,7 @@ impl GameState {
         let _ = self.world.insert(entity, spawn.overrides.build());
         crate::health::start(self, entity);
         crate::rest::start(self, entity);
+        crate::laid::start(self, entity);
 
         let world = &mut self.world;
         match spawn.held {

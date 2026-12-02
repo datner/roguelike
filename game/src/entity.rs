@@ -48,6 +48,10 @@ macro_rules! with_components {
                 /// The means (names from `data/means.ron`) its strikes have, in
                 /// place of the one their kind of strike defaults to.
                 Delivers,
+                /// A laid thing's life; its start is set when it is spawned.
+                Lasts,
+                /// What a broken tool lays on its burst's ground, by name.
+                Lays,
             ],
             state: [
                 Position, Energy, SpawnSeq, EquippedOn, Recharging, Timed, RestBudget, Quarry,
@@ -75,6 +79,8 @@ macro_rules! with_components {
                 /// used up and its user climbs down to the next floor
                 /// (`climb::ClimbDown`).
                 Descends,
+                /// Laid-thing part: while it `Lasts`, its tile blocks sight.
+                Obscures,
             ],
             state_markers: [Dead, Found, Sprinting, Dozing, Noted, Left, Steadied],
             resolved: [
@@ -1179,6 +1185,38 @@ pub struct Shatters;
 /// Marker (docs/plans/finds.md): a tool used beside a chasm to climb down it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Descends;
+
+/// Payload part (docs/plans/finds.md): a broken tool lays one thing of this
+/// blueprint on each open tile its burst covers (`laid::lay`). By name:
+/// checked at load, never an id.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Lays(pub String);
+
+/// Laid-thing part (docs/plans/finds.md): while its `Lasts` holds, nothing
+/// is seen through or into its tile (`fov::update`); a missile still flies
+/// through.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Obscures;
+
+/// A laid thing's life (ADR 0006): its end is read, never ticked. The data
+/// gives `duration` in ticks; `start` is the tick it was spawned
+/// (`laid::start`), so a blueprint leaves it out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Lasts {
+    #[serde(default)]
+    pub start: crate::time::Tick,
+    pub duration: u64,
+}
+
+impl Lasts {
+    pub fn end(self) -> crate::time::Tick {
+        self.start.after(self.duration)
+    }
+
+    pub fn is_active(self, now: crate::time::Tick) -> bool {
+        now < self.end()
+    }
+}
 
 /// Item part (docs/plans/legacy.md): studying it raises each skill to at
 /// most this level, never lowering one. By skill name, like the record it

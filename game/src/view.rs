@@ -182,6 +182,25 @@ pub(crate) fn facts(state: &GameState, item: Entity) -> Vec<String> {
             "Thrown, it breaks: {kinds} {min}\u{2013}{max} to {who} within {radius}"
         ));
     }
+    if world.satisfies::<&crate::entity::Shatters>(item)
+        && let Ok(lays) = world.get::<&crate::entity::Lays>(item)
+    {
+        let noun = state
+            .blueprints
+            .id(&lays.0)
+            .and_then(|id| state.blueprints.by_id(id))
+            .and_then(|laid| laid.noun())
+            .map_or_else(|| lays.0.to_lowercase(), str::to_string);
+        let radius = world
+            .get::<&crate::entity::Area>(item)
+            .map_or(0, |area| match area.shape {
+                crate::entity::Shape::Burst { radius } | crate::entity::Shape::Nova { radius } => {
+                    radius
+                }
+                _ => 0,
+            });
+        facts.push(format!("Thrown, it breaks: {noun} within {radius}"));
+    }
     if world.satisfies::<&crate::entity::Descends>(item) {
         facts.push("climb down beside a chasm; a foe beside you strikes as you go".to_string());
     }

@@ -51,6 +51,8 @@ pub(crate) enum Timer {
     ExpireEffect(Entity),
     BleedTick(Entity),
     Regenerate(Entity),
+    /// A laid thing's `Lasts` may have run out (`laid::last_out`).
+    LastOut(Entity),
 }
 
 impl Timer {
@@ -59,6 +61,7 @@ impl Timer {
             Timer::ExpireEffect(effect) => Command::from(crate::verbs::ExpireEffect(effect)),
             Timer::BleedTick(effect) => crate::verbs::BleedTick(effect).into(),
             Timer::Regenerate(holder) => crate::verbs::Regenerate(holder).into(),
+            Timer::LastOut(thing) => crate::verbs::LastOut(thing).into(),
         }
     }
 }

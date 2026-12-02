@@ -28,9 +28,9 @@ use serde::{Deserialize, Serialize};
 use crate::discovery::{self, Discovery, DiscoveryDef};
 use crate::entity::{
     Ability, Called, Crumbles, Delivers, Descends, Desperate, Draws, Hardiness, Held, Keepsake,
-    Made, Material, Natural, Note, OffBalance, Opportunist, Quiet, Rallies, Recipes, Roams,
-    Salvage, Shatters, Skirmish, Skittish, Sleeps, SpellRiders, SprintAi, Stumbles, TakesCover,
-    Teaches, TechniqueAi, Verb, WindUp, Yields,
+    Lasts, Lays, Made, Material, Natural, Note, Obscures, OffBalance, Opportunist, Quiet, Rallies,
+    Recipes, Roams, Salvage, Shatters, Skirmish, Skittish, Sleeps, SpellRiders, SprintAi, Stumbles,
+    TakesCover, Teaches, TechniqueAi, Verb, WindUp, Yields,
 };
 use crate::entity::{
     Ammo, Appearance, Area, Armor, Binding, Blast, Bleeding, BlocksMovement, BloodCasting, Blow,
@@ -511,6 +511,7 @@ impl Blueprints {
             .with_means(crate::means::read(data)?)?
             .with_crafting(crate::craft::read(data)?)
             .and_then(|blueprints| blueprints.with_finds(crate::find::read(data)?))
+            .and_then(Blueprints::checked_lays)
             .and_then(|blueprints| blueprints.with_telling(telling))
             .and_then(|blueprints| {
                 let camp = camp::load(data, &blueprints)?;
@@ -952,6 +953,21 @@ impl Blueprints {
 
     pub(crate) fn reasons(&self) -> &crate::reason::Reasons {
         &self.reasons
+    }
+
+    /// Checks that every blueprint a `Lays` names exists, so none fails
+    /// during play.
+    pub(crate) fn checked_lays(self) -> Result<Self, BlueprintError> {
+        for blueprint in &self.resolved {
+            for def in &blueprint.components {
+                if let ComponentDef::Lays(Lays(name)) = def
+                    && self.id(name).is_none()
+                {
+                    return Err(BlueprintError::UnknownBlueprint(name.clone()));
+                }
+            }
+        }
+        Ok(self)
     }
 
     /// Takes the means actions can have (checked by `means::read`), and

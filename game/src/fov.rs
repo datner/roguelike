@@ -50,7 +50,14 @@ pub(crate) fn update(state: &mut GameState) {
         .ok()
         .map(|pos| (pos.x, pos.y));
     state.visible = match origin {
-        Some(origin) => compute(&state.map, origin, sight_radius(state)),
+        // A laid thing that obscures (smoke) blocks sight as a wall does and
+        // is itself seen; AI sight reads this same view (ADR 0007).
+        Some(origin) => scan(
+            &state.map,
+            crate::laid::obscured(state).as_ref(),
+            origin,
+            sight_radius(state),
+        ),
         None => Grid::new(state.map.width, state.map.height, false),
     };
     for y in 0..state.map.height {
@@ -79,11 +86,17 @@ pub(crate) fn update(state: &mut GameState) {
 /// but floor is opaque (off-map included); opaque tiles bounding the view
 /// are themselves visible.
 pub fn compute(map: &Map, origin: (i32, i32), radius: i32) -> Grid<bool> {
+    scan(map, None, origin, radius)
+}
+
+/// `compute`, with the tiles of `cover` opaque as well (and seen, as a wall).
+fn scan(map: &Map, cover: Option<&Grid<bool>>, origin: (i32, i32), radius: i32) -> Grid<bool> {
     let mut visible = Grid::new(map.width, map.height, false);
     visible.set(origin.0, origin.1, true);
     for quadrant in Quadrant::ALL {
         let mut scan = Scan {
             map,
+            cover,
             origin,
             radius,
             quadrant,
@@ -171,6 +184,7 @@ impl Quadrant {
 
 struct Scan<'a> {
     map: &'a Map,
+    cover: Option<&'a Grid<bool>>,
     origin: (i32, i32),
     radius: i32,
     quadrant: Quadrant,
@@ -187,7 +201,10 @@ impl Scan<'_> {
         let mut prev_wall = None;
         for col in row.cols() {
             let (x, y) = self.quadrant.to_map(self.origin, row.depth, col);
-            let wall = !Tile::is_transparent(self.map.get(x, y));
+            let wall = !Tile::is_transparent(self.map.get(x, y))
+                || self
+                    .cover
+                    .is_some_and(|cover| cover.get(x, y) == Some(&true));
             let in_range = row.depth * row.depth + col * col <= self.radius * self.radius;
             if in_range && (wall || row.is_symmetric(col)) {
                 self.visible.set(x, y, true);
