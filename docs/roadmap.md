@@ -579,7 +579,7 @@ From the 2026-11-28 balance report, two plans, dispatched on a Sonnet main sessi
 
 From the owner's 2026-11-30 play of a Duelist (Cecile), after the two bug fixes it found (a second copy of a style; journals and memoirs not offering Study): `self-explaining` (Feel, pulled forward: growth says what it does, a style shows whether the grip meets it, writing is never dead). Slice 1 `design` (the explanations' words), 2–7 `development`; 1→2→3→4→5 in order, 6 any time, 7 after the bug fixes land.
 
-From the owner's floors as of 2026-12-02 (44 floors, five characters: 33 cost no HP, every dive but one banked at the first way-landing, the game flat after two or three dives): the next plan to write is `finds`, 0.1's first, then `bottoms` and `longer-floors`; `fair-builds` moved to 0.1's last (see its entry).
+From the owner's floors as of 2026-12-02 (44 floors, five characters: 33 cost no HP, every dive but one banked at the first way-landing, the game flat after two or three dives): `finds`, 0.1's first, is written (`docs/plans/finds.md`: slices 1–3 and 5–9 `development`, 4 `design`; 1 first, dispatched on a Sonnet main session); the next plans to write are `bottoms` and `longer-floors`; `fair-builds` moved to 0.1's last (see its entry).
 
 ## Relations
 - builds_on [[gdd]]
