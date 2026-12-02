@@ -3,7 +3,7 @@ permalink: roguelike/plans/finds
 title: finds
 type: plan
 status: open
-open_slices: 9
+open_slices: 8
 ---
 
 # Plan: finds — things found change the dive
@@ -66,7 +66,7 @@ Order: 1 first; 2 → 3 → 4; 5 any time; 6 → 7 after 1; 8 after 1 and 7; 9 l
 with `scripts/check.sh --changed` green, the plan marked done, a commit; slice 9 runs the whole
 check and `cargo balance`.
 
-### 1. The find table — open (development)
+### 1. The find table — done (development)
 
 - `game/src/find.rs`: `FindDef { blueprint: Option<String>, recipe: Option<String>, rarity: Option<String>, weight: Option<u32>, dungeons: Vec<String>, floors: (u32, u32), phases: Vec<String>, tags: Vec<String> }` (serde defaults as `vault::Vault`'s), `FindRoll { least: Option<String>, tags: Vec<String> }`, `Here { dungeon: String, floor: u32, phase: String }`, `read(data)` (no file: an empty table), `check` (Decisions: "`find::roll`" and "Tools never heal"; errors as `BlueprintError::BadFind(String)`), `roll`. Loaded into `Blueprints::finds()` beside `vaults()`.
 - A `recipe` entry is checked (the recipe exists) and skipped by `roll` until slice 7 makes it.

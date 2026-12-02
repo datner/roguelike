@@ -258,6 +258,8 @@ pub struct Blueprints {
     rarities: crate::rarity::Rarities,
     /// Handmade layouts stamped into floors (`data/vaults/`, docs/plans/vaults.md).
     vaults: BTreeMap<String, crate::vault::Vault>,
+    /// Everything that can lie about (`data/finds.ron`, docs/plans/finds.md).
+    finds: Vec<crate::find::FindDef>,
     /// What an action can be (`data/means.ron`, ADR 0037).
     means: crate::means::MeansTable,
     /// What damages can be (`data/damage.ron`, ADR 0037).
@@ -353,6 +355,8 @@ pub enum BlueprintError {
     /// `data/rarity.ron` lists no rarity, one twice, odds 0, or odds not summing to 100
     /// (`rarity::Rarities::new`).
     BadRarity(String),
+    /// A find-table entry that breaks a rule (`find::check`).
+    BadFind(String),
     BadMeans(String),
     /// `data/damage.ron` is malformed.
     BadDamageType(String),
@@ -397,6 +401,7 @@ impl std::fmt::Display for BlueprintError {
             Self::BadReasons(why) => write!(f, "data/reasons.ron: {why}"),
             Self::BadHints(why) => write!(f, "data/hints.ron: {why}"),
             Self::BadRarity(why) => write!(f, "rarity.ron: {why}"),
+            Self::BadFind(why) => write!(f, "finds.ron: {why}"),
             Self::BadMeans(why) => write!(f, "means: {why}"),
             Self::BadDamageType(why) => write!(f, "damage types: {why}"),
             Self::BadTelling(why) => write!(f, "data/telling: {why}"),
@@ -505,6 +510,7 @@ impl Blueprints {
             .with_hints(crate::hint::read(data)?)
             .with_means(crate::means::read(data)?)?
             .with_crafting(crate::craft::read(data)?)
+            .and_then(|blueprints| blueprints.with_finds(crate::find::read(data)?))
             .and_then(|blueprints| blueprints.with_telling(telling))
             .and_then(|blueprints| {
                 let camp = camp::load(data, &blueprints)?;
@@ -731,6 +737,7 @@ impl Blueprints {
             hints: crate::hint::Hints::default(),
             rarities: crate::rarity::Rarities::default(),
             vaults: BTreeMap::new(),
+            finds: Vec::new(),
             means: crate::means::MeansTable::default(),
             damage_types: crate::damage_type::DamageTypeTable::default(),
         })
@@ -1041,6 +1048,21 @@ impl Blueprints {
 
     pub fn tiles(&self) -> &Tiles {
         &self.tiles
+    }
+
+    /// Every find-table entry is checked (`find::check`), so set after the rarities, dungeons
+    /// and crafting.
+    pub fn with_finds(mut self, finds: Vec<crate::find::FindDef>) -> Result<Self, BlueprintError> {
+        for (at, def) in finds.iter().enumerate() {
+            crate::find::check(at, def, &self)?;
+        }
+        self.finds = finds;
+        Ok(self)
+    }
+
+    /// The find table, in `data/finds.ron`'s order; empty when content has none.
+    pub fn finds(&self) -> &[crate::find::FindDef] {
+        &self.finds
     }
 
     /// Every vault is checked against these blueprints, dungeons and rarities

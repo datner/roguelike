@@ -1,0 +1,27 @@
+// Everything that can lie about, one entry each (docs/plans/finds.md). `blueprint` is a thing as
+// it is, `recipe` a signature find made when rolled; `rarity` (data/rarity.ron, none: the
+// commonest) and `weight` (none: 1) place it in a roll; `dungeons`, `floors` and `phases` limit
+// where (none: anywhere); `tags` are the words a cache asks for. An item not listed here is
+// never scattered at random.
+[
+    (blueprint: Some("Arrow"), rarity: Some("common"), weight: Some(1)),
+    (blueprint: Some("Buckler"), rarity: Some("common"), weight: Some(1)),
+    (blueprint: Some("CrudeBow"), rarity: Some("common"), weight: Some(1)),
+    (blueprint: Some("EdgeManual"), rarity: Some("common"), weight: Some(1)),
+    (blueprint: Some("EmberCirclet"), rarity: Some("common"), weight: Some(1)),
+    (blueprint: Some("FencingManual"), rarity: Some("common"), weight: Some(1)),
+    (blueprint: Some("Javelin"), rarity: Some("common"), weight: Some(1)),
+    (blueprint: Some("KickingPrimer"), rarity: Some("common"), weight: Some(1)),
+    (blueprint: Some("Lantern"), rarity: Some("common"), weight: Some(1)),
+    (blueprint: Some("LeatherArmor"), rarity: Some("common"), weight: Some(1)),
+    (blueprint: Some("LungeTreatise"), rarity: Some("common"), weight: Some(1)),
+    (blueprint: Some("Quiver"), rarity: Some("common"), weight: Some(1)),
+    (blueprint: Some("Rapier"), rarity: Some("common"), weight: Some(1)),
+    (blueprint: Some("RustyKnife"), rarity: Some("common"), weight: Some(1)),
+    (blueprint: Some("Sabre"), rarity: Some("common"), weight: Some(1)),
+    (blueprint: Some("ScrollOfFireball"), rarity: Some("common"), weight: Some(1)),
+    (blueprint: Some("ShortBow"), rarity: Some("common"), weight: Some(1)),
+    (blueprint: Some("ThrowingKnife"), rarity: Some("common"), weight: Some(1)),
+    (blueprint: Some("Torch"), rarity: Some("common"), weight: Some(1)),
+    (blueprint: Some("TriSwordScroll"), rarity: Some("common"), weight: Some(1)),
+]
