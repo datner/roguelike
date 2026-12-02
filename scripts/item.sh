@@ -10,7 +10,8 @@
 #                                           the Read that an Edit needs first
 #
 # NAME is a bare name or Type::method, never a module path (`rarity::tests::x`
-# exits 2). Run it alone in its Bash call: piping it into head/rg is blocked.
+# exits 2; a path with more than one `::` or a lowercase module as owner such
+# as `craft::craft` is not an item name: pass `craft`). A name not found exits 1. Run it alone in its Bash call: piping it into head/rg is blocked.
 #
 # Why: agents read a function by guessing a Read window (limit 150 "to be
 # safe"), paying for the lines around it, or by three LSP calls. This is one
@@ -31,9 +32,9 @@ for a in "$@"; do
 done
 for n in "${names[@]}"; do
   [[ $n =~ ^([A-Za-z_][A-Za-z0-9_]*::)?[A-Za-z_][A-Za-z0-9_]*$ ]] ||
-    { sed -n '2,13s/^# \{0,1\}//p' "$0" >&2; exit 2; }
+    { sed -n '2,15s/^# \{0,1\}//p' "$0" >&2; exit 2; }
 done
-((${#names[@]})) || { sed -n '2,13s/^# \{0,1\}//p' "$0" >&2; exit 2; }
+((${#names[@]})) || { sed -n '2,15s/^# \{0,1\}//p' "$0" >&2; exit 2; }
 if ((${#names[@]} > 1)); then
   status=0 flag=()
   ((range)) && flag=(--range)
@@ -77,7 +78,7 @@ $1" --json=stream "${@:2}"
 
 # path<TAB>kind<TAB>start<TAB>end (1-based), in file order.
 hits=$(scan "$rule" "$@" | jq -r '[.file, (.text | capture("^(?:(?:pub(?:\\([a-z]+\\))?|async|const|unsafe|extern \"C\"|default) )*(?<k>[a-z_!]+)").k // "item"), .range.start.line + 1, .range.end.line + 1] | @tsv' | sort -t$'\t' -k1,1 -k3,3n)
-[[ -n $hits ]] || { echo "item.sh: no item named $name in $*" >&2; exit 1; }
+[[ -n $hits ]] || { echo "item.sh: no item named $name in $* (exit 1 means a name is missing; items found for other names are printed above; PATH is optional, the default searches game front gui bench; a module path is not a name)" >&2; exit 1; }
 
 while IFS=$'\t' read -r file kind start end; do
   # Take in the doc comment and attributes above the item.

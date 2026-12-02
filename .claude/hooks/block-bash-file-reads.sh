@@ -22,7 +22,10 @@ reads_file() {
     local w next=0
     for w in "$@"; do
       if ((next)) || [[ $w =~ ^-[ABC]?[0-9]+$ || $w =~ ^--(after|before)?-?context=?[0-9]*$ ]]; then
-        [[ ${w//[^0-9]/} =~ ^[0-9]+$ ]] && ((${w//[^0-9]/} >= 10)) && return 0
+        if [[ ${w//[^0-9]/} =~ ^[0-9]+$ ]] && ((${w//[^0-9]/} >= 10)); then
+          why="rg context of $w is over the cap of 9 lines: rerun with -A9, or rg -n and then one Read at offset N-5, limit 20 from the hit line."
+          return 0
+        fi
         next=0
       fi
       [[ $w == -[ABC] || $w == --context || $w == --after-context || $w == --before-context ]] && next=1
@@ -52,7 +55,8 @@ reads_file() {
     *) ((n++)) ;;
     esac
   done
-  ((n >= min))
+  ((n >= min)) || return 1
+  why="$name on a file is a read of it. Read the file in the same turn (offset/limit for a range; at most 150 lines of a .rs) and resend the call without that segment."
 }
 
 # item.sh and map.sh chain only with each other: a hook names the first violation only, so a
@@ -68,7 +72,7 @@ while IFS= read -r seg; do
   esac
 done <<<"$cmd"
 if ((chain_nav && chain_other)); then
-  echo "Blocked: don't chain rg, sed, head or cat with scripts/item.sh or scripts/map.sh in one Bash call. The whole call is refused and nothing in it ran: resend it as separate calls, item.sh/map.sh alone (or batched with other item.sh/map.sh calls) and the rest in its own call." >&2
+  echo "Blocked: scripts/item.sh and scripts/map.sh go alone in a Bash call (or with each other), never with rg, sed, head or cat. Nothing ran. Resend as two calls in this turn: the item.sh/map.sh call, and the rg call. item.sh takes several names and paths at once, so a name lookup needs no rg." >&2
   exit 2
 fi
 
@@ -80,7 +84,7 @@ while IFS= read -r seg; do
   # Unquoted on purpose: split into words (set -f keeps them from globbing).
   # shellcheck disable=SC2086
   *) if ((! piped)) && reads_file $seg; then
-    echo "Blocked: don't read files through Bash. The whole call is refused and nothing in it ran: resend its other commands as they were, with a Read (offset/limit for a range) beside it in the same turn. A bare sed -n, head, tail or cat on a FILE counts as a read; piping command output into head/tail is fine. rg's context stays under 10 lines; past that, Read from the rg -n line." >&2
+    echo "Blocked: $why Nothing in the call ran; resend its other commands as they were. Piping command output into head/tail is fine." >&2
     exit 2
   fi ;;
   esac

@@ -11,7 +11,11 @@ limit=$(jq -r '.tool_input.limit // empty' <<<"$input")
 max=150
 lines=$(wc -l <"$path" | tr -d ' ')
 
-if [[ -z "$limit" && "$lines" -gt "$max" ]] || [[ -n "$limit" && "$limit" -gt "$max" ]]; then
+if [[ -n "$limit" && "$limit" -gt "$max" ]]; then
+  echo "Blocked: limit $limit is over $max lines a Read. Take the window from scripts/item.sh --range NAME $path (offset and limit for one item), or Read at most $max lines from an rg -n line." >&2
+  exit 2
+fi
+if [[ -z "$limit" && "$lines" -gt "$max" ]]; then
   echo "Blocked: $path is $lines lines. To read one item: scripts/item.sh NAME $path prints exactly it (Type::method for a method); before an Edit, scripts/item.sh --range NAME $path gives the offset and limit to Read. Otherwise find the place with LSP documentSymbol, rg -n or scripts/map.sh --sigs $path and Read with limit <= $max." >&2
   exit 2
 fi

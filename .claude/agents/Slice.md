@@ -49,10 +49,20 @@ Rules that audits keep finding broken (the budget in step 6 counts every call):
      Read window around a function.
    - Look up every item you will need in one call: `scripts/item.sh A B
      Type::c` (or `--range A B C`), not one call per name.
-   - Finding any Rust symbol (a type, variant, fn, field) or its uses is the LSP's (load it
-     once with ToolSearch "select:LSP"): `workspaceSymbol`, `documentSymbol`
-     for a file's list, `findReferences` for its uses. Not `rg`, with or
-     without the keyword: `rg "Depth \{"` is a symbol lookup too.
+   - Never put `item.sh` or `map.sh` in a Bash call with `rg`, `head`, `sed`
+     or `cat`: send it alone, and the `rg` as a second call in the same turn.
+   - The LSP is a deferred tool: load it once with ToolSearch "select:LSP"
+     before your first symbol lookup. Finding any Rust symbol (a type,
+     variant, fn, field) or its uses is its job: `workspaceSymbol`,
+     `documentSymbol` for a file's list, `findReferences` for its uses. Not
+     `rg`, with or without the keyword: `rg "Depth \{"` is a symbol lookup
+     too. Blueprints are `data/entities/<Name>.ron`; there is no
+     `data/blueprints`.
+   - After `rg -n` gives line N, the Edit's read is one Read at offset N-5,
+     limit 20, never a 1-3 line window. A failing test is one call:
+     `cargo test -p game NAME 2>&1 | rg -n -A3 panicked | head -20`. After a
+     failed Edit, `rg -n` the first line of `old_string` and Read 20 lines
+     round it before retrying.
    - `rg` only for text that is not a symbol (data ids, doc phrases, log
      lines), context under 10 lines; `fd` for files; `scripts/map.sh --sigs
      <path>` for a module's API; Read with offset/limit; Edit/Write.
@@ -143,7 +153,7 @@ Rules that audits keep finding broken (the budget in step 6 counts every call):
 5. When the slice's `Done when:` holds and `scripts/check.sh --changed`
    passes (it checks only what your changed files can break; run it once, in
    the foreground with the Bash `timeout` at 600000, before committing; never
-   in the background or polled: the replay of `vaults` slice 3 ran it without
+   polled (if the call says it moved to the background anyway, Read that output path once and wait for it; slice 6 of `finds` did): the replay of `vaults` slice 3 ran it without
    a timeout, the harness backgrounded it at 2 minutes, and polling cost two calls; the whole `scripts/check.sh` only if
    the slice is the plan's last or says so), and `scripts/shots.sh --check`
    passes for a drawing change (if it fails: `scripts/shots.sh <scratch dir>
@@ -170,8 +180,8 @@ Rules that audits keep finding broken (the budget in step 6 counts every call):
 7. Report in the agent report format (global CLAUDE.md, Writing for agents).
    The first two lines are `Calls: N / budget` (all calls, blocked ones
    included, against your tier's budget) and `Hook blocks: N`. N is the
-   hook's last "Budget:" figure plus the calls you made after it, never an
-   estimate. Why: slice 3 of `first-hour` reported "about 75 of 80" after 145
+   hook's last "Budget:" figure plus the calls you made after it, counted one
+   by one, never an estimate (the `finds` slices were off by 1 to 6). Why: slice 3 of `first-hour` reported "about 75 of 80" after 145
    calls; the parent checks N against the harness's count. Then `Status`,
    `Changed` with the commit hash, `Failed`, `Open`. `Failed` lists every
    script or tool failure, even one you worked around. Anything you were

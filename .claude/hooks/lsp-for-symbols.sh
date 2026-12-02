@@ -81,4 +81,4 @@ list=$(paste -sd, - <<<"$names" | sed 's/,/, /g')
 first=$(head -n1 <<<"$names")
 note "Note (lsp-for-symbols): that rg looked up definitions ($list). Before exploring from its lines (another rg, a Read window), take the call that ends it:
   scripts/item.sh $(paste -sd' ' - <<<"$names")$rgpaths
-prints each whole item with its doc comment (Type::method for a method; --range for the Read an Edit needs) and batches with other commands. Uses and callers: LSP workspaceSymbol \"$first\", then findReferences / incomingCalls. Code by shape: ast-grep. rg stays for content."
+prints each whole item with its doc comment (Type::method for a method; --range for the Read an Edit needs) and batches with other commands. Uses and callers: the LSP tool is deferred, load it once with ToolSearch \"select:LSP\", then workspaceSymbol \"$first\", then findReferences / incomingCalls. Code by shape: ast-grep. rg stays for content."
