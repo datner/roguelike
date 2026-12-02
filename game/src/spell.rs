@@ -1120,7 +1120,69 @@ fn lay_rune(
 /// A rune's burst, from `effect::expire_effect`: its own action, the caster's,
 /// with no cause (ADR 0037), since the cast that laid it is long over.
 pub(crate) fn detonate(state: &mut GameState, caster: Entity, at: (i32, i32), blast: Blast) {
-    crate::command::bracket(state, Burst { caster, at, blast }, None);
+    let rune = true;
+    crate::command::bracket(
+        state,
+        Burst {
+            caster,
+            at,
+            blast,
+            rune,
+        },
+        None,
+    );
+}
+
+/// A broken tool's burst (`ranged::Land`), caused by the landing: the same
+/// `Burst` a rune makes, so the two cannot differ in what they catch.
+pub(crate) fn shatter(
+    state: &mut GameState,
+    caster: Entity,
+    at: (i32, i32),
+    blast: Blast,
+    cause: ActionId,
+) {
+    let burst = Burst {
+        caster,
+        at,
+        blast,
+        rune: false,
+    };
+    crate::command::bracket(state, burst, Some(Cause::Consequence(cause)));
+}
+
+/// What a `Shatters` item bursts into: its own `SpellDamage` over its `Area`,
+/// fixed at no bonus (a thrown flask is not a cast).
+pub(crate) fn blast_of(world: &World, item: Entity) -> Option<Blast> {
+    if !world.satisfies::<&crate::entity::Shatters>(item) {
+        return None;
+    }
+    let damage = *world.get::<&SpellDamage>(item).ok()?;
+    let area = *world.get::<&Area>(item).ok()?;
+    Some(Blast {
+        min: damage.min,
+        max: damage.max,
+        bonus: 0,
+        types: damage.types,
+        area,
+    })
+}
+
+/// The ground a blast covers when it goes off at `at` and who stands on it:
+/// one answer for the burst and for the aim preview.
+pub(crate) fn blast_cover(
+    state: &GameState,
+    caster: Entity,
+    blast: &Blast,
+    at: (i32, i32),
+) -> (Vec<(i32, i32)>, Vec<Entity>) {
+    let radius = match blast.area.shape {
+        Shape::Burst { radius } | Shape::Nova { radius } => radius,
+        Shape::Cone | Shape::Beam => 0,
+    };
+    let tiles = area::tiles(&state.map, Shape::Burst { radius }, at, at, 0);
+    let caught = caught(&state.world, caster, blast.area.hits, &tiles);
+    (tiles, caught)
 }
 
 /// A rune bursting at `at` for `caster`: the same as an area cast centred on
@@ -1131,6 +1193,8 @@ pub(crate) struct Burst {
     pub caster: Entity,
     pub at: (i32, i32),
     pub blast: Blast,
+    /// A rune says so in the log; a broken tool was already told by its landing.
+    pub rune: bool,
 }
 
 impl Verb for Burst {
@@ -1169,14 +1233,19 @@ impl Verb for Burst {
 /// `Burst`'s Do: strikes everyone the blast catches, as `strike_caught` does
 /// for a cast.
 fn burst(state: &mut GameState, action: &Action, verb: Burst) {
-    let Burst { caster, at, blast } = verb;
-    let radius = match blast.area.shape {
-        Shape::Burst { radius } | Shape::Nova { radius } => radius,
-        Shape::Cone | Shape::Beam => 0,
-    };
-    let tiles = area::tiles(&state.map, Shape::Burst { radius }, at, at, 0);
-    let caught = caught(&state.world, caster, blast.area.hits, &tiles);
-    state.log.push("The rune bursts.");
+    let Burst {
+        caster,
+        at,
+        blast,
+        rune,
+    } = verb;
+    let (tiles, caught) = blast_cover(state, caster, &blast, at);
+    if rune {
+        state.log.push("The rune bursts.");
+    }
+    if blast.types.contains(crate::entity::DamageTypeId::FIRE) && !rune {
+        burn_grass(state, &tiles);
+    }
     state.fx.push(Fx::Flight(Trail {
         glyph: '*',
         fg: Rgb(255, 90, 20),

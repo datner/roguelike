@@ -246,6 +246,18 @@ pub fn aim(state: &GameState, shot: Shot, at: (i32, i32)) -> Option<Aim> {
             .map(|item| Action::of_verb(state, &crate::ranged::Throw { actor, item, at })),
         Shot::Cast(_) | Shot::Technique(_) => None,
     };
+    // A flask breaks where the flight ends, so the preview marks its burst.
+    let blast = match shot {
+        Shot::Throw(item) => item
+            .find(&state.world, &held(state))
+            .and_then(|item| crate::spell::blast_of(&state.world, item)),
+        _ => None,
+    };
+    let (area, burst_caught) = blast.map_or((Vec::new(), None), |blast| {
+        let (tiles, caught) =
+            crate::spell::blast_cover(state, state.player, &blast, flight.landing);
+        (tiles, Some(caught.len()))
+    });
     Some(Aim {
         provokes: match shot_action {
             Some(action) if problem.is_none() => {
@@ -261,8 +273,8 @@ pub fn aim(state: &GameState, shot: Shot, at: (i32, i32)) -> Option<Aim> {
         damage: ((low - resisted).max(0), (high - resisted).max(0)),
         types: strike.types,
         problem,
-        area: Vec::new(),
-        caught: usize::from(flight.hit.is_some()),
+        area,
+        caught: burst_caught.unwrap_or_else(|| usize::from(flight.hit.is_some())),
         summons: Vec::new(),
         chances: flight.hit.map(|target| {
             let odds = combat::odds(state, &strike, state.player, target);

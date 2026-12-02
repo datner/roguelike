@@ -128,6 +128,23 @@ pub(crate) fn facts(state: &GameState, item: Entity) -> Vec<String> {
             "thrown {min}-{max} {kinds} up to {range} tiles, +{stat}"
         ));
     }
+    if let Some(blast) = crate::spell::blast_of(world, item) {
+        let (min, max, kinds) = (blast.min, blast.max, blast.types.words(table));
+        let who = match blast.area.hits {
+            crate::entity::Hits::All => "all",
+            crate::entity::Hits::Enemies => "enemies",
+            crate::entity::Hits::Allies => "allies",
+        };
+        let radius = match blast.area.shape {
+            crate::entity::Shape::Burst { radius } | crate::entity::Shape::Nova { radius } => {
+                radius
+            }
+            _ => 0,
+        };
+        facts.push(format!(
+            "Thrown, it breaks: {kinds} {min}\u{2013}{max} to {who} within {radius}"
+        ));
+    }
     if let Ok(l) = world.get::<&Launcher>(item) {
         let (range, steady, stat) = (l.range, l.steady, l.stat.abbr());
         facts.push(format!(

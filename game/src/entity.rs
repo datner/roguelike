@@ -65,6 +65,9 @@ macro_rules! with_components {
                 Keepsake,
                 /// Studying it uses it up once its lesson is read (a ruined page).
                 Crumbles,
+                /// Item part: thrown, it breaks where it lands and bursts its
+                /// `SpellDamage` over its `Area` instead of resting there.
+                Shatters,
             ],
             state_markers: [Dead, Found, Sprinting, Dozing, Noted, Left, Steadied],
             resolved: [
@@ -1155,6 +1158,11 @@ pub struct Keepsake;
 /// lesson is read, as a ruined page is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Crumbles;
+
+/// Marker (docs/plans/finds.md): a thrown tool that breaks where it lands and
+/// bursts its `SpellDamage` over its `Area` (`ranged::Land`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Shatters;
 
 /// Item part (docs/plans/legacy.md): studying it raises each skill to at
 /// most this level, never lowering one. By skill name, like the record it

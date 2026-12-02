@@ -3,7 +3,7 @@ permalink: roguelike/plans/finds
 title: finds
 type: plan
 status: open
-open_slices: 8
+open_slices: 7
 ---
 
 # Plan: finds — things found change the dive
@@ -76,7 +76,7 @@ check and `cargo balance`.
 
 Done when: those tests pass, `scripts/check.sh --changed` is green; glossary **find** added.
 
-### 2. Tools that break where they land — open (development)
+### 2. Tools that break where they land — done (development)
 
 - `Shatters` (item part, no fields): `Land`'s Do (`ranged.rs`), for a missile with `Shatters`, despawns it instead of resting it and pushes its payload at the landing tile: a `Burst` from its own `SpellDamage` + `Area`, caused by the `Land` (as `spell::detonate` builds one for a rune; share that builder rather than copying it), then its `Lays` (slice 3; read here as an `Option` already).
 - `aim` for a throw of a `Shatters` item adds the payload's footprint (`spell::footprint`) at the tile the flight ends on, so the preview marks it.

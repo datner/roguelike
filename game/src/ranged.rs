@@ -498,6 +498,15 @@ impl Verb for Land {
     fn ask(&self, _state: &GameState) {}
 
     fn act(self, state: &mut GameState, action: &Action, _asked: Asked<()>) {
+        if let Some(blast) = crate::spell::blast_of(&state.world, self.missile) {
+            let what = Subject::of(&state.world, self.missile);
+            let _ = state.world.despawn(self.missile);
+            state
+                .log
+                .push(format!("{} shatters.", capitalize(what.noun())));
+            crate::spell::shatter(state, self.shooter, self.at, blast, action.id);
+            return;
+        }
         let struck = self.target.is_some_and(|target| {
             matches!(
                 state.turn.latest_exit::<Strike>(action.cause, |strike| {
@@ -819,6 +828,117 @@ mod tests {
                 "You throw the throwing knife at the goblin."
             ]
         );
+    }
+
+    /// A flask in the player's pack: a blunt 1 on a creature, then fire 3 to
+    /// all within 1 of where it breaks.
+    fn flask(state: &mut GameState) -> Entity {
+        use crate::entity::{Area, Hits, Shape, Shatters, SpellDamage};
+        thing("flask")
+            .item()
+            .throwable(5, (1, 1), Stat::Agility, &[DamageTypeId::BLUNT])
+            .with(Shatters)
+            .with(SpellDamage {
+                min: 3,
+                max: 3,
+                types: crate::entity::DamageTypes::of(&[DamageTypeId::FIRE]),
+            })
+            .with(Area {
+                shape: Shape::Burst { radius: 1 },
+                hits: Hits::All,
+                falloff: 0,
+            })
+            .carried_by(state.player)
+            .make(state)
+    }
+
+    #[test]
+    fn a_flask_breaks_on_a_creature_and_burns_its_neighbours() {
+        let mut state = bare_state();
+        let player = state.player;
+        sure_hits(&mut state, player);
+        let flask = flask(&mut state);
+        let hit = goblin(&mut state, 4);
+        let beside = goblin(&mut state, 5);
+        let far = goblin(&mut state, 9);
+        throw_at(&mut state, flask, (4, 1));
+        assert_eq!(
+            (
+                health(&state, hit),
+                health(&state, beside),
+                health(&state, far)
+            ),
+            (10 - 1 - 3, 10 - 3, 10)
+        );
+        assert!(
+            state.world.get::<&Position>(flask).is_err(),
+            "the flask is gone, not resting"
+        );
+        assert!(!holding::carried(&state.world, player).contains(&flask));
+    }
+
+    #[test]
+    fn a_flask_at_an_empty_tile_bursts_there() {
+        let mut state = bare_state();
+        let flask = flask(&mut state);
+        let near = goblin(&mut state, 5);
+        let far = goblin(&mut state, 8);
+        throw_at(&mut state, flask, (4, 1));
+        assert_eq!((health(&state, near), health(&state, far)), (7, 10));
+        assert!(state.world.get::<&Found>(flask).is_err());
+    }
+
+    #[test]
+    fn the_aim_preview_of_a_flask_marks_the_tiles_it_bursts_over() {
+        use crate::aim::{Shot, aim};
+        let mut state = bare_state();
+        let flask = flask(&mut state);
+        let first = goblin(&mut state, 4);
+        let second = goblin(&mut state, 5);
+        let far = goblin(&mut state, 8);
+        crate::testkit::see_everything(&mut state);
+        let shot = Shot::Throw(crate::ItemRef::of(&state.world, flask).unwrap());
+        let preview = aim(&state, shot, (4, 1)).unwrap();
+        assert_eq!(preview.landing, (4, 1));
+        assert_eq!(preview.caught, 2);
+        let tiles = crate::area::tiles(
+            &state.map,
+            crate::entity::Shape::Burst { radius: 1 },
+            (4, 1),
+            (4, 1),
+            0,
+        );
+        assert_eq!(preview.area, tiles);
+        let before = [first, second, far].map(|goblin| health(&state, goblin));
+        throw_at(&mut state, flask, (4, 1));
+        let hurt = [first, second, far].map(|goblin| health(&state, goblin) < before[0]);
+        assert_eq!(hurt, [true, true, false]);
+    }
+
+    #[test]
+    fn throwing_a_flask_trains_thrown() {
+        let mut state = bare_state();
+        let player = state.player;
+        state
+            .world
+            .insert_one(player, crate::entity::Learner)
+            .unwrap();
+        sure_hits(&mut state, player);
+        let flask = flask(&mut state);
+        let dummy = thing("dummy")
+            .health(1000)
+            .hostile()
+            .at(3, 1)
+            .make(&mut state);
+        crate::testkit::see_everything(&mut state);
+        throw_at(&mut state, flask, (3, 1));
+        assert!(dummy_hurt(&state, dummy));
+        let thrown = state.blueprints.skills().id("Thrown").unwrap();
+        assert!(crate::skill::xp(&state.world, player, thrown) > 0);
+    }
+
+    fn dummy_hurt(state: &GameState, dummy: Entity) -> bool {
+        health(state, dummy) < 1000
     }
 
     #[test]
