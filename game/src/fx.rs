@@ -67,6 +67,13 @@ pub enum Fx {
         skill: String,
         level: u32,
     },
+    /// A thing that lay at `at` is gone (a cache's forfeited find): `glyph` is
+    /// how it was drawn, which a frontend fades in its own colour. No `who`:
+    /// nothing follows it across effects.
+    Vanish {
+        at: (i32, i32),
+        glyph: Cell,
+    },
     /// `who` was made open, or its opening renewed, at `at` (ADR 0036): a
     /// frontend shakes, streaks and lets a `!` rise. Pushed from
     /// `effect::apply_effect`, so every way of making an opening shows.

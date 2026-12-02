@@ -232,8 +232,8 @@ mod tests {
             things: vec![(
                 (3, 1),
                 crate::vault::Thing {
-                    blueprint: "Bone".into(),
-                    asleep: false,
+                    blueprint: Some("Bone".into()),
+                    ..Default::default()
                 },
             )],
         }];

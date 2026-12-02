@@ -633,10 +633,37 @@ impl GameState {
         let things: Vec<_> = self
             .vaults
             .iter()
-            .flat_map(|placed| placed.things.clone())
+            .enumerate()
+            .flat_map(|(group, placed)| {
+                placed
+                    .things
+                    .iter()
+                    .map(move |(at, thing)| (group, *at, thing.clone()))
+            })
             .collect();
-        for ((x, y), thing) in things {
-            let spawned = self.spawn(Spawn::blueprint(&thing.blueprint).at(x, y))?;
+        let here = crate::find::Here {
+            dungeon: dungeon_key.clone(),
+            floor,
+            phase: phase.clone(),
+        };
+        for (group, (x, y), thing) in things {
+            let spawned = if let Some(name) = &thing.blueprint {
+                self.spawn(Spawn::blueprint(name).at(x, y))?
+            } else if let Some(roll) = &thing.find {
+                let Some(found) =
+                    crate::find::found(self, &here, roll.least.as_deref(), &roll.tags, (x, y))
+                else {
+                    continue;
+                };
+                if thing.offered {
+                    let group = u32::try_from(group).unwrap_or(u32::MAX);
+                    // Entity just spawned, so the insert cannot miss.
+                    let _ = self.world.insert_one(found, crate::entity::Offered(group));
+                }
+                found
+            } else {
+                continue;
+            };
             if thing.asleep && self.world.satisfies::<&crate::entity::Sleeps>(spawned) {
                 // Entity just spawned, so the insert cannot miss.
                 let _ = self.world.insert_one(spawned, crate::entity::Dozing);
@@ -2210,8 +2237,8 @@ pub(crate) mod tests {
             things: vec![(
                 at,
                 crate::vault::Thing {
-                    blueprint: "Bone".to_string(),
-                    asleep: false,
+                    blueprint: Some("Bone".to_string()),
+                    ..Default::default()
                 },
             )],
         }];

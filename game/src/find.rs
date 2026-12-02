@@ -7,7 +7,7 @@ use std::path::Path;
 use hecs::Entity;
 use rand::RngExt;
 use rand_pcg::Pcg64;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::blueprint::{BlueprintError, BlueprintId, Blueprints, ComponentDef, ron_options};
 use crate::craft;
@@ -46,12 +46,8 @@ pub struct FindDef {
 }
 
 /// What a cache asks of the roll.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-#[expect(
-    dead_code,
-    reason = "the cache vault's things ask with it (finds slice 8)"
-)]
 pub struct FindRoll {
     /// A rarity: nothing commoner is rolled.
     #[serde(default)]
@@ -150,7 +146,10 @@ fn applies(def: &FindDef, here: &Here) -> bool {
 /// a recipe; `make` turns it into a thing.
 #[cfg_attr(
     not(test),
-    expect(dead_code, reason = "the cache vault rolls with it (finds slice 8)")
+    expect(
+        dead_code,
+        reason = "play rolls through `found`; the tests check the roll alone"
+    )
 )]
 pub(crate) fn roll(
     blueprints: &Blueprints,
@@ -271,8 +270,23 @@ fn pick(
         })
         .map(|(at, def)| (rarity_of(def), def.weight.unwrap_or(1), at))
         .collect();
+    // With `least`, a band commoner than it is rolled as `least` itself: the roll falls only
+    // toward the commoner, so a cache's pedestal would otherwise lie empty on most rolls. The
+    // same one band draw, so the plain scatter's rolls are unchanged.
+    let lifted;
+    let bands = match floor {
+        Some(floor) => {
+            let mut all = rarities.all().to_vec();
+            let commoner: u32 = all[floor + 1..].iter().map(|r| r.odds).sum();
+            all.truncate(floor + 1);
+            all[floor].odds += commoner;
+            lifted = crate::rarity::Rarities::new(all).ok()?;
+            &lifted
+        }
+        None => rarities,
+    };
     let pick = crate::rarity::roll(
-        rarities,
+        bands,
         &entries,
         |entry| entry.0.as_str(),
         |entry| entry.1,

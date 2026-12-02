@@ -69,6 +69,9 @@ const FLASH: f32 = 0.2;
 pub const DEATH: Duration = Duration::from_millis(450);
 /// The player's death: the same, slower, the light closing before the account.
 pub const PLAYER_DEATH: Duration = Duration::from_millis(1500);
+/// A forfeited find (`Fx::Vanish`): its glyph fades out in its own colour
+/// where it lay, a short beat, no sink (nothing died).
+pub const VANISH: Duration = Duration::from_millis(400);
 /// The start of a death during which the glyph holds still in its own colour.
 const HOLD: f32 = 0.15;
 /// How far down a tile the sinking glyph drifts.
@@ -203,6 +206,7 @@ pub fn duration(fx: &Fx) -> Duration {
         Fx::Heard { .. } => Duration::ZERO,
         Fx::Opened { .. } => OPENED,
         Fx::Grew { .. } => GROWTH,
+        Fx::Vanish { .. } => VANISH,
         // The lean, and the recoil from contact; the held frame is the motion
         // clock's, not the blow's.
         &Fx::Strike { weight, .. } => LEAN.max(CONTACT + recoil(weight).0),
@@ -481,6 +485,14 @@ impl Effects {
                     (start, duration(fx))
                 }
                 // Placed after the loop, once the turn's blows are known.
+                // When the turn's flights have landed (a pickup flies none: at
+                // once). Motion off: the thing is simply gone.
+                Fx::Vanish { .. } => {
+                    if self.still {
+                        continue;
+                    }
+                    (flights, duration(fx))
+                }
                 Fx::Grew { .. } => {
                     rises.push(new.len());
                     (now, duration(fx))
@@ -843,6 +855,28 @@ impl Effects {
                 alpha,
             });
         }
+        // A forfeited find: gone from the grid already, its glyph fades where
+        // it lay, in its own colour.
+        for playing in &self.playing {
+            let Fx::Vanish { at, glyph } = &playing.fx else {
+                continue;
+            };
+            let Some((x, y)) = screen_tile(state, layout, *at) else {
+                continue;
+            };
+            let Some(t) = progress(playing.start, playing.length, clock) else {
+                continue;
+            };
+            let at_tile = (x as f32, y as f32);
+            sliding.push(Sliding {
+                at: at_tile,
+                cell: *glyph,
+                lit: light.get(x, y).copied().flatten(),
+                tile: *at,
+                flash: false,
+                alpha: 1.0 - t,
+            });
+        }
         (cells, light, sliding)
     }
 
@@ -1086,7 +1120,11 @@ impl Effects {
                         mark(painter, rect, -0.5 + (HOVER + 0.5) * u, 1.0);
                     }
                 }
-                Fx::Death { .. } | Fx::Move { .. } | Fx::Strike { .. } | Fx::Heard { .. } => {}
+                Fx::Death { .. }
+                | Fx::Move { .. }
+                | Fx::Strike { .. }
+                | Fx::Heard { .. }
+                | Fx::Vanish { .. } => {}
             }
         }
     }

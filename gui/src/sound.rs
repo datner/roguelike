@@ -227,6 +227,8 @@ pub fn soundings(turn: &[Timed], ear: &Ear, ground: &Grid<Terrain>, still: bool)
             Fx::Opened { at: tile, .. } => sound(Cue::Opening, tile, start, Track::Events),
             // Unpanned, at the visitor: the rise is theirs.
             Fx::Grew { .. } => sound(Cue::SkillRises, ear.at, start, Track::Events),
+            // Silent: the taking's own line says it; no cue is made for it yet.
+            Fx::Vanish { .. } => {}
         }
     }
     all.sort_by_key(|sounding| sounding.start);

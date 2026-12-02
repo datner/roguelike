@@ -1,0 +1,22 @@
+// A cache (docs/plans/finds.md): a dead-end room of three pedestals behind a sleeping guard.
+// Take one and the others crumble; each suits a different character.
+// [Claude] draft: the owner tunes the layout, the guard and what is asked of each roll.
+(
+    layout: [
+        "#######",
+        "#1.2.3#",
+        "#.....#",
+        "###,###",
+        "  #g#  ",
+        "  #.#  ",
+    ],
+    things: {
+        '1': (find: (least: "uncommon", tags: ["blade"]), offered: true),
+        '2': (find: (least: "uncommon", tags: ["focus", "charm"]), offered: true),
+        '3': (find: (least: "uncommon", tags: ["tool"]), offered: true),
+        'g': (blueprint: "Goblin", asleep: true),
+    },
+    dungeons: ["Caves"],
+    floors: (2, 9), // [Claude] draft
+    site: Aside,
+)

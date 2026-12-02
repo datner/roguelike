@@ -54,6 +54,9 @@ macro_rules! with_components {
                 Lays,
                 /// Laid-thing part: hurts whoever steps onto its tile.
                 Hazard,
+                /// One of a cache's three finds, by the cache's place among the
+                /// floor's vaults; taking one forfeits the rest (`cache::Forfeit`).
+                Offered,
             ],
             state: [
                 Position, Energy, SpawnSeq, EquippedOn, Recharging, Timed, RestBudget, Quarry,
@@ -1213,6 +1216,13 @@ pub struct Hazard {
     #[serde(default)]
     pub opens: bool,
 }
+
+/// Item part (docs/plans/finds.md): one of a cache's finds. The number is the
+/// cache's place in `GameState.vaults`, so two caches on a floor are two groups.
+/// Taking one (`pick_up`) pushes `cache::Forfeit`, which loses the others and
+/// takes this part off the one carried.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Offered(pub u32);
 
 /// A laid thing's life (ADR 0006): its end is read, never ticked. The data
 /// gives `duration` in ticks; `start` is the tick it was spawned

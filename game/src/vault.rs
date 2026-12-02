@@ -44,10 +44,17 @@ pub struct Vault {
 }
 
 /// A creature or thing a layout character lays.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// Exactly one of `blueprint` (it as it is) or `find` (rolled from the find table when the floor
+/// is populated, on the spawn stream); `offered` marks one of a cache's finds.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Thing {
-    pub blueprint: String,
+    #[serde(default)]
+    pub blueprint: Option<String>,
+    #[serde(default)]
+    pub find: Option<crate::find::FindRoll>,
+    #[serde(default)]
+    pub offered: bool,
     #[serde(default)]
     pub asleep: bool,
 }
@@ -140,11 +147,25 @@ pub(crate) fn check(
         }
     }
     for thing in vault.things.values() {
-        if blueprints.id(&thing.blueprint).is_none() {
-            return Err(bad(format!(
-                "things names unknown blueprint {:?}",
-                thing.blueprint
-            )));
+        match (&thing.blueprint, &thing.find) {
+            (Some(name), None) => {
+                if blueprints.id(name).is_none() {
+                    return Err(bad(format!("things names unknown blueprint {name:?}")));
+                }
+            }
+            (None, Some(roll)) => {
+                if let Some(least) = &roll.least
+                    && !blueprints.rarities().knows(least)
+                {
+                    return Err(bad(format!("a find asks for unknown rarity {least:?}")));
+                }
+            }
+            _ => {
+                return Err(bad("a thing needs exactly one of blueprint and find".into()));
+            }
+        }
+        if thing.offered && thing.find.is_none() {
+            return Err(bad("only a find can be offered".into()));
         }
     }
     if vault.floors.0 == 0 || vault.floors.0 > vault.floors.1 {
@@ -610,8 +631,9 @@ mod tests {
             things: BTreeMap::from([(
                 'g',
                 Thing {
-                    blueprint: "Goblin".into(),
+                    blueprint: Some("Goblin".into()),
                     asleep: true,
+                    ..Default::default()
                 },
             )]),
             dungeons: Vec::new(),

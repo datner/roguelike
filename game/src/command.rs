@@ -8,6 +8,7 @@ use crate::action::{
     Why,
 };
 use crate::ammo;
+use crate::cache;
 use crate::climb;
 use crate::combat;
 use crate::cost;
@@ -147,6 +148,7 @@ pub(crate) enum Command {
     Descend(verbs::Descend, Option<Cause>),
     /// Use a knotted rope beside a chasm: climb down to the next floor.
     ClimbDown(climb::ClimbDown, Option<Cause>),
+    Forfeit(cache::Forfeit, Option<Cause>),
     Ascend(verbs::Ascend, Option<Cause>),
     WaitForPhase(verbs::WaitForPhase, Option<Cause>),
     FollowStyle(verbs::FollowStyle, Option<Cause>),
@@ -229,6 +231,7 @@ impl Command {
             Command::Sprint(verb, None) => Command::Sprint(verb, cause),
             Command::Descend(verb, None) => Command::Descend(verb, cause),
             Command::ClimbDown(verb, None) => Command::ClimbDown(verb, cause),
+            Command::Forfeit(verb, None) => Command::Forfeit(verb, cause),
             Command::Ascend(verb, None) => Command::Ascend(verb, cause),
             Command::WaitForPhase(verb, None) => Command::WaitForPhase(verb, cause),
             Command::FollowStyle(verb, None) => Command::FollowStyle(verb, cause),
@@ -322,6 +325,7 @@ fn drain(state: &mut GameState) {
             Command::Sprint(verb, cause) => bracket(state, verb, cause),
             Command::Descend(verb, cause) => bracket(state, verb, cause),
             Command::ClimbDown(verb, cause) => bracket(state, verb, cause),
+            Command::Forfeit(verb, cause) => bracket(state, verb, cause),
             Command::Ascend(verb, cause) => bracket(state, verb, cause),
             Command::WaitForPhase(verb, cause) => bracket(state, verb, cause),
             Command::FollowStyle(verb, cause) => bracket(state, verb, cause),
@@ -698,6 +702,7 @@ fn apply_unbracketed(state: &mut GameState, command: Command) {
         | Command::Sprint(..)
         | Command::Descend(..)
         | Command::ClimbDown(..)
+        | Command::Forfeit(..)
         | Command::Ascend(..)
         | Command::WaitForPhase(..)
         | Command::FollowStyle(..)
@@ -1485,6 +1490,13 @@ pub(crate) fn pick_up(state: &mut GameState, actor: Entity) {
             crate::hint::fire(state, crate::hint::Trigger::ItemToBank);
         }
         holding::stow(&mut state.world, actor, item);
+        // Carried things are inert, so the cache's part cannot hear this: the Do pushes
+        // the follow-up itself (one verb, its own Attempt and Done).
+        if state.world.satisfies::<&crate::entity::Offered>(item) {
+            state
+                .commands
+                .push_back(crate::cache::Forfeit { actor, item }.into());
+        }
     }
 }
 

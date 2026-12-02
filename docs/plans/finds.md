@@ -3,7 +3,7 @@ permalink: roguelike/plans/finds
 title: finds
 type: plan
 status: open
-open_slices: 2
+open_slices: 1
 ---
 
 # Plan: finds — things found change the dive
@@ -54,8 +54,8 @@ Everything found says, when looked at, what it does, in full; nothing is identif
 - [decision] **`craft::make(state, recipe, materials: &[BlueprintId], quality, carrier: Option<Entity>) -> Option<Entity>`** is pulled out of `craft`: spawn `makes`, set quality, name it, apply every property's gives. `craft` calls it after consuming its inputs, with the quality it rolled; a rolled find calls it with no carrier and `Quality::Plain`.
 - [decision] **A signature find is rolled, then made**: for a `recipe` entry, each slot draws one material on the spawn stream from the **materials of here** that fit it, by blueprint id order: `Dungeon::materials(phase)` (every material its named scatters lay in this phase, plus every material its encounters in this phase yield), the dungeon's own data only. A slot nothing here fits fails the roll, which is rolled again once over the other entries, then gives up. The product lies where the scatter put it.
 - [why] Materials of here, so the Embers' staff burns and the Rime's charm turns cold: the phase leans the finds, through data only (GDD, Phases), and one recipe gives as many finds as a dungeon has materials.
-- [decision] **The cache is a vault** (`data/vaults/Cache.ron`, `Aside`, floors 2 and down, the Caves first, `[Claude] draft`): a dead-end room of three pedestals behind a sleeping guard. A vault thing gains `find: Some(FindRoll { least, tags })` in place of `blueprint`: rolled through `find::roll` when the floor is populated (spawn stream), with `offered: true` it gets an `Offered(u32)` part, the number being the vault's place in `GameState.vaults`. Cache.ron asks for three different tags (a weapon, a focus or charm, a tool), so the three suit different characters.
-- [decision] **Taking one forfeits the rest**: `Offered` hears `Done<PickUp>` at the actor's side and reacts with a new verb `Forfeit { actor, group }`, whose Do despawns every other `Offered` thing of that group that still lies on the floor (in `SpawnSeq` order), logs one line from `data/reasons.ron`-style words ("The others crumble to dust.", `[Claude] draft`) and pushes an `Fx::Vanish` at each. Throwing or kicking one is not taking it. Nothing is forfeited until one is carried.
+- [decision] **The cache is a vault** (`data/vaults/Cache.ron`, `Aside`, floors 2 and down, the Caves first, `[Claude] draft`): a dead-end room of three pedestals behind a sleeping guard. A vault thing gains `find: Some(FindRoll { least, tags })` in place of `blueprint`: rolled and made through `find::found` when the floor is populated (spawn stream; with a `least`, a band commoner than it is rolled as `least`, so a pedestal is never empty while the table has an entry for it), with `offered: true` it gets an `Offered(u32)` part, the number being the vault's place in `GameState.vaults`. Cache.ron asks for three different tags (a weapon, a focus or charm, a tool), so the three suit different characters.
+- [decision] **Taking one forfeits the rest**: `command::pick_up` (`PickUp`'s Do) pushes a new verb `Forfeit { actor, item }` when what it stows is `Offered` (a carried item is inert and the item is no side of `PickUp`, so no part of it can hear `Done<PickUp>`); its Do takes `Offered` off the kept one, despawns every other `Offered` thing of that group that still lies on the floor (in `SpawnSeq` order), logs one line, a string in code like `ClimbDown`'s ("The others crumble to dust.", `[Claude] draft`) and pushes an `Fx::Vanish` at each. Throwing or kicking one is not taking it. Nothing is forfeited until one is carried.
 - [decision] **Every find says what it does** in its look lines, built in `view::facts` for a carried item (smoke on a tile, with its turns left, is `lore::inspect`'s): `Shatters` with its burst (radius, damage and kinds) and what it `Lays`; `Hazard` (damage, and the opening); `Obscures` and how many turns `Lasts` has left; `Descends` ("climb down beside a chasm; a foe beside you strikes as you go"); every `OnHit` rider ("its blows make bleed"); `Resist`; a `Focus`'s school and bonuses; `Offered` ("one of three: take it and the others are lost"). A property test holds it: every entry of the find table, rolled and made, has a look line for each of its mechanical parts.
 - [decision] **Saves**: `Shatters`, `Lays`, `Hazard`, `Obscures`, `Lasts`, `Descends`, `Offered` and `Called` go on `with_components!`'s lists; each slice that adds one bumps `SAVE_VERSION` (ADR 0008).
 - [decision] **Words** (glossary): a **find** is anything lying about that the find table rolled; a **tool** a find used once (`Shatters` or `Descends`); a **signature find** a recipe's product rolled from the materials of here; a **cache** the vault that offers three. "Knotted rope" is the find; the **rope** stays the one-armed man's tile.
@@ -140,10 +140,10 @@ Done when: those tests pass; `scripts/check.sh --changed` green.
 
 Done when: those tests pass; `scripts/check.sh --changed` green; glossary **signature find**.
 
-### 8. The cache — open (development)
+### 8. The cache — done (development)
 
-- `vault::Thing` gains `find: Option<FindRoll>` and `offered: bool` (checked: exactly one of `blueprint` or `find`); `populate` rolls a `find` thing with `find::roll` + `find::make` (spawn stream).
-- `Offered(u32)` part; its handler on `Done<PickUp>` reacts with `Forfeit { actor, group }` (a verb, `add-command`); `Fx::Vanish` (gui: the glyph fades in its colour over a short beat, `look.md`'s motion rules; one shot or strip).
+- `vault::Thing` gains `find: Option<FindRoll>` and `offered: bool` (checked: exactly one of `blueprint` or `find`); `populate` rolls a `find` thing with `find::found` (spawn stream).
+- `Offered(u32)` part; `PickUp`'s Do pushes `Forfeit { actor, item }` for an offered item it stows (a verb, `add-command`; Decisions); `Fx::Vanish` (gui: the glyph fades in its colour over a short beat, `look.md`'s motion rules; one shot or strip).
 - `data/vaults/Cache.ron` (Decisions), with three `find` things tagged `blade`, `focus`/`charm`, `tool`, least `uncommon`, and a sleeping guard by the way in.
 - `view::facts` line for `Offered`. `SAVE_VERSION` bump.
 - Tests: a cache floor holds three offered finds; picking one up leaves it carried and the other two gone, with the line; throwing one forfeits nothing; a second cache on the same floor is its own group; save round-trip between seeing and taking.

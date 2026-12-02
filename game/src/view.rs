@@ -237,6 +237,9 @@ pub(crate) fn facts(state: &GameState, item: Entity) -> Vec<String> {
     if let Ok(note) = world.get::<&Note>(item) {
         facts.push(note.0.clone());
     }
+    if world.satisfies::<&crate::entity::Offered>(item) {
+        facts.push("one of three: take it and the others are lost".to_string());
+    }
     if let Ok(salvage) = world.get::<&crate::entity::Salvage>(item) {
         facts.push(format!(
             "take apart: {}",

@@ -12,7 +12,7 @@ use crate::testing::{WINDOW, harness, press_key, set_clock, setup, type_text, wi
 use super::*;
 
 /// Every shot, in the order they render.
-const SHOTS: [&str; 46] = [
+const SHOTS: [&str; 47] = [
     "menu",
     "origins",
     "play",
@@ -59,6 +59,7 @@ const SHOTS: [&str; 46] = [
     "log-back",
     "log-colour",
     "smoke",
+    "vanish",
 ];
 
 /// The `fx` sheet: this many frames, this far apart, from when the effects
@@ -1038,6 +1039,63 @@ fn grow_sheet() -> RgbaImage {
     side_by_side(&frames)
 }
 
+/// The `vanish` strip: on the first floor two forfeited finds beside the hero
+/// (fed by hand) fade out in their own colours, at 0, 0.1, 0.2 and 0.3 s of
+/// their 0.4.
+fn vanish_sheet() -> RgbaImage {
+    let start = Instant::now();
+    set_clock(Some(start));
+    let setup = setup("shot-vanish");
+    let mut state = first_floor(&setup);
+    let (w, h) = (state.map.width, state.map.height);
+    let map = state.map.clone();
+    let open = |x: i32, y: i32| game::Tile::is_open(map.get(x, y));
+    let middle = (0..h)
+        .flat_map(|y| (0..w).map(move |x| (x, y)))
+        .filter(|&(x, y)| (-2..=2).all(|dx| (-1..=1).all(|dy| open(x + dx, y + dy))))
+        .min_by_key(|&(x, y)| (x - w / 2).abs() + (y - h / 2).abs())
+        .expect("open ground");
+    game::testing::put_player(&mut state, middle);
+    game::take_turn(&mut state, game::PlayerAction::Wait);
+    let lying = |glyph, fg| game::Cell {
+        glyph,
+        fg,
+        bg: game::Rgb(0, 0, 0),
+        sprite: None,
+    };
+    let turn = vec![
+        game::Fx::Vanish {
+            at: (middle.0 - 1, middle.1 - 1),
+            glyph: lying('/', game::Rgb(200, 200, 210)),
+        },
+        game::Fx::Vanish {
+            at: (middle.0 + 1, middle.1 - 1),
+            glyph: lying('!', game::Rgb(230, 120, 40)),
+        },
+    ];
+    std::fs::create_dir_all(&setup.saves_dir).unwrap();
+    let save = front::saves::path(&setup.saves_dir, "hero").unwrap();
+    std::fs::write(save, game::save::to_ron(&state).unwrap()).unwrap();
+    let mut harness = harness(App::new(setup, Some("hero".into())));
+    harness.state_mut().started = start;
+    harness.state_mut().effects.add(turn, start, None);
+    let ms = Duration::from_millis;
+    let times = [ms(0), ms(100), ms(200), ms(300)];
+    let (x, y, w, h) = region("map").unwrap();
+    let (cw, ch) = AROUND;
+    let around = (x + (w - cw) / 2.0, y + (h - ch) / 2.0, cw, ch);
+    let frames: Vec<RgbaImage> = times
+        .iter()
+        .map(|&at| {
+            set_clock(Some(start + at));
+            harness.step();
+            crop(&harness.render().unwrap(), around)
+        })
+        .collect();
+    set_clock(None);
+    side_by_side(&frames)
+}
+
 fn side_by_side(frames: &[RgbaImage]) -> RgbaImage {
     const GAP: u32 = 2;
     let (w, h) = frames.first().map_or((0, 0), RgbaImage::dimensions);
@@ -1107,6 +1165,7 @@ fn screenshots() {
             "boulders" => boulders_sheet(),
             "sconce" => sconce_sheet(),
             "grow" => grow_sheet(),
+            "vanish" => vanish_sheet(),
             "opening" => opening_sheet(),
             _ => crop(&scene(name).render().unwrap(), region),
         };
