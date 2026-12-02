@@ -91,7 +91,7 @@ Done when: those tests pass; `scripts/check.sh --changed` green; glossary **tool
 - `Lays(String)` (blueprint name, checked at load): after the burst, each open footprint tile with no `BlocksMovement` thing gets one spawned thing of that blueprint, in footprint order, no draws.
 - `Hazard { min, max, types, opens }` and its handler on `Done<Move>` at `Side::On` (Decisions; model: the lava hazard test in `testkit.rs`), priority a named constant in `prio.rs`.
 - `explore.rs`: a seen tile holding a `Hazard` is closed to auto-explore and travel. The step warning warns of a known hazard tile.
-- Content: `Caltrops` (laid thing: `^`, iron grey, `Hazard(min: 1, max: 3, types: [Piercing], opens: true)`), `CaltropBag` (`Item`, `Throwable` range 3, 0–0, `Shatters`, `Area(Burst(radius: 1))`, `Lays("Caltrops")`, no `SpellDamage`); finds.ron `uncommon`, `["tool"]`. `lore::inspect` lines for both. `SAVE_VERSION` bump.
+- Content: `Caltrops` (laid thing: `^`, iron grey, `Hazard(min: 1, max: 3, types: [Piercing], opens: true)`), `CaltropBag` (`Item`, `Throwable` range 3, 0–0, `Shatters`, `Area(Burst(radius: 1))`, `Lays("Caltrops")`, no `SpellDamage`); finds.ron `uncommon`, `["tool"]`. A `view::facts` line for the bag (its burst and the caltrops it lays); `lore::inspect` for a patch on a tile (like smoke). `SAVE_VERSION` bump.
 - Tests: a bag lays caltrops on the nine open tiles and none on a wall or a boulder; a goblin that steps onto them is hurt and off balance; a goblin shoved onto them is not; auto-explore routes round a seen patch; save round-trip of a patch.
 
 Done when: those tests pass; `scripts/check.sh --changed` green.
@@ -145,7 +145,7 @@ Done when: those tests pass; `scripts/check.sh --changed` green; glossary **sign
 - `vault::Thing` gains `find: Option<FindRoll>` and `offered: bool` (checked: exactly one of `blueprint` or `find`); `populate` rolls a `find` thing with `find::roll` + `find::make` (spawn stream).
 - `Offered(u32)` part; its handler on `Done<PickUp>` reacts with `Forfeit { actor, group }` (a verb, `add-command`); `Fx::Vanish` (gui: the glyph fades in its colour over a short beat, `look.md`'s motion rules; one shot or strip).
 - `data/vaults/Cache.ron` (Decisions), with three `find` things tagged `blade`, `focus`/`charm`, `tool`, least `uncommon`, and a sleeping guard by the way in.
-- `lore::inspect` line for `Offered`. `SAVE_VERSION` bump.
+- `view::facts` line for `Offered`. `SAVE_VERSION` bump.
 - Tests: a cache floor holds three offered finds; picking one up leaves it carried and the other two gone, with the line; throwing one forfeits nothing; a second cache on the same floor is its own group; save round-trip between seeing and taking.
 
 Done when: those tests pass; `scripts/check.sh --changed` green; glossary **cache**.
