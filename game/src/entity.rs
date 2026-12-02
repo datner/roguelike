@@ -52,6 +52,8 @@ macro_rules! with_components {
                 Lasts,
                 /// What a broken tool lays on its burst's ground, by name.
                 Lays,
+                /// Laid-thing part: hurts whoever steps onto its tile.
+                Hazard,
             ],
             state: [
                 Position, Energy, SpawnSeq, EquippedOn, Recharging, Timed, RestBudget, Quarry,
@@ -1197,6 +1199,20 @@ pub struct Lays(pub String);
 /// through.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Obscures;
+
+/// Laid-thing part (docs/plans/finds.md): whoever steps onto its tile is
+/// struck for `min..=max` of `types`, without a roll (`laid::register`); a
+/// shove onto it is no step, so it does not. With `opens`, the mover is left
+/// off balance. Known hazards are closed to auto-explore and travel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Hazard {
+    pub min: i32,
+    pub max: i32,
+    #[serde(default)]
+    pub types: DamageTypes,
+    #[serde(default)]
+    pub opens: bool,
+}
 
 /// A laid thing's life (ADR 0006): its end is read, never ticked. The data
 /// gives `duration` in ticks; `start` is the tick it was spawned

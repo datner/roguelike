@@ -1000,6 +1000,7 @@ pub(crate) fn event_registry() -> EventRegistry {
     crate::style::register(&mut events);
     crate::sleep::register(&mut events);
     crate::ai::register(&mut events);
+    crate::laid::register(&mut events);
     crate::opportunity::register(&mut events);
     #[cfg(test)]
     crate::testkit::register(&mut events);

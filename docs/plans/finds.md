@@ -3,7 +3,7 @@ permalink: roguelike/plans/finds
 title: finds
 type: plan
 status: open
-open_slices: 4
+open_slices: 3
 ---
 
 # Plan: finds — things found change the dive
@@ -43,7 +43,7 @@ Everything found says, when looked at, what it does, in full; nothing is identif
 - [decision] **A thrown tool breaks where it lands**: a new item part `Shatters`. When a `Throw` of an item with it ends (`Land`'s Do), the item is used up instead of resting, and its payload goes off at the tile it stopped on (the creature hit, or where it fell): the item's own `SpellDamage` + `Area` as a `Burst` (the rune's, `spell::detonate`), and its `Lays` (below). Thrown with `t`, aimed by `aim` like any throw, its preview showing the payload's footprint through `spell::footprint`, so the preview and the burst agree (ADR 0013, 0014). It trains Thrown, as any throw.
 - [why] Thrown, not read: the throw key, aim, flight, range and the Thrown skill already exist, and "throw the flask into the pack" is what a player expects. A scroll stays a scroll.
 - [decision] **`Lays(blueprint)`**: a payload part. Each tile of the burst's footprint that is open and holds no blocking thing gets one spawned thing of that blueprint (a caltrop patch, a puff of smoke), in footprint order, drawing nothing. Both caltrops and smoke are this one rule with different blueprints.
-- [decision] **Caltrops are a hazard on a tile**: the laid `Caltrops` thing (Position, Appearance, no `Item`) carries a new part `Hazard { min, max, types, opens: bool }`. It hears `Done<Move>` at `Side::On` (the tile's things hear a move onto it, ADR 0037's lava hazard is the model in `testkit.rs`) and pushes `Damage` (cause the hazard, combat stream) and, with `opens`, `ApplyEffect(OffBalance)` on the mover: an opening. A forced move (`relocate` from a shove) is no `Move`, so a shove onto caltrops harms nothing. They stay for the floor. Every creature walks onto them alike; the player's auto-explore and travel route around a known hazard tile (`explore.rs` treats it as closed), and the step warning (`fights-2`'s) warns of one.
+- [decision] **Caltrops are a hazard on a tile**: the laid `Caltrops` thing (Position, Appearance, no `Item`) carries a new part `Hazard { min, max, types, opens: bool }`. It hears `Done<Move>` at `Side::On` (the tile's things hear a move onto it, ADR 0037's lava hazard is the model in `testkit.rs`) and reacts with a `Strike` at the mover (`Reach::Place`, means `Spell`: no roll, its `Damage` typed by `types`), then, with `opens`, a reacted `ApplyEffect(OffBalance)`: an opening, made after the strike so the strike does not spend it. A forced move (`relocate` from a shove) is no `Move`, so a shove onto caltrops harms nothing. They stay for the floor. Every creature walks onto them alike; the player's auto-explore and travel route around a known hazard tile (`explore.rs` treats it as closed), and the step warning (`fights-2`'s) warns of one.
 - [decision] **Smoke blocks sight, not walking**: the laid `Smoke` thing carries `Obscures` and `Lasts { start, duration }` (ADR 0006; its end is read, never ticked). `fov::update` treats a tile holding an active `Obscures` thing as opaque: nothing is seen through or into it, by the player or (through the same view, ADR 0007) by any creature; a missile still flies through. An expired smoke is despawned by a `Timer` whose applier re-checks `Lasts` and no-ops when stale. Lights still light it. `gui` draws an active smoke tile as a grey `▒` over what lies there.
 - [why] Smoke is the tool for archers and shamans: the fights the owner's floors cost HP in are ranged, and breaking sight is an answer melee lacks.
 - [decision] **The knotted rope climbs down a chasm**: an item with a new part `Descends`, used from the inventory (`u`, a new inventory action through `PlayerAction::Use { item }`, the `add-ui` skill). A new verb `ClimbDown { actor, item }` (cost `cost::CLIMB`): refused with `no_chasm` unless a `Tile::Chasm` is next to the actor, with `no_floor_below` on a dungeon's bottom; its Do uses the rope up and descends as the stairs do (`dive::descend`), arriving where stairs down arrive. It provokes as a shot does (`Verb::provokes`, `Provoked::Shot`: a step only provokes the foes it leaves, and no one is left by a chasm tile), so a foe beside you gets its free blow.
@@ -86,7 +86,7 @@ Done when: those tests pass, `scripts/check.sh --changed` is green; glossary **f
 
 Done when: those tests pass; `scripts/check.sh --changed` green; glossary **tool**.
 
-### 3. Caltrops — open (development)
+### 3. Caltrops — done (development)
 
 - `Lays(String)` (blueprint name, checked at load): after the burst, each open footprint tile with no `BlocksMovement` thing gets one spawned thing of that blueprint, in footprint order, no draws.
 - `Hazard { min, max, types, opens }` and its handler on `Done<Move>` at `Side::On` (Decisions; model: the lava hazard test in `testkit.rs`), priority a named constant in `prio.rs`.

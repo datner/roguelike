@@ -15,9 +15,10 @@ use serde::{Deserialize, Serialize};
 use crate::blueprint::{BlueprintId, Blueprints, OnHitDef, SummonDef};
 use crate::entity::{
     Ability, Attuned, Bar, Blow, Called, Crumbles, Dash, Deepest, Delivers, Descends, Epitaph,
-    Giver, Keepsake, Lasts, Lays, Ledger, Lesson, Loose, Made, Material, Memoir, Natural, Note,
-    Obscures, OffBalance, Origin, Performed, Pronoun, Quality, Recipes, Revealed, Reveals, Salvage,
-    Shatters, Sighted, Stamina, Stashed, Studied, Teaches, Technique, TechniqueAi, Verb, Yields,
+    Giver, Hazard, Keepsake, Lasts, Lays, Ledger, Lesson, Loose, Made, Material, Memoir, Natural,
+    Note, Obscures, OffBalance, Origin, Performed, Pronoun, Quality, Recipes, Revealed, Reveals,
+    Salvage, Shatters, Sighted, Stamina, Stashed, Studied, Teaches, Technique, TechniqueAi, Verb,
+    Yields,
 };
 use crate::entity::{
     Ammo, Appearance, Area, Armor, Attachments, Binding, Blast, Bleeding, BlocksMovement,
@@ -44,7 +45,7 @@ use crate::technique::{Missing, Names, TechniqueDef};
 use crate::time::{Tick, Timer, Timers};
 
 /// Bumped on any change to the format. Older saves are refused, not migrated.
-pub const SAVE_VERSION: u32 = 98;
+pub const SAVE_VERSION: u32 = 99;
 
 #[derive(Debug)]
 pub enum SaveError {
@@ -1422,6 +1423,27 @@ mod tests {
             Trains(vec![dagger])
         );
         assert_eq!(to_ron(&loaded).unwrap(), to_ron(&state).unwrap());
+    }
+
+    #[test]
+    fn a_patch_of_caltrops_survives_a_round_trip() {
+        let mut state = bare_state();
+        let hazard = crate::entity::Hazard {
+            min: 1,
+            max: 3,
+            types: crate::damage_type::DamageTypes::of(&[DamageTypeId::PIERCING]),
+            opens: true,
+        };
+        thing("caltrops").with(hazard).at(3, 1).make(&mut state);
+
+        let loaded = reload(&state, test_blueprints());
+        let found: Vec<crate::entity::Hazard> = loaded
+            .world
+            .query::<&crate::entity::Hazard>()
+            .iter()
+            .copied()
+            .collect();
+        assert_eq!(found, [hazard]);
     }
 
     #[test]

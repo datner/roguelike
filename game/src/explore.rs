@@ -461,6 +461,17 @@ struct Paths {
     distance: Grid<i32>,
 }
 
+/// Tiles holding a `Hazard` the player has seen (`seen` is what it knows).
+pub(crate) fn known_hazards(state: &GameState) -> Vec<(i32, i32)> {
+    state
+        .world
+        .query::<(&Position, &crate::entity::Hazard)>()
+        .iter()
+        .filter(|&(pos, _)| flag(&state.seen, pos.x, pos.y))
+        .map(|(pos, _)| (pos.x, pos.y))
+        .collect()
+}
+
 /// Breadth-first search over seen open tiles, avoiding anything visibly in
 /// the way, in 8-way steps (how things move). With `quiet`, also keeping out
 /// of earshot of every sleeper in view, so a run never wakes one.
@@ -487,6 +498,8 @@ fn paths_from(state: &GameState, from: Position, quiet: bool) -> Paths {
                     && !crate::ai::threatens(state, entity, from))
         })
         .map(|(_, pos, _)| (pos.x, pos.y))
+        // A seen hazard (caltrops) is closed too: a run never steps onto one.
+        .chain(known_hazards(state))
         .collect();
     let mut first = Grid::new(state.map.width, state.map.height, None);
     let mut distance = Grid::new(state.map.width, state.map.height, 0);
@@ -899,6 +912,29 @@ mod tests {
             last_log(&state),
             "Nothing left to find here; > goes deeper."
         );
+    }
+
+    #[test]
+    fn travel_routes_round_a_seen_hazard() {
+        let mut state = known_but(|_, _| false);
+        let start = at(&state);
+        let (x, y) = (start.0 + 2, start.1);
+        crate::testkit::thing("caltrops")
+            .with(crate::entity::Hazard {
+                min: 1,
+                max: 1,
+                types: crate::damage_type::DamageTypes::default(),
+                opens: false,
+            })
+            .at(start.0 + 1, y)
+            .make(&mut state);
+        for _ in 0..10 {
+            if !travel_step(&mut state, (x, y)) {
+                break;
+            }
+            assert_ne!(at(&state), (start.0 + 1, y), "never onto the caltrops");
+        }
+        assert_eq!(at(&state), (x, y), "it got there round them");
     }
 
     #[test]

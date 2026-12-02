@@ -1332,8 +1332,16 @@ pub fn step_warning(state: &GameState, dir: crate::input::Dir) -> Option<&'stati
     let at = *state.world.get::<&Position>(state.player).ok()?;
     let (dx, dy) = dir.delta();
     let to = (at.x + dx, at.y + dy);
-    (!crate::command::fightable_at(state, state.player, to) && telegraphed(state).contains(&to))
-        .then_some("A blow is about to land there. Step again to go anyway.")
+    if crate::command::fightable_at(state, state.player, to) {
+        return None;
+    }
+    if telegraphed(state).contains(&to) {
+        return Some("A blow is about to land there. Step again to go anyway.");
+    }
+    // A hazard seen on the tile (caltrops) hurts whoever steps onto it.
+    crate::explore::known_hazards(state)
+        .contains(&to)
+        .then_some("Something sharp lies there. Step again to go anyway.")
 }
 
 /// Applies `Command::Ride`: `rider` on `target`, unless the hit killed it (its

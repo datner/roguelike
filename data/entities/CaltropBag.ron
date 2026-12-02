@@ -1,0 +1,13 @@
+// A tool: thrown, the bag splits and strews caltrops on the open ground round
+// where it lands (docs/plans/finds.md), for whoever steps there next.
+(
+    components: [
+        Name("bag of caltrops"),
+        Appearance(glyph: '!', fg: (130, 130, 140), bg: (0, 0, 0)),
+        Item,
+        Throwable(range: 3, min: 0, max: 0, stat: Agility, types: [Blunt]),
+        Shatters,
+        Area(shape: Burst(radius: 1), hits: All),
+        Lays("Caltrops"),
+    ],
+)

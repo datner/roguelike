@@ -4,7 +4,7 @@
 
 use hecs::Entity;
 
-use crate::entity::{Area, Lasts, Lays, Obscures, Position, Shape};
+use crate::entity::{Area, Hazard, Lasts, Lays, Obscures, Position, Shape};
 use crate::map::{Grid, Tile};
 use crate::spawn::Spawn;
 use crate::state::GameState;
@@ -91,6 +91,59 @@ pub(crate) fn obscured(state: &GameState) -> Option<Grid<bool>> {
             .set(pos.x, pos.y, true);
     }
     grid
+}
+
+/// A `Hazard` strikes whoever steps onto its tile, from where it lies
+/// (`Reach::Place`) and without a roll, as a spell does (`MeansId::SPELL`);
+/// with `opens`, the mover is left off balance. Only a step is heard here: a
+/// shove (`relocate`) is no `Move`.
+pub(crate) fn register(registry: &mut crate::event::EventRegistry) {
+    registry.on::<crate::action::Done<crate::command::Move>, Hazard>(
+        crate::prio::HAZARD,
+        crate::event::Side::On,
+        |ctx, hazard, ev| {
+            if let crate::action::Exit::Did(_) = ev.exit {
+                let (trap, mover) = (ctx.holder, ev.verb.actor);
+                let dice = crate::combat::Dice {
+                    min: hazard.min,
+                    max: hazard.max,
+                    bonus: 0,
+                    types: hazard.types,
+                    weapon: None,
+                    level: 0,
+                    accuracy: 0,
+                    steady: None,
+                    point_blank: false,
+                    snap: false,
+                    aimed: false,
+                    spends: 0,
+                };
+                ctx.out.react(
+                    crate::strike::Strike {
+                        reach: crate::action::Reach::Place,
+                        means: crate::means::MeansId::SPELL,
+                        ..crate::strike::Strike::of(trap, mover, dice)
+                    }
+                    .into(),
+                );
+                if hazard.opens
+                    && let Some(reeling) = ctx.blueprints.id("OffBalance")
+                {
+                    // A reaction after the strike's, so the strike does not
+                    // spend the opening it leaves.
+                    ctx.out.react(
+                        crate::verbs::ApplyEffect {
+                            target: mover,
+                            blueprint: reeling,
+                            giver: None,
+                        }
+                        .into(),
+                    );
+                }
+            }
+            std::ops::ControlFlow::Continue(ev)
+        },
+    );
 }
 
 #[cfg(test)]
@@ -211,6 +264,120 @@ mod tests {
         };
         assert_eq!(lay_one(), lay_one());
         assert!(!lay_one().0.is_empty());
+    }
+
+    /// The shipped bag of caltrops in the player's pack, shipped content.
+    fn bag_state() -> (GameState, crate::ItemRef) {
+        let blueprints = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
+        let mut state = crate::state::tests::bare_state_with(blueprints);
+        let player = state.player;
+        let bag = state
+            .spawn(Spawn::blueprint("CaltropBag").carried_by(player))
+            .unwrap();
+        let item = crate::ItemRef::of(&state.world, bag).unwrap();
+        (state, item)
+    }
+
+    fn caltrop_tiles(state: &GameState) -> Vec<(i32, i32)> {
+        let mut tiles: Vec<(i32, i32)> = state
+            .world
+            .query::<(&Position, &Hazard)>()
+            .iter()
+            .map(|(at, _)| (at.x, at.y))
+            .collect();
+        tiles.sort_unstable();
+        tiles
+    }
+
+    #[test]
+    fn a_bag_lays_caltrops_on_the_nine_open_tiles() {
+        let (mut state, item) = bag_state();
+        // Within the bag's throw range of the player at (1, 1).
+        throw_pot(&mut state, item, (4, 3));
+        let nine: Vec<(i32, i32)> = (3..=5).flat_map(|x| (2..=4).map(move |y| (x, y))).collect();
+        assert_eq!(caltrop_tiles(&state), nine);
+    }
+
+    #[test]
+    fn a_bag_lays_none_on_a_wall_or_a_boulder() {
+        let (mut state, item) = bag_state();
+        thing("boulder")
+            .with(crate::entity::BlocksMovement)
+            .at(4, 1)
+            .make(&mut state);
+        // Row 0 is wall: of the nine tiles round (3, 1), three are wall and
+        // one holds the boulder.
+        throw_pot(&mut state, item, (3, 1));
+        assert_eq!(
+            caltrop_tiles(&state),
+            [(2, 1), (2, 2), (3, 1), (3, 2), (4, 2)]
+        );
+    }
+
+    fn goblin_at_caltrops() -> (GameState, Entity) {
+        let blueprints = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
+        let mut state = crate::state::tests::bare_state_with(blueprints);
+        state.spawn(Spawn::blueprint("Caltrops").at(3, 1)).unwrap();
+        let goblin = thing("goblin")
+            .health(100)
+            .hostile()
+            .at(2, 1)
+            .make(&mut state);
+        (state, goblin)
+    }
+
+    fn health_of(state: &GameState, who: Entity) -> i32 {
+        state
+            .world
+            .get::<&crate::entity::Health>(who)
+            .unwrap()
+            .current
+    }
+
+    #[test]
+    fn a_goblin_that_steps_onto_caltrops_is_hurt_and_off_balance() {
+        let (mut state, goblin) = goblin_at_caltrops();
+        state.run(
+            crate::command::Move {
+                actor: goblin,
+                dir: crate::input::Dir::E,
+            }
+            .into(),
+        );
+        assert!(health_of(&state, goblin) < 100, "the caltrops hurt it");
+        assert!(
+            !crate::effect::openings(&state.world, goblin, state.now).is_empty(),
+            "and it is off balance"
+        );
+    }
+
+    #[test]
+    fn a_goblin_shoved_onto_caltrops_is_not_hurt() {
+        let (mut state, goblin) = goblin_at_caltrops();
+        state.run(
+            crate::verbs::Ride {
+                actor: state.player,
+                target: goblin,
+                rider: crate::entity::Rider::Shove { tiles: 1 },
+            }
+            .into(),
+        );
+        let at = *state.world.get::<&Position>(goblin).unwrap();
+        assert_eq!((at.x, at.y), (3, 1), "it was shoved onto them");
+        assert_eq!(health_of(&state, goblin), 100);
+    }
+
+    #[test]
+    fn looking_at_a_patch_of_caltrops_says_it_hurts() {
+        let blueprints = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
+        let mut state = crate::state::tests::bare_state_with(blueprints);
+        state.spawn(Spawn::blueprint("Caltrops").at(3, 1)).unwrap();
+        let seen = crate::lore::inspect(&state, (3, 1)).unwrap();
+        assert!(
+            seen.lines.iter().any(|line| line.contains("hurts")),
+            "{:?}",
+            seen.lines
+        );
     }
 
     #[test]

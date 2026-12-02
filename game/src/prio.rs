@@ -48,6 +48,9 @@ pub const DESPERATE: i32 = 400;
 /// `Consider<Move>`: a fleer's `Stumbles` gives its step a chance to fail.
 pub const STUMBLES: i32 = 100;
 
+/// `Done<Move>` at `On`: a `Hazard` strikes whoever stepped onto its tile.
+pub const HAZARD: i32 = 100;
+
 /// `Done<Strike>`, a perfect dodge: a followed style's Riposte strikes back.
 pub const RIPOSTE: i32 = 100;
 

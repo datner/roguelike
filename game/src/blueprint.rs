@@ -27,10 +27,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::discovery::{self, Discovery, DiscoveryDef};
 use crate::entity::{
-    Ability, Called, Crumbles, Delivers, Descends, Desperate, Draws, Hardiness, Held, Keepsake,
-    Lasts, Lays, Made, Material, Natural, Note, Obscures, OffBalance, Opportunist, Quiet, Rallies,
-    Recipes, Roams, Salvage, Shatters, Skirmish, Skittish, Sleeps, SpellRiders, SprintAi, Stumbles,
-    TakesCover, Teaches, TechniqueAi, Verb, WindUp, Yields,
+    Ability, Called, Crumbles, Delivers, Descends, Desperate, Draws, Hardiness, Hazard, Held,
+    Keepsake, Lasts, Lays, Made, Material, Natural, Note, Obscures, OffBalance, Opportunist, Quiet,
+    Rallies, Recipes, Roams, Salvage, Shatters, Skirmish, Skittish, Sleeps, SpellRiders, SprintAi,
+    Stumbles, TakesCover, Teaches, TechniqueAi, Verb, WindUp, Yields,
 };
 use crate::entity::{
     Ammo, Appearance, Area, Armor, Binding, Blast, Bleeding, BlocksMovement, BloodCasting, Blow,

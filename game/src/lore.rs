@@ -214,6 +214,14 @@ pub fn inspect(state: &GameState, at: (i32, i32)) -> Option<Inspection> {
                     .find(|(_, pos, _)| here(pos))
                     .map(|(entity, ..)| entity)
             })
+            // Else a hazard, such as caltrops.
+            .or_else(|| {
+                world
+                    .query::<(hecs::Entity, &Position, &crate::entity::Hazard)>()
+                    .iter()
+                    .find(|(_, pos, _)| here(pos))
+                    .map(|(entity, ..)| entity)
+            })
     })?;
     // A ruin's epitaph comes first, under its name (docs/plans/telling.md, slice 5).
     let mut lines: Vec<String> = world
@@ -245,6 +253,14 @@ pub fn inspect(state: &GameState, at: (i32, i32)) -> Option<Inspection> {
     // Smoke says it hides and how long it stays (docs/plans/finds.md).
     if world.satisfies::<&crate::entity::Obscures>(thing) {
         lines.push("Nothing is seen into it or through it.".to_string());
+    }
+    // A hazard says it hurts (docs/plans/finds.md, slice 3).
+    if let Ok(hazard) = world.get::<&crate::entity::Hazard>(thing) {
+        lines.push(if hazard.opens {
+            "It hurts whoever steps on it and leaves them off balance.".to_string()
+        } else {
+            "It hurts whoever steps on it.".to_string()
+        });
     }
     if let Some(turns) = crate::laid::turns_left(state, thing) {
         lines.push(format!("It lasts {turns} more turns."));
