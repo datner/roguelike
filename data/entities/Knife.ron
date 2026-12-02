@@ -11,5 +11,7 @@
         Equippable(part: Hand),
         Weapon(min: 1, max: 2, stat: Agility, types: [Slashing]),
         Trains(["Dagger"]),
+        // Taken apart, it teaches its recipe, since a find may be one.
+        Salvage(recipe: "Knife"),
     ],
 )

@@ -4,10 +4,16 @@
 
 use std::path::Path;
 
+use hecs::Entity;
+use rand::RngExt;
 use rand_pcg::Pcg64;
 use serde::Deserialize;
 
 use crate::blueprint::{BlueprintError, BlueprintId, Blueprints, ComponentDef, ron_options};
+use crate::craft;
+use crate::entity::{Position, Quality};
+use crate::spawn::Spawn;
+use crate::state::GameState;
 
 fn any_floor() -> (u32, u32) {
     (1, u32::MAX)
@@ -19,7 +25,7 @@ fn any_floor() -> (u32, u32) {
 pub struct FindDef {
     #[serde(default)]
     pub blueprint: Option<String>,
-    /// A signature find (slice 7 makes it); until then `roll` skips it.
+    /// A signature find: made from the materials of here when rolled (`make`).
     #[serde(default)]
     pub recipe: Option<String>,
     /// None: `Rarities::commonest`.
@@ -140,15 +146,110 @@ fn applies(def: &FindDef, here: &Here) -> bool {
 }
 
 /// Rolls one thing found here: among the entries that apply, are at least `least` and carry any
-/// of `tags` (none: all), by `rarity::roll` on the caller's stream. A recipe entry is skipped
-/// until signature finds are made.
+/// of `tags` (none: all), by `rarity::roll` on the caller's stream. The entry is a blueprint or
+/// a recipe; `make` turns it into a thing.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the cache vault rolls with it (finds slice 8)")
+)]
 pub(crate) fn roll(
     blueprints: &Blueprints,
     here: &Here,
     least: Option<&str>,
     tags: &[String],
     rng: &mut Pcg64,
-) -> Option<BlueprintId> {
+) -> Option<FindDef> {
+    let at = pick(blueprints, here, least, tags, None, rng)?;
+    blueprints.finds().get(at).cloned()
+}
+
+/// Makes what `def` names at `at`: a blueprint entry is spawned as it is; a recipe entry draws
+/// each slot's material on the spawn stream from the materials of here that fit it (by id
+/// order) and is made by `craft::make` with no carrier and `Plain`. None when a slot has no
+/// material here that fits (`found` then rolls again).
+pub(crate) fn make(
+    state: &mut GameState,
+    def: &FindDef,
+    here: &Here,
+    at: (i32, i32),
+) -> Option<Entity> {
+    if let Some(name) = &def.blueprint {
+        return state.spawn(Spawn::blueprint(name).at(at.0, at.1)).ok();
+    }
+    let recipe = state
+        .blueprints
+        .recipes()
+        .iter()
+        .find(|recipe| Some(&recipe.name) == def.recipe.as_ref())?
+        .clone();
+    let materials = state
+        .blueprints
+        .dungeon(&here.dungeon)?
+        .materials(&here.phase, &state.blueprints);
+    let mut chosen = Vec::with_capacity(recipe.slots.len());
+    for slot in &recipe.slots {
+        let fits: Vec<BlueprintId> = materials
+            .iter()
+            .copied()
+            .filter(|&id| {
+                state.blueprints.by_id(id).is_some_and(|found| {
+                    found.components.iter().any(|part| {
+                        matches!(part, ComponentDef::Material(m)
+                            if slot.needs.iter().all(|need| m.0.contains(need)))
+                    })
+                })
+            })
+            .collect();
+        if fits.is_empty() {
+            return None;
+        }
+        chosen.push(fits[state.rngs.spawn.random_range(0..fits.len())]);
+    }
+    let product = craft::make(state, &recipe, &chosen, Quality::Plain, None)?;
+    state
+        .world
+        .insert_one(product, Position { x: at.0, y: at.1 })
+        .ok()?;
+    Some(product)
+}
+
+/// Rolls a find and makes it at `at`; a recipe nothing here fits rolls once more over the other
+/// entries, then gives up.
+pub(crate) fn found(
+    state: &mut GameState,
+    here: &Here,
+    least: Option<&str>,
+    tags: &[String],
+    at: (i32, i32),
+) -> Option<Entity> {
+    let mut skip = None;
+    for _ in 0..2 {
+        let index = pick(
+            &state.blueprints,
+            here,
+            least,
+            tags,
+            skip,
+            &mut state.rngs.spawn,
+        )?;
+        let def = state.blueprints.finds().get(index)?.clone();
+        if let Some(made) = make(state, &def, here, at) {
+            return Some(made);
+        }
+        skip = Some(index);
+    }
+    None
+}
+
+/// The index in the table of what `roll` picks, never `skip`'s.
+fn pick(
+    blueprints: &Blueprints,
+    here: &Here,
+    least: Option<&str>,
+    tags: &[String],
+    skip: Option<usize>,
+    rng: &mut Pcg64,
+) -> Option<usize> {
     let rarities = blueprints.rarities();
     let commonest = rarities.commonest();
     let rarity_of = |def: &FindDef| def.rarity.clone().unwrap_or_else(|| commonest.to_string());
@@ -158,18 +259,17 @@ pub(crate) fn roll(
         Some(name) => Some(place(name)?),
         None => None,
     };
-    let entries: Vec<(String, u32, BlueprintId)> = blueprints
+    let entries: Vec<(String, u32, usize)> = blueprints
         .finds()
         .iter()
-        .filter(|def| applies(def, here))
-        .filter(|def| tags.is_empty() || def.tags.iter().any(|tag| tags.contains(tag)))
-        .filter(|def| {
+        .enumerate()
+        .filter(|(at, _)| Some(*at) != skip)
+        .filter(|(_, def)| applies(def, here))
+        .filter(|(_, def)| tags.is_empty() || def.tags.iter().any(|tag| tags.contains(tag)))
+        .filter(|(_, def)| {
             floor.is_none_or(|floor| place(&rarity_of(def)).is_some_and(|own| own <= floor))
         })
-        .filter_map(|def| {
-            let id = blueprints.id(def.blueprint.as_deref()?)?;
-            Some((rarity_of(def), def.weight.unwrap_or(1), id))
-        })
+        .map(|(at, def)| (rarity_of(def), def.weight.unwrap_or(1), at))
         .collect();
     let pick = crate::rarity::roll(
         rarities,
@@ -233,13 +333,14 @@ mod tests {
     ) -> BTreeSet<BlueprintId> {
         (0..400u64)
             .filter_map(|seed| {
-                roll(
+                let def = roll(
                     blueprints,
                     here,
                     least,
                     tags,
                     &mut Pcg64::seed_from_u64(seed),
-                )
+                )?;
+                blueprints.id(def.blueprint.as_deref()?)
             })
             .collect()
     }
@@ -338,6 +439,171 @@ mod tests {
             .collect();
         let items: BTreeSet<_> = blueprints.items().into_iter().collect();
         assert_eq!(listed, items);
+    }
+
+    use crate::craft::{Crafting, Give, PropertyDef, RecipeDef, Slot};
+    use crate::dungeon::Scatter;
+    use crate::entity::{Focus, Material, Name, School};
+    use crate::state::tests::bare_state_seeded;
+
+    fn recipe_entry(recipe: &str) -> FindDef {
+        FindDef {
+            blueprint: None,
+            recipe: Some(recipe.into()),
+            ..entry("Shiv", "common")
+        }
+    }
+
+    /// A state whose test dungeon scatters a hot hard material and a flexible one in the
+    /// Embers only, and whose table has a staff recipe and, beside it, a plain `Shiv` when asked.
+    fn embers(seed: u64, with_shiv: bool) -> GameState {
+        let mut state = bare_state_seeded(seed);
+        let name = |n: &str| ComponentDef::Name(Name(n.into()));
+        let material = |props: &[&str]| {
+            vec![
+                name("scrap"),
+                ComponentDef::Item,
+                ComponentDef::Material(Material(props.iter().map(|p| p.to_string()).collect())),
+            ]
+        };
+        let property = |name: &str, gives: Vec<Give>| PropertyDef {
+            name: name.into(),
+            note: String::new(),
+            gives,
+        };
+        let scatter = |blueprint: &str| Scatter {
+            count: 1,
+            per_floor: 0,
+            phases: vec!["Embers".into()],
+            blueprint: Some(blueprint.into()),
+        };
+        let dungeon = crate::dungeon::Dungeon {
+            encounters: Vec::new(),
+            items: vec![scatter("Cinder"), scatter("Withy")],
+            ..crate::dungeon::tests::test_dungeon()
+        };
+        let mut table = vec![recipe_entry("Staff")];
+        if with_shiv {
+            table.push(entry("Shiv", "common"));
+        }
+        state.blueprints = state
+            .blueprints
+            .clone()
+            .with_rarities(rarities())
+            .with_crafting_unchecked(Crafting {
+                properties: vec![
+                    property("hard", vec![]),
+                    property("flexible", vec![]),
+                    property("hot", vec![Give::School(School::Pyromancy)]),
+                ],
+                recipes: vec![RecipeDef {
+                    name: "Staff".into(),
+                    makes: "Staff".into(),
+                    field: false,
+                    slots: vec![
+                        Slot {
+                            role: "core".into(),
+                            needs: vec!["hard".into()],
+                        },
+                        Slot {
+                            role: "haft".into(),
+                            needs: vec!["flexible".into()],
+                        },
+                    ],
+                    skills: Vec::new(),
+                    difficulty: 0,
+                }],
+            })
+            .with_unchecked(
+                "Staff",
+                vec![
+                    name("staff"),
+                    ComponentDef::Item,
+                    ComponentDef::Focus(Focus {
+                        school: School::Arcane,
+                        range: 0,
+                        power: 0,
+                        damage: 0,
+                    }),
+                ],
+            )
+            .with_unchecked("Cinder", material(&["hard", "hot"]))
+            .with_unchecked("Withy", material(&["flexible"]))
+            .with_dungeons(std::collections::BTreeMap::from([(
+                "Test".to_string(),
+                dungeon,
+            )]))
+            .expect("dungeon loads")
+            .with_finds(table)
+            .expect("table loads");
+        state
+    }
+
+    #[test]
+    fn a_staff_found_in_the_embers_is_a_pyromancy_focus() {
+        let mut state = embers(1, false);
+        let staff = found(&mut state, &here(), None, &[], (3, 3)).expect("a staff");
+        let school = state.world.get::<&Focus>(staff).expect("a focus").school;
+        assert_eq!(school, School::Pyromancy);
+        let at = *state.world.get::<&Position>(staff).expect("lies somewhere");
+        assert_eq!((at.x, at.y), (3, 3));
+    }
+
+    #[test]
+    fn a_recipe_nothing_here_fits_rolls_another_entry_or_nothing() {
+        let rime = Here {
+            phase: "Rime".into(),
+            ..here()
+        };
+        for seed in 0..30 {
+            let mut alone = embers(seed, false);
+            assert_eq!(found(&mut alone, &rime, None, &[], (3, 3)), None);
+            let mut beside = embers(seed, true);
+            let shiv = found(&mut beside, &rime, None, &[], (3, 3)).expect("the shiv");
+            assert!(beside.world.get::<&Focus>(shiv).is_err());
+        }
+    }
+
+    #[test]
+    fn the_same_seed_finds_the_same() {
+        let describe = |seed| {
+            let mut state = embers(seed, true);
+            (0..8)
+                .map(|n| {
+                    let at = (2 + n, 2);
+                    let found = found(&mut state, &here(), None, &[], at);
+                    found.map(|e| {
+                        let focus = state.world.get::<&Focus>(e).ok().map(|f| f.school);
+                        (state.world.get::<&Name>(e).map(|n| n.0.clone()).ok(), focus)
+                    })
+                })
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(describe(7), describe(7));
+    }
+
+    #[test]
+    fn a_signature_find_taken_apart_teaches_its_recipe() {
+        let blueprints = Blueprints::load(&crate::testkit::data()).expect("content loads");
+        let mut seen = 0;
+        for def in blueprints.finds().iter().filter(|def| def.recipe.is_some()) {
+            let name = def.recipe.as_deref().unwrap_or_default();
+            let recipe = blueprints
+                .recipes()
+                .iter()
+                .find(|recipe| recipe.name == name)
+                .expect("a checked recipe");
+            let product = blueprints.get(&recipe.makes).expect("the product");
+            assert!(
+                product
+                    .components
+                    .iter()
+                    .any(|part| matches!(part, ComponentDef::Salvage(s) if s.recipe.as_deref() == Some(name))),
+                "{name} has no Salvage naming itself"
+            );
+            seen += 1;
+        }
+        assert!(seen > 0, "the table has no signature finds");
     }
 
     #[test]

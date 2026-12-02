@@ -14,6 +14,10 @@
     (blueprint: Some("KnottedRope"), rarity: Some("uncommon"), weight: Some(1), tags: ["tool"]),
     (blueprint: Some("CaltropBag"), rarity: Some("uncommon"), weight: Some(1), tags: ["tool"]),
     (blueprint: Some("SmokePot"), rarity: Some("uncommon"), weight: Some(1), tags: ["tool"]),
+    // Signature finds: made when rolled from the materials of the place (`[Claude] draft`).
+    (recipe: Some("Knife"), rarity: Some("rare"), weight: Some(1), tags: ["blade"]),
+    (recipe: Some("Staff"), rarity: Some("rare"), weight: Some(1), tags: ["focus"]),
+    (recipe: Some("Charm"), rarity: Some("rare"), weight: Some(1), tags: ["charm"]),
     (blueprint: Some("Javelin"), rarity: Some("common"), weight: Some(1)),
     (blueprint: Some("KickingPrimer"), rarity: Some("common"), weight: Some(1)),
     (blueprint: Some("Lantern"), rarity: Some("common"), weight: Some(1)),

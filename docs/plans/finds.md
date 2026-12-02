@@ -3,7 +3,7 @@ permalink: roguelike/plans/finds
 title: finds
 type: plan
 status: open
-open_slices: 3
+open_slices: 2
 ---
 
 # Plan: finds — things found change the dive
@@ -131,7 +131,7 @@ Done when: those tests pass; `scripts/check.sh --changed` green.
 
 Done when: those tests pass; `scripts/check.sh --changed` green.
 
-### 7. Signature finds — open (development)
+### 7. Signature finds — done (development)
 
 - `Dungeon::materials(&self, phase, blueprints) -> Vec<BlueprintId>` (Decisions; sorted by id).
 - `find::roll` now rolls `recipe` entries; `find::make(state, def, here, at) -> Option<Entity>` draws each slot's material on the spawn stream and calls `craft::make` with `Quality::Plain`, placing the product at `at`; a slot nothing fits rerolls once over the other entries.

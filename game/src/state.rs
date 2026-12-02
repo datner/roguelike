@@ -669,8 +669,9 @@ impl GameState {
                 floor,
                 phase: phase.clone(),
             };
-            self.scatter_with(any, from, |blueprints, rng| {
-                crate::find::roll(blueprints, &here, None, &[], rng)
+            self.scatter_with(any, from, |state, at| {
+                crate::find::found(state, &here, None, &[], at);
+                Ok(())
             })?;
         }
         for scatter in here {
@@ -823,18 +824,19 @@ impl GameState {
         if pool.is_empty() {
             return Ok(());
         }
-        self.scatter_with(count, from, |_, rng| {
-            Some(pool[rng.random_range(0..pool.len())])
+        self.scatter_with(count, from, |state, (x, y)| {
+            let id = pool[state.rngs.spawn.random_range(0..pool.len())];
+            state.spawn(Spawn::id(id).at(x, y)).map(|_| ())
         })
     }
 
-    /// `count` items, a position found first and then each picked by `pick`, both on the spawn
-    /// stream; a pick of nothing leaves the position empty.
+    /// `count` items, a position found first and then each put there by `place`, both on the
+    /// spawn stream; a place that spawns nothing leaves the position empty.
     fn scatter_with(
         &mut self,
         count: usize,
         from: (i32, i32),
-        mut pick: impl FnMut(&Blueprints, &mut rand_pcg::Pcg64) -> Option<crate::blueprint::BlueprintId>,
+        mut place: impl FnMut(&mut GameState, (i32, i32)) -> Result<(), BlueprintError>,
     ) -> Result<(), BlueprintError> {
         for _ in 0..count {
             let occupied: Vec<(i32, i32)> = self
@@ -852,9 +854,7 @@ impl GameState {
             ) else {
                 break;
             };
-            if let Some(id) = pick(&self.blueprints, &mut self.rngs.spawn) {
-                self.spawn(Spawn::id(id).at(x, y))?;
-            }
+            place(self, (x, y))?;
         }
         Ok(())
     }

@@ -5,7 +5,7 @@ use std::path::Path;
 
 use serde::Deserialize;
 
-use crate::blueprint::{BlueprintError, Blueprints, ron_options};
+use crate::blueprint::{BlueprintError, BlueprintId, Blueprints, ComponentDef, ron_options};
 use rand_pcg::Pcg64;
 
 use crate::map::{Map, Tile};
@@ -80,6 +80,46 @@ impl Dungeon {
         (floor..self.floors)
             .find(|&at| self.is_landing(at))
             .unwrap_or(self.floors)
+    }
+
+    /// The materials of here, by blueprint id: every material its named scatters lay in
+    /// `phase`, plus every material its encounters in `phase` yield (docs/plans/finds.md).
+    /// What a signature find is made from, so the phase leans the finds through data only.
+    pub fn materials(&self, phase: &str, blueprints: &Blueprints) -> Vec<BlueprintId> {
+        let is_material = |name: &str| {
+            blueprints.get(name).is_some_and(|found| {
+                found
+                    .components
+                    .iter()
+                    .any(|part| matches!(part, ComponentDef::Material(_)))
+            })
+        };
+        let mut names: Vec<&str> = self
+            .items
+            .iter()
+            .filter(|scatter| scatter.in_phase(phase))
+            .filter_map(|scatter| scatter.blueprint.as_deref())
+            .collect();
+        for encounter in self.encounters.iter().filter(|e| e.in_phase(phase)) {
+            for member in &encounter.members {
+                let Some(creature) = blueprints.get(&member.blueprint) else {
+                    continue;
+                };
+                for part in &creature.components {
+                    if let ComponentDef::Yields(yields) = part {
+                        names.extend(yields.0.iter().map(|entry| entry.blueprint.as_str()));
+                    }
+                }
+            }
+        }
+        let mut ids: Vec<BlueprintId> = names
+            .into_iter()
+            .filter(|name| is_material(name))
+            .filter_map(|name| blueprints.id(name))
+            .collect();
+        ids.sort();
+        ids.dedup();
+        ids
     }
 }
 
