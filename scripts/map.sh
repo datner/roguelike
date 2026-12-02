@@ -8,7 +8,8 @@
 #                                 it fresh.
 #   scripts/map.sh --sigs PATH... prints every pub item's signature in the given
 #                                 files or directories, for the modules a task
-#                                 touches.
+#                                 touches. Run it alone in its Bash call:
+#                                 piping it into head/rg is blocked.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export LC_ALL=C

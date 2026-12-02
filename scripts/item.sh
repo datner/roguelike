@@ -9,6 +9,9 @@
 #   scripts/item.sh --range NAME [PATH...]  only `path offset=N limit=M`, for
 #                                           the Read that an Edit needs first
 #
+# NAME is a bare name or Type::method, never a module path (`rarity::tests::x`
+# exits 2). Run it alone in its Bash call: piping it into head/rg is blocked.
+#
 # Why: agents read a function by guessing a Read window (limit 150 "to be
 # safe"), paying for the lines around it, or by three LSP calls. This is one
 # call and exactly the item. An impl, trait or mod longer than BIG lines is
