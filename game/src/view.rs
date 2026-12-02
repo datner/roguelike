@@ -98,6 +98,8 @@ pub struct ItemView {
     pub lesson: bool,
     /// It can be taken apart (it has a `Salvage` part).
     pub salvage: bool,
+    /// It can be used on the spot (a `Descends` rope): the inventory's `u`.
+    pub usable: bool,
     /// What it does, a line per part, for a panel's details.
     pub facts: Vec<String>,
 }
@@ -144,6 +146,9 @@ pub(crate) fn facts(state: &GameState, item: Entity) -> Vec<String> {
         facts.push(format!(
             "Thrown, it breaks: {kinds} {min}\u{2013}{max} to {who} within {radius}"
         ));
+    }
+    if world.satisfies::<&crate::entity::Descends>(item) {
+        facts.push("climb down beside a chasm; a foe beside you strikes as you go".to_string());
     }
     if let Ok(l) = world.get::<&Launcher>(item) {
         let (range, steady, stat) = (l.range, l.steady, l.stat.abbr());
@@ -229,6 +234,7 @@ impl ItemView {
                 || world.satisfies::<&crate::entity::Memoir>(item)
                 || world.satisfies::<&crate::entity::Reveals>(item),
             salvage: world.satisfies::<&crate::entity::Salvage>(item),
+            usable: world.satisfies::<&crate::entity::Descends>(item),
             trains: skill::of_item(world, book, item)
                 .into_iter()
                 .filter_map(|id| book.get(id).map(|def| def.name.clone()))

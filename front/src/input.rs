@@ -17,6 +17,8 @@ pub enum OverlayInput {
     Study,
     /// Take the selected item apart.
     Salvage,
+    /// Use the selected item on the spot (a rope, beside a chasm).
+    Use,
     Close,
     /// Show the inventory view, or close if it is showing.
     Inventory,

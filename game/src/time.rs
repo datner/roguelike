@@ -228,6 +228,20 @@ pub fn take_turn(state: &mut GameState, action: PlayerAction) {
                 item,
             })
         }
+        PlayerAction::Use(item) => {
+            let Some(item) = item.find(&state.world, &carried(state)) else {
+                state.log.push("You do not carry that.");
+                return;
+            };
+            if !state.world.satisfies::<&crate::entity::Descends>(item) {
+                state.log.push("You can't use that.");
+                return;
+            }
+            Command::from(crate::climb::ClimbDown {
+                actor: player,
+                item,
+            })
+        }
         PlayerAction::Craft { recipe, inputs } => {
             let carried = carried(state);
             let mut found = [None; crate::craft::MAX_SLOTS];

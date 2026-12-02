@@ -8,6 +8,7 @@ use crate::action::{
     Why,
 };
 use crate::ammo;
+use crate::climb;
 use crate::combat;
 use crate::cost;
 use crate::damage::Damage;
@@ -144,6 +145,8 @@ pub(crate) enum Command {
     Sink(verbs::Sink, Option<Cause>),
     Sprint(verbs::Sprint, Option<Cause>),
     Descend(verbs::Descend, Option<Cause>),
+    /// Use a knotted rope beside a chasm: climb down to the next floor.
+    ClimbDown(climb::ClimbDown, Option<Cause>),
     Ascend(verbs::Ascend, Option<Cause>),
     WaitForPhase(verbs::WaitForPhase, Option<Cause>),
     FollowStyle(verbs::FollowStyle, Option<Cause>),
@@ -224,6 +227,7 @@ impl Command {
             Command::Sink(verb, None) => Command::Sink(verb, cause),
             Command::Sprint(verb, None) => Command::Sprint(verb, cause),
             Command::Descend(verb, None) => Command::Descend(verb, cause),
+            Command::ClimbDown(verb, None) => Command::ClimbDown(verb, cause),
             Command::Ascend(verb, None) => Command::Ascend(verb, cause),
             Command::WaitForPhase(verb, None) => Command::WaitForPhase(verb, cause),
             Command::FollowStyle(verb, None) => Command::FollowStyle(verb, cause),
@@ -315,6 +319,7 @@ fn drain(state: &mut GameState) {
             Command::Sink(verb, cause) => bracket(state, verb, cause),
             Command::Sprint(verb, cause) => bracket(state, verb, cause),
             Command::Descend(verb, cause) => bracket(state, verb, cause),
+            Command::ClimbDown(verb, cause) => bracket(state, verb, cause),
             Command::Ascend(verb, cause) => bracket(state, verb, cause),
             Command::WaitForPhase(verb, cause) => bracket(state, verb, cause),
             Command::FollowStyle(verb, cause) => bracket(state, verb, cause),
@@ -689,6 +694,7 @@ fn apply_unbracketed(state: &mut GameState, command: Command) {
         | Command::Sink(..)
         | Command::Sprint(..)
         | Command::Descend(..)
+        | Command::ClimbDown(..)
         | Command::Ascend(..)
         | Command::WaitForPhase(..)
         | Command::FollowStyle(..)
@@ -859,6 +865,13 @@ pub(crate) fn reject_input(state: &mut GameState, command: &Command) -> bool {
                 return false;
             }
             state.log.push(refusal);
+        }
+        Command::ClimbDown(verb, _) => {
+            let Some(why) = crate::action::preview(state, verb).refused else {
+                return false;
+            };
+            let words = state.blueprints.reasons().words(why.reason, "", "");
+            state.log.push(words);
         }
         Command::Equip(Equip { actor, item, part }, _) => {
             let Err(message) = equipment::plan_equip(state, actor, item, part) else {

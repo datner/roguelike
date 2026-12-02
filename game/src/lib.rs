@@ -30,6 +30,7 @@ pub mod area;
 pub mod balance;
 pub mod camera;
 pub mod camp;
+mod climb;
 pub mod combat;
 pub mod command;
 pub mod cost;

@@ -11,6 +11,7 @@
     (blueprint: Some("EmberCirclet"), rarity: Some("common"), weight: Some(1)),
     (blueprint: Some("FencingManual"), rarity: Some("common"), weight: Some(1)),
     (blueprint: Some("FireFlask"), rarity: Some("uncommon"), weight: Some(1), tags: ["tool"]),
+    (blueprint: Some("KnottedRope"), rarity: Some("uncommon"), weight: Some(1), tags: ["tool"]),
     (blueprint: Some("Javelin"), rarity: Some("common"), weight: Some(1)),
     (blueprint: Some("KickingPrimer"), rarity: Some("common"), weight: Some(1)),
     (blueprint: Some("Lantern"), rarity: Some("common"), weight: Some(1)),

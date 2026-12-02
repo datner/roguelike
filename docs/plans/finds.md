@@ -3,7 +3,7 @@ permalink: roguelike/plans/finds
 title: finds
 type: plan
 status: open
-open_slices: 7
+open_slices: 6
 ---
 
 # Plan: finds — things found change the dive
@@ -46,7 +46,7 @@ Everything found says, when looked at, what it does, in full; nothing is identif
 - [decision] **Caltrops are a hazard on a tile**: the laid `Caltrops` thing (Position, Appearance, no `Item`) carries a new part `Hazard { min, max, types, opens: bool }`. It hears `Done<Move>` at `Side::On` (the tile's things hear a move onto it, ADR 0037's lava hazard is the model in `testkit.rs`) and pushes `Damage` (cause the hazard, combat stream) and, with `opens`, `ApplyEffect(OffBalance)` on the mover: an opening. A forced move (`relocate` from a shove) is no `Move`, so a shove onto caltrops harms nothing. They stay for the floor. Every creature walks onto them alike; the player's auto-explore and travel route around a known hazard tile (`explore.rs` treats it as closed), and the step warning (`fights-2`'s) warns of one.
 - [decision] **Smoke blocks sight, not walking**: the laid `Smoke` thing carries `Obscures` and `Lasts { start, duration }` (ADR 0006; its end is read, never ticked). `fov::update` treats a tile holding an active `Obscures` thing as opaque: nothing is seen through or into it, by the player or (through the same view, ADR 0007) by any creature; a missile still flies through. An expired smoke is despawned by a `Timer` whose applier re-checks `Lasts` and no-ops when stale. Lights still light it. `gui` draws an active smoke tile as a grey `▒` over what lies there.
 - [why] Smoke is the tool for archers and shamans: the fights the owner's floors cost HP in are ranged, and breaking sight is an answer melee lacks.
-- [decision] **The knotted rope climbs down a chasm**: an item with a new part `Descends`, used from the inventory (`u`, a new inventory action through `PlayerAction::Use { item }`, the `add-ui` skill). A new verb `ClimbDown { actor, item }` (cost `cost::CLIMB`): refused with `no_chasm` unless a `Tile::Chasm` is next to the actor, with `no_floor_below` on a dungeon's bottom; its Do uses the rope up and descends as the stairs do (`dive::descend`), arriving where stairs down arrive. It provokes as a step does (`Verb::provokes`), so a foe beside you gets its free blow.
+- [decision] **The knotted rope climbs down a chasm**: an item with a new part `Descends`, used from the inventory (`u`, a new inventory action through `PlayerAction::Use { item }`, the `add-ui` skill). A new verb `ClimbDown { actor, item }` (cost `cost::CLIMB`): refused with `no_chasm` unless a `Tile::Chasm` is next to the actor, with `no_floor_below` on a dungeon's bottom; its Do uses the rope up and descends as the stairs do (`dive::descend`), arriving where stairs down arrive. It provokes as a shot does (`Verb::provokes`, `Provoked::Shot`: a step only provokes the foes it leaves, and no one is left by a chasm tile), so a foe beside you gets its free blow.
 - [why] The rope escapes a fight, and the free blow is its price: an escape that costs nothing would be the answer to every fight.
 - [decision] **Signature finds come from new gives**, so a property changes behaviour, not only a number. `Give` gains `Rider(effect)` (an `OnHit` entry on a `Weapon` product: its melee blows that deal damage apply that effect), `Resist(kind, n)` (adds to an `Armor` product's resistance to `kind`) and `School(school)` (sets a `Focus` product's school). As before, an edit to a part the product lacks does nothing. Properties gain them in data: `hot` gives `School(Pyromancy)` and `Resist(Fire, 2)` beside `Kind(Fire)`; `cold` gives `Resist(Cold, 2)` beside `Kind(Cold)`; new `barbed` gives `Rider(Bleeding)`; new `heavy` gives `Rider(OffBalance)` (numbers `[Claude] draft`).
 - [decision] **New materials and recipes** (all `[Claude] draft`): `RatTooth` (hard, barbed; rats yield it), `Ironstone` (hard, heavy; the Caves scatter one, the Castle two), `Staff` (workbench, Smithing; `core`: anything hard, `haft`: anything flexible; makes `Staff`: a two-handed blunt `Weapon` with `Focus(school: Arcane)`), `Charm` (workbench, Smithing; `bead`: anything hard, `cord`: anything flexible; makes `Charm`: worn on the neck, `Armor` of nothing). Every recipe product's blueprint carries `Salvage` naming its recipe, so a signature find taken apart teaches how to make more (the `salvage` plan).
@@ -108,9 +108,9 @@ Design: it changes what `fov` sees, which every perception, light and the gui re
 
 Done when: those tests and `scripts/shots.sh --check` pass; `scripts/check.sh --changed` green.
 
-### 5. The knotted rope — open (development)
+### 5. The knotted rope — done (development)
 
-- `Descends` (item part), `PlayerAction::Use { item: ItemRef }`, `ClimbDown { actor, item }` verb (`add-command`), `cost::CLIMB` (a step's cost), reasons `no_chasm` and `no_floor_below` in `data/reasons.ron`; `Verb::provokes` as a step.
+- `Descends` (item part), `PlayerAction::Use { item: ItemRef }`, `ClimbDown { actor, item }` verb (`add-command`), `cost::CLIMB` (a step's cost), reasons `no_chasm` and `no_floor_below` in `data/reasons.ron`; `Verb::provokes` as a shot (`Provoked::Shot`: every foe in reach strikes; a step's only strikes from the foes it leaves, and a chasm tile leaves none). Built as `PlayerAction::Use(ItemRef)`.
 - `front`: the inventory's `u` on an item with `Descends` (the `add-ui` skill: key, help screen, status hint); `gui` draws nothing new. README Controls gains `u`.
 - Content: `KnottedRope` (`&`, hemp brown; `Item`, `Descends`); finds.ron `uncommon`, `["tool"]`; `lore::inspect` line (Decisions).
 - Tests: beside a chasm, using the rope arrives on the next floor and the rope is gone; away from one, refused with `no_chasm`, no time spent; on the bottom, `no_floor_below`; a goblin beside the climber gets its free blow first, and a blow that kills interrupts the climb.

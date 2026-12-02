@@ -1,0 +1,10 @@
+// A tool: used beside a chasm, it is knotted fast and climbed down to the next
+// floor (docs/plans/finds.md). A foe beside you strikes as you go.
+(
+    components: [
+        Name("knotted rope"),
+        Appearance(glyph: '&', fg: (150, 105, 60), bg: (0, 0, 0)),
+        Item,
+        Descends,
+    ],
+)

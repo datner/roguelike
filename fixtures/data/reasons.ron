@@ -28,4 +28,6 @@
     (name: "sky_holds", says: "The sky will not turn yet."),
     (name: "pinned", says: "You are held where you stand."),
     (name: "way_shut", says: "The way west is drifted shut."),
+    (name: "no_chasm", says: "There is no chasm beside you."),
+    (name: "no_floor_below", says: "There is nothing below to climb down to."),
 ]

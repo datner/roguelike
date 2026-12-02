@@ -68,6 +68,10 @@ macro_rules! with_components {
                 /// Item part: thrown, it breaks where it lands and bursts its
                 /// `SpellDamage` over its `Area` instead of resting there.
                 Shatters,
+                /// Item part: used from the inventory beside a chasm, it is
+                /// used up and its user climbs down to the next floor
+                /// (`climb::ClimbDown`).
+                Descends,
             ],
             state_markers: [Dead, Found, Sprinting, Dozing, Noted, Left, Steadied],
             resolved: [
@@ -1163,6 +1167,10 @@ pub struct Crumbles;
 /// bursts its `SpellDamage` over its `Area` (`ranged::Land`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Shatters;
+
+/// Marker (docs/plans/finds.md): a tool used beside a chasm to climb down it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Descends;
 
 /// Item part (docs/plans/legacy.md): studying it raises each skill to at
 /// most this level, never lowering one. By skill name, like the record it

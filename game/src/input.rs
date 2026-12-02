@@ -152,6 +152,8 @@ pub enum PlayerAction {
     /// Take a carried item apart (`craft::salvage`): it is used up, what it returns
     /// is carried, and its recipe is learned the first time.
     Salvage(ItemRef),
+    /// Use a carried item that is used on the spot (a knotted rope, beside a chasm).
+    Use(ItemRef),
     /// A turn of drills with what you wield; see `training::practice_step`.
     Practice,
     /// Close an open door beside you.

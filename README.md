@@ -309,7 +309,7 @@ In game:
   over the map. `Tab`/`Shift-Tab` cycle views, `j`/`k` or arrows select (long lists
   scroll), `Esc`/`q` closes (pressing the open view's key again also
   closes).
-  - Inventory: `Enter` equips on the first part that fits, `d` drops, `x` takes a thing apart, if it can be: the materials it is made of, and the first time, how to make it.
+  - Inventory: `Enter` equips on the first part that fits, `d` drops, `x` takes a thing apart, if it can be: the materials it is made of, and the first time, how to make it; `u` uses a thing that is used on the spot (a knotted rope, beside a chasm: climb down to the next floor, though a foe beside you strikes as you go).
     On an arrow: `n` nocks it on your bow (a turn, and it overrides the
     quiver: use it for special arrows), `v` puts it in your quiver.
     Item rows say which skills using the item trains.

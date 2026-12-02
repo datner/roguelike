@@ -44,6 +44,8 @@ pub const CLOSE: i64 = STANDARD;
 pub const OPEN_DOOR: i64 = STANDARD + STANDARD / 2;
 /// Taking the stairs, either way: a step.
 pub const STAIRS: i64 = MOVE;
+/// Knotting a rope and going down it: a step's cost.
+pub const CLIMB: i64 = MOVE;
 /// Waiting for a phase: one action, however long the wait (time is neutral).
 pub const WAIT_FOR_PHASE: i64 = STANDARD;
 /// Fetching a special arrow from the pack: the price of overriding the
