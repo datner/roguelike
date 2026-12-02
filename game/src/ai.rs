@@ -1581,6 +1581,38 @@ mod tests {
         );
     }
 
+    /// Smoke from the content between the player and the archer: it does not
+    /// draw while the smoke lasts, and draws again once it has lasted out.
+    #[test]
+    fn an_archer_does_not_shoot_through_smoke_until_it_lasts_out() {
+        let (mut state, archer) = archer_at(Position { x: 6, y: 1 });
+        crate::fov::update(&mut state);
+        assert_eq!(
+            decide(&state, archer),
+            Command::from(crate::verbs::Draw(archer)),
+            "in the clear it draws"
+        );
+        let puff = state
+            .spawn(Spawn::blueprint("Smoke").with(Position { x: 3, y: 1 }))
+            .unwrap();
+        crate::fov::update(&mut state);
+        assert_ne!(
+            decide(&state, archer),
+            Command::from(crate::verbs::Draw(archer)),
+            "behind smoke it does not"
+        );
+        let lasts = *state.world.get::<&crate::entity::Lasts>(puff).unwrap();
+        state.now = lasts.end();
+        state.run(crate::verbs::LastOut(puff).into());
+        assert!(!state.world.contains(puff));
+        crate::fov::update(&mut state);
+        assert_eq!(
+            decide(&state, archer),
+            Command::from(crate::verbs::Draw(archer)),
+            "once it lasts out it draws"
+        );
+    }
+
     /// Where an archer's `decide` steps to, if it steps.
     fn step_of(state: &GameState, archer: Entity) -> Option<(i32, i32)> {
         let Command::Move(Move { dir, .. }, _) = decide(state, archer) else {

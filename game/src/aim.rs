@@ -247,17 +247,24 @@ pub fn aim(state: &GameState, shot: Shot, at: (i32, i32)) -> Option<Aim> {
         Shot::Cast(_) | Shot::Technique(_) => None,
     };
     // A flask breaks where the flight ends, so the preview marks its burst.
-    let blast = match shot {
-        Shot::Throw(item) => item
-            .find(&state.world, &held(state))
-            .and_then(|item| crate::spell::blast_of(&state.world, item)),
+    let thrown = match shot {
+        Shot::Throw(item) => item.find(&state.world, &held(state)),
         _ => None,
     };
-    let (area, burst_caught) = blast.map_or((Vec::new(), None), |blast| {
+    let blast = thrown.and_then(|item| crate::spell::blast_of(&state.world, item));
+    let (area, burst_caught) = if let Some(blast) = blast {
         let (tiles, caught) =
             crate::spell::blast_cover(state, state.player, &blast, flight.landing);
         (tiles, Some(caught.len()))
-    });
+    } else if let Some((_, lays)) = thrown
+        .filter(|&item| state.world.satisfies::<&crate::entity::Shatters>(item))
+        .and_then(|item| crate::laid::lays_of(state, item))
+    {
+        // A pot that only lays (smoke) has no blast; it marks what it fills.
+        (crate::laid::covered(state, lays, flight.landing), None)
+    } else {
+        (Vec::new(), None)
+    };
     Some(Aim {
         provokes: match shot_action {
             Some(action) if problem.is_none() => {

@@ -12,7 +12,7 @@ use crate::testing::{WINDOW, harness, press_key, set_clock, setup, type_text, wi
 use super::*;
 
 /// Every shot, in the order they render.
-const SHOTS: [&str; 45] = [
+const SHOTS: [&str; 46] = [
     "menu",
     "origins",
     "play",
@@ -58,6 +58,7 @@ const SHOTS: [&str; 45] = [
     "hint",
     "log-back",
     "log-colour",
+    "smoke",
 ];
 
 /// The `fx` sheet: this many frames, this far apart, from when the effects
@@ -228,6 +229,22 @@ fn terrain_scene(pit: bool) -> Harness<'static, App> {
         game::testing::lay_shapes(&mut state, at, 11)
     };
     game::testing::put_player(&mut state, middle);
+    game::take_turn(&mut state, game::PlayerAction::Wait);
+    std::fs::create_dir_all(&setup.saves_dir).unwrap();
+    let save = front::saves::path(&setup.saves_dir, "hero").unwrap();
+    std::fs::write(save, game::save::to_ron(&state).unwrap()).unwrap();
+    let mut harness = harness(App::new(setup, Some("hero".into())));
+    harness.state_mut().effects.still = true;
+    harness.step();
+    harness
+}
+
+/// A smoke pot's patch (docs/plans/finds.md) a few tiles east of the hero on
+/// the first floor: `▒` over the ground, nothing seen behind it.
+fn smoke_scene() -> Harness<'static, App> {
+    let setup = setup("shot-smoke");
+    let mut state = first_floor(&setup);
+    game::testing::lay_smoke(&mut state, 3);
     game::take_turn(&mut state, game::PlayerAction::Wait);
     std::fs::create_dir_all(&setup.saves_dir).unwrap();
     let save = front::saves::path(&setup.saves_dir, "hero").unwrap();
@@ -450,6 +467,9 @@ fn scene(name: &str) -> Harness<'static, App> {
     }
     if name == "camp" {
         return camp_scene();
+    }
+    if name == "smoke" {
+        return smoke_scene();
     }
     if name == "terrain" || name == "pit" {
         return terrain_scene(name == "pit");

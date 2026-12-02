@@ -13,6 +13,45 @@ pub fn give(state: &mut GameState, name: &str) -> Option<ItemRef> {
     ItemRef::of(&state.world, thing)
 }
 
+/// A smoke pot's patch (radius 2) `ahead` tiles east of the player, drawn as
+/// `Smoke.ron` does (the frozen `fixtures/data/` has no `Smoke`): a
+/// frontend's shot of smoke.
+pub fn lay_smoke(state: &mut GameState, ahead: i32) {
+    let Ok(from) = state
+        .world
+        .get::<&crate::entity::Position>(state.player)
+        .map(|p| (p.x, p.y))
+    else {
+        return;
+    };
+    let at = (from.0 + ahead, from.1);
+    use crate::cell::Rgb;
+    use crate::entity::{Appearance, Area, Hits, Lasts, Name, Obscures, Shape};
+    use crate::time::Tick;
+    let area = Area {
+        shape: Shape::Burst { radius: 2 },
+        hits: Hits::All,
+        falloff: 0,
+    };
+    for (x, y) in crate::laid::covered(state, area, at) {
+        let puff = Spawn::blank()
+            .with(Name("smoke".into()))
+            .with(Appearance {
+                glyph: '▒',
+                fg: Rgb(150, 150, 150),
+                bg: Rgb(0, 0, 0),
+                sprite: None,
+            })
+            .with(Obscures)
+            .with(Lasts {
+                start: Tick(0),
+                duration: 2000,
+            })
+            .at(x, y);
+        let _ = state.spawn(puff);
+    }
+}
+
 /// The player stands at `at`, on whatever is there.
 pub fn put_player(state: &mut GameState, at: (i32, i32)) {
     let player = state.player;

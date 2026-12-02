@@ -30,12 +30,20 @@ pub(crate) fn lays_of(state: &GameState, item: Entity) -> Option<(String, Area)>
 /// Spawns one `blueprint` on each tile of `area` round `at` that is open and
 /// holds no blocking thing, in footprint order. Called from `Land`'s Do.
 pub(crate) fn lay(state: &mut GameState, blueprint: &str, area: Area, at: (i32, i32)) {
-    for (x, y) in ground(state, area, at) {
-        if !Tile::is_open(state.map.get(x, y)) || crate::command::thing_blocks(state, (x, y)) {
-            continue;
-        }
+    for (x, y) in covered(state, area, at) {
         let _ = state.spawn(Spawn::blueprint(blueprint).at(x, y));
     }
+}
+
+/// The tiles `lay` fills: `ground` less what is shut or blocked. The aim
+/// preview marks these, so it and the laying agree.
+pub(crate) fn covered(state: &GameState, area: Area, at: (i32, i32)) -> Vec<(i32, i32)> {
+    ground(state, area, at)
+        .into_iter()
+        .filter(|&(x, y)| {
+            Tile::is_open(state.map.get(x, y)) && !crate::command::thing_blocks(state, (x, y))
+        })
+        .collect()
 }
 
 /// A new thing's `Lasts` starts now, and its end is scheduled (`spawn`).
@@ -144,6 +152,65 @@ mod tests {
         assert!(!state.world.contains(puff), "it lasts out");
         crate::fov::update(&mut state);
         assert!(crate::ai::can_see_player(&state.sight(), archer));
+    }
+
+    /// The shipped smoke pot in the player's pack, in the hand-built room.
+    fn pot_state() -> (GameState, crate::ItemRef) {
+        let blueprints = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
+        let mut state = crate::state::tests::bare_state_with(blueprints);
+        let player = state.player;
+        let pot = state
+            .spawn(Spawn::blueprint("SmokePot").carried_by(player))
+            .unwrap();
+        let item = crate::ItemRef::of(&state.world, pot).unwrap();
+        (state, item)
+    }
+
+    fn smoke_tiles(state: &GameState) -> Vec<(i32, i32)> {
+        let mut tiles: Vec<(i32, i32)> = state
+            .world
+            .query::<(&Position, &Obscures)>()
+            .iter()
+            .map(|(at, _)| (at.x, at.y))
+            .collect();
+        tiles.sort_unstable();
+        tiles
+    }
+
+    fn throw_pot(state: &mut GameState, item: crate::ItemRef, at: (i32, i32)) {
+        let held = crate::view::held(state);
+        let pot = item.find(&state.world, &held).unwrap();
+        state.run(
+            crate::ranged::Throw {
+                actor: state.player,
+                item: pot,
+                at,
+            }
+            .into(),
+        );
+    }
+
+    #[test]
+    fn a_thrown_smoke_pot_lays_smoke_where_the_preview_marked() {
+        let (mut state, item) = pot_state();
+        let at = (6, 1);
+        let aim = crate::aim::aim(&state, crate::aim::Shot::Throw(item), at).unwrap();
+        assert!(!aim.area.is_empty(), "the preview marks the smoke's disc");
+        throw_pot(&mut state, item, at);
+        let mut marked = aim.area.clone();
+        marked.sort_unstable();
+        assert_eq!(smoke_tiles(&state), marked);
+    }
+
+    #[test]
+    fn the_same_seed_lays_the_same_smoke() {
+        let lay_one = || {
+            let (mut state, item) = pot_state();
+            throw_pot(&mut state, item, (6, 1));
+            (smoke_tiles(&state), state.timers.next_due())
+        };
+        assert_eq!(lay_one(), lay_one());
+        assert!(!lay_one().0.is_empty());
     }
 
     #[test]

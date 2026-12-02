@@ -3,7 +3,7 @@ permalink: roguelike/plans/finds
 title: finds
 type: plan
 status: open
-open_slices: 5
+open_slices: 4
 ---
 
 # Plan: finds — things found change the dive
@@ -56,7 +56,7 @@ Everything found says, when looked at, what it does, in full; nothing is identif
 - [why] Materials of here, so the Embers' staff burns and the Rime's charm turns cold: the phase leans the finds, through data only (GDD, Phases), and one recipe gives as many finds as a dungeon has materials.
 - [decision] **The cache is a vault** (`data/vaults/Cache.ron`, `Aside`, floors 2 and down, the Caves first, `[Claude] draft`): a dead-end room of three pedestals behind a sleeping guard. A vault thing gains `find: Some(FindRoll { least, tags })` in place of `blueprint`: rolled through `find::roll` when the floor is populated (spawn stream), with `offered: true` it gets an `Offered(u32)` part, the number being the vault's place in `GameState.vaults`. Cache.ron asks for three different tags (a weapon, a focus or charm, a tool), so the three suit different characters.
 - [decision] **Taking one forfeits the rest**: `Offered` hears `Done<PickUp>` at the actor's side and reacts with a new verb `Forfeit { actor, group }`, whose Do despawns every other `Offered` thing of that group that still lies on the floor (in `SpawnSeq` order), logs one line from `data/reasons.ron`-style words ("The others crumble to dust.", `[Claude] draft`) and pushes an `Fx::Vanish` at each. Throwing or kicking one is not taking it. Nothing is forfeited until one is carried.
-- [decision] **Every find says what it does** in `lore::inspect`, the one place looking is decided: `Shatters` with its burst (radius, damage and kinds) and what it `Lays`; `Hazard` (damage, and the opening); `Obscures` and how many turns `Lasts` has left; `Descends` ("climb down beside a chasm; a foe beside you strikes as you go"); every `OnHit` rider ("its blows make bleed"); `Resist`; a `Focus`'s school and bonuses; `Offered` ("one of three: take it and the others are lost"). A property test holds it: every entry of the find table, rolled and made, has a look line for each of its mechanical parts.
+- [decision] **Every find says what it does** in its look lines, built in `view::facts` for a carried item (smoke on a tile, with its turns left, is `lore::inspect`'s): `Shatters` with its burst (radius, damage and kinds) and what it `Lays`; `Hazard` (damage, and the opening); `Obscures` and how many turns `Lasts` has left; `Descends` ("climb down beside a chasm; a foe beside you strikes as you go"); every `OnHit` rider ("its blows make bleed"); `Resist`; a `Focus`'s school and bonuses; `Offered` ("one of three: take it and the others are lost"). A property test holds it: every entry of the find table, rolled and made, has a look line for each of its mechanical parts.
 - [decision] **Saves**: `Shatters`, `Lays`, `Hazard`, `Obscures`, `Lasts`, `Descends`, `Offered` and `Called` go on `with_components!`'s lists; each slice that adds one bumps `SAVE_VERSION` (ADR 0008).
 - [decision] **Words** (glossary): a **find** is anything lying about that the find table rolled; a **tool** a find used once (`Shatters` or `Descends`); a **signature find** a recipe's product rolled from the materials of here; a **cache** the vault that offers three. "Knotted rope" is the find; the **rope** stays the one-armed man's tile.
 
@@ -81,7 +81,7 @@ Done when: those tests pass, `scripts/check.sh --changed` is green; glossary **f
 - `Shatters` (item part, no fields): `Land`'s Do (`ranged.rs`), for a missile with `Shatters`, despawns it instead of resting it and pushes its payload at the landing tile: a `Burst` from its own `SpellDamage` + `Area`, caused by the `Land` (as `spell::detonate` builds one for a rune; share that builder rather than copying it), then its `Lays` (slice 3; read here as an `Option` already).
 - `aim` for a throw of a `Shatters` item adds the payload's footprint (`spell::footprint`) at the tile the flight ends on, so the preview marks it.
 - Content: `FireFlask` (`!`, orange; `Item`, `Throwable` range 5, 1–2 blunt, `Shatters`, `SpellDamage` 3–6 Fire, `Area(Burst(radius: 1), hits: All)`); finds.ron entry `uncommon`, tags `["tool"]`. Grass caught in it burns as a fire spell's does.
-- `lore::inspect`: "Thrown, it breaks: fire 3–6 to all within 1" (words from the parts, never the blueprint name). `SAVE_VERSION` bump.
+- `view::facts`: "Thrown, it breaks: fire 3–6 to all within 1" (words from the parts, never the blueprint name). `SAVE_VERSION` bump.
 - Tests: a flask thrown at a creature damages it and its neighbours within the radius and is gone; one thrown at an empty tile bursts there; the aim preview's tiles equal the burst's; the thrower trains Thrown; a plain throw is unchanged.
 
 Done when: those tests pass; `scripts/check.sh --changed` green; glossary **tool**.
@@ -96,25 +96,27 @@ Done when: those tests pass; `scripts/check.sh --changed` green; glossary **tool
 
 Done when: those tests pass; `scripts/check.sh --changed` green.
 
-### 4. Smoke — open (design)
+### 4. Smoke — done (design)
 
 Design: it changes what `fov` sees, which every perception, light and the gui read.
 
 - `Obscures` (part), `Lasts { start, duration }` (part, ADR 0006) and a `Timer` that despawns an expired `Lasts` thing (idempotent: re-check, no-op when stale).
 - `fov::update`: a tile holding an active `Obscures` thing blocks sight as a wall does, and is itself seen (you see the smoke, not into it). AI sight reads the same view (ADR 0007), so nothing new in `ai.rs`; `ranged::flight` is unchanged (a missile flies through).
 - `gui`: an active smoke tile draws `▒` in grey over the ground; `scripts/shots.sh` gets one shot of a smoke patch, `--update`d and committed.
-- Content: `Smoke` (laid thing: `Obscures`, `Lasts(duration: 20)`), `SmokePot` (`Item`, `Throwable` range 5, 0–0, `Shatters`, `Area(Burst(radius: 2))`, `Lays("Smoke")`); finds.ron `uncommon`, `["tool"]`; `lore::inspect` says how many turns are left. `SAVE_VERSION` bump.
+- Content: `Smoke` (laid thing: `Obscures`, `Lasts(duration: 2000)`: `Lasts` is in ticks, ADR 0006, so 20 turns), `SmokePot` (`Item`, `Throwable` range 5, 0–0, `Shatters`, `Area(Burst(radius: 2))`, `Lays("Smoke")`); finds.ron `uncommon`, `["tool"]`; the pot's look line is `view::facts`, and `lore::inspect` of a smoke tile says how many turns are left. `SAVE_VERSION` bump.
+- [Claude] draft: a creature standing in smoke stays seen (a smoke tile counts as seen, like a wall), and an archer inside smoke sees the player; `hidden_in_grass` and the AI sight check are unchanged. Smoke does not block light: light, explore and area keep plain `compute`.
+- The aim preview marks the smoke's disc (`laid::covered`, the same tiles `laid::lay` fills) for a `Shatters` item that lays but has no blast.
 - Tests: an archer with smoke between it and the player does not see the player and does not shoot; it sees again once the smoke lasts out; a smoke tile next to the player is seen but what is behind it is not; a missile thrown through smoke lands beyond it; same seed, same game with smoke.
 
 Done when: those tests and `scripts/shots.sh --check` pass; `scripts/check.sh --changed` green.
 
-Built so far (open): the parts, `laid.rs`, the `LastOut` timer and verb, `fov`, `Land` laying, `lore::inspect` and `view::facts` lines, `Smoke`/`SmokePot` data and finds entry, `SAVE_VERSION` 98, and tests for smoke seen but not through, an archer's sight (`ai::can_see_player`) lost and regained as the smoke lasts out, a missile through smoke, and `Lasts` starting at spawn. Left: the smoke-patch shot (`scripts/shots.sh`), a test that a thrown `SmokePot` lays smoke (needs a state with `Smoke` loaded), the archer test driven through a turn (does not shoot), and a same-seed test with smoke. Smoke draws through `render_ground`'s things-on-open-ground layer (its `Appearance`), so no gui code changed.
+Built as written. Smoke draws through `render_ground`'s things-on-open-ground layer (its `Appearance`), so no gui code changed; the `smoke` shot lays a patch with `game::testing::lay_smoke` (the frozen `fixtures/data/` has no `Smoke`).
 
 ### 5. The knotted rope — done (development)
 
 - `Descends` (item part), `PlayerAction::Use { item: ItemRef }`, `ClimbDown { actor, item }` verb (`add-command`), `cost::CLIMB` (a step's cost), reasons `no_chasm` and `no_floor_below` in `data/reasons.ron`; `Verb::provokes` as a shot (`Provoked::Shot`: every foe in reach strikes; a step's only strikes from the foes it leaves, and a chasm tile leaves none). Built as `PlayerAction::Use(ItemRef)`.
 - `front`: the inventory's `u` on an item with `Descends` (the `add-ui` skill: key, help screen, status hint); `gui` draws nothing new. README Controls gains `u`.
-- Content: `KnottedRope` (`&`, hemp brown; `Item`, `Descends`); finds.ron `uncommon`, `["tool"]`; `lore::inspect` line (Decisions).
+- Content: `KnottedRope` (`&`, hemp brown; `Item`, `Descends`); finds.ron `uncommon`, `["tool"]`; `view::facts` line (Decisions).
 - Tests: beside a chasm, using the rope arrives on the next floor and the rope is gone; away from one, refused with `no_chasm`, no time spent; on the bottom, `no_floor_below`; a goblin beside the climber gets its free blow first, and a blow that kills interrupts the climb.
 
 Done when: those tests pass; `scripts/check.sh --changed` green.
@@ -150,7 +152,7 @@ Done when: those tests pass; `scripts/check.sh --changed` green; glossary **cach
 
 ### 9. Every find says what it does, the bench and the docs — open (development)
 
-- A property in `properties.rs`: every find-table entry, rolled and made on a generated floor, has a `lore::inspect` line for each of its mechanical parts (`Weapon`, `Armor`, `Focus`, `OnHit`, `Throwable`, `Shatters`, `Lays`, `Descends`, `Hazard` on what it lays); fill any gap it finds.
+- A property in `properties.rs`: every find-table entry, rolled and made on a generated floor, has a `view::facts` line for each of its mechanical parts (`Weapon`, `Armor`, `Focus`, `OnHit`, `Throwable`, `Shatters`, `Lays`, `Descends`, `Hazard` on what it lays); fill any gap it finds.
 - The floor bot already picks up items; it uses no tool (Follow-ups). Run `cargo balance`, commit `bench/report.*`, say what moved.
 - Docs: GDD Finds and Crafting `Now:` lines; GDD Counts (tools and signature finds); `docs/roadmap.md` 0.1 `finds` marked built; README Structure if a module was added.
 
@@ -176,7 +178,7 @@ Done when: the property passes; `scripts/check.sh` (whole) green; report committ
 - combat: a `Hazard` pushes `Damage` and an opening on a step; an `OnHit` rider from a property applies its effect on a damaging blow.
 - ai: an `Obscures` tile blocks the view every creature perceives through (`fov::update`).
 - spells: a `Focus` whose school a property set changes what a caster's casts cost and do.
-- lore: `lore::inspect` states every find's parts.
+- lore: `view::facts` states every carried find's parts; `lore::inspect` the smoke on a tile.
 - crafting: a signature find taken apart (`Salvage`) teaches its recipe.
 
 ## Relations
