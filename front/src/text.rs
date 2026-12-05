@@ -1119,6 +1119,7 @@ mod tests {
             recent: vec![],
             hints: vec![],
             brought_home: vec![],
+            met_guardians: vec![],
         }
     }
 

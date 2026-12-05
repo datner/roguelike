@@ -32,6 +32,7 @@ pub mod aim;
 pub mod ammo;
 pub mod area;
 pub mod balance;
+mod bottom;
 mod cache;
 pub mod camera;
 pub mod camp;

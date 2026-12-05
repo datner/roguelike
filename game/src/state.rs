@@ -428,6 +428,12 @@ pub struct GameState {
     pub(crate) hints: std::collections::BTreeSet<String>,
     /// Relic blueprint names (`Made`) this character brought home, oldest first, each once. Saved, and written into the `Record`.
     pub(crate) brought_home: Vec<String>,
+    /// The guardians this lineage has met on a bottom (`bottom.rs`), by blueprint name. Saved,
+    /// and written into the `Record`.
+    pub(crate) met_guardians: std::collections::BTreeSet<String>,
+    /// The relics any life of this lineage brought home (`Record.brought_home`), by blueprint
+    /// name. Saved; `brought_home` stays this life's only.
+    pub(crate) known_relics: std::collections::BTreeSet<String>,
     /// The camp's `first_dive` still binds this character: they are a lineage's first and have
     /// not yet come home from a dive. Saved; cleared where a dive ends at camp.
     pub(crate) first_dive_fixed: bool,
@@ -484,6 +490,17 @@ impl GameState {
             records
                 .iter()
                 .flat_map(|record| record.hints.iter().cloned()),
+        );
+        // What an earlier life met and brought home, this one knows.
+        state.met_guardians.extend(
+            records
+                .iter()
+                .flat_map(|record| record.met_guardians.iter().cloned()),
+        );
+        state.known_relics.extend(
+            records
+                .iter()
+                .flat_map(|record| record.brought_home.iter().cloned()),
         );
         // A lineage's first character is held to the camp's first dive.
         state.first_dive_fixed = records.is_empty();
@@ -950,6 +967,8 @@ impl GameState {
             phase: first_phase,
             hints: std::collections::BTreeSet::new(),
             brought_home: Vec::new(),
+            met_guardians: std::collections::BTreeSet::new(),
+            known_relics: std::collections::BTreeSet::new(),
             first_dive_fixed: false,
             baseline: false,
             vaults: Vec::new(),

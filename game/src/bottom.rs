@@ -1,0 +1,101 @@
+//! Bottoms (docs/plans/bottoms.md): the guardians a lineage meets on a dungeon's bottom
+//! floors. A guardian met is kept by the lineage, as a hint seen is, so the next life knows it.
+
+use crate::dive::Place;
+use crate::entity::{Dead, Made, Position};
+use crate::state::GameState;
+
+/// After the player's view is refreshed: on a bottom floor, every living guardian of the phase
+/// in view is met. Sight only, as `lore::sight` is. The lineage keeps the blueprint name
+/// (`Made`), never the display name.
+pub(crate) fn meet(state: &mut GameState) {
+    let Place::Floor { dungeon, floor, .. } = &state.place else {
+        return;
+    };
+    let Some(phase) = crate::phase::current(state).map(|phase| phase.key.clone()) else {
+        return;
+    };
+    let Some(dungeon) = state.blueprints.dungeon(dungeon) else {
+        return;
+    };
+    if !dungeon.is_bottom(*floor) {
+        return;
+    }
+    let guardians: Vec<String> = dungeon
+        .bottom_guardians(&phase)
+        .into_iter()
+        .map(str::to_string)
+        .collect();
+    let player = state.player;
+    let met: Vec<String> = state
+        .world
+        .query::<(hecs::Entity, &Position, &Made)>()
+        .without::<&Dead>()
+        .iter()
+        .filter(|&(entity, pos, made)| {
+            entity != player
+                && state.visible.get(pos.x, pos.y) == Some(&true)
+                && guardians.contains(&made.0)
+        })
+        .map(|(_, _, made)| made.0.clone())
+        .collect();
+    state.met_guardians.extend(met);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::meet;
+    use crate::dive::Place;
+    use crate::entity::Position;
+    use crate::state::GameState;
+
+    /// A state on a bottom floor of the first dungeon (or floor 1 when `bottom` is false), in its
+    /// first phase, with that phase's first guardian standing in view beside the player.
+    fn guarded(bottom: bool) -> (GameState, String) {
+        let blueprints = crate::Blueprints::load(&crate::testkit::data()).unwrap();
+        let mut state = GameState::bare(1, blueprints).unwrap();
+        let dungeon_key = state.blueprints.first_dungeon().unwrap().to_string();
+        let dungeon = state.blueprints.dungeon(&dungeon_key).unwrap().clone();
+        let phase = state.blueprints.phases()[0].key.clone();
+        let guardian = dungeon.bottom_guardians(&phase)[0].to_string();
+        let floor = if bottom {
+            (1..).find(|&f| dungeon.is_bottom(f)).unwrap()
+        } else {
+            1
+        };
+        state.place = Place::Floor {
+            dungeon: dungeon_key,
+            phase,
+            dive: 1,
+            floor,
+        };
+        let player = state.player;
+        let at = *state.world.get::<&Position>(player).unwrap();
+        state
+            .spawn(crate::spawn::Spawn::blueprint(&guardian).at(at.x + 1, at.y))
+            .unwrap();
+        state.visible.set(at.x + 1, at.y, true);
+        (state, guardian)
+    }
+
+    #[test]
+    fn bottom_meet_remembers_a_guardian_on_the_bottom_for_the_next_life() {
+        let (mut state, guardian) = guarded(true);
+        meet(&mut state);
+        assert!(state.met_guardians.contains(&guardian));
+        let mut record = crate::legacy::record(&state, "Ana");
+        record.brought_home = vec!["Idol".into()];
+        let blueprints = crate::Blueprints::load(&crate::testkit::data()).unwrap();
+        let next = GameState::new_in_lineage(1, blueprints, None, &[record]).unwrap();
+        assert!(next.met_guardians.contains(&guardian));
+        assert!(next.known_relics.contains("Idol"));
+        assert!(next.brought_home.is_empty());
+    }
+
+    #[test]
+    fn bottom_meet_ignores_a_guardian_on_another_floor() {
+        let (mut state, _) = guarded(false);
+        meet(&mut state);
+        assert!(state.met_guardians.is_empty());
+    }
+}

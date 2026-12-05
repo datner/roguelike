@@ -134,6 +134,9 @@ pub struct Record {
     /// The relics this life brought home (`GameState.brought_home`), by blueprint name; `default`, so a lineage file from before still loads and `LINEAGE_VERSION` stays.
     #[serde(default)]
     pub brought_home: Vec<String>,
+    /// The guardians this lineage met on a bottom, by blueprint name; `default`, so a lineage file from before still loads and `LINEAGE_VERSION` stays.
+    #[serde(default)]
+    pub met_guardians: Vec<String>,
 }
 
 /// The relics `state`'s character has brought home, by blueprint name, oldest first.
@@ -237,6 +240,7 @@ pub fn record(state: &GameState, name: &str) -> Record {
             .unwrap_or_default(),
         hints: state.hints.iter().cloned().collect(),
         brought_home: state.brought_home.clone(),
+        met_guardians: state.met_guardians.iter().cloned().collect(),
     }
 }
 

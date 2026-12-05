@@ -45,7 +45,7 @@ use crate::technique::{Missing, Names, TechniqueDef};
 use crate::time::{Tick, Timer, Timers};
 
 /// Bumped on any change to the format. Older saves are refused, not migrated.
-pub const SAVE_VERSION: u32 = 102;
+pub const SAVE_VERSION: u32 = 103;
 
 #[derive(Debug)]
 pub enum SaveError {
@@ -153,6 +153,10 @@ struct Save {
     hints: std::collections::BTreeSet<String>,
     /// The relics brought home so far (`GameState.brought_home`).
     brought_home: Vec<String>,
+    /// The guardians met on a bottom (`GameState.met_guardians`).
+    met_guardians: std::collections::BTreeSet<String>,
+    /// The relics the lineage has brought home (`GameState.known_relics`).
+    known_relics: std::collections::BTreeSet<String>,
     /// Whether the camp's first dive still binds this character (`GameState.first_dive_fixed`).
     first_dive_fixed: bool,
     /// The vaults stamped on this floor (`GameState.vaults`).
@@ -387,6 +391,8 @@ fn write(state: &GameState) -> Result<String, SaveError> {
         phase: state.phase.clone(),
         hints: state.hints.clone(),
         brought_home: state.brought_home.clone(),
+        met_guardians: state.met_guardians.clone(),
+        known_relics: state.known_relics.clone(),
         first_dive_fixed: state.first_dive_fixed,
         vaults: state.vaults.clone(),
         rngs: state.rngs.clone(),
@@ -529,6 +535,8 @@ fn read(text: &str, blueprints: Blueprints) -> Result<GameState, LoadError> {
         phase: save.phase,
         hints: save.hints,
         brought_home: save.brought_home,
+        met_guardians: save.met_guardians,
+        known_relics: save.known_relics,
         first_dive_fixed: save.first_dive_fixed,
         baseline: false,
         vaults: save.vaults,

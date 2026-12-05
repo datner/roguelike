@@ -506,6 +506,7 @@ fn apply_unbracketed(state: &mut GameState, command: Command) {
         Command::UpdateFov => {
             fov::update(state);
             crate::lore::sight(state);
+            crate::bottom::meet(state);
             crate::sleep::note(state);
             crate::hint::sight(state);
         }

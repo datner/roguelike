@@ -3,7 +3,7 @@ title: bottoms
 permalink: roguelike/plans/bottoms
 type: plan
 status: open
-open_slices: 2
+open_slices: 1
 ---
 
 # Plan: bottoms
@@ -110,7 +110,7 @@ Sites: `data/entities/`, `data/dungeons/Caves.ron`, `data/dungeons/Castle.ron`, 
 
 Done when: the data loads with every pair, `scripts/check.sh --changed` is green, and the report lists the names for the owner to review.
 
-### 4. Guardians met are remembered — open (mechanical)
+### 4. Guardians met are remembered — done (mechanical)
 
 Needs: 2, 3
 
