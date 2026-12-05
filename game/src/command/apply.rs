@@ -409,8 +409,39 @@ fn charge(state: &mut GameState, actor: Entity, cost: i64) {
     ammo::gather(state, actor);
 }
 
+/// Whether `entity` is still in the world and not out of play.
+fn live(state: &GameState, entity: Entity) -> bool {
+    state.world.contains(entity) && !state.world.satisfies::<&Dead>(entity)
+}
+
+impl Command {
+    /// The actor a bookkeeping command works for, if it has one.
+    fn bookkeeping_actor(&self) -> Option<Entity> {
+        match *self {
+            Command::Notice { actor, .. }
+            | Command::Break(actor)
+            | Command::Stand(actor)
+            | Command::Rally(actor)
+            | Command::Chased(actor)
+            | Command::Steady(actor)
+            | Command::SetRoute { actor, .. }
+            | Command::FindItems(actor)
+            | Command::KeepLedger(actor) => Some(actor),
+            _ => None,
+        }
+    }
+}
+
 /// A command whose verb has not moved onto `bracket` yet, or bookkeeping.
 fn apply_unbracketed(state: &mut GameState, command: Command) {
+    // Bookkeeping runs outside `bracket`, which is what checks a participant
+    // for `gone`; a stale actor here would hit `give`'s assert or no-op.
+    if command
+        .bookkeeping_actor()
+        .is_some_and(|actor| !live(state, actor))
+    {
+        return;
+    }
     match command {
         // Bracketed, by `apply_commands`.
         Command::Move(..)
@@ -482,6 +513,9 @@ fn apply_unbracketed(state: &mut GameState, command: Command) {
         Command::KeepLedger(_) => crate::telling::ledger::keep(state),
     }
 }
+
+#[cfg(test)]
+mod tests;
 
 /// Fires `ev` at `target` on side `at`, outside any bracket, and queues what
 /// the handlers push (`react` to `set_off`): for tests that tell a part one

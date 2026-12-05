@@ -59,7 +59,7 @@ Sites: `game/src/state.rs` `GameState` (the field list beside `turn`) and `GameS
 
 Done when: the four tests pass, `cargo test -q -p game` reports 1147 plus the new ones with no failures, and `scripts/check.sh --changed` is green.
 
-### 2. Bookkeeping commands check their actor — open (mechanical)
+### 2. Bookkeeping commands check their actor — done (mechanical)
 
 Needs: none
 
