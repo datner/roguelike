@@ -414,6 +414,10 @@ pub struct PhaseView {
     pub rules: Vec<Rule>,
     /// Its opposite's name.
     pub opposite: Option<String>,
+    /// The bottom's guardian, by display name, once the lineage has met it (`bottom::meet`).
+    pub guardian: Option<String>,
+    /// The bottom's relic, by display name, once it has been brought home by any life.
+    pub relic: Option<String>,
 }
 
 /// Every phase in order, the choices for which to wait for, each with why
@@ -421,25 +425,65 @@ pub struct PhaseView {
 pub fn phases(state: &GameState) -> Vec<PhaseView> {
     (0..)
         .zip(state.blueprints.phases())
-        .map(|(index, phase)| PhaseView {
-            name: phase.name.clone(),
-            chosen: phase.key == state.phase,
-            refused: refusal(state, index),
-            leans: phase.element.and_then(|element| {
-                let noun = state.blueprints.damage_types().noun(element)?;
-                Some((noun.to_string(), phase.lean))
-            }),
-            rules: phase.rules.clone(),
-            opposite: phase.opposite.as_ref().map(|key| {
-                state
-                    .blueprints
-                    .phases()
-                    .iter()
-                    .find(|other| &other.key == key)
-                    .map_or_else(|| key.clone(), |other| other.name.clone())
-            }),
+        .map(|(index, phase)| {
+            let (guardian, relic) = bottom(state, &phase.key);
+            PhaseView {
+                name: phase.name.clone(),
+                chosen: phase.key == state.phase,
+                refused: refusal(state, index),
+                leans: phase.element.and_then(|element| {
+                    let noun = state.blueprints.damage_types().noun(element)?;
+                    Some((noun.to_string(), phase.lean))
+                }),
+                rules: phase.rules.clone(),
+                opposite: phase.opposite.as_ref().map(|key| {
+                    state
+                        .blueprints
+                        .phases()
+                        .iter()
+                        .find(|other| &other.key == key)
+                        .map_or_else(|| key.clone(), |other| other.name.clone())
+                }),
+                guardian,
+                relic,
+            }
         })
         .collect()
+}
+
+/// The guardian and relic of `phase`'s bottom, by display name, each `None` until known. Both
+/// dungeons hold the same pair per phase, so the first dungeon speaks for both. A guardian is
+/// known once met; a relic once any life brought it home (`known_relics` or this life's).
+fn bottom(state: &GameState, phase: &str) -> (Option<String>, Option<String>) {
+    let Some(dungeon) = state
+        .blueprints
+        .first_dungeon()
+        .and_then(|key| state.blueprints.dungeon(key))
+    else {
+        return (None, None);
+    };
+    let shown = |name: &str| {
+        state
+            .blueprints
+            .get(name)
+            .and_then(|blueprint| blueprint.noun())
+            .unwrap_or(name)
+            .to_string()
+    };
+    let guardian = dungeon
+        .bottom_guardians(phase)
+        .first()
+        .filter(|name| state.met_guardians.contains(**name))
+        .map(|name| shown(name));
+    let relic = dungeon
+        .bottom_relics(phase)
+        .first()
+        .filter(|name| {
+            state.known_relics.contains(**name)
+                || state.brought_home.iter().any(|home| home == **name)
+        })
+        .map(|name| shown(name));
+    (guardian, relic)
 }
 
 #[cfg(test)]
@@ -832,6 +876,32 @@ pub(crate) mod tests {
         assert!(phases(&state).iter().all(|phase| phase.refused.is_none()));
         let state = crate::state::tests::bare_state();
         assert!(phases(&state).iter().all(|phase| phase.refused.is_some()));
+    }
+
+    /// The bottom of the chosen phase is named only as the lineage knows it: the guardian once
+    /// met, the relic once brought home. Reads the shipped data's first pair, pins no names.
+    #[test]
+    fn a_bottom_names_its_guardian_once_met_and_its_relic_once_home() {
+        let blueprints = crate::Blueprints::load(&crate::testkit::data()).unwrap();
+        let mut state = GameState::bare(9, blueprints).unwrap();
+        let key = state.phase.clone();
+        let dungeon_key = state.blueprints.first_dungeon().unwrap().to_string();
+        let dungeon = state.blueprints.dungeon(&dungeon_key).unwrap().clone();
+        let guardian = dungeon.bottom_guardians(&key)[0].to_string();
+        let relic = dungeon.bottom_relics(&key)[0].to_string();
+        let chosen = |state: &GameState| phases(state).into_iter().find(|p| p.chosen).unwrap();
+        assert_eq!(chosen(&state).guardian, None);
+        assert_eq!(chosen(&state).relic, None);
+        state.met_guardians.insert(guardian.clone());
+        let named = state.blueprints.get(&guardian).unwrap().noun().unwrap();
+        assert_eq!(chosen(&state).guardian.as_deref(), Some(named));
+        assert_eq!(
+            chosen(&state).relic,
+            None,
+            "meeting a guardian names no relic"
+        );
+        state.brought_home.push(relic);
+        assert!(chosen(&state).relic.is_some());
     }
 
     /// Folk names take "the" and a capital (docs/bible.md); pins no wording.

@@ -61,7 +61,7 @@ pub fn phase(phase: &PhaseView) -> Row {
 }
 
 /// What a phase does, a line each, for under the camp's list: its lean,
-/// the rules it bends and its opposite. The stillness has none.
+/// the rules it bends, its opposite and its bottom (what is known of it). The stillness has none.
 pub fn phase_details(phase: &PhaseView) -> Vec<String> {
     let mut lines = Vec::new();
     if let Some((element, lean)) = &phase.leans {
@@ -82,6 +82,12 @@ pub fn phase_details(phase: &PhaseView) -> Vec<String> {
     if lines.is_empty() {
         lines.push("Nothing leans".to_string());
     }
+    lines.push(match (&phase.guardian, &phase.relic) {
+        (None, None) => "Bottom: ?".to_string(),
+        (Some(guardian), None) => format!("Bottom: {guardian}"),
+        (None, Some(relic)) => format!("Bottom: ?, holding {relic}"),
+        (Some(guardian), Some(relic)) => format!("Bottom: {guardian}, holding {relic}"),
+    });
     lines
 }
 
@@ -1063,17 +1069,38 @@ mod tests {
     }
 
     #[test]
-    fn a_phases_details_say_its_lean_rules_and_opposite_and_the_stillness_nothing() {
+    fn a_phases_details_say_its_lean_rules_opposite_and_bottom_and_the_stillness_nothing() {
         let state = crate::tests::state();
         let all = game::phases(&state);
-        assert_eq!(phase_details(&all[0]), ["Nothing leans"]);
+        assert_eq!(phase_details(&all[0]), ["Nothing leans", "Bottom: ?"]);
         assert_eq!(
             phase_details(&all[4]),
             [
                 "Acid hits 50% harder, for everyone",
                 "Each step costs 25% more",
                 "Opposed to the tempest",
+                "Bottom: ?",
             ]
+        );
+    }
+
+    #[test]
+    fn a_named_bottom_says_its_guardian_and_what_it_holds() {
+        let mut view = game::phases(&crate::tests::state()).remove(0);
+        view.guardian = Some("Sentinel".into());
+        assert_eq!(
+            phase_details(&view).last().map(String::as_str),
+            Some("Bottom: Sentinel")
+        );
+        view.relic = Some("Hourglass".into());
+        assert_eq!(
+            phase_details(&view).last().map(String::as_str),
+            Some("Bottom: Sentinel, holding Hourglass")
+        );
+        view.guardian = None;
+        assert_eq!(
+            phase_details(&view).last().map(String::as_str),
+            Some("Bottom: ?, holding Hourglass")
         );
     }
 

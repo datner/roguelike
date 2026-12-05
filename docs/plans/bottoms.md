@@ -2,8 +2,8 @@
 title: bottoms
 permalink: roguelike/plans/bottoms
 type: plan
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 
 # Plan: bottoms
@@ -123,7 +123,7 @@ Sites: new `game/src/bottom.rs`, the caller of `lore::sight`, `game/src/state.rs
 
 Done when: tests show a guardian seen on the bottom is in `met_guardians` and in the next life's, one on another floor is not, and `scripts/check.sh --changed` is green.
 
-### 5. Camp names the guardian once met — open (mechanical)
+### 5. Camp names the guardian once met — done (mechanical)
 
 Needs: 4
 
