@@ -208,7 +208,7 @@ pub fn duration(fx: &Fx) -> Duration {
         Fx::Opened { .. } => OPENED,
         Fx::Grew { .. } => GROWTH,
         Fx::Vanish { .. } => VANISH,
-        &Fx::Ripple { weight, .. } => ripple::length(weight),
+        Fx::Ripple { .. } => ripple::length(),
         // The lean, and the recoil from contact; the held frame is the motion
         // clock's, not the blow's.
         &Fx::Strike { weight, .. } => LEAN.max(CONTACT + recoil(weight).0),
@@ -381,7 +381,7 @@ impl Effects {
             self.holds.clear();
         }
         self.ripples
-            .retain(|&(_, start, weight)| now < start + ripple::length(weight));
+            .retain(|&(_, start, _)| now < start + ripple::length());
         !self.playing.is_empty() || !self.ripples.is_empty()
     }
 

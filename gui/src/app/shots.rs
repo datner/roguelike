@@ -1008,7 +1008,7 @@ fn opening_sheet() -> RgbaImage {
 }
 
 /// The `ripple` strip: a heavy blow's rings (fed by hand) leaving a goblin
-/// east of the hero on the first floor, at 20, 150, 300 and 500 ms.
+/// east of the hero on the first floor, at 0.5, 1, 1.6 and 2.4 s.
 fn ripple_sheet() -> RgbaImage {
     let start = Instant::now();
     set_clock(Some(start));
@@ -1030,7 +1030,7 @@ fn ripple_sheet() -> RgbaImage {
     let (x, y, w, h) = region("map").unwrap();
     let (cw, ch) = AROUND;
     let around = (x + (w - cw) / 2.0, y + (h - ch) / 2.0, cw, ch);
-    let frames = [20, 150, 300, 500].map(|ms| {
+    let frames = [500, 1000, 1600, 2400].map(|ms| {
         set_clock(Some(start + Duration::from_millis(ms)));
         harness.step();
         crop(&harness.render().unwrap(), around)

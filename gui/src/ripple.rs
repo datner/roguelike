@@ -1,55 +1,51 @@
-//! The ring a blow sends out from a creature with `Ripples` (`Fx::Ripple`, docs/plans/ripple.md): a pale crest and its tail brighten the ground they cross and push its glyphs outward. A pure function of the distance and the time since the blow, so several add up. It is no light (the owner's ruling), so it is not shaded by any.
+//! The rings a blow sends out from a creature with `Ripples` (`Fx::Ripple`, docs/plans/ripple.md), shaped after opencode's `go-upsell-art.ts`: a slow, faint train of three, each a soft crest and a long tail, coloured flat a terminal cell at a time. A pure function of the distance and the time since the blow, so several add up. It is no light (the owner's ruling), so it is not shaded by any.
 
 use std::time::Duration;
 
-use eframe::egui::{Color32, Mesh, Painter, Pos2, Vec2, vec2};
+use eframe::egui::{Color32, Mesh, Painter, Rect, Vec2, vec2};
 use game::Weight;
 
 use crate::map_view::{Layout, TILE};
 
 /// Pale and cool: nothing in the Stillness but the held light is warm.
 const PALE: (u8, u8, u8) = (190, 205, 235);
-/// Half the crest's width, and the tail behind it, in tiles.
-const CREST: f32 = 1.1;
-const TAIL: f32 = 2.6;
-const CREST_AMP: f32 = 0.85;
-const TAIL_AMP: f32 = 0.3;
+/// The art's numbers, its cells read as half tiles: half the crest's width,
+/// the tail behind it and how far a ring travels, in tiles.
+const CREST: f32 = 1.9;
+const TAIL: f32 = 4.75;
+const REACH: f32 = 14.0;
+const CREST_AMP: f32 = 0.55;
+const TAIL_AMP: f32 = 0.16;
+/// One ring's life, and the rings of a blow, a third of a life apart.
+const LIFE: Duration = Duration::from_millis(2400);
+const RINGS: u32 = 3;
+const GAP: Duration = Duration::from_millis(800);
+/// How far a point at level 1 goes toward `PALE`.
+const MIX: f32 = 0.7;
 /// The most the waves brighten a point, however many cross it.
-const CAP: f32 = 0.6;
-/// The second ring of a heavy blow: how long after the first, and how strong.
-const ECHO: Duration = Duration::from_millis(160);
-const ECHO_AMP: f32 = 0.6;
+const CAP: f32 = 0.35;
 
-/// How far a ring reaches in tiles, how long it takes, and the farthest it
-/// pushes a glyph, in tiles.
-fn shape(weight: Weight) -> (f32, Duration, f32) {
+fn strength(weight: Weight) -> f32 {
     match weight {
-        Weight::Light => (5.0, Duration::from_millis(500), 1.0 / 6.0),
-        Weight::Solid => (6.0, Duration::from_millis(600), 1.0 / 4.0),
-        Weight::Heavy => (6.5, Duration::from_millis(600), 1.0 / 3.0),
+        Weight::Light => 0.8,
+        Weight::Solid => 1.0,
+        Weight::Heavy => 1.35,
     }
 }
 
 /// How long all of a blow's rings take.
-pub fn length(weight: Weight) -> Duration {
-    let (_, ring, _) = shape(weight);
-    match weight {
-        Weight::Heavy => ring + ECHO,
-        Weight::Light | Weight::Solid => ring,
-    }
+pub fn length() -> Duration {
+    LIFE + GAP * (RINGS - 1)
 }
 
-/// One ring `dist` tiles from its centre, `gone` after it left, from 0 to 1:
-/// a cosine crest and a fading tail, swelling and dying over its life and
-/// weaker the farther it is.
-fn ring(weight: Weight, dist: f32, gone: Duration) -> f32 {
-    let (reach, life, _) = shape(weight);
-    let phase = gone.as_secs_f32() / life.as_secs_f32();
+/// One ring `dist` tiles from its centre, `gone` after it left: a cosine crest
+/// and a fading tail, swelling and dying over its life.
+fn ring(dist: f32, gone: Duration) -> f32 {
+    let phase = gone.as_secs_f32() / LIFE.as_secs_f32();
     if phase >= 1.0 {
         return 0.0;
     }
-    // The crest starts on the creature and ends past the reach.
-    let delta = dist - phase * (reach + CREST);
+    let delta = dist - phase * (REACH + TAIL);
     let crest = if delta.abs() < CREST {
         0.5 + 0.5 * (delta / CREST * std::f32::consts::PI).cos()
     } else {
@@ -60,16 +56,13 @@ fn ring(weight: Weight, dist: f32, gone: Duration) -> f32 {
     } else {
         0.0
     };
-    let swell = (phase * std::f32::consts::PI).sin();
-    // Not squared twice as in the art it is from: a blow's ring has to be
-    // seen as it leaves.
-    let swell = swell.max(0.0).sqrt();
-    let far = (1.0 - (dist / (reach + CREST)).powi(2)).max(0.0);
-    (crest * CREST_AMP + tail * TAIL_AMP) * swell * far
+    let envelope = (phase * std::f32::consts::PI).sin().max(0.0);
+    let ease = envelope * envelope * (3.0 - 2.0 * envelope);
+    (crest * CREST_AMP + tail * TAIL_AMP) * ease
 }
 
-/// A ring playing: its centre in screen tiles, how long since its blow and
-/// the blow's weight.
+/// A blow's rings playing: their centre in screen tiles, how long since the
+/// blow and its weight.
 #[derive(Debug, Clone, Copy)]
 pub struct Wave {
     pub centre: Vec2,
@@ -79,71 +72,46 @@ pub struct Wave {
 
 impl Wave {
     fn level(&self, dist: f32) -> f32 {
-        let first = ring(self.weight, dist, self.gone);
-        let echo = (self.weight == Weight::Heavy)
-            .then(|| self.gone.checked_sub(ECHO))
-            .flatten()
-            .map_or(0.0, |gone| ring(self.weight, dist, gone) * ECHO_AMP);
-        first + echo
+        let rings: f32 = (0..RINGS)
+            .filter_map(|nth| self.gone.checked_sub(GAP * nth))
+            .map(|gone| ring(dist, gone))
+            .sum();
+        let far = (1.0 - (dist / ((REACH + TAIL) * 0.85)).powi(2)).max(0.0);
+        // As in the art, a ring alone is a third of the level.
+        rings / RINGS as f32 * far * strength(self.weight)
     }
 }
 
-/// How bright the waves make `point` (screen tiles), from 0 to `CAP`.
+/// How far toward `PALE` the waves take `point` (screen tiles), up to `CAP`.
 fn glow(waves: &[Wave], point: Vec2) -> f32 {
-    waves
+    let level: f32 = waves
         .iter()
         .map(|wave| wave.level((point - wave.centre).length()))
-        .sum::<f32>()
-        .min(CAP)
+        .sum();
+    (level * MIX).min(CAP)
 }
 
-/// How far, in points, the waves push what is drawn on `tile` (screen tiles):
-/// outward from each centre, never what stands on it.
-pub fn push(waves: &[Wave], (x, y): (i32, i32)) -> Vec2 {
-    let point = vec2(x as f32 + 0.5, y as f32 + 0.5);
-    let mut pushed = Vec2::ZERO;
-    for wave in waves {
-        let away = point - wave.centre;
-        let dist = away.length();
-        if dist < 0.5 {
-            continue;
-        }
-        let (.., most) = shape(wave.weight);
-        pushed += away / dist * (wave.level(dist).min(1.0) * most);
-    }
-    pushed * TILE
-}
-
-/// Brightens the ground the waves cross, shaded smoothly between the corners
-/// of half tiles. Drawn over the backgrounds and under the glyphs.
+/// Colours the ground the waves cross, flat over each half-tile column, the
+/// shape of a terminal cell. Drawn over the backgrounds and under the glyphs.
 pub fn draw(painter: &Painter, layout: &Layout, waves: &[Wave]) {
     if waves.is_empty() {
         return;
     }
     let mut mesh = Mesh::default();
     let origin = layout.tile_rect((0, 0)).min;
-    let corner = |x: i32, y: i32| -> (Pos2, Color32) {
-        let point = vec2(x as f32, y as f32) / 2.0;
-        let alpha = (glow(waves, point) * 255.0).round() as u8;
-        let (r, g, b) = PALE;
-        (
-            origin + point * TILE,
-            Color32::from_rgba_unmultiplied(r, g, b, alpha),
-        )
-    };
-    for y in 0..layout.height * 2 {
+    let (r, g, b) = PALE;
+    for y in 0..layout.height {
         for x in 0..layout.width * 2 {
-            let corners =
-                [(x, y), (x + 1, y), (x + 1, y + 1), (x, y + 1)].map(|(x, y)| corner(x, y));
-            if corners.iter().all(|(_, colour)| colour.a() == 0) {
+            let alpha = glow(waves, vec2((x as f32 + 0.5) / 2.0, y as f32 + 0.5));
+            let alpha = (alpha * 255.0).round() as u8;
+            if alpha == 0 {
                 continue;
             }
-            let first = mesh.vertices.len() as u32;
-            for (at, colour) in corners {
-                mesh.colored_vertex(at, colour);
-            }
-            mesh.add_triangle(first, first + 1, first + 2);
-            mesh.add_triangle(first, first + 2, first + 3);
+            let at = origin + vec2(x as f32 / 2.0, y as f32) * TILE;
+            mesh.add_colored_rect(
+                Rect::from_min_size(at, vec2(0.5, 1.0) * TILE),
+                Color32::from_rgba_unmultiplied(r, g, b, alpha),
+            );
         }
     }
     painter.add(mesh);
@@ -153,42 +121,30 @@ pub fn draw(painter: &Painter, layout: &Layout, waves: &[Wave]) {
 mod tests {
     use super::*;
 
-    fn wave(weight: Weight, ms: u64) -> Wave {
+    fn wave(weight: Weight, gone: Duration) -> Wave {
         Wave {
             centre: vec2(10.5, 10.5),
-            gone: Duration::from_millis(ms),
+            gone,
             weight,
         }
     }
 
     #[test]
-    fn a_ring_travels_out_and_ends() {
+    fn a_ring_travels_out_and_the_train_ends() {
         let strongest = |ms| {
-            (0..80)
+            let wave = wave(Weight::Solid, Duration::from_millis(ms));
+            (0..200)
                 .map(|step| step as f32 * 0.1)
-                .max_by(|a, b| {
-                    let at = |d| wave(Weight::Solid, ms).level(d);
-                    at(*a).total_cmp(&at(*b))
-                })
+                .max_by(|a, b| wave.level(*a).total_cmp(&wave.level(*b)))
                 .unwrap_or_default()
         };
-        assert!(strongest(100) < strongest(300));
-        let over = u64::try_from(length(Weight::Heavy).as_millis()).unwrap_or_default();
-        assert!(wave(Weight::Heavy, over).level(3.0) == 0.0);
-    }
-
-    #[test]
-    fn glyphs_are_pushed_away_and_the_struck_stays() {
-        let waves = [wave(Weight::Solid, 200)];
-        assert_eq!(push(&waves, (10, 10)), Vec2::ZERO);
-        let east = push(&waves, (12, 10));
-        assert!(east.x > 0.0 && east.y == 0.0, "{east:?}");
-        assert!(push(&waves, (8, 10)).x < 0.0);
+        assert!(strongest(400) < strongest(700));
+        assert!(wave(Weight::Heavy, length()).level(7.0) == 0.0);
     }
 
     #[test]
     fn many_waves_brighten_no_more_than_the_cap() {
-        let waves = [wave(Weight::Heavy, 200); 5];
-        assert!(glow(&waves, vec2(12.5, 10.5)) <= CAP);
+        let waves = [wave(Weight::Heavy, Duration::from_millis(1200)); 20];
+        assert!(glow(&waves, vec2(18.5, 10.5)) <= CAP);
     }
 }

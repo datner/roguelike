@@ -305,7 +305,7 @@ rules above (`scripts/shots.sh`, references in `gui/tests/snapshots/`):
   under them the whole map at the burst, for the streaks at the view's edges (thin lines, fading
   inside half a second). F3 and `--still` keep the `!`, unbobbing, and drop the rest.
   ![opening](../gui/tests/snapshots/opening.png)
-- `ripple` (plan `ripple`): a heavy blow's pale ring and its echo leaving a creature at 20, 150, 300 and 500 ms, brightening the ground and pushing the glyphs it crosses. The owner's ruling: it is not light, so rules 4 and 5 do not forbid it, and the game may look cool.
+- `ripple` (plan `ripple`): a heavy blow's train of faint pale rings leaving a creature at 0.5, 1, 1.6 and 2.4 s, flat per half-tile column. The owner's ruling: it is not light, so rules 4 and 5 do not forbid it, and the game may look cool.
   ![ripple](../gui/tests/snapshots/ripple.png)
 
 The capture the 0.0 gate judges is `docs/look/capture.mp4`: thirty seconds on the fixture

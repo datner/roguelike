@@ -318,7 +318,7 @@ fn a_ring_leaves_at_contact_and_outlives_a_key() {
     assert_eq!(effects.ripples, [((1, 0), now + CONTACT, Weight::Light)]);
     effects.finish();
     assert!(effects.update(now + CONTACT), "still spreading");
-    assert!(!effects.update(now + Duration::from_secs(2)));
+    assert!(!effects.update(now + Duration::from_secs(5)));
     effects.still = true;
     let ring = Fx::Ripple {
         at: (1, 0),

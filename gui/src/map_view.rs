@@ -195,8 +195,6 @@ pub fn draw(
             let sprite = sprites
                 .zip(cell.sprite)
                 .and_then(|((atlas, elapsed), sprite)| atlas.uv(sprite, elapsed));
-            // The background stays put; what is drawn on it is pushed.
-            let rect = rect.translate(ripple::push(waves, (x, y)));
             if let Some(uv) = sprite {
                 let shade = lit.map_or(Rgb(255, 255, 255), |lit| tint(Rgb(255, 255, 255), lit));
                 images.push((fit(rect, atlas_cell(sprites)), uv, color(shade)));
