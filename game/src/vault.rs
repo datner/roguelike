@@ -296,8 +296,9 @@ fn walk(map: &Map, from: (i32, i32), avoid: &BTreeSet<(i32, i32)>) -> Grid<Optio
     came
 }
 
-/// The shortest walk from `from` to `to`, both ends included, if there is one.
-fn shortest(map: &Map, from: (i32, i32), to: (i32, i32)) -> Option<Vec<(i32, i32)>> {
+/// The shortest walk between `from` and `to`, if there is one: both ends included, listed from
+/// `to` back to `from`.
+pub(crate) fn shortest(map: &Map, from: (i32, i32), to: (i32, i32)) -> Option<Vec<(i32, i32)>> {
     let came = walk(map, from, &BTreeSet::new());
     let mut path = vec![to];
     let mut at = to;

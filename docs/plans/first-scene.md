@@ -3,7 +3,7 @@ title: first-scene
 permalink: roguelike/plans/first-scene
 type: plan
 status: open
-open_slices: 3
+open_slices: 2
 ---
 
 # Plan: first-scene (the one-armed man leaves, on screen)
@@ -41,7 +41,7 @@ Then the game starts exactly as it does today, with the same state and the same 
 
 Each slice ends with `scripts/check.sh` green and a commit, and is marked done here first.
 
-### 1. Beats as data — open (development)
+### 1. Beats as data — done (development)
 
 - In `game/src/camp.rs`, replace `first_arrival: Vec<String>` with a `Scene { figure, stands,
   leaves_to, beats: Vec<Beat> }` read from RON and a loaded form holding the computed `path:

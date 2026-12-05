@@ -6,16 +6,17 @@ use std::path::Path;
 use serde::Deserialize;
 
 use crate::blueprint::{BlueprintError, Blueprints, ron_options};
+use crate::entity::Appearance;
 use crate::map::{Grid, Map, Tile};
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct CampDef {
     arrival: String,
-    /// The one-armed man's lines, logged in order in place of `arrival` for a
-    /// lineage's first character; absent or empty, they get `arrival`.
+    /// The scene a lineage's first character arrives to; its beats are logged
+    /// in order in place of `arrival`. Absent, they get `arrival`.
     #[serde(default)]
-    first_arrival: Vec<String>,
+    first_arrival: Option<Scene>,
     /// `#` wall, `.` floor, `@` where you stand on arriving, `x` a ruin spot
     /// (floor), `=` a workbench, and an entrance's character for its stairs.
     layout: Vec<String>,
@@ -41,14 +42,51 @@ pub struct FirstDive {
     pub dungeon: String,
 }
 
+/// A scene (docs/glossary.md): one figure on the camp's map and the beats he
+/// plays. Presentation only: no rule reads it and nothing in it is an entity,
+/// so a game that skips it is the same game (docs/plans/first-scene.md).
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Scene {
+    /// His look, written as a blueprint writes its `Appearance`.
+    pub figure: Appearance,
+    pub stands: (i32, i32),
+    pub leaves_to: (i32, i32),
+    /// Fixed lines, not a telling, since one of them is wrong on purpose
+    /// (docs/gdd.md, The first dive). Exactly one `Leave`, and it is last.
+    pub beats: Vec<Beat>,
+    /// His walk from `stands` to `leaves_to`, both included: computed at load,
+    /// so data names two tiles and never a route that the layout can outgrow.
+    #[serde(skip)]
+    pub path: Vec<(i32, i32)>,
+}
+
+/// One step of a `Scene`, with the text it shows and logs.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub enum Beat {
+    /// A caption.
+    Narrate(String),
+    /// The figure's words.
+    Say(String),
+    /// A caption while the figure walks out.
+    Leave(String),
+}
+
+impl Beat {
+    pub fn text(&self) -> &str {
+        match self {
+            Self::Narrate(text) | Self::Say(text) | Self::Leave(text) => text,
+        }
+    }
+}
+
 /// The camp, checked: its map, where you arrive, and which dungeon each
 /// entrance leads into.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Camp {
     pub arrival_line: String,
-    /// The one-armed man's lines (docs/gdd.md, The first dive): fixed lines,
-    /// not a telling, since one of them is wrong on purpose.
-    pub first_arrival: Vec<String>,
+    /// The one-armed man's leaving, if content has it.
+    first_arrival: Option<Scene>,
     pub map: Map,
     pub arrival: (i32, i32),
     pub entrances: Vec<((i32, i32), String)>,
@@ -78,13 +116,23 @@ pub(crate) fn words(state: &crate::state::GameState, name: &str) -> String {
 }
 
 impl Camp {
-    /// What the log opens with on arriving: the one-armed man's lines for a
-    /// lineage's first character (`first`) when the camp has them, else `arrival`.
+    /// The scene a lineage's first character arrives to, for a frontend to
+    /// play. The game itself only logs its text (`arrival_lines`).
+    pub fn scene(&self) -> Option<&Scene> {
+        self.first_arrival.as_ref()
+    }
+
+    /// What the log opens with on arriving: the text of every beat of the
+    /// scene for a lineage's first character (`first`) when the camp has one,
+    /// else `arrival`.
     pub fn arrival_lines(&self, first: bool) -> Vec<String> {
-        if first && !self.first_arrival.is_empty() {
-            self.first_arrival.clone()
-        } else {
-            vec![self.arrival_line.clone()]
+        match self.scene() {
+            Some(scene) if first => scene
+                .beats
+                .iter()
+                .map(|beat| beat.text().to_string())
+                .collect(),
+            _ => vec![self.arrival_line.clone()],
         }
     }
 
@@ -99,6 +147,35 @@ impl Camp {
 
 fn bad(why: impl Into<String>) -> BlueprintError {
     BlueprintError::BadCamp(why.into())
+}
+
+/// `scene` checked against the camp's `map`, with its figure's walk: the
+/// shortest, stepping as the player does (eight ways, a fixed neighbour order
+/// breaking ties).
+fn staged(mut scene: Scene, map: &Map) -> Result<Scene, BlueprintError> {
+    let leaves = scene
+        .beats
+        .iter()
+        .filter(|beat| matches!(beat, Beat::Leave(_)))
+        .count();
+    if leaves != 1 || !matches!(scene.beats.last(), Some(Beat::Leave(_))) {
+        return Err(bad(
+            "first_arrival's beats need exactly one Leave, and it must be last",
+        ));
+    }
+    for (name, (x, y)) in [("stands", scene.stands), ("leaves_to", scene.leaves_to)] {
+        if !Tile::is_open(map.get(x, y)) {
+            return Err(bad(format!(
+                "first_arrival's {name} {:?} is not a tile one can stand on",
+                (x, y)
+            )));
+        }
+    }
+    let mut path = crate::vault::shortest(map, scene.stands, scene.leaves_to)
+        .ok_or_else(|| bad("first_arrival has no path from stands to leaves_to"))?;
+    path.reverse();
+    scene.path = path;
+    Ok(scene)
 }
 
 /// Reads `camp.ron` from `data`, if there is one. A layout must be
@@ -201,9 +278,13 @@ fn parse(def: CampDef, blueprints: &Blueprints) -> Result<Camp, BlueprintError> 
         )));
     }
     ruins.sort_by_key(|&(x, y)| (crate::ranged::distance(arrival, (x, y)), y, x));
+    let first_arrival = match def.first_arrival {
+        Some(scene) => Some(staged(scene, &map)?),
+        None => None,
+    };
     Ok(Camp {
         arrival_line: def.arrival,
-        first_arrival: def.first_arrival,
+        first_arrival,
         map,
         arrival,
         entrances,
@@ -223,7 +304,7 @@ pub(crate) mod tests {
     pub(crate) fn test_camp() -> Camp {
         let def = CampDef {
             arrival: "The fire is warm.".into(),
-            first_arrival: Vec::new(),
+            first_arrival: None,
             layout: vec![
                 "#######".into(),
                 "#.@.1.#".into(),
@@ -251,7 +332,7 @@ pub(crate) mod tests {
     fn a_bad_layout_fails_at_load() {
         let def = |layout: &[&str], dungeon: &str| CampDef {
             arrival: String::new(),
-            first_arrival: Vec::new(),
+            first_arrival: None,
             layout: layout.iter().map(|row| row.to_string()).collect(),
             entrances: BTreeMap::from([('1', dungeon.to_string())]),
             first_dive: None,
@@ -276,7 +357,7 @@ pub(crate) mod tests {
     fn a_camp_layout_lays_terrain_by_the_vault_legend() {
         let def = CampDef {
             arrival: String::new(),
-            first_arrival: Vec::new(),
+            first_arrival: None,
             layout: vec!["@\"~,1".to_string()],
             entrances: BTreeMap::from([('1', "Test".to_string())]),
             first_dive: None,
@@ -293,7 +374,7 @@ pub(crate) mod tests {
     fn an_unknown_camp_character_fails_to_load() {
         let def = CampDef {
             arrival: String::new(),
-            first_arrival: Vec::new(),
+            first_arrival: None,
             layout: vec!["@.?".to_string()],
             entrances: BTreeMap::new(),
             first_dive: None,
@@ -310,7 +391,7 @@ pub(crate) mod tests {
         let data = Blueprints::load(&crate::testkit::data()).unwrap();
         let def = |layout: &[&str]| CampDef {
             arrival: String::new(),
-            first_arrival: Vec::new(),
+            first_arrival: None,
             layout: layout.iter().map(|row| row.to_string()).collect(),
             entrances: BTreeMap::new(),
             first_dive: None,
@@ -631,13 +712,11 @@ pub(crate) mod tests {
     #[test]
     fn a_first_character_meets_the_one_armed_man_and_a_later_one_does_not() {
         let camp = shipped().camp().cloned().unwrap();
-        assert!(
-            !camp.first_arrival.is_empty(),
-            "the shipped camp has his lines"
-        );
+        let scene = camp.scene().expect("the shipped camp has his scene");
+        let said: Vec<String> = scene.beats.iter().map(|b| b.text().to_string()).collect();
         let first = crate::state::GameState::new_in_lineage(3, shipped(), None, &[]).unwrap();
         let log = opening(&first);
-        assert!(log.starts_with(&camp.first_arrival), "{log:?}");
+        assert!(log.starts_with(&said), "{log:?}");
         assert!(!log.contains(&camp.arrival_line), "{log:?}");
 
         let record = crate::legacy::record(&first, "Before");
@@ -650,10 +729,65 @@ pub(crate) mod tests {
         .unwrap();
         let log = opening(&later);
         assert_eq!(log.first(), Some(&camp.arrival_line), "{log:?}");
-        assert!(
-            camp.first_arrival.iter().all(|line| !log.contains(line)),
-            "{log:?}"
-        );
+        assert!(said.iter().all(|line| !log.contains(line)), "{log:?}");
+    }
+
+    #[test]
+    fn the_shipped_scene_walks_from_where_he_stands_to_where_he_leaves() {
+        let camp = shipped().camp().cloned().unwrap();
+        let scene = camp.scene().expect("the shipped camp has his scene");
+        assert_eq!(scene.path.first(), Some(&scene.stands));
+        assert_eq!(scene.path.last(), Some(&scene.leaves_to));
+        for step in scene.path.windows(2) {
+            assert_eq!(crate::ranged::distance(step[0], step[1]), 1, "{step:?}");
+            assert!(Tile::is_open(camp.map.get(step[1].0, step[1].1)));
+        }
+    }
+
+    #[test]
+    fn a_bad_scene_fails_at_load() {
+        let blueprints = test_blueprints();
+        let load = |stands: (i32, i32), leaves_to: (i32, i32), beats: Vec<Beat>| {
+            let def = CampDef {
+                arrival: String::new(),
+                first_arrival: Some(Scene {
+                    figure: Appearance {
+                        glyph: '@',
+                        fg: crate::cell::Rgb(1, 2, 3),
+                        bg: crate::cell::Rgb(0, 0, 0),
+                        sprite: None,
+                    },
+                    stands,
+                    leaves_to,
+                    beats,
+                    path: Vec::new(),
+                }),
+                layout: vec!["@..#.".to_string()],
+                entrances: BTreeMap::new(),
+                first_dive: None,
+                walls: crate::surface::Walls::default(),
+            };
+            parse(def, &blueprints)
+        };
+        let say = || Beat::Say("Hm.".into());
+        let leave = || Beat::Leave("He goes.".into());
+        let fails = |stands, leaves_to, beats: Vec<Beat>, why: &str| {
+            let Err(err) = load(stands, leaves_to, beats) else {
+                panic!("should fail: {why}");
+            };
+            let message = err.to_string();
+            assert!(message.contains("camp.ron"), "{message}");
+            assert!(message.contains(why), "{message}");
+        };
+        assert!(load((1, 0), (2, 0), vec![say(), leave()]).is_ok());
+        fails((1, 0), (2, 0), vec![], "one Leave");
+        fails((1, 0), (2, 0), vec![say()], "one Leave");
+        fails((1, 0), (2, 0), vec![leave(), say()], "one Leave");
+        fails((1, 0), (2, 0), vec![leave(), leave()], "one Leave");
+        fails((3, 0), (2, 0), vec![leave()], "stands");
+        fails((9, 0), (2, 0), vec![leave()], "stands");
+        fails((1, 0), (3, 0), vec![leave()], "leaves_to");
+        fails((1, 0), (4, 0), vec![leave()], "no path");
     }
 
     #[test]
@@ -675,7 +809,7 @@ pub(crate) mod tests {
         let blueprints = test_blueprints();
         let def = |phase: &str, dungeon: &str| CampDef {
             arrival: String::new(),
-            first_arrival: Vec::new(),
+            first_arrival: None,
             layout: vec!["@.1".to_string()],
             entrances: BTreeMap::from([('1', "Test".to_string())]),
             first_dive: Some(FirstDive {
