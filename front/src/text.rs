@@ -612,6 +612,22 @@ pub fn whereabouts(state: &GameState) -> Vec<Row> {
     }
 }
 
+/// The Heat row, when the player casts by heat: what is banked of its limit,
+/// and how fast it cools.
+fn heat_row(heat: Option<(u32, u32)>, decay_ticks: Option<u64>) -> Option<Row> {
+    let (heat, limit) = heat?;
+    let mut row = vec![quiet("Heat "), plain(format!("{heat}/{limit}"))];
+    if let Some(ticks) = decay_ticks.filter(|&ticks| ticks > 0) {
+        let tenths = (ticks * 10).div_ceil(game::cost::TICKS_PER_TURN);
+        row.push(quiet(format!(
+            "  -1 per {}.{} turns",
+            tenths / 10,
+            tenths % 10
+        )));
+    }
+    Some(row)
+}
+
 /// Health, mana, stats, armor, damage and the rest of the player's sheet.
 pub fn character(state: &GameState) -> Vec<Row> {
     let sheet = character_sheet(state);
@@ -635,6 +651,9 @@ pub fn character(state: &GameState) -> Vec<Row> {
                 tenths % 10
             )));
         }
+        rows.push(row);
+    }
+    if let Some(row) = heat_row(sheet.heat, sheet.heat_decay_ticks) {
         rows.push(row);
     }
     if let Some(stats) = sheet.stats {
@@ -1264,6 +1283,13 @@ mod tests {
             rows.iter().any(|row| row == "Explore note items"),
             "{rows:?}"
         );
+    }
+
+    #[test]
+    fn the_heat_row_states_what_is_banked_and_how_fast_it_cools() {
+        let row = heat_row(Some((8, 12)), Some(100)).unwrap();
+        assert_eq!(flat(&row), "Heat 8/12  -1 per 1.0 turns");
+        assert!(heat_row(None, Some(100)).is_none());
     }
 
     #[test]

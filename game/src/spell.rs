@@ -170,10 +170,11 @@ pub(crate) fn register(registry: &mut EventRegistry) {
         ControlFlow::Continue(ev)
     });
 
-    registry.on::<Asking, HeatCasting>(prio::HEAT, Side::Actor, |_ctx, rule, mut ev| {
+    registry.on::<Asking, HeatCasting>(prio::HEAT, Side::Actor, |ctx, rule, mut ev| {
         if Some(rule.school) != ev.ask.school || ev.ask.way.is_some() {
             return ControlFlow::Continue(ev);
         }
+        let caster = ev.verb.actor;
         let price = heat_price(rule, ev.ask.power);
         ev.ask.way = Some(Way::Heat);
         ev.ask.stat = Some(rule.stat);
@@ -182,6 +183,15 @@ pub(crate) fn register(registry: &mut EventRegistry) {
             resource: "heat".to_string(),
             amount: u64::from(price),
         });
+        if let Ok(heat) = ctx.world.get::<&Heat>(caster) {
+            let total = heat.current(ctx.now).saturating_add(price);
+            if total > heat.limit {
+                ev.ask.costs.push(CostLine {
+                    resource: "overload".to_string(),
+                    amount: u64::from(total),
+                });
+            }
+        }
         ControlFlow::Continue(ev)
     });
 
@@ -2182,6 +2192,8 @@ mod tests {
         let (mut state, spell) = stoker();
         let player = state.player;
         let target = goblin(&mut state, 3);
+        let clean = ready_cast(&state, player, spell).unwrap();
+        assert!(clean.costs.iter().all(|cost| cost.resource != "overload"));
         cast_at(&mut state, spell, (3, 1));
         assert!(health(&state, target) < 10, "the bolt landed");
         assert_eq!(heat(&state), 2 * HEAT_PER_POWER);
@@ -2207,6 +2219,23 @@ mod tests {
         assert_eq!(heat(&state), 0, "vented to nothing");
         assert_eq!(health(&state, player), before - 8, "the total, as fire");
         assert!(crate::effect::is_open(&state.world, player, state.now));
+    }
+
+    #[test]
+    fn a_heat_cast_that_would_overload_warns_in_its_preview() {
+        let (mut state, spell) = stoker();
+        let player = state.player;
+        goblin(&mut state, 3);
+        cast_at(&mut state, spell, (3, 1));
+        let ready = ready_cast(&state, player, spell).unwrap();
+        let overload = ready.costs.iter().find(|cost| cost.resource == "overload");
+        // 4 banked and 4 more is 8, above the limit of 6.
+        assert_eq!(
+            overload.map(|cost| cost.amount),
+            Some(8),
+            "{:?}",
+            ready.costs
+        );
     }
 
     #[test]

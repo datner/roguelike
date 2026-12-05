@@ -380,6 +380,10 @@ pub struct CharacterSheet {
     pub mana: Option<(u32, u32)>,
     /// Ticks per mana point regained, for the player's stats; 0 never.
     pub mana_regen_ticks: Option<u64>,
+    /// Current and limit heat, read from the timestamps; `None` without a pool.
+    pub heat: Option<(u32, u32)>,
+    /// Ticks per heat point cooled, for the player's stats; 0 never.
+    pub heat_decay_ticks: Option<u64>,
     pub stats: Option<Stats>,
     /// Resistance per kind of damage: the player's own plus everything equipped.
     pub armor: Armor,
@@ -485,6 +489,14 @@ pub fn character_sheet(state: &GameState) -> CharacterSheet {
         mana: spell::pool(world, player)
             .map(|(mana, rates)| (mana.current(rates, state.now), rates.max)),
         mana_regen_ticks: spell::pool(world, player).map(|(_, rates)| rates.regen_ticks),
+        heat: world
+            .get::<&crate::entity::Heat>(player)
+            .ok()
+            .map(|heat| (heat.current(state.now), heat.limit)),
+        heat_decay_ticks: world
+            .get::<&crate::entity::Heat>(player)
+            .ok()
+            .map(|heat| heat.decay_ticks),
         stats: world.get::<&Stats>(player).ok().map(|stats| *stats),
         armor,
         armor_marks: {

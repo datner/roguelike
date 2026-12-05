@@ -3,7 +3,7 @@ title: heat
 permalink: roguelike/plans/heat
 type: plan
 status: open
-open_slices: 2
+open_slices: 1
 ---
 
 # Plan: heat
@@ -30,7 +30,7 @@ Heat is the risk discipline the GDD names: "a discipline is a risk (mana runs ou
 - [why] A discipline skill is content (a name, explanations, thoughts); heat's balance comes from its price, decay and limit.
 - [decision] **The player pays in heat for Pyromancy.** `Player.ron` swaps `CooldownCasting(Pyromancy, ...)` for `HeatCasting(Pyromancy, heat_per_power: 4, stat: Willpower)` and gains `Heat(value: 0, as_of: 0, decay_ticks: 100, limit: 12)`; the cooldown discipline stays in code and in its tests.
 - [why] The player should meet heat in play, not only in a test's hand; origins inherit `Player`, so one line reaches every build.
-- [decision] **Heat shows where mana shows.** `SheetView` gains `heat: Option<(u32, u32)>` (current and limit) and `heat_decay_ticks`, drawn after the MP row; a cast that would overload adds a second `CostLine` ("overload", the banked total) so the list and aim text warn before the cast.
+- [decision] **Heat shows where mana shows.** `CharacterSheet` gains `heat: Option<(u32, u32)>` (current and limit) and `heat_decay_ticks`, drawn after the MP row; a cast that would overload adds a second `CostLine` ("overload", the banked total) so the list and aim text warn before the cast.
 - [why] A risk the player cannot see is not one they can play.
 
 ## Slices
@@ -61,11 +61,11 @@ Needs: 1
 
 Done when: `cargo test -p game` passes, `scripts/check.sh --changed` is green, the slice is marked done and committed.
 
-### 3. Heat on the sheet and in the preview — open (design)
+### 3. Heat on the sheet and in the preview — done (design)
 
 Needs: 1, 2
 
-- `SheetView` (`view.rs`): add `heat`, `heat_limit` and `heat_decay_ticks`, set from the player's `Heat` beside `mana` at `character_sheet`.
+- `CharacterSheet` (`view.rs`): add `heat`, `heat_limit` and `heat_decay_ticks`, set from the player's `Heat` beside `mana` at `character_sheet`.
 - `front/src/text.rs`: draw a "Heat 8/12" row after the MP row, with the decay stated as mana states its regen.
 - In the heat handler, when the cast would cross the limit, push the second `CostLine` ("overload", the banked total) so the spell list and the aim text show it; word it in the same place as the heat line.
 - Tests: a `game` test for the overload line in the preview; the `front` sheet test for the row; a gui test only if the sheet's window test already reads these rows.
