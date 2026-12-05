@@ -45,27 +45,56 @@ It is also the first ending's groundwork (the GDD's "The first ending is simple:
 
 Needs: none
 
-Sites: `game/src/dungeon.rs` `Encounter`, `Scatter`, their filters in the populate path and its load checks; `game/src/state.rs` `GameState::populate`.
+Sites: `game/src/dungeon.rs:Encounter` (field), `game/src/dungeon.rs:Encounter::of` (literal), `game/src/dungeon.rs:Encounter::stands_on` (new), `game/src/dungeon.rs:Scatter` (field), `game/src/dungeon.rs:Scatter::stands_on` (new), `game/src/dungeon.rs:Dungeon::bottom_guardians` and `Dungeon::bottom_relics` (new), `game/src/dungeon.rs:check` (calls the new `check_bottoms`), `game/src/dungeon.rs:check_bottoms` (new), `game/src/dungeon.rs:tests::test_dungeon` (`Scatter` literal), `game/src/find.rs` the test closure `scatter` (`Scatter` literal, in the `tests` module near `use crate::dungeon::Scatter`), `game/src/state.rs:GameState::populate` (the encounter loop's filter and the `here` scatter filter), `game/src/telling/facts.rs:new_here` (its two encounter filters). No other `Encounter { .. }` or `Scatter { .. }` literal lists every field (the rest use `..Encounter::of(..)`).
 
-- Add `#[serde(default)] pub bottom: bool` to `Encounter` and `Scatter`; an entry with `bottom` places only when `Dungeon::is_bottom(floor)`. The flag adds no roll and leaves draw order unchanged.
-- Add `Dungeon::bottom_guardians(phase)` and `Dungeon::bottom_relics(phase)`, the blueprint names of the `bottom` entries in that phase.
-- Add the load check from `## Decisions`.
+- `Encounter` and `Scatter` each gain, after their last field, `/// Places on a dungeon's bottom floor only (docs/plans/bottoms.md); a bottom's guardian or relic.` `#[serde(default)] pub bottom: bool`. `Encounter::of` and the two `Scatter` literals set `bottom: false`. A RON entry without it is as before.
+- Add `pub fn stands_on(&self, dungeon: &Dungeon, phase: &str, floor: u32) -> bool` to both `impl Encounter` and `impl Scatter`: `self.in_phase(phase) && (!self.bottom || dungeon.is_bottom(floor))`. It rolls nothing, so draw order is unchanged.
+- In `GameState::populate`, replace `.filter(|e| e.in_phase(&phase))` on `dungeon.encounters` with `.filter(|e| e.stands_on(&dungeon, &phase, floor))` and `.filter(|scatter| scatter.in_phase(&phase))` on `dungeon.items` with `.filter(|scatter| scatter.stands_on(&dungeon, &phase, floor))`. Leave the fixtures filter as it is.
+- In `new_here`, replace its two encounter `.filter`s with the one `.filter(|encounter| (1..floor).any(|above| encounter.stands_on(dungeon, phase, above) && encounter.on_floor(above) > 0))`, so a bottom guardian never counts as living on a floor above the bottom.
+- Add to `impl Dungeon`: `pub fn bottom_guardians(&self, phase: &str) -> Vec<&str>` = the `lineup()` names of every encounter with `bottom && in_phase(phase)`, in file order; and `pub fn bottom_relics(&self, phase: &str) -> Vec<&str>` = the `blueprint` of every scatter with `bottom && in_phase(phase)` (one with `blueprint: None` is skipped), in file order. Neither reads `floor`.
+- Add `fn check_bottoms(dungeon: &Dungeon, blueprints: &Blueprints) -> Result<(), String>` and call it at the end of `check` before `Ok(())` as `check_bottoms(dungeon, blueprints).map_err(bad)?`. Its cases, in order, each returning `Err` of a text:
+  - no encounter and no scatter has `bottom`: `Ok(())` at once, so a dungeon with none loads as before;
+  - a scatter with `bottom` and `blueprint: None`: "a bottom item must name its blueprint";
+  - for each `phase` of `blueprints.phases()`: `bottom_guardians(&phase.key).len() != 1` gives `format!("phase {:?} needs exactly one bottom guardian, has {n}", phase.key)`, then `bottom_relics(&phase.key).len() != 1` the same with "relic";
+  - each name in `bottom_guardians` whose blueprint (`blueprints.get(name)`) has no `ComponentDef::Health` gives `format!("bottom guardian {name:?} is not a creature")`; each name in `bottom_relics` whose blueprint has no `ComponentDef::Item` gives `format!("bottom relic {name:?} is not an item")` (match with `.components.iter().any(..)` as `Dungeon::materials` does; names are known to exist, `check` has tested them above).
 - Leave `data/dungeons/` alone.
 
-Done when: tests for floor and phase filtering and for each load failure pass, and `scripts/check.sh --changed` is green.
+Tests, in `dungeon.rs`'s `tests` module, every name starting `bottom_entry_`. Helpers: `fn with_bottoms(dungeon: Dungeon) -> Dungeon` pushes, for each phase of `"Still"` and `"Embers"`, an `Encounter { bottom: true, phases: vec![phase.into()], ..Encounter::of(&[("GoblinShaman", 1)], 1) }` onto `encounters` and a `Scatter { count: 1, per_floor: 0, phases: vec![phase.into()], blueprint: Some("Shiv".into()), bottom: true }` onto `items`; `fn load(dungeon: Dungeon) -> Result<Blueprints, BlueprintError>` is `crate::state::tests::test_blueprints().with_dungeons(BTreeMap::from([("Lair".to_string(), dungeon)]))`; `fn count_named(state: &GameState, noun: &str) -> usize` counts entities whose `Name` is `noun`.
+- `bottom_entry_stands_only_on_the_bottom_floor`: for `floors` 1 and 2, `GameState::new(5, blueprints)` on `with_bottoms(Dungeon { floors, encounters: vec![], items: vec![], ..test_dungeon() })` (blueprints from `load`, key `"Test"` instead of `"Lair"`: build it inline as `game_with` does); at floors 1 the state holds one "goblin shaman" and one "shiv" (the `Still` entries only), at 2 none of either.
+- `bottom_entry_stands_on_checks_phase_and_floor`: with `Dungeon { floors: 3, ..test_dungeon() }`, a bottom `Encounter` and a bottom `Scatter` (each `phases: vec!["Embers".into()]`) are `stands_on` true at ("Embers", 3), false at ("Embers", 2) and at ("Still", 3); a non-bottom `Encounter::of(&[("Goblin", 1)], 1)` is true at ("Still", 2).
+- `bottom_entry_names_follow_the_phase`: a `Dungeon` with bottom encounters `GoblinShaman` (phases `Still`), `Goblin` (phases `Embers`) and bottom scatters `Shiv` (`Still`), `Bone` (no phases): `bottom_guardians("Still") == ["GoblinShaman"]` (the non-bottom goblin of `test_dungeon` is not listed), `bottom_guardians("Embers") == ["Goblin"]`, `bottom_relics("Still") == ["Shiv", "Bone"]`, `bottom_relics("Embers") == ["Bone"]`.
+- `bottom_entry_dungeon_with_every_phase_covered_loads`: `load(with_bottoms(test_dungeon()))` is `Ok`.
+- `bottom_entry_load_fails_without_a_guardian_in_a_phase`: `with_bottoms` then `encounters.retain(|e| !(e.bottom && e.in_phase("Embers")))`; `Err(BadDungeon { why, .. })` with `why` containing "Embers" and "guardian".
+- `bottom_entry_load_fails_with_two_guardians_in_a_phase`: `with_bottoms` then push `Encounter { bottom: true, ..Encounter::of(&[("Goblin", 1)], 1) }` (no phases, so every phase); `why` contains "guardian".
+- `bottom_entry_load_fails_without_a_relic_in_a_phase`: `with_bottoms` then `items.retain(|s| !(s.bottom && s.in_phase("Still")))`; `why` contains "Still" and "relic".
+- `bottom_entry_load_fails_when_a_guardian_is_no_creature`: `with_bottoms`, then the first bottom encounter's `members[0].blueprint = "Shiv".into()`; `why` contains "creature".
+- `bottom_entry_load_fails_when_a_relic_is_no_item`: the first bottom scatter's `blueprint = Some("Goblin".into())`; `why` contains "item".
+- `bottom_entry_load_fails_when_a_relic_names_no_blueprint`: the first bottom scatter's `blueprint = None`; `why` contains "must name".
+
+Done when: `cargo test -p game bottom_entry 2>&1 | tail -4` shows `10 passed; 0 failed`, and `scripts/check.sh --changed` prints nothing and exits 0.
 
 ### 2. Relics brought home — open (mechanical)
 
 Needs: 1
 
-Sites: `game/src/entity.rs` (`with_components!`, item parts), `game/src/dive.rs` `enter`, `game/src/state.rs` `GameState` and its construction, `game/src/save.rs` (saved fields, `SAVE_VERSION`), `game/src/legacy.rs` `Record` and `record`, `game/src/lib.rs`.
+Sites: `game/src/entity.rs:Relic` (new struct, after `Offered`) and its entry in the `plain` list of `with_components!` (after `Offered`); the `use crate::entity::{..}` lists of `game/src/blueprint.rs` and `game/src/save.rs` (add `Relic` beside `Offered`/`Lays`: the macros name the type); `game/src/state.rs:GameState` (field) and `GameState::bare_as` (its literal, beside `hints`); `game/src/save.rs:Save` (field), `write` (the `Save` literal), `read` (the `GameState` literal), `SAVE_VERSION`; `game/src/dive.rs:enter` (one call) and `dive::bring_home` (new); `game/src/legacy.rs:Record` (field), `legacy::record` (its literal) and `legacy::brought_home` (new); `game/src/lib.rs` (the `pub use legacy::{..}` line); `front/src/text.rs` the test fn `record` (its `Record` literal). `Record` is built in no other place with every field (the rest spread `..record(..)` or `..life(..)`).
 
-- Add the item part `Relic { phase: String }`.
-- Add saved `GameState.brought_home: Vec<String>`; bump `SAVE_VERSION`.
-- In `dive::enter`, when the place is camp, push each carried relic's blueprint name if new and log a line naming it and its phase.
-- Add `pub fn brought_home(&GameState) -> &[String]` and `Record.brought_home`.
+- `entity.rs`: `/// Item part: a bottom's relic (docs/plans/bottoms.md). The phase's key, so a relic from an Embers bottom still says so after the phase has turned.` `#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)] pub struct Relic { pub phase: String }`. In a blueprint it reads `Relic(phase: "Embers")`.
+- `GameState`: `/// Relic blueprint names (`Made`) this character brought home, oldest first, each once. Saved, and written into the `Record`.` `pub(crate) brought_home: Vec<String>`, starting `Vec::new()` in `bare_as`. `Save` gets `brought_home: Vec<String>`, written `state.brought_home.clone()` and read back `save.brought_home`. `SAVE_VERSION` goes from 101 to 102.
+- `dive::enter`: inside its closing `if state.place == Place::Camp { unstash(state); }` call `bring_home(state);` after `unstash`. `fn bring_home(state: &mut GameState)`:
+  - `held` is `holding::attached(&state.world, player)` extended with `holding::carried(&state.world, player)`;
+  - for each `item` in `held` that has a `Relic` and a `Made`, collect `(made, noun, phase)` into a `Vec` first (borrows end): `noun` is the item's `Name` or else `made`, `phase` the display name of the phase whose `key` is the relic's `phase` in `state.blueprints.phases()` (its `name`), else the key; an item with no `Relic` or no `Made` is skipped;
+  - then for each tuple, in held order, skip it when `state.brought_home` already holds `made`; else push `made` and `state.log.push(format!("You bring the {noun} home from {phase}."))`.
+  A relic the player does not hold (on the floor, in camp) never reaches it.
+- `legacy.rs`: `Record` gains, after `hints`, `/// The relics this life brought home (`GameState.brought_home`), by blueprint name; `default`, so a lineage file from before still loads and `LINEAGE_VERSION` stays.` `#[serde(default)] pub brought_home: Vec<String>`; `record` sets `brought_home: state.brought_home.clone()`; `pub fn brought_home(state: &GameState) -> &[String] { &state.brought_home }`. `lib.rs` re-exports it: `pub use legacy::{LifeView, Record, brought_home, summary};`. `text.rs`'s test `record` gets `brought_home: vec![]`. Do not merge records into `brought_home` in `new_in_lineage` (it is this life's only).
 
-Done when: tests with a test blueprint show a carried relic is recorded once, survives save and load, and reaches the record, one left on the floor is not recorded, and `scripts/check.sh --changed` is green.
+Tests, in `dive.rs`'s `tests` module, every name starting `relic_home_`. Helpers: `fn idol_camp() -> GameState` is `at_camp`'s state with `state.blueprints = state.blueprints.clone().with_unchecked("Idol", vec![ComponentDef::Name(Name("idol".into())), ComponentDef::Item, ComponentDef::Relic(Relic { phase: "Embers".into() })])` (as `craft.rs` does for its test material); `fn dive_with_idol(state: &mut GameState, carried: bool)` is `walk_to_the_entrance`, `take_turn(Descend)`, then `state.spawn(Spawn::blueprint("Idol").carried_by(player))` when `carried`, else `.at(x, y)` on the player's own `Position`, `.unwrap()`; then `take_turn(Ascend)`.
+- `relic_home_carried_relic_is_recorded_once_and_logged`: `dive_with_idol(&mut state, true)`; `brought_home(&state) == ["Idol"]` and the log holds "You bring the idol home from the embers."; dive again, carrying a second Idol: `brought_home(&state)` is still `["Idol"]` and exactly one log line (`state.log.recent(50)`) contains "home from the embers".
+- `relic_home_left_on_the_floor_is_not_recorded`: `dive_with_idol(&mut state, false)`; `brought_home(&state)` is empty and no log line contains "bring the idol".
+- `relic_home_survives_save_and_load`: after the carried dive, `crate::save::from_ron(&crate::save::to_ron(&state).unwrap(), state.blueprints.clone()).unwrap()` has `brought_home(&loaded) == ["Idol"]`.
+- `relic_home_reaches_the_record`: after the carried dive, `crate::legacy::record(&state, "Ana").brought_home == ["Idol"]`.
+
+Done when: `cargo test -p game relic_home 2>&1 | tail -4` shows `4 passed; 0 failed`, and `scripts/check.sh --changed` prints nothing and exits 0.
 
 ### 3. Guardians and relics — open (development)
 
@@ -81,7 +110,7 @@ Sites: `data/entities/`, `data/dungeons/Caves.ron`, `data/dungeons/Castle.ron`, 
 
 Done when: the data loads with every pair, `scripts/check.sh --changed` is green, and the report lists the names for the owner to review.
 
-### 4. Camp names the guardian once met — open (mechanical)
+### 4. Camp names the guardian once met — open (development)
 
 Needs: 2, 3
 
@@ -89,8 +118,9 @@ Sites: new `game/src/bottom.rs`, the caller of `lore::sight`, `game/src/state.rs
 
 - Add saved `GameState.met_guardians: BTreeSet<String>`; bump `SAVE_VERSION`; carry it through `Record` as `hints` is.
 - Add `bottom::meet`: on a bottom floor, record the `Made` of each living creature in view that is one of the dungeon's guardians for the phase.
-- Fill `PhaseView.guardian` and `.relic`.
-- `phase_details` prints "Bottom: ?" or "Bottom: <guardian>, holding <relic>".
+- Add saved `GameState.known_relics: BTreeSet<String>`, merged at new game from every record's `brought_home`. `brought_home` stays this life's only, so `endings` never reads an earlier life's relic as this character's.
+- Fill `PhaseView.guardian` from `met_guardians`, and `.relic` from `brought_home` and `known_relics` together.
+- `phase_details` prints "Bottom: ?" (neither known), "Bottom: <guardian>", "Bottom: ?, holding <relic>" or "Bottom: <guardian>, holding <relic>".
 - Run `scripts/map.sh`, `scripts/shots.sh --check` (commit `--update`d references), and update the GDD's `Now:`.
 
 Done when: tests show a guardian seen on the bottom is named at camp and in the next life, one on another floor is not, and `scripts/check.sh` (whole) is green.
