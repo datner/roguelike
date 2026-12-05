@@ -578,6 +578,13 @@ no slice spends the Claude subscription. Slices 1 `mechanical`, 2 `design` in th
 then 5 and 6 `mechanical` any time, 3 and 4 `development`, and 7 `design`, the trial of which Go
 model carries a development slice; 1 before 2.
 
+`slice-fanning` (agent work, 2026-12-05) goes with it and answers what the harness move cannot: of
+168 tagged slices only 10% are `mechanical`, so dispatching those alone saves almost nothing. A
+`spec` child writes a development slice's sites and code out so it becomes mechanical, every open
+slice says what it `Needs:`, and `scripts/plans.sh --ready` names what can be built now. Slices 1
+`development`, 2, 3, 5 and 7 `mechanical`, 4 `design`; 6 `design` is gated on reversing the
+one-checkout rule.
+
 From the 2026-11-28 balance report, two plans, dispatched on a Sonnet main session:
 
 1. `opportunity` (combat: leaving a foe's reach or shooting inside it gives a free blow): built, slices 1–6.

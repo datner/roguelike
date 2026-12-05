@@ -74,6 +74,8 @@ subscription. What stands in the way is harness plumbing, not model quality:
 
 ### 1. The slice and scout agents — open (mechanical)
 
+Needs: none
+
 - Add `.opencode/agents/slice.md`, modelled on the file `1896a4f` deleted at
   `.opencode/agents/slice-mechanical.md` and recoverable with
   `git show 1896a4f^:.opencode/agents/slice-mechanical.md`. Frontmatter: `name: slice`,
@@ -99,6 +101,8 @@ committed.
 
 ### 2. One real slice, dispatched — open (design)
 
+Needs: 1
+
 Runs in the main session: the slice is the dispatch itself, so it is not sent to a child.
 
 - Take the next queued slice from `docs/roadmap.md`'s `Next` and send it to the `slice` agent with
@@ -117,6 +121,8 @@ harness, the dispatch is recorded as an `[apply]` line in the parity note with i
 and this slice is marked done and committed.
 
 ### 3. Friction and audit read OpenCode sessions — open (development)
+
+Needs: 2
 
 - Give `scripts/friction.sh` a second source: when a session id belongs to OpenCode, read it with
   `opencode session export` instead of `$HOME/.claude/projects/<slug>/<id>.jsonl`, and map its
@@ -137,6 +143,8 @@ harnesses, its output names at least one refusal from `opencode-blocks.jsonl`,
 
 ### 4. A command that times out can be retried — open (development)
 
+Needs: none
+
 - Reproduce first: in OpenCode, a `shell` call that dies with `opencode-pty request timed out`
   followed by the same call again, and confirm `slice-budget.sh`'s repeat guard refuses the retry.
   Why: the parity note names this as the thing to fix before the next trial, and a slice can end
@@ -151,6 +159,8 @@ Done when: the reproduction no longer refuses the retry, a genuine repeated call
 `scripts/check.sh --changed` is green, and the slice is marked done and committed.
 
 ### 5. The symbol note fits the harness — open (mechanical)
+
+Needs: none
 
 - In `.claude/hooks/lsp-for-symbols.sh`, read the harness as the other hooks do
   (`[[ ${HARNESS:-} == opencode ]]`, as in `.claude/hooks/kb-first.sh:13` and
@@ -167,6 +177,8 @@ Done when: the hook run with `HARNESS=opencode` on an rg for `fn foo` prints a n
 today's note unchanged, and the slice is marked done and committed.
 
 ### 6. The notes say how dispatch works now — open (mechanical)
+
+Needs: none
 
 - In `docs/memory/OpenCode and T3 Code harness parity.md`, replace the two `[rule]` lines that
   this plan supersedes — "Only mechanical slices are dispatched to OpenCode" and "One way into
@@ -185,6 +197,8 @@ dispatch returns the new lines and not the superseded ones, and the slice is mar
 committed.
 
 ### 7. Which Go model carries a development slice — open (design)
+
+Needs: 1
 
 Runs in the main session: it is a dispatch and a judgement, and the one trial the one-checkout rule
 lets use a worktree.
