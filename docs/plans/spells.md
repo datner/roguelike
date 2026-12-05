@@ -200,7 +200,7 @@ report listing what changed, what was left out, and follow-ups.
 ## Left for later
 
 - Terrain-making spells, element interactions, rune composition: ADR 0016 (proposed).
-- Heat/overload, wands with charges, reagents from `Inventory`.
+- Wands with charges, reagents from `Inventory`.
 - Cone widths other than 90°.
 - AI casting area spells is allowed but untested beyond "spares its own side"; shamans only know bolts.
 

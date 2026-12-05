@@ -2118,8 +2118,9 @@ mod tests {
         let mut state = crate::state::tests::bare_state_with(data);
         see_everything(&mut state);
         let player = state.player;
-        // The data's player may already pay for Pyromancy another way.
-        let _ = state.world.remove_one::<CooldownCasting>(player);
+        // The data's player pays for Pyromancy in heat too; use this test's numbers.
+        let _ = state.world.remove_one::<HeatCasting>(player);
+        let _ = state.world.remove_one::<Heat>(player);
         let _ = state.world.insert(
             player,
             (

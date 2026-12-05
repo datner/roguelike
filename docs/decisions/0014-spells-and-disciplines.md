@@ -35,6 +35,8 @@ schools or classes that cast the same spell differently.
 - [decision] **More payloads, same pipeline.** `Chain { jumps, reach }` carries a bolt on to the nearest enemy not yet hit, with open ground between. `Delay { ticks }` lays a `Rune` where the spell lands: a timed effect on the caster, holding the damage rolled-for at cast time (`Blast`), that bursts on expiry through `effect::expire_effect`. Both are read in `footprint` and `cast`; neither touches pricing.
 - [decision] **Creatures know spells from data** (`spells:` in a blueprint, like `equipment`: inherited unless replaced, checked at load, spawned attached). `SpellAi` makes a creature cast: the first spell, in the order learned, that `ready_cast` and `check_target` allow and whose footprint hits its target and none of its own side. The goblin shaman pays with blood.
 
+- [decision] **Heat** (`HeatCasting`) is a fourth discipline: the caster banks `power * heat_per_power` on a `Heat` pool that cools a point per `decay_ticks` on read, and crossing its `limit` vents the whole pool as a fire backlash (a `Damage` and an `OffBalance`). It refuses nothing: the price is paid either way, and the risk is what it leaves behind.
+
 ## Consequences
 
 - A new way to pay is a part plus two handlers and RON; `cast` is unchanged.
@@ -46,7 +48,7 @@ schools or classes that cast the same spell differently.
   will do and cost; a new discipline's price reaches the UI through its
   `CostLine`s.
 - Not yet: element interactions, terrain-making spells and rune
-  composition (proposed in ADR 0016), heat, wands and reagents, cone
+  composition (proposed in ADR 0016), wands and reagents, cone
   widths other than 90°.
 - `SAVE_VERSION` 11 (`Spell`, `SpellDamage`, `Recharging`, `CooldownCasting`);
   12 (`ManaCasting`, `Mana`, `Stats` gains Intelligence and Willpower,

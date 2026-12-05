@@ -3,7 +3,7 @@ title: heat
 permalink: roguelike/plans/heat
 type: plan
 status: open
-open_slices: 3
+open_slices: 2
 ---
 
 # Plan: heat
@@ -49,7 +49,7 @@ Needs: none
 
 Done when: `cargo test -p game heat` passes, `scripts/check.sh --changed` is green, the slice is marked done and committed.
 
-### 2. The player pays in heat — open (mechanical)
+### 2. The player pays in heat — done (mechanical)
 
 Needs: 1
 

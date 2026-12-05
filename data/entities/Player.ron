@@ -29,7 +29,7 @@
         // Sharper of mind and will than the average creature: spells scale
         // with the stat of the discipline casting them (ADR 0014).
         Stats(strength: 16, agility: 16, intelligence: 18, willpower: 18),
-        CooldownCasting(school: Pyromancy, ticks_per_power: 300, stat: Willpower),
+        HeatCasting(school: Pyromancy, heat_per_power: 4, stat: Willpower),
         ManaCasting(school: Arcane, mana_per_power: 3, stat: Intelligence),
         // A base of 10 mana, a point per 2 turns. Intelligence deepens it (+3 a
         // modifier point, a little faster); Willpower quickens it (+20% pace a
@@ -43,6 +43,9 @@
                 (stat: Willpower, max: 1, regen_bp: 2000),
             ],
         ),
+        // Casting banks heat; it cools a point a turn, and crossing 12
+        // vents it all as a fire backlash (docs/plans/heat.md).
+        Heat(value: 0, decay_ticks: 100, limit: 12),
         SummonLimit(max: 2),
         // Armor gets in the way: 5% per point worn, 1% less per point of
         // Willpower modifier. Unarmored, casting never fizzles.
