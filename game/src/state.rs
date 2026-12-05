@@ -426,6 +426,8 @@ pub struct GameState {
     /// The keys of the hints this character, and the lineage before them, has been
     /// shown (`hint.rs`). Saved, and written into the `Record`.
     pub(crate) hints: std::collections::BTreeSet<String>,
+    /// Relic blueprint names (`Made`) this character brought home, oldest first, each once. Saved, and written into the `Record`.
+    pub(crate) brought_home: Vec<String>,
     /// The camp's `first_dive` still binds this character: they are a lineage's first and have
     /// not yet come home from a dive. Saved; cleared where a dive ends at camp.
     pub(crate) first_dive_fixed: bool,
@@ -947,6 +949,7 @@ impl GameState {
             dives: 0,
             phase: first_phase,
             hints: std::collections::BTreeSet::new(),
+            brought_home: Vec::new(),
             first_dive_fixed: false,
             baseline: false,
             vaults: Vec::new(),

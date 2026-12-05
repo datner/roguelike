@@ -1118,6 +1118,7 @@ mod tests {
             bar: vec![],
             recent: vec![],
             hints: vec![],
+            brought_home: vec![],
         }
     }
 

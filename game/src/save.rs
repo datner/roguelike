@@ -16,8 +16,8 @@ use crate::blueprint::{BlueprintId, Blueprints, OnHitDef, SummonDef};
 use crate::entity::{
     Ability, Attuned, Bar, Blow, Called, Crumbles, Dash, Deepest, Delivers, Descends, Epitaph,
     Giver, Hazard, Keepsake, Lasts, Lays, Ledger, Lesson, Loose, Made, Material, Memoir, Natural,
-    Note, Obscures, OffBalance, Offered, Origin, Performed, Pronoun, Quality, Recipes, Revealed,
-    Reveals, Salvage, Shatters, Sighted, Stamina, Stashed, Studied, Teaches, Technique,
+    Note, Obscures, OffBalance, Offered, Origin, Performed, Pronoun, Quality, Recipes, Relic,
+    Revealed, Reveals, Salvage, Shatters, Sighted, Stamina, Stashed, Studied, Teaches, Technique,
     TechniqueAi, Verb, Yields,
 };
 use crate::entity::{
@@ -45,7 +45,7 @@ use crate::technique::{Missing, Names, TechniqueDef};
 use crate::time::{Tick, Timer, Timers};
 
 /// Bumped on any change to the format. Older saves are refused, not migrated.
-pub const SAVE_VERSION: u32 = 101;
+pub const SAVE_VERSION: u32 = 102;
 
 #[derive(Debug)]
 pub enum SaveError {
@@ -151,6 +151,8 @@ struct Save {
     phase: String,
     /// The hints shown so far (`hint.rs`), by key.
     hints: std::collections::BTreeSet<String>,
+    /// The relics brought home so far (`GameState.brought_home`).
+    brought_home: Vec<String>,
     /// Whether the camp's first dive still binds this character (`GameState.first_dive_fixed`).
     first_dive_fixed: bool,
     /// The vaults stamped on this floor (`GameState.vaults`).
@@ -384,6 +386,7 @@ fn write(state: &GameState) -> Result<String, SaveError> {
         dives: state.dives,
         phase: state.phase.clone(),
         hints: state.hints.clone(),
+        brought_home: state.brought_home.clone(),
         first_dive_fixed: state.first_dive_fixed,
         vaults: state.vaults.clone(),
         rngs: state.rngs.clone(),
@@ -525,6 +528,7 @@ fn read(text: &str, blueprints: Blueprints) -> Result<GameState, LoadError> {
         dives: save.dives,
         phase: save.phase,
         hints: save.hints,
+        brought_home: save.brought_home,
         first_dive_fixed: save.first_dive_fixed,
         baseline: false,
         vaults: save.vaults,

@@ -665,6 +665,52 @@ fn enter(state: &mut GameState, next: Floor, place: Place) {
     crate::telling::ledger::arrive(state);
     if state.place == Place::Camp {
         unstash(state);
+        bring_home(state);
+    }
+}
+
+/// Records the relics the player holds as they come home (`GameState.brought_home`), each
+/// blueprint once. A relic left on a floor or in camp never reaches it.
+fn bring_home(state: &mut GameState) {
+    let player = state.player;
+    let mut held = crate::holding::attached(&state.world, player);
+    held.extend(crate::holding::carried(&state.world, player));
+    let found: Vec<(String, String, String)> = held
+        .into_iter()
+        .filter_map(|item| {
+            let relic = state
+                .world
+                .get::<&crate::entity::Relic>(item)
+                .ok()?
+                .phase
+                .clone();
+            let made = state
+                .world
+                .get::<&crate::entity::Made>(item)
+                .ok()?
+                .0
+                .clone();
+            let noun = state
+                .world
+                .get::<&crate::entity::Name>(item)
+                .map_or_else(|_| made.clone(), |name| name.0.clone());
+            let phase = state
+                .blueprints
+                .phases()
+                .iter()
+                .find(|phase| phase.key == relic)
+                .map_or_else(|| relic.clone(), |phase| phase.name.to_lowercase());
+            Some((made, noun, phase))
+        })
+        .collect();
+    for (made, noun, phase) in found {
+        if state.brought_home.contains(&made) {
+            continue;
+        }
+        state
+            .log
+            .push(format!("You bring the {noun} home from {phase}."));
+        state.brought_home.push(made);
     }
 }
 
@@ -1565,5 +1611,90 @@ mod tests {
         assert_ne!(seed("Caves", "Still", 1, 2), seed("Caves", "Still", 2, 2));
         assert_ne!(seed("Caves", "Still", 1, 1), seed("Castle", "Still", 1, 1));
         assert_ne!(seed("Caves", "Still", 1, 1), seed("Caves", "Embers", 1, 1));
+    }
+
+    fn idol_camp() -> GameState {
+        use crate::blueprint::ComponentDef;
+        use crate::entity::{Name, Relic};
+        let mut state = at_camp();
+        state.blueprints = state.blueprints.clone().with_unchecked(
+            "Idol",
+            vec![
+                ComponentDef::Name(Name("idol".into())),
+                ComponentDef::Item,
+                ComponentDef::Relic(Relic {
+                    phase: "Embers".into(),
+                }),
+            ],
+        );
+        state
+    }
+
+    /// Dives once, with an Idol either carried home or left on the floor.
+    fn dive_with_idol(state: &mut GameState, carried: bool) {
+        walk_to_the_entrance(state);
+        take_turn(state, PlayerAction::Descend);
+        let player = state.player;
+        let spawn = crate::spawn::Spawn::blueprint("Idol");
+        if carried {
+            state.spawn(spawn.carried_by(player)).unwrap();
+        } else {
+            let at = *state.world.get::<&Position>(player).unwrap();
+            state.spawn(spawn.at(at.x, at.y)).unwrap();
+        }
+        take_turn(state, PlayerAction::Ascend);
+    }
+
+    #[test]
+    fn relic_home_carried_relic_is_recorded_once_and_logged() {
+        use crate::legacy::brought_home;
+        let mut state = idol_camp();
+        dive_with_idol(&mut state, true);
+        assert_eq!(brought_home(&state), ["Idol"]);
+        assert!(
+            state
+                .log
+                .recent(50)
+                .any(|line| line.contains("You bring the idol home from the embers.")),
+        );
+        dive_with_idol(&mut state, true);
+        assert_eq!(brought_home(&state), ["Idol"]);
+        let lines = state
+            .log
+            .recent(50)
+            .filter(|line| line.contains("home from the embers"))
+            .count();
+        assert_eq!(lines, 1);
+    }
+
+    #[test]
+    fn relic_home_left_on_the_floor_is_not_recorded() {
+        use crate::legacy::brought_home;
+        let mut state = idol_camp();
+        dive_with_idol(&mut state, false);
+        assert!(brought_home(&state).is_empty());
+        assert!(
+            !state
+                .log
+                .recent(50)
+                .any(|line| line.contains("bring the idol"))
+        );
+    }
+
+    #[test]
+    fn relic_home_survives_save_and_load() {
+        use crate::legacy::brought_home;
+        let mut state = idol_camp();
+        dive_with_idol(&mut state, true);
+        let text = crate::save::to_ron(&state).unwrap();
+        let loaded = crate::save::from_ron(&text, state.blueprints.clone()).unwrap();
+        assert_eq!(brought_home(&loaded), ["Idol"]);
+    }
+
+    #[test]
+    fn relic_home_reaches_the_record() {
+        let mut state = idol_camp();
+        dive_with_idol(&mut state, true);
+        assert_eq!(crate::legacy::record(&state, "Ana").brought_home, ["Idol"]);
     }
 }

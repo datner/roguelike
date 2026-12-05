@@ -3,7 +3,7 @@ title: bottoms
 permalink: roguelike/plans/bottoms
 type: plan
 status: open
-open_slices: 4
+open_slices: 3
 ---
 
 # Plan: bottoms
@@ -73,7 +73,7 @@ Tests, in `dungeon.rs`'s `tests` module, every name starting `bottom_entry_`. He
 
 Done when: `cargo test -p game bottom_entry 2>&1 | tail -4` shows `10 passed; 0 failed`, and `scripts/check.sh --changed` prints nothing and exits 0.
 
-### 2. Relics brought home — open (mechanical)
+### 2. Relics brought home — done (mechanical)
 
 Needs: 1
 

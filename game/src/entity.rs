@@ -57,6 +57,8 @@ macro_rules! with_components {
                 /// One of a cache's three finds, by the cache's place among the
                 /// floor's vaults; taking one forfeits the rest (`cache::Forfeit`).
                 Offered,
+                /// A bottom's relic: the phase it came from, so it still says so once the phase has turned.
+                Relic,
             ],
             state: [
                 Position, Energy, SpawnSeq, EquippedOn, Recharging, Timed, RestBudget, Quarry,
@@ -1289,6 +1291,12 @@ pub struct Hazard {
 /// takes this part off the one carried.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Offered(pub u32);
+
+/// Item part: a bottom's relic (docs/plans/bottoms.md). The phase's key, so a relic from an Embers bottom still says so after the phase has turned.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Relic {
+    pub phase: String,
+}
 
 /// A laid thing's life (ADR 0006): its end is read, never ticked. The data
 /// gives `duration` in ticks; `start` is the tick it was spawned

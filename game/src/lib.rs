@@ -124,7 +124,7 @@ pub use explore::{ExploreItems, cycle_explore_items, explore_step, travel_step};
 pub use fx::{EARSHOT, Fx, Moved, Noise, Outcome, Weight, take_fx};
 pub use grammar::{Subject, capitalize};
 pub use hint::{Hint, Hints, Trigger};
-pub use legacy::{LifeView, Record, summary};
+pub use legacy::{LifeView, Record, brought_home, summary};
 pub use light::{
     Creature, Flame, Flicker, Layers, Lit, Mounted, fade, render_layers, strength_bp, tint,
 };
