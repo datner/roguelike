@@ -4,6 +4,9 @@
 # was rarely the last call: its few lines started an exploratory phase (rg,
 # Read a window, rg again) that the LSP, scripts/item.sh and ast-grep each end
 # in one call. Content searches are rg's and are left alone.
+# Under OpenCode (HARNESS=opencode) the LSP is not a tool the agent loads, so
+# the notes drop the LSP steps: the line about `map.sh --sigs` loses "or LSP
+# documentSymbol", and uses and callers come from ast-grep or rg.
 # It used to block the rg. Blocks cost a turn each and agents retried around
 # them, so now the rg runs and its result carries a note at the moment the
 # agent picks its next step, with the call that replaces the exploration.
@@ -69,7 +72,9 @@ note() {
 
 # A keyword with no name (`^fn |^    fn `) lists a file's symbols.
 if [[ -z $names ]] && grep -qE "${kw}(\||\"|'|\)|\$)" <<<"$pattern_text"; then
-  note "Note (lsp-for-symbols): that rg listed symbols by keyword. A module's whole API with lines is one call: scripts/map.sh --sigs <path> (batches in a Bash call), or LSP documentSymbol."
+  lsp=', or LSP documentSymbol'
+  [[ ${HARNESS:-} == opencode ]] && lsp=
+  note "Note (lsp-for-symbols): that rg listed symbols by keyword. A module's whole API with lines is one call: scripts/map.sh --sigs <path> (batches in a Bash call)$lsp."
 fi
 [[ -n $names ]] || exit 0
 
@@ -79,6 +84,11 @@ rgpaths=$(cd "${CLAUDE_PROJECT_DIR:-.}" 2>/dev/null &&
   for w in $(tr -d "\"'" <<<"$scan"); do [[ $w != -* && -e $w ]] && printf ' %s' "$w"; done)
 list=$(paste -sd, - <<<"$names" | sed 's/,/, /g')
 first=$(head -n1 <<<"$names")
+if [[ ${HARNESS:-} == opencode ]]; then
+  uses='Uses and callers come from ast-grep or rg; rg stays for content.'
+else
+  uses="Uses and callers: the LSP tool is deferred, load it once with ToolSearch \"select:LSP\", then workspaceSymbol \"$first\", then findReferences / incomingCalls. Code by shape: ast-grep. rg stays for content."
+fi
 note "Note (lsp-for-symbols): that rg looked up definitions ($list). Before exploring from its lines (another rg, a Read window), take the call that ends it:
   scripts/item.sh $(paste -sd' ' - <<<"$names")$rgpaths
-prints each whole item with its doc comment (Type::method for a method; --range for the Read an Edit needs) and batches with other commands. Uses and callers: the LSP tool is deferred, load it once with ToolSearch \"select:LSP\", then workspaceSymbol \"$first\", then findReferences / incomingCalls. Code by shape: ast-grep. rg stays for content."
+prints each whole item with its doc comment (Type::method for a method; --range for the Read an Edit needs) and batches with other commands. $uses"

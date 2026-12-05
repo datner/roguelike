@@ -3,7 +3,7 @@ permalink: roguelike/plans/opencode-harness
 title: opencode-harness
 type: plan
 status: open
-open_slices: 5
+open_slices: 4
 ---
 
 # Plan: dispatching from OpenCode, off the Claude subscription
@@ -158,7 +158,7 @@ Needs: none
 Done when: the reproduction no longer refuses the retry, a genuine repeated call is still refused,
 `scripts/check.sh --changed` is green, and the slice is marked done and committed.
 
-### 5. The symbol note fits the harness — open (mechanical)
+### 5. The symbol note fits the harness — done (mechanical)
 
 Needs: none
 
