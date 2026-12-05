@@ -3,7 +3,7 @@ permalink: roguelike/plans/opencode-harness
 title: opencode-harness
 type: plan
 status: open
-open_slices: 2
+open_slices: 1
 ---
 
 # Plan: dispatching from OpenCode, off the Claude subscription
@@ -120,7 +120,7 @@ Done when: the slice is committed by the child or reported `blocked` for a reaso
 harness, the dispatch is recorded as an `[apply]` line in the parity note with its tool-call count,
 and this slice is marked done and committed.
 
-### 3. Friction and audit read OpenCode sessions — open (development)
+### 3. Friction and audit read OpenCode sessions — done (development)
 
 Needs: 2
 

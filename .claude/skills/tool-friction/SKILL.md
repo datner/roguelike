@@ -19,6 +19,20 @@ scripts/friction.sh --blocks 5         # every blocked command, by hook
 scripts/friction.sh --session d3d7df29 # one session, subagents included
 ```
 
+It reads two sources, from the main checkout whichever checkout it runs in:
+Claude Code's transcripts, and OpenCode's sessions (`opencode session list`,
+then `opencode session export`, mapped onto the transcript shape; a session's
+subagents are found through its `subagent` calls). `N` is per harness; rows
+are told apart by id (`ses_…` is OpenCode). OpenCode's blocks are the tool
+errors that match a line of `opencode-blocks.jsonl` (the plugin's refusal log
+in the main checkout's state directory, `{time, session, tool, hook, message}`; lines from before `hook`
+existed are told by their message), and the last line of the output counts
+the whole log. `--session` takes a Claude id prefix first, else an OpenCode
+top-level prefix; a subagent needs its full `ses_…` id unless it was refused
+once. Two gaps: `sym`/`chain` count only blocked rg lookups for OpenCode (a
+note is not in the export), and the per-hook counts are of the sessions
+listed, not of the log.
+
 Blocks per 100 calls is the number to compare; sessions differ in size.
 Before a change, note the current rate in the commit message; after a few
 sessions, run it again.

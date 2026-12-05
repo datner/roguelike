@@ -89,7 +89,14 @@ export const runHooks = (phase, event) => {
           mkdirSync(state, { recursive: true })
           appendFileSync(
             join(state, "opencode-blocks.jsonl"),
-            JSON.stringify({ time: new Date().toISOString(), session: event.sessionID, tool, message: run.stderr.trim() }) + "\n",
+            // `hook` names the refusing script so scripts/friction.sh can tabulate it as for Claude.
+            JSON.stringify({
+              time: new Date().toISOString(),
+              session: event.sessionID,
+              tool,
+              hook: command.match(/hooks\/([a-z0-9-]+)\.sh/)?.[1],
+              message: run.stderr.trim(),
+            }) + "\n",
           )
           throw new Error(run.stderr.trim())
         }
