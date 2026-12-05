@@ -60,6 +60,24 @@ call b1 sonnet Bash '{"command":"cargo check"}' >/dev/null
 expect "repeated bash" 2 "$(call b1 sonnet Bash '{"command":"cargo check"}')"
 call b1 sonnet Edit '{"file_path":"/x"}' >/dev/null
 expect "bash after edit" 0 "$(call b1 sonnet Bash '{"command":"cargo check"}')"
+# A call that returned no result (ToolNoResult, sent by the OpenCode plugin) can be retried,
+# is not counted, and leaves other commands and other agents' memory alone.
+no_result() { # ID TOOL JSON_TOOL_INPUT
+  jq -nc --arg id "$1" --arg tool "$2" --argjson ti "$3" --arg tp "$(transcript sonnet)" \
+    '{hook_event_name: "ToolNoResult", agent_id: $id, agent_type: "Slice", tool_name: $tool, tool_input: $ti, agent_transcript_path: $tp}' |
+    "$hook" >/dev/null 2>&1
+}
+call t1 sonnet Bash '{"command":"slow"}' >/dev/null
+call t1 sonnet Bash '{"command":"other"}' >/dev/null
+no_result t1 Bash '{"command":"slow"}'
+expect "retry after no result" 0 "$(call t1 sonnet Bash '{"command":"slow"}')"
+expect "genuine repeat after the retry" 2 "$(call t1 sonnet Bash '{"command":"slow"}')"
+expect "other command still a repeat" 2 "$(call t1 sonnet Bash '{"command":"other"}')"
+expect "no-result event is not a call" 5 "$(cat "$SLICE_BUDGET_STATE/t1/n")"
+call t2 sonnet Read '{"file_path":"/t","offset":1,"limit":5}' >/dev/null
+no_result t2 Read '{"file_path":"/t","offset":1,"limit":5}'
+expect "read retry after no result" 0 "$(call t2 sonnet Read '{"file_path":"/t","offset":1,"limit":5}')"
+expect "genuine repeated read" 2 "$(call t2 sonnet Read '{"file_path":"/t","offset":1,"limit":5}')"
 # The 4th outside read is blocked, the 3rd is not.
 for i in 1 2 3; do got=$(call o1 sonnet Read "{\"file_path\":\"$HOME/.cargo/registry/src/f$i.rs\"}"); done
 expect "3rd outside read" 0 "$got"

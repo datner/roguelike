@@ -3,7 +3,7 @@ permalink: roguelike/plans/opencode-harness
 title: opencode-harness
 type: plan
 status: open
-open_slices: 3
+open_slices: 2
 ---
 
 # Plan: dispatching from OpenCode, off the Claude subscription
@@ -141,9 +141,16 @@ Done when: `scripts/friction.sh` run with no argument summarises the most recent
 harnesses, its output names at least one refusal from `opencode-blocks.jsonl`,
 `scripts/check.sh --changed` is green, and the slice is marked done and committed.
 
-### 4. A command that times out can be retried — open (development)
+### 4. A command that times out can be retried — done (development)
 
 Needs: none
+
+Built: `slice-budget.sh` handles a `ToolNoResult` event by dropping that call's key from the repeat
+memory (uncounted); the plugin sends it when `execute.after` reports `status: "error"`, or when an
+identical call starts while the first never settled. Departure from "prefer the fix in the hook":
+the hook alone cannot tell a timeout from a red `cargo check` (Claude Code's `PostToolUseFailure`
+fires for both), so the event is sent only by the OpenCode plugin. OpenCode stores a timeout as a
+tool part with `state.status: "error"`.
 
 - Reproduce first: in OpenCode, a `shell` call that dies with `opencode-pty request timed out`
   followed by the same call again, and confirm `slice-budget.sh`'s repeat guard refuses the retry.

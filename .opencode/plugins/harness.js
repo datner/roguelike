@@ -36,20 +36,45 @@ const transcript = (tier) => {
   return file
 }
 
+const hookInput = (phase, event, tool, toolInput) =>
+  JSON.stringify({
+    hook_event_name: phase,
+    session_id: event.sessionID,
+    tool_name: tool,
+    tool_input: toolInput,
+    ...(event.tier && {
+      agent_id: event.sessionID,
+      agent_type: "Slice",
+      agent_transcript_path: transcript(event.tier),
+    }),
+  })
+
+// A call that returned no result (`opencode-pty request timed out`) is not a
+// repeat when retried. This lives in the plugin, not in settings.json, because
+// Claude Code's PostToolUseFailure also fires for a command that exits non-zero,
+// and there a repeat of a red command must stay refused. Only the repeat guard
+// has anything to forget.
+export const forgetCall = (event) => {
+  const tool = claudeName(event.tool)
+  if (!event.tier || (tool !== "Bash" && tool !== "Read")) return
+  for (const toolInput of claudeInputs(event)) {
+    spawnSync("bash", [join(root, ".claude/hooks/slice-budget.sh")], {
+      cwd: root,
+      input: hookInput("ToolNoResult", event, tool, toolInput),
+      encoding: "utf8",
+      timeout: 5000,
+      env: { ...process.env, CLAUDE_PROJECT_DIR: root, HARNESS: "opencode" },
+    })
+  }
+}
+
 // Returns the hooks' added context; throws on the first refusal.
 export const runHooks = (phase, event) => {
   const { hooks } = JSON.parse(readFileSync(join(root, ".claude/settings.json"), "utf8"))
   const tool = claudeName(event.tool)
-  const { tier } = event
   const context = []
   for (const toolInput of claudeInputs(event)) {
-    const stdin = JSON.stringify({
-      hook_event_name: phase,
-      session_id: event.sessionID,
-      tool_name: tool,
-      tool_input: toolInput,
-      ...(tier && { agent_id: event.sessionID, agent_type: "Slice", agent_transcript_path: transcript(tier) }),
-    })
+    const stdin = hookInput(phase, event, tool, toolInput)
     for (const group of hooks[phase] ?? []) {
       if (group.matcher && !new RegExp(`^(?:${group.matcher})$`).test(tool)) continue
       for (const { command, timeout = 60 } of group.hooks) {
@@ -100,14 +125,31 @@ export default {
       if (!sessions.has(sessionID)) sessions.set(sessionID, briefTier(await ctx.session.context({ sessionID })))
       return sessions.get(sessionID)
     }
+    // Calls that began and have not settled. A session issues its next call only
+    // after the last returned, so an identical call arriving while the first is
+    // still listed means the first ended with no result and no `execute.after`.
+    const open = new Map()
     await ctx.tool.hook("execute.before", async (event) => {
       event.tier = await tierOf(event.sessionID)
+      const same = JSON.stringify([event.sessionID, event.tool, event.input])
+      for (const [id, call] of open) {
+        if (call.same !== same) continue
+        open.delete(id)
+        pending.delete(id)
+        forgetCall(call.event)
+      }
       pending.set(event.id, runHooks("PreToolUse", event))
+      open.set(event.id, { same, event })
     })
     await ctx.tool.hook("execute.after", async (event) => {
       const before = pending.get(event.id) ?? []
       pending.delete(event.id)
-      if (event.status !== "completed") return
+      const call = open.get(event.id)
+      open.delete(event.id)
+      if (event.status !== "completed") {
+        if (call) forgetCall(call.event)
+        return
+      }
       const added = [...before, ...runHooks("PostToolUse", { ...event, tier: await tierOf(event.sessionID) })]
       if (!added.length) return
       const { content } = event.result

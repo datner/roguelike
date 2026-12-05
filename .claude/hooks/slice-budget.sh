@@ -33,6 +33,29 @@ for _ in {1..50}; do
   sleep 0.02
 done
 
+hash() { printf '%s' "$1" | cksum | cut -d' ' -f1; }
+
+# A call that returned no result (OpenCode's `opencode-pty request timed out`) is
+# not a repeat when the agent retries it: the OpenCode plugin sends this event
+# (never Claude Code, whose failed commands, a red `cargo check` included, stay
+# repeats) and the call's key leaves the memory. It is not a call, so not counted.
+if [[ $(jq -r '.hook_event_name // ""' <<<"$input" 2>/dev/null) == ToolNoResult ]]; then
+  if [[ $tool == Bash ]]; then
+    key=$(hash "$(jq -r '.tool_input.command // empty' <<<"$input" 2>/dev/null)")
+    mem="$dir/cmds"
+  else
+    file=$(jq -r '.tool_input.file_path // empty' <<<"$input" 2>/dev/null)
+    fstat=$(stat -c '%s %Y' "$file" 2>/dev/null || stat -f '%z %m' "$file" 2>/dev/null)
+    key=$(hash "$file:$(jq -r '[.tool_input.offset // "", .tool_input.limit // ""] | @tsv' <<<"$input" 2>/dev/null):$fstat")
+    mem="$dir/reads"
+  fi
+  if grep -qxF "$key" "$mem" 2>/dev/null; then
+    grep -vxF "$key" "$mem" >"$mem.new" 2>/dev/null
+    mv "$mem.new" "$mem" 2>/dev/null
+  fi
+  exit 0
+fi
+
 n=$(cat "$dir/n" 2>/dev/null)
 [[ $n =~ ^[0-9]+$ ]] || n=0
 n=$((n + 1))
@@ -64,8 +87,6 @@ block() { # GUARD MESSAGE
   echo "Blocked: $2" >&2
   exit 2
 }
-hash() { printf '%s' "$1" | cksum | cut -d' ' -f1; }
-
 cmd=$(jq -r '.tool_input.command // empty' <<<"$input" 2>/dev/null)
 file=$(jq -r '.tool_input.file_path // empty' <<<"$input" 2>/dev/null)
 
