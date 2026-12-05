@@ -2,8 +2,8 @@
 title: first-scene
 permalink: roguelike/plans/first-scene
 type: plan
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 
 # Plan: first-scene (the one-armed man leaves, on screen)
@@ -97,7 +97,7 @@ If slice 1 is not done, stop and report.
 Done when: the tests above pass, the ADR is written and indexed, `scripts/check.sh --changed` is
 green, the slice is marked done and committed.
 
-### 3. Drawing the scene — open (development)
+### 3. Drawing the scene — done (design)
 
 If slice 2 is not done, stop and report.
 

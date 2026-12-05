@@ -1250,6 +1250,18 @@ pub(crate) fn creatures(state: &GameState, width: i32, height: i32) -> Vec<crate
         .collect()
 }
 
+/// What a figure that is no creature draws as, under the current phase's
+/// grade: a scene's figure (docs/plans/first-scene.md), which a frontend lays
+/// on the map itself since there is no entity to render.
+pub fn figure_cell(state: &GameState, look: &Appearance) -> Cell {
+    creature_cell(
+        look,
+        false,
+        &crate::phase::palette(state),
+        state.blueprints.tiles(),
+    )
+}
+
 /// What a creature with this `look` draws as.
 fn creature_cell(
     look: &Appearance,

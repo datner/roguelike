@@ -4,7 +4,7 @@ use eframe::egui::{self, Align2, Color32, Frame, ScrollArea, text::LayoutJob, ve
 
 const PLACEHOLDER: Color32 = Color32::PLACEHOLDER;
 use front::crafting::{recipe_text, slot_rows};
-use front::input::{AimInput, Input, OverlayInput};
+use front::input::{AimInput, Input, OverlayInput, SceneInput};
 use front::overlay::{LineKind, TABS, Title, Views};
 use front::session::{Mode, Session};
 use front::targeting::{spell_text, technique_text};
@@ -118,6 +118,12 @@ pub fn map_pointer(
 ) -> Vec<Input> {
     let mut inputs = Vec::new();
     match session.mode() {
+        // A click moves the scene on, like any key.
+        Mode::Scene(_) => {
+            if response.clicked() {
+                inputs.push(Input::Scene(SceneInput::Continue));
+            }
+        }
         Mode::Play => {
             if response.clicked()
                 && let Some(at) = at
@@ -339,8 +345,7 @@ pub fn windows(ui: &egui::Ui, session: &Session, scrolled: &mut Option<usize>) -
             crate::help::window(ui, *scroll);
             Vec::new()
         }
-        // The scene is not drawn yet (docs/plans/first-scene.md, slice 3):
-        // the camp shows as in play, with the log filling.
+        // A scene is no window: `scene::draw` lays it over the map.
         Mode::Play | Mode::Aim(_) | Mode::Look(_) | Mode::Scene(_) => {
             *scrolled = None;
             Vec::new()

@@ -76,7 +76,11 @@ pub fn past_scene(mut app: App) -> App {
 /// Skips the camp's scene (`past_scene`), so shots and window tests open
 /// in play as they did before it.
 pub fn harness(app: App) -> Harness<'static, App> {
-    let mut app = past_scene(app);
+    harness_in_scene(past_scene(app))
+}
+
+/// `harness` without the skip: a new lineage's game stays on its scene.
+pub fn harness_in_scene(mut app: App) -> Harness<'static, App> {
     // The shots predate dust; the `dust` strip turns it back on.
     app.effects.no_weather = true;
     // Likewise embers; the `embers` strip turns them back on.

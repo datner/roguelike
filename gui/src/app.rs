@@ -17,6 +17,7 @@ use crate::map_view::{self, Layout};
 use crate::menu_view;
 use crate::modes;
 use crate::panels::{self, SIDE_WIDTH};
+use crate::scene::{self, Stage};
 use crate::sound::player::Player;
 use crate::sprites::Atlas;
 use crate::theme::BG;
@@ -38,6 +39,8 @@ pub struct App {
     game: Option<Game>,
     /// When the next auto-run step is due.
     next_step: Option<Instant>,
+    /// Where the camp's scene is on this window's clock, while one plays.
+    stage: Option<Stage>,
     /// The world tile the pointer was over last frame.
     hovered: Option<(i32, i32)>,
     /// The panel row last scrolled into view.
@@ -89,6 +92,7 @@ impl App {
             menu,
             game: None,
             next_step: None,
+            stage: None,
             hovered: None,
             scrolled: None,
             effects: Effects::default(),
@@ -158,6 +162,7 @@ impl App {
             title::refresh(&mut self.menu, &self.setup);
         }
         self.next_step = None;
+        self.stage = None;
         self.effects.finish();
         self.sound.finish();
         failed
@@ -171,9 +176,14 @@ impl App {
 
     /// `update`, told whether the presses are a held key's `repeat`s: those
     /// are dropped while a blow's held frame stands, so walking into a fight
-    /// with a key held down still shows the blow.
+    /// with a key held down still shows the blow, and during the camp's scene,
+    /// so a held key does not run through his lines.
     pub fn update_keys(&mut self, presses: &[Press], repeat: bool, now: Instant) -> Flow {
-        let presses = if repeat && self.effects.holding(now) {
+        let in_scene = self
+            .game
+            .as_ref()
+            .is_some_and(|game| game.session.scene().is_some());
+        let presses = if repeat && (in_scene || self.effects.holding(now)) {
             &[]
         } else {
             presses
@@ -199,7 +209,7 @@ impl App {
                 self.sound.set_muted(!self.sound.muted());
                 continue;
             }
-            if self.press(press) == Flow::Exit {
+            if self.press(press, now) == Flow::Exit {
                 return Flow::Exit;
             }
         }
@@ -211,6 +221,7 @@ impl App {
         }
         if let Some(game) = &mut self.game {
             let session = &mut game.session;
+            scene::tick(&mut self.stage, session, now, self.effects.still);
             let running = session.auto().is_some();
             if running {
                 let due = self.next_step.get_or_insert(now + AUTO_STEP_DELAY);
@@ -239,7 +250,7 @@ impl App {
         Flow::Continue
     }
 
-    fn press(&mut self, press: Press) -> Flow {
+    fn press(&mut self, press: Press, now: Instant) -> Flow {
         let Some(game) = &mut self.game else {
             let Some(input) = map_menu(press, self.menu.typing()) else {
                 return Flow::Continue;
@@ -274,6 +285,10 @@ impl App {
             (Some(input), _) => input,
             (None, Some(_)) => Input::Any,
             (None, None) => return Flow::Continue,
+        };
+        let still = self.effects.still;
+        let Some(input) = scene::hear(&mut self.stage, session, input, now, still) else {
+            return Flow::Continue;
         };
         if session.handle(input) == Outcome::Quit {
             self.leave_game();
@@ -331,6 +346,11 @@ impl App {
             ui.ctx().request_repaint_after(FLICKER_FRAME);
         }
         let session = &game.session;
+        let stage = self.stage;
+        // The scene moves on this clock, and ends on it.
+        if session.scene().is_some() {
+            ui.ctx().request_repaint_after(FLICKER_FRAME);
+        }
         let hovered = &mut self.hovered;
         let effects = &self.effects;
         let started = self.started;
@@ -419,6 +439,10 @@ impl App {
                 modes::sleepers(&painter, state, &layout);
                 effects.hover(&painter, &layout, &open, &sliding, started, now);
                 effects.draw(&painter, state, &layout, &sliding, now);
+                if let (Some(playing), Some(stage)) = (session.scene(), stage) {
+                    let moment = stage.moment(playing.0, now, effects.still);
+                    scene::draw(ui, rect, &layout, state, &light, playing, moment);
+                }
                 let at = modes::pointed(session.state(), &layout, response.hover_pos());
                 let moved = if at == *hovered { None } else { at };
                 *hovered = at;
@@ -439,7 +463,10 @@ impl App {
         }
         let mut quit = false;
         for input in inputs {
-            quit |= game.session.handle(input) == Outcome::Quit;
+            let still = self.effects.still;
+            if let Some(input) = scene::hear(&mut self.stage, &game.session, input, now, still) {
+                quit |= game.session.handle(input) == Outcome::Quit;
+            }
         }
         self.effects.player = game::fx::player(game.session.state());
         let turn = self.effects.add(game.session.take_fx(), now, None);

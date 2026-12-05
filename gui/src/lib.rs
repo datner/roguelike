@@ -11,6 +11,7 @@ pub mod map_view;
 pub mod menu_view;
 pub mod modes;
 pub mod panels;
+pub mod scene;
 pub mod sound;
 pub mod sprites;
 pub mod theme;

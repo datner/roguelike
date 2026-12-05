@@ -318,8 +318,8 @@ pub fn key_of(action: Input) -> Option<String> {
         Input::Game(event) => first(GAME, event),
         Input::List(input) => first(LIST, input),
         Input::Cursor(input) => first(CURSOR, input),
-        // Any key continues, so the one named is only the one to offer.
-        Input::Scene(SceneInput::Continue) => Some(label(Press::Enter)),
+        // Any key continues, so no one key is named.
+        Input::Scene(SceneInput::Continue) => Some("any key".into()),
         Input::Scene(SceneInput::Skip) => Some(label(Press::Esc)),
         Input::TravelTo(_) | Input::Any => None,
     }
@@ -358,6 +358,16 @@ pub fn help() -> Vec<HelpRow> {
     });
     section(&mut rows, "In a list or panel", LIST);
     section(&mut rows, "With a cursor (looking, aiming)", CURSOR);
+    // `map_scene` has no table: every key but one does the same.
+    rows.push(HelpRow::Heading("While a scene plays"));
+    rows.push(HelpRow::Key {
+        keys: "any key".into(),
+        what: "finish the line, then the next",
+    });
+    rows.push(HelpRow::Key {
+        keys: label(Press::Esc),
+        what: "skip the scene",
+    });
     section(&mut rows, "On the title menu", MENU);
     rows
 }

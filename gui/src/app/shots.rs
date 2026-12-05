@@ -7,12 +7,14 @@ use egui_kittest::Harness;
 use image::RgbaImage;
 
 use crate::panels::{BOTTOM_HEIGHT, SIDE_WIDTH, STATUS_HEIGHT};
-use crate::testing::{WINDOW, harness, press_key, set_clock, setup, type_text, window, window_as};
+use crate::testing::{
+    WINDOW, harness, harness_in_scene, press_key, set_clock, setup, type_text, window, window_as,
+};
 
 use super::*;
 
 /// Every shot, in the order they render.
-const SHOTS: [&str; 47] = [
+const SHOTS: [&str; 50] = [
     "menu",
     "origins",
     "play",
@@ -60,7 +62,45 @@ const SHOTS: [&str; 47] = [
     "log-colour",
     "smoke",
     "vanish",
+    "scene-narrate",
+    "scene-say",
+    "scene-walk",
 ];
+
+/// The camp's scene (a new lineage's first game), the map alone: a caption
+/// typed out, his words over him, and him six steps into his walk with the
+/// last caption under him.
+fn scene_shot(name: &str) -> RgbaImage {
+    let start = Instant::now();
+    set_clock(Some(start));
+    let app = App::new_as(setup(&format!("shot-{name}")), "Ash", None);
+    let mut harness = harness_in_scene(app);
+    harness.state_mut().started = start;
+    // Long enough for the fade and any line to have played.
+    let typed = Duration::from_secs(5);
+    let mut at = start + typed;
+    set_clock(Some(at));
+    harness.step();
+    let beats = match name {
+        "scene-narrate" => 0,
+        "scene-say" => 1,
+        _ => 2,
+    };
+    for beat in 0..beats {
+        press_key(&mut harness, egui::Key::Enter);
+        // The walk is caught on the way; the other beats once typed.
+        at += if name == "scene-walk" && beat + 1 == beats {
+            crate::scene::STRIDE * 6
+        } else {
+            typed
+        };
+        set_clock(Some(at));
+        harness.step();
+    }
+    let image = crop(&harness.render().unwrap(), region("map").unwrap());
+    set_clock(None);
+    image
+}
 
 /// The `fx` sheet: this many frames, this far apart, from when the effects
 /// start.
@@ -1167,6 +1207,7 @@ fn screenshots() {
             "grow" => grow_sheet(),
             "vanish" => vanish_sheet(),
             "opening" => opening_sheet(),
+            "scene-narrate" | "scene-say" | "scene-walk" => scene_shot(name),
             _ => crop(&scene(name).render().unwrap(), region),
         };
         save(&dir, name, &image);
