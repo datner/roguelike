@@ -127,7 +127,7 @@ judges it when the slice is written; the main session sends the slice to that mo
   Sonnet does those in passing for less than a Haiku slice of its own.
 - Count a slice's calls when writing it: about 10 of overhead (the slice, one `item.sh`, two
   `cargo check`s, `check.sh --changed`, the commit, the report), one Read per file area and one
-  Edit per site. Over about 30 expected, it is `development` or two slices. Why: 40 is Haiku's
+  Edit per site. Over about 30 expected, split it in two; size never raises a tier, only problem solving or immersive writing does. Why: 40 is Haiku's
   budget, and a compile error costs two or three more. The replay of `vaults` slice 3 (15 sites
   in 7 files) took 40: 16 before its first edit, 13 of them Reads.
 - Before sending a `mechanical` slice, the main session scouts it. Why: the Haiku runs of

@@ -3,7 +3,7 @@ title: bottoms
 permalink: roguelike/plans/bottoms
 type: plan
 status: open
-open_slices: 4
+open_slices: 5
 ---
 
 # Plan: bottoms
@@ -110,20 +110,30 @@ Sites: `data/entities/`, `data/dungeons/Caves.ron`, `data/dungeons/Castle.ron`, 
 
 Done when: the data loads with every pair, `scripts/check.sh --changed` is green, and the report lists the names for the owner to review.
 
-### 4. Camp names the guardian once met — open (development)
+### 4. Guardians met are remembered — open (mechanical)
 
 Needs: 2, 3
 
-Sites: new `game/src/bottom.rs`, the caller of `lore::sight`, `game/src/state.rs` `GameState` and the record merge beside `hints`, `game/src/save.rs`, `game/src/legacy.rs` `Record` and `record`, `game/src/phase.rs` `PhaseView` and `phases`, `front/src/text.rs` `phase_details`.
+Sites: new `game/src/bottom.rs`, the caller of `lore::sight`, `game/src/state.rs` `GameState` and the record merge beside `hints`, `game/src/save.rs`, `game/src/legacy.rs` `Record` and `record`.
 
 - Add saved `GameState.met_guardians: BTreeSet<String>`; bump `SAVE_VERSION`; carry it through `Record` as `hints` is.
 - Add `bottom::meet`: on a bottom floor, record the `Made` of each living creature in view that is one of the dungeon's guardians for the phase.
 - Add saved `GameState.known_relics: BTreeSet<String>`, merged at new game from every record's `brought_home`. `brought_home` stays this life's only, so `endings` never reads an earlier life's relic as this character's.
-- Fill `PhaseView.guardian` from `met_guardians`, and `.relic` from `brought_home` and `known_relics` together.
-- `phase_details` prints "Bottom: ?" (neither known), "Bottom: <guardian>", "Bottom: ?, holding <relic>" or "Bottom: <guardian>, holding <relic>".
-- Run `scripts/map.sh`, `scripts/shots.sh --check` (commit `--update`d references), and update the GDD's `Now:`.
+- Run `scripts/map.sh`.
 
-Done when: tests show a guardian seen on the bottom is named at camp and in the next life, one on another floor is not, and `scripts/check.sh` (whole) is green.
+Done when: tests show a guardian seen on the bottom is in `met_guardians` and in the next life's, one on another floor is not, and `scripts/check.sh --changed` is green.
+
+### 5. Camp names the guardian once met — open (mechanical)
+
+Needs: 4
+
+Sites: `game/src/phase.rs` `PhaseView` and `phases`, `front/src/text.rs` `phase_details`, `docs/gdd.md` (the bottom rule's `Now:`).
+
+- Add `PhaseView.guardian` from `met_guardians`, and `.relic` from `brought_home` and `known_relics` together.
+- `phase_details` prints "Bottom: ?" (neither known), "Bottom: <guardian>", "Bottom: ?, holding <relic>" or "Bottom: <guardian>, holding <relic>".
+- Run `scripts/shots.sh --check` (commit `--update`d references) and update the GDD's `Now:`.
+
+Done when: tests show a met guardian is named in `phases`, an unmet one is not, and `scripts/check.sh` (whole) is green.
 
 ## Out of scope
 
