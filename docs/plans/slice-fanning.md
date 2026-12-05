@@ -3,7 +3,7 @@ permalink: roguelike/plans/slice-fanning
 title: slice-fanning
 type: plan
 status: open
-open_slices: 5
+open_slices: 4
 ---
 
 # Plan: more of a plan is written out, so more of it is dispatchable at once
@@ -145,7 +145,7 @@ Runs in the main session: it is a dispatch and a judgement.
 Done when: the pass has run on four development slices, the count and the dispatch's call count are
 recorded in this plan, and the slice is marked done and committed.
 
-### 5. The tiering rules say decide, don't defer — open (mechanical)
+### 5. The tiering rules say decide, don't defer — done (mechanical)
 
 Needs: none
 

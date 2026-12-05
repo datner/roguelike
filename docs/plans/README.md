@@ -107,6 +107,14 @@ judges it when the slice is written; the main session sends the slice to that mo
   cases need choosing, code the plan's author has not read. Pull a run of mechanical steps out
   of a development slice into a slice of its own; split a `design` slice that would not fit its
   budget before it is ever sent.
+- A design slice that exists only because wording, feel or a number is undecided is not a slice:
+  it is an open question for the owner, answered in the design conversation and written into
+  `## Decisions`, leaving a development or mechanical slice behind.
+- One dispatch may carry several mechanical slices of the same plan whose sites do not overlap:
+  the brief lists them in order, and the child commits each separately.
+- A development slice short only of sites and written-out code is specified out by a `spec` child
+  (`.opencode/agents/spec.md`) before it is dispatched; the main session reviews the markdown diff
+  and only then sends it as `mechanical`.
 - A slice that adds a `Mode`, `Input` or `Keys` variant names the frontend match arms it breaks
   and the tests that reach the new state (every window test that starts a new hero, say), and is
   tagged `design`: it crosses crates. Why: `first-scene` slice 2 tripped on both.
