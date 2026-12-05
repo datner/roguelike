@@ -86,9 +86,9 @@ judges it when the slice is written; the main session sends the slice to that mo
 
 | Tier | Model | A slice is this when | Stops and reports at |
 | --- | --- | --- | --- |
-| `mechanical` | Haiku | every step names its sites and the change, nothing is left to judge, and a tool proves it done: a rename, rows of data, regenerated references, docs brought up to date, and code the plan has made mechanical (below) | no edit by call 20, a repeated call, a 4th outside read, or 80 calls |
+| `mechanical` | Haiku | writing the code is all that is left: the plan has made every choice and names the sites, a tool proves it done, and there is no complex problem to solve on the way | no edit by call 20, a repeated call, a 4th outside read, or 80 calls |
 | `development` | Sonnet | code and tests inside one crate or along a seam that exists, with every choice made in `## Decisions` | 80 tool calls |
-| `design` | Opus | it makes a seam or crosses crates, turns on feel or wording, or the code may not be as the plan assumes | 120 tool calls |
+| `design` | Opus | it makes a seam, turns on feel or wording, or the code may not be as the plan assumes | 120 tool calls |
 
 - Write slices so that as many as can be are `mechanical`. A plan's author naming sites and
   code costs less than Sonnet finding them, and Haiku costs a fraction of either. Make a
@@ -103,8 +103,9 @@ judges it when the slice is written; the main session sends the slice to that mo
     `scripts/check.sh --changed` is green. A Haiku slice whose result only a reader could judge
     is a `development` slice.
 
-  What stays `development`: a body whose logic the plan can only describe in prose, tests whose
-  cases need choosing, code the plan's author has not read. Pull a run of mechanical steps out
+  What stays `development`: a problem the plan has not solved (an algorithm to find, a design
+  to fit, content to invent). Code the child writes from a clear description, such as a short
+  body or the cases of a test, does not by itself keep a slice there. Pull a run of mechanical steps out
   of a development slice into a slice of its own; split a `design` slice that would not fit its
   budget before it is ever sent.
 - A design slice that exists only because wording, feel or a number is undecided is not a slice:
@@ -118,10 +119,9 @@ judges it when the slice is written; the main session sends the slice to that mo
 - A slice that adds a `Mode`, `Input` or `Keys` variant names the frontend match arms it breaks
   and the tests that reach the new state (every window test that starts a new hero, say), and is
   tagged `design`: it crosses crates. Why: `first-scene` slice 2 tripped on both.
-- A `mechanical` slice is a body of work the plan has written out: types, signatures and
-  bodies given case by case, a sweep of sites from a query, an ast-grep rewrite, tests named
-  with what they set up and assert. Logic only prose can describe (a new algorithm, tests whose
-  cases need choosing) goes to a `development` slice, and that slice keeps its own small tail:
+- A `mechanical` slice is a body of work: code to write where what it does is already decided.
+  Writing it out in the plan helps Haiku but is not what makes it mechanical. A slice with a
+  problem to solve is `development`, and that slice keeps its own small tail:
   the `mod` line, the docs, the regenerated `MAP.md` or shots. Never make a slice of the tail
   alone. Why: a slice costs about 15 calls before its first edit, and a tail is two or three;
   Sonnet does those in passing for less than a Haiku slice of its own.
