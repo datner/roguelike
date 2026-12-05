@@ -201,7 +201,9 @@ impl Session {
     }
 
     /// The state to set a look-only switch on (`GameState.baseline`, for a
-    /// shot); never a way to play, which is `submit`.
+    /// shot); never a way to play, which is `submit`. A test seam: `gui`'s
+    /// shots turn it on with front's `testing` feature.
+    #[cfg(any(test, feature = "testing"))]
     pub fn look_state_mut(&mut self) -> &mut GameState {
         &mut self.state
     }
@@ -366,7 +368,9 @@ impl Session {
     }
 
     /// The log, for a frontend's shots to lay a thread the bracket would have
-    /// marked (a saved game keeps no marks). Nothing in play calls it.
+    /// marked (a saved game keeps no marks). Nothing in play calls it: a test
+    /// seam, like `look_state_mut`.
+    #[cfg(any(test, feature = "testing"))]
     pub fn log_mut(&mut self) -> &mut game::MessageLog {
         &mut self.state.log
     }

@@ -6,5 +6,10 @@ edition.workspace = true
 game = { path = "../game" }
 directories.workspace = true
 
+[features]
+# The test seams `gui`'s shots drive (`Session::look_state_mut`, `log_mut`);
+# `gui` turns it on from its dev-dependencies. Tests see them anyway.
+testing = []
+
 [dev-dependencies]
 game = { path = "../game", features = ["testing"] }

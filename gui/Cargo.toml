@@ -13,4 +13,5 @@ kira.workspace = true
 
 [dev-dependencies]
 game = { path = "../game", features = ["testing"] }
+front = { path = "../front", features = ["testing"] }
 egui_kittest = { workspace = true, features = ["wgpu", "snapshot"] }
