@@ -3,7 +3,7 @@ permalink: roguelike/plans/opencode-harness
 title: opencode-harness
 type: plan
 status: open
-open_slices: 6
+open_slices: 7
 ---
 
 # Plan: dispatching from OpenCode, off the Claude subscription
@@ -22,13 +22,16 @@ tier table's own models:
 
 | Tier | Model dispatched to | Billed to |
 | --- | --- | --- |
-| `mechanical` | `opencode/claude-haiku-5-5` | OpenCode |
-| `development` | `opencode/claude-sonnet-5-5` | OpenCode |
-| `design` | the main session, `claude-agent/claude-opus-5` | Claude subscription |
+| `mechanical` | `opencode-go/claude-haiku-5-5` | the Go subscription |
+| `development` | a Go model slice 7 picks, `opencode/claude-sonnet-5-5` until then | the Go subscription, or Zen per token |
+| `design` | the main session, `claude-agent/claude-opus-5` | the Claude subscription |
 
-So a development slice can run on the same Sonnet that already builds them, with no model trial
-to pass, and no slice of any tier needs the subscription. What stands in the way is harness
-plumbing, not model quality:
+The owner holds a Go subscription as well as Zen credits, and Go's Claude line stops at Haiku 5.5:
+no Sonnet, no Opus. So the `mechanical` tier is settled and costs nothing beyond the
+subscription — it is the tier's own model, included — while `development` is a real question
+again, between a Go model strong enough for it and paying Zen for the Sonnet that is known to
+build these slices. Slice 7 answers it by replay. Either way no slice needs the Claude
+subscription. What stands in the way is harness plumbing, not model quality:
 
 - No subagent is registered, so a slice lands in the main session on Opus — the one thing that
   must not happen, and what makes OpenCode drain the subscription *faster* than Claude Code today.
@@ -46,15 +49,19 @@ plumbing, not model quality:
 
 - [decision] **OpenCode is the dispatch harness.** A main session runs in OpenCode, sends every slice to a child on the OpenCode provider, and reviews the report; Claude Code stays usable with no change, because every rule lives once in `.claude/` and reaches OpenCode through `.opencode/plugins/harness.js`.
 - [why] Two harnesses with two copies of the rules was the risk the plugin was written to avoid, and nothing in the move needs a rule changed.
-- [decision] **A tier dispatches to the OpenCode provider's copy of its model.** `mechanical` to `opencode/claude-haiku-5-5`, `development` to `opencode/claude-sonnet-5-5`, `design` stays in the main session.
-- [why] It is the model the tier table already names, so the development trial's verdict against `glm-5.3` does not carry over; the only thing that changes against Claude Code is which account pays.
+- [decision] **Go carries a dispatch wherever it has the model; Zen is paid for only where it does not.** `opencode-go/*` is a subscription and `opencode/*` is per-token credit, so the provider is chosen before the model.
+- [why] Work that the Go subscription already covers costs nothing more, and paying Zen for it would be spending money the owner has spent once already.
+- [decision] **A `mechanical` slice dispatches to `opencode-go/claude-haiku-5-5`.** It is the tier's own model and Go carries it.
+- [why] Haiku 5.5 is what the tier table names and what the Claude-side slices are built by, so nothing about the tier changes except the account; `glm-5.3-flash` was only ever a stand-in for it.
+- [decision] **A `development` slice dispatches to `opencode/claude-sonnet-5-5` until slice 7 finds a Go model that carries the tier.** Go's Claude line stops at Haiku 5.5, so there is no included copy of Sonnet to dispatch to.
+- [why] Sonnet is the model these slices are already built by, so paying Zen buys a known result while the trial runs; the alternative is a model trial standing between the harness move and any development work.
 - [decision] **The included Claude subscription is spent on the main session alone.** Design talk, writing a plan and a `blocked: tier` question run on `claude-agent/claude-opus-5`; children never do.
 - [why] The quota is included and otherwise wasted, and design is the one job that needs the strongest model; bulk building is per-token work worth paying for.
 - [decision] **`opencode-go/glm-5.3-flash` stays an option for mechanical slices, not the default.** A brief may name it when a slice is plainly rows of data.
-- [why] It committed three mechanical slices in the trial, but Haiku 5.5 is the tier's baseline and costs little, so the default should not trade quality for a fraction of a small bill.
+- [why] It committed three mechanical slices in the trial, but Haiku 5.5 is the tier's baseline and Go covers both, so the default should not trade quality for nothing.
 - [decision] **The brief's `Tier:` line stays the only source of a slice's tier, and the dispatcher's `model` the only source of its model.** One `slice` agent serves all three tiers.
 - [why] `harness.js` reads that line to set the slice budget, and a per-tier agent would duplicate the tier in two places, which is why `slice-mechanical` was removed in `1896a4f`.
-- [decision] **A `scout` subagent on `opencode/claude-haiku-5-5` is the default for reading jobs.** Long logs, sweeps over many files, transcript audits and image reads go to it.
+- [decision] **A `scout` subagent on `opencode-go/claude-haiku-5-5` is the default for reading jobs.** Long logs, sweeps over many files, transcript audits and image reads go to it.
 - [why] `explore` inherits the parent's model, so without it the cheapest work runs on Opus.
 - [decision] **One writing child at a time in the checkout; read-only children may run in parallel.** No worktree is created for a dispatch.
 - [why] The project works in the one checkout, and two children editing and committing in it would collide; reading cannot.
@@ -72,18 +79,19 @@ plumbing, not model quality:
   `git show 1896a4f^:.opencode/agents/slice-mechanical.md`. Frontmatter: `name: slice`,
   `description: Builds one slice of a plan in docs/plans/. Give it the plan name, the slice, its
   tier and anything the plan cannot know.`, `mode: subagent`,
-  `model: opencode/claude-haiku-5-5`. Body: read `.claude/agents/Slice.md` and follow it, with the
+  `model: opencode-go/claude-haiku-5-5`. Body: read `.claude/agents/Slice.md` and follow it, with the
   differences in `.opencode/instructions.md`; the tier is the brief's `Tier:` line.
   Why: the model in frontmatter is only the default, and the dispatcher overrides it per tier.
 - Add `.opencode/agents/scout.md`: `name: scout`, `description: Reads and reports. Long logs,
   sweeps over many files, transcript audits, screenshots. Returns findings only, never edits.`,
-  `mode: subagent`, `model: opencode/claude-haiku-5-5`. Body: the reading rules from
+  `mode: subagent`, `model: opencode-go/claude-haiku-5-5`. Body: the reading rules from
   `CLAUDE.md`'s "Finding things" in one line each, and "report findings only; make no edit and no
   commit".
 - Add a `## Dispatch` section to `.opencode/instructions.md` holding the tier table from this
   plan's Goal, the rule that `model` is passed on every `subagent` call, and the two agents' names.
-- Confirm each model id exists: `opencode models | rg '^opencode/claude-(haiku|sonnet)-5-5$'`
-  prints both.
+- Confirm each model id exists: `opencode models | rg '^opencode(-go)?/claude-(haiku|sonnet)-5-5$'`
+  prints `opencode-go/claude-haiku-5-5`, `opencode/claude-haiku-5-5` and
+  `opencode/claude-sonnet-5-5`, and no `opencode-go` Sonnet.
 
 Done when: both agent files exist with the frontmatter above, `opencode models` prints both ids,
 `.opencode/instructions.md` has the `## Dispatch` section, and the slice is marked done and
@@ -176,6 +184,32 @@ Done when: `scripts/check.sh docs` is green, `bm_search` with `categories: ["rul
 dispatch returns the new lines and not the superseded ones, and the slice is marked done and
 committed.
 
+### 7. Which Go model carries a development slice — open (design)
+
+Runs in the main session: it is a dispatch and a judgement, and the one trial the one-checkout rule
+lets use a worktree.
+
+- Replay the three slices the `glm-5.3` trial of 2026-12-05 used, so the result is comparable:
+  `finds` 2, `finds` 3 and `vaults` 5. `scripts/replay-base.sh NAME COMMIT` makes the branch for
+  each, and the brief carries `direnv allow`, `git reset --hard replay/NAME`, a `Tier: development`
+  line, the plan and the slice.
+- Try the candidates in this order, stopping at the first that carries all three:
+  `opencode-go/claude-haiku-5-5`, `opencode-go/glm-5.4`, `opencode-go/gpt-6-luna`.
+  Why: Haiku 5.5 is the family the Claude-side slices are built by and Go includes it, so a pass
+  there settles the tier at no further cost; `glm-5.4` is the successor to the model that failed.
+- Judge each as the earlier trial did: committed or `blocked: tier`, the tool-call count against
+  the 80-call ceiling, and whether the diff is usable on reading. A model that commits with a diff
+  needing more than a fix or two has not carried the tier.
+- Record every run as an `[apply]` line in `docs/memory/OpenCode and T3 Code harness parity.md`
+  with its model, slices, outcomes and call counts, as the two earlier trials are recorded.
+- If a candidate passes, change this plan's `development` decision to name it and update the Goal's
+  table; if none does, change that decision to keep the tier on `opencode/claude-sonnet-5-5` and
+  say the trial is what settled it.
+- Remove each worktree when its run is judged.
+
+Done when: the parity note holds a line per candidate run, this plan's `development` decision names
+one model with no "until slice 7" clause, and the slice is marked done and committed.
+
 ## Out of scope
 
 - Moving the main session off the Claude subscription: the included quota is the reason it stays.
@@ -185,7 +219,10 @@ committed.
   nothing.
 - Replacing the `.claude/` hooks with native OpenCode permissions: the plugin is what keeps one
   copy of each rule.
-- Worktrees for a dispatch, which the one-checkout rule forbids outside a model trial.
+- Worktrees for a dispatch, which the one-checkout rule forbids outside a model trial; slice 7 is
+  that trial.
+- The model a dispatch-only main session runs on: worth revisiting once slice 7 says which Go model
+  has the judgement for a review, and the owner's `/model` call either way.
 
 ## Connections
 
