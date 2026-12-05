@@ -3,8 +3,8 @@ title: Slices by tier
 type: memory
 permalink: roguelike/memory/slices-by-tier
 summary: tag slices mechanical/development/design; Haiku/Sonnet/Opus; make as many
-  mechanical as can be; scout a mechanical slice's sites first, mechanical means written-out
-  work with a body, never a tail alone, the call cap is a checkpoint; trip one tier up, split past
+  mechanical as can be; scout a mechanical slice's sites first, mechanical means writing, not
+  problem solving, never a tail alone, the call cap is a checkpoint; trip one tier up, split past
   design; dispatch on a Sonnet main session; images are looked at by Haiku only
 ---
 
