@@ -28,7 +28,7 @@ A main session sends every slice to a child; only design stays in it.
 | --- | --- | --- |
 | `mechanical` | `opencode-go/claude-haiku-5-5` | the Go subscription |
 | `development` | `opencode/claude-sonnet-5-5`, until `opencode-harness` slice 7 picks a Go model | Zen per token |
-| `design` | the main session, `claude-agent/claude-opus-5` | the Claude subscription |
+| `design` | the main session, `claude-agent/opus` (Opus 5.5) | the Claude subscription |
 
 - Pass `model` on every `subagent` call: an agent's frontmatter model is only
   its default.
