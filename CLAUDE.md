@@ -89,6 +89,7 @@ a plan, or one slice of one.
 - `game/` simulation (see `game/CLAUDE.md`); `front/` shared frontend logic,
   no drawing (`front/CLAUDE.md`); `gui/` the eframe frontend
   (`gui/CLAUDE.md`); `bench/` the balance bench; `data/` RON content.
+- `opencode.jsonc`, `.opencode/`: what OpenCode needs on top of `.claude/`.
 - `docs/gdd.md` how the game works, `docs/bible.md` how the world feels: read
   the parts a system or any player-facing text touches. Their `[Claude]`
   lines are not yet the owner's; build nothing costly on them.

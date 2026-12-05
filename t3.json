@@ -4,6 +4,7 @@
   "scripts": [
     { "name": "Play", "command": "direnv exec . cargo run -p gui", "icon": "play" },
     { "name": "Check", "command": "direnv exec . scripts/check.sh", "icon": "test" },
+    { "name": "Check changed", "command": "direnv exec . scripts/check.sh --changed", "icon": "test" },
     { "name": "Shots", "command": "direnv exec . scripts/shots.sh --check", "icon": "lint" },
     { "name": "Balance", "command": "direnv exec . cargo balance", "icon": "build" },
     {
