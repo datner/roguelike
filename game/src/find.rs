@@ -205,10 +205,7 @@ pub(crate) fn make(
         chosen.push(fits[state.rngs.spawn.random_range(0..fits.len())]);
     }
     let product = craft::make(state, &recipe, &chosen, Quality::Plain, None)?;
-    state
-        .world
-        .insert_one(product, Position { x: at.0, y: at.1 })
-        .ok()?;
+    state.give(product, Position { x: at.0, y: at.1 });
     Some(product)
 }
 

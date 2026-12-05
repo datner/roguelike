@@ -175,7 +175,7 @@ fn take_what_lies_here(state: &mut GameState, at: Position) -> bool {
     }
     take_turn(state, PlayerAction::PickUp);
     for item in lying(state) {
-        let _ = state.world.insert_one(item, Left);
+        state.give(item, Left);
     }
     true
 }
@@ -749,7 +749,7 @@ mod tests {
         let mut state = bare_state();
         let goblin = sleeper(&mut state, 10, 5, 3);
         // Already noted, so the run is not stopped by first sight of it.
-        state.world.insert_one(goblin, Noted).unwrap();
+        state.give(goblin, Noted);
         crate::testkit::see_everything(&mut state);
         assert_eq!(visible_hostile(&state), None);
         let mut steps = 0;
@@ -814,7 +814,7 @@ mod tests {
     /// that landed and a thrown knife are.
     fn found_item(state: &mut GameState, at: (i32, i32)) -> Entity {
         let knife = item(state, at);
-        state.world.insert_one(knife, Found).unwrap();
+        state.give(knife, Found);
         knife
     }
 

@@ -55,7 +55,7 @@ pub(crate) fn sight(state: &mut GameState) {
     let xp = FIRST_SIGHT_XP * u32::try_from(new.len()).unwrap_or(u32::MAX);
     sighted.0.extend(new);
     sighted.0.sort();
-    let _ = state.world.insert_one(player, sighted);
+    state.give(player, sighted);
     skill::gain(state, player, &[(core.beast_lore, xp)]);
 }
 
@@ -87,7 +87,7 @@ pub(crate) fn first_cast(state: &mut GameState, caster: Entity, spell: Entity) {
     }
     attuned.0.push(name);
     attuned.0.sort();
-    let _ = state.world.insert_one(caster, attuned);
+    state.give(caster, attuned);
     skill::gain(state, caster, &[(core.arcana, FIRST_CAST_XP)]);
 }
 
@@ -338,7 +338,7 @@ mod tests {
     fn the_first_sight_of_each_kind_teaches_beast_lore_once() {
         let mut state = bare_state();
         let player = state.player;
-        state.world.insert_one(player, Learner).unwrap();
+        state.give(player, Learner);
         thing("goblin").health(5).at(3, 1).make(&mut state);
         thing("goblin").health(5).at(4, 1).make(&mut state);
         state.run(Command::UpdateFov);
@@ -397,7 +397,7 @@ mod tests {
         let mut skills = Skills::default();
         skills.set(core.beast_lore, skill::xp_for(ARMOR_FROM));
         let player = state.player;
-        state.world.insert_one(player, skills).unwrap();
+        state.give(player, skills);
         assert_eq!(look(&state).lines, ["health 8/8", "armor: slashing 2"]);
 
         state.visible.set(3, 1, false);
@@ -408,7 +408,7 @@ mod tests {
     fn the_first_cast_of_a_spell_teaches_arcana_which_reads_a_casters_spells() {
         let mut state = bare_state();
         let player = state.player;
-        state.world.insert_one(player, Learner).unwrap();
+        state.give(player, Learner);
         let shaman = thing("shaman").health(9).at(3, 1).make(&mut state);
         thing("blood bolt")
             .spell(crate::entity::School::Hemomancy, 6, 2)
@@ -432,10 +432,10 @@ mod tests {
 
         let mut skills = Skills::default();
         skills.set(core.arcana, skill::xp_for(SPELLS_FROM));
-        state.world.insert_one(player, skills.clone()).unwrap();
+        state.give(player, skills.clone());
         assert!(lines(&state).contains(&"casts blood bolt".to_string()));
         skills.set(core.arcana, skill::xp_for(SPELL_DAMAGE_FROM));
-        state.world.insert_one(player, skills).unwrap();
+        state.give(player, skills);
         assert!(lines(&state).contains(&"casts blood bolt (2-5)".to_string()));
     }
 }

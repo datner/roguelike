@@ -16,7 +16,7 @@ pub(crate) fn start(state: &mut GameState, entity: Entity) {
         return;
     }
     if let Ok(max) = state.world.get::<&Health>(entity).map(|health| health.max) {
-        let _ = state.world.insert_one(entity, BaseHealth(max));
+        state.give(entity, BaseHealth(max));
     }
     refresh(state, entity);
 }
@@ -63,7 +63,7 @@ pub(crate) fn hurt(state: &mut GameState, target: Entity, cause: DamageCause, de
         wounds.owed += u32::try_from(dealt).unwrap_or(0);
     } else {
         let owed = u32::try_from(dealt).unwrap_or(0);
-        let _ = state.world.insert_one(target, Wounds { owed });
+        state.give(target, Wounds { owed });
     }
     let Some(core) = state.blueprints.skills().core() else {
         return;
@@ -161,7 +161,7 @@ mod tests {
         let core = state.blueprints.skills().core().unwrap();
         let mut skills = Skills::default();
         skills.set(core.toughness, skill::xp_for(3));
-        state.world.insert_one(player, skills).unwrap();
+        state.give(player, skills);
         refresh(&mut state, player);
         assert_eq!(
             health(&state),
@@ -170,7 +170,7 @@ mod tests {
         );
         let mut skills = Skills::default();
         skills.set(core.toughness, skill::xp_for(10));
-        state.world.insert_one(player, skills).unwrap();
+        state.give(player, skills);
         refresh(&mut state, player);
         assert_eq!(
             health(&state).1,

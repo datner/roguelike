@@ -2,6 +2,10 @@
 //! terminal/graphics crate (crossterm, ratatui, etc.) — that boundary is
 //! what makes the rendering seam real instead of aspirational.
 
+// Tests poke the world directly; production code goes through
+// GameState::give/take/forget/drop_entity (game/clippy.toml).
+#![cfg_attr(test, allow(clippy::disallowed_methods))]
+
 pub mod cell;
 pub mod input;
 
@@ -93,6 +97,7 @@ pub mod view;
 #[cfg(test)]
 mod properties;
 #[cfg(feature = "testing")]
+#[allow(clippy::disallowed_methods)] // Test helpers poke the world directly.
 pub mod testing;
 #[cfg(test)]
 mod testkit;

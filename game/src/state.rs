@@ -484,16 +484,16 @@ impl GameState {
         state.populate()?;
         crate::legacy::build_ruins(&mut state, records)?;
         let deepest = crate::legacy::deepest(records);
-        let _ = state.world.insert_one(state.player, deepest);
+        state.give(state.player, deepest);
         let bar = crate::legacy::bar(&state.blueprints, records);
-        let _ = state.world.insert_one(state.player, bar);
+        state.give(state.player, bar);
         Ok(state)
     }
 
     /// How the character is referred to when told about (docs/plans/telling.md), chosen
     /// with their name before play.
     pub fn set_pronoun(&mut self, pronoun: crate::entity::Pronoun) {
-        let _ = self.world.insert_one(self.player, pronoun);
+        self.give(self.player, pronoun);
     }
 
     /// Just the starting place and the player: camp if the content has one,
@@ -657,16 +657,14 @@ impl GameState {
                 };
                 if thing.offered {
                     let group = u32::try_from(group).unwrap_or(u32::MAX);
-                    // Entity just spawned, so the insert cannot miss.
-                    let _ = self.world.insert_one(found, crate::entity::Offered(group));
+                    self.give(found, crate::entity::Offered(group));
                 }
                 found
             } else {
                 continue;
             };
             if thing.asleep && self.world.satisfies::<&crate::entity::Sleeps>(spawned) {
-                // Entity just spawned, so the insert cannot miss.
-                let _ = self.world.insert_one(spawned, crate::entity::Dozing);
+                self.give(spawned, crate::entity::Dozing);
             }
         }
         for encounter in dungeon.encounters.iter().filter(|e| e.in_phase(&phase)) {
@@ -820,8 +818,7 @@ impl GameState {
         for (blueprint, (x, y)) in lineup.into_iter().zip(tiles) {
             let creature = self.spawn(Spawn::blueprint(blueprint).at(x, y))?;
             if encounter.asleep && self.world.satisfies::<&crate::entity::Sleeps>(creature) {
-                // Entity just spawned, so the insert cannot miss.
-                let _ = self.world.insert_one(creature, crate::entity::Dozing);
+                self.give(creature, crate::entity::Dozing);
             }
             // An archer's quiver comes with a few arrows, drawn after its
             // placement, so creatures placed before it stay put.
@@ -947,9 +944,7 @@ impl GameState {
             fx: Vec::new(),
         };
         state.player = state.spawn_player(origin, player_at)?;
-        let _ = state
-            .world
-            .insert_one(state.player, crate::telling::Ledger::default());
+        state.give(state.player, crate::telling::Ledger::default());
         state.stock_quivers()?;
         fov::update(&mut state);
         Ok(state)
@@ -974,10 +969,10 @@ impl GameState {
             Source::Blank => self.spawn_blank(),
         };
         // Extras go in before registration, so a `Speed` among them counts.
-        let _ = self.world.insert(entity, spawn.components.build());
+        self.give_all(entity, spawn.components.build());
         self.register(entity);
         #[cfg(test)]
-        let _ = self.world.insert(entity, spawn.overrides.build());
+        self.give_all(entity, spawn.overrides.build());
         crate::health::start(self, entity);
         crate::rest::start(self, entity);
         crate::laid::start(self, entity);
@@ -993,15 +988,72 @@ impl GameState {
         Ok(entity)
     }
 
+    /// Writes `component` onto `entity`, replacing one of its type: the
+    /// checked way to change an entity outside `Spawn`. A gone entity is a
+    /// bug (a stale id is a queued command's to skip before it gets here), so
+    /// a test or debug build stops on it; a release build does nothing rather
+    /// than panic. `give_all` is the same for a tuple or a built bundle.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the one checked write: existence is asserted here"
+    )]
+    pub(crate) fn give<C: hecs::Component>(&mut self, entity: Entity, component: C) {
+        debug_assert!(self.world.contains(entity), "give to a gone entity");
+        let _ = self.world.insert_one(entity, component);
+    }
+
+    /// `give` for several components at once (a tuple, or `EntityBuilder::build`).
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the one checked bundle write: existence is asserted here"
+    )]
+    pub(crate) fn give_all(&mut self, entity: Entity, bundle: impl hecs::DynamicBundle) {
+        debug_assert!(self.world.contains(entity), "give to a gone entity");
+        let _ = self.world.insert(entity, bundle);
+    }
+
+    /// `entity`'s component of type `T`, taken off it if it has one. `None`
+    /// when the entity is gone or never had it: for a queued effect that may
+    /// outlive its target. Where absence is not expected, a caller that needs
+    /// the value says what it means with `expect`.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the one checked take: absence is an Option, not a discard"
+    )]
+    pub(crate) fn take<T: hecs::Component>(&mut self, entity: Entity) -> Option<T> {
+        self.world.remove_one::<T>(entity).ok()
+    }
+
+    /// Drops `entity`'s `T` if it has one: `take` for when the value is not
+    /// wanted and absence is expected.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the one checked forget: absence is expected"
+    )]
+    pub(crate) fn forget<T: hecs::Component>(&mut self, entity: Entity) {
+        let _ = self.world.remove_one::<T>(entity);
+    }
+
+    /// Despawns `entity` if it still exists: for what may already be gone.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the one checked despawn: absence is expected"
+    )]
+    pub(crate) fn drop_entity(&mut self, entity: Entity) {
+        if self.world.contains(entity) {
+            let _ = self.world.despawn(entity);
+        }
+    }
+
     /// Owner first, then its equipment depth-first, matching save order.
     fn register(&mut self, entity: Entity) {
         let seq = SpawnSeq(self.next_spawn_seq);
         self.next_spawn_seq += 1;
         // Inserting into an entity spawned just before cannot fail.
         if self.world.satisfies::<&Speed>(entity) {
-            let _ = self.world.insert(entity, (seq, Energy(0)));
+            self.give_all(entity, (seq, Energy(0)));
         } else {
-            let _ = self.world.insert_one(entity, seq);
+            self.give(entity, seq);
         }
         for item in holding::attached(&self.world, entity) {
             self.register(item);
@@ -1971,7 +2023,7 @@ pub(crate) mod tests {
             tint: Rgb(255, 150, 50),
             tint_bp: 2_000,
         };
-        state.world.insert_one(torch, light).unwrap();
+        state.give(torch, light);
         crate::time::take_turn(&mut state, PlayerAction::Wait);
 
         // Plain sight stops at 8 tiles; the torch reaches 11.
@@ -2041,10 +2093,7 @@ pub(crate) mod tests {
         }
         // Moved out of view: the old spot is still remembered, the new one
         // unknown.
-        state
-            .world
-            .insert_one(knife, Position { x: 2, y: 2 })
-            .unwrap();
+        state.give(knife, Position { x: 2, y: 2 });
         crate::time::take_turn(&mut state, PlayerAction::Wait);
         let view = render_view(&state, 40, 20);
         assert_eq!(view.get(2, 1).map(|cell| cell.glyph), Some('/'));
@@ -2230,7 +2279,7 @@ pub(crate) mod tests {
             .filter(|&e| e != state.player)
             .collect();
         for entity in others {
-            let _ = state.world.despawn(entity);
+            state.drop_entity(entity);
         }
         state
     }

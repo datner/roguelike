@@ -353,7 +353,7 @@ fn simulate(
     let mut state = arena(blueprints, build, seed)?;
     dress(&mut state, build, level)?;
     // The window measures one fixed build, not one that levels as it goes.
-    let _ = state.world.remove_one::<Learner>(state.player);
+    state.forget::<Learner>(state.player);
     let mine = ammo(&state);
     let dolls = place(&mut state, scenario)?;
     deathless(&mut state, &dolls);
@@ -426,9 +426,7 @@ fn deathless(state: &mut GameState, dolls: &[Entity]) {
         })
         .max();
     if let Some(max) = pool {
-        let _ = state
-            .world
-            .insert_one(state.player, Health { current: max, max });
+        state.give(state.player, Health { current: max, max });
     }
 }
 
@@ -514,11 +512,11 @@ fn dress(state: &mut GameState, build: &Build, level: Level) -> Result<(), Strin
             }
         }
     }
-    let _ = state.world.insert_one(player, skills);
+    state.give(player, skills);
     // Toughness set by hand raises max health as if earned.
     crate::health::refresh(state, player);
     if let Some(stats) = build.stats {
-        let _ = state.world.insert_one(player, stats);
+        state.give(player, stats);
     }
 
     if let Some(kit) = &build.equipment {

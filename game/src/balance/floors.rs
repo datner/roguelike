@@ -154,7 +154,7 @@ pub fn dive_death(
         .map_err(|err| format!("{}: {err}", build.name))?;
     dress(&mut state, build, level)?;
     if frozen {
-        let _ = state.world.remove_one::<Learner>(state.player);
+        state.forget::<Learner>(state.player);
     }
     state.explore_items = ExploreItems::PickUp;
     if let Some(phase) = &dive.phase {
@@ -932,7 +932,7 @@ fn gather_missiles(state: &mut GameState, build: &Build) -> bool {
         // What could not be taken is never walked back to.
         for (item, at) in lying {
             if at == from {
-                let _ = state.world.insert_one(item, crate::entity::Left);
+                state.give(item, crate::entity::Left);
             }
         }
     } else {
@@ -1496,7 +1496,7 @@ mod tests {
         for frozen in [false, true] {
             let mut state = on_the_first_floor(&build, 5);
             if frozen {
-                let _ = state.world.remove_one::<Learner>(state.player);
+                state.forget::<Learner>(state.player);
             }
             despawn_enemies(&mut state);
             let mut layouts = vec![state.map.clone()];

@@ -58,7 +58,7 @@ pub(crate) fn study(state: &mut GameState, actor: Entity, item: Entity) {
     }
     studied.0.push(kind);
     studied.0.sort();
-    let _ = state.world.insert_one(actor, studied);
+    state.give(actor, studied);
     state.log.push(who.sentence("study", what.noun()));
     if let Ok(note) = state.world.get::<&Note>(item).map(|note| note.0.clone()) {
         state.log.push(note);
@@ -120,7 +120,7 @@ fn reveal(state: &mut GameState, learner: Entity, discovery: String) -> bool {
     state.log.push(message);
     revealed.0.push(discovery);
     revealed.0.sort();
-    let _ = state.world.insert_one(learner, revealed);
+    state.give(learner, revealed);
     true
 }
 
@@ -238,7 +238,7 @@ mod tests {
             let id = state.blueprints.skills().id(name).unwrap();
             skills.set(id, skill::xp_for(level));
         }
-        state.world.insert(player, (Learner, skills)).unwrap();
+        state.give_all(player, (Learner, skills));
         state
     }
 

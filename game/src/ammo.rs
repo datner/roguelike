@@ -185,7 +185,7 @@ pub(crate) fn gather(state: &mut GameState, actor: Entity) {
         let Some(quiver) = quiver_with_room(&state.world, actor, arrow) else {
             continue;
         };
-        let _ = state.world.remove_one::<Position>(arrow);
+        state.forget::<Position>(arrow);
         holding::stow(&mut state.world, quiver, arrow);
         gathered += 1;
     }

@@ -469,7 +469,7 @@ fn apply_unbracketed(state: &mut GameState, command: Command) {
         Command::Chased(actor) => crate::ai::chased(state, actor),
         Command::Steady(actor) => crate::ai::steady(state, actor),
         Command::SetRoute { actor, to } => {
-            let _ = state.world.insert_one(actor, crate::entity::Route { to });
+            state.give(actor, crate::entity::Route { to });
         }
         Command::AdvanceClock { ticks } => time::advance_clock(state, ticks),
         Command::UpdateFov => {

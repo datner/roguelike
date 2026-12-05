@@ -93,7 +93,7 @@ pub(crate) fn harmed(state: &mut GameState, target: Entity) {
 /// `Command::Wake` applier. Woken by harm it starts `OffBalance`, so the
 /// second blow keeps the edge the first had.
 pub(crate) fn wake(state: &mut GameState, actor: Entity, harmed: bool) {
-    if state.world.remove_one::<Dozing>(actor).is_err() {
+    if state.take::<Dozing>(actor).is_none() {
         return;
     }
     if ai::can_see_player(&state.sight(), actor) {
@@ -190,7 +190,7 @@ pub(crate) fn note(state: &mut GameState) {
         .collect();
     let any = !fresh.is_empty();
     for entity in fresh {
-        let _ = state.world.insert_one(entity, Noted);
+        state.give(entity, Noted);
         let line = Subject::of(&state.world, entity).sentence("be", "asleep");
         state.log.push(line);
     }
@@ -278,7 +278,7 @@ mod tests {
 
     fn sleeper(state: &mut GameState, x: i32, y: i32) -> Entity {
         let goblin = goblin(state, x, y);
-        state.world.insert(goblin, (SLEEPS, Dozing)).unwrap();
+        state.give_all(goblin, (SLEEPS, Dozing));
         goblin
     }
 
@@ -294,14 +294,14 @@ mod tests {
     fn a_dozer_neither_notices_roams_nor_acts() {
         let mut state = state();
         let goblin = sleeper(&mut state, 2, 1);
-        state.world.insert_one(goblin, Roams).unwrap();
+        state.give(goblin, Roams);
         assert_eq!(ai::notice(&state, goblin), None);
         assert_eq!(ai::route(&state, goblin), None);
         assert_eq!(
             ai::decide(&state, goblin),
             Command::from(Wait { actor: goblin })
         );
-        state.world.remove_one::<Dozing>(goblin).unwrap();
+        state.take::<Dozing>(goblin).unwrap();
         assert_ne!(
             ai::decide(&state, goblin),
             Command::from(Wait { actor: goblin })
@@ -335,7 +335,7 @@ mod tests {
         let mut state = state();
         let goblin = sleeper(&mut state, 8, 1);
         assert_eq!(stir(&state, goblin), None);
-        state.world.insert_one(state.player, Sprinting).unwrap();
+        state.give(state.player, Sprinting);
         assert!(stir(&state, goblin).is_some());
         let farther = sleeper(&mut state, 10, 1);
         assert_eq!(stir(&state, farther), None, "nine tiles is past even that");
@@ -442,7 +442,7 @@ mod tests {
         let strike = combat::strike(&state.world, state.blueprints.skills(), state.player).unwrap();
         let (awake, reasons) = combat::odds_explained(&state, &strike, state.player, goblin);
         assert!(reasons.iter().all(|r| r.what != "asleep"));
-        state.world.insert(goblin, (SLEEPS, Dozing)).unwrap();
+        state.give_all(goblin, (SLEEPS, Dozing));
         let (asleep, reasons) = combat::odds_explained(&state, &strike, state.player, goblin);
         assert_eq!(asleep.hit_bp, awake.hit_bp + SLEEPS.hit_bp);
         assert_eq!(asleep.perfect_bp, 0);
@@ -463,10 +463,7 @@ mod tests {
         let player = state.player;
         // A summon of the player's sleeping beside it is on the other side.
         let ally = sleeper(&mut state, 11, 5);
-        state
-            .world
-            .insert_one(ally, Summoned { owner: player })
-            .unwrap();
+        state.give(ally, Summoned { owner: player });
         state.run(Command::Notice {
             actor: caller,
             at: Some((1, 1)),
@@ -528,7 +525,7 @@ mod tests {
                 .all(|&(x, y)| (x - 6).abs().max((y - 6).abs()) <= 4)
         );
         assert!(hearing(&state, (7, 7)).is_empty(), "no sleeper there");
-        state.world.remove_one::<Dozing>(goblin).unwrap();
+        state.take::<Dozing>(goblin).unwrap();
         assert!(!crate::lore::inspect(&state, (6, 6)).unwrap().asleep);
         assert!(sleepers(&state).is_empty());
         assert!(hearing(&state, (6, 6)).is_empty());
@@ -549,8 +546,8 @@ mod tests {
             "a second sight says nothing"
         );
         // Wakes, dozes off again: still noted, so silent.
-        state.world.remove_one::<Dozing>(goblin).unwrap();
-        state.world.insert_one(goblin, Dozing).unwrap();
+        state.take::<Dozing>(goblin).unwrap();
+        state.give(goblin, Dozing);
         note(&mut state);
         assert_eq!(state.log.recent(50).count(), lines);
     }

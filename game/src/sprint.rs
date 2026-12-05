@@ -39,12 +39,12 @@ pub(crate) fn refusal(state: &GameState, actor: Entity) -> Option<&'static str> 
 pub(crate) fn toggle(state: &mut GameState, actor: Entity) {
     let runner = Subject::of(&state.world, actor);
     if is_sprinting(state, actor) {
-        let _ = state.world.remove_one::<Sprinting>(actor);
+        state.forget::<Sprinting>(actor);
         if actor == state.player {
             state.log.push(runner.sentence("slow", "to a walk"));
         }
     } else if refusal(state, actor).is_none() {
-        let _ = state.world.insert_one(actor, Sprinting);
+        state.give(actor, Sprinting);
         if actor == state.player || crate::ai::can_see_player(&state.sight(), actor) {
             state.log.push(runner.sentence("break", "into a sprint"));
         }
@@ -67,18 +67,18 @@ pub(crate) fn pay_step(state: &mut GameState, actor: Entity) -> bool {
         return false;
     }
     let Some((pool, rates)) = technique::stamina(state, actor) else {
-        let _ = state.world.remove_one::<Sprinting>(actor);
+        state.forget::<Sprinting>(actor);
         return false;
     };
     if pool.current(rates, state.now) < STEP {
-        let _ = state.world.remove_one::<Sprinting>(actor);
+        state.forget::<Sprinting>(actor);
         if actor == state.player {
             state.log.push("You are out of breath.");
         }
         return false;
     }
     let spent = pool.spend(STEP, rates, state.now);
-    let _ = state.world.insert_one(actor, Stamina(spent));
+    state.give(actor, Stamina(spent));
     true
 }
 
@@ -113,19 +113,16 @@ mod tests {
     fn with_stamina(value: u32) -> GameState {
         let mut state = bare_state();
         let player = state.player;
-        state
-            .world
-            .insert_one(
-                player,
-                Stamina(Pool {
-                    value,
-                    max: 10,
-                    as_of: state.now,
-                    regen_ticks: 0,
-                    growth: Vec::new(),
-                }),
-            )
-            .unwrap();
+        state.give(
+            player,
+            Stamina(Pool {
+                value,
+                max: 10,
+                as_of: state.now,
+                regen_ticks: 0,
+                growth: Vec::new(),
+            }),
+        );
         state
     }
 
@@ -139,7 +136,7 @@ mod tests {
         let player = state.player;
         state.run(Command::from(crate::verbs::Sprint(player)));
         assert!(sprinting(&state));
-        state.world.insert_one(player, Energy(0)).unwrap();
+        state.give(player, Energy(0));
         state.run(Command::from(Move {
             actor: player,
             dir: Dir::E,
@@ -154,7 +151,7 @@ mod tests {
         let player = state.player;
         state.map.set(2, 1, crate::map::Tile::Rubble);
         state.run(Command::from(crate::verbs::Sprint(player)));
-        state.world.insert_one(player, Energy(0)).unwrap();
+        state.give(player, Energy(0));
         state.run(Command::from(Move {
             actor: player,
             dir: Dir::E,
@@ -171,7 +168,7 @@ mod tests {
             actor: player,
             dir: Dir::E,
         }));
-        state.world.insert_one(player, Energy(0)).unwrap();
+        state.give(player, Energy(0));
         state.run(Command::from(Move {
             actor: player,
             dir: Dir::E,
@@ -207,24 +204,18 @@ mod tests {
     fn a_charging_creature_sprints_from_afar_and_stops_close() {
         let mut state = bare_state();
         let wolf = thing("wolf").health(5).hostile().at(10, 1).make(&mut state);
-        state.world.insert_one(wolf, SprintAi).unwrap();
-        state
-            .world
-            .insert_one(wolf, crate::entity::Quarry { at: (1, 1) })
-            .unwrap();
-        state
-            .world
-            .insert_one(
-                wolf,
-                Stamina(Pool {
-                    value: 5,
-                    max: 5,
-                    as_of: state.now,
-                    regen_ticks: 0,
-                    growth: Vec::new(),
-                }),
-            )
-            .unwrap();
+        state.give(wolf, SprintAi);
+        state.give(wolf, crate::entity::Quarry { at: (1, 1) });
+        state.give(
+            wolf,
+            Stamina(Pool {
+                value: 5,
+                max: 5,
+                as_of: state.now,
+                regen_ticks: 0,
+                growth: Vec::new(),
+            }),
+        );
         assert_eq!(
             decide(&state, wolf),
             Some(Command::from(crate::verbs::Sprint(wolf)))

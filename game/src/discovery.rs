@@ -233,7 +233,7 @@ pub(crate) fn inspire(state: &mut GameState, learner: Entity) {
         discovered.push(name);
     }
     discovered.sort();
-    let _ = state.world.insert_one(learner, Discovered(discovered));
+    state.give(learner, Discovered(discovered));
 }
 
 /// A half-formed idea, for the journal: a discovery not yet made with at
@@ -380,7 +380,7 @@ mod tests {
             let id = state.blueprints.skills().id(name).unwrap();
             skills.set(id, skill::xp_for(level));
         }
-        state.world.insert(player, (Learner, skills)).unwrap();
+        state.give_all(player, (Learner, skills));
         state
     }
 
@@ -472,10 +472,7 @@ mod tests {
             .hostile()
             .at(2, 1)
             .make(&mut state);
-        state
-            .world
-            .insert_one(player, crate::entity::Melee { min: 1, max: 1 })
-            .unwrap();
+        state.give(player, crate::entity::Melee { min: 1, max: 1 });
         let strike = |state: &GameState, who| {
             combat::strike(&state.world, state.blueprints.skills(), who).unwrap()
         };
@@ -515,9 +512,7 @@ mod tests {
     fn a_discovery_read_of_is_listed_with_all_it_needs_before_any_is_met() {
         let mut state = learner(&[]);
         let player = state.player;
-        let _ = state
-            .world
-            .insert_one(player, Revealed(vec!["Footwork".into()]));
+        state.give(player, Revealed(vec!["Footwork".into()]));
         let idea = ideas(&state)
             .into_iter()
             .find(|i| i.name == "Footwork")

@@ -483,7 +483,7 @@ pub(crate) fn grow(
             gains.push((skill, base * DECAY / (DECAY + uses) * (100 + more) / 100));
             familiarity.count(skill, &kind);
         }
-        let _ = state.world.insert_one(learner, familiarity);
+        state.give(learner, familiarity);
     }
     // The dive's phase attunes every use (docs/plans/phases.md), a share of
     // it: it rides along with everything, so at full XP it would outgrow
@@ -512,7 +512,7 @@ pub(crate) fn gain(state: &mut GameState, learner: Entity, gains: &[(SkillId, u3
             risen.push((skill, level(after)));
         }
     }
-    let _ = state.world.insert_one(learner, learned);
+    state.give(learner, learned);
 
     let whose = Subject::of(&state.world, learner).possessive();
     for (skill, level) in risen {
@@ -703,7 +703,7 @@ pub(crate) mod tests {
         for &(name, level) in levels {
             skills.set(id(state, name), xp_for(level));
         }
-        state.world.insert_one(creature, skills).unwrap();
+        state.give(creature, skills);
     }
 
     fn goblin(state: &mut GameState, x: i32) -> Entity {
@@ -811,7 +811,7 @@ pub(crate) mod tests {
         let mut state = bare_state();
         let player = state.player;
         sure_hits(&mut state, player);
-        state.world.insert_one(player, Learner).unwrap();
+        state.give(player, Learner);
         let target = goblin(&mut state, 2);
         let attack = Attack {
             attacker: player,
@@ -853,7 +853,7 @@ pub(crate) mod tests {
         let mut state = bare_state();
         let player = state.player;
         let friend = thing("friend").health(50).at(2, 1).make(&mut state);
-        state.world.insert_one(player, Learner).unwrap();
+        state.give(player, Learner);
         state.run(
             Attack {
                 attacker: player,
@@ -878,10 +878,10 @@ pub(crate) mod tests {
     fn a_level_gained_is_logged() {
         let mut state = bare_state();
         let player = state.player;
-        state.world.insert_one(player, Learner).unwrap();
+        state.give(player, Learner);
         let mut skills = Skills::default();
         skills.set(id(&state, "Unarmed"), xp_for(1) - 1);
-        state.world.insert_one(player, skills).unwrap();
+        state.give(player, skills);
         let target = goblin(&mut state, 2);
         state.run(
             Attack {

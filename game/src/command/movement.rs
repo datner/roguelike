@@ -430,9 +430,7 @@ fn try_move(state: &mut GameState, entity: Entity, target: (i32, i32), stumble_b
 
     relocate(state, entity, target, fx::Moved::Step);
     // When it last stepped: a shot drawn on the move is a snap shot.
-    let _ = state
-        .world
-        .insert_one(entity, crate::entity::Strode { at: state.now });
+    state.give(entity, crate::entity::Strode { at: state.now });
     // Footing is poor in rubble, for every creature alike.
     if state.map.get(target.0, target.1) == Some(&Tile::Rubble) {
         crate::effect::unbalance(state, entity);
@@ -462,7 +460,7 @@ pub(super) fn find_items(state: &mut GameState, finder: Entity) {
         let what = Subject::of(&state.world, item);
         let message = Subject::of(&state.world, finder).sentence("find", what.noun());
         state.log.push(message);
-        let _ = state.world.insert_one(item, Found);
+        state.give(item, Found);
     }
 }
 
@@ -484,7 +482,7 @@ pub(crate) fn floor_items_under(state: &GameState, entity: Entity) -> Vec<Entity
 
 pub(crate) fn pick_up(state: &mut GameState, actor: Entity) {
     for item in floor_items_under(state, actor) {
-        let _ = state.world.remove_one::<Position>(item);
+        state.forget::<Position>(item);
         if ammo::stow_found(state, actor, item) {
             continue;
         }
@@ -518,9 +516,9 @@ pub(crate) fn drop_item(state: &mut GameState, actor: Entity, item: Entity) {
     holding::unstow(&mut state.world, actor, item);
     // It lands where its dropper stands, so it counts as found; the player's
     // own drop is also left, so auto-explore never takes it back.
-    let _ = state.world.insert(item, (at, Found));
+    state.give_all(item, (at, Found));
     if actor == state.player {
-        let _ = state.world.insert_one(item, crate::entity::Left);
+        state.give(item, crate::entity::Left);
     }
     let what = Subject::of(&state.world, item);
     let message = Subject::of(&state.world, actor).sentence("drop", what.noun());

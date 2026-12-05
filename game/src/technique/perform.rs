@@ -113,14 +113,14 @@ fn perform(state: &mut GameState, action: &Action, verb: Perform) {
         && let Some((pool, rates)) = stamina(state, actor)
     {
         let spent = pool.spend(ready.stamina, rates, state.now);
-        let _ = state.world.insert_one(actor, Stamina(spent));
+        state.give(actor, Stamina(spent));
     }
     // A step of a form recharges nothing itself: the opener recharges when
     // the chain ends (`close_chain`).
     if let Some(performed) = ready.performed.clone() {
         let group = performed.group.clone();
         let step = performed.step;
-        let _ = state.world.insert_one(actor, performed);
+        state.give(actor, performed);
         if !steps_of(&state.world, actor, &group)
             .iter()
             .any(|&(other, _)| other > step)
@@ -317,7 +317,7 @@ pub(crate) fn stagger(state: &mut GameState, target: Entity) -> bool {
         return false;
     };
     holding::detach(&mut state.world, target, telegraph);
-    let _ = state.world.despawn(telegraph);
+    state.drop_entity(telegraph);
     let message = Subject::of(&state.world, target).sentence("stagger", "");
     state.log.push(message);
     true

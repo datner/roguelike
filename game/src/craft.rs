@@ -345,7 +345,7 @@ pub(crate) fn learn(state: &mut GameState, learner: Entity, recipe: &str) {
         return;
     }
     known.0.push(recipe.to_string());
-    let _ = state.world.insert_one(learner, known);
+    state.give(learner, known);
     let message = Subject::of(&state.world, learner)
         .sentence("learn", &format!("to make {}", recipe.to_lowercase()));
     state.log.push(message);
@@ -606,7 +606,7 @@ fn set_quality(state: &mut GameState, product: Entity, made: Quality) {
     if let (Some(word), Ok(mut name)) = (word, world.get::<&mut crate::entity::Name>(product)) {
         name.0 = format!("{word} {}", name.0);
     }
-    let _ = world.insert_one(product, made);
+    state.give(product, made);
 }
 
 fn apply(state: &mut GameState, product: Entity, give: Give) {
@@ -654,7 +654,7 @@ fn apply(state: &mut GameState, product: Entity, give: Give) {
                 }
                 return;
             }
-            let _ = world.insert_one(product, OnHit(vec![entry]));
+            state.give(product, OnHit(vec![entry]));
         }
         Give::Resist(kind, more) => {
             if let Ok(mut armor) = world.get::<&mut Armor>(product) {
@@ -697,7 +697,7 @@ pub(crate) fn leave_yields(state: &mut GameState, dead: Entity) {
         };
         if seen {
             // Seen falling, so it is found, like a dropped item.
-            let _ = state.world.insert_one(thing, Found);
+            state.give(thing, Found);
             let left = Subject::of(&state.world, thing);
             let line = Subject::of(&state.world, dead).sentence("leave", left.noun());
             state.log.push(line);
@@ -774,7 +774,7 @@ mod tests {
                 let mut skills = crate::entity::Skills::default();
                 skills.set(core.scavenging, crate::skill::xp_for(level));
                 let player = state.player;
-                let _ = state.world.insert(player, (crate::entity::Learner, skills));
+                state.give_all(player, (crate::entity::Learner, skills));
                 let goblin = yielder(&mut state, 2500);
                 state.run(Die { entity: goblin }.into());
                 total += bones_at(&state, (2, 1));
@@ -793,7 +793,7 @@ mod tests {
         let data = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
         let mut state = crate::state::tests::bare_state_with(data);
         let player = state.player;
-        let _ = state.world.insert_one(player, crate::entity::Learner);
+        state.give(player, crate::entity::Learner);
         state
     }
 
@@ -1091,7 +1091,7 @@ mod tests {
         for &(skill, level) in &requires {
             skills.set(skill, crate::skill::xp_for(level));
         }
-        let _ = state.world.insert_one(player, skills);
+        state.give(player, skills);
         crate::discovery::inspire(&mut state, player);
         assert!(knows(&state, &recipe));
         assert!(crate::testkit::last_log(&state).starts_with("Inspiration."));
@@ -1182,7 +1182,7 @@ mod tests {
             recipes,
         });
         let player = state.player;
-        let _ = state.world.insert_one(player, known);
+        state.give(player, known);
         let held = materials
             .iter()
             .map(|props| scrap(&mut state, props, player))
@@ -1305,7 +1305,7 @@ mod tests {
                 let mut skills = crate::entity::Skills::default();
                 skills.set(dagger, crate::skill::xp_for(level));
                 let player = state.player;
-                let _ = state.world.insert_one(player, skills);
+                state.give(player, skills);
                 assert!(craft_now(&mut state, [None; MAX_SLOTS]));
                 let made = holding::carried(&state.world, player)
                     .into_iter()
@@ -1331,12 +1331,12 @@ mod tests {
         let materials: &[&[&str]] = &[&["hard"], &["flexible"], &["hard"], &["flexible"]];
         let (mut state, held) = crafter(vec![recipe], materials);
         let player = state.player;
-        let _ = state.world.insert_one(player, crate::entity::Learner);
+        state.give(player, crate::entity::Learner);
         let dagger = state.blueprints.skills().id("Dagger").unwrap();
         let xp = |state: &GameState| crate::skill::xp(&state.world, player, dagger);
         // The second pair is named differently: new kinds of material.
         for &thing in &held[2..] {
-            let _ = state.world.insert_one(thing, Name("rag".into()));
+            state.give(thing, Name("rag".into()));
         }
         assert!(craft_now(&mut state, [Some(held[0]), Some(held[1]), None]));
         let first = xp(&state);
@@ -1349,7 +1349,7 @@ mod tests {
             }],
             materials,
         );
-        let _ = again.world.insert_one(player, crate::entity::Learner);
+        again.give(player, crate::entity::Learner);
         assert!(craft_now(&mut again, [Some(held[0]), Some(held[1]), None]));
         let first_again = xp(&again);
         assert!(craft_now(&mut again, [None; MAX_SLOTS]));
@@ -1375,7 +1375,7 @@ mod tests {
             for &(skill, level) in &requires {
                 skills.set(skill, crate::skill::xp_for(level));
             }
-            let _ = state.world.insert(player, (crate::entity::Learner, skills));
+            state.give_all(player, (crate::entity::Learner, skills));
             let recipe = RecipeDef {
                 makes: "Knife".into(),
                 ..shiv()
@@ -1391,7 +1391,7 @@ mod tests {
                 properties,
                 recipes: vec![recipe],
             });
-            let _ = state.world.insert_one(player, Recipes(vec!["Shiv".into()]));
+            state.give(player, Recipes(vec!["Shiv".into()]));
             let edge: &[&str] = if rare { &["hard", "rare"] } else { &["hard"] };
             for props in [edge, &["flexible"][..]] {
                 scrap(&mut state, props, player);
@@ -1472,7 +1472,7 @@ mod tests {
         }
         let (mut state, _) = crafter(vec![shiv()], &[&["hard"], &["flexible"]]);
         let player = state.player;
-        let _ = state.world.insert_one(player, Recipes(Vec::new()));
+        state.give(player, Recipes(Vec::new()));
         assert!(!craft_now(&mut state, [None; MAX_SLOTS]));
         assert_eq!(
             crate::testkit::last_log(&state),

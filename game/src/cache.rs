@@ -56,7 +56,7 @@ impl Verb for Forfeit {
             return;
         };
         // The one kept is a plain find from now on: dropped and taken again, it forfeits nothing.
-        let _ = state.world.remove_one::<Offered>(self.item);
+        state.forget::<Offered>(self.item);
         let mut lost: Vec<(SpawnSeq, Entity)> = state
             .world
             .query::<(Entity, &Offered, &SpawnSeq, &Position)>()
@@ -152,7 +152,7 @@ mod tests {
             .filter(|&e| e != state.player)
             .collect();
         for entity in others {
-            let _ = state.world.despawn(entity);
+            state.drop_entity(entity);
         }
         let me = *state.world.get::<&Position>(state.player).expect("placed");
         let mut open = Vec::new();
@@ -197,7 +197,7 @@ mod tests {
     /// The player steps onto `item` and picks it up.
     fn take(state: &mut GameState, item: Entity) {
         let at = *state.world.get::<&Position>(item).expect("lying");
-        let _ = state.world.insert_one(state.player, at);
+        state.give(state.player, at);
         state.run(crate::verbs::PickUp(state.player).into());
     }
 

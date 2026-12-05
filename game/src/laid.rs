@@ -64,7 +64,7 @@ pub(crate) fn start(state: &mut GameState, entity: Entity) {
 pub(crate) fn last_out(state: &mut GameState, thing: Entity) {
     let lasts = state.world.get::<&Lasts>(thing).ok().map(|lasts| *lasts);
     if lasts.is_some_and(|lasts| !lasts.is_active(state.now)) {
-        let _ = state.world.despawn(thing);
+        state.drop_entity(thing);
     }
 }
 

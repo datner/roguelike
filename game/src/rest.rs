@@ -74,7 +74,7 @@ pub(crate) fn regenerate(state: &mut GameState, entity: Entity) {
             healed
         });
     if healed > 0 {
-        let _ = state.world.insert_one(
+        state.give(
             entity,
             RestBudget {
                 left: left - healed,
@@ -98,7 +98,7 @@ fn repay(state: &mut GameState, entity: Entity, healed: u32) {
     if repaid == 0 {
         return;
     }
-    let _ = state.world.insert_one(
+    state.give(
         entity,
         Wounds {
             owed: owed - repaid,
@@ -123,7 +123,7 @@ fn full_budget(state: &GameState, entity: Entity) -> Option<RestBudget> {
 
 fn refill(state: &mut GameState, entity: Entity) {
     if let Some(budget) = full_budget(state, entity) {
-        let _ = state.world.insert_one(entity, budget);
+        state.give(entity, budget);
     }
 }
 
@@ -137,7 +137,7 @@ pub(crate) fn arrive(state: &mut GameState, travellers: &[Entity]) {
         }
         refill(state, traveller);
         // Wounds are owed per floor: what a new place doesn't heal is forgotten.
-        let _ = state.world.remove_one::<Wounds>(traveller);
+        state.forget::<Wounds>(traveller);
         if at_camp && let Ok(mut health) = state.world.get::<&mut Health>(traveller) {
             health.current = health.max;
         }
@@ -218,18 +218,15 @@ mod tests {
     fn hurt(current: i32) -> GameState {
         let mut state = bare_state();
         let player = state.player;
-        state.world.remove_one::<Energy>(player).unwrap();
-        state
-            .world
-            .insert_one(
-                player,
-                Regeneration {
-                    interval: INTERVAL,
-                    per_floor: 125,
-                    share: 5,
-                },
-            )
-            .unwrap();
+        state.take::<Energy>(player).unwrap();
+        state.give(
+            player,
+            Regeneration {
+                interval: INTERVAL,
+                per_floor: 125,
+                share: 5,
+            },
+        );
         start(&mut state, player);
         state.world.get::<&mut Health>(player).unwrap().current = current;
         state
@@ -311,10 +308,7 @@ mod tests {
     fn healing_stops_when_the_budget_is_spent() {
         let mut state = hurt(1);
         let player = state.player;
-        state
-            .world
-            .insert_one(player, RestBudget { left: 2 })
-            .unwrap();
+        state.give(player, RestBudget { left: 2 });
         wait(&mut state, INTERVAL * 10);
         assert_eq!(health(&state), 3);
         assert_eq!(budget(&state), Some(0));
@@ -324,10 +318,7 @@ mod tests {
     fn arriving_refills_and_camp_heals_in_full() {
         let mut state = hurt(5);
         let player = state.player;
-        state
-            .world
-            .insert_one(player, RestBudget { left: 0 })
-            .unwrap();
+        state.give(player, RestBudget { left: 0 });
         arrive(&mut state, &[player]);
         assert_eq!(budget(&state), Some(25));
         assert_eq!(health(&state), 5, "a floor does not heal");
@@ -340,7 +331,7 @@ mod tests {
     fn a_dead_holder_neither_heals_nor_ticks_again() {
         let mut state = hurt(5);
         let player = state.player;
-        state.world.insert_one(player, Dead).unwrap();
+        state.give(player, Dead);
         regenerate(&mut state, player);
         assert_eq!(health(&state), 5);
         let ticks = state
@@ -356,7 +347,7 @@ mod tests {
     fn resting_waits_until_rested_and_then_says_so() {
         let mut state = hurt(18);
         let player = state.player;
-        state.world.insert_one(player, Energy(0)).unwrap();
+        state.give(player, Energy(0));
         while rest_step(&mut state) {}
         assert_eq!(health(&state), 20);
         assert_eq!(crate::testkit::last_log(&state), "You are rested.");
@@ -366,10 +357,7 @@ mod tests {
     fn resting_is_refused_with_no_budget_or_an_enemy_in_view() {
         let mut state = hurt(10);
         let player = state.player;
-        state
-            .world
-            .insert_one(player, RestBudget { left: 0 })
-            .unwrap();
+        state.give(player, RestBudget { left: 0 });
         let before = state.now;
         assert!(!rest_step(&mut state));
         assert_eq!(state.now, before);
@@ -377,10 +365,7 @@ mod tests {
             rest_refusal(&state).as_deref(),
             Some("You can rest no more on this floor.")
         );
-        state
-            .world
-            .insert_one(player, RestBudget { left: 5 })
-            .unwrap();
+        state.give(player, RestBudget { left: 5 });
         crate::testkit::thing("goblin")
             .with(crate::entity::Hostile)
             .at(2, 1)
@@ -411,13 +396,10 @@ mod tests {
     fn healing_back_a_fights_wound_trains_recovery_and_idle_healing_does_not() {
         let mut state = hurt(15);
         let player = state.player;
-        state
-            .world
-            .insert_one(player, crate::entity::Learner)
-            .unwrap();
+        state.give(player, crate::entity::Learner);
         regenerate(&mut state, player);
         assert_eq!(recovery_xp(&state), 0, "nothing owed");
-        state.world.insert_one(player, Wounds { owed: 2 }).unwrap();
+        state.give(player, Wounds { owed: 2 });
         regenerate(&mut state, player);
         regenerate(&mut state, player);
         regenerate(&mut state, player);
@@ -436,7 +418,7 @@ mod tests {
         let core = state.blueprints.skills().core().unwrap();
         let mut skills = crate::entity::Skills::default();
         skills.set(core.recovery, crate::skill::xp_for(5));
-        state.world.insert_one(player, skills).unwrap();
+        state.give(player, skills);
         refill(&mut state, player);
         assert_eq!(budget(&state), Some(20 * (125 + 50) / 100));
         state.timers.queue.clear();

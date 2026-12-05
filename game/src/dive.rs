@@ -678,8 +678,8 @@ fn stash(state: &mut GameState) {
         .map(|(item, &at, _)| (item, at))
         .collect();
     for (item, at) in left {
-        let _ = state.world.remove_one::<Position>(item);
-        let _ = state.world.insert_one(item, Stashed(at));
+        state.forget::<Position>(item);
+        state.give(item, Stashed(at));
     }
 }
 
@@ -692,8 +692,8 @@ fn unstash(state: &mut GameState) {
         .map(|(item, &stashed)| (item, stashed))
         .collect();
     for (item, Stashed(at)) in stashed {
-        let _ = state.world.remove_one::<Stashed>(item);
-        let _ = state.world.insert_one(item, at);
+        state.forget::<Stashed>(item);
+        state.give(item, at);
     }
 }
 

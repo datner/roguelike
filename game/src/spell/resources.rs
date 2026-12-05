@@ -13,7 +13,7 @@ pub(crate) fn recharge(state: &mut GameState, spell: Entity, duration: u64) {
         start: state.now,
         duration,
     };
-    let _ = state.world.insert_one(spell, Recharging(timed));
+    state.give(spell, Recharging(timed));
 }
 
 /// Applies `Command::SpendMana`: the regained mana is banked as of now and
@@ -22,9 +22,7 @@ pub(crate) fn spend_mana(state: &mut GameState, caster: Entity, amount: u32) {
     let Some((mana, rates)) = pool(&state.world, caster) else {
         return;
     };
-    let _ = state
-        .world
-        .insert_one(caster, Mana(mana.spend(amount, rates, state.now)));
+    state.give(caster, Mana(mana.spend(amount, rates, state.now)));
 }
 
 /// Applies `Command::AddHeat`: the heat cooled so far is banked as of now and
@@ -36,7 +34,7 @@ pub(crate) fn add_heat(state: &mut GameState, caster: Entity, amount: u32) {
         return;
     };
     let (heat, vented) = heat.add(amount, state.now);
-    let _ = state.world.insert_one(caster, heat);
+    state.give(caster, heat);
     let Some(total) = vented else {
         return;
     };

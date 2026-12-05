@@ -398,13 +398,13 @@ pub(crate) fn remember(state: &mut GameState, actor: Entity, at: Option<(i32, i3
     match at {
         Some(at) => {
             let first = !state.world.satisfies::<&Quarry>(actor);
-            let _ = state.world.insert_one(actor, Quarry { at });
+            state.give(actor, Quarry { at });
             if first {
                 crate::sleep::alarm(state, actor);
             }
         }
         None => {
-            let _ = state.world.remove_one::<Quarry>(actor);
+            state.forget::<Quarry>(actor);
         }
     }
 }

@@ -251,7 +251,7 @@ fn make_effect(
         }
     };
     // Its length now lives in `Timed`.
-    let _ = state.world.remove_one::<Duration>(effect);
+    state.forget::<Duration>(effect);
 
     // The name completes the sentence, as in the expiry message.
     let name = state.world.get::<&Name>(effect).ok().map(|n| n.0.clone());
@@ -343,7 +343,7 @@ pub(crate) fn expire_effect(
         .ok()
         .map(|pos| (pos.x, pos.y));
     holding::detach(&mut state.world, target, effect);
-    let _ = state.world.despawn(effect);
+    state.drop_entity(effect);
     if binding {
         state
             .commands
@@ -425,7 +425,7 @@ mod tests {
     /// Bare state with an unscheduled player, so only timers move the clock.
     fn quiet_state() -> GameState {
         let mut state = bare_state();
-        state.world.remove_one::<Energy>(state.player).unwrap();
+        state.take::<Energy>(state.player).unwrap();
         state
     }
 
@@ -494,7 +494,7 @@ mod tests {
     fn applying_an_effect_to_a_despawned_target_does_nothing() {
         let mut state = quiet_state();
         let target = thing("dummy").make(&mut state);
-        state.world.despawn(target).unwrap();
+        state.drop_entity(target);
         let (entities, log) = (state.world.len(), state.log.clone());
         let blueprint = state.blueprints.id("Bleeding").unwrap();
         state.run(
@@ -692,10 +692,7 @@ mod tests {
             on_graze: false,
         }]);
         let player = state.player;
-        state
-            .world
-            .insert(player, (Melee { min: 1, max: 1 }, certain_bleed))
-            .unwrap();
+        state.give_all(player, (Melee { min: 1, max: 1 }, certain_bleed));
         (state, dummy)
     }
 
@@ -734,7 +731,7 @@ mod tests {
         let (mut state, dummy) = bleeding_striker();
         // On the victim too, so neither side of a bleed tick may fire it.
         let on_hit = OnHit::clone(&state.world.get::<&OnHit>(state.player).unwrap());
-        state.world.insert_one(dummy, on_hit).unwrap();
+        state.give(dummy, on_hit);
         player_hits(&mut state, dummy);
         for tick in 1..=1000 {
             run_until(&mut state, tick);
@@ -847,10 +844,7 @@ mod openings {
     fn a_deflected_blow_leaves_its_attacker_reeling_for_what_the_data_says() {
         let mut state = state();
         let player = state.player;
-        state
-            .world
-            .insert_one(player, Melee { min: 1, max: 1 })
-            .unwrap();
+        state.give(player, Melee { min: 1, max: 1 });
         let dummy = goblin(&mut state, 2, 1);
         thing("buckler")
             .with(Deflect(CERTAIN))
@@ -859,10 +853,7 @@ mod openings {
         for _ in 0..500 {
             // A hit may shove it out of reach (a strike beyond reach is
             // refused): stand it beside the player again.
-            state
-                .world
-                .insert_one(dummy, crate::entity::Position { x: 2, y: 1 })
-                .unwrap();
+            state.give(dummy, crate::entity::Position { x: 2, y: 1 });
             state.run(
                 Attack {
                     attacker: player,
@@ -882,10 +873,7 @@ mod openings {
     fn blows_that_are_not_deflected_leave_no_one_reeling() {
         let mut state = state();
         let player = state.player;
-        state
-            .world
-            .insert_one(player, Melee { min: 1, max: 1 })
-            .unwrap();
+        state.give(player, Melee { min: 1, max: 1 });
         let dummy = goblin(&mut state, 2, 1);
         for _ in 0..60 {
             state.run(

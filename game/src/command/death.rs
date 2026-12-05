@@ -68,7 +68,7 @@ pub(crate) fn die(state: &mut GameState, entity: Entity) {
     }
     if entity == state.player {
         state.game_over = true;
-        let _ = state.world.insert_one(entity, Dead);
+        state.give(entity, Dead);
         return;
     }
     crate::craft::leave_yields(state, entity);
@@ -101,6 +101,6 @@ pub(crate) fn despawn_with_holdings(state: &mut GameState, entity: Entity) {
     while let Some(next) = doomed.pop() {
         doomed.extend(holding::attached(&state.world, next));
         doomed.extend(holding::carried(&state.world, next));
-        let _ = state.world.despawn(next);
+        state.drop_entity(next);
     }
 }

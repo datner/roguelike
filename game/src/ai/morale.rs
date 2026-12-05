@@ -135,7 +135,7 @@ pub(crate) fn break_off(state: &mut GameState, actor: Entity) {
         .ok()
         .map(|p| *p)
         .and_then(|me| rally_target(state, actor, me));
-    let _ = state.world.insert_one(
+    state.give(
         actor,
         Fleeing {
             chased: state.now,
@@ -152,10 +152,10 @@ pub(crate) fn break_off(state: &mut GameState, actor: Entity) {
 /// enemy at its elbow. Its flight ends; it has steadied, and fights desperately
 /// for a while (`LastStand`, once, however often it stands).
 pub(crate) fn stand(state: &mut GameState, actor: Entity) {
-    if state.world.remove_one::<Fleeing>(actor).is_err() {
+    if state.take::<Fleeing>(actor).is_none() {
         return;
     }
-    let _ = state.world.insert_one(actor, Steadied);
+    state.give(actor, Steadied);
     let now = state.now;
     let standing = state
         .world
@@ -189,10 +189,10 @@ pub(crate) fn stand(state: &mut GameState, actor: Entity) {
 /// raises the alarm (dozers within `ALARM_RADIUS` wake), hands its quarry to
 /// every awake ally within that radius that has none, and steadies.
 pub(crate) fn rally(state: &mut GameState, actor: Entity) {
-    if state.world.remove_one::<Fleeing>(actor).is_err() {
+    if state.take::<Fleeing>(actor).is_none() {
         return;
     }
-    let _ = state.world.insert_one(actor, Steadied);
+    state.give(actor, Steadied);
     let Some(me) = state.world.get::<&Position>(actor).ok().map(|p| *p) else {
         return;
     };
@@ -238,10 +238,10 @@ pub(crate) fn chased(state: &mut GameState, actor: Entity) {
 
 /// `Command::Steady` applier: `actor` has calmed and goes back to its quarry.
 pub(crate) fn steady(state: &mut GameState, actor: Entity) {
-    if state.world.remove_one::<Fleeing>(actor).is_err() {
+    if state.take::<Fleeing>(actor).is_none() {
         return;
     }
-    let _ = state.world.insert_one(actor, Steadied);
+    state.give(actor, Steadied);
     if can_see_player(&state.sight(), actor) {
         let line = Subject::of(&state.world, actor).sentence("steady", "");
         state.log.push(line);

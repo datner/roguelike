@@ -456,7 +456,11 @@ fn read(text: &str, blueprints: Blueprints) -> Result<GameState, LoadError> {
         for component in components {
             load_component(component, &mut builder, &entity, &blueprints)?;
         }
-        // `handle` was spawned just above.
+        // `handle` was spawned just above. The world is bare: no GameState yet to give through.
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "restores saved components onto the bare world before GameState exists"
+        )]
         let _ = world.insert(handle, builder.build());
     }
 
@@ -1033,10 +1037,7 @@ mod tests {
         // Loading looks around; so must the game it is compared with.
         state.run(crate::command::Command::UpdateFov);
         let player = state.player;
-        state
-            .world
-            .insert_one(player, RestBudget { left: 7 })
-            .unwrap();
+        state.give(player, RestBudget { left: 7 });
         let loaded = reload(&state, data_blueprints().with_camp(None));
         let budget = *loaded.world.get::<&RestBudget>(loaded.player).unwrap();
         assert_eq!(budget, RestBudget { left: 7 });
@@ -1201,7 +1202,7 @@ mod tests {
             })
             .attached_to(player)
             .make(&mut state);
-        let _ = state.world.insert_one(
+        state.give(
             player,
             Stamina(crate::entity::Pool {
                 value: 4,
@@ -1212,7 +1213,7 @@ mod tests {
             }),
         );
         crate::spell::recharge(&mut state, lunge, 500);
-        let _ = state.world.insert_one(
+        state.give(
             player,
             Performed {
                 group: "tri-sword".to_string(),
@@ -1297,18 +1298,9 @@ mod tests {
             .with(Lesson(vec![(dagger, 150)]))
             .carried_by(player)
             .make(&mut state);
-        state
-            .world
-            .insert_one(player, Studied(vec!["primer".into()]))
-            .unwrap();
-        state
-            .world
-            .insert_one(player, Sighted(vec!["goblin".into()]))
-            .unwrap();
-        state
-            .world
-            .insert_one(player, Attuned(vec!["firebolt".into()]))
-            .unwrap();
+        state.give(player, Studied(vec!["primer".into()]));
+        state.give(player, Sighted(vec!["goblin".into()]));
+        state.give(player, Attuned(vec!["firebolt".into()]));
 
         let loaded = reload(&state, test_blueprints());
         let manual = crate::holding::carried(&loaded.world, loaded.player)[0];
@@ -1334,10 +1326,7 @@ mod tests {
     fn discoveries_and_proficiencies_survive_a_round_trip() {
         let mut state = bare_state();
         let player = state.player;
-        state
-            .world
-            .insert_one(player, Discovered(vec!["Footwork".into()]))
-            .unwrap();
+        state.give(player, Discovered(vec!["Footwork".into()]));
         thing("footwork")
             .with(Proficiency)
             .with(Footwork { perfect_bp: 500 })
@@ -1388,7 +1377,7 @@ mod tests {
         let player = state.player;
         let book = state.blueprints.skills();
         let (melee, dagger) = (book.id("Melee").unwrap(), book.id("Dagger").unwrap());
-        state.world.insert_one(player, Learner).unwrap();
+        state.give(player, Learner);
         let goblin = thing("goblin")
             .health(50)
             .hostile()
@@ -1471,7 +1460,7 @@ mod tests {
     fn a_recharging_spell_and_its_discipline_survive_a_round_trip() {
         let mut state = bare_state();
         let player = state.player;
-        let _ = state.world.insert_one(
+        state.give(
             player,
             CooldownCasting {
                 school: crate::entity::School::Pyromancy,
@@ -1512,7 +1501,7 @@ mod tests {
             .with(summon)
             .attached_to(player)
             .make(&mut state);
-        let _ = state.world.insert_one(player, SummonLimit { max: 2 });
+        state.give(player, SummonLimit { max: 2 });
         let wolf = thing("spirit wolf")
             .at(2, 1)
             .health(8)
@@ -1587,7 +1576,7 @@ mod tests {
                 regen_bp: 2_000,
             }],
         });
-        let _ = state.world.insert(player, (rule, pool));
+        state.give_all(player, (rule, pool));
         state.now = state.now.after(1_000);
         crate::spell::spend_mana(&mut state, player, 4);
         state.now = state.now.after(250);
@@ -1618,7 +1607,7 @@ mod tests {
             decay_ticks: 100,
             limit: 12,
         };
-        let _ = state.world.insert(player, (rule, heat));
+        state.give_all(player, (rule, heat));
         state.now = state.now.after(250);
 
         let loaded = reload(&state, test_blueprints());
@@ -1743,7 +1732,7 @@ mod tests {
         let mut state = bare_state();
         let rock = thing("rock").make(&mut state);
         // Stands in for an entity created outside `GameState::spawn`.
-        state.world.remove_one::<SpawnSeq>(rock).unwrap();
+        state.take::<SpawnSeq>(rock).unwrap();
         let err = to_ron(&state).err().unwrap();
         assert!(matches!(err, SaveError::MissingSpawnSeq(1)));
         assert_eq!(
@@ -1778,7 +1767,7 @@ mod tests {
     #[test]
     fn a_component_the_format_does_not_know_fails_the_save() {
         let mut state = bare_state();
-        state.world.insert_one(state.player, 7_u8).unwrap();
+        state.give(state.player, 7_u8);
         assert!(matches!(
             to_ron(&state),
             Err(SaveError::UnknownComponent(0))
@@ -1821,11 +1810,8 @@ mod tests {
             chased: Tick(250),
             toward: Some((4, 5)),
         };
-        state.world.insert_one(player, fleeing).unwrap();
-        state
-            .world
-            .insert_one(player, crate::entity::Steadied)
-            .unwrap();
+        state.give(player, fleeing);
+        state.give(player, crate::entity::Steadied);
         let loaded = reload(&state, data_blueprints().with_camp(None));
         assert_eq!(
             *loaded

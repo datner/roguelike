@@ -256,9 +256,7 @@ pub(crate) fn draw(state: &mut GameState, actor: Entity) {
     if ready_fire(state, actor).is_err() {
         return;
     }
-    let _ = state
-        .world
-        .insert_one(actor, crate::entity::Drawn { at: state.now });
+    state.give(actor, crate::entity::Drawn { at: state.now });
     let message = Subject::of(&state.world, actor).sentence("draw", "");
     state.log.push(message);
 }
@@ -385,9 +383,7 @@ pub(crate) fn launch(state: &mut GameState, actor: Entity, ready: Ready, at: (i3
         return;
     };
     if matches!(ready.launch, Launch::Fired(_)) {
-        let _ = state
-            .world
-            .insert_one(actor, crate::entity::Loosed { at: state.now });
+        state.give(actor, crate::entity::Loosed { at: state.now });
     }
     let item = ready.missile;
     let flight = flight(state, actor, from, at, ready.range);
@@ -505,7 +501,7 @@ impl Verb for Land {
             let blast = crate::spell::blast_of(&state.world, self.missile);
             let lays = crate::laid::lays_of(state, self.missile);
             let what = Subject::of(&state.world, self.missile);
-            let _ = state.world.despawn(self.missile);
+            state.drop_entity(self.missile);
             state
                 .log
                 .push(format!("{} shatters.", capitalize(what.noun())));
@@ -534,13 +530,13 @@ impl Verb for Land {
             });
         if breaks {
             let what = Subject::of(&state.world, self.missile);
-            let _ = state.world.despawn(self.missile);
+            state.drop_entity(self.missile);
             state
                 .log
                 .push(format!("{} breaks.", capitalize(what.noun())));
         } else {
             let (x, y) = self.at;
-            let _ = state.world.insert(self.missile, (Position { x, y }, Found));
+            state.give_all(self.missile, (Position { x, y }, Found));
         }
     }
 }
@@ -757,7 +753,7 @@ mod tests {
     fn the_dead_and_the_shooter_are_not_in_the_way() {
         let mut state = bare_state();
         let corpse = thing("corpse").at(3, 1).health(5).make(&mut state);
-        state.world.insert_one(corpse, Dead).unwrap();
+        state.give(corpse, Dead);
         let flight = flight(&state, state.player, (1, 1), (4, 1), 8);
         assert_eq!((flight.landing, flight.hit), ((4, 1), None));
     }
@@ -952,10 +948,7 @@ mod tests {
     fn throwing_a_flask_trains_thrown() {
         let mut state = bare_state();
         let player = state.player;
-        state
-            .world
-            .insert_one(player, crate::entity::Learner)
-            .unwrap();
+        state.give(player, crate::entity::Learner);
         sure_hits(&mut state, player);
         let flask = flask(&mut state);
         let dummy = thing("dummy")
@@ -978,18 +971,15 @@ mod tests {
     fn a_launch_leaves_a_trail_for_the_frontend_once() {
         let mut state = bare_state();
         let knife = knife(&mut state);
-        state
-            .world
-            .insert_one(
-                knife,
-                crate::entity::Appearance {
-                    glyph: '\\',
-                    fg: Rgb(1, 2, 3),
-                    bg: Rgb(0, 0, 0),
-                    sprite: None,
-                },
-            )
-            .unwrap();
+        state.give(
+            knife,
+            crate::entity::Appearance {
+                glyph: '\\',
+                fg: Rgb(1, 2, 3),
+                bg: Rgb(0, 0, 0),
+                sprite: None,
+            },
+        );
         throw_at(&mut state, knife, (4, 1));
         let flights: Vec<Fx> = take_fx(&mut state)
             .into_iter()
@@ -1085,7 +1075,7 @@ mod tests {
             chance_bp: 10_000,
             on_graze: false,
         }]);
-        state.world.insert_one(state.player, bleed).unwrap();
+        state.give(state.player, bleed);
         throw_at(&mut state, knife, (4, 1));
         assert!(holding::attached(&state.world, target).is_empty());
     }
@@ -1238,17 +1228,14 @@ mod tests {
         sure_hits(&mut state, player);
         bow(&mut state);
         stocked_quiver(&mut state, 1);
-        state
-            .world
-            .insert_one(
-                state.player,
-                crate::entity::Stats {
-                    strength: 16,
-                    agility: 20,
-                    ..crate::entity::Stats::AVERAGE
-                },
-            )
-            .unwrap();
+        state.give(
+            state.player,
+            crate::entity::Stats {
+                strength: 16,
+                agility: 20,
+                ..crate::entity::Stats::AVERAGE
+            },
+        );
         let target = goblin(&mut state, 4);
         fire_at(&mut state, (4, 1));
         assert_eq!(health(&state, target), 6, "2 + 2 Agility");
@@ -1538,7 +1525,7 @@ mod odds_tests {
     fn throwing_at_an_enemy_trains_thrown_and_the_kind_of_damage() {
         let mut state = bare_state();
         let player = state.player;
-        state.world.insert_one(player, Learner).unwrap();
+        state.give(player, Learner);
         let dummy = thing("dummy")
             .health(1000)
             .hostile()

@@ -273,7 +273,7 @@ pub(super) fn bonus_applies(world: &World, actor: Entity, bonus: &StyleBonus) ->
 /// the opener's recharge. Why here and not at each step: the opener recharges
 /// once the chain is over, never while it goes (ADR 0024).
 pub(super) fn close_chain(state: &mut GameState, actor: Entity, group: &str) {
-    let _ = state.world.remove_one::<Performed>(actor);
+    state.forget::<Performed>(actor);
     let Some(&(_, opener)) = steps_of(&state.world, actor, group).first() else {
         return;
     };
