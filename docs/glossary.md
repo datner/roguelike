@@ -111,6 +111,7 @@ you which meaning keeps the bare word. Each entry is one `- [term] **word** — 
 - [term] **gate** — what must be true for an edition to end: bench targets and a playtest answer, never a date.
 - [term] **track** — work the roadmap runs across editions (feel, automation, reaching players, staying alive), one step per edition.
 - [term] **plan** — a design doc in `docs/plans/`, built in slices.
+- [term] **the reap** — a creature marked `Dead` and kept until the command queue drains, so a queued command reads a tombstone, never a dangling id (`entity-lifetime`). Say: "tombstone" for the `Dead` marker a reaped creature carries; never "despawn" for the reap, which is the despawn it waits for.
 - [term] **slice** — one numbered unit of a plan, built and committed by one agent. Say: never "phase" or "step" for it; a step is one bullet of a slice.
 - [term] **ADR** — a numbered decision in `docs/decisions/`.
 - [term] **check** — `scripts/check.sh`; "green" when it passes. Name any other check by its script.
