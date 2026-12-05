@@ -1230,7 +1230,12 @@ fn wind(
             state.log.push(message);
             crate::effect::schedule_expiry(state, telegraph);
         }
-        Err(err) => state.log.push(format!("Error: cannot wind up: {err}")),
+        Err(err) => {
+            // Content is checked at load: a spawn of a named blueprint failing
+            // here is a bug, said quietly to the player and loudly to tests.
+            debug_assert!(false, "the Telegraph blueprint exists: {err}");
+            state.log.push("The wind-up comes to nothing.".to_string());
+        }
     }
 }
 
@@ -1301,8 +1306,8 @@ pub(crate) fn winding_up(world: &World, actor: Entity) -> Option<Entity> {
         .find(|&effect| world.satisfies::<&Telegraph>(effect))
 }
 
-/// Making `target` an opening, or moving it, while it winds up staggers it:
-/// /// Whether there was a wind-up to break.
+/// Making `target` an opening, or moving it, while it winds up staggers it.
+/// Returns whether there was a wind-up to break.
 pub(crate) fn stagger(state: &mut GameState, target: Entity) -> bool {
     let Some(telegraph) = winding_up(&state.world, target) else {
         return false;

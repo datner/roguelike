@@ -956,7 +956,6 @@ fn step_away(state: &GameState, actor: Entity, from: Position, threat: Position)
         .map(|(_, dir)| dir)
 }
 
-/// Where the nearest living enemy `actor` perceives stands.
 /// The first step (in `Dir::ALL` order) to ground where a boulder covers
 /// `actor` from `enemy`, no enemy stands beside it, and a shot it holds still
 /// reaches `enemy`. Why the shot check: cover it cannot shoot from is a hiding
@@ -994,6 +993,7 @@ fn cover_step(state: &GameState, actor: Entity, me: Position, enemy: Position) -
     })
 }
 
+/// Where the nearest living enemy `actor` perceives stands.
 fn nearest_enemy(state: &GameState, actor: Entity, me: Position) -> Option<(Entity, Position)> {
     let world = &state.world;
     let candidates: Vec<(Entity, Position, SpawnSeq)> = world

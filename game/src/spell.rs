@@ -1147,7 +1147,12 @@ fn lay_rune(
             state.log.push("A rune glows on the ground.");
             effect::schedule_expiry(state, rune);
         }
-        Err(err) => state.log.push(format!("Error: cannot lay a rune: {err}")),
+        Err(err) => {
+            // Content is checked at load: a spawn of a named blueprint failing
+            // here is a bug, said quietly to the player and loudly to tests.
+            debug_assert!(false, "the Rune blueprint exists: {err}");
+            state.log.push("The rune fails to settle.".to_string());
+        }
     }
 }
 
@@ -1325,7 +1330,11 @@ fn call(state: &mut GameState, caster: Entity, summon: Summon, tiles: &[(i32, i3
                 state.log.push(message);
                 effect::bind(state, creature, summon.lifetime);
             }
-            Err(err) => state.log.push(format!("Error: cannot summon: {err}")),
+            Err(err) => {
+                // The summon's blueprint was resolved at load: this is a bug.
+                debug_assert!(false, "a summon's blueprint is known: {err}");
+                state.log.push("The summon does not come.".to_string());
+            }
         }
     }
 }
