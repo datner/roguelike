@@ -1,0 +1,17 @@
+{
+  "$schema": "https://t3.codes/schema/t3.json",
+  "defaultThreadEnvMode": "local",
+  "scripts": [
+    { "name": "Play", "command": "direnv exec . cargo run -p gui", "icon": "play" },
+    { "name": "Check", "command": "direnv exec . scripts/check.sh", "icon": "test" },
+    { "name": "Shots", "command": "direnv exec . scripts/shots.sh --check", "icon": "lint" },
+    { "name": "Balance", "command": "direnv exec . cargo balance", "icon": "build" },
+    {
+      "name": "Setup worktree",
+      "command": "direnv allow",
+      "icon": "configure",
+      "runOnWorktreeCreate": true,
+      "async": false
+    }
+  ]
+}
