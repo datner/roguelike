@@ -562,6 +562,83 @@ proptest! {
         let found = found.expect("make made its product");
         prop_assert_eq!(what_it_is(&crafted, product), what_it_is(&made, found));
     }
+
+    /// docs/plans/finds.md: looking at any find says what it does. Every
+    /// entry of the find table, made in any dungeon and phase, has a look
+    /// line for each of its mechanical parts (and for what it lays).
+    #[test]
+    fn every_find_says_what_it_does(seed in 0..10_000u64) {
+        let mut state = new_game(seed);
+        let table = state.blueprints.finds().to_vec();
+        let dungeons: Vec<String> = state.blueprints.dungeons().map(|(key, _)| key.to_string()).collect();
+        let phases: Vec<String> = state.blueprints.phases().iter().map(|p| p.key.clone()).collect();
+        for def in &table {
+            for dungeon in &dungeons {
+                for phase in &phases {
+                    let here = crate::find::Here {
+                        dungeon: dungeon.clone(),
+                        floor: 2,
+                        phase: phase.clone(),
+                    };
+                    let Some(item) = crate::find::make(&mut state, def, &here, (2, 2)) else {
+                        continue;
+                    };
+                    let lines = crate::view::facts(&state, item).join("\n");
+                    let name = what_it_is(&state, item);
+                    for (has, word) in finds_parts(&state, item) {
+                        prop_assert!(
+                            !has || lines.contains(word),
+                            "{name} has no look line with {word:?}:\n{lines}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Each mechanical part of `item` (and of what it lays) with the words its
+/// look lines must carry.
+fn finds_parts(state: &GameState, item: hecs::Entity) -> Vec<(bool, &'static str)> {
+    use crate::blueprint::ComponentDef;
+    use crate::entity as e;
+    let world = &state.world;
+    let mut parts = vec![
+        (world.satisfies::<&e::Weapon>(item), "melee"),
+        (world.satisfies::<&e::Focus>(item), "a focus for"),
+        (world.satisfies::<&e::Throwable>(item), "thrown"),
+        (world.satisfies::<&e::Shatters>(item), "Thrown, it breaks"),
+        (world.satisfies::<&e::Descends>(item), "climb down"),
+        (world.satisfies::<&e::Offered>(item), "one of three"),
+        (
+            world.get::<&e::Armor>(item).is_ok_and(|armor| {
+                state
+                    .blueprints
+                    .damage_types()
+                    .ids()
+                    .any(|k| armor.of(k) != 0)
+            }),
+            "armor:",
+        ),
+        (
+            world
+                .get::<&e::OnHit>(item)
+                .is_ok_and(|on_hit| !on_hit.0.is_empty()),
+            "its blows",
+        ),
+    ];
+    if let Ok(lays) = world.get::<&e::Lays>(item) {
+        let laid = state.blueprints.get(&lays.0);
+        let laid = laid.map_or(&[][..], |laid| laid.components.as_slice());
+        for part in laid {
+            match part {
+                ComponentDef::Hazard(_) => parts.push((true, "whoever steps there")),
+                ComponentDef::Obscures => parts.push((true, "blocks sight")),
+                _ => {}
+            }
+        }
+    }
+    parts
 }
 
 /// The parts of a made thing that a property or quality can change.

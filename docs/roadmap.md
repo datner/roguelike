@@ -201,7 +201,7 @@ its sound and its name in the setting, or it does not arrive.
 
 **Plans**, in order:
 
-1. `finds` — things found change the dive. Three kinds: **tools** used once for a bad moment
+1. `finds` — built: things found change the dive. Three kinds: **tools** used once for a bad moment
    (smoke, a fire flask, caltrops, a rope down a chasm; never plain healing, which would undo the
    rest budget), **signature finds** that change how a build plays (a staff, a charm, a weapon with
    a property, rolled by the crafting rules over materials so one rule gives many), and a
@@ -394,7 +394,7 @@ No new systems. Stable is a promise, and each line of it is checkable.
   | Origins (base; heirs beside them) | 4 | 4 | 8 |
   | Styles (advanced among them) | 3 (0) | 3 (0) | 20 (6) |
   | Discoveries | 7 | 12 | 60 |
-  | Tools and signature finds | 1 | 20 | 80 |
+  | Tools and signature finds | 7 | 20 | 80 |
   | Vaults and situations | 0 | 12 | 60 |
   | Recipes (rules; authored) | 5 | 8 | 15; 30 |
   | Creeds and settler roles | 0 | 0 | 5; 8 |

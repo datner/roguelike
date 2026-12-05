@@ -41,6 +41,13 @@ This is a Cargo workspace with four crates:
     properties its slots need, and the product takes their properties (a
     cold edge cuts cold). Camp's workbench (`=`) is where most things are
     made; field recipes, like the wanderer's arrows, work anywhere.
+  - Finds (`data/finds.ron`, `game/src/find.rs`): what lies about is rolled
+    from one table by rarity. Tools are used once (a fire flask or smoke pot
+    thrown, caltrops laid, a knotted rope used beside a chasm: `u` in the
+    inventory); signature finds (a staff, a charm, a knife) are made by the
+    crafting rules from the materials of the place; a cache is a vault of
+    three finds where taking one forfeits the rest. Looking at any find says
+    what it does.
   - Death is final: the save is removed and the life joins the lineage
     (`legacy.ron` beside the saves); deleting a living character counts too.
     The next character finds the last lives' camps in ruins, with what

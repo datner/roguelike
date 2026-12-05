@@ -2,8 +2,8 @@
 permalink: roguelike/plans/finds
 title: finds
 type: plan
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 
 # Plan: finds — things found change the dive
@@ -150,7 +150,7 @@ Done when: those tests pass; `scripts/check.sh --changed` green; glossary **sign
 
 Done when: those tests pass; `scripts/check.sh --changed` green; glossary **cache**.
 
-### 9. Every find says what it does, the bench and the docs — open (development)
+### 9. Every find says what it does, the bench and the docs — done (development)
 
 - A property in `properties.rs`: every find-table entry, rolled and made on a generated floor, has a `view::facts` line for each of its mechanical parts (`Weapon`, `Armor`, `Focus`, `OnHit`, `Throwable`, `Shatters`, `Lays`, `Descends`, `Hazard` on what it lays); fill any gap it finds.
 - The floor bot already picks up items; it uses no tool (Follow-ups). Run `cargo balance`, commit `bench/report.*`, say what moved.

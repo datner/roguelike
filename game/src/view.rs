@@ -200,6 +200,37 @@ pub(crate) fn facts(state: &GameState, item: Entity) -> Vec<String> {
                 _ => 0,
             });
         facts.push(format!("Thrown, it breaks: {noun} within {radius}"));
+        // What the laid thing does is the find's to say: nobody has met it yet.
+        let laid = state.blueprints.get(&lays.0);
+        let parts = laid.map_or(&[][..], |laid| laid.components.as_slice());
+        let mut blocks = false;
+        let mut turns = None;
+        for part in parts {
+            match part {
+                crate::blueprint::ComponentDef::Hazard(h) => {
+                    let (min, max, kinds) = (h.min, h.max, h.types.words(table));
+                    let opening = if h.opens {
+                        ", and leaves them off balance"
+                    } else {
+                        ""
+                    };
+                    facts.push(format!(
+                        "what it lays strikes whoever steps there: {kinds} {min}\u{2013}{max}{opening}"
+                    ));
+                }
+                crate::blueprint::ComponentDef::Obscures => blocks = true,
+                crate::blueprint::ComponentDef::Lasts(l) => {
+                    turns = Some(l.duration / crate::cost::TICKS_PER_TURN);
+                }
+                _ => {}
+            }
+        }
+        if blocks {
+            facts.push(match turns {
+                Some(turns) => format!("what it lays blocks sight for {turns} turns"),
+                None => "what it lays blocks sight".to_string(),
+            });
+        }
     }
     if world.satisfies::<&crate::entity::Descends>(item) {
         facts.push("climb down beside a chasm; a foe beside you strikes as you go".to_string());

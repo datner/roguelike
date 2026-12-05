@@ -162,14 +162,14 @@ party and a room taken or left, one roll a floor; the guarded cache waits on fin
 
 ## Finds
 
-**Now:** a pool of 19 ordinary things, none rare and none single-use. The design:
+**Now:** built (`docs/plans/finds.md`). An unnamed scatter rolls a find table (`data/finds.ron`: 27 entries by rarity, a phase and floor leaning it); four tools, a fire flask and a smoke pot thrown (they break where they land: a burst, caltrops or a smoke that blocks sight for 20 turns laid), caltrops, and a knotted rope used beside a chasm to climb down (a foe beside you gets its free blow); three signature finds, a knife, a staff and a charm, made when rolled from the materials of the place (the Embers' staff burns, a rat-tooth knife bleeds), and a cache (`data/vaults/Cache.ron`, floors 2 and down) of three finds where taking one crumbles the others. Looking at any find says what it does, a property test holds it. The bot picks finds up and uses no tool, and chooses nothing in a cache (a follow-up). The design:
 
 - [rule] **Tools**: used once, for a bad moment. Smoke, a fire flask, caltrops, a rope down a chasm. Never plain healing.
 - [rule] **Signature finds**: they change how a build plays. A staff, a charm, a weapon with a property, rolled by the crafting rules over materials, so one rule gives many.
 - [rule] **A cache**: a room offering one of three. The dive's visible "which character am I" choice.
 - [rule] **Materials**: what crafting uses (see Crafting).
 - [rule] **Valuables**: things with a worth and no use (silver, grave goods, a native's heart). They are what most people come for. Carried, they are at risk; banked, they are what a character has to trade, to pay with in a parley, and to leave behind. Materials have a worth too. Things are bartered by worth or sold for coin, and Haggling moves the rate. Why: the dive is meant to push its luck, and a build that ignores crafting would otherwise carry nothing it can lose. Valuables reach into talking (paying), deeds (robbing a grave), wants (below), camp (trade) and legacy (a stash someone finds). **Now:** not built.
-- [rule] Every find shows what it does.
+- [rule] Every find shows what it does. **Now:** built: the Look box lists each mechanical part of a carried find (melee, armor, a focus's school, an `OnHit` rider, a throw, what a broken tool lays and what that does, a rope's descent, a cache's "one of three"), and smoke on a tile says its turns left.
 
 ## Dives
 
@@ -324,7 +324,7 @@ Three sources.
 - [rule] **Cooking**: a meal is composed like any recipe and lasts the dive ahead. It is a choice before a dive. A dish can be discovered and become a signature; feeding people is a deed.
 - [rule] **Scribing**: a character can write manuals of their own techniques for whoever comes next. It costs what they would otherwise spend on themselves and needs real expertise.
 - [rule] **Things carry their maker.** A masterwork survives the gap better; a renowned maker's work becomes a relic. Crafts carry tags for judgement: poisons and bone-craft make a reputation.
-- [rule] **Now:** materials, property recipes, the workbench, taking things apart (writing taken apart for vellum), Scavenging, Fletching, Smithing. Not yet: the maker's mark, cooking, scribing, alchemy, tinkering, specialist places, a stash of materials.
+- [rule] **Now:** materials, property recipes (a property can carry a rider, a resistance or a focus's school, and a product is named by its first material), signature finds rolled from the same rules (`craft::make`), the workbench, taking things apart (writing taken apart for vellum), Scavenging, Fletching, Smithing. Not yet: the maker's mark, cooking, scribing, alchemy, tinkering, specialist places, a stash of materials.
 
 ## Camp
 
@@ -436,7 +436,7 @@ The experiment of this game is a system as interconnected as possible. This tabl
 - [rule] **Kinds**: dungeons, floors and generators, encounters, creatures, terrain, vaults, situations, phases, signs, finds, materials, properties, recipes, skills, styles, discoveries, techniques, spells, origins and wants, deeds, beliefs, factions, settlers and places, endings.
 - [rule] All of it is RON blueprints composed from parts. One rule over many materials is preferred to a catalogue.
 - [rule] **A new creature, phase or dungeon arrives whole**: with its question, its bench scenario, its intent, its motion, its sound, its lore and its name in the setting.
-- [rule] **Counts** (now, and the floor for 1.0): dungeons 2, 4; creatures 10, 45; phases 5, 8; origins 4, 8; styles 3, 20 with 6 advanced; discoveries 7, 60; tools and signature finds 1, 80; vaults and situations 0, 60; creeds 0, 5.
+- [rule] **Counts** (now, and the floor for 1.0): dungeons 2, 4; creatures 10, 45; phases 5, 8; origins 4, 8; styles 3, 20 with 6 advanced; discoveries 7, 60; tools and signature finds 7, 80; vaults and situations 0, 60; creeds 0, 5.
 - [rule] Width follows depth: one dungeon made excellent before a third is added.
 
 ## Interface
