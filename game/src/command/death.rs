@@ -9,9 +9,12 @@ use crate::state::GameState;
 use super::Command;
 
 /// The player is marked `Dead` and kept, so the frontend can still show
-/// them; everything else is despawned with its attachments.
+/// them; everything else is marked `Dead` too and despawned with its
+/// attachments once the queue has drained (`apply_commands`).
 pub(crate) fn die(state: &mut GameState, entity: Entity) {
-    if !state.world.contains(entity) {
+    // The corpse outlives the rest of the drain, so a second `Die` must not
+    // log another death or leave a second set of yields.
+    if !state.world.contains(entity) || state.world.satisfies::<&Dead>(entity) {
         return;
     }
     if entity == state.player {
@@ -72,7 +75,8 @@ pub(crate) fn die(state: &mut GameState, entity: Entity) {
         return;
     }
     crate::craft::leave_yields(state, entity);
-    despawn_with_holdings(state, entity);
+    state.give(entity, Dead);
+    state.reaping.push(entity);
 }
 
 /// `Command::UseUp` applier.
@@ -88,12 +92,14 @@ pub(crate) fn use_up(state: &mut GameState, holder: Entity, item: Entity) {
 
 /// `Command::Dismiss` applier.
 pub(crate) fn dismiss(state: &mut GameState, entity: Entity) {
-    if !state.world.contains(entity) {
+    // A corpse (or one already dismissed) is out of play: no second line.
+    if !state.world.contains(entity) || state.world.satisfies::<&Dead>(entity) {
         return;
     }
     let leaving = Subject::of(&state.world, entity);
     state.log.push(leaving.sentence("fade", "away"));
-    despawn_with_holdings(state, entity);
+    state.give(entity, Dead);
+    state.reaping.push(entity);
 }
 
 pub(crate) fn despawn_with_holdings(state: &mut GameState, entity: Entity) {

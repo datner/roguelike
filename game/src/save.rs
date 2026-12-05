@@ -500,6 +500,7 @@ fn read(text: &str, blueprints: Blueprints) -> Result<GameState, LoadError> {
         commands: VecDeque::new(),
         set_off: VecDeque::new(),
         turn: crate::action::Turn::default(),
+        reaping: Vec::new(),
         events: event_registry(),
         blueprints,
         player: entity(save.player)?,

@@ -196,6 +196,7 @@ fn placement(state: &GameState, at: (i32, i32), count: u32, rng: &mut Pcg64) -> 
 pub(crate) fn occupied(world: &World, tile: (i32, i32)) -> bool {
     world
         .query::<(&Position, Option<&Health>, Option<&BlocksMovement>)>()
+        .without::<&Dead>()
         .iter()
         .any(|(pos, health, blocks)| {
             (pos.x, pos.y) == tile && (health.is_some() || blocks.is_some())

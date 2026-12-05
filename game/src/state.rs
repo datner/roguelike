@@ -376,6 +376,10 @@ pub struct GameState {
     /// The actions the turn being resolved has caused (ADR 0037); empty
     /// between turns, never saved.
     pub(crate) turn: crate::action::Turn,
+    /// Creatures marked `Dead` whose despawn waits for the queue to drain
+    /// (`apply_commands` flushes it in push order), so every queued command
+    /// still names a live id. Empty between turns, never saved.
+    pub(crate) reaping: Vec<Entity>,
     pub(crate) events: EventRegistry,
     pub blueprints: Blueprints,
     pub(crate) player: Entity,
@@ -917,6 +921,7 @@ impl GameState {
             commands: VecDeque::new(),
             set_off: VecDeque::new(),
             turn: crate::action::Turn::default(),
+            reaping: Vec::new(),
             events: event_registry(),
             blueprints,
             player: Entity::DANGLING,

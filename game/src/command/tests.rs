@@ -644,6 +644,55 @@ fn the_player_dies_once_and_is_kept() {
 }
 
 #[test]
+fn a_second_death_in_one_drain_logs_once() {
+    let mut state = bare_state();
+    let goblin = thing("goblin").health(5).at(3, 3).make(&mut state);
+    for _ in 0..2 {
+        state.commands.push_back(Die { entity: goblin }.into());
+    }
+    apply_commands(&mut state);
+    let deaths = state
+        .log
+        .recent(10)
+        .filter(|line| line.contains("dies"))
+        .count();
+    assert_eq!(deaths, 1);
+    assert!(!state.world.contains(goblin));
+    assert!(state.reaping.is_empty());
+}
+
+#[test]
+fn a_blow_queued_after_a_death_finds_it_dead() {
+    let mut state = bare_state();
+    let goblin = thing("goblin").health(5).at(3, 3).make(&mut state);
+    state.commands.push_back(Die { entity: goblin }.into());
+    state.commands.push_back(
+        Damage {
+            target: goblin,
+            amount: 3,
+            cause: UNSOURCED,
+        }
+        .into(),
+    );
+    // The corpse is still in the world while the queue drains.
+    drain(&mut state);
+    assert!(state.world.satisfies::<&Dead>(goblin));
+    assert_eq!(state.world.get::<&Health>(goblin).unwrap().current, 5);
+    assert_eq!(last_log(&state), "The goblin dies.");
+    apply_commands(&mut state);
+    assert!(!state.world.contains(goblin));
+}
+
+#[test]
+fn the_player_is_never_reaped() {
+    let mut state = bare_state();
+    let player = state.player;
+    state.run(Die { entity: player }.into());
+    assert!(state.reaping.is_empty());
+    assert!(state.world.satisfies::<&Dead>(player));
+}
+
+#[test]
 fn damage_queued_after_the_players_death_does_nothing() {
     let mut state = bare_state();
     let player = state.player;

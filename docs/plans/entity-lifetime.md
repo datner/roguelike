@@ -35,7 +35,7 @@ This plan closes the remaining half. A creature that dies is marked `Dead` and k
 
 ## Slices
 
-### 1. The reap: a creature's despawn waits for the drain — open (development)
+### 1. The reap: a creature's despawn waits for the drain — done (development)
 
 Needs: none
 
@@ -46,7 +46,7 @@ Sites: `game/src/state.rs` `GameState` (the field list beside `turn`) and `GameS
 - In `die`'s path for anything but the player, after `crate::craft::leave_yields`: `state.give(entity, Dead)` then `state.reaping.push(entity)`, in place of `despawn_with_holdings`.
   Why: the player's path already marks `Dead` and returns; the corpse now follows it and is reaped later.
 - In `dismiss`, replace the `despawn_with_holdings` with the same two calls.
-  Why: a dismissed summon is out of play from its dismissal, and a command queued after it must read that. A second `Dismiss` of the same entity queues it twice; the flush is idempotent (`drop_entity` checks existence), so no dedupe is needed.
+  Why: a dismissed summon is out of play from its dismissal, and a command queued after it must read that. A second `Dismiss` of the same entity queues it twice; the flush is idempotent (`drop_entity` checks existence), so no dedupe is needed. `dismiss` also returns at once for an entity already `Dead`, as `die` does, so a corpse gets no "fades away" line.
 - In `apply_commands`, after `drain(state)`: take `state.reaping` and call `despawn_with_holdings` for each in order.
   Why: `drain` runs nested inside `commit`, so only the entry point knows the whole turn is resolved.
 - In `spell::occupied` (`spell/footprint.rs`), add `.without::<&Dead>()` to the query.

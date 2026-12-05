@@ -287,6 +287,10 @@ impl GameState {
 /// Drains the command queue. This is the only code that mutates the world.
 pub(crate) fn apply_commands(state: &mut GameState) {
     drain(state);
+    // Every command that could name a corpse has run: reap, in queue order.
+    for entity in std::mem::take(&mut state.reaping) {
+        death::despawn_with_holdings(state, entity);
+    }
     // Both queues are empty: the turn's actions have all resolved.
     state.turn.clear();
     state.log.end_turn();
