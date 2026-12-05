@@ -3,7 +3,7 @@ permalink: roguelike/plans/slice-fanning
 title: slice-fanning
 type: plan
 status: open
-open_slices: 6
+open_slices: 5
 ---
 
 # Plan: more of a plan is written out, so more of it is dispatchable at once
@@ -99,7 +99,7 @@ Needs: 1
 Done when: `scripts/plans.sh --lint` is quiet, `scripts/plans.sh --ready` prints at least one slice
 per open plan or says what blocks it, and the slice is marked done and committed.
 
-### 3. The spec child — open (mechanical)
+### 3. The spec child — done (mechanical)
 
 Needs: none
 

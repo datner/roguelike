@@ -34,3 +34,5 @@ A main session sends every slice to a child; only design stays in it.
   its default.
 - `slice` builds a slice (its brief carries a `Tier:` line of its own);
   `scout` does reading jobs and returns findings only.
+- A development slice is offered to `spec` before it is dispatched, so it
+  reaches the mechanical tier with its sites and code written out.
