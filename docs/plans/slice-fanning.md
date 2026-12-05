@@ -214,11 +214,13 @@ Done when: this plan holds both tables, and the slice is marked done and committ
 
 ## As built
 
-- **4** (in progress, 0 of 1 converted): the spec pass ran on `heat` 4 and came back blocked with
-  no diff. Its gap is a missing decision (what criterion changes heat's numbers), not a site list,
-  so it is not the kind `spec` closes. `bot-bracket` 7 is gated on the owner's play and no other
-  development slice is open, so the four-slice count waits. `spec` stays for slices whose gap is a
-  site list only. The measured case this slice named, `bracket-follow-ups` 1, was already done.
+- **4** (in progress, 0 of 2 converted): the spec pass ran on `heat` 4 and `bot-bracket` 7 and both
+  came back blocked with no diff. `heat` 4's gap is a missing decision (what criterion changes heat's
+  numbers), not a site list, so it is not the kind `spec` closes. `bot-bracket` 7 needs the owner's
+  recorded runs (none on this machine) and a tuning search only `cargo balance` against them settles;
+  its page/report half could be its own slice once the runs exist. No other development slice is
+  open, so the four-slice count waits. `spec` stays for slices whose gap is a site list only. The
+  measured case this slice named, `bracket-follow-ups` 1, was already done.
 
 ## Out of scope
 
