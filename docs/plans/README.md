@@ -98,6 +98,9 @@ judges it when the slice is written; the main session sends the slice to that mo
   cases need choosing, code the plan's author has not read. Pull a run of mechanical steps out
   of a development slice into a slice of its own; split a `design` slice that would not fit its
   budget before it is ever sent.
+- A slice that adds a `Mode`, `Input` or `Keys` variant names the frontend match arms it breaks
+  and the tests that reach the new state (every window test that starts a new hero, say), and is
+  tagged `design`: it crosses crates. Why: `first-scene` slice 2 tripped on both.
 - A `mechanical` slice is a body of work the plan has written out: types, signatures and
   bodies given case by case, a sweep of sites from a query, an ast-grep rewrite, tests named
   with what they set up and assert. Logic only prose can describe (a new algorithm, tests whose

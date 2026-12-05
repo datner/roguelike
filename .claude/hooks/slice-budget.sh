@@ -140,6 +140,9 @@ if ((n % 10 == 0)); then
   if ((n >= budget - 20)) && [[ $tier != mechanical ]]; then
     msg="$msg $((budget - n)) left. If nothing has compiled yet, run cargo check -q now. At $((budget - 4)) calls stop and report blocked: tier, counting every call after this line in your report's Calls figure."
   fi
+  if [[ $tier == development ]] && ((n == 40 || n == 50)); then
+    msg="$msg At call 55, if check.sh --changed is not green, stop and report blocked: tier."
+  fi
   if [[ -e $dir/edited && ! -e $dir/compiled ]]; then
     msg="$msg You have edited without running cargo yet: cargo check -q 2>&1 | tail -30."
   fi
