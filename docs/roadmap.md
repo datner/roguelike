@@ -572,6 +572,11 @@ Edition 0.0's plan queue is built up to `sound`; the playtest plans (`play-fixes
 
 CI (Automation, step 1) is agent work that runs beside these and waits on none of them.
 
+`opencode-harness` (agent work, 2026-12-05) is written and comes first of it: dispatching every
+slice from an OpenCode main session to the OpenCode provider's copy of its tier's model, so no
+slice spends the Claude subscription. Slices 1 `mechanical`, 2 `design` in the main session, then
+5 and 6 `mechanical` any time and 3 and 4 `development`; 1 before 2.
+
 From the 2026-11-28 balance report, two plans, dispatched on a Sonnet main session:
 
 1. `opportunity` (combat: leaving a foe's reach or shooting inside it gives a free blow): built, slices 1–6.
