@@ -699,7 +699,7 @@ fn bring_home(state: &mut GameState) {
                 .phases()
                 .iter()
                 .find(|phase| phase.key == relic)
-                .map_or_else(|| relic.clone(), |phase| phase.name.to_lowercase());
+                .map_or_else(|| relic.clone(), |phase| phase.name.clone());
             Some((made, noun, phase))
         })
         .collect();
