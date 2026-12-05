@@ -795,6 +795,25 @@ pub(crate) mod tests {
         assert_eq!(dungeon.bottom_relics("Embers"), vec!["Bone"]);
     }
 
+    /// A relic turns up only where a `bottom` scatter puts it: never among the items an
+    /// unnamed scatter picks from, which the find table lists exactly (`find::tests`).
+    #[test]
+    fn shipped_relics_are_never_scattered_at_random() {
+        let blueprints = Blueprints::load(&crate::testkit::data()).expect("content loads");
+        let items = blueprints.items();
+        let mut seen = 0;
+        for (_, dungeon) in blueprints.dungeons() {
+            for phase in blueprints.phases() {
+                for name in dungeon.bottom_relics(&phase.key) {
+                    seen += 1;
+                    let id = blueprints.id(name).expect("relic is a blueprint");
+                    assert!(!items.contains(&id), "{name} can be scattered at random");
+                }
+            }
+        }
+        assert!(seen > 0, "the shipped dungeons name relics");
+    }
+
     #[test]
     fn bottom_entry_dungeon_with_every_phase_covered_loads() {
         assert!(load(with_bottoms(test_dungeon())).is_ok());

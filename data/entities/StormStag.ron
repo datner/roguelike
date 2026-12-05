@@ -1,0 +1,18 @@
+// The Tempest's guardian (docs/plans/bottoms.md): a bottom's creature, one per
+// dungeon. [Claude] draft: name, look and numbers for the owner to review.
+// Like its natives it shrugs off shock and deals it. Fast, and light on its
+// feet, because in the Tempest things are one way and then another.
+(
+    inherits: "Creature",
+    components: [
+        Name("storm stag"),
+        Appearance(glyph: 'S', fg: (240, 240, 130), bg: (0, 0, 0)),
+        Note("A stag with antlers that fork like lightning. It was not in the room, and then it was."),
+        Health(current: 18, max: 18),
+        Melee(min: 2, max: 5),
+        Natural([Shock]),
+        Armor(shock: 6),
+        Speed(150),
+        Hostile,
+    ],
+)

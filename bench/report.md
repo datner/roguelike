@@ -32,14 +32,14 @@ Damage per turn (100 ticks) over the first 10000 ticks against "One doll, adjace
 | fletcher @10 | 4950 | 1.85 (1.73–1.95) | 0.35 | outlier; dry: arrows |
 | fletcher (competent) | 0 | 1.83 (1.73–1.95) | 0.35 | dry: arrows |
 | fletcher (competent) @10 | 4950 | 1.85 (1.73–1.95) | 0.35 | outlier; dry: arrows |
-| hedge mage | 0 | 3.30 (3.15–3.45) | 2.29 | dry: mana in burst |
-| hedge mage @10 | 14700 | 3.71 (3.57–3.85) | 2.29 | dry: mana in burst |
-| hedge mage (competent) | 0 | 3.30 (3.15–3.45) | 2.29 | dry: mana in burst |
-| hedge mage (competent) @10 | 14700 | 3.71 (3.57–3.85) | 2.29 | dry: mana in burst |
-| hedge mage (never lances) | 0 | 3.33 (3.14–3.40) | 2.34 | dry: mana in burst |
-| hedge mage (never lances) @10 | 14700 | 3.75 (3.56–3.82) | 2.34 | dry: mana in burst |
+| hedge mage | 0 | 5.53 (5.37–5.63) | 11.17 |  |
+| hedge mage @10 | 14700 | 6.53 (6.37–6.63) | 11.17 | outlier; dominated by pyromancer @10 |
+| hedge mage (competent) | 0 | 5.53 (5.37–5.63) | 11.17 |  |
+| hedge mage (competent) @10 | 14700 | 6.53 (6.37–6.63) | 11.17 | outlier |
+| hedge mage (never lances) | 0 | 5.53 (5.37–5.63) | 11.17 |  |
+| hedge mage (never lances) @10 | 14700 | 6.53 (6.37–6.63) | 11.17 | outlier; dominated by pyromancer @10 |
 | fencing lunger | 7500 | 4.28 (4.07–4.57) | 2.25 |  |
-| fencing lunger @10 | 34950 | 5.40 (5.16–5.68) | 2.25 | outlier |
+| fencing lunger @10 | 34950 | 5.40 (5.16–5.68) | 2.25 |  |
 | pit fighter | 0 | 2.10 (1.97–2.27) | 1.12 |  |
 | pit fighter @10 | 14550 | 3.27 (3.13–3.37) | 0.53 |  |
 | pit fighter (careful) | 0 | 2.10 (1.97–2.27) | 1.12 |  |
@@ -48,12 +48,12 @@ Damage per turn (100 ticks) over the first 10000 ticks against "One doll, adjace
 | pit fighter (competent) @10 | 14550 | 3.27 (3.13–3.37) | 0.53 |  |
 | pit fighter (never trips) | 0 | 2.60 (2.44–2.72) | 1.15 |  |
 | pit fighter (never trips) @10 | 14550 | 4.03 (3.85–4.18) | 0.55 |  |
-| pyromancer | 3500 | 3.09 (2.90–3.19) | 2.31 |  |
-| pyromancer @10 | 19700 | 3.26 (3.07–3.36) | 2.31 | dominated by fencing lunger @10, pit fighter (never trips) @10 |
+| pyromancer | 3500 | 6.53 (6.37–6.63) | 11.17 | outlier |
+| pyromancer @10 | 19700 | 7.53 (7.37–7.63) | 11.17 | outlier |
 | sabre | 5000 | 4.34 (4.19–4.46) | 2.28 |  |
-| sabre @10 | 24950 | 5.30 (5.14–5.43) | 2.28 | outlier |
+| sabre @10 | 24950 | 5.30 (5.14–5.43) | 2.28 |  |
 | sabre (competent) | 5000 | 4.34 (4.19–4.46) | 2.28 |  |
-| sabre (competent) @10 | 24950 | 5.30 (5.14–5.43) | 2.28 | outlier |
+| sabre (competent) @10 | 24950 | 5.30 (5.14–5.43) | 2.28 |  |
 | tri-sword | 6250 | 4.08 (3.89–4.25) | 1.92 |  |
 | tri-sword @10 | 29950 | 6.07 (5.84–6.27) | 1.92 | outlier |
 | tri-sword (competent) | 6250 | 4.08 (3.89–4.25) | 1.92 |  |
@@ -80,7 +80,12 @@ The floor bot (`docs/plans/floor-bot.md`) plays each build from camp through rea
 - duelist in Caves: runs reaching floor 3 5% (target 0.6–0.9)
 - duelist in Caves: kinds pooled 2 (target at least 3)
 - duelist in Caves: share of bump 66% (target 0–0.6)
-- hedge mage in Caves: keypresses per floor 74 (target 150–300)
+- hedge mage in Caves: fight length 2.7 (target 3–8)
+- hedge mage in Caves: keypresses per floor 45 (target 150–300)
+- hedge mage in Caves: runs reaching floor 3 0% (target 0.6–1)
+- hedge mage in Caves: floors to Arcana 5 ~17 (target 3–12)
+- hedge mage in Caves: floors to Arcana 10 ~67 (target 12–48)
+- hedge mage in Caves: floors to Arcana 15 ~150 (target 36–90)
 - wanderer in Caves: keypresses per floor 71 (target 150–300)
 - wanderer in Caves: floors to Bow 15 ~105 (target 36–90)
 - fletcher in Caves: keypresses per floor 90 (target 150–300)
@@ -92,16 +97,21 @@ The floor bot (`docs/plans/floor-bot.md`) plays each build from camp through rea
 - wanderer (careful) in Caves: keypresses per floor 73 (target 150–300)
 - wanderer (careful) in Caves: floors to Bow 15 ~105 (target 36–90)
 - duelist (competent) in Caves: keypresses per floor 29 (target 150–300)
-- hedge mage (competent) in Caves: keypresses per floor 103 (target 150–300)
-- hedge mage (competent) in Caves: floors to Magic 10 ~50 (target 12–48)
-- hedge mage (competent) in Caves: floors to Magic 15 ~117 (target 36–90)
+- hedge mage (competent) in Caves: keypresses per floor 28 (target 150–300)
+- hedge mage (competent) in Caves: floors to Arcana 5 ~17 (target 3–12)
+- hedge mage (competent) in Caves: floors to Arcana 10 ~68 (target 12–48)
+- hedge mage (competent) in Caves: floors to Arcana 15 ~153 (target 36–90)
 - wanderer (competent) in Caves: fight length 9.6 (target 3–8)
 - wanderer (competent) in Caves: keypresses per floor 78 (target 150–300)
 - fletcher (competent) in Caves: keypresses per floor 83 (target 150–300)
 - pit fighter in Caves in the Embers: keypresses per floor 54 (target 150–300)
 - duelist in Caves in the Embers: fight length 8.0 (target 3–8)
 - duelist in Caves in the Embers: keypresses per floor 30 (target 150–300)
-- hedge mage in Caves in the Embers: keypresses per floor 136 (target 150–300)
+- hedge mage in Caves in the Embers: fight length 3.0 (target 3–8)
+- hedge mage in Caves in the Embers: keypresses per floor 6 (target 150–300)
+- hedge mage in Caves in the Embers: floors to Arcana 5 ~21 (target 3–12)
+- hedge mage in Caves in the Embers: floors to Arcana 10 ~85 (target 12–48)
+- hedge mage in Caves in the Embers: floors to Arcana 15 ~192 (target 36–90)
 - wanderer in Caves in the Embers: keypresses per floor 96 (target 150–300)
 - fletcher in Caves in the Embers: keypresses per floor 105 (target 150–300)
 - pit fighter (careful) in Caves in the Embers: keypresses per floor 54 (target 150–300)
@@ -112,18 +122,21 @@ The floor bot (`docs/plans/floor-bot.md`) plays each build from camp through rea
 - pit fighter (competent) in Caves in the Embers: keypresses per floor 54 (target 150–300)
 - duelist (competent) in Caves in the Embers: fight length 10.8 (target 3–8)
 - duelist (competent) in Caves in the Embers: keypresses per floor 34 (target 150–300)
-- hedge mage (competent) in Caves in the Embers: keypresses per floor 75 (target 150–300)
+- hedge mage (competent) in Caves in the Embers: keypresses per floor 11 (target 150–300)
+- hedge mage (competent) in Caves in the Embers: floors to Arcana 5 ~20 (target 3–12)
+- hedge mage (competent) in Caves in the Embers: floors to Arcana 10 ~81 (target 12–48)
+- hedge mage (competent) in Caves in the Embers: floors to Arcana 15 ~183 (target 36–90)
 - wanderer (competent) in Caves in the Embers: fight length 8.2 (target 3–8)
 - wanderer (competent) in Caves in the Embers: keypresses per floor 140 (target 150–300)
 - wanderer (competent) in Caves in the Embers: floors to Bow 15 ~35 (target 36–90)
 - pit fighter in Castle: fight length 8.4 (target 3–8)
 - pit fighter in Castle: keypresses per floor 38 (target 150–300)
 - duelist in Castle: keypresses per floor 28 (target 150–300)
-- hedge mage in Castle: fight length 2.6 (target 3–8)
-- hedge mage in Castle: keypresses per floor 30 (target 150–300)
-- hedge mage in Castle: floors to Magic 5 ~13 (target 3–12)
-- hedge mage in Castle: floors to Magic 10 ~65 (target 12–48)
-- hedge mage in Castle: floors to Magic 15 ~152 (target 36–90)
+- hedge mage in Castle: fight length 2.1 (target 3–8)
+- hedge mage in Castle: keypresses per floor 7 (target 150–300)
+- hedge mage in Castle: floors to Beast lore 5 ~25 (target 3–12)
+- hedge mage in Castle: floors to Beast lore 10 ~101 (target 12–48)
+- hedge mage in Castle: floors to Beast lore 15 ~227 (target 36–90)
 - wanderer in Castle: keypresses per floor 61 (target 150–300)
 - fletcher in Castle: keypresses per floor 59 (target 150–300)
 - fletcher in Castle: floors to Bow 15 ~93 (target 36–90)
@@ -133,9 +146,10 @@ The floor bot (`docs/plans/floor-bot.md`) plays each build from camp through rea
 - wanderer (careful) in Castle: keypresses per floor 57 (target 150–300)
 - pit fighter (competent) in Castle: keypresses per floor 116 (target 150–300)
 - duelist (competent) in Castle: keypresses per floor 48 (target 150–300)
-- hedge mage (competent) in Castle: keypresses per floor 59 (target 150–300)
-- hedge mage (competent) in Castle: floors to Magic 10 ~49 (target 12–48)
-- hedge mage (competent) in Castle: floors to Magic 15 ~113 (target 36–90)
+- hedge mage (competent) in Castle: keypresses per floor 13 (target 150–300)
+- hedge mage (competent) in Castle: floors to Beast lore 5 ~24 (target 3–12)
+- hedge mage (competent) in Castle: floors to Beast lore 10 ~95 (target 12–48)
+- hedge mage (competent) in Castle: floors to Beast lore 15 ~214 (target 36–90)
 - wanderer (competent) in Castle: fight length 8.1 (target 3–8)
 - wanderer (competent) in Castle: keypresses per floor 81 (target 150–300)
 - fletcher (competent) in Castle: keypresses per floor 95 (target 150–300)
@@ -154,7 +168,7 @@ Caves, the starting phase, 6 floors.
 |---|---|---|---|---|
 | pit fighter | naive | 0% | 2 | goblin 40% |
 | duelist | naive | 0% | 2 | goblin 70% |
-| hedge mage | naive | 20% | 4 | goblin 25% |
+| hedge mage | naive | 0% | 1 | unseen 65% |
 | wanderer | naive | 0% | 4 | goblin 45% |
 | fletcher | naive | 0% | 4 | goblin 50% |
 | pit fighter (careful) | careful | 0% | 2 | goblin 35% |
@@ -162,7 +176,7 @@ Caves, the starting phase, 6 floors.
 | wanderer (careful) | careful | 0% | 4 | goblin 40% |
 | pit fighter (competent) | competent | 0% | 2 | goblin 60% |
 | duelist (competent) | competent | 0% | 1 | goblin 85% |
-| hedge mage (competent) | competent | 15% | 4 | goblin archer 35% |
+| hedge mage (competent) | competent | 0% | 1 | goblin 65% |
 | wanderer (competent) | competent | 0% | 2 | goblin 75% |
 | fletcher (competent) | competent | 0% | 2 | goblin 55% |
 | sabre | naive | 0% | 3 | goblin 40% |
@@ -180,7 +194,7 @@ Caves, Embers, 6 floors.
 |---|---|---|---|---|
 | pit fighter | naive | 0% | 1 | goblin 35% |
 | duelist | naive | 0% | 1 | goblin 65% |
-| hedge mage | naive | 25% | 5 | goblin 25% |
+| hedge mage | naive | 0% | 1 | unseen 50% |
 | wanderer | naive | 0% | 2 | goblin 35% |
 | fletcher | naive | 0% | 2 | goblin 50% |
 | pit fighter (careful) | careful | 0% | 1 | goblin 30% |
@@ -188,7 +202,7 @@ Caves, Embers, 6 floors.
 | wanderer (careful) | careful | 0% | 2 | goblin 30% |
 | pit fighter (competent) | competent | 0% | 1 | goblin 40% |
 | duelist (competent) | competent | 0% | 1 | goblin 40% |
-| hedge mage (competent) | competent | 0% | 2 | goblin 20% |
+| hedge mage (competent) | competent | 0% | 1 | unseen 45% |
 | wanderer (competent) | competent | 0% | 1 | goblin 45% |
 | fletcher (competent) | competent | 0% | 2 | goblin brute 25% |
 
@@ -200,7 +214,7 @@ Castle, the starting phase, 6 floors.
 |---|---|---|---|---|
 | pit fighter | naive | 0% | 1 | goblin 55% |
 | duelist | naive | 0% | 1 | goblin 45% |
-| hedge mage | naive | 65% | 6 | goblin archer 10% |
+| hedge mage | naive | 0% | 1 | goblin 40% |
 | wanderer | naive | 10% | 3 | goblin archer 35% |
 | fletcher | naive | 20% | 5 | goblin archer 30% |
 | pit fighter (careful) | careful | 0% | 1 | goblin 45% |
@@ -208,6 +222,6 @@ Castle, the starting phase, 6 floors.
 | wanderer (careful) | careful | 0% | 3 | goblin 40% |
 | pit fighter (competent) | competent | 0% | 1 | goblin 55% |
 | duelist (competent) | competent | 5% | 1 | goblin 50% |
-| hedge mage (competent) | competent | 25% | 3 | goblin 30% |
+| hedge mage (competent) | competent | 0% | 1 | goblin 45% |
 | wanderer (competent) | competent | 5% | 2 | goblin 60% |
 | fletcher (competent) | competent | 20% | 3 | goblin 30% |

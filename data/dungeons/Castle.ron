@@ -37,6 +37,13 @@
         (members: [(blueprint: "RimeWisp", count: 2)], count: 1, phases: ["Rime"]),
         (members: [(blueprint: "StormHawk")], count: 1, phases: ["Tempest"]),
         (members: [(blueprint: "BogCrawler")], count: 1, phases: ["Mire"]),
+        // The bottom's guardian, one per phase (docs/plans/bottoms.md): awake,
+        // alone, on the last floor only. Listed last, so a floor above is as it was.
+        (members: [(blueprint: "StandingFigure")], count: 1, phases: ["Stillness"], bottom: true),
+        (members: [(blueprint: "AshGiant")], count: 1, phases: ["Embers"], bottom: true),
+        (members: [(blueprint: "FrozenMan")], count: 1, phases: ["Rime"], bottom: true),
+        (members: [(blueprint: "StormStag")], count: 1, phases: ["Tempest"], bottom: true),
+        (members: [(blueprint: "MossyHorse")], count: 1, phases: ["Mire"], bottom: true),
     ],
     items: [
         (count: 4, per_floor: 1),
@@ -47,6 +54,13 @@
         (count: 1, phases: ["Mire"], blueprint: "BogWaders"),
         (count: 1, blueprint: "Lantern"),
         (count: 2, blueprint: "Ironstone"),
+        // The bottom's relic, one per phase: what can be carried out. Each is a
+        // `Keepsake`, so it lies nowhere else.
+        (count: 1, phases: ["Stillness"], blueprint: "StoppedHourglass", bottom: true),
+        (count: 1, phases: ["Embers"], blueprint: "LiveCoal", bottom: true),
+        (count: 1, phases: ["Rime"], blueprint: "LoafOfBread", bottom: true),
+        (count: 1, phases: ["Tempest"], blueprint: "GlassRod", bottom: true),
+        (count: 1, phases: ["Mire"], blueprint: "RootedKnife", bottom: true),
     ],
     // Fixtures (docs/plans/fixed-lights.md): the halls are kept lit. [Claude] draft
     fixtures: [

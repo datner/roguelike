@@ -3,7 +3,7 @@ title: bottoms
 permalink: roguelike/plans/bottoms
 type: plan
 status: open
-open_slices: 3
+open_slices: 2
 ---
 
 # Plan: bottoms
@@ -96,7 +96,7 @@ Tests, in `dive.rs`'s `tests` module, every name starting `relic_home_`. Helpers
 
 Done when: `cargo test -p game relic_home 2>&1 | tail -4` shows `4 passed; 0 failed`, and `scripts/check.sh --changed` prints nothing and exits 0.
 
-### 3. Guardians and relics — open (development)
+### 3. Guardians and relics — done (development)
 
 Needs: 2
 

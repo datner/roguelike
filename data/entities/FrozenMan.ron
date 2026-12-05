@@ -1,0 +1,18 @@
+// The Rime's guardian (docs/plans/bottoms.md): a bottom's creature, one per
+// dungeon. [Claude] draft: name, look and numbers for the owner to review.
+// Like its natives it shrugs off cold and deals it. What the Rime keeps, it
+// keeps whole.
+(
+    inherits: "Creature",
+    components: [
+        Name("frozen man"),
+        Appearance(glyph: 'M', fg: (200, 228, 255), bg: (0, 0, 0)),
+        Note("A man, white with frost, standing with his eyes open. His coat is the kind worn above ground."),
+        Health(current: 28, max: 28),
+        Melee(min: 2, max: 5),
+        Natural([Cold]),
+        Armor(cold: 6),
+        Speed(80),
+        Hostile,
+    ],
+)

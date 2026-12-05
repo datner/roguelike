@@ -25,6 +25,9 @@ you which meaning keeps the bare word. Each entry is one `- [term] **word** — 
 - [term] **ground look** — the still glyph and shade a floor, wall or chasm tile draws at, from the map and a hash of its position (`game::surface`; the `terrain-look` plan). Say: not "texture"; the moving ground (water, grass, dust) is `gui`'s.
 - [term] **floor** — one generated map of a dungeon, visited during a dive. Say: "level" is for skills and attunement, never a floor; a floor's place in its dungeon is its "depth".
 - [term] **dungeon** — a themed set of floors, one RON file (`dungeon::Dungeon`).
+- [term] **bottom** — a dungeon's last floor (`Dungeon::is_bottom`). Its spawn entries carry `bottom: true` and place there only (the `bottoms` plan).
+- [term] **guardian** — the one hostile creature a bottom holds for a phase: an `Encounter` with `bottom: true`, awake, a group of one. Say: not "boss".
+- [term] **relic** — the one item a bottom holds for a phase: a `Scatter` with `bottom: true` naming a blueprint with the `Relic(phase)` part and `Keepsake`, so it lies nowhere else. Bringing it to camp is a **homecoming**. Say: not "loot" or "trophy".
 - [term] **dive** — one trip from camp into a dungeon, floor after floor (`DiveRun` in the bench). Not: expedition.
 - [term] **camp** — the map between dives (`camp::Camp`). Not: hub.
 - [term] **phase** — the world's current lean on elements, skills and spawns (`phase::Phase`). Say: never for a part of a plan; that is a slice.
