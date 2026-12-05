@@ -57,8 +57,10 @@ fuller, cheaper briefs — not from running many children at once.
 - [why] Those 28 design slices are mostly the owner's taste, which Opus cannot settle alone anyway, and deferring taste into a slice spends the dearest model on a question it has to ask back.
 - [decision] **One dispatch may carry several mechanical slices of the same plan when their sites do not overlap.** The brief lists them in order and the child commits each separately.
 - [why] A child re-reads `CLAUDE.md`, the plan and its sites on every dispatch, so three small slices in one brief cost far less than three briefs, and no parallelism is needed to get it.
-- [decision] **Fanning out writing children is gated on the owner's word, and nothing here assumes it.** Everything above works in the one checkout, one writing child at a time.
-- [why] Parallel children need a worktree each, which the one-checkout rule forbids, and each one pays its own build of the workspace's crates into a `target` directory that is 12G in this checkout.
+- [decision] **A writing child gets a worktree of its own, and the owner reversed the one-checkout rule for dispatches to allow it on 2026-12-05.** The main session keeps the main checkout; read-only children need no worktree.
+- [why] Two children editing and committing in one checkout would collide, and the cost that argued against a worktree each is answered by cloning `target/` instead of copying or sharing it.
+- [decision] **A worktree's `target/` is a clone of the main checkout's, never a shared `CARGO_TARGET_DIR`.** `/bin/cp -c -R`, or `cp --reflink=always -R` with the dev shell's coreutils.
+- [why] An artifact's name carries no hash of its source, so two trees pointed at one directory overwrite each other's workspace crates and both rebuild every turn, while an APFS clone costs no disk and carries the crates.io tree that is identical across trees.
 
 ## Slices
 
@@ -162,10 +164,9 @@ spec-out pass returns the new line, and the slice is marked done and committed.
 
 ### 6. Fanning writing children — open (design)
 
-Needs: 4
+Needs: 2
 
-Gated: do not start before the owner has reversed the one-checkout rule for dispatches. Runs in the
-main session.
+Runs in the main session.
 
 - Never point two worktrees at one `CARGO_TARGET_DIR`.
   Why: an artifact's name carries no hash of its source, so each tree's build of `game`, `front`,

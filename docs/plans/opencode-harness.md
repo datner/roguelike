@@ -63,8 +63,8 @@ subscription. What stands in the way is harness plumbing, not model quality:
 - [why] `harness.js` reads that line to set the slice budget, and a per-tier agent would duplicate the tier in two places, which is why `slice-mechanical` was removed in `1896a4f`.
 - [decision] **A `scout` subagent on `opencode-go/claude-haiku-5-5` is the default for reading jobs.** Long logs, sweeps over many files, transcript audits and image reads go to it.
 - [why] `explore` inherits the parent's model, so without it the cheapest work runs on Opus.
-- [decision] **One writing child at a time in the checkout; read-only children may run in parallel.** No worktree is created for a dispatch.
-- [why] The project works in the one checkout, and two children editing and committing in it would collide; reading cannot.
+- [decision] **A writing child works in a worktree of its own; read-only children need none and may run in parallel.** The owner reversed the one-checkout rule for dispatches on 2026-12-05; how a worktree is made and its `target/` cloned is `docs/plans/slice-fanning.md` slice 6.
+- [why] Two children editing and committing in the main checkout would collide, and reading cannot; until `fan.sh` exists, one writing child at a time is still the safe way to dispatch.
 - [decision] **basic-memory is the one way into `docs/` on OpenCode as it is on Claude.** `bm_search`, `bm_read`, `bm_context` and `bm_edit` through Code Mode, with `rg` and `scripts/doc.sh` for plain text only.
 - [why] The server is configured in `opencode.jsonc`, so the rule that sent OpenCode agents to plain files has lost its reason, and the mixed-readings reason now argues the other way.
 - [decision] **`opencode session export` is what the friction and audit tooling reads for an OpenCode session.** The existing `~/.claude/projects` reader stays for Claude Code sessions.
@@ -185,7 +185,9 @@ Needs: none
   `docs/` per agent: OpenCode has no basic-memory server" — with the decisions above: every tier
   dispatches to the provider's copy of its model, and basic-memory is the one way into `docs/` on
   both harnesses. Keep the `[apply]` trial lines as the record.
-- Add a `[rule]` line for one writing child at a time in the checkout, and an `[apply]` line
+- Replace the `[rule]` line "This project works in the one checkout, never worktrees" with the
+  owner's reversal of 2026-12-05: a writing child gets a worktree of its own, its `target/` a clone
+  of the main checkout's, and the main session keeps the main checkout. Add an `[apply]` line
   holding the tier table.
 - Add to `.opencode/instructions.md`: independent tool calls go in one `execute` call, which costs
   one turn instead of several.
@@ -233,8 +235,8 @@ one model with no "until slice 7" clause, and the slice is marked done and commi
   nothing.
 - Replacing the `.claude/` hooks with native OpenCode permissions: the plugin is what keeps one
   copy of each rule.
-- Worktrees for a dispatch, which the one-checkout rule forbids outside a model trial; slice 7 is
-  that trial.
+- How a dispatch's worktree is made and its `target/` cloned, which is `docs/plans/slice-fanning.md`
+  slice 6; slice 7 here makes its own as a trial's sandbox, as the parity note already allows.
 - The model a dispatch-only main session runs on: worth revisiting once slice 7 says which Go model
   has the judgement for a review, and the owner's `/model` call either way.
 

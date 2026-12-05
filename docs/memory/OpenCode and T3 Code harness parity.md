@@ -14,7 +14,8 @@ permalink: roguelike/memory/open-code-and-t3-code-harness-parity
 - [why] OpenCode 2.x has no LSP, and its cheap models are what save Claude quota.
 - [rule] One way into `docs/` per agent: OpenCode has no basic-memory server, only `rg`, `scripts/doc.sh`, `read` and `edit`.
 - [why] Mixing `bm_edit` with `Edit`, and `bm_search`/`bm_read` with `Read`, gives an agent mixed readings of the same docs.
-- [rule] This project works in the one checkout, never worktrees; a model trial is the only exception, as its sandbox, so a real dispatch is `delegate_task` with shared isolation.
+- [rule] A writing child gets a worktree of its own and the main session keeps the main checkout: the owner reversed the one-checkout rule for dispatches on 2026-12-05, once cloning `target/` answered its cost. Read-only children need no worktree.
+- [why] Two children editing and committing in one checkout collide, and an APFS clone of the 12G `target/` costs no disk, where a shared `CARGO_TARGET_DIR` would make every child rebuild the workspace over the others.
 - [apply] To trial a model on finished slices: `scripts/replay-base.sh NAME COMMIT` per slice, then `delegate_task` with `isolation: "worktree"`, the brief: a `Tier: mechanical|development|design` line on its own (the plugin sets the slice budget from it), `direnv allow`, `git reset --hard replay/NAME`, the plan, the slice and the scouted `Sites:`.
 - [apply] `CLAUDE.md` and `.claude/skills` are read by OpenCode as they are: no `AGENTS.md`.
 - [apply] OpenCode hook refusals are logged to `.claude/state/opencode-blocks.jsonl`; `scripts/friction.sh` does not read it yet.
