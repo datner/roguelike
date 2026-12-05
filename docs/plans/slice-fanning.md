@@ -3,7 +3,7 @@ permalink: roguelike/plans/slice-fanning
 title: slice-fanning
 type: plan
 status: open
-open_slices: 3
+open_slices: 2
 ---
 
 # Plan: more of a plan is written out, so more of it is dispatchable at once
