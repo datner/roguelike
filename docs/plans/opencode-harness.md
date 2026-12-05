@@ -3,7 +3,7 @@ permalink: roguelike/plans/opencode-harness
 title: opencode-harness
 type: plan
 status: open
-open_slices: 4
+open_slices: 3
 ---
 
 # Plan: dispatching from OpenCode, off the Claude subscription
@@ -99,7 +99,7 @@ Done when: both agent files exist with the frontmatter above, `opencode models` 
 `.opencode/instructions.md` has the `## Dispatch` section, and the slice is marked done and
 committed.
 
-### 2. One real slice, dispatched — open (design)
+### 2. One real slice, dispatched — done (design)
 
 Needs: 1
 
