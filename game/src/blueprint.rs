@@ -35,10 +35,11 @@ use crate::entity::{
 use crate::entity::{
     Ammo, Appearance, Area, Armor, Binding, Blast, Bleeding, BlocksMovement, BloodCasting, Blow,
     Body, BodyPart, Chain, CooldownCasting, Dash, Deflect, Delay, Duration, Equippable, Fizzle,
-    Focus, Footwork, Graze, Health, Hostile, Item, Launcher, Learner, Lesson, Light, Loose, Mana,
-    ManaCasting, Melee, Morale, Name, OnHit, OnHitEntry, PartKind, Player, Proficiency, Projectile,
-    Quiver, Regeneration, School, Scroll, Skills, Speed, Spell, SpellAi, SpellDamage, Spends,
-    Stamina, Stats, Strikes, Style, Summon, SummonLimit, Technique, Throwable, Trains, Weapon,
+    Focus, Footwork, Graze, Health, Heat, HeatCasting, Hostile, Item, Launcher, Learner, Lesson,
+    Light, Loose, Mana, ManaCasting, Melee, Morale, Name, OnHit, OnHitEntry, PartKind, Player,
+    Proficiency, Projectile, Quiver, Regeneration, School, Scroll, Skills, Speed, Spell, SpellAi,
+    SpellDamage, Spends, Stamina, Stats, Strikes, Style, Summon, SummonLimit, Technique, Throwable,
+    Trains, Weapon,
 };
 use crate::equipment::free_part;
 use crate::holding;
@@ -1457,6 +1458,7 @@ fn check_disciplines(flat: &BTreeMap<String, Blueprint>) -> Result<(), Blueprint
             let school = match component {
                 ComponentDef::CooldownCasting(rule) => rule.school,
                 ComponentDef::ManaCasting(rule) => rule.school,
+                ComponentDef::HeatCasting(rule) => rule.school,
                 ComponentDef::BloodCasting(rule) => rule.school,
                 _ => continue,
             };

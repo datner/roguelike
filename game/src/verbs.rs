@@ -421,6 +421,21 @@ plain!(SpendMana, "SpendMana", |v, s| {
     act: crate::spell::spend_mana(s, v.caster, v.amount),
 });
 
+/// Bank `amount` heat on `caster` (`spell::add_heat`), venting it as a fire
+/// backlash if that crosses the limit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct AddHeat {
+    pub caster: Entity,
+    pub amount: u32,
+}
+plain!(AddHeat, "AddHeat", |v, s| {
+    actor: v.caster,
+    on: On::Nothing,
+    who: [Some(v.caster), None],
+    cost: None,
+    act: crate::spell::add_heat(s, v.caster, v.amount),
+});
+
 /// A bleeding effect's tick: the effect acts, on its holder (`effect::bleed_tick`).
 /// The scheduler's, so it costs no one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

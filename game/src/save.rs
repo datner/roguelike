@@ -24,11 +24,11 @@ use crate::entity::{
     Ammo, Appearance, Area, Armor, Attachments, Binding, Blast, Bleeding, BlocksMovement,
     BloodCasting, Body, Chain, CooldownCasting, Dead, Deflect, Delay, Discovered, Duration,
     EffectTarget, Energy, Equippable, EquippedOn, Familiarity, Fizzle, Focus, Footwork, Found,
-    Graze, Health, Hostile, Inventory, Item, Launcher, Learner, Light, Mana, ManaCasting, Melee,
-    Morale, Name, OnHit, OnHitEntry, Player, Position, Proficiency, Projectile, Quarry, Quiver,
-    Recharging, Regeneration, RestBudget, Scroll, Skills, SpawnSeq, Speed, Spell, SpellAi,
-    SpellDamage, SpellRiders, Spends, Stats, Strikes, Style, Summon, SummonLimit, Summoned,
-    Throwable, Timed, Trains, Weapon,
+    Graze, Health, Heat, HeatCasting, Hostile, Inventory, Item, Launcher, Learner, Light, Mana,
+    ManaCasting, Melee, Morale, Name, OnHit, OnHitEntry, Player, Position, Proficiency, Projectile,
+    Quarry, Quiver, Recharging, Regeneration, RestBudget, Scroll, Skills, SpawnSeq, Speed, Spell,
+    SpellAi, SpellDamage, SpellRiders, Spends, Stats, Strikes, Style, Summon, SummonLimit,
+    Summoned, Throwable, Timed, Trains, Weapon,
 };
 use crate::entity::{
     BaseHealth, Desperate, Dozing, Drawn, Draws, Fleeing, Hardiness, Held, Left, Loosed, Noted,
@@ -45,7 +45,7 @@ use crate::technique::{Missing, Names, TechniqueDef};
 use crate::time::{Tick, Timer, Timers};
 
 /// Bumped on any change to the format. Older saves are refused, not migrated.
-pub const SAVE_VERSION: u32 = 100;
+pub const SAVE_VERSION: u32 = 101;
 
 #[derive(Debug)]
 pub enum SaveError {
@@ -1601,6 +1601,40 @@ mod tests {
         assert_eq!(mana, state.world.get::<&Mana>(player).unwrap().0);
         assert_eq!(mana.growth.len(), 1);
         assert_eq!(mana.current(rates, loaded.now), 7);
+    }
+
+    #[test]
+    fn heat_and_its_discipline_survive_a_round_trip() {
+        let mut state = bare_state();
+        let player = state.player;
+        let rule = crate::entity::HeatCasting {
+            school: crate::entity::School::Pyromancy,
+            heat_per_power: 4,
+            stat: crate::entity::Stat::Willpower,
+        };
+        let heat = crate::entity::Heat {
+            value: 9,
+            as_of: Tick::default(),
+            decay_ticks: 100,
+            limit: 12,
+        };
+        let _ = state.world.insert(player, (rule, heat));
+        state.now = state.now.after(250);
+
+        let loaded = reload(&state, test_blueprints());
+        assert_eq!(
+            *loaded
+                .world
+                .get::<&crate::entity::HeatCasting>(loaded.player)
+                .unwrap(),
+            rule
+        );
+        let read = *loaded
+            .world
+            .get::<&crate::entity::Heat>(loaded.player)
+            .unwrap();
+        assert_eq!(read, heat);
+        assert_eq!(read.current(loaded.now), 7);
     }
 
     #[test]

@@ -21,9 +21,9 @@ use crate::damage::Damage;
 use crate::effect;
 use crate::entity::{
     Appearance, Area, Blast, BlocksMovement, BloodCasting, Chain, CooldownCasting, DamageTypes,
-    Dead, Delay, EffectTarget, Fizzle, Focus, Health, Hits, Mana, ManaCasting, Name, Pool,
-    PoolRates, Position, Recharging, Rider, School, Scroll, Shape, SpawnSeq, Spell, SpellDamage,
-    SpellRiders, Stat, Stats, Summon, SummonLimit, Summoned, Timed,
+    Dead, Delay, EffectTarget, Fizzle, Focus, Health, Heat, HeatCasting, Hits, Mana, ManaCasting,
+    Name, Pool, PoolRates, Position, Recharging, Rider, School, Scroll, Shape, SpawnSeq, Spell,
+    SpellDamage, SpellRiders, Stat, Stats, Summon, SummonLimit, Summoned, Timed,
 };
 use crate::event::{Ctx, EventRegistry, Side};
 use crate::fx::Fx;
@@ -40,7 +40,7 @@ use crate::spawn::Spawn;
 use crate::state::GameState;
 use crate::strike::Strike;
 use crate::technique::RiderDef;
-use crate::verbs::{Recharge, Ride, SpendMana, UseUp};
+use crate::verbs::{AddHeat, Recharge, Ride, SpendMana, UseUp};
 use crate::view::{CostLine, total_armor};
 
 /// `actor` casts `spell` at the tile `at` (ADR 0014): a verb (ADR 0037).
@@ -85,6 +85,8 @@ pub(crate) enum Price {
     /// The spell recharges for this many ticks.
     Recharge(u64),
     Mana(u32),
+    /// Heat banked on the caster, which may vent.
+    Heat(u32),
     /// The caster's own health.
     Blood(i32),
     /// The scroll is used up.
@@ -97,6 +99,7 @@ pub(crate) enum Price {
 pub(crate) enum Way {
     Cooldown,
     Mana,
+    Heat,
     Blood,
     Scroll,
 }
@@ -164,6 +167,21 @@ pub(crate) fn register(registry: &mut EventRegistry) {
         if pool < price {
             return ev.refuse(reason(ctx, crate::reason::NO_MANA));
         }
+        ControlFlow::Continue(ev)
+    });
+
+    registry.on::<Asking, HeatCasting>(prio::HEAT, Side::Actor, |_ctx, rule, mut ev| {
+        if Some(rule.school) != ev.ask.school || ev.ask.way.is_some() {
+            return ControlFlow::Continue(ev);
+        }
+        let price = heat_price(rule, ev.ask.power);
+        ev.ask.way = Some(Way::Heat);
+        ev.ask.stat = Some(rule.stat);
+        ev.ask.price = Some(Price::Heat(price));
+        ev.ask.costs.push(CostLine {
+            resource: "heat".to_string(),
+            amount: u64::from(price),
+        });
         ControlFlow::Continue(ev)
     });
 
@@ -242,11 +260,11 @@ pub(crate) fn register(registry: &mut EventRegistry) {
 /// A fizzle chance of 10 000 out of 10 000.
 const FIZZLE_CERTAIN: u32 = 10_000;
 
-/// The skill paying `way` trains: none for a cooldown.
+/// The skill paying `way` trains: none for a cooldown or heat.
 fn discipline_skill(blueprints: &Blueprints, way: Way) -> Option<SkillId> {
     let core = blueprints.skills().core()?;
     match way {
-        Way::Cooldown => None,
+        Way::Cooldown | Way::Heat => None,
         Way::Mana => Some(core.channeling),
         Way::Blood => Some(core.bloodletting),
         Way::Scroll => Some(core.scroll_lore),
@@ -276,6 +294,11 @@ fn blood_price(rule: &BloodCasting, power: i32, mastery: Mastery) -> i32 {
 
 fn recharge_ticks(rule: &CooldownCasting, power: i32) -> u64 {
     u64::try_from(power).unwrap_or(0) * rule.ticks_per_power
+}
+
+/// No mastery discount: heat trains no skill.
+fn heat_price(rule: &HeatCasting, power: i32) -> u32 {
+    u32::try_from(power).unwrap_or(0) * rule.heat_per_power
 }
 
 fn mana_price(rule: &ManaCasting, power: i32, mastery: Mastery) -> u32 {
@@ -577,6 +600,7 @@ impl Verb for Pay {
         let command = match price {
             Price::Recharge(duration) => Command::from(Recharge { spell, duration }),
             Price::Mana(amount) => SpendMana { caster, amount }.into(),
+            Price::Heat(amount) => AddHeat { caster, amount }.into(),
             Price::Blood(amount) => Damage {
                 target: caster,
                 amount,
@@ -1317,6 +1341,33 @@ pub(crate) fn spend_mana(state: &mut GameState, caster: Entity, amount: u32) {
         .insert_one(caster, Mana(mana.spend(amount, rates, state.now)));
 }
 
+/// Applies `Command::AddHeat`: the heat cooled so far is banked as of now and
+/// `amount` added. Above the limit it all vents: the heat goes to 0, the
+/// banked total burns the caster as fire, and they are left off balance (the
+/// backlash is made of a `Damage` and an `OffBalance`, pushed here).
+pub(crate) fn add_heat(state: &mut GameState, caster: Entity, amount: u32) {
+    let Some(heat) = state.world.get::<&Heat>(caster).ok().map(|heat| *heat) else {
+        return;
+    };
+    let (heat, vented) = heat.add(amount, state.now);
+    let _ = state.world.insert_one(caster, heat);
+    let Some(total) = vented else {
+        return;
+    };
+    state.commands.push_back(
+        Damage {
+            target: caster,
+            amount: i32::try_from(total).unwrap_or(i32::MAX),
+            cause: DamageCause::Spell {
+                caster,
+                types: DamageTypes::single(crate::entity::DamageTypeId::FIRE),
+            },
+        }
+        .into(),
+    );
+    effect::unbalance(state, caster);
+}
+
 /// `caster`'s mana pool and its size and pace for their stats.
 pub(crate) fn pool(world: &World, caster: Entity) -> Option<(Pool, PoolRates)> {
     let mana = world.get::<&Mana>(caster).ok()?.0.clone();
@@ -2053,6 +2104,137 @@ mod tests {
         assert_eq!(mana(&state), 5);
         state.now = state.now.after(100 * REGEN_TICKS);
         assert_eq!(mana(&state), 10, "never past the maximum");
+    }
+
+    const HEAT_PER_POWER: u32 = 2;
+    const DECAY_TICKS: u64 = 100;
+    const HEAT_LIMIT: u32 = 6;
+
+    /// A bare room with the real `OffBalance` effect, the player paying for
+    /// Pyromancy in heat (2 a power, limit 6, a point cooled per 100 ticks),
+    /// and a firebolt of `power` 2 (a price of 4).
+    fn stoker() -> (GameState, Entity) {
+        let data = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
+        let mut state = crate::state::tests::bare_state_with(data);
+        see_everything(&mut state);
+        let player = state.player;
+        // The data's player may already pay for Pyromancy another way.
+        let _ = state.world.remove_one::<CooldownCasting>(player);
+        let _ = state.world.insert(
+            player,
+            (
+                HeatCasting {
+                    school: School::Pyromancy,
+                    heat_per_power: HEAT_PER_POWER,
+                    stat: Stat::Willpower,
+                },
+                Heat {
+                    value: 0,
+                    as_of: state.now,
+                    decay_ticks: DECAY_TICKS,
+                    limit: HEAT_LIMIT,
+                },
+            ),
+        );
+        let spell = thing("firebolt")
+            .spell(School::Pyromancy, 6, 2)
+            .spell_damage(3, 3)
+            .attached_to(player)
+            .make(&mut state);
+        (state, spell)
+    }
+
+    fn heat(state: &GameState) -> u32 {
+        let heat = *state.world.get::<&Heat>(state.player).unwrap();
+        heat.current(state.now)
+    }
+
+    #[test]
+    fn heat_decays_on_read_and_never_below_zero() {
+        let heat = Heat {
+            value: 5,
+            as_of: Tick::default(),
+            decay_ticks: DECAY_TICKS,
+            limit: HEAT_LIMIT,
+        };
+        assert_eq!(heat.current(Tick::default().after(DECAY_TICKS - 1)), 5);
+        assert_eq!(heat.current(Tick::default().after(2 * DECAY_TICKS)), 3);
+        assert_eq!(heat.current(Tick::default().after(100 * DECAY_TICKS)), 0);
+    }
+
+    #[test]
+    fn adding_heat_banks_what_has_cooled_and_keeps_partial_progress() {
+        let (mut state, _) = stoker();
+        let player = state.player;
+        add_heat(&mut state, player, 5);
+        state.now = state.now.after(DECAY_TICKS + DECAY_TICKS / 2);
+        assert_eq!(heat(&state), 4);
+        // Banked as 4, with the half-way progress kept.
+        add_heat(&mut state, player, 1);
+        assert_eq!(state.world.get::<&Heat>(player).unwrap().value, 5);
+        state.now = state.now.after(DECAY_TICKS / 2);
+        assert_eq!(heat(&state), 4);
+    }
+
+    #[test]
+    fn a_heat_spell_under_the_limit_banks_its_price_and_refuses_nothing() {
+        let (mut state, spell) = stoker();
+        let player = state.player;
+        let target = goblin(&mut state, 3);
+        cast_at(&mut state, spell, (3, 1));
+        assert!(health(&state, target) < 10, "the bolt landed");
+        assert_eq!(heat(&state), 2 * HEAT_PER_POWER);
+        assert!(state.world.get::<&Recharging>(spell).is_err());
+        let ready = ready_cast(&state, player, spell).unwrap();
+        assert_eq!(ready.way, Some(Way::Heat));
+        assert_eq!(ready.costs[0].resource, "heat");
+        assert_eq!(ready.costs[0].amount, u64::from(2 * HEAT_PER_POWER));
+        assert_eq!(heat(&state), 4, "a preview banks nothing");
+    }
+
+    #[test]
+    fn crossing_the_heat_limit_vents_all_of_it_as_fire_and_leaves_the_caster_open() {
+        let (mut state, spell) = stoker();
+        let player = state.player;
+        goblin(&mut state, 3);
+        let before = health(&state, player);
+        cast_at(&mut state, spell, (3, 1));
+        assert_eq!(heat(&state), 4);
+        assert!(!crate::effect::is_open(&state.world, player, state.now));
+        // 4 banked and 4 more is 8, above the limit of 6.
+        cast_at(&mut state, spell, (3, 1));
+        assert_eq!(heat(&state), 0, "vented to nothing");
+        assert_eq!(health(&state, player), before - 8, "the total, as fire");
+        assert!(crate::effect::is_open(&state.world, player, state.now));
+    }
+
+    #[test]
+    fn heat_that_has_cooled_does_not_vent() {
+        let (mut state, spell) = stoker();
+        let player = state.player;
+        goblin(&mut state, 3);
+        let before = health(&state, player);
+        let t0 = state.now;
+        cast_at(&mut state, spell, (3, 1));
+        assert_eq!(state.now, t0);
+        assert_eq!(heat(&state), 4);
+        state.now = state.now.after(3 * DECAY_TICKS);
+        assert_eq!(
+            heat(&state),
+            1,
+            "{:?}",
+            state.world.get::<&Heat>(player).unwrap()
+        );
+        let at = state.now;
+        cast_at(&mut state, spell, (3, 1));
+        assert_eq!(health(&state, player), before);
+        assert_eq!(
+            state.now,
+            at,
+            "{:?}",
+            state.world.get::<&Heat>(player).unwrap()
+        );
+        assert_eq!(heat(&state), 5);
     }
 
     #[test]

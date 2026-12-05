@@ -153,6 +153,7 @@ pub(crate) enum Command {
     WaitForPhase(verbs::WaitForPhase, Option<Cause>),
     FollowStyle(verbs::FollowStyle, Option<Cause>),
     SpendMana(verbs::SpendMana, Option<Cause>),
+    AddHeat(verbs::AddHeat, Option<Cause>),
     Attack(Attack, Option<Cause>),
     Strike(Strike, Option<Cause>),
     Damage(Damage, Option<Cause>),
@@ -242,6 +243,7 @@ impl Command {
             Command::ModifyDuration(verb, None) => Command::ModifyDuration(verb, cause),
             Command::Ride(verb, None) => Command::Ride(verb, cause),
             Command::SpendMana(verb, None) => Command::SpendMana(verb, cause),
+            Command::AddHeat(verb, None) => Command::AddHeat(verb, cause),
             Command::Strike(verb, None) => Command::Strike(verb, cause),
             Command::Throw(verb, None) => Command::Throw(verb, cause),
             Command::Fire(verb, None) => Command::Fire(verb, cause),
@@ -336,6 +338,7 @@ fn drain(state: &mut GameState) {
             Command::ModifyDuration(verb, cause) => bracket(state, verb, cause),
             Command::Ride(verb, cause) => bracket(state, verb, cause),
             Command::SpendMana(verb, cause) => bracket(state, verb, cause),
+            Command::AddHeat(verb, cause) => bracket(state, verb, cause),
             Command::Strike(verb, cause) => bracket(state, verb, cause),
             Command::Throw(verb, cause) => bracket(state, verb, cause),
             Command::Fire(verb, cause) => bracket(state, verb, cause),
@@ -713,6 +716,7 @@ fn apply_unbracketed(state: &mut GameState, command: Command) {
         | Command::ModifyDuration(..)
         | Command::Ride(..)
         | Command::SpendMana(..)
+        | Command::AddHeat(..)
         | Command::Strike(..)
         | Command::Throw(..)
         | Command::Fire(..)

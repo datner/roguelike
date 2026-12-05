@@ -19,6 +19,10 @@ pub const COOLDOWN: i32 = 100;
 /// discipline (checked at blueprint load).
 pub const MANA: i32 = 200;
 
+/// `Consider<Cast>`: the heat discipline. Like the others it only decides
+/// whose claim is read first; it refuses nothing.
+pub const HEAT: i32 = 225;
+
 /// `Consider<Cast>`: a caster's summon limit. After the disciplines, so a
 /// refused summoning still shows its price.
 pub const SUMMON_LIMIT: i32 = 300;

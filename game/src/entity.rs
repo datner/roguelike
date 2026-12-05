@@ -31,7 +31,7 @@ macro_rules! with_components {
                 Name, Appearance, Health, Armor, Melee, Speed, Body, Equippable, Stats, Weapon,
                 Throwable, Ammo, Projectile, Launcher, Quiver, Spell, SpellDamage, SpellRiders,
                 Area, SummonLimit, BloodCasting, Focus, Fizzle, Chain, Delay, Blast, CooldownCasting,
-                ManaCasting, Mana, Bleeding, Regeneration, Morale, Hardiness, WindUp, Duration,
+                ManaCasting, HeatCasting, Heat, Mana, Bleeding, Regeneration, Morale, Hardiness, WindUp, Duration,
                 Graze, Deflect, Light, Strikes, Spends,
                 /// The verb its use is logged with (a language part, like `Name`).
                 Verb,
@@ -573,6 +573,72 @@ impl Pool {
             value: current.saturating_sub(amount),
             as_of,
             ..self.clone()
+        }
+    }
+}
+
+/// Caster part, the heat discipline: spells of `school` bank
+/// `power * heat_per_power` heat on the caster's `Heat`, and scale with `stat`.
+/// It never refuses: crossing the `Heat`'s limit is the backlash.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HeatCasting {
+    pub school: School,
+    pub heat_per_power: u32,
+    pub stat: Stat,
+}
+
+/// Caster part: the heat that `HeatCasting` spells bank. A pool that only
+/// falls: `value` was the heat at `as_of`, and it loses a point every
+/// `decay_ticks` ticks since, never below zero, computed on read so no timer
+/// runs per tick (ADR 0006). Past `limit` it vents (`spell::add_heat`). A
+/// `decay_ticks` of 0 never cools.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Heat {
+    pub value: u32,
+    #[serde(default)]
+    pub as_of: Tick,
+    pub decay_ticks: u64,
+    pub limit: u32,
+}
+
+impl Heat {
+    /// Points lost since `as_of`.
+    fn lost(&self, now: Tick) -> u64 {
+        now.since(self.as_of)
+            .checked_div(self.decay_ticks)
+            .unwrap_or(0)
+    }
+
+    pub fn current(&self, now: Tick) -> u32 {
+        self.value
+            .saturating_sub(u32::try_from(self.lost(now)).unwrap_or(u32::MAX))
+    }
+
+    /// The heat after banking `amount` at `now`, and the total vented when
+    /// that is above `limit` (the heat is then 0). Progress toward the next
+    /// point lost carries over, unless the heat was already cold.
+    pub fn add(&self, amount: u32, now: Tick) -> (Self, Option<u32>) {
+        let banked = self.current(now);
+        let as_of = if banked == 0 {
+            now
+        } else {
+            self.as_of.after(self.lost(now) * self.decay_ticks)
+        };
+        let total = banked.saturating_add(amount);
+        if total > self.limit {
+            let cooled = Self {
+                value: 0,
+                as_of: now,
+                ..*self
+            };
+            (cooled, Some(total))
+        } else {
+            let warmed = Self {
+                value: total,
+                as_of,
+                ..*self
+            };
+            (warmed, None)
         }
     }
 }

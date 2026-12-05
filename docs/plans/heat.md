@@ -35,7 +35,7 @@ Heat is the risk discipline the GDD names: "a discipline is a risk (mana runs ou
 
 ## Slices
 
-### 1. Heat, the discipline and its backlash — open (development)
+### 1. Heat, the discipline and its backlash — done (development)
 
 - Add `Heat` to `entity.rs` (`value`, `as_of`, `decay_ticks`, `limit`), with `current(now)` and `add(amount, now) -> (Heat, Option<u32>)` (the vented total), and register it in `with_components!`'s saved list.
 - Add `HeatCasting { school, heat_per_power, stat }` beside the other casting parts and register it in the blueprint list.
