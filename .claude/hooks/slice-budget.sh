@@ -58,11 +58,9 @@ case $model in
 esac
 
 block() { # GUARD MESSAGE
-  jq -nc --arg t "$(date -u +%FT%TZ)" --arg a "$id" --arg m "${model:-unknown}" --arg g "$1" --argjson n "$n" \
-    '{time: $t, agent: $a, model: $m, guard: $g, call: $n}' >>"$log" 2>/dev/null || {
-    mkdir -p "$(dirname "$log")" 2>/dev/null && jq -nc --arg t "$(date -u +%FT%TZ)" --arg a "$id" --arg m "${model:-unknown}" --arg g "$1" --argjson n "$n" \
-      '{time: $t, agent: $a, model: $m, guard: $g, call: $n}' >>"$log" 2>/dev/null
-  }
+  # The directory first: a failed `>>` prints before `2>/dev/null` applies.
+  mkdir -p "$(dirname "$log")" 2>/dev/null && jq -nc --arg t "$(date -u +%FT%TZ)" --arg a "$id" --arg m "${model:-unknown}" --arg g "$1" --argjson n "$n" \
+    '{time: $t, agent: $a, model: $m, guard: $g, call: $n}' >>"$log"
   echo "Blocked: $2" >&2
   exit 2
 }

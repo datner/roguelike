@@ -3,14 +3,8 @@
   // CLAUDE.md, .claude/skills and (through .opencode/plugins/harness.js) the
   // hooks carry over; this adds what they can't.
   "instructions": ["docs/memory/README.md", ".opencode/instructions.md"],
-  "mcp": {
-    "servers": {
-      "basic-memory": {
-        "type": "local",
-        "command": ["basic-memory", "mcp", "--project", "roguelike"]
-      }
-    }
-  },
+  // No basic-memory server: a second way into docs/ beside read and edit gave
+  // agents two views of one file, and in a worktree two different files.
   // Mirrors permissions.deny in .claude/settings.json.
   "permissions": [
     { "action": "shell", "resource": "cargo run*", "effect": "deny" },

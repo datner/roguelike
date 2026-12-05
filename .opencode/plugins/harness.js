@@ -12,8 +12,7 @@ const names = { shell: "Bash", read: "Read", edit: "Edit", write: "Write", patch
 // slice-budget.sh reads the tier from the model named in a Claude transcript.
 const tiers = { "slice-mechanical": "haiku" }
 
-const claudeName = (tool) =>
-  names[tool] ?? (tool.startsWith("basic-memory_") ? `mcp__basic-memory__${tool.slice("basic-memory_".length)}` : tool)
+const claudeName = (tool) => names[tool] ?? tool
 
 // One input per touched file: a patch names several.
 const claudeInputs = ({ tool, input = {} }) => {
@@ -52,7 +51,7 @@ export const runHooks = (phase, event) => {
           input: stdin,
           encoding: "utf8",
           timeout: timeout * 1000,
-          env: { ...process.env, CLAUDE_PROJECT_DIR: root },
+          env: { ...process.env, CLAUDE_PROJECT_DIR: root, HARNESS: "opencode" },
         })
         if (run.status === 2) {
           mkdirSync(state, { recursive: true })
@@ -72,9 +71,21 @@ export const runHooks = (phase, event) => {
   return context
 }
 
+// The dev shell, as direnv-env.sh gives Claude: a GUI frontend starts OpenCode
+// without it. A worktree nobody ran `direnv allow` in gets nothing.
+export const devShell = () => {
+  const run = spawnSync("direnv", ["export", "json"], { cwd: root, encoding: "utf8", timeout: 300_000 })
+  if (run.status !== 0 || !run.stdout.trim()) return {}
+  return Object.fromEntries(Object.entries(JSON.parse(run.stdout)).filter(([, value]) => value !== null))
+}
+
 export default {
   id: "roguelike.harness",
   async setup(ctx) {
+    await ctx.shell.hook("create.before", (event) => {
+      // The flag keeps /etc/zshenv from replacing the dev shell's PATH.
+      Object.assign(event.env, devShell(), { __NIX_DARWIN_SET_ENVIRONMENT_DONE: "1" })
+    })
     // Context from a PreToolUse hook has nowhere to go until the call returns.
     const pending = new Map()
     await ctx.tool.hook("execute.before", (event) => {

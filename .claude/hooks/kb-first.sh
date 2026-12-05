@@ -8,6 +8,9 @@
 #   the session has searched once.
 # Plans (`scripts/plans.sh`) and code stay open: a slice knows its files.
 input=$(cat) || exit 0
+# OpenCode has no knowledge-base server (one way into docs/: the files), so
+# there is no search to wait for.
+[[ ${HARNESS:-} == opencode ]] && exit 0
 command -v jq >/dev/null || exit 0
 
 session=$(jq -r '.session_id // empty' <<<"$input")
