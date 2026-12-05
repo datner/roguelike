@@ -3,7 +3,7 @@ title: bottoms
 permalink: roguelike/plans/bottoms
 type: plan
 status: open
-open_slices: 5
+open_slices: 4
 ---
 
 # Plan: bottoms
@@ -41,7 +41,7 @@ It is also the first ending's groundwork (the GDD's "The first ending is simple:
 
 ## Slices
 
-### 1. A bottom's own entries — open (mechanical)
+### 1. A bottom's own entries — done (mechanical)
 
 Needs: none
 

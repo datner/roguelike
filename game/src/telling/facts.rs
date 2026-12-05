@@ -859,8 +859,11 @@ fn new_here(
         && !dungeon
             .encounters
             .iter()
-            .filter(|encounter| encounter.in_phase(phase))
-            .filter(|encounter| (1..floor).any(|above| encounter.on_floor(above) > 0))
+            .filter(|encounter| {
+                (1..floor).any(|above| {
+                    encounter.stands_on(dungeon, phase, above) && encounter.on_floor(above) > 0
+                })
+            })
             .any(|encounter| {
                 encounter
                     .lineup()

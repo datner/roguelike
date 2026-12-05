@@ -487,6 +487,7 @@ mod tests {
             per_floor: 0,
             phases: vec!["Embers".into()],
             blueprint: Some(blueprint.into()),
+            bottom: false,
         };
         let dungeon = crate::dungeon::Dungeon {
             encounters: Vec::new(),

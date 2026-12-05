@@ -671,7 +671,11 @@ impl GameState {
                 self.give(spawned, crate::entity::Dozing);
             }
         }
-        for encounter in dungeon.encounters.iter().filter(|e| e.in_phase(&phase)) {
+        for encounter in dungeon
+            .encounters
+            .iter()
+            .filter(|e| e.stands_on(&dungeon, &phase, floor))
+        {
             for _ in 0..encounter.on_floor(floor) {
                 if !self.place(encounter, from)? {
                     break;
@@ -683,7 +687,7 @@ impl GameState {
         let here: Vec<_> = dungeon
             .items
             .iter()
-            .filter(|scatter| scatter.in_phase(&phase))
+            .filter(|scatter| scatter.stands_on(&dungeon, &phase, floor))
             .collect();
         let any = here
             .iter()

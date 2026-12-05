@@ -85,6 +85,25 @@ impl Dungeon {
     /// The materials of here, by blueprint id: every material its named scatters lay in
     /// `phase`, plus every material its encounters in `phase` yield (docs/plans/finds.md).
     /// What a signature find is made from, so the phase leans the finds through data only.
+    /// The `lineup()` names of the bottom guardians in `phase`, in file order.
+    pub fn bottom_guardians(&self, phase: &str) -> Vec<&str> {
+        self.encounters
+            .iter()
+            .filter(|encounter| encounter.bottom && encounter.in_phase(phase))
+            .flat_map(|encounter| encounter.lineup())
+            .collect()
+    }
+
+    /// The blueprints of the bottom relics in `phase`, in file order; a scatter
+    /// naming none is skipped.
+    pub fn bottom_relics(&self, phase: &str) -> Vec<&str> {
+        self.items
+            .iter()
+            .filter(|scatter| scatter.bottom && scatter.in_phase(phase))
+            .filter_map(|scatter| scatter.blueprint.as_deref())
+            .collect()
+    }
+
     pub fn materials(&self, phase: &str, blueprints: &Blueprints) -> Vec<BlueprintId> {
         let is_material = |name: &str| {
             blueprints.get(name).is_some_and(|found| {
@@ -137,6 +156,9 @@ pub struct Scatter {
     /// none picks each from every item that can be found lying about.
     #[serde(default)]
     pub blueprint: Option<String>,
+    /// Places on a dungeon's bottom floor only (docs/plans/bottoms.md); a bottom's guardian or relic.
+    #[serde(default)]
+    pub bottom: bool,
 }
 
 impl Scatter {
@@ -146,6 +168,11 @@ impl Scatter {
 
     pub fn in_phase(&self, phase: &str) -> bool {
         self.phases.is_empty() || self.phases.iter().any(|p| p == phase)
+    }
+
+    /// Whether it turns up on `floor` of `dungeon` in `phase`. Rolls nothing.
+    pub fn stands_on(&self, dungeon: &Dungeon, phase: &str, floor: u32) -> bool {
+        self.in_phase(phase) && (!self.bottom || dungeon.is_bottom(floor))
     }
 }
 
@@ -241,6 +268,9 @@ pub struct Encounter {
     /// `Dozing`, the rest stand about awake.
     #[serde(default)]
     pub asleep: bool,
+    /// Places on a dungeon's bottom floor only (docs/plans/bottoms.md); a bottom's guardian or relic.
+    #[serde(default)]
+    pub bottom: bool,
 }
 
 /// `count` creatures of `blueprint` in a group.
@@ -355,6 +385,7 @@ impl Encounter {
             phases: Vec::new(),
             at: Spot::Open,
             asleep: false,
+            bottom: false,
         }
     }
 
@@ -368,6 +399,11 @@ impl Encounter {
 
     pub fn in_phase(&self, phase: &str) -> bool {
         self.phases.is_empty() || self.phases.iter().any(|p| p == phase)
+    }
+
+    /// Whether it lives on `floor` of `dungeon` in `phase`. Rolls nothing.
+    pub fn stands_on(&self, dungeon: &Dungeon, phase: &str, floor: u32) -> bool {
+        self.in_phase(phase) && (!self.bottom || dungeon.is_bottom(floor))
     }
 
     /// The members one by one, front line first.
@@ -491,6 +527,58 @@ pub(crate) fn check(
             return Err(bad(format!("unknown phase {phase:?}")));
         }
     }
+    check_bottoms(dungeon, blueprints).map_err(bad)?;
+    Ok(())
+}
+
+/// A dungeon with bottom entries names one guardian and one relic in every phase, each a
+/// creature or an item. A dungeon with none is as it was.
+fn check_bottoms(dungeon: &Dungeon, blueprints: &Blueprints) -> Result<(), String> {
+    let any_bottom =
+        dungeon.encounters.iter().any(|e| e.bottom) || dungeon.items.iter().any(|s| s.bottom);
+    if !any_bottom {
+        return Ok(());
+    }
+    if dungeon
+        .items
+        .iter()
+        .any(|scatter| scatter.bottom && scatter.blueprint.is_none())
+    {
+        return Err("a bottom item must name its blueprint".into());
+    }
+    let has = |name: &str, part: fn(&ComponentDef) -> bool| {
+        blueprints
+            .get(name)
+            .is_some_and(|found| found.components.iter().any(part))
+    };
+    for phase in blueprints.phases() {
+        let guardians = dungeon.bottom_guardians(&phase.key);
+        if guardians.len() != 1 {
+            return Err(format!(
+                "phase {:?} needs exactly one bottom guardian, has {}",
+                phase.key,
+                guardians.len()
+            ));
+        }
+        let relics = dungeon.bottom_relics(&phase.key);
+        if relics.len() != 1 {
+            return Err(format!(
+                "phase {:?} needs exactly one bottom relic, has {}",
+                phase.key,
+                relics.len()
+            ));
+        }
+        for name in guardians {
+            if !has(name, |part| matches!(part, ComponentDef::Health(_))) {
+                return Err(format!("bottom guardian {name:?} is not a creature"));
+            }
+        }
+        for name in relics {
+            if !has(name, |part| matches!(part, ComponentDef::Item)) {
+                return Err(format!("bottom relic {name:?} is not an item"));
+            }
+        }
+    }
     Ok(())
 }
 
@@ -527,6 +615,7 @@ pub(crate) mod tests {
                 per_floor: 0,
                 phases: Vec::new(),
                 blueprint: None,
+                bottom: false,
             }],
         }
     }
@@ -581,6 +670,204 @@ pub(crate) mod tests {
         assert!(
             matches!(loaded, Err(BlueprintError::BadDungeon { why, .. }) if why.contains("Grail"))
         );
+    }
+
+    /// `test_dungeon` plus a bottom guardian and relic in each of `Still` and `Embers`.
+    fn with_bottoms(dungeon: Dungeon) -> Dungeon {
+        let mut dungeon = dungeon;
+        for phase in ["Still", "Embers"] {
+            dungeon.encounters.push(Encounter {
+                bottom: true,
+                phases: vec![phase.into()],
+                ..Encounter::of(&[("GoblinShaman", 1)], 1)
+            });
+            dungeon.items.push(Scatter {
+                count: 1,
+                per_floor: 0,
+                phases: vec![phase.into()],
+                blueprint: Some("Shiv".into()),
+                bottom: true,
+            });
+        }
+        dungeon
+    }
+
+    fn load(dungeon: Dungeon) -> Result<Blueprints, BlueprintError> {
+        crate::state::tests::test_blueprints()
+            .with_dungeons(BTreeMap::from([("Lair".to_string(), dungeon)]))
+    }
+
+    fn count_named(state: &crate::state::GameState, noun: &str) -> usize {
+        state
+            .world
+            .query::<&crate::entity::Name>()
+            .iter()
+            .filter(|name| name.0 == noun)
+            .count()
+    }
+
+    #[test]
+    fn bottom_entry_stands_only_on_the_bottom_floor() {
+        for floors in [1, 2] {
+            let dungeon = with_bottoms(Dungeon {
+                floors,
+                encounters: vec![],
+                items: vec![],
+                ..test_dungeon()
+            });
+            let blueprints = crate::state::tests::test_blueprints()
+                .with_dungeons(BTreeMap::from([("Test".to_string(), dungeon)]))
+                .unwrap();
+            let state = crate::state::GameState::new(5, blueprints).unwrap();
+            let on_bottom = floors == 1;
+            assert_eq!(
+                count_named(&state, "goblin shaman"),
+                usize::from(on_bottom),
+                "floors {floors}"
+            );
+            assert_eq!(
+                count_named(&state, "shiv"),
+                usize::from(on_bottom),
+                "floors {floors}"
+            );
+        }
+    }
+
+    #[test]
+    fn bottom_entry_stands_on_checks_phase_and_floor() {
+        let dungeon = Dungeon {
+            floors: 3,
+            ..test_dungeon()
+        };
+        let encounter = Encounter {
+            bottom: true,
+            phases: vec!["Embers".into()],
+            ..Encounter::of(&[("Goblin", 1)], 1)
+        };
+        let scatter = Scatter {
+            count: 1,
+            per_floor: 0,
+            phases: vec!["Embers".into()],
+            blueprint: Some("Shiv".into()),
+            bottom: true,
+        };
+        assert!(encounter.stands_on(&dungeon, "Embers", 3));
+        assert!(!encounter.stands_on(&dungeon, "Embers", 2));
+        assert!(!encounter.stands_on(&dungeon, "Still", 3));
+        assert!(scatter.stands_on(&dungeon, "Embers", 3));
+        assert!(!scatter.stands_on(&dungeon, "Embers", 2));
+        assert!(!scatter.stands_on(&dungeon, "Still", 3));
+        assert!(Encounter::of(&[("Goblin", 1)], 1).stands_on(&dungeon, "Still", 2));
+    }
+
+    #[test]
+    fn bottom_entry_names_follow_the_phase() {
+        let mut dungeon = test_dungeon();
+        dungeon.encounters.push(Encounter {
+            bottom: true,
+            phases: vec!["Still".into()],
+            ..Encounter::of(&[("GoblinShaman", 1)], 1)
+        });
+        dungeon.encounters.push(Encounter {
+            bottom: true,
+            phases: vec!["Embers".into()],
+            ..Encounter::of(&[("Goblin", 1)], 1)
+        });
+        dungeon.items = vec![
+            Scatter {
+                count: 1,
+                per_floor: 0,
+                phases: vec!["Still".into()],
+                blueprint: Some("Shiv".into()),
+                bottom: true,
+            },
+            Scatter {
+                count: 1,
+                per_floor: 0,
+                phases: Vec::new(),
+                blueprint: Some("Bone".into()),
+                bottom: true,
+            },
+        ];
+        assert_eq!(dungeon.bottom_guardians("Still"), vec!["GoblinShaman"]);
+        assert_eq!(dungeon.bottom_guardians("Embers"), vec!["Goblin"]);
+        assert_eq!(dungeon.bottom_relics("Still"), vec!["Shiv", "Bone"]);
+        assert_eq!(dungeon.bottom_relics("Embers"), vec!["Bone"]);
+    }
+
+    #[test]
+    fn bottom_entry_dungeon_with_every_phase_covered_loads() {
+        assert!(load(with_bottoms(test_dungeon())).is_ok());
+    }
+
+    #[test]
+    fn bottom_entry_load_fails_without_a_guardian_in_a_phase() {
+        let mut dungeon = with_bottoms(test_dungeon());
+        dungeon
+            .encounters
+            .retain(|e| !(e.bottom && e.in_phase("Embers")));
+        assert!(matches!(
+            load(dungeon),
+            Err(BlueprintError::BadDungeon { why, .. })
+                if why.contains("Embers") && why.contains("guardian")
+        ));
+    }
+
+    #[test]
+    fn bottom_entry_load_fails_with_two_guardians_in_a_phase() {
+        let mut dungeon = with_bottoms(test_dungeon());
+        dungeon.encounters.push(Encounter {
+            bottom: true,
+            ..Encounter::of(&[("Goblin", 1)], 1)
+        });
+        assert!(matches!(
+            load(dungeon),
+            Err(BlueprintError::BadDungeon { why, .. }) if why.contains("guardian")
+        ));
+    }
+
+    #[test]
+    fn bottom_entry_load_fails_without_a_relic_in_a_phase() {
+        let mut dungeon = with_bottoms(test_dungeon());
+        dungeon.items.retain(|s| !(s.bottom && s.in_phase("Still")));
+        assert!(matches!(
+            load(dungeon),
+            Err(BlueprintError::BadDungeon { why, .. })
+                if why.contains("Still") && why.contains("relic")
+        ));
+    }
+
+    #[test]
+    fn bottom_entry_load_fails_when_a_guardian_is_no_creature() {
+        let mut dungeon = with_bottoms(test_dungeon());
+        let first = dungeon.encounters.iter_mut().find(|e| e.bottom).unwrap();
+        first.members[0].blueprint = "Shiv".into();
+        assert!(matches!(
+            load(dungeon),
+            Err(BlueprintError::BadDungeon { why, .. }) if why.contains("creature")
+        ));
+    }
+
+    #[test]
+    fn bottom_entry_load_fails_when_a_relic_is_no_item() {
+        let mut dungeon = with_bottoms(test_dungeon());
+        let first = dungeon.items.iter_mut().find(|s| s.bottom).unwrap();
+        first.blueprint = Some("Goblin".into());
+        assert!(matches!(
+            load(dungeon),
+            Err(BlueprintError::BadDungeon { why, .. }) if why.contains("item")
+        ));
+    }
+
+    #[test]
+    fn bottom_entry_load_fails_when_a_relic_names_no_blueprint() {
+        let mut dungeon = with_bottoms(test_dungeon());
+        let first = dungeon.items.iter_mut().find(|s| s.bottom).unwrap();
+        first.blueprint = None;
+        assert!(matches!(
+            load(dungeon),
+            Err(BlueprintError::BadDungeon { why, .. }) if why.contains("must name")
+        ));
     }
 
     /// The first floor of the caves in `phase`, from camp, by its stairs.
