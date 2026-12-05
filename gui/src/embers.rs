@@ -32,17 +32,15 @@ pub struct Ember {
     pub alpha: f32,
 }
 
-/// Splitmix64 of the flame, its slot and which number is asked for, mapped to
-/// `[0, 1)`.
+/// The flame's, its slot's and which number's hash, the look's mixer over
+/// them, mapped to `[0, 1)`.
 fn hash(seq: u64, n: i64, k: u64) -> f32 {
-    let mut z = seq
-        .wrapping_mul(0x9E37_79B9_7F4A_7C15)
-        .wrapping_add((n as u64).wrapping_mul(0xBF58_476D_1CE4_E5B9))
-        .wrapping_add(k.wrapping_mul(0x94D0_49BB_1331_11EB));
-    z = z.wrapping_add(0x9E37_79B9_7F4A_7C15);
-    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-    z ^= z >> 31;
+    let z = crate::hash::mix(
+        seq.wrapping_mul(0x9E37_79B9_7F4A_7C15)
+            .wrapping_add((n as u64).wrapping_mul(0xBF58_476D_1CE4_E5B9))
+            .wrapping_add(k.wrapping_mul(0x94D0_49BB_1331_11EB))
+            .wrapping_add(0x9E37_79B9_7F4A_7C15),
+    );
     (z >> 40) as f32 / (1u32 << 24) as f32
 }
 

@@ -1254,17 +1254,14 @@ fn streaks(painter: &Painter, who: SpawnSeq, t: f32) {
     }
 }
 
-/// A fixed mix of three numbers (splitmix64's finaliser): look only, never an
-/// RNG.
+/// A fixed mix of three numbers: look only, never an RNG.
 fn hash(who: SpawnSeq, edge: u64, k: u64) -> u64 {
-    let mut z = who
-        .0
-        .wrapping_mul(0x9E37_79B9_7F4A_7C15)
-        .wrapping_add(edge << 32)
-        .wrapping_add(k);
-    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-    z ^ (z >> 31)
+    crate::hash::mix(
+        who.0
+            .wrapping_mul(0x9E37_79B9_7F4A_7C15)
+            .wrapping_add(edge << 32)
+            .wrapping_add(k),
+    )
 }
 
 #[cfg(test)]

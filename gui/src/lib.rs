@@ -16,5 +16,7 @@ pub mod sound;
 pub mod sprites;
 pub mod theme;
 
+mod hash;
+
 #[cfg(test)]
 mod testing;
