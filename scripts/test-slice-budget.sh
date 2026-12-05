@@ -34,6 +34,10 @@ expect() { # NAME WANT GOT
   fi
 }
 
+# Parallel calls are all counted.
+for i in {1..20}; do call p1 sonnet Read "{\"file_path\":\"/p/$i\"}" >/dev/null & done
+wait
+expect "20 parallel calls counted" 20 "$(cat "$SLICE_BUDGET_STATE/p1/n")"
 # Haiku: call 20 with no edit is blocked.
 pad h1 haiku 19
 expect "haiku call 20 no edit" 2 "$(call h1 haiku Read '{"file_path":"/x/20"}')"

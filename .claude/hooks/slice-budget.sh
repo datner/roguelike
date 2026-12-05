@@ -22,6 +22,17 @@ dir="$root/${id//[^A-Za-z0-9_-]/_}"
 mkdir -p "$dir" 2>/dev/null || exit 0
 log="${SLICE_GUARDS_LOG:-$(cd "$(dirname "$0")/.." 2>/dev/null && pwd)/state/slice-guards.jsonl}"
 
+# Parallel tool calls run this hook at once; unlocked, one reads `n` while
+# another has truncated it and the count restarts at 1. After about a second
+# of waiting, count unlocked: a stale lock must not stop the agent.
+for _ in {1..50}; do
+  if mkdir "$dir/lock" 2>/dev/null; then
+    trap 'rmdir "$dir/lock" 2>/dev/null' EXIT
+    break
+  fi
+  sleep 0.02
+done
+
 n=$(cat "$dir/n" 2>/dev/null)
 [[ $n =~ ^[0-9]+$ ]] || n=0
 n=$((n + 1))
