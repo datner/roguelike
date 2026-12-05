@@ -3,7 +3,7 @@ title: entity lifetime
 permalink: roguelike/plans/entity-lifetime
 type: plan
 status: open
-open_slices: 3
+open_slices: 1
 ---
 
 # Plan: entity lifetime
