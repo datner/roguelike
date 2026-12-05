@@ -23,7 +23,7 @@ How to write one: the `knowledge-base` skill.
 - [[Keep the knowledge base current]] — design answers go into their ADR/plan the same turn; each slice updates the docs for what it changed
 - [[Keyboard-first controls]] — mouse only complements keyboard flows
 - [[One concern per part]] — language/display data get their own component or entry, in the same file unless the words are a body or have no one home
-- [[OpenCode and T3 Code harness parity]] — OpenCode runs the Claude hooks through a plugin; only mechanical slices have an agent there
+- [[OpenCode and T3 Code harness parity]] — OpenCode runs the Claude hooks through a plugin; every tier dispatches there to its provider's copy of its model, and basic-memory is the one way into docs on both harnesses
 - [[Plan the whole task]] — a requested plan covers every slice
 - [[Ponytail mode off]] — don't re-enable; offer the audit after big features
 - [[Slices by tier]] — tag slices mechanical/development/design; Haiku/Sonnet/Opus; make as many mechanical as can be; scout a mechanical slice's sites first, mechanical means written-out work with a body, never a tail alone, ~25 calls max; trip one tier up, split past design; dispatch on a Sonnet main session; images are looked at by Haiku only

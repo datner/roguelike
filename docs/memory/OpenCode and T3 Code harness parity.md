@@ -1,7 +1,7 @@
 ---
 title: OpenCode and T3 Code harness parity
 type: memory
-summary: OpenCode runs the Claude hooks through a plugin; only mechanical slices have an agent there
+summary: OpenCode runs the Claude hooks through a plugin; every tier dispatches there to its provider's copy of its model, and basic-memory is the one way into docs on both harnesses
 permalink: roguelike/memory/open-code-and-t3-code-harness-parity
 ---
 
@@ -10,12 +10,13 @@ permalink: roguelike/memory/open-code-and-t3-code-harness-parity
 ## Observations
 
 - [rule] OpenCode runs the Claude hooks through `.opencode/plugins/harness.js`; change a rule in `.claude/`, never copy it.
-- [rule] Only mechanical slices are dispatched to OpenCode; development and design stay on Claude until a trial moves them.
-- [why] OpenCode 2.x has no LSP, and its cheap models are what save Claude quota.
-- [rule] One way into `docs/` per agent: OpenCode has no basic-memory server, only `rg`, `scripts/doc.sh`, `read` and `edit`.
-- [why] Mixing `bm_edit` with `Edit`, and `bm_search`/`bm_read` with `Read`, gives an agent mixed readings of the same docs.
+- [rule] Every tier dispatches to the provider's copy of its model: `mechanical` to `opencode-go/claude-haiku-5-5`, `development` to `opencode/claude-sonnet-5-5` until slice 7 finds a Go model, `design` stays on the main session.
+- [why] `opencode-go/*` is a subscription and `opencode/*` is per-token, so Go carries every dispatch it has the model for and Zen pays only where it does not.
+- [rule] basic-memory is the one way into `docs/` on both harnesses: `bm_search`, `bm_read`, `bm_context` and `bm_edit` through Code Mode, with `rg` and `scripts/doc.sh` for plain text only.
+- [why] The server is configured in `opencode.jsonc`, so the mixed-readings risk now argues for the knowledge base, not against it.
 - [rule] A writing child gets a worktree of its own and the main session keeps the main checkout: the owner reversed the one-checkout rule for dispatches on 2026-12-05, once cloning `target/` answered its cost. Read-only children need no worktree.
 - [why] Two children editing and committing in one checkout collide, and an APFS clone of the 12G `target/` costs no disk, where a shared `CARGO_TARGET_DIR` would make every child rebuild the workspace over the others.
+- [apply] Dispatch by tier: `mechanical` → `opencode-go/claude-haiku-5-5` (Go); `development` → `opencode/claude-sonnet-5-5` (Zen) until slice 7; `design` → the main session, `claude-agent/claude-opus-5` (Claude subscription). Children never run design.
 - [apply] To trial a model on finished slices: `scripts/replay-base.sh NAME COMMIT` per slice, then `delegate_task` with `isolation: "worktree"`, the brief: a `Tier: mechanical|development|design` line on its own (the plugin sets the slice budget from it), `direnv allow`, `git reset --hard replay/NAME`, the plan, the slice and the scouted `Sites:`.
 - [apply] `CLAUDE.md` and `.claude/skills` are read by OpenCode as they are: no `AGENTS.md`.
 - [apply] OpenCode hook refusals are logged to `.claude/state/opencode-blocks.jsonl`; `scripts/friction.sh` does not read it yet.
@@ -27,3 +28,4 @@ permalink: roguelike/memory/open-code-and-t3-code-harness-parity
 ## Relations
 
 - relates_to [[Memory]]
+- relates_to [[opencode-harness]]

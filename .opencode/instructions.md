@@ -17,6 +17,8 @@ The project instructions are written for Claude Code. Here:
   `blocked`; do not work around it.
 - A brief with a `Tier:` line makes you the slice agent: read
   `.claude/agents/Slice.md` and follow it, as that tier.
+- Independent tool calls go in one `execute` call (Code Mode `Promise.allSettled`),
+  which costs one turn instead of several.
 
 ## Dispatch
 

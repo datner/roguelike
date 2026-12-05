@@ -3,7 +3,7 @@ permalink: roguelike/plans/opencode-harness
 title: opencode-harness
 type: plan
 status: open
-open_slices: 6
+open_slices: 5
 ---
 
 # Plan: dispatching from OpenCode, off the Claude subscription
@@ -176,7 +176,7 @@ Done when: the hook run with `HARNESS=opencode` on an rg for `fn foo` prints a n
 `scripts/item.sh` and `ast-grep` and not `ToolSearch`, the same run without `HARNESS` prints
 today's note unchanged, and the slice is marked done and committed.
 
-### 6. The notes say how dispatch works now — open (mechanical)
+### 6. The notes say how dispatch works now — done (mechanical)
 
 Needs: none
 
