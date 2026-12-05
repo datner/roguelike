@@ -1,6 +1,6 @@
 ---
 name: add-spell
-description: Recipe for magic in the game crate — a new spell, a new discipline (a way to pay for casting such as mana, heat, reagents or HP), or a new spell payload or shape (area, cone, summon). Use whenever a task touches `spell.rs`, casting, or a slice of `docs/plans/spells.md`.
+description: Recipe for magic in the game crate — a new spell, a new discipline (a way to pay for casting such as mana, heat, reagents or HP), or a new spell payload or shape (area, cone, summon). Use whenever a task touches `spell/mod.rs`, casting, or a slice of `docs/plans/spells.md`.
 ---
 
 # Spells and disciplines
