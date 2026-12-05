@@ -58,7 +58,7 @@ fuller, cheaper briefs — not from running many children at once.
 - [decision] **One dispatch may carry several mechanical slices of the same plan when their sites do not overlap.** The brief lists them in order and the child commits each separately.
 - [why] A child re-reads `CLAUDE.md`, the plan and its sites on every dispatch, so three small slices in one brief cost far less than three briefs, and no parallelism is needed to get it.
 - [decision] **Fanning out writing children is gated on the owner's word, and nothing here assumes it.** Everything above works in the one checkout, one writing child at a time.
-- [why] Parallel children need a worktree each, which the one-checkout rule forbids, and the gain is smaller than it looks because their `check.sh` runs serialise on the shared `target` lock.
+- [why] Parallel children need a worktree each, which the one-checkout rule forbids, and each one pays its own build of the workspace's crates into a `target` directory that is 12G in this checkout.
 
 ## Slices
 
@@ -167,13 +167,27 @@ Needs: 4
 Gated: do not start before the owner has reversed the one-checkout rule for dispatches. Runs in the
 main session.
 
-- Measure before building: time one `scripts/check.sh --changed` in a second worktree sharing
-  `CARGO_TARGET_DIR` with the main checkout, and one with a target directory of its own.
-  Why: a shared target serialises every child's check on cargo's lock, and a private one pays a
-  full build of the egui and wgpu tree, so the fan-out that pays may be two, not five.
+- Never point two worktrees at one `CARGO_TARGET_DIR`.
+  Why: an artifact's name carries no hash of its source, so each tree's build of `game`, `front`,
+  `gui` and `bench` overwrites the other's and both rebuild on every turn; what is worth sharing is
+  the crates.io tree, which is identical across trees, not the workspace's own crates.
+- Seed each worktree's own `target/` — cargo's default, `$PWD/target` — by cloning the main
+  checkout's: `/bin/cp -c -R target "$wt/target"`, or `cp --reflink=always -R` with the dev shell's
+  coreutils. Measured on this machine: 300M cloned in 4ms and cost no disk, against 12G for the
+  real directory and 75G free, so a plain copy per child is not affordable and a clone is free.
+- Expect the clone to carry the dependency tree and not the workspace: `git worktree add` writes
+  fresh mtimes, and cargo's fingerprints are mtime-based, so egui and wgpu are reused while the
+  four workspace crates rebuild once per worktree.
+- Measure the three: `scripts/check.sh --changed` in a seeded worktree, in an empty one, and in the
+  main checkout. If the workspace rebuild dominates, set `RUSTC_WRAPPER=sccache` and
+  `CARGO_INCREMENTAL=0` in the worktree's environment alone, so children compiling the same
+  baseline hit one cache and the owner's incremental builds are untouched; add `sccache` to the
+  dev shell if so.
 - If the measurement holds up, add `scripts/fan.sh NAME`: a worktree per child from
-  `tools.opencode.worktree_create`, `direnv allow` in it, the target directory the measurement
-  chose, and a line saying how to land it by rebase.
+  `tools.opencode.worktree_create`, `direnv allow` in it, the seeded `target/`, and a line saying
+  how to land it by rebase.
+- Delete a child's worktree when its work lands, and say in `fan.sh` that a stale clone drifts from
+  the main checkout as both build.
 - Land children one at a time by rebase onto `main`, never a merge commit, and run the whole
   `scripts/check.sh` after the last.
 - Record in this plan what fan-out paid, and what the review load was in main-session turns.
