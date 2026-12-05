@@ -127,8 +127,8 @@ judges it when the slice is written; the main session sends the slice to that mo
   Sonnet does those in passing for less than a Haiku slice of its own.
 - Count a slice's calls when writing it: about 10 of overhead (the slice, one `item.sh`, two
   `cargo check`s, `check.sh --changed`, the commit, the report), one Read per file area and one
-  Edit per site. Over about 30 expected, split it in two; size never raises a tier, only problem solving or immersive writing does. Why: 40 is Haiku's
-  budget, and a compile error costs two or three more. The replay of `vaults` slice 3 (15 sites
+  Edit per site. The count is not a limit: size never raises a tier, only problem solving or immersive writing
+  does, and a job that needs a massive context is split. The replay of `vaults` slice 3 (15 sites
   in 7 files) took 40: 16 before its first edit, 13 of them Reads.
 - Before sending a `mechanical` slice, the main session scouts it. Why: the Haiku runs of
   `vaults` and `first-hour` spent 17 to 31 of their 40 calls orienting (finding sites, guessing
@@ -157,7 +157,12 @@ judges it when the slice is written; the main session sends the slice to that mo
 - If a slice trips out of `mechanical` on a judgement a tool could make (finding the sites,
   checking a rule held), add the tool (a script, an ast-grep rule, a query in the plan) rather
   than tagging future slices like it `development`.
-- A slice trips upward, one tier at a time. The agent stops at its tier's budget, or when
+- Haiku's cap is a checkpoint, not a size limit: it is there because Haiku is prone to going on
+  adventures. When a `mechanical` run stops at it, review the direction of the work, then send
+  it another pass, or elevate it, or make the changes yourself. A straightforward job that needs
+  no massive context can run to hundreds of calls on Haiku.
+- A slice trips upward, one tier at a time (a `mechanical` cap stop only if that review says
+  so). The agent stops at its tier's budget, or when
   `check.sh` has failed twice, or when it meets a choice the plan does not make; it leaves its
   work uncommitted in the tree and reports `blocked: tier` with what is done and what is not.
   The main session then judges the slice for the next tier (it is not sent up blindly: a

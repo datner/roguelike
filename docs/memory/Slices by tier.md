@@ -4,7 +4,7 @@ type: memory
 permalink: roguelike/memory/slices-by-tier
 summary: tag slices mechanical/development/design; Haiku/Sonnet/Opus; make as many
   mechanical as can be; scout a mechanical slice's sites first, mechanical means written-out
-  work with a body, never a tail alone, ~25 calls max; trip one tier up, split past
+  work with a body, never a tail alone, the call cap is a checkpoint; trip one tier up, split past
   design; dispatch on a Sonnet main session; images are looked at by Haiku only
 ---
 
@@ -23,7 +23,7 @@ Every slice in a plan is tagged `mechanical`, `development` or `design` and is s
 - [rule] Scout every `mechanical` slice before sending it: one `item.sh --range` in the main session when all sites are named items, else a Haiku `Explore` with the README's scout brief; paste its lines into the brief as `Sites:`. A missing site means fix the plan first.
 - [rule] `mechanical` means writing the code, as opposed to solving a complex problem (owner, 2026-12-05: the old definition was too narrow): choices made and sites named, not every line written out. A slice that must solve something is `development` and keeps its own tail (`mod` line, docs, regenerated files). Never a slice of the tail alone.
 - [why] The owner (2026-11-28): handing Haiku only data, docs and regenerated files is busywork the delegator already did while writing the brief; a slice's ~15 calls of overhead outweigh a 2–3 edit tail.
-- [rule] A mechanical slice is planned at ~15 calls of overhead plus one per site; over ~25 it is split in two. Tier measures complexity only (problem solving, immersive writing), never size (owner, 2026-12-05). Don't have a dearer agent read the project to write out what the mechanical child would read anyway.
+- [rule] Haiku's 80-call cap is a checkpoint against adventures, not a size limit (owner, 2026-12-05): review the direction, then send another pass, elevate, or fix it yourself. Straightforward work without a massive context can be 600 calls on Haiku; split only for context. Tier measures complexity only (problem solving, immersive writing), never size (owner, 2026-12-05). Don't have a dearer agent read the project to write out what the mechanical child would read anyway.
 - [why] In `vaults` and `first-hour`, 3 of 6 mechanical slices tripped and Haiku spent 17–31 of 40 calls orienting; pushing every slice up a tier would waste the cheap model, so the orienting moved to a cheap scout instead.
 - [rule] Looking at images (shots, mocks, references) goes to a Haiku agent with a question to answer ("is the rim drawn on every chasm edge?"), never to the main session or a Sonnet/Opus slice; it returns the answer in words. Plans say which steps are image checks and send them to Haiku.
 - [why] The owner (2026-11-30): images are the dearest input, and judging a shot against a written rule is a cheap model's work.
