@@ -20,6 +20,8 @@ permalink: roguelike/memory/open-code-and-t3-code-harness-parity
 - [apply] OpenCode hook refusals are logged to `.claude/state/opencode-blocks.jsonl`; `scripts/friction.sh` does not read it yet.
 - [apply] Under a T3 full-access `delegate_task`, `opencode.jsonc`'s `deny` rules do not hold (a `git push` went through, 2026-12-05): `.claude/hooks/block-opencode-denied.sh` is what refuses there, so a new deny goes into both.
 - [apply] Trial of 2026-12-05 (vaults 3, first-hour 6, fixed-lights 6 on `glm-5.3-flash`): all three committed with no budget guard fired; 54, 39 and 33 tool calls, 15, 7 and 20 minutes. The dispatch rule was left unchanged.
+- [apply] Development trial of 2026-12-05 (`glm-5.3` high): `finds` 2 and 3 ended `blocked: tier` (80 calls unverified; 50 with no edit); `vaults` 5 committed in 75 of 80, judged usable with fixes from reading the diff. Development stays on Claude.
+- [apply] In OpenCode a command can die with `opencode-pty request timed out`, and the repeat guard then refuses the retry: fix that before the next trial.
 
 ## Relations
 
