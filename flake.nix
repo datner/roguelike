@@ -88,6 +88,7 @@
             pkgs.ripgrep # scripts/connections.sh
             pkgs.ffmpeg # scripts/capture.sh
             pkgs.ast-grep # scripts/item.sh
+            pkgs.sccache # scripts/fan.sh: one compiler cache across fan worktrees
           ];
         };
       }

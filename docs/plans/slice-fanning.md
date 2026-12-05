@@ -164,7 +164,7 @@ Needs: none
 Done when: `scripts/check.sh docs` is green, `bm_search` with `categories: ["rule"]` for the
 spec-out pass returns the new line, and the slice is marked done and committed.
 
-### 6. Fanning writing children — open (design)
+### 6. Fanning writing children — done (design)
 
 Needs: 2
 
@@ -221,6 +221,17 @@ Done when: this plan holds both tables, and the slice is marked done and committ
   its page/report half could be its own slice once the runs exist. No other development slice is
   open, so the four-slice count waits. `spec` stays for slices whose gap is a site list only. The
   measured case this slice named, `bracket-follow-ups` 1, was already done.
+- **6** (2026-12-05): measured in a fan worktree with `cargo test -p <crate> --no-run` after
+  touching `game/src/lib.rs`. `game`: 31.9 s with an empty target, 26.8 s seeded, 5.7 s in the main
+  checkout. `gui`: 44.2 s empty, 24.7 s seeded. `gui` with `RUSTC_WRAPPER=sccache
+  CARGO_INCREMENTAL=0`: 23.7 s cold, 6.1 s warm. So seeding is worth about 20 s a build and
+  sccache is what removes the workspace rebuild: `sccache` is in the dev shell, `scripts/fan.sh
+  NAME` clones the target and prints the two exports, and `--land NAME` rebases and removes the
+  worktree. A script cannot call `tools.opencode.worktree_create`, so fan.sh uses `git worktree`
+  directly, beside the repo. The target was 44G, not the 12G this plan guessed; the clone shares
+  blocks so a child costs what it writes. Limit: 4 concurrent children, what this session ran
+  without trouble, and the owner may lower it. Review load: up to four children at once returned
+  one short report each, and the main session spent its turns on briefs, audits and commits.
 
 ## Out of scope
 
