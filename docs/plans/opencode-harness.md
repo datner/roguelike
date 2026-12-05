@@ -3,7 +3,7 @@ permalink: roguelike/plans/opencode-harness
 title: opencode-harness
 type: plan
 status: open
-open_slices: 7
+open_slices: 6
 ---
 
 # Plan: dispatching from OpenCode, off the Claude subscription
@@ -72,7 +72,7 @@ subscription. What stands in the way is harness plumbing, not model quality:
 
 ## Slices
 
-### 1. The slice and scout agents — open (mechanical)
+### 1. The slice and scout agents — done (mechanical)
 
 Needs: none
 

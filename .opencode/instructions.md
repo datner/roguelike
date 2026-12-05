@@ -17,3 +17,18 @@ The project instructions are written for Claude Code. Here:
   `blocked`; do not work around it.
 - A brief with a `Tier:` line makes you the slice agent: read
   `.claude/agents/Slice.md` and follow it, as that tier.
+
+## Dispatch
+
+A main session sends every slice to a child; only design stays in it.
+
+| Tier | Model dispatched to | Billed to |
+| --- | --- | --- |
+| `mechanical` | `opencode-go/claude-haiku-5-5` | the Go subscription |
+| `development` | `opencode/claude-sonnet-5-5`, until `opencode-harness` slice 7 picks a Go model | Zen per token |
+| `design` | the main session, `claude-agent/claude-opus-5` | the Claude subscription |
+
+- Pass `model` on every `subagent` call: an agent's frontmatter model is only
+  its default.
+- `slice` builds a slice (its brief carries a `Tier:` line of its own);
+  `scout` does reading jobs and returns findings only.
