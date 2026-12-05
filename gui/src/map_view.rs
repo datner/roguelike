@@ -109,10 +109,6 @@ pub fn screen_tile(state: &GameState, layout: &Layout, at: (i32, i32)) -> Option
     ((0..layout.width).contains(&x) && (0..layout.height).contains(&y)).then_some((x, y))
 }
 
-/// Each tile of lit ground is cut into this many sub-quads a side, so the
-/// falloff shows no tile edge and no diagonal crease.
-const CUTS: usize = 3;
-
 /// How strongly the light reaches the point `(fx, fy)` (in tiles, a tile's
 /// centre at its middle): bilinear between the four nearest tile centres, dark
 /// ones counting as none, so light fades smoothly across tile edges.
@@ -133,9 +129,14 @@ pub fn strength_at(light: &Grid<Option<Lit>>, fx: f32, fy: f32) -> f32 {
     top * (1.0 - ty) + bottom * ty
 }
 
-/// Adds the background of lit tile `(x, y)` to `mesh`: `CUTS` × `CUTS`
-/// sub-quads, each vertex lit by the interpolated strength. Only this tile's
-/// own area is covered, so an unlit tile (a wall) never glows from behind.
+/// How far apart, in strength (of 10 000), the levels a lit half tile snaps
+/// to are: wide enough that each step shows its edge.
+const BAND: f32 = 1_400.0;
+
+/// Adds the background of lit tile `(x, y)` to `mesh`: two flat halves, the
+/// shape of terminal cells, each as lit as its middle, to the nearest `BAND`.
+/// Only this tile's own area is covered, so an unlit tile (a wall) never
+/// glows from behind.
 fn add_lit_tile(
     mesh: &mut Mesh,
     rect: Rect,
@@ -144,24 +145,16 @@ fn add_lit_tile(
     bg: Rgb,
     lit: Lit,
 ) {
-    let first = u32::try_from(mesh.vertices.len()).unwrap_or(u32::MAX);
-    let side = CUTS + 1;
-    for j in 0..side {
-        for i in 0..side {
-            let (u, v) = (i as f32 / CUTS as f32, j as f32 / CUTS as f32);
-            let strength_bp = strength_at(light, x as f32 + u, y as f32 + v).round() as u32;
-            let at = rect.min + vec2(rect.width() * u, rect.height() * v);
-            mesh.colored_vertex(at, color(tint(bg, Lit { strength_bp, ..lit })));
-        }
-    }
-    let side = u32::try_from(side).unwrap_or(0);
-    for j in 0..CUTS as u32 {
-        for i in 0..CUTS as u32 {
-            let a = first + j * side + i;
-            let c = a + side;
-            mesh.add_triangle(a, a + 1, c + 1);
-            mesh.add_triangle(a, c + 1, c);
-        }
+    for half in 0..2 {
+        let u = 0.25 + 0.5 * half as f32;
+        let strength = strength_at(light, x as f32 + u, y as f32 + 0.5);
+        let strength_bp = ((strength / BAND).round() * BAND).min(10_000.0) as u32;
+        let size = vec2(rect.width() / 2.0, rect.height());
+        let at = rect.min + vec2(size.x * half as f32, 0.0);
+        mesh.add_colored_rect(
+            Rect::from_min_size(at, size),
+            color(tint(bg, Lit { strength_bp, ..lit })),
+        );
     }
 }
 
@@ -195,6 +188,8 @@ pub fn draw(
             let sprite = sprites
                 .zip(cell.sprite)
                 .and_then(|((atlas, elapsed), sprite)| atlas.uv(sprite, elapsed));
+            // The background stays put; what is drawn on it is pushed.
+            let rect = rect.translate(ripple::push(waves, (x, y)));
             if let Some(uv) = sprite {
                 let shade = lit.map_or(Rgb(255, 255, 255), |lit| tint(Rgb(255, 255, 255), lit));
                 images.push((fit(rect, atlas_cell(sprites)), uv, color(shade)));

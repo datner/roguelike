@@ -164,8 +164,9 @@ pub fn bottom(setup: &Setup) -> Result<Game, String> {
         )
     })?;
     let seed = setup.seed.unwrap_or_else(random_seed);
-    let mut state =
-        GameState::new(seed, blueprints).map_err(|err| format!("Failed to start a game: {err}"))?;
+    // The duelist: the first origin keeps shoving the guardian about.
+    let mut state = GameState::new_as(seed, blueprints, Some("Duelist"))
+        .map_err(|err| format!("Failed to start a game: {err}"))?;
     if !state.to_bottom() {
         return Err("No bottom with a guardian to go to.".to_string());
     }

@@ -197,7 +197,7 @@ part says nothing of it.
 
 ## What a mock shot is not
 
-- **The pool and its edge** are the game's now (slice 3): the mesh cuts each tile into 3 × 3 sub-quads and the strength is the 1.5th power of the linear falloff, nil at the edge (`game::fade`, `game::strength_bp`).
+- **The pool and its edge** are the game's now (slice 3): by the owner's ruling the mesh cuts each tile into two flat half-tile columns whose strength snaps to a few levels, so the pool shows stepped bands, not a smooth falloff (the mocks and older shots predate this); overlapping lights blend. The strength is the 1.5th power of the linear falloff, nil at the edge (`game::fade`, `game::strength_bp`).
 - **The chasm** is drawn in (110, 110, 170), brighter than the game's (70, 70, 120), and its rim
   is drawn by the game as well (slice 3: `render_layers`, `░` on the tiles beside lit ground).
 - **Blood and the struck tile** are laid on after the grade, and the blood is a mark with its
@@ -305,7 +305,7 @@ rules above (`scripts/shots.sh`, references in `gui/tests/snapshots/`):
   under them the whole map at the burst, for the streaks at the view's edges (thin lines, fading
   inside half a second). F3 and `--still` keep the `!`, unbobbing, and drop the rest.
   ![opening](../gui/tests/snapshots/opening.png)
-- `ripple` (plan `ripple`): a heavy blow's train of faint pale rings leaving a creature at 0.5, 1, 1.6 and 2.4 s, flat per half-tile column. The owner's ruling: it is not light, so rules 4 and 5 do not forbid it, and the game may look cool.
+- `ripple` (plan `ripple`): a heavy blow's faint pale ring leaving a creature at 0.3, 0.7, 1.2 and 1.8 s, flat per half-tile column, pushing the glyphs it crosses. The owner's ruling: it is not light, so rules 4 and 5 do not forbid it, and the game may look cool.
   ![ripple](../gui/tests/snapshots/ripple.png)
 
 The capture the 0.0 gate judges is `docs/look/capture.mp4`: thirty seconds on the fixture

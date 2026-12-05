@@ -22,6 +22,19 @@ use crate::theme::{BG, FG, TEXT};
 const HURT: Rgb = Rgb(230, 70, 70);
 const DAMAGE: Rgb = Rgb(240, 200, 90);
 
+/// The double of a struck thing that ripples: how long it lasts, how far off
+/// it starts in tiles and how solid.
+const GHOST: Duration = Duration::from_millis(500);
+const GHOST_OFF: f32 = 0.3;
+const GHOST_ALPHA: f32 = 0.45;
+/// How much bigger than the original the double is drawn.
+const GHOST_SCALE: f32 = 1.5;
+/// The double's tile, off the map: no word or mark follows it, and
+/// `draw_sliding` knows it by this.
+const DOUBLE: Tile = (i32::MIN, i32::MIN);
+/// The most its way turns from straight away from the visitor, either side.
+const GHOST_SPREAD: f32 = 80.0 * std::f32::consts::PI / 180.0;
+
 impl Effects {
     /// How far toward what it strikes, or away from what struck it, `who`
     /// standing on `at` is pushed at `clock` on the motion clock, in tiles;
@@ -55,7 +68,8 @@ impl Effects {
             if by == who && from == at && gone < LEAN {
                 push(lean(gone));
             }
-            if whom == who && struck == at {
+            // What ripples stands fast: it doubles instead (`ghost`).
+            if whom == who && struck == at && !self.ripples.iter().any(|&(tile, ..)| tile == at) {
                 push(
                     gone.checked_sub(CONTACT)
                         .map_or(0.0, |since| recoiled(weight, since)),
@@ -63,6 +77,27 @@ impl Effects {
             }
         }
         pushed
+    }
+
+    /// The faint double of what ripples on `at`, from its blow's contact: how
+    /// far off it in tiles, somewhere on the side away from `hero`, sliding
+    /// back as it fades, and its alpha. The latest blow's, when several are
+    /// still ringing.
+    fn ghost(&self, hero: Tile, at: Tile, now: Instant) -> Option<(f32, f32, f32)> {
+        let (gone, side) = self
+            .ripples
+            .iter()
+            .filter(|&&(tile, ..)| tile == at)
+            .filter_map(|&(_, start, _, side)| Some((now.checked_duration_since(start)?, side)))
+            .min_by_key(|&(gone, _)| gone)?;
+        if gone >= GHOST {
+            return None;
+        }
+        let left = 1.0 - gone.as_secs_f32() / GHOST.as_secs_f32();
+        let (dx, dy) = ((at.0 - hero.0) as f32, (at.1 - hero.1) as f32);
+        let way = dy.atan2(dx) + side * GHOST_SPREAD;
+        let far = GHOST_OFF * left;
+        Some((way.cos() * far, way.sin() * far, GHOST_ALPHA * left))
     }
 
     /// Whether the creature on `at` is struck at `clock`: a hit's flash.
@@ -204,7 +239,7 @@ impl Effects {
         let view = camera(state, layout.width, layout.height);
         self.ripples
             .iter()
-            .filter_map(|&(at, start, weight)| {
+            .filter_map(|&(at, start, weight, _)| {
                 let gone = now.checked_duration_since(start)?;
                 let (x, y) = view.world_to_screen(at);
                 Some(Wave {
@@ -285,6 +320,22 @@ impl Effects {
                 tile: creature.at,
                 flash,
                 alpha: 1.0,
+            });
+        }
+        let hero = game::fx::player_at(state);
+        for creature in &creatures {
+            let Some((dx, dy, alpha)) = hero.and_then(|hero| self.ghost(hero, creature.at, now))
+            else {
+                continue;
+            };
+            let (x, y) = creature.screen;
+            sliding.push(Sliding {
+                at: (x as f32 + dx, y as f32 + dy),
+                cell: creature.cell,
+                lit: light.get(x, y).copied().flatten(),
+                tile: DOUBLE,
+                flash: false,
+                alpha,
             });
         }
         for playing in &self.playing {
@@ -578,9 +629,16 @@ pub fn draw_sliding(
     sliding: &[Sliding],
     sprites: Option<(&Atlas, Duration)>,
 ) {
-    let font = map_font();
     for creature in sliding {
+        let scale = if creature.tile == DOUBLE {
+            GHOST_SCALE
+        } else {
+            1.0
+        };
+        let mut font = map_font();
+        font.size *= scale;
         let rect = layout.spot_rect(creature.at);
+        let rect = Rect::from_center_size(rect.center(), rect.size() * scale);
         if creature.flash {
             // Struck: reverse video, as a struck tile at rest.
             let fg = creature

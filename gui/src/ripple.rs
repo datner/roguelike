@@ -1,4 +1,4 @@
-//! The rings a blow sends out from a creature with `Ripples` (`Fx::Ripple`, docs/plans/ripple.md), shaped after opencode's `go-upsell-art.ts`: a slow, faint train of three, each a soft crest and a long tail, coloured flat a terminal cell at a time. A pure function of the distance and the time since the blow, so several add up. It is no light (the owner's ruling), so it is not shaded by any.
+//! The ring a blow sends out from a creature with `Ripples` (`Fx::Ripple`, docs/plans/ripple.md), shaped after opencode's `go-upsell-art.ts`: slow and faint, a soft crest and a long tail, coloured flat a terminal cell at a time, pushing the glyphs it crosses. A pure function of the distance and the time since the blow, so several add up. It is no light (the owner's ruling), so it is not shaded by any.
 
 use std::time::Duration;
 
@@ -16,12 +16,13 @@ const TAIL: f32 = 4.75;
 const REACH: f32 = 14.0;
 const CREST_AMP: f32 = 0.55;
 const TAIL_AMP: f32 = 0.16;
-/// One ring's life, and the rings of a blow, a third of a life apart.
+/// The ring's life.
 const LIFE: Duration = Duration::from_millis(2400);
-const RINGS: u32 = 3;
-const GAP: Duration = Duration::from_millis(800);
-/// How far a point at level 1 goes toward `PALE`.
-const MIX: f32 = 0.7;
+/// The farthest a solid blow's crest pushes a glyph, in tiles.
+const PUSH: f32 = 0.3;
+/// How far a point at level 1 goes toward `PALE`: the art's 0.7, shared among
+/// its three rings.
+const MIX: f32 = 0.7 / 3.0;
 /// The most the waves brighten a point, however many cross it.
 const CAP: f32 = 0.35;
 
@@ -33,12 +34,12 @@ fn strength(weight: Weight) -> f32 {
     }
 }
 
-/// How long all of a blow's rings take.
+/// How long a blow's ring takes.
 pub fn length() -> Duration {
-    LIFE + GAP * (RINGS - 1)
+    LIFE
 }
 
-/// One ring `dist` tiles from its centre, `gone` after it left: a cosine crest
+/// The ring `dist` tiles from its centre, `gone` after it left: a cosine crest
 /// and a fading tail, swelling and dying over its life.
 fn ring(dist: f32, gone: Duration) -> f32 {
     let phase = gone.as_secs_f32() / LIFE.as_secs_f32();
@@ -61,7 +62,7 @@ fn ring(dist: f32, gone: Duration) -> f32 {
     (crest * CREST_AMP + tail * TAIL_AMP) * ease
 }
 
-/// A blow's rings playing: their centre in screen tiles, how long since the
+/// A blow's ring playing: its centre in screen tiles, how long since the
 /// blow and its weight.
 #[derive(Debug, Clone, Copy)]
 pub struct Wave {
@@ -72,14 +73,24 @@ pub struct Wave {
 
 impl Wave {
     fn level(&self, dist: f32) -> f32 {
-        let rings: f32 = (0..RINGS)
-            .filter_map(|nth| self.gone.checked_sub(GAP * nth))
-            .map(|gone| ring(dist, gone))
-            .sum();
         let far = (1.0 - (dist / ((REACH + TAIL) * 0.85)).powi(2)).max(0.0);
-        // As in the art, a ring alone is a third of the level.
-        rings / RINGS as f32 * far * strength(self.weight)
+        ring(dist, self.gone) * far * strength(self.weight)
     }
+}
+
+/// How far, in points, the waves push what is drawn on `tile` (screen tiles):
+/// outward from each centre as its crest passes, never what stands on it.
+pub fn push(waves: &[Wave], (x, y): (i32, i32)) -> Vec2 {
+    let point = vec2(x as f32 + 0.5, y as f32 + 0.5);
+    let mut pushed = Vec2::ZERO;
+    for wave in waves {
+        let away = point - wave.centre;
+        let dist = away.length();
+        if dist >= 0.5 {
+            pushed += away / dist * (wave.level(dist) / CREST_AMP * PUSH);
+        }
+    }
+    pushed * TILE
 }
 
 /// How far toward `PALE` the waves take `point` (screen tiles), up to `CAP`.
@@ -130,7 +141,16 @@ mod tests {
     }
 
     #[test]
-    fn a_ring_travels_out_and_the_train_ends() {
+    fn glyphs_are_pushed_away_and_the_struck_stays() {
+        let waves = [wave(Weight::Solid, Duration::from_millis(600))];
+        assert_eq!(push(&waves, (10, 10)), Vec2::ZERO);
+        let east = push(&waves, (15, 10));
+        assert!(east.x > 0.0 && east.y == 0.0, "{east:?}");
+        assert!(push(&waves, (5, 10)).x < 0.0);
+    }
+
+    #[test]
+    fn a_ring_travels_out_and_ends() {
         let strongest = |ms| {
             let wave = wave(Weight::Solid, Duration::from_millis(ms));
             (0..200)

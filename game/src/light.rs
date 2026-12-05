@@ -334,9 +334,7 @@ pub(crate) fn lit_by(state: &GameState) -> impl Fn(i32, i32) -> Option<Lit> + '_
 /// ground never glows.
 fn pool(state: &GameState, flicker: Flicker) -> impl Fn(i32, i32) -> Option<(Lit, f32)> + '_ {
     let colours = crate::phase::palette(state);
-    let mut lit: BTreeMap<(i32, i32), (Lit, f32)> = BTreeMap::new();
-    // Sources come in `SpawnSeq` order and only a strictly brighter pool
-    // replaces one, so a tie goes to the lower `SpawnSeq`.
+    let mut lit: BTreeMap<(i32, i32), Mix> = BTreeMap::new();
     for source in sources(state) {
         let own = if source.held_by_player {
             flicker
@@ -383,15 +381,64 @@ fn pool(state: &GameState, flicker: Flicker) -> impl Fn(i32, i32) -> Option<(Lit
                 tint,
                 strength_bp: strength_bp(left, bp * strength),
             };
-            if lit
-                .get(&tile)
-                .is_none_or(|(held, _)| here.strength_bp > held.strength_bp)
-            {
-                lit.insert(tile, (here, left));
-            }
+            lit.entry(tile)
+                .and_modify(|mix| mix.add(here, left))
+                .or_insert_with(|| Mix::new(here, left));
         }
     }
-    move |x, y| lit.get(&(x, y)).copied()
+    move |x, y| lit.get(&(x, y)).map(Mix::lit)
+}
+
+/// The lights on one tile, blended: each takes its share of the dark still
+/// left, so two never pass full, and the tint is theirs weighted by strength.
+/// The falloff left is the most any of them leaves. One light alone is itself.
+struct Mix {
+    first: Lit,
+    dark_bp: u32,
+    weight: u32,
+    channels: [u32; 3],
+    left: f32,
+}
+
+impl Mix {
+    fn new(lit: Lit, left: f32) -> Mix {
+        let mut mix = Mix {
+            first: lit,
+            dark_bp: 10_000,
+            weight: 0,
+            channels: [0; 3],
+            left,
+        };
+        mix.add(lit, left);
+        mix
+    }
+
+    fn add(&mut self, lit: Lit, left: f32) {
+        let bp = lit.strength_bp.min(10_000);
+        let Rgb(r, g, b) = lit.tint;
+        self.dark_bp = self.dark_bp * (10_000 - bp) / 10_000;
+        self.weight += bp;
+        for (sum, channel) in self.channels.iter_mut().zip([r, g, b]) {
+            *sum += u32::from(channel) * bp;
+        }
+        self.left = self.left.max(left);
+    }
+
+    fn lit(&self) -> (Lit, f32) {
+        let [r, g, b] = self.channels.map(|sum| {
+            sum.checked_div(self.weight)
+                .map(|channel| channel.min(255) as u8)
+        });
+        let tint = match (r, g, b) {
+            (Some(r), Some(g), Some(b)) => Rgb(r, g, b),
+            _ => self.first.tint,
+        };
+        let lit = Lit {
+            tint,
+            strength_bp: 10_000 - self.dark_bp,
+        };
+        (lit, self.left)
+    }
 }
 
 /// One thing that shines: where, how, and whether it is the player's own
@@ -1037,7 +1084,7 @@ mod tests {
     }
 
     #[test]
-    fn the_brightest_light_wins_where_pools_overlap() {
+    fn overlapping_pools_blend() {
         let strength_at_6_5 = |lamps: &[(i32, u32)]| {
             let mut state = bare_state();
             for &(x, bp) in lamps {
@@ -1049,8 +1096,9 @@ mod tests {
         };
         let strong = strength_at_6_5(&[(5, 1_600)]);
         assert!(strong.is_some());
-        assert_eq!(strength_at_6_5(&[(5, 1_600), (7, 800)]), strong);
-        assert_eq!(strength_at_6_5(&[(7, 800), (5, 1_600)]), strong);
+        let both = strength_at_6_5(&[(5, 1_600), (7, 800)]);
+        assert!(both > strong && both <= Some(10_000));
+        assert_eq!(strength_at_6_5(&[(7, 800), (5, 1_600)]), both);
     }
 
     #[test]

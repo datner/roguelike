@@ -168,7 +168,10 @@ pub struct Effects {
     /// Rings playing: centre, when each leaves and its weight. On the frame
     /// clock and apart from `playing`, so no key cuts one and no held frame
     /// stops it.
-    ripples: Vec<(Tile, Instant, Weight)>,
+    ripples: Vec<(Tile, Instant, Weight, f32)>,
+    /// Rings so far, hashed into each one's last field, from -1 to 1: where
+    /// its double goes. No RNG, so shots repeat.
+    rung: u32,
 }
 
 /// A frame's map: cells with the creatures at rest, the light, and the
@@ -381,7 +384,7 @@ impl Effects {
             self.holds.clear();
         }
         self.ripples
-            .retain(|&(_, start, _)| now < start + ripple::length());
+            .retain(|&(_, start, ..)| now < start + ripple::length());
         !self.playing.is_empty() || !self.ripples.is_empty()
     }
 

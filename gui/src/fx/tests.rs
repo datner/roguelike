@@ -315,7 +315,9 @@ fn a_ring_leaves_at_contact_and_outlives_a_key() {
         weight: Weight::Light,
     };
     effects.add(vec![blow, ring], now, None);
-    assert_eq!(effects.ripples, [((1, 0), now + CONTACT, Weight::Light)]);
+    let (at, start, weight, side) = effects.ripples[0];
+    assert_eq!((at, start, weight), ((1, 0), now + CONTACT, Weight::Light));
+    assert!((-1.0..=1.0).contains(&side));
     effects.finish();
     assert!(effects.update(now + CONTACT), "still spreading");
     assert!(!effects.update(now + Duration::from_secs(5)));

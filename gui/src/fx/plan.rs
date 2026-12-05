@@ -56,7 +56,10 @@ impl Effects {
         for ring in rings {
             let start = frame + self.on_frame(ring.start, frame, false);
             if let Fx::Ripple { at, weight } = ring.fx {
-                self.ripples.push((at, start, weight));
+                self.rung = self.rung.wrapping_add(1);
+                let hash = self.rung.wrapping_mul(2_654_435_761) >> 16;
+                let side = hash as f32 / f32::from(u16::MAX) * 2.0 - 1.0;
+                self.ripples.push((at, start, weight, side));
             }
         }
         self.playing.extend(playing);
