@@ -2,8 +2,8 @@
 title: entity lifetime
 permalink: roguelike/plans/entity-lifetime
 type: plan
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 
 # Plan: entity lifetime
@@ -109,7 +109,7 @@ Sites: `game/src/command/apply.rs` `apply_unbracketed` and its match arms; a new
 
 Done when: the test passes, `cargo clippy -q -p game --all-targets -- -D warnings` is clean, and `scripts/check.sh --changed` is green.
 
-### 3. The lifetime rule in the docs and an ADR — open (mechanical)
+### 3. The lifetime rule in the docs and an ADR — done (mechanical)
 
 Needs: 1, 2
 

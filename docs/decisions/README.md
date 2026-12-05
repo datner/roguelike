@@ -53,6 +53,7 @@ Point at code by module path (`game/src/combat.rs`), component, type or `Command
 | [0037](0037-every-action-is-bracketed.md) | Every action anyone takes runs Attempt (a question), Do (the one mutation, no hooks), Done (with its exit); a loaded Do is split into actions; means and damage types are data, reach is code; handlers see the action, blueprints and the clock; no IoC container | Accepted |
 | [0038](0038-consider-commit-attempt.md) | Every action runs Consider (today's Attempt: the free question), Commit (real only, cost charged, told to `Side::Near` too; its answers resolve whole on their own queues), Attempt (the last chance, real: interrupted if dead, `Held` refuses), Do, Done | Accepted |
 | [0039](0039-a-scene-is-presentation.md) | A scene changes no game state and is never saved; `front` owns which beat plays (`Mode::Scene`, Continue/Skip), the frontend owns the clock; the log is capped at the played beats while it plays | Accepted |
+| [0040](0040-a-despawn-waits-for-the-drain.md) | A creature's despawn waits for the command queue to drain; `Dead` is the tombstone; bookkeeping skips a gone or dead actor | Accepted |
 
 ## Template
 

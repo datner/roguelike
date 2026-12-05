@@ -255,7 +255,8 @@ ownership).
   **Bookkeeping** is never bracketed. It is either a command with no actor (`UpdateFov`,
   `KeepLedger`, `AdvanceClock`) or a change to a creature's mind (`Notice`, `Break`, `Stand`,
   `Rally`, `Chased`, `Steady`, `SetRoute`, `FindItems`). AI decides outside events, so no part
-  answers those (ADR 0037).
+  answers those (ADR 0037). One whose actor is gone or `Dead` is skipped, and a creature's despawn
+  waits for the drain's end (`GameState.reaping`, ADR 0040).
 - `state.run(cmd)` pushes it and drains the queue. `apply_commands`, for each command:
   1. takes from `commands`, else from `set_off`;
   2. at `MAX_COMMANDS_PER_STEP` (1000) logs an error, clears both queues and the turn, and stops;
