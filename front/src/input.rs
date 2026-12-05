@@ -56,6 +56,15 @@ pub enum AimInput {
     Cancel,
 }
 
+/// Input while the camp's scene plays (`session::Mode::Scene`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SceneInput {
+    /// On to the next beat; after the last, play.
+    Continue,
+    /// Straight to play.
+    Skip,
+}
+
 /// Title-menu input. Menus are a frontend concern, so this never reaches `game`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MenuInput {
@@ -78,6 +87,7 @@ pub enum Input {
     Game(InputEvent),
     List(OverlayInput),
     Cursor(AimInput),
+    Scene(SceneInput),
     /// Walk to this known world tile: a pointer clicking the map.
     TravelTo((i32, i32)),
     /// Any key at all: what the game-over screen waits for.

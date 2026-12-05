@@ -1,7 +1,7 @@
 //! Key bindings: the only place an egui key event becomes a `game::InputEvent` or a `front::input` value. Printable keys come from text events, so shifted symbols work on any layout.
 
 use eframe::egui::{Event, Key};
-use front::input::{AimInput, Input, MenuInput, OverlayInput};
+use front::input::{AimInput, Input, MenuInput, OverlayInput, SceneInput};
 use game::{Dir, InputEvent};
 
 /// One key press: a typed character, or a named key.
@@ -265,6 +265,14 @@ pub fn map_cursor(press: Press) -> Option<AimInput> {
     lookup(CURSOR, press)
 }
 
+/// While a scene plays every key moves it on, and Esc skips what is left.
+pub fn map_scene(press: Press) -> SceneInput {
+    match press {
+        Press::Esc => SceneInput::Skip,
+        _ => SceneInput::Continue,
+    }
+}
+
 /// `typing` is true while a text field has focus: every printable key is
 /// then text, so `j` or `q` type a letter instead of navigating.
 pub fn map_menu(press: Press, typing: bool) -> Option<MenuInput> {
@@ -310,6 +318,9 @@ pub fn key_of(action: Input) -> Option<String> {
         Input::Game(event) => first(GAME, event),
         Input::List(input) => first(LIST, input),
         Input::Cursor(input) => first(CURSOR, input),
+        // Any key continues, so the one named is only the one to offer.
+        Input::Scene(SceneInput::Continue) => Some(label(Press::Enter)),
+        Input::Scene(SceneInput::Skip) => Some(label(Press::Esc)),
         Input::TravelTo(_) | Input::Any => None,
     }
 }

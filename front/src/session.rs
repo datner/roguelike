@@ -9,7 +9,7 @@ use game::{
 };
 
 use crate::crafting::{Batch, CraftAction, Making, Recipes, batch_action};
-use crate::input::{Input, OverlayInput};
+use crate::input::{Input, OverlayInput, SceneInput};
 use crate::overlay::{Overlay, OverlayAction, Tab, Views};
 use crate::targeting::{self, AimAction, Aiming, Chooser, ChooserAction, LookAction, Looking};
 use crate::text;
@@ -41,6 +41,16 @@ pub enum Mode {
     Help {
         scroll: usize,
     },
+    /// The camp's scene is playing over the map (ADR 0039).
+    Scene(Playing),
+}
+
+/// Which beat of the camp's scene is on. The session's alone: no rule reads
+/// it and no save holds it, so a game that skips the scene is the same game.
+/// Typing, walking and fading are the frontend's, on its own clock.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Playing {
+    beat: usize,
 }
 
 /// Which of a frontend's key maps applies now.
@@ -54,6 +64,8 @@ pub enum Keys {
     Cursor,
     /// Any key: the game is over.
     Any,
+    /// `SceneInput`s: a scene is playing.
+    Scene,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -247,6 +259,7 @@ impl Session {
             | Mode::Making(_)
             | Mode::Help { .. } => Keys::List,
             Mode::Aim(_) | Mode::Look(_) => Keys::Cursor,
+            Mode::Scene(_) => Keys::Scene,
         }
     }
 
@@ -292,7 +305,58 @@ impl Session {
     /// How many log lines lie before the first one `text::log` shows for
     /// `rows` rows, for the box's title.
     pub fn log_older(&self, rows: usize) -> usize {
-        text::log_older(&self.state, rows, self.log_width, self.why, self.log_back)
+        text::log_older(&self.state, rows, self.log_width, self.why, self.left_off())
+    }
+
+    /// How many of the newest lines the log strip leaves off: those it is
+    /// scrolled back past, or those a playing scene has not said yet (the
+    /// game logged them all at its start).
+    fn left_off(&self) -> usize {
+        self.unsaid().unwrap_or(self.log_back)
+    }
+
+    /// While a scene plays, its beats after the current one. Their lines are
+    /// the log's newest: arriving logs them last.
+    fn unsaid(&self) -> Option<usize> {
+        self.scene()
+            .map(|(scene, beat)| scene.beats.len().saturating_sub(beat + 1))
+    }
+
+    /// While a scene plays, how many of the log's first lines are played:
+    /// those before it, and its beats up to and including the current one.
+    pub fn log_played(&self) -> Option<usize> {
+        self.unsaid()
+            .map(|unsaid| self.state.log.len().saturating_sub(unsaid))
+    }
+
+    /// The scene playing and its current beat: what a frontend draws.
+    pub fn scene(&self) -> Option<(&game::Scene, usize)> {
+        let Mode::Scene(playing) = self.mode else {
+            return None;
+        };
+        let scene = self.state.blueprints.camp()?.scene()?;
+        Some((scene, playing.beat))
+    }
+
+    /// Starts at the camp scene's first beat, if it has one: for a lineage's
+    /// first character, arriving (`title::start`).
+    pub(crate) fn open_scene(&mut self) {
+        let camp = self.state.blueprints.camp();
+        if camp.and_then(|camp| camp.scene()).is_some() {
+            self.mode = Mode::Scene(Playing { beat: 0 });
+        }
+    }
+
+    /// After the last beat, `Leave`, comes play.
+    fn handle_scene(&mut self, input: SceneInput) {
+        let Some((scene, beat)) = self.scene() else {
+            return;
+        };
+        let next = beat + 1;
+        self.mode = match input {
+            SceneInput::Continue if next < scene.beats.len() => Mode::Scene(Playing { beat: next }),
+            SceneInput::Continue | SceneInput::Skip => Mode::Play,
+        };
     }
 
     /// The frontend tells the log strip's width in cells (rail included), so
@@ -321,7 +385,7 @@ impl Session {
             rows,
             self.log_width,
             self.why,
-            self.log_back,
+            self.left_off(),
             self.log_input,
         )
     }
@@ -424,6 +488,13 @@ impl Session {
     }
 
     fn handle_input(&mut self, input: Input) -> Outcome {
+        // A scene hears its own two inputs only; nothing reaches the game.
+        if matches!(self.mode, Mode::Scene(_)) {
+            if let Input::Scene(input) = input {
+                self.handle_scene(input);
+            }
+            return Outcome::Continue;
+        }
         // `/` shows the whys; any other key puts them away again.
         self.why = input == Input::Game(InputEvent::Why);
         // Only the two scroll keys leave the log where it is.
@@ -462,7 +533,7 @@ impl Session {
                 }
                 Outcome::Continue
             }
-            Input::Any => Outcome::Continue,
+            Input::Any | Input::Scene(_) => Outcome::Continue,
         };
         if let Mode::Overlay(overlay) = &mut self.mode {
             overlay.take_grown(&mut self.grown);
@@ -638,7 +709,7 @@ impl Session {
                 OverlayInput::Close => self.mode = Mode::Play,
                 _ => {}
             },
-            Mode::Play | Mode::Aim(_) | Mode::Look(_) => {}
+            Mode::Play | Mode::Aim(_) | Mode::Look(_) | Mode::Scene(_) => {}
         }
     }
 
@@ -720,7 +791,8 @@ impl Session {
             | Mode::ChoosePhase(_)
             | Mode::ChooseRecipe(_)
             | Mode::Making(_)
-            | Mode::Help { .. } => {}
+            | Mode::Help { .. }
+            | Mode::Scene(_) => {}
         }
     }
 

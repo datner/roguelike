@@ -3,7 +3,7 @@ title: first-scene
 permalink: roguelike/plans/first-scene
 type: plan
 status: open
-open_slices: 2
+open_slices: 1
 ---
 
 # Plan: first-scene (the one-armed man leaves, on screen)
@@ -70,7 +70,7 @@ Each slice ends with `scripts/check.sh` green and a commit, and is marked done h
 Done when: the tests above pass, the glossary has both terms, `scripts/check.sh --changed` is
 green, the slice is marked done and committed.
 
-### 2. The scene's flow — open (development)
+### 2. The scene's flow — done (design)
 
 If slice 1 is not done, stop and report.
 
@@ -102,8 +102,10 @@ green, the slice is marked done and committed.
 If slice 2 is not done, stop and report.
 
 - Read `docs/look.md` first; it is law for what follows.
-- `gui/src/input.rs`: a scene key table: any key → `Continue`, Esc → `Skip`; a click is `Continue`.
-  Help lists it with the other modes.
+- The keys are built (slice 2: `input::map_scene`, any key → `Continue`, Esc → `Skip`, named by
+  `key_of`). Left: a click is `Continue` (`modes.rs`), and Help lists the scene's keys with the
+  other modes. Window tests and shots skip the scene in `testing::harness` (`past_scene`); a test
+  of the drawn scene builds its harness without that skip.
 - Draw it in `gui/src/modes.rs` (or a new `gui/src/scene.rs` if it passes ~150 lines):
   - The camp fades in from black over about a second as the scene opens.
   - The figure at `stands`, drawn as the map draws a creature, lit by the camp's light.

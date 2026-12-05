@@ -153,7 +153,8 @@ pub struct Game {
 }
 
 /// The character's saved game, or a new one as `origin` if it has no save
-/// yet. The error is a message for the menu.
+/// yet. A new game of a lineage with no records opens on the camp's scene;
+/// a loaded one is in play. The error is a message for the menu.
 pub fn start(
     setup: &Setup,
     character: &str,
@@ -161,10 +162,15 @@ pub fn start(
     pronoun: game::Pronoun,
 ) -> Result<Game, String> {
     let path = saves::path(&setup.saves_dir, character)?;
-    let state = load_or_new(setup, character, (origin, pronoun), &path)?;
+    let (state, first) = load_or_new(setup, character, (origin, pronoun), &path)?;
+    let saved_at = state.place.clone();
+    let mut session = Session::new(state, character);
+    if first {
+        session.open_scene();
+    }
     Ok(Game {
-        saved_at: state.place.clone(),
-        session: Session::new(state, character),
+        saved_at,
+        session,
         path,
     })
 }
@@ -184,12 +190,14 @@ pub fn checkpoint(game: &mut Game) {
     }
 }
 
+/// The game, and whether it is a new one for a lineage's first character
+/// (no records), who `game` greets with the scene's lines.
 fn load_or_new(
     setup: &Setup,
     character: &str,
     (origin, pronoun): (Option<&str>, game::Pronoun),
     save_path: &Path,
-) -> Result<GameState, String> {
+) -> Result<(GameState, bool), String> {
     let blueprints = Blueprints::load(&setup.data_dir).map_err(|err| {
         format!(
             "Failed to load blueprints from {}: {err}",
@@ -204,7 +212,7 @@ fn load_or_new(
                     .log
                     .push(format!("--seed ignored: continuing seed {}.", state.seed));
             }
-            Ok(*state)
+            Ok((*state, false))
         }
         Loaded::New(blueprints) => {
             let seed = setup.seed.unwrap_or_else(random_seed);
@@ -214,7 +222,7 @@ fn load_or_new(
             GameState::new_in_lineage(seed, *blueprints, origin, &lineage)
                 .map(|mut state| {
                     state.set_pronoun(pronoun);
-                    state
+                    (state, lineage.is_empty())
                 })
                 .map_err(|err| format!("Failed to start a game: {err}"))
         }
@@ -242,7 +250,106 @@ pub fn finish(game: &mut Game, seconds: u64) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::input::MenuInput;
+    use crate::input::{Input, MenuInput, SceneInput};
+    use crate::session::Mode;
+
+    fn new_life(setup: &Setup, name: &str) -> Game {
+        start(setup, name, None, game::Pronoun::They).unwrap()
+    }
+
+    /// The save a state would be written as: all of it that lasts.
+    fn bytes(session: &Session) -> String {
+        game::save::to_ron(session.state()).unwrap()
+    }
+
+    #[test]
+    fn a_first_life_opens_on_the_scene_and_a_second_in_play() {
+        let setup = setup("scene-first");
+        let first = new_life(&setup, "hero");
+        assert!(matches!(first.session.mode(), Mode::Scene(_)));
+        let actions: Vec<Input> = first.session.prompts().iter().map(|p| p.action).collect();
+        assert_eq!(
+            actions,
+            [SceneInput::Continue, SceneInput::Skip].map(Input::Scene)
+        );
+        saves::bury(&setup.saves_dir, "hero", first.session.state()).unwrap();
+        let second = new_life(&setup, "heir");
+        assert!(matches!(second.session.mode(), Mode::Play));
+        assert!(second.session.scene().is_none());
+        let _ = std::fs::remove_dir_all(&setup.saves_dir);
+    }
+
+    #[test]
+    fn continue_plays_each_beat_and_the_log_up_to_it() {
+        let setup = setup("scene-beats");
+        let mut game = new_life(&setup, "hero");
+        game.session.set_log_width(1000);
+        let shown = |session: &Session| -> Vec<String> {
+            let rows = session.log_view(100);
+            rows.iter()
+                .map(|row| crate::text::flat(&row.text))
+                .collect()
+        };
+        let (scene, _) = game.session.scene().unwrap();
+        let said: Vec<String> = scene.beats.iter().map(|b| b.text().to_string()).collect();
+        let started = bytes(&game.session);
+        // The game logged every beat at its start, after whatever opens a log.
+        let mut lines: Vec<String> = game.session.state().log.recent(100).cloned().collect();
+        lines.reverse();
+        let before = lines.len() - said.len();
+        assert_eq!(lines[before..], said);
+        for beat in 0..said.len() {
+            assert_eq!(game.session.scene().map(|(_, at)| at), Some(beat));
+            let played = before + beat + 1;
+            assert_eq!(game.session.log_played(), Some(played));
+            assert_eq!(shown(&game.session), lines[..played]);
+            // Nothing else is heard.
+            for ignored in [
+                Input::Game(game::InputEvent::Wait),
+                Input::TravelTo((0, 0)),
+                Input::Any,
+            ] {
+                game.session.handle(ignored);
+            }
+            assert_eq!(game.session.auto(), None);
+            game.session.handle(Input::Scene(SceneInput::Continue));
+        }
+        assert!(matches!(game.session.mode(), Mode::Play));
+        assert_eq!(game.session.log_played(), None);
+        assert_eq!(shown(&game.session), lines);
+        assert_eq!(bytes(&game.session), started);
+        let _ = std::fs::remove_dir_all(&setup.saves_dir);
+    }
+
+    #[test]
+    fn a_scene_skipped_or_played_out_leaves_the_game_it_found() {
+        let setup = setup("scene-state");
+        let path = saves::path(&setup.saves_dir, "hero").unwrap();
+        let (state, _) = load_or_new(&setup, "hero", (None, game::Pronoun::They), &path).unwrap();
+        let without = bytes(&Session::new(state, "hero"));
+
+        let mut skipped = new_life(&setup, "hero");
+        skipped.session.handle(Input::Scene(SceneInput::Skip));
+        assert!(matches!(skipped.session.mode(), Mode::Play));
+        assert_eq!(bytes(&skipped.session), without);
+
+        let mut played = new_life(&setup, "hero");
+        while played.session.scene().is_some() {
+            played.session.handle(Input::Scene(SceneInput::Continue));
+        }
+        assert_eq!(bytes(&played.session), without);
+        let _ = std::fs::remove_dir_all(&setup.saves_dir);
+    }
+
+    #[test]
+    fn a_save_made_mid_scene_loads_in_play() {
+        let setup = setup("scene-load");
+        let game = new_life(&setup, "hero");
+        saves::save_on_quit(&game.path, game.session.state()).unwrap();
+        let loaded = new_life(&setup, "hero");
+        assert!(matches!(loaded.session.mode(), Mode::Play));
+        let _ = std::fs::remove_dir_all(&setup.saves_dir);
+    }
 
     #[test]
     fn leaving_a_game_records_its_play_beside_the_saves() {
@@ -255,8 +362,8 @@ mod tests {
             seed: Some(3),
         };
         let mut game = start(&setup, "hero", None, game::Pronoun::They).unwrap();
-        game.session
-            .handle(crate::input::Input::Game(game::InputEvent::Wait));
+        game.session.handle(Input::Scene(SceneInput::Skip));
+        game.session.handle(Input::Game(game::InputEvent::Wait));
         finish(&mut game, 90).unwrap();
         finish(&mut game, 30).unwrap();
         let text = std::fs::read_to_string(dir.join("playtime.csv")).unwrap();

@@ -6,6 +6,7 @@ use std::time::Instant;
 
 use eframe::egui::{self, Event};
 use egui_kittest::Harness;
+use front::input::{Input, SceneInput};
 use front::title::Setup;
 use game::Tick;
 
@@ -60,7 +61,22 @@ pub fn window_as(name: &str, origin: &str) -> Harness<'static, App> {
     harness(App::new_as(setup(name), "hero", Some(origin)))
 }
 
-pub fn harness(mut app: App) -> Harness<'static, App> {
+/// `app` with the camp's scene skipped, as Esc would: a test's hero is a
+/// lineage's first, so a new game opens on the scene, and a test about play
+/// starts in play (the scene's flow is `front`'s tests).
+pub fn past_scene(mut app: App) -> App {
+    if let Some(game) = app.game_mut()
+        && game.session.scene().is_some()
+    {
+        game.session.handle(Input::Scene(SceneInput::Skip));
+    }
+    app
+}
+
+/// Skips the camp's scene (`past_scene`), so shots and window tests open
+/// in play as they did before it.
+pub fn harness(app: App) -> Harness<'static, App> {
+    let mut app = past_scene(app);
     // The shots predate dust; the `dust` strip turns it back on.
     app.effects.no_weather = true;
     // Likewise embers; the `embers` strip turns them back on.

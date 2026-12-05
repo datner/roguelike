@@ -339,7 +339,9 @@ pub fn windows(ui: &egui::Ui, session: &Session, scrolled: &mut Option<usize>) -
             crate::help::window(ui, *scroll);
             Vec::new()
         }
-        Mode::Play | Mode::Aim(_) | Mode::Look(_) => {
+        // The scene is not drawn yet (docs/plans/first-scene.md, slice 3):
+        // the camp shows as in play, with the log filling.
+        Mode::Play | Mode::Aim(_) | Mode::Look(_) | Mode::Scene(_) => {
             *scrolled = None;
             Vec::new()
         }

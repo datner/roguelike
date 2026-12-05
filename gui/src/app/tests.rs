@@ -4,11 +4,11 @@ use eframe::egui::{self, Event};
 
 use super::*;
 use crate::sound::player::tests::Recording;
-use crate::testing::{mode, now, setup, type_text, window};
+use crate::testing::{mode, now, past_scene, setup, type_text, window};
 
 #[test]
 fn a_named_character_starts_straight_away_and_moves() {
-    let mut app = App::new(setup("moves"), Some("hero".into()));
+    let mut app = past_scene(App::new(setup("moves"), Some("hero".into())));
     let before = now(&app);
     app.update(&[Press::Char('.')], Instant::now());
     assert!(now(&app) > before);
@@ -18,7 +18,7 @@ fn a_named_character_starts_straight_away_and_moves() {
 fn quitting_saves_and_returns_to_the_menu() {
     let setup = setup("quits");
     let saves = setup.saves_dir.clone();
-    let mut app = App::new(setup, Some("hero".into()));
+    let mut app = past_scene(App::new(setup, Some("hero".into())));
     app.update(&[Press::Char('q')], Instant::now());
     assert!(app.game().is_none());
     assert_eq!(front::saves::list(&saves).unwrap(), ["hero"]);
@@ -28,7 +28,7 @@ fn quitting_saves_and_returns_to_the_menu() {
 
 #[test]
 fn auto_explore_steps_on_its_clock_and_any_key_stops_it() {
-    let mut app = App::new(setup("explores"), Some("hero".into()));
+    let mut app = past_scene(App::new(setup("explores"), Some("hero".into())));
     let start = Instant::now();
     app.update(&[Press::Char('x')], start);
     let before = now(&app);
@@ -44,7 +44,7 @@ fn auto_explore_steps_on_its_clock_and_any_key_stops_it() {
 
 #[test]
 fn a_shot_plays_its_flight_until_a_key_finishes_it() {
-    let mut app = App::new(setup("fx"), Some("hero".into()));
+    let mut app = past_scene(App::new(setup("fx"), Some("hero".into())));
     let now = Instant::now();
     let aim_and_shoot = [
         Press::Char('f'),
@@ -61,7 +61,7 @@ fn a_shot_plays_its_flight_until_a_key_finishes_it() {
 
 fn listening() -> (App, Recording) {
     let device = Recording::default();
-    let mut app = App::new(setup("sound"), Some("hero".into()));
+    let mut app = past_scene(App::new(setup("sound"), Some("hero".into())));
     app.set_sound(Player::new(
         Box::new(device.clone()),
         vec![Duration::from_secs(1); crate::sound::Cue::ALL.len()],
@@ -84,7 +84,7 @@ fn walk(app: &mut App, now: Instant) {
 #[test]
 fn a_new_window_opens_no_device_and_a_step_sounds_through_a_recording_one() {
     assert!(
-        !App::new(setup("nodevice"), Some("hero".into()))
+        !past_scene(App::new(setup("nodevice"), Some("hero".into())))
             .sound
             .is_open()
     );
@@ -112,7 +112,7 @@ fn f4_mutes_and_unmutes_without_taking_a_turn() {
 
 #[test]
 fn f2_switches_sprites_without_taking_a_turn() {
-    let mut app = App::new(setup("sprites"), Some("hero".into()));
+    let mut app = past_scene(App::new(setup("sprites"), Some("hero".into())));
     let before = now(&app);
     app.update(&[Press::F2], Instant::now());
     assert!(app.sprites);
@@ -212,7 +212,7 @@ fn hovering_the_map_moves_the_aim_cursor_and_a_click_shoots() {
 fn time_played_adds_up_frames_and_caps_an_idle_gap() {
     let setup = setup("plays");
     let saves = setup.saves_dir.clone();
-    let mut app = App::new(setup, Some("hero".into()));
+    let mut app = past_scene(App::new(setup, Some("hero".into())));
     let start = Instant::now();
     app.update(&[], start);
     app.update(&[], start + std::time::Duration::from_secs(10));
@@ -259,7 +259,7 @@ fn frame_after_a_step(
     still: bool,
     after: std::time::Duration,
 ) -> (game::Layers, crate::fx::Placed, egui::Vec2) {
-    let mut app = App::new(setup("slides"), Some("hero".into()));
+    let mut app = past_scene(App::new(setup("slides"), Some("hero".into())));
     app.effects.still = still;
     let start = Instant::now();
     app.update(&[Press::Char('k')], start);
@@ -305,7 +305,7 @@ fn at_half_a_step_the_glyph_is_between_its_tiles_over_ground() {
 
 #[test]
 fn a_key_during_a_slide_resolves_its_turn_that_frame() {
-    let mut app = App::new(setup("slide-key"), Some("hero".into()));
+    let mut app = past_scene(App::new(setup("slide-key"), Some("hero".into())));
     let start = Instant::now();
     app.update(&[Press::Char('k')], start);
     let stepped = now(&app);
@@ -319,7 +319,7 @@ fn a_key_during_a_slide_resolves_its_turn_that_frame() {
 #[test]
 fn a_held_keys_repeat_does_not_cut_a_heavy_blows_hold_and_a_fresh_press_does() {
     use crate::fx::{CONTACT, held};
-    let mut app = App::new(setup("held-key"), Some("hero".into()));
+    let mut app = past_scene(App::new(setup("held-key"), Some("hero".into())));
     let start = Instant::now();
     let blow = game::Fx::Strike {
         who: game::SpawnSeq(900),
@@ -367,7 +367,7 @@ fn with_motion_off_the_frame_is_the_still_one() {
 /// An app on the fixture hero with a goblin's death queued on the tile east
 /// of the hero (`player`: the death is the hero's), and the frame it draws on.
 fn dying_app(player: bool) -> (App, Instant, game::Layers, Layout) {
-    let mut app = App::new(setup("dying"), Some("hero".into()));
+    let mut app = past_scene(App::new(setup("dying"), Some("hero".into())));
     let start = Instant::now();
     let layout = Layout::new(egui::Rect::from_min_size(
         egui::Pos2::ZERO,
@@ -453,7 +453,7 @@ fn the_players_death_closes_the_light_and_a_key_goes_straight_to_the_account() {
 
 #[test]
 fn with_motion_off_a_death_is_not_played() {
-    let mut app = App::new(setup("dying-still"), Some("hero".into()));
+    let mut app = past_scene(App::new(setup("dying-still"), Some("hero".into())));
     app.effects.still = true;
     app.effects.player = Some(game::SpawnSeq(1));
     app.effects.add(
