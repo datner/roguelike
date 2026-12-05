@@ -222,7 +222,7 @@ pub fn soundings(turn: &[Timed], ear: &Ear, ground: &Grid<Terrain>, still: bool)
             }
             Fx::Heard { from, .. } => sound(Cue::Heard, from, start, Track::Heard),
             // The blow's cue says it.
-            Fx::Damage { .. } => {}
+            Fx::Damage { .. } | Fx::Ripple { .. } => {}
             // With its burst: at the contact of the blow that made it.
             Fx::Opened { at: tile, .. } => sound(Cue::Opening, tile, start, Track::Events),
             // Unpanned, at the visitor: the rise is theirs.

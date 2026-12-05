@@ -9,7 +9,7 @@ use rand_pcg::Pcg64;
 
 use crate::camp::Camp;
 use crate::dungeon::Dungeon;
-use crate::entity::{Item, Position, Stashed, Summoned};
+use crate::entity::{Item, Made, Position, Stashed, Summoned};
 use crate::map::{Grid, Map, Tile};
 use crate::rng::Rngs;
 use crate::state::GameState;
@@ -789,6 +789,12 @@ pub(crate) fn descend(state: &mut GameState, actor: Entity) {
             floor,
         } => (dungeon.clone(), phase.clone(), *dive, floor + 1),
     };
+    go(state, dungeon, phase, dive, floor);
+}
+
+/// Builds floor `floor` of `dungeon` and moves the player there, as the
+/// stairs do.
+fn go(state: &mut GameState, dungeon: String, phase: String, dive: u32, floor: u32) {
     let Some(found) = state.blueprints.dungeon(&dungeon) else {
         state.log.push("The stairs lead nowhere.");
         return;
@@ -862,6 +868,63 @@ pub(crate) fn ascend(state: &mut GameState, actor: Entity) {
     if let Err(err) = state.populate() {
         state.log.push(format!("The camp is empty: {err}."));
     }
+}
+
+/// For trying a guardian out (`gui --bottom`): a new dive straight to the
+/// bottom of the first dungeon that has a guardian in the phase waited for,
+/// the player beside it. `false` if there is no such dungeon or no room. No
+/// play reaches this.
+pub(crate) fn to_bottom(state: &mut GameState) -> bool {
+    let phase = state.phase.clone();
+    let Some((key, floor, guardians)) = state.blueprints.dungeons().find_map(|(key, found)| {
+        let guardians: Vec<String> = found
+            .bottom_guardians(&phase)
+            .into_iter()
+            .map(str::to_string)
+            .collect();
+        (!guardians.is_empty()).then(|| (key.to_string(), found.floors, guardians))
+    }) else {
+        return false;
+    };
+    state.lift_first_dive();
+    let dive = state.dives + 1;
+    go(state, key, phase, dive, floor);
+    let Some(at) = state
+        .world
+        .query::<(&Position, &Made)>()
+        .iter()
+        .find(|(_, made)| guardians.contains(&made.0))
+        .map(|(pos, _)| (pos.x, pos.y))
+    else {
+        return false;
+    };
+    let taken: Vec<(i32, i32)> = state
+        .world
+        .query::<&Position>()
+        .iter()
+        .map(|pos| (pos.x, pos.y))
+        .collect();
+    let beside = [
+        (-1, 0),
+        (1, 0),
+        (0, -1),
+        (0, 1),
+        (-1, -1),
+        (1, -1),
+        (-1, 1),
+        (1, 1),
+    ]
+    .into_iter()
+    .map(|(dx, dy)| (at.0 + dx, at.1 + dy))
+    .find(|&(x, y)| Tile::is_open(state.map.get(x, y)) && !taken.contains(&(x, y)));
+    let (Some((x, y)), Ok(mut position)) = (beside, state.world.get::<&mut Position>(state.player))
+    else {
+        return false;
+    };
+    *position = Position { x, y };
+    drop(position);
+    crate::fov::update(state);
+    true
 }
 
 /// Where a new game begins: camp if the content has one.

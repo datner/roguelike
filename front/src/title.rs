@@ -150,6 +150,31 @@ pub struct Game {
     path: PathBuf,
     /// Where the player was at the last save, so a change of place saves.
     saved_at: Place,
+    /// A developer's throwaway game (`bottom`): nothing of it is written.
+    scratch: bool,
+}
+
+/// A throwaway visitor beside the guardian at a dungeon's bottom
+/// (`gui --bottom`): never saved, buried or counted.
+pub fn bottom(setup: &Setup) -> Result<Game, String> {
+    let blueprints = Blueprints::load(&setup.data_dir).map_err(|err| {
+        format!(
+            "Failed to load blueprints from {}: {err}",
+            setup.data_dir.display()
+        )
+    })?;
+    let seed = setup.seed.unwrap_or_else(random_seed);
+    let mut state =
+        GameState::new(seed, blueprints).map_err(|err| format!("Failed to start a game: {err}"))?;
+    if !state.to_bottom() {
+        return Err("No bottom with a guardian to go to.".to_string());
+    }
+    Ok(Game {
+        saved_at: state.place.clone(),
+        session: Session::new(state, "visitor"),
+        path: PathBuf::new(),
+        scratch: true,
+    })
 }
 
 /// The character's saved game, or a new one as `origin` if it has no save
@@ -172,6 +197,7 @@ pub fn start(
         saved_at,
         session,
         path,
+        scratch: false,
     })
 }
 
@@ -181,7 +207,7 @@ pub fn start(
 /// said in the log; play goes on.
 pub fn checkpoint(game: &mut Game) {
     let place = &game.session.state().place;
-    if *place == game.saved_at {
+    if game.scratch || *place == game.saved_at {
         return;
     }
     game.saved_at = place.clone();
@@ -232,6 +258,9 @@ fn load_or_new(
 /// Saves the game on the way back to the menu, or after a death buries the
 /// character (docs/plans/legacy.md), and returns the menu's message.
 pub fn finish(game: &mut Game, seconds: u64) -> Result<String, String> {
+    if game.scratch {
+        return Ok("Nothing of that visit is kept.".to_string());
+    }
     let dir = game.path.parent().unwrap_or(Path::new(".")).to_path_buf();
     let dir = dir.as_path();
     // Calibration only: a failure here never costs the save.
@@ -255,6 +284,22 @@ mod tests {
 
     fn new_life(setup: &Setup, name: &str) -> Game {
         start(setup, name, None, game::Pronoun::They).unwrap()
+    }
+
+    #[test]
+    fn a_throwaway_game_writes_nothing() {
+        let setup = setup("scratch");
+        let mut game = new_life(&setup, "visitor");
+        game.scratch = true;
+        game.saved_at = game::Place::Floor {
+            dungeon: String::new(),
+            phase: String::new(),
+            dive: 0,
+            floor: 0,
+        };
+        checkpoint(&mut game);
+        finish(&mut game, 1).unwrap();
+        assert_eq!(std::fs::read_dir(&setup.saves_dir).unwrap().count(), 0);
     }
 
     /// The save a state would be written as: all of it that lasts.
@@ -418,6 +463,7 @@ mod tests {
             saved_at: state.place.clone(),
             session: Session::new(*state, "hero"),
             path: game.path.clone(),
+            scratch: false,
         };
         assert_eq!(finish(&mut dead, 1).unwrap(), "hero died on turn 0.");
         assert!(!game.path.exists(), "death is final");

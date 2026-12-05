@@ -15,6 +15,7 @@ use crate::dust::{self, Mote};
 use crate::embers::{self, Ember};
 use crate::ground;
 use crate::map_view::{Layout, TILE, atlas_cell, color, fit, glyph, map_font, screen_tile};
+use crate::ripple::Wave;
 use crate::sprites::Atlas;
 use crate::theme::{BG, FG, TEXT};
 
@@ -192,6 +193,27 @@ impl Effects {
             .as_secs_f32();
         let origin = camera(state, layout.width, layout.height).screen_to_world((0, 0));
         dust::motes(cells, light, origin, seconds, game::weather(state), visitor)
+    }
+
+    /// The rings to draw this frame, centred on their tiles in screen tiles
+    /// (which may be out of view): none with motion off.
+    pub fn waves(&self, state: &GameState, layout: &Layout, now: Instant) -> Vec<Wave> {
+        if self.still {
+            return Vec::new();
+        }
+        let view = camera(state, layout.width, layout.height);
+        self.ripples
+            .iter()
+            .filter_map(|&(at, start, weight)| {
+                let gone = now.checked_duration_since(start)?;
+                let (x, y) = view.world_to_screen(at);
+                Some(Wave {
+                    centre: vec2(x as f32 + 0.5, y as f32 + 0.5),
+                    gone,
+                    weight,
+                })
+            })
+            .collect()
     }
 
     /// How long since the latest move playing at `clock` that starts or ends
@@ -540,7 +562,8 @@ impl Effects {
                 | Fx::Move { .. }
                 | Fx::Strike { .. }
                 | Fx::Heard { .. }
-                | Fx::Vanish { .. } => {}
+                | Fx::Vanish { .. }
+                | Fx::Ripple { .. } => {}
             }
         }
     }

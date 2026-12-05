@@ -12,5 +12,6 @@
         Armor(slashing: 2, blunt: 2, piercing: 2),
         Speed(70),
         Hostile,
+        Ripples,
     ],
 )

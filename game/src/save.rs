@@ -32,8 +32,8 @@ use crate::entity::{
 };
 use crate::entity::{
     BaseHealth, Desperate, Dozing, Drawn, Draws, Fleeing, Hardiness, Held, Left, Loosed, Noted,
-    Opportunist, Quiet, Rallies, Roams, Route, Skirmish, Skittish, Sleeps, SprintAi, Sprinting,
-    Steadied, Strode, Stumbles, TakesCover, Telegraph, WindUp, Wounds,
+    Opportunist, Quiet, Rallies, Ripples, Roams, Route, Skirmish, Skittish, Sleeps, SprintAi,
+    Sprinting, Steadied, Strode, Stumbles, TakesCover, Telegraph, WindUp, Wounds,
 };
 use crate::explore::ExploreItems;
 use crate::map::Grid;
@@ -45,7 +45,7 @@ use crate::technique::{Missing, Names, TechniqueDef};
 use crate::time::{Tick, Timer, Timers};
 
 /// Bumped on any change to the format. Older saves are refused, not migrated.
-pub const SAVE_VERSION: u32 = 103;
+pub const SAVE_VERSION: u32 = 104;
 
 #[derive(Debug)]
 pub enum SaveError {

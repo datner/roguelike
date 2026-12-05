@@ -402,7 +402,9 @@ title menu; `--character <name>` skips it and plays that character
 straight away (quitting still returns to the menu). `--saves <dir>`
 overrides the platform data directory. `--seed` applies to new games only.
 `--still` starts with motion off (F3 toggles). `--mute` starts with the
-sound muted (F4 toggles).
+sound muted (F4 toggles). `--bottom` is for trying things out: a throwaway
+visitor starts beside the guardian at a dungeon's bottom (the standing figure,
+in the Stillness), and nothing of that game is saved.
 A save that fails to load is left untouched and the error is shown in the
 menu.
 

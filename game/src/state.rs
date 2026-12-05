@@ -532,6 +532,12 @@ impl GameState {
         self.first_dive_fixed = false;
     }
 
+    /// A developer's shortcut (`gui --bottom`): dives straight to a bottom
+    /// and stands the player beside its guardian (`dive::to_bottom`).
+    pub fn to_bottom(&mut self) -> bool {
+        crate::dive::to_bottom(self)
+    }
+
     /// `bare`, the player starting as `origin`.
     pub fn bare_as(
         seed: u64,

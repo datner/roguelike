@@ -10,7 +10,7 @@ use eframe::egui::Color32;
 use eframe::egui::Vec2;
 use game::{Cell, Fx, Grid, Lit, Moved, Rgb, SpawnSeq, Weight};
 
-use crate::ground;
+use crate::{ground, ripple};
 
 pub use draw::draw_sliding;
 
@@ -165,6 +165,10 @@ pub struct Effects {
     /// clock: grass there stays leaned for `ground::LEAN`, longer than the
     /// move plays, so they outlive it.
     leaning: Vec<(Tile, Instant)>,
+    /// Rings playing: centre, when each leaves and its weight. On the frame
+    /// clock and apart from `playing`, so no key cuts one and no held frame
+    /// stops it.
+    ripples: Vec<(Tile, Instant, Weight)>,
 }
 
 /// A frame's map: cells with the creatures at rest, the light, and the
@@ -204,6 +208,7 @@ pub fn duration(fx: &Fx) -> Duration {
         Fx::Opened { .. } => OPENED,
         Fx::Grew { .. } => GROWTH,
         Fx::Vanish { .. } => VANISH,
+        &Fx::Ripple { weight, .. } => ripple::length(weight),
         // The lean, and the recoil from contact; the held frame is the motion
         // clock's, not the blow's.
         &Fx::Strike { weight, .. } => LEAN.max(CONTACT + recoil(weight).0),
@@ -375,7 +380,15 @@ impl Effects {
         if self.playing.is_empty() {
             self.holds.clear();
         }
-        !self.playing.is_empty()
+        self.ripples
+            .retain(|&(_, start, weight)| now < start + ripple::length(weight));
+        !self.playing.is_empty() || !self.ripples.is_empty()
+    }
+
+    /// Drops the rings too, which `finish` leaves: the game they were in is
+    /// gone.
+    pub fn still_water(&mut self) {
+        self.ripples.clear();
     }
 
     /// Whether a blow's held frame stands at `now`: a held key's repeats do

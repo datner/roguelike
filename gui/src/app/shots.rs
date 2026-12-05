@@ -14,7 +14,7 @@ use crate::testing::{
 use super::*;
 
 /// Every shot, in the order they render.
-const SHOTS: [&str; 50] = [
+const SHOTS: [&str; 51] = [
     "menu",
     "origins",
     "play",
@@ -56,6 +56,7 @@ const SHOTS: [&str; 50] = [
     "sconce",
     "grow",
     "opening",
+    "ripple",
     "first-arrival",
     "hint",
     "log-back",
@@ -1006,6 +1007,38 @@ fn opening_sheet() -> RgbaImage {
     sheet
 }
 
+/// The `ripple` strip: a heavy blow's rings (fed by hand) leaving a goblin
+/// east of the hero on the first floor, at 20, 150, 300 and 500 ms.
+fn ripple_sheet() -> RgbaImage {
+    let start = Instant::now();
+    set_clock(Some(start));
+    let setup = setup("shot-ripple");
+    let mut state = first_floor(&setup);
+    let goblin = game::testing::hostile_along(&mut state, "Goblin", (1, 0), 2)
+        .or_else(|| game::testing::hostile_along(&mut state, "Goblin", (-1, 0), 2))
+        .expect("room beside the hero");
+    std::fs::create_dir_all(&setup.saves_dir).unwrap();
+    let save = front::saves::path(&setup.saves_dir, "hero").unwrap();
+    std::fs::write(save, game::save::to_ron(&state).unwrap()).unwrap();
+    let mut harness = harness(App::new(setup, Some("hero".into())));
+    harness.state_mut().started = start;
+    let ring = game::Fx::Ripple {
+        at: goblin,
+        weight: game::Weight::Heavy,
+    };
+    harness.state_mut().effects.add(vec![ring], start, None);
+    let (x, y, w, h) = region("map").unwrap();
+    let (cw, ch) = AROUND;
+    let around = (x + (w - cw) / 2.0, y + (h - ch) / 2.0, cw, ch);
+    let frames = [20, 150, 300, 500].map(|ms| {
+        set_clock(Some(start + Duration::from_millis(ms)));
+        harness.step();
+        crop(&harness.render().unwrap(), around)
+    });
+    set_clock(None);
+    side_by_side(&frames)
+}
+
 /// The `grow` strip: on the first floor a goblin's blow at the hero is
 /// dodged, which raises Dodge (fed by hand): the blow at its contact, then the
 /// rise "dodge 4" over the hero at 0.2, 0.6 and 1.0 s of its 1.2.
@@ -1207,6 +1240,7 @@ fn screenshots() {
             "grow" => grow_sheet(),
             "vanish" => vanish_sheet(),
             "opening" => opening_sheet(),
+            "ripple" => ripple_sheet(),
             "scene-narrate" | "scene-say" | "scene-walk" => scene_shot(name),
             _ => crop(&scene(name).render().unwrap(), region),
         };

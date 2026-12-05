@@ -70,7 +70,7 @@ macro_rules! with_components {
             markers: [
                 BlocksMovement, Player, Hostile, Item, Binding, Scroll, SpellAi, TechniqueAi,
                 Roams, SprintAi, Skirmish, Draws, TakesCover, Rallies, Learner, Quiet, Proficiency,
-                Opportunist, Skittish,
+                Opportunist, Skittish, Ripples,
                 /// Effect part: its target is pinned (`opportunity::register`).
                 Held,
                 /// From what the holder is, never learned (ADR 0025).
@@ -972,6 +972,11 @@ pub struct Roams;
 /// creature, so every creature and the player has it; content may take it off.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Opportunist;
+
+/// Look only: a blow on it sends a ring out over the ground
+/// (`fx::Fx::Ripple`). No rule reads it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Ripples;
 
 /// Where a roamer is walking to (`Roams`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

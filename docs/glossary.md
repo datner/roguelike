@@ -99,6 +99,7 @@ you which meaning keeps the bare word. Each entry is one `- [term] **word** — 
 - [term] **weight** — how hard a blow landed: `Light`, `Solid` or `Heavy` (`fx::Weight`, ADR 0033), a fact about the blow that `gui` shows and `sound` will hear. Say: a "weight" of an item or a fact (`telling`) is another word; here it is only the blow's.
 - [term] **held frame** — the stop at a blow's contact (the `motion` plan): every motion on the map waits 0, 40 or 110 ms by the blow's weight, and the struck tile is in reverse video. It is the frontend's, never a wait in `game`.
 - [term] **strip** — a shot of one motion: four or five frames at named times on the stopped clock, so a change to it is checked without running the window (`scripts/shots.sh`).
+- [term] **ripple** — the pale ring a hit sends out from a creature with `Ripples` (the `ripple` plan): look only, no light. Not: shockwave.
 - [term] **cue** — the one sound a kind of event has (`step`, `blow-heavy`, `death`; the `sound` plan), named for what happened, never for how it sounds. A **sounding** is one cue played once: its start, level, side and pitch. Say: a **voice** is a speaker's, never a sound's.
 - [term] **gait** — the least time between two footfalls an auto turn plays (`GAIT`), so a fast run is heard as steps; a keyed turn plays every footfall.
 - [term] **air** — the sound of a phase when nothing happens: a room tone and its own rare sounds (the Stillness's drip), named in the phase data beside its `weather`. No rule reads it.

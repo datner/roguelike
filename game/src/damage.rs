@@ -7,7 +7,7 @@ use hecs::Entity;
 
 use crate::action::{Action, Asked, On, Verb};
 use crate::command::{Command, DamageCause};
-use crate::entity::{Armor, DamageTypes, Health};
+use crate::entity::{Armor, DamageTypes, Health, Ripples};
 use crate::fx::{self, Fx};
 use crate::grammar::{Subject, capitalize};
 use crate::state::GameState;
@@ -108,6 +108,20 @@ impl Verb for Damage {
                 target,
                 fx::weigh(dealt, health, graze, opened),
             );
+        }
+        // Anything aimed at it counts, not a bleed or a fall. The effect
+        // carries its tile, so a killing blow still ripples.
+        let hit = match cause {
+            DamageCause::Melee { graze, opened, .. } => Some((graze, opened)),
+            DamageCause::Ranged { .. } | DamageCause::Spell { .. } => Some((false, false)),
+            DamageCause::Effect { .. } | DamageCause::Fall => None,
+        };
+        if let Some((graze, opened)) = hit
+            && state.world.satisfies::<&Ripples>(target)
+            && let Ok(health) = state.world.get::<&Health>(target).map(|health| *health)
+        {
+            let weight = fx::weigh(dealt, health, graze, opened);
+            fx::at(state, target, |at| Fx::Ripple { at, weight });
         }
         if dealt == 0 {
             if amount > 0 {

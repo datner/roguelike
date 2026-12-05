@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use game::{Camera, Cell, GameState, Grid, Lit, Mounted, Rgb, camera, tint};
 
+use crate::ripple::{self, Wave};
 use crate::sprites::Atlas;
 
 /// One map tile in pixels: square, so the world keeps its proportions (a
@@ -173,6 +174,7 @@ pub fn draw(
     grid: &Grid<Cell>,
     light: &Grid<Option<Lit>>,
     sprites: Option<(&Atlas, Duration)>,
+    waves: &[Wave],
 ) {
     let font = map_font();
     let mut mesh = Mesh::default();
@@ -193,6 +195,8 @@ pub fn draw(
             let sprite = sprites
                 .zip(cell.sprite)
                 .and_then(|((atlas, elapsed), sprite)| atlas.uv(sprite, elapsed));
+            // The background stays put; what is drawn on it is pushed.
+            let rect = rect.translate(ripple::push(waves, (x, y)));
             if let Some(uv) = sprite {
                 let shade = lit.map_or(Rgb(255, 255, 255), |lit| tint(Rgb(255, 255, 255), lit));
                 images.push((fit(rect, atlas_cell(sprites)), uv, color(shade)));
@@ -203,6 +207,7 @@ pub fn draw(
         }
     }
     painter.add(mesh);
+    ripple::draw(painter, layout, waves);
     if let Some((atlas, _)) = sprites {
         for (rect, uv, shade) in images {
             painter.image(atlas.texture(), rect, uv, shade);

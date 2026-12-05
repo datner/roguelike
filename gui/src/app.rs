@@ -139,6 +139,17 @@ impl App {
         self.game.as_mut()
     }
 
+    /// Straight to a dungeon's bottom in a throwaway game (`--bottom`).
+    pub fn open_bottom(&mut self) {
+        match title::bottom(&self.setup) {
+            Ok(game) => {
+                self.game = Some(game);
+                (self.played, self.last_frame) = (Duration::ZERO, None);
+            }
+            Err(err) => self.menu.show(err),
+        }
+    }
+
     fn play(&mut self, character: &str, origin: Option<&str>, pronoun: game::Pronoun) {
         match title::start(&self.setup, character, origin, pronoun) {
             Ok(game) => {
@@ -164,6 +175,7 @@ impl App {
         self.next_step = None;
         self.stage = None;
         self.effects.finish();
+        self.effects.still_water();
         self.sound.finish();
         failed
     }
@@ -438,7 +450,8 @@ impl App {
                     (0..layout.width).any(|x| light.get(x, y).is_some_and(Option::is_some))
                 });
                 modes::mark(&mut grid, &layout, session);
-                map_view::draw(&painter, &layout, &grid, &light, sprites);
+                let waves = effects.waves(session.state(), &layout, now);
+                map_view::draw(&painter, &layout, &grid, &light, sprites, &waves);
                 map_view::draw_mounted(&painter, &layout, &mounted, sprites);
                 dust::draw(&painter, &layout, &motes);
                 embers::draw(&painter, &layout, &embers);

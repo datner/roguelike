@@ -409,7 +409,7 @@ impl Room {
         let rect = Rect::from_min_size(origin, self.pixels());
         let (cells, light) = self.layers();
         painter.rect_filled(rect, 0.0, to_color(self.palette.dark));
-        map_view::draw(painter, &Layout::new(rect), &cells, &light, None);
+        map_view::draw(painter, &Layout::new(rect), &cells, &light, None, &[]);
     }
 }
 

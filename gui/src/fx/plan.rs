@@ -49,6 +49,16 @@ impl Effects {
                 Timed { fx, times }
             })
             .collect();
+        // A ring leaves at its blow's contact and then plays on its own.
+        let (rings, playing): (Vec<_>, Vec<_>) = playing
+            .into_iter()
+            .partition(|playing| matches!(playing.fx, Fx::Ripple { .. }));
+        for ring in rings {
+            let start = frame + self.on_frame(ring.start, frame, false);
+            if let Fx::Ripple { at, weight } = ring.fx {
+                self.ripples.push((at, start, weight));
+            }
+        }
         self.playing.extend(playing);
         timed
     }
@@ -148,6 +158,16 @@ impl Effects {
                         continue;
                     }
                     (flights, duration(fx))
+                }
+                // As what the blow did: at its contact, or its flight's end.
+                Fx::Ripple { at, .. } => {
+                    if self.still {
+                        continue;
+                    }
+                    let start = contact
+                        .filter(|&(struck, ..)| struck == at)
+                        .map_or(flights, |(_, contact, _)| contact);
+                    (start, duration(fx))
                 }
                 Fx::Grew { .. } => {
                     rises.push(new.len());

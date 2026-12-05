@@ -160,7 +160,7 @@ fn pool(painter: &Painter, visitor: Pos2, seconds: f32) {
             (VISITOR.1 as f32 + 0.5) * TILE.y,
         );
     let layout = Layout::new(Rect::from_min_size(origin, size));
-    map_view::draw(painter, &layout, &grid, &light, None);
+    map_view::draw(painter, &layout, &grid, &light, None, &[]);
 }
 
 /// A tile with nothing on it.

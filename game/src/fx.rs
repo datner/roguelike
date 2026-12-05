@@ -44,6 +44,12 @@ pub enum Fx {
         at: (i32, i32),
         weight: Weight,
     },
+    /// A blow, shot or spell reached a creature with `Ripples`, absorbed or
+    /// not: a frontend sends a ring out from `at`. Look only.
+    Ripple {
+        at: (i32, i32),
+        weight: Weight,
+    },
     /// `glyph` is what died, as it was drawn; `from` is the tile the killing
     /// blow came from, `None` when nothing struck it (bleeding, a fall).
     Death {
@@ -499,6 +505,82 @@ mod tests {
         strike(&mut state, one, other, Weight::Light);
         let fx = take_fx(&mut state);
         assert!(matches!(fx[..], [Fx::Strike { .. }]), "{fx:?}");
+    }
+
+    #[test]
+    fn a_hit_on_what_ripples_ripples_whatever_it_came_by() {
+        use crate::command::DamageCause;
+        use crate::damage::Damage;
+        use crate::entity::{Armor, DamageTypeId, DamageTypes, Health, Ripples};
+
+        let mut state = bare_state();
+        let player = state.player;
+        let types = DamageTypes::of(&[DamageTypeId::BLUNT]);
+        let armor = Armor::only(DamageTypeId::BLUNT, 3);
+        let health = Health {
+            current: 100,
+            max: 100,
+        };
+        let still = thing("still")
+            .at(3, 1)
+            .with(health)
+            .with(armor)
+            .with(Ripples)
+            .make(&mut state);
+        let plain = thing("plain").at(4, 1).with(health).make(&mut state);
+        state.visible.set(3, 1, true);
+        state.visible.set(4, 1, true);
+        let rippled = |state: &mut GameState, target, cause, amount| {
+            take_fx(state);
+            state.run(
+                Damage {
+                    target,
+                    amount,
+                    cause,
+                }
+                .into(),
+            );
+            take_fx(state)
+                .iter()
+                .any(|fx| matches!(fx, Fx::Ripple { at: (3, 1), .. }))
+        };
+        let melee = DamageCause::Melee {
+            attacker: player,
+            types,
+            graze: false,
+            opened: false,
+        };
+        let shot = DamageCause::Ranged {
+            attacker: player,
+            types,
+        };
+        let spell = DamageCause::Spell {
+            caster: player,
+            types,
+        };
+        for cause in [melee, shot, spell] {
+            assert!(rippled(&mut state, still, cause, 5), "{cause:?}");
+            assert!(rippled(&mut state, still, cause, 1), "absorbed: {cause:?}");
+            assert!(!rippled(&mut state, plain, cause, 1), "no part: {cause:?}");
+        }
+        assert!(!rippled(&mut state, still, DamageCause::Fall, 5));
+        state.visible.set(3, 1, false);
+        assert!(!rippled(&mut state, still, melee, 5), "out of sight");
+    }
+
+    #[test]
+    fn the_shortcut_stands_the_player_beside_a_guardian() {
+        let blueprints = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
+        let mut state = crate::state::GameState::new(7, blueprints).unwrap();
+        assert!(state.to_bottom());
+        let player = player_at(&state).unwrap();
+        let ripples = state
+            .world
+            .query::<&crate::entity::Position>()
+            .with::<&crate::entity::Hostile>()
+            .iter()
+            .any(|at| (at.x - player.0).abs() <= 1 && (at.y - player.1).abs() <= 1);
+        assert!(ripples, "a foe stands beside");
     }
 
     #[test]

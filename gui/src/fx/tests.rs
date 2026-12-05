@@ -306,6 +306,29 @@ fn only_the_players_hurt_shakes_the_map() {
 }
 
 #[test]
+fn a_ring_leaves_at_contact_and_outlives_a_key() {
+    let now = Instant::now();
+    let mut effects = Effects::default();
+    let blow = strike(1, 2, (0, 0), (1, 0), Weight::Light);
+    let ring = Fx::Ripple {
+        at: (1, 0),
+        weight: Weight::Light,
+    };
+    effects.add(vec![blow, ring], now, None);
+    assert_eq!(effects.ripples, [((1, 0), now + CONTACT, Weight::Light)]);
+    effects.finish();
+    assert!(effects.update(now + CONTACT), "still spreading");
+    assert!(!effects.update(now + Duration::from_secs(2)));
+    effects.still = true;
+    let ring = Fx::Ripple {
+        at: (1, 0),
+        weight: Weight::Light,
+    };
+    effects.add(vec![ring], now, None);
+    assert!(effects.ripples.is_empty());
+}
+
+#[test]
 fn an_opening_bursts_at_its_blows_contact_and_shakes_less_than_a_hurt() {
     let now = Instant::now();
     let opened = Fx::Opened {

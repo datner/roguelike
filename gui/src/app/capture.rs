@@ -249,6 +249,18 @@ fn frame_time() {
             let at = start + Duration::from_millis(u64::from(k) * 100);
             set_clock(Some(at));
             type_text(&mut harness, if k % 2 == 0 { "l" } else { "h" });
+            // A heavy ring a frame, so several are spreading at once.
+            let hero = harness
+                .state()
+                .game()
+                .and_then(|game| game::fx::player_at(game.session.state()));
+            if let Some(hero) = hero {
+                let ring = game::Fx::Ripple {
+                    at: hero,
+                    weight: game::Weight::Heavy,
+                };
+                harness.state_mut().effects.add(vec![ring], at, None);
+            }
             // Mid-slide: the creatures and the view in motion.
             set_clock(Some(at + Duration::from_millis(45)));
             let begun = Instant::now();

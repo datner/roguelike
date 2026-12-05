@@ -16,6 +16,8 @@ struct Args {
     still: bool,
     /// Starts with the sound muted.
     mute: bool,
+    /// A throwaway game beside a bottom's guardian.
+    bottom: bool,
 }
 
 fn default_data_dir() -> PathBuf {
@@ -30,6 +32,7 @@ fn parse_args() -> Args {
         saves_dir: None,
         still: false,
         mute: false,
+        bottom: false,
     };
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
@@ -56,6 +59,7 @@ fn parse_args() -> Args {
             }
             "--still" => parsed.still = true,
             "--mute" => parsed.mute = true,
+            "--bottom" => parsed.bottom = true,
             _ => {}
         }
     }
@@ -80,12 +84,16 @@ fn main() -> ExitCode {
         ..Default::default()
     };
     let (character, still, mute) = (args.character, args.still, args.mute);
+    let bottom = args.bottom;
     let ran = eframe::run_native(
         "Those Who Came",
         options,
         Box::new(|creation| {
             gui::theme::apply(&creation.egui_ctx);
             let mut app = App::new(setup, character);
+            if bottom {
+                app.open_bottom();
+            }
             app.set_still(still);
             app.set_sound(gui::sound::device::open(mute));
             Ok(Box::new(app))
