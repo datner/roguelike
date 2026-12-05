@@ -10,7 +10,14 @@ const root = fileURLToPath(new URL("../..", import.meta.url)).replace(/\/$/, "")
 const state = join(root, ".claude/state")
 const names = { shell: "Bash", read: "Read", edit: "Edit", write: "Write", patch: "Edit" }
 // slice-budget.sh reads the tier from the model named in a Claude transcript.
-const tiers = { "slice-mechanical": "haiku" }
+const tiers = { mechanical: "haiku", development: "sonnet", design: "opus" }
+
+// A slice's brief carries its own `Tier:` line: delegate_task picks no agent.
+export const briefTier = (messages) => {
+  const brief = messages.find((m) => (m.type ?? m.role) === "user")
+  const line = JSON.stringify(brief ?? "").match(/(?:^|\\n|")Tier: (mechanical|development|design)\b/)
+  return line ? tiers[line[1]] : undefined
+}
 
 const claudeName = (tool) => names[tool] ?? tool
 
@@ -33,7 +40,7 @@ const transcript = (tier) => {
 export const runHooks = (phase, event) => {
   const { hooks } = JSON.parse(readFileSync(join(root, ".claude/settings.json"), "utf8"))
   const tool = claudeName(event.tool)
-  const tier = tiers[event.agent]
+  const { tier } = event
   const context = []
   for (const toolInput of claudeInputs(event)) {
     const stdin = JSON.stringify({
@@ -88,14 +95,20 @@ export default {
     })
     // Context from a PreToolUse hook has nowhere to go until the call returns.
     const pending = new Map()
-    await ctx.tool.hook("execute.before", (event) => {
+    const sessions = new Map()
+    const tierOf = async (sessionID) => {
+      if (!sessions.has(sessionID)) sessions.set(sessionID, briefTier(await ctx.session.context({ sessionID })))
+      return sessions.get(sessionID)
+    }
+    await ctx.tool.hook("execute.before", async (event) => {
+      event.tier = await tierOf(event.sessionID)
       pending.set(event.id, runHooks("PreToolUse", event))
     })
-    await ctx.tool.hook("execute.after", (event) => {
+    await ctx.tool.hook("execute.after", async (event) => {
       const before = pending.get(event.id) ?? []
       pending.delete(event.id)
       if (event.status !== "completed") return
-      const added = [...before, ...runHooks("PostToolUse", event)]
+      const added = [...before, ...runHooks("PostToolUse", { ...event, tier: await tierOf(event.sessionID) })]
       if (!added.length) return
       const { content } = event.result
       const text = added.join("\n")

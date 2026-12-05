@@ -12,3 +12,5 @@ The project instructions are written for Claude Code. Here:
 - `.claude/settings.json`'s hooks run here too: a refusal names what to do.
 - If `cargo` is not found, the checkout lacks `direnv allow`: report that as
   `blocked`; do not work around it.
+- A brief with a `Tier:` line makes you the slice agent: read
+  `.claude/agents/Slice.md` and follow it, as that tier.
