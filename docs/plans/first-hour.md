@@ -29,7 +29,7 @@ enter either dungeon before knowing what a phase is, and the first dive holds no
 ## Decisions
 
 - [decision] **Order.** This is plan 8 of edition 0.1. Slices 1 to 5 need nothing unbuilt and may land early; slice 6 waits on the `vaults` plan and slice 7 closes the plan after it.
-- [decision] **The world guides, never a window.** The one new window is help, opened by the player. Everything else is a log line or the status line. No pop-up, no arrow, no forced step.
+- [decision] **The world guides, never a window.** The one new window is help, opened by the player. Everything else is a log line or the status line. No pop-up, no arrow, no forced step. Amended 2026-12-05 (the owner): the one-armed man's leaving is one scene (`first-scene`).
 - [decision] **Help is generated from the bindings.** The gui's key table is the one source; the help screen lists it by mode.
 - [why] Help is generated from the bindings because a hand-written key list goes stale the first time a key moves.
 - [decision] **The status line names the keys that matter now**, three or four, by mode and by what is true (stairs underfoot, an item underfoot, a hostile in view, at camp). `front` names actions; the frontend turns each into its key's label, so `front` still binds no key (invariant 1).
