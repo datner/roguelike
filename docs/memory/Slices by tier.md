@@ -27,7 +27,7 @@ Every slice in a plan is tagged `mechanical`, `development` or `design` and is s
 - [why] In `vaults` and `first-hour`, 3 of 6 mechanical slices tripped and Haiku spent 17–31 of 40 calls orienting; pushing every slice up a tier would waste the cheap model, so the orienting moved to a cheap scout instead.
 - [rule] Looking at images (shots, mocks, references) goes to a Haiku agent with a question to answer ("is the rim drawn on every chasm edge?"), never to the main session or a Sonnet/Opus slice; it returns the answer in words. Plans say which steps are image checks and send them to Haiku.
 - [why] The owner (2026-11-30): images are the dearest input, and judging a shot against a written rule is a cheap model's work.
-- [rule] A development slice short only of sites and written-out code is specified out by a `spec` child before dispatch, not by the main session; the main session reviews the diff and retags it `mechanical`.
+- [rule] A development slice short only of sites and written-out code is specified out by a `spec` child before dispatch, not by the main session; the child retags it `mechanical`, and the main session reviews the diff before dispatching it.
 - [why] The author's effort, not the slice's nature, is what keeps most slices at development; that effort is queries and transcription, the cheapest work to delegate.
 - [rule] The `slice-budget` hook stops a mechanical run (no edit by call 20, 80 calls) and every tier (a repeated call, a 4th outside read); development and design keep their 80 and 120 counts. Blocks are logged to `.claude/state/slice-guards.jsonl` (plan `slice-guards`).
 
