@@ -4,7 +4,7 @@
   // hooks carry over; this adds what they can't.
   "instructions": ["docs/memory/README.md", ".opencode/instructions.md"],
   // No basic-memory server: a second way into docs/ beside read and edit gave
-  // agents two views of one file, and in a worktree two different files.
+  // agents two views of one file.
   // Mirrors permissions.deny in .claude/settings.json.
   "permissions": [
     { "action": "shell", "resource": "cargo run*", "effect": "deny" },

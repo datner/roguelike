@@ -10,5 +10,5 @@ The project instructions are written for Claude Code. Here:
   `bm_read` or `bm_edit`, find in `docs/` with `rg`, read with
   `scripts/doc.sh` or `scripts/plans.sh`, and change with `edit`.
 - `.claude/settings.json`'s hooks run here too: a refusal names what to do.
-- If `cargo` is not found, the worktree lacks `direnv allow`: report that as
+- If `cargo` is not found, the checkout lacks `direnv allow`: report that as
   `blocked`; do not work around it.

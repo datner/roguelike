@@ -72,7 +72,7 @@ export const runHooks = (phase, event) => {
 }
 
 // The dev shell, as direnv-env.sh gives Claude: a GUI frontend starts OpenCode
-// without it. A worktree nobody ran `direnv allow` in gets nothing.
+// without it. A checkout nobody ran `direnv allow` in gets nothing.
 export const devShell = () => {
   const run = spawnSync("direnv", ["export", "json"], { cwd: root, encoding: "utf8", timeout: 300_000 })
   if (run.status !== 0 || !run.stdout.trim()) return {}
