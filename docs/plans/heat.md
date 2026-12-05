@@ -3,7 +3,7 @@ title: heat
 permalink: roguelike/plans/heat
 type: plan
 status: open
-open_slices: 4
+open_slices: 3
 ---
 
 # Plan: heat
@@ -37,6 +37,8 @@ Heat is the risk discipline the GDD names: "a discipline is a risk (mana runs ou
 
 ### 1. Heat, the discipline and its backlash — done (development)
 
+Needs: none
+
 - Add `Heat` to `entity.rs` (`value`, `as_of`, `decay_ticks`, `limit`), with `current(now)` and `add(amount, now) -> (Heat, Option<u32>)` (the vented total), and register it in `with_components!`'s saved list.
 - Add `HeatCasting { school, heat_per_power, stat }` beside the other casting parts and register it in the blueprint list.
 - Add `Price::Heat(u32)` and `Way::Heat`; register the handler beside `ManaCasting` at a new `prio::HEAT`, mirroring its claim, stat and `CostLine`.
@@ -49,6 +51,8 @@ Done when: `cargo test -p game heat` passes, `scripts/check.sh --changed` is gre
 
 ### 2. The player pays in heat — open (mechanical)
 
+Needs: 1
+
 - In `data/entities/Player.ron`, replace line 32 `CooldownCasting(school: Pyromancy, ticks_per_power: 300, stat: Willpower),` with `HeatCasting(school: Pyromancy, heat_per_power: 4, stat: Willpower),`.
 - In the same file, after the `Mana(...)` block that ends at line 45, add a `Heat(value: 0, as_of: 0, decay_ticks: 100, limit: 12),` with a comment naming this plan.
 - Check `data/origins.ron` and `data/entities/*.ron` for another `Pyromancy` casting on a `Player` descendant; if one names it, stop and report it.
@@ -59,6 +63,8 @@ Done when: `cargo test -p game` passes, `scripts/check.sh --changed` is green, t
 
 ### 3. Heat on the sheet and in the preview — open (design)
 
+Needs: 1, 2
+
 - `SheetView` (`view.rs`): add `heat`, `heat_limit` and `heat_decay_ticks`, set from the player's `Heat` beside `mana` at `character_sheet`.
 - `front/src/text.rs`: draw a "Heat 8/12" row after the MP row, with the decay stated as mana states its regen.
 - In the heat handler, when the cast would cross the limit, push the second `CostLine` ("overload", the banked total) so the spell list and the aim text show it; word it in the same place as the heat line.
@@ -67,6 +73,8 @@ Done when: `cargo test -p game` passes, `scripts/check.sh --changed` is green, t
 Done when: the named tests pass, `scripts/check.sh` is green, the slice is marked done and committed.
 
 ### 4. Bench and the numbers — open (development)
+
+Needs: 1, 2, 3
 
 - Run `cargo balance`; set `heat_per_power`, `decay_ticks` and `limit` from what it shows (starting values 4, 100, 12); commit `bench/report.*` and mention the moved numbers in the commit.
 - If a build is now dominated by heat or dominates with it, record it under `## As built` instead of changing another system.

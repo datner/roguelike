@@ -12,6 +12,8 @@ Nothing.
 
 ### 2. Second — open (development)
 
+Needs: none
+
 - Do something.
 
 ## Out of scope

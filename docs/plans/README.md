@@ -48,7 +48,9 @@ Decisions are basic-memory observations, as an ADR's are (`docs/decisions/README
 A slice is a procedure the `Slice` agent follows cold, so it is written as one:
 
 ```markdown
-### 3. Sleep — open
+### 3. Sleep — open (development)
+
+Needs: 2
 
 - Add `Sleeps` (blueprint part) and `Dozing` (saved marker); bump `SAVE_VERSION`.
 - If a dozer still acts after a turn, fix `decide` before writing the odds handler.
@@ -69,6 +71,13 @@ Done when: the tests above pass, `scripts/check.sh` is green, the slice is marke
 - Design reasons belong in `## Decisions`, not in the slice; the slice points there.
 - An open slice's heading ends with its tier: `— open (mechanical)`, `(development)` or
   `(design)`. `scripts/plans.sh --lint` rejects an open slice without one.
+- An open slice says what it needs on its own line under the heading, before the bullets:
+  `Needs: none`, or `Needs: 2, 5` naming slices of the same plan by number. It lists only real
+  dependencies, not the order the author happened to write them in. `scripts/plans.sh --lint`
+  rejects an open slice without the line and one naming a slice the plan does not have; done
+  slices are history and keep their old form. `scripts/plans.sh --ready [NAME]` prints each open
+  slice whose `Needs:` are all done with its tier and the model that tier dispatches to (the
+  table in `opencode-harness`), which is what a dispatcher reads to see what to send next.
 
 ### Tiers
 

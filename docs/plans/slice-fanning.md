@@ -3,7 +3,7 @@ permalink: roguelike/plans/slice-fanning
 title: slice-fanning
 type: plan
 status: open
-open_slices: 7
+open_slices: 6
 ---
 
 # Plan: more of a plan is written out, so more of it is dispatchable at once
@@ -64,7 +64,7 @@ fuller, cheaper briefs — not from running many children at once.
 
 ## Slices
 
-### 1. A slice says what it needs — open (development)
+### 1. A slice says what it needs — done (development)
 
 Needs: none
 

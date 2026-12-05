@@ -166,6 +166,8 @@ Done when: tests pass, the report is committed.
 
 ### 7. Calibrate — open (development)
 
+Needs: none
+
 Gated: the owner has played at least 5 recorded runs of two origins.
 - Moved from slice 3: `cargo balance --calibrate FILE` adds the owner rows to the page, as
   tier-tagged series with interval bars (needs slices 1 and 2). The bench's `died_to` is a bare

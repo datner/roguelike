@@ -7,6 +7,8 @@
 #   plans.sh NAME PART...         just those parts: a slice by its number ("3", "1b"), a section by
 #                                 words of its heading ("goal", "out of scope")
 #   plans.sh --lint [--test]      check every plan follows the format (fixtures with --test)
+#   plans.sh --ready [NAME]       the open slices whose `Needs:` are all done (what a dispatcher sends next),
+#                                 with tier and model; says what each waits on if none can start
 #   plans.sh --sync               set each plan's frontmatter `type: plan`, `status` and `open_slices` from its slices
 # NAME is a file stem (`fights-2`).
 set -euo pipefail
@@ -139,6 +141,133 @@ lacks() {
   done <"$plan"
   unfinished
   ((n)) || echo "$plan: no slices"
+  needs_lacks "$plan"
+}
+
+# One tab-separated row per slice: number, done|open, tier ("-" if none), title, Needs value ("-" if
+# no `Needs:` line). A placeholder, never an empty field, because `read` folds runs of tabs.
+slice_rows() {
+  local line in_slices=0 num="" st="" tier="" title="" needs=""
+  flush() { if [[ -n $num ]]; then printf '%s\t%s\t%s\t%s\t%s\n' "$num" "$st" "${tier:--}" "$title" "${needs:--}"; fi; num=""; }
+  while IFS= read -r line || [[ -n $line ]]; do
+    case $line in
+    '## Slices') in_slices=1 ;;
+    '## '*) flush; in_slices=0 ;;
+    '### '*)
+      flush
+      if ((in_slices)) && [[ $line =~ $slice_re ]]; then
+        num=${line#'### '}
+        num=${num%%. *}
+        title=${line#*. }
+        title=${title% — *}
+        st=open
+        [[ $line =~ $done_re ]] && st=done
+        tier=""
+        [[ $line =~ \((mechanical|development|design)\)$ ]] && tier=${BASH_REMATCH[1]}
+        needs=""
+      fi
+      ;;
+    'Needs:'*)
+      if [[ -n $num && -z $needs ]]; then
+        needs=${line#Needs:}
+        needs=${needs//[[:space:]]/}
+      fi
+      ;;
+    esac
+  done <"$1"
+  flush
+}
+
+# The status (done|open) of slice number $2 in the rows $1, `missing` if the plan has no such slice.
+status_of() {
+  local n s _
+  while IFS=$'\t' read -r n s _; do
+    if [[ $n == "$2" ]]; then echo "$s"; return; fi
+  done <<<"$1"
+  echo missing
+}
+
+# An open slice says what it needs: `Needs: none` or the numbers of slices of the same plan, so a
+# dispatcher can tell a real dependency from a guess. Done slices are history and exempt.
+needs_lacks() {
+  local plan=$1 rows num st tier title needs ref
+  local -a refs
+  rows=$(slice_rows "$plan")
+  while IFS=$'\t' read -r num st tier title needs; do
+    [[ $st == open ]] || continue
+    if [[ $needs == - ]]; then
+      echo "$plan: slice $num has no 'Needs:' line ('Needs: none' or slice numbers)"
+      continue
+    fi
+    [[ $needs == none ]] && continue
+    IFS=, read -ra refs <<<"$needs"
+    for ref in "${refs[@]}"; do
+      if [[ ! $ref =~ ^[0-9][0-9a-z]*$ ]]; then
+        echo "$plan: slice $num: '$ref' in its Needs is not 'none' or a slice number"
+      elif [[ $ref == "$num" ]]; then
+        echo "$plan: slice $num needs itself"
+      elif [[ $(status_of "$rows" "$ref") == missing ]]; then
+        echo "$plan: slice $num needs slice $ref, which the plan does not have"
+      fi
+    done
+  done <<<"$rows"
+  return 0
+}
+
+# The model a tier dispatches to: the first `code` in that tier's row of the table in the
+# opencode-harness plan, the one place the table lives.
+tier_table=$dir/opencode-harness.md
+model_of() {
+  local row
+  row=$(rg -m1 -N "^\| \`$1\` \|" "$tier_table" 2>/dev/null | cut -d'|' -f3 || true)
+  if [[ $row =~ \`([^\`]+)\` ]]; then echo "${BASH_REMATCH[1]}"; else echo '?'; fi
+}
+
+# What a dispatcher can send now from one plan: each open slice whose Needs are all done; if there
+# are open slices and none is ready, which slices each is waiting on. Silent for a finished plan.
+ready_plan() {
+  local plan=$1 name rows num st tier title needs ref waits open=0 ready=0 blocked=""
+  local -a refs
+  name=$(basename "$plan" .md)
+  rows=$(slice_rows "$plan")
+  while IFS=$'\t' read -r num st tier title needs; do
+    [[ $st == open ]] || continue
+    open=$((open + 1))
+    waits=""
+    if [[ $needs == - ]]; then
+      waits="a 'Needs:' line, which it lacks"
+    elif [[ $needs != none ]]; then
+      IFS=, read -ra refs <<<"$needs"
+      for ref in "${refs[@]}"; do
+        [[ $(status_of "$rows" "$ref") == done ]] || waits+="${waits:+, }slice $ref ($(status_of "$rows" "$ref"))"
+      done
+    fi
+    if [[ -z $waits ]]; then
+      ready=$((ready + 1))
+      printf '%s %s. %s [%s -> %s]\n' "$name" "$num" "$title" "$tier" "$(model_of "$tier")"
+    else
+      blocked+="  $num. $title: waits on $waits"$'\n'
+    fi
+  done <<<"$rows"
+  if ((open && !ready)); then
+    printf '%s: every open slice is blocked\n%s' "$name" "$blocked"
+  fi
+}
+
+# `--ready [NAME]`: what can be built right now, in one plan or in every open plan.
+ready() {
+  local plan out
+  if [[ -n ${1:-} ]]; then
+    plan="$dir/$1.md"
+    [[ -f $plan ]] || { echo "no plan $plan"; return 1; }
+    out=$(ready_plan "$plan")
+    if [[ -n $out ]]; then echo "$out"; else echo "$1: no open slices"; fi
+    return 0
+  fi
+  for plan in $(plans); do
+    out=$(ready_plan "$plan")
+    if [[ -n $out ]]; then echo "$out"; fi
+  done
 }
 
 lint() {
@@ -152,6 +281,18 @@ lint() {
     for plan in scripts/fixtures/plans/fail-*.md; do
       [[ -n $(lacks "$plan") ]] || { echo "fixture should fail: $plan"; return 1; }
     done
+    # The Needs rejections must be for their own reason, not for some other flaw of the fixture.
+    [[ $(lacks scripts/fixtures/plans/fail-open-no-needs.md) == *"no 'Needs:' line"* ]] ||
+      { echo "fixture should fail for a missing Needs"; return 1; }
+    [[ $(lacks scripts/fixtures/plans/fail-needs-unknown.md) == *"needs slice 99, which the plan does not have"* ]] ||
+      { echo "fixture should fail for an unknown slice in Needs"; return 1; }
+    # The same for --ready: slice 2 needs slice 1, so only slice 1 is ready; and a plan whose open
+    # slices wait on each other says so instead of printing nothing.
+    out=$(ready_plan scripts/fixtures/plans/pass-needs.md)
+    [[ $out == *' 1. First ['* && $out != *' 2. Second ['* ]] || { echo "--ready should list only slice 1: $out"; return 1; }
+    out=$(ready_plan scripts/fixtures/plans/pass-blocked.md)
+    [[ $out == *'every open slice is blocked'* && $out == *'waits on slice 2 (open)'* ]] ||
+      { echo "--ready should report a blocked plan: $out"; return 1; }
     return 0
   fi
   for plan in $(plans); do
@@ -164,6 +305,7 @@ lint() {
 case ${1:-} in
 '') index ;;
 --lint) lint "${2:-}" ;;
+--ready) ready "${2:-}" ;;
 --sync) sync ;;
 *)
   plan="$dir/$1.md"
