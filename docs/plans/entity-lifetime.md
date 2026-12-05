@@ -27,7 +27,7 @@ This plan closes the remaining half. A creature that dies is marked `Dead` and k
 - [decision] **Items still despawn at once.** Every item despawn (`use_up`, crafting, the cache's forfeit, the rope, the floor teardown) unstows or detaches it first, so nothing in play can still name it.
 - [why] The reap exists for creatures, the entities other commands target by id while they are alive.
 - [decision] **`die` is idempotent.** It returns at once for an entity that already satisfies `&Dead`.
-- [why] The corpse stays in the world for the rest of the drain, so a second `Die` queued after the first would otherwise log a second death.
+- [why] The corpse stays in the world for the rest of the drain, so a second `Die` queued after the first would otherwise log a second death, run `craft::leave_yields` again (a second set of yields), and for the player overwrite the death view with a later one.
 - [decision] **Bookkeeping checks its actor.** A command with an actor (`Notice`, `Break`, `Stand`, `Rally`, `Chased`, `Steady`, `SetRoute`, `FindItems`, `KeepLedger`) is skipped by `apply_unbracketed` when the actor is gone or `Dead`.
 - [why] They run outside `bracket`, so `gone` never checks them; without the guard a stale one hits `give`'s assert in tests and silently no-ops in release.
 - [decision] **The reap order is queue order, not entity order.** `reaping` is flushed in push order, and `despawn_with_holdings` keeps walking holdings depth-first.
@@ -39,16 +39,18 @@ This plan closes the remaining half. A creature that dies is marked `Dead` and k
 
 Needs: none
 
-Sites: `game/src/state.rs` `GameState` (the field list beside `turn`) and `GameState::new`; `game/src/command/mod.rs` `apply_commands`; `game/src/command/death.rs` `die`, `dismiss`, `despawn_with_holdings`; `game/src/command/tests.rs`.
+Sites: `game/src/state.rs` `GameState` (the field list beside `turn`) and `GameState::new`; `game/src/save.rs` `from_ron` (where `commands`, `set_off` and `turn` are initialised); `game/src/command/mod.rs` `apply_commands`; `game/src/command/death.rs` `die`, `dismiss`, `despawn_with_holdings`; `game/src/spell/footprint.rs` `occupied`; `game/src/command/tests.rs`.
 
-- Add to `GameState` beside `turn`: `reaping: Vec<Entity>`, documented as the entities marked `Dead` whose despawn waits for the queue to drain; empty between turns, never saved. Initialise it empty in `GameState::new`.
+- Add to `GameState` beside `turn`: `reaping: Vec<Entity>`, documented as the entities marked `Dead` whose despawn waits for the queue to drain; empty between turns, never saved. Initialise it empty in `GameState::new` and in `save::from_ron`, where `turn` is.
 - In `die`, return at once when `state.world.satisfies::<&Dead>(entity)`.
 - In `die`'s path for anything but the player, after `crate::craft::leave_yields`: `state.give(entity, Dead)` then `state.reaping.push(entity)`, in place of `despawn_with_holdings`.
   Why: the player's path already marks `Dead` and returns; the corpse now follows it and is reaped later.
 - In `dismiss`, replace the `despawn_with_holdings` with the same two calls.
-  Why: a dismissed summon is out of play from its dismissal, and a command queued after it must read that.
+  Why: a dismissed summon is out of play from its dismissal, and a command queued after it must read that. A second `Dismiss` of the same entity queues it twice; the flush is idempotent (`drop_entity` checks existence), so no dedupe is needed.
 - In `apply_commands`, after `drain(state)`: take `state.reaping` and call `despawn_with_holdings` for each in order.
   Why: `drain` runs nested inside `commit`, so only the entry point knows the whole turn is resolved.
+- In `spell::occupied` (`spell/footprint.rs`), add `.without::<&Dead>()` to the query.
+  Why: without it a corpse still on its tile would block summon placement and a technique's line for the rest of the drain, where today it is despawned at once. It is the one production query of a creature that does not already exclude `Dead` (`view.rs`'s player sheet aside).
 - Add these tests to `game/src/command/tests.rs`:
   - `a_second_death_in_one_drain_logs_once`: push `Die` twice for a goblin, apply, assert one "dies" line and that it is gone.
   - `holdings_are_reaped_with_their_corpse`: the existing `a_dying_creature_takes_its_inventory_with_it` must still pass; keep it.
