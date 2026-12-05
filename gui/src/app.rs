@@ -416,6 +416,13 @@ impl App {
                 let flames = layers.flames.clone();
                 let (mut grid, light, sliding) = effects.place(layers, state, &layout, now);
                 effects.ground(&mut grid, state, &layout, started, now);
+                let playing = session
+                    .scene()
+                    .zip(stage)
+                    .map(|(playing, stage)| (playing, stage.moment(playing.0, now, effects.still)));
+                if let Some(((figure, _), moment)) = playing {
+                    scene::stand(&mut grid, &layout, state, figure, moment);
+                }
                 // Where the visitor is drawn, not the tile it stands on, while it slides.
                 let visitor = visitor.map(|(tile, screen)| {
                     let (x, y) = sliding
@@ -439,8 +446,7 @@ impl App {
                 modes::sleepers(&painter, state, &layout);
                 effects.hover(&painter, &layout, &open, &sliding, started, now);
                 effects.draw(&painter, state, &layout, &sliding, now);
-                if let (Some(playing), Some(stage)) = (session.scene(), stage) {
-                    let moment = stage.moment(playing.0, now, effects.still);
+                if let Some((playing, moment)) = playing {
                     scene::draw(ui, rect, &layout, state, &light, playing, moment);
                 }
                 let at = modes::pointed(session.state(), &layout, response.hover_pos());

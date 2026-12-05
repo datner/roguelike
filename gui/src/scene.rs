@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 use eframe::egui::{self, Color32, Rect, Ui, UiBuilder, pos2, vec2};
 use front::input::{Input, SceneInput};
 use front::session::Session;
-use game::{Beat, GameState, Scene, camera};
+use game::{Beat, Cell, GameState, Grid, Scene, camera};
 
 use crate::fx::{Sliding, draw_sliding};
 use crate::map_view::Layout;
@@ -38,8 +38,8 @@ pub struct Stage {
     beat: usize,
     /// When this beat was first seen.
     began: Instant,
-    /// A key finished what was playing.
-    cut: bool,
+    /// When a key finished what was playing.
+    cut: Option<Instant>,
 }
 
 /// What a frame shows of the playing beat.
@@ -67,7 +67,7 @@ impl Stage {
                 opened,
                 beat,
                 began: now,
-                cut: false,
+                cut: None,
             });
         }
     }
@@ -97,14 +97,17 @@ impl Stage {
     /// Whether something is still moving, so a key finishes it. With motion
     /// off nothing ever is.
     fn playing(&self, scene: &Scene, now: Instant, still: bool) -> bool {
-        !still && !self.cut && now < self.start(still) + self.length(scene)
+        !still && self.cut.is_none() && now < self.start(still) + self.length(scene)
     }
 
-    /// Whether he is gone and the window moves on. With motion off the last
-    /// beat lasts as long, with him standing, so its caption can be read.
+    /// Whether he is gone and the window moves on: `LINGER` after the walk, or
+    /// after the key that cut it, so its caption can be read. With motion off
+    /// the last beat lasts as long, with him standing.
     fn gone(&self, scene: &Scene, now: Instant, still: bool) -> bool {
-        matches!(scene.beats.get(self.beat), Some(Beat::Leave(_)))
-            && (self.cut || now >= self.start(still) + self.length(scene) + LINGER)
+        let done = self
+            .cut
+            .unwrap_or_else(|| self.start(still) + self.length(scene));
+        matches!(scene.beats.get(self.beat), Some(Beat::Leave(_))) && now >= done + LINGER
     }
 
     pub fn moment(&self, scene: &Scene, now: Instant, still: bool) -> Moment {
@@ -115,7 +118,7 @@ impl Stage {
         let steps = scene.path.len().saturating_sub(1) as f32;
         let leaving = matches!(scene.beats.get(self.beat), Some(Beat::Leave(_)));
         let since = now.saturating_duration_since(self.start(still));
-        let whole = still || self.cut;
+        let whole = still || self.cut.is_some();
         let veil = if whole {
             0.0
         } else {
@@ -127,7 +130,7 @@ impl Stage {
         } else {
             ((since.as_millis() / LETTER.as_millis()) as usize).min(length)
         };
-        let walked = match (leaving, still, self.cut) {
+        let walked = match (leaving, still, self.cut.is_some()) {
             (false, ..) | (true, true, _) => 0.0,
             (true, false, true) => steps,
             (true, false, false) => (since.as_secs_f32() / STRIDE.as_secs_f32()).min(steps),
@@ -156,7 +159,7 @@ pub fn hear(
     if let (Some(stage), Some((scene, _))) = (stage.as_mut(), session.scene())
         && stage.playing(scene, now, still)
     {
-        stage.cut = true;
+        stage.cut = Some(now);
         return None;
     }
     Some(input)
@@ -230,7 +233,29 @@ fn typed_box(ui: &mut Ui, rect: Rect, rows: &[String], typed: usize) {
     });
 }
 
-/// The playing beat over the drawn map: the figure, the fade, and the beat's
+/// Paints him onto his tile while he has not stepped off it, replacing the
+/// ground's glyph as the map draws a resting creature. Call before the map is
+/// drawn.
+pub fn stand(
+    grid: &mut Grid<Cell>,
+    layout: &Layout,
+    state: &GameState,
+    scene: &Scene,
+    moment: Moment,
+) {
+    if moment.walked > 0.0 {
+        return;
+    }
+    let (x, y) = camera(state, layout.width, layout.height).world_to_screen(scene.stands);
+    let figure = game::figure_cell(state, &scene.figure);
+    if let Some(ground) = grid.get_mut(x, y) {
+        ground.glyph = figure.glyph;
+        ground.fg = figure.fg;
+        ground.sprite = figure.sprite;
+    }
+}
+
+/// The playing beat over the drawn map: his walk, the fade, and the beat's
 /// box. `map` is the map's panel.
 pub fn draw(
     ui: &mut Ui,
@@ -254,7 +279,9 @@ pub fn draw(
         }
         _ => 1.0,
     };
-    if let Some((x, y)) = along(&scene.path, moment.walked) {
+    if moment.walked > 0.0
+        && let Some((x, y)) = along(&scene.path, moment.walked)
+    {
         let tile = (x.round() as i32, y.round() as i32);
         let (sx, sy) = screen(tile);
         let at = (sx as f32 + x - tile.0 as f32, sy as f32 + y - tile.1 as f32);
@@ -300,7 +327,7 @@ pub fn draw(
             let y = if above {
                 him.min.y - CELL.y - size.y
             } else {
-                him.max.y + CELL.y
+                (him.max.y + CELL.y).min(map.max.y - size.y)
             };
             typed_box(
                 ui,
@@ -353,6 +380,25 @@ mod tests {
             app.update_keys(&[Press::Enter], true, at);
         }
         assert_eq!(beat(&app), Some(0));
+    }
+
+    #[test]
+    fn a_key_during_his_walk_leaves_the_caption_to_be_read() {
+        let mut app = App::new_as(setup("scene-cut"), "Ash", None);
+        let mut now = Instant::now();
+        app.update(&[], now);
+        while !matches!(
+            app.game().and_then(|game| game.session.scene()),
+            Some((scene, at)) if matches!(scene.beats.get(at), Some(Beat::Leave(_)))
+        ) {
+            now += Duration::from_secs(60);
+            app.update(&[Press::Enter], now);
+        }
+        app.update(&[Press::Enter], now + STRIDE);
+        app.update(&[], now + STRIDE * 2);
+        assert!(beat(&app).is_some(), "the cut caption still shows");
+        app.update(&[], now + STRIDE + LINGER);
+        assert_eq!(beat(&app), None);
     }
 
     #[test]

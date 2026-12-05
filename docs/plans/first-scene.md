@@ -97,7 +97,7 @@ If slice 1 is not done, stop and report.
 Done when: the tests above pass, the ADR is written and indexed, `scripts/check.sh --changed` is
 green, the slice is marked done and committed.
 
-### 3. Drawing the scene — done (design)
+### 3. Drawing the scene — done (development)
 
 If slice 2 is not done, stop and report.
 
@@ -124,6 +124,15 @@ If slice 2 is not done, stop and report.
 Done when: the shots are committed and look right to a Haiku look (memory: images are looked at
 by Haiku only), `scripts/check.sh` (whole: last slice) is green, the plan is marked done and
 committed.
+
+As built:
+
+- A key on `Leave` shows its whole caption with him gone; the window moves on after `LINGER`
+  (1.5 s) or at the next key. Motion off: no fade, typing or walk.
+- A held key's repeats are dropped for the whole scene.
+- Slice 2 tripped its development budget on what the plan did not name (the `gui` match arms, 13
+  tests that start a new hero): the rule is now in `docs/plans/README.md` (Tiers). Slice 3 built
+  all of this at 76 of 80 calls and the main session committed it.
 
 ## Out of scope
 

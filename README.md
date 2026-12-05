@@ -215,11 +215,12 @@ This is a Cargo workspace with four crates:
 
 ## Controls
 
+A lineage's first game opens on a short scene at camp: any key or a click
+finishes the line being typed, then moves on; `Esc` skips the scene.
+
 Title menu (New game, Continue, Load, Fallen):
 
 - Arrow keys or `j`/`k`: select; `Enter`: choose; `Esc` or `q`: back/quit.
-- A lineage's first game opens on a short scene at camp: any key or a click
-  finishes the line being typed, then moves on; `Esc` skips the scene.
 - One character lives at a time: New game is offered once the last one has
   died (or been deleted, which counts as a death).
 - New game asks for a character name (letters, digits, `-`, `_`; left
