@@ -3,7 +3,7 @@ permalink: roguelike/plans/slice-fanning
 title: slice-fanning
 type: plan
 status: open
-open_slices: 4
+open_slices: 3
 ---
 
 # Plan: more of a plan is written out, so more of it is dispatchable at once
@@ -84,9 +84,11 @@ Needs: none
 Done when: the named lint cases fail and `--ready` prints the expected slices, `scripts/check.sh
 --changed` is green, and the slice is marked done and committed.
 
-### 2. Every open slice gets its Needs — open (mechanical)
+### 2. Every open slice gets its Needs — done (mechanical)
 
 Needs: 1
+
+Done: the `Needs:` lines were already in place when this slice ran; `--lint` was quiet and `--sync` changed nothing.
 
 - For each of the 10 open slices in `docs/plans/`, add the `Needs:` line. The dependency is the one
   `docs/roadmap.md`'s `Next` section already records in prose for that plan; where it says "in
