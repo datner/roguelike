@@ -8,8 +8,8 @@
 #   the session has searched once.
 # Plans (`scripts/plans.sh`) and code stay open: a slice knows its files.
 input=$(cat) || exit 0
-# OpenCode has no knowledge-base server (one way into docs/: the files), so
-# there is no search to wait for.
+# OpenCode is not gated on knowledge-base search (its own `basic-memory`
+# matching differs from Claude's mcp__basic-memory__ naming), so exit.
 [[ ${HARNESS:-} == opencode ]] && exit 0
 command -v jq >/dev/null || exit 0
 

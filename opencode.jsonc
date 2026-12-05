@@ -3,8 +3,6 @@
   // CLAUDE.md, .claude/skills and (through .opencode/plugins/harness.js) the
   // hooks carry over; this adds what they can't.
   "instructions": ["docs/memory/README.md", ".opencode/instructions.md"],
-  // No basic-memory server: a second way into docs/ beside read and edit gave
-  // agents two views of one file.
   // Mirrors permissions.deny in .claude/settings.json.
   "permissions": [
     { "action": "shell", "resource": "cargo run*", "effect": "deny" },
@@ -14,5 +12,15 @@
     { "action": "read", "resource": ".remember/logs/**", "effect": "deny" },
     { "action": "read", "resource": "Cargo.lock", "effect": "deny" },
     { "action": "read", "resource": "flake.lock", "effect": "deny" }
-  ]
+  ],
+  // Mirrors .mcp.json's basic-memory server for Claude. Claude's alwaysLoad has
+  // no V2 equivalent; V2 connects on startup.
+  "mcp": {
+    "servers": {
+      "basic-memory": {
+        "type": "local",
+        "command": ["basic-memory", "mcp", "--project", "roguelike"]
+      }
+    }
+  }
 }
