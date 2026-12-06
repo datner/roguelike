@@ -3,6 +3,7 @@
 use game::{OriginView, Pronoun};
 
 use crate::input::MenuInput;
+use crate::text::wrap;
 
 /// What the menu asks the session to do. The menu never touches files
 /// itself, so it can be driven by plain inputs in tests.
@@ -507,29 +508,6 @@ impl Menu {
             hint,
         }
     }
-}
-
-/// `text` in lines of at most `width` characters, broken between words; a
-/// line after the first starts with `indent`.
-pub(crate) fn wrap(text: &str, width: usize, indent: &str) -> Vec<String> {
-    let mut lines: Vec<String> = Vec::new();
-    let mut line = String::new();
-    for word in text.split_whitespace() {
-        let indent = if lines.is_empty() { 0 } else { indent.len() };
-        if !line.is_empty() && indent + line.chars().count() + 1 + word.chars().count() > width {
-            lines.push(std::mem::take(&mut line));
-        }
-        if !line.is_empty() {
-            line.push(' ');
-        }
-        line.push_str(word);
-    }
-    lines.push(line);
-    let mut lines = lines.into_iter();
-    let first = lines.next().unwrap_or_default();
-    std::iter::once(first)
-        .chain(lines.map(|line| format!("{indent}{line}")))
-        .collect()
 }
 
 /// Names become file names (`saves::path`); this keeps them portable.

@@ -769,7 +769,7 @@ fn way_lines(contents: &Contents, selected: usize) -> Ways {
                 .thought
                 .iter()
                 .flat_map(|t| {
-                    crate::menu::wrap(&format!("\"{t}\""), crate::menu::IDEA_WIDTH - 4, "")
+                    crate::text::wrap(&format!("\"{t}\""), crate::menu::IDEA_WIDTH - 4, "")
                 })
                 .collect();
             let row = vec![Seg::Plain("  ? ".to_string()), quiet(text.clone())];

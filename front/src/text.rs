@@ -241,8 +241,8 @@ struct Block {
 }
 
 /// `text` broken at spaces into rows of at most `width` cells; a word longer
-/// than a row is split.
-fn wrap(text: &str, width: usize) -> Vec<String> {
+/// than a row is split. Every row after the first starts with `indent`.
+pub fn wrap(text: &str, width: usize, indent: &str) -> Vec<String> {
     let width = width.max(1);
     let mut out = Vec::new();
     let mut cur = String::new();
@@ -250,14 +250,19 @@ fn wrap(text: &str, width: usize) -> Vec<String> {
     for word in text.split_whitespace() {
         let mut word: Vec<char> = word.chars().collect();
         loop {
+            let room = if out.is_empty() {
+                width
+            } else {
+                width.saturating_sub(indent.chars().count()).max(1)
+            };
             if len == 0 {
-                if word.len() <= width {
+                if word.len() <= room {
                     len = word.len();
                     cur.extend(word);
                     break;
                 }
-                out.push(word.drain(..width).collect());
-            } else if len + 1 + word.len() <= width {
+                out.push(word.drain(..room).collect());
+            } else if len + 1 + word.len() <= room {
                 len += 1 + word.len();
                 cur.push(' ');
                 cur.extend(word);
@@ -271,7 +276,11 @@ fn wrap(text: &str, width: usize) -> Vec<String> {
     if !cur.is_empty() || out.is_empty() {
         out.push(cur);
     }
-    out
+    let mut rows = out.into_iter();
+    let first = rows.next().unwrap_or_default();
+    std::iter::once(first)
+        .chain(rows.map(|row| format!("{indent}{row}")))
+        .collect()
 }
 
 /// The window's lines, oldest first, each as its rows; and the marks of the
@@ -296,7 +305,7 @@ fn log_blocks(
             below.push(mark);
             continue;
         }
-        let mut body: Vec<(Part, Row)> = wrap(line, width)
+        let mut body: Vec<(Part, Row)> = wrap(line, width, "")
             .into_iter()
             .enumerate()
             .map(|(n, text)| {
@@ -309,7 +318,7 @@ fn log_blocks(
             })
             .collect();
         if why && let Some(because) = because {
-            for text in wrap(because, width.saturating_sub(2)) {
+            for text in wrap(because, width.saturating_sub(2), "") {
                 body.push((Part::Why, vec![Seg::Quiet(format!("  {text}"))]));
             }
         }

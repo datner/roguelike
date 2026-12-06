@@ -191,21 +191,6 @@ fn along(path: &[(i32, i32)], walked: f32) -> Option<(f32, f32)> {
     ))
 }
 
-/// `text` in rows of at most `cols` characters, broken at spaces.
-fn wrap(text: &str, cols: usize) -> Vec<String> {
-    let mut rows: Vec<String> = Vec::new();
-    for word in text.split_whitespace() {
-        match rows.last_mut() {
-            Some(row) if row.chars().count() + 1 + word.chars().count() <= cols => {
-                row.push(' ');
-                row.push_str(word);
-            }
-            _ => rows.push(word.to_owned()),
-        }
-    }
-    rows
-}
-
 /// A box's size in points round `rows`: as wide as the longest whole row, so
 /// it does not grow while the text types.
 fn sized(rows: &[String]) -> egui::Vec2 {
@@ -306,7 +291,7 @@ pub fn draw(
     let room = theme::cells_in(map.width()).saturating_sub(FRAME + 2);
     match beat {
         Beat::Narrate(text) | Beat::Leave(text) => {
-            let rows = wrap(text, CAPTION_COLS.min(room));
+            let rows = front::text::wrap(text, CAPTION_COLS.min(room), "");
             let size = sized(&rows);
             let min = pos2(
                 map.center().x - size.x / 2.0,
@@ -315,7 +300,7 @@ pub fn draw(
             typed_box(ui, Rect::from_min_size(min, size), &rows, moment.typed);
         }
         Beat::Say(text) => {
-            let rows = wrap(text, SPEECH_COLS.min(room));
+            let rows = front::text::wrap(text, SPEECH_COLS.min(room), "");
             let size = sized(&rows);
             let him = layout.tile_rect(screen(scene.stands));
             // Above him with a row for the tail, or below where there is no
@@ -426,7 +411,7 @@ mod tests {
 
     #[test]
     fn a_wrapped_row_fits_and_keeps_its_words() {
-        let rows = wrap("one two three four", 9);
+        let rows = front::text::wrap("one two three four", 9, "");
         assert_eq!(rows, ["one two", "three", "four"]);
     }
 }
