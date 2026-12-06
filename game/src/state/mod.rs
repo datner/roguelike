@@ -40,16 +40,20 @@ pub const ITEM_MIN_DISTANCE: i32 = 4;
 /// The player's view of a floor: written only by view updates, read for
 /// drawing and perception. One struct, so that they move together is in the
 /// type.
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Memory {
     /// Tiles the player sees now: the visible set, as one flag per tile.
     /// Recomputed once per player turn (`Command::UpdateFov`), never per
     /// actor (ADR 0007).
+    #[serde(with = "crate::save::saved_grid")]
     pub visible: Grid<bool>,
     /// Tiles the player has ever seen; their terrain is remembered.
+    #[serde(with = "crate::save::saved_grid")]
     pub seen: Grid<bool>,
     /// The item last seen on each tile, drawn dimmed while out of view.
     /// Refreshed only for visible tiles, so it goes stale like the
     /// player's memory would.
+    #[serde(with = "crate::save::saved_grid")]
     pub remembered_items: Grid<Option<crate::entity::Appearance>>,
 }
 
@@ -66,7 +70,7 @@ impl Memory {
 
 /// What the lineage keeps: carried into each `legacy::Record` at a life's end and seeded back
 /// from past records at the start, so one field says it is the lineage's, not the simulation's.
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Kept {
     /// The keys of the hints this character, and the lineage before them, has been
     /// shown (`hint.rs`). Saved, and written into the `Record`.
@@ -84,42 +88,63 @@ pub(crate) struct Kept {
     pub(crate) first_dive_fixed: bool,
 }
 
+/// Derives its save format (ADR 0008): every field is saved unless it says
+/// `#[serde(skip)]`, and those are exactly the ones documented as never
+/// saved. A new field is therefore saved by default; leaving it out is an
+/// explicit choice. The world, the player and the timers are saved by
+/// `save.rs` itself (entity ids as indices), and `blueprints` and `events`
+/// are rebuilt on load.
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct GameState {
+    #[serde(skip)]
     pub(crate) world: World,
+    #[serde(with = "crate::save::saved_grid")]
     pub map: Map,
     pub log: MessageLog,
     /// One stream per subsystem (ADR 0005).
     pub rngs: Rngs,
+    #[serde(skip)]
     pub(crate) commands: VecDeque<Command>,
     /// What an action sets off (a riposte): taken only once `commands` is
     /// drained, so it resolves after the action's last entry and finds what
     /// the action left (ADR 0036). Never saved: empty between turns.
+    #[serde(skip)]
     pub(crate) set_off: VecDeque<Command>,
     /// The actions the turn being resolved has caused (ADR 0037); empty
     /// between turns, never saved.
+    #[serde(skip)]
     pub(crate) turn: crate::action::Turn,
     /// Creatures marked `Dead` whose despawn waits for the queue to drain
     /// (`apply_commands` flushes it in push order), so every queued command
     /// still names a live id. Empty between turns, never saved.
+    #[serde(skip)]
     pub(crate) reaping: Vec<Entity>,
+    #[serde(skip)]
     pub(crate) events: EventRegistry,
+    #[serde(skip)]
     pub blueprints: Blueprints,
+    #[serde(skip, default = "dangling")]
     pub(crate) player: Entity,
     pub seed: u64,
     /// The global clock (ADR 0006).
     pub now: Tick,
+    #[serde(skip)]
     pub timers: Timers,
     /// Set when the player dies; the scheduler stops and input is ignored.
     pub game_over: bool,
     /// What last hurt the player, as it reads ("the goblin's blow"), and by
     /// how much: what a death names (docs/plans/legibility.md). The third is whether it was a fall, the fourth whether it was a bleed. Not saved.
+    #[serde(skip)]
     pub(crate) last_hurt: Option<(String, i32, bool, bool)>,
     /// Whether a turn of rest (`rest::rest_step`) is being taken, and the turn
     /// the last one ended: what a death says of rest (`DeathView`). Not saved.
+    #[serde(skip)]
     pub(crate) resting: bool,
+    #[serde(skip)]
     pub(crate) last_rest: Option<u64>,
     /// How the player died, once they have. Not saved: a dead character's
     /// save is gone.
+    #[serde(skip)]
     pub(crate) death: Option<crate::view::DeathView>,
     /// What the player sees now and remembers of this floor.
     pub memory: Memory,
@@ -141,13 +166,20 @@ pub struct GameState {
     pub(crate) kept: Kept,
     /// Look only, never saved: draw under `Palette::BASELINE` whatever the
     /// phase grades, so a shot of light shows a light's own tint. A shot sets it.
+    #[serde(skip)]
     pub baseline: bool,
     /// The vaults stamped on this floor (`vault.rs`): their things are placed, and their
     /// footprints kept clear of encounters. Saved.
     pub(crate) vaults: Vec<crate::vault::Placed>,
     /// Effects since the frontend last took them, for animation only:
     /// never read by the simulation, never saved (ADR 0022).
+    #[serde(skip)]
     pub(crate) fx: Vec<crate::fx::Fx>,
+}
+
+/// The player field's skipped default: the save envelope sets the real one.
+fn dangling() -> Entity {
+    Entity::DANGLING
 }
 
 impl GameState {

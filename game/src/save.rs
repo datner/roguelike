@@ -5,7 +5,7 @@
 //! and every `Entity` reference as an index into that list, so a save never
 //! depends on hecs ids. Blueprint references are written as names.
 
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet};
 
 use hecs::{Component, Entity, EntityBuilder, EntityRef, World};
 use ron::extensions::Extensions;
@@ -35,17 +35,14 @@ use crate::entity::{
     Opportunist, Quiet, Rallies, Ripples, Roams, Route, Skirmish, Skittish, Sleeps, SprintAi,
     Sprinting, Steadied, Strode, Stumbles, TakesCover, Telegraph, WindUp, Wounds,
 };
-use crate::explore::ExploreItems;
-use crate::map::Grid;
-use crate::rng::Rngs;
 use crate::skill::{SkillBook, SkillId};
-use crate::state::{GameState, Kept, Memory, MessageLog, event_registry};
+use crate::state::{GameState, event_registry};
 use crate::style::StyleDef;
 use crate::technique::{Missing, Names, TechniqueDef};
 use crate::time::{Tick, Timer, Timers};
 
 /// Bumped on any change to the format. Older saves are refused, not migrated.
-pub const SAVE_VERSION: u32 = 104;
+pub const SAVE_VERSION: u32 = 105;
 
 #[derive(Debug)]
 pub enum SaveError {
@@ -136,42 +133,54 @@ struct Header {
     version: u32,
 }
 
-#[derive(Serialize, Deserialize)]
-struct Save {
+/// The envelope `to_ron` writes: the format version (read first by `Header`),
+/// the entity list, and the three pieces of state that name entities (the
+/// player and the timers, by save index). The state itself derives its own
+/// fields (see `GameState`): what it skips is saved here.
+#[derive(Serialize)]
+struct SaveRef<'a> {
     version: u32,
-    seed: u64,
-    now: Tick,
-    game_over: bool,
-    player: u32,
-    next_spawn_seq: u64,
-    explore_items: ExploreItems,
-    explore_slivers: bool,
-    place: crate::dive::Place,
-    dives: u32,
-    phase: String,
-    /// The hints shown so far (`hint.rs`), by key.
-    hints: std::collections::BTreeSet<String>,
-    /// The relics brought home so far (`GameState.kept.brought_home`).
-    brought_home: Vec<String>,
-    /// The guardians met on a bottom (`GameState.kept.met_guardians`).
-    met_guardians: std::collections::BTreeSet<String>,
-    /// The relics the lineage has brought home (`GameState.kept.known_relics`).
-    known_relics: std::collections::BTreeSet<String>,
-    /// Whether the camp's first dive still binds this character (`GameState.kept.first_dive_fixed`).
-    first_dive_fixed: bool,
-    /// The vaults stamped on this floor (`GameState.vaults`).
-    vaults: Vec<crate::vault::Placed>,
-    rngs: Rngs,
-    map: SavedGrid<crate::map::Tile>,
-    seen: SavedGrid<bool>,
-    /// What the player sees, as of their last turn: saved, not recomputed,
-    /// since the map may have changed since (grass burned away) and a loaded
-    /// game must see what the saved one did.
-    visible: SavedGrid<bool>,
-    remembered_items: SavedGrid<Option<Appearance>>,
-    log: MessageLog,
-    timers: SavedTimers,
     entities: Vec<Vec<SavedComponent>>,
+    player: u32,
+    timers: SavedTimers,
+    state: &'a GameState,
+}
+
+/// `SaveRef` for reading; its `version` was checked from the `Header` first.
+#[derive(Deserialize)]
+struct SaveOwned {
+    entities: Vec<Vec<SavedComponent>>,
+    player: u32,
+    timers: SavedTimers,
+    state: GameState,
+}
+
+/// A `Grid`'s serde: the width, height and cells every saved grid has had.
+pub(crate) mod saved_grid {
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    use super::SavedGrid;
+    use crate::map::Grid;
+
+    pub fn serialize<T: Clone + Serialize, S: Serializer>(
+        grid: &Grid<T>,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        SavedGrid {
+            width: grid.width,
+            height: grid.height,
+            cells: grid.cells().to_vec(),
+        }
+        .serialize(serializer)
+    }
+
+    pub fn deserialize<'de, T: Deserialize<'de>, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Grid<T>, D::Error> {
+        let saved = SavedGrid::<T>::deserialize(deserializer)?;
+        Grid::from_cells(saved.width, saved.height, saved.cells)
+            .ok_or_else(|| serde::de::Error::custom("a grid's cells do not fill its size"))
+    }
 }
 
 #[derive(Serialize, Deserialize)]
@@ -377,35 +386,15 @@ fn write(state: &GameState) -> Result<String, SaveError> {
         })
         .collect();
 
-    let save = Save {
+    let save = SaveRef {
         version: SAVE_VERSION,
-        seed: state.seed,
-        now: state.now,
-        game_over: state.game_over,
+        entities,
         player: must_refer(state.player)?,
-        next_spawn_seq: state.next_spawn_seq,
-        explore_items: state.explore_items,
-        explore_slivers: state.explore_slivers,
-        place: state.place.clone(),
-        dives: state.dives,
-        phase: state.phase.clone(),
-        hints: state.kept.hints.clone(),
-        brought_home: state.kept.brought_home.clone(),
-        met_guardians: state.kept.met_guardians.clone(),
-        known_relics: state.kept.known_relics.clone(),
-        first_dive_fixed: state.kept.first_dive_fixed,
-        vaults: state.vaults.clone(),
-        rngs: state.rngs.clone(),
-        map: saved_grid(&state.map),
-        seen: saved_grid(&state.memory.seen),
-        visible: saved_grid(&state.memory.visible),
-        remembered_items: saved_grid(&state.memory.remembered_items),
-        log: state.log.clone(),
         timers: SavedTimers {
             next_seq: state.timers.next_seq,
             queue,
         },
-        entities,
+        state,
     };
     let config = PrettyConfig::new().extensions(Extensions::UNWRAP_VARIANT_NEWTYPES);
     ron::ser::to_string_pretty(&save, config).map_err(SaveError::Ron)
@@ -434,8 +423,8 @@ fn read(text: &str, blueprints: Blueprints) -> Result<GameState, LoadError> {
             expected: SAVE_VERSION,
         });
     }
-    let save: Save = ron::from_str(text).map_err(LoadError::Parse)?;
-    if let crate::dive::Place::Floor { dungeon, .. } = &save.place
+    let save: SaveOwned = ron::from_str(text).map_err(LoadError::Parse)?;
+    if let crate::dive::Place::Floor { dungeon, .. } = &save.state.place
         && blueprints.dungeon(dungeon).is_none()
     {
         return Err(LoadError::UnknownDungeon(dungeon.clone()));
@@ -488,63 +477,31 @@ fn read(text: &str, blueprints: Blueprints) -> Result<GameState, LoadError> {
         queue.insert((at, seq), timer);
     }
 
-    let map = load_grid(save.map).ok_or(LoadError::BadGrid("map"))?;
-    let seen = load_grid(save.seen).ok_or(LoadError::BadGrid("seen"))?;
-    if (seen.width, seen.height) != (map.width, map.height) {
+    let mut state = save.state;
+    if (state.memory.seen.width, state.memory.seen.height) != (state.map.width, state.map.height) {
         return Err(LoadError::BadGrid("seen"));
     }
-    let remembered_items = load_grid(save.remembered_items)
-        .filter(|grid| (grid.width, grid.height) == (map.width, map.height))
-        .ok_or(LoadError::BadGrid("remembered_items"))?;
-    let visible = load_grid(save.visible)
-        .filter(|grid| (grid.width, grid.height) == (map.width, map.height))
-        .ok_or(LoadError::BadGrid("visible"))?;
-
-    Ok(GameState {
-        fx: Vec::new(),
-        world,
-        map,
-        log: save.log,
-        rngs: save.rngs,
-        commands: VecDeque::new(),
-        set_off: VecDeque::new(),
-        turn: crate::action::Turn::default(),
-        reaping: Vec::new(),
-        events: event_registry(),
-        blueprints,
-        player: entity(save.player)?,
-        seed: save.seed,
-        now: save.now,
-        timers: Timers {
-            queue,
-            next_seq: save.timers.next_seq,
-        },
-        game_over: save.game_over,
-        last_hurt: None,
-        resting: false,
-        last_rest: None,
-        death: None,
-        memory: Memory {
-            visible,
-            seen,
-            remembered_items,
-        },
-        next_spawn_seq: save.next_spawn_seq,
-        explore_items: save.explore_items,
-        explore_slivers: save.explore_slivers,
-        place: save.place,
-        dives: save.dives,
-        phase: save.phase,
-        kept: Kept {
-            hints: save.hints,
-            brought_home: save.brought_home,
-            met_guardians: save.met_guardians,
-            known_relics: save.known_relics,
-            first_dive_fixed: save.first_dive_fixed,
-        },
-        baseline: false,
-        vaults: save.vaults,
-    })
+    if (
+        state.memory.remembered_items.width,
+        state.memory.remembered_items.height,
+    ) != (state.map.width, state.map.height)
+    {
+        return Err(LoadError::BadGrid("remembered_items"));
+    }
+    if (state.memory.visible.width, state.memory.visible.height)
+        != (state.map.width, state.map.height)
+    {
+        return Err(LoadError::BadGrid("visible"));
+    }
+    state.world = world;
+    state.player = entity(save.player)?;
+    state.timers = Timers {
+        queue,
+        next_seq: save.timers.next_seq,
+    };
+    state.blueprints = blueprints;
+    state.events = event_registry();
+    Ok(state)
 }
 
 /// Entities in `SpawnSeq` order, each followed depth-first by what it
@@ -857,18 +814,6 @@ fn load_custom(
     Ok(())
 }
 
-fn saved_grid<T: Clone>(grid: &Grid<T>) -> SavedGrid<T> {
-    SavedGrid {
-        width: grid.width,
-        height: grid.height,
-        cells: grid.cells().to_vec(),
-    }
-}
-
-fn load_grid<T>(saved: SavedGrid<T>) -> Option<Grid<T>> {
-    Grid::from_cells(saved.width, saved.height, saved.cells)
-}
-
 #[cfg(test)]
 mod tests {
     use crate::command::Wait;
@@ -877,6 +822,7 @@ mod tests {
     use crate::command::{Attack, Command};
     use crate::entity::{DamageTypeId, Stat};
     use crate::input::{Dir, PlayerAction};
+    use crate::map::Grid;
     use crate::map::Tile;
     use crate::spawn::Spawn;
     use crate::state::tests::{bare_state, test_blueprints};
