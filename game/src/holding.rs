@@ -27,9 +27,10 @@ pub(crate) fn attach(world: &mut World, owner: Entity, thing: Entity) {
         attachments.0.push(thing);
         return;
     }
+    debug_assert!(world.contains(owner), "attach to a gone owner");
     #[expect(
         clippy::disallowed_methods,
-        reason = "these take a bare World so callers in other modules keep their borrows of it; GameState's give is the checked form"
+        reason = "takes a bare World so its callers keep their borrow; GameState::give is the checked form for code holding a state"
     )]
     let _ = world.insert_one(owner, Attachments(vec![thing]));
 }
@@ -45,9 +46,10 @@ pub(crate) fn stow(world: &mut World, owner: Entity, item: Entity) {
         inventory.0.push(item);
         return;
     }
+    debug_assert!(world.contains(owner), "stow into a gone owner");
     #[expect(
         clippy::disallowed_methods,
-        reason = "these take a bare World so callers in other modules keep their borrows of it; GameState's give is the checked form"
+        reason = "takes a bare World so its callers keep their borrow; GameState::give is the checked form for code holding a state"
     )]
     let _ = world.insert_one(owner, Inventory(vec![item]));
 }
@@ -61,9 +63,10 @@ pub(crate) fn unstow(world: &mut World, owner: Entity, item: Entity) {
 /// Equipped = attached and marked with the body part it occupies (ADR 0010).
 pub(crate) fn put_on(world: &mut World, owner: Entity, item: Entity, part: u32) {
     attach(world, owner, item);
+    debug_assert!(world.contains(item), "put on a gone item");
     #[expect(
         clippy::disallowed_methods,
-        reason = "these take a bare World so callers in other modules keep their borrows of it; GameState's give is the checked form"
+        reason = "takes a bare World so its callers keep their borrow; GameState::give is the checked form for code holding a state"
     )]
     let _ = world.insert_one(item, EquippedOn(part));
 }
@@ -72,7 +75,7 @@ pub(crate) fn take_off(world: &mut World, owner: Entity, item: Entity) {
     detach(world, owner, item);
     #[expect(
         clippy::disallowed_methods,
-        reason = "these take a bare World so callers in other modules keep their borrows of it; GameState's forget is the checked form"
+        reason = "takes a bare World so its callers keep their borrow; an item with nothing on it is no error"
     )]
     let _ = world.remove_one::<EquippedOn>(item);
 }
