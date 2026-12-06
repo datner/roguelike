@@ -205,6 +205,8 @@ fn hurt_by(state: &GameState, cause: DamageCause) -> String {
 }
 
 /// `Damage` previewed: what would get through, with nothing drawn or changed.
+/// Tests use it (through `combat::preview_damage`); no frontend previews damage yet.
+#[cfg(test)]
 pub(crate) fn preview_dealt(state: &GameState, damage: Damage) -> i32 {
     crate::action::preview(state, damage).ask.dealt()
 }
