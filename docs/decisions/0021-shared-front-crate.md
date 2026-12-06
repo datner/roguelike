@@ -29,7 +29,7 @@ with the reason logged, any key stops auto-explore.
 
 - A flow change is made once and both frontends follow; flows are tested
   by driving a `Session` with inputs, without a terminal.
-- Key bindings stay per frontend, so `term/src/input.rs` and the windowed
+- Key bindings stay per frontend, so `gui/src/input.rs` and the windowed
   frontend's bindings must be kept the same by hand; hint text in `front`
   names the shared bindings.
 - Flights launched on any turn are now animated after the input that

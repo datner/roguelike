@@ -13,7 +13,7 @@ Date: 2026-09-28
 Characters need to persist between sessions.
 
 ## Decision
-- [decision] **Split.** `game/src/save.rs` converts `GameState` to and from a RON string; `term` owns paths, reading and writing.
+- [decision] **Split.** `game/src/save.rs` converts `GameState` to and from a RON string; the frontend (`front/src/saves.rs`, `title.rs`) owns paths, reading and writing.
 - [why] `game` must stay free of file IO and platform concerns (ADR 0001).
 - [decision] **Between turns only.** Saving is refused while the command queue on `GameState` is non-empty. Queued commands are transient and never persisted.
 - [decision] **Versioned, no migrations.** The top-level `version` is read first, on its own, so an old or newer save fails with a version error rather than a parse error. A mismatch refuses the save; changing the format bumps the save version (`game/src/save.rs`).

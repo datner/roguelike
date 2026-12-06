@@ -17,7 +17,7 @@ or the rendering seam.
 
 ## Decision
 
-- [decision] **Aim at a tile.** `PlayerAction::Throw { item, at }` carries a world tile; `term` never sees entities. What a shot would do (path, target, damage after armor, why it is refused) comes from `game::aim`, which calls the same functions the command does.
+- [decision] **Aim at a tile.** `PlayerAction::Throw { item, at }` carries a world tile; the frontend never sees entities. What a shot would do (path, target, damage after armor, why it is refused) comes from `game::aim`, which calls the same functions the command does.
 - [decision] **Flight is a line, no roll to hit.** `game/src/ranged.rs`: Bresenham from the thrower, at most `range` tiles (diagonals cost one), stopping before a wall or at the first living creature. Whoever is first in line is hit.
 - [decision] **One command.** `Command::Throw` moves the item out of its holder (pack or equipped), puts it down where it lands, and queues `DealDamage` with `DamageCause::Ranged`. It costs `cost::THROW`.
 - [decision] **Damage** comes from the item's `Throwable { range, min, max, stat, types }`, a part separate from `Weapon`: one combat-stream draw, only when something is hit. Armor resists it by kind exactly like melee (ADR 0012).
@@ -30,7 +30,7 @@ or the rendering seam.
 - [decision] **Loose arrows are single entities and don't stack.** A `Quiver` (worn on the back) is the only place they do: its arrows are the entities in its own `Inventory`. Picking ammunition up fills an equipped quiver before the pack; `Command::Quiver` moves loose ones in by hand.
 - [why] Reusing `Inventory` means they are inert, saved and despawned with it for free.
 - [decision] **A nocked arrow is the one thing in the launcher's own `Inventory`.** `Fire` uses it first, else the next arrow in an equipped quiver. So `Command::Nock` fetches a special arrow from the pack, even with a full quiver; it costs its own turn (`cost::NOCK`), which is the price of overriding the quiver. Unequipping the bow returns the arrow to the pack.
-- [decision] With no nocked arrow and no quiver supply, pressing fire in `term` nocks a loose arrow first (a turn); a second press aims.
+- [decision] With no nocked arrow and no quiver supply, pressing fire in `gui` nocks a loose arrow first (a turn); a second press aims.
 - [decision] The player starts with a short bow and a quiver of 12 arrows.
 
 ### Animation

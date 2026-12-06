@@ -14,7 +14,7 @@ Point at code by module path (`game/src/combat.rs`), component, type or `Command
 
 | # | Decision | Status |
 |---|----------|--------|
-| [0001](0001-workspace-and-rendering-seam.md) | `game`/`term` split with a `Cell`/`InputEvent` seam | Accepted |
+| [0001](0001-workspace-and-rendering-seam.md) | `game`/frontend split with a `Cell`/`InputEvent` seam | Accepted |
 | [0002](0002-command-queue.md) | World mutation only through a command queue | Accepted |
 | [0003](0003-determinism.md) | Seeded determinism, enforced by clippy | Superseded by 0005 |
 | [0004](0004-data-driven-blueprints.md) | Content as RON blueprints composed from parts | Accepted |
@@ -36,7 +36,7 @@ Point at code by module path (`game/src/combat.rs`), component, type or `Command
 | [0020](0020-windowed-frontend-egui.md) | Windowed `gui` frontend on eframe/egui, keyboard first; its move triggers superseded by 0031 | Accepted |
 | [0021](0021-shared-front-crate.md) | Frontends share flows, menu and saves through a drawing-free `front` crate | Accepted |
 | [0022](0022-effects-stream.md) | `game::fx`: an animation-only stream of flights, damage, outcomes and deaths the player sees | Accepted |
-| [0023](0023-sprites.md) | Sprites named in `data/tiles.ron` and `Appearance`, drawn by `gui` (F2), glyphs in `term` and for memory | Accepted |
+| [0023](0023-sprites.md) | Sprites named in `data/tiles.ron` and `Appearance`, drawn by `gui` (F2), glyphs for memory | Accepted |
 | [0024](0024-techniques.md) | Techniques: attached like spells, paid in turns, recharge and (dormant) stamina; their blows are ordinary blows | Accepted |
 | [0025](0025-origins.md) | Origins: `data/origins.ron` names a blueprint inheriting the bare `Player`, its styles; `Origin(key)` saved | Accepted |
 | [0026](0026-legacy.md) | Legacy: a life ends in a `Record` of names in `<saves>/legacy.ron`; spawns carry `Made(name)` | Accepted |

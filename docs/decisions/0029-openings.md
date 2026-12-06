@@ -33,6 +33,11 @@ Off balance only added to the odds of a hit, so nothing rewarded setting one up.
 - Goblins' rusty knives and the brute hit harder into openings; the bench report moved.
 - Spells and shots make and spend no openings yet.
 
+## Addendum (2026-12-06): partly superseded
+
+- [decision] **0036 revisits how an opening is spent and how sure it makes a hit.** Its record is the one that holds there; the rest of this one stands.
+- [why] The index row has said "Partly superseded" while this record said nothing of it.
+
 ## Relations
 - part_of [[Decisions]]
 - relates_to [[0024-techniques]]
