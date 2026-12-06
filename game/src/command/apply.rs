@@ -28,8 +28,15 @@ pub(super) fn drain(state: &mut GameState) {
             let dropped = state.commands.len() + state.set_off.len() + 1;
             state.commands.clear();
             state.set_off.clear();
+            // The tail of the cause chain names the loop that ran away; the
+            // verbs are engine words, so it is no player-facing reason.
+            let chain = state.turn.recent_chain(12);
+            let chain = match chain.is_empty() {
+                true => String::new(),
+                false => format!(" ({})", chain.join(" > ")),
+            };
             state.log.push(format!(
-                "Error: command limit ({MAX_COMMANDS_PER_STEP}) reached; dropped {dropped} queued commands."
+                "Error: command limit ({MAX_COMMANDS_PER_STEP}) reached; dropped {dropped} queued commands{chain}."
             ));
             return;
         }

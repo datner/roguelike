@@ -437,15 +437,13 @@ fn known_map(state: &GameState) -> Map {
 fn value(state: &GameState, guess: &Map, at: (i32, i32)) -> i32 {
     let radius = crate::fov::sight_radius(state);
     let sees = crate::fov::compute(guess, at, radius);
-    let mut count = 0;
-    for y in at.1 - radius..=at.1 + radius {
-        for x in at.0 - radius..=at.0 + radius {
-            if flag(&sees, x, y) && state.memory.seen.get(x, y) == Some(&false) {
-                count += 1;
-            }
-        }
-    }
-    count
+    let count = crate::map::rect(
+        (at.0 - radius, at.1 - radius),
+        (at.0 + radius, at.1 + radius),
+    )
+    .filter(|&(x, y)| flag(&sees, x, y) && state.memory.seen.get(x, y) == Some(&false))
+    .count();
+    i32::try_from(count).unwrap_or(i32::MAX)
 }
 
 fn flag(flags: &Grid<bool>, x: i32, y: i32) -> bool {

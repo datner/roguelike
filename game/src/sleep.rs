@@ -217,11 +217,9 @@ pub fn hearing(state: &GameState, at: (i32, i32)) -> Vec<(i32, i32)> {
         return Vec::new();
     };
     let mut tiles = Vec::new();
-    for y in at.1 - hears..=at.1 + hears {
-        for x in at.0 - hears..=at.0 + hears {
-            if (x, y) != at && state.memory.visible.get(x, y) == Some(&true) {
-                tiles.push((x, y));
-            }
+    for (x, y) in crate::map::rect((at.0 - hears, at.1 - hears), (at.0 + hears, at.1 + hears)) {
+        if (x, y) != at && state.memory.visible.get(x, y) == Some(&true) {
+            tiles.push((x, y));
         }
     }
     tiles

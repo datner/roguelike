@@ -783,7 +783,7 @@ fn exceeding_the_command_cap_logs_an_error_and_empties_the_queue() {
     assert_eq!(
         last_log(&state),
         format!(
-            "Error: command limit ({MAX_COMMANDS_PER_STEP}) reached; dropped 5 queued commands."
+            "Error: command limit ({MAX_COMMANDS_PER_STEP}) reached; dropped 5 queued commands (Die)."
         )
     );
 }

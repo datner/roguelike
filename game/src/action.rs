@@ -313,6 +313,26 @@ impl Turn {
         self.causes(id).collect()
     }
 
+    /// The verbs from the root to the newest action, newest last, at most
+    /// `most` of them: an elided head starts with "…". For an error line that
+    /// must name the loop that ran away.
+    pub(crate) fn recent_chain(&self, most: usize) -> Vec<&'static str> {
+        let Some(last) = self.next_id().0.checked_sub(1) else {
+            return Vec::new();
+        };
+        let mut chain: Vec<&'static str> = std::iter::once(ActionId(last))
+            .chain(self.causes(ActionId(last)))
+            .filter_map(|id| self.action(id))
+            .map(|action| action.verb.0)
+            .collect();
+        chain.reverse();
+        if chain.len() > most {
+            chain.drain(..chain.len() - most);
+            chain.insert(0, "…");
+        }
+        chain
+    }
+
     /// Whether `id` was set off as a reaction (a riposte).
     pub(crate) fn reacts(&self, id: ActionId) -> bool {
         self.entry(id).is_some_and(|entry| entry.reacts)

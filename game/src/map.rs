@@ -145,17 +145,19 @@ impl<T> Grid<T> {
     }
 }
 
+/// Every tile of the rectangle from `from` to `to`, both corners included,
+/// row by row (y outer, x inner): the order every scan of the map keeps,
+/// which determinism depends on.
+pub(crate) fn rect(from: (i32, i32), to: (i32, i32)) -> impl Iterator<Item = (i32, i32)> {
+    (from.1..=to.1).flat_map(move |y| (from.0..=to.0).map(move |x| (x, y)))
+}
+
 /// Floor tiles not listed in `occupied`, in row-major order.
 pub fn floor_candidates(grid: &Map, occupied: &[(i32, i32)]) -> Vec<(i32, i32)> {
-    let mut candidates = Vec::new();
-    for y in 0..grid.height {
-        for x in 0..grid.width {
-            if grid.get(x, y) == Some(&Tile::Floor) && !occupied.contains(&(x, y)) {
-                candidates.push((x, y));
-            }
-        }
-    }
-    candidates
+    let corners = ((0, 0), (grid.width - 1, grid.height - 1));
+    rect(corners.0, corners.1)
+        .filter(|&(x, y)| grid.get(x, y) == Some(&Tile::Floor) && !occupied.contains(&(x, y)))
+        .collect()
 }
 
 /// A uniformly random free floor tile at least `min_distance` steps
