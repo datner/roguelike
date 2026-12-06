@@ -64,6 +64,26 @@ impl Memory {
     }
 }
 
+/// What the lineage keeps: carried into each `legacy::Record` at a life's end and seeded back
+/// from past records at the start, so one field says it is the lineage's, not the simulation's.
+#[derive(Default)]
+pub(crate) struct Kept {
+    /// The keys of the hints this character, and the lineage before them, has been
+    /// shown (`hint.rs`). Saved, and written into the `Record`.
+    pub(crate) hints: std::collections::BTreeSet<String>,
+    /// Relic blueprint names (`Made`) this character brought home, oldest first, each once. Saved, and written into the `Record`.
+    pub(crate) brought_home: Vec<String>,
+    /// The guardians this lineage has met on a bottom (`bottom.rs`), by blueprint name. Saved,
+    /// and written into the `Record`.
+    pub(crate) met_guardians: std::collections::BTreeSet<String>,
+    /// The relics any life of this lineage brought home (`Record.brought_home`), by blueprint
+    /// name. Saved; `brought_home` stays this life's only.
+    pub(crate) known_relics: std::collections::BTreeSet<String>,
+    /// The camp's `first_dive` still binds this character: they are a lineage's first and have
+    /// not yet come home from a dive. Saved; cleared where a dive ends at camp.
+    pub(crate) first_dive_fixed: bool,
+}
+
 pub struct GameState {
     pub(crate) world: World,
     pub map: Map,
@@ -117,20 +137,8 @@ pub struct GameState {
     pub dives: u32,
     /// The phase the next dive will be in, chosen at camp (`phase`).
     pub phase: String,
-    /// The keys of the hints this character, and the lineage before them, has been
-    /// shown (`hint.rs`). Saved, and written into the `Record`.
-    pub(crate) hints: std::collections::BTreeSet<String>,
-    /// Relic blueprint names (`Made`) this character brought home, oldest first, each once. Saved, and written into the `Record`.
-    pub(crate) brought_home: Vec<String>,
-    /// The guardians this lineage has met on a bottom (`bottom.rs`), by blueprint name. Saved,
-    /// and written into the `Record`.
-    pub(crate) met_guardians: std::collections::BTreeSet<String>,
-    /// The relics any life of this lineage brought home (`Record.brought_home`), by blueprint
-    /// name. Saved; `brought_home` stays this life's only.
-    pub(crate) known_relics: std::collections::BTreeSet<String>,
-    /// The camp's `first_dive` still binds this character: they are a lineage's first and have
-    /// not yet come home from a dive. Saved; cleared where a dive ends at camp.
-    pub(crate) first_dive_fixed: bool,
+    /// What the lineage keeps (`Kept`): hints, relics, guardians, the first-dive fix.
+    pub(crate) kept: Kept,
     /// Look only, never saved: draw under `Palette::BASELINE` whatever the
     /// phase grades, so a shot of light shows a light's own tint. A shot sets it.
     pub baseline: bool,
@@ -180,24 +188,24 @@ impl GameState {
     ) -> Result<Self, BlueprintError> {
         let mut state = Self::bare_as(seed, blueprints, origin)?;
         // What an earlier life was shown, this one has seen.
-        state.hints.extend(
+        state.kept.hints.extend(
             records
                 .iter()
                 .flat_map(|record| record.hints.iter().cloned()),
         );
         // What an earlier life met and brought home, this one knows.
-        state.met_guardians.extend(
+        state.kept.met_guardians.extend(
             records
                 .iter()
                 .flat_map(|record| record.met_guardians.iter().cloned()),
         );
-        state.known_relics.extend(
+        state.kept.known_relics.extend(
             records
                 .iter()
                 .flat_map(|record| record.brought_home.iter().cloned()),
         );
         // A lineage's first character is held to the camp's first dive.
-        state.first_dive_fixed = records.is_empty();
+        state.kept.first_dive_fixed = records.is_empty();
         state.populate()?;
         crate::legacy::build_ruins(&mut state, records)?;
         let deepest = crate::legacy::deepest(records);
@@ -223,7 +231,7 @@ impl GameState {
     /// Lifts the camp's first-dive fix: for the bench and tests that start a game and then
     /// take any entrance or phase. Content lifts it for everyone by dropping `first_dive`.
     pub fn lift_first_dive(&mut self) {
-        self.first_dive_fixed = false;
+        self.kept.first_dive_fixed = false;
     }
 
     /// A developer's shortcut (`gui --bottom`): dives straight to a bottom
@@ -343,11 +351,7 @@ impl GameState {
             place,
             dives: 0,
             phase: first_phase,
-            hints: std::collections::BTreeSet::new(),
-            brought_home: Vec::new(),
-            met_guardians: std::collections::BTreeSet::new(),
-            known_relics: std::collections::BTreeSet::new(),
-            first_dive_fixed: false,
+            kept: Kept::default(),
             baseline: false,
             vaults: Vec::new(),
             fx: Vec::new(),

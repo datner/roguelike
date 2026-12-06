@@ -56,7 +56,7 @@ impl GameState {
         } = &self.place
         else {
             // A lineage's first character meets the one-armed man once.
-            let first = self.first_dive_fixed;
+            let first = self.kept.first_dive_fixed;
             let lines = self
                 .blueprints
                 .camp()

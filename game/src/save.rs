@@ -39,7 +39,7 @@ use crate::explore::ExploreItems;
 use crate::map::Grid;
 use crate::rng::Rngs;
 use crate::skill::{SkillBook, SkillId};
-use crate::state::{GameState, Memory, MessageLog, event_registry};
+use crate::state::{GameState, Kept, Memory, MessageLog, event_registry};
 use crate::style::StyleDef;
 use crate::technique::{Missing, Names, TechniqueDef};
 use crate::time::{Tick, Timer, Timers};
@@ -151,13 +151,13 @@ struct Save {
     phase: String,
     /// The hints shown so far (`hint.rs`), by key.
     hints: std::collections::BTreeSet<String>,
-    /// The relics brought home so far (`GameState.brought_home`).
+    /// The relics brought home so far (`GameState.kept.brought_home`).
     brought_home: Vec<String>,
-    /// The guardians met on a bottom (`GameState.met_guardians`).
+    /// The guardians met on a bottom (`GameState.kept.met_guardians`).
     met_guardians: std::collections::BTreeSet<String>,
-    /// The relics the lineage has brought home (`GameState.known_relics`).
+    /// The relics the lineage has brought home (`GameState.kept.known_relics`).
     known_relics: std::collections::BTreeSet<String>,
-    /// Whether the camp's first dive still binds this character (`GameState.first_dive_fixed`).
+    /// Whether the camp's first dive still binds this character (`GameState.kept.first_dive_fixed`).
     first_dive_fixed: bool,
     /// The vaults stamped on this floor (`GameState.vaults`).
     vaults: Vec<crate::vault::Placed>,
@@ -389,11 +389,11 @@ fn write(state: &GameState) -> Result<String, SaveError> {
         place: state.place.clone(),
         dives: state.dives,
         phase: state.phase.clone(),
-        hints: state.hints.clone(),
-        brought_home: state.brought_home.clone(),
-        met_guardians: state.met_guardians.clone(),
-        known_relics: state.known_relics.clone(),
-        first_dive_fixed: state.first_dive_fixed,
+        hints: state.kept.hints.clone(),
+        brought_home: state.kept.brought_home.clone(),
+        met_guardians: state.kept.met_guardians.clone(),
+        known_relics: state.kept.known_relics.clone(),
+        first_dive_fixed: state.kept.first_dive_fixed,
         vaults: state.vaults.clone(),
         rngs: state.rngs.clone(),
         map: saved_grid(&state.map),
@@ -535,11 +535,13 @@ fn read(text: &str, blueprints: Blueprints) -> Result<GameState, LoadError> {
         place: save.place,
         dives: save.dives,
         phase: save.phase,
-        hints: save.hints,
-        brought_home: save.brought_home,
-        met_guardians: save.met_guardians,
-        known_relics: save.known_relics,
-        first_dive_fixed: save.first_dive_fixed,
+        kept: Kept {
+            hints: save.hints,
+            brought_home: save.brought_home,
+            met_guardians: save.met_guardians,
+            known_relics: save.known_relics,
+            first_dive_fixed: save.first_dive_fixed,
+        },
         baseline: false,
         vaults: save.vaults,
     })

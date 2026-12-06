@@ -131,7 +131,7 @@ pub(crate) struct Floor {
 }
 
 /// What `build` may stamp: the content's vaults and rarities, and whether
-/// the first dive's two are due (`GameState.first_dive_fixed`).
+/// the first dive's two are due (`GameState.kept.first_dive_fixed`).
 pub(crate) struct Stamp<'a> {
     pub vaults: &'a BTreeMap<String, crate::vault::Vault>,
     pub rarities: &'a crate::rarity::Rarities,
@@ -669,7 +669,7 @@ fn enter(state: &mut GameState, next: Floor, place: Place) {
     }
 }
 
-/// Records the relics the player holds as they come home (`GameState.brought_home`), each
+/// Records the relics the player holds as they come home (`GameState.kept.brought_home`), each
 /// blueprint once. A relic left on a floor or in camp never reaches it.
 fn bring_home(state: &mut GameState) {
     let player = state.player;
@@ -704,13 +704,13 @@ fn bring_home(state: &mut GameState) {
         })
         .collect();
     for (made, noun, phase) in found {
-        if state.brought_home.contains(&made) {
+        if state.kept.brought_home.contains(&made) {
             continue;
         }
         state
             .log
             .push(format!("You bring the {noun} home from {phase}."));
-        state.brought_home.push(made);
+        state.kept.brought_home.push(made);
     }
 }
 
@@ -810,7 +810,7 @@ fn go(state: &mut GameState, dungeon: String, phase: String, dive: u32, floor: u
         Some(&Stamp {
             vaults: state.blueprints.vaults(),
             rarities: state.blueprints.rarities(),
-            first: state.first_dive_fixed,
+            first: state.kept.first_dive_fixed,
         }),
     );
     let name = found.name.clone();
@@ -858,7 +858,7 @@ pub(crate) fn ascend(state: &mut GameState, actor: Entity) {
         .get::<&Position>(actor)
         .is_ok_and(|at| state.map.get(at.x, at.y) == Some(&crate::map::Tile::Rope));
     enter(state, camp_floor(state.seed, &camp), Place::Camp);
-    state.first_dive_fixed = false;
+    state.kept.first_dive_fixed = false;
     state.log.push(if on_rope {
         "You climb the rope back to camp."
     } else {

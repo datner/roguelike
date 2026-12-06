@@ -103,7 +103,7 @@ pub struct Camp {
 /// The fix on `state`'s first dive, while it holds: the camp has one, and this character is a
 /// lineage's first and has not yet come home.
 pub(crate) fn fix(state: &crate::state::GameState) -> Option<&FirstDive> {
-    if !state.first_dive_fixed {
+    if !state.kept.first_dive_fixed {
         return None;
     }
     state.blueprints.camp()?.first_dive.as_ref()
@@ -669,7 +669,7 @@ pub(crate) mod tests {
         state.map.set(at.x, at.y, Tile::Rope);
         crate::time::take_turn(&mut state, PlayerAction::Ascend);
         assert_eq!(state.place, crate::dive::Place::Camp);
-        assert!(!state.first_dive_fixed);
+        assert!(!state.kept.first_dive_fixed);
         assert!(
             state
                 .log

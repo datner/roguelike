@@ -39,7 +39,7 @@ pub(crate) fn meet(state: &mut GameState) {
         })
         .map(|(_, _, made)| made.0.clone())
         .collect();
-    state.met_guardians.extend(met);
+    state.kept.met_guardians.extend(met);
 }
 
 #[cfg(test)]
@@ -82,20 +82,20 @@ mod tests {
     fn bottom_meet_remembers_a_guardian_on_the_bottom_for_the_next_life() {
         let (mut state, guardian) = guarded(true);
         meet(&mut state);
-        assert!(state.met_guardians.contains(&guardian));
+        assert!(state.kept.met_guardians.contains(&guardian));
         let mut record = crate::legacy::record(&state, "Ana");
         record.brought_home = vec!["Idol".into()];
         let blueprints = crate::Blueprints::load(&crate::testkit::data()).unwrap();
         let next = GameState::new_in_lineage(1, blueprints, None, &[record]).unwrap();
-        assert!(next.met_guardians.contains(&guardian));
-        assert!(next.known_relics.contains("Idol"));
-        assert!(next.brought_home.is_empty());
+        assert!(next.kept.met_guardians.contains(&guardian));
+        assert!(next.kept.known_relics.contains("Idol"));
+        assert!(next.kept.brought_home.is_empty());
     }
 
     #[test]
     fn bottom_meet_ignores_a_guardian_on_another_floor() {
         let (mut state, _) = guarded(false);
         meet(&mut state);
-        assert!(state.met_guardians.is_empty());
+        assert!(state.kept.met_guardians.is_empty());
     }
 }

@@ -3,7 +3,7 @@ title: state-split
 permalink: roguelike/plans/state-split
 type: plan
 status: open
-open_slices: 2
+open_slices: 1
 ---
 
 # Plan: state-split
@@ -43,7 +43,7 @@ Sites: 165 references across the workspace (`state.visible`, `state.seen`, `stat
 
 Done when: `cargo test -q -p game`, `cargo test -q -p front` and `cargo test -q -p gui` pass with the same counts, a save round-trips, and `scripts/check.sh --changed` is green.
 
-### 2. The lineage's cargo into `Kept` — open (development)
+### 2. The lineage's cargo into `Kept` — done (development)
 
 Needs: none
 

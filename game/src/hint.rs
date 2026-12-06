@@ -106,7 +106,7 @@ pub(crate) fn pending(state: &GameState, trigger: Trigger) -> bool {
         .hints()
         .all()
         .iter()
-        .any(|hint| hint.trigger == trigger && !state.hints.contains(&hint.key))
+        .any(|hint| hint.trigger == trigger && !state.kept.hints.contains(&hint.key))
 }
 
 /// Logs each unseen hint of `trigger` and records its key. Only a verb's Do or a command's
@@ -117,12 +117,12 @@ pub(crate) fn fire(state: &mut GameState, trigger: Trigger) {
         .hints()
         .all()
         .iter()
-        .filter(|hint| hint.trigger == trigger && !state.hints.contains(&hint.key))
+        .filter(|hint| hint.trigger == trigger && !state.kept.hints.contains(&hint.key))
         .map(|hint| (hint.key.clone(), hint.text.clone()))
         .collect();
     for (key, text) in fresh {
         state.log.push_kind(text, LineKind::Hint);
-        state.hints.insert(key);
+        state.kept.hints.insert(key);
     }
 }
 
@@ -249,7 +249,7 @@ mod tests {
         fire(&mut state, Trigger::Workbench);
         fire(&mut state, Trigger::Workbench);
         assert_eq!(shown(&state, Trigger::Workbench), 1);
-        assert!(state.hints.contains("Workbench"));
+        assert!(state.kept.hints.contains("Workbench"));
     }
 
     #[test]
@@ -408,7 +408,7 @@ mod tests {
         fire(&mut state, Trigger::Workbench);
         let text = crate::save::to_ron(&state).unwrap();
         let mut loaded = crate::save::from_ron(&text, blueprints).unwrap();
-        assert_eq!(loaded.hints, state.hints);
+        assert_eq!(loaded.kept.hints, state.kept.hints);
         let lines = loaded.log.recent(10_000).count();
         fire(&mut loaded, Trigger::Workbench);
         assert_eq!(loaded.log.recent(10_000).count(), lines, "shown again");

@@ -473,14 +473,14 @@ fn bottom(state: &GameState, phase: &str) -> (Option<String>, Option<String>) {
     let guardian = dungeon
         .bottom_guardians(phase)
         .first()
-        .filter(|name| state.met_guardians.contains(**name))
+        .filter(|name| state.kept.met_guardians.contains(**name))
         .map(|name| shown(name));
     let relic = dungeon
         .bottom_relics(phase)
         .first()
         .filter(|name| {
-            state.known_relics.contains(**name)
-                || state.brought_home.iter().any(|home| home == **name)
+            state.kept.known_relics.contains(**name)
+                || state.kept.brought_home.iter().any(|home| home == **name)
         })
         .map(|name| shown(name));
     (guardian, relic)
@@ -892,7 +892,7 @@ pub(crate) mod tests {
         let chosen = |state: &GameState| phases(state).into_iter().find(|p| p.chosen).unwrap();
         assert_eq!(chosen(&state).guardian, None);
         assert_eq!(chosen(&state).relic, None);
-        state.met_guardians.insert(guardian.clone());
+        state.kept.met_guardians.insert(guardian.clone());
         let named = state.blueprints.get(&guardian).unwrap().noun().unwrap();
         assert_eq!(chosen(&state).guardian.as_deref(), Some(named));
         assert_eq!(
@@ -900,7 +900,7 @@ pub(crate) mod tests {
             None,
             "meeting a guardian names no relic"
         );
-        state.brought_home.push(relic);
+        state.kept.brought_home.push(relic);
         assert!(chosen(&state).relic.is_some());
     }
 
