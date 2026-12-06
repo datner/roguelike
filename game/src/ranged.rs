@@ -928,8 +928,8 @@ mod tests {
         crate::testkit::see_everything(&mut state);
         let shot = Shot::Throw(crate::ItemRef::of(&state.world, flask).unwrap());
         let preview = aim(&state, shot, (4, 1)).unwrap();
-        assert_eq!(preview.landing, (4, 1));
-        assert_eq!(preview.caught, 2);
+        assert_eq!(preview.flight.landing, (4, 1));
+        assert_eq!(preview.ground.caught, 2);
         let tiles = crate::area::tiles(
             &state.map,
             crate::entity::Shape::Burst { radius: 1 },
@@ -937,7 +937,7 @@ mod tests {
             (4, 1),
             0,
         );
-        assert_eq!(preview.area, tiles);
+        assert_eq!(preview.ground.area, tiles);
         let before = [first, second, far].map(|goblin| health(&state, goblin));
         throw_at(&mut state, flask, (4, 1));
         let hurt = [first, second, far].map(|goblin| health(&state, goblin) < before[0]);
@@ -1363,9 +1363,9 @@ mod tests {
         let aimed_damage = dmg(&state);
         assert!(aimed_damage.1 > plain_damage.1, "{aimed_damage:?}");
         let preview = crate::aim::aim(&state, crate::aim::Shot::Fire, (4, 1)).unwrap();
-        assert!(preview.aimed);
-        assert_eq!(preview.chances.unwrap().hit_bp, aimed);
-        assert_eq!(preview.damage, aimed_damage);
+        assert!(preview.hit.aimed);
+        assert_eq!(preview.hit.chances.unwrap().hit_bp, aimed);
+        assert_eq!(preview.hit.damage, aimed_damage);
     }
 
     #[test]

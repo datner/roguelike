@@ -45,22 +45,22 @@ fn an_aim_reports_the_target_and_damage_after_armor() {
         .make(&mut state);
     see_everything(&mut state);
     let aim = aim(&state, shot, (4, 1)).unwrap();
-    assert_eq!(aim.target.as_deref(), Some("goblin"));
+    assert_eq!(aim.target.as_ref().map(|t| t.name.as_str()), Some("goblin"));
     assert_eq!(
-        (aim.landing, aim.path.len(), aim.problem),
+        (aim.flight.landing, aim.flight.path.len(), aim.problem),
         ((4, 1), 3, None)
     );
     // 1-2 dice; armor takes the weaker of slashing 1 / piercing 0.
-    assert_eq!(aim.damage, (1, 2));
+    assert_eq!(aim.hit.damage, (1, 2));
     // Equals: 75% to hit; of the other 25%, 30% graze.
     assert_eq!(
-        aim.chances,
+        aim.hit.chances,
         Some(Chances {
             hit_bp: 7_500,
             graze_bp: 750
         })
     );
-    assert_eq!(super::aim(&state, shot, (1, 4)).unwrap().chances, None);
+    assert_eq!(super::aim(&state, shot, (1, 4)).unwrap().hit.chances, None);
 }
 
 #[test]
@@ -134,8 +134,8 @@ fn a_fire_aim_previews_the_next_arrow() {
     assert_eq!(fire_step(&state), FireStep::Aim);
     assert_eq!(aim_targets(&state, Shot::Fire), [(4, 1)]);
     let aim = aim(&state, Shot::Fire, (4, 1)).unwrap();
-    assert_eq!((aim.range, aim.damage), (8, (2, 2)));
-    assert_eq!(aim.target.as_deref(), Some("goblin"));
+    assert_eq!((aim.range, aim.hit.damage), (8, (2, 2)));
+    assert_eq!(aim.target.as_ref().map(|t| t.name.as_str()), Some("goblin"));
 }
 
 /// A bow with a stocked quiver, a goblin to shoot at (4, 1), and the hit
@@ -154,7 +154,7 @@ fn shooting() -> (GameState, impl Fn(&GameState) -> (u32, bool)) {
     see_everything(&mut state);
     let chance = |state: &GameState| {
         let aim = aim(state, Shot::Fire, (4, 1)).unwrap();
-        (aim.chances.unwrap().hit_bp, aim.point_blank)
+        (aim.hit.chances.unwrap().hit_bp, aim.hit.point_blank)
     };
     (state, chance)
 }
@@ -200,11 +200,11 @@ fn a_thrown_knife_is_no_harder_up_close() {
     let shot = knife(&mut state);
     goblin(&mut state, 4, 1);
     see_everything(&mut state);
-    let chance = |state: &GameState| aim(state, shot, (4, 1)).unwrap().chances;
+    let chance = |state: &GameState| aim(state, shot, (4, 1)).unwrap().hit.chances;
     let open = chance(&state);
     goblin(&mut state, 2, 2);
     assert_eq!(chance(&state), open);
-    assert!(!aim(&state, shot, (4, 1)).unwrap().point_blank);
+    assert!(!aim(&state, shot, (4, 1)).unwrap().hit.point_blank);
 }
 
 fn firebolt(state: &mut GameState) -> (Entity, Shot) {
@@ -241,9 +241,12 @@ fn a_cast_aim_agrees_with_the_cast_and_armor_does_not_count() {
 
     assert_eq!(aim_targets(&state, shot), [(3, 1), (5, 1)]);
     let preview = aim(&state, shot, (5, 1)).unwrap();
-    assert_eq!(preview.target.as_deref(), Some("goblin"));
     assert_eq!(
-        (preview.landing, preview.damage, preview.problem),
+        preview.target.as_ref().map(|t| t.name.as_str()),
+        Some("goblin")
+    );
+    assert_eq!(
+        (preview.flight.landing, preview.hit.damage, preview.problem),
         ((3, 1), (4, 4), None)
     );
 
@@ -287,7 +290,10 @@ fn an_area_aim_shows_the_ground_and_how_many_it_catches() {
 
     let preview = aim(&state, shot, (5, 1)).unwrap();
     // Against the top wall: the row above is not open ground.
-    assert_eq!((preview.landing, preview.area.len()), ((5, 1), 6));
-    assert_eq!(preview.area[0], (5, 1), "the centre first");
-    assert_eq!((preview.caught, preview.problem), (2, None));
+    assert_eq!(
+        (preview.flight.landing, preview.ground.area.len()),
+        ((5, 1), 6)
+    );
+    assert_eq!(preview.ground.area[0], (5, 1), "the centre first");
+    assert_eq!((preview.ground.caught, preview.problem), (2, None));
 }

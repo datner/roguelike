@@ -343,22 +343,28 @@ proptest! {
                 continue;
             }
             if let Some(Fx::Flight(trail)) = fx.first() {
-                prop_assert_eq!(&trail.path, &preview.path, "the flight");
+                prop_assert_eq!(&trail.path, &preview.flight.path, "the flight");
             }
             if preview.target.is_some()
                 && let Some(&Fx::Damage { amount, .. }) = fx
                     .iter()
-                    .find(|fx| matches!(fx, Fx::Damage { at, .. } if *at == preview.landing))
+                    .find(|fx| matches!(fx, Fx::Damage { at, .. } if *at == preview.flight.landing))
             {
                 // An opening pays more than the range shown; the preview names it
                 // apart (`opening`, ADR 0036).
-                let most = match &preview.opening {
+                let most = match preview.target.as_ref().and_then(|target| target.opening.as_ref())
+                {
                     Some(crate::aim::Opening::Open { pct, .. }) => {
-                        crate::effect::paid(preview.damage.1, Some(*pct))
+                        crate::effect::paid(preview.hit.damage.1, Some(*pct))
                     }
-                    _ => preview.damage.1,
+                    _ => preview.hit.damage.1,
                 };
-                prop_assert!(amount <= most, "{} over {:?}", amount, preview.damage);
+                prop_assert!(
+                    amount <= most,
+                    "{} over {:?}",
+                    amount,
+                    preview.hit.damage
+                );
             }
         }
     }

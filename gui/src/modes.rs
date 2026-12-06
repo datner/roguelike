@@ -68,13 +68,13 @@ pub fn mark(grid: &mut Grid<Cell>, layout: &Layout, session: &Session) {
                     cell.bg = rgb;
                 }
             };
-            for &at in &shot.path {
+            for &at in &shot.flight.path {
                 mark(at, PATH);
             }
-            for &at in shot.area.iter().chain(&shot.summons) {
+            for &at in shot.ground.area.iter().chain(&shot.ground.summons) {
                 mark(at, AREA);
             }
-            mark(shot.landing, LANDING);
+            mark(shot.flight.landing, LANDING);
             if let Some(cell) = cell_at(grid, state, layout, aiming.cursor()) {
                 reverse(cell);
             }

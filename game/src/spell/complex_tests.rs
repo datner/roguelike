@@ -190,8 +190,8 @@ fn the_aim_preview_names_cover_for_a_bolt_only_when_covered() {
     use crate::view::ItemRef;
     let (state, spell, _) = behind_a_boulder(bolt());
     let shot = Shot::Cast(ItemRef::of(&state.world, spell).unwrap());
-    assert_eq!(aim(&state, shot, (5, 1)).unwrap().cover_bp, 2_500);
-    assert_eq!(aim(&state, shot, (3, 1)).unwrap().cover_bp, 0);
+    assert_eq!(aim(&state, shot, (5, 1)).unwrap().hit.cover_bp, 2_500);
+    assert_eq!(aim(&state, shot, (3, 1)).unwrap().hit.cover_bp, 0);
 }
 
 #[test]

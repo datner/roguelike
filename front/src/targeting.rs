@@ -212,44 +212,48 @@ pub fn status(state: &GameState, aiming: &Aiming) -> String {
     if let Some(problem) = shot.problem {
         return format!("{problem}  {keys}");
     }
-    let kinds = game::damage_words(state, shot.types);
+    let kinds = game::damage_words(state, shot.hit.types);
     let kinds = if kinds.is_empty() {
         kinds
     } else {
         format!(" {kinds}")
     };
-    let (low, high) = shot.damage;
-    if !shot.summons.is_empty() {
-        return format!("Calls {} here  {keys}", shot.summons.len());
+    let (low, high) = shot.hit.damage;
+    if !shot.ground.summons.is_empty() {
+        return format!("Calls {} here  {keys}", shot.ground.summons.len());
     }
-    if !shot.area.is_empty() {
-        return match shot.caught {
+    if !shot.ground.area.is_empty() {
+        return match shot.ground.caught {
             0 => format!("Catches no one  {keys}"),
             1 => format!("Catches 1: {low}-{high}{kinds}  {keys}"),
             n => format!("Catches {n}: {low}-{high}{kinds} each  {keys}"),
         };
     }
-    let close = if shot.point_blank {
+    let close = if shot.hit.point_blank {
         ", point blank"
     } else {
         ""
     };
-    let open = match shot.opening {
+    let open = match shot
+        .target
+        .as_ref()
+        .and_then(|target| target.opening.as_ref())
+    {
         None => String::new(),
         Some(game::Opening::Shut) => ", no opening".to_string(),
         Some(game::Opening::Open { pays, pct }) => {
             format!(", into an opening: {}, +{pct}%", pays.join(" and "))
         }
     };
-    let odds = shot.chances.map_or_else(String::new, |chances| {
+    let odds = shot.hit.chances.map_or_else(String::new, |chances| {
         format!(
             " ({}% hit, {}% graze{close})",
             chances.hit_bp / 100,
             chances.graze_bp / 100
         )
     });
-    let cover = if shot.cover_bp > 0 {
-        format!(" (cover: {}% stopped)", shot.cover_bp / 100)
+    let cover = if shot.hit.cover_bp > 0 {
+        format!(" (cover: {}% stopped)", shot.hit.cover_bp / 100)
     } else {
         String::new()
     };
@@ -259,10 +263,11 @@ pub fn status(state: &GameState, aiming: &Aiming) -> String {
     } else {
         format!(", free blow: {}", crate::text::blows(&shot.provokes))
     };
-    match shot.target {
-        Some(target) => {
-            format!("{target}: {low}-{high}{kinds}{odds}{open}{cover}{free}  {keys}")
-        }
+    match &shot.target {
+        Some(target) => format!(
+            "{}: {low}-{high}{kinds}{odds}{open}{cover}{free}  {keys}",
+            target.name
+        ),
         None => format!("Lands here  {keys}"),
     }
 }

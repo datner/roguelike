@@ -854,9 +854,9 @@ fn the_aim_preview_agrees_with_the_performance() {
 
     assert_eq!(crate::aim::aim_targets(&state, shot), [(3, 1)]);
     let aim = crate::aim::aim(&state, shot, (3, 1)).unwrap();
-    assert_eq!(aim.target.as_deref(), Some("goblin"));
-    assert_eq!((aim.problem, aim.damage), (None, (2, 2)));
-    assert!(aim.chances.is_some());
+    assert_eq!(aim.target.as_ref().map(|t| t.name.as_str()), Some("goblin"));
+    assert_eq!((aim.problem, aim.hit.damage), (None, (2, 2)));
+    assert!(aim.hit.chances.is_some());
     let off_line = crate::aim::aim(&state, shot, (3, 2)).unwrap();
     assert_eq!(
         off_line.problem.as_deref(),
@@ -936,8 +936,11 @@ fn an_area_preview_counts_everyone_the_blows_reach() {
     let shot = crate::aim::Shot::Technique(ItemRef::of(&state.world, technique).unwrap());
     let aim = crate::aim::aim(&state, shot, (1, 1)).unwrap();
     // In the room's corner, walls leave four of the nine tiles.
-    assert_eq!((aim.caught, aim.problem, aim.area.len()), (2, None, 4));
-    assert_eq!(aim.chances, None);
+    assert_eq!(
+        (aim.ground.caught, aim.problem, aim.ground.area.len()),
+        (2, None, 4)
+    );
+    assert_eq!(aim.hit.chances, None);
     assert_eq!(techniques(&state)[0].shape, Some(Shape::Nova { radius: 1 }));
 }
 
@@ -1182,8 +1185,8 @@ fn the_preview_shows_a_style_bonus_as_the_blow_lands_it() {
     perform(&mut state, technique, (3, 1));
 
     let dealt = 100 - health(&state, goblin);
-    assert!((aim.damage.0..=aim.damage.1).contains(&dealt));
-    assert_eq!(aim.damage, (4, 4));
+    assert!((aim.hit.damage.0..=aim.hit.damage.1).contains(&dealt));
+    assert_eq!(aim.hit.damage, (4, 4));
 }
 
 #[test]
@@ -1534,12 +1537,17 @@ fn the_aim_names_the_opening_a_technique_would_spend() {
     let goblin = tough_goblin(&mut state, (2, 1));
     let shot = crate::aim::Shot::Technique(ItemRef::of(&state.world, technique).unwrap());
     assert_eq!(
-        crate::aim::aim(&state, shot, (2, 1)).unwrap().opening,
+        crate::aim::aim(&state, shot, (2, 1))
+            .unwrap()
+            .target
+            .and_then(|target| target.opening),
         Some(crate::aim::Opening::Shut)
     );
     crate::testkit::open(&mut state, goblin);
-    let Some(crate::aim::Opening::Open { pays, pct }) =
-        crate::aim::aim(&state, shot, (2, 1)).unwrap().opening
+    let Some(crate::aim::Opening::Open { pays, pct }) = crate::aim::aim(&state, shot, (2, 1))
+        .unwrap()
+        .target
+        .and_then(|target| target.opening)
     else {
         panic!("the goblin is open");
     };
@@ -1797,10 +1805,10 @@ fn a_parting_shot_steps_back_and_shoots_without_point_blank() {
     let technique = ItemRef::of(&state.world, shot).unwrap();
     let aim = crate::aim::aim(&state, crate::aim::Shot::Technique(technique), (6, 5)).unwrap();
     assert_eq!(aim.problem, None);
-    assert!(!aim.point_blank, "it shoots from a step back");
+    assert!(!aim.hit.point_blank, "it shoots from a step back");
     let plain = crate::aim::aim(&state, crate::aim::Shot::Fire, (6, 5)).unwrap();
-    assert!(plain.point_blank);
-    assert!(aim.chances.unwrap().hit_bp > plain.chances.unwrap().hit_bp);
+    assert!(plain.hit.point_blank);
+    assert!(aim.hit.chances.unwrap().hit_bp > plain.hit.chances.unwrap().hit_bp);
 
     let before = arrows_held(&state);
     crate::testkit::sure_hits(&mut state, player);

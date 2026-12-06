@@ -248,9 +248,12 @@ mod tests {
         let (mut state, item) = pot_state();
         let at = (6, 1);
         let aim = crate::aim::aim(&state, crate::aim::Shot::Throw(item), at).unwrap();
-        assert!(!aim.area.is_empty(), "the preview marks the smoke's disc");
+        assert!(
+            !aim.ground.area.is_empty(),
+            "the preview marks the smoke's disc"
+        );
         throw_pot(&mut state, item, at);
-        let mut marked = aim.area.clone();
+        let mut marked = aim.ground.area.clone();
         marked.sort_unstable();
         assert_eq!(smoke_tiles(&state), marked);
     }

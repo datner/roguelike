@@ -164,7 +164,10 @@ fn a_spell_into_an_opening_pays_and_spends_it_and_the_next_cast_does_not() {
     let target = goblin(&mut state, 3);
     crate::testkit::open(&mut state, target);
     let shot = crate::aim::Shot::Cast(crate::view::ItemRef::of(&state.world, spell).unwrap());
-    let preview = crate::aim::aim(&state, shot, (3, 1)).unwrap().opening;
+    let preview = crate::aim::aim(&state, shot, (3, 1))
+        .unwrap()
+        .target
+        .and_then(|target| target.opening);
     let pct = crate::testkit::OPEN_PCT;
     assert_eq!(
         preview,
@@ -181,7 +184,10 @@ fn a_spell_into_an_opening_pays_and_spends_it_and_the_next_cast_does_not() {
     let before = health(&state, target);
     let _ = state.world.remove_one::<Recharging>(spell);
     assert_eq!(
-        crate::aim::aim(&state, shot, (3, 1)).unwrap().opening,
+        crate::aim::aim(&state, shot, (3, 1))
+            .unwrap()
+            .target
+            .and_then(|target| target.opening),
         Some(crate::aim::Opening::Shut)
     );
     cast_at(&mut state, spell, (3, 1));
@@ -280,7 +286,11 @@ fn an_elemental_spell_is_resisted_by_its_element_alone() {
         (3, 1),
     )
     .unwrap();
-    assert_eq!(aimed.damage, (1, 1), "the preview takes the resistance off");
+    assert_eq!(
+        aimed.hit.damage,
+        (1, 1),
+        "the preview takes the resistance off"
+    );
     cast_at(&mut state, spell, (3, 1));
     assert_eq!(health(&state, plated), 6);
 }

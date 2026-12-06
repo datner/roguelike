@@ -39,28 +39,51 @@ struct Ready {
 }
 
 /// What a shot at one tile would do.
+///
+/// The facts are grouped by what they answer: where the shot goes
+/// (`flight`), whom it would hit and how open that one is (`target`), what
+/// the hit deals and how sure it is (`hit`), and what ground it sweeps or
+/// fills (`ground`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Aim {
     pub origin: (i32, i32),
     pub range: i32,
+    pub flight: Flight,
+    /// The creature it would hit first, by bare noun, and its opening.
+    pub target: Option<Target>,
+    pub hit: Hit,
+    pub ground: Ground,
+    /// Why the shot can't be taken, if it can't.
+    pub problem: Option<String>,
+    /// The foes whose free blow this shot would draw, with the odds of each
+    /// (docs/plans/opportunity.md); empty when it provokes none or can't be taken.
+    pub provokes: Vec<crate::opportunity::Threat>,
+}
+
+/// Where a shot goes: the tiles it passes and where it comes down.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Flight {
     /// Tiles the missile passes, the landing tile last.
     pub path: Vec<(i32, i32)>,
     pub landing: (i32, i32),
-    /// The creature it would hit, by bare noun.
-    pub target: Option<String>,
+}
+
+/// The one creature a shot would strike first, and its opening.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Target {
+    /// Its bare noun.
+    pub name: String,
+    /// Whether it is an opening, and what pays into it (ADR 0036), from the
+    /// code the attack runs; `None` for an area or a spell that deals nothing.
+    pub opening: Option<Opening>,
+}
+
+/// What a hit deals and how sure it is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Hit {
     /// Damage range after the target's armor (before, with no target).
     pub damage: (i32, i32),
     pub types: DamageTypes,
-    /// Why the shot can't be taken, if it can't.
-    pub problem: Option<String>,
-    /// The tiles an area spell would cover, nearest its centre first; empty
-    /// for anything that hits one creature.
-    pub area: Vec<(i32, i32)>,
-    /// How many creatures it would affect.
-    pub caught: usize,
-    /// Where a summoning would put its creatures; the preview draws from a
-    /// clone of the stream the cast uses, so they agree.
-    pub summons: Vec<(i32, i32)>,
     /// How a missile would meet its target, from the odds the shot rolls
     /// (ADR 0017); `None` without a target, and for spells.
     pub chances: Option<Chances>,
@@ -73,13 +96,19 @@ pub struct Aim {
     /// A bolt whose first victim stands in cover: the chance, out of 10 000,
     /// that a boulder stops it; 0 otherwise. (A missile's cover is in `chances`.)
     pub cover_bp: u32,
-    /// Whether the one creature it would strike is an opening, and what pays
-    /// into it (ADR 0036), from the code the attack runs; `None` with no one
-    /// target (nothing caught, an area) or no damage.
-    pub opening: Option<Opening>,
-    /// The foes whose free blow this shot would draw, with the odds of each
-    /// (docs/plans/opportunity.md); empty when it provokes none or can't be taken.
-    pub provokes: Vec<crate::opportunity::Threat>,
+}
+
+/// The ground a shot sweeps or fills.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Ground {
+    /// The tiles an area spell would cover, nearest its centre first; empty
+    /// for anything that hits one creature.
+    pub area: Vec<(i32, i32)>,
+    /// How many creatures it would affect.
+    pub caught: usize,
+    /// Where a summoning would put its creatures; the preview draws from a
+    /// clone of the stream the cast uses, so they agree.
+    pub summons: Vec<(i32, i32)>,
 }
 
 /// An aim with nothing found yet, reaching from `origin` to `range`: each of
@@ -89,20 +118,25 @@ impl Aim {
         Self {
             origin,
             range,
-            path: Vec::new(),
-            landing: origin,
+            flight: Flight {
+                path: Vec::new(),
+                landing: origin,
+            },
             target: None,
-            damage: (0, 0),
-            types: DamageTypes::default(),
+            hit: Hit {
+                damage: (0, 0),
+                types: DamageTypes::default(),
+                chances: None,
+                point_blank: false,
+                aimed: false,
+                cover_bp: 0,
+            },
+            ground: Ground {
+                area: Vec::new(),
+                caught: 0,
+                summons: Vec::new(),
+            },
             problem: None,
-            area: Vec::new(),
-            caught: 0,
-            summons: Vec::new(),
-            chances: None,
-            point_blank: false,
-            aimed: false,
-            cover_bp: 0,
-            opening: None,
             provokes: Vec::new(),
         }
     }
@@ -282,28 +316,37 @@ pub fn aim(state: &GameState, shot: Shot, at: (i32, i32)) -> Option<Aim> {
         Some(action) if problem.is_none() => crate::opportunity::shot_opportunists(state, &action),
         _ => Vec::new(),
     };
+    let hit = flight.hit;
     Some(Aim {
-        target: flight.hit.map(|target| noun(state, target)),
-        damage: ((low - resisted).max(0), (high - resisted).max(0)),
-        types: strike.types,
-        problem,
-        path: flight.path,
-        landing: flight.landing,
-        area,
-        caught: burst_caught.unwrap_or_else(|| usize::from(flight.hit.is_some())),
-        chances: flight.hit.map(|target| {
-            let odds = combat::odds(state, &strike, state.player, target);
-            Chances {
-                hit_bp: odds.hit_bp,
-                graze_bp: odds.graze_overall_bp(),
-            }
+        target: hit.map(|target| Target {
+            name: noun(state, target),
+            opening: Some(opening(state, target, ready.what.clone(), strike.spends)),
         }),
-        point_blank: matches!(shot, Shot::Fire) && point_blank(state, state.player),
-        aimed: strike.aimed,
-        opening: flight
-            .hit
-            .map(|target| opening(state, target, ready.what.clone(), strike.spends)),
+        hit: Hit {
+            damage: ((low - resisted).max(0), (high - resisted).max(0)),
+            types: strike.types,
+            chances: hit.map(|target| {
+                let odds = combat::odds(state, &strike, state.player, target);
+                Chances {
+                    hit_bp: odds.hit_bp,
+                    graze_bp: odds.graze_overall_bp(),
+                }
+            }),
+            point_blank: matches!(shot, Shot::Fire) && point_blank(state, state.player),
+            aimed: strike.aimed,
+            cover_bp: 0,
+        },
+        ground: Ground {
+            area,
+            caught: burst_caught.unwrap_or_else(|| usize::from(hit.is_some())),
+            summons: Vec::new(),
+        },
+        problem,
         provokes,
+        flight: Flight {
+            path: flight.path,
+            landing: flight.landing,
+        },
         ..Aim::at(origin, ready.range)
     })
 }
@@ -361,27 +404,40 @@ fn aim_cast(state: &GameState, spell: ItemRef, at: (i32, i32)) -> Option<Aim> {
         Vec::new()
     };
     Some(Aim {
-        target: footprint.caught.first().map(|&target| noun(state, target)),
-        damage: ready.strike.map_or((0, 0), |strike| {
-            let (low, high) = strike.range();
-            let resisted = match (ready.area, footprint.caught.first()) {
-                (None, Some(&target)) => total_armor(&state.world, target).against(strike.types),
-                _ => 0,
-            };
-            ((low - resisted).max(0), (high - resisted).max(0))
+        target: footprint.caught.first().map(|&target| Target {
+            name: noun(state, target),
+            opening,
         }),
-        types: ready
-            .strike
-            .map_or_else(DamageTypes::default, |strike| strike.types),
+        hit: Hit {
+            damage: ready.strike.map_or((0, 0), |strike| {
+                let (low, high) = strike.range();
+                let resisted = match (ready.area, footprint.caught.first()) {
+                    (None, Some(&target)) => {
+                        total_armor(&state.world, target).against(strike.types)
+                    }
+                    _ => 0,
+                };
+                ((low - resisted).max(0), (high - resisted).max(0))
+            }),
+            types: ready
+                .strike
+                .map_or_else(DamageTypes::default, |strike| strike.types),
+            chances: None,
+            point_blank: false,
+            aimed: false,
+            cover_bp: crate::spell::cover_bp(state, state.player, &ready, &footprint),
+        },
+        ground: Ground {
+            area: footprint.area,
+            caught: footprint.caught.len(),
+            summons: footprint.placed,
+        },
         problem,
-        cover_bp: crate::spell::cover_bp(state, state.player, &ready, &footprint),
-        caught: footprint.caught.len(),
-        path: footprint.path,
-        landing: footprint.landing,
-        area: footprint.area,
-        summons: footprint.placed,
-        opening,
         provokes,
+        flight: Flight {
+            path: footprint.path,
+            landing: footprint.landing,
+        },
         ..Aim::at(origin(state)?, ready.range)
     })
 }
@@ -427,6 +483,10 @@ fn aim_technique(state: &GameState, technique: ItemRef, at: (i32, i32)) -> Optio
             .map(|k| (origin.0 + step.0 * k, origin.1 + step.1 * k))
             .collect(),
     };
+    let problem = footprint
+        .as_ref()
+        .err()
+        .map(|refusal| refusal.words(state, technique));
     let provokes = if footprint.is_ok() && ready.loose {
         let perform = technique::Perform {
             actor: state.player,
@@ -438,32 +498,38 @@ fn aim_technique(state: &GameState, technique: ItemRef, at: (i32, i32)) -> Optio
         Vec::new()
     };
     Some(Aim {
-        target: targets.first().map(|&target| noun(state, target)),
-        damage: (
-            (scale(low) - resisted).max(0),
-            (scale(high) - resisted).max(0),
-        ),
-        types: strike.types,
-        problem: footprint
-            .as_ref()
-            .err()
-            .map(|refusal| refusal.words(state, technique)),
-        area: footprint.map_or_else(|_| Vec::new(), |footprint| footprint.area),
-        caught: targets.len() + shaped,
-        chances: single.map(|target| {
-            let odds = combat::odds(state, &strike, state.player, target);
-            Chances {
-                hit_bp: odds.hit_bp,
-                graze_bp: odds.graze_overall_bp(),
-            }
+        target: targets.first().map(|&target| Target {
+            name: noun(state, target),
+            opening: single
+                .map(|target| opening(state, target, noun(state, technique), strike.spends)),
         }),
-        aimed: shot.as_ref().is_some_and(|shot| shot.strike.aimed),
-        point_blank: shot.is_some()
-            && stand.is_some_and(|stand| crate::ranged::point_blank_at(state, state.player, stand)),
-        opening: single.map(|target| opening(state, target, noun(state, technique), strike.spends)),
+        hit: Hit {
+            damage: (
+                (scale(low) - resisted).max(0),
+                (scale(high) - resisted).max(0),
+            ),
+            types: strike.types,
+            chances: single.map(|target| {
+                let odds = combat::odds(state, &strike, state.player, target);
+                Chances {
+                    hit_bp: odds.hit_bp,
+                    graze_bp: odds.graze_overall_bp(),
+                }
+            }),
+            aimed: shot.as_ref().is_some_and(|shot| shot.strike.aimed),
+            point_blank: shot.is_some()
+                && stand
+                    .is_some_and(|stand| crate::ranged::point_blank_at(state, state.player, stand)),
+            cover_bp: 0,
+        },
+        ground: Ground {
+            area: footprint.map_or_else(|_| Vec::new(), |footprint| footprint.area),
+            caught: targets.len() + shaped,
+            summons: Vec::new(),
+        },
+        problem,
         provokes,
-        path,
-        landing: at,
+        flight: Flight { path, landing: at },
         ..Aim::at(origin, ready.reach)
     })
 }
