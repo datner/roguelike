@@ -2,8 +2,8 @@
 permalink: roguelike/plans/opencode-harness
 title: opencode-harness
 type: plan
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 
 # Plan: dispatching from OpenCode, off the Claude subscription
@@ -53,8 +53,8 @@ subscription. What stands in the way is harness plumbing, not model quality:
 - [why] Work that the Go subscription already covers costs nothing more, and paying Zen for it would be spending money the owner has spent once already.
 - [decision] **A `mechanical` slice dispatches to `opencode-go/claude-haiku-5-5`.** It is the tier's own model and Go carries it.
 - [why] Haiku 5.5 is what the tier table names and what the Claude-side slices are built by, so nothing about the tier changes except the account; `glm-5.3-flash` was only ever a stand-in for it.
-- [decision] **A `development` slice dispatches to `opencode/claude-sonnet-5-5` until slice 7 finds a Go model that carries the tier.** Go's Claude line stops at Haiku 5.5, so there is no included copy of Sonnet to dispatch to.
-- [why] Sonnet is the model these slices are already built by, so paying Zen buys a known result while the trial runs; the alternative is a model trial standing between the harness move and any development work.
+- [decision] **A `development` slice dispatches to `opencode/claude-sonnet-5-5`.** Go's Claude line stops at Haiku 5.5, so there is no included copy of Sonnet to dispatch to.
+- [why] Sonnet is the model these slices are already built by; the 2026-12-06 trial of `claude-haiku-5-5`, `glm-5.4` and `gpt-6-luna` on finds 2, finds 3 and vaults 5 settled it: none carried all three (Haiku carried finds 2 only; the others hit the call ceiling on finds 2), so the tier stays where the work succeeds.
 - [decision] **The included Claude subscription is spent on the main session alone.** Design talk, writing a plan and a `blocked: tier` question run on `claude-agent/claude-opus-5`; children never do.
 - [why] The quota is included and otherwise wasted, and design is the one job that needs the strongest model; bulk building is per-token work worth paying for.
 - [decision] **`opencode-go/glm-5.3-flash` stays an option for mechanical slices, not the default.** A brief may name it when a slice is plainly rows of data.
@@ -205,7 +205,7 @@ Done when: `scripts/check.sh docs` is green, `bm_search` with `categories: ["rul
 dispatch returns the new lines and not the superseded ones, and the slice is marked done and
 committed.
 
-### 7. Which Go model carries a development slice — open (design)
+### 7. Which Go model carries a development slice — done (design)
 
 Needs: 1
 
