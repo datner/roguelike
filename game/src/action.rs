@@ -553,7 +553,7 @@ pub(crate) struct Changed<A> {
     pub after: A,
 }
 
-/// Asks `verb`'s Consider for `action`: a question on a cloned combat stream,
+/// Asks `verb`'s Consider for `action`: a question on cloned streams,
 /// whatever its handlers push thrown away, then the verb's `settle`.
 pub(crate) fn consider<V: Verb>(state: &GameState, action: &Action, verb: V) -> Asked<V::Ask> {
     let mut ev = Consider {
@@ -561,7 +561,7 @@ pub(crate) fn consider<V: Verb>(state: &GameState, action: &Action, verb: V) -> 
         ask: verb.ask(state),
         refused: None,
     };
-    let mut rng = state.rngs.combat.clone();
+    let mut rngs = state.rngs.clone();
     let mut out = Out::default();
     let mut ctx = Ctx {
         world: &state.world,
@@ -573,7 +573,7 @@ pub(crate) fn consider<V: Verb>(state: &GameState, action: &Action, verb: V) -> 
         during: Some(action),
         turn: &state.turn,
         holder: Entity::DANGLING,
-        rng: &mut rng,
+        rngs: &mut rngs,
         out: &mut out,
     };
     let mut trace = Vec::new();

@@ -301,7 +301,7 @@ fn attempt_as<V: crate::action::Reports>(
         during: Some(action),
         turn: &state.turn,
         holder: Entity::DANGLING,
-        rng: &mut state.rngs.combat,
+        rngs: &mut state.rngs,
         out: &mut out,
     };
     let mut ev = Attempt {
@@ -374,7 +374,7 @@ fn tell_to<E: Clone + 'static>(
         during: Some(action),
         turn: &state.turn,
         holder: Entity::DANGLING,
-        rng: &mut state.rngs.combat,
+        rngs: &mut state.rngs,
         out: &mut out,
     };
     let mut ev = ev;
@@ -528,7 +528,7 @@ pub(crate) fn dispatch<E: 'static>(
         during: None,
         turn: &state.turn,
         holder: Entity::DANGLING,
-        rng: &mut state.rngs.combat,
+        rngs: &mut state.rngs,
         out: &mut out,
     };
     let flow = state.events.fire(&mut ctx, target, at, ev);

@@ -1234,7 +1234,9 @@ mod tests {
                         let victims = near(ctx.world, who, against);
                         if !victims.is_empty() {
                             use rand::RngExt;
-                            let at = ctx.rng.random_range(0..victims.len());
+                            let at = ctx
+                                .rng(crate::rng::Stream::Combat)
+                                .random_range(0..victims.len());
                             ctx.out.push(Strike::of(who, victims[at], dice).into());
                         }
                     }

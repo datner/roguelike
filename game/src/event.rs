@@ -20,6 +20,7 @@ use crate::command::Command;
 use crate::entity::Attachments;
 use crate::fov::Sight;
 use crate::map::{Grid, Map};
+use crate::rng::{Rngs, Stream};
 use crate::time::Tick;
 
 /// What a handler can see and do. The fields are disjoint borrows so a
@@ -47,7 +48,9 @@ pub(crate) struct Ctx<'a> {
     /// handler runs; code that builds a `Ctx` outside `fire` leaves
     /// `Entity::DANGLING`.
     pub holder: Entity,
-    pub rng: &'a mut Pcg64,
+    /// The streams a handler may draw from, by subsystem: it names its own
+    /// (`rng`), never another's (ADR 0005).
+    pub rngs: &'a mut Rngs,
     pub out: &'a mut Out,
 }
 
@@ -60,6 +63,13 @@ impl<'a> Ctx<'a> {
             visible: self.visible,
             player: self.player,
         }
+    }
+
+    /// The stream `stream` names, for a draw: the subsystem the drawing part
+    /// belongs to chooses it, so adding a draw to one leaves the others' rolls
+    /// as they were.
+    pub fn rng(&mut self, stream: Stream) -> &mut Pcg64 {
+        self.rngs.of(stream)
     }
 }
 
@@ -307,8 +317,6 @@ pub fn settle<E>(flow: ControlFlow<E, E>) -> E {
     reason = "dispatch tests on a bare World with test-only components; never a GameState, never saved"
 )]
 mod tests {
-    use rand::SeedableRng;
-
     use super::*;
     use crate::map::{Grid, Tile};
 
@@ -351,7 +359,7 @@ mod tests {
         at: Side,
     ) -> (ControlFlow<Trace, Trace>, Vec<Command>) {
         let map = Grid::new(1, 1, Tile::Floor);
-        let mut rng = Pcg64::seed_from_u64(0);
+        let mut rngs = Rngs::new(0, 0);
         let mut out = Out::default();
         let mut ctx = Ctx {
             world,
@@ -363,7 +371,7 @@ mod tests {
             during: None,
             turn: &Turn::default(),
             holder: Entity::DANGLING,
-            rng: &mut rng,
+            rngs: &mut rngs,
             out: &mut out,
         };
         let flow = registry.fire(&mut ctx, target, at, Trace(Vec::new()));

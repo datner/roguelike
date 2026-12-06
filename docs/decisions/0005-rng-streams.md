@@ -30,6 +30,15 @@ ADR 0003 routed all randomness through a single `GameState.rng`.
 - Streams share the seed as initial state and differ only by increment. PCG streams built this way are distinct but not guaranteed statistically independent. That's fine for a game; revisit if we ever need stronger independence (e.g. hash the seed per stream).
 - The event context (`game/src/event.rs`) exposes a single RNG, currently the combat stream, because every handler today is combat. When a non-combat subsystem starts firing events, dispatch (`game/src/command.rs`) should pass that subsystem's stream instead.
 
+## Addendum (2026-12-06): a handler names its stream
+
+Answers the last consequence above: the event context now holds the `Rngs`, not one stream.
+
+- [decision] **A handler draws by naming its subsystem's stream.** `Ctx` carries the `Rngs`, and `ctx.rng(Stream::Combat)` returns the one named (`Rngs::of`).
+- [why] While `Ctx.rng` was always the combat stream, any part added to another subsystem (a trap's roll, a chance for loot on a hit) would have shifted every combat roll, the cross-subsystem coupling this ADR forbids. Naming the stream at the draw site makes the choice visible; a preview clones all streams, so its draws are discarded alike.
+- [decision] **Streams are per subsystem, not per effect.** Several parts may share one stream (a bleed and a burn are both combat's); what is never shared is one stream across subsystems, so adding a draw to one leaves the others' rolls as they were.
+- [why] The guarantee is about independence between subsystems, not statelessness: a changed game may change a stream's draws for the same seed, and that is fine; what must not change is another subsystem's sequence.
+
 ## Relations
 - part_of [[Decisions]]
 - supersedes [[0003-determinism]]

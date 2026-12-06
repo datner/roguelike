@@ -48,6 +48,31 @@ impl Rngs {
             craft: Pcg64::new(world, stream::CRAFT),
         }
     }
+
+    /// The stream `stream` names. A handler draws from the stream of the
+    /// subsystem it belongs to, never another's, so extra draws in one
+    /// subsystem never shift another's results (ADR 0005).
+    pub fn of(&mut self, stream: Stream) -> &mut Pcg64 {
+        match stream {
+            Stream::Map => &mut self.map,
+            Stream::Spawn => &mut self.spawn,
+            Stream::Combat => &mut self.combat,
+            Stream::Spell => &mut self.spell,
+            Stream::Craft => &mut self.craft,
+        }
+    }
+}
+
+/// A subsystem's stream, by name, for a draw: several effects may share one
+/// stream (a bleed and a burn are both effects), but a subsystem never draws
+/// from another's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Stream {
+    Map,
+    Spawn,
+    Combat,
+    Spell,
+    Craft,
 }
 
 #[cfg(test)]

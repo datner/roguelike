@@ -62,7 +62,10 @@ fn on_hit_applies_effects(
         _ => None,
     };
     for entry in &on_hit.0 {
-        let rolled = ctx.rng.random_range(0..BASIS_POINTS) < u64::from(entry.chance_bp);
+        let rolled = ctx
+            .rng(crate::rng::Stream::Combat)
+            .random_range(0..BASIS_POINTS)
+            < u64::from(entry.chance_bp);
         if rolled && (entry.on_graze || !graze) {
             ctx.out.push(
                 ApplyEffect {
