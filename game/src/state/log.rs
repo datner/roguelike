@@ -1,4 +1,5 @@
-//! The message log, with the why, kind and cause thread kept beside each line.
+//! The message log: one line type, so a line's text, why, kind and mark can
+//! never drift apart. Only the texts are saved.
 
 use std::collections::VecDeque;
 
@@ -7,43 +8,59 @@ use serde::{Deserialize, Serialize};
 use crate::action::{ActionId, VerbId};
 use crate::cell::Rgb;
 
+/// Saved as the plain list of texts it always was: a loaded log reads as
+/// `Event`s, `Plain`, with no thread.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
-#[serde(transparent)]
+#[serde(from = "Vec<String>", into = "Vec<String>")]
 pub struct MessageLog {
-    messages: VecDeque<String>,
-    /// Why each of the newest messages happened, where it says
-    /// (docs/plans/legibility.md): aligned with the end of `messages`, and
-    /// never saved, so a loaded log has none.
-    #[serde(skip)]
-    whys: VecDeque<Option<String>>,
-    /// What each of the newest messages is (`LineKind`), aligned like `whys`
-    /// and never saved: a loaded log reads as `Event`s.
-    #[serde(skip)]
-    kinds: VecDeque<LineKind>,
+    lines: VecDeque<Line>,
     /// Lines ever pushed, never saved: a frontend that scrolls the log sees a
     /// new line by it moving, which `len` can't show once the log is full.
-    #[serde(skip)]
     pushed: u64,
-    /// What each of the newest lines is about and what it follows from,
-    /// aligned like `whys` and never saved: a loaded log reads as `Plain`
-    /// (docs/plans/log-colour.md).
-    #[serde(skip)]
-    marks: VecDeque<Mark>,
     /// The action being resolved, set by `bracket` for the whole of it and
     /// restored after, so a nested bracket stamps its own lines.
-    #[serde(skip)]
     during: Option<Stamp>,
     /// Set by `apply_effect` while it makes an opening: whatever it logs is
     /// an `Opening`.
-    #[serde(skip)]
     opening: bool,
     /// The latest line pushed under each action of the turn or under any of
     /// its causes (by number, see `Mark::parent`); cleared with the turn.
-    #[serde(skip)]
     by_action: Vec<(ActionId, u64)>,
     /// Lasting effects (their `SpawnSeq`) against the line that opened them.
-    #[serde(skip)]
     threads: Vec<(u64, u64)>,
+}
+
+/// One line the player reads, with everything the log knows about it kept
+/// together: the saved text, and the session's why, kind and mark.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+struct Line {
+    text: String,
+    /// Why it happened, where it says (docs/plans/legibility.md).
+    why: Option<String>,
+    kind: LineKind,
+    /// What it is about and what it follows from (docs/plans/log-colour.md).
+    mark: Mark,
+}
+
+impl From<Vec<String>> for MessageLog {
+    fn from(texts: Vec<String>) -> Self {
+        Self {
+            lines: texts
+                .into_iter()
+                .map(|text| Line {
+                    text,
+                    ..Line::default()
+                })
+                .collect(),
+            ..Self::default()
+        }
+    }
+}
+
+impl From<MessageLog> for Vec<String> {
+    fn from(log: MessageLog) -> Self {
+        log.lines.into_iter().map(|line| line.text).collect()
+    }
 }
 
 /// What a log line is about, decided at push time from the action that
@@ -115,21 +132,24 @@ pub enum LineKind {
     Hint,
 }
 
-/// Logs are the same when their messages are: the whys are for now.
+/// Logs are the same when their texts are: the whys are for now.
 impl PartialEq for MessageLog {
     fn eq(&self, other: &Self) -> bool {
-        self.messages == other.messages
+        self.lines
+            .iter()
+            .map(|line| &line.text)
+            .eq(other.lines.iter().map(|line| &line.text))
     }
 }
 
 impl MessageLog {
     /// How many lines are kept.
     pub fn len(&self) -> usize {
-        self.messages.len()
+        self.lines.len()
     }
 
     pub fn is_empty(&self) -> bool {
-        self.messages.is_empty()
+        self.lines.is_empty()
     }
 
     /// How many lines were ever pushed (not saved): it moves with each new one.
@@ -237,21 +257,23 @@ impl MessageLog {
     /// lets `front`'s tests draw a thread without playing the fight.
     pub fn push_marked(&mut self, message: impl Into<String>, why: Option<&str>, mark: Mark) {
         self.push_line(message, why.map(str::to_string), LineKind::Event);
-        if let Some(last) = self.marks.back_mut() {
-            *last = mark;
+        if let Some(last) = self.lines.back_mut() {
+            last.mark = mark;
         }
     }
 
     fn push_line(&mut self, message: impl Into<String>, why: Option<String>, kind: LineKind) {
-        // A loaded log has its messages but a `pushed` of 0 (never saved):
+        // A loaded log has its texts but a `pushed` of 0 (never saved):
         // count what it holds as pushed, so line numbers stay above the
         // oldest kept line and the cap's `oldest` below can't underflow.
-        self.pushed = self.pushed.max(self.messages.len() as u64);
+        self.pushed = self.pushed.max(self.lines.len() as u64);
         let mark = self.mark_for(kind, self.pushed + 1);
-        self.messages.push_back(message.into());
-        self.whys.push_back(why);
-        self.kinds.push_back(kind);
-        self.marks.push_back(mark);
+        self.lines.push_back(Line {
+            text: message.into(),
+            why,
+            kind,
+            mark,
+        });
         self.pushed += 1;
         if let Some(stamp) = &self.during {
             for id in std::iter::once(stamp.id).chain(stamp.ancestors.iter().copied()) {
@@ -263,36 +285,25 @@ impl MessageLog {
         }
         // Scroll-back (docs/plans/log-scroll.md) reaches what is kept here; a
         // saved log is a list of strings, so the cap needs no format bump.
-        if self.messages.len() > 500 {
-            if self.whys.len() >= self.messages.len() {
-                self.whys.pop_front();
-            }
-            if self.kinds.len() >= self.messages.len() {
-                self.kinds.pop_front();
-            }
-            if self.marks.len() >= self.messages.len() {
-                self.marks.pop_front();
-            }
-            self.messages.pop_front();
-            let oldest = self.pushed - self.messages.len() as u64 + 1;
+        if self.lines.len() > 500 {
+            self.lines.pop_front();
+            let oldest = self.pushed - self.lines.len() as u64 + 1;
             self.threads.retain(|&(_, line)| line >= oldest);
         }
     }
 
     /// Most recent message first.
     pub fn recent(&self, n: usize) -> impl Iterator<Item = &String> {
-        self.messages.iter().rev().take(n)
+        self.lines.iter().rev().take(n).map(|line| &line.text)
     }
 
     /// Most recent message first, each with its why, if it has one.
     pub fn recent_with_why(&self, n: usize) -> impl Iterator<Item = (&String, Option<&str>)> {
-        let whys = self
-            .whys
+        self.lines
             .iter()
             .rev()
-            .map(Option::as_deref)
-            .chain(std::iter::repeat(None));
-        self.messages.iter().rev().zip(whys).take(n)
+            .take(n)
+            .map(|line| (&line.text, line.why.as_deref()))
     }
 
     /// Most recent message first, each with its why and its kind.
@@ -300,16 +311,11 @@ impl MessageLog {
         &self,
         n: usize,
     ) -> impl Iterator<Item = (&String, Option<&str>, LineKind)> {
-        let kinds = self
-            .kinds
+        self.lines
             .iter()
             .rev()
-            .copied()
-            .chain(std::iter::repeat(LineKind::Event));
-        self.recent_with_why(usize::MAX)
-            .zip(kinds)
-            .map(|((line, why), kind)| (line, why, kind))
             .take(n)
+            .map(|line| (&line.text, line.why.as_deref(), line.kind))
     }
 
     /// Most recent message first, each with its why, its kind and its mark
@@ -318,15 +324,10 @@ impl MessageLog {
         &self,
         n: usize,
     ) -> impl Iterator<Item = (&String, Option<&str>, LineKind, Mark)> {
-        let marks = self
-            .marks
+        self.lines
             .iter()
             .rev()
-            .copied()
-            .chain(std::iter::repeat(Mark::default()));
-        self.recent_with_kind(usize::MAX)
-            .zip(marks)
-            .map(|((line, why, kind), mark)| (line, why, kind, mark))
             .take(n)
+            .map(|line| (&line.text, line.why.as_deref(), line.kind, line.mark))
     }
 }

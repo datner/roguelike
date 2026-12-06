@@ -202,13 +202,18 @@ impl GameState {
         floor: u32,
     ) -> Result<(), BlueprintError> {
         for fixture in dungeon.fixtures.iter().filter(|f| f.in_phase(phase)) {
-            for _ in 0..fixture.on_floor(floor) {
-                let mut taken = self.occupied();
-                taken.extend(
-                    self.vaults
-                        .iter()
-                        .flat_map(|placed| placed.footprint.iter().copied()),
-                );
+            let count = fixture.on_floor(floor);
+            if count == 0 {
+                continue;
+            }
+            // Read the taken ground once a fixture, not once a spawn.
+            let mut taken = self.occupied();
+            taken.extend(
+                self.vaults
+                    .iter()
+                    .flat_map(|placed| placed.footprint.iter().copied()),
+            );
+            for _ in 0..count {
                 let spots: Vec<(i32, i32)> = fixture
                     .at
                     .candidates(&self.map)
@@ -220,6 +225,7 @@ impl GameState {
                 }
                 let (x, y) = spots[self.rngs.map.random_range(0..spots.len())];
                 self.spawn(Spawn::blueprint(&fixture.blueprint).at(x, y))?;
+                taken.push((x, y));
             }
         }
         Ok(())
