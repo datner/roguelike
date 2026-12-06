@@ -256,21 +256,11 @@ fn commit<V: Verb>(
 ) -> bool {
     let commands = std::mem::take(&mut state.commands);
     let set_off = std::mem::take(&mut state.set_off);
-    let id = action.id;
+    tell_near(state, action, Commit { verb, provokes });
     tell_near(
         state,
         action,
         Commit {
-            action: id,
-            verb,
-            provokes,
-        },
-    );
-    tell_near(
-        state,
-        action,
-        Commit {
-            action: id,
             verb: Any,
             provokes,
         },
@@ -315,7 +305,6 @@ fn attempt_as<V: crate::action::Reports>(
         out: &mut out,
     };
     let mut ev = Attempt {
-        action: action.id,
         verb,
         provokes,
         refused: None,

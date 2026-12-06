@@ -5,6 +5,7 @@
 //! is `command::bracket`; this module is what it is made of, and nothing here
 //! mutates the world.
 
+use std::any::Any as Erased;
 use std::fmt::Debug;
 use std::ops::ControlFlow;
 
@@ -204,7 +205,7 @@ struct Entry {
     /// reaction than the riposte.
     reacts: bool,
     /// `None` until its Done; the result is its verb's `Result`.
-    exit: Option<Exit<Box<dyn std::any::Any>>>,
+    exit: Option<Exit<Box<dyn Erased>>>,
 }
 
 /// What pushed an action, and how (ADR 0037, Pushing says what it is).
@@ -279,10 +280,7 @@ impl Turn {
     }
 
     /// How `id` ended, whatever its verb, if it has.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "a part reads the turn from slice 5 on")
-    )]
+    #[cfg(test)]
     pub(crate) fn ended(&self, id: ActionId) -> Option<Exit<()>> {
         self.entry(id)?.exit.as_ref().map(Exit::erased)
     }
@@ -320,7 +318,7 @@ impl Turn {
         self.entry(id).is_some_and(|entry| entry.reacts)
     }
 
-    #[cfg_attr(not(test), expect(dead_code, reason = "tests check the turn drains"))]
+    #[cfg(test)]
     pub(crate) fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
@@ -332,7 +330,7 @@ impl Turn {
     /// Ends `id` with `exit`. A no-op for an id the turn no longer holds.
     pub(crate) fn end<R: 'static>(&mut self, id: ActionId, exit: Exit<R>) {
         if let Some(entry) = self.entries.get_mut(id.0 as usize) {
-            entry.exit = Some(exit.map(|result| Box::new(result) as Box<dyn std::any::Any>));
+            entry.exit = Some(exit.map(|result| Box::new(result) as Box<dyn Erased>));
         }
     }
 
@@ -414,8 +412,6 @@ pub(crate) trait Verb: Copy + Debug + 'static {
 /// (`Continue`) or final (`Break`, a veto). It never draws and never pushes.
 #[derive(Debug, Clone)]
 pub(crate) struct Consider<V: Verb> {
-    #[expect(dead_code, reason = "a part reads its own action from slice 5 on")]
-    pub action: ActionId,
     pub verb: V,
     pub ask: V::Ask,
     /// Set by `refuse`. The bracket names who from the trace: a handler
@@ -465,9 +461,7 @@ pub(crate) struct Done<V: Reports> {
 /// answers resolve whole before the Attempt.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Commit<V: Reports> {
-    #[expect(dead_code, reason = "a part reads its own action from slice 5 on")]
-    pub action: ActionId,
-    #[expect(dead_code, reason = "no part hears a verb's own Commit yet")]
+    #[expect(dead_code, reason = "the generic names the event; no part reads it")]
     pub verb: V,
     /// What the action provokes (`Verb::provokes`, read once by the bracket).
     pub provokes: Option<crate::opportunity::Provoked>,
@@ -479,9 +473,7 @@ pub(crate) struct Commit<V: Reports> {
 /// preview. A refusal here is `Refused`, its cost already spent.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Attempt<V: Reports> {
-    #[expect(dead_code, reason = "a part reads its own action from slice 5 on")]
-    pub action: ActionId,
-    #[expect(dead_code, reason = "no part reads the verb itself yet")]
+    #[expect(dead_code, reason = "the generic names the event; no part reads it")]
     pub verb: V,
     /// What the action provokes (`Verb::provokes`, as the Commit had it).
     pub provokes: Option<crate::opportunity::Provoked>,
@@ -565,7 +557,6 @@ pub(crate) struct Changed<A> {
 /// whatever its handlers push thrown away, then the verb's `settle`.
 pub(crate) fn consider<V: Verb>(state: &GameState, action: &Action, verb: V) -> Asked<V::Ask> {
     let mut ev = Consider {
-        action: action.id,
         verb,
         ask: verb.ask(state),
         refused: None,
@@ -661,519 +652,4 @@ pub(crate) fn sides(world: &World, action: &Action) -> Vec<(Entity, Side)> {
 }
 
 #[cfg(test)]
-mod tests {
-    use std::cell::RefCell;
-    use std::rc::Rc;
-
-    use super::*;
-    use crate::command::{Command, Move, Step, Wait, bracket};
-    use crate::cost;
-    use crate::entity::{Dead, Energy, Position};
-    use crate::input::Dir;
-    use crate::prio;
-    use crate::reason::Reasons;
-    use crate::state::tests::bare_state;
-    use crate::testkit::thing;
-
-    /// A step to `to` that no part has given a stumble.
-    fn step_to(to: (i32, i32)) -> Step {
-        Step {
-            to: Some(to),
-            stumble_bp: None,
-        }
-    }
-
-    /// Test part: refuses every step its holder's wearer takes.
-    struct Rooted;
-    /// Test part: blows every step its holder's wearer takes one tile south.
-    struct Drifts;
-    /// Test part: when its holder waits, it moves `0` east.
-    struct Shoves(Entity);
-    /// Test part: after every step it takes, its holder steps east again.
-    struct Restless;
-    /// Test part: lets a test hear what its holder hears.
-    struct Watched;
-
-    fn at(state: &GameState, who: Entity) -> (i32, i32) {
-        let pos = state.world.get::<&Position>(who).expect("has a tile");
-        (pos.x, pos.y)
-    }
-
-    fn energy(state: &GameState, who: Entity) -> i64 {
-        state.world.get::<&Energy>(who).map_or(0, |e| e.0)
-    }
-
-    fn step(actor: Entity) -> Move {
-        Move { actor, dir: Dir::E }
-    }
-
-    /// Records `seen(ctx, ev)` each time `E` reaches a `Watched` holder on
-    /// `side`.
-    fn watch<E: 'static, T: 'static>(
-        state: &mut GameState,
-        side: Side,
-        seen: impl Fn(&Ctx<'_>, &E) -> T + 'static,
-    ) -> Rc<RefCell<Vec<T>>> {
-        let heard = Rc::new(RefCell::new(Vec::new()));
-        let log = Rc::clone(&heard);
-        state
-            .events
-            .on::<E, Watched>(prio::TEST_WATCH, side, move |ctx, _, ev| {
-                log.borrow_mut().push(seen(ctx, &ev));
-                ControlFlow::Continue(ev)
-            });
-        heard
-    }
-
-    fn goblin(state: &mut GameState, x: i32, y: i32) -> Entity {
-        thing("goblin").at(x, y).health(5).energy(0).make(state)
-    }
-
-    #[test]
-    fn a_refusing_part_stops_the_step_and_its_holder_is_named() {
-        let mut state = bare_state();
-        let player = state.player;
-        state.blueprints = state
-            .blueprints
-            .clone()
-            .with_reasons(Reasons::listing(&["rooted"]));
-        let roots = thing("roots")
-            .with(Rooted)
-            .attached_to(player)
-            .make(&mut state);
-        state.world.insert_one(player, Watched).unwrap();
-        state
-            .events
-            .on::<Consider<Move>, Rooted>(prio::TEST_PART, Side::Actor, |ctx, _, ev| {
-                let reason = ctx.blueprints.reasons().id("rooted").unwrap();
-                ev.refuse(reason)
-            });
-        let exits = watch(&mut state, Side::Actor, |_, ev: &Done<Move>| ev.exit);
-        let before = at(&state, player);
-
-        state.run(step(player).into());
-
-        assert_eq!(at(&state, player), before);
-        let rooted = state.blueprints.reasons().id("rooted").unwrap();
-        assert_eq!(
-            *exits.borrow(),
-            [Exit::Refused(Why {
-                by: roots,
-                reason: rooted
-            })]
-        );
-    }
-
-    #[test]
-    fn a_refusal_at_the_consider_costs_no_energy() {
-        let mut state = bare_state();
-        let player = state.player;
-        state.blueprints = state
-            .blueprints
-            .clone()
-            .with_reasons(Reasons::listing(&["rooted"]));
-        state.world.insert_one(player, Rooted).unwrap();
-        state.world.insert_one(player, Energy(cost::MOVE)).unwrap();
-        state
-            .events
-            .on::<Consider<Move>, Rooted>(prio::TEST_PART, Side::Actor, |ctx, _, ev| {
-                let reason = ctx.blueprints.reasons().id("rooted").unwrap();
-                ev.refuse(reason)
-            });
-
-        state.run(step(player).into());
-
-        assert_eq!(energy(&state, player), cost::MOVE);
-    }
-
-    #[test]
-    fn an_action_nobody_answers_is_considered_once() {
-        let mut state = bare_state();
-        let player = state.player;
-        state.world.insert_one(player, Watched).unwrap();
-        let asked = watch(&mut state, Side::Actor, |_, ev: &Consider<Move>| ev.ask.to);
-
-        state.run(step(player).into());
-
-        assert_eq!(asked.borrow().len(), 1);
-    }
-
-    #[test]
-    fn a_commit_is_heard_near_the_action_and_not_beyond() {
-        let mut state = bare_state();
-        let player = state.player;
-        let (x, y) = at(&state, player);
-        let near = goblin(&mut state, x + NEAR, y);
-        let far = goblin(&mut state, x + NEAR + 1, y + NEAR + 1);
-        for who in [near, far] {
-            state.world.insert_one(who, Watched).unwrap();
-        }
-        let heard = watch(&mut state, Side::Near, |ctx, _: &Commit<Any>| ctx.holder);
-
-        state.run(Wait { actor: player }.into());
-
-        assert_eq!(*heard.borrow(), [near]);
-    }
-
-    #[test]
-    fn a_done_reads_its_cause_and_root_from_the_turn() {
-        let mut state = bare_state();
-        let player = state.player;
-        let goblin = goblin(&mut state, 5, 5);
-        state.world.insert_one(player, Shoves(goblin)).unwrap();
-        state.world.insert_one(goblin, Watched).unwrap();
-        state
-            .events
-            .on::<Done<Wait>, Shoves>(prio::TEST_PART, Side::Actor, |ctx, shoves, ev| {
-                ctx.out.push(step(shoves.0).into());
-                ControlFlow::Continue(ev)
-            });
-        let read = watch(&mut state, Side::Actor, |ctx, ev: &Done<Move>| {
-            let during = ctx.during.unwrap();
-            let cause = during.cause.unwrap();
-            let root = ctx.turn.action(ctx.turn.root(ev.action)).unwrap();
-            (
-                ctx.turn.action(cause).unwrap().verb,
-                ctx.turn.exit::<Wait>(cause),
-                ctx.turn.ended(cause),
-                root.verb,
-                root.actor,
-            )
-        });
-
-        state.run(Wait { actor: player }.into());
-
-        assert_eq!(at(&state, goblin), (6, 5));
-        assert_eq!(
-            *read.borrow(),
-            [(
-                VerbId("Wait"),
-                Some(Exit::Did(())),
-                Some(Exit::Did(())),
-                VerbId("Wait"),
-                player
-            )]
-        );
-    }
-
-    #[test]
-    fn damage_reports_what_it_dealt_and_a_killing_blow_pushes_die() {
-        use crate::command::tests::UNSOURCED;
-        use crate::damage::Damage;
-        let mut state = bare_state();
-        let goblin = goblin(&mut state, 3, 1);
-        state.world.insert_one(goblin, Watched).unwrap();
-        let exits = watch(&mut state, Side::On, |_, ev: &Done<Damage>| ev.exit);
-
-        state.run(
-            Damage {
-                target: goblin,
-                amount: 2,
-                cause: UNSOURCED,
-            }
-            .into(),
-        );
-        assert_eq!(*exits.borrow(), [Exit::Did(2)]);
-        assert!(state.world.contains(goblin));
-
-        state.run(
-            Damage {
-                target: goblin,
-                amount: 9,
-                cause: UNSOURCED,
-            }
-            .into(),
-        );
-        assert_eq!(*exits.borrow(), [Exit::Did(2), Exit::Did(9)]);
-        // `Die` ran after the Do, before the turn drained.
-        assert!(!state.world.contains(goblin));
-    }
-
-    #[test]
-    fn damage_to_the_dead_ends_interrupted() {
-        use crate::command::tests::UNSOURCED;
-        use crate::damage::Damage;
-        let mut state = bare_state();
-        let goblin = goblin(&mut state, 3, 1);
-        state.world.insert_one(goblin, Watched).unwrap();
-        state.world.insert_one(goblin, Dead).unwrap();
-        let exits = watch(&mut state, Side::On, |_, ev: &Done<Damage>| ev.exit);
-
-        state.run(
-            Damage {
-                target: goblin,
-                amount: 2,
-                cause: UNSOURCED,
-            }
-            .into(),
-        );
-
-        assert_eq!(*exits.borrow(), [Exit::Interrupted]);
-    }
-
-    #[test]
-    fn done_any_hears_every_verb() {
-        let mut state = bare_state();
-        let player = state.player;
-        state.world.insert_one(player, Watched).unwrap();
-        let verbs = watch(&mut state, Side::Actor, |ctx, _: &Done<Any>| {
-            ctx.during.unwrap().verb
-        });
-
-        state.run(Wait { actor: player }.into());
-        state.run(step(player).into());
-
-        assert_eq!(*verbs.borrow(), [VerbId("Wait"), VerbId("Move")]);
-    }
-
-    #[test]
-    fn a_move_of_the_dead_or_the_gone_is_interrupted() {
-        let mut state = bare_state();
-        let dead = goblin(&mut state, 5, 5);
-        state.world.insert_one(dead, Dead).unwrap();
-        let gone = goblin(&mut state, 8, 8);
-        crate::command::despawn_with_holdings(&mut state, gone);
-
-        for actor in [dead, gone] {
-            let id = state.turn.next_id();
-            bracket(&mut state, step(actor), None);
-            assert_eq!(state.turn.ended(id), Some(Exit::Interrupted));
-        }
-        assert_eq!(at(&state, dead), (5, 5));
-    }
-
-    #[test]
-    fn only_the_turns_own_actor_pays() {
-        let mut state = bare_state();
-        let player = state.player;
-        state.world.insert_one(player, Energy(0)).unwrap();
-        let goblin = goblin(&mut state, 5, 5);
-        state.world.insert_one(player, Shoves(goblin)).unwrap();
-        state
-            .events
-            .on::<Done<Wait>, Shoves>(prio::TEST_PART, Side::Actor, |ctx, shoves, ev| {
-                ctx.out.push(step(shoves.0).into());
-                ControlFlow::Continue(ev)
-            });
-
-        state.run(Wait { actor: player }.into());
-        assert_eq!(at(&state, goblin), (6, 5), "the goblin was moved");
-        assert_eq!(energy(&state, goblin), 0, "on the player's turn, for free");
-        assert_eq!(energy(&state, player), -cost::WAIT);
-
-        state.run(step(goblin).into());
-        assert_eq!(energy(&state, goblin), -cost::MOVE, "its own step costs");
-    }
-
-    #[test]
-    fn reactions_stop_at_the_cap_the_last_refused_exhausted() {
-        let mut state = bare_state();
-        let player = state.player;
-        let goblin = goblin(&mut state, 5, 5);
-        state.world.insert_one(player, Shoves(goblin)).unwrap();
-        state.world.insert_one(goblin, Restless).unwrap();
-        state.world.insert_one(goblin, Watched).unwrap();
-        state
-            .events
-            .on::<Done<Wait>, Shoves>(prio::TEST_PART, Side::Actor, |ctx, shoves, ev| {
-                ctx.out.react(step(shoves.0).into());
-                ControlFlow::Continue(ev)
-            })
-            .on::<Done<Move>, Restless>(prio::TEST_PART, Side::Actor, |ctx, _, ev| {
-                if let Exit::Did(()) = ev.exit {
-                    ctx.out.react(step(ctx.during.unwrap().actor).into());
-                }
-                ControlFlow::Continue(ev)
-            });
-        let exits = watch(&mut state, Side::Actor, |ctx, ev: &Done<Move>| {
-            (ctx.turn.depth(ev.action), ev.exit)
-        });
-
-        state.run(Wait { actor: player }.into());
-
-        let exhausted = Why {
-            by: goblin,
-            reason: state.blueprints.reasons().exhausted(),
-        };
-        assert_eq!(
-            *exits.borrow(),
-            [
-                (1, Exit::Did(())),
-                (2, Exit::Did(())),
-                (3, Exit::Did(())),
-                (MAX_REACTIONS + 1, Exit::Refused(exhausted)),
-            ]
-        );
-    }
-
-    #[test]
-    fn only_reactions_count_toward_the_depth() {
-        let mut state = bare_state();
-        let action = Action::of_verb(
-            &state,
-            &Wait {
-                actor: state.player,
-            },
-        );
-        let root = state.turn.mint(action.clone(), None);
-        let riposte = state.turn.mint(action.clone(), Some(Cause::Reaction(root)));
-        let damage = state
-            .turn
-            .mint(action.clone(), Some(Cause::Consequence(riposte)));
-        let death = state.turn.mint(action, Some(Cause::Consequence(damage)));
-
-        assert_eq!(state.turn.depth(riposte), 1);
-        assert_eq!(
-            state.turn.depth(death),
-            1,
-            "its damage and death are no deeper"
-        );
-        assert_eq!(state.turn.root(death), root);
-    }
-
-    #[test]
-    fn a_tile_is_heard_by_what_stands_on_it_but_the_actor_in_spawn_order() {
-        let mut state = bare_state();
-        let player = state.player;
-        let (first, second) = (goblin(&mut state, 3, 1), goblin(&mut state, 3, 1));
-        let beside = goblin(&mut state, 4, 1);
-        let mut action = Action::of_verb(&state, &Wait { actor: player });
-        action.on = On::Tile(3, 1);
-
-        assert_eq!(
-            sides(&state.world, &action),
-            [(player, Side::Actor), (first, Side::On), (second, Side::On)]
-        );
-        // The actor is no occupant of the tile it acts on, only its actor.
-        let mut action = Action::of_verb(&state, &Wait { actor: first });
-        action.on = On::Tile(3, 1);
-        assert_eq!(
-            sides(&state.world, &action),
-            [(first, Side::Actor), (second, Side::On)]
-        );
-        assert!(
-            !sides(&state.world, &action)
-                .iter()
-                .any(|(who, _)| *who == beside)
-        );
-    }
-
-    #[test]
-    fn what_a_do_pushes_is_caused_by_it() {
-        let mut state = bare_state();
-        let goblin = goblin(&mut state, 5, 5);
-        let id = state.turn.next_id();
-
-        bracket(&mut state, crate::verbs::Fall(goblin), None);
-
-        let queued: Vec<Command> = state.commands.iter().copied().collect();
-        assert_eq!(
-            queued,
-            [Command::Die(
-                crate::verbs::Die { entity: goblin },
-                Some(Cause::Consequence(id))
-            )]
-        );
-    }
-
-    #[test]
-    fn what_a_do_pushes_runs_before_what_its_done_pushes() {
-        let mut state = bare_state();
-        let player = state.player;
-        state.world.insert_one(player, Restless).unwrap();
-        state
-            .events
-            .on::<Done<Move>, Restless>(prio::TEST_PART, Side::Actor, |ctx, _, ev| {
-                ctx.out.push(
-                    Wait {
-                        actor: ctx.during.unwrap().actor,
-                    }
-                    .into(),
-                );
-                ControlFlow::Continue(ev)
-            });
-        let id = state.turn.next_id();
-
-        bracket(&mut state, step(player), None);
-
-        // The step's Do looks for items underfoot; its Done's part waits.
-        let queued: Vec<Command> = state.commands.iter().copied().collect();
-        assert_eq!(
-            queued,
-            [
-                Command::FindItems(player),
-                Command::Wait(Wait { actor: player }, Some(Cause::Consequence(id))),
-            ]
-        );
-    }
-
-    #[test]
-    fn the_turn_is_empty_once_the_queues_drain() {
-        let mut state = bare_state();
-        state.run(step(state.player).into());
-        assert!(state.turn.is_empty());
-    }
-
-    #[test]
-    fn a_preview_pushes_nothing() {
-        let mut state = bare_state();
-        let player = state.player;
-        state.world.insert_one(player, Drifts).unwrap();
-        state
-            .events
-            .on::<Consider<Move>, Drifts>(prio::TEST_PART, Side::Actor, |ctx, _, ev| {
-                ctx.out.push(
-                    Wait {
-                        actor: ev.verb.actor,
-                    }
-                    .into(),
-                );
-                ctx.out.react(
-                    Wait {
-                        actor: ev.verb.actor,
-                    }
-                    .into(),
-                );
-                ControlFlow::Continue(ev)
-            });
-
-        let _ = preview(&state, step(player));
-
-        assert!(state.commands.is_empty() && state.set_off.is_empty());
-        assert!(state.turn.is_empty());
-    }
-
-    #[test]
-    fn a_rewritten_destination_is_where_the_step_goes_and_what_the_preview_says() {
-        let mut state = bare_state();
-        let player = state.player;
-        let wind = thing("wind")
-            .with(Drifts)
-            .attached_to(player)
-            .make(&mut state);
-        state
-            .events
-            .on::<Consider<Move>, Drifts>(prio::TEST_PART, Side::Actor, |_, _, mut ev| {
-                ev.ask.to = ev.ask.to.map(|(x, y)| (x, y + 1));
-                ControlFlow::Continue(ev)
-            });
-        let (x, y) = at(&state, player);
-
-        let asked = preview(&state, step(player));
-        state.run(step(player).into());
-
-        assert_eq!(
-            asked,
-            Asked {
-                ask: step_to((x + 1, y + 1)),
-                refused: None,
-                trace: vec![Changed {
-                    by: wind,
-                    before: step_to((x + 1, y)),
-                    after: step_to((x + 1, y + 1)),
-                }],
-            }
-        );
-        assert_eq!(at(&state, player), (x + 1, y + 1));
-    }
-}
+mod tests;
