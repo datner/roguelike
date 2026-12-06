@@ -121,6 +121,21 @@ fn waiting_draws(state: &GameState) -> bool {
         && !crate::ai::sighted(state).is_empty()
 }
 
+/// `item` among `things`, or `not` logged and `None`: the one shape every item
+/// a player action names goes through.
+fn find_or(
+    state: &mut GameState,
+    item: crate::view::ItemRef,
+    things: Vec<Entity>,
+    not: &str,
+) -> Option<Entity> {
+    let found = item.find(&state.world, &things);
+    if found.is_none() {
+        state.log.push(not);
+    }
+    found
+}
+
 /// Applies the player's action as a command for `state.player`, recomputes
 /// their field of view once it has fully resolved, then runs the world until
 /// the player is ready to act again (or the game ends). Input refused by
@@ -136,8 +151,7 @@ pub fn take_turn(state: &mut GameState, action: PlayerAction) {
         PlayerAction::Draw => Command::from(crate::verbs::Draw(player)),
         PlayerAction::PickUp => Command::from(crate::verbs::PickUp(player)),
         PlayerAction::Drop(item) => {
-            let Some(item) = item.find(&state.world, &carried(state)) else {
-                state.log.push("You do not carry that.");
+            let Some(item) = find_or(state, item, carried(state), "You do not carry that.") else {
                 return;
             };
             Command::from(crate::verbs::Drop {
@@ -146,8 +160,7 @@ pub fn take_turn(state: &mut GameState, action: PlayerAction) {
             })
         }
         PlayerAction::Equip { item, part } => {
-            let Some(item) = item.find(&state.world, &carried(state)) else {
-                state.log.push("You do not carry that.");
+            let Some(item) = find_or(state, item, carried(state), "You do not carry that.") else {
                 return;
             };
             Command::from(crate::verbs::Equip {
@@ -161,8 +174,7 @@ pub fn take_turn(state: &mut GameState, action: PlayerAction) {
                 .into_iter()
                 .map(|(item, _)| item)
                 .collect();
-            let Some(item) = item.find(&state.world, &worn) else {
-                state.log.push("You do not have that equipped.");
+            let Some(item) = find_or(state, item, worn, "You do not have that equipped.") else {
                 return;
             };
             Command::from(crate::verbs::Unequip {
@@ -172,8 +184,8 @@ pub fn take_turn(state: &mut GameState, action: PlayerAction) {
         }
         PlayerAction::Fire { at } => crate::ranged::Fire { actor: player, at }.into(),
         PlayerAction::Nock(arrow) | PlayerAction::Quiver(arrow) => {
-            let Some(found) = arrow.find(&state.world, &carried(state)) else {
-                state.log.push("You do not carry that.");
+            let Some(found) = find_or(state, arrow, carried(state), "You do not carry that.")
+            else {
                 return;
             };
             if matches!(action, PlayerAction::Nock(_)) {
@@ -189,8 +201,8 @@ pub fn take_turn(state: &mut GameState, action: PlayerAction) {
             }
         }
         PlayerAction::Cast { spell, at } => {
-            let Some(spell) = spell.find(&state.world, &castable(state)) else {
-                state.log.push("You don't know that spell.");
+            let Some(spell) = find_or(state, spell, castable(state), "You don't know that spell.")
+            else {
                 return;
             };
             Command::from(crate::spell::Cast {
@@ -201,8 +213,9 @@ pub fn take_turn(state: &mut GameState, action: PlayerAction) {
         }
         PlayerAction::Perform { technique, at } => {
             let known = crate::technique::known(&state.world, player);
-            let Some(technique) = technique.find(&state.world, &known) else {
-                state.log.push("You don't know that technique.");
+            let Some(technique) =
+                find_or(state, technique, known, "You don't know that technique.")
+            else {
                 return;
             };
             Command::from(crate::technique::Perform {
@@ -212,8 +225,7 @@ pub fn take_turn(state: &mut GameState, action: PlayerAction) {
             })
         }
         PlayerAction::Study(item) => {
-            let Some(item) = item.find(&state.world, &carried(state)) else {
-                state.log.push("You do not carry that.");
+            let Some(item) = find_or(state, item, carried(state), "You do not carry that.") else {
                 return;
             };
             Command::from(crate::verbs::Study {
@@ -222,8 +234,7 @@ pub fn take_turn(state: &mut GameState, action: PlayerAction) {
             })
         }
         PlayerAction::Salvage(item) => {
-            let Some(item) = item.find(&state.world, &carried(state)) else {
-                state.log.push("You do not carry that.");
+            let Some(item) = find_or(state, item, carried(state), "You do not carry that.") else {
                 return;
             };
             Command::from(crate::verbs::Salvage {
@@ -232,8 +243,7 @@ pub fn take_turn(state: &mut GameState, action: PlayerAction) {
             })
         }
         PlayerAction::Use(item) => {
-            let Some(item) = item.find(&state.world, &carried(state)) else {
-                state.log.push("You do not carry that.");
+            let Some(item) = find_or(state, item, carried(state), "You do not carry that.") else {
                 return;
             };
             if !state.world.satisfies::<&crate::entity::Descends>(item) {
@@ -246,12 +256,11 @@ pub fn take_turn(state: &mut GameState, action: PlayerAction) {
             })
         }
         PlayerAction::Craft { recipe, inputs } => {
-            let carried = carried(state);
             let mut found = [None; crate::craft::MAX_SLOTS];
             for (slot, choice) in found.iter_mut().zip(inputs) {
                 let Some(choice) = choice else { continue };
-                let Some(thing) = choice.find(&state.world, &carried) else {
-                    state.log.push("You do not carry that.");
+                let Some(thing) = find_or(state, choice, carried(state), "You do not carry that.")
+                else {
                     return;
                 };
                 *slot = Some(thing);
@@ -273,8 +282,7 @@ pub fn take_turn(state: &mut GameState, action: PlayerAction) {
         }),
         PlayerAction::FollowStyle(style) => {
             let known = crate::style::known(&state.world, player);
-            let Some(style) = style.find(&state.world, &known) else {
-                state.log.push("You know no such style.");
+            let Some(style) = find_or(state, style, known, "You know no such style.") else {
                 return;
             };
             Command::from(crate::verbs::FollowStyle {
@@ -283,8 +291,7 @@ pub fn take_turn(state: &mut GameState, action: PlayerAction) {
             })
         }
         PlayerAction::Throw { item, at } => {
-            let Some(item) = item.find(&state.world, &held(state)) else {
-                state.log.push("You do not have that.");
+            let Some(item) = find_or(state, item, held(state), "You do not have that.") else {
                 return;
             };
             crate::ranged::Throw {
