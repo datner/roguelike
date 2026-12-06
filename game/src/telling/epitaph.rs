@@ -1,4 +1,4 @@
-//! A ruin's epitaph (docs/plans/telling.md, slice 5): what someone at camp says of a life
+//! A ruin's epitaph (docs/plans/telling.md): what someone at camp says of a life
 //! whose ruin stands there. The teller is rolled once, when the ruin is built, from the world
 //! seed, the life's seed and the gap; the ruin keeps the facts, the teller and the seed, and
 //! the words are realised again each time it is looked at.

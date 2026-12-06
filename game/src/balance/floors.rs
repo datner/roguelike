@@ -668,7 +668,7 @@ fn close(state: &mut GameState, build: &Build, target: Entity) -> bool {
 }
 
 /// Health, as a percentage of the maximum, at or below which `Tactic::Flee` runs (tuned in
-/// docs/plans/bot-bracket.md slice 7).
+/// docs/plans/bot-bracket.md).
 pub const FLEE_AT: u32 = 35;
 /// Flees on a floor after which the bot walks to the stairs down, if known, and descends.
 pub const FLEES_PER_FLOOR: u32 = 3;
@@ -867,7 +867,7 @@ fn end_fight(run: &mut FloorRun, fight: Fight, kinds: BTreeMap<String, u32>, kil
 }
 
 /// Missiles at or above which `Tactic::Ammo` shoots at any foe; below, only at ranged ones
-/// (tuned in slice 7 of docs/plans/bot-bracket.md).
+/// (docs/plans/bot-bracket.md).
 pub const KEEP_AMMO: usize = 6;
 
 /// Missiles the player can still shoot: the nocked one, loose ones, and each quiver's.
@@ -1462,7 +1462,7 @@ mod tests {
         assert_eq!(position(&state, state.player), Some((5, 4)));
     }
 
-    /// Pairing builds by seed (balance-stats slice 8) holds only if the floors are the seed's.
+    /// Pairing builds by seed (balance-stats) holds only if the floors are the seed's.
     #[test]
     fn builds_of_different_origins_share_the_first_floor_of_a_seed() {
         let duelist = Build {

@@ -69,7 +69,7 @@ impl Know {
     }
 }
 
-/// How a speaker is; a speaker who is not steady may falter (slice 6, Disfluency).
+/// How a speaker is; a speaker who is not steady may falter (Disfluency).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum State {
     #[default]

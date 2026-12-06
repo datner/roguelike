@@ -1250,7 +1250,7 @@ mod tests {
     }
 
     /// Not a check: how alive a torch's pool is, printed for the owner's
-    /// ruling (docs/plans/fixed-lights.md, slice 2). A torch (reach 11, the
+    /// ruling (docs/plans/fixed-lights.md). A torch (reach 11, the
     /// game's own) on the floor of the hand-built room, sixty seconds at ten
     /// frames a second. `shape` counts tiles a frame whose light moves by a
     /// visible step (`VISIBLE` basis points, about five levels of red on dark

@@ -103,11 +103,11 @@ pub struct Palette {
     /// How much of a glyph's colour remembered ground keeps, in percent.
     pub remembered: u32,
     /// How much of its colour a lit glyph keeps at the rim of the held light,
-    /// in percent. Read by the frontend's light (slice 3 of `look`), not by
+    /// in percent. Read by the frontend's light (`look`), not by
     /// `game`.
     pub dim: u32,
     /// The held light at rest, at the deep end of its flicker and at the pale
-    /// end. Data for the frontend's light (slice 3 of `look`), not read by
+    /// end. Data for the frontend's light (`look`), not read by
     /// `game`.
     pub light: Rgb,
     pub light_deep: Rgb,

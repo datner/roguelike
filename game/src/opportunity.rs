@@ -40,7 +40,7 @@ pub struct Threat {
     pub answers: Vec<Answer>,
 }
 
-/// What a free blow does past its damage (docs/plans/opportunity.md, slice 3),
+/// What a free blow does past its damage (docs/plans/opportunity.md),
 /// named in the warning so it is seen before it happens.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Answer {

@@ -333,7 +333,7 @@ pub(crate) fn open(state: &mut GameState, creature: Entity) -> Entity {
 }
 
 // The proof that a new part, means or verb is a contained change (ADR 0037,
-// docs/plans/modular-resolution.md slice 11): the two verbs it needs, here,
+// docs/plans/modular-resolution.md): the two verbs it needs, here,
 // and each worked case in `tests` below. Nothing in `combat`, `ranged`,
 // `spell`, `strike`, `damage` or `action` is touched: a case that needed it
 // would be a missing hook.

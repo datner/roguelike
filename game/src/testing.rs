@@ -60,7 +60,7 @@ pub fn put_player(state: &mut GameState, at: (i32, i32)) {
         .insert_one(player, crate::entity::Position { x: at.0, y: at.1 });
 }
 
-/// A wall sconce on the wall at `at`, as slice 6 of docs/plans/fixed-lights.md
+/// A wall sconce on the wall at `at` (docs/plans/fixed-lights.md)
 /// drafts it (the frozen `fixtures/data/` has no fixture blueprint): a
 /// frontend's shot of a fixture drawn over its wall.
 pub fn mount_sconce(state: &mut GameState, at: (i32, i32)) {

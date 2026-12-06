@@ -426,7 +426,7 @@ fn best_skill(state: &GameState) -> Option<(String, u32, SkillKind)> {
         .max_by(|a, b| a.1.cmp(&b.1).then_with(|| b.0.cmp(&a.0)))
 }
 
-/// What camp can know of a life that ended below (docs/plans/telling.md, slice 5): that they
+/// What camp can know of a life that ended below (docs/plans/telling.md): that they
 /// went down and did not come back, what they came as, were good at and carried, how long ago,
 /// and that the teller has it from others.
 pub const CAMP_KNOWS: [Key; 7] = [

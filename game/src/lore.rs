@@ -149,7 +149,7 @@ pub fn inspect(state: &GameState, at: (i32, i32)) -> Option<Inspection> {
             skill::level(skill::xp(world, state.player, core.beast_lore))
         });
         // What its look shows needs no lore: a note says what is seen, as a thing's does
-        // (docs/plans/first-hour.md, slice 7b: what took the one-armed man's arm).
+        // (docs/plans/first-hour.md: what took the one-armed man's arm).
         let mut lines: Vec<String> = world
             .get::<&Note>(creature)
             .map(|note| note.0.clone())
@@ -223,7 +223,7 @@ pub fn inspect(state: &GameState, at: (i32, i32)) -> Option<Inspection> {
                     .map(|(entity, ..)| entity)
             })
     })?;
-    // A ruin's epitaph comes first, under its name (docs/plans/telling.md, slice 5).
+    // A ruin's epitaph comes first, under its name (docs/plans/telling.md).
     let mut lines: Vec<String> = world
         .get::<&crate::telling::Epitaph>(thing)
         .ok()
@@ -254,7 +254,7 @@ pub fn inspect(state: &GameState, at: (i32, i32)) -> Option<Inspection> {
     if world.satisfies::<&crate::entity::Obscures>(thing) {
         lines.push("Nothing is seen into it or through it.".to_string());
     }
-    // A hazard says it hurts (docs/plans/finds.md, slice 3).
+    // A hazard says it hurts (docs/plans/finds.md).
     if let Ok(hazard) = world.get::<&crate::entity::Hazard>(thing) {
         lines.push(if hazard.opens {
             "It hurts whoever steps on it and leaves them off balance.".to_string()
