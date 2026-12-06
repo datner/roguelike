@@ -57,23 +57,7 @@ pub(crate) fn render_ground(state: &GameState, width: i32, height: i32) -> Grid<
                 continue;
             }
             let tile = state.map.get(x, y).copied().unwrap_or(Tile::Wall);
-            let (glyph, fg) = match tile {
-                Tile::Floor => ('.', Rgb(90, 90, 90)),
-                Tile::Wall => ('#', Rgb(140, 140, 140)),
-                Tile::StairsDown => ('>', Rgb(240, 220, 80)),
-                Tile::StairsUp => ('<', Rgb(240, 220, 80)),
-                Tile::Door => ('+', Rgb(170, 120, 60)),
-                Tile::DoorOpen => ('\'', Rgb(170, 120, 60)),
-                Tile::Chasm => (':', Rgb(70, 70, 120)),
-                Tile::Grass => ('"', Rgb(70, 150, 60)),
-                Tile::Rubble => (',', Rgb(150, 130, 100)),
-                Tile::Workbench => ('=', Rgb(170, 130, 80)),
-                Tile::DeepWater => ('~', Rgb(60, 110, 200)),
-                // Drawn as rubble is, a step heavier (docs/look.md has no rule
-                // yet for ground that blocks walking but not sight).
-                Tile::Boulder => ('●', Rgb(175, 155, 125)),
-                Tile::Rope => ('|', Rgb(170, 120, 60)),
-            };
+            let (glyph, fg) = terrain_look(tile);
             // Floor, wall and chasm draw their still look (docs/plans/
             // terrain-look.md): a glyph, and a shade of the colour above.
             let (glyph, fg) =
@@ -96,31 +80,7 @@ pub(crate) fn render_ground(state: &GameState, width: i32, height: i32) -> Grid<
         }
     }
 
-    // Tiles a wind-up will strike: marked, so stepping out is a choice
-    // (docs/plans/fights.md).
-    for (x, y) in crate::technique::telegraphed(state) {
-        let (screen_x, screen_y) = camera.world_to_screen((x, y));
-        if let Some(cell) = grid.get_mut(screen_x, screen_y) {
-            cell.bg = TELEGRAPH_BG;
-        }
-    }
-
-    // Ground a hostile in view would strike if it acted now (docs/plans/
-    // intents.md). Computed from the world on each call, never stored; a
-    // promised blow's tint is not overdrawn.
-    for sighted in crate::ai::intents(state) {
-        for (x, y) in sighted.intent.tiles {
-            if state.visible.get(x, y) != Some(&true) {
-                continue;
-            }
-            let (screen_x, screen_y) = camera.world_to_screen((x, y));
-            if let Some(cell) = grid.get_mut(screen_x, screen_y)
-                && cell.bg != TELEGRAPH_BG
-            {
-                cell.bg = INTENT_BG;
-            }
-        }
-    }
+    mark_danger(&mut grid, state, &camera);
 
     // Items, then things like a ruin: the ground a creature stands over. A
     // thing on a wall (a sconce) is not ground: it leaves the wall's glyph,
@@ -279,4 +239,51 @@ pub const INTENT_BG: Rgb = Rgb(70, 50, 10);
 /// Remembered terrain: half brightness.
 fn dim(Rgb(r, g, b): Rgb) -> Rgb {
     Rgb(r / 2, g / 2, b / 2)
+}
+
+/// A tile's plain look, before `surface` shades it.
+fn terrain_look(tile: Tile) -> (char, Rgb) {
+    match tile {
+        Tile::Floor => ('.', Rgb(90, 90, 90)),
+        Tile::Wall => ('#', Rgb(140, 140, 140)),
+        Tile::StairsDown => ('>', Rgb(240, 220, 80)),
+        Tile::StairsUp => ('<', Rgb(240, 220, 80)),
+        Tile::Door => ('+', Rgb(170, 120, 60)),
+        Tile::DoorOpen => ('\'', Rgb(170, 120, 60)),
+        Tile::Chasm => (':', Rgb(70, 70, 120)),
+        Tile::Grass => ('"', Rgb(70, 150, 60)),
+        Tile::Rubble => (',', Rgb(150, 130, 100)),
+        Tile::Workbench => ('=', Rgb(170, 130, 80)),
+        Tile::DeepWater => ('~', Rgb(60, 110, 200)),
+        // Drawn as rubble is, a step heavier (docs/look.md has no rule yet
+        // for ground that blocks walking but not sight).
+        Tile::Boulder => ('●', Rgb(175, 155, 125)),
+        Tile::Rope => ('|', Rgb(170, 120, 60)),
+    }
+}
+
+/// Marks the ground a wind-up will strike (red, docs/plans/fights.md), then
+/// the ground a hostile in view would strike if it acted now (ochre, never
+/// over a promised blow; docs/plans/intents.md). Read from the world each
+/// call, never stored.
+fn mark_danger(grid: &mut Grid<Cell>, state: &GameState, camera: &crate::camera::Camera) {
+    for (x, y) in crate::technique::telegraphed(state) {
+        let (screen_x, screen_y) = camera.world_to_screen((x, y));
+        if let Some(cell) = grid.get_mut(screen_x, screen_y) {
+            cell.bg = TELEGRAPH_BG;
+        }
+    }
+    for sighted in crate::ai::intents(state) {
+        for (x, y) in sighted.intent.tiles {
+            if state.visible.get(x, y) != Some(&true) {
+                continue;
+            }
+            let (screen_x, screen_y) = camera.world_to_screen((x, y));
+            if let Some(cell) = grid.get_mut(screen_x, screen_y)
+                && cell.bg != TELEGRAPH_BG
+            {
+                cell.bg = INTENT_BG;
+            }
+        }
+    }
 }

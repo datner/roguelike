@@ -3,7 +3,8 @@
 use rand::RngExt;
 use rand_pcg::Pcg64;
 
-use crate::dungeon::{Encounter, Spot};
+use crate::blueprint::BlueprintError;
+use crate::dungeon::{Dungeon, Encounter, Spot};
 use crate::entity::{Position, Quiver};
 use crate::map::choose_spawn_position;
 use crate::spawn::Spawn;
@@ -12,7 +13,7 @@ use crate::state::GameState;
 impl GameState {
     /// Arrows in the player's quiver at the start: a bow is no use without,
     /// and no RNG is drawn, so seeded worlds are unchanged by it.
-    pub(crate) fn stock_quivers(&mut self) -> Result<(), crate::blueprint::BlueprintError> {
+    pub(crate) fn stock_quivers(&mut self) -> Result<(), BlueprintError> {
         self.stock_quivers_of(self.player, crate::state::STARTING_ARROWS)
     }
 
@@ -29,7 +30,7 @@ impl GameState {
         &mut self,
         holder: hecs::Entity,
         count: usize,
-    ) -> Result<(), crate::blueprint::BlueprintError> {
+    ) -> Result<(), BlueprintError> {
         for quiver in self.quivers_of(holder) {
             for _ in 0..count {
                 self.spawn(Spawn::blueprint("Arrow").carried_by(quiver))?;
@@ -38,7 +39,7 @@ impl GameState {
         Ok(())
     }
 
-    pub(crate) fn populate(&mut self) -> Result<(), crate::blueprint::BlueprintError> {
+    pub(crate) fn populate(&mut self) -> Result<(), BlueprintError> {
         let Ok(from) = self
             .world
             .get::<&Position>(self.player)
@@ -54,8 +55,7 @@ impl GameState {
             ..
         } = &self.place
         else {
-            // `first_dive_fixed` is set only for a lineage's first character and
-            // cleared on coming home, so the one-armed man is met once.
+            // A lineage's first character meets the one-armed man once.
             let first = self.first_dive_fixed;
             let lines = self
                 .blueprints
@@ -71,7 +71,22 @@ impl GameState {
         let Some(dungeon) = self.blueprints.dungeon(&dungeon_key).cloned() else {
             return Ok(());
         };
-        // A placed vault's things stand where its layout put them, before any encounter.
+        self.place_vault_things(&dungeon_key, &phase, floor)?;
+        self.place_encounters(&dungeon, &phase, floor, from)?;
+        self.place_items(&dungeon, &dungeon_key, &phase, floor, from)?;
+        self.place_fixtures(&dungeon, &phase, floor)?;
+        self.announce_arrival(&dungeon, &dungeon_key, &phase, dive, floor);
+        Ok(())
+    }
+
+    /// A placed vault's things, where its layout put them, before any
+    /// encounter.
+    fn place_vault_things(
+        &mut self,
+        dungeon_key: &str,
+        phase: &str,
+        floor: u32,
+    ) -> Result<(), BlueprintError> {
         let things: Vec<_> = self
             .vaults
             .iter()
@@ -84,9 +99,9 @@ impl GameState {
             })
             .collect();
         let here = crate::find::Here {
-            dungeon: dungeon_key.clone(),
+            dungeon: dungeon_key.to_string(),
             floor,
-            phase: phase.clone(),
+            phase: phase.to_string(),
         };
         for (group, (x, y), thing) in things {
             let spawned = if let Some(name) = &thing.blueprint {
@@ -109,10 +124,20 @@ impl GameState {
                 self.give(spawned, crate::entity::Dozing);
             }
         }
+        Ok(())
+    }
+
+    fn place_encounters(
+        &mut self,
+        dungeon: &Dungeon,
+        phase: &str,
+        floor: u32,
+        from: (i32, i32),
+    ) -> Result<(), BlueprintError> {
         for encounter in dungeon
             .encounters
             .iter()
-            .filter(|e| e.stands_on(&dungeon, &phase, floor))
+            .filter(|e| e.stands_on(dungeon, phase, floor))
         {
             for _ in 0..encounter.on_floor(floor) {
                 if !self.place(encounter, from)? {
@@ -120,12 +145,23 @@ impl GameState {
                 }
             }
         }
-        // After the creatures, so adding items leaves their placement alone;
-        // named finds after the rest, likewise.
+        Ok(())
+    }
+
+    /// After the creatures, so adding items leaves their placement alone;
+    /// named finds after the rest, likewise.
+    fn place_items(
+        &mut self,
+        dungeon: &Dungeon,
+        dungeon_key: &str,
+        phase: &str,
+        floor: u32,
+        from: (i32, i32),
+    ) -> Result<(), BlueprintError> {
         let here: Vec<_> = dungeon
             .items
             .iter()
-            .filter(|scatter| scatter.stands_on(&dungeon, &phase, floor))
+            .filter(|scatter| scatter.stands_on(dungeon, phase, floor))
             .collect();
         let any = here
             .iter()
@@ -136,9 +172,9 @@ impl GameState {
             self.scatter_items(self.blueprints.items(), any, from)?;
         } else {
             let here = crate::find::Here {
-                dungeon: dungeon_key.clone(),
+                dungeon: dungeon_key.to_string(),
                 floor,
-                phase: phase.clone(),
+                phase: phase.to_string(),
             };
             self.scatter_with(any, from, |state, at| {
                 crate::find::found(state, &here, None, &[], at);
@@ -154,8 +190,18 @@ impl GameState {
                 self.scatter_items(vec![id], scatter.on_floor(floor), from)?;
             }
         }
-        // Fixtures last of all, on the map stream, so everything drawn before them stays put.
-        for fixture in dungeon.fixtures.iter().filter(|f| f.in_phase(&phase)) {
+        Ok(())
+    }
+
+    /// Last of all, on the map stream, so everything drawn before them stays
+    /// put.
+    fn place_fixtures(
+        &mut self,
+        dungeon: &Dungeon,
+        phase: &str,
+        floor: u32,
+    ) -> Result<(), BlueprintError> {
+        for fixture in dungeon.fixtures.iter().filter(|f| f.in_phase(phase)) {
             for _ in 0..fixture.on_floor(floor) {
                 let mut taken = self.occupied();
                 taken.extend(
@@ -176,15 +222,27 @@ impl GameState {
                 self.spawn(Spawn::blueprint(&fixture.blueprint).at(x, y))?;
             }
         }
-        // The place's words, then what a visitor notices of the floor's creatures. The telling
-        // reads the world and draws from a local generator on the TELLING stream, seeded from
-        // the floor's address, so it moves no shared stream.
-        let mut line = dungeon.arrival;
+        Ok(())
+    }
+
+    /// The place's words, then what a visitor notices of the floor's
+    /// creatures. The telling reads the world and draws from a local
+    /// generator on the TELLING stream, seeded from the floor's address, so
+    /// it moves no shared stream.
+    fn announce_arrival(
+        &mut self,
+        dungeon: &Dungeon,
+        dungeon_key: &str,
+        phase: &str,
+        dive: u32,
+        floor: u32,
+    ) {
+        let mut line = dungeon.arrival.clone();
         let mut rng = Pcg64::new(
             u128::from(crate::dive::floor_seed(
                 self.seed,
-                &dungeon_key,
-                &phase,
+                dungeon_key,
+                phase,
                 dive,
                 floor,
             )),
@@ -205,7 +263,6 @@ impl GameState {
             line.push_str(&told);
         }
         self.log.push(line);
-        Ok(())
     }
 
     /// One group of `encounter`: an anchor drawn on a free tile at least
@@ -217,7 +274,7 @@ impl GameState {
         &mut self,
         encounter: &Encounter,
         from: (i32, i32),
-    ) -> Result<bool, crate::blueprint::BlueprintError> {
+    ) -> Result<bool, BlueprintError> {
         let mut occupied = self.occupied();
         // A vault is arranged by hand: no encounter stands in one (docs/plans/vaults.md).
         occupied.extend(
@@ -290,7 +347,7 @@ impl GameState {
         pool: Vec<crate::blueprint::BlueprintId>,
         count: usize,
         from: (i32, i32),
-    ) -> Result<(), crate::blueprint::BlueprintError> {
+    ) -> Result<(), BlueprintError> {
         if pool.is_empty() {
             return Ok(());
         }
@@ -306,18 +363,10 @@ impl GameState {
         &mut self,
         count: usize,
         from: (i32, i32),
-        mut place: impl FnMut(
-            &mut GameState,
-            (i32, i32),
-        ) -> Result<(), crate::blueprint::BlueprintError>,
-    ) -> Result<(), crate::blueprint::BlueprintError> {
+        mut place: impl FnMut(&mut GameState, (i32, i32)) -> Result<(), BlueprintError>,
+    ) -> Result<(), BlueprintError> {
         for _ in 0..count {
-            let occupied: Vec<(i32, i32)> = self
-                .world
-                .query::<&Position>()
-                .iter()
-                .map(|pos| (pos.x, pos.y))
-                .collect();
+            let occupied = self.occupied();
             let Some((x, y)) = choose_spawn_position(
                 &self.map,
                 &occupied,
