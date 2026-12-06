@@ -138,6 +138,7 @@ boundary() {
 
 # docs/MAP.md is what sessions orient from, so a stale one misleads. It is
 # generated, so a stale one is rewritten (commit it with the change), not failed.
+rewritten=0
 map() {
   local tmp
   tmp=$(mktemp)
@@ -145,6 +146,7 @@ map() {
   scripts/map.sh "$tmp"
   if ! cmp -s "$tmp" docs/MAP.md; then
     cp "$tmp" docs/MAP.md
+    rewritten=$((rewritten + 1))
     echo "note docs/MAP.md was stale: rewritten, commit it with the change"
   fi
 }
@@ -158,6 +160,7 @@ memory_index() {
   scripts/memory-index.sh "$tmp"
   if ! cmp -s "$tmp" docs/memory/README.md; then
     cp "$tmp" docs/memory/README.md
+    rewritten=$((rewritten + 1))
     echo "note docs/memory/README.md list was stale: rewritten, commit it with the change"
   fi
 }
@@ -167,6 +170,7 @@ memory_index() {
 plan_status() {
   local plan
   for plan in $(scripts/plans.sh --sync); do
+    rewritten=$((rewritten + 1))
     echo "note $plan status was stale: rewritten, commit it with the change"
   done
 }
@@ -271,6 +275,8 @@ run kb-eval  scripts/kb-eval.sh
 # The explicit last line: an empty or cut-off output (a backgrounded run) is never a pass.
 if ((failed)); then
   echo "FAIL: ${failed_steps[*]}"
+elif ((rewritten)); then
+  echo "PASS (rewrote $rewritten generated file(s); commit them)"
 else
   echo "PASS"
 fi

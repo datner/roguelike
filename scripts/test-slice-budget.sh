@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Tests .claude/hooks/slice-budget.sh with synthetic hook inputs and fake transcripts.
 # Usage: scripts/test-slice-budget.sh   (quiet on success; run by check.sh as `slice-budget`)
+# No `-e`: a refused hook call is an expected case this script checks for.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 hook="$PWD/.claude/hooks/slice-budget.sh"
