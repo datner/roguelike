@@ -97,7 +97,8 @@ pub fn harness_in_scene(mut app: App) -> Harness<'static, App> {
             let events = ui.input(|input| input.events.clone());
             let now = clock();
             app.update(&presses(&events), now);
-            app.show(ui, now);
+            let inputs = app.show(ui, now);
+            app.hear(inputs, now);
         },
         app,
     );

@@ -231,10 +231,11 @@ impl App {
             }
             self.last_frame = Some(now);
         }
+        let mut running = false;
         if let Some(game) = &mut self.game {
             let session = &mut game.session;
             scene::tick(&mut self.stage, session, now, self.effects.still);
-            let running = session.auto().is_some();
+            running = session.auto().is_some();
             if running {
                 let due = self.next_step.get_or_insert(now + AUTO_STEP_DELAY);
                 if now >= *due {
@@ -244,12 +245,9 @@ impl App {
             } else {
                 self.next_step = None;
             }
-            // A run's step slides for no longer than the run waits between steps.
-            let pace = running.then_some(AUTO_STEP_DELAY);
-            self.effects.player = game::fx::player(session.state());
-            let turn = self.effects.add(session.take_fx(), now, pace);
-            self.sound
-                .hear_turn(&turn, session.state(), self.effects.still, running, now);
+        }
+        self.turn(now, running);
+        if let Some(game) = &mut self.game {
             title::checkpoint(game);
         }
         self.sound.update(now);
@@ -260,6 +258,46 @@ impl App {
         self.sound
             .air(air, self.effects.player_dying(), self.focused, now);
         Flow::Continue
+    }
+
+    /// Plays what this frame left behind: its effects and sounds, queued from
+    /// one place whichever input made them. A run's step slides for no longer
+    /// than the run waits between steps (`running`), so the auto step's pace
+    /// is decided here and nowhere else.
+    fn turn(&mut self, now: Instant, running: bool) {
+        let Some(game) = &mut self.game else {
+            return;
+        };
+        let session = &mut game.session;
+        let pace = running.then_some(AUTO_STEP_DELAY);
+        self.effects.player = game::fx::player(session.state());
+        let cues = self.effects.add(session.take_fx(), now, pace);
+        self.sound
+            .hear_turn(&cues, session.state(), self.effects.still, running, now);
+    }
+
+    /// Hands the pointer's inputs to the session as `press` hands keys, then
+    /// plays the turn they made.
+    pub(crate) fn hear(&mut self, inputs: Vec<Input>, now: Instant) {
+        if !inputs.is_empty() {
+            self.effects.finish();
+            self.sound.finish();
+        }
+        let mut quit = false;
+        for input in inputs {
+            let still = self.effects.still;
+            let Some(game) = &mut self.game else {
+                break;
+            };
+            let Some(input) = scene::hear(&mut self.stage, &game.session, input, now, still) else {
+                continue;
+            };
+            quit |= game.session.handle(input) == Outcome::Quit;
+        }
+        self.turn(now, false);
+        if quit {
+            self.leave_game();
+        }
     }
 
     fn press(&mut self, press: Press, now: Instant) -> Flow {
@@ -308,15 +346,15 @@ impl App {
         Flow::Continue
     }
 
-    /// Draws the menu or the game, then hands the session whatever the
-    /// pointer did to the map and windows, as the same inputs keys send.
-    pub fn show(&mut self, ui: &mut egui::Ui, now: Instant) {
+    /// Draws the menu or the game, and returns whatever the pointer did to the
+    /// map and windows, as the same inputs keys send, for `hear` to hand over.
+    pub fn show(&mut self, ui: &mut egui::Ui, now: Instant) -> Vec<Input> {
         let Some(game) = &mut self.game else {
             let seconds = (now - self.started).as_secs_f32();
             egui::CentralPanel::default()
                 .frame(egui::Frame::new().fill(BG))
                 .show(ui, |ui| menu_view::draw(ui, &self.menu, seconds));
-            return;
+            return Vec::new();
         };
         // A dead character is no longer in a place: the account is a page of
         // its own, over nothing.
@@ -330,7 +368,7 @@ impl App {
                 .frame(egui::Frame::new().fill(BG))
                 .show(ui, |ui| modes::death(ui, &account));
             self.lit_in_view = false;
-            return;
+            return Vec::new();
         }
         if self.sprites && self.atlas.is_none() {
             match Atlas::load(ui.ctx(), game.session.state().blueprints.tiles()) {
@@ -469,32 +507,13 @@ impl App {
                 modes::hover_tooltip(&response, session, at);
             });
         inputs.extend(modes::windows(ui, session, &mut self.scrolled));
-        if self.effects.player_dying() {
+        if self.effects.player_dying() && !inputs.is_empty() {
             // A click cuts the death short like a key and goes no further.
-            if !inputs.is_empty() {
-                self.effects.finish();
-            }
+            self.effects.finish();
             inputs.clear();
         }
-        if !inputs.is_empty() {
-            self.effects.finish();
-            self.sound.finish();
-        }
-        let mut quit = false;
-        for input in inputs {
-            let still = self.effects.still;
-            if let Some(input) = scene::hear(&mut self.stage, &game.session, input, now, still) {
-                quit |= game.session.handle(input) == Outcome::Quit;
-            }
-        }
-        self.effects.player = game::fx::player(game.session.state());
-        let turn = self.effects.add(game.session.take_fx(), now, None);
-        self.sound
-            .hear_turn(&turn, game.session.state(), self.effects.still, false, now);
         self.lit_in_view = lit_in_view;
-        if quit {
-            self.leave_game();
-        }
+        inputs
     }
 }
 
@@ -506,7 +525,8 @@ impl eframe::App for App {
         if self.update_keys(&presses(&events), repeating(&events), now) == Flow::Exit {
             ui.ctx().send_viewport_cmd(ViewportCommand::Close);
         }
-        self.show(ui, now);
+        let inputs = self.show(ui, now);
+        self.hear(inputs, now);
         if self.effects.update(now) {
             ui.ctx().request_repaint();
         } else if self.sprites && self.game.is_some() {
