@@ -2,8 +2,8 @@
 title: state-split
 permalink: roguelike/plans/state-split
 type: plan
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 
 # Plan: state-split
@@ -54,7 +54,7 @@ Sites: 63 references to `hints`, `brought_home`, `met_guardians`, `known_relics`
 
 Done when: the three test suites pass with the same counts and `scripts/check.sh --changed` is green.
 
-### 3. `with_map` reads as a constructor — open (mechanical)
+### 3. `with_map` reads as a constructor — done (mechanical)
 
 Needs: 1, 2
 

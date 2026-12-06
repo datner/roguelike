@@ -331,35 +331,21 @@ impl GameState {
         Ok(state)
     }
 
-    pub(crate) fn with_map(
+    /// A state with nothing in it yet: the given map, streams, content and
+    /// place, every other field as a fresh game has it.
+    fn empty(
         seed: u64,
-        rngs: Rngs,
         map: Map,
-        player_at: Position,
+        rngs: Rngs,
         blueprints: Blueprints,
-        origin: Option<&str>,
-    ) -> Result<Self, BlueprintError> {
-        let memory = Memory::unseen(&map);
-        // The first dungeon until the caller says where this is.
-        let first_phase = blueprints
-            .phases()
-            .first()
-            .map(|phase| phase.key.clone())
-            .unwrap_or_default();
-        let place = crate::dive::Place::Floor {
-            dungeon: blueprints.first_dungeon().unwrap_or_default().to_string(),
-            phase: first_phase.clone(),
-            dive: 1,
-            floor: 1,
-        };
-
-        let mut log = MessageLog::default();
-        log.push(format!("Seed: {seed}"));
-
-        let mut state = Self {
+        place: crate::dive::Place,
+        first_phase: String,
+    ) -> Self {
+        Self {
             world: World::new(),
+            memory: Memory::unseen(&map),
             map,
-            log,
+            log: MessageLog::default(),
             rngs,
             commands: VecDeque::new(),
             set_off: VecDeque::new(),
@@ -376,7 +362,6 @@ impl GameState {
             resting: false,
             last_rest: None,
             death: None,
-            memory,
             next_spawn_seq: 0,
             explore_items: ExploreItems::default(),
             explore_slivers: false,
@@ -387,7 +372,31 @@ impl GameState {
             baseline: false,
             vaults: Vec::new(),
             fx: Vec::new(),
+        }
+    }
+
+    pub(crate) fn with_map(
+        seed: u64,
+        rngs: Rngs,
+        map: Map,
+        player_at: Position,
+        blueprints: Blueprints,
+        origin: Option<&str>,
+    ) -> Result<Self, BlueprintError> {
+        // The first dungeon until the caller says where this is.
+        let first_phase = blueprints
+            .phases()
+            .first()
+            .map(|phase| phase.key.clone())
+            .unwrap_or_default();
+        let place = crate::dive::Place::Floor {
+            dungeon: blueprints.first_dungeon().unwrap_or_default().to_string(),
+            phase: first_phase.clone(),
+            dive: 1,
+            floor: 1,
         };
+        let mut state = Self::empty(seed, map, rngs, blueprints, place, first_phase);
+        state.log.push(format!("Seed: {seed}"));
         state.player = state.spawn_player(origin, player_at)?;
         state.give(state.player, crate::telling::Ledger::default());
         state.stock_quivers()?;
