@@ -35,7 +35,7 @@ fn a_goblin_that_loses_sight_goes_where_it_last_saw_you_then_forgets() {
     let quarry = state.world.get::<&Quarry>(goblin).unwrap().at;
     assert_eq!(quarry, (1, 1));
     // The player is gone from its sight: it walks to the spot.
-    state.visible = crate::map::Grid::new(state.map.width, state.map.height, false);
+    state.memory.visible = crate::map::Grid::new(state.map.width, state.map.height, false);
     assert_eq!(notice(&state, goblin), None, "still worth chasing");
     assert_eq!(
         decide(&state, goblin),
@@ -126,7 +126,7 @@ fn a_roamer_patrols_to_the_far_end_and_back() {
     let (mut state, scout) = with_goblin(Position { x: 5, y: 5 });
     state.world.insert_one(scout, Roams).unwrap();
     // Out of the player's sight, so it has no one to hunt.
-    state.visible = Grid::new(state.map.width, state.map.height, false);
+    state.memory.visible = Grid::new(state.map.width, state.map.height, false);
     let Some(Command::SetRoute { to, .. }) = route(&state, scout) else {
         panic!("it sets off");
     };
@@ -632,7 +632,7 @@ fn out_of_the_players_sight_creatures_do_not_fight_and_summons_follow() {
     let wolf = wolf(&mut state, (4, 1));
     goblin_at(&mut state, (5, 1));
     see_everything(&mut state);
-    state.visible.set(5, 1, false);
+    state.memory.visible.set(5, 1, false);
     assert_eq!(
         decide(&state, wolf),
         Command::from(Move {
@@ -686,7 +686,7 @@ fn a_sleeper_intends_to_be_asleep() {
 #[test]
 fn one_that_has_not_seen_you_says_so_and_a_searcher_and_a_roamer_do_not() {
     let (mut state, goblin) = with_goblin(Position { x: 6, y: 1 });
-    state.visible = Grid::new(state.map.width, state.map.height, false);
+    state.memory.visible = Grid::new(state.map.width, state.map.height, false);
     assert_eq!(kind_of(&state, goblin), IntentKind::Unaware);
     state
         .world
@@ -876,7 +876,7 @@ fn intents_list_the_hostiles_in_view_nearest_first_and_no_summons() {
     let hidden = goblin_at(&mut state, (6, 6));
     wolf(&mut state, (2, 2));
     see_everything(&mut state);
-    state.visible.set(6, 6, false);
+    state.memory.visible.set(6, 6, false);
     let listed = intents(&state);
     let at: Vec<_> = listed.iter().map(|sighted| sighted.at).collect();
     assert_eq!(at, vec![(4, 1), (9, 1)]);
@@ -1032,7 +1032,7 @@ fn a_fleer_that_loses_sight_keeps_running_and_says_so() {
     assert!(state.world.satisfies::<&Fleeing>(goblin));
     assert_eq!(state.log.recent(1).next().unwrap(), "The goblin runs.");
     // A door shuts, grass closes in: it perceives no one now.
-    state.visible = Grid::new(state.map.width, state.map.height, false);
+    state.memory.visible = Grid::new(state.map.width, state.map.height, false);
     let mut last = gap(&state, goblin, (6, 10));
     for _ in 0..3 {
         assert_eq!(kind_of(&state, goblin), IntentKind::Fleeing);
@@ -1048,7 +1048,7 @@ fn a_fleer_steadies_unseen_and_walks_back_to_its_quarry() {
     let mut state = data_state();
     let goblin = shaken_goblin(&mut state);
     act(&mut state, goblin);
-    state.visible = Grid::new(state.map.width, state.map.height, false);
+    state.memory.visible = Grid::new(state.map.width, state.map.height, false);
     let calm = state.world.get::<&Morale>(goblin).unwrap().calm;
     state.now = state.now.after(calm - 1);
     act(&mut state, goblin);
@@ -1091,7 +1091,7 @@ fn a_steadied_goblin_breaks_again_only_below_again_below() {
     let mut state = data_state();
     let goblin = shaken_goblin(&mut state);
     act(&mut state, goblin);
-    state.visible = Grid::new(state.map.width, state.map.height, false);
+    state.memory.visible = Grid::new(state.map.width, state.map.height, false);
     state.now = state.now.after(300);
     act(&mut state, goblin);
     assert!(state.world.satisfies::<&Steadied>(goblin));
@@ -1358,7 +1358,7 @@ fn a_handless_hunter_forgets_a_quarry_behind_a_closed_door_and_a_handed_one_open
     wall_with_a_door(&mut state);
     let rat = handless(&mut state, (11, 5));
     let goblin = handed(&mut state, (11, 6));
-    state.visible = Grid::new(state.map.width, state.map.height, false);
+    state.memory.visible = Grid::new(state.map.width, state.map.height, false);
     for creature in [rat, goblin] {
         state
             .world
@@ -1429,7 +1429,7 @@ fn doorway() -> (GameState, Entity) {
     wall_with_a_door(&mut state);
     *state.world.get::<&mut Position>(state.player).unwrap() = Position { x: 9, y: 5 };
     let goblin = at_data(&mut state, "Goblin", (11, 5));
-    state.visible.set(11, 5, false);
+    state.memory.visible.set(11, 5, false);
     (state, goblin)
 }
 
@@ -1482,7 +1482,7 @@ fn a_dozer_beside_the_door_or_an_enemy_already_seen_is_no_ambush() {
     assert!(!reeling(&state, player), "a dozer does not count");
 
     let (mut state, goblin) = doorway();
-    state.visible.set(11, 5, true);
+    state.memory.visible.set(11, 5, true);
     let player = state.player;
     state.run(Command::from(Move {
         actor: player,

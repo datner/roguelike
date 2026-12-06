@@ -457,7 +457,7 @@ fn camp_scene() -> Harness<'static, App> {
     let mut state = game::GameState::new(3, blueprints).unwrap();
     for y in 0..state.map.height {
         for x in 0..state.map.width {
-            state.seen.set(x, y, true);
+            state.memory.seen.set(x, y, true);
         }
     }
     std::fs::create_dir_all(&setup.saves_dir).unwrap();

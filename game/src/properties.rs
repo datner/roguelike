@@ -438,7 +438,7 @@ proptest! {
             state.world.despawn(other).unwrap();
         }
         if unseen {
-            state.visible = crate::map::Grid::new(state.map.width, state.map.height, false);
+            state.memory.visible = crate::map::Grid::new(state.map.width, state.map.height, false);
         } else {
             crate::testkit::see_everything(&mut state);
         }

@@ -236,6 +236,7 @@ fn next_step(
             } else {
                 found.is_none()
             }) && state
+                .memory
                 .remembered_items
                 .get(pos.x, pos.y)
                 .is_some_and(Option::is_some)
@@ -310,7 +311,7 @@ fn visible_hostile_except(state: &GameState, ignored: &[Entity]) -> Option<Entit
         .find(|&(entity, pos)| {
             !ignored.contains(&entity)
                 && !state.world.satisfies::<&Dozing>(entity)
-                && flag(&state.visible, pos.x, pos.y)
+                && flag(&state.memory.visible, pos.x, pos.y)
                 && !crate::fov::hidden_in_grass(state, *pos)
                 && side::enemies(&state.world, state.player, entity)
                 && player_position(state).is_some_and(|me| crate::ai::threatens(state, entity, me))
@@ -322,7 +323,7 @@ fn visible_hostile_except(state: &GameState, ignored: &[Entity]) -> Option<Entit
 fn is_frontier(state: &GameState, (x, y): (i32, i32)) -> bool {
     Dir::ALL.into_iter().any(|dir| {
         let (dx, dy) = dir.delta();
-        state.seen.get(x + dx, y + dy) == Some(&false)
+        state.memory.seen.get(x + dx, y + dy) == Some(&false)
     })
 }
 
@@ -354,7 +355,7 @@ fn frontier_target(state: &GameState, paths: &Paths) -> (Option<(i32, i32)>, boo
             .map
             .cells()
             .iter()
-            .zip(state.seen.cells())
+            .zip(state.memory.seen.cells())
             .any(|(&tile, &seen)| seen && tile == Tile::StairsDown);
     let mut guess = None;
     let mut clustered = Grid::new(state.map.width, state.map.height, false);
@@ -424,7 +425,7 @@ fn known_map(state: &GameState) -> Map {
     let mut map = state.map.clone();
     for y in 0..map.height {
         for x in 0..map.width {
-            if !flag(&state.seen, x, y) {
+            if !flag(&state.memory.seen, x, y) {
                 map.set(x, y, Tile::Wall);
             }
         }
@@ -439,7 +440,7 @@ fn value(state: &GameState, guess: &Map, at: (i32, i32)) -> i32 {
     let mut count = 0;
     for y in at.1 - radius..=at.1 + radius {
         for x in at.0 - radius..=at.0 + radius {
-            if flag(&sees, x, y) && state.seen.get(x, y) == Some(&false) {
+            if flag(&sees, x, y) && state.memory.seen.get(x, y) == Some(&false) {
                 count += 1;
             }
         }
@@ -467,7 +468,7 @@ pub(crate) fn known_hazards(state: &GameState) -> Vec<(i32, i32)> {
         .world
         .query::<(&Position, &crate::entity::Hazard)>()
         .iter()
-        .filter(|&(pos, _)| flag(&state.seen, pos.x, pos.y))
+        .filter(|&(pos, _)| flag(&state.memory.seen, pos.x, pos.y))
         .map(|(pos, _)| (pos.x, pos.y))
         .collect()
 }
@@ -493,7 +494,7 @@ fn paths_from(state: &GameState, from: Position, quiet: bool) -> Paths {
         // and out of view would turn the path back and forth.
         .filter(|&(entity, pos, _)| {
             entity != state.player
-                && flag(&state.visible, pos.x, pos.y)
+                && flag(&state.memory.visible, pos.x, pos.y)
                 && !(side::enemies(&state.world, state.player, entity)
                     && !crate::ai::threatens(state, entity, from))
         })
@@ -515,7 +516,7 @@ fn paths_from(state: &GameState, from: Position, quiet: bool) -> Paths {
             let (dx, dy) = dir.delta();
             let to = (x + dx, y + dy);
             if reached.get(to.0, to.1) != Some(&false)
-                || !flag(&state.seen, to.0, to.1)
+                || !flag(&state.memory.seen, to.0, to.1)
                 || !Tile::is_way(state.map.get(to.0, to.1))
                 || blocked.contains(&to)
                 || heard(to)
@@ -585,7 +586,7 @@ mod tests {
         explore_until_stopped(&mut state);
 
         assert_eq!(at(&state), (30, 15));
-        assert!(state.seen.cells().iter().filter(|&&s| s).count() > 0);
+        assert!(state.memory.seen.cells().iter().filter(|&&s| s).count() > 0);
         let log: Vec<&String> = state.log.recent(10).collect();
         assert_eq!(log[0], "Nothing left to find here; > goes deeper.");
         assert!(log.iter().any(|m| *m == "You find the knife."));
@@ -640,7 +641,7 @@ mod tests {
         let mut state = bare_state();
         let knife = item(&mut state, (1, 4));
         // Everything in view at the start, the knife among it.
-        assert!(flag(&state.seen, 1, 4));
+        assert!(flag(&state.memory.seen, 1, 4));
         for _ in 0..3 {
             assert!(explore_step(&mut state));
         }
@@ -668,7 +669,7 @@ mod tests {
             (0..state.map.height)
                 .flat_map(|y| (0..state.map.width).map(move |x| (x, y)))
                 .filter(|&(x, y)| Tile::is_open(state.map.get(x, y)))
-                .all(|(x, y)| flag(&state.seen, x, y))
+                .all(|(x, y)| flag(&state.memory.seen, x, y))
         );
         assert_eq!(last_log(&state), "There is nowhere left to explore.");
     }
@@ -738,8 +739,8 @@ mod tests {
         for y in 0..state.map.height {
             for x in 0..state.map.width {
                 let near = x <= 10;
-                state.seen.set(x, y, near);
-                state.visible.set(x, y, near);
+                state.memory.seen.set(x, y, near);
+                state.memory.visible.set(x, y, near);
             }
         }
     }
@@ -875,8 +876,8 @@ mod tests {
         let mut state = bare_state();
         for y in 0..state.map.height {
             for x in 0..state.map.width {
-                state.seen.set(x, y, !unseen(x, y));
-                state.visible.set(x, y, false);
+                state.memory.seen.set(x, y, !unseen(x, y));
+                state.memory.visible.set(x, y, false);
             }
         }
         state
@@ -902,11 +903,11 @@ mod tests {
         explore_until_stopped(&mut state);
         assert_eq!(at(&state), (5, 1));
         assert_eq!(last_log(&state), NOOKS);
-        assert!(!flag(&state.seen, 38, 18));
+        assert!(!flag(&state.memory.seen, 38, 18));
         assert!(state.explore_slivers);
 
         explore_until_stopped(&mut state);
-        assert!(flag(&state.seen, 38, 18));
+        assert!(flag(&state.memory.seen, 38, 18));
         assert_eq!(at(&state), (5, 1));
         assert_eq!(
             last_log(&state),
@@ -941,7 +942,7 @@ mod tests {
     fn with_the_stairs_unknown_a_sliver_is_explored() {
         let mut state = known_but(a_sliver_far_off);
         explore_until_stopped(&mut state);
-        assert!(flag(&state.seen, 38, 18));
+        assert!(flag(&state.memory.seen, 38, 18));
         assert!(!state.explore_slivers);
         assert_eq!(last_log(&state), "There is nowhere left to explore.");
     }
@@ -985,7 +986,9 @@ mod tests {
             let open_seen = |state: &GameState| {
                 (0..state.map.height)
                     .flat_map(|y| (0..state.map.width).map(move |x| (x, y)))
-                    .filter(|&(x, y)| Tile::is_open(state.map.get(x, y)) && flag(&state.seen, x, y))
+                    .filter(|&(x, y)| {
+                        Tile::is_open(state.map.get(x, y)) && flag(&state.memory.seen, x, y)
+                    })
                     .count()
             };
             let mut seen_by_step = vec![open_seen(&state)];
@@ -1018,7 +1021,7 @@ mod tests {
             let stairs = (0..state.map.height)
                 .flat_map(|y| (0..state.map.width).map(move |x| (x, y)))
                 .any(|(x, y)| {
-                    state.map.get(x, y) == Some(&Tile::StairsDown) && flag(&state.seen, x, y)
+                    state.map.get(x, y) == Some(&Tile::StairsDown) && flag(&state.memory.seen, x, y)
                 });
             let mut again = 0;
             while explore_step(&mut state) {

@@ -358,12 +358,12 @@ fn pool(state: &GameState, flicker: Flicker) -> impl Fn(i32, i32) -> Option<(Lit
         // view, cut to what the player sees.
         let tiles = if source.held_by_player {
             within(source.at, span, |x, y| {
-                state.visible.get(x, y) == Some(&true)
+                state.memory.visible.get(x, y) == Some(&true)
             })
         } else {
             let seen = fov::compute(&state.map, (source.at.x, source.at.y), span.ceil() as i32);
             within(source.at, span, |x, y| {
-                seen.get(x, y) == Some(&true) && state.visible.get(x, y) == Some(&true)
+                seen.get(x, y) == Some(&true) && state.memory.visible.get(x, y) == Some(&true)
             })
         };
         for ((x, y), _) in tiles {
@@ -579,7 +579,7 @@ pub fn render_layers(state: &GameState, width: i32, height: i32, flicker: Flicke
                     }
                     light.set(x, y, Some(lit));
                 }
-                None if held && !stands && state.visible.get(wx, wy) == Some(&true) => {
+                None if held && !stands && state.memory.visible.get(wx, wy) == Some(&true) => {
                     cell.fg = palette.remember(cell.fg);
                 }
                 None => {}
@@ -593,13 +593,13 @@ pub fn render_layers(state: &GameState, width: i32, height: i32, flicker: Flicke
             if state.map.get(wx, wy) != Some(&Tile::Chasm) {
                 continue;
             }
-            let visible = state.visible.get(wx, wy) == Some(&true);
+            let visible = state.memory.visible.get(wx, wy) == Some(&true);
             let rim = [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|&(dx, dy)| {
                 let (nx, ny) = (wx + dx, wy + dy);
                 if visible {
                     ground(nx, ny) && pool(nx, ny).is_some()
                 } else {
-                    ground(nx, ny) && state.seen.get(nx, ny) == Some(&true)
+                    ground(nx, ny) && state.memory.seen.get(nx, ny) == Some(&true)
                 }
             });
             let Some(cell) = cells.get_mut(x, y) else {
@@ -698,7 +698,7 @@ pub struct Flame {
 fn flames(state: &GameState, view: &crate::Camera, held_tint: Rgb) -> Vec<Flame> {
     sources(state)
         .into_iter()
-        .filter(|source| state.visible.get(source.at.x, source.at.y) == Some(&true))
+        .filter(|source| state.memory.visible.get(source.at.x, source.at.y) == Some(&true))
         .filter_map(|source| {
             let at = view.world_to_screen((source.at.x, source.at.y));
             ((0..view.width).contains(&at.0) && (0..view.height).contains(&at.1)).then_some(Flame {
@@ -818,7 +818,7 @@ mod tests {
             assert_eq!(strength(5, 1), None, "beyond the radius");
             assert!(strength(2, 1) > strength(3, 1));
         }
-        state.visible.set(3, 1, false);
+        state.memory.visible.set(3, 1, false);
         assert_eq!(lit_by(&state)(3, 1), None, "out of view");
 
         let (cells, light) = render_layers(&state, 40, 20, Flicker::REST).flat();
@@ -1063,7 +1063,7 @@ mod tests {
         let mut state = bare_state();
         crate::testkit::see_everything(&mut state);
         sconce(&mut state, 5, 0);
-        state.visible.set(5, 0, false);
+        state.memory.visible.set(5, 0, false);
         assert!(
             render_layers(&state, 40, 20, Flicker::REST)
                 .mounted
@@ -1115,9 +1115,9 @@ mod tests {
             }
             crate::time::take_turn(&mut state, PlayerAction::Wait);
             let mut tiles = Vec::new();
-            for y in 0..state.visible.height {
-                for x in 0..state.visible.width {
-                    tiles.push(state.visible.get(x, y).copied());
+            for y in 0..state.memory.visible.height {
+                for x in 0..state.memory.visible.width {
+                    tiles.push(state.memory.visible.get(x, y).copied());
                 }
             }
             tiles
@@ -1130,7 +1130,7 @@ mod tests {
         let mut state = bare_state();
         let floor = thing("lamp").item().at(30, 10).make(&mut state);
         state.world.insert_one(floor, lamp(3, 1_600)).unwrap();
-        state.visible.set(30, 10, false);
+        state.memory.visible.set(30, 10, false);
         let all = sources(&state);
         let source = all
             .iter()

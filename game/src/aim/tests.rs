@@ -30,7 +30,7 @@ fn targets_are_visible_hostiles_in_range_nearest_first() {
     goblin(&mut state, 12, 1);
     see_everything(&mut state);
     assert_eq!(aim_targets(&state, shot), [(3, 2), (5, 1)]);
-    state.visible.set(3, 2, false);
+    state.memory.visible.set(3, 2, false);
     assert_eq!(aim_targets(&state, shot), [(5, 1)]);
 }
 
@@ -70,7 +70,7 @@ fn an_aim_says_why_it_cannot_be_taken() {
     see_everything(&mut state);
     let far = aim(&state, shot, (15, 1)).unwrap();
     assert_eq!(far.problem.as_deref(), Some("That is out of range."));
-    state.visible.set(3, 1, false);
+    state.memory.visible.set(3, 1, false);
     let hidden = aim(&state, shot, (3, 1)).unwrap();
     assert_eq!(hidden.problem.as_deref(), Some("You can't see that spot."));
 }

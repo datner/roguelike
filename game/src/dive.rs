@@ -643,9 +643,9 @@ fn enter(state: &mut GameState, next: Floor, place: Place) {
     state.map = next.map;
     state.rngs.map = next.map_stream;
     state.rngs.spawn = next.spawn_stream;
-    state.visible = Grid::new(width, height, false);
-    state.seen = Grid::new(width, height, false);
-    state.remembered_items = Grid::new(width, height, None);
+    state.memory.visible = Grid::new(width, height, false);
+    state.memory.seen = Grid::new(width, height, false);
+    state.memory.remembered_items = Grid::new(width, height, None);
     state.explore_slivers = false;
     state.place = place;
     state.vaults = next.vaults;
@@ -1070,14 +1070,18 @@ mod tests {
         let mut state = at_the_stairs(9);
         take_turn(&mut state, PlayerAction::Descend);
         let at = player_position(&state);
-        assert_eq!(state.seen.get(at.x, at.y), Some(&true), "seen on arrival");
+        assert_eq!(
+            state.memory.seen.get(at.x, at.y),
+            Some(&true),
+            "seen on arrival"
+        );
         let seen = (0..state.map.height)
             .flat_map(|y| (0..state.map.width).map(move |x| (x, y)))
-            .filter(|&(x, y)| state.seen.get(x, y) == Some(&true))
+            .filter(|&(x, y)| state.memory.seen.get(x, y) == Some(&true))
             .count();
         let visible = (0..state.map.height)
             .flat_map(|y| (0..state.map.width).map(move |x| (x, y)))
-            .filter(|&(x, y)| state.visible.get(x, y) == Some(&true))
+            .filter(|&(x, y)| state.memory.visible.get(x, y) == Some(&true))
             .count();
         assert_eq!(seen, visible, "nothing remembered from the floor above");
     }
@@ -1449,7 +1453,7 @@ mod tests {
         assert_eq!(health, 20 - 4);
         let at = player_position(&state);
         assert_eq!(
-            state.visible.get(at.x, at.y),
+            state.memory.visible.get(at.x, at.y),
             Some(&true),
             "it looks around on landing"
         );

@@ -294,7 +294,7 @@ fn attempt_as<V: crate::action::Reports>(
     let mut ctx = Ctx {
         world: &state.world,
         map: &state.map,
-        visible: &state.visible,
+        visible: &state.memory.visible,
         player: state.player,
         blueprints: &state.blueprints,
         now: state.now,
@@ -367,7 +367,7 @@ fn tell_to<E: Clone + 'static>(
     let mut ctx = Ctx {
         world: &state.world,
         map: &state.map,
-        visible: &state.visible,
+        visible: &state.memory.visible,
         player: state.player,
         blueprints: &state.blueprints,
         now: state.now,
@@ -521,7 +521,7 @@ pub(crate) fn dispatch<E: 'static>(
     let mut ctx = Ctx {
         world: &state.world,
         map: &state.map,
-        visible: &state.visible,
+        visible: &state.memory.visible,
         player: state.player,
         blueprints: &state.blueprints,
         now: state.now,

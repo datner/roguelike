@@ -123,7 +123,7 @@ fn ambushers(state: &GameState, opener: Entity, door: (i32, i32)) -> Vec<Entity>
                 && (at.x - door.0).abs().max((at.y - door.1).abs()) <= 1
                 && crate::side::enemies(world, opener, other)
                 && if opener == state.player {
-                    state.visible.get(at.x, at.y) != Some(&true)
+                    state.memory.visible.get(at.x, at.y) != Some(&true)
                 } else {
                     !crate::ai::perceives(&state.sight(), opener, me, other, *at)
                 }

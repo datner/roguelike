@@ -143,7 +143,7 @@ mod tests {
         assert_eq!(centre.sprite, tiles.id("player"));
 
         // Forget the view: what was seen is remembered, as glyphs.
-        state.visible = crate::map::Grid::new(state.map.width, state.map.height, false);
+        state.memory.visible = crate::map::Grid::new(state.map.width, state.map.height, false);
         let view = crate::state::render_view(&state, 40, 20);
         assert!((0..20).all(|y| (0..40).all(|x| view.get(x, y).unwrap().sprite.is_none())));
     }

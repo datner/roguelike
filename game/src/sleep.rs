@@ -163,12 +163,12 @@ pub(crate) fn seen_sleepers(state: &GameState, remembered: bool) -> Vec<(Entity,
         .without::<&Dead>()
         .iter()
         .filter(|&(entity, pos, _, _)| {
-            let in_view = state.visible.get(pos.x, pos.y) == Some(&true)
+            let in_view = state.memory.visible.get(pos.x, pos.y) == Some(&true)
                 && !crate::fov::hidden_in_grass(state, *pos);
             in_view
                 || (remembered
                     && (state.world.satisfies::<&Noted>(entity)
-                        || state.seen.get(pos.x, pos.y) == Some(&true)
+                        || state.memory.seen.get(pos.x, pos.y) == Some(&true)
                             && state.map.get(pos.x, pos.y) != Some(&crate::map::Tile::Grass)))
         })
         .map(|(entity, pos, seq, sleeps)| (*seq, entity, *pos, sleeps.map_or(0, |s| s.hears)))
@@ -219,7 +219,7 @@ pub fn hearing(state: &GameState, at: (i32, i32)) -> Vec<(i32, i32)> {
     let mut tiles = Vec::new();
     for y in at.1 - hears..=at.1 + hears {
         for x in at.0 - hears..=at.0 + hears {
-            if (x, y) != at && state.visible.get(x, y) == Some(&true) {
+            if (x, y) != at && state.memory.visible.get(x, y) == Some(&true) {
                 tiles.push((x, y));
             }
         }

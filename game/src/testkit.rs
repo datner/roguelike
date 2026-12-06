@@ -240,10 +240,10 @@ pub(crate) fn last_log(state: &GameState) -> &str {
 
 /// Everything on the map is in the player's view, for tests that aim.
 pub(crate) fn see_everything(state: &mut GameState) {
-    let (width, height) = (state.visible.width, state.visible.height);
+    let (width, height) = (state.memory.visible.width, state.memory.visible.height);
     for y in 0..height {
         for x in 0..width {
-            state.visible.set(x, y, true);
+            state.memory.visible.set(x, y, true);
         }
     }
 }

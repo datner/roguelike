@@ -42,7 +42,7 @@ pub(crate) fn sight(state: &mut GameState) {
         .without::<&Dead>()
         .iter()
         .filter(|&(entity, pos, ..)| {
-            entity != player && state.visible.get(pos.x, pos.y) == Some(&true)
+            entity != player && state.memory.visible.get(pos.x, pos.y) == Some(&true)
         })
         .map(|(_, _, name, _)| name.0.clone())
         .filter(|name| !sighted.0.contains(name))
@@ -133,7 +133,7 @@ pub struct Inspection {
 
 /// The creature (else the top item) at `at`, if the player can see it.
 pub fn inspect(state: &GameState, at: (i32, i32)) -> Option<Inspection> {
-    if state.visible.get(at.0, at.1) != Some(&true) {
+    if state.memory.visible.get(at.0, at.1) != Some(&true) {
         return None;
     }
     let world = &state.world;
@@ -290,7 +290,7 @@ pub fn look_targets(state: &GameState) -> Vec<(i32, i32)> {
         .iter()
         .filter(|&(entity, pos, _)| {
             entity != state.player
-                && state.visible.get(pos.x, pos.y) == Some(&true)
+                && state.memory.visible.get(pos.x, pos.y) == Some(&true)
                 && !crate::fov::hidden_in_grass(state, *pos)
         })
         .map(|(_, pos, _)| (pos.x, pos.y))
@@ -400,7 +400,7 @@ mod tests {
         state.give(player, skills);
         assert_eq!(look(&state).lines, ["health 8/8", "armor: slashing 2"]);
 
-        state.visible.set(3, 1, false);
+        state.memory.visible.set(3, 1, false);
         assert_eq!(inspect(&state, (3, 1)), None, "only what is in view");
     }
 

@@ -681,7 +681,7 @@ pub(crate) fn leave_yields(state: &mut GameState, dead: Entity) {
     let Some(yields) = state.world.get::<&Yields>(dead).ok().map(|y| y.0.clone()) else {
         return;
     };
-    let seen = state.visible.get(at.x, at.y) == Some(&true);
+    let seen = state.memory.visible.get(at.x, at.y) == Some(&true);
     let player = state.player;
     let scavenging = state.blueprints.skills().core().map(|core| core.scavenging);
     let level = scavenging.map_or(0, |skill| {

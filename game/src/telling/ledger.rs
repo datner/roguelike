@@ -265,7 +265,7 @@ fn foes_in_view(state: &GameState) -> Vec<(u64, (i32, i32))> {
         .iter()
         .filter(|&(other, pos, _)| {
             other != player
-                && state.visible.get(pos.x, pos.y) == Some(&true)
+                && state.memory.visible.get(pos.x, pos.y) == Some(&true)
                 && crate::side::enemies(world, player, other)
         })
         .map(|(_, pos, seq)| (seq.0, (pos.x, pos.y)))

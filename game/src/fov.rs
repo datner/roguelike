@@ -40,8 +40,8 @@ pub(crate) fn sight_radius(state: &GameState) -> i32 {
     held_light(&state.world, state.player).map_or(RADIUS, |light| light.radius.max(RADIUS))
 }
 
-/// Recomputes `state.visible` from the player's position, adds it to
-/// `state.seen`, and re-remembers the items on every visible tile. A player
+/// Recomputes `state.memory.visible` from the player's position, adds it to
+/// `state.memory.seen`, and re-remembers the items on every visible tile. A player
 /// without a position sees nothing.
 pub(crate) fn update(state: &mut GameState) {
     let origin = state
@@ -49,7 +49,7 @@ pub(crate) fn update(state: &mut GameState) {
         .get::<&Position>(state.player)
         .ok()
         .map(|pos| (pos.x, pos.y));
-    state.visible = match origin {
+    state.memory.visible = match origin {
         // A laid thing that obscures (smoke) blocks sight as a wall does and
         // is itself seen; AI sight reads this same view (ADR 0007).
         Some(origin) => scan(
@@ -62,9 +62,9 @@ pub(crate) fn update(state: &mut GameState) {
     };
     for y in 0..state.map.height {
         for x in 0..state.map.width {
-            if state.visible.get(x, y) == Some(&true) {
-                state.seen.set(x, y, true);
-                state.remembered_items.set(x, y, None);
+            if state.memory.visible.get(x, y) == Some(&true) {
+                state.memory.seen.set(x, y, true);
+                state.memory.remembered_items.set(x, y, None);
             }
         }
     }
@@ -73,12 +73,12 @@ pub(crate) fn update(state: &mut GameState) {
         .world
         .query::<(&Position, &Appearance, &SpawnSeq, &Item)>()
         .iter()
-        .filter(|(pos, ..)| state.visible.get(pos.x, pos.y) == Some(&true))
+        .filter(|(pos, ..)| state.memory.visible.get(pos.x, pos.y) == Some(&true))
         .map(|(pos, look, seq, _)| (*seq, *pos, look.clone()))
         .collect();
     in_view.sort_by_key(|(seq, ..)| *seq);
     for (_, pos, look) in in_view {
-        state.remembered_items.set(pos.x, pos.y, Some(look));
+        state.memory.remembered_items.set(pos.x, pos.y, Some(look));
     }
 }
 
@@ -272,8 +272,8 @@ mod tests {
         let mut state = crate::state::tests::bare_state();
         state.map.set(3, 1, Tile::Grass);
         state.run(crate::command::Command::UpdateFov);
-        assert_eq!(state.visible.get(3, 1), Some(&true));
-        assert_eq!(state.visible.get(5, 1), Some(&false));
+        assert_eq!(state.memory.visible.get(3, 1), Some(&true));
+        assert_eq!(state.memory.visible.get(5, 1), Some(&false));
     }
 
     #[test]

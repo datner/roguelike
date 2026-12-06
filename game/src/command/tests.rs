@@ -517,7 +517,7 @@ fn killing_a_creature_despawns_it_and_its_attachments() {
 #[test]
 fn blows_and_a_kill_the_player_sees_are_effects() {
     let (mut state, _, _) = facing_goblin(5);
-    state.visible.set(2, 1, true);
+    state.memory.visible.set(2, 1, true);
     bump_east(&mut state);
     bump_east(&mut state);
     let hit = Fx::Damage {

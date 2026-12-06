@@ -184,7 +184,13 @@ pub(crate) fn fired(
 }
 
 fn in_view(state: &GameState, actor: Entity, at: (i32, i32)) -> bool {
-    actor != state.player || state.visible.get(at.0, at.1).copied().unwrap_or(false)
+    actor != state.player
+        || state
+            .memory
+            .visible
+            .get(at.0, at.1)
+            .copied()
+            .unwrap_or(false)
 }
 
 /// An area technique's footprint: the shape's ground (`spell::cover`, so a

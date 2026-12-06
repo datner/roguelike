@@ -329,6 +329,6 @@ pub(crate) fn telegraphed(state: &GameState) -> Vec<(i32, i32)> {
     query
         .iter()
         .flat_map(|telegraph| telegraph.tiles.iter().copied())
-        .filter(|&(x, y)| state.visible.get(x, y) == Some(&true))
+        .filter(|&(x, y)| state.memory.visible.get(x, y) == Some(&true))
         .collect()
 }

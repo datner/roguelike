@@ -167,14 +167,14 @@ pub(crate) fn at(state: &mut GameState, entity: Entity, fx: impl FnOnce((i32, i3
     else {
         return;
     };
-    if state.visible.get(at.0, at.1) == Some(&true) {
+    if state.memory.visible.get(at.0, at.1) == Some(&true) {
         state.fx.push(fx(at));
     }
 }
 
 /// Whether the player sees `tile`.
 fn seen(state: &GameState, tile: (i32, i32)) -> bool {
-    state.visible.get(tile.0, tile.1) == Some(&true)
+    state.memory.visible.get(tile.0, tile.1) == Some(&true)
 }
 
 /// Records that `entity` went `from` its tile `to` another, if the player sees
@@ -345,8 +345,8 @@ mod tests {
         let mut state = bare_state();
         let seen = thing("seen").at(2, 1).make(&mut state);
         let unseen = thing("unseen").at(3, 1).make(&mut state);
-        state.visible.set(2, 1, true);
-        state.visible.set(3, 1, false);
+        state.memory.visible.set(2, 1, true);
+        state.memory.visible.set(3, 1, false);
         let hit = |at| Fx::Outcome {
             at,
             kind: Outcome::Miss,
@@ -391,7 +391,7 @@ mod tests {
         let mut state = bare_state();
         let player = state.player;
         let who = *state.world.get::<&SpawnSeq>(player).unwrap();
-        state.visible.set(1, 1, true);
+        state.memory.visible.set(1, 1, true);
         state.run(Command::from(Move {
             actor: player,
             dir: Dir::E,
@@ -407,7 +407,7 @@ mod tests {
         );
         // Neither end in view: the stream says nothing.
         for x in 1..5 {
-            state.visible.set(x, 1, false);
+            state.memory.visible.set(x, 1, false);
         }
         state.run(Command::from(Move {
             actor: player,
@@ -415,7 +415,7 @@ mod tests {
         }));
         assert!(take_fx(&mut state).is_empty());
         // Into view from out of it is seen.
-        state.visible.set(4, 1, true);
+        state.memory.visible.set(4, 1, true);
         state.run(Command::from(Move {
             actor: player,
             dir: Dir::E,
@@ -435,7 +435,7 @@ mod tests {
                 .hostile()
                 .make(&mut state);
             for x in 0..6 {
-                state.visible.set(x, 1, seen);
+                state.memory.visible.set(x, 1, seen);
             }
             for _ in 0..4 {
                 state.run(Command::from(Move {
@@ -457,7 +457,7 @@ mod tests {
 
     /// Two creatures `at` and a tile east of it, with nothing in view.
     fn unseen_pair(state: &mut GameState, at: (i32, i32)) -> (Entity, Entity) {
-        state.visible = crate::map::Grid::new(state.map.width, state.map.height, false);
+        state.memory.visible = crate::map::Grid::new(state.map.width, state.map.height, false);
         let look = crate::cell::Rgb(200, 200, 200);
         let one = thing("one").at(at.0, at.1).look('a', look).make(state);
         let other = thing("other")
@@ -501,7 +501,7 @@ mod tests {
     fn a_blow_in_view_is_shown_and_not_heard() {
         let mut state = bare_state();
         let (one, other) = unseen_pair(&mut state, (3, 1));
-        state.visible.set(4, 1, true);
+        state.memory.visible.set(4, 1, true);
         strike(&mut state, one, other, Weight::Light);
         let fx = take_fx(&mut state);
         assert!(matches!(fx[..], [Fx::Strike { .. }]), "{fx:?}");
@@ -528,8 +528,8 @@ mod tests {
             .with(Ripples)
             .make(&mut state);
         let plain = thing("plain").at(4, 1).with(health).make(&mut state);
-        state.visible.set(3, 1, true);
-        state.visible.set(4, 1, true);
+        state.memory.visible.set(3, 1, true);
+        state.memory.visible.set(4, 1, true);
         let rippled = |state: &mut GameState, target, cause, amount| {
             take_fx(state);
             state.run(
@@ -564,7 +564,7 @@ mod tests {
             assert!(!rippled(&mut state, plain, cause, 1), "no part: {cause:?}");
         }
         assert!(!rippled(&mut state, still, DamageCause::Fall, 5));
-        state.visible.set(3, 1, false);
+        state.memory.visible.set(3, 1, false);
         assert!(!rippled(&mut state, still, melee, 5), "out of sight");
     }
 

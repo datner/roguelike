@@ -983,7 +983,7 @@ mod openings {
         let mut state = state();
         crate::testkit::see_everything(&mut state);
         let target = goblin(&mut state, 3, 1);
-        state.visible.set(3, 1, false);
+        state.memory.visible.set(3, 1, false);
         reel(&mut state, target);
         assert!(opened(&mut state).is_empty());
     }

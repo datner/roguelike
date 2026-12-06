@@ -227,7 +227,7 @@ pub(crate) fn sign_in_view(state: &crate::state::GameState) -> bool {
             && placed
                 .things
                 .iter()
-                .any(|((x, y), _)| state.visible.get(*x, *y) == Some(&true))
+                .any(|((x, y), _)| state.memory.visible.get(*x, *y) == Some(&true))
     })
 }
 

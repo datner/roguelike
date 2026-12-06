@@ -906,7 +906,7 @@ pub(crate) mod tests {
             let p = state.world.get::<&crate::entity::Position>(player).unwrap();
             (p.x, p.y)
         };
-        state.visible.set(at.0, at.1, true);
+        state.memory.visible.set(at.0, at.1, true);
         state.fx.clear();
         let (unarmed, blunt) = (id(&state, "Unarmed"), id(&state, "Blunt"));
         gain(

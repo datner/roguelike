@@ -625,8 +625,8 @@ fn remembered_terrain_renders_dimmed_without_creatures() {
     }
     assert_eq!(player_position(&state), Position { x: 11, y: 1 });
     // (2, 1) was seen from the start and is now 9 tiles away.
-    assert_eq!(state.visible.get(2, 1), Some(&false));
-    assert_eq!(state.seen.get(2, 1), Some(&true));
+    assert_eq!(state.memory.visible.get(2, 1), Some(&false));
+    assert_eq!(state.memory.seen.get(2, 1), Some(&true));
     state.spawn(Spawn::blueprint("Goblin").at(2, 1)).unwrap();
 
     // The whole room fits, so screen and world coordinates agree.
@@ -668,8 +668,8 @@ fn a_held_torch_sees_further_and_warms_what_it_lights() {
 
     // Plain sight stops at 8 tiles; the torch reaches 11.
     assert_eq!(player_position(&state), Position { x: 1, y: 1 });
-    assert_eq!(state.visible.get(12, 1), Some(&true));
-    assert_eq!(state.visible.get(13, 1), Some(&false));
+    assert_eq!(state.memory.visible.get(12, 1), Some(&true));
+    assert_eq!(state.memory.visible.get(13, 1), Some(&false));
 
     let view = render_view(&state, 40, 20);
     let lit = view.get(10, 1).unwrap();
@@ -697,7 +697,7 @@ fn a_held_torch_sees_further_and_warms_what_it_lights() {
     // Out of hand, it lights nothing.
     crate::equipment::unequip(&mut state, player, torch);
     crate::time::take_turn(&mut state, PlayerAction::Wait);
-    assert_eq!(state.visible.get(12, 1), Some(&false));
+    assert_eq!(state.memory.visible.get(12, 1), Some(&false));
     let unlit = *render_view(&state, 40, 20).get(5, 1).unwrap();
     assert_eq!((unlit.fg, unlit.bg), (grey(&state, 5, 1), Rgb(0, 0, 0)));
 }
@@ -718,7 +718,7 @@ fn items_seen_are_remembered_dimmed_out_of_view() {
     for _ in 0..10 {
         crate::time::take_turn(&mut state, PlayerAction::Move(Dir::E));
     }
-    assert_eq!(state.visible.get(2, 1), Some(&false));
+    assert_eq!(state.memory.visible.get(2, 1), Some(&false));
 
     let remembered = *render_view(&state, 40, 20).get(2, 1).unwrap();
     assert_eq!((remembered.glyph, remembered.fg), ('/', Rgb(100, 50, 25)));
@@ -743,9 +743,10 @@ fn item_memory_is_only_updated_by_seeing_the_tile() {
     for _ in 0..10 {
         crate::time::take_turn(&mut state, PlayerAction::Move(Dir::W));
     }
-    assert_eq!(state.remembered_items.get(2, 1), Some(&None));
+    assert_eq!(state.memory.remembered_items.get(2, 1), Some(&None));
     assert!(
         state
+            .memory
             .remembered_items
             .get(2, 2)
             .is_some_and(Option::is_some)
@@ -892,7 +893,7 @@ fn a_hostile_out_of_view_tints_nothing() {
     let mut state = data_state();
     hostile_at(&mut state, "GoblinArcher", (6, 1));
     for x in 1..=6 {
-        state.visible.set(x, 1, false);
+        state.memory.visible.set(x, 1, false);
     }
     assert_eq!(bg_at(&state, (3, 1)), Rgb(0, 0, 0));
 }

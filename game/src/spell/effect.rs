@@ -96,7 +96,7 @@ pub(super) fn burn_grass(state: &mut GameState, tiles: &[(i32, i32)]) {
     for &(x, y) in tiles {
         if state.map.get(x, y) == Some(&Tile::Grass) {
             state.map.set(x, y, Tile::Floor);
-            seen |= state.visible.get(x, y) == Some(&true);
+            seen |= state.memory.visible.get(x, y) == Some(&true);
         }
     }
     if seen {

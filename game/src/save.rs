@@ -39,7 +39,7 @@ use crate::explore::ExploreItems;
 use crate::map::Grid;
 use crate::rng::Rngs;
 use crate::skill::{SkillBook, SkillId};
-use crate::state::{GameState, MessageLog, event_registry};
+use crate::state::{GameState, Memory, MessageLog, event_registry};
 use crate::style::StyleDef;
 use crate::technique::{Missing, Names, TechniqueDef};
 use crate::time::{Tick, Timer, Timers};
@@ -397,9 +397,9 @@ fn write(state: &GameState) -> Result<String, SaveError> {
         vaults: state.vaults.clone(),
         rngs: state.rngs.clone(),
         map: saved_grid(&state.map),
-        seen: saved_grid(&state.seen),
-        visible: saved_grid(&state.visible),
-        remembered_items: saved_grid(&state.remembered_items),
+        seen: saved_grid(&state.memory.seen),
+        visible: saved_grid(&state.memory.visible),
+        remembered_items: saved_grid(&state.memory.remembered_items),
         log: state.log.clone(),
         timers: SavedTimers {
             next_seq: state.timers.next_seq,
@@ -524,9 +524,11 @@ fn read(text: &str, blueprints: Blueprints) -> Result<GameState, LoadError> {
         resting: false,
         last_rest: None,
         death: None,
-        visible,
-        seen,
-        remembered_items,
+        memory: Memory {
+            visible,
+            seen,
+            remembered_items,
+        },
         next_spawn_seq: save.next_spawn_seq,
         explore_items: save.explore_items,
         explore_slivers: save.explore_slivers,
@@ -1031,7 +1033,7 @@ mod tests {
         let saved = to_ron(&state).unwrap();
         let loaded = from_ron(&saved, data_blueprints()).unwrap();
         assert_eq!(to_ron(&loaded).unwrap(), saved);
-        assert_eq!(loaded.visible, state.visible);
+        assert_eq!(loaded.memory.visible, state.memory.visible);
     }
 
     /// Steps the scheduler until no bleed is left; returns that tick.

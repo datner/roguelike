@@ -360,7 +360,7 @@ fn out_of_range_and_unseen_targets_are_refused() {
         check_cast(&state, player, spell, (9, 1)),
         Err("That is out of range.".to_string())
     );
-    state.visible.set(4, 1, false);
+    state.memory.visible.set(4, 1, false);
     assert_eq!(
         check_cast(&state, player, spell, (4, 1)),
         Err("You can't see that spot.".to_string())
@@ -1049,7 +1049,7 @@ fn cones_and_beams_take_a_direction_and_novas_take_nothing() {
         check_cast(&state, player, cone, (1, 1)),
         Err("You can't aim at yourself.".to_string())
     );
-    state.visible.set(30, 1, false);
+    state.memory.visible.set(30, 1, false);
     assert_eq!(
         check_cast(&state, player, cone, (30, 1)),
         Ok(()),
@@ -1245,7 +1245,7 @@ fn a_summoning_is_placed_not_thrown_and_needs_a_visible_spot() {
     let (mut state, call) = summoner(1);
     let player = state.player;
     goblin(&mut state, 2);
-    state.visible.set(4, 4, false);
+    state.memory.visible.set(4, 4, false);
     assert_eq!(
         check_cast(&state, player, call, (4, 4)),
         Err("You can't see that spot.".to_string())

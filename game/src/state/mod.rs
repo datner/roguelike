@@ -37,6 +37,33 @@ const CREATURE_ARROWS: std::ops::RangeInclusive<usize> = 3..=8;
 /// leaving the starting spot.
 pub const ITEM_MIN_DISTANCE: i32 = 4;
 
+/// The player's view of a floor: written only by view updates, read for
+/// drawing and perception. One struct, so that they move together is in the
+/// type.
+pub struct Memory {
+    /// Tiles the player sees now: the visible set, as one flag per tile.
+    /// Recomputed once per player turn (`Command::UpdateFov`), never per
+    /// actor (ADR 0007).
+    pub visible: Grid<bool>,
+    /// Tiles the player has ever seen; their terrain is remembered.
+    pub seen: Grid<bool>,
+    /// The item last seen on each tile, drawn dimmed while out of view.
+    /// Refreshed only for visible tiles, so it goes stale like the
+    /// player's memory would.
+    pub remembered_items: Grid<Option<crate::entity::Appearance>>,
+}
+
+impl Memory {
+    /// A player who has seen nothing of `map`.
+    pub fn unseen(map: &Map) -> Self {
+        Self {
+            visible: Grid::new(map.width, map.height, false),
+            seen: Grid::new(map.width, map.height, false),
+            remembered_items: Grid::new(map.width, map.height, None),
+        }
+    }
+}
+
 pub struct GameState {
     pub(crate) world: World,
     pub map: Map,
@@ -74,16 +101,8 @@ pub struct GameState {
     /// How the player died, once they have. Not saved: a dead character's
     /// save is gone.
     pub(crate) death: Option<crate::view::DeathView>,
-    /// Tiles the player sees now: the visible set, as one flag per tile.
-    /// Recomputed once per player turn (`Command::UpdateFov`), never per
-    /// actor (ADR 0007).
-    pub visible: Grid<bool>,
-    /// Tiles the player has ever seen; their terrain is remembered.
-    pub seen: Grid<bool>,
-    /// The item last seen on each tile, drawn dimmed while out of view.
-    /// Refreshed only for visible tiles, so it goes stale like the
-    /// player's memory would.
-    pub remembered_items: Grid<Option<crate::entity::Appearance>>,
+    /// What the player sees now and remembers of this floor.
+    pub memory: Memory,
     pub(crate) next_spawn_seq: u64,
     /// What auto-explore does on reaching a floor item. A player setting,
     /// but it decides actions, so it is game state and saved.
@@ -129,7 +148,7 @@ impl GameState {
         crate::fov::Sight {
             world: &self.world,
             map: &self.map,
-            visible: &self.visible,
+            visible: &self.memory.visible,
             player: self.player,
         }
     }
@@ -280,8 +299,7 @@ impl GameState {
         blueprints: Blueprints,
         origin: Option<&str>,
     ) -> Result<Self, BlueprintError> {
-        let unseen = Grid::new(map.width, map.height, false);
-        let no_items = Grid::new(map.width, map.height, None);
+        let memory = Memory::unseen(&map);
         // The first dungeon until the caller says where this is.
         let first_phase = blueprints
             .phases()
@@ -318,9 +336,7 @@ impl GameState {
             resting: false,
             last_rest: None,
             death: None,
-            visible: unseen.clone(),
-            seen: unseen,
-            remembered_items: no_items,
+            memory,
             next_spawn_seq: 0,
             explore_items: ExploreItems::default(),
             explore_slivers: false,

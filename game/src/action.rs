@@ -566,7 +566,7 @@ pub(crate) fn consider<V: Verb>(state: &GameState, action: &Action, verb: V) -> 
     let mut ctx = Ctx {
         world: &state.world,
         map: &state.map,
-        visible: &state.visible,
+        visible: &state.memory.visible,
         player: state.player,
         blueprints: &state.blueprints,
         now: state.now,

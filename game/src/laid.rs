@@ -166,7 +166,7 @@ mod tests {
     }
 
     fn sees(state: &GameState, at: (i32, i32)) -> bool {
-        state.visible.get(at.0, at.1) == Some(&true)
+        state.memory.visible.get(at.0, at.1) == Some(&true)
     }
 
     #[test]

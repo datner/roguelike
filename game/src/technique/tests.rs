@@ -183,7 +183,7 @@ fn a_step_onto_a_marked_tile_is_warned_and_others_are_not() {
     *state.world.get::<&mut Position>(player).unwrap() = Position { x: 4, y: 1 };
     assert!(step_warning(&state, Dir::W).is_some(), "into the swing");
     assert_eq!(step_warning(&state, Dir::E), None, "away from it");
-    state.visible.set(3, 1, false);
+    state.memory.visible.set(3, 1, false);
     assert_eq!(step_warning(&state, Dir::W), None, "not in view");
 }
 
@@ -573,9 +573,9 @@ fn a_lunge_is_one_leap_and_a_shove_is_one_shoved_move() {
     sure_hits(&mut state, player);
     let goblin = goblin(&mut state, (3, 1));
     let it = *state.world.get::<&SpawnSeq>(goblin).unwrap();
-    state.visible.set(1, 1, true);
-    state.visible.set(2, 1, true);
-    state.visible.set(3, 1, true);
+    state.memory.visible.set(1, 1, true);
+    state.memory.visible.set(2, 1, true);
+    state.memory.visible.set(3, 1, true);
     take_fx(&mut state);
 
     perform(&mut state, technique, (3, 1));
@@ -594,7 +594,7 @@ fn a_lunge_is_one_leap_and_a_shove_is_one_shoved_move() {
     );
 
     for tile in 1..7 {
-        state.visible.set(tile, 1, true);
+        state.memory.visible.set(tile, 1, true);
     }
     shove(&mut state, player, goblin, 2);
     assert_eq!(

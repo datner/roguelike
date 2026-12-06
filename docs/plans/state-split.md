@@ -3,7 +3,7 @@ title: state-split
 permalink: roguelike/plans/state-split
 type: plan
 status: open
-open_slices: 3
+open_slices: 2
 ---
 
 # Plan: state-split
@@ -31,7 +31,7 @@ After this plan each kind is one field with a name, the save file keeps its exac
 
 ## Slices
 
-### 1. The player's memory into `Memory` — open (development)
+### 1. The player's memory into `Memory` — done (development)
 
 Needs: none
 

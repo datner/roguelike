@@ -502,7 +502,7 @@ fn to_chokepoint(state: &mut GameState) -> bool {
             .query::<(Entity, &Position)>()
             .without::<&Dead>();
         for (entity, pos) in query.iter() {
-            if state.visible.get(pos.x, pos.y) == Some(&true)
+            if state.memory.visible.get(pos.x, pos.y) == Some(&true)
                 && crate::ranged::distance(from, (pos.x, pos.y)) <= GROUP_RANGE
                 && crate::side::enemies(&state.world, player, entity)
                 && crate::ai::threatens(state, entity, here)
@@ -706,7 +706,7 @@ fn flee(
             .query::<(Entity, &Position)>()
             .without::<&Dead>();
         for (entity, pos) in query.iter() {
-            if state.visible.get(pos.x, pos.y) == Some(&true)
+            if state.memory.visible.get(pos.x, pos.y) == Some(&true)
                 && crate::side::enemies(&state.world, player, entity)
                 && crate::ai::threatens(state, entity, here)
             {
@@ -810,7 +810,7 @@ fn flee_step(
             .all(|view| view.get(at.0, at.1) != Some(&true))
     };
     let reachable = |at: (i32, i32)| {
-        state.seen.get(at.0, at.1) == Some(&true)
+        state.memory.seen.get(at.0, at.1) == Some(&true)
             && crate::ai::passable(state, player, Position { x: at.0, y: at.1 })
             && !(clear
                 && foes
@@ -849,8 +849,9 @@ fn stairs_after_flees(state: &GameState, build: &Build, run: &FloorRun) -> Optio
     }
     (0..state.map.height).find_map(|y| {
         (0..state.map.width).find_map(|x| {
-            (state.seen.get(x, y) == Some(&true) && state.map.get(x, y) == Some(&Tile::StairsDown))
-                .then_some((x, y))
+            (state.memory.seen.get(x, y) == Some(&true)
+                && state.map.get(x, y) == Some(&Tile::StairsDown))
+            .then_some((x, y))
         })
     })
 }
@@ -917,7 +918,7 @@ fn gather_missiles(state: &mut GameState, build: &Build) -> bool {
         .query::<(Entity, &Position, &crate::entity::Ammo)>()
         .without::<&crate::entity::Left>()
         .iter()
-        .filter(|&(_, pos, _)| state.visible.get(pos.x, pos.y) == Some(&true))
+        .filter(|&(_, pos, _)| state.memory.visible.get(pos.x, pos.y) == Some(&true))
         .map(|(entity, pos, _)| (entity, (pos.x, pos.y)))
         .collect();
     let Some(&(_, to)) = lying
@@ -1008,7 +1009,7 @@ fn nearest_enemy(state: &GameState, ignored: &[Entity]) -> Option<Entity> {
         .iter()
         .filter(|&(entity, pos)| {
             !ignored.contains(&entity)
-                && state.visible.get(pos.x, pos.y) == Some(&true)
+                && state.memory.visible.get(pos.x, pos.y) == Some(&true)
                 && !crate::fov::hidden_in_grass(state, *pos)
                 && crate::side::enemies(&state.world, state.player, entity)
                 && crate::ai::threatens(
@@ -1223,7 +1224,7 @@ mod tests {
         for y in 0..state.map.height {
             for x in 0..state.map.width {
                 if state.map.get(x, y) == Some(&Tile::Floor) {
-                    state.seen.set(x, y, true);
+                    state.memory.seen.set(x, y, true);
                 }
             }
         }
@@ -1298,7 +1299,7 @@ mod tests {
         let mut state = hurt_beside_a_goblin((5, 4));
         despawn_enemies(&mut state);
         state.map.set(2, 2, Tile::StairsDown);
-        state.seen.set(2, 2, true);
+        state.memory.seen.set(2, 2, true);
         let mut run = FloorRun {
             flees: FLEES_PER_FLOOR - 1,
             ..FloorRun::default()

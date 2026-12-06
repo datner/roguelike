@@ -123,7 +123,7 @@ pub fn lay_pit(state: &mut GameState, at: (i32, i32)) -> (i32, i32) {
     }
     for y in at.1 - 8..at.1 + h + 8 {
         for x in at.0 - 8..at.0 + w + 8 {
-            state.seen.set(x, y, false);
+            state.memory.seen.set(x, y, false);
         }
     }
     for y in 0..h {
@@ -138,7 +138,7 @@ pub fn lay_pit(state: &mut GameState, at: (i32, i32)) -> (i32, i32) {
                 Tile::Floor
             };
             state.map.set(at.0 + x, at.1 + y, tile);
-            state.seen.set(at.0 + x, at.1 + y, true);
+            state.memory.seen.set(at.0 + x, at.1 + y, true);
         }
     }
     (at.0 + 4, at.1 + h / 2)
@@ -174,7 +174,7 @@ pub fn lay_shapes(state: &mut GameState, at: (i32, i32), seed: u64) -> (i32, i32
     // holds the arena and nothing outside its walls.
     for y in at.1 - 8..at.1 + h + 8 {
         for x in at.0 - 8..at.0 + w + 8 {
-            state.seen.set(x, y, false);
+            state.memory.seen.set(x, y, false);
         }
     }
     let rooms = [
@@ -190,7 +190,7 @@ pub fn lay_shapes(state: &mut GameState, at: (i32, i32), seed: u64) -> (i32, i32
                 let Some(&t) = room.get(x, y) else { continue };
                 let (wx, wy) = (at.0 + cx * STRIDE.0 + x, at.1 + cy * STRIDE.1 + y);
                 state.map.set(wx, wy, t);
-                state.seen.set(wx, wy, true);
+                state.memory.seen.set(wx, wy, true);
             }
         }
     }
@@ -255,7 +255,7 @@ pub fn sleeping_group_toward(
         far((x, y), me) >= from
             && crate::map::Tile::is_open(state.map.get(x, y))
             && crate::map::Tile::is_transparent(state.map.get(x, y))
-            && state.visible.get(x, y) == Some(&true)
+            && state.memory.visible.get(x, y) == Some(&true)
             && !crate::spell::occupied(&state.world, (x, y))
     };
     // Tiles round `center` from ring `start` outward, each ring by rows.

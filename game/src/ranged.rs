@@ -334,7 +334,14 @@ pub(crate) fn check_range(
     if distance(from, at) > range {
         return Err("That is out of range.".to_string());
     }
-    if actor == state.player && !state.visible.get(at.0, at.1).copied().unwrap_or(false) {
+    if actor == state.player
+        && !state
+            .memory
+            .visible
+            .get(at.0, at.1)
+            .copied()
+            .unwrap_or(false)
+    {
         return Err("You can't see that spot.".to_string());
     }
     Ok(())

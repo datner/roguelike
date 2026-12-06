@@ -256,7 +256,7 @@ fn what_a_blow_did_is_an_effect_where_the_player_sees() {
         .world
         .insert_one(dummy, crate::entity::Position { x: 5, y: 5 })
         .unwrap();
-    state.visible.set(5, 5, true);
+    state.memory.visible.set(5, 5, true);
     state.run(
         Damage {
             target: dummy,
@@ -272,7 +272,7 @@ fn what_a_blow_did_is_an_effect_where_the_player_sees() {
         fx::take_fx(&mut state),
         [outcome(fx::Outcome::Absorbed), outcome(fx::Outcome::Miss)]
     );
-    state.visible.set(5, 5, false);
+    state.memory.visible.set(5, 5, false);
     announce(&mut state, player, dummy, Outcome::Graze, "");
     assert!(fx::take_fx(&mut state).is_empty(), "unseen");
 }
