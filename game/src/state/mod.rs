@@ -1,0 +1,379 @@
+//! `GameState`, the message log, and `render_view`, which turns what the player knows into a `Grid<Cell>`.
+
+use std::collections::VecDeque;
+
+use hecs::{Entity, World};
+
+use crate::blueprint::{BlueprintError, Blueprints};
+use crate::command::Command;
+use crate::entity::{Energy, Position, SpawnSeq, Speed};
+use crate::event::EventRegistry;
+use crate::explore::ExploreItems;
+use crate::holding;
+use crate::map::{Grid, Map};
+use crate::rng::Rngs;
+use crate::time::{Tick, Timers};
+
+mod log;
+mod mutation;
+mod populate;
+mod render;
+
+pub(crate) use log::Stamp;
+pub use log::{LineClass, LineKind, Mark, MessageLog};
+pub use render::{INTENT_BG, TELEGRAPH_BG, figure_cell, render_view};
+pub(crate) use render::{creatures, glyph_of, mounted, render_ground};
+
+/// Closest a creature may start to the player, in steps.
+pub const CREATURE_MIN_DISTANCE: i32 = 12;
+/// How far from its anchor, in walking steps, a group's members may stand.
+pub const GROUP_RADIUS: i32 = 4;
+
+/// Arrows the player starts with in their quiver.
+pub const STARTING_ARROWS: usize = 12;
+/// Arrows in a creature's quiver when it is placed on a floor, drawn.
+const CREATURE_ARROWS: std::ops::RangeInclusive<usize> = 3..=8;
+/// Closest an item may start to the player, in steps, so finding one means
+/// leaving the starting spot.
+pub const ITEM_MIN_DISTANCE: i32 = 4;
+
+pub struct GameState {
+    pub(crate) world: World,
+    pub map: Map,
+    pub log: MessageLog,
+    /// One stream per subsystem (ADR 0005).
+    pub rngs: Rngs,
+    pub(crate) commands: VecDeque<Command>,
+    /// What an action sets off (a riposte): taken only once `commands` is
+    /// drained, so it resolves after the action's last entry and finds what
+    /// the action left (ADR 0036). Never saved: empty between turns.
+    pub(crate) set_off: VecDeque<Command>,
+    /// The actions the turn being resolved has caused (ADR 0037); empty
+    /// between turns, never saved.
+    pub(crate) turn: crate::action::Turn,
+    /// Creatures marked `Dead` whose despawn waits for the queue to drain
+    /// (`apply_commands` flushes it in push order), so every queued command
+    /// still names a live id. Empty between turns, never saved.
+    pub(crate) reaping: Vec<Entity>,
+    pub(crate) events: EventRegistry,
+    pub blueprints: Blueprints,
+    pub(crate) player: Entity,
+    pub seed: u64,
+    /// The global clock (ADR 0006).
+    pub now: Tick,
+    pub timers: Timers,
+    /// Set when the player dies; the scheduler stops and input is ignored.
+    pub game_over: bool,
+    /// What last hurt the player, as it reads ("the goblin's blow"), and by
+    /// how much: what a death names (docs/plans/legibility.md). The third is whether it was a fall, the fourth whether it was a bleed. Not saved.
+    pub(crate) last_hurt: Option<(String, i32, bool, bool)>,
+    /// Whether a turn of rest (`rest::rest_step`) is being taken, and the turn
+    /// the last one ended: what a death says of rest (`DeathView`). Not saved.
+    pub(crate) resting: bool,
+    pub(crate) last_rest: Option<u64>,
+    /// How the player died, once they have. Not saved: a dead character's
+    /// save is gone.
+    pub(crate) death: Option<crate::view::DeathView>,
+    /// Tiles the player sees now: the visible set, as one flag per tile.
+    /// Recomputed once per player turn (`Command::UpdateFov`), never per
+    /// actor (ADR 0007).
+    pub visible: Grid<bool>,
+    /// Tiles the player has ever seen; their terrain is remembered.
+    pub seen: Grid<bool>,
+    /// The item last seen on each tile, drawn dimmed while out of view.
+    /// Refreshed only for visible tiles, so it goes stale like the
+    /// player's memory would.
+    pub remembered_items: Grid<Option<crate::entity::Appearance>>,
+    pub(crate) next_spawn_seq: u64,
+    /// What auto-explore does on reaching a floor item. A player setting,
+    /// but it decides actions, so it is game state and saved.
+    pub explore_items: ExploreItems,
+    /// Whether auto-explore has ended its first pass on this floor, which
+    /// leaves slivers once the stairs are known: from then on it explores
+    /// them too. Reset with each new floor.
+    pub explore_slivers: bool,
+    /// Which floor of which dive the player is on, or camp (`dive`).
+    pub place: crate::dive::Place,
+    /// Dives started, so each gets its own floors.
+    pub dives: u32,
+    /// The phase the next dive will be in, chosen at camp (`phase`).
+    pub phase: String,
+    /// The keys of the hints this character, and the lineage before them, has been
+    /// shown (`hint.rs`). Saved, and written into the `Record`.
+    pub(crate) hints: std::collections::BTreeSet<String>,
+    /// Relic blueprint names (`Made`) this character brought home, oldest first, each once. Saved, and written into the `Record`.
+    pub(crate) brought_home: Vec<String>,
+    /// The guardians this lineage has met on a bottom (`bottom.rs`), by blueprint name. Saved,
+    /// and written into the `Record`.
+    pub(crate) met_guardians: std::collections::BTreeSet<String>,
+    /// The relics any life of this lineage brought home (`Record.brought_home`), by blueprint
+    /// name. Saved; `brought_home` stays this life's only.
+    pub(crate) known_relics: std::collections::BTreeSet<String>,
+    /// The camp's `first_dive` still binds this character: they are a lineage's first and have
+    /// not yet come home from a dive. Saved; cleared where a dive ends at camp.
+    pub(crate) first_dive_fixed: bool,
+    /// Look only, never saved: draw under `Palette::BASELINE` whatever the
+    /// phase grades, so a shot of light shows a light's own tint. A shot sets it.
+    pub baseline: bool,
+    /// The vaults stamped on this floor (`vault.rs`): their things are placed, and their
+    /// footprints kept clear of encounters. Saved.
+    pub(crate) vaults: Vec<crate::vault::Placed>,
+    /// Effects since the frontend last took them, for animation only:
+    /// never read by the simulation, never saved (ADR 0022).
+    pub(crate) fx: Vec<crate::fx::Fx>,
+}
+
+impl GameState {
+    /// The player's view, for perception (ADR 0038).
+    pub(crate) fn sight(&self) -> crate::fov::Sight<'_> {
+        crate::fov::Sight {
+            world: &self.world,
+            map: &self.map,
+            visible: &self.visible,
+            player: self.player,
+        }
+    }
+
+    /// The first floor of the first dungeon (`dive::build`), filled from
+    /// the dungeon's spawn table by the spawn stream.
+    pub fn new(seed: u64, blueprints: Blueprints) -> Result<Self, BlueprintError> {
+        Self::new_as(seed, blueprints, None)
+    }
+
+    /// `new`, the player starting as `origin` (a key in `data/origins.ron`;
+    /// `None` for the first). The world is the same for every origin.
+    pub fn new_as(
+        seed: u64,
+        blueprints: Blueprints,
+        origin: Option<&str>,
+    ) -> Result<Self, BlueprintError> {
+        Self::new_in_lineage(seed, blueprints, origin, &[])
+    }
+
+    /// `new_as`, finding at camp the ruins of the lineage's past lives
+    /// (`records`, newest first; docs/plans/legacy.md). Records are an input
+    /// like the seed: the same ones give the same game.
+    pub fn new_in_lineage(
+        seed: u64,
+        blueprints: Blueprints,
+        origin: Option<&str>,
+        records: &[crate::legacy::Record],
+    ) -> Result<Self, BlueprintError> {
+        let mut state = Self::bare_as(seed, blueprints, origin)?;
+        // What an earlier life was shown, this one has seen.
+        state.hints.extend(
+            records
+                .iter()
+                .flat_map(|record| record.hints.iter().cloned()),
+        );
+        // What an earlier life met and brought home, this one knows.
+        state.met_guardians.extend(
+            records
+                .iter()
+                .flat_map(|record| record.met_guardians.iter().cloned()),
+        );
+        state.known_relics.extend(
+            records
+                .iter()
+                .flat_map(|record| record.brought_home.iter().cloned()),
+        );
+        // A lineage's first character is held to the camp's first dive.
+        state.first_dive_fixed = records.is_empty();
+        state.populate()?;
+        crate::legacy::build_ruins(&mut state, records)?;
+        let deepest = crate::legacy::deepest(records);
+        state.give(state.player, deepest);
+        let bar = crate::legacy::bar(&state.blueprints, records);
+        state.give(state.player, bar);
+        Ok(state)
+    }
+
+    /// How the character is referred to when told about (docs/plans/telling.md), chosen
+    /// with their name before play.
+    pub fn set_pronoun(&mut self, pronoun: crate::entity::Pronoun) {
+        self.give(self.player, pronoun);
+    }
+
+    /// Just the starting place and the player: camp if the content has one,
+    /// else the first dungeon's first floor, on its stairs up. No other
+    /// entities.
+    pub fn bare(seed: u64, blueprints: Blueprints) -> Result<Self, BlueprintError> {
+        Self::bare_as(seed, blueprints, None)
+    }
+
+    /// Lifts the camp's first-dive fix: for the bench and tests that start a game and then
+    /// take any entrance or phase. Content lifts it for everyone by dropping `first_dive`.
+    pub fn lift_first_dive(&mut self) {
+        self.first_dive_fixed = false;
+    }
+
+    /// A developer's shortcut (`gui --bottom`): dives straight to a bottom
+    /// and stands the player beside its guardian (`dive::to_bottom`).
+    pub fn to_bottom(&mut self) -> bool {
+        crate::dive::to_bottom(self)
+    }
+
+    /// `bare`, the player starting as `origin`.
+    pub fn bare_as(
+        seed: u64,
+        blueprints: Blueprints,
+        origin: Option<&str>,
+    ) -> Result<Self, BlueprintError> {
+        if let Some(camp) = blueprints.camp() {
+            let start = crate::dive::start(seed, camp);
+            let mut rngs = Rngs::new(seed, 0);
+            rngs.map = start.map_stream;
+            rngs.spawn = start.spawn_stream;
+            let (x, y) = start.arrival;
+            let mut state =
+                Self::with_map(seed, rngs, start.map, Position { x, y }, blueprints, origin)?;
+            state.place = crate::dive::Place::Camp;
+            return Ok(state);
+        }
+        let dungeon = blueprints
+            .first_dungeon()
+            .ok_or(BlueprintError::NoDungeon)?
+            .to_string();
+        let found = blueprints
+            .dungeon(&dungeon)
+            .ok_or(BlueprintError::NoDungeon)?
+            .clone();
+        let phase = blueprints
+            .phases()
+            .first()
+            .map(|phase| phase.key.clone())
+            .unwrap_or_default();
+        let floor = crate::dive::build(
+            seed,
+            &found,
+            &dungeon,
+            &phase,
+            1,
+            1,
+            Some(&crate::dive::Stamp {
+                vaults: blueprints.vaults(),
+                rarities: blueprints.rarities(),
+                first: false,
+            }),
+        );
+        let mut rngs = Rngs::new(seed, 0);
+        rngs.map = floor.map_stream;
+        rngs.spawn = floor.spawn_stream;
+        let (x, y) = floor.arrival;
+        let mut state =
+            Self::with_map(seed, rngs, floor.map, Position { x, y }, blueprints, origin)?;
+        state.vaults = floor.vaults;
+        state.place = crate::dive::Place::Floor {
+            dungeon,
+            phase,
+            dive: 1,
+            floor: 1,
+        };
+        Ok(state)
+    }
+
+    pub(crate) fn with_map(
+        seed: u64,
+        rngs: Rngs,
+        map: Map,
+        player_at: Position,
+        blueprints: Blueprints,
+        origin: Option<&str>,
+    ) -> Result<Self, BlueprintError> {
+        let unseen = Grid::new(map.width, map.height, false);
+        let no_items = Grid::new(map.width, map.height, None);
+        // The first dungeon until the caller says where this is.
+        let first_phase = blueprints
+            .phases()
+            .first()
+            .map(|phase| phase.key.clone())
+            .unwrap_or_default();
+        let place = crate::dive::Place::Floor {
+            dungeon: blueprints.first_dungeon().unwrap_or_default().to_string(),
+            phase: first_phase.clone(),
+            dive: 1,
+            floor: 1,
+        };
+
+        let mut log = MessageLog::default();
+        log.push(format!("Seed: {seed}"));
+
+        let mut state = Self {
+            world: World::new(),
+            map,
+            log,
+            rngs,
+            commands: VecDeque::new(),
+            set_off: VecDeque::new(),
+            turn: crate::action::Turn::default(),
+            reaping: Vec::new(),
+            events: event_registry(),
+            blueprints,
+            player: Entity::DANGLING,
+            seed,
+            now: Tick::default(),
+            timers: Timers::default(),
+            game_over: false,
+            last_hurt: None,
+            resting: false,
+            last_rest: None,
+            death: None,
+            visible: unseen.clone(),
+            seen: unseen,
+            remembered_items: no_items,
+            next_spawn_seq: 0,
+            explore_items: ExploreItems::default(),
+            explore_slivers: false,
+            place,
+            dives: 0,
+            phase: first_phase,
+            hints: std::collections::BTreeSet::new(),
+            brought_home: Vec::new(),
+            met_guardians: std::collections::BTreeSet::new(),
+            known_relics: std::collections::BTreeSet::new(),
+            first_dive_fixed: false,
+            baseline: false,
+            vaults: Vec::new(),
+            fx: Vec::new(),
+        };
+        state.player = state.spawn_player(origin, player_at)?;
+        state.give(state.player, crate::telling::Ledger::default());
+        state.stock_quivers()?;
+        crate::fov::update(&mut state);
+        Ok(state)
+    }
+
+    /// Owner first, then its equipment depth-first, matching save order.
+    fn register(&mut self, entity: Entity) {
+        let seq = SpawnSeq(self.next_spawn_seq);
+        self.next_spawn_seq += 1;
+        // Inserting into an entity spawned just before cannot fail.
+        if self.world.satisfies::<&Speed>(entity) {
+            self.give_all(entity, (seq, Energy(0)));
+        } else {
+            self.give(entity, seq);
+        }
+        for item in holding::attached(&self.world, entity) {
+            self.register(item);
+        }
+    }
+}
+
+/// Every event handler in the game. Handlers are code, so a loaded save
+/// rebuilds this rather than persisting it.
+pub(crate) fn event_registry() -> EventRegistry {
+    let mut events = EventRegistry::new();
+    crate::combat::register(&mut events);
+    crate::spell::register(&mut events);
+    crate::style::register(&mut events);
+    crate::sleep::register(&mut events);
+    crate::ai::register(&mut events);
+    crate::laid::register(&mut events);
+    crate::opportunity::register(&mut events);
+    #[cfg(test)]
+    crate::testkit::register(&mut events);
+    events
+}
+
+#[cfg(test)]
+pub(crate) mod tests;

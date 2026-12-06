@@ -1,0 +1,334 @@
+//! Filling a floor from the dungeon's spawn table and its vaults.
+
+use rand::RngExt;
+use rand_pcg::Pcg64;
+
+use crate::dungeon::{Encounter, Spot};
+use crate::entity::{Position, Quiver};
+use crate::map::choose_spawn_position;
+use crate::spawn::Spawn;
+use crate::state::GameState;
+
+impl GameState {
+    /// Arrows in the player's quiver at the start: a bow is no use without,
+    /// and no RNG is drawn, so seeded worlds are unchanged by it.
+    pub(crate) fn stock_quivers(&mut self) -> Result<(), crate::blueprint::BlueprintError> {
+        self.stock_quivers_of(self.player, crate::state::STARTING_ARROWS)
+    }
+
+    fn quivers_of(&self, holder: hecs::Entity) -> Vec<hecs::Entity> {
+        crate::equipment::equipped(&self.world, holder)
+            .into_iter()
+            .map(|(item, _)| item)
+            .filter(|&item| self.world.satisfies::<&Quiver>(item))
+            .collect()
+    }
+
+    /// `count` arrows in each quiver `holder` wears.
+    pub(crate) fn stock_quivers_of(
+        &mut self,
+        holder: hecs::Entity,
+        count: usize,
+    ) -> Result<(), crate::blueprint::BlueprintError> {
+        for quiver in self.quivers_of(holder) {
+            for _ in 0..count {
+                self.spawn(Spawn::blueprint("Arrow").carried_by(quiver))?;
+            }
+        }
+        Ok(())
+    }
+
+    pub(crate) fn populate(&mut self) -> Result<(), crate::blueprint::BlueprintError> {
+        let Ok(from) = self
+            .world
+            .get::<&Position>(self.player)
+            .map(|pos| (pos.x, pos.y))
+        else {
+            return Ok(());
+        };
+        let crate::dive::Place::Floor {
+            dungeon,
+            phase,
+            floor,
+            dive,
+            ..
+        } = &self.place
+        else {
+            // `first_dive_fixed` is set only for a lineage's first character and
+            // cleared on coming home, so the one-armed man is met once.
+            let first = self.first_dive_fixed;
+            let lines = self
+                .blueprints
+                .camp()
+                .map(|camp| camp.arrival_lines(first))
+                .unwrap_or_default();
+            for line in lines {
+                self.log.push(line);
+            }
+            return Ok(());
+        };
+        let (floor, phase, dive, dungeon_key) = (*floor, phase.clone(), *dive, dungeon.clone());
+        let Some(dungeon) = self.blueprints.dungeon(&dungeon_key).cloned() else {
+            return Ok(());
+        };
+        // A placed vault's things stand where its layout put them, before any encounter.
+        let things: Vec<_> = self
+            .vaults
+            .iter()
+            .enumerate()
+            .flat_map(|(group, placed)| {
+                placed
+                    .things
+                    .iter()
+                    .map(move |(at, thing)| (group, *at, thing.clone()))
+            })
+            .collect();
+        let here = crate::find::Here {
+            dungeon: dungeon_key.clone(),
+            floor,
+            phase: phase.clone(),
+        };
+        for (group, (x, y), thing) in things {
+            let spawned = if let Some(name) = &thing.blueprint {
+                self.spawn(Spawn::blueprint(name).at(x, y))?
+            } else if let Some(roll) = &thing.find {
+                let Some(found) =
+                    crate::find::found(self, &here, roll.least.as_deref(), &roll.tags, (x, y))
+                else {
+                    continue;
+                };
+                if thing.offered {
+                    let group = u32::try_from(group).unwrap_or(u32::MAX);
+                    self.give(found, crate::entity::Offered(group));
+                }
+                found
+            } else {
+                continue;
+            };
+            if thing.asleep && self.world.satisfies::<&crate::entity::Sleeps>(spawned) {
+                self.give(spawned, crate::entity::Dozing);
+            }
+        }
+        for encounter in dungeon
+            .encounters
+            .iter()
+            .filter(|e| e.stands_on(&dungeon, &phase, floor))
+        {
+            for _ in 0..encounter.on_floor(floor) {
+                if !self.place(encounter, from)? {
+                    break;
+                }
+            }
+        }
+        // After the creatures, so adding items leaves their placement alone;
+        // named finds after the rest, likewise.
+        let here: Vec<_> = dungeon
+            .items
+            .iter()
+            .filter(|scatter| scatter.stands_on(&dungeon, &phase, floor))
+            .collect();
+        let any = here
+            .iter()
+            .filter(|scatter| scatter.blueprint.is_none())
+            .map(|scatter| scatter.on_floor(floor))
+            .sum();
+        if self.blueprints.finds().is_empty() {
+            self.scatter_items(self.blueprints.items(), any, from)?;
+        } else {
+            let here = crate::find::Here {
+                dungeon: dungeon_key.clone(),
+                floor,
+                phase: phase.clone(),
+            };
+            self.scatter_with(any, from, |state, at| {
+                crate::find::found(state, &here, None, &[], at);
+                Ok(())
+            })?;
+        }
+        for scatter in here {
+            if let Some(id) = scatter
+                .blueprint
+                .as_ref()
+                .and_then(|b| self.blueprints.id(b))
+            {
+                self.scatter_items(vec![id], scatter.on_floor(floor), from)?;
+            }
+        }
+        // Fixtures last of all, on the map stream, so everything drawn before them stays put.
+        for fixture in dungeon.fixtures.iter().filter(|f| f.in_phase(&phase)) {
+            for _ in 0..fixture.on_floor(floor) {
+                let mut taken = self.occupied();
+                taken.extend(
+                    self.vaults
+                        .iter()
+                        .flat_map(|placed| placed.footprint.iter().copied()),
+                );
+                let spots: Vec<(i32, i32)> = fixture
+                    .at
+                    .candidates(&self.map)
+                    .into_iter()
+                    .filter(|at| !taken.contains(at))
+                    .collect();
+                if spots.is_empty() {
+                    break;
+                }
+                let (x, y) = spots[self.rngs.map.random_range(0..spots.len())];
+                self.spawn(Spawn::blueprint(&fixture.blueprint).at(x, y))?;
+            }
+        }
+        // The place's words, then what a visitor notices of the floor's creatures. The telling
+        // reads the world and draws from a local generator on the TELLING stream, seeded from
+        // the floor's address, so it moves no shared stream.
+        let mut line = dungeon.arrival;
+        let mut rng = Pcg64::new(
+            u128::from(crate::dive::floor_seed(
+                self.seed,
+                &dungeon_key,
+                &phase,
+                dive,
+                floor,
+            )),
+            crate::rng::stream::TELLING,
+        );
+        let seed = rng.random_range(0..u64::MAX);
+        let told = crate::telling::traces::tell(
+            self.blueprints.telling(),
+            &crate::telling::facts::of_arrival(self),
+            &crate::telling::Speaker::visitor(),
+            seed,
+        )
+        .text();
+        if !told.is_empty() {
+            if !line.is_empty() {
+                line.push(' ');
+            }
+            line.push_str(&told);
+        }
+        self.log.push(line);
+        Ok(())
+    }
+
+    /// One group of `encounter`: an anchor drawn on a free tile at least
+    /// `CREATURE_MIN_DISTANCE` from `from`, then its members on the free
+    /// tiles nearest the anchor, in the order listed (`dungeon::gather`).
+    /// Members that don't fit within `GROUP_RADIUS` are dropped. False when
+    /// the floor has no room for an anchor, so the caller stops.
+    pub(crate) fn place(
+        &mut self,
+        encounter: &Encounter,
+        from: (i32, i32),
+    ) -> Result<bool, crate::blueprint::BlueprintError> {
+        let mut occupied = self.occupied();
+        // A vault is arranged by hand: no encounter stands in one (docs/plans/vaults.md).
+        occupied.extend(
+            self.vaults
+                .iter()
+                .flat_map(|placed| placed.footprint.iter().copied()),
+        );
+        // A spot with no free candidate on this floor falls back to open
+        // ground, so a dungeon without doors can still list a door group.
+        let spot: Vec<(i32, i32)> = encounter
+            .at
+            .candidates(&self.map)
+            .into_iter()
+            .filter(|&(x, y)| {
+                (x - from.0).abs().max((y - from.1).abs()) >= crate::state::CREATURE_MIN_DISTANCE
+                    && !occupied.contains(&(x, y))
+            })
+            .collect();
+        let anchor = if encounter.at == Spot::Open || spot.is_empty() {
+            choose_spawn_position(
+                &self.map,
+                &occupied,
+                from,
+                crate::state::CREATURE_MIN_DISTANCE,
+                &mut self.rngs.spawn,
+            )
+        } else {
+            Some(spot[self.rngs.spawn.random_range(0..spot.len())])
+        };
+        let Some(anchor) = anchor else {
+            return Ok(false);
+        };
+        let lineup: Vec<&str> = encounter.lineup().collect();
+        let far_enough = |(x, y): (i32, i32)| {
+            (x - from.0).abs().max((y - from.1).abs()) >= crate::state::CREATURE_MIN_DISTANCE
+        };
+        let tiles = crate::dungeon::gather(
+            &self.map,
+            anchor,
+            |at| far_enough(at) && !occupied.contains(&at),
+            lineup.len(),
+            crate::state::GROUP_RADIUS,
+        );
+        for (blueprint, (x, y)) in lineup.into_iter().zip(tiles) {
+            let creature = self.spawn(Spawn::blueprint(blueprint).at(x, y))?;
+            if encounter.asleep && self.world.satisfies::<&crate::entity::Sleeps>(creature) {
+                self.give(creature, crate::entity::Dozing);
+            }
+            // An archer's quiver comes with a few arrows, drawn after its
+            // placement, so creatures placed before it stay put.
+            if !self.quivers_of(creature).is_empty() {
+                let arrows = self.rngs.spawn.random_range(crate::state::CREATURE_ARROWS);
+                self.stock_quivers_of(creature, arrows)?;
+            }
+        }
+        Ok(true)
+    }
+
+    fn occupied(&self) -> Vec<(i32, i32)> {
+        self.world
+            .query::<&Position>()
+            .iter()
+            .map(|pos| (pos.x, pos.y))
+            .collect()
+    }
+
+    /// `count` items, each picked from `pool`, away from `from`.
+    fn scatter_items(
+        &mut self,
+        pool: Vec<crate::blueprint::BlueprintId>,
+        count: usize,
+        from: (i32, i32),
+    ) -> Result<(), crate::blueprint::BlueprintError> {
+        if pool.is_empty() {
+            return Ok(());
+        }
+        self.scatter_with(count, from, |state, (x, y)| {
+            let id = pool[state.rngs.spawn.random_range(0..pool.len())];
+            state.spawn(Spawn::id(id).at(x, y)).map(|_| ())
+        })
+    }
+
+    /// `count` items, a position found first and then each put there by `place`, both on the
+    /// spawn stream; a place that spawns nothing leaves the position empty.
+    fn scatter_with(
+        &mut self,
+        count: usize,
+        from: (i32, i32),
+        mut place: impl FnMut(
+            &mut GameState,
+            (i32, i32),
+        ) -> Result<(), crate::blueprint::BlueprintError>,
+    ) -> Result<(), crate::blueprint::BlueprintError> {
+        for _ in 0..count {
+            let occupied: Vec<(i32, i32)> = self
+                .world
+                .query::<&Position>()
+                .iter()
+                .map(|pos| (pos.x, pos.y))
+                .collect();
+            let Some((x, y)) = choose_spawn_position(
+                &self.map,
+                &occupied,
+                from,
+                crate::state::ITEM_MIN_DISTANCE,
+                &mut self.rngs.spawn,
+            ) else {
+                break;
+            };
+            place(self, (x, y))?;
+        }
+        Ok(())
+    }
+}
