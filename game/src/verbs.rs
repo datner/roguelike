@@ -23,6 +23,10 @@ macro_rules! plain {
             act: $act:expr $(,)?
         }
     ) => {
+        #[allow(
+            unused_variables,
+            reason = "a plain verb names itself and the state in its expressions; not every one uses both"
+        )]
         impl Verb for $name {
             const NAME: &'static str = $label;
             type Ask = ();
@@ -35,7 +39,6 @@ macro_rules! plain {
 
             fn on(&self, $s: &GameState) -> On {
                 let $v = self;
-                let _ = (&$v, &$s);
                 $on
             }
 
@@ -46,7 +49,6 @@ macro_rules! plain {
 
             fn cost(&self, $s: &GameState) -> Option<i64> {
                 let $v = self;
-                let _ = (&$v, &$s);
                 $cost
             }
 
@@ -54,7 +56,6 @@ macro_rules! plain {
 
             fn act(self, $s: &mut GameState, _action: &Action, _asked: Asked<()>) {
                 let $v = self;
-                let _ = &$s;
                 $act
             }
         }

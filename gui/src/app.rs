@@ -135,6 +135,7 @@ impl App {
     }
 
     /// The game, to set a look-only switch for a shot (`baseline`).
+    #[cfg(test)]
     pub fn game_mut(&mut self) -> Option<&mut Game> {
         self.game.as_mut()
     }

@@ -144,10 +144,7 @@ impl Reasons {
         self.id(OUT_OF_REACH).unwrap_or(ReasonId(0))
     }
 
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the preview names refusals from slice 5")
-    )]
+    #[cfg(test)]
     pub(crate) fn name(&self, id: ReasonId) -> &str {
         self.0.get(usize::from(id.0)).map_or("", |def| &def.name)
     }

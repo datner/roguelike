@@ -98,7 +98,10 @@ pub mod view;
 #[cfg(test)]
 mod properties;
 #[cfg(feature = "testing")]
-#[allow(clippy::disallowed_methods)] // Test helpers poke the world directly.
+#[allow(
+    clippy::disallowed_methods,
+    reason = "test helpers poke the world directly"
+)]
 pub mod testing;
 #[cfg(test)]
 mod testkit;
