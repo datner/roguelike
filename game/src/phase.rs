@@ -90,8 +90,13 @@ pub fn air(state: &GameState) -> Option<&str> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Palette {
-    /// How much of its colour a thing keeps, in percent.
+    /// How much of its colour a thing keeps, in percent: at the bottom of a
+    /// dive when `sat_at_top` is set.
     pub sat: u32,
+    /// The saturation at the top of a dive, falling to `sat` at its bottom,
+    /// in percent; `None` keeps `sat` everywhere. Look only.
+    #[serde(default)]
+    pub sat_at_top: Option<u32>,
     /// What the rest leans to: a grey of the same brightness in this tone.
     pub tone: Rgb,
     /// How much brighter the world is drawn than the grade gives, in percent.
@@ -121,6 +126,7 @@ impl Palette {
     /// ground has always been drawn; the light is the torch's.
     pub const BASELINE: Self = Self {
         sat: 100,
+        sat_at_top: None,
         tone: Rgb(255, 255, 255),
         gain: 100,
         contrast: 100,
@@ -196,12 +202,42 @@ impl Palette {
     }
 }
 
-/// The current phase's palette, the identity when content has no phases.
+/// The current phase's palette, the identity when content has no phases, its
+/// saturation read for where the player stands.
 pub(crate) fn palette(state: &GameState) -> Palette {
     if state.baseline {
         return Palette::BASELINE;
     }
-    current(state).map_or_else(Palette::default, |phase| phase.palette)
+    let Some(phase) = current(state) else {
+        return Palette::default();
+    };
+    Palette {
+        sat: sat_at(phase.palette, state),
+        ..phase.palette
+    }
+}
+
+/// `palette`'s saturation where the player stands: one that deepens loses
+/// colour floor by floor, from `sat_at_top` at the top of a dive to `sat` at
+/// its bottom. Camp is the top; a dungeon with one floor is all bottom.
+fn sat_at(palette: Palette, state: &GameState) -> u32 {
+    let Some(top) = palette.sat_at_top else {
+        return palette.sat;
+    };
+    let Place::Floor { dungeon, floor, .. } = &state.place else {
+        return top;
+    };
+    let floors = state
+        .blueprints
+        .dungeon(dungeon)
+        .map_or(1, |dungeon| dungeon.floors);
+    if floors <= 1 {
+        return palette.sat;
+    }
+    let down = i64::from((*floor).clamp(1, floors) - 1);
+    let span = i64::from(floors - 1);
+    let (top, bottom) = (i64::from(top), i64::from(palette.sat));
+    u32::try_from(top + (bottom - top) * down / span).unwrap_or(palette.sat)
 }
 
 /// Each level of a phase's attunement takes this much off its rules' strength
@@ -918,6 +954,40 @@ pub(crate) mod tests {
         }
         for (key, dungeon) in blueprints.dungeons() {
             assert!(folk(&dungeon.name), "dungeon {key}: {:?}", dungeon.name);
+        }
+    }
+
+    #[test]
+    fn a_deepening_palette_loses_colour_down_a_dive_and_camp_is_its_top() {
+        let mut phases = test_phases();
+        phases[0].palette = Palette {
+            sat: 0,
+            sat_at_top: Some(100),
+            ..Palette::default()
+        };
+        let blueprints = crate::state::tests::test_blueprints()
+            .with_phases(phases)
+            .unwrap();
+        let mut state = crate::state::tests::bare_state_with(blueprints);
+        assert_eq!(palette(&state).sat, 100, "camp is the top");
+        let floors = crate::dungeon::tests::test_dungeon().floors;
+        assert!(floors > 1);
+        let mut at = |floor| {
+            state.place = Place::Floor {
+                dungeon: "Test".into(),
+                phase: "Still".into(),
+                dive: 1,
+                floor,
+            };
+            palette(&state).sat
+        };
+        assert_eq!(at(1), 100, "the top keeps its colour");
+        assert_eq!(at(floors), 0, "the bottom is ash");
+        let mut last = 100;
+        for floor in 2..floors {
+            let now = at(floor);
+            assert!(now <= last, "floor {floor}: {now} after {last}");
+            last = now;
         }
     }
 }

@@ -31,6 +31,13 @@ the Stillness on the mock shots. Content (`Appearance`, terrain) already has col
 - `dim` and the light's three colours are data `game` does not read yet: the frontend's light
   (slice 3 of plan `look`) does.
 
+## Addendum (2026-12-07): a palette may deepen
+
+- [decision] **`sat_at_top` makes a palette's saturation fall with the floor**, from it at the top of a dive to `sat` at the bottom (`phase::palette`); `None`, the default, keeps `sat` everywhere.
+- [why] The Stillness is ash, but a dive should start in colour and lose it going down: the owner asked for depth to be felt, and a fixed monochrome from the first floor made the whole dive look the same.
+- [decision] **Camp is the top.** A palette that deepens reads its top value at camp, since camp is no floor of a dive.
+- [why] The one place that reads a floor's depth is the palette's own, and camp has none to be at.
+
 ## Relations
 - part_of [[Decisions]]
 - relates_to [[0020-windowed-frontend-egui]]
