@@ -536,6 +536,16 @@ fn properties_of(state: &GameState, materials: &[BlueprintId]) -> Vec<String> {
     properties
 }
 
+/// `name` with `called` before it, unless it already has that word: a jerkin
+/// of hides is not "hide hide jerkin".
+fn called_name(name: &str, called: &str) -> String {
+    if name.split_whitespace().any(|word| word == called) {
+        name.to_string()
+    } else {
+        format!("{called} {name}")
+    }
+}
+
 /// Makes what `recipe` makes from `materials`, one per slot in order: spawns
 /// the product (carried by `carrier`, else nowhere, for a find to place),
 /// names it by the first material's `Called`, sets its quality and applies
@@ -563,7 +573,8 @@ pub(crate) fn make(
             })
         });
     if let (Some(called), Ok(mut name)) = (called, state.world.get::<&mut Name>(product)) {
-        name.0 = format!("{called} {}", name.0);
+        let renamed = called_name(&name.0, &called);
+        name.0 = renamed;
     }
     set_quality(state, product, quality);
     let gives: Vec<Give> = properties_of(state, materials)
@@ -874,6 +885,13 @@ mod tests {
             .cloned()
             .collect();
         assert_eq!(made(&state), twice);
+    }
+
+    #[test]
+    fn a_crafts_name_never_says_a_word_twice() {
+        assert_eq!(called_name("knife", "flint"), "flint knife");
+        assert_eq!(called_name("hide jerkin", "hide"), "hide jerkin");
+        assert_eq!(called_name("arrow", "flint"), "flint arrow");
     }
 
     #[test]
