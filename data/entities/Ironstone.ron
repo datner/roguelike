@@ -6,5 +6,6 @@
         Appearance(glyph: '*', fg: (110, 110, 125), bg: (0, 0, 0)),
         Item,
         Material(["hard", "heavy"]),
+        Stock("chunk"),
     ],
 )

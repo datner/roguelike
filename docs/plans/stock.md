@@ -3,7 +3,7 @@ permalink: roguelike/plans/stock
 title: stock
 type: plan
 status: open
-open_slices: 7
+open_slices: 6
 ---
 
 # Plan: stock
@@ -48,7 +48,7 @@ only with skill (a high number). Arrows then take a point for a head.
 
 ## Slices
 
-### 1. Stock — open (mechanical)
+### 1. Stock — done (mechanical)
 
 Needs: none
 Scout: `scripts/item.sh --range Material Crafting read Blueprints::with_crafting Blueprints::properties game/src/entity.rs game/src/craft.rs game/src/blueprint.rs`; `rg -n "OffBalance, Material, Yields" game/src/entity.rs`; `rg -n "SAVE_VERSION: u32" game/src/save.rs`; `rg -n "Crafting \{" game/src`; `rg -n "Material\((vec|Material)" game/src`; `rg -n "A material says what it is" game/src/lore.rs`; `rg -ln "^\s+Material\(" data/entities fixtures/data/entities`; `rg -n "^- \[term\] \*\*s" docs/glossary.md`

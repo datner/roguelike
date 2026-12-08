@@ -7,5 +7,6 @@
         Appearance(glyph: '~', fg: (215, 200, 165), bg: (0, 0, 0)),
         Item,
         Material(["flexible", "light"]),
+        Stock("sheet"),
     ],
 )

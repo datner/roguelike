@@ -475,6 +475,7 @@ mod tests {
                 name("scrap"),
                 ComponentDef::Item,
                 ComponentDef::Material(Material(props.iter().map(|p| p.to_string()).collect())),
+                ComponentDef::Stock(crate::entity::Stock("chunk".into())),
             ]
         };
         let property = |name: &str, gives: Vec<Give>| PropertyDef {
@@ -503,6 +504,7 @@ mod tests {
             .clone()
             .with_rarities(rarities())
             .with_crafting_unchecked(Crafting {
+                stocks: Vec::new(),
                 properties: vec![
                     property("hard", vec![]),
                     property("flexible", vec![]),

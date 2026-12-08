@@ -17,8 +17,8 @@ use crate::entity::{
     Ability, Attuned, Bar, Blow, Called, Crumbles, Dash, Deepest, Delivers, Descends, Epitaph,
     Giver, Hazard, Keepsake, Lasts, Lays, Ledger, Lesson, Loose, Made, Material, Memoir, Natural,
     Note, Obscures, OffBalance, Offered, Origin, Performed, Pronoun, Quality, Recipes, Relic,
-    Revealed, Reveals, Salvage, Shatters, Sighted, Stamina, Stashed, Studied, Teaches, Technique,
-    TechniqueAi, Verb, Yields,
+    Revealed, Reveals, Salvage, Shatters, Sighted, Stamina, Stashed, Stock, Studied, Teaches,
+    Technique, TechniqueAi, Verb, Yields,
 };
 use crate::entity::{
     Ammo, Appearance, Area, Armor, Attachments, Binding, Blast, Bleeding, BlocksMovement,
@@ -42,7 +42,7 @@ use crate::technique::{Missing, Names, TechniqueDef};
 use crate::time::{Tick, Timer, Timers};
 
 /// Bumped on any change to the format. Older saves are refused, not migrated.
-pub const SAVE_VERSION: u32 = 105;
+pub const SAVE_VERSION: u32 = 106;
 
 #[derive(Debug)]
 pub enum SaveError {

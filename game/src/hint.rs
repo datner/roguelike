@@ -333,6 +333,7 @@ mod tests {
         thing("ore")
             .item()
             .with(Material(vec![]))
+            .with(crate::entity::Stock("chunk".into()))
             .at(1, 1)
             .make(&mut state);
         crate::command::pick_up(&mut state, player);

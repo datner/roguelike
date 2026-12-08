@@ -6,5 +6,6 @@
         Appearance(glyph: '\'', fg: (220, 215, 190), bg: (0, 0, 0)),
         Item,
         Material(["hard", "barbed"]),
+        Stock("point"),
     ],
 )

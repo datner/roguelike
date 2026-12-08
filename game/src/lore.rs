@@ -236,7 +236,15 @@ pub fn inspect(state: &GameState, at: (i32, i32)) -> Option<Inspection> {
     }
     // A material says what it is (docs/plans/crafting.md).
     if let Ok(material) = world.get::<&crate::entity::Material>(thing) {
-        lines.push(material.0.join(", "));
+        let stock = world
+            .get::<&crate::entity::Stock>(thing)
+            .ok()
+            .map(|stock| stock.0.clone());
+        lines.push(match stock {
+            Some(stock) if material.0.is_empty() => stock.to_string(),
+            Some(stock) => format!("{}, {}", stock, material.0.join(", ")),
+            None => material.0.join(", "),
+        });
     }
     // A weapon shape says what a bump with it strikes (ADR 0028).
     if let Ok(shape) = world.get::<&crate::entity::Strikes>(thing) {

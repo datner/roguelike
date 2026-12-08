@@ -42,7 +42,7 @@ macro_rules! with_components {
                 Called,
                 /// What its own blows carry.
                 Natural,
-                Footwork, Blow, Dash, Loose, Stamina, OffBalance, Material, Yields,
+                Footwork, Blow, Dash, Loose, Stamina, OffBalance, Material, Stock, Yields,
                 Desperate, Stumbles,
                 Recipes, Salvage, Sleeps,
                 /// The means (names from `data/means.ron`) its strikes have, in
@@ -1201,6 +1201,11 @@ pub struct Called(pub String);
 /// recipe and what it gives the product.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Material(pub Vec<String>);
+
+/// The shape a material comes in (docs/plans/stock.md): a name from
+/// `data/stocks.ron`, which decides with its properties what slots it fits.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Stock(pub String);
 
 /// Weapon, launcher, spell or technique part: what its strikes are
 /// (`data/means.ron`), where it is not what its kind of strike is by

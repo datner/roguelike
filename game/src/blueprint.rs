@@ -30,8 +30,8 @@ use crate::entity::{
     Ability, Called, Crumbles, Delivers, Descends, Desperate, Draws, Hardiness, Hazard, Held,
     Keepsake, Lasts, Lays, Made, Material, Natural, Note, Obscures, OffBalance, Offered,
     Opportunist, Quiet, Rallies, Recipes, Relic, Ripples, Roams, Salvage, Shatters, Skirmish,
-    Skittish, Sleeps, SpellRiders, SprintAi, Stumbles, TakesCover, Teaches, TechniqueAi, Verb,
-    WindUp, Yields,
+    Skittish, Sleeps, SpellRiders, SprintAi, Stock, Stumbles, TakesCover, Teaches, TechniqueAi,
+    Verb, WindUp, Yields,
 };
 use crate::entity::{
     Ammo, Appearance, Area, Armor, Binding, Blast, Bleeding, BlocksMovement, BloodCasting, Blow,
@@ -843,6 +843,24 @@ impl Blueprints {
                                 ));
                             }
                         }
+                        if !blueprint
+                            .components
+                            .iter()
+                            .any(|def| matches!(def, ComponentDef::Stock(_)))
+                        {
+                            return bad(format!(
+                                "{:?} is a material with no stock",
+                                blueprint.name
+                            ));
+                        }
+                    }
+                    ComponentDef::Stock(stock) => {
+                        if !crafting.stocks.iter().any(|known| known.name == stock.0) {
+                            return bad(format!(
+                                "{:?} has unknown stock {:?}",
+                                blueprint.name, stock.0
+                            ));
+                        }
                     }
                     ComponentDef::Yields(yields) => {
                         for entry in &yields.0 {
@@ -870,6 +888,10 @@ impl Blueprints {
 
     pub fn properties(&self) -> &[crate::craft::PropertyDef] {
         &self.crafting.properties
+    }
+
+    pub fn stocks(&self) -> &[crate::craft::StockDef] {
+        &self.crafting.stocks
     }
 
     /// The recipes, in `data/recipes.ron`'s order; a craft names one by index.

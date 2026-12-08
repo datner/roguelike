@@ -1,0 +1,8 @@
+// What shapes materials come in (docs/plans/stock.md). A material names one
+// (`Stock("chunk")`); with its properties it decides what slots it fits.
+[
+    (name: "rod", note: "long and thin: a stick, a shaft"),
+    (name: "sheet", note: "flat and soft: a hide, a page"),
+    (name: "chunk", note: "a lump of hard stuff"),
+    (name: "point", note: "small and sharp, ready to tip a shaft"),
+]

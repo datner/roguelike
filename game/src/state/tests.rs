@@ -96,6 +96,7 @@ pub(crate) fn test_blueprints() -> Blueprints {
                         name("bone"),
                         ComponentDef::Item,
                         ComponentDef::Material(crate::entity::Material(vec!["hard".into()])),
+                        ComponentDef::Stock(crate::entity::Stock("chunk".into())),
                     ],
                     &[],
                 ),

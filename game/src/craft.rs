@@ -35,6 +35,15 @@ pub struct PropertyDef {
     pub gives: Vec<Give>,
 }
 
+/// One shape a material comes in (docs/plans/stock.md), from `data/stocks.ron`.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StockDef {
+    pub name: String,
+    /// What it means, in a few words, for looking at a material.
+    pub note: String,
+}
+
 /// What a property does to a product: small edits to the product's own
 /// parts, so a crafted thing is an ordinary weapon or arrow to everything
 /// that reads it. An edit to a part the product lacks does nothing.
@@ -104,6 +113,7 @@ pub struct Slot {
 /// What crafting reads from the content.
 #[derive(Debug, Clone, Default)]
 pub struct Crafting {
+    pub stocks: Vec<StockDef>,
     pub properties: Vec<PropertyDef>,
     pub recipes: Vec<RecipeDef>,
 }
@@ -111,6 +121,7 @@ pub struct Crafting {
 /// `data/properties.ron` and `data/recipes.ron`, either absent for none:
 /// content without crafting needs neither.
 pub(crate) fn read(data: &Path) -> Result<Crafting, BlueprintError> {
+    let stocks: Vec<StockDef> = read_list(&data.join("stocks.ron"))?;
     let properties: Vec<PropertyDef> = read_list(&data.join("properties.ron"))?;
     let recipes: Vec<RecipeDef> = read_list(&data.join("recipes.ron"))?;
     let twice = |names: Vec<&String>, what: &str| {
@@ -120,6 +131,9 @@ pub(crate) fn read(data: &Path) -> Result<Crafting, BlueprintError> {
             .find(|(i, name)| names[..*i].contains(name))
             .map(|(_, name)| BlueprintError::BadCraft(format!("{what} {name:?} listed twice")))
     };
+    if let Some(err) = twice(stocks.iter().map(|s| &s.name).collect(), "stock") {
+        return Err(err);
+    }
     if let Some(err) = twice(properties.iter().map(|p| &p.name).collect(), "property") {
         return Err(err);
     }
@@ -127,6 +141,7 @@ pub(crate) fn read(data: &Path) -> Result<Crafting, BlueprintError> {
         return Err(err);
     }
     Ok(Crafting {
+        stocks,
         properties,
         recipes,
     })
@@ -1134,7 +1149,7 @@ mod tests {
         let seen = crate::lore::inspect(&state, (3, 1)).unwrap();
         assert_eq!(
             (seen.name.as_str(), seen.lines.as_slice()),
-            ("bone", &["hard".to_string()][..])
+            ("bone", &["chunk, hard".to_string()][..])
         );
     }
 
@@ -1143,6 +1158,7 @@ mod tests {
         let data = crate::testkit::data();
         let blueprints = crate::blueprint::Blueprints::load(&data).unwrap();
         let shipped = Crafting {
+            stocks: blueprints.stocks().to_vec(),
             properties: blueprints.properties().to_vec(),
             recipes: blueprints.recipes().to_vec(),
         };
@@ -1179,6 +1195,53 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_material_without_a_stock_is_refused() {
+        let data = crate::testkit::data();
+        let blueprints = crate::blueprint::Blueprints::load(&data).unwrap();
+        let shipped = Crafting {
+            stocks: blueprints.stocks().to_vec(),
+            properties: blueprints.properties().to_vec(),
+            recipes: blueprints.recipes().to_vec(),
+        };
+        let ore = blueprints.clone().with_unchecked(
+            "Ore",
+            vec![
+                ComponentDef::Name(crate::entity::Name("ore".into())),
+                ComponentDef::Item,
+                ComponentDef::Material(Material(vec!["hard".into()])),
+            ],
+        );
+        assert!(
+            matches!(ore.with_crafting(shipped), Err(BlueprintError::BadCraft(_))),
+            "a material with no stock"
+        );
+    }
+
+    #[test]
+    fn an_unknown_stock_is_refused() {
+        let data = crate::testkit::data();
+        let blueprints = crate::blueprint::Blueprints::load(&data).unwrap();
+        let shipped = Crafting {
+            stocks: blueprints.stocks().to_vec(),
+            properties: blueprints.properties().to_vec(),
+            recipes: blueprints.recipes().to_vec(),
+        };
+        let ore = blueprints.clone().with_unchecked(
+            "Ore",
+            vec![
+                ComponentDef::Name(crate::entity::Name("ore".into())),
+                ComponentDef::Item,
+                ComponentDef::Material(Material(vec!["hard".into()])),
+                ComponentDef::Stock(crate::entity::Stock("nonsense".into())),
+            ],
+        );
+        assert!(
+            matches!(ore.with_crafting(shipped), Err(BlueprintError::BadCraft(_))),
+            "an unknown stock"
+        );
+    }
+
     /// The bare room, the player knowing `recipes` (index order), carrying
     /// one each of `materials`, by property lists.
     fn crafter(recipes: Vec<RecipeDef>, materials: &[&[&str]]) -> (GameState, Vec<Entity>) {
@@ -1196,6 +1259,7 @@ mod tests {
             .to_vec();
         let known = Recipes(recipes.iter().map(|r| r.name.clone()).collect());
         state.blueprints = state.blueprints.clone().with_crafting_unchecked(Crafting {
+            stocks: Vec::new(),
             properties,
             recipes,
         });
@@ -1218,6 +1282,7 @@ mod tests {
                 ComponentDef::Name(crate::entity::Name("scrap".into())),
                 ComponentDef::Item,
                 ComponentDef::Material(Material(props.iter().map(|p| p.to_string()).collect())),
+                ComponentDef::Stock(crate::entity::Stock("chunk".into())),
             ],
         );
         state
@@ -1406,6 +1471,7 @@ mod tests {
                 })
                 .to_vec();
             state.blueprints = state.blueprints.clone().with_crafting_unchecked(Crafting {
+                stocks: Vec::new(),
                 properties,
                 recipes: vec![recipe],
             });
@@ -1538,6 +1604,7 @@ mod tests {
             .blueprints
             .clone()
             .with_crafting_unchecked(Crafting {
+                stocks: Vec::new(),
                 properties,
                 recipes: Vec::new(),
             })
@@ -1578,6 +1645,7 @@ mod tests {
                     name("scrap"),
                     ComponentDef::Item,
                     ComponentDef::Material(Material(props.iter().map(|p| p.to_string()).collect())),
+                    ComponentDef::Stock(crate::entity::Stock("chunk".into())),
                 ];
                 if !called.is_empty() {
                     parts.push(ComponentDef::Called(crate::entity::Called(called.into())));
