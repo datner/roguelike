@@ -22,7 +22,7 @@ tier table's own models:
 
 | Tier | Model dispatched to | Billed to |
 | --- | --- | --- |
-| `mechanical` | `opencode-go/claude-haiku-5-5` | the Go subscription |
+| `mechanical` | `opencode-go/deepseek-v4.1-flash` (trial from 2026-12-08; Haiku before) | the Go subscription |
 | `development` | a Go model slice 7 picks, `opencode/claude-sonnet-5-5` until then | the Go subscription, or Zen per token |
 | `design` | the main session, `claude-agent/claude-opus-5` | the Claude subscription |
 
@@ -53,6 +53,8 @@ subscription. What stands in the way is harness plumbing, not model quality:
 - [why] Work that the Go subscription already covers costs nothing more, and paying Zen for it would be spending money the owner has spent once already.
 - [decision] **A `mechanical` slice dispatches to `opencode-go/claude-haiku-5-5`.** It is the tier's own model and Go carries it.
 - [why] Haiku 5.5 is what the tier table names and what the Claude-side slices are built by, so nothing about the tier changes except the account; `glm-5.3-flash` was only ever a stand-in for it.
+- [decision] **Trial, 2026-12-08: a `mechanical` slice dispatches to `opencode-go/deepseek-v4.1-flash`** (owner's call), starting with the `stock` plan; `scout` stays on Haiku, which reads images. If it trips more often than Haiku did (the 2026-12-06 trial's numbers), the row goes back to `opencode-go/claude-haiku-5-5`.
+- [why] The owner wants to see how it does; it is on Go, so the trial costs nothing beyond the subscription, and the `slice-budget` guards cap a run that strays.
 - [decision] **A `development` slice dispatches to `opencode/claude-sonnet-5-5`.** Go's Claude line stops at Haiku 5.5, so there is no included copy of Sonnet to dispatch to.
 - [why] Sonnet is the model these slices are already built by; the 2026-12-06 trial of `claude-haiku-5-5`, `glm-5.4` and `gpt-6-luna` on finds 2, finds 3 and vaults 5 settled it: none carried all three (Haiku carried finds 2 only; the others hit the call ceiling on finds 2), so the tier stays where the work succeeds.
 - [decision] **The included Claude subscription is spent on the main session alone.** Design talk, writing a plan and a `blocked: tier` question run on `claude-agent/claude-opus-5`; children never do.

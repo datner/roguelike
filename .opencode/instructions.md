@@ -26,7 +26,7 @@ A main session sends every slice to a child; only design stays in it.
 
 | Tier | Model dispatched to | Billed to |
 | --- | --- | --- |
-| `mechanical` | `opencode-go/claude-haiku-5-5` | the Go subscription |
+| `mechanical` | `opencode-go/deepseek-v4.1-flash` (trial; `opencode-harness` Decisions) | the Go subscription |
 | `development` | `opencode/claude-sonnet-5-5`, until `opencode-harness` slice 7 picks a Go model | Zen per token |
 | `design` | the main session, `claude-agent/opus` (Opus 5.5) | the Claude subscription |
 
