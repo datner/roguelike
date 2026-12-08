@@ -31,7 +31,7 @@ use crate::entity::{
     Keepsake, Lasts, Lays, Made, Material, Natural, Note, Obscures, OffBalance, Offered,
     Opportunist, Quiet, Rallies, Recipes, Relic, Ripples, Roams, Salvage, Shatters, Skirmish,
     Skittish, Sleeps, SpellRiders, SprintAi, Stock, Stumbles, TakesCover, Teaches, TechniqueAi,
-    Verb, WindUp, Yields,
+    Verb, WindUp, Workable, Yields,
 };
 use crate::entity::{
     Ammo, Appearance, Area, Armor, Binding, Blast, Bleeding, BlocksMovement, BloodCasting, Blow,
@@ -766,7 +766,53 @@ impl Blueprints {
             }
         }
         for recipe in &crafting.recipes {
-            if self.id(&recipe.makes).is_none() {
+            if let Some(shaping) = &recipe.shapes {
+                if !recipe.makes.is_empty() {
+                    return bad(format!("recipe {:?} both makes and shapes", recipe.name));
+                }
+                if recipe.slots.len() != 1 {
+                    return bad(format!(
+                        "recipe {:?} works one thing, not {}",
+                        recipe.name,
+                        recipe.slots.len()
+                    ));
+                }
+                if !crafting
+                    .stocks
+                    .iter()
+                    .any(|known| known.name == shaping.into)
+                {
+                    return bad(format!(
+                        "recipe {:?} shapes into unknown stock {:?}",
+                        recipe.name, shaping.into
+                    ));
+                }
+                if shaping.yields.0 == 0 || shaping.yields.0 > shaping.yields.1 {
+                    return bad(format!(
+                        "recipe {:?} yields {} to {}",
+                        recipe.name, shaping.yields.0, shaping.yields.1
+                    ));
+                }
+                for blueprint in &self.resolved {
+                    let material = blueprint
+                        .components
+                        .iter()
+                        .any(|def| matches!(def, ComponentDef::Material(_)));
+                    if material
+                        && crate::craft::fits(
+                            recipe,
+                            &recipe.slots[0],
+                            &crate::craft::Fitting::of_blueprint(blueprint),
+                        )
+                        && crate::craft::shaped(&self, &blueprint.name, &shaping.into).is_none()
+                    {
+                        return bad(format!(
+                            "{:?} has no {:?} to be worked into",
+                            blueprint.name, shaping.into
+                        ));
+                    }
+                }
+            } else if self.id(&recipe.makes).is_none() {
                 return bad(format!(
                     "recipe {:?} makes unknown {:?}",
                     recipe.name, recipe.makes
@@ -825,6 +871,41 @@ impl Blueprints {
         }
         let recipe_known =
             |name: &String| crafting.recipes.iter().any(|recipe| &recipe.name == name);
+        for blueprint in &self.resolved {
+            for def in &blueprint.components {
+                if let ComponentDef::Workable(workable) = def
+                    && let Some((method, _)) = workable.0.iter().find(|(method, _)| {
+                        !crafting.recipes.iter().any(|recipe| {
+                            recipe
+                                .shapes
+                                .as_ref()
+                                .is_some_and(|shaping| &shaping.method == method)
+                        })
+                    })
+                {
+                    return bad(format!(
+                        "{:?} is workable by unknown method {method:?}",
+                        blueprint.name
+                    ));
+                }
+            }
+        }
+        for recipe in &crafting.recipes {
+            if let Some(shaping) = &recipe.shapes {
+                let named = self.resolved.iter().any(|blueprint| {
+                    blueprint.components.iter().any(|def| {
+                        matches!(def, ComponentDef::Workable(w)
+                            if w.0.iter().any(|(m, _)| m == &shaping.method))
+                    })
+                });
+                if !named {
+                    return bad(format!(
+                        "recipe {:?} works by {:?}, which nothing is workable by",
+                        recipe.name, shaping.method
+                    ));
+                }
+            }
+        }
         for discovery in &self.discoveries {
             if let crate::discovery::Granted::Recipe(name) = &discovery.grants
                 && !recipe_known(name)
@@ -935,7 +1016,19 @@ impl Blueprints {
     /// id): for tests whose things must come from a blueprint, as a craft's
     /// materials do, with parts of their own. A name already present is kept.
     #[cfg(test)]
-    pub(crate) fn with_unchecked(mut self, name: &str, components: Vec<ComponentDef>) -> Self {
+    pub(crate) fn with_unchecked(self, name: &str, components: Vec<ComponentDef>) -> Self {
+        self.with_unchecked_inheriting(name, components, None)
+    }
+
+    /// `with_unchecked` that inherits `inherits`: a working's child, which
+    /// `craft::shaped` finds by its parent.
+    #[cfg(test)]
+    pub(crate) fn with_unchecked_inheriting(
+        mut self,
+        name: &str,
+        components: Vec<ComponentDef>,
+        inherits: Option<&str>,
+    ) -> Self {
         if self.ids.contains_key(name) {
             return self;
         }
@@ -943,7 +1036,7 @@ impl Blueprints {
         self.ids.insert(name.to_string(), id);
         self.resolved.push(ResolvedBlueprint {
             name: name.to_string(),
-            inherits: None,
+            inherits: inherits.map(str::to_string),
             components,
             on_hit: None,
             summon: None,

@@ -3,7 +3,7 @@ permalink: roguelike/plans/stock
 title: stock
 type: plan
 status: open
-open_slices: 4
+open_slices: 3
 ---
 
 # Plan: stock

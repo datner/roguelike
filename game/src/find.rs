@@ -105,12 +105,15 @@ pub(crate) fn check(
             }
         }
         (None, Some(name)) => {
-            if !blueprints
+            let Some(recipe) = blueprints
                 .recipes()
                 .iter()
-                .any(|recipe| &recipe.name == name)
-            {
+                .find(|recipe| &recipe.name == name)
+            else {
                 return Err(bad(format!("names unknown recipe {name:?}")));
+            };
+            if recipe.shapes.is_some() {
+                return Err(bad(format!("find {name:?} names a working recipe")));
             }
         }
     }
@@ -510,6 +513,7 @@ mod tests {
                 recipes: vec![RecipeDef {
                     name: "Staff".into(),
                     makes: "Staff".into(),
+                    shapes: None,
                     named_by: None,
                     field: false,
                     slots: vec![

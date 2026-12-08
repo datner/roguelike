@@ -72,8 +72,13 @@ pub(crate) const RIDER_BP: u32 = 2500;
 #[serde(deny_unknown_fields)]
 pub struct RecipeDef {
     pub name: String,
-    /// The product's blueprint, which the inputs' properties then edit.
+    /// The product's blueprint, which the inputs' properties then edit; empty
+    /// for a working.
+    #[serde(default)]
     pub makes: String,
+    /// A working's, in place of `makes`.
+    #[serde(default)]
+    pub shapes: Option<Shaping>,
     /// The role of the slot whose material names the product ("head": a flint
     /// arrow); none, the first slot.
     #[serde(default)]
@@ -89,6 +94,18 @@ pub struct RecipeDef {
     /// The level at which it comes out plain most of the time.
     #[serde(default)]
     pub difficulty: u32,
+}
+
+/// A working: the same stuff made into another stock.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Shaping {
+    /// The stock it makes (data/stocks.ron).
+    pub into: String,
+    /// What a material's `Workable` must name.
+    pub method: String,
+    /// How many it makes: crude the first, fine the second, plain between.
+    pub yields: (u32, u32),
 }
 
 /// In percent, from the craft's level less the recipe's difficulty: crude
@@ -136,6 +153,8 @@ impl Slot {
 pub(crate) struct Fitting {
     pub stock: Option<String>,
     pub properties: Vec<String>,
+    /// The methods its material can be worked by, with their difficulty.
+    pub workable: Vec<(String, u32)>,
 }
 
 impl Fitting {
@@ -149,6 +168,11 @@ impl Fitting {
                 .get::<&Material>(thing)
                 .map(|m| m.0.clone())
                 .unwrap_or_default(),
+            workable: world
+                .get::<&crate::entity::Workable>(thing)
+                .ok()
+                .map(|w| w.0.clone())
+                .unwrap_or_default(),
         }
     }
 
@@ -158,6 +182,7 @@ impl Fitting {
             match part {
                 ComponentDef::Stock(stock) => fitting.stock = Some(stock.0.clone()),
                 ComponentDef::Material(material) => fitting.properties = material.0.clone(),
+                ComponentDef::Workable(workable) => fitting.workable = workable.0.clone(),
                 _ => {}
             }
         }
@@ -165,9 +190,10 @@ impl Fitting {
     }
 }
 
-/// Whether a thing fills `slot` of `recipe`: its stock is one the slot takes
-/// and it has every property the slot needs. The one test (docs/plans/stock.md).
-pub(crate) fn fits(_recipe: &RecipeDef, slot: &Slot, thing: &Fitting) -> bool {
+/// Whether a thing fills `slot` of `recipe`: its stock is one the slot takes,
+/// it has every property the slot needs, and a working's method can work it.
+/// The one test (docs/plans/stock.md).
+pub(crate) fn fits(recipe: &RecipeDef, slot: &Slot, thing: &Fitting) -> bool {
     thing
         .stock
         .as_ref()
@@ -176,6 +202,29 @@ pub(crate) fn fits(_recipe: &RecipeDef, slot: &Slot, thing: &Fitting) -> bool {
             .needs
             .iter()
             .all(|need| thing.properties.contains(need))
+        && recipe.shapes.as_ref().is_none_or(|shaping| {
+            thing
+                .workable
+                .iter()
+                .any(|(method, _)| method == &shaping.method)
+        })
+}
+
+/// The name of the one resolved blueprint that is `input` made into `into`:
+/// what a working produces (docs/plans/stock.md).
+pub(crate) fn shaped(
+    blueprints: &crate::blueprint::Blueprints,
+    input: &str,
+    into: &str,
+) -> Option<String> {
+    blueprints.all().find_map(|(_, blueprint)| {
+        (blueprint.inherits.as_deref() == Some(input)
+            && blueprint
+                .components
+                .iter()
+                .any(|def| matches!(def, ComponentDef::Stock(s) if s.0 == into)))
+        .then(|| blueprint.name.clone())
+    })
 }
 
 /// Every recipe slot and the material blueprints that fit it, a line each
@@ -1350,6 +1399,164 @@ mod tests {
         );
     }
 
+    fn working_recipe() -> RecipeDef {
+        RecipeDef {
+            name: "Knap".into(),
+            makes: String::new(),
+            shapes: Some(Shaping {
+                into: "point".into(),
+                method: "knap".into(),
+                yields: (2, 4),
+            }),
+            named_by: None,
+            field: true,
+            slots: vec![Slot {
+                role: "stone".into(),
+                stocks: vec!["chunk".into()],
+                needs: Vec::new(),
+            }],
+            skills: Vec::new(),
+            difficulty: 0,
+        }
+    }
+
+    /// The shipped blueprints plus a `Chunk` workable by `methods` and, if
+    /// `child`, the `Point` it is worked into.
+    fn worked(methods: Vec<(String, u32)>, child: bool) -> crate::blueprint::Blueprints {
+        let data = crate::testkit::data();
+        let base = crate::blueprint::Blueprints::load(&data).unwrap();
+        let base = base.with_unchecked(
+            "Chunk",
+            vec![
+                ComponentDef::Name(crate::entity::Name("chunk".into())),
+                ComponentDef::Item,
+                ComponentDef::Material(Material(vec!["hard".into()])),
+                ComponentDef::Stock(crate::entity::Stock("chunk".into())),
+                ComponentDef::Workable(crate::entity::Workable(methods)),
+            ],
+        );
+        if child {
+            base.with_unchecked_inheriting(
+                "Point",
+                vec![
+                    ComponentDef::Name(crate::entity::Name("point".into())),
+                    ComponentDef::Item,
+                    ComponentDef::Material(Material(vec!["hard".into()])),
+                    ComponentDef::Stock(crate::entity::Stock("point".into())),
+                ],
+                Some("Chunk"),
+            )
+        } else {
+            base
+        }
+    }
+
+    /// The shipped crafting with `working_recipe` added last.
+    fn working_crafting(blueprints: &crate::blueprint::Blueprints) -> Crafting {
+        let mut recipes = blueprints.recipes().to_vec();
+        recipes.push(working_recipe());
+        Crafting {
+            stocks: blueprints.stocks().to_vec(),
+            properties: blueprints.properties().to_vec(),
+            recipes,
+        }
+    }
+
+    #[test]
+    fn a_working_with_a_child_loads() {
+        let blueprints = worked(vec![("knap".into(), 1)], true);
+        let crafting = working_crafting(&blueprints);
+        assert!(blueprints.with_crafting(crafting).is_ok());
+    }
+
+    #[test]
+    fn a_working_whose_material_has_no_child_is_refused() {
+        let blueprints = worked(vec![("knap".into(), 1)], false);
+        let crafting = working_crafting(&blueprints);
+        assert!(
+            matches!(
+                blueprints.with_crafting(crafting),
+                Err(BlueprintError::BadCraft(_))
+            ),
+            "a material with no child to be worked into"
+        );
+    }
+
+    #[test]
+    fn a_recipe_that_makes_and_shapes_is_refused() {
+        let blueprints = worked(vec![("knap".into(), 1)], true);
+        let mut crafting = working_crafting(&blueprints);
+        crafting.recipes.last_mut().unwrap().makes = "Knife".into();
+        assert!(
+            matches!(
+                blueprints.with_crafting(crafting),
+                Err(BlueprintError::BadCraft(_))
+            ),
+            "a recipe that both makes and shapes"
+        );
+    }
+
+    #[test]
+    fn a_working_by_a_method_nothing_names_is_refused() {
+        let blueprints = worked(Vec::new(), true);
+        let crafting = working_crafting(&blueprints);
+        assert!(
+            matches!(
+                blueprints.with_crafting(crafting),
+                Err(BlueprintError::BadCraft(_))
+            ),
+            "a working nothing is workable by"
+        );
+    }
+
+    #[test]
+    fn a_workable_naming_no_working_is_refused() {
+        let blueprints = worked(vec![("chip".into(), 1)], true);
+        let crafting = working_crafting(&blueprints);
+        assert!(
+            matches!(
+                blueprints.with_crafting(crafting),
+                Err(BlueprintError::BadCraft(_))
+            ),
+            "a material workable by a method no recipe names"
+        );
+    }
+
+    #[test]
+    fn a_working_into_an_unknown_stock_is_refused() {
+        let blueprints = worked(vec![("knap".into(), 1)], true);
+        let mut crafting = working_crafting(&blueprints);
+        crafting.recipes.last_mut().unwrap().shapes = Some(Shaping {
+            into: "nonsense".into(),
+            method: "knap".into(),
+            yields: (2, 4),
+        });
+        assert!(
+            matches!(
+                blueprints.with_crafting(crafting),
+                Err(BlueprintError::BadCraft(_))
+            ),
+            "a working into a stock no stock list has"
+        );
+    }
+
+    #[test]
+    fn a_material_not_workable_by_the_method_does_not_fit() {
+        let recipe = working_recipe();
+        let slot = &recipe.slots[0];
+        let fitting = Fitting {
+            stock: Some("chunk".into()),
+            properties: vec!["hard".into()],
+            workable: Vec::new(),
+        };
+        assert!(!fits(&recipe, slot, &fitting), "no method names knap");
+        let fitting = Fitting {
+            workable: vec![("knap".into(), 1)],
+            ..fitting
+        };
+        assert!(fits(&recipe, slot, &fitting), "workable by knap");
+    }
+
     #[test]
     fn a_material_of_another_stock_does_not_fill_the_slot() {
         let mut shiv = shiv();
@@ -1469,6 +1676,7 @@ mod tests {
         RecipeDef {
             name: "Shiv".into(),
             makes: "Shiv".into(),
+            shapes: None,
             named_by: None,
             field: true,
             slots: vec![
