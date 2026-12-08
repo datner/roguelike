@@ -14,7 +14,15 @@
         field: true,
         skills: ["Fletching"],
         difficulty: 1,
-        slots: [(role: "shaft", stocks: ["rod"], needs: ["flexible"]), (role: "head", stocks: ["chunk", "point"], needs: ["hard"])],
+        slots: [(role: "shaft", stocks: ["rod"], needs: ["flexible"]), (role: "head", stocks: ["point"], needs: ["hard"])],
+    ),
+    (
+        name: "Knap",
+        shapes: Some(into: "point", method: "knap", yields: (2, 4)),
+        field: true,
+        skills: ["Fletching"],
+        difficulty: 0,
+        slots: [(role: "core", stocks: ["chunk"])],
     ),
     (
         name: "Knife",
@@ -44,7 +52,7 @@
         field: true,
         skills: ["Fletching"],
         difficulty: 4,
-        slots: [(role: "shaft", stocks: ["rod"], needs: ["flexible"]), (role: "head", stocks: ["chunk", "point"], needs: ["hard"])],
+        slots: [(role: "shaft", stocks: ["rod"], needs: ["flexible"]), (role: "head", stocks: ["point"], needs: ["hard"])],
     ),
     // The signature finds' recipes (docs/plans/finds.md). [Claude] draft
     (

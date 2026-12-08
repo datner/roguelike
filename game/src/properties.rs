@@ -519,6 +519,8 @@ proptest! {
         prop_assume!(!recipes.is_empty());
         let index = recipe % recipes.len();
         let def = recipes[index].clone();
+        // A working makes a stock, not a named product (`makes` is empty).
+        prop_assume!(def.shapes.is_none());
         let mut materials = Vec::new();
         for (slot, &pick) in def.slots.iter().zip(&picks) {
             let fitting: Vec<_> = blueprints

@@ -1650,7 +1650,16 @@ mod tests {
     #[test]
     fn a_working_by_a_method_nothing_names_is_refused() {
         let blueprints = worked(Vec::new(), true);
-        let crafting = working_crafting(&blueprints);
+        let mut crafting = working_crafting(&blueprints);
+        // The shipped `Flint` is workable by `knap`, so this needs its own name.
+        crafting
+            .recipes
+            .last_mut()
+            .unwrap()
+            .shapes
+            .as_mut()
+            .unwrap()
+            .method = "grind".into();
         assert!(
             matches!(
                 blueprints.with_crafting(crafting),

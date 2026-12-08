@@ -2,8 +2,8 @@
 permalink: roguelike/plans/stock
 title: stock
 type: plan
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 
 # Plan: stock
@@ -418,7 +418,7 @@ All edits are in `game/src/craft.rs` (and one line in `game/CLAUDE.md`). Every n
 
 Done when: `cargo test -p game craft 2>&1 | tail -15` shows the five new tests (`a_working_makes_the_child_in_the_new_stock`, `quality_sets_how_many_a_working_makes`, `a_harder_material_is_worked_worse`, `a_material_with_no_entry_for_the_method_cannot_be_worked`, `a_working_logs_how_many_it_made`) as `ok` and `0 failed`, `cargo test -p game 2>&1 | tail -5` reports `0 failed`, `scripts/check.sh --changed` prints only the expected `skills` failure, and the slice is marked done and committed.
 
-### 7. Knapping flint — open (mechanical)
+### 7. Knapping flint — done (mechanical)
 
 Needs: 6
 Scout: `rg -n 'name: "(Broadhead)?Arrow"|role: "head"' data/recipes.ron`; `rg -n "Stock\(" data/entities/Flint.ron`; `rg -n "Recipes\(" data/entities/Wanderer.ron`; `rg -n "Craft \{|recipe: [0-9]" game/src front/src bench/src`

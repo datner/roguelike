@@ -611,6 +611,10 @@ mod tests {
                 .iter()
                 .find(|recipe| recipe.name == name)
                 .expect("a checked recipe");
+            // A working makes a stock, not a named product.
+            if recipe.shapes.is_some() {
+                continue;
+            }
             let product = blueprints.get(&recipe.makes).expect("the product");
             assert!(
                 product

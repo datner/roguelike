@@ -1,14 +1,15 @@
 Arrow.shaft (flexible rod): Sapling
-Arrow.head (hard chunk or point): EmberSlag, Flint, Ironstone, RatTooth, RimeShard
-Knife.edge (hard chunk or point): EmberSlag, Flint, Ironstone, RatTooth, RimeShard
+Arrow.head (hard point): FlintPoint, RatTooth
+Knap.core (chunk): Flint
+Knife.edge (hard chunk or point): EmberSlag, Flint, FlintPoint, Ironstone, RatTooth, RimeShard
 Knife.grip (sheet or rod): GoblinBone, RatHide, Sapling, Vellum
 Jerkin.front (sheet): RatHide, Vellum
 Jerkin.back (sheet): RatHide, Vellum
 ShortBow.stave (flexible rod): Sapling
 ShortBow.string (sheet): RatHide, Vellum
 BroadheadArrow.shaft (flexible rod): Sapling
-BroadheadArrow.head (hard chunk or point): EmberSlag, Flint, Ironstone, RatTooth, RimeShard
+BroadheadArrow.head (hard point): FlintPoint, RatTooth
 Staff.core (hard chunk): EmberSlag, Flint, Ironstone, RimeShard
 Staff.haft (rod): GoblinBone, Sapling
-Charm.bead (hard chunk or point): EmberSlag, Flint, Ironstone, RatTooth, RimeShard
+Charm.bead (hard chunk or point): EmberSlag, Flint, FlintPoint, Ironstone, RatTooth, RimeShard
 Charm.cord (sheet): RatHide, Vellum
