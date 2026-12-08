@@ -3,7 +3,7 @@ permalink: roguelike/plans/stock
 title: stock
 type: plan
 status: open
-open_slices: 3
+open_slices: 2
 ---
 
 # Plan: stock
@@ -205,7 +205,7 @@ Scout: `scripts/item.sh --range fits Fitting Slot::takes Blueprints::all game/sr
 
 Done when: `cargo test -p game the_fit_table_is_current` passes without `UPDATE_FITS`, `scripts/check.sh --changed` is green, the slice is marked done and committed with `data/fits.txt`.
 
-### 5. Working: its data and checks — open (mechanical)
+### 5. Working: its data and checks — done (mechanical)
 
 Needs: 4
 Scout: `scripts/item.sh --range Stock RecipeDef Fitting fits check Blueprints::with_crafting Blueprints::with_unchecked game/src/entity.rs game/src/craft.rs game/src/find.rs game/src/blueprint.rs` (`check` in `find.rs` is the site); `rg -n "Material, Stock" game/src/entity.rs`; `rg -n "SAVE_VERSION: u32" game/src/save.rs`; `rg -n "RecipeDef \{" game/src`; `rg -n "^- \[term\] \*\*(means|method|working|wound)" docs/glossary.md`
