@@ -10,6 +10,7 @@ use crate::input::{Dir, PlayerAction};
 use crate::map::Tile;
 use crate::map::tests::room;
 use crate::spawn::Spawn;
+use crate::state::render::wash;
 use crate::testkit::{last_log, thing};
 use rand::Rng;
 use std::collections::BTreeMap;
@@ -688,7 +689,7 @@ fn a_held_torch_sees_further_and_warms_what_it_lights() {
         (lit.fg, lit.bg),
         (
             crate::light::tint(grey(&state, 10, 1), glow),
-            crate::light::tint(Rgb(0, 0, 0), glow)
+            crate::light::tint(wash(grey(&state, 10, 1), (10, 1)), glow)
         )
     );
     let player_cell = view.get(1, 1).unwrap();
@@ -699,7 +700,10 @@ fn a_held_torch_sees_further_and_warms_what_it_lights() {
     crate::time::take_turn(&mut state, PlayerAction::Wait);
     assert_eq!(state.memory.visible.get(12, 1), Some(&false));
     let unlit = *render_view(&state, 40, 20).get(5, 1).unwrap();
-    assert_eq!((unlit.fg, unlit.bg), (grey(&state, 5, 1), Rgb(0, 0, 0)));
+    assert_eq!(
+        (unlit.fg, unlit.bg),
+        (grey(&state, 5, 1), wash(grey(&state, 5, 1), (5, 1)))
+    );
 }
 
 fn knife_at(state: &mut GameState, x: i32, y: i32) -> Entity {
@@ -799,8 +803,16 @@ fn an_archers_line_is_tinted_up_to_its_target_and_no_further() {
     let mut state = data_state();
     hostile_at(&mut state, "GoblinArcher", (6, 1));
     assert_eq!(bg_at(&state, (3, 1)), INTENT_BG, "on the line");
-    assert_eq!(bg_at(&state, (7, 1)), Rgb(0, 0, 0), "behind the archer");
-    assert_eq!(bg_at(&state, (3, 3)), Rgb(0, 0, 0), "off the line");
+    // Not the mark: the ground's own wash.
+    let mut plain = data_state();
+    crate::testkit::see_everything(&mut plain);
+    assert_ne!(bg_at(&plain, (3, 1)), INTENT_BG);
+    assert_eq!(
+        bg_at(&state, (7, 1)),
+        bg_at(&plain, (7, 1)),
+        "behind the archer"
+    );
+    assert_eq!(bg_at(&state, (3, 3)), bg_at(&plain, (3, 3)), "off the line");
 }
 
 #[test]
@@ -813,8 +825,10 @@ fn a_bump_tints_nothing() {
         .hostile()
         .make(&mut state);
     crate::testkit::see_everything(&mut state);
+    let mut plain = bare_state();
+    crate::testkit::see_everything(&mut plain);
     for x in 0..6 {
-        assert_eq!(bg_at(&state, (x, 1)), Rgb(0, 0, 0), "x = {x}");
+        assert_eq!(bg_at(&state, (x, 1)), bg_at(&plain, (x, 1)), "x = {x}");
     }
 }
 
@@ -895,7 +909,7 @@ fn a_hostile_out_of_view_tints_nothing() {
     for x in 1..=6 {
         state.memory.visible.set(x, 1, false);
     }
-    assert_eq!(bg_at(&state, (3, 1)), Rgb(0, 0, 0));
+    assert_ne!(bg_at(&state, (3, 1)), INTENT_BG);
 }
 
 fn open_tiles(state: &GameState) -> Vec<(i32, i32)> {

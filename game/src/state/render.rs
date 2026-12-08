@@ -72,10 +72,15 @@ pub(crate) fn render_ground(state: &GameState, width: i32, height: i32) -> Grid<
                 .and_then(Option::as_ref)
                 .filter(|_| !visible);
             let (glyph, fg) = remembered.map_or((glyph, fg), |look| (look.glyph, look.fg));
+            // The tile's own colour, dimmed and varied by position, lies
+            // under it: floor, wall and water then read apart at a glance.
+            let bg = wash(fg, (x, y));
             let fg = palette.world(fg);
+            let bg = palette.world(bg);
             if let Some(cell) = grid.get_mut(screen_x, screen_y) {
                 cell.glyph = glyph;
                 cell.fg = if visible { fg } else { palette.remember(fg) };
+                cell.bg = if visible { bg } else { palette.remember(bg) };
                 cell.sprite = tiles.terrain(tile).filter(|_| visible);
             }
         }
@@ -236,6 +241,23 @@ pub const TELEGRAPH_BG: Rgb = Rgb(110, 20, 20);
 /// dimmer than `TELEGRAPH_BG` and ochre, not red, so a promised blow stands
 /// out from a forecast one.
 pub const INTENT_BG: Rgb = Rgb(70, 50, 10);
+
+/// How much of a tile's colour its ground keeps, in percent, before the
+/// per-tile jitter.
+const WASH: u16 = 12;
+
+/// The dim wash of a colour, laid under it as ground: a hash of the tile
+/// varies its depth by up to eight percent more, so a floor reads as ground
+/// and not one slab. No RNG: the same tile always looks the same (ADR 0003).
+pub(super) fn wash(Rgb(r, g, b): Rgb, (x, y): (i32, i32)) -> Rgb {
+    let mut h = (x as u32).wrapping_mul(0x9E37_79B1) ^ (y as u32).wrapping_mul(0xC2B2_AE35);
+    h ^= h >> 16;
+    h = h.wrapping_mul(0x85EB_CA6B);
+    h ^= h >> 13;
+    let keep = WASH + u16::try_from(h % 9).unwrap_or(0);
+    let keep = |c: u8| u8::try_from(u32::from(c) * u32::from(keep) / 100).unwrap_or(0);
+    Rgb(keep(r), keep(g), keep(b))
+}
 
 /// Remembered terrain: half brightness.
 fn dim(Rgb(r, g, b): Rgb) -> Rgb {

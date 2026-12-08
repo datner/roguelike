@@ -822,7 +822,14 @@ mod tests {
         assert_eq!(lit_by(&state)(3, 1), None, "out of view");
 
         let (cells, light) = render_layers(&state, 40, 20, Flicker::REST).flat();
-        assert_eq!(cells.get(2, 1).unwrap().bg, Rgb(0, 0, 0), "unlit cells");
+        // Light is an overlay: the ground under it keeps the colour it has
+        // with no light at all.
+        let ground = crate::state::render_ground(&state, 40, 20);
+        assert_eq!(
+            cells.get(2, 1).unwrap().bg,
+            ground.get(2, 1).unwrap().bg,
+            "unlit cells"
+        );
         assert_eq!(
             *light.get(2, 1).unwrap(),
             Some(Lit {
