@@ -3,7 +3,7 @@ title: Slices by tier
 type: memory
 permalink: roguelike/memory/slices-by-tier
 summary: tag slices mechanical/development/design; Haiku/Sonnet/Opus; make as many
-  mechanical as can be; scout a mechanical slice's sites first, mechanical means writing, not
+  mechanical as can be; a mechanical slice names its `Scout:` queries and the child runs them, mechanical means writing, not
   problem solving, never a tail alone, the call cap is a checkpoint; trip one tier up, split past
   design; dispatch on a Sonnet main session; images are looked at by Haiku only
 ---
@@ -20,7 +20,8 @@ Every slice in a plan is tagged `mechanical`, `development` or `design` and is s
 - [apply] Write plans so as many slices as can be are `mechanical`: name the sites (a query run while planning), write out the code or an ast-grep rewrite, name the tests, end on a tool-decided `Done when:`. The main session doesn't build slices itself.
 - [rule] Dispatching a written plan runs on a Sonnet main session; design and plan writing on Opus. Every handoff prompt starts with its `/model` line.
 - [why] The owner wants Haiku used as much as it can be (2026-11-28); the main session's model is the biggest cost.
-- [rule] Scout every `mechanical` slice before sending it: one `item.sh --range` in the main session when all sites are named items, else a Haiku `Explore` with the README's scout brief; paste its lines into the brief as `Sites:`. A missing site means fix the plan first.
+- [rule] A `mechanical` slice carries a `Scout:` line, the queries (`item.sh --range`, `rg -n`, `ast-grep`) that find its sites; the brief copies it and the child runs it first, in one batch. The main session never scouts (owner, 2026-12-08). A query that finds nothing is the child's `blocked: tier`: fix the plan, resend.
+- [why] The owner (2026-12-08): the scouting tools are good enough, and the `slice-budget` guardrails stop a child that strays; scouting in the main session cost the dearest model's context and went stale as slices landed.
 - [rule] `mechanical` means writing the code, as opposed to solving a complex problem (owner, 2026-12-05: the old definition was too narrow): choices made and sites named, not every line written out. A slice that must solve something is `development` and keeps its own tail (`mod` line, docs, regenerated files). Never a slice of the tail alone.
 - [why] The owner (2026-11-28): handing Haiku only data, docs and regenerated files is busywork the delegator already did while writing the brief; a slice's ~15 calls of overhead outweigh a 2–3 edit tail.
 - [rule] Haiku's 80-call cap is a checkpoint against adventures, not a size limit (owner, 2026-12-05): review the direction, then send another pass, elevate, or fix it yourself. Straightforward work without a massive context can be 600 calls on Haiku; split only for context. Tier measures complexity only (problem solving, immersive writing), never size (owner, 2026-12-05). Don't have a dearer agent read the project to write out what the mechanical child would read anyway.

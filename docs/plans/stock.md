@@ -51,6 +51,7 @@ only with skill (a high number). Arrows then take a point for a head.
 ### 1. Stock — open (mechanical)
 
 Needs: none
+Scout: `scripts/item.sh --range Material Crafting read Blueprints::with_crafting Blueprints::properties game/src/entity.rs game/src/craft.rs game/src/blueprint.rs`; `rg -n "OffBalance, Material, Yields" game/src/entity.rs`; `rg -n "SAVE_VERSION: u32" game/src/save.rs`; `rg -n "Crafting \{" game/src`; `rg -n "Material\((vec|Material)" game/src`; `rg -n "A material says what it is" game/src/lore.rs`; `rg -ln "^\s+Material\(" data/entities fixtures/data/entities`; `rg -n "^- \[term\] \*\*s" docs/glossary.md`
 
 - In `game/src/entity.rs`, add after `Material`:
   ```rust
@@ -84,6 +85,7 @@ Done when: the two new tests pass, `cargo test -p game` and `cargo test -p front
 ### 2. Slots take stocks — open (mechanical)
 
 Needs: 1
+Scout: `scripts/item.sh --range Slot SlotView ready recipe make recipe_text slot_rows game/src/craft.rs game/src/find.rs front/src/crafting.rs` (`recipe` and `make` find two items each: the ones in `craft.rs` and `find.rs` are the sites); `rg -n "needs unknown property" game/src/blueprint.rs`; `rg -n "slots:" data/recipes.ron fixtures/data/recipes.ron`; `rg -n "Slot \{" game/src/craft.rs game/src/find.rs`; `rg -n "Material\((vec|Material)" game/src`; `rg -n "won't do for the|You have nothing [a-z]+ (and [a-z]+ )?for the" game/src front/src`; `rg -n "wood" data/properties.ron data/entities/Sapling.ron fixtures/data/properties.ron fixtures/data/entities/Sapling.ron`; `rg -n "\*\*Recipes\*\* are mostly" docs/gdd.md`
 
 - In `game/src/craft.rs`, give `Slot` a field after `role`: `/// The stocks it takes (data/stocks.ron), at least one. pub stocks: Vec<String>,` and mark `needs` `#[serde(default)]`, its doc `The properties a material needs besides.`
 - Add to `craft.rs`, after `Slot`:
@@ -172,6 +174,7 @@ Done when: the four new tests pass, `cargo test -p game` and `cargo test -p fron
 ### 3. A product named by its slot — open (mechanical)
 
 Needs: 2
+Scout: `scripts/item.sh --range RecipeDef make Blueprints::with_crafting game/src/craft.rs game/src/blueprint.rs`; `rg -n "RecipeDef \{" game/src`; `rg -n "fn makes|Called\(crate::entity::Called" game/src/craft.rs`; `rg -n 'name: "(Broadhead)?Arrow"' data/recipes.ron`; `rg -n "\*\*signature find\*\*" docs/glossary.md`
 
 - In `RecipeDef` (`game/src/craft.rs`), add after `makes`: `/// The role of the slot whose material names the product ("head": a flint arrow); none, the first slot. #[serde(default)] pub named_by: Option<String>,`. Add `named_by: None,` to the two `RecipeDef { .. }` literals that list every field (`craft.rs` `shiv`, `find.rs` near 511).
 - In `craft::make`, choose the naming material by `recipe.named_by`: `let at = recipe.named_by.as_ref().and_then(|role| recipe.slots.iter().position(|s| &s.role == role)).unwrap_or(0);` and use `materials.get(at)` where it uses `materials.first()`; change its doc's "names it by the first material's `Called`" to "names it by the `named_by` slot's material's `Called` (else the first's)".
@@ -185,6 +188,7 @@ Done when: the two new tests pass, `cargo test -p game` passes, `scripts/check.s
 ### 4. The fit table — open (mechanical)
 
 Needs: 3
+Scout: `scripts/item.sh --range fits Fitting Slot::takes Blueprints::all game/src/craft.rs game/src/blueprint.rs`; `rg -n "let shipped = Crafting" game/src/craft.rs`; `rg -n "^- \`craft.rs\`" game/CLAUDE.md`
 
 - Add to `game/src/craft.rs`:
   ```rust
@@ -194,7 +198,7 @@ Needs: 3
   /// change that widens a slot shows in its diff (docs/plans/stock.md).
   pub(crate) fn fit_table(blueprints: &crate::blueprint::Blueprints) -> String
   ```
-  Body: for each recipe in `blueprints.recipes()`, each slot: the names of every blueprint in `blueprints.resolved` (or its public iterator, whichever `Blueprints` offers) that has a `ComponentDef::Material` and `fits(recipe, slot, &Fitting::of_blueprint(b))`, sorted; the line `format!("{}.{} ({}): {}\n", recipe.name, slot.role, slot.takes(), names.join(", "))` with `-` for an empty list.
+  Body: for each recipe in `blueprints.recipes()`, each slot: the names of every blueprint in `blueprints.all()` that has a `ComponentDef::Material` and `fits(recipe, slot, &Fitting::of_blueprint(b))`, sorted; the line `format!("{}.{} ({}): {}\n", recipe.name, slot.role, slot.takes(), names.join(", "))` with `-` for an empty list.
 - Add the test `the_fit_table_is_current` to `craft.rs`'s tests: load the shipped content the way the test holding `shipped` (near 1145) does; `let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../data/fits.txt");`; if `std::env::var_os("UPDATE_FITS").is_some()`, write `fit_table(..)` there; else assert it equals the file's text, the message `"data/fits.txt is stale: UPDATE_FITS=1 cargo test -p game the_fit_table_is_current"`.
 - Run `UPDATE_FITS=1 cargo test -p game the_fit_table_is_current`, then read `data/fits.txt`: no `RatHide` or `Vellum` under any `shaft` or `stave`. If one is, stop and report: slice 2's slots are wrong.
 - Add a line to `game/CLAUDE.md`'s `craft.rs` rule: "`data/fits.txt` is `fit_table`'s, checked by `the_fit_table_is_current`; rewrite it with `UPDATE_FITS=1` when content changes what fits, and read its diff."
@@ -204,6 +208,7 @@ Done when: `cargo test -p game the_fit_table_is_current` passes without `UPDATE_
 ### 5. Working: its data and checks — open (mechanical)
 
 Needs: 4
+Scout: `scripts/item.sh --range Stock RecipeDef Fitting fits check Blueprints::with_crafting Blueprints::with_unchecked game/src/entity.rs game/src/craft.rs game/src/find.rs game/src/blueprint.rs` (`check` in `find.rs` is the site); `rg -n "Material, Stock" game/src/entity.rs`; `rg -n "SAVE_VERSION: u32" game/src/save.rs`; `rg -n "RecipeDef \{" game/src`; `rg -n "^- \[term\] \*\*(means|method|working|wound)" docs/glossary.md`
 
 - In `game/src/entity.rs`, add after `Stock`:
   ```rust
@@ -270,6 +275,7 @@ Done when: the five new tests pass, `cargo test -p game` passes, `scripts/check.
 ### 7. Knapping flint — open (mechanical)
 
 Needs: 6
+Scout: `rg -n 'name: "(Broadhead)?Arrow"|role: "head"' data/recipes.ron`; `rg -n "Stock\(" data/entities/Flint.ron`; `rg -n "Recipes\(" data/entities/Wanderer.ron`; `rg -n "Craft \{|recipe: [0-9]" game/src front/src bench/src`
 
 - Create `data/entities/FlintPoint.ron`:
   ```ron

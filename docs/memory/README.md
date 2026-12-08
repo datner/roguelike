@@ -26,7 +26,7 @@ How to write one: the `knowledge-base` skill.
 - [[OpenCode and T3 Code harness parity]] — OpenCode runs the Claude hooks through a plugin; every tier dispatches there to its provider's copy of its model, and basic-memory is the one way into docs on both harnesses
 - [[Plan the whole task]] — a requested plan covers every slice
 - [[Ponytail mode off]] — don't re-enable; offer the audit after big features
-- [[Slices by tier]] — tag slices mechanical/development/design; Haiku/Sonnet/Opus; make as many mechanical as can be; scout a mechanical slice's sites first, mechanical means writing, not problem solving, never a tail alone, the call cap is a checkpoint; trip one tier up, split past design; dispatch on a Sonnet main session; images are looked at by Haiku only
+- [[Slices by tier]] — tag slices mechanical/development/design; Haiku/Sonnet/Opus; make as many mechanical as can be; a mechanical slice names its `Scout:` queries and the child runs them, mechanical means writing, not problem solving, never a tail alone, the call cap is a checkpoint; trip one tier up, split past design; dispatch on a Sonnet main session; images are looked at by Haiku only
 - [[Use the LSP]] — LSP first for symbols; rg only for non-symbol text
 - [[Use the project tools]] — start-of-task checklist: knowledge base, LSP (symbols and compile errors), rg/Read, Edit; hooks enforce the first two
 

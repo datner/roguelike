@@ -25,12 +25,15 @@ Rules that audits keep finding broken (the budget in step 6 counts every call):
 - A design choice the brief does not settle (for example the reach a new
   variant should have) is `blocked`, never improvised.
 
-0. If the brief has `Sites:` (a scouted `mechanical` slice), it is your map:
-   read the slice, then Read each site's range and edit it. Skip the outline,
-   the ADRs, the skills and the search in step 1 unless a step's change needs
-   one. A site not as the brief says: report `blocked: tier`, don't hunt.
-   Why: Haiku runs spent 17 to 31 of 40 calls finding what the scout now
-   hands over.
+0. If the brief or the slice has `Scout:` (a `mechanical` slice), it is your
+   map: read the slice, then run every `Scout:` query in one batch (one
+   `execute` with `Promise.allSettled` on OpenCode; `item.sh` in its own Bash
+   call, the `rg`s in another, on Claude Code). Pair each result with its
+   step, Read each site's range and edit it. Skip the outline, the ADRs, the
+   skills and the search in step 1 unless a step's change needs one. A query
+   that finds nothing, or a site not as the slice says: report
+   `blocked: tier`, don't hunt. Why: Haiku runs spent 17 to 31 of 40 calls
+   finding what the named queries find in two or three.
 1. Read the slice with `scripts/plans.sh NAME PART...` and the plan's outline
    with `scripts/plans.sh NAME`. Read the ADRs and skills (`add-command`,
    `add-part`, `add-spell`, `add-ui`) the slice touches. Then `bm_search` the

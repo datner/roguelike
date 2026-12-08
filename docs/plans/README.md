@@ -71,6 +71,8 @@ Done when: the tests above pass, `scripts/check.sh` is green, the slice is marke
 - Design reasons belong in `## Decisions`, not in the slice; the slice points there.
 - An open slice's heading ends with its tier: `— open (mechanical)`, `(development)` or
   `(design)`. `scripts/plans.sh --lint` rejects an open slice without one.
+- A `mechanical` slice has a `Scout:` line after `Needs:`: the queries that find its sites
+  (Tiers).
 - An open slice says what it needs on its own line under the heading, before the bullets:
   `Needs: none`, or `Needs: 2, 5` naming slices of the same plan by number. It lists only real
   dependencies, not the order the author happened to write them in. `scripts/plans.sh --lint`
@@ -130,30 +132,23 @@ judges it when the slice is written; the main session sends the slice to that mo
   Edit per site. The count is not a limit: size never raises a tier, only problem solving or immersive writing
   does, and a job that needs a massive context is split. The replay of `vaults` slice 3 (15 sites
   in 7 files) took 40: 16 before its first edit, 13 of them Reads.
-- Before sending a `mechanical` slice, the main session scouts it. Why: the Haiku runs of
-  `vaults` and `first-hour` spent 17 to 31 of their 40 calls orienting (finding sites, guessing
-  which file a symbol is in), and three of six tripped; ranges written into the plan drift as
-  earlier slices land, so they are resolved just before the slice is sent.
-  - If every site is a named Rust item, run one `scripts/item.sh --range NAME...` in the main
-    session and pair each line with its name.
-  - Otherwise send an `Explore` agent with `model: "haiku"` the brief below; it returns one line
-    per site, nothing else.
-  - Paste the result into the Slice brief as `Sites:`, corrected lines and all. A moved line or
-    an unnamed site the change forces (a second struct literal) only goes into the brief. A site
-    that is gone or not as the plan describes means the plan's code is stale: fix the plan (or
-    re-tier the slice) first.
-
-  ```
-  Scout slice N of plan NAME (read it: scripts/plans.sh NAME N). Do not edit anything.
-  For every site the slice changes, return one line:
-    <path> — <item or place> — offset=N limit=M
-  Rust items: one scripts/item.sh --range NAME... [PATH] call for all of them; Type::method for
-  a method; give a PATH when a name is ambiguous. A new item: the file and the item it goes
-  after. Data and docs: rg -n the id or heading, then the line range. Sites in one file less
-  than 150 lines apart share one range, listed once with each site under it. Never read files
-  through Bash (cat, head, sed); rg context under 10 lines. Budget: 15 calls.
-  Then one line `Missing: …` for every site that is not where or as the slice says.
-  ```
+- A `mechanical` slice says what to scout, and the child scouts it first. Its `Scout:` line,
+  under `Needs:`, holds the queries that find every site the slice touches: one
+  `scripts/item.sh --range NAME... [PATH]` for the named Rust items (`Type::method` for a method,
+  a PATH where a name is ambiguous), then one `rg -n PATTERN PATH` (or `ast-grep run -p`) for
+  each other kind of site (struct literals, data ids, doc headings). The plan's author writes it
+  from the queries run while writing the slice; the main session copies it into the brief, with
+  any site an earlier departure added. The child runs them as its first calls, in one batch, and
+  pairs each result with the step it belongs to. Why: the Haiku runs of `vaults` and
+  `first-hour` spent 17 to 31 of their 40 calls orienting (finding sites, guessing which file a
+  symbol is in); named queries make that two or three calls. Running them in the child, not
+  the main session, means line numbers are never stale and the main session reads no code. The
+  `slice-budget` hook (no edit by call 20, a repeated call, a 4th outside read) stops a child
+  that strays from the queries.
+  - A query that finds nothing, or a site not as the slice describes, is `blocked: tier` from
+    the child: the plan's code is stale, so the main session fixes the plan (or re-tiers the
+    slice) and sends it again.
+  - Line numbers in a slice's steps ("near 1145") are hints; `Scout:` is the source of truth.
 - If a slice trips out of `mechanical` on a judgement a tool could make (finding the sites,
   checking a rule held), add the tool (a script, an ast-grep rule, a query in the plan) rather
   than tagging future slices like it `development`.

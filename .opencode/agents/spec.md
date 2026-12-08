@@ -20,7 +20,10 @@ Steps:
 4. Name each test by what it sets up and asserts.
 5. End with a `Done when:` that a tool decides (a command and its expected
    output, never a judgement).
-6. Add a `Sites:` line listing the paths and symbols the child edits.
+6. Add a `Scout:` line under `Needs:`: the queries that find every site the
+   child edits (one `scripts/item.sh --range NAME... [PATH]` for named Rust
+   items, one `rg -n` or `ast-grep run -p` per other kind of site), run once
+   to confirm each finds what it should (`docs/plans/README.md`, Tiers).
 7. Retag the heading `(mechanical)`.
 
 Limits, one per line:

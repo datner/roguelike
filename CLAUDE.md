@@ -73,7 +73,8 @@ a plan, or one slice of one.
   up with the report; split one that trips out of `design`.
 - A brief is the plan name and slice plus what the plan can't know (earlier
   departures, what was tried, the worktree path); a `mechanical` slice's also
-  carries its scouted `Sites:` (`docs/plans/README.md`, Tiers).
+  carries its `Scout:` queries, which the child runs itself; the main session
+  never scouts (`docs/plans/README.md`, Tiers).
 - Pick the main session's model by the job. Dispatching a written plan's slices
   (send, review the report, audit, commit, re-tier) is Sonnet's; design talk,
   writing a plan, and a `blocked: tier` question the plan leaves open are
