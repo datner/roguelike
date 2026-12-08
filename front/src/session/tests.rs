@@ -117,7 +117,7 @@ fn m_lists_the_recipes_and_enter_makes_one_with_what_fits() {
     assert_eq!(session.state().now, before);
     assert_eq!(
         last_log(&session),
-        "You have nothing flexible for the shaft."
+        "You have nothing flexible and wood for the shaft."
     );
 }
 

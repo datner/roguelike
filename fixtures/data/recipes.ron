@@ -12,7 +12,7 @@
         field: true,
         skills: ["Fletching"],
         difficulty: 1,
-        slots: [(role: "shaft", needs: ["flexible"]), (role: "head", needs: ["hard"])],
+        slots: [(role: "shaft", needs: ["flexible", "wood"]), (role: "head", needs: ["hard"])],
     ),
     (
         name: "Knife",
@@ -41,6 +41,6 @@
         field: true,
         skills: ["Fletching"],
         difficulty: 4,
-        slots: [(role: "shaft", needs: ["flexible"]), (role: "head", needs: ["hard"])],
+        slots: [(role: "shaft", needs: ["flexible", "wood"]), (role: "head", needs: ["hard"])],
     ),
 ]
