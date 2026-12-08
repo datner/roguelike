@@ -251,26 +251,172 @@ Scout: `scripts/item.sh --range Stock RecipeDef Fitting fits check Blueprints::w
 
 Done when: the seven new tests pass, `cargo test -p game` passes, `scripts/check.sh --changed` is green, the slice is marked done and committed.
 
-### 6. Working in the craft — open (development)
+### 6. Working in the craft — open (mechanical)
 
 Needs: 5
 
-- In `craft::make`, take the product's blueprint from a new `fn product(state: &GameState, recipe: &RecipeDef, materials: &[BlueprintId]) -> Option<String>`: `recipe.makes` for a recipe that makes; for a working, `shaped(&state.blueprints, <name of materials[0]>, &shaping.into)`.
-- In `craft::craft`, for a working:
-  - The difficulty is `def.difficulty` plus the input's `Workable` number for the method (read from `Fitting::of_thing` of `ready.inputs[0]` before it is used up).
-  - The count is `yields.0` for `Quality::Crude`, `(yields.0 + yields.1) / 2` for `Plain`, `yields.1` for `Fine`; call `make` that many times with `Quality::Plain`.
-  - The log line is the usual one for the first product, then `format!(" ({n} in all)")` before its full stop when `n > 1`.
-  - A recipe that makes is unchanged.
-- In `craft::recipe` (the view), `makes` for a working is its `into` (the stock's name).
-- Tests in `craft.rs`, on the slice 5 fixtures (the knap working, a `Workable` chunk, its point child):
-  - `a_working_makes_the_child_in_the_new_stock`: after the craft the chunk is gone and every carried new thing was made from the child blueprint (`Made`).
-  - `quality_sets_how_many_a_working_makes`: one craft each at a level far below and far above the difficulty gives `yields.0` and `yields.1` things.
-  - `a_harder_material_is_worked_worse`: with skill level 2, a material `Workable(("knap", 1))` and one `("knap", 9)` over many crafts (fixed seeds): the second's mean count is lower.
-  - `a_material_with_no_entry_for_the_method_cannot_be_worked`: `ready` refuses with the slot's "You have no … for the …" line.
-  - `a_working_logs_how_many_it_made`: the log line ends `" in all)."` when more than one.
-- Add to `game/CLAUDE.md`'s `craft.rs` rule: a working's product is `shaped` (the input's child in the new stock), its difficulty adds the input's `Workable` number, its quality sets the count.
+Scout: `scripts/item.sh make craft recipe game/src/craft.rs` (the three fns edited); `rg -n "recipe\.makes|def\.makes" game/src -g '*.rs'` (every read of `makes`: only `craft.rs` `make` and `recipe` change, the rest are `find.rs`, `properties.rs` and `blueprint.rs`, which stay as they are); `rg -n "fn working_recipe|fn worked|fn crafter|fn craft_now" game/src/craft.rs` (the test helpers the new tests use); `rg -n "craft.rs" game/CLAUDE.md` (the rule to extend).
 
-Done when: the five new tests pass, `cargo test -p game` passes, `scripts/check.sh --changed` is green, the slice is marked done and committed.
+All edits are in `game/src/craft.rs` (and one line in `game/CLAUDE.md`). Every name below already exists (`Shaping`, `RecipeDef.shapes: Option<Shaping>`, `Fitting::of_thing`, `shaped`, `Quality`, `Made`, `BlueprintId`); no new `use` is needed in the non-test code. Work in this order, running `cargo check -q -p game 2>&1 | tail -30` after each of 1-3.
+
+1. **`craft::product`**: add above `make`:
+
+   ```rust
+   /// The blueprint `recipe` makes from `materials`: its `makes`, or for a
+   /// working the first material's child in the stock it works into.
+   fn product(state: &GameState, recipe: &RecipeDef, materials: &[BlueprintId]) -> Option<String> {
+       match &recipe.shapes {
+           None => Some(recipe.makes.clone()),
+           Some(shaping) => {
+               let input = state.blueprints.by_id(*materials.first()?)?;
+               shaped(&state.blueprints, &input.name, &shaping.into)
+           }
+       }
+   }
+   ```
+
+2. **`craft::make`** (`game/src/craft.rs`, fn `make`): replace its first line `let mut spawn = Spawn::blueprint(&recipe.makes);` with
+
+   ```rust
+   let name = product(state, recipe, materials)?;
+   let mut spawn = Spawn::blueprint(&name);
+   ```
+
+   and, right after `let product = state.spawn(spawn).ok()?;`, add (the local `product` shadows the fn only inside the body below; rename the fn call result `name` as above so nothing clashes):
+
+   ```rust
+   if recipe.shapes.is_some() {
+       // A working's child is a whole blueprint: no renaming, no gives.
+       set_quality(state, product, quality);
+       return Some(product);
+   }
+   ```
+
+   Everything after that stays. Note the local variable `product` in `make` is an `Entity`; the new fn `product` is called before the local exists, so both names can stand.
+
+3. **`craft::craft`** (fn `craft`), four edits, in this order:
+   - Replace `let over = i64::from(level) - i64::from(def.difficulty);` with
+
+     ```rust
+     // A working's difficulty adds the input's own number for its method.
+     let hardness = def
+         .shapes
+         .as_ref()
+         .and_then(|shaping| {
+             let input = *ready.inputs.first()?;
+             Fitting::of_thing(&state.world, input)
+                 .workable
+                 .into_iter()
+                 .find_map(|(method, number)| (method == shaping.method).then_some(number))
+         })
+         .unwrap_or(0);
+     let over = i64::from(level) - i64::from(def.difficulty + hardness);
+     ```
+
+     This is before the inputs are despawned (they are, further down), so `of_thing` still sees them.
+   - Replace `let Some(product) = make(state, &def, &materials, made, Some(actor)) else { return; };` with
+
+     ```rust
+     // A working makes a count by how well it went, each `Plain`.
+     let (count, quality) = match &def.shapes {
+         None => (1, made),
+         Some(shaping) => (
+             match made {
+                 Quality::Crude => shaping.yields.0,
+                 Quality::Plain => (shaping.yields.0 + shaping.yields.1) / 2,
+                 Quality::Fine => shaping.yields.1,
+             },
+             Quality::Plain,
+         ),
+     };
+     let Some(first) = make(state, &def, &materials, quality, Some(actor)) else {
+         return;
+     };
+     for _ in 1..count {
+         make(state, &def, &materials, quality, Some(actor));
+     }
+     ```
+   - Replace `let thing = Subject::of(&state.world, product);` with `let thing = Subject::of(&state.world, first);`.
+   - Replace `let line = Subject::of(&state.world, actor).sentence("make", thing.noun());` with
+
+     ```rust
+     let mut line = Subject::of(&state.world, actor).sentence("make", thing.noun());
+     if count > 1 {
+         let stem = line.strip_suffix('.').unwrap_or(&line).to_string();
+         line = format!("{stem} ({count} in all).");
+     }
+     ```
+
+     (`sentence` returns `String`; if the borrow checker objects to `thing` living across the `line` edit, compute `let noun = thing.noun().to_string();` first and use `&noun`.)
+
+4. **`craft::recipe`** (the view fn `recipe`): replace the `let makes = state.blueprints.get(&def.makes)...to_string();` statement (the one ending in `.to_string();` just before `Some(RecipeView {`) with
+
+   ```rust
+   let makes = match &def.shapes {
+       Some(shaping) => shaping.into.clone(),
+       None => state
+           .blueprints
+           .get(&def.makes)
+           .and_then(|b| b.noun())
+           .unwrap_or(&def.makes)
+           .to_string(),
+   };
+   ```
+
+5. **Tests**, in `mod tests` of `game/src/craft.rs`, after `a_material_of_another_stock_does_not_fill_the_slot`'s neighbours (anywhere after `working_crafting`; they use `working_recipe`, `worked`, `bare_state`, `holding`, `Recipes`, `Quality`, `Made`, which the module already imports; if a name is unresolved, add it to the module's `use` list). First the helper:
+
+   ```rust
+   /// The bare room, the player knowing the knap working (it trains Dagger,
+   /// as a stand-in skill), skilled to `level`, carrying a `Chunk` workable
+   /// by `methods`, with the craft stream seeded `seed`.
+   fn knapper(methods: Vec<(String, u32)>, level: u32, seed: u128) -> GameState {
+       let blueprints = worked(methods, true);
+       let mut recipe = working_recipe();
+       recipe.skills = vec!["Dagger".into()];
+       let crafting = Crafting {
+           stocks: blueprints.stocks().to_vec(),
+           properties: blueprints.properties().to_vec(),
+           recipes: vec![recipe],
+       };
+       let mut state = bare_state();
+       state.blueprints = blueprints.with_crafting_unchecked(crafting);
+       state.rngs.craft = rand_pcg::Pcg64::new(seed, crate::rng::stream::CRAFT);
+       let player = state.player;
+       state.give(player, Recipes(vec!["Knap".into()]));
+       let dagger = state.blueprints.skills().id("Dagger").unwrap();
+       let mut skills = crate::entity::Skills::default();
+       skills.set(dagger, crate::skill::xp_for(level));
+       state.give(player, skills);
+       state
+           .spawn(Spawn::blueprint("Chunk").carried_by(player))
+           .expect("a chunk spawns");
+       state
+   }
+
+   /// What the player carries that was made from blueprint `name`.
+   fn carried_of(state: &GameState, name: &str) -> usize {
+       holding::carried(&state.world, state.player)
+           .into_iter()
+           .filter(|&thing| state.world.get::<&Made>(thing).is_ok_and(|m| m.0 == name))
+           .count()
+   }
+   ```
+
+   `Pcg64::new` takes `u128`s, so `seed` is a `u128`: write the helper's parameter `seed: u128` and the line `state.rngs.craft = rand_pcg::Pcg64::new(seed, crate::rng::stream::CRAFT);` (no `.into()`), and seed loops as `0..400u128` and `0..100u128`. Then the five tests:
+
+   - `a_working_makes_the_child_in_the_new_stock`: `let mut state = knapper(vec![("knap".into(), 1)], 2, 1);` `assert!(craft_now(&mut state, [None; MAX_SLOTS]));` assert `carried_of(&state, "Chunk") == 0`, `carried_of(&state, "Point") >= 2` (yields are 2..=4), and that the player carries nothing made from neither: the number of carried things with a `Made` equals `carried_of(&state, "Point")`. (`craft_now` is the existing helper: it submits the command for recipe 0.)
+   - `quality_sets_how_many_a_working_makes`: over seeds `0..400`, at level 2 and `("knap", 1)` (so over = 1: crude 20%, fine 5%), collect `carried_of(&state, "Point")` after each craft into a `Vec<usize>`. Assert every count is in `2..=4`, and that `2`, `3` and `4` each occur (`counts.contains(&2)` etc.): crude gives `yields.0` = 2, plain the middle 3, fine `yields.1` = 4.
+   - `a_harder_material_is_worked_worse`: `let mean = |number: u32| { let total: usize = (0..100u128).map(|seed| { let mut state = knapper(vec![("knap".into(), number)], 2, seed); assert!(craft_now(&mut state, [None; MAX_SLOTS])); carried_of(&state, "Point") }).sum(); total as f64 / 100.0 };` then `assert!(mean(9) < mean(1), "{} against {}", mean(9), mean(1));` (at level 2: number 9 is over -7, crude 90% of the time; number 1 is over 1.) If clippy objects to `as f64`, compare the integer totals instead: have `mean` return `total` and keep the assert.
+   - `a_material_with_no_entry_for_the_method_cannot_be_worked`: `let state = knapper(Vec::new(), 2, 1);` `let err = ready(&state, state.player, 0, [None; MAX_SLOTS]).unwrap_err();` `assert_eq!(err, "You have no chunk for the stone.");` (slot `stone`, stocks `["chunk"]`, no needs, so `takes()` is `chunk`.)
+   - `a_working_logs_how_many_it_made`: `let mut state = knapper(vec![("knap".into(), 1)], 2, 1);` craft; `let line = crate::testkit::last_log(&state);` `assert!(line.starts_with("You make the "), "{line}");` `assert!(line.ends_with(" in all)."), "{line}");` (the yields are at least 2, so a count always follows).
+
+   Does any existing test read a recipe's `makes` view for a working or craft a working? None does (slice 5 added only load tests), so no existing test changes. If `cargo test -p game craft` shows one failing, report it as `Failed:`; do not edit it.
+
+6. **`game/CLAUDE.md`**: in the `craft.rs` bullet (line starting `- \`craft.rs\``), after the sentence ending `a give to a part it lacks does nothing.` insert: ` A working's product is \`shaped\` (the input's child in the new stock, made whole: no renaming, no gives), its difficulty adds the input's \`Workable\` number for the method, and its quality sets the count (crude \`yields.0\`, plain the middle, fine \`yields.1\`, each made \`Plain\`).`
+
+7. Mark this heading `done` (`### 6. Working in the craft — done (mechanical)`); run `scripts/check.sh --changed` (its `skills` step fails in this worktree only, `bench/raw.json` being absent: expected; every other step must be green), and commit `feat(game): a working makes a count of its child in the new stock`.
+
+Done when: `cargo test -p game craft 2>&1 | tail -15` shows the five new tests (`a_working_makes_the_child_in_the_new_stock`, `quality_sets_how_many_a_working_makes`, `a_harder_material_is_worked_worse`, `a_material_with_no_entry_for_the_method_cannot_be_worked`, `a_working_logs_how_many_it_made`) as `ok` and `0 failed`, `cargo test -p game 2>&1 | tail -5` reports `0 failed`, `scripts/check.sh --changed` prints only the expected `skills` failure, and the slice is marked done and committed.
 
 ### 7. Knapping flint — open (mechanical)
 
