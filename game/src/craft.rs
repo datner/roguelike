@@ -178,6 +178,43 @@ pub(crate) fn fits(_recipe: &RecipeDef, slot: &Slot, thing: &Fitting) -> bool {
             .all(|need| thing.properties.contains(need))
 }
 
+/// Every recipe slot and the material blueprints that fit it, a line each
+/// (`Arrow.shaft (flexible rod): Sapling`; `-` for none), in
+/// recipe and slot order, materials by name: `data/fits.txt`, so a content
+/// change that widens a slot shows in its diff (docs/plans/stock.md).
+#[cfg(test)]
+pub(crate) fn fit_table(blueprints: &crate::blueprint::Blueprints) -> String {
+    let mut table = String::new();
+    for recipe in blueprints.recipes() {
+        for slot in &recipe.slots {
+            let mut names: Vec<&str> = blueprints
+                .all()
+                .filter(|(_, blueprint)| {
+                    blueprint
+                        .components
+                        .iter()
+                        .any(|part| matches!(part, ComponentDef::Material(_)))
+                        && fits(recipe, slot, &Fitting::of_blueprint(blueprint))
+                })
+                .map(|(_, blueprint)| blueprint.name.as_str())
+                .collect();
+            names.sort_unstable();
+            let names = if names.is_empty() {
+                "-".to_string()
+            } else {
+                names.join(", ")
+            };
+            table.push_str(&format!(
+                "{}.{} ({}): {names}\n",
+                recipe.name,
+                slot.role,
+                slot.takes()
+            ));
+        }
+    }
+    table
+}
+
 /// "a flexible rod", "an iron bar".
 fn a(words: &str) -> String {
     let article = if words.starts_with(['a', 'e', 'i', 'o', 'u']) {
@@ -1947,6 +1984,21 @@ mod tests {
                 Err(BlueprintError::BadCraft(_))
             ),
             "a recipe named by a slot it lacks"
+        );
+    }
+
+    #[test]
+    fn the_fit_table_is_current() {
+        let blueprints = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
+        let table = fit_table(&blueprints);
+        let path = crate::testkit::data().join("fits.txt");
+        if std::env::var_os("UPDATE_FITS").is_some() {
+            std::fs::write(&path, &table).unwrap();
+        }
+        let current = std::fs::read_to_string(&path).unwrap();
+        assert_eq!(
+            table, current,
+            "data/fits.txt is stale: UPDATE_FITS=1 cargo test -p game the_fit_table_is_current"
         );
     }
 }

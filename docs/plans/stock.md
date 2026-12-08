@@ -36,7 +36,7 @@ only with skill (a high number). Arrows then take a point for a head.
 - [decision] **The slots of today**: Arrow and BroadheadArrow shaft `rod` + flexible, head `chunk|point` + hard (slice 7 makes it `point`); Knife edge `chunk|point` + hard, grip `sheet|rod`; Jerkin front and back `sheet`; ShortBow stave `rod` + flexible, string `sheet`; Staff core `chunk` + hard, haft `rod`; Charm bead `chunk|point` + hard, cord `sheet`.
 - [decision] **Looking at a material** says its stock first: `"chunk, hard"` (`lore::inspect`, where it now says `"hard"`).
 - [decision] **A recipe may name the slot that names its product**: `named_by: Some("head")`, a slot's role, checked at load; none keeps the first slot. Arrows are named by their head ("flint arrow", "rat-tooth arrow"), not their shaft.
-- [decision] **The fit table**: `craft::fit_table(&Blueprints)` writes, for every recipe slot, the material blueprints that fit it. `data/fits.txt` holds it, beside the content it describes, and the game test `the_fit_table_is_current` fails when it is stale (`UPDATE_FITS=1` rewrites it). So a content change that widens a slot shows in its diff. Its one line per slot: `Arrow.shaft (flexible rod): GoblinBone, Sapling`, materials in name order, `-` for none.
+- [decision] **The fit table**: `craft::fit_table(&Blueprints)` writes, for every recipe slot, the material blueprints that fit it. `data/fits.txt` holds it, beside the content it describes, and the game test `the_fit_table_is_current` fails when it is stale (`UPDATE_FITS=1` rewrites it). So a content change that widens a slot shows in its diff. Its one line per slot: `Arrow.shaft (flexible rod): Sapling`, materials in name order, `-` for none.
 - [decision] **A working recipe** has `shapes: Some((into: "point", method: "knap", yields: (2, 4)))` in place of `makes` (`makes` defaults to empty; exactly one of the two, checked at load), and exactly one slot. Its product is the child of the input's blueprint (the blueprint whose `inherits` is the input's) whose `Stock` is `into`: data only, nothing new on an entity. Checked at load: every material blueprint that fits the working's slot has exactly one such child, `into` is a known stock, `1 <= yields.0 <= yields.1`.
 - [decision] **How workable a material is belongs to the material**: `Workable(Vec<(String, u32)>)`, a method and its difficulty (`Workable([("knap", 1)])`). A material fits a working's slot only if its `Workable` names the working's method (part of `fits`). A working's difficulty is its recipe's `difficulty` plus the input's number for the method. Methods have no file: checked at load, every method a `Workable` names is some working's and every working's method is named by some `Workable`.
 - [decision] **What quality does to a working**: the craft rolls quality as any craft does (`craft::quality`); it sets how many are made, crude `yields.0`, plain the middle (`(lo + hi) / 2`), fine `yields.1`, and each product is made `Plain`. Ruining the input on a bad roll is out of scope.
@@ -185,7 +185,7 @@ Scout: `scripts/item.sh --range RecipeDef make Blueprints::with_crafting game/sr
 
 Done when: the two new tests pass, `cargo test -p game` passes, `scripts/check.sh --changed` is green, the slice is marked done and committed.
 
-### 4. The fit table — open (mechanical)
+### 4. The fit table — done (mechanical)
 
 Needs: 3
 Scout: `scripts/item.sh --range fits Fitting Slot::takes Blueprints::all game/src/craft.rs game/src/blueprint.rs`; `rg -n "let shipped = Crafting" game/src/craft.rs`; `rg -n "^- \`craft.rs\`" game/CLAUDE.md`
