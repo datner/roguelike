@@ -74,6 +74,10 @@ pub struct RecipeDef {
     pub name: String,
     /// The product's blueprint, which the inputs' properties then edit.
     pub makes: String,
+    /// The role of the slot whose material names the product ("head": a flint
+    /// arrow); none, the first slot.
+    #[serde(default)]
+    pub named_by: Option<String>,
     /// Can be made anywhere, not only at a workbench.
     #[serde(default)]
     pub field: bool,
@@ -624,9 +628,10 @@ fn called_name(name: &str, called: &str) -> String {
 
 /// Makes what `recipe` makes from `materials`, one per slot in order: spawns
 /// the product (carried by `carrier`, else nowhere, for a find to place),
-/// names it by the first material's `Called`, sets its quality and applies
-/// every property's gives. `craft` calls it after using its inputs up, with
-/// the quality it rolled; a rolled find calls it with no carrier and `Plain`.
+/// names it by the `named_by` slot's material's `Called` (else the first's),
+/// sets its quality and applies every property's gives. `craft` calls it
+/// after using its inputs up, with the quality it rolled; a rolled find calls
+/// it with no carrier and `Plain`.
 pub(crate) fn make(
     state: &mut GameState,
     recipe: &RecipeDef,
@@ -639,8 +644,13 @@ pub(crate) fn make(
         spawn = spawn.carried_by(carrier);
     }
     let product = state.spawn(spawn).ok()?;
+    let at = recipe
+        .named_by
+        .as_ref()
+        .and_then(|role| recipe.slots.iter().position(|s| &s.role == role))
+        .unwrap_or(0);
     let called = materials
-        .first()
+        .get(at)
         .and_then(|&id| state.blueprints.by_id(id))
         .and_then(|blueprint| {
             blueprint.components.iter().find_map(|part| match part {
@@ -1422,6 +1432,7 @@ mod tests {
         RecipeDef {
             name: "Shiv".into(),
             makes: "Shiv".into(),
+            named_by: None,
             field: true,
             slots: vec![
                 Slot {
@@ -1893,6 +1904,49 @@ mod tests {
             state.world.get::<&Name>(knife).unwrap().0,
             "shiv",
             "no word, no change"
+        );
+    }
+
+    #[test]
+    fn a_product_is_named_by_its_named_slot() {
+        let recipe = RecipeDef {
+            named_by: Some("grip".into()),
+            ..shiv()
+        };
+        let (mut state, ids) = maker(&[("flint", &["hard"]), ("hide", &["flexible"])]);
+        let knife = make(&mut state, &recipe, &ids, Quality::Plain, None).unwrap();
+        assert!(
+            state
+                .world
+                .get::<&Name>(knife)
+                .unwrap()
+                .0
+                .starts_with("hide "),
+            "{:?}",
+            state.world.get::<&Name>(knife).unwrap().0
+        );
+    }
+
+    #[test]
+    fn naming_by_an_unknown_slot_is_refused() {
+        let data = crate::testkit::data();
+        let blueprints = crate::blueprint::Blueprints::load(&data).unwrap();
+        let shipped = Crafting {
+            stocks: blueprints.stocks().to_vec(),
+            properties: blueprints.properties().to_vec(),
+            recipes: blueprints.recipes().to_vec(),
+        };
+        let mut recipe = blueprints.recipes()[0].clone();
+        recipe.named_by = Some("nonsense".into());
+        assert!(
+            matches!(
+                blueprints.with_crafting(Crafting {
+                    recipes: vec![recipe],
+                    ..shipped
+                }),
+                Err(BlueprintError::BadCraft(_))
+            ),
+            "a recipe named by a slot it lacks"
         );
     }
 }

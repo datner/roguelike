@@ -797,6 +797,14 @@ impl Blueprints {
                     recipe.name
                 ));
             }
+            if let Some(role) = &recipe.named_by
+                && !recipe.slots.iter().any(|s| &s.role == role)
+            {
+                return bad(format!(
+                    "recipe {:?} is named by unknown slot {role:?}",
+                    recipe.name
+                ));
+            }
             if recipe.slots.iter().any(|s| s.stocks.is_empty()) {
                 return bad(format!(
                     "recipe {:?} has a slot that takes no stock",

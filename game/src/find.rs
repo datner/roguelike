@@ -510,6 +510,7 @@ mod tests {
                 recipes: vec![RecipeDef {
                     name: "Staff".into(),
                     makes: "Staff".into(),
+                    named_by: None,
                     field: false,
                     slots: vec![
                         Slot {

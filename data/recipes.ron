@@ -10,6 +10,7 @@
     (
         name: "Arrow",
         makes: "Arrow",
+        named_by: Some("head"),
         field: true,
         skills: ["Fletching"],
         difficulty: 1,
@@ -39,6 +40,7 @@
     (
         name: "BroadheadArrow",
         makes: "BroadheadArrow",
+        named_by: Some("head"),
         field: true,
         skills: ["Fletching"],
         difficulty: 4,

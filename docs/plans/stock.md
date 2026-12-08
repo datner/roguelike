@@ -3,7 +3,7 @@ permalink: roguelike/plans/stock
 title: stock
 type: plan
 status: open
-open_slices: 6
+open_slices: 4
 ---
 
 # Plan: stock
@@ -171,7 +171,7 @@ Scout: `scripts/item.sh --range Slot SlotView ready recipe make recipe_text slot
 
 Done when: the four new tests pass, `cargo test -p game` and `cargo test -p front` pass, `scripts/shots.sh --check` passes, `scripts/check.sh --changed` is green, the slice is marked done and committed.
 
-### 3. A product named by its slot — open (mechanical)
+### 3. A product named by its slot — done (mechanical)
 
 Needs: 2
 Scout: `scripts/item.sh --range RecipeDef make Blueprints::with_crafting game/src/craft.rs game/src/blueprint.rs`; `rg -n "RecipeDef \{" game/src`; `rg -n "fn makes|Called\(crate::entity::Called" game/src/craft.rs`; `rg -n 'name: "(Broadhead)?Arrow"' data/recipes.ron`; `rg -n "\*\*signature find\*\*" docs/glossary.md`
