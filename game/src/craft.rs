@@ -484,12 +484,15 @@ pub fn recipe(
                 .map(|&t| noun(t)),
         })
         .collect();
-    let makes = state
-        .blueprints
-        .get(&def.makes)
-        .and_then(|b| b.noun())
-        .unwrap_or(&def.makes)
-        .to_string();
+    let makes = match &def.shapes {
+        Some(shaping) => shaping.into.clone(),
+        None => state
+            .blueprints
+            .get(&def.makes)
+            .and_then(|b| b.noun())
+            .unwrap_or(&def.makes)
+            .to_string(),
+    };
     Some(RecipeView {
         recipe: index,
         name: def.name.clone(),
@@ -660,7 +663,19 @@ pub(crate) fn craft(
     let book = state.blueprints.skills().clone();
     let skills: Vec<_> = def.skills.iter().filter_map(|name| book.id(name)).collect();
     let level = crate::skill::effective(&state.world, &book, actor, &skills);
-    let over = i64::from(level) - i64::from(def.difficulty);
+    // A working's difficulty adds the input's own number for its method.
+    let hardness = def
+        .shapes
+        .as_ref()
+        .and_then(|shaping| {
+            let input = *ready.inputs.first()?;
+            Fitting::of_thing(&state.world, input)
+                .workable
+                .into_iter()
+                .find_map(|(method, number)| (method == shaping.method).then_some(number))
+        })
+        .unwrap_or(0);
+    let over = i64::from(level) - i64::from(def.difficulty + hardness);
     let made = quality(over, state.rngs.craft.random_range(0..100));
     // Each material trains as its own kind of thing, so a new one teaches
     // and the hundredth of the same does not (ADR 0017).
@@ -672,11 +687,30 @@ pub(crate) fn craft(
         holding::unstow(&mut state.world, actor, input);
         crate::command::despawn_with_holdings(state, input);
     }
-    let Some(product) = make(state, &def, &materials, made, Some(actor)) else {
+    // A working makes a count by how well it went, each `Plain`.
+    let (count, quality) = match &def.shapes {
+        None => (1, made),
+        Some(shaping) => (
+            match made {
+                Quality::Crude => shaping.yields.0,
+                Quality::Plain => (shaping.yields.0 + shaping.yields.1) / 2,
+                Quality::Fine => shaping.yields.1,
+            },
+            Quality::Plain,
+        ),
+    };
+    let Some(first) = make(state, &def, &materials, quality, Some(actor)) else {
         return;
     };
-    let thing = Subject::of(&state.world, product);
-    let line = Subject::of(&state.world, actor).sentence("make", thing.noun());
+    for _ in 1..count {
+        make(state, &def, &materials, quality, Some(actor));
+    }
+    let thing = Subject::of(&state.world, first);
+    let mut line = Subject::of(&state.world, actor).sentence("make", thing.noun());
+    if count > 1 {
+        let stem = line.strip_suffix('.').unwrap_or(&line).to_string();
+        line = format!("{stem} ({count} in all).");
+    }
     state.log.push(line);
     crate::hint::fire(state, crate::hint::Trigger::Workbench);
     // Working something rare can inspire; common materials never do.
@@ -712,6 +746,18 @@ fn called_name(name: &str, called: &str) -> String {
     }
 }
 
+/// The blueprint `recipe` makes from `materials`: its `makes`, or for a
+/// working the first material's child in the stock it works into.
+fn product(state: &GameState, recipe: &RecipeDef, materials: &[BlueprintId]) -> Option<String> {
+    match &recipe.shapes {
+        None => Some(recipe.makes.clone()),
+        Some(shaping) => {
+            let input = state.blueprints.by_id(*materials.first()?)?;
+            shaped(&state.blueprints, &input.name, &shaping.into)
+        }
+    }
+}
+
 /// Makes what `recipe` makes from `materials`, one per slot in order: spawns
 /// the product (carried by `carrier`, else nowhere, for a find to place),
 /// names it by the `named_by` slot's material's `Called` (else the first's),
@@ -725,11 +771,17 @@ pub(crate) fn make(
     quality: Quality,
     carrier: Option<Entity>,
 ) -> Option<Entity> {
-    let mut spawn = Spawn::blueprint(&recipe.makes);
+    let name = product(state, recipe, materials)?;
+    let mut spawn = Spawn::blueprint(&name);
     if let Some(carrier) = carrier {
         spawn = spawn.carried_by(carrier);
     }
     let product = state.spawn(spawn).ok()?;
+    if recipe.shapes.is_some() {
+        // A working's child is a whole blueprint: no renaming, no gives.
+        set_quality(state, product, quality);
+        return Some(product);
+    }
     let at = recipe
         .named_by
         .as_ref()
@@ -1460,6 +1512,105 @@ mod tests {
             properties: blueprints.properties().to_vec(),
             recipes,
         }
+    }
+
+    /// The bare room, the player knowing the knap working (it trains Dagger,
+    /// as a stand-in skill), skilled to `level`, carrying a `Chunk` workable
+    /// by `methods`, with the craft stream seeded `seed`.
+    fn knapper(methods: Vec<(String, u32)>, level: u32, seed: u128) -> GameState {
+        let blueprints = worked(methods, true);
+        let mut recipe = working_recipe();
+        recipe.skills = vec!["Dagger".into()];
+        let crafting = Crafting {
+            stocks: blueprints.stocks().to_vec(),
+            properties: blueprints.properties().to_vec(),
+            recipes: vec![recipe],
+        };
+        let mut state = bare_state();
+        state.blueprints = blueprints.with_crafting_unchecked(crafting);
+        state.rngs.craft = rand_pcg::Pcg64::new(seed, crate::rng::stream::CRAFT);
+        let player = state.player;
+        state.give(player, Recipes(vec!["Knap".into()]));
+        let dagger = state.blueprints.skills().id("Dagger").unwrap();
+        let mut skills = crate::entity::Skills::default();
+        skills.set(dagger, crate::skill::xp_for(level));
+        state.give(player, skills);
+        state
+            .spawn(Spawn::blueprint("Chunk").carried_by(player))
+            .expect("a chunk spawns");
+        state
+    }
+
+    /// What the player carries that was made from blueprint `name`.
+    fn carried_of(state: &GameState, name: &str) -> usize {
+        holding::carried(&state.world, state.player)
+            .into_iter()
+            .filter(|&thing| state.world.get::<&Made>(thing).is_ok_and(|m| m.0 == name))
+            .count()
+    }
+
+    #[test]
+    fn a_working_makes_the_child_in_the_new_stock() {
+        let mut state = knapper(vec![("knap".into(), 1)], 2, 1);
+        assert!(craft_now(&mut state, [None; MAX_SLOTS]));
+        assert_eq!(carried_of(&state, "Chunk"), 0, "the input is used up");
+        assert!(
+            carried_of(&state, "Point") >= 2,
+            "yields are 2..=4, got {}",
+            carried_of(&state, "Point")
+        );
+        let made: usize = holding::carried(&state.world, state.player)
+            .into_iter()
+            .filter(|&thing| state.world.get::<&Made>(thing).is_ok())
+            .count();
+        assert_eq!(made, carried_of(&state, "Point"), "nothing else was made");
+    }
+
+    #[test]
+    fn quality_sets_how_many_a_working_makes() {
+        let mut counts = Vec::new();
+        for seed in 0..400u128 {
+            let mut state = knapper(vec![("knap".into(), 1)], 2, seed);
+            assert!(craft_now(&mut state, [None; MAX_SLOTS]));
+            counts.push(carried_of(&state, "Point"));
+        }
+        for &count in &counts {
+            assert!((2..=4).contains(&count), "a count in 2..=4, got {count}");
+        }
+        assert!(counts.contains(&2), "crude gives yields.0");
+        assert!(counts.contains(&3), "plain gives the middle");
+        assert!(counts.contains(&4), "fine gives yields.1");
+    }
+
+    #[test]
+    fn a_harder_material_is_worked_worse() {
+        let mean = |number: u32| {
+            let total: usize = (0..100u128)
+                .map(|seed| {
+                    let mut state = knapper(vec![("knap".into(), number)], 2, seed);
+                    assert!(craft_now(&mut state, [None; MAX_SLOTS]));
+                    carried_of(&state, "Point")
+                })
+                .sum();
+            total as f64 / 100.0
+        };
+        assert!(mean(9) < mean(1), "{} against {}", mean(9), mean(1));
+    }
+
+    #[test]
+    fn a_material_with_no_entry_for_the_method_cannot_be_worked() {
+        let state = knapper(Vec::new(), 2, 1);
+        let err = ready(&state, state.player, 0, [None; MAX_SLOTS]).unwrap_err();
+        assert_eq!(err, "You have no chunk for the stone.");
+    }
+
+    #[test]
+    fn a_working_logs_how_many_it_made() {
+        let mut state = knapper(vec![("knap".into(), 1)], 2, 1);
+        assert!(craft_now(&mut state, [None; MAX_SLOTS]));
+        let line = crate::testkit::last_log(&state);
+        assert!(line.starts_with("You make the "), "{line}");
+        assert!(line.ends_with(" in all)."), "{line}");
     }
 
     #[test]

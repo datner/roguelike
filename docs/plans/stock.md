@@ -3,7 +3,7 @@ permalink: roguelike/plans/stock
 title: stock
 type: plan
 status: open
-open_slices: 2
+open_slices: 1
 ---
 
 # Plan: stock
@@ -251,7 +251,7 @@ Scout: `scripts/item.sh --range Stock RecipeDef Fitting fits check Blueprints::w
 
 Done when: the seven new tests pass, `cargo test -p game` passes, `scripts/check.sh --changed` is green, the slice is marked done and committed.
 
-### 6. Working in the craft — open (mechanical)
+### 6. Working in the craft — done (mechanical)
 
 Needs: 5
 
