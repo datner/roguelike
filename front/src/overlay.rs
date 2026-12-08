@@ -83,7 +83,10 @@ pub struct Overlay {
     selected: usize,
     /// Choosing a carried item for this empty body part (equipment view).
     picking: Option<Picking>,
-    notice: Option<&'static str>,
+    /// The focused row's action menu, open over the inventory: which of its
+    /// `actions` is focused. Enter opens it; a verb key still acts directly.
+    menu: Option<usize>,
+    notice: Option<String>,
     /// Skills that rose since the Skills tab was last shown, taken from the
     /// session when it is (`take_grown`): drawn bright and marked "risen".
     grown: BTreeSet<String>,
@@ -103,6 +106,7 @@ impl Overlay {
             tab,
             selected: 0,
             picking: None,
+            menu: None,
             notice: None,
             grown: BTreeSet::new(),
         }
@@ -132,8 +136,8 @@ impl Overlay {
     }
 
     /// A one-off message from the last key, such as why nothing happened.
-    pub fn notice(&self) -> Option<&'static str> {
-        self.notice
+    pub fn notice(&self) -> Option<&str> {
+        self.notice.as_deref()
     }
 
     pub fn handle(&mut self, input: OverlayInput, contents: &Contents) -> Option<OverlayAction> {
@@ -146,6 +150,7 @@ impl Overlay {
             _ => false,
         };
         match input {
+            OverlayInput::Close if self.menu.is_some() => self.menu = None,
             OverlayInput::Close if self.picking.is_some() => self.picking = None,
             OverlayInput::Close => return Some(OverlayAction::Close),
             OverlayInput::Inventory
@@ -164,7 +169,7 @@ impl Overlay {
             OverlayInput::PreviousTab => self.show(self.tab_after(TABS.len() - 1)),
             _ => {
                 return match (self.tab, self.picking) {
-                    (Tab::Inventory, _) => self.handle_inventory(input, contents.inventory),
+                    (Tab::Inventory, _) => self.handle_inventory(input, contents),
                     (Tab::Equipment, None) => self.handle_equipment(input, contents),
                     (Tab::Equipment, Some(picking)) => {
                         self.handle_picking(input, picking, contents)
@@ -198,9 +203,53 @@ impl Overlay {
     fn handle_inventory(
         &mut self,
         input: OverlayInput,
-        items: &[ItemView],
+        contents: &Contents,
     ) -> Option<OverlayAction> {
+        let items = contents.inventory;
         move_selection(&mut self.selected, input, items.len());
+        // The action menu, while it is open, takes the keys it names.
+        if let Some(at) = self.menu {
+            let actions = self.actions(contents);
+            match input {
+                OverlayInput::Up => self.menu = Some(at.saturating_sub(1)),
+                OverlayInput::Down => {
+                    self.menu = Some((at + 1).min(actions.len().saturating_sub(1)));
+                }
+                OverlayInput::Select => {
+                    self.menu = None;
+                    return self.run_inventory(actions.get(at)?.1, items);
+                }
+                _ => {}
+            }
+            return None;
+        }
+        if input == OverlayInput::Select {
+            if self.actions(contents).is_empty() {
+                if let Some(item) = items.get(self.selected) {
+                    self.notice = Some(format!("There is nothing to do with the {}.", item.name));
+                }
+            } else {
+                self.menu = Some(0);
+            }
+            return None;
+        }
+        let outcome = self.run_inventory(input, items);
+        // A verb key that does not apply says so, instead of doing nothing.
+        if outcome.is_none()
+            && let Some(item) = items.get(self.selected)
+            && let Some(verb) = verb_of(input)
+            && !self
+                .actions(contents)
+                .iter()
+                .any(|&(_, action)| action == input)
+        {
+            self.notice = Some(format!("You can't {verb} the {}.", item.name));
+        }
+        outcome
+    }
+
+    /// The focused row acted on by `input`, a shortcut key or a menu choice.
+    fn run_inventory(&mut self, input: OverlayInput, items: &[ItemView]) -> Option<OverlayAction> {
         let chosen = items.get(self.selected).map(|item| item.item);
         match input {
             OverlayInput::Select => {
@@ -255,7 +304,7 @@ impl Overlay {
             return Some(OverlayAction::Act(PlayerAction::Unequip(item.item)));
         }
         if fitting(contents.inventory, part).next().is_none() {
-            self.notice = Some("Nothing you carry fits there.");
+            self.notice = Some("Nothing you carry fits there.".to_string());
             return None;
         }
         self.picking = Some(Picking {
@@ -300,6 +349,39 @@ fn move_selection(selected: &mut usize, input: OverlayInput, len: usize) {
         OverlayInput::Down => *selected = (*selected + 1).min(last),
         OverlayInput::Focus(row) => *selected = row.min(last),
         _ => {}
+    }
+}
+
+/// The action menu under the list: each choice, the focused one marked.
+fn menu_lines(actions: &[(&'static str, OverlayInput)], at: usize) -> Vec<PanelLine> {
+    let mut lines = vec![PanelLine::heading("Do what?")];
+    lines.extend(
+        actions
+            .iter()
+            .enumerate()
+            .map(|(index, &(label, _))| PanelLine {
+                row: vec![Seg::Plain(label.to_string())],
+                kind: if index == at {
+                    LineKind::Selected
+                } else {
+                    LineKind::Plain
+                },
+                index: None,
+            }),
+    );
+    lines
+}
+
+/// The verb a shortcut key is, for a notice when it does not apply.
+fn verb_of(input: OverlayInput) -> Option<&'static str> {
+    match input {
+        OverlayInput::Study => Some("study"),
+        OverlayInput::Salvage => Some("take apart"),
+        OverlayInput::Use => Some("use"),
+        OverlayInput::Nock => Some("nock"),
+        OverlayInput::Quiver => Some("put in a quiver"),
+        OverlayInput::Drop => Some("drop"),
+        _ => None,
     }
 }
 
@@ -468,34 +550,41 @@ impl Overlay {
                 )
             }
             (Tab::Inventory, _, _) => {
+                let mut lines = item_lines(contents.inventory, self.selected);
+                if let Some(at) = self.menu {
+                    lines.extend(menu_lines(&self.actions(contents), at));
+                }
                 let chosen = contents.inventory.get(self.selected);
                 let ammo = chosen.is_some_and(|item| item.ammo);
                 let lesson = chosen.is_some_and(|item| item.lesson);
                 let salvage = chosen.is_some_and(|item| item.salvage);
                 let usable = chosen.is_some_and(|item| item.usable);
+                let hint = if self.menu.is_some() {
+                    "Enter choose  Esc back"
+                } else if ammo {
+                    "Enter actions  n nock  v quiver  d drop  Esc close"
+                } else if usable {
+                    "Enter actions  u use  d drop  Tab equipment  Esc close"
+                } else if lesson && salvage {
+                    "Enter actions  r study  x take apart  d drop  Esc close"
+                } else if lesson {
+                    "Enter actions  r study  d drop  Tab equipment  Esc close"
+                } else if salvage {
+                    "Enter actions  x take apart  d drop  Tab equipment  Esc close"
+                } else {
+                    "Enter actions  d drop  Tab equipment  Esc close"
+                };
                 (
                     Title::Tabs(Tab::Inventory),
-                    item_lines(contents.inventory, self.selected),
+                    lines,
                     Some(self.selected),
-                    if ammo {
-                        "n nock  v quiver  d drop  Esc close"
-                    } else if usable {
-                        "u use  d drop  Tab equipment  Esc close"
-                    } else if lesson && salvage {
-                        "r study  x take apart  d drop  Tab equipment  Esc close"
-                    } else if lesson {
-                        "r study  d drop  Tab equipment  Esc close"
-                    } else if salvage {
-                        "Enter equip  x take apart  d drop  Tab equipment  Esc close"
-                    } else {
-                        "Enter equip  d drop  Tab equipment  Esc close"
-                    },
+                    hint,
                 )
             }
         };
-        if let Some(notice) = self.notice {
+        if let Some(notice) = &self.notice {
             lines.push(PanelLine::plain(Vec::new()));
-            lines.push(PanelLine::plain(vec![Seg::Plain(notice.to_string())]));
+            lines.push(PanelLine::plain(vec![Seg::Plain(notice.clone())]));
         }
         PanelView {
             title,
@@ -1223,5 +1312,74 @@ mod tests {
             .unwrap();
         overlay.handle(OverlayInput::Focus(empty), &contents);
         assert!(text::flat(&overlay.view(&contents).details[0]).starts_with("Nothing on your"));
+    }
+
+    /// The views of a game with `things` added to what the player carries.
+    fn carrying(things: &[&str]) -> Views {
+        let mut game = state();
+        for thing in things {
+            game::testing::give(&mut game, thing).unwrap();
+        }
+        Views::of(&game)
+    }
+
+    /// The inventory row of the item named `name`, focused.
+    fn focused(overlay: &mut Overlay, views: &Views, name: &str) -> usize {
+        let contents = views.contents();
+        let row = contents
+            .inventory
+            .iter()
+            .position(|item| item.name == name)
+            .unwrap();
+        overlay.handle(OverlayInput::Focus(row), &contents);
+        row
+    }
+
+    #[test]
+    fn enter_opens_the_action_menu_and_its_choice_runs() {
+        let views = carrying(&["RatHide"]);
+        let mut overlay = Overlay::new(Tab::Inventory);
+        let row = focused(&mut overlay, &views, "rat hide");
+        let item = views.inventory[row].item;
+        let contents = views.contents();
+
+        assert_eq!(overlay.handle(OverlayInput::Select, &contents), None);
+        let drawn = overlay.view(&contents);
+        let menu: Vec<String> = drawn
+            .lines
+            .iter()
+            .filter(|line| line.kind != LineKind::Plain)
+            .map(|line| text::flat(&line.row))
+            .collect();
+        assert!(menu.contains(&"Do what?".to_string()), "{menu:?}");
+        assert_eq!(drawn.hint, "Enter choose  Esc back");
+
+        assert_eq!(overlay.handle(OverlayInput::Down, &contents), None);
+        assert_eq!(
+            overlay.handle(OverlayInput::Select, &contents),
+            Some(OverlayAction::Act(PlayerAction::Drop(item)))
+        );
+    }
+
+    #[test]
+    fn a_verb_key_that_does_not_apply_says_so() {
+        let views = carrying(&["RatHide"]);
+        let mut overlay = Overlay::new(Tab::Inventory);
+        focused(&mut overlay, &views, "rat hide");
+        let contents = views.contents();
+        assert!(overlay.handle(OverlayInput::Study, &contents).is_none());
+        assert_eq!(overlay.notice(), Some("You can't study the rat hide."));
+    }
+
+    #[test]
+    fn esc_closes_the_menu_without_acting() {
+        let views = carrying(&["RatHide"]);
+        let mut overlay = Overlay::new(Tab::Inventory);
+        focused(&mut overlay, &views, "rat hide");
+        let contents = views.contents();
+        overlay.handle(OverlayInput::Select, &contents);
+        assert_eq!(overlay.handle(OverlayInput::Close, &contents), None);
+        let hint = overlay.view(&contents).hint;
+        assert!(hint.starts_with("Enter actions"), "{hint}");
     }
 }
