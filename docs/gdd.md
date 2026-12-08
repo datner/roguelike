@@ -317,6 +317,7 @@ Three sources.
 - [rule] **Options, never upkeep.** Crafting makes things you could not otherwise have from what the dives gave you. Every build may ignore it; a build that does trades or sells its materials (see Finds), so no haul is worthless.
 - [rule] **Materials have properties** (hard, light, flexible, conductive, cold, holy, rotten). Creatures, ruins and phases supply them. Few kinds, many properties.
 - [rule] **Recipes** are mostly rules over properties ("a blade from anything hard, a grip from anything flexible"), and the product takes the properties of what went in. A few are authored and make one specific thing.
+- [rule] [Claude] **A slot also names the stocks it takes** (rod, sheet, chunk, point): properties say what a material is like, its stock what it is, so a hide is never a shaft (docs/plans/stock.md).
 - [rule] **Mostly at camp**, in its places. The basics are yours from the first life (a fire, a workbench, a cooking pot); settlers bring specialist places and their recipes. Only trivial or essential crafts are done in a dive.
 - [rule] **Growth**: consumption and novelty; low skill can make a worse product. Batches are one keystroke. A rare material can inspire; a common one never does.
 - [rule] **Recipes come from** discovery, crafting styles, taking a thing apart, teachers, faction secrets, a predecessor's notes.

@@ -82,7 +82,7 @@ Scout: `scripts/item.sh --range Material Crafting read Blueprints::with_crafting
 
 Done when: the two new tests pass, `cargo test -p game` and `cargo test -p front` pass, `scripts/check.sh --changed` is green, the slice is marked done and committed.
 
-### 2. Slots take stocks — open (mechanical)
+### 2. Slots take stocks — done (mechanical)
 
 Needs: 1
 Scout: `scripts/item.sh --range Slot SlotView ready recipe make recipe_text slot_rows game/src/craft.rs game/src/find.rs front/src/crafting.rs` (`recipe` and `make` find two items each: the ones in `craft.rs` and `find.rs` are the sites); `rg -n "needs unknown property" game/src/blueprint.rs`; `rg -n "slots:" data/recipes.ron fixtures/data/recipes.ron`; `rg -n "Slot \{" game/src/craft.rs game/src/find.rs`; `rg -n "Material\((vec|Material)" game/src`; `rg -n "won't do for the|You have nothing [a-z]+ (and [a-z]+ )?for the" game/src front/src`; `rg -n "wood" data/properties.ron data/entities/Sapling.ron fixtures/data/properties.ron fixtures/data/entities/Sapling.ron`; `rg -n "\*\*Recipes\*\* are mostly" docs/gdd.md`

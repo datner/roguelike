@@ -524,11 +524,7 @@ proptest! {
             let fitting: Vec<_> = blueprints
                 .all()
                 .filter(|(_, blueprint)| {
-                    blueprint.components.iter().any(|part| matches!(
-                        part,
-                        crate::blueprint::ComponentDef::Material(material)
-                            if slot.needs.iter().all(|need| material.0.contains(need))
-                    ))
+                    crate::craft::fits(&def, slot, &crate::craft::Fitting::of_blueprint(blueprint))
                 })
                 .map(|(id, _)| id)
                 .collect();

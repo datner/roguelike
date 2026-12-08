@@ -1,7 +1,8 @@
 // Recipes (docs/plans/crafting.md): rules over properties. Each slot is
-// filled by any carried material with every property it `needs`; the product
-// (`makes`, a blueprint) then takes the `gives` of every property that went
-// in. `field` recipes can be made anywhere; the rest need a workbench.
+// filled by any carried material of a stock it takes (data/stocks.ron) with
+// every property it needs; the product (`makes`, a blueprint) then takes the
+// `gives` of every property that went in. `field` recipes can be made
+// anywhere; the rest need a workbench.
 // `skills` train by it, and their level against `difficulty` decides crude,
 // plain or fine. At most three slots. A craft names a recipe by its place
 // in this list.
@@ -12,28 +13,28 @@
         field: true,
         skills: ["Fletching"],
         difficulty: 1,
-        slots: [(role: "shaft", needs: ["flexible", "wood"]), (role: "head", needs: ["hard"])],
+        slots: [(role: "shaft", stocks: ["rod"], needs: ["flexible"]), (role: "head", stocks: ["chunk", "point"], needs: ["hard"])],
     ),
     (
         name: "Knife",
         makes: "Knife",
         skills: ["Smithing"],
         difficulty: 2,
-        slots: [(role: "edge", needs: ["hard"]), (role: "grip", needs: ["flexible"])],
+        slots: [(role: "edge", stocks: ["chunk", "point"], needs: ["hard"]), (role: "grip", stocks: ["sheet", "rod"])],
     ),
     (
         name: "Jerkin",
         makes: "HideJerkin",
         skills: ["Smithing"],
         difficulty: 2,
-        slots: [(role: "front", needs: ["flexible"]), (role: "back", needs: ["flexible"])],
+        slots: [(role: "front", stocks: ["sheet"]), (role: "back", stocks: ["sheet"])],
     ),
     (
         name: "ShortBow",
         makes: "ShortBow",
         skills: ["Fletching"],
         difficulty: 3,
-        slots: [(role: "stave", needs: ["flexible"]), (role: "string", needs: ["flexible"])],
+        slots: [(role: "stave", stocks: ["rod"], needs: ["flexible"]), (role: "string", stocks: ["sheet"])],
     ),
     (
         name: "BroadheadArrow",
@@ -41,6 +42,6 @@
         field: true,
         skills: ["Fletching"],
         difficulty: 4,
-        slots: [(role: "shaft", needs: ["flexible", "wood"]), (role: "head", needs: ["hard"])],
+        slots: [(role: "shaft", stocks: ["rod"], needs: ["flexible"]), (role: "head", stocks: ["chunk", "point"], needs: ["hard"])],
     ),
 ]

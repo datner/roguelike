@@ -106,8 +106,82 @@ fn quality(over: i64, roll: i64) -> Quality {
 pub struct Slot {
     /// What the material is for ("edge"), for reading.
     pub role: String,
-    /// The properties a material needs to fill it.
+    /// The stocks it takes (data/stocks.ron), at least one.
+    pub stocks: Vec<String>,
+    /// The properties a material needs besides.
+    #[serde(default)]
     pub needs: Vec<String>,
+}
+
+impl Slot {
+    /// What fills it, in words: its needs, then its stocks ("flexible rod",
+    /// "hard chunk or point"); shared by refusals and the recipe list.
+    pub fn takes(&self) -> String {
+        let stocks = self.stocks.join(" or ");
+        if self.needs.is_empty() {
+            stocks
+        } else {
+            format!("{} {stocks}", self.needs.join(" "))
+        }
+    }
+}
+
+/// What decides whether a thing fills a slot, read from an entity or a
+/// blueprint alike, so a craft and a find judge the same way.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct Fitting {
+    pub stock: Option<String>,
+    pub properties: Vec<String>,
+}
+
+impl Fitting {
+    pub(crate) fn of_thing(world: &hecs::World, thing: Entity) -> Self {
+        Self {
+            stock: world
+                .get::<&crate::entity::Stock>(thing)
+                .ok()
+                .map(|s| s.0.clone()),
+            properties: world
+                .get::<&Material>(thing)
+                .map(|m| m.0.clone())
+                .unwrap_or_default(),
+        }
+    }
+
+    pub(crate) fn of_blueprint(blueprint: &crate::blueprint::ResolvedBlueprint) -> Self {
+        let mut fitting = Self::default();
+        for part in &blueprint.components {
+            match part {
+                ComponentDef::Stock(stock) => fitting.stock = Some(stock.0.clone()),
+                ComponentDef::Material(material) => fitting.properties = material.0.clone(),
+                _ => {}
+            }
+        }
+        fitting
+    }
+}
+
+/// Whether a thing fills `slot` of `recipe`: its stock is one the slot takes
+/// and it has every property the slot needs. The one test (docs/plans/stock.md).
+pub(crate) fn fits(_recipe: &RecipeDef, slot: &Slot, thing: &Fitting) -> bool {
+    thing
+        .stock
+        .as_ref()
+        .is_some_and(|stock| slot.stocks.contains(stock))
+        && slot
+            .needs
+            .iter()
+            .all(|need| thing.properties.contains(need))
+}
+
+/// "a flexible rod", "an iron bar".
+fn a(words: &str) -> String {
+    let article = if words.starts_with(['a', 'e', 'i', 'o', 'u']) {
+        "an"
+    } else {
+        "a"
+    };
+    format!("{article} {words}")
 }
 
 /// What crafting reads from the content.
@@ -197,11 +271,7 @@ pub(crate) fn ready(
         .filter_map(|thing| Some((*world.get::<&SpawnSeq>(thing).ok()?, thing)))
         .collect();
     carried.sort();
-    let fits = |thing: Entity, slot: &Slot| {
-        world
-            .get::<&Material>(thing)
-            .is_ok_and(|material| slot.needs.iter().all(|need| material.0.contains(need)))
-    };
+    let fits = |thing: Entity, slot: &Slot| fits(def, slot, &Fitting::of_thing(world, thing));
     let mut inputs: Vec<Entity> = Vec::with_capacity(def.slots.len());
     for (slot, choice) in def.slots.iter().zip(chosen) {
         let input = match choice {
@@ -218,10 +288,10 @@ pub(crate) fn ready(
                 }
                 if !fits(thing, slot) {
                     return Err(format!(
-                        "{} won't do for the {}: it must be {}.",
+                        "{} won't do for the {}: it takes {}.",
                         crate::grammar::capitalize(&noun),
                         slot.role,
-                        slot.needs.join(" and ")
+                        a(&slot.takes())
                     ));
                 }
                 thing
@@ -230,13 +300,7 @@ pub(crate) fn ready(
                 .iter()
                 .map(|&(_, thing)| thing)
                 .find(|&thing| !inputs.contains(&thing) && fits(thing, slot))
-                .ok_or_else(|| {
-                    format!(
-                        "You have nothing {} for the {}.",
-                        slot.needs.join(" and "),
-                        slot.role
-                    )
-                })?,
+                .ok_or_else(|| format!("You have no {} for the {}.", slot.takes(), slot.role))?,
         };
         inputs.push(input);
     }
@@ -262,7 +326,8 @@ pub struct RecipeView {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SlotView {
     pub role: String,
-    pub needs: Vec<String>,
+    /// What fills it, in words (`Slot::takes`).
+    pub takes: String,
     /// Every carried material that fits, oldest first, with its noun.
     pub fits: Vec<(ItemRef, String)>,
     /// What would fill it, if the craft can go ahead.
@@ -316,14 +381,10 @@ pub fn recipe(
         .enumerate()
         .map(|(i, slot)| SlotView {
             role: slot.role.clone(),
-            needs: slot.needs.clone(),
+            takes: slot.takes(),
             fits: materials
                 .iter()
-                .filter(|&&(_, thing)| {
-                    world
-                        .get::<&Material>(thing)
-                        .is_ok_and(|m| slot.needs.iter().all(|need| m.0.contains(need)))
-                })
+                .filter(|&&(_, thing)| fits(def, slot, &Fitting::of_thing(world, thing)))
                 .map(|&(seq, thing)| (ItemRef(seq), noun(thing)))
                 .collect(),
             uses: ready
@@ -1242,6 +1303,73 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_material_of_another_stock_does_not_fill_the_slot() {
+        let mut shiv = shiv();
+        shiv.slots[0].stocks = vec!["rod".into()];
+        let (state, _) = crafter(vec![shiv], &[&["hard"]]);
+        let refusal = ready(&state, state.player, 0, [None; MAX_SLOTS]).unwrap_err();
+        assert_eq!(refusal, "You have no hard rod for the edge.");
+    }
+
+    #[test]
+    fn a_slot_names_its_needs_then_its_stocks() {
+        let head = Slot {
+            role: "head".into(),
+            stocks: vec!["chunk".into(), "point".into()],
+            needs: vec!["hard".into()],
+        };
+        assert_eq!(head.takes(), "hard chunk or point");
+        let cord = Slot {
+            role: "cord".into(),
+            stocks: vec!["sheet".into()],
+            needs: Vec::new(),
+        };
+        assert_eq!(cord.takes(), "sheet");
+    }
+
+    #[test]
+    fn a_slot_with_no_stock_is_refused() {
+        let data = crate::testkit::data();
+        let blueprints = crate::blueprint::Blueprints::load(&data).unwrap();
+        let mut shiv = shiv();
+        shiv.makes = "Knife".into();
+        shiv.slots[0].stocks = Vec::new();
+        let crafting = Crafting {
+            stocks: blueprints.stocks().to_vec(),
+            properties: blueprints.properties().to_vec(),
+            recipes: vec![shiv],
+        };
+        assert!(
+            matches!(
+                blueprints.with_crafting(crafting),
+                Err(BlueprintError::BadCraft(_))
+            ),
+            "a slot with no stock"
+        );
+    }
+
+    #[test]
+    fn a_slot_with_an_unknown_stock_is_refused() {
+        let data = crate::testkit::data();
+        let blueprints = crate::blueprint::Blueprints::load(&data).unwrap();
+        let mut shiv = shiv();
+        shiv.makes = "Knife".into();
+        shiv.slots[0].stocks = vec!["nonsense".into()];
+        let crafting = Crafting {
+            stocks: blueprints.stocks().to_vec(),
+            properties: blueprints.properties().to_vec(),
+            recipes: vec![shiv],
+        };
+        assert!(
+            matches!(
+                blueprints.with_crafting(crafting),
+                Err(BlueprintError::BadCraft(_))
+            ),
+            "an unknown slot stock"
+        );
+    }
+
     /// The bare room, the player knowing `recipes` (index order), carrying
     /// one each of `materials`, by property lists.
     fn crafter(recipes: Vec<RecipeDef>, materials: &[&[&str]]) -> (GameState, Vec<Entity>) {
@@ -1298,10 +1426,12 @@ mod tests {
             slots: vec![
                 Slot {
                     role: "edge".into(),
+                    stocks: vec!["chunk".into()],
                     needs: vec!["hard".into()],
                 },
                 Slot {
                     role: "grip".into(),
+                    stocks: vec!["chunk".into()],
                     needs: vec!["flexible".into()],
                 },
             ],
@@ -1530,12 +1660,12 @@ mod tests {
             (
                 &[&["hard"]],
                 [None; MAX_SLOTS],
-                "You have nothing flexible for the grip.",
+                "You have no flexible chunk for the grip.",
             ),
             (
                 &[&["flexible"], &["hard"]],
                 [Some(0), None, None],
-                "The scrap won't do for the edge: it must be hard.",
+                "The scrap won't do for the edge: it takes a hard chunk.",
             ),
             (
                 &[&["hard"], &["flexible"]],

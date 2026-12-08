@@ -117,17 +117,17 @@ fn m_lists_the_recipes_and_enter_makes_one_with_what_fits() {
     assert_eq!(session.state().now, before);
     assert_eq!(
         last_log(&session),
-        "You have nothing flexible and wood for the shaft."
+        "You have no flexible rod for the shaft."
     );
 }
 
 #[test]
 fn a_slot_takes_the_material_picked_for_it() {
-    let mut session = carrying(&["Sapling", "Flint", "GoblinBone"]);
+    let mut session = carrying(&["Sapling", "Flint", "RimeShard"]);
     session.handle(Input::Game(InputEvent::Craft));
     session.handle(Input::List(OverlayInput::SwitchTab));
     assert!(matches!(session.mode(), Mode::Making(_)));
-    // The head, then past "the first that fits" (flint) to the bone.
+    // The head, then past "the first that fits" (flint) to the shard.
     session.handle(Input::List(OverlayInput::Down));
     session.handle(Input::List(OverlayInput::Right));
     session.handle(Input::List(OverlayInput::Right));
@@ -136,11 +136,11 @@ fn a_slot_takes_the_material_picked_for_it() {
     };
     assert_eq!(
         making.picked(session.state())[1].as_deref(),
-        Some("the goblin bone")
+        Some("the rime shard")
     );
     session.handle(Input::List(OverlayInput::Select));
     assert_eq!(
-        (carried(&session, "flint"), carried(&session, "goblin bone")),
+        (carried(&session, "flint"), carried(&session, "rime shard")),
         (1, 0)
     );
     session.handle(Input::List(OverlayInput::Close));

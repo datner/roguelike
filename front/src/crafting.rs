@@ -193,7 +193,7 @@ pub fn recipe_text(view: &RecipeView) -> (String, Vec<String>) {
     let from: Vec<String> = view
         .slots
         .iter()
-        .map(|slot| format!("{} ({})", slot.role, slot.needs.join(", ")))
+        .map(|slot| format!("{} ({})", slot.role, slot.takes))
         .collect();
     let main = format!("{}: {}", view.name, from.join(" + "));
     let mut notes = Vec::new();
@@ -214,7 +214,7 @@ pub fn slot_rows(view: &RecipeView, picked: &[Option<String>]) -> Vec<(String, V
             let using = match picked.get(i).cloned().flatten() {
                 Some(noun) => noun,
                 None => slot.uses.clone().map_or_else(
-                    || format!("nothing {}", slot.needs.join(" and ")),
+                    || format!("no {}", slot.takes),
                     |noun| format!("{noun} (first that fits)"),
                 ),
             };

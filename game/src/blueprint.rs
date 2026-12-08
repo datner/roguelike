@@ -797,6 +797,23 @@ impl Blueprints {
                     recipe.name
                 ));
             }
+            if recipe.slots.iter().any(|s| s.stocks.is_empty()) {
+                return bad(format!(
+                    "recipe {:?} has a slot that takes no stock",
+                    recipe.name
+                ));
+            }
+            if let Some(stock) = recipe
+                .slots
+                .iter()
+                .flat_map(|s| &s.stocks)
+                .find(|s| !crafting.stocks.iter().any(|known| &known.name == *s))
+            {
+                return bad(format!(
+                    "recipe {:?} takes unknown stock {stock:?}",
+                    recipe.name
+                ));
+            }
         }
         let recipe_known =
             |name: &String| crafting.recipes.iter().any(|recipe| &recipe.name == name);

@@ -192,10 +192,7 @@ pub(crate) fn make(
             .copied()
             .filter(|&id| {
                 state.blueprints.by_id(id).is_some_and(|found| {
-                    found.components.iter().any(|part| {
-                        matches!(part, ComponentDef::Material(m)
-                            if slot.needs.iter().all(|need| m.0.contains(need)))
-                    })
+                    crate::craft::fits(&recipe, slot, &crate::craft::Fitting::of_blueprint(found))
                 })
             })
             .collect();
@@ -517,10 +514,12 @@ mod tests {
                     slots: vec![
                         Slot {
                             role: "core".into(),
+                            stocks: vec!["chunk".into()],
                             needs: vec!["hard".into()],
                         },
                         Slot {
                             role: "haft".into(),
+                            stocks: vec!["chunk".into()],
                             needs: vec!["flexible".into()],
                         },
                     ],

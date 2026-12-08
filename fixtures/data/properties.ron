@@ -5,7 +5,6 @@
 [
     (name: "hard", note: "holds an edge or a point", gives: [Damage(1)]),
     (name: "flexible", note: "bends without breaking"),
-    (name: "wood", note: "cut from a woody plant"),
     (name: "light", note: "weighs little in the hand"),
     (name: "brittle", note: "snaps under a hard blow"),
     (name: "cold", note: "cold to the touch, and keeps it", gives: [Kind(Cold)]),
