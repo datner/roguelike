@@ -9,6 +9,8 @@
 #   plans.sh --lint [--test]      check every plan follows the format (fixtures with --test)
 #   plans.sh --ready [NAME]       the open slices whose `Needs:` are all done (what a dispatcher sends next),
 #                                 with tier and model; says what each waits on if none can start
+#   plans.sh --board [NAME]       put each open slice without a `Task:` line on the tsk board, write the line,
+#                                 then set every open slice's title and `--after` (`--board --test` proves it)
 #   plans.sh --sync               set each plan's frontmatter `type: plan`, `status` and `open_slices` from its slices
 # NAME is a file stem (`fights-2`).
 set -euo pipefail
@@ -343,8 +345,132 @@ lint() {
   [[ -z $out ]] || { printf '%s' "$out"; return 1; }
 }
 
+# `tsk` on the scratch store when PLANS_TSK_STATE_DIR is set (Decisions), so tests never touch the owner's board.
+tsk_() {
+  if [[ -n ${PLANS_TSK_STATE_DIR:-} ]]; then tsk "$@" --state-dir "$PLANS_TSK_STATE_DIR"; else tsk "$@"; fi
+}
+
+# Writes `Task: T<n>` on the line after the `Needs:` line of each slice named in $2 (words
+# `<num>=T<n>`) of the plan $1, through a temp file; every other line stays as it was.
+write_tasks() {
+  local plan=$1 map=" $2 " line num="" in_slices=0 tmp
+  tmp=$(mktemp)
+  while IFS= read -r line || [[ -n $line ]]; do
+    printf '%s\n' "$line"
+    case $line in
+    '## Slices') in_slices=1 ;;
+    '## '*) in_slices=0 num="" ;;
+    '### '*)
+      num=""
+      if ((in_slices)) && [[ $line =~ $slice_re ]]; then
+        num=${line#'### '}
+        num=${num%%. *}
+      fi
+      ;;
+    'Needs:'*)
+      if [[ -n $num && $map =~ " $num="(T[0-9]+)" " ]]; then
+        printf 'Task: %s\n' "${BASH_REMATCH[1]}"
+        num=""
+      fi
+      ;;
+    esac
+  done <"$plan" >"$tmp"
+  cp "$tmp" "$plan"
+  rm -f "$tmp"
+}
+
+# One plan onto the board: a task for each open slice without a `Task:` line (one `tsk add` call),
+# the `Task:` lines written, then each open slice's title and `--after` set. Returns 1 if anything failed.
+board_plan() {
+  local plan=$1 name rows num st tier title needs task project rc=0 objs="" out kind i number ref words=""
+  local code error
+  local -a todo=() refs afters
+  local -A task_of=() state_of=()
+  name=$(basename "$plan" .md)
+  project=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
+  rows=$(slice_rows "$plan")
+  while IFS=$'\t' read -r num st tier title needs task; do
+    [[ $st == open && $task == - ]] || continue
+    todo+=("$num")
+    objs+=$(jq -nc --arg title "$num. $title" \
+      --arg notes "Plan: docs/plans/$name.md, slice $num (scripts/plans.sh $name $num)"$'\n'"Tier: $tier" \
+      --arg thread "$name" --arg project "$project" \
+      '{title: $title, notes: $notes, thread: $thread, project: $project}')$'\n'
+  done <<<"$rows"
+  if ((${#todo[@]})); then
+    # A plan with a refused item exits 1 but still prints its result, and the valid items are saved.
+    out=$(jq -s . <<<"$objs" | tsk_ add --file -) || rc=1
+    while IFS=$'\t' read -r kind i number title; do
+      num=${todo[i]}
+      words+="${words:+ }$num=T$number"
+      [[ $kind == created ]] && echo "$name $num. ${title#*. } -> T$number"
+    done < <(jq -r '(.created[]? | ["created", .i, .number, .title]), (.existing[]? | ["existing", .i, .number, .title]) | @tsv' <<<"$out")
+    while IFS=$'\t' read -r i code error; do
+      echo "$name ${todo[i]}: $code $error"
+    done < <(jq -r '.failed[]? | [.i, .code, .error] | @tsv' <<<"$out")
+    [[ -z $words ]] || write_tasks "$plan" "$words"
+  fi
+  rows=$(slice_rows "$plan")
+  while IFS=$'\t' read -r num st tier title needs task; do
+    state_of[$num]=$st
+    [[ $task == - ]] || task_of[$num]=$task
+  done <<<"$rows"
+  while IFS=$'\t' read -r num st tier title needs task; do
+    [[ $st == open && $task != - ]] || continue
+    afters=()
+    if [[ $needs != none && $needs != - ]]; then
+      IFS=, read -ra refs <<<"$needs"
+      for ref in "${refs[@]}"; do
+        if [[ ${state_of[$ref]:-} == open && -n ${task_of[$ref]:-} ]]; then afters+=(--after "${task_of[$ref]}"); fi
+      done
+    fi
+    ((${#afters[@]})) || afters=(--clear-after)
+    tsk_ edit "$task" --title "$num. $title" "${afters[@]}" >/dev/null || { echo "$name $num: tsk edit $task failed"; rc=1; }
+  done <<<"$rows"
+  return $rc
+}
+
+# `--board [NAME]`: NAME, or every plan with an open slice, onto the board.
+board() {
+  local plan rc=0
+  tsk --version >/dev/null 2>&1 || { echo 'tsk not found'; exit 1; }
+  if [[ -n ${1:-} ]]; then
+    plan="$dir/$1.md"
+    [[ -f $plan ]] || { echo "no plan $plan"; return 1; }
+    board_plan "$plan"
+    return
+  fi
+  for plan in $(plans); do
+    board_plan "$plan" || rc=1
+  done
+  return $rc
+}
+
+# `--board --test`: pass-needs.md onto an empty scratch board, then a second time. A subshell, so its
+# `dir` and PLANS_TSK_STATE_DIR never leak.
+board_test() (
+  local scratch out t1 t2 sum
+  scratch=$(mktemp -d)
+  trap 'rm -rf "$scratch"' EXIT
+  mkdir "$scratch/plans"
+  cp scripts/fixtures/plans/pass-needs.md "$scratch/plans/needs.md"
+  dir=$scratch/plans
+  PLANS_TSK_STATE_DIR=$scratch/state
+  board >/dev/null || { echo "--board should succeed on the fixture"; exit 1; }
+  t1=$(rg -m1 -N '^Task: (T[0-9]+)$' -r '$1' "$dir/needs.md")
+  t2=$(rg -N '^Task: (T[0-9]+)$' -r '$1' "$dir/needs.md" | tail -n 1)
+  [[ -n $t1 && -n $t2 && $t1 != "$t2" ]] || { echo "--board should write a different Task line on each slice"; exit 1; }
+  [[ $(tsk_ list "$t2" --json | jq -r '[.[0].after[].task | "T\(.)"] | join(",")') == "$t1" ]] ||
+    { echo "--board should set $t2 to run after $t1"; exit 1; }
+  sum=$(cksum <"$dir/needs.md")
+  out=$(board)
+  [[ -z $out ]] || { echo "a second --board should print nothing: $out"; exit 1; }
+  [[ $(cksum <"$dir/needs.md") == "$sum" ]] || { echo "a second --board should change no file"; exit 1; }
+)
+
 case ${1:-} in
 '') index ;;
+--board) if [[ ${2:-} == --test ]]; then board_test; else board "${2:-}"; fi ;;
 --lint) lint "${2:-}" ;;
 --ready) ready "${2:-}" ;;
 --sync) sync ;;

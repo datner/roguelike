@@ -3,7 +3,7 @@ permalink: roguelike/plans/tsk-plans
 title: tsk-plans
 type: plan
 status: open
-open_slices: 5
+open_slices: 3
 ---
 
 # Plan: plans on the tsk board
@@ -52,7 +52,7 @@ All in `scripts/plans.sh` and `scripts/fixtures/plans/`.
 
 Done when: `scripts/plans.sh --lint --test` and `scripts/plans.sh --lint` pass, `scripts/plans.sh --ready` prints the same lines as before this slice, `scripts/check.sh --changed` is green, the slice is marked done and committed.
 
-### 2. `--board`: open slices onto the board — open (mechanical)
+### 2. `--board`: open slices onto the board — done (mechanical)
 
 Needs: 1
 Scout: `rg -n '^#   plans.sh --sync|^case |^--lint\) ' scripts/plans.sh`, `rg -n '^(slice_rows|needs_lacks|ready_plan|lint|sync)\(\)' scripts/plans.sh`, `rg -n 'PLANS_TSK_STATE_DIR' scripts/plans.sh` (no hit yet: the code below is its first use)
