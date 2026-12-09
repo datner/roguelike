@@ -211,7 +211,7 @@ All in `scripts/plans.sh`; no other file changes. Needs `jq`, `rg` and `tsk` (0.
 
 Done when: `scripts/plans.sh --board --test` exits 0 with no output, `scripts/plans.sh --lint --test` exits 0, `scripts/check.sh --changed` is green, `tsk list --all --json | jq length` prints the same number before and after, `git status --short` shows only `scripts/plans.sh` and this plan changed, the slice is marked done and committed.
 
-### 3. `--drift`: where the plan and the board disagree — open (mechanical)
+### 3. `--drift`: where the plan and the board disagree — done (mechanical)
 
 Needs: 2
 Scout: `rg -n '^#   plans.sh --board|^#   plans.sh --sync|^--lint\)|^# .--board --test.|^  local scratch|a second --board should change no file|^board\(\)|^tsk_\(\)|^slice_rows\(\)' scripts/plans.sh` (finds the usage lines at 12 and 14, `slice_rows`, `tsk_`, `board`, the `board_test` comment and `local` line, its last assertion, and the `--lint)` arm; `item.sh` reads only Rust, so none is used here)

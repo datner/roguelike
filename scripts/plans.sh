@@ -11,6 +11,7 @@
 #                                 with tier and model; says what each waits on if none can start
 #   plans.sh --board [NAME]       put each open slice without a `Task:` line on the tsk board, write the line,
 #                                 then set every open slice's title and `--after` (`--board --test` proves it)
+#   plans.sh --drift [NAME]       where the plan and the tsk board disagree, one line each (read-only; run by hand, never by check.sh)
 #   plans.sh --sync               set each plan's frontmatter `type: plan`, `status` and `open_slices` from its slices
 # NAME is a file stem (`fights-2`).
 set -euo pipefail
@@ -446,10 +447,65 @@ board() {
   return $rc
 }
 
+# One plan against the board: a line for each way a slice's task and its heading disagree. Says nothing
+# about a plan with no `Task:` line (never imported).
+drift_plan() {
+  local plan=$1 name rows num st tier title needs task has_task=0 json rc status btitle prefix
+  name=$(basename "$plan" .md)
+  rows=$(slice_rows "$plan")
+  while IFS=$'\t' read -r num st tier title needs task; do
+    [[ $task == - ]] || has_task=1
+  done <<<"$rows"
+  ((has_task)) || return 0
+  while IFS=$'\t' read -r num st tier title needs task; do
+    if [[ $task == - ]]; then
+      [[ $st != open ]] || echo "$name $num. $title: no task, run --board"
+      continue
+    fi
+    prefix="$name $num. $title ($task)"
+    rc=0
+    json=$(tsk_ list "$task" --json 2>/dev/null) || rc=$?
+    if ((rc == 2)); then
+      echo "$prefix: not on the board"
+      continue
+    elif ((rc != 0)); then
+      echo "$prefix: tsk list failed (exit $rc)"
+      continue
+    fi
+    status=$(jq -r '.[0].status' <<<"$json")
+    btitle=$(jq -r '.[0].title' <<<"$json")
+    if [[ $st == done && $status == review ]]; then
+      echo "$prefix: awaiting approval"
+    elif [[ $st == done && $status != done ]]; then
+      echo "$prefix: done in the plan, $status on the board"
+    elif [[ $st == open && $status == done ]]; then
+      echo "$prefix: done on the board, open in the plan"
+    fi
+    [[ $st == done || $btitle == "$num. $title" ]] || echo "$prefix: title differs, run --board"
+  done <<<"$rows"
+  return 0
+}
+
+# `--drift [NAME]`: read-only; NAME, or every plan, against the board. Exit 0 whatever it finds.
+drift() {
+  local plan
+  tsk --version >/dev/null 2>&1 || { echo 'tsk not found'; exit 1; }
+  if [[ -n ${1:-} ]]; then
+    plan="$dir/$1.md"
+    [[ -f $plan ]] || { echo "no plan $plan"; return 1; }
+    drift_plan "$plan"
+    return
+  fi
+  for plan in $(plans); do
+    drift_plan "$plan"
+  done
+  return 0
+}
+
 # `--board --test`: pass-needs.md onto an empty scratch board, then a second time. A subshell, so its
 # `dir` and PLANS_TSK_STATE_DIR never leak.
 board_test() (
-  local scratch out t1 t2 sum
+  local scratch out t1 t2 sum content
   scratch=$(mktemp -d)
   trap 'rm -rf "$scratch"' EXIT
   mkdir "$scratch/plans"
@@ -466,11 +522,20 @@ board_test() (
   out=$(board)
   [[ -z $out ]] || { echo "a second --board should print nothing: $out"; exit 1; }
   [[ $(cksum <"$dir/needs.md") == "$sum" ]] || { echo "a second --board should change no file"; exit 1; }
+  # --drift: slice 1 done in the plan and in `review` on the board is "awaiting approval", slice 2 agrees.
+  [[ -z $(drift) ]] || { echo "--drift should print nothing right after --board: $(drift)"; exit 1; }
+  content=$(<"$dir/needs.md")
+  printf '%s\n' "${content/'### 1. First — open (mechanical)'/'### 1. First — done'}" >"$dir/needs.md"
+  tsk_ status "$t1" review >/dev/null || { echo "tsk status $t1 review failed"; exit 1; }
+  out=$(drift)
+  [[ $out == "needs 1. First ($t1): awaiting approval" ]] ||
+    { echo "--drift should print only 'awaiting approval' for slice 1: $out"; exit 1; }
 )
 
 case ${1:-} in
 '') index ;;
 --board) if [[ ${2:-} == --test ]]; then board_test; else board "${2:-}"; fi ;;
+--drift) drift "${2:-}" ;;
 --lint) lint "${2:-}" ;;
 --ready) ready "${2:-}" ;;
 --sync) sync ;;
