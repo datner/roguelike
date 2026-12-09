@@ -2,8 +2,8 @@
 permalink: roguelike/plans/tsk-plans
 title: tsk-plans
 type: plan
-status: open
-open_slices: 2
+status: done
+open_slices: 0
 ---
 
 # Plan: plans on the tsk board
@@ -311,9 +311,10 @@ Scout: `rg -n 'Reading them|^### Tiers|Needs: none' docs/plans/README.md`, `rg -
 
 Done when: `scripts/check.sh --changed` is green (docs lint), the README, Slice.md, instructions and glossary carry the lines above, the slice is marked done and committed.
 
-### 5. The open plans on the board — open (mechanical)
+### 5. The open plans on the board — done (mechanical)
 
 Needs: 2, 4
+Task: T5
 
 - Run `scripts/plans.sh --board` (the real board, every plan with an open slice).
 - If any line fails, stop and report it under `Failed`; do not retry an `add` (the add is idempotent, but report first).
