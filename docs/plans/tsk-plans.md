@@ -211,21 +211,91 @@ All in `scripts/plans.sh`; no other file changes. Needs `jq`, `rg` and `tsk` (0.
 
 Done when: `scripts/plans.sh --board --test` exits 0 with no output, `scripts/plans.sh --lint --test` exits 0, `scripts/check.sh --changed` is green, `tsk list --all --json | jq length` prints the same number before and after, `git status --short` shows only `scripts/plans.sh` and this plan changed, the slice is marked done and committed.
 
-### 3. `--drift`: where the plan and the board disagree — open (development)
+### 3. `--drift`: where the plan and the board disagree — open (mechanical)
 
 Needs: 2
+Scout: `rg -n '^#   plans.sh --board|^#   plans.sh --sync|^--lint\)|^# .--board --test.|^  local scratch|a second --board should change no file|^board\(\)|^tsk_\(\)|^slice_rows\(\)' scripts/plans.sh` (finds the usage lines at 12 and 14, `slice_rows`, `tsk_`, `board`, the `board_test` comment and `local` line, its last assertion, and the `--lint)` arm; `item.sh` reads only Rust, so none is used here)
 
-- Add `scripts/plans.sh --drift [NAME]` (and its usage line), read-only: for every slice with a `Task:` line, read `tsk list T<n> --json` and print one line per disagreement, prefixed `<plan> <n>. <title> (T<n>)`:
-  - heading done, task `review`: `awaiting approval`;
-  - heading done, task neither `review` nor `done`: `done in the plan, <status> on the board`;
-  - heading open, task `done`: `done on the board, open in the plan`;
-  - title differs from `<n>. <title>`: `title differs, run --board`;
-  - `tsk list` exits 2 (no such task): `not on the board`.
-- Also print `<plan> <n>. <title>: no task, run --board` for each open slice without a `Task:` line, in plans that have at least one `Task:` line (a plan never imported says nothing).
-- Exit 0 whatever it finds; exit 1 only when `tsk` is missing.
-- Extend `--board --test`: after the board run, mark the first fixture slice's heading done in the scratch copy and set its task `review` with `tsk status … review` against the scratch store; assert `--drift` prints `awaiting approval` for it and nothing for the second.
+All edits are in `scripts/plans.sh` (bash; no `use` imports, no new dependency: `jq`, `tsk`, `rg` are already used). Reuse `slice_rows`, `tsk_`, `plans`, `dir`; copy nothing from them.
 
-Done when: `scripts/plans.sh --board --test` passes, `scripts/check.sh --changed` is green, the slice is marked done and committed.
+- Usage header: after the `--board` entry's two comment lines (the one ending `proves it)`), add the line `#   plans.sh --drift [NAME]       where the plan and the tsk board disagree, one line each (read-only; run by hand, never by check.sh)`.
+- Insert these two functions, verbatim, immediately above the comment line ``# `--board --test`: pass-needs.md onto an empty scratch board`` (so after `board`):
+
+  ```bash
+  # One plan against the board: a line for each way a slice's task and its heading disagree. Says nothing
+  # about a plan with no `Task:` line (never imported).
+  drift_plan() {
+    local plan=$1 name rows num st tier title needs task has_task=0 json rc status btitle prefix
+    name=$(basename "$plan" .md)
+    rows=$(slice_rows "$plan")
+    while IFS=$'\t' read -r num st tier title needs task; do
+      [[ $task == - ]] || has_task=1
+    done <<<"$rows"
+    ((has_task)) || return 0
+    while IFS=$'\t' read -r num st tier title needs task; do
+      if [[ $task == - ]]; then
+        [[ $st != open ]] || echo "$name $num. $title: no task, run --board"
+        continue
+      fi
+      prefix="$name $num. $title ($task)"
+      rc=0
+      json=$(tsk_ list "$task" --json 2>/dev/null) || rc=$?
+      if ((rc == 2)); then
+        echo "$prefix: not on the board"
+        continue
+      elif ((rc != 0)); then
+        echo "$prefix: tsk list failed (exit $rc)"
+        continue
+      fi
+      status=$(jq -r '.[0].status' <<<"$json")
+      btitle=$(jq -r '.[0].title' <<<"$json")
+      if [[ $st == done && $status == review ]]; then
+        echo "$prefix: awaiting approval"
+      elif [[ $st == done && $status != done ]]; then
+        echo "$prefix: done in the plan, $status on the board"
+      elif [[ $st == open && $status == done ]]; then
+        echo "$prefix: done on the board, open in the plan"
+      fi
+      [[ $st == done || $btitle == "$num. $title" ]] || echo "$prefix: title differs, run --board"
+    done <<<"$rows"
+    return 0
+  }
+
+  # `--drift [NAME]`: read-only; NAME, or every plan, against the board. Exit 0 whatever it finds.
+  drift() {
+    local plan
+    tsk --version >/dev/null 2>&1 || { echo 'tsk not found'; exit 1; }
+    if [[ -n ${1:-} ]]; then
+      plan="$dir/$1.md"
+      [[ -f $plan ]] || { echo "no plan $plan"; return 1; }
+      drift_plan "$plan"
+      return
+    fi
+    for plan in $(plans); do
+      drift_plan "$plan"
+    done
+    return 0
+  }
+  ```
+
+  Behaviour, so the code is checkable: a line is `<plan> <n>. <title> (T<n>): <message>`; one open slice can print two lines (a status one, then `title differs`; a done slice never prints `title differs`, since `--board` only retitles open ones); a done slice whose task is `done` prints nothing; `tsk list` exit 2 is the only "not on the board"; a plan with no `Task:` line prints nothing, not even for its open slices.
+- `board_test`: in its `local` line (`local scratch out t1 t2 sum`) add `content`. After the last assertion (the line ending `a second --board should change no file"; exit 1; }`) and before the closing `)`, add verbatim:
+
+  ```bash
+    # --drift: slice 1 done in the plan and in `review` on the board is "awaiting approval", slice 2 agrees.
+    [[ -z $(drift) ]] || { echo "--drift should print nothing right after --board: $(drift)"; exit 1; }
+    content=$(<"$dir/needs.md")
+    printf '%s\n' "${content/'### 1. First — open (mechanical)'/'### 1. First — done'}" >"$dir/needs.md"
+    tsk_ status "$t1" review >/dev/null || { echo "tsk status $t1 review failed"; exit 1; }
+    out=$(drift)
+    [[ $out == "needs 1. First ($t1): awaiting approval" ]] ||
+      { echo "--drift should print only 'awaiting approval' for slice 1: $out"; exit 1; }
+  ```
+
+- Dispatch: in the final `case`, add the arm `--drift) drift "${2:-}" ;;` on the line before `--lint) lint "${2:-}" ;;`.
+- Edit nothing else, no other file; the scratch files `--board --test` makes stay under its `mktemp -d`, and no call may touch the real board (`PLANS_TSK_STATE_DIR` is set inside `board_test`).
+
+Done when: `scripts/plans.sh --board --test` exits 0 with no output, `scripts/plans.sh --lint --test` exits 0, `scripts/plans.sh --drift` exits 0 (read-only, run once with the real board), `scripts/check.sh --changed` is green, `git status --short` shows only `scripts/plans.sh` and this plan changed, the slice is marked done and committed.
 
 ### 4. The lifecycle in the docs and the agents — done (mechanical)
 
