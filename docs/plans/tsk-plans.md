@@ -52,19 +52,164 @@ All in `scripts/plans.sh` and `scripts/fixtures/plans/`.
 
 Done when: `scripts/plans.sh --lint --test` and `scripts/plans.sh --lint` pass, `scripts/plans.sh --ready` prints the same lines as before this slice, `scripts/check.sh --changed` is green, the slice is marked done and committed.
 
-### 2. `--board`: open slices onto the board — open (development)
+### 2. `--board`: open slices onto the board — open (mechanical)
 
 Needs: 1
+Scout: `rg -n '^#   plans.sh --sync|^case |^--lint\) ' scripts/plans.sh`, `rg -n '^(slice_rows|needs_lacks|ready_plan|lint|sync)\(\)' scripts/plans.sh`, `rg -n 'PLANS_TSK_STATE_DIR' scripts/plans.sh` (no hit yet: the code below is its first use)
 
-- Add `scripts/plans.sh --board [NAME]` (and its line in the usage header): for NAME, or every plan with an open slice, put each open slice without a `Task:` line on the board, write its `Task:` line, then set every open slice's `--after` and title. Decisions say the title, notes, thread, project and what `--after` names.
-- If `tsk --version` fails, print `tsk not found` and exit 1 before touching anything.
-- Make the tasks of one plan with one `tsk add --file -` call: build the JSON array with `jq -n`, never by string pasting (titles carry quotes and backticks); read `created[]` and `existing[]` by their `i` to get each slice's number; a `failed[]` entry prints `<plan> <n>: <code> <error>` and the run exits 1 after finishing the rest.
-- Write each `Task: T<n>` line on the line after the slice's `Needs:` line, rewriting the file through a temp file as `sync` does; never touch other lines.
-- Then, for each open slice with a task, run `tsk edit T<n> --title "<n>. <title>"` and either `--after` for each needed open slice with a task or `--clear-after`, in one `tsk edit` call. Both are safe to repeat.
-- Print one line per task made (`<plan> <n>. <title> -> T<n>`) and nothing else, so a second run on an unchanged plan prints nothing.
-- Add `scripts/plans.sh --board --test`: copy `scripts/fixtures/plans/pass-needs.md` to a `mktemp -d` plans dir, run `--board` with `PLANS_DIR` and `PLANS_TSK_STATE_DIR` set to scratch dirs, and assert: both slices got a `Task:` line; the second task's `after` (from `tsk list T<n> --json`) names the first; a second run prints nothing and changes no file. It is not added to `check.sh` (Decisions).
+All in `scripts/plans.sh`; no other file changes. Needs `jq`, `rg` and `tsk` (0.14), all on the dev shell's path. The code was run in a scratch copy: `--board --test` passed, a second `--board` printed nothing, `--lint --test` still passed, and with `tsk` off the path `--board` printed `tsk not found` and exited 1. Paste it as written; do not restyle it.
 
-Done when: `scripts/plans.sh --board --test` passes, `scripts/plans.sh --lint --test` passes, `scripts/check.sh --changed` is green, the owner's board is untouched (`tsk list --all --json | jq length` the same before and after), the slice is marked done and committed.
+- Usage header: after the `--ready` entry's two lines (the one ending `says what each waits on if none can start`) and before the `--sync` line, insert these two comment lines:
+
+  ```
+  #   plans.sh --board [NAME]       put each open slice without a `Task:` line on the tsk board, write the line,
+  #                                 then set every open slice's title and `--after` (`--board --test` proves it)
+  ```
+
+- Insert the functions below directly above `case ${1:-} in` (the last block of the file), and add this arm to that `case` between `'') index ;;` and `--lint) lint "${2:-}" ;;`:
+
+  ```
+  --board) if [[ ${2:-} == --test ]]; then board_test; else board "${2:-}"; fi ;;
+  ```
+
+  What the functions do, case by case:
+  - `tsk_`: runs `tsk` with `--state-dir "$PLANS_TSK_STATE_DIR"` appended when that variable is set, plain otherwise.
+  - `write_tasks PLAN "NUM=Tn ..."`: copies the plan line by line through a temp file; right after the first `Needs:` line of a slice (a `### ` heading that matches `slice_re`, inside `## Slices`) whose number is in the words, adds `Task: Tn`; every other line is copied as it was.
+  - `board_plan PLAN`: the project is `dirname` of `git rev-parse --path-format=absolute --git-common-dir` (the main checkout, also from a worktree). For each open slice with no `Task:` it builds one JSON object with `jq -nc --arg` (title `<n>. <title>`, notes two lines `Plan: docs/plans/<stem>.md, slice <n> (scripts/plans.sh <stem> <n>)` and `Tier: <tier>`, thread = the stem, project) and sends them as one array to one `tsk add --file -`. A `created` entry prints `<stem> <n>. <title> -> T<number>`; an `existing` entry (same title already on the board) only gets its `Task:` line written; a `failed` entry prints `<stem> <n>: <code> <error>` and the function returns 1 at its end, after the rest is done. Then, re-reading the rows, each open slice with a task gets one `tsk edit Tn --title "<n>. <title>"` plus `--after Tm` for each slice in its `Needs` that is open and has a task, or `--clear-after` if none; a failed edit prints `<stem> <n>: tsk edit Tn failed` and returns 1. `tsk edit`'s own output is discarded, so a second run on a settled plan prints nothing.
+  - `board [NAME]`: if `tsk --version` fails prints `tsk not found` and exits 1; with NAME, runs `board_plan` on that plan (`no plan <path>` and return 1 if the file is missing); without, on every plan from `plans`; returns 1 if any returned 1. A plan with no open slice does nothing.
+  - `board_test`: a subshell; copies `scripts/fixtures/plans/pass-needs.md` to `<scratch>/plans/needs.md`, points `dir` and `PLANS_TSK_STATE_DIR` at scratch, runs `board`, then asserts: two different `Task: T<n>` lines were written; `tsk list T2 --json` for the second slice's task has `after` equal to the first's task (the JSON is an array, so `.[0].after`); a second `board` prints nothing and leaves the file's `cksum` the same. It removes the scratch on exit.
+
+  ```bash
+  # `tsk` on the scratch store when PLANS_TSK_STATE_DIR is set (Decisions), so tests never touch the owner's board.
+  tsk_() {
+    if [[ -n ${PLANS_TSK_STATE_DIR:-} ]]; then tsk "$@" --state-dir "$PLANS_TSK_STATE_DIR"; else tsk "$@"; fi
+  }
+
+  # Writes `Task: T<n>` on the line after the `Needs:` line of each slice named in $2 (words
+  # `<num>=T<n>`) of the plan $1, through a temp file; every other line stays as it was.
+  write_tasks() {
+    local plan=$1 map=" $2 " line num="" in_slices=0 tmp
+    tmp=$(mktemp)
+    while IFS= read -r line || [[ -n $line ]]; do
+      printf '%s\n' "$line"
+      case $line in
+      '## Slices') in_slices=1 ;;
+      '## '*) in_slices=0 num="" ;;
+      '### '*)
+        num=""
+        if ((in_slices)) && [[ $line =~ $slice_re ]]; then
+          num=${line#'### '}
+          num=${num%%. *}
+        fi
+        ;;
+      'Needs:'*)
+        if [[ -n $num && $map =~ " $num="(T[0-9]+)" " ]]; then
+          printf 'Task: %s\n' "${BASH_REMATCH[1]}"
+          num=""
+        fi
+        ;;
+      esac
+    done <"$plan" >"$tmp"
+    cp "$tmp" "$plan"
+    rm -f "$tmp"
+  }
+
+  # One plan onto the board: a task for each open slice without a `Task:` line (one `tsk add` call),
+  # the `Task:` lines written, then each open slice's title and `--after` set. Returns 1 if anything failed.
+  board_plan() {
+    local plan=$1 name rows num st tier title needs task project rc=0 objs="" out kind i number ref words=""
+    local code error
+    local -a todo=() refs afters
+    local -A task_of=() state_of=()
+    name=$(basename "$plan" .md)
+    project=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
+    rows=$(slice_rows "$plan")
+    while IFS=$'\t' read -r num st tier title needs task; do
+      [[ $st == open && $task == - ]] || continue
+      todo+=("$num")
+      objs+=$(jq -nc --arg title "$num. $title" \
+        --arg notes "Plan: docs/plans/$name.md, slice $num (scripts/plans.sh $name $num)"$'\n'"Tier: $tier" \
+        --arg thread "$name" --arg project "$project" \
+        '{title: $title, notes: $notes, thread: $thread, project: $project}')$'\n'
+    done <<<"$rows"
+    if ((${#todo[@]})); then
+      # A plan with a refused item exits 1 but still prints its result, and the valid items are saved.
+      out=$(jq -s . <<<"$objs" | tsk_ add --file -) || rc=1
+      while IFS=$'\t' read -r kind i number title; do
+        num=${todo[i]}
+        words+="${words:+ }$num=T$number"
+        [[ $kind == created ]] && echo "$name $num. ${title#*. } -> T$number"
+      done < <(jq -r '(.created[]? | ["created", .i, .number, .title]), (.existing[]? | ["existing", .i, .number, .title]) | @tsv' <<<"$out")
+      while IFS=$'\t' read -r i code error; do
+        echo "$name ${todo[i]}: $code $error"
+      done < <(jq -r '.failed[]? | [.i, .code, .error] | @tsv' <<<"$out")
+      [[ -z $words ]] || write_tasks "$plan" "$words"
+    fi
+    rows=$(slice_rows "$plan")
+    while IFS=$'\t' read -r num st tier title needs task; do
+      state_of[$num]=$st
+      [[ $task == - ]] || task_of[$num]=$task
+    done <<<"$rows"
+    while IFS=$'\t' read -r num st tier title needs task; do
+      [[ $st == open && $task != - ]] || continue
+      afters=()
+      if [[ $needs != none && $needs != - ]]; then
+        IFS=, read -ra refs <<<"$needs"
+        for ref in "${refs[@]}"; do
+          if [[ ${state_of[$ref]:-} == open && -n ${task_of[$ref]:-} ]]; then afters+=(--after "${task_of[$ref]}"); fi
+        done
+      fi
+      ((${#afters[@]})) || afters=(--clear-after)
+      tsk_ edit "$task" --title "$num. $title" "${afters[@]}" >/dev/null || { echo "$name $num: tsk edit $task failed"; rc=1; }
+    done <<<"$rows"
+    return $rc
+  }
+
+  # `--board [NAME]`: NAME, or every plan with an open slice, onto the board.
+  board() {
+    local plan rc=0
+    tsk --version >/dev/null 2>&1 || { echo 'tsk not found'; exit 1; }
+    if [[ -n ${1:-} ]]; then
+      plan="$dir/$1.md"
+      [[ -f $plan ]] || { echo "no plan $plan"; return 1; }
+      board_plan "$plan"
+      return
+    fi
+    for plan in $(plans); do
+      board_plan "$plan" || rc=1
+    done
+    return $rc
+  }
+
+  # `--board --test`: pass-needs.md onto an empty scratch board, then a second time. A subshell, so its
+  # `dir` and PLANS_TSK_STATE_DIR never leak.
+  board_test() (
+    local scratch out t1 t2 sum
+    scratch=$(mktemp -d)
+    trap 'rm -rf "$scratch"' EXIT
+    mkdir "$scratch/plans"
+    cp scripts/fixtures/plans/pass-needs.md "$scratch/plans/needs.md"
+    dir=$scratch/plans
+    PLANS_TSK_STATE_DIR=$scratch/state
+    board >/dev/null || { echo "--board should succeed on the fixture"; exit 1; }
+    t1=$(rg -m1 -N '^Task: (T[0-9]+)$' -r '$1' "$dir/needs.md")
+    t2=$(rg -N '^Task: (T[0-9]+)$' -r '$1' "$dir/needs.md" | tail -n 1)
+    [[ -n $t1 && -n $t2 && $t1 != "$t2" ]] || { echo "--board should write a different Task line on each slice"; exit 1; }
+    [[ $(tsk_ list "$t2" --json | jq -r '[.[0].after[].task | "T\(.)"] | join(",")') == "$t1" ]] ||
+      { echo "--board should set $t2 to run after $t1"; exit 1; }
+    sum=$(cksum <"$dir/needs.md")
+    out=$(board)
+    [[ -z $out ]] || { echo "a second --board should print nothing: $out"; exit 1; }
+    [[ $(cksum <"$dir/needs.md") == "$sum" ]] || { echo "a second --board should change no file"; exit 1; }
+  )
+  ```
+
+  (In the file the snippet has no two-space indent; the indent above only nests it under the bullet.)
+
+- Do not run `scripts/plans.sh --board` without `--test` and without `PLANS_TSK_STATE_DIR` set to a scratch dir: it would write to the owner's board and plans.
+- Before and after, record `tsk list --all --json | jq length`; the two numbers must be equal.
+
+Done when: `scripts/plans.sh --board --test` exits 0 with no output, `scripts/plans.sh --lint --test` exits 0, `scripts/check.sh --changed` is green, `tsk list --all --json | jq length` prints the same number before and after, `git status --short` shows only `scripts/plans.sh` and this plan changed, the slice is marked done and committed.
 
 ### 3. `--drift`: where the plan and the board disagree — open (development)
 
