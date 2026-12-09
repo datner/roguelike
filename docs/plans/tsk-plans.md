@@ -35,7 +35,7 @@ stays the place an agent reads its procedure from.
 
 ## Slices
 
-### 1. The `Task:` line in the format and the lint — open (mechanical)
+### 1. The `Task:` line in the format and the lint — done (mechanical)
 
 Needs: none
 Scout: `rg -n 'read -r num st tier title needs' scripts/plans.sh`, `rg -n 'printf .%s\\t%s' scripts/plans.sh`

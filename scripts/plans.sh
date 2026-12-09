@@ -14,7 +14,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-dir=docs/plans
+dir=${PLANS_DIR:-docs/plans}
 done_re=' — done( \(.*\))?$'
 slice_re='^### [0-9][0-9a-z +]*\. .* — (done|open)( \(.*\))?$'
 # An open slice names the model tier that builds it (docs/plans/README.md, Tiers).
@@ -145,10 +145,11 @@ lacks() {
 }
 
 # One tab-separated row per slice: number, done|open, tier ("-" if none), title, Needs value ("-" if
-# no `Needs:` line). A placeholder, never an empty field, because `read` folds runs of tabs.
+# no `Needs:` line), Task value ("-" if none). A placeholder, never an empty field, because `read`
+# folds runs of tabs.
 slice_rows() {
-  local line in_slices=0 num="" st="" tier="" title="" needs=""
-  flush() { if [[ -n $num ]]; then printf '%s\t%s\t%s\t%s\t%s\n' "$num" "$st" "${tier:--}" "$title" "${needs:--}"; fi; num=""; }
+  local line in_slices=0 num="" st="" tier="" title="" needs="" task=""
+  flush() { if [[ -n $num ]]; then printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$num" "$st" "${tier:--}" "$title" "${needs:--}" "${task:--}"; fi; num=""; }
   while IFS= read -r line || [[ -n $line ]]; do
     case $line in
     '## Slices') in_slices=1 ;;
@@ -165,12 +166,19 @@ slice_rows() {
         tier=""
         [[ $line =~ \((mechanical|development|design)\)$ ]] && tier=${BASH_REMATCH[1]}
         needs=""
+        task=""
       fi
       ;;
     'Needs:'*)
       if [[ -n $num && -z $needs ]]; then
         needs=${line#Needs:}
         needs=${needs//[[:space:]]/}
+      fi
+      ;;
+    'Task:'*)
+      if [[ -n $num && -z $task ]]; then
+        task=${line#Task:}
+        task=${task//[[:space:]]/}
       fi
       ;;
     esac
@@ -188,12 +196,22 @@ status_of() {
 }
 
 # An open slice says what it needs: `Needs: none` or the numbers of slices of the same plan, so a
-# dispatcher can tell a real dependency from a guess. Done slices are history and exempt.
+# dispatcher can tell a real dependency from a guess. Done slices are history and exempt. A slice
+# names its tsk task (`T<number>`) at most once, and no two slices of a plan name the same one.
 needs_lacks() {
-  local plan=$1 rows num st tier title needs ref
+  local plan=$1 rows num st tier title needs task ref prior seen=""
   local -a refs
   rows=$(slice_rows "$plan")
-  while IFS=$'\t' read -r num st tier title needs; do
+  while IFS=$'\t' read -r num st tier title needs task; do
+    if [[ $task != - && ! $task =~ ^T[0-9]+$ ]]; then
+      echo "$plan: slice $num: '$task' in its Task is not 'T<number>'"
+    elif [[ $task != - ]]; then
+      if [[ $seen == *" $task="* ]]; then
+        prior=${seen#*" $task="}
+        echo "$plan: slice $num names $task, which slice ${prior%% *} already names"
+      fi
+      seen+=" $task=$num"
+    fi
     [[ $st == open ]] || continue
     if [[ $needs == - ]]; then
       echo "$plan: slice $num has no 'Needs:' line ('Needs: none' or slice numbers)"
@@ -226,13 +244,14 @@ model_of() {
 # What a dispatcher can send now from one plan: each open slice whose Needs are all done; if there
 # are open slices and none is ready, which slices each is waiting on. Silent for a finished plan.
 ready_plan() {
-  local plan=$1 name rows num st tier title needs ref waits open=0 ready=0 blocked=""
+  local plan=$1 name rows num st tier title needs task ref waits open=0 ready=0 blocked=""
   local -a refs
   name=$(basename "$plan" .md)
   rows=$(slice_rows "$plan")
-  while IFS=$'\t' read -r num st tier title needs; do
+  while IFS=$'\t' read -r num st tier title needs task; do
     [[ $st == open ]] || continue
     open=$((open + 1))
+    [[ $task != - ]] || task=""
     waits=""
     if [[ $needs == - ]]; then
       waits="a 'Needs:' line, which it lacks"
@@ -244,7 +263,7 @@ ready_plan() {
     fi
     if [[ -z $waits ]]; then
       ready=$((ready + 1))
-      printf '%s %s. %s [%s -> %s]\n' "$name" "$num" "$title" "$tier" "$(model_of "$tier")"
+      printf '%s %s. %s [%s -> %s]%s\n' "$name" "$num" "$title" "$tier" "$(model_of "$tier")" "${task:+ $task}"
     else
       blocked+="  $num. $title: waits on $waits"$'\n'
     fi
@@ -271,7 +290,8 @@ ready() {
 }
 
 lint() {
-  local out="" plan
+  local out="" plan name pairs="" task plan_name names seen_tasks=""
+  local num st tier title needs t n
   if [[ ${1:-} == --test ]]; then
     # A broken check could pass every plan, so it proves itself on fixtures first.
     for plan in scripts/fixtures/plans/pass-*.md; do
@@ -286,6 +306,8 @@ lint() {
       { echo "fixture should fail for a missing Needs"; return 1; }
     [[ $(lacks scripts/fixtures/plans/fail-needs-unknown.md) == *"needs slice 99, which the plan does not have"* ]] ||
       { echo "fixture should fail for an unknown slice in Needs"; return 1; }
+    [[ $(lacks scripts/fixtures/plans/fail-task-form.md) == *"in its Task is not 'T<number>'"* ]] ||
+      { echo "fixture should fail for a Task that is not a tsk id"; return 1; }
     # The same for --ready: slice 2 needs slice 1, so only slice 1 is ready; and a plan whose open
     # slices wait on each other says so instead of printing nothing.
     out=$(ready_plan scripts/fixtures/plans/pass-needs.md)
@@ -299,6 +321,25 @@ lint() {
     out+=$(lacks "$plan")
     [[ -z $out || $out == *$'\n' ]] || out+=$'\n'
   done
+  # A task belongs to one plan: two plans naming the same task means one was copied into the other.
+  for plan in $(plans); do
+    name=$(basename "$plan" .md)
+    while IFS=$'\t' read -r num st tier title needs task; do
+      [[ $task == - ]] || pairs+="$task"$'\t'"$name"$'\n'
+    done <<<"$(slice_rows "$plan")"
+  done
+  while IFS=$'\t' read -r task plan_name; do
+    [[ -n $task ]] || continue
+    [[ $seen_tasks != *" $task "* ]] || continue
+    seen_tasks+=" $task "
+    names=""
+    while IFS=$'\t' read -r t n; do
+      [[ $t == "$task" ]] || continue
+      [[ ", $names, " != *", $n, "* ]] || continue
+      names+="${names:+, }$n"
+    done <<<"$pairs"
+    if [[ $names == *,* ]]; then echo "$task is named by plans: $names"; fi
+  done <<<"$pairs"
   [[ -z $out ]] || { printf '%s' "$out"; return 1; }
 }
 
