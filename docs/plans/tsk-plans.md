@@ -3,7 +3,7 @@ permalink: roguelike/plans/tsk-plans
 title: tsk-plans
 type: plan
 status: open
-open_slices: 3
+open_slices: 2
 ---
 
 # Plan: plans on the tsk board
@@ -227,7 +227,7 @@ Needs: 2
 
 Done when: `scripts/plans.sh --board --test` passes, `scripts/check.sh --changed` is green, the slice is marked done and committed.
 
-### 4. The lifecycle in the docs and the agents — open (mechanical)
+### 4. The lifecycle in the docs and the agents — done (mechanical)
 
 Needs: 1
 Scout: `rg -n 'Reading them|^### Tiers|Needs: none' docs/plans/README.md`, `rg -n '^5\. |^7\. Report' .claude/agents/Slice.md`, `rg -n '^## Dispatch' .opencode/instructions.md`, `rg -n 'slice\*\* —' docs/glossary.md`

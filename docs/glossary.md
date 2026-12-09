@@ -120,6 +120,7 @@ you which meaning keeps the bare word. Each entry is one `- [term] **word** — 
 - [term] **plan** — a design doc in `docs/plans/`, built in slices.
 - [term] **the reap** — a creature marked `Dead` and kept until the command queue drains, so a queued command reads a tombstone, never a dangling id (`entity-lifetime`). Say: "tombstone" for the `Dead` marker a reaped creature carries; never "despawn" for the reap, which is the despawn it waits for.
 - [term] **slice** — one numbered unit of a plan, built and committed by one agent. Say: never "phase" or "step" for it; a step is one bullet of a slice.
+- [term] **board task** — a slice's task on the owner's tsk board (`T12`), on its plan's thread, named by the slice's `Task:` line (the `tsk-plans` plan). Its **review checks** are tsk's `--check` items, never "the check", which is `check.sh`.
 - [term] **ADR** — a numbered decision in `docs/decisions/`.
 - [term] **check** — `scripts/check.sh`; "green" when it passes. Name any other check by its script.
 - [term] **build** — a character the bench measures (`balance::Build`). Say: "compile" for cargo's.
