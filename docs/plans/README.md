@@ -20,9 +20,11 @@ Outlines and parts come from `scripts/doc.sh`, which reads any markdown file thi
 
 The board. `scripts/plans.sh --board [NAME]` puts each open slice on the owner's tsk board as a
 task on the plan's thread, waiting (`after`) on the tasks of the slices it needs, and writes its
-`Task:` line; run it when a plan is written or a slice is added, and commit the `Task:` lines with
+`Task:` line, with the slice's text as the task's notes and its bullets as steps (once, never over
+notes the owner changed); run it when a plan is written or a slice is added, and commit the `Task:` lines with
 the plan. `scripts/plans.sh --drift [NAME]` lists where the plan and the board disagree. The plan
-holds what a slice is; the board holds where it stands, and only the owner sets a task `done`.
+holds what a slice is; the board holds where it stands, and only the owner sets a task `done`. After auditing a slice agent's report the main session runs
+`tsk edit T<n> --on owner`, so the review waits on the owner.
 
 ## Format
 

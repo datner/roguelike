@@ -169,7 +169,7 @@ Rules that audits keep finding broken (the budget in step 6 counts every call):
    open, or moves to a named later slice in the same commit; never "done"
    with a caveat), then commit (conventional, scoped by crate),
    staging exact paths from `git status --short`, never a directory or `-A`.
-   If the brief names a task (`T12`), hand it back after the commit:
+   If the brief names a task (`T12`), tick its steps as you finish each (`tsk steps T12 toggle <short_id>`, ids from `tsk list T12 --json`), and hand it back after the commit, with `--on "main session"` so the review waits on the main session:
    `tsk status T12 review --done "<commit subject> (<short hash>)" --check "<each clause of Done when:>"`;
    on `blocked`, `tsk status T12 blocked --why "<the one thing>" --on "main session"` instead.
    Never set `done`, and never `tsk dispatch`.

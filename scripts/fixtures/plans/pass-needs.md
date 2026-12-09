@@ -12,6 +12,8 @@ Nothing.
 
 Needs: none
 
+- Do the first thing.
+
 Done when: nothing is left.
 
 ### 2. Second — open (development)

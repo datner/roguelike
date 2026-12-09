@@ -380,6 +380,60 @@ write_tasks() {
   rm -f "$tmp"
 }
 
+# The slice $2 of the plan $1, for the board: `notes` prints its text (the brief: no `Needs:`/`Task:`
+# line, no blank edges), `steps` prints its top-level bullets one per line.
+slice_part() {
+  local plan=$1 want=$2 kind=$3 line in_slices=0 on=0 n started=0 pending=""
+  while IFS= read -r line || [[ -n $line ]]; do
+    case $line in
+    '## Slices') in_slices=1; continue ;;
+    '### '*)
+      on=0
+      if ((in_slices)) && [[ $line =~ $slice_re ]]; then
+        n=${line#'### '}
+        [[ ${n%%. *} == "$want" ]] && on=1
+      fi
+      continue
+      ;;
+    '## '*) in_slices=0; on=0; continue ;;
+    esac
+    ((on)) || continue
+    if [[ $kind == steps ]]; then
+      [[ $line == '- '* ]] && printf '%s\n' "${line#- }"
+      continue
+    fi
+    [[ $line == Needs:* || $line == Task:* ]] && continue
+    if [[ -z $line ]]; then ((started)) && pending+=$'\n'; continue; fi
+    printf '%s%s\n' "$pending" "$line"
+    pending="" started=1
+  done <"$plan"
+}
+
+# The notes a task is made with: two pointer lines. `fill_plan` replaces exactly this with the brief.
+pointer_notes() { printf 'Plan: docs/plans/%s.md, slice %s (scripts/plans.sh %s %s)\nTier: %s' "$1" "$2" "$1" "$2" "$3"; }
+
+# Gives each open slice's task its brief (the slice text as notes) and its steps (the slice's bullets),
+# once: only a task whose notes are still the bare pointer is touched, so notes or steps the owner
+# changed are never overwritten (the coordinator skill: ask before writing into the owner's fields).
+fill_plan() {
+  local plan=$1 name rows num st tier title needs task cur body step rc=0
+  name=$(basename "$plan" .md)
+  rows=$(slice_rows "$plan")
+  while IFS=$'\t' read -r num st tier title needs task; do
+    [[ $st == open && $task != - ]] || continue
+    cur=$(tsk_ list "$task" --json | jq -r '.[0].notes // ""')
+    [[ $cur == "$(pointer_notes "$name" "$num" "$tier")" ]] || continue
+    body=$(slice_part "$plan" "$num" notes)
+    tsk_ edit "$task" --notes "$(pointer_notes "$name" "$num" "$tier")"$'\n\n'"$body" >/dev/null || { echo "$name $num: notes of $task failed"; rc=1; continue; }
+    while IFS= read -r step; do
+      [[ -n $step ]] || continue
+      tsk_ steps "$task" add "$step" >/dev/null || { echo "$name $num: a step of $task failed"; rc=1; }
+    done < <(slice_part "$plan" "$num" steps)
+    echo "$name $num. ${title} ($task): brief and steps"
+  done <<<"$rows"
+  return $rc
+}
+
 # One plan onto the board: a task for each open slice without a `Task:` line (one `tsk add` call),
 # the `Task:` lines written, then each open slice's title and `--after` set. Returns 1 if anything failed.
 board_plan() {
@@ -394,7 +448,7 @@ board_plan() {
     [[ $st == open && $task == - ]] || continue
     todo+=("$num")
     objs+=$(jq -nc --arg title "$num. $title" \
-      --arg notes "Plan: docs/plans/$name.md, slice $num (scripts/plans.sh $name $num)"$'\n'"Tier: $tier" \
+      --arg notes "$(pointer_notes "$name" "$num" "$tier")" \
       --arg thread "$name" --arg project "$project" \
       '{title: $title, notes: $notes, thread: $thread, project: $project}')$'\n'
   done <<<"$rows"
@@ -428,6 +482,7 @@ board_plan() {
     ((${#afters[@]})) || afters=(--clear-after)
     tsk_ edit "$task" --title "$num. $title" "${afters[@]}" >/dev/null || { echo "$name $num: tsk edit $task failed"; rc=1; }
   done <<<"$rows"
+  fill_plan "$plan" || rc=1
   return $rc
 }
 
@@ -518,6 +573,10 @@ board_test() (
   [[ -n $t1 && -n $t2 && $t1 != "$t2" ]] || { echo "--board should write a different Task line on each slice"; exit 1; }
   [[ $(tsk_ list "$t2" --json | jq -r '[.[0].after[].task | "T\(.)"] | join(",")') == "$t1" ]] ||
     { echo "--board should set $t2 to run after $t1"; exit 1; }
+  [[ $(tsk_ list "$t1" --json | jq -r '.[0].notes') == *$'\n\n'* ]] ||
+    { echo "--board should write the slice text into the notes of $t1"; exit 1; }
+  [[ $(tsk_ list "$t1" --json | jq '.[0].steps | length') -gt 0 ]] ||
+    { echo "--board should add the slice's bullets as steps on $t1"; exit 1; }
   sum=$(cksum <"$dir/needs.md")
   out=$(board)
   [[ -z $out ]] || { echo "a second --board should print nothing: $out"; exit 1; }
