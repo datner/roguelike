@@ -18,7 +18,16 @@ The project instructions are written for Claude Code. Here:
 - A brief with a `Tier:` line makes you the slice agent: read
   `.claude/agents/Slice.md` and follow it, as that tier.
 - Independent tool calls go in one `execute` call (Code Mode `Promise.allSettled`),
-  which costs one turn instead of several.
+  which costs one turn instead of several. Only Code Mode tools go there: `shell`,
+  `read`, `edit` are direct tools, so run the Scout's queries as parallel direct
+  `shell` calls in one block (`tools.shell` does not exist).
+- Hook limits that blocked slice agents: `sed`/`cat` on a file is a read (use
+  `read` with offset/limit); `rg -A`/`-B` is at most 9 lines; no edit by call 20
+  refuses reads, so make the first edit early.
+- In a worktree (a brief names its path), work and commit only there, never in the
+  main checkout; gitignored files (`bench/raw.json`) are absent there, and
+  `scripts/skills.sh` already ignores them.
+- Mark the slice heading `— done (TIER)` by hand before the commit.
 
 ## Dispatch
 
@@ -27,7 +36,7 @@ A main session sends every slice to a child; only design stays in it.
 | Tier | Model dispatched to | Billed to |
 | --- | --- | --- |
 | `mechanical` | `opencode-go/deepseek-v4.1-flash` (trial; `opencode-harness` Decisions) | the Go subscription |
-| `development` | `opencode/claude-sonnet-5-5`, until `opencode-harness` slice 7 picks a Go model | Zen per token |
+| `development` | `opencode/claude-sonnet-5-5` was unavailable on 2026-12-08; `spec` ran on `claude-agent/sonnet` (check `tools.opencode.models`, pass the id) | the Claude subscription |
 | `design` | the main session, `claude-agent/opus` (Opus 5.5) | the Claude subscription |
 
 - Pass `model` on every `subagent` call: an agent's frontmatter model is only

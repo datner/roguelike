@@ -14,7 +14,8 @@ for skill in .claude/skills/*/SKILL.md; do
     *[\<\*]*) ;; # A placeholder or a glob (`data/entities/<Name>.ron`) names no one file.
     */*.*)
       # A path: from the root, or a module path like `app/shots.rs` inside a crate.
-      [[ -e $name ]] || fd -q -p "/$name\$" "${code[@]}" data docs scripts || out+="$skill: no file '$name'"$'\n'
+      # A gitignored path (`bench/raw.json`, written by `--full`) is absent in a fresh worktree.
+      [[ -e $name ]] || git check-ignore -q "$name" || fd -q -p "/$name\$" "${code[@]}" data docs scripts || out+="$skill: no file '$name'"$'\n'
       ;;
     *.rs | *.ron | *.md | *.sh)
       fd -q -F "$name" "${code[@]}" data docs scripts || out+="$skill: no file '$name'"$'\n'

@@ -162,7 +162,10 @@ Rules that audits keep finding broken (the budget in step 6 counts every call):
    passes for a drawing change (if it fails: `scripts/shots.sh <scratch dir>
    <shot> --crop map|side|bottom`, Read that one cropped PNG, then
    `--update`; the usage is in the script's header), mark the
-   slice done in its plan file (a bullet you did not build keeps the slice
+   slice done in its plan file by editing its heading to `— done (TIER)`
+   by hand (`check.sh` only recounts `open_slices`; the `stock` slices 3 and 5
+   committed with the heading still `open`); before committing,
+   `scripts/plans.sh --ready NAME` must no longer name your slice (a bullet you did not build keeps the slice
    open, or moves to a named later slice in the same commit; never "done"
    with a caveat), then commit (conventional, scoped by crate),
    staging exact paths from `git status --short`, never a directory or `-A`.
