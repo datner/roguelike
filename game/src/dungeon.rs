@@ -26,7 +26,7 @@ pub struct Dungeon {
     /// (docs/plans/depth.md).
     pub floors: u32,
     /// Every this many floors, and on the bottom, a way-landing: stairs up
-    /// to camp where you arrive. Between landings the only way is down.
+    /// to camp beside the stairs down, across the floor from where you arrive. Between landings the only way is down.
     pub landing_every: u32,
     /// Patches of chasm on each floor but the bottom: a shove next to one is
     /// a kill (docs/plans/fights.md). None draws nothing.

@@ -502,10 +502,9 @@ fn a_floor_logs_the_place_and_its_traces_in_one_line_the_same_each_time() {
 }
 
 #[test]
-fn the_player_starts_on_the_stairs_up_nearest_the_centre() {
+fn the_player_starts_nearest_the_centre_and_the_stairs_up_stand_beside_the_stairs_down() {
     let state = GameState::bare(3, test_blueprints()).unwrap();
     let start = player_position(&state);
-    assert_eq!(state.map.get(start.x, start.y), Some(&Tile::StairsUp));
     let (cx, cy) = (state.map.width / 2, state.map.height / 2);
     let dist = |x: i32, y: i32| (x - cx).pow(2) + (y - cy).pow(2);
     let nearest_floor = crate::map::floor_candidates(&state.map, &[])
@@ -514,6 +513,21 @@ fn the_player_starts_on_the_stairs_up_nearest_the_centre() {
         .min()
         .unwrap();
     assert!(dist(start.x, start.y) <= nearest_floor);
+    // The way back is across the floor, by the stairs down.
+    let find = |tile: Tile| {
+        let at: Vec<_> = (0..state.map.height)
+            .flat_map(|y| (0..state.map.width).map(move |x| (x, y)))
+            .filter(|&(x, y)| state.map.get(x, y) == Some(&tile))
+            .collect();
+        at
+    };
+    let up = find(Tile::StairsUp);
+    assert_eq!(up.len(), 1);
+    assert_ne!(up[0], (start.x, start.y));
+    if let [down] = find(Tile::StairsDown)[..] {
+        let gap = (up[0].0 - down.0).abs().max((up[0].1 - down.1).abs());
+        assert!((2..=4).contains(&gap), "{up:?} {down:?}");
+    }
 }
 
 fn positions(state: &GameState) -> Vec<(Position, Option<String>)> {

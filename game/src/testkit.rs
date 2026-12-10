@@ -228,6 +228,22 @@ impl Spawn {
     }
 }
 
+/// Moves the player onto the floor's first stairs up (row-major): a landing's
+/// way back is across the floor from where you arrive, not under your feet.
+pub(crate) fn to_stairs_up(state: &mut GameState) {
+    let at = (0..state.map.height)
+        .flat_map(|y| (0..state.map.width).map(move |x| (x, y)))
+        .find(|&(x, y)| state.map.get(x, y) == Some(&crate::map::Tile::StairsUp));
+    if let (Some((x, y)), Ok(mut pos)) = (
+        at,
+        state
+            .world
+            .get::<&mut crate::entity::Position>(state.player),
+    ) {
+        *pos = crate::entity::Position { x, y };
+    }
+}
+
 /// The newest log message that is not a hint, or `""` if there is none: a test about what
 /// happened reads past the hint the shipped content may add after it (`hint.rs`).
 pub(crate) fn last_log(state: &GameState) -> &str {

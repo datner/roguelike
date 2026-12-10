@@ -257,9 +257,88 @@ pub fn place_stairs_down(map: &mut Map, start: (i32, i32)) -> Option<(i32, i32)>
     Some(exit)
 }
 
+/// Turns a floor tile into the stairs up of a way-landing: beside the stairs
+/// `down` (2..=4 tiles, Chebyshev) at the far side of the walk from `arrival`,
+/// so the floor is paid either way and banking or pushing on is one choice made
+/// in one place. Without a `down` (the bottom) the farthest tile. Never on
+/// `keep_off` (a vault's footprint); falls back to any tile but `down`, then to
+/// the arrival. Draws no randomness. Returns where it went.
+pub(crate) fn place_stairs_up(
+    map: &mut Map,
+    arrival: (i32, i32),
+    down: Option<(i32, i32)>,
+    keep_off: &[(i32, i32)],
+) -> (i32, i32) {
+    let mut seen = Grid::new(map.width, map.height, false);
+    let open: Vec<_> = region(map, arrival, &mut seen)
+        .into_iter()
+        .filter(|at| !keep_off.contains(at))
+        .collect();
+    let beside = |at: &&(i32, i32)| {
+        down.is_some_and(|d| {
+            let gap = (at.0 - d.0).abs().max((at.1 - d.1).abs());
+            (2..=4).contains(&gap)
+        })
+    };
+    let at = match down {
+        Some(d) => open
+            .iter()
+            .rfind(beside)
+            .or_else(|| open.iter().rfind(|&&at| at != d)),
+        None => open.last(),
+    }
+    .copied()
+    .unwrap_or(arrival);
+    map.set(at.0, at.1, Tile::StairsUp);
+    at
+}
+
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+
+    fn corridor() -> Map {
+        let mut map = Grid::new(12, 3, Tile::Wall);
+        for x in 1..11 {
+            map.set(x, 1, Tile::Floor);
+        }
+        map
+    }
+
+    #[test]
+    fn stairs_up_stand_beside_the_stairs_down() {
+        let mut map = corridor();
+        map.set(10, 1, Tile::StairsDown);
+        assert_eq!(
+            place_stairs_up(&mut map, (1, 1), Some((10, 1)), &[]),
+            (8, 1)
+        );
+        assert_eq!(map.get(8, 1), Some(&Tile::StairsUp));
+    }
+
+    #[test]
+    fn stairs_up_on_the_bottom_are_farthest() {
+        let mut map = corridor();
+        assert_eq!(place_stairs_up(&mut map, (1, 1), None, &[]), (10, 1));
+    }
+
+    #[test]
+    fn stairs_up_keep_off_a_vault() {
+        let mut map = corridor();
+        map.set(10, 1, Tile::StairsDown);
+        assert_eq!(
+            place_stairs_up(&mut map, (1, 1), Some((10, 1)), &[(8, 1)]),
+            (7, 1)
+        );
+    }
+
+    #[test]
+    fn stairs_up_fall_back_to_the_arrival() {
+        let mut lone = Grid::new(3, 3, Tile::Wall);
+        lone.set(1, 1, Tile::Floor);
+        assert_eq!(place_stairs_up(&mut lone, (1, 1), None, &[]), (1, 1));
+        assert_eq!(lone.get(1, 1), Some(&Tile::StairsUp));
+    }
 
     #[test]
     fn the_stairs_down_are_the_farthest_floor_from_the_start() {

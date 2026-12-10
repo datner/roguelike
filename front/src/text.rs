@@ -604,8 +604,16 @@ pub fn whereabouts(state: &GameState) -> Vec<Row> {
             leans,
         } => {
             let leans = leans.map_or_else(String::new, |element| format!(", leaning {element}"));
+            // A landing's stairs up are across the floor, so "here" is only true
+            // while standing on them.
             let back = if way_back == floor {
-                "here, on the stairs up".to_string()
+                if game::underfoot(state).stairs_up {
+                    "here, on the stairs up".to_string()
+                } else if floor == of {
+                    "this floor, across it".to_string()
+                } else {
+                    "this floor, by the stairs down".to_string()
+                }
             } else {
                 format!("floor {way_back}")
             };
@@ -1304,11 +1312,23 @@ mod tests {
         };
         landing.place = at(3);
         let rows: Vec<String> = whereabouts(&landing).iter().map(|row| flat(row)).collect();
-        assert_eq!(rows[2], "Way back  here, on the stairs up");
+        assert_eq!(rows[2], "Way back  this floor, by the stairs down");
         assert_eq!(rows[3], "> deeper  < back to camp");
+        let (x, y) = (0..landing.map.height)
+            .flat_map(|y| (0..landing.map.width).map(move |x| (x, y)))
+            .find(|&(x, y)| landing.map.get(x, y) == Some(&game::Tile::Floor))
+            .unwrap();
+        landing.map.set(x, y, game::Tile::StairsUp);
+        game::testing::put_player(&mut landing, (x, y));
+        let rows: Vec<String> = whereabouts(&landing).iter().map(|row| flat(row)).collect();
+        assert_eq!(rows[2], "Way back  here, on the stairs up");
         landing.place = at(12);
         let rows: Vec<String> = whereabouts(&landing).iter().map(|row| flat(row)).collect();
+        assert_eq!(rows[2], "Way back  here, on the stairs up");
         assert_eq!(rows[3], "The bottom  < back to camp");
+        landing.map.set(x, y, game::Tile::Floor);
+        let rows: Vec<String> = whereabouts(&landing).iter().map(|row| flat(row)).collect();
+        assert_eq!(rows[2], "Way back  this floor, across it");
     }
 
     #[test]

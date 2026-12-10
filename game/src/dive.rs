@@ -13,7 +13,9 @@ use crate::entity::{Item, Made, Position, Stashed, Summoned};
 use crate::map::{Grid, Map, Tile};
 use crate::rng::Rngs;
 use crate::state::GameState;
-use crate::zone::{ZoneCoord, mix, place_stairs_down, region, start_position, zone_seed};
+use crate::zone::{
+    ZoneCoord, mix, place_stairs_down, place_stairs_up, region, start_position, zone_seed,
+};
 
 /// Where the player is.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -139,9 +141,9 @@ pub(crate) struct Stamp<'a> {
 }
 
 /// Generates `floor` of `dive` into `dungeon` (`found`, keyed `dungeon`): its
-/// layout, where you arrive near the centre (stairs up to camp on a
-/// way-landing), and the stairs down farthest from it, unless this is the
-/// bottom (docs/plans/depth.md).
+/// layout, where you arrive near the centre, the stairs down farthest
+/// from it unless this is the bottom, and on a way-landing the stairs up to camp
+/// beside the stairs down (`place_stairs_up`) (docs/plans/depth.md).
 pub(crate) fn build(
     world_seed: u64,
     found: &Dungeon,
@@ -213,7 +215,11 @@ pub(crate) fn build(
     // After every tile is set: `region` walks plain floor.
     let near = region(&map, arrival, &mut Grid::new(map.width, map.height, false));
     if found.is_landing(floor) {
-        map.set(arrival.0, arrival.1, Tile::StairsUp);
+        let footprints: Vec<_> = vaults
+            .iter()
+            .flat_map(|vault| vault.footprint.iter().copied())
+            .collect();
+        place_stairs_up(&mut map, arrival, stairs, &footprints);
     }
     Floor {
         map,
@@ -992,7 +998,11 @@ mod tests {
         assert_ne!(a.map, first, "a new floor");
         assert_eq!(a.map, b.map);
         let arrived = player_position(&a);
-        assert_eq!(a.map.get(arrived.x, arrived.y), Some(&Tile::StairsUp));
+        assert_ne!(a.map.get(arrived.x, arrived.y), Some(&Tile::StairsUp));
+        assert!(
+            has(&a.map, Tile::StairsUp),
+            "the way back is across the floor"
+        );
         assert!(
             a.log
                 .recent(5)
@@ -1261,11 +1271,13 @@ mod tests {
             assert_eq!(has(&map, Tile::StairsUp), up, "floor {n} up");
             assert_eq!(has(&map, Tile::StairsDown), down, "floor {n} down");
         }
-        let arrival = floor(3).arrival;
-        assert_eq!(
-            floor(3).map.get(arrival.0, arrival.1),
-            Some(&Tile::StairsUp)
-        );
+        let landing = floor(3);
+        let ups: Vec<_> = (0..landing.map.height)
+            .flat_map(|y| (0..landing.map.width).map(move |x| (x, y)))
+            .filter(|&(x, y)| landing.map.get(x, y) == Some(&Tile::StairsUp))
+            .collect();
+        assert_eq!(ups.len(), 1);
+        assert_ne!(ups[0], landing.arrival, "not where you arrive");
     }
 
     #[test]
@@ -1275,9 +1287,20 @@ mod tests {
             build(9, &deep(), "Test", "Still", 1, 1, None),
             build(9, &shallow, "Test", "Still", 1, 1, None),
         );
-        let mut expected = b.map.clone();
-        expected.set(b.arrival.0, b.arrival.1, Tile::Floor);
-        assert_eq!(a.map, expected);
+        // The way back stands where the stairs down let it, so compare the
+        // layouts with every stairs up read as floor.
+        let plain = |map: &Map| {
+            let mut map = map.clone();
+            for y in 0..map.height {
+                for x in 0..map.width {
+                    if map.get(x, y) == Some(&Tile::StairsUp) {
+                        map.set(x, y, Tile::Floor);
+                    }
+                }
+            }
+            map
+        };
+        assert_eq!(plain(&a.map), plain(&b.map));
     }
 
     #[test]
@@ -1547,6 +1570,7 @@ mod tests {
         );
         let first_dive = state.map.clone();
 
+        crate::testkit::to_stairs_up(&mut state);
         take_turn(&mut state, PlayerAction::Ascend);
         assert_eq!(state.place, Place::Camp);
         assert_eq!(player_position(&state), Position { x: 2, y: 1 });
@@ -1577,6 +1601,7 @@ mod tests {
         let text = crate::save::to_ron(&state).unwrap();
         let blueprints = test_blueprints().with_camp(Some(crate::camp::tests::test_camp()));
         let mut state = crate::save::from_ron(&text, blueprints).unwrap();
+        crate::testkit::to_stairs_up(&mut state);
         take_turn(&mut state, PlayerAction::Ascend);
         let left: Vec<(String, Position)> = state
             .world
@@ -1604,6 +1629,7 @@ mod tests {
         let mut state = at_camp();
         walk_to_the_entrance(&mut state);
         take_turn(&mut state, PlayerAction::Descend);
+        crate::testkit::to_stairs_up(&mut state);
         take_turn(&mut state, PlayerAction::Ascend);
         let text = crate::save::to_ron(&state).unwrap();
         let blueprints = test_blueprints().with_camp(Some(crate::camp::tests::test_camp()));
@@ -1709,6 +1735,7 @@ mod tests {
             let at = *state.world.get::<&Position>(player).unwrap();
             state.spawn(spawn.at(at.x, at.y)).unwrap();
         }
+        crate::testkit::to_stairs_up(state);
         take_turn(state, PlayerAction::Ascend);
     }
 

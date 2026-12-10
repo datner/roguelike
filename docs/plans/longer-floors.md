@@ -3,7 +3,7 @@ title: longer-floors
 permalink: roguelike/plans/longer-floors
 type: plan
 status: open
-open_slices: 2
+open_slices: 1
 ---
 
 # Plan: longer-floors
@@ -124,7 +124,7 @@ Tests, in `dungeon.rs`'s tests beside the one at ≈1271, every name starting `g
 
 Done when: `cargo test -p game group_spacing 2>&1 | tail -4` shows `3 passed; 0 failed`, and `scripts/check.sh --changed` prints nothing and exits 0.
 
-### 4. The way back across the landing — open (development)
+### 4. The way back across the landing — done (development)
 
 Needs: none
 Task: T11
