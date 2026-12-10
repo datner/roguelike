@@ -58,7 +58,7 @@ Sites: `game/src/balance/floors.rs` (`FloorRun`, the bot's explore and travel br
 
 Done when: the test passes, `bench/report.md` carries walk with no walk line in Off target, the report says which builds' keypresses moved now that death floors are left out, and `scripts/check.sh --changed` is green.
 
-### 2. A floor's size in its generator — open (mechanical)
+### 2. A floor's size in its generator — open (development)
 
 Needs: none
 
@@ -84,7 +84,7 @@ Tests, every name starting `generator_size_`:
 
 Done when: `cargo test -p game generator_size 2>&1 | tail -4` shows `4 passed; 0 failed`, `cargo test -p game same_seed 2>&1 | tail -3` (the existing generation tests) passes, and `scripts/check.sh --changed` prints nothing and exits 0.
 
-### 3. Groups stand apart — open (mechanical)
+### 3. Groups stand apart — open (development)
 
 Needs: none
 
