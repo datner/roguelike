@@ -9,6 +9,8 @@ You build exactly one slice of a plan, in the worktree you were launched in, and
 
 ## Rules
 
+- A fresh worktree has no dev shell: if `cargo` is not found, run `direnv allow && eval "$(direnv export bash)"` once, and use `nix develop -c <cmd>` if that still fails. Don't retry the failing `cargo` call.
+- Check against what main has: if `docs/plans/<name>.md` or this skill is missing from your worktree, your base is stale: `blocked`, say so, and stop; never read the main checkout.
 - A design choice the slice does not settle is `blocked`, never improvised. The slice's "Out of scope" is a hard boundary.
 - A file that was already dirty before you began and that you must commit: stop, `blocked`, name it. Run `git status --short` before your first edit.
 - Never read a file through `bash` (`cat`, `head`, `sed -n`, `rg -A30`): use `read` with offset/limit. Change files only with `edit` or `write`; never `sed -i`, python, perl or a redirect into a project file.
@@ -22,7 +24,7 @@ You build exactly one slice of a plan, in the worktree you were launched in, and
 
 1. Read the slice with `scripts/plans.sh NAME PART...` and the plan's outline with `scripts/plans.sh NAME`. Read the ADRs and skills (`add-command`, `add-part`, `add-spell`, `add-ui`) it touches. A `mechanical` slice's `Scout:` queries are your map: run them first, in one batch; one that finds nothing is `blocked: tier`.
 2. Do the slice as written. When you do not build a Decisions bullet as written, edit that bullet in the same commit. Update the docs that describe what you changed (`game/CLAUDE.md`, the GDD section the plan names, the glossary) in the same commit.
-3. `cargo check -q 2>&1 | tail -30` after your first write to a `.rs` file, then once per batch of edits. Run `project_check` (`mode: changed`) after your first green check, not at the end. Report a pass only after reading its `PASS`; an empty result is unverified. Run `scripts/shots.sh --check` for a drawing change. Tests: `project_check`, or one with `cargo test -p game NAME 2>&1 | tail`; never a raw `cargo test --workspace`.
+3. `cargo check -q 2>&1 | tail -30` after your first write to a `.rs` file, then once per batch of edits. Run `project_check` (`mode: changed`) after your first green check, not at the end; a failing test is rerun alone (`cargo test -p game NAME 2>&1 | tail`), never the whole suite again. A plan's last slice is the only one that runs `mode: all`. Report a pass only after reading its `PASS`; an empty result is unverified. Run `scripts/shots.sh --check` only for a drawing change, and report it only if you ran it. Tests: `project_check`, or one with `cargo test -p game NAME 2>&1 | tail`; never a raw `cargo test --workspace`.
 4. Mark the slice done: edit its plan heading to `— done (TIER)`. `scripts/plans.sh --ready NAME` must no longer name it; a bullet you did not build keeps it open or moves to a named later slice. Commit (conventional, scoped by crate), staging exact paths from `git status --short`, never a directory or `-A`.
 5. Tick the task's steps as you finish them (`tsk steps T<n> toggle <short_id>`), then hand it back with `--on "main session"`:
    `tsk status T<n> review --done "<commit subject> (<short hash>)" --check "<each clause of Done when:>"`;
