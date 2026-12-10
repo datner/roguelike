@@ -63,6 +63,11 @@ pub struct Dungeon {
     /// How its walls are drawn (docs/plans/terrain-look.md).
     #[serde(default)]
     pub walls: crate::surface::Walls,
+    /// How far apart groups stand: a group's anchor is at least this many
+    /// tiles from every creature already on the floor (docs/plans/longer-floors.md).
+    /// 0 keeps none.
+    #[serde(default)]
+    pub spacing: i32,
 }
 
 impl Dungeon {
@@ -617,6 +622,7 @@ pub(crate) mod tests {
                 blueprint: None,
                 bottom: false,
             }],
+            spacing: 0,
         }
     }
 
@@ -1279,12 +1285,62 @@ pub(crate) mod tests {
         };
         for seed in 0..5 {
             state.rngs = crate::rng::Rngs::new(seed, seed);
-            state.place(&encounter, (1, 1)).unwrap();
+            state.place(&encounter, (1, 1), 0).unwrap();
         }
         let beside = Spot::Door.candidates(&state.map);
         let goblins = goblin_tiles(&state);
         assert_eq!(goblins.len(), 5);
         assert!(goblins.iter().all(|at| beside.contains(at)));
+    }
+
+    fn room_state(seed: u64) -> crate::state::GameState {
+        let mut state = crate::state::tests::bare_state_seeded(seed);
+        state.map = crate::map::tests::room();
+        state
+    }
+
+    #[test]
+    fn group_spacing_keeps_anchors_apart() {
+        let mut state = room_state(0);
+        let encounter = Encounter::of(&[("Goblin", 1)], 1);
+        for _ in 0..4 {
+            assert!(state.place(&encounter, (1, 1), 8).unwrap());
+        }
+        let goblins = goblin_tiles(&state);
+        assert_eq!(goblins.len(), 4);
+        for (i, a) in goblins.iter().enumerate() {
+            for b in &goblins[i + 1..] {
+                assert!((a.0 - b.0).abs().max((a.1 - b.1).abs()) >= 8, "{a:?} {b:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn group_spacing_stops_when_there_is_no_room() {
+        let mut state = room_state(0);
+        let encounter = Encounter::of(&[("Goblin", 1)], 1);
+        assert!(state.place(&encounter, (1, 1), 40).unwrap());
+        assert!(!state.place(&encounter, (1, 1), 40).unwrap());
+        assert_eq!(goblin_tiles(&state).len(), 1);
+    }
+
+    #[test]
+    fn group_spacing_zero_draws_as_before() {
+        let encounter = Encounter::of(&[("Goblin", 1)], 1);
+        for seed in 0..5 {
+            let mut state = room_state(seed);
+            let occupied = state.occupied();
+            let mut rng = state.rngs.spawn.clone();
+            let expected = crate::map::choose_spawn_position(
+                &state.map,
+                &occupied,
+                (1, 1),
+                crate::state::CREATURE_MIN_DISTANCE,
+                &mut rng,
+            );
+            state.place(&encounter, (1, 1), 0).unwrap();
+            assert_eq!(goblin_tiles(&state), vec![expected.unwrap()], "seed {seed}");
+        }
     }
 
     #[test]

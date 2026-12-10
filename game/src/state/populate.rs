@@ -140,7 +140,7 @@ impl GameState {
             .filter(|e| e.stands_on(dungeon, phase, floor))
         {
             for _ in 0..encounter.on_floor(floor) {
-                if !self.place(encounter, from)? {
+                if !self.place(encounter, from, dungeon.spacing)? {
                     break;
                 }
             }
@@ -275,11 +275,13 @@ impl GameState {
     /// `CREATURE_MIN_DISTANCE` from `from`, then its members on the free
     /// tiles nearest the anchor, in the order listed (`dungeon::gather`).
     /// Members that don't fit within `GROUP_RADIUS` are dropped. False when
-    /// the floor has no room for an anchor, so the caller stops.
+    /// the floor has no room for an anchor, so the caller stops. The anchor is
+    /// also at least `spacing` from every creature already placed.
     pub(crate) fn place(
         &mut self,
         encounter: &Encounter,
         from: (i32, i32),
+        spacing: i32,
     ) -> Result<bool, BlueprintError> {
         let mut occupied = self.occupied();
         // A vault is arranged by hand: no encounter stands in one (docs/plans/vaults.md).
@@ -288,6 +290,17 @@ impl GameState {
                 .iter()
                 .flat_map(|placed| placed.footprint.iter().copied()),
         );
+        // Groups keep apart (docs/plans/longer-floors.md); none kept at 0, which draws as before.
+        let others = if spacing > 0 {
+            self.creature_tiles()
+        } else {
+            Vec::new()
+        };
+        let apart = |(x, y): (i32, i32)| {
+            others
+                .iter()
+                .all(|&(ox, oy)| (x - ox).abs().max((y - oy).abs()) >= spacing)
+        };
         // A spot with no free candidate on this floor falls back to open
         // ground, so a dungeon without doors can still list a door group.
         let spot: Vec<(i32, i32)> = encounter
@@ -297,16 +310,21 @@ impl GameState {
             .filter(|&(x, y)| {
                 (x - from.0).abs().max((y - from.1).abs()) >= crate::state::CREATURE_MIN_DISTANCE
                     && !occupied.contains(&(x, y))
+                    && apart((x, y))
             })
             .collect();
         let anchor = if encounter.at == Spot::Open || spot.is_empty() {
-            choose_spawn_position(
-                &self.map,
-                &occupied,
-                from,
-                crate::state::CREATURE_MIN_DISTANCE,
-                &mut self.rngs.spawn,
-            )
+            // The candidates and the one draw `choose_spawn_position` makes,
+            // so spacing 0 moves no seed.
+            let open: Vec<(i32, i32)> = crate::map::floor_candidates(&self.map, &occupied)
+                .into_iter()
+                .filter(|&(x, y)| {
+                    (x - from.0).abs().max((y - from.1).abs())
+                        >= crate::state::CREATURE_MIN_DISTANCE
+                        && apart((x, y))
+                })
+                .collect();
+            (!open.is_empty()).then(|| open[self.rngs.spawn.random_range(0..open.len())])
         } else {
             Some(spot[self.rngs.spawn.random_range(0..spot.len())])
         };
@@ -339,7 +357,17 @@ impl GameState {
         Ok(true)
     }
 
-    fn occupied(&self) -> Vec<(i32, i32)> {
+    /// Where every creature stands, the player excepted.
+    fn creature_tiles(&self) -> Vec<(i32, i32)> {
+        self.world
+            .query::<(hecs::Entity, &Position, &crate::entity::Health)>()
+            .iter()
+            .filter(|(entity, ..)| *entity != self.player)
+            .map(|(_, pos, _)| (pos.x, pos.y))
+            .collect()
+    }
+
+    pub(crate) fn occupied(&self) -> Vec<(i32, i32)> {
         self.world
             .query::<&Position>()
             .iter()

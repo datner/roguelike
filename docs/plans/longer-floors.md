@@ -3,7 +3,7 @@ title: longer-floors
 permalink: roguelike/plans/longer-floors
 type: plan
 status: open
-open_slices: 5
+open_slices: 4
 ---
 
 # Plan: longer-floors
@@ -84,7 +84,7 @@ Tests, every name starting `generator_size_`:
 
 Done when: `cargo test -p game generator_size 2>&1 | tail -4` shows `4 passed; 0 failed`, `cargo test -p game same_seed 2>&1 | tail -3` (the existing generation tests) passes, and `scripts/check.sh --changed` prints nothing and exits 0.
 
-### 3. Groups stand apart — open (development)
+### 3. Groups stand apart — done
 
 Needs: none
 
