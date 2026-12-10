@@ -1,0 +1,149 @@
+---
+title: sparks
+permalink: roguelike/plans/sparks
+type: plan
+status: open
+open_slices: 7
+---
+
+# Plan: sparks (growth from danger, not drilling)
+
+Summary: Every creature has a rating computed from its blueprint; a use with stakes charges the character's one spark meter by how far what it faces outrates it, and a full meter sparks something data names (a technique, a principle, a lump of xp) in the domain that charged it; every harm a character suffers tempers the skills that answer it; and practice (`p`) is gone.
+Read first: `docs/gdd.md` (Growth, Skills, Undecided), `docs/research.md` (Early growth), ADR 0005, ADR 0017, ADR 0018, `docs/plans/growth-felt.md`, `game/CLAUDE.md` (`skill.rs`, `training.rs`, `health.rs`, `effect.rs`, `discovery.rs`).
+
+## Goal
+
+The bench's starting builds die on floors 1–2 and take ~17 floors to reach a fifth level in their
+craft; the early game is a struggle with nothing to show for it. Practice was the catch-up, and
+drilling a key is the failure other games record (Ultima Online's macroing, Returnal's
+proficiency; `docs/research.md`, Early growth). After this plan, danger is what grows a character:
+a fight against something stronger fills a meter that pays out a visible spark, and every hurt
+teaches its answer. A fresh character's hard first fights are its fastest growth.
+
+## Decisions
+
+- [decision] **A rating is computed from a blueprint, never written.** `rating = isqrt(offence × defence)`: offence is the mean of `Melee` (min+max over 2, in tenths) × `Speed`/100 × (10 + the effective level of its melee skills)/10; defence is current `Health` × (10 + the armour its worn items give against Slashing)/10. Techniques, spells and ranged attacks add nothing yet.
+- [why] The owner asked for a starting point read from the RON, imperfect allowed; health and blow are what the bench's death causes track, and a square root keeps a pair's sum meaningful.
+- [decision] **What a character faces is every awake hostile in its view, summed**, against its own rating from the same function with its current health. The ratio `faced × 10000 / own` (basis points) is the **odds of the moment**; a hurt or outnumbered character faces more.
+- [why] Lanchester: two goblins are worse than twice one, and the sum of square-rooted ratings is a fair first cut; current health folds tempering's spirit into sparks too.
+- [decision] **Imperfection is measured, not hidden.** The bench reports each creature's rating beside the health it cost the bench builds per encounter; ranks that disagree are the rating's to-do list, not a gate.
+- [decision] **One spark meter per character** (`Spark` part, saved): `charge`, `threshold`, and `by_domain: Vec<(Domain, u32)>` (charge each domain added since the last spark).
+- [why] The owner left it to Claude: one meter keeps early sparks fastest; `by_domain` keeps a fighter's spark martial even when a scroll tips it over.
+- [decision] **Charge comes only through `skill::train`** (uses with stakes, after repetition's decay): each trained skill adds `xp × clamp(ratio, 2500, 40000) / 10000` to its domain. Lessons (no stakes) and craft never charge.
+- [decision] **Deterministic luck: a meter, not a roll.** A spark fires when `charge ≥ threshold`; the leftover carries over; the next threshold is drawn from 80–120% of `SPARK_THRESHOLD` on a new `rng::stream::SPARK`. Nobody waits more than 1.2 meters or sparks twice off one use.
+- [why] The owner's ruling: nobody overly lucky or unlucky. Dota 2's pseudo-random distribution is the precedent.
+- [decision] **What a spark brings is data.** The domain is the largest share of `by_domain` (ties by `Domain` order), then `by_domain` clears. The candidates are, in order: the `Sparks([...])` part of the strongest-rated creature faced, then the means' (`Sparks` on the wielded item, style or spell), then the domain's entries in `data/sparks.ron`. Each is a spark entry `(grant, requires)`; the first whose `requires` holds and whose grant the character lacks is given. A spark of nothing never fires: an exhausted list falls back to `Xp`.
+- [decision] **A spark's grant is a `discovery::Grant` plus `Xp({skill: amount})`**, so techniques, styles, proficiencies and recipes reuse discovery's granting; `Requirement` is discovery's too.
+- [decision] **Tempering: every harm credits its answer.** A damage type's entry in `data/damage.ron` names `tempers: [skill]`; an effect blueprint (`Bleeding`, `OffBalance`, `Held`, `Burning`…) names `Tempers([skill])`. A learner hurt trains those skills with `BASE_XP × (10 + 100 × dealt / max health) / 10`; one given a harmful effect trains its `Tempers` with `BASE_XP`. Toughness stops being code in `health::hurt`: it is every physical type's `tempers`.
+- [why] The owner: the spirit is that being subjected to harm has a correlated upside, not literal scars. Taking hits on purpose is allowed; it costs HP, a limited and fatal resource.
+- [decision] **Tempering runs through `skill::train`**, so it decays with repetition against the same kind of thing and charges the spark meter like any use.
+- [decision] **Practice is removed**: `PlayerAction::Practice`, `Command::Practice`, `InputEvent::Practice`, `training::practice`, `practice_step`, `p`, its hint and help line. `PRACTICE_*` go. Saves carry nothing of it.
+- [decision] **A spark is seen**: `Fx::Spark { at }` and a `Growth` log line, `[Claude]` draft "Something comes clear: {what}." where `{what}` is the grant's name as the Styles and Skills tabs write it.
+
+## Slices
+
+### 1. Rating — open (development)
+
+Needs: none
+
+- Add `game/src/rating.rs`: `pub(crate) fn rating(state: &GameState, creature: Entity) -> u32` and `pub(crate) fn faced(state: &GameState, viewer: Entity) -> u32` as in Decisions. Read armour through the same sum `damage::Taken` uses, never a second copy of it.
+- Add `pub fn ratings(state: &GameState) -> Vec<(String, u32)>` for the bench: each hostile blueprint's rating, built as the spawner builds it.
+- In `bench`, add a Ratings table to the report: rating, and median health lost to it per encounter by the starting builds; order by rating.
+- Test: a goblin rates above a rat and below a goblin brute; two goblins in view face more than one; a hurt viewer rates below itself at full health.
+
+Done when: the tests pass, `cargo balance` writes the Ratings table, `bench/report.*` is committed, the check is green.
+
+### 2. Tempering — open (development)
+
+Needs: none
+
+- Add `tempers: Vec<String>` (`#[serde(default)]`) to `DamageDef` and resolve it at load like `trains` (`SkillBook::train_by_damage`); an unknown skill is a load error. Give Slashing, Blunt and Piercing `tempers: ["Toughness"]`; Fire, Cold, Shock their phase's attunement if one exists in `data/skills.ron`, else Toughness.
+- Add the part `Tempers(Vec<String>)` and give `Bleeding` Toughness, `OffBalance` Poise, `Held` Unarmed; add others only where a skill answers them.
+- In `health::hurt`, replace the Toughness line with training the blow's types' `tempers`, scaled as in Decisions. In `effect::apply_effect`, train a learner target's `Tempers` against the giver (or the effect when none).
+- Test: a blow trains each tempered skill more the larger its share of max health; a fall trains nothing; off balance trains Poise; a second identical harm trains less (repetition).
+
+Done when: the tests pass, `cargo balance` is run and `bench/report.*` committed with the numbers that moved named in the commit, the check is green.
+
+### 3. The meter — open (development)
+
+Needs: 1
+
+- Add `rng::stream::SPARK` and the `Spark` part (Decisions), given to every `Learner` at spawn; bump `SAVE_VERSION`.
+- In `skill::train`, after `grow`, charge the meter as in Decisions with `rating::faced(state, learner)` against `rating::rating(state, learner)`; when it fires, push `Command::Spark { learner, domain }` and redraw the threshold. The command's apply is empty until slice 4.
+- Test: equal odds fill a meter in `SPARK_THRESHOLD / BASE_XP` uses ±20%; four times the odds (the cap) fill it in a quarter of that; a lesson charges nothing; two seeds' gaps between sparks never differ by more than the band; replaying a seed gives the same sparks.
+
+Done when: the tests pass, the check is green.
+
+### 4. What a spark brings — open (design)
+
+Needs: 3
+
+- Add `data/sparks.ron` (`{ Domain: [(grant, requires)] }`), loaded and checked like `data/discoveries.ron`; add `Grant::Xp`-equivalent as a spark grant without changing discoveries' RON.
+- Add the part `Sparks(Vec<SparkEntry>)` for creatures, items, styles and spells.
+- Apply `Command::Spark` as in Decisions, granting through discovery's granting so a technique or style arrives exactly as a discovered one does.
+- Write the first content: per domain three to five entries from what exists (techniques, principles, xp); on Goblin a shove-answer, on GoblinBrute a step out of a telegraphed swing, on GoblinArcher something about closing on a shooter, on Rat something about corridors. Draft words carry `[Claude]`.
+- Test: the strongest creature's entry wins over the table; a granted entry is skipped next time; an exhausted list gives xp; a martial-charged meter tipped by a cast gives a martial spark.
+
+Done when: the tests pass, `data/` loads, the check is green.
+
+### 5. A spark seen — open (development)
+
+Needs: 4
+
+- Add `Fx::Spark { at }`; push it and the `Growth` log line from `Command::Spark`'s apply.
+- Draw it in `gui::fx` beside `Fx::Grew` (same rise, its own glyph `*`); give it a cue in `data/` sound recipes as `spark`.
+- Update the shots this touches with `scripts/shots.sh --update`.
+
+Done when: a `front` test sees the log line after a spark, `scripts/shots.sh --check` passes, the check is green.
+
+### 6. Practice removed — open (development)
+
+Needs: 3
+
+- Remove every item named in Decisions' practice line, the `p` key in `gui`, its help and status-line hints, its `data/hints.ron` entry, and the README's Controls line.
+- Remove or rewrite every test that practises; a `front` test that needed a rise gets it from a lesson.
+- Bump `SAVE_VERSION` if the saved command or action set changed.
+
+Done when: `rg -n -i practi game front gui data README.md` finds only history in comments, the check is green.
+
+### 7. Numbers and proof — open (development)
+
+Needs: 2, 4, 5, 6
+
+- Set `SPARK_THRESHOLD` so a fresh naive build's first spark lands on floor 1–2 in the Caves in at least 15 of 20 runs; add `floors to first spark` to `bench/targets.ron` (target 1–2) and to the floor tables.
+- Run `cargo balance`; commit `bench/report.*`; report what moved.
+- Update `docs/gdd.md`: Growth's Practice rule becomes sparks and tempering, the Undecided line goes; check the glossary's **rating**, **spark** and **tempering** against what was built; write ADR 0041 (the meter as deterministic luck, and the rating's formula as the place difficulty is read).
+
+Done when: the target holds in the report, the whole `scripts/check.sh` is green.
+
+## Out of scope
+
+- A mentor raising a domain's charge: the GDD's teaching is not built; when it is, its plan weighs `by_domain` for taught domains.
+- Ratings for techniques, spells, ranged attacks and morale: the first cut is blow and health; the bench table says where it is wrong.
+- Floor tuning (`longer-floors` slice 6).
+- Showing the meter. Whether the player sees it is a question for the owner after play.
+
+## Connections
+
+**Reads**
+- skills: `skill::train` charges the meter and tempering trains through it.
+- combat: `health::hurt`'s dealt damage and the blow's damage types scale tempering.
+- encounters: the awake hostiles in view are what `rating::faced` sums.
+- discovery: a spark grants through discovery's `Grant` and checks its `Requirement`.
+
+**Read by**
+- techniques: a spark grants a technique as discovery does.
+- styles: a spark grants a style or principle as discovery does.
+- legacy: *(planned: teaching)* a taught domain's charge counts for more.
+
+## Relations
+
+- part_of [[Plans]]
+- builds_on [[gdd]]
+- builds_on [[research]]
+- builds_on [[0005-rng-streams]]
+- builds_on [[0017-skills]]
+- builds_on [[0018-discovery]]
+- builds_on [[growth-felt]]
+- relates_to [[longer-floors]]
+- relates_to [[skills]]
