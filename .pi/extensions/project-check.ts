@@ -1,0 +1,182 @@
+/**
+ * project_check: runs scripts/check.sh, the project's "is it done?" gate.
+ *
+ * The script stays the single source of truth for what each step does; this
+ * extension only maps arguments, streams progress, and reports the outcome.
+ * Steps and groups are listed here from scripts/check.sh (STEPS, STEP_GROUPS);
+ * a name the script rejects exits 2 and shows up as a failed run.
+ */
+
+import { spawn } from "node:child_process";
+import { access } from "node:fs/promises";
+import path from "node:path";
+import {
+  DEFAULT_MAX_BYTES,
+  DEFAULT_MAX_LINES,
+  formatSize,
+  truncateTail,
+  type ExtensionAPI,
+} from "@earendil-works/pi-coding-agent";
+import { StringEnum } from "@earendil-works/pi-ai";
+import { Type, type Static } from "typebox";
+
+/** Ceiling for a full run; `full` includes the balance nudge and takes minutes. */
+const TIMEOUT_MS = 45 * 60_000;
+const PROGRESS_LINES = 6;
+/** Git refs only: no leading dash (would read as an option), no whitespace or shell metacharacters. */
+const REF_PATTERN = /^[A-Za-z0-9._/~^@{}-]+$/;
+
+const GROUPS = ["docs", "lint", "tests", "full"] as const;
+const STEPS = [
+  "fmt", "map", "memory-index", "plan-status", "decisions", "boundary", "connections", "plans",
+  "links", "glossary", "skills", "slice-budget", "rules", "clippy", "test-data", "test", "nudge", "kb-eval",
+] as const;
+
+const parameters = Type.Object({
+  mode: Type.Optional(
+    StringEnum(["changed", "all"] as const, {
+      description:
+        "changed (default): only what the changed files can break. all: every step except nudge and kb-eval, as scripts/check.sh with no arguments. Ignored when steps is given.",
+    }),
+  ),
+  ref: Type.Optional(
+    Type.String({
+      description: "With mode changed: the git ref to diff against (default HEAD). Ignored otherwise.",
+    }),
+  ),
+  steps: Type.Optional(
+    Type.Array(
+      StringEnum([...GROUPS, ...STEPS] as const, {
+        description: "Groups (docs, lint, tests, full) or single steps to run. Exclusive with mode and ref.",
+      }),
+      { minItems: 1 },
+    ),
+  ),
+});
+
+type Params = Static<typeof parameters>;
+
+/** The argument list for scripts/check.sh, or an error string for a bad combination. */
+function scriptArgs(params: Params): string[] | string {
+  if (params.steps?.length) {
+    if (params.mode !== undefined) return "steps and mode are exclusive: scripts/check.sh cannot combine them";
+    if (params.ref !== undefined) return "ref only applies to mode changed";
+    return params.steps.map((step) => String(step));
+  }
+  if (params.mode === "all") {
+    if (params.ref !== undefined) return "ref only applies to mode changed";
+    return [];
+  }
+  if (params.ref !== undefined && !REF_PATTERN.test(params.ref)) {
+    return `ref '${params.ref}' is not a plain git ref`;
+  }
+  return params.ref === undefined ? ["--changed"] : ["--changed", params.ref];
+}
+
+function describe(args: string[]): string {
+  return args.length === 0 ? "all" : args.join(" ");
+}
+
+type RunResult = { code: number | null; output: string; killed: "abort" | "timeout" | null };
+
+function runCheck(
+  root: string,
+  args: string[],
+  signal: AbortSignal | undefined,
+  onProgress: (tail: string) => void,
+): Promise<RunResult> {
+  return new Promise((resolve, reject) => {
+    const child = spawn("bash", [path.join(root, "scripts/check.sh"), ...args], {
+      cwd: root,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+
+    let output = "";
+    let killed: RunResult["killed"] = null;
+    const recent: string[] = [];
+    const onChunk = (chunk: Buffer) => {
+      const text = chunk.toString("utf8");
+      output += text;
+      for (const line of text.split("\n")) {
+        if (line === "") continue;
+        recent.push(line);
+        if (recent.length > PROGRESS_LINES) recent.shift();
+      }
+      onProgress(recent.join("\n"));
+    };
+    child.stdout.on("data", onChunk);
+    child.stderr.on("data", onChunk);
+
+    const kill = (reason: "abort" | "timeout") => {
+      killed = reason;
+      child.kill("SIGTERM");
+    };
+    const timer = setTimeout(() => kill("timeout"), TIMEOUT_MS);
+    const onAbort = () => kill("abort");
+    signal?.addEventListener("abort", onAbort, { once: true });
+
+    child.once("error", (error) => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
+      reject(error);
+    });
+    child.once("close", (code) => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
+      resolve({ code, output, killed });
+    });
+  });
+}
+
+export default function projectCheckExtension(pi: ExtensionAPI) {
+  pi.registerTool({
+    name: "project_check",
+    label: "project check",
+    description:
+      "Run scripts/check.sh, the project's completion gate. Default mode changed checks only what the changed files can break; mode all runs every step except the slow nudge and kb-eval; steps runs named steps or groups. Output is quiet on success; on failure the failing steps' output is returned. Run it before reporting a task done.",
+    promptSnippet: "Run the project's completion gate (scripts/check.sh) and report its failures",
+    promptGuidelines: [
+      "Use project_check before saying a Rust or docs change is done; use mode all for a plan's last slice or a gate, and steps to rerun one failing step.",
+    ],
+    parameters,
+    async execute(_toolCallId, params, signal, onUpdate, ctx) {
+      const args = scriptArgs(params);
+      if (typeof args === "string") throw new Error(args);
+
+      const top = await pi.exec("git", ["rev-parse", "--show-toplevel"], { cwd: ctx.cwd, signal });
+      const root = top.stdout.trim();
+      if (top.code !== 0 || root === "") throw new Error("project_check needs a git workspace");
+      const script = path.join(root, "scripts/check.sh");
+      await access(script).catch(() => {
+        throw new Error(`no scripts/check.sh under ${root}`);
+      });
+
+      const label = describe(args);
+      const started = Date.now();
+      const result = await runCheck(root, args, signal, (tail) => {
+        onUpdate?.({ content: [{ type: "text", text: `checking ${label}…\n${tail}` }], details: {} });
+      });
+      const seconds = Math.round((Date.now() - started) / 1000);
+
+      if (result.killed === "abort") throw new Error(`project_check ${label} was cancelled after ${seconds}s`);
+      if (result.killed === "timeout") throw new Error(`project_check ${label} timed out after ${seconds}s`);
+
+      const truncated = truncateTail(result.output.trimEnd(), {
+        maxBytes: DEFAULT_MAX_BYTES,
+        maxLines: DEFAULT_MAX_LINES,
+      });
+      const verdict = result.code === 0 ? "PASS" : `FAIL (exit ${result.code})`;
+      const notice = truncated.truncated
+        ? `\n[Output truncated: showing last ${truncated.outputLines} of ${truncated.totalLines} lines ` +
+          `(${formatSize(truncated.outputBytes)} of ${formatSize(truncated.totalBytes)}).]`
+        : "";
+      const text = `project_check ${label}: ${verdict} in ${seconds}s\n${truncated.content}${notice}`;
+
+      return {
+        content: [{ type: "text", text }],
+        details: { exitCode: result.code, args },
+        isError: result.code !== 0,
+      };
+    },
+  });
+}

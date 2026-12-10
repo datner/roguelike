@@ -1,0 +1,8 @@
+{
+  "name": "roguelike-pi-extensions",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "tsc --noEmit"
+  }
+}
