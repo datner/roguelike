@@ -42,9 +42,11 @@ teaches its answer. A fresh character's hard first fights are its fastest growth
 
 ## Slices
 
-### 1. Rating — open (development)
+### 1. Rating — open (mechanical)
 
 Needs: none
+Scout: `scripts/item.sh --range Taken game/src/damage.rs`; `scripts/item.sh --range Melee Health Speed game/src/entity.rs`; `rg -n 'fn effective_level|fn level|fn spawn' game/src/skill.rs game/src/spawn.rs`; `rg -n '^(pub )?mod ' game/src/lib.rs`; `scripts/map.sh --sigs bench/src`; `rg -ln 'Goblin|Rat' data/entities`
+Task: T17
 
 - Add `game/src/rating.rs`: `pub(crate) fn rating(state: &GameState, creature: Entity) -> u32` and `pub(crate) fn faced(state: &GameState, viewer: Entity) -> u32` as in Decisions. Read armour through the same sum `damage::Taken` uses, never a second copy of it.
 - Add `pub fn ratings(state: &GameState) -> Vec<(String, u32)>` for the bench: each hostile blueprint's rating, built as the spawner builds it.
@@ -53,9 +55,11 @@ Needs: none
 
 Done when: the tests pass, `cargo balance` writes the Ratings table, `bench/report.*` is committed, the check is green.
 
-### 2. Tempering — open (development)
+### 2. Tempering — open (mechanical)
 
 Needs: none
+Scout: `scripts/item.sh --range DamageDef DamageTypeTable game/src/damage_type.rs`; `scripts/item.sh --range train_by_damage game/src/skill.rs`; `scripts/item.sh --range hurt game/src/health.rs`; `scripts/item.sh --range apply_effect game/src/effect.rs`; `rg -n 'trains' game/src data/damage.ron`; `rg -ln 'Bleeding|OffBalance|Held' data/entities`; `rg -n 'Toughness' data/skills.ron data/explanations.ron`
+Task: T18
 
 - Add `tempers: Vec<String>` (`#[serde(default)]`) to `DamageDef` and resolve it at load like `trains` (`SkillBook::train_by_damage`); an unknown skill is a load error. Give Slashing, Blunt and Piercing `tempers: ["Toughness"]`; Fire, Cold, Shock their phase's attunement if one exists in `data/skills.ron`, else Toughness.
 - Add the part `Tempers(Vec<String>)` and give `Bleeding` Toughness, `OffBalance` Poise, `Held` Unarmed; add others only where a skill answers them.
@@ -64,9 +68,11 @@ Needs: none
 
 Done when: the tests pass, `cargo balance` is run and `bench/report.*` committed with the numbers that moved named in the commit, the check is green.
 
-### 3. The meter — open (development)
+### 3. The meter — open (mechanical)
 
 Needs: 1
+Scout: `scripts/item.sh --range train grow game/src/skill.rs`; `rg -n 'pub mod stream' -A9 game/src/rng.rs`; `rg -n 'SAVE_VERSION: u32' game/src/save.rs`; `scripts/item.sh --range Command game/src/command/mod.rs`; `rg -n 'Command::Practice' game/src/command/apply.rs`; `rg -n 'Learner' game/src/spawn.rs game/src/entity.rs`; `rg -n 'BASE_XP' game/src/skill.rs`
+Task: T19
 
 - Add `rng::stream::SPARK` and the `Spark` part (Decisions), given to every `Learner` at spawn; bump `SAVE_VERSION`.
 - In `skill::train`, after `grow`, charge the meter as in Decisions with `rating::faced(state, learner)` against `rating::rating(state, learner)`; when it fires, push `Command::Spark { learner, domain }` and redraw the threshold. The command's apply is empty until slice 4.
@@ -77,6 +83,8 @@ Done when: the tests pass, the check is green.
 ### 4. What a spark brings — open (design)
 
 Needs: 3
+Scout: `scripts/map.sh --sigs game/src/discovery.rs`; `scripts/item.sh --range Grant Requirement Granted game/src/discovery.rs`; `rg -n 'discoveries.ron' game/src`; `rg -n 'Command::Spark' game/src`; `rg -n 'name: "(Goblin|GoblinBrute|GoblinArcher|Rat)"' data/entities`; `rg -n 'Technique|Principle' data/discoveries.ron`
+Task: T20
 
 - Add `data/sparks.ron` (`{ Domain: [(grant, requires)] }`), loaded and checked like `data/discoveries.ron`; add `Grant::Xp`-equivalent as a spark grant without changing discoveries' RON.
 - Add the part `Sparks(Vec<SparkEntry>)` for creatures, items, styles and spells.
@@ -86,9 +94,11 @@ Needs: 3
 
 Done when: the tests pass, `data/` loads, the check is green.
 
-### 5. A spark seen — open (development)
+### 5. A spark seen — open (mechanical)
 
 Needs: 4
+Scout: `scripts/item.sh --range Fx game/src/fx.rs`; `rg -n 'Fx::Grew' game front gui -g '*.rs'`; `rg -n 'SkillRises' game gui data`; `rg -n 'Growth' game/src -g '*.rs'`; `scripts/shots.sh --help`
+Task: T21
 
 - Add `Fx::Spark { at }`; push it and the `Growth` log line from `Command::Spark`'s apply.
 - Draw it in `gui::fx` beside `Fx::Grew` (same rise, its own glyph `*`); give it a cue in `data/` sound recipes as `spark`.
@@ -96,9 +106,11 @@ Needs: 4
 
 Done when: a `front` test sees the log line after a spark, `scripts/shots.sh --check` passes, the check is green.
 
-### 6. Practice removed — open (development)
+### 6. Practice removed — open (mechanical)
 
 Needs: 3
+Scout: `rg -n -i 'practi' game front gui data README.md -g '*.rs' -g '*.ron' -g README.md`; `rg -n 'Auto::Practice|InputEvent::Practice|PlayerAction::Practice|Command::Practice|verbs::Practice' game front gui`; `rg -n 'SAVE_VERSION: u32' game/src/save.rs`; `scripts/item.sh --range practice practice_step game/src/training.rs`
+Task: T22
 
 - Remove every item named in Decisions' practice line, the `p` key in `gui`, its help and status-line hints, its `data/hints.ron` entry, and the README's Controls line.
 - Remove or rewrite every test that practises; a `front` test that needed a rise gets it from a lesson.
@@ -106,15 +118,27 @@ Needs: 3
 
 Done when: `rg -n -i practi game front gui data README.md` finds only history in comments, the check is green.
 
-### 7. Numbers and proof — open (development)
+### 7. Numbers and proof — open (mechanical)
 
 Needs: 2, 4, 5, 6
+Scout: `rg -n 'SPARK_THRESHOLD' game bench`; `scripts/map.sh --sigs bench/src`; `rg -n 'floors to' bench/targets.ron bench/src`; `rg -n 'Practice|Undecided|spark|tempering|rating' docs/gdd.md docs/glossary.md`; `rg --files docs/decisions | tail -3`
+Task: T23
 
 - Set `SPARK_THRESHOLD` so a fresh naive build's first spark lands on floor 1–2 in the Caves in at least 15 of 20 runs; add `floors to first spark` to `bench/targets.ron` (target 1–2) and to the floor tables.
 - Run `cargo balance`; commit `bench/report.*`; report what moved.
 - Update `docs/gdd.md`: Growth's Practice rule becomes sparks and tempering, the Undecided line goes; check the glossary's **rating**, **spark** and **tempering** against what was built; write ADR 0041 (the meter as deterministic luck, and the rating's formula as the place difficulty is read).
 
 Done when: the target holds in the report, the whole `scripts/check.sh` is green.
+
+## Builder's kit
+
+Slices 1–3 and 5–7 are `mechanical`; slice 4 stays `design`. The builder's first call is its `Scout:` queries in one batch, its second is reading `docs/memory/README.md`. Then:
+
+- Find symbols with the LSP, not `rg` alone: `rust_lsp_workspace_symbols` to locate one, `rust_lsp_references` before changing a signature or variant (its list is the sites), `rust_lsp_definition` and `rust_lsp_hover` for a type, `rust_lsp_document_symbols` for a file's outline. They run in `codemode` as `tools.rust_lsp_*`; batch independent lookups in one call.
+- After each edit, `rust_lsp_diagnostics` on the file; fix it before the next edit.
+- Read a part, not a file: `scripts/item.sh --range NAME [PATH]` (alone in its call), `scripts/map.sh --sigs PATH` (alone), `scripts/doc.sh FILE [PART...]`, `scripts/plans.sh sparks Decisions`.
+- One test: `cargo test -p game NAME 2>&1 | tail -30`. The gate: `scripts/check.sh --changed` (the `project_check` tool). Never `cargo run -p gui`.
+- A site the Scout misses, a choice the plan does not make, or a 4th outside read: stop and report `blocked: tier`.
 
 ## Out of scope
 
