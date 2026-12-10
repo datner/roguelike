@@ -594,6 +594,8 @@ From the owner's 2026-11-30 play of a Duelist (Cecile), after the two bug fixes 
 
 From the owner's floors as of 2026-12-02 (44 floors, five characters: 33 cost no HP, every dive but one banked at the first way-landing, the game flat after two or three dives): `finds`, 0.1's first, is written (`docs/plans/finds.md`: slices 1–3 and 5–9 `development`, 4 `design`; 1 first, dispatched on a Sonnet main session); the next plans to write are `bottoms` and `longer-floors`; `fair-builds` moved to 0.1's last (see its entry).
 
+`longer-floors` is written (`docs/plans/longer-floors.md`: slices 2 and 3 `mechanical`, 1, 4, 5 and 6 `development`; 1–5 in any order, 6 last), from the owner's floors and the bench; dispatch it on a Sonnet main session. The owner's next play (two dives, two origins) is its acceptance and feeds `bot-bracket` slice 7.
+
 From the owner's 2026-12-05 ask ("the first hour, with the one-armed man, shows up as some logs and that's it; it should be a bit of a cutscene"): `first-scene` is written (`docs/plans/first-scene.md`: slices 1–3 `development`, in order), pulled forward; dispatch it on a Sonnet main session.
 
 ## Relations
