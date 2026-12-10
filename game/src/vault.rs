@@ -885,6 +885,53 @@ mod tests {
         }
     }
 
+    /// Every rolled vault finds a site on some floor it applies to, in some dungeon it applies
+    /// to, on one of seeds 1..=40: a vault that never fits is dead content.
+    #[test]
+    fn every_rolled_vault_fits_somewhere() {
+        let data = crate::testkit::data();
+        let vaults = read(&data).unwrap();
+        let dungeons: BTreeMap<String, crate::dungeon::Dungeon> =
+            crate::dungeon::read_dir(&data.join("dungeons")).unwrap();
+        let rarities = crate::rarity::Rarities::default();
+        for (key, vault) in &vaults {
+            if FIRST_DIVE.contains(&key.as_str()) {
+                continue;
+            }
+            // The default table has only `common`: rarity is the roller's, not a fit's.
+            let mut alone = vault.clone();
+            alone.rarity = None;
+            let only = BTreeMap::from([(key.clone(), alone)]);
+            let stamp = Stamp {
+                vaults: &only,
+                rarities: &rarities,
+                first: false,
+            };
+            let fits = dungeons
+                .iter()
+                .filter(|(name, _)| vault.dungeons.is_empty() || vault.dungeons.contains(name))
+                .any(|(name, dungeon)| {
+                    let mut dungeon = dungeon.clone();
+                    dungeon.vaults = 3;
+                    let phases = ["Stillness", "Embers", "Rime", "Tempest", "Mire"];
+                    let phase = phases
+                        .iter()
+                        .find(|p| vault.phases.is_empty() || vault.phases.iter().any(|q| q == *p))
+                        .copied()
+                        .unwrap_or("Stillness");
+                    (vault.floors.0..=vault.floors.1.min(dungeon.floors)).any(|floor| {
+                        (1..=40).any(|seed| {
+                            crate::dive::build(seed, &dungeon, name, phase, 1, floor, Some(&stamp))
+                                .vaults
+                                .iter()
+                                .any(|placed| placed.key == *key)
+                        })
+                    })
+                });
+            assert!(fits, "{key} fits on no floor of any dungeon it applies to");
+        }
+    }
+
     /// The one-armed man's two vaults, as shipped, find a site on every first dive of the
     /// shipped camp's `first_dive`: a dive that drops one would miss its scene.
     #[test]

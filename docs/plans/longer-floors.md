@@ -3,7 +3,7 @@ title: longer-floors
 permalink: roguelike/plans/longer-floors
 type: plan
 status: open
-open_slices: 4
+open_slices: 3
 ---
 
 # Plan: longer-floors
@@ -141,7 +141,7 @@ Sites: `game/src/zone.rs` (new `place_stairs_up` after `place_stairs_down`); `ga
 
 Done when: the four new tests pass, every existing test passes, the shots are current, and `scripts/check.sh --changed` is green.
 
-### 5. Four more vaults — open (development)
+### 5. Four more vaults — done
 
 Needs: none
 Task: T12
