@@ -534,7 +534,7 @@ direction, unfinished). [[bible]] still has one: the Castle's wrong detail.
 - [open] What the world endings are.
 - [open] How many teachings a character can hold.
 - [open] What the worst reading of a tale gains anyone, so that the inn is ever the right teller.
-- [open] What replaces practice (`p`): the owner's direction (2026-12-10) is sparks (a use against something stronger may teach a technique, principle or level on the spot) and scars (surviving a new kind of attack or a near death teaches its answer), still to be chewed on; [[research]], Early growth.
+- [open] What replaces practice (`p`): the owner's direction (2026-12-10) is sparks (a use against something stronger may teach a technique, principle or level on the spot) and scars (surviving a new kind of attack or a near death teaches its answer), still to be chewed on; [[research]], Early growth. The owner's rulings: a spark's odds follow a difficulty computed from a creature's data and compared with something measured on the character, imperfect is fine; data decides what a spark brings; its luck is deterministic, so nobody is far luckier or unluckier than another; every harmful thing has a correlated upside, not literal scars; taking hits on purpose is allowed, since HP is the price; a mentor may raise a domain's odds.
 
 ## Relations
 

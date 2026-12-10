@@ -399,9 +399,8 @@ novelty XP, a guaranteed early cache, earlier way-landings.
 - **Into the Breach**: every enemy's intent shown, so a loss is the player's own. —
   https://en.wikipedia.org/wiki/Into_the_Breach
 
-What this does not answer: growth only helps a character who survives fights to grow from, and
-the bench says careful play barely changes early survival. The floors' own tuning
-(`longer-floors` slice 6) stays needed beside it.
+The owner's rulings on sparks and scars are in the GDD's Undecided list; floor tuning
+(`longer-floors` slice 6) is not a prerequisite for them.
 
 ## Not found
 
