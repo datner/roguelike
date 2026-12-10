@@ -343,6 +343,23 @@ pub fn run(
     simulate(blueprints, (build, level), scenario, window, seed).map(|(_, run)| run)
 }
 
+/// The health `build` loses to one `hostile` (a blueprint name) standing two tiles off, over
+/// `window` ticks: what an encounter with it costs, for the report's Ratings table
+/// (docs/plans/sparks.md). The build is kept alive as in a doll run, so the cost is its to read.
+pub fn encounter(
+    blueprints: &Blueprints,
+    (build, level): (&Build, Level),
+    hostile: &str,
+    window: u64,
+    seed: u64,
+) -> Result<u32, String> {
+    let scenario = Scenario {
+        name: hostile.to_string(),
+        dolls: vec![(hostile.to_string(), (2, 0))],
+    };
+    run(blueprints, (build, level), &scenario, window, seed).map(|run| run.health)
+}
+
 fn simulate(
     blueprints: &Blueprints,
     (build, level): (&Build, Level),

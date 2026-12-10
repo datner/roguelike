@@ -70,6 +70,7 @@ pub mod phase;
 pub mod prio;
 pub mod ranged;
 mod rarity;
+pub mod rating;
 pub mod reason;
 pub mod rest;
 pub mod rng;

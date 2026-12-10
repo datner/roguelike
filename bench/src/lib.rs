@@ -7,6 +7,7 @@ mod floors;
 mod growth;
 mod jobs;
 pub mod moved;
+mod ratings;
 pub mod raw;
 mod stats;
 pub mod sweep;
@@ -351,6 +352,9 @@ pub fn report(
         headlines(&mut out, bench, &costs, rows, first);
     }
     floors::report(&mut out, dives, dive_seeds, &bench.targets);
+    if let Ok(rated) = ratings::measure(blueprints, bench) {
+        ratings::report(&mut out, &rated);
+    }
     out
 }
 

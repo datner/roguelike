@@ -73,7 +73,7 @@ The floor bot (`docs/plans/floor-bot.md`) plays each build from camp through rea
 
 ### Off target
 
-- pit fighter in Caves: keypresses per floor 139 (target 150–300)
+- pit fighter in Caves: keypresses per floor 93 (target 150–300)
 - pit fighter in Caves: runs reaching floor 3 35% (target 0.6–0.9)
 - duelist in Caves: keypresses per floor 53 (target 150–300)
 - duelist in Caves: runs reaching floor 3 10% (target 0.6–0.9)
@@ -84,23 +84,23 @@ The floor bot (`docs/plans/floor-bot.md`) plays each build from camp through rea
 - hedge mage in Caves: floors to Arcana 5 ~17 (target 3–12)
 - hedge mage in Caves: floors to Arcana 10 ~67 (target 12–48)
 - hedge mage in Caves: floors to Arcana 15 ~150 (target 36–90)
-- wanderer in Caves: fight length 10.4 (target 3–8)
-- fletcher in Caves: keypresses per floor 129 (target 150–300)
-- pit fighter (careful) in Caves: keypresses per floor 83 (target 150–300)
+- wanderer in Caves: keypresses per floor 115 (target 150–300)
+- fletcher in Caves: keypresses per floor 112 (target 150–300)
+- pit fighter (careful) in Caves: keypresses per floor 102 (target 150–300)
 - duelist (careful) in Caves: keypresses per floor 54 (target 150–300)
 - duelist (careful) in Caves: kinds pooled 2 (target at least 3)
 - duelist (careful) in Caves: share of bump 65% (target 0–0.6)
-- wanderer (careful) in Caves: fight length 9.7 (target 3–8)
-- pit fighter (competent) in Caves: fight length 8.6 (target 3–8)
+- wanderer (careful) in Caves: keypresses per floor 120 (target 150–300)
+- pit fighter (competent) in Caves: fight length 8.7 (target 3–8)
 - pit fighter (competent) in Caves: keypresses per floor 53 (target 150–300)
-- duelist (competent) in Caves: fight length 1.7 (target 3–8)
-- duelist (competent) in Caves: keypresses per floor 362 (target 150–300)
+- duelist (competent) in Caves: fight length 1.4 (target 3–8)
+- duelist (competent) in Caves: keypresses per floor 883 (target 150–300)
 - hedge mage (competent) in Caves: keypresses per floor 20 (target 150–300)
 - hedge mage (competent) in Caves: floors to Arcana 5 ~17 (target 3–12)
 - hedge mage (competent) in Caves: floors to Arcana 10 ~68 (target 12–48)
 - hedge mage (competent) in Caves: floors to Arcana 15 ~153 (target 36–90)
-- wanderer (competent) in Caves: fight length 8.4 (target 3–8)
-- wanderer (competent) in Caves: keypresses per floor 135 (target 150–300)
+- wanderer (competent) in Caves: fight length 8.0 (target 3–8)
+- fletcher (competent) in Caves: keypresses per floor 140 (target 150–300)
 - pit fighter in Caves in the Embers: keypresses per floor 0 (target 150–300)
 - duelist in Caves in the Embers: fight length 8.0 (target 3–8)
 - duelist in Caves in the Embers: keypresses per floor 22 (target 150–300)
@@ -110,7 +110,7 @@ The floor bot (`docs/plans/floor-bot.md`) plays each build from camp through rea
 - hedge mage in Caves in the Embers: floors to Arcana 10 ~85 (target 12–48)
 - hedge mage in Caves in the Embers: floors to Arcana 15 ~192 (target 36–90)
 - wanderer in Caves in the Embers: keypresses per floor 65 (target 150–300)
-- fletcher in Caves in the Embers: keypresses per floor 63 (target 150–300)
+- fletcher in Caves in the Embers: keypresses per floor 74 (target 150–300)
 - pit fighter (careful) in Caves in the Embers: keypresses per floor 0 (target 150–300)
 - duelist (careful) in Caves in the Embers: fight length 10.4 (target 3–8)
 - duelist (careful) in Caves in the Embers: keypresses per floor 22 (target 150–300)
@@ -125,35 +125,39 @@ The floor bot (`docs/plans/floor-bot.md`) plays each build from camp through rea
 - hedge mage (competent) in Caves in the Embers: floors to Arcana 15 ~183 (target 36–90)
 - wanderer (competent) in Caves in the Embers: fight length 8.8 (target 3–8)
 - wanderer (competent) in Caves in the Embers: floors to Bow 15 ~35 (target 36–90)
-- fletcher (competent) in Caves in the Embers: fight length 8.1 (target 3–8)
 - fletcher (competent) in Caves in the Embers: keypresses per floor 79 (target 150–300)
 - pit fighter in Castle: fight length 8.4 (target 3–8)
-- pit fighter in Castle: keypresses per floor 28 (target 150–300)
-- duelist in Castle: keypresses per floor 20 (target 150–300)
+- pit fighter in Castle: keypresses per floor 52 (target 150–300)
+- duelist in Castle: keypresses per floor 19 (target 150–300)
 - hedge mage in Castle: fight length 2.0 (target 3–8)
 - hedge mage in Castle: keypresses per floor 6 (target 150–300)
 - hedge mage in Castle: floors to Beast lore 5 ~24 (target 3–12)
 - hedge mage in Castle: floors to Beast lore 10 ~95 (target 12–48)
 - hedge mage in Castle: floors to Beast lore 15 ~214 (target 36–90)
-- wanderer in Castle: keypresses per floor 64 (target 150–300)
-- fletcher in Castle: keypresses per floor 63 (target 150–300)
-- pit fighter (careful) in Castle: fight length 8.7 (target 3–8)
+- wanderer in Castle: keypresses per floor 58 (target 150–300)
+- fletcher in Castle: keypresses per floor 62 (target 150–300)
+- pit fighter (careful) in Castle: fight length 8.8 (target 3–8)
 - pit fighter (careful) in Castle: keypresses per floor 35 (target 150–300)
 - duelist (careful) in Castle: keypresses per floor 18 (target 150–300)
-- wanderer (careful) in Castle: keypresses per floor 44 (target 150–300)
-- pit fighter (competent) in Castle: keypresses per floor 354 (target 150–300)
-- duelist (competent) in Castle: keypresses per floor 44 (target 150–300)
+- wanderer (careful) in Castle: keypresses per floor 55 (target 150–300)
+- pit fighter (competent) in Castle: fight length 8.4 (target 3–8)
+- pit fighter (competent) in Castle: keypresses per floor 99 (target 150–300)
+- duelist (competent) in Castle: keypresses per floor 48 (target 150–300)
 - hedge mage (competent) in Castle: keypresses per floor 12 (target 150–300)
 - hedge mage (competent) in Castle: floors to Beast lore 5 ~23 (target 3–12)
 - hedge mage (competent) in Castle: floors to Beast lore 10 ~90 (target 12–48)
 - hedge mage (competent) in Castle: floors to Beast lore 15 ~203 (target 36–90)
-- wanderer (competent) in Castle: keypresses per floor 75 (target 150–300)
-- fletcher (competent) in Castle: keypresses per floor 99 (target 150–300)
-- sabre in Caves: keypresses per floor 89 (target 150–300)
-- tri-sword in Caves: keypresses per floor 88 (target 150–300)
-- sabre after 10 in Caves: keypresses per floor 113 (target 150–300)
-- sabre (competent) in Caves: keypresses per floor 126 (target 150–300)
-- tri-sword (competent) in Caves: keypresses per floor 99 (target 150–300)
+- wanderer (competent) in Castle: keypresses per floor 79 (target 150–300)
+- fletcher (competent) in Castle: keypresses per floor 98 (target 150–300)
+- sabre in Caves: keypresses per floor 104 (target 150–300)
+- tri-sword in Caves: keypresses per floor 118 (target 150–300)
+- sabre after 10 in Caves: keypresses per floor 126 (target 150–300)
+- sabre after 10 in Caves: floors to Melee 10 ~7 (target 12–48)
+- tri-sword after 10 in Caves: keypresses per floor 113 (target 150–300)
+- sabre (competent) in Caves: keypresses per floor 128 (target 150–300)
+- sabre (competent) in Caves: floors to Toughness 15 ~94 (target 36–90)
+- tri-sword (competent) in Caves: fight length 9.6 (target 3–8)
+- tri-sword (competent) in Caves: keypresses per floor 545 (target 150–300)
 
 ### Caves
 
@@ -161,23 +165,23 @@ Caves, the starting phase, 6 floors.
 
 | build | tier | reached last floor | median depth | top death cause |
 |---|---|---|---|---|
-| pit fighter | naive | 0% | 2 | goblin 50% |
-| duelist | naive | 0% | 2 | goblin 80% |
+| pit fighter | naive | 0% | 2 | goblin 55% |
+| duelist | naive | 0% | 2 | goblin 75% |
 | hedge mage | naive | 0% | 1 | unseen 65% |
-| wanderer | naive | 0% | 4 | goblin 45% |
-| fletcher | naive | 5% | 4 | goblin 40% |
-| pit fighter (careful) | careful | 0% | 2 | goblin 55% |
-| duelist (careful) | careful | 0% | 2 | goblin 80% |
-| wanderer (careful) | careful | 0% | 3 | goblin 45% |
+| wanderer | naive | 0% | 3 | goblin 40% |
+| fletcher | naive | 0% | 3 | goblin 25% |
+| pit fighter (careful) | careful | 0% | 2 | goblin 45% |
+| duelist (careful) | careful | 0% | 2 | goblin 70% |
+| wanderer (careful) | careful | 0% | 3 | goblin 40% |
 | pit fighter (competent) | competent | 0% | 2 | goblin 75% |
-| duelist (competent) | competent | 0% | 1 | goblin 80% |
+| duelist (competent) | competent | 0% | 1 | goblin 75% |
 | hedge mage (competent) | competent | 0% | 1 | goblin 60% |
-| wanderer (competent) | competent | 0% | 2 | goblin 70% |
-| fletcher (competent) | competent | 0% | 2 | goblin 55% |
-| sabre | naive | 0% | 3 | goblin 35% |
-| tri-sword | naive | 0% | 4 | goblin 45% |
-| sabre after 10 | naive | 30% | 4 | rat 45% |
-| tri-sword after 10 | naive | 20% | 4 | rat 35% |
+| wanderer (competent) | competent | 0% | 2 | goblin 75% |
+| fletcher (competent) | competent | 0% | 2 | goblin 60% |
+| sabre | naive | 0% | 3 | goblin 25% |
+| tri-sword | naive | 5% | 3 | goblin 25% |
+| sabre after 10 | naive | 30% | 5 | rat 30% |
+| tri-sword after 10 | naive | 25% | 4 | rat 30% |
 | sabre (competent) | competent | 0% | 3 | goblin 50% |
 | tri-sword (competent) | competent | 0% | 3 | goblin 50% |
 
@@ -190,16 +194,16 @@ Caves, Embers, 6 floors.
 | pit fighter | naive | 0% | 1 | goblin 35% |
 | duelist | naive | 0% | 1 | goblin 65% |
 | hedge mage | naive | 0% | 1 | unseen 50% |
-| wanderer | naive | 0% | 2 | goblin 35% |
-| fletcher | naive | 0% | 2 | goblin 60% |
+| wanderer | naive | 0% | 2 | goblin 45% |
+| fletcher | naive | 0% | 2 | goblin 65% |
 | pit fighter (careful) | careful | 0% | 1 | goblin 30% |
 | duelist (careful) | careful | 0% | 1 | goblin 65% |
-| wanderer (careful) | careful | 0% | 2 | goblin 35% |
+| wanderer (careful) | careful | 0% | 2 | goblin 45% |
 | pit fighter (competent) | competent | 0% | 1 | goblin 40% |
 | duelist (competent) | competent | 0% | 1 | goblin 40% |
 | hedge mage (competent) | competent | 0% | 1 | unseen 45% |
 | wanderer (competent) | competent | 0% | 1 | goblin 45% |
-| fletcher (competent) | competent | 0% | 2 | goblin 55% |
+| fletcher (competent) | competent | 0% | 2 | goblin 50% |
 
 ### Castle
 
@@ -207,16 +211,39 @@ Castle, the starting phase, 6 floors.
 
 | build | tier | reached last floor | median depth | top death cause |
 |---|---|---|---|---|
-| pit fighter | naive | 0% | 1 | goblin 50% |
-| duelist | naive | 0% | 1 | goblin 40% |
+| pit fighter | naive | 5% | 1 | goblin 45% |
+| duelist | naive | 0% | 1 | goblin brute 45% |
 | hedge mage | naive | 0% | 1 | goblin 40% |
-| wanderer | naive | 5% | 3 | goblin archer 40% |
-| fletcher | naive | 20% | 4 | goblin 30% |
+| wanderer | naive | 10% | 3 | goblin archer 40% |
+| fletcher | naive | 25% | 5 | goblin archer 35% |
 | pit fighter (careful) | careful | 0% | 2 | goblin 45% |
 | duelist (careful) | careful | 0% | 1 | goblin 35% |
-| wanderer (careful) | careful | 0% | 3 | goblin 45% |
-| pit fighter (competent) | competent | 0% | 2 | goblin 55% |
-| duelist (competent) | competent | 5% | 1 | goblin 50% |
+| wanderer (careful) | careful | 5% | 3 | goblin 30% |
+| pit fighter (competent) | competent | 5% | 2 | goblin 60% |
+| duelist (competent) | competent | 5% | 1 | goblin 45% |
 | hedge mage (competent) | competent | 0% | 1 | goblin 40% |
 | wanderer (competent) | competent | 5% | 2 | goblin 60% |
-| fletcher (competent) | competent | 15% | 3 | goblin 30% |
+| fletcher (competent) | competent | 30% | 3 | goblin 25% |
+
+## Ratings
+
+Each hostile's rating (read from its blueprint) beside the median health the starting builds lost to one of it in an encounter (10 seeds each, the build kept alive). Ranks that disagree are the rating's to-do list.
+
+| hostile | rating | health lost |
+|---|---|---|
+| Rat | 8 | 0.0 |
+| GoblinArcher | 10 | 0.0 |
+| RimeWisp | 10 | 3.0 |
+| EmberImp | 11 | 5.0 |
+| StormHawk | 12 | 4.0 |
+| Goblin | 13 | 4.0 |
+| GoblinScout | 13 | 4.0 |
+| GoblinShaman | 15 | 5.0 |
+| BogCrawler | 16 | 9.0 |
+| GoblinBrute | 20 | 8.0 |
+| CaveApe | 23 | 11.0 |
+| FrozenMan | 28 | 23.0 |
+| AshGiant | 29 | 24.0 |
+| MossyHorse | 30 | 28.0 |
+| StormStag | 30 | 18.0 |
+| StandingFigure | 33 | 30.0 |

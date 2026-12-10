@@ -3,7 +3,7 @@ title: sparks
 permalink: roguelike/plans/sparks
 type: plan
 status: open
-open_slices: 7
+open_slices: 6
 ---
 
 # Plan: sparks (growth from danger, not drilling)
@@ -42,7 +42,7 @@ teaches its answer. A fresh character's hard first fights are its fastest growth
 
 ## Slices
 
-### 1. Rating — open (development)
+### 1. Rating — done (development)
 
 Needs: none
 Scout: `scripts/item.sh --range Taken game/src/damage.rs`; `scripts/item.sh --range Melee Health Speed game/src/entity.rs`; `rg -n 'fn effective_level|fn level|fn spawn' game/src/skill.rs game/src/spawn.rs`; `rg -n '^(pub )?mod ' game/src/lib.rs`; `scripts/map.sh --sigs bench/src`; `rg -ln 'Goblin|Rat' data/entities`
