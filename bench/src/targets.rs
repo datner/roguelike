@@ -17,6 +17,9 @@ pub struct Targets {
     pub fight: (f64, f64),
     /// Mean keypresses per floor.
     pub floor: (f64, f64),
+    /// Most explore and travel steps a stop on a cleared floor, over every dive and build.
+    #[serde(default = "no_cap")]
+    pub walk: f64,
     /// Floors for the most-trained skill to reach each level.
     pub levels: Vec<LevelTarget>,
     /// How many runs of some builds should reach a floor.
@@ -58,12 +61,36 @@ pub struct LevelTarget {
     pub stands_for: String,
 }
 
+fn no_cap() -> f64 {
+    f64::INFINITY
+}
+
+/// Explore and travel steps a stop over a row's cleared floors, 0 with no stops.
+pub fn walk(runs: &[DiveRun]) -> f64 {
+    let cleared = runs
+        .iter()
+        .flat_map(|run| &run.floors)
+        .filter(|floor| floor.died_to.is_none());
+    let (walked, stops) = cleared.fold((0u64, 0u64), |(walked, stops), floor| {
+        (
+            walked + u64::from(floor.walked),
+            stops + u64::from(floor.stops),
+        )
+    });
+    if stops == 0 {
+        0.0
+    } else {
+        walked as f64 / stops as f64
+    }
+}
+
 impl Default for Targets {
     fn default() -> Self {
         Self {
             actions_per_hour: 1000.0,
             fight: (0.0, f64::INFINITY),
             floor: (0.0, f64::INFINITY),
+            walk: f64::INFINITY,
             levels: Vec::new(),
             survival: Vec::new(),
             variety: Vec::new(),
@@ -213,6 +240,10 @@ pub fn misses(rows: &[DiveRow], targets: &Targets) -> Vec<Miss> {
                 ));
             }
         }
+        let walk = walk(&row.runs);
+        if walk > targets.walk {
+            misses.push(miss("walk", format!("{walk:.1}"), (0.0, targets.walk)));
+        }
         for target in targets.survival.iter().filter(|target| {
             target.builds.contains(&row.build) && target.dives.contains(&row.dive.name)
         }) {
@@ -336,6 +367,7 @@ mod tests {
             actions_per_hour: 1000.0,
             fight: (3.0, 8.0),
             floor: (150.0, 300.0),
+            walk: f64::INFINITY,
             levels: vec![
                 LevelTarget {
                     level: 5,

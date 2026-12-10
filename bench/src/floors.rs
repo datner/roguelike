@@ -251,7 +251,10 @@ fn measure_cells(
 pub struct FloorSummary {
     /// Runs that reached the floor.
     pub reached: usize,
+    /// Over the floors that were cleared: a death floor's keypresses end where the build did.
     pub keypresses: Spread,
+    /// Explore and travel steps a stop over the cleared floors, 0 with no stops.
+    pub walk: f64,
     pub turns: f64,
     pub xp: f64,
     /// The skill that gained most on the floor over all its runs, and its
@@ -313,9 +316,17 @@ pub fn floors(runs: &[DiveRun]) -> Vec<FloorSummary> {
                 .iter()
                 .max_by_key(|&(name, xp)| (*xp, std::cmp::Reverse(*name)))
                 .map(|(name, xp)| (name.to_string(), f64::from(*xp) / count));
+            let cleared = || reached.iter().filter(|f| f.died_to.is_none());
+            let stops: u32 = cleared().map(|f| f.stops).sum();
+            let walked: u32 = cleared().map(|f| f.walked).sum();
             FloorSummary {
                 reached: reached.len(),
-                keypresses: Spread::of(reached.iter().map(|f| f64::from(f.keypresses))),
+                keypresses: Spread::of(cleared().map(|f| f64::from(f.keypresses))),
+                walk: if stops == 0 {
+                    0.0
+                } else {
+                    f64::from(walked) / f64::from(stops)
+                },
                 turns: mean(&|f| f64::from(f.turns)),
                 xp: mean(&|f| f64::from(f.xp_total())),
                 top_skill,
@@ -448,6 +459,14 @@ pub fn report(out: &mut String, rows: &[DiveRow], seeds: u64, targets: &Targets)
     if !misses.is_empty() {
         let _ = writeln!(out, "\n### Off target\n");
         for miss in &misses {
+            if miss.what == "walk" {
+                let _ = writeln!(
+                    out,
+                    "- {} in {}: walk {} steps a stop (at most {})",
+                    miss.build, miss.dive, miss.value, miss.range.1
+                );
+                continue;
+            }
             let _ = writeln!(
                 out,
                 "- {} in {}: {} {} (target {})",
@@ -532,10 +551,11 @@ pub fn json(rows: &[DiveRow], targets: &Targets) -> String {
                         |(skill, xp)| format!("{{\"skill\":{},\"xp\":{}}}", text(skill), number(*xp)),
                     );
                     format!(
-                        "{{\"reached\":{},\"keypresses\":{},\"turns\":{},\"xp\":{},\"top_skill\":{top},\
+                        "{{\"reached\":{},\"keypresses\":{},\"walk\":{},\"turns\":{},\"xp\":{},\"top_skill\":{top},\
                          \"hp_lost\":{},\"rested\":{},\"fights\":{},\"fight\":{},\"materials\":{}}}",
                         floor.reached,
                         spread(&floor.keypresses),
+                        number(floor.walk),
                         number(floor.turns),
                         number(floor.xp),
                         number(floor.hp_lost),
@@ -667,7 +687,36 @@ mod tests {
             materials: 2,
             flees: 0,
             provoked: 0,
+            walked: 0,
+            stops: 0,
         }
+    }
+
+    #[test]
+    fn the_keypress_spread_and_walk_are_over_cleared_floors_only() {
+        let cleared = FloorRun {
+            walked: 30,
+            stops: 3,
+            ..floor(100, Vec::new())
+        };
+        let dead = FloorRun {
+            died_to: Some("goblin".to_string()),
+            ..floor(5, Vec::new())
+        };
+        let run = DiveRun {
+            start: BTreeMap::new(),
+            floors: vec![cleared],
+            ended: End::Depth,
+        };
+        let died = DiveRun {
+            start: BTreeMap::new(),
+            floors: vec![dead],
+            ended: End::Died,
+        };
+        let summary = &floors(&[run, died])[0];
+        assert_eq!(summary.reached, 2);
+        assert_eq!(summary.keypresses.mean, 100.0);
+        assert_eq!(summary.walk, 10.0);
     }
 
     #[test]

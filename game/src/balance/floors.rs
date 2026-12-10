@@ -117,6 +117,10 @@ pub struct FloorRun {
     /// Free blows the bot's own steps out of reach gave a foe: a flee step taken with an
     /// untripped foe beside it (docs/plans/opportunity.md).
     pub provoked: u32,
+    /// Steps taken inside explore and travel runs (docs/plans/longer-floors.md, walk).
+    pub walked: u32,
+    /// Explore and travel runs begun: each one a stop when it ends.
+    pub stops: u32,
 }
 
 impl FloorRun {
@@ -343,11 +347,13 @@ fn floor(state: &mut GameState, build: &Build) -> (FloorRun, Option<End>) {
                 }
                 if !exploring {
                     run.keypresses += 1;
+                    run.stops += 1;
                     exploring = true;
                 }
                 travel_step(state, to);
                 fx::take_fx(state);
                 if state.now != before {
+                    run.walked += 1;
                     run.turns += 1;
                     continue;
                 }
@@ -372,10 +378,14 @@ fn floor(state: &mut GameState, build: &Build) -> (FloorRun, Option<End>) {
             }
             if !exploring {
                 run.keypresses += 1;
+                run.stops += 1;
                 exploring = true;
             }
             let going = explore_step_past(state, &ignored);
             fx::take_fx(state);
+            if state.now != before {
+                run.walked += 1;
+            }
             if !going && state.now == before {
                 if on_stairs_down(state) {
                     run.keypresses += 1;

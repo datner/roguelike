@@ -3,7 +3,7 @@ title: longer-floors
 permalink: roguelike/plans/longer-floors
 type: plan
 status: open
-open_slices: 3
+open_slices: 2
 ---
 
 # Plan: longer-floors
@@ -42,7 +42,7 @@ This plan makes a floor richer, not longer to cross (the owner's words: "making 
 
 ## Slices
 
-### 1. Walk and cleared floors on the bench — open (development)
+### 1. Walk and cleared floors on the bench — done (development)
 
 Needs: none
 Task: T8

@@ -20,6 +20,7 @@ you which meaning keeps the bare word. Each entry is one `- [term] **word** — 
 - [term] **creature** — anything with a body that takes turns: the player, a hostile, a summon. Not: monster, mob, npc.
 - [term] **hostile** — a creature on a side against the player's (`Hostile`). "enemy" and "foe" stay relative: an enemy *of* some creature.
 - [term] **side** — who fights whom (`Side`, ADR 0015). Not: team. Say: "side panel" in full for the gui's. A handler's side (`event::Side`: actor, on, both) is which end of an action it hears.
+- [term] **walk** — explore and travel steps a stop, over a build's cleared floors (the bench's floor rows); a floor may grow richer, never longer to cross (`longer-floors`).
 - [term] **tile** — a terrain kind on the map (`map::Tile`). A `Cell` is what the game draws, not terrain.
 - [term] **ember** — a small warm point a light source sheds that rises a tile or two and fades; drawn by `gui` as a pure function of the source's `SpawnSeq` and the motion clock (`Layers.flames` says where the sources are), never state
 - [term] **ground look** — the still glyph and shade a floor, wall or chasm tile draws at, from the map and a hash of its position (`game::surface`; the `terrain-look` plan). Say: not "texture"; the moving ground (water, grass, dust) is `gui`'s.

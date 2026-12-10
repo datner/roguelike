@@ -8,6 +8,8 @@
     fight: (3.0, 8.0),
     // A floor, 10-20 minutes.
     floor: (150.0, 300.0),
+    // Most explore and travel steps a stop on a cleared floor, over every dive and build (docs/plans/longer-floors.md): floors grow richer, not longer to cross.
+    walk: 208.0,
     // Floors for the dive's most-trained skill to reach a level. A dive is
     // three to six floors (way-landings every three).
     // How often a tier of character reaches a floor in one straight dive,
