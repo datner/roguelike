@@ -409,14 +409,9 @@ slice_part() {
   done <"$plan"
 }
 
-# The pi profile of each tier (docs/plans/pi-harness.md): only a task `--board` creates gets one.
-profile_of() {
-  case $1 in
-  mechanical) echo pi-deepseek ;;
-  development) echo pi-sonnet ;;
-  design) echo pi-opus ;;
-  esac
-}
+# The tsk profile of each tier, from the README's tier table (`model_of`): only a task `--board`
+# creates gets one. The rl-* profiles (~/.config/nix-darwin/home.nix) carry this repo's prompt.
+profile_of() { model_of "$1"; }
 
 # The notes a task is made with: two pointer lines. `fill_plan` replaces exactly this with the brief.
 pointer_notes() { printf 'Plan: docs/plans/%s.md, slice %s (scripts/plans.sh %s %s)\nTier: %s' "$1" "$2" "$1" "$2" "$3"; }
