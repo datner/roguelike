@@ -35,6 +35,7 @@ Each slice ends with `scripts/check.sh --changed` green and a commit, and is mar
 ### 1. The call budget in `guards.ts` — open (mechanical)
 
 Needs: none
+Task: T6
 Scout: `rg -n 'export default function guardsExtension|pi.on\("tool_call"|pi.on\("tool_result"|^const BASH_HOOKS' .pi/extensions/guards.ts`
 
 All edits are in `.pi/extensions/guards.ts`. Check types with `tsc --noEmit -p .pi` (the dev shell has it) and the file's diagnostics. No new dependency.
@@ -61,6 +62,7 @@ Done when: `tsc --noEmit -p .pi` is clean, the file's diagnostics are empty, `sc
 ### 2. `--board` assigns the tier's profile — open (mechanical)
 
 Needs: none
+Task: T7
 Scout: `rg -n '^pointer_notes|--arg thread "\$name" --arg project|thread: \$thread, project: \$project' scripts/plans.sh`, `rg -n 'tasks stay unassigned' docs/plans/tsk-plans.md`
 
 - In `scripts/plans.sh`, above `pointer_notes`, add:
