@@ -3,7 +3,7 @@ title: longer-floors
 permalink: roguelike/plans/longer-floors
 type: plan
 status: open
-open_slices: 6
+open_slices: 5
 ---
 
 # Plan: longer-floors
@@ -58,7 +58,7 @@ Sites: `game/src/balance/floors.rs` (`FloorRun`, the bot's explore and travel br
 
 Done when: the test passes, `bench/report.md` carries walk with no walk line in Off target, the report says which builds' keypresses moved now that death floors are left out, and `scripts/check.sh --changed` is green.
 
-### 2. A floor's size in its generator — open (development)
+### 2. A floor's size in its generator — done
 
 Needs: none
 

@@ -15,6 +15,16 @@ use crate::rng::stream;
 pub const ZONE_WIDTH: i32 = 160;
 pub const ZONE_HEIGHT: i32 = 60;
 
+/// Serde's default for a generator's size (ADR 0009).
+pub(crate) fn zone_width() -> i32 {
+    ZONE_WIDTH
+}
+
+/// Serde's default for a generator's size (ADR 0009).
+pub(crate) fn zone_height() -> i32 {
+    ZONE_HEIGHT
+}
+
 /// Failed generation attempts before settling for the one with the most
 /// floor. Bounded so a bad parameter file can't hang world creation.
 pub const CAVE_ATTEMPTS: u64 = 10;
@@ -68,11 +78,19 @@ pub struct CaveParams {
     pub wall_survival: u32,
     /// Share of the zone the kept cave must cover, or the attempt is retried.
     pub min_floor_fraction: f64,
+    /// The floor's size in tiles (docs/plans/longer-floors.md); a zone's when absent (ADR 0009).
+    #[serde(default = "crate::zone::zone_width")]
+    pub width: i32,
+    #[serde(default = "crate::zone::zone_height")]
+    pub height: i32,
 }
 
 impl CaveParams {
     /// Whether these parameters can generate a cave, and why not.
     pub fn check(&self) -> Result<(), &'static str> {
+        if self.width < 20 || self.height < 10 {
+            return Err("width must be at least 20 and height at least 10");
+        }
         if !(0.0..=1.0).contains(&self.wall_chance) {
             return Err("wall_chance must be between 0 and 1");
         }
@@ -86,14 +104,14 @@ impl CaveParams {
     }
 }
 
-/// A `ZONE_WIDTH` × `ZONE_HEIGHT` cave: solid border, one 8-connected floor
+/// A `width` × `height` cave (a zone's by default): solid border, one 8-connected floor
 /// region. Attempt `n` draws only from `Pcg64::new(mix(zone_seed, n),
 /// stream::MAP)`; the first attempt whose cave covers
 /// `min_floor_fraction` wins, else the attempt with the most floor (the
 /// first, on ties). Returns the winning attempt's stream, advanced past
 /// generation, to become `Rngs::map`.
 pub fn generate_cave(zone_seed: u64, params: &CaveParams) -> (Map, Pcg64) {
-    let wanted = params.min_floor_fraction * f64::from(ZONE_WIDTH * ZONE_HEIGHT);
+    let wanted = params.min_floor_fraction * f64::from(params.width * params.height);
     let attempt = |n| {
         let mut rng = Pcg64::new(u128::from(mix(zone_seed, n)), stream::MAP);
         let (map, floor) = cave_attempt(&mut rng, params);
@@ -115,9 +133,9 @@ pub fn generate_cave(zone_seed: u64, params: &CaveParams) -> (Map, Pcg64) {
 /// One try: random fill, smoothing, then only the largest region kept.
 /// Returns the map and its floor count (at least 1).
 fn cave_attempt(rng: &mut Pcg64, params: &CaveParams) -> (Map, usize) {
-    let mut map = Grid::new(ZONE_WIDTH, ZONE_HEIGHT, Tile::Wall);
-    for y in 1..ZONE_HEIGHT - 1 {
-        for x in 1..ZONE_WIDTH - 1 {
+    let mut map = Grid::new(params.width, params.height, Tile::Wall);
+    for y in 1..params.height - 1 {
+        for x in 1..params.width - 1 {
             if rng.random_range(0.0..1.0) >= params.wall_chance {
                 map.set(x, y, Tile::Floor);
             }
@@ -267,7 +285,46 @@ pub(crate) mod tests {
             wall_birth: 5,
             wall_survival: 4,
             min_floor_fraction: 0.35,
+            width: ZONE_WIDTH,
+            height: ZONE_HEIGHT,
         }
+    }
+
+    #[test]
+    fn generator_size_cave_follows_its_params() {
+        let params = CaveParams {
+            width: 90,
+            height: 40,
+            ..test_cave()
+        };
+        let map = generate_cave(7, &params).0;
+        assert_eq!((map.width, map.height), (90, 40));
+        for x in 0..90 {
+            assert_eq!(map.get(x, 0), Some(&Tile::Wall));
+            assert_eq!(map.get(x, 39), Some(&Tile::Wall));
+        }
+        for y in 0..40 {
+            assert_eq!(map.get(0, y), Some(&Tile::Wall));
+            assert_eq!(map.get(89, y), Some(&Tile::Wall));
+        }
+    }
+
+    #[test]
+    fn generator_size_defaults_to_a_zone() {
+        let params = ron::from_str::<CaveParams>(
+            "(wall_chance: 0.45, iterations: 5, wall_birth: 5, wall_survival: 4, min_floor_fraction: 0.35)",
+        )
+        .unwrap();
+        assert_eq!((params.width, params.height), (ZONE_WIDTH, ZONE_HEIGHT));
+    }
+
+    #[test]
+    fn generator_size_too_small_is_refused() {
+        let params = CaveParams {
+            width: 10,
+            ..test_cave()
+        };
+        assert!(params.check().is_err());
     }
 
     fn cave(world_seed: u64, zone: ZoneCoord) -> Map {

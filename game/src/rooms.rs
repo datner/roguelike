@@ -6,7 +6,7 @@ use serde::Deserialize;
 
 use crate::map::{Grid, Map, Tile};
 use crate::rng::stream;
-use crate::zone::{ZONE_HEIGHT, ZONE_WIDTH, mix};
+use crate::zone::mix;
 
 /// Tuning for `generate_rooms`, part of a dungeon's data.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -22,18 +22,26 @@ pub struct RoomsParams {
     /// layouts.
     #[serde(default)]
     pub doors: u32,
+    /// The floor's size in tiles (docs/plans/longer-floors.md); a zone's when absent (ADR 0009).
+    #[serde(default = "crate::zone::zone_width")]
+    pub width: i32,
+    #[serde(default = "crate::zone::zone_height")]
+    pub height: i32,
 }
 
 impl RoomsParams {
     /// Whether these parameters can lay out a floor, and why not.
     pub fn check(&self) -> Result<(), &'static str> {
+        if self.width < 20 || self.height < 10 {
+            return Err("width must be at least 20 and height at least 10");
+        }
         if self.attempts == 0 {
             return Err("attempts must be at least 1");
         }
         if self.min_size < 2 || self.max_size < self.min_size {
             return Err("room sizes must be at least 2, max_size no less than min_size");
         }
-        if self.max_size + 2 > ZONE_HEIGHT {
+        if self.max_size + 2 > self.height.min(self.width) {
             return Err("max_size must leave room for walls");
         }
         Ok(())
@@ -69,20 +77,20 @@ fn carve(map: &mut Map, (x, y): (i32, i32)) {
     }
 }
 
-/// A `ZONE_WIDTH` × `ZONE_HEIGHT` floor of rooms. Draws only from
+/// A `width` × `height` floor (a zone's by default) of rooms. Draws only from
 /// `Pcg64::new(mix(zone_seed, 0), stream::MAP)`, like the cave's first
 /// attempt, and returns that stream to become `Rngs::map`, and the centre
 /// of the room nearest the middle: arriving in a room, not a corridor.
 /// Always at least one room.
 pub fn generate_rooms(zone_seed: u64, params: &RoomsParams) -> (Map, Pcg64, (i32, i32)) {
     let mut rng = Pcg64::new(u128::from(mix(zone_seed, 0)), stream::MAP);
-    let mut map = Grid::new(ZONE_WIDTH, ZONE_HEIGHT, Tile::Wall);
+    let mut map = Grid::new(params.width, params.height, Tile::Wall);
     let mut rooms: Vec<Room> = Vec::new();
     for _ in 0..params.attempts {
         let w = rng.random_range(params.min_size..=params.max_size);
         let h = rng.random_range(params.min_size..=params.max_size);
-        let x = rng.random_range(1..=(ZONE_WIDTH - w - 1).max(1));
-        let y = rng.random_range(1..=(ZONE_HEIGHT - h - 1).max(1));
+        let x = rng.random_range(1..=(params.width - w - 1).max(1));
+        let y = rng.random_range(1..=(params.height - h - 1).max(1));
         let room = Room { x, y, w, h };
         if rooms.iter().any(|other| room.crowds(*other)) {
             continue;
@@ -98,7 +106,7 @@ pub fn generate_rooms(zone_seed: u64, params: &RoomsParams) -> (Map, Pcg64, (i32
     if params.doors > 0 {
         hang_doors(&mut map, &rooms, params.doors, &mut rng);
     }
-    let (cx, cy) = (ZONE_WIDTH / 2, ZONE_HEIGHT / 2);
+    let (cx, cy) = (params.width / 2, params.height / 2);
     if rooms.is_empty() {
         // Only with no attempts at all, which `check` refuses.
         for y in cy - 1..=cy + 1 {
@@ -202,7 +210,7 @@ fn hang_doors(map: &mut Map, rooms: &[Room], percent: u32, rng: &mut Pcg64) {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use crate::zone::region;
+    use crate::zone::{ZONE_HEIGHT, ZONE_WIDTH, region};
 
     pub(crate) fn test_rooms() -> RoomsParams {
         RoomsParams {
@@ -210,7 +218,20 @@ pub(crate) mod tests {
             min_size: 4,
             max_size: 10,
             doors: 0,
+            width: ZONE_WIDTH,
+            height: ZONE_HEIGHT,
         }
+    }
+
+    #[test]
+    fn generator_size_rooms_follow_their_params() {
+        let params = RoomsParams {
+            width: 70,
+            height: 30,
+            ..test_rooms()
+        };
+        let map = generate_rooms(7, &params).0;
+        assert_eq!((map.width, map.height), (70, 30));
     }
 
     #[test]
