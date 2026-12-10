@@ -2,7 +2,7 @@
 
 ## Commands
 
-The direnv dev shell is loaded in the main checkout; no `nix develop` prefix. A fresh worktree needs `direnv allow` first.
+Every shell call already starts in the repo root (the main checkout, or your worktree): never `cd` into it. The direnv dev shell is loaded in the main checkout; no `nix develop` prefix. A fresh worktree needs `direnv allow` first.
 
 - `scripts/check.sh` before saying you're done (quiet on success, prints each failed step). A slice runs `--changed`; a plan's last slice runs it whole; `full` adds `nudge` (tests on moved numbers, slow): after changing game tests that read content, and at a gate. Narrow with `docs`, `lint`, `tests` or a step name.
 - One test: `cargo test -p game <test_name>`. Never read test or build output whole; pipe it into `tail`.
