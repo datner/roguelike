@@ -42,7 +42,7 @@ teaches its answer. A fresh character's hard first fights are its fastest growth
 
 ## Slices
 
-### 1. Rating — open (mechanical)
+### 1. Rating — open (development)
 
 Needs: none
 Scout: `scripts/item.sh --range Taken game/src/damage.rs`; `scripts/item.sh --range Melee Health Speed game/src/entity.rs`; `rg -n 'fn effective_level|fn level|fn spawn' game/src/skill.rs game/src/spawn.rs`; `rg -n '^(pub )?mod ' game/src/lib.rs`; `scripts/map.sh --sigs bench/src`; `rg -ln 'Goblin|Rat' data/entities`
@@ -51,6 +51,7 @@ Task: T17
 - Add `game/src/rating.rs`: `pub(crate) fn rating(state: &GameState, creature: Entity) -> u32` and `pub(crate) fn faced(state: &GameState, viewer: Entity) -> u32` as in Decisions. Read armour through the same sum `damage::Taken` uses, never a second copy of it.
 - Add `pub fn ratings(state: &GameState) -> Vec<(String, u32)>` for the bench: each hostile blueprint's rating, built as the spawner builds it.
 - In `bench`, add a Ratings table to the report: rating, and median health lost to it per encounter by the starting builds; order by rating.
+  Why: a first builder scouted this and found: `GameState` is not `Clone` and spawning needs `&mut`, so `ratings` builds each blueprint in a scratch `hecs::World` with `state.blueprints.spawn_id` (which also equips); factor the formula as `fn of(world: &World, blueprints: &Blueprints, e: Entity) -> u32` so `rating` and `ratings` share it. Inputs: `Health.current`, `Melee`, `Speed`, `combat::strike(world, blueprints.skills(), e).level` for the melee skill level, `view::total_armor(world, e).of(DamageTypeId::SLASHING)` for armour; `u32::isqrt` works. Hostiles come from `state.blueprints.all()` with `ComponentDef::Hostile`. The only view grid is the player's (`state.memory.visible`, ADR 0007), so `faced` reads that. The bench has no per-hostile measurement: add one (each hostile against every starting build at `Level::Start`, seeds `0..SEEDS`, median of `Run.health`) beside a `Rating` row struct and a `report()` table.
 - Test: a goblin rates above a rat and below a goblin brute; two goblins in view face more than one; a hurt viewer rates below itself at full health.
 
 Done when: the tests pass, `cargo balance` writes the Ratings table, `bench/report.*` is committed, the check is green.
@@ -118,7 +119,7 @@ Task: T22
 
 Done when: `rg -n -i practi game front gui data README.md` finds only history in comments, the check is green.
 
-### 7. Numbers and proof — open (mechanical)
+### 7. Numbers and proof — open (development)
 
 Needs: 2, 4, 5, 6
 Scout: `rg -n 'SPARK_THRESHOLD' game bench`; `scripts/map.sh --sigs bench/src`; `rg -n 'floors to' bench/targets.ron bench/src`; `rg -n 'Practice|Undecided|spark|tempering|rating' docs/gdd.md docs/glossary.md`; `rg --files docs/decisions | tail -3`
@@ -132,7 +133,7 @@ Done when: the target holds in the report, the whole `scripts/check.sh` is green
 
 ## Builder's kit
 
-Slices 1, 3, 5 and 7 are `mechanical`; slices 2 and 6 are `development` (choices the plan leaves to the code); slice 4 stays `design`. A builder's first call is its `Scout:` queries in one batch, its second is reading `docs/memory/README.md`. Then:
+Slices 3 and 5 are `mechanical`; slices 1, 2, 6 and 7 are `development` (slice 1 tripped as mechanical: see its Why; 7 sets a number by running the bench and writes an ADR); slice 4 stays `design`. A builder's first call is its `Scout:` queries in one batch, its second is reading `docs/memory/README.md`. Then:
 
 - Find symbols with the LSP, not `rg` alone: `rust_lsp_workspace_symbols` to locate one, `rust_lsp_references` before changing a signature or variant (its list is the sites), `rust_lsp_definition` and `rust_lsp_hover` for a type, `rust_lsp_document_symbols` for a file's outline. They run in `codemode` as `tools.rust_lsp_*`; batch independent lookups in one call.
 - After each edit, `rust_lsp_diagnostics` on the file; fix it before the next edit.
