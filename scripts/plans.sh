@@ -409,6 +409,15 @@ slice_part() {
   done <"$plan"
 }
 
+# The pi profile of each tier (docs/plans/pi-harness.md): only a task `--board` creates gets one.
+profile_of() {
+  case $1 in
+  mechanical) echo pi-deepseek ;;
+  development) echo pi-sonnet ;;
+  design) echo pi-opus ;;
+  esac
+}
+
 # The notes a task is made with: two pointer lines. `fill_plan` replaces exactly this with the brief.
 pointer_notes() { printf 'Plan: docs/plans/%s.md, slice %s (scripts/plans.sh %s %s)\nTier: %s' "$1" "$2" "$1" "$2" "$3"; }
 
@@ -450,7 +459,8 @@ board_plan() {
     objs+=$(jq -nc --arg title "$num. $title" \
       --arg notes "$(pointer_notes "$name" "$num" "$tier")" \
       --arg thread "$name" --arg project "$project" \
-      '{title: $title, notes: $notes, thread: $thread, project: $project}')$'\n'
+      --arg assignee "$(profile_of "$tier")" \
+      '{title: $title, notes: $notes, thread: $thread, project: $project, assignee: $assignee}')$'\n'
   done <<<"$rows"
   if ((${#todo[@]})); then
     # A plan with a refused item exits 1 but still prints its result, and the valid items are saved.
@@ -560,7 +570,7 @@ drift() {
 # `--board --test`: pass-needs.md onto an empty scratch board, then a second time. A subshell, so its
 # `dir` and PLANS_TSK_STATE_DIR never leak.
 board_test() (
-  local scratch out t1 t2 sum content
+  local scratch out t1 t2 sum content tier
   scratch=$(mktemp -d)
   trap 'rm -rf "$scratch"' EXIT
   mkdir "$scratch/plans"
@@ -571,6 +581,9 @@ board_test() (
   t1=$(rg -m1 -N '^Task: (T[0-9]+)$' -r '$1' "$dir/needs.md")
   t2=$(rg -N '^Task: (T[0-9]+)$' -r '$1' "$dir/needs.md" | tail -n 1)
   [[ -n $t1 && -n $t2 && $t1 != "$t2" ]] || { echo "--board should write a different Task line on each slice"; exit 1; }
+  tier=$(slice_rows scripts/fixtures/plans/pass-needs.md | head -n 1 | cut -f3)
+  [[ $(tsk_ list "$t1" --json | jq -r '.[0].assignee') == "$(profile_of "$tier")" ]] ||
+    { echo "--board should assign the tier's profile to $t1"; exit 1; }
   [[ $(tsk_ list "$t2" --json | jq -r '[.[0].after[].task | "T\(.)"] | join(",")') == "$t1" ]] ||
     { echo "--board should set $t2 to run after $t1"; exit 1; }
   [[ $(tsk_ list "$t1" --json | jq -r '.[0].notes') == *$'\n\n'* ]] ||

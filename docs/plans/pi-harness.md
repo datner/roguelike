@@ -2,8 +2,8 @@
 permalink: roguelike/plans/pi-harness
 title: pi-harness
 type: plan
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 
 # Plan: pi builds slices
@@ -59,7 +59,7 @@ All edits are in `.pi/extensions/guards.ts`. Check types with `tsc --noEmit -p .
 
 Done when: `tsc --noEmit -p .pi` is clean, the file's diagnostics are empty, `scripts/check.sh --changed` is green, the slice is marked done and committed.
 
-### 2. `--board` assigns the tier's profile — open (mechanical)
+### 2. `--board` assigns the tier's profile — done (mechanical)
 
 Needs: none
 Task: T7
