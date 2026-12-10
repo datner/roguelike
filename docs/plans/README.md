@@ -180,9 +180,12 @@ judges it when the slice is written; the main session sends the slice to that mo
 - When a slice trips, change its tier in the heading, so the plan records what it took. Why
   tiers at all: a cheaper model that takes 350k tokens and 120 tool calls has cost more than
   the dearer one that would have done it in a third of that.
-- Dispatching a slice that has a task: `tsk status T<n> started --no-dispatch` before sending it,
-  and `T<n>` in the brief. Never `tsk dispatch`: the `subagent` flow chooses the tier's model
-  (the `tsk-plans` plan, Decisions).
+- Dispatching a slice that has a task: `tsk dispatch T<n>` (or `tsk status T<n> started`). The
+  task's assignee is its tier's pi profile (`scripts/plans.sh --board` sets `pi-deepseek`,
+  `pi-sonnet` or `pi-opus`; `tsk edit T<n> --assignee <profile>` fixes one), so the dispatch
+  launches that model in its own worktree. Put the brief (earlier departures, the `Scout:`
+  queries) in the task's notes with `tsk edit T<n> --append-notes`, since the builder reads the
+  task. `--no-dispatch` is for doing a task yourself, not for sending it. (`pi-harness`, Decisions.)
 
 `## Relations` is what `bm_context` walks (both ways), one `- <relation> [[title]]` a line:
 `part_of [[Plans]]`; `builds_on` each doc, plan and ADR in `Read first:`; `relates_to` each other plan

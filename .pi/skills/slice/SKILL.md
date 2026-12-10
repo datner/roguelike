@@ -38,4 +38,4 @@ differences below are pi's.
   rule stands.
 - Work and commit only in the worktree the brief names, never the main checkout.
 - Hand back through tsk as Slice.md says (`tsk status T<n> review … --on "main
-  session"`); never `done`, never `tsk dispatch`.
+  session"`); never `done`; dispatching is the main session's.

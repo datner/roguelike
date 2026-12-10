@@ -49,6 +49,7 @@ A main session sends every slice to a child; only design stays in it.
   `scout` does reading jobs and returns findings only.
 - A development slice is offered to `spec` before it is dispatched, so it
   reaches the mechanical tier with its sites and code written out.
-- Dispatching a slice that has a task: `tsk status T<n> started --no-dispatch`
-  before sending it, and `T<n>` in the brief. Never `tsk dispatch`: the
-  `subagent` flow chooses the tier's model (the `tsk-plans` plan, Decisions).
+- Dispatching a slice that has a task: `tsk dispatch T<n>`; its assignee (the
+  tier's pi profile, above) picks the model, and the brief goes in the task's
+  notes (`tsk edit T<n> --append-notes`). The `subagent` flow is for OpenCode
+  sessions only.
