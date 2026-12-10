@@ -55,7 +55,7 @@ Task: T17
 
 Done when: the tests pass, `cargo balance` writes the Ratings table, `bench/report.*` is committed, the check is green.
 
-### 2. Tempering — open (mechanical)
+### 2. Tempering — open (development)
 
 Needs: none
 Scout: `scripts/item.sh --range DamageDef DamageTypeTable game/src/damage_type.rs`; `scripts/item.sh --range train_by_damage game/src/skill.rs`; `scripts/item.sh --range hurt game/src/health.rs`; `scripts/item.sh --range apply_effect game/src/effect.rs`; `rg -n 'trains' game/src data/damage.ron`; `rg -ln 'Bleeding|OffBalance|Held' data/entities`; `rg -n 'Toughness' data/skills.ron data/explanations.ron`
@@ -106,7 +106,7 @@ Task: T21
 
 Done when: a `front` test sees the log line after a spark, `scripts/shots.sh --check` passes, the check is green.
 
-### 6. Practice removed — open (mechanical)
+### 6. Practice removed — open (development)
 
 Needs: 3
 Scout: `rg -n -i 'practi' game front gui data README.md -g '*.rs' -g '*.ron' -g README.md`; `rg -n 'Auto::Practice|InputEvent::Practice|PlayerAction::Practice|Command::Practice|verbs::Practice' game front gui`; `rg -n 'SAVE_VERSION: u32' game/src/save.rs`; `scripts/item.sh --range practice practice_step game/src/training.rs`
@@ -132,7 +132,7 @@ Done when: the target holds in the report, the whole `scripts/check.sh` is green
 
 ## Builder's kit
 
-Slices 1–3 and 5–7 are `mechanical`; slice 4 stays `design`. The builder's first call is its `Scout:` queries in one batch, its second is reading `docs/memory/README.md`. Then:
+Slices 1, 3, 5 and 7 are `mechanical`; slices 2 and 6 are `development` (choices the plan leaves to the code); slice 4 stays `design`. A builder's first call is its `Scout:` queries in one batch, its second is reading `docs/memory/README.md`. Then:
 
 - Find symbols with the LSP, not `rg` alone: `rust_lsp_workspace_symbols` to locate one, `rust_lsp_references` before changing a signature or variant (its list is the sites), `rust_lsp_definition` and `rust_lsp_hover` for a type, `rust_lsp_document_symbols` for a file's outline. They run in `codemode` as `tools.rust_lsp_*`; batch independent lookups in one call.
 - After each edit, `rust_lsp_diagnostics` on the file; fix it before the next edit.
