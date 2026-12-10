@@ -3,7 +3,7 @@ permalink: roguelike/plans/pi-harness
 title: pi-harness
 type: plan
 status: open
-open_slices: 2
+open_slices: 1
 ---
 
 # Plan: pi builds slices
@@ -32,7 +32,7 @@ The owner is moving the flow from Claude and OpenCode subagents to tsk and Rex, 
 
 Each slice ends with `scripts/check.sh --changed` green and a commit, and is marked done here first.
 
-### 1. The call budget in `guards.ts` — open (mechanical)
+### 1. The call budget in `guards.ts` — done (mechanical)
 
 Needs: none
 Task: T6
