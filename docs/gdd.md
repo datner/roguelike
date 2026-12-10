@@ -534,6 +534,7 @@ direction, unfinished). [[bible]] still has one: the Castle's wrong detail.
 - [open] What the world endings are.
 - [open] How many teachings a character can hold.
 - [open] What the worst reading of a tale gains anyone, so that the inn is ever the right teller.
+- [open] What replaces practice (`p`): the owner's direction (2026-12-10) is sparks (a use against something stronger may teach a technique, principle or level on the spot) and scars (surviving a new kind of attack or a near death teaches its answer), still to be chewed on; [[research]], Early growth.
 
 ## Relations
 

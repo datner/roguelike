@@ -337,6 +337,72 @@ Five ways a lineage system fails, and the roadmap's answer to each:
 | History nobody finds | Dwarf Fortress | few remembered things, ranked: a life leaves at most a handful of remains, chosen by renown |
 | The past is only commentary, or the world forgets who you are | ZombiU, Nemesis | every remain has a stake (something to take, lose or avenge), and everyone at camp knows the new character is not the old |
 
+## Early growth
+
+Asked on 2026-12-10, from the bench (starting builds die on floors 1–2 whatever the bot's tier;
+Arcana 5 takes ~17 floors against 3–12): how other games make the first hours of growth fast and
+felt, and what replaces practice (`p`). Four agents searched; many wikis refused them, so a claim
+marked *(unverified)* is from memory and must be checked before a plan leans on it.
+
+The owner's ruling: sparks (1) and scars (2) below are the direction, to be chewed on before a
+plan; the guaranteed-gain floor was not taken. Rejected before the search: practice's numbers
+tweaked, camp sparring with dolls, practice folded into rest, a flatter XP curve, front-loaded
+novelty XP, a guaranteed early cache, earlier way-landings.
+
+**Taken**
+
+1. **Sparks** (SaGa's glimmer, *unverified*; Final Fantasy's Blue Mage): in a fight against
+   something stronger, a use may *spark*: a technique, a principle or a level learned on the spot,
+   seen as it happens; the further the foe is above the user, the likelier. Known failure: luck
+   alone gives long dry spells, and its odds are opaque to players. —
+   https://en.wikipedia.org/wiki/SaGa_(series), https://en.wikipedia.org/wiki/Blue_Mage
+2. **Scars** (Kenshi, Wildermyth, Darkest Dungeon's virtues; the first two *unverified*):
+   surviving a new kind of attack, or a near death, teaches the answer to it (a charge lived
+   through teaches dodging); Wildermyth turns an injury into a lasting trait with an ability of
+   its own. Known failure: Kenshi players get beaten on purpose to train. —
+   https://en.wikipedia.org/wiki/Kenshi_(video_game), https://en.wikipedia.org/wiki/Darkest_Dungeon
+
+**Against drilling**
+
+- **Ultima Online**: gain per use of a trivial action bred macroing, answered with caps and gain
+  curves; it also has a pity timer, a guaranteed +0.1 when no gain came in a window set by the
+  skill's band, and accelerated gain up to 50% in training areas for new characters. —
+  https://uo.com/wiki/ultima-online-wiki/gameplay/skill-gain/
+- **DCSS** trains skills from a pool of kill XP the player points, not by use *(unverified:
+  why use-training went)*; its automatic mode spreads XP thin. — https://crawl.chaosforge.org/Skill
+- **Returnal**: an IGN review called raising weapon proficiency by use a forced grind. —
+  https://en.wikipedia.org/wiki/Returnal
+- **Final Fantasy II**: growth by use, farmed by hitting the party's own members *(unverified)*. —
+  https://en.wikipedia.org/wiki/Final_Fantasy_II
+
+**Other mechanisms found**
+
+- **Caves of Qud**: a first visit to a village or historic site pays 250 × the zone's tier in XP;
+  kills more than two tiers below give none; the water ritual spends a faction's reputation on a
+  skill its teacher knows. — https://wiki.cavesofqud.com/wiki/Experience,
+  https://wiki.cavesofqud.com/wiki/Skills
+- **Sil-Q**: XP for first sightings, first kills and first uses, little for repeats *(unverified)*.
+- **Brogue**: no XP; enchantment and potions placed on a schedule that corrects for what has been
+  found *(unverified)*.
+- **Skyrim**: trainers sell up to 5 levels per character level, never past 90, priced by the
+  skill's level. — https://en.uesp.net/wiki/Skyrim:Trainers
+- **Project Zomboid**: a skill book multiplies later XP in its level band instead of granting any
+  *(unverified)*; the nearest precedent to the GDD's rule that a predecessor's lesson quickens.
+- **Dwarf Fortress**: unused skills rust and lose levels, but rust comes off fast with use. —
+  https://dwarffortresswiki.org/index.php/Skill
+- **Oblivion**: a world that scales with the player's level cancels growth the sheet shows. —
+  https://en.wikipedia.org/wiki/The_Elder_Scrolls_IV:_Oblivion
+- **Hades, Slay the Spire, Rogue Legacy**: a chosen identity in a run's first minute (a boon of
+  three, Neow's blessing, an heir of three); Hades' God Mode adds resistance after each death. —
+  https://en.wikipedia.org/wiki/Hades_(video_game), https://en.wikipedia.org/wiki/Slay_the_Spire,
+  https://en.wikipedia.org/wiki/Rogue_Legacy
+- **Into the Breach**: every enemy's intent shown, so a loss is the player's own. —
+  https://en.wikipedia.org/wiki/Into_the_Breach
+
+What this does not answer: growth only helps a character who survives fights to grow from, and
+the bench says careful play barely changes early survival. The floors' own tuning
+(`longer-floors` slice 6) stays needed beside it.
+
 ## Not found
 
 Looked for in two passes and not confirmed: anything Unexplored 2's maker said afterwards about
