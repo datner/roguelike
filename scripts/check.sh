@@ -6,7 +6,10 @@
 # Usage: scripts/check.sh [STEP|GROUP]...   (none: every step but nudge)
 #        scripts/check.sh --changed [REF]   only what the changed files can break: the files
 #          differing from REF (default HEAD) plus untracked ones pick the steps and the crates.
-#          game/ or the manifests -> everything; data/ -> game and bench; scripts/ alone -> docs, rules
+#          game/ or the manifests -> everything, but game's tests only for the modules touched
+#          (game/src/<module>.rs or game/src/<module>/...); lib.rs, testkit.rs, testing.rs, anything
+#          else under game/, the manifests, .cargo/ or data/ -> all of game's tests;
+#          data/ -> game and bench; scripts/ alone -> docs, rules
 #          and boundary; front/ or fixtures/ -> front
 #          and gui; gui/ -> gui; bench/ -> bench; docs only -> the docs group. Never nudge. A slice runs
 #          this; a plan's last slice runs the whole, and the main session at a gate runs `full`.
@@ -34,6 +37,9 @@ declare -A STEP_GROUPS=(
 declare -A selected=()
 # The crates clippy and the tests cover; empty means the workspace.
 PKGS=()
+# Set when only game's module files changed: the test step then runs just those modules' tests.
+scoped=0
+test_mods=()
 if [[ ${1:-} == --changed ]]; then
   changed=$({ git diff --name-only "${2:-HEAD}"; git ls-files --others --exclude-standard; } | sort -u)
   set --
@@ -62,7 +68,19 @@ if [[ ${1:-} == --changed ]]; then
       mapfile -t PKGS < <(printf '%s\n' "${PKGS[@]}" | sort -u)
     fi
   fi
-  echo "checking: ${*:-everything}${PKGS[*]:+ (${PKGS[*]})}"
+  # Scope game's tests to the touched modules only when every game change is a module file.
+  # lib, testkit and testing are shared by every module, so they keep the whole suite.
+  game_files=$(grep -E '^game/' <<<"$changed" || true)
+  if [[ -n $game_files ]] &&
+    ! grep -qvE '^game/src/[a-z0-9_]+(\.rs|/)' <<<"$game_files" &&
+    ! grep -qE '^game/src/(lib|testkit|testing)\.rs$' <<<"$game_files" &&
+    ! hit '^(\.cargo/|Cargo\.(toml|lock)|rust-toolchain\.toml|flake\.(nix|lock)|data/)'; then
+    scoped=1
+    mapfile -t test_mods < <(sed -E 's#^game/src/([a-z0-9_]+)(\.rs|/).*#\1#' <<<"$game_files" | sort -u)
+  fi
+  scope_note=""
+  ((scoped)) && scope_note=" (game tests: ${test_mods[*]})"
+  echo "checking: ${*:-everything}${PKGS[*]:+ (${PKGS[*]})}${scope_note}"
 fi
 pkg_flags=(--workspace)
 if ((${#PKGS[@]} > 0)); then
@@ -267,7 +285,18 @@ test_data() {
 run rules    bash -c 'ast-grep test --skip-snapshot-tests >/dev/null && ast-grep scan --report-style short'
 run clippy   cargo clippy "${pkg_flags[@]}" --all-targets --quiet -- -D warnings
 run test-data test_data
-run test     cargo test "${pkg_flags[@]}" --quiet
+# Scoped: the other crates' tests as usual, then each touched game module (`cargo test` takes one
+# name filter per run). Plain runs and gates take the whole workspace.
+run_tests() {
+  if ((scoped)); then
+    cargo test --workspace --exclude game --quiet || return 1
+    local m
+    for m in "${test_mods[@]}"; do cargo test -p game "$m::" --quiet || return 1; done
+  else
+    cargo test "${pkg_flags[@]}" --quiet
+  fi
+}
+run test     run_tests
 # Game tests may not pin the shipped numbers: they run again on a copy with the numbers moved.
 run nudge    scripts/nudge.sh
 # docs/plans/kb-upkeep.md: the search question set, a floor on how many the docs still answer.

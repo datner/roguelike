@@ -167,6 +167,7 @@ Done when: tests pass, the report is committed.
 ### 7. Calibrate — open (development)
 
 Needs: none
+Task: T1
 
 Gated: the owner has played at least 5 recorded runs of two origins.
 - Moved from slice 3: `cargo balance --calibrate FILE` adds the owner rows to the page, as

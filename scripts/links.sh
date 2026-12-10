@@ -22,11 +22,13 @@ known=${known,,}
 if (($#)); then files=("$@"); else mapfile -t files < <(fd -e md . docs -E MAP.md); fi
 
 out=""
+# A fence may be indented up to three spaces (Markdown); plans indent code under a bullet.
+fence_re='^ {0,3}```'
 for doc in "${files[@]}"; do
   n=0 fenced=0 relations=0
   while IFS= read -r line; do
     n=$((n + 1))
-    if [[ $line == '```'* ]]; then
+    if [[ $line =~ $fence_re ]]; then
       fenced=$((1 - fenced))
       continue
     fi

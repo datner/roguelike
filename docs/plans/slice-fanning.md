@@ -127,6 +127,7 @@ names it, and the slice is marked done and committed.
 ### 4. One slice specified out, measured — open (design)
 
 Needs: 3
+Task: T3
 
 Runs in the main session: it is a dispatch and a judgement.
 
@@ -202,6 +203,7 @@ committed.
 ### 7. The mix, counted again — open (mechanical)
 
 Needs: 4, 5
+Task: T4
 
 - Re-run the count from this plan's Goal over `docs/plans/`:
   `rg --no-filename -o '— (open|done) \((mechanical|development|design)\)' -r '$1 $2' docs/plans/*.md | sort | uniq -c | sort -rn`.

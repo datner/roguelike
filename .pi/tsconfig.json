@@ -1,0 +1,19 @@
+{
+  // Type-check only: pi loads extensions with jiti, so nothing is emitted.
+  // Types come from the Nix-installed pi through node_modules symlinks the
+  // dev shell makes (flake.nix, shellHook), not from npm.
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": ["ES2023"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "noEmit": true,
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "skipLibCheck": true,
+    "types": ["node"]
+  },
+  "include": ["extensions/**/*.ts"]
+}

@@ -18,6 +18,14 @@ scope. A game system earns its place by reaching into the others and being read 
 by words of its heading (`decisions`, `"out of scope"`). Read a whole plan only to edit most of it.
 Outlines and parts come from `scripts/doc.sh`, which reads any markdown file this way.
 
+The board. `scripts/plans.sh --board [NAME]` puts each open slice on the owner's tsk board as a
+task on the plan's thread, waiting (`after`) on the tasks of the slices it needs, and writes its
+`Task:` line, with the slice's text as the task's notes and its bullets as steps (once, never over
+notes the owner changed); run it when a plan is written or a slice is added, and commit the `Task:` lines with
+the plan. `scripts/plans.sh --drift [NAME]` lists where the plan and the board disagree. The plan
+holds what a slice is; the board holds where it stands, and only the owner sets a task `done`. After auditing a slice agent's report the main session runs
+`tsk edit T<n> --on owner`, so the review waits on the owner.
+
 ## Format
 
 ```markdown
@@ -51,6 +59,7 @@ A slice is a procedure the `Slice` agent follows cold, so it is written as one:
 ### 3. Sleep — open (development)
 
 Needs: 2
+Task: T12   (written by scripts/plans.sh --board; never by hand)
 
 - Add `Sleeps` (blueprint part) and `Dozing` (saved marker); bump `SAVE_VERSION`.
 - If a dozer still acts after a turn, fix `decide` before writing the odds handler.
@@ -80,6 +89,9 @@ Done when: the tests above pass, `scripts/check.sh` is green, the slice is marke
   slices are history and keep their old form. `scripts/plans.sh --ready [NAME]` prints each open
   slice whose `Needs:` are all done with its tier and the model that tier dispatches to (the
   table in `opencode-harness`), which is what a dispatcher reads to see what to send next.
+- An open slice on the board names its task on a `Task: T<n>` line right after `Needs:`,
+  written by `scripts/plans.sh --board` (the `tsk-plans` plan). `--lint` checks its form and
+  that no two slices name one task.
 
 ### Tiers
 
@@ -168,6 +180,9 @@ judges it when the slice is written; the main session sends the slice to that mo
 - When a slice trips, change its tier in the heading, so the plan records what it took. Why
   tiers at all: a cheaper model that takes 350k tokens and 120 tool calls has cost more than
   the dearer one that would have done it in a third of that.
+- Dispatching a slice that has a task: `tsk status T<n> started --no-dispatch` before sending it,
+  and `T<n>` in the brief. Never `tsk dispatch`: the `subagent` flow chooses the tier's model
+  (the `tsk-plans` plan, Decisions).
 
 `## Relations` is what `bm_context` walks (both ways), one `- <relation> [[title]]` a line:
 `part_of [[Plans]]`; `builds_on` each doc, plan and ADR in `Read first:`; `relates_to` each other plan

@@ -83,6 +83,8 @@
         devShells.default = pkgs.mkShell {
           packages = [
             rustToolchain
+            pkgs.pi-coding-agent # .pi/extensions: types for `tsc` (shellHook)
+            pkgs.typescript # .pi: `tsc --noEmit -p .pi`
             pkgs.jq # .claude/hooks/block-bash-file-reads.sh
             pkgs.fd # scripts/map.sh
             pkgs.ripgrep # scripts/connections.sh
@@ -90,6 +92,19 @@
             pkgs.ast-grep # scripts/item.sh
             pkgs.sccache # scripts/fan.sh: one compiler cache across fan worktrees
           ];
+          # The Nix-installed pi is the types' source (its package root *is*
+          # @earendil-works/pi-coding-agent), so a nixpkgs bump moves them.
+          shellHook = ''
+            if root=$(git rev-parse --show-toplevel 2>/dev/null) && [ -d "$root/.pi" ]; then
+              piRoot=${pkgs.pi-coding-agent}/lib/node_modules/pi-monorepo
+              mkdir -p "$root/.pi/node_modules/@earendil-works" "$root/.pi/node_modules/@types"
+              ln -sfn "$piRoot" "$root/.pi/node_modules/@earendil-works/pi-coding-agent"
+              ln -sfn "$piRoot/node_modules/@types/node" "$root/.pi/node_modules/@types/node"
+              ln -sfn "$piRoot/node_modules/@earendil-works/pi-ai" "$root/.pi/node_modules/@earendil-works/pi-ai"
+              ln -sfn "$piRoot/node_modules/@earendil-works/pi-tui" "$root/.pi/node_modules/@earendil-works/pi-tui"
+              ln -sfn "$piRoot/node_modules/typebox" "$root/.pi/node_modules/typebox"
+            fi
+          '';
         };
       }
     );
