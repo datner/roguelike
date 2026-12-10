@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
-# PreToolUse(Read|Bash) hook, OpenCode only: no `git push`, no `cargo run`, no
-# reading what .claude/settings.json denies. Why: opencode.jsonc's deny rules do
-# not hold in a T3 full-access `delegate_task` (a push went through), and Claude
-# enforces its own denies, where the owner may also ask for a push.
-[[ ${HARNESS:-} == opencode ]] || exit 0
+# PreToolUse(Read|Bash) hook, run by pi's guards.ts: no `git push`, no `cargo run`,
+# no reading what .claude/settings.json denies. Why: pi has no deny rules of its
+# own, and Claude enforces its own, where the owner may also ask for a push.
 input=$(cat) || exit 0
 cmd=$(jq -r '.tool_input.command // empty' <<<"$input" 2>/dev/null) || exit 0
 file=$(jq -r '.tool_input.file_path // empty' <<<"$input" 2>/dev/null)

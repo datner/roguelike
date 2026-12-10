@@ -9,11 +9,11 @@ open_slices: 0
 # Plan: pi builds slices
 
 Summary: A slice dispatched through `tsk dispatch` to a pi profile runs under the guards the Claude hooks gave it: `.pi/extensions/guards.ts` refuses the incident rules and counts calls by tier, and `plans.sh --board` assigns each new task the pi profile of its tier.
-Read first: `.pi/extensions/guards.ts`, `.claude/hooks/slice-budget.sh`, `.pi/skills/slice/SKILL.md`, `docs/plans/slice-guards.md` (Decisions), `docs/plans/tsk-plans.md` (Decisions).
+Read first: `.pi/extensions/guards.ts`, `.pi/skills/slice/SKILL.md`, `docs/plans/slice-guards.md` (Decisions), `docs/plans/tsk-plans.md` (Decisions).
 
 ## Goal
 
-The owner is moving the flow from Claude and OpenCode subagents to tsk and Rex, with pi as the builder. `guards.ts` already ports the rules that came from incidents. What a dispatched pi builder still lacks is the call budget: `slice-budget.sh` keys on a subagent's `agent_id`, which a separate pi session never has. This plan ports the guard into `guards.ts` and makes dispatch pick the profile.
+The flow runs on tsk and Rex, with pi as the builder. `guards.ts` already ports the rules that came from incidents. What a dispatched pi builder still lacks is the call budget: `slice-budget.sh` keys on a subagent's `agent_id`, which a separate pi session never has. This plan ports the guard into `guards.ts` and makes dispatch pick the profile.
 
 ## Decisions
 
@@ -86,7 +86,7 @@ Done when: `scripts/plans.sh --board --test` and `scripts/plans.sh --lint` pass,
 
 ## Out of scope
 
-- Repeated-call and tangent guards, the slice-budget call-count nudges, and retiring `harness.js` and the opencode files.
+- The slice-budget call-count nudges.
 - Documenting pi in `docs/plans/README.md` Tiers: after the trial.
 
 ## Connections

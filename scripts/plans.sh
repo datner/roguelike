@@ -235,9 +235,9 @@ needs_lacks() {
   return 0
 }
 
-# The model a tier dispatches to: the first `code` in that tier's row of the table in the
-# opencode-harness plan, the one place the table lives.
-tier_table=$dir/opencode-harness.md
+# The pi profile a tier dispatches to: the first `code` in that tier's row of the table in
+# docs/plans/README.md (Tiers), the one place the table lives.
+tier_table=$dir/README.md
 model_of() {
   local row
   row=$(rg -m1 -N "^\| \`$1\` \|" "$tier_table" 2>/dev/null | cut -d'|' -f3 || true)

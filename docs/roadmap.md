@@ -441,7 +441,7 @@ class of human testing into a command. In order of value:
    reachable (nothing like `ChainLightning`); every skill is read by a system; every vault can be
    placed and exited. Part of `scripts/check.sh`.
 5. **Content skills** (0.1): `.claude/skills/` recipes for adding a creature with its scenario, a
-   vault, a find, a situation, so content at the floors above is `Slice` work and not design work.
+   vault, a find, a situation, so content at the floors above is slice work and not design work.
 6. **Life and lineage bots** (0.2, 0.4): listed under their editions.
 7. **Releases** (0.1): one tag makes binaries for macOS (signed and notarized), Windows and
    Linux with `cargo-dist` and pushes them to itch with `butler`; Steam depots from 0.3. The
@@ -571,19 +571,6 @@ Edition 0.0's plan queue is built up to `sound`; the playtest plans (`play-fixes
 `log-colour` (Feel, 0.1's "the log groups and colours what matters", pulled forward on the owner's ask): line classes, bands, the causal rail, wrapped lines; slices 1–3 `development`, in order. Built.
 
 CI (Automation, step 1) is agent work that runs beside these and waits on none of them.
-
-`opencode-harness` (agent work, 2026-12-05) is written and comes first of it: dispatching every
-slice from an OpenCode main session to a model the owner's OpenCode Go or Zen account pays for, so
-no slice spends the Claude subscription. Slices 1 `mechanical`, 2 `design` in the main session,
-then 5 and 6 `mechanical` any time, 3 and 4 `development`, and 7 `design`, the trial of which Go
-model carries a development slice; 1 before 2.
-
-`slice-fanning` (agent work, 2026-12-05) goes with it and answers what the harness move cannot: of
-168 tagged slices only 10% are `mechanical`, so dispatching those alone saves almost nothing. A
-`spec` child writes a development slice's sites and code out so it becomes mechanical, every open
-slice says what it `Needs:`, and `scripts/plans.sh --ready` names what can be built now. Slices 1
-`development`, 2, 3, 5 and 7 `mechanical`, 4 and 6 `design`; 6 fans writing children into worktrees
-of their own, which the owner allowed on 2026-12-05.
 
 From the 2026-11-28 balance report, two plans, dispatched on a Sonnet main session:
 

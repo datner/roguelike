@@ -29,7 +29,7 @@ const REF_PATTERN = /^[A-Za-z0-9._/~^@{}-]+$/;
 const GROUPS = ["docs", "lint", "tests", "full"] as const;
 const STEPS = [
   "fmt", "map", "memory-index", "plan-status", "decisions", "boundary", "connections", "plans",
-  "links", "glossary", "skills", "slice-budget", "rules", "clippy", "test-data", "test", "nudge", "kb-eval",
+  "links", "glossary", "skills", "rules", "clippy", "test-data", "test", "nudge", "kb-eval",
 ] as const;
 
 const parameters = Type.Object({

@@ -1,4 +1,4 @@
-//! The ring a blow sends out from a creature with `Ripples` (`Fx::Ripple`, docs/plans/ripple.md), shaped after opencode's `go-upsell-art.ts`: slow and faint, a soft crest and a long tail, coloured flat a terminal cell at a time, pushing the glyphs it crosses. A pure function of the distance and the time since the blow, so several add up. It is no light (the owner's ruling), so it is not shaded by any.
+//! The ring a blow sends out from a creature with `Ripples` (`Fx::Ripple`, docs/plans/ripple.md): slow and faint, a soft crest and a long tail, coloured flat a terminal cell at a time, pushing the glyphs it crosses. A pure function of the distance and the time since the blow, so several add up. It is no light (the owner's ruling), so it is not shaded by any.
 
 use std::time::Duration;
 

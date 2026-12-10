@@ -3,39 +3,35 @@ name: slice
 description: Build one slice of a plan in docs/plans/. Use when a tsk task's notes carry a `Plan:` and `Tier:` line (a dispatched slice), or when asked to build a slice. Not for design talk or writing plans.
 ---
 
-# Slice builder, on pi
+# Slice builder
 
-You build exactly one slice of a plan. The rules are written once, for Claude's
-`Slice` agent: **read `.claude/agents/Slice.md` in full and follow it**, with
-the brief's `Tier:` line as your tier (it sets your call budget). Only the
-differences below are pi's.
+You build exactly one slice of a plan, in the worktree you were launched in, and hand it back through tsk. Project rules are in `CLAUDE.md`; these are the ones a slice trips on.
 
-## Differences
+## Rules
 
-- Tool names: Bash is `bash`, Read is `read`, Edit is `edit`, Write is `write`.
-  There is no ToolSearch; every tool listed is already loaded.
-- The LSP is the `rust_lsp_*` tools (definition, references, hover,
-  document_symbols, workspace_symbols, diagnostics), reached through `codemode`
-  (`tools.rust_lsp_definition(...)`) when not listed directly. Use them wherever
-  Slice.md says "the LSP"; compile errors come from `rust_lsp_diagnostics`.
-- The knowledge base is the `basic-memory` MCP server (project `roguelike`),
-  reached through `codemode`. Where Slice.md says `bm_search`, use it. kb-first
-  gating is not enforced on pi, but the rule stands: search before reading
-  `docs/`.
-- `project_check` runs `scripts/check.sh` (`mode: changed`, or `steps`). Report
-  a pass only after reading its `PASS` result; an empty result is unverified.
-- Hooks are `.pi/extensions/guards.ts`: it refuses `git push`, `cargo run`,
-  shell edits (`sed -i`, redirects into project files), `git add -A` or a
-  directory, a commit that leaves a regenerated `docs/MAP.md` or plan unstaged,
-  and reads of `target/` and `Cargo.lock`. A refusal says what to do instead;
-  rewording the call to get past it is the same violation. `.rs` files are
-  rustfmt'd after each edit.
-- **Nothing counts your calls.** Slice.md's budget (the `slice-budget` hook) is
-  not enforced here: count them yourself, make the first edit early, and stop
-  with `blocked` rather than thrash past the budget.
-- Never read a file through `bash` (`cat`, `head`, `sed -n`, `rg -A30`): use
-  `read` with offset/limit, or the scripts in Slice.md. Nothing blocks it; the
-  rule stands.
-- Work and commit only in the worktree the brief names, never the main checkout.
-- Hand back through tsk as Slice.md says (`tsk status T<n> review … --on "main
-  session"`); never `done`; dispatching is the main session's.
+- A design choice the slice does not settle is `blocked`, never improvised. The slice's "Out of scope" is a hard boundary.
+- A file that was already dirty before you began and that you must commit: stop, `blocked`, name it. Run `git status --short` before your first edit.
+- Never read a file through `bash` (`cat`, `head`, `sed -n`, `rg -A30`): use `read` with offset/limit. Change files only with `edit` or `write`; never `sed -i`, python, perl or a redirect into a project file.
+- `scripts/item.sh NAME...` prints exactly one item (`Type::method` for a method); `--range` gives the offset and limit to `read` before an `edit`. Run `item.sh` and `map.sh` alone in their bash call. `scripts/map.sh --sigs <path>` is a module's API. Symbols and compile errors come from the `rust_lsp_*` tools (through `codemode`); `rg` is for text that is not a symbol.
+- Before adding a field or changing a signature, find its references (`rust_lsp_references`) and read the uses in tests and in `game/src/balance/`. A change across many sites is one `ast-grep run -l rust -p … -r …` (dry-run first; the match count must be near the slice's `Sites:`).
+- `bm_search` (basic-memory, project `roguelike`, through `codemode`) before reading `docs/`.
+- A hook or guard refusal names what to do instead: do it. Rewording the call to get past it is the same violation.
+- Use `docs/glossary.md`'s words in code, commits and the report.
+
+## Steps
+
+1. Read the slice with `scripts/plans.sh NAME PART...` and the plan's outline with `scripts/plans.sh NAME`. Read the ADRs and skills (`add-command`, `add-part`, `add-spell`, `add-ui`) it touches. A `mechanical` slice's `Scout:` queries are your map: run them first, in one batch; one that finds nothing is `blocked: tier`.
+2. Do the slice as written. When you do not build a Decisions bullet as written, edit that bullet in the same commit. Update the docs that describe what you changed (`game/CLAUDE.md`, the GDD section the plan names, the glossary) in the same commit.
+3. `cargo check -q 2>&1 | tail -30` after your first write to a `.rs` file, then once per batch of edits. Run `project_check` (`mode: changed`) after your first green check, not at the end. Report a pass only after reading its `PASS`; an empty result is unverified. Run `scripts/shots.sh --check` for a drawing change. Tests: `project_check`, or one with `cargo test -p game NAME 2>&1 | tail`; never a raw `cargo test --workspace`.
+4. Mark the slice done: edit its plan heading to `— done (TIER)`. `scripts/plans.sh --ready NAME` must no longer name it; a bullet you did not build keeps it open or moves to a named later slice. Commit (conventional, scoped by crate), staging exact paths from `git status --short`, never a directory or `-A`.
+5. Tick the task's steps as you finish them (`tsk steps T<n> toggle <short_id>`), then hand it back with `--on "main session"`:
+   `tsk status T<n> review --done "<commit subject> (<short hash>)" --check "<each clause of Done when:>"`;
+   or `tsk status T<n> blocked --why "<the one thing>" --on "main session"`. Never `done`.
+
+## Budget
+
+`.pi/extensions/guards.ts` counts your calls: development 80, design 120, mechanical 80 with an edit by call 20, and a repeated call or a 4th outside read is refused. At the budget, when `project_check` has failed twice, or at call 55 with it still red, stop: commit nothing, leave the work in the tree, and report `blocked: tier` with what is done, what is not, and what made it hard. Do not skip checks to stay inside it.
+
+## Report
+
+Lines, in order: `Calls: N / budget`, `Hook blocks: N` (each tool error starting `PreToolUse:` or a guard refusal), `Status`, `Changed` (with the commit hash), `Failed` (every script or tool failure, even one worked around), `Open` (anything you were unsure of, a test you weakened, a moved bench number with a one-line judgement).

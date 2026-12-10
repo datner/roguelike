@@ -19,7 +19,7 @@ The Stillness's guardian answers every blow with something to see. Look only: no
 - [decision] **A `Ripples` part, and `Fx::Ripple` from `Damage`'s Do.** Every blow, shot or spell that reaches a creature with the part, absorbed or not; not a bleed, a fall or a miss. The effect carries its tile, so a killing blow still ripples.
 - [decision] **The ring is not light.** The owner ruled that it may brighten ground with no source (look rules 4 and 5 are about light), because the game may look cool.
 - [decision] **One pale cool colour**, not a phase's: nothing in the Stillness is warm but the held light. The numbers are in `gui/src/ripple.rs`.
-- [decision] **The shape is the reference's** (opencode's `go-upsell-art.ts`): a soft crest and long tail, slow and faint, flat per half-tile column like a terminal cell. The owner found a bright half-second flash nothing like it.
+- [decision] **The shape is a soft crest and a long tail.** Slow and faint, flat per half-tile column like a terminal cell. The owner found a bright half-second flash nothing like it.
 - [decision] **One ring a blow, and it pushes the glyphs outward** (the gravitational wave), not the reference's train of three that moves nothing: the owner's ruling.
 - [decision] **No key cuts a ring**; it plays on the frame clock apart from the turn's motions. Motion off (F3, `--still`) draws none.
 - [decision] **`gui --bottom` is a flag, not a key**, so play never reaches it. Its game is never saved.

@@ -77,7 +77,7 @@ export default function boardWatch(pi: ExtensionAPI) {
         pi.sendMessage(
           {
             customType: "board-watch",
-            content: `T${row.number} (${row.title}) is ${row.status} on the main session. Audit it against .claude/agents/Slice.md, then land it and \`tsk edit T${row.number} --on owner\`.\n${text}`,
+            content: `T${row.number} (${row.title}) is ${row.status} on the main session. Audit it against .pi/skills/slice/SKILL.md, then land it and \`tsk edit T${row.number} --on owner\`.\n${text}`,
             display: true,
           },
           { triggerTurn: true, deliverAs: "followUp" },

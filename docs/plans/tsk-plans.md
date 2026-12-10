@@ -31,7 +31,7 @@ stays the place an agent reads its procedure from.
 - [decision] A slice agent hands back with `--on "main session"`; after the audit the main session runs `tsk edit T<n> --on owner`, so the review then waits on the owner (the coordinator skill's step 8).
 - [decision] A slice's heading `— done` and its task's `review` together are the normal state after a commit: the plan records what was built, the board waits on the owner's approval. `--drift` reports it as "awaiting approval", not as an error.
 - [decision] `check.sh` never calls tsk: the board is the owner's machine state and absent in `nix flake check`. `--lint` checks only the `Task:` line's form; `--board` and `--drift` run by hand, and their `--test` runs against a scratch store.
-- [decision] v1 does not dispatch through `tsk dispatch`: the `subagent` flow with its per-tier models stays, and tasks stay unassigned. Why: `tsk dispatch` makes its own worktree and prompt and launches one fixed command per profile, with no per-tier model. Superseded by pi-harness: --board assigns the tier's pi profile.
+- [decision] Dispatch is `tsk dispatch`, to the pi profile `--board` assigns from the slice's tier (`pi-harness`).
 - [decision] `scripts/plans.sh` passes `--state-dir "$PLANS_TSK_STATE_DIR"` to every tsk call when that variable is set, and reads plans from `${PLANS_DIR:-docs/plans}`. Why: the tests must never touch the owner's board or plans.
 
 ## Slices
@@ -327,7 +327,6 @@ Done when: every open slice in `docs/plans/` has a `Task:` line, `tsk list --all
 
 ## Out of scope
 
-- Dispatching through `tsk dispatch` and a tier → agent profile table (`claude`, `opencode`, `pi`): open for the owner, once v1 has been used.
 - Done slices on the board, and marking a slice done from the board: the heading is set at commit.
 - tsk steps for slice bullets.
 - A `--board` run from a hook or from `check.sh`.
@@ -339,5 +338,3 @@ Exempt: tooling for tracking plans on the tsk board; builds no game system.
 ## Relations
 
 - part_of [[Plans]]
-- relates_to [[slice-fanning]]
-- relates_to [[opencode-harness]]

@@ -18,7 +18,7 @@
 #   nudge reruns game's tests on moved numbers and is the slowest step by far, so it runs only
 #   when named (`nudge` or `full`): after adding or changing game tests that read content, and
 #   at a gate. Each step prints the seconds it took.
-#   steps:  fmt map memory-index plan-status decisions boundary connections plans links skills slice-budget rules
+#   steps:  fmt map memory-index plan-status decisions boundary connections plans links skills rules
 #           clippy test-data test nudge kb-eval
 #   kb-eval runs scripts/kb-eval.sh, the search question set; like nudge it runs only when named
 #   (`kb-eval` or `full`), since it measures the docs, not the code.
@@ -27,10 +27,10 @@ cd "$(dirname "$0")/.."
 
 MAX_LINES=${CHECK_MAX_LINES:-120}
 
-STEPS=(fmt map memory-index plan-status decisions boundary connections plans links glossary skills slice-budget rules clippy test-data test nudge kb-eval)
+STEPS=(fmt map memory-index plan-status decisions boundary connections plans links glossary skills rules clippy test-data test nudge kb-eval)
 declare -A STEP_GROUPS=(
   [docs]="map memory-index plan-status decisions connections plans links glossary skills"
-  [lint]="fmt map memory-index plan-status decisions boundary connections plans links glossary skills slice-budget rules clippy test-data"
+  [lint]="fmt map memory-index plan-status decisions boundary connections plans links glossary skills rules clippy test-data"
   [tests]="test"
   [full]="${STEPS[*]}"
 )
@@ -268,8 +268,6 @@ run links    scripts/links.sh
 run glossary scripts/glossary.sh
 # Skills are followed blindly, so a renamed file or function must not leave one pointing at nothing.
 run skills   scripts/skills.sh
-# .claude/hooks/slice-budget.sh: the Slice agent's guards, against synthetic hook inputs.
-run slice-budget scripts/test-slice-budget.sh
 # Tests reach the shipped data only through `testkit::data()`, which the nudge can redirect
 # (docs/plans/content-free-tests.md); front and gui tests use fixtures/data.
 test_data() {

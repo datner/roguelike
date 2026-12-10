@@ -1,31 +1,23 @@
 #!/usr/bin/env bash
 # scripts/friction.sh — how often agents trip on the hooks, from Claude Code's
-# transcripts of this project and OpenCode's sessions (main sessions and their
-# subagents).
+# transcripts of this project.
 #
-#   scripts/friction.sh [N]            the last N sessions of each harness (default
-#                                      5): one row each, then blocks per hook over
-#                                      all of them; sym: definition rgs (blocked
-#                                      or noted; OpenCode counts blocked only),
-#                                      chain: mean search calls right after one
+#   scripts/friction.sh [N]            the last N sessions (default 5): one row
+#                                      each, then blocks per hook; sym: definition
+#                                      rgs (blocked or noted), chain: mean search
+#                                      calls right after one
 #   scripts/friction.sh --blocks [N]   every blocked command in them, by hook
-#   scripts/friction.sh --session ID   one session (an id prefix is enough);
-#                                      Claude's first, else OpenCode's (ses_…)
+#   scripts/friction.sh --session ID   one session (an id prefix is enough)
 #
 # Why: a hook or tool change is judged by whether blocks went down, not by how
 # the last session felt. Blocks are tool results refused by a PreToolUse hook;
 # other errors (an Edit that missed, a failing command) count as errors only.
-# OpenCode's refusals come from .claude/state/opencode-blocks.jsonl (main
-# checkout), matched to the export's tool errors; its sessions come from
-# `opencode session export`, read-only.
 set -euo pipefail
 
-# Both sources are found from the main checkout, whichever checkout this runs
-# in: a worktree has its own transcript slug, but OpenCode's plugin writes the
-# refusal log in the main checkout and `opencode session list` is per project.
+# Found from the main checkout, whichever checkout this runs in: a worktree has
+# its own transcript slug.
 main=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
 dir="$HOME/.claude/projects/$(tr / - <<<"$main")"
-blocks_file="$main/.claude/state/opencode-blocks.jsonl"
 
 mode=table n=5 only=
 while (($#)); do
@@ -33,106 +25,17 @@ while (($#)); do
     --blocks) mode=blocks ;;
     --session) only=$2; shift ;;
     [0-9]*) n=$1 ;;
-    *) sed -n '2,12s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+    *) sed -n '2,10s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
   esac
   shift
 done
 
-# OpenCode: `opencode session export` is mapped onto Claude's transcript shape
-# (assistant tool_use, user tool_result with is_error) in a temp tree laid out
-# like a Claude project dir, so the filters below read both alike. A tool error
-# the plugin logged as a refusal (same session and message) gets the refusing
-# hook's `hooks/NAME.sh` appended, as Claude's own result text carries it.
-tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
-blocks_json=$({ jq -s '.' "$blocks_file" 2>/dev/null; } || echo '[]')
-[[ -n $blocks_json ]] || blocks_json='[]'
-
-# The refusing hook of a log line: the plugin writes `hook`; lines from before
-# it did are told by their message, each of which one hook script owns.
-hook_of='
-  def hook_of: .hook // (.message | if test("is a read of it|go alone in a Bash|context of") then "block-bash-file-reads"
-    elif test("knowledge base first") then "kb-first"
-    elif test("nothing changed since|Budget") then "slice-budget"
-    elif test("regenerated docs/MAP") then "block-unstaged-generated"
-    elif test("through the shell") then "block-shell-edits"
-    elif test("lines a Read") then "limit-source-reads"
-    elif test("is not allowed here") then "block-opencode-denied"
-    elif test("stages more than") then "block-git-add-dirs"
-    else "unknown" end);'
-
-oc_norm=$hook_of'
-  def tool: {shell: "Bash", read: "Read", edit: "Edit", write: "Write", grep: "Grep", glob: "Glob", patch: "Edit", subagent: "Task"};
-  def sec: (. / 1000 | floor | todate);
-  .info.id as $sid
-  | .messages[] | select(.type == "assistant")
-  | ([.content[]? | select(.type == "tool")] ) as $tools
-  | {type: "assistant", timestamp: (.time.created | sec),
-     message: {model: .model.id, content: [$tools[] | {type: "tool_use", id, name: (tool[.name] // .name),
-       input: (.state.input // {} | if .path then . + {file_path: .path} else . end)}]}},
-    ($tools[] | select(.state.status == "error") | .state.error.message as $m
-      | ($blocks | map(select(.session == $sid and .message == $m)) | first) as $b
-      | {type: "user", message: {content: [{type: "tool_result", tool_use_id: .id, is_error: true,
-          content: ($m + (if $b then " [hooks/\($b | hook_of).sh]" else "" end))}]}})'
-
-# One session and its subagents (found through the main one's `subagent` calls)
-# into $2 and ${2%.jsonl}/subagents/, the layout files_of reads.
-oc_load() {
-  local id=$1 out=$2 sub=${2%.jsonl}/subagents cur raw child dest seen=" "
-  local queue=("$id")
-  mkdir -p "$sub"
-  while ((${#queue[@]})); do
-    cur=${queue[0]}
-    queue=("${queue[@]:1}")
-    [[ $seen == *" $cur "* ]] && continue
-    seen+="$cur "
-    raw=$(opencode session export "$cur" 2>/dev/null) || continue
-    dest=$sub/$cur.jsonl
-    [[ $cur == "$id" ]] && dest=$out
-    jq -c --argjson blocks "$blocks_json" "$oc_norm" <<<"$raw" >"$dest" 2>/dev/null || continue
-    while read -r child; do
-      [[ -n $child ]] && queue+=("$child")
-    done < <(jq -r '.. | objects | select(.name? == "subagent") | .state.metadata.sessionID? // empty' <<<"$raw")
-  done
-  [[ -s $out ]]
-}
-
-have_oc=
-command -v opencode >/dev/null && have_oc=1
-
-# "mtime<space>path" per session, newest first after the sort.
-claude_sessions() {
-  [[ -d $dir ]] || return 0
-  if [[ -n $only ]]; then
-    fd -d1 -e jsonl "^$only" "$dir" | head -n1 | sed 's/^/0 /'
-  else
-    # fd has no sort.
-    fd -d1 -e jsonl . "$dir" -x stat -c '%Y %n' | sort -rn | head -n "$n"
-  fi
-}
-oc_sessions() {
-  [[ -n $have_oc ]] || return 0
-  local list id upd
-  list=$(opencode session list --format json -n 1000 2>/dev/null) || return 0
-  if [[ -n $only ]]; then
-    # A prefix of a top-level session, or a full id (a subagent's, say).
-    id=$(jq -r --arg p "$only" 'map(select(.id | startswith($p)) | .id) | first // empty' <<<"$list")
-    # A subagent is not in the list; the refusal log knows the ones that were refused.
-    [[ -n $id ]] || id=$(jq -r --arg p "$only" 'map(select(.session | startswith($p)) | .session) | first // empty' <<<"$blocks_json")
-    [[ -n $id ]] || { [[ $only == ses_* ]] && id=$only; }
-    [[ -n $id ]] && oc_load "$id" "$tmp/$id.jsonl" && echo "0 $tmp/$id.jsonl"
-    return 0
-  fi
-  jq -r --argjson n "$n" '.[:$n][] | "\(.id) \(.updated / 1000 | floor)"' <<<"$list" | while read -r id upd; do
-    oc_load "$id" "$tmp/$id.jsonl" && echo "$upd $tmp/$id.jsonl"
-  done
-}
-
-claude=$(claude_sessions)
-if [[ -n $only && -n $claude ]]; then
-  sessions=$(cut -d' ' -f2- <<<"$claude")
+[[ -d $dir ]] || { echo "friction.sh: no session matches" >&2; exit 1; }
+if [[ -n $only ]]; then
+  sessions=$(fd -d1 -e jsonl "^$only" "$dir" | head -n1)
 else
-  sessions=$({ echo "$claude"; oc_sessions; } | grep . | sort -rn | cut -d' ' -f2-) || true
+  # fd has no sort.
+  sessions=$(fd -d1 -e jsonl . "$dir" -x stat -c '%Y %n' | sort -rn | head -n "$n" | cut -d' ' -f2-)
 fi
 [[ -n $sessions ]] || { echo "friction.sh: no session matches" >&2; exit 1; }
 
@@ -201,5 +104,3 @@ done <<<"$sessions"
 echo
 echo "blocks per hook:"
 grep -v '^$' <<<"$all" | sort | uniq -c | sort -rn || echo "  none"
-# The log covers every OpenCode session, the table only the ones listed above.
-jq -r "$hook_of"'"opencode-blocks.jsonl: \(length) refusals logged in all, \(map(hook_of) | group_by(.) | map("\(.[0]) \(length)") | join(", "))"' <<<"$blocks_json"

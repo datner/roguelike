@@ -3,15 +3,14 @@
  *
  * The rules live once, in .claude/hooks/*.sh. This extension feeds pi's tool
  * calls to them in Claude Code's hook shape ({tool_input: …}) and honours
- * exit 2 as a refusal, as .opencode/plugins/harness.js does. Only the rules
+ * exit 2 as a refusal. Only the rules
  * that came from a real incident are kept (see docs/plans/agent-tooling.md);
  * the token-economy nudges (kb-first, limit-source-reads, lsp-for-symbols,
- * block-bash-file-reads) and slice-budget are deliberately not ported:
+ * block-bash-file-reads) are deliberately not ported:
  * pi's read truncates itself, and a dispatched builder is its own session.
  *
  * - bash: block-shell-edits, block-git-add-dirs, block-unstaged-generated,
- *   and block-opencode-denied (run as HARNESS=opencode: it is the `git push`,
- *   `cargo run` and denied-reads rule, not opencode-specific in effect).
+ *   and block-denied (the `git push`, `cargo run` and denied-reads rule).
  * - read: the same denied-reads rule (target/, Cargo.lock, …).
  * - edit/write: rustfmt-edited, after the edit.
  *
@@ -39,7 +38,7 @@ const BASH_HOOKS = [
   "block-shell-edits.sh",
   "block-git-add-dirs.sh",
   "block-unstaged-generated.sh",
-  "block-opencode-denied.sh",
+  "block-denied.sh",
 ] as const;
 
 type HookResult = { code: number; stderr: string };
@@ -50,7 +49,7 @@ function runHook(root: string, hook: string, toolInput: Record<string, unknown>)
   return new Promise((resolve) => {
     const child = spawn("bash", [script], {
       cwd: root,
-      env: { ...process.env, CLAUDE_PROJECT_DIR: root, HARNESS: "opencode" },
+      env: { ...process.env, CLAUDE_PROJECT_DIR: root },
       stdio: ["pipe", "ignore", "pipe"],
     });
     let stderr = "";
@@ -143,7 +142,7 @@ export default function guardsExtension(pi: ExtensionAPI) {
     if (isToolCallEventType("bash", event)) {
       checks = BASH_HOOKS.map((hook) => [hook, { command: event.input.command }]);
     } else if (isToolCallEventType("read", event)) {
-      checks = [["block-opencode-denied.sh", { file_path: path.resolve(root, event.input.path) }]];
+      checks = [["block-denied.sh", { file_path: path.resolve(root, event.input.path) }]];
     }
 
     for (const [hook, input] of checks) {

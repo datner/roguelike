@@ -9,7 +9,7 @@ open_slices: 0
 # Plan: slice guards that catch thrashing, not a count
 
 Summary: The Slice budget hook stops Haiku on signs of thrashing (no edit by call 20, the same call repeated) and stops every tier on tangents outside the repo, instead of capping Haiku at 40 calls.
-Read first: `docs/plans/README.md` (Tiers), `.claude/agents/Slice.md` (rule 6), `.claude/hooks/slice-budget.sh`.
+Read first: `docs/plans/README.md` (Tiers), `.pi/extensions/guards.ts`.
 
 ## Goal
 
@@ -43,7 +43,7 @@ ignored a changed-on-disk notice to save a call). Guard each worst case by its o
 - [decision] State stays in one file per agent id under `$TMPDIR/slice-budget/` (now a directory per id: count, first-edit flag, outside-read count, read keys, recent commands).
 - [decision] Every block is appended as one JSON line to `.claude/state/slice-guards.jsonl` (gitignored): time, agent id, model, guard, call number.
 - [why] Blocks are logged to a file because judging the guards after the fact means joining each trip with what came next (the next tier's calls, whether the left work was kept, a plan fix), and `$TMPDIR` does not survive a reboot. A trip whose next tier kept the work and finished in under 15 calls with no plan change was a false alarm; a run never tripped whose work the audit or a later commit had to fix was a miss. The `tool-friction` skill does the joining.
-- [decision] Faulty work is caught by verification, not by the hook: a tool-decided `Done when:` and the main session's audit of the transcript (memory: Audit agent transcripts).
+- [decision] Faulty work is caught by verification, not by the hook: a tool-decided `Done when:` and the main session's audit of the transcript.
 
 ## Slices
 
@@ -83,4 +83,3 @@ Exempt: agent tooling; builds no game system.
 
 - part_of [[Plans]]
 - relates_to [[Slices by tier]]
-- relates_to [[Audit agent transcripts]]
