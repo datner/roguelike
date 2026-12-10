@@ -1,45 +1,66 @@
 # Roguelike — Caves of Qud-inspired, Rust, terminal-looking window
 
+Every line here is a rule the owner wrote after a session broke it. Each one says what breaking it costs. None is a style preference, and none is out of date: if a line looks wrong, say so and fix it in this file in the same turn. Never quietly work around it.
+
+## How to work with the owner
+
+- **Act, don't narrate.** Read what you need, change it, run the check, report. A long run of lookups with no change is churn; once you know enough to act, act or ask one question.
+- **Never invent a tool's feature.** Before proposing a flag, setting or config key of `tsk`, `pi`, `rex`, `basic-memory` or any CLI, find it in its `--help` or docs. Proposing a fix that doesn't exist wastes the owner's turn and their trust.
+- **Read the config before calling something missing.** The owner's setup lives in `~/.config/nix-darwin/home.nix` (agent profiles, the tsk config, shell env), including uncommitted drafts. A gap you report may already be solved there.
+- **Never wrap a tool in a script to get around it.** A `scripts/dispatch.sh` around `tsk dispatch` is a failure, not a fix. If a tool fights the process, say what it lacks and fix its config, or tell the owner the tool is the problem.
+- **Shell calls start in the repo root** (the main checkout, or your worktree). Never `cd` into it.
+- **Use the dedicated tools.** Read files with `read`, never `cat`/`sed`/`head` (the guards refuse them). Symbols come from the LSP (`rust_lsp_*` in codemode, `lsp` for TS). Batch independent lookups in one `codemode` call.
+
 ## Commands
 
-Every shell call already starts in the repo root (the main checkout, or your worktree): never `cd` into it. The direnv dev shell is loaded in the main checkout; no `nix develop` prefix. A fresh worktree needs `direnv allow` first.
+The direnv dev shell is loaded in the main checkout; no `nix develop` prefix. A fresh worktree needs `direnv allow` first.
 
-- `scripts/check.sh` before saying you're done (quiet on success, prints each failed step). A slice runs `--changed`; a plan's last slice runs it whole; `full` adds `nudge` (tests on moved numbers, slow): after changing game tests that read content, and at a gate. Narrow with `docs`, `lint`, `tests` or a step name.
-- One test: `cargo test -p game <test_name>`. Never read test or build output whole; pipe it into `tail`.
-- `docs/MAP.md` is generated (`scripts/map.sh`); `check.sh` rewrites a stale one: commit it with the change.
-- Game tests load `data/` through `testkit::data()` and never pin its numbers; `front`/`gui` tests and shots load the frozen `fixtures/data/` (`scripts/fixtures.sh`, only when the data's format changes).
-- After changing numbers in content, combat, skills or techniques: `cargo balance` (~20 s), commit `bench/report.*` with it, mention moved numbers. `--full` (minutes) only for a balance report, never as a check. Options: the header of `bench/src/main.rs`.
-- Drawing: `scripts/shots.sh --check` after any drawing change, commit `--update`d references with it; render only the shots a change touches, cropped (an image costs about width × height / 750 tokens).
+- `scripts/check.sh` (or the `project_check` tool) before saying you're done. It is quiet on success and prints each failed step. A slice runs `--changed`; a plan's last slice runs the whole check. `full` adds `nudge` (tests on moved numbers, slow): run it after changing game tests that read content, and at a gate. Narrow with `docs`, `lint`, `tests` or a step name.
+- One test: `cargo test -p game <test_name>`. Pipe test and build output into `tail`; the whole output buries the failure and costs thousands of tokens.
+- `docs/MAP.md` is generated (`scripts/map.sh`); `check.sh` rewrites a stale one. Commit it with the change.
+- Game tests load `data/` through `testkit::data()` and never pin its numbers. `front`/`gui` tests and shots load the frozen `fixtures/data/`. Refresh it with `scripts/fixtures.sh`, and only when the data's format changes.
+- After changing numbers in content, combat, skills or techniques: run `cargo balance` (~20 s), commit `bench/report.*` with it, and report which numbers moved. `--full` takes minutes: only for a balance report, never as a check.
+- Drawing: run `scripts/shots.sh --check` after any drawing change, and commit `--update`d references with it. Render only the shots a change touches, cropped (an image costs about width × height / 750 tokens).
 - `nix flake check` sees only tracked files: `git add -N` new ones first.
 - **Never run `gui`** (`cargo run -p gui`): it opens a window and hangs the shell. Verify with `game` tests, flows by driving a `front::Session`, drawing with `scripts/shots.sh`.
 
 ## Finding things
 
-- How the game works, why it is built so, where something is decided: `bm_search` (project `roguelike`) first, answered from the hits' sections. Code checks or fills a gap, and a gap or contradiction found there is fixed in the doc the same turn.
-- Symbols: the LSP (`workspaceSymbol`, `goToDefinition`, `findReferences`); compile errors from its diagnostics.
-- Read part of a file, never a whole one you aren't editing: plans with `scripts/plans.sh [NAME [PART...]]`, long docs with `scripts/doc.sh FILE [PART...]`, a module's API with `scripts/map.sh --sigs <path>`, one item with `scripts/item.sh NAME [PATH]`; before an Edit, Read only its `scripts/item.sh --range NAME`. Run `item.sh` and `map.sh` alone in their Bash call.
+- How the game works, why it is built so, where something is decided: search the knowledge base first (below). Answer from the hits' sections. Code checks or fills a gap; a gap or contradiction you find gets fixed in the doc the same turn, or the next session hits it again.
+- Read part of a file, never a whole one you aren't editing:
+  - plans: `scripts/plans.sh [NAME [PART...]]`
+  - long docs: `scripts/doc.sh FILE [PART...]`
+  - a module's API: `scripts/map.sh --sigs <path>`
+  - one item: `scripts/item.sh NAME [PATH]`; before an edit, read only its `scripts/item.sh --range NAME`.
+
+  Run `item.sh` and `map.sh` alone in their Bash call.
 
 ## Knowledge base
 
-`docs/` is the basic-memory project `roguelike`; `.mcp.json` loads a server restricted to it (`mcp__basic-memory__bm_*`): use those. Load the `knowledge-base` skill before writing to it or for its search filters. Memory is what the owner has taught about working here, one note each in `docs/memory/`; save a correction or confirmed approach there.
+`docs/` is the basic-memory project `roguelike`; pass `project: "roguelike"` on every call. In pi, call `tools.mcp__basic_memory__bm_search` / `bm_read` from codemode; in Claude Code, the `mcp__basic-memory__bm_*` tools. Load the `knowledge-base` skill before writing to it or for its search filters.
+
+Memory is what the owner has taught about working here, one note each in `docs/memory/`. Read `docs/memory/README.md` at the start of a session (Claude Code imports it below; pi does not). When the owner corrects you or confirms an approach, save it there; otherwise the next session repeats the mistake.
 
 @docs/memory/README.md
 
 ## Sessions
 
-Plans in `docs/plans/` carry the state; a job is a design discussion ending in a plan, or one slice of one.
+Plans in `docs/plans/` carry the state. A job is a design discussion ending in a plan, or one slice of one.
 
-- Dispatch a slice with `tsk dispatch T<n>`: its assignee, the tier's pi profile (`docs/plans/README.md`, Tiers), builds it under the `slice` skill. Tag every slice with its tier. Never build a slice in the main session.
-- On `blocked: tier`, settle the plan's open question, then send it one tier up with the report; split one that trips out of `design`.
-- A brief is the plan name and slice plus what the plan can't know (earlier departures, what was tried); a `mechanical` slice's also carries its `Scout:` queries. The main session never scouts.
-- Dispatching a written plan's slices (send, review the report, audit, commit, re-tier) is Sonnet's; design talk, writing a plan, and a `blocked: tier` question the plan leaves open are Opus's. A Sonnet main session that meets an Opus job stops and hands off. Every handoff prompt (`Next: /clear`) starts with its model line: `/model sonnet` or `/model opus`.
+- Dispatch a slice with `tsk dispatch T<n>`, nothing else. Its assignee, the tier's pi profile (`docs/plans/README.md`, Tiers), builds it under the `slice` skill. The builder starts from `origin/main`, so it sees only what the owner has pushed. Tag every slice with its tier. Never build a slice in the main session: that spends the expensive model on work a cheaper tier was planned for.
+- On `blocked: tier`, settle the plan's open question, then send the slice one tier up with the report. Split a slice that trips out of `design`.
+- A brief is the plan name and slice plus what the plan can't know (earlier departures, what was tried). A `mechanical` slice's brief also carries its `Scout:` queries. The main session never scouts.
+- Sonnet dispatches a written plan's slices (send, review the report, audit, commit, re-tier). Opus handles design talk, writing a plan, and a `blocked: tier` question the plan leaves open. A Sonnet main session that meets an Opus job stops and hands off. Every handoff prompt (`Next: /clear`) starts with its model line: `/model sonnet` or `/model opus`.
 - Use `docs/glossary.md`'s words everywhere; a new concept gets its entry when its plan is written.
 
 ## Layout
 
 - `game/` simulation (`game/CLAUDE.md`); `front/` shared frontend logic, no drawing (`front/CLAUDE.md`); `gui/` the eframe frontend (`gui/CLAUDE.md`); `bench/` the balance bench; `data/` RON content.
-- `docs/gdd.md` how the game works, `docs/bible.md` how the world feels: read the parts a system or any player-facing text touches. Their `[Claude]` lines are not yet the owner's; build nothing costly on them.
-- `docs/look.md` the art direction: law for `gui`. `docs/roadmap.md` the order of plans; the next plan to write is under `Next`. `docs/events.md` how an action resolves; read it before touching resolution. `docs/decisions/` ADRs: read the relevant one before changing an invariant.
+- `docs/gdd.md` is how the game works and `docs/bible.md` how the world feels: read the parts a system or any player-facing text touches. Their `[Claude]` lines are not yet the owner's; build nothing costly on them.
+- `docs/look.md` is the art direction, law for `gui`.
+- `docs/roadmap.md` is the order of plans; the next plan to write is under `Next`.
+- `docs/events.md` is how an action resolves; read it before touching resolution.
+- `docs/decisions/` holds the ADRs; read the relevant one before changing an invariant.
 
 ## Invariants — do not break; if a task seems to require it, stop and ask
 
@@ -51,7 +72,7 @@ Plans in `docs/plans/` carry the state; a job is a design discussion ending in a
 
 ## Conventions
 
-- Dependencies go in root `[workspace.dependencies]`, used with `.workspace = true`; justify any new crate. APIs that moved (check `~/.cargo/registry`): rand 0.10 `rand::rng()`, `RngExt::random_range`; egui 0.37 `egui::Panel`, `App::ui`; hecs 0.11's query iterators.
+- Dependencies go in root `[workspace.dependencies]`, used with `.workspace = true`; justify any new crate. Some APIs have moved since your training (check `~/.cargo/registry`): rand 0.10 `rand::rng()`, `RngExt::random_range`; egui 0.37 `egui::Panel`, `App::ui`; hecs 0.11's query iterators.
 - No `unwrap`/`expect` in library code outside tests.
 - Doc-comment the _why_, not the what.
 - A prompt's "Out of scope" is a hard boundary: mention follow-ups instead.
@@ -61,6 +82,6 @@ Plans in `docs/plans/` carry the state; a job is a design discussion ending in a
 ## Finishing a task
 
 1. `scripts/check.sh` passes.
-2. README's Structure/Controls updated if user-visible behaviour changed; a new architectural decision gets an ADR.
-3. Commit without asking (never push). In a plan, mark the slice done first.
-4. Report: **Changed** (one line per file or area), **Left out**, **Follow-ups**, **Check**; leave out empty sections, no story. Explain a choice only if it departs from an ADR or from what was asked.
+2. README's Structure/Controls are updated if user-visible behaviour changed; a new architectural decision gets an ADR.
+3. Commit without asking; never push (the owner pushes). In a plan, mark the slice done first.
+4. Report: **Changed** (one line per file or area), **Left out**, **Follow-ups**, **Check**. Leave out empty sections, no story. Explain a choice only if it departs from an ADR or from what was asked.
