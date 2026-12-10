@@ -490,7 +490,9 @@ board_plan() {
       done
     fi
     ((${#afters[@]})) || afters=(--clear-after)
-    tsk_ edit "$task" --title "$num. $title" "${afters[@]}" >/dev/null || { echo "$name $num: tsk edit $task failed"; rc=1; }
+    # `dispatch` tracks no remote, so a builder starts from local main, not a stale origin/main.
+    git branch -f dispatch main >/dev/null 2>&1 || true
+    tsk_ edit "$task" --title "$num. $title" --base dispatch "${afters[@]}" >/dev/null || { echo "$name $num: tsk edit $task failed"; rc=1; }
   done <<<"$rows"
   fill_plan "$plan" || rc=1
   return $rc

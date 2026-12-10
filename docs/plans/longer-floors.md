@@ -45,6 +45,7 @@ This plan makes a floor richer, not longer to cross (the owner's words: "making 
 ### 1. Walk and cleared floors on the bench — open (development)
 
 Needs: none
+Task: T8
 
 Sites: `game/src/balance/floors.rs` (`FloorRun`, the bot's explore and travel branch, where a run of explore steps is counted as one keypress), `bench/src/floors.rs` (`FloorSummary` and the spread at `reached`, the Off target lines), the struct that loads `bench/targets.ron` (in `bench/src/`), `bench/targets.ron`, `docs/glossary.md`.
 
@@ -126,6 +127,7 @@ Done when: `cargo test -p game group_spacing 2>&1 | tail -4` shows `3 passed; 0 
 ### 4. The way back across the landing — open (development)
 
 Needs: none
+Task: T11
 
 Sites: `game/src/zone.rs` (new `place_stairs_up` after `place_stairs_down`); `game/src/dive.rs:build` (the `if found.is_landing(floor)` block after `near`); tests that take the stairs up where they arrive: `game/src/dive.rs` (5 `Ascend`s, `the descend` test asserting `StairsUp` at arrival ≈995, `only_landings_have_a_way_back_and_the_bottom_no_way_down` ≈1247), `game/src/time.rs` (2), `game/src/camp.rs` (1), `game/src/state.rs` `the_player_starts_on_the_stairs_up_nearest_the_centre` (≈1900), `front/src/session/tests.rs` (1); `front/src/text.rs` (the `Way back` text ≈598 and its tests ≈1286, ≈1298); `game/src/dungeon.rs` (`landing_every`'s doc: "stairs up to camp where you arrive"); `docs/gdd.md` (Dives: the way-landings rule); the shots.
 
@@ -142,6 +144,7 @@ Done when: the four new tests pass, every existing test passes, the shots are cu
 ### 5. Four more vaults — open (development)
 
 Needs: none
+Task: T12
 
 Sites: `data/vaults/` (new files), `docs/glossary.md` only if a new word arrives.
 
@@ -156,6 +159,7 @@ Done when: `cargo test -p game vault 2>&1 | tail -3` passes with the new files l
 ### 6. Floors tuned to the target — open (development)
 
 Needs: 1, 2, 3, 4, 5
+Task: T13
 
 Sites: `data/dungeons/Caves.ron`, `data/dungeons/Castle.ron`, `bench/report.*`, `docs/gdd.md` (Pacing's `Now:`), this plan's Decisions (the numbers chosen), `game/src/dungeon.rs` tests (one new test).
 
