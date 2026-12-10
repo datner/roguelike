@@ -51,7 +51,7 @@ reads_file() {
     -n | -c) [[ $name == head || $name == tail ]] && shift ;;
     -v | -F) [[ $name == awk ]] && shift ;;
     -?*) ;;
-    /dev/null) ;; # reads nothing, so it is no file operand
+    /dev/* | /tmp/* | /private/tmp/*) ;; # scratch output, not a project file
     *) ((n++)) ;;
     esac
   done

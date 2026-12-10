@@ -4,13 +4,16 @@
  * The rules live once, in .claude/hooks/*.sh. This extension feeds pi's tool
  * calls to them in Claude Code's hook shape ({tool_input: …}) and honours
  * exit 2 as a refusal. Only the rules
- * that came from a real incident are kept (see docs/plans/agent-tooling.md);
- * the token-economy nudges (kb-first, limit-source-reads, lsp-for-symbols,
- * block-bash-file-reads) are deliberately not ported:
- * pi's read truncates itself, and a dispatched builder is its own session.
+ * that came from a real incident are kept (see docs/plans/agent-tooling.md).
+ * block-bash-file-reads is one: the longer-floors builders (T8-T12) read
+ * whole plans and sources with `cat`, `sed -n` and `head`, their largest
+ * source of garbage context. limit-source-reads, kb-first and
+ * lsp-for-symbols stay out: pi's read truncates itself, and the others
+ * are nudges, not incidents. scripts/test-hooks.sh proves the shell rules.
  *
- * - bash: block-shell-edits, block-git-add-dirs, block-unstaged-generated,
- *   and block-denied (the `git push`, `cargo run` and denied-reads rule).
+ * - bash: block-shell-edits, block-bash-file-reads, block-git-add-dirs,
+ *   block-unstaged-generated, and block-denied (the `git push`, `cargo run`
+ *   and denied-reads rule).
  * - read: the same denied-reads rule (target/, Cargo.lock, …).
  * - edit/write: rustfmt-edited, after the edit.
  *
@@ -36,6 +39,7 @@ const ORIENTATION_CALLS = 20;
 
 const BASH_HOOKS = [
   "block-shell-edits.sh",
+  "block-bash-file-reads.sh",
   "block-git-add-dirs.sh",
   "block-unstaged-generated.sh",
   "block-denied.sh",

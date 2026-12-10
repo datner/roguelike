@@ -14,7 +14,8 @@ cmd=$(printf '%s' "$cmd" | sed -E "s/'[^']*'/Q/g; s/\"([^\"\\\\]|\\\\.)*\"/Q/g")
 why=
 if [[ $cmd =~ (^|[^[:alnum:]_.-])sed[[:space:]]([^|;&]*[[:space:]])?(-[a-zA-Z]*i|--in-place) ]]; then
   why="sed -i"
-elif [[ $cmd =~ (^|[^[:alnum:]_./-])(python3?|ruby|perl)([[:space:]]|$) ]]; then
+# A path prefix (`/usr/bin/python3`) is the same interpreter.
+elif [[ $cmd =~ (^|[^[:alnum:]_.-])(python3?(\.[0-9]+)?|ruby|perl)([[:space:]]|$) ]]; then
   why="${BASH_REMATCH[2]}"
 elif [[ $cmd =~ (\>\>?|tee([[:space:]]+-a)?)[[:space:]]*([^[:space:]|;&\<\>]+) ]]; then
   target=${BASH_REMATCH[3]}
