@@ -100,9 +100,9 @@ judges it when the slice is written; the main session sends the slice to that mo
 
 | Tier | Model | A slice is this when | Stops and reports at |
 | --- | --- | --- | --- |
-| `mechanical` | Haiku | writing the code is all that is left: the plan has made every choice and names the sites, a tool proves it done, and there is no complex problem to solve on the way | no edit by call 20, a repeated call, a 4th outside read, or 80 calls |
-| `development` | Sonnet | code and tests inside one crate or along a seam that exists, with every choice made in `## Decisions` | 80 tool calls |
-| `design` | Opus | it makes a seam, turns on feel or wording, or the code may not be as the plan assumes | 120 tool calls |
+| `mechanical` | Haiku (`pi-deepseek` under pi, a trial) | writing the code is all that is left: the plan has made every choice and names the sites, a tool proves it done, and there is no complex problem to solve on the way | no edit by call 20, a repeated call, a 4th outside read, or 80 calls |
+| `development` | Sonnet (`pi-sonnet` under pi) | code and tests inside one crate or along a seam that exists, with every choice made in `## Decisions` | 80 tool calls |
+| `design` | Opus (`pi-opus` under pi) | it makes a seam, turns on feel or wording, or the code may not be as the plan assumes | 120 tool calls |
 
 - Write slices so that as many as can be are `mechanical`. A plan's author naming sites and
   code costs less than Sonnet finding them, and Haiku costs a fraction of either. Make a

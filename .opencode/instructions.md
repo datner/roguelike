@@ -39,6 +39,10 @@ A main session sends every slice to a child; only design stays in it.
 | `development` | `opencode/claude-sonnet-5-5` was unavailable on 2026-12-08; `spec` ran on `claude-agent/sonnet` (check `tools.opencode.models`, pass the id) | the Claude subscription |
 | `design` | the main session, `claude-agent/opus` (Opus 5.5) | the Claude subscription |
 
+- Under pi, `tsk dispatch` runs the task's assignee: `scripts/plans.sh --board` assigns
+  `pi-deepseek` (mechanical, a trial), `pi-sonnet` (development) or `pi-opus` (design);
+  `.pi/extensions/guards.ts` enforces the budgets and `board-watch.ts` reports hand-backs.
+  A branch not on `origin` is no dispatch base: land it on `main` first.
 - Pass `model` on every `subagent` call: an agent's frontmatter model is only
   its default.
 - `slice` builds a slice (its brief carries a `Tier:` line of its own);
