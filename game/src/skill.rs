@@ -93,6 +93,8 @@ pub struct SkillBook {
     core: Option<Core>,
     /// The skill striking with each damage type trains, by `DamageTypeId`.
     damage: Vec<Option<SkillId>>,
+    /// The skills each damage type's `tempers` names: being hurt by it trains them.
+    tempered: Vec<Vec<SkillId>>,
 }
 
 impl SkillBook {
@@ -158,6 +160,7 @@ impl SkillBook {
             ids,
             core: Some(core),
             damage: Vec::new(),
+            tempered: Vec::new(),
         };
         // The game's own damage types, until content gives its table.
         book.train_by_damage(&DamageTypeTable::default())?;
@@ -181,7 +184,26 @@ impl SkillBook {
             });
         }
         self.damage = damage;
+        let mut tempered = Vec::new();
+        for kind in table.ids() {
+            tempered.push(
+                table
+                    .tempers(kind)
+                    .iter()
+                    .map(|name| {
+                        self.id(name)
+                            .ok_or_else(|| BlueprintError::MissingSkill(name.to_string()))
+                    })
+                    .collect::<Result<Vec<_>, _>>()?,
+            );
+        }
+        self.tempered = tempered;
         Ok(())
+    }
+
+    /// The skills being hurt by `kind` trains.
+    pub(crate) fn tempered_by(&self, kind: DamageTypeId) -> &[SkillId] {
+        self.tempered.get(kind.index()).map_or(&[], Vec::as_slice)
     }
 
     /// The skill striking with `kind` trains, if any.

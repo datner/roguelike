@@ -28,7 +28,7 @@ use crate::entity::{
     ManaCasting, Melee, Morale, Name, OnHit, OnHitEntry, Player, Position, Proficiency, Projectile,
     Quarry, Quiver, Recharging, Regeneration, RestBudget, Scroll, Skills, SpawnSeq, Speed, Spell,
     SpellAi, SpellDamage, SpellRiders, Spends, Stats, Strikes, Style, Summon, SummonLimit,
-    Summoned, Throwable, Timed, Trains, Weapon,
+    Summoned, Tempers, Throwable, Timed, Trains, Weapon,
 };
 use crate::entity::{
     BaseHealth, Desperate, Dozing, Drawn, Draws, Fleeing, Hardiness, Held, Left, Loosed, Noted,

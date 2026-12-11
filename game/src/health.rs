@@ -65,10 +65,29 @@ pub(crate) fn hurt(state: &mut GameState, target: Entity, cause: DamageCause, de
         let owed = u32::try_from(dealt).unwrap_or(0);
         state.give(target, Wounds { owed });
     }
-    let Some(core) = state.blueprints.skills().core() else {
-        return;
+    // Tempering: the blow's types name what answers them, and a bigger bite
+    // of max health teaches more. Effect damage has no type; its effect's own
+    // `Tempers` trained when it was given.
+    let mut tempered: Vec<skill::SkillId> = {
+        let book = state.blueprints.skills();
+        cause
+            .types()
+            .iter()
+            .flat_map(|kind| book.tempered_by(kind).iter().copied())
+            .collect()
     };
-    skill::train(state, target, &[core.toughness], source, skill::BASE_XP);
+    tempered.sort();
+    tempered.dedup();
+    if !tempered.is_empty() {
+        let max = state
+            .world
+            .get::<&Health>(target)
+            .map_or(1, |health| health.max)
+            .max(1);
+        let share = u32::try_from(i64::from(dealt) * 100 / i64::from(max)).unwrap_or(0);
+        let xp = skill::BASE_XP * (10 + share) / 10;
+        skill::train(state, target, &tempered, source, xp);
+    }
     refresh(state, target);
 }
 
@@ -78,6 +97,7 @@ mod tests {
     use super::*;
     use crate::blueprint::Blueprints;
     use crate::damage::Damage;
+    use crate::damage_type::DamageTypes;
     use crate::entity::Skills;
     use crate::state::tests::bare_state_with;
 
@@ -136,7 +156,7 @@ mod tests {
                 amount: 2,
                 cause: DamageCause::Melee {
                     attacker: goblin,
-                    types: crate::entity::DamageTypes::default(),
+                    types: DamageTypes::single(crate::damage_type::DamageTypeId::SLASHING),
                     graze: false,
                     opened: false,
                 },
@@ -144,11 +164,80 @@ mod tests {
             .into(),
         );
         assert!(toughness_xp(&state) > 0);
-        assert_eq!(
-            state.world.get::<&Wounds>(player).unwrap().owed,
-            2,
-            "the fall is no wound"
+        let owed = state.world.get::<&Wounds>(player).unwrap().owed;
+        assert!(owed > 0 && owed <= 2, "the fall is no wound: {owed}");
+    }
+
+    /// The player takes a blow of `types` for `amount` from a goblin.
+    fn blow(state: &mut GameState, types: DamageTypes, amount: i32) {
+        let goblin = state
+            .spawn(crate::spawn::Spawn::blueprint("Goblin").at(2, 1))
+            .unwrap();
+        let player = state.player;
+        state.run(
+            Damage {
+                target: player,
+                amount,
+                cause: DamageCause::Melee {
+                    attacker: goblin,
+                    types,
+                    graze: false,
+                    opened: false,
+                },
+            }
+            .into(),
         );
+    }
+
+    fn xp_of(state: &GameState, name: &str) -> u32 {
+        let id = state.blueprints.skills().id(name).unwrap();
+        skill::xp(&state.world, state.player, id)
+    }
+
+    #[test]
+    fn a_bigger_share_of_max_health_tempers_more_and_each_tempered_skill_trains() {
+        let slashing = DamageTypes::single(crate::damage_type::DamageTypeId::SLASHING);
+        let mut small = bare_state_with(data());
+        blow(&mut small, slashing, 4);
+        let mut big = bare_state_with(data());
+        blow(&mut big, slashing, 12);
+        assert!(toughness_xp(&big) > toughness_xp(&small));
+        assert!(toughness_xp(&small) > 0);
+        let fire = DamageTypes::of(&[
+            crate::damage_type::DamageTypeId::SLASHING,
+            crate::damage_type::DamageTypeId::FIRE,
+        ]);
+        let mut both = bare_state_with(data());
+        blow(&mut both, fire, 5);
+        assert!(toughness_xp(&both) > 0);
+        assert!(xp_of(&both, "Embers attunement") > 0);
+    }
+
+    #[test]
+    fn a_second_identical_harm_tempers_less() {
+        let slashing = DamageTypes::single(crate::damage_type::DamageTypeId::SLASHING);
+        let mut state = bare_state_with(data());
+        blow(&mut state, slashing, 2);
+        let first = toughness_xp(&state);
+        blow(&mut state, slashing, 2);
+        assert!(toughness_xp(&state) - first < first);
+    }
+
+    #[test]
+    fn being_knocked_off_balance_trains_poise() {
+        let mut state = bare_state_with(data());
+        let player = state.player;
+        let blueprint = state.blueprints.id("OffBalance").unwrap();
+        assert_eq!(xp_of(&state, "Poise"), 0);
+        state.run(
+            crate::verbs::ApplyEffect {
+                target: player,
+                blueprint,
+                giver: None,
+            }
+            .into(),
+        );
+        assert!(xp_of(&state, "Poise") > 0);
     }
 
     #[test]

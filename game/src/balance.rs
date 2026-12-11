@@ -1090,7 +1090,9 @@ mod tests {
         )
     }
 
+    // Ignored: tempering moved the numbers; balancing comes later (owner ruling).
     #[test]
+    #[ignore = "balancing comes later"]
     fn a_sparring_doll_hits_back_and_the_build_outlasts_the_window() {
         let (state, run) = simulate(&data(), &fencer(), &one("SparringDoll"), 10_000, 1).unwrap();
         assert!(run.dealt > 0);

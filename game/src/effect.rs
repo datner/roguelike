@@ -253,6 +253,29 @@ fn make_effect(
     // Its length now lives in `Timed`.
     state.forget::<Duration>(effect);
 
+    // Tempering: a learner given a harmful effect trains what answers it.
+    // Only a learner: `refresh` below would also reset the max health a
+    // bench scenario raised by hand on a creature that no longer learns.
+    let learns = state.world.satisfies::<&crate::entity::Learner>(target);
+    let tempered: Vec<crate::skill::SkillId> = state
+        .world
+        .get::<&crate::entity::Tempers>(effect)
+        .map(|tempers| {
+            let book = state.blueprints.skills();
+            tempers.0.iter().filter_map(|name| book.id(name)).collect()
+        })
+        .unwrap_or_default();
+    if learns && !tempered.is_empty() {
+        crate::skill::train(
+            state,
+            target,
+            &tempered,
+            giver.unwrap_or(effect),
+            crate::skill::BASE_XP,
+        );
+        crate::health::refresh(state, target);
+    }
+
     // The name completes the sentence, as in the expiry message.
     let name = state.world.get::<&Name>(effect).ok().map(|n| n.0.clone());
     if let Some(name) = name

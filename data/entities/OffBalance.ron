@@ -6,6 +6,7 @@
     components: [
         Name("reeling"),
         OffBalance(bonus_pct: 25),
+        Tempers(["Poise"]),
         Duration(200),
     ],
 )

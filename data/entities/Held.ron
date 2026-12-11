@@ -6,6 +6,7 @@
     components: [
         Name("held"),
         Held,
+        Tempers(["Unarmed"]),
         Quiet,
         Duration(1),
     ],

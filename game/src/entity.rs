@@ -44,6 +44,8 @@ macro_rules! with_components {
                 Natural,
                 Footwork, Blow, Dash, Loose, Stamina, OffBalance, Material, Stock, Workable, Yields,
                 Desperate, Stumbles,
+                /// Effect part: the skills (by name) being subjected to it trains.
+                Tempers,
                 Recipes, Salvage, Sleeps,
                 /// The means (names from `data/means.ron`) its strikes have, in
                 /// place of the one their kind of strike defaults to.
@@ -855,6 +857,13 @@ pub struct Giver {
     pub seq: u64,
     pub name: String,
 }
+
+/// Effect part: the skills, by name, that a learner given the effect trains
+/// (tempering: being harmed has a correlated upside). Names are checked at
+/// load (`blueprint::check_skills`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct Tempers(pub Vec<String>);
 
 /// Effect part: `damage` to the target every `interval` ticks while active.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

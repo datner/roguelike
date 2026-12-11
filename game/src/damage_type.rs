@@ -308,6 +308,14 @@ struct DamageDef {
     /// The skill (by name) that striking with it trains, if any.
     #[serde(default)]
     trains: Option<String>,
+    /// The skills (by name) being hurt by it trains.
+    #[serde(default)]
+    tempers: Vec<String>,
+}
+
+/// The game's own physical three, which temper Toughness without a file.
+fn kind_physical(noun: &str) -> bool {
+    matches!(noun, "slashing" | "blunt" | "piercing")
 }
 
 /// The damage types content gives, in file order.
@@ -334,6 +342,11 @@ impl Default for DamageTypeTable {
                     noun: noun.to_string(),
                     abbr: abbr.map(str::to_string),
                     trains: trains.map(str::to_string),
+                    tempers: if kind_physical(noun) {
+                        vec!["Toughness".to_string()]
+                    } else {
+                        Vec::new()
+                    },
                 })
                 .collect(),
         )
@@ -351,6 +364,7 @@ impl DamageTypeTable {
             noun: name.to_lowercase(),
             abbr: None,
             trains: None,
+            tempers: Vec::new(),
         }));
         table
     }
@@ -383,6 +397,13 @@ impl DamageTypeTable {
     /// What the sheet marks its armor with, if it shows it.
     pub fn abbr(&self, id: DamageTypeId) -> Option<&str> {
         self.0.get(id.index())?.abbr.as_deref()
+    }
+
+    /// The names of the skills being hurt by `id` trains.
+    pub(crate) fn tempers(&self, id: DamageTypeId) -> &[String] {
+        self.0
+            .get(id.index())
+            .map_or(&[], |def| def.tempers.as_slice())
     }
 
     /// The name of the skill striking with `id` trains.

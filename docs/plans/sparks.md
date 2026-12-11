@@ -56,7 +56,7 @@ Task: T17
 
 Done when: the tests pass, `cargo balance` writes the Ratings table, `bench/report.*` is committed, the check is green.
 
-### 2. Tempering — open (development)
+### 2. Tempering — done (development)
 
 Needs: none
 Scout: `scripts/item.sh --range DamageDef DamageTypeTable game/src/damage_type.rs`; `scripts/item.sh --range train_by_damage game/src/skill.rs`; `scripts/item.sh --range hurt game/src/health.rs`; `scripts/item.sh --range apply_effect game/src/effect.rs`; `rg -n 'trains' game/src data/damage.ron`; `rg -ln 'Bleeding|OffBalance|Held' data/entities`; `rg -n 'Toughness' data/skills.ron data/explanations.ron`

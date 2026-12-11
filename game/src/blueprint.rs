@@ -39,8 +39,8 @@ use crate::entity::{
     Focus, Footwork, Graze, Health, Heat, HeatCasting, Hostile, Item, Launcher, Learner, Lesson,
     Light, Loose, Mana, ManaCasting, Melee, Morale, Name, OnHit, OnHitEntry, PartKind, Player,
     Proficiency, Projectile, Quiver, Regeneration, School, Scroll, Skills, Speed, Spell, SpellAi,
-    SpellDamage, Spends, Stamina, Stats, Strikes, Style, Summon, SummonLimit, Technique, Throwable,
-    Trains, Weapon,
+    SpellDamage, Spends, Stamina, Stats, Strikes, Style, Summon, SummonLimit, Technique, Tempers,
+    Throwable, Trains, Weapon,
 };
 use crate::equipment::free_part;
 use crate::holding;
@@ -1492,6 +1492,7 @@ fn check_skills(raw: &BTreeMap<String, Blueprint>, book: &SkillBook) -> Result<(
         let named = blueprint.components.iter().flat_map(|c| match c {
             ComponentDef::Skills(levels) => levels.keys().collect::<Vec<_>>(),
             ComponentDef::Trains(names) => names.iter().collect(),
+            ComponentDef::Tempers(Tempers(names)) => names.iter().collect(),
             ComponentDef::Style(def) => def.names().collect(),
             ComponentDef::Technique(def) => def.names().collect(),
             ComponentDef::Lesson(grants) => grants.keys().collect(),

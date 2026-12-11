@@ -26,7 +26,7 @@
         "Dodge": "Every blow or missile an enemy aims at you raises it. Each level makes blows and missiles aimed at you land less often.", // [Claude]
         "Poise": "Every blow or missile an enemy aims at you raises it, a perfect dodge most of all. Each level makes a perfect dodge more likely, a blow that meets nothing at all.", // [Claude]
         "Deflection": "Every blow or missile an enemy aims at you while you wear something that deflects raises it. Each level makes that thing turn them aside more often.", // [Claude]
-        "Toughness": "Taking damage in a fight raises it, though a fall does not. Each level adds to your maximum health, and what it adds comes healed.", // [Claude]
+        "Toughness": "Taking physical damage raises it (a bigger blow more), though a fall does not. Each level adds to your maximum health, and what it adds comes healed.", // [Claude]
         "Recovery": "Healing back wounds taken in a fight raises it. Each level makes healing come sooner and lets each floor's rest budget go further.", // [Claude]
         "Magic": "Every spell uses it, and each cast that catches an enemy raises it. With the spell's other skills, its level makes casts stronger and less likely to fizzle.", // [Claude]
         "Pyromancy": "Spells of fire use it, and each cast that catches an enemy raises it. With the spell's other skills, its level makes casts stronger and less likely to fizzle.", // [Claude]
