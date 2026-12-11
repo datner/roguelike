@@ -18,8 +18,9 @@ permalink: roguelike/schemas/plan
 
 What every plan in `docs/plans/` (frontmatter `type: plan`, written by `scripts/plans.sh --sync`)
 carries, so a search can filter on `status` and return a plan's `[decision]` lines one at a time.
-Decisions are optional because a plan may have none yet. `scripts/check.sh` (step `decisions`) runs
-`bm schema validate plan --strict` on it.
+Decisions are optional because a plan may have none yet. `scripts/check.sh` (step `decisions`)
+mirrors it in a gawk pass and runs `bm schema validate --strict` itself every few days;
+change that mirror with this schema.
 
 ## Relations
 - relates_to [[Decisions]]

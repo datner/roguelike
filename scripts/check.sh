@@ -195,52 +195,52 @@ plan_status() {
 
 # docs/decisions/README.md: an ADR's status and supersession live in its frontmatter, which
 # knowledge-base searches filter on, so a typo or a one-sided supersession hides a decision.
+# docs/schemas/*.md: the schemas' strict rules, mirrored here in one gawk pass because each `bm`
+# call costs seconds of Python startup. The mirror can drift from basic-memory's own reading, so
+# `bm schema validate` still runs once the shared stamp is BM_EVERY_DAYS old (or CHECK_BM=1).
 decisions() {
-  local adr status by sup out=""
-  # Either quote: bm_edit's set_metadata writes '0005'.
-  field() { rg -m1 -N "^$1: [\"']?([^\"']*)[\"']?\$" -r '$1' "$2" || true; }
-  adr_file() { fd -1 "^$1-" docs/decisions; }
-  for adr in docs/decisions/0*.md; do
-    status=$(field status "$adr") by=$(field superseded_by "$adr") sup=$(field supersedes "$adr")
-    case $status in
-    proposed | accepted) [[ -z $by ]] || out+="$adr: superseded_by but status $status"$'\n' ;;
-    superseded)
-      if [[ -z $by ]]; then
-        out+="$adr: superseded without superseded_by"$'\n'
-      elif [[ $(field supersedes "$(adr_file "$by")") != "$(basename "$adr" | cut -c1-4)" ]]; then
-        out+="$adr: superseded_by $by, which does not say supersedes"$'\n'
-      fi
-      ;;
-    *) out+="$adr: status '$status' is not proposed, accepted or superseded"$'\n' ;;
-    esac
-    if [[ -n $sup && $(field superseded_by "$(adr_file "$sup")") != "$(basename "$adr" | cut -c1-4)" ]]; then
-      out+="$adr: supersedes $sup, which does not say superseded_by"$'\n'
-    fi
-  done
-  [[ -z $out ]] || { printf '%s' "$out"; return 1; }
-  # docs/schemas/adr.md: every ADR states its decisions as `- [decision]` lines, which searches
-  # return one fact at a time. The index is refreshed first so the check sees the files as they are.
-  local report
-  bm reindex -p roguelike --search >/dev/null 2>&1
-  report=$(bm schema validate adr --project roguelike --strict 2>&1) || true
-  if ! rg -q ' 0 errors$' <<<"$report"; then
-    echo "an ADR has no '- [decision]' line (docs/schemas/adr.md, docs/decisions/README.md):"
-    rg '│ *fail|Summary|rror' <<<"$report" || printf '%s\n' "$report"
-    return 1
-  fi
-  # docs/schemas/plan.md (strict) and memory.md (warn: two notes lack a `[rule]`, so only errors fail).
-  report=$(bm schema validate plan --project roguelike --strict 2>&1) || true
-  if ! rg -q ' 0 errors$' <<<"$report"; then
-    echo "a plan fails docs/schemas/plan.md (status, open_slices, decision/why lines):"
-    rg '│ *(fail|error)|Summary|rror' <<<"$report" || printf '%s\n' "$report"
-    return 1
-  fi
-  report=$(bm schema validate memory --project roguelike 2>&1) || true
-  if ! rg -q ' 0 errors$' <<<"$report"; then
-    echo "a memory note fails docs/schemas/memory.md:"
-    rg '│ *(fail|error)|Summary|rror' <<<"$report" || printf '%s\n' "$report"
-    return 1
-  fi
+  local out
+  out=$(fd -e md . docs -E MAP.md -X gawk '
+    # Either quote: bm_edit set_metadata writes '"'"'0005'"'"'.
+    function val(s) { sub(/^[^:]*: */, "", s); gsub(/^["'"'"']|["'"'"']$/, "", s); return s }
+    FNR == 1 { fm = ($0 == "---"); fence = 0; next }
+    fm && /^---$/ { fm = 0; next }
+    fm && /^(type|status|open_slices|supersedes|superseded_by):/ {
+      k = $0; sub(/:.*/, "", k); f[FILENAME, k] = val($0); next
+    }
+    fm { next }
+    /^ *(```|~~~)/ { fence = !fence; next }
+    # basic-memory reads an observation from any list item, at any depth, outside code.
+    !fence && /^ *([-*+]|[0-9]+\.) +\[decision\] +[^ ]/ { dec[FILENAME] = 1 }
+    ENDFILE { files[++n] = FILENAME }
+    END {
+      for (i = 1; i <= n; i++) {
+        x = files[i]; t = f[x, "type"]
+        if (t == "adr") {
+          num = x; sub(/^.*\//, "", num); num = substr(num, 1, 4); adr[num] = x
+        }
+      }
+      for (i = 1; i <= n; i++) {
+        x = files[i]; t = f[x, "type"]
+        if (t == "adr") {
+          num = x; sub(/^.*\//, "", num); num = substr(num, 1, 4)
+          st = f[x, "status"]; by = f[x, "superseded_by"]; sup = f[x, "supersedes"]
+          if (st == "proposed" || st == "accepted") {
+            if (by != "") print x ": superseded_by but status " st
+          } else if (st == "superseded") {
+            if (by == "") print x ": superseded without superseded_by"
+            else if (f[adr[by], "supersedes"] != num) print x ": superseded_by " by ", which does not say supersedes"
+          } else print x ": status '"'"'" st "'"'"' is not proposed, accepted or superseded"
+          if (sup != "" && f[adr[sup], "superseded_by"] != num) print x ": supersedes " sup ", which does not say superseded_by"
+          if (!dec[x]) print x ": no '"'"'- [decision]'"'"' line (docs/schemas/adr.md)"
+        } else if (t == "plan") {
+          st = f[x, "status"]
+          if (st != "open" && st != "done") print x ": status '"'"'" st "'"'"' is not open or done (docs/schemas/plan.md)"
+          if (f[x, "open_slices"] !~ /^[0-9]+$/) print x ": open_slices is not an integer (docs/schemas/plan.md)"
+        }
+      }
+    }')
+  [[ -z $out ]] || { printf '%s\n' "$out"; return 1; }
   # A search hit shows only an observation's first line, so a `- [category] …` line must not wrap.
   local wrapped
   wrapped=$(rg -n -U --pcre2 '^- \[[a-z-]+\][^\n]*\n {2,}(?!- |\d+\. )\S' docs --glob '!MAP.md')
@@ -248,6 +248,20 @@ decisions() {
     echo "a '- [category]' observation wraps; join it into one line (docs/decisions/README.md):"
     printf '%s\n' "$wrapped"
     return 1
+  fi
+  # The stamp sits in the shared git dir so every worktree counts the same days. bm indexes the
+  # project's path (the main checkout's docs/), which is what lands anyway.
+  local stamp report
+  stamp="$(git rev-parse --path-format=absolute --git-common-dir)/check-bm-validated"
+  if [[ ${CHECK_BM:-} == 1 || -z $(find "$stamp" -mmin -$((${BM_EVERY_DAYS:-3} * 1440)) 2>/dev/null) ]]; then
+    bm reindex -p roguelike --search >/dev/null 2>&1
+    report=$(bm schema validate --project roguelike --strict 2>&1) || true
+    if ! rg -q ' 0 errors$' <<<"$report"; then
+      echo "bm schema validate fails where the gawk mirror passed: fix the note, and the mirror in this step:"
+      rg '│ *(fail|error)|Summary|rror' <<<"$report" || printf '%s\n' "$report"
+      return 1
+    fi
+    touch "$stamp"
   fi
 }
 

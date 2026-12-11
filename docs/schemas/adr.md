@@ -15,7 +15,9 @@ permalink: roguelike/schemas/adr
 
 What every ADR in `docs/decisions/` (frontmatter `type: adr`) must carry, so a search with
 `items: ["observation"]` answers "what was decided" and "why" from single lines instead of whole
-notes. `scripts/check.sh` (step `decisions`) runs `bm schema validate adr --strict` on it.
+notes. `scripts/check.sh` (step `decisions`)
+mirrors it in a gawk pass and runs `bm schema validate --strict` itself every few days;
+change that mirror with this schema.
 
 ## Relations
 - relates_to [[Decisions]]
