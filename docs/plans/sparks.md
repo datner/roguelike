@@ -3,7 +3,7 @@ title: sparks
 permalink: roguelike/plans/sparks
 type: plan
 status: open
-open_slices: 6
+open_slices: 5
 ---
 
 # Plan: sparks (growth from danger, not drilling)
@@ -69,7 +69,7 @@ Task: T18
 
 Done when: the tests pass, `cargo balance` is run and `bench/report.*` committed with the numbers that moved named in the commit, the check is green.
 
-### 3. The meter — open (mechanical)
+### 3. The meter — open (development)
 
 Needs: 1
 Scout: `scripts/item.sh --range train grow game/src/skill.rs`; `rg -n 'pub mod stream' -A9 game/src/rng.rs`; `rg -n 'SAVE_VERSION: u32' game/src/save.rs`; `scripts/item.sh --range Command game/src/command/mod.rs`; `rg -n 'Command::Practice' game/src/command/apply.rs`; `rg -n 'Learner' game/src/spawn.rs game/src/entity.rs`; `rg -n 'BASE_XP' game/src/skill.rs`
@@ -133,7 +133,7 @@ Done when: the target holds in the report, the whole `scripts/check.sh` is green
 
 ## Builder's kit
 
-Slices 3 and 5 are `mechanical`; slices 1, 2, 6 and 7 are `development` (slice 1 tripped as mechanical: see its Why; 7 sets a number by running the bench and writes an ADR); slice 4 stays `design`. A builder's first call is its `Scout:` queries in one batch, its second is reading `docs/memory/README.md`. Then:
+Slice 5 is `mechanical`; slices 1, 2, 3, 6 and 7 are `development` (slices 1 and 3 tripped as mechanical: see slice 1's Why; 7 sets a number by running the bench and writes an ADR); slice 4 stays `design`. A builder's first call is its `Scout:` queries in one batch, its second is reading `docs/memory/README.md`. Then:
 
 - Find symbols with the LSP, not `rg` alone: `rust_lsp_workspace_symbols` to locate one, `rust_lsp_references` before changing a signature or variant (its list is the sites), `rust_lsp_definition` and `rust_lsp_hover` for a type, `rust_lsp_document_symbols` for a file's outline. They run in `codemode` as `tools.rust_lsp_*`; batch independent lookups in one call.
 - After each edit, `rust_lsp_diagnostics` on the file; fix it before the next edit.

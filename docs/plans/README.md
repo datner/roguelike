@@ -68,7 +68,7 @@ A tier is the cheapest model that can build the slice without thrashing; the pla
 
 | Tier | Profile | A slice is this when | Stops and reports at |
 | --- | --- | --- | --- |
-| `mechanical` | `rl-deepseek` (a trial) | writing the code is all that is left: the plan made every choice and names the sites, a tool proves it done, no problem to solve on the way | no edit by call 20, a repeated call, a 4th outside read, or 80 calls |
+| `mechanical` | `rl-haiku` | writing the code is all that is left: the plan made every choice and names the sites, a tool proves it done, no problem to solve on the way | no edit by call 20, a repeated call, a 4th outside read, or 80 calls |
 | `development` | `rl-sonnet` | code and tests inside one crate or along a seam that exists, every choice made in `## Decisions` | 80 tool calls |
 | `design` | `rl-opus` | it makes a seam, turns on feel or wording, or the code may not be as the plan assumes | 120 tool calls |
 
