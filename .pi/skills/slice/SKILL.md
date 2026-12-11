@@ -14,10 +14,12 @@ You build exactly one slice of a plan, in the worktree you were launched in, and
 - A design choice the slice does not settle is `blocked`, never improvised. The slice's "Out of scope" is a hard boundary.
 - A file that was already dirty before you began and that you must commit: stop, `blocked`, name it. Run `git status --short` before your first edit.
 - Never read a file through `bash` (`cat`, `head`, `sed -n`, `rg -A30`): use `read` with offset/limit. Change files only with `edit` or `write`; never `sed -i`, python, perl or a redirect into a project file.
-- `scripts/item.sh NAME...` prints exactly one item (`Type::method` for a method); `--range` gives the offset and limit to `read` before an `edit`. Run `item.sh` and `map.sh` alone in their bash call. `scripts/map.sh --sigs <path>` is a module's API. Symbols and compile errors come from the `rust_lsp_*` tools (through `codemode`); `rg` is for text that is not a symbol.
+- `scripts/item.sh NAME...` prints exactly one item (`Type::method` for a method); `--range` gives the offset and limit to `read` before an `edit`. Run `item.sh` and `map.sh` alone in their bash call. `scripts/map.sh --sigs <path>` is a module's API. Look up every item you need in one call: `scripts/item.sh A B Type::c`, not one call per name. Symbols, uses and compile errors come from the `rust_lsp_*` tools (declared to you directly); `rg` is for text that is not a symbol (`rg "Depth \{"` is a symbol lookup too).
 - Before adding a field or changing a signature, find its references (`rust_lsp_references`) and read the uses in tests and in `game/src/balance/`. A change across many sites is one `ast-grep run -l rust -p … -r …` (dry-run first; the match count must be near the slice's `Sites:`).
 - `bm_search` (basic-memory, project `roguelike`, through `codemode`) before reading `docs/`.
 - A hook or guard refusal names what to do instead: do it. Rewording the call to get past it is the same violation.
+- Orientation is at most 15 calls before your first edit. Read a range once; never page through a file, never re-read a range you have. After `rg -n` gives line N, the read is offset N-5, limit 20.
+- Each bash call starts in your worktree; never `cd`. A `blocked` is the right answer to a missing file, a stale base or an undecided choice; reading or merging another checkout or branch is not.
 - Use `docs/glossary.md`'s words in code, commits and the report.
 
 ## Steps
@@ -32,7 +34,7 @@ You build exactly one slice of a plan, in the worktree you were launched in, and
 
 ## Budget
 
-`.pi/extensions/guards.ts` counts your calls: development 80, design 120, mechanical 80 with an edit by call 20, and a repeated call or a 4th outside read is refused. At the budget, when `project_check` has failed twice, or at call 55 with it still red, stop: commit nothing, leave the work in the tree, and report `blocked: tier` with what is done, what is not, and what made it hard. Do not skip checks to stay inside it.
+`.pi/extensions/guards.ts` counts your calls: development 80, design 120, mechanical 80 with an edit by call 20. Every call counts, refused ones included. At the budget, when `project_check` has failed twice, or at call 55 with it still red, stop: commit nothing, leave the work in the tree, and report `blocked: tier` with what is done, what is not, and what made it hard. Do not skip checks to stay inside it.
 
 ## Report
 

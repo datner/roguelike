@@ -5,8 +5,9 @@
  * motion", so nothing on the board marks it as waiting; a review sat unseen
  * until the owner looked. This polls `tsk list --json` and, when a task enters
  * `review` or `blocked` on the main session, posts a message that wakes the
- * agent. A task already handed back when the session starts is announced once,
- * as it is also unseen. Any failure (no tsk, bad JSON) is silent: no watcher
+ * agent. Tasks already handed back when the session starts are only noted,
+ * never announced: every new session would replay the backlog and wake the
+ * agent on work it must not touch. Any failure (no tsk, bad JSON) is silent: no watcher
  * may break a session.
  */
 
@@ -33,22 +34,22 @@ function board(cwd: string): Promise<Row[] | undefined> {
 }
 
 /** The hand-back's own text, for the message: what was done and what to check. */
-function detail(cwd: string, number: number): Promise<string> {
+function detail(cwd: string, number: number): Promise<{ status: string; text: string } | undefined> {
   return new Promise((resolve) => {
     execFile("tsk", ["list", `T${number}`, "--json"], { cwd, timeout: 10_000, maxBuffer: 8_000_000 }, (error, stdout) => {
-      if (error) return resolve("");
+      if (error) return resolve(undefined);
       try {
         const task = (JSON.parse(stdout) as Record<string, any>[])[0];
-        if (!task) return resolve("");
+        if (!task) return resolve(undefined);
         const record = task.status === "review" ? task.review : task.block;
-        if (!record || !String(record.on ?? "").includes("main session")) return resolve("");
+        if (!record || !String(record.on ?? "").includes("main session")) return resolve(undefined);
         const lines = [`on: ${record.on}`];
         if (record.done) lines.push(`done: ${record.done}`);
         if (record.why) lines.push(`why: ${record.why}`);
         for (const check of record.checks ?? []) lines.push(`check: ${check.text}`);
-        resolve(lines.join("\n"));
+        resolve({ status: task.status, text: lines.join("\n") });
       } catch {
-        resolve("");
+        resolve(undefined);
       }
     });
   });
@@ -60,24 +61,42 @@ export default function boardWatch(pi: ExtensionAPI) {
   const announced = new Set<string>();
 
   pi.on("session_start", (_event, ctx) => {
+    // Only the owner's interactive session: a `pi -p` subagent started in the
+    // repo would get the wake-up mid-run and abort ("Agent is already processing").
+    if (ctx.mode !== "tui") return;
     const cwd = ctx.cwd;
     if (timer) clearInterval(timer);
     announced.clear();
+    let first = true;
     const poll = async () => {
+      const seeding = first;
       const rows = await board(cwd);
       if (!rows) return;
+      first = false;
       for (const row of rows) {
         if (row.status !== "review" && row.status !== "blocked") continue;
         const key = `${row.number}:${row.status}`;
         if (announced.has(key)) continue;
-        const text = await detail(cwd, row.number);
+        // The backlog at session start is not news.
+        if (seeding) {
+          announced.add(key);
+          continue;
+        }
+        const info = await detail(cwd, row.number);
         // Handed to someone else (the owner): not this session's to audit.
-        if (!text) continue;
-        announced.add(key);
+        if (!info) continue;
+        // The status may change between list and detail; word the message by the detail.
+        const { status, text } = info;
+        announced.add(`${row.number}:${status}`);
         pi.sendMessage(
           {
             customType: "board-watch",
-            content: `T${row.number} (${row.title}) is ${row.status} on the main session. Audit it against .pi/skills/slice/SKILL.md, then land it and \`tsk edit T${row.number} --on owner\`.\n${text}`,
+            // A block is news, not an order: building the slice in the main
+            // session is what CLAUDE.md forbids.
+            content:
+              status === "review"
+                ? `T${row.number} (${row.title}) is review on the main session. Audit it against .pi/skills/slice/SKILL.md, then land it and \`tsk edit T${row.number} --on owner\`.\n${text}`
+                : `T${row.number} (${row.title}) is blocked on the main session. Tell the owner; do not build it here (CLAUDE.md, Sessions: on \`blocked: tier\`, settle the question and re-dispatch one tier up).\n${text}`,
             display: true,
           },
           { triggerTurn: true, deliverAs: "followUp" },

@@ -7,9 +7,11 @@
  * that came from a real incident are kept (see docs/plans/agent-tooling.md).
  * block-bash-file-reads is one: the longer-floors builders (T8-T12) read
  * whole plans and sources with `cat`, `sed -n` and `head`, their largest
- * source of garbage context. limit-source-reads, kb-first and
- * lsp-for-symbols stay out: pi's read truncates itself, and the others
- * are nudges, not incidents. scripts/test-hooks.sh proves the shell rules.
+ * source of garbage context. limit-source-reads and kb-first stay out:
+ * pi's read truncates itself, and the knowledge base is reached through
+ * codemode. lsp-for-symbols is back as a note on the rg's result: without it
+ * pi builders made 218 greps and no LSP call (audit, Dec 2026).
+ * scripts/test-hooks.sh proves the shell rules.
  *
  * - bash: block-shell-edits, block-bash-file-reads, block-git-add-dirs,
  *   block-unstaged-generated, and block-denied (the `git push`, `cargo run`
@@ -72,18 +74,51 @@ function runHook(root: string, hook: string, toolInput: Record<string, unknown>)
   });
 }
 
+/** A PostToolUse hook's `additionalContext`, rewritten for pi's tools. */
+function hookNote(root: string, hook: string, toolInput: Record<string, unknown>): Promise<string | undefined> {
+  const script = path.join(root, ".claude/hooks", hook);
+  if (!existsSync(script)) return Promise.resolve(undefined);
+  return new Promise((resolve) => {
+    const child = execFile(
+      "bash",
+      [script],
+      { cwd: root, timeout: HOOK_TIMEOUT_MS, env: { ...process.env, CLAUDE_PROJECT_DIR: root } },
+      (error, stdout) => {
+        if (error || !stdout.trim()) return resolve(undefined);
+        try {
+          const text = JSON.parse(stdout)?.hookSpecificOutput?.additionalContext;
+          if (typeof text !== "string") return resolve(undefined);
+          // The hook speaks Claude Code; pi's LSP is the rust_lsp_* tools.
+          resolve(
+            text
+              .replace(
+                /the LSP tool is deferred, load it once with ToolSearch "select:LSP", then workspaceSymbol "([^"]*)", then findReferences \/ incomingCalls/,
+                'rust_lsp_workspace_symbols "$1", then rust_lsp_references',
+              )
+              .replace(/LSP documentSymbol/, "rust_lsp_document_symbols")
+              .replace(/\(batches in a Bash call\)/, "")
+              // guards refuse item.sh beside other commands.
+              .replace(/ and batches with other commands/, ""),
+          );
+        } catch {
+          resolve(undefined);
+        }
+      },
+    );
+    child.stdin?.on("error", () => {});
+    child.stdin?.end(JSON.stringify({ hook_event_name: "PostToolUse", tool_input: toolInput }));
+  });
+}
+
 /**
- * The tier a dispatched builder runs on, off its brief: the session's first
- * user message names a task (`T<n>`), whose notes carry `Tier: <tier>`. The
- * task comes back with it because the budget's hand-back must name it. Any
- * doubt (no task, no tsk, no tier line) means no budget, never a block.
+ * The tier a dispatched builder runs on, off its brief: the rl-* profile
+ * exports `RL_TASK=<n>` (home.nix), whose notes carry `Tier: <tier>`. Only
+ * that env: a regex on the first message budgeted an audit session that
+ * merely mentioned "T6". Any doubt (no env, no tsk, no tier line) means no
+ * budget, never a block.
  */
-async function tierOf(ctx: ExtensionContext, root: string): Promise<{ tier: Tier; task: string } | undefined> {
-  const first = ctx.sessionManager
-    .getEntries()
-    .find((entry) => entry.type === "message" && entry.message.role === "user");
-  if (first?.type !== "message" || first.message.role !== "user") return undefined;
-  const number = /\bT(\d+)\b/.exec(JSON.stringify(first.message.content))?.[1];
+async function tierOf(root: string): Promise<{ tier: Tier; task: string } | undefined> {
+  const number = /^\d+$/.exec(process.env.RL_TASK ?? "")?.[0];
   if (!number) return undefined;
   const task = `T${number}`;
   const json = await new Promise<string | undefined>((resolve) => {
@@ -127,7 +162,7 @@ export default function guardsExtension(pi: ExtensionAPI) {
     // (docs/plans/README.md, Tiers). Unresolved means a person's session.
     if (!resolved) {
       resolved = true;
-      const found = await tierOf(ctx, root);
+      const found = await tierOf(root);
       tier = found?.tier;
       task = found?.task;
     }
@@ -159,6 +194,13 @@ export default function guardsExtension(pi: ExtensionAPI) {
   pi.on("tool_result", async (event, ctx) => {
     if (event.toolName === "edit" || event.toolName === "write") edited = true;
     if (event.isError) return;
+    // An rg for a Rust definition: the rg runs, and its result carries the
+    // call that replaces the rg-then-read loop (a note, not a block: blocks
+    // got reworded around).
+    if (event.toolName === "bash") {
+      const note = await hookNote(ctx.cwd, "lsp-for-symbols.sh", event.input as Record<string, unknown>);
+      return note ? { content: [...event.content, { type: "text" as const, text: `\n${note}` }] } : undefined;
+    }
     if (event.toolName !== "edit" && event.toolName !== "write") return;
     const file = (event.input as { path?: string }).path;
     if (!file) return;

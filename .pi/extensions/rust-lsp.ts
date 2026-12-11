@@ -472,8 +472,9 @@ export default function rustLspExtension(pi: ExtensionAPI) {
     pi.registerTool<T>({
       name: tool.name,
       label: tool.name.replaceAll("_", " "),
-      // Codemode exposure: callable from `codemode` scripts, not declared to the model.
-      exposure: "codemode",
+      // Declared to the model: as codemode-only tools no builder ever called
+      // them (pi transcripts, Dec 2026) and rg filled the gap.
+      exposure: "direct",
       description: tool.description,
       promptSnippet: tool.promptSnippet,
       promptGuidelines: tool.promptGuidelines,
