@@ -25,6 +25,13 @@
  *   builder, read for 45 calls hoping the code would settle choices only the
  *   plan could, past the skill's 15-call rule that nothing enforced. A note
  *   at ORIENTATION_NUDGE says so before the stop.
+ * - the main session (no tier) gets MAIN_LOOKUPS calls in a row with no
+ *   edit to a project file; past them the call is refused and the turn ends
+ *   (`terminate`), so the owner is back in control. A message from the owner
+ *   or a project edit starts the count again. It came from settling sparks
+ *   slice 4: 27 lookups before writing four decisions the block had already
+ *   answered, while the owner's questions waited. A codemode call is one call:
+ *   batching lookups is what the owner wants.
  *
  * A hook that cannot run (no jq, no script) fails open, as the hooks do;
  * a pi extension error would block every call, which is worse.
@@ -45,6 +52,10 @@ const SCOUT_CALLS = 3;
 const ORIENTATION_CALLS = { mechanical: 20, development: 25, design: 30 } as const satisfies Record<Tier, number>;
 /** The slice skill's orientation rule: past it, a note rides on each result. */
 const ORIENTATION_NUDGE = 15;
+/** The main session's lookups in a row without a project edit before the turn ends. */
+const MAIN_LOOKUPS = 5;
+/** Past this many, a note rides on each result. */
+const MAIN_NUDGE = 3;
 
 /** Whether `file` is a project file: inside `root`, not a scratch path. */
 function inProject(root: string, file: string | undefined): boolean {
@@ -158,6 +169,8 @@ export default function guardsExtension(pi: ExtensionAPI) {
   let resolved = false;
   let calls = 0;
   let edited = false;
+  /** Main session: calls since the owner's last message or the last project edit. */
+  let lookups = 0;
 
   pi.on("session_start", () => {
     tier = undefined;
@@ -165,6 +178,12 @@ export default function guardsExtension(pi: ExtensionAPI) {
     resolved = false;
     calls = 0;
     edited = false;
+    lookups = 0;
+  });
+
+  // The owner spoke (typed, or steered mid-run): the count starts again.
+  pi.on("input", (event) => {
+    if (event.source !== "extension") lookups = 0;
   });
 
   pi.on("tool_call", async (event, ctx) => {
@@ -195,6 +214,14 @@ export default function guardsExtension(pi: ExtensionAPI) {
             reason: `no edit to a project file by call ${orient} (${tier}). Reads are over: edit now, or block with the tsk tool (action block): why = the choice the plan does not make or the site you could not find, options = one suggested answer each.`,
           };
       }
+    } else if (event.toolName !== "tsk" && event.toolName !== "edit" && event.toolName !== "write") {
+      lookups += 1;
+      if (lookups > MAIN_LOOKUPS)
+        return {
+          block: true,
+          terminate: true,
+          reason: `${MAIN_LOOKUPS} calls since the owner's last message with no edit to a project file. The turn ends here: tell the owner what you found and what you will write, or the one question you need answered.`,
+        };
     }
 
     // A symbol lookup by rg is the LSP's job. A note after the fact was ignored
@@ -228,13 +255,17 @@ export default function guardsExtension(pi: ExtensionAPI) {
   pi.on("tool_result", async (event, ctx) => {
     const file = (event.input as { path?: string }).path;
     // A scratch edit (/tmp) would dodge the orientation stop; only the project counts.
-    if ((event.toolName === "edit" || event.toolName === "write") && !event.isError && inProject(ctx.cwd, file))
+    if ((event.toolName === "edit" || event.toolName === "write") && !event.isError && inProject(ctx.cwd, file)) {
       edited = true;
+      lookups = 0;
+    }
     if (event.isError) return;
     const nudge =
       tier && !edited && calls >= ORIENTATION_NUDGE
         ? `\n[guards] ${calls} calls, no edit yet (stop at ${ORIENTATION_CALLS[tier]}). A question that needs a decision, not a lookup, is a tsk block now; more reading will not settle it.`
-        : undefined;
+        : !tier && lookups >= MAIN_NUDGE && lookups <= MAIN_LOOKUPS
+          ? `\n[guards] ${lookups} of ${MAIN_LOOKUPS} calls with no edit since the owner's message. If no line you are about to write depends on the next lookup, write now.`
+          : undefined;
     // An rg for a Rust definition: the rg runs, and its result carries the
     // call that replaces the rg-then-read loop (a note, not a block: blocks
     // got reworded around).
