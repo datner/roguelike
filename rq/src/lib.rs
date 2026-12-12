@@ -2,4 +2,5 @@
 //! the index so the pin tests can reach them; the commands live in `main.rs`.
 
 pub mod index;
+pub mod search;
 pub mod tree;

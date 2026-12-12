@@ -1,12 +1,16 @@
 //! `cargo rq <command> [args]`: queries over the RON content (docs/plans/rq.md).
 
 use rq::index::{Entry, Index};
+use rq::search;
 use std::path::Path;
 use std::process::ExitCode;
 
 const USAGE: &str = "usage: rq [--fixtures] <command> [args]
   names [GROUP]            the groups, or a group's keys
-  show NAME... [--range]   the entries, numbered; --range prints `path offset=N limit=M`";
+  show NAME... [--range]   the entries, numbered; --range prints `path offset=N limit=M`
+  find TEXT                strings and comments containing TEXT, case-insensitive
+  refs NAME                data strings equal to NAME, then Rust literals `\"NAME\"`
+  twin [NAME...]           entries that differ between data and fixtures/data";
 
 fn usage() -> ExitCode {
     eprintln!("{USAGE}");
@@ -32,8 +36,29 @@ fn main() -> ExitCode {
     match command.as_str() {
         "names" if args.len() <= 1 && !range => names(&index, args.first()),
         "show" if !args.is_empty() => show(&index, &args, range),
+        "find" if args.len() == 1 && !range => print_lines(search::find(&index, &args[0])),
+        "refs" if args.len() == 1 && !range => {
+            let roots: Vec<&Path> = search::RUST_DIRS.iter().map(Path::new).collect();
+            print_lines(search::refs(&index, &args[0], &roots))
+        }
+        "twin" if !range => {
+            let data = Index::load(Path::new("data"));
+            let fixtures = Index::load(Path::new("fixtures/data"));
+            for (path, e) in &fixtures.errors {
+                eprintln!("{}: {e}", path.display());
+            }
+            print_lines(search::twin(&data, &fixtures, &args))
+        }
         _ => usage(),
     }
+}
+
+/// Prints the hits; no hit is exit 1, so a script can tell.
+fn print_lines(lines: Vec<String>) -> ExitCode {
+    for l in &lines {
+        println!("{l}");
+    }
+    ExitCode::from(u8::from(lines.is_empty()))
 }
 
 fn take_flag(args: &mut Vec<String>, flag: &str) -> bool {

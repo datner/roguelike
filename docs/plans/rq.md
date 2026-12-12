@@ -3,7 +3,7 @@ permalink: roguelike/plans/rq
 title: rq
 type: plan
 status: open
-open_slices: 3
+open_slices: 2
 ---
 
 # Plan: rq, a query tool for the RON content
@@ -99,7 +99,7 @@ Writes: `rq/src/resolve.rs`, `rq/src/main.rs`, `rq/tests/resolve.rs`, `docs/MAP.
 
 Done when: the tests above pass, `scripts/check.sh` is green, the slice is marked done and committed.
 
-### 3. Find, refs and twin — open (development)
+### 3. Find, refs and twin — done (development)
 
 Needs: 1
 Task: T26
