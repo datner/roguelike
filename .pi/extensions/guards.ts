@@ -202,6 +202,12 @@ export default function guardsExtension(pi: ExtensionAPI) {
   pi.on("tool_call", async (event, ctx) => {
     const root = ctx.cwd;
     let checks: [string, Record<string, unknown>][] = [];
+    /**
+     * The count this call adds, taken only once every refusal below has
+     * passed: a refused call ran nothing ("Nothing ran"), yet it counted, so
+     * two hook refusals in a row spent two of the main session's five.
+     */
+    let counts: "calls" | "lookups" | undefined;
 
     // The tier's budget, when the brief names one: the tsk hand-back always
     // passes, everything else counts, and the numbers come from the plan
@@ -219,19 +225,29 @@ export default function guardsExtension(pi: ExtensionAPI) {
       // as the main session's count. T20 hit its stop at "call 30" mostly
       // on reads inside its batches.
       if (codemodes === 0 && !command.startsWith("tsk ") && event.toolName !== "tsk") {
-        calls += 1;
+        counts = "calls";
+        const next = calls + 1;
         const limit = LIMITS[tier];
-        const blocked = `${calls} tool calls, past the ${tier} budget (${limit}). Stop now: commit nothing, run tsk status ${task} blocked --why <what made it hard> --on "main session", and report blocked: tier with what is done and what is not.`;
-        if (calls > limit) return { block: true, reason: blocked };
+        const blocked = `${next} tool calls, past the ${tier} budget (${limit}). Stop now: commit nothing, run tsk status ${task} blocked --why <what made it hard> --on "main session", and report blocked: tier with what is done and what is not.`;
+        if (next > limit) return { block: true, reason: blocked };
         const orient = ORIENTATION_CALLS[tier];
         // The edit itself always passes: the stop says "edit now", and T20's
         // edit and write were refused by it.
-        if (calls >= orient && !edited && event.toolName !== "edit" && event.toolName !== "write")
+        if (next >= orient && !edited && event.toolName !== "edit" && event.toolName !== "write")
           return {
             block: true,
             reason: `no edit to a project file by call ${orient} (${tier}). Reads are over: edit now, or block with the tsk tool (action block): why = the choice the plan does not make or the site you could not find, options = one suggested answer each.`,
           };
       }
+    } else if (
+      (event.toolName === "edit" || event.toolName === "write") &&
+      inProject(root, (event.input as { path?: string }).path)
+    ) {
+      // pi checks every call of a message before any runs, so a lookup sent
+      // beside the edit was checked against the count the edit's result would
+      // have cleared. The edit resets it when checked; one that then fails
+      // costs at most one fresh count.
+      lookups = 0;
     } else if (
       codemodes === 0 &&
       event.toolName !== "tsk" &&
@@ -239,8 +255,8 @@ export default function guardsExtension(pi: ExtensionAPI) {
       event.toolName !== "write"
     ) {
       // A codemode call is one call: its nested tools.* calls never count.
-      lookups += 1;
-      if (lookups > MAIN_LOOKUPS)
+      counts = "lookups";
+      if (lookups + 1 > MAIN_LOOKUPS)
         return {
           block: true,
           terminate: true,
@@ -252,7 +268,7 @@ export default function guardsExtension(pi: ExtensionAPI) {
     // (the owner: "the LSP is never used unless I ask"), so it is a refusal now.
     // A builder's first calls are its plan's Scout queries, which are rg lookups
     // by design, so a builder gets the refusal from its 4th call on.
-    if (isToolCallEventType("bash", event) && (!tier || calls > SCOUT_CALLS)) {
+    if (isToolCallEventType("bash", event) && (!tier || calls >= SCOUT_CALLS)) {
       const note = await hookNote(root, "lsp-for-symbols.sh", { command: event.input.command });
       if (note?.includes("looked up definitions")) {
         return {
@@ -277,6 +293,8 @@ export default function guardsExtension(pi: ExtensionAPI) {
       const { code, stderr } = await runHook(root, hook, input);
       if (code === 2) return { block: true, reason: stderr.trim() || `Blocked by ${hook}` };
     }
+    if (counts === "calls") calls += 1;
+    else if (counts === "lookups") lookups += 1;
   });
 
   // rustfmt after the edit, so style never costs a failed check. Silent.
