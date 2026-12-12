@@ -64,7 +64,7 @@ Writes: `game/src/entity.rs`, `game/src/ai/mod.rs`, `game/src/ai/intent.rs`, `ga
 
 Done when: those tests pass, `scripts/check.sh --changed` is green, the slice is marked done and committed.
 
-### 2. The mourner's rule — open (design)
+### 2. The mourner's rule — done (design)
 
 Needs: none
 Task: T29
@@ -74,10 +74,10 @@ Writes: `game/src/entity.rs`, `game/src/ai/mod.rs`, `game/src/ai/intent.rs`, `ga
 Design: it gives a creature a sense outside the player's view, the first break in ADR 0007's assumption, kept narrow.
 
 - Add `Unwatched { range: i32 }` (blueprint part) to `entity.rs` and `with_components!`; bump `SAVE_VERSION`.
-- In `ai::plan`: an `Unwatched` creature whose tile is in the player's view plans `Plan::Watched` (it waits; intent text "still while watched"); unseen, it plans a step toward the player by `path::step_toward` if the player is within `range` king-move steps, opening a closed door as any handed creature does, else waits. Its bump is the ordinary branch.
+- In `ai::plan`: an `Unwatched` creature whose tile is in the player's view plans `Plan::Watched` (it waits; intent text "still while watched"); unseen, it plans the first step of a shortest way to the player (`path::reach`, not `step_toward`, whose straight step would trap it in a nook behind a wall) if the player is within `range` path steps, opening a closed door as any handed creature does, else waits. Its bump is the ordinary branch.
 - If the existing perception gate keeps an unseen creature from reaching the plan branch (it plans `Idle` before), put the `Unwatched` branch ahead of it. Why: an unseen creature normally perceives nothing, by ADR 0007.
 - Add to ADR 0007 one `[decision]` line: `Unwatched` senses the player by path distance while unseen; it is the only exception until `darkness`.
-- `view::facts`/look line: an `Unwatched` creature says "It does not move while you watch it." (`[Claude] draft`).
+- Look line (`lore::inspect`, where a creature's look is built; `view::facts` is for items): an `Unwatched` creature says "It does not move while you watch it." (`[Claude] draft`).
 - Tests: a mourner in view does not move over ten player waits; one behind a closed door with the player within range opens it and closes in; one beyond range waits; a smoke patch between it and the player lets it step; same seed, same game.
 
 Done when: those tests pass, `scripts/check.sh --changed` is green, the slice is marked done and committed.

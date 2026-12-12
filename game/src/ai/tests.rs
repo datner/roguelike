@@ -998,6 +998,111 @@ fn a_shove_onto_a_tile_its_brutes_telegraph_covers_is_taken() {
     assert_eq!(kind_of(&state, goblin), IntentKind::Technique);
 }
 
+/// A handed hostile under the mourner's rule.
+fn mourner(state: &mut GameState, at: (i32, i32), range: i32) -> Entity {
+    thing("mourner")
+        .at(at.0, at.1)
+        .health(8)
+        .speed(100)
+        .hostile()
+        .hands()
+        .with(crate::entity::Unwatched { range })
+        .make(state)
+}
+
+/// A wall down x = 4 with a closed door at (4, 1): the player, at (1, 5),
+/// cannot see the door's far side even once it stands open.
+fn walled_off(state: &mut GameState) {
+    put_player(state, (1, 5));
+    for y in 0..state.map.height {
+        state.map.set(4, y, Tile::Wall);
+    }
+    state.map.set(4, 1, Tile::Door);
+    fov::update(state);
+}
+
+#[test]
+fn a_mourner_in_view_does_not_move_and_says_why() {
+    let mut state = bare_state();
+    let mourner = mourner(&mut state, (4, 1), 10);
+    fov::update(&mut state);
+    assert_eq!(kind_of(&state, mourner), IntentKind::Watched);
+    for _ in 0..10 {
+        wait(&mut state);
+    }
+    assert_eq!(position(&state, mourner), Position { x: 4, y: 1 });
+    let look = crate::lore::inspect(&state, (4, 1)).unwrap();
+    assert!(
+        look.lines
+            .contains(&"It does not move while you watch it.".to_string())
+    );
+}
+
+#[test]
+fn a_mourner_behind_a_closed_door_opens_it_and_closes_in() {
+    let mut state = bare_state();
+    let mourner = mourner(&mut state, (6, 1), 10);
+    walled_off(&mut state);
+    assert!(!can_see_player(&state.sight(), mourner));
+    let start = gap(&state, mourner, (1, 5));
+    for _ in 0..6 {
+        wait(&mut state);
+    }
+    assert_eq!(state.map.get(4, 1), Some(&Tile::DoorOpen));
+    assert!(gap(&state, mourner, (1, 5)) < start);
+}
+
+#[test]
+fn a_mourner_beyond_its_range_waits() {
+    let mut state = bare_state();
+    let mourner = mourner(&mut state, (6, 1), 3);
+    walled_off(&mut state);
+    assert_eq!(
+        decide(&state, mourner),
+        Command::from(Wait { actor: mourner })
+    );
+    for _ in 0..6 {
+        wait(&mut state);
+    }
+    assert_eq!(position(&state, mourner), Position { x: 6, y: 1 });
+    assert_eq!(state.map.get(4, 1), Some(&Tile::Door));
+}
+
+#[test]
+fn smoke_between_a_mourner_and_you_lets_it_step() {
+    let mut state = data_state();
+    let mourner = mourner(&mut state, (6, 1), 10);
+    fov::update(&mut state);
+    assert_eq!(kind_of(&state, mourner), IntentKind::Watched);
+    state
+        .spawn(Spawn::blueprint("Smoke").with(Position { x: 3, y: 1 }))
+        .unwrap();
+    fov::update(&mut state);
+    assert!(!can_see_player(&state.sight(), mourner));
+    act(&mut state, mourner);
+    assert!(gap(&state, mourner, (1, 1)) < 5);
+}
+
+#[test]
+fn a_mourners_hunt_is_the_same_game_from_the_same_seed() {
+    let run = || {
+        let mut state = crate::state::tests::bare_state_seeded(7);
+        let mourner = mourner(&mut state, (7, 2), 12);
+        walled_off(&mut state);
+        for _ in 0..12 {
+            wait(&mut state);
+        }
+        (
+            position(&state, mourner),
+            position(&state, state.player),
+            player_health(&state),
+            state.now,
+            state.map.get(4, 1).copied(),
+        )
+    };
+    assert_eq!(run(), run());
+}
+
 /// One turn of `actor` as the scheduler plays it.
 fn act(state: &mut GameState, actor: Entity) {
     let command = crate::time::next_command(state, actor);

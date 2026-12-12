@@ -829,6 +829,7 @@ pub fn words(intent: &Intent) -> String {
         IntentKind::Spell => format!("casts {name} at {target}"),
         IntentKind::Drawing => format!("draws on {target}"),
         IntentKind::WindingUp => format!("winding up its {name}"),
+        IntentKind::Watched => "still while watched".into(),
         IntentKind::Waiting => "waiting".into(),
     }
 }

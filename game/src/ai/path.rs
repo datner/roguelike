@@ -45,6 +45,13 @@ pub(super) fn reach(state: &GameState, actor: Entity, from: Position) -> Reach {
     Reach { order, first, dist }
 }
 
+impl Reach {
+    /// The first step of a shortest way to `(x, y)`, if one leads there.
+    pub(super) fn first_step(&self, x: i32, y: i32) -> Option<Dir> {
+        self.first.get(x, y).copied().flatten()
+    }
+}
+
 /// A step toward `to`: straight when one gets closer (cheap, and right in
 /// the open), else the first step on a shortest way, if it is free now.
 pub(crate) fn path_step(

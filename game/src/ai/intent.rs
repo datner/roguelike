@@ -42,6 +42,8 @@ pub enum IntentKind {
     Drawing,
     /// Holding still for a telegraphed technique (`name`).
     WindingUp,
+    /// An `Unwatched` creature holding still because the player sees it.
+    Watched,
     Waiting,
 }
 
@@ -93,6 +95,7 @@ pub(crate) fn intent(state: &GameState, actor: Entity) -> Option<Intent> {
         Plan::Asleep => plain(IntentKind::Asleep),
         Plan::Open(_) => plain(IntentKind::OpensDoor),
         Plan::Unaware => plain(IntentKind::Unaware),
+        Plan::Watched => plain(IntentKind::Watched),
         Plan::Wait | Plan::Step(Gait::Follow, _) => plain(IntentKind::Waiting),
         Plan::Step(gait, dir) => Intent {
             provokes: world.get::<&Position>(actor).is_ok_and(|at| {

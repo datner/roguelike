@@ -155,6 +155,11 @@ pub fn inspect(state: &GameState, at: (i32, i32)) -> Option<Inspection> {
             .map(|note| note.0.clone())
             .into_iter()
             .collect();
+        // Nothing is identified by use (bible check 2): what it does is said.
+        // [Claude] draft.
+        if world.satisfies::<&crate::entity::Unwatched>(creature) {
+            lines.push("It does not move while you watch it.".to_string());
+        }
         // You always know your own health.
         if creature == state.player || level >= HEALTH_FROM {
             lines.push(format!("health {}/{}", health.current, health.max));

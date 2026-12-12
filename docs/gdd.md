@@ -130,6 +130,7 @@ overpowering an encounter is a choice of its own, paid in HP.
 - [rule] **Roamers** wander the floor from the start, so resting in the open can be found. They never arrive because time passed.
 - [rule] **Memory and morale.** A foe that loses sight of you goes to where it last saw you, which makes a lure. A group that is losing breaks. A goblin that breaks runs for its kin and rouses them: a dozer its shout reaches wakes and takes up its quarry.
 - [rule] **Some hold ground.** A holder fights only within a set radius of the tile it was placed on, and walks back once its foe is beyond it, so a room or a post stays its own. **Now:** built as the `Holds` part (radius) and the `Home` it is placed on; no creature has it yet, and it reads "returning to its ground" in the forecast.
+- [rule] **The mourner moves only unwatched.** While its tile is in your view it holds still and never strikes; out of view it closes in on you by the shortest way, opening doors, if you are within its few path steps, and bumps if beside you. It is the one creature that senses you through walls (ADR 0007). Its answer is to keep it in view, back to a wall, or close a door and step away; smoke and corners turn against you. Its look says so. `[Claude] draft`
 - [rule] **Par.** Each depth has a par strength. Deeper is newer and harder, and a kind met for the first time may surprise once; after that lore shows it.
 
 ## Terrain

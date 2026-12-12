@@ -461,7 +461,10 @@ proptest! {
         let flight = (said.kind == K::Fleeing).then_some(command);
         let world = &state.world;
         match (said.kind, command) {
-            (K::Asleep | K::Unaware | K::Waiting | K::WindingUp, Command::Wait(..)) => {}
+            (
+                K::Asleep | K::Unaware | K::Waiting | K::WindingUp | K::Watched,
+                Command::Wait(..),
+            ) => {}
             (
                 K::Closing
                 | K::Fleeing

@@ -67,6 +67,9 @@ macro_rules! with_components {
                 Offered,
                 /// A bottom's relic: the phase it came from, so it still says so once the phase has turned.
                 Relic,
+                /// The mourner's rule: still while the player watches, it closes
+                /// in unseen when the player is within `range` path steps.
+                Unwatched,
             ],
             state: [
                 Position, Energy, SpawnSeq, EquippedOn, Recharging, Timed, RestBudget, Quarry,
@@ -931,6 +934,15 @@ pub struct Skirmish;
 /// ground and bumps the first opportunist instead. Read only by `ai::plan`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Skittish;
+
+/// Creature part: it holds still while its tile is in the player's view and,
+/// unseen, steps toward the player when they are within `range` path steps.
+/// The one creature that senses the player through walls (ADR 0007); the
+/// range keeps it from crossing the floor (docs/plans/dungeon-identity.md).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Unwatched {
+    pub range: i32,
+}
 
 /// Effect part: while its effect is active, its target's action that
 /// provokes is refused (`pinned`) at the Attempt, its cost already spent. A

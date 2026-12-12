@@ -33,7 +33,8 @@ use crate::entity::{
 use crate::entity::{
     BaseHealth, Desperate, Dozing, Drawn, Draws, Fleeing, Hardiness, Held, Holds, Home, Left,
     Loosed, Noted, Opportunist, Quiet, Rallies, Ripples, Roams, Route, Skirmish, Skittish, Sleeps,
-    SprintAi, Sprinting, Steadied, Strode, Stumbles, TakesCover, Telegraph, WindUp, Wounds,
+    SprintAi, Sprinting, Steadied, Strode, Stumbles, TakesCover, Telegraph, Unwatched, WindUp,
+    Wounds,
 };
 use crate::skill::{SkillBook, SkillId};
 use crate::state::{GameState, event_registry};

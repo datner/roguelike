@@ -21,7 +21,7 @@ use crate::command::Command;
 use crate::command::{Move, Wait};
 use crate::entity::{
     Dead, Desperate, Dozing, Fleeing, Health, Holds, Home, Hostile, Position, Quarry, Rider, Roams,
-    Route, Spell, SpellAi, Summoned, TechniqueAi, Telegraph,
+    Route, Spell, SpellAi, Summoned, TechniqueAi, Telegraph, Unwatched,
 };
 use crate::holding;
 use crate::input::Dir;
@@ -100,6 +100,8 @@ enum Plan {
     },
     /// No enemy perceived, none remembered, no route.
     Unaware,
+    /// An `Unwatched` creature in the player's view: it holds still.
+    Watched,
     Wait,
 }
 
@@ -120,9 +122,12 @@ pub(crate) fn decide(state: &GameState, actor: Entity) -> Command {
         }
         .into(),
         Plan::Draw { .. } => Command::from(crate::verbs::Draw(actor)),
-        Plan::Inert | Plan::Asleep | Plan::Winding(_) | Plan::Unaware | Plan::Wait => {
-            Command::from(Wait { actor })
-        }
+        Plan::Inert
+        | Plan::Asleep
+        | Plan::Winding(_)
+        | Plan::Unaware
+        | Plan::Watched
+        | Plan::Wait => Command::from(Wait { actor }),
     }
 }
 
@@ -233,6 +238,11 @@ fn branches(state: &GameState, actor: Entity) -> Plan {
     // Winding up: it holds still until the blow lands.
     if let Some(telegraph) = technique::winding_up(world, actor) {
         return Plan::Winding(telegraph);
+    }
+    // The mourner's rule, ahead of perception: unseen, a creature perceives
+    // nothing (ADR 0007), so its sense of the player is its own.
+    if let Ok(unwatched) = world.get::<&Unwatched>(actor).map(|u| *u) {
+        return unwatched_plan(state, actor, me, unwatched);
     }
 
     // In flight: it steps away from the nearest enemy it perceives, else from
@@ -360,6 +370,50 @@ fn branches(state: &GameState, actor: Entity) -> Plan {
         _ if quarry.is_none() && route.is_none() => Plan::Unaware,
         _ => Plan::Wait,
     }
+}
+
+/// An `Unwatched` creature: still while its tile is in the player's view;
+/// unseen, it bumps the player beside it, else takes the first step of a
+/// shortest way to them if they are within `range` path steps (a closed door
+/// on it is opened by `plan`), else waits. The way is read whole, not by
+/// `step_toward`'s straight step, so a wall between does not trap it in a
+/// nook it would step into and back out of.
+fn unwatched_plan(state: &GameState, actor: Entity, me: Position, unwatched: Unwatched) -> Plan {
+    let sight = state.sight();
+    if can_see_player(&sight, actor) {
+        return Plan::Watched;
+    }
+    let Ok(player) = state.world.get::<&Position>(state.player).map(|p| *p) else {
+        return Plan::Wait;
+    };
+    if state.world.satisfies::<&Dead>(state.player) {
+        return Plan::Wait;
+    }
+    if chebyshev(me, player) == 1 {
+        let toward = ((player.x - me.x).signum(), (player.y - me.y).signum());
+        return Dir::ALL
+            .into_iter()
+            .find(|dir| dir.delta() == toward)
+            .map_or(Plan::Wait, |dir| Plan::Bump(dir, state.player));
+    }
+    let way = reach(state, actor, me);
+    let steps = way.dist.get(player.x, player.y).copied().unwrap_or(-1);
+    if steps < 0 || steps > unwatched.range {
+        return Plan::Wait;
+    }
+    way.first_step(player.x, player.y)
+        .filter(|dir| {
+            let (dx, dy) = dir.delta();
+            passable(
+                state,
+                actor,
+                Position {
+                    x: me.x + dx,
+                    y: me.y + dy,
+                },
+            )
+        })
+        .map_or(Plan::Wait, |dir| Plan::Step(Gait::Close, dir))
 }
 
 /// What `actor` remembers before deciding: where it sees its nearest enemy
