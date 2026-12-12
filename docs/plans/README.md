@@ -57,7 +57,7 @@ Done when: the tests above pass, `scripts/check.sh` is green, the slice is marke
 ```
 
 - Each bullet is one imperative action in the [[Glossary]]'s terms; a condition goes first ("If X, do Y"); a step whose reason isn't obvious gets a `Why:` line so the builder can adapt when the code differs. Design reasons belong in `## Decisions`.
-- `Done when:` ends every open slice: what must be true, checkable without asking. "The check is green" means `scripts/check.sh --changed`; a plan's last slice names the whole `scripts/check.sh`.
+- `Done when:` ends every open slice: what must be true, checkable without asking. "The check is green" means `scripts/check.sh --changed`; a plan's last slice is the same for the builder; the main session runs the whole `scripts/check.sh` when it lands it.
 - An open slice's heading ends with its tier: `— open (mechanical)`, `(development)` or `(design)`.
 - `Needs: none`, or `Needs: 2, 5` naming slices of the same plan: real dependencies only. `scripts/plans.sh --ready [NAME]` prints each open slice whose `Needs:` are done, with its tier and pi profile.
 - A `mechanical` slice has a `Scout:` line after `Needs:` (below). A `design` or `development` slice has a `Scout:` too, and a `Writes:` line naming every file it changes, fixtures included (T20 hunted 35 calls for sites its Scout missed). `--lint` checks all of this, and the `Task:` line's form; done slices are history and keep their old form.

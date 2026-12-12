@@ -36,7 +36,7 @@ const parameters = Type.Object({
   mode: Type.Optional(
     StringEnum(["changed", "all"] as const, {
       description:
-        "changed (default): only what the changed files can break. all: every step except nudge and kb-eval, as scripts/check.sh with no arguments. Ignored when steps is given.",
+        "changed (default): only what the changed files can break. all: every step except nudge and kb-eval (about 3 minutes); only for a gate, run by the main session, never by a builder. Ignored when steps is given.",
     }),
   ),
   ref: Type.Optional(
@@ -47,7 +47,8 @@ const parameters = Type.Object({
   steps: Type.Optional(
     Type.Array(
       StringEnum([...GROUPS, ...STEPS] as const, {
-        description: "Groups (docs, lint, tests, full) or single steps to run. Exclusive with mode and ref.",
+        description:
+          "Groups (docs, lint, tests, full) or single steps to run. Exclusive with mode and ref. Pass the array as plain JSON, e.g. [\"fmt\",\"clippy\"], with no backslashes before the brackets or quotes.",
       }),
       { minItems: 1 },
     ),
@@ -136,7 +137,8 @@ export default function projectCheckExtension(pi: ExtensionAPI) {
       "Run scripts/check.sh, the project's completion gate. Default mode changed checks only what the changed files can break; mode all runs every step except the slow nudge and kb-eval; steps runs named steps or groups. Output is quiet on success; on failure the failing steps' output is returned. Run it before reporting a task done.",
     promptSnippet: "Run the project's completion gate (scripts/check.sh) and report its failures",
     promptGuidelines: [
-      "Use project_check before saying a Rust or docs change is done; use mode all for a plan's last slice or a gate, and steps to rerun one failing step.",
+      "Use project_check before saying a Rust or docs change is done; mode changed is the normal check; mode all (3 minutes) only for the main session at a gate, never a builder and never right after a passing changed run; steps reruns one failing step.",
+      "Array parameters such as steps are plain JSON: [\"fmt\",\"clippy\"], never backslash-escaped brackets or quotes.",
     ],
     parameters,
     async execute(_toolCallId, params, signal, onUpdate, ctx) {
@@ -150,6 +152,17 @@ export default function projectCheckExtension(pi: ExtensionAPI) {
       await access(script).catch(() => {
         throw new Error(`no scripts/check.sh under ${root}`);
       });
+
+      const isAll = params.steps === undefined && params.mode === "all";
+      // A builder works in a linked worktree; the main checkout runs the gate at landing.
+      const gitDir = await pi.exec("git", ["rev-parse", "--git-dir", "--git-common-dir"], { cwd: ctx.cwd, signal });
+      const [dir, common] = gitDir.stdout.trim().split("\n");
+      const inWorktree = gitDir.code === 0 && path.resolve(root, dir ?? "") !== path.resolve(root, common ?? "");
+      if (isAll && inWorktree) {
+        throw new Error(
+          "mode all refused in a worktree: a builder runs mode changed and hands back; the main session runs the full gate when it lands the slice.",
+        );
+      }
 
       const label = describe(args);
       const started = Date.now();

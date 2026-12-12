@@ -15,7 +15,7 @@ Every line here is a rule the owner wrote after a session broke it. Each one say
 
 The direnv dev shell is loaded in the main checkout; no `nix develop` prefix. A fresh worktree needs `direnv allow` first.
 
-- `scripts/check.sh` (or the `project_check` tool) before saying you're done. It is quiet on success and prints each failed step. A slice runs `--changed`; a plan's last slice runs the whole check. `full` adds `nudge` (tests on moved numbers, slow): run it after changing game tests that read content, and at a gate. Narrow with `docs`, `lint`, `tests` or a step name.
+- `scripts/check.sh` (or the `project_check` tool) before saying you're done. It is quiet on success and prints each failed step. A slice runs `--changed` and never the whole check (the tool refuses `mode all` in a worktree); the main session runs the whole check at a plan's last slice or a gate. `full` adds `nudge` (tests on moved numbers, slow): run it after changing game tests that read content, and at a gate. Narrow with `docs`, `lint`, `tests` or a step name.
 - One test: `cargo test -p game <test_name>`. Pipe test and build output into `tail`; the whole output buries the failure and costs thousands of tokens.
 - `docs/MAP.md` is generated (`scripts/map.sh`); `check.sh` rewrites a stale one. Commit it with the change.
 - Game tests load `data/` through `testkit::data()` and never pin its numbers. `front`/`gui` tests and shots load the frozen `fixtures/data/`. Refresh it with `scripts/fixtures.sh` (`scripts/fixtures.sh FILE...` for only the files a change touches), and only when the data's format changes.
