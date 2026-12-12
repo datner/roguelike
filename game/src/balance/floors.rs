@@ -1577,9 +1577,13 @@ mod tests {
             let in_fights: u32 = floor.fights.iter().map(|fight| fight.hp_lost).sum();
             // Only resting (or healing between fights) can make the fights cost
             // more than the floor did; so can the killing blow, whose overkill the
-            // fight counts and the floor's health, floored at zero, does not.
+            // fight counts and the floor's health, floored at zero, does not;
+            // and a floor left at full health healed what its fights cost.
             assert!(
-                floor.rested > 0 || floor.died_to.is_some() || in_fights <= floor.hp_lost,
+                floor.rested > 0
+                    || floor.died_to.is_some()
+                    || floor.hp_left == floor.max_hp
+                    || in_fights <= floor.hp_lost,
                 "fights cost {in_fights}, floor {}: {floor:?}",
                 floor.hp_lost
             );

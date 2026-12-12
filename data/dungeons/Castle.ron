@@ -18,14 +18,17 @@
     // Fallen masonry in the halls: a step onto it costs double
     // (docs/plans/fights-2.md).
     rubble: 5,
+    // Groups stand apart, and the halls hold set pieces.
+    spacing: 8,
+    vaults: 2,
     // Walls drawn as joined box lines (docs/plans/terrain-look.md).
     walls: Masonry,
     // Groups (see Caves.ron): `members` front line first.
     encounters: [
-        (members: [(blueprint: "Goblin", count: 2)], count: 2, at: Door, asleep: true),
-        (members: [(blueprint: "Goblin")], count: 1, per_floor: 1),
+        (members: [(blueprint: "Goblin", count: 2)], count: 1, per_floor: 1, at: Door, asleep: true),
+        (members: [(blueprint: "Goblin")], count: 2, per_floor: 1),
         // One patrols each floor: resting in the open can be found.
-        (members: [(blueprint: "GoblinScout")], count: 1),
+        (members: [(blueprint: "GoblinScout")], count: 2),
         // An archer on the walls: it keeps its distance (docs/plans/fights.md).
         (members: [(blueprint: "GoblinArcher")], count: 1),
         // A brute guards the halls: its swing is shown before it lands.
@@ -46,7 +49,7 @@
         (members: [(blueprint: "MossyHorse")], count: 1, phases: ["Mire"], bottom: true),
     ],
     items: [
-        (count: 4, per_floor: 1),
+        (count: 8, per_floor: 1),
         // Each phase's find, never lying about in another.
         (count: 1, phases: ["Embers"], blueprint: "AshMantle"),
         (count: 1, phases: ["Rime"], blueprint: "RimeCharm"),

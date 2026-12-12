@@ -81,7 +81,7 @@ impl GameState {
 
     /// A placed vault's things, where its layout put them, before any
     /// encounter.
-    fn place_vault_things(
+    pub(crate) fn place_vault_things(
         &mut self,
         dungeon_key: &str,
         phase: &str,

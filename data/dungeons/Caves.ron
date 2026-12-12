@@ -38,13 +38,13 @@
     // live on, `per_floor` more below.
     encounters: [
         // A goblin pack, and the stragglers who join it deeper.
-        (members: [(blueprint: "Goblin", count: 2)], count: 2, asleep: true),
+        (members: [(blueprint: "Goblin", count: 2)], count: 1, asleep: true),
         (members: [(blueprint: "Goblin")], count: 1, per_floor: 1, from: 3),
         // One patrols each floor: resting in the open can be found.
         (members: [(blueprint: "GoblinScout")], count: 1),
         // The first floor teaches the bump; range comes on the second. The
         // archer stands behind its goblins.
-        (members: [(blueprint: "Goblin"), (blueprint: "GoblinArcher")], count: 1, from: 2, at: Edge),
+        (members: [(blueprint: "Goblin"), (blueprint: "GoblinArcher")], count: 1, per_floor: 1, from: 2, at: Edge),
         // A rat pack: fast and many, for a corridor or an area to answer.
         (members: [(blueprint: "Rat", count: 3)], count: 1, per_floor: 1, at: Den, asleep: true),
         // Deeper is newer: below the first landing, kinds the shallows lack.
@@ -69,7 +69,7 @@
         (members: [(blueprint: "MossyHorse")], count: 1, phases: ["Mire"], bottom: true),
     ],
     items: [
-        (count: 5),
+        (count: 8),
         (count: 3, phases: ["Embers"]),
         // Each phase's find, never lying about in another.
         (count: 1, phases: ["Embers"], blueprint: "AshMantle"),
@@ -97,4 +97,5 @@
         (blueprint: "Campfire", count: 1, at: Clear),
     ],
     vaults: 1, // [Claude] draft
+    spacing: 8,
 )

@@ -1315,6 +1315,77 @@ pub(crate) mod tests {
         }
     }
 
+    /// Guards the tuning, not the content: it names no number. A group that
+    /// finds no anchor is dropped quietly in play, so a floor tuned too small
+    /// or too far apart would lose its creatures with nothing said.
+    #[test]
+    fn every_group_finds_room_on_every_data_floor() {
+        use crate::entity::Position;
+        let data = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
+        let phases: Vec<String> = data.phases().iter().map(|p| p.key.clone()).collect();
+        let dungeons: Vec<(String, Dungeon)> = data
+            .dungeons()
+            .map(|(key, dungeon)| (key.to_string(), dungeon.clone()))
+            .collect();
+        for (key, dungeon) in &dungeons {
+            for phase in &phases {
+                for floor in 1..=dungeon.floors {
+                    for seed in 1..=3 {
+                        let mut state = crate::state::GameState::new(seed, data.clone()).unwrap();
+                        let built = crate::dive::build(
+                            seed,
+                            dungeon,
+                            key,
+                            phase,
+                            1,
+                            floor,
+                            Some(&crate::dive::Stamp {
+                                vaults: state.blueprints.vaults(),
+                                rarities: state.blueprints.rarities(),
+                                first: false,
+                            }),
+                        );
+                        let player = state.player;
+                        let others: Vec<_> = state
+                            .world
+                            .query::<(hecs::Entity, &Position)>()
+                            .iter()
+                            .map(|(e, _)| e)
+                            .filter(|&e| e != player)
+                            .collect();
+                        for e in others {
+                            crate::command::despawn_with_holdings(&mut state, e);
+                        }
+                        let (x, y) = built.arrival;
+                        *state.world.get::<&mut Position>(player).unwrap() = Position { x, y };
+                        state.map = built.map;
+                        state.vaults = built.vaults;
+                        state.place = crate::dive::Place::Floor {
+                            dungeon: key.clone(),
+                            phase: phase.clone(),
+                            dive: 1,
+                            floor,
+                        };
+                        state.place_vault_things(key, phase, floor).unwrap();
+                        for encounter in dungeon
+                            .encounters
+                            .iter()
+                            .filter(|e| e.stands_on(dungeon, phase, floor))
+                        {
+                            for n in 0..encounter.on_floor(floor) {
+                                assert!(
+                                    state.place(encounter, (x, y), dungeon.spacing).unwrap(),
+                                    "{key} {phase} floor {floor} seed {seed}: group {n} of {:?} has no room",
+                                    encounter.lineup().collect::<Vec<_>>()
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     #[test]
     fn group_spacing_stops_when_there_is_no_room() {
         let mut state = room_state(0);

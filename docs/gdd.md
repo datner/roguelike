@@ -492,8 +492,7 @@ Counted in actions (about 1000 an hour; an auto-explore or practice run is one).
 | Mastery | one life masters one or two domains, never all |
 | Mentors | useful for the next life, faded by the one after |
 
-**Now:** floors run 41–130 actions, early lives are far too lethal, nobody reaches a bottom, and
-melee dominates.
+**Now:** the bench's floors run 6–110 keypresses a cleared floor (the Caves' naive builds 14–103, the Castle's 8–80), under the 150–300 target: the floor tuning (`docs/plans/longer-floors.md`) found no data-only setting that lifts them without lengthening the walk, so the shortfall goes to `fair-builds` and the owner's play. Early lives are far too lethal (a naive pit fighter reaches floor 3 in 25% of Caves runs, the duelist 10%, the hedge mage 0%), nobody reaches a bottom, and melee dominates.
 
 ## Look and sound
 

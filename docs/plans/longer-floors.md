@@ -2,8 +2,8 @@
 title: longer-floors
 permalink: roguelike/plans/longer-floors
 type: plan
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 
 # Plan: longer-floors
@@ -37,6 +37,8 @@ This plan makes a floor richer, not longer to cross (the owner's words: "making 
 - [why] The naive bots die on floors 1–2; the owner's floors 4 and below cost nothing. The same dungeon must teach a new player and cost an experienced one.
 - [decision] **New vaults: four**, written in slice 5: two with no `dungeons` key (any dungeon), one for the Caves, one for the Castle; each a choice in the GDD's sense (safety or greed, a guarded thing, a way round), from existing creatures, things, tiles and finds. Their words are `[Claude]` drafts.
 - [why] Three rolled vaults exist, all Caves-only; more rolls a floor with three to draw from would repeat. The Castle's own creatures and terrain are `dungeon-identity`'s; these use what exists.
+- [decision] **The Caves, tuned (slice 6):** `spacing: 8`; the goblin pack 1 group (was 2); the archer group gains `per_floor: 1`; scatter `(count: 8)` (was 5); `vaults: 1` and the size unchanged. Tried and dropped: spacing 10 (the duelist's walk 217 steps a stop, over the 208 target), `vaults: 2` (walk 258), a scout or den from floor 2 (walk 310+).
+- [decision] **The Castle, tuned (slice 6):** `spacing: 8`, `vaults: 2`; the pack 1 group with `per_floor: 1`, single goblins 2 groups with `per_floor: 1`, scouts 2; scatter `(count: 8, per_floor: 1)` (was 4). Tried and dropped: a 200×70 floor with 90 attempts (the competent wanderer's keypresses 450); `per_floor` on the archer, shaman and brute and spacing 10 (the new test finds no room on floors 7–9, and the archer on floor 1 is pinned by `a_placed_archer_has_arrows`). The bench stays under its keypress target: the best data reached is 6–125, and survival is no better than before; it goes to `fair-builds`.
 - [decision] **The bench is the slice's measure; the owner's next play is the plan's.** After slice 6, the owner plays at least two dives of two origins; the plan holds when their `floors.csv` shows a non-landing floor's median keypresses inside 150–300 and most floors from the first landing down costing health. If not, a further tuning slice is written from those numbers.
 - [why] The bots are not calibrated (`bot-bracket` slice 7 waits on the owner's runs); the same play feeds that calibration.
 
@@ -156,7 +158,7 @@ Sites: `data/vaults/` (new files), `docs/glossary.md` only if a new word arrives
 
 Done when: `cargo test -p game vault 2>&1 | tail -3` passes with the new files loaded, `scripts/check.sh --changed` is green, and the report lists the four with the choice each offers, for the owner to review.
 
-### 6. Floors tuned to the target — open (development)
+### 6. Floors tuned to the target — done (development)
 
 Needs: 1, 2, 3, 4, 5
 Scout: `rg --files data/dungeons`; `rg -n 'fn place|fn populate' game/src/dungeon.rs`; `rg -n 'Now:' docs/gdd.md`
