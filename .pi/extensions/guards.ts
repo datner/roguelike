@@ -58,9 +58,9 @@ const ORIENTATION_CALLS = { mechanical: 20, development: 25, design: 30 } as con
 /** The slice skill's orientation rule: past it, a note rides on each result. */
 const ORIENTATION_NUDGE = 15;
 /** The main session's lookups in a row without a project edit before the turn ends. */
-const MAIN_LOOKUPS = 5;
+const MAIN_LOOKUPS = 15;
 /** Past this many, a note rides on each result. */
-const MAIN_NUDGE = 3;
+const MAIN_NUDGE = 10;
 /** A read-only subagent's calls before its turn ends: room to explore, a stop for a loop. */
 const SUBAGENT_LOOKUPS = 30;
 
