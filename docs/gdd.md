@@ -144,6 +144,7 @@ Each terrain does one thing.
 | Deep water | A shove into it costs a turn hauling out; a kill for what cannot swim |
 | Rubble | A step onto it costs two |
 | Boulder | Covers whoever stands behind it from missiles across it, arrows and bolts. **Now:** built: a boulder takes 25% off a shot across it and stops a covered bolt one time in four; 8 to a Caves floor, drawn `●`; a shove into one stops and unbalances |
+| Arrow slit | A wall that sight and missiles cross, never walked. **Now:** built: a vault lays one with `=`, drawn `'` in the wall's grey (a draft); no vault uses it yet |
 | Tall grass | Hides whoever is in it beyond the next tile; burns |
 | Darkness | A light is a trade: you see, and you are seen. **Now:** not built |
 

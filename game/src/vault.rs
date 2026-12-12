@@ -105,6 +105,7 @@ pub(crate) fn mark(ch: char) -> Mark {
         ',' => Mark::Tile(Tile::Rubble),
         '0' => Mark::Tile(Tile::Boulder),
         '|' => Mark::Tile(Tile::Rope),
+        '=' => Mark::Tile(Tile::Slit),
         other => Mark::Thing(other),
     }
 }
@@ -604,6 +605,7 @@ mod tests {
             (',', Tile::Rubble),
             ('0', Tile::Boulder),
             ('|', Tile::Rope),
+            ('=', Tile::Slit),
         ];
         for (ch, tile) in tiles {
             assert!(matches!(mark(ch), Mark::Tile(t) if t == tile), "{ch:?}");

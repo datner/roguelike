@@ -40,6 +40,9 @@ pub enum Tile {
     /// A rope (`|`): walked and seen through like floor; `Ascend` on it climbs
     /// home as stairs up do. Only a vault lays one (docs/plans/vaults.md).
     Rope,
+    /// An arrow slit (`'`): a wall seen and shot across, never walked and
+    /// no way for a path. Only a vault lays one (docs/plans/dungeon-identity.md).
+    Slit,
 }
 
 impl Tile {
@@ -64,7 +67,9 @@ impl Tile {
     /// What a missile or a spreading area crosses: open ground, grass, a
     /// boulder, or the air over a chasm or deep water.
     pub fn is_clear(tile: Option<&Tile>) -> bool {
-        Tile::is_open(tile) || Tile::is_drop(tile) || tile == Some(&Tile::Boulder)
+        Tile::is_open(tile)
+            || Tile::is_drop(tile)
+            || matches!(tile, Some(Tile::Boulder | Tile::Slit))
     }
 
     /// Never walked, but a shove can force a creature in: a chasm or deep
@@ -212,6 +217,47 @@ pub(crate) mod tests {
             grid.set(8, y, Tile::Wall);
         }
         grid
+    }
+
+    #[test]
+    fn the_player_sees_through_a_slit_but_never_walks_onto_one() {
+        use crate::command::{Command, Move};
+        let mut state = crate::state::tests::bare_state();
+        state.map.set(2, 1, Tile::Slit);
+        state.run(Command::UpdateFov);
+        assert_eq!(state.memory.visible.get(5, 1), Some(&true));
+        state.run(Command::from(Move {
+            actor: state.player,
+            dir: crate::Dir::E,
+        }));
+        let at = state
+            .world
+            .get::<&crate::entity::Position>(state.player)
+            .unwrap();
+        assert_eq!((at.x, at.y), (1, 1));
+    }
+
+    #[test]
+    fn an_arrow_loosed_across_a_slit_lands_beyond_it() {
+        let mut state = crate::state::tests::bare_state();
+        state.map.set(3, 1, Tile::Slit);
+        let flight = crate::ranged::flight(&state, state.player, (1, 1), (6, 1), 8);
+        assert_eq!((flight.landing, flight.hit), ((6, 1), None));
+    }
+
+    #[test]
+    fn a_creature_paths_round_a_slit() {
+        use crate::spawn::Spawn;
+        let mut state = crate::state::tests::bare_state();
+        for y in 1..=2 {
+            state.map.set(3, y, Tile::Slit);
+        }
+        assert!(!Tile::is_way(state.map.get(3, 1)));
+        let goblin = state.spawn(Spawn::blueprint("Goblin").at(4, 1)).unwrap();
+        let from = crate::entity::Position { x: 4, y: 1 };
+        let dir = crate::ai::path_step(&state, goblin, from, (2, 1)).expect("a way round");
+        let (dx, dy) = dir.delta();
+        assert_ne!(state.map.get(from.x + dx, from.y + dy), Some(&Tile::Slit));
     }
 
     #[test]

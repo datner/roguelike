@@ -3,7 +3,7 @@ permalink: roguelike/plans/dungeon-identity
 title: dungeon-identity
 type: plan
 status: open
-open_slices: 4
+open_slices: 3
 ---
 
 # Plan: dungeon-identity
@@ -82,7 +82,7 @@ Design: it gives a creature a sense outside the player's view, the first break i
 
 Done when: those tests pass, `scripts/check.sh --changed` is green, the slice is marked done and committed.
 
-### 3. Arrow slits — open (development)
+### 3. Arrow slits — done (development)
 
 Needs: none
 Task: T30

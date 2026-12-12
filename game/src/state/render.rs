@@ -282,6 +282,8 @@ fn terrain_look(tile: Tile) -> (char, Rgb) {
         // for ground that blocks walking but not sight).
         Tile::Boulder => ('●', Rgb(175, 155, 125)),
         Tile::Rope => ('|', Rgb(170, 120, 60)),
+        // [Claude] draft: a slit in the wall's colour.
+        Tile::Slit => ('\'', Rgb(140, 140, 140)),
     }
 }
 

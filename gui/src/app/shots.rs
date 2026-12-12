@@ -14,7 +14,7 @@ use crate::testing::{
 use super::*;
 
 /// Every shot, in the order they render.
-const SHOTS: [&str; 51] = [
+const SHOTS: [&str; 52] = [
     "menu",
     "origins",
     "play",
@@ -53,6 +53,7 @@ const SHOTS: [&str; 51] = [
     "dust",
     "embers",
     "boulders",
+    "slits",
     "sconce",
     "grow",
     "opening",
@@ -1236,6 +1237,7 @@ fn screenshots() {
             "dust" => dust_sheet(),
             "embers" => embers_sheet(),
             "boulders" => boulders_sheet(),
+            "slits" => slits_sheet(),
             "sconce" => sconce_sheet(),
             "grow" => grow_sheet(),
             "vanish" => vanish_sheet(),
@@ -1485,6 +1487,50 @@ fn sconce_sheet() -> RgbaImage {
         y + h / 2.0 - 7.5 * 18.0,
         15.0 * 18.0,
         10.0 * 18.0,
+    );
+    let image = crop(&harness.render().unwrap(), around);
+    set_clock(None);
+    image
+}
+
+/// The `slits` shot: a wall with one arrow slit, a goblin seen through it
+/// (docs/plans/dungeon-identity.md).
+fn slits_sheet() -> RgbaImage {
+    set_clock(Some(Instant::now()));
+    let setup = setup("shot-slits");
+    let mut state = first_floor(&setup);
+    let (w, h) = (state.map.width, state.map.height);
+    let map = state.map.clone();
+    let open = |x: i32, y: i32| game::Tile::is_open(map.get(x, y));
+    let middle = (0..h)
+        .flat_map(|y| (0..w).map(move |x| (x, y)))
+        .filter(|&(x, y)| (-3..=5).all(|dx| (-2..=2).all(|dy| open(x + dx, y + dy))))
+        .min_by_key(|&(x, y)| (x - w / 2).abs() + (y - h / 2).abs())
+        .expect("open ground");
+    // A goblin four tiles east, then a wall between with one slit in it.
+    game::testing::put_player(&mut state, middle);
+    game::testing::hostile_along(&mut state, "Goblin", (1, 0), 4).expect("room for a goblin");
+    for dy in -2..=2 {
+        let tile = if dy == 0 {
+            game::Tile::Slit
+        } else {
+            game::Tile::Wall
+        };
+        state.map.set(middle.0 + 2, middle.1 + dy, tile);
+    }
+    game::take_turn(&mut state, game::PlayerAction::Wait);
+    std::fs::create_dir_all(&setup.saves_dir).unwrap();
+    let save = front::saves::path(&setup.saves_dir, "hero").unwrap();
+    std::fs::write(save, game::save::to_ron(&state).unwrap()).unwrap();
+    let mut harness = harness(App::new(setup, Some("hero".into())));
+    harness.step();
+    let (x, y, w, h) = region("map").unwrap();
+    // The hero stands at the middle of the map; a tile is 18 px.
+    let around = (
+        x + w / 2.0 - 2.0 * 18.0,
+        y + h / 2.0 - 3.0 * 18.0,
+        9.0 * 18.0,
+        6.0 * 18.0,
     );
     let image = crop(&harness.render().unwrap(), around);
     set_clock(None);
