@@ -328,7 +328,8 @@ export default function guardsExtension(pi: ExtensionAPI) {
     // got reworded around).
     if (event.toolName === "bash") {
       const note = await hookNote(ctx.cwd, "lsp-for-symbols.sh", event.input as Record<string, unknown>);
-      const extra = [note && `\n${note}`, nudge].filter((s): s is string => !!s);
+      const rqNote = await hookNote(ctx.cwd, "rq-for-data.sh", event.input as Record<string, unknown>);
+      const extra = [note && `\n${note}`, rqNote && `\n${rqNote}`, nudge].filter((s): s is string => !!s);
       return extra.length ? { content: [...event.content, ...extra.map((text) => ({ type: "text" as const, text }))] } : undefined;
     }
     if (event.toolName !== "edit" && event.toolName !== "write") {

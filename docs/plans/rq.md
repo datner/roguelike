@@ -2,8 +2,8 @@
 permalink: roguelike/plans/rq
 title: rq
 type: plan
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 
 # Plan: rq, a query tool for the RON content
@@ -112,7 +112,7 @@ Writes: `rq/src/search.rs`, `rq/src/main.rs`, `rq/tests/search.rs`, `docs/MAP.md
 
 Done when: the tests above pass, `scripts/check.sh` is green, the slice is marked done and committed.
 
-### 4. The pi tool and the habits — open (development)
+### 4. The pi tool and the habits — done (development)
 
 Needs: 2, 3
 Task: T27

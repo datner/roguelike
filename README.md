@@ -218,6 +218,11 @@ This is a Cargo workspace with four crates:
   compares; `--build`, `--scenario`, `--dive` narrow a run to a question;
   `--page FILE` writes a readable page with charts and what moved since the
   committed report.
+- `rq/` — the RON content query tool (`docs/plans/rq.md`), a tool, not part
+  of the game: `cargo rq show|names|has|values|tree|find|refs|fields|twin`
+  answers what you would `rg`, `ls` or read in `data/` (`--fixtures` for
+  `fixtures/data/`), each hit with the `path:line` an edit needs. Agents in
+  pi use it as the `rq` tool.
 
 ## Controls
 

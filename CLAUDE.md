@@ -34,6 +34,7 @@ The direnv dev shell is loaded in the main checkout; no `nix develop` prefix. A 
   - one item: `scripts/item.sh NAME [PATH]`; before an edit, read only its `scripts/item.sh --range NAME`.
 
   Run `item.sh` and `map.sh` alone in their Bash call.
+- Content in `data/` and `fixtures/data/` (an entry, who has a part, who references an id, a text in a list file, the `fixtures` twin): `rq` (the pi tool, or `cargo rq` in bash; `cargo rq` alone prints its commands), never `rg`, `ls` or Read over `data/`. A miss names what is near.
 
 ## Knowledge base
 
