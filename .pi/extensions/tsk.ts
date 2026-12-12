@@ -12,8 +12,16 @@
  * and block, on their own task only. The main session gets board, show,
  * dispatch, land and finish. A call outside a role's list is refused, so a
  * builder cannot mark anything done and the main session cannot build.
+ *
+ * Landing resolves conflicts in generated files itself: parallel slices all
+ * rewrite docs/MAP.md's sizes and their plan's `open_slices`, so nearly every
+ * landing used to stop on a conflict nobody had to decide. Those files are
+ * rebuilt from the tree, so either side is taken and the generator rerun; only
+ * a conflict in a file someone wrote stops the landing.
  */
 
+import { readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { StringEnum } from "@earendil-works/pi-ai";
 import { Type, type Static } from "typebox";
@@ -28,7 +36,7 @@ const parameters = Type.Object({
     ["board", "brief", "show", "tick", "handback", "block", "dispatch", "land", "finish"] as const,
     {
       description:
-        "Builder: brief (your task's notes, steps, block, review), show, tick (steps), handback (review: needs a clean tree, a commit, all steps ticked, one check per Done-when clause), block (why, needs, options). Main session: board (open tasks by status), show, dispatch (checks the plan is pushed; again closes the old tab), land (cherry-pick a review task's commits onto main), finish (done, close its tab, clean, delete the landed branch).",
+        "Builder: brief (your task's notes, steps, block, review), show, tick (steps), handback (review: needs a clean tree, a commit, all steps ticked, one check per Done-when clause), block (why, needs, options). Main session: board (open tasks by status), show, dispatch (checks the plan is pushed; again closes the old tab), land (cherry-pick a review task's commits onto main; resolves and regenerates MAP, memory index and plan frontmatter itself, stops only on other conflicts), finish (done, close its tab, clean, delete the landed branch).",
     },
   ),
   task: Type.Optional(
@@ -142,6 +150,75 @@ export default function tskExtension(pi: ExtensionAPI) {
 
   function planOf(t: Task): string | undefined {
     return /^Plan:\s*(\S+\.md)/m.exec(t.notes ?? "")?.[1];
+  }
+
+  /** Files rebuilt whole by a generator; a conflict in one is resolved by regenerating it. */
+  const GENERATED = new Set(["docs/MAP.md", "docs/memory/README.md"]);
+  /** Frontmatter keys `plans.sh --sync` writes from a plan's slice headings. */
+  const SYNCED_KEY = /^(type|status|open_slices):/;
+
+  /**
+   * Takes main's side of every conflict hunk in a plan whose hunks touch only the
+   * synced frontmatter keys; false (file untouched) if any hunk touches anything else.
+   */
+  async function resolvePlanFrontmatter(cwd: string, file: string): Promise<boolean> {
+    const full = path.join(cwd, file);
+    const lines = (await readFile(full, "utf8")).split("\n");
+    const out: string[] = [];
+    let side: "ours" | "base" | "theirs" | null = null;
+    for (const line of lines) {
+      if (line.startsWith("<<<<<<< ")) side = "ours";
+      else if (side && line.startsWith("||||||| ")) side = "base";
+      else if (side && line === "=======") side = "theirs";
+      else if (side && line.startsWith(">>>>>>> ")) side = null;
+      else if (side) {
+        if (line.trim() && !SYNCED_KEY.test(line)) return false;
+        if (side === "ours") out.push(line);
+      } else out.push(line);
+    }
+    await writeFile(full, out.join("\n"));
+    return true;
+  }
+
+  /** Reruns every generator check.sh would; returns the generated paths it changed. */
+  async function regenerate(cwd: string, signal?: AbortSignal): Promise<string[]> {
+    for (const [cmd, args] of [
+      ["scripts/map.sh", []],
+      ["scripts/memory-index.sh", []],
+      ["scripts/plans.sh", ["--sync"]],
+    ] as const) {
+      const r = await sh(cwd, cmd, [...args], signal);
+      if (r.code !== 0) throw new Error(`${cmd} failed while landing:\n${r.out}`);
+    }
+    const st = await sh(cwd, "git", ["status", "--porcelain", "--", ...GENERATED, "docs/plans"], signal);
+    return st.stdout ? st.stdout.split("\n").map((l) => l.slice(3)) : [];
+  }
+
+  /**
+   * Resolves a stopped cherry-pick whose conflicts are all in generated files and
+   * continues it; returns the paths it could not resolve (the cherry-pick is left stopped).
+   */
+  async function resolveGenerated(cwd: string, signal?: AbortSignal): Promise<string[]> {
+    const u = await sh(cwd, "git", ["diff", "--name-only", "--diff-filter=U"], signal);
+    const files = u.stdout.split("\n").filter(Boolean);
+    if (!files.length) return ["(no conflicted paths found)"];
+    const real: string[] = [];
+    const resolved: string[] = [];
+    for (const f of files) {
+      if (GENERATED.has(f)) {
+        await sh(cwd, "git", ["checkout", "--ours", "--", f], signal);
+        resolved.push(f);
+      } else if (/^docs\/plans\/[^/]+\.md$/.test(f) && (await resolvePlanFrontmatter(cwd, f))) resolved.push(f);
+      else real.push(f);
+    }
+    // Staged either way, so a stopped landing lists only the files someone has to decide.
+    if (resolved.length) await sh(cwd, "git", ["add", "--", ...resolved], signal);
+    if (real.length) return real;
+    const changed = await regenerate(cwd, signal);
+    if (changed.length) await sh(cwd, "git", ["add", "--", ...changed], signal);
+    const c = await sh(cwd, "git", ["-c", "core.editor=true", "cherry-pick", "--continue"], signal);
+    if (c.code !== 0) throw new Error(`cherry-pick --continue failed after resolving generated files:\n${c.out}`);
+    return [];
   }
 
   const text = (s: string) => ({ content: [{ type: "text" as const, text: s }], details: {} });
@@ -295,15 +372,27 @@ export default function tskExtension(pi: ExtensionAPI) {
           const log: string[] = [];
           for (const sha of todo) {
             const r = await sh(cwd, "git", ["cherry-pick", sha], signal);
+            let note = "";
             if (r.code !== 0) {
-              const files = await sh(cwd, "git", ["diff", "--name-only", "--diff-filter=U"], signal);
-              throw new Error(
-                `cherry-pick of ${sha.slice(0, 7)} stopped on conflicts in:\n${files.stdout}\nResolve them, git add those paths, GIT_EDITOR=true git cherry-pick --continue, then run project_check and finish.`,
-              );
+              const real = await resolveGenerated(cwd, signal);
+              if (real.length) {
+                throw new Error(
+                  `cherry-pick of ${sha.slice(0, 7)} stopped on conflicts in:\n${real.join("\n")}\nGenerated files (MAP, memory index, plan frontmatter) are resolved by tsk land; these are not. Resolve them, git add those paths, GIT_EDITOR=true git cherry-pick --continue, then project_check (changed), commit what it regenerates, and finish.`,
+                );
+              }
+              note = " (generated files regenerated)";
             }
-            log.push(sha.slice(0, 7));
+            log.push(sha.slice(0, 7) + note);
           }
-          return text(`landed ${log.join(", ")} from ${branch}. Next: project_check (changed), commit anything it regenerates, then tsk finish.`);
+          // Main moved under the slice, so its generated files may be stale even without a conflict.
+          const stale = await regenerate(cwd, signal);
+          if (stale.length) {
+            await sh(cwd, "git", ["add", "--", ...stale], signal);
+            const a = await sh(cwd, "git", ["commit", "--amend", "--no-edit"], signal);
+            if (a.code !== 0) throw new Error(`amending regenerated files into the landed commit failed:\n${a.out}`);
+            log.push(`amended with regenerated ${stale.join(", ")}`);
+          }
+          return text(`landed ${log.join(", ")} from ${branch}. Next: project_check (changed), then tsk finish.`);
         }
 
         case "finish": {
