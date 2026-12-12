@@ -16,6 +16,8 @@ pub enum IntentKind {
     Unaware,
     /// Walking its route.
     OnRound,
+    /// Walking back to the ground it holds, its foe being beyond it.
+    Returning,
     /// Heading for where it last saw an enemy.
     Searching,
     Closing,
@@ -106,6 +108,7 @@ pub(crate) fn intent(state: &GameState, actor: Entity) -> Option<Intent> {
                 Gait::Close => IntentKind::Closing,
                 Gait::Search => IntentKind::Searching,
                 Gait::Round => IntentKind::OnRound,
+                Gait::Home => IntentKind::Returning,
                 Gait::Follow => IntentKind::Waiting,
             })
         },

@@ -31,9 +31,9 @@ use crate::entity::{
     SummonLimit, Summoned, Tempers, Throwable, Timed, Trains, Weapon,
 };
 use crate::entity::{
-    BaseHealth, Desperate, Dozing, Drawn, Draws, Fleeing, Hardiness, Held, Left, Loosed, Noted,
-    Opportunist, Quiet, Rallies, Ripples, Roams, Route, Skirmish, Skittish, Sleeps, SprintAi,
-    Sprinting, Steadied, Strode, Stumbles, TakesCover, Telegraph, WindUp, Wounds,
+    BaseHealth, Desperate, Dozing, Drawn, Draws, Fleeing, Hardiness, Held, Holds, Home, Left,
+    Loosed, Noted, Opportunist, Quiet, Rallies, Ripples, Roams, Route, Skirmish, Skittish, Sleeps,
+    SprintAi, Sprinting, Steadied, Strode, Stumbles, TakesCover, Telegraph, WindUp, Wounds,
 };
 use crate::skill::{SkillBook, SkillId};
 use crate::state::{GameState, event_registry};
@@ -42,7 +42,7 @@ use crate::technique::{Missing, Names, TechniqueDef};
 use crate::time::{Tick, Timer, Timers};
 
 /// Bumped on any change to the format. Older saves are refused, not migrated.
-pub const SAVE_VERSION: u32 = 109;
+pub const SAVE_VERSION: u32 = 110;
 
 #[derive(Debug)]
 pub enum SaveError {
@@ -1762,6 +1762,23 @@ mod tests {
         let loaded = reload(&state, test_blueprints());
         assert_eq!(loaded.timers.len(), queued);
         assert_eq!(loaded.timers.next_due(), state.timers.next_due());
+    }
+
+    #[test]
+    fn a_holders_home_survives_a_round_trip() {
+        let mut state = new_game(4);
+        state.run(crate::command::Command::UpdateFov);
+        let player = state.player;
+        state.give(player, crate::entity::Home { x: 3, y: 4 });
+        let loaded = reload(&state, data_blueprints().with_camp(None));
+        assert_eq!(
+            *loaded
+                .world
+                .get::<&crate::entity::Home>(loaded.player)
+                .unwrap(),
+            crate::entity::Home { x: 3, y: 4 }
+        );
+        assert_eq!(to_ron(&loaded).unwrap(), to_ron(&state).unwrap());
     }
 
     #[test]

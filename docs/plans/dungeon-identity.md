@@ -3,7 +3,7 @@ permalink: roguelike/plans/dungeon-identity
 title: dungeon-identity
 type: plan
 status: open
-open_slices: 6
+open_slices: 5
 ---
 
 # Plan: dungeon-identity
@@ -49,7 +49,7 @@ Darkness as a trade (the GDD's "Light grants vision", the Castle's halls with th
 
 ## Slices
 
-### 1. Holding ground — open (development)
+### 1. Holding ground — done (development)
 
 Needs: none
 Task: T28

@@ -813,6 +813,7 @@ pub fn words(intent: &Intent) -> String {
         IntentKind::Asleep => "asleep".into(),
         IntentKind::Unaware => "has not seen you".into(),
         IntentKind::OnRound => "on its round".into(),
+        IntentKind::Returning => "returning to its ground".into(),
         IntentKind::Searching => "searching".into(),
         IntentKind::Closing => "closing".into(),
         IntentKind::Fleeing => "fleeing".into(),

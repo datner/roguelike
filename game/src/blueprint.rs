@@ -28,7 +28,7 @@ use serde::{Deserialize, Serialize};
 use crate::discovery::{self, Discovery, DiscoveryDef};
 use crate::entity::{
     Ability, Called, Crumbles, Delivers, Descends, Desperate, Draws, Hardiness, Hazard, Held,
-    Keepsake, Lasts, Lays, Made, Material, Natural, Note, Obscures, OffBalance, Offered,
+    Holds, Keepsake, Lasts, Lays, Made, Material, Natural, Note, Obscures, OffBalance, Offered,
     Opportunist, Quiet, Rallies, Recipes, Relic, Ripples, Roams, Salvage, Shatters, Skirmish,
     Skittish, Sleeps, SpellRiders, SprintAi, Stock, Stumbles, TakesCover, Teaches, TechniqueAi,
     Verb, WindUp, Workable, Yields,

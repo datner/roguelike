@@ -1505,3 +1505,80 @@ fn the_player_still_opens_doors() {
     let state = bare_state();
     assert!(opens_doors(&state.world, state.player));
 }
+
+/// A goblin that holds the ground within `radius` of `home`, standing at `at`.
+fn holder(at: (i32, i32), home: (i32, i32), radius: i32) -> (GameState, Entity) {
+    let (mut state, goblin) = with_goblin(Position { x: at.0, y: at.1 });
+    state.give(goblin, crate::entity::Holds { radius });
+    state.give(
+        goblin,
+        crate::entity::Home {
+            x: home.0,
+            y: home.1,
+        },
+    );
+    (state, goblin)
+}
+
+#[test]
+fn a_holder_stops_chasing_at_its_radius_and_walks_home() {
+    let (mut state, goblin) = holder((4, 1), (5, 1), 2);
+    thing_moves(&mut state, (7, 1));
+    see_everything(&mut state);
+    assert_eq!(kind_of(&state, goblin), IntentKind::Closing);
+    state.run(notice(&state, goblin).unwrap());
+    assert!(state.world.satisfies::<&Quarry>(goblin));
+    // The chase has led it to the edge of its ground and the player stands
+    // beyond: the foe is absent and the memory of it goes.
+    *state.world.get::<&mut Position>(goblin).unwrap() = Position { x: 7, y: 1 };
+    thing_moves(&mut state, (9, 1));
+    see_everything(&mut state);
+    assert_eq!(
+        notice(&state, goblin),
+        Some(Command::Notice {
+            actor: goblin,
+            at: None
+        })
+    );
+    state.run(notice(&state, goblin).unwrap());
+    assert_eq!(kind_of(&state, goblin), IntentKind::Returning);
+    assert_eq!(
+        decide(&state, goblin),
+        Command::from(Move {
+            actor: goblin,
+            dir: Dir::W
+        })
+    );
+    // Home at last, it waits.
+    *state.world.get::<&mut Position>(goblin).unwrap() = Position { x: 5, y: 1 };
+    assert_eq!(
+        decide(&state, goblin),
+        Command::from(Wait { actor: goblin })
+    );
+}
+
+#[test]
+fn a_holder_with_you_inside_its_ground_bumps_as_before() {
+    let (mut state, goblin) = holder((2, 2), (3, 3), 3);
+    let player = state.player;
+    sure_hits(&mut state, player);
+    assert_eq!(
+        decide(&state, goblin),
+        Command::from(Move {
+            actor: goblin,
+            dir: Dir::NW
+        })
+    );
+}
+
+#[test]
+fn a_holder_struck_from_beyond_its_ground_does_not_leave_it() {
+    let (mut state, goblin) = holder((8, 1), (8, 1), 2);
+    see_everything(&mut state);
+    state.world.get::<&mut Health>(goblin).unwrap().current -= 1;
+    assert_eq!(
+        decide(&state, goblin),
+        Command::from(Wait { actor: goblin })
+    );
+    assert_eq!(notice(&state, goblin), None);
+}

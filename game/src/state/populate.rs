@@ -120,6 +120,7 @@ impl GameState {
             } else {
                 continue;
             };
+            self.settle(spawned, (x, y));
             if thing.asleep && self.world.satisfies::<&crate::entity::Sleeps>(spawned) {
                 self.give(spawned, crate::entity::Dozing);
             }
@@ -344,6 +345,7 @@ impl GameState {
         );
         for (blueprint, (x, y)) in lineup.into_iter().zip(tiles) {
             let creature = self.spawn(Spawn::blueprint(blueprint).at(x, y))?;
+            self.settle(creature, (x, y));
             if encounter.asleep && self.world.satisfies::<&crate::entity::Sleeps>(creature) {
                 self.give(creature, crate::entity::Dozing);
             }
@@ -355,6 +357,14 @@ impl GameState {
             }
         }
         Ok(true)
+    }
+
+    /// A `Holds` creature's `Home` is the tile it was placed on: one source for
+    /// encounter members and vault things.
+    fn settle(&mut self, entity: hecs::Entity, (x, y): (i32, i32)) {
+        if self.world.satisfies::<&crate::entity::Holds>(entity) {
+            self.give(entity, crate::entity::Home { x, y });
+        }
     }
 
     /// Where every creature stands, the player excepted.

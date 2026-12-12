@@ -50,6 +50,9 @@ macro_rules! with_components {
                 /// may bring (docs/plans/sparks.md); tried before the table.
                 Sparks,
                 Recipes, Salvage, Sleeps,
+                /// A creature that keeps to its ground: it gives up a foe beyond
+                /// `radius` of its `Home` and walks back (`ai`).
+                Holds,
                 /// The means (names from `data/means.ron`) its strikes have, in
                 /// place of the one their kind of strike defaults to.
                 Delivers,
@@ -67,7 +70,7 @@ macro_rules! with_components {
             ],
             state: [
                 Position, Energy, SpawnSeq, EquippedOn, Recharging, Timed, RestBudget, Quarry,
-                Fleeing,
+                Fleeing, Home,
                 Route, Strode, Loosed, Drawn, BaseHealth, Wounds, Discovered, Origin, Studied, Sighted,
                 Attuned, Performed, Made, Stashed, Memoir, Reveals, Revealed, Quality,
                 Pronoun, Ledger, Deepest, Bar, Epitaph, Giver, Spark,
@@ -989,6 +992,20 @@ pub struct Opportunist;
 /// (`fx::Fx::Ripple`). No rule reads it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Ripples;
+
+/// Where a `Holds` creature keeps to: the tile it was placed on, set by
+/// `populate` for encounter members and vault things alike.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Home {
+    pub x: i32,
+    pub y: i32,
+}
+
+/// How far from its `Home` (king moves) a `Holds` creature follows a foe.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Holds {
+    pub radius: i32,
+}
 
 /// Where a roamer is walking to (`Roams`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

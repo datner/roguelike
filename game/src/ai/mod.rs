@@ -20,8 +20,8 @@ use hecs::Entity;
 use crate::command::Command;
 use crate::command::{Move, Wait};
 use crate::entity::{
-    Dead, Desperate, Dozing, Fleeing, Health, Hostile, Position, Quarry, Rider, Roams, Route,
-    Spell, SpellAi, Summoned, TechniqueAi, Telegraph,
+    Dead, Desperate, Dozing, Fleeing, Health, Holds, Home, Hostile, Position, Quarry, Rider, Roams,
+    Route, Spell, SpellAi, Summoned, TechniqueAi, Telegraph,
 };
 use crate::holding;
 use crate::input::Dir;
@@ -58,6 +58,8 @@ enum Gait {
     Close,
     /// Toward where it last saw an enemy.
     Search,
+    /// Back to its `Home`, a foe being beyond its ground.
+    Home,
     /// Along its route.
     Round,
     /// A summon keeping near its owner.
@@ -273,7 +275,7 @@ fn branches(state: &GameState, actor: Entity) -> Plan {
         }
     }
 
-    if let Some((foe, enemy)) = nearest_enemy(state, actor, me) {
+    if let Some((foe, enemy)) = foe_in_reach(state, actor, me) {
         // A skirmisher with a foe at its elbow backs off while it can.
         if world.satisfies::<&crate::entity::Skirmish>(actor)
             && chebyshev(me, enemy) == 1
@@ -315,7 +317,11 @@ fn branches(state: &GameState, actor: Entity) -> Plan {
         return step_toward(state, actor, me, enemy)
             .map_or(Plan::Wait, |dir| Plan::Step(Gait::Close, dir));
     }
-    let quarry = world.get::<&Quarry>(actor).map(|q| q.at).ok();
+    let quarry = world
+        .get::<&Quarry>(actor)
+        .map(|q| q.at)
+        .ok()
+        .filter(|&at| in_ground(state, actor, at));
     if let Some(quarry) = quarry {
         let at = Position {
             x: quarry.0,
@@ -324,6 +330,20 @@ fn branches(state: &GameState, actor: Entity) -> Plan {
         if let Some(dir) = step_toward(state, actor, me, at) {
             return Plan::Step(Gait::Search, dir);
         }
+    }
+    // A holder with nothing in reach goes back to its ground, and stays.
+    if let Ok(home) = world.get::<&Home>(actor).map(|h| *h)
+        && world.satisfies::<&Holds>(actor)
+    {
+        let home = Position {
+            x: home.x,
+            y: home.y,
+        };
+        if home != me {
+            return path_step(state, actor, me, (home.x, home.y))
+                .map_or(Plan::Wait, |dir| Plan::Step(Gait::Home, dir));
+        }
+        return Plan::Wait;
     }
     let route = world.get::<&Route>(actor).map(|route| route.to).ok();
     if let Some(to) = route
@@ -354,16 +374,34 @@ pub(crate) fn notice(state: &GameState, actor: Entity) -> Option<Command> {
     }
     let me = world.get::<&Position>(actor).ok().map(|p| *p)?;
     let known = world.get::<&Quarry>(actor).ok().map(|q| q.at);
-    let at = match nearest_enemy(state, actor, me) {
+    let at = match foe_in_reach(state, actor, me) {
         Some((_, enemy)) => Some((enemy.x, enemy.y)),
         // A fleer keeps what it runs from, in sight or not.
         None if world.satisfies::<&Fleeing>(actor) => known,
         None => known.filter(|&(x, y)| {
             let goal = Position { x, y };
-            goal != me && step_toward(state, actor, me, goal).is_some()
+            in_ground(state, actor, (x, y))
+                && goal != me
+                && step_toward(state, actor, me, goal).is_some()
         }),
     };
     (at != known).then_some(Command::Notice { actor, at })
+}
+
+/// Whether `at` is on `actor`'s ground: always, unless it `Holds` a `Home`,
+/// when it is within `radius` of it (king moves).
+fn in_ground(state: &GameState, actor: Entity, at: (i32, i32)) -> bool {
+    let world = &state.world;
+    match (world.get::<&Holds>(actor), world.get::<&Home>(actor)) {
+        (Ok(holds), Ok(home)) => (at.0 - home.x).abs().max((at.1 - home.y).abs()) <= holds.radius,
+        _ => true,
+    }
+}
+
+/// The nearest enemy `actor` perceives that is on its ground: a holder treats
+/// one beyond its `radius` as absent.
+fn foe_in_reach(state: &GameState, actor: Entity, me: Position) -> Option<(Entity, Position)> {
+    nearest_enemy(state, actor, me).filter(|(_, enemy)| in_ground(state, actor, (enemy.x, enemy.y)))
 }
 
 /// A roamer with no quarry and no enemy in sight that has arrived, or has no

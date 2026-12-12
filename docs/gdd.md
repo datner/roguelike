@@ -129,6 +129,7 @@ overpowering an encounter is a choice of its own, paid in HP.
 - [rule] **Some are asleep.** A sleeper wakes when it hears you (twice as far while you sprint), is struck, or is alarmed by a fellow. A blow at a sleeper hits more often and what it wakes starts off balance. Auto-explore goes round sleepers; looking at one shows what it hears.
 - [rule] **Roamers** wander the floor from the start, so resting in the open can be found. They never arrive because time passed.
 - [rule] **Memory and morale.** A foe that loses sight of you goes to where it last saw you, which makes a lure. A group that is losing breaks. A goblin that breaks runs for its kin and rouses them: a dozer its shout reaches wakes and takes up its quarry.
+- [rule] **Some hold ground.** A holder fights only within a set radius of the tile it was placed on, and walks back once its foe is beyond it, so a room or a post stays its own. **Now:** built as the `Holds` part (radius) and the `Home` it is placed on; no creature has it yet, and it reads "returning to its ground" in the forecast.
 - [rule] **Par.** Each depth has a par strength. Deeper is newer and harder, and a kind met for the first time may surprise once; after that lore shows it.
 
 ## Terrain
