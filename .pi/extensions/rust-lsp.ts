@@ -4,7 +4,8 @@
  * One rust-analyzer process per workspace root, started on the first tool call and
  * stopped on session_shutdown. Positions are 1-based (as in editors and compiler
  * output); LSP's 0-based, UTF-16 positions never leak to the model. Results come back
- * as JSON with file URIs rewritten to workspace-relative paths.
+ * as compact text (outlines, `path:line:col` hits), not raw LSP JSON, whose ranges and
+ * empty fields cost twenty times the tokens of what the model reads.
  */
 
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
@@ -359,24 +360,154 @@ class RustAnalyzer {
   }
 }
 
-/** Converts LSP results to what the model reads: 1-based positions, relative paths. */
-function normalize(value: unknown, root: string): unknown {
-  if (Array.isArray(value)) return value.map((entry) => normalize(entry, root));
-  if (!value || typeof value !== "object") return value;
+// LSP shapes, only the fields the formatters read.
+type Position = { line: number; character: number };
+type Range = { start: Position; end: Position };
+type Location = { uri: string; range: Range };
+type LocationLink = { targetUri: string; targetSelectionRange: Range };
+type DocumentSymbol = { name: string; detail?: string; kind: number; range: Range; children?: DocumentSymbol[] };
+type SymbolInformation = { name: string; kind: number; location: { uri: string; range?: Range }; containerName?: string };
+type Diagnostic = {
+  range: Range;
+  severity?: number;
+  code?: string | number;
+  source?: string;
+  message: string;
+  relatedInformation?: { location: Location; message: string }[];
+};
 
-  const record = value as Record<string, unknown>;
-  const isPosition = typeof record.line === "number" && typeof record.character === "number";
-  const out: Record<string, unknown> = {};
-  for (const [key, entry] of Object.entries(record)) {
-    if (typeof entry === "string" && /uri$/i.test(key) && entry.startsWith("file:")) {
-      out[key] = relativeUri(entry, root);
-    } else if (isPosition && (key === "line" || key === "character") && typeof entry === "number") {
-      out[key] = entry + 1;
-    } else {
-      out[key] = normalize(entry, root);
+const SYMBOL_KINDS = [
+  "", "file", "mod", "namespace", "package", "class", "fn", "property", "field", "constructor",
+  "enum", "trait", "fn", "variable", "const", "string", "number", "boolean", "array",
+  // rust-analyzer reports impl blocks as Object (19).
+  "impl", "key", "null", "variant", "struct", "event", "operator", "type",
+];
+const SEVERITIES = ["", "error", "warning", "info", "hint"];
+
+function kindName(kind: number): string {
+  return SYMBOL_KINDS[kind] || `kind${kind}`;
+}
+
+/** 1-based line span, collapsed to one number when the item sits on one line. */
+function span(range: Range): string {
+  const start = range.start.line + 1;
+  const end = range.end.line + 1;
+  return start === end ? `${start}` : `${start}-${end}`;
+}
+
+function where(uri: string, root: string, position: Position): string {
+  return `${relativeUri(uri, root)}:${position.line + 1}:${position.character + 1}`;
+}
+
+/** Drops the kind word where the name already says it (`impl Tick`), else prefixes it. */
+function label(kind: number, name: string): string {
+  const word = kindName(kind);
+  return name.startsWith(`${word} `) ? name : `${word} ${name}`;
+}
+
+/** `fn name(args) -> ret` for functions, `kind name  detail` for the rest. */
+function describe(symbol: DocumentSymbol): string {
+  const detail = symbol.detail?.replace(/\s+/g, " ").replace(/\( /g, "(").replace(/,? \)/g, ")");
+  if (detail?.startsWith("fn(")) return `fn ${symbol.name}${detail.slice(2)}`;
+  return detail ? `${label(symbol.kind, symbol.name)}  ${detail}` : label(symbol.kind, symbol.name);
+}
+
+/**
+ * An indented outline, one line per item: the span is what a `read` with offset/limit
+ * needs, the detail is the signature or type.
+ */
+function formatDocumentSymbols(value: unknown): string {
+  const symbols = (value ?? []) as (DocumentSymbol | SymbolInformation)[];
+  if (symbols.length === 0) return "No symbols.";
+  const lines: string[] = [];
+  const walk = (list: DocumentSymbol[], depth: number) => {
+    for (const symbol of list) {
+      lines.push(`${"  ".repeat(depth)}${span(symbol.range).padEnd(9)} ${describe(symbol)}`);
+      walk(symbol.children ?? [], depth + 1);
+    }
+  };
+  const first = symbols[0];
+  if (first && "location" in first) {
+    // Flat SymbolInformation: nesting comes only as a container name.
+    for (const symbol of symbols as SymbolInformation[]) {
+      const at = symbol.location.range ? span(symbol.location.range) : "?";
+      const container = symbol.containerName ? `  (in ${symbol.containerName})` : "";
+      lines.push(`${at.padEnd(9)} ${label(symbol.kind, symbol.name)}${container}`);
+    }
+  } else {
+    walk(symbols as DocumentSymbol[], 0);
+  }
+  return lines.join("\n");
+}
+
+function formatWorkspaceSymbols(value: unknown, root: string): string {
+  const symbols = (value ?? []) as SymbolInformation[];
+  if (symbols.length === 0) return "No symbols.";
+  return symbols
+    .map((symbol) => {
+      const file = relativeUri(symbol.location.uri, root);
+      const at = symbol.location.range ? `${file}:${symbol.location.range.start.line + 1}` : file;
+      const container = symbol.containerName ? `  (in ${symbol.containerName})` : "";
+      return `${at}  ${label(symbol.kind, symbol.name)}${container}`;
+    })
+    .join("\n");
+}
+
+/** `path:line:col  source line`, like rg, so the hits read without opening each file. */
+async function formatLocations(value: unknown, root: string): Promise<string> {
+  const raw = (value == null ? [] : Array.isArray(value) ? value : [value]) as (Location | LocationLink)[];
+  const locations = raw
+    .map((entry) => ("targetUri" in entry ? { uri: entry.targetUri, range: entry.targetSelectionRange } : entry))
+    .sort(
+      (a, b) =>
+        a.uri.localeCompare(b.uri) ||
+        a.range.start.line - b.range.start.line ||
+        a.range.start.character - b.range.start.character,
+    );
+  if (locations.length === 0) return "No locations.";
+
+  const files = new Map<string, string[] | undefined>();
+  const lines: string[] = [];
+  for (const { uri, range } of locations) {
+    if (!files.has(uri)) {
+      try {
+        files.set(uri, (await readFile(fileURLToPath(uri), "utf8")).split("\n"));
+      } catch {
+        files.set(uri, undefined);
+      }
+    }
+    const source = files.get(uri)?.[range.start.line]?.trim();
+    lines.push(source ? `${where(uri, root, range.start)}  ${source}` : where(uri, root, range.start));
+  }
+  const count = locations.length === 1 ? "" : `${locations.length} locations in ${files.size} file${files.size === 1 ? "" : "s"}\n`;
+  return count + lines.join("\n");
+}
+
+function formatHover(value: unknown): string {
+  const contents = (value as { contents?: unknown } | null)?.contents;
+  const text = (entry: unknown): string =>
+    typeof entry === "string" ? entry : ((entry as { value?: string } | null)?.value ?? "");
+  const parts = Array.isArray(contents) ? contents.map(text) : [text(contents)];
+  const out = parts.filter((part) => part.trim() !== "").join("\n\n").trim();
+  return out || "No hover information.";
+}
+
+function formatDiagnostics(value: unknown, root: string): string {
+  const diagnostics = (value ?? []) as Diagnostic[];
+  if (diagnostics.length === 0) return "No diagnostics.";
+  const lines: string[] = [];
+  for (const diagnostic of diagnostics) {
+    const severity = SEVERITIES[diagnostic.severity ?? 1] || "error";
+    const code = diagnostic.code === undefined ? "" : `[${diagnostic.code}]`;
+    const { line, character } = diagnostic.range.start;
+    const [first, ...rest] = diagnostic.message.split("\n");
+    lines.push(`${line + 1}:${character + 1}  ${severity}${code}  ${first}`);
+    for (const more of rest) if (more.trim() !== "") lines.push(`    ${more}`);
+    for (const related of diagnostic.relatedInformation ?? []) {
+      lines.push(`    ${where(related.location.uri, root, related.location.range.start)}  ${related.message}`);
     }
   }
-  return out;
+  return lines.join("\n");
 }
 
 function relativeUri(uri: string, root: string): string {
@@ -390,14 +521,13 @@ function relativeUri(uri: string, root: string): string {
   }
 }
 
-async function formatResult(value: unknown, root: string): Promise<string> {
-  const output = JSON.stringify(normalize(value, root), null, 2) ?? "null";
+async function truncateResult(output: string): Promise<string> {
   const truncated = truncateHead(output, { maxBytes: DEFAULT_MAX_BYTES, maxLines: DEFAULT_MAX_LINES });
   if (!truncated.truncated) return output;
 
-  // The model gets the head plus the path of the full JSON, so it can page through with read.
+  // The model gets the head plus the path of the full text, so it can page through with read.
   const directory = await mkdtemp(path.join(tmpdir(), "pi-rust-lsp-"));
-  const fullPath = path.join(directory, "result.json");
+  const fullPath = path.join(directory, "result.txt");
   await writeFile(fullPath, output, "utf8");
   return [
     truncated.content,
@@ -467,7 +597,8 @@ export default function rustLspExtension(pi: ExtensionAPI) {
     parameters: T;
     /** Diagnostics also wait for cargo check, which runs after indexing. */
     needsCheck?: boolean;
-    run: (client: RustAnalyzer, params: Static<T>, signal?: AbortSignal) => Promise<unknown>;
+    /** Returns the text the model reads, already formatted. */
+    run: (client: RustAnalyzer, params: Static<T>, signal?: AbortSignal) => Promise<string>;
   }) {
     pi.registerTool<T>({
       name: tool.name,
@@ -485,9 +616,9 @@ export default function rustLspExtension(pi: ExtensionAPI) {
           await client.whenReady(tool.needsCheck === true, signal);
           // pi validates arguments against the schema before execute, so they are a Static<T>;
           // pi's registerTool is typed against typebox, which cannot see this schema's type.
-          const value = await tool.run(client, params as Static<T>, signal);
+          const output = await tool.run(client, params as Static<T>, signal);
           return {
-            content: [{ type: "text", text: await formatResult(value, client.root) }],
+            content: [{ type: "text", text: await truncateResult(output) }],
             details: undefined,
           };
         } catch (error) {
@@ -508,11 +639,12 @@ export default function rustLspExtension(pi: ExtensionAPI) {
     parameters: positionSchema,
     async run(client, params, signal) {
       const uri = await openFile(client, params.file);
-      return client.request(
+      const value = await client.request(
         "textDocument/definition",
         { textDocument: { uri }, position: toPosition(params) },
         { signal },
       );
+      return formatLocations(value, client.root);
     },
   });
 
@@ -527,7 +659,7 @@ export default function rustLspExtension(pi: ExtensionAPI) {
     parameters: positionSchema,
     async run(client, params, signal) {
       const uri = await openFile(client, params.file);
-      return client.request(
+      const value = await client.request(
         "textDocument/references",
         {
           textDocument: { uri },
@@ -536,6 +668,7 @@ export default function rustLspExtension(pi: ExtensionAPI) {
         },
         { signal },
       );
+      return formatLocations(value, client.root);
     },
   });
 
@@ -550,13 +683,16 @@ export default function rustLspExtension(pi: ExtensionAPI) {
     parameters: positionSchema,
     async run(client, params, signal) {
       const uri = await openFile(client, params.file);
-      return client.request("textDocument/hover", { textDocument: { uri }, position: toPosition(params) }, { signal });
+      return formatHover(
+        await client.request("textDocument/hover", { textDocument: { uri }, position: toPosition(params) }, { signal }),
+      );
     },
   });
 
   defineTool({
     name: "rust_lsp_document_symbols",
-    description: "List symbols declared in a Rust source file, including their ranges and nesting.",
+    description:
+      "Outline a Rust source file: one line per item, indented by nesting, with its 1-based line span, kind, name and signature or type.",
     promptSnippet: "List the items declared in a Rust file via rust-analyzer",
     promptGuidelines: [
       "Use rust_lsp_document_symbols for an outline of a Rust file's items before reading it in full.",
@@ -564,7 +700,9 @@ export default function rustLspExtension(pi: ExtensionAPI) {
     parameters: fileSchema,
     async run(client, params, signal) {
       const uri = await openFile(client, params.file);
-      return client.request("textDocument/documentSymbol", { textDocument: { uri } }, { signal });
+      return formatDocumentSymbols(
+        await client.request("textDocument/documentSymbol", { textDocument: { uri } }, { signal }),
+      );
     },
   });
 
@@ -579,7 +717,10 @@ export default function rustLspExtension(pi: ExtensionAPI) {
       query: Type.String({ description: "Symbol name or partial name to search for." }),
     }),
     async run(client, params, signal) {
-      return client.request("workspace/symbol", { query: params.query }, { signal });
+      return formatWorkspaceSymbols(
+        await client.request("workspace/symbol", { query: params.query }, { signal }),
+        client.root,
+      );
     },
   });
 
@@ -601,10 +742,10 @@ export default function rustLspExtension(pi: ExtensionAPI) {
           { textDocument: { uri } },
           { signal },
         )) as { items?: unknown[] } | null;
-        return report?.items ?? [];
+        return formatDiagnostics(report?.items ?? [], client.root);
       } catch (error) {
         // Servers without pull diagnostics only push them; report what has arrived.
-        if (client.alive && signal?.aborted !== true) return client.pushed(uri);
+        if (client.alive && signal?.aborted !== true) return formatDiagnostics(client.pushed(uri), client.root);
         throw error;
       }
     },
