@@ -24,7 +24,8 @@
  *   its ORIENTATION_CALLS without an edit to a project file: T20, a design
  *   builder, read for 45 calls hoping the code would settle choices only the
  *   plan could, past the skill's 15-call rule that nothing enforced. A note
- *   at ORIENTATION_NUDGE says so before the stop.
+ *   at ORIENTATION_NUDGE says so before the stop. The edit itself always
+ *   passes the stop, and a codemode call is one call, as below.
  * - the main session (no tier) gets MAIN_LOOKUPS calls in a row with no
  *   edit to a project file; past them the call is refused and the turn ends
  *   (`terminate`), so the owner is back in control. A message from the owner
@@ -214,13 +215,18 @@ export default function guardsExtension(pi: ExtensionAPI) {
     if (tier) {
       const command = isToolCallEventType("bash", event) ? event.input.command.trim() : "";
       // The tsk tool is the hand-back path too (its brief/tick/handback/block), so it never counts.
-      if (!command.startsWith("tsk ") && event.toolName !== "tsk") {
+      // A codemode call is one call: its nested tools.* calls never count,
+      // as the main session's count. T20 hit its stop at "call 30" mostly
+      // on reads inside its batches.
+      if (codemodes === 0 && !command.startsWith("tsk ") && event.toolName !== "tsk") {
         calls += 1;
         const limit = LIMITS[tier];
         const blocked = `${calls} tool calls, past the ${tier} budget (${limit}). Stop now: commit nothing, run tsk status ${task} blocked --why <what made it hard> --on "main session", and report blocked: tier with what is done and what is not.`;
         if (calls > limit) return { block: true, reason: blocked };
         const orient = ORIENTATION_CALLS[tier];
-        if (calls >= orient && !edited)
+        // The edit itself always passes: the stop says "edit now", and T20's
+        // edit and write were refused by it.
+        if (calls >= orient && !edited && event.toolName !== "edit" && event.toolName !== "write")
           return {
             block: true,
             reason: `no edit to a project file by call ${orient} (${tier}). Reads are over: edit now, or block with the tsk tool (action block): why = the choice the plan does not make or the site you could not find, options = one suggested answer each.`,
@@ -259,7 +265,7 @@ export default function guardsExtension(pi: ExtensionAPI) {
 
     // Counted only once nothing above refused it, so a refused script never
     // leaves the depth raised (pi sends no tool_result for a blocked call).
-    if (!tier && event.toolName === "codemode") codemodes += 1;
+    if (event.toolName === "codemode") codemodes += 1;
 
     if (isToolCallEventType("bash", event)) {
       checks = BASH_HOOKS.map((hook) => [hook, { command: event.input.command }]);
@@ -284,7 +290,7 @@ export default function guardsExtension(pi: ExtensionAPI) {
     }
     if (event.isError) return;
     const nudge =
-      tier && !edited && calls >= ORIENTATION_NUDGE
+      tier && codemodes === 0 && !edited && calls >= ORIENTATION_NUDGE
         ? `\n[guards] ${calls} calls, no edit yet (stop at ${ORIENTATION_CALLS[tier]}). A question that needs a decision, not a lookup, is a tsk block now; more reading will not settle it.`
         : !tier && codemodes === 0 && lookups >= MAIN_NUDGE && lookups <= MAIN_LOOKUPS
           ? `\n[guards] ${lookups} of ${MAIN_LOOKUPS} calls with no edit since the owner's message. If no line you are about to write depends on the next lookup, write now.`

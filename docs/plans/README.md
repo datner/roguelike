@@ -72,6 +72,7 @@ A tier is the cheapest model that can build the slice without thrashing; the pla
 | `development` | `rl-sonnet` | code and tests inside one crate or along a seam that exists, every choice made in `## Decisions` | no edit by call 25, or 80 tool calls |
 | `design` | `rl-opus` | it makes a seam, turns on feel or wording, or the code may not be as the plan assumes | no edit by call 30, or 120 tool calls |
 
+- The guards (`.pi/extensions/guards.ts`) count these calls: a `codemode` script is one call however many `tools.*` calls it makes, a `tsk` call never counts, and the edit that ends the orientation is never refused.
 - Make as many slices `mechanical` as can be: list its sites by running the query while writing (LSP references or `ast-grep run -p`), write out any new type, signature or variant, give a change across many sites as one ast-grep rewrite, name each test with what it sets up and asserts, and end on a `Done when:` a tool decides. What stays `development` is a problem the plan has not solved (an algorithm to find, a design to fit, content to invent). Split a `design` slice that would not fit its budget.
 - A slice that exists only because wording, feel or a number is undecided is not a slice: it is a question for the owner, answered into `## Decisions`.
 - A slice that adds a `Mode`, `Input` or `Keys` variant names the frontend match arms it breaks and the tests that reach the new state, and is `design`: it crosses crates.
