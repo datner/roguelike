@@ -247,7 +247,7 @@ model_of() {
 # What a dispatcher can send now from one plan: each open slice whose Needs are all done; if there
 # are open slices and none is ready, which slices each is waiting on. Silent for a finished plan.
 ready_plan() {
-  local plan=$1 name rows num st tier title needs task ref waits open=0 ready=0 blocked=""
+  local plan=$1 name rows num st tier title needs task ref waits notes open=0 ready=0 blocked=""
   local -a refs
   name=$(basename "$plan" .md)
   rows=$(slice_rows "$plan")
@@ -265,9 +265,12 @@ ready_plan() {
       done
     fi
     # A slice without its sites makes its builder hunt for them (T20): not ready.
+    # Matched on the captured text, never `slice_part | rg -q`: rg -q quits at the first hit, the
+    # writer dies of SIGPIPE, and pipefail called a long slice that has both lines lacking them.
     if [[ -z $waits && $tier != mechanical && $tier != - ]]; then
-      slice_part "$plan" "$num" notes | rg -q '^Scout: ' || waits="a 'Scout:' line, which it lacks"
-      slice_part "$plan" "$num" notes | rg -q '^Writes: ' || waits+="${waits:+, }a 'Writes:' line, which it lacks"
+      notes=$'\n'$(slice_part "$plan" "$num" notes)
+      [[ $notes == *$'\n'"Scout: "* ]] || waits="a 'Scout:' line, which it lacks"
+      [[ $notes == *$'\n'"Writes: "* ]] || waits+="${waits:+, }a 'Writes:' line, which it lacks"
     fi
     if [[ -z $waits ]]; then
       ready=$((ready + 1))
@@ -323,6 +326,10 @@ lint() {
     out=$(ready_plan scripts/fixtures/plans/pass-blocked.md)
     [[ $out == *'every open slice is blocked'* && $out == *'waits on slice 2 (open)'* ]] ||
       { echo "--ready should report a blocked plan: $out"; return 1; }
+    # A long slice with both lines is ready: `slice_part | rg -q` died of SIGPIPE under pipefail
+    # and called bot-bracket 7 and longer-floors 6 lacking the Scout and Writes they had.
+    out=$(ready_plan scripts/fixtures/plans/pass-ready-long.md)
+    [[ $out == *' 1. Long ['* ]] || { echo "--ready should list a long slice with Scout and Writes: $out"; return 1; }
     return 0
   fi
   for plan in $(plans); do
