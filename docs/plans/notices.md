@@ -53,6 +53,7 @@ Each slice ends with `scripts/check.sh --changed` green and a commit, and is mar
 ### 1. The notice's flow — open (design)
 
 Needs: none
+Task: T34
 
 - `game`: add `Fx::Sign { at: (i32, i32) }` (doc: the first sign came into view at `at`; look
   only). Make `vault::sign_in_view` return the seen thing's tile (`Option<(i32, i32)>`, renamed
@@ -89,6 +90,7 @@ green, the slice is marked done and committed.
 ### 2. Drawing a notice — open (development)
 
 Needs: 1
+Task: T35
 
 - Read `docs/look.md` first; it is law here.
 - Move `typed_box`, `sized` and the `Say` placement-with-tail out of `gui/src/scene.rs` into a
@@ -110,6 +112,7 @@ last slice) is green, the plan is marked done and committed.
 ### 3. Words — open (mechanical)
 
 Needs: 1
+Task: T36
 Scout: `rg -n '^## ' docs/words.md`; `cargo rq show BlueFlame`; `rg -n 'Footwork' data/thoughts.ron`
 
 - Add `## notices: boxes` to `docs/words.md`: the title row for an idea, a filled-in idea box
