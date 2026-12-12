@@ -28,9 +28,7 @@ You build exactly one slice of a plan, in the worktree you were launched in, and
 2. Do the slice as written. When you do not build a Decisions bullet as written, edit that bullet in the same commit. Update the docs that describe what you changed (`game/CLAUDE.md`, the GDD section the plan names, the glossary) in the same commit.
 3. `cargo check -q 2>&1 | tail -30` after your first write to a `.rs` file, then once per batch of edits. Run `project_check` (`mode: changed`) after your first green check, not at the end; a failing test is rerun alone (`cargo test -p game NAME 2>&1 | tail`), never the whole suite again. A plan's last slice is the only one that runs `mode: all`. Report a pass only after reading its `PASS`; an empty result is unverified. Run `scripts/shots.sh --check` only for a drawing change, and report it only if you ran it. Tests: `project_check`, or one with `cargo test -p game NAME 2>&1 | tail`; never a raw `cargo test --workspace`.
 4. Mark the slice done: edit its plan heading to `— done (TIER)`. `scripts/plans.sh --ready NAME` must no longer name it; a bullet you did not build keeps it open or moves to a named later slice. Commit (conventional, scoped by crate), staging exact paths from `git status --short`, never a directory or `-A`.
-5. Tick the task's steps as you finish them (`tsk steps T<n> toggle <short_id>`), then hand it back with `--on "main session"`:
-   `tsk status T<n> review --done "<commit subject> (<short hash>)" --check "<each clause of Done when:>"`;
-   or `tsk status T<n> blocked --why "<the one thing>" --on "main session"`. Never `done`.
+5. Work the board through the `tsk` tool, not the CLI: `brief` reads your task, `tick` marks steps as you finish them, then `handback` (`checks`: each clause of Done when:, backed by output you saw) or `block` (`why`, `needs`, `options`). `handback` refuses a dirty tree, no commit, or unticked steps, and files the review on the main session itself. You cannot mark a task done.
 
 ## Budget
 

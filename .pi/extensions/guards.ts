@@ -168,7 +168,8 @@ export default function guardsExtension(pi: ExtensionAPI) {
     }
     if (tier) {
       const command = isToolCallEventType("bash", event) ? event.input.command.trim() : "";
-      if (!command.startsWith("tsk ")) {
+      // The tsk tool is the hand-back path too (its brief/tick/handback/block), so it never counts.
+      if (!command.startsWith("tsk ") && event.toolName !== "tsk") {
         calls += 1;
         const limit = LIMITS[tier];
         const blocked = `${calls} tool calls, past the ${tier} budget (${limit}). Stop now: commit nothing, run tsk status ${task} blocked --why <what made it hard> --on "main session", and report blocked: tier with what is done and what is not.`;

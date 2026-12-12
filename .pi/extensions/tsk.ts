@@ -1,0 +1,338 @@
+/**
+ * tsk: the task board as one tool, for the main session and for slice builders.
+ *
+ * The bare CLI left both sides to improvise its sharp edges: a hand-back with
+ * no commit or unticked steps, a relaunch refused because the old rex tab was
+ * still open, a landing that stopped on a dirty tree, a dispatch of a slice
+ * whose plan was never pushed, `tsk list` unfiltered flooding the context.
+ * Each action here checks what the process requires before it touches the
+ * board, and says what to do when it refuses.
+ *
+ * Builders (RL_TASK set by the rl-* profile) get brief, show, tick, handback
+ * and block, on their own task only. The main session gets board, show,
+ * dispatch, land and finish. A call outside a role's list is refused, so a
+ * builder cannot mark anything done and the main session cannot build.
+ */
+
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { StringEnum } from "@earendil-works/pi-ai";
+import { Type, type Static } from "typebox";
+
+const BUILDER_ACTIONS = ["brief", "show", "tick", "handback", "block"] as const;
+const MAIN_ACTIONS = ["board", "show", "dispatch", "land", "finish"] as const;
+/** Who a builder's hand-back waits on: board-watch wakes the main session for this exact text. */
+const MAIN_SESSION = "main session";
+
+const parameters = Type.Object({
+  action: StringEnum(
+    ["board", "brief", "show", "tick", "handback", "block", "dispatch", "land", "finish"] as const,
+    {
+      description:
+        "Builder: brief (your task's notes, steps, block, review), show, tick (steps), handback (review: needs a clean tree, a commit, all steps ticked, one check per Done-when clause), block (why, needs, options). Main session: board (open tasks by status), show, dispatch (checks the plan is pushed; again closes the old tab), land (cherry-pick a review task's commits onto main), finish (done, close its tab, clean, delete the landed branch).",
+    },
+  ),
+  task: Type.Optional(
+    Type.String({ description: "T-number, e.g. T19 or 19. A builder's own task is the default and the only one allowed." }),
+  ),
+  thread: Type.Optional(Type.String({ description: "board: only this thread (a plan's name)." })),
+  steps: Type.Optional(
+    Type.Array(Type.String(), { description: "tick: step short ids, or 1-based positions, to mark done." }),
+  ),
+  done: Type.Optional(Type.String({ description: "handback: what was done; defaults to the last commit's subject and hash." })),
+  checks: Type.Optional(
+    Type.Array(Type.String(), { description: "handback: one per clause of Done when:, each backed by output you saw." }),
+  ),
+  why: Type.Optional(Type.String({ description: "block: the one thing that stops the work." })),
+  needs: Type.Optional(Type.String({ description: "block: what would unblock it." })),
+  options: Type.Optional(Type.Array(Type.String(), { description: "block: one suggested answer each." })),
+  again: Type.Optional(Type.Boolean({ description: "dispatch: relaunch a dispatched task (closes its old tab first)." })),
+});
+type Params = Static<typeof parameters>;
+
+type Step = { short_id: string; text: string; done: boolean };
+type Task = {
+  number: number;
+  title: string;
+  status: string;
+  assignee?: string;
+  thread?: string;
+  notes?: string;
+  steps?: Step[];
+  after?: { task: number; done: boolean }[];
+  block?: { why?: string; needs?: string; options?: string[]; on?: string; by?: string } | null;
+  review?: { done?: string; checks?: { text: string; state: string }[]; on?: string; by?: string } | null;
+  activity?: { kind: string; detail?: { branch?: string } | null }[];
+};
+
+export default function tskExtension(pi: ExtensionAPI) {
+  const own = /^\d+$/.exec(process.env.RL_TASK ?? "")?.[0];
+  const builder = own !== undefined;
+
+  async function sh(cwd: string, cmd: string, args: string[], signal?: AbortSignal) {
+    const r = await pi.exec(cmd, args, { cwd, signal, timeout: 120_000 });
+    return { code: r.code, out: `${r.stdout}${r.stderr}`.trim(), stdout: r.stdout.trim() };
+  }
+
+  async function root(cwd: string, signal?: AbortSignal): Promise<string> {
+    const top = await sh(cwd, "git", ["rev-parse", "--show-toplevel"], signal);
+    if (top.code !== 0) throw new Error("tsk needs a git workspace");
+    return top.stdout;
+  }
+
+  function number(params: Params): string {
+    if (builder) {
+      const asked = params.task?.replace(/^T/i, "");
+      if (asked !== undefined && asked !== own) throw new Error(`you are T${own}; the tsk tool only touches your own task`);
+      return own!;
+    }
+    const n = params.task?.replace(/^T/i, "");
+    if (!n || !/^\d+$/.test(n)) throw new Error("task is required: a T-number such as T19");
+    return n;
+  }
+
+  async function load(cwd: string, n: string, signal?: AbortSignal): Promise<Task> {
+    const r = await sh(cwd, "tsk", ["list", `T${n}`, "--json"], signal);
+    if (r.code !== 0) throw new Error(`tsk list T${n} failed: ${r.out}`);
+    const task = (JSON.parse(r.stdout) as Task[])[0];
+    if (!task) throw new Error(`no task T${n}`);
+    return task;
+  }
+
+  function render(t: Task, withNotes: boolean): string {
+    const lines = [
+      `T${t.number} ${t.title} [${t.status}]${t.assignee ? ` @${t.assignee}` : ""}${t.thread ? ` #${t.thread}` : ""}`,
+    ];
+    if (t.after?.length) lines.push(`after: ${t.after.map((a) => `T${a.task}${a.done ? " (done)" : " (open)"}`).join(", ")}`);
+    if (withNotes && t.notes) lines.push("", t.notes.trim());
+    if (t.steps?.length) {
+      lines.push("", "steps:");
+      t.steps.forEach((s, i) => lines.push(`  ${i + 1}. [${s.done ? "x" : " "}] ${s.short_id}  ${s.text}`));
+    }
+    if (t.block) {
+      const b = t.block;
+      lines.push("", `block (by ${b.by}, on ${b.on}): ${b.why ?? ""}`);
+      if (b.needs) lines.push(`  needs: ${b.needs}`);
+      for (const o of b.options ?? []) lines.push(`  option: ${o}`);
+    }
+    if (t.review) {
+      const r = t.review;
+      lines.push("", `review (by ${r.by}, on ${r.on}): ${r.done ?? ""}`);
+      for (const c of r.checks ?? []) lines.push(`  [${c.state}] ${c.text}`);
+    }
+    return lines.join("\n");
+  }
+
+  /** Rex windows a dispatch of this task left open (labelled t<N>-<profile>); empty off rex. */
+  async function taskWindows(cwd: string, n: string, signal?: AbortSignal): Promise<string[]> {
+    const r = await sh(cwd, "rex", ["window", "ls", "--json"], signal);
+    if (r.code !== 0) return [];
+    try {
+      const wins = (JSON.parse(r.stdout) as { windows?: { window_id: string; label: string }[] }).windows ?? [];
+      return wins.filter((w) => new RegExp(`^t${n}-`).test(w.label)).map((w) => w.window_id);
+    } catch {
+      return [];
+    }
+  }
+
+  async function closeWindows(cwd: string, n: string, signal?: AbortSignal): Promise<number> {
+    const ids = await taskWindows(cwd, n, signal);
+    for (const id of ids) await sh(cwd, "rex", ["window", "close", id], signal);
+    return ids.length;
+  }
+
+  function planOf(t: Task): string | undefined {
+    return /^Plan:\s*(\S+\.md)/m.exec(t.notes ?? "")?.[1];
+  }
+
+  const text = (s: string) => ({ content: [{ type: "text" as const, text: s }], details: {} });
+
+  pi.registerTool({
+    name: "tsk",
+    label: "tsk board",
+    description:
+      "The tsk task board with this project's process built in. Builders: brief, show, tick, handback, block on their own task. Main session: board, show, dispatch, land, finish. Prefer it to the tsk CLI: it refuses a hand-back with no commit, unticked steps or no checks, a dispatch of an unpushed plan, and a landing on a dirty tree, and it closes the old tab on a relaunch.",
+    promptSnippet: "Work the tsk board: brief/tick/handback/block (builders); board/dispatch/land/finish (main session)",
+    promptGuidelines: [
+      "Use the tsk tool, not the tsk CLI, for the brief, ticking steps, handing back and blocking (builders), and for the board, dispatch, landing and finishing a task (main session).",
+    ],
+    parameters,
+    async execute(_id, params, signal, _update, ctx) {
+      const action = String(params.action);
+      const allowed: readonly string[] = builder ? BUILDER_ACTIONS : MAIN_ACTIONS;
+      if (!allowed.includes(action)) {
+        throw new Error(
+          `${action} is not for ${builder ? `a builder (T${own})` : "the main session"}; allowed: ${allowed.join(", ")}`,
+        );
+      }
+      const cwd = await root(ctx.cwd, signal);
+
+      switch (action) {
+        case "board": {
+          const r = await sh(cwd, "tsk", ["list", "--json"], signal);
+          if (r.code !== 0) throw new Error(r.out);
+          const tasks = (JSON.parse(r.stdout) as Task[]).filter(
+            (t) => t.status !== "done" && (!params.thread || t.thread === params.thread),
+          );
+          const order = ["blocked", "review", "started", "ready", "open"];
+          const lines: string[] = [];
+          for (const status of order) {
+            const group = tasks.filter((t) => t.status === status);
+            if (!group.length) continue;
+            lines.push(`${status.toUpperCase()}`);
+            for (const t of group) {
+              const waits = (t.after ?? []).filter((a) => !a.done).map((a) => `T${a.task}`);
+              const tail = [
+                t.assignee ? `@${t.assignee}` : "",
+                t.thread ? `#${t.thread}` : "",
+                waits.length ? `after ${waits.join(",")}` : "",
+              ].filter(Boolean);
+              lines.push(`  T${t.number} ${t.title} ${tail.join(" ")}`.trimEnd());
+            }
+          }
+          return text(lines.join("\n") || "no open tasks");
+        }
+
+        case "brief":
+        case "show": {
+          const t = await load(cwd, number(params), signal);
+          return text(render(t, true));
+        }
+
+        case "tick": {
+          const n = number(params);
+          if (!params.steps?.length) throw new Error("tick needs steps: short ids or 1-based positions");
+          const t = await load(cwd, n, signal);
+          const done: string[] = [];
+          for (const ref of params.steps) {
+            const step =
+              t.steps?.find((s) => s.short_id === ref) ??
+              (/^\d+$/.test(ref) ? t.steps?.[Number(ref) - 1] : undefined) ??
+              t.steps?.find((s) => s.short_id.startsWith(ref));
+            if (!step) throw new Error(`no step '${ref}' on T${n}; steps: ${t.steps?.map((s) => s.short_id).join(", ")}`);
+            if (step.done) continue;
+            const r = await sh(cwd, "tsk", ["steps", `T${n}`, "toggle", step.short_id], signal);
+            if (r.code !== 0) throw new Error(r.out);
+            done.push(step.short_id);
+          }
+          return text(`ticked ${done.length ? done.join(", ") : "nothing new"}\n${render(await load(cwd, n, signal), false)}`);
+        }
+
+        case "handback": {
+          const n = number(params);
+          const t = await load(cwd, n, signal);
+          const problems: string[] = [];
+          const dirty = await sh(cwd, "git", ["status", "--porcelain"], signal);
+          if (dirty.stdout) problems.push(`the tree is not clean; commit or revert:\n${dirty.stdout}`);
+          const ahead = await sh(cwd, "git", ["rev-list", "--count", "origin/main..HEAD"], signal);
+          if (ahead.code === 0 && Number(ahead.stdout) < 1) problems.push("no commit on this branch beyond origin/main");
+          const open = (t.steps ?? []).filter((s) => !s.done);
+          if (open.length) problems.push(`steps not ticked (tick them, or rename/remove ones that no longer apply): ${open.map((s) => s.short_id).join(", ")}`);
+          if (!params.checks?.length) problems.push("checks is empty: one entry per clause of Done when:, each backed by output you saw");
+          if (problems.length) throw new Error(`not handed back:\n- ${problems.join("\n- ")}`);
+          const last = await sh(cwd, "git", ["log", "-1", "--format=%s (%h)"], signal);
+          const args = ["status", `T${n}`, "review", "--on", MAIN_SESSION, "--done", params.done ?? last.stdout];
+          for (const c of params.checks!) args.push("--check", c);
+          const r = await sh(cwd, "tsk", args, signal);
+          if (r.code !== 0) throw new Error(r.out);
+          return text(`handed back T${n} on the ${MAIN_SESSION}. Stop now; do not mark it done.`);
+        }
+
+        case "block": {
+          const n = number(params);
+          if (!params.why) throw new Error("block needs why: the one thing that stops the work");
+          const args = ["status", `T${n}`, "blocked", "--on", MAIN_SESSION, "--why", params.why];
+          if (params.needs) args.push("--needs", params.needs);
+          for (const o of params.options ?? []) args.push("--option", o);
+          const r = await sh(cwd, "tsk", args, signal);
+          if (r.code !== 0) throw new Error(r.out);
+          return text(`T${n} blocked on the ${MAIN_SESSION}. Stop now; leave the work in the tree.`);
+        }
+
+        case "dispatch": {
+          const n = number(params);
+          const t = await load(cwd, n, signal);
+          if (t.status === "done") throw new Error(`T${n} is done`);
+          const waits = (t.after ?? []).filter((a) => !a.done).map((a) => `T${a.task}`);
+          if (waits.length) throw new Error(`T${n} runs after ${waits.join(", ")}, which are not done`);
+          await sh(cwd, "git", ["fetch", "-q", "origin"], signal);
+          const plan = planOf(t);
+          const needed = [".pi/skills/slice/SKILL.md", ...(plan ? [plan] : [])];
+          const stale = [];
+          for (const file of needed) {
+            const onOrigin = await sh(cwd, "git", ["ls-tree", "origin/main", "--", file], signal);
+            const same = await sh(cwd, "git", ["diff", "--quiet", "origin/main", "HEAD", "--", file], signal);
+            if (!onOrigin.stdout) stale.push(`${file} is not on origin/main`);
+            else if (same.code !== 0) stale.push(`${file} on origin/main differs from main`);
+          }
+          if (stale.length) {
+            throw new Error(`builders start from origin/main, which is behind: ${stale.join("; ")}. Ask the owner to push, then dispatch.`);
+          }
+          if (params.again) {
+            const closed = await closeWindows(cwd, n, signal);
+            const r = await sh(cwd, "tsk", ["dispatch", `T${n}`, "--again"], signal);
+            if (r.code !== 0) throw new Error(r.out);
+            return text(`${closed ? `closed ${closed} old tab(s); ` : ""}${r.out}`);
+          }
+          const r = await sh(cwd, "tsk", ["dispatch", `T${n}`], signal);
+          if (r.code !== 0) {
+            const hint = /already dispatched/.test(r.out) ? "\nIt ran before: dispatch with again=true (the old tab is closed for you)." : "";
+            throw new Error(`${r.out}${hint}`);
+          }
+          return text(r.out);
+        }
+
+        case "land": {
+          const n = number(params);
+          const t = await load(cwd, n, signal);
+          if (t.status !== "review") throw new Error(`T${n} is ${t.status}: only a review task is landed`);
+          const branch = [...(t.activity ?? [])].map((a) => a.detail?.branch).find((b) => b);
+          if (!branch) throw new Error(`T${n} has no recorded branch`);
+          const dirty = await sh(cwd, "git", ["status", "--porcelain"], signal);
+          if (dirty.stdout) throw new Error(`main has uncommitted changes; commit or stash them first (a cherry-pick refuses on a dirty tree):\n${dirty.stdout}`);
+          const cherry = await sh(cwd, "git", ["cherry", "HEAD", branch], signal);
+          const todo = cherry.stdout.split("\n").filter((l) => l.startsWith("+")).map((l) => l.slice(2));
+          if (!todo.length) return text(`nothing to land: every commit of ${branch} is already on main`);
+          const log: string[] = [];
+          for (const sha of todo) {
+            const r = await sh(cwd, "git", ["cherry-pick", sha], signal);
+            if (r.code !== 0) {
+              const files = await sh(cwd, "git", ["diff", "--name-only", "--diff-filter=U"], signal);
+              throw new Error(
+                `cherry-pick of ${sha.slice(0, 7)} stopped on conflicts in:\n${files.stdout}\nResolve them, git add those paths, GIT_EDITOR=true git cherry-pick --continue, then run project_check and finish.`,
+              );
+            }
+            log.push(sha.slice(0, 7));
+          }
+          return text(`landed ${log.join(", ")} from ${branch}. Next: project_check (changed), commit anything it regenerates, then tsk finish.`);
+        }
+
+        case "finish": {
+          const n = number(params);
+          const t = await load(cwd, n, signal);
+          const branch = [...(t.activity ?? [])].map((a) => a.detail?.branch).find((b) => b);
+          const out: string[] = [];
+          const done = await sh(cwd, "tsk", ["status", `T${n}`, "done"], signal);
+          if (done.code !== 0) throw new Error(done.out);
+          out.push(done.out);
+          out.push(`closed ${await closeWindows(cwd, n, signal)} tab(s)`);
+          const clean = await sh(cwd, "tsk", ["clean", `T${n}`], signal);
+          out.push(clean.out);
+          // tsk keeps a cherry-picked branch ("not merged"); delete it only when every commit is on main.
+          if (branch) {
+            const cherry = await sh(cwd, "git", ["cherry", "HEAD", branch], signal);
+            if (cherry.code === 0 && !cherry.stdout.split("\n").some((l) => l.startsWith("+"))) {
+              const del = await sh(cwd, "git", ["branch", "-D", branch], signal);
+              out.push(del.code === 0 ? `deleted ${branch} (all its commits are on main)` : del.out);
+            } else {
+              out.push(`kept ${branch}: it has commits not on main`);
+            }
+          }
+          return text(out.filter(Boolean).join("\n"));
+        }
+
+        default:
+          throw new Error(`unknown action ${action}`);
+      }
+    },
+  });
+}
