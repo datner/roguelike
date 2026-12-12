@@ -19,6 +19,10 @@ you which meaning keeps the bare word. Each entry is one `- [term] **word** — 
 
 - [term] **creature** — anything with a body that takes turns: the player, a hostile, a summon. Not: monster, mob, npc.
 - [term] **hostile** — a creature on a side against the player's (`Hostile`). "enemy" and "foe" stay relative: an enemy *of* some creature.
+- [term] **holder** — a creature that keeps its **ground**, the tiles within `Holds.radius` of its `Home`: it fights there and walks home once its foe is beyond (`dungeon-identity`).
+- [term] **the dead** — the restless dead as a family of creatures (`Dead` blueprint): they do not sleep, break or yield (`dungeon-identity`). Not: undead.
+- [term] **beast** — a creature that wandered in (`Beast` blueprint): no hands, holds ground or charges (`dungeon-identity`). Not: animal.
+- [term] **slit** — an arrow-slit tile (`Tile::Slit`): sight and missiles cross it, nothing walks it (`dungeon-identity`).
 - [term] **side** — who fights whom (`Side`, ADR 0015). Not: team. Say: "side panel" in full for the gui's. A handler's side (`event::Side`: actor, on, both) is which end of an action it hears.
 - [term] **walk** — explore and travel steps a stop, over a build's cleared floors (the bench's floor rows); a floor may grow richer, never longer to cross (`longer-floors`).
 - [term] **tile** — a terrain kind on the map (`map::Tile`). A `Cell` is what the game draws, not terrain.
