@@ -1095,7 +1095,7 @@ mod tests {
             [
                 "Acid hits 50% harder, for everyone",
                 "Each step costs 25% more",
-                "Opposed to the tempest",
+                "Opposed to the Tempest",
                 "Bottom: ?",
             ]
         );
@@ -1290,14 +1290,14 @@ mod tests {
     fn the_place_is_named_by_its_content() {
         let camp = state();
         assert_eq!(flat(&status(&camp)), "Camp    Turn 0");
-        assert_eq!(flat(&whereabouts(&camp)[1]), "Next dive  the stillness");
+        assert_eq!(flat(&whereabouts(&camp)[1]), "Next dive  the Stillness");
 
         let data = crate::tests::data();
         let blueprints = game::Blueprints::load(&data).unwrap().with_camp(None);
         let floor = GameState::new(3, blueprints).unwrap();
         assert_eq!(
             flat(&status(&floor)),
-            "The Castle, floor 1 of 12    Phase the stillness    Rest 27    Turn 0"
+            "The Castle, floor 1 of 12    Phase the Stillness    Rest 27    Turn 0"
         );
         let rows: Vec<String> = whereabouts(&floor).iter().map(|row| flat(row)).collect();
         assert_eq!(rows[2], "Way back  floor 3");

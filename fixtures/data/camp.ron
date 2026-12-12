@@ -45,7 +45,4 @@
         '1': "Caves",
         '2': "Castle",
     },
-    // A lineage's first character, until they first come home: only this phase can be
-    // waited for and only this dungeon entered. Delete it to lift the fix.
-    first_dive: (phase: "Stillness", dungeon: "Caves"),
 )

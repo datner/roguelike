@@ -92,7 +92,7 @@ fn x_takes_a_thing_apart_from_the_inventory_every_time() {
 
 #[test]
 fn m_lists_the_recipes_and_enter_makes_one_with_what_fits() {
-    let mut session = carrying(&["Sapling", "Flint"]);
+    let mut session = carrying(&["Sapling", "FlintPoint"]);
     session.handle(Input::Game(InputEvent::Craft));
     assert!(matches!(session.mode(), Mode::ChooseRecipe(_)));
     let before = session.state().now;
@@ -104,7 +104,10 @@ fn m_lists_the_recipes_and_enter_makes_one_with_what_fits() {
         last_log(&session)
     );
     assert_eq!(
-        (carried(&session, "sapling"), carried(&session, "flint")),
+        (
+            carried(&session, "sapling"),
+            carried(&session, "flint point")
+        ),
         (0, 0)
     );
     assert!(
@@ -123,26 +126,21 @@ fn m_lists_the_recipes_and_enter_makes_one_with_what_fits() {
 
 #[test]
 fn a_slot_takes_the_material_picked_for_it() {
-    let mut session = carrying(&["Sapling", "Flint", "RimeShard"]);
+    let mut session = carrying(&["Flint", "Flint"]);
     session.handle(Input::Game(InputEvent::Craft));
     session.handle(Input::List(OverlayInput::SwitchTab));
     assert!(matches!(session.mode(), Mode::Making(_)));
-    // The head, then past "the first that fits" (flint) to the shard.
-    session.handle(Input::List(OverlayInput::Down));
-    session.handle(Input::List(OverlayInput::Right));
+    // Knap's one slot, the core: one step past "the first that fits" is a flint by hand.
     session.handle(Input::List(OverlayInput::Right));
     let Mode::Making(making) = session.mode() else {
         panic!("the slots are up");
     };
     assert_eq!(
-        making.picked(session.state())[1].as_deref(),
-        Some("the rime shard")
+        making.picked(session.state())[0].as_deref(),
+        Some("the flint")
     );
     session.handle(Input::List(OverlayInput::Select));
-    assert_eq!(
-        (carried(&session, "flint"), carried(&session, "rime shard")),
-        (1, 0)
-    );
+    assert_eq!(carried(&session, "flint"), 1);
     session.handle(Input::List(OverlayInput::Close));
     assert!(
         matches!(session.mode(), Mode::ChooseRecipe(_)),
@@ -152,13 +150,16 @@ fn a_slot_takes_the_material_picked_for_it() {
 
 #[test]
 fn a_batch_makes_one_a_turn_until_the_materials_run_out() {
-    let mut session = carrying(&["Sapling", "Sapling", "Sapling", "Flint", "Flint"]);
+    let mut session = carrying(&["Sapling", "Sapling", "Sapling", "FlintPoint", "FlintPoint"]);
     session.handle(Input::Game(InputEvent::Craft));
     session.handle(Input::List(OverlayInput::Batch));
     assert_eq!(session.auto(), Some(Auto::Craft));
     while session.auto_step() {}
     assert_eq!(
-        (carried(&session, "sapling"), carried(&session, "flint")),
+        (
+            carried(&session, "sapling"),
+            carried(&session, "flint point")
+        ),
         (1, 0)
     );
     assert_eq!(session.auto(), None);
@@ -259,7 +260,7 @@ fn a_dive_after_waiting_is_in_that_phase_and_the_status_names_its_lean() {
     }
     session.handle(Input::Game(InputEvent::Descend));
     assert!(
-        session.status().contains("the embers, leaning fire"),
+        session.status().contains("the Embers, leaning fire"),
         "{}",
         session.status()
     );
@@ -1171,7 +1172,7 @@ fn a_first_life_needs_no_wiki() {
     assert!(
         lines(&session)
             .iter()
-            .any(|line| line.contains("Someone is leaving camp")),
+            .any(|line| line.contains("A man with one arm")),
         "the first arrival lines are logged"
     );
     let walk = |session: &mut Session, legs: &[(Dir, usize)]| {

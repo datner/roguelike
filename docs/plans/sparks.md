@@ -3,7 +3,7 @@ title: sparks
 permalink: roguelike/plans/sparks
 type: plan
 status: open
-open_slices: 3
+open_slices: 2
 ---
 
 # Plan: sparks (growth from danger, not drilling)
