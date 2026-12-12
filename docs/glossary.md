@@ -63,7 +63,7 @@ you which meaning keeps the bare word. Each entry is one `- [term] **word** — 
 - [term] **effect** — a timed change on a creature (`effect.rs`). Not: buff, debuff. Say: "status line" and "status effect" in full.
 - [term] **item** — a thing in an inventory or on the ground (`Item`). Equipment is the items worn.
 - [term] **rating** — how dangerous a creature is, computed from its blueprint and current health, never written (`rating.rs`, the `sparks` plan). What a creature **faces** is the sum of the awake hostiles' ratings in its view.
-- [term] **spark** — something learned on the spot (a technique, a principle, a lump of xp, named in data) when the **spark meter** fills; the meter is charged by uses with stakes, more the more a character faces against its own rating (`Spark`, the `sparks` plan).
+- [term] **spark** — something learned on the spot (a technique, a style, a proficiency, a lump of xp, named in data) when the **spark meter** fills; the meter is charged by uses with stakes, more the more a character faces against its own rating (`Spark`, the `sparks` plan).
 - [term] **tempering** — the skills a harm trains in whoever suffers it (`tempers` on a damage type, `Tempers` on an effect; the `sparks` plan).
 - [term] **skill** — trained by use, with a level and xp (ADR 0017). A **proficiency** and an **ability** are their own types (`Proficiency`, `Ability`), not skills.
 - [term] **salvage** — taking a carried item apart (`Command::Salvage`, from its `Salvage` part, the `salvage` plan): it is used up, the materials it `returns` come back every time, its recipe, if it has one, is learned the first time (writing has none: it gives vellum). "Take apart" is its word on screen. Say: **study** is a lesson, once per kind, and leaves the item whole.

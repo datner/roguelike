@@ -8,7 +8,7 @@ open_slices: 3
 
 # Plan: sparks (growth from danger, not drilling)
 
-Summary: Every creature has a rating computed from its blueprint; a use with stakes charges the character's one spark meter by how far what it faces outrates it, and a full meter sparks something data names (a technique, a principle, a lump of xp) in the domain that charged it; every harm a character suffers tempers the skills that answer it; and practice (`p`) is gone.
+Summary: Every creature has a rating computed from its blueprint; a use with stakes charges the character's one spark meter by how far what it faces outrates it, and a full meter sparks something data names (a technique, a style, a proficiency, a lump of xp) in the domain that charged it; every harm a character suffers tempers the skills that answer it; and practice (`p`) is gone.
 Read first: `docs/gdd.md` (Growth, Skills, Undecided), `docs/research.md` (Early growth), ADR 0005, ADR 0017, ADR 0018, `docs/plans/growth-felt.md`, `game/CLAUDE.md` (`skill.rs`, `training.rs`, `health.rs`, `effect.rs`, `discovery.rs`).
 
 ## Goal
@@ -34,6 +34,12 @@ teaches its answer. A fresh character's hard first fights are its fastest growth
 - [why] The owner's ruling: nobody overly lucky or unlucky. Dota 2's pseudo-random distribution is the precedent.
 - [decision] **What a spark brings is data.** The domain is the largest share of `by_domain` (ties by `Domain` order), then `by_domain` clears. The candidates are, in order: the `Sparks([...])` part of the strongest-rated creature faced, then the means' (`Sparks` on the wielded item, style or spell), then the domain's entries in `data/sparks.ron`. Each is a spark entry `(grant, requires)`; the first whose `requires` holds and whose grant the character lacks is given. A spark of nothing never fires: an exhausted list falls back to `Xp`.
 - [decision] **A spark's grant is a `discovery::Grant` plus `Xp({skill: amount})`**, so techniques, styles, proficiencies and recipes reuse discovery's granting; `Requirement` is discovery's too.
+- [decision] **No principle is a spark's grant yet.** A principle lives inside a `Style` and switches on at a level of it (ADR 0019); it is not a thing a character holds, so a spark grants a technique, style, proficiency, recipe or `Xp` only.
+- [why] Granting a lone principle needs a home for it outside its style, a design of its own; the slice would stall on it.
+- [decision] **The means a spark reads are the wielded item and the followed styles, never a spell.** `Command::Spark` stays `{ learner, domain }`; the candidates after the strongest creature are `Sparks` on what `learner` wields, then on each followed style in `style::followed` order. `Sparks` on a spell blueprint loads but is not read until a spark knows its spell.
+- [why] The meter fills over many uses, so which spell tipped it is noise; the wielded item and styles are what a character holds when it fires.
+- [decision] **A missing `data/sparks.ron` loads as an empty table**, as a missing `telling/` does, so `fixtures/data/` stays untouched; a present file is checked like `discoveries.ron` (every skill and blueprint named exists, a grant's blueprint is of its kind).
+- [decision] **First creature entries** (`[Claude]` drafts): Goblin `Xp({"Poise": 30})` (keeping your feet against a shove); GoblinBrute `Proficiency("Footwork")` (stepping out of a telegraphed swing); GoblinArcher `Technique("Lunge")` requiring `Skill("Pierce", 2)` (closing on a shooter); Rat `Xp({"Dodge": 30})`, since nothing yet answers a swarm in a corridor.
 - [decision] **Tempering: every harm credits its answer.** A damage type's entry in `data/damage.ron` names `tempers: [skill]`; an effect blueprint (`Bleeding`, `OffBalance`, `Held`, `Burning`…) names `Tempers([skill])`. A learner hurt trains those skills with `BASE_XP × (10 + 100 × dealt / max health) / 10`; one given a harmful effect trains its `Tempers` with `BASE_XP`. Toughness stops being code in `health::hurt`: it is every physical type's `tempers`.
 - [why] The owner: the spirit is that being subjected to harm has a correlated upside, not literal scars. Taking hits on purpose is allowed; it costs HP, a limited and fatal resource.
 - [decision] **Tempering runs through `skill::train`**, so it decays with repetition against the same kind of thing and charges the spark meter like any use.
@@ -86,11 +92,12 @@ Done when: the tests pass, the check is green.
 Needs: 3
 Scout: `scripts/map.sh --sigs game/src/discovery.rs`; `scripts/item.sh --range Grant Requirement Granted game/src/discovery.rs`; `rg -n 'discoveries.ron' game/src`; `rg -n 'Command::Spark' game/src`; `rg -n 'name: "(Goblin|GoblinBrute|GoblinArcher|Rat)"' data/entities`; `rg -n 'Technique|Principle' data/discoveries.ron`
 Task: T20
+Writes: `data/sparks.ron` (new), `game/src/spark.rs` (new), `game/src/lib.rs`, `game/src/discovery.rs` (granting split out of `inspire` so both call it), `game/src/blueprint.rs` (load and check the table, the `Sparks` part), `game/src/entity.rs`, `game/src/save.rs` (`Sparks` saved, `SAVE_VERSION` bumped), `game/src/command/apply.rs`, `data/entities/Goblin.ron`, `data/entities/GoblinBrute.ron`, `data/entities/GoblinArcher.ron`, `data/entities/Rat.ron`, `docs/MAP.md`
 
 - Add `data/sparks.ron` (`{ Domain: [(grant, requires)] }`), loaded and checked like `data/discoveries.ron`; add `Grant::Xp`-equivalent as a spark grant without changing discoveries' RON.
 - Add the part `Sparks(Vec<SparkEntry>)` for creatures, items, styles and spells.
 - Apply `Command::Spark` as in Decisions, granting through discovery's granting so a technique or style arrives exactly as a discovered one does.
-- Write the first content: per domain three to five entries from what exists (techniques, principles, xp); on Goblin a shove-answer, on GoblinBrute a step out of a telegraphed swing, on GoblinArcher something about closing on a shooter, on Rat something about corridors. Draft words carry `[Claude]`.
+- Write the first content: per domain three to five entries from what exists (techniques, styles, proficiencies, xp); on Goblin a shove-answer, on GoblinBrute a step out of a telegraphed swing, on GoblinArcher something about closing on a shooter, on Rat something about corridors. Draft words carry `[Claude]`.
 - Test: the strongest creature's entry wins over the table; a granted entry is skipped next time; an exhausted list gives xp; a martial-charged meter tipped by a cast gives a martial spark.
 
 Done when: the tests pass, `data/` loads, the check is green.
@@ -158,7 +165,7 @@ Slice 5 is `mechanical`; slices 1, 2, 3, 6 and 7 are `development` (slices 1 and
 
 **Read by**
 - techniques: a spark grants a technique as discovery does.
-- styles: a spark grants a style or principle as discovery does.
+- styles: a spark grants a style as discovery does (a lone principle is a follow-up).
 - legacy: *(planned: teaching)* a taught domain's charge counts for more.
 
 ## Relations
