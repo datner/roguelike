@@ -320,7 +320,15 @@ export default function tskExtension(pi: ExtensionAPI) {
           // tsk keeps a cherry-picked branch ("not merged"); delete it only when every commit is on main.
           if (branch) {
             const cherry = await sh(cwd, "git", ["cherry", "HEAD", branch], signal);
-            if (cherry.code === 0 && !cherry.stdout.split("\n").some((l) => l.startsWith("+"))) {
+            // A conflict resolution changes the patch id, so also match by subject on main.
+            const pending = cherry.stdout.split("\n").filter((l) => l.startsWith("+")).map((l) => l.slice(2));
+            let unmatched = 0;
+            for (const sha of pending) {
+              const subject = (await sh(cwd, "git", ["log", "-1", "--format=%s", sha], signal)).stdout;
+              const onMain = await sh(cwd, "git", ["log", "--format=%s", `${branch}..HEAD`], signal);
+              if (!onMain.stdout.split("\n").includes(subject)) unmatched += 1;
+            }
+            if (cherry.code === 0 && unmatched === 0) {
               const del = await sh(cwd, "git", ["branch", "-D", branch], signal);
               out.push(del.code === 0 ? `deleted ${branch} (all its commits are on main)` : del.out);
             } else {
