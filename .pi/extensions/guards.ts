@@ -171,8 +171,16 @@ export default function guardsExtension(pi: ExtensionAPI) {
   let edited = false;
   /** Main session: calls since the owner's last message or the last project edit. */
   let lookups = 0;
+  /**
+   * Codemode scripts running now. pi emits tool_call/tool_result for each
+   * tools.* call inside a script too, so without this a codemode of six reads
+   * counted seven lookups, and an edit in the batch was followed by its
+   * sibling reads ("4 of 5" right after four plan edits).
+   */
+  let codemodes = 0;
 
   pi.on("session_start", () => {
+    codemodes = 0;
     tier = undefined;
     task = undefined;
     resolved = false;
@@ -183,7 +191,11 @@ export default function guardsExtension(pi: ExtensionAPI) {
 
   // The owner spoke (typed, or steered mid-run): the count starts again.
   pi.on("input", (event) => {
-    if (event.source !== "extension") lookups = 0;
+    if (event.source !== "extension") {
+      lookups = 0;
+      // No script outlives a turn; a lost result must not switch the guard off.
+      codemodes = 0;
+    }
   });
 
   pi.on("tool_call", async (event, ctx) => {
@@ -214,7 +226,13 @@ export default function guardsExtension(pi: ExtensionAPI) {
             reason: `no edit to a project file by call ${orient} (${tier}). Reads are over: edit now, or block with the tsk tool (action block): why = the choice the plan does not make or the site you could not find, options = one suggested answer each.`,
           };
       }
-    } else if (event.toolName !== "tsk" && event.toolName !== "edit" && event.toolName !== "write") {
+    } else if (
+      codemodes === 0 &&
+      event.toolName !== "tsk" &&
+      event.toolName !== "edit" &&
+      event.toolName !== "write"
+    ) {
+      // A codemode call is one call: its nested tools.* calls never count.
       lookups += 1;
       if (lookups > MAIN_LOOKUPS)
         return {
@@ -239,6 +257,10 @@ export default function guardsExtension(pi: ExtensionAPI) {
       }
     }
 
+    // Counted only once nothing above refused it, so a refused script never
+    // leaves the depth raised (pi sends no tool_result for a blocked call).
+    if (!tier && event.toolName === "codemode") codemodes += 1;
+
     if (isToolCallEventType("bash", event)) {
       checks = BASH_HOOKS.map((hook) => [hook, { command: event.input.command }]);
     } else if (isToolCallEventType("read", event)) {
@@ -253,6 +275,7 @@ export default function guardsExtension(pi: ExtensionAPI) {
 
   // rustfmt after the edit, so style never costs a failed check. Silent.
   pi.on("tool_result", async (event, ctx) => {
+    if (event.toolName === "codemode") codemodes = Math.max(0, codemodes - 1);
     const file = (event.input as { path?: string }).path;
     // A scratch edit (/tmp) would dodge the orientation stop; only the project counts.
     if ((event.toolName === "edit" || event.toolName === "write") && !event.isError && inProject(ctx.cwd, file)) {
@@ -263,7 +286,7 @@ export default function guardsExtension(pi: ExtensionAPI) {
     const nudge =
       tier && !edited && calls >= ORIENTATION_NUDGE
         ? `\n[guards] ${calls} calls, no edit yet (stop at ${ORIENTATION_CALLS[tier]}). A question that needs a decision, not a lookup, is a tsk block now; more reading will not settle it.`
-        : !tier && lookups >= MAIN_NUDGE && lookups <= MAIN_LOOKUPS
+        : !tier && codemodes === 0 && lookups >= MAIN_NUDGE && lookups <= MAIN_LOOKUPS
           ? `\n[guards] ${lookups} of ${MAIN_LOOKUPS} calls with no edit since the owner's message. If no line you are about to write depends on the next lookup, write now.`
           : undefined;
     // An rg for a Rust definition: the rg runs, and its result carries the
