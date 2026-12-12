@@ -3,7 +3,7 @@ permalink: roguelike/plans/rq
 title: rq
 type: plan
 status: open
-open_slices: 2
+open_slices: 1
 ---
 
 # Plan: rq, a query tool for the RON content
