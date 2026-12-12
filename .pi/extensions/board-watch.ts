@@ -42,7 +42,7 @@ function detail(cwd: string, number: number): Promise<{ status: string; text: st
         const task = (JSON.parse(stdout) as Record<string, any>[])[0];
         if (!task) return resolve(undefined);
         const record = task.status === "review" ? task.review : task.block;
-        if (!record || !String(record.on ?? "").includes("main session")) return resolve(undefined);
+        if (!record || !/main/.test(String(record.on ?? ""))) return resolve(undefined);
         const lines = [`on: ${record.on}`];
         if (record.done) lines.push(`done: ${record.done}`);
         if (record.why) lines.push(`why: ${record.why}`);
