@@ -52,6 +52,7 @@ Darkness as a trade (the GDD's "Light grants vision", the Castle's halls with th
 ### 1. Holding ground — open (development)
 
 Needs: none
+Task: T28
 Scout: `scripts/item.sh --range Plan Gait decide route remember Route Dozing populate SAVE_VERSION with_components stamp_floor Thing`, then `cargo rq has Sleeps`
 Writes: `game/src/entity.rs`, `game/src/ai/mod.rs`, `game/src/ai/intent.rs`, `game/src/ai/tests.rs`, `game/src/state/populate.rs`, `game/src/vault.rs`, `game/src/save.rs`, `docs/glossary.md`, `docs/gdd.md`
 
@@ -66,6 +67,7 @@ Done when: those tests pass, `scripts/check.sh --changed` is green, the slice is
 ### 2. The mourner's rule — open (design)
 
 Needs: none
+Task: T29
 Scout: `scripts/item.sh --range Plan decide can_see_player perceives step_toward path_step opens_doors SAVE_VERSION with_components`, then `rg -n 'Note|fn facts' game/src/view.rs`
 Writes: `game/src/entity.rs`, `game/src/ai/mod.rs`, `game/src/ai/intent.rs`, `game/src/ai/tests.rs`, `game/src/save.rs`, `game/src/view.rs`, `docs/gdd.md`
 
@@ -83,6 +85,7 @@ Done when: those tests pass, `scripts/check.sh --changed` is green, the slice is
 ### 3. Arrow slits — open (development)
 
 Needs: none
+Task: T30
 Scout: `scripts/item.sh --range Tile is_open is_transparent is_way is_clear mark flight passable`, then `rg -n 'Tile::Rope' game/src/state/render.rs game/src/vault.rs`, then `rg -n 'Tile::Boulder' gui/src/app/shots.rs`
 Writes: `game/src/map.rs`, `game/src/vault.rs`, `game/src/state/render.rs`, `game/src/ai/path.rs` (only if `passable` does not read `is_way`), `game/src/ranged.rs` (only if `flight` does not read the map's clear test), `gui/src/app/shots.rs`, `docs/gdd.md`, the shot references `scripts/shots.sh --update` writes
 
@@ -97,6 +100,7 @@ Done when: those tests and `scripts/shots.sh --check` pass, `scripts/check.sh --
 ### 4. Beasts in the Caves — open (development)
 
 Needs: 1
+Task: T31
 Scout: `scripts/item.sh --range HOSTILES`, then `cargo rq show CaveApe CaveApeDoll Rat GoblinBrute Lunge Caves`, then `cargo rq refs CaveApe`, then `rg -n 'name:' bench/scenarios.ron`
 Writes: `data/entities/Beast.ron`, `data/entities/CaveBear.ron`, `data/entities/Boar.ron`, `data/entities/Gore.ron`, `data/entities/CaveApe.ron`, `data/dungeons/Caves.ron`, `data/telling/traces/Beast.ron`, `game/src/properties.rs`, `bench/scenarios.ron`, `bench/report.*`, `docs/gdd.md`
 
@@ -111,6 +115,7 @@ Done when: the load checks and tests pass, `cargo balance` ran and its report is
 ### 5. The dead in the Castle — open (development)
 
 Needs: 1, 2, 3
+Task: T32
 Scout: `scripts/item.sh --range HOSTILES applies check`, then `cargo rq show GoblinArcher Humanoid Goblin Castle Cache`, then `rg -n 'name:' bench/scenarios.ron`
 Writes: `data/entities/Dead.ron`, `data/entities/HollowSentry.ron`, `data/entities/Mourner.ron`, `data/entities/BoneArcher.ron`, `data/dungeons/Castle.ron`, `data/vaults/Guardroom.ron`, `data/vaults/Ossuary.ron`, `data/vaults/CastleCache.ron`, `data/telling/traces/Dead.ron`, `game/src/properties.rs`, `bench/scenarios.ron`, `bench/report.*`, `docs/gdd.md`, `docs/bible.md`
 
@@ -126,6 +131,7 @@ Done when: the load checks and tests pass, `cargo balance` ran and its report is
 ### 6. Rosters tuned — open (development)
 
 Needs: 4, 5
+Task: T33
 Scout: `cargo rq show Caves Castle`, then `rg -n 'Off target' bench/report.md`, then `rg -n 'floor|survival' bench/targets.ron`
 Writes: `data/dungeons/Caves.ron`, `data/dungeons/Castle.ron`, the five new creature blueprints, `bench/report.*`, `docs/plans/dungeon-identity.md`
 
