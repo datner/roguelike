@@ -38,6 +38,8 @@ const LIMITS = { mechanical: 80, development: 80, design: 120 } as const;
 type Tier = keyof typeof LIMITS;
 /** Mechanical builders thrash by orienting; no edit by this call means stop. */
 const ORIENTATION_CALLS = 20;
+/** A builder's opening calls: the plan's Scout queries, rg lookups the plan wrote on purpose. */
+const SCOUT_CALLS = 3;
 
 const BASH_HOOKS = [
   "block-shell-edits.sh",
@@ -176,6 +178,21 @@ export default function guardsExtension(pi: ExtensionAPI) {
         if (calls > limit) return { block: true, reason: blocked };
         if (tier === "mechanical" && calls >= ORIENTATION_CALLS && !edited)
           return { block: true, reason: "no edit by call 20: report blocked: tier, naming what you could not find." };
+      }
+    }
+
+    // A symbol lookup by rg is the LSP's job. A note after the fact was ignored
+    // (the owner: "the LSP is never used unless I ask"), so it is a refusal now.
+    // A builder's first calls are its plan's Scout queries, which are rg lookups
+    // by design, so a builder gets the refusal from its 4th call on.
+    if (isToolCallEventType("bash", event) && (!tier || calls > SCOUT_CALLS)) {
+      const note = await hookNote(root, "lsp-for-symbols.sh", { command: event.input.command });
+      if (note?.includes("looked up definitions")) {
+        return {
+          block: true,
+          reason:
+            "Blocked: a symbol lookup by rg. Use the LSP: rust_lsp_workspace_symbols (where it is defined), rust_lsp_references (its uses), rust_lsp_definition, rust_lsp_document_symbols (a file's items); in codemode they are tools.rust_lsp_*. To read the whole item once located: scripts/item.sh NAME alone in its bash call. rg stays for text that is not a symbol.",
+        };
       }
     }
 
