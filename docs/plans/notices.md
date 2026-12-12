@@ -32,7 +32,7 @@ would say of it. A key puts it away and play goes on. Nothing in the game's stat
 
 ## Decisions
 
-- [decision] **Owner's ruling needed: a notice stops play.** **[Claude]** It opens a mode that takes the next key and passes none to the game, as the scene does. This amends "found, not delivered" a second time (bible; GDD Discovery's "never a window"; `growth-felt`'s "none of them a window" stays for a skill's rise). Why: a box that does not stop play is drawn over a map the player is moving on, and the first key that ends it would also be a step; the finding is that the quiet marks are missed, so a quieter mark does not answer it. The alternative, if the owner refuses: the same box without a mode, left on the map until the player's next turn ends, every key reaching the game. No slice is dispatched until this line loses its **[Claude]**.
+- [decision] **A notice stops play** (the owner, 2026-12-12). It opens a mode that takes the next key and passes none to the game, as the scene does. This amends "found, not delivered" a second time (bible; GDD Discovery's "never a window"; `growth-felt`'s "none of them a window" stays for a skill's rise). Why: a box that does not stop play is drawn over a map the player is moving on, and the first key that ends it would also be a step; the finding is that the quiet marks are missed, so a quieter mark does not answer it. The bible's "Found, not delivered" and the GDD's Discovery carry the exception (amended 2026-12-12).
 - [decision] **A notice waits for calm.** One is queued when its cause happens and opens only when no hostile is in view (`game::intents` is empty) and no effects are still playing; queued notices open one after another, a key apiece. Why: ideas form during uses with stakes, mid-fight, where a box over the map would cost the player a blow; read after the fight, it is found when it can be thought about (the same reasoning as `growth-felt`'s "risen" row).
 - [decision] **What makes a notice, and only these:**
   - *An idea forms:* a name in `game::ideas` that was not there after the last turn, whether a discovery's or a style's near-invention. A thought that moves on to the next missing requirement is not a new idea and opens nothing.
@@ -53,8 +53,6 @@ Each slice ends with `scripts/check.sh --changed` green and a commit, and is mar
 ### 1. The notice's flow — open (design)
 
 Needs: none
-
-If the first Decision still carries its **[Claude]**, stop and report: the owner has not ruled.
 
 - `game`: add `Fx::Sign { at: (i32, i32) }` (doc: the first sign came into view at `at`; look
   only). Make `vault::sign_in_view` return the seen thing's tile (`Option<(i32, i32)>`, renamed
@@ -78,8 +76,6 @@ If the first Decision still carries its **[Claude]**, stop and report: the owner
   (`map_scene` is the model: any key → `Dismiss`, Esc → `Dismiss`).
 - Extend ADR 0039 with a "Notices" section (the decisions above that touch architecture) and
   note it in `docs/decisions/README.md`'s line for 0039.
-- Amend the bible's "Found, not delivered", GDD Discovery and Signs and understanding with the
-  owner's ruling, citing this plan.
 - Tests, driving a `Session` on `fixtures/data/`: a skill gain that brings an idea to half its
   requirements queues one `Notice::Idea`, opened on the next calm turn and not while a hostile
   is in view; a key dismisses it and the save bytes equal a session that never queued it; a

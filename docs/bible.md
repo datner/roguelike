@@ -270,7 +270,7 @@ Rules for all of them:
 
 - [fact] **Fragments, never an account.** No channel tells the whole of anything.
 - [fact] **Sources disagree**, and nothing says which is right.
-- [fact] **Found, not delivered.** Nothing stops play to tell the player something, with one exception (the owner, 2026-12-05): the one-armed man's leaving plays as a short scene on a lineage's first arrival, skippable, and his lines stay in the log (`docs/plans/first-scene.md`).
+- [fact] **Found, not delivered.** Nothing stops play to tell the player something, with one exception (the owner, 2026-12-05): the one-armed man's leaving plays as a short scene on a lineage's first arrival, skippable, and his lines stay in the log (`docs/plans/first-scene.md`). A second (the owner, 2026-12-12): when an idea forms or the first sign comes into view, a notice opens once the floor is calm and a key puts it away; the log and the journal keep the same as before (`docs/plans/notices.md`).
 - [fact] **The player's own doing is the best material.** What an earlier life did, met again and told wrong, is worth more than anything written in advance.
 - [fact] **The first dive makes both promises, plainly.** The place is not what it seems, and what you dig up is someone's history. A lineage's first visitor arrives as another is leaving: a wanderer who went down twice, lost an arm, and is going home. He says a few lines and is not seen again. He knows only what happened to him and is wrong about part of it. What he left is below.
 - [fact] **The strange is rationed.** One wrong detail on the first dive. A further phase met, unnamed, somewhere in the first lives. Explanations never.

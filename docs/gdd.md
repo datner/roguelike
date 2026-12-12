@@ -244,7 +244,7 @@ How a phase comes to be understood, and what that gives.
 - [rule] Signs seen are lineage lore, kept in the journal as plain observations with no conclusion drawn.
 - [rule] **Understanding** a phase is holding enough of its signs. It is the lineage's, not the character's. It gives: the further phase's name, its leans shown, an attunement skill for it, and lore of its natives.
 - [rule] **The further phase was always there.** Now and then the wheel brings the Pyre where the Embers would be, from the first life on. A lineage that has not understood the Embers sees "the Embers" at camp with one more line, "something is different", and leans shown as "?". It is harder. A lineage that has understood sees the Pyre named, with its leans, and can prepare. Nothing about the place changed.
-- [rule] **The first sign is on the first dive**, and it is made obvious (see "The first dive").
+- [rule] **The first sign is on the first dive**, and it is made obvious (see "The first dive"). **Planned** (`notices`): coming into view, it opens a notice over its tile with what the Look box says of it.
 - [rule] **The Stillness** is a phase like the others. What it embodies is the owner's to settle between two: it is the third of a trio about change (the Tempest the sudden, the Mire the gradual, the Stillness no change at all), or it is kept for the true ending.
 
 ## The character
@@ -298,7 +298,7 @@ Three sources.
 ### Discovery
 
 - [rule] Requirements over skills and styles (`Brawling 20 + Berserking 20`) unlock, at a moment of inspiration during a use with stakes, a **proficiency** (passive, permanent), a **style** or a **recipe**. Proficiencies can also come from outside: a teacher, an item, a body change.
-- [rule] The **journal** shows half-formed ideas once some requirements are met. **Now:** each idea carries a thought, the character's own words in quotes, that points at what is still missing without naming a skill or a number (`data/thoughts.ron`); a skill's rise is three quiet marks (its name and level rising from the visitor, a bright log line, "risen" on its row in the Skills tab), never a window.
+- [rule] The **journal** shows half-formed ideas once some requirements are met. **Now:** each idea carries a thought, the character's own words in quotes, that points at what is still missing without naming a skill or a number (`data/thoughts.ron`); a skill's rise is three quiet marks (its name and level rising from the visitor, a bright log line, "risen" on its row in the Skills tab), never a window. **Planned** (`notices`): an idea forming, and the first sign coming into view, open a notice over the map once no hostile is in view, a box with the thought (or the sign's look) that a key puts away.
 
 ### Styles
 
