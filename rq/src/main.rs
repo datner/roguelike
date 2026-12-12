@@ -1,6 +1,7 @@
 //! `cargo rq <command> [args]`: queries over the RON content (docs/plans/rq.md).
 
 use rq::index::{Entry, Index};
+use rq::resolve;
 use rq::search;
 use std::path::Path;
 use std::process::ExitCode;
@@ -10,7 +11,12 @@ const USAGE: &str = "usage: rq [--fixtures] <command> [args]
   show NAME... [--range]   the entries, numbered; --range prints `path offset=N limit=M`
   find TEXT                strings and comments containing TEXT, case-insensitive
   refs NAME                data strings equal to NAME, then Rust literals `\"NAME\"`
-  twin [NAME...]           entries that differ between data and fixtures/data";
+  twin [NAME...]           entries that differ between data and fixtures/data
+  show NAME... --resolved  an entity's chain and parts, each with the file:line that wrote it
+  tree [NAME]              the inheritance tree, or one entity's ancestors and descendants
+  has PART [--written]     entities with the part (resolved; --written: only where written)
+  values PART.FIELD        the field per entity, sorted, `-` where the part lacks it
+  fields PART              the fields written in every use of the part";
 
 fn usage() -> ExitCode {
     eprintln!("{USAGE}");
@@ -21,6 +27,8 @@ fn main() -> ExitCode {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     let fixtures = take_flag(&mut args, "--fixtures");
     let range = take_flag(&mut args, "--range");
+    let resolved = take_flag(&mut args, "--resolved");
+    let written = take_flag(&mut args, "--written");
     let root = Path::new(if fixtures { "fixtures/data" } else { "data" });
     if args.is_empty() {
         return usage();
@@ -35,7 +43,8 @@ fn main() -> ExitCode {
     }
     match command.as_str() {
         "names" if args.len() <= 1 && !range => names(&index, args.first()),
-        "show" if !args.is_empty() => show(&index, &args, range),
+        "show" if !args.is_empty() && resolved && !range => show_resolved(&index, &args),
+        "show" if !args.is_empty() && !resolved => show(&index, &args, range),
         "find" if args.len() == 1 && !range => print_lines(search::find(&index, &args[0])),
         "refs" if args.len() == 1 && !range => {
             let roots: Vec<&Path> = search::RUST_DIRS.iter().map(Path::new).collect();
@@ -49,6 +58,35 @@ fn main() -> ExitCode {
             }
             print_lines(search::twin(&data, &fixtures, &args))
         }
+        "tree" if args.len() <= 1 => lines(resolve::tree(&index, args.first().map(String::as_str))),
+        "has" if args.len() == 1 => {
+            let out = resolve::has(&index, &args[0], written);
+            if out.is_empty() {
+                eprintln!("no entity has `{}`", args[0]);
+                return ExitCode::from(1);
+            }
+            out.iter().for_each(|l| println!("{l}"));
+            ExitCode::SUCCESS
+        }
+        "values" if args.len() == 1 => match resolve::values(&index, &args[0]) {
+            Ok(out) => {
+                out.iter().for_each(|l| println!("{l}"));
+                ExitCode::SUCCESS
+            }
+            Err(e) => {
+                eprintln!("{e}");
+                ExitCode::from(2)
+            }
+        },
+        "fields" if args.len() == 1 => {
+            let out = resolve::fields(&index, &args[0]);
+            if out.is_empty() {
+                eprintln!("no entity uses `{}`", args[0]);
+                return ExitCode::from(1);
+            }
+            out.iter().for_each(|l| println!("{l}"));
+            ExitCode::SUCCESS
+        }
         _ => usage(),
     }
 }
@@ -59,6 +97,33 @@ fn print_lines(lines: Vec<String>) -> ExitCode {
         println!("{l}");
     }
     ExitCode::from(u8::from(lines.is_empty()))
+}
+
+fn lines(r: Result<Vec<String>, Vec<String>>) -> ExitCode {
+    match r {
+        Ok(out) => {
+            out.iter().for_each(|l| println!("{l}"));
+            ExitCode::SUCCESS
+        }
+        Err(near) => {
+            eprintln!("no entity by that name; nearest: {}", near.join(", "));
+            ExitCode::from(1)
+        }
+    }
+}
+
+fn show_resolved(index: &Index, names: &[String]) -> ExitCode {
+    let mut missed = false;
+    for name in names {
+        match resolve::show_name(index, name) {
+            Ok(out) => out.iter().for_each(|l| println!("{l}")),
+            Err(near) => {
+                missed = true;
+                eprintln!("no entity `{name}`; nearest: {}", near.join(", "));
+            }
+        }
+    }
+    ExitCode::from(u8::from(missed))
 }
 
 fn take_flag(args: &mut Vec<String>, flag: &str) -> bool {

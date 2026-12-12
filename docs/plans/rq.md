@@ -85,7 +85,7 @@ Writes: `Cargo.toml`, `.cargo/config.toml`, `rq/Cargo.toml`, `rq/src/main.rs`, `
 
 Done when: the tests above pass, `cargo rq names` lists the groups, `scripts/check.sh` is green, the slice is marked done and committed.
 
-### 2. Inheritance, parts and values — open (development)
+### 2. Inheritance, parts and values — done (development)
 
 Needs: 1
 Task: T25
