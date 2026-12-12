@@ -583,6 +583,8 @@ From the owner's floors as of 2026-12-02 (44 floors, five characters: 33 cost no
 
 From the owner's 2026-12-05 ask ("the first hour, with the one-armed man, shows up as some logs and that's it; it should be a bit of a cutscene"): `first-scene`, pulled forward. Built.
 
+From the owner's 2026-12-12 ask ("ideas and signs are often missed, they should be more visible"): `notices` is written (`docs/plans/notices.md`: slice 1 `design`, 2 `development`, 3 `mechanical`; 2 and 3 after 1). It waits on the owner's ruling that a notice stops play.
+
 `dungeon-identity` (0.1, plan 4) is written (`docs/plans/dungeon-identity.md`: slices 1 and 3–6 `development`, 2 `design`; 1, 2 and 3 in any order, 4 after 1, 5 after 1–3, 6 last); dispatch it on a Sonnet main session. Darkness as a trade is split from it into `darkness`, the next plan to write: it replaces ADR 0007's sight assumption, which every creature reads.
 
 ## Relations

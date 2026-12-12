@@ -63,6 +63,7 @@ you which meaning keeps the bare word. Each entry is one `- [term] **word** — 
 - [term] **event** — a fact fired at an entity after something happened, for its parts to handle (ADR 0010). A **question** is fired on a cloned RNG and its pushed commands are thrown away (a Consider, a preview); a **notification** is fired for real (a Done).
 - [term] **tick** — the unit of game time (`time::Tick`); `GameState.now` is the current one. A **turn** is one creature acting. `GameState.turn` (`action::Turn`) holds the actions it causes, cleared when it has resolved.
 - [term] **rng stream** — one seeded random sequence per subsystem (`Rngs`, ADR 0005). Say: "effects stream" in full for `Fx`; bare "stream" is neither.
+- [term] **notice** — a framed box over the map, drawn as a scene's speech, that opens once the floor is calm when an idea forms or the first sign comes into view, and a key puts away (`front`'s `Mode::Notice`, the `notices` plan). Presentation only (ADR 0039). Say: not "popup" or "toast".
 - [term] **odds** — a hit's chance with its named reasons (`aim::Chances`). "chance" is fine for the number alone.
 - [term] **effect** — a timed change on a creature (`effect.rs`). Not: buff, debuff. Say: "status line" and "status effect" in full.
 - [term] **item** — a thing in an inventory or on the ground (`Item`). Equipment is the items worn.
