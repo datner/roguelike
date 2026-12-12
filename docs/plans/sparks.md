@@ -131,6 +131,7 @@ Done when: `rg -n -i practi game front gui data README.md` finds only history in
 Needs: 2, 4, 5, 6
 Scout: `rg -n 'SPARK_THRESHOLD' game bench`; `scripts/map.sh --sigs bench/src`; `rg -n 'floors to' bench/targets.ron bench/src`; `rg -n 'Practice|Undecided|spark|tempering|rating' docs/gdd.md docs/glossary.md`; `rg --files docs/decisions | tail -3`
 Task: T23
+Writes: `game/src/skill.rs` (`SPARK_THRESHOLD`), `bench/targets.ron`, `bench/src/floors.rs` (floor tables), `bench/report.md`, `bench/report.json`, `docs/gdd.md`, `docs/glossary.md`, `docs/decisions/0041-the-meter.md` (new), `docs/MAP.md`
 
 - Set `SPARK_THRESHOLD` so a fresh naive build's first spark lands on floor 1–2 in the Caves in at least 15 of 20 runs; add `floors to first spark` to `bench/targets.ron` (target 1–2) and to the floor tables.
 - Run `cargo balance`; commit `bench/report.*`; report what moved.

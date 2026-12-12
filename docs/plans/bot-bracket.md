@@ -167,7 +167,9 @@ Done when: tests pass, the report is committed.
 ### 7. Calibrate — open (development)
 
 Needs: none
+Scout: `rg -n 'FLEE_AT|FLEES_PER_FLOOR|KEEP_AMMO' game bench`; `scripts/map.sh --sigs bench/src/calibrate.rs`; `rg -n 'died_to|killer' bench/src front/src`
 Task: T1
+Writes: `bench/src/calibrate.rs`, `bench/src/raw.rs`, `bench/src/main.rs`, `bench/page.html`, `game/src/balance/floors.rs` (`FLEE_AT`, `FLEES_PER_FLOOR`, `KEEP_AMMO` only), `bench/report.md`, `bench/report.json`, `docs/plans/bot-bracket.md` (Decisions)
 
 Gated: the owner has played at least 5 recorded runs of two origins.
 - Moved from slice 3: `cargo balance --calibrate FILE` adds the owner rows to the page, as

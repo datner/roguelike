@@ -159,7 +159,9 @@ Done when: `cargo test -p game vault 2>&1 | tail -3` passes with the new files l
 ### 6. Floors tuned to the target — open (development)
 
 Needs: 1, 2, 3, 4, 5
+Scout: `rg --files data/dungeons`; `rg -n 'fn place|fn populate' game/src/dungeon.rs`; `rg -n 'Now:' docs/gdd.md`
 Task: T13
+Writes: `data/dungeons/Caves.ron`, `data/dungeons/Castle.ron`, `game/src/dungeon.rs` (one new test), `bench/report.md`, `bench/report.json`, `docs/gdd.md` (Pacing's `Now:`), `docs/plans/longer-floors.md` (Decisions)
 
 Sites: `data/dungeons/Caves.ron`, `data/dungeons/Castle.ron`, `bench/report.*`, `docs/gdd.md` (Pacing's `Now:`), this plan's Decisions (the numbers chosen), `game/src/dungeon.rs` tests (one new test).
 

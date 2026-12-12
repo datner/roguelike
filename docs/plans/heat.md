@@ -75,7 +75,9 @@ Done when: the named tests pass, `scripts/check.sh` is green, the slice is marke
 ### 4. Bench and the numbers — open (development)
 
 Needs: 1, 2, 3
+Scout: `rg -n 'heat_per_power|decay_ticks' data game/src`; `rg -n 'limit' data/entities/Player.ron`
 Task: T2
+Writes: `data/entities/Player.ron` (the heat numbers; any other `data/` file the Scout finds them in), `bench/report.md`, `bench/report.json`, `docs/plans/heat.md` (`## As built`)
 
 - Run `cargo balance`; set `heat_per_power`, `decay_ticks` and `limit` from what it shows (starting values 4, 100, 12); commit `bench/report.*` and mention the moved numbers in the commit.
 - If a build is now dominated by heat or dominates with it, record it under `## As built` instead of changing another system.
