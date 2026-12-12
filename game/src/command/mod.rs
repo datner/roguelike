@@ -211,6 +211,13 @@ pub(crate) enum Command {
     /// Scheduler only: the player's `Ledger` notes the turn just taken
     /// (`telling::ledger::keep`). Queued once per player turn.
     KeepLedger(Entity),
+    /// A use with stakes filled `learner`'s spark meter: what `domain`
+    /// charged most is what the spark is for (docs/plans/sparks.md). Its apply
+    /// is empty until slice 4 says what a spark brings.
+    Spark {
+        learner: Entity,
+        domain: crate::skill::Domain,
+    },
 }
 
 impl Command {

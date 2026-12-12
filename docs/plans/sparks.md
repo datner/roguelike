@@ -69,7 +69,7 @@ Task: T18
 
 Done when: the tests pass, `cargo balance` is run and `bench/report.*` committed with the numbers that moved named in the commit, the check is green.
 
-### 3. The meter — open (development)
+### 3. The meter — done (development)
 
 Needs: 1
 Scout: `scripts/item.sh --range train grow game/src/skill.rs`; `rg -n 'pub mod stream' -A9 game/src/rng.rs`; `rg -n 'SAVE_VERSION: u32' game/src/save.rs`; `scripts/item.sh --range Command game/src/command/mod.rs`; `rg -n 'Command::Practice' game/src/command/apply.rs`; `rg -n 'Learner' game/src/spawn.rs game/src/entity.rs`; `rg -n 'BASE_XP' game/src/skill.rs`

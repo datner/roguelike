@@ -40,10 +40,6 @@ fn of(world: &World, blueprints: &Blueprints, creature: Entity) -> u32 {
 }
 
 /// `creature`'s rating now, at its current health.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "read by the spark meter; tests read it now")
-)]
 pub(crate) fn rating(state: &GameState, creature: Entity) -> u32 {
     of(&state.world, &state.blueprints, creature)
 }
@@ -51,10 +47,6 @@ pub(crate) fn rating(state: &GameState, creature: Entity) -> u32 {
 /// What `viewer` faces: the ratings of every awake hostile on a tile the
 /// player sees, summed (ADR 0007: the view is the player's grid). The viewer
 /// itself is never counted.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "read by the spark meter; tests read it now")
-)]
 pub(crate) fn faced(state: &GameState, viewer: Entity) -> u32 {
     let mut query = state
         .world

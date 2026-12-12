@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::blueprint::BlueprintId;
 use crate::cell::Rgb;
-use crate::skill::SkillId;
+use crate::skill::{Domain, SkillId};
 use crate::time::Tick;
 
 /// Every component, once: whether a blueprint can declare it and how a save
@@ -67,7 +67,7 @@ macro_rules! with_components {
                 Fleeing,
                 Route, Strode, Loosed, Drawn, BaseHealth, Wounds, Discovered, Origin, Studied, Sighted,
                 Attuned, Performed, Made, Stashed, Memoir, Reveals, Revealed, Quality,
-                Pronoun, Ledger, Deepest, Bar, Epitaph, Giver,
+                Pronoun, Ledger, Deepest, Bar, Epitaph, Giver, Spark,
             ],
             markers: [
                 BlocksMovement, Player, Hostile, Item, Binding, Scroll, SpellAi, TechniqueAi,
@@ -1154,6 +1154,29 @@ pub struct Learner;
 /// (its `Name`), sorted; repetition makes a use teach less (ADR 0017).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Familiarity(pub Vec<(SkillId, String, u32)>);
+
+/// One spark meter per character (docs/plans/sparks.md, Decisions): what a
+/// use with stakes has charged, the charge a spark takes, and how much each
+/// domain added since the last one, sorted by domain. `skill::charge` is the
+/// only thing that moves it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Spark {
+    pub charge: u32,
+    pub threshold: u32,
+    pub by_domain: Vec<(Domain, u32)>,
+}
+
+impl Spark {
+    /// A fresh meter: empty, and the first spark costs the plain threshold
+    /// (later ones are drawn from the band, `skill::next_threshold`).
+    pub(crate) fn new() -> Self {
+        Self {
+            charge: 0,
+            threshold: crate::skill::SPARK_THRESHOLD,
+            by_domain: Vec::new(),
+        }
+    }
+}
 
 /// Marks a proficiency (ADR 0018): a passive qualification attached to the
 /// creature that attained it, whose other parts do the work.

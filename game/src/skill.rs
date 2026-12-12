@@ -14,7 +14,7 @@ use crate::combat::{CERTAIN, Dice, Odds, Outcome};
 use crate::damage_type::DamageTypeTable;
 use crate::entity::{
     Area, Body, Chain, DamageTypeId, Delay, EquippedOn, Familiarity, Learner, Name, PartKind,
-    School, Shape, Skills, Spell, SpellDamage, Summon, Trains, Weapon,
+    School, Shape, Skills, Spark, Spell, SpellDamage, Summon, Trains, Weapon,
 };
 use crate::equipment::equipped;
 use crate::grammar::{Subject, capitalize};
@@ -237,6 +237,16 @@ impl SkillBook {
 pub const MAX_LEVEL: u32 = 20;
 /// XP for one counted use, before repetition decays it.
 pub(crate) const BASE_XP: u32 = 10;
+/// Charge a spark takes from a flat meter: slice 7 of docs/plans/sparks.md
+/// sets it by the bench, so this is a placeholder that only a test reads.
+pub(crate) const SPARK_THRESHOLD: u32 = 120;
+/// A fresh threshold is drawn from 80–120% of `SPARK_THRESHOLD`, so nobody
+/// waits more than 1.2 meters for a spark (docs/plans/sparks.md).
+const SPARK_BAND: std::ops::RangeInclusive<u32> = SPARK_THRESHOLD * 4 / 5..=SPARK_THRESHOLD * 6 / 5;
+/// The odds (basis points) a use charges by: a quarter of its own rating at
+/// the least, four times it at the most (docs/plans/sparks.md, Decisions).
+const SPARK_ODDS_FLOOR: u32 = 2_500;
+const SPARK_ODDS_CAP: u32 = 40_000;
 /// A use's XP divided by this is what it attunes to the dive's phase.
 const ATTUNE_SHARE: u32 = 4;
 /// How fast repetition decays XP: the `n`th use against the same kind of
@@ -444,6 +454,14 @@ pub(crate) fn of_item(world: &World, book: &SkillBook, item: Entity) -> Vec<Skil
     skills
 }
 
+/// A new learner's meter (`GameState::spawn`). Every `Learner` has one, so a
+/// use with stakes has somewhere to charge (docs/plans/sparks.md).
+pub(crate) fn start(state: &mut GameState, entity: Entity) {
+    if state.world.satisfies::<&Learner>(entity) && !state.world.satisfies::<&Spark>(entity) {
+        state.give(entity, Spark::new());
+    }
+}
+
 /// `learner` used `skills` against `subject`: each gains `base` XP, less the
 /// more often it has been used against that kind of thing (by name). Logs
 /// each level gained. Does nothing for creatures without `Learner`.
@@ -457,24 +475,27 @@ pub(crate) fn train(
     if !state.world.satisfies::<&Learner>(learner) {
         return;
     }
-    grow(state, learner, skills, subject, base);
-    // Only uses with stakes reach here, so only they can invent or inspire.
+    let gains = grow(state, learner, skills, subject, base);
+    // Only uses with stakes reach here, so only they charge a spark or
+    // invent or inspire.
+    charge(state, learner, &gains);
     crate::style::invent(state, learner);
     crate::discovery::inspire(state, learner);
 }
 
 /// `train` without its moment of inspiration: a use that counts, decaying
 /// with repetition against the same kind of thing, but whose stakes don't
-/// call for one (a craft from common materials, docs/plans/crafting.md).
+/// call for one (a craft from common materials, docs/plans/crafting.md). It
+/// charges no spark either, and returns what it granted.
 pub(crate) fn grow(
     state: &mut GameState,
     learner: Entity,
     skills: &[SkillId],
     subject: Entity,
     base: u32,
-) {
+) -> Vec<(SkillId, u32)> {
     if !state.world.satisfies::<&Learner>(learner) {
-        return;
+        return Vec::new();
     }
     // A followed style trains along with any use that follows it.
     let mut skills = skills.to_vec();
@@ -514,6 +535,85 @@ pub(crate) fn grow(
         gains.push((attunement, base / ATTUNE_SHARE));
     }
     gain(state, learner, &gains);
+    gains
+}
+
+/// Charges `learner`'s spark meter with what `gains` just earned, by the odds
+/// of the moment (docs/plans/sparks.md, Decisions). A meter that fills fires
+/// once, no matter how much charge one use brought: `Command::Spark` names
+/// the domain that charged most, `by_domain` clears, the leftover carries
+/// over, and the next threshold is drawn from the band.
+fn charge(state: &mut GameState, learner: Entity, gains: &[(SkillId, u32)]) {
+    let Ok(mut spark) = state
+        .world
+        .get::<&Spark>(learner)
+        .map(|spark| (*spark).clone())
+    else {
+        return;
+    };
+    // By domain, since a spark is for the domain that charged it, not the
+    // skill that happened to tip it over.
+    let adds: Vec<(Domain, u32)> = {
+        let odds = odds(state, learner);
+        let book = state.blueprints.skills();
+        gains
+            .iter()
+            .filter_map(|&(skill, xp)| {
+                let def = book.get(skill)?;
+                Some((def.domain, xp * odds / 10_000))
+            })
+            .filter(|&(_, add)| add > 0)
+            .collect()
+    };
+    for (domain, add) in adds {
+        spark.charge = spark.charge.saturating_add(add);
+        match spark.by_domain.iter_mut().find(|(at, _)| *at == domain) {
+            Some((_, share)) => *share = share.saturating_add(add),
+            None => spark.by_domain.push((domain, add)),
+        }
+    }
+    let fired = match spark.charge >= spark.threshold {
+        true => {
+            spark.charge -= spark.threshold;
+            spark.threshold = next_threshold(state);
+            let fired = lead(&spark.by_domain);
+            spark.by_domain.clear();
+            fired
+        }
+        false => None,
+    };
+    state.give(learner, spark);
+    if let Some(domain) = fired {
+        state
+            .commands
+            .push_back(crate::command::Command::Spark { learner, domain });
+    }
+}
+
+/// The odds of the moment in basis points: every awake hostile `learner`'s
+/// world shows, summed, against its own rating, clamped to the meter's band
+/// (docs/plans/sparks.md, Decisions).
+fn odds(state: &GameState, learner: Entity) -> u32 {
+    let own = crate::rating::rating(state, learner).max(1);
+    let faced = crate::rating::faced(state, learner);
+    (faced * 10_000 / own).clamp(SPARK_ODDS_FLOOR, SPARK_ODDS_CAP)
+}
+
+/// The domain a spark is for: the largest share of `by_domain`, ties by
+/// `Domain` order. `None` when nothing charged (an exhausted meter still
+/// fires; slice 4 decides what a spark of nothing brings).
+fn lead(by_domain: &[(Domain, u32)]) -> Option<Domain> {
+    by_domain
+        .iter()
+        .min_by_key(|&&(domain, share)| (std::cmp::Reverse(share), domain))
+        .map(|&(domain, _)| domain)
+}
+
+/// A fresh threshold, drawn from the band: deterministic luck, so that
+/// nobody is overly lucky or unlucky (docs/plans/sparks.md, Decisions).
+fn next_threshold(state: &mut GameState) -> u32 {
+    use rand::RngExt;
+    state.rngs.spark.random_range(SPARK_BAND)
 }
 
 /// Adds each `(skill, xp)` to `learner`'s skills and logs every level
@@ -995,5 +1095,148 @@ pub(crate) mod tests {
         let book = SkillBook::load(&path).unwrap();
         assert!(book.core.is_some());
         assert!(book.id("Dagger").is_some());
+    }
+
+    fn spark_state(seed: u64) -> GameState {
+        let mut state = crate::state::tests::bare_state_seeded(seed);
+        crate::testkit::see_everything(&mut state);
+        state
+    }
+
+    fn spawn(state: &mut GameState, name: &str, at: (i32, i32)) -> Entity {
+        state
+            .spawn(crate::spawn::Spawn::blueprint(name).at(at.0, at.1))
+            .unwrap()
+    }
+
+    /// A learner facing `foes` goblins of its own blueprint: its odds against
+    /// one are even, against four fourfold (the cap).
+    fn facing(state: &mut GameState, foes: i32) -> Entity {
+        let learner = spawn(state, "Goblin", (1, 1));
+        state.give(learner, Learner);
+        state.give(learner, Spark::new());
+        for x in 2..2 + foes {
+            spawn(state, "Goblin", (x, 1));
+        }
+        learner
+    }
+
+    /// Whether a spark fired, and the domain it is for; takes it off the
+    /// queue, since nothing drains one in these tests.
+    fn fired(state: &mut GameState) -> Option<Domain> {
+        let mut fired = None;
+        state.commands.retain(|command| match command {
+            crate::command::Command::Spark { domain, .. } => {
+                fired = Some(*domain);
+                false
+            }
+            _ => true,
+        });
+        fired
+    }
+
+    /// Uses `Melee` against the player at `BASE_XP` a use until `sparks` have
+    /// fired, and gives the uses between sparks. Repetition's decay is not
+    /// what this meters, so familiarity starts fresh each use.
+    fn gaps(state: &mut GameState, learner: Entity, sparks: usize) -> Vec<u32> {
+        let melee = id(state, "Melee");
+        let subject = state.player;
+        let mut gaps = Vec::new();
+        let mut uses = 0;
+        while gaps.len() < sparks && uses < 200 {
+            uses += 1;
+            state.forget::<Familiarity>(learner);
+            train(state, learner, &[melee], subject, BASE_XP);
+            if fired(state).is_some() {
+                gaps.push(uses);
+                uses = 0;
+            }
+        }
+        gaps
+    }
+
+    #[test]
+    fn equal_odds_fill_a_meter_in_threshold_over_base_xp_uses() {
+        let expected = SPARK_THRESHOLD / BASE_XP;
+        let mut state = spark_state(1);
+        let learner = facing(&mut state, 1);
+        let melee = id(&state, "Melee");
+        state.forget::<Familiarity>(learner);
+        let mut uses = 1;
+        while fired(&mut state).is_none() && uses < 100 {
+            state.forget::<Familiarity>(learner);
+            let player = state.player;
+            train(&mut state, learner, &[melee], player, BASE_XP);
+            if let Some(domain) = fired(&mut state) {
+                assert_eq!(domain, Domain::Martial, "Melee is a martial skill");
+                break;
+            }
+            uses += 1;
+        }
+        assert_eq!(uses, expected, "the first meter is the plain threshold");
+
+        let gaps = gaps(&mut state, learner, 20);
+        assert_eq!(gaps.len(), 20);
+        let total: u32 = gaps.iter().sum();
+        let mean = f64::from(total) / gaps.len() as f64;
+        let expected = f64::from(expected);
+        assert!(
+            (mean - expected).abs() <= expected * 0.2,
+            "mean {mean} uses against {expected}"
+        );
+    }
+
+    #[test]
+    fn four_times_the_odds_fill_it_in_a_quarter_of_the_uses() {
+        let mut state = spark_state(1);
+        let learner = facing(&mut state, 4);
+        let gaps = gaps(&mut state, learner, 3);
+        assert_eq!(gaps, vec![3, 3, 3], "the cap is four times the charge");
+    }
+
+    #[test]
+    fn a_lesson_and_a_craft_charge_nothing() {
+        let mut state = spark_state(1);
+        let learner = facing(&mut state, 1);
+        let melee = id(&state, "Melee");
+        // A lesson, and a craft's own growth: no stakes, no charge.
+        gain(&mut state, learner, &[(melee, xp_for(2))]);
+        let player = state.player;
+        grow(&mut state, learner, &[melee], player, BASE_XP);
+        {
+            let spark = state.world.get::<&Spark>(learner).unwrap();
+            assert_eq!(spark.charge, 0);
+            assert!(spark.by_domain.is_empty());
+        }
+        assert!(fired(&mut state).is_none());
+    }
+
+    #[test]
+    fn two_seeds_never_differ_by_more_than_the_band() {
+        // The band's width in uses, plus one for the use a leftover rounds up.
+        let band = (SPARK_THRESHOLD * 2 / 5).div_ceil(BASE_XP) + 1;
+        let mut one = spark_state(1);
+        let learner = facing(&mut one, 1);
+        let a = gaps(&mut one, learner, 12);
+        let mut two = spark_state(2);
+        let learner = facing(&mut two, 1);
+        let b = gaps(&mut two, learner, 12);
+        for (a, b) in a.iter().zip(&b) {
+            assert!(
+                a.abs_diff(*b) <= band,
+                "seed 1 waits {a}, seed 2 waits {b}, band {band}"
+            );
+        }
+    }
+
+    #[test]
+    fn replaying_a_seed_gives_the_same_sparks() {
+        let run = |seed: u64| {
+            let mut state = spark_state(seed);
+            let learner = facing(&mut state, 1);
+            gaps(&mut state, learner, 12)
+        };
+        assert_eq!(run(7), run(7));
+        assert_ne!(run(7), run(8), "a seed still decides the luck");
     }
 }

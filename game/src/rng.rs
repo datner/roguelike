@@ -20,6 +20,9 @@ pub mod stream {
     /// What a telling says (`telling::tell`), seeded per telling and never part of play,
     /// so it has no `Rngs` field.
     pub const TELLING: u128 = 7;
+    /// The spark meter's threshold, drawn each time one fires
+    /// (`skill::next_threshold`, docs/plans/sparks.md).
+    pub const SPARK: u128 = 8;
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -35,6 +38,9 @@ pub struct Rngs {
     pub spell: Pcg64,
     /// What a kill yields and how a craft turns out (docs/plans/crafting.md).
     pub craft: Pcg64,
+    /// How long the next spark meter runs, drawn when one fires
+    /// (docs/plans/sparks.md).
+    pub spark: Pcg64,
 }
 
 impl Rngs {
@@ -46,6 +52,7 @@ impl Rngs {
             combat: Pcg64::new(world, stream::COMBAT),
             spell: Pcg64::new(world, stream::SPELL),
             craft: Pcg64::new(world, stream::CRAFT),
+            spark: Pcg64::new(world, stream::SPARK),
         }
     }
 
@@ -59,6 +66,7 @@ impl Rngs {
             Stream::Combat => &mut self.combat,
             Stream::Spell => &mut self.spell,
             Stream::Craft => &mut self.craft,
+            Stream::Spark => &mut self.spark,
         }
     }
 }
@@ -73,6 +81,7 @@ pub enum Stream {
     Combat,
     Spell,
     Craft,
+    Spark,
 }
 
 #[cfg(test)]

@@ -34,6 +34,7 @@ impl GameState {
         crate::health::start(self, entity);
         crate::rest::start(self, entity);
         crate::laid::start(self, entity);
+        crate::skill::start(self, entity);
 
         let world = &mut self.world;
         match spawn.held {
