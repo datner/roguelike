@@ -618,7 +618,7 @@ fn next_threshold(state: &mut GameState) -> u32 {
 
 /// Adds each `(skill, xp)` to `learner`'s skills and logs every level
 /// gained. The bare gain: no repetition, no styles, no inspiration. Lessons
-/// and practice use it directly; `train` adds those for uses with stakes.
+/// and lessons use it directly; `train` adds those for uses with stakes.
 pub(crate) fn gain(state: &mut GameState, learner: Entity, gains: &[(SkillId, u32)]) {
     let mut learned = state
         .world

@@ -58,9 +58,6 @@ pub enum InputEvent {
     Close,
     /// Start or stop sprinting: `PlayerAction::Sprint`.
     Sprint,
-    /// Frontend only: practise until done or interrupted, repeating
-    /// `training::practice_step`.
-    Practice,
     /// Frontend only: show why the latest log lines happened, until the next
     /// key (docs/plans/legibility.md).
     Why,
@@ -154,8 +151,6 @@ pub enum PlayerAction {
     Salvage(ItemRef),
     /// Use a carried item that is used on the spot (a knotted rope, beside a chasm).
     Use(ItemRef),
-    /// A turn of drills with what you wield; see `training::practice_step`.
-    Practice,
     /// Close an open door beside you.
     Close,
     /// Start or stop sprinting (`sprint`).

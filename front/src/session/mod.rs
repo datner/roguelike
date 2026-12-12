@@ -1,4 +1,4 @@
-//! A game in progress as a frontend drives it: the state, which mode takes the keys (play, a list, a cursor), auto-explore and practice runs, and the status line. The rules of the keyboard flows live here once, so every frontend behaves the same; frontends only map keys and draw.
+//! A game in progress as a frontend drives it: the state, which mode takes the keys (play, a list, a cursor), auto-explore runs, and the status line. The rules of the keyboard flows live here once, so every frontend behaves the same; frontends only map keys and draw.
 
 mod cursor;
 mod floors;
@@ -8,9 +8,7 @@ mod status;
 
 use std::collections::BTreeSet;
 
-use game::{
-    Dir, Fx, GameState, InputEvent, explore_step, practice_step, rest_step, take_fx, travel_step,
-};
+use game::{Dir, Fx, GameState, InputEvent, explore_step, rest_step, take_fx, travel_step};
 
 use crate::crafting::{Batch, Making, Recipes};
 use crate::input::{Input, SceneInput};
@@ -88,7 +86,6 @@ pub enum Outcome {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Auto {
     Explore,
-    Practice,
     Rest,
     /// Walking to a known tile.
     Travel((i32, i32)),
@@ -253,7 +250,6 @@ impl Session {
     pub fn auto_step(&mut self) -> bool {
         let going = match self.auto {
             Some(Auto::Explore) => explore_step(&mut self.state),
-            Some(Auto::Practice) => practice_step(&mut self.state),
             Some(Auto::Rest) => rest_step(&mut self.state),
             Some(Auto::Travel(to)) => travel_step(&mut self.state, to),
             Some(Auto::Craft) => self.batch_step(),

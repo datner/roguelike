@@ -53,7 +53,6 @@ pub(super) fn drain(state: &mut GameState) {
             Command::Nock(verb, cause) => bracket(state, verb, cause),
             Command::Quiver(verb, cause) => bracket(state, verb, cause),
             Command::Study(verb, cause) => bracket(state, verb, cause),
-            Command::Practice(verb, cause) => bracket(state, verb, cause),
             Command::Craft(verb, cause) => bracket(state, verb, cause),
             Command::Salvage(verb, cause) => bracket(state, verb, cause),
             Command::Close(verb, cause) => bracket(state, verb, cause),
@@ -451,7 +450,6 @@ fn apply_unbracketed(state: &mut GameState, command: Command) {
         | Command::Nock(..)
         | Command::Quiver(..)
         | Command::Study(..)
-        | Command::Practice(..)
         | Command::Craft(..)
         | Command::Salvage(..)
         | Command::Close(..)

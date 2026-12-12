@@ -1,6 +1,6 @@
 //! Discovery (ADR 0018): combinations of skills that, once reached, inspire
 //! the learner with something new. Listed in `data/discoveries.ron`; checked
-//! only after a use with stakes, so practice never inspires.
+//! only after a use with stakes, so a lesson never inspires.
 
 use std::path::Path;
 

@@ -1638,14 +1638,6 @@ mod tests {
         assert_eq!(loaded.dives, 1);
     }
 
-    #[test]
-    fn practice_works_at_camp() {
-        let mut state = at_camp();
-        let before = state.now;
-        take_turn(&mut state, PlayerAction::Practice);
-        assert!(state.now > before, "a turn of drills");
-    }
-
     /// The test dungeon with three more goblins in the embers.
     fn ember_goblins_at_camp() -> GameState {
         let mut dungeon = crate::dungeon::tests::test_dungeon();

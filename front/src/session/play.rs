@@ -45,7 +45,6 @@ impl Session {
             InputEvent::Sprint => take_turn(state, PlayerAction::Sprint),
             InputEvent::Ascend => take_turn(state, PlayerAction::Ascend),
             InputEvent::Explore => self.auto = Some(Auto::Explore),
-            InputEvent::Practice => self.auto = Some(Auto::Practice),
             InputEvent::Why => {}
             InputEvent::LogBack => {
                 self.log_back = text::log_page_back(state, self.log_width, self.why, self.log_back);

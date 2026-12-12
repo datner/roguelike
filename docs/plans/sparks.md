@@ -107,7 +107,7 @@ Task: T21
 
 Done when: a `front` test sees the log line after a spark, `scripts/shots.sh --check` passes, the check is green.
 
-### 6. Practice removed — open (development)
+### 6. Practice removed — done (development)
 
 Needs: 3
 Scout: `rg -n -i 'practi' game front gui data README.md -g '*.rs' -g '*.ron' -g README.md`; `rg -n 'Auto::Practice|InputEvent::Practice|PlayerAction::Practice|Command::Practice|verbs::Practice' game front gui`; `rg -n 'SAVE_VERSION: u32' game/src/save.rs`; `scripts/item.sh --range practice practice_step game/src/training.rs`

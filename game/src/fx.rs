@@ -67,7 +67,7 @@ pub enum Fx {
     },
     /// The player's `skill` (as the log names it, lower case) rose to `level`,
     /// at their tile: a frontend lets the word rise over them. Pushed after
-    /// the log line, from `skill::gain`, so use, lessons and practice all show.
+    /// the log line, from `skill::gain`, so use and lessons all show.
     Grew {
         at: (i32, i32),
         skill: String,

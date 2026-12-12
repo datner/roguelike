@@ -167,7 +167,7 @@ pub fn rest_refusal(state: &GameState) -> Option<String> {
 }
 
 /// Takes one turn of rest as the player's and returns whether to keep going,
-/// like `practice_step`. Stops without spending time when resting would do
+/// like `explore_step`. Stops without spending time when resting would do
 /// nothing (the log says why): rested, the budget spent, an enemy in view.
 pub fn rest_step(state: &mut GameState) -> bool {
     if state.game_over {

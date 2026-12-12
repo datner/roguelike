@@ -1922,7 +1922,7 @@ fn a_followed_style_invents_at_its_level_after_a_use_with_stakes() {
 }
 
 #[test]
-fn practice_never_invents() {
+fn a_stakeless_gain_never_invents() {
     let (mut state, _, _) = fencer(2);
     let player = state.player;
     let fencing = state.blueprints.skills().id("Fencing").unwrap();

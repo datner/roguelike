@@ -130,11 +130,6 @@ pub static GAME: &[Bind<InputEvent>] = &[
         InputEvent::WaitForPhase,
         "at camp: wait for a phase",
     ),
-    bind(
-        &[Char('p')],
-        InputEvent::Practice,
-        "practise what you wield",
-    ),
     bind(&[Char('R')], InputEvent::Rest, "rest until healed"),
     bind(&[Char('C')], InputEvent::Close, "close a door beside you"),
     bind(&[Char('Z')], InputEvent::Sprint, "start or stop sprinting"),

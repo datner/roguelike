@@ -271,7 +271,6 @@ pub fn take_turn(state: &mut GameState, action: PlayerAction) {
                 inputs: found,
             })
         }
-        PlayerAction::Practice => Command::from(crate::verbs::Practice(player)),
         PlayerAction::Close => Command::from(crate::verbs::Close(player)),
         PlayerAction::Sprint => Command::from(crate::verbs::Sprint(player)),
         PlayerAction::Descend => Command::from(crate::verbs::Descend(player)),
@@ -729,7 +728,6 @@ mod tests {
                 | InputEvent::Equipment
                 | InputEvent::Skills
                 | InputEvent::Styles
-                | InputEvent::Practice
                 | InputEvent::Rest
                 | InputEvent::Why
                 | InputEvent::LogBack

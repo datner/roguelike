@@ -154,7 +154,6 @@ pub use technique::{NeedDef, StyleChange, TechniqueDef, TechniqueView, step_warn
 pub use telling::{About, Fact, Facts, Key, SkillKind, Speaker, Telling, Weighed, Words};
 pub use tiles::{Sprite, SpriteId, Tiles};
 pub use time::{Tick, Timers, advance, take_turn};
-pub use training::practice_step;
 pub use vault::{Site, Thing, Vault};
 pub use view::{
     CastPreview, CharacterSheet, CostLine, DeathView, HitChance, ItemRef, ItemView, PartView,

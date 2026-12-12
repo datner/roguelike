@@ -23,7 +23,7 @@ use crate::sprites::Atlas;
 use crate::theme::BG;
 use crate::{dust, embers};
 
-/// Pause between auto-explore or practice steps, so the walk is visible and
+/// Pause between auto-explore steps, so the walk is visible and
 /// a key press can interrupt it.
 const AUTO_STEP_DELAY: Duration = Duration::from_millis(25);
 /// How often the window redraws for animated sprites.

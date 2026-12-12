@@ -573,26 +573,20 @@ fn a_click_to_travel_only_counts_while_playing() {
     assert_eq!(session.auto(), Some(Auto::Travel((1, 1))));
 }
 
-/// Practises until some skill rises; the skills that did, as the log names them.
-fn practise_to_a_rise(session: &mut Session) -> Vec<String> {
-    session.handle(Input::Game(InputEvent::Practice));
-    for _ in 0..400 {
-        let more = session.auto_step();
-        let risen: Vec<String> = session
-            .take_fx()
-            .into_iter()
-            .filter_map(|fx| match fx {
-                Fx::Grew { skill, .. } => Some(skill),
-                _ => None,
-            })
-            .collect();
-        if !risen.is_empty() {
-            session.stop_auto();
-            return risen;
-        }
-        assert!(more, "practice ran dry before a rise");
-    }
-    panic!("no rise in 400 turns");
+/// Studies the lesson `manual` until some skill rises; the skills that did, as the log names them.
+fn study_to_a_rise(session: &mut Session, manual: &str) -> Vec<String> {
+    let item = game::testing::give(&mut session.state, manual).unwrap();
+    game::take_turn(&mut session.state, game::PlayerAction::Study(item));
+    let risen: Vec<String> = session
+        .take_fx()
+        .into_iter()
+        .filter_map(|fx| match fx {
+            Fx::Grew { skill, .. } => Some(skill),
+            _ => None,
+        })
+        .collect();
+    assert!(!risen.is_empty(), "{manual} raised nothing");
+    risen
 }
 
 /// The skills tab's rows, flat, for the open overlay.
@@ -612,7 +606,7 @@ fn skill_rows(session: &Session) -> Vec<String> {
 #[test]
 fn a_rises_line_is_bright_and_a_blows_is_plain() {
     let mut session = session();
-    practise_to_a_rise(&mut session);
+    study_to_a_rise(&mut session, "FencingManual");
     let rows = log_text(session.state(), 6, false, 0);
     let growth: Vec<_> = rows
         .iter()
@@ -629,7 +623,7 @@ fn a_rises_line_is_bright_and_a_blows_is_plain() {
 #[test]
 fn the_skills_tab_marks_what_rose_once() {
     let mut session = session();
-    let first = practise_to_a_rise(&mut session);
+    let first = study_to_a_rise(&mut session, "FencingManual");
     session.handle(Input::Game(InputEvent::Skills));
     let rows = skill_rows(&session);
     let marked: Vec<&String> = rows.iter().filter(|r| r.contains("risen")).collect();
@@ -650,7 +644,7 @@ fn the_skills_tab_marks_what_rose_once() {
     session.handle(Input::List(OverlayInput::Close));
 
     // A later rise of another skill marks only that one.
-    let next = practise_to_a_rise(&mut session);
+    let next = study_to_a_rise(&mut session, "KickingPrimer");
     session.handle(Input::Game(InputEvent::Skills));
     let marked = skill_rows(&session)
         .into_iter()

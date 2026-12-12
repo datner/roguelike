@@ -102,8 +102,8 @@ This is a Cargo workspace with four crates:
     Beast lore, which decides what looking (`;`) reveals: health, then
     armor. The first cast of each spell teaches Arcana, which reveals what
     other creatures cast.
-  - Training (ADR 0017): manuals teach a chunk of XP once; practice tops
-    skills up to a ceiling. Neither inspires a discovery.
+  - Training (ADR 0017): manuals teach a chunk of XP once, and
+    inspire no discovery.
   - Styles (ADR 0019): a discovery can grant a style, such as Fencing or
     Brawling. Take it up from the skills panel; it grows with every use
     that follows it, gains principles at levels (both riposte a perfect
@@ -188,8 +188,7 @@ This is a Cargo workspace with four crates:
     IO; saving is only allowed between player turns.
 - `front/` — a library every frontend shares (ADR 0020): a `Session` that
   turns already-mapped input into turns and mode changes (play, the
-  hovering panel, choosers, the aiming and look cursors, auto-explore and
-  practice runs), the status text, the title menu, and save files: one per
+  hovering panel, choosers, the aiming and look cursors, auto-explore runs), the status text, the title menu, and save files: one per
   character, loaded from the menu and written (atomically) on quit. Beside
   the saves, never in one, `playtime.csv` (keypresses and seconds per sitting)
   and `floors.csv` (a line per floor left: character, origin, dungeon, phase,
@@ -297,9 +296,6 @@ In game:
   `Enter` walks there over ground you know, a step at a time, stopping
   when a hostile comes into view (any key interrupts it); `Esc` stops
   looking.
-- `p`: practise: drill with what you wield, a turn at a time, until you
-  can learn no more alone (half your best level in that domain) or an
-  enemy comes into view; any key interrupts it.
 - `C`: close an open door beside you (walking into a closed door opens
   it, a turn). A closed door blocks sight; the castle has them in most
   doorways.

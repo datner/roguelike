@@ -178,17 +178,6 @@ plain!(Study, "Study", |v, s| {
     act: crate::training::study(s, v.actor, v.item),
 });
 
-/// A turn of drills with what `actor` wields.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Practice(pub Entity);
-plain!(Practice, "Practice", |v, s| {
-    actor: v.0,
-    on: On::Nothing,
-    who: [Some(v.0), None],
-    cost: Some(cost::PRACTICE),
-    act: crate::training::practice(s, v.0),
-});
-
 /// Make recipe `recipe` (an index into `Blueprints::recipes`), each slot from
 /// its chosen material or, if none, the first that fits (`craft::ready`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
