@@ -6,6 +6,12 @@
  * output); LSP's 0-based, UTF-16 positions never leak to the model. Results come back
  * as compact text (outlines, `path:line:col` hits), not raw LSP JSON, whose ranges and
  * empty fields cost twenty times the tokens of what the model reads.
+ *
+ * After every successful edit/write of a `.rs` file, the result also carries that
+ * edit's errors: rust-analyzer's own (syntax, resolution, types) and rustc's from the
+ * cargo check a save triggers. Agents otherwise met a typo only at `cargo test`.
+ * The same server answers both, so the check is shared, not a second `cargo check`
+ * fighting rust-analyzer's for the target-dir lock.
  */
 
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
@@ -27,6 +33,11 @@ const STARTUP_TIMEOUT_MS = 120_000;
 const SHUTDOWN_GRACE_MS = 1_500;
 /** How long a tool call waits for indexing before reporting it as still in progress. */
 const READY_TIMEOUT_MS = 180_000;
+/** An edit result waits this long for a cold index before giving up on its diagnostics. */
+const EDIT_INDEX_TIMEOUT_MS = 90_000;
+/** The cargo check after an edit: a cold workspace check takes ~15 s here. */
+const EDIT_CHECK_TIMEOUT_MS = 120_000;
+const EDIT_MAX_ERRORS = 20;
 
 type RequestOptions = { timeoutMs?: number; signal?: AbortSignal };
 
@@ -54,6 +65,8 @@ class RustAnalyzer {
   // that finished after the latest quiescence; a check still running counts as busy.
   private checkedSinceQuiescent = false;
   private readonly checking = new Set<string>();
+  /** Counts flycheck begins, so a save can tell its own check from one already running. */
+  private checksBegun = 0;
   private readonly readyWaiters = new Set<() => void>();
 
   private constructor(root: string, child: ChildProcessWithoutNullStreams) {
@@ -142,20 +155,62 @@ class RustAnalyzer {
     return this.pushedDiagnostics.get(uri) ?? [];
   }
 
+  /** Every document's pushed diagnostics: cargo check's land here, for any file an edit broke. */
+  allPushed(): [string, unknown[]][] {
+    return [...this.pushedDiagnostics.entries()];
+  }
+
+  /**
+   * Tells the server the document was saved, which starts cargo check, and waits for that
+   * check to finish. Returns false when no check started or it outran the timeout, so the
+   * caller can say its rustc errors may be stale.
+   */
+  async saveAndCheck(uri: string, timeoutMs: number, signal?: AbortSignal): Promise<boolean> {
+    const begunBefore = this.checksBegun;
+    this.notify("textDocument/didSave", { textDocument: { uri } });
+    const deadline = Date.now() + timeoutMs;
+    // rust-analyzer starts the check right after a save; a check that never begins means
+    // checkOnSave is off or the save was coalesced into one already running.
+    const beginBy = Date.now() + 5_000;
+    for (;;) {
+      if (this.dead) throw this.dead;
+      if (signal?.aborted) return false;
+      const begun = this.checksBegun > begunBefore;
+      if (begun && this.checking.size === 0) break;
+      if (!begun && this.checking.size === 0 && Date.now() >= beginBy) return false;
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) return false;
+      await new Promise<void>((resolve) => {
+        const wake = () => {
+          clearTimeout(timer);
+          signal?.removeEventListener("abort", wake);
+          this.readyWaiters.delete(wake);
+          resolve();
+        };
+        const timer = setTimeout(wake, begun ? remaining : Math.min(remaining, 250));
+        this.readyWaiters.add(wake);
+        signal?.addEventListener("abort", wake, { once: true });
+      });
+    }
+    // The last publishDiagnostics can trail the progress end by a moment.
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    return true;
+  }
+
   /**
    * Waits until indexing is done (and, for diagnostics, no cargo check is running).
    * An empty answer from a server that is still indexing looks like a real "no results",
    * so callers must wait here first; on timeout this throws instead of returning.
    */
-  async whenReady(needsCheck: boolean, signal?: AbortSignal): Promise<void> {
-    const deadline = Date.now() + READY_TIMEOUT_MS;
+  async whenReady(needsCheck: boolean, signal?: AbortSignal, timeoutMs = READY_TIMEOUT_MS): Promise<void> {
+    const deadline = Date.now() + timeoutMs;
     while (!this.isReady(needsCheck)) {
       if (this.dead) throw this.dead;
       if (signal?.aborted) throw new Error("request was cancelled");
       const remaining = deadline - Date.now();
       if (remaining <= 0) {
         throw new Error(
-          `rust-analyzer is still ${this.busyReason(needsCheck)} after ${READY_TIMEOUT_MS / 1000}s, so results would be incomplete; try again shortly`,
+          `rust-analyzer is still ${this.busyReason(needsCheck)} after ${timeoutMs / 1000}s, so results would be incomplete; try again shortly`,
         );
       }
       await new Promise<void>((resolve) => {
@@ -323,7 +378,10 @@ class RustAnalyzer {
     if (message.method === "$/progress" && String(message.params?.token ?? "").includes("flycheck")) {
       const token = String(message.params.token);
       const kind = message.params?.value?.kind;
-      if (kind === "begin") this.checking.add(token);
+      if (kind === "begin") {
+        this.checking.add(token);
+        this.checksBegun++;
+      }
       if (kind === "end") {
         this.checking.delete(token);
         this.checkedSinceQuiescent = true;
@@ -731,7 +789,7 @@ export default function rustLspExtension(pi: ExtensionAPI) {
       "Get current rust-analyzer diagnostics for a Rust source file (compiler and analysis errors/warnings).",
     promptSnippet: "Get current rustc and rust-analyzer diagnostics for a Rust file",
     promptGuidelines: [
-      "Use rust_lsp_diagnostics to check a Rust file for compile errors and warnings after editing it.",
+      "Edit and write results on a .rs file already list the errors that edit left (rust-analyzer and cargo check); fix them before moving on. Use rust_lsp_diagnostics for a file you didn't just edit, or for its warnings.",
     ],
     parameters: fileSchema,
     async run(client, params, signal) {
@@ -750,6 +808,105 @@ export default function rustLspExtension(pi: ExtensionAPI) {
       }
     },
   });
+
+  /** Absolute path of a `.rs` file an edit/write touched, or undefined for anything else. */
+  function editedRustFile(event: { toolName: string; input: unknown }, cwd: string): string | undefined {
+    if (event.toolName !== "edit" && event.toolName !== "write") return undefined;
+    const input = event.input as { path?: unknown } | null;
+    if (typeof input?.path !== "string") return undefined;
+    const file = path.resolve(cwd, input.path.replace(/^@/, ""));
+    return path.extname(file) === ".rs" ? file : undefined;
+  }
+
+  // Start (or reuse) the server as soon as a Rust edit is requested, so the first
+  // edit's diagnostics do not wait on a cold start plus a full index.
+  pi.on("tool_call", (event, ctx) => {
+    if (editedRustFile(event, ctx.cwd)) clientFor(ctx.cwd).catch(() => undefined);
+  });
+
+  // Edits run in parallel; one save-and-check at a time keeps each result's
+  // diagnostics tied to the tree its edit left.
+  let editChain: Promise<unknown> = Promise.resolve();
+
+  pi.on("tool_result", async (event, ctx) => {
+    if (event.isError) return;
+    const file = editedRustFile(event, ctx.cwd);
+    if (!file) return;
+    const run = editChain.then(() => diagnoseEdit(file, ctx.cwd, ctx.signal));
+    editChain = run.catch(() => undefined);
+    let text: string | undefined;
+    try {
+      text = await run;
+    } catch (error) {
+      text = `(rust diagnostics unavailable: ${error instanceof Error ? error.message : String(error)})`;
+    }
+    if (!text) return;
+    return { content: [...event.content, { type: "text" as const, text: `\n${text}` }] };
+  });
+
+  /**
+   * Errors after an edit: rust-analyzer's native ones for the file, then rustc's from the
+   * cargo check the save starts, across the workspace, since a changed signature breaks
+   * its callers. Warnings are left to the check gate: mid-edit, unused imports are noise.
+   * Returns undefined when the edit left no errors.
+   */
+  async function diagnoseEdit(file: string, cwd: string, signal?: AbortSignal): Promise<string | undefined> {
+    const client = await clientFor(cwd);
+    try {
+      await client.whenReady(false, signal, EDIT_INDEX_TIMEOUT_MS);
+    } catch {
+      return "(rust diagnostics skipped: rust-analyzer is still indexing; run rust_lsp_diagnostics shortly)";
+    }
+    let uri: string;
+    try {
+      uri = await client.sync(await resolveRustFile(client.root, file));
+    } catch {
+      return undefined; // Outside the workspace or gone: not ours to check.
+    }
+
+    const native = await client
+      .request("textDocument/diagnostic", { textDocument: { uri } }, { signal })
+      .then((report) => ((report as { items?: Diagnostic[] } | null)?.items ?? []))
+      .catch(() => [] as Diagnostic[]);
+    const checked = await client.saveAndCheck(uri, EDIT_CHECK_TIMEOUT_MS, signal);
+
+    const byFile = new Map<string, Diagnostic[]>();
+    const add = (fileUri: string, list: Diagnostic[]) => {
+      const kept = byFile.get(fileUri) ?? [];
+      for (const d of list) {
+        if ((d.severity ?? 1) !== 1) continue;
+        // rust-analyzer and rustc word the same error differently; position and code match.
+        const key = (x: Diagnostic) =>
+          `${x.range.start.line}:${x.range.start.character}:${x.code ?? x.message.split("\n")[0]}`;
+        if (!kept.some((k) => key(k) === key(d))) kept.push(d);
+      }
+      if (kept.length > 0) byFile.set(fileUri, kept);
+    };
+    // rustc's wording first: it carries the notes ("expected due to this").
+    add(uri, client.pushed(uri) as Diagnostic[]);
+    add(uri, native);
+    for (const [other, list] of client.allPushed()) if (other !== uri) add(other, list as Diagnostic[]);
+
+    const stale = checked ? "" : " (cargo check did not finish in time; rustc errors may be missing)";
+    if (byFile.size === 0) return stale ? `(rust diagnostics: no errors so far${stale})` : undefined;
+
+    const lines: string[] = [];
+    let shown = 0;
+    let total = 0;
+    // The edited file first: its errors are the ones this edit most likely caused.
+    const files = [uri, ...[...byFile.keys()].filter((k) => k !== uri)].filter((k) => byFile.has(k));
+    for (const fileUri of files) {
+      const list = byFile.get(fileUri) ?? [];
+      total += list.length;
+      if (shown >= EDIT_MAX_ERRORS) continue;
+      const take = list.slice(0, EDIT_MAX_ERRORS - shown);
+      shown += take.length;
+      lines.push(`${relativeUri(fileUri, client.root)}:`);
+      for (const line of formatDiagnostics(take, client.root).split("\n")) lines.push(`  ${line}`);
+    }
+    if (total > shown) lines.push(`… ${total - shown} more errors (rust_lsp_diagnostics FILE lists a file's)`);
+    return `Rust errors after this edit${stale}:\n${lines.join("\n")}`;
+  }
 
   pi.on("session_shutdown", async () => {
     const current = session;
