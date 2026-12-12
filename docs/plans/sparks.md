@@ -32,7 +32,7 @@ teaches its answer. A fresh character's hard first fights are its fastest growth
 - [decision] **Charge comes only through `skill::train`** (uses with stakes, after repetition's decay): each trained skill adds `xp × clamp(ratio, 2500, 40000) / 10000` to its domain. Lessons (no stakes) and craft never charge.
 - [decision] **Deterministic luck: a meter, not a roll.** A spark fires when `charge ≥ threshold`; the leftover carries over; the next threshold is drawn from 80–120% of `SPARK_THRESHOLD` on a new `rng::stream::SPARK`. Nobody waits more than 1.2 meters or sparks twice off one use.
 - [why] The owner's ruling: nobody overly lucky or unlucky. Dota 2's pseudo-random distribution is the precedent.
-- [decision] **What a spark brings is data.** The domain is the largest share of `by_domain` (ties by `Domain` order), then `by_domain` clears. The candidates are, in order: the `Sparks([...])` part of the strongest-rated creature faced, then the means' (`Sparks` on the wielded item, style or spell), then the domain's entries in `data/sparks.ron`. Each is a spark entry `(grant, requires)`; the first whose `requires` holds and whose grant the character lacks is given. A spark of nothing never fires: an exhausted list falls back to `Xp`.
+- [decision] **What a spark brings is data.** The domain is the largest share of `by_domain` (ties by `Domain` order), then `by_domain` clears. The candidates are, in order: the `Sparks([...])` part of the strongest-rated creature faced, then the means' (`Sparks` on the wielded item, style or spell), then the domain's entries in `data/sparks.ron`. Each is a spark entry `(grant, requires)`; the first whose `requires` holds and whose grant the character lacks is given. A spark of nothing never fires: an exhausted list falls back to `Xp`. As built (slice 4): the means are every `Sparks` on what the learner has attached (wielded items, the followed style, spells, techniques), whatever domain charged; the strongest is by rating, ties to the earliest spawned; every charging domain's table must list an `Xp` with no requirements (checked at load), and the fallback is the first one. A technique the character has, a style it knows, a proficiency attached or a recipe known counts as held.
 - [decision] **A spark's grant is a `discovery::Grant` plus `Xp({skill: amount})`**, so techniques, styles, proficiencies and recipes reuse discovery's granting; `Requirement` is discovery's too.
 - [decision] **No principle is a spark's grant yet.** A principle lives inside a `Style` and switches on at a level of it (ADR 0019); it is not a thing a character holds, so a spark grants a technique, style, proficiency, recipe or `Xp` only.
 - [why] Granting a lone principle needs a home for it outside its style, a design of its own; the slice would stall on it.
@@ -87,7 +87,7 @@ Task: T19
 
 Done when: the tests pass, the check is green.
 
-### 4. What a spark brings — open (design)
+### 4. What a spark brings — done (design)
 
 Needs: 3
 Scout: `scripts/map.sh --sigs game/src/discovery.rs`; `scripts/item.sh --range Grant Requirement Granted game/src/discovery.rs`; `rg -n 'discoveries.ron' game/src`; `rg -n 'Command::Spark' game/src`; `rg -n 'name: "(Goblin|GoblinBrute|GoblinArcher|Rat)"' data/entities`; `rg -n 'Technique|Principle' data/discoveries.ron`

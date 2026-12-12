@@ -144,12 +144,12 @@ pub(crate) fn resolve(
         .collect()
 }
 
-fn met(state: &GameState, learner: Entity, (skill, level): (SkillId, u32)) -> bool {
+pub(crate) fn met(state: &GameState, learner: Entity, (skill, level): (SkillId, u32)) -> bool {
     skill::level(skill::xp(&state.world, learner, skill)) >= level
 }
 
 /// Whether the player is on a dive in the phase `key`.
-fn in_phase(state: &GameState, key: &str) -> bool {
+pub(crate) fn in_phase(state: &GameState, key: &str) -> bool {
     crate::phase::on_dive(state).is_some_and(|phase| phase.key == key)
 }
 
@@ -177,63 +177,82 @@ pub(crate) fn inspire(state: &mut GameState, learner: Entity) {
         .map(|d| (d.name.clone(), d.grants.clone()))
         .collect();
     for (name, granted) in new {
-        let (grants, carried) = match granted {
-            Granted::Blueprint { id, carried } => (id, carried),
-            Granted::Recipe(recipe) => {
-                crate::craft::learn(state, learner, &recipe);
-                let message = Subject::of(&state.world, learner).sentence("discover", &name);
-                state
-                    .log
-                    .push_kind(format!("Inspiration. {message}"), LineKind::Growth);
-                if learner == state.player {
-                    crate::hint::fire(state, crate::hint::Trigger::Discovery);
-                }
-                discovered.push(name);
-                continue;
-            }
-        };
-        // A technique may already be known, from a manual.
-        let noun = state.blueprints.by_id(grants).and_then(|bp| bp.noun());
-        if noun.is_some_and(|noun| crate::technique::knows(&state.world, learner, noun)) {
-            discovered.push(name);
-            continue;
-        }
-        // A style may already be held, from an origin: never a second copy.
-        let held = crate::style::known(&state.world, learner)
-            .into_iter()
-            .any(|style| {
-                state
-                    .world
-                    .get::<&crate::entity::Made>(style)
-                    .is_ok_and(|made| state.blueprints.id(&made.0) == Some(grants))
-            });
-        if held {
-            discovered.push(name);
-            continue;
-        }
-        let spawn = Spawn::id(grants);
-        let spawn = if carried {
-            spawn.carried_by(learner)
-        } else {
-            spawn.attached_to(learner)
-        };
-        let Ok(made) = state.spawn(spawn) else {
-            continue;
-        };
-        let message = Subject::of(&state.world, learner).sentence("discover", &name);
-        state
-            .log
-            .push_kind(format!("Inspiration. {message}"), LineKind::Growth);
-        if learner == state.player {
-            crate::hint::fire(state, crate::hint::Trigger::Discovery);
-            if state.world.satisfies::<&crate::entity::Proficiency>(made) {
-                crate::hint::fire(state, crate::hint::Trigger::Proficiency);
-            }
+        // Held already (a technique from a manual, a style from an origin)
+        // still counts as made.
+        if !holds(state, learner, &granted) {
+            bestow(state, learner, &name, granted);
         }
         discovered.push(name);
     }
     discovered.sort();
     state.give(learner, Discovered(discovered));
+}
+
+/// Whether `learner` already has what `granted` gives: a technique known by
+/// its noun, a style known, a proficiency attached, a recipe known.
+pub(crate) fn holds(state: &GameState, learner: Entity, granted: &Granted) -> bool {
+    let grants = match granted {
+        Granted::Blueprint { id, .. } => *id,
+        Granted::Recipe(recipe) => {
+            return state
+                .world
+                .get::<&crate::entity::Recipes>(learner)
+                .is_ok_and(|known| known.0.iter().any(|name| name == recipe));
+        }
+    };
+    let noun = state.blueprints.by_id(grants).and_then(|bp| bp.noun());
+    if noun.is_some_and(|noun| crate::technique::knows(&state.world, learner, noun)) {
+        return true;
+    }
+    let made = |thing: Entity| {
+        state
+            .world
+            .get::<&crate::entity::Made>(thing)
+            .is_ok_and(|made| state.blueprints.id(&made.0) == Some(grants))
+    };
+    crate::style::known(&state.world, learner)
+        .into_iter()
+        .chain(holding::attached(&state.world, learner))
+        .any(made)
+}
+
+/// Gives `learner` what `granted` names, under `name` in the log: a recipe
+/// known, a style carried, a proficiency or technique attached. The one
+/// granting discoveries and sparks share.
+pub(crate) fn bestow(state: &mut GameState, learner: Entity, name: &str, granted: Granted) {
+    let (grants, carried) = match granted {
+        Granted::Blueprint { id, carried } => (id, carried),
+        Granted::Recipe(recipe) => {
+            crate::craft::learn(state, learner, &recipe);
+            let message = Subject::of(&state.world, learner).sentence("discover", name);
+            state
+                .log
+                .push_kind(format!("Inspiration. {message}"), LineKind::Growth);
+            if learner == state.player {
+                crate::hint::fire(state, crate::hint::Trigger::Discovery);
+            }
+            return;
+        }
+    };
+    let spawn = Spawn::id(grants);
+    let spawn = if carried {
+        spawn.carried_by(learner)
+    } else {
+        spawn.attached_to(learner)
+    };
+    let Ok(made) = state.spawn(spawn) else {
+        return;
+    };
+    let message = Subject::of(&state.world, learner).sentence("discover", name);
+    state
+        .log
+        .push_kind(format!("Inspiration. {message}"), LineKind::Growth);
+    if learner == state.player {
+        crate::hint::fire(state, crate::hint::Trigger::Discovery);
+        if state.world.satisfies::<&crate::entity::Proficiency>(made) {
+            crate::hint::fire(state, crate::hint::Trigger::Proficiency);
+        }
+    }
 }
 
 /// A half-formed idea, for the journal: a discovery not yet made with at

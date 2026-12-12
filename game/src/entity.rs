@@ -46,6 +46,9 @@ macro_rules! with_components {
                 Desperate, Stumbles,
                 /// Effect part: the skills (by name) being subjected to it trains.
                 Tempers,
+                /// What a spark from facing, wielding, following or casting it
+                /// may bring (docs/plans/sparks.md); tried before the table.
+                Sparks,
                 Recipes, Salvage, Sleeps,
                 /// The means (names from `data/means.ron`) its strikes have, in
                 /// place of the one their kind of strike defaults to.
@@ -1177,6 +1180,12 @@ impl Spark {
         }
     }
 }
+
+/// Spark entries, tried in order before the domain's table when a spark
+/// fires while facing, wielding, following or casting this
+/// (docs/plans/sparks.md, Decisions).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Sparks(pub Vec<crate::spark::SparkEntry>);
 
 /// Marks a proficiency (ADR 0018): a passive qualification attached to the
 /// creature that attained it, whose other parts do the work.

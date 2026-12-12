@@ -488,7 +488,7 @@ fn apply_unbracketed(state: &mut GameState, command: Command) {
         #[cfg(test)]
         Command::Eat(..) | Command::Resist(..) => {}
         // Slice 4 of docs/plans/sparks.md says what a spark brings.
-        Command::Spark { .. } => {}
+        Command::Spark { learner, domain } => crate::spark::bring(state, learner, domain),
         Command::Notice { actor, at } => crate::ai::remember(state, actor, at),
         Command::Break(actor) => crate::ai::break_off(state, actor),
         Command::Stand(actor) => crate::ai::stand(state, actor),

@@ -7,6 +7,8 @@
         Appearance(glyph: 'G', fg: (60, 170, 60), bg: (0, 0, 0), sprite: "goblin"),
         Health(current: 18, max: 18),
         Melee(min: 2, max: 4),
+        // [Claude] Its shown swing teaches stepping out of the way.
+        Sparks([(Proficiency("Footwork"), [Skill("Dodge", 1)]), (Xp({"Dodge": 30}), [])]),
     ],
     techniques: ["HeavySwing"],
 )

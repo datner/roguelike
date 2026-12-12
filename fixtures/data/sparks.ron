@@ -1,0 +1,29 @@
+// Frozen copy of data/sparks.ron for front/gui tests (docs/plans/sparks.md).
+{
+    Martial: [
+        (Technique("Trip"), []),
+        (Technique("PushKick"), [Skill("Unarmed", 1)]),
+        (Technique("Sweep"), [Skill("Slash", 2)]),
+        (Technique("Lunge"), [Skill("Pierce", 2)]),
+        (Xp({"Melee": 30}), []),
+    ],
+    Defence: [
+        (Proficiency("Footwork"), [Skill("Dodge", 2)]),
+        (Xp({"Dodge": 30}), []),
+    ],
+    Magic: [
+        (Xp({"Channeling": 30}), [Skill("Magic", 1)]),
+        (Xp({"Magic": 30}), []),
+    ],
+    Lore: [
+        (Xp({"Arcana": 30}), [Skill("Magic", 1)]),
+        (Xp({"Beast lore": 30}), []),
+    ],
+    Attunement: [
+        (Xp({"Embers attunement": 30}), [Phase("Embers")]),
+        (Xp({"Rime attunement": 30}), [Phase("Rime")]),
+        (Xp({"Tempest attunement": 30}), [Phase("Tempest")]),
+        (Xp({"Mire attunement": 30}), [Phase("Mire")]),
+        (Xp({"Recovery": 30}), []),
+    ],
+}

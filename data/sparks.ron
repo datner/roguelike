@@ -1,0 +1,37 @@
+// What a spark brings (docs/plans/sparks.md, Decisions), per domain: tried in
+// order after the `Sparks` of the strongest creature faced and of what the
+// character wields, follows or casts. Each entry is `(grant, requires)`; the
+// first whose requirements hold and whose grant the character lacks is
+// given. A grant is a discovery's (`Proficiency`, `Style`, `Technique`,
+// `Recipe`) or `Xp({skill: amount})`. Every domain a use charges lists an
+// `Xp` with no requirements: an exhausted list gives the first one. Xp is
+// never held, so nothing after an unconditional `Xp` is ever reached.
+// [Claude] first content, from what exists.
+{
+    Martial: [
+        (Technique("Trip"), []),
+        (Technique("PushKick"), [Skill("Unarmed", 1)]),
+        (Technique("Sweep"), [Skill("Slash", 2)]),
+        (Technique("Lunge"), [Skill("Pierce", 2)]),
+        (Xp({"Melee": 30}), []),
+    ],
+    Defence: [
+        (Proficiency("Footwork"), [Skill("Dodge", 2)]),
+        (Xp({"Dodge": 30}), []),
+    ],
+    Magic: [
+        (Xp({"Channeling": 30}), [Skill("Magic", 1)]),
+        (Xp({"Magic": 30}), []),
+    ],
+    Lore: [
+        (Xp({"Arcana": 30}), [Skill("Magic", 1)]),
+        (Xp({"Beast lore": 30}), []),
+    ],
+    Attunement: [
+        (Xp({"Embers attunement": 30}), [Phase("Embers")]),
+        (Xp({"Rime attunement": 30}), [Phase("Rime")]),
+        (Xp({"Tempest attunement": 30}), [Phase("Tempest")]),
+        (Xp({"Mire attunement": 30}), [Phase("Mire")]),
+        (Xp({"Recovery": 30}), []),
+    ],
+}

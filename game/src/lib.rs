@@ -79,6 +79,7 @@ pub mod save;
 pub mod side;
 pub mod skill;
 pub mod sleep;
+pub mod spark;
 pub mod spawn;
 pub mod spell;
 pub mod sprint;

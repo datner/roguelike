@@ -11,6 +11,8 @@
         Speed(150),
         Hostile,
         Skittish,
+        // [Claude] A pack teaches finding a corridor and cutting along it.
+        Sparks([(Technique("Sweep"), [Skill("Slash", 1)]), (Xp({"Poise": 30}), [])]),
         Morale(flee_below: 50, again_below: 34, calm: 800),
         Sleeps(hears: 3, hit_bp: 2000),
         Yields([(blueprint: "RatHide", chance_bp: 4000), (blueprint: "RatTooth", chance_bp: 2000)]),

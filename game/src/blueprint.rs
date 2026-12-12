@@ -38,9 +38,9 @@ use crate::entity::{
     Body, BodyPart, Chain, CooldownCasting, Dash, Deflect, Delay, Duration, Equippable, Fizzle,
     Focus, Footwork, Graze, Health, Heat, HeatCasting, Hostile, Item, Launcher, Learner, Lesson,
     Light, Loose, Mana, ManaCasting, Melee, Morale, Name, OnHit, OnHitEntry, PartKind, Player,
-    Proficiency, Projectile, Quiver, Regeneration, School, Scroll, Skills, Speed, Spell, SpellAi,
-    SpellDamage, Spends, Stamina, Stats, Strikes, Style, Summon, SummonLimit, Technique, Tempers,
-    Throwable, Trains, Weapon,
+    Proficiency, Projectile, Quiver, Regeneration, School, Scroll, Skills, Sparks, Speed, Spell,
+    SpellAi, SpellDamage, Spends, Stamina, Stats, Strikes, Style, Summon, SummonLimit, Technique,
+    Tempers, Throwable, Trains, Weapon,
 };
 use crate::equipment::free_part;
 use crate::holding;
@@ -223,6 +223,8 @@ pub struct Blueprints {
     skills: SkillBook,
     /// What skill combinations inspire (`data/discoveries.ron`, ADR 0018).
     discoveries: Vec<Discovery>,
+    /// Each domain's spark entries (`data/sparks.ron`, docs/plans/sparks.md).
+    sparks: BTreeMap<crate::skill::Domain, Vec<crate::spark::Gift>>,
     /// What an idea still lacks, in the character's words
     /// (`data/thoughts.ron`, docs/plans/growth-felt.md).
     thoughts: crate::thought::Thoughts,
@@ -499,6 +501,7 @@ impl Blueprints {
         };
         Self::resolve_with(Self::read_dir(&data.join("entities"))?, skills)?
             .with_discoveries(discovery::read(&data.join("discoveries.ron"))?)?
+            .with_sparks(crate::spark::read(&data.join("sparks.ron"))?)?
             .with_thoughts(crate::thought::read(data)?)?
             .with_explanations(crate::explain::read(data)?)?
             .with_tiles(Tiles::load(data)?)?
@@ -726,6 +729,7 @@ impl Blueprints {
             ids,
             skills,
             discoveries: Vec::new(),
+            sparks: BTreeMap::new(),
             thoughts: crate::thought::Thoughts::default(),
             explanations: crate::explain::Explanations::default(),
             tiles: Tiles::default(),
@@ -905,6 +909,15 @@ impl Blueprints {
                     ));
                 }
             }
+        }
+        if let Some(name) = self
+            .sparks
+            .values()
+            .flatten()
+            .filter_map(crate::spark::Gift::recipe)
+            .find(|name| !recipe_known(name))
+        {
+            return bad(format!("a spark grants unknown recipe {name:?}"));
         }
         for discovery in &self.discoveries {
             if let crate::discovery::Granted::Recipe(name) = &discovery.grants
@@ -1192,6 +1205,26 @@ impl Blueprints {
         Ok(self)
     }
 
+    /// These blueprints with `table` as their sparks, and every `Sparks`
+    /// part checked, each name resolved as a discovery's would be.
+    pub fn with_sparks(mut self, table: crate::spark::SparkTable) -> Result<Self, BlueprintError> {
+        for blueprint in &self.resolved {
+            for def in &blueprint.components {
+                if let ComponentDef::Sparks(Sparks(entries)) = def {
+                    for entry in entries {
+                        crate::spark::resolve(entry, &self)?;
+                    }
+                }
+            }
+        }
+        self.sparks = crate::spark::resolve_table(table, &self)?;
+        Ok(self)
+    }
+
+    pub(crate) fn sparks(&self) -> &BTreeMap<crate::skill::Domain, Vec<crate::spark::Gift>> {
+        &self.sparks
+    }
+
     /// Set after the discoveries: every skill requirement of each, and every
     /// style invention, needs a thought (`thought::resolve`).
     pub fn with_thoughts(
@@ -1319,6 +1352,15 @@ impl Blueprints {
                     discovery.name
                 ));
             }
+        }
+        if let Some(key) = self
+            .sparks
+            .values()
+            .flatten()
+            .filter_map(crate::spark::Gift::phase)
+            .find(|key| !known(key))
+        {
+            return bad(format!("a spark needs no phase {key:?}"));
         }
         self.phases = phases;
         Ok(self)

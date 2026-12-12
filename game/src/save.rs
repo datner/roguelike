@@ -26,9 +26,9 @@ use crate::entity::{
     EffectTarget, Energy, Equippable, EquippedOn, Familiarity, Fizzle, Focus, Footwork, Found,
     Graze, Health, Heat, HeatCasting, Hostile, Inventory, Item, Launcher, Learner, Light, Mana,
     ManaCasting, Melee, Morale, Name, OnHit, OnHitEntry, Player, Position, Proficiency, Projectile,
-    Quarry, Quiver, Recharging, Regeneration, RestBudget, Scroll, Skills, Spark, SpawnSeq, Speed,
-    Spell, SpellAi, SpellDamage, SpellRiders, Spends, Stats, Strikes, Style, Summon, SummonLimit,
-    Summoned, Tempers, Throwable, Timed, Trains, Weapon,
+    Quarry, Quiver, Recharging, Regeneration, RestBudget, Scroll, Skills, Spark, Sparks, SpawnSeq,
+    Speed, Spell, SpellAi, SpellDamage, SpellRiders, Spends, Stats, Strikes, Style, Summon,
+    SummonLimit, Summoned, Tempers, Throwable, Timed, Trains, Weapon,
 };
 use crate::entity::{
     BaseHealth, Desperate, Dozing, Drawn, Draws, Fleeing, Hardiness, Held, Left, Loosed, Noted,
