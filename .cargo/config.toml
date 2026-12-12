@@ -1,3 +1,5 @@
 [alias]
 # The balance bench (docs/plans/bench-cli.md); its modes are in bench/src/main.rs.
 balance = "run --quiet --release -p bench --"
+# The RON content query tool (docs/plans/rq.md); its commands are in rq/src/main.rs.
+rq = "run --quiet --release -p rq --"

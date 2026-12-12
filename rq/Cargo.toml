@@ -1,0 +1,13 @@
+[package]
+name = "rq"
+edition.workspace = true
+
+[dependencies]
+# `rq` never depends on `game`: it must work while `game` is broken mid-slice (docs/plans/rq.md).
+# `ron` is for the pin test only today; the tree is parsed by hand to keep lines and comments.
+serde.workspace = true
+ron.workspace = true
+
+[dev-dependencies]
+# Tests only: pins that the hand parser reads what the game reads.
+game = { path = "../game" }

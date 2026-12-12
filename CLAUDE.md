@@ -58,7 +58,7 @@ Plans in `docs/plans/` carry the state. A job is a design discussion ending in a
 
 ## Layout
 
-- `game/` simulation (`game/CLAUDE.md`); `front/` shared frontend logic, no drawing (`front/CLAUDE.md`); `gui/` the eframe frontend (`gui/CLAUDE.md`); `bench/` the balance bench; `data/` RON content.
+- `game/` simulation (`game/CLAUDE.md`); `front/` shared frontend logic, no drawing (`front/CLAUDE.md`); `gui/` the eframe frontend (`gui/CLAUDE.md`); `bench/` the balance bench; `rq/` the RON content query tool (`cargo rq`); `data/` RON content.
 - `docs/gdd.md` is how the game works and `docs/bible.md` how the world feels: read the parts a system or any player-facing text touches. Their `[Claude]` lines are not yet the owner's; build nothing costly on them.
 - `docs/look.md` is the art direction, law for `gui`.
 - `docs/roadmap.md` is the order of plans; the next plan to write is under `Next`.

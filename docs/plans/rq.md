@@ -3,7 +3,7 @@ permalink: roguelike/plans/rq
 title: rq
 type: plan
 status: open
-open_slices: 4
+open_slices: 3
 ---
 
 # Plan: rq, a query tool for the RON content
@@ -68,7 +68,7 @@ Session logs (27k tool calls, mined 2026-12-12) show RON lookups cost calls, not
 
 ## Slices
 
-### 1. The crate and its tree — open (development)
+### 1. The crate and its tree — done (development)
 
 Needs: none
 Task: T24
