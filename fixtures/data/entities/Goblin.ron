@@ -9,10 +9,14 @@
         // Below a quarter of its health it backs off, fighting only when
         // cornered (docs/plans/fights.md).
         Morale(flee_below: 25, again_below: 13, calm: 1000),
+        // Broken, it runs for its kin and rouses them (docs/plans/hostiles.md).
+        Rallies,
         // A little practised with its knife (ADR 0017). Monsters never learn.
         Skills({"Melee": 2, "Dagger": 2, "Slash": 2}),
         // Its free hand shoves you back now and then (ADR 0024).
         TechniqueAi,
+        // Can be caught asleep (docs/plans/encounters.md); its kin inherit it.
+        Sleeps(hears: 4, hit_bp: 2000),
         // What it leaves (docs/plans/crafting.md); its kin inherit it.
         Yields([(blueprint: "GoblinBone", chance_bp: 5000)]),
     ],

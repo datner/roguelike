@@ -1,0 +1,6 @@
+// Rarities, rarest first, each with its odds in percent; they must sum to 100.
+[
+    (name: "rare", odds: 5), // [Claude] draft
+    (name: "uncommon", odds: 20), // [Claude] draft
+    (name: "common", odds: 75), // [Claude] draft
+]

@@ -1,0 +1,12 @@
+// A doll that backs off and shoots, as `GoblinArcher` does (docs/plans/fair-bench.md),
+// in a doll's health pool, with a morale that never breaks. Its quiver is stocked
+// by the bench (`balance::place`).
+(
+    inherits: "GoblinArcher",
+    components: [
+        Name("skirmisher doll"),
+        Appearance(glyph: '&', fg: (170, 190, 90), bg: (0, 0, 0)),
+        Health(current: 1000000, max: 1000000),
+        Morale(flee_below: 0, again_below: 0, calm: 0),
+    ],
+)

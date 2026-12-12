@@ -10,10 +10,19 @@
     (
         name: "Arrow",
         makes: "Arrow",
+        named_by: Some("head"),
         field: true,
         skills: ["Fletching"],
         difficulty: 1,
-        slots: [(role: "shaft", stocks: ["rod"], needs: ["flexible"]), (role: "head", stocks: ["chunk", "point"], needs: ["hard"])],
+        slots: [(role: "shaft", stocks: ["rod"], needs: ["flexible"]), (role: "head", stocks: ["point"], needs: ["hard"])],
+    ),
+    (
+        name: "Knap",
+        shapes: Some(into: "point", method: "knap", yields: (2, 4)),
+        field: true,
+        skills: ["Fletching"],
+        difficulty: 0,
+        slots: [(role: "core", stocks: ["chunk"])],
     ),
     (
         name: "Knife",
@@ -39,9 +48,25 @@
     (
         name: "BroadheadArrow",
         makes: "BroadheadArrow",
+        named_by: Some("head"),
         field: true,
         skills: ["Fletching"],
         difficulty: 4,
-        slots: [(role: "shaft", stocks: ["rod"], needs: ["flexible"]), (role: "head", stocks: ["chunk", "point"], needs: ["hard"])],
+        slots: [(role: "shaft", stocks: ["rod"], needs: ["flexible"]), (role: "head", stocks: ["point"], needs: ["hard"])],
+    ),
+    // The signature finds' recipes (docs/plans/finds.md). [Claude] draft
+    (
+        name: "Staff",
+        makes: "Staff",
+        skills: ["Smithing"],
+        difficulty: 3,
+        slots: [(role: "core", stocks: ["chunk"], needs: ["hard"]), (role: "haft", stocks: ["rod"])],
+    ),
+    (
+        name: "Charm",
+        makes: "Charm",
+        skills: ["Smithing"],
+        difficulty: 3,
+        slots: [(role: "bead", stocks: ["chunk", "point"], needs: ["hard"]), (role: "cord", stocks: ["sheet"])],
     ),
 ]

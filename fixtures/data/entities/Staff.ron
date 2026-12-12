@@ -1,0 +1,16 @@
+// A staff made at the workbench (data/recipes.ron): a focus for the arcane,
+// turned to the school of its core's properties. [Claude] draft
+(
+    components: [
+        Name("staff"),
+        Appearance(glyph: '/', fg: (170, 140, 200), bg: (0, 0, 0)),
+        Item,
+        // Only ever made, never found lying about.
+        Keepsake,
+        Equippable(part: Hand),
+        Weapon(min: 1, max: 2, stat: Strength, types: [Blunt]),
+        Trains(["Blunt"]),
+        Focus(school: Arcane, range: 1, damage: 1),
+        Salvage(recipe: "Staff"),
+    ],
+)

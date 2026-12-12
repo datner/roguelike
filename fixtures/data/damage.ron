@@ -1,0 +1,17 @@
+// Damage types (ADR 0012, 0037): how a blow or a spell harms. Armor resists each
+// separately; the last three are elements, which spells carry. The first seven
+// are the game's own and must stay first, in this order; a new type is an entry
+// after them. `noun` is how it reads and what an `Armor` names it by; `trains`
+// is the skill striking with it trains; `abbr` marks it on the character sheet
+// (a type without one is not shown there); `tempers` is the skills being hurt
+// by it trains (docs/plans/sparks.md), each physical kind Toughness, each
+// element its phase's attunement.
+[
+    (name: "Slashing", noun: "slashing", abbr: "S", trains: "Slash", tempers: ["Toughness"]),
+    (name: "Blunt", noun: "blunt", abbr: "B", trains: "Blunt", tempers: ["Toughness"]),
+    (name: "Piercing", noun: "piercing", abbr: "P", trains: "Pierce", tempers: ["Toughness"]),
+    (name: "Fire", noun: "fire", abbr: "F", tempers: ["Embers attunement"]),
+    (name: "Cold", noun: "cold", abbr: "C", tempers: ["Rime attunement"]),
+    (name: "Shock", noun: "shock", abbr: "E", tempers: ["Tempest attunement"]),
+    (name: "Acid", noun: "acid", tempers: ["Mire attunement"]),
+]

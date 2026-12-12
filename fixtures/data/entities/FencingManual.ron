@@ -5,6 +5,7 @@
         Name("fencing manual"),
         Appearance(glyph: '"', fg: (210, 190, 140), bg: (0, 0, 0)),
         Item,
+        Salvage(returns: ["Vellum"]),
         Lesson({"Sword": 200, "Pierce": 100}),
     ],
 )

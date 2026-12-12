@@ -1,0 +1,13 @@
+// A timed effect (ADR 0006, ADR 0038): a free blow that pins leaves its mover
+// held for one tick, so it covers the mover's Attempt this action and is gone
+// by its next turn; `Held` refuses an action that provokes (`pinned`). The
+// free blow logs the pin itself ("The brute pins you in place."), so `Quiet`.
+(
+    components: [
+        Name("held"),
+        Held,
+        Tempers(["Unarmed"]),
+        Quiet,
+        Duration(1),
+    ],
+)

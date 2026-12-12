@@ -6,6 +6,7 @@
 (
     components: [
         Name("lunge"),
+        Spends(100),
         Verb(word: "lunge", at: true),
         Technique(
             domain: Martial,

@@ -9,7 +9,7 @@
             domains: [Martial],
             skill: "Fencing",
             follows: ["Pierce", "One-handed", "Empty offhand"],
-            principles: [(from_level: 5, does: Riposte)],
+            principles: [(from_level: 3, does: Opens), (from_level: 5, does: Riposte)],
             invents: [(3, "Lunge")],
         ),
     ],

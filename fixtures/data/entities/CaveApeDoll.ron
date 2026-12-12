@@ -1,0 +1,13 @@
+// What took the one-armed man's arm, as a doll (docs/plans/first-hour.md, slice
+// 7b): the cave ape's blows, armor and speed in a doll's health pool that never
+// breaks, so the scenario reads what a fair fight with it costs per turn. A
+// child blueprint can't drop the ape's `Morale`, so it is one that never breaks
+// (flee below 0 percent).
+(
+    inherits: "CaveApe",
+    components: [
+        Name("cave ape doll"),
+        Health(current: 1000000, max: 1000000),
+        Morale(flee_below: 0, again_below: 0, calm: 0),
+    ],
+)

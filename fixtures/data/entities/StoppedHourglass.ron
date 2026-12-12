@@ -1,0 +1,14 @@
+// The Stillness's relic (docs/plans/bottoms.md): the thing a bottom gives up,
+// one per phase. [Claude] draft: name and look for the owner to review.
+// `Keepsake` keeps it out of `Blueprints::items` and so out of every random
+// scatter and the find table: it lies only where a `bottom` scatter puts it.
+(
+    components: [
+        Name("stopped hourglass"),
+        Appearance(glyph: '&', fg: (215, 215, 215), bg: (0, 0, 0)),
+        Note("Half the sand is in each side. It does not run, however it is held."),
+        Item,
+        Keepsake,
+        Relic(phase: "Stillness"),
+    ],
+)

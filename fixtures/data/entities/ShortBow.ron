@@ -10,5 +10,6 @@
         Launcher(range: 9, ammo: Arrow, stat: Agility, steady: 4),
         Weapon(min: 2, max: 3, stat: Strength, types: [Blunt]),
         Trains(["Bow", "Short bow"]),
+        Strikes(Back(1)),
     ],
 )

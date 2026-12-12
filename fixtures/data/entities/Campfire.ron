@@ -1,0 +1,9 @@
+// Campfire.ron — [Claude] draft. A goblin cookfire, ringed with stones.
+(
+    components: [
+        Name("campfire"),
+        Appearance(glyph: '^', fg: (255, 140, 50), bg: (0, 0, 0)),
+        Light(radius: 8, tint: (255, 150, 50), tint_bp: 4500),
+        BlocksMovement,
+    ],
+)

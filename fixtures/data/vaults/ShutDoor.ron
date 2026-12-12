@@ -1,0 +1,23 @@
+// A shut door before a guarded room (docs/plans/longer-floors.md, slice 5): a sleeping brute
+// lies behind it among good things. Open it and take them past the sleeper, or leave it shut.
+// [Claude] draft: the name, the layout, the guard and what lies in the room.
+(
+    layout: [
+        "#########",
+        "#f..$..b#",
+        "#...B...#",
+        "#.......#",
+        "####+####",
+        "   #.#   ",
+    ],
+    things: {
+        '$': (find: (least: "uncommon")), // [Claude] draft
+        'f': (blueprint: "Ironstone"),
+        'b': (blueprint: "GoblinBone"),
+        'B': (blueprint: "GoblinBrute", asleep: true),
+    },
+    dungeons: ["Castle"],
+    floors: (2, 12), // [Claude] draft
+    rarity: "uncommon", // [Claude] draft
+    site: Aside,
+)

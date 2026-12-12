@@ -1,0 +1,25 @@
+// A pool with a ford of rubble to a dry spit of good things: every step on rubble costs double,
+// and nothing watches the walk (docs/plans/longer-floors.md, slice 5). Take the slow ford or leave it.
+// [Claude] draft: the name, the layout and what lies on the spit.
+(
+    layout: [
+        "#########",
+        "#~~~~~~~#",
+        "#~f.$.b~#",
+        "#~~~.~~~#",
+        "#~~~,~~~#",
+        "#~~~,~~~#",
+        "####,####",
+        "   #.#   ",
+    ],
+    things: {
+        '$': (find: (least: "uncommon", tags: ["tool"])), // [Claude] draft
+        'f': (blueprint: "Flint"),
+        'b': (blueprint: "GoblinBone"),
+    },
+    dungeons: ["Caves"],
+    floors: (2, 9), // [Claude] draft
+    rarity: "uncommon", // [Claude] draft
+    weight: 2, // [Claude] draft
+    site: Aside,
+)

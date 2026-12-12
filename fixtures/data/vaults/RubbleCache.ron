@@ -1,0 +1,20 @@
+// A cache behind rubble, watched by an awake archer (docs/plans/longer-floors.md, slice 5): the
+// rubble slows whoever crosses it, in the archer's sight. Cross, or draw it out first.
+// [Claude] draft: the name, the layout, the guard and what lies in the cache.
+(
+    layout: [
+        "#########",
+        "#h..$..a#",
+        "#.......#",
+        "##,,,,,##",
+        "  #...#  ",
+    ],
+    things: {
+        '$': (find: (least: "uncommon")), // [Claude] draft
+        'h': (blueprint: "RatHide"),
+        'a': (blueprint: "GoblinArcher"),
+    },
+    floors: (2, 12), // [Claude] draft
+    weight: 2, // [Claude] draft
+    site: Aside,
+)

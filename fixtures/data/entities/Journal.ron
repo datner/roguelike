@@ -5,6 +5,7 @@
         Name("journal"),
         Appearance(glyph: '"', fg: (170, 190, 220), bg: (0, 0, 0)),
         Item,
+        Salvage(returns: ["Vellum"]),
         Keepsake,
     ],
 )

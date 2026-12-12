@@ -1,0 +1,9 @@
+// Flint knapped to a point (docs/plans/stock.md): an arrow's head.
+(
+    inherits: "Flint",
+    components: [
+        Name("flint point"),
+        Appearance(glyph: '\'', fg: (140, 140, 150), bg: (0, 0, 0)),
+        Stock("point"),
+    ],
+)

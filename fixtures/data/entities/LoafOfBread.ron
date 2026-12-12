@@ -1,0 +1,14 @@
+// The Rime's relic (docs/plans/bottoms.md): the thing a bottom gives up, one
+// per phase. [Claude] draft: name and look for the owner to review.
+// `Keepsake` keeps it out of `Blueprints::items` and so out of every random
+// scatter and the find table: it lies only where a `bottom` scatter puts it.
+(
+    components: [
+        Name("loaf of bread"),
+        Appearance(glyph: '(', fg: (200, 228, 255), bg: (0, 0, 0)),
+        Note("A loaf of bread, soft in the middle. It has been here a long time."),
+        Item,
+        Keepsake,
+        Relic(phase: "Rime"),
+    ],
+)

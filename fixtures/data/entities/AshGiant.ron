@@ -1,0 +1,18 @@
+// The Embers's guardian (docs/plans/bottoms.md): a bottom's creature, one per
+// dungeon. [Claude] draft: name, look and numbers for the owner to review.
+// Like its natives it shrugs off fire and deals it. Its sign: it consumes
+// nothing it stands on.
+(
+    inherits: "Creature",
+    components: [
+        Name("ash giant"),
+        Appearance(glyph: 'A', fg: (235, 105, 50), bg: (0, 0, 0)),
+        Note("A figure of packed ash, glowing at the seams. The floor under its feet is not scorched."),
+        Health(current: 24, max: 24),
+        Melee(min: 3, max: 5),
+        Natural([Fire]),
+        Armor(fire: 6),
+        Speed(90),
+        Hostile,
+    ],
+)

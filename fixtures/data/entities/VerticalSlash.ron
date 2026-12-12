@@ -3,6 +3,7 @@
 (
     components: [
         Name("vertical slash"),
+        Spends(100),
         Verb(word: "chop", at: true),
         Technique(
             domain: Martial,

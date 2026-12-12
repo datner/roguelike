@@ -1,0 +1,10 @@
+// What an action is (game::means, ADR 0037): a strike's means says whether it rolls odds
+// and the kind of damage cause it leaves. A blow answers to the riposte and `OnHit`; a shot
+// or a spell does not. The game's code builds strikes with the first three, so they stay
+// first, in this order; a new means (a psionic strike) goes after them and is named by an
+// item's `Delivers`.
+[
+    (name: "Melee", rolls: true, hurt: Blow),
+    (name: "Missile", rolls: true, hurt: Shot),
+    (name: "Spell", rolls: false, hurt: Spell),
+]

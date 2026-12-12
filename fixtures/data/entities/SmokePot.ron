@@ -1,0 +1,13 @@
+// A tool: thrown, it breaks where it lands and fills the ground round it with
+// smoke (docs/plans/finds.md), the answer to archers and shamans.
+(
+    components: [
+        Name("smoke pot"),
+        Appearance(glyph: '!', fg: (170, 170, 170), bg: (0, 0, 0)),
+        Item,
+        Throwable(range: 5, min: 0, max: 0, stat: Agility, types: [Blunt]),
+        Shatters,
+        Area(shape: Burst(radius: 2), hits: All),
+        Lays("Smoke"),
+    ],
+)

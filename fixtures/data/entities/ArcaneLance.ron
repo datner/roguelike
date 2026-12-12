@@ -6,6 +6,7 @@
         Appearance(glyph: '-', fg: (180, 140, 255), bg: (0, 0, 0)),
         Spell(school: Arcane, range: 8, power: 2),
         SpellDamage(min: 2, max: 4, types: [Shock]),
+        SpellRiders([Effect("OffBalance")]),
         Area(shape: Beam, hits: Enemies),
     ],
 )

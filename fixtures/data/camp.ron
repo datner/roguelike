@@ -1,18 +1,30 @@
-// Camp (game::camp): where a new game starts and every dive ends. `#` wall,
-// `.` floor, `=` a workbench (docs/plans/crafting.md), `@` where you arrive,
-// `x` where a past life's ruins go (at least `keep` in data/legacy.ron); any
-// other character is an entrance, stairs down into the dungeon `entrances`
-// names for it.
+// Camp (game::camp): where a new game starts and every dive ends. The vaults'
+// legend applies (`#` wall, `.` floor, `~` pool, `"` grass, `,` rubble, `0`
+// boulder, and the rest of vault::mark); camp adds `=` a workbench
+// (docs/plans/crafting.md), `@` where you arrive and `x` where a past life's
+// ruins go (at least `keep` in data/legacy.ron). Any other character is an
+// entrance, stairs down into the dungeon `entrances` names for it; a space
+// is an error.
 (
-    arrival: "You are at camp. Two ways lead down: the caves to the east, the castle to the west.",
+    arrival: "You are at camp. Two ways lead down: the Caves to the east, the Castle to the west.",
+    // The one-armed man (docs/gdd.md, The first dive): the scene a lineage's first character
+    // arrives to, its beats logged in order in place of `arrival`. A beat is `Narrate` (a
+    // caption), `Say` (his words) or `Leave` (the caption he walks out under; one, last). He
+    // walks the shortest way from `stands` to `leaves_to`. Hearsay: the rope is true, the
+    // goblin is wrong, the blue torch is the thing that did not fit.
     first_arrival: (
         figure: (glyph: '@', fg: (186, 150, 110), bg: (0, 0, 0)),
+        // [Claude] draft: both tiles.
         stands: (17, 5),
         leaves_to: (8, 1),
         beats: [
-            Narrate("Someone is leaving camp as you arrive."),
-            Say("\"The rope below leads back up,\" they say."),
-            Leave("\"Something odd down there,\" they say, and go."),
+            Narrate("A man with one arm is struggling to tie a pack by the fire."),
+            Narrate("His jaw clenched on one end of a cord, he pulls a flimsy knot taut. Your eyes meet."),
+            // [Claude] draft: the three spoken lines.
+            Say("\"My rope still hangs down there. Follow it and you find the way back up,\" he says."),
+            Say("\"A goblin took the arm. A big one, with a cleaver. I nearly had him.\""),
+            Say("\"One room was cold, and my torch burned blue in it. Make of that what you like.\""),
+            Leave("He goes without waiting for a reply, and does not look back."),
         ],
     ),
     layout: [
@@ -33,4 +45,7 @@
         '1': "Caves",
         '2': "Castle",
     },
+    // A lineage's first character, until they first come home: only this phase can be
+    // waited for and only this dungeon entered. Delete it to lift the fix.
+    first_dive: (phase: "Stillness", dungeon: "Caves"),
 )

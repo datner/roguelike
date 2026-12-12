@@ -1,0 +1,25 @@
+// A room of good things down a one-wide aisle with two goblins asleep in it
+// (docs/plans/longer-floors.md, slice 5): the only way in passes both. Sneak by, wake them on
+// your terms, or go without.
+// [Claude] draft: the name, the layout, the sleepers and what lies in the room.
+(
+    layout: [
+        "#######",
+        "#f.$.b#",
+        "#.....#",
+        "###.###",
+        "  #g#  ",
+        "  #.#  ",
+        "  #g#  ",
+        "  #.#  ",
+    ],
+    things: {
+        '$': (find: (least: "uncommon", tags: ["blade", "focus", "charm"])), // [Claude] draft
+        'f': (blueprint: "Flint"),
+        'b': (blueprint: "GoblinBone"),
+        'g': (blueprint: "Goblin", asleep: true),
+    },
+    floors: (3, 12), // [Claude] draft
+    rarity: "uncommon", // [Claude] draft
+    site: Aside,
+)

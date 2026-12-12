@@ -9,5 +9,6 @@
         Weapon(min: 1, max: 5, stat: Agility, types: [Piercing]),
         Trains(["Sword"]),
         Graze(4000),
+        Strikes(Through),
     ],
 )

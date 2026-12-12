@@ -12,7 +12,7 @@
     (
         key: "Duelist",
         name: "Duelist",
-        summary: "Trained with the rapier, the off hand kept free; fencing is already second nature.",
+        summary: "Trained with the rapier, the off hand kept free. Already fences.",
         blueprint: "Duelist",
         styles: ["Fencing"],
         follow: Some("Fencing"),
@@ -20,7 +20,7 @@
     (
         key: "HedgeMage",
         name: "Hedge mage",
-        summary: "Self-taught in a little fire and a little of the arcane: three spells and a torch.",
+        summary: "Taught themself a little fire and a little else. Three spells and a torch.",
         blueprint: "HedgeMage",
     ),
     (

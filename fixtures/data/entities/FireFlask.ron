@@ -1,0 +1,13 @@
+// A tool: thrown, it breaks where it lands and bursts into fire over what is
+// near (docs/plans/finds.md). The blunt knock is the glass; the fire is the oil.
+(
+    components: [
+        Name("fire flask"),
+        Appearance(glyph: '!', fg: (255, 140, 30), bg: (0, 0, 0)),
+        Item,
+        Throwable(range: 5, min: 1, max: 2, stat: Agility, types: [Blunt]),
+        Shatters,
+        SpellDamage(min: 3, max: 6, types: [Fire]),
+        Area(shape: Burst(radius: 1), hits: All),
+    ],
+)

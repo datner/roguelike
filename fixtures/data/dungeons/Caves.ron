@@ -3,7 +3,9 @@
 // placed in the order listed, then items; `per_floor` adds that many more on
 // each floor below the first they live on (`from`, 1 when absent), and
 // `phases` limits an entry to those phases (data/phases.ron). Changing the
-// cave tuning or the counts changes every seeded world.
+// cave tuning or the counts changes every seeded world. `fixtures` (sconces,
+// braziers; `at: Wall` or `Clear`) are placed last of all, so adding one
+// moves nothing placed before it.
 (
     name: "the Caves",
     arrival: "Stone and standing water.",
@@ -26,26 +28,31 @@
     grass: 6,
     // Rubble: a step onto it costs double (docs/plans/fights-2.md).
     rubble: 4,
+    // Boulders: cover from missiles for whoever stands behind one.
+    boulders: 8,
     // Groups, placed in this order (docs/plans/encounters.md): `members` front
-    // line first, so what is listed last stands behind. `count` groups on the
-    // first floor they live on, `per_floor` more below.
+    // line first, so what is listed last stands behind. `at` is the ground the
+    // group stands on (Open when absent; falls back to it when the floor has
+    // none: Grass, Door, Edge, Den). `asleep` starts its members that can sleep
+    // (`Sleeps`) asleep. `count` groups on the first floor they
+    // live on, `per_floor` more below.
     encounters: [
         // A goblin pack, and the stragglers who join it deeper.
-        (members: [(blueprint: "Goblin", count: 2)], count: 2),
-        (members: [(blueprint: "Goblin")], count: 0, per_floor: 1),
+        (members: [(blueprint: "Goblin", count: 2)], count: 2, asleep: true),
+        (members: [(blueprint: "Goblin")], count: 1, per_floor: 1, from: 3),
         // One patrols each floor: resting in the open can be found.
         (members: [(blueprint: "GoblinScout")], count: 1),
         // The first floor teaches the bump; range comes on the second. The
         // archer stands behind its goblins.
-        (members: [(blueprint: "Goblin", count: 2), (blueprint: "GoblinArcher")], count: 1, from: 2),
+        (members: [(blueprint: "Goblin"), (blueprint: "GoblinArcher")], count: 1, from: 2, at: Edge),
         // A rat pack: fast and many, for a corridor or an area to answer.
-        (members: [(blueprint: "Rat", count: 3)], count: 1, per_floor: 1),
+        (members: [(blueprint: "Rat", count: 3)], count: 1, per_floor: 1, at: Den, asleep: true),
         // Deeper is newer: below the first landing, kinds the shallows lack.
         // The Embers have them from the top (below).
-        (members: [(blueprint: "GoblinBrute"), (blueprint: "Goblin", count: 2)], count: 1, from: 4, phases: ["Stillness", "Rime", "Tempest", "Mire"]),
-        (members: [(blueprint: "Goblin", count: 2), (blueprint: "GoblinShaman")], count: 1, from: 5, phases: ["Stillness", "Rime", "Tempest", "Mire"]),
+        (members: [(blueprint: "GoblinBrute"), (blueprint: "Goblin")], count: 1, from: 4, phases: ["Stillness", "Rime", "Tempest", "Mire"], asleep: true),
+        (members: [(blueprint: "Goblin"), (blueprint: "GoblinShaman")], count: 1, from: 5, phases: ["Stillness", "Rime", "Tempest", "Mire"], at: Grass),
         // In the Embers a war party prowls the caves, and shamans stand alone.
-        (members: [(blueprint: "GoblinBrute"), (blueprint: "Goblin", count: 2)], count: 1, phases: ["Embers"]),
+        (members: [(blueprint: "GoblinBrute"), (blueprint: "Goblin")], count: 1, phases: ["Embers"], asleep: true),
         (members: [(blueprint: "GoblinShaman")], count: 2, phases: ["Embers"]),
         // Each phase's natives (docs/plans/phases.md): they shrug off its
         // element and deal it.
@@ -53,6 +60,13 @@
         (members: [(blueprint: "RimeWisp", count: 3)], count: 1, phases: ["Rime"]),
         (members: [(blueprint: "StormHawk", count: 2)], count: 1, phases: ["Tempest"]),
         (members: [(blueprint: "BogCrawler", count: 2)], count: 1, phases: ["Mire"]),
+        // The bottom's guardian, one per phase (docs/plans/bottoms.md): awake,
+        // alone, on the last floor only. Listed last, so a floor above is as it was.
+        (members: [(blueprint: "StandingFigure")], count: 1, phases: ["Stillness"], bottom: true),
+        (members: [(blueprint: "AshGiant")], count: 1, phases: ["Embers"], bottom: true),
+        (members: [(blueprint: "FrozenMan")], count: 1, phases: ["Rime"], bottom: true),
+        (members: [(blueprint: "StormStag")], count: 1, phases: ["Tempest"], bottom: true),
+        (members: [(blueprint: "MossyHorse")], count: 1, phases: ["Mire"], bottom: true),
     ],
     items: [
         (count: 5),
@@ -66,7 +80,21 @@
         // phase's, never in another.
         (count: 2, blueprint: "Flint"),
         (count: 2, blueprint: "Sapling"),
+        (count: 1, blueprint: "Ironstone"),
         (count: 1, phases: ["Embers"], blueprint: "EmberSlag"),
         (count: 1, phases: ["Rime"], blueprint: "RimeShard"),
+        // The bottom's relic, one per phase: what can be carried out. Each is a
+        // `Keepsake`, so it lies nowhere else.
+        (count: 1, phases: ["Stillness"], blueprint: "StoppedHourglass", bottom: true),
+        (count: 1, phases: ["Embers"], blueprint: "LiveCoal", bottom: true),
+        (count: 1, phases: ["Rime"], blueprint: "LoafOfBread", bottom: true),
+        (count: 1, phases: ["Tempest"], blueprint: "GlassRod", bottom: true),
+        (count: 1, phases: ["Mire"], blueprint: "RootedKnife", bottom: true),
     ],
+    // Fixtures (docs/plans/fixed-lights.md): goblin fires. [Claude] draft
+    fixtures: [
+        (blueprint: "MountedTorch", count: 2, at: Wall),
+        (blueprint: "Campfire", count: 1, at: Clear),
+    ],
+    vaults: 1, // [Claude] draft
 )

@@ -1,0 +1,25 @@
+// A goblin war party asleep round its spoils (docs/plans/vaults.md).
+// [Claude] draft: the owner tunes the layout, the party and the spoils.
+(
+    layout: [
+        "#########",
+        "#..,.,..#",
+        "#g.fpb.g#",
+        "....B....",
+        "#g.h.f.g#",
+        "#..,.,..#",
+        "#########",
+    ],
+    things: {
+        'g': (blueprint: "Goblin", asleep: true),
+        'B': (blueprint: "GoblinBrute", asleep: true),
+        'f': (blueprint: "Flint"),
+        'b': (blueprint: "GoblinBone"),
+        'h': (blueprint: "RatHide"),
+        'p': (blueprint: "Pyre"),
+    },
+    dungeons: ["Caves"],
+    floors: (3, 9), // [Claude] draft
+    rarity: "uncommon", // [Claude] draft
+    site: Aside,
+)

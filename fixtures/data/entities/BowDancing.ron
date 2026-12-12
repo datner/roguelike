@@ -15,7 +15,10 @@
             principles: [
                 // Arrows shot up close are caught up again in the dance.
                 (from_level: 1, does: Gather),
-                (from_level: 2, does: SteadyClose),
+                // Shots draw no free blow; at 4 the free blow itself is a shot.
+                (from_level: 2, does: ShootsFree),
+                (from_level: 3, does: SteadyClose),
+                (from_level: 4, does: PointBlank),
             ],
             invents: [(2, "PushKick"), (4, "PartingShot")],
         ),

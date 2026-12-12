@@ -9,13 +9,25 @@
 // a missile flies), MoveCost (a step costs more).
 // `attunement` names the skill a use with stakes in it trains, which
 // softens its hardships for the attuned.
+// `palette` is the grade the world is drawn under (ADR 0032, docs/look.md):
+// look only. Percents: `sat` how much colour things keep, `gain` how much
+// brighter the world is drawn, `contrast`, `remembered` and `dim` (how much of
+// its colour remembered ground and the rim of the light keep); `tone` what lost
+// colour leans to, `dark` the colour of black, `light*` the held light at rest
+// and at the deep and pale ends of its flicker. A missing field is the
+// identity, today's colours; the other phases keep it until their editions.
 // The stillness leans nowhere, on purpose.
+// `weather` is what hangs in the air, look only: `kind`, `density` (motes per
+// hundred lit tiles) and `drift` (seconds a mote takes to drift a tile). A
+// missing one is clear air. `air` names the sound the phase makes, sound only;
+// a missing one is silence.
 [
     (
         key: "Stillness",
-        name: "the stillness",
-        wait: "You wait until the deep air settles.",
-        // Ash (ADR 0032): the palette is the format change; the rest stays frozen.
+        name: "the Stillness",
+        wait: "You wait. The air below goes still.",
+        // Ash, deepest: the top of a dive keeps its colour and it goes with
+        // depth.
         palette: (
             sat: 10,
             sat_at_top: Some(100),
@@ -28,12 +40,15 @@
             light_deep: (255, 140, 60),
             light_pale: (255, 228, 180),
         ),
+        // Dust hangs in the held light only (motion, "One weather"): about
+        // one mote to twelve lit tiles, a tile's drift in ten seconds.
         weather: (kind: Dust, density: 8, drift: 10),
+        // Its sound: a row of the frontend's sounds, a room tone and a drip.
         air: "still",
     ),
     (
         key: "Embers",
-        name: "the embers",
+        name: "the Embers",
         wait: "You wait until heat rises from below and the shamans stir.",
         element: Fire,
         lean: 50,
@@ -43,7 +58,7 @@
     ),
     (
         key: "Rime",
-        name: "the rime",
+        name: "the Rime",
         wait: "You wait until frost creeps up the stairs and your breath hangs.",
         element: Cold,
         lean: 50,
@@ -53,7 +68,7 @@
     ),
     (
         key: "Tempest",
-        name: "the tempest",
+        name: "the Tempest",
         wait: "You wait until the air hums and the hair on your arms rises.",
         element: Shock,
         lean: 50,
@@ -63,7 +78,7 @@
     ),
     (
         key: "Mire",
-        name: "the mire",
+        name: "the Mire",
         wait: "You wait until the ground softens and everything smells of rot.",
         element: Acid,
         lean: 50,

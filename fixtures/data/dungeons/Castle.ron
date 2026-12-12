@@ -18,17 +18,18 @@
     // Fallen masonry in the halls: a step onto it costs double
     // (docs/plans/fights-2.md).
     rubble: 5,
+    // Walls drawn as joined box lines (docs/plans/terrain-look.md).
     walls: Masonry,
     // Groups (see Caves.ron): `members` front line first.
     encounters: [
-        (members: [(blueprint: "Goblin", count: 2)], count: 2),
+        (members: [(blueprint: "Goblin", count: 2)], count: 2, at: Door, asleep: true),
         (members: [(blueprint: "Goblin")], count: 1, per_floor: 1),
         // One patrols each floor: resting in the open can be found.
         (members: [(blueprint: "GoblinScout")], count: 1),
         // An archer on the walls: it keeps its distance (docs/plans/fights.md).
         (members: [(blueprint: "GoblinArcher")], count: 1),
         // A brute guards the halls: its swing is shown before it lands.
-        (members: [(blueprint: "GoblinBrute")], count: 1),
+        (members: [(blueprint: "GoblinBrute")], count: 1, at: Door, asleep: true),
         (members: [(blueprint: "GoblinShaman")], count: 1),
         (members: [(blueprint: "GoblinShaman")], count: 1, phases: ["Embers"]),
         // Each phase's natives (docs/plans/phases.md).
@@ -36,6 +37,13 @@
         (members: [(blueprint: "RimeWisp", count: 2)], count: 1, phases: ["Rime"]),
         (members: [(blueprint: "StormHawk")], count: 1, phases: ["Tempest"]),
         (members: [(blueprint: "BogCrawler")], count: 1, phases: ["Mire"]),
+        // The bottom's guardian, one per phase (docs/plans/bottoms.md): awake,
+        // alone, on the last floor only. Listed last, so a floor above is as it was.
+        (members: [(blueprint: "StandingFigure")], count: 1, phases: ["Stillness"], bottom: true),
+        (members: [(blueprint: "AshGiant")], count: 1, phases: ["Embers"], bottom: true),
+        (members: [(blueprint: "FrozenMan")], count: 1, phases: ["Rime"], bottom: true),
+        (members: [(blueprint: "StormStag")], count: 1, phases: ["Tempest"], bottom: true),
+        (members: [(blueprint: "MossyHorse")], count: 1, phases: ["Mire"], bottom: true),
     ],
     items: [
         (count: 4, per_floor: 1),
@@ -44,5 +52,20 @@
         (count: 1, phases: ["Rime"], blueprint: "RimeCharm"),
         (count: 1, phases: ["Tempest"], blueprint: "StormJavelin"),
         (count: 1, phases: ["Mire"], blueprint: "BogWaders"),
+        (count: 1, blueprint: "Lantern"),
+        (count: 2, blueprint: "Ironstone"),
+        // The bottom's relic, one per phase: what can be carried out. Each is a
+        // `Keepsake`, so it lies nowhere else.
+        (count: 1, phases: ["Stillness"], blueprint: "StoppedHourglass", bottom: true),
+        (count: 1, phases: ["Embers"], blueprint: "LiveCoal", bottom: true),
+        (count: 1, phases: ["Rime"], blueprint: "LoafOfBread", bottom: true),
+        (count: 1, phases: ["Tempest"], blueprint: "GlassRod", bottom: true),
+        (count: 1, phases: ["Mire"], blueprint: "RootedKnife", bottom: true),
+    ],
+    // Fixtures (docs/plans/fixed-lights.md): the halls are kept lit. [Claude] draft
+    fixtures: [
+        (blueprint: "WallSconce", count: 6, at: Wall),
+        (blueprint: "MountedTorch", count: 2, at: Wall),
+        (blueprint: "Brazier", count: 2, at: Clear),
     ],
 )

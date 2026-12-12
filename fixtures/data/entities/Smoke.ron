@@ -1,0 +1,11 @@
+// A puff of smoke a smoke pot lays (docs/plans/finds.md): nothing is seen into
+// or through it while it lasts; walking and missiles pass. Lasts in ticks
+// (100 a turn): 20 turns.
+(
+    components: [
+        Name("smoke"),
+        Appearance(glyph: '▒', fg: (150, 150, 150), bg: (0, 0, 0)),
+        Obscures,
+        Lasts(duration: 2000),
+    ],
+)

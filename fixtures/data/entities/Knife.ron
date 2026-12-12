@@ -3,6 +3,7 @@
 (
     components: [
         Name("knife"),
+        Spends(100),
         Appearance(glyph: '/', fg: (200, 200, 190), bg: (0, 0, 0)),
         Item,
         // Only ever made, never found lying about.
@@ -10,5 +11,7 @@
         Equippable(part: Hand),
         Weapon(min: 1, max: 2, stat: Agility, types: [Slashing]),
         Trains(["Dagger"]),
+        // Taken apart, it teaches its recipe, since a find may be one.
+        Salvage(recipe: "Knife"),
     ],
 )

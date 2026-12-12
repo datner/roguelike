@@ -1,0 +1,8 @@
+// WallSconce.ron — [Claude] draft. An iron cup of fire on a castle wall (docs/plans/fixed-lights.md).
+(
+    components: [
+        Name("wall sconce"),
+        Appearance(glyph: 'Y', fg: (255, 170, 60), bg: (0, 0, 0)),
+        Light(radius: 6, tint: (255, 150, 50), tint_bp: 3500),
+    ],
+)
