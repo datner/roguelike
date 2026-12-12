@@ -264,6 +264,11 @@ ready_plan() {
         [[ $(status_of "$rows" "$ref") == done ]] || waits+="${waits:+, }slice $ref ($(status_of "$rows" "$ref"))"
       done
     fi
+    # A slice without its sites makes its builder hunt for them (T20): not ready.
+    if [[ -z $waits && $tier != mechanical && $tier != - ]]; then
+      slice_part "$plan" "$num" notes | rg -q '^Scout: ' || waits="a 'Scout:' line, which it lacks"
+      slice_part "$plan" "$num" notes | rg -q '^Writes: ' || waits+="${waits:+, }a 'Writes:' line, which it lacks"
+    fi
     if [[ -z $waits ]]; then
       ready=$((ready + 1))
       printf '%s %s. %s [%s -> %s]%s\n' "$name" "$num" "$title" "$tier" "$(model_of "$tier")" "${task:+ $task}"

@@ -20,8 +20,11 @@
  * - edit/write: rustfmt-edited, after the edit.
  *
  * - every tool call against the tier its brief names, so a builder stops
- *   rather than thrash (a `tsk` hand-back always passes; mechanical stops at
- *   ORIENTATION_CALLS without an edit).
+ *   rather than thrash (a `tsk` hand-back always passes). Every tier stops at
+ *   its ORIENTATION_CALLS without an edit to a project file: T20, a design
+ *   builder, read for 45 calls hoping the code would settle choices only the
+ *   plan could, past the skill's 15-call rule that nothing enforced. A note
+ *   at ORIENTATION_NUDGE says so before the stop.
  *
  * A hook that cannot run (no jq, no script) fails open, as the hooks do;
  * a pi extension error would block every call, which is worse.
@@ -36,10 +39,19 @@ const HOOK_TIMEOUT_MS = 30_000;
 
 const LIMITS = { mechanical: 80, development: 80, design: 120 } as const;
 type Tier = keyof typeof LIMITS;
-/** Mechanical builders thrash by orienting; no edit by this call means stop. */
-const ORIENTATION_CALLS = 20;
 /** A builder's opening calls: the plan's Scout queries, rg lookups the plan wrote on purpose. */
 const SCOUT_CALLS = 3;
+/** Builders thrash by orienting; no edit by this call means edit or block. */
+const ORIENTATION_CALLS = { mechanical: 20, development: 25, design: 30 } as const satisfies Record<Tier, number>;
+/** The slice skill's orientation rule: past it, a note rides on each result. */
+const ORIENTATION_NUDGE = 15;
+
+/** Whether `file` is a project file: inside `root`, not a scratch path. */
+function inProject(root: string, file: string | undefined): boolean {
+  if (!file) return false;
+  const rel = path.relative(root, path.resolve(root, file));
+  return rel !== "" && !rel.startsWith("..") && !path.isAbsolute(rel);
+}
 
 const BASH_HOOKS = [
   "block-shell-edits.sh",
@@ -176,8 +188,12 @@ export default function guardsExtension(pi: ExtensionAPI) {
         const limit = LIMITS[tier];
         const blocked = `${calls} tool calls, past the ${tier} budget (${limit}). Stop now: commit nothing, run tsk status ${task} blocked --why <what made it hard> --on "main session", and report blocked: tier with what is done and what is not.`;
         if (calls > limit) return { block: true, reason: blocked };
-        if (tier === "mechanical" && calls >= ORIENTATION_CALLS && !edited)
-          return { block: true, reason: "no edit by call 20: report blocked: tier, naming what you could not find." };
+        const orient = ORIENTATION_CALLS[tier];
+        if (calls >= orient && !edited)
+          return {
+            block: true,
+            reason: `no edit to a project file by call ${orient} (${tier}). Reads are over: edit now, or block with the tsk tool (action block): why = the choice the plan does not make or the site you could not find, options = one suggested answer each.`,
+          };
       }
     }
 
@@ -210,17 +226,26 @@ export default function guardsExtension(pi: ExtensionAPI) {
 
   // rustfmt after the edit, so style never costs a failed check. Silent.
   pi.on("tool_result", async (event, ctx) => {
-    if (event.toolName === "edit" || event.toolName === "write") edited = true;
+    const file = (event.input as { path?: string }).path;
+    // A scratch edit (/tmp) would dodge the orientation stop; only the project counts.
+    if ((event.toolName === "edit" || event.toolName === "write") && !event.isError && inProject(ctx.cwd, file))
+      edited = true;
     if (event.isError) return;
+    const nudge =
+      tier && !edited && calls >= ORIENTATION_NUDGE
+        ? `\n[guards] ${calls} calls, no edit yet (stop at ${ORIENTATION_CALLS[tier]}). A question that needs a decision, not a lookup, is a tsk block now; more reading will not settle it.`
+        : undefined;
     // An rg for a Rust definition: the rg runs, and its result carries the
     // call that replaces the rg-then-read loop (a note, not a block: blocks
     // got reworded around).
     if (event.toolName === "bash") {
       const note = await hookNote(ctx.cwd, "lsp-for-symbols.sh", event.input as Record<string, unknown>);
-      return note ? { content: [...event.content, { type: "text" as const, text: `\n${note}` }] } : undefined;
+      const extra = [note && `\n${note}`, nudge].filter((s): s is string => !!s);
+      return extra.length ? { content: [...event.content, ...extra.map((text) => ({ type: "text" as const, text }))] } : undefined;
     }
-    if (event.toolName !== "edit" && event.toolName !== "write") return;
-    const file = (event.input as { path?: string }).path;
+    if (event.toolName !== "edit" && event.toolName !== "write") {
+      return nudge ? { content: [...event.content, { type: "text" as const, text: nudge }] } : undefined;
+    }
     if (!file) return;
     await runHook(ctx.cwd, "rustfmt-edited.sh", { file_path: path.resolve(ctx.cwd, file) });
   });

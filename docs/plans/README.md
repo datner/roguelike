@@ -60,7 +60,7 @@ Done when: the tests above pass, `scripts/check.sh` is green, the slice is marke
 - `Done when:` ends every open slice: what must be true, checkable without asking. "The check is green" means `scripts/check.sh --changed`; a plan's last slice names the whole `scripts/check.sh`.
 - An open slice's heading ends with its tier: `— open (mechanical)`, `(development)` or `(design)`.
 - `Needs: none`, or `Needs: 2, 5` naming slices of the same plan: real dependencies only. `scripts/plans.sh --ready [NAME]` prints each open slice whose `Needs:` are done, with its tier and pi profile.
-- A `mechanical` slice has a `Scout:` line after `Needs:` (below). `--lint` checks all of this, and the `Task:` line's form; done slices are history and keep their old form.
+- A `mechanical` slice has a `Scout:` line after `Needs:` (below). A `design` or `development` slice has a `Scout:` too, and a `Writes:` line naming every file it changes, fixtures included (T20 hunted 35 calls for sites its Scout missed). `--lint` checks all of this, and the `Task:` line's form; done slices are history and keep their old form.
 
 ### Tiers
 
@@ -69,8 +69,8 @@ A tier is the cheapest model that can build the slice without thrashing; the pla
 | Tier | Profile | A slice is this when | Stops and reports at |
 | --- | --- | --- | --- |
 | `mechanical` | `rl-haiku` | writing the code is all that is left: the plan made every choice and names the sites, a tool proves it done, no problem to solve on the way | no edit by call 20, a repeated call, a 4th outside read, or 80 calls |
-| `development` | `rl-sonnet` | code and tests inside one crate or along a seam that exists, every choice made in `## Decisions` | 80 tool calls |
-| `design` | `rl-opus` | it makes a seam, turns on feel or wording, or the code may not be as the plan assumes | 120 tool calls |
+| `development` | `rl-sonnet` | code and tests inside one crate or along a seam that exists, every choice made in `## Decisions` | no edit by call 25, or 80 tool calls |
+| `design` | `rl-opus` | it makes a seam, turns on feel or wording, or the code may not be as the plan assumes | no edit by call 30, or 120 tool calls |
 
 - Make as many slices `mechanical` as can be: list its sites by running the query while writing (LSP references or `ast-grep run -p`), write out any new type, signature or variant, give a change across many sites as one ast-grep rewrite, name each test with what it sets up and asserts, and end on a `Done when:` a tool decides. What stays `development` is a problem the plan has not solved (an algorithm to find, a design to fit, content to invent). Split a `design` slice that would not fit its budget.
 - A slice that exists only because wording, feel or a number is undecided is not a slice: it is a question for the owner, answered into `## Decisions`.
