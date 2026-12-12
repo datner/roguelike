@@ -265,7 +265,7 @@ export default function tskExtension(pi: ExtensionAPI) {
             else if (same.code !== 0) stale.push(`${file} on origin/main differs from main`);
           }
           if (stale.length) {
-            throw new Error(`builders start from origin/main, which is behind: ${stale.join("; ")}. Ask the owner to push, then dispatch.`);
+            throw new Error(`builders start from origin/main, which is behind: ${stale.join("; ")}. Push main (git push, from the main session), then dispatch.`);
           }
           if (params.again) {
             const closed = await closeWindows(cwd, n, signal);
