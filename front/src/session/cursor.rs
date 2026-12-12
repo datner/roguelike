@@ -53,7 +53,8 @@ impl Session {
             | Mode::ChooseRecipe(_)
             | Mode::Making(_)
             | Mode::Help { .. }
-            | Mode::Scene(_) => {}
+            | Mode::Scene(_)
+            | Mode::Notice(_) => {}
         }
     }
 }

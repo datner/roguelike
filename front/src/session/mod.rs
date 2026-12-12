@@ -3,10 +3,11 @@
 mod cursor;
 mod floors;
 mod lists;
+mod notice;
 mod play;
 mod status;
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, VecDeque};
 
 use game::{Dir, Fx, GameState, InputEvent, explore_step, rest_step, take_fx, travel_step};
 
@@ -22,6 +23,7 @@ use game::{FireStep, fire_step};
 
 use floors::Entered;
 pub use floors::FloorLeft;
+pub use notice::Notice;
 
 /// What takes the keys, and what is drawn over the map.
 #[derive(Debug)]
@@ -50,6 +52,8 @@ pub enum Mode {
     },
     /// The camp's scene is playing over the map (ADR 0039).
     Scene(Playing),
+    /// A notice is up over the map (ADR 0039, Notices): it takes the next key.
+    Notice(Notice),
 }
 
 /// Which beat of the camp's scene is on. The session's alone: no rule reads
@@ -73,6 +77,8 @@ pub enum Keys {
     Any,
     /// `SceneInput`s: a scene is playing.
     Scene,
+    /// `NoticeInput`s: a notice is up.
+    Notice,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -124,6 +130,14 @@ pub struct Session {
     /// Skills (as the log names them) that rose since the Skills tab was last
     /// shown; handed to the overlay when it shows that tab. Not saved.
     grown: BTreeSet<String>,
+    /// Ideas (by name) that formed since the Styles tab was last shown; handed
+    /// to the overlay as `grown` is. Not saved.
+    new_ideas: BTreeSet<String>,
+    /// Every idea (by name) this session has known: those it started with,
+    /// then each one that formed. One not in it is new and queues a notice.
+    ideas_seen: BTreeSet<String>,
+    /// Notices queued and not yet opened, oldest first (`notice::calm`).
+    notices: VecDeque<Notice>,
     /// How far the help screen can scroll, as the frontend last said.
     help_extent: usize,
     /// The floor being played, as first seen (a game resumed mid-floor counts
@@ -136,6 +150,10 @@ pub struct Session {
 impl Session {
     pub fn new(state: GameState, character: impl Into<String>) -> Self {
         let log_seen = state.log.pushed();
+        let ideas_seen = game::ideas(&state)
+            .into_iter()
+            .map(|idea| idea.name)
+            .collect();
         let mut session = Self {
             state,
             character: character.into(),
@@ -151,6 +169,9 @@ impl Session {
             told: (false, false),
             batch: None,
             grown: BTreeSet::new(),
+            new_ideas: BTreeSet::new(),
+            ideas_seen,
+            notices: VecDeque::new(),
             help_extent: 0,
             entered: None,
             floors_left: Vec::new(),
@@ -237,6 +258,7 @@ impl Session {
             | Mode::Help { .. } => Keys::List,
             Mode::Aim(_) | Mode::Look(_) => Keys::Cursor,
             Mode::Scene(_) => Keys::Scene,
+            Mode::Notice(_) => Keys::Notice,
         }
     }
 
@@ -258,6 +280,7 @@ impl Session {
         if !going || self.state.game_over {
             self.auto = None;
         }
+        self.queue_ideas();
         self.track_floor();
         self.snap_log();
         self.auto.is_some()
@@ -373,20 +396,34 @@ impl Session {
     }
 
     /// The effects since the last call (flights, damage, deaths), for the
-    /// frontend to animate. The world has already moved on.
+    /// frontend to animate. The world has already moved on. A sign seen
+    /// queues its notice here, as every effect passes through once.
     pub fn take_fx(&mut self) -> Vec<Fx> {
         let fx = take_fx(&mut self.state);
         for effect in &fx {
-            if let Fx::Grew { skill, .. } = effect {
-                self.grown.insert(skill.clone());
+            match effect {
+                Fx::Grew { skill, .. } => {
+                    self.grown.insert(skill.clone());
+                }
+                &Fx::Sign { at } => self.queue_sign(at),
+                _ => {}
             }
         }
         fx
     }
 
+    /// The notice up, if one is: what a frontend draws.
+    pub fn notice(&self) -> Option<&Notice> {
+        match &self.mode {
+            Mode::Notice(notice) => Some(notice),
+            _ => None,
+        }
+    }
+
     /// Any input during a run only stops it.
     pub fn handle(&mut self, input: Input) -> Outcome {
         let outcome = self.handle_input(input);
+        self.queue_ideas();
         self.track_floor();
         self.snap_log();
         outcome
@@ -397,6 +434,13 @@ impl Session {
         if matches!(self.mode, Mode::Scene(_)) {
             if let Input::Scene(input) = input {
                 self.handle_scene(input);
+            }
+            return Outcome::Continue;
+        }
+        // So does a notice: every key is consumed (ADR 0039, Notices).
+        if matches!(self.mode, Mode::Notice(_)) {
+            if let Input::Notice(input) = input {
+                self.handle_notice(input);
             }
             return Outcome::Continue;
         }
@@ -438,10 +482,11 @@ impl Session {
                 }
                 Outcome::Continue
             }
-            Input::Any | Input::Scene(_) => Outcome::Continue,
+            Input::Any | Input::Scene(_) | Input::Notice(_) => Outcome::Continue,
         };
         if let Mode::Overlay(overlay) = &mut self.mode {
             overlay.take_grown(&mut self.grown);
+            overlay.take_new_ideas(&mut self.new_ideas);
         }
         if self.state.now != before || self.auto.is_some() {
             self.keypresses += 1;

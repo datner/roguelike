@@ -351,6 +351,69 @@ pub fn hostile_along(
     Some(at)
 }
 
+/// Sets the player's `skill` (by name) to `level`, as if risen to it: a
+/// frontend's flow test brings an idea to half its requirements. Whether the
+/// skill exists and the player learns.
+pub fn set_skill(state: &mut GameState, skill: &str, level: u32) -> bool {
+    let Some(id) = state.blueprints.skills().id(skill) else {
+        return false;
+    };
+    let player = state.player;
+    let Ok(mut skills) = state.world.get::<&mut crate::entity::Skills>(player) else {
+        return false;
+    };
+    skills.set(id, crate::skill::xp_for(level));
+    true
+}
+
+/// The first dive's sign (a `BlueFlame` of the `FirstSign` vault) on the open
+/// tile furthest from the player along `dir` within `reach`: a frontend's flow
+/// test of the first sign coming into view. Where it lies.
+pub fn lay_sign(state: &mut GameState, dir: (i32, i32), reach: i32) -> Option<(i32, i32)> {
+    let me = crate::fx::player_at(state)?;
+    let mut spot = None;
+    for step in 1..=reach {
+        let at = (me.0 + dir.0 * step, me.1 + dir.1 * step);
+        if !crate::map::Tile::is_open(state.map.get(at.0, at.1)) {
+            break;
+        }
+        spot = Some(at);
+    }
+    let at = spot?;
+    let thing = crate::vault::Thing {
+        blueprint: Some("BlueFlame".into()),
+        ..Default::default()
+    };
+    state
+        .spawn(Spawn::blueprint("BlueFlame").at(at.0, at.1))
+        .ok()?;
+    state.vaults.push(crate::vault::Placed {
+        key: crate::vault::FIRST_DIVE[1].into(),
+        footprint: vec![at],
+        things: vec![(at, thing)],
+    });
+    Some(at)
+}
+
+/// Every creature but the player is gone, as if it had never been: a
+/// frontend's flow test ends a fight without fighting it.
+pub fn clear_creatures(state: &mut GameState) {
+    let gone: Vec<hecs::Entity> = state
+        .world
+        .query::<(
+            hecs::Entity,
+            &crate::entity::Health,
+            &crate::entity::Position,
+        )>()
+        .iter()
+        .filter(|(e, ..)| *e != state.player)
+        .map(|(e, ..)| e)
+        .collect();
+    for entity in gone {
+        let _ = state.world.despawn(entity);
+    }
+}
+
 /// Everything asleep wakes, as if each had been struck.
 pub fn wake_all(state: &mut GameState) {
     let sleepers: Vec<hecs::Entity> = state

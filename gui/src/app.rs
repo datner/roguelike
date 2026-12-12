@@ -11,7 +11,7 @@ use game::{Flicker, render_layers};
 
 use crate::fx::{Effects, draw_sliding};
 use crate::input::{
-    Press, map_cursor, map_game, map_list, map_menu, map_scene, presses, repeating,
+    Press, map_cursor, map_game, map_list, map_menu, map_notice, map_scene, presses, repeating,
 };
 use crate::map_view::{self, Layout};
 use crate::menu_view;
@@ -330,6 +330,7 @@ impl App {
             Keys::Cursor => map_cursor(press).map(Input::Cursor),
             Keys::Any => Some(Input::Any),
             Keys::Scene => Some(Input::Scene(map_scene(press))),
+            Keys::Notice => Some(Input::Notice(map_notice(press))),
         };
         // During a run any key only stops it, mapped or not.
         let input = match (input, session.auto()) {

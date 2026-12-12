@@ -107,7 +107,7 @@ impl Session {
                 OverlayInput::Close => self.mode = Mode::Play,
                 _ => {}
             },
-            Mode::Play | Mode::Aim(_) | Mode::Look(_) | Mode::Scene(_) => {}
+            Mode::Play | Mode::Aim(_) | Mode::Look(_) | Mode::Scene(_) | Mode::Notice(_) => {}
         }
     }
 

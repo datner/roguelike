@@ -25,6 +25,16 @@ A creature at camp needs talking (edition 0.3), and anything the game holds for 
 - [decision] **The log is capped while a scene plays.** The game logs every beat at its start; while the scene plays `Session` shows only the lines before it and the beats up to the current one (`Session::log_played`), so the log fills as he speaks and holds all of it after.
 - [why] The log stays the record of what was said whatever the frontend draws, and a skipped scene leaves the same log as a played one.
 
+## Notices
+
+Added 2026-12-12 with the `notices` plan ([[notices]]): a **notice** (an idea forming, the first sign coming into view) stops play as a scene does, and is presentation by the same rules.
+
+- [decision] **A notice changes no game state.** No entity, command, turn or save; the state after dismissing it equals that of a game that never queued it. Loading never opens one: the ideas a `Session` starts with (`game::ideas`, new game or load) are its baseline (`ideas_seen`).
+- [decision] **`game` says only what `front` cannot know.** `game` pushes `Fx::Sign { at }` where `hint::sight` fires `FirstSign` (once per lineage, as the hint); an idea is a view `front` diffs after each turn, so `game` gets nothing for it.
+- [decision] **`front` owns the queue and the mode.** `Session` queues a `Notice` when its cause happens (`take_fx` for a sign, the end of each `handle` and `auto_step` for an idea) and opens the next as `Mode::Notice` only from `Mode::Play` when the floor is calm: no hostile in view (`game::intents` empty) and the frontend's effects played out, which it says by calling `Session::calm`. Opening one stops a run. `NoticeInput::Finish` (any key) and `Dismiss` (Esc) put it away; every other input is consumed.
+- [decision] **The frontend owns the clock.** Typing and placement are the frontend's (ADR 0022); a key while the words type finishes them and goes no further, as a scene's `Continue` does.
+- [why] The same reasons as the scene: determinism and saves stay untouched, and the flow lives once in `front`.
+
 ## Consequences
 
 Any later scene (another figure's arrival, an ending) is data plus this flow, at no cost to saves or determinism. What a scene cannot do is change the world: a choice in a scene, or a figure who stays and can be talked to, needs game state and a new decision. A test or tool that starts a first life and wants play must skip the scene first (`gui::testing::past_scene`).
@@ -36,3 +46,4 @@ Any later scene (another figure's arrival, an ending) is data plus this flow, at
 - builds_on [[0022-effects-stream]]
 - relates_to [[first-scene]]
 - relates_to [[first-hour]]
+- relates_to [[notices]]

@@ -614,7 +614,9 @@ impl Effects {
                 | Fx::Strike { .. }
                 | Fx::Heard { .. }
                 | Fx::Vanish { .. }
-                | Fx::Ripple { .. } => {}
+                | Fx::Ripple { .. }
+                // The notice shows it (`Mode::Notice`).
+                | Fx::Sign { .. } => {}
             }
         }
     }

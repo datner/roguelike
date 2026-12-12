@@ -229,6 +229,8 @@ pub fn soundings(turn: &[Timed], ear: &Ear, ground: &Grid<Terrain>, still: bool)
             Fx::Grew { .. } => sound(Cue::SkillRises, ear.at, start, Track::Events),
             // Silent: the taking's own line says it; no cue is made for it yet.
             Fx::Vanish { .. } => {}
+            // Silent: a notice's cue is a later plan's (`notices`, Out of scope).
+            Fx::Sign { .. } => {}
         }
     }
     all.sort_by_key(|sounding| sounding.start);

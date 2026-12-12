@@ -3,7 +3,7 @@ title: notices
 permalink: roguelike/plans/notices
 type: plan
 status: open
-open_slices: 3
+open_slices: 2
 ---
 
 # Plan: notices (an idea forming and the first sign, shown in a box)
@@ -50,7 +50,7 @@ would say of it. A key puts it away and play goes on. Nothing in the game's stat
 
 Each slice ends with `scripts/check.sh --changed` green and a commit, and is marked done here first.
 
-### 1. The notice's flow — open (design)
+### 1. The notice's flow — done (design)
 
 Needs: none
 Task: T34

@@ -141,8 +141,8 @@ impl Effects {
                     contact = Some((at, ready + CONTACT, weight));
                     (ready, duration(fx))
                 }
-                // Heard, never shown.
-                Fx::Heard { .. } => continue,
+                // Heard, never shown; a sign is the notice's, not an effect's.
+                Fx::Heard { .. } | Fx::Sign { .. } => continue,
                 // At the contact of the blow that made it (a trip, a shove),
                 // or when the turn's flights have landed (the lance's riders).
                 // Motion off: no burst; the `!` (`hover`) is there at once.

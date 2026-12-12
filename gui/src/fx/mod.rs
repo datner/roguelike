@@ -206,8 +206,8 @@ pub fn duration(fx: &Fx) -> Duration {
             how: Moved::Step, ..
         } => SLIDE,
         Fx::Move { .. } => THROWN,
-        // Heard, never shown.
-        Fx::Heard { .. } => Duration::ZERO,
+        // Heard, never shown; a sign is the notice's.
+        Fx::Heard { .. } | Fx::Sign { .. } => Duration::ZERO,
         Fx::Opened { .. } => OPENED,
         Fx::Grew { .. } => GROWTH,
         Fx::Vanish { .. } => VANISH,

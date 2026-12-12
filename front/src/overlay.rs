@@ -90,6 +90,9 @@ pub struct Overlay {
     /// Skills that rose since the Skills tab was last shown, taken from the
     /// session when it is (`take_grown`): drawn bright and marked "risen".
     grown: BTreeSet<String>,
+    /// Ideas that formed since the Styles tab was last shown, taken from the
+    /// session when it is (`take_new_ideas`): drawn bright and marked "new".
+    new_ideas: BTreeSet<String>,
 }
 
 /// Choosing a carried item for the empty body part `part` (its
@@ -109,6 +112,15 @@ impl Overlay {
             menu: None,
             notice: None,
             grown: BTreeSet::new(),
+            new_ideas: BTreeSet::new(),
+        }
+    }
+
+    /// While the Styles tab is up, takes the ideas that formed out of
+    /// `new_ideas`, the session's: shown once, as `take_grown`.
+    pub fn take_new_ideas(&mut self, new_ideas: &mut BTreeSet<String>) {
+        if self.tab == Tab::Styles {
+            self.new_ideas.append(new_ideas);
         }
     }
 
@@ -187,8 +199,10 @@ impl Overlay {
 
     fn show(&mut self, tab: Tab) {
         let grown = std::mem::take(&mut self.grown);
+        let new_ideas = std::mem::take(&mut self.new_ideas);
         *self = Self::new(tab);
         self.grown = grown;
+        self.new_ideas = new_ideas;
     }
 
     /// The tab `steps` along `TABS` from this one, wrapping.
@@ -536,7 +550,7 @@ impl Overlay {
                 )
             }
             (Tab::Styles, _, _) => {
-                let ways = way_lines(contents, self.selected);
+                let ways = way_lines(contents, self.selected, &self.new_ideas);
                 styles_details = Some(ways.details);
                 (
                     Title::Tabs(Tab::Styles),
@@ -770,7 +784,7 @@ fn skill_lines(
 /// What the player has made of their skills: styles (the selected one
 /// focused), proficiencies, abilities (if any), techniques and half-formed
 /// ideas.
-fn way_lines(contents: &Contents, selected: usize) -> Ways {
+fn way_lines(contents: &Contents, selected: usize, new_ideas: &BTreeSet<String>) -> Ways {
     let none = |text: &str| PanelLine::plain(vec![quiet(format!("  {text}"))]);
     let mut ways = Ways {
         lines: vec![PanelLine::heading("Styles")],
@@ -861,7 +875,16 @@ fn way_lines(contents: &Contents, selected: usize) -> Ways {
                     crate::text::wrap(&format!("\"{t}\""), crate::menu::IDEA_WIDTH - 4, "")
                 })
                 .collect();
-            let row = vec![Seg::Plain("  ? ".to_string()), quiet(text.clone())];
+            // A new idea is bright and marked until the tab has been shown.
+            let row = if new_ideas.contains(&idea.name) {
+                vec![
+                    Seg::Plain("  ? ".to_string()),
+                    Seg::Bright(text.clone()),
+                    quiet("  new"),
+                ]
+            } else {
+                vec![Seg::Plain("  ? ".to_string()), quiet(text.clone())]
+            };
             ways.add(row, || {
                 let mut rows = vec![
                     vec![Seg::Plain("An idea, half-formed".to_string())],
@@ -1019,7 +1042,7 @@ mod tests {
         let mut views = Views::of(&state());
         let trip = views.techniques.first().unwrap().name.clone();
         let text = |views: &Views| -> Vec<String> {
-            way_lines(&views.contents(), 0)
+            way_lines(&views.contents(), 0, &BTreeSet::new())
                 .lines
                 .iter()
                 .map(|line| {
@@ -1201,7 +1224,7 @@ mod tests {
             idea("Brawling", None, vec![("Dodge".into(), 3)]),
         ];
         let contents = views.contents();
-        let ways = way_lines(&contents, way_count(&contents) - 2);
+        let ways = way_lines(&contents, way_count(&contents) - 2, &BTreeSet::new());
         let flat: Vec<String> = ways.lines.iter().map(|l| text::flat(&l.row)).collect();
         let row = flat
             .iter()

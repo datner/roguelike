@@ -87,6 +87,12 @@ pub enum Fx {
         who: SpawnSeq,
         at: (i32, i32),
     },
+    /// The first sign came into view at `at` (the tile of what was seen), as
+    /// its hint fired (`hint::sight`): a frontend points a notice there. Look
+    /// only; pushed once per lineage, as the hint is.
+    Sign {
+        at: (i32, i32),
+    },
 }
 
 /// How far from the player, in tiles as a step counts them, a blow or a death

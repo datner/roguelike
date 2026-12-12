@@ -345,8 +345,9 @@ pub fn windows(ui: &egui::Ui, session: &Session, scrolled: &mut Option<usize>) -
             crate::help::window(ui, *scroll);
             Vec::new()
         }
-        // A scene is no window: `scene::draw` lays it over the map.
-        Mode::Play | Mode::Aim(_) | Mode::Look(_) | Mode::Scene(_) => {
+        // A scene is no window: `scene::draw` lays it over the map; nor is a
+        // notice, drawn over the map too (`notices` slice 2).
+        Mode::Play | Mode::Aim(_) | Mode::Look(_) | Mode::Scene(_) | Mode::Notice(_) => {
             *scrolled = None;
             Vec::new()
         }

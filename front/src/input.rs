@@ -65,6 +65,15 @@ pub enum SceneInput {
     Skip,
 }
 
+/// Input while a notice is up (`session::Mode::Notice`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NoticeInput {
+    /// Any key: finishes the words while they type (the frontend's), then puts it away.
+    Finish,
+    /// Puts it away at once.
+    Dismiss,
+}
+
 /// Title-menu input. Menus are a frontend concern, so this never reaches `game`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MenuInput {
@@ -88,6 +97,7 @@ pub enum Input {
     List(OverlayInput),
     Cursor(AimInput),
     Scene(SceneInput),
+    Notice(NoticeInput),
     /// Walk to this known world tile: a pointer clicking the map.
     TravelTo((i32, i32)),
     /// Any key at all: what the game-over screen waits for.

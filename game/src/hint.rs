@@ -139,8 +139,11 @@ pub(crate) fn sight(state: &mut GameState) {
     if pending(state, Trigger::Outnumbered) && crate::combat::outnumbered(state, state.player) > 0 {
         fire(state, Trigger::Outnumbered);
     }
-    if pending(state, Trigger::FirstSign) && crate::vault::sign_in_view(state) {
+    if pending(state, Trigger::FirstSign)
+        && let Some(at) = crate::vault::sign_seen(state)
+    {
         fire(state, Trigger::FirstSign);
+        state.fx.push(crate::fx::Fx::Sign { at });
     }
 }
 
@@ -237,9 +240,15 @@ mod tests {
                 },
             )],
         }];
+        crate::fx::take_fx(&mut state);
         look(&mut state);
         look(&mut state);
         assert_eq!(shown(&state, Trigger::FirstSign), 1);
+        let signs: Vec<_> = crate::fx::take_fx(&mut state)
+            .into_iter()
+            .filter(|fx| matches!(fx, crate::fx::Fx::Sign { .. }))
+            .collect();
+        assert_eq!(signs, vec![crate::fx::Fx::Sign { at: (3, 1) }]);
     }
 
     #[test]

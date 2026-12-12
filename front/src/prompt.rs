@@ -2,7 +2,7 @@
 
 use game::{InputEvent, Underfoot};
 
-use crate::input::{AimInput, Input, OverlayInput, SceneInput};
+use crate::input::{AimInput, Input, NoticeInput, OverlayInput, SceneInput};
 use crate::session::Mode;
 
 /// The most prompts the status line is offered.
@@ -36,6 +36,10 @@ pub fn prompts(mode: &Mode, here: &Underfoot, dead: bool) -> Vec<Prompt> {
         Mode::Scene(_) => vec![
             prompt(Input::Scene(SceneInput::Continue), "continue"),
             prompt(Input::Scene(SceneInput::Skip), "skip"),
+        ],
+        Mode::Notice(_) => vec![
+            prompt(Input::Notice(NoticeInput::Finish), "put away"),
+            prompt(Input::Notice(NoticeInput::Dismiss), "dismiss"),
         ],
         _ => vec![
             prompt(Input::List(OverlayInput::Select), "choose"),
