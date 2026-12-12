@@ -33,6 +33,10 @@
  *   slice 4: 27 lookups before writing four decisions the block had already
  *   answered, while the owner's questions waited. A codemode call is one call:
  *   batching lookups is what the owner wants.
+ * - a subagent (no tier, no UI: the `subagent` tool runs `pi -p` with
+ *   read-only tools) gets SUBAGENT_LOOKUPS instead: it can never edit, so
+ *   the main session's five ended every explorer of the RON survey
+ *   (2026-12-12) before it reported. Past them the turn ends the same way.
  *
  * A hook that cannot run (no jq, no script) fails open, as the hooks do;
  * a pi extension error would block every call, which is worse.
@@ -57,6 +61,8 @@ const ORIENTATION_NUDGE = 15;
 const MAIN_LOOKUPS = 5;
 /** Past this many, a note rides on each result. */
 const MAIN_NUDGE = 3;
+/** A read-only subagent's calls before its turn ends: room to explore, a stop for a loop. */
+const SUBAGENT_LOOKUPS = 30;
 
 /** Whether `file` is a project file: inside `root`, not a scratch path. */
 function inProject(root: string, file: string | undefined): boolean {
@@ -256,11 +262,15 @@ export default function guardsExtension(pi: ExtensionAPI) {
     ) {
       // A codemode call is one call: its nested tools.* calls never count.
       counts = "lookups";
-      if (lookups + 1 > MAIN_LOOKUPS)
+      // No UI means print mode: the subagent tool's `pi -p`, never the owner's session.
+      const limit = ctx.hasUI ? MAIN_LOOKUPS : SUBAGENT_LOOKUPS;
+      if (lookups + 1 > limit)
         return {
           block: true,
           terminate: true,
-          reason: `${MAIN_LOOKUPS} calls since the owner's last message with no edit to a project file. The turn ends here: tell the owner what you found and what you will write, or the one question you need answered.`,
+          reason: ctx.hasUI
+            ? `${MAIN_LOOKUPS} calls since the owner's last message with no edit to a project file. The turn ends here: tell the owner what you found and what you will write, or the one question you need answered.`
+            : `${SUBAGENT_LOOKUPS} calls, the subagent budget. The turn ends here: report what you found and what is still open.`,
         };
     }
 
@@ -310,7 +320,7 @@ export default function guardsExtension(pi: ExtensionAPI) {
     const nudge =
       tier && codemodes === 0 && !edited && calls >= ORIENTATION_NUDGE
         ? `\n[guards] ${calls} calls, no edit yet (stop at ${ORIENTATION_CALLS[tier]}). A question that needs a decision, not a lookup, is a tsk block now; more reading will not settle it.`
-        : !tier && codemodes === 0 && lookups >= MAIN_NUDGE && lookups <= MAIN_LOOKUPS
+        : !tier && ctx.hasUI && codemodes === 0 && lookups >= MAIN_NUDGE && lookups <= MAIN_LOOKUPS
           ? `\n[guards] ${lookups} of ${MAIN_LOOKUPS} calls with no edit since the owner's message. If no line you are about to write depends on the next lookup, write now.`
           : undefined;
     // An rg for a Rust definition: the rg runs, and its result carries the
