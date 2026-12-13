@@ -62,6 +62,17 @@ Checked and kept: the rest of the strings in `front/src` (menu, title, session, 
 
 Read 172 lines (every `log.push` and `Subject::sentence` in `game/src`), kept 169, changed 3. Lines only a spell school, a native, the Castle or crafting at camp can produce were read for the exclamation mark and the folk name only.
 
+## log-reading: harm and merged lines
+
+| Where | Before | After |
+| --- | --- | --- |
+| A blow's harm (`game/src/damage.rs`) | The goblin takes 3 damage. | The goblin's knife cuts you for 3. (the weapon's name, then the damage type's verb from `data/damage.ron`; "blow" with nothing wielded) |
+| A missile's or spell's harm | The goblin takes 3 damage. | Your shot pierces the goblin for 2. / Your spell hurts the goblin for 3. |
+| A lasting effect's harm | You take 1 damage. | You bleed for 1. (the effect's `Verb`) |
+| Harm with no source (a fall) | You take 3 damage. | unchanged |
+| A stagger and the opening after it | The goblin brute staggers. It starts reeling. | The goblin brute staggers and starts reeling. (clauses of one subject join with "and") |
+| Equal lines in a row | You wait. You wait. | You wait. ×2 |
+
 ## Play fixes
 
 | Where | Before | After |

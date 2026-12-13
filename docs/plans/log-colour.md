@@ -10,6 +10,8 @@ open_slices: 0
 Summary: Each log line gets a line class (hurt, struck, missed, opening, status, death, growth, hint) that the gui draws in its own colour and, for the ones that matter most, on a background band; a three-lane rail in the strip's left gutter draws what caused what, git-history style, with the actor's glyph where a chain starts; new lines lift and settle; and a long line wraps instead of ending in `...`.
 Read first: `front/CLAUDE.md`, `gui/CLAUDE.md`, the `add-ui` skill, `docs/plans/log-scroll.md` (Decisions), `docs/plans/legibility.md` (slice 2), ADR 0037 and 0038 (Action, Cause, `Turn`), `docs/look.md` (Rules of the look, Ash, Motion).
 
+> Superseded in part by `log-reading`: the rail, its lanes and the lasting thread are gone from `front` and `gui`; the classes, bands, palette, wrapping and lift stay.
+
 ## Goal
 
 The owner: "a splash of colour to the logs, and some relational connection, maybe inspired by git
