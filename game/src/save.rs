@@ -404,9 +404,18 @@ fn write(state: &GameState) -> Result<String, SaveError> {
 /// The format version `text` was saved in, read without loading the rest,
 /// or `None` if it is not a save.
 pub fn version(text: &str) -> Option<u32> {
-    ron::from_str::<Header>(text)
-        .ok()
-        .map(|header| header.version)
+    header(text).ok().map(|header| header.version)
+}
+
+/// Parses only the text up to the first field's end: `to_ron` writes
+/// `version` first. Letting serde skip the rest instead is quadratic in ron
+/// 0.12 (each skipped number scans the remaining text for `..`), and cost
+/// most of a load.
+fn header(text: &str) -> Result<Header, ron::error::SpannedError> {
+    match text.find(',') {
+        Some(first) => ron::from_str(&format!("{})", &text[..first])),
+        None => ron::from_str(text),
+    }
 }
 
 /// Rebuilds a `GameState` from `to_ron` output, resolving blueprint names
@@ -417,7 +426,7 @@ pub fn from_ron(text: &str, blueprints: Blueprints) -> Result<GameState, LoadErr
 }
 
 fn read(text: &str, blueprints: Blueprints) -> Result<GameState, LoadError> {
-    let header: Header = ron::from_str(text).map_err(LoadError::Parse)?;
+    let header = header(text).map_err(LoadError::Parse)?;
     if header.version != SAVE_VERSION {
         return Err(LoadError::Version {
             found: header.version,
