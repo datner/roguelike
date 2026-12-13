@@ -589,7 +589,7 @@ From the owner's 2026-12-12 ask ("ideas and signs are often missed, they should 
 
 `dungeon-identity` (0.1, plan 4) is written (`docs/plans/dungeon-identity.md`: slices 1 and 3–6 `development`, 2 `design`; 1, 2 and 3 in any order, 4 after 1, 5 after 1–3, 6 last); dispatch it on a Sonnet main session. Darkness as a trade is split from it into `darkness`, written (`docs/plans/darkness.md`: slices 1 and 3 `design`, 2, 4 and 5 `development`; 2, 3 and 4 after 1, 5 last; the owner, 2026-12-13: eyes differ by creature, 1–2 tiles to 8 in the dark; a glimpsed light draws, repels or is ignored by kind, goblins taking a far light for their scout's; a douse/light action; very dark).
 
-From the owner's 2026-12-13 ask ("the giant list is not working": not knowing what is carried, scrolling to the bottom for what was crafted, not seeing what a thing can do): `pack` is written (`docs/plans/pack.md`: slice 1 `development`, 2 `design`, 3 `development` (colour, the owner's ask), in order). It touches only `front` and `gui`, so it runs beside `darkness`.
+From the owner's 2026-12-13 ask ("the giant list is not working": not knowing what is carried, scrolling to the bottom for what was crafted, not seeing what a thing can do): `pack` is done (`docs/plans/pack.md`, built 2026-12-13): stacks under ruled sections, `new` tags, each row's verbs, details beside a wider list.
 
 ## Relations
 - builds_on [[gdd]]

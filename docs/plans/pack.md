@@ -2,12 +2,12 @@
 permalink: roguelike/plans/pack
 title: pack
 type: plan
-status: open
-open_slices: 3
+status: done
+open_slices: 0
 ---
 
 # Plan: pack — an inventory you can read at a glance
-Summary: The Inventory tab shows what is carried as stacked rows under sections (New, Gear, Ammunition, Reading, Tools, Materials, Other), what was gained since it was last opened on top, and each row's verbs beside its name, so the player knows what they have and what they can do with it without scrolling or selecting.
+Summary: The Inventory tab shows what is carried as stacked rows under ruled section headings (Gear, Ammunition, Reading, Tools, Materials, Other), what was gained since it was last opened tagged `new` and first in its section, each row's verbs beside its name, and the focused row's details beside the list, so the player knows what they have and what they can do with it without scrolling or selecting.
 Read first: `docs/gdd.md` (Interface), `front/CLAUDE.md`, `docs/look.md` (Rules of the look 8 and 9; Rulings, the log's colour), ADR 0010, ADR 0021, ADR 0032, `docs/plans/salvage.md` (Decisions: The key), the `add-ui` skill.
 
 ## Goal
@@ -27,27 +27,31 @@ they are, apart from one flag on `ItemView`.
 
 ## Decisions
 
-- [decision] **A pack row** is what the Inventory tab lists: one or more carried items shown as one line. `front/src/pack.rs` builds them from `Contents.inventory` and the overlay's set of new items: `pub fn rows(items: &[ItemView], new: &BTreeSet<ItemRef>) -> Vec<PackRow>`, `pub struct PackRow { pub items: Vec<ItemRef>, pub view: ItemView, pub section: Section }` (`view` is the first item's; `items.len()` is the count).
+- [decision] **A pack row** is what the Inventory tab lists: one or more carried items shown as one line. `front/src/pack.rs` builds them from `Contents.inventory` and the overlay's set of new items: `pub fn rows(items: &[ItemView], new: &BTreeSet<ItemRef>) -> Vec<PackRow>`, `pub struct PackRow { pub items: Vec<ItemRef>, pub view: ItemView, pub section: Section, pub new: bool }` (`view` is the first item's; `items.len()` is the count).
 - [decision] **Stacking**: two items share a row when their `ItemView`s are equal in every field but `item`, and both are new or both are not. A quiver with 12 arrows and one with 20 differ in `note`, so they stay apart; that is right, because they are different things to pick.
 - [why] Stacks are built from the view, not from game state: the world keeps one entity per item (ADR 0010), so saves, commands and determinism are untouched, and a row acts on its first `ItemRef`.
 - [decision] **Acting on a stack acts on one item**, the row's first (`items[0]`): `d` drops one sapling, `x` takes one bow apart. Equip, study, use, nock, quiver and take apart already take one item.
-- [decision] **Sections**, in this order, each under a `LineKind::Heading` line, with empty ones left out: `New`, `Gear`, `Ammunition`, `Reading`, `Tools`, `Materials`, `Other`. A row's section is the first that matches: `New` if its items are new; `Ammunition` if `ammo`; `Gear` if `fits` is some; `Reading` if `lesson`; `Tools` if `usable`; `Materials` if `material`; otherwise `Other`. Ammunition comes before Gear, so arrows are never counted as gear. Inside a section, rows keep pickup order (the order of their first item in `inventory_view`).
+- [decision] **Sections**, in this order, each under a `LineKind::Heading` line, with empty ones left out: `Gear`, `Ammunition`, `Reading`, `Tools`, `Materials`, `Other`. A row's section is the first that matches: `Ammunition` if `ammo`; `Gear` if `fits` is some; `Reading` if `lesson`; `Tools` if `usable`; `Materials` if `material`; otherwise `Other`. Ammunition comes before Gear, so arrows are never counted as gear. Inside a section, new rows come first, then pickup order (the order of their first item in `inventory_view`).
 - [why] A section comes from the parts an item already has, so new content sorts itself (ADR 0004), and the headings answer "what do I have" without the player reading every row.
 - [decision] **`ItemView.material: bool`** (the item has a `Material` part), its own field beside `salvage` (one concern per field, as salvage ruled). It is the only change to `game`.
-- [decision] **New** means gained since the Inventory tab was last shown. `Session` keeps `pack_seen: BTreeSet<ItemRef>`, filled with everything carried when the session is made or loaded, so a loaded game shows nothing as new. When it makes an `Overlay`, it hands over `new = carried − pack_seen` (`Overlay::with_new`) and sets `pack_seen = carried`. This is not saved; it is the same kind of state as `grown`.
-- [why] A New section at the top fixes "scroll to what I crafted" at its cause, for picked-up finds as well. It needs no new key, and it empties itself the next time the tab is opened.
-- [decision] **The row**: glyph, name, `×N` (quiet) when the stack holds more than one, the note as today, then the row's verbs in a quiet column. Every row in the panel starts its verb column at the same place: two spaces after the longest name part. The verbs are `Overlay::actions` for that row, without `Drop` (every row has it), lowercased and joined with ` · `, e.g. `) crude bow ×2   equip · take apart`. A row with no verb but Drop shows none.
+- [decision] **New** means gained since the Inventory tab was last shown. `Session` keeps `pack_seen: BTreeSet<ItemRef>`, filled with everything carried when the session is made or loaded, so a loaded game shows nothing as new. When the Inventory tab is shown, the session hands over `new = carried − pack_seen` (`Overlay::take_new_items`, beside `take_new_ideas`) and sets `pack_seen = carried`. This is not saved; it is the same kind of state as `grown`.
+- [decision] **New is a tag, not a section** (the owner, on the first shot: "`new` should be a tag added to a list item, not a category by itself"): a new row stays in its own section, first in it, its name followed by `new` in the growth green. A new item never stacks with an old one, so the tag marks exactly what was gained.
+- [why] Listing a gained thing first in its section fixes "scroll to what I crafted" at its cause, for picked-up finds as well, without hiding what kind of thing it is. It needs no new key, and the tag clears itself the next time the tab is opened.
+- [decision] **The row**: indented two cells under its heading; glyph, name, `×N` (quiet) when the stack holds more than one, the note as today, the `new` tag, then the row's verbs in a quiet column. Every row in the panel starts its verb column at the same place: `text::VERB_GAP` (four) spaces after the longest name part. The verbs are `Overlay::actions` for that row, without `Drop` (every row has it), lowercased and joined with ` · `, e.g. `) crude bow ×2   equip · take apart`. A row with no verb but Drop shows none. Equip is offered only on a thing that fits and is not ammunition, so a row never names an action the game would refuse.
 - [why] The verbs are the same words as the Enter menu and the hint line, from the same function, so the three can't disagree. Keys stay on the hint line (it already shows the focused row's) so the rows stay short.
-- [decision] **Colour** (the owner, 2026-12-13: "add a bit of colour"). Three places, and no more: (a) each section heading in its own tone; (b) a row's name in the item's own colour (`ItemView.fg`, already graded by the phase, ADR 0032), not only its glyph; (c) the New heading, and a New row's `new` tag, in the growth green the log already uses (`theme::class_style(LineClass::Growth)`'s band hue, as text). The count, the note and the verbs stay quiet; the box, its title and the hint line stay chrome (look rule 9). The selected row keeps drawing as every selected row does.
-- [decision] **Tones are named in `front`, coloured in `gui`**: `front::text::Seg` gains `Tone(String, Tone)` (a word whose meaning picks its colour) and `Coloured(String, Rgb)` (a name in its thing's own colour, as `Glyph` is for one char), and `front::text::Tone` has one variant per `pack::Section` (`New`, `Gear`, `Ammunition`, `Reading`, `Tools`, `Materials`, `Other`). `gui/src/theme.rs` gains `pub const fn tone(tone: Tone) -> Color32`. Hues: New the growth green; Gear iron grey-blue; Ammunition rust; Reading parchment; Tools olive; Materials clay; Other `FG`. Every tone is muted (no channel above 220) and readable on black.
-- [why] Front decides what a word means, gui how it looks, as with `Marked` and `Styled` (ADR 0021). The headings are what the player reads to know what they have, so colour on them is the game speaking, which rule 8 allows, not decoration; the item's own colour ties a row to the thing on the map.
+- [decision] **Headings read as dividers, never as rows** (the owner, on the first shot: the headings "read exactly like an inventory line"): a heading is a rule of box characters in its section's tone, `── Gear ──────`, spanning the name and verb columns, with a blank line before every heading but the first.
+- [decision] **Air between rows** (the owner: "vertical breathing room"): the Inventory tab's lines are drawn half a cell apart (`PanelView.wide`, `gui/src/modes.rs`).
+- [decision] **Details beside the list** (the owner: "move the description part to the right side … you can make the panel wider"): with `PanelView.wide`, the panel is `WIDE` (92) cells, the list `LIST` (54) of them, and the focused row's details fill a column right of it as tall as the list; a stack's details add `carrying N`. Every other tab, the chooser and help keep the 56-cell panel with details below.
+- [decision] **Colour** (the owner, 2026-12-13: "add a bit of colour"). Three places, and no more: (a) each section heading in its own tone; (b) a row's glyph in the item's own colour (`ItemView.fg`, already graded by the phase, ADR 0032), its name plain, so colour on a row never makes it read as a heading; (c) a new row's `new` tag in the growth green the log already uses. The count, the note and the verbs stay quiet; the box, its title and the hint line stay chrome (look rule 9). The selected row keeps drawing as every selected row does.
+- [decision] **Tones are named in `front`, coloured in `gui`**: `front::text::Seg` gains `Tone(String, Tone)` (a word whose meaning picks its colour) and `Coloured(String, Rgb)` (a name in its thing's own colour, as `Glyph` is for one char), and `front::text::Tone` has one variant per `pack::Section` (`Gear`, `Ammunition`, `Reading`, `Tools`, `Materials`, `Other`) and `New` for the tag. `gui/src/theme.rs` gains `pub const fn tone(tone: Tone) -> Color32`. Hues: New the growth green; Gear iron grey-blue; Ammunition rust; Reading parchment; Tools olive; Materials clay; Other `FG`. Every tone is muted (no channel above 220) and readable on black.
+- [why] Front decides what a word means, gui how it looks, as with `Marked` and `Styled` (ADR 0021). The headings are what the player reads to know what they have, so colour on them is the game speaking, which rule 8 allows, not decoration; the glyph's own colour ties a row to the thing on the map.
 - [decision] **`Overlay::actions` takes the row, not an index into `contents.inventory`**: `fn item_actions(view: &ItemView) -> Vec<(&'static str, OverlayInput)>`, used by `actions` for the focused row and by the row builder for each row.
 - [decision] **Moving between sections**: `[` and `]` move the focus to the first row of the previous or next section (`OverlayInput::PreviousSection` / `NextSection`), staying put at either end. The hint line on the Inventory tab gains `[ ] section` as its own segment.
 - [decision] **What stays**: the Equipment tab's "Equip on …" chooser keeps one row per fitting item (`fitting`, no stacking), and the details pane shows the focused row's `view` as it does now.
 
 ## Slices
 
-### 1. Pack rows — open (development)
+### 1. Pack rows — done (development)
 Needs: none
 Scout: `scripts/item.sh --range ItemView inventory_view game/src/view.rs`; `scripts/item.sh --range actions item_lines front/src/overlay.rs`
 
@@ -61,7 +65,7 @@ Scout: `scripts/item.sh --range ItemView inventory_view game/src/view.rs`; `scri
 
 Done when: `cargo test -p front pack` passes, `scripts/check.sh --changed` is green, the slice is marked done and committed.
 
-### 2. The Inventory tab shows pack rows — open (design)
+### 2. The Inventory tab shows pack rows — done (design)
 Needs: 1
 Scout: `scripts/item.sh --range Overlay handle_inventory run_inventory view details actions item_lines move_selection front/src/overlay.rs`; `scripts/item.sh --range item front/src/text.rs`; `rg -n "Overlay::new" front/src`; `rg -n "grown" front/src/session/mod.rs`
 
@@ -76,7 +80,9 @@ Scout: `scripts/item.sh --range Overlay handle_inventory run_inventory view deta
 
 Done when: the session tests above pass, `scripts/shots.sh --check` passes with the updated references committed, `scripts/check.sh --changed` is green, the slice is marked done and committed.
 
-### 3. Colour — open (development)
+### 3. Colour — done (development)
+
+Built with slices 1 and 2 in the main session at the owner's ask ("implement the whole thing right here right now"); the shots were judged by the owner, and Decisions record the four rulings they gave (New as a tag, headings as rules, air between rows, details beside the list).
 Needs: 2
 Scout: `scripts/item.sh --range Seg flat item front/src/text.rs`; `scripts/item.sh --range job gui/src/panels.rs`; `scripts/item.sh --range class_style gui/src/theme.rs`; `rg -n "LineKind::Heading" gui/src/modes.rs`; `rg -n "Seg::Styled" front/src gui/src`
 

@@ -467,6 +467,7 @@ The experiment of this game is a system as interconnected as possible. This tabl
   | Rest budget, current phase | Status line |
   | Phases, the wheel as known | Camp, before a dive |
   | Crafting, worth | Recipe list; the stash |
+  | Carried things | Inventory tab: sections, stacks, `new` first, each row's verbs |
   | Judgement, renown | Camp: what is said of you and why |
   | Beliefs, standing | Looking at a person |
   | Legacy | The arrival lines; "Since Ana's time…"; the Fallen list |

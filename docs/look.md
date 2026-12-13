@@ -271,6 +271,9 @@ The owner, 2026-11-16, on the first mock shots (full text: plan `look`, Decision
 - **The log may carry colour, even in the Stillness** (the owner's ask, 2026-11-29, plan
   `log-colour`): log lines are the game speaking (rule 8), so their class colours and bands are
   allowed; the box, its title and the rail are chrome and stay plain (rule 9).
+- **The inventory may carry colour** (the owner's ask, 2026-12-13, plan `pack`): section headings
+  are rules in their tone, glyphs in the item's colour, the `new` tag in the growth green; names,
+  the box, its title and the hint stay plain (rule 9), so a row never reads as a heading.
 - **Fire leans its light** (the owner, 2026-12-01, plan `fixed-lights`, slice 2, second try): the
   first try, a half-tile sway, was "exactly identical" and "not organic at all"; the lean, lobes
   and heart-weighted swing in "Fire moves its light" above are ruled as built: "This is good,
