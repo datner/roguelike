@@ -101,6 +101,8 @@ macro_rules! with_components {
                 Descends,
                 /// Laid-thing part: while it `Lasts`, its tile blocks sight.
                 Obscures,
+                /// Light part: it burns steady, not as a flame.
+                Steady,
             ],
             state_markers: [Dead, Found, Sprinting, Dozing, Noted, Left, Steadied],
             resolved: [
@@ -743,6 +745,8 @@ pub enum PartKind {
     Back,
     Hand,
     Feet,
+    /// A talisman hangs here: worn, not held, so the hands stay free.
+    Neck,
 }
 
 impl PartKind {
@@ -754,6 +758,7 @@ impl PartKind {
             PartKind::Back => "back",
             PartKind::Hand => "hand",
             PartKind::Feet => "feet",
+            PartKind::Neck => "neck",
         }
     }
 }
@@ -1192,6 +1197,13 @@ pub struct Light {
     pub tint: Rgb,
     pub tint_bp: u32,
 }
+
+/// On a light: it burns steady, not as a flame. Its pool never flickers,
+/// sways or leans, it sheds no embers, and held by the player it keeps its
+/// own colour where a flame takes the phase's (a talisman's white light is
+/// not fire).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Steady;
 
 /// What a creature has learned: XP per skill, sorted by id (ADR 0017).
 /// Levels are derived (`skill::level`), never stored. Built from

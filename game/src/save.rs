@@ -17,8 +17,8 @@ use crate::entity::{
     Ability, Attuned, Bar, Blow, Called, Crumbles, Dash, Deepest, Delivers, Descends, Epitaph,
     Giver, Hazard, Keepsake, Lasts, Lays, Ledger, Lesson, Loose, Made, Material, Memoir, Natural,
     Note, Obscures, OffBalance, Offered, Origin, Performed, Pronoun, Quality, Recipes, Relic,
-    Revealed, Reveals, Salvage, Shatters, Sighted, Stamina, Stashed, Stock, Studied, Teaches,
-    Technique, TechniqueAi, Verb, Workable, Yields,
+    Revealed, Reveals, Salvage, Shatters, Sighted, Stamina, Stashed, Steady, Stock, Studied,
+    Teaches, Technique, TechniqueAi, Verb, Workable, Yields,
 };
 use crate::entity::{
     Ammo, Appearance, Area, Armor, Attachments, Binding, Blast, Bleeding, BlocksMovement,

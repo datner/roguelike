@@ -1,0 +1,19 @@
+// Worn on the neck, a light that leaves both hands free (the duelist's,
+// docs/plans/darkness.md). It is no flame: it burns steady, never flickers,
+// and its light is white, neither a torch's orange nor a cold blue.
+// [Claude] draft: radius, tint and strength.
+(
+    components: [
+        Name("talisman of light"),
+        Appearance(glyph: '"', fg: (245, 238, 222), bg: (0, 0, 0)),
+        Item,
+        // An origin's, never found lying about (for now).
+        Keepsake,
+        Equippable(part: Neck),
+        // Smaller than a torch's 11: the price of a free hand. The tint is a
+        // warm white (red above green above blue, all high), so it reads as
+        // daylight-white, never blue-cold.
+        Light(radius: 8, tint: (255, 240, 215), tint_bp: 3000),
+        Steady,
+    ],
+)

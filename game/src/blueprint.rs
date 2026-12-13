@@ -30,8 +30,8 @@ use crate::entity::{
     Ability, Called, Crumbles, Delivers, Descends, Desperate, Draws, Eyes, Hardiness, Hazard, Held,
     Holds, Keepsake, Lasts, Lays, Made, Material, Natural, Note, Obscures, OffBalance, Offered,
     Opportunist, Quiet, Rallies, Recipes, Relic, Ripples, Roams, Salvage, Shatters, Skirmish,
-    Skittish, Sleeps, SpellRiders, SprintAi, Stock, Stumbles, TakesCover, Teaches, TechniqueAi,
-    Unwatched, Verb, WindUp, Workable, Yields,
+    Skittish, Sleeps, SpellRiders, SprintAi, Steady, Stock, Stumbles, TakesCover, Teaches,
+    TechniqueAi, Unwatched, Verb, WindUp, Workable, Yields,
 };
 use crate::entity::{
     Ammo, Appearance, Area, Armor, Binding, Blast, Bleeding, BlocksMovement, BloodCasting, Blow,

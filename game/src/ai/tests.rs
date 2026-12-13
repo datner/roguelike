@@ -1799,6 +1799,36 @@ fn with_no_light_the_player_sees_only_their_dark_sight_and_lit_tiles() {
 }
 
 #[test]
+fn the_duelists_talisman_lights_steady_and_white_with_the_off_hand_free() {
+    let data = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
+    let mut state = GameState::new_as(7, data, Some("Duelist")).unwrap();
+    let (light, steady) = crate::fov::held(&state.world, state.player).expect("a light");
+    assert!(steady, "no flame: it never flickers");
+    let crate::Rgb(r, g, b) = light.tint;
+    assert!(
+        r >= g && g >= b,
+        "warm-to-neutral, never blue: {:?}",
+        light.tint
+    );
+    assert!(b >= 180, "white, not orange: {:?}", light.tint);
+    let hands_free = crate::equipment::equipped(&state.world, state.player)
+        .into_iter()
+        .filter(|(item, _)| state.world.satisfies::<&crate::entity::Light>(*item))
+        .all(|(item, _)| {
+            state
+                .world
+                .get::<&crate::entity::Equippable>(item)
+                .unwrap()
+                .part
+                != crate::entity::PartKind::Hand
+        });
+    assert!(hands_free, "the light is worn, not held");
+    fov::update(&mut state);
+    let at = *state.world.get::<&Position>(state.player).unwrap();
+    assert!(state.memory.lit.get(at.x, at.y) == Some(&true));
+}
+
+#[test]
 fn a_save_keeps_the_line_and_the_lit_tiles() {
     let mut state = dark_hall();
     state

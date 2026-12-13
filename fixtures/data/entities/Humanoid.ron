@@ -11,6 +11,8 @@
             (kind: Hand, name: "right hand"),
             (kind: Hand, name: "left hand"),
             (kind: Feet, name: "feet"),
+            // Last: parts are referred to by index, so a new one goes at the end.
+            (kind: Neck, name: "neck"),
         ]),
     ],
 )

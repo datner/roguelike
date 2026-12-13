@@ -51,10 +51,18 @@ pub(crate) struct Sight<'a> {
 
 /// The brightest light `holder` has equipped, if any.
 pub(crate) fn held_light(world: &World, holder: Entity) -> Option<Light> {
+    held(world, holder).map(|(light, _)| light)
+}
+
+/// The brightest light `holder` has equipped and whether it burns `Steady`.
+pub(crate) fn held(world: &World, holder: Entity) -> Option<(Light, bool)> {
     equipment::equipped(world, holder)
         .into_iter()
-        .filter_map(|(item, _)| world.get::<&Light>(item).ok().map(|light| *light))
-        .max_by_key(|light| light.radius)
+        .filter_map(|(item, _)| {
+            let light = *world.get::<&Light>(item).ok()?;
+            Some((light, world.satisfies::<&crate::entity::Steady>(item)))
+        })
+        .max_by_key(|(light, _)| light.radius)
 }
 
 /// How far round them the player sees the ground: the reach of the light

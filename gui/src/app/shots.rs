@@ -14,7 +14,7 @@ use crate::testing::{
 use super::*;
 
 /// Every shot, in the order they render.
-const SHOTS: [&str; 54] = [
+const SHOTS: [&str; 55] = [
     "menu",
     "origins",
     "play",
@@ -34,6 +34,7 @@ const SHOTS: [&str; 54] = [
     "craft",
     "making",
     "floor",
+    "talisman",
     "light",
     "sway",
     "castle",
@@ -579,6 +580,8 @@ fn scene(name: &str) -> Harness<'static, App> {
         "spells" => window_as("shot-spells", "HedgeMage"),
         "styles" => window_as("shot-styles", "PitFighter"),
         "skills" => window_as("shot-skills", "PitFighter"),
+        // The duelist's steady white light, not a torch's (docs/plans/darkness.md).
+        "talisman" => window_as("shot-talisman", "Duelist"),
         _ => window(&format!("shot-{name}")),
     };
     harness.state_mut().started = start;
@@ -616,7 +619,7 @@ fn scene(name: &str) -> Harness<'static, App> {
             press_key(&mut harness, egui::Key::ArrowDown);
         }
         // Along the clearing's row 4 to the camp's entrance (data/camp.ron), then down.
-        "floor" => type_text(&mut harness, &format!("kk{}k>", "l".repeat(22))),
+        "floor" | "talisman" => type_text(&mut harness, &format!("kk{}k>", "l".repeat(22))),
         // The same, west to the castle's entrance.
         "castle" => type_text(&mut harness, &format!("kk{}kh>", "h".repeat(14))),
         "effects" => {

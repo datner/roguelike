@@ -1,5 +1,6 @@
 // The duelist: a rapier and an empty off hand, fencing already under way.
-// No ability: the style is its head start (`data/origins.ron`).
+// No ability: the style is its head start (`data/origins.ron`). Its light
+// hangs on the neck (TalismanOfLight), so no torch takes the off hand.
 (
     inherits: "Player",
     components: [
@@ -11,6 +12,7 @@
             "Fencing": 1,
         }),
     ],
-    equipment: ["Rapier"],
+    // The talisman lights the way and leaves the off hand empty.
+    equipment: ["Rapier", "TalismanOfLight"],
     techniques: ["Trip"],
 )

@@ -336,14 +336,16 @@ fn pool(state: &GameState, flicker: Flicker) -> impl Fn(i32, i32) -> Option<(Lit
     let colours = crate::phase::palette(state);
     let mut lit: BTreeMap<(i32, i32), Mix> = BTreeMap::new();
     for source in sources(state) {
-        let own = if source.held_by_player {
+        let own = if source.steady {
+            Flicker::REST
+        } else if source.held_by_player {
             flicker
         } else {
             flicker.of(source.seq.0)
         };
-        // The player's held light takes the phase's colour; any other
-        // shines in its own (a blue flame is blue).
-        let tint = if source.held_by_player {
+        // The player's held flame takes the phase's colour; any other light,
+        // and a steady one, shines in its own (a blue flame is blue).
+        let tint = if source.held_by_player && !source.steady {
             own.colour(&colours)
         } else {
             source.light.tint
@@ -449,6 +451,8 @@ pub(crate) struct Source {
     pub at: Position,
     pub seq: SpawnSeq,
     pub held_by_player: bool,
+    /// It burns `Steady`: no flicker, no sway, its own colour, no embers.
+    pub steady: bool,
 }
 
 /// Every light in the world, by `SpawnSeq`: whatever has a `Position` and a
@@ -457,13 +461,14 @@ pub(crate) struct Source {
 pub(crate) fn sources(state: &GameState) -> Vec<Source> {
     let mut found: Vec<Source> = state
         .world
-        .query::<(&Position, &Light, &SpawnSeq)>()
+        .query::<(&Position, &Light, &SpawnSeq, Option<&crate::entity::Steady>)>()
         .iter()
-        .map(|(at, light, seq)| Source {
+        .map(|(at, light, seq, steady)| Source {
             light: *light,
             at: *at,
             seq: *seq,
             held_by_player: false,
+            steady: steady.is_some(),
         })
         .collect();
     let holders: Vec<(Entity, Position, SpawnSeq)> = state
@@ -478,7 +483,7 @@ pub(crate) fn sources(state: &GameState) -> Vec<Source> {
         _ => None,
     });
     for (who, at, seq) in holders {
-        let Some(mut light) = fov::held_light(&state.world, who) else {
+        let Some((mut light, steady)) = fov::held(&state.world, who) else {
             continue;
         };
         let held_by_player = who == state.player;
@@ -491,6 +496,7 @@ pub(crate) fn sources(state: &GameState) -> Vec<Source> {
             at,
             seq,
             held_by_player,
+            steady,
         });
     }
     found.sort_by_key(|source| source.seq.0);
@@ -694,7 +700,9 @@ pub struct Flame {
 fn flames(state: &GameState, view: &crate::Camera, held_tint: Rgb) -> Vec<Flame> {
     sources(state)
         .into_iter()
-        .filter(|source| state.memory.visible.get(source.at.x, source.at.y) == Some(&true))
+        .filter(|source| {
+            !source.steady && state.memory.visible.get(source.at.x, source.at.y) == Some(&true)
+        })
         .filter_map(|source| {
             let at = view.world_to_screen((source.at.x, source.at.y));
             ((0..view.width).contains(&at.0) && (0..view.height).contains(&at.1)).then_some(Flame {
