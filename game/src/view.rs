@@ -100,6 +100,9 @@ pub struct ItemView {
     pub salvage: bool,
     /// It can be used on the spot (a `Descends` rope): the inventory's `u`.
     pub usable: bool,
+    /// It is a crafting material (a `Material` part): the inventory groups
+    /// it with the others.
+    pub material: bool,
     /// What it does, a line per part, for a panel's details.
     pub facts: Vec<String>,
 }
@@ -326,6 +329,7 @@ impl ItemView {
                 || world.satisfies::<&crate::entity::Reveals>(item),
             salvage: world.satisfies::<&crate::entity::Salvage>(item),
             usable: world.satisfies::<&crate::entity::Descends>(item),
+            material: world.satisfies::<&crate::entity::Material>(item),
             trains: skill::of_item(world, book, item)
                 .into_iter()
                 .filter_map(|id| book.get(id).map(|def| def.name.clone()))
