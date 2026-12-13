@@ -5,13 +5,14 @@
 // is the skill striking with it trains; `abbr` marks it on the character sheet
 // (a type without one is not shown there); `tempers` is the skills being hurt
 // by it trains (docs/plans/sparks.md), each physical kind Toughness, each
-// element its phase's attunement.
+// element its phase's attunement; `verb` is what a blow of it does, as the log
+// words it ("The goblin's knife cuts you for 1"; none reads "hurts").
 [
-    (name: "Slashing", noun: "slashing", abbr: "S", trains: "Slash", tempers: ["Toughness"]),
-    (name: "Blunt", noun: "blunt", abbr: "B", trains: "Blunt", tempers: ["Toughness"]),
-    (name: "Piercing", noun: "piercing", abbr: "P", trains: "Pierce", tempers: ["Toughness"]),
-    (name: "Fire", noun: "fire", abbr: "F", tempers: ["Embers attunement"]),
-    (name: "Cold", noun: "cold", abbr: "C", tempers: ["Rime attunement"]),
-    (name: "Shock", noun: "shock", abbr: "E", tempers: ["Tempest attunement"]),
-    (name: "Acid", noun: "acid", tempers: ["Mire attunement"]),
+    (name: "Slashing", noun: "slashing", abbr: "S", trains: "Slash", tempers: ["Toughness"], verb: "cuts"),
+    (name: "Blunt", noun: "blunt", abbr: "B", trains: "Blunt", tempers: ["Toughness"], verb: "bludgeons"),
+    (name: "Piercing", noun: "piercing", abbr: "P", trains: "Pierce", tempers: ["Toughness"], verb: "pierces"),
+    (name: "Fire", noun: "fire", abbr: "F", tempers: ["Embers attunement"], verb: "burns"),
+    (name: "Cold", noun: "cold", abbr: "C", tempers: ["Rime attunement"], verb: "chills"),
+    (name: "Shock", noun: "shock", abbr: "E", tempers: ["Tempest attunement"], verb: "shocks"),
+    (name: "Acid", noun: "acid", tempers: ["Mire attunement"], verb: "eats at"),
 ]

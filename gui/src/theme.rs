@@ -7,13 +7,13 @@ use eframe::egui::{
     text::LayoutJob, vec2,
 };
 use front::text::Tone;
-use game::LineClass;
+use game::{LineClass, Source};
 
 /// One cell of text, in pixels: a terminal cell, taller than wide. Panels
 /// and boxes are laid out on this grid; the map has its own square tiles
 /// (`map_view::TILE`).
 pub const CELL: Vec2 = vec2(10.0, 20.0);
-/// Text size in points: a glyph of DejaVu Sans Mono fills one `CELL`.
+/// Text size in points: a glyph of JuliaMono fills one `CELL`.
 pub const TEXT: f32 = 16.0;
 /// A terminal's default foreground.
 pub const FG: Color32 = Color32::from_gray(204);
@@ -64,6 +64,12 @@ pub const fn class_style(class: LineClass) -> ClassStyle {
         LineClass::Death => (BRIGHT, Some(Color32::from_rgb(72, 72, 72))),
         LineClass::Growth => (BRIGHT, Some(Color32::from_rgb(28, 54, 40))),
         LineClass::Hint => (DIM, Some(Color32::from_rgb(24, 24, 34))),
+        // Said and scene lines: warm text on a faint umber band. The unbanded
+        // classes already fill every luma 30 apart, so a band is what tells it.
+        LineClass::Speech => (
+            Color32::from_rgb(222, 190, 140),
+            Some(Color32::from_rgb(40, 30, 14)),
+        ),
     };
     ClassStyle { text, band }
 }
@@ -83,18 +89,42 @@ pub const fn tone(tone: Tone) -> Color32 {
     }
 }
 
-/// DejaVu Sans Mono for all text, as a terminal has one font; egui's own
-/// fonts stay behind it. It also has what egui's lack (`☺` on the map,
-/// `↑↓` in hints, the box characters). Licence beside the file in
-/// `gui/assets`.
+/// The bundled font, for the coverage test.
+pub const FONT: &[u8] = include_bytes!("../assets/JuliaMono-Regular.ttf");
+
+/// The gutter's mark for each source (docs/plans/log-reading.md). Marks are
+/// chrome: drawn `DIM`, never in a class colour.
+pub const SOURCE_MARKS: [(Source, char); 8] = [
+    (Source::Melee, '\u{2694}'),
+    (Source::Ranged, '\u{27b6}'),
+    (Source::Spell, '\u{2726}'),
+    (Source::Lasting, '\u{223f}'),
+    (Source::Ground, '\u{2301}'),
+    (Source::Speech, '\u{275d}'),
+    (Source::Growth, '\u{2042}'),
+    (Source::Hint, '\u{2316}'),
+];
+
+/// The mark of `source`.
+pub fn source_mark(source: Source) -> char {
+    SOURCE_MARKS
+        .iter()
+        .find(|(known, _)| *known == source)
+        .map_or(' ', |&(_, mark)| mark)
+}
+
+/// JuliaMono for all text, as a terminal has one font; egui's own fonts stay
+/// behind it. It has what egui's lack (`☺` on the map, `↑↓` in hints, the box
+/// characters) and the symbol blocks the log's source marks come from, all on
+/// the mono grid (ADR 0042). Licence beside the file in `gui/assets`.
 pub fn install_fonts(ctx: &egui::Context) {
     let first = |family| InsertFontFamily {
         family,
         priority: FontPriority::Highest,
     };
     ctx.add_font(FontInsert::new(
-        "DejaVu Sans Mono",
-        FontData::from_static(include_bytes!("../assets/DejaVuSansMono.ttf")),
+        "JuliaMono",
+        FontData::from_static(FONT),
         vec![
             first(FontFamily::Monospace),
             first(FontFamily::Proportional),
@@ -169,10 +199,11 @@ pub fn append(job: &mut LayoutJob, text: &str, colour: Color32) {
     job.append(text, 0.0, format);
 }
 
-/// The size box characters are set at: the font's box glyphs are 1.16 em
-/// tall, a row is `CELL.y`, so at this size a rule meets the one in the row
-/// above and below it.
-const RULE_TEXT: f32 = CELL.y / 1.16;
+/// The size box characters are set at: JuliaMono's line (ascent to descent)
+/// is 1.175 em and its box glyphs overshoot it on purpose (1.7 em), so at the
+/// size where its line is a row a rule always meets the one above and below,
+/// and a horizontal one (0.62 em) overlaps its neighbour's cell (ADR 0042).
+const RULE_TEXT: f32 = CELL.y / 1.175;
 
 /// One box character alone on the cell whose top-left corner is `at`,
 /// centred in it, so a rule runs unbroken across cells.
@@ -393,6 +424,45 @@ pub fn reversed(text: &str) -> LayoutJob {
 }
 
 #[cfg(test)]
+mod font_coverage {
+    use super::*;
+
+    fn face() -> ttf_parser::Face<'static> {
+        ttf_parser::Face::parse(FONT, 0).expect("the bundled font parses")
+    }
+
+    /// A pick the font lacks fails the check, never the screen (ADR 0042).
+    #[test]
+    fn every_source_mark_is_in_the_font_and_fits_one_cell() {
+        let face = face();
+        let upm = f32::from(face.units_per_em());
+        for (source, mark) in SOURCE_MARKS {
+            let glyph = face
+                .glyph_index(mark)
+                .unwrap_or_else(|| panic!("{source:?} {mark:?} is not in JuliaMono"));
+            let advance = f32::from(face.glyph_hor_advance(glyph).unwrap_or(0)) / upm;
+            assert!(advance <= 0.62, "{source:?} {mark:?} is wider than a cell");
+            if let Some(bbox) = face.glyph_bounding_box(glyph) {
+                let (lo, hi) = (f32::from(bbox.x_min) / upm, f32::from(bbox.x_max) / upm);
+                assert!(
+                    lo >= -0.02 && hi <= 0.64,
+                    "{source:?} {mark:?} overhangs its cell ({lo}..{hi})"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn every_source_has_a_mark_and_no_two_share_one() {
+        let marks: Vec<char> = SOURCE_MARKS.iter().map(|&(_, mark)| mark).collect();
+        for (i, mark) in marks.iter().enumerate() {
+            assert!(!marks[i + 1..].contains(mark), "{mark:?} is used twice");
+        }
+        assert_eq!(marks.len(), 8);
+    }
+}
+
+#[cfg(test)]
 mod palette_tests {
     use super::*;
 
@@ -411,7 +481,7 @@ mod palette_tests {
     fn class_palette_tells_classes_apart() {
         use LineClass::*;
         let all = [
-            Plain, Hurt, Struck, Missed, Opening, Status, Death, Growth, Hint,
+            Plain, Hurt, Struck, Missed, Opening, Status, Death, Growth, Hint, Speech,
         ];
         for (i, &a) in all.iter().enumerate() {
             for &b in &all[i + 1..] {

@@ -1639,6 +1639,7 @@ dependencies = [
  "kira",
  "ron",
  "serde",
+ "ttf-parser",
 ]
 
 [[package]]

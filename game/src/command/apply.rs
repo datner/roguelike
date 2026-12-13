@@ -4,7 +4,7 @@ use crate::action::{
     Action, Any, Attempt, Cause, Commit, Done, Exit, MAX_REACTIONS, On, Verb, Why,
 };
 use crate::ammo;
-use crate::entity::{Appearance, Dead, SpawnSeq};
+use crate::entity::{Appearance, Dead};
 use crate::event::{Ctx, Out, Side, settle};
 use crate::fov;
 use crate::state::GameState;
@@ -158,34 +158,27 @@ fn log_stamp(state: &GameState, action: &Action) -> crate::state::Stamp {
         .turn
         .action(root)
         .map_or(action.actor, |root| root.actor);
-    // An effect's own action (a bleed's damage, its expiry) is its thread's.
-    let lasting = if state
+    // An effect's own action (a bleed's damage, its expiry) is a lasting one.
+    let lasting = state
         .world
-        .satisfies::<&crate::entity::EffectTarget>(action.actor)
-    {
-        state
-            .world
-            .get::<&SpawnSeq>(action.actor)
-            .ok()
-            .map(|seq| seq.0)
-    } else {
-        None
-    };
+        .satisfies::<&crate::entity::EffectTarget>(action.actor);
     let ancestors = state.turn.ancestors(action.id);
-    let reaction_root = std::iter::once(action.id)
+    let root_verb = state
+        .turn
+        .action(root)
+        .map_or(action.verb, |root| root.verb);
+    let missile = std::iter::once(action.id)
         .chain(ancestors.iter().copied())
-        .find(|&link| state.turn.reacts(link));
-    let reactor = reaction_root
-        .and_then(|link| state.turn.action(link))
-        .map(|link| link.actor);
+        .filter_map(|link| state.turn.action(link))
+        .any(|link| matches!(link.verb.0, "Fire" | "Throw"));
     crate::state::Stamp {
+        root_verb,
+        missile,
         id: action.id,
         ancestors,
         verb: action.verb,
         to_player: action.on == On::Creature(state.player),
-        reaction_root,
         root_glyph: glyph(root_actor),
-        reactor_glyph: reactor.and_then(glyph),
         lasting,
     }
 }

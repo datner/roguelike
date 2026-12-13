@@ -10,7 +10,7 @@ use crate::command::{Command, DamageCause};
 use crate::entity::{Armor, DamageTypes, Health, Ripples};
 use crate::fx::{self, Fx};
 use crate::grammar::{Subject, capitalize};
-use crate::state::GameState;
+use crate::state::{GameState, Source};
 use crate::verbs::Die;
 
 /// `amount` of `cause` at `target`. Its own module, not `verbs.rs`, because it
@@ -159,11 +159,8 @@ impl Verb for Damage {
             blocked,
             to_player,
         });
-        state.log.push(if blocked > 0 {
-            victim.sentence("take", &format!("{dealt} damage ({blocked} blocked)"))
-        } else {
-            victim.sentence("take", &format!("{dealt} damage"))
-        });
+        let line = harm_line(state, &victim, cause, dealt, blocked);
+        state.log.push_sourced(line, harm_source(cause));
 
         crate::health::hurt(state, target, cause, dealt);
         // Death is queued before anything the hit triggers, so a kill shot's
@@ -180,6 +177,74 @@ impl From<Damage> for Command {
     fn from(verb: Damage) -> Self {
         Command::Damage(verb, None)
     }
+}
+
+/// The log's line for `dealt` harm to `victim`, naming its source
+/// (docs/plans/log-reading.md): "The goblin's knife cuts you for 1.", "You
+/// bleed for 1."; a source with nothing to name keeps "You take 1 damage.".
+fn harm_line(
+    state: &GameState,
+    victim: &Subject,
+    cause: DamageCause,
+    dealt: i32,
+    blocked: i32,
+) -> String {
+    let table = state.blueprints.damage_types();
+    let by = |who: Entity, what: String, types: DamageTypes| {
+        let verb = types.iter().next().map_or("hurts", |kind| table.verb(kind));
+        let owner = Subject::of(&state.world, who).possessive();
+        (format!("{owner} {what} {verb} {}", victim.noun()), dealt)
+    };
+    let named = match cause {
+        DamageCause::Melee {
+            attacker, types, ..
+        } => Some(by(attacker, wielded_name(state, attacker), types)),
+        DamageCause::Ranged { attacker, types } => Some(by(attacker, "shot".to_string(), types)),
+        DamageCause::Spell { caster, types } => Some(by(caster, "spell".to_string(), types)),
+        DamageCause::Effect { effect } => {
+            state
+                .world
+                .get::<&crate::entity::Verb>(effect)
+                .ok()
+                .map(|verb| {
+                    (
+                        format!("{} {}", victim.noun(), victim.verb(&verb.word)),
+                        dealt,
+                    )
+                })
+        }
+        DamageCause::Fall => None,
+    };
+    let blocked = if blocked > 0 {
+        format!(" ({blocked} blocked)")
+    } else {
+        String::new()
+    };
+    match named {
+        Some((lead, dealt)) => capitalize(&format!("{lead} for {dealt}{blocked}.")),
+        None => victim.sentence("take", &format!("{dealt} damage{blocked}")),
+    }
+}
+
+/// How `cause` reads in the gutter: a fall, or harm with no one behind it, is
+/// the ground's.
+fn harm_source(cause: DamageCause) -> Source {
+    match cause {
+        DamageCause::Melee { .. } => Source::Melee,
+        DamageCause::Ranged { .. } => Source::Ranged,
+        DamageCause::Spell { .. } => Source::Spell,
+        DamageCause::Effect { .. } => Source::Lasting,
+        DamageCause::Fall => Source::Ground,
+    }
+}
+
+/// What the attacker's blow is called: the name of what it wields, else "blow".
+fn wielded_name(state: &GameState, attacker: Entity) -> String {
+    crate::equipment::equipped(&state.world, attacker)
+        .into_iter()
+        .find(|&(item, _)| state.world.satisfies::<&crate::entity::Weapon>(item))
+        .and_then(|(item, _)| state.world.get::<&crate::entity::Name>(item).ok())
+        .map_or_else(|| "blow".to_string(), |name| name.0.clone())
 }
 
 /// What `cause` reads as in a death's chain: "the goblin's blow".

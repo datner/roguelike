@@ -4,6 +4,7 @@
 (
     components: [
         Name("bleeding"),
+        Verb(word: "bleed"),
         Bleeding(damage: 1, interval: 100),
         Tempers(["Toughness"]),
         Duration(500),

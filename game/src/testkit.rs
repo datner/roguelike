@@ -261,6 +261,17 @@ pub(crate) fn last_log(state: &GameState) -> &str {
         .map_or("", |(line, ..)| line.as_str())
 }
 
+/// The mark of the newest log line that is not a hint: what a test of how
+/// a thing was caused reads, so it never pins the words (`last_log` is for the
+/// few tests of the words themselves).
+pub(crate) fn last_mark(state: &GameState) -> crate::state::Mark {
+    state
+        .log
+        .recent_with_mark(usize::MAX / 2)
+        .find(|(_, _, kind, _)| *kind != crate::state::LineKind::Hint)
+        .map_or_else(Default::default, |(.., mark)| mark)
+}
+
 /// Everything on the map is in the player's view, in line and lit: every
 /// creature sees every other as far as its eyes make a lit one out.
 pub(crate) fn see_everything(state: &mut GameState) {

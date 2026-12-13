@@ -318,8 +318,10 @@ pub(crate) fn stagger(state: &mut GameState, target: Entity) -> bool {
     };
     holding::detach(&mut state.world, target, telegraph);
     state.drop_entity(telegraph);
-    let message = Subject::of(&state.world, target).sentence("stagger", "");
-    state.log.push(message);
+    let subject = Subject::of(&state.world, target);
+    state
+        .log
+        .push_clause(&subject, subject.predicate("stagger", ""));
     true
 }
 

@@ -20,7 +20,7 @@ mod populate;
 mod render;
 
 pub(crate) use log::Stamp;
-pub use log::{LineClass, LineKind, Mark, MessageLog};
+pub use log::{LineClass, LineKind, Mark, MessageLog, Source};
 pub use render::{INTENT_BG, TELEGRAPH_BG, figure_cell, render_view};
 pub(crate) use render::{creatures, glyph_of, mounted, render_ground};
 

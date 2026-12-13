@@ -834,12 +834,10 @@ mod tests {
         assert!(holding::carried(&state.world, state.player).is_empty());
         assert!(state.world.satisfies::<&Found>(knife));
         let log: Vec<_> = state.log.recent(2).cloned().collect();
+        assert_eq!(log[1], "You throw the throwing knife at the goblin.");
         assert_eq!(
-            log,
-            [
-                "The goblin takes 3 damage.",
-                "You throw the throwing knife at the goblin."
-            ]
+            crate::testkit::last_mark(&state).source,
+            Some(crate::state::Source::Ranged)
         );
     }
 
@@ -1196,12 +1194,10 @@ mod tests {
         assert_eq!(position(&state, arrows[0]), Some((4, 1)));
         assert_eq!(holding::carried(&state.world, quiver), [arrows[1]]);
         let log: Vec<_> = state.log.recent(2).cloned().collect();
+        assert_eq!(log[1], "You shoot the arrow at the goblin.");
         assert_eq!(
-            log,
-            [
-                "The goblin takes 2 damage.",
-                "You shoot the arrow at the goblin."
-            ]
+            crate::testkit::last_mark(&state).source,
+            Some(crate::state::Source::Ranged)
         );
     }
 

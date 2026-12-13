@@ -2,7 +2,7 @@
 
 use game::{
     ExploreItems, GameState, Intent, IntentKind, ItemView, LineClass, LineKind, Mark, PhaseView,
-    PlaceView, Rgb, Stat, capitalize, character_sheet, equipment_view, inspect, intents,
+    PlaceView, Rgb, Source, Stat, capitalize, character_sheet, equipment_view, inspect, intents,
     place_view, styles,
 };
 
@@ -290,30 +290,28 @@ pub fn log_page_forward(state: &GameState, width: usize, why: bool, back: usize)
     back - step
 }
 
-/// Cells the rail takes from the strip: three lanes and a space.
-pub const RAIL_CELLS: usize = 4;
+/// Cells the gutter takes from the strip: who, how and a space.
+pub const GUTTER_CELLS: usize = 3;
 /// Rows the log box holds.
 pub const LOG_ROWS: usize = LOG_PAGE + 1;
 /// The strip's width before a frontend says (`Session::set_log_width`).
 pub const LOG_WIDTH: usize = 120;
 
-/// One cell of the rail. It names a shape or an actor's glyph, never a colour:
-/// the frontend styles shapes quietly and draws an actor in its own colour.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Rail {
-    Blank,
-    Shape(char),
-    Actor(char, Rgb),
-}
-
-/// A row of the log as drawn: lanes 1 to 3 (lasting thread, chain, reactions),
-/// the class its line has, whether the line is new since the player's last
-/// input, and the text (a wrapped line's rows each carry the class).
+/// A row of the log as drawn (docs/plans/log-reading.md): on a line's first
+/// row `who` (the actor's glyph and colour) and `how` (the source; its mark is
+/// the frontend's), on every row the class, whether the line is new since the
+/// player's last input (`fresh`) or from an earlier turn than the newest shown
+/// (`old`), and the text. A `rule` row is the hairline between player turns
+/// and has no text; a `chip` is the turn's HP change, set at the right.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LogRow {
-    pub rail: [Rail; 3],
+    pub who: Option<(char, Rgb)>,
+    pub how: Option<Source>,
     pub class: LineClass,
     pub fresh: bool,
+    pub old: bool,
+    pub rule: bool,
+    pub chip: Option<String>,
     pub text: Row,
 }
 
@@ -325,6 +323,8 @@ enum Part {
 }
 
 struct Block {
+    /// A rule row sits above it: the line above is of an earlier turn.
+    rule_above: bool,
     number: u64,
     mark: Mark,
     rows: Vec<(Part, Row)>,
@@ -388,31 +388,41 @@ fn log_blocks(
         return (blocks, below);
     }
     let pushed = state.log.pushed();
-    let width = width.saturating_sub(RAIL_CELLS).max(1);
+    let width = width.saturating_sub(GUTTER_CELLS).max(1);
     let mut used = 0;
     for (i, (line, because, kind, mark)) in state.log.recent_with_mark(usize::MAX).enumerate() {
         if i < back {
             below.push(mark);
             continue;
         }
-        let mut body: Vec<(Part, Row)> = wrap(line, width, "")
+        // A folded line ends on its count, quiet; the wrap leaves it room.
+        let count = (mark.count > 1).then(|| format!(" \u{d7}{}", mark.count));
+        let room = width.saturating_sub(count.as_ref().map_or(0, |c| c.chars().count()));
+        let mut body: Vec<(Part, Row)> = wrap(line, room.max(1), "")
             .into_iter()
             .enumerate()
             .map(|(n, text)| {
                 let seg = match kind {
                     LineKind::Growth => Seg::Bright(text),
-                    LineKind::Event => Seg::Plain(text),
+                    LineKind::Event | LineKind::Speech => Seg::Plain(text),
                     LineKind::Hint => Seg::Quiet(text),
                 };
                 (if n == 0 { Part::Head } else { Part::Cont }, vec![seg])
             })
             .collect();
+        if let (Some(count), Some((_, last))) = (count, body.last_mut()) {
+            last.push(Seg::Quiet(count));
+        }
         if why && let Some(because) = because {
             for text in wrap(because, width.saturating_sub(2), "") {
                 body.push((Part::Why, vec![Seg::Quiet(format!("  {text}"))]));
             }
         }
-        if used + body.len() > rows {
+        // A rule row sits between this line and a newer one of another turn.
+        let rule = blocks
+            .last()
+            .is_some_and(|newer| newer.mark.turn != mark.turn);
+        if used + usize::from(rule) + body.len() > rows {
             if !blocks.is_empty() {
                 break;
             }
@@ -420,7 +430,14 @@ fn log_blocks(
             body.drain(..body.len() - rows);
         }
         used += body.len();
+        if rule {
+            used += 1;
+            if let Some(newer) = blocks.last_mut() {
+                newer.rule_above = true;
+            }
+        }
         blocks.push(Block {
+            rule_above: false,
             number: pushed.saturating_sub(i as u64),
             mark,
             rows: body,
@@ -433,105 +450,57 @@ fn log_blocks(
     (blocks, below)
 }
 
-fn actor(mark: &Mark) -> Rail {
-    mark.glyph.map_or(Rail::Shape('\u{2022}'), |(glyph, rgb)| {
-        Rail::Actor(glyph, rgb)
-    })
-}
-
-/// The window's rail (docs/plans/log-colour.md). Built from the window alone:
-/// a parent above it enters from the top, a child below it (`below`, the
-/// marks of the newer lines left off) leaves through the bottom.
-fn rail_rows(blocks: &[Block], below: &[Mark], settled: bool, seen: u64) -> Vec<LogRow> {
-    // The chain of each line: its root's number, or the parent's when the root
-    // lies above the window.
-    let mut chain: Vec<u64> = Vec::with_capacity(blocks.len());
-    for (k, block) in blocks.iter().enumerate() {
-        chain.push(match block.mark.parent {
-            None => block.number,
-            Some(p) => blocks[..k]
-                .iter()
-                .position(|other| other.number == p)
-                .map_or(p, |j| chain[j]),
-        });
-    }
-    let goes_on = |k: usize| {
-        chain[k + 1..].contains(&chain[k])
-            || below.iter().any(|m| {
-                m.parent.is_some_and(|p| {
-                    blocks
-                        .iter()
-                        .enumerate()
-                        .any(|(j, o)| chain[j] == chain[k] && o.number == p)
-                })
-            })
+/// The window's rows (docs/plans/log-reading.md): a line's first row carries
+/// its who and how, a rule row sits between player turns, lines of turns
+/// before the newest in the window are `old`, and a turn that moved the
+/// player's health ends on its chip. Built from the window alone.
+fn gutter_rows(state: &GameState, blocks: &[Block], settled: bool, seen: u64) -> Vec<LogRow> {
+    let newest = blocks.iter().map(|b| b.mark.turn).max().unwrap_or(0);
+    let current = state.log.health_now();
+    let chip = |turn: u64| {
+        let from = state.log.health_at(turn)?;
+        let to = if turn >= state.log.turn() {
+            current
+        } else {
+            state.log.health_at(turn + 1)?
+        };
+        let delta = to - from;
+        let sign = if delta < 0 { '\u{2212}' } else { '+' };
+        (delta != 0).then(|| format!("{sign}{} HP ({from}\u{2192}{to})", delta.abs()))
     };
-    // A reaction's run: its first line has the reactor's glyph, the rest none.
-    let run_first = |k: usize| {
-        blocks[k].mark.glyph.is_some()
-            || !(k > 0 && blocks[k - 1].mark.reaction && chain[k - 1] == chain[k])
-    };
-    let run_goes_on = |k: usize| {
-        blocks.get(k + 1).is_some_and(|next| {
-            next.mark.reaction && next.mark.glyph.is_none() && chain[k + 1] == chain[k]
-        })
-    };
-    // Lane 1: the newest lasting thread in the window.
-    let chosen = blocks.iter().filter_map(|b| b.mark.lasting).max();
-    let opener = chosen.and_then(|t| blocks.iter().position(|b| b.number == t));
-    let last_join = chosen.and_then(|t| blocks.iter().rposition(|b| b.mark.lasting == Some(t)));
-    let leaves = chosen.is_some_and(|t| below.iter().any(|m| m.lasting == Some(t)));
-
-    let pipe = Rail::Shape('\u{2502}');
     let mut out = Vec::new();
     for (k, block) in blocks.iter().enumerate() {
         let m = &block.mark;
-        for (part, text) in &block.rows {
-            let head = *part == Part::Head;
-            let lane1 = match chosen {
-                Some(t) if head && m.lasting == Some(t) => {
-                    let ends = Some(k) == last_join && !leaves && m.class == LineClass::Status;
-                    Rail::Shape(if ends { '\u{256f}' } else { '\u{2524}' })
-                }
-                Some(t) if head && block.number == t => Rail::Shape('\u{256d}'),
-                _ if head && m.lasting.is_some() => Rail::Shape('\u{2506}'),
-                Some(_)
-                    if opener.is_none_or(|o| k > o || (k == o && !head))
-                        && (leaves || last_join.is_some_and(|l| k < l)) =>
-                {
-                    pipe
-                }
-                _ => Rail::Blank,
-            };
-            let on = if goes_on(k) { pipe } else { Rail::Blank };
-            let (lane2, lane3) = match (m.reaction, head) {
-                (true, true) => {
-                    let first = run_first(k);
-                    let lane2 = if first { Rail::Shape('\u{2570}') } else { on };
-                    let lane3 = if first {
-                        actor(m)
-                    } else if run_goes_on(k) {
-                        pipe
-                    } else {
-                        Rail::Shape('\u{256f}')
-                    };
-                    (lane2, lane3)
-                }
-                (false, true) => {
-                    let node = if m.parent.is_none() {
-                        actor(m)
-                    } else {
-                        Rail::Shape(if goes_on(k) { '\u{251c}' } else { '\u{2514}' })
-                    };
-                    (node, Rail::Blank)
-                }
-                (true, false) => (on, if run_goes_on(k) { pipe } else { Rail::Blank }),
-                (false, false) => (on, Rail::Blank),
-            };
+        if block.rule_above {
             out.push(LogRow {
-                rail: [lane1, lane2, lane3],
+                who: None,
+                how: None,
+                class: LineClass::Plain,
+                fresh: false,
+                old: false,
+                rule: true,
+                chip: None,
+                text: Vec::new(),
+            });
+        }
+        let ends_turn = blocks
+            .get(k + 1)
+            .is_none_or(|next| next.mark.turn != m.turn);
+        let last = block.rows.len().saturating_sub(1);
+        for (n, (part, text)) in block.rows.iter().enumerate() {
+            let head = *part == Part::Head;
+            out.push(LogRow {
+                who: if head { m.who } else { None },
+                how: if head { m.source } else { None },
                 class: m.class,
                 fresh: settled && block.number > seen,
+                old: m.turn < newest,
+                rule: false,
+                chip: if ends_turn && n == last {
+                    chip(m.turn)
+                } else {
+                    None
+                },
                 text: text.clone(),
             });
         }
@@ -540,7 +509,7 @@ fn rail_rows(blocks: &[Block], below: &[Mark], settled: bool, seen: u64) -> Vec<
 }
 
 /// The log's last `rows` rows as drawn, oldest first, wrapped to `width` cells
-/// (the rail's `RAIL_CELLS` included); `seen` is `pushed` at the player's last
+/// (the gutter's `GUTTER_CELLS` included); `seen` is `pushed` at the player's last
 /// input, which decides `fresh`. With `why`, each line that says why it
 /// happened is followed by that, indented and quiet. `back` lines are left off
 /// the newest end (the scrolled log); 0 is the newest.
@@ -552,8 +521,8 @@ pub fn log_rows(
     back: usize,
     seen: u64,
 ) -> Vec<LogRow> {
-    let (blocks, below) = log_blocks(state, rows, width, why, back);
-    rail_rows(&blocks, &below, back == 0, seen)
+    let (blocks, _) = log_blocks(state, rows, width, why, back);
+    gutter_rows(state, &blocks, back == 0, seen)
 }
 
 /// The log box's title: `Log`, or with `back` > 0 how many lines are older.

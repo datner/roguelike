@@ -277,7 +277,8 @@ fn a_trip_staggers_a_wind_up_and_leaves_it_open_without_damage() {
         state
             .log
             .recent(6)
-            .any(|line| line == "The goblin brute staggers.")
+            .any(|line| line.starts_with("The goblin brute staggers")),
+        "it staggers"
     );
     assert!(crate::effect::is_open(&state.world, brute, state.now));
     assert_eq!(
@@ -287,40 +288,29 @@ fn a_trip_staggers_a_wind_up_and_leaves_it_open_without_damage() {
     );
 }
 
-/// docs/plans/log-colour.md: a trip's lines are openings that follow one
-/// another in one chain, started by the tripper.
+/// docs/plans/log-reading.md: a trip's stagger and the opening it makes are
+/// one opening line, with the tripper's glyph as its who.
 #[test]
-fn a_trips_lines_are_openings_in_one_chain_the_tripper_started() {
+fn a_trips_stagger_and_opening_are_one_opening_line_the_tripper_owns() {
     use crate::state::LineClass;
     let (mut state, _brute, trip) = winding_brute_and("Trip");
     perform_at_brute(&mut state, trip);
     let lines = crate::testkit::marked(&state);
-    let at = lines
+    let (_, text, mark) = lines
         .iter()
-        .position(|(_, line, _)| line == "The goblin brute staggers.")
+        .find(|(_, line, _)| line.starts_with("The goblin brute staggers"))
         .expect("it staggers");
-    let (number, _, first) = &lines[at];
-    assert_eq!(first.class, LineClass::Opening);
-    let (_, _, next) = &lines[at + 1];
-    assert_eq!(next.class, LineClass::Opening);
-    assert_eq!(next.parent, Some(*number));
-    assert_eq!(next.glyph, None);
-    assert!(!next.reaction);
-    // Back along the parents is the line the trip started, with its glyph.
-    let mut head = first;
-    while let Some(parent) = head.parent {
-        head = &lines
-            .iter()
-            .find(|(n, _, _)| *n == parent)
-            .expect("the parent is kept")
-            .2;
-    }
+    assert!(
+        text.contains(" and "),
+        "the opening joins the stagger: {text}"
+    );
+    assert_eq!(mark.class, LineClass::Opening);
     let tripper = state
         .world
         .get::<&crate::entity::Appearance>(state.player)
         .ok()
         .map(|look| (look.glyph, look.fg));
-    assert_eq!(head.glyph, tripper);
+    assert_eq!(mark.who, tripper);
 }
 
 /// docs/plans/log-colour.md: the brute's own action is a chain of its own,
@@ -331,14 +321,13 @@ fn a_brutes_own_action_starts_a_new_chain_with_its_glyph() {
     swing(&mut state, brute);
     let lines = crate::testkit::marked(&state);
     let (_, _, first) = lines.last().expect("the swing says something");
-    assert_eq!(first.parent, None);
     let brutes = state
         .world
         .get::<&crate::entity::Appearance>(brute)
         .ok()
         .map(|look| (look.glyph, look.fg));
     assert!(brutes.is_some());
-    assert_eq!(first.glyph, brutes, "{lines:?}");
+    assert_eq!(first.who, brutes, "{lines:?}");
 }
 
 #[test]

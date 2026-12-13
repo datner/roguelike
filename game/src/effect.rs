@@ -282,14 +282,9 @@ fn make_effect(
         && !state.world.satisfies::<&Quiet>(effect)
     {
         let subject = Subject::of(&state.world, target);
-        let before = state.log.pushed();
-        state.log.push(subject.sentence("start", &name));
-        // Its later lines (a bleed's damage, its end) join this one.
-        if state.log.pushed() > before
-            && let Ok(seq) = state.world.get::<&SpawnSeq>(effect).map(|seq| seq.0)
-        {
-            state.log.opened(seq);
-        }
+        state
+            .log
+            .push_clause(&subject, subject.predicate("start", &name));
     }
 
     let interval = state
@@ -763,30 +758,27 @@ mod tests {
         assert_eq!(state.world.get::<&Health>(dummy).unwrap().current, 95);
     }
 
-    /// The trigger of docs/plans/log-colour.md: "You start bleeding." opens a
-    /// lasting thread, and the tick's and the expiry's lines join it.
+    /// The trigger of docs/plans/log-reading.md: a bleed's start is a status
+    /// line; its tick and its end are the effect's own, so they read as
+    /// lasting and the tick names the effect ("You bleed for 1.").
     #[test]
-    fn a_bleeds_lines_join_the_thread_its_start_line_opened() {
+    fn a_bleeds_lines_are_lasting_and_name_the_effect() {
         use crate::state::LineClass;
         let mut state = quiet_state();
         apply_bleeding(&mut state);
         let start = crate::testkit::marked(&state).pop().expect("a start line");
         assert_eq!(start.2.class, LineClass::Status);
-        assert_eq!(
-            start.2.lasting, None,
-            "the opening line is the thread's own"
-        );
 
         run_until(&mut state, 100);
         let tick = crate::testkit::marked(&state).pop().expect("a tick line");
         assert_eq!(tick.2.class, LineClass::Hurt, "{tick:?}");
-        assert_eq!(tick.2.lasting, Some(start.0));
-        assert_eq!(tick.2.parent, None, "a tick starts a chain of its own");
+        assert_eq!(tick.2.source, Some(crate::state::Source::Lasting));
+        assert!(tick.1.contains("bleed"), "{tick:?}");
 
         run_until(&mut state, 1000);
         let end = crate::testkit::marked(&state).pop().expect("a stop line");
         assert_eq!(end.2.class, LineClass::Status, "{end:?}");
-        assert_eq!(end.2.lasting, Some(start.0));
+        assert_eq!(end.2.source, Some(crate::state::Source::Lasting));
     }
 
     #[test]

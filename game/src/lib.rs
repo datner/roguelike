@@ -150,7 +150,9 @@ pub use save::{LoadError, SAVE_VERSION, SaveError};
 pub use skill::{Domain, SkillBook, SkillDef};
 pub use sleep::{hearing, sleepers};
 pub use sprint::sprinting;
-pub use state::{GameState, LineClass, LineKind, Mark, MessageLog, figure_cell, render_view};
+pub use state::{
+    GameState, LineClass, LineKind, Mark, MessageLog, Source, figure_cell, render_view,
+};
 pub use style::{Fit, Need, StyleDef, StyleView, Unmet, styles};
 pub use technique::{NeedDef, StyleChange, TechniqueDef, TechniqueView, step_warning, techniques};
 pub use telling::{About, Fact, Facts, Key, SkillKind, Speaker, Telling, Weighed, Words};

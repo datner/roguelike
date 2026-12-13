@@ -333,11 +333,6 @@ impl Turn {
         chain
     }
 
-    /// Whether `id` was set off as a reaction (a riposte).
-    pub(crate) fn reacts(&self, id: ActionId) -> bool {
-        self.entry(id).is_some_and(|entry| entry.reacts)
-    }
-
     #[cfg(test)]
     pub(crate) fn is_empty(&self) -> bool {
         self.entries.is_empty()

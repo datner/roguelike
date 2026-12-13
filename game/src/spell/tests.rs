@@ -141,7 +141,10 @@ fn a_bolt_hits_the_first_creature_on_the_line() {
     cast_at(&mut state, spell, (5, 1));
     assert_eq!(health(&state, near), 7);
     assert_eq!(health(&state, far), 10);
-    assert!(last_log(&state).contains("takes 3 damage"));
+    assert_eq!(
+        crate::testkit::last_mark(&state).source,
+        Some(crate::state::Source::Spell)
+    );
 }
 
 #[test]
@@ -970,7 +973,10 @@ fn a_burst_hits_everyone_in_its_radius_and_no_one_outside() {
         ),
         (7, 7, 10)
     );
-    assert_eq!(last_log(&state), "The goblin takes 3 damage.");
+    assert_eq!(
+        crate::testkit::last_mark(&state).source,
+        Some(crate::state::Source::Spell)
+    );
 }
 
 #[test]

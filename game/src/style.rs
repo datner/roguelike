@@ -1240,10 +1240,10 @@ mod tests {
         );
     }
 
-    /// docs/plans/log-colour.md: a riposte's lines are a reaction, and the
-    /// first carries the reactor's glyph.
+    /// A riposte's lines follow the blow it answers, so they merge into its
+    /// chain rather than starting one.
     #[test]
-    fn a_ripostes_lines_are_a_reaction_with_the_reactors_glyph() {
+    fn a_ripostes_lines_follow_the_dodged_blow() {
         let (mut state, goblin) = discovered();
         take_up(&mut state, "fencing");
         let player = state.player;
@@ -1259,15 +1259,10 @@ mod tests {
             .expect("the goblin can strike");
         state.run(Strike::of(goblin, player, dice).into());
         let lines = crate::testkit::marked(&state);
-        let reacted: Vec<_> = lines.iter().filter(|(_, _, mark)| mark.reaction).collect();
-        assert!(!reacted.is_empty(), "the riposte logged: {lines:?}");
-        let me = state
-            .world
-            .get::<&crate::entity::Appearance>(player)
-            .ok()
-            .map(|look| (look.glyph, look.fg));
-        assert_eq!(reacted[0].2.glyph, me, "the reactor's glyph, first");
-        assert!(reacted[0].2.parent.is_some(), "it follows the dodged blow");
+        assert!(
+            lines.iter().any(|(_, _, mark)| mark.parent.is_some()),
+            "the riposte follows the dodged blow: {lines:?}"
+        );
     }
 
     #[test]

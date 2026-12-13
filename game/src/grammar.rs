@@ -68,15 +68,20 @@ impl Subject {
         }
     }
 
-    /// "<Subject> <verb>[ <rest>]." — e.g. `sentence("take", "3 damage")`.
-    pub fn sentence(&self, verb: &str, rest: &str) -> String {
-        let mut out = format!("{} {}", self.noun, self.verb(verb));
+    /// What is said of this subject: "takes 3 damage". A sentence is a
+    /// subject and one of these; the log joins several under one subject.
+    pub fn predicate(&self, verb: &str, rest: &str) -> String {
+        let mut out = self.verb(verb);
         if !rest.is_empty() {
             out.push(' ');
             out.push_str(rest);
         }
-        out.push('.');
-        capitalize(&out)
+        out
+    }
+
+    /// "<Subject> <verb>[ <rest>]." — e.g. `sentence("take", "3 damage")`.
+    pub fn sentence(&self, verb: &str, rest: &str) -> String {
+        capitalize(&format!("{} {}.", self.noun, self.predicate(verb, rest)))
     }
 }
 

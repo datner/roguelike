@@ -63,7 +63,7 @@ impl GameState {
                 .map(|camp| camp.arrival_lines(first))
                 .unwrap_or_default();
             for line in lines {
-                self.log.push(line);
+                self.log.push_kind(line, crate::state::LineKind::Speech);
             }
             return Ok(());
         };

@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::action::{ActionId, VerbId};
 use crate::cell::Rgb;
+use crate::grammar::{Subject, capitalize};
 
 /// Saved as the plain list of texts it always was: a loaded log reads as
 /// `Event`s, `Plain`, with no thread.
@@ -26,8 +27,15 @@ pub struct MessageLog {
     /// The latest line pushed under each action of the turn or under any of
     /// its causes (by number, see `Mark::parent`); cleared with the turn.
     by_action: Vec<(ActionId, u64)>,
-    /// Lasting effects (their `SpawnSeq`) against the line that opened them.
-    threads: Vec<(u64, u64)>,
+    /// The source the line being pushed names itself (`push_sourced`).
+    named: Option<Source>,
+    /// The player turn now being logged; bumped by `begin_turn`. Unsaved.
+    turn: u64,
+    /// The player's health when each of the newest turns began, `(turn,
+    /// health)`, for the HP chip. Unsaved.
+    health: Vec<(u64, i32)>,
+    /// The player's health as the last turn left it. Unsaved.
+    health_now: i32,
 }
 
 /// One line the player reads, with everything the log knows about it kept
@@ -40,6 +48,9 @@ struct Line {
     kind: LineKind,
     /// What it is about and what it follows from (docs/plans/log-colour.md).
     mark: Mark,
+    /// The subject and what is said of it, when the line was pushed as a
+    /// clause (`push_clause`): the parts a later clause joins onto.
+    clause: Option<(String, String)>,
 }
 
 impl From<Vec<String>> for MessageLog {
@@ -82,6 +93,64 @@ pub enum LineClass {
     Death,
     Growth,
     Hint,
+    /// Said and scene lines.
+    Speech,
+}
+
+/// How a line came about, drawn as a mark in the gutter (docs/plans/log-reading.md).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Source {
+    Melee,
+    Ranged,
+    Spell,
+    Lasting,
+    Ground,
+    Speech,
+    Growth,
+    Hint,
+}
+
+impl LineClass {
+    /// Which of two merged lines names the whole: the more serious one.
+    fn weight(self) -> u8 {
+        match self {
+            Self::Death => 6,
+            Self::Hurt => 5,
+            Self::Opening => 4,
+            Self::Struck => 3,
+            Self::Status => 2,
+            Self::Missed => 1,
+            _ => 0,
+        }
+    }
+}
+
+impl Source {
+    /// The word the `?` why row and the help legend use.
+    pub fn word(self) -> &'static str {
+        match self {
+            Self::Melee => "melee",
+            Self::Ranged => "ranged",
+            Self::Spell => "spell",
+            Self::Lasting => "lasting",
+            Self::Ground => "ground",
+            Self::Speech => "speech",
+            Self::Growth => "growth",
+            Self::Hint => "hint",
+        }
+    }
+}
+
+/// The source a verb names by itself.
+fn source_of(verb: &str) -> Option<Source> {
+    match verb {
+        "Attack" | "Strike" | "FreeBlow" => Some(Source::Melee),
+        "Fire" | "Throw" => Some(Source::Ranged),
+        "Cast" | "Burst" | "Pay" | "Resist" | "Perform" => Some(Source::Spell),
+        "BleedTick" | "ExpireEffect" => Some(Source::Lasting),
+        "Land" | "ClimbDown" => Some(Source::Ground),
+        _ => None,
+    }
 }
 
 /// A line's place in the cause chain. A line's number is `pushed` as it
@@ -91,13 +160,15 @@ pub struct Mark {
     pub class: LineClass,
     /// The number of the line this one follows from; `None` starts a chain.
     pub parent: Option<u64>,
-    /// Set off as a reaction (a riposte) to the line it follows.
-    pub reaction: bool,
-    /// The glyph and colour of whoever started the chain (or the reactor, for
-    /// a reaction's first line); `None` where nothing with a look did.
-    pub glyph: Option<(char, Rgb)>,
-    /// The number of the line that opened the effect this line comes from.
-    pub lasting: Option<u64>,
+    /// How it came about; `None` for a move, a wait, bookkeeping.
+    pub source: Option<Source>,
+    /// The root actor's glyph and colour, on every line (never inferred from
+    /// the line above); `None` where nothing with a look acted.
+    pub who: Option<(char, Rgb)>,
+    /// The player turn it was pushed in.
+    pub turn: u64,
+    /// How many equal lines in a row this stands for (1 at push).
+    pub count: u32,
 }
 
 /// What `bracket` tells the log about the action it resolves.
@@ -109,15 +180,15 @@ pub(crate) struct Stamp {
     pub verb: VerbId,
     /// Whether the player is what it acts on.
     pub to_player: bool,
-    /// The nearest of it and its causes that was set off as a reaction: it
-    /// and all it causes are the reaction's.
-    pub reaction_root: Option<ActionId>,
     /// The root actor's, read now so a dead actor still has one.
     pub root_glyph: Option<(char, Rgb)>,
-    /// The reaction root's actor's.
-    pub reactor_glyph: Option<(char, Rgb)>,
-    /// The `SpawnSeq` of the effect this action is the doing of, if it is.
-    pub lasting: Option<u64>,
+    /// Whether this action is an effect's own doing (a bleed's damage, its
+    /// expiry): its lines read as `Lasting`.
+    pub lasting: bool,
+    /// The root action's verb, for the source when this one names none.
+    pub root_verb: VerbId,
+    /// A missile's strike (`Fire`/`Throw` is among its causes).
+    pub missile: bool,
 }
 
 /// What a log line is, for a frontend to draw: most are `Event`s, plain; a
@@ -130,6 +201,8 @@ pub enum LineKind {
     Event,
     Growth,
     Hint,
+    /// Said and scene lines: no band, a warm colour.
+    Speech,
 }
 
 /// Logs are the same when their texts are: the whys are for now.
@@ -171,6 +244,46 @@ impl MessageLog {
         self.push_line(message, None, kind);
     }
 
+    /// A sentence told as its subject and what is said of it. When the action
+    /// it comes from follows the newest line, and that line is about the same
+    /// subject, it joins it ("The goblin staggers and starts reeling.") and
+    /// the line takes the more serious class; else it is a line of its own.
+    /// A line pushed as a plain string never merges.
+    pub(crate) fn push_clause(&mut self, subject: &Subject, predicate: String) {
+        let mark = self.mark_for(LineKind::Event);
+        let noun = subject.noun().to_string();
+        let follows_newest = mark.parent.is_some_and(|line| line == self.pushed);
+        if follows_newest
+            && let Some(last) = self.lines.back_mut()
+            && let Some((said, then)) = &mut last.clause
+            && *said == noun
+        {
+            then.push_str(" and ");
+            then.push_str(&predicate);
+            last.text = capitalize(&format!("{said} {then}."));
+            if mark.class.weight() > last.mark.class.weight() {
+                last.mark.class = mark.class;
+            }
+            return;
+        }
+        self.push_line(
+            capitalize(&format!("{noun} {predicate}.")),
+            None,
+            LineKind::Event,
+        );
+        if let Some(last) = self.lines.back_mut() {
+            last.clause = Some((noun, predicate));
+        }
+    }
+
+    /// `push`, of a line that knows how it came about (a harm line knows its
+    /// cause), so the mark never rests on a guess from the verb.
+    pub fn push_sourced(&mut self, message: impl Into<String>, source: Source) {
+        self.named = Some(source);
+        self.push_line(message, None, LineKind::Event);
+        self.named = None;
+    }
+
     fn push_why(&mut self, message: impl Into<String>, why: Option<String>) {
         self.push_line(message, why, LineKind::Event);
     }
@@ -185,31 +298,72 @@ impl MessageLog {
         self.opening = on;
     }
 
-    /// Remembers that the newest line opened the effect `seq`.
-    pub(crate) fn opened(&mut self, seq: u64) {
-        if self.pushed > 0 {
-            self.threads.push((seq, self.pushed));
-        }
-    }
-
     /// The turn is over: its actions' ids mean nothing now.
     pub(crate) fn end_turn(&mut self) {
         self.by_action.clear();
     }
 
-    fn mark_for(&self, kind: LineKind, number: u64) -> Mark {
+    /// The player's turn begins at `health`: later lines carry the next turn.
+    pub fn begin_turn(&mut self, health: i32) {
+        self.turn += 1;
+        self.health.push((self.turn, health));
+        if self.health.len() > 64 {
+            self.health.remove(0);
+        }
+    }
+
+    /// The player's turn is over: `health` is where it left them.
+    pub fn settle(&mut self, health: i32) {
+        self.health_now = health;
+    }
+
+    /// The player's health as the last turn left it.
+    pub fn health_now(&self) -> i32 {
+        self.health_now
+    }
+
+    /// The player's health when `turn` began, if it is still kept.
+    pub fn health_at(&self, turn: u64) -> Option<i32> {
+        self.health
+            .iter()
+            .find(|&&(t, _)| t == turn)
+            .map(|&(_, h)| h)
+    }
+
+    /// The player turn now being logged.
+    pub fn turn(&self) -> u64 {
+        self.turn
+    }
+
+    fn mark_for(&self, kind: LineKind) -> Mark {
         let kept = match kind {
             LineKind::Growth => Some(LineClass::Growth),
             LineKind::Hint => Some(LineClass::Hint),
+            LineKind::Speech => Some(LineClass::Speech),
+            LineKind::Event => None,
+        };
+        let kind_source = match kind {
+            LineKind::Growth => Some(Source::Growth),
+            LineKind::Hint => Some(Source::Hint),
+            LineKind::Speech => Some(Source::Speech),
             LineKind::Event => None,
         };
         let opening = self.opening.then_some(LineClass::Opening);
         let Some(stamp) = &self.during else {
             return Mark {
                 class: kept.or(opening).unwrap_or_default(),
+                source: kind_source.or(self.named),
+                turn: self.turn,
+                count: 1,
                 ..Mark::default()
             };
         };
+        let source = kind_source
+            .or(self.named)
+            .or(stamp.lasting.then_some(Source::Lasting))
+            .or(stamp.missile.then_some(Source::Ranged))
+            .or_else(|| source_of(stamp.verb.0))
+            .or_else(|| source_of(stamp.root_verb.0));
         let class = match stamp.verb.0 {
             "Damage" if stamp.to_player => LineClass::Hurt,
             "Damage" => LineClass::Struck,
@@ -226,30 +380,13 @@ impl MessageLog {
         };
         let own = follows(stamp.id);
         let parent = own.or_else(|| stamp.ancestors.iter().find_map(|&id| follows(id)));
-        let glyph = if parent.is_none() {
-            stamp.root_glyph
-        } else if stamp
-            .reaction_root
-            .is_some_and(|root| follows(root).is_none())
-        {
-            stamp.reactor_glyph
-        } else {
-            None
-        };
-        let oldest = number.saturating_sub(499);
-        let lasting = stamp.lasting.and_then(|seq| {
-            self.threads
-                .iter()
-                .rev()
-                .find(|&&(opened, line)| opened == seq && line >= oldest)
-                .map(|&(_, line)| line)
-        });
         Mark {
             class: kept.or(opening).unwrap_or(class),
             parent,
-            reaction: stamp.reaction_root.is_some(),
-            glyph,
-            lasting,
+            source,
+            who: stamp.root_glyph,
+            turn: self.turn,
+            count: 1,
         }
     }
 
@@ -267,12 +404,25 @@ impl MessageLog {
         // count what it holds as pushed, so line numbers stay above the
         // oldest kept line and the cap's `oldest` below can't underflow.
         self.pushed = self.pushed.max(self.lines.len() as u64);
-        let mark = self.mark_for(kind, self.pushed + 1);
+        let mark = self.mark_for(kind);
+        let message = message.into();
+        // Repeats fold: equal text, class and source as the newest line.
+        if let Some(last) = self.lines.back_mut()
+            && last.text == message
+            && last.mark.class == mark.class
+            && last.mark.source == mark.source
+            && last.mark.turn == mark.turn
+            && last.kind == kind
+        {
+            last.mark.count += 1;
+            return;
+        }
         self.lines.push_back(Line {
-            text: message.into(),
+            text: message,
             why,
             kind,
             mark,
+            clause: None,
         });
         self.pushed += 1;
         if let Some(stamp) = &self.during {
@@ -287,8 +437,6 @@ impl MessageLog {
         // saved log is a list of strings, so the cap needs no format bump.
         if self.lines.len() > 500 {
             self.lines.pop_front();
-            let oldest = self.pushed - self.lines.len() as u64 + 1;
-            self.threads.retain(|&(_, line)| line >= oldest);
         }
     }
 

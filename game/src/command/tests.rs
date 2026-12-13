@@ -403,8 +403,10 @@ fn picking_up_takes_every_item_here_in_spawn_order() {
     assert_eq!(inventory(&state, state.player), [first, second]);
     assert!(state.world.get::<&Position>(first).is_err());
     assert!(state.world.get::<&Position>(elsewhere).is_ok());
-    let log: Vec<&String> = state.log.recent(2).collect();
-    assert_eq!(log, ["You pick up the knife.", "You pick up the knife."]);
+    // Two equal lines in a row fold into one that counts them.
+    let mark = crate::testkit::last_mark(&state);
+    assert_eq!(last_log(&state), "You pick up the knife.");
+    assert_eq!(mark.count, 2);
 }
 
 #[test]
@@ -492,7 +494,15 @@ fn bumping_a_creature_attacks_instead_of_moving() {
         Position { x: 1, y: 1 }
     );
     assert_eq!(state.world.get::<&Health>(goblin).unwrap().current, 5);
-    assert_eq!(last_log(&state), "The goblin takes 3 damage (1 blocked).");
+    assert!(
+        last_log(&state).contains("(1 blocked)"),
+        "{}",
+        last_log(&state)
+    );
+    assert_eq!(
+        crate::testkit::last_mark(&state).source,
+        Some(crate::state::Source::Melee)
+    );
 }
 
 #[test]

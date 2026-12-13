@@ -203,7 +203,7 @@ part says nothing of it.
 - **Blood and the struck tile** are laid on after the grade, and the blood is a mark with its
   own colour, not content graded to grey.
 - **Box characters** on the page are drawn one to a cell and a little larger than the text, so
-  rules meet between rows (the font's box glyphs are 1.16 em tall and a row is 20 px). The game's
+  rules meet between rows (JuliaMono's box glyphs are 1.7 em tall against a 1.175 em line, so they are set at `CELL.y / 1.175`; a row is 20 px; ADR 0042). The game's
   panels draw their frames with strokes today.
 - **Page words** are illustrative: the log lines, names and numbers are made up for the shot.
 

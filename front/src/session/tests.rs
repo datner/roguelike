@@ -951,19 +951,21 @@ fn scrolled_back_counts_why_rows_and_the_title_says_how_many_are_older() {
     );
 }
 
-/// A row as the owner reads it: the three lanes, then the text.
+/// A row as the owner reads it: who, how (its word's first letter, or a
+/// space), then the text, then the chip.
 fn drawn(row: &crate::text::LogRow) -> String {
-    use crate::text::Rail;
-    let lanes: String = row
-        .rail
-        .iter()
-        .map(|lane| match lane {
-            Rail::Blank => ' ',
-            Rail::Shape(shape) => *shape,
-            Rail::Actor(glyph, _) => *glyph,
-        })
-        .collect();
-    format!("{lanes} {}", crate::text::flat(&row.text))
+    if row.rule {
+        return "---".to_string();
+    }
+    let who = row.who.map_or(' ', |(glyph, _)| glyph);
+    let how = row
+        .how
+        .map_or(' ', |source| source.word().chars().next().unwrap_or(' '));
+    let chip = row
+        .chip
+        .as_ref()
+        .map_or(String::new(), |c| format!(" [{c}]"));
+    format!("{who}{how} {}{chip}", crate::text::flat(&row.text))
 }
 
 fn marked_log(lines: &[(&str, Option<&str>, game::Mark)]) -> Session {
@@ -975,58 +977,69 @@ fn marked_log(lines: &[(&str, Option<&str>, game::Mark)]) -> Session {
     Session::new(state, "hero")
 }
 
-fn mark(class: game::LineClass, parent: Option<u64>, glyph: Option<char>) -> game::Mark {
+fn mark(
+    class: game::LineClass,
+    who: Option<char>,
+    source: Option<game::Source>,
+    turn: u64,
+) -> game::Mark {
     game::Mark {
         class,
-        parent,
-        glyph: glyph.map(|glyph| (glyph, game::Rgb(200, 200, 200))),
+        who: who.map(|glyph| (glyph, game::Rgb(200, 200, 200))),
+        source,
+        turn,
+        count: 1,
         ..Default::default()
     }
 }
 
-/// The trigger of docs/plans/log-colour.md.
+/// The trigger of docs/plans/log-reading.md: a stagger, a hit that starts a
+/// bleed, the bleed's tick on the next turn.
 fn trigger() -> Session {
-    use game::LineClass::*;
-    let tick = game::Mark {
-        lasting: Some(4),
-        ..mark(Hurt, None, None)
-    };
+    use game::{LineClass::*, Source::*};
     marked_log(&[
         (
-            "The goblin brute staggers.",
+            "The goblin brute staggers and starts reeling.",
             None,
-            mark(Opening, None, Some('@')),
+            mark(Opening, Some('@'), Some(Melee), 1),
         ),
-        ("It starts reeling.", None, mark(Opening, Some(1), None)),
-        ("You take 1 damage.", None, mark(Hurt, None, Some('g'))),
-        ("You start bleeding.", None, mark(Status, Some(3), None)),
-        ("You take 1 damage.", None, tick),
+        (
+            "The goblin brute's knife cuts you for 1. You're bleeding.",
+            None,
+            mark(Hurt, Some('g'), Some(Melee), 1),
+        ),
+        (
+            "You bleed for 1.",
+            None,
+            mark(Hurt, Some('g'), Some(Lasting), 2),
+        ),
     ])
 }
 
 #[test]
-fn the_rail_draws_the_trigger_rows() {
+fn every_line_says_who_and_how_and_a_rule_divides_the_turns() {
     let session = trigger();
     let rows: Vec<String> = session.log_view(5).iter().map(drawn).collect();
     assert_eq!(
         rows,
         [
-            " @  The goblin brute staggers.",
-            " \u{2514}  It starts reeling.",
-            " g  You take 1 damage.",
-            "\u{256d}\u{2514}  You start bleeding.",
-            "\u{2524}\u{2022}  You take 1 damage.",
+            "@m The goblin brute staggers and starts reeling.",
+            "gm The goblin brute's knife cuts you for 1. You're bleeding.",
+            "---",
+            "gl You bleed for 1.",
         ]
     );
 }
 
 #[test]
-fn a_parent_above_the_window_enters_from_the_top() {
+fn a_scrolled_window_still_names_who_on_each_line() {
     let mut session = trigger();
-    session.log_back = 3;
+    session.log_back = 1;
     let rows = session.log_view(1);
-    // "It starts reeling." alone: its chain began above, so it is a child, not a root.
-    assert_eq!(drawn(&rows[0]), " \u{2514}  It starts reeling.");
+    assert_eq!(
+        drawn(&rows[0]),
+        "gm The goblin brute's knife cuts you for 1. You're bleeding."
+    );
     assert!(
         rows.iter().all(|row| !row.fresh),
         "scrolled back: nothing fresh"
@@ -1034,22 +1047,46 @@ fn a_parent_above_the_window_enters_from_the_top() {
 }
 
 #[test]
-fn a_child_below_the_window_leaves_through_its_bottom() {
-    let mut session = trigger();
-    session.log_back = 4;
-    session.set_log_width(crate::text::RAIL_CELLS + 14);
+fn earlier_turns_are_old_and_the_newest_is_not() {
+    let session = trigger();
+    let rows = session.log_view(5);
+    let old: Vec<bool> = rows.iter().filter(|r| !r.rule).map(|r| r.old).collect();
+    assert_eq!(old, [true, true, false]);
+}
+
+#[test]
+fn a_turn_that_cost_health_ends_on_its_chip() {
+    use game::{LineClass::Hurt, Source::Melee};
+    let mut state = state();
+    state.log = Default::default();
+    state.log.begin_turn(22);
+    state
+        .log
+        .push_marked("Ouch.", None, mark(Hurt, None, Some(Melee), 1));
+    state.log.begin_turn(20);
+    state.log.settle(20);
+    let session = Session::new(state, "hero");
+    let rows = session.log_view(5);
+    assert_eq!(rows[0].chip.as_deref(), Some("\u{2212}2 HP (22\u{2192}20)"));
+}
+
+#[test]
+fn equal_lines_fold_to_one_with_a_count() {
+    let mut state = state();
+    state.log = Default::default();
+    for _ in 0..3 {
+        state.log.push("You wait.");
+    }
+    let session = Session::new(state, "hero");
     let rows: Vec<String> = session.log_view(5).iter().map(drawn).collect();
-    assert_eq!(
-        rows,
-        [" @  The goblin", " \u{2502}  brute", " \u{2502}  staggers."]
-    );
+    assert_eq!(rows, ["   You wait. \u{d7}3"]);
 }
 
 #[test]
 fn a_line_longer_than_the_box_shows_its_last_rows() {
     let mut session = logged(0);
     session.state.log.push("aaaa bbbb cccc dddd eeee ffff");
-    session.set_log_width(crate::text::RAIL_CELLS + 10);
+    session.set_log_width(crate::text::GUTTER_CELLS + 10);
     let rows = session.log_view(2);
     let text: Vec<String> = rows
         .iter()
@@ -1067,7 +1104,7 @@ fn page_up_over_wrapped_lines_skips_none() {
         state.log.push(format!("line {i} xxxxxxxxxxxx"));
     }
     let mut session = Session::new(state, "hero");
-    session.set_log_width(crate::text::RAIL_CELLS + 14);
+    session.set_log_width(crate::text::GUTTER_CELLS + 14);
     let mut seen = std::collections::BTreeSet::new();
     loop {
         for row in session.log_view(crate::text::LOG_ROWS) {
@@ -1085,24 +1122,16 @@ fn page_up_over_wrapped_lines_skips_none() {
 }
 
 #[test]
-fn a_why_row_carries_the_lanes_that_pass_through_and_no_node() {
+fn a_why_row_has_no_who_or_how() {
     use game::LineClass::Plain;
-    let mut session = marked_log(&[
-        ("A.", None, mark(Plain, None, Some('@'))),
-        ("B.", Some("because"), mark(Plain, Some(1), None)),
-        ("C.", None, mark(Plain, Some(1), None)),
-    ]);
+    let mut session = marked_log(&[(
+        "B.",
+        Some("because"),
+        mark(Plain, Some('@'), Some(game::Source::Spell), 1),
+    )]);
     session.why = true;
     let rows: Vec<String> = session.log_view(5).iter().map(drawn).collect();
-    assert_eq!(
-        rows,
-        [
-            " @  A.",
-            " \u{251c}  B.",
-            " \u{2502}    because",
-            " \u{2514}  C."
-        ]
-    );
+    assert_eq!(rows, ["@s B.", "     because"]);
 }
 
 #[test]

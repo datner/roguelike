@@ -426,45 +426,35 @@ fn log_scene(name: &str) -> Option<Harness<'static, App>> {
 /// (a saved game keeps no marks): a stagger and its reeling, a hit that starts
 /// a bleed, the bleed's tick, then a long plain line that wraps.
 fn log_trigger(harness: &mut Harness<'static, App>) {
-    use game::{LineClass, Mark, Rgb};
+    use game::{LineClass, Mark, Rgb, Source};
     let Some(game) = harness.state_mut().game.as_mut() else {
         return;
     };
     let log = game.session.log_mut();
-    let n = log.pushed();
     let player = Some(('@', Rgb(220, 220, 220)));
     let goblin = Some(('g', Rgb(110, 190, 90)));
-    let mark = |class, parent: Option<u64>, glyph, lasting| Mark {
+    let mark = |class, who, source, turn| Mark {
         class,
-        parent,
-        reaction: false,
-        glyph,
-        lasting,
+        who,
+        source: Some(source),
+        turn,
+        count: 1,
+        ..Mark::default()
     };
     log.push_marked(
-        "The goblin brute staggers.",
+        "The goblin brute staggers and starts reeling.",
         None,
-        mark(LineClass::Opening, None, player, None),
+        mark(LineClass::Opening, player, Source::Melee, 1),
     );
     log.push_marked(
-        "It starts reeling.",
+        "The goblin brute's knife cuts you for 1. You're bleeding.",
         None,
-        mark(LineClass::Opening, Some(n + 1), None, None),
+        mark(LineClass::Hurt, goblin, Source::Melee, 2),
     );
     log.push_marked(
-        "You take 1 damage.",
+        "You bleed for 1.",
         None,
-        mark(LineClass::Hurt, None, goblin, None),
-    );
-    log.push_marked(
-        "You start bleeding.",
-        None,
-        mark(LineClass::Status, Some(n + 3), None, Some(n + 4)),
-    );
-    log.push_marked(
-        "You take 1 damage.",
-        None,
-        mark(LineClass::Hurt, None, None, Some(n + 4)),
+        mark(LineClass::Hurt, goblin, Source::Lasting, 2),
     );
     log.push(
         "The goblin brute shouts something long and rude across the whole camp, so that the line is too long to sit in the strip and wraps under its own text for the reader.",

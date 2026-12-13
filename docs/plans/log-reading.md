@@ -2,8 +2,8 @@
 permalink: roguelike/plans/log-reading
 title: log-reading
 type: plan
-status: open
-open_slices: 4
+status: done
+open_slices: 0
 ---
 
 # Plan: log-reading — a log that says what caused what in words, with who and how in the gutter
@@ -17,7 +17,7 @@ The owner, after `log-colour` was built: the git-tree rail "doesn't work as well
 
 - **Joins point off the window.** With four rows shown, `┤` and `└` point at lines already scrolled away; the trigger case (where did the bleed come from) still can't be read.
 - **The gutter glyph is ambiguous.** A `g` there means "g started this chain"; it reads as "g says this" or "this is about g". `•`, `┤`, `╰`, `┆` are notation the log never teaches.
-- **The words stay mute.** "You take 1 damage." still names no source; the cause lives in the symbols, which a reader skims.
+- **The words stay mute.** "You take 1 damage." named no source; the cause lived in the symbols, which a reader skims. Slice 4 makes harm lines name their source.
 
 So the cause moves into the words, and the gutter shows two plain facts per line: who, and how. Three signals, none repeating another: the actor glyph is who, the source mark is how, the class colour and band are what it did.
 
@@ -59,6 +59,7 @@ g∿ You bleed for 1.                      −2 HP (22→20)
 | `Hint` | `⌖` | `LineKind::Hint` |
 | none | blank | `Move`, `Wait`, `Eat`, bookkeeping |
   A line found under the wrong source through this table fixes the table here, not the site.
+- [decision] **Built as:** harm names its own source (`push_sourced`; a fall is `Ground`), the damage verb is data (`verb` in `data/damage.ron`), a lasting effect's verb is its `Verb` part (`Bleeding`), clauses merge through `MessageLog::push_clause`, `Speech` draws on a faint umber band (the palette test needs a band or 30 luma, and the unbanded classes fill every luma), and the rail's `reaction`, `glyph` and `lasting` fields are gone. Tests read `Source`, class and count, not the words.
 - [decision] **The mark is chrome.** It draws `DIM`, never in a class colour (look rule 9); only the who glyph carries a colour.
 - [decision] **Marks are distinct shapes, not recognisable ones.** The owner: a reader need not know them, only tell them apart. The slice judges the set by a cropped shot of all eight side by side at cell size, in greyscale.
 - [decision] **Taught, not guessed.** The help screen gets one legend row (each mark and its word); `?` (why) appends the source's word to a line's why row ("melee", "lasting").
@@ -78,7 +79,7 @@ g∿ You bleed for 1.                      −2 HP (22→20)
 
 ## Slices
 
-### 1. JuliaMono — open (development)
+### 1. JuliaMono — done (development)
 
 Needs: none
 Scout: `scripts/item.sh --range fonts gui/src/theme.rs`; `rg -n "DejaVu|1.16 em|20 px" docs/look.md gui/src README.md`; `rg -n "ttf-parser" Cargo.lock`
@@ -94,7 +95,7 @@ Writes: `gui/assets/JuliaMono-Regular.ttf`, `gui/assets/JuliaMono-LICENSE.txt`, 
 
 Done when: the coverage test passes for the eight picks, `scripts/shots.sh --check` passes on the updated references, ADR 0042 and the look corrections are committed, `scripts/check.sh --changed` is green.
 
-### 2. Who, how, turns in `game` — open (development)
+### 2. Who, how, turns in `game` — done (development)
 
 Needs: none
 Scout: `scripts/item.sh --range LineClass Mark Stamp mark_for push_line end_turn game/src/state/log.rs`; `rust_lsp_references` on `MessageLog::end_turn` and `Mark`; `rg -n '"Strike"|"Damage"' game/src/state/log.rs`
@@ -109,7 +110,7 @@ Writes: `game/src/state/log.rs`, `game/src/state/mod.rs`, `game/src/lib.rs`, `ga
 
 Done when: those tests pass, `scripts/check.sh --changed` is green.
 
-### 3. Gutter and turns in `front` and `gui` — open (development)
+### 3. Gutter and turns in `front` and `gui` — done (development)
 
 Needs: 1, 2
 Scout: `scripts/item.sh --range Rail LogRow log_rows rail_rows log_blocks RAIL_CELLS front/src/text.rs`; `rg -n "Rail::|rail" gui/src/panels.rs front/src/session/tests.rs`; `scripts/item.sh --range fresh_lift gui/src/panels.rs`
@@ -125,7 +126,7 @@ Writes: `front/src/text.rs`, `front/src/session/tests.rs`, `front/src/overlay.rs
 
 Done when: front tests show the trigger window with who and how on every line and a rule row between turns, the coverage and palette tests pass, `scripts/shots.sh --check` passes on updated references, `scripts/check.sh --changed` is green.
 
-### 4. Merged lines and harm that names its source — open (design)
+### 4. Merged lines and harm that names its source — done (design)
 
 Needs: 2
 Scout: `rust_lsp_references` on `Subject::sentence`; `scripts/item.sh --range push_line mark_for game/src/state/log.rs`; `rg -n "You take|damage\.\"" game/src`; `cargo rq has Display`

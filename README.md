@@ -205,7 +205,7 @@ This is a Cargo workspace with four crates:
   ruled in double-line box characters with its title set into the rule; a
   death is a page of its own, the account of the life in the third person.
   The window opens 136 × 46 cells. Run it with `cargo run -p gui -- --seed 42`. It looks like the
-  terminal, in one bundled font (DejaVu Sans Mono, licence in
+  terminal, in one bundled font (JuliaMono, licence in
   `gui/assets`), and animates hits, misses, deaths and flights
   (`game::fx`). Its build plan was `docs/plans/gui.md`. (A terminal
   frontend, `term`, came first; it was retired once the window had

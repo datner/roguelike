@@ -175,7 +175,7 @@ const HURT_SETTLE: f32 = 0.6;
 /// border and padding.
 pub fn log_cells(window: f32) -> usize {
     let strip = window - SIDE_WIDTH - 6.0 * CELL.x;
-    theme::cells_in(strip).max(8) - 4
+    theme::cells_in(strip).max(8) - text::GUTTER_CELLS
 }
 
 /// Seconds a fresh row has left of settling, as a fraction from 1 (new) to 0.
@@ -192,13 +192,27 @@ fn mix(from: Color32, to: Color32, t: f32) -> Color32 {
     )
 }
 
-/// One log row in `rect`: the rail (quiet; an actor's glyph in its colour),
-/// then the text in its class's colour on its band. A fresh row is lifted by
+/// One log row in `rect`: the gutter (who in its colour, how as a quiet
+/// mark), then the text in its class's colour on its band. A rule row is a
+/// hairline, an `old` row recedes, a chip sits at the right. A fresh row is lifted by
 /// a faint light that settles, and a fresh `Hurt` band arrives brighter.
 fn log_row(ui: &egui::Ui, rect: egui::Rect, row: &text::LogRow, age: Option<f32>) {
     let painter = ui.painter();
     let style = theme::class_style(row.class);
-    let after_rail = rect.min.x + text::RAIL_CELLS as f32 * CELL.x;
+    if row.rule {
+        let stroke = egui::Stroke::new(1.0, theme::BORDER.gamma_multiply(0.4));
+        painter.hline(rect.min.x..=rect.max.x, rect.center().y, stroke);
+        return;
+    }
+    // Earlier turns recede: text and band both lose contrast.
+    let recede = |colour: Color32| {
+        if row.old {
+            mix(theme::BG, colour, 0.55)
+        } else {
+            colour
+        }
+    };
+    let after_rail = rect.min.x + text::GUTTER_CELLS as f32 * CELL.x;
     let text_rect = egui::Rect::from_min_max(egui::pos2(after_rail, rect.min.y), rect.max);
     let fresh = |over| if row.fresh { settling(age, over) } else { 0.0 };
     if let Some(band) = style.band {
@@ -207,27 +221,31 @@ fn log_row(ui: &egui::Ui, rect: egui::Rect, row: &text::LogRow, age: Option<f32>
         } else {
             band
         };
-        painter.rect_filled(text_rect, 0.0, band);
+        painter.rect_filled(text_rect, 0.0, recede(band));
     }
     let lift = fresh(LIFT);
     if lift > 0.0 {
         painter.rect_filled(rect, 0.0, Color32::from_white_alpha((28.0 * lift) as u8));
     }
-    let mut segs: Vec<Seg> = row
-        .rail
-        .iter()
-        .map(|cell| match *cell {
-            text::Rail::Blank => Seg::Plain(" ".into()),
-            text::Rail::Shape(glyph) => Seg::Quiet(glyph.to_string()),
-            text::Rail::Actor(glyph, fg) => Seg::Glyph(glyph, fg),
-        })
-        .collect();
-    segs.push(Seg::Plain(" ".into()));
-    // The rail is chrome, so its spaces and shapes never take the class colour.
-    let galley = painter.layout_job(job(segs, FG));
-    painter.galley(rect.min, galley, FG);
-    let galley = painter.layout_job(job(row.text.clone(), style.text));
-    painter.galley(text_rect.min, galley, style.text);
+    let who = row.who.map_or(Seg::Plain(" ".into()), |(glyph, rgb)| {
+        Seg::Glyph(glyph, rgb)
+    });
+    let how = row.how.map_or(Seg::Plain(" ".into()), |source| {
+        Seg::Quiet(theme::source_mark(source).to_string())
+    });
+    // The gutter is chrome: only the who glyph carries a colour.
+    let gutter = job(vec![who, how, Seg::Plain(" ".into())], FG);
+    painter.galley(rect.min, painter.layout_job(gutter), FG);
+    let ink = recede(style.text);
+    let galley = painter.layout_job(job(row.text.clone(), ink));
+    painter.galley(text_rect.min, galley, ink);
+    if let Some(chip) = &row.chip {
+        let hurt = recede(theme::class_style(game::LineClass::Hurt).text);
+        let width = chip.chars().count() as f32 * CELL.x;
+        let at = egui::pos2(rect.max.x - width, rect.min.y);
+        let galley = painter.layout_job(job(vec![Seg::Plain(chip.clone())], hurt));
+        painter.galley(at, galley, hurt);
+    }
 }
 
 /// Wheel travel in lines (positive scrolls the content down, back in time) as

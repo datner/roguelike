@@ -228,7 +228,16 @@ fn armor_on_an_attachment_reduces_damage() {
         .into(),
     );
     assert_eq!(health(&state, dummy), 7);
-    assert_eq!(last_log(&state), "The dummy takes 3 damage (2 blocked).");
+    // Armor shows in the line, not as a lost blow.
+    assert!(
+        last_log(&state).contains("(2 blocked)"),
+        "{}",
+        last_log(&state)
+    );
+    assert_eq!(
+        crate::testkit::last_mark(&state).source,
+        Some(crate::state::Source::Melee)
+    );
 }
 
 #[test]

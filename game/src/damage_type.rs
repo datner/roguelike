@@ -313,6 +313,10 @@ struct DamageDef {
     /// The skills (by name) being hurt by it trains.
     #[serde(default)]
     tempers: Vec<String>,
+    /// What a blow of it does, third person: "cuts" (docs/plans/log-reading.md).
+    /// A type without one reads "hurts".
+    #[serde(default)]
+    verb: Option<String>,
 }
 
 /// The game's own physical three, which temper Toughness without a file.
@@ -328,18 +332,18 @@ pub struct DamageTypeTable(Vec<DamageDef>);
 impl Default for DamageTypeTable {
     fn default() -> Self {
         let own = [
-            ("slashing", Some("S"), Some("Slash")),
-            ("blunt", Some("B"), Some("Blunt")),
-            ("piercing", Some("P"), Some("Pierce")),
-            ("fire", Some("F"), None),
-            ("cold", Some("C"), None),
-            ("shock", Some("E"), None),
-            ("acid", None, None),
+            ("slashing", Some("S"), Some("Slash"), "cuts"),
+            ("blunt", Some("B"), Some("Blunt"), "bludgeons"),
+            ("piercing", Some("P"), Some("Pierce"), "pierces"),
+            ("fire", Some("F"), None, "burns"),
+            ("cold", Some("C"), None, "chills"),
+            ("shock", Some("E"), None, "shocks"),
+            ("acid", None, None, "eats at"),
         ];
         Self(
             OWN.iter()
                 .zip(own)
-                .map(|(name, (noun, abbr, trains))| DamageDef {
+                .map(|(name, (noun, abbr, trains, verb))| DamageDef {
                     name: (*name).to_string(),
                     noun: noun.to_string(),
                     abbr: abbr.map(str::to_string),
@@ -349,6 +353,7 @@ impl Default for DamageTypeTable {
                     } else {
                         Vec::new()
                     },
+                    verb: Some(verb.to_string()),
                 })
                 .collect(),
         )
@@ -367,6 +372,7 @@ impl DamageTypeTable {
             abbr: None,
             trains: None,
             tempers: Vec::new(),
+            verb: None,
         }));
         table
     }
@@ -389,6 +395,14 @@ impl DamageTypeTable {
     /// How it reads: "slashing".
     pub fn noun(&self, id: DamageTypeId) -> Option<&str> {
         self.0.get(id.index()).map(|def| def.noun.as_str())
+    }
+
+    /// What a blow of `id` does to what it hits: "cuts".
+    pub fn verb(&self, id: DamageTypeId) -> &str {
+        self.0
+            .get(id.index())
+            .and_then(|def| def.verb.as_deref())
+            .unwrap_or("hurts")
     }
 
     /// Every type, in file order.

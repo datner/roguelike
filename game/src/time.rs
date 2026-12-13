@@ -130,11 +130,21 @@ pub(crate) fn submit(state: &mut GameState, command: Command) -> bool {
         return false;
     }
     let turn = state.fx.len();
+    let health_of = |state: &GameState| {
+        state
+            .world
+            .get::<&crate::entity::Health>(state.player)
+            .map_or(0, |health| health.current)
+    };
+    let health = health_of(state);
+    state.log.begin_turn(health);
     crate::technique::end_chain(state, state.player, &command);
     state.run(command);
     state.run(Command::UpdateFov);
     state.run(Command::KeepLedger(state.player));
     advance(state);
+    let after = health_of(state);
+    state.log.settle(after);
     crate::fx::tell_heard(state, turn..);
     true
 }
