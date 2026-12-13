@@ -143,7 +143,7 @@ Done when: the targets hold in `bench/report.md`, `scripts/check.sh --changed` i
 
 ## Out of scope
 
-- Darkness as a trade: light seen from beyond sight, creatures seeing your light, dark halls (`darkness`, the next plan to write).
+- Darkness as a trade: light seen from beyond sight, creatures seeing your light, dark halls (`darkness`, written: `docs/plans/darkness.md`).
 - Portcullises, levers, keys.
 - A per-creature answer policy for the bench ("naive loses, answer wins"): `fair-builds`.
 - A restless dead wearing a dead ancestor's things or name (bible: "a line that goes on long enough meets its own"): a `legacy` follow-up once the dead exist.

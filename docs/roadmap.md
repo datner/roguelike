@@ -585,7 +585,7 @@ From the owner's 2026-12-05 ask ("the first hour, with the one-armed man, shows 
 
 From the owner's 2026-12-12 ask ("ideas and signs are often missed, they should be more visible"): `notices` is written (`docs/plans/notices.md`: slice 1 `design`, 2 `development`, 3 `mechanical`; 2 and 3 after 1). The owner ruled a notice stops play (2026-12-12); dispatch slice 1.
 
-`dungeon-identity` (0.1, plan 4) is written (`docs/plans/dungeon-identity.md`: slices 1 and 3–6 `development`, 2 `design`; 1, 2 and 3 in any order, 4 after 1, 5 after 1–3, 6 last); dispatch it on a Sonnet main session. Darkness as a trade is split from it into `darkness`, the next plan to write: it replaces ADR 0007's sight assumption, which every creature reads.
+`dungeon-identity` (0.1, plan 4) is written (`docs/plans/dungeon-identity.md`: slices 1 and 3–6 `development`, 2 `design`; 1, 2 and 3 in any order, 4 after 1, 5 after 1–3, 6 last); dispatch it on a Sonnet main session. Darkness as a trade is split from it into `darkness`, written (`docs/plans/darkness.md`: slices 1 and 3 `design`, 2, 4 and 5 `development`; 2, 3 and 4 after 1, 5 last; the owner, 2026-12-13: eyes differ by creature, 1–2 tiles to 8 in the dark; a glimpsed light draws, repels or is ignored by kind, goblins taking a far light for their scout's; a douse/light action; very dark).
 
 ## Relations
 - builds_on [[gdd]]
