@@ -1,13 +1,13 @@
 //! The player's field of view: Albert Ford's symmetric shadowcasting
 //! (ADR 0007). Symmetry — A sees B iff B sees A, between floor tiles — is
-//! what lets `ai::can_see_player` reuse the player's view instead of
-//! computing one per actor.
+//! what lets one line-of-sight set from the player (`Memory::los`) answer
+//! for every creature, which adds its own eyes and the light (ADR 0041).
 
 use std::ops::RangeInclusive;
 
 use hecs::{Entity, World};
 
-use crate::entity::{Appearance, Item, Light, Position, SpawnSeq};
+use crate::entity::{Appearance, Eyes, Item, Light, Position, SpawnSeq};
 use crate::equipment;
 use crate::map::{Grid, Map, Tile};
 use crate::state::GameState;
@@ -15,6 +15,24 @@ use crate::state::GameState;
 /// Sight radius in tiles. A tile is in range when its squared distance from
 /// the viewer is at most `RADIUS²`, so the view is a circle, not a square.
 pub const RADIUS: i32 = 8;
+
+/// How far the line of sight is followed from the player: no creature's eyes
+/// reach farther (`Eyes.far`, checked at load). [Claude] draft.
+pub const FAR: i32 = 20;
+
+/// `who`'s eyes, or the plain creature's for one built without them.
+pub(crate) fn eyes(world: &World, who: Entity) -> Eyes {
+    world
+        .get::<&Eyes>(who)
+        .map(|eyes| *eyes)
+        .unwrap_or_default()
+}
+
+/// Whether `to` is within `radius` of `from` on the FOV's circle.
+pub(crate) fn within(from: Position, to: Position, radius: i32) -> bool {
+    let (dx, dy) = (to.x - from.x, to.y - from.y);
+    dx * dx + dy * dy <= radius * radius
+}
 
 /// What perception reads: the world, the map and the player's view. Built by
 /// `GameState::sight` or `Ctx::sight`, so a handler perceives with a `Ctx`
@@ -24,6 +42,10 @@ pub(crate) struct Sight<'a> {
     pub world: &'a World,
     pub map: &'a Map,
     pub visible: &'a Grid<bool>,
+    /// In line of the player (`Memory::los`).
+    pub los: &'a Grid<bool>,
+    /// Lit (`Memory::lit`).
+    pub lit: &'a Grid<bool>,
     pub player: Entity,
 }
 
@@ -35,31 +57,61 @@ pub(crate) fn held_light(world: &World, holder: Entity) -> Option<Light> {
         .max_by_key(|light| light.radius)
 }
 
-/// How far the player sees: `RADIUS`, or further by the light they hold.
+/// How far round them the player sees the ground: the reach of the light
+/// they hold, else their dark sight. What explore guesses a step will show.
 pub(crate) fn sight_radius(state: &GameState) -> i32 {
-    held_light(&state.world, state.player).map_or(RADIUS, |light| light.radius.max(RADIUS))
+    let dark = eyes(&state.world, state.player).dark;
+    held_light(&state.world, state.player).map_or(dark, |light| light.radius.max(dark))
 }
 
-/// Recomputes `state.memory.visible` from the player's position, adds it to
-/// `state.memory.seen`, and re-remembers the items on every visible tile. A player
-/// without a position sees nothing.
+/// Recomputes the player's line (`los`), the lit tiles (`lit`) and from them
+/// `visible`: in line and within the player's dark sight, or lit and within
+/// their `far` (ADR 0041). Adds `visible` to `seen` and re-remembers the items
+/// on every visible tile. A player without a position sees nothing.
 pub(crate) fn update(state: &mut GameState) {
-    let origin = state
-        .world
-        .get::<&Position>(state.player)
-        .ok()
-        .map(|pos| (pos.x, pos.y));
-    state.memory.visible = match origin {
-        // A laid thing that obscures (smoke) blocks sight as a wall does and
-        // is itself seen; AI sight reads this same view (ADR 0007).
-        Some(origin) => scan(
-            &state.map,
-            crate::laid::obscured(state).as_ref(),
-            origin,
-            sight_radius(state),
-        ),
-        None => Grid::new(state.map.width, state.map.height, false),
+    let (width, height) = (state.map.width, state.map.height);
+    let origin = state.world.get::<&Position>(state.player).ok().map(|p| *p);
+    let Some(origin) = origin else {
+        state.memory.visible = Grid::new(width, height, false);
+        state.memory.los = Grid::new(width, height, false);
+        state.memory.lit = Grid::new(width, height, false);
+        return;
     };
+    // A laid thing that obscures (smoke) blocks the line as a wall does and
+    // is itself in line; every creature's sight reads this same line.
+    state.memory.los = scan(
+        &state.map,
+        crate::laid::obscured(state).as_ref(),
+        (origin.x, origin.y),
+        FAR,
+    );
+    // Camp is above ground, by the fire: all of it lit (docs/plans/darkness.md).
+    let daylight = state.lit_everywhere || state.place == crate::dive::Place::Camp;
+    let mut lit = Grid::new(width, height, daylight);
+    for source in crate::light::sources(state) {
+        // A light too far to reach any tile in line is skipped unread.
+        if !within(origin, source.at, FAR + source.light.radius) {
+            continue;
+        }
+        for ((x, y), _) in crate::light::lit_tiles(state, &source) {
+            lit.set(x, y, true);
+        }
+    }
+    state.memory.lit = lit;
+    let eyes = eyes(&state.world, state.player);
+    let mut visible = Grid::new(width, height, false);
+    for y in 0..height {
+        for x in 0..width {
+            let at = Position { x, y };
+            let seen = state.memory.los.get(x, y) == Some(&true)
+                && (within(origin, at, eyes.dark)
+                    || state.memory.lit.get(x, y) == Some(&true) && within(origin, at, eyes.far));
+            if seen {
+                visible.set(x, y, true);
+            }
+        }
+    }
+    state.memory.visible = visible;
     for y in 0..state.map.height {
         for x in 0..state.map.width {
             if state.memory.visible.get(x, y) == Some(&true) {

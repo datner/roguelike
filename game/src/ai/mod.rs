@@ -12,8 +12,10 @@ pub(crate) use morale::{break_off, chased, morale, rally, stand, steady};
 use morale::{fleeing, rally_target, threat_of};
 use path::reach;
 pub(crate) use path::{opens_a_door, opens_doors, passable, path_step, step_toward};
+#[cfg(test)]
+pub(crate) use sight::can_see_player;
 use sight::nearest_enemy;
-pub(crate) use sight::{can_see_player, perceives};
+pub(crate) use sight::{in_view, perceives};
 
 use hecs::Entity;
 
@@ -380,7 +382,7 @@ fn branches(state: &GameState, actor: Entity) -> Plan {
 /// nook it would step into and back out of.
 fn unwatched_plan(state: &GameState, actor: Entity, me: Position, unwatched: Unwatched) -> Plan {
     let sight = state.sight();
-    if can_see_player(&sight, actor) {
+    if in_view(&sight, actor) {
         return Plan::Watched;
     }
     let Ok(player) = state.world.get::<&Position>(state.player).map(|p| *p) else {

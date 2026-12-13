@@ -27,7 +27,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::discovery::{self, Discovery, DiscoveryDef};
 use crate::entity::{
-    Ability, Called, Crumbles, Delivers, Descends, Desperate, Draws, Hardiness, Hazard, Held,
+    Ability, Called, Crumbles, Delivers, Descends, Desperate, Draws, Eyes, Hardiness, Hazard, Held,
     Holds, Keepsake, Lasts, Lays, Made, Material, Natural, Note, Obscures, OffBalance, Offered,
     Opportunist, Quiet, Rallies, Recipes, Relic, Ripples, Roams, Salvage, Shatters, Skirmish,
     Skittish, Sleeps, SpellRiders, SprintAi, Stock, Stumbles, TakesCover, Teaches, TechniqueAi,
@@ -382,6 +382,9 @@ pub enum BlueprintError {
     },
     /// A new game asked for an origin the content lacks.
     UnknownOrigin(String),
+    /// Eyes that make out farther than they see a light, or see past the
+    /// line `fov::FAR` follows (docs/plans/darkness.md).
+    BadEyes(String),
 }
 
 impl std::fmt::Display for BlueprintError {
@@ -413,6 +416,11 @@ impl std::fmt::Display for BlueprintError {
             Self::BadThoughts(why) => write!(f, "thoughts: {why}"),
             Self::BadExplanations(why) => write!(f, "explanations: {why}"),
             Self::UnknownOrigin(key) => write!(f, "no origin {key:?}"),
+            Self::BadEyes(name) => write!(
+                f,
+                "{name}: Eyes need 0 <= dark, clear <= far <= {}",
+                crate::fov::FAR
+            ),
             Self::TechniqueWithoutVerb(name) => {
                 write!(f, "technique {name:?} has no Verb to be logged with")
             }
@@ -567,6 +575,7 @@ impl Blueprints {
         }
         check_effect_durations(&raw, &flat)?;
         check_disciplines(&flat)?;
+        check_eyes(&raw)?;
 
         let ids: BTreeMap<String, BlueprintId> =
             flat.keys().cloned().zip((0..).map(BlueprintId)).collect();
@@ -1546,6 +1555,26 @@ fn check_skills(raw: &BTreeMap<String, Blueprint>, book: &SkillBook) -> Result<(
                     owner: owner.clone(),
                     skill: skill.clone(),
                 });
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Every `Eyes` written: `clear <= far <= fov::FAR`, dark no farther than
+/// `FAR` either, as nothing past the player's line is ever seen.
+fn check_eyes(raw: &BTreeMap<String, Blueprint>) -> Result<(), BlueprintError> {
+    for (name, blueprint) in raw {
+        for component in &blueprint.components {
+            if let ComponentDef::Eyes(eyes) = component {
+                let far = crate::fov::FAR;
+                let ok = (0..=far).contains(&eyes.dark)
+                    && 0 <= eyes.clear
+                    && eyes.clear <= eyes.far
+                    && eyes.far <= far;
+                if !ok {
+                    return Err(BlueprintError::BadEyes(name.clone()));
+                }
             }
         }
     }

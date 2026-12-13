@@ -35,7 +35,7 @@ fn a_goblin_that_loses_sight_goes_where_it_last_saw_you_then_forgets() {
     let quarry = state.world.get::<&Quarry>(goblin).unwrap().at;
     assert_eq!(quarry, (1, 1));
     // The player is gone from its sight: it walks to the spot.
-    state.memory.visible = crate::map::Grid::new(state.map.width, state.map.height, false);
+    crate::testkit::see_nothing(&mut state);
     assert_eq!(notice(&state, goblin), None, "still worth chasing");
     assert_eq!(
         decide(&state, goblin),
@@ -126,7 +126,7 @@ fn a_roamer_patrols_to_the_far_end_and_back() {
     let (mut state, scout) = with_goblin(Position { x: 5, y: 5 });
     state.world.insert_one(scout, Roams).unwrap();
     // Out of the player's sight, so it has no one to hunt.
-    state.memory.visible = Grid::new(state.map.width, state.map.height, false);
+    crate::testkit::see_nothing(&mut state);
     let Some(Command::SetRoute { to, .. }) = route(&state, scout) else {
         panic!("it sets off");
     };
@@ -632,7 +632,7 @@ fn out_of_the_players_sight_creatures_do_not_fight_and_summons_follow() {
     let wolf = wolf(&mut state, (4, 1));
     goblin_at(&mut state, (5, 1));
     see_everything(&mut state);
-    state.memory.visible.set(5, 1, false);
+    crate::testkit::hide(&mut state, (5, 1));
     assert_eq!(
         decide(&state, wolf),
         Command::from(Move {
@@ -686,7 +686,7 @@ fn a_sleeper_intends_to_be_asleep() {
 #[test]
 fn one_that_has_not_seen_you_says_so_and_a_searcher_and_a_roamer_do_not() {
     let (mut state, goblin) = with_goblin(Position { x: 6, y: 1 });
-    state.memory.visible = Grid::new(state.map.width, state.map.height, false);
+    crate::testkit::see_nothing(&mut state);
     assert_eq!(kind_of(&state, goblin), IntentKind::Unaware);
     state
         .world
@@ -876,7 +876,7 @@ fn intents_list_the_hostiles_in_view_nearest_first_and_no_summons() {
     let hidden = goblin_at(&mut state, (6, 6));
     wolf(&mut state, (2, 2));
     see_everything(&mut state);
-    state.memory.visible.set(6, 6, false);
+    crate::testkit::hide(&mut state, (6, 6));
     let listed = intents(&state);
     let at: Vec<_> = listed.iter().map(|sighted| sighted.at).collect();
     assert_eq!(at, vec![(4, 1), (9, 1)]);
@@ -1137,7 +1137,7 @@ fn a_fleer_that_loses_sight_keeps_running_and_says_so() {
     assert!(state.world.satisfies::<&Fleeing>(goblin));
     assert_eq!(state.log.recent(1).next().unwrap(), "The goblin runs.");
     // A door shuts, grass closes in: it perceives no one now.
-    state.memory.visible = Grid::new(state.map.width, state.map.height, false);
+    crate::testkit::see_nothing(&mut state);
     let mut last = gap(&state, goblin, (6, 10));
     for _ in 0..3 {
         assert_eq!(kind_of(&state, goblin), IntentKind::Fleeing);
@@ -1153,7 +1153,7 @@ fn a_fleer_steadies_unseen_and_walks_back_to_its_quarry() {
     let mut state = data_state();
     let goblin = shaken_goblin(&mut state);
     act(&mut state, goblin);
-    state.memory.visible = Grid::new(state.map.width, state.map.height, false);
+    crate::testkit::see_nothing(&mut state);
     let calm = state.world.get::<&Morale>(goblin).unwrap().calm;
     state.now = state.now.after(calm - 1);
     act(&mut state, goblin);
@@ -1196,7 +1196,7 @@ fn a_steadied_goblin_breaks_again_only_below_again_below() {
     let mut state = data_state();
     let goblin = shaken_goblin(&mut state);
     act(&mut state, goblin);
-    state.memory.visible = Grid::new(state.map.width, state.map.height, false);
+    crate::testkit::see_nothing(&mut state);
     state.now = state.now.after(300);
     act(&mut state, goblin);
     assert!(state.world.satisfies::<&Steadied>(goblin));
@@ -1463,7 +1463,7 @@ fn a_handless_hunter_forgets_a_quarry_behind_a_closed_door_and_a_handed_one_open
     wall_with_a_door(&mut state);
     let rat = handless(&mut state, (11, 5));
     let goblin = handed(&mut state, (11, 6));
-    state.memory.visible = Grid::new(state.map.width, state.map.height, false);
+    crate::testkit::see_nothing(&mut state);
     for creature in [rat, goblin] {
         state
             .world
@@ -1534,7 +1534,7 @@ fn doorway() -> (GameState, Entity) {
     wall_with_a_door(&mut state);
     *state.world.get::<&mut Position>(state.player).unwrap() = Position { x: 9, y: 5 };
     let goblin = at_data(&mut state, "Goblin", (11, 5));
-    state.memory.visible.set(11, 5, false);
+    crate::testkit::hide(&mut state, (11, 5));
     (state, goblin)
 }
 
@@ -1588,6 +1588,7 @@ fn a_dozer_beside_the_door_or_an_enemy_already_seen_is_no_ambush() {
 
     let (mut state, goblin) = doorway();
     state.memory.visible.set(11, 5, true);
+    state.memory.los.set(11, 5, true);
     let player = state.player;
     state.run(Command::from(Move {
         actor: player,
@@ -1674,6 +1675,140 @@ fn a_holder_with_you_inside_its_ground_bumps_as_before() {
             dir: Dir::NW
         })
     );
+}
+
+/// Darkness (docs/plans/darkness.md, ADR 0041): the data player with no light in a long
+/// dark hall, the room's interior wall gone, so only distance and light decide.
+fn dark_hall() -> GameState {
+    let mut state = data_state();
+    for y in 3..6 {
+        state.map.set(8, y, Tile::Floor);
+    }
+    for (item, _) in crate::equipment::equipped(&state.world, state.player) {
+        let _ = state.world.remove_one::<crate::entity::Light>(item);
+    }
+    fov::update(&mut state);
+    state
+}
+
+fn eyes_of(state: &GameState, who: Entity) -> crate::entity::Eyes {
+    *state.world.get::<&crate::entity::Eyes>(who).unwrap()
+}
+
+fn put(state: &mut GameState, who: Entity, x: i32) {
+    *state.world.get::<&mut Position>(who).unwrap() = Position { x, y: 1 };
+    fov::update(state);
+}
+
+#[test]
+fn in_the_dark_a_goblin_sees_the_player_who_does_not_see_it() {
+    let mut state = dark_hall();
+    let goblin = state
+        .spawn(Spawn::blueprint("Goblin").with(Position { x: 1, y: 1 }))
+        .unwrap();
+    let (mine, its) = (eyes_of(&state, state.player), eyes_of(&state, goblin));
+    assert!(its.dark > mine.dark, "the content's premise");
+    put(&mut state, goblin, 1 + its.dark);
+    assert!(can_see_player(&state.sight(), goblin));
+    assert!(!in_view(&state.sight(), goblin));
+    put(&mut state, goblin, 2 + its.dark);
+    assert!(!can_see_player(&state.sight(), goblin));
+}
+
+#[test]
+fn from_the_dark_the_player_sees_a_torch_bearer_that_does_not_see_them() {
+    let mut state = dark_hall();
+    let scout = state
+        .spawn(Spawn::blueprint("GoblinScout").with(Position { x: 1, y: 1 }))
+        .unwrap();
+    let mine = eyes_of(&state, state.player);
+    // Beyond its torch's pool: the player stands in the dark.
+    let reach = crate::fov::held_light(&state.world, scout).unwrap().radius;
+    let x = 2 + reach.max(eyes_of(&state, scout).dark);
+    assert!(x - 1 <= mine.far, "within the player's far sight");
+    put(&mut state, scout, x);
+    assert!(
+        state.memory.lit.get(x, 1) == Some(&true),
+        "its torch lights it"
+    );
+    assert!(in_view(&state.sight(), scout));
+    assert!(!can_see_player(&state.sight(), scout));
+}
+
+#[test]
+fn a_lit_player_is_made_out_within_clear_and_not_beyond() {
+    let mut state = dark_hall();
+    let goblin = state
+        .spawn(Spawn::blueprint("Goblin").with(Position { x: 1, y: 1 }))
+        .unwrap();
+    state.lit_everywhere = true;
+    let its = eyes_of(&state, goblin);
+    put(&mut state, goblin, 1 + its.clear);
+    assert!(can_see_player(&state.sight(), goblin));
+    put(&mut state, goblin, 2 + its.clear);
+    assert!(!can_see_player(&state.sight(), goblin));
+}
+
+#[test]
+fn out_of_line_nobody_sees_anybody_lit_or_near() {
+    let mut state = dark_hall();
+    let goblin = state
+        .spawn(Spawn::blueprint("Goblin").with(Position { x: 3, y: 1 }))
+        .unwrap();
+    state.lit_everywhere = true;
+    state.map.set(2, 1, Tile::Door);
+    fov::update(&mut state);
+    assert!(!can_see_player(&state.sight(), goblin));
+    assert!(!in_view(&state.sight(), goblin));
+}
+
+#[test]
+fn two_creatures_in_line_see_each_other_by_dark_sight() {
+    let mut state = dark_hall();
+    let wolf = wolf(&mut state, (2, 1));
+    let goblin = state
+        .spawn(Spawn::blueprint("Goblin").with(Position { x: 4, y: 1 }))
+        .unwrap();
+    fov::update(&mut state);
+    let (me, at) = (Position { x: 4, y: 1 }, Position { x: 2, y: 1 });
+    assert!(perceives(&state.sight(), goblin, me, wolf, at));
+    let far = Position {
+        x: 5 + eyes_of(&state, goblin).dark,
+        y: 1,
+    };
+    *state.world.get::<&mut Position>(goblin).unwrap() = far;
+    fov::update(&mut state);
+    assert!(
+        !perceives(&state.sight(), goblin, far, wolf, at),
+        "unlit, too far"
+    );
+}
+
+#[test]
+fn with_no_light_the_player_sees_only_their_dark_sight_and_lit_tiles() {
+    let state = dark_hall();
+    let dark = eyes_of(&state, state.player).dark;
+    let shown = |x: i32| state.memory.visible.get(x, 1) == Some(&true);
+    assert!(shown(1 + dark));
+    assert!(!shown(2 + dark));
+    assert_eq!(
+        state.memory.lit,
+        Grid::new(state.map.width, state.map.height, false),
+        "no light anywhere"
+    );
+}
+
+#[test]
+fn a_save_keeps_the_line_and_the_lit_tiles() {
+    let mut state = dark_hall();
+    state
+        .spawn(Spawn::blueprint("GoblinScout").with(Position { x: 6, y: 1 }))
+        .unwrap();
+    fov::update(&mut state);
+    let text = crate::save::to_ron(&state).unwrap();
+    let loaded = crate::save::from_ron(&text, state.blueprints.clone()).unwrap();
+    assert!(loaded.memory.los == state.memory.los);
+    assert!(loaded.memory.lit == state.memory.lit);
 }
 
 #[test]

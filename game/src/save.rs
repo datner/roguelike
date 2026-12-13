@@ -31,7 +31,7 @@ use crate::entity::{
     SummonLimit, Summoned, Tempers, Throwable, Timed, Trains, Weapon,
 };
 use crate::entity::{
-    BaseHealth, Desperate, Dozing, Drawn, Draws, Fleeing, Hardiness, Held, Holds, Home, Left,
+    BaseHealth, Desperate, Dozing, Drawn, Draws, Eyes, Fleeing, Hardiness, Held, Holds, Home, Left,
     Loosed, Noted, Opportunist, Quiet, Rallies, Ripples, Roams, Route, Skirmish, Skittish, Sleeps,
     SprintAi, Sprinting, Steadied, Strode, Stumbles, TakesCover, Telegraph, Unwatched, WindUp,
     Wounds,
@@ -43,7 +43,7 @@ use crate::technique::{Missing, Names, TechniqueDef};
 use crate::time::{Tick, Timer, Timers};
 
 /// Bumped on any change to the format. Older saves are refused, not migrated.
-pub const SAVE_VERSION: u32 = 110;
+pub const SAVE_VERSION: u32 = 111;
 
 #[derive(Debug)]
 pub enum SaveError {

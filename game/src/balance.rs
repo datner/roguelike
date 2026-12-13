@@ -374,6 +374,7 @@ fn simulate(
     let mine = ammo(&state);
     let dolls = place(&mut state, scenario)?;
     deathless(&mut state, &dolls);
+    state.lit_everywhere = true;
     state.run(Command::UpdateFov);
     fx::take_fx(&mut state);
 

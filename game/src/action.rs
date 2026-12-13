@@ -587,6 +587,8 @@ pub(crate) fn consider<V: Verb>(state: &GameState, action: &Action, verb: V) -> 
         world: &state.world,
         map: &state.map,
         visible: &state.memory.visible,
+        los: &state.memory.los,
+        lit: &state.memory.lit,
         player: state.player,
         blueprints: &state.blueprints,
         now: state.now,

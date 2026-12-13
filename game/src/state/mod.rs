@@ -44,9 +44,17 @@ pub const ITEM_MIN_DISTANCE: i32 = 4;
 pub struct Memory {
     /// Tiles the player sees now: the visible set, as one flag per tile.
     /// Recomputed once per player turn (`Command::UpdateFov`), never per
-    /// actor (ADR 0007).
+    /// actor (ADR 0007): in line and near (dark sight) or lit (ADR 0041).
     #[serde(with = "crate::save::saved_grid")]
     pub visible: Grid<bool>,
+    /// Tiles in line of the player out to `fov::FAR`, nothing opaque between:
+    /// by symmetry, the tiles from which the player is in line too. What every
+    /// creature's sight starts from (ADR 0041).
+    #[serde(with = "crate::save::saved_grid")]
+    pub los: Grid<bool>,
+    /// Tiles some light reaches this turn (`light::lit_tiles` of every source).
+    #[serde(with = "crate::save::saved_grid")]
+    pub lit: Grid<bool>,
     /// Tiles the player has ever seen; their terrain is remembered.
     #[serde(with = "crate::save::saved_grid")]
     pub seen: Grid<bool>,
@@ -62,6 +70,8 @@ impl Memory {
     pub fn unseen(map: &Map) -> Self {
         Self {
             visible: Grid::new(map.width, map.height, false),
+            los: Grid::new(map.width, map.height, false),
+            lit: Grid::new(map.width, map.height, false),
             seen: Grid::new(map.width, map.height, false),
             remembered_items: Grid::new(map.width, map.height, None),
         }
@@ -168,6 +178,11 @@ pub struct GameState {
     /// phase grades, so a shot of light shows a light's own tint. A shot sets it.
     #[serde(skip)]
     pub baseline: bool,
+    /// The bench's arena only, never saved: every tile counts as lit, so a
+    /// duel measures the fight and not the dark (docs/plans/darkness.md;
+    /// the floor bot plays the dark).
+    #[serde(skip)]
+    pub(crate) lit_everywhere: bool,
     /// The vaults stamped on this floor (`vault.rs`): their things are placed, and their
     /// footprints kept clear of encounters. Saved.
     pub(crate) vaults: Vec<crate::vault::Placed>,
@@ -189,6 +204,8 @@ impl GameState {
             world: &self.world,
             map: &self.map,
             visible: &self.memory.visible,
+            los: &self.memory.los,
+            lit: &self.memory.lit,
             player: self.player,
         }
     }
@@ -370,6 +387,7 @@ impl GameState {
             phase: first_phase,
             kept: Kept::default(),
             baseline: false,
+            lit_everywhere: false,
             vaults: Vec::new(),
             fx: Vec::new(),
         }

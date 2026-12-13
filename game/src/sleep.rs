@@ -96,7 +96,7 @@ pub(crate) fn wake(state: &mut GameState, actor: Entity, harmed: bool) {
     if state.take::<Dozing>(actor).is_none() {
         return;
     }
-    if ai::can_see_player(&state.sight(), actor) {
+    if ai::in_view(&state.sight(), actor) {
         let sleeper = Subject::of(&state.world, actor);
         state.log.push(sleeper.sentence("wake", ""));
     }
@@ -134,7 +134,7 @@ pub(crate) fn alarm(state: &mut GameState, caller: Entity) {
         return;
     }
     sleepers.sort_unstable();
-    if ai::can_see_player(&state.sight(), caller) {
+    if ai::in_view(&state.sight(), caller) {
         let shouter = Subject::of(&state.world, caller);
         state.log.push(shouter.sentence("shout", ""));
     }

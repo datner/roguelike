@@ -8,6 +8,9 @@
         // inherits this one.
         // Skills grow by use (ADR 0017); only the player learns.
         Learner,
+        // A visitor's eyes: very dark beyond the next tile without a light
+        // (the owner, 2026-12-13); a light is seen from far off. [Claude] draft
+        Eyes(dark: 1, clear: 11, far: 20),
         Appearance(glyph: '☺', fg: (255, 255, 255), bg: (0, 0, 0), sprite: "player"),
         Health(current: 22, max: 22),
         // Two more max health per level of Toughness, grown by being hurt in

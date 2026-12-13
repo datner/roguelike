@@ -1,7 +1,7 @@
 use hecs::Entity;
 
 use super::path::reach;
-use super::sight::{can_see_player, nearest_enemy};
+use super::sight::{in_view, nearest_enemy};
 use super::{chebyshev, step_away};
 use crate::command::Command;
 use crate::entity::{
@@ -142,7 +142,7 @@ pub(crate) fn break_off(state: &mut GameState, actor: Entity) {
             toward,
         },
     );
-    if can_see_player(&state.sight(), actor) {
+    if in_view(&state.sight(), actor) {
         let line = Subject::of(&state.world, actor).sentence("run", "");
         state.log.push(line);
     }
@@ -176,7 +176,7 @@ pub(crate) fn stand(state: &mut GameState, actor: Entity) {
     let me = state.world.get::<&Position>(actor).ok().map(|p| *p);
     let foe = me.and_then(|me| nearest_enemy(state, actor, me));
     if let Some((foe, _)) = foe
-        && can_see_player(&state.sight(), actor)
+        && in_view(&state.sight(), actor)
     {
         let whom = Subject::of(&state.world, foe);
         let line =
@@ -242,7 +242,7 @@ pub(crate) fn steady(state: &mut GameState, actor: Entity) {
         return;
     }
     state.give(actor, Steadied);
-    if can_see_player(&state.sight(), actor) {
+    if in_view(&state.sight(), actor) {
         let line = Subject::of(&state.world, actor).sentence("steady", "");
         state.log.push(line);
     }

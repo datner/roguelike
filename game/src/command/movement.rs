@@ -88,12 +88,12 @@ fn open_door(state: &mut GameState, entity: Entity, (x, y): (i32, i32)) {
     // opener ends off balance for them to spend.
     let caught = !ambushers(state, entity, (x, y)).is_empty();
     state.map.set(x, y, Tile::DoorOpen);
-    if crate::ai::can_see_player(&state.sight(), entity) || entity == state.player {
+    if crate::ai::in_view(&state.sight(), entity) || entity == state.player {
         let opener = Subject::of(&state.world, entity);
         state.log.push(opener.sentence("open", "the door"));
     }
     if caught {
-        if crate::ai::can_see_player(&state.sight(), entity) || entity == state.player {
+        if crate::ai::in_view(&state.sight(), entity) || entity == state.player {
             let opener = Subject::of(&state.world, entity);
             state
                 .log
@@ -420,7 +420,7 @@ fn try_move(state: &mut GameState, entity: Entity, target: (i32, i32), stumble_b
     // A fleeing creature that stumbles keeps its place, off balance. Only a
     // fleer with the part draws, so every other seeded world is unchanged.
     if stumbles(state, stumble_bp) {
-        if crate::ai::can_see_player(&state.sight(), entity) {
+        if crate::ai::in_view(&state.sight(), entity) {
             let line = Subject::of(&state.world, entity).sentence("stumble", "");
             state.log.push(line);
         }

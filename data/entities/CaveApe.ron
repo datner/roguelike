@@ -14,6 +14,8 @@
         Health(current: 16, max: 16), // [Claude] draft
         Melee(min: 2, max: 5), // [Claude] draft
         Hostile,
+        // A beast's eyes: it lives in the dark (docs/plans/darkness.md). [Claude] draft
+        Eyes(dark: 8, clear: 11, far: 16),
         Morale(flee_below: 25, again_below: 15, calm: 800), // [Claude] draft
         // As a goblin hears: the way round `LostArm` keeps five tiles from it.
         Sleeps(hears: 4, hit_bp: 2000), // [Claude] draft

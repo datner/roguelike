@@ -32,6 +32,9 @@ pub(crate) struct Ctx<'a> {
     /// The player's view and who the player is: what perception reads
     /// (`sight`), so a handler perceives from a `Ctx` alone (ADR 0038).
     pub visible: &'a Grid<bool>,
+    /// In line of the player and lit (`Memory`), for the same (ADR 0041).
+    pub los: &'a Grid<bool>,
+    pub lit: &'a Grid<bool>,
     pub player: Entity,
     /// Content, so a handler can name a skill or part without the state.
     pub blueprints: &'a Blueprints,
@@ -61,6 +64,8 @@ impl<'a> Ctx<'a> {
             world: self.world,
             map: self.map,
             visible: self.visible,
+            los: self.los,
+            lit: self.lit,
             player: self.player,
         }
     }
@@ -365,6 +370,8 @@ mod tests {
             world,
             map: &map,
             visible: &Grid::new(1, 1, false),
+            los: &Grid::new(1, 1, false),
+            lit: &Grid::new(1, 1, false),
             player: Entity::DANGLING,
             blueprints: &Blueprints::default(),
             now: Tick::default(),

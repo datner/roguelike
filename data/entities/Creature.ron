@@ -9,5 +9,8 @@
         Health(current: 10, max: 10),
         Speed(100),
         Stats(strength: 16, agility: 16, intelligence: 16, willpower: 16),
+        // How far it sees (docs/plans/darkness.md): an unlit tile, a lit
+        // creature made out, a light at all. [Claude] draft
+        Eyes(dark: 4, clear: 11, far: 16),
     ],
 )

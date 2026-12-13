@@ -10,6 +10,8 @@
         Melee(min: 1, max: 2),
         Speed(150),
         Hostile,
+        // It lives in the dark. [Claude] draft
+        Eyes(dark: 8, clear: 11, far: 16),
         Skittish,
         // [Claude] A pack teaches finding a corridor and cutting along it.
         Sparks([(Technique("Sweep"), [Skill("Slash", 1)]), (Xp({"Poise": 30}), [])]),

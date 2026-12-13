@@ -45,7 +45,7 @@ pub(crate) fn toggle(state: &mut GameState, actor: Entity) {
         }
     } else if refusal(state, actor).is_none() {
         state.give(actor, Sprinting);
-        if actor == state.player || crate::ai::can_see_player(&state.sight(), actor) {
+        if actor == state.player || crate::ai::in_view(&state.sight(), actor) {
             state.log.push(runner.sentence("break", "into a sprint"));
         }
     }

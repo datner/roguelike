@@ -500,11 +500,7 @@ pub(crate) fn sources(state: &GameState) -> Vec<Source> {
 /// The tiles `source` reaches at rest and the falloff left on each, blocked by
 /// walls. The simulation's answer: no flicker, and not cut to the player's
 /// view, so a rule that reads who is lit (docs/plans/fixed-lights.md) can ask
-/// it for any source.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "read by the vision plan; tests read it now")
-)]
+/// it for any source: `fov::update` reads it for the lit set (ADR 0041).
 pub(crate) fn lit_tiles(state: &GameState, source: &Source) -> Vec<((i32, i32), f32)> {
     let reach = source.light.radius as f32;
     let seen = fov::compute(&state.map, (source.at.x, source.at.y), source.light.radius);

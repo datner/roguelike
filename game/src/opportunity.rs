@@ -318,9 +318,8 @@ impl Verb for FreeBlow {
     fn act(self, state: &mut GameState, action: &Action, _asked: Asked<()>) -> Option<Struck> {
         let (foe, mover) = (self.opportunist, self.mover);
         let blow = Blow::of(state, foe, mover)?;
-        let told = mover == state.player
-            || foe == state.player
-            || crate::ai::can_see_player(&state.sight(), foe);
+        let told =
+            mover == state.player || foe == state.player || crate::ai::in_view(&state.sight(), foe);
         if told {
             let as_ = Subject::of(&state.world, mover);
             let doing = match self.provoked {

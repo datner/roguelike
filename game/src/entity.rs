@@ -70,6 +70,8 @@ macro_rules! with_components {
                 /// The mourner's rule: still while the player watches, it closes
                 /// in unseen when the player is within `range` path steps.
                 Unwatched,
+                /// How far it sees in the dark, a lit creature, a light.
+                Eyes,
             ],
             state: [
                 Position, Energy, SpawnSeq, EquippedOn, Recharging, Timed, RestBudget, Quarry,
@@ -942,6 +944,30 @@ pub struct Skittish;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Unwatched {
     pub range: i32,
+}
+
+/// Creature part: how far it sees (docs/plans/darkness.md), each a radius on
+/// the FOV's circle. `dark`: an unlit tile in line; `clear`: a lit creature,
+/// made out for who it is; `far`: a light at all (`clear <= far <=
+/// fov::FAR`, checked at load). Sight is line and light (ADR 0041).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Eyes {
+    pub dark: i32,
+    pub clear: i32,
+    pub far: i32,
+}
+
+impl Default for Eyes {
+    /// For a creature built without them (a hand-built test world): sight as
+    /// it was before darkness, the same 8 tiles lit or not, so those worlds
+    /// keep their meaning. Every creature in `data/` has its own (`Creature`).
+    fn default() -> Self {
+        Self {
+            dark: 8,
+            clear: 11,
+            far: 16,
+        }
+    }
 }
 
 /// Effect part: while its effect is active, its target's action that

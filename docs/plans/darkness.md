@@ -3,7 +3,7 @@ title: darkness
 permalink: roguelike/plans/darkness
 type: plan
 status: open
-open_slices: 5
+open_slices: 4
 ---
 
 # Plan: darkness
@@ -43,10 +43,12 @@ Today sight is a radius: the player sees 8 tiles (11 with a torch) whether lit o
 
 Each slice ends with `scripts/check.sh --changed` green and a commit, and is marked done here first.
 
-### 1. Line and light — open (design)
+### 1. Line and light — done (design)
 
 Needs: none
 
+- As built: `Eyes::default()` is 8/11/16 (sight as before darkness) for hand-built test worlds; every data creature has its own. `ai::in_view` (the player sees it) is split from `can_see_player` (now test-only); log lines and `Unwatched` read `in_view`. The bench arena is lit everywhere (`GameState.lit_everywhere`, not saved) so duels measure the fight. `testkit::see_everything` also fills `los` and `lit`; `see_nothing`/`hide` clear the line. Camp is lit everywhere (above ground, by the fire): a torchless origin could not find the Castle's stairs in a dark camp.
+- Open for the owner: the Duelist starts with no light (its style wants the off hand empty), and in the dark its bot barely plays (`cargo balance`: keypresses a floor 32 → 5, runs reaching floor 3 10% → 0%). A torch in its hand, a light that is not held (a lantern on the belt), or a darker game for a fencer, is the owner's call before slice 5.
 - `game/src/entity.rs`: `Eyes { dark, clear, far }` (doc: Decisions), registered as every blueprint part is; `Creature.ron` gets `Eyes(dark: 4, clear: 11, far: 16)`, `Player.ron`, `Goblin.ron`, `Rat.ron`, `CaveApe.ron` their overrides, each `// [Claude] draft`. A load check refuses `clear > far` or `far > fov::FAR`.
 - `game/src/state/mod.rs`: `Memory` gains `los: Grid<bool>` and `lit: Grid<bool>` (saved as `visible` is); `Memory::unseen` fills them false; bump `SAVE_VERSION`.
 - `game/src/fov.rs`: `pub const FAR: i32 = 20`; `update` computes `los` (`scan` with `FAR` and the smoke cover), `lit` (every source's `lit_tiles`), then `visible` (Decisions). `sight_radius` goes; its readers read `visible` or `Eyes`. `Sight` gains `los` and `lit`.

@@ -650,6 +650,8 @@ fn enter(state: &mut GameState, next: Floor, place: Place) {
     state.rngs.map = next.map_stream;
     state.rngs.spawn = next.spawn_stream;
     state.memory.visible = Grid::new(width, height, false);
+    state.memory.los = Grid::new(width, height, false);
+    state.memory.lit = Grid::new(width, height, false);
     state.memory.seen = Grid::new(width, height, false);
     state.memory.remembered_items = Grid::new(width, height, None);
     state.explore_slivers = false;
