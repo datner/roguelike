@@ -728,7 +728,10 @@ mod tests {
             first: false,
         };
         let mut placed = 0;
-        for seed in 0..200 {
+        // A multiple of 8, so every floor depth is built.
+        let seeds = crate::testkit::seeds(24, 200);
+        let most = seeds.end;
+        for seed in seeds {
             let floor = build_with(seed, 1 + u32::try_from(seed % 8).unwrap(), Some(&stamp));
             let stairs = stairs_of(&floor.map).expect("not the bottom");
             for vault in &floor.vaults {
@@ -741,7 +744,8 @@ mod tests {
                 );
             }
         }
-        assert!(placed > 50, "only {placed} placed");
+        // Placed on more than a quarter of the floors.
+        assert!(placed > most / 4, "only {placed} placed");
     }
 
     #[test]
@@ -754,7 +758,8 @@ mod tests {
             first: false,
         };
         let mut placed = 0;
-        for seed in 0..200 {
+        // A multiple of 8, so every floor depth is built.
+        for seed in crate::testkit::seeds(24, 200) {
             let floor = build_with(seed, 1 + u32::try_from(seed % 8).unwrap(), Some(&stamp));
             let stairs = stairs_of(&floor.map).expect("not the bottom");
             let path = shortest(&floor.map, floor.arrival, stairs).expect("stairs are reached");
@@ -784,8 +789,12 @@ mod tests {
                 rarities: &rarities,
                 first,
             };
-            let seeds = if first { 50 } else { 10 };
-            for seed in 0..seeds {
+            let seeds = if first {
+                crate::testkit::seeds(10, 50)
+            } else {
+                crate::testkit::seeds(3, 10)
+            };
+            for seed in seeds {
                 let built: Vec<_> = (1..=8)
                     .map(|floor| build_with(seed, floor, Some(&stamp)))
                     .collect();

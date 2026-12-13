@@ -378,19 +378,24 @@ proptest! {
     }
 
     /// ADR 0030: showing the intents changes nothing: the saved state and
-    /// every rng stream are as they were.
+    /// every rng stream are as they were. The rngs and the clock are checked
+    /// every turn; the whole save, which costs a serialization each side, only
+    /// at the end: `intents` borrows the state shared, so a change it made
+    /// would have to stay in it.
     #[test]
     fn showing_intents_changes_nothing(seed in 0..10_000u64, acts in acts()) {
         let mut state = new_game(seed);
         play(&mut state, &acts, |state| {
-            let (rngs, now, saved) = (state.rngs.clone(), state.now, to_ron(state).unwrap());
+            let (rngs, now) = (state.rngs.clone(), state.now);
             let shown = crate::ai::intents(state);
             prop_assert_eq!(&state.rngs, &rngs, "an rng stream moved");
             prop_assert_eq!(state.now, now);
-            prop_assert_eq!(to_ron(state).unwrap(), saved, "the state changed");
             prop_assert_eq!(crate::ai::intents(state), shown, "the same twice");
             Ok(())
         })?;
+        let saved = to_ron(&state).unwrap();
+        crate::ai::intents(&state);
+        prop_assert_eq!(to_ron(&state).unwrap(), saved, "the state changed");
     }
 
     /// ADR 0030: a lone hostile with the player waiting does what its intent

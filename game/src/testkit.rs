@@ -34,10 +34,17 @@ pub(crate) fn data() -> std::path::PathBuf {
 /// under `scripts/nudge.sh` (which sets `ROGUELIKE_TEST_DATA`). Why: a fifty-seed dive sweep
 /// takes about a minute in debug, and the slow step is where slow sweeps belong.
 pub(crate) fn sweep() -> std::ops::Range<u64> {
+    seeds(8, 50)
+}
+
+/// `few` seeds in the default test step, `all` under `scripts/nudge.sh`. For a cheap check swept
+/// over many seeds only so that a rare case comes up: the seeds are fixed, so rerunning them all
+/// on every test run finds nothing new until the code or data changes, and the nudge runs then.
+pub(crate) fn seeds(few: u64, all: u64) -> std::ops::Range<u64> {
     if std::env::var_os("ROGUELIKE_TEST_DATA").is_some() {
-        0..50
+        0..all
     } else {
-        0..8
+        0..few
     }
 }
 

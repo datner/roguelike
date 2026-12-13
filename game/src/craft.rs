@@ -1569,10 +1569,14 @@ mod tests {
     #[test]
     fn quality_sets_how_many_a_working_makes() {
         let mut counts = Vec::new();
+        // Until every quality has come up: the seeds only have to reach each once.
         for seed in 0..400u128 {
             let mut state = knapper(vec![("knap".into(), 1)], 2, seed);
             assert!(craft_now(&mut state, [None; MAX_SLOTS]));
             counts.push(carried_of(&state, "Point"));
+            if [2, 3, 4].iter().all(|count| counts.contains(count)) {
+                break;
+            }
         }
         for &count in &counts {
             assert!((2..=4).contains(&count), "a count in 2..=4, got {count}");
@@ -1584,17 +1588,20 @@ mod tests {
 
     #[test]
     fn a_harder_material_is_worked_worse() {
+        let seeds = crate::testkit::seeds(40, 100);
         let mean = |number: u32| {
-            let total: usize = (0..100u128)
+            let total: usize = seeds
+                .clone()
                 .map(|seed| {
-                    let mut state = knapper(vec![("knap".into(), number)], 2, seed);
+                    let mut state = knapper(vec![("knap".into(), number)], 2, u128::from(seed));
                     assert!(craft_now(&mut state, [None; MAX_SLOTS]));
                     carried_of(&state, "Point")
                 })
                 .sum();
-            total as f64 / 100.0
+            total as f64 / seeds.end as f64
         };
-        assert!(mean(9) < mean(1), "{} against {}", mean(9), mean(1));
+        let (hard, soft) = (mean(9), mean(1));
+        assert!(hard < soft, "{hard} against {soft}");
     }
 
     #[test]

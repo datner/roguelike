@@ -1405,7 +1405,7 @@ mod tests {
         let blueprints = data();
         let skill = worded_skill(&blueprints);
         let (mut told_life, mut left_out) = (0, 0);
-        for seed in 0..600 {
+        for seed in crate::testkit::seeds(60, 600) {
             // Alternately a death that tells its depth and one that leaves it out.
             let record = if seed % 2 == 0 {
                 lived(seed, true, &skill)
@@ -1473,7 +1473,7 @@ mod tests {
         let blueprints = data();
         let skill = worded_skill(&blueprints);
         let mut ornamented = 0;
-        for seed in 0..600 {
+        for seed in crate::testkit::seeds(60, 600) {
             let record = lived(seed, true, &skill);
             let account = telling_of(&blueprints, &record).unwrap();
             let Some(life) = life_of(&blueprints, &record, &account) else {
@@ -1494,7 +1494,7 @@ mod tests {
             .iter()
             .map(|o| Some(o.id.clone()))
             .collect();
-        for seed in 0..300 {
+        for seed in crate::testkit::seeds(30, 300) {
             let record = Record {
                 bar: all.clone(),
                 ..lived(seed, true, &skill)

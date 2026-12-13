@@ -1330,7 +1330,7 @@ pub(crate) mod tests {
         for (key, dungeon) in &dungeons {
             for phase in &phases {
                 for floor in 1..=dungeon.floors {
-                    for seed in 1..=3 {
+                    for seed in crate::testkit::seeds(1, 3) {
                         let mut state = crate::state::GameState::new(seed, data.clone()).unwrap();
                         let built = crate::dive::build(
                             seed,
