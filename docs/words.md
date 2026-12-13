@@ -266,6 +266,20 @@ here, and an agent applies the difference. Every line is **[Claude]**; the princ
 | Principle, PointBlank | — | your free blow is a shot, bow drawn (from `style::says`) |
 | Hint, `style_unmet` | — | A style grows only from blows that keep to it, and what you hold now does not keep to yours. |
 
+## notices: boxes
+
+The words of a notice (`docs/plans/notices.md`): the box an idea or the first sign opens over the map once the floor is calm. The idea's thought is `data/thoughts.ron`'s, shown as the Styles tab shows it; the sign's title and note are the Look box's for its tile. All **[Claude]** until the owner reads them.
+
+| Where | Before | After |
+| --- | --- | --- |
+| Idea box, title row (`gui`, notice of an idea) | — | An idea: Footwork |
+| Idea box, body, the first unmet thought (`data/thoughts.ron`, Footwork, Dodge) | — | "My feet are steady enough. I'm just still standing where the blows land." |
+| Idea box, body, no thought (`data/thoughts.ron`, nothing for it) | — | Poise 2 + 1 more |
+| Sign box, title (`data/entities/BlueFlame.ron`, `Name`) | — | blue flame |
+| Sign box, body (`data/entities/BlueFlame.ron`, `Note`) | — | A flame on bare stone, with nothing under it to burn. It is blue. It leans, though no air moves. |
+| Prompt while the words type (`gui`, notice) | — | Any key: finish |
+| Prompt once the words are all shown (`gui`, notice) | — | Any key: put away |
+
 ## Relations
 
 - part_of [[Plans]]

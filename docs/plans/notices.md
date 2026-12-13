@@ -2,8 +2,8 @@
 title: notices
 permalink: roguelike/plans/notices
 type: plan
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 
 # Plan: notices (an idea forming and the first sign, shown in a box)
@@ -109,7 +109,7 @@ Task: T35
 Done when: the shots are committed and look right to a Haiku look, `scripts/check.sh` (whole:
 last slice) is green, the plan is marked done and committed.
 
-### 3. Words — open (mechanical)
+### 3. Words — done (mechanical)
 
 Needs: 1
 Task: T36
