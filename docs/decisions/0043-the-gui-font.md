@@ -1,11 +1,11 @@
 ---
-permalink: roguelike/decisions/0042-the-gui-font
-title: 0042-the-gui-font
+permalink: roguelike/decisions/0043-the-gui-font
+title: 0043-the-gui-font
 type: adr
 status: accepted
 ---
 
-# 0042 — The gui font is JuliaMono
+# 0043 — The gui font is JuliaMono
 
 Date: 2026-12-13
 

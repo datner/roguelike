@@ -37,7 +37,7 @@ g∿ You bleed for 1.                      −2 HP (22→20)
 
 - [decision] **JuliaMono replaces DejaVu Sans Mono.** The gui bundles `JuliaMono-Regular.ttf` (OFL) in `gui/assets/` with its licence, as its only font; DejaVu and its licence go. The owner accepted the move (2026-12-13).
 - [why] The source marks want exotic glyphs, and DejaVu lacks most of the Misc Symbols, Dingbats and Misc Technical blocks; a missing glyph draws as an empty box. JuliaMono covers them on the mono grid, so a mark sits in its cell as a letter does, where a fallback symbol font's glyphs would overhang.
-- [decision] **Every shot reference is redrawn and the look rulings re-checked.** The font sets every cell: `scripts/shots.sh --update` across the set, and `docs/look.md`'s lines on row height and box glyphs (the 20 px row, box glyphs at 1.16 em) are re-measured against JuliaMono and corrected. ADR 0042 records the font.
+- [decision] **Every shot reference is redrawn and the look rulings re-checked.** The font sets every cell: `scripts/shots.sh --update` across the set, and `docs/look.md`'s lines on row height and box glyphs (the 20 px row, box glyphs at 1.16 em) are re-measured against JuliaMono and corrected. ADR 0043 records the font.
 - [decision] **A font coverage test.** A gui unit test parses the bundled font (`ttf-parser`, already in the lock through egui) and asserts every source mark, every rail-less gutter glyph and every glyph a blueprint in `fixtures/data/` draws has a glyph in it. A pick the font lacks fails the check, never the screen.
 
 **The gutter.**
@@ -83,7 +83,7 @@ g∿ You bleed for 1.                      −2 HP (22→20)
 
 Needs: none
 Scout: `scripts/item.sh --range fonts gui/src/theme.rs`; `rg -n "DejaVu|1.16 em|20 px" docs/look.md gui/src README.md`; `rg -n "ttf-parser" Cargo.lock`
-Writes: `gui/assets/JuliaMono-Regular.ttf`, `gui/assets/JuliaMono-LICENSE.txt`, `gui/src/theme.rs`, `gui/Cargo.toml`, `Cargo.toml`, `docs/look.md`, `docs/decisions/0042-the-gui-font.md`, `gui/tests/snapshots/*.png`, `README.md` if it names the font.
+Writes: `gui/assets/JuliaMono-Regular.ttf`, `gui/assets/JuliaMono-LICENSE.txt`, `gui/src/theme.rs`, `gui/Cargo.toml`, `Cargo.toml`, `docs/look.md`, `docs/decisions/0043-the-gui-font.md`, `gui/tests/snapshots/*.png`, `README.md` if it names the font.
 
 - Fetch JuliaMono's latest release (github.com/cormullion/juliamono); put `JuliaMono-Regular.ttf` and its `LICENSE` in `gui/assets/`; delete DejaVu and its licence.
   Why: the release archive is untrusted: unpack it in its own empty directory, copy the two files out.
@@ -91,9 +91,9 @@ Writes: `gui/assets/JuliaMono-Regular.ttf`, `gui/assets/JuliaMono-LICENSE.txt`, 
 - Add `ttf-parser` to `[workspace.dependencies]` at the lock's version, as a gui dev-dependency; write the coverage test (Decisions, The font) over a `SOURCE_MARKS` const the test reads (slice 3 fills it; here it holds the eight picks).
 - Run `scripts/shots.sh --update`; open three cropped shots (the map, a panel, the log) and re-measure the row and box rulings in `docs/look.md`; correct them.
 - If a box rule no longer meets between rows, or a map glyph draws wider than its cell, stop and report with the crop: that is a look ruling, not this slice's.
-- Write ADR 0042: JuliaMono, why (coverage on the mono grid), what was measured.
+- Write ADR 0043: JuliaMono, why (coverage on the mono grid), what was measured.
 
-Done when: the coverage test passes for the eight picks, `scripts/shots.sh --check` passes on the updated references, ADR 0042 and the look corrections are committed, `scripts/check.sh --changed` is green.
+Done when: the coverage test passes for the eight picks, `scripts/shots.sh --check` passes on the updated references, ADR 0043 and the look corrections are committed, `scripts/check.sh --changed` is green.
 
 ### 2. Who, how, turns in `game` — done (development)
 
