@@ -570,6 +570,8 @@ Edition 0.0's plan queue is built up to `sound`; the playtest plans (`play-fixes
 
 `log-colour` (Feel, 0.1's "the log groups and colours what matters", pulled forward on the owner's ask): line classes, bands, the causal rail, wrapped lines; slices 1–3 `development`, in order. Built.
 
+From the owner's 2026-12-13 ruling ("the git-tree display doesn't work as well as I thought"): `log-reading` is written (`docs/plans/log-reading.md`: the gui moves to JuliaMono, the rail gives way to a who glyph and a source mark, chains merge into one sentence that names its cause, turns group and an HP chip closes a costly one; slices 1–3 `development`, 4 `design`; 1 and 2 in any order, 3 after both, 4 after 2). It touches only the log, `front` and `gui`, so it runs beside `darkness` and `pack`; slice 1 redraws every shot reference, so land it when no other shot slice is open.
+
 CI (Automation, step 1) is agent work that runs beside these and waits on none of them.
 
 From the 2026-11-28 balance report, two plans, dispatched on a Sonnet main session:

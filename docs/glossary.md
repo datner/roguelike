@@ -159,7 +159,8 @@ you which meaning keeps the bare word. Each entry is one `- [term] **word** — 
 - [term] **brief** — the prompt a spawned agent gets (global CLAUDE.md, Writing for agents).
 - [term] **line class** — what a log line is about (`LineClass`: hurt, struck, missed, opening, status, death, growth, hint, plain), decided in `game` from the action that pushed it; the gui colours and bands by it (plan `log-colour`). Say: a **line kind** (`LineKind`) is what a push site says; the class is derived.
 - [term] **pack row** — one line of the Inventory tab: equal carried items shown as one stack (`×N`), under its section (New, Gear, Ammunition, Reading, Tools, Materials, Other), with its verbs (`front::pack`, plan `pack`). Say: "item" for one carried thing; a stack exists only in the view, never in the world.
-- [term] **rail** — the log's left gutter, three lanes that draw what caused what, git-history style; a chain starts at its actor's glyph. **lasting thread** — a rail lane joining an effect's start line to the lines it later causes (a bleed's ticks).
+- [term] **rail** — the log's left gutter, three lanes that draw what caused what, git-history style; a chain starts at its actor's glyph. **lasting thread** — a rail lane joining an effect's start line to the lines it later causes (a bleed's ticks). Being replaced (plan `log-reading`): the rail gives way to the who glyph and source mark; the lasting thread stays in `game` as what a line's source and wording read.
+- [term] **who glyph** — the first gutter cell of a log line: the glyph, in its colour, of the actor that started what the line reports, on every line (plan `log-reading`). **source mark** — the second cell: how it happened (`game::Source`: melee, ranged, spell, lasting, ground, speech, growth, hint), a quiet glyph chosen to be distinct, not recognised. **HP chip** — the `−N HP (a→b)` that ends a player turn's lines when its health moved.
 
 ## Relations
 
