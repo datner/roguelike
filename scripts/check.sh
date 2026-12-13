@@ -103,21 +103,39 @@ for arg in "$@"; do
 done
 want() { [[ -n ${selected[$1]:-} ]]; }
 
+# Steps run concurrently: each only reads the tree (the generated files are rewritten before any
+# starts) and cargo serialises its own builds on the target dir's lock. `run` starts one in the
+# background, its output in a file; `report` waits for all and prints them in the order started.
+work=$(mktemp -d)
+trap 'kill $(jobs -p) 2>/dev/null || true; rm -rf "$work"' EXIT
+started=()
 run() {
   local name=$1
   shift
   want "$name" || return 0
-  local out began=$SECONDS
-  if out=$("$@" 2>&1); then
-    echo "ok   $name ($((SECONDS - began))s)"
-    # the eval's score is its result: show it so nobody reruns the script for the number
-    if [[ $name == kb-eval ]]; then grep '^kb-eval: ' <<<"$out" || true; fi
-  else
-    echo "FAIL $name ($((SECONDS - began))s)"
-    echo "$out" | head -n "$MAX_LINES"
-    failed=1
-    failed_steps+=("$name")
-  fi
+  started+=("$name")
+  (
+    began=$SECONDS
+    if "$@" >"$work/$name.out" 2>&1; then rc=0; else rc=1; fi
+    echo "$rc $((SECONDS - began))" >"$work/$name.rc"
+  ) &
+}
+report() {
+  wait
+  local name rc secs
+  for name in "${started[@]}"; do
+    read -r rc secs <"$work/$name.rc"
+    if ((rc == 0)); then
+      echo "ok   $name (${secs}s)"
+      # the eval's score is its result: show it so nobody reruns the script for the number
+      if [[ $name == kb-eval ]]; then grep '^kb-eval: ' "$work/$name.out" || true; fi
+    else
+      echo "FAIL $name (${secs}s)"
+      head -n "$MAX_LINES" "$work/$name.out"
+      failed=1
+      failed_steps+=("$name")
+    fi
+  done
 }
 # Every step runs, so one run shows every problem.
 failed=0
@@ -266,10 +284,11 @@ decisions() {
 }
 
 # File names only; `cargo fmt` fixes them, so the diff is noise.
-run fmt      cargo fmt --all --check -- -l
+# The generated files first, in this shell: they count `rewritten`, and the doc steps read them.
 ! want map || map # Prints only when it rewrote the map.
 ! want memory-index || memory_index # Prints only when it rewrote the list.
 ! want plan-status || plan_status # Prints only when it rewrote a plan.
+run fmt      cargo fmt --all --check -- -l
 run decisions decisions
 run boundary boundary
 # docs/plans/README.md: every game-system plan says what it reads and what reads it.
@@ -315,6 +334,7 @@ run test     run_tests
 run nudge    scripts/nudge.sh
 # docs/plans/kb-upkeep.md: the search question set, a floor on how many the docs still answer.
 run kb-eval  scripts/kb-eval.sh
+report
 # The explicit last line: an empty or cut-off output (a backgrounded run) is never a pass.
 if ((failed)); then
   echo "FAIL: ${failed_steps[*]}"
