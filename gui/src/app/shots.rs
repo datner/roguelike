@@ -230,9 +230,6 @@ fn legacy_scene(name: &str) -> Option<Harness<'static, App>> {
     state.now = game::Tick(81_200);
     std::fs::create_dir_all(&setup.saves_dir).unwrap();
     if name == "death" {
-        if let Some(harness) = killed_scene() {
-            return Some(harness);
-        }
         state.game_over = true;
         let save = front::saves::path(&setup.saves_dir, "hero").unwrap();
         std::fs::write(save, game::save::to_ron(&state).unwrap()).unwrap();
@@ -249,25 +246,6 @@ fn legacy_scene(name: &str) -> Option<Harness<'static, App>> {
         press_key(&mut harness, egui::Key::ArrowDown);
     }
     press_key(&mut harness, egui::Key::Enter);
-    Some(harness)
-}
-
-/// The death screen of a life really lost: down to the first floor and
-/// waiting there until something kills the hero, so the account has a killer
-/// and a place. `None` if the fixture hero outlives the wait. The game has no
-/// way to hand a session a death, so this is the only honest one.
-fn killed_scene() -> Option<Harness<'static, App>> {
-    let mut harness = explore_until("shot-death-run", |app| {
-        app.game()
-            .is_some_and(|game| game.session.death_panel().is_some())
-    })?;
-    // The player's death closes the light and holds the account back for 1.5 s: let the
-    // clock run past it, so the shot is the account and not the dark before it.
-    let start = harness.state().started;
-    set_clock(Some(
-        start + AUTO_STEP * 3001 + std::time::Duration::from_secs(5),
-    ));
-    harness.step();
     Some(harness)
 }
 
@@ -1289,8 +1267,40 @@ fn screenshots() {
     let crop_to = std::env::var("GUI_CROP").unwrap_or_else(|_| "all".into());
     let region = region(&crop_to).unwrap_or_else(|| panic!("no region {crop_to:?}"));
     let check = std::env::var("GUI_CHECK").is_ok_and(|value| value == "1");
-    let mut failed = Vec::new();
-    for name in chosen() {
+    // Why threads: each shot builds its own window from a fresh game, and the
+    // frozen clock is per thread (`set_clock`), so shots are independent;
+    // one after another they took 25 s.
+    let names = chosen();
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
+    let mut failed: Vec<String> = std::thread::scope(|scope| {
+        let workers: Vec<_> = (0..threads.min(names.len()))
+            .map(|_| {
+                scope.spawn(|| {
+                    let mut failed = Vec::new();
+                    loop {
+                        let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                        let Some(&name) = names.get(i) else { break };
+                        if let Err(err) = shoot(&dir, name, region, check) {
+                            failed.push(err);
+                        }
+                    }
+                    failed
+                })
+            })
+            .collect();
+        workers
+            .into_iter()
+            .flat_map(|worker| worker.join().unwrap())
+            .collect()
+    });
+    failed.sort();
+    assert!(failed.is_empty(), "{}", failed.join("\n"));
+}
+
+/// Renders one shot, saves it, and compares it with its reference if `check`.
+fn shoot(dir: &Path, name: &str, region: (f32, f32, f32, f32), check: bool) -> Result<(), String> {
+    {
         let image = match name {
             "fx" => fx_sheet(),
             "light" => light_sheet(),
@@ -1312,12 +1322,12 @@ fn screenshots() {
             "notice-idea" | "notice-sign" => notice_shot(name),
             _ => crop(&scene(name).render().unwrap(), region),
         };
-        save(&dir, name, &image);
+        save(dir, name, &image);
         if check && let Err(err) = compare(name, &image) {
-            failed.push(format!("{name}: {err}"));
+            return Err(format!("{name}: {err}"));
         }
     }
-    assert!(failed.is_empty(), "{}", failed.join("\n"));
+    Ok(())
 }
 
 /// Where the reference shots live, beside their diffs on a mismatch.
