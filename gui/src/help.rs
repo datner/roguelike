@@ -3,7 +3,7 @@
 use eframe::egui;
 
 use crate::input::{HelpRow, help};
-use crate::modes::centred_window;
+use crate::modes::{NARROW, centred_window};
 use crate::theme::{self, BRIGHT, DIM, FG, boxed};
 
 /// Rows shown at once.
@@ -20,7 +20,7 @@ pub fn extent() -> usize {
 pub fn window(ui: &egui::Ui, scroll: usize) {
     let rows = help();
     let scroll = scroll.min(rows.len().saturating_sub(VISIBLE));
-    centred_window(ui, "help", |ui| {
+    centred_window(ui, "help", NARROW, |ui| {
         boxed(
             ui,
             theme::title("Help"),

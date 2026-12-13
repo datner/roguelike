@@ -6,6 +6,7 @@ use eframe::egui::{
     Sense, Shadow, Shape, Stroke, TextFormat, TextStyle, Ui, UiBuilder, Vec2, pos2,
     text::LayoutJob, vec2,
 };
+use front::text::Tone;
 use game::LineClass;
 
 /// One cell of text, in pixels: a terminal cell, taller than wide. Panels
@@ -65,6 +66,21 @@ pub const fn class_style(class: LineClass) -> ClassStyle {
         LineClass::Hint => (DIM, Some(Color32::from_rgb(24, 24, 34))),
     };
     ClassStyle { text, band }
+}
+
+/// An inventory section's heading colour (plan `pack`): muted earth and
+/// metal tones, each apart from the rest (`tones_tell_sections_apart`), and
+/// New in the growth green, as the log marks what was gained.
+pub const fn tone(tone: Tone) -> Color32 {
+    match tone {
+        Tone::New => Color32::from_rgb(120, 200, 140),
+        Tone::Gear => Color32::from_rgb(140, 160, 190),
+        Tone::Ammunition => Color32::from_rgb(196, 120, 84),
+        Tone::Reading => Color32::from_rgb(212, 196, 150),
+        Tone::Tools => Color32::from_rgb(160, 170, 100),
+        Tone::Materials => Color32::from_rgb(190, 150, 120),
+        Tone::Other => FG,
+    }
 }
 
 /// DejaVu Sans Mono for all text, as a terminal has one font; egui's own
@@ -410,6 +426,23 @@ mod palette_tests {
                     banded || lumas >= 30.0,
                     "{a:?} and {b:?} differ by neither a band nor 30 in luma ({lumas})"
                 );
+            }
+        }
+    }
+
+    #[test]
+    fn tones_tell_sections_apart() {
+        use Tone::*;
+        let all = [New, Gear, Ammunition, Reading, Tools, Materials, Other];
+        for (i, &a) in all.iter().enumerate() {
+            let c = tone(a);
+            assert!(
+                c.r().max(c.g()).max(c.b()) <= 220,
+                "{a:?} is not muted: {c:?}"
+            );
+            for &b in &all[i + 1..] {
+                let gap = apart(c, tone(b));
+                assert!(gap >= 40, "{a:?} and {b:?} are {gap} apart");
             }
         }
     }

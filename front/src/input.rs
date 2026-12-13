@@ -38,6 +38,10 @@ pub enum OverlayInput {
     Right,
     /// Make as many as the materials allow, as a run.
     Batch,
+    /// The first row of the section before or after this row's (the
+    /// inventory's).
+    PreviousSection,
+    NextSection,
 }
 
 /// Input while a cursor is on the map: aiming or looking.

@@ -21,6 +21,38 @@ pub enum Seg {
     Styled(String),
     /// A thing's glyph in its own colour.
     Glyph(char, Rgb),
+    /// A thing's name in its own colour, as `Glyph` is for one char.
+    Coloured(String, Rgb),
+    /// A word whose meaning picks its colour: an inventory section's name.
+    Tone(String, Tone),
+}
+
+/// What a `Seg::Tone` means; the frontend picks its colour. One per
+/// inventory section (`pack::Section`), and `New` for the tag on a thing
+/// gained since the tab was last shown.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tone {
+    New,
+    Gear,
+    Ammunition,
+    Reading,
+    Tools,
+    Materials,
+    Other,
+}
+
+impl From<crate::pack::Section> for Tone {
+    fn from(section: crate::pack::Section) -> Self {
+        use crate::pack::Section;
+        match section {
+            Section::Gear => Self::Gear,
+            Section::Ammunition => Self::Ammunition,
+            Section::Reading => Self::Reading,
+            Section::Tools => Self::Tools,
+            Section::Materials => Self::Materials,
+            Section::Other => Self::Other,
+        }
+    }
 }
 
 pub type Row = Vec<Seg>;
@@ -41,7 +73,9 @@ pub fn flat(row: &[Seg]) -> String {
             | Seg::Quiet(text)
             | Seg::Bright(text)
             | Seg::Marked(text)
-            | Seg::Styled(text) => text.clone(),
+            | Seg::Styled(text)
+            | Seg::Coloured(text, _)
+            | Seg::Tone(text, _) => text.clone(),
             Seg::Glyph(glyph, _) => glyph.to_string(),
         })
         .collect()
@@ -89,6 +123,62 @@ pub fn phase_details(phase: &PhaseView) -> Vec<String> {
         (Some(guardian), Some(relic)) => format!("Bottom: {guardian}, holding {relic}"),
     });
     lines
+}
+
+/// The name part of a pack row (indent, glyph, name, count, note, tag), in
+/// chars: the verb column starts past the widest.
+pub fn pack_width(row: &crate::pack::PackRow) -> usize {
+    flat(&pack_name(row)).chars().count()
+}
+
+/// A pack row's indent, glyph, name, count, note and `new` tag. The name is
+/// plain: colour on a row is kept for its glyph and its tag, so a row never
+/// reads as a heading.
+fn pack_name(row: &crate::pack::PackRow) -> Row {
+    let item = &row.view;
+    let mut segs = vec![
+        plain("  "),
+        Seg::Glyph(item.glyph, item.fg),
+        plain(format!(" {}", item.name)),
+    ];
+    if row.count() > 1 {
+        segs.push(quiet(format!(" \u{d7}{}", row.count())));
+    }
+    if let Some(note) = &item.note {
+        segs.push(quiet(format!(" ({note})")));
+    }
+    if row.is_new() {
+        segs.push(Seg::Tone(" new".to_string(), Tone::New));
+    }
+    segs
+}
+
+/// Spaces between the widest name and the verb column: wide enough that the
+/// verbs read as their own column, not the name's tail.
+pub const VERB_GAP: usize = 4;
+
+/// One inventory row, indented under its heading: glyph, name, `×N`, its
+/// note, its `new` tag, then its verbs in a quiet column `width` chars in.
+pub fn pack_row(row: &crate::pack::PackRow, width: usize) -> Row {
+    let mut segs = pack_name(row);
+    let verbs = crate::pack::verbs(&row.view);
+    if !verbs.is_empty() {
+        let pad = width.saturating_sub(pack_width(row)) + VERB_GAP;
+        segs.push(quiet(format!("{}{verbs}", " ".repeat(pad))));
+    }
+    segs
+}
+
+/// An inventory section's heading: its name in a rule of box characters
+/// `width` chars wide, in the section's tone, so it reads as a divider, never
+/// as a row.
+pub fn pack_heading(section: crate::pack::Section, width: usize) -> Row {
+    let name = format!("\u{2500}\u{2500} {} ", section.name());
+    let rest = width.saturating_sub(name.chars().count()).max(2);
+    vec![Seg::Tone(
+        format!("{name}{}", "\u{2500}".repeat(rest)),
+        Tone::from(section),
+    )]
 }
 
 /// The item's glyph, name and note.

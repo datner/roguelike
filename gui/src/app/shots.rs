@@ -368,13 +368,31 @@ fn explore_until(name: &str, done: impl Fn(&App) -> bool) -> Option<Harness<'sta
 /// The crafting shots (docs/plans/crafting.md): a hero with materials in the
 /// pack, saved and opened, then the recipe list or its parts.
 fn craft_scene(name: &str) -> Option<Harness<'static, App>> {
-    if !matches!(name, "craft" | "making" | "hint") {
+    if !matches!(name, "craft" | "making" | "hint" | "inventory") {
         return None;
     }
     let setup = setup(&format!("shot-{name}"));
     let blueprints = game::Blueprints::load(&setup.data_dir).unwrap();
     let mut state = game::GameState::new(3, blueprints).unwrap();
-    for thing in ["Sapling", "Flint", "GoblinBone", "RimeShard"] {
+    let pack: &[&str] = if name == "inventory" {
+        // A pack with a row in every section (docs/plans/pack.md): stacks,
+        // gear to take apart, reading, a tool and materials.
+        &[
+            "Sapling",
+            "CrudeBow",
+            "Sapling",
+            "Arrow",
+            "Arrow",
+            "EdgeManual",
+            "KnottedRope",
+            "Flint",
+            "RatHide",
+            "Sapling",
+        ]
+    } else {
+        &["Sapling", "Flint", "GoblinBone", "RimeShard"]
+    };
+    for thing in pack {
         game::testing::give(&mut state, thing).unwrap();
     }
     std::fs::create_dir_all(&setup.saves_dir).unwrap();
@@ -382,6 +400,12 @@ fn craft_scene(name: &str) -> Option<Harness<'static, App>> {
     std::fs::write(save, game::save::to_ron(&state).unwrap()).unwrap();
     let mut harness = harness(App::new(setup, Some("hero".into())));
     type_text(&mut harness, "m");
+    if name == "inventory" {
+        // An arrow made, so it is listed first under New, then the tab.
+        press_key(&mut harness, egui::Key::Enter);
+        press_key(&mut harness, egui::Key::Escape);
+        type_text(&mut harness, "i");
+    }
     if name == "hint" {
         // The first thing made: its line, then the bench's hint as the log's last.
         press_key(&mut harness, egui::Key::Enter);
@@ -586,7 +610,6 @@ fn scene(name: &str) -> Harness<'static, App> {
     };
     harness.state_mut().started = start;
     match name {
-        "inventory" => type_text(&mut harness, "i"),
         // The last idea focused on the Styles tab: its thought under its row
         // and in the details.
         "styles" => {

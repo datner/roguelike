@@ -52,6 +52,8 @@ pub fn job(row: Vec<Seg>, base: Color32) -> LayoutJob {
             Seg::Marked(text) => theme::append(&mut job, &text, MARKED),
             Seg::Styled(text) => theme::append(&mut job, &text, STYLED),
             Seg::Glyph(glyph, fg) => theme::append(&mut job, &glyph.to_string(), color(fg)),
+            Seg::Coloured(text, fg) => theme::append(&mut job, &text, color(fg)),
+            Seg::Tone(text, tone) => theme::append(&mut job, &text, theme::tone(tone)),
         }
     }
     job

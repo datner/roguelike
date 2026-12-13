@@ -4,6 +4,7 @@ pub mod crafting;
 pub mod input;
 pub mod menu;
 pub mod overlay;
+pub mod pack;
 pub mod prompt;
 pub mod saves;
 pub mod session;

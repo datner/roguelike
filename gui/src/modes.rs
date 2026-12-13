@@ -408,58 +408,93 @@ pub fn windows(ui: &egui::Ui, session: &Session, scrolled: &mut Option<usize>) -
                     ui.label(theme::line(text, FG));
                 }
             };
-            centred_window(ui, "panel", |ui| {
+            let width = if view.wide { WIDE } else { NARROW };
+            centred_window(ui, "panel", width, |ui| {
                 boxed(ui, title, Some(view.hint), |ui| {
                     // A steady height, so the panel doesn't jump as tabs and lists change.
                     let list = ui.ctx().content_rect().height() * 0.3;
-                    ScrollArea::vertical()
-                        .min_scrolled_height(list)
-                        .max_height(list)
-                        .auto_shrink([false, false])
-                        .show(ui, |ui| {
-                            for line in &view.lines {
-                                let Some(index) = line.index else {
-                                    let base = if line.kind == LineKind::Heading {
-                                        BRIGHT
-                                    } else {
-                                        FG
+                    let mut draw_list = |ui: &mut egui::Ui| {
+                        ScrollArea::vertical()
+                            .min_scrolled_height(list)
+                            .max_height(list)
+                            .auto_shrink([false, false])
+                            .show(ui, |ui| {
+                                if view.wide {
+                                    // Half a line between rows, so each reads on its own.
+                                    ui.spacing_mut().item_spacing.y = CELL.y * 0.5;
+                                }
+                                for line in &view.lines {
+                                    let Some(index) = line.index else {
+                                        let base = if line.kind == LineKind::Heading {
+                                            BRIGHT
+                                        } else {
+                                            FG
+                                        };
+                                        ui.label(job(line.row.clone(), base));
+                                        continue;
                                     };
-                                    ui.label(job(line.row.clone(), base));
-                                    continue;
-                                };
-                                let selected = line.kind == LineKind::Selected;
-                                let response =
-                                    theme::pick(ui, selected, row(line.row.clone(), selected));
-                                if selected && *scrolled != Some(index) {
-                                    response.scroll_to_me(None);
-                                    *scrolled = Some(index);
-                                }
-                                if response.double_clicked() {
-                                    inputs.push(Input::List(OverlayInput::Focus(index)));
-                                    inputs.push(Input::List(OverlayInput::Select));
-                                } else if response.clicked() || response.secondary_clicked() {
-                                    inputs.push(Input::List(OverlayInput::Focus(index)));
-                                }
-                                if selected {
-                                    response.context_menu(|ui| {
-                                        for &(name, input) in &actions {
-                                            if ui.button(theme::line(name, FG)).clicked() {
-                                                inputs.push(Input::List(input));
-                                                ui.close();
+                                    let selected = line.kind == LineKind::Selected;
+                                    let response =
+                                        theme::pick(ui, selected, row(line.row.clone(), selected));
+                                    if selected && *scrolled != Some(index) {
+                                        response.scroll_to_me(None);
+                                        *scrolled = Some(index);
+                                    }
+                                    if response.double_clicked() {
+                                        inputs.push(Input::List(OverlayInput::Focus(index)));
+                                        inputs.push(Input::List(OverlayInput::Select));
+                                    } else if response.clicked() || response.secondary_clicked() {
+                                        inputs.push(Input::List(OverlayInput::Focus(index)));
+                                    }
+                                    if selected {
+                                        response.context_menu(|ui| {
+                                            for &(name, input) in &actions {
+                                                if ui.button(theme::line(name, FG)).clicked() {
+                                                    inputs.push(Input::List(input));
+                                                    ui.close();
+                                                }
                                             }
-                                        }
-                                    });
+                                        });
+                                    }
                                 }
-                            }
-                        });
-                    ui.separator();
-                    ui.allocate_ui(vec2(ui.available_width(), DETAILS * CELL.y), |ui| {
-                        ui.set_min_height(DETAILS * CELL.y);
+                            });
+                    };
+                    let draw_details = |ui: &mut egui::Ui| {
                         for (i, row) in view.details.iter().enumerate() {
                             let base = if i == 0 { BRIGHT } else { FG };
                             ui.label(job(row.clone(), base));
                         }
-                    });
+                    };
+                    if view.wide {
+                        // The details beside the list, as tall as it: room for
+                        // more than the few lines under a narrow list. Both
+                        // columns have a fixed size, so the layout settles in
+                        // one pass.
+                        let top = egui::Layout::top_down(egui::Align::Min);
+                        ui.allocate_ui_with_layout(
+                            vec2(ui.available_width(), list),
+                            egui::Layout::left_to_right(egui::Align::Min),
+                            |ui| {
+                                ui.allocate_ui_with_layout(vec2(LIST * CELL.x, list), top, |ui| {
+                                    ui.set_width(LIST * CELL.x);
+                                    draw_list(ui);
+                                });
+                                ui.separator();
+                                let rest = ui.available_width();
+                                ui.allocate_ui_with_layout(vec2(rest, list), top, |ui| {
+                                    ui.set_width(rest);
+                                    draw_details(ui);
+                                });
+                            },
+                        );
+                    } else {
+                        draw_list(ui);
+                        ui.separator();
+                        ui.allocate_ui(vec2(ui.available_width(), DETAILS * CELL.y), |ui| {
+                            ui.set_min_height(DETAILS * CELL.y);
+                            draw_details(ui);
+                        });
+                    }
                 });
             });
             tab_inputs.extend(inputs);
@@ -515,8 +550,22 @@ fn row(segs: Vec<Seg>, selected: bool) -> LayoutJob {
 /// Lines the panel keeps for the focused row's details.
 const DETAILS: f32 = 6.0;
 
-/// A box in the middle of the map, 56 cells wide.
-pub(crate) fn centred_window(ui: &egui::Ui, id: &str, contents: impl FnOnce(&mut egui::Ui)) {
+/// The panel's width in cells: most lists, and the help.
+pub(crate) const NARROW: f32 = 56.0;
+
+/// The Inventory tab's width in cells: the list and, beside it, its details.
+const WIDE: f32 = 92.0;
+
+/// The list's share of a wide panel, in cells; the details take the rest.
+const LIST: f32 = 54.0;
+
+/// A box in the middle of the map, `width` cells wide.
+pub(crate) fn centred_window(
+    ui: &egui::Ui,
+    id: &str,
+    width: f32,
+    contents: impl FnOnce(&mut egui::Ui),
+) {
     egui::Window::new(id)
         .title_bar(false)
         .collapsible(false)
@@ -526,7 +575,7 @@ pub(crate) fn centred_window(ui: &egui::Ui, id: &str, contents: impl FnOnce(&mut
             Align2::CENTER_CENTER,
             vec2(-SIDE_WIDTH / 2.0, -(BOTTOM_HEIGHT + STATUS_HEIGHT) / 2.0),
         )
-        .fixed_size([56.0 * CELL.x, 0.0])
+        .fixed_size([width * CELL.x, 0.0])
         .show(ui.ctx(), contents);
 }
 
@@ -608,7 +657,7 @@ fn list_window(
     hint: &str,
 ) -> Vec<Input> {
     let mut inputs = Vec::new();
-    centred_window(ui, title, |ui| {
+    centred_window(ui, title, NARROW, |ui| {
         boxed(ui, theme::title(title), Some(hint), |ui| {
             for (index, row) in rows.into_iter().enumerate() {
                 if theme::pick(ui, index == selected, self::row(row, index == selected)).clicked() {

@@ -36,14 +36,138 @@ fn carried(session: &Session, noun: &str) -> usize {
         .count()
 }
 
+/// The Inventory tab's rows as the open overlay lists them.
+fn pack_rows(session: &Session) -> Vec<crate::pack::PackRow> {
+    let Mode::Overlay(overlay) = session.mode() else {
+        panic!("no overlay");
+    };
+    let views = crate::overlay::Views::of(session.state());
+    overlay.pack(&views.contents())
+}
+
 /// Opens the inventory with the row named `noun` focused.
 fn focus_carried(session: &mut Session, noun: &str) {
-    let row = game::inventory_view(session.state())
-        .iter()
-        .position(|item| item.name == noun)
-        .expect("carried");
     session.handle(Input::Game(InputEvent::Inventory));
+    let row = pack_rows(session)
+        .iter()
+        .position(|row| row.view.name == noun)
+        .expect("carried");
     session.handle(Input::List(OverlayInput::Focus(row)));
+}
+
+/// The inventory panel's lines, flattened.
+fn pack_text(session: &Session) -> Vec<String> {
+    let Mode::Overlay(overlay) = session.mode() else {
+        panic!("no overlay");
+    };
+    let views = crate::overlay::Views::of(session.state());
+    overlay
+        .view(&views.contents())
+        .lines
+        .iter()
+        .map(|line| text::flat(&line.row))
+        .collect()
+}
+
+#[test]
+fn things_gained_are_tagged_new_until_the_tab_is_next_opened() {
+    let mut session = carrying(&["Sapling"]);
+    session.handle(Input::Game(InputEvent::Inventory));
+    assert!(
+        !pack_text(&session)
+            .iter()
+            .any(|line| line.ends_with(" new"))
+    );
+    session.handle(Input::List(OverlayInput::Close));
+    game::testing::give(&mut session.state, "Sapling").unwrap();
+    session.handle(Input::Game(InputEvent::Inventory));
+    // The new sapling is its own row, tagged, first among the materials.
+    let rows = pack_rows(&session);
+    let materials: Vec<_> = rows
+        .iter()
+        .filter(|row| row.section == crate::pack::Section::Materials)
+        .collect();
+    assert!(materials[0].is_new() && materials[0].view.name == "sapling");
+    assert!(!materials[1].is_new());
+    assert!(
+        pack_text(&session)
+            .iter()
+            .any(|line| line.ends_with("sapling new")),
+        "{:?}",
+        pack_text(&session)
+    );
+    // Another key on the open tab keeps it new; opening the tab again does not.
+    session.handle(Input::List(OverlayInput::Down));
+    assert!(pack_rows(&session).iter().any(|row| row.is_new()));
+    session.handle(Input::List(OverlayInput::Close));
+    session.handle(Input::Game(InputEvent::Inventory));
+    assert!(!pack_rows(&session).iter().any(|row| row.is_new()));
+}
+
+#[test]
+fn nothing_is_new_when_a_session_begins() {
+    let mut session = carrying(&["Sapling", "CrudeBow"]);
+    session.handle(Input::Game(InputEvent::Inventory));
+    assert!(!pack_rows(&session).iter().any(|row| row.is_new()));
+}
+
+#[test]
+fn equal_things_stack_and_dropping_drops_one() {
+    let mut session = carrying(&["Sapling", "Sapling", "Sapling"]);
+    focus_carried(&mut session, "sapling");
+    assert!(
+        pack_text(&session)
+            .iter()
+            .any(|line| line.ends_with("sapling \u{d7}3")),
+        "{:?}",
+        pack_text(&session)
+    );
+    session.handle(Input::List(OverlayInput::Drop));
+    assert_eq!(carried(&session, "sapling"), 2);
+    assert!(
+        pack_text(&session)
+            .iter()
+            .any(|line| line.ends_with("sapling \u{d7}2"))
+    );
+}
+
+#[test]
+fn brackets_jump_between_sections() {
+    let mut session = carrying(&["Sapling", "CrudeBow"]);
+    session.handle(Input::Game(InputEvent::Inventory));
+    let rows = pack_rows(&session);
+    let section = |session: &Session| {
+        let Mode::Overlay(overlay) = session.mode() else {
+            panic!("no overlay");
+        };
+        rows[overlay.selected()].section
+    };
+    let first = section(&session);
+    session.handle(Input::List(OverlayInput::NextSection));
+    let second = section(&session);
+    assert!(second > first);
+    session.handle(Input::List(OverlayInput::PreviousSection));
+    assert_eq!(section(&session), first);
+    session.handle(Input::List(OverlayInput::PreviousSection));
+    assert_eq!(section(&session), first, "stays at the top");
+}
+
+#[test]
+fn every_row_names_its_verbs() {
+    let mut session = carrying(&["CrudeBow"]);
+    session.handle(Input::Game(InputEvent::Inventory));
+    let text = pack_text(&session);
+    let bow = text
+        .iter()
+        .find(|line| line.contains("crude bow"))
+        .expect("listed");
+    assert!(bow.ends_with("equip \u{b7} take apart"), "{bow}");
+    // Headings head their rows.
+    assert!(
+        text.iter()
+            .any(|line| line.starts_with("\u{2500}\u{2500} Gear \u{2500}")),
+        "{text:?}"
+    );
 }
 
 fn inventory_hint(session: &Session) -> &'static str {

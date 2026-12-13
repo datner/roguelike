@@ -136,6 +136,10 @@ pub struct Session {
     /// Every idea (by name) this session has known: those it started with,
     /// then each one that formed. One not in it is new and queues a notice.
     ideas_seen: BTreeSet<String>,
+    /// Every carried thing the Inventory tab has listed, and what was
+    /// carried when the session began; one not in it is listed under New.
+    /// Not saved: a loaded game shows nothing as new.
+    pack_seen: BTreeSet<game::ItemRef>,
     /// Notices queued and not yet opened, oldest first (`notice::calm`).
     notices: VecDeque<Notice>,
     /// How far the help screen can scroll, as the frontend last said.
@@ -154,6 +158,10 @@ impl Session {
             .into_iter()
             .map(|idea| idea.name)
             .collect();
+        let pack_seen = game::inventory_view(&state)
+            .into_iter()
+            .map(|item| item.item)
+            .collect();
         let mut session = Self {
             state,
             character: character.into(),
@@ -171,6 +179,7 @@ impl Session {
             grown: BTreeSet::new(),
             new_ideas: BTreeSet::new(),
             ideas_seen,
+            pack_seen,
             notices: VecDeque::new(),
             help_extent: 0,
             entered: None,
@@ -487,6 +496,7 @@ impl Session {
         if let Mode::Overlay(overlay) = &mut self.mode {
             overlay.take_grown(&mut self.grown);
             overlay.take_new_ideas(&mut self.new_ideas);
+            overlay.take_new_items(&game::inventory_view(&self.state), &mut self.pack_seen);
         }
         if self.state.now != before || self.auto.is_some() {
             self.keypresses += 1;

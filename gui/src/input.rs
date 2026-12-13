@@ -176,6 +176,16 @@ pub static LIST: &[Bind<OverlayInput>] = &[
         OverlayInput::PreviousTab,
         "previous view",
     ),
+    bind(
+        &[Char('[')],
+        OverlayInput::PreviousSection,
+        "inventory: previous section",
+    ),
+    bind(
+        &[Char(']')],
+        OverlayInput::NextSection,
+        "inventory: next section",
+    ),
     bind(&[Char('d')], OverlayInput::Drop, "inventory: drop"),
     bind(&[Char('x')], OverlayInput::Salvage, "inventory: take apart"),
     bind(&[Char('u')], OverlayInput::Use, "inventory: use"),
@@ -521,6 +531,7 @@ mod tests {
         assert_eq!(map_list(Press::Tab), Some(OverlayInput::SwitchTab));
         assert_eq!(map_list(Press::BackTab), Some(OverlayInput::PreviousTab));
         assert_eq!(map_list(Press::Char('v')), Some(OverlayInput::Quiver));
+        assert_eq!(map_list(Press::Char(']')), Some(OverlayInput::NextSection));
         assert_eq!(map_cursor(Press::BackTab), Some(AimInput::Previous));
         assert_eq!(map_cursor(Press::Char(' ')), Some(AimInput::Confirm));
         assert_eq!(map_cursor(Press::Char('f')), Some(AimInput::Fire));
