@@ -14,7 +14,7 @@ use crate::testing::{
 use super::*;
 
 /// Every shot, in the order they render.
-const SHOTS: [&str; 52] = [
+const SHOTS: [&str; 54] = [
     "menu",
     "origins",
     "play",
@@ -67,6 +67,8 @@ const SHOTS: [&str; 52] = [
     "scene-narrate",
     "scene-say",
     "scene-walk",
+    "notice-idea",
+    "notice-sign",
 ];
 
 /// The camp's scene (a new lineage's first game), the map alone: a caption
@@ -99,6 +101,43 @@ fn scene_shot(name: &str) -> RgbaImage {
         set_clock(Some(at));
         harness.step();
     }
+    let image = crop(&harness.render().unwrap(), region("map").unwrap());
+    set_clock(None);
+    image
+}
+
+/// A notice (docs/plans/notices.md), the map alone, typed out: the idea of Footwork over
+/// the visitor, and the first sign's look over its tile.
+fn notice_shot(name: &str) -> RgbaImage {
+    let start = Instant::now();
+    set_clock(Some(start));
+    let app = crate::testing::past_scene(App::new_as(setup(&format!("shot-{name}")), "Ash", None));
+    let mut harness = harness(app);
+    harness.state_mut().started = start;
+    harness.step();
+    {
+        let game = harness.state_mut().game_mut().unwrap();
+        let state = game.session.look_state_mut();
+        if name == "notice-idea" {
+            game::testing::set_skill(state, "Poise", 2);
+        } else {
+            game::testing::lay_sign(state, (-1, 0), 3).unwrap();
+        }
+        game.session
+            .handle(front::input::Input::Game(game::InputEvent::Wait));
+    }
+    // Long enough for the effects to play out and the words to type.
+    let at = start + Duration::from_secs(10);
+    set_clock(Some(at));
+    harness.step();
+    harness.step();
+    assert!(
+        harness.state().game().unwrap().session.notice().is_some(),
+        "a notice opened"
+    );
+    // The words type from when it opened.
+    set_clock(Some(at + Duration::from_secs(10)));
+    harness.step();
     let image = crop(&harness.render().unwrap(), region("map").unwrap());
     set_clock(None);
     image
@@ -1244,6 +1283,7 @@ fn screenshots() {
             "opening" => opening_sheet(),
             "ripple" => ripple_sheet(),
             "scene-narrate" | "scene-say" | "scene-walk" => scene_shot(name),
+            "notice-idea" | "notice-sign" => notice_shot(name),
             _ => crop(&scene(name).render().unwrap(), region),
         };
         save(&dir, name, &image);

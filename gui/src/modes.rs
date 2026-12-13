@@ -2,11 +2,13 @@
 
 use eframe::egui::{self, Align2, Color32, Frame, ScrollArea, text::LayoutJob, vec2};
 
+use std::time::Instant;
+
 const PLACEHOLDER: Color32 = Color32::PLACEHOLDER;
 use front::crafting::{recipe_text, slot_rows};
-use front::input::{AimInput, Input, OverlayInput, SceneInput};
+use front::input::{AimInput, Input, NoticeInput, OverlayInput, SceneInput};
 use front::overlay::{LineKind, TABS, Title, Views};
-use front::session::{Mode, Session};
+use front::session::{Mode, Notice, Session};
 use front::targeting::{spell_text, technique_text};
 use front::text::{self, Account, Seg};
 use game::{
@@ -107,6 +109,123 @@ pub fn pointed(state: &GameState, layout: &Layout, pos: Option<egui::Pos2>) -> O
     Some(camera(state, layout.width, layout.height).screen_to_world(tile))
 }
 
+/// The widest a notice's words run, in cells.
+const NOTICE_COLS: usize = 34;
+
+/// Where the open notice is on the window's clock: when it opened, and whether a key
+/// has finished its typing.
+#[derive(Debug, Clone, Copy)]
+pub struct Voice {
+    opened: Instant,
+    cut: bool,
+}
+
+/// A notice's rows and how many lead rows are its title: an idea's name with its thought
+/// in quotes, or a sign's Look box title and note.
+fn notice_rows(notice: &Notice, cols: usize) -> (Vec<String>, usize) {
+    let (title, body) = match notice {
+        Notice::Idea(idea) => (
+            idea.name.clone(),
+            idea.thought
+                .iter()
+                .map(|thought| format!("\"{thought}\""))
+                .collect(),
+        ),
+        Notice::Sign { title, note, .. } => (title.clone(), note.clone()),
+    };
+    let mut rows = text::wrap(&title, cols, "");
+    let bright = rows.len();
+    for line in body {
+        rows.extend(text::wrap(&line, cols, ""));
+    }
+    (rows, bright)
+}
+
+/// The characters a notice types: its rows, one between each.
+fn notice_length(rows: &[String]) -> usize {
+    rows.iter()
+        .map(|row| row.chars().count() + 1)
+        .sum::<usize>()
+        .saturating_sub(1)
+}
+
+impl Voice {
+    /// Keeps `voice` on the session's notice: started when one opens, dropped when it is put away.
+    pub fn follow(voice: &mut Option<Voice>, session: &Session, now: Instant) {
+        match (session.notice(), voice.is_some()) {
+            (Some(_), false) => {
+                *voice = Some(Voice {
+                    opened: now,
+                    cut: false,
+                })
+            }
+            (None, true) => *voice = None,
+            _ => {}
+        }
+    }
+
+    /// The characters typed at `now`: all of them with motion off or after a key.
+    fn typed(&self, length: usize, now: Instant, still: bool) -> usize {
+        if still || self.cut {
+            return length;
+        }
+        let since = now.saturating_duration_since(self.opened);
+        ((since.as_millis() / crate::scene::LETTER.as_millis()) as usize).min(length)
+    }
+
+    /// An input on its way to the session: the first `Finish` while the words type finishes
+    /// them and goes no further.
+    pub fn hear(
+        voice: &mut Option<Voice>,
+        session: &Session,
+        input: Input,
+        now: Instant,
+        still: bool,
+    ) -> Option<Input> {
+        if input != Input::Notice(NoticeInput::Finish) {
+            return Some(input);
+        }
+        Voice::follow(voice, session, now);
+        let (Some(voice), Some(notice)) = (voice.as_mut(), session.notice()) else {
+            return Some(input);
+        };
+        let length = notice_length(&notice_rows(notice, NOTICE_COLS).0);
+        if voice.typed(length, now, still) < length {
+            voice.cut = true;
+            return None;
+        }
+        Some(input)
+    }
+}
+
+/// The open notice over the map: an idea over the visitor (`hero`, its screen tile), a sign
+/// over its own tile. Nothing is drawn before the first character.
+pub fn notice(
+    ui: &mut egui::Ui,
+    map: egui::Rect,
+    layout: &Layout,
+    state: &GameState,
+    hero: Option<(i32, i32)>,
+    (notice, voice): (&Notice, Voice),
+    (now, still): (Instant, bool),
+) {
+    let room = theme::cells_in(map.width()).saturating_sub(crate::speech::FRAME + 2);
+    let (rows, bright) = notice_rows(notice, NOTICE_COLS.min(room));
+    let typed = voice.typed(notice_length(&rows), now, still);
+    if typed == 0 {
+        return;
+    }
+    let over = match notice {
+        Notice::Idea(_) => hero,
+        Notice::Sign { at, .. } => {
+            Some(camera(state, layout.width, layout.height).world_to_screen(*at))
+        }
+    };
+    if let Some(over) = over {
+        crate::speech::said(ui, map, layout, over, &rows, bright, typed);
+    }
+}
+
 /// What the pointer on the map does in this mode. `moved` is the tile it
 /// moved onto this frame, if it did: a resting pointer never overrides a
 /// cursor the keys moved.
@@ -122,6 +241,12 @@ pub fn map_pointer(
         Mode::Scene(_) => {
             if response.clicked() {
                 inputs.push(Input::Scene(SceneInput::Continue));
+            }
+        }
+        // A click dismisses, as it does the scene.
+        Mode::Notice(_) => {
+            if response.clicked() {
+                inputs.push(Input::Notice(NoticeInput::Dismiss));
             }
         }
         Mode::Play => {

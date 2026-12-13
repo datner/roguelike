@@ -229,6 +229,10 @@ This is a Cargo workspace with four crates:
 A lineage's first game opens on a short scene at camp: any key or a click
 finishes the line being typed, then moves on; `Esc` skips the scene.
 
+When an idea forms or the first sign comes into view, play stops once the
+floor is calm and a box opens over the map: any key or a click finishes the
+words being typed, the next puts it away; `Esc` puts it away at once.
+
 Title menu (New game, Continue, Load, Fallen):
 
 - Arrow keys or `j`/`k`: select; `Enter`: choose; `Esc` or `q`: back/quit.

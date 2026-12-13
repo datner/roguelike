@@ -41,6 +41,8 @@ pub struct App {
     next_step: Option<Instant>,
     /// Where the camp's scene is on this window's clock, while one plays.
     stage: Option<Stage>,
+    /// Where the open notice is on this window's clock.
+    voice: Option<modes::Voice>,
     /// The world tile the pointer was over last frame.
     hovered: Option<(i32, i32)>,
     /// The panel row last scrolled into view.
@@ -93,6 +95,7 @@ impl App {
             game: None,
             next_step: None,
             stage: None,
+            voice: None,
             hovered: None,
             scrolled: None,
             effects: Effects::default(),
@@ -248,7 +251,13 @@ impl App {
             }
         }
         self.turn(now, running);
+        // The floor is calm once the effects have played: a queued notice opens.
+        let played = !self.effects.update(now);
         if let Some(game) = &mut self.game {
+            if played {
+                game.session.calm();
+            }
+            modes::Voice::follow(&mut self.voice, &game.session, now);
             title::checkpoint(game);
         }
         self.sound.update(now);
@@ -291,6 +300,10 @@ impl App {
                 break;
             };
             let Some(input) = scene::hear(&mut self.stage, &game.session, input, now, still) else {
+                continue;
+            };
+            let Some(input) = modes::Voice::hear(&mut self.voice, &game.session, input, now, still)
+            else {
                 continue;
             };
             quit |= game.session.handle(input) == Outcome::Quit;
@@ -340,6 +353,9 @@ impl App {
         };
         let still = self.effects.still;
         let Some(input) = scene::hear(&mut self.stage, session, input, now, still) else {
+            return Flow::Continue;
+        };
+        let Some(input) = modes::Voice::hear(&mut self.voice, session, input, now, still) else {
             return Flow::Continue;
         };
         if session.handle(input) == Outcome::Quit {
@@ -399,6 +415,8 @@ impl App {
         }
         let session = &game.session;
         let stage = self.stage;
+        let voice = self.voice;
+        let motion = self.effects.still;
         // The scene moves on this clock, and ends on it.
         if session.scene().is_some() {
             ui.ctx().request_repaint_after(FLICKER_FRAME);
@@ -458,6 +476,7 @@ impl App {
                     let at = layers.creatures.iter().find(|c| c.who == player)?;
                     Some((at.at, at.screen))
                 });
+                let visitor_tile = visitor.map(|(_, screen)| screen);
                 let open: Vec<_> = layers
                     .creatures
                     .iter()
@@ -501,6 +520,18 @@ impl App {
                 effects.draw(&painter, state, &layout, &sliding, now);
                 if let Some((playing, moment)) = playing {
                     scene::draw(ui, rect, &layout, state, &light, playing, moment);
+                }
+                if let (Some(open), Some(voice)) = (session.notice(), voice) {
+                    modes::notice(
+                        ui,
+                        rect,
+                        &layout,
+                        state,
+                        visitor_tile,
+                        (open, voice),
+                        (now, motion),
+                    );
+                    ui.ctx().request_repaint_after(FLICKER_FRAME);
                 }
                 let at = modes::pointed(session.state(), &layout, response.hover_pos());
                 let moved = if at == *hovered { None } else { at };

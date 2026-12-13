@@ -14,6 +14,7 @@ pub mod panels;
 pub mod ripple;
 pub mod scene;
 pub mod sound;
+pub mod speech;
 pub mod sprites;
 pub mod theme;
 

@@ -2,14 +2,15 @@
 
 use std::time::{Duration, Instant};
 
-use eframe::egui::{self, Color32, Rect, Ui, UiBuilder, pos2, vec2};
+use eframe::egui::{Color32, Rect, Ui, pos2};
 use front::input::{Input, SceneInput};
 use front::session::Session;
 use game::{Beat, Cell, GameState, Grid, Scene, camera};
 
 use crate::fx::{Sliding, draw_sliding};
 use crate::map_view::Layout;
-use crate::theme::{self, BG, CELL, FG};
+use crate::speech::{FRAME, said, sized, typed_box};
+use crate::theme::{self, CELL};
 
 /// How long the camp takes to come up out of black as the scene opens; the
 /// first line starts typing after it.
@@ -27,8 +28,6 @@ pub const FADE_TILES: f32 = 4.0;
 /// The widest a caption's text runs, and the words over him, in cells.
 const CAPTION_COLS: usize = 60;
 const SPEECH_COLS: usize = 34;
-/// A box's two sides and padding, in cells across and in rows down.
-const FRAME: usize = 4;
 
 /// Where the playing beat is on the window's clock.
 #[derive(Debug, Clone, Copy)]
@@ -191,33 +190,6 @@ fn along(path: &[(i32, i32)], walked: f32) -> Option<(f32, f32)> {
     ))
 }
 
-/// A box's size in points round `rows`: as wide as the longest whole row, so
-/// it does not grow while the text types.
-fn sized(rows: &[String]) -> egui::Vec2 {
-    let cols = rows.iter().map(|row| row.chars().count()).max();
-    vec2(
-        (cols.unwrap_or(0) + FRAME) as f32 * CELL.x,
-        (rows.len() + FRAME) as f32 * CELL.y,
-    )
-}
-
-/// The framed box at `rect` with the first `typed` characters of `rows`.
-fn typed_box(ui: &mut Ui, rect: Rect, rows: &[String], typed: usize) {
-    ui.painter().rect_filled(rect, 0.0, BG);
-    ui.scope_builder(UiBuilder::new().max_rect(rect), |ui| {
-        theme::page(ui, None, |ui| {
-            let mut left = typed;
-            for row in rows {
-                let shown: String = row.chars().take(left).collect();
-                left = left.saturating_sub(row.chars().count() + 1);
-                // An empty row still takes its line.
-                let shown = if shown.is_empty() { " " } else { &shown };
-                ui.add(egui::Label::new(theme::line(shown, FG)).selectable(false));
-            }
-        });
-    });
-}
-
 /// Paints him onto his tile while he has not stepped off it, replacing the
 /// ground's glyph as the map draws a resting creature. Call before the map is
 /// drawn.
@@ -297,35 +269,19 @@ pub fn draw(
                 map.center().x - size.x / 2.0,
                 map.max.y - size.y - CELL.y / 2.0,
             );
-            typed_box(ui, Rect::from_min_size(min, size), &rows, moment.typed);
+            typed_box(ui, Rect::from_min_size(min, size), &rows, 0, moment.typed);
         }
         Beat::Say(text) => {
             let rows = front::text::wrap(text, SPEECH_COLS.min(room), "");
-            let size = sized(&rows);
-            let him = layout.tile_rect(screen(scene.stands));
-            // Above him with a row for the tail, or below where there is no
-            // room above; never off the map's sides.
-            let above = him.min.y - CELL.y - size.y >= map.min.y;
-            let x = (him.center().x - size.x / 2.0)
-                .min(map.max.x - size.x)
-                .max(map.min.x);
-            let y = if above {
-                him.min.y - CELL.y - size.y
-            } else {
-                (him.max.y + CELL.y).min(map.max.y - size.y)
-            };
-            typed_box(
+            said(
                 ui,
-                Rect::from_min_size(pos2(x, y), size),
+                map,
+                layout,
+                screen(scene.stands),
                 &rows,
+                0,
                 moment.typed,
             );
-            let (tail, y) = if above {
-                ('▼', him.min.y - CELL.y)
-            } else {
-                ('▲', him.max.y)
-            };
-            theme::rule_glyph(&painter, pos2(him.center().x - CELL.x / 2.0, y), tail, FG);
         }
     }
 }

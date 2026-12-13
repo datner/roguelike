@@ -374,6 +374,15 @@ pub fn help() -> Vec<HelpRow> {
         keys: label(Press::Esc),
         what: "skip the scene",
     });
+    rows.push(HelpRow::Heading("While a notice is up"));
+    rows.push(HelpRow::Key {
+        keys: "any key".into(),
+        what: "finish the words, then put it away",
+    });
+    rows.push(HelpRow::Key {
+        keys: label(Press::Esc),
+        what: "put the notice away",
+    });
     section(&mut rows, "On the title menu", MENU);
     rows
 }

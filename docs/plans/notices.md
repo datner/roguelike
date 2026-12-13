@@ -3,7 +3,7 @@ title: notices
 permalink: roguelike/plans/notices
 type: plan
 status: open
-open_slices: 2
+open_slices: 1
 ---
 
 # Plan: notices (an idea forming and the first sign, shown in a box)
@@ -87,7 +87,7 @@ Task: T34
 Done when: the tests above pass, the ADR and docs are amended, `scripts/check.sh --changed` is
 green, the slice is marked done and committed.
 
-### 2. Drawing a notice — open (development)
+### 2. Drawing a notice — done (development)
 
 Needs: 1
 Task: T35
