@@ -24,3 +24,12 @@ kira = { version = "0.12.6", default-features = false, features = ["cpal"] }
 # Property tests over generated play (docs/plans/content-free-tests.md); a dev-dependency of
 # `game` only, so the game's own randomness rules are untouched. No forking or timeouts.
 proptest = { version = "1.12.0", default-features = false, features = ["std"] }
+
+# Game's tests play whole games (proptest, dungeon generation, save round trips): unoptimized
+# they take 85 s, with this 13 s. Dependencies (ron, hecs, serde, rand) build once, fully
+# optimized; `game` gets opt-level 1, which keeps a rebuild at ~5 s; the other crates stay at 0.
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.dev.package.game]
+opt-level = 1
