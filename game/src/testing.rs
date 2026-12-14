@@ -469,6 +469,59 @@ pub fn lay_sign(state: &mut GameState, dir: (i32, i32), reach: i32) -> Option<(i
     Some(at)
 }
 
+/// Down to `floor` of the dive, its map replaced by a warren (the frozen `fixtures/data/` has
+/// none) with one barricade across a tunnel's mouth; the player stands two tiles from it with
+/// all round it seen and the creatures gone: a frontend's shot of a barricade. Returns the
+/// barricade's tile, `None` if no warren had a tunnel mouth.
+pub fn lay_barricade(state: &mut GameState, floor: u32) -> Option<(i32, i32)> {
+    let crate::dive::Place::Floor {
+        dungeon,
+        phase,
+        dive,
+        ..
+    } = state.place.clone()
+    else {
+        return None;
+    };
+    crate::dive::go(state, dungeon, phase, dive, floor);
+    let params = crate::CaveParams {
+        wall_chance: crate::dungeon::Amount::Flat(52),
+        warren: crate::dungeon::Amount::Flat(6),
+        iterations: 5,
+        wall_birth: 5,
+        wall_survival: 4,
+        min_floor_fraction: 0.35,
+        width: state.map.width,
+        height: state.map.height,
+    };
+    for seed in 0..60 {
+        let (mut map, stream) = crate::generate_cave(seed, &params, floor);
+        let mouths: Vec<(i32, i32)> = (0..map.height)
+            .flat_map(|y| (0..map.width).map(move |x| (x, y)))
+            .filter(|&(x, y)| crate::zone::is_mouth(&map, x, y))
+            .collect();
+        let Some(&at) = mouths.get(mouths.len() / 2) else {
+            continue;
+        };
+        map.set(at.0, at.1, crate::map::Tile::Rubble);
+        let stand = (-2..=2)
+            .flat_map(|dy| (-2..=2).map(move |dx| (at.0 + dx, at.1 + dy)))
+            .filter(|&(x, y)| map.get(x, y) == Some(&crate::map::Tile::Floor))
+            .min_by_key(|&(x, y)| ((x - at.0).pow(2) + (y - at.1).pow(2) - 4).abs())?;
+        state.map = map;
+        state.rngs.map = stream;
+        clear_creatures(state);
+        for y in at.1 - 16..=at.1 + 16 {
+            for x in at.0 - 30..=at.0 + 30 {
+                state.memory.seen.set(x, y, true);
+            }
+        }
+        put_player(state, stand);
+        return Some(at);
+    }
+    None
+}
+
 /// Every creature but the player is gone, as if it had never been: a
 /// frontend's flow test ends a fight without fighting it.
 pub fn clear_creatures(state: &mut GameState) {

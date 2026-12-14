@@ -200,6 +200,10 @@ pub(crate) fn build(
     if rubble > 0 {
         fall(&mut map, &mut map_stream, rubble);
     }
+    let barricades = found.barricades.at(floor);
+    if barricades > 0 {
+        barricade(&mut map, &mut map_stream, barricades, arrival);
+    }
     let stones = found.boulders.at(floor);
     if stones > 0 {
         boulders(&mut map, &mut map_stream, stones, arrival, stairs);
@@ -556,6 +560,27 @@ fn fall(map: &mut Map, rng: &mut Pcg64, count: u32) {
                 map.set(x, y, Tile::Rubble);
             }
         }
+    }
+}
+
+/// `count` tunnel mouths each get a line of rubble across the tunnel: stacked stone a goblin
+/// piled. Rubble is walked at double cost, so it slows and does not block. Never on the arrival.
+pub(crate) fn barricade(map: &mut Map, rng: &mut Pcg64, count: u32, arrival: (i32, i32)) {
+    use rand::RngExt;
+    let mut mouths: Vec<(i32, i32)> = (0..map.height)
+        .flat_map(|y| (0..map.width).map(move |x| (x, y)))
+        .filter(|&(x, y)| {
+            map.get(x, y) == Some(&Tile::Floor)
+                && (x, y) != arrival
+                && crate::zone::is_mouth(map, x, y)
+        })
+        .collect();
+    for _ in 0..count {
+        if mouths.is_empty() {
+            return;
+        }
+        let (x, y) = mouths.remove(rng.random_range(0..mouths.len()));
+        map.set(x, y, Tile::Rubble);
     }
 }
 

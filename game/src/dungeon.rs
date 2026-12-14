@@ -161,6 +161,10 @@ pub struct Dungeon {
     /// None draws nothing, so the floor is the floor it was.
     #[serde(default)]
     pub figures: Amount,
+    /// Tunnel mouths on each floor of a warren that get a line of rubble across them, laid
+    /// after the rubble falls (docs/plans/strata.md). None draws nothing.
+    #[serde(default)]
+    pub barricades: Amount,
     /// Groups of creatures on each floor, placed in this order.
     pub encounters: Vec<Encounter>,
     /// Items scattered on each floor, after the creatures, each drawn from
@@ -406,6 +410,9 @@ pub enum Spot {
     /// Floor with floor on all eight sides: a thing that blocks walking
     /// here can never cut a way.
     Clear,
+    /// Floor inside a chamber within 2 tiles of a tunnel's mouth, so a group
+    /// stands behind its barricade (docs/plans/strata.md).
+    Mouth,
 }
 
 impl Spot {
@@ -447,6 +454,11 @@ impl Spot {
                 .any(|(nx, ny)| matches!(map.get(nx, ny), Some(Tile::Door | Tile::DoorOpen))),
             Spot::Edge => around().any(|(nx, ny)| Tile::is_drop(map.get(nx, ny))),
             Spot::Clear => around().all(|(nx, ny)| map.get(nx, ny) == Some(&Tile::Floor)),
+            Spot::Mouth => {
+                crate::zone::open_around(map, x, y) >= 6
+                    && (-2..=2)
+                        .any(|dy| (-2..=2).any(|dx| crate::zone::is_mouth(map, x + dx, y + dy)))
+            }
             Spot::Den => {
                 let open: Vec<_> = around()
                     .filter(|&(nx, ny)| Tile::is_open(map.get(nx, ny)))
@@ -628,6 +640,7 @@ pub(crate) fn check(
         &dungeon.rubble,
         &dungeon.boulders,
         &dungeon.figures,
+        &dungeon.barricades,
         &dungeon.vaults,
     ]
     .into_iter()
@@ -746,6 +759,7 @@ pub(crate) mod tests {
             rubble: 0.into(),
             boulders: 0.into(),
             figures: 0.into(),
+            barricades: 0.into(),
             vaults: 0.into(),
             fixtures: Vec::new(),
             walls: Default::default(),

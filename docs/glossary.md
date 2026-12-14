@@ -45,6 +45,8 @@ you which meaning keeps the bare word. Each entry is one `- [term] **word** — 
 - [term] **encounter** — a group of creatures placed together on a floor (`dungeon::Encounter`); its creatures are members.
 - [term] **spot** — the kind of ground an encounter or fixture is placed on (`dungeon::Spot`).
 - [term] **fixture** — a thing placed in the world that is not an item or a creature: a sconce, a campfire; it may light (`Light`) and may block walking (`BlocksMovement`). Dungeons place them from data (`dungeon::Fixture`, the `fixed-lights` plan).
+- [term] **warren** — a cave floor of chambers joined by tunnels (`CaveParams.warren`: how many regions besides the largest are kept, each joined by a tunnel; `zone::keep_regions`; the `strata` plan). Say: not "maze".
+- [term] **barricade** — a line of rubble across a tunnel's mouth (`Dungeon.barricades`, `dive::barricade`): walked at double cost, so it slows and never blocks. A goblin group stands behind it (`Spot::Mouth`).
 - [term] **figure** — a piece of the deep Caves laid out to a rule and framing something: a **hall** (a round chamber holding pillars, a pool or a beast) or an **approach** (a straight way to a hall or the stairs), drawn in the ordinary floor and wall and never remarked on (`figure::dig`; the `strata` plan). Say: not "room" or "structure".
 - [term] **warren** — a cave floor of chambers joined by tunnels, the goblin-worked middle of the Caves (`CaveParams.warren`; the `strata` plan). A **barricade** is a line of rubble across a tunnel's mouth.
 - [term] **mirrored** — a deep Caves floor whose right half answers its left, faintly at first and exactly at the bottom (`CaveParams.mirror`; the `strata` plan): the deep's readable rule.

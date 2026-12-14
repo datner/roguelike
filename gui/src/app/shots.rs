@@ -14,7 +14,7 @@ use crate::testing::{
 use super::*;
 
 /// Every shot, in the order they render.
-const SHOTS: [&str; 58] = [
+const SHOTS: [&str; 59] = [
     "menu",
     "origins",
     "play",
@@ -49,6 +49,7 @@ const SHOTS: [&str; 58] = [
     "figure-chamber",
     "figure-colonnade",
     "figure-way",
+    "barricade",
     "camp",
     "slide",
     "blow",
@@ -323,6 +324,22 @@ fn figure_scene(name: &str, kind: usize) -> Harness<'static, App> {
     harness
 }
 
+/// A barricade (docs/plans/strata.md) across a tunnel's mouth on the Caves' fifth floor, the
+/// hero two tiles from it: stacked stone in a line across a way cut through rock.
+fn barricade_scene() -> Harness<'static, App> {
+    let setup = setup("shot-barricade");
+    let mut state = first_floor(&setup);
+    game::testing::lay_barricade(&mut state, 5).expect("a warren has a tunnel mouth");
+    game::take_turn(&mut state, game::PlayerAction::Wait);
+    std::fs::create_dir_all(&setup.saves_dir).unwrap();
+    let save = front::saves::path(&setup.saves_dir, "hero").unwrap();
+    std::fs::write(save, game::save::to_ron(&state).unwrap()).unwrap();
+    let mut harness = harness(App::new(setup, Some("hero".into())));
+    harness.state_mut().effects.still = true;
+    harness.step();
+    harness
+}
+
 /// A smoke pot's patch (docs/plans/finds.md) a few tiles east of the hero on
 /// the first floor: `▒` over the ground, nothing seen behind it.
 fn smoke_scene() -> Harness<'static, App> {
@@ -577,6 +594,9 @@ fn scene(name: &str) -> Harness<'static, App> {
         .position(|&shot| shot == name)
     {
         return figure_scene(name, kind);
+    }
+    if name == "barricade" {
+        return barricade_scene();
     }
     if let Some(harness) = log_scene(name) {
         return harness;
@@ -1340,6 +1360,14 @@ fn shoot(dir: &Path, name: &str, region: (f32, f32, f32, f32), check: bool) -> R
             "scene-narrate" | "scene-say" | "scene-walk" => scene_shot(name),
             "notice-idea" | "notice-sign" => notice_shot(name),
             // Cropped to the figure round the hero in the map's middle.
+            "barricade" => {
+                let (x, y, w, h) = self::region("map").unwrap();
+                let (cw, ch) = (320.0, 200.0);
+                crop(
+                    &scene(name).render().unwrap(),
+                    (x + (w - cw) / 2.0, y + (h - ch) / 2.0, cw, ch),
+                )
+            }
             "figure-chamber" | "figure-colonnade" | "figure-way" => {
                 let (x, y, w, h) = self::region("map").unwrap();
                 let (cw, ch) = FIGURE_VIEW;

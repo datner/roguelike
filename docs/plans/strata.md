@@ -3,7 +3,7 @@ title: strata
 permalink: roguelike/plans/strata
 type: plan
 status: open
-open_slices: 5
+open_slices: 4
 ---
 
 # Plan: strata
@@ -132,7 +132,7 @@ This slice takes the Caves half of `dungeon-identity` slice 6.
 
 Done when: the targets hold in `bench/report.md`, `scripts/check.sh --changed` is green, the slice is marked done and committed.
 
-### 5. The warren — open (development)
+### 5. The warren — done (development)
 
 Needs: 3
 Task: T45

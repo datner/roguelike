@@ -71,6 +71,10 @@ pub struct CaveParams {
     /// Chance, in hundredths, that an interior tile starts as wall, by floor: the cave opens and
     /// narrows with depth (docs/plans/strata.md).
     pub wall_chance: Amount,
+    /// How many cave regions besides the largest are kept and joined by tunnels, by floor
+    /// (docs/plans/strata.md); none draws nothing, so the floor is the floor it was.
+    #[serde(default)]
+    pub warren: Amount,
     /// Smoothing passes.
     pub iterations: u32,
     /// A floor tile with at least this many wall neighbours (of 8; outside
@@ -94,6 +98,7 @@ impl CaveParams {
             return Err("width must be at least 20 and height at least 10");
         }
         self.wall_chance.check()?;
+        self.warren.check()?;
         let most = match &self.wall_chance {
             Amount::Flat(value) => *value,
             Amount::Curve(points) => points.iter().map(|&(_, value)| value).max().unwrap_or(0),
@@ -120,10 +125,11 @@ impl CaveParams {
 pub fn generate_cave(zone_seed: u64, params: &CaveParams, floor: u32) -> (Map, Pcg64) {
     // `45.0 / 100.0` is the same `f64` as `0.45`, so a flat 45 draws what 0.45 did.
     let wall_chance = f64::from(params.wall_chance.at(floor)) / 100.0;
+    let warren = params.warren.at(floor);
     let wanted = params.min_floor_fraction * f64::from(params.width * params.height);
     let attempt = |n| {
         let mut rng = Pcg64::new(u128::from(mix(zone_seed, n)), stream::MAP);
-        let (map, floor) = cave_attempt(&mut rng, params, wall_chance);
+        let (map, floor) = cave_attempt(&mut rng, params, wall_chance, warren);
         (floor, map, rng)
     };
     let mut best = attempt(0);
@@ -139,9 +145,14 @@ pub fn generate_cave(zone_seed: u64, params: &CaveParams, floor: u32) -> (Map, P
     (best.1, best.2)
 }
 
-/// One try: random fill, smoothing, then only the largest region kept.
+/// One try: random fill, smoothing, then the largest region kept (and `warren` more, joined).
 /// Returns the map and its floor count (at least 1).
-fn cave_attempt(rng: &mut Pcg64, params: &CaveParams, wall_chance: f64) -> (Map, usize) {
+fn cave_attempt(
+    rng: &mut Pcg64,
+    params: &CaveParams,
+    wall_chance: f64,
+    warren: u32,
+) -> (Map, usize) {
     let mut map = Grid::new(params.width, params.height, Tile::Wall);
     for y in 1..params.height - 1 {
         for x in 1..params.width - 1 {
@@ -153,7 +164,7 @@ fn cave_attempt(rng: &mut Pcg64, params: &CaveParams, wall_chance: f64) -> (Map,
     for _ in 0..params.iterations {
         map = smooth(&map, params);
     }
-    let floor = keep_largest_region(&mut map);
+    let floor = keep_regions(&mut map, rng, warren);
     (map, floor)
 }
 
@@ -182,27 +193,37 @@ fn smooth(map: &Map, params: &CaveParams) -> Map {
     next
 }
 
+/// The smallest region a warren keeps besides the largest.
+pub const WARREN_MIN: usize = 40;
+
 /// Walls in every floor region but the largest (the first found in
-/// row-major order, on ties) and returns its size. With no floor at all it
-/// opens the centre tile, so a zone always has somewhere to stand.
-fn keep_largest_region(map: &mut Map) -> usize {
+/// row-major order, on ties) and the next `warren` of at least `WARREN_MIN` tiles, largest
+/// first; each kept one is joined to the nearest already joined by a tunnel. Returns the
+/// floor count. With `warren` 0 it draws nothing. With no floor at all it opens the centre
+/// tile, so a zone always has somewhere to stand.
+fn keep_regions(map: &mut Map, rng: &mut Pcg64, warren: u32) -> usize {
     let mut seen = Grid::new(map.width, map.height, false);
-    let mut largest: Vec<(i32, i32)> = Vec::new();
+    let mut regions: Vec<Vec<(i32, i32)>> = Vec::new();
     for start in floor_candidates(map, &[]) {
         if seen.get(start.0, start.1) == Some(&true) {
             continue;
         }
-        let region = region(map, start, &mut seen);
-        if region.len() > largest.len() {
-            largest = region;
-        }
+        regions.push(region(map, start, &mut seen));
     }
-    if largest.is_empty() {
+    // Stable, so the first found wins a tie.
+    regions.sort_by_key(|region| std::cmp::Reverse(region.len()));
+    if regions.is_empty() {
         map.set(map.width / 2, map.height / 2, Tile::Floor);
         return 1;
     }
+    let kept: Vec<Vec<(i32, i32)>> = regions
+        .into_iter()
+        .enumerate()
+        .filter(|(i, region)| *i == 0 || (*i <= warren as usize && region.len() >= WARREN_MIN))
+        .map(|(_, region)| region)
+        .collect();
     let mut keep = Grid::new(map.width, map.height, false);
-    for &(x, y) in &largest {
+    for &(x, y) in kept.iter().flatten() {
         keep.set(x, y, true);
     }
     for (x, y) in floor_candidates(map, &[]) {
@@ -210,7 +231,86 @@ fn keep_largest_region(map: &mut Map) -> usize {
             map.set(x, y, Tile::Wall);
         }
     }
-    largest.len()
+    if kept.len() == 1 {
+        return kept[0].len();
+    }
+    let mut joined = kept[0].clone();
+    for next in &kept[1..] {
+        type Pair = (i32, (i32, i32), (i32, i32));
+        let mut best: Option<Pair> = None;
+        for &a in &joined {
+            for &b in next {
+                let gap = (a.0 - b.0).pow(2) + (a.1 - b.1).pow(2);
+                if best.is_none_or(|(least, ..)| gap < least) {
+                    best = Some((gap, a, b));
+                }
+            }
+        }
+        if let Some((_, from, to)) = best {
+            tunnel(map, rng, from, to);
+        }
+        joined.extend(next.iter().copied());
+    }
+    floor_candidates(map, &[]).len()
+}
+
+/// Cuts a tunnel from `from` to `to`: each step goes toward the goal two times in three and
+/// sideways one in three (a step along the shorter axis, when there is distance on it), 1
+/// wide and 2 wide where the walk turns.
+fn tunnel(map: &mut Map, rng: &mut Pcg64, from: (i32, i32), to: (i32, i32)) {
+    let mut pos = from;
+    let mut last: Option<bool> = None;
+    while pos != to {
+        let (dx, dy) = (to.0 - pos.0, to.1 - pos.1);
+        let along_x = dx.abs() >= dy.abs();
+        let sideways = rng.random_range(0..3) == 2;
+        let perpendicular = if along_x { dy } else { dx };
+        let horizontal = if sideways && perpendicular != 0 {
+            !along_x
+        } else {
+            along_x
+        };
+        if horizontal {
+            pos.0 += dx.signum();
+        } else {
+            pos.1 += dy.signum();
+        }
+        map.set(pos.0, pos.1, Tile::Floor);
+        if last.is_some_and(|before| before != horizontal) {
+            for (ox, oy) in [(1, 0), (0, 1), (1, 1)] {
+                let (x, y) = (pos.0 + ox, pos.1 + oy);
+                if x < map.width - 1 && y < map.height - 1 {
+                    map.set(x, y, Tile::Floor);
+                }
+            }
+        }
+        last = Some(horizontal);
+    }
+}
+
+/// Open tiles among the eight round `(x, y)`.
+pub(crate) fn open_around(map: &Map, x: i32, y: i32) -> usize {
+    Dir::ALL
+        .into_iter()
+        .filter(|dir| {
+            let (dx, dy) = dir.delta();
+            Tile::is_open(map.get(x + dx, y + dy))
+        })
+        .count()
+}
+
+/// Whether `(x, y)` is a tunnel's mouth: a 1-wide way (walls on both sides, open along it)
+/// with a chamber (floor with at least six open neighbours) at one end.
+pub(crate) fn is_mouth(map: &Map, x: i32, y: i32) -> bool {
+    if !matches!(map.get(x, y), Some(Tile::Floor | Tile::Rubble)) {
+        return false;
+    }
+    let wall = |dx: i32, dy: i32| map.get(x + dx, y + dy) == Some(&Tile::Wall);
+    let chamber = |dx: i32, dy: i32| {
+        map.get(x + dx, y + dy) == Some(&Tile::Floor) && open_around(map, x + dx, y + dy) >= 6
+    };
+    (wall(0, -1) && wall(0, 1) && (chamber(-1, 0) || chamber(1, 0)))
+        || (wall(-1, 0) && wall(1, 0) && (chamber(0, -1) || chamber(0, 1)))
 }
 
 /// Every floor tile reachable from `start` in 8-way steps (how things
@@ -364,11 +464,99 @@ pub(crate) mod tests {
         assert_eq!(lone.get(1, 1), Some(&Tile::Floor));
     }
 
+    fn warren_cave(warren: u32) -> CaveParams {
+        CaveParams {
+            wall_chance: Amount::Flat(52),
+            warren: Amount::Flat(warren),
+            ..test_cave()
+        }
+    }
+
+    #[test]
+    fn a_warren_is_one_region() {
+        for warren in 1..=6 {
+            for seed in 0..20 {
+                let (map, _) = generate_cave(seed, &warren_cave(warren), 1);
+                let arrival = start_position(&map).unwrap();
+                let mut with_stairs = map.clone();
+                let stairs = place_stairs_down(&mut with_stairs, arrival);
+                let mut seen = Grid::new(map.width, map.height, false);
+                let reached = region(&map, arrival, &mut seen);
+                assert_eq!(
+                    reached.len(),
+                    floor_candidates(&map, &[]).len(),
+                    "warren {warren} seed {seed}"
+                );
+                assert!(stairs.is_none_or(|at| reached.contains(&at)));
+            }
+        }
+    }
+
+    #[test]
+    fn a_cave_with_no_warren_is_the_cave_it_was() {
+        let absent = ron::from_str::<CaveParams>(
+            "(wall_chance: 52, iterations: 5, wall_birth: 5, wall_survival: 4, min_floor_fraction: 0.35)",
+        )
+        .unwrap();
+        let zero = CaveParams {
+            warren: Amount::Flat(0),
+            ..absent.clone()
+        };
+        for seed in 0..10 {
+            let (a, rng_a) = generate_cave(seed, &absent, 1);
+            let (b, rng_b) = generate_cave(seed, &zero, 1);
+            assert_eq!(a.cells(), b.cells());
+            assert_eq!(rng_a, rng_b);
+        }
+    }
+
+    /// A warren floor with at least one tunnel mouth.
+    fn a_warren_floor() -> Map {
+        (0..40)
+            .map(|seed| generate_cave(seed, &warren_cave(6), 1).0)
+            .find(|map| (0..map.height).any(|y| (0..map.width).any(|x| is_mouth(map, x, y))))
+            .expect("some warren has a tunnel mouth")
+    }
+
+    #[test]
+    fn a_barricade_lies_across_a_tunnel_and_can_be_walked() {
+        let mut map = a_warren_floor();
+        let arrival = start_position(&map).unwrap();
+        let floor = floor_candidates(&map, &[]).len();
+        let mut rng = Pcg64::new(1, stream::MAP);
+        crate::dive::barricade(&mut map, &mut rng, 1, arrival);
+        let rubble: Vec<_> = (0..map.height)
+            .flat_map(|y| (0..map.width).map(move |x| (x, y)))
+            .filter(|&(x, y)| map.get(x, y) == Some(&Tile::Rubble))
+            .collect();
+        assert_eq!(rubble.len(), 1);
+        let (x, y) = rubble[0];
+        let walled = |dx: i32, dy: i32| map.get(x + dx, y + dy) == Some(&Tile::Wall);
+        assert!((walled(0, -1) && walled(0, 1)) || (walled(-1, 0) && walled(1, 0)));
+        // Rubble is walked through, so the floor is still one region.
+        let mut seen = Grid::new(map.width, map.height, false);
+        assert_eq!(region(&map, arrival, &mut seen).len(), floor - 1);
+        assert!(Tile::is_open(map.get(x, y)));
+    }
+
+    #[test]
+    fn a_mouth_is_inside_a_chamber_beside_a_tunnel() {
+        let map = a_warren_floor();
+        let spots = crate::dungeon::Spot::Mouth.candidates(&map);
+        assert!(!spots.is_empty());
+        for (x, y) in spots {
+            assert_eq!(map.get(x, y), Some(&Tile::Floor));
+            assert!(open_around(&map, x, y) >= 6);
+            assert!((-2..=2).any(|dy| (-2..=2).any(|dx| is_mouth(&map, x + dx, y + dy))));
+        }
+    }
+
     /// Same values as the shipped caves, inline so retuning the data file
     /// can't break tests that only need some cave.
     pub(crate) fn test_cave() -> CaveParams {
         CaveParams {
             wall_chance: Amount::Flat(45),
+            warren: Amount::Flat(0),
             iterations: 5,
             wall_birth: 5,
             wall_survival: 4,

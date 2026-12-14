@@ -10,7 +10,10 @@
     name: "the Caves",
     arrival: [(1, "Stone and standing water."), (4, "Stacked stone and old smoke."), (7, "Wide halls. The water lies still.")],
     generator: Cave(
-        wall_chance: [(1, 44), (5, 50), (8, 42)],
+        wall_chance: [(1, 44), (4, 52), (6, 52), (7, 44)],
+        // Cave regions kept besides the largest and joined by tunnels: the middle is a
+        // warren (docs/plans/strata.md). [Claude] draft
+        warren: [(3, 0), (4, 3), (5, 6), (6, 6), (7, 0)],
         iterations: 5,
         wall_birth: 5,
         wall_survival: 4,
@@ -27,7 +30,10 @@
     // Tall grass: hides what stands in it, and burns.
     grass: [(1, 8), (3, 4), (5, 0)],
     // Rubble: a step onto it costs double (docs/plans/fights-2.md).
-    rubble: [(1, 2), (5, 8), (8, 2)],
+    // Free patches only; the goblins' walls are the barricades below. [Claude] draft
+    rubble: [(1, 2), (4, 2), (7, 2)],
+    // Barricades: a line of rubble across a tunnel's mouth. [Claude] draft
+    barricades: [(3, 0), (4, 2), (6, 3), (7, 0)],
     // Boulders: cover from missiles for whoever stands behind one.
     boulders: [(1, 8), (9, 4)],
     // Figures (docs/plans/strata.md): rock laid out to a rule, from floor 5
@@ -47,7 +53,7 @@
         (members: [(blueprint: "GoblinScout")], count: [(1, 1), (7, 1), (8, 0)]),
         // The first floor teaches the bump; range comes on the second. The
         // archer stands behind its goblins.
-        (members: [(blueprint: "Goblin"), (blueprint: "GoblinArcher")], count: [(2, 1), (5, 2), (7, 1), (8, 0)], at: Edge),
+        (members: [(blueprint: "Goblin"), (blueprint: "GoblinArcher")], count: [(2, 1), (5, 2), (7, 1), (8, 0)], at: Mouth),
         // A rat pack: fast and many, for a corridor or an area to answer.
         (members: [(blueprint: "Rat", count: 3)], count: [(1, 2), (3, 1), (4, 1), (5, 0)], at: Den, asleep: true),
         // Beasts (docs/plans/dungeon-identity.md): a bear holds its den and is awake, a boar
@@ -101,7 +107,7 @@
     ],
     // Fixtures (docs/plans/fixed-lights.md): goblin fires. [Claude] draft
     fixtures: [
-        (blueprint: "MountedTorch", count: [(1, 2), (5, 4), (8, 0)], at: Wall),
+        (blueprint: "MountedTorch", count: [(1, 2), (5, 6), (7, 0)], at: Wall),
         (blueprint: "Campfire", count: [(1, 1), (5, 2), (7, 0)], at: Clear),
     ],
     vaults: 1, // [Claude] draft
