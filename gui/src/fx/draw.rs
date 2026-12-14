@@ -601,6 +601,7 @@ impl Effects {
                         t,
                     );
                 }
+                &Fx::Spark { at } => rise(painter, rect_of(at), 2.5, "*", FG, t),
                 &Fx::Opened { who, at } => {
                     streaks(painter, who, t);
                     // From the glyph up into its hover, slowing as it comes.

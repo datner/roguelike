@@ -172,7 +172,7 @@ impl Effects {
                         .map_or(flights, |(_, contact, _)| contact);
                     (start, duration(fx))
                 }
-                Fx::Grew { .. } => {
+                Fx::Grew { .. } | Fx::Spark { .. } => {
                     rises.push(new.len());
                     (now, duration(fx))
                 }

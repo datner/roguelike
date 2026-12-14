@@ -218,6 +218,22 @@ pub(crate) fn bring(state: &mut GameState, learner: Entity, domain: Domain) {
     let Some(gift) = pick else {
         return;
     };
+    let what = match &gift.given {
+        Given::Xp(xp) => xp
+            .iter()
+            .filter_map(|(skill, _)| state.blueprints.skills().get(*skill))
+            .map(|def| def.name.to_lowercase())
+            .collect::<Vec<_>>()
+            .join(" and "),
+        Given::Granted(said, _) => said.clone(),
+    };
+    state.log.push_kind(
+        format!("Something comes clear: {what}."),
+        crate::state::LineKind::Growth,
+    );
+    if learner == state.player {
+        crate::fx::at(state, learner, |at| crate::fx::Fx::Spark { at });
+    }
     match gift.given {
         Given::Xp(xp) => crate::skill::gain(state, learner, &xp),
         Given::Granted(name, granted) => {

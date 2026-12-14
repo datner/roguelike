@@ -351,6 +351,16 @@ pub fn hostile_along(
     Some(at)
 }
 
+/// Queues a martial spark for the player, as a full meter would: a frontend's
+/// flow test sees it told without earning the charge.
+pub fn spark(state: &mut GameState) {
+    let learner = state.player;
+    state.commands.push_back(crate::command::Command::Spark {
+        learner,
+        domain: crate::skill::Domain::Martial,
+    });
+}
+
 /// Sets the player's `skill` (by name) to `level`, as if risen to it: a
 /// frontend's flow test brings an idea to half its requirements. Whether the
 /// skill exists and the player learns.

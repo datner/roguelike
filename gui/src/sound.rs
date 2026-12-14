@@ -37,11 +37,12 @@ pub enum Cue {
     Heard,
     Drip,
     SkillRises,
+    Spark,
     Opening,
 }
 
 impl Cue {
-    pub const ALL: [Cue; 19] = [
+    pub const ALL: [Cue; 20] = [
         Cue::Step,
         Cue::StepWet,
         Cue::StepGrass,
@@ -60,6 +61,7 @@ impl Cue {
         Cue::Heard,
         Cue::Drip,
         Cue::SkillRises,
+        Cue::Spark,
         Cue::Opening,
     ];
 
@@ -84,6 +86,7 @@ impl Cue {
             Cue::Heard => "heard",
             Cue::Drip => "drip",
             Cue::SkillRises => "skill-rises",
+            Cue::Spark => "spark",
             Cue::Opening => "opening",
         }
     }
@@ -227,6 +230,7 @@ pub fn soundings(turn: &[Timed], ear: &Ear, ground: &Grid<Terrain>, still: bool)
             Fx::Opened { at: tile, .. } => sound(Cue::Opening, tile, start, Track::Events),
             // Unpanned, at the visitor: the rise is theirs.
             Fx::Grew { .. } => sound(Cue::SkillRises, ear.at, start, Track::Events),
+            Fx::Spark { .. } => sound(Cue::Spark, ear.at, start, Track::Events),
             // Silent: the taking's own line says it; no cue is made for it yet.
             Fx::Vanish { .. } => {}
             // Silent: a notice's cue is a later plan's (`notices`, Out of scope).

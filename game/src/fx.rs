@@ -73,6 +73,11 @@ pub enum Fx {
         skill: String,
         level: u32,
     },
+    /// The player had a spark (`spark::bring`) at their tile: a frontend lets
+    /// a `*` rise over them. Pushed after the `Growth` line that names it.
+    Spark {
+        at: (i32, i32),
+    },
     /// A thing that lay at `at` is gone (a cache's forfeited find): `glyph` is
     /// how it was drawn, which a frontend fades in its own colour. No `who`:
     /// nothing follows it across effects.

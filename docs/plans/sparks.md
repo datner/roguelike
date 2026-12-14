@@ -3,7 +3,7 @@ title: sparks
 permalink: roguelike/plans/sparks
 type: plan
 status: open
-open_slices: 2
+open_slices: 1
 ---
 
 # Plan: sparks (growth from danger, not drilling)
@@ -102,7 +102,7 @@ Writes: `data/sparks.ron` (new), `game/src/spark.rs` (new), `game/src/lib.rs`, `
 
 Done when: the tests pass, `data/` loads, the check is green.
 
-### 5. A spark seen — open (mechanical)
+### 5. A spark seen — done (mechanical)
 
 Needs: 4
 Scout: `scripts/item.sh --range Fx game/src/fx.rs`; `rg -n 'Fx::Grew' game front gui -g '*.rs'`; `rg -n 'SkillRises' game gui data`; `rg -n 'Growth' game/src -g '*.rs'`; `scripts/shots.sh --help`

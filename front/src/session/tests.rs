@@ -714,6 +714,27 @@ fn study_to_a_rise(session: &mut Session, manual: &str) -> Vec<String> {
     risen
 }
 
+#[test]
+fn a_spark_is_told_in_the_log_and_seen_over_the_player() {
+    let mut session = session();
+    game::testing::spark(&mut session.state);
+    game::take_turn(&mut session.state, game::PlayerAction::Wait);
+    let told = session
+        .state()
+        .log
+        .recent_with_kind(usize::MAX / 2)
+        .any(|(line, _, kind)| {
+            kind == game::LineKind::Growth && line.starts_with("Something comes clear: ")
+        });
+    assert!(told, "{}", last_log(&session));
+    assert!(
+        session
+            .take_fx()
+            .iter()
+            .any(|fx| matches!(fx, Fx::Spark { .. }))
+    );
+}
+
 /// The skills tab's rows, flat, for the open overlay.
 fn skill_rows(session: &Session) -> Vec<String> {
     let Mode::Overlay(overlay) = session.mode() else {

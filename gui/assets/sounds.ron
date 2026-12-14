@@ -167,6 +167,16 @@
             Tone(from: 150, attack: 30, decay: 420, level: 0.08, hz: 588),
         ],
     ))),
+    // A bright high note with a shimmer above it: a thing coming clear,
+    // brighter than a skill's rise.
+    ("spark", Synth((
+        length: 800,
+        rms: (-40, -34),
+        parts: [
+            Tone(attack: 10, decay: 300, level: 0.1, hz: 784),
+            Tone(from: 90, attack: 10, decay: 500, level: 0.08, hz: 1175),
+        ],
+    ))),
     // A foot scuffing out from under, and a short note bending up after it:
     // the setup heard, quieter than any blow.
     ("opening", Synth((

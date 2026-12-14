@@ -209,7 +209,7 @@ pub fn duration(fx: &Fx) -> Duration {
         // Heard, never shown; a sign is the notice's.
         Fx::Heard { .. } | Fx::Sign { .. } => Duration::ZERO,
         Fx::Opened { .. } => OPENED,
-        Fx::Grew { .. } => GROWTH,
+        Fx::Grew { .. } | Fx::Spark { .. } => GROWTH,
         Fx::Vanish { .. } => VANISH,
         Fx::Ripple { .. } => ripple::length(),
         // The lean, and the recoil from contact; the held frame is the motion
