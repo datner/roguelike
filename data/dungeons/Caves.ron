@@ -1,7 +1,7 @@
 // A dungeon (game::dungeon): its name, the line logged on reaching each
 // floor, how its floors are generated, and what lives on them. Encounters are
-// placed in the order listed, then items; `per_floor` adds that many more on
-// each floor below the first they live on (`from`, 1 when absent), and
+// placed in the order listed, then items; a `count` is a number, or a curve
+// by floor `[(floor, value), ...]` (game::dungeon::Amount), and
 // `phases` limits an entry to those phases (data/phases.ron). Changing the
 // cave tuning or the counts changes every seeded world. `fixtures` (sconces,
 // braziers; `at: Wall` or `Clear`) are placed last of all, so adding one
@@ -10,7 +10,7 @@
     name: "the Caves",
     arrival: "Stone and standing water.",
     generator: Cave(
-        wall_chance: 0.45,
+        wall_chance: 45,
         iterations: 5,
         wall_birth: 5,
         wall_survival: 4,
@@ -34,28 +34,28 @@
     // line first, so what is listed last stands behind. `at` is the ground the
     // group stands on (Open when absent; falls back to it when the floor has
     // none: Grass, Door, Edge, Den). `asleep` starts its members that can sleep
-    // (`Sleeps`) asleep. `count` groups on the first floor they
-    // live on, `per_floor` more below.
+    // (`Sleeps`) asleep. `count` groups on each floor: a number, or a curve
+    // (zero before its first point, the last value after its last).
     encounters: [
         // A goblin pack, and the stragglers who join it deeper.
         (members: [(blueprint: "Goblin", count: 2)], count: 1, asleep: true),
-        (members: [(blueprint: "Goblin")], count: 1, per_floor: 1, from: 3),
+        (members: [(blueprint: "Goblin")], count: [(3, 1), (9, 7)]),
         // One patrols each floor: resting in the open can be found.
         (members: [(blueprint: "GoblinScout")], count: 1),
         // The first floor teaches the bump; range comes on the second. The
         // archer stands behind its goblins.
-        (members: [(blueprint: "Goblin"), (blueprint: "GoblinArcher")], count: 1, per_floor: 1, from: 2, at: Edge),
+        (members: [(blueprint: "Goblin"), (blueprint: "GoblinArcher")], count: [(2, 1), (9, 8)], at: Edge),
         // A rat pack: fast and many, for a corridor or an area to answer.
-        (members: [(blueprint: "Rat", count: 3)], count: 1, per_floor: 1, at: Den, asleep: true),
+        (members: [(blueprint: "Rat", count: 3)], count: [(1, 1), (9, 9)], at: Den, asleep: true),
         // Beasts (docs/plans/dungeon-identity.md; counts [Claude] draft): a bear holds its den
         // and is awake, a boar pair charges from floor 3, an ape sleeps in a den from floor 4.
-        (members: [(blueprint: "CaveBear")], count: 1, from: 2, at: Den),
-        (members: [(blueprint: "Boar", count: 2)], count: 1, per_floor: 1, from: 3),
-        (members: [(blueprint: "CaveApe")], count: 1, from: 4, at: Den, asleep: true),
+        (members: [(blueprint: "CaveBear")], count: [(2, 1)], at: Den),
+        (members: [(blueprint: "Boar", count: 2)], count: [(3, 1), (9, 7)]),
+        (members: [(blueprint: "CaveApe")], count: [(4, 1)], at: Den, asleep: true),
         // Deeper is newer: below the first landing, kinds the shallows lack.
         // The Embers have them from the top (below).
-        (members: [(blueprint: "GoblinBrute"), (blueprint: "Goblin")], count: 1, from: 4, phases: ["Stillness", "Rime", "Tempest", "Mire"], asleep: true),
-        (members: [(blueprint: "Goblin"), (blueprint: "GoblinShaman")], count: 1, from: 5, phases: ["Stillness", "Rime", "Tempest", "Mire"], at: Grass),
+        (members: [(blueprint: "GoblinBrute"), (blueprint: "Goblin")], count: [(4, 1)], phases: ["Stillness", "Rime", "Tempest", "Mire"], asleep: true),
+        (members: [(blueprint: "Goblin"), (blueprint: "GoblinShaman")], count: [(5, 1)], phases: ["Stillness", "Rime", "Tempest", "Mire"], at: Grass),
         // In the Embers a war party prowls the caves, and shamans stand alone.
         (members: [(blueprint: "GoblinBrute"), (blueprint: "Goblin")], count: 1, phases: ["Embers"], asleep: true),
         (members: [(blueprint: "GoblinShaman")], count: 2, phases: ["Embers"]),

@@ -425,7 +425,7 @@ fn new_spawns_armored_goblins_on_floor_away_from_the_player() {
         let state = GameState::new(seed, test_blueprints()).unwrap();
         let player = player_position(&state);
         let goblins = goblins(&state);
-        let expected = crate::dungeon::tests::test_dungeon().encounters[0].count;
+        let expected = crate::dungeon::tests::test_dungeon().encounters[0].on_floor(1);
         assert_eq!(goblins.len(), expected, "seed {seed}");
         for (at, gear) in &goblins {
             assert_eq!(state.map.get(at.x, at.y), Some(&Tile::Floor));
@@ -450,7 +450,7 @@ fn new_scatters_unfound_items_and_places_a_reachable_exit() {
                 *pos
             })
             .collect();
-        let expected = crate::dungeon::tests::test_dungeon().items[0].count;
+        let expected = crate::dungeon::tests::test_dungeon().items[0].on_floor(1);
         assert_eq!(items.len(), expected, "seed {seed}");
         for at in &items {
             assert_eq!(state.map.get(at.x, at.y), Some(&Tile::Floor));
@@ -480,7 +480,13 @@ fn a_floor_logs_the_place_and_its_traces_in_one_line_the_same_each_time() {
         // Camp is where a game starts; stand the player on the first dungeon's first floor
         // and fill it, as `dive::descend` does.
         let dungeon = state.blueprints.first_dungeon().unwrap().to_string();
-        let arrival = state.blueprints.dungeon(&dungeon).unwrap().arrival.clone();
+        let arrival = state
+            .blueprints
+            .dungeon(&dungeon)
+            .unwrap()
+            .arrival
+            .at(1)
+            .to_string();
         state.place = crate::dive::Place::Floor {
             dungeon,
             phase: state.phase.clone(),

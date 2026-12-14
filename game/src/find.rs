@@ -484,8 +484,7 @@ mod tests {
             gives,
         };
         let scatter = |blueprint: &str| Scatter {
-            count: 1,
-            per_floor: 0,
+            count: 1.into(),
             phases: vec!["Embers".into()],
             blueprint: Some(blueprint.into()),
             bottom: false,

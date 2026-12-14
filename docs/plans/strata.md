@@ -59,7 +59,7 @@ The owner chose a gradual change over a stark one (2026-12-14), and the deep's s
 
 Each slice ends with `scripts/check.sh --changed` green and a commit, and is marked done here first.
 
-### 1. Amounts over depth — open (development)
+### 1. Amounts over depth — done (development)
 
 Needs: none
 Task: T37

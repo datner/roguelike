@@ -244,7 +244,7 @@ impl GameState {
         dive: u32,
         floor: u32,
     ) {
-        let mut line = dungeon.arrival.clone();
+        let mut line = dungeon.arrival.at(floor).to_string();
         let mut rng = Pcg64::new(
             u128::from(crate::dive::floor_seed(
                 self.seed,

@@ -12,14 +12,123 @@ use crate::map::{Map, Tile};
 use crate::rooms::{RoomsParams, generate_rooms};
 use crate::zone::{CaveParams, generate_cave};
 
+/// A number by floor (docs/plans/strata.md): a bare number is the same on every floor; a curve is
+/// points `(floor, value)`, strictly increasing by floor. Zero before the first point, the last
+/// value after the last, and between two points the straight line rounded to nearest, halves up,
+/// in integer arithmetic so a floor is the same on every machine.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(untagged)]
+pub enum Amount {
+    Flat(u32),
+    Curve(Vec<(u32, u32)>),
+}
+
+impl Default for Amount {
+    fn default() -> Self {
+        Amount::Flat(0)
+    }
+}
+
+impl Amount {
+    /// The value on `floor`.
+    pub fn at(&self, floor: u32) -> u32 {
+        let points = match self {
+            Amount::Flat(value) => return *value,
+            Amount::Curve(points) => points,
+        };
+        let (Some(&(first, _)), Some(&(last, end))) = (points.first(), points.last()) else {
+            return 0;
+        };
+        if floor < first {
+            return 0;
+        }
+        if floor >= last {
+            return end;
+        }
+        for pair in points.windows(2) {
+            let ((x0, a), (x1, b)) = (pair[0], pair[1]);
+            if floor >= x0 && floor <= x1 {
+                let (x0, x1, a, b, f) = (
+                    u64::from(x0),
+                    u64::from(x1),
+                    u64::from(a),
+                    u64::from(b),
+                    u64::from(floor),
+                );
+                let span = x1 - x0;
+                let sum = a * (x1 - f) + b * (f - x0);
+                return u32::try_from((sum * 2 + span) / (2 * span)).unwrap_or(u32::MAX);
+            }
+        }
+        end
+    }
+
+    /// Whether it is a flat number or a curve with at least one point, floors strictly increasing.
+    pub fn check(&self) -> Result<(), &'static str> {
+        match self {
+            Amount::Flat(_) => Ok(()),
+            Amount::Curve(points) if points.is_empty() => Err("a curve needs at least one point"),
+            Amount::Curve(points) if points.windows(2).any(|pair| pair[0].0 >= pair[1].0) => {
+                Err("a curve's floors must be strictly increasing")
+            }
+            Amount::Curve(_) => Ok(()),
+        }
+    }
+}
+
+impl From<u32> for Amount {
+    fn from(value: u32) -> Self {
+        Amount::Flat(value)
+    }
+}
+
+/// A line by floor: one for every floor, or lines each from its floor down to the next.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(untagged)]
+pub enum Lines {
+    Every(String),
+    ByFloor(Vec<(u32, String)>),
+}
+
+impl Lines {
+    /// The line standing on `floor`; empty when none yet does.
+    pub fn at(&self, floor: u32) -> &str {
+        match self {
+            Lines::Every(line) => line,
+            Lines::ByFloor(lines) => lines
+                .iter()
+                .rev()
+                .find(|(from, _)| *from <= floor)
+                .map_or("", |(_, line)| line),
+        }
+    }
+
+    pub fn check(&self) -> Result<(), &'static str> {
+        match self {
+            Lines::Every(_) => Ok(()),
+            Lines::ByFloor(lines) if lines.is_empty() => Err("arrival needs at least one line"),
+            Lines::ByFloor(lines) if lines.windows(2).any(|pair| pair[0].0 >= pair[1].0) => {
+                Err("arrival's floors must be strictly increasing")
+            }
+            Lines::ByFloor(_) => Ok(()),
+        }
+    }
+}
+
+impl From<&str> for Lines {
+    fn from(line: &str) -> Self {
+        Lines::Every(line.into())
+    }
+}
+
 /// A dungeon, as its file describes it. Known by its file stem.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Dungeon {
     /// What the player reads: "the caves".
     pub name: String,
-    /// Logged on arriving on each floor.
-    pub arrival: String,
+    /// Logged on arriving on each floor: one line, or lines by depth.
+    pub arrival: Lines,
     /// How its floors are laid out.
     pub generator: Generator,
     /// How deep it goes: the last floor, its bottom, has no stairs down
@@ -31,22 +140,22 @@ pub struct Dungeon {
     /// Patches of chasm on each floor but the bottom: a shove next to one is
     /// a kill (docs/plans/fights.md). None draws nothing.
     #[serde(default)]
-    pub chasms: u32,
+    pub chasms: Amount,
     /// Patches of tall grass on each floor: it hides what stands in it.
     #[serde(default)]
-    pub grass: u32,
+    pub grass: Amount,
     /// Pools of deep water on each floor: a shove into one drowns a creature
     /// and costs the player a turn (docs/plans/fights-2.md).
     #[serde(default)]
-    pub water: u32,
+    pub water: Amount,
     /// Patches of rubble on each floor: a step onto it costs double
     /// (docs/plans/fights-2.md).
     #[serde(default)]
-    pub rubble: u32,
+    pub rubble: Amount,
     /// Single boulders on each floor, dug after the grass: they cover whoever
     /// stands behind one from missiles (docs/plans/ranged.md).
     #[serde(default)]
-    pub boulders: u32,
+    pub boulders: Amount,
     /// Groups of creatures on each floor, placed in this order.
     pub encounters: Vec<Encounter>,
     /// Items scattered on each floor, after the creatures, each drawn from
@@ -55,7 +164,7 @@ pub struct Dungeon {
     pub items: Vec<Scatter>,
     /// Vaults rolled on each floor (docs/plans/vaults.md).
     #[serde(default)]
-    pub vaults: u32,
+    pub vaults: Amount,
     /// Fixtures (sconces, braziers) placed on each floor after the items
     /// (docs/plans/fixed-lights.md).
     #[serde(default)]
@@ -151,9 +260,7 @@ impl Dungeon {
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Scatter {
-    pub count: usize,
-    #[serde(default)]
-    pub per_floor: usize,
+    pub count: Amount,
     /// The phases these turn up in; none means every phase.
     #[serde(default)]
     pub phases: Vec<String>,
@@ -168,7 +275,7 @@ pub struct Scatter {
 
 impl Scatter {
     pub fn on_floor(&self, floor: u32) -> usize {
-        grow(self.count, self.per_floor, floor)
+        self.count.at(floor) as usize
     }
 
     pub fn in_phase(&self, phase: &str) -> bool {
@@ -186,9 +293,7 @@ impl Scatter {
 #[serde(deny_unknown_fields)]
 pub struct Fixture {
     pub blueprint: String,
-    pub count: usize,
-    #[serde(default)]
-    pub per_floor: usize,
+    pub count: Amount,
     /// The phases it stands in; none means every phase.
     #[serde(default)]
     pub phases: Vec<String>,
@@ -199,18 +304,12 @@ pub struct Fixture {
 
 impl Fixture {
     pub fn on_floor(&self, floor: u32) -> usize {
-        grow(self.count, self.per_floor, floor)
+        self.count.at(floor) as usize
     }
 
     pub fn in_phase(&self, phase: &str) -> bool {
         self.phases.is_empty() || self.phases.iter().any(|p| p == phase)
     }
-}
-
-/// `count` on the first floor and `per_floor` more on each one below.
-fn grow(count: usize, per_floor: usize, floor: u32) -> usize {
-    let below = usize::try_from(floor.saturating_sub(1)).unwrap_or(usize::MAX);
-    count.saturating_add(per_floor.saturating_mul(below))
 }
 
 /// How a dungeon's floors are laid out: grown caves or built rooms.
@@ -230,11 +329,11 @@ impl Generator {
 
     /// A floor from `zone_seed`, the map stream it leaves, and where to
     /// arrive if the layout has a better place than the floor nearest the
-    /// middle.
-    pub fn generate(&self, zone_seed: u64) -> (Map, Pcg64, Option<(i32, i32)>) {
+    /// middle. `floor` reads the cave's openness there.
+    pub fn generate(&self, zone_seed: u64, floor: u32) -> (Map, Pcg64, Option<(i32, i32)>) {
         match self {
             Generator::Cave(params) => {
-                let (map, stream) = generate_cave(zone_seed, params);
+                let (map, stream) = generate_cave(zone_seed, params, floor);
                 (map, stream, None)
             }
             Generator::Rooms(params) => {
@@ -254,15 +353,9 @@ pub struct Encounter {
     /// Who stands in it, front line first: the order is the formation, so
     /// the archer or shaman listed last stands behind.
     pub members: Vec<Member>,
-    /// How many groups on the first floor they live on.
-    pub count: usize,
-    /// How many more on each floor below that.
-    #[serde(default)]
-    pub per_floor: usize,
-    /// The first floor they live on (the GDD's "deeper is newer"): a new
-    /// kind of creature is new to fight, and novelty is what trains.
-    #[serde(default = "first_floor")]
-    pub from: u32,
+    /// How many groups on each floor: zero where they do not live (the GDD's "deeper is
+    /// newer": a new kind of creature is new to fight, and novelty is what trains).
+    pub count: Amount,
     /// The phases these live in; none means every phase.
     #[serde(default)]
     pub phases: Vec<String>,
@@ -363,10 +456,6 @@ impl Spot {
     }
 }
 
-fn first_floor() -> u32 {
-    1
-}
-
 fn one() -> usize {
     1
 }
@@ -384,9 +473,7 @@ impl Encounter {
                     count,
                 })
                 .collect(),
-            count,
-            per_floor: 0,
-            from: 1,
+            count: Amount::Flat(u32::try_from(count).unwrap_or(u32::MAX)),
             phases: Vec::new(),
             at: Spot::Open,
             asleep: false,
@@ -396,10 +483,7 @@ impl Encounter {
 
     /// How many groups on `floor`, counted from 1.
     pub fn on_floor(&self, floor: u32) -> usize {
-        if floor < self.from {
-            return 0;
-        }
-        grow(self.count, self.per_floor, floor + 1 - self.from.max(1))
+        self.count.at(floor) as usize
     }
 
     pub fn in_phase(&self, phase: &str) -> bool {
@@ -532,6 +616,22 @@ pub(crate) fn check(
             return Err(bad(format!("unknown phase {phase:?}")));
         }
     }
+    let amounts = [
+        &dungeon.chasms,
+        &dungeon.grass,
+        &dungeon.water,
+        &dungeon.rubble,
+        &dungeon.boulders,
+        &dungeon.vaults,
+    ]
+    .into_iter()
+    .chain(dungeon.encounters.iter().map(|encounter| &encounter.count))
+    .chain(dungeon.items.iter().map(|scatter| &scatter.count))
+    .chain(dungeon.fixtures.iter().map(|fixture| &fixture.count));
+    for amount in amounts {
+        amount.check().map_err(|why| bad(why.into()))?;
+    }
+    dungeon.arrival.check().map_err(|why| bad(why.into()))?;
     check_bottoms(dungeon, blueprints).map_err(bad)?;
     Ok(())
 }
@@ -603,21 +703,20 @@ pub(crate) mod tests {
             // depth's own tests set theirs (docs/plans/depth.md).
             floors: 9,
             landing_every: 1,
-            chasms: 0,
-            grass: 0,
-            water: 0,
-            rubble: 0,
-            boulders: 0,
-            vaults: 0,
+            chasms: 0.into(),
+            grass: 0.into(),
+            water: 0.into(),
+            rubble: 0.into(),
+            boulders: 0.into(),
+            vaults: 0.into(),
             fixtures: Vec::new(),
             walls: Default::default(),
             encounters: vec![Encounter {
-                per_floor: 1,
+                count: Amount::Curve(vec![(1, 6), (9, 14)]),
                 ..Encounter::of(&[("Goblin", 1)], 6)
             }],
             items: vec![Scatter {
-                count: 5,
-                per_floor: 0,
+                count: 5.into(),
                 phases: Vec::new(),
                 blueprint: None,
                 bottom: false,
@@ -629,7 +728,7 @@ pub(crate) mod tests {
     #[test]
     fn deeper_floors_hold_more() {
         let goblins = Encounter {
-            per_floor: 2,
+            count: Amount::Curve(vec![(1, 6), (3, 10)]),
             ..Encounter::of(&[("Goblin", 1)], 6)
         };
         assert_eq!(goblins.on_floor(1), 6);
@@ -639,13 +738,47 @@ pub(crate) mod tests {
     #[test]
     fn deeper_kinds_start_on_their_floor_and_grow_from_it() {
         let brutes = Encounter {
-            per_floor: 1,
-            from: 4,
+            count: Amount::Curve(vec![(4, 1), (6, 3)]),
             ..Encounter::of(&[("GoblinBrute", 1)], 1)
         };
         assert_eq!(brutes.on_floor(3), 0);
         assert_eq!(brutes.on_floor(4), 1);
         assert_eq!(brutes.on_floor(6), 3);
+    }
+
+    #[test]
+    fn a_flat_amount_is_the_same_on_every_floor() {
+        let amount = Amount::Flat(4);
+        assert!((0..20).all(|floor| amount.at(floor) == 4));
+    }
+
+    #[test]
+    fn a_curve_is_zero_before_its_first_point_and_its_last_after() {
+        let amount = Amount::Curve(vec![(3, 2), (5, 6)]);
+        assert_eq!(amount.at(1), 0);
+        assert_eq!(amount.at(2), 0);
+        assert_eq!(amount.at(3), 2);
+        assert_eq!(amount.at(4), 4);
+        assert_eq!(amount.at(5), 6);
+        assert_eq!(amount.at(40), 6);
+    }
+
+    #[test]
+    fn a_curve_rounds_halves_up_between_points() {
+        let falling = Amount::Curve(vec![(1, 2), (3, 1)]);
+        assert_eq!(falling.at(2), 2);
+        let rising = Amount::Curve(vec![(1, 1), (3, 2)]);
+        assert_eq!(rising.at(2), 2);
+        let thirds = Amount::Curve(vec![(1, 0), (4, 1)]);
+        assert_eq!((thirds.at(2), thirds.at(3)), (0, 1));
+    }
+
+    #[test]
+    fn a_curve_out_of_order_fails_the_check() {
+        assert!(Amount::Curve(vec![(3, 1), (2, 1)]).check().is_err());
+        assert!(Amount::Curve(vec![(2, 1), (2, 2)]).check().is_err());
+        assert!(Amount::Curve(Vec::new()).check().is_err());
+        assert!(Amount::Curve(vec![(1, 2), (5, 0)]).check().is_ok());
     }
 
     #[test]
@@ -688,8 +821,7 @@ pub(crate) mod tests {
                 ..Encounter::of(&[("GoblinShaman", 1)], 1)
             });
             dungeon.items.push(Scatter {
-                count: 1,
-                per_floor: 0,
+                count: 1.into(),
                 phases: vec![phase.into()],
                 blueprint: Some("Shiv".into()),
                 bottom: true,
@@ -751,8 +883,7 @@ pub(crate) mod tests {
             ..Encounter::of(&[("Goblin", 1)], 1)
         };
         let scatter = Scatter {
-            count: 1,
-            per_floor: 0,
+            count: 1.into(),
             phases: vec!["Embers".into()],
             blueprint: Some("Shiv".into()),
             bottom: true,
@@ -781,15 +912,13 @@ pub(crate) mod tests {
         });
         dungeon.items = vec![
             Scatter {
-                count: 1,
-                per_floor: 0,
+                count: 1.into(),
                 phases: vec!["Still".into()],
                 blueprint: Some("Shiv".into()),
                 bottom: true,
             },
             Scatter {
-                count: 1,
-                per_floor: 0,
+                count: 1.into(),
                 phases: Vec::new(),
                 blueprint: Some("Bone".into()),
                 bottom: true,
@@ -1067,8 +1196,7 @@ pub(crate) mod tests {
     fn fixture(blueprint: &str, at: Spot, count: usize) -> Fixture {
         Fixture {
             blueprint: blueprint.into(),
-            count,
-            per_floor: 0,
+            count: u32::try_from(count).unwrap_or(u32::MAX).into(),
             phases: Vec::new(),
             at,
         }

@@ -1339,7 +1339,7 @@ mod tests {
         let blueprints = crate::state::tests::test_blueprints();
         let dungeon = crate::dungeon::Dungeon {
             encounters: vec![Encounter {
-                from: 3,
+                count: crate::dungeon::Amount::Curve(vec![(3, 2)]),
                 ..Encounter::of(&[("Goblin", 1)], 2)
             }],
             ..test_dungeon()

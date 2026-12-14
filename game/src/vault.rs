@@ -485,7 +485,7 @@ pub(crate) fn stamp_floor(
             }
         }
     }
-    for _ in 0..found.vaults {
+    for _ in 0..found.vaults.at(floor) {
         let rarities = stamp.rarities;
         let candidates: Vec<(&str, &Vault)> = stamp
             .vaults
@@ -617,7 +617,7 @@ mod tests {
 
     fn dungeon() -> Dungeon {
         Dungeon {
-            vaults: 1,
+            vaults: 1.into(),
             walls: Default::default(),
             floors: 9,
             landing_every: 3,
@@ -871,7 +871,7 @@ mod tests {
             }
             for name in &vault.dungeons {
                 let mut dungeon = dungeons[name].clone();
-                dungeon.vaults = 1;
+                dungeon.vaults = 1.into();
                 let mut only = vault.clone();
                 only.rarity = None;
                 let only = BTreeMap::from([(key.clone(), only)]);
@@ -924,7 +924,7 @@ mod tests {
                 .filter(|(name, _)| vault.dungeons.is_empty() || vault.dungeons.contains(name))
                 .any(|(name, dungeon)| {
                     let mut dungeon = dungeon.clone();
-                    dungeon.vaults = 3;
+                    dungeon.vaults = 3.into();
                     let phases = ["Stillness", "Embers", "Rime", "Tempest", "Mire"];
                     let phase = phases
                         .iter()

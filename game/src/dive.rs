@@ -154,7 +154,7 @@ pub(crate) fn build(
     stamp: Option<&Stamp<'_>>,
 ) -> Floor {
     let seed = floor_seed(world_seed, dungeon, phase, dive, floor);
-    let (mut map, mut map_stream, suggested) = found.generator.generate(seed);
+    let (mut map, mut map_stream, suggested) = found.generator.generate(seed, floor);
     let arrival = suggested
         .or_else(|| start_position(&map))
         .unwrap_or((map.width / 2, map.height / 2));
@@ -165,34 +165,39 @@ pub(crate) fn build(
         place_stairs_down(&mut map, arrival)
     };
     // None on the bottom: there is nowhere to fall to.
-    if found.chasms > 0 && !found.is_bottom(floor) {
+    let chasms = found.chasms.at(floor);
+    if chasms > 0 && !found.is_bottom(floor) {
         rift(
             &mut map,
             &mut map_stream,
-            found.chasms,
+            chasms,
             arrival,
             stairs,
             Tile::Chasm,
         );
     }
-    if found.water > 0 {
+    let water = found.water.at(floor);
+    if water > 0 {
         pool(
             &mut map,
             &mut map_stream,
-            found.water,
+            water,
             arrival,
             stairs,
             Tile::DeepWater,
         );
     }
-    if found.grass > 0 {
-        glade(&mut map, &mut map_stream, found.grass);
+    let grass = found.grass.at(floor);
+    if grass > 0 {
+        glade(&mut map, &mut map_stream, grass);
     }
-    if found.rubble > 0 {
-        fall(&mut map, &mut map_stream, found.rubble);
+    let rubble = found.rubble.at(floor);
+    if rubble > 0 {
+        fall(&mut map, &mut map_stream, rubble);
     }
-    if found.boulders > 0 {
-        boulders(&mut map, &mut map_stream, found.boulders, arrival, stairs);
+    let stones = found.boulders.at(floor);
+    if stones > 0 {
+        boulders(&mut map, &mut map_stream, stones, arrival, stairs);
     }
     // Last of the draws, so a floor with no vault is the floor it was.
     let vaults = stamp
@@ -1323,7 +1328,7 @@ mod tests {
             None,
         );
         let dungeon = Dungeon {
-            chasms: 6,
+            chasms: 6.into(),
             ..crate::dungeon::tests::test_dungeon()
         };
         let with = build(9, &dungeon, "Test", "Still", 1, 1, None);
@@ -1378,7 +1383,10 @@ mod tests {
     fn water_leaves_the_stairs_reachable_and_changes_nothing_else() {
         let test = crate::dungeon::tests::test_dungeon;
         let plain = build(9, &test(), "Test", "Still", 1, 1, None);
-        let dungeon = Dungeon { water: 6, ..test() };
+        let dungeon = Dungeon {
+            water: 6.into(),
+            ..test()
+        };
         let with = build(9, &dungeon, "Test", "Still", 1, 1, None);
         assert!(has(&with.map, Tile::DeepWater));
         assert_eq!(
@@ -1400,7 +1408,7 @@ mod tests {
         let test = crate::dungeon::tests::test_dungeon;
         let plain = build(9, &test(), "Test", "Still", 1, 1, None);
         let dungeon = Dungeon {
-            boulders: 8,
+            boulders: 8.into(),
             ..test()
         };
         let with = build(9, &dungeon, "Test", "Still", 1, 1, None);
@@ -1445,7 +1453,7 @@ mod tests {
         let test = crate::dungeon::tests::test_dungeon;
         let plain = build(9, &test(), "Test", "Still", 1, 1, None);
         let dungeon = Dungeon {
-            rubble: 5,
+            rubble: 5.into(),
             ..test()
         };
         let with = build(9, &dungeon, "Test", "Still", 1, 1, None);

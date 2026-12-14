@@ -8,6 +8,7 @@ use rand::RngExt;
 use rand_pcg::Pcg64;
 use serde::Deserialize;
 
+use crate::dungeon::Amount;
 use crate::input::Dir;
 use crate::map::{Grid, Map, Tile, floor_candidates};
 use crate::rng::stream;
@@ -67,8 +68,9 @@ pub fn zone_seed(world_seed: u64, zone: ZoneCoord) -> u64 {
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CaveParams {
-    /// Chance that an interior tile starts as wall.
-    pub wall_chance: f64,
+    /// Chance, in hundredths, that an interior tile starts as wall, by floor: the cave opens and
+    /// narrows with depth (docs/plans/strata.md).
+    pub wall_chance: Amount,
     /// Smoothing passes.
     pub iterations: u32,
     /// A floor tile with at least this many wall neighbours (of 8; outside
@@ -91,8 +93,13 @@ impl CaveParams {
         if self.width < 20 || self.height < 10 {
             return Err("width must be at least 20 and height at least 10");
         }
-        if !(0.0..=1.0).contains(&self.wall_chance) {
-            return Err("wall_chance must be between 0 and 1");
+        self.wall_chance.check()?;
+        let most = match &self.wall_chance {
+            Amount::Flat(value) => *value,
+            Amount::Curve(points) => points.iter().map(|&(_, value)| value).max().unwrap_or(0),
+        };
+        if most > 100 {
+            return Err("wall_chance is in hundredths, at most 100");
         }
         if !(0.0..=1.0).contains(&self.min_floor_fraction) {
             return Err("min_floor_fraction must be between 0 and 1");
@@ -110,11 +117,13 @@ impl CaveParams {
 /// `min_floor_fraction` wins, else the attempt with the most floor (the
 /// first, on ties). Returns the winning attempt's stream, advanced past
 /// generation, to become `Rngs::map`.
-pub fn generate_cave(zone_seed: u64, params: &CaveParams) -> (Map, Pcg64) {
+pub fn generate_cave(zone_seed: u64, params: &CaveParams, floor: u32) -> (Map, Pcg64) {
+    // `45.0 / 100.0` is the same `f64` as `0.45`, so a flat 45 draws what 0.45 did.
+    let wall_chance = f64::from(params.wall_chance.at(floor)) / 100.0;
     let wanted = params.min_floor_fraction * f64::from(params.width * params.height);
     let attempt = |n| {
         let mut rng = Pcg64::new(u128::from(mix(zone_seed, n)), stream::MAP);
-        let (map, floor) = cave_attempt(&mut rng, params);
+        let (map, floor) = cave_attempt(&mut rng, params, wall_chance);
         (floor, map, rng)
     };
     let mut best = attempt(0);
@@ -132,11 +141,11 @@ pub fn generate_cave(zone_seed: u64, params: &CaveParams) -> (Map, Pcg64) {
 
 /// One try: random fill, smoothing, then only the largest region kept.
 /// Returns the map and its floor count (at least 1).
-fn cave_attempt(rng: &mut Pcg64, params: &CaveParams) -> (Map, usize) {
+fn cave_attempt(rng: &mut Pcg64, params: &CaveParams, wall_chance: f64) -> (Map, usize) {
     let mut map = Grid::new(params.width, params.height, Tile::Wall);
     for y in 1..params.height - 1 {
         for x in 1..params.width - 1 {
-            if rng.random_range(0.0..1.0) >= params.wall_chance {
+            if rng.random_range(0.0..1.0) >= wall_chance {
                 map.set(x, y, Tile::Floor);
             }
         }
@@ -359,7 +368,7 @@ pub(crate) mod tests {
     /// can't break tests that only need some cave.
     pub(crate) fn test_cave() -> CaveParams {
         CaveParams {
-            wall_chance: 0.45,
+            wall_chance: Amount::Flat(45),
             iterations: 5,
             wall_birth: 5,
             wall_survival: 4,
@@ -376,7 +385,7 @@ pub(crate) mod tests {
             height: 40,
             ..test_cave()
         };
-        let map = generate_cave(7, &params).0;
+        let map = generate_cave(7, &params, 1).0;
         assert_eq!((map.width, map.height), (90, 40));
         for x in 0..90 {
             assert_eq!(map.get(x, 0), Some(&Tile::Wall));
@@ -391,7 +400,7 @@ pub(crate) mod tests {
     #[test]
     fn generator_size_defaults_to_a_zone() {
         let params = ron::from_str::<CaveParams>(
-            "(wall_chance: 0.45, iterations: 5, wall_birth: 5, wall_survival: 4, min_floor_fraction: 0.35)",
+            "(wall_chance: 45, iterations: 5, wall_birth: 5, wall_survival: 4, min_floor_fraction: 0.35)",
         )
         .unwrap();
         assert_eq!((params.width, params.height), (ZONE_WIDTH, ZONE_HEIGHT));
@@ -407,14 +416,14 @@ pub(crate) mod tests {
     }
 
     fn cave(world_seed: u64, zone: ZoneCoord) -> Map {
-        generate_cave(zone_seed(world_seed, zone), &test_cave()).0
+        generate_cave(zone_seed(world_seed, zone), &test_cave(), 1).0
     }
 
     #[test]
     fn the_same_seed_gives_the_same_cave_and_stream() {
         let seed = zone_seed(42, ZoneCoord::START);
-        let (map_a, rng_a) = generate_cave(seed, &test_cave());
-        let (map_b, rng_b) = generate_cave(seed, &test_cave());
+        let (map_a, rng_a) = generate_cave(seed, &test_cave(), 1);
+        let (map_b, rng_b) = generate_cave(seed, &test_cave(), 1);
         assert_eq!(map_a.cells(), map_b.cells());
         assert_eq!(rng_a, rng_b);
     }
@@ -471,7 +480,7 @@ pub(crate) mod tests {
             min_floor_fraction: 1.0,
             ..test_cave()
         };
-        let (map, _) = generate_cave(7, &params);
+        let (map, _) = generate_cave(7, &params, 1);
         let floor = floor_candidates(&map, &[]);
         let mut seen = Grid::new(map.width, map.height, false);
         assert!(!floor.is_empty());
@@ -481,10 +490,10 @@ pub(crate) mod tests {
     #[test]
     fn a_zone_that_fills_solid_still_has_a_floor_tile() {
         let params = CaveParams {
-            wall_chance: 1.0,
+            wall_chance: Amount::Flat(100),
             ..test_cave()
         };
-        let (map, _) = generate_cave(7, &params);
+        let (map, _) = generate_cave(7, &params, 1);
         assert_eq!(
             floor_candidates(&map, &[]),
             [(ZONE_WIDTH / 2, ZONE_HEIGHT / 2)]
@@ -504,7 +513,7 @@ pub(crate) mod tests {
     fn out_of_range_parameters_are_refused() {
         let mut params = test_cave();
         assert_eq!(params.check(), Ok(()));
-        params.wall_chance = 1.5;
+        params.wall_chance = Amount::Flat(150);
         assert!(params.check().is_err());
         params = test_cave();
         params.wall_birth = 9;
