@@ -7,6 +7,52 @@
 // counts in `bands` (none: any). In the log's voice: present, an observation, no conclusion;
 // no digit, no full stop (the realiser adds it). A `Phrase` brings its own comma.
 [
+    // The ground in view on arriving (docs/plans/strata.md, The arrival is told from the
+    // ground), told before what lives here: one `Ground` sentence a `what` (game::telling::
+    // facts::GROUND), only in `_.ron`. Worded from the owner's lines "Stone and standing
+    // water.", "Stacked stone and old smoke.", "Wide halls. The water lies still."
+    (id: "gr-water-standing", fact: Ground, what: "water", role: Headline, form: Sentence, tone: Flat,
+        text: "Stone and standing water"),
+    (id: "gr-water-still", fact: Ground, what: "water", role: Headline, form: Sentence, tone: Flat,
+        text: "The water lies still"),
+    (id: "gr-water-black", fact: Ground, what: "water", role: Headline, form: Sentence, tone: Flat,
+        text: "Water stands black and still in the stone", bands: [Several, Many]),
+
+    (id: "gr-chasm-drop", fact: Ground, what: "chasm", role: Headline, form: Sentence, tone: Flat,
+        text: "The floor falls away into the dark"),
+    (id: "gr-chasm-crack", fact: Ground, what: "chasm", role: Headline, form: Sentence, tone: Flat,
+        text: "A crack in the stone, with no bottom to it", bands: [Few]),
+    (id: "gr-chasm-air", fact: Ground, what: "chasm", role: Headline, form: Sentence, tone: Flat,
+        text: "Cold air comes up out of the floor"),
+
+    (id: "gr-grass-pale", fact: Ground, what: "grass", role: Headline, form: Sentence, tone: Flat,
+        text: "Pale grass grows where the light gets in"),
+    (id: "gr-grass-tall", fact: Ground, what: "grass", role: Headline, form: Sentence, tone: Flat,
+        text: "Stone and tall grass"),
+    (id: "gr-grass-tufts", fact: Ground, what: "grass", role: Headline, form: Sentence, tone: Flat,
+        text: "Grass in tufts between the stones", bands: [Few, Several]),
+
+    (id: "gr-barricade-stacked", fact: Ground, what: "barricade", role: Headline, form: Sentence, tone: Flat,
+        text: "Stacked stone across the way"),
+    (id: "gr-barricade-piled", fact: Ground, what: "barricade", role: Headline, form: Sentence, tone: Flat,
+        text: "Someone piled stone here, in a line"),
+    (id: "gr-barricade-wall", fact: Ground, what: "barricade", role: Headline, form: Sentence, tone: Flat,
+        text: "A low wall of stacked stone"),
+
+    (id: "gr-fire-smoke", fact: Ground, what: "fire", role: Headline, form: Sentence, tone: Flat,
+        text: "Old smoke, and a fire still lit"),
+    (id: "gr-fire-light", fact: Ground, what: "fire", role: Headline, form: Sentence, tone: Flat,
+        text: "Firelight on the stone"),
+    (id: "gr-fire-soot", fact: Ground, what: "fire", role: Headline, form: Sentence, tone: Flat,
+        text: "Soot on the walls, and a light burning"),
+
+    (id: "gr-tunnel-close", fact: Ground, what: "tunnel", role: Headline, form: Sentence, tone: Flat,
+        text: "The stone closes in on either side"),
+    (id: "gr-tunnel-narrow", fact: Ground, what: "tunnel", role: Headline, form: Sentence, tone: Flat,
+        text: "A narrow way through the stone"),
+    (id: "gr-tunnel-shoulders", fact: Ground, what: "tunnel", role: Headline, form: Sentence, tone: Flat,
+        text: "Stone at both shoulders"),
+
     // Something lives here.
     (id: "dw-bones", fact: Dwellers, role: Headline, form: Sentence, tone: Flat,
         text: "Small bones lie picked clean by the wall"),

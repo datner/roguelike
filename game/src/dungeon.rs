@@ -82,7 +82,8 @@ impl From<u32> for Amount {
     }
 }
 
-/// A line by floor: one for every floor, or lines each from its floor down to the next.
+/// A line by floor: one for every floor, or lines each from its floor down to the next. None
+/// at all (the default) leaves the arrival to what the player sees (docs/plans/strata.md).
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(untagged)]
 pub enum Lines {
@@ -106,12 +107,17 @@ impl Lines {
     pub fn check(&self) -> Result<(), &'static str> {
         match self {
             Lines::Every(_) => Ok(()),
-            Lines::ByFloor(lines) if lines.is_empty() => Err("arrival needs at least one line"),
             Lines::ByFloor(lines) if lines.windows(2).any(|pair| pair[0].0 >= pair[1].0) => {
                 Err("arrival's floors must be strictly increasing")
             }
             Lines::ByFloor(_) => Ok(()),
         }
+    }
+}
+
+impl Default for Lines {
+    fn default() -> Self {
+        Lines::ByFloor(Vec::new())
     }
 }
 
@@ -127,7 +133,8 @@ impl From<&str> for Lines {
 pub struct Dungeon {
     /// What the player reads: "the caves".
     pub name: String,
-    /// Logged on arriving on each floor: one line, or lines by depth.
+    /// Logged on arriving on each floor: one line, lines by depth, or none.
+    #[serde(default)]
     pub arrival: Lines,
     /// How its floors are laid out.
     pub generator: Generator,

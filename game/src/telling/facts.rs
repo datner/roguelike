@@ -155,6 +155,12 @@ pub enum Fact {
     Unknown {
         family: String,
     },
+    /// Ground the player sees on arriving (docs/plans/strata.md, The arrival is told from
+    /// the ground), by its `what` (`water`, `chasm`, `grass`, `barricade`, `fire`, `tunnel`).
+    Ground {
+        what: String,
+        band: Band,
+    },
 }
 
 /// How many, as a visitor would say it: never a digit (docs/plans/telling.md, A floor's
@@ -216,12 +222,13 @@ pub enum Key {
     Roaming,
     New,
     Unknown,
+    Ground,
 }
 
 impl Key {
     /// Every key, in the order things happen: the state going in, the fight, the blow, what
     /// it amounted to. The planner lays out facts no angle placed in this order.
-    pub const ALL: [Self; 33] = [
+    pub const ALL: [Self; 34] = [
         Self::Origin,
         Self::Carried,
         Self::Asleep,
@@ -250,6 +257,7 @@ impl Key {
         Self::NotBack,
         Self::Hearsay,
         Self::Ago,
+        Self::Ground,
         Self::Dwellers,
         Self::New,
         Self::Roaming,
@@ -258,7 +266,17 @@ impl Key {
     ];
 
     /// The keys of a floor's arrival, the ones its traces word.
-    pub const ARRIVAL: [Self; 5] = [
+    pub const ARRIVAL: [Self; 6] = [
+        Self::Ground,
+        Self::Dwellers,
+        Self::New,
+        Self::Roaming,
+        Self::Sleeping,
+        Self::Unknown,
+    ];
+
+    /// The keys of a floor's families, the ones its arrival angles tell.
+    pub const FAMILIES: [Self; 5] = [
         Self::Dwellers,
         Self::New,
         Self::Roaming,
@@ -310,6 +328,7 @@ impl Fact {
             Self::Roaming { .. } => Key::Roaming,
             Self::New { .. } => Key::New,
             Self::Unknown { .. } => Key::Unknown,
+            Self::Ground { .. } => Key::Ground,
         }
     }
 
@@ -332,7 +351,8 @@ impl Fact {
         match self {
             Self::Dwellers { band, .. }
             | Self::Sleeping { band, .. }
-            | Self::Roaming { band, .. } => Some(*band),
+            | Self::Roaming { band, .. }
+            | Self::Ground { band, .. } => Some(*band),
             _ => None,
         }
     }
@@ -925,7 +945,126 @@ pub(crate) fn of_arrival(state: &GameState) -> Facts {
         f.dozing += usize::from(dozing.is_some());
         f.known |= sighted.contains(&name.0);
     }
-    arrival(&families)
+    grounded(arrival(&families), &ground(state))
+}
+
+/// `facts` and the ground in view (`what`, how much of it), each weighed by `GROUND`.
+#[must_use]
+pub fn grounded(mut facts: Facts, ground: &[(&str, usize)]) -> Facts {
+    for &(what, count) in ground {
+        let weight = GROUND
+            .iter()
+            .find(|(name, _)| *name == what)
+            .map_or(0, |&(_, weight)| weight);
+        facts.add(
+            Fact::Ground {
+                what: what.to_string(),
+                band: Band::of(count),
+            },
+            weight,
+        );
+    }
+    facts
+}
+
+/// What `Fact::Ground` names, and what each weighs: what someone made first, then what can
+/// kill, then what is only there. An arrival words the heaviest one in view.
+pub const GROUND: [(&str, u32); 6] = [
+    ("barricade", 70),
+    ("fire", 65),
+    ("chasm", 60),
+    ("water", 55),
+    ("tunnel", 50),
+    ("grass", 45),
+];
+
+/// The ground in the player's sight (`memory.visible`), each `what` with how much of it is
+/// seen: tiles of water, chasm and grass, rubble tiles in a line of three or more (a
+/// barricade), lights standing on the floor or a wall (fire), and one for a tunnel when the
+/// player stands in one. Only what is seen, so a line built from it never says what is not
+/// there (docs/plans/strata.md, The arrival is told from the ground).
+fn ground(state: &GameState) -> Vec<(&'static str, usize)> {
+    use crate::entity::{Light, Position};
+    use crate::map::Tile;
+    let map = &state.map;
+    let seen = |x: i32, y: i32| state.memory.visible.get(x, y) == Some(&true);
+    let is = |x: i32, y: i32, tile: Tile| map.get(x, y) == Some(&tile);
+    let mut water = 0;
+    let mut chasm = 0;
+    let mut grass = 0;
+    let mut barricade = 0;
+    for y in 0..map.height {
+        for x in 0..map.width {
+            if !seen(x, y) {
+                continue;
+            }
+            match map.get(x, y) {
+                Some(Tile::DeepWater) => water += 1,
+                Some(Tile::Chasm) => chasm += 1,
+                Some(Tile::Grass) => grass += 1,
+                Some(Tile::Rubble) => {
+                    let run = |dx: i32, dy: i32| {
+                        (1..3)
+                            .take_while(|&step| is(x + dx * step, y + dy * step, Tile::Rubble))
+                            .count()
+                    };
+                    let lined = [(1, 0), (0, 1), (1, 1), (1, -1)]
+                        .iter()
+                        .any(|&(dx, dy)| 1 + run(dx, dy) + run(-dx, -dy) >= 3);
+                    barricade += usize::from(lined);
+                }
+                _ => {}
+            }
+        }
+    }
+    // A light with a place of its own is a fixture (or a torch let fall); a held one has none.
+    let fire = state
+        .world
+        .query::<&Position>()
+        .with::<&Light>()
+        .without::<&Health>()
+        .iter()
+        .filter(|at| seen(at.x, at.y))
+        .count();
+    let tunnel = state
+        .world
+        .get::<&Position>(state.player)
+        .is_ok_and(|at| in_tunnel(map, (at.x, at.y)));
+    [
+        ("barricade", barricade),
+        ("fire", fire),
+        ("chasm", chasm),
+        ("water", water),
+        ("tunnel", usize::from(tunnel)),
+        ("grass", grass),
+    ]
+    .into_iter()
+    .filter(|&(_, count)| count > 0)
+    .collect()
+}
+
+/// Whether `at` is in a tunnel: it and the open tiles joined to it make a row of four, each
+/// with at most two open tiles beside it (north, south, east, west).
+fn in_tunnel(map: &crate::map::Map, at: (i32, i32)) -> bool {
+    use crate::map::Tile;
+    const ROW: usize = 4;
+    let open = |(x, y): (i32, i32)| Tile::is_open(map.get(x, y));
+    let beside = |(x, y): (i32, i32)| [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)];
+    let narrow = |at| open(at) && beside(at).into_iter().filter(|&b| open(b)).count() <= 2;
+    if !narrow(at) {
+        return false;
+    }
+    let mut row = vec![at];
+    let mut next = 0;
+    while next < row.len() && row.len() < ROW {
+        for b in beside(row[next]) {
+            if narrow(b) && !row.contains(&b) {
+                row.push(b);
+            }
+        }
+        next += 1;
+    }
+    row.len() >= ROW
 }
 
 #[cfg(test)]
@@ -1318,6 +1457,96 @@ mod tests {
             band: Band::Few,
         };
         assert!(facts.has(|f| *f == awake), "{facts:?}");
+    }
+
+    /// The ground facts of `state`, by `what`.
+    fn grounds(state: &GameState) -> Vec<String> {
+        of_arrival(state)
+            .0
+            .into_iter()
+            .filter_map(|w| match w.fact {
+                Fact::Ground { what, .. } => Some(what),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Every tile of the map out of the player's sight but `at`, which is floor.
+    fn blind_but(state: &mut GameState, at: (i32, i32)) {
+        let (width, height) = (state.map.width, state.map.height);
+        state.memory.visible = crate::map::Grid::new(width, height, false);
+        state.memory.visible.set(at.0, at.1, true);
+    }
+
+    #[test]
+    fn an_arrival_tells_no_ground_it_does_not_see() {
+        use crate::map::Tile;
+        let (mut state, _) = arrived();
+        let at = *state
+            .world
+            .get::<&crate::entity::Position>(state.player)
+            .unwrap();
+        let words = crate::telling::Words::load(&crate::testkit::data()).unwrap();
+        // Water everywhere but where the player stands, and none of it in sight.
+        for y in 0..state.map.height {
+            for x in 0..state.map.width {
+                if (x, y) != (at.x, at.y) && state.map.get(x, y) == Some(&Tile::Floor) {
+                    state.map.set(x, y, Tile::DeepWater);
+                }
+            }
+        }
+        blind_but(&mut state, (at.x, at.y));
+        assert!(!grounds(&state).contains(&"water".to_string()));
+        let water: Vec<&str> = words
+            .traces
+            .general
+            .iter()
+            .filter(|t| t.what == "water")
+            .map(|t| t.text.as_str())
+            .collect();
+        for seed in 0..50 {
+            for line in crate::telling::traces::tell_ground(&words, &of_arrival(&state), seed) {
+                assert!(!water.iter().any(|w| line.starts_with(w)), "{line}");
+                assert!(!line.to_lowercase().contains("water"), "{line}");
+            }
+        }
+        crate::fov::update(&mut state);
+        assert!(grounds(&state).contains(&"water".to_string()));
+    }
+
+    #[test]
+    fn an_arrival_beside_a_barricade_tells_stacked_stone() {
+        use crate::map::Tile;
+        let (mut state, _) = arrived();
+        let at = *state
+            .world
+            .get::<&crate::entity::Position>(state.player)
+            .unwrap();
+        let words = crate::telling::Words::load(&crate::testkit::data()).unwrap();
+        blind_but(&mut state, (at.x, at.y));
+        for dy in -1..=1 {
+            state.map.set(at.x + 1, at.y + dy, Tile::Rubble);
+            state.memory.visible.set(at.x + 1, at.y + dy, true);
+        }
+        let barricade = "barricade".to_string();
+        assert!(grounds(&state).contains(&barricade));
+        // Two rubble tiles are no line.
+        state.map.set(at.x + 1, at.y + 1, Tile::Floor);
+        assert!(!grounds(&state).contains(&barricade));
+        state.map.set(at.x + 1, at.y + 1, Tile::Rubble);
+        let stacked: Vec<String> = words
+            .traces
+            .general
+            .iter()
+            .filter(|t| t.what == "barricade")
+            .map(|t| format!("{}.", t.text))
+            .collect();
+        assert!(stacked.iter().all(|t| t.contains("stone")));
+        for seed in 0..20 {
+            let told = crate::telling::traces::tell_ground(&words, &of_arrival(&state), seed);
+            // The heaviest ground first: what someone stacked.
+            assert!(stacked.contains(&told[0]), "{told:?}");
+        }
     }
 
     #[test]

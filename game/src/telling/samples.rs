@@ -2,7 +2,7 @@
 //! and the tests tell. Each is a death as `facts::of_death` would gather it, weights by its
 //! rules, so an angle's samples are what play would give.
 
-use super::facts::{Fact, Facts, Family, SkillKind, Weighed, arrival};
+use super::facts::{Fact, Facts, Family, SkillKind, Weighed, arrival, grounded};
 use super::ledger::Pool;
 use super::tell::About;
 use crate::entity::Pronoun;
@@ -297,10 +297,30 @@ pub fn arrivals() -> Vec<Arrival> {
     vec![
         Arrival {
             name: "a scout awake",
-            facts: arrival(&[
-                family("Goblin", 5, 4, false, true),
-                family("Rat", 3, 3, false, true),
-            ]),
+            facts: grounded(
+                arrival(&[
+                    family("Goblin", 5, 4, false, true),
+                    family("Rat", 3, 3, false, true),
+                ]),
+                &[("water", 4), ("grass", 7)],
+            ),
+        },
+        Arrival {
+            name: "the warren",
+            facts: grounded(
+                arrival(&[
+                    family("Goblin", 6, 4, false, true),
+                    family("GoblinBrute", 1, 1, true, true),
+                ]),
+                &[("barricade", 3), ("fire", 1), ("tunnel", 1)],
+            ),
+        },
+        Arrival {
+            name: "the deep, broken",
+            facts: grounded(
+                arrival(&[family("CaveApe", 1, 1, true, false)]),
+                &[("chasm", 9), ("water", 12)],
+            ),
         },
         Arrival {
             name: "all asleep",

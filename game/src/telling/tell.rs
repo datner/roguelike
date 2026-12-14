@@ -116,12 +116,13 @@ impl Speaker {
         }
     }
 
-    /// The visitor arriving at a floor: knows only what the floor shows, steady, no temper
+    /// The visitor arriving at a floor: knows only what the floor's creatures leave (the
+    /// ground is told apart, before them: `traces::tell_ground`), steady, no temper
     /// (every arrival angle at weight 1) and no tics; its tellings carry no ornament.
     #[must_use]
     pub fn visitor() -> Self {
         Self {
-            know: Know::Only(Key::ARRIVAL.to_vec()),
+            know: Know::Only(Key::FAMILIES.to_vec()),
             ..Self::default()
         }
     }
@@ -1255,6 +1256,10 @@ mod tests {
             },
             Key::Unknown => Fact::Unknown {
                 family: "Rat".into(),
+            },
+            Key::Ground => Fact::Ground {
+                what: "water".into(),
+                band: crate::telling::Band::Few,
             },
         }
     }

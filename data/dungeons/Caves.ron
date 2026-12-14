@@ -1,5 +1,5 @@
 // A dungeon (game::dungeon): its name, the line logged on reaching each
-// floor, how its floors are generated, and what lives on them. Encounters are
+// floor (if any), how its floors are generated, and what lives on them. Encounters are
 // placed in the order listed, then items; a `count` is a number, or a curve
 // by floor `[(floor, value), ...]` (game::dungeon::Amount), and
 // `phases` limits an entry to those phases (data/phases.ron). Changing the
@@ -8,7 +8,7 @@
 // moves nothing placed before it.
 (
     name: "the Caves",
-    arrival: [(1, "Stone and standing water."), (4, "Stacked stone and old smoke."), (7, "Wide halls. The water lies still.")],
+    // No `arrival` line: the arrival is told from the ground in view (docs/plans/strata.md).
     generator: Cave(
         wall_chance: [(1, 44), (4, 52), (6, 52), (7, 44)],
         // Cave regions kept besides the largest and joined by tunnels: the middle is a

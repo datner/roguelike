@@ -15,7 +15,7 @@ use std::path::Path;
 use rand_pcg::Pcg64;
 use serde::Deserialize;
 
-use super::facts::{Band, Fact, Facts, Key};
+use super::facts::{Band, Fact, Facts, GROUND, Key};
 use super::tell::{
     FACTS, LIGHT, Line, SENTENCE_WORDS, SHUNNED, Speaker, TOLD, Telling, Told, WANTED, capitalise,
     choose, connective, shuffle, tidy, tries, words_in,
@@ -45,6 +45,9 @@ pub struct Trace {
     /// It names its family, so it is skipped while the family is `Unknown`.
     #[serde(default)]
     pub names: bool,
+    /// The ground a `Ground` trace words (`facts::GROUND`); empty for any other.
+    #[serde(default)]
+    pub what: String,
 }
 
 impl Trace {
@@ -167,12 +170,34 @@ impl Traces {
                     Some("is an aside, so a clause or a phrase")
                 } else if file == GENERAL && trace.names {
                     Some("names a family, and _.ron names nothing")
+                } else if trace.fact == Key::Ground && file != GENERAL {
+                    Some("words the ground, which only _.ron does")
+                } else if (trace.fact == Key::Ground)
+                    != GROUND.iter().any(|(what, _)| *what == trace.what)
+                {
+                    Some(
+                        "words the ground and names no `what` of it, or names one and is no Ground",
+                    )
+                } else if trace.fact == Key::Ground && trace.form != Form::Sentence {
+                    Some("words the ground, so a sentence")
                 } else {
                     None
                 };
                 if let Some(why) = why {
                     return Err(format!("trace {id:?} in traces/{file}.ron {why}"));
                 }
+            }
+        }
+        // No traces at all (no `traces/` directory) tells no arrival, ground or families.
+        let told = !self.general.is_empty() || !self.families.is_empty();
+        for (what, _) in GROUND.iter().filter(|_| told) {
+            let any = |t: &&Trace| t.what == *what && t.bands.is_empty();
+            let count = self.general.iter().filter(|t| t.what == *what).count();
+            if count < AT_LEAST || !self.general.iter().any(|t| any(&t)) {
+                return Err(format!(
+                    "the ground {what:?} has {count} traces in traces/_.ron, {AT_LEAST} \
+                     wanted, one of them for any count"
+                ));
             }
         }
         Ok(())
@@ -383,6 +408,42 @@ pub fn tell(words: &Words, facts: &Facts, speaker: &Speaker, seed: u64) -> Telli
     realise(words, angle, facts, &placed, &mut rng)
 }
 
+/// The ground in view on arriving, told before the floor's families: the heaviest `Ground`
+/// facts, each its own short sentence from `_.ron`, at most `GROUNDS` of them. The same seed
+/// and facts give the same sentences; it draws only from its own stream.
+#[must_use]
+pub fn tell_ground(words: &Words, facts: &Facts, seed: u64) -> Vec<String> {
+    let mut rng = Pcg64::new(u128::from(seed), stream::TELLING);
+    let mut grounds: Vec<(&Fact, u32)> = facts
+        .0
+        .iter()
+        .filter(|w| w.fact.key() == Key::Ground)
+        .map(|w| (&w.fact, w.weight))
+        .collect();
+    grounds.sort_by_key(|&(_, weight)| Reverse(weight));
+    grounds
+        .into_iter()
+        .take(GROUNDS)
+        .filter_map(|(fact, _)| {
+            let Fact::Ground { what, .. } = fact else {
+                return None;
+            };
+            let found: Vec<(&Trace, u32)> = words
+                .traces
+                .general
+                .iter()
+                .filter(|t| t.fact == Key::Ground && t.what == *what && t.fits(fact))
+                .map(|t| (t, 1))
+                .collect();
+            let trace = shuffle(&mut rng, found).into_iter().next()?;
+            Some(format!("{}.", capitalise(&trace.text)))
+        })
+        .collect()
+}
+
+/// An arrival tells at most this much of the ground: the line the place's words were.
+const GROUNDS: usize = 2;
+
 /// Words each laid-out fact with a trace of its family (or `_.ron`'s where the family has
 /// none it can use) and joins them as the account's realiser does.
 fn realise(
@@ -539,6 +600,39 @@ mod tests {
                             .contains(|c: char| c.is_ascii_digit() || "{}!".contains(c)),
                         "{}",
                         line.text
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_ground_tells_only_what_is_in_view_and_no_digit() {
+        let words = words();
+        for sample in samples::arrivals() {
+            let seen: Vec<&str> = sample
+                .facts
+                .0
+                .iter()
+                .filter_map(|w| match &w.fact {
+                    Fact::Ground { what, .. } => Some(what.as_str()),
+                    _ => None,
+                })
+                .collect();
+            for seed in 0..100 {
+                let told = tell_ground(&words, &sample.facts, seed);
+                assert_eq!(told.len(), seen.len().min(GROUNDS), "{}", sample.name);
+                for line in &told {
+                    let trace = words
+                        .traces
+                        .general
+                        .iter()
+                        .find(|t| format!("{}.", capitalise(&t.text)) == *line);
+                    let what = trace.map(|t| t.what.as_str()).unwrap_or_default();
+                    assert!(seen.contains(&what), "{}: told {line}", sample.name);
+                    assert!(
+                        !line.contains(|c: char| c.is_ascii_digit() || "{}!".contains(c)),
+                        "{line}"
                     );
                 }
             }

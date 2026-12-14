@@ -792,7 +792,7 @@ What the visitor notices on reaching a floor, told from its families' traces (`d
 
 ## a scout awake
 
-Facts: Dwellers { family: "Goblin", band: Several } 62, Roaming { family: "Goblin", band: Few } 56, Sleeping { family: "Goblin", band: Several } 65, Dwellers { family: "Rat", band: Several } 37, Sleeping { family: "Rat", band: Several } 58.
+Facts: Dwellers { family: "Goblin", band: Several } 62, Roaming { family: "Goblin", band: Few } 56, Sleeping { family: "Goblin", band: Several } 65, Dwellers { family: "Rat", band: Several } 37, Sleeping { family: "Rat", band: Several } 58, Ground { what: "water", band: Several } 55, Ground { what: "grass", band: Many } 45.
 
 Angles that fit: abroad 56, plain 40.
 
@@ -821,6 +821,115 @@ Angles that fit: abroad 56, plain 40.
   `gob-dw-beds`
 - Goblins have been here: the marks on the wall are theirs.  
   `gob-dw-marks`
+
+## the warren
+
+Facts: Dwellers { family: "Goblin", band: Many } 85, Roaming { family: "Goblin", band: Few } 64, Sleeping { family: "Goblin", band: Several } 68, Dwellers { family: "GoblinBrute", band: Few } 14, Sleeping { family: "GoblinBrute", band: Few } 47, New { family: "GoblinBrute" } 80, Ground { what: "barricade", band: Several } 70, Ground { what: "fire", band: Few } 65, Ground { what: "tunnel", band: Few } 50.
+
+Angles that fit: crowded 70, abroad 64, newcomer 80, plain 40.
+
+### abroad (50 of 200)
+
+- Bare feet slap on stone, near and then far. Slow breath, deep and loud, from somewhere in the dark.  
+  `gob-ro-bare · bru-sl-breath`
+- Bare feet slap on stone, near and then far. Something big heaves and settles, off in the dark.  
+  `gob-ro-bare · bru-sl-heave`
+- The ash of the fire is still warm. Slow breath, deep and loud, from somewhere in the dark.  
+  `gob-ro-fire · bru-sl-breath`
+- The ash of the fire is still warm. Something big heaves and settles, off in the dark.  
+  `gob-ro-fire · bru-sl-heave`
+- A harsh voice, somewhere ahead, then another. Slow breath, deep and loud, from somewhere in the dark.  
+  `gob-ro-voices · bru-sl-breath`
+- A harsh voice, somewhere ahead, then another. Something big heaves and settles, off in the dark.  
+  `gob-ro-voices · bru-sl-heave`
+
+### crowded (53 of 200)
+
+- Beds of torn cloth lie in a row along the wall. Bones lie split open by the wall.  
+  `gob-dw-beds · bru-dw-a-split`
+- Goblins have been here: the marks on the wall are theirs. Bones lie split open by the wall.  
+  `gob-dw-marks · bru-dw-a-split`
+- Scraps of rag are tied to the stones, a knot to each. Bones lie split open by the wall.  
+  `gob-dw-rags · bru-dw-a-split`
+- Ash from a small fire, and gnawed bones around it. Bones lie split open by the wall.  
+  `gob-dw-fire · bru-dw-a-split`
+- The air is thick with old smoke and wet fur. Bones lie split open by the wall.  
+  `gob-dw-smoke · bru-dw-a-split`
+
+### newcomer (69 of 200)
+
+- Prints of a size the floors above had none of. Goblins have been here: the marks on the wall are theirs.  
+  `bru-ne-prints · gob-dw-marks`
+- Prints of a size the floors above had none of. Ash from a small fire, and gnawed bones around it.  
+  `bru-ne-prints · gob-dw-fire`
+- Split bones lie about, a kind of mess not seen above. Goblins have been here: the marks on the wall are theirs.  
+  `bru-ne-split · gob-dw-marks`
+- Prints of a size the floors above had none of. Beds of torn cloth lie in a row along the wall.  
+  `bru-ne-prints · gob-dw-beds`
+- Split bones lie about, a kind of mess not seen above. Beds of torn cloth lie in a row along the wall.  
+  `bru-ne-split · gob-dw-beds`
+- Split bones lie about, a kind of mess not seen above. Ash from a small fire, and gnawed bones around it.  
+  `bru-ne-split · gob-dw-fire`
+
+### plain (28 of 200)
+
+- Ash from a small fire, and gnawed bones around it.  
+  `gob-dw-fire`
+- Scraps of rag are tied to the stones, a knot to each.  
+  `gob-dw-rags`
+- Beds of torn cloth lie in a row along the wall.  
+  `gob-dw-beds`
+- The air is thick with old smoke and wet fur.  
+  `gob-dw-smoke`
+- Goblins have been here: the marks on the wall are theirs.  
+  `gob-dw-marks`
+
+## the deep, broken
+
+Facts: Dwellers { family: "CaveApe", band: Few } 100, Sleeping { family: "CaveApe", band: Few } 90, New { family: "CaveApe" } 80, Unknown { family: "CaveApe" } 0, Ground { what: "chasm", band: Many } 60, Ground { what: "water", band: Many } 55.
+
+Angles that fit: asleep 90, newcomer 80, plain 40.
+
+### asleep (82 of 200)
+
+- Off in the dark, something turns over in its sleep. There are droppings in the corners.  
+  `sl-turns · dw-droppings`
+- Somewhere close, slow breathing, and scraps of hide where something ate.  
+  `sl-breathing + dw-eaten`
+- Snoring, off in the dark, with old marks low on the walls.  
+  `sl-snoring + dw-walls`
+- Snoring, off in the dark, and scraps of hide where something ate.  
+  `sl-snoring + dw-eaten`
+- Somewhere close, slow breathing, with old marks low on the walls.  
+  `sl-breathing + dw-walls`
+- Snoring, off in the dark, and there are droppings in the corners.  
+  `sl-snoring + dw-droppings`
+
+### newcomer (80 of 200)
+
+- Prints of a new shape in the dirt. Small bones lie picked clean by the wall.  
+  `ne-prints · dw-bones`
+- Some of the marks here are not like the ones above. The ground is worn smooth along one wall.  
+  `ne-marks · dw-worn`
+- There is a smell here that was not on the floors above. Small bones lie picked clean by the wall.  
+  `ne-smell · dw-bones`
+- Prints of a new shape in the dirt. The ground is worn smooth along one wall.  
+  `ne-prints · dw-worn`
+- Some of the marks here are not like the ones above. Small bones lie picked clean by the wall.  
+  `ne-marks · dw-bones`
+- There is a smell here that was not on the floors above. The ground is worn smooth along one wall.  
+  `ne-smell · dw-worn`
+
+### plain (38 of 200)
+
+- Small bones lie picked clean by the wall.  
+  `dw-bones`
+- The ground is worn smooth along one wall.  
+  `dw-worn`
+- A hollow in the dirt, the size of a body.  
+  `dw-hollow`
+- There is a smell here, of something living.  
+  `dw-smell`
 
 ## all asleep
 

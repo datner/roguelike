@@ -255,18 +255,24 @@ impl GameState {
             crate::rng::stream::TELLING,
         );
         let seed = rng.random_range(0..u64::MAX);
-        let told = crate::telling::traces::tell(
-            self.blueprints.telling(),
-            &crate::telling::facts::of_arrival(self),
-            &crate::telling::Speaker::visitor(),
-            seed,
-        )
-        .text();
-        if !told.is_empty() {
+        // The ground is told from what the player sees, so the first sight comes first; the
+        // turn's own `UpdateFov` finds the same.
+        crate::fov::update(self);
+        let facts = crate::telling::facts::of_arrival(self);
+        let words = self.blueprints.telling();
+        let ground =
+            crate::telling::traces::tell_ground(words, &facts, rng.random_range(0..u64::MAX));
+        let told =
+            crate::telling::traces::tell(words, &facts, &crate::telling::Speaker::visitor(), seed)
+                .text();
+        for told in ground.iter().chain(std::iter::once(&told)) {
+            if told.is_empty() {
+                continue;
+            }
             if !line.is_empty() {
                 line.push(' ');
             }
-            line.push_str(&told);
+            line.push_str(told);
         }
         self.log.push(line);
     }
