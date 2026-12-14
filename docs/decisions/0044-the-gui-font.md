@@ -15,9 +15,8 @@ The log's gutter shows a source mark per line (`⚔ ➶ ✦ ∿ ⌁ ❝ ⁂ ⌖`
 
 ## Decision
 
-The gui bundles `JuliaMono-Regular.ttf` (OFL) and its licence in `gui/assets/` as its only font; DejaVu and its licence are gone. JuliaMono has the marks on the mono grid, so a mark sits in its cell as a letter does.
-
-A gui unit test (`theme::font_coverage`, `ttf-parser` as a dev-dependency, already in the lock through egui) parses the bundled font and asserts every `SOURCE_MARKS` entry is in it and fits one cell. A pick the font lacks fails the check, never the screen.
+- [decision] **JuliaMono is the gui's only font.** The gui bundles `JuliaMono-Regular.ttf` (OFL) and its licence in `gui/assets/`; DejaVu and its licence are gone. JuliaMono has the marks on the mono grid, so a mark sits in its cell as a letter does.
+- [decision] **A coverage test guards the font.** A gui unit test (`theme::font_coverage`, `ttf-parser` as a dev-dependency, already in the lock through egui) parses the bundled font and asserts every `SOURCE_MARKS` entry is in it and fits one cell. A pick the font lacks fails the check, never the screen.
 
 ## Measured
 
