@@ -796,9 +796,8 @@ pub(crate) fn make(
                 _ => None,
             })
         });
-    if let (Some(called), Ok(mut name)) = (called, state.world.get::<&mut Name>(product)) {
-        let renamed = called_name(&name.0, &called);
-        name.0 = renamed;
+    if let Some(called) = called {
+        rename(state, product, |name| called_name(name, &called));
     }
     set_quality(state, product, quality);
     let gives: Vec<Give> = properties_of(state, materials)
@@ -826,51 +825,44 @@ fn set_quality(state: &mut GameState, product: Entity, made: Quality) {
         Quality::Plain => (0, None),
         Quality::Fine => (1, Some("fine")),
     };
-    let world = &mut state.world;
-    if let Ok(mut weapon) = world.get::<&mut Weapon>(product) {
-        weapon.max = (weapon.max + shift).max(1);
-        weapon.min = (weapon.min + shift).clamp(0, weapon.max);
+    restat(state, product, |w| w.shifted(shift), |m| m.shifted(shift));
+    if let Ok(armor) = state.world.get::<&Armor>(product).map(|a| *a) {
+        state.give(product, armor.shifted_physical(shift));
     }
-    if let Ok(mut missile) = world.get::<&mut Projectile>(product) {
-        missile.max = (missile.max + shift).max(1);
-        missile.min = (missile.min + shift).clamp(0, missile.max);
-    }
-    if let Ok(mut armor) = world.get::<&mut crate::entity::Armor>(product) {
-        armor.shift_physical(shift);
-    }
-    if let (Some(word), Ok(mut name)) = (word, world.get::<&mut crate::entity::Name>(product)) {
-        name.0 = format!("{word} {}", name.0);
+    if let Some(word) = word {
+        rename(state, product, |name| format!("{word} {name}"));
     }
     state.give(product, made);
 }
 
+/// Replaces `product`'s weapon and missile parts, whichever it has, with what
+/// `weapon` and `missile` make of them. Crafting changes a part only through
+/// that part's own methods, so the rules for a sane damage range stay with
+/// the part (`entity.rs`), not here.
+fn restat(
+    state: &mut GameState,
+    product: Entity,
+    weapon: impl FnOnce(Weapon) -> Weapon,
+    missile: impl FnOnce(Projectile) -> Projectile,
+) {
+    if let Ok(w) = state.world.get::<&Weapon>(product).map(|w| *w) {
+        state.give(product, weapon(w));
+    }
+    if let Ok(m) = state.world.get::<&Projectile>(product).map(|m| *m) {
+        state.give(product, missile(m));
+    }
+}
+
+fn rename(state: &mut GameState, product: Entity, to: impl FnOnce(&str) -> String) {
+    if let Ok(name) = state.world.get::<&Name>(product).map(|n| to(&n.0)) {
+        state.give(product, Name(name));
+    }
+}
+
 fn apply(state: &mut GameState, product: Entity, give: Give) {
-    let world = &mut state.world;
     match give {
-        Give::Damage(more) => {
-            if let Ok(mut weapon) = world.get::<&mut Weapon>(product) {
-                weapon.min += more;
-                weapon.max += more;
-            }
-            if let Ok(mut missile) = world.get::<&mut Projectile>(product) {
-                missile.min += more;
-                missile.max += more;
-            }
-        }
-        Give::Kind(kind) => {
-            let add = |types: crate::entity::DamageTypes| {
-                types
-                    .iter()
-                    .chain([kind])
-                    .collect::<crate::entity::DamageTypes>()
-            };
-            if let Ok(mut weapon) = world.get::<&mut Weapon>(product) {
-                weapon.types = add(weapon.types);
-            }
-            if let Ok(mut missile) = world.get::<&mut Projectile>(product) {
-                missile.types = add(missile.types);
-            }
-        }
+        Give::Damage(more) => restat(state, product, |w| w.plus(more), |m| m.plus(more)),
+        Give::Kind(kind) => restat(state, product, |w| w.dealing(kind), |m| m.dealing(kind)),
         Give::Rider(name) => {
             let Some(effect) = state.blueprints.id(&name) else {
                 return;
@@ -880,25 +872,26 @@ fn apply(state: &mut GameState, product: Entity, give: Give) {
                 chance_bp: RIDER_BP,
                 on_graze: false,
             };
-            if world.get::<&Weapon>(product).is_err() {
+            if !state.world.satisfies::<&Weapon>(product) {
                 return;
             }
-            if let Ok(mut on_hit) = world.get::<&mut OnHit>(product) {
-                if !on_hit.0.contains(&entry) {
-                    on_hit.0.push(entry);
-                }
-                return;
+            let mut riders = state
+                .world
+                .get::<&OnHit>(product)
+                .map_or_else(|_| Vec::new(), |on_hit| on_hit.0.clone());
+            if !riders.contains(&entry) {
+                riders.push(entry);
             }
-            state.give(product, OnHit(vec![entry]));
+            state.give(product, OnHit(riders));
         }
         Give::Resist(kind, more) => {
-            if let Ok(mut armor) = world.get::<&mut Armor>(product) {
-                *armor = armor.plus(Armor::only(kind, more));
+            if let Ok(armor) = state.world.get::<&Armor>(product).map(|a| *a) {
+                state.give(product, armor.plus(Armor::only(kind, more)));
             }
         }
         Give::School(school) => {
-            if let Ok(mut focus) = world.get::<&mut Focus>(product) {
-                focus.school = school;
+            if let Ok(focus) = state.world.get::<&Focus>(product).map(|f| *f) {
+                state.give(product, Focus { school, ..focus });
             }
         }
     }

@@ -233,14 +233,26 @@ fn swap_places(state: &mut GameState, a: Entity, b: Entity) {
 /// during play (a step, a swap, a shove, a leap), so that the effects stream
 /// says every move (ADR 0022, 0033).
 pub(crate) fn relocate(state: &mut GameState, entity: Entity, to: (i32, i32), how: fx::Moved) {
-    let Ok(from) = state.world.get::<&mut Position>(entity).map(|mut pos| {
-        let from = (pos.x, pos.y);
-        (pos.x, pos.y) = to;
-        from
-    }) else {
+    let Some(from) = set_tile(state, entity, to) else {
         return;
     };
     fx::moved(state, entity, from, to, how);
+}
+
+/// Puts `entity` on tile `to` with no move to show: arriving on a new floor,
+/// where there is no tile it came from.
+pub(crate) fn place(state: &mut GameState, entity: Entity, to: (i32, i32)) {
+    set_tile(state, entity, to);
+}
+
+/// The one writer of `Position` (the `position-owner` rule), so whatever
+/// comes to index where things are has a single place to keep up to date.
+/// Returns the tile it was on.
+fn set_tile(state: &mut GameState, entity: Entity, to: (i32, i32)) -> Option<(i32, i32)> {
+    let mut pos = state.world.get::<&mut Position>(entity).ok()?;
+    let from = (pos.x, pos.y);
+    (pos.x, pos.y) = to;
+    Some(from)
 }
 
 /// What a step asks its parts: where it goes (they may send it elsewhere;

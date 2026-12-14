@@ -665,9 +665,7 @@ fn enter(state: &mut GameState, next: Floor, place: Place) {
         let Some((x, y)) = spots.next() else {
             break;
         };
-        if let Ok(mut position) = state.world.get::<&mut Position>(traveller) {
-            *position = Position { x, y };
-        }
+        crate::command::place(state, traveller, (x, y));
     }
     crate::rest::arrive(state, &travellers);
     crate::telling::ledger::arrive(state);
@@ -925,12 +923,11 @@ pub(crate) fn to_bottom(state: &mut GameState) -> bool {
     .into_iter()
     .map(|(dx, dy)| (at.0 + dx, at.1 + dy))
     .find(|&(x, y)| Tile::is_open(state.map.get(x, y)) && !taken.contains(&(x, y)));
-    let (Some((x, y)), Ok(mut position)) = (beside, state.world.get::<&mut Position>(state.player))
-    else {
+    let Some(at) = beside else {
         return false;
     };
-    *position = Position { x, y };
-    drop(position);
+    let player = state.player;
+    crate::command::place(state, player, at);
     crate::fov::update(state);
     true
 }

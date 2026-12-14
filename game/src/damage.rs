@@ -138,14 +138,8 @@ impl Verb for Damage {
             return 0;
         }
 
-        let remaining = {
-            let mut health = state
-                .world
-                .get::<&mut Health>(target)
-                .expect("checked above; handlers cannot remove components");
-            health.current -= dealt;
-            health.current
-        };
+        // Checked above; handlers cannot remove components.
+        let remaining = crate::health::take(state, target, dealt).unwrap_or(0);
         let blocked = amount - dealt;
         let to_player = target == state.player;
         if to_player {

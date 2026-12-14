@@ -1,0 +1,8 @@
+id: health-owner
+valid:
+  - "fn f(state: &GameState) { let h = state.world.get::<&Health>(e); }"
+  - "fn f(state: &mut GameState) { let p = state.world.get::<&mut Position>(e); }"
+  - "mod tests { fn f(state: &mut GameState) { state.world.get::<&mut Health>(e).unwrap().current = 1; } }"
+invalid:
+  - "fn f(state: &mut GameState) { state.world.get::<&mut Health>(e).unwrap().current = 1; }"
+  - "fn f(world: &mut World) { if let Ok(mut h) = world.get::<&mut crate::entity::Health>(e) { h.max = 3; } }"

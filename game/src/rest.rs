@@ -63,16 +63,17 @@ pub(crate) fn regenerate(state: &mut GameState, entity: Entity) {
         .world
         .get::<&RestBudget>(entity)
         .map_or(0, |budget| budget.left);
-    let healed = state
-        .world
-        .get::<&mut Health>(entity)
-        .map_or(0, |mut health| {
-            let step = (u32::try_from(health.max).unwrap_or(0) * share / 100).max(1);
-            let missing = u32::try_from(health.max - health.current).unwrap_or(0);
-            let healed = step.min(missing).min(left);
-            health.current += i32::try_from(healed).unwrap_or(0);
-            healed
-        });
+    let healed = state.world.get::<&Health>(entity).map_or(0, |health| {
+        let step = (u32::try_from(health.max).unwrap_or(0) * share / 100).max(1);
+        let missing = u32::try_from(health.max - health.current).unwrap_or(0);
+        step.min(missing).min(left)
+    });
+    let healed = u32::try_from(crate::health::heal(
+        state,
+        entity,
+        i32::try_from(healed).unwrap_or(0),
+    ))
+    .unwrap_or(0);
     if healed > 0 {
         state.give(
             entity,
@@ -138,8 +139,8 @@ pub(crate) fn arrive(state: &mut GameState, travellers: &[Entity]) {
         refill(state, traveller);
         // Wounds are owed per floor: what a new place doesn't heal is forgotten.
         state.forget::<Wounds>(traveller);
-        if at_camp && let Ok(mut health) = state.world.get::<&mut Health>(traveller) {
-            health.current = health.max;
+        if at_camp {
+            crate::health::fill(state, traveller);
         }
     }
 }

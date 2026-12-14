@@ -1,0 +1,20 @@
+# One writer per component that carries an invariant (docs/decisions/0043): `command/movement.rs`
+# owns `Position` (`relocate` for a move the effects stream shows, `place` for an arrival), so
+# anything that comes to index where things are has one place to keep up to date. Building a
+# floor and tests may place things as they like.
+id: position-owner
+language: rust
+severity: error
+message: Position is written only by game/src/command/movement.rs (ADR 0043)
+note: call `command::relocate` (a move) or `command::place` (an arrival)
+files: [game/src/**/*.rs]
+ignores:
+  - game/src/command/movement.rs
+  - game/src/**/tests.rs
+  - game/src/**/*_tests.rs
+  - game/src/testkit.rs
+  - game/src/testing.rs
+rule:
+  pattern: $W.get::<&mut $T>($E)
+  has: { stopBy: end, regex: ^(crate::entity::)?Position$ }
+  not: { inside: { kind: mod_item, has: { field: name, regex: ^tests$ }, stopBy: end } }

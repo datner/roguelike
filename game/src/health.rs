@@ -46,6 +46,34 @@ pub(crate) fn refresh(state: &mut GameState, entity: Entity) {
     }
 }
 
+/// Takes `dealt` off `entity`'s health and returns what is left, `None` if it
+/// has no health. Only the `Damage` Do calls it: this module is the one
+/// writer of `Health` (the `health-owner` rule), so how much a creature has
+/// can never drift from what grows and heals it.
+pub(crate) fn take(state: &mut GameState, entity: Entity, dealt: i32) -> Option<i32> {
+    let mut health = state.world.get::<&mut Health>(entity).ok()?;
+    health.current -= dealt;
+    Some(health.current)
+}
+
+/// Heals `entity` by up to `amount`, never past its max; returns how much it
+/// healed.
+pub(crate) fn heal(state: &mut GameState, entity: Entity, amount: i32) -> i32 {
+    let Ok(mut health) = state.world.get::<&mut Health>(entity) else {
+        return 0;
+    };
+    let healed = amount.clamp(0, (health.max - health.current).max(0));
+    health.current += healed;
+    healed
+}
+
+/// Heals `entity` in full.
+pub(crate) fn fill(state: &mut GameState, entity: Entity) {
+    if let Ok(mut health) = state.world.get::<&mut Health>(entity) {
+        health.current = health.max;
+    }
+}
+
 /// `target` took `dealt` from `cause`: hurt by an enemy, it trains Toughness
 /// (stakes, so familiarity and novelty apply) and owes the wound for
 /// Recovery to heal back. A fall is not a fight.

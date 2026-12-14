@@ -277,6 +277,14 @@ impl GameState {
         Self::bare_as(seed, blueprints, None)
     }
 
+    /// Whether every tile is lit whatever lights stand on it: camp is above
+    /// ground, by the fire (docs/plans/darkness.md), and the bench's arena
+    /// measures the fight, not the dark. Sight and light ask this, not where
+    /// the player is, so they need not know the places a dive goes.
+    pub(crate) fn daylit(&self) -> bool {
+        self.lit_everywhere || self.place == crate::dive::Place::Camp
+    }
+
     /// Lifts the camp's first-dive fix: for the bench and tests that start a game and then
     /// take any entrance or phase. Content lifts it for everyone by dropping `first_dive`.
     pub fn lift_first_dive(&mut self) {

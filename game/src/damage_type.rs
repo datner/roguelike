@@ -220,10 +220,12 @@ impl Armor {
 
     /// Each physical kind it resists, resisted `shift` more (never below
     /// nothing): the craft's quality.
-    pub(crate) fn shift_physical(&mut self, shift: i32) {
+    #[must_use]
+    pub(crate) fn shifted_physical(mut self, shift: i32) -> Self {
         for value in self.0[..3].iter_mut().filter(|value| **value > 0) {
             *value = (*value + shift).max(0);
         }
+        self
     }
 
     pub fn of(self, kind: DamageTypeId) -> i32 {

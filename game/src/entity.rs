@@ -694,6 +694,38 @@ pub struct Projectile {
     pub break_bp: u32,
 }
 
+impl Projectile {
+    /// As `Weapon::shifted`.
+    pub(crate) fn shifted(self, by: i32) -> Self {
+        let (min, max) = shift_range(self.min, self.max, by);
+        Self { min, max, ..self }
+    }
+
+    /// As `Weapon::plus`.
+    pub(crate) fn plus(self, more: i32) -> Self {
+        Self {
+            min: self.min + more,
+            max: self.max + more,
+            ..self
+        }
+    }
+
+    /// As `Weapon::dealing`.
+    pub(crate) fn dealing(self, kind: DamageTypeId) -> Self {
+        Self {
+            types: self.types.iter().chain([kind]).collect(),
+            ..self
+        }
+    }
+}
+
+/// A damage range moved by `by` with its bounds kept sane: `max` at least 1,
+/// `min` between 0 and `max`.
+fn shift_range(min: i32, max: i32, by: i32) -> (i32, i32) {
+    let max = (max + by).max(1);
+    ((min + by).clamp(0, max), max)
+}
+
 /// Item part: fires `ammo` up to `range` tiles when equipped. The shot
 /// rolls the ammunition's dice plus the shooter's `stat` modifier. A nocked
 /// arrow is the one thing in the launcher's own `Inventory`.
@@ -730,6 +762,32 @@ pub struct Weapon {
     pub max: i32,
     pub stat: Stat,
     pub types: DamageTypes,
+}
+
+impl Weapon {
+    /// Quality moves the whole range by `by`, keeping `0 <= min <= max` and
+    /// `max >= 1`.
+    pub(crate) fn shifted(self, by: i32) -> Self {
+        let (min, max) = shift_range(self.min, self.max, by);
+        Self { min, max, ..self }
+    }
+
+    /// A material's damage adds to both ends, unclamped as it only grows.
+    pub(crate) fn plus(self, more: i32) -> Self {
+        Self {
+            min: self.min + more,
+            max: self.max + more,
+            ..self
+        }
+    }
+
+    /// A material's kind of harm joins the ones it already deals.
+    pub(crate) fn dealing(self, kind: DamageTypeId) -> Self {
+        Self {
+            types: self.types.iter().chain([kind]).collect(),
+            ..self
+        }
+    }
 }
 
 /// Entities carried by this one (equipment). Their components take part in

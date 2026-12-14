@@ -93,8 +93,7 @@ pub(crate) fn update(state: &mut GameState) {
         (origin.x, origin.y),
         FAR,
     );
-    // Camp is above ground, by the fire: all of it lit (docs/plans/darkness.md).
-    let daylight = state.lit_everywhere || state.place == crate::dive::Place::Camp;
+    let daylight = state.daylit();
     let mut lit = Grid::new(width, height, daylight);
     for source in crate::light::sources(state) {
         // A light too far to reach any tile in line is skipped unread.

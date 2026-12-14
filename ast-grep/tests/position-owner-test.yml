@@ -1,0 +1,8 @@
+id: position-owner
+valid:
+  - "fn f(state: &GameState) { let p = state.world.get::<&Position>(e); }"
+  - "fn f(state: &mut GameState) { let h = state.world.get::<&mut Health>(e); }"
+  - "mod tests { fn f(state: &mut GameState) { *state.world.get::<&mut Position>(e).unwrap() = Position { x: 1, y: 1 }; } }"
+invalid:
+  - "fn f(state: &mut GameState) { *state.world.get::<&mut Position>(e).unwrap() = Position { x: 1, y: 1 }; }"
+  - "fn f(state: &mut GameState) { let p = state.world.get::<&mut crate::entity::Position>(e); }"

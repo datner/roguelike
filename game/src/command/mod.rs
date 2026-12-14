@@ -39,8 +39,8 @@ pub(crate) use death::{despawn_with_holdings, die, dismiss, use_up};
 #[cfg(test)]
 pub(crate) use movement::Step;
 pub(crate) use movement::{
-    Move, Wait, close_door, drop_item, fall, fightable_at, floor_items_under, pick_up, relocate,
-    sink, thing_blocks, walks_to,
+    Move, Wait, close_door, drop_item, fall, fightable_at, floor_items_under, pick_up, place,
+    relocate, sink, thing_blocks, walks_to,
 };
 pub(crate) use screen::reject_input;
 
