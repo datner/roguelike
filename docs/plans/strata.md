@@ -135,6 +135,7 @@ Done when: the targets hold in `bench/report.md`, `scripts/check.sh --changed` i
 ### 5. The warren — open (development)
 
 Needs: 3
+Task: T45
 Scout: `scripts/item.sh --range CaveParams generate_cave cave_attempt smooth keep_largest_region region floor_candidates`, then `scripts/item.sh --range Spot build fall`, then `cargo rq show Caves`, then `rg -n 'wall_chance' game/src data/dungeons fixtures/data/dungeons`
 Writes: `game/src/zone.rs`, `game/src/dungeon.rs`, `game/src/dive.rs`, `data/dungeons/Caves.ron`, a shot reference, `docs/glossary.md`
 
@@ -149,6 +150,7 @@ Done when: the four tests pass, the shot is committed, `scripts/shots.sh --check
 ### 6. Figures frame something — open (design)
 
 Needs: 5
+Task: T46
 Scout: `scripts/item.sh --range dig chamber colonnade way band game/src/figure.rs`, then `scripts/item.sh --range build place_stairs_down Spot`, then `cargo rq show Caves CaveBear CaveApe`
 Writes: `game/src/figure.rs`, `game/src/dive.rs`, `game/src/dungeon.rs`, `data/dungeons/Caves.ron`, the deep-floor shot reference, `docs/glossary.md`
 
@@ -161,6 +163,7 @@ Done when: the five tests pass, the shot is committed and named in the hand-back
 ### 7. The mirrored deep — open (design)
 
 Needs: 6
+Task: T47
 Scout: `scripts/item.sh --range cave_attempt CaveParams dig Walls look of_place`, then `cargo rq show Caves Castle`, then `rg -n 'walls' game/src/camp.rs game/src/vault.rs`
 Writes: `game/src/zone.rs`, `game/src/figure.rs`, `game/src/surface.rs`, `game/src/dungeon.rs`, `data/dungeons/Caves.ron`, two shot references
 
@@ -173,6 +176,7 @@ Done when: the four tests pass, both shots are committed and named in the hand-b
 ### 8. The ground told on arrival — open (design)
 
 Needs: 5
+Task: T48
 Scout: `scripts/item.sh --range of_arrival arrival Fact Key announce_arrival`, then `rg -n 'Dwellers' game/src/telling data/telling`, then `cargo rq show Caves Castle`
 Writes: `game/src/telling/facts.rs`, `game/src/telling/words.rs` (its checks), `game/src/state/populate.rs`, `game/src/dungeon.rs`, `data/telling/traces/` and its fragments, `data/dungeons/Caves.ron`, `docs/telling/samples.md` if it is generated
 
