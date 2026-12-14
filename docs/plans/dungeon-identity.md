@@ -3,7 +3,7 @@ permalink: roguelike/plans/dungeon-identity
 title: dungeon-identity
 type: plan
 status: open
-open_slices: 3
+open_slices: 2
 ---
 
 # Plan: dungeon-identity
