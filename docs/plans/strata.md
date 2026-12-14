@@ -3,12 +3,12 @@ title: strata
 permalink: roguelike/plans/strata
 type: plan
 status: open
-open_slices: 1
+open_slices: 5
 ---
 
 # Plan: strata
 
-Summary: Every number a dungeon's floors are made from (each group, each scatter, each fixture, each kind of terrain, the cave's openness, the arrival line) is a curve over depth, so the Caves change gradually on the way down: natural cave with rats and grass at the top, goblin-worked narrows in the middle, and at the bottom wide halls broken by chasms and still water where the beasts hold ground and the rock is laid out too regularly; a load check holds that every floor brings in or takes away something.
+Summary: Every number a dungeon's floors are made from (each group, each scatter, each fixture, each kind of terrain, the cave's openness, the arrival line) is a curve over depth, so the Caves change gradually on the way down: natural cave with rats and grass at the top, goblin-worked narrows in the middle, and at the bottom wide halls broken by chasms and still water where the beasts hold ground and the rock is laid out too regularly; a load check holds that every floor brings in or takes away something. Revised after the owner's play: the middle is a warren of tunnels and barricades, figures frame a pool, a beast or the stairs, the deep is mirrored (a rule a player can read), and the arrival line is told from the ground in view.
 
 Read first: `docs/bible.md` (The place: "Deeper is stranger", "The Caves' deep is its own kind of strange", "The deep Caves are too regular"; Those below), `docs/gdd.md` (Par; Dives: "A dungeon"), `docs/plans/dungeon-identity.md` (slices 4 and 6), `docs/plans/encounters.md`, `docs/plans/longer-floors.md`, `docs/plans/terrain-look.md`, ADR 0004 (content is data), ADR 0005 (RNG streams), `game/src/dungeon.rs`, `game/src/dive.rs` (`build`), `game/src/zone.rs` (`generate_cave`).
 
@@ -21,6 +21,10 @@ The owner chose a gradual change over a stark one (2026-12-14), and the deep's s
 - Every per-floor number in a dungeon's file can be a curve: a few `(floor, value)` points, straight between them. A kind enters, peaks and fades; terrain rises and falls.
 - The Caves descend through three moods with no hard line between them: **natural** (floors 1–3: open chambers, grass, shallow water, rats, goblin scouts and packs), **goblin-worked** (4–6: narrower ways, rubble, more fires, war parties, shamans, rats gone, grass gone), **deep** (7–9: wide halls, chasms, deep water, goblins thinning, beasts holding ground, the phase's natives thickest, **figures** in the rock).
 - A load check holds the gradualness: every floor of every phase brings in a kind or takes one away, so "a clone of the first floor" cannot come back by a tuning pass.
+
+The owner's play after slice 3 (2026-12-14, a hedge mage in the Stillness, floors 1–9): the change is there but hard to notice unless you know to look for it, except for the pillars on the last two floors. The goblin floors felt like the floors above, only *smaller*, not *narrower* (a higher `wall_chance` shrinks the largest cave region; it does not narrow its ways). Figures read at first as accidental geometry, later as missing content ("hallways lead nowhere in particular, so why are they there?"), and on a floor that is otherwise still plainly cave the pillars mean nothing. The arrival lines are good words but describe things the floor does not show. Slice 4 waits on a revision answering this.
+
+The revision (2026-12-14), from that play: the changes were numbers and the player sees shapes, so each mood gets a shape of its own and a cue seen on arrival. The goblin-worked floors become a **warren** (chambers joined by winding tunnels, barricades of stacked rubble at their mouths, torches along them): narrower, not smaller. Figures stop being decals and **frame something** (a way leads to a chamber or the stairs, pillars hold up a hall, a chamber holds a pool or a den). The deep takes a **readable rule** (the owner, 2026-12-14: readable over felt, "a good contrast to the irregular caves above"): the floor is **mirrored**, faintly on floor 7 and exactly on the bottom, so a player who has read it knows the half they have not seen. And the arrival line is told from what the arrival shows, so it never names what is not there.
 
 ## Decisions
 
@@ -53,7 +57,16 @@ The owner chose a gradual change over a stark one (2026-12-14), and the deep's s
 - [decision] **The arrival lines** (`[Claude]`, the owner's words to rule): floors 1–3 "Stone and standing water." (as now), 4–6 "Stacked stone and old smoke.", 7–9 "Wide halls. The water lies still." None names the regularity.
 - [decision] **The load check: every floor changes.** `dungeon::check` holds, for each phase in `data/phases.ron` and each floor from 2 to `floors`, that the set of blueprints placed by encounters standing on that floor (`stands_on` and `count.at(floor) > 0`) differs from the floor above's. It runs on every dungeon, so the Castle's roster must meet it too when `dungeon-identity` slice 5 writes it. Slice 3 turns it on.
 - [why] A tuning pass that flattens a curve would bring the owner's complaint back unseen; a tool catches it.
-- [decision] **Words** (glossary): **figure** a piece of the deep Caves laid out to a rule (round chamber, colonnade, straight way); **curve** a per-floor number given as points by floor (`Amount::Curve`). Say "depth" for a floor's place, as now.
+- [decision] **The warren** (slice 5): `CaveParams.warren: Amount` (default 0) is how many cave regions besides the largest are kept, largest first, each at least `WARREN_MIN` (40) tiles, and joined into one: each kept region, in order of size, is joined to the nearest already-joined one by a **tunnel**, a walk from the nearest pair of their floor tiles that steps toward its goal two times in three and sideways one in three (map stream), cut 1 wide, 2 wide where the walk turns. With `warren` 0 nothing changes and nothing is drawn, so floors 1–3 are the floors they were. A high `wall_chance` with a `warren` gives many small chambers and long tunnels where today it gives one small cave.
+- [decision] **Barricades**: `barricades: Amount` on `Dungeon`: that many tunnel mouths (a tunnel's first tile beside a kept region) get a line of `Rubble` across the tunnel there, stacked stone a goblin piled. Rubble is walked at double cost, so a barricade slows and does not block. `Spot::Mouth`: floor inside a chamber within 2 tiles of a tunnel mouth, so a goblin group stands behind its barricade. Torches (`Spot::Wall`) are unchanged; their curve rises in the warren.
+- [decision] **Figures frame something** (slice 6), replacing the three free kinds: a **hall** is a round chamber (as now) with one of a ring of pillars every third tile round its inside, a round pool of `DeepWater` at its centre (radius a third of the hall's), or neither, by the map stream; an **approach** is a straight way (as now), laid only from the cave to a hall's mouth or to the stairs down, never alone. From floor 7 (`approach_stairs: u32` on `Dungeon`, the first floor it holds; 0 never) the stairs down stand at the far end of an approach when one fits. The free colonnade and the free way are removed. `Spot::Hall`: floor inside a hall; the cave bear and the cave ape take `at: Hall` (falling back to `Den` as `Spot` already falls back), so a hall holds a beast's ground.
+- [why] The owner: ways that "lead nowhere in particular" read as missing content. A figure that holds a pool, a beast or the stairs is about something, though its reason is never given.
+- [decision] **The mirrored deep** (slice 7): `CaveParams.mirror: Amount` in hundredths (default 0). In `cave_attempt`, after the random fill and before smoothing, each tile of the right half takes its mirror image's (left-right) value with this chance in hundredths, drawn from the map stream; at 100 the floor is an exact mirror, and smoothing, region keeping and the warren run as before. Then figures are laid in mirrored pairs when `mirror` is 100 (a figure's twin is laid if its mirror image fits, else neither). The arrival and the stairs are placed as now; the Caves' curve `[(6, 0), (7, 55), (9, 100)]` (`[Claude] draft`). With `mirror` 0 the stream is not drawn from, so floors 1–6 are as they were.
+- [why] Readable over felt (the owner): a player who sees that one side answers the other can use it, to guess where the unexplored half's ways and stairs lie. Mirror symmetry is one rule a glance can learn, and the most unlike the organic floors above.
+- [decision] **The deep's walls draw even**: `walls` becomes a list by depth as `arrival` is (`Rock` or `[(1, Rock), (7, Even)]`), and `Walls::Even` draws the cave's `#` at one shade with no variation. The rock looks as ordered as it is laid out; no new glyph, so the wrong detail stays unremarked.
+- [decision] **The arrival is told from the ground** (slice 8): `Fact::Ground { what: String, band: Band }` for the ground the player sees on arriving (the first sight after `dive::enter`): `water`, `chasm`, `grass`, `barricade` (rubble in a line of 3 or more), `fire` (a lit fixture in view), `tunnel` (the arrival's tile has at most 2 open neighbours in a row of 4 tiles); bands as `Dwellers`. Its fragments are data (`data/telling/traces/` gains a ground entry per `what`, three fragments each, `[Claude]`, worded from the owner's approved lines: "Stone and standing water.", "Stacked stone and old smoke.", "Wide halls. The water lies still."). The Caves' `arrival` list is removed (an empty `arrival` is allowed); the Castle keeps its line. Nothing names the mirror or the figures.
+- [why] The owner: the lines are good but "don't reflect reality as it is in the floor". A line built from what is in view cannot say what is not there.
+- [decision] **Words** (glossary): **warren** a cave floor of chambers joined by tunnels (`CaveParams.warren`); **barricade** a line of rubble across a tunnel's mouth; **figure** now a hall or an approach; **mirrored** a floor whose right half answers its left; **curve** a per-floor number given as points by floor (`Amount::Curve`). Say "depth" for a floor's place, as now.
 
 ## Slices
 
@@ -107,7 +120,7 @@ Done when: the two tests pass, `cargo balance` ran and its report is committed, 
 
 ### 4. Tuned by depth — open (development)
 
-Needs: 3
+Needs: 5, 6, 7, 8
 Task: T40
 Scout: `cargo rq show Caves`, then `rg -n 'Off target' bench/report.md`, then `rg -n 'floor|survival' bench/targets.ron`
 Writes: `data/dungeons/Caves.ron`, the beasts' blueprints, `bench/report.*`, `docs/plans/strata.md`
@@ -118,6 +131,57 @@ This slice takes the Caves half of `dungeon-identity` slice 6.
 - Record the tuned curves as a `[decision]` line here.
 
 Done when: the targets hold in `bench/report.md`, `scripts/check.sh --changed` is green, the slice is marked done and committed.
+
+### 5. The warren — open (development)
+
+Needs: 3
+Scout: `scripts/item.sh --range CaveParams generate_cave cave_attempt smooth keep_largest_region region floor_candidates`, then `scripts/item.sh --range Spot build fall`, then `cargo rq show Caves`, then `rg -n 'wall_chance' game/src data/dungeons fixtures/data/dungeons`
+Writes: `game/src/zone.rs`, `game/src/dungeon.rs`, `game/src/dive.rs`, `data/dungeons/Caves.ron`, a shot reference, `docs/glossary.md`
+
+- `CaveParams.warren`, the kept regions and their tunnels (Decisions) in `zone.rs`: `keep_largest_region` becomes `keep_regions(map, rng, warren)`; at `warren` 0 it is today's and draws nothing.
+- `barricades: Amount` on `Dungeon` and its rubble lines, laid in `dive::build` after `fall`; `Spot::Mouth`.
+- Tests: `a_warren_is_one_region` (property over seeds and `warren` 1–6: 8-connected, arrival and stairs reachable), `a_cave_with_no_warren_is_the_cave_it_was` (same map as with the field absent), `a_barricade_lies_across_a_tunnel_and_can_be_walked`, `a_mouth_is_inside_a_chamber_beside_a_tunnel`.
+- Caves: `wall_chance` `[(1, 44), (4, 52), (6, 52), (7, 44)]`, `warren` `[(3, 0), (4, 3), (5, 6), (6, 6), (7, 0)]`, `barricades` `[(3, 0), (4, 2), (6, 3), (7, 0)]`, rubble's free patches `[(1, 2), (4, 2), (7, 2)]`, torches `[(1, 2), (5, 6), (7, 0)]`; the goblin-and-archer group `at: Mouth` (all `[Claude] draft`).
+- Add a shot of a floor-5 Caves floor, cropped to a tunnel and its barricade; `--update` it.
+
+Done when: the four tests pass, the shot is committed, `scripts/shots.sh --check` and `scripts/check.sh --changed` are green, the slice is marked done and committed.
+
+### 6. Figures frame something — open (design)
+
+Needs: 5
+Scout: `scripts/item.sh --range dig chamber colonnade way band game/src/figure.rs`, then `scripts/item.sh --range build place_stairs_down Spot`, then `cargo rq show Caves CaveBear CaveApe`
+Writes: `game/src/figure.rs`, `game/src/dive.rs`, `game/src/dungeon.rs`, `data/dungeons/Caves.ron`, the deep-floor shot reference, `docs/glossary.md`
+
+- Halls and approaches (Decisions) replace the three free kinds in `figure::dig`; `approach_stairs` and the stairs at an approach's end; `Spot::Hall`; the bear and the ape `at: Hall`.
+- Tests: `a_floor_with_figures_is_one_region` and `no_figure_lies_near_the_arrival_or_the_stairs` kept; `every_approach_ends_at_a_hall_or_the_stairs`, `a_hall_pool_leaves_a_ring_of_floor_round_it`, `from_approach_stairs_the_stairs_stand_at_an_approachs_end_when_one_fits`.
+- `design` because it is judged by eye: redraw the deep-floor shot; a hall must read as a place made for what is in it, never as a decal. Say in the hand-back what was tried.
+
+Done when: the five tests pass, the shot is committed and named in the hand-back, `scripts/shots.sh --check` and `scripts/check.sh --changed` are green, the slice is marked done and committed.
+
+### 7. The mirrored deep — open (design)
+
+Needs: 6
+Scout: `scripts/item.sh --range cave_attempt CaveParams dig Walls look of_place`, then `cargo rq show Caves Castle`, then `rg -n 'walls' game/src/camp.rs game/src/vault.rs`
+Writes: `game/src/zone.rs`, `game/src/figure.rs`, `game/src/surface.rs`, `game/src/dungeon.rs`, `data/dungeons/Caves.ron`, two shot references
+
+- `CaveParams.mirror` (Decisions) in `cave_attempt`; figures in mirrored pairs at 100; `walls` by depth and `Walls::Even`.
+- Tests: `at_mirror_100_a_cave_is_its_own_mirror_image` (before figures, every tile equals its mirror's), `at_mirror_0_a_cave_is_the_cave_it_was`, `at_mirror_100_every_figure_has_its_twin`, `even_walls_draw_one_shade`.
+- Shots of floors 7 and 9, whole (the symmetry is the point), so the owner can judge whether floor 7's partial mirror is noticed and floor 9's read. `design` for that judgement: if floor 7 shows nothing, raise its point and say so.
+
+Done when: the four tests pass, both shots are committed and named in the hand-back, `scripts/shots.sh --check` and `scripts/check.sh --changed` are green, the slice is marked done and committed.
+
+### 8. The ground told on arrival — open (design)
+
+Needs: 5
+Scout: `scripts/item.sh --range of_arrival arrival Fact Key announce_arrival`, then `rg -n 'Dwellers' game/src/telling data/telling`, then `cargo rq show Caves Castle`
+Writes: `game/src/telling/facts.rs`, `game/src/telling/words.rs` (its checks), `game/src/state/populate.rs`, `game/src/dungeon.rs`, `data/telling/traces/` and its fragments, `data/dungeons/Caves.ron`, `docs/telling/samples.md` if it is generated
+
+- `Fact::Ground` and its key (Decisions), computed in `of_arrival` from the tiles in the player's sight; the ground's fragments, three per `what`, in the owner's approved voice.
+- An empty `arrival` allowed; the Caves' list removed.
+- Tests: `an_arrival_tells_no_ground_it_does_not_see` (a floor with no water in view never words water), `an_arrival_beside_a_barricade_tells_stacked_stone`, and `telling`'s existing checks (no fact outside its facts, no digit) over the new facts.
+- `design` because it is wording: in the hand-back, quote ten arrival lines from floors 1–9 of one seed.
+
+Done when: the tests pass, ten lines are quoted in the hand-back, `scripts/check.sh --changed` is green, the slice is marked done and committed.
 
 ## Out of scope
 
