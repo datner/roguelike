@@ -12,6 +12,8 @@
         Hostile,
         // It lives in the dark. [Claude] draft
         Eyes(dark: 8, clear: 11, far: 16),
+        // It keeps from a light. [Claude] draft
+        Glimpse(react: Avoid, kin_lights: false),
         Skittish,
         // [Claude] A pack teaches finding a corridor and cutting along it.
         Sparks([(Technique("Sweep"), [Skill("Slash", 1)]), (Xp({"Poise": 30}), [])]),

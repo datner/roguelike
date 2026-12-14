@@ -21,6 +21,10 @@ pub enum IntentKind {
     /// Heading for where it last saw an enemy.
     Searching,
     Closing,
+    /// Walking to look at a light it cannot make out.
+    Looking,
+    /// Keeping from a light it cannot make out.
+    Shunning,
     /// Backing off because it is shaken.
     Fleeing,
     /// Running for its kin to rouse them.
@@ -113,6 +117,8 @@ pub(crate) fn intent(state: &GameState, actor: Entity) -> Option<Intent> {
                 Gait::Round => IntentKind::OnRound,
                 Gait::Home => IntentKind::Returning,
                 Gait::Follow => IntentKind::Waiting,
+                Gait::Look => IntentKind::Looking,
+                Gait::Shun => IntentKind::Shunning,
             })
         },
         Plan::Winding(telegraph) => Intent {

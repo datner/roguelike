@@ -456,7 +456,13 @@ proptest! {
         // `decide` ignores; with none, it can forget a quarry first.
         let blind = matches!(
             said.kind,
-            K::Unaware | K::Searching | K::OnRound | K::Returning | K::Waiting
+            K::Unaware
+                | K::Searching
+                | K::OnRound
+                | K::Returning
+                | K::Waiting
+                | K::Looking
+                | K::Shunning
         );
         if crate::sleep::stir(&state, hostile).is_some()
             || crate::ai::route(&state, hostile).is_some()
@@ -480,6 +486,8 @@ proptest! {
                 | K::TakingCover
                 | K::OpensDoor
                 | K::Searching
+                | K::Looking
+                | K::Shunning
                 | K::Returning
                 | K::OnRound,
                 Command::Move(..),

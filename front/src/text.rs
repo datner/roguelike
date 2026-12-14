@@ -875,6 +875,9 @@ pub fn words(intent: &Intent) -> String {
         IntentKind::Returning => "returning to its ground".into(),
         IntentKind::Searching => "searching".into(),
         IntentKind::Closing => "closing".into(),
+        // [Claude] draft
+        IntentKind::Looking => "goes to look at a light".into(),
+        IntentKind::Shunning => "keeps from the light".into(),
         IntentKind::Fleeing => "fleeing".into(),
         IntentKind::Rallying => "running for help".into(),
         IntentKind::BackingOff => "backing off".into(),

@@ -1841,6 +1841,81 @@ fn a_save_keeps_the_line_and_the_lit_tiles() {
     assert!(loaded.memory.lit == state.memory.lit);
 }
 
+/// A lit player in the dark hall and `who` spawned at `x`, between `clear`
+/// and `far` of them: a creature glimpses a light it cannot make out.
+fn glimpser(state: &mut GameState, blueprint: &str, x: i32) -> Entity {
+    let who = state
+        .spawn(Spawn::blueprint(blueprint).with(Position { x: 1, y: 1 }))
+        .unwrap();
+    state.lit_everywhere = true;
+    put(state, who, x);
+    who
+}
+
+fn moves(state: &GameState, who: Entity, dir: Dir) -> bool {
+    decide(state, who) == Command::from(Move { actor: who, dir })
+}
+
+#[test]
+fn a_goblin_beyond_clear_walks_to_a_lit_player_and_wakes_no_one() {
+    let mut state = dark_hall();
+    let goblin = glimpser(&mut state, "Goblin", 13);
+    let its = eyes_of(&state, goblin);
+    assert!(13 - 1 > its.clear && 13 - 1 <= its.far);
+    assert!(!can_see_player(&state.sight(), goblin));
+    assert!(moves(&state, goblin, Dir::W));
+    assert_eq!(notice(&state, goblin), None, "no quarry, so no alarm");
+    assert_eq!(intent(&state, goblin).unwrap().kind, IntentKind::Looking);
+}
+
+#[test]
+fn a_goblin_does_not_go_while_a_lit_scout_of_its_side_is_on_the_floor() {
+    let mut state = dark_hall();
+    let goblin = glimpser(&mut state, "Goblin", 13);
+    let scout = state
+        .spawn(Spawn::blueprint("GoblinScout").with(Position { x: 1, y: 1 }))
+        .unwrap();
+    put(&mut state, scout, 18);
+    assert!(!moves(&state, goblin, Dir::W));
+}
+
+#[test]
+fn within_clear_a_goblin_perceives_the_player_whatever_its_kin_carry() {
+    let mut state = dark_hall();
+    let goblin = glimpser(&mut state, "Goblin", 1 + 11);
+    let scout = state
+        .spawn(Spawn::blueprint("GoblinScout").with(Position { x: 1, y: 1 }))
+        .unwrap();
+    put(&mut state, scout, 18);
+    assert!(can_see_player(&state.sight(), goblin));
+    assert!(moves(&state, goblin, Dir::W));
+}
+
+#[test]
+fn a_rat_keeps_from_a_light() {
+    let mut state = dark_hall();
+    let rat = glimpser(&mut state, "Rat", 13);
+    assert_eq!(intent(&state, rat).unwrap().kind, IntentKind::Shunning);
+    let Command::Move(Move { dir, .. }, _) = decide(&state, rat) else {
+        panic!("it steps");
+    };
+    assert!(dir.delta().0 > 0, "away from the light, not toward it");
+}
+
+#[test]
+fn at_most_glimpse_at_once_go_to_look() {
+    let mut state = dark_hall();
+    let all: Vec<Entity> = (13..16)
+        .map(|x| glimpser(&mut state, "Goblin", x))
+        .collect();
+    // Asked of who goes, not whose step is free: they queue in the hall.
+    let going = all
+        .iter()
+        .filter(|&&who| super::glimpse::goes(&state, who))
+        .count();
+    assert_eq!(going, super::glimpse::GLIMPSE_AT_ONCE);
+}
+
 #[test]
 fn a_holder_struck_from_beyond_its_ground_does_not_leave_it() {
     let (mut state, goblin) = holder((8, 1), (8, 1), 2);

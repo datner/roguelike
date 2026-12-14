@@ -8,6 +8,8 @@
         Hostile,
         // At home in the dark, though not a beast's eyes. [Claude] draft
         Eyes(dark: 6, clear: 11, far: 16),
+        // A far light is its scout's until it is close enough to be seen not to be. [Claude] draft
+        Glimpse(react: Approach, kin_lights: true),
         // Below a quarter of its health it backs off, fighting only when
         // cornered (docs/plans/fights.md).
         Morale(flee_below: 25, again_below: 13, calm: 1000),

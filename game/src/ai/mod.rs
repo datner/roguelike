@@ -1,6 +1,7 @@
 //! Non-player decisions. AI only chooses a `Command`; the scheduler queues
 //! it like any other action, so moving and bump-attacking reuse `Move`.
 
+mod glimpse;
 mod intent;
 mod morale;
 mod path;
@@ -22,8 +23,8 @@ use hecs::Entity;
 use crate::command::Command;
 use crate::command::{Move, Wait};
 use crate::entity::{
-    Dead, Desperate, Dozing, Fleeing, Health, Holds, Home, Hostile, Position, Quarry, Rider, Roams,
-    Route, Spell, SpellAi, Summoned, TechniqueAi, Telegraph, Unwatched,
+    Dead, Desperate, Dozing, Fleeing, Health, Holds, Home, Hostile, Position, Quarry, Reaction,
+    Rider, Roams, Route, Spell, SpellAi, Summoned, TechniqueAi, Telegraph, Unwatched,
 };
 use crate::holding;
 use crate::input::Dir;
@@ -66,6 +67,10 @@ enum Gait {
     Round,
     /// A summon keeping near its owner.
     Follow,
+    /// Toward a light it glimpses, to look.
+    Look,
+    /// Away from a light it glimpses.
+    Shun,
 }
 
 /// What `actor` would do now, before it becomes a `Command`. `decide` turns
@@ -341,6 +346,23 @@ fn branches(state: &GameState, actor: Entity) -> Plan {
         };
         if let Some(dir) = step_toward(state, actor, me, at) {
             return Plan::Step(Gait::Search, dir);
+        }
+    }
+    // A light it sees but cannot make out: it goes to look, or keeps from it.
+    // No alarm, no shout, no wake: it keeps no quarry.
+    if let Some((react, light)) = glimpse::glimpsed(state, actor, me) {
+        match react {
+            Reaction::Approach if glimpse::goes(state, actor) => {
+                if let Some(dir) = step_toward(state, actor, me, light) {
+                    return Plan::Step(Gait::Look, dir);
+                }
+            }
+            Reaction::Avoid => {
+                if let Some(dir) = step_away(state, actor, me, light) {
+                    return Plan::Step(Gait::Shun, dir);
+                }
+            }
+            _ => {}
         }
     }
     // A holder with nothing in reach goes back to its ground, and stays.

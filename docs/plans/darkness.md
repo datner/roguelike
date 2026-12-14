@@ -3,7 +3,7 @@ title: darkness
 permalink: roguelike/plans/darkness
 type: plan
 status: open
-open_slices: 4
+open_slices: 3
 ---
 
 # Plan: darkness
@@ -59,7 +59,7 @@ Needs: none
 
 Done when: the tests above pass, the ADR and GDD are written, `scripts/check.sh --changed` is green, the slice is marked done and committed.
 
-### 2. Glimpses — open (development)
+### 2. Glimpses — done (development)
 
 Needs: 1
 Task: T41

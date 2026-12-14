@@ -15,6 +15,7 @@
         Health(current: 16, max: 16), // [Claude] draft
         Melee(min: 2, max: 5), // [Claude] draft
         Hostile,
+        Glimpse(react: Ignore, kin_lights: false), // [Claude] draft
         Morale(flee_below: 25, again_below: 15, calm: 800), // [Claude] draft
         // As a goblin hears: the way round `LostArm` keeps five tiles from it.
         Sleeps(hears: 4, hit_bp: 2000), // [Claude] draft

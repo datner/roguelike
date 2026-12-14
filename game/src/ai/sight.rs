@@ -53,7 +53,20 @@ pub(crate) fn perceives(
     if actor == sight.player {
         return flag(sight.visible, at);
     }
-    let in_line = if other == sight.player {
+    let eyes = fov::eyes(sight.world, actor);
+    in_line(sight, me, other, at)
+        && (fov::within(me, at, eyes.dark)
+            || flag(sight.lit, at) && fov::within(me, at, eyes.clear))
+}
+
+/// Whether `other` at `at` is in line of a creature at `me` (see `perceives`).
+pub(super) fn in_line(
+    sight: &crate::fov::Sight<'_>,
+    me: Position,
+    other: Entity,
+    at: Position,
+) -> bool {
+    if other == sight.player {
         flag(sight.los, me)
     } else {
         flag(sight.los, me)
@@ -61,11 +74,7 @@ pub(crate) fn perceives(
             && line((me.x, me.y), (at.x, at.y))
                 .into_iter()
                 .all(|(x, y)| Tile::is_transparent(sight.map.get(x, y)))
-    };
-    let eyes = fov::eyes(sight.world, actor);
-    in_line
-        && (fov::within(me, at, eyes.dark)
-            || flag(sight.lit, at) && fov::within(me, at, eyes.clear))
+    }
 }
 
 /// Whether the player sees `actor`'s tile: what a log line about it, or the

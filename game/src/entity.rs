@@ -72,6 +72,8 @@ macro_rules! with_components {
                 Unwatched,
                 /// How far it sees in the dark, a lit creature, a light.
                 Eyes,
+                /// What it does at a light it sees but cannot make out.
+                Glimpse,
             ],
             state: [
                 Position, Energy, SpawnSeq, EquippedOn, Recharging, Timed, RestBudget, Quarry,
@@ -1018,6 +1020,28 @@ pub struct Eyes {
     pub dark: i32,
     pub clear: i32,
     pub far: i32,
+}
+
+/// What a creature does at a glimpse (docs/plans/darkness.md).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Reaction {
+    /// Goes to look: walks to the lit tile, with no alarm, shout or wake.
+    Approach,
+    /// Steps away from it while it is in sight.
+    Avoid,
+    /// Nothing; what a creature with no `Glimpse` does.
+    Ignore,
+}
+
+/// Creature part: how it meets a light it sees but cannot make out (a lit
+/// creature beyond `Eyes.clear`, within `far`). With `kin_lights`, it ignores
+/// the glimpse while any creature of its side on the floor holds a lit light:
+/// that light is its scout's. [Claude] draft
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Glimpse {
+    pub react: Reaction,
+    #[serde(default)]
+    pub kin_lights: bool,
 }
 
 impl Default for Eyes {
