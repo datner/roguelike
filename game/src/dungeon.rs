@@ -82,48 +82,59 @@ impl From<u32> for Amount {
     }
 }
 
-/// A line by floor: one for every floor, or lines each from its floor down to the next. None
-/// at all (the default) leaves the arrival to what the player sees (docs/plans/strata.md).
+/// A value by depth: one for every floor (a bare value), or a list `[(floor, value), ...]`, each
+/// standing from its floor down to the next. The arrival line and the walls' look are such lists.
+/// An empty list (the default) says nothing: the arrival is left to what the player sees
+/// (docs/plans/strata.md).
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(untagged)]
-pub enum Lines {
-    Every(String),
-    ByFloor(Vec<(u32, String)>),
+pub enum ByDepth<T> {
+    Every(T),
+    ByFloor(Vec<(u32, T)>),
 }
 
-impl Lines {
-    /// The line standing on `floor`; empty when none yet does.
-    pub fn at(&self, floor: u32) -> &str {
+/// The arrival line by depth.
+pub type Lines = ByDepth<String>;
+
+impl<T> ByDepth<T> {
+    /// The value standing on `floor`; `None` above a list's first floor.
+    pub fn at(&self, floor: u32) -> Option<&T> {
         match self {
-            Lines::Every(line) => line,
-            Lines::ByFloor(lines) => lines
+            ByDepth::Every(value) => Some(value),
+            ByDepth::ByFloor(values) => values
                 .iter()
                 .rev()
                 .find(|(from, _)| *from <= floor)
-                .map_or("", |(_, line)| line),
+                .map(|(_, value)| value),
         }
     }
 
     pub fn check(&self) -> Result<(), &'static str> {
         match self {
-            Lines::Every(_) => Ok(()),
-            Lines::ByFloor(lines) if lines.windows(2).any(|pair| pair[0].0 >= pair[1].0) => {
-                Err("arrival's floors must be strictly increasing")
+            ByDepth::Every(_) => Ok(()),
+            ByDepth::ByFloor(values) if values.windows(2).any(|pair| pair[0].0 >= pair[1].0) => {
+                Err("a list by depth's floors must be strictly increasing")
             }
-            Lines::ByFloor(_) => Ok(()),
+            ByDepth::ByFloor(_) => Ok(()),
         }
     }
 }
 
-impl Default for Lines {
+impl<T> Default for ByDepth<T> {
     fn default() -> Self {
-        Lines::ByFloor(Vec::new())
+        ByDepth::ByFloor(Vec::new())
     }
 }
 
 impl From<&str> for Lines {
     fn from(line: &str) -> Self {
-        Lines::Every(line.into())
+        ByDepth::Every(line.into())
+    }
+}
+
+impl From<crate::surface::Walls> for ByDepth<crate::surface::Walls> {
+    fn from(walls: crate::surface::Walls) -> Self {
+        ByDepth::Every(walls)
     }
 }
 
@@ -189,9 +200,10 @@ pub struct Dungeon {
     /// (docs/plans/fixed-lights.md).
     #[serde(default)]
     pub fixtures: Vec<Fixture>,
-    /// How its walls are drawn (docs/plans/terrain-look.md).
+    /// How its walls are drawn, by depth (docs/plans/terrain-look.md; the deep Caves' are even,
+    /// docs/plans/strata.md).
     #[serde(default)]
-    pub walls: crate::surface::Walls,
+    pub walls: ByDepth<crate::surface::Walls>,
     /// How far apart groups stand: a group's anchor is at least this many
     /// tiles from every creature already on the floor (docs/plans/longer-floors.md).
     /// 0 keeps none.
@@ -668,6 +680,7 @@ pub(crate) fn check(
         amount.check().map_err(|why| bad(why.into()))?;
     }
     dungeon.arrival.check().map_err(|why| bad(why.into()))?;
+    dungeon.walls.check().map_err(|why| bad(why.into()))?;
     check_bottoms(dungeon, blueprints).map_err(bad)?;
     check_floors_change(dungeon, blueprints).map_err(bad)?;
     Ok(())

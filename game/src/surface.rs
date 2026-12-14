@@ -15,7 +15,13 @@ pub enum Walls {
     Rock,
     /// Box-drawing lines that join their neighbours: built stone.
     Masonry,
+    /// `#` at one shade, no variation: the deep Caves' rock, as ordered as it is laid out
+    /// (docs/plans/strata.md). No new glyph, so the wrong detail stays unremarked.
+    Even,
 }
+
+/// The one shade `Walls::Even` draws at.
+const EVEN_SHADE: u8 = 92;
 
 /// A tile's still look: its glyph, and the share of its colour it draws at.
 pub(crate) struct Look {
@@ -47,7 +53,7 @@ pub(crate) fn of_place(state: &crate::state::GameState) -> (u64, Walls) {
             state
                 .blueprints
                 .dungeon(dungeon)
-                .map(|d| d.walls)
+                .and_then(|d| d.walls.at(*floor).copied())
                 .unwrap_or_default(),
         ),
     }
@@ -81,6 +87,11 @@ pub(crate) fn look(map: &Map, at: (i32, i32), salt: u64, walls: Walls) -> Option
             Walls::Masonry => Look {
                 glyph: masonry(map, at),
                 shade: 100,
+            },
+            // The middle of Rock's range, so the rock is no brighter or darker, only even.
+            Walls::Even => Look {
+                glyph: '#',
+                shade: EVEN_SHADE,
             },
         }),
         Tile::Chasm => {
@@ -245,6 +256,19 @@ mod tests {
         assert!(shades.iter().any(|&s| s != shades[0]));
         assert!(shades.iter().all(|s| (85..=100).contains(s)));
         assert_eq!(shade(1), shade(1));
+    }
+
+    #[test]
+    fn even_walls_draw_one_shade() {
+        let map = Grid::new(60, 3, Tile::Wall);
+        for salt in [0, 7, 9001] {
+            for x in 0..60 {
+                for y in 0..3 {
+                    let look = look(&map, (x, y), salt, Walls::Even).unwrap();
+                    assert_eq!((look.glyph, look.shade), ('#', EVEN_SHADE));
+                }
+            }
+        }
     }
 
     #[test]

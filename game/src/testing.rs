@@ -469,6 +469,53 @@ pub fn lay_sign(state: &mut GameState, dir: (i32, i32), reach: i32) -> Option<(i
     Some(at)
 }
 
+/// Down to `floor` of the dive with the Caves' deep as `data/` has it (docs/plans/strata.md):
+/// mirrored by `[(6, 0), (7, 90), (9, 100)]`, even walls from floor 7, figures and the stairs'
+/// approach as the curves say (the frozen `fixtures/data/` has none of it). Creatures gone and
+/// the whole floor seen: a frontend's shot of a floor whole, the symmetry being the point.
+/// `false` if the player is not on a cave floor.
+pub fn mirrored_deep(state: &mut GameState, floor: u32) -> bool {
+    let crate::dive::Place::Floor {
+        dungeon,
+        phase,
+        dive,
+        ..
+    } = state.place.clone()
+    else {
+        return false;
+    };
+    let mut dungeons: std::collections::BTreeMap<String, crate::dungeon::Dungeon> = state
+        .blueprints
+        .dungeons()
+        .map(|(key, found)| (key.to_string(), found.clone()))
+        .collect();
+    let Some(found) = dungeons.get_mut(&dungeon) else {
+        return false;
+    };
+    let crate::dungeon::Generator::Cave(params) = &mut found.generator else {
+        return false;
+    };
+    params.mirror = crate::dungeon::Amount::Curve(vec![(6, 0), (7, 90), (9, 100)]);
+    found.walls = crate::dungeon::ByDepth::ByFloor(vec![
+        (1, crate::surface::Walls::Rock),
+        (7, crate::surface::Walls::Even),
+    ]);
+    found.figures = crate::dungeon::Amount::Curve(vec![(4, 0), (5, 1), (9, 5)]);
+    found.approach_stairs = 7;
+    let Ok(blueprints) = state.blueprints.clone().with_dungeons(dungeons) else {
+        return false;
+    };
+    state.blueprints = blueprints;
+    crate::dive::go(state, dungeon, phase, dive, floor);
+    clear_creatures(state);
+    for y in 0..state.map.height {
+        for x in 0..state.map.width {
+            state.memory.seen.set(x, y, true);
+        }
+    }
+    true
+}
+
 /// Down to `floor` of the dive, its map replaced by a warren (the frozen `fixtures/data/` has
 /// none) with one barricade across a tunnel's mouth; the player stands two tiles from it with
 /// all round it seen and the creatures gone: a frontend's shot of a barricade. Returns the
@@ -487,6 +534,7 @@ pub fn lay_barricade(state: &mut GameState, floor: u32) -> Option<(i32, i32)> {
     let params = crate::CaveParams {
         wall_chance: crate::dungeon::Amount::Flat(52),
         warren: crate::dungeon::Amount::Flat(6),
+        mirror: crate::dungeon::Amount::Flat(0),
         iterations: 5,
         wall_birth: 5,
         wall_survival: 4,

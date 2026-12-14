@@ -14,6 +14,10 @@
         // Cave regions kept besides the largest and joined by tunnels: the middle is a
         // warren (docs/plans/strata.md). [Claude] draft
         warren: [(3, 0), (4, 3), (5, 6), (6, 6), (7, 0)],
+        // Chance in hundredths that a tile of the right half starts as its mirror image: the
+        // deep answers itself, faintly on 7, exactly on the bottom (docs/plans/strata.md). Below
+        // about 80 smoothing washes the mirror out. [Claude] draft
+        mirror: [(6, 0), (7, 90), (9, 100)],
         iterations: 5,
         wall_birth: 5,
         wall_survival: 4,
@@ -23,6 +27,8 @@
     // and there (docs/plans/depth.md).
     floors: 9,
     landing_every: 3,
+    // The deep's rock draws at one shade, as ordered as it is laid out (docs/plans/strata.md).
+    walls: [(1, Rock), (7, Even)],
     // Drops to the floor below: shove something in.
     chasms: [(1, 2), (6, 3), (8, 7)],
     // Deep water: shove something in to drown it (docs/plans/fights-2.md).

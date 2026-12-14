@@ -486,6 +486,7 @@ fn a_floor_logs_the_place_and_its_traces_in_one_line_the_same_each_time() {
             .unwrap()
             .arrival
             .at(1)
+            .unwrap()
             .to_string();
         state.place = crate::dive::Place::Floor {
             dungeon,

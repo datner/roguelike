@@ -75,6 +75,12 @@ pub struct CaveParams {
     /// (docs/plans/strata.md); none draws nothing, so the floor is the floor it was.
     #[serde(default)]
     pub warren: Amount,
+    /// Chance, in hundredths, that a tile of the right half starts as its left-right mirror image,
+    /// by floor (docs/plans/strata.md, the mirrored deep): at 100 the floor answers itself, so a
+    /// player who reads it knows the half they have not seen. 0 draws nothing, so the floor is the
+    /// floor it was.
+    #[serde(default)]
+    pub mirror: Amount,
     /// Smoothing passes.
     pub iterations: u32,
     /// A floor tile with at least this many wall neighbours (of 8; outside
@@ -99,12 +105,16 @@ impl CaveParams {
         }
         self.wall_chance.check()?;
         self.warren.check()?;
-        let most = match &self.wall_chance {
+        self.mirror.check()?;
+        let most = |amount: &Amount| match amount {
             Amount::Flat(value) => *value,
             Amount::Curve(points) => points.iter().map(|&(_, value)| value).max().unwrap_or(0),
         };
-        if most > 100 {
+        if most(&self.wall_chance) > 100 {
             return Err("wall_chance is in hundredths, at most 100");
+        }
+        if most(&self.mirror) > 100 {
+            return Err("mirror is in hundredths, at most 100");
         }
         if !(0.0..=1.0).contains(&self.min_floor_fraction) {
             return Err("min_floor_fraction must be between 0 and 1");
@@ -126,10 +136,11 @@ pub fn generate_cave(zone_seed: u64, params: &CaveParams, floor: u32) -> (Map, P
     // `45.0 / 100.0` is the same `f64` as `0.45`, so a flat 45 draws what 0.45 did.
     let wall_chance = f64::from(params.wall_chance.at(floor)) / 100.0;
     let warren = params.warren.at(floor);
+    let mirror = params.mirror.at(floor);
     let wanted = params.min_floor_fraction * f64::from(params.width * params.height);
     let attempt = |n| {
         let mut rng = Pcg64::new(u128::from(mix(zone_seed, n)), stream::MAP);
-        let (map, floor) = cave_attempt(&mut rng, params, wall_chance, warren);
+        let (map, floor) = cave_attempt(&mut rng, params, wall_chance, warren, mirror);
         (floor, map, rng)
     };
     let mut best = attempt(0);
@@ -145,19 +156,34 @@ pub fn generate_cave(zone_seed: u64, params: &CaveParams, floor: u32) -> (Map, P
     (best.1, best.2)
 }
 
-/// One try: random fill, smoothing, then the largest region kept (and `warren` more, joined).
-/// Returns the map and its floor count (at least 1).
+/// One try: random fill, the right half mirrored with chance `mirror` in hundredths, smoothing,
+/// then the largest region kept (and `warren` more, joined). Returns the map and its floor count
+/// (at least 1).
 fn cave_attempt(
     rng: &mut Pcg64,
     params: &CaveParams,
     wall_chance: f64,
     warren: u32,
+    mirror: u32,
 ) -> (Map, usize) {
     let mut map = Grid::new(params.width, params.height, Tile::Wall);
     for y in 1..params.height - 1 {
         for x in 1..params.width - 1 {
             if rng.random_range(0.0..1.0) >= wall_chance {
                 map.set(x, y, Tile::Floor);
+            }
+        }
+    }
+    // Before smoothing, which treats left and right alike, so an exact mirror stays one.
+    if mirror > 0 {
+        for y in 1..params.height - 1 {
+            for x in params.width / 2..params.width - 1 {
+                let twin = params.width - 1 - x;
+                if rng.random_range(0..100) < mirror
+                    && let Some(&tile) = map.get(twin, y)
+                {
+                    map.set(x, y, tile);
+                }
             }
         }
     }
@@ -510,6 +536,67 @@ pub(crate) mod tests {
         }
     }
 
+    fn mirrored(mirror: u32) -> CaveParams {
+        CaveParams {
+            mirror: Amount::Flat(mirror),
+            ..test_cave()
+        }
+    }
+
+    #[test]
+    fn at_mirror_100_a_cave_is_its_own_mirror_image() {
+        for seed in 0..20 {
+            let (map, _) = generate_cave(seed, &mirrored(100), 1);
+            for y in 0..map.height {
+                for x in 0..map.width {
+                    assert_eq!(
+                        map.get(x, y),
+                        map.get(map.width - 1 - x, y),
+                        "seed {seed} at ({x}, {y})"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn at_mirror_0_a_cave_is_the_cave_it_was() {
+        let absent = ron::from_str::<CaveParams>(
+            "(wall_chance: 45, iterations: 5, wall_birth: 5, wall_survival: 4, min_floor_fraction: 0.35)",
+        )
+        .unwrap();
+        let by_curve = CaveParams {
+            mirror: Amount::Curve(vec![(6, 0), (7, 90), (9, 100)]),
+            ..absent.clone()
+        };
+        for seed in 0..10 {
+            let (a, rng_a) = generate_cave(seed, &absent, 1);
+            let (b, rng_b) = generate_cave(seed, &mirrored(0), 1);
+            let (c, rng_c) = generate_cave(seed, &by_curve, 6);
+            assert_eq!(a.cells(), b.cells());
+            assert_eq!(a.cells(), c.cells());
+            assert_eq!(rng_a, rng_b);
+            assert_eq!(rng_a, rng_c);
+        }
+    }
+
+    #[test]
+    fn a_partial_mirror_is_between_none_and_whole() {
+        let matching = |map: &Map| {
+            (0..map.height)
+                .flat_map(|y| (0..map.width).map(move |x| (x, y)))
+                .filter(|&(x, y)| map.get(x, y) == map.get(map.width - 1 - x, y))
+                .count()
+        };
+        let (none, half) = (0..10).fold((0, 0), |(none, half), seed| {
+            (
+                none + matching(&generate_cave(seed, &mirrored(0), 1).0),
+                half + matching(&generate_cave(seed, &mirrored(90), 1).0),
+            )
+        });
+        assert!(half > none, "{half} > {none}");
+    }
+
     /// A warren floor with at least one tunnel mouth.
     fn a_warren_floor() -> Map {
         (0..40)
@@ -557,6 +644,7 @@ pub(crate) mod tests {
         CaveParams {
             wall_chance: Amount::Flat(45),
             warren: Amount::Flat(0),
+            mirror: Amount::Flat(0),
             iterations: 5,
             wall_birth: 5,
             wall_survival: 4,

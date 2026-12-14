@@ -170,9 +170,11 @@ pub(crate) fn build(
     let figures = found.figures.at(floor);
     let approach_stairs = found.approach_stairs > 0 && floor >= found.approach_stairs;
     let mut halls = Vec::new();
-    if (figures > 0 || approach_stairs)
-        && matches!(found.generator, crate::dungeon::Generator::Cave(_))
+    if let crate::dungeon::Generator::Cave(params) = &found.generator
+        && (figures > 0 || approach_stairs)
     {
+        // On an exactly mirrored floor the halls answer each other too.
+        let mirror = params.mirror.at(floor) >= 100;
         let laid = crate::figure::dig(
             &mut map,
             &mut map_stream,
@@ -180,6 +182,7 @@ pub(crate) fn build(
             arrival,
             stairs,
             approach_stairs,
+            mirror,
         );
         stairs = laid.stairs;
         halls = laid.halls;

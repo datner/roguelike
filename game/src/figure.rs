@@ -86,6 +86,11 @@ struct Hall {
 /// the next drawn: the candidates are listed in full, so there is no unbounded
 /// retry. Draws nothing when `count` is 0 and `approach_stairs` is false, so a
 /// floor with no figure is the floor it was.
+///
+/// With `mirror` (a floor mirrored exactly, docs/plans/strata.md) halls are laid
+/// in pairs: each with its left-right twin, or neither when the twin does not
+/// fit, and a pair counts two toward `count`. The twin draws nothing, so the
+/// stream moves as it would for one hall.
 pub(crate) fn dig(
     map: &mut Map,
     rng: &mut Pcg64,
@@ -93,6 +98,7 @@ pub(crate) fn dig(
     arrival: (i32, i32),
     stairs: Option<(i32, i32)>,
     approach_stairs: bool,
+    mirror: bool,
 ) -> Laid {
     let mut laid = Laid {
         stairs,
@@ -112,22 +118,81 @@ pub(crate) fn dig(
             to: End::Stairs,
         });
     }
-    let keep: Vec<(i32, i32)> = std::iter::once(arrival).chain(laid.stairs).collect();
-    for _ in 0..count {
+    let mut keep: Vec<(i32, i32)> = std::iter::once(arrival).chain(laid.stairs).collect();
+    // A pair's halls are each other's image, so each keeps clear of the other's
+    // keep too: the arrival and stairs are placed as on any floor, not mirrored.
+    if mirror {
+        let flipped: Vec<_> = keep.iter().map(|&(x, y)| (map.width - 1 - x, y)).collect();
+        keep.extend(flipped);
+    }
+    let draws = if mirror { count.div_ceil(2) } else { count };
+    for _ in 0..draws {
         let furnish = [Furnish::Pillars, Furnish::Pool, Furnish::Bare][rng.random_range(0..3)];
-        let Some(hall) = hall(map, rng, &keep, furnish) else {
+        let Some(hall) = hall(map, rng, &keep, furnish, mirror) else {
             continue;
         };
-        for &(tile, at) in &hall.tiles {
-            map.set(at.0, at.1, tile);
+        let mut halls = vec![hall];
+        if mirror {
+            let Some(twin) = twin(map, &keep, &halls[0]) else {
+                continue;
+            };
+            halls.push(twin);
         }
-        laid.approaches.push(Approach {
-            tiles: hall.approach,
-            to: End::Hall(laid.halls.len()),
-        });
-        laid.halls.push(hall.disc);
+        for hall in halls {
+            for &(tile, at) in &hall.tiles {
+                map.set(at.0, at.1, tile);
+            }
+            laid.approaches.push(Approach {
+                tiles: hall.approach,
+                to: End::Hall(laid.halls.len()),
+            });
+            laid.halls.push(hall.disc);
+        }
     }
     laid
+}
+
+/// `hall`'s left-right mirror image on `map` (not yet dug), if it fits as the
+/// hall did: its disc and the rock round it solid and clear of `keep`, apart
+/// from `hall` itself, and its approach cut through rock to cave floor. On an
+/// exactly mirrored floor it fits unless the arrival, the stairs or the other
+/// hall is in its way.
+fn twin(map: &Map, keep: &[(i32, i32)], hall: &Hall) -> Option<Hall> {
+    let flip = |(x, y): (i32, i32)| (map.width - 1 - x, y);
+    let disc: Vec<(i32, i32)> = hall.disc.iter().map(|&at| flip(at)).collect();
+    let approach: Vec<(i32, i32)> = hall.approach.iter().map(|&at| flip(at)).collect();
+    let near_original = |(x, y): (i32, i32)| {
+        hall.tiles
+            .iter()
+            .any(|&(_, (hx, hy))| (hx - x).abs().max((hy - y).abs()) <= 1)
+    };
+    let rock = |at: (i32, i32)| {
+        inside(map, at) && is(map, at, Tile::Wall) && clear_of(keep, at) && !near_original(at)
+    };
+    // The rock round the disc, one tile out, as `hall` asked of the original.
+    let ring_out = disc.iter().flat_map(|&(x, y)| {
+        DIRS4
+            .iter()
+            .map(move |&(dx, dy)| (x + dx, y + dy))
+            .filter(|at| !approach.contains(at))
+    });
+    let solid = disc.iter().copied().chain(ring_out).all(rock);
+    let cut = approach.iter().all(|&at| rock(at));
+    let joined = approach.iter().any(|&(x, y)| {
+        DIRS4.iter().any(|&(dx, dy)| {
+            let at = (x + dx, y + dy);
+            is(map, at, Tile::Floor) && !disc.contains(&at) && !approach.contains(&at)
+        })
+    });
+    (solid && cut && joined).then(|| Hall {
+        tiles: hall
+            .tiles
+            .iter()
+            .map(|&(tile, at)| (tile, flip(at)))
+            .collect(),
+        disc,
+        approach,
+    })
 }
 
 /// One figure laid on `map` whatever the dungeon says: 0 a hall with pillars,
@@ -146,7 +211,7 @@ pub(crate) fn lay(
             .flat_map(|y| (0..map.width).map(move |x| (x, y)))
             .find(|&(x, y)| map.get(x, y) == Some(&Tile::StairsDown));
         let arrival = keep.first().copied().unwrap_or((0, 0));
-        let laid = dig(map, rng, 0, arrival, stairs, true);
+        let laid = dig(map, rng, 0, arrival, stairs, true, false);
         return laid
             .approaches
             .into_iter()
@@ -158,7 +223,7 @@ pub(crate) fn lay(
     } else {
         Furnish::Pool
     };
-    let Some(hall) = hall(map, rng, keep, furnish) else {
+    let Some(hall) = hall(map, rng, keep, furnish, false) else {
         return Vec::new();
     };
     for &(tile, at) in &hall.tiles {
@@ -234,13 +299,22 @@ fn ring(p: i32) -> Vec<(i32, i32)> {
 
 /// A disc of floor cut whole into solid rock, with rock all round it, holding
 /// what `furnish` says, and its approach, 2 or 3 wide from its rim straight to
-/// the nearest cave floor. `None` when no spot has room.
-fn hall(map: &Map, rng: &mut Pcg64, keep: &[(i32, i32)], furnish: Furnish) -> Option<Hall> {
+/// the nearest cave floor. `None` when no spot has room. With `left`, the hall
+/// and its approach stay in the map's left half, clear of the middle, so its
+/// mirror image never meets it (`twin`).
+fn hall(
+    map: &Map,
+    rng: &mut Pcg64,
+    keep: &[(i32, i32)],
+    furnish: Furnish,
+    left: bool,
+) -> Option<Hall> {
     let r = rng.random_range(HALL_RADIUS);
+    let inside = |at: (i32, i32)| inside(map, at) && (!left || at.0 < map.width / 2 - 2);
     let solid = |(cx, cy): (i32, i32)| {
         disc(r + 1).all(|(dx, dy)| {
             let at = (cx + dx, cy + dy);
-            inside(map, at) && is(map, at, Tile::Wall) && clear_of(keep, at)
+            inside(at) && is(map, at, Tile::Wall) && clear_of(keep, at)
         })
     };
     // From the rim straight out until the cave: the run of rock between.
@@ -251,7 +325,7 @@ fn hall(map: &Map, rng: &mut Pcg64, keep: &[(i32, i32)], furnish: Furnish) -> Op
                 let rim = (cx + dir.0 * (r + 1), cy + dir.1 * (r + 1));
                 (0..=HALL_REACH)
                     .map(|step| (rim.0 + dir.0 * step, rim.1 + dir.1 * step))
-                    .take_while(|&at| inside(map, at) && clear_of(keep, at))
+                    .take_while(|&at| inside(at) && clear_of(keep, at))
                     .position(|at| is(map, at, Tile::Floor))
                     .and_then(|run| i32::try_from(run).ok())
                     .filter(|&run| run > 0)
@@ -278,7 +352,7 @@ fn hall(map: &Map, rng: &mut Pcg64, keep: &[(i32, i32)], furnish: Furnish) -> Op
     let start = (rim.0 - dir.0 - side.0, rim.1 - dir.1 - side.1);
     let mut approach = band(map, start, dir, run + 1, width);
     // The line was checked clear; its outer lanes may come one tile nearer.
-    approach.retain(|&(_, at)| clear_of(keep, at));
+    approach.retain(|&(_, at)| clear_of(keep, at) && inside(at));
     tiles.extend(approach.iter().copied());
     // Pillars and pool last, so they stand over the disc's floor.
     let at_centre = |(dx, dy): (i32, i32), tile| (tile, (cx + dx, cy + dy));
@@ -438,6 +512,7 @@ mod tests {
                 base.arrival,
                 Some(stairs(&base)),
                 true,
+                false,
             );
             assert!(laid.approaches.len() >= laid.halls.len(), "seed {seed}");
             for approach in &laid.approaches {
@@ -490,7 +565,7 @@ mod tests {
             let base = floor(seed, &caves(0.into()));
             let keep = [base.arrival, stairs(&base)];
             let mut rng = base.map_stream.clone();
-            let Some(hall) = hall(&base.map, &mut rng, &keep, Furnish::Pool) else {
+            let Some(hall) = hall(&base.map, &mut rng, &keep, Furnish::Pool, false) else {
                 continue;
             };
             pools += 1;
@@ -585,6 +660,39 @@ mod tests {
             assert_eq!(a.map, b.map, "seed {seed}");
             assert_eq!(a.map_stream, b.map_stream, "seed {seed}: nothing drawn");
         }
+    }
+
+    #[test]
+    fn at_mirror_100_every_figure_has_its_twin() {
+        let mut pairs = 0;
+        for seed in 0..20 {
+            let mut dungeon = caves(4.into());
+            if let crate::dungeon::Generator::Cave(params) = &mut dungeon.generator {
+                params.mirror = 100.into();
+            }
+            let built = floor(seed, &dungeon);
+            let width = built.map.width;
+            let sorted = |tiles: &[(i32, i32)], flip: bool| {
+                let mut tiles: Vec<_> = tiles
+                    .iter()
+                    .map(|&(x, y)| if flip { (width - 1 - x, y) } else { (x, y) })
+                    .collect();
+                tiles.sort_unstable();
+                tiles
+            };
+            let halls: Vec<_> = built.halls.iter().map(|hall| sorted(hall, false)).collect();
+            assert_eq!(halls.len() % 2, 0, "seed {seed}: halls in pairs");
+            for hall in &built.halls {
+                assert!(
+                    halls.contains(&sorted(hall, true)),
+                    "seed {seed}: a hall's mirror image is a hall"
+                );
+            }
+            pairs += halls.len() / 2;
+        }
+        // The open test cave has little solid rock: unmirrored, two draws a floor
+        // lay about 15 halls over these seeds.
+        assert!(pairs >= 6, "mirrored halls fit: {pairs} pairs");
     }
 
     #[test]

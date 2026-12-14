@@ -14,7 +14,7 @@ use crate::testing::{
 use super::*;
 
 /// Every shot, in the order they render.
-const SHOTS: [&str; 59] = [
+const SHOTS: [&str; 61] = [
     "menu",
     "origins",
     "play",
@@ -50,6 +50,8 @@ const SHOTS: [&str; 59] = [
     "figure-pool",
     "figure-stairs",
     "barricade",
+    "mirror-7",
+    "mirror-9",
     "camp",
     "slide",
     "blow",
@@ -324,6 +326,42 @@ fn figure_scene(name: &str, kind: usize) -> Harness<'static, App> {
     harness.state_mut().effects.still = true;
     harness.step();
     harness
+}
+
+/// One map tile of a `mirror_sheet`, in pixels.
+const MIRROR_TILE: u32 = 6;
+
+/// The Caves' floor `floor` whole (docs/plans/strata.md, the mirrored deep), all of it seen and
+/// its creatures gone, as the game renders it (`render_view` over the whole floor), each tile a
+/// `MIRROR_TILE` square of its glyph's colour (its ground's where it has no glyph): the floor at
+/// once, so whether one half answers the other can be judged. 7 is faintly mirrored, 9 exactly.
+fn mirror_sheet(floor: u32) -> RgbaImage {
+    let setup = setup(&format!("shot-mirror-{floor}"));
+    let mut state = first_floor(&setup);
+    assert!(
+        game::testing::mirrored_deep(&mut state, floor),
+        "a cave floor"
+    );
+    let (w, h) = (state.map.width, state.map.height);
+    // A viewport the floor's size shows it whole whatever the player's place.
+    let cells = game::render_view(&state, w, h);
+    let mut image = RgbaImage::new(w as u32 * MIRROR_TILE, h as u32 * MIRROR_TILE);
+    for y in 0..h {
+        for x in 0..w {
+            let Some(cell) = cells.get(x, y) else {
+                continue;
+            };
+            let colour = if cell.glyph == ' ' { cell.bg } else { cell.fg };
+            let game::Rgb(r, g, b) = colour;
+            let (px, py) = (x as u32 * MIRROR_TILE, y as u32 * MIRROR_TILE);
+            for dy in 0..MIRROR_TILE {
+                for dx in 0..MIRROR_TILE {
+                    image.put_pixel(px + dx, py + dy, image::Rgba([r, g, b, 255]));
+                }
+            }
+        }
+    }
+    image
 }
 
 /// A barricade (docs/plans/strata.md) across a tunnel's mouth on the Caves' fifth floor, the
@@ -1358,6 +1396,8 @@ fn shoot(dir: &Path, name: &str, region: (f32, f32, f32, f32), check: bool) -> R
             "grow" => grow_sheet(),
             "vanish" => vanish_sheet(),
             "opening" => opening_sheet(),
+            "mirror-7" => mirror_sheet(7),
+            "mirror-9" => mirror_sheet(9),
             "ripple" => ripple_sheet(),
             "scene-narrate" | "scene-say" | "scene-walk" => scene_shot(name),
             "notice-idea" | "notice-sign" => notice_shot(name),
