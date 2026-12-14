@@ -3,7 +3,7 @@ title: strata
 permalink: roguelike/plans/strata
 type: plan
 status: open
-open_slices: 3
+open_slices: 2
 ---
 
 # Plan: strata
