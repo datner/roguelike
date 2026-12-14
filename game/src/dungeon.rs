@@ -639,6 +639,37 @@ pub(crate) fn check(
     }
     dungeon.arrival.check().map_err(|why| bad(why.into()))?;
     check_bottoms(dungeon, blueprints).map_err(bad)?;
+    check_floors_change(dungeon, blueprints).map_err(bad)?;
+    Ok(())
+}
+
+/// Every floor from the second down places a different set of kinds than the floor above, in
+/// every phase (docs/plans/strata.md): a tuning pass that flattens a curve would otherwise bring
+/// back floors that repeat, unseen.
+fn check_floors_change(dungeon: &Dungeon, blueprints: &Blueprints) -> Result<(), String> {
+    // A dungeon with no encounters has no kinds to change.
+    if dungeon.encounters.is_empty() {
+        return Ok(());
+    }
+    for phase in blueprints.phases() {
+        let kinds = |floor: u32| {
+            dungeon
+                .encounters
+                .iter()
+                .filter(|e| e.stands_on(dungeon, &phase.key, floor) && e.count.at(floor) > 0)
+                .flat_map(|e| e.members.iter().map(|m| m.blueprint.as_str()))
+                .collect::<std::collections::BTreeSet<_>>()
+        };
+        for floor in 2..=dungeon.floors {
+            if kinds(floor) == kinds(floor - 1) {
+                return Err(format!(
+                    "floor {floor} places the same kinds as floor {} in phase {:?}",
+                    floor - 1,
+                    phase.key
+                ));
+            }
+        }
+    }
     Ok(())
 }
 
@@ -718,10 +749,14 @@ pub(crate) mod tests {
             vaults: 0.into(),
             fixtures: Vec::new(),
             walls: Default::default(),
-            encounters: vec![Encounter {
-                count: Amount::Curve(vec![(1, 6), (9, 14)]),
-                ..Encounter::of(&[("Goblin", 1)], 6)
-            }],
+            encounters: vec![
+                Encounter {
+                    // None on the bottom, so a guardian there changes its kinds.
+                    count: Amount::Curve(vec![(1, 6), (8, 13), (9, 0)]),
+                    ..Encounter::of(&[("Goblin", 1)], 6)
+                },
+                every_second_floor(),
+            ],
             items: vec![Scatter {
                 count: 5.into(),
                 phases: Vec::new(),
@@ -730,6 +765,45 @@ pub(crate) mod tests {
             }],
             spacing: 0,
         }
+    }
+
+    /// A shaman on every even floor, so each floor's kinds differ from the one above's (the
+    /// load check). Never on the first floor, which tests read as goblins only.
+    pub(crate) fn every_second_floor() -> Encounter {
+        Encounter {
+            count: Amount::Curve(vec![
+                (1, 0),
+                (2, 1),
+                (3, 0),
+                (4, 1),
+                (5, 0),
+                (6, 1),
+                (7, 0),
+                (8, 1),
+                (9, 0),
+            ]),
+            ..Encounter::of(&[("GoblinShaman", 1)], 1)
+        }
+    }
+
+    #[test]
+    fn every_floor_of_the_caves_changes_its_kinds() {
+        let blueprints = Blueprints::load(&crate::testkit::data()).unwrap();
+        let caves = blueprints.dungeon("Caves").expect("the caves ship");
+        check_floors_change(caves, &blueprints).unwrap();
+    }
+
+    #[test]
+    fn a_dungeon_whose_floors_repeat_fails_the_check() {
+        let dungeon = Dungeon {
+            encounters: vec![Encounter::of(&[("Goblin", 1)], 2)],
+            items: vec![],
+            ..test_dungeon()
+        };
+        assert!(matches!(
+            load(dungeon),
+            Err(BlueprintError::BadDungeon { why, .. }) if why.contains("same kinds")
+        ));
     }
 
     #[test]
@@ -1046,7 +1120,8 @@ pub(crate) mod tests {
     }
 
     /// A new game on a dungeon of exactly `encounters`.
-    fn game_with(seed: u64, encounters: Vec<Encounter>) -> crate::state::GameState {
+    fn game_with(seed: u64, mut encounters: Vec<Encounter>) -> crate::state::GameState {
+        encounters.push(every_second_floor());
         let dungeon = Dungeon {
             encounters,
             items: Vec::new(),

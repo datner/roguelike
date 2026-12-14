@@ -3,7 +3,7 @@ title: strata
 permalink: roguelike/plans/strata
 type: plan
 status: open
-open_slices: 2
+open_slices: 1
 ---
 
 # Plan: strata
@@ -88,7 +88,7 @@ Writes: `game/src/figure.rs` (new), `game/src/dive.rs`, `game/src/dungeon.rs`, `
 
 Done when: the four tests pass, the deep-floor shot is committed and named in the hand-back, `scripts/shots.sh --check` and `scripts/check.sh --changed` are green, the slice is marked done and committed.
 
-### 3. The Caves descend — open (development)
+### 3. The Caves descend — done (development)
 
 Needs: 1, 2
 Task: T39

@@ -41,7 +41,7 @@
         (members: [(blueprint: "Goblin", count: 2)], count: 2, asleep: true),
         (members: [(blueprint: "Goblin")], count: [(3, 1), (9, 7)]),
         // One patrols each floor: resting in the open can be found.
-        (members: [(blueprint: "GoblinScout")], count: 1),
+        (members: [(blueprint: "GoblinScout")], count: [(1, 1), (2, 0), (3, 1), (4, 0), (5, 1), (6, 0), (7, 1), (8, 0), (9, 1)]),
         // The first floor teaches the bump; range comes on the second. The
         // archer stands behind its goblins.
         (members: [(blueprint: "Goblin"), (blueprint: "GoblinArcher")], count: [(2, 1)], at: Edge),

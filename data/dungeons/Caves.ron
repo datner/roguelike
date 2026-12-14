@@ -8,9 +8,9 @@
 // moves nothing placed before it.
 (
     name: "the Caves",
-    arrival: "Stone and standing water.",
+    arrival: [(1, "Stone and standing water."), (4, "Stacked stone and old smoke."), (7, "Wide halls. The water lies still.")],
     generator: Cave(
-        wall_chance: 45,
+        wall_chance: [(1, 44), (5, 50), (8, 42)],
         iterations: 5,
         wall_birth: 5,
         wall_survival: 4,
@@ -21,15 +21,15 @@
     floors: 9,
     landing_every: 3,
     // Drops to the floor below: shove something in.
-    chasms: 4,
+    chasms: [(1, 2), (6, 3), (8, 7)],
     // Deep water: shove something in to drown it (docs/plans/fights-2.md).
-    water: 3,
+    water: [(1, 2), (9, 8)],
     // Tall grass: hides what stands in it, and burns.
-    grass: 6,
+    grass: [(1, 8), (3, 4), (5, 0)],
     // Rubble: a step onto it costs double (docs/plans/fights-2.md).
-    rubble: 4,
+    rubble: [(1, 2), (5, 8), (8, 2)],
     // Boulders: cover from missiles for whoever stands behind one.
-    boulders: 8,
+    boulders: [(1, 8), (9, 4)],
     // Figures (docs/plans/strata.md): rock laid out to a rule, from floor 5
     // down; a round chamber, a colonnade or a straight way. [Claude] draft
     figures: [(4, 0), (5, 1), (9, 5)],
@@ -40,34 +40,34 @@
     // (`Sleeps`) asleep. `count` groups on each floor: a number, or a curve
     // (zero before its first point, the last value after its last).
     encounters: [
-        // A goblin pack, and the stragglers who join it deeper.
-        (members: [(blueprint: "Goblin", count: 2)], count: 1, asleep: true),
-        (members: [(blueprint: "Goblin")], count: [(3, 1), (9, 7)]),
-        // One patrols each floor: resting in the open can be found.
-        (members: [(blueprint: "GoblinScout")], count: 1),
+        // Every floor changes (docs/plans/strata.md; curves [Claude] draft, tuned in slice 4):
+        // each floor has a kind that enters or leaves, which the load check holds.
+        // A goblin pack, thinning out deep; a scout patrols: resting in the open can be found.
+        (members: [(blueprint: "Goblin", count: 2)], count: [(1, 1), (5, 2), (7, 1), (8, 0)], asleep: true),
+        (members: [(blueprint: "GoblinScout")], count: [(1, 1), (7, 1), (8, 0)]),
         // The first floor teaches the bump; range comes on the second. The
         // archer stands behind its goblins.
-        (members: [(blueprint: "Goblin"), (blueprint: "GoblinArcher")], count: [(2, 1), (9, 8)], at: Edge),
+        (members: [(blueprint: "Goblin"), (blueprint: "GoblinArcher")], count: [(2, 1), (5, 2), (7, 1), (8, 0)], at: Edge),
         // A rat pack: fast and many, for a corridor or an area to answer.
-        (members: [(blueprint: "Rat", count: 3)], count: [(1, 1), (9, 9)], at: Den, asleep: true),
-        // Beasts (docs/plans/dungeon-identity.md; counts [Claude] draft): a bear holds its den
-        // and is awake, a boar pair charges from floor 3, an ape sleeps in a den from floor 4.
-        (members: [(blueprint: "CaveBear")], count: [(2, 1)], at: Den),
-        (members: [(blueprint: "Boar", count: 2)], count: [(3, 1), (9, 7)]),
-        (members: [(blueprint: "CaveApe")], count: [(4, 1)], at: Den, asleep: true),
+        (members: [(blueprint: "Rat", count: 3)], count: [(1, 2), (3, 1), (4, 1), (5, 0)], at: Den, asleep: true),
+        // Beasts (docs/plans/dungeon-identity.md): a bear holds its den and is awake, a boar
+        // pair charges, an ape sleeps in a den; they rise and hold the deep.
+        (members: [(blueprint: "CaveBear")], count: [(3, 1), (9, 2)], at: Den),
+        (members: [(blueprint: "Boar", count: 2)], count: [(6, 1), (9, 2)]),
+        (members: [(blueprint: "CaveApe")], count: [(7, 1), (9, 1)], at: Den, asleep: true),
         // Deeper is newer: below the first landing, kinds the shallows lack.
         // The Embers have them from the top (below).
-        (members: [(blueprint: "GoblinBrute"), (blueprint: "Goblin")], count: [(4, 1)], phases: ["Stillness", "Rime", "Tempest", "Mire"], asleep: true),
-        (members: [(blueprint: "Goblin"), (blueprint: "GoblinShaman")], count: [(5, 1)], phases: ["Stillness", "Rime", "Tempest", "Mire"], at: Grass),
+        (members: [(blueprint: "GoblinBrute"), (blueprint: "Goblin")], count: [(4, 1), (6, 2), (8, 1), (9, 0)], phases: ["Stillness", "Rime", "Tempest", "Mire"], asleep: true),
+        (members: [(blueprint: "Goblin"), (blueprint: "GoblinShaman")], count: [(5, 1), (7, 1), (8, 0)], phases: ["Stillness", "Rime", "Tempest", "Mire"]),
         // In the Embers a war party prowls the caves, and shamans stand alone.
-        (members: [(blueprint: "GoblinBrute"), (blueprint: "Goblin")], count: 1, phases: ["Embers"], asleep: true),
-        (members: [(blueprint: "GoblinShaman")], count: 2, phases: ["Embers"]),
+        (members: [(blueprint: "GoblinBrute"), (blueprint: "Goblin")], count: [(1, 1), (9, 2)], phases: ["Embers"], asleep: true),
+        (members: [(blueprint: "GoblinShaman")], count: [(4, 1), (9, 2)], phases: ["Embers"]),
         // Each phase's natives (docs/plans/phases.md): they shrug off its
         // element and deal it.
-        (members: [(blueprint: "EmberImp", count: 2)], count: 1, phases: ["Embers"]),
-        (members: [(blueprint: "RimeWisp", count: 3)], count: 1, phases: ["Rime"]),
-        (members: [(blueprint: "StormHawk", count: 2)], count: 1, phases: ["Tempest"]),
-        (members: [(blueprint: "BogCrawler", count: 2)], count: 1, phases: ["Mire"]),
+        (members: [(blueprint: "EmberImp", count: 2)], count: [(1, 1), (9, 3)], phases: ["Embers"]),
+        (members: [(blueprint: "RimeWisp", count: 3)], count: [(1, 1), (9, 3)], phases: ["Rime"]),
+        (members: [(blueprint: "StormHawk", count: 2)], count: [(1, 1), (9, 3)], phases: ["Tempest"]),
+        (members: [(blueprint: "BogCrawler", count: 2)], count: [(1, 1), (9, 3)], phases: ["Mire"]),
         // The bottom's guardian, one per phase (docs/plans/bottoms.md): awake,
         // alone, on the last floor only. Listed last, so a floor above is as it was.
         (members: [(blueprint: "StandingFigure")], count: 1, phases: ["Stillness"], bottom: true),
@@ -101,8 +101,8 @@
     ],
     // Fixtures (docs/plans/fixed-lights.md): goblin fires. [Claude] draft
     fixtures: [
-        (blueprint: "MountedTorch", count: 2, at: Wall),
-        (blueprint: "Campfire", count: 1, at: Clear),
+        (blueprint: "MountedTorch", count: [(1, 2), (5, 4), (8, 0)], at: Wall),
+        (blueprint: "Campfire", count: [(1, 1), (5, 2), (7, 0)], at: Clear),
     ],
     vaults: 1, // [Claude] draft
     spacing: 8,
