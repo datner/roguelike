@@ -13,14 +13,12 @@ use hecs::Entity;
 use serde::{Deserialize, Serialize};
 
 use crate::ai;
+use crate::command::Wait;
 use crate::command::{Command, reject_input};
-use crate::command::{Move, Wait};
 use crate::cost::TICKS_PER_TURN;
 use crate::entity::{Dead, Energy, SpawnSeq, Speed};
-use crate::equipment::equipped;
 use crate::input::PlayerAction;
 use crate::state::GameState;
-use crate::view::{carried, castable, held};
 
 #[derive(
     Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
@@ -113,195 +111,15 @@ pub(crate) enum Step {
     Idle,
 }
 
-/// Whether the wait key draws instead: a ready launcher, a hostile in view,
-/// and the player not already drawn.
-fn waiting_draws(state: &GameState) -> bool {
-    crate::ranged::ready_fire(state, state.player).is_ok()
-        && !crate::ranged::drawn(state, state.player)
-        && !crate::ai::sighted(state).is_empty()
-}
-
-/// `item` among `things`, or `not` logged and `None`: the one shape every item
-/// a player action names goes through.
-fn find_or(
-    state: &mut GameState,
-    item: crate::view::ItemRef,
-    things: Vec<Entity>,
-    not: &str,
-) -> Option<Entity> {
-    let found = item.find(&state.world, &things);
-    if found.is_none() {
-        state.log.push(not);
-    }
-    found
-}
-
 /// Applies the player's action as a command for `state.player`, recomputes
 /// their field of view once it has fully resolved, then runs the world until
-/// the player is ready to act again (or the game ends). Input refused by
-/// `command::reject_input` does none of that.
+/// the player is ready to act again (or the game ends). An action that names
+/// what the player lacks (`resolve::command`), or input refused by
+/// `command::reject_input`, does none of that.
 pub fn take_turn(state: &mut GameState, action: PlayerAction) {
-    let player = state.player;
-    let command = match action {
-        PlayerAction::Move(dir) => Command::from(Move { actor: player, dir }),
-        // Holding still with a bow is aiming (docs/plans/ranged.md): the wait key
-        // draws when a launcher is ready, a hostile is in view and no draw holds.
-        PlayerAction::Wait if waiting_draws(state) => Command::from(crate::verbs::Draw(player)),
-        PlayerAction::Wait => Command::from(Wait { actor: player }),
-        PlayerAction::Draw => Command::from(crate::verbs::Draw(player)),
-        PlayerAction::PickUp => Command::from(crate::verbs::PickUp(player)),
-        PlayerAction::Drop(item) => {
-            let Some(item) = find_or(state, item, carried(state), "You do not carry that.") else {
-                return;
-            };
-            Command::from(crate::verbs::Drop {
-                actor: player,
-                item,
-            })
-        }
-        PlayerAction::Equip { item, part } => {
-            let Some(item) = find_or(state, item, carried(state), "You do not carry that.") else {
-                return;
-            };
-            Command::from(crate::verbs::Equip {
-                actor: player,
-                item,
-                part,
-            })
-        }
-        PlayerAction::Unequip(item) => {
-            let worn: Vec<_> = equipped(&state.world, player)
-                .into_iter()
-                .map(|(item, _)| item)
-                .collect();
-            let Some(item) = find_or(state, item, worn, "You do not have that equipped.") else {
-                return;
-            };
-            Command::from(crate::verbs::Unequip {
-                actor: player,
-                item,
-            })
-        }
-        PlayerAction::Fire { at } => crate::ranged::Fire { actor: player, at }.into(),
-        PlayerAction::Nock(arrow) | PlayerAction::Quiver(arrow) => {
-            let Some(found) = find_or(state, arrow, carried(state), "You do not carry that.")
-            else {
-                return;
-            };
-            if matches!(action, PlayerAction::Nock(_)) {
-                Command::from(crate::verbs::Nock {
-                    actor: player,
-                    arrow: found,
-                })
-            } else {
-                Command::from(crate::verbs::Quiver {
-                    actor: player,
-                    arrow: found,
-                })
-            }
-        }
-        PlayerAction::Cast { spell, at } => {
-            let Some(spell) = find_or(state, spell, castable(state), "You don't know that spell.")
-            else {
-                return;
-            };
-            Command::from(crate::spell::Cast {
-                actor: player,
-                spell,
-                at,
-            })
-        }
-        PlayerAction::Perform { technique, at } => {
-            let known = crate::technique::known(&state.world, player);
-            let Some(technique) =
-                find_or(state, technique, known, "You don't know that technique.")
-            else {
-                return;
-            };
-            Command::from(crate::technique::Perform {
-                actor: player,
-                technique,
-                at,
-            })
-        }
-        PlayerAction::Study(item) => {
-            let Some(item) = find_or(state, item, carried(state), "You do not carry that.") else {
-                return;
-            };
-            Command::from(crate::verbs::Study {
-                actor: player,
-                item,
-            })
-        }
-        PlayerAction::Salvage(item) => {
-            let Some(item) = find_or(state, item, carried(state), "You do not carry that.") else {
-                return;
-            };
-            Command::from(crate::verbs::Salvage {
-                actor: player,
-                item,
-            })
-        }
-        PlayerAction::Use(item) => {
-            let Some(item) = find_or(state, item, carried(state), "You do not carry that.") else {
-                return;
-            };
-            if !state.world.satisfies::<&crate::entity::Descends>(item) {
-                state.log.push("You can't use that.");
-                return;
-            }
-            Command::from(crate::climb::ClimbDown {
-                actor: player,
-                item,
-            })
-        }
-        PlayerAction::Craft { recipe, inputs } => {
-            let mut found = [None; crate::craft::MAX_SLOTS];
-            for (slot, choice) in found.iter_mut().zip(inputs) {
-                let Some(choice) = choice else { continue };
-                let Some(thing) = find_or(state, choice, carried(state), "You do not carry that.")
-                else {
-                    return;
-                };
-                *slot = Some(thing);
-            }
-            Command::from(crate::verbs::Craft {
-                actor: player,
-                recipe,
-                inputs: found,
-            })
-        }
-        PlayerAction::Close => Command::from(crate::verbs::Close(player)),
-        PlayerAction::Sprint => Command::from(crate::verbs::Sprint(player)),
-        PlayerAction::Descend => Command::from(crate::verbs::Descend(player)),
-        PlayerAction::Ascend => Command::from(crate::verbs::Ascend(player)),
-        PlayerAction::WaitForPhase(phase) => Command::from(crate::verbs::WaitForPhase {
-            actor: player,
-            phase,
-        }),
-        PlayerAction::FollowStyle(style) => {
-            let known = crate::style::known(&state.world, player);
-            let Some(style) = find_or(state, style, known, "You know no such style.") else {
-                return;
-            };
-            Command::from(crate::verbs::FollowStyle {
-                actor: player,
-                style,
-            })
-        }
-        PlayerAction::Throw { item, at } => {
-            let Some(item) = find_or(state, item, held(state), "You do not have that.") else {
-                return;
-            };
-            crate::ranged::Throw {
-                actor: player,
-                item,
-                at,
-            }
-            .into()
-        }
-    };
-    submit(state, command);
+    if let Some(command) = crate::resolve::command(state, action) {
+        submit(state, command);
+    }
 }
 
 /// The player's `command`, as a turn: refused (`reject_input`, no time
@@ -420,6 +238,16 @@ fn ticks_until_next(state: &GameState) -> Option<u64> {
         .map(|(speed, energy)| energy.0.unsigned_abs().div_ceil(u64::from(speed.0)))
         .min();
     timer.into_iter().chain(actor).min()
+}
+
+/// Spends `cost` of `actor`'s energy. Actors without `Energy` (not
+/// scheduled, e.g. in tests) act for free. This module is the one writer of
+/// `Energy` (the `energy-owner` rule, ADR 0043): what is spent here and what
+/// the clock grants below are the whole of who acts when.
+pub(crate) fn spend_energy(state: &mut GameState, actor: Entity, cost: i64) {
+    if let Ok(mut energy) = state.world.get::<&mut Energy>(actor) {
+        energy.0 = energy.0.saturating_sub(cost);
+    }
 }
 
 /// `AdvanceClock` applier: moves the clock and grants every actor

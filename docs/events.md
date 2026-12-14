@@ -275,7 +275,8 @@ ownership).
 ## The turn loop (`game/src/time.rs`)
 
 ```
-take_turn → submit(player command)
+take_turn → resolve::command(action)   names what the player lacks? → logged, no time passes
+         → submit(player command)
    ├ reject_input? → refused, no time passes
    ├ run(command)                  everything it causes drains here
    ├ run(UpdateFov), run(KeepLedger)

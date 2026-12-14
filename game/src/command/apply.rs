@@ -4,7 +4,7 @@ use crate::action::{
     Action, Any, Attempt, Cause, Commit, Done, Exit, MAX_REACTIONS, On, Verb, Why,
 };
 use crate::ammo;
-use crate::entity::{Appearance, Dead, Energy, SpawnSeq};
+use crate::entity::{Appearance, Dead, SpawnSeq};
 use crate::event::{Ctx, Out, Side, settle};
 use crate::fov;
 use crate::state::GameState;
@@ -404,7 +404,7 @@ fn tell_to<E: Clone + 'static>(
 /// Spends `cost` of `actor`'s energy, and lets it gather what it does as it
 /// acts (`ammo::gather`).
 fn charge(state: &mut GameState, actor: Entity, cost: i64) {
-    spend_energy(state, actor, cost);
+    time::spend_energy(state, actor, cost);
     ammo::gather(state, actor);
 }
 
@@ -549,11 +549,4 @@ pub(crate) fn dispatch<E: 'static>(
     state.commands.extend(pushed);
     state.set_off.extend(reacted);
     flow
-}
-
-/// Actors without `Energy` (not scheduled, e.g. in tests) act for free.
-pub(super) fn spend_energy(state: &mut GameState, actor: Entity, cost: i64) {
-    if let Ok(mut energy) = state.world.get::<&mut Energy>(actor) {
-        energy.0 = energy.0.saturating_sub(cost);
-    }
 }

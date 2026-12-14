@@ -1,0 +1,8 @@
+id: energy-owner
+valid:
+  - "fn f(state: &GameState) { let e = state.world.get::<&Energy>(a); }"
+  - "fn f(state: &mut GameState) { let h = state.world.get::<&mut Health>(a); }"
+  - "mod tests { fn f(state: &mut GameState) { state.world.get::<&mut Energy>(a).unwrap().0 = 0; } }"
+invalid:
+  - "fn f(state: &mut GameState) { if let Ok(mut e) = state.world.get::<&mut Energy>(a) { e.0 -= 1; } }"
+  - "fn f(state: &mut GameState) { for (s, e) in state.world.query_mut::<(&Speed, &mut Energy)>() {} }"

@@ -72,6 +72,7 @@ pub mod ranged;
 mod rarity;
 pub mod rating;
 pub mod reason;
+mod resolve;
 pub mod rest;
 pub mod rng;
 pub mod rooms;

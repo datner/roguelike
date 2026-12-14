@@ -1,0 +1,22 @@
+# One writer per component that carries an invariant (docs/decisions/0043): `time.rs` owns
+# `Energy` (`spend_energy`, `advance_clock`), so who acts next is decided by one module (ADR 0006).
+# Spawning an actor with `Energy(0)` and tests' setups are not writes this rule is about.
+id: energy-owner
+language: rust
+severity: error
+message: Energy is written only by game/src/time.rs (ADR 0043)
+note: call `time::spend_energy`; the clock grants energy in `time::advance_clock`
+files: [game/src/**/*.rs]
+ignores:
+  - game/src/time.rs
+  - game/src/**/tests.rs
+  - game/src/**/*_tests.rs
+  - game/src/testkit.rs
+  - game/src/testing.rs
+rule:
+  any:
+    - pattern: $W.get::<&mut $T>($E)
+    - pattern: $W.query_mut::<$T>()
+    - pattern: $W.query_one_mut::<$T>($E)
+  has: { stopBy: end, regex: ^(crate::entity::)?Energy$ }
+  not: { inside: { kind: mod_item, has: { field: name, regex: ^tests$ }, stopBy: end } }

@@ -16,9 +16,9 @@ use crate::state::GameState;
 use crate::technique::creature_at;
 use crate::verbs::Die;
 
-use super::apply::spend_energy;
 use super::attack::Attack;
 use super::{Command, DamageCause};
+use crate::time::spend_energy;
 
 /// `actor`'s step in `dir` ends on rubble: a bump at a creature standing in it
 /// is no step, so it costs a plain move.
