@@ -406,13 +406,10 @@ impl MessageLog {
         self.pushed = self.pushed.max(self.lines.len() as u64);
         let mark = self.mark_for(kind);
         let message = message.into();
-        // Repeats fold: equal text, class and source as the newest line.
+        // Repeats fold on the text alone: it is all a save keeps, so a loaded
+        // game folds exactly as the live one did (determinism, ADR 0003).
         if let Some(last) = self.lines.back_mut()
             && last.text == message
-            && last.mark.class == mark.class
-            && last.mark.source == mark.source
-            && last.mark.turn == mark.turn
-            && last.kind == kind
         {
             last.mark.count += 1;
             return;

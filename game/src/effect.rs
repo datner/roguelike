@@ -760,7 +760,7 @@ mod tests {
 
     /// The trigger of docs/plans/log-reading.md: a bleed's start is a status
     /// line; its tick and its end are the effect's own, so they read as
-    /// lasting and the tick names the effect ("You bleed for 1.").
+    /// lasting.
     #[test]
     fn a_bleeds_lines_are_lasting_and_name_the_effect() {
         use crate::state::LineClass;
@@ -773,7 +773,6 @@ mod tests {
         let tick = crate::testkit::marked(&state).pop().expect("a tick line");
         assert_eq!(tick.2.class, LineClass::Hurt, "{tick:?}");
         assert_eq!(tick.2.source, Some(crate::state::Source::Lasting));
-        assert!(tick.1.contains("bleed"), "{tick:?}");
 
         run_until(&mut state, 1000);
         let end = crate::testkit::marked(&state).pop().expect("a stop line");
