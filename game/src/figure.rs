@@ -1,12 +1,17 @@
 //! Figures (docs/plans/strata.md): pieces of the deep Caves laid out to a
-//! rule. A round chamber, a colonnade or a straight way, dug in the ordinary
-//! floor and wall tiles, so the shape alone is the sign that the rock was
-//! made, and nothing remarks on it (bible: the wrong detail is never remarked on).
+//! rule, each framing something. A **hall** is a round chamber cut into solid
+//! rock, holding a ring of pillars, a round pool or nothing but the beast that
+//! takes it (`Spot::Hall`); an **approach** is a straight way, 2 or 3 wide,
+//! from the cave to a hall's mouth or to the stairs down, never alone. They are
+//! dug in the ordinary floor, wall and water tiles, so the shape alone is the
+//! sign that the rock was made, and nothing remarks on it (bible: the wrong
+//! detail is never remarked on).
 //!
-//! Every figure keeps the cave one 8-connected region: chambers and ways only
-//! turn wall into floor joined to the cave, and a pillar stands only where all
-//! eight tiles round it are floor. A figure never comes within `CLEAR` tiles of
-//! the arrival or the stairs, and one that fits nowhere is skipped.
+//! Every figure keeps the cave one 8-connected region: halls and approaches only
+//! turn wall into floor joined to the cave, a pillar has floor on all eight
+//! sides, and a pool keeps a ring of floor round it. A figure never comes within
+//! `CLEAR` tiles of the arrival or the stairs (the stairs' own approach excepted),
+//! and one that fits nowhere is skipped.
 
 use rand::RngExt;
 use rand_pcg::Pcg64;
@@ -15,56 +20,120 @@ use crate::map::{Map, Tile};
 
 /// How near the arrival or the stairs a figure may come, in tiles.
 const CLEAR: i32 = 4;
-/// A round chamber's radius.
-const CHAMBER_RADIUS: std::ops::RangeInclusive<i32> = 4..=7;
-/// How long the way into a chamber may run through rock before it meets the cave.
-const CHAMBER_REACH: i32 = 14;
-/// A straight way's length, end to end, and its widths.
-const WAY_LENGTH: std::ops::RangeInclusive<i32> = 12..=30;
-const WAY_WIDTH: std::ops::RangeInclusive<i32> = 2..=3;
-/// A colonnade's pillars stand every this many tiles; its open stretch is at
-/// least `HALL` wide and tall, and grows to at most `HALL_MAX`.
-const PILLAR_STEP: i32 = 3;
-const HALL: (i32, i32) = (9, 7);
-const HALL_MAX: (i32, i32) = (19, 13);
+/// A hall's radius.
+const HALL_RADIUS: std::ops::RangeInclusive<i32> = 4..=7;
+/// How long a hall's approach may run through rock before it meets the cave.
+const HALL_REACH: i32 = 14;
+/// An approach's width.
+const APPROACH_WIDTH: std::ops::RangeInclusive<i32> = 2..=3;
+/// How far the stairs' approach runs blind into rock: it needs solid rock one
+/// way only, so it may be shorter than a hall's reach is long.
+const STAIRS_REACH: std::ops::RangeInclusive<i32> = 8..=16;
 
 const DIRS4: [(i32, i32); 4] = [(0, -1), (1, 0), (0, 1), (-1, 0)];
 
-/// The three kinds, drawn with equal weight.
+/// What a hall holds besides its floor, drawn with equal weight.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Kind {
-    Chamber,
-    Colonnade,
-    Way,
+pub(crate) enum Furnish {
+    /// Single pillars at the eight points of a ring two in from the rim.
+    Pillars,
+    /// A round pool of deep water at the centre, a third of the hall's radius.
+    Pool,
+    /// Bare floor: what it holds is the beast that takes it.
+    Bare,
 }
 
-/// Lays `count` figures on a cave floor, each kind drawn from `rng` (the map
-/// stream) with equal weight. A figure that fits nowhere is skipped and the next
-/// drawn: the candidates are listed in full, so there is no unbounded retry.
-/// Draws nothing when `count` is 0, so a floor with no figure is the floor it was.
+/// Where an approach leads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum End {
+    /// The mouth of `Laid::halls[i]`.
+    Hall(usize),
+    /// The stairs down, at its far end.
+    Stairs,
+}
+
+/// A straight way the figures cut: its tiles and what it leads to.
+#[derive(Debug, Clone)]
+pub(crate) struct Approach {
+    pub tiles: Tiles,
+    /// Only the tests read it today: they hold that none is laid alone.
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub to: End,
+}
+
+/// The tiles a figure cut.
+type Tiles = Vec<(i32, i32)>;
+
+/// What `dig` laid: each hall's disc (pillars and pool included), every
+/// approach, and where the stairs down stand now.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Laid {
+    pub halls: Vec<Vec<(i32, i32)>>,
+    pub approaches: Vec<Approach>,
+    pub stairs: Option<(i32, i32)>,
+}
+
+/// One hall as found: the tiles it changes, its disc, its approach.
+struct Hall {
+    tiles: Vec<(Tile, (i32, i32))>,
+    disc: Vec<(i32, i32)>,
+    approach: Vec<(i32, i32)>,
+}
+
+/// Lays the stairs' approach when `approach_stairs` (moving the stairs down to
+/// its far end), then `count` halls, each with its approach and what it holds
+/// drawn from `rng` (the map stream). A figure that fits nowhere is skipped and
+/// the next drawn: the candidates are listed in full, so there is no unbounded
+/// retry. Draws nothing when `count` is 0 and `approach_stairs` is false, so a
+/// floor with no figure is the floor it was.
 pub(crate) fn dig(
     map: &mut Map,
     rng: &mut Pcg64,
     count: u32,
     arrival: (i32, i32),
     stairs: Option<(i32, i32)>,
-) {
-    let keep: Vec<(i32, i32)> = std::iter::once(arrival).chain(stairs).collect();
+    approach_stairs: bool,
+) -> Laid {
+    let mut laid = Laid {
+        stairs,
+        ..Laid::default()
+    };
+    if let Some(old) = stairs.filter(|_| approach_stairs)
+        && let Some((tiles, at)) = stairs_approach(map, rng, arrival)
+    {
+        map.set(old.0, old.1, Tile::Floor);
+        for &(x, y) in &tiles {
+            map.set(x, y, Tile::Floor);
+        }
+        map.set(at.0, at.1, Tile::StairsDown);
+        laid.stairs = Some(at);
+        laid.approaches.push(Approach {
+            tiles,
+            to: End::Stairs,
+        });
+    }
+    let keep: Vec<(i32, i32)> = std::iter::once(arrival).chain(laid.stairs).collect();
     for _ in 0..count {
-        let kind = [Kind::Chamber, Kind::Colonnade, Kind::Way][rng.random_range(0..3)];
-        let tiles = match kind {
-            Kind::Chamber => chamber(map, rng, &keep),
-            Kind::Colonnade => colonnade(map, rng, &keep),
-            Kind::Way => way(map, rng, &keep),
+        let furnish = [Furnish::Pillars, Furnish::Pool, Furnish::Bare][rng.random_range(0..3)];
+        let Some(hall) = hall(map, rng, &keep, furnish) else {
+            continue;
         };
-        for (tile, at) in tiles {
+        for &(tile, at) in &hall.tiles {
             map.set(at.0, at.1, tile);
         }
+        laid.approaches.push(Approach {
+            tiles: hall.approach,
+            to: End::Hall(laid.halls.len()),
+        });
+        laid.halls.push(hall.disc);
     }
+    laid
 }
 
-/// One figure of the `kind`th kind (chamber, colonnade, way), laid on `map`:
-/// a frontend's shot of each. Returns the tiles it changed, empty if it fit nowhere.
+/// One figure laid on `map` whatever the dungeon says: 0 a hall with pillars,
+/// 1 a hall with a pool, 2 the stairs at an approach's end (`keep[0]` the
+/// arrival): a frontend's shot of each. Returns the tiles it changed, empty if
+/// it fit nowhere.
 #[cfg(feature = "testing")]
 pub(crate) fn lay(
     map: &mut Map,
@@ -72,15 +141,30 @@ pub(crate) fn lay(
     kind: usize,
     keep: &[(i32, i32)],
 ) -> Vec<(i32, i32)> {
-    let tiles = match kind {
-        0 => chamber(map, rng, keep),
-        1 => colonnade(map, rng, keep),
-        _ => way(map, rng, keep),
+    if kind == 2 {
+        let stairs = (0..map.height)
+            .flat_map(|y| (0..map.width).map(move |x| (x, y)))
+            .find(|&(x, y)| map.get(x, y) == Some(&Tile::StairsDown));
+        let arrival = keep.first().copied().unwrap_or((0, 0));
+        let laid = dig(map, rng, 0, arrival, stairs, true);
+        return laid
+            .approaches
+            .into_iter()
+            .flat_map(|approach| approach.tiles)
+            .collect();
+    }
+    let furnish = if kind == 0 {
+        Furnish::Pillars
+    } else {
+        Furnish::Pool
     };
-    for &(tile, at) in &tiles {
+    let Some(hall) = hall(map, rng, keep, furnish) else {
+        return Vec::new();
+    };
+    for &(tile, at) in &hall.tiles {
         map.set(at.0, at.1, tile);
     }
-    tiles.into_iter().map(|(_, at)| at).collect()
+    hall.tiles.into_iter().map(|(_, at)| at).collect()
 }
 
 fn is(map: &Map, (x, y): (i32, i32), tile: Tile) -> bool {
@@ -95,6 +179,16 @@ fn inside(map: &Map, (x, y): (i32, i32)) -> bool {
 fn clear_of(keep: &[(i32, i32)], (x, y): (i32, i32)) -> bool {
     keep.iter()
         .all(|&(kx, ky)| (kx - x).abs().max((ky - y).abs()) > CLEAR)
+}
+
+/// The offsets of a disc of radius `r`: dx² + dy² ≤ r² + r rounds it off
+/// where r² alone leaves a nub.
+fn disc(r: i32) -> impl Iterator<Item = (i32, i32)> {
+    (-r..=r).flat_map(move |dy| {
+        (-r..=r)
+            .filter(move |dx| dx * dx + dy * dy <= r * r + r)
+            .map(move |dx| (dx, dy))
+    })
 }
 
 /// The wall tiles a band `width` wide cuts, running `length` steps from
@@ -121,18 +215,28 @@ fn band(
         .collect()
 }
 
-/// A disc of floor cut whole into solid rock, with rock all round it, and a
-/// straight way two wide from its rim to the nearest cave floor.
-fn chamber(map: &Map, rng: &mut Pcg64, keep: &[(i32, i32)]) -> Vec<(Tile, (i32, i32))> {
-    let r = rng.random_range(CHAMBER_RADIUS);
-    // dx² + dy² ≤ r² + r rounds the disc off where r² alone leaves a nub.
-    let disc = |r: i32| {
-        (-r..=r).flat_map(move |dy| {
-            (-r..=r)
-                .filter(move |dx| dx * dx + dy * dy <= r * r + r)
-                .map(move |dx| (dx, dy))
-        })
-    };
+/// The pillars of a ring of radius `p` round the origin: the four straight
+/// points and the four diagonal ones on the disc's edge (the largest `d` with
+/// 2d² ≤ p² + p, integer so no float decides a tile), the diagonals left out
+/// where they would touch a straight one. Eight points, even both ways, read
+/// as set out by a rule where a step round the outline (tried first) read as
+/// scatter; apart, each keeps floor on all eight sides.
+fn ring(p: i32) -> Vec<(i32, i32)> {
+    let straight = [(p, 0), (0, p), (-p, 0), (0, -p)];
+    let d = (0..=p).rfind(|d| 2 * d * d <= p * p + p).unwrap_or(0);
+    let diagonal = [(d, d), (-d, d), (-d, -d), (d, -d)];
+    let apart = d >= 1 && (p - d).max(d) >= 2;
+    straight
+        .into_iter()
+        .chain(diagonal.into_iter().filter(|_| apart))
+        .collect()
+}
+
+/// A disc of floor cut whole into solid rock, with rock all round it, holding
+/// what `furnish` says, and its approach, 2 or 3 wide from its rim straight to
+/// the nearest cave floor. `None` when no spot has room.
+fn hall(map: &Map, rng: &mut Pcg64, keep: &[(i32, i32)], furnish: Furnish) -> Option<Hall> {
+    let r = rng.random_range(HALL_RADIUS);
     let solid = |(cx, cy): (i32, i32)| {
         disc(r + 1).all(|(dx, dy)| {
             let at = (cx + dx, cy + dy);
@@ -145,7 +249,7 @@ fn chamber(map: &Map, rng: &mut Pcg64, keep: &[(i32, i32)]) -> Vec<(Tile, (i32, 
             .iter()
             .filter_map(|&dir| {
                 let rim = (cx + dir.0 * (r + 1), cy + dir.1 * (r + 1));
-                (0..=CHAMBER_REACH)
+                (0..=HALL_REACH)
                     .map(|step| (rim.0 + dir.0 * step, rim.1 + dir.1 * step))
                     .take_while(|&at| inside(map, at) && clear_of(keep, at))
                     .position(|at| is(map, at, Tile::Floor))
@@ -161,124 +265,80 @@ fn chamber(map: &Map, rng: &mut Pcg64, keep: &[(i32, i32)]) -> Vec<(Tile, (i32, 
         .filter_map(|at| join(at).map(|joined| (at, joined)))
         .collect();
     if spots.is_empty() {
-        return Vec::new();
+        return None;
     }
     let ((cx, cy), (run, dir, rim)) = spots[rng.random_range(0..spots.len())];
-    let mut tiles: Vec<_> = disc(r)
-        .map(|(dx, dy)| (Tile::Floor, (cx + dx, cy + dy)))
-        .collect();
-    // Two wide, centred on the line from the chamber's middle: back one lane
-    // so the way's lanes straddle it, and from inside the rim so it opens into
+    let width = rng.random_range(APPROACH_WIDTH);
+    let disc_at: Vec<(i32, i32)> = disc(r).map(|(dx, dy)| (cx + dx, cy + dy)).collect();
+    let mut tiles: Vec<_> = disc_at.iter().map(|&at| (Tile::Floor, at)).collect();
+    // Centred on the line from the hall's middle: back one lane so the
+    // approach's lanes straddle it, and from inside the rim so it opens into
     // the disc.
-    let start = (rim.0 - dir.0, rim.1 - dir.1);
-    tiles.extend(band(map, start, dir, run + 1, 2));
-    // The line was checked clear; its second lane may come one tile nearer.
-    tiles.retain(|&(_, at)| clear_of(keep, at));
-    tiles
+    let side = (-dir.1, dir.0);
+    let start = (rim.0 - dir.0 - side.0, rim.1 - dir.1 - side.1);
+    let mut approach = band(map, start, dir, run + 1, width);
+    // The line was checked clear; its outer lanes may come one tile nearer.
+    approach.retain(|&(_, at)| clear_of(keep, at));
+    tiles.extend(approach.iter().copied());
+    // Pillars and pool last, so they stand over the disc's floor.
+    let at_centre = |(dx, dy): (i32, i32), tile| (tile, (cx + dx, cy + dy));
+    match furnish {
+        Furnish::Pillars => tiles.extend(ring(r - 2).into_iter().map(|d| at_centre(d, Tile::Wall))),
+        Furnish::Pool => tiles.extend(disc(r / 3).map(|d| at_centre(d, Tile::DeepWater))),
+        Furnish::Bare => {}
+    }
+    Some(Hall {
+        tiles,
+        disc: disc_at,
+        approach: approach.into_iter().map(|(_, at)| at).collect(),
+    })
 }
 
-/// Single pillars every third tile, centred on an open stretch of floor at
-/// least `HALL`: each stands with floor on all eight sides, so none can cut
-/// the cave.
-fn colonnade(map: &Map, rng: &mut Pcg64, keep: &[(i32, i32)]) -> Vec<(Tile, (i32, i32))> {
-    let open = |(x0, y0): (i32, i32), (rx, ry): (i32, i32)| {
-        (y0 - ry..=y0 + ry).all(|y| {
-            (x0 - rx..=x0 + rx).all(|x| {
-                is(map, (x, y), Tile::Floor) && inside(map, (x, y)) && clear_of(keep, (x, y))
+/// A blind approach for the stairs down: a band 2 or 3 wide cut straight from
+/// cave floor into solid rock, with rock on its flanks and across its end, as
+/// far along the walk from `arrival` as one fits (no draw decides that, so the
+/// stairs stay across the floor). Returns its tiles and the stairs' tile, a
+/// niche one tile deep in the middle of its far end, so the way ends at them;
+/// `None` when none fits.
+fn stairs_approach(map: &Map, rng: &mut Pcg64, arrival: (i32, i32)) -> Option<(Tiles, (i32, i32))> {
+    let width = rng.random_range(APPROACH_WIDTH);
+    let length = rng.random_range(STAIRS_REACH);
+    let keep = [arrival];
+    let blind = |from: (i32, i32), dir: (i32, i32)| {
+        let side = (-dir.1, dir.0);
+        let at = |step: i32, lane: i32| {
+            (
+                from.0 + dir.0 * step + side.0 * lane,
+                from.1 + dir.1 * step + side.1 * lane,
+            )
+        };
+        (0..width).all(|lane| is(map, at(0, lane), Tile::Floor))
+            && (1..=length + 2).all(|step| {
+                (-1..=width).all(|lane| {
+                    let tile = at(step, lane);
+                    inside(map, tile) && is(map, tile, Tile::Wall) && clear_of(&keep, tile)
+                })
             })
-        })
     };
-    // Grows the stretch round `centre` a ring at a time, wider first, while it
-    // stays open: the largest hall it stands in.
-    let hall = |centre: (i32, i32)| {
-        let mut half = (0, 0);
-        loop {
-            let wider = (half.0 + 1, half.1);
-            let taller = (half.0, half.1 + 1);
-            if half.0 < HALL_MAX.0 / 2 && open(centre, wider) {
-                half = wider;
-            } else if half.1 < HALL_MAX.1 / 2 && open(centre, taller) {
-                half = taller;
-            } else {
-                break;
-            }
-        }
-        (half.0 * 2 + 1 >= HALL.0 && half.1 * 2 + 1 >= HALL.1).then_some(half)
-    };
-    let spots: Vec<_> = (0..map.height)
-        .flat_map(|y| (0..map.width).map(move |x| (x, y)))
-        .filter_map(|at| hall(at).map(|half| (at, half)))
+    let mut seen = crate::map::Grid::new(map.width, map.height, false);
+    let walk = crate::zone::region(map, arrival, &mut seen);
+    let (from, dir) = walk
+        .iter()
+        .rev()
+        .flat_map(|&from| DIRS4.iter().map(move |&dir| (from, dir)))
+        .find(|&(from, dir)| blind(from, dir))?;
+    let start = (from.0 + dir.0, from.1 + dir.1);
+    let tiles: Vec<(i32, i32)> = band(map, start, dir, length, width)
+        .into_iter()
+        .map(|(_, at)| at)
         .collect();
-    if spots.is_empty() {
-        return Vec::new();
-    }
-    let ((cx, cy), (hx, hy)) = spots[rng.random_range(0..spots.len())];
-    // Across, one tile of floor between the outer pillars and the stretch's
-    // edge; along the edge rows a pillar keeps floor on both sides, so the
-    // cave beyond still steps round it, and the least hall holds three rows.
-    let (nx, ny) = ((hx - 1) / PILLAR_STEP, hy / PILLAR_STEP);
-    (-ny..=ny)
-        .flat_map(|j| {
-            (-nx..=nx).map(move |i| (Tile::Wall, (cx + i * PILLAR_STEP, cy + j * PILLAR_STEP)))
-        })
-        .collect()
-}
-
-/// A passage 2 or 3 wide cut dead straight through rock between two parts
-/// of the cave, 12 to 30 tiles from floor to floor.
-fn way(map: &Map, rng: &mut Pcg64, keep: &[(i32, i32)]) -> Vec<(Tile, (i32, i32))> {
-    let width = rng.random_range(WAY_WIDTH);
-    let side = |dir: (i32, i32)| (-dir.1, dir.0);
-    // From floor at `from`, every lane runs through rock and comes out on
-    // floor at the same step: the way's length.
-    let through = |from: (i32, i32), dir: (i32, i32)| {
-        let lanes: Vec<(i32, i32)> = (0..width)
-            .map(|lane| (from.0 + side(dir).0 * lane, from.1 + side(dir).1 * lane))
-            .collect();
-        if !lanes.iter().all(|&at| is(map, at, Tile::Floor)) {
-            return None;
-        }
-        let at = |step: i32, lane: (i32, i32)| (lane.0 + dir.0 * step, lane.1 + dir.1 * step);
-        for step in 1..*WAY_LENGTH.end() {
-            let row: Vec<_> = lanes.iter().map(|&lane| at(step, lane)).collect();
-            if row
-                .iter()
-                .any(|&tile| !inside(map, tile) || !clear_of(keep, tile))
-            {
-                return None;
-            }
-            // Rock on both flanks too, so its sides are straight walls its
-            // whole run and never open sideways into the cave.
-            let flanks = [
-                at(step, (from.0 - side(dir).0, from.1 - side(dir).1)),
-                at(
-                    step,
-                    (from.0 + side(dir).0 * width, from.1 + side(dir).1 * width),
-                ),
-            ];
-            if row.iter().all(|&tile| is(map, tile, Tile::Wall)) {
-                if !flanks.iter().all(|&tile| is(map, tile, Tile::Wall)) {
-                    return None;
-                }
-                continue;
-            }
-            // Out the far side: all of it floor, after a long enough run.
-            let out = row.iter().all(|&tile| is(map, tile, Tile::Floor));
-            return (out && WAY_LENGTH.contains(&(step + 1)) && step > 1).then_some(step);
-        }
-        None
-    };
-    let spots: Vec<_> = (0..map.height)
-        .flat_map(|y| (0..map.width).map(move |x| (x, y)))
-        .filter(|&at| clear_of(keep, at))
-        .flat_map(|at| DIRS4.iter().map(move |&dir| (at, dir)))
-        .filter_map(|(at, dir)| through(at, dir).map(|length| (at, dir, length)))
-        .collect();
-    if spots.is_empty() {
-        return Vec::new();
-    }
-    let (from, dir, length) = spots[rng.random_range(0..spots.len())];
-    band(map, from, dir, length, width)
+    let side = (-dir.1, dir.0);
+    let middle = (width - 1) / 2;
+    let stairs = (
+        start.0 + dir.0 * length + side.0 * middle,
+        start.1 + dir.1 * length + side.1 * middle,
+    );
+    Some((tiles, stairs))
 }
 
 #[cfg(test)]
@@ -303,11 +363,13 @@ mod tests {
     }
 
     fn stairs(floor: &Floor) -> (i32, i32) {
-        let map = &floor.map;
+        stairs_of(&floor.map).unwrap()
+    }
+
+    fn stairs_of(map: &Map) -> Option<(i32, i32)> {
         (0..map.height)
             .flat_map(|y| (0..map.width).map(move |x| (x, y)))
             .find(|&(x, y)| map.get(x, y) == Some(&Tile::StairsDown))
-            .unwrap()
     }
 
     fn changed(a: &Map, b: &Map) -> Vec<(i32, i32)> {
@@ -317,11 +379,19 @@ mod tests {
             .collect()
     }
 
+    fn touches(a: (i32, i32), b: (i32, i32)) -> bool {
+        (a.0 - b.0).abs().max((a.1 - b.1).abs()) <= 1
+    }
+
     #[test]
     fn a_floor_with_figures_is_one_region() {
         let mut dug = 0;
         for seed in 0..30 {
-            let with = floor(seed, &caves(4.into()));
+            let dungeon = Dungeon {
+                approach_stairs: 1,
+                ..caves(4.into())
+            };
+            let with = floor(seed, &dungeon);
             let plain = floor(seed, &caves(0.into()));
             if !changed(&with.map, &plain.map).is_empty() {
                 dug += 1;
@@ -355,11 +425,159 @@ mod tests {
     }
 
     #[test]
+    fn every_approach_ends_at_a_hall_or_the_stairs() {
+        let (mut halls, mut to_stairs) = (0, 0);
+        for seed in 0..20 {
+            let base = floor(seed, &caves(0.into()));
+            let mut map = base.map.clone();
+            let mut rng = base.map_stream.clone();
+            let laid = dig(
+                &mut map,
+                &mut rng,
+                4,
+                base.arrival,
+                Some(stairs(&base)),
+                true,
+            );
+            assert!(laid.approaches.len() >= laid.halls.len(), "seed {seed}");
+            for approach in &laid.approaches {
+                assert!(
+                    !approach.tiles.is_empty(),
+                    "seed {seed}: an approach is cut"
+                );
+                // Floor beside it that is neither the approach nor its hall.
+                let own = |at: &(i32, i32)| {
+                    approach.tiles.contains(at)
+                        || matches!(approach.to, End::Hall(i) if laid.halls[i].contains(at))
+                };
+                let opens = approach.tiles.iter().any(|&at| {
+                    DIRS4.iter().any(|&(dx, dy)| {
+                        let next = (at.0 + dx, at.1 + dy);
+                        !own(&next) && Tile::is_open(map.get(next.0, next.1))
+                    })
+                });
+                assert!(opens, "seed {seed}: an approach starts in the cave");
+                let ends = match approach.to {
+                    End::Hall(i) => {
+                        halls += 1;
+                        approach
+                            .tiles
+                            .iter()
+                            .any(|&at| laid.halls[i].iter().any(|&d| touches(at, d)))
+                    }
+                    End::Stairs => {
+                        to_stairs += 1;
+                        let at = laid.stairs.unwrap();
+                        assert_eq!(stairs_of(&map), Some(at), "seed {seed}: one stairs down");
+                        approach.tiles.iter().any(|&t| touches(t, at))
+                    }
+                };
+                assert!(ends, "seed {seed}: {:?} reached", approach.to);
+            }
+            assert_eq!(
+                laid.approaches.len(),
+                laid.halls.len() + usize::from(laid.stairs != Some(stairs(&base))),
+                "seed {seed}: no approach alone"
+            );
+        }
+        assert!(halls >= 10 && to_stairs >= 5, "{halls} {to_stairs}");
+    }
+
+    #[test]
+    fn a_hall_pool_leaves_a_ring_of_floor_round_it() {
+        let mut pools = 0;
+        for seed in 0..20 {
+            let base = floor(seed, &caves(0.into()));
+            let keep = [base.arrival, stairs(&base)];
+            let mut rng = base.map_stream.clone();
+            let Some(hall) = hall(&base.map, &mut rng, &keep, Furnish::Pool) else {
+                continue;
+            };
+            pools += 1;
+            let mut map = base.map.clone();
+            for &(tile, at) in &hall.tiles {
+                map.set(at.0, at.1, tile);
+            }
+            let water: Vec<_> = hall
+                .tiles
+                .iter()
+                .filter(|&&(tile, _)| tile == Tile::DeepWater)
+                .map(|&(_, at)| at)
+                .collect();
+            assert!(!water.is_empty(), "seed {seed}");
+            for &(x, y) in &water {
+                assert!(hall.disc.contains(&(x, y)), "seed {seed}: in the hall");
+                for dy in -2..=2 {
+                    for dx in -2..=2 {
+                        let at = (x + dx, y + dy);
+                        assert!(
+                            water.contains(&at) || map.get(at.0, at.1) == Some(&Tile::Floor),
+                            "seed {seed}: floor round the pool at {at:?}"
+                        );
+                    }
+                }
+            }
+        }
+        assert!(pools >= 6, "{pools}");
+    }
+
+    #[test]
+    fn a_hall_ring_of_pillars_stands_apart_on_floor() {
+        for r in HALL_RADIUS {
+            let pillars = ring(r - 2);
+            assert!(pillars.len() >= 4, "radius {r}: a ring, not a post");
+            for &(x, y) in &pillars {
+                assert!(
+                    x * x + y * y < (r - 1) * (r - 1),
+                    "radius {r}: inside the rim"
+                );
+                for &(ox, oy) in &pillars {
+                    assert!(
+                        (x, y) == (ox, oy) || !touches((x, y), (ox, oy)),
+                        "radius {r}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn from_approach_stairs_the_stairs_stand_at_an_approachs_end_when_one_fits() {
+        let mut moved = 0;
+        for seed in 0..20 {
+            let from_two = Dungeon {
+                approach_stairs: 2,
+                ..caves(0.into())
+            };
+            let at = |floor: u32| build(seed, &from_two, "Test", "Still", 1, floor, None);
+            let (above, below) = (at(1), at(2));
+            let plain = floor(seed, &caves(0.into()));
+            assert_eq!(above.map, plain.map, "seed {seed}: none before its floor");
+            let base = build(seed, &caves(0.into()), "Test", "Still", 1, 2, None);
+            let (old, new) = (stairs(&base), stairs(&below));
+            if old == new {
+                continue;
+            }
+            moved += 1;
+            // A dead end: the stairs' tile has rock on every side but the way in.
+            let (sx, sy) = new;
+            let open = DIRS4
+                .iter()
+                .filter(|&&(dx, dy)| Tile::is_open(below.map.get(sx + dx, sy + dy)))
+                .count();
+            assert_eq!(open, 1, "seed {seed}: the stairs end the approach");
+            assert!(clear_of(&[below.arrival], new), "seed {seed}");
+        }
+        assert!(moved >= 12, "an approach fits on most floors: {moved}/20");
+    }
+
+    #[test]
     fn a_floor_with_no_figure_is_the_floor_it_was() {
         let absent = crate::dungeon::tests::test_dungeon();
         // Floor 1 lies before the curve's first figure.
         let later = Dungeon {
             figures: Amount::Curve(vec![(4, 0), (5, 1)]),
+            approach_stairs: 7,
             ..absent.clone()
         };
         for seed in 0..5 {
@@ -376,54 +594,5 @@ mod tests {
         let plain = |seed| floor(seed, &caves(0.into())).map;
         let dug = |seed| changed(&floor(seed, &dungeon).map, &plain(seed));
         assert_ne!(dug(7), dug(8));
-    }
-
-    /// Each kind alone, on a floor with room for it, lays its own shape.
-    #[test]
-    fn each_kind_lays_its_shape() {
-        let (mut chambers, mut halls, mut ways) = (0, 0, 0);
-        for seed in 0..20 {
-            let base = floor(seed, &caves(0.into()));
-            let keep = [base.arrival, stairs(&base)];
-            let mut rng = base.map_stream.clone();
-            let dug = chamber(&base.map, &mut rng, &keep);
-            if !dug.is_empty() {
-                chambers += 1;
-                assert!(dug.iter().all(|&(tile, _)| tile == Tile::Floor));
-            }
-            let pillars = colonnade(&base.map, &mut rng, &keep);
-            if !pillars.is_empty() {
-                halls += 1;
-                assert!(pillars.len() >= 6, "seed {seed}: a colonnade, not a post");
-                for &(_, (x, y)) in &pillars {
-                    for dy in -1..=1 {
-                        for dx in -1..=1 {
-                            assert!(
-                                (dx, dy) == (0, 0)
-                                    || !pillars.iter().any(|&(_, p)| p == (x + dx, y + dy)),
-                                "seed {seed}: pillars stand apart"
-                            );
-                        }
-                    }
-                }
-            }
-            let way = way(&base.map, &mut rng, &keep);
-            if !way.is_empty() {
-                ways += 1;
-                let xs: Vec<_> = way.iter().map(|&(_, (x, _))| x).collect();
-                let ys: Vec<_> = way.iter().map(|&(_, (_, y))| y).collect();
-                let span = |v: &[i32]| v.iter().max().unwrap() - v.iter().min().unwrap() + 1;
-                assert!(
-                    span(&xs).min(span(&ys)) <= 3,
-                    "seed {seed}: a way is straight"
-                );
-            }
-        }
-        // A chamber needs a disc of solid rock and a way a band of it, which
-        // a cave seldom leaves; one that fits nowhere is skipped.
-        assert!(
-            chambers >= 6 && halls >= 10 && ways >= 6,
-            "{chambers} {halls} {ways}"
-        );
     }
 }

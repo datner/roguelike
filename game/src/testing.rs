@@ -5,8 +5,8 @@ use crate::state::GameState;
 use crate::view::ItemRef;
 
 /// Down to `floor` of the dive the player is on, then one figure of `kind`
-/// (0 a round chamber, 1 a colonnade, 2 a straight way) laid by the floor's own
-/// code, whatever the dungeon's `figures` say (the frozen `fixtures/data/` has
+/// (0 a hall with pillars, 1 a hall with a pool, 2 the stairs at an approach's
+/// end) laid by the floor's own code, whatever the dungeon's `figures` say (the frozen `fixtures/data/` has
 /// none). The player stands in the figure's middle with its creatures gone and
 /// all round it seen: a frontend's shot of a figure. `None` if it fit nowhere.
 pub fn lay_figure(state: &mut GameState, floor: u32, kind: usize) -> Option<(i32, i32)> {
@@ -53,7 +53,7 @@ pub fn lay_figure(state: &mut GameState, floor: u32, kind: usize) -> Option<(i32
         .iter()
         .fold((0, 0), |(sx, sy), &(x, y)| (sx + x, sy + y));
     let centre = (sx / n, sy / n);
-    // The floor tile nearest the middle: a colonnade's middle is a pillar.
+    // The floor tile nearest the middle: a pool or a pillar may stand there.
     let stand = (0..state.map.height)
         .flat_map(|y| (0..state.map.width).map(move |x| (x, y)))
         .filter(|&(x, y)| state.map.get(x, y) == Some(&crate::map::Tile::Floor))

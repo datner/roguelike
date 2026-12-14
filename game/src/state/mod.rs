@@ -186,6 +186,10 @@ pub struct GameState {
     /// The vaults stamped on this floor (`vault.rs`): their things are placed, and their
     /// footprints kept clear of encounters. Saved.
     pub(crate) vaults: Vec<crate::vault::Placed>,
+    /// The halls dug on this floor (`figure::Laid`), each its disc: where a
+    /// `Spot::Hall` group stands. Saved, as `vaults` are; empty in an old save.
+    #[serde(default)]
+    pub(crate) halls: Vec<Vec<(i32, i32)>>,
     /// Effects since the frontend last took them, for animation only:
     /// never read by the simulation, never saved (ADR 0022).
     #[serde(skip)]
@@ -347,6 +351,7 @@ impl GameState {
         let mut state =
             Self::with_map(seed, rngs, floor.map, Position { x, y }, blueprints, origin)?;
         state.vaults = floor.vaults;
+        state.halls = floor.halls;
         state.place = crate::dive::Place::Floor {
             dungeon,
             phase,
@@ -397,6 +402,7 @@ impl GameState {
             baseline: false,
             lit_everywhere: false,
             vaults: Vec::new(),
+            halls: Vec::new(),
             fx: Vec::new(),
         }
     }

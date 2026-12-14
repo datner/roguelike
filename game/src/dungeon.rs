@@ -156,11 +156,15 @@ pub struct Dungeon {
     /// stands behind one from missiles (docs/plans/ranged.md).
     #[serde(default)]
     pub boulders: Amount,
-    /// Figures on each floor of a cave (docs/plans/strata.md): a round
-    /// chamber, a colonnade or a straight way, dug right after the stairs.
-    /// None draws nothing, so the floor is the floor it was.
+    /// Halls on each floor of a cave (docs/plans/strata.md), each a round
+    /// chamber holding pillars, a pool or a beast, reached by its approach; dug
+    /// right after the stairs. None draws nothing, so the floor is the floor it was.
     #[serde(default)]
     pub figures: Amount,
+    /// The first floor of a cave whose stairs down stand at the far end of an
+    /// approach when one fits (docs/plans/strata.md); 0 never.
+    #[serde(default)]
+    pub approach_stairs: u32,
     /// Tunnel mouths on each floor of a warren that get a line of rubble across them, laid
     /// after the rubble falls (docs/plans/strata.md). None draws nothing.
     #[serde(default)]
@@ -413,6 +417,10 @@ pub enum Spot {
     /// Floor inside a chamber within 2 tiles of a tunnel's mouth, so a group
     /// stands behind its barricade (docs/plans/strata.md).
     Mouth,
+    /// Floor inside a hall (docs/plans/strata.md), so a beast holds a ground
+    /// made for it. Read from the halls `dive::build` laid, not the map: a
+    /// floor with none falls back to `Den`, then `Open`.
+    Hall,
 }
 
 impl Spot {
@@ -449,6 +457,8 @@ impl Spot {
                         .any(|(dx, dy)| Tile::is_open(map.get(x + dx, y + dy)))
             }
             _ if here != Some(&Tile::Floor) => false,
+            // The map alone cannot tell a hall from a cave: `GameState.halls` does.
+            Spot::Hall => false,
             Spot::Open => true,
             Spot::Door => around()
                 .any(|(nx, ny)| matches!(map.get(nx, ny), Some(Tile::Door | Tile::DoorOpen))),
@@ -759,6 +769,7 @@ pub(crate) mod tests {
             rubble: 0.into(),
             boulders: 0.into(),
             figures: 0.into(),
+            approach_stairs: 0,
             barricades: 0.into(),
             vaults: 0.into(),
             fixtures: Vec::new(),
@@ -1584,6 +1595,7 @@ pub(crate) mod tests {
                         *state.world.get::<&mut Position>(player).unwrap() = Position { x, y };
                         state.map = built.map;
                         state.vaults = built.vaults;
+                        state.halls = built.halls;
                         state.place = crate::dive::Place::Floor {
                             dungeon: key.clone(),
                             phase: phase.clone(),

@@ -215,9 +215,8 @@ impl GameState {
                     .flat_map(|placed| placed.footprint.iter().copied()),
             );
             for _ in 0..count {
-                let spots: Vec<(i32, i32)> = fixture
-                    .at
-                    .candidates(&self.map)
+                let spots: Vec<(i32, i32)> = self
+                    .spot_candidates(fixture.at)
                     .into_iter()
                     .filter(|at| !taken.contains(at))
                     .collect();
@@ -272,6 +271,24 @@ impl GameState {
         self.log.push(line);
     }
 
+    /// Tiles `spot` allows on this floor, row-major: a hall's are read from
+    /// the halls `dive::build` laid (`halls`), every other from the map.
+    fn spot_candidates(&self, spot: Spot) -> Vec<(i32, i32)> {
+        if spot != Spot::Hall {
+            return spot.candidates(&self.map);
+        }
+        let mut tiles: Vec<(i32, i32)> = self
+            .halls
+            .iter()
+            .flatten()
+            .copied()
+            .filter(|&(x, y)| self.map.get(x, y) == Some(&crate::map::Tile::Floor))
+            .collect();
+        tiles.sort_by_key(|&(x, y)| (y, x));
+        tiles.dedup();
+        tiles
+    }
+
     /// One group of `encounter`: an anchor drawn on a free tile at least
     /// `CREATURE_MIN_DISTANCE` from `from`, then its members on the free
     /// tiles nearest the anchor, in the order listed (`dungeon::gather`).
@@ -304,16 +321,22 @@ impl GameState {
         };
         // A spot with no free candidate on this floor falls back to open
         // ground, so a dungeon without doors can still list a door group.
-        let spot: Vec<(i32, i32)> = encounter
-            .at
-            .candidates(&self.map)
-            .into_iter()
-            .filter(|&(x, y)| {
-                (x - from.0).abs().max((y - from.1).abs()) >= crate::state::CREATURE_MIN_DISTANCE
-                    && !occupied.contains(&(x, y))
-                    && apart((x, y))
-            })
-            .collect();
+        let free = |spot: Spot| -> Vec<(i32, i32)> {
+            self.spot_candidates(spot)
+                .into_iter()
+                .filter(|&(x, y)| {
+                    (x - from.0).abs().max((y - from.1).abs())
+                        >= crate::state::CREATURE_MIN_DISTANCE
+                        && !occupied.contains(&(x, y))
+                        && apart((x, y))
+                })
+                .collect()
+        };
+        let mut spot = free(encounter.at);
+        // A hall taken or absent: a beast holds a den instead.
+        if encounter.at == Spot::Hall && spot.is_empty() {
+            spot = free(Spot::Den);
+        }
         let anchor = if encounter.at == Spot::Open || spot.is_empty() {
             // The candidates and the one draw `choose_spawn_position` makes,
             // so spacing 0 moves no seed.

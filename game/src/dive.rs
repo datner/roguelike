@@ -130,6 +130,8 @@ pub(crate) struct Floor {
     pub near: Vec<(i32, i32)>,
     /// The vaults this floor stamps (`vault::Placed`), saved into `GameState.vaults`.
     pub vaults: Vec<crate::vault::Placed>,
+    /// Each hall's disc (`figure::Laid`), into `GameState.halls`: `Spot::Hall`.
+    pub halls: Vec<Vec<(i32, i32)>>,
 }
 
 /// What `build` may stamp: the content's vaults and rarities, and whether
@@ -159,15 +161,28 @@ pub(crate) fn build(
         .or_else(|| start_position(&map))
         .unwrap_or((map.width / 2, map.height / 2));
     // No RNG in either, so the depth never changes a layout.
-    let stairs = if found.is_bottom(floor) {
+    let mut stairs = if found.is_bottom(floor) {
         None
     } else {
         place_stairs_down(&mut map, arrival)
     };
     // Before the chasms and pools, so they may break a figure; a cave's only.
     let figures = found.figures.at(floor);
-    if figures > 0 && matches!(found.generator, crate::dungeon::Generator::Cave(_)) {
-        crate::figure::dig(&mut map, &mut map_stream, figures, arrival, stairs);
+    let approach_stairs = found.approach_stairs > 0 && floor >= found.approach_stairs;
+    let mut halls = Vec::new();
+    if (figures > 0 || approach_stairs)
+        && matches!(found.generator, crate::dungeon::Generator::Cave(_))
+    {
+        let laid = crate::figure::dig(
+            &mut map,
+            &mut map_stream,
+            figures,
+            arrival,
+            stairs,
+            approach_stairs,
+        );
+        stairs = laid.stairs;
+        halls = laid.halls;
     }
     // None on the bottom: there is nowhere to fall to.
     let chasms = found.chasms.at(floor);
@@ -242,6 +257,7 @@ pub(crate) fn build(
         arrival,
         near,
         vaults,
+        halls,
     }
 }
 
@@ -659,6 +675,7 @@ fn camp_floor(world_seed: u64, camp: &Camp) -> Floor {
         arrival: camp.arrival,
         near,
         vaults: Vec::new(),
+        halls: Vec::new(),
     }
 }
 
@@ -692,6 +709,7 @@ fn enter(state: &mut GameState, next: Floor, place: Place) {
     state.explore_slivers = false;
     state.place = place;
     state.vaults = next.vaults;
+    state.halls = next.halls;
 
     let arrival = next.arrival;
     let mut spots =

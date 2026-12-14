@@ -46,9 +46,9 @@ const SHOTS: [&str; 59] = [
     "chasm",
     "terrain",
     "pit",
-    "figure-chamber",
-    "figure-colonnade",
-    "figure-way",
+    "figure-pillars",
+    "figure-pool",
+    "figure-stairs",
     "barricade",
     "camp",
     "slide",
@@ -304,12 +304,14 @@ fn terrain_scene(pit: bool) -> Harness<'static, App> {
     harness
 }
 
-/// A figure shot's crop round the hero, in pixels: the widest figure, a
-/// straight way of 30, with rock on both sides.
+/// A figure shot's crop round the hero, in pixels: the widest hall and its
+/// approach, with rock round them.
 const FIGURE_VIEW: (f32, f32) = (560.0, 300.0);
 
 /// A figure (docs/plans/strata.md) on the Caves' seventh floor, the hero in
-/// its middle: whether the rock reads as made for a reason is judged on these.
+/// its middle: a hall with pillars, a hall with a pool, the stairs at an
+/// approach's end. Whether the rock reads as made for what it holds is judged
+/// on these.
 fn figure_scene(name: &str, kind: usize) -> Harness<'static, App> {
     let setup = setup(&format!("shot-{name}"));
     let mut state = first_floor(&setup);
@@ -589,7 +591,7 @@ fn scene(name: &str) -> Harness<'static, App> {
     if name == "terrain" || name == "pit" {
         return terrain_scene(name == "pit");
     }
-    if let Some(kind) = ["figure-chamber", "figure-colonnade", "figure-way"]
+    if let Some(kind) = ["figure-pillars", "figure-pool", "figure-stairs"]
         .iter()
         .position(|&shot| shot == name)
     {
@@ -1368,7 +1370,7 @@ fn shoot(dir: &Path, name: &str, region: (f32, f32, f32, f32), check: bool) -> R
                     (x + (w - cw) / 2.0, y + (h - ch) / 2.0, cw, ch),
                 )
             }
-            "figure-chamber" | "figure-colonnade" | "figure-way" => {
+            "figure-pillars" | "figure-pool" | "figure-stairs" => {
                 let (x, y, w, h) = self::region("map").unwrap();
                 let (cw, ch) = FIGURE_VIEW;
                 crop(

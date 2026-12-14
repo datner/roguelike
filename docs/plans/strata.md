@@ -3,7 +3,7 @@ title: strata
 permalink: roguelike/plans/strata
 type: plan
 status: open
-open_slices: 4
+open_slices: 3
 ---
 
 # Plan: strata
@@ -59,7 +59,7 @@ The revision (2026-12-14), from that play: the changes were numbers and the play
 - [why] A tuning pass that flattens a curve would bring the owner's complaint back unseen; a tool catches it.
 - [decision] **The warren** (slice 5): `CaveParams.warren: Amount` (default 0) is how many cave regions besides the largest are kept, largest first, each at least `WARREN_MIN` (40) tiles, and joined into one: each kept region, in order of size, is joined to the nearest already-joined one by a **tunnel**, a walk from the nearest pair of their floor tiles that steps toward its goal two times in three and sideways one in three (map stream), cut 1 wide, 2 wide where the walk turns. With `warren` 0 nothing changes and nothing is drawn, so floors 1–3 are the floors they were. A high `wall_chance` with a `warren` gives many small chambers and long tunnels where today it gives one small cave.
 - [decision] **Barricades**: `barricades: Amount` on `Dungeon`: that many tunnel mouths (a tunnel's first tile beside a kept region) get a line of `Rubble` across the tunnel there, stacked stone a goblin piled. Rubble is walked at double cost, so a barricade slows and does not block. `Spot::Mouth`: floor inside a chamber within 2 tiles of a tunnel mouth, so a goblin group stands behind its barricade. Torches (`Spot::Wall`) are unchanged; their curve rises in the warren.
-- [decision] **Figures frame something** (slice 6), replacing the three free kinds: a **hall** is a round chamber (as now) with one of a ring of pillars every third tile round its inside, a round pool of `DeepWater` at its centre (radius a third of the hall's), or neither, by the map stream; an **approach** is a straight way (as now), laid only from the cave to a hall's mouth or to the stairs down, never alone. From floor 7 (`approach_stairs: u32` on `Dungeon`, the first floor it holds; 0 never) the stairs down stand at the far end of an approach when one fits. The free colonnade and the free way are removed. `Spot::Hall`: floor inside a hall; the cave bear and the cave ape take `at: Hall` (falling back to `Den` as `Spot` already falls back), so a hall holds a beast's ground.
+- [decision] **Figures frame something** (slice 6), replacing the three free kinds: a **hall** is a round chamber (as now) with one of a ring of eight single pillars two in from its rim (its four straight and four diagonal points; a pillar every third tile round the ring was tried and read as scatter), a round pool of `DeepWater` at its centre (radius a third of the hall's), or neither, by the map stream; an **approach** is a straight way (as now), laid only from the cave to a hall's mouth or to the stairs down, never alone. From floor 7 (`approach_stairs: u32` on `Dungeon`, the first floor it holds; 0 never) the stairs down stand at the far end of an approach when one fits: a blind way cut from the farthest floor that has room straight into rock, the stairs in a niche at its end, the old stairs tile floor again. A hall's tiles are kept on the floor (`GameState.halls`), since the map alone cannot tell a hall from a cave. The free colonnade and the free way are removed. `Spot::Hall`: floor inside a hall; the cave bear and the cave ape take `at: Hall` (falling back to `Den` as `Spot` already falls back), so a hall holds a beast's ground.
 - [why] The owner: ways that "lead nowhere in particular" read as missing content. A figure that holds a pool, a beast or the stairs is about something, though its reason is never given.
 - [decision] **The mirrored deep** (slice 7): `CaveParams.mirror: Amount` in hundredths (default 0). In `cave_attempt`, after the random fill and before smoothing, each tile of the right half takes its mirror image's (left-right) value with this chance in hundredths, drawn from the map stream; at 100 the floor is an exact mirror, and smoothing, region keeping and the warren run as before. Then figures are laid in mirrored pairs when `mirror` is 100 (a figure's twin is laid if its mirror image fits, else neither). The arrival and the stairs are placed as now; the Caves' curve `[(6, 0), (7, 55), (9, 100)]` (`[Claude] draft`). With `mirror` 0 the stream is not drawn from, so floors 1–6 are as they were.
 - [why] Readable over felt (the owner): a player who sees that one side answers the other can use it, to guess where the unexplored half's ways and stairs lie. Mirror symmetry is one rule a glance can learn, and the most unlike the organic floors above.
@@ -147,7 +147,7 @@ Writes: `game/src/zone.rs`, `game/src/dungeon.rs`, `game/src/dive.rs`, `data/dun
 
 Done when: the four tests pass, the shot is committed, `scripts/shots.sh --check` and `scripts/check.sh --changed` are green, the slice is marked done and committed.
 
-### 6. Figures frame something — open (design)
+### 6. Figures frame something — done (design)
 
 Needs: 5
 Task: T46

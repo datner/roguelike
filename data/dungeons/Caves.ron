@@ -37,8 +37,11 @@
     // Boulders: cover from missiles for whoever stands behind one.
     boulders: [(1, 8), (9, 4)],
     // Figures (docs/plans/strata.md): rock laid out to a rule, from floor 5
-    // down; a round chamber, a colonnade or a straight way. [Claude] draft
+    // down; halls, each holding pillars, a pool or a beast, reached by an
+    // approach. [Claude] draft
     figures: [(4, 0), (5, 1), (9, 5)],
+    // From here the stairs down stand at the far end of an approach. [Claude] draft
+    approach_stairs: 7,
     // Groups, placed in this order (docs/plans/encounters.md): `members` front
     // line first, so what is listed last stands behind. `at` is the ground the
     // group stands on (Open when absent; falls back to it when the floor has
@@ -57,10 +60,11 @@
         // A rat pack: fast and many, for a corridor or an area to answer.
         (members: [(blueprint: "Rat", count: 3)], count: [(1, 2), (3, 1), (4, 1), (5, 0)], at: Den, asleep: true),
         // Beasts (docs/plans/dungeon-identity.md): a bear holds its den and is awake, a boar
-        // pair charges, an ape sleeps in a den; they rise and hold the deep.
-        (members: [(blueprint: "CaveBear")], count: [(3, 1), (9, 2)], at: Den),
+        // pair charges, an ape sleeps in a den; they rise and hold the deep, in a hall
+        // where one is dug (a den where none is).
+        (members: [(blueprint: "CaveBear")], count: [(3, 1), (9, 2)], at: Hall),
         (members: [(blueprint: "Boar", count: 2)], count: [(6, 1), (9, 2)]),
-        (members: [(blueprint: "CaveApe")], count: [(7, 1), (9, 1)], at: Den, asleep: true),
+        (members: [(blueprint: "CaveApe")], count: [(7, 1), (9, 1)], at: Hall, asleep: true),
         // Deeper is newer: below the first landing, kinds the shallows lack.
         // The Embers have them from the top (below).
         (members: [(blueprint: "GoblinBrute"), (blueprint: "Goblin")], count: [(4, 1), (6, 2), (8, 1), (9, 0)], phases: ["Stillness", "Rime", "Tempest", "Mire"], asleep: true),
