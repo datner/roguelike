@@ -46,6 +46,7 @@ import { execFile, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { isToolCallEventType, type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { Type } from "typebox";
 
 const HOOK_TIMEOUT_MS = 30_000;
 
@@ -185,8 +186,48 @@ export default function guardsExtension(pi: ExtensionAPI) {
    * sibling reads ("4 of 5" right after four plan edits).
    */
   let codemodes = 0;
+  /**
+   * Calls the owner granted through request_allowance. Only a granted prompt
+   * raises it, so the model cannot give itself more. A builder keeps it for
+   * the task; the main session loses it at the owner's next message.
+   */
+  let extra = 0;
+
+  pi.registerTool({
+    name: "request_allowance",
+    label: "request_allowance",
+    description:
+      "Ask the owner for more tool calls after the guard's call limit has blocked you. Give the reason and how many you need; the owner grants that many, another number, or none. Never call it before the limit blocks you.",
+    promptSnippet: "Ask the owner for more calls after the guard's limit blocks you",
+    parameters: Type.Object({
+      calls: Type.Integer({ minimum: 1, description: "How many more calls you need." }),
+      why: Type.String({ description: "What you still have to find or do, and why the calls so far did not settle it." }),
+    }),
+    async execute(_id, params, _signal, _onUpdate, ctx) {
+      const text = (t: string) => ({ content: [{ type: "text" as const, text: t }], details: {} });
+      if (!ctx.hasUI) return text("Denied: no owner to ask in this session. Report what is done and what is open.");
+      const asked = `+${params.calls} (as asked)`;
+      const choice = await ctx.ui.select(`Claude asks for ${params.calls} more calls: ${params.why}`, [
+        asked,
+        "+5",
+        "+custom…",
+        "Deny",
+      ]);
+      let granted = 0;
+      if (choice === asked) granted = params.calls;
+      else if (choice === "+5") granted = 5;
+      else if (choice === "+custom…") {
+        const n = Number.parseInt((await ctx.ui.input("How many more calls?", "10"))?.trim() ?? "", 10);
+        if (Number.isInteger(n) && n > 0) granted = n;
+      }
+      if (granted === 0) return text("Denied. Report what you found and what is still open, or ask the owner one question.");
+      extra += granted;
+      return text(`Granted ${granted} more calls.`);
+    },
+  });
 
   pi.on("session_start", () => {
+    extra = 0;
     codemodes = 0;
     tier = undefined;
     task = undefined;
@@ -200,6 +241,7 @@ export default function guardsExtension(pi: ExtensionAPI) {
   pi.on("input", (event) => {
     if (event.source !== "extension") {
       lookups = 0;
+      extra = 0;
       // No script outlives a turn; a lost result must not switch the guard off.
       codemodes = 0;
     }
@@ -230,11 +272,16 @@ export default function guardsExtension(pi: ExtensionAPI) {
       // A codemode call is one call: its nested tools.* calls never count,
       // as the main session's count. T20 hit its stop at "call 30" mostly
       // on reads inside its batches.
-      if (codemodes === 0 && !command.startsWith("tsk ") && event.toolName !== "tsk") {
+      if (
+        codemodes === 0 &&
+        !command.startsWith("tsk ") &&
+        event.toolName !== "tsk" &&
+        event.toolName !== "request_allowance"
+      ) {
         counts = "calls";
         const next = calls + 1;
-        const limit = LIMITS[tier];
-        const blocked = `${next} tool calls, past the ${tier} budget (${limit}). Stop now: commit nothing, run tsk status ${task} blocked --why <what made it hard> --on "main session", and report blocked: tier with what is done and what is not.`;
+        const limit = LIMITS[tier] + extra;
+        const blocked = `${next} tool calls, past the ${tier} budget (${limit}). Stop now: if the work is close, ask the owner with request_allowance (calls, why); otherwise commit nothing, run tsk status ${task} blocked --why <what made it hard> --on "main session", and report blocked: tier with what is done and what is not.`;
         if (next > limit) return { block: true, reason: blocked };
         const orient = ORIENTATION_CALLS[tier];
         // The edit itself always passes: the stop says "edit now", and T20's
@@ -257,19 +304,20 @@ export default function guardsExtension(pi: ExtensionAPI) {
     } else if (
       codemodes === 0 &&
       event.toolName !== "tsk" &&
+      event.toolName !== "request_allowance" &&
       event.toolName !== "edit" &&
       event.toolName !== "write"
     ) {
       // A codemode call is one call: its nested tools.* calls never count.
       counts = "lookups";
       // No UI means print mode: the subagent tool's `pi -p`, never the owner's session.
-      const limit = ctx.hasUI ? MAIN_LOOKUPS : SUBAGENT_LOOKUPS;
+      const limit = (ctx.hasUI ? MAIN_LOOKUPS : SUBAGENT_LOOKUPS) + extra;
       if (lookups + 1 > limit)
         return {
           block: true,
-          terminate: true,
+          terminate: !ctx.hasUI,
           reason: ctx.hasUI
-            ? `${MAIN_LOOKUPS} calls since the owner's last message with no edit to a project file. The turn ends here: tell the owner what you found and what you will write, or the one question you need answered.`
+            ? `${limit} calls since the owner's last message with no edit to a project file. Call request_allowance (calls, why) to ask the owner for more, or end the turn: tell the owner what you found and what you will write, or the one question you need answered.`
             : `${SUBAGENT_LOOKUPS} calls, the subagent budget. The turn ends here: report what you found and what is still open.`,
         };
     }
