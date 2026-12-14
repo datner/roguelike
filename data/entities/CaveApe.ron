@@ -3,10 +3,11 @@
 // comes into it, goblins first. Risen, it is a goblin's height; one forearm ends in a claw long and
 // flat as a blade. In torchlight, in caves goblins live in, a frightened man saw a big goblin with
 // a cleaver; the look says what is seen and leaves the rest to the player.
-// Only his `LostArm` vault lays it, above the first way-landing, where nothing else is this strong.
+// His `LostArm` vault lays it above the first way-landing; the Caves roll it too, asleep in a den
+// from floor 4 (docs/plans/dungeon-identity.md).
 // [Claude] draft: the name, the words and every number.
 (
-    inherits: "Creature",
+    inherits: "Beast",
     components: [
         Name("cave ape"), // [Claude] draft
         Appearance(glyph: 'Y', fg: (150, 140, 125), bg: (0, 0, 0)), // [Claude] draft: the colours
@@ -14,8 +15,6 @@
         Health(current: 16, max: 16), // [Claude] draft
         Melee(min: 2, max: 5), // [Claude] draft
         Hostile,
-        // A beast's eyes: it lives in the dark (docs/plans/darkness.md). [Claude] draft
-        Eyes(dark: 8, clear: 11, far: 16),
         Morale(flee_below: 25, again_below: 15, calm: 800), // [Claude] draft
         // As a goblin hears: the way round `LostArm` keeps five tiles from it.
         Sleeps(hears: 4, hit_bp: 2000), // [Claude] draft

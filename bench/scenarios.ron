@@ -29,4 +29,8 @@
     // cave ape's blows, so `taken` reads what a fair fight with it costs per
     // turn. Going round it is not measured here.
     (name: "One cave ape, adjacent", dolls: [("CaveApeDoll", (1, 0))]),
+    // Beasts of the Caves (docs/plans/dungeon-identity.md): a bear holds its ground three
+    // tiles off, and a boar charges from six. [Claude] draft
+    (name: "One cave bear, three tiles away", dolls: [("CaveBearDoll", (3, 0))]),
+    (name: "One boar, six tiles away", dolls: [("BoarDoll", (6, 0))]),
 ]

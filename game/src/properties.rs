@@ -44,14 +44,16 @@ enum Act {
 }
 
 /// Hostile kinds a forecast is checked on: a bumper, a shover, an archer, a
-/// caster, a winder-up and a roamer.
-const HOSTILES: [&str; 6] = [
+/// caster, a winder-up, a roamer, a holder and a charger.
+const HOSTILES: [&str; 8] = [
     "Goblin",
     "GoblinArcher",
     "GoblinShaman",
     "GoblinBrute",
     "GoblinScout",
     "Rat",
+    "CaveBear",
+    "Boar",
 ];
 
 fn act() -> impl Strategy<Value = Act> {

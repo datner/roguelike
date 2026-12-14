@@ -1,0 +1,22 @@
+// The boar (docs/plans/dungeon-identity.md): where will you be when it charges? It sprints and
+// gores in a line, and the gore leaves its target off balance; a step aside, a boulder or rubble
+// answers it.
+// [Claude] draft: the name, the words and every number.
+(
+    inherits: "Beast",
+    components: [
+        Name("boar"), // [Claude] draft
+        Appearance(glyph: 'b', fg: (130, 100, 80), bg: (0, 0, 0)), // [Claude] draft: the colours
+        Note("A bristled boar, tusks yellow and curved. It lowers its head and charges in a straight line."), // [Claude] draft
+        Health(current: 12, max: 12), // [Claude] draft
+        Melee(min: 2, max: 4), // [Claude] draft
+        Speed(110), // [Claude] draft
+        Hostile,
+        TechniqueAi,
+        SprintAi,
+        Stamina(value: 6, max: 6, regen_ticks: 300), // [Claude] draft
+        Morale(flee_below: 30, again_below: 20, calm: 800), // [Claude] draft
+        Yields([(blueprint: "RatHide", chance_bp: 5000)]), // [Claude] draft
+    ],
+    techniques: ["Gore"],
+)

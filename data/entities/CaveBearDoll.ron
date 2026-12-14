@@ -1,0 +1,10 @@
+// The cave bear as a doll (docs/plans/dungeon-identity.md, slice 4): its blows, swing and
+// speed in a doll's health pool that never breaks, so the scenario reads what a fair fight
+// with it costs per turn. [Claude] draft
+(
+    inherits: "CaveBear",
+    components: [
+        Name("cave bear doll"),
+        Health(current: 1000000, max: 1000000),
+    ],
+)

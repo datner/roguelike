@@ -47,6 +47,11 @@
         (members: [(blueprint: "Goblin"), (blueprint: "GoblinArcher")], count: 1, per_floor: 1, from: 2, at: Edge),
         // A rat pack: fast and many, for a corridor or an area to answer.
         (members: [(blueprint: "Rat", count: 3)], count: 1, per_floor: 1, at: Den, asleep: true),
+        // Beasts (docs/plans/dungeon-identity.md; counts [Claude] draft): a bear holds its den
+        // and is awake, a boar pair charges from floor 3, an ape sleeps in a den from floor 4.
+        (members: [(blueprint: "CaveBear")], count: 1, from: 2, at: Den),
+        (members: [(blueprint: "Boar", count: 2)], count: 1, per_floor: 1, from: 3),
+        (members: [(blueprint: "CaveApe")], count: 1, from: 4, at: Den, asleep: true),
         // Deeper is newer: below the first landing, kinds the shallows lack.
         // The Embers have them from the top (below).
         (members: [(blueprint: "GoblinBrute"), (blueprint: "Goblin")], count: 1, from: 4, phases: ["Stillness", "Rime", "Tempest", "Mire"], asleep: true),

@@ -1,0 +1,11 @@
+// The boar as a doll (docs/plans/dungeon-identity.md, slice 4): its charge and blows in a
+// doll's health pool that never breaks, so the scenario reads what a charge costs. It never
+// flees (flee below 0 percent). [Claude] draft
+(
+    inherits: "Boar",
+    components: [
+        Name("boar doll"),
+        Health(current: 1000000, max: 1000000),
+        Morale(flee_below: 0, again_below: 0, calm: 0),
+    ],
+)

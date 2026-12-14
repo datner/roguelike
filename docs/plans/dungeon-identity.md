@@ -97,7 +97,7 @@ Writes: `game/src/map.rs`, `game/src/vault.rs`, `game/src/state/render.rs`, `gam
 
 Done when: those tests and `scripts/shots.sh --check` pass, `scripts/check.sh --changed` is green, the slice is marked done and committed.
 
-### 4. Beasts in the Caves — open (development)
+### 4. Beasts in the Caves — done (development)
 
 Needs: 1
 Task: T31

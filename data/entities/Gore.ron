@@ -1,0 +1,20 @@
+// A technique (ADR 0024), the boar's charge: shaped as `Lunge` (a step toward an enemy two tiles
+// away and a blow on arrival) without its piercing weapon, for a boar wields nothing. The blow
+// leaves its target off balance, so the charge lands as an opening; a step off its line answers it.
+// [Claude] draft: every number.
+(
+    components: [
+        Name("gore"),
+        Spends(100),
+        Verb(word: "gore", at: true),
+        Technique(
+            domain: Martial,
+            reach: 2,
+            recharge: 500,
+            stamina: 0,
+            riders: [Effect("OffBalance")],
+        ),
+        Dash(tiles: 1),
+        Blow(accuracy: 2, damage_pct: 25),
+    ],
+)

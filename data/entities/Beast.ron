@@ -1,0 +1,11 @@
+// What wandered in (docs/bible.md, Those below; docs/plans/dungeon-identity.md): an animal, not a
+// goblin. It has no hands, so it opens no door: a beast that loses its quarry behind a closed door
+// forgets it. It lives in the dark, as a goblin does. Its traces family is `Beast`
+// (data/telling/traces/Beast.ron). [Claude] draft: the eyes.
+(
+    inherits: "Creature",
+    components: [
+        Name("beast"),
+        Eyes(dark: 8, clear: 11, far: 16), // [Claude] draft
+    ],
+)

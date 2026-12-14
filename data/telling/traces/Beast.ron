@@ -1,0 +1,68 @@
+// What a visitor notices of beasts on reaching a floor. A trace that says the noun is marked
+// `names`.
+// [Claude]: not yet passed by the owner.
+//
+// Same rules as `_.ron`: present, an observation, no conclusion; no digit, no full stop.
+[
+    // Beasts live here.
+    (id: "beast-dw-scratches", fact: Dwellers, role: Headline, form: Sentence, tone: Hard,
+        text: "Long gouges run down the wall, higher than a man reaches"),
+    (id: "beast-dw-wallow", fact: Dwellers, role: Headline, form: Sentence, tone: Flat,
+        text: "The dirt is churned into a wallow, wet at the middle"),
+    (id: "beast-dw-bones", fact: Dwellers, role: Headline, form: Sentence, tone: Flat,
+        text: "Gnawed bones lie in a heap, split for the marrow"),
+    (id: "beast-dw-beasts", fact: Dwellers, role: Headline, form: Sentence, tone: Flat,
+        text: "Beasts have denned here, and not long ago", names: true),
+
+    (id: "beast-dw-a-gouges", fact: Dwellers, role: Aside, form: Clause, tone: Hard,
+        text: "there are gouges in the wall, higher than a man reaches"),
+    (id: "beast-dw-a-hair", fact: Dwellers, role: Aside, form: Phrase, tone: Flat,
+        text: ", and coarse hair snagged on the stone"),
+    (id: "beast-dw-a-bed", fact: Dwellers, role: Aside, form: Phrase, tone: Gentle,
+        text: ", with a bed of trampled dirt in a corner"),
+
+    // Some are asleep.
+    (id: "beast-sl-snuffling", fact: Sleeping, role: Headline, form: Sentence, tone: Gentle,
+        text: "A deep slow snuffling, somewhere in the dark"),
+    (id: "beast-sl-heap", fact: Sleeping, role: Headline, form: Sentence, tone: Flat,
+        text: "A great heap in the corner rises and falls"),
+    (id: "beast-sl-grunt", fact: Sleeping, role: Headline, form: Sentence, tone: Flat,
+        text: "A low grunt, and a shifting of weight, then quiet"),
+
+    (id: "beast-sl-a-snuffling", fact: Sleeping, role: Aside, form: Clause, tone: Gentle,
+        text: "something snuffles deep and slow in the dark"),
+    (id: "beast-sl-a-heap", fact: Sleeping, role: Aside, form: Phrase, tone: Flat,
+        text: ", and a heap in the corner rises and falls"),
+    (id: "beast-sl-a-grunt", fact: Sleeping, role: Aside, form: Phrase, tone: Flat,
+        text: ", and a low grunt, then quiet"),
+
+    // Some are awake.
+    (id: "beast-ro-huff", fact: Roaming, role: Headline, form: Sentence, tone: Hard,
+        text: "A heavy huffing, close by, then the scrape of hooves"),
+    (id: "beast-ro-prints", fact: Roaming, role: Headline, form: Sentence, tone: Flat,
+        text: "Broad prints cross the dirt, deep at the toe"),
+    (id: "beast-ro-crash", fact: Roaming, role: Headline, form: Sentence, tone: Hard,
+        text: "Something large crashes through the rubble ahead"),
+
+    (id: "beast-ro-a-huff", fact: Roaming, role: Aside, form: Clause, tone: Hard,
+        text: "a heavy huffing comes from close by"),
+    (id: "beast-ro-a-prints", fact: Roaming, role: Aside, form: Phrase, tone: Flat,
+        text: ", and broad prints, deep at the toe"),
+    (id: "beast-ro-a-crash", fact: Roaming, role: Aside, form: Phrase, tone: Hard,
+        text: ", and something large crashing through rubble"),
+
+    // They live on no floor above.
+    (id: "beast-ne-prints", fact: New, role: Headline, form: Sentence, tone: Flat,
+        text: "Broad prints cross the dirt, of a size not seen above"),
+    (id: "beast-ne-musk", fact: New, role: Headline, form: Sentence, tone: Hard,
+        text: "A rank musk hangs here that the floors above did not have"),
+    (id: "beast-ne-gouges", fact: New, role: Headline, form: Sentence, tone: Flat,
+        text: "Gouges in the stone, new to the eye"),
+
+    (id: "beast-ne-a-prints", fact: New, role: Aside, form: Clause, tone: Flat,
+        text: "the prints are of a size not seen above"),
+    (id: "beast-ne-a-musk", fact: New, role: Aside, form: Phrase, tone: Hard,
+        text: ", and a rank musk that was not upstairs"),
+    (id: "beast-ne-a-gouges", fact: New, role: Aside, form: Clause, tone: Flat,
+        text: "some gouges in the stone are new"),
+]

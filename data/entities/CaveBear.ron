@@ -1,0 +1,19 @@
+// The cave bear (docs/plans/dungeon-identity.md): is what it sits on worth a fight? It holds its
+// ground and never follows beyond it; it carries no `Morale`, for a fleeing holder would leave its
+// ground. Heavy and slow, with a swing that is shown before it lands.
+// [Claude] draft: the name, the words and every number.
+(
+    inherits: "Beast",
+    components: [
+        Name("cave bear"), // [Claude] draft
+        Appearance(glyph: 'B', fg: (110, 80, 55), bg: (0, 0, 0)), // [Claude] draft: the colours
+        Note("A bear the size of a cart, asleep on its feet. It keeps to the ground it sits on and swings slowly, and hard."), // [Claude] draft
+        Health(current: 30, max: 30), // [Claude] draft
+        Melee(min: 3, max: 6), // [Claude] draft
+        Speed(70), // [Claude] draft
+        Hostile,
+        Holds(radius: 4), // [Claude] draft
+        Yields([(blueprint: "RatHide", chance_bp: 6000)]), // [Claude] draft
+    ],
+    techniques: ["HeavySwing"],
+)
