@@ -30,6 +30,9 @@
     rubble: 4,
     // Boulders: cover from missiles for whoever stands behind one.
     boulders: 8,
+    // Figures (docs/plans/strata.md): rock laid out to a rule, from floor 5
+    // down; a round chamber, a colonnade or a straight way. [Claude] draft
+    figures: [(4, 0), (5, 1), (9, 5)],
     // Groups, placed in this order (docs/plans/encounters.md): `members` front
     // line first, so what is listed last stands behind. `at` is the ground the
     // group stands on (Open when absent; falls back to it when the floor has

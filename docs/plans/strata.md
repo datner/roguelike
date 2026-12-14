@@ -74,7 +74,7 @@ Writes: `game/src/dungeon.rs`, `game/src/zone.rs`, `game/src/dive.rs`, `game/src
 
 Done when: every existing test passes with no expected value changed, `cargo balance` shows no number moved (no `bench/report.*` change), `scripts/check.sh --changed` is green, the slice is marked done and committed.
 
-### 2. Figures — open (design)
+### 2. Figures — done (design)
 
 Needs: 1
 Task: T38

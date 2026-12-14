@@ -4,6 +4,70 @@ use crate::spawn::Spawn;
 use crate::state::GameState;
 use crate::view::ItemRef;
 
+/// Down to `floor` of the dive the player is on, then one figure of `kind`
+/// (0 a round chamber, 1 a colonnade, 2 a straight way) laid by the floor's own
+/// code, whatever the dungeon's `figures` say (the frozen `fixtures/data/` has
+/// none). The player stands in the figure's middle with its creatures gone and
+/// all round it seen: a frontend's shot of a figure. `None` if it fit nowhere.
+pub fn lay_figure(state: &mut GameState, floor: u32, kind: usize) -> Option<(i32, i32)> {
+    let crate::dive::Place::Floor {
+        dungeon,
+        phase,
+        dive,
+        ..
+    } = state.place.clone()
+    else {
+        return None;
+    };
+    // A later dive rerolls the floor, for one with room for the figure away
+    // from the map's edges, where the camera would stop short of centring it.
+    let mut tiles = Vec::new();
+    for dive in dive..dive + 40 {
+        crate::dive::go(state, dungeon.clone(), phase.clone(), dive, floor);
+        let player = state.player;
+        let arrival = state
+            .world
+            .get::<&crate::entity::Position>(player)
+            .map(|at| (at.x, at.y))
+            .ok()?;
+        let mut map = state.map.clone();
+        let mut stream = state.rngs.map.clone();
+        let laid = crate::figure::lay(&mut map, &mut stream, kind, &[arrival]);
+        let (w, h) = (map.width, map.height);
+        let central = !laid.is_empty()
+            && laid
+                .iter()
+                .all(|&(x, y)| (30..w - 30).contains(&x) && (17..h - 17).contains(&y));
+        if central {
+            state.map = map;
+            state.rngs.map = stream;
+            tiles = laid;
+            break;
+        }
+    }
+    if tiles.is_empty() {
+        return None;
+    }
+    let n = i32::try_from(tiles.len()).ok()?;
+    let (sx, sy) = tiles
+        .iter()
+        .fold((0, 0), |(sx, sy), &(x, y)| (sx + x, sy + y));
+    let centre = (sx / n, sy / n);
+    // The floor tile nearest the middle: a colonnade's middle is a pillar.
+    let stand = (0..state.map.height)
+        .flat_map(|y| (0..state.map.width).map(move |x| (x, y)))
+        .filter(|&(x, y)| state.map.get(x, y) == Some(&crate::map::Tile::Floor))
+        .min_by_key(|&(x, y)| (x - centre.0).pow(2) + (y - centre.1).pow(2))?;
+    clear_creatures(state);
+    for y in stand.1 - 16..=stand.1 + 16 {
+        for x in stand.0 - 30..=stand.0 + 30 {
+            state.memory.seen.set(x, y, true);
+        }
+    }
+    put_player(state, stand);
+    Some(stand)
+}
+
 /// One of blueprint `name` in the player's pack, as if picked up.
 pub fn give(state: &mut GameState, name: &str) -> Option<ItemRef> {
     let player = state.player;

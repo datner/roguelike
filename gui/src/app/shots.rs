@@ -14,7 +14,7 @@ use crate::testing::{
 use super::*;
 
 /// Every shot, in the order they render.
-const SHOTS: [&str; 55] = [
+const SHOTS: [&str; 58] = [
     "menu",
     "origins",
     "play",
@@ -46,6 +46,9 @@ const SHOTS: [&str; 55] = [
     "chasm",
     "terrain",
     "pit",
+    "figure-chamber",
+    "figure-colonnade",
+    "figure-way",
     "camp",
     "slide",
     "blow",
@@ -290,6 +293,26 @@ fn terrain_scene(pit: bool) -> Harness<'static, App> {
         game::testing::lay_shapes(&mut state, at, 11)
     };
     game::testing::put_player(&mut state, middle);
+    game::take_turn(&mut state, game::PlayerAction::Wait);
+    std::fs::create_dir_all(&setup.saves_dir).unwrap();
+    let save = front::saves::path(&setup.saves_dir, "hero").unwrap();
+    std::fs::write(save, game::save::to_ron(&state).unwrap()).unwrap();
+    let mut harness = harness(App::new(setup, Some("hero".into())));
+    harness.state_mut().effects.still = true;
+    harness.step();
+    harness
+}
+
+/// A figure shot's crop round the hero, in pixels: the widest figure, a
+/// straight way of 30, with rock on both sides.
+const FIGURE_VIEW: (f32, f32) = (560.0, 300.0);
+
+/// A figure (docs/plans/strata.md) on the Caves' seventh floor, the hero in
+/// its middle: whether the rock reads as made for a reason is judged on these.
+fn figure_scene(name: &str, kind: usize) -> Harness<'static, App> {
+    let setup = setup(&format!("shot-{name}"));
+    let mut state = first_floor(&setup);
+    game::testing::lay_figure(&mut state, 7, kind).expect("the figure fits");
     game::take_turn(&mut state, game::PlayerAction::Wait);
     std::fs::create_dir_all(&setup.saves_dir).unwrap();
     let save = front::saves::path(&setup.saves_dir, "hero").unwrap();
@@ -548,6 +571,12 @@ fn scene(name: &str) -> Harness<'static, App> {
     }
     if name == "terrain" || name == "pit" {
         return terrain_scene(name == "pit");
+    }
+    if let Some(kind) = ["figure-chamber", "figure-colonnade", "figure-way"]
+        .iter()
+        .position(|&shot| shot == name)
+    {
+        return figure_scene(name, kind);
     }
     if let Some(harness) = log_scene(name) {
         return harness;
@@ -1310,6 +1339,15 @@ fn shoot(dir: &Path, name: &str, region: (f32, f32, f32, f32), check: bool) -> R
             "ripple" => ripple_sheet(),
             "scene-narrate" | "scene-say" | "scene-walk" => scene_shot(name),
             "notice-idea" | "notice-sign" => notice_shot(name),
+            // Cropped to the figure round the hero in the map's middle.
+            "figure-chamber" | "figure-colonnade" | "figure-way" => {
+                let (x, y, w, h) = self::region("map").unwrap();
+                let (cw, ch) = FIGURE_VIEW;
+                crop(
+                    &scene(name).render().unwrap(),
+                    (x + (w - cw) / 2.0, y + (h - ch) / 2.0, cw, ch),
+                )
+            }
             _ => crop(&scene(name).render().unwrap(), region),
         };
         save(dir, name, &image);

@@ -156,6 +156,11 @@ pub struct Dungeon {
     /// stands behind one from missiles (docs/plans/ranged.md).
     #[serde(default)]
     pub boulders: Amount,
+    /// Figures on each floor of a cave (docs/plans/strata.md): a round
+    /// chamber, a colonnade or a straight way, dug right after the stairs.
+    /// None draws nothing, so the floor is the floor it was.
+    #[serde(default)]
+    pub figures: Amount,
     /// Groups of creatures on each floor, placed in this order.
     pub encounters: Vec<Encounter>,
     /// Items scattered on each floor, after the creatures, each drawn from
@@ -622,6 +627,7 @@ pub(crate) fn check(
         &dungeon.water,
         &dungeon.rubble,
         &dungeon.boulders,
+        &dungeon.figures,
         &dungeon.vaults,
     ]
     .into_iter()
@@ -708,6 +714,7 @@ pub(crate) mod tests {
             water: 0.into(),
             rubble: 0.into(),
             boulders: 0.into(),
+            figures: 0.into(),
             vaults: 0.into(),
             fixtures: Vec::new(),
             walls: Default::default(),

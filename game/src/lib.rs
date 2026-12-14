@@ -52,6 +52,7 @@ pub mod equipment;
 pub mod event;
 pub mod explain;
 pub mod explore;
+mod figure;
 mod find;
 pub mod fov;
 pub mod fx;

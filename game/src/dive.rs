@@ -164,6 +164,11 @@ pub(crate) fn build(
     } else {
         place_stairs_down(&mut map, arrival)
     };
+    // Before the chasms and pools, so they may break a figure; a cave's only.
+    let figures = found.figures.at(floor);
+    if figures > 0 && matches!(found.generator, crate::dungeon::Generator::Cave(_)) {
+        crate::figure::dig(&mut map, &mut map_stream, figures, arrival, stairs);
+    }
     // None on the bottom: there is nowhere to fall to.
     let chasms = found.chasms.at(floor);
     if chasms > 0 && !found.is_bottom(floor) {
@@ -805,7 +810,7 @@ pub(crate) fn descend(state: &mut GameState, actor: Entity) {
 
 /// Builds floor `floor` of `dungeon` and moves the player there, as the
 /// stairs do.
-fn go(state: &mut GameState, dungeon: String, phase: String, dive: u32, floor: u32) {
+pub(crate) fn go(state: &mut GameState, dungeon: String, phase: String, dive: u32, floor: u32) {
     let Some(found) = state.blueprints.dungeon(&dungeon) else {
         state.log.push("The stairs lead nowhere.");
         return;
