@@ -116,7 +116,7 @@ pub fn source_mark(source: Source) -> char {
 /// JuliaMono for all text, as a terminal has one font; egui's own fonts stay
 /// behind it. It has what egui's lack (`☺` on the map, `↑↓` in hints, the box
 /// characters) and the symbol blocks the log's source marks come from, all on
-/// the mono grid (ADR 0043). Licence beside the file in `gui/assets`.
+/// the mono grid (ADR 0044). Licence beside the file in `gui/assets`.
 pub fn install_fonts(ctx: &egui::Context) {
     let first = |family| InsertFontFamily {
         family,
@@ -202,7 +202,7 @@ pub fn append(job: &mut LayoutJob, text: &str, colour: Color32) {
 /// The size box characters are set at: JuliaMono's line (ascent to descent)
 /// is 1.175 em and its box glyphs overshoot it on purpose (1.7 em), so at the
 /// size where its line is a row a rule always meets the one above and below,
-/// and a horizontal one (0.62 em) overlaps its neighbour's cell (ADR 0043).
+/// and a horizontal one (0.62 em) overlaps its neighbour's cell (ADR 0044).
 const RULE_TEXT: f32 = CELL.y / 1.175;
 
 /// One box character alone on the cell whose top-left corner is `at`,
@@ -431,7 +431,7 @@ mod font_coverage {
         ttf_parser::Face::parse(FONT, 0).expect("the bundled font parses")
     }
 
-    /// A pick the font lacks fails the check, never the screen (ADR 0043).
+    /// A pick the font lacks fails the check, never the screen (ADR 0044).
     #[test]
     fn every_source_mark_is_in_the_font_and_fits_one_cell() {
         let face = face();
