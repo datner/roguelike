@@ -131,6 +131,8 @@ Done when: the load checks and tests pass, `cargo balance` ran and its report is
 ### 6. Rosters tuned — open (development)
 
 Needs: 4, 5
+
+The Caves half moves to `strata` slice 4 (the owner, 2026-12-14: the Caves change with depth); this slice tunes the Castle only.
 Task: T33
 Scout: `cargo rq show Caves Castle`, then `rg -n 'Off target' bench/report.md`, then `rg -n 'floor|survival' bench/targets.ron`
 Writes: `data/dungeons/Caves.ron`, `data/dungeons/Castle.ron`, the five new creature blueprints, `bench/report.*`, `docs/plans/dungeon-identity.md`

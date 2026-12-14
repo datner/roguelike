@@ -45,6 +45,8 @@ you which meaning keeps the bare word. Each entry is one `- [term] **word** — 
 - [term] **encounter** — a group of creatures placed together on a floor (`dungeon::Encounter`); its creatures are members.
 - [term] **spot** — the kind of ground an encounter or fixture is placed on (`dungeon::Spot`).
 - [term] **fixture** — a thing placed in the world that is not an item or a creature: a sconce, a campfire; it may light (`Light`) and may block walking (`BlocksMovement`). Dungeons place them from data (`dungeon::Fixture`, the `fixed-lights` plan).
+- [term] **figure** — a piece of the deep Caves laid out to a rule (a round chamber, a colonnade, a straight way), drawn in the ordinary floor and wall and never remarked on (`figure::dig`; the `strata` plan). Say: not "room" or "structure".
+- [term] **curve** — a per-floor number in a dungeon's file given as points by floor, straight between them (`dungeon::Amount`; the `strata` plan).
 - [term] **vault** — a handmade layout with its creatures and things, stamped into a rolled floor when its conditions hold (`vault::Vault`, `data/vaults/`; the `vaults` plan). Say: not "prefab"; not "room", which is the Castle generator's.
 - [term] **rarity** — how often a rolled thing comes up: common, uncommon, rare (`data/rarity.ron`, `rarity::roll`; the `vaults` plan). A roll picks the rarity first at its fixed odds, then an entry within it by weight, so adding an entry never makes another rarity rarer. Say: never "tier", which is a slice's.
 - [term] **rope** — the one-armed man's rope (`Tile::Rope`): laid only by his vault, climbed like stairs up to go home. Not the find "a rope down a chasm", which is the **knotted rope**.
