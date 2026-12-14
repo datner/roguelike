@@ -62,6 +62,7 @@ Done when: the tests above pass, the ADR and GDD are written, `scripts/check.sh 
 ### 2. Glimpses — open (development)
 
 Needs: 1
+Task: T41
 
 - `Glimpse { react: Reaction, kin_lights: bool }`, `enum Reaction { Approach, Avoid, Ignore }` (blueprint part). `Goblin.ron`: `Glimpse(react: Approach, kin_lights: true)`; `Rat.ron`: `Avoid`; `CaveApe.ron`: `Ignore`. All `[Claude] draft`.
 - In `ai`: an awake hostile with no quarry that glimpses (Decisions) and is among the `GLIMPSE_AT_ONCE` nearest gets a `Plan` toward or away from the light; `Approach` reuses the quarry walk to the glimpsed tile without `alarm`. Its intent text says so ("goes to look at a light" / "keeps from the light", `[Claude]`).
@@ -72,6 +73,7 @@ Done when: the tests pass, `scripts/check.sh --changed` is green, the slice is m
 ### 3. Douse and light — open (design)
 
 Needs: 1
+Task: T42
 
 - `Doused` marker, a `verbs::Douse` action toggling it on the held light, `PlayerAction`/`InputEvent::Light`, key `L` in `gui/src/input.rs`'s `GAME` binds, a log line (`[Claude]`: "You douse the torch." / "You light the torch."). `held_light` and `light::sources` skip a doused light. A slice that adds an `InputEvent` crosses crates: fix every `match` on it (`rust_lsp_references`).
 - README Controls; help screen text comes from the binds.
@@ -82,6 +84,7 @@ Done when: the tests pass, README is updated, `scripts/check.sh --changed` is gr
 ### 4. Drawing the dark — open (development)
 
 Needs: 1
+Task: T43
 
 - `light::render_layers`: a tile in `visible` and not `lit` drawn by the palette's `remember`, its creature and item too (Decisions); the held-light "beyond the pool" rule replaced by it. `docs/look.md` gets the rule.
 - `scripts/shots.sh --check`; `--update` the shots that move and a new `dark` shot (the player doused beside a lit goblin scout down a corridor).
@@ -91,6 +94,7 @@ Done when: `scripts/shots.sh --check` passes with the updated references committ
 ### 5. Dark halls and the numbers — open (development)
 
 Needs: 2, 3, 4
+Task: T44
 
 - The Castle's `fixtures` thinned so some halls are dark (`[Claude] draft` counts); the Caves keep their fires.
 - The floor bot keeps its light lit (no change, a check); `cargo balance`; commit `bench/report.*`; report which numbers moved and whether any `Eyes`/`Glimpse` draft needs the owner.

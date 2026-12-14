@@ -62,6 +62,7 @@ Each slice ends with `scripts/check.sh --changed` green and a commit, and is mar
 ### 1. Amounts over depth — open (development)
 
 Needs: none
+Task: T37
 Scout: `scripts/item.sh --range Dungeon Encounter Scatter Fixture grow Generator CaveParams generate_cave build`, then `cargo rq show Caves Castle`, then `cargo rq show Caves Castle --fixtures`, then `rg -n 'per_floor|from:|on_floor|wall_chance' game/src bench front/src fixtures/data/dungeons data/dungeons`
 Writes: `game/src/dungeon.rs`, `game/src/zone.rs`, `game/src/dive.rs`, `game/src/state/populate.rs`, `game/src/vault.rs`, `game/src/telling/facts.rs`, `data/dungeons/*.ron`, `fixtures/data/dungeons/*.ron`, tests' dungeons
 
@@ -76,6 +77,7 @@ Done when: every existing test passes with no expected value changed, `cargo bal
 ### 2. Figures — open (design)
 
 Needs: 1
+Task: T38
 Scout: `scripts/item.sh --range build rift pool glade fall boulders keep_largest_region place_stairs_down`, then `cargo rq show Caves`, then `rg -n 'fn ' game/src/surface.rs`
 Writes: `game/src/figure.rs` (new), `game/src/dive.rs`, `game/src/dungeon.rs`, `game/src/lib.rs`, `data/dungeons/Caves.ron`, `scripts/shots.sh`'s list and a shot reference, `docs/glossary.md`
 
@@ -89,6 +91,7 @@ Done when: the four tests pass, the deep-floor shot is committed and named in th
 ### 3. The Caves descend — open (development)
 
 Needs: 1, 2
+Task: T39
 Scout: `cargo rq show Caves`, then `cargo rq refs Rat GoblinScout GoblinShaman CaveBear Boar CaveApe`, then `scripts/item.sh --range check game/src/dungeon.rs`
 Writes: `data/dungeons/Caves.ron`, `game/src/dungeon.rs`, `docs/gdd.md`, `bench/report.*`
 
@@ -105,6 +108,7 @@ Done when: the two tests pass, `cargo balance` ran and its report is committed, 
 ### 4. Tuned by depth — open (development)
 
 Needs: 3
+Task: T40
 Scout: `cargo rq show Caves`, then `rg -n 'Off target' bench/report.md`, then `rg -n 'floor|survival' bench/targets.ron`
 Writes: `data/dungeons/Caves.ron`, the beasts' blueprints, `bench/report.*`, `docs/plans/strata.md`
 
