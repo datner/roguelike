@@ -44,7 +44,7 @@ teaches its answer. A fresh character's hard first fights are its fastest growth
 - [why] The owner: the spirit is that being subjected to harm has a correlated upside, not literal scars. Taking hits on purpose is allowed; it costs HP, a limited and fatal resource.
 - [decision] **Tempering runs through `skill::train`**, so it decays with repetition against the same kind of thing and charges the spark meter like any use.
 - [decision] **Practice is removed**: `PlayerAction::Practice`, `Command::Practice`, `InputEvent::Practice`, `training::practice`, `practice_step`, `p`, its hint and help line. `PRACTICE_*` go. Saves carry nothing of it.
-- [decision] **A spark is seen**: `Fx::Spark { at }` and a `Growth` log line, `[Claude]` draft "Something comes clear: {what}." where `{what}` is the grant's name as the Styles and Skills tabs write it.
+- [decision] **A spark is seen**: `Fx::Spark { at }` and a `Growth` log line, `[Claude]` draft "Something comes clear: {what}." where `{what}` is the grant's name as the Styles and Skills tabs write it. An `Xp` grant has no name: `{what}` is the skill that gained most (ties by skill order), named as the Skills tab writes it.
 
 ## Slices
 
