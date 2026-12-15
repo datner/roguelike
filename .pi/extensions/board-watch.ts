@@ -108,8 +108,55 @@ export default function boardWatch(pi: ExtensionAPI) {
   /** Mirrored records by id, as last written; only Rex reads them. */
   const mirrored = new Map<string, string>();
   const mirror = !!process.env.REX_BLOCK;
+  /** The agent is mid-run; pi reports that itself. */
+  let running = false;
+  /** No slice is in motion, so only the owner can move the main session on. */
+  let idleBoard = false;
+  let waiting = false;
+
+  /**
+   * A settled main session with no slice running waits on the owner: no
+   * hand-back will wake it. Rex has no softer state than `blocked` for that
+   * (its states are idle, working, done, blocked, error), and `blocked` is
+   * what gets the owner's attention. With a slice running it stays pi's
+   * `done`: board-watch will wake it. This writes pi's root record, which
+   * pi's reporter rewrites only on its own events (a run, a dialog, a
+   * session rename); those reset it here. Written on change only, so Rex
+   * alerts once, not every poll.
+   */
+  const assertWaiting = () => {
+    if (!mirror || !timer) return;
+    const now = !running && idleBoard;
+    if (now === waiting) return;
+    if (now) {
+      const msg = Buffer.from("Waiting on you: no slice is running", "utf8").toString("base64");
+      writeStatus(`state=blocked:app=pi:kind=question:msg=${msg}`);
+    } else if (waiting) {
+      // Back to what pi last reported: a settled session is done.
+      if (!running) writeStatus("state=done:app=pi");
+    }
+    waiting = now;
+  };
+
+  pi.on("agent_start", () => {
+    running = true;
+    waiting = false;
+  });
+  // After pi's own report for the same event, which replaced the record.
+  const reassert = () => {
+    waiting = false;
+    setTimeout(assertWaiting, 200).unref();
+  };
+  pi.on("agent_settled", () => {
+    running = false;
+    reassert();
+  });
+  pi.on("ui_prompt_end", reassert);
+  pi.on("session_info_changed", reassert);
 
   const mirrorBoard = (rows: Row[]) => {
+    idleBoard = !rows.some((row) => row.status === "started");
+    assertWaiting();
     if (!mirror) return;
     const seen = new Set<string>();
     for (const row of rows) {
