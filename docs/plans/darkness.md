@@ -81,7 +81,7 @@ Task: T42
 
 Done when: the tests pass, README is updated, `scripts/check.sh --changed` is green, the slice is marked done and committed.
 
-### 4. Drawing the dark — open (development)
+### 4. Drawing the dark — done (development)
 
 Needs: 1
 Task: T43

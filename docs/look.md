@@ -27,6 +27,9 @@ One line each, and what it forbids.
    nothing in it is tinted by a phase. Forbids colour as decoration.
 4. **Light is the actor, and dark is black.** The held light flickers; what it does not reach is
    black, not grey. Forbids ambient fill, a lit floor with no source, and a grey dark.
+   What the player sees by dark sight alone (a tile in view that no light reaches) is drawn as
+   remembered ground is (the palette's `remembered`), a creature or item on it at the same dim in
+   its own colour; a lit tile is drawn in its light. The far dark stays black (`dark` shot).
 5. **In the Stillness the held light is the only warmth.** Forbids a second warm thing on screen
    that is not the game speaking (an intent, a telegraph).
 6. **People are small, the dark is large.** A visitor is one glyph with black all round the

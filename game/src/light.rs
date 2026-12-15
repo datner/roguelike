@@ -569,8 +569,8 @@ pub fn tint(Rgb(r, g, b): Rgb, lit: Lit) -> Rgb {
 ///
 /// What the light does to the look besides tinting (docs/look.md): a glyph
 /// dims toward the pool's rim, to the palette's `dim` of its colour; ground
-/// in view beyond the pool (the flicker drew it in) is shown as remembered
-/// ground is; and a chasm is black and glyphless but for the `░` rim of the
+/// in view and not lit (seen by dark sight alone) is drawn as remembered
+/// ground is, its creature and item too; and a chasm is black and glyphless but for the `░` rim of the
 /// tiles that border ground, which is all the light catches of it.
 ///
 /// The creatures come apart from the ground (`Layers`) so a frontend can move
@@ -580,7 +580,6 @@ pub fn render_layers(state: &GameState, width: i32, height: i32, flicker: Flicke
     let view = camera(state, width, height);
     let palette = crate::phase::palette(state);
     let pool = pool(state, flicker);
-    let held = fov::held_light(&state.world, state.player).is_some();
     // A creature stands out of the falloff; ground and rock dim with it.
     let creatures: BTreeSet<(i32, i32)> = state
         .world
@@ -604,7 +603,7 @@ pub fn render_layers(state: &GameState, width: i32, height: i32, flicker: Flicke
                     }
                     light.set(x, y, Some(lit));
                 }
-                None if held && !stands && state.memory.visible.get(wx, wy) == Some(&true) => {
+                None if state.memory.visible.get(wx, wy) == Some(&true) => {
                     cell.fg = palette.remember(cell.fg);
                 }
                 None => {}
@@ -647,10 +646,18 @@ pub fn render_layers(state: &GameState, width: i32, height: i32, flicker: Flicke
             cell.sprite = None;
         }
     }
+    // A creature on a tile in view that no light reaches is seen by dark
+    // sight: drawn at the remembered dim, in its own colour.
+    let mut seen = crate::state::creatures(state, width, height);
+    for creature in &mut seen {
+        if pool(creature.at.0, creature.at.1).is_none() {
+            creature.cell.fg = palette.remember(creature.cell.fg);
+        }
+    }
     Layers {
         cells,
         light,
-        creatures: crate::state::creatures(state, width, height),
+        creatures: seen,
         mounted: crate::state::mounted(state, width, height),
         flames: flames(state, &view, flicker.colour(&palette)),
         player: state

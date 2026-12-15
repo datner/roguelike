@@ -14,7 +14,7 @@ use crate::testing::{
 use super::*;
 
 /// Every shot, in the order they render.
-const SHOTS: [&str; 61] = [
+const SHOTS: [&str; 62] = [
     "menu",
     "origins",
     "play",
@@ -46,6 +46,7 @@ const SHOTS: [&str; 61] = [
     "chasm",
     "terrain",
     "pit",
+    "dark",
     "figure-pillars",
     "figure-pool",
     "figure-stairs",
@@ -296,6 +297,23 @@ fn terrain_scene(pit: bool) -> Harness<'static, App> {
         game::testing::lay_shapes(&mut state, at, 11)
     };
     game::testing::put_player(&mut state, middle);
+    game::take_turn(&mut state, game::PlayerAction::Wait);
+    std::fs::create_dir_all(&setup.saves_dir).unwrap();
+    let save = front::saves::path(&setup.saves_dir, "hero").unwrap();
+    std::fs::write(save, game::save::to_ron(&state).unwrap()).unwrap();
+    let mut harness = harness(App::new(setup, Some("hero".into())));
+    harness.state_mut().effects.still = true;
+    harness.step();
+    harness
+}
+
+/// The player doused beside a lit goblin scout down a corridor
+/// (docs/plans/darkness.md): the near dark drawn dim, the scout's torch a pool.
+fn dark_scene() -> Harness<'static, App> {
+    let setup = setup("shot-dark");
+    let mut state = first_floor(&setup);
+    let at = (state.map.width / 2, state.map.height / 2);
+    game::testing::lay_dark_hall(&mut state, at).expect("the scout stands");
     game::take_turn(&mut state, game::PlayerAction::Wait);
     std::fs::create_dir_all(&setup.saves_dir).unwrap();
     let save = front::saves::path(&setup.saves_dir, "hero").unwrap();
@@ -628,6 +646,9 @@ fn scene(name: &str) -> Harness<'static, App> {
     }
     if name == "terrain" || name == "pit" {
         return terrain_scene(name == "pit");
+    }
+    if name == "dark" {
+        return dark_scene();
     }
     if let Some(kind) = ["figure-pillars", "figure-pool", "figure-stairs"]
         .iter()
@@ -1402,7 +1423,7 @@ fn shoot(dir: &Path, name: &str, region: (f32, f32, f32, f32), check: bool) -> R
             "scene-narrate" | "scene-say" | "scene-walk" => scene_shot(name),
             "notice-idea" | "notice-sign" => notice_shot(name),
             // Cropped to the figure round the hero in the map's middle.
-            "barricade" => {
+            "barricade" | "dark" => {
                 let (x, y, w, h) = self::region("map").unwrap();
                 let (cw, ch) = (320.0, 200.0);
                 crop(

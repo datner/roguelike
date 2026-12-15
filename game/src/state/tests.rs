@@ -667,8 +667,12 @@ fn remembered_terrain_renders_dimmed_without_creatures() {
         (glyph, Rgb(grey / 2, grey / 2, grey / 2))
     );
     let in_view = view.get(10, 1).unwrap();
+    // In view but lit by nothing (dark sight): dimmed as remembered ground is.
     let (glyph, grey) = floor(10, 1);
-    assert_eq!((in_view.glyph, in_view.fg), (glyph, Rgb(grey, grey, grey)));
+    assert_eq!(
+        (in_view.glyph, in_view.fg),
+        (glyph, Rgb(grey / 2, grey / 2, grey / 2))
+    );
     let never_seen = view.get(38, 18).unwrap();
     assert_eq!(never_seen.glyph, ' ');
 }
@@ -722,9 +726,11 @@ fn a_held_torch_sees_further_and_warms_what_it_lights() {
     crate::time::take_turn(&mut state, PlayerAction::Wait);
     assert_eq!(state.memory.visible.get(12, 1), Some(&false));
     let unlit = *render_view(&state, 40, 20).get(5, 1).unwrap();
+    // Seen by dark sight alone, not lit: drawn as remembered ground is.
+    let dim = grey(&state, 5, 1).0 / 2;
     assert_eq!(
         (unlit.fg, unlit.bg),
-        (grey(&state, 5, 1), wash(grey(&state, 5, 1), (5, 1)))
+        (Rgb(dim, dim, dim), wash(grey(&state, 5, 1), (5, 1)))
     );
 }
 

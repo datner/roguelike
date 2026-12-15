@@ -166,6 +166,46 @@ pub fn snuff_held_lights(state: &mut GameState) {
 /// Width and height of the room `lay_pit` makes.
 pub const PIT_ROOM: (i32, i32) = (19, 13);
 
+/// A walled corridor from `at` east, `DARK_HALL` long, the player at its west
+/// end with their light put out and a goblin scout, torch lit, down it: what a
+/// doused player sees of a lit creature, the near dark dim beside it. All of it
+/// seen; nothing else in it. Returns the scout's tile.
+pub fn lay_dark_hall(state: &mut GameState, at: (i32, i32)) -> Option<(i32, i32)> {
+    use crate::map::Tile;
+    let doomed: Vec<hecs::Entity> = state
+        .world
+        .query::<(hecs::Entity, &crate::entity::Position)>()
+        .iter()
+        .filter(|(e, p)| {
+            *e != state.player
+                && (at.0 - 2..at.0 + DARK_HALL + 2).contains(&p.x)
+                && (at.1 - 2..at.1 + 3).contains(&p.y)
+        })
+        .map(|(e, _)| e)
+        .collect();
+    for e in doomed {
+        let _ = state.world.despawn(e);
+    }
+    for y in -1..=1 {
+        for x in -1..=DARK_HALL {
+            let wall = y != 0 || x == -1 || x == DARK_HALL;
+            let tile = if wall { Tile::Wall } else { Tile::Floor };
+            state.map.set(at.0 + x, at.1 + y, tile);
+            state.memory.seen.set(at.0 + x, at.1 + y, true);
+        }
+    }
+    snuff_held_lights(state);
+    put_player(state, at);
+    let scout = (at.0 + 7, at.1);
+    state
+        .spawn(Spawn::blueprint("GoblinScout").at(scout.0, scout.1))
+        .ok()?;
+    Some(scout)
+}
+
+/// Length of the corridor `lay_dark_hall` makes.
+pub const DARK_HALL: i32 = 17;
+
 /// A walled `PIT_ROOM` at `at` with a 7 × 7 chasm in its middle, the rest plain
 /// floor, all of it seen and nothing else in it. Returns the floor tile beside
 /// the pit's west edge, where the player stands: a frontend's shot of what a
