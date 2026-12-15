@@ -493,7 +493,7 @@ pub fn report(out: &mut String, rows: &[DiveRow], seeds: u64, targets: &Targets)
         );
         let _ = writeln!(
             out,
-            "| build | tier | reached last floor | median depth | top death cause |\n|---|---|---|---|---|"
+            "| build | tier | reached last floor | median depth | floors to first spark | top death cause |\n|---|---|---|---|---|---|"
         );
         for row in rows.iter().filter(|row| &row.dive == dive) {
             let n = row.runs.len().max(1) as f64;
@@ -502,6 +502,18 @@ pub fn report(out: &mut String, rows: &[DiveRow], seeds: u64, targets: &Targets)
             let mut depths: Vec<usize> = row.runs.iter().map(|run| run.floors.len()).collect();
             depths.sort_unstable();
             let median = depths.get(depths.len() / 2).copied().unwrap_or(0);
+            let sparked: Vec<u32> = {
+                let mut floors: Vec<u32> = targets::first_sparks(&row.runs)
+                    .into_iter()
+                    .flatten()
+                    .collect();
+                floors.sort_unstable();
+                floors
+            };
+            let first = sparked.get(sparked.len() / 2).map_or_else(
+                || "never".to_string(),
+                |median| format!("{median} ({} of {} runs)", sparked.len(), row.runs.len()),
+            );
             let top = ended.causes.first().map_or_else(
                 || "—".to_string(),
                 |(cause, count)| {
@@ -511,7 +523,7 @@ pub fn report(out: &mut String, rows: &[DiveRow], seeds: u64, targets: &Targets)
             );
             let _ = writeln!(
                 out,
-                "| {} | {} | {last:.0}% | {median} | {top} |",
+                "| {} | {} | {last:.0}% | {median} | {first} | {top} |",
                 row.name(),
                 row.tier.name()
             );
@@ -596,7 +608,7 @@ pub fn json(rows: &[DiveRow], targets: &Targets) -> String {
             format!(
                 "{{\"build\":{},\"tier\":{},\"dive\":{},\"dungeon\":{},\"phase\":{},\"floors_asked\":{},\
                  \"runs\":{},\"floors\":[{}],\"depth\":{},\"bottom\":{},\"died\":{},\"stuck\":{},\"causes\":[{}],\
-                 \"top_skill\":{},\"reach\":[{}],\"variety\":{{\"won\":{},\"kinds\":{},\"pooled\":{},\"most\":{most},\"approach\":{}}}}}",
+                 \"first_spark\":[{}],\"top_skill\":{},\"reach\":[{}],\"variety\":{{\"won\":{},\"kinds\":{},\"pooled\":{},\"most\":{most},\"approach\":{}}}}}",
                 text(&row.name()),
                 text(row.tier.name()),
                 text(&row.dive.name),
@@ -613,6 +625,11 @@ pub fn json(rows: &[DiveRow], targets: &Targets) -> String {
                 ended.died,
                 ended.stuck,
                 causes.join(","),
+                targets::first_sparks(&row.runs)
+                    .iter()
+                    .map(|floor| floor.map_or_else(|| "null".to_string(), |floor| floor.to_string()))
+                    .collect::<Vec<_>>()
+                    .join(","),
                 skill.as_deref().map_or_else(|| "null".to_string(), text),
                 reaches.join(","),
                 variety.won,
@@ -677,6 +694,7 @@ mod tests {
             hp_left: 16,
             max_hp: 20,
             died_to: None,
+            sparks: 0,
             rested: 0,
             fights: fights
                 .into_iter()
@@ -825,7 +843,10 @@ mod tests {
         let mut out = String::new();
         report(&mut out, &[row()], 2, &Targets::default());
         let lines: Vec<&str> = out.lines().collect();
-        for expected in ["### Caves", "| bumper | naive | 50% | 2 | goblin 50% |"] {
+        for expected in [
+            "### Caves",
+            "| bumper | naive | 50% | 2 | never | goblin 50% |",
+        ] {
             assert!(lines.contains(&expected), "{expected:?} not in\n{out}");
         }
     }

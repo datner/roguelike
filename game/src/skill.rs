@@ -237,9 +237,9 @@ impl SkillBook {
 pub const MAX_LEVEL: u32 = 20;
 /// XP for one counted use, before repetition decays it.
 pub(crate) const BASE_XP: u32 = 10;
-/// Charge a spark takes from a flat meter: slice 7 of docs/plans/sparks.md
-/// sets it by the bench, so this is a placeholder that only a test reads.
-pub(crate) const SPARK_THRESHOLD: u32 = 120;
+/// Charge a spark takes from a flat meter. Set by the bench (docs/plans/sparks.md, slice 7):
+/// a fresh naive build's first spark lands on floor 1–2 of the Caves in 15 of 20 runs.
+pub(crate) const SPARK_THRESHOLD: u32 = 60;
 /// A fresh threshold is drawn from 80–120% of `SPARK_THRESHOLD`, so nobody
 /// waits more than 1.2 meters for a spark (docs/plans/sparks.md).
 const SPARK_BAND: std::ops::RangeInclusive<u32> = SPARK_THRESHOLD * 4 / 5..=SPARK_THRESHOLD * 6 / 5;
@@ -575,6 +575,7 @@ fn charge(state: &mut GameState, learner: Entity, gains: &[(SkillId, u32)]) {
     let fired = match spark.charge >= spark.threshold {
         true => {
             spark.charge -= spark.threshold;
+            spark.fired += 1;
             spark.threshold = next_threshold(state);
             let fired = lead(&spark.by_domain);
             spark.by_domain.clear();
@@ -1190,8 +1191,14 @@ pub(crate) mod tests {
     fn four_times_the_odds_fill_it_in_a_quarter_of_the_uses() {
         let mut state = spark_state(1);
         let learner = facing(&mut state, 4);
-        let gaps = gaps(&mut state, learner, 3);
-        assert_eq!(gaps, vec![3, 3, 3], "the cap is four times the charge");
+        let gaps = gaps(&mut state, learner, 20);
+        let mean = f64::from(gaps.iter().sum::<u32>()) / gaps.len() as f64;
+        let expected = f64::from(SPARK_THRESHOLD) / f64::from(4 * BASE_XP);
+        // The carried leftover and the whole-use rounding keep single gaps off the mean.
+        assert!(
+            (mean - expected).abs() <= expected * 0.3,
+            "the cap is four times the charge: mean {mean} uses against {expected}"
+        );
     }
 
     #[test]

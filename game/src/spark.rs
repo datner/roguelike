@@ -390,6 +390,7 @@ mod tests {
                 charge: threshold - 1,
                 threshold,
                 by_domain: vec![(Domain::Martial, threshold - 1)],
+                fired: 0,
             },
         );
         let target = crate::testkit::thing("dummy").at(2, 1).make(&mut state);

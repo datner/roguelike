@@ -35,6 +35,11 @@
             share: 0.6,
         ),
     ],
+    // Floors to a first spark (docs/plans/sparks.md, slice 7): a fresh naive build's first spark
+    // lands on floor 1-2 in the Caves, in at least 15 of 20 runs.
+    spark: [
+        (builds: ["pit fighter", "duelist", "hedge mage", "wanderer"], dives: ["Caves"], floors: (1.0, 2.0), share: 0.75),
+    ],
     levels: [
         (level: 5, floors: (3.0, 12.0), stands_for: "the first style principle, within 1-2 dives"),
         (level: 10, floors: (12.0, 48.0), stands_for: "an advanced style, by the middle of a life (4-8 dives)"),

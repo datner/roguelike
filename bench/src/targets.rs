@@ -28,6 +28,41 @@ pub struct Targets {
     /// How many kinds of action the won fights of some builds should use.
     #[serde(default)]
     pub variety: Vec<VarietyTarget>,
+    /// Where the first spark should land (docs/plans/sparks.md, slice 7).
+    #[serde(default)]
+    pub spark: Vec<SparkTarget>,
+}
+
+/// At least `share` of the runs of `builds` should land their first spark on a floor within
+/// `floors` (1 is the first floor), in the dives such a character would take.
+#[derive(Debug, Clone, Deserialize)]
+pub struct SparkTarget {
+    pub builds: Vec<String>,
+    pub dives: Vec<String>,
+    pub floors: (f64, f64),
+    pub share: f64,
+}
+
+/// The floor (1 is the first) each run's first spark landed on, `None` for a run with none.
+pub fn first_sparks(runs: &[DiveRun]) -> Vec<Option<u32>> {
+    runs.iter()
+        .map(|run| {
+            run.floors
+                .iter()
+                .position(|floor| floor.sparks > 0)
+                .map(|index| index as u32 + 1)
+        })
+        .collect()
+}
+
+/// The share of `runs` whose first spark landed on a floor within `range`.
+pub fn spark_share(runs: &[DiveRun], range: (f64, f64)) -> f64 {
+    let within = first_sparks(runs)
+        .into_iter()
+        .flatten()
+        .filter(|&floor| !outside(f64::from(floor), range))
+        .count();
+    within as f64 / runs.len().max(1) as f64
 }
 
 /// Over a dive, pooled (docs/plans/turn-feel.md, Decisions): at least `kinds` action kinds each
@@ -94,6 +129,7 @@ impl Default for Targets {
             levels: Vec::new(),
             survival: Vec::new(),
             variety: Vec::new(),
+            spark: Vec::new(),
         }
     }
 }
@@ -262,6 +298,21 @@ pub fn misses(rows: &[DiveRow], targets: &Targets) -> Vec<Miss> {
                 ));
             }
         }
+        for target in targets.spark.iter().filter(|target| {
+            target.builds.contains(&row.build) && target.dives.contains(&row.dive.name)
+        }) {
+            let share = spark_share(&row.runs, target.floors);
+            if share < target.share {
+                misses.push(miss(
+                    &format!(
+                        "runs with a first spark on floor {}–{}",
+                        target.floors.0, target.floors.1
+                    ),
+                    format!("{:.0}%", share * 100.0),
+                    (target.share, 1.0),
+                ));
+            }
+        }
         let variety = variety(&row.runs);
         for target in targets.variety.iter().filter(|target| {
             target.builds.contains(&row.build) && target.dives.contains(&row.dive.name)
@@ -387,6 +438,7 @@ mod tests {
                 share: (0.6, 0.9),
             }],
             variety: Vec::new(),
+            spark: Vec::new(),
         };
         let misses = misses(&[row], &targets);
         let what: Vec<&str> = misses.iter().map(|miss| miss.what.as_str()).collect();

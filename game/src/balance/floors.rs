@@ -121,6 +121,8 @@ pub struct FloorRun {
     pub walked: u32,
     /// Explore and travel runs begun: each one a stop when it ends.
     pub stops: u32,
+    /// Sparks the player's meter fired on the floor (docs/plans/sparks.md).
+    pub sparks: u32,
 }
 
 impl FloorRun {
@@ -246,6 +248,7 @@ fn floor(state: &mut GameState, build: &Build) -> (FloorRun, Option<End>) {
     let player = state.player;
     let start = state.now;
     let xp_before = xp(state);
+    let sparks_before = sparks(state);
     let hp_before = health(state, player);
     let mut run = FloorRun::default();
     let (mut exploring, mut resting, mut fight) = (false, false, None::<u32>);
@@ -424,6 +427,7 @@ fn floor(state: &mut GameState, build: &Build) -> (FloorRun, Option<End>) {
     }
     run.ticks = state.now.since(start);
     run.xp = gained(state, &xp_before);
+    run.sparks = sparks(state).saturating_sub(sparks_before);
     run.hp_left = if state.game_over {
         0
     } else {
@@ -1068,6 +1072,14 @@ fn noun(state: &GameState, entity: Entity) -> Option<String> {
         .get::<&Name>(entity)
         .ok()
         .map(|name| name.0.clone())
+}
+
+/// Sparks the player's meter has fired so far.
+fn sparks(state: &GameState) -> u32 {
+    state
+        .world
+        .get::<&crate::entity::Spark>(state.player)
+        .map_or(0, |spark| spark.fired)
 }
 
 fn xp(state: &GameState) -> BTreeMap<String, u32> {

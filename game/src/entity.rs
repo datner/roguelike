@@ -1322,6 +1322,9 @@ pub struct Spark {
     pub charge: u32,
     pub threshold: u32,
     pub by_domain: Vec<(Domain, u32)>,
+    /// Sparks fired so far: what the bench reads to find the floor of the first.
+    #[serde(default)]
+    pub fired: u32,
 }
 
 impl Spark {
@@ -1332,6 +1335,7 @@ impl Spark {
             charge: 0,
             threshold: crate::skill::SPARK_THRESHOLD,
             by_domain: Vec::new(),
+            fired: 0,
         }
     }
 }

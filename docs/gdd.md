@@ -291,7 +291,8 @@ abilities: from what the creature is; never learned, never on a scroll
 Three sources.
 
 - [rule] **Use**, if it passes its domain's test: *stakes* (something at risk), *novelty* (first time with this kind of thing), *odds* (it could have failed) or *consumption* (it used up something finite). Worth decays with repetition against the same kind of thing.
-- [rule] **Practice**: a one-keystroke, low-yield action with a ceiling relative to what real use has reached. It tops up and never replaces play.
+- [rule] **Sparks**: a use with stakes also charges the character's one **spark meter**, more the more it faces against its own **rating** (the sum of the awake hostiles' ratings in view, over its own). When the meter fills, something is learned on the spot: a technique, style, proficiency, recipe or a lump of xp, named in data (the creature faced, then what the character wields or follows, then the domain's table in `data/sparks.ron`). The meter is deterministic luck: the leftover carries over and the next threshold is drawn from 80–120% of a base, so nobody is far luckier or unluckier than another (ADR 0045). A fresh build's first spark lands on floor 1–2 of the Caves (a bench target). Practice (`p`) is gone.
+- [rule] **Tempering**: every harm credits what answers it. A damage type or a harmful effect names the skills it tempers; whoever suffers it trains them (more for a larger share of max health), through the same use rule, so it decays with repetition and charges the spark meter. Taking hits on purpose is allowed: HP is the price.
 - [rule] **Lessons**: once per kind of thing, a large amount. Dissecting a corpse, taking a thing apart, studying a rune, watching an enemy use a style, reading a manual.
 - [rule] **What an earlier life teaches quickens; it does not grant.** A lesson earned in this life (a dissection, a thing taken apart) gives its xp at once. A lesson from a predecessor (a memoir, a mentor, a tale) gives none: it marks the skill as taught up to the lesson's cap, and below that mark every use that passes its test is worth several times more. Why: a mentor who hands over levels at camp is a stronger start by another name, and the roadmap's rule is that a tenth life is not plainly easier than a first. Taught skills still have to be used, with stakes, in the dungeon; the heir reaches the interesting part of a build sooner and is no safer on the way. A character can hold a few teachings at once, so which to take is a choice.
 
@@ -537,7 +538,6 @@ direction, unfinished). [[bible]] still has one: the Castle's wrong detail.
 - [open] What the world endings are.
 - [open] How many teachings a character can hold.
 - [open] What the worst reading of a tale gains anyone, so that the inn is ever the right teller.
-- [open] What replaces practice (`p`): the owner's direction (2026-12-10) is sparks (a use against something stronger may teach a technique, principle or level on the spot) and tempering (every harm suffered trains what answers it), still to be chewed on; [[research]], Early growth. The owner's rulings: a spark's odds follow a difficulty computed from a creature's data and compared with something measured on the character, imperfect is fine; data decides what a spark brings; its luck is deterministic, so nobody is far luckier or unluckier than another; every harmful thing has a correlated upside, not literal scars; taking hits on purpose is allowed, since HP is the price; a mentor may raise a domain's odds.
 
 ## Relations
 
