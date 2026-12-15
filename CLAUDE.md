@@ -39,9 +39,9 @@ The direnv dev shell is loaded in the main checkout; no `nix develop` prefix. A 
 
 ## Subagents (pi)
 
-In pi, the `subagent` tool runs specialist agents on cheap models with only the tools their job needs: `design` and `lore` search this knowledge base, `content` queries `data/` through `rq`, `scout` maps code with the LSP, `web` searches the live web, `pidocs` reads pi's own docs.
+In pi, the `subagent` tool runs specialist agents on cheap models with only the tools their job needs: `design` and `lore` search this knowledge base, `content` queries `data/` through `rq`, `scout` maps code with the LSP, `look` reads images (shots, snapshots) so no expensive model does, `web` searches the live web, `pidocs` reads pi's own docs.
 
-- **Repo agents are data in `.pi/agents/*.md`** (frontmatter: description, model, thinking, tools, extensions, maxCalls; body: the system prompt). `design`, `lore`, `content` and this repo's `scout` live there, and their child-only extensions in `.pi/agents/children/`, outside `.pi/extensions` so the main session never loads them. Extension paths are relative to the agent file. The tool itself (runner, budget, models, `web`, `pidocs`, `explore`) is in nix-darwin; change an agent here, never there.
+- **Repo agents are data in `.pi/agents/*.md`** (frontmatter: description, model, thinking, tools, extensions, maxCalls; body: the system prompt). `design`, `lore`, `content`, `look` and this repo's `scout` live there, and their child-only extensions in `.pi/agents/children/`, outside `.pi/extensions` so the main session never loads them. Extension paths are relative to the agent file. The tool itself (runner, budget, models, `web`, `pidocs`, `explore`) is in nix-darwin; change an agent here, never there.
 
 - **Delegate a lookup that would take more than two calls.** An answer costs one call and a few hundred tokens; doing it yourself leaves every hit in a context that runs on the expensive model, and spends the main session's lookup budget (a subagent call is one call, however many it makes).
 - **Brief it fully and send independent questions in parallel.** It has seen none of this conversation.
