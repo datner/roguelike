@@ -2,8 +2,8 @@
 title: heat
 permalink: roguelike/plans/heat
 type: plan
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 
 # Plan: heat
@@ -72,7 +72,7 @@ Needs: 1, 2
 
 Done when: the named tests pass, `scripts/check.sh` is green, the slice is marked done and committed.
 
-### 4. Bench and the numbers — open (development)
+### 4. Bench and the numbers — done (development)
 
 Needs: 1, 2, 3
 Scout: `rg -n 'heat_per_power|decay_ticks' data game/src`; `rg -n 'limit' data/entities/Player.ron`
@@ -83,6 +83,11 @@ Writes: `data/entities/Player.ron` (the heat numbers; any other `data/` file the
 - If a build is now dominated by heat or dominates with it, record it under `## As built` instead of changing another system.
 
 Done when: the bench ran, its report is committed, and `scripts/check.sh` (whole) is green.
+
+## As built
+
+- Slice 4: `cargo balance` ran with heat in place and nothing moved against the committed `bench/report.*` (already regenerated after heat landed), so `heat_per_power: 4`, `decay_ticks: 100` and `limit: 12` stay as the starting values. The bench casts through the real `spell::Cast` path and spawns from `Player.ron`, so its casters do bank heat; it has no heat metric of its own.
+- Dominance: `hedge mage @10` and `hedge mage (never lances) @10` are still dominated by `pyromancer @10` (7.53 against 6.53 in the report). Heat does not change it; recorded here, no other system changed. A heat-aware bench metric (vents per dive) is left for a later plan.
 
 ## Out of scope
 
