@@ -3,7 +3,7 @@ permalink: roguelike/plans/content-load
 title: content-load
 type: plan
 status: open
-open_slices: 3
+open_slices: 2
 ---
 
 # Plan: content loads in one phase
@@ -25,7 +25,7 @@ Content loading today is a hand-ordered chain of about twenty readers in `Bluepr
 - [decision] **`Table` is a trait:** `const NAME: &'static str`, `fn needs() -> &'static [TypeId]` (built with `TypeId::of::<OtherTable>()`), `fn build(src: &dyn Source, got: &Content) -> Result<Self, BlueprintError>`, with `Self: Clone + Send + Sync + 'static`. A table reads what it needs from `got.get::<T>()`.
 - [decision] **`Content` is a `BTreeMap<TypeId, Arc<dyn Any + Send + Sync>>`,** cloned cheaply; `get::<T>() -> Option<&T>`; `require::<T>() -> Result<&T, BlueprintError>` (a new `BlueprintError::Missing(&'static str)` naming the table).
 - [why] `TypeId` keys need no central enum, so a module adds its table without touching `content`; a `BTreeMap` keeps iteration deterministic.
-- [decision] **`Loader`** holds the registered tables in registration order (`register::<T>()`), `want::<T>()` collects requests, `load(src) -> Result<Content, BlueprintError>` adds needs transitively, orders them topologically (ties by registration order), fails on a cycle or an unregistered need before reading anything, and builds each once. `Loader::all()` registers every game table, in today's `load_content` order, and wants them all.
+- [decision] **`Loader`** holds the registered tables in registration order (`register::<T>()`), `want::<T>()` collects requests, `load(src) -> Result<Content, BlueprintError>` adds needs transitively, orders them topologically (ties by registration order), fails on a cycle or an unregistered need before reading anything, and builds each once. `Loader::all()` (slice 2) registers every game table, in today's `load_content` order, and wants them all. `Table::needs()` returns a `Vec<TypeId>` (a `TypeId::of` call is not const); a cycle or an unregistered need is `BlueprintError::Missing`; `Content::get` takes any `Any + Send + Sync` so the loader can read `DamageTypeTable` before it is a `Table`.
 - [decision] **Damage types stay a scope, set by the loader:** a table whose `needs()` includes `DamageTypeTable` is built inside `damage_type::scoped` with the loaded table, as `Blueprints::load` does today.
 - [decision] **`Blueprints` is built from a full `Content`** by `Blueprints::from_content(&Content)`, which runs today's `with_*` chain and its cross-checks in today's order; `Blueprints::load(&Path)` becomes `Blueprints::from_content(&Loader::all().load(&Dir::new(path))?)`. Its callers don't change.
 - [decision] **`telling::Words` and `Traces` read through the source:** `Words`'s optional files and `fragments/<Key>.ron` use `optional`; `Traces` uses `folder` on `telling/traces`; the `data.join("telling").is_dir()` test becomes "`telling/angles.ron` is absent".
@@ -35,7 +35,7 @@ Content loading today is a hand-ordered chain of about twenty readers in `Bluepr
 
 ## Slices
 
-### 1. The loader and the source — open (development)
+### 1. The loader and the source — done (development)
 
 Needs: none
 Scout: `scripts/item.sh --range load load_content read_dir ron_options BlueprintError game/src/blueprint.rs`; `scripts/item.sh --range scoped game/src/damage_type.rs`

@@ -39,6 +39,7 @@ pub mod camp;
 mod climb;
 pub mod combat;
 pub mod command;
+pub mod content;
 pub mod cost;
 pub mod craft;
 mod damage;

@@ -385,6 +385,9 @@ pub enum BlueprintError {
     /// Eyes that make out farther than they see a light, or see past the
     /// line `fov::FAR` follows (docs/plans/darkness.md).
     BadEyes(String),
+    /// A content table that was not loaded, is not registered, or sits in a
+    /// cycle of needs (`content::Content::require`, `content::Loader`).
+    Missing(&'static str),
 }
 
 impl std::fmt::Display for BlueprintError {
@@ -401,6 +404,10 @@ impl std::fmt::Display for BlueprintError {
             Self::BadDungeon { dungeon, why } => write!(f, "dungeon {dungeon:?}: {why}"),
             Self::BadVault { vault, why } => write!(f, "vault {vault:?}: {why}"),
             Self::NoDungeon => write!(f, "no dungeons in data/dungeons"),
+            Self::Missing(name) => write!(
+                f,
+                "content table {name:?} is not loaded, not registered or in a cycle"
+            ),
             Self::BadCamp(why) => write!(f, "data/camp.ron: {why}"),
             Self::BadPhases(why) => write!(f, "data/phases.ron: {why}"),
             Self::BadOrigins(why) => write!(f, "data/origins.ron: {why}"),
