@@ -108,55 +108,55 @@ export default function boardWatch(pi: ExtensionAPI) {
   /** Mirrored records by id, as last written; only Rex reads them. */
   const mirrored = new Map<string, string>();
   const mirror = !!process.env.REX_BLOCK;
-  /** The agent is mid-run; pi reports that itself. */
-  let running = false;
-  /** No slice is in motion, so only the owner can move the main session on. */
-  let idleBoard = false;
-  let waiting = false;
-
   /**
-   * A settled main session with no slice running waits on the owner: no
-   * hand-back will wake it. Rex has no softer state than `blocked` for that
-   * (its states are idle, working, done, blocked, error), and `blocked` is
-   * what gets the owner's attention. With a slice running it stays pi's
-   * `done`: board-watch will wake it. This writes pi's root record, which
-   * pi's reporter rewrites only on its own events (a run, a dialog, a
-   * session rename); those reset it here. Written on change only, so Rex
-   * alerts once, not every poll.
+   * What the main session's root record should say. A settled main session
+   * with no slice running waits on the owner: no hand-back will wake it. Rex
+   * has no softer state than `blocked` for that (its states are idle,
+   * working, done, blocked, error), and `blocked` is what gets the owner's
+   * attention. With a slice running it stays pi's `done`: board-watch will
+   * wake it.
+   *
+   *   running --settled-------------> done
+   *   done    --board, none started--> waiting   writes blocked
+   *   waiting --board, one started---> done      writes done
+   *   waiting --overwritten----------> done      (pi already wrote it)
+   *   any     --start----------------> running   (pi writes working)
+   *
+   * pi's reporter owns the root record and rewrites it on its own events (a
+   * dialog closing, a session rename): `overwritten`. Writing only on a
+   * transition makes Rex alert once, not every poll; the next poll after a
+   * settle or an overwrite decides, so waiting shows within one POLL_MS.
    */
-  const assertWaiting = () => {
-    if (!mirror || !timer) return;
-    const now = !running && idleBoard;
-    if (now === waiting) return;
-    if (now) {
-      const msg = Buffer.from("Waiting on you: no slice is running", "utf8").toString("base64");
-      writeStatus(`state=blocked:app=pi:kind=question:msg=${msg}`);
-    } else if (waiting) {
-      // Back to what pi last reported: a settled session is done.
-      if (!running) writeStatus("state=done:app=pi");
-    }
-    waiting = now;
+  type Phase = "running" | "done" | "waiting";
+  type PhaseEvent = "start" | "settled" | "overwritten" | "board-idle" | "board-busy";
+  let phase: Phase = "done";
+
+  const WAITING = `state=blocked:app=pi:kind=question:msg=${Buffer.from("Waiting on you: no slice is running", "utf8").toString("base64")}`;
+
+  /** Transitions; an event missing from a phase's row leaves it as is. */
+  const TRANSITIONS: Record<Phase, Partial<Record<PhaseEvent, Phase>>> = {
+    running: { settled: "done" },
+    done: { start: "running", "board-idle": "waiting" },
+    waiting: { start: "running", "board-busy": "done", overwritten: "done" },
   };
 
-  pi.on("agent_start", () => {
-    running = true;
-    waiting = false;
-  });
-  // After pi's own report for the same event, which replaced the record.
-  const reassert = () => {
-    waiting = false;
-    setTimeout(assertWaiting, 200).unref();
+  const step = (event: PhaseEvent) => {
+    const next = TRANSITIONS[phase][event] ?? phase;
+    // Only the main session (watching) under Rex speaks for the owner.
+    if (mirror && timer && next !== phase) {
+      if (next === "waiting") writeStatus(WAITING);
+      else if (phase === "waiting" && event === "board-busy") writeStatus("state=done:app=pi");
+    }
+    phase = next;
   };
-  pi.on("agent_settled", () => {
-    running = false;
-    reassert();
-  });
-  pi.on("ui_prompt_end", reassert);
-  pi.on("session_info_changed", reassert);
+
+  pi.on("agent_start", () => step("start"));
+  pi.on("agent_settled", () => step("settled"));
+  pi.on("ui_prompt_end", () => step("overwritten"));
+  pi.on("session_info_changed", () => step("overwritten"));
 
   const mirrorBoard = (rows: Row[]) => {
-    idleBoard = !rows.some((row) => row.status === "started");
-    assertWaiting();
+    step(rows.some((row) => row.status === "started") ? "board-busy" : "board-idle");
     if (!mirror) return;
     const seen = new Set<string>();
     for (const row of rows) {
