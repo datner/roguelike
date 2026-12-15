@@ -8,6 +8,10 @@
 #                                      calls right after one
 #   scripts/friction.sh --blocks [N]   every blocked command in them, by hook
 #   scripts/friction.sh --session ID   one session (an id prefix is enough)
+#   scripts/friction.sh --pi [DAYS]    pi's transcripts of the last DAYS (default
+#                                      14), worktrees and calls inside codemode
+#                                      included: blocks per kind, scripts lost to
+#                                      a nested block, and the guards' rewrites
 #
 # Why: a hook or tool change is judged by whether blocks went down, not by how
 # the last session felt. Blocks are tool results refused by a PreToolUse hook;
@@ -23,12 +27,54 @@ mode=table n=5 only=
 while (($#)); do
   case $1 in
     --blocks) mode=blocks ;;
+    --pi) mode=pi; [[ ${2:-} =~ ^[0-9]+$ ]] && { n=$2; shift; } || n=14 ;;
     --session) only=$2; shift ;;
     [0-9]*) n=$1 ;;
     *) sed -n '2,10s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
   esac
   shift
 done
+
+# pi keeps its own transcripts, one directory per checkout (worktrees too), and
+# its guards (.pi/extensions/guards.ts) refuse without naming a hook file, so
+# blocks are told apart by their message. A call inside a codemode script is no
+# transcript entry: it is in the script result's nestedCalls.
+if [[ $mode == pi ]]; then
+  name=$(basename "$main")
+  # A session file is named by its start time; mtimes move when pi touches old ones.
+  since=$(date -u -d "$n days ago" +%Y-%m-%dT%H 2>/dev/null || date -u -v-"${n}"d +%Y-%m-%dT%H)
+  files=$(fd -e jsonl . "$HOME/.pi/agent/sessions" | grep -F -- "$name" |
+    awk -v s="$since" '{ f = $0; sub(/.*\//, "", f); if (substr(f, 1, 13) >= s) print }' || true)
+  [[ -n $files ]] || { echo "friction.sh: no pi session in the last $n days" >&2; exit 1; }
+  xargs jq -s -r '
+    def kind: if test("symbol lookup by rg") then "symbol-rg"
+      elif test("rg context") then "rg-context"
+      elif test("item.sh and scripts/map.sh go alone") then "item.sh-alone"
+      elif test("on a file is a read of it") then "file-read"
+      elif test("edits files through the shell|a redirect into") then "shell-edit"
+      elif test("stages more than you changed") then "git-add"
+      elif test("calls since the owner|subagent budget") then "main-budget"
+      elif test("no edit to a project file by call|tool calls, past") then "builder-budget"
+      elif test("^Blocked") then "other-block" else empty end;
+    def text: if type == "array" then map(.text? // "") | join(" ") else (. // "") end;
+    [.[] | select(.type == "message") | .message] as $m
+    | ([$m[] | select(.role == "assistant") | .content[]? | select(.type == "toolCall")] | length) as $direct
+    | [$m[] | select(.role == "toolResult") | .nestedCalls.calls[]?] as $nested
+    | [$m[] | select(.role == "toolResult" and .isError) | .content | text | kind] as $db
+    | [$nested[] | select(.status == "error") | .error // "" | kind] as $nb
+    | [$m[] | select(.role == "toolResult" and .toolName == "codemode" and .isError)
+        | select(.content | text | test("Blocked|calls since|no edit to a project"))] as $lost
+    | [.[] | select(.type == "custom" and .customType == "guards" and .data.kind == "rewrite") | .data] as $rw
+    | ($direct + ($nested | length)) as $calls
+    | "calls: \($calls) (\($nested | length) inside codemode)",
+      "blocks: \(($db + $nb) | length) (\($nb | length) inside codemode), \(if $calls > 0 then (($db + $nb) | length) * 1000 / $calls | round / 10 else 0 end) per 100 calls",
+      "scripts lost to a nested block: \($lost | length)",
+      "rewrites: \($rw | length) (\([$rw[] | select(.nested)] | length) inside codemode)",
+      "", "blocks per kind:",
+      (($db + $nb) | group_by(.) | map("  \(length) \(.[0])") | sort_by(-(split(" ")[2] | tonumber? // 0)) | .[])
+  ' <<<"$files" | { echo "pi sessions, last $n days: $(wc -l <<<"$files" | tr -d ' ')"; cat; }
+  exit 0
+fi
 
 [[ -d $dir ]] || { echo "friction.sh: no session matches" >&2; exit 1; }
 if [[ -n $only ]]; then

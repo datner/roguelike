@@ -1,0 +1,9 @@
+[
+  {
+    "due": "2026-12-29",
+    "what": "Judge the guards' rg-context rewrite and the codemode size budget (memory: Guard rewrites on evidence).",
+    "run": "scripts/friction.sh --pi 14",
+    "baseline": "2026-12-15, last 14 days, 90 sessions: 6.7 blocks/100 calls, 28 scripts lost to a nested block, 50 rg-context blocks, 197 symbol-rg, 47 item.sh-alone, 27 main-budget.",
+    "then": "Report the numbers against the baseline to the owner. rg-context blocks should be ~0 and the rewrites should not be followed by re-asks of the same rg. Scripts lost should fall. If clean, propose the next rewrite (symbol rg to locations, not whole items); if not, revert the rewrite. Update the memory note either way, then delete this entry."
+  }
+]

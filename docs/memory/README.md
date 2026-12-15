@@ -15,6 +15,7 @@ How to write one: the `knowledge-base` skill.
 - [[Design talk with the owner]] — search the GDD and bible before asking; its words are terms; a story is feeling, not rules
 - [[Engine line]] — gui stays on eframe (ADR 0031); stop and ask only at its two lines
 - [[Fix the need for batch edits]] — repeated multi-site edits mean the design is wrong
+- [[Guard rewrites on evidence]] — a guard rewrites a call instead of refusing only where the result keeps its shape, and only after friction numbers show it helps
 - [[GUI terminal look]] — terminal-looking chrome; light, sprites, effects welcome
 - [[Keyboard-first controls]] — mouse only complements keyboard flows
 - [[One concern per part]] — language/display data get their own component or entry, in the same file unless the words are a body or have no one home

@@ -9,7 +9,10 @@ description: Measure how often agents trip on this project's hooks and tools, fr
 scripts/friction.sh 10                 # last 10 sessions: calls, errors, blocks, top hook; then blocks per hook
 scripts/friction.sh --blocks 5         # every blocked command, by hook
 scripts/friction.sh --session d3d7df29 # one session, subagents included
+scripts/friction.sh --pi 14            # pi's sessions (worktrees, calls inside codemode): blocks per kind, scripts lost, rewrites
 ```
+
+Most sessions now run in pi; its guards (`.pi/extensions/guards.ts`) name no hook file, so `--pi` sorts blocks by message. A guard may rewrite a call instead of refusing only under the memory note "Guard rewrites on evidence"; a promised recheck goes in `.pi/rechecks.json`, which the main session raises when due.
 
 It reads Claude Code's transcripts from the main checkout, whichever checkout it runs in. Blocks per 100 calls is the number to compare; sessions differ in size. Note the current rate in the commit message before a change and rerun after a few sessions.
 

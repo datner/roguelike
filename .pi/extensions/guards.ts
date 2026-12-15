@@ -38,6 +38,12 @@
  *   the main session's five ended every explorer of the RON survey
  *   (2026-12-12) before it reported. Past them the turn ends the same way.
  *
+ * - rg context over the cap is clamped (the input rewritten), not refused, and
+ *   its result says so; the only rewrite, by the memory note "Guard rewrites
+ *   on evidence". Each one is logged as a "guards" session entry.
+ * - a codemode script counts one more call per CODEMODE_CHARS_PER_CALL it
+ *   returns; a refusal inside a script tells it to use Promise.allSettled.
+ *
  * A hook that cannot run (no jq, no script) fails open, as the hooks do;
  * a pi extension error would block every call, which is worse.
  */
@@ -58,6 +64,44 @@ const SCOUT_CALLS = 3;
 const ORIENTATION_CALLS = { mechanical: 20, development: 25, design: 30 } as const satisfies Record<Tier, number>;
 /** The slice skill's orientation rule: past it, a note rides on each result. */
 const ORIENTATION_NUDGE = 15;
+/** rg's context cap, block-bash-file-reads.sh's 9: past it the rg is reading the file around a hit. */
+const RG_CONTEXT_CAP = 9;
+/**
+ * A codemode result's size that counts as one more call. A script is one call
+ * however much it reads, so in codemode a call budget measured nothing; what a
+ * budget protects is context, so a script pays for what it brings back.
+ */
+const CODEMODE_CHARS_PER_CALL = 8_000;
+/** A refusal inside a script: one rejected call loses a whole Promise.all (21 scripts in the Dec 2026 audit). */
+const NESTED_HINT =
+  " (Inside a script: use Promise.allSettled over tool calls, so one refused call does not lose the others.)";
+
+/**
+ * Clamps rg's context flags to the cap. A rewrite, not a refusal, because the
+ * result keeps the shape the agent asked for, only shorter, and the refusal cost
+ * a turn whose fix the guard already knew (38 in the Dec 2026 audit). See the
+ * memory note "Guard rewrites on evidence" before adding another rewrite.
+ */
+export function clampRgContext(command: string): { command: string; changed: string[] } {
+  const changed: string[] = [];
+  // Quoted text is a pattern, never a flag (`rg 'a -A12 b'`): mask it, same length, so offsets hold.
+  const masked = command.replace(/'[^']*'|"(?:[^"\\]|\\.)*"/g, (q) => "_".repeat(q.length));
+  const edits: [number, number, string][] = [];
+  for (const seg of masked.matchAll(/(?:^|[;&|(\n])\s*(rg\b[^;&|\n]*)/g)) {
+    const [whole, rg = ""] = seg;
+    const base = (seg.index ?? 0) + whole.length - rg.length;
+    for (const f of rg.matchAll(/(\s)(-[ABC]\s*|--(?:after-|before-)?context[=\s]+)(\d+)(?=\s|$)/g)) {
+      const [, sp = "", flag = "", n = ""] = f;
+      if (Number(n) <= RG_CONTEXT_CAP) continue;
+      const at = base + (f.index ?? 0) + sp.length + flag.length;
+      edits.push([at, at + n.length, String(RG_CONTEXT_CAP)]);
+      changed.push(`${flag.trim()}${n}`);
+    }
+  }
+  let out = command;
+  for (const [from, to, text] of edits.reverse()) out = out.slice(0, from) + text + out.slice(to);
+  return { command: out, changed };
+}
 /** The main session's lookups in a row without a project edit before the turn ends. */
 const MAIN_LOOKUPS = 15;
 /** Past this many, a note rides on each result. */
@@ -186,6 +230,10 @@ export default function guardsExtension(pi: ExtensionAPI) {
    * sibling reads ("4 of 5" right after four plan edits).
    */
   let codemodes = 0;
+  /** An edit inside the running script: its size must not undo the reset the edit earned. */
+  let editedInScript = false;
+  /** rg context clamped, by call id, for the note on its result. */
+  const clamped = new Map<string, string[]>();
   /**
    * Calls the owner granted through request_allowance. Only a granted prompt
    * raises it, so the model cannot give itself more. A builder keeps it for
@@ -249,6 +297,17 @@ export default function guardsExtension(pi: ExtensionAPI) {
 
   pi.on("tool_call", async (event, ctx) => {
     const root = ctx.cwd;
+    const nested = !!event.parentToolCallId;
+    const why = (reason: string) => (nested ? reason + NESTED_HINT : reason);
+    if (isToolCallEventType("bash", event)) {
+      const { command, changed } = clampRgContext(event.input.command);
+      if (changed.length) {
+        event.input.command = command;
+        clamped.set(event.toolCallId, changed);
+        // friction.sh --pi counts these, to judge the rewrite (memory: Guard rewrites on evidence).
+        pi.appendEntry("guards", { kind: "rewrite", rule: "rg-context", changed, nested });
+      }
+    }
     let checks: [string, Record<string, unknown>][] = [];
     /**
      * The count this call adds, taken only once every refusal below has
@@ -282,14 +341,16 @@ export default function guardsExtension(pi: ExtensionAPI) {
         const next = calls + 1;
         const limit = LIMITS[tier] + extra;
         const blocked = `${next} tool calls, past the ${tier} budget (${limit}). Stop now: if the work is close, ask the owner with request_allowance (calls, why); otherwise commit nothing, run tsk status ${task} blocked --why <what made it hard> --on "main session", and report blocked: tier with what is done and what is not.`;
-        if (next > limit) return { block: true, reason: blocked };
+        if (next > limit) return { block: true, reason: why(blocked) };
         const orient = ORIENTATION_CALLS[tier];
         // The edit itself always passes: the stop says "edit now", and T20's
         // edit and write were refused by it.
         if (next >= orient && !edited && event.toolName !== "edit" && event.toolName !== "write")
           return {
             block: true,
-            reason: `no edit to a project file by call ${orient} (${tier}). Reads are over: edit now, or block with the tsk tool (action block): why = the choice the plan does not make or the site you could not find, options = one suggested answer each.`,
+            reason: why(
+              `no edit to a project file by call ${orient} (${tier}). Reads are over: edit now, or block with the tsk tool (action block): why = the choice the plan does not make or the site you could not find, options = one suggested answer each.`,
+            ),
           };
       }
     } else if (
@@ -316,9 +377,11 @@ export default function guardsExtension(pi: ExtensionAPI) {
         return {
           block: true,
           terminate: !ctx.hasUI,
-          reason: ctx.hasUI
+          reason: why(
+            ctx.hasUI
             ? `${limit} calls since the owner's last message with no edit to a project file. Call request_allowance (calls, why) to ask the owner for more, or end the turn: tell the owner what you found and what you will write, or the one question you need answered.`
             : `${SUBAGENT_LOOKUPS} calls, the subagent budget. The turn ends here: report what you found and what is still open.`,
+          ),
         };
     }
 
@@ -332,7 +395,9 @@ export default function guardsExtension(pi: ExtensionAPI) {
         return {
           block: true,
           reason:
-            "Blocked: a symbol lookup by rg. Use the LSP: rust_lsp_workspace_symbols (where it is defined), rust_lsp_references (its uses), rust_lsp_definition, rust_lsp_document_symbols (a file's items); in codemode they are tools.rust_lsp_*. To read the whole item once located: scripts/item.sh NAME alone in its bash call. rg stays for text that is not a symbol.",
+            why(
+              "Blocked: a symbol lookup by rg. Use the LSP: rust_lsp_workspace_symbols (where it is defined), rust_lsp_references (its uses), rust_lsp_definition, rust_lsp_document_symbols (a file's items); in codemode they are tools.rust_lsp_*. To read the whole item once located: scripts/item.sh NAME alone in its bash call. rg stays for text that is not a symbol.",
+            ),
         };
       }
     }
@@ -349,7 +414,7 @@ export default function guardsExtension(pi: ExtensionAPI) {
 
     for (const [hook, input] of checks) {
       const { code, stderr } = await runHook(root, hook, input);
-      if (code === 2) return { block: true, reason: stderr.trim() || `Blocked by ${hook}` };
+      if (code === 2) return { block: true, reason: why(stderr.trim() || `Blocked by ${hook}`) };
     }
     if (counts === "calls") calls += 1;
     else if (counts === "lookups") lookups += 1;
@@ -357,14 +422,34 @@ export default function guardsExtension(pi: ExtensionAPI) {
 
   // rustfmt after the edit, so style never costs a failed check. Silent.
   pi.on("tool_result", async (event, ctx) => {
-    if (event.toolName === "codemode") codemodes = Math.max(0, codemodes - 1);
+    let sizeNote: string | undefined;
+    if (event.toolName === "codemode") {
+      codemodes = Math.max(0, codemodes - 1);
+      if (codemodes === 0 && !event.parentToolCallId) {
+        const size = event.content.reduce((n, c) => n + (c.type === "text" ? c.text.length : 0), 0);
+        const more = Math.floor(size / CODEMODE_CHARS_PER_CALL);
+        if (more > 0 && !(editedInScript && !tier)) {
+          if (tier) calls += more;
+          else lookups += more;
+          sizeNote = `\n[guards] this script returned ${Math.round(size / 1000)}k chars, counted as ${more + 1} calls. Filter in the script and return only what the next step needs.`;
+        }
+        editedInScript = false;
+      }
+    }
+    const rewrite = clamped.get(event.toolCallId);
+    clamped.delete(event.toolCallId);
+    const clampNote =
+      rewrite &&
+      `\n[guards] rg context ${rewrite.join(", ")} was clamped to ${RG_CONTEXT_CAP} lines, the cap: this output is shorter than you asked. For more of a file, Read at the hit's line with offset/limit.`;
     const file = (event.input as { path?: string }).path;
     // A scratch edit (/tmp) would dodge the orientation stop; only the project counts.
     if ((event.toolName === "edit" || event.toolName === "write") && !event.isError && inProject(ctx.cwd, file)) {
       edited = true;
       lookups = 0;
+      if (codemodes > 0) editedInScript = true;
     }
-    if (event.isError) return;
+    // rg exits 1 on no match: the clamp note rides on errors too.
+    if (event.isError) return clampNote ? { content: [...event.content, { type: "text" as const, text: clampNote }] } : undefined;
     const nudge =
       tier && codemodes === 0 && !edited && calls >= ORIENTATION_NUDGE
         ? `\n[guards] ${calls} calls, no edit yet (stop at ${ORIENTATION_CALLS[tier]}). A question that needs a decision, not a lookup, is a tsk block now; more reading will not settle it.`
@@ -377,11 +462,12 @@ export default function guardsExtension(pi: ExtensionAPI) {
     if (event.toolName === "bash") {
       const note = await hookNote(ctx.cwd, "lsp-for-symbols.sh", event.input as Record<string, unknown>);
       const rqNote = await hookNote(ctx.cwd, "rq-for-data.sh", event.input as Record<string, unknown>);
-      const extra = [note && `\n${note}`, rqNote && `\n${rqNote}`, nudge].filter((s): s is string => !!s);
+      const extra = [clampNote, note && `\n${note}`, rqNote && `\n${rqNote}`, nudge].filter((s): s is string => !!s);
       return extra.length ? { content: [...event.content, ...extra.map((text) => ({ type: "text" as const, text }))] } : undefined;
     }
     if (event.toolName !== "edit" && event.toolName !== "write") {
-      return nudge ? { content: [...event.content, { type: "text" as const, text: nudge }] } : undefined;
+      const notes = [sizeNote, nudge].filter((s): s is string => !!s);
+      return notes.length ? { content: [...event.content, ...notes.map((text) => ({ type: "text" as const, text }))] } : undefined;
     }
     if (!file) return;
     await runHook(ctx.cwd, "rustfmt-edited.sh", { file_path: path.resolve(ctx.cwd, file) });
