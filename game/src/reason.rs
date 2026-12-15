@@ -2,11 +2,9 @@
 //! new kind of refusal is data and a preview can word it. Names at load,
 //! `ReasonId`s at runtime, never saved: a refusal lives only in the turn.
 
-use std::path::Path;
-
 use serde::Deserialize;
 
-use crate::blueprint::{BlueprintError, ron_options};
+use crate::blueprint::BlueprintError;
 
 /// A reason the bracket itself gives: the action is too many reactions deep
 /// from its root (`action::MAX_REACTIONS`). Every reasons file must list it.
@@ -164,20 +162,25 @@ impl Reasons {
     }
 }
 
-/// Reads `data/reasons.ron`; without one, the bracket's own reasons.
-pub(crate) fn read(data: &Path) -> Result<Reasons, BlueprintError> {
-    let path = data.join("reasons.ron");
-    let text = match std::fs::read_to_string(&path) {
-        Ok(text) => text,
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(Reasons::default()),
-        Err(err) => return Err(BlueprintError::Io(path, err)),
-    };
-    let list: Vec<ReasonDef> = ron_options()
-        .from_str(&text)
-        .map_err(|err| BlueprintError::Parse(path.clone(), Box::new(err)))?;
-    let reasons = Reasons(list);
-    check(&reasons)?;
-    Ok(reasons)
+/// `reasons.ron`; without one, the bracket's own reasons.
+impl crate::content::Table for Reasons {
+    const NAME: &'static str = "reasons";
+
+    fn needs() -> Vec<std::any::TypeId> {
+        crate::content::after_damage_types()
+    }
+
+    fn build(
+        src: &dyn crate::content::Source,
+        _: &crate::content::Content,
+    ) -> Result<Self, BlueprintError> {
+        let Some(list) = crate::content::optional::<Vec<ReasonDef>>(src, "reasons.ron")? else {
+            return Ok(Self::default());
+        };
+        let reasons = Self(list);
+        check(&reasons)?;
+        Ok(reasons)
+    }
 }
 
 /// The first `{…}` in `says` that is not a slot `words` fills.
@@ -228,7 +231,8 @@ mod tests {
 
     #[test]
     fn the_data_lists_the_brackets_own_reason() {
-        let reasons = read(&crate::testkit::data()).expect("the data's reasons load");
+        let reasons = crate::content::table::<Reasons>(&crate::testkit::data())
+            .expect("the data's reasons load");
         assert_eq!(reasons.name(reasons.exhausted()), EXHAUSTED);
     }
 

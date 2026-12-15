@@ -1,0 +1,11 @@
+id: content-reads-through-source
+valid:
+  - "fn f(src: &dyn Source) { let _ = src.read(\"a.ron\"); }"
+  - "mod tests { fn f() { let _ = std::fs::read_to_string(\"a\"); let _ = p.exists(); } }"
+invalid:
+  - "fn f() { let _ = std::fs::read_to_string(\"a\"); }"
+  - "fn f() { let _ = fs::read_to_string(p); }"
+  - "fn f() { for _ in std::fs::read_dir(d) {} }"
+  - "fn f() { for _ in fs::read_dir(d) {} }"
+  - "fn f(p: &Path) -> bool { p.exists() }"
+  - "fn f(p: &Path) -> bool { p.is_dir() }"

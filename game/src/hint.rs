@@ -5,11 +5,9 @@
 //! The keys seen are saved with the character and written into their `Record`, so a lineage's
 //! next character starts having seen what the last one did.
 
-use std::path::Path;
-
 use serde::Deserialize;
 
-use crate::blueprint::{BlueprintError, ron_options};
+use crate::blueprint::BlueprintError;
 use crate::state::{GameState, LineKind};
 
 /// What a hint explains the first time it happens.
@@ -59,18 +57,23 @@ pub struct Hint {
 #[derive(Debug, Clone, Default)]
 pub struct Hints(Vec<Hint>);
 
-/// Reads `data/hints.ron`; content without one has no hints.
-pub(crate) fn read(data: &Path) -> Result<Hints, BlueprintError> {
-    let path = data.join("hints.ron");
-    let text = match std::fs::read_to_string(&path) {
-        Ok(text) => text,
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(Hints::default()),
-        Err(err) => return Err(BlueprintError::Io(path, err)),
-    };
-    let list: Vec<Hint> = ron_options()
-        .from_str(&text)
-        .map_err(|err| BlueprintError::Parse(path.clone(), Box::new(err)))?;
-    Hints::new(list)
+/// `hints.ron`; content without one has no hints.
+impl crate::content::Table for Hints {
+    const NAME: &'static str = "hints";
+
+    fn needs() -> Vec<std::any::TypeId> {
+        crate::content::after_damage_types()
+    }
+
+    fn build(
+        src: &dyn crate::content::Source,
+        _: &crate::content::Content,
+    ) -> Result<Self, BlueprintError> {
+        match crate::content::optional::<Vec<Hint>>(src, "hints.ron")? {
+            Some(list) => Self::new(list),
+            None => Ok(Self::default()),
+        }
+    }
 }
 
 impl Hints {

@@ -1,11 +1,9 @@
 //! Phases (`docs/gdd.md`, docs/plans/dives.md): the world turns through phases, and at camp you choose which one to wait for. A dive is fixed to the phase it began in; a dungeon's spawn entries may belong to some phases only. Listed in `data/phases.ron`; the first is where the world starts.
 
-use std::path::Path;
-
 use hecs::Entity;
 use serde::Deserialize;
 
-use crate::blueprint::{BlueprintError, ron_options};
+use crate::blueprint::BlueprintError;
 use crate::cell::Rgb;
 use crate::dive::Place;
 use crate::entity::{DamageTypeId, DamageTypes};
@@ -318,21 +316,27 @@ pub(crate) fn grown(value: i64, pct: u32) -> i64 {
     value + value * i64::from(pct) / 100
 }
 
-/// `phases.ron` in `data`; at least one phase, keys unique.
-pub(crate) fn read(data: &Path) -> Result<Vec<Phase>, BlueprintError> {
-    let path = data.join("phases.ron");
-    let text =
-        std::fs::read_to_string(&path).map_err(|err| BlueprintError::Io(path.clone(), err))?;
-    let phases: Vec<Phase> = ron_options()
-        .from_str(&text)
-        .map_err(|err| BlueprintError::Parse(path.clone(), Box::new(err)))?;
-    if phases.is_empty() {
-        return Err(BlueprintError::BadPhases(
-            "there must be at least one phase".into(),
-        ));
+/// `phases.ron`; at least one phase, keys unique.
+impl crate::content::Table for Vec<Phase> {
+    const NAME: &'static str = "phases";
+
+    fn needs() -> Vec<std::any::TypeId> {
+        crate::content::after_damage_types()
     }
-    check(&phases)?;
-    Ok(phases)
+
+    fn build(
+        src: &dyn crate::content::Source,
+        _: &crate::content::Content,
+    ) -> Result<Self, BlueprintError> {
+        let phases: Vec<Phase> = crate::content::required(src, "phases.ron")?;
+        if phases.is_empty() {
+            return Err(BlueprintError::BadPhases(
+                "there must be at least one phase".into(),
+            ));
+        }
+        check(&phases)?;
+        Ok(phases)
+    }
 }
 
 /// Keys unique; an opposite exists and names this one back.
@@ -613,10 +617,7 @@ pub(crate) mod tests {
     /// The data's phases, read under the game's own damage types (their
     /// elements are names).
     fn shipped(data: &std::path::Path) -> Vec<Phase> {
-        crate::damage_type::scoped(&crate::damage_type::DamageTypeTable::default(), || {
-            read(data)
-        })
-        .unwrap()
+        crate::content::table::<Vec<Phase>>(data).unwrap()
     }
 
     #[test]

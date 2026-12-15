@@ -1,11 +1,9 @@
 //! Origins (docs/plans/origins.md, ADR 0025): what a character is when it starts, in place of a class. An origin names the blueprint the character is made from, which inherits `Player` and adds the kit, skills and techniques, and the styles it starts knowing. Listed in `data/origins.ron`; the first is the default.
 
-use std::path::Path;
-
 use hecs::Entity;
 use serde::Deserialize;
 
-use crate::blueprint::{BlueprintError, Blueprints, ComponentDef, ron_options};
+use crate::blueprint::{BlueprintError, Blueprints, ComponentDef};
 use crate::entity::{Origin, Position};
 use crate::spawn::Spawn;
 use crate::state::GameState;
@@ -29,15 +27,21 @@ pub struct OriginDef {
     pub follow: Option<String>,
 }
 
-/// `origins.ron` in `data`: at least one origin, keys unique. Checked against
-/// the blueprints by `check`.
-pub(crate) fn read(data: &Path) -> Result<Vec<OriginDef>, BlueprintError> {
-    let path = data.join("origins.ron");
-    let text =
-        std::fs::read_to_string(&path).map_err(|err| BlueprintError::Io(path.clone(), err))?;
-    ron_options()
-        .from_str(&text)
-        .map_err(|err| BlueprintError::Parse(path.clone(), Box::new(err)))
+/// `origins.ron`: at least one origin, keys unique. Checked against the
+/// blueprints by `check`.
+impl crate::content::Table for Vec<OriginDef> {
+    const NAME: &'static str = "origins";
+
+    fn needs() -> Vec<std::any::TypeId> {
+        crate::content::after_damage_types()
+    }
+
+    fn build(
+        src: &dyn crate::content::Source,
+        _: &crate::content::Content,
+    ) -> Result<Self, BlueprintError> {
+        crate::content::required(src, "origins.ron")
+    }
 }
 
 /// Why `origins` can't be played with `blueprints`, if they can't.

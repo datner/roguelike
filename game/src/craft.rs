@@ -3,13 +3,11 @@
 //! `data/properties.ron`, recipes in `data/recipes.ron`; a material names its
 //! own properties, and a product takes those of what went in.
 
-use std::path::Path;
-
 use hecs::Entity;
 use rand::RngExt;
 use serde::Deserialize;
 
-use crate::blueprint::{BlueprintError, BlueprintId, ComponentDef, ron_options};
+use crate::blueprint::{BlueprintError, BlueprintId, ComponentDef};
 use crate::entity::{
     Armor, DamageTypeId, Focus, Found, Made, Material, Name, OnHit, OnHitEntry, Position,
     Projectile, Quality, Recipes, Salvage, School, SpawnSeq, Weapon, Yields,
@@ -282,44 +280,51 @@ pub struct Crafting {
     pub recipes: Vec<RecipeDef>,
 }
 
-/// `data/properties.ron` and `data/recipes.ron`, either absent for none:
-/// content without crafting needs neither.
-pub(crate) fn read(data: &Path) -> Result<Crafting, BlueprintError> {
-    let stocks: Vec<StockDef> = read_list(&data.join("stocks.ron"))?;
-    let properties: Vec<PropertyDef> = read_list(&data.join("properties.ron"))?;
-    let recipes: Vec<RecipeDef> = read_list(&data.join("recipes.ron"))?;
-    let twice = |names: Vec<&String>, what: &str| {
-        names
-            .iter()
-            .enumerate()
-            .find(|(i, name)| names[..*i].contains(name))
-            .map(|(_, name)| BlueprintError::BadCraft(format!("{what} {name:?} listed twice")))
-    };
-    if let Some(err) = twice(stocks.iter().map(|s| &s.name).collect(), "stock") {
-        return Err(err);
+/// `stocks.ron`, `properties.ron` and `recipes.ron`, each absent for none:
+/// content without crafting needs none.
+impl crate::content::Table for Crafting {
+    const NAME: &'static str = "crafting";
+
+    fn needs() -> Vec<std::any::TypeId> {
+        crate::content::after_damage_types()
     }
-    if let Some(err) = twice(properties.iter().map(|p| &p.name).collect(), "property") {
-        return Err(err);
+
+    fn build(
+        src: &dyn crate::content::Source,
+        _: &crate::content::Content,
+    ) -> Result<Self, BlueprintError> {
+        let stocks: Vec<StockDef> = read_list(src, "stocks.ron")?;
+        let properties: Vec<PropertyDef> = read_list(src, "properties.ron")?;
+        let recipes: Vec<RecipeDef> = read_list(src, "recipes.ron")?;
+        let twice = |names: Vec<&String>, what: &str| {
+            names
+                .iter()
+                .enumerate()
+                .find(|(i, name)| names[..*i].contains(name))
+                .map(|(_, name)| BlueprintError::BadCraft(format!("{what} {name:?} listed twice")))
+        };
+        if let Some(err) = twice(stocks.iter().map(|s| &s.name).collect(), "stock") {
+            return Err(err);
+        }
+        if let Some(err) = twice(properties.iter().map(|p| &p.name).collect(), "property") {
+            return Err(err);
+        }
+        if let Some(err) = twice(recipes.iter().map(|r| &r.name).collect(), "recipe") {
+            return Err(err);
+        }
+        Ok(Crafting {
+            stocks,
+            properties,
+            recipes,
+        })
     }
-    if let Some(err) = twice(recipes.iter().map(|r| &r.name).collect(), "recipe") {
-        return Err(err);
-    }
-    Ok(Crafting {
-        stocks,
-        properties,
-        recipes,
-    })
 }
 
-fn read_list<T: serde::de::DeserializeOwned>(path: &Path) -> Result<Vec<T>, BlueprintError> {
-    if !path.exists() {
-        return Ok(Vec::new());
-    }
-    let text =
-        std::fs::read_to_string(path).map_err(|err| BlueprintError::Io(path.to_path_buf(), err))?;
-    ron_options()
-        .from_str(&text)
-        .map_err(|err| BlueprintError::Parse(path.to_path_buf(), Box::new(err)))
+fn read_list<T: serde::de::DeserializeOwned>(
+    src: &dyn crate::content::Source,
+    path: &str,
+) -> Result<Vec<T>, BlueprintError> {
+    Ok(crate::content::optional(src, path)?.unwrap_or_default())
 }
 
 /// A craft that can go ahead: the recipe and the material filling each slot.

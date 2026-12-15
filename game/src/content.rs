@@ -20,6 +20,11 @@ pub trait Source {
     /// The sorted stems of the `*.ron` files in `dir`; `None` when there is no
     /// such folder.
     fn list(&self, dir: &str) -> Result<Option<Vec<String>>, BlueprintError>;
+    /// The directory on disk the content sits in, if any: the one thing a
+    /// table may resolve a path against (`tiles.ron`'s atlas image).
+    fn root(&self) -> Option<&Path> {
+        None
+    }
 }
 
 /// A directory on disk.
@@ -39,6 +44,10 @@ impl Dir {
 }
 
 impl Source for Dir {
+    fn root(&self) -> Option<&Path> {
+        Some(&self.root)
+    }
+
     fn read(&self, path: &str) -> Result<Option<String>, BlueprintError> {
         let full = self.path(path);
         match std::fs::read_to_string(&full) {
@@ -152,6 +161,23 @@ pub fn folder<T: DeserializeOwned>(
     Ok(out)
 }
 
+/// One table of the game's content from `data`, with what it needs, for the
+/// tests of the module that owns it.
+#[cfg(test)]
+pub(crate) fn table<T: Table>(data: &Path) -> Result<T, BlueprintError> {
+    let mut loader = Loader::all();
+    loader.wanted.clear();
+    loader.want::<T>();
+    let got = loader.load(&Dir::new(data))?;
+    got.require::<T>().cloned()
+}
+
+/// What a table that names damage types needs: the loader builds it inside
+/// `damage_type::scoped`.
+pub(crate) fn after_damage_types() -> Vec<TypeId> {
+    vec![TypeId::of::<DamageTypeTable>()]
+}
+
 /// One kind of content, owned by the module that reads it.
 pub trait Table: Clone + Send + Sync + 'static {
     const NAME: &'static str;
@@ -204,6 +230,77 @@ pub struct Loader {
 impl Loader {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Every table the game has, in the order content was once read, all
+    /// wanted.
+    pub fn all() -> Self {
+        use crate::blueprint::RawEntities;
+        use crate::camp::CampFile;
+        use crate::craft::Crafting;
+        use crate::discovery::DiscoveryDefs;
+        use crate::dungeon::Dungeon;
+        use crate::explain::ExplanationsDef;
+        use crate::find::FindDef;
+        use crate::hint::Hints;
+        use crate::legacy::Legacy;
+        use crate::means::MeansTable;
+        use crate::origin::OriginDef;
+        use crate::phase::Phase;
+        use crate::rarity::Rarities;
+        use crate::reason::Reasons;
+        use crate::skill::SkillBook;
+        use crate::spark::SparkTable;
+        use crate::telling::Words;
+        use crate::thought::ThoughtsDef;
+        use crate::tiles::Tiles;
+        use crate::vault::Vault;
+        let mut loader = Self::new();
+        loader
+            .register::<DamageTypeTable>()
+            .register::<SkillBook>()
+            .register::<Words>()
+            .register::<RawEntities>()
+            .register::<DiscoveryDefs>()
+            .register::<SparkTable>()
+            .register::<ThoughtsDef>()
+            .register::<ExplanationsDef>()
+            .register::<Tiles>()
+            .register::<Vec<OriginDef>>()
+            .register::<Vec<Phase>>()
+            .register::<BTreeMap<String, Dungeon>>()
+            .register::<Rarities>()
+            .register::<BTreeMap<String, Vault>>()
+            .register::<Legacy>()
+            .register::<Reasons>()
+            .register::<Hints>()
+            .register::<MeansTable>()
+            .register::<Crafting>()
+            .register::<Vec<FindDef>>()
+            .register::<CampFile>();
+        loader
+            .want::<DamageTypeTable>()
+            .want::<SkillBook>()
+            .want::<Words>()
+            .want::<RawEntities>()
+            .want::<DiscoveryDefs>()
+            .want::<SparkTable>()
+            .want::<ThoughtsDef>()
+            .want::<ExplanationsDef>()
+            .want::<Tiles>()
+            .want::<Vec<OriginDef>>()
+            .want::<Vec<Phase>>()
+            .want::<BTreeMap<String, Dungeon>>()
+            .want::<Rarities>()
+            .want::<BTreeMap<String, Vault>>()
+            .want::<Legacy>()
+            .want::<Reasons>()
+            .want::<Hints>()
+            .want::<MeansTable>()
+            .want::<Crafting>()
+            .want::<Vec<FindDef>>()
+            .want::<CampFile>();
+        loader
     }
 
     /// Makes `T` known, in registration order (which breaks ordering ties).

@@ -1,11 +1,10 @@
 //! Dungeons (docs/plans/dives.md): `data/dungeons/<Name>.ron`, one per themed dungeon: what it is called, what you hear arriving, how its floors are generated and what lives on them. Loaded and checked with the blueprints, so a missing name fails at load, never on a floor.
 
 use std::collections::BTreeMap;
-use std::path::Path;
 
 use serde::Deserialize;
 
-use crate::blueprint::{BlueprintError, BlueprintId, Blueprints, ComponentDef, ron_options};
+use crate::blueprint::{BlueprintError, BlueprintId, Blueprints, ComponentDef};
 use rand_pcg::Pcg64;
 
 use crate::map::{Map, Tile};
@@ -586,29 +585,20 @@ pub(crate) fn gather(
     found
 }
 
-/// Every `*.ron` in `dir`, by file stem.
-pub(crate) fn read_dir<T: serde::de::DeserializeOwned>(
-    dir: &Path,
-) -> Result<BTreeMap<String, T>, BlueprintError> {
-    let io_err = |err| BlueprintError::Io(dir.to_path_buf(), err);
-    let mut dungeons = BTreeMap::new();
-    for entry in std::fs::read_dir(dir).map_err(io_err)? {
-        let path = entry.map_err(io_err)?.path();
-        if path.extension().is_none_or(|ext| ext != "ron") {
-            continue;
-        }
-        let Some(key) = path.file_stem().and_then(|stem| stem.to_str()) else {
-            continue;
-        };
-        let key = key.to_string();
-        let text =
-            std::fs::read_to_string(&path).map_err(|err| BlueprintError::Io(path.clone(), err))?;
-        let dungeon = ron_options()
-            .from_str(&text)
-            .map_err(|err| BlueprintError::Parse(path.clone(), Box::new(err)))?;
-        dungeons.insert(key, dungeon);
+/// Every `dungeons/*.ron`, by file stem.
+impl crate::content::Table for BTreeMap<String, Dungeon> {
+    const NAME: &'static str = "dungeons";
+
+    fn needs() -> Vec<std::any::TypeId> {
+        crate::content::after_damage_types()
     }
-    Ok(dungeons)
+
+    fn build(
+        src: &dyn crate::content::Source,
+        _: &crate::content::Content,
+    ) -> Result<Self, BlueprintError> {
+        crate::content::folder(src, "dungeons")
+    }
 }
 
 /// Every blueprint a dungeon names exists, and its cave can be generated.

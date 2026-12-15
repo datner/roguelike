@@ -5,11 +5,10 @@
 //! empty); the rules of voice are `words_keep_their_rules`, a test.
 
 use std::collections::BTreeMap;
-use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use crate::blueprint::{BlueprintError, BlueprintId, Blueprints, ComponentDef, ron_options};
+use crate::blueprint::{BlueprintError, BlueprintId, Blueprints, ComponentDef};
 use crate::entity::Does;
 use crate::skill::SkillId;
 #[cfg(test)]
@@ -62,14 +61,20 @@ impl Explanations {
     }
 }
 
-/// Reads `data/explanations.ron`.
-pub(crate) fn read(data: &Path) -> Result<ExplanationsDef, BlueprintError> {
-    let path = data.join("explanations.ron");
-    let text =
-        std::fs::read_to_string(&path).map_err(|err| BlueprintError::Io(path.clone(), err))?;
-    ron_options()
-        .from_str(&text)
-        .map_err(|err| BlueprintError::Parse(path, Box::new(err)))
+/// `explanations.ron`.
+impl crate::content::Table for ExplanationsDef {
+    const NAME: &'static str = "explanations";
+
+    fn needs() -> Vec<std::any::TypeId> {
+        vec![std::any::TypeId::of::<crate::damage_type::DamageTypeTable>()]
+    }
+
+    fn build(
+        src: &dyn crate::content::Source,
+        _: &crate::content::Content,
+    ) -> Result<Self, BlueprintError> {
+        crate::content::required(src, "explanations.ron")
+    }
 }
 
 /// Resolves `def` against `blueprints`: every skill, every blueprint with
@@ -246,7 +251,7 @@ mod tests {
     /// blueprints: the error text, if any.
     fn load(change: impl FnOnce(&mut ExplanationsDef)) -> Result<(), String> {
         let data = crate::testkit::data();
-        let mut def = read(&data).unwrap();
+        let mut def = crate::content::table::<ExplanationsDef>(&data).unwrap();
         change(&mut def);
         Blueprints::load(&data)
             .unwrap()
@@ -329,16 +334,22 @@ mod tests {
     fn words_keep_their_rules() {
         let data = crate::testkit::data();
         let blueprints = Blueprints::load(&data).unwrap();
-        let mut faults = explanation_faults(&read(&data).unwrap());
+        let mut faults =
+            explanation_faults(&crate::content::table::<ExplanationsDef>(&data).unwrap());
         faults.extend(thought_faults(
-            &crate::thought::read(&data).unwrap(),
+            &crate::content::table::<crate::thought::ThoughtsDef>(&data).unwrap(),
             &blueprints,
         ));
         assert!(faults.is_empty(), "{}", faults.join("\n"));
         // An empty list of faults over empty data would prove nothing.
-        let def = read(&data).unwrap();
+        let def = crate::content::table::<ExplanationsDef>(&data).unwrap();
         assert!(!def.skills.is_empty() && !def.blueprints.is_empty() && !def.principles.is_empty());
-        assert!(!crate::thought::read(&data).unwrap().discoveries.is_empty());
+        assert!(
+            !crate::content::table::<crate::thought::ThoughtsDef>(&data)
+                .unwrap()
+                .discoveries
+                .is_empty()
+        );
     }
 
     #[test]

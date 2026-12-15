@@ -2,13 +2,11 @@
 //! the next characters of the same lineage are built from. Everything in it is a name, never an
 //! id, so content can change under it: a name that no longer exists is skipped, never an error.
 
-use std::path::Path;
-
 use rand::RngExt;
 use rand_pcg::Pcg64;
 use serde::{Deserialize, Serialize};
 
-use crate::blueprint::{BlueprintError, ron_options};
+use crate::blueprint::BlueprintError;
 use crate::dive::Place;
 use crate::entity::{
     Ability, Discovered, Item, Made, Memoir, Name, Note, Origin, Position, Reveals, Skills,
@@ -45,19 +43,24 @@ pub struct Gap {
     pub journal: bool,
 }
 
-/// `legacy.ron` in `data`; content without one keeps no lives.
-pub(crate) fn read(data: &Path) -> Result<Legacy, BlueprintError> {
-    let path = data.join("legacy.ron");
-    let text = match std::fs::read_to_string(&path) {
-        Ok(text) => text,
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(Legacy::default()),
-        Err(err) => return Err(BlueprintError::Io(path, err)),
-    };
-    let legacy: Legacy = ron_options()
-        .from_str(&text)
-        .map_err(|err| BlueprintError::Parse(path.clone(), Box::new(err)))?;
-    check(&legacy)?;
-    Ok(legacy)
+/// `legacy.ron`; content without one keeps no lives.
+impl crate::content::Table for Legacy {
+    const NAME: &'static str = "legacy";
+
+    fn needs() -> Vec<std::any::TypeId> {
+        crate::content::after_damage_types()
+    }
+
+    fn build(
+        src: &dyn crate::content::Source,
+        _: &crate::content::Content,
+    ) -> Result<Self, BlueprintError> {
+        let Some(legacy) = crate::content::optional::<Legacy>(src, "legacy.ron")? else {
+            return Ok(Self::default());
+        };
+        check(&legacy)?;
+        Ok(legacy)
+    }
 }
 
 fn check(legacy: &Legacy) -> Result<(), BlueprintError> {

@@ -1,0 +1,24 @@
+# ADR 0042: content is read only through `content::Source`. A reader that
+# goes back to `std::fs` silently breaks `Files`-backed tests and partial
+# loads. `content.rs` is the one disk reader of content, `save.rs` reads
+# saves, and test modules may touch the disk.
+id: content-reads-through-source
+language: rust
+severity: error
+message: content is read through content::Source, not the file system (ADR 0042)
+note: use `content::required`, `optional` or `folder` inside a `Table::build`
+files: [game/src/**/*.rs]
+ignores: [game/src/content.rs, game/src/save.rs]
+rule:
+  any:
+    - pattern: std::fs::read_to_string($P)
+    - pattern: fs::read_to_string($P)
+    - pattern: std::fs::read_dir($P)
+    - pattern: fs::read_dir($P)
+    - pattern: $X.exists()
+    - pattern: $X.is_dir()
+  not:
+    inside:
+      kind: mod_item
+      has: { field: name, regex: ^tests$ }
+      stopBy: end

@@ -14,10 +14,9 @@
 use crate::camp::{self, Camp};
 use crate::dungeon::{self, Dungeon};
 use crate::origin::OriginDef;
-use crate::phase::{self, Phase};
+use crate::phase::Phase;
 use crate::tiles::Tiles;
 use std::collections::BTreeMap;
-use std::fs;
 use std::mem::discriminant;
 use std::path::{Path, PathBuf};
 
@@ -497,69 +496,80 @@ pub(crate) fn ron_options() -> ron::Options {
         .with_default_extension(Extensions::UNWRAP_VARIANT_NEWTYPES | Extensions::IMPLICIT_SOME)
 }
 
+/// Every blueprint in `entities/`, by file stem, before inheritance is
+/// resolved.
+#[derive(Clone)]
+pub(crate) struct RawEntities(pub(crate) BTreeMap<String, Blueprint>);
+
+use crate::content::{Content, Dir, Loader, Source};
+
+impl crate::content::Table for RawEntities {
+    const NAME: &'static str = "entities";
+
+    fn needs() -> Vec<std::any::TypeId> {
+        crate::content::after_damage_types()
+    }
+
+    fn build(src: &dyn Source, _: &Content) -> Result<Self, BlueprintError> {
+        crate::content::folder(src, "entities").map(Self)
+    }
+}
+
 impl Blueprints {
     /// Loads the game's content from `data`: the skill list in `skills.ron`
     /// and every blueprint in `entities/`.
     pub fn load(data: &Path) -> Result<Self, BlueprintError> {
-        // Content names damage types in components and phases: read under the
-        // table it lists, so an unknown name fails the load.
-        let damage = crate::damage_type::read(data)?;
-        crate::damage_type::scoped(&damage, || Self::load_content(data))?.with_damage_types(damage)
+        Self::from_content(&Loader::all().load(&Dir::new(data))?)
     }
 
-    fn load_content(data: &Path) -> Result<Self, BlueprintError> {
-        let skills = SkillBook::load(&data.join("skills.ron"))?;
-        let telling = if data.join("telling").is_dir() {
-            crate::telling::Words::load(data)?
-        } else {
-            crate::telling::Words::default()
-        };
-        Self::resolve_with(Self::read_dir(&data.join("entities"))?, skills)?
-            .with_discoveries(discovery::read(&data.join("discoveries.ron"))?)?
-            .with_sparks(crate::spark::read(&data.join("sparks.ron"))?)?
-            .with_thoughts(crate::thought::read(data)?)?
-            .with_explanations(crate::explain::read(data)?)?
-            .with_tiles(Tiles::load(data)?)?
-            .with_origins(crate::origin::read(data)?)?
-            .with_phases(phase::read(data)?)?
-            .with_dungeons(dungeon::read_dir(&data.join("dungeons"))?)?
-            .with_rarities(crate::rarity::read(data)?)
-            .with_vaults(crate::vault::read(data)?)?
-            .with_legacy(crate::legacy::read(data)?)?
-            .with_reasons(crate::reason::read(data)?)
-            .with_hints(crate::hint::read(data)?)
-            .with_means(crate::means::read(data)?)?
-            .with_crafting(crate::craft::read(data)?)
-            .and_then(|blueprints| blueprints.with_finds(crate::find::read(data)?))
-            .and_then(Blueprints::checked_lays)
-            .and_then(|blueprints| blueprints.with_telling(telling))
+    /// Builds from a full `Content` (`Loader::all`): resolves the entities,
+    /// then adds each table and runs its cross-checks, in the order content
+    /// was once read.
+    pub fn from_content(content: &Content) -> Result<Self, BlueprintError> {
+        let damage = content.require::<crate::damage_type::DamageTypeTable>()?;
+        // Content names damage types in components and phases: resolved under
+        // the table it lists, so an unknown name fails the load.
+        crate::damage_type::scoped(damage, || {
+            Self::resolve_with(
+                content.require::<RawEntities>()?.0.clone(),
+                content.require::<SkillBook>()?.clone(),
+            )?
+            .with_discoveries(content.require::<discovery::DiscoveryDefs>()?.0.clone())?
+            .with_sparks(content.require::<crate::spark::SparkTable>()?.clone())?
+            .with_thoughts(content.require::<crate::thought::ThoughtsDef>()?.clone())?
+            .with_explanations(
+                content
+                    .require::<crate::explain::ExplanationsDef>()?
+                    .clone(),
+            )?
+            .with_tiles(content.require::<Tiles>()?.clone())?
+            .with_origins(content.require::<Vec<OriginDef>>()?.clone())?
+            .with_phases(content.require::<Vec<Phase>>()?.clone())?
+            .with_dungeons(content.require::<BTreeMap<String, Dungeon>>()?.clone())?
+            .with_rarities(content.require::<crate::rarity::Rarities>()?.clone())
+            .with_vaults(
+                content
+                    .require::<BTreeMap<String, crate::vault::Vault>>()?
+                    .clone(),
+            )?
+            .with_legacy(content.require::<crate::legacy::Legacy>()?.clone())?
+            .with_reasons(content.require::<crate::reason::Reasons>()?.clone())
+            .with_hints(content.require::<crate::hint::Hints>()?.clone())
+            .with_means(content.require::<crate::means::MeansTable>()?.clone())?
+            .with_crafting(content.require::<crate::craft::Crafting>()?.clone())
             .and_then(|blueprints| {
-                let camp = camp::load(data, &blueprints)?;
+                blueprints.with_finds(content.require::<Vec<crate::find::FindDef>>()?.clone())
+            })
+            .and_then(Blueprints::checked_lays)
+            .and_then(|blueprints| {
+                blueprints.with_telling(content.require::<crate::telling::Words>()?.clone())
+            })
+            .and_then(|blueprints| {
+                let camp = camp::load(content.require::<crate::camp::CampFile>()?, &blueprints)?;
                 Ok(blueprints.with_camp(camp))
             })
-    }
-
-    /// Reads every `*.ron` file in `dir`, named by file stem.
-    fn read_dir(dir: &Path) -> Result<BTreeMap<String, Blueprint>, BlueprintError> {
-        let io_err = |err| BlueprintError::Io(dir.to_path_buf(), err);
-        let mut raw = BTreeMap::new();
-        for entry in fs::read_dir(dir).map_err(io_err)? {
-            let path = entry.map_err(io_err)?.path();
-            if path.extension().is_none_or(|ext| ext != "ron") {
-                continue;
-            }
-            let Some(name) = path.file_stem().and_then(|s| s.to_str()) else {
-                continue;
-            };
-            let name = name.to_string();
-            let contents =
-                fs::read_to_string(&path).map_err(|err| BlueprintError::Io(path.clone(), err))?;
-            let blueprint = ron_options()
-                .from_str(&contents)
-                .map_err(|err| BlueprintError::Parse(path.clone(), Box::new(err)))?;
-            raw.insert(name, blueprint);
-        }
-        Ok(raw)
+        })?
+        .with_damage_types(damage.clone())
     }
 
     /// `resolve_with` and no skills: for tests whose blueprints name none.
@@ -2151,19 +2161,23 @@ mod tests {
     #[test]
     fn abilities_are_never_taught_invented_or_discovered() {
         let data = data_dir();
-        let skills = || SkillBook::load(&data.join("skills.ron")).unwrap();
+        let skills = || crate::content::table::<SkillBook>(&data).unwrap();
         let refused = |ability: &str| {
             let mut raw =
                 crate::damage_type::scoped(&crate::damage_type::DamageTypeTable::default(), || {
-                    Blueprints::read_dir(&data.join("entities"))
+                    crate::content::table::<RawEntities>(&data)
                 })
-                .unwrap();
+                .unwrap()
+                .0;
             let marked = raw.get_mut(ability).unwrap();
             marked.components.push(ComponentDef::Ability);
             Blueprints::resolve_with(raw, skills())
                 .and_then(|blueprints| {
-                    blueprints
-                        .with_discoveries(discovery::read(&data.join("discoveries.ron")).unwrap())
+                    blueprints.with_discoveries(
+                        crate::content::table::<discovery::DiscoveryDefs>(&data)
+                            .unwrap()
+                            .0,
+                    )
                 })
                 .map(|_| ())
                 .unwrap_err()

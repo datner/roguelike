@@ -3,7 +3,7 @@ permalink: roguelike/plans/content-load
 title: content-load
 type: plan
 status: open
-open_slices: 2
+open_slices: 1
 ---
 
 # Plan: content loads in one phase
@@ -48,7 +48,7 @@ Writes: `game/src/content.rs` (new), `game/src/lib.rs`, `game/src/blueprint.rs` 
 
 Done when: the tests above pass, `scripts/check.sh --changed` is green, the slice is marked done and committed.
 
-### 2. Every reader becomes a table — open (development)
+### 2. Every reader becomes a table — done (development)
 
 Needs: 1
 Scout: `ast-grep run -l rust -p 'std::fs::read_to_string($P)' game/src`; `ast-grep run -l rust -p 'fs::read_to_string($P)' game/src`; `ast-grep run -l rust -p 'std::fs::read_dir($P)' game/src`; `ast-grep run -l rust -p 'fs::read_dir($P)' game/src`; `ast-grep run -l rust -p '$X.exists()' game/src`; `ast-grep run -l rust -p '$X.is_dir()' game/src`; `scripts/item.sh --range load_content game/src/blueprint.rs`

@@ -1,7 +1,6 @@
 //! Vaults (docs/plans/vaults.md): `data/vaults/<Key>.ron`, one handmade layout each, with the creatures and things it lays. Checked at load with the blueprints, so a bad layout fails there, never on a floor.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
-use std::path::Path;
 
 use rand::RngExt;
 use rand_pcg::Pcg64;
@@ -205,13 +204,20 @@ pub(crate) fn check(
     Ok(())
 }
 
-/// `data/vaults/*.ron` when the directory exists, else none.
-pub(crate) fn read(data: &Path) -> Result<BTreeMap<String, Vault>, BlueprintError> {
-    let dir = data.join("vaults");
-    if !dir.is_dir() {
-        return Ok(BTreeMap::new());
+/// `vaults/*.ron` when the folder exists, else none.
+impl crate::content::Table for BTreeMap<String, Vault> {
+    const NAME: &'static str = "vaults";
+
+    fn needs() -> Vec<std::any::TypeId> {
+        crate::content::after_damage_types()
     }
-    crate::dungeon::read_dir(&dir)
+
+    fn build(
+        src: &dyn crate::content::Source,
+        _: &crate::content::Content,
+    ) -> Result<Self, BlueprintError> {
+        crate::content::folder(src, "vaults")
+    }
 }
 
 /// Whether `vault` may be rolled on this floor of this dungeon in this phase.
@@ -520,7 +526,6 @@ mod tests {
     use super::*;
     use crate::blueprint::ron_options;
     use crate::state::tests::test_blueprints;
-    use std::path::Path;
 
     const GOOD: &str = r####"(layout: ["###", "#g.", "###"], things: {'g': (blueprint: "Goblin", asleep: true)}, dungeons: ["Test"])"####;
 
@@ -855,15 +860,19 @@ mod tests {
 
     #[test]
     fn no_vault_directory_means_none() {
-        assert!(read(Path::new("no/such/dir")).unwrap().is_empty());
+        let none = <BTreeMap<String, Vault> as crate::content::Table>::build(
+            &crate::content::Files::default(),
+            &crate::content::Content::default(),
+        );
+        assert!(none.unwrap().is_empty());
     }
 
     #[test]
     fn every_shipped_vault_finds_a_site() {
         let data = crate::testkit::data();
-        let vaults = read(&data).unwrap();
-        let dungeons: BTreeMap<String, crate::dungeon::Dungeon> =
-            crate::dungeon::read_dir(&data.join("dungeons")).unwrap();
+        let vaults = crate::content::table::<BTreeMap<String, Vault>>(&data).unwrap();
+        let dungeons =
+            crate::content::table::<BTreeMap<String, crate::dungeon::Dungeon>>(&data).unwrap();
         let rarities = crate::rarity::Rarities::default();
         for (key, vault) in &vaults {
             if FIRST_DIVE.contains(&key.as_str()) {
@@ -902,9 +911,9 @@ mod tests {
     #[test]
     fn every_rolled_vault_fits_somewhere() {
         let data = crate::testkit::data();
-        let vaults = read(&data).unwrap();
-        let dungeons: BTreeMap<String, crate::dungeon::Dungeon> =
-            crate::dungeon::read_dir(&data.join("dungeons")).unwrap();
+        let vaults = crate::content::table::<BTreeMap<String, Vault>>(&data).unwrap();
+        let dungeons =
+            crate::content::table::<BTreeMap<String, crate::dungeon::Dungeon>>(&data).unwrap();
         let rarities = crate::rarity::Rarities::default();
         for (key, vault) in &vaults {
             if FIRST_DIVE.contains(&key.as_str()) {

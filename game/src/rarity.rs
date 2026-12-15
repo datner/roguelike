@@ -2,13 +2,11 @@
 //! anything placed by rarity shares. The rarity is drawn first, so each one's odds are exactly its
 //! number; the entry is drawn second, by weight, among that rarity's entries that apply here.
 
-use std::path::Path;
-
 use rand::RngExt;
 use rand_pcg::Pcg64;
 use serde::Deserialize;
 
-use crate::blueprint::{BlueprintError, ron_options};
+use crate::blueprint::BlueprintError;
 
 /// One rarity: its name and its odds in percent (docs/plans/vaults.md).
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -78,20 +76,23 @@ impl Rarities {
     }
 }
 
-/// Reads `data/rarity.ron`; content without one has `Rarities::default()`.
-pub(crate) fn read(data: &Path) -> Result<Rarities, BlueprintError> {
-    let path = data.join("rarity.ron");
-    let text = match std::fs::read_to_string(&path) {
-        Ok(text) => text,
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
-            return Ok(Rarities::default());
+/// `rarity.ron`; content without one has `Rarities::default()`.
+impl crate::content::Table for Rarities {
+    const NAME: &'static str = "rarities";
+
+    fn needs() -> Vec<std::any::TypeId> {
+        crate::content::after_damage_types()
+    }
+
+    fn build(
+        src: &dyn crate::content::Source,
+        _: &crate::content::Content,
+    ) -> Result<Self, BlueprintError> {
+        match crate::content::optional::<Vec<Rarity>>(src, "rarity.ron")? {
+            Some(list) => Self::new(list),
+            None => Ok(Self::default()),
         }
-        Err(err) => return Err(BlueprintError::Io(path, err)),
-    };
-    let list: Vec<Rarity> = ron_options()
-        .from_str(&text)
-        .map_err(|err| BlueprintError::Parse(path.clone(), Box::new(err)))?;
-    Rarities::new(list)
+    }
 }
 
 /// Rolls one entry: a rarity by its odds (one draw), then an entry of that rarity by weight
@@ -288,6 +289,13 @@ mod tests {
 
     #[test]
     fn no_file_means_one_common() {
-        assert_eq!(read(Path::new("no/such/dir")).unwrap(), Rarities::default());
+        assert_eq!(
+            <Rarities as crate::content::Table>::build(
+                &crate::content::Files::default(),
+                &crate::content::Content::default()
+            )
+            .unwrap(),
+            Rarities::default()
+        );
     }
 }

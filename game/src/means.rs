@@ -6,12 +6,10 @@
 //! strikes roll odds, and what kind of damage cause they leave. Parts that
 //! answer one means and not another ask the table (`melee`), never a reach.
 
-use std::path::Path;
-
 use hecs::{Entity, World};
 use serde::Deserialize;
 
-use crate::blueprint::{BlueprintError, Blueprints, ron_options};
+use crate::blueprint::{BlueprintError, Blueprints};
 use crate::entity::Delivers;
 
 /// The three the game's own code builds strikes with: a means file must list
@@ -161,22 +159,25 @@ pub(crate) fn of(
         .unwrap_or_else(|| Means::of(default))
 }
 
-/// Reads `data/means.ron`; without one, the game's own three.
-pub(crate) fn read(data: &Path) -> Result<MeansTable, BlueprintError> {
-    let path = data.join("means.ron");
-    let text = match std::fs::read_to_string(&path) {
-        Ok(text) => text,
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
-            return Ok(MeansTable::default());
-        }
-        Err(err) => return Err(BlueprintError::Io(path, err)),
-    };
-    let list: Vec<MeansDef> = ron_options()
-        .from_str(&text)
-        .map_err(|err| BlueprintError::Parse(path.clone(), Box::new(err)))?;
-    let table = MeansTable(list);
-    check(&table)?;
-    Ok(table)
+/// `means.ron`; without one, the game's own three.
+impl crate::content::Table for MeansTable {
+    const NAME: &'static str = "means";
+
+    fn needs() -> Vec<std::any::TypeId> {
+        crate::content::after_damage_types()
+    }
+
+    fn build(
+        src: &dyn crate::content::Source,
+        _: &crate::content::Content,
+    ) -> Result<Self, BlueprintError> {
+        let Some(list) = crate::content::optional::<Vec<MeansDef>>(src, "means.ron")? else {
+            return Ok(Self::default());
+        };
+        let table = Self(list);
+        check(&table)?;
+        Ok(table)
+    }
 }
 
 fn check(table: &MeansTable) -> Result<(), BlueprintError> {
@@ -203,7 +204,8 @@ mod tests {
 
     #[test]
     fn the_data_lists_the_game_s_own_first() {
-        let table = read(&crate::testkit::data()).expect("the data's means load");
+        let table = crate::content::table::<MeansTable>(&crate::testkit::data())
+            .expect("the data's means load");
         assert_eq!(table.id("Melee"), Some(MeansId::MELEE));
         assert_eq!(table.id("Missile"), Some(MeansId::MISSILE));
         assert_eq!(table.id("Spell"), Some(MeansId::SPELL));

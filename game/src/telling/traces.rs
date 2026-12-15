@@ -10,7 +10,6 @@
 
 use std::cmp::Reverse;
 use std::collections::BTreeSet;
-use std::path::Path;
 
 use rand_pcg::Pcg64;
 use serde::Deserialize;
@@ -20,8 +19,9 @@ use super::tell::{
     FACTS, LIGHT, Line, SENTENCE_WORDS, SHUNNED, Speaker, TOLD, Telling, Told, WANTED, capitalise,
     choose, connective, shuffle, tidy, tries, words_in,
 };
-use super::words::{AT_LEAST, Angle, Form, Occasion, Place, Role, Tone, Want, Words, read};
+use super::words::{AT_LEAST, Angle, Form, Occasion, Place, Role, Tone, Want, Words};
 use crate::blueprint::{BlueprintError, Blueprints};
+use crate::content::Source;
 use crate::rng::stream;
 
 /// An arrival's telling has at most this many sentences: it follows the place's words.
@@ -66,30 +66,14 @@ pub struct Traces {
 }
 
 impl Traces {
-    /// Reads `dir` (`data/telling/traces/`); no directory, no traces.
-    pub(crate) fn load(dir: &Path) -> Result<Self, BlueprintError> {
+    /// Reads `telling/traces/`; no folder, no traces.
+    pub(crate) fn from_source(src: &dyn Source) -> Result<Self, BlueprintError> {
         let mut traces = Self::default();
-        if !dir.is_dir() {
-            return Ok(traces);
-        }
-        let io = |err| BlueprintError::Io(dir.to_path_buf(), err);
-        let mut paths = Vec::new();
-        for entry in std::fs::read_dir(dir).map_err(io)? {
-            let path = entry.map_err(io)?.path();
-            if path.extension().is_some_and(|ext| ext == "ron") {
-                paths.push(path);
-            }
-        }
-        paths.sort();
-        for path in paths {
-            let Some(stem) = path.file_stem().and_then(|stem| stem.to_str()) else {
-                continue;
-            };
-            let list = read(&path)?;
+        for (stem, list) in crate::content::folder::<Vec<Trace>>(src, "telling/traces")? {
             if stem == GENERAL {
                 traces.general = list;
             } else {
-                traces.families.push((stem.to_string(), list));
+                traces.families.push((stem, list));
             }
         }
         Ok(traces)
@@ -558,7 +542,7 @@ mod tests {
     use crate::telling::samples;
 
     fn words() -> Words {
-        Words::load(&crate::testkit::data()).unwrap()
+        crate::content::table::<Words>(&crate::testkit::data()).unwrap()
     }
 
     fn family(name: &str, count: usize, dozing: usize) -> Family {

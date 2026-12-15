@@ -2,14 +2,12 @@
 //! each, rolled by rarity through `rarity::roll`. A floor's unnamed scatter asks it "what is
 //! found here"; a cache and a guardian's hoard will ask the same question.
 
-use std::path::Path;
-
 use hecs::Entity;
 use rand::RngExt;
 use rand_pcg::Pcg64;
 use serde::{Deserialize, Serialize};
 
-use crate::blueprint::{BlueprintError, BlueprintId, Blueprints, ComponentDef, ron_options};
+use crate::blueprint::{BlueprintError, BlueprintId, Blueprints, ComponentDef};
 use crate::craft;
 use crate::entity::{Position, Quality};
 use crate::spawn::Spawn;
@@ -64,17 +62,20 @@ pub struct Here {
     pub phase: String,
 }
 
-/// `data/finds.ron` when it exists, else an empty table (content then scatters uniformly).
-pub(crate) fn read(data: &Path) -> Result<Vec<FindDef>, BlueprintError> {
-    let path = data.join("finds.ron");
-    let text = match std::fs::read_to_string(&path) {
-        Ok(text) => text,
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(err) => return Err(BlueprintError::Io(path, err)),
-    };
-    ron_options()
-        .from_str(&text)
-        .map_err(|err| BlueprintError::Parse(path.clone(), Box::new(err)))
+/// `finds.ron` when it exists, else an empty table (content then scatters uniformly).
+impl crate::content::Table for Vec<FindDef> {
+    const NAME: &'static str = "finds";
+
+    fn needs() -> Vec<std::any::TypeId> {
+        crate::content::after_damage_types()
+    }
+
+    fn build(
+        src: &dyn crate::content::Source,
+        _: &crate::content::Content,
+    ) -> Result<Self, BlueprintError> {
+        Ok(crate::content::optional(src, "finds.ron")?.unwrap_or_default())
+    }
 }
 
 /// Every rule an entry must keep, so a roll never fails during play.

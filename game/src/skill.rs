@@ -4,7 +4,6 @@
 //! Only XP is stored; levels are derived, so the curve can change freely.
 
 use std::collections::BTreeMap;
-use std::path::Path;
 
 use hecs::{Entity, World};
 use serde::{Deserialize, Serialize};
@@ -97,16 +96,23 @@ pub struct SkillBook {
     tempered: Vec<Vec<SkillId>>,
 }
 
-impl SkillBook {
-    /// Reads `data/skills.ron`: a list of `SkillDef`s.
-    pub fn load(path: &Path) -> Result<Self, BlueprintError> {
-        let text =
-            std::fs::read_to_string(path).map_err(|err| BlueprintError::Io(path.into(), err))?;
-        let defs = ron::from_str(&text)
-            .map_err(|err| BlueprintError::Parse(path.into(), Box::new(err)))?;
-        Self::new(defs)
+/// `skills.ron`: a list of `SkillDef`s.
+impl crate::content::Table for SkillBook {
+    const NAME: &'static str = "skills";
+
+    fn needs() -> Vec<std::any::TypeId> {
+        vec![std::any::TypeId::of::<crate::damage_type::DamageTypeTable>()]
     }
 
+    fn build(
+        src: &dyn crate::content::Source,
+        _: &crate::content::Content,
+    ) -> Result<Self, BlueprintError> {
+        Self::new(crate::content::required(src, "skills.ron")?)
+    }
+}
+
+impl SkillBook {
     /// Rejects a name listed twice and a missing core skill, so neither can
     /// surface during play.
     pub fn new(defs: Vec<SkillDef>) -> Result<Self, BlueprintError> {
@@ -1092,8 +1098,7 @@ pub(crate) mod tests {
 
     #[test]
     fn the_data_file_loads() {
-        let path = crate::testkit::data().join("skills.ron");
-        let book = SkillBook::load(&path).unwrap();
+        let book = crate::content::table::<SkillBook>(&crate::testkit::data()).unwrap();
         assert!(book.core.is_some());
         assert!(book.id("Dagger").is_some());
     }

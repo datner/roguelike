@@ -1,11 +1,10 @@
 //! Camp (docs/plans/dives.md): the safe place between dives, drawn in `data/camp.ron` as rows of characters. Each entrance is stairs down into a dungeon; a workbench is where things are made (docs/plans/crafting.md). Nothing hostile and nothing left there persists yet.
 
 use std::collections::BTreeMap;
-use std::path::Path;
 
 use serde::Deserialize;
 
-use crate::blueprint::{BlueprintError, Blueprints, ron_options};
+use crate::blueprint::{BlueprintError, Blueprints};
 use crate::entity::Appearance;
 use crate::map::{Grid, Map, Tile};
 
@@ -178,20 +177,39 @@ fn staged(mut scene: Scene, map: &Map) -> Result<Scene, BlueprintError> {
     Ok(scene)
 }
 
-/// Reads `camp.ron` from `data`, if there is one. A layout must be
-/// rectangular with exactly one `@`, and every entrance must lead into a
-/// dungeon `blueprints` has.
-pub(crate) fn load(data: &Path, blueprints: &Blueprints) -> Result<Option<Camp>, BlueprintError> {
-    let path = data.join("camp.ron");
-    let text = match std::fs::read_to_string(&path) {
-        Ok(text) => text,
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-        Err(err) => return Err(BlueprintError::Io(path, err)),
-    };
-    let def: CampDef = ron_options()
-        .from_str(&text)
-        .map_err(|err| BlueprintError::Parse(path.clone(), Box::new(err)))?;
-    parse(def, blueprints).map(Some)
+/// `camp.ron`, if there is one, unchecked: `Blueprints::from_content` runs
+/// `load` on it once the dungeons are in.
+#[derive(Debug, Clone)]
+pub(crate) struct CampFile(Option<CampDef>);
+
+impl crate::content::Table for CampFile {
+    const NAME: &'static str = "camp";
+
+    fn needs() -> Vec<std::any::TypeId> {
+        vec![std::any::TypeId::of::<
+            BTreeMap<String, crate::dungeon::Dungeon>,
+        >()]
+    }
+
+    fn build(
+        src: &dyn crate::content::Source,
+        _: &crate::content::Content,
+    ) -> Result<Self, BlueprintError> {
+        crate::content::optional(src, "camp.ron").map(Self)
+    }
+}
+
+/// The camp of `file`, if it has one. A layout must be rectangular with
+/// exactly one `@`, and every entrance must lead into a dungeon
+/// `blueprints` has.
+pub(crate) fn load(
+    file: &CampFile,
+    blueprints: &Blueprints,
+) -> Result<Option<Camp>, BlueprintError> {
+    match &file.0 {
+        Some(def) => parse(def.clone(), blueprints).map(Some),
+        None => Ok(None),
+    }
 }
 
 fn parse(def: CampDef, blueprints: &Blueprints) -> Result<Camp, BlueprintError> {

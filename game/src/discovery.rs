@@ -2,8 +2,6 @@
 //! the learner with something new. Listed in `data/discoveries.ron`; checked
 //! only after a use with stakes, so a lesson never inspires.
 
-use std::path::Path;
-
 use hecs::Entity;
 use serde::{Deserialize, Serialize};
 
@@ -66,10 +64,23 @@ pub(crate) enum Granted {
     Recipe(String),
 }
 
-/// Reads `data/discoveries.ron`: a list of `DiscoveryDef`s.
-pub(crate) fn read(path: &Path) -> Result<Vec<DiscoveryDef>, BlueprintError> {
-    let text = std::fs::read_to_string(path).map_err(|err| BlueprintError::Io(path.into(), err))?;
-    ron::from_str(&text).map_err(|err| BlueprintError::Parse(path.into(), Box::new(err)))
+/// `discoveries.ron`: a list of `DiscoveryDef`s.
+#[derive(Debug, Clone)]
+pub(crate) struct DiscoveryDefs(pub(crate) Vec<DiscoveryDef>);
+
+impl crate::content::Table for DiscoveryDefs {
+    const NAME: &'static str = "discoveries";
+
+    fn needs() -> Vec<std::any::TypeId> {
+        vec![std::any::TypeId::of::<crate::damage_type::DamageTypeTable>()]
+    }
+
+    fn build(
+        src: &dyn crate::content::Source,
+        _: &crate::content::Content,
+    ) -> Result<Self, BlueprintError> {
+        crate::content::required(src, "discoveries.ron").map(Self)
+    }
 }
 
 /// Resolves `defs` against `blueprints`: every skill and blueprint named
@@ -549,7 +560,8 @@ mod tests {
     /// requirement in `requires` order, for every discovery that shows.
     #[test]
     fn an_ideas_thought_is_the_files_for_its_first_unmet_requirement() {
-        let written = crate::thought::read(&crate::testkit::data()).unwrap();
+        let written =
+            crate::content::table::<crate::thought::ThoughtsDef>(&crate::testkit::data()).unwrap();
         let blueprints = data();
         let book = blueprints.skills();
         let mut shown = 0;

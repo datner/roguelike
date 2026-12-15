@@ -1486,7 +1486,8 @@ mod tests {
             .world
             .get::<&crate::entity::Position>(state.player)
             .unwrap();
-        let words = crate::telling::Words::load(&crate::testkit::data()).unwrap();
+        let words =
+            crate::content::table::<crate::telling::Words>(&crate::testkit::data()).unwrap();
         // Water everywhere but where the player stands, and none of it in sight.
         for y in 0..state.map.height {
             for x in 0..state.map.width {
@@ -1522,7 +1523,8 @@ mod tests {
             .world
             .get::<&crate::entity::Position>(state.player)
             .unwrap();
-        let words = crate::telling::Words::load(&crate::testkit::data()).unwrap();
+        let words =
+            crate::content::table::<crate::telling::Words>(&crate::testkit::data()).unwrap();
         blind_but(&mut state, (at.x, at.y));
         for dy in -1..=1 {
             state.map.set(at.x + 1, at.y + dy, Tile::Rubble);

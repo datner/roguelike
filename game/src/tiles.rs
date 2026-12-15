@@ -1,11 +1,11 @@
 //! Sprites (ADR 0023): `data/tiles.ron` names cells of an atlas image, one or more frames each, and which sprite each terrain uses; an `Appearance` names its sprite. Loaded and checked with the blueprints, so a missing name fails at load, never in play. Drawing them, and the clock that turns frames, is a frontend's.
 
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use serde::Deserialize;
 
-use crate::blueprint::{BlueprintError, ron_options};
+use crate::blueprint::BlueprintError;
 use crate::map::Tile;
 
 /// A sprite, by its place in `Tiles`. Assigned at load, never saved:
@@ -61,18 +61,31 @@ pub struct Tiles {
     terrain: BTreeMap<Tile, SpriteId>,
 }
 
+impl crate::content::Table for Tiles {
+    const NAME: &'static str = "tiles";
+
+    fn needs() -> Vec<std::any::TypeId> {
+        vec![std::any::TypeId::of::<crate::damage_type::DamageTypeTable>()]
+    }
+
+    fn build(
+        src: &dyn crate::content::Source,
+        _: &crate::content::Content,
+    ) -> Result<Self, BlueprintError> {
+        let def: TilesDef = crate::content::required(src, "tiles.ron")?;
+        let atlas = src
+            .root()
+            .map_or_else(|| def.atlas.clone(), |root| root.join(&def.atlas));
+        Self::from_def(def, atlas)
+    }
+}
+
 impl Tiles {
-    /// Reads `tiles.ron` from `data`. Every sprite needs a frame, and
-    /// terrain may only name sprites listed.
-    pub(crate) fn load(data: &Path) -> Result<Self, BlueprintError> {
-        let path = data.join("tiles.ron");
-        let text =
-            std::fs::read_to_string(&path).map_err(|err| BlueprintError::Io(path.clone(), err))?;
-        let def: TilesDef = ron_options()
-            .from_str(&text)
-            .map_err(|err| BlueprintError::Parse(path.clone(), Box::new(err)))?;
+    /// Builds from `tiles.ron`. Every sprite needs a frame, and terrain may
+    /// only name sprites listed.
+    fn from_def(def: TilesDef, atlas: PathBuf) -> Result<Self, BlueprintError> {
         let mut tiles = Self {
-            atlas: data.join(def.atlas),
+            atlas,
             cell: def.cell,
             ..Self::default()
         };
@@ -119,7 +132,7 @@ mod tests {
 
     #[test]
     fn the_shipped_table_loads_and_names_its_terrain() {
-        let tiles = Tiles::load(&data()).unwrap();
+        let tiles = crate::content::table::<Tiles>(&data()).unwrap();
         assert!(tiles.atlas.ends_with("tiles.png"));
         assert!(tiles.atlas.exists(), "the atlas ships beside the table");
         let floor = tiles.terrain(Tile::Floor).unwrap();
@@ -170,7 +183,7 @@ mod tests {
         )]);
         let loaded = Blueprints::resolve(raw)
             .unwrap()
-            .with_tiles(Tiles::load(&data()).unwrap());
+            .with_tiles(crate::content::table::<Tiles>(&data()).unwrap());
         assert!(matches!(
             loaded,
             Err(BlueprintError::UnknownSprite { owner, sprite }) if owner == "Ghost" && sprite == "ghost"
@@ -194,12 +207,8 @@ mod tests {
     }
 
     fn load(text: &str) -> Result<Tiles, BlueprintError> {
-        let dir = std::env::temp_dir().join(format!("roguelike-tiles-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join("tiles.ron"), text).unwrap();
-        let loaded = Tiles::load(&dir);
-        std::fs::remove_dir_all(&dir).unwrap();
-        loaded
+        let files = crate::content::Files::new([("tiles.ron", text)]);
+        <Tiles as crate::content::Table>::build(&files, &crate::content::Content::default())
     }
 
     #[test]

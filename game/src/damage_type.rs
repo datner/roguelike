@@ -12,13 +12,12 @@
 
 use std::cell::RefCell;
 use std::fmt;
-use std::path::Path;
 
 use serde::de::{self, EnumAccess, MapAccess, VariantAccess, Visitor};
 use serde::ser::SerializeStruct;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use crate::blueprint::{BlueprintError, ron_options};
+use crate::blueprint::BlueprintError;
 
 /// How many types there are at most: a set of them is one `u16`, an `Armor`
 /// one array.
@@ -458,22 +457,21 @@ fn with<T>(read: impl FnOnce(&DamageTypeTable) -> T) -> Result<T, &'static str> 
     })
 }
 
-/// Reads `data/damage.ron`; without one, the game's own seven.
-pub(crate) fn read(data: &Path) -> Result<DamageTypeTable, BlueprintError> {
-    let path = data.join("damage.ron");
-    let text = match std::fs::read_to_string(&path) {
-        Ok(text) => text,
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
-            return Ok(DamageTypeTable::default());
-        }
-        Err(err) => return Err(BlueprintError::Io(path, err)),
-    };
-    let list: Vec<DamageDef> = ron_options()
-        .from_str(&text)
-        .map_err(|err| BlueprintError::Parse(path.clone(), Box::new(err)))?;
-    let table = DamageTypeTable(list);
-    check(&table)?;
-    Ok(table)
+/// `damage.ron`; without one, the game's own seven.
+impl crate::content::Table for DamageTypeTable {
+    const NAME: &'static str = "damage types";
+
+    fn build(
+        src: &dyn crate::content::Source,
+        _: &crate::content::Content,
+    ) -> Result<Self, BlueprintError> {
+        let Some(list) = crate::content::optional::<Vec<DamageDef>>(src, "damage.ron")? else {
+            return Ok(Self::default());
+        };
+        let table = Self(list);
+        check(&table)?;
+        Ok(table)
+    }
 }
 
 fn check(table: &DamageTypeTable) -> Result<(), BlueprintError> {
@@ -503,7 +501,8 @@ mod tests {
 
     #[test]
     fn the_data_lists_the_game_s_own_first() {
-        let table = read(&crate::testkit::data()).expect("the data's damage types load");
+        let table = crate::content::table::<DamageTypeTable>(&crate::testkit::data())
+            .expect("the data's damage types load");
         for (at, name) in OWN.iter().enumerate() {
             assert_eq!(table.id(name).map(DamageTypeId::index), Some(at));
         }
@@ -560,7 +559,7 @@ mod tests {
     #[test]
     fn armor_reads_the_struct_syntax_content_writes() {
         let armor: Armor = scoped(&DamageTypeTable::default(), || {
-            ron_options().from_str("Armor(slashing: 1, fire: 3)")
+            crate::blueprint::ron_options().from_str("Armor(slashing: 1, fire: 3)")
         })
         .expect("reads");
         assert_eq!(

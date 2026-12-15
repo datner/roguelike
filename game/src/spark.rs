@@ -5,7 +5,6 @@
 //! a discovered one does.
 
 use std::collections::BTreeMap;
-use std::path::Path;
 
 use hecs::Entity;
 use serde::{Deserialize, Serialize};
@@ -78,10 +77,20 @@ impl Gift {
     }
 }
 
-/// Reads `data/sparks.ron`.
-pub(crate) fn read(path: &Path) -> Result<SparkTable, BlueprintError> {
-    let text = std::fs::read_to_string(path).map_err(|err| BlueprintError::Io(path.into(), err))?;
-    ron::from_str(&text).map_err(|err| BlueprintError::Parse(path.into(), Box::new(err)))
+/// `sparks.ron`.
+impl crate::content::Table for SparkTable {
+    const NAME: &'static str = "sparks";
+
+    fn needs() -> Vec<std::any::TypeId> {
+        vec![std::any::TypeId::of::<crate::damage_type::DamageTypeTable>()]
+    }
+
+    fn build(
+        src: &dyn crate::content::Source,
+        _: &crate::content::Content,
+    ) -> Result<Self, BlueprintError> {
+        crate::content::required(src, "sparks.ron")
+    }
 }
 
 /// Resolves one entry against `blueprints` through discovery's resolution,

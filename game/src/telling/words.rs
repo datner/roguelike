@@ -12,7 +12,8 @@ use super::facts::{Band, Fact, Facts, Key, SkillKind};
 use super::ledger::Pool;
 use super::tell::State;
 use super::traces::Traces;
-use crate::blueprint::{BlueprintError, ron_options};
+use crate::blueprint::BlueprintError;
+use crate::content::{Content, Source, Table, optional, required};
 
 /// The attitude an angle or a fragment has; an angle leans to fragments of its own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -511,36 +512,34 @@ pub(crate) fn slot_fact(slot: &str) -> Result<Option<Key>, ()> {
 pub const AT_LEAST: usize = 3;
 
 impl Words {
-    /// Loads `data/telling/` and checks it.
+    /// Loads `data/telling/` and checks it, without the rest of the content:
+    /// for tools that only tell.
     pub fn load(data: &Path) -> Result<Self, BlueprintError> {
-        let dir = data.join("telling");
-        let angles = read(&dir.join("angles.ron"))?;
-        let connectives = read(&dir.join("connectives.ron"))?;
-        let causes = read(&dir.join("causes.ron"))?;
-        let ornaments = read(&dir.join("ornaments.ron"))?;
-        let tempers_path = dir.join("tempers.ron");
-        let tempers = if tempers_path.exists() {
-            read(&tempers_path)?
-        } else {
-            Vec::new()
+        let mut loader = crate::content::Loader::new();
+        loader
+            .register::<crate::damage_type::DamageTypeTable>()
+            .register::<Self>()
+            .want::<Self>();
+        let got = loader.load(&crate::content::Dir::new(data))?;
+        got.require::<Self>().cloned()
+    }
+
+    /// Reads `telling/` and checks it; content without `telling/angles.ron`
+    /// has no words.
+    fn from_source(src: &dyn Source) -> Result<Self, BlueprintError> {
+        let Some(angles) = optional(src, "telling/angles.ron")? else {
+            return Ok(Self::default());
         };
-        let stumbles_path = dir.join("stumbles.ron");
-        let stumbles = if stumbles_path.exists() {
-            read(&stumbles_path)?
-        } else {
-            Stumbles::default()
-        };
-        let skills_path = dir.join("skills.ron");
-        let skills = if skills_path.exists() {
-            read(&skills_path)?
-        } else {
-            Vec::new()
-        };
+        let connectives = required(src, "telling/connectives.ron")?;
+        let causes = required(src, "telling/causes.ron")?;
+        let ornaments = required(src, "telling/ornaments.ron")?;
+        let tempers = optional(src, "telling/tempers.ron")?.unwrap_or_default();
+        let stumbles = optional(src, "telling/stumbles.ron")?.unwrap_or_default();
+        let skills = optional(src, "telling/skills.ron")?.unwrap_or_default();
         let mut fragments = Vec::new();
         for key in Key::ALL {
-            let path = dir.join("fragments").join(format!("{key:?}.ron"));
-            if path.exists() {
-                fragments.push((key, read(&path)?));
+            if let Some(list) = optional(src, &format!("telling/fragments/{key:?}.ron"))? {
+                fragments.push((key, list));
             }
         }
         let words = Self {
@@ -551,7 +550,7 @@ impl Words {
             ornaments,
             tempers,
             stumbles,
-            traces: Traces::load(&dir.join("traces"))?,
+            traces: Traces::from_source(src)?,
             skills,
         };
         words.check().map_err(BlueprintError::BadTelling)?;
@@ -786,12 +785,16 @@ impl Words {
     }
 }
 
-pub(super) fn read<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T, BlueprintError> {
-    let text =
-        std::fs::read_to_string(path).map_err(|err| BlueprintError::Io(path.to_path_buf(), err))?;
-    ron_options()
-        .from_str(&text)
-        .map_err(|err| BlueprintError::Parse(path.to_path_buf(), Box::new(err)))
+impl Table for Words {
+    const NAME: &'static str = "telling";
+
+    fn needs() -> Vec<std::any::TypeId> {
+        crate::content::after_damage_types()
+    }
+
+    fn build(src: &dyn Source, _: &Content) -> Result<Self, BlueprintError> {
+        Self::from_source(src)
+    }
 }
 
 #[cfg(test)]
@@ -833,7 +836,7 @@ mod tests {
 
     #[test]
     fn the_words_load_and_use_no_word_the_bible_bans() {
-        let words = Words::load(&data()).unwrap();
+        let words = crate::content::table::<Words>(&data()).unwrap();
         let traces = words.traces.general.iter().chain(
             words
                 .traces
@@ -957,12 +960,13 @@ mod tests {
 
     #[test]
     fn every_skill_in_the_data_has_words() {
-        let words = Words::load(&data()).unwrap();
+        let words = crate::content::table::<Words>(&data()).unwrap();
         #[derive(Deserialize)]
         struct Named {
             name: String,
         }
-        let named: Vec<Named> = read(&data().join("skills.ron")).unwrap();
+        let named: Vec<Named> =
+            crate::content::required(&crate::content::Dir::new(data()), "skills.ron").unwrap();
         assert!(!named.is_empty());
         for Named { name } in named {
             assert!(words.skill(&name).is_some(), "{name} has no words");

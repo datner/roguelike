@@ -6,11 +6,10 @@
 //! load checks that each exists, `explain::words_keep_their_rules` the words.
 
 use std::collections::BTreeMap;
-use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use crate::blueprint::{BlueprintError, BlueprintId, Blueprints, ron_options};
+use crate::blueprint::{BlueprintError, BlueprintId, Blueprints};
 use crate::skill::SkillId;
 
 /// `data/thoughts.ron` as written.
@@ -44,14 +43,20 @@ impl Thoughts {
     }
 }
 
-/// Reads `data/thoughts.ron`.
-pub(crate) fn read(data: &Path) -> Result<ThoughtsDef, BlueprintError> {
-    let path = data.join("thoughts.ron");
-    let text =
-        std::fs::read_to_string(&path).map_err(|err| BlueprintError::Io(path.clone(), err))?;
-    ron_options()
-        .from_str(&text)
-        .map_err(|err| BlueprintError::Parse(path, Box::new(err)))
+/// `thoughts.ron`.
+impl crate::content::Table for ThoughtsDef {
+    const NAME: &'static str = "thoughts";
+
+    fn needs() -> Vec<std::any::TypeId> {
+        vec![std::any::TypeId::of::<crate::damage_type::DamageTypeTable>()]
+    }
+
+    fn build(
+        src: &dyn crate::content::Source,
+        _: &crate::content::Content,
+    ) -> Result<Self, BlueprintError> {
+        crate::content::required(src, "thoughts.ron")
+    }
 }
 
 /// Resolves `def` against `blueprints`, whose discoveries are already set:
@@ -137,7 +142,7 @@ mod tests {
     /// `odd` as its thoughts, the data's inventions kept: the error, if any.
     fn load(odd: &[(&str, &str)]) -> Result<(), String> {
         let data = crate::testkit::data();
-        let mut def = read(&data).unwrap();
+        let mut def = crate::content::table::<ThoughtsDef>(&data).unwrap();
         def.discoveries = BTreeMap::from([(
             "Odd".to_string(),
             odd.iter()
@@ -177,7 +182,7 @@ mod tests {
     #[test]
     fn every_style_invention_needs_a_thought() {
         let data = crate::testkit::data();
-        let mut def = read(&data).unwrap();
+        let mut def = crate::content::table::<ThoughtsDef>(&data).unwrap();
         let (technique, _) = def.inventions.pop_first().unwrap();
         let error = Blueprints::load(&data)
             .unwrap()
