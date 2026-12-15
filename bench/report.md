@@ -150,32 +150,32 @@ The floor bot (`docs/plans/floor-bot.md`) plays each build from camp through rea
 - fletcher (competent) in Caves in the Embers: keypresses per floor 96 (target 150–300)
 - fletcher (competent) in Caves in the Embers: floors to Poise 10 ~11 (target 12–48)
 - fletcher (competent) in Caves in the Embers: floors to Poise 15 ~24 (target 36–90)
-- pit fighter in Castle: fight length 12.4 (target 3–8)
+- pit fighter in Castle: fight length 12.5 (target 3–8)
 - pit fighter in Castle: keypresses per floor 54 (target 150–300)
 - pit fighter in Castle: floors to Poise 10 ~57 (target 12–48)
-- pit fighter in Castle: floors to Poise 15 ~143 (target 36–90)
-- duelist in Castle: keypresses per floor 37 (target 150–300)
-- duelist in Castle: floors to Poise 15 ~35 (target 36–90)
-- hedge mage in Castle: keypresses per floor 6 (target 150–300)
+- pit fighter in Castle: floors to Poise 15 ~142 (target 36–90)
+- duelist in Castle: fight length 8.3 (target 3–8)
+- duelist in Castle: keypresses per floor 38 (target 150–300)
+- hedge mage in Castle: keypresses per floor 9 (target 150–300)
 - wanderer in Castle: keypresses per floor 37 (target 150–300)
-- wanderer in Castle: floors to Poise 15 ~104 (target 36–90)
+- wanderer in Castle: floors to Poise 15 ~101 (target 36–90)
 - fletcher in Castle: keypresses per floor 34 (target 150–300)
-- fletcher in Castle: floors to Poise 10 ~51 (target 12–48)
-- fletcher in Castle: floors to Poise 15 ~119 (target 36–90)
-- pit fighter (careful) in Castle: fight length 10.0 (target 3–8)
-- pit fighter (careful) in Castle: keypresses per floor 62 (target 150–300)
-- pit fighter (careful) in Castle: floors to Poise 10 ~52 (target 12–48)
-- pit fighter (careful) in Castle: floors to Poise 15 ~129 (target 36–90)
-- duelist (careful) in Castle: keypresses per floor 34 (target 150–300)
+- fletcher in Castle: floors to Poise 10 ~53 (target 12–48)
+- fletcher in Castle: floors to Poise 15 ~126 (target 36–90)
+- pit fighter (careful) in Castle: fight length 10.1 (target 3–8)
+- pit fighter (careful) in Castle: keypresses per floor 61 (target 150–300)
+- pit fighter (careful) in Castle: floors to Poise 10 ~56 (target 12–48)
+- pit fighter (careful) in Castle: floors to Poise 15 ~139 (target 36–90)
+- duelist (careful) in Castle: fight length 10.2 (target 3–8)
+- duelist (careful) in Castle: keypresses per floor 103 (target 150–300)
 - wanderer (careful) in Castle: keypresses per floor 39 (target 150–300)
-- wanderer (careful) in Castle: floors to Poise 10 ~53 (target 12–48)
-- wanderer (careful) in Castle: floors to Poise 15 ~127 (target 36–90)
-- pit fighter (competent) in Castle: keypresses per floor 140 (target 150–300)
-- duelist (competent) in Castle: fight length 1.5 (target 3–8)
-- duelist (competent) in Castle: floors to Poise 15 ~34 (target 36–90)
-- hedge mage (competent) in Castle: keypresses per floor 7 (target 150–300)
-- wanderer (competent) in Castle: keypresses per floor 90 (target 150–300)
-- fletcher (competent) in Castle: keypresses per floor 78 (target 150–300)
+- wanderer (careful) in Castle: floors to Poise 15 ~94 (target 36–90)
+- pit fighter (competent) in Castle: keypresses per floor 115 (target 150–300)
+- duelist (competent) in Castle: fight length 2.7 (target 3–8)
+- duelist (competent) in Castle: floors to Poise 15 ~35 (target 36–90)
+- hedge mage (competent) in Castle: keypresses per floor 16 (target 150–300)
+- wanderer (competent) in Castle: keypresses per floor 84 (target 150–300)
+- fletcher (competent) in Castle: keypresses per floor 81 (target 150–300)
 - sabre in Caves: keypresses per floor 45 (target 150–300)
 - tri-sword in Caves: keypresses per floor 45 (target 150–300)
 - sabre after 10 in Caves: keypresses per floor 58 (target 150–300)
@@ -240,18 +240,18 @@ Castle, the starting phase, 6 floors.
 | build | tier | reached last floor | median depth | floors to first spark | top death cause |
 |---|---|---|---|---|---|
 | pit fighter | naive | 65% | 6 | 1 (20 of 20 runs) | goblin archer 15% |
-| duelist | naive | 5% | 4 | 1 (20 of 20 runs) | goblin 75% |
-| hedge mage | naive | 0% | 1 | 1 (20 of 20 runs) | unseen 45% |
-| wanderer | naive | 75% | 6 | 1 (20 of 20 runs) | goblin archer 20% |
-| fletcher | naive | 85% | 6 | 1 (20 of 20 runs) | goblin archer 5% |
-| pit fighter (careful) | careful | 50% | 6 | 1 (20 of 20 runs) | mourner 15% |
-| duelist (careful) | careful | 10% | 4 | 1 (20 of 20 runs) | hollow sentry 30% |
-| wanderer (careful) | careful | 55% | 6 | 1 (20 of 20 runs) | goblin archer 25% |
-| pit fighter (competent) | competent | 20% | 4 | 1 (20 of 20 runs) | goblin archer 35% |
-| duelist (competent) | competent | 5% | 2 | 1 (20 of 20 runs) | goblin 50% |
-| hedge mage (competent) | competent | 0% | 1 | 1 (20 of 20 runs) | goblin 45% |
+| duelist | naive | 5% | 4 | 1 (20 of 20 runs) | goblin 50% |
+| hedge mage | naive | 0% | 1 | 1 (20 of 20 runs) | goblin 35% |
+| wanderer | naive | 75% | 6 | 1 (20 of 20 runs) | goblin archer 25% |
+| fletcher | naive | 85% | 6 | 1 (20 of 20 runs) | goblin 5% |
+| pit fighter (careful) | careful | 45% | 6 | 1 (20 of 20 runs) | mourner 15% |
+| duelist (careful) | careful | 10% | 3 | 1 (20 of 20 runs) | goblin 25% |
+| wanderer (careful) | careful | 65% | 6 | 1 (20 of 20 runs) | goblin archer 15% |
+| pit fighter (competent) | competent | 25% | 4 | 1 (20 of 20 runs) | goblin archer 35% |
+| duelist (competent) | competent | 5% | 2 | 1 (20 of 20 runs) | goblin 55% |
+| hedge mage (competent) | competent | 0% | 1 | 1 (20 of 20 runs) | hollow sentry 40% |
 | wanderer (competent) | competent | 20% | 4 | 1 (20 of 20 runs) | goblin archer 60% |
-| fletcher (competent) | competent | 25% | 4 | 1 (20 of 20 runs) | goblin archer 45% |
+| fletcher (competent) | competent | 25% | 4 | 1 (20 of 20 runs) | goblin archer 50% |
 
 ## Ratings
 

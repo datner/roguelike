@@ -2,8 +2,8 @@
 title: darkness
 permalink: roguelike/plans/darkness
 type: plan
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 
 # Plan: darkness
@@ -91,7 +91,7 @@ Task: T43
 
 Done when: `scripts/shots.sh --check` passes with the updated references committed, `scripts/check.sh --changed` is green, the slice is marked done and committed.
 
-### 5. Dark halls and the numbers — open (development)
+### 5. Dark halls and the numbers — done (development)
 
 Needs: 2, 3, 4
 Task: T44

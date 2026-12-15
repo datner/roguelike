@@ -66,10 +66,10 @@
         (count: 1, phases: ["Tempest"], blueprint: "GlassRod", bottom: true),
         (count: 1, phases: ["Mire"], blueprint: "RootedKnife", bottom: true),
     ],
-    // Fixtures (docs/plans/fixed-lights.md): the halls are kept lit. [Claude] draft
+    // Fixtures (docs/plans/fixed-lights.md): few, so most halls are dark (darkness.md). [Claude] draft
     fixtures: [
-        (blueprint: "WallSconce", count: 6, at: Wall),
-        (blueprint: "MountedTorch", count: 2, at: Wall),
-        (blueprint: "Brazier", count: 2, at: Clear),
+        (blueprint: "WallSconce", count: 3, at: Wall),
+        (blueprint: "MountedTorch", count: 1, at: Wall),
+        (blueprint: "Brazier", count: 1, at: Clear),
     ],
 )

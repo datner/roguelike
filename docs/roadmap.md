@@ -215,7 +215,7 @@ its sound and its name in the setting, or it does not arrive.
    by size, vaults and encounter density rather than by more HP. With `bottoms`, it makes the
    first way-landing a choice (bank, or push on into floors that cost something), which the
    owner's floors showed it never was.
-4. `dungeon-identity` — written (`docs/plans/dungeon-identity.md`; darkness split into `darkness`, next): the Caves and the Castle stop sharing a roster. The Castle gets the
+4. `dungeon-identity` — written (`docs/plans/dungeon-identity.md`; darkness split into `darkness`, built): the Caves and the Castle stop sharing a roster. The Castle gets the
    restless dead and its own terrain (darkness as a trade, the GDD's last unbuilt fight piece;
    portcullises, arrow slits); the Caves keep goblins and gain beasts. Six to eight new creatures,
    each with its question and its bench scenario.
