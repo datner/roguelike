@@ -37,6 +37,14 @@ The direnv dev shell is loaded in the main checkout; no `nix develop` prefix. A 
   Run `item.sh` and `map.sh` alone in their Bash call.
 - Content in `data/` and `fixtures/data/` (an entry, who has a part, who references an id, a text in a list file, the `fixtures` twin): `rq` (the pi tool, or `cargo rq` in bash; `cargo rq` alone prints its commands), never `rg`, `ls` or Read over `data/`. A miss names what is near.
 
+## Subagents (pi)
+
+In pi, the `subagent` tool runs specialist agents on cheap models with only the tools their job needs: `design` and `lore` search this knowledge base, `content` queries `data/` through `rq`, `scout` maps code with the LSP, `web` searches the live web, `pidocs` reads pi's own docs.
+
+- **Delegate a lookup that would take more than two calls.** An answer costs one call and a few hundred tokens; doing it yourself leaves every hit in a context that runs on the expensive model, and spends the main session's lookup budget (a subagent call is one call, however many it makes).
+- **Brief it fully and send independent questions in parallel.** It has seen none of this conversation.
+- **Treat the answer as a lead.** Read the cited line before building on it, and fix a gap it reports in the doc the same turn.
+
 ## Knowledge base
 
 `docs/` is the basic-memory project `roguelike`; pass `project: "roguelike"` on every call. In pi, call `tools.mcp__basic_memory__bm_search` / `bm_read` from codemode; in Claude Code, the `mcp__basic-memory__bm_*` tools. Load the `knowledge-base` skill before writing to it or for its search filters.
