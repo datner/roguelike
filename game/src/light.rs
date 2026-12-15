@@ -457,11 +457,13 @@ pub(crate) struct Source {
 
 /// Every light in the world, by `SpawnSeq`: whatever has a `Position` and a
 /// `Light` (an item on the floor, a fixture), then the creatures holding one.
-/// A light in a pack has no `Position` and shines on nothing.
+/// A light in a pack has no `Position` and shines on nothing; a `Doused`
+/// one shines on nothing anywhere.
 pub(crate) fn sources(state: &GameState) -> Vec<Source> {
     let mut found: Vec<Source> = state
         .world
         .query::<(&Position, &Light, &SpawnSeq, Option<&crate::entity::Steady>)>()
+        .without::<&crate::entity::Doused>()
         .iter()
         .map(|(at, light, seq, steady)| Source {
             light: *light,
@@ -501,6 +503,27 @@ pub(crate) fn sources(state: &GameState) -> Vec<Source> {
     }
     found.sort_by_key(|source| source.seq.0);
     found
+}
+
+/// `Command::Douse` applier: puts out `actor`'s held light, or lights it
+/// again (the `Doused` marker on the item). `reject_input` has checked there
+/// is one.
+pub(crate) fn douse(state: &mut GameState, actor: Entity) {
+    let Some(item) = fov::light_item(&state.world, actor) else {
+        return;
+    };
+    let doused = state.world.satisfies::<&crate::entity::Doused>(item);
+    if doused {
+        state.forget::<crate::entity::Doused>(item);
+    } else {
+        state.give(item, crate::entity::Doused);
+    }
+    if actor == state.player {
+        let who = crate::grammar::Subject::of(&state.world, actor);
+        let what = crate::grammar::Subject::of(&state.world, item);
+        let verb = if doused { "light" } else { "douse" };
+        state.log.push(who.sentence(verb, what.noun()));
+    }
 }
 
 /// The tiles `source` reaches at rest and the falloff left on each, blocked by
@@ -769,6 +792,122 @@ mod tests {
     use crate::input::PlayerAction;
     use crate::state::tests::bare_state;
     use crate::testkit::thing;
+
+    /// The player at (1, 1) holding a torch of radius 11, after a turn.
+    fn with_torch() -> (GameState, Entity) {
+        let mut state = bare_state();
+        let player = state.player;
+        let torch = thing("torch")
+            .item()
+            .equipped_on(player, 4)
+            .make(&mut state);
+        let light = Light {
+            radius: 11,
+            tint: Rgb(255, 150, 50),
+            tint_bp: 2_000,
+        };
+        state.world.insert_one(torch, light).unwrap();
+        crate::time::take_turn(&mut state, PlayerAction::Wait);
+        (state, torch)
+    }
+
+    fn seen(state: &GameState) -> Vec<(i32, i32)> {
+        (0..60)
+            .flat_map(|y| (0..60).map(move |x| (x, y)))
+            .filter(|&(x, y)| state.memory.visible.get(x, y) == Some(&true))
+            .collect()
+    }
+
+    #[test]
+    fn a_doused_torch_leaves_only_dark_sight_and_lit_again_restores_it() {
+        let (mut state, torch) = with_torch();
+        let lit = seen(&state);
+        crate::time::take_turn(&mut state, PlayerAction::Light);
+        assert!(state.world.satisfies::<&crate::entity::Doused>(torch));
+        assert_eq!(crate::testkit::last_log(&state), "You douse the torch.");
+        assert!(sources(&state).is_empty(), "no light is left");
+        let dark = fov::eyes(&state.world, state.player).dark;
+        let me = Position { x: 1, y: 1 };
+        let doused = seen(&state);
+        assert!(!doused.is_empty());
+        assert!(
+            doused
+                .iter()
+                .all(|&(x, y)| fov::within(me, Position { x, y }, dark)),
+            "only the player's dark sight: {doused:?}"
+        );
+        assert!(doused.len() < lit.len());
+
+        crate::time::take_turn(&mut state, PlayerAction::Light);
+        assert!(!state.world.satisfies::<&crate::entity::Doused>(torch));
+        assert_eq!(crate::testkit::last_log(&state), "You light the torch.");
+        assert_eq!(seen(&state), lit);
+    }
+
+    #[test]
+    fn a_doused_torch_still_sees_by_other_lights() {
+        let (mut state, _) = with_torch();
+        let lamp = thing("lamp").at(6, 1).make(&mut state);
+        state
+            .world
+            .insert_one(
+                lamp,
+                Light {
+                    radius: 2,
+                    tint: Rgb(255, 255, 255),
+                    tint_bp: 1_000,
+                },
+            )
+            .unwrap();
+        crate::time::take_turn(&mut state, PlayerAction::Light);
+        let dark = fov::eyes(&state.world, state.player).dark;
+        let me = Position { x: 1, y: 1 };
+        let lit = lit_by(&state);
+        let doused = seen(&state);
+        assert!(doused.contains(&(6, 1)), "the lamp's tile is seen");
+        assert!(
+            doused
+                .iter()
+                .all(|&(x, y)| { fov::within(me, Position { x, y }, dark) || lit(x, y).is_some() })
+        );
+    }
+
+    #[test]
+    fn dousing_and_lighting_each_cost_one_action() {
+        let (mut state, _) = with_torch();
+        let player = state.player;
+        for _ in 0..2 {
+            state.give(player, crate::entity::Energy(0));
+            state.run(crate::command::Command::from(crate::verbs::Douse(player)));
+            assert_eq!(
+                state.world.get::<&crate::entity::Energy>(player).unwrap().0,
+                -crate::cost::LIGHT
+            );
+        }
+    }
+
+    #[test]
+    fn with_no_light_held_dousing_is_refused_for_free() {
+        let mut state = bare_state();
+        crate::time::take_turn(&mut state, PlayerAction::Wait);
+        let now = state.now;
+        crate::time::take_turn(&mut state, PlayerAction::Light);
+        assert_eq!(crate::testkit::last_log(&state), "You hold no light.");
+        assert_eq!(state.now, now);
+    }
+
+    #[test]
+    fn a_doused_torch_dropped_lights_nothing() {
+        let (mut state, torch) = with_torch();
+        crate::time::take_turn(&mut state, PlayerAction::Light);
+        let item = crate::view::ItemRef::of(&state.world, torch).unwrap();
+        crate::time::take_turn(&mut state, PlayerAction::Unequip(item));
+        let item = crate::view::ItemRef::of(&state.world, torch).unwrap();
+        crate::time::take_turn(&mut state, PlayerAction::Drop(item));
+        assert!(state.world.get::<&Position>(torch).is_ok(), "on the floor");
+        assert!(state.world.satisfies::<&crate::entity::Doused>(torch));
+        assert!(sources(&state).is_empty());
+    }
 
     #[test]
     fn creatures_come_apart_from_the_ground_and_flat_puts_them_back() {

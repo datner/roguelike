@@ -146,7 +146,7 @@ Each terrain does one thing.
 | Boulder | Covers whoever stands behind it from missiles across it, arrows and bolts. **Now:** built: a boulder takes 25% off a shot across it and stops a covered bolt one time in four; 8 to a Caves floor, drawn `●`; a shove into one stops and unbalances |
 | Arrow slit | A wall that sight and missiles cross, never walked. **Now:** built: a vault lays one with `=`, drawn `'` in the wall's grey (a draft); no vault uses it yet |
 | Tall grass | Hides whoever is in it beyond the next tile; burns |
-| Darkness | A light is a trade: you see, and you are seen. **Now:** sight is line and light (ADR 0041): you see what is lit and in line, and only the next tile of the dark; a creature sees in the dark by its kind (a goblin 6 tiles, a rat or a beast 8, `Eyes`, [Claude] draft) and makes out a lit one from 11. Glimpses, dousing, the dark drawn and dark halls follow (`docs/plans/darkness.md`) |
+| Darkness | A light is a trade: you see, and you are seen. **Now:** sight is line and light (ADR 0041): you see what is lit and in line, and only the next tile of the dark; a creature sees in the dark by its kind (a goblin 6 tiles, a rat or a beast 8, `Eyes`, [Claude] draft) and makes out a lit one from 11. `L` douses the held light or lights it again, a turn each; a doused light lights nothing wherever it is, dropped or thrown. Glimpses, the dark drawn and dark halls follow (`docs/plans/darkness.md`) |
 
 Elements meet terrain in ways a player can predict: water carries lightning and freezes to a floor
 in the Rime, mud holds, fire spreads and leaves ash. A phase then changes what the ground lets you

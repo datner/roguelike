@@ -7,8 +7,8 @@ use crate::ranged::{self, Fire, Throw};
 use crate::spell;
 use crate::state::GameState;
 use crate::verbs::{
-    Ascend, Close, Craft, Descend, Draw, Equip, Nock, PickUp, Quiver, Salvage, Sprint, Unequip,
-    WaitForPhase,
+    Ascend, Close, Craft, Descend, Douse, Draw, Equip, Nock, PickUp, Quiver, Salvage, Sprint,
+    Unequip, WaitForPhase,
 };
 
 use super::Command;
@@ -47,6 +47,12 @@ pub(crate) fn reject_input(state: &mut GameState, command: &Command) -> bool {
                 return false;
             };
             state.log.push(why);
+        }
+        Command::Douse(Douse(entity), _) => {
+            if crate::fov::light_item(&state.world, entity).is_some() {
+                return false;
+            }
+            state.log.push("You hold no light.");
         }
         Command::Close(Close(entity), _) => {
             if closable(state, entity).is_some() {

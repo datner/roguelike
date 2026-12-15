@@ -58,6 +58,8 @@ pub enum InputEvent {
     Close,
     /// Start or stop sprinting: `PlayerAction::Sprint`.
     Sprint,
+    /// Douse or light the held light: `PlayerAction::Light`.
+    Light,
     /// Frontend only: show why the latest log lines happened, until the next
     /// key (docs/plans/legibility.md).
     Why,
@@ -155,6 +157,8 @@ pub enum PlayerAction {
     Close,
     /// Start or stop sprinting (`sprint`).
     Sprint,
+    /// Douse the held light, or light it again (`light::douse`).
+    Light,
     /// Take the stairs down (`dive`).
     Descend,
     /// Take the stairs up, back to camp (`dive`).

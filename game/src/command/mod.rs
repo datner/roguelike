@@ -151,6 +151,7 @@ pub(crate) enum Command {
     Fall(verbs::Fall, Option<Cause>),
     Sink(verbs::Sink, Option<Cause>),
     Sprint(verbs::Sprint, Option<Cause>),
+    Douse(verbs::Douse, Option<Cause>),
     Descend(verbs::Descend, Option<Cause>),
     /// Use a knotted rope beside a chasm: climb down to the next floor.
     ClimbDown(climb::ClimbDown, Option<Cause>),
@@ -242,6 +243,7 @@ impl Command {
             Command::Fall(verb, None) => Command::Fall(verb, cause),
             Command::Sink(verb, None) => Command::Sink(verb, cause),
             Command::Sprint(verb, None) => Command::Sprint(verb, cause),
+            Command::Douse(verb, None) => Command::Douse(verb, cause),
             Command::Descend(verb, None) => Command::Descend(verb, cause),
             Command::ClimbDown(verb, None) => Command::ClimbDown(verb, cause),
             Command::Forfeit(verb, None) => Command::Forfeit(verb, cause),

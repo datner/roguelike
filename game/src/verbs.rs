@@ -252,6 +252,18 @@ plain!(Sprint, "Sprint", |v, s| {
     act: crate::sprint::toggle(s, v.0),
 });
 
+/// Douse the held light, or light it again (`light::douse`). A turn each;
+/// `reject_input` refuses it when nothing held gives light.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Douse(pub Entity);
+plain!(Douse, "Douse", |v, s| {
+    actor: v.0,
+    on: On::Nothing,
+    who: [Some(v.0), None],
+    cost: Some(cost::LIGHT),
+    act: crate::light::douse(s, v.0),
+});
+
 /// `actor` wakes from sleep (`sleep::wake`): it perceived an enemy, a fellow
 /// raised the alarm, or, `harmed`, something was aimed at it. It ends `Dozing`,
 /// a fact in the world, so a part can refuse it. Free, and it acts on itself.

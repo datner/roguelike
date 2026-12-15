@@ -106,7 +106,7 @@ macro_rules! with_components {
                 /// Light part: it burns steady, not as a flame.
                 Steady,
             ],
-            state_markers: [Dead, Found, Sprinting, Dozing, Noted, Left, Steadied],
+            state_markers: [Dead, Found, Sprinting, Doused, Dozing, Noted, Left, Steadied],
             resolved: [
                 /// The creature by blueprint name; spawned from `ResolvedBlueprint::summon`.
                 Summon(SummonDef),
@@ -1079,6 +1079,12 @@ pub struct TakesCover;
 /// and attacking is refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Sprinting;
+
+/// On a light item: put out by its holder (`light::douse`). A doused light
+/// lights nothing wherever it is (held, dropped, thrown) until lit again;
+/// the item keeps the marker, so a dropped one stays dark.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Doused;
 
 /// Blueprint part: this kind of creature can be caught asleep (`sleep`). A
 /// separate part from `Dozing`: what a creature can do is the kind's, whether

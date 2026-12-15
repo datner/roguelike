@@ -43,6 +43,7 @@ impl Session {
             InputEvent::Descend => take_turn(state, PlayerAction::Descend),
             InputEvent::Close => take_turn(state, PlayerAction::Close),
             InputEvent::Sprint => take_turn(state, PlayerAction::Sprint),
+            InputEvent::Light => take_turn(state, PlayerAction::Light),
             InputEvent::Ascend => take_turn(state, PlayerAction::Ascend),
             InputEvent::Explore => self.auto = Some(Auto::Explore),
             InputEvent::Why => {}

@@ -3,7 +3,7 @@ title: darkness
 permalink: roguelike/plans/darkness
 type: plan
 status: open
-open_slices: 3
+open_slices: 2
 ---
 
 # Plan: darkness
@@ -70,7 +70,7 @@ Task: T41
 
 Done when: the tests pass, `scripts/check.sh --changed` is green, the slice is marked done and committed.
 
-### 3. Douse and light — open (design)
+### 3. Douse and light — done (design)
 
 Needs: 1
 Task: T42

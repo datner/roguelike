@@ -311,6 +311,9 @@ In game:
 - `Z`: start or stop sprinting: a step costs half a turn and a point of
   stamina (ten to start, a point back every two turns), and you can't
   attack while sprinting. It ends when your breath runs out.
+- `L`: douse your held light, or light it again (a turn each). In the dark
+  you see only the next tile and what other lights show; a doused torch
+  stays dark when dropped.
 - `/`: show why the latest log lines happened (a miss's odds and what made
   them) under each, until the next key.
 - `?`: the help screen: every bound key by mode (playing, lists and panels,

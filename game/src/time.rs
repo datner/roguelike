@@ -561,6 +561,7 @@ mod tests {
                 InputEvent::Descend => PlayerAction::Descend,
                 InputEvent::Close => PlayerAction::Close,
                 InputEvent::Sprint => PlayerAction::Sprint,
+                InputEvent::Light => PlayerAction::Light,
                 InputEvent::Ascend => PlayerAction::Ascend,
                 InputEvent::Inventory
                 | InputEvent::Equipment

@@ -38,6 +38,8 @@ pub const CRAFT: i64 = 2 * STANDARD;
 pub const SALVAGE: i64 = 3 * STANDARD;
 /// Closing a door.
 pub const CLOSE: i64 = STANDARD;
+/// Douse or light the held light (docs/plans/darkness.md). `[Claude] draft`.
+pub const LIGHT: i64 = STANDARD;
 /// Opening one, the move into it: a turn and a half, so a pursuer that opens
 /// what you closed has lost half a turn on you each time (docs/plans/hostiles.md).
 pub const OPEN_DOOR: i64 = STANDARD + STANDARD / 2;

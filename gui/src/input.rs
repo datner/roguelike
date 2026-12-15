@@ -133,6 +133,7 @@ pub static GAME: &[Bind<InputEvent>] = &[
     bind(&[Char('R')], InputEvent::Rest, "rest until healed"),
     bind(&[Char('C')], InputEvent::Close, "close a door beside you"),
     bind(&[Char('Z')], InputEvent::Sprint, "start or stop sprinting"),
+    bind(&[Char('L')], InputEvent::Light, "douse or light your light"),
     bind(&[Char('?')], InputEvent::Help, "this help"),
     bind(
         &[Char('/')],

@@ -54,10 +54,22 @@ pub(crate) fn held_light(world: &World, holder: Entity) -> Option<Light> {
     held(world, holder).map(|(light, _)| light)
 }
 
-/// The brightest light `holder` has equipped and whether it burns `Steady`.
+/// The brightest light `holder` has equipped, doused or not: the one
+/// `verbs::Douse` puts out or lights.
+pub(crate) fn light_item(world: &World, holder: Entity) -> Option<Entity> {
+    equipment::equipped(world, holder)
+        .into_iter()
+        .filter_map(|(item, _)| Some((item, world.get::<&Light>(item).ok()?.radius)))
+        .max_by_key(|&(_, radius)| radius)
+        .map(|(item, _)| item)
+}
+
+/// The brightest lit light `holder` has equipped and whether it burns
+/// `Steady`. A doused light is skipped: it lights nothing.
 pub(crate) fn held(world: &World, holder: Entity) -> Option<(Light, bool)> {
     equipment::equipped(world, holder)
         .into_iter()
+        .filter(|&(item, _)| !world.satisfies::<&crate::entity::Doused>(item))
         .filter_map(|(item, _)| {
             let light = *world.get::<&Light>(item).ok()?;
             Some((light, world.satisfies::<&crate::entity::Steady>(item)))
