@@ -442,6 +442,41 @@ const SYMBOL_KINDS = [
 ];
 const SEVERITIES = ["", "error", "warning", "info", "hint"];
 
+/**
+ * What a codemode script gets instead of the text: flat records, 1-based, paths
+ * relative to the root. Flat on purpose: verbose LSP JSON cost 31-34k chars where
+ * the outline lines cost a tenth (session audit, Dec 2026).
+ */
+const Hit = Type.Object({
+  path: Type.String(),
+  line: Type.Integer({ description: "1-based start line." }),
+  col: Type.Optional(Type.Integer({ description: "1-based UTF-16 column." })),
+  end: Type.Optional(Type.Integer({ description: "1-based end line of the item (outlines)." })),
+  kind: Type.Optional(Type.String()),
+  name: Type.Optional(Type.String()),
+  detail: Type.Optional(Type.String({ description: "Signature or type." })),
+  container: Type.Optional(Type.String()),
+  depth: Type.Optional(Type.Integer({ description: "Nesting in the outline, 0 at the top." })),
+  source: Type.Optional(Type.String({ description: "The trimmed source line at the hit." })),
+});
+type Hit = Static<typeof Hit>;
+const hitsSchema = Type.Object({ count: Type.Integer(), hits: Type.Array(Hit) });
+const hoverSchema = Type.Object({ text: Type.String() });
+const DiagnosticItem = Type.Object({
+  line: Type.Integer(),
+  col: Type.Integer(),
+  severity: Type.String(),
+  code: Type.Optional(Type.String()),
+  message: Type.String(),
+});
+const diagnosticsSchema = Type.Object({ count: Type.Integer(), diagnostics: Type.Array(DiagnosticItem) });
+
+type Answer<D> = { text: string; data: D };
+const hitsAnswer = (text: string, hits: Hit[]): Answer<Static<typeof hitsSchema>> => ({
+  text,
+  data: { count: hits.length, hits },
+});
+
 function kindName(kind: number): string {
   return SYMBOL_KINDS[kind] || `kind${kind}`;
 }
@@ -474,13 +509,24 @@ function describe(symbol: DocumentSymbol): string {
  * An indented outline, one line per item: the span is what a `read` with offset/limit
  * needs, the detail is the signature or type.
  */
-function formatDocumentSymbols(value: unknown): string {
+function formatDocumentSymbols(value: unknown, file: string): Answer<Static<typeof hitsSchema>> {
   const symbols = (value ?? []) as (DocumentSymbol | SymbolInformation)[];
-  if (symbols.length === 0) return "No symbols.";
+  if (symbols.length === 0) return hitsAnswer("No symbols.", []);
   const lines: string[] = [];
+  const hits: Hit[] = [];
   const walk = (list: DocumentSymbol[], depth: number) => {
     for (const symbol of list) {
       lines.push(`${"  ".repeat(depth)}${span(symbol.range).padEnd(9)} ${describe(symbol)}`);
+      const detail = symbol.detail?.replace(/\s+/g, " ").trim();
+      hits.push({
+        path: file,
+        line: symbol.range.start.line + 1,
+        end: symbol.range.end.line + 1,
+        kind: kindName(symbol.kind),
+        name: symbol.name,
+        ...(detail ? { detail } : {}),
+        depth,
+      });
       walk(symbol.children ?? [], depth + 1);
     }
   };
@@ -491,28 +537,48 @@ function formatDocumentSymbols(value: unknown): string {
       const at = symbol.location.range ? span(symbol.location.range) : "?";
       const container = symbol.containerName ? `  (in ${symbol.containerName})` : "";
       lines.push(`${at.padEnd(9)} ${label(symbol.kind, symbol.name)}${container}`);
+      const range = symbol.location.range;
+      hits.push({
+        path: file,
+        line: (range?.start.line ?? -1) + 1,
+        ...(range ? { end: range.end.line + 1 } : {}),
+        kind: kindName(symbol.kind),
+        name: symbol.name,
+        ...(symbol.containerName ? { container: symbol.containerName } : {}),
+      });
     }
   } else {
     walk(symbols as DocumentSymbol[], 0);
   }
-  return lines.join("\n");
+  return hitsAnswer(lines.join("\n"), hits);
 }
 
-function formatWorkspaceSymbols(value: unknown, root: string): string {
+function formatWorkspaceSymbols(value: unknown, root: string): Answer<Static<typeof hitsSchema>> {
   const symbols = (value ?? []) as SymbolInformation[];
-  if (symbols.length === 0) return "No symbols.";
-  return symbols
+  if (symbols.length === 0) return hitsAnswer("No symbols.", []);
+  const hits: Hit[] = [];
+  const text = symbols
     .map((symbol) => {
       const file = relativeUri(symbol.location.uri, root);
-      const at = symbol.location.range ? `${file}:${symbol.location.range.start.line + 1}` : file;
+      const range = symbol.location.range;
+      const at = range ? `${file}:${range.start.line + 1}` : file;
       const container = symbol.containerName ? `  (in ${symbol.containerName})` : "";
+      hits.push({
+        path: file,
+        line: (range?.start.line ?? -1) + 1,
+        ...(range ? { col: range.start.character + 1 } : {}),
+        kind: kindName(symbol.kind),
+        name: symbol.name,
+        ...(symbol.containerName ? { container: symbol.containerName } : {}),
+      });
       return `${at}  ${label(symbol.kind, symbol.name)}${container}`;
     })
     .join("\n");
+  return hitsAnswer(text, hits);
 }
 
 /** `path:line:col  source line`, like rg, so the hits read without opening each file. */
-async function formatLocations(value: unknown, root: string): Promise<string> {
+async function formatLocations(value: unknown, root: string): Promise<Answer<Static<typeof hitsSchema>>> {
   const raw = (value == null ? [] : Array.isArray(value) ? value : [value]) as (Location | LocationLink)[];
   const locations = raw
     .map((entry) => ("targetUri" in entry ? { uri: entry.targetUri, range: entry.targetSelectionRange } : entry))
@@ -522,10 +588,11 @@ async function formatLocations(value: unknown, root: string): Promise<string> {
         a.range.start.line - b.range.start.line ||
         a.range.start.character - b.range.start.character,
     );
-  if (locations.length === 0) return "No locations.";
+  if (locations.length === 0) return hitsAnswer("No locations.", []);
 
   const files = new Map<string, string[] | undefined>();
   const lines: string[] = [];
+  const hits: Hit[] = [];
   for (const { uri, range } of locations) {
     if (!files.has(uri)) {
       try {
@@ -536,28 +603,42 @@ async function formatLocations(value: unknown, root: string): Promise<string> {
     }
     const source = files.get(uri)?.[range.start.line]?.trim();
     lines.push(source ? `${where(uri, root, range.start)}  ${source}` : where(uri, root, range.start));
+    hits.push({
+      path: relativeUri(uri, root),
+      line: range.start.line + 1,
+      col: range.start.character + 1,
+      ...(source ? { source } : {}),
+    });
   }
   const count = locations.length === 1 ? "" : `${locations.length} locations in ${files.size} file${files.size === 1 ? "" : "s"}\n`;
-  return count + lines.join("\n");
+  return hitsAnswer(count + lines.join("\n"), hits);
 }
 
-function formatHover(value: unknown): string {
+function formatHover(value: unknown): Answer<Static<typeof hoverSchema>> {
   const contents = (value as { contents?: unknown } | null)?.contents;
   const text = (entry: unknown): string =>
     typeof entry === "string" ? entry : ((entry as { value?: string } | null)?.value ?? "");
   const parts = Array.isArray(contents) ? contents.map(text) : [text(contents)];
   const out = parts.filter((part) => part.trim() !== "").join("\n\n").trim();
-  return out || "No hover information.";
+  return { text: out || "No hover information.", data: { text: out } };
 }
 
-function formatDiagnostics(value: unknown, root: string): string {
+function formatDiagnostics(value: unknown, root: string): Answer<Static<typeof diagnosticsSchema>> {
   const diagnostics = (value ?? []) as Diagnostic[];
-  if (diagnostics.length === 0) return "No diagnostics.";
+  if (diagnostics.length === 0) return { text: "No diagnostics.", data: { count: 0, diagnostics: [] } };
   const lines: string[] = [];
+  const items: Static<typeof DiagnosticItem>[] = [];
   for (const diagnostic of diagnostics) {
     const severity = SEVERITIES[diagnostic.severity ?? 1] || "error";
     const code = diagnostic.code === undefined ? "" : `[${diagnostic.code}]`;
     const { line, character } = diagnostic.range.start;
+    items.push({
+      line: line + 1,
+      col: character + 1,
+      severity,
+      ...(diagnostic.code === undefined ? {} : { code: String(diagnostic.code) }),
+      message: diagnostic.message,
+    });
     const [first, ...rest] = diagnostic.message.split("\n");
     lines.push(`${line + 1}:${character + 1}  ${severity}${code}  ${first}`);
     for (const more of rest) if (more.trim() !== "") lines.push(`    ${more}`);
@@ -565,7 +646,7 @@ function formatDiagnostics(value: unknown, root: string): string {
       lines.push(`    ${where(related.location.uri, root, related.location.range.start)}  ${related.message}`);
     }
   }
-  return lines.join("\n");
+  return { text: lines.join("\n"), data: { count: items.length, diagnostics: items } };
 }
 
 function relativeUri(uri: string, root: string): string {
@@ -647,16 +728,18 @@ export default function rustLspExtension(pi: ExtensionAPI) {
     return client.sync(await resolveRustFile(client.root, file));
   }
 
-  function defineTool<T extends TSchema>(tool: {
+  function defineTool<T extends TSchema, O extends TSchema>(tool: {
     name: string;
+    /** The shape of `structuredContent`, what a codemode script gets. */
+    outputSchema: O;
     description: string;
     promptSnippet: string;
     promptGuidelines: string[];
     parameters: T;
     /** Diagnostics also wait for cargo check, which runs after indexing. */
     needsCheck?: boolean;
-    /** Returns the text the model reads, already formatted. */
-    run: (client: RustAnalyzer, params: Static<T>, signal?: AbortSignal) => Promise<string>;
+    /** The text the model reads, already formatted, and the data a script reads. */
+    run: (client: RustAnalyzer, params: Static<T>, signal?: AbortSignal) => Promise<Answer<Static<O>>>;
   }) {
     pi.registerTool<T>({
       name: tool.name,
@@ -668,16 +751,18 @@ export default function rustLspExtension(pi: ExtensionAPI) {
       promptSnippet: tool.promptSnippet,
       promptGuidelines: tool.promptGuidelines,
       parameters: tool.parameters,
+      outputSchema: tool.outputSchema,
       async execute(_toolCallId, params, signal, _onUpdate, ctx) {
         try {
           const client = await clientFor(ctx.cwd);
           await client.whenReady(tool.needsCheck === true, signal);
           // pi validates arguments against the schema before execute, so they are a Static<T>;
           // pi's registerTool is typed against typebox, which cannot see this schema's type.
-          const output = await tool.run(client, params as Static<T>, signal);
+          const answer = await tool.run(client, params as Static<T>, signal);
           return {
-            content: [{ type: "text", text: await truncateResult(output) }],
+            content: [{ type: "text", text: await truncateResult(answer.text) }],
             details: undefined,
+            structuredContent: answer.data,
           };
         } catch (error) {
           throw new Error(`Rust LSP failed: ${error instanceof Error ? error.message : String(error)}`);
@@ -695,6 +780,7 @@ export default function rustLspExtension(pi: ExtensionAPI) {
       "Use rust_lsp_definition to find where a Rust symbol is defined instead of grepping for its name.",
     ],
     parameters: positionSchema,
+    outputSchema: hitsSchema,
     async run(client, params, signal) {
       const uri = await openFile(client, params.file);
       const value = await client.request(
@@ -715,6 +801,7 @@ export default function rustLspExtension(pi: ExtensionAPI) {
       "Use rust_lsp_references to list every use of a Rust symbol before renaming or changing its signature.",
     ],
     parameters: positionSchema,
+    outputSchema: hitsSchema,
     async run(client, params, signal) {
       const uri = await openFile(client, params.file);
       const value = await client.request(
@@ -739,6 +826,7 @@ export default function rustLspExtension(pi: ExtensionAPI) {
       "Use rust_lsp_hover to read the inferred type and docs of a Rust expression or binding at a known position.",
     ],
     parameters: positionSchema,
+    outputSchema: hoverSchema,
     async run(client, params, signal) {
       const uri = await openFile(client, params.file);
       return formatHover(
@@ -756,10 +844,12 @@ export default function rustLspExtension(pi: ExtensionAPI) {
       "Use rust_lsp_document_symbols for an outline of a Rust file's items before reading it in full.",
     ],
     parameters: fileSchema,
+    outputSchema: hitsSchema,
     async run(client, params, signal) {
       const uri = await openFile(client, params.file);
       return formatDocumentSymbols(
         await client.request("textDocument/documentSymbol", { textDocument: { uri } }, { signal }),
+        relativeUri(uri, client.root),
       );
     },
   });
@@ -774,6 +864,7 @@ export default function rustLspExtension(pi: ExtensionAPI) {
     parameters: Type.Object({
       query: Type.String({ description: "Symbol name or partial name to search for." }),
     }),
+    outputSchema: hitsSchema,
     async run(client, params, signal) {
       return formatWorkspaceSymbols(
         await client.request("workspace/symbol", { query: params.query }, { signal }),
@@ -792,6 +883,7 @@ export default function rustLspExtension(pi: ExtensionAPI) {
       "Edit and write results on a .rs file already list the errors that edit left (rust-analyzer and cargo check); fix them before moving on. Use rust_lsp_diagnostics for a file you didn't just edit, or for its warnings.",
     ],
     parameters: fileSchema,
+    outputSchema: diagnosticsSchema,
     async run(client, params, signal) {
       const uri = await openFile(client, params.file);
       try {
@@ -902,7 +994,7 @@ export default function rustLspExtension(pi: ExtensionAPI) {
       const take = list.slice(0, EDIT_MAX_ERRORS - shown);
       shown += take.length;
       lines.push(`${relativeUri(fileUri, client.root)}:`);
-      for (const line of formatDiagnostics(take, client.root).split("\n")) lines.push(`  ${line}`);
+      for (const line of formatDiagnostics(take, client.root).text.split("\n")) lines.push(`  ${line}`);
     }
     if (total > shown) lines.push(`… ${total - shown} more errors (rust_lsp_diagnostics FILE lists a file's)`);
     return `Rust errors after this edit${stale}:\n${lines.join("\n")}`;

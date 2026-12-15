@@ -57,6 +57,26 @@ const parameters = Type.Object({
 });
 type Params = Static<typeof parameters>;
 
+/**
+ * What a codemode script gets: the board as rows, a task as its tsk JSON, any
+ * other action as its message. Scripts parsed the board's text before (session
+ * audit, Dec 2026). Errors stay thrown: a script's catch gets the reason.
+ */
+const BoardRow = Type.Object({
+  number: Type.Integer(),
+  title: Type.String(),
+  status: Type.String(),
+  assignee: Type.Optional(Type.String()),
+  thread: Type.Optional(Type.String()),
+  waitsOn: Type.Array(Type.Integer(), { description: "Open tasks this one runs after." }),
+});
+const outputSchema = Type.Object({
+  action: Type.String(),
+  message: Type.String({ description: "The text the model reads." }),
+  board: Type.Optional(Type.Array(BoardRow)),
+  task: Type.Optional(Type.Unknown({ description: "brief/show/tick: the task as tsk list --json gives it." })),
+});
+
 type Step = { short_id: string; text: string; done: boolean };
 type Task = {
   number: number;
@@ -221,7 +241,13 @@ export default function tskExtension(pi: ExtensionAPI) {
     return [];
   }
 
-  const text = (s: string) => ({ content: [{ type: "text" as const, text: s }], details: {} });
+  // Set per call in execute, so every return carries its action without passing it around.
+  let action = "";
+  const text = (s: string, extra: { board?: Static<typeof BoardRow>[]; task?: Task } = {}) => ({
+    content: [{ type: "text" as const, text: s }],
+    details: {},
+    structuredContent: { action, message: s, ...extra } satisfies Static<typeof outputSchema>,
+  });
 
   pi.registerTool({
     name: "tsk",
@@ -233,8 +259,9 @@ export default function tskExtension(pi: ExtensionAPI) {
       "Use the tsk tool, not the tsk CLI, for the brief, ticking steps, handing back and blocking (builders), and for the board, dispatch, landing and finishing a task (main session).",
     ],
     parameters,
+    outputSchema,
     async execute(_id, params, signal, _update, ctx) {
-      const action = String(params.action);
+      action = String(params.action);
       const allowed: readonly string[] = builder ? BUILDER_ACTIONS : MAIN_ACTIONS;
       if (!allowed.includes(action)) {
         throw new Error(
@@ -266,13 +293,25 @@ export default function tskExtension(pi: ExtensionAPI) {
               lines.push(`  T${t.number} ${t.title} ${tail.join(" ")}`.trimEnd());
             }
           }
-          return text(lines.join("\n") || "no open tasks");
+          const order_ = new Map(order.map((s, i) => [s, i]));
+          const board = tasks
+            .filter((t) => order_.has(t.status))
+            .sort((a, b) => (order_.get(a.status) ?? 0) - (order_.get(b.status) ?? 0))
+            .map((t) => ({
+              number: t.number,
+              title: t.title,
+              status: t.status,
+              ...(t.assignee ? { assignee: t.assignee } : {}),
+              ...(t.thread ? { thread: t.thread } : {}),
+              waitsOn: (t.after ?? []).filter((a) => !a.done).map((a) => a.task),
+            }));
+          return text(lines.join("\n") || "no open tasks", { board });
         }
 
         case "brief":
         case "show": {
           const t = await load(cwd, number(params), signal);
-          return text(render(t, true));
+          return text(render(t, true), { task: t });
         }
 
         case "tick": {
@@ -291,7 +330,8 @@ export default function tskExtension(pi: ExtensionAPI) {
             if (r.code !== 0) throw new Error(r.out);
             done.push(step.short_id);
           }
-          return text(`ticked ${done.length ? done.join(", ") : "nothing new"}\n${render(await load(cwd, n, signal), false)}`);
+          const after = await load(cwd, n, signal);
+          return text(`ticked ${done.length ? done.join(", ") : "nothing new"}\n${render(after, false)}`, { task: after });
         }
 
         case "handback": {

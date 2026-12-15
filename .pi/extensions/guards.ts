@@ -422,6 +422,18 @@ export default function guardsExtension(pi: ExtensionAPI) {
 
   // rustfmt after the edit, so style never costs a failed check. Silent.
   pi.on("tool_result", async (event, ctx) => {
+    /**
+     * Notes go after the result's text. A new `content` drops the tool's
+     * structuredContent unless it is passed on, and a codemode script reads that.
+     */
+    const append = (notes: (string | undefined)[]) => {
+      const texts = notes.filter((s): s is string => !!s);
+      if (!texts.length) return undefined;
+      return {
+        content: [...event.content, ...texts.map((text) => ({ type: "text" as const, text }))],
+        ...(event.structuredContent === undefined ? {} : { structuredContent: event.structuredContent }),
+      };
+    };
     let sizeNote: string | undefined;
     if (event.toolName === "codemode") {
       codemodes = Math.max(0, codemodes - 1);
@@ -449,7 +461,7 @@ export default function guardsExtension(pi: ExtensionAPI) {
       if (codemodes > 0) editedInScript = true;
     }
     // rg exits 1 on no match: the clamp note rides on errors too.
-    if (event.isError) return clampNote ? { content: [...event.content, { type: "text" as const, text: clampNote }] } : undefined;
+    if (event.isError) return append([clampNote]);
     const nudge =
       tier && codemodes === 0 && !edited && calls >= ORIENTATION_NUDGE
         ? `\n[guards] ${calls} calls, no edit yet (stop at ${ORIENTATION_CALLS[tier]}). A question that needs a decision, not a lookup, is a tsk block now; more reading will not settle it.`
@@ -462,12 +474,10 @@ export default function guardsExtension(pi: ExtensionAPI) {
     if (event.toolName === "bash") {
       const note = await hookNote(ctx.cwd, "lsp-for-symbols.sh", event.input as Record<string, unknown>);
       const rqNote = await hookNote(ctx.cwd, "rq-for-data.sh", event.input as Record<string, unknown>);
-      const extra = [clampNote, note && `\n${note}`, rqNote && `\n${rqNote}`, nudge].filter((s): s is string => !!s);
-      return extra.length ? { content: [...event.content, ...extra.map((text) => ({ type: "text" as const, text }))] } : undefined;
+      return append([clampNote, note && `\n${note}`, rqNote && `\n${rqNote}`, nudge]);
     }
     if (event.toolName !== "edit" && event.toolName !== "write") {
-      const notes = [sizeNote, nudge].filter((s): s is string => !!s);
-      return notes.length ? { content: [...event.content, ...notes.map((text) => ({ type: "text" as const, text }))] } : undefined;
+      return append([sizeNote, nudge]);
     }
     if (!file) return;
     await runHook(ctx.cwd, "rustfmt-edited.sh", { file_path: path.resolve(ctx.cwd, file) });

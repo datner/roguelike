@@ -19,6 +19,17 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import { StringEnum } from "@earendil-works/pi-ai";
 import { Type, type Static } from "typebox";
+import { parseCheck, Step } from "./lib/check-output.ts";
+
+/** What a codemode script gets: which steps failed, and each failing test's site. */
+const outputSchema = Type.Object({
+  ok: Type.Boolean(),
+  args: Type.Array(Type.String()),
+  seconds: Type.Integer(),
+  failed: Type.Array(Type.String(), { description: "Names of the failed steps." }),
+  steps: Type.Array(Step, { description: "Every step run; a failed one carries its output and parsed test failures." }),
+  notes: Type.Array(Type.String(), { description: "Generated files check.sh rewrote: commit them." }),
+});
 
 /** Ceiling for a full run; `full` includes the balance nudge and takes minutes. */
 const TIMEOUT_MS = 45 * 60_000;
@@ -141,6 +152,7 @@ export default function projectCheckExtension(pi: ExtensionAPI) {
       "Array parameters such as steps are plain JSON: [\"fmt\",\"clippy\"], never backslash-escaped brackets or quotes.",
     ],
     parameters,
+    outputSchema,
     async execute(_toolCallId, params, signal, onUpdate, ctx) {
       const args = scriptArgs(params);
       if (typeof args === "string") throw new Error(args);
@@ -185,9 +197,19 @@ export default function projectCheckExtension(pi: ExtensionAPI) {
         : "";
       const text = `project_check ${label}: ${verdict} in ${seconds}s\n${truncated.content}${notice}`;
 
+      const { steps, notes } = parseCheck(result.output);
+      const structuredContent: Static<typeof outputSchema> = {
+        ok: result.code === 0,
+        args,
+        seconds,
+        failed: steps.filter((s) => !s.ok).map((s) => s.name),
+        steps,
+        notes,
+      };
       return {
         content: [{ type: "text", text }],
         details: { exitCode: result.code, args },
+        structuredContent,
         isError: result.code !== 0,
       };
     },

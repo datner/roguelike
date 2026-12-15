@@ -16,10 +16,10 @@ Every line here is a rule the owner wrote after a session broke it. Each one say
 The direnv dev shell is loaded in the main checkout; no `nix develop` prefix. A fresh worktree needs `direnv allow` first.
 
 - `scripts/check.sh` (or the `project_check` tool) before saying you're done. It is quiet on success and prints each failed step. A slice runs `--changed` and never the whole check (the tool refuses `mode all` in a worktree); the main session runs the whole check at a plan's last slice or a gate. `full` adds `nudge` (tests on moved numbers, slow): run it after changing game tests that read content, and at a gate. Narrow with `docs`, `lint`, `tests` or a step name.
-- One test: `cargo test -p game <test_name>`. Pipe test and build output into `tail`; the whole output buries the failure and costs thousands of tokens.
+- One test: `cargo test -p game <test_name>` (in pi, the `cargo_test` tool: failures with file:line, not the log). Pipe test and build output into `tail`; the whole output buries the failure and costs thousands of tokens.
 - `docs/MAP.md` is generated (`scripts/map.sh`); `check.sh` rewrites a stale one. Commit it with the change.
 - Game tests load `data/` through `testkit::data()` and never pin its numbers. `front`/`gui` tests and shots load the frozen `fixtures/data/`. Refresh it with `scripts/fixtures.sh` (`scripts/fixtures.sh FILE...` for only the files a change touches), and only when the data's format changes.
-- After changing numbers in content, combat, skills or techniques: run `cargo balance` (~20 s), commit `bench/report.*` with it, and report which numbers moved. `--full` takes minutes: only for a balance report, never as a check.
+- After changing numbers in content, combat, skills or techniques: run `cargo balance` (~20 s; in pi, the `balance` tool), commit `bench/report.*` with it, and report which numbers moved. `--full` takes minutes: only for a balance report, never as a check.
 - Drawing: run `scripts/shots.sh --check` after any drawing change, and commit `--update`d references with it. Render only the shots a change touches, cropped (an image costs about width × height / 750 tokens).
 - `nix flake check` sees only tracked files: `git add -N` new ones first.
 - **Never run `gui`** (`cargo run -p gui`): it opens a window and hangs the shell. Verify with `game` tests, flows by driving a `front::Session`, drawing with `scripts/shots.sh`.
