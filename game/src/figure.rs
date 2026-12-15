@@ -55,6 +55,8 @@ pub(crate) enum End {
 /// A straight way the figures cut: its tiles and what it leads to.
 #[derive(Debug, Clone)]
 pub(crate) struct Approach {
+    /// Only `lay` (a frontend's shot) and the tests read it today.
+    #[cfg_attr(not(any(test, feature = "testing")), expect(dead_code))]
     pub tiles: Tiles,
     /// Only the tests read it today: they hold that none is laid alone.
     #[cfg_attr(not(test), expect(dead_code))]
