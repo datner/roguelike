@@ -58,17 +58,17 @@
         // Every floor changes (docs/plans/strata.md; curves [Claude] draft, tuned in slice 4):
         // each floor has a kind that enters or leaves, which the load check holds.
         // A goblin pack, thinning out deep; a scout patrols: resting in the open can be found.
-        (members: [(blueprint: "Goblin", count: 2)], count: [(1, 1), (5, 2), (7, 1), (8, 0)], asleep: true),
-        (members: [(blueprint: "GoblinScout")], count: [(1, 1), (7, 1), (8, 0)]),
+        (members: [(blueprint: "Goblin", count: 2)], count: [(3, 1), (5, 2), (7, 1), (8, 0)], asleep: true),
+        (members: [(blueprint: "GoblinScout")], count: [(2, 1), (7, 1), (8, 0)]),
         // The first floor teaches the bump; range comes on the second. The
         // archer stands behind its goblins.
-        (members: [(blueprint: "Goblin"), (blueprint: "GoblinArcher")], count: [(2, 1), (5, 2), (7, 1), (8, 0)], at: Mouth),
+        (members: [(blueprint: "Goblin"), (blueprint: "GoblinArcher")], count: [(3, 1), (5, 2), (7, 1), (8, 0)], at: Mouth),
         // A rat pack: fast and many, for a corridor or an area to answer.
-        (members: [(blueprint: "Rat", count: 3)], count: [(1, 2), (3, 1), (4, 1), (5, 0)], at: Den, asleep: true),
+        (members: [(blueprint: "Rat", count: 3)], count: [(1, 1), (2, 0), (3, 1), (4, 1), (5, 0)], at: Den, asleep: true),
         // Beasts (docs/plans/dungeon-identity.md): a bear holds its den and is awake, a boar
         // pair charges, an ape sleeps in a den; they rise and hold the deep, in a hall
         // where one is dug (a den where none is).
-        (members: [(blueprint: "CaveBear")], count: [(3, 1), (9, 2)], at: Hall),
+        (members: [(blueprint: "CaveBear")], count: [(4, 1), (9, 2)], at: Hall),
         (members: [(blueprint: "Boar", count: 2)], count: [(6, 1), (9, 2)]),
         (members: [(blueprint: "CaveApe")], count: [(7, 1), (9, 1)], at: Hall, asleep: true),
         // Deeper is newer: below the first landing, kinds the shallows lack.

@@ -2,8 +2,8 @@
 title: strata
 permalink: roguelike/plans/strata
 type: plan
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 
 # Plan: strata
@@ -66,6 +66,7 @@ The revision (2026-12-14), from that play: the changes were numbers and the play
 - [decision] **The deep's walls draw even**: `walls` becomes a list by depth as `arrival` is (`Rock` or `[(1, Rock), (7, Even)]`), and `Walls::Even` draws the cave's `#` at one shade with no variation. The rock looks as ordered as it is laid out; no new glyph, so the wrong detail stays unremarked.
 - [decision] **The arrival is told from the ground** (slice 8): `Fact::Ground { what: String, band: Band }` for the ground the player sees on arriving (the first sight after `dive::enter`): `water`, `chasm`, `grass`, `barricade` (rubble in a line of 3 or more), `fire` (a lit fixture in view), `tunnel` (the arrival's tile has at most 2 open neighbours in a row of 4 tiles); bands as `Dwellers`. Its fragments are data (`data/telling/traces/` gains a ground entry per `what`, three fragments each, `[Claude]`, worded from the owner's approved lines: "Stone and standing water.", "Stacked stone and old smoke.", "Wide halls. The water lies still."). The Caves' `arrival` list is removed (an empty `arrival` is allowed); the Castle keeps its line. Nothing names the mirror or the figures. As built: the ground's traces live in `traces/_.ron` (a `what` field on a `Ground` trace; only `_.ron` words the ground), and `traces::tell_ground` tells the heaviest two in view (`facts::GROUND` weighs them: barricade, fire, chasm, water, tunnel, grass) as sentences of their own before the families' telling, which the visitor's arrival angles tell unchanged (`Key::FAMILIES`).
 - [why] The owner: the lines are good but "don't reflect reality as it is in the floor". A line built from what is in view cannot say what is not there.
+- [decision] **Tuned curves** (slice 4, Caves): the goblin pack `[(3,1),(5,2),(7,1),(8,0)]`, the scout `[(2,1),(7,1),(8,0)]`, the archer pair `[(3,1),(5,2),(7,1),(8,0)]`, the rat pack `[(1,1),(2,0),(3,1),(4,1),(5,0)]`, the cave bear `[(4,1),(9,2)]`. Each floor still changes its kinds (the load check holds). Beasts' own numbers untouched: no beast leads any build's deaths in `bench/report.md`; goblins do.
 - [decision] **Words** (glossary): **warren** a cave floor of chambers joined by tunnels (`CaveParams.warren`); **barricade** a line of rubble across a tunnel's mouth; **figure** now a hall or an approach; **mirrored** a floor whose right half answers its left; **curve** a per-floor number given as points by floor (`Amount::Curve`). Say "depth" for a floor's place, as now.
 
 ## Slices
@@ -118,7 +119,7 @@ Waits on `dungeon-identity` slice 4 (T31): the cave bear, the boar and the cave 
 
 Done when: the two tests pass, `cargo balance` ran and its report is committed, `scripts/check.sh --changed` is green, the slice is marked done and committed.
 
-### 4. Tuned by depth — open (development)
+### 4. Tuned by depth — done (development)
 
 Needs: 5, 6, 7, 8
 Task: T40
