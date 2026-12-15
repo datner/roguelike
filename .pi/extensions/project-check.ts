@@ -20,6 +20,14 @@ import {
 import { StringEnum } from "@earendil-works/pi-ai";
 import { Type, type Static } from "typebox";
 import { parseCheck, Step } from "./lib/check-output.ts";
+import { segment, statusClear, statusRecord } from "./lib/rex-status.ts";
+
+/** Rex child ids this session has written, cleared when the next run starts. */
+const shown = new Set<string>();
+function report(id: string, state: "working" | "done" | "error", title: string, msg?: string) {
+  shown.add(id);
+  statusRecord(id, state, title, msg);
+}
 
 /** What a codemode script gets: which steps failed, and each failing test's site. */
 const outputSchema = Type.Object({
@@ -106,9 +114,18 @@ function runCheck(
     let output = "";
     let killed: RunResult["killed"] = null;
     const recent: string[] = [];
+    // check.sh runs steps in parallel and prints `ok|FAIL name (Ns)` as each ends.
+    let pending = "";
     const onChunk = (chunk: Buffer) => {
       const text = chunk.toString("utf8");
       output += text;
+      pending += text;
+      const lines = pending.split("\n");
+      pending = lines.pop() ?? "";
+      for (const line of lines) {
+        const head = /^(ok|FAIL) +(\S+) \((\d+)s\)$/.exec(line);
+        if (head) report(`check-${segment(head[2] ?? "")}`, head[1] === "ok" ? "done" : "error", head[2] ?? "", `${head[3]}s`);
+      }
       for (const line of text.split("\n")) {
         if (line === "") continue;
         recent.push(line);
@@ -178,10 +195,23 @@ export default function projectCheckExtension(pi: ExtensionAPI) {
 
       const label = describe(args);
       const started = Date.now();
+      for (const id of shown) statusClear(id);
+      shown.clear();
+      // The steps a mode or group expands to are unknown here, so the run as a
+      // whole is the working record and each step reports as it finishes.
+      // Named steps are known: show them working now.
+      report("check-run", "working", `check ${label}`);
+      for (const step of params.steps ?? []) {
+        if (!(GROUPS as readonly string[]).includes(String(step))) report(`check-${segment(String(step))}`, "working", String(step));
+      }
       const result = await runCheck(root, args, signal, (tail) => {
         onUpdate?.({ content: [{ type: "text", text: `checking ${label}…\n${tail}` }], details: {} });
+      }).catch((error: unknown) => {
+        report("check-run", "error", `check ${label}`, "failed to run");
+        throw error;
       });
       const seconds = Math.round((Date.now() - started) / 1000);
+      report("check-run", result.code === 0 && !result.killed ? "done" : "error", `check ${label}`, result.killed ?? `${seconds}s`);
 
       if (result.killed === "abort") throw new Error(`project_check ${label} was cancelled after ${seconds}s`);
       if (result.killed === "timeout") throw new Error(`project_check ${label} timed out after ${seconds}s`);

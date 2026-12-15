@@ -11,6 +11,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type, type Static } from "typebox";
+import { statusClear, statusRecord } from "./lib/rex-status.ts";
 
 const TIMEOUT_MS = 10 * 60_000;
 /** Off-target rows the model reads inline; a script gets all of them. */
@@ -51,7 +52,10 @@ export default function balanceExtension(pi: ExtensionAPI) {
       const root = top.stdout.trim();
       if (top.code !== 0 || !root) throw new Error("balance needs a git workspace");
       const args = ["balance", ...(params.check ? ["--check"] : [])];
+      statusClear("check-balance");
+      statusRecord("check-balance", "working", `cargo ${args.join(" ")}`);
       const r = await pi.exec("cargo", args, { cwd: root, signal, timeout: TIMEOUT_MS });
+      statusRecord("check-balance", r.code === 0 ? "done" : "error", `cargo ${args.join(" ")}`);
       // Progress lines are noise once the run is over; keep what the bench says about the result.
       const output = `${r.stdout}\n${r.stderr}`
         .split("\n")
