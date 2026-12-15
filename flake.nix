@@ -90,7 +90,13 @@
             pkgs.ripgrep # scripts/connections.sh
             pkgs.ffmpeg # scripts/capture.sh
             pkgs.ast-grep # scripts/item.sh
+            pkgs.kache # RUSTC_WRAPPER below
           ];
+          # Every tsk worktree starts with an empty target/; kache shares compiled
+          # crates between them (hardlinked from one content-addressed store), so
+          # a slice no longer rebuilds the dependency tree. It turns incremental
+          # off while active. KACHE_DISABLED=1 builds without it.
+          RUSTC_WRAPPER = "kache";
           # The Nix-installed pi is the types' source (its package root *is*
           # @earendil-works/pi-coding-agent), so a nixpkgs bump moves them.
           shellHook = ''
