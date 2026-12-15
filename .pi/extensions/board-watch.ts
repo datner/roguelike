@@ -13,7 +13,9 @@
  * `/main` (`/main off` stops it). It used to assume every interactive session
  * was the main one, so a side session talking with the owner was woken to
  * audit hand-backs that were not its job. The declaration is kept in the
- * session file, so a resumed main session keeps watching. Any failure (no tsk, bad JSON) is silent: no watcher
+ * session file, so a resumed main session keeps watching. Under Rex the main
+ * session also mirrors the tasks in motion as status records (`boardRecord`),
+ * so its card shows every slice's state without opening a tab. Any failure (no tsk, bad JSON) is silent: no watcher
  * may break a session.
  */
 
@@ -26,7 +28,43 @@ const BUILDER_ENV = "TSK_AGENT";
 /** The session entry that records the declaration, read back on resume. */
 const ENTRY = "board-watch-main";
 
-type Row = { number: number; status: string; title: string };
+type Row = {
+  number: number;
+  status: string;
+  title: string;
+  assignee?: string | null;
+  steps_done?: number | null;
+  steps_total?: number | null;
+};
+
+/**
+ * The board, mirrored into the terminal as OSC 7501 child records of pi's own
+ * status (id `T<n>`, below pi's root record), so Rex's card for the main
+ * session lists every slice in motion with its state. Open tasks are backlog
+ * and left out. tsk's `review` is "done by the agent, waiting on you", which
+ * is Rex's `done`; `blocked` waits on a person or the main session.
+ */
+function boardRecord(row: Row): string | undefined {
+  const state = row.status === "started" ? "working" : row.status === "review" ? "done" : row.status === "blocked" ? "blocked" : undefined;
+  if (!state) return undefined;
+  const b64 = (text: string, max: number) => {
+    const line = text.replace(/[\x00-\x1f\x7f]+/g, " ").trim();
+    return Buffer.from(line.length > max ? `${line.slice(0, max - 1)}…` : line, "utf8").toString("base64");
+  };
+  const steps = row.steps_total ? `steps ${row.steps_done ?? 0}/${row.steps_total}` : undefined;
+  const msg = [row.status === "review" ? "review" : row.status === "blocked" ? "blocked" : undefined, row.assignee, steps]
+    .filter(Boolean)
+    .join(" · ");
+  const pairs = [`state=${state}`, `id=T${row.number}`];
+  if (state === "working" && row.steps_total) pairs.push(`progress=${Math.round((100 * (row.steps_done ?? 0)) / row.steps_total)}`);
+  pairs.push(`title=${b64(`T${row.number} ${row.title}`, 120)}`);
+  if (msg) pairs.push(`msg=${b64(msg, 120)}`);
+  return pairs.join(":");
+}
+
+function writeStatus(pairs: string) {
+  process.stdout.write(`\x1b]7501;${pairs}\x1b\\`);
+}
 
 function board(cwd: string): Promise<Row[] | undefined> {
   return new Promise((resolve) => {
@@ -67,10 +105,35 @@ export default function boardWatch(pi: ExtensionAPI) {
   if (process.env[BUILDER_ENV]) return;
   let timer: ReturnType<typeof setInterval> | undefined;
   const announced = new Set<string>();
+  /** Mirrored records by id, as last written; only Rex reads them. */
+  const mirrored = new Map<string, string>();
+  const mirror = !!process.env.REX_BLOCK;
+
+  const mirrorBoard = (rows: Row[]) => {
+    if (!mirror) return;
+    const seen = new Set<string>();
+    for (const row of rows) {
+      const record = boardRecord(row);
+      if (!record) continue;
+      const id = `T${row.number}`;
+      seen.add(id);
+      if (mirrored.get(id) === record) continue;
+      mirrored.set(id, record);
+      writeStatus(record);
+    }
+    // Landed, done or archived: its row goes.
+    for (const id of [...mirrored.keys()]) {
+      if (seen.has(id)) continue;
+      mirrored.delete(id);
+      writeStatus(`state=clear:id=${id}`);
+    }
+  };
 
   const stop = () => {
     if (timer) clearInterval(timer);
     timer = undefined;
+    for (const id of mirrored.keys()) writeStatus(`state=clear:id=${id}`);
+    mirrored.clear();
   };
 
   const start = (cwd: string) => {
@@ -82,6 +145,7 @@ export default function boardWatch(pi: ExtensionAPI) {
       const rows = await board(cwd);
       if (!rows) return;
       first = false;
+      mirrorBoard(rows);
       for (const row of rows) {
         if (row.status !== "review" && row.status !== "blocked") continue;
         const key = `${row.number}:${row.status}`;
