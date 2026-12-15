@@ -106,6 +106,13 @@ export function clampRgContext(command: string): { command: string; changed: str
 const MAIN_LOOKUPS = 15;
 /** Past this many, a note rides on each result. */
 const MAIN_NUDGE = 10;
+/**
+ * A builder's calls in a row with no edit and no subagent before a note names
+ * the subagents. T32, T42 and T43 (2026-12-15) each chained 20+ rg/read calls
+ * tracing one question that a scout answer would have settled, though the
+ * tool's own guidelines said to delegate; nothing in their loop pointed at it.
+ */
+const BUILDER_STREAK = 8;
 /** A read-only subagent's calls before its turn ends: room to explore, a stop for a loop. */
 const SUBAGENT_LOOKUPS = 30;
 
@@ -416,8 +423,11 @@ export default function guardsExtension(pi: ExtensionAPI) {
       const { code, stderr } = await runHook(root, hook, input);
       if (code === 2) return { block: true, reason: why(stderr.trim() || `Blocked by ${hook}`) };
     }
-    if (counts === "calls") calls += 1;
-    else if (counts === "lookups") lookups += 1;
+    if (counts === "calls") {
+      calls += 1;
+      // A builder's lookup streak, for the delegation note: a subagent call ends it.
+      lookups = event.toolName === "subagent" ? 0 : lookups + 1;
+    } else if (counts === "lookups") lookups += 1;
   });
 
   // rustfmt after the edit, so style never costs a failed check. Silent.
@@ -467,7 +477,9 @@ export default function guardsExtension(pi: ExtensionAPI) {
         ? `\n[guards] ${calls} calls, no edit yet (stop at ${ORIENTATION_CALLS[tier]}). A question that needs a decision, not a lookup, is a tsk block now; more reading will not settle it.`
         : !tier && ctx.hasUI && codemodes === 0 && lookups >= MAIN_NUDGE && lookups <= MAIN_LOOKUPS
           ? `\n[guards] ${lookups} of ${MAIN_LOOKUPS} calls with no edit since the owner's message. If no line you are about to write depends on the next lookup, write now.`
-          : undefined;
+          : tier && codemodes === 0 && lookups >= BUILDER_STREAK && lookups % BUILDER_STREAK === 0
+            ? `\n[guards] ${lookups} calls in a row with no edit and no subagent. The question they chase (how X spawns, where Y is decided, what a change touches) is one subagent call: scout for code, design or lore for the docs, content for data/. Its answer costs a few hundred tokens; these hits stay in your context for the rest of the slice.`
+            : undefined;
     // An rg for a Rust definition: the rg runs, and its result carries the
     // call that replaces the rg-then-read loop (a note, not a block: blocks
     // got reworded around).
