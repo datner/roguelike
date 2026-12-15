@@ -113,6 +113,12 @@ const MAIN_NUDGE = 10;
  * tool's own guidelines said to delegate; nothing in their loop pointed at it.
  */
 const BUILDER_STREAK = 8;
+/**
+ * A builder's project edits with no tick before a note asks for one. T32 and
+ * T43 ticked every step in one call at hand-back (handback refuses unticked
+ * steps), so the main session's card read 0% for the whole slice.
+ */
+const TICK_EVERY = 8;
 /** A read-only subagent's calls before its turn ends: room to explore, a stop for a loop. */
 const SUBAGENT_LOOKUPS = 30;
 
@@ -228,6 +234,8 @@ export default function guardsExtension(pi: ExtensionAPI) {
   let resolved = false;
   let calls = 0;
   let edited = false;
+  /** A builder's project edits since its last tsk tick, for the tick note. */
+  let editsSinceTick = 0;
   /** Main session: calls since the owner's last message or the last project edit. */
   let lookups = 0;
   /**
@@ -423,6 +431,7 @@ export default function guardsExtension(pi: ExtensionAPI) {
       const { code, stderr } = await runHook(root, hook, input);
       if (code === 2) return { block: true, reason: why(stderr.trim() || `Blocked by ${hook}`) };
     }
+    if (event.toolName === "tsk" && (event.input as { action?: string }).action === "tick") editsSinceTick = 0;
     if (counts === "calls") {
       calls += 1;
       // A builder's lookup streak, for the delegation note: a subagent call ends it.
@@ -468,6 +477,7 @@ export default function guardsExtension(pi: ExtensionAPI) {
     if ((event.toolName === "edit" || event.toolName === "write") && !event.isError && inProject(ctx.cwd, file)) {
       edited = true;
       lookups = 0;
+      editsSinceTick += 1;
       if (codemodes > 0) editedInScript = true;
     }
     // rg exits 1 on no match: the clamp note rides on errors too.
@@ -479,7 +489,9 @@ export default function guardsExtension(pi: ExtensionAPI) {
           ? `\n[guards] ${lookups} of ${MAIN_LOOKUPS} calls with no edit since the owner's message. If no line you are about to write depends on the next lookup, write now.`
           : tier && codemodes === 0 && lookups >= BUILDER_STREAK && lookups % BUILDER_STREAK === 0
             ? `\n[guards] ${lookups} calls in a row with no edit and no subagent. The question they chase (how X spawns, where Y is decided, what a change touches) is one subagent call: scout for code, design or lore for the docs, content for data/. Its answer costs a few hundred tokens; these hits stay in your context for the rest of the slice.`
-            : undefined;
+            : tier && codemodes === 0 && editsSinceTick >= TICK_EVERY && editsSinceTick % TICK_EVERY === 0
+              ? `\n[guards] ${editsSinceTick} edits since your last tick. If a step (a slice bullet) is built and compiles, tick it now with the tsk tool: the board's progress comes only from ticks.`
+              : undefined;
     // An rg for a Rust definition: the rg runs, and its result carries the
     // call that replaces the rg-then-read loop (a note, not a block: blocks
     // got reworded around).

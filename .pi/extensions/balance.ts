@@ -55,7 +55,6 @@ export default function balanceExtension(pi: ExtensionAPI) {
       statusClear("check-balance");
       statusRecord("check-balance", "working", `cargo ${args.join(" ")}`);
       const r = await pi.exec("cargo", args, { cwd: root, signal, timeout: TIMEOUT_MS });
-      statusRecord("check-balance", r.code === 0 ? "done" : "error", `cargo ${args.join(" ")}`);
       // Progress lines are noise once the run is over; keep what the bench says about the result.
       const output = `${r.stdout}\n${r.stderr}`
         .split("\n")
@@ -70,6 +69,17 @@ export default function balanceExtension(pi: ExtensionAPI) {
       }
       const offTarget = report.dives?.off_target ?? [];
       const dominated = report.dominated ?? [];
+      // The record outlives the run, so it carries the verdict, not just "ran".
+      statusRecord(
+        "check-balance",
+        r.code === 0 ? "done" : "error",
+        `cargo ${args.join(" ")}`,
+        r.code !== 0
+          ? `failed (exit ${r.code})`
+          : [`${offTarget.length} off target`, dominated.length ? `${dominated.length} dominated` : "", offTarget[0] ? `first ${offTarget[0].build}/${offTarget[0].dive} ${offTarget[0].what}` : ""]
+              .filter(Boolean)
+              .join(" · "),
+      );
       const structuredContent: Static<typeof outputSchema> = {
         ok: r.code === 0,
         check: params.check === true,

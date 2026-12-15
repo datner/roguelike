@@ -35,6 +35,8 @@ type Row = {
   assignee?: string | null;
   steps_done?: number | null;
   steps_total?: number | null;
+  review?: { done?: string | null } | null;
+  block?: { why?: string | null } | null;
 };
 
 /**
@@ -52,13 +54,18 @@ function boardRecord(row: Row): string | undefined {
     return Buffer.from(line.length > max ? `${line.slice(0, max - 1)}…` : line, "utf8").toString("base64");
   };
   const steps = row.steps_total ? `steps ${row.steps_done ?? 0}/${row.steps_total}` : undefined;
-  const msg = [row.status === "review" ? "review" : row.status === "blocked" ? "blocked" : undefined, row.assignee, steps]
-    .filter(Boolean)
-    .join(" · ");
+  // A review or blocked record stays until the owner looks: it carries the
+  // hand-back's own words (what was done, why it stopped), not just the state.
+  const msg =
+    row.status === "review"
+      ? ["review", row.review?.done ?? row.assignee].filter(Boolean).join(" · ")
+      : row.status === "blocked"
+        ? ["blocked", row.block?.why ?? row.assignee].filter(Boolean).join(" · ")
+        : [row.assignee, steps].filter(Boolean).join(" · ");
   const pairs = [`state=${state}`, `id=T${row.number}`];
   if (state === "working" && row.steps_total) pairs.push(`progress=${Math.round((100 * (row.steps_done ?? 0)) / row.steps_total)}`);
   pairs.push(`title=${b64(`T${row.number} ${row.title}`, 120)}`);
-  if (msg) pairs.push(`msg=${b64(msg, 120)}`);
+  if (msg) pairs.push(`msg=${b64(msg, 400)}`);
   return pairs.join(":");
 }
 

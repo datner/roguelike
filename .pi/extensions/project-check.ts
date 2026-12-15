@@ -29,6 +29,20 @@ function report(id: string, state: "working" | "done" | "error", title: string, 
   statusRecord(id, state, title, msg);
 }
 
+/** The run's lasting record: `PASS · 15 steps · 2m14s · slowest clippy 92s` or `FAIL tests, clippy · game/src/x.rs:12 name`. */
+function summary(steps: Step[], seconds: number, killed: string | null): string {
+  const time = seconds >= 60 ? `${Math.floor(seconds / 60)}m${String(seconds % 60).padStart(2, "0")}s` : `${seconds}s`;
+  if (killed) return `${killed === "abort" ? "cancelled" : "timed out"} after ${time}`;
+  const failed = steps.filter((s) => !s.ok);
+  if (failed.length) {
+    const first = failed.flatMap((s) => s.tests ?? [])[0];
+    const site = first ? ` · ${first.file ? `${first.file}:${first.line ?? "?"} ` : ""}${first.name}` : "";
+    return `FAIL ${failed.map((s) => s.name).join(", ")}${site}`;
+  }
+  const slowest = steps.reduce<Step | undefined>((a, s) => (!a || s.seconds > a.seconds ? s : a), undefined);
+  return `PASS · ${steps.length} steps · ${time}${slowest ? ` · slowest ${slowest.name} ${slowest.seconds}s` : ""}`;
+}
+
 /** What a codemode script gets: which steps failed, and each failing test's site. */
 const outputSchema = Type.Object({
   ok: Type.Boolean(),
@@ -211,7 +225,13 @@ export default function projectCheckExtension(pi: ExtensionAPI) {
         throw error;
       });
       const seconds = Math.round((Date.now() - started) / 1000);
-      report("check-run", result.code === 0 && !result.killed ? "done" : "error", `check ${label}`, result.killed ?? `${seconds}s`);
+      const { steps, notes } = parseCheck(result.output);
+      // Step records are live progress only. done/error records outlive the run
+      // until the owner looks, so what stays is one record worth reading: the
+      // verdict, what failed and where, or the slowest step of a pass.
+      for (const id of shown) if (id !== "check-run") statusClear(id);
+      shown.clear();
+      report("check-run", result.code === 0 && !result.killed ? "done" : "error", `check ${label}`, summary(steps, seconds, result.killed));
 
       if (result.killed === "abort") throw new Error(`project_check ${label} was cancelled after ${seconds}s`);
       if (result.killed === "timeout") throw new Error(`project_check ${label} timed out after ${seconds}s`);
@@ -227,7 +247,6 @@ export default function projectCheckExtension(pi: ExtensionAPI) {
         : "";
       const text = `project_check ${label}: ${verdict} in ${seconds}s\n${truncated.content}${notice}`;
 
-      const { steps, notes } = parseCheck(result.output);
       const structuredContent: Static<typeof outputSchema> = {
         ok: result.code === 0,
         args,
