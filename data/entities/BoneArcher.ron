@@ -1,0 +1,18 @@
+// The bone archer (docs/plans/dungeon-identity.md): how do you reach a shooter you cannot walk
+// to? It shoots as a goblin archer does but stands where it is placed (`Holds` with radius 0),
+// behind an arrow slit in a vault. It never backs off, takes cover or breaks.
+// [Claude] draft: the name, the words and every number.
+(
+    inherits: "Dead",
+    components: [
+        Name("bone archer"), // [Claude] draft
+        Appearance(glyph: 'a', fg: (200, 195, 170), bg: (0, 0, 0)), // [Claude] draft: the colours
+        Note("A skeleton in a rotted hood, bow drawn. It shoots from where it stands and never moves from it."), // [Claude] draft
+        Health(current: 8, max: 8), // [Claude] draft
+        Holds(radius: 0), // [Claude] draft
+        Draws,
+        Skills({"Archery": 2, "Bow": 2, "Melee": 1}), // [Claude] draft
+    ],
+    equipment: ["CrudeBow", "Quiver"],
+    techniques: ["Snipe"],
+)

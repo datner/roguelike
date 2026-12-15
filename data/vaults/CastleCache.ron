@@ -1,0 +1,22 @@
+// The cache's Castle twin (docs/plans/finds.md, docs/plans/dungeon-identity.md): three pedestals
+// behind a hollow sentry that keeps its post in the way. Take one and the others crumble.
+// [Claude] draft: the layout, the guard and what is asked of each roll.
+(
+    layout: [
+        "#######",
+        "#1.2.3#",
+        "#.....#",
+        "###,###",
+        "  #S#  ",
+        "  #.#  ",
+    ],
+    things: {
+        '1': (find: (least: "uncommon", tags: ["blade"]), offered: true),
+        '2': (find: (least: "uncommon", tags: ["focus", "charm"]), offered: true),
+        '3': (find: (least: "uncommon", tags: ["tool"]), offered: true),
+        'S': (blueprint: "HollowSentry"),
+    },
+    dungeons: ["Castle"],
+    floors: (2, 11), // [Claude] draft
+    site: Aside,
+)

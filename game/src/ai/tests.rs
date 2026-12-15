@@ -403,25 +403,34 @@ fn a_placed_archer_has_arrows() {
     let data = crate::blueprint::Blueprints::load(&crate::testkit::data())
         .unwrap()
         .with_camp(None);
-    let state = GameState::new(3, data).unwrap();
-    let archer = state
+    let mut state = GameState::new(3, data).unwrap();
+    // The Castle's goblins are thinned (docs/plans/dungeon-identity.md): the Caves keep the archer.
+    let phase = state.phase.clone();
+    crate::dive::go(&mut state, "Caves".into(), phase, 1, 3);
+    let archers: Vec<_> = state
         .world
         .query::<(Entity, &crate::entity::Name)>()
         .iter()
-        .find(|(_, name)| name.0 == "goblin archer")
+        .filter(|(_, name)| name.0 == "goblin archer")
         .map(|(entity, _)| entity)
-        .expect("an archer on the first floor");
-    let arrows = crate::equipment::equipped(&state.world, archer)
-        .into_iter()
-        .filter_map(|(item, _)| {
-            state
-                .world
-                .get::<&crate::entity::Inventory>(item)
-                .ok()
-                .map(|inv| inv.0.len())
-        })
-        .sum::<usize>();
-    assert!((3..=8).contains(&arrows), "{arrows}");
+        .collect();
+    assert!(
+        !archers.is_empty(),
+        "an archer on the third floor of the Caves"
+    );
+    for archer in archers {
+        let arrows = crate::equipment::equipped(&state.world, archer)
+            .into_iter()
+            .filter_map(|(item, _)| {
+                state
+                    .world
+                    .get::<&crate::entity::Inventory>(item)
+                    .ok()
+                    .map(|inv| inv.0.len())
+            })
+            .sum::<usize>();
+        assert!((3..=8).contains(&arrows), "{arrows}");
+    }
 }
 
 #[test]

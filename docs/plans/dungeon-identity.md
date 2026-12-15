@@ -3,7 +3,7 @@ permalink: roguelike/plans/dungeon-identity
 title: dungeon-identity
 type: plan
 status: open
-open_slices: 2
+open_slices: 1
 ---
 
 # Plan: dungeon-identity
@@ -41,7 +41,7 @@ Darkness as a trade (the GDD's "Light grants vision", the Castle's halls with th
 - [decision] **The boar is data only**: `SprintAi`, `TechniqueAi`, `techniques: ["Gore"]`, `Speed(110)`, `Morale`. `Gore` is a new technique blueprint shaped as `Lunge` (`Dash(tiles: 1)`, `Blow`, reach 2) without `Lunge`'s `requires: [Wielding(["Pierce"])]` (a boar wields nothing) and with `riders: [Effect("OffBalance")]`, so its charge lands as an opening; a step off its line answers it. Numbers `[Claude] draft`.
 - [decision] **Rosters** (counts `[Claude] draft`, retuned in slice 6 against `longer-floors`' targets):
   - Caves: as now, plus a cave bear at `Den` from floor 2 (`count: 1`, awake: it holds and does not need to sleep), a boar pair from floor 3 (`per_floor: 1` from 5), a cave ape at `Den` asleep from floor 4.
-  - Castle: goblins cut to one scout and one pack (the oldest visitors pass through); the brute, the archer, the shaman and the single goblins removed; hollow sentries at `Door` (`count: 2, per_floor: 1`), mourners from floor 2 (`count: 1, per_floor: 1` from 4), bone archers only through vaults. Phase natives and the bottom unchanged.
+  - Castle: goblins cut to one scout and one pack (the oldest visitors pass through); the brute, the archer, the shaman and the single goblins removed; hollow sentries at `Door` (built as curves, `[(1, 1), (4, 2), (8, 3)]`), mourners from floor 2 (curve `[(2, 1), (4, 2), (6, 0), (7, 2), (10, 0), (11, 2)]`: the load check wants every floor to change its kinds, so the goblin pack and scout come and go on curves too), bone archers only through vaults. Phase natives and the bottom unchanged.
 - [decision] **Castle vaults** (`dungeons: ["Castle"]`, `[Claude] draft` layouts): `Guardroom` (a room whose one wall toward a corridor is slits, a bone archer behind each of two, the door on the far side; `OnTheWay`), `Ossuary` (a dead-end hall of three mourners and a find; `Aside`), and the cache's Castle twin `CastleCache` (the `Cache` vault with a hollow sentry for its guard in place of a sleeper).
 - [decision] **Every new creature is a hostile in `properties.rs`' `HOSTILES`** so the determinism property drives it, and each gets a bench scenario row in `bench/scenarios.ron` (real blueprints at the offsets their question needs). The gate's "naive-loses, answer-wins" needs a per-creature answer policy the bench lacks; this plan adds the rows and leaves the policy to `fair-builds` (Out of scope).
 - [decision] **Saves**: `Holds`, `Home` and `Unwatched` join `with_components!`'s lists; `Tile::Slit` joins the map's saved tiles; each slice that adds one bumps `SAVE_VERSION` (ADR 0008).
@@ -112,7 +112,7 @@ Writes: `data/entities/Beast.ron`, `data/entities/CaveBear.ron`, `data/entities/
 
 Done when: the load checks and tests pass, `cargo balance` ran and its report is committed, `scripts/check.sh --changed` is green, the slice is marked done and committed.
 
-### 5. The dead in the Castle — open (development)
+### 5. The dead in the Castle — done (development)
 
 Needs: 1, 2, 3
 Task: T32

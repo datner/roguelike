@@ -944,6 +944,63 @@ mod tests {
         }
     }
 
+    /// The Castle's three vaults (docs/plans/dungeon-identity.md) lay on generated Castle floors
+    /// of seeds 1..=20 and populate whole: each is laid somewhere, a bone archer behind its slit
+    /// holds its tile and has arrows, and a floor never comes up empty.
+    #[test]
+    fn the_castles_vaults_lay_and_populate_on_seeds_1_to_20() {
+        let data = crate::blueprint::Blueprints::load(&crate::testkit::data())
+            .unwrap()
+            .with_camp(None);
+        let mut laid = BTreeMap::<String, usize>::new();
+        let mut archers = 0;
+        for seed in 1..=20u64 {
+            for floor in [2u32, 3, 5, 8] {
+                let mut state = crate::state::GameState::new(seed, data.clone()).unwrap();
+                state.vaults.clear();
+                crate::dive::go(&mut state, "Castle".into(), "Stillness".into(), 1, floor);
+                assert!(
+                    !state
+                        .log
+                        .recent(50)
+                        .any(|line| line.contains("floor is empty")),
+                    "seed {seed} floor {floor}"
+                );
+                for placed in &state.vaults {
+                    if ["Guardroom", "Ossuary", "CastleCache"].contains(&placed.key.as_str()) {
+                        *laid.entry(placed.key.clone()).or_default() += 1;
+                    }
+                }
+                let bone: Vec<_> = state
+                    .world
+                    .query::<(hecs::Entity, &crate::entity::Name)>()
+                    .iter()
+                    .filter(|(_, name)| name.0 == "bone archer")
+                    .map(|(entity, _)| entity)
+                    .collect();
+                for archer in bone {
+                    archers += 1;
+                    assert!(state.world.satisfies::<&crate::entity::Home>(archer));
+                    let arrows: usize = crate::equipment::equipped(&state.world, archer)
+                        .into_iter()
+                        .filter_map(|(item, _)| {
+                            state
+                                .world
+                                .get::<&crate::entity::Inventory>(item)
+                                .ok()
+                                .map(|inv| inv.0.len())
+                        })
+                        .sum();
+                    assert!(arrows > 0, "a bone archer with no arrows (seed {seed})");
+                }
+            }
+        }
+        for key in ["Guardroom", "Ossuary", "CastleCache"] {
+            assert!(laid.contains_key(key), "{key} never laid: {laid:?}");
+        }
+        assert!(archers > 0);
+    }
+
     /// The one-armed man's two vaults, as shipped, find a site on every first dive of the
     /// shipped camp's `first_dive`: a dive that drops one would miss its scene.
     #[test]

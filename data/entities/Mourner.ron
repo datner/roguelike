@@ -1,0 +1,15 @@
+// The mourner (docs/plans/dungeon-identity.md): can you keep your eyes on it? It does not move
+// while you see it and closes on you while you do not (`Unwatched`); beside you and unseen it
+// strikes. A door, a corner or smoke gives it its step; keeping it in view, or a shut door and
+// distance, answers it. [Claude] draft: the name, the words and every number.
+(
+    inherits: "Dead",
+    components: [
+        Name("mourner"), // [Claude] draft
+        Appearance(glyph: 'm', fg: (190, 190, 205), bg: (0, 0, 0)), // [Claude] draft: the colours
+        Note("A bowed figure in rags, face turned from the light. It does not move while you watch it."), // [Claude] draft
+        Health(current: 10, max: 10), // [Claude] draft
+        Melee(min: 2, max: 5), // [Claude] draft
+        Unwatched(range: 8), // [Claude] draft
+    ],
+)

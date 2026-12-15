@@ -1,0 +1,18 @@
+// A guardroom (docs/plans/dungeon-identity.md): the one wall toward the corridor is arrow slits,
+// a bone archer behind two of them, the door on the far side. You are shot at in the corridor and
+// cannot walk through; go round to the door. [Claude] draft: the name, the layout and the floors.
+(
+    layout: [
+        "#=#=#=#",
+        "#a.a..#",
+        "#.....#",
+        "#.....#",
+        "###.###",
+    ],
+    things: {
+        'a': (blueprint: "BoneArcher"),
+    },
+    dungeons: ["Castle"],
+    floors: (2, 11), // [Claude] draft
+    site: OnTheWay,
+)

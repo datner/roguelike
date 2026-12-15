@@ -1,0 +1,23 @@
+// An ossuary (docs/plans/dungeon-identity.md): a dead-end hall of bones and three mourners that
+// stand still while watched, with a find at the far end. [Claude] draft: the name, the layout,
+// the mourners and the find.
+(
+    layout: [
+        "#########",
+        "#...$...#",
+        "#.m...m.#",
+        "#...b...#",
+        "#...m...#",
+        "####.####",
+        "   #.#   ",
+    ],
+    things: {
+        '$': (find: (least: "uncommon", tags: ["blade", "focus", "charm", "tool"])), // [Claude] draft
+        'b': (blueprint: "GoblinBone"),
+        'm': (blueprint: "Mourner"),
+    },
+    dungeons: ["Castle"],
+    floors: (3, 11), // [Claude] draft
+    rarity: "uncommon", // [Claude] draft
+    site: Aside,
+)

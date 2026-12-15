@@ -1,0 +1,13 @@
+// The restless dead (docs/bible.md, Those below; docs/plans/dungeon-identity.md): those who died
+// below and did not stay down. They do not sleep, flee, rally or yield, so this base carries no
+// `Sleeps`, `Morale`, `Rallies` or `Yields`, and resists nothing. Their traces family is `Dead`
+// (data/telling/traces/Dead.ron). [Claude] draft: the eyes and every other word and number.
+(
+    inherits: "Humanoid",
+    components: [
+        Name("the dead"), // [Claude] draft
+        Appearance(glyph: 'd', fg: (170, 175, 160), bg: (0, 0, 0)), // [Claude] draft: the colours
+        Hostile,
+        Eyes(dark: 8, clear: 11, far: 16), // [Claude] draft
+    ],
+)

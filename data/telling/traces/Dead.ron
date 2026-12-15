@@ -1,0 +1,68 @@
+// What a visitor notices of the dead on reaching a floor. A trace that says the noun is marked
+// `names`.
+// [Claude]: not yet passed by the owner.
+//
+// Same rules as `_.ron`: present, an observation, no conclusion; no digit, no full stop.
+[
+    // The dead are here.
+    (id: "dead-dw-boots", fact: Dwellers, role: Headline, form: Sentence, tone: Flat,
+        text: "A pair of boots stands in the dust, side by side, as if set down"),
+    (id: "dead-dw-cloth", fact: Dwellers, role: Headline, form: Sentence, tone: Gentle,
+        text: "Strips of grey cloth lie in a line along the wall"),
+    (id: "dead-dw-chill", fact: Dwellers, role: Headline, form: Sentence, tone: Hard,
+        text: "The air over the floor is colder than the air beside it"),
+    (id: "dead-dw-dead", fact: Dwellers, role: Headline, form: Sentence, tone: Flat,
+        text: "The dead walk here, and have for a long time", names: true),
+
+    (id: "dead-dw-a-boots", fact: Dwellers, role: Aside, form: Clause, tone: Flat,
+        text: "a pair of boots stands in the dust, side by side"),
+    (id: "dead-dw-a-cloth", fact: Dwellers, role: Aside, form: Phrase, tone: Gentle,
+        text: ", and strips of grey cloth along the wall"),
+    (id: "dead-dw-a-chill", fact: Dwellers, role: Aside, form: Phrase, tone: Hard,
+        text: ", and a cold that lies over the floor"),
+
+    // Some are asleep.
+    (id: "dead-sl-still", fact: Sleeping, role: Headline, form: Sentence, tone: Flat,
+        text: "Something stands in the dark and does not stir"),
+    (id: "dead-sl-hush", fact: Sleeping, role: Headline, form: Sentence, tone: Gentle,
+        text: "A hush hangs here, the kind that is kept"),
+    (id: "dead-sl-post", fact: Sleeping, role: Headline, form: Sentence, tone: Hard,
+        text: "A shape at a doorway has not moved, and does not breathe"),
+
+    (id: "dead-sl-a-still", fact: Sleeping, role: Aside, form: Clause, tone: Flat,
+        text: "something stands in the dark and does not stir"),
+    (id: "dead-sl-a-hush", fact: Sleeping, role: Aside, form: Phrase, tone: Gentle,
+        text: ", and a hush that is kept"),
+    (id: "dead-sl-a-post", fact: Sleeping, role: Aside, form: Phrase, tone: Hard,
+        text: ", and a shape at a doorway that does not breathe"),
+
+    // Some are awake.
+    (id: "dead-ro-rasp", fact: Roaming, role: Headline, form: Sentence, tone: Hard,
+        text: "A dry rasp of cloth on stone, somewhere out of sight"),
+    (id: "dead-ro-dust", fact: Roaming, role: Headline, form: Sentence, tone: Flat,
+        text: "Dust lies swept in a path across the hall"),
+    (id: "dead-ro-click", fact: Roaming, role: Headline, form: Sentence, tone: Flat,
+        text: "A slow click of bone, then nothing"),
+
+    (id: "dead-ro-a-rasp", fact: Roaming, role: Aside, form: Clause, tone: Hard,
+        text: "cloth rasps on stone out of sight"),
+    (id: "dead-ro-a-dust", fact: Roaming, role: Aside, form: Phrase, tone: Flat,
+        text: ", and the dust is swept in a path"),
+    (id: "dead-ro-a-click", fact: Roaming, role: Aside, form: Phrase, tone: Flat,
+        text: ", and a slow click of bone"),
+
+    // They live on no floor above.
+    (id: "dead-ne-cold", fact: New, role: Headline, form: Sentence, tone: Hard,
+        text: "A cold hangs here that the floors above did not have"),
+    (id: "dead-ne-marks", fact: New, role: Headline, form: Sentence, tone: Flat,
+        text: "Old marks of a vigil scar the stone, new to the eye"),
+    (id: "dead-ne-quiet", fact: New, role: Headline, form: Sentence, tone: Gentle,
+        text: "The quiet here is not the quiet of the floors above"),
+
+    (id: "dead-ne-a-cold", fact: New, role: Aside, form: Clause, tone: Hard,
+        text: "the cold is not one the floors above had"),
+    (id: "dead-ne-a-marks", fact: New, role: Aside, form: Phrase, tone: Flat,
+        text: ", and marks of a vigil scar the stone"),
+    (id: "dead-ne-a-quiet", fact: New, role: Aside, form: Clause, tone: Gentle,
+        text: "the quiet is not that of the floors above"),
+]

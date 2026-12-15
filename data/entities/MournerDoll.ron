@@ -1,0 +1,10 @@
+// The mourner as a doll (docs/plans/dungeon-identity.md, slice 5): its blows in a doll's health
+// pool that never breaks. It closes only while unseen, so the scenario reads the fight it brings
+// once it arrives. [Claude] draft
+(
+    inherits: "Mourner",
+    components: [
+        Name("mourner doll"),
+        Health(current: 1000000, max: 1000000),
+    ],
+)

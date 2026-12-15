@@ -1,0 +1,10 @@
+// The bone archer as a doll (docs/plans/dungeon-identity.md, slice 5): its bow in a doll's health
+// pool that never breaks, so the scenario reads what its arrows cost in the open. Its quiver is
+// stocked by the bench (`balance::place`). [Claude] draft
+(
+    inherits: "BoneArcher",
+    components: [
+        Name("bone archer doll"),
+        Health(current: 1000000, max: 1000000),
+    ],
+)

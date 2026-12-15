@@ -124,6 +124,12 @@ impl GameState {
             if thing.asleep && self.world.satisfies::<&crate::entity::Sleeps>(spawned) {
                 self.give(spawned, crate::entity::Dozing);
             }
+            // A shooter a vault places (the bone archer behind its slit) needs arrows as an
+            // encounter's does; drawn only for one, so a floor without it is as it was.
+            if !self.quivers_of(spawned).is_empty() {
+                let arrows = self.rngs.spawn.random_range(crate::state::CREATURE_ARROWS);
+                self.stock_quivers_of(spawned, arrows)?;
+            }
         }
         Ok(())
     }

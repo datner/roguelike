@@ -33,4 +33,9 @@
     // tiles off, and a boar charges from six. [Claude] draft
     (name: "One cave bear, three tiles away", dolls: [("CaveBearDoll", (3, 0))]),
     (name: "One boar, six tiles away", dolls: [("BoarDoll", (6, 0))]),
+    // The dead of the Castle (docs/plans/dungeon-identity.md, slice 5): a sentry two tiles off
+    // (a door tile is not expressible), a mourner and a bone archer five off in the open. [Claude] draft
+    (name: "One hollow sentry, two tiles away", dolls: [("HollowSentryDoll", (2, 0))]),
+    (name: "One mourner, five tiles away", dolls: [("MournerDoll", (5, 0))]),
+    (name: "One bone archer, five tiles away", dolls: [("BoneArcherDoll", (5, 0))]),
 ]

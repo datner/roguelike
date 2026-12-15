@@ -1,0 +1,10 @@
+// The hollow sentry as a doll (docs/plans/dungeon-identity.md, slice 5): its blows in a doll's
+// health pool that never breaks, so the scenario reads what a fair fight at its post costs.
+// [Claude] draft
+(
+    inherits: "HollowSentry",
+    components: [
+        Name("hollow sentry doll"),
+        Health(current: 1000000, max: 1000000),
+    ],
+)

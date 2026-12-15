@@ -1,0 +1,16 @@
+// The hollow sentry (docs/plans/dungeon-identity.md): do you need to pass its door? It keeps its
+// post: it fights what comes within its ground, never breaks, and walks back when you leave.
+// [Claude] draft: the name, the words and every number.
+(
+    inherits: "Dead",
+    components: [
+        Name("hollow sentry"), // [Claude] draft
+        Appearance(glyph: 'S', fg: (150, 160, 170), bg: (0, 0, 0)), // [Claude] draft: the colours
+        Note("A mail-clad shape, hollow beneath the helm. It stands where it was told to and goes back to it."), // [Claude] draft
+        Health(current: 16, max: 16), // [Claude] draft
+        Melee(min: 2, max: 4), // [Claude] draft
+        Holds(radius: 3), // [Claude] draft
+        Skills({"Melee": 2, "Sword": 1, "Slash": 1}), // [Claude] draft
+    ],
+    equipment: ["RustyKnife"], // [Claude] draft
+)
