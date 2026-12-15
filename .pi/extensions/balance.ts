@@ -1,5 +1,5 @@
 /**
- * balance: `cargo balance`, the indicator run (~20 s) after changing numbers.
+ * balance: `cargo balance`, the indicator run (~100 s) after changing numbers.
  * It rewrites bench/report.*; this tool then reads report.json for the numbers
  * off target, which agents grepped out of report.md row by row (session audit,
  * Dec 2026). The model gets what moved and the off-target rows; a codemode
@@ -11,11 +11,19 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type, type Static } from "typebox";
+import { withHeavyLock } from "./lib/heavy-lock.ts";
 import { statusClear, statusRecord } from "./lib/rex-status.ts";
 
 const TIMEOUT_MS = 10 * 60_000;
 /** Off-target rows the model reads inline; a script gets all of them. */
 const SHOWN = 25;
+/**
+ * A builder's bench runs per session. T40 ran it 17 times and T13 14, each
+ * ~100 s, nudging a number and rerunning to see if a target landed: a search
+ * by trial that the plan's targets, the report and a decision would settle.
+ */
+const BUILDER_RUNS = 3;
+let builderRuns = 0;
 
 const OffTarget = Type.Object({
   build: Type.String(),
@@ -47,14 +55,23 @@ export default function balanceExtension(pi: ExtensionAPI) {
       check: Type.Optional(Type.Boolean({ description: "Compare with the committed report; write nothing." })),
     }),
     outputSchema,
-    async execute(_id, params, signal, _update, ctx) {
+    async execute(_id, params, signal, onUpdate, ctx) {
       const top = await pi.exec("git", ["rev-parse", "--show-toplevel"], { cwd: ctx.cwd, signal });
       const root = top.stdout.trim();
       if (top.code !== 0 || !root) throw new Error("balance needs a git workspace");
       const args = ["balance", ...(params.check ? ["--check"] : [])];
+      if (process.env.RL_TASK && ++builderRuns > BUILDER_RUNS)
+        throw new Error(
+          `bench run ${builderRuns} this slice, past ${BUILDER_RUNS}: the bench is a check, not a search. Set the numbers from the plan's targets and the last report, run it once more only after that change, or block with the tsk tool (why: the number that will not land, options: the values you would try).`,
+        );
       statusClear("check-balance");
       statusRecord("check-balance", "working", `cargo ${args.join(" ")}`);
-      const r = await pi.exec("cargo", args, { cwd: root, signal, timeout: TIMEOUT_MS });
+      const r = await withHeavyLock(
+        `cargo ${args.join(" ")}`,
+        signal,
+        (line) => onUpdate?.({ content: [{ type: "text", text: line }], details: {} }),
+        () => pi.exec("cargo", args, { cwd: root, signal, timeout: TIMEOUT_MS }),
+      );
       // Progress lines are noise once the run is over; keep what the bench says about the result.
       const output = `${r.stdout}\n${r.stderr}`
         .split("\n")

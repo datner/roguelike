@@ -20,6 +20,7 @@ import {
 import { StringEnum } from "@earendil-works/pi-ai";
 import { Type, type Static } from "typebox";
 import { parseCheck, Step } from "./lib/check-output.ts";
+import { withHeavyLock } from "./lib/heavy-lock.ts";
 import { segment, statusClear, statusRecord } from "./lib/rex-status.ts";
 
 /** Rex child ids this session has written, cleared when the next run starts. */
@@ -218,9 +219,15 @@ export default function projectCheckExtension(pi: ExtensionAPI) {
       for (const step of params.steps ?? []) {
         if (!(GROUPS as readonly string[]).includes(String(step))) report(`check-${segment(String(step))}`, "working", String(step));
       }
-      const result = await runCheck(root, args, signal, (tail) => {
-        onUpdate?.({ content: [{ type: "text", text: `checking ${label}…\n${tail}` }], details: {} });
-      }).catch((error: unknown) => {
+      const result = await withHeavyLock(
+        `check ${label}`,
+        signal,
+        (line) => onUpdate?.({ content: [{ type: "text", text: line }], details: {} }),
+        () =>
+          runCheck(root, args, signal, (tail) => {
+            onUpdate?.({ content: [{ type: "text", text: `checking ${label}…\n${tail}` }], details: {} });
+          }),
+      ).catch((error: unknown) => {
         report("check-run", "error", `check ${label}`, "failed to run");
         throw error;
       });

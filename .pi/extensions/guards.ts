@@ -113,6 +113,8 @@ const MAIN_NUDGE = 10;
  * tool's own guidelines said to delegate; nothing in their loop pointed at it.
  */
 const BUILDER_STREAK = 8;
+/** Heavy runs that have a tool; `cargo balance --full` stays bash (a report, not a check). */
+const HEAVY_BASH = /(?:^|[;&|(]\s*)((?:cargo\s+(?:test|nextest)\b|cargo\s+balance\b(?![^;&|]*--full)|(?:\.\/)?scripts\/check\.sh\b))/m;
 /**
  * A builder's project edits with no tick before a note asks for one. T32 and
  * T43 ticked every step in one call at hand-back (handback refuses unticked
@@ -339,6 +341,20 @@ export default function guardsExtension(pi: ExtensionAPI) {
       const found = await tierOf(root);
       tier = found?.tier;
       task = found?.task;
+    }
+    // Heavy runs go through their tools, which queue on one machine-wide lock
+    // (lib/heavy-lock.ts) and return failures, not logs. Through bash, builders
+    // ran the whole game suite again and again to grep a failure (T39: twelve
+    // ~45 s runs) and benches beside each other at twice the time.
+    if (isToolCallEventType("bash", event)) {
+      const heavy = HEAVY_BASH.exec(event.input.command)?.[1];
+      if (heavy)
+        return {
+          block: true,
+          reason: why(
+            `Blocked: ${heavy.trim()} in bash. Use the tool: cargo_test (package, filter: one failing test, never the whole suite again), balance, or project_check (mode changed, or steps). They queue so only one heavy run uses this machine at a time.`,
+          ),
+        };
     }
     if (tier) {
       const command = isToolCallEventType("bash", event) ? event.input.command.trim() : "";

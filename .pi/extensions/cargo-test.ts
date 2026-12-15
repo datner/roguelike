@@ -10,6 +10,7 @@ import path from "node:path";
 import { DEFAULT_MAX_LINES, truncateTail, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type, type Static } from "typebox";
 import { parseTests, TestFailure } from "./lib/check-output.ts";
+import { withHeavyLock } from "./lib/heavy-lock.ts";
 
 const TIMEOUT_MS = 20 * 60_000;
 /** A build that fails without a parseable error still shows why, from its tail. */
@@ -44,7 +45,7 @@ export default function cargoTestExtension(pi: ExtensionAPI) {
     ],
     parameters,
     outputSchema,
-    async execute(_id, params, signal, _update, ctx) {
+    async execute(_id, params, signal, onUpdate, ctx) {
       for (const [key, value] of [["package", params.package], ["filter", params.filter]] as const) {
         if (value !== undefined && !NAME.test(value)) throw new Error(`${key} '${value}' is not a crate or test name`);
       }
@@ -53,7 +54,12 @@ export default function cargoTestExtension(pi: ExtensionAPI) {
       else args.push("--workspace");
       if (params.filter) args.push(params.filter);
       if (params.exact) args.push("--", "--exact");
-      const r = await pi.exec("cargo", args, { cwd: ctx.cwd, signal, timeout: TIMEOUT_MS });
+      const r = await withHeavyLock(
+        `cargo ${args.join(" ")}`,
+        signal,
+        (line) => onUpdate?.({ content: [{ type: "text", text: line }], details: {} }),
+        () => pi.exec("cargo", args, { cwd: ctx.cwd, signal, timeout: TIMEOUT_MS }),
+      );
       const output = `${r.stdout}\n${r.stderr}`;
       const run = parseTests(output);
       const ok = r.code === 0;
