@@ -8,8 +8,8 @@
         Name("mourner"), // [Claude] draft
         Appearance(glyph: 'm', fg: (190, 190, 205), bg: (0, 0, 0)), // [Claude] draft: the colours
         Note("A bowed figure in rags, face turned from the light. It does not move while you watch it."), // [Claude] draft
-        Health(current: 10, max: 10), // [Claude] draft
-        Melee(min: 2, max: 5), // [Claude] draft
+        Health(current: 8, max: 8), // [Claude] draft
+        Melee(min: 2, max: 4), // [Claude] draft
         Unwatched(range: 8), // [Claude] draft
     ],
 )

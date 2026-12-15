@@ -34,8 +34,8 @@
         (members: [(blueprint: "GoblinScout")], count: [(1, 1), (4, 0), (5, 1), (8, 0), (9, 1), (12, 0)]),
         // The dead hold the halls: a sentry keeps each door it was set at, a mourner comes
         // from the second floor, and bone archers stand only in vaults.
-        (members: [(blueprint: "HollowSentry")], count: [(1, 1), (4, 2), (8, 3)], at: Door),
-        (members: [(blueprint: "Mourner")], count: [(2, 1), (4, 2), (6, 0), (7, 2), (10, 0), (11, 2)]),
+        (members: [(blueprint: "HollowSentry")], count: [(1, 1), (5, 2), (9, 3)], at: Door),
+        (members: [(blueprint: "Mourner")], count: [(2, 1), (4, 1), (6, 0), (7, 1), (10, 0), (11, 1)]),
         // Each phase's natives (docs/plans/phases.md).
         (members: [(blueprint: "EmberImp")], count: 1, phases: ["Embers"]),
         (members: [(blueprint: "RimeWisp", count: 2)], count: 1, phases: ["Rime"]),

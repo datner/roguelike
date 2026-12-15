@@ -2,8 +2,8 @@
 permalink: roguelike/plans/dungeon-identity
 title: dungeon-identity
 type: plan
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 
 # Plan: dungeon-identity
@@ -128,7 +128,9 @@ Writes: `data/entities/Dead.ron`, `data/entities/HollowSentry.ron`, `data/entiti
 
 Done when: the load checks and tests pass, `cargo balance` ran and its report is committed, `scripts/check.sh --changed` is green, the slice is marked done and committed.
 
-### 6. Rosters tuned — open (development)
+### 6. Rosters tuned — done (development)
+
+- [decision] **Castle roster, tuned (slice 6):** hollow sentry health 16→12, melee 2–4→2–3, curve `[(1, 1), (5, 2), (9, 3)]` (was 4, 8); mourner health 10→8, melee 2–5→2–4, curve `[(2, 1), (4, 1), (6, 0), (7, 1), (10, 0), (11, 1)]` (was `(4, 2)`, `(7, 2)`, `(11, 2)`). Result: no new creature is a top killer by more than twice the next in any Castle row (mourner 4 vs goblin 2 for the careful pit fighter is the widest; sentry 8 vs archer 6 for the careful duelist). The Caves are not touched here (moved to `strata` slice 4); the survival targets are Caves floor-3 rows and did not move. Keypresses per floor in the Castle stay under target as `longer-floors` left them (goes to `fair-builds`).
 
 Needs: 4, 5
 
