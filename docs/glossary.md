@@ -32,6 +32,7 @@ you which meaning keeps the bare word. Each entry is one `- [term] **word** — 
 - [term] **tile** — a terrain kind on the map (`map::Tile`). A `Cell` is what the game draws, not terrain.
 - [term] **ember** — a small warm point a light source sheds that rises a tile or two and fades; drawn by `gui` as a pure function of the source's `SpawnSeq` and the motion clock (`Layers.flames` says where the sources are), never state
 - [term] **ground look** — the still glyph and shade a floor, wall or chasm tile draws at, from the map and a hash of its position (`game::surface`; the `terrain-look` plan). Say: not "texture"; the moving ground (water, grass, dust) is `gui`'s.
+- [term] **fill glyph** — a box-drawing, block or Legacy Computing glyph, which the map stretches to cover its whole tile so neighbours join; every other glyph stays centred at its own width (`map_view::fills`; the `wall-fill` plan). Say: not "tile glyph".
 - [term] **floor** — one generated map of a dungeon, visited during a dive. Say: "level" is for skills and attunement, never a floor; a floor's place in its dungeon is its "depth".
 - [term] **dungeon** — a themed set of floors, one RON file (`dungeon::Dungeon`).
 - [term] **bottom** — a dungeon's last floor (`Dungeon::is_bottom`). Its spawn entries carry `bottom: true` and place there only (the `bottoms` plan).
