@@ -130,7 +130,7 @@ mod tests {
     use crate::state::tests::bare_state_with;
 
     fn data() -> Blueprints {
-        Blueprints::load(&crate::testkit::data()).unwrap()
+        crate::testkit::blueprints()
     }
 
     fn health(state: &GameState) -> (i32, i32) {

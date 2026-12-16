@@ -149,7 +149,7 @@ mod tests {
     use crate::view::{ItemRef, inventory_view};
 
     fn data() -> Blueprints {
-        Blueprints::load(&crate::testkit::data()).unwrap()
+        crate::testkit::blueprints()
     }
 
     fn learner(levels: &[(&str, u32)]) -> GameState {

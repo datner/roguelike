@@ -89,7 +89,7 @@ mod tests {
     use crate::spawn::Spawn;
 
     fn state() -> GameState {
-        let blueprints = Blueprints::load(&crate::testkit::data()).unwrap();
+        let blueprints = crate::testkit::blueprints();
         GameState::new(1, blueprints).unwrap()
     }
 

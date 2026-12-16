@@ -2,8 +2,8 @@
 permalink: roguelike/plans/content-load
 title: content-load
 type: plan
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 
 # Plan: content loads in one phase
@@ -63,7 +63,7 @@ Writes: `game/src/{skill,damage_type,discovery,spark,thought,explain,tiles,origi
 
 Done when: `ast-grep run` of each Scout pattern finds nothing in `game/src` outside `content.rs`, `save.rs` and tests; every existing test passes unchanged in meaning; `scripts/check.sh --changed` and `scripts/check.sh full` (the nudge) are green; the slice is marked done and committed.
 
-### 3. Tests share one load — open (mechanical)
+### 3. Tests share one load — done (mechanical)
 
 Needs: 2
 Scout: `scripts/item.sh --range data blueprints game/src/testkit.rs game/src/properties.rs`; `ast-grep run -l rust -p 'Blueprints::load(&crate::testkit::data())' game/src`; `ast-grep run -l rust -p 'Blueprints::load(&testkit::data())' game/src`; `ast-grep run -l rust -p 'Blueprints::load($P)' game/src`

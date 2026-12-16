@@ -443,7 +443,7 @@ mod tests {
     /// same kinds.
     #[test]
     fn the_shipped_table_lists_every_item() {
-        let blueprints = Blueprints::load(&crate::testkit::data()).expect("content loads");
+        let blueprints = crate::testkit::blueprints();
         let listed: BTreeSet<_> = blueprints
             .finds()
             .iter()
@@ -602,7 +602,7 @@ mod tests {
 
     #[test]
     fn a_signature_find_taken_apart_teaches_its_recipe() {
-        let blueprints = Blueprints::load(&crate::testkit::data()).expect("content loads");
+        let blueprints = crate::testkit::blueprints();
         let mut seen = 0;
         for def in blueprints.finds().iter().filter(|def| def.recipe.is_some()) {
             let name = def.recipe.as_deref().unwrap_or_default();

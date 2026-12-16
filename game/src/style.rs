@@ -627,7 +627,7 @@ mod tests {
     use crate::view::inventory_view;
 
     fn data() -> Blueprints {
-        Blueprints::load(&crate::testkit::data()).unwrap()
+        crate::testkit::blueprints()
     }
 
     /// The player as a learner at these levels, with a rapier in hand and the

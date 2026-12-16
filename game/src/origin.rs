@@ -204,10 +204,6 @@ mod tests {
     use super::*;
     use crate::state::tests::test_blueprints;
 
-    fn data() -> std::path::PathBuf {
-        crate::testkit::data()
-    }
-
     fn origin(key: &str, blueprint: &str) -> OriginDef {
         OriginDef {
             key: key.into(),
@@ -221,7 +217,7 @@ mod tests {
 
     #[test]
     fn the_shipped_origins_load_and_the_first_is_the_default() {
-        let blueprints = Blueprints::load(&data()).unwrap();
+        let blueprints = crate::testkit::blueprints();
         let first = blueprints.origins().first().unwrap().clone();
         let state = GameState::new(3, blueprints).unwrap();
         assert_eq!(
@@ -269,7 +265,7 @@ mod tests {
     /// The shipped content plus "Bare": the bare `Player`, knowing fencing
     /// and bow dancing and following fencing.
     fn with_bare() -> Blueprints {
-        let blueprints = Blueprints::load(&data()).unwrap().with_camp(None);
+        let blueprints = crate::testkit::blueprints().with_camp(None);
         let mut origins = blueprints.origins().to_vec();
         let mut bare = origin("Bare", "Player");
         bare.styles = vec!["Fencing".into(), "BowDancing".into()];
@@ -367,7 +363,7 @@ mod tests {
             crate::rng::Rngs::new(1, 1),
             crate::map::tests::room(),
             Position { x: 1, y: 1 },
-            Blueprints::load(&data()).unwrap(),
+            crate::testkit::blueprints(),
             Some(origin),
         )
         .unwrap()
@@ -393,7 +389,7 @@ mod tests {
     /// Every origin starts with exactly what its blueprint and its entry in
     /// `origins.ron` declare: compared with the data, so content can change.
     fn each_origin_starts_as_described() {
-        let blueprints = Blueprints::load(&data()).unwrap();
+        let blueprints = crate::testkit::blueprints();
         let the = |name: &str| {
             let noun = blueprints.get(name).and_then(|b| b.noun()).unwrap();
             format!("the {noun}")

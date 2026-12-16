@@ -803,7 +803,6 @@ mod tests {
 #[cfg(test)]
 mod openings {
     use super::*;
-    use crate::blueprint::Blueprints;
     use crate::combat::CERTAIN;
     use crate::command::Attack;
     use crate::entity::{Deflect, Melee, OffBalance, Rider};
@@ -815,7 +814,7 @@ mod openings {
 
     /// The real content, the player at (1, 1).
     fn state() -> GameState {
-        let data = Blueprints::load(&crate::testkit::data()).unwrap();
+        let data = crate::testkit::blueprints();
         bare_state_with(data)
     }
 

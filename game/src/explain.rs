@@ -354,7 +354,7 @@ mod tests {
 
     #[test]
     fn every_style_and_proficiency_resolves_by_its_noun() {
-        let blueprints = Blueprints::load(&crate::testkit::data()).unwrap();
+        let blueprints = crate::testkit::blueprints();
         let mut seen = 0;
         for (_, blueprint) in blueprints.all() {
             let held = blueprint.style.is_some()
@@ -375,7 +375,7 @@ mod tests {
 
     #[test]
     fn a_thought_naming_its_own_skill_is_a_fault() {
-        let blueprints = Blueprints::load(&crate::testkit::data()).unwrap();
+        let blueprints = crate::testkit::blueprints();
         let mut def = ThoughtsDef::default();
         let mut written = BTreeMap::new();
         written.insert("Dodge".to_string(), "My dodge is sharper now.".to_string());

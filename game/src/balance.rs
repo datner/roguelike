@@ -981,7 +981,7 @@ mod tests {
     use crate::entity::{Energy, Name};
 
     fn data() -> Blueprints {
-        Blueprints::load(&crate::testkit::data()).unwrap()
+        crate::testkit::blueprints()
     }
 
     fn build(equipment: &[&str], skills: &[(&str, u32)]) -> Build {

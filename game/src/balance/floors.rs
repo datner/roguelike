@@ -1113,7 +1113,7 @@ mod tests {
     use crate::entity::Health;
 
     fn data() -> Blueprints {
-        Blueprints::load(&crate::testkit::data()).unwrap()
+        crate::testkit::blueprints()
     }
 
     fn bumper() -> Build {

@@ -823,7 +823,7 @@ pub(crate) mod tests {
 
     #[test]
     fn every_floor_of_the_caves_changes_its_kinds() {
-        let blueprints = Blueprints::load(&crate::testkit::data()).unwrap();
+        let blueprints = crate::testkit::blueprints();
         let caves = blueprints.dungeon("Caves").expect("the caves ship");
         check_floors_change(caves, &blueprints).unwrap();
     }
@@ -1050,7 +1050,7 @@ pub(crate) mod tests {
     /// unnamed scatter picks from, which the find table lists exactly (`find::tests`).
     #[test]
     fn shipped_relics_are_never_scattered_at_random() {
-        let blueprints = Blueprints::load(&crate::testkit::data()).expect("content loads");
+        let blueprints = crate::testkit::blueprints();
         let items = blueprints.items();
         let mut seen = 0;
         for (_, dungeon) in blueprints.dungeons() {

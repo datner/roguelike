@@ -398,7 +398,7 @@ mod tests {
     use crate::testkit::{last_log, thing};
 
     fn data() -> Blueprints {
-        Blueprints::load(&crate::testkit::data()).unwrap()
+        crate::testkit::blueprints()
     }
 
     /// The player as a learner at these levels.

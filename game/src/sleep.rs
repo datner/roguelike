@@ -244,7 +244,6 @@ pub(crate) fn register(registry: &mut EventRegistry) {
 mod tests {
     use super::*;
     use crate::ai;
-    use crate::blueprint::Blueprints;
     use crate::combat;
     use crate::command::DamageCause;
     use crate::command::{Attack, Wait};
@@ -264,7 +263,7 @@ mod tests {
 
     /// The real content's goblin and effects, the player at (1, 1).
     fn state() -> GameState {
-        let data = Blueprints::load(&crate::testkit::data()).unwrap();
+        let data = crate::testkit::blueprints();
         let mut state = bare_state_with(data);
         see_everything(&mut state);
         state

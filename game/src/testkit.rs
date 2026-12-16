@@ -30,6 +30,29 @@ pub(crate) fn data() -> std::path::PathBuf {
     )
 }
 
+/// The full `Content` of `data()`, read from disk once per test binary and cloned (cheap: the
+/// tables are shared), so a test that needs the content never reloads it.
+pub(crate) fn content() -> crate::content::Content {
+    static LOADED: std::sync::OnceLock<crate::content::Content> = std::sync::OnceLock::new();
+    LOADED
+        .get_or_init(|| {
+            crate::content::Loader::all()
+                .load(&crate::content::Dir::new(data()))
+                .expect("the test content loads")
+        })
+        .clone()
+}
+
+/// The `Blueprints` of `content()`, built once per test binary and cloned.
+pub(crate) fn blueprints() -> crate::blueprint::Blueprints {
+    static BUILT: std::sync::OnceLock<crate::blueprint::Blueprints> = std::sync::OnceLock::new();
+    BUILT
+        .get_or_init(|| {
+            crate::blueprint::Blueprints::from_content(&content()).expect("the test content builds")
+        })
+        .clone()
+}
+
 /// The seeds a sweep over shipped first dives runs: a few in the default test step, all fifty
 /// under `scripts/nudge.sh` (which sets `ROGUELIKE_TEST_DATA`). Why: a fifty-seed dive sweep
 /// takes about a minute in debug, and the slow step is where slow sweeps belong.
@@ -1001,9 +1024,7 @@ mod tests {
 
     #[test]
     fn a_style_part_skips_what_does_not_follow_its_skill() {
-        let mut state = bare_state_with(
-            crate::blueprint::Blueprints::load(&data()).expect("the content loads"),
-        );
+        let mut state = bare_state_with(crate::testkit::blueprints());
         let skills = state.blueprints.skills();
         let fencing = skills.id("Fencing").expect("a style skill");
         let bow_dancing = skills.id("Bow dancing").expect("another");

@@ -668,7 +668,7 @@ mod tests {
     use crate::damage::Damage;
 
     fn pit_fighter() -> GameState {
-        let data = Blueprints::load(&crate::testkit::data()).unwrap();
+        let data = crate::testkit::blueprints();
         GameState::new_as(1, data, Some("PitFighter")).unwrap()
     }
 
@@ -901,7 +901,7 @@ mod tests {
     }
 
     fn data() -> Blueprints {
-        Blueprints::load(&crate::testkit::data()).unwrap()
+        crate::testkit::blueprints()
     }
 
     /// A life that left `stash` at camp and died on a floor with `gear`.

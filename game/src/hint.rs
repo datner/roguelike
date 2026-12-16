@@ -189,7 +189,6 @@ mod tests {
     use hecs::Entity;
 
     use super::*;
-    use crate::blueprint::Blueprints;
     use crate::command::Command;
     use crate::entity::{Dozing, Material, Telegraph};
     use crate::state::tests::{bare_state, bare_state_with};
@@ -354,7 +353,7 @@ mod tests {
 
     #[test]
     fn a_discovery_fires_and_a_proficiency_only_when_one_is_gained() {
-        let data = Blueprints::load(&crate::testkit::data()).unwrap();
+        let data = crate::testkit::blueprints();
         let mut state = bare_state_with(data);
         teach(&mut state, &[Trigger::Discovery, Trigger::Proficiency]);
         let player = state.player;
@@ -381,7 +380,7 @@ mod tests {
 
     #[test]
     fn a_lineages_next_character_starts_having_seen_what_the_last_one_did() {
-        let data = Blueprints::load(&crate::testkit::data()).unwrap();
+        let data = crate::testkit::blueprints();
         let blueprints = data.with_hints(own(&[Trigger::ArrivalHome]));
         let mut first = GameState::new_in_lineage(1, blueprints.clone(), None, &[]).unwrap();
         fire(&mut first, Trigger::ArrivalHome);
@@ -415,7 +414,7 @@ mod tests {
 
     #[test]
     fn the_hints_seen_survive_a_save_and_load() {
-        let data = Blueprints::load(&crate::testkit::data()).unwrap();
+        let data = crate::testkit::blueprints();
         let blueprints = data.with_hints(own(&[Trigger::Workbench]));
         let mut state = bare_state_with(blueprints.clone());
         fire(&mut state, Trigger::Workbench);
@@ -441,7 +440,7 @@ mod tests {
 
     #[test]
     fn the_shipped_hints_cover_every_trigger_in_one_sentence() {
-        let data = Blueprints::load(&crate::testkit::data()).unwrap();
+        let data = crate::testkit::blueprints();
         for trigger in ALL {
             assert!(
                 data.hints()

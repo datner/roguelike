@@ -406,7 +406,7 @@ pub(crate) mod tests {
 
     #[test]
     fn ruin_spots_come_nearest_the_arrival_first_and_must_cover_the_kept_lives() {
-        let data = Blueprints::load(&crate::testkit::data()).unwrap();
+        let data = crate::testkit::blueprints();
         let def = |layout: &[&str]| CampDef {
             arrival: String::new(),
             first_arrival: None,
@@ -445,7 +445,7 @@ pub(crate) mod tests {
     }
 
     fn shipped() -> Blueprints {
-        Blueprints::load(&crate::testkit::data()).unwrap()
+        crate::testkit::blueprints()
     }
 
     #[test]

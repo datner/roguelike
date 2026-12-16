@@ -4,8 +4,6 @@
 //! turn loop, so every state checked is one play can reach, and a failure
 //! shrinks to a short list.
 
-use std::sync::OnceLock;
-
 use proptest::prelude::*;
 
 use crate::aim::{Shot, aim, aim_targets};
@@ -92,14 +90,7 @@ fn config() -> ProptestConfig {
 
 /// The test content, loaded once; games start on the first floor, not camp.
 fn blueprints() -> Blueprints {
-    static LOADED: OnceLock<Blueprints> = OnceLock::new();
-    LOADED
-        .get_or_init(|| {
-            Blueprints::load(&crate::testkit::data())
-                .unwrap()
-                .with_camp(None)
-        })
-        .clone()
+    crate::testkit::blueprints().with_camp(None)
 }
 
 fn pick<T: Clone>(list: &[T], index: usize) -> Option<T> {

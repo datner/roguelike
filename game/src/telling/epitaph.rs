@@ -98,7 +98,7 @@ mod tests {
     use crate::telling::words::Temper;
 
     fn data() -> Blueprints {
-        Blueprints::load(&crate::testkit::data()).unwrap()
+        crate::testkit::blueprints()
     }
 
     /// A life that died below, with a rich death's facts, as the lineage keeps it.

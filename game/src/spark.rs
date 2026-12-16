@@ -301,7 +301,7 @@ mod tests {
     use crate::state::tests::bare_state_with;
 
     fn learner() -> GameState {
-        let blueprints = Blueprints::load(&crate::testkit::data()).unwrap();
+        let blueprints = crate::testkit::blueprints();
         let mut state = bare_state_with(blueprints);
         crate::testkit::see_everything(&mut state);
         let player = state.player;
