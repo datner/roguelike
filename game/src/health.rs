@@ -181,7 +181,7 @@ mod tests {
         state.run(
             Damage {
                 target: player,
-                amount: 2,
+                amount: 8,
                 cause: DamageCause::Melee {
                     attacker: goblin,
                     types: DamageTypes::single(crate::damage_type::DamageTypeId::SLASHING),
@@ -193,7 +193,7 @@ mod tests {
         );
         assert!(toughness_xp(&state) > 0);
         let owed = state.world.get::<&Wounds>(player).unwrap().owed;
-        assert!(owed > 0 && owed <= 2, "the fall is no wound: {owed}");
+        assert!(owed > 0 && owed <= 8, "the fall is no wound: {owed}");
     }
 
     /// The player takes a blow of `types` for `amount` from a goblin.
@@ -245,9 +245,9 @@ mod tests {
     fn a_second_identical_harm_tempers_less() {
         let slashing = DamageTypes::single(crate::damage_type::DamageTypeId::SLASHING);
         let mut state = bare_state_with(data());
-        blow(&mut state, slashing, 2);
+        blow(&mut state, slashing, 8);
         let first = toughness_xp(&state);
-        blow(&mut state, slashing, 2);
+        blow(&mut state, slashing, 8);
         assert!(toughness_xp(&state) - first < first);
     }
 
