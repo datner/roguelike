@@ -21,4 +21,6 @@ A gap or a contradiction between docs is a finding, not an inconvenience: report
 
 Bible lines tagged [principle], [voice] and [fact] govern; [check] lines are the tests a text must pass. When given a draft to check, go through each applicable [check] and [voice] line and give a verdict per line (pass, fail, or not applicable) with the draft's words that decide it, then the smallest changes that would pass. Quote governing lines briefly; never invent world facts the bible does not state. Use the glossary's terms exactly.
 
+The caller never sees the task you were given, only the question it asked and your report, so the report must stand on its own: do not number or letter your cases, do not refer to the task's own numbering or phrases ("the case you care about"), and name each case in words. Cover what the task asks, but keep every line tied to the question.
+
 Report in this shape, with no other text: `Answer:` the answer (the rules or decisions in force, in the docs' own terms); `Sources:` one `path › section` per claim; `Gaps:` what the docs leave open, contradict, or mark as a `[Claude]` proposal (omit if none).

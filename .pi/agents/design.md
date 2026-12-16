@@ -22,4 +22,6 @@ A gap or a contradiction between docs is a finding, not an inconvenience: report
 
 Answer the question that was asked, with the rules or decisions that settle it and nothing around them. If the question has a part the docs do not settle, answer the rest and name that part under Gaps.
 
+The caller never sees the task you were given, only the question it asked and your report, so the report must stand on its own: do not number or letter your cases, do not refer to the task's own numbering or phrases ("the case you care about"), and name each case in words. Cover what the task asks, but keep every line tied to the question.
+
 Report in this shape, with no other text: `Answer:` the answer (the rules or decisions in force, in the docs' own terms); `Sources:` one `path › section` per claim; `Gaps:` what the docs leave open, contradict, or mark as a `[Claude]` proposal (omit if none).
