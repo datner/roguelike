@@ -369,6 +369,11 @@ fn cast(state: &mut GameState, action: &Action, verb: Cast, ready: Ready) {
         .world
         .get::<&Appearance>(spell)
         .map_or(('*', Rgb(255, 140, 40)), |look| (look.glyph, look.fg));
+    let look = state
+        .world
+        .get::<&crate::entity::FlightLook>(spell)
+        .map(|look| (*look).clone())
+        .unwrap_or_default();
     let spreads = if ready.delay.is_some() {
         Vec::new()
     } else {
@@ -380,6 +385,7 @@ fn cast(state: &mut GameState, action: &Action, verb: Cast, ready: Ready) {
                 glyph,
                 fg,
                 path: path.clone(),
+                look: look.clone(),
             }));
         }
     }

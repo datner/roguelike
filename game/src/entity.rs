@@ -28,7 +28,7 @@ macro_rules! with_components {
     ($callback:ident) => {
         $callback! {
             plain: [
-                Name, Appearance, Health, Armor, Melee, Speed, Body, Equippable, Stats, Weapon,
+                Name, Appearance, FlightLook, Health, Armor, Melee, Speed, Body, Equippable, Stats, Weapon,
                 Throwable, Ammo, Projectile, Launcher, Quiver, Spell, SpellDamage, SpellRiders,
                 Area, SummonLimit, BloodCasting, Focus, Fizzle, Chain, Delay, Blast, CooldownCasting,
                 ManaCasting, HeatCasting, Heat, Mana, Bleeding, Regeneration, Morale, Hardiness, WindUp, Duration,
@@ -146,6 +146,26 @@ pub struct Appearance {
     /// (ADR 0023). By name, so saves and blueprints share it.
     #[serde(default)]
     pub sprite: Option<String>,
+}
+
+/// How a thing looks while it flies (a display part beside `Appearance`): a
+/// spell or a missile names what its flight carries, so each reads as its
+/// own. Every field defaults to off: an entity without the part, or with
+/// `FlightLook()`, flies as its bare glyph.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct FlightLook {
+    /// The light it carries, as a radius in tenths of a tile (`10`: a
+    /// tile): a soft halo in its colour that lights the map it passes.
+    pub halo: u8,
+    /// How many fading copies trail it.
+    pub wake: u8,
+    /// What the wake is drawn as (embers `'·'`, drops `'.'`); its own
+    /// glyph when unset.
+    pub wake_glyph: Option<char>,
+    /// How far, in percent, its core flickers toward white: `0` steady,
+    /// `100` a crackle.
+    pub shine: u8,
 }
 
 /// Marker component: an entity with this blocks movement onto its tile.

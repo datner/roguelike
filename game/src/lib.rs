@@ -125,9 +125,10 @@ pub use dungeon::{Dungeon, Encounter, Generator, Member, Scatter, Spot};
 pub use effect::DurationChange;
 pub use entity::{
     Ammo, AmmoKind, Appearance, Area, Armor, Bleeding, BlocksMovement, Body, BodyPart,
-    DamageTypeId, DamageTypes, Dead, Duration, Energy, Equippable, EquippedOn, Found, Health, Hits,
-    Hostile, Item, Launcher, Melee, Name, OnHit, OnHitEntry, PartKind, Player, Position,
-    Projectile, Pronoun, Quiver, Shape, SpawnSeq, Speed, Stat, Stats, Throwable, Timed, Weapon,
+    DamageTypeId, DamageTypes, Dead, Duration, Energy, Equippable, EquippedOn, FlightLook, Found,
+    Health, Hits, Hostile, Item, Launcher, Melee, Name, OnHit, OnHitEntry, PartKind, Player,
+    Position, Projectile, Pronoun, Quiver, Shape, SpawnSeq, Speed, Stat, Stats, Throwable, Timed,
+    Weapon,
 };
 pub use explore::{ExploreItems, cycle_explore_items, explore_step, travel_step};
 pub use fx::{EARSHOT, Fx, Moved, Noise, Outcome, Weight, take_fx};

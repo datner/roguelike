@@ -23,12 +23,12 @@ use crate::entity::{
 use crate::entity::{
     Ammo, Appearance, Area, Armor, Attachments, Binding, Blast, Bleeding, BlocksMovement,
     BloodCasting, Body, Chain, CooldownCasting, Dead, Deflect, Delay, Discovered, Duration,
-    EffectTarget, Energy, Equippable, EquippedOn, Familiarity, Fizzle, Focus, Footwork, Found,
-    Graze, Health, Heat, HeatCasting, Hostile, Inventory, Item, Launcher, Learner, Light, Mana,
-    ManaCasting, Melee, Morale, Name, OnHit, OnHitEntry, Player, Position, Proficiency, Projectile,
-    Quarry, Quiver, Recharging, Regeneration, RestBudget, Scroll, Skills, Spark, Sparks, SpawnSeq,
-    Speed, Spell, SpellAi, SpellDamage, SpellRiders, Spends, Stats, Strikes, Style, Summon,
-    SummonLimit, Summoned, Tempers, Throwable, Timed, Trains, Weapon,
+    EffectTarget, Energy, Equippable, EquippedOn, Familiarity, Fizzle, FlightLook, Focus, Footwork,
+    Found, Graze, Health, Heat, HeatCasting, Hostile, Inventory, Item, Launcher, Learner, Light,
+    Mana, ManaCasting, Melee, Morale, Name, OnHit, OnHitEntry, Player, Position, Proficiency,
+    Projectile, Quarry, Quiver, Recharging, Regeneration, RestBudget, Scroll, Skills, Spark,
+    Sparks, SpawnSeq, Speed, Spell, SpellAi, SpellDamage, SpellRiders, Spends, Stats, Strikes,
+    Style, Summon, SummonLimit, Summoned, Tempers, Throwable, Timed, Trains, Weapon,
 };
 use crate::entity::{
     BaseHealth, Desperate, Doused, Dozing, Drawn, Draws, Eyes, Fleeing, Glimpse, Hardiness, Held,
@@ -43,7 +43,7 @@ use crate::technique::{Missing, Names, TechniqueDef};
 use crate::time::{Tick, Timer, Timers};
 
 /// Bumped on any change to the format. Older saves are refused, not migrated.
-pub const SAVE_VERSION: u32 = 113;
+pub const SAVE_VERSION: u32 = 114;
 
 #[derive(Debug)]
 pub enum SaveError {

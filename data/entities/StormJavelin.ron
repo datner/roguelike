@@ -4,6 +4,7 @@
     components: [
         Name("storm javelin"),
         Appearance(glyph: '|', fg: (230, 230, 120), bg: (0, 0, 0)),
+        FlightLook(halo: 8, shine: 60),
         Item,
         Keepsake,
         Throwable(range: 8, min: 2, max: 5, stat: Strength, types: [Shock]),

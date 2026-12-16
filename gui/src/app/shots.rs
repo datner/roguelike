@@ -221,6 +221,12 @@ fn effects_around((x, y): (i32, i32)) -> Vec<game::Fx> {
             glyph: '|',
             fg: game::Rgb(200, 160, 90),
             path: (1..8).map(|dy| (x, y - dy)).collect(),
+            look: game::FlightLook {
+                halo: 16,
+                wake: 4,
+                wake_glyph: None,
+                shine: 60,
+            },
         }),
     ]
 }

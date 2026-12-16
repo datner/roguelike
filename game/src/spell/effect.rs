@@ -278,6 +278,7 @@ fn burst(state: &mut GameState, action: &Action, verb: Burst) {
         glyph: '*',
         fg: Rgb(255, 90, 20),
         path: tiles,
+        look: crate::entity::FlightLook::default(),
     }));
     let strike = Dice {
         min: blast.min,

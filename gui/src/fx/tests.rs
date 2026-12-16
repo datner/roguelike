@@ -16,6 +16,7 @@ fn flight(len: i32) -> Fx {
         glyph: '|',
         fg: Rgb(1, 1, 1),
         path: (1..=len).map(|x| (x, 0)).collect(),
+        look: game::FlightLook::default(),
     })
 }
 

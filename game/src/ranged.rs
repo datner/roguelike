@@ -12,7 +12,7 @@ use crate::combat::{Dice, Outcome, fire_strike, throw_strike};
 use crate::command::Command;
 use crate::cost;
 use crate::effect::BASIS_POINTS;
-use crate::entity::{Appearance, Dead, EquippedOn, Found, Health, Position, Throwable};
+use crate::entity::{Appearance, Dead, EquippedOn, FlightLook, Found, Health, Position, Throwable};
 use crate::equipment;
 use crate::fx::Fx;
 use crate::grammar::{Subject, capitalize};
@@ -130,6 +130,8 @@ pub struct Trail {
     pub glyph: char,
     pub fg: Rgb,
     pub path: Vec<(i32, i32)>,
+    /// What its flight carries besides the glyph (its `FlightLook`).
+    pub look: FlightLook,
 }
 
 /// A missile ready to leave the shooter: what flies, how it hurts and how
@@ -399,10 +401,16 @@ pub(crate) fn launch(state: &mut GameState, actor: Entity, ready: Ready, at: (i3
             .world
             .get::<&Appearance>(item)
             .map_or(('*', Rgb(220, 220, 220)), |look| (look.glyph, look.fg));
+        let look = state
+            .world
+            .get::<&FlightLook>(item)
+            .map(|look| (*look).clone())
+            .unwrap_or_default();
         state.fx.push(Fx::Flight(Trail {
             glyph,
             fg,
             path: flight.path.clone(),
+            look,
         }));
     }
 
@@ -985,6 +993,13 @@ mod tests {
                 sprite: None,
             },
         );
+        let look = FlightLook {
+            halo: 10,
+            wake: 2,
+            wake_glyph: Some('.'),
+            shine: 50,
+        };
+        state.give(knife, look.clone());
         throw_at(&mut state, knife, (4, 1));
         let flights: Vec<Fx> = take_fx(&mut state)
             .into_iter()
@@ -996,6 +1011,7 @@ mod tests {
                 glyph: '\\',
                 fg: Rgb(1, 2, 3),
                 path: vec![(2, 1), (3, 1), (4, 1)],
+                look,
             })]
         );
         assert!(take_fx(&mut state).is_empty());

@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 use eframe::egui::{Align2, Color32, FontId, Painter, Rect, Stroke, Vec2, vec2};
 use game::{
     Camera, Cell, Fx, GameState, Grid, Layers, Lit, Moved, Outcome, Rgb, SpawnSeq, Tile as Terrain,
-    camera, tint,
+    Trail, camera, tint,
 };
 
 use super::{
@@ -18,6 +18,14 @@ use crate::map_view::{Layout, TILE, atlas_cell, color, fit, glyph, map_font, scr
 use crate::ripple::Wave;
 use crate::sprites::Atlas;
 use crate::theme::{BG, FG, TEXT};
+
+/// A flight's wake (`FlightLook::wake`): how many tiles apart its copies are
+/// and how solid the nearest is.
+const WAKE_GAP: f32 = 0.45;
+const WAKE_ALPHA: f32 = 0.7;
+/// A flight's halo, outer ring first: reach as a share of its radius and how
+/// much of its colour each adds; the rings stack into a soft falloff.
+const HALO: [(f32, f32); 3] = [(1.0, 0.06), (0.62, 0.08), (0.35, 0.12)];
 
 const HURT: Rgb = Rgb(230, 70, 70);
 const DAMAGE: Rgb = Rgb(240, 200, 90);
@@ -562,14 +570,7 @@ impl Effects {
                         continue;
                     };
                     let rect = Rect::from_min_size(from.min.lerp(to.min, frac), TILE);
-                    painter.rect_filled(rect, 0.0, BG);
-                    painter.text(
-                        rect.center(),
-                        Align2::CENTER_CENTER,
-                        super::oriented(trail.glyph, &trail.path),
-                        map_font(),
-                        color(trail.fg),
-                    );
+                    flight(painter, trail, t, rect, &rect_of);
                 }
                 &Fx::Damage {
                     at,
@@ -687,6 +688,78 @@ fn word(kind: Outcome) -> &'static str {
         Outcome::Deflect => "deflect",
         Outcome::Absorbed => "absorbed",
     }
+}
+
+/// A missile `t` of the way along its flight, at `rect`, drawn as its
+/// `FlightLook` says, each piece only when asked for: a wake of fading
+/// copies behind it, a halo of its own light (look rule 4: light is the
+/// actor), and a core that flickers toward white. Bare, it is its glyph on
+/// black, as every missile was.
+fn flight(
+    painter: &Painter,
+    trail: &Trail,
+    t: f32,
+    rect: Rect,
+    rect_of: &impl Fn(Tile) -> Option<Rect>,
+) {
+    let Trail {
+        glyph,
+        fg,
+        path,
+        look,
+    } = trail;
+    let glyph = super::oriented(*glyph, path);
+    let tiles = path.len().max(1) as f32;
+    let wake = usize::from(look.wake);
+    let wake_glyph = look.wake_glyph.unwrap_or(glyph);
+    for ghost in (1..=wake).rev() {
+        let back = t - WAKE_GAP * ghost as f32 / tiles;
+        if back < 0.0 {
+            continue;
+        }
+        let Some((from, to, frac)) = flight_at(path, back) else {
+            continue;
+        };
+        let (Some(from), Some(to)) = (rect_of(from), rect_of(to)) else {
+            continue;
+        };
+        let fade = 1.0 - ghost as f32 / (wake + 1) as f32;
+        painter.text(
+            from.center().lerp(to.center(), frac),
+            Align2::CENTER_CENTER,
+            wake_glyph,
+            map_font(),
+            color(*fg).gamma_multiply(fade * fade * WAKE_ALPHA),
+        );
+    }
+    let Rgb(r, g, b) = *fg;
+    if look.halo == 0 {
+        painter.rect_filled(rect, 0.0, BG);
+    } else {
+        // Half-black, so the glyph reads but the halo shows round it.
+        painter.rect_filled(rect, 0.0, BG.gamma_multiply(0.6));
+        let radius = f32::from(look.halo) / 10.0;
+        // Alpha 0 is egui's additive blend: the halo brightens what is under it.
+        for (reach, strength) in HALO {
+            let lit = |c: u8| (f32::from(c) * strength) as u8;
+            painter.circle_filled(
+                rect.center(),
+                TILE.y * radius * reach,
+                Color32::from_rgba_premultiplied(lit(r), lit(g), lit(b), 0),
+            );
+        }
+    }
+    // Two flickers a tile: fast enough to read as shine, never as a blink.
+    let wave = 0.5 + 0.5 * (t * tiles * std::f32::consts::TAU / 2.0).sin();
+    let toward = f32::from(look.shine.min(100)) / 100.0 * wave;
+    let white = |c: u8| (f32::from(c) + (255.0 - f32::from(c)) * toward) as u8;
+    painter.text(
+        rect.center(),
+        Align2::CENTER_CENTER,
+        glyph,
+        map_font(),
+        Color32::from_rgb(white(r), white(g), white(b)),
+    );
 }
 
 /// Text rising a row from `lift` rows above `tile` and fading, on a black

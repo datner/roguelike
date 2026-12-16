@@ -353,6 +353,7 @@ mod tests {
             glyph: '|',
             fg: Rgb(1, 1, 1),
             path: (from..from + len).map(|x| (x, 10)).collect(),
+            look: game::FlightLook::default(),
         })
     }
 

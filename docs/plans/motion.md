@@ -32,7 +32,7 @@ game do not change by one number.
 | a lean | 120 ms | the attacker moves a third of a tile toward the struck and back; contact at 50 ms |
 | a recoil | 110 ms | from contact, the struck moves a fifth of a tile away and back (a quarter and 160 ms when `Heavy`) |
 | the held frame | 0, 40 or 110 ms | at contact, by weight: every motion on the map stops, the struck tile is in reverse video |
-| a flight | 40 ms a tile, at most 200 ms | a missile crosses its line; a line glyph (`- \| / \`) turns along it, so a lance shot north reads `\|`. The cap keeps a long shot from flying on after the turn's steps |
+| a flight | 40 ms a tile, at most 200 ms | a missile crosses its line; a line glyph (`- \| / \`) turns along it, so a lance shot north reads `\|`. The cap keeps a long shot from flying on after the turn's steps. What else it carries (a halo, a wake, a shine) is its entity's `FlightLook`, so each spell reads as its own |
 | a death | 450 ms | after the recoil: the glyph holds, then sinks through the palette's blood colour to the ground beneath |
 | the player's death | 1.5 s | the same, slower, the light closing to nothing before the account |
 

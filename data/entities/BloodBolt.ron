@@ -4,6 +4,7 @@
     components: [
         Name("blood bolt"),
         Appearance(glyph: '*', fg: (200, 30, 40), bg: (0, 0, 0)),
+        FlightLook(wake: 4, wake_glyph: Some('.')),
         Spell(school: Hemomancy, range: 5, power: 2),
         SpellDamage(min: 2, max: 4),
     ],

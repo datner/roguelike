@@ -35,11 +35,11 @@ use crate::entity::{
 use crate::entity::{
     Ammo, Appearance, Area, Armor, Binding, Blast, Bleeding, BlocksMovement, BloodCasting, Blow,
     Body, BodyPart, Chain, CooldownCasting, Dash, Deflect, Delay, Duration, Equippable, Fizzle,
-    Focus, Footwork, Graze, Health, Heat, HeatCasting, Hostile, Item, Launcher, Learner, Lesson,
-    Light, Loose, Mana, ManaCasting, Melee, Morale, Name, OnHit, OnHitEntry, PartKind, Player,
-    Proficiency, Projectile, Quiver, Regeneration, School, Scroll, Skills, Sparks, Speed, Spell,
-    SpellAi, SpellDamage, Spends, Stamina, Stats, Strikes, Style, Summon, SummonLimit, Technique,
-    Tempers, Throwable, Trains, Weapon,
+    FlightLook, Focus, Footwork, Graze, Health, Heat, HeatCasting, Hostile, Item, Launcher,
+    Learner, Lesson, Light, Loose, Mana, ManaCasting, Melee, Morale, Name, OnHit, OnHitEntry,
+    PartKind, Player, Proficiency, Projectile, Quiver, Regeneration, School, Scroll, Skills,
+    Sparks, Speed, Spell, SpellAi, SpellDamage, Spends, Stamina, Stats, Strikes, Style, Summon,
+    SummonLimit, Technique, Tempers, Throwable, Trains, Weapon,
 };
 use crate::equipment::free_part;
 use crate::holding;

@@ -5,6 +5,7 @@
     components: [
         Name("fireball"),
         Appearance(glyph: '*', fg: (255, 90, 20), bg: (0, 0, 0)),
+        FlightLook(halo: 20, wake: 2, wake_glyph: Some('·'), shine: 30),
         Spell(school: Pyromancy, range: 6, power: 4),
         SpellDamage(min: 2, max: 5, types: [Fire]),
         Area(shape: Burst(radius: 1), hits: All),
