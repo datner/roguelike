@@ -41,6 +41,25 @@ fn a_missile_glides_between_neighbours_and_jumps_across_an_area() {
 }
 
 #[test]
+fn a_line_glyph_turns_along_its_flight() {
+    let path = |to: (i32, i32)| [(0, 0), to];
+    assert_eq!(oriented('-', &path((0, -5))), '|', "up");
+    assert_eq!(oriented('-', &path((5, 1))), '-', "nearly level");
+    assert_eq!(oriented('|', &path((-4, 0))), '-', "left");
+    assert_eq!(oriented('-', &path((3, 3))), '\\', "down right");
+    assert_eq!(oriented('-', &path((-3, -3))), '\\', "up left");
+    assert_eq!(oriented('-', &path((3, -3))), '/', "up right");
+    assert_eq!(oriented('*', &path((0, -5))), '*', "not a line glyph");
+    assert_eq!(oriented('-', &[(2, 2)]), '-', "nowhere to go");
+}
+
+#[test]
+fn a_long_flight_lands_within_its_cap() {
+    assert_eq!(duration(&flight(2)), STEP * 2);
+    assert_eq!(duration(&flight(30)), FLIGHT);
+}
+
+#[test]
 fn flights_play_in_turn_and_their_hits_wait_for_them() {
     let now = Instant::now();
     let mut effects = Effects::default();

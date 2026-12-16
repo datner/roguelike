@@ -566,7 +566,7 @@ impl Effects {
                     painter.text(
                         rect.center(),
                         Align2::CENTER_CENTER,
-                        trail.glyph,
+                        super::oriented(trail.glyph, &trail.path),
                         map_font(),
                         color(trail.fg),
                     );

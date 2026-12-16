@@ -54,6 +54,33 @@ fn recoil(weight: Weight) -> (Duration, f32) {
 
 /// Time a missile spends on each tile it crosses.
 pub const STEP: Duration = Duration::from_millis(40);
+/// The longest a flight lasts, however far it goes: a long bolt at `STEP` a
+/// tile was still flying well after the turn's steps (`SLIDE`) had ended.
+pub const FLIGHT: Duration = Duration::from_millis(200);
+
+/// The glyph a missile flies as: a line glyph (`- | / \`) turned along its
+/// path, from its first tile to its last, so a lance shot upward reads as `|`;
+/// any other glyph as it is. The map's y grows downward.
+pub fn oriented(glyph: char, path: &[(i32, i32)]) -> char {
+    if !matches!(glyph, '-' | '|' | '/' | '\\') {
+        return glyph;
+    }
+    let (Some(&(x0, y0)), Some(&(x1, y1))) = (path.first(), path.last()) else {
+        return glyph;
+    };
+    let (dx, dy) = (x1 - x0, y1 - y0);
+    if dx == 0 && dy == 0 {
+        glyph
+    } else if dy.abs() * 2 <= dx.abs() {
+        '-'
+    } else if dx.abs() * 2 <= dy.abs() {
+        '|'
+    } else if (dx > 0) == (dy > 0) {
+        '\\'
+    } else {
+        '/'
+    }
+}
 /// How long damage and outcome words take to rise and fade.
 pub const RISE: Duration = Duration::from_millis(800);
 /// A skill's rise over the visitor (`Fx::Grew`): slower than a number, so it
@@ -199,7 +226,9 @@ pub struct Sliding {
 
 pub fn duration(fx: &Fx) -> Duration {
     match fx {
-        Fx::Flight(trail) => STEP * u32::try_from(trail.path.len()).unwrap_or(u32::MAX),
+        Fx::Flight(trail) => {
+            (STEP * u32::try_from(trail.path.len()).unwrap_or(u32::MAX)).min(FLIGHT)
+        }
         Fx::Damage { .. } | Fx::Outcome { .. } => RISE,
         Fx::Death { .. } => DEATH,
         Fx::Move {
