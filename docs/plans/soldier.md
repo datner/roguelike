@@ -79,6 +79,7 @@ A player who wants to make their character into a knight needs a start that is p
 ### 1. Weapons that reach — open (development)
 
 Needs: none
+Task: T57
 Scout: `scripts/item.sh weapon_reach game/src`, `tools.rust_lsp_references` on `weapon_reach` (game/src/strike.rs:162), `scripts/item.sh opportunists game/src/opportunity.rs`, `cargo rq show Lunge Sabre`, `rg -n 'Strikes\(' game/src/entity.rs game/src/blueprint.rs`
 Writes: `game/src/entity.rs`, `game/src/blueprint.rs`, `game/src/strike.rs`, the AI's reach site if `weapon_reach`'s references show one, `data/entities/Spear.ron`, `data/skills.ron`, `data/telling/skills.ron` (if a skill needs its line), tests in `game/src/strike.rs` or its test module, `gui/src/theme.rs` (font coverage of `↑`), `docs/glossary.md`, `docs/MAP.md`
 
@@ -96,6 +97,7 @@ Done when: the tests above pass, `scripts/check.sh --changed` is green, the slic
 ### 2. Shields that block — open (development)
 
 Needs: none
+Task: T58
 Scout: `scripts/item.sh base_odds resolve game/src/combat.rs`, `tools.rust_lsp_references` on `Deflect` (game/src/entity.rs:1293) and on `Outcome::Deflected`, `rg -n 'Deflection' game/src --glob '!*tests*'`, `cargo rq show Buckler`
 Writes: `game/src/entity.rs`, `game/src/blueprint.rs`, `game/src/combat.rs`, `game/src/strike.rs`, `gui/src/theme.rs`, the log site for `Deflected` and its line, the training site for Deflection, `game/src/combat/odds_tests.rs`, `data/skills.ron`, `data/entities/RoundShield.ron`, `docs/events.md` (the Strike path), `docs/gdd.md` (Fights: the deflection line), `docs/glossary.md`, `docs/MAP.md`
 
@@ -117,6 +119,7 @@ Done when: the tests above pass, `scripts/check.sh --changed` is green, the slic
 ### 3. Bracing — open (development)
 
 Needs: none
+Task: T59
 Scout: `cargo rq show Trip Shove OffBalance`, `scripts/item.sh perform ride game/src/technique`, `scripts/item.sh armor_reduces_damage game/src/combat.rs`, `scripts/item.sh dealt game/src/damage.rs`, `scripts/item.sh unbalance game/src/effect.rs`
 Writes: `data/entities/Brace.ron`, `data/entities/Braced.ron` (the effect), `game/src/combat.rs` or a new handler beside `armor_reduces_damage`, `game/src/technique/shove.rs` (refuse a shove on the braced), tests, `data/telling/` lines for the technique and effect as other techniques have them, `docs/glossary.md`, `docs/MAP.md`
 
@@ -133,6 +136,7 @@ Done when: the tests above pass, `scripts/check.sh --changed` is green, the slic
 ### 4. The style: Spear and shield — open (development)
 
 Needs: 1, 2
+Task: T60
 Scout: `cargo rq show Fencing Brawling`, `scripts/item.sh register game/src/style.rs`, `rg -n 'Riposte' game/src/style.rs game/src/entity.rs`, `scripts/item.sh outnumbered game/src/combat.rs`, `rg -n 'Footwork' game/src`, `scripts/item.sh opportunists register game/src/opportunity.rs`
 Writes: `data/entities/SpearAndShield.ron`, `data/skills.ron`, `game/src/entity.rs` (`Does` variants), `game/src/style.rs`, `game/src/combat.rs`, `game/src/opportunity.rs`, `data/telling/` lines for the principles as Fencing's have them, tests, `docs/gdd.md` (Styles), `docs/MAP.md`
 
@@ -148,6 +152,7 @@ Done when: the tests above pass, `scripts/check.sh --changed` is green, the slic
 ### 5. Armour by kind — open (mechanical)
 
 Needs: none
+Task: T61
 Scout: `cargo rq show LeatherArmor HideJerkin`, `cargo rq refs LeatherArmor`
 Writes: `data/entities/PaddedCoat.ron`, `data/entities/MailShirt.ron`, the finds table `cargo rq refs HideJerkin` names, `gui/src/theme.rs` (no new glyph: `[` is ASCII)
 
@@ -160,6 +165,7 @@ Done when: `cargo rq show PaddedCoat MailShirt` resolves both, `scripts/check.sh
 ### 6. The Soldier origin — open (development)
 
 Needs: 1, 2, 3, 4, 5
+Task: T62
 
 
 Scout: `cargo rq show Duelist PitFighter`, `rg -n 'key:' data/origins.ron`, `ls bench/builds`, `rg -n 'variety|survival' bench/targets.ron`
@@ -175,6 +181,7 @@ Done when: `GameState::new_as` with `"Soldier"` starts a game (a test like the o
 ### 7. Soldiers in the dungeon — open (development)
 
 Needs: 4, 5
+Task: T63
 Scout: `cargo rq show HollowSentry Goblin`, `cargo rq refs HollowSentry`, `rg -n 'HollowSentry' data/*.ron`
 Writes: `data/entities/LoneSoldier.ron`, the floor tables that place middle-floor humanoids, `data/entities/HollowSentry.ron`, `data/telling/` lines a creature needs (as `HollowSentry` has them), `bench/report.*`, `docs/MAP.md`
 
