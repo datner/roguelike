@@ -20,6 +20,8 @@ description: How to search, read and write the project's docs as the basic-memor
 - Link new docs to what they build on with `[[title]]` relations (only notes that exist; `scripts/links.sh` rejects the rest).
 - A memory is one note in `docs/memory/` (`bm_write`, `note_type: "memory"`): a `# Title`, `## Observations` as `- [rule|why|apply|preference] …`, `## Relations` with `- part_of [[Memory]]`, and a `summary:` in frontmatter (`scripts/check.sh` writes the README list from it). Update a note rather than adding a near-duplicate; delete one that turns out wrong. Game facts belong in the GDD, bible, plans and ADRs, not in memory.
 
+- A synthesis (`type: synthesis`, `docs/synthesis/`, schema `docs/schemas/synthesis.md`) is a conclusion drawn from two or more notes that none states. The `auditor` agent proposes one; write it only after the owner approves. It never outranks its sources: link each with `- synthesizes [[Source]]` and set `checked:` to the date you last confirmed it.
+
 ## Changing a note
 
 - Change docs with `Edit`/`Write`; use `bm_edit` when you know the place but haven't read the file (`append`, `insert_after_section`/`insert_before_section`, `replace_section` after reading it, `find_replace` with `expected_replacements`, `set_metadata`). Prefer `bm_*` to the CLI: the shell mangles multi-line markdown.

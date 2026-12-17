@@ -1,6 +1,6 @@
 ---
 name: main-session
-description: Run the main session of the roguelike repo: work the tsk board, dispatch plan slices, audit and land hand-backs, re-tier blocked slices. Use after `/main`, when a board-watch message says a task is review or blocked, or when asked to dispatch, land, finish or audit a task. Not for building a slice.
+description: "Run the main session of the roguelike repo: work the tsk board, dispatch plan slices, audit and land hand-backs, re-tier blocked slices. Use after `/main`, when a board-watch message says a task is review or blocked, or when asked to dispatch, land, finish or audit a task. Not for building a slice."
 ---
 
 # Main session
@@ -43,7 +43,7 @@ On `blocked: tier`, settle the plan's open question, then send the slice one tie
 
 ## Delegate
 
-**Default to a subagent.** Any question about code, data, docs, words, images or the web goes to one before you read, grep or run `git show` yourself; a main session audit is a lookup too. Read directly only the one line an agent cited, or a file you are about to edit. Send independent questions in parallel. Pick the agent by the question, not by habit (these are all eight):
+**Default to a subagent.** Any question about code, data, docs, words, images or the web goes to one before you read, grep or run `git show` yourself; a main session audit is a lookup too. Read directly only the one line an agent cited, or a file you are about to edit. Send independent questions in parallel. Pick the agent by the question, not by habit (these are all nine):
 
 - `scout`: where code is defined, who calls it, what a change touches, which tests read a value. Read-only, with the LSP. The default for any question about Rust.
 - `content`: anything in `data/` or `fixtures/data/` (who has a part, what a field holds, who references an id).
@@ -52,8 +52,20 @@ On `blocked: tier`, settle the plan's open question, then send the slice one tie
 - `look`: any image.
 - `explore`: only a question whose answer needs a shell (a log, a command's output). Never for reading code.
 - `web`, `pidocs`: a current fact; how pi itself works.
+- `auditor`: one doc audit unit per call (see Doc audit below).
 
 Brief it fully (it has seen none of this), send independent questions in parallel, and read the cited line before building on an answer.
+
+## Doc audit
+
+At a plan's last slice or a gate, or when asked. Coverage is the ledger's (`scripts/audit.sh`), never an agent's claim:
+
+1. `scripts/audit.sh status` says what is due. `scripts/audit.sh batch 5` prints the next five units, each with its `refs`.
+2. One `auditor` call per unit, in parallel, with the unit's block pasted in. Tell it to write findings as `path:LINE | quote` lines.
+3. Save each report's evidence lines to a file and run `scripts/audit.sh accept DOC FILE`. A quote that is not at its line fails, and the doc stays due; re-ask or drop the finding. Only `accept` records a doc.
+4. Fix what survives in the doc the same turn, or ask the owner for a rule. A `[Claude]` line or a contradiction between ADR and GDD is the owner's call.
+5. `scripts/audit.sh candidates` lists doc pairs that share identifiers but do not link. Ask `design` whether a pair implies something no doc states; propose a synthesis (`docs/schemas/synthesis.md`) to the owner, never write one unasked.
+6. Commit `docs/audits/ledger.tsv` with the fixes.
 
 ## Report
 
