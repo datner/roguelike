@@ -64,7 +64,7 @@ you which meaning keeps the bare word. Each entry is one `- [term] **word** — 
 
 ## Content and rules
 
-- [term] **blueprint** — a RON description of a kind of thing, resolved from its parents (`Blueprint`, ADR 0004). Not: prefab. `archetype` is hecs storage.
+- [term] **blueprint** — a RON description of a kind of thing, resolved from its parents (`Blueprint`, ADR 0004). Not: prefab. `archetype` in code is hecs storage; in design talk it is the image a player plays toward (a knight), never a class or origin ([[knight-archetype]]).
 - [term] **part** — a reusable property a blueprint names, stored as an ECS component (the `add-part` skill). Say: "body part" in full for `BodyPart`.
 - [term] **flight look** — how a spell or missile looks while it flies, beside its `Appearance`: its halo (a light it carries), its wake (fading copies behind it, as its glyph or another), its shine (a flicker toward white) (`FlightLook`, a display part, on `Trail`). Each spell names its own; without one, a thing flies as its bare glyph.
 - [term] **command** — a requested state change, queued and applied in order (`Command`, ADR 0002). A command with an actor is an action. **Bookkeeping** is not an action: either it has no actor (`UpdateFov`), or it changes only a creature's mind (`Notice`).
