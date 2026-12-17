@@ -59,6 +59,7 @@ The glyph study (2026-12-16) found map glyphs that read only by colour or not at
 ### 1. The swaps — open (mechanical)
 
 Needs: none
+Task: T56
 Scout: `scripts/item.sh --range terrain_look game/src/state/render.rs`, `cargo rq values Appearance.glyph`, `rg -n 'DoorOpen|Tile::Rope' game/src --glob '*test*'`, `rg -n 'SOURCE_MARKS|mod font_coverage' gui/src/theme.rs`
 Writes: the 40 `data/entities/*.ron` files in the table, `game/src/state/render.rs`, any game test the scout's `rg` shows pinning `'` or `|` for an open door or rope, `gui/src/theme.rs`, `docs/look.md`, `gui/tests/snapshots/*.png` (only those `scripts/shots.sh --check` reports), `docs/MAP.md`
 

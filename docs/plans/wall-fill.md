@@ -41,6 +41,7 @@ JuliaMono draws every glyph 0.6 em wide, so on the map's square 18 × 18 tile a 
 ### 1. Fill glyphs — open (development)
 
 Needs: none
+Task: T54
 Scout: `scripts/item.sh --range glyph draw draw_mounted map_font gui/src/map_view.rs`, `rg -n 'map_view::glyph|glyph\(painter|fn glyph' gui/src`, `ls ~/.cargo/registry/src/*/epaint-0.37*/src/text/text_layout_types.rs`
 Writes: `gui/src/map_view.rs`, `gui/src/theme.rs` (coverage test), `docs/look.md`, `gui/tests/snapshots/*.png` (the shots `scripts/shots.sh --check` reports), `docs/MAP.md`
 
@@ -58,6 +59,7 @@ Done when: the tests above pass, `scripts/shots.sh --check` is clean after the u
 ### 2. Carved cave walls — open (development)
 
 Needs: 1
+Task: T55
 Scout: `scripts/item.sh --range look is_face masonry game/src/surface.rs`, `scripts/item.sh --range rock_shade_varies_but_is_still even_walls_draw_one_shade game/src/surface.rs`, `cargo rq find 'walls:'`
 Writes: `game/src/surface.rs`, `docs/look.md`, `docs/plans/terrain-look.md` (a pointer under its walls decision), `gui/tests/snapshots/*.png`, `docs/MAP.md`
 
