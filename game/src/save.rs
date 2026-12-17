@@ -21,7 +21,7 @@ use crate::entity::{
     Teaches, Technique, TechniqueAi, Verb, Workable, Yields,
 };
 use crate::entity::{
-    Ammo, Appearance, Area, Armor, Attachments, Binding, Blast, Bleeding, BlocksMovement,
+    Ammo, Appearance, Area, Armor, Attachments, Binding, Blast, Bleeding, Block, BlocksMovement,
     BloodCasting, Body, Chain, CooldownCasting, Dead, Deflect, Delay, Discovered, Duration,
     EffectTarget, Energy, Equippable, EquippedOn, Familiarity, Fizzle, FlightLook, Focus, Footwork,
     Found, Graze, Health, Heat, HeatCasting, Hostile, Inventory, Item, Launcher, Learner, Light,

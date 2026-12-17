@@ -23,6 +23,7 @@
     (name: "Dodge", at: "getting out of the way", with: "a quick step"),
     (name: "Poise", at: "keeping balance", with: "keeping balance"),
     (name: "Deflection", at: "turning blows aside", with: "turning blows"),
+    (name: "Shield", at: "stopping blows", with: "a shield"),
     (name: "Toughness", at: "taking a beating", with: "a beating"),
     (name: "Recovery", at: "mending quickly", with: "mending"),
     (name: "Magic", at: "working magic", with: "magic"),

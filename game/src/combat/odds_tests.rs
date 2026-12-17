@@ -37,6 +37,8 @@ fn odds_with(hit_bp: u32, perfect_bp: u32, graze_bp: u32, deflector: Option<Enti
         graze_bp,
         deflect_bp: CERTAIN,
         deflector,
+        block_bp: 0,
+        blocker: None,
         crit_bp: 0,
         crit_pct: 0,
     }
@@ -605,6 +607,62 @@ fn a_graze_halves_the_damage_and_applies_only_effects_meant_for_grazes() {
             .recent(usize::MAX)
             .any(|line| line == "The dummy starts bleeding.")
     );
+}
+
+#[test]
+fn each_shield_level_adds_a_defence_level_of_block_and_a_buckler_has_none() {
+    let mut state = bare_state();
+    let dummy = duel(&mut state);
+    let player = state.player;
+    learn(&mut state, dummy, &[("Shield", 3)]);
+    let odds = odds_of(&state, player, dummy);
+    assert_eq!((odds.block_bp, odds.blocker), (0, None), "nothing worn");
+
+    thing("buckler")
+        .with(Deflect(2_000))
+        .equipped_on(dummy, 2)
+        .make(&mut state);
+    let odds = odds_of(&state, player, dummy);
+    assert_eq!((odds.block_bp, odds.blocker), (0, None), "a buckler");
+
+    let shield = thing("round shield")
+        .with(Block(1_500))
+        .equipped_on(dummy, 1)
+        .make(&mut state);
+    assert_eq!(
+        odds_of(&state, player, dummy).block_bp,
+        1_500 + 3 * BP_PER_DEFENCE_LEVEL
+    );
+    learn(&mut state, dummy, &[]);
+    let odds = odds_of(&state, player, dummy);
+    assert_eq!((odds.block_bp, odds.blocker), (1_500, Some(shield)));
+}
+
+#[test]
+fn a_blocked_blow_deals_nothing_and_opens_its_striker_but_not_into_an_opening() {
+    let (mut state, goblin) = knifer();
+    let player = state.player;
+    thing("round shield")
+        .with(Block(CERTAIN))
+        .equipped_on(goblin, 1)
+        .make(&mut state);
+    // A block is rolled on a hit only; bump until one lands.
+    let (outcome, lost) = std::iter::repeat_with(|| bump_loss(&mut state, goblin))
+        .take(50)
+        .find(|(outcome, _)| matches!(outcome, Outcome::Blocked(_)))
+        .unwrap();
+    assert!(matches!(outcome, Outcome::Blocked(_)), "{outcome:?}");
+    assert_eq!(lost, 0);
+    assert_eq!(reeling_effects(&state, player), 1, "the striker is open");
+
+    let reeling = state.blueprints.id("OffBalance").unwrap();
+    crate::effect::apply_effect(&mut state, goblin, reeling, None);
+    let player_strike = strike_of(&state, player);
+    let (odds, _) = odds_explained(&state, &player_strike, player, goblin);
+    assert_eq!(odds.block_bp, 0, "an open blocker cannot block");
+    let (outcome, lost) = bump_loss(&mut state, goblin);
+    assert_eq!(outcome, Outcome::Hit);
+    assert!(lost > 0);
 }
 
 #[test]

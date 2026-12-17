@@ -32,7 +32,7 @@ macro_rules! with_components {
                 Throwable, Ammo, Projectile, Launcher, Quiver, Spell, SpellDamage, SpellRiders,
                 Area, SummonLimit, BloodCasting, Focus, Fizzle, Chain, Delay, Blast, CooldownCasting,
                 ManaCasting, HeatCasting, Heat, Mana, Bleeding, Regeneration, Morale, Hardiness, WindUp, Duration,
-                Graze, Deflect, Light, Strikes, Reaches, Spends,
+                Graze, Deflect, Block, Light, Strikes, Reaches, Spends,
                 /// The verb its use is logged with (a language part, like `Name`).
                 Verb,
                 /// What looking at it reads (a language part).
@@ -1300,6 +1300,12 @@ pub struct Spends(pub u32);
 /// entirely (a buckler, a pauldron). Only the best one worn counts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Deflect(pub u32);
+
+/// Equipment part: the chance, out of 10 000, that a hit is turned aside whole
+/// (a round shield). Rolled after a hit lands, before any graze or deflection;
+/// only the best one worn counts. A sure blow into an opening is never blocked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Block(pub u32);
 
 /// Equipment part: a light source, such as a torch. Held, it lets its
 /// holder see out to `radius` (if that beats plain sight) and tints every

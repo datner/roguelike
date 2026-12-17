@@ -12,8 +12,8 @@ use crate::command::DamageCause;
 use crate::damage::Damage;
 use crate::effect::BASIS_POINTS;
 use crate::entity::{
-    Armor, DamageTypeId, DamageTypes, Deflect, Footwork, Graze, Health, Launcher, Melee, Natural,
-    OnHit, Projectile, Spends, Stat, Stats, Throwable, Weapon,
+    Armor, Block, DamageTypeId, DamageTypes, Deflect, Footwork, Graze, Health, Launcher, Melee,
+    Natural, OnHit, Projectile, Spends, Stat, Stats, Throwable, Weapon,
 };
 use crate::equipment::equipped;
 use crate::event::{Ctx, EventRegistry, Side};
@@ -388,6 +388,10 @@ pub(crate) struct Odds {
     pub deflect_bp: u32,
     /// The defender's worn item that would turn a graze aside.
     pub deflector: Option<Entity>,
+    /// Asked only of a hit, and only with a `blocker`.
+    pub block_bp: u32,
+    /// The defender's worn shield that would turn a hit aside.
+    pub blocker: Option<Entity>,
     /// Asked only of a hit: the chance it is a critical one. No draw at 0,
     /// which every blow has until content gives one (ADR 0037).
     pub crit_bp: u32,
@@ -422,6 +426,8 @@ pub(crate) enum Outcome {
     Graze,
     /// A graze turned aside by this worn item: nothing gets through.
     Deflected(Entity),
+    /// A hit turned aside whole by this worn shield: no damage, no graze.
+    Blocked(Entity),
     Miss,
     /// No graze is even rolled.
     PerfectDodge,
@@ -650,12 +656,28 @@ pub(crate) fn base_odds(
         bp + BP_PER_DEFENCE_LEVEL * level(core.map(|c| c.deflection))
     });
 
+    let blocker = equipped(world, defender)
+        .into_iter()
+        .filter_map(|(item, part)| Some((world.get::<&Block>(item).ok()?.0, part, item)))
+        .fold(
+            None,
+            |best: Option<(u32, u32, Entity)>, (bp, part, item)| match best {
+                Some((top, held, _)) if top > bp || (top == bp && held <= part) => best,
+                _ => Some((bp, part, item)),
+            },
+        );
+    let block_bp = blocker.map_or(0, |(bp, _, _)| {
+        bp + BP_PER_DEFENCE_LEVEL * level(core.map(|c| c.shield))
+    });
+
     let odds = Odds {
         hit_bp: u32::try_from(hit_bp).unwrap_or(0),
         perfect_bp: BP_PER_DEFENCE_LEVEL * level(core.map(|c| c.poise)),
         graze_bp,
         deflect_bp,
         deflector: deflector.map(|(_, item)| item),
+        block_bp,
+        blocker: blocker.map(|(_, _, item)| item),
         crit_bp: 0,
         crit_pct: 0,
     };
@@ -669,6 +691,7 @@ pub(crate) fn sure_into_opening(state: &GameState, strike: &Strike, mut odds: Od
     if crate::effect::bonus(state, strike.target, strike.dice.spends).is_some() {
         odds.hit_bp = odds.hit_bp.max(CERTAIN);
         odds.perfect_bp = 0;
+        odds.block_bp = 0;
     }
     odds
 }
@@ -705,7 +728,10 @@ pub(crate) fn resolve(rng: &mut Pcg64, odds: &Odds) -> Outcome {
         bp => rng.random_range(0..BASIS_POINTS) < u64::from(bp),
     };
     if roll(odds.hit_bp) {
-        return Outcome::Hit;
+        return match odds.blocker {
+            Some(item) if roll(odds.block_bp) => Outcome::Blocked(item),
+            _ => Outcome::Hit,
+        };
     }
     if roll(odds.perfect_bp) {
         return Outcome::PerfectDodge;
@@ -753,7 +779,7 @@ pub(crate) fn announce(
         Outcome::Graze => Some(fx::Outcome::Graze),
         Outcome::Miss => Some(fx::Outcome::Miss),
         Outcome::PerfectDodge => Some(fx::Outcome::Dodge),
-        Outcome::Deflected(_) => Some(fx::Outcome::Deflect),
+        Outcome::Deflected(_) | Outcome::Blocked(_) => Some(fx::Outcome::Deflect),
     };
     if let Some(kind) = shown {
         fx::at(state, target, |at| Fx::Outcome { at, kind });
@@ -772,6 +798,17 @@ pub(crate) fn announce(
             state
                 .log
                 .push_with(struck.sentence("dodge", "perfectly"), why);
+        }
+        Outcome::Blocked(by) => {
+            let item = Subject::of(&state.world, by);
+            state.log.push_with(
+                capitalize(&format!(
+                    "{} {} turns the blow on its shield.",
+                    struck.possessive(),
+                    item.noun().trim_start_matches("the "),
+                )),
+                why,
+            );
         }
         Outcome::Deflected(by) => {
             let item = Subject::of(&state.world, by);

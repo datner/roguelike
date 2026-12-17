@@ -478,9 +478,9 @@ mod font_coverage {
 
     /// The map's new glyphs (map-glyphs plan, the swaps). A glyph the font lacks
     /// falls back to egui's own font and breaks the one-cell grid silently (ADR 0044).
-    const MAP_GLYPHS: [char; 24] = [
+    const MAP_GLYPHS: [char; 25] = [
         '▤', '◊', 'ϟ', '⬣', '▲', 'Δ', '🝥', 'Ψ', '⍟', '◒', '⧗', '🯆', '§', '◎', 'ᐯ', 'ᛗ', '⎕', '∞',
-        '♣', '⫯', '⊕', '⌂', '⊓', '⌇',
+        '♣', '⫯', '⊕', '⌂', '⊓', '⌇', '◯',
     ];
 
     #[test]

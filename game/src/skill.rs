@@ -55,6 +55,7 @@ pub(crate) struct Core {
     pub dodge: SkillId,
     pub poise: SkillId,
     pub deflection: SkillId,
+    pub shield: SkillId,
     pub one_handed: SkillId,
     pub empty_offhand: SkillId,
     pub thrown: SkillId,
@@ -136,6 +137,7 @@ impl SkillBook {
             dodge: core_id("Dodge")?,
             poise: core_id("Poise")?,
             deflection: core_id("Deflection")?,
+            shield: core_id("Shield")?,
             one_handed: core_id("One-handed")?,
             empty_offhand: core_id("Empty offhand")?,
             thrown: core_id("Thrown")?,
@@ -668,7 +670,7 @@ pub(crate) fn gain(state: &mut GameState, learner: Entity, gains: &[(SkillId, u3
 /// After a blow between enemies, both sides learn from it. The attacker
 /// trains the skills it `used`: a hit teaches more the less likely it was, a
 /// miss or graze teaches half. A learning defender trains Dodge and Poise
-/// (and Deflection if it wore something to deflect with); a perfect dodge
+/// (Deflection if it wore something to deflect with, Shield if a shield to block with); a perfect dodge
 /// teaches up to double, more the less likely it was. `extra_pct` adds to
 /// what the attacker learns (a run of a form, ADR 0024).
 pub(crate) fn after_blow(
@@ -693,6 +695,9 @@ pub(crate) fn after_blow(
     let mut guard = vec![core.dodge, core.poise];
     if odds.deflector.is_some() {
         guard.push(core.deflection);
+    }
+    if odds.blocker.is_some() {
+        guard.push(core.shield);
     }
     guard.sort();
     let xp = match outcome {
@@ -767,6 +772,7 @@ pub(crate) mod tests {
             def("Dodge", Domain::Defence, 1),
             def("Poise", Domain::Defence, 1),
             def("Deflection", Domain::Defence, 1),
+            def("Shield", Domain::Defence, 1),
             def("Toughness", Domain::Defence, 1),
             def("Recovery", Domain::Defence, 1),
             def("One-handed", Domain::Martial, 1),

@@ -10,6 +10,7 @@
     (name: "Blunt", domain: Martial, weight: 2),
     (name: "Dagger", domain: Martial, weight: 3),
     (name: "Sword", domain: Martial, weight: 3),
+    (name: "Spear", domain: Martial, weight: 3),
     // How a weapon is held (from equipment, not the weapon).
     (name: "One-handed", domain: Martial, weight: 1),
     (name: "Empty offhand", domain: Martial, weight: 1),
@@ -30,6 +31,7 @@
     (name: "Dodge", domain: Defence, weight: 1),
     (name: "Poise", domain: Defence, weight: 1),
     (name: "Deflection", domain: Defence, weight: 1),
+    (name: "Shield", domain: Defence, weight: 1),
     // Lasting: grown by being hurt in a fight, and by healing real wounds
     // (docs/plans/sturdiness.md).
     (name: "Toughness", domain: Defence, weight: 1),

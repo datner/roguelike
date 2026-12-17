@@ -196,8 +196,9 @@ holder and pushes a `Strike` (reach `Flight`, never refused for reach, so `launc
 and its skills are the missile's) at the creature hit, then a `Land`. `Land`'s Do reads that strike's
 exit from the turn (the latest `Strike` with its own cause from its shooter at its target: no id is
 known when both are pushed) and lands the missile, or, if the strike landed (`Hit`, `Graze`,
-`Deflected`) and the chance comes up, breaks it. Queue order `Strike`, `Land`, `Damage` gives the
-draws outcome, damage roll, break roll. A cast's strike is `Strike::caught` (reach `Footprint`): a
+`Deflected`; a `Blocked` shot breaks nothing) and the chance comes up, breaks it. Queue order `Strike`, `Land`, `Damage` gives the
+draws outcome, damage roll, break roll. One rolled blow resolves in this order (`combat::resolve`): miss → perfect dodge → hit → block → graze → deflection. The hit is rolled first; a hit is then blocked by the best worn `Block` (no roll with none, and never into an opening, which `settle` zeroes), else it lands; a miss may be a perfect dodge (no graze rolled), else a graze, which a worn `Deflect` may turn aside. A block and a deflection both leave a melee striker open (`effect::unbalance`).
+A cast's strike is `Strike::caught` (reach `Footprint`): a
 `Footprint` strike draws no odds, always lands, pays no opening, and makes no announce or ledger
 entry. It is the only strike that does not roll for odds, so a spell's blow lands on a dodger.
 
@@ -234,7 +235,7 @@ ownership).
 | `Done<Damage>` | the bracket, after the Do and the `Die` it pushed; `Result` is the damage dealt | `OnHit`: `ON_HIT`, Actor: only a melee cause that dealt more than 0 |
 | `Consider<Cast>` | the bracket, at the caster (a cast acts on a tile); `Ask` is `spell::Casting` (range, power, damage, the claiming `way`, `stat`, `costs`, the `price` `Pay` takes, fizzle chance); `Cast::ask` claims a scroll's cast for the scroll, since a carried scroll hears nothing; `unreachable` refuses one no discipline claimed (`no_way`); `inspect_cast` previews it | `Focus`: `FOCUS`; `Fizzle`: `FIZZLE`; `CooldownCasting` (`not_ready`), `ManaCasting` (`no_mana`), `BloodCasting` (`fatal`), `SummonLimit` (`no_room`); all Actor |
 | `Done<Cast>` | the bracket, after the Do struck everyone caught | none in play (test `Echo`) |
-| `Consider<Strike>` | the bracket: at the attacker (Actor), then the defender (On); `Ask` is `combat::Odds` (hit, perfect, graze, deflect, crit chance and percent); `settle` makes an opening sure; `odds`/`odds_explained` preview it, for shots too (`Reach::Flight`) | `Footwork` On, `Dozing` On, `Desperate` Actor, test `SureHits` Both |
+| `Consider<Strike>` | the bracket: at the attacker (Actor), then the defender (On); `Ask` is `combat::Odds` (hit, perfect, graze, deflect, block, crit chance and percent); `settle` makes an opening sure; `odds`/`odds_explained` preview it, for shots too (`Reach::Flight`) | `Footwork` On, `Dozing` On, `Desperate` Actor, test `SureHits` Both |
 | `Done<Strike>` | the bracket, after the Do pushed `Damage`; `Result` is `Struck { outcome, crit }` | `Style`: `RIPOSTE`, On: a perfect dodge of a strike whose means is melee (`MeansTable::melee`, from `Strike::how_in`, as the action got it: a shot's or throw's `Missile` strike gets none, nor does a means the content adds that is not a blow); builds the defender's own `Strike` back (`Action::of`) and reacts with it only if `style::principle` says that strike follows the style; its Consider refuses it beyond reach, and the reaction chain stops at `MAX_REACTIONS` |
 | `Consider<Move>` | the bracket, at the actor | `Stumbles` (Actor): gives a fleer's step its chance to stumble; the Do rolls it |
 | `Done<V>` for every bracketed verb, `Done<Any>` | the bracket | none in play (tests) |

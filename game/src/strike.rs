@@ -302,7 +302,7 @@ impl Strike {
         crate::telling::ledger::blow(state, self.attacker, self.target, odds.hit_bp, outcome);
         // A blow turned aside leaves its striker open. Here, not in `announce`:
         // a shot turned aside costs the archer no footing.
-        if let Outcome::Deflected(_) = outcome
+        if let Outcome::Deflected(_) | Outcome::Blocked(_) = outcome
             && melee
         {
             crate::effect::unbalance(state, self.attacker);

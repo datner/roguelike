@@ -1,0 +1,11 @@
+// A round shield for the off hand: it stops a clean blow outright one time in
+// seven, where the buckler only turns grazes (soldier plan, Shields block).
+(
+    components: [
+        Name("round shield"),
+        Appearance(glyph: '◯', fg: (150, 120, 80), bg: (0, 0, 0)),
+        Item,
+        Equippable(part: Hand),
+        Block(1500),
+    ],
+)

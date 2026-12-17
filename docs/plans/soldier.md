@@ -3,7 +3,7 @@ permalink: roguelike/plans/soldier
 title: soldier
 type: plan
 status: open
-open_slices: 5
+open_slices: 4
 ---
 
 # Plan: soldier
@@ -94,7 +94,7 @@ Writes: `game/src/entity.rs`, `game/src/blueprint.rs`, `game/src/strike.rs`, the
 
 Done when: the tests above pass, `scripts/check.sh --changed` is green, the slice is marked done and committed.
 
-### 2. Shields that block — open (development)
+### 2. Shields that block — done (development)
 
 Needs: none
 Task: T58

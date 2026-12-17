@@ -31,6 +31,7 @@
     (name: "Dodge", domain: Defence, weight: 1),
     (name: "Poise", domain: Defence, weight: 1),
     (name: "Deflection", domain: Defence, weight: 1),
+    (name: "Shield", domain: Defence, weight: 1),
     // Lasting: grown by being hurt in a fight, and by healing real wounds
     // (docs/plans/sturdiness.md).
     (name: "Toughness", domain: Defence, weight: 1),

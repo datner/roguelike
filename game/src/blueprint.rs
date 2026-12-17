@@ -33,9 +33,9 @@ use crate::entity::{
     TakesCover, Teaches, TechniqueAi, Unwatched, Verb, WindUp, Workable, Yields,
 };
 use crate::entity::{
-    Ammo, Appearance, Area, Armor, Binding, Blast, Bleeding, BlocksMovement, BloodCasting, Blow,
-    Body, BodyPart, Chain, CooldownCasting, Dash, Deflect, Delay, Duration, Equippable, Fizzle,
-    FlightLook, Focus, Footwork, Graze, Health, Heat, HeatCasting, Hostile, Item, Launcher,
+    Ammo, Appearance, Area, Armor, Binding, Blast, Bleeding, Block, BlocksMovement, BloodCasting,
+    Blow, Body, BodyPart, Chain, CooldownCasting, Dash, Deflect, Delay, Duration, Equippable,
+    Fizzle, FlightLook, Focus, Footwork, Graze, Health, Heat, HeatCasting, Hostile, Item, Launcher,
     Learner, Lesson, Light, Loose, Mana, ManaCasting, Melee, Morale, Name, OnHit, OnHitEntry,
     PartKind, Player, Proficiency, Projectile, Quiver, Reaches, Regeneration, School, Scroll,
     Skills, Sparks, Speed, Spell, SpellAi, SpellDamage, Spends, Stamina, Stats, Strikes, Style,

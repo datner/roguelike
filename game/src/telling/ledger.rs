@@ -85,6 +85,7 @@ pub enum Landed {
     Miss,
     Dodged,
     Deflected,
+    Blocked,
     Unrolled,
 }
 
@@ -326,6 +327,7 @@ pub(crate) fn blow(
         Outcome::Miss => Landed::Miss,
         Outcome::PerfectDodge => Landed::Dodged,
         Outcome::Deflected(_) => Landed::Deflected,
+        Outcome::Blocked(_) => Landed::Blocked,
     };
     let exchange = Blow {
         turn: state.now.turn(),

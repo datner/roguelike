@@ -6,6 +6,7 @@
 [
     (blueprint: Some("Arrow"), rarity: Some("common"), weight: Some(1)),
     (blueprint: Some("Buckler"), rarity: Some("common"), weight: Some(1)),
+    (blueprint: Some("RoundShield"), rarity: Some("common"), weight: Some(1)),
     (blueprint: Some("CrudeBow"), rarity: Some("common"), weight: Some(1)),
     (blueprint: Some("EdgeManual"), rarity: Some("common"), weight: Some(1)),
     (blueprint: Some("EmberCirclet"), rarity: Some("common"), weight: Some(1)),
