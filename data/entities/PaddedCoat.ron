@@ -1,0 +1,10 @@
+// A coat quilted with tow: it stops blunt blows best, and was every soldier's first armour.
+(
+    components: [
+        Name("padded coat"),
+        Appearance(glyph: '[', fg: (160, 120, 80), bg: (0, 0, 0)),
+        Item,
+        Equippable(part: Body),
+        Armor(blunt: 2, slashing: 1),
+    ],
+)

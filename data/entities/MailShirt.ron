@@ -1,0 +1,10 @@
+// A shirt of riveted rings: it stops cuts well and thrusts poorly.
+(
+    components: [
+        Name("mail shirt"),
+        Appearance(glyph: '[', fg: (170, 170, 180), bg: (0, 0, 0)),
+        Item,
+        Equippable(part: Body),
+        Armor(slashing: 3, piercing: 1, blunt: 1),
+    ],
+)

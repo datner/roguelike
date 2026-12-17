@@ -22,6 +22,8 @@
     (blueprint: Some("KickingPrimer"), rarity: Some("common"), weight: Some(1)),
     (blueprint: Some("Lantern"), rarity: Some("common"), weight: Some(1)),
     (blueprint: Some("LeatherArmor"), rarity: Some("common"), weight: Some(1)),
+    (blueprint: Some("MailShirt"), rarity: Some("uncommon"), weight: Some(1), floors: (5, 9)),
+    (blueprint: Some("PaddedCoat"), rarity: Some("common"), weight: Some(1)),
     (blueprint: Some("LungeTreatise"), rarity: Some("common"), weight: Some(1)),
     (blueprint: Some("Quiver"), rarity: Some("common"), weight: Some(1)),
     (blueprint: Some("Rapier"), rarity: Some("common"), weight: Some(1)),

@@ -149,7 +149,7 @@ Writes: `data/entities/SpearAndShield.ron`, `data/skills.ron`, `game/src/entity.
 
 Done when: the tests above pass, `scripts/check.sh --changed` is green, the slice is marked done and committed.
 
-### 5. Armour by kind — open (mechanical)
+### 5. Armour by kind — done (mechanical)
 
 Needs: none
 Task: T61
