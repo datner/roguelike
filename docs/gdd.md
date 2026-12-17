@@ -222,7 +222,7 @@ As built (the `first-hour` plan):
 
   Later phases lean something that is no element: growth, memory, light, regret, appetite.
 - [rule] **Other systems read the phase.** A style may thrive in one; a discovery may need its stakes in one; a dungeon faction's strength and mood shift with it; its materials carry its properties into crafting and cooking.
-- [rule] **Attunement** is one skill per phase. It grows like any skill, by uses that pass a test while in that phase, not by time spent there, which would reward idling. It pays off in one place: how much of the phase's lean you get, where a native gets all of it.
+- [rule] **Attunement** is one skill per phase. It grows like any skill, by uses that pass a test while in that phase, not by time spent there, which would reward idling. It pays off in one place: how much of the phase's hardships you bear, as a sailor stands firm on a swaying deck. Each level takes 5% off a hardship (the Rime's slower stamina, the Mire's dearer steps), at most 75%; a boon (the Embers' reach of light) and the element's damage stay whole for everyone.
 - [rule] **Phases have opposites**, arranged on a wheel. **Now:** the opposite is data that nothing reads.
 - [rule] **A phase can be understood**, and an understood phase shows a further one (the Embers shows the Pyre). Understanding is lineage knowledge. See "Signs and understanding" below.
 - [rule] **A dive is fixed to the phase it began in.**
