@@ -3,7 +3,7 @@ permalink: roguelike/plans/soldier
 title: soldier
 type: plan
 status: open
-open_slices: 3
+open_slices: 2
 ---
 
 # Plan: soldier
@@ -184,8 +184,9 @@ Done when: `GameState::new_as` with `"Soldier"` starts a game (a test like the o
 Needs: 4, 5
 Task: T63
 Scout: `cargo rq show HollowSentry Goblin`, `cargo rq refs HollowSentry`, `rg -n 'HollowSentry' data/*.ron`
-Writes: `data/entities/LoneSoldier.ron`, the floor tables that place middle-floor humanoids, `data/entities/HollowSentry.ron`, `data/telling/` lines a creature needs (as `HollowSentry` has them), `bench/report.*`, `docs/MAP.md`
+Writes: `game/src/blueprint.rs` (a creature blueprint follows a style: see the first bullet), `game/src/spawn.rs` if needed, `data/entities/LoneSoldier.ron`, the floor tables that place middle-floor humanoids, `data/entities/HollowSentry.ron`, `data/telling/` lines a creature needs (as `HollowSentry` has them), `bench/report.*`, `docs/MAP.md`
 
+- A creature blueprint cannot follow a style yet (only an origin attaches one, `origin.rs:190`). Add an optional `style: Option<String>` to `Blueprint`, modelled on `spells`/`techniques` (resolve it to an id, inherit and replace it in flatten, check the id names a style), and in `spawn_id` spawn it and `holding::attach` it to the owner. One style followed; no carried ones. A test: a blueprint with `style` spawns attached, so `style::followed` finds it.
 - Add the soldier creature per Decisions (glyph `p`, a creature letter not yet used), placed alone on the middle floors.
 - Give the Hollow Sentry a `RoundShield` in its equipment.
 - Run `balance` and report which numbers moved.
