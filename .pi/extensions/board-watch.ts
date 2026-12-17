@@ -203,7 +203,9 @@ export default function boardWatch(pi: ExtensionAPI) {
       mirrorBoard(rows);
       for (const row of rows) {
         if (row.status !== "review" && row.status !== "blocked") continue;
-        const key = `${row.number}:${row.status}`;
+        // The words are part of the key: a task blocked again (or sent back to review) after a reply is new news.
+        const words = (row.status === "review" ? row.review?.done : row.block?.why) ?? "";
+        const key = `${row.number}:${row.status}:${words}`;
         if (announced.has(key)) continue;
         // The backlog at session start is not news.
         if (seeding) {
@@ -215,7 +217,7 @@ export default function boardWatch(pi: ExtensionAPI) {
         if (!info) continue;
         // The status may change between list and detail; word the message by the detail.
         const { status, text } = info;
-        announced.add(`${row.number}:${status}`);
+        announced.add(key);
         pi.sendMessage(
           {
             customType: "board-watch",
