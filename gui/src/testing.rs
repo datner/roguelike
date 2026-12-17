@@ -2,6 +2,7 @@
 
 use std::cell::Cell;
 use std::path::Path;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
 use eframe::egui::{self, Event};
@@ -31,10 +32,17 @@ fn clock() -> Instant {
 /// The test window's size: `main`'s default window.
 pub const WINDOW: egui::Vec2 = egui::vec2(1360.0, 920.0);
 
-/// A fresh saves directory per test, under the system temp dir.
+/// A fresh saves directory per call, under the system temp dir. A counter
+/// is in the name because the shots build the same scene (`floor`) from
+/// several threads at once, and a shared directory made them wipe and
+/// autosave over each other, so a shot drew another's state.
 pub fn setup(name: &str) -> Setup {
-    let saves_dir =
-        std::env::temp_dir().join(format!("roguelike-gui-{}-{name}", std::process::id()));
+    static CALLS: AtomicUsize = AtomicUsize::new(0);
+    let call = CALLS.fetch_add(1, Ordering::Relaxed);
+    let saves_dir = std::env::temp_dir().join(format!(
+        "roguelike-gui-{}-{name}-{call}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&saves_dir);
     Setup {
         // Frozen content, so balance never moves a shot (`scripts/fixtures.sh`).
