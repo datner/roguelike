@@ -30,6 +30,13 @@ unconfirmed and find its source before building on it. Search one category with
 
 ## Notes
 
+- [[soldier]] — what a soldier is across history, fiction and games, for the Soldier origin; links the soldier notes below (2026-12-17).
+- [[soldiers-in-history]] — hoplite, legionary, housecarl and Varangian, ashigaru, janissary and mamluk.
+- [[soldiers-for-pay]] — indentures, wages, the thirds of plunder and ransom, free companies.
+- [[soldier-life]] — carrying and marching, foraging, disease, discharge and veterans.
+- [[rising-from-the-ranks]] — soldiers who rose: centurions, Hideyoshi, mamluk sultans, Sharpe, Griffith, troop trees.
+- [[soldiers-in-fiction]] — Tolkien, Malazan, Discworld's Watch, the Band of the Red Hand, Berserk, Sharpe.
+- [[soldiers-in-games]] — soldier starts and progressions: D&D's background, Qud's Warden, Battle Brothers, Mount & Blade.
 - [[knight-archetype]] — the soldier-to-knight vision the player plays toward, and the note that links the ones below (2026-12-17).
 - [[becoming-a-knight]] — how a knight was made in history and in fiction: page, squire, dubbing, the field, the hedge knight, career ladders.
 - [[common-soldiers]] — the soldier below the knight: levies, sergeants, spear and shield, pikes, mercenaries, and how grim fantasy draws them.

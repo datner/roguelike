@@ -40,6 +40,7 @@ draws him. Read for a soldier origin or for soldier creatures. Gathered 2026-12-
 ## Relations
 
 - part_of [[Research topics]]
+- relates_to [[soldier]]
 - relates_to [[knight-archetype]]
 - relates_to [[becoming-a-knight]]
 - relates_to [[shields]]
