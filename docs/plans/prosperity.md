@@ -21,7 +21,7 @@ This plan waits on a camp-growth plan, not yet written: today's camp map is smal
 
 **The economy:**
 
-- [decision] **Worth is what the camp can do with a thing that it could not do without the hole.** Three uses: feed (what lives or grows only below: brews, feasts), show (trophies that prove the hole is real and draw visitors) and trade out (what sells far off). Surface-common things (flint, saplings, rat teeth) have no worth; a thing may have worth only to a building that uses it (bone to a carver).
+- [decision] **Worth is what the camp can do with a thing that it could not do without the dungeons.** Three uses: feed (what lives or grows only below: brews, feasts), show (trophies that prove the dungeons are real and draw visitors) and trade out (what sells far off). Surface-common things (flint, saplings, rat teeth) have no worth; a thing may have worth only to a building that uses it (bone to a carver).
 - [why] Owner, 2026-12-18: "what has worth?" had no answer while worth sat in the thing; it sits in a use. It also gives depth and phase a job: deeper and stranger is worth more.
 - [decision] **What is sold becomes coin at once; the goods leave.** The trader sells them on, the cook burns them. The camp keeps a purse, never a warehouse.
 - [why] A stock of goods spent "a bit at a time" makes the camp a hive mind; coin spread through pockets does not.
@@ -41,8 +41,8 @@ This plan waits on a camp-growth plan, not yet written: today's camp map is smal
 - [decision] **An unpaid building declines in stages: thriving, struggling, shuttered, ruin.** Struggling costs more or serves worse and looks it; shuttered stands closed; reopening costs less than building.
 - [why] A hall torn down into an inn and back is absurd and expensive; a visible decline warns before it punishes.
 - [decision] **Lasting buildings: there is always an inn.** Not the same inn: a fallen inn is replaced by another, its keeper and name new, on the old foundations. Its lowest tier has no upkeep. Other buildings decay and go.
-- [why] The hole is why anyone is there, so someone always runs an inn. It holds the support a struggling player relies on.
-- [decision] **Base trades and service trades.** A base trade turns what comes up the hole into worth (smith: ore; cook: food; curio dealer: trophies; trader: goods), and the tags of recent income decide which base trade is drawn. A service trade (carpenter, healer, priest, barber) lives off the people already there and is drawn by the camp's size.
+- [why] The dungeons are why anyone is there, so someone always runs an inn. It holds the support a struggling player relies on.
+- [decision] **Base trades and service trades.** A base trade turns what dives bring home into worth (smith: ore; cook: food; curio dealer: trophies; trader: goods), and the tags of recent income decide which base trade is drawn. A service trade (carpenter, healer, priest, barber) lives off the people already there and is drawn by the camp's size.
 - [why] Two hundred ironstones keep a carpenter only through the smith and the coin, as in a real town. Owner: kept, to be looked at again if it reads too game-like.
 - [decision] **A newcomer's interest becomes a site.** A staked plot with a list of slots; the newcomer camps beside it. What is delivered to a site stays as goods, never sold, and piles up where it can be seen. Full, the building opens and its upkeep goes to coin. Two or three open sites at most.
 - [why] With everything turned to coin, a need gathered over several dives (a lot of one thing, bad luck, a phase-bound find) could not progress. Requirements decide what is built and when; coin decides what stays.
@@ -53,8 +53,8 @@ This plan waits on a camp-growth plan, not yet written: today's camp map is smal
 
 **The gap:**
 
-- [decision] **The gap moves decline by its size, with a floor.** A short gap moves at most one stage and drains the purse a little; a medium one shutters what has upkeep and changes the people; a long one ruins what is shuttered but leaves foundations, and there is always an inn. Site piles last by material (eternal-wood keeps, food rots); a medium gap may lose the newcomer and keep the pile for the next.
-- [why] A gap counted as empty cycles makes "an age" gut everything; the gap is its own roll.
+- [decision] **The gap moves decline by its size, and a longer gap does at least what a shorter one does.** A short gap moves at most one stage and drains the purse a little. A medium one shutters every building with upkeep, whatever its stage, and changes the people. A long one ruins every building with upkeep, thriving or shuttered, but leaves foundations (reopening costs less than building), and there is always an inn. Site piles last by material (eternal-wood keeps, food rots); a medium gap may lose the newcomer and keep the pile for the next.
+- [why] A gap counted as empty cycles makes "an age" gut everything; the gap is its own roll. Owner, 2026-12-18: the stages are cumulative (good to shuttered over a medium gap; good or shuttered to ruin over a long one), so a camp never fares better across decades than across months.
 - [decision] **Prosperity tilts the gap roll toward short.** A camp people talk about gets its next visitor sooner. Weights stay in `data/legacy.ron`, shifted by income.
 - [why] Owner: with retirements bounding the gaps, the only way to lose everything is to gamble big several times, or be careless. Still a heavy loss, but fair and in theme.
 
@@ -130,7 +130,7 @@ Writes: `game/src/legacy.rs`, `game/src/prosperity.rs`, `data/legacy.ron`
 
 - Move decline by the gap's size, drain the purse, and let site piles last by material.
 - Tilt the gap roll toward short by income.
-- Test that no gap leaves the camp without an inn, and that a richer camp rolls a long gap less often over many seeds.
+- Test that no gap leaves the camp without an inn, that a long gap leaves no building with upkeep standing that a medium gap would have shuttered, and that a richer camp rolls a long gap less often over many seeds.
 
 Done when: the tests pass, `scripts/check.sh` is green, the slice is marked done and committed.
 

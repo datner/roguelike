@@ -133,11 +133,11 @@ you which meaning keeps the bare word. Each entry is one `- [term] **word** — 
 - [term] **discipline** — a way of paying for a spell: mana, heat, reagents, HP. Say: a **school** is a spell's family (`School`); a **domain** a skill's (`skill::Domain`).
 - [term] **origin** — the background a character starts from (`Origin`, ADR 0025). "class" only to say there are none.
 - [term] **legacy** — what a dead character leaves the next of the lineage (`legacy::Legacy`).
-- [term] **worth** — what the camp can do with a find that it could not without the hole: feed, show or trade out (`prosperity`). Surface-common things have none.
+- [term] **worth** — what the camp can do with a find that it could not without the dungeons: feed, show or trade out (`prosperity`). Surface-common things have none.
 - [term] **purse** — the camp's coin, mostly the inn's till: upkeep is paid from it and it carries over (`prosperity`). **income** is the last few homecomings' sales by tag; newcomers judge the camp by it.
 - [term] **cycle** — what one homecoming runs at camp: sales, deliveries, upkeep, decline, at most one newcomer (`prosperity`). Not a length of time.
 - [term] **site** — a staked plot with a list of slots, bought or found, that becomes a building when full (`prosperity`).
-- [term] **base trade** / **service trade** — a building that turns what comes up the hole into worth (smith, cook) / one that lives off the people already there (carpenter, healer) (`prosperity`).
+- [term] **base trade** / **service trade** — a building that turns what dives bring home into worth (smith, cook) / one that lives off the people already there (carpenter, healer) (`prosperity`).
 
 ## Building it
 
