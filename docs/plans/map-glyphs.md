@@ -46,12 +46,14 @@ The glyph study (2026-12-16) found map glyphs that read only by colour or not at
 | GoblinBone | `~` | `∞` | U+221E | water; two knobs |
 | Sapling | `\|` | `♣` | U+2663 | `\|` is javelins; a leafy shape |
 | Torch, MountedTorch | `/` | `⫯` | U+2AEF | the knives' slash; a pin with a ring on top |
-| Buckler | `]` | `⛨` | U+26E8 | a shield (armour keeps `[`) |
+| Buckler | `]` | `⊕` | U+2295 | a round shield with its boss (armour keeps `[`) |
 | AbandonedCamp | `^` | `⌂` | U+2302 | a hut |
 | Tile::DoorOpen (`terrain_look`) | `'` | `⊓` | U+2293 | a speck that was also grass and the slit; an arch |
 | Tile::Rope (`terrain_look`) | `\|` | `⌇` | U+2307 | the javelins' bar; wavy |
 
 - [decision] **Kept:** caltrops `^` (alone on it once the others move), the workbench `=` (the only one at camp, and `Π`/`⫪` read as the open door's arch), the slit `'` (a [Claude] draft of its own), every creature letter, smoke `▒`, the player `☺`.
+- [decision] **A glyph names the thing's shape, so the buckler is round (`⊕`), and `⛨` (U+26E8, a kite shield with a cross) is kept for a kite shield** (the owner, 2026-12-17). `⛉ ⛊` (U+26C9, U+26CA, plain shields) are left for a tower or heater shield.
+- [why] A kite shield on the buckler would leave nothing for the real one; `⊕` read most clearly as round with a boss and unlike the circlet's `◎` (strip `/tmp/glyphcmp/out6/buckler@3x.png`).
 - [decision] **Pyre `▲` and campfire `Δ` differ only by fill.** Both are fires you stand by, so the closeness is meaning, not confusion.
 
 ## Slices
