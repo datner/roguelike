@@ -7,7 +7,7 @@ status: accepted
 
 # 0001 — `game`/`term` workspace split with a `Cell`/`InputEvent` seam
 
-> Since superseded in part: `term` was deleted (`cleanup` plan); the workspace is `game`, `front`, `gui`, `bench`, `rq`. The seam itself stands.
+> Superseded in part: `term` was deleted (`cleanup` plan); the workspace is `game`, `front`, `gui`, `bench`, `rq`. The seam itself stands.
 
 Date: 2026-09-27
 

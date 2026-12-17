@@ -10,7 +10,7 @@ Shields in history and as rules in games. The shield is the soldier's before it 
 (the hoplite's *aspis*, the legion's *scutum*: [[soldiers-in-history]]); how a block becomes an
 opening is [[defence-that-attacks]]. Read before a shield skill, a block rule or a new shield item.
 Gathered 2026-12-17. In this game the Buckler carries `Deflect` (a fifth of grazes turned,
-[[0017-skills]]); its map glyph is `⊕`, and `⛨` is kept for a kite shield ([[map-glyphs]]).
+[[0017-skills]]); its map glyph will be `⊕` once [[map-glyphs]] lands (`]` today), and `⛨` is kept for a kite shield.
 
 ## In history
 

@@ -85,7 +85,7 @@ origins and legacy are separate plans; this one stops where they start.
 - [decision] **Only the player learns** (owner's decision). Creatures have fixed `Skills` from their blueprint and never gain XP: they do not live long or act consistently enough for growth to mean anything. The `Learner` part marks the player.
 - [decision] **Feedback.** A log line when a skill gains a level ("Your dagger skill rises to 3."), never per hit.
 
-- [decision] Defaults (in data or one `const` each, so tuning needs no code change): levels 0 to 20; level `n` needs `25 × n²` XP in total; base 5 XP per counted use; decay `K` = 10; bonus = effective level / 4; hit chance 75% at equal footing, ±4% per point of difference, clamped to 5–95%; weapon graze chance 30% unless the weapon says otherwise; a miss or graze teaches half; a hit teaches `base × (1 + miss chance)`.
+- [decision] Defaults (in data or one `const` each, so tuning needs no code change): levels 0 to 20; level `n` needs `50 × n²` XP in total; base 5 XP per counted use; decay `K` = 20; bonus = effective level / 4; hit chance 75% at equal footing, ±4% per point of difference, clamped to 5–95%; weapon graze chance 30% unless the weapon says otherwise; a miss or graze teaches half; a hit teaches `base × (1 + miss chance)`.
 
 ## Slices
 

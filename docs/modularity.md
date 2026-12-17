@@ -60,7 +60,7 @@ the record. What is left points at the plan's Out of scope follow-ups.
    skill book, blueprints or clock. What a handler cannot work out, the fire site must compute and
    carry on the event (`Mastery` on the cast events says so in its doc comment). A new part with
    a new need widens an event at its fire site.
-   **Partly fixed (slices 1, 2, 8):** `Ctx` has `blueprints`, `now`, `during` (the action) and
+   **Fixed (slices 1, 2, 8; `Ctx.holder` and `Ctx.rngs` later):** `Ctx` has `blueprints`, `now`, `during` (the action) and
    `turn`, and events carry no `Mastery` or `now`. Later fixed: `Ctx.holder` and `Ctx.rngs` now exist (`events.md`, ADR 0005's addendum).
 4. **Events carry no use.** Nothing says "a melee use of Fencing" or "a spell" or which action
    this is. Handlers cannot scope themselves, so every scoped behaviour needs the fire site to add

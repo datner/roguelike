@@ -7,6 +7,8 @@ status: accepted
 
 # 0021 — Frontends share their flows through a `front` crate
 
+> `term` no longer exists (`cleanup` plan): read its mentions below as history.
+
 Date: 2026-10-21
 
 ## Context

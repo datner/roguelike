@@ -31,7 +31,7 @@ or the rendering seam.
 - [why] Reusing `Inventory` means they are inert, saved and despawned with it for free.
 - [decision] **A nocked arrow is the one thing in the launcher's own `Inventory`.** `Fire` uses it first, else the next arrow in an equipped quiver. So `Command::Nock` fetches a special arrow from the pack, even with a full quiver; it costs its own turn (`cost::NOCK`), which is the price of overriding the quiver. Unequipping the bow returns the arrow to the pack.
 - [decision] With no nocked arrow and no quiver supply, pressing fire in `gui` nocks a loose arrow first (a turn); a second press aims.
-- [decision] The player starts with a short bow and a quiver of 12 arrows.
+- [decision] The player starts with a short bow and a quiver of 12 arrows. (Since ADR 0025 an origin's blueprint is the whole start: the wanderer carries these, the duelist a rapier.)
 
 ### Animation
 

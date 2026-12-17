@@ -149,7 +149,7 @@ Each slice ends with `scripts/check.sh` green and a commit, and is marked done h
 - Tests: adjacent, it steps away; at range, it slings; cornered, it bumps.
 - As built: a bow, not a sling spell (a spell would read "casts" and need a school). The
   `GoblinArcher` wears a short bow and a quiver and knows `PartingShot` (step back and shoot) and
-  `Snipe` (a plain shot, no recharge), so its shots are the player's: same flight, preview and
+  `Snipe` (a plain shot, no recharge) (changed in slice 12: it knows only `Snipe`, and carries 3-8 arrows), so its shots are the player's: same flight, preview and
   arrows, dropped where they land. `Skirmish` makes it step away from a foe at its elbow, as a shaken
   creature does. Creatures' quivers are stocked with 8 arrows when placed (no RNG, placement
   unchanged). One in each dungeon. Saves v54.

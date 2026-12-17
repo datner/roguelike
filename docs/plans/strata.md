@@ -45,7 +45,7 @@ The revision (2026-12-14), from that play: the changes were numbers and the play
   | Goblin scout | `[(1, 1), (7, 1), (8, 0)]` | 1 | 8 |
   | Goblin pack of 2 (asleep) | `[(1, 1), (5, 2), (7, 1), (8, 0)]` | 1 | 8 |
   | Goblin + archer (Edge) | `[(2, 1), (5, 2), (7, 1), (8, 0)]` | 2 | 8 |
-  | Cave bear (Den) | `[(3, 1), (9, 2)]` (tuned in slice 4 to `[(4, 1), (9, 2)]`) | 3 | — |
+  | Cave bear (Den) | `[(4, 1), (9, 2)]` (slice 4's tuned curve) | 4 | — |
   | Brute + goblin (asleep) | `[(4, 1), (6, 2), (8, 1), (9, 0)]` | 4 | 9 |
   | Goblin + shaman | `[(5, 1), (7, 1), (8, 0)]` | 5 | 8 |
   | Boar pair | `[(6, 1), (9, 2)]` | 6 | — |

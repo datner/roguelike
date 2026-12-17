@@ -160,15 +160,25 @@ verify)
       continue
     fi
     # Markdown emphasis and code marks are not content: a reader quotes the rendered words.
-    have=$(sed -n "${line}p" "$path" | tr -d '`*' | tr -s '[:space:]' ' ')
-    want=$(printf '%s' "$quote" | tr -d '`*' | tr -s '[:space:]' ' ')
-    case "$have" in
-    *"$want"*) ;;
-    *)
+    norm() { tr -d '`*' | sed 's/—/-/g; s/…/.../g' | tr -s '[:space:]' ' '; }
+    have=$(sed -n "${line}p" "$path" | norm)
+    # A quote may elide with "...": each piece between must be on the line, in order.
+    want=$(printf '%s' "$quote" | norm)
+    ok=1 rest=$have
+    while [ -n "$want" ]; do
+      piece=${want%%...*}
+      if [ "$piece" = "$want" ]; then want=; else want=${want#*...}; fi
+      piece=$(printf '%s' "$piece" | sed 's/^ *//; s/ *$//')
+      [ -n "$piece" ] || continue
+      case "$rest" in
+      *"$piece"*) rest=${rest#*"$piece"} ;;
+      *) ok=0; break ;;
+      esac
+    done
+    if [ "$ok" -ne 1 ]; then
       echo "DROP  $row  (line $line of $path says: $have)"
       bad=$((bad + 1))
-      ;;
-    esac
+    fi
   done <"$file"
   echo "$((n - bad)) of $n quotes verified"
   [ "$bad" -eq 0 ]

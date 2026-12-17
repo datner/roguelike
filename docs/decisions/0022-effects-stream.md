@@ -7,6 +7,8 @@ status: accepted
 
 # 0022 — An effects stream for frontends to animate
 
+> `term` no longer exists (`cleanup` plan): read its mentions below as history.
+
 Date: 2026-10-22
 
 ## Context

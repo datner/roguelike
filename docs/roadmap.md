@@ -121,7 +121,7 @@ direction, in the `look` plan, written before anything is drawn:
 - **The page is an almanac.** Panels keep their thin rules and one typeface, but get ornament
   from the same box characters, a title and death screen with ceremony, and words in the
   setting's voice ("Wanderer, of the third fire" over "hero").
-- **It sounds like the season.** Wind, drip, fire; then event sounds; music last.
+- **It sounds like the phase.** Wind, drip, fire; then event sounds; music last.
 
 All of it is drawn with egui's `Painter` on eframe: the owner decided against an engine move
 (ADR 0031), which gives up only effects computed per pixel over the whole window.
@@ -148,7 +148,7 @@ in 0.2, so the lineage has its first reward early.
 
 ### 0.0 — One floor
 
-One floor of the Caves, in one season, finished: as good to play and to look at as the game
+One floor of the Caves, in one phase, finished: as good to play and to look at as the game
 will ever be. No new systems and no new content beyond what the floor needs. It exists so that
 everything after it is widening something known to be good, and so there is a thing to show.
 
@@ -232,7 +232,7 @@ its sound and its name in the setting, or it does not arrive.
    the world and not by pop-ups: the Stillness is already "where the game loop is learned", so the
    first dive is fixed to it and to the Caves, and other phases and the Castle open on coming home.
    Hints are log lines shown once, when the thing they explain first happens; never a window.
-9. `seasons-seen` — what 0.0 did for one floor in one season, for both dungeons in all five:
+9. `seasons-seen` — what 0.0 did for one floor in one phase, for both dungeons in all five:
    each phase its palette, weather, ambience and ground.
 10. `fair-builds` — no dominated build. Use the bench's dominated flag as the test: magic and bows
    get answers melee lacks (range that matters, areas, control) until the flag is empty, and
@@ -389,13 +389,14 @@ No new systems. Stable is a promise, and each line of it is checkable.
   | --- | --- | --- | --- |
   | Dungeons | 2 | 2 | 4 |
   | Factions below | 1 | 2 | 6 |
-  | Creatures, each with a question | 10 | 18 | 45 |
+  | Creatures, each with a question | 21 | 18 | 45 |
   | Phases | 5 | 5 | 8 |
   | Origins (base; heirs beside them) | 4 | 4 | 8 |
   | Styles (advanced among them) | 3 (0) | 3 (0) | 20 (6) |
   | Discoveries | 7 | 12 | 60 |
   | Tools and signature finds | 7 | 20 | 80 |
-  | Vaults and situations | 12 | 12 | 60 |
+  | Vaults | 12 | 12 | 60 |
+  | Situations | 0 | 0 | 60 |
   | Recipes (rules; authored) | 5 | 8 | 15; 30 |
   | Creeds and settler roles | 0 | 0 | 5; 8 |
 
@@ -409,7 +410,7 @@ edition takes the listed step of each track; a track's step is part of that edit
 | Edition | Step |
 | --- | --- |
 | 0.0 | The look, motion and sound of one floor, to the bar in "The three bars" |
-| 0.1 | Every season and both dungeons to that bar; a help screen; the log groups and colours what matters |
+| 0.1 | Every phase and both dungeons to that bar; a help screen; the log groups and colours what matters |
 | 0.2 | Options; a title and death screen with ceremony; the camp reads as a home |
 | 0.3 | Each faction has its colours, its sound and its way of moving; music |
 | 0.4 | The lineage has screens worth looking at: the Fallen list, "Since Ana's time…", a family line |
@@ -474,7 +475,7 @@ on their sources on 2026-11-15; they move, so re-read them before each rung.
 | Weekly devlog: r/roguelikedev Sharing Saturday, and a page of its own | from now | a habit, fed by commits, bench deltas and shot strips; costs an hour a week |
 | Free alpha on itch.io, nightly and stable channels | 0.1 | the 0.1 gate |
 | A place to talk (Discord) | 0.1 | opened with the alpha, not before; there is nothing to say sooner |
-| Steam page, with a trailer | 0.2 | a name, a capsule, the look of 0.0 across every season; wishlists compound, so as early as it looks right |
+| Steam page, with a trailer | 0.2 | a name, a capsule, the look of 0.0 across every phase; wishlists compound, so as early as it looks right |
 | Public demo: one origin's first life to the first ending | 0.3 | months before the fest (nine of the ten best fest results in February 2026 had a demo out a month or more before) |
 | A talk at Roguelike Celebration (October 2027) | call closes about July 2027 | a subject only this game has: the balance bench, or lineage as generated history |
 | Steam Next Fest, October 2027 or February 2028 | 0.3–0.4 | at least 2,000 wishlists going in (the median fest adds about 1,000 to a game with 1,000–9,999, and 300 to one with fewer); under that, wait for February 2028. One entry, ever |
@@ -552,7 +553,7 @@ The owner's calls. Each has a recommendation, taken as the plan until changed.
 | Decision | Recommended | By |
 | --- | --- | --- |
 | The setting | `docs/bible.md`, under correction with the owner; its Proposed lines are the open calls | now, before `setting` |
-| The look | glyphs with an art direction: season palettes, light, motion, weather; no tileset needed | now, before `look` |
+| The look | glyphs with an art direction: phase palettes, light, motion, weather; no tileset needed | now, before `look` |
 | The engine | decided: stay on eframe/egui, no engine move (ADR 0031) | `look` |
 | A name | picked: _Those Who Came_ (`setting`) | 0.0 |
 | Commercial or free | premium on Steam and itch; the alpha free on itch until the Steam page | 0.1 |

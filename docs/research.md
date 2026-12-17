@@ -24,7 +24,7 @@ Counts taken from `data/` and the code on 2026-11-15, after 7 weeks and 28 finis
 | Finds | pool of 19 | 6 weapons, 7 worn, 3 thrown, 6 materials, 6 books, 1 scroll; nothing rare, nothing one-use |
 | Spells / techniques / abilities | 7 / 12 / 1 | `ChainLightning` is given by nothing |
 | Styles / proficiencies / discoveries | 3 / 2 / 7 | no advanced style |
-| Skills | 44 (45 now) | no social skills, no tongues; 3 of 7 life skills |
+| Skills | 44 | no social skills, no tongues; 3 of 7 life skills |
 | Recipes / properties | 5 / 7 | |
 | Origins / phases | 4 / 5 | the four leaning phases are one element and one rule each |
 | Terrain | 11 tiles | Castle has only doors and rubble |
@@ -399,7 +399,7 @@ novelty XP, a guaranteed early cache, earlier way-landings.
 - **Into the Breach**: every enemy's intent shown, so a loss is the player's own. —
   https://en.wikipedia.org/wiki/Into_the_Breach
 
-The owner's rulings on sparks and scars are now rules in the GDD (Sparks, Tempering); floor tuning
+The owner's rulings on sparks and scars are now rules in the GDD (Growth: Sparks, Tempering); floor tuning
 (`longer-floors` slice 6) is not a prerequisite for them.
 
 ## Not found

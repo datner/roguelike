@@ -7,6 +7,8 @@ status: accepted
 
 # 0023 — Sprites named in content, drawn by frontends that can
 
+> `term` no longer exists (`cleanup` plan): read its mentions below as history.
+
 Date: 2026-10-22
 
 ## Context
