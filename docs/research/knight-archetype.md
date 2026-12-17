@@ -32,7 +32,7 @@ agree on.
 ## The arc, as proposed
 
 - [idea] Three stages the player climbs, none of them a class: **soldier** (spear, kite shield, padded coat; holds a line, blocks, shield-blows), **man-at-arms** (mail, then plate pieces, a sword; takes blows on armour), **knight** (full harness, fighting in armour, maybe a vow).
-- [idea] A **Soldier** origin starts a little along that road (what a soldier is: [[soldier]]): a spear, a kite shield `⛨`, a padded coat, Pierce, Deflection and a Shield skill, following a shield-and-spear style. Its want is plain and low, after the bible's "a soldier after plunder" ([[0025-origins]], [[bible]]).
+- [idea] A **Soldier** origin starts a little along that road (what a soldier is: [[soldier]]): a spear, a round shield, a padded coat (the kite shield `⛨` is kept for the knight), Pierce, Deflection and a Shield skill, following a shield-and-spear style. Its want is plain and low, after the bible's "a soldier after plunder" ([[0025-origins]], [[bible]]).
 - [idea] The spear is the soldier's weapon and the sword the knight's, as in history ([[common-soldiers]]); a spear also brings reach, which no weapon has.
 - [idea] Fighting in armour is a style found in a fight book or taught, never given at the start: the knight's gate ([[fighting-in-armour]], [[0019-styles]]).
 - [idea] Order of work: the defence rules the GDD promises but has not built (block, taking a blow on armour, armour's stamina cost, armour by damage type) first, since they change every fight; then the Soldier origin and its style; then fighting in armour; vows and horses later, each its own plan.

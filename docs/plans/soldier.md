@@ -8,7 +8,7 @@ open_slices: 7
 
 # Plan: soldier
 
-Summary: A fifth origin, the Soldier, who arrives with a spear, a kite shield and a padded coat and fights by holding a place: weapons that reach two tiles, shields that block whole blows, bracing to take a blow on armour, and a spear-and-shield style whose defence makes openings; soldiers also appear in the dungeon to fight and to learn from.
+Summary: A fifth origin, the Soldier, who arrives with a spear, a round shield and a padded coat and fights by holding a place: weapons that reach two tiles, shields that block whole blows, bracing to take a blow on armour, and a spear-and-shield style whose defence makes openings; soldiers also appear in the dungeon to fight and to learn from.
 Read first: docs/research/soldier.md, docs/research/knight-archetype.md, docs/decisions/0025-origins.md, docs/decisions/0019-styles.md, docs/decisions/0024-techniques.md, docs/decisions/0036-an-opening-is-sure-and-spent-by-an-action.md, docs/events.md (The Strike verb and its paths), docs/gdd.md (Fights; The character/Origins).
 
 ## Goal
@@ -21,7 +21,7 @@ A player who wants to make their character into a knight needs a start that is p
 
 - [decision] **The Soldier's fight is holding a place, and every defence it has makes an opening or a free blow**, never only less damage.
 - [why] A soldier's skill was keeping his place in a line ([[soldiers-in-history]]); alone in a dungeon, a doorway or a corridor is the line. Defence that only reduces damage makes fights longer and duller ([[defence-that-attacks]]); this game's fights already run on openings (ADR 0036).
-- [decision] **The Soldier starts with a spear, a kite shield and a padded coat; no sword and no mail.** The sword and better armour are found, the first steps toward the knight.
+- [decision] **The Soldier starts with a spear, a round shield and a padded coat; no sword and no mail.** The sword and better armour are found, the first steps toward the knight.
 - [why] Spear and shield was the soldier's kit in nearly every age, the sword a second weapon and a mark of rank ([[common-soldiers]], [[soldiers-in-history]]); the climb is the fantasy, so the start must be short of it ([[becoming-a-knight]]).
 - [decision] **No rations, foraging, carrying or kit upkeep.** The research's soldier-life ideas ([[soldier-life]]) are ruled out by the GDD's non-goals: no hunger or anything that makes waiting cost, no upkeep, no weight juggling (gdd.md, Non-goals). The soldier's endurance is the existing Defence skills, Toughness and Recovery.
 - [decision] **Armour costs nothing to wear in this plan.** Stamina is dormant (ADR 0024: no blueprint has a pool, every technique costs 0) and the GDD rules out weight juggling; armour's real cost, effort ([[armour]]), waits for a plan that turns stamina on for everyone. Mail stays out of the Soldier's start, so the start is not the best-armoured.
@@ -38,8 +38,8 @@ A player who wants to make their character into a knight needs a start that is p
 - [decision] **A `Block(u32)` part on a shield turns a whole blow aside, a chance out of 10 000, rolled after a hit lands and before any graze or deflection roll.** A blocked blow deals nothing and leaves its striker open (the `unbalance` a deflection already calls, `strike.rs`). Only the best worn `Block` counts, as with `Deflect`. A sure blow into an open creature is never blocked (ADR 0036).
 - [why] Grazes are the dodge's and the buckler's: turning half-damage blows. A shield that stops a clean blow is the different rule the research found in every game (DCSS's SH, Qud's Block, [[shields]]). Rolling it on a hit keeps the miss, perfect dodge and graze order of ADR 0017 untouched. An open soldier cannot block, which is how a foe answers one.
 - [decision] **The new Shield skill (Defence, weight 1) adds `BP_PER_DEFENCE_LEVEL` per level to `Block`**, exactly as Deflection adds to `Deflect` (`combat.rs`, `base_odds`), and trains as Deflection trains.
-- [decision] **The kite shield**: `KiteShield`, `Equippable(part: Hand)`, `Block(1500)`, glyph `⛨` (kept for it by [[map-glyphs]]), wood colour. The buckler keeps `Deflect` and gains no `Block`.
-- [why] Size trades handiness for cover ([[shields]]): the buckler parries grazes, the kite stops blows. 15% before skill is a starting number; the bench sets it.
+- [decision] **The round shield**: `RoundShield`, named "round shield", `Equippable(part: Hand)`, `Block(1500)`, glyph `◯` (U+25EF), wood colour. The buckler keeps `Deflect` and gains no `Block`. The kite shield `⛨` stays kept for a later, knightly shield ([[map-glyphs]]).
+- [why] The round shield is the foot soldier's in every age the research covers: the hoplite's *aspis*, the levy's and the housecarl's ([[soldiers-in-history]], [[common-soldiers]]). The kite shield was made long to cover a rider's leg, a mounted man's and a knight's ([[shields]]); the world has no date, so the shield that fits any age is the soldier's. Size trades handiness for cover: the buckler parries grazes, the round shield stops blows. 15% before skill is a starting number; the bench sets it. `◯` read as the largest, cleanest round shape beside `⊕ ◎ ⍟ ⛨` at map size (`look`, strip `/tmp/glyphcmp/out8/roundshield@3x.png`).
 
 **Bracing**
 
@@ -57,21 +57,22 @@ A player who wants to make their character into a knight needs a start that is p
 
 **The origin**
 
-- [decision] **The Soldier origin**: key `Soldier`, blueprint `Soldier` (inherits `Player`), skills Pierce 1, Spear 1, Shield 1, Toughness 1; equipment Spear, KiteShield, PaddedCoat, Torch; techniques Trip, Brace; knows and follows `Spear and shield`.
+- [decision] **The Soldier origin**: key `Soldier`, blueprint `Soldier` (inherits `Player`), skills Pierce 1, Spear 1, Shield 1, Toughness 1; equipment Spear, RoundShield, PaddedCoat, Torch; techniques Trip, Brace; knows and follows `Spear and shield`.
 - [decision] **The padded coat**: `PaddedCoat`, `Equippable(part: Body)`, `Armor(blunt: 2, slashing: 1)`, glyph `[`.
 - [why] Padding stopped blunt blows and was every soldier's first armour ([[armour]]); it differs from the leather the Wanderer and Pit fighter wear (slashing 1, blunt 1), so the kinds start to matter.
 - [decision] **Mail is found, not given**: `MailShirt`, `Equippable(part: Body)`, `Armor(slashing: 3, piercing: 1, blunt: 1)`, glyph `[`, added to the finds of the deeper floors.
 - [why] Mail stopped cuts well and thrusts poorly ([[armour]]): the first real armour on the road to the knight, and points and blunt weapons keep their reason.
 
+**Words**
+
+- [decision] **The origin's summary: "Served in someone's line until the pay stopped. A spear, a shield, and the habit of standing still."** The style is *Spear and shield*, the technique *Brace*, the block's log line "turns the blow on its shield".
+- [why] `lore` passed all four against the bible's voice (2026-12-17); a summary may name its kit, as the Duelist's names the rapier. The owner left the choice to Claude.
+
 **Soldiers in the dungeon**
 
-- [decision] **A soldier creature (blueprint `LoneSoldier`, named "soldier"): a humanoid with a spear, a kite shield and a padded coat, `Spear and shield` at 3**, on the middle floors, alone. It blocks, shield-blows and holds a doorway as the player's Soldier would.
+- [decision] **A soldier creature (blueprint `LoneSoldier`, named "soldier"): a humanoid with a spear, a round shield and a padded coat, `Spear and shield` at 3**, on the middle floors, alone. It blocks, shield-blows and holds a doorway as the player's Soldier would.
 - [why] The player meets the style as a foe before or beside choosing it, and a soldier without an army is a deserter or a survivor ([[soldiers-in-fiction]]). A creature with a style uses its principles as the player's does (ADR 0019). It is named "soldier", not "deserter": a name is what a person seeing it would call it, and "deserter" judges a past no one can see (`lore`'s check of the bible, 2026-12-17).
-- [decision] **The Castle's Hollow Sentry carries a kite shield.** The Castle is the built place; its guards should guard.
-
-## Open
-
-- **The summary and the style's name** (owner, before slice 6). Draft, [Claude]: summary *"Served in someone's line until the pay stopped. A spear, a shield, and the habit of standing still."*; style name *Spear and shield*; technique *Brace*; block log line *"turns the blow on its shield"*. `lore` passed all four against the bible's voice (2026-12-17); a summary may name its kit, as the Duelist's names the rapier.
+- [decision] **The Castle's Hollow Sentry carries a round shield.** The Castle is the built place; its guards should guard.
 
 ## Slices
 
@@ -96,7 +97,7 @@ Done when: the tests above pass, `scripts/check.sh --changed` is green, the slic
 
 Needs: none
 Scout: `scripts/item.sh base_odds resolve game/src/combat.rs`, `tools.rust_lsp_references` on `Deflect` (game/src/entity.rs:1293) and on `Outcome::Deflected`, `rg -n 'Deflection' game/src --glob '!*tests*'`, `cargo rq show Buckler`
-Writes: `game/src/entity.rs`, `game/src/blueprint.rs`, `game/src/combat.rs`, `game/src/strike.rs`, the log site for `Deflected` and its line, the training site for Deflection, `game/src/combat/odds_tests.rs`, `data/skills.ron`, `data/entities/KiteShield.ron`, `docs/events.md` (the Strike path), `docs/gdd.md` (Fights: the deflection line), `docs/glossary.md`, `docs/MAP.md`
+Writes: `game/src/entity.rs`, `game/src/blueprint.rs`, `game/src/combat.rs`, `game/src/strike.rs`, `gui/src/theme.rs`, the log site for `Deflected` and its line, the training site for Deflection, `game/src/combat/odds_tests.rs`, `data/skills.ron`, `data/entities/RoundShield.ron`, `docs/events.md` (the Strike path), `docs/gdd.md` (Fights: the deflection line), `docs/glossary.md`, `docs/MAP.md`
 
 - Add `Block(pub u32)` (equipment part) and `Outcome::Blocked(Entity)`.
 - In `base_odds`, find the best worn `Block` as `Deflect` is found, and add `BP_PER_DEFENCE_LEVEL × level(Shield)`.
@@ -104,7 +105,8 @@ Writes: `game/src/entity.rs`, `game/src/blueprint.rs`, `game/src/combat.rs`, `ga
 - Never roll a block on a sure blow (an opening).
 - Train the Shield skill where Deflection trains.
 - Log a block as a deflection is logged, with its own words ("turns the blow on its shield").
-- Add the `Shield` skill and `KiteShield.ron` per Decisions.
+- Add the `Shield` skill and `RoundShield.ron` per Decisions.
+- Add `◯` to the map-glyph coverage test in `gui/src/theme.rs` (or the source-marks test if map-glyphs has not landed).
 - Test in `odds_tests.rs`: Shield level raises block odds by `BP_PER_DEFENCE_LEVEL`; a blocked blow deals 0 and opens the striker; a blow into an open blocker is never blocked; a buckler (no `Block`) never blocks.
 - Write the order miss → perfect dodge → hit → block → graze → deflection into `docs/events.md`'s Strike path.
   Why: no doc gives the whole order of one attack (found writing this plan).
@@ -159,14 +161,13 @@ Done when: `cargo rq show PaddedCoat MailShirt` resolves both, `scripts/check.sh
 
 Needs: 1, 2, 3, 4, 5
 
-- If `## Open` still holds the summary, stop and report `blocked: tier`.
 
 Scout: `cargo rq show Duelist PitFighter`, `rg -n 'key:' data/origins.ron`, `ls bench/builds`, `rg -n 'variety|survival' bench/targets.ron`
 Writes: `data/origins.ron`, `data/entities/Soldier.ron`, `bench/builds/soldier.ron`, `bench/targets.ron`, `bench/report.*`, `docs/gdd.md` (The character/Origins: five origins), `README.md` (if it lists the origins), `docs/MAP.md`
 
-- Add the origin and its blueprint per Decisions, with the summary the owner approved.
+- Add the origin and its blueprint per Decisions, with the summary from Decisions.
 - Add a bench build `soldier` with `origin: "Soldier"`, and add it to `variety` and `survival` in `bench/targets.ron`.
-- Run `balance` (at most 3 runs); if the soldier is far off the other origins' survival, move `KiteShield`'s `Block` or the coat's armour, and report the numbers.
+- Run `balance` (at most 3 runs); if the soldier is far off the other origins' survival, move `RoundShield`'s `Block` or the coat's armour, and report the numbers.
 - Update the GDD's Origins list.
 
 Done when: `GameState::new_as` with `"Soldier"` starts a game (a test like the other origins'), the bench report carries the soldier's row, `scripts/check.sh --changed` is green, the slice is marked done and committed.
@@ -178,7 +179,7 @@ Scout: `cargo rq show HollowSentry Goblin`, `cargo rq refs HollowSentry`, `rg -n
 Writes: `data/entities/LoneSoldier.ron`, the floor tables that place middle-floor humanoids, `data/entities/HollowSentry.ron`, `data/telling/` lines a creature needs (as `HollowSentry` has them), `bench/report.*`, `docs/MAP.md`
 
 - Add the soldier creature per Decisions (glyph `p`, a creature letter not yet used), placed alone on the middle floors.
-- Give the Hollow Sentry a `KiteShield` in its equipment.
+- Give the Hollow Sentry a `RoundShield` in its equipment.
 - Run `balance` and report which numbers moved.
 
 Done when: a test or `cargo rq show LoneSoldier` shows the creature resolves with its style at 3, the bench report is committed, `scripts/check.sh --changed` is green, the slice is marked done and committed.
@@ -198,7 +199,7 @@ Done when: a test or `cargo rq show LoneSoldier` shows the creature resolves wit
 - techniques: Brace is a `Technique`; Shield-blow and Brace reuse `Rider::Shove` and `effect::unbalance`
 
 **Read by**
-- origins: the Soldier origin starts with the spear, kite shield, coat, Brace and the style (`data/origins.ron`) *(planned: soldier 6)*
+- origins: the Soldier origin starts with the spear, round shield, coat, Brace and the style (`data/origins.ron`) *(planned: soldier 6)*
 - styles: `Spear and shield` grants Holds, Shield-blow and Stands fast through `Does`, read in `style.rs`, `combat.rs` and `opportunity.rs` *(planned: soldier 4)*
 - ai: a creature's reach comes from `weapon_reach`, so a spear-carrying foe strikes and takes free blows at 2 tiles *(planned: soldier 1)*
 
