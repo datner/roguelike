@@ -452,6 +452,16 @@ mod font_coverage {
         }
     }
 
+    /// The map stretches these to fill a tile (`map_view::fills`): a missing
+    /// one would fall back to another font and not fit.
+    #[test]
+    fn the_fill_glyphs_the_map_uses_are_in_the_font() {
+        let face = face();
+        for ch in "█═║◢◣◤◥▓▒░".chars() {
+            assert!(face.glyph_index(ch).is_some(), "{ch:?} is not in JuliaMono");
+        }
+    }
+
     #[test]
     fn every_source_has_a_mark_and_no_two_share_one() {
         let marks: Vec<char> = SOURCE_MARKS.iter().map(|&(_, mark)| mark).collect();

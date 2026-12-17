@@ -1,6 +1,9 @@
 //! Draws the game's `Grid<Cell>` into the map panel. The single tile↔pixel mapping on the `gui` side; which world tiles are shown is `game`'s camera.
 
-use eframe::egui::{Align2, Color32, FontId, Mesh, Painter, Pos2, Rect, Vec2, vec2};
+use eframe::egui::epaint::Vertex;
+use eframe::egui::{
+    Align2, Color32, FontId, Galley, Id, Mesh, Painter, Pos2, Rect, Shape, Vec2, vec2,
+};
 use std::time::Duration;
 
 use game::{Camera, Cell, GameState, Grid, Lit, Mounted, Rgb, camera, tint};
@@ -266,8 +269,98 @@ pub fn fit(tile: Rect, aspect: f32) -> Rect {
     Rect::from_center_size(tile.center(), size)
 }
 
-/// A glyph centred in its tile.
+/// Whether `ch` is drawn stretched to fill its tile (docs/look.md, ground
+/// look): the glyphs Unicode made to tile edge to edge, which the map's square
+/// tile would otherwise leave gaps between. Letters, `#`, `■`, `☺` and Legacy
+/// Computing's symbols (U+1FBB0 on) keep their shape and stay centred.
+pub fn fills(ch: char) -> bool {
+    matches!(ch,
+        '\u{2500}'..='\u{259F}' // Box Drawing, Block Elements
+        | '\u{25E2}'..='\u{25E5}' // ◢ ◣ ◤ ◥
+        | '\u{1FB00}'..='\u{1FBAF}') // Legacy Computing, the tiling part
+}
+
+/// The full-tile triangles are Geometric Shapes drawn in a square from the
+/// baseline up, not on the block cell, so they map from their own ink.
+fn from_own_ink(ch: char) -> bool {
+    matches!(ch, '\u{25E2}'..='\u{25E5}')
+}
+
+/// The bounds of a galley's glyph ink, in galley space.
+fn ink(galley: &Galley) -> Option<Rect> {
+    galley
+        .rows
+        .iter()
+        .filter(|row| !row.visuals.mesh.vertices.is_empty())
+        .map(|row| row.visuals.mesh_bounds.translate(row.pos.to_vec2()))
+        .reduce(Rect::union)
+}
+
+/// The block cell at `font`: the ink of `█`, which is the whole cell by
+/// definition. Measured once per font size and kept in the context, never per
+/// tile.
+fn block_cell(painter: &Painter, font: &FontId) -> Option<Rect> {
+    let key = Id::NULL.with(("block-cell", font.size.to_bits()));
+    if let Some(cell) = painter.ctx().data(|d| d.get_temp::<Rect>(key)) {
+        return Some(cell);
+    }
+    let cell = ink(&painter.layout_no_wrap("█".into(), font.clone(), Color32::WHITE))?;
+    painter.ctx().data_mut(|d| d.insert_temp(key, cell));
+    Some(cell)
+}
+
+/// The mesh of fill glyph `ch` with its cell mapped onto `rect`: the glyph's
+/// own outline, scaled in x and y separately (egui's `TSTransform` scales
+/// uniformly only), so it is still the one typeface. `None` when the font
+/// cannot lay it out.
+pub fn fill_mesh(
+    painter: &Painter,
+    rect: Rect,
+    ch: char,
+    fg: Color32,
+    font: &FontId,
+) -> Option<Mesh> {
+    let galley = painter.layout_no_wrap(ch.to_string(), font.clone(), fg);
+    let cell = if from_own_ink(ch) {
+        ink(&galley)?
+    } else {
+        block_cell(painter, font)?
+    };
+    if cell.width() <= 0.0 || cell.height() <= 0.0 {
+        return None;
+    }
+    let scale = rect.size() / cell.size();
+    let atlas = painter.fonts(|f| f.font_image_size());
+    let inv = vec2(1.0 / atlas[0] as f32, 1.0 / atlas[1] as f32);
+    let mut mesh = Mesh::default();
+    for row in &galley.rows {
+        let base = mesh.vertices.len() as u32;
+        mesh.indices
+            .extend(row.visuals.mesh.indices.iter().map(|i| i + base));
+        for v in &row.visuals.mesh.vertices {
+            let at = row.pos.to_vec2() + v.pos.to_vec2() - cell.min.to_vec2();
+            mesh.vertices.push(Vertex {
+                pos: rect.min + vec2(at.x * scale.x, at.y * scale.y),
+                uv: (v.uv.to_vec2() * inv).to_pos2(),
+                color: if v.color == Color32::PLACEHOLDER {
+                    fg
+                } else {
+                    v.color
+                },
+            });
+        }
+    }
+    Some(mesh)
+}
+
+/// A glyph centred in its tile, or a fill glyph stretched to the whole tile.
 pub fn glyph(painter: &Painter, rect: Rect, glyph: char, fg: Color32, font: &FontId) {
+    if fills(glyph)
+        && let Some(mesh) = fill_mesh(painter, rect, glyph, fg, font)
+    {
+        painter.add(Shape::mesh(mesh));
+        return;
+    }
     painter.text(
         rect.center(),
         Align2::CENTER_CENTER,
@@ -357,6 +450,67 @@ mod tests {
                 .all(|v| v.pos.x <= wall.min.x || v.pos.x >= wall.max.x),
             "no vertex inside the unlit tile"
         );
+    }
+
+    /// The bounding box of `ch`'s mesh drawn in a tile at `(10, 20)`, or `None`
+    /// when `ch` is not a fill glyph and `glyph` draws it as text.
+    fn drawn_bounds(chars: &[char]) -> Vec<Option<Rect>> {
+        use std::{cell::RefCell, rc::Rc};
+        let tile = Rect::from_min_size(pos2(10.0, 20.0), TILE);
+        let out = Rc::new(RefCell::new(Vec::new()));
+        let sink = out.clone();
+        let chars = chars.to_vec();
+        let mut fonts_installed = false;
+        let mut harness = egui_kittest::Harness::builder()
+            .with_size(vec2(100.0, 100.0))
+            .build_ui(move |ui| {
+                if !fonts_installed {
+                    crate::theme::apply(ui.ctx());
+                    fonts_installed = true;
+                    ui.ctx().request_repaint();
+                    return;
+                }
+                let painter = ui.painter().clone();
+                let font = map_font();
+                *sink.borrow_mut() = chars
+                    .iter()
+                    .map(|&ch| {
+                        let mesh = fills(ch)
+                            .then(|| fill_mesh(&painter, tile, ch, Color32::WHITE, &font))
+                            .flatten()?;
+                        Some(Rect::from_points(
+                            &mesh.vertices.iter().map(|v| v.pos).collect::<Vec<_>>(),
+                        ))
+                    })
+                    .collect();
+            });
+        harness.run();
+        out.take()
+    }
+
+    #[test]
+    fn fill_glyphs_are_stretched_to_their_tile_and_others_are_not() {
+        let tile = Rect::from_min_size(pos2(10.0, 20.0), TILE);
+        let chars = ['█', '◢', '◣', '◤', '◥', '═', '║', '.', '#'];
+        let bounds = drawn_bounds(&chars);
+        for (ch, rect) in chars.iter().zip(&bounds).take(5) {
+            let rect = rect.unwrap_or_else(|| panic!("{ch} has no mesh"));
+            for (a, b) in [
+                (rect.min.x, tile.min.x),
+                (rect.min.y, tile.min.y),
+                (rect.max.x, tile.max.x),
+                (rect.max.y, tile.max.y),
+            ] {
+                assert!((a - b).abs() <= 0.5, "{ch}: {rect:?} is not {tile:?}");
+            }
+        }
+        let line = bounds[5].expect("═ has a mesh");
+        assert!(line.min.x <= tile.min.x + 0.5 && line.max.x >= tile.max.x - 0.5);
+        assert!(line.height() < TILE.y / 3.0, "═ is a line: {line:?}");
+        let upright = bounds[6].expect("║ has a mesh");
+        assert!(upright.min.y <= tile.min.y + 0.5 && upright.max.y >= tile.max.y - 0.5);
+        assert!(!fills('.') && !fills('#'));
+        assert_eq!((bounds[7], bounds[8]), (None, None));
     }
 
     #[test]

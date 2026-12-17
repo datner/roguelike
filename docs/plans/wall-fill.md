@@ -3,7 +3,7 @@ permalink: roguelike/plans/wall-fill
 title: wall-fill
 type: plan
 status: open
-open_slices: 2
+open_slices: 1
 ---
 
 # Plan: wall-fill
@@ -40,7 +40,7 @@ JuliaMono draws every glyph 0.6 em wide, so on the map's square 18 × 18 tile a 
 
 ## Slices
 
-### 1. Fill glyphs — open (development)
+### 1. Fill glyphs — done (development)
 
 Needs: none
 Task: T54
