@@ -2,8 +2,8 @@
 permalink: roguelike/plans/soldier
 title: soldier
 type: plan
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 
 # Plan: soldier
