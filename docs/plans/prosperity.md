@@ -1,0 +1,179 @@
+---
+permalink: roguelike/plans/prosperity
+title: prosperity
+type: plan
+status: open
+open_slices: 6
+---
+
+# Plan: prosperity
+
+Summary: The camp's second core loop: what a dive brings home becomes coin or goes to a building site, the camp's people build, keep and lose buildings by it, and the gap wears it down without ever taking the inn.
+Read first: `docs/gdd.md` (Camp; Legacy, The gap; Finds; Pacing), `docs/bible.md` (Those who stay), `docs/plans/legacy.md`, ADR 0026, `docs/briefs/lineage-first.md`.
+
+## Goal
+
+The camp grows because the lineage brings things home, and shrinks when it stops. A dive feeds the camp; the camp gives back options (services, trades, holds, tellers), never flat power. The player never manages it and never sees a number: they choose what to sell and what to deliver, and they read the camp from its buildings and its keeper's words.
+
+This plan waits on a camp-growth plan, not yet written: today's camp map is small and fixed (`data/camp.ron`), and buildings need room to stand, decline and be rebuilt. That plan decides how the camp's map grows; this one decides why.
+
+## Decisions
+
+**The economy:**
+
+- [decision] **Worth is what the camp can do with a thing that it could not do without the hole.** Three uses: feed (what lives or grows only below: brews, feasts), show (trophies that prove the hole is real and draw visitors) and trade out (what sells far off). Surface-common things (flint, saplings, rat teeth) have no worth; a thing may have worth only to a building that uses it (bone to a carver).
+- [why] Owner, 2026-12-18: "what has worth?" had no answer while worth sat in the thing; it sits in a use. It also gives depth and phase a job: deeper and stranger is worth more.
+- [decision] **What is sold becomes coin at once; the goods leave.** The trader sells them on, the cook burns them. The camp keeps a purse, never a warehouse.
+- [why] A stock of goods spent "a bit at a time" makes the camp a hive mind; coin spread through pockets does not.
+- [decision] **Two numbers: the purse and income.** The purse is coin at camp: upkeep is paid from it and it carries over, so a big haul is worth more than a small one. Income is the average of the last few homecomings' sales, tagged by kind (ore, food, trophy, goods): newcomers judge the camp by it.
+- [why] A carried-over stock alone lets one windfall build a boomtown the camp cannot keep; a fresh income alone makes a haul of 200 worth no more than 20, so the risk is never worth it. Splitting them answers both.
+- [decision] **The purse is mostly the inn's till, and the keeper is the camp's lender.** She backs whatever brings her customers, carries a struggling building for a while, and gives up on it slowly. The rule needs a person who lends for a reason, not her in particular; a successor may lend tighter.
+- [why] Nobody builds out of charity, the camp does not rest on the player alone, and nobody sits on coin without investing it. One person also turns the camp's state into words.
+- [decision] **One purse stands for many pockets, and that concession stays.** The newcomer's savings, the keeper's till and travellers' coin are one number.
+- [why] A full economy is a third game. Every rule still has a person behind it; a later session must not "fix" this into accounts.
+
+**Buildings:**
+
+- [decision] **A cycle is one homecoming.** It sells, delivers, pays upkeep, moves decline and may bring a newcomer. It is not a length of time.
+- [why] Dives last hours to days; a cycle in days would make short gaps shorter than dives.
+- [decision] **Upkeep is paid first, then growth; at most one newcomer a cycle.** A newcomer comes only if steady income covers their upkeep on top of everything standing. A building's upkeep is first charged the cycle after it opens.
+- [why] Owner: "a big camp whose upkeep eats all its income stops growing even when income is high" is the core of the system: the ceiling is the camp's own, no cap needed. One a cycle and the income check stop a windfall from building what can't be kept; the windfall sits in the purse as a cushion.
+- [decision] **An unpaid building declines in stages: thriving, struggling, shuttered, ruin.** Struggling costs more or serves worse and looks it; shuttered stands closed; reopening costs less than building.
+- [why] A hall torn down into an inn and back is absurd and expensive; a visible decline warns before it punishes.
+- [decision] **Lasting buildings: there is always an inn.** Not the same inn: a fallen inn is replaced by another, its keeper and name new, on the old foundations. Its lowest tier has no upkeep. Other buildings decay and go.
+- [why] The hole is why anyone is there, so someone always runs an inn. It holds the support a struggling player relies on.
+- [decision] **Base trades and service trades.** A base trade turns what comes up the hole into worth (smith: ore; cook: food; curio dealer: trophies; trader: goods), and the tags of recent income decide which base trade is drawn. A service trade (carpenter, healer, priest, barber) lives off the people already there and is drawn by the camp's size.
+- [why] Two hundred ironstones keep a carpenter only through the smith and the coin, as in a real town. Owner: kept, to be looked at again if it reads too game-like.
+- [decision] **A newcomer's interest becomes a site.** A staked plot with a list of slots; the newcomer camps beside it. What is delivered to a site stays as goods, never sold, and piles up where it can be seen. Full, the building opens and its upkeep goes to coin. Two or three open sites at most.
+- [why] With everything turned to coin, a need gathered over several dives (a lot of one thing, bad luck, a phase-bound find) could not progress. Requirements decide what is built and when; coin decides what stays.
+- [decision] **A slot is bought or found, found-only, or bought-only.** Bought slots are ordered with the purse and arrive after a few cycles; a find fills the same slot at once and often makes a different building (an anvil is bought; a forge-stone from below replaces it, and that smith can work what comes from below). Found-only slots are rare and belong to special buildings. Bought-only slots (glass, a bell, foreign wine) sit only on upgrades and luxuries, never on a lasting building's lowest tier.
+- [why] A camp built only of finds is odd, and the newcomer brings savings; bought slots keep a weak player moving, finds reward a strong one with options, and bought-only slots give coin a use beyond upkeep.
+- [decision] **After it opens, a building wants only coin.** A steady supply of its material improves nothing yet.
+- [why] Owner, 2026-12-18. A supply bonus stays a follow-up.
+
+**The gap:**
+
+- [decision] **The gap moves decline by its size, with a floor.** A short gap moves at most one stage and drains the purse a little; a medium one shutters what has upkeep and changes the people; a long one ruins what is shuttered but leaves foundations, and there is always an inn. Site piles last by material (eternal-wood keeps, food rots); a medium gap may lose the newcomer and keep the pile for the next.
+- [why] A gap counted as empty cycles makes "an age" gut everything; the gap is its own roll.
+- [decision] **Prosperity tilts the gap roll toward short.** A camp people talk about gets its next visitor sooner. Weights stay in `data/legacy.ron`, shifted by income.
+- [why] Owner: with retirements bounding the gaps, the only way to lose everything is to gamble big several times, or be careless. Still a heavy loss, but fair and in theme.
+
+**What the camp gives:**
+
+- [decision] **A poorer inn costs less.** A lean-to is free: the camp-mate is glad of company and keeps an eye on your stash, which may rot or be pilfered across a gap. An inn is cheap and locks the stash. A hall charges for the bed and keeps a bank, safe across gaps for a fee, and releases a predecessor's things only on proof (a token found on their remains, or held by a living predecessor).
+- [why] Owner: hardcore, not hostile. Poor play is supported and good play rewarded; the camp gives options, never flat power, and losing a tier costs choices, not strength.
+- [decision] **The player reads the camp, never a number.** The keeper says on homecoming how things stand, built by `telling` from the purse's facts (no digits, coloured by her angle); buildings show their stage; a site shows its pile and its list. A site's list is exact; the keeper is exact enough to plan by and vague enough to stay a person, tuned at a playtest.
+- [why] Gaps and money run behind the scenes: characters keep no calendar and no ledger, and the world stays timeless.
+
+## Slices
+
+Every slice waits on the camp-growth plan; its `Scout:` lines name what exists today and are rewritten when that plan lands.
+
+### 1. Worth — open (development)
+
+Needs: none
+Scout: `scripts/item.sh --range Legacy Gap game/src/legacy.rs`; `cargo rq has Item`; `cargo rq find worth`
+Writes: `game/src/` (a new `worth.rs` part), `data/entities/*.ron` (finds that get worth), `docs/gdd.md` (Finds), `fixtures/data/` if the format changes
+
+- Add a `Worth` blueprint part: a value and one tag of `Ore`, `Food`, `Trophy`, `Goods`.
+- Give `Worth` to the finds that pass the three uses (feed, show, trade out); leave surface-common things without it.
+  Why: the content rule is the decision; a find with no use to the player or the camp is junk, and junk is fine.
+- Update the GDD's Finds line on valuables ("Now: not built") to what is built.
+- Test that every `Worth` value is positive and every tag is one of the four, over `testkit::data()`.
+
+Done when: the test passes, `scripts/check.sh` is green, the slice is marked done and committed.
+
+### 2. The purse, income and selling — open (design)
+
+Needs: 1
+Scout: `scripts/item.sh --range Kept game/src/state/mod.rs`; `scripts/item.sh --range Ascend game/src/verbs.rs`; `scripts/item.sh --range build_ruins game/src/legacy.rs`
+Writes: `game/src/` (a new `prosperity.rs`), `game/src/state/mod.rs` (`Kept`), `game/src/legacy.rs` (lineage file version), `front/src/` (the sell flow), `data/` (a `prosperity.ron`)
+
+- Add the camp's purse and its income (the last few homecomings' sales by tag) to what the lineage keeps; bump the lineage file version.
+- Add selling at the inn: things with `Worth` become coin in the purse and leave the game.
+- Run a cycle on each homecoming: income updated, upkeep paid, decline moved.
+- Test that a cycle is the same from the same seed and that a haul of 200 leaves a fuller purse than a haul of 20 after three cycles.
+
+Done when: the tests pass, `scripts/check.sh` is green, the slice is marked done and committed.
+
+### 3. Buildings as data — open (development)
+
+Needs: 2
+Scout: `scripts/item.sh --range Camp load game/src/camp.rs`; `cargo rq show camp`
+Writes: `game/src/prosperity.rs`, `game/src/camp.rs`, `data/buildings/*.ron`
+
+- Add buildings as data: base or service, build slots, upkeep, decline stages, and whether it is lasting.
+- Draw a newcomer at most once a cycle: a base trade by income's tags, a service trade by the camp's size, only if income covers its upkeep.
+- Give the inn tiers (lean-to, inn, hall), the lean-to with no upkeep.
+- Test the ceiling: with income fixed, the camp stops growing once upkeep meets income; with income cut, buildings decline a stage a cycle and the inn never goes.
+
+Done when: the tests pass, `scripts/check.sh` is green, the slice is marked done and committed.
+
+### 4. Sites and delivery — open (design)
+
+Needs: 3
+Scout: `scripts/item.sh --range entrance_at game/src/camp.rs`; `rg -n 'stash' game/src/legacy.rs`
+Writes: `game/src/prosperity.rs`, `front/src/` (the deliver flow and the site's list), `data/buildings/*.ron`
+
+- Turn a newcomer's interest into a site with its slots; cap open sites at three.
+- Add delivering to a site: goods stay there, shown as a pile; bought slots are ordered from the purse and arrive after a few cycles.
+- Open the building when its list is full; a find in a bought-or-found slot picks the building's found variant.
+- Test that a slot filled over three dives opens the building, and that a bought-only slot never sits on a lasting building's lowest tier.
+
+Done when: the tests pass, `scripts/check.sh` is green, the slice is marked done and committed.
+
+### 5. The gap and the camp — open (development)
+
+Needs: 3
+Scout: `scripts/item.sh --range Gap game/src/legacy.rs`; `scripts/item.sh --range build_ruins game/src/legacy.rs`
+Writes: `game/src/legacy.rs`, `game/src/prosperity.rs`, `data/legacy.ron`
+
+- Move decline by the gap's size, drain the purse, and let site piles last by material.
+- Tilt the gap roll toward short by income.
+- Test that no gap leaves the camp without an inn, and that a richer camp rolls a long gap less often over many seeds.
+
+Done when: the tests pass, `scripts/check.sh` is green, the slice is marked done and committed.
+
+### 6. Services by tier and the keeper's words — open (design)
+
+Needs: 3
+Scout: `scripts/item.sh --range tell say game/src/telling/tell.rs`; `cargo rq find stash`
+Writes: `game/src/prosperity.rs`, `game/src/telling/`, `data/telling/`, `front/src/`
+
+- Price the bed and the stash by the inn's tier; add the hall's bank and its proof for a predecessor's things.
+- Add the keeper's homecoming line, told from the purse's facts.
+- Test that the lean-to's bed is free and that no told line about the camp holds a digit.
+
+Done when: the tests pass, `scripts/check.sh` is green, the slice is marked done and committed.
+
+## Out of scope
+
+- How the camp's map grows (the camp-growth plan).
+- Holds, remains where they fell, the woman and the one-armed man: the lineage-first plan.
+- Wants, a supply bonus for a working building, claiming heavy finds for haulers, more control over sites.
+
+## Follow-ups
+
+- Heavy finds claimed where they lie and fetched from a hold, for coin.
+- Wants: a specific delivery unlocks a better tier, never keeps one standing.
+
+## Connections
+
+**Reads**
+- dives: what a homecoming carries is sold or delivered in the cycle run on return *(planned: prosperity 2)*
+- legacy: the gap's size moves buildings' decline and drains the purse *(planned: prosperity 5)*
+- crafting: finds with `Worth` and their tags *(planned: prosperity 1)*
+
+**Read by**
+- legacy: income shifts the gap roll's weights *(planned: prosperity 5)*
+- settlers: income's tags and the camp's size draw newcomers and their sites *(planned: prosperity 3)*
+- telling: the keeper's line is told from the purse's facts *(planned: prosperity 6)*
+
+## Relations
+
+- part_of [[Plans]]
+- builds_on [[gdd]]
+- builds_on [[bible]]
+- builds_on [[legacy]]
+- builds_on [[0026-legacy]]
+- builds_on [[Lineage first]]
