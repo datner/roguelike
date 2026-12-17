@@ -14,7 +14,11 @@ cmd=$(printf '%s' "$cmd" | sed -E "s/'[^']*'/Q/g; s/\"([^\"\\\\]|\\\\.)*\"/Q/g")
 why=
 if [[ $cmd =~ (^|[^[:alnum:]_.-])sed[[:space:]]([^|;&]*[[:space:]])?(-[a-zA-Z]*i|--in-place) ]]; then
   why="sed -i"
-# A path prefix (`/usr/bin/python3`) is the same interpreter.
+# A path prefix (`/usr/bin/python3`) is the same interpreter. Relaxed for the
+# glyph study (owner, 2026-12-16): an isolated script in scratch space
+# (`python3 -I /tmp/x.py`) renders font samples and touches no project file.
+elif [[ $cmd =~ (^|[^[:alnum:]_.-])python3?(\.[0-9]+)?[[:space:]]+-I[[:space:]]+(/private)?/tmp/[^[:space:]]+\.py([[:space:]]|$) ]]; then
+  :
 elif [[ $cmd =~ (^|[^[:alnum:]_.-])(python3?(\.[0-9]+)?|ruby|perl)([[:space:]]|$) ]]; then
   why="${BASH_REMATCH[2]}"
 elif [[ $cmd =~ (\>\>?|tee([[:space:]]+-a)?)[[:space:]]*([^[:space:]|;&\<\>]+) ]]; then

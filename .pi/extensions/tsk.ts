@@ -27,16 +27,16 @@ import { StringEnum } from "@earendil-works/pi-ai";
 import { Type, type Static } from "typebox";
 
 const BUILDER_ACTIONS = ["brief", "show", "tick", "handback", "block"] as const;
-const MAIN_ACTIONS = ["board", "show", "dispatch", "land", "finish"] as const;
+const MAIN_ACTIONS = ["board", "show", "dispatch", "reply", "land", "finish"] as const;
 /** Who a builder's hand-back waits on: board-watch wakes the main session for this exact text. */
 const MAIN_SESSION = "main session";
 
 const parameters = Type.Object({
   action: StringEnum(
-    ["board", "brief", "show", "tick", "handback", "block", "dispatch", "land", "finish"] as const,
+    ["board", "brief", "show", "tick", "handback", "block", "dispatch", "reply", "land", "finish"] as const,
     {
       description:
-        "Builder: brief (your task's notes, steps, block, review), show, tick (steps), handback (review: needs a clean tree, a commit, all steps ticked, one check per Done-when clause), block (why, needs, options). Main session: board (open tasks by status), show, dispatch (checks the plan is pushed; again closes the old tab), land (cherry-pick a review task's commits onto main; resolves and regenerates MAP, memory index and plan frontmatter itself, stops only on other conflicts), finish (done, close its tab, clean, delete the landed branch).",
+        "Builder: brief (your task's notes, steps, block, review), show, tick (steps), handback (review: needs a clean tree, a commit, all steps ticked, one check per Done-when clause), block (why, needs, options). Main session: board (open tasks by status), show, dispatch (checks the plan is pushed; again closes the old tab), reply (answer a blocked task's block and send it to its running agent, so a plan gap needs no relaunch), land (cherry-pick a review task's commits onto main; resolves and regenerates MAP, memory index and plan frontmatter itself, stops only on other conflicts), finish (done, close its tab, clean, delete the landed branch).",
     },
   ),
   task: Type.Optional(
@@ -53,6 +53,7 @@ const parameters = Type.Object({
   why: Type.Optional(Type.String({ description: "block: the one thing that stops the work." })),
   needs: Type.Optional(Type.String({ description: "block: what would unblock it." })),
   options: Type.Optional(Type.Array(Type.String(), { description: "block: one suggested answer each." })),
+  text: Type.Optional(Type.String({ description: "reply: the answer to the block, sent to the running builder." })),
   again: Type.Optional(Type.Boolean({ description: "dispatch: relaunch a dispatched task (closes its old tab first)." })),
 });
 type Params = Static<typeof parameters>;
@@ -363,6 +364,14 @@ export default function tskExtension(pi: ExtensionAPI) {
           const r = await sh(cwd, "tsk", args, signal);
           if (r.code !== 0) throw new Error(r.out);
           return text(`T${n} blocked on the ${MAIN_SESSION}. Stop now; leave the work in the tree.`);
+        }
+
+        case "reply": {
+          const n = number(params);
+          if (!params.text) throw new Error("reply needs text: the answer to the block");
+          const r = await sh(cwd, "tsk", ["reply", `T${n}`, "--send", "--", params.text], signal);
+          if (r.code !== 0) throw new Error(r.out);
+          return text(`${r.out}\nSent to T${n}'s running agent. Check its tab: if it did not pick the reply up, dispatch with again=true.`);
         }
 
         case "dispatch": {

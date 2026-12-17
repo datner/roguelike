@@ -1,0 +1,139 @@
+---
+title: Lineage first
+type: note
+permalink: roguelike/briefs/lineage-first
+---
+
+# Lineage first
+
+A design brief, not a plan and not a rule: everything here is a proposal of mine (Claude, 2026-12-17)
+for a design session to weigh and, if the owner takes it up, turn into slices. The GDD, bible and
+ADRs win over it. The companion brief is [[The naive line]].
+
+## The question
+
+The premise is a lineage rhythm: meet your own past, wrongly, again and again. How is that rhythm
+made to arrive in hours instead of at 0.4, without breaking the rule that a lineage gains knowledge
+and options, never flat power?
+
+## What is true now
+
+- The bet is unbuilt ("none of it is built yet: what exists is the tactical base under it",
+  `docs/roadmap.md`, The bet).
+- A full life is 6-10 hours, 8-15 dives; the first ending is targeted within three lives
+  (`docs/gdd.md`, Pacing).
+- A dive may start at any way-landing reached - the GDD states the rule - but "every dive starts at
+  floor 1" is what is built (`docs/gdd.md`, Dives).
+- What a life leaves is read at camp: ruins, memoirs, journals. Nothing of a predecessor is met in
+  the dungeon.
+- The 0.4 edition holds judgement, tellers, settlers, creeds, remains, heirs, understandings.
+
+## Proposals
+
+### C1. Build the way-landing start (a gap, not a suggestion)
+
+The GDD already has the rule; the code has floor 1 every time. It is the cheapest change with the
+largest effect on the premise: a character can dive where it last got to, so a bottom is reachable
+in one session, the phase wheel matters, and death costs a stretch rather than everything.
+
+What it needs: a saved set of landings reached per character (or per lineage) and a camp choice
+before a dive; the GDD says the phase turns on coming home, so the cost of using it is already
+designed. Open: whether reached landings are the character's or the lineage's.
+
+### D1. Remains where they fell, with a stake
+
+The GDD already says "the last life's remains are placed where it ended" and that a life leaves at
+most a handful of remains chosen by renown. Today the remains are at camp only. Put one in the dive:
+
+- one remains per record, at the floor where it ended (a floor is rerolled each dive, so it is a
+  depth, not a tile: stamp it in a vault or place it on arrival if the depth matches - an open
+  design question);
+- a choice with a stake: take what is left (the gear, at some risk), bury it (a small boon, a
+  reputation), or leave it;
+- the words from `telling` (a name, a life, maybe the wrong version of it).
+
+It needs no settlers, judgement or factions, and it turns "the place remembers" into something met
+underground. It is the single change I would fight for first after C1.
+
+### E1. One camp person, with a wrong tale
+
+The smallest version of tellers and settlers: one figure at camp with a reason, a belief and a tale
+about a past life that is wrong. Cheapest form, no talking system needed: a camp *place* (the GDD's
+"the teller is a place") that tells on homecoming - a storyteller's stump, an inn's rumour mill -
+speaking through `telling` from the record as it looked to them. Talking can come later; this only
+needs a place, a belief and a line.
+
+### F1. A shorter life
+
+The one I would argue hardest. 6-10 hours a life and an ending three lives in means the lineage
+pattern is felt over weeks. Options, in rising boldness:
+
+- keep the life but make the first ending reachable in one or two dives (depends on C1);
+- shorten a life to 2-4 dives and move the Pacing table with it (a design change, committed with
+  its reason);
+- a "quick lineage" mode with short lives, beside the full one, measured with the rest.
+
+What it costs: renown, mentor ageing, the gap and the legacy numbers were sized to the long life.
+What it buys: death becomes the rhythm instead of a setback, and a second life can meet the first
+inside an evening - which is the premise.
+
+## Keeping the docs honest (beside both)
+
+The audit found drift: counts stale against `data/`, `term` alive in ADRs after its deletion, the
+`Ctx` described three ways, an ADR index missing entries, the GDD's "[Claude] lines are all
+relisted" promise broken. Two habits would stop it: a generated "current state" page per system
+(so the Now lines are written once), and a rule that a change updates the one line it invalidates
+in the same commit. The brief is not a plan; it is the reason a docs slice is worth writing.
+
+## Explicitly rejected
+
+- **Immortality.** It deletes the line, the only structure the game has. Death can get cheaper
+  (shorter lives, more inheritance), never go.
+- **A Balatro-style pivot.** It throws away the map, the combat, the bench and the setting for a
+  loop that does not carry what is distinctive. What is worth stealing is legibility: a build you
+  can see as combining pieces.
+- A fourth dungeon, more phases, an engine move, more frontend polish: all wait on the dive.
+
+## Wildcards worth entertaining
+
+- A light **camp layer** (trade, opinion, people arriving and leaving): the bible's "Those who
+  wait" supports it, but it is a second game; after the first is fun.
+- **Release the alpha to three friends** as soon as the 0.1 gate is close; their confusion is data
+  no agent gives.
+- **`lineage-bot`**: five lives in a row, reporting whether the third life meets something the
+  first caused. The only automated judge of the actual bet.
+- **Kill the phase chooser sooner**: waiting for a phase is the anti-pillar; the turning wheel is the
+  design.
+
+## What a plan must produce
+
+For each proposal: a slice with its tier, `Scout:` queries where it touches code, tests, a
+`Done when:` a tool decides, and `## Connections`. C1 and D1 touch dives and legacy; F1 touches the
+GDD's Pacing table (owner's call); E1 touches telling and camp.
+
+## Open questions for the owner
+
+- Are reached way-landings the character's or the lineage's?
+- Should remains be takeable gear (power) or only knowledge and story (the no-flat-power rule)?
+- Is a shorter life a change to the only game, or a second mode?
+- Who is the camp person, and what do they believe wrongly?
+
+## Sources
+
+- `docs/gdd.md` (Pillars; The core loop; Dives; Legacy; Camp; Pacing; The first dive)
+- `docs/bible.md` (Themes; How story reaches the player; Those who stay)
+- `docs/plans/legacy.md`, `dives.md`, `depth.md`, `longer-floors.md`, `telling.md`, `first-hour.md`
+- `docs/roadmap.md` (The bet; Editions; Next)
+- `docs/decisions/0026-legacy.md`, `0035-told-text-is-built-from-facts.md`
+
+## Relations
+
+- part_of [[Plans]]
+- relates_to [[gdd]]
+- relates_to [[bible]]
+- relates_to [[roadmap]]
+- relates_to [[legacy]]
+- relates_to [[dives]]
+- relates_to [[telling]]
+- relates_to [[On the game as it stands]]
+- relates_to [[The naive line]]
