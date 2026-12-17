@@ -51,9 +51,11 @@ Damage per turn (100 ticks) over the first 10000 ticks against "One doll, adjace
 | pyromancer | 3500 | 6.53 (6.37–6.63) | 11.17 | outlier |
 | pyromancer @10 | 19700 | 7.53 (7.37–7.63) | 11.17 | outlier |
 | sabre | 5000 | 4.34 (4.19–4.46) | 2.28 |  |
-| sabre @10 | 24950 | 5.30 (5.14–5.43) | 2.28 |  |
+| sabre @10 | 24950 | 5.30 (5.14–5.43) | 2.28 | outlier |
 | sabre (competent) | 5000 | 4.34 (4.19–4.46) | 2.28 |  |
-| sabre (competent) @10 | 24950 | 5.30 (5.14–5.43) | 2.28 |  |
+| sabre (competent) @10 | 24950 | 5.30 (5.14–5.43) | 2.28 | outlier |
+| soldier | 0 | 2.00 (1.81–2.13) | 0.99 |  |
+| soldier @10 | 19800 | 3.10 (2.95–3.22) | 0.91 |  |
 | tri-sword | 6250 | 4.08 (3.89–4.25) | 1.92 |  |
 | tri-sword @10 | 29950 | 6.07 (5.84–6.27) | 1.92 | outlier |
 | tri-sword (competent) | 6250 | 4.08 (3.89–4.25) | 1.92 |  |
@@ -281,11 +283,11 @@ Each hostile's rating (read from its blueprint) beside the median health the sta
 | BogCrawler | 16 | 9.0 |
 | Boar | 19 | 9.0 |
 | GoblinBrute | 20 | 8.0 |
-| CaveApe | 23 | 11.0 |
+| CaveApe | 23 | 10.5 |
 | LoneSoldier | 23 | 14.0 |
 | FrozenMan | 28 | 23.0 |
 | AshGiant | 29 | 24.0 |
-| CaveBear | 30 | 24.0 |
+| CaveBear | 30 | 23.0 |
 | MossyHorse | 30 | 28.0 |
 | StormStag | 30 | 18.0 |
 | StandingFigure | 33 | 30.0 |
