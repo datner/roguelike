@@ -71,6 +71,8 @@
         (members: [(blueprint: "CaveBear")], count: [(4, 1), (9, 2)], at: Hall),
         (members: [(blueprint: "Boar", count: 2)], count: [(6, 1), (9, 2)]),
         (members: [(blueprint: "CaveApe")], count: [(7, 1), (9, 1)], at: Hall, asleep: true),
+        // A soldier without an army holds the middle floors alone (docs/plans/soldier.md; [Claude] draft).
+        (members: [(blueprint: "LoneSoldier")], count: [(4, 1), (7, 1), (8, 0)]),
         // Deeper is newer: below the first landing, kinds the shallows lack.
         // The Embers have them from the top (below).
         (members: [(blueprint: "GoblinBrute"), (blueprint: "Goblin")], count: [(4, 1), (6, 2), (8, 1), (9, 0)], phases: ["Stillness", "Rime", "Tempest", "Mire"], asleep: true),

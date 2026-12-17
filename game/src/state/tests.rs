@@ -38,6 +38,7 @@ fn blueprint(components: Vec<ComponentDef>, equipment: &[&str]) -> Blueprint {
         equipment: Some(equipment.iter().map(|s| s.to_string()).collect()),
         spells: None,
         techniques: None,
+        style: None,
     }
 }
 

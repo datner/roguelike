@@ -12,5 +12,5 @@
         Holds(radius: 3), // [Claude] draft
         Skills({"Melee": 2, "Sword": 1, "Slash": 1}), // [Claude] draft
     ],
-    equipment: ["RustyKnife"], // [Claude] draft
+    equipment: ["RustyKnife", "RoundShield"], // [Claude] draft
 )

@@ -125,6 +125,10 @@ pub struct Blueprint {
     /// Techniques the creature knows (ADR 0024), spawned and attached like
     /// `spells`, and inherited or replaced the same way.
     pub techniques: Option<Vec<String>>,
+    /// The one style it follows, attached at spawn as a player's origin attaches
+    /// its own (ADR 0019); a creature's style skill level comes from `skills`.
+    /// Inherited, and a child's replaces it.
+    pub style: Option<String>,
 }
 
 impl Blueprint {
@@ -156,6 +160,8 @@ pub struct ResolvedBlueprint {
     pub spells: Vec<BlueprintId>,
     pub technique: Option<Technique>,
     pub techniques: Vec<BlueprintId>,
+    /// The style blueprint it follows, spawned and attached with it.
+    pub followed: Option<BlueprintId>,
     pub teaches: Option<Teaches>,
 }
 
@@ -297,6 +303,10 @@ pub enum BlueprintError {
     UnknownTechnique {
         owner: String,
         technique: String,
+    },
+    NotAStyle {
+        owner: String,
+        item: String,
     },
     UnknownSkill {
         owner: String,
@@ -448,6 +458,12 @@ impl std::fmt::Display for BlueprintError {
             }
             Self::UnknownSpell { owner, spell } => {
                 write!(f, "blueprint {owner:?} knows unknown spell {spell:?}")
+            }
+            Self::NotAStyle { owner, item } => {
+                write!(
+                    f,
+                    "blueprint {owner:?} follows {item:?}, which is not a style"
+                )
             }
             Self::UnknownTechnique { owner, technique } => {
                 write!(
@@ -728,6 +744,7 @@ impl Blueprints {
                 .flatten()
                 .map(id_of)
                 .collect::<Result<_, _>>()?;
+            let followed = blueprint.style.iter().map(id_of).next().transpose()?;
             let inherits = raw.get(&name).and_then(|raw| raw.inherits.clone());
             resolved.push(ResolvedBlueprint {
                 name,
@@ -744,6 +761,7 @@ impl Blueprints {
                 spells,
                 technique,
                 techniques,
+                followed,
                 teaches,
             });
         }
@@ -1077,6 +1095,7 @@ impl Blueprints {
             name: name.to_string(),
             inherits: inherits.map(str::to_string),
             components,
+            followed: None,
             on_hit: None,
             summon: None,
             skills: None,
@@ -1549,6 +1568,10 @@ impl Blueprints {
             let technique = self.spawn_id(world, technique)?;
             holding::attach(world, owner, technique);
         }
+        if let Some(style) = blueprint.followed {
+            let style = self.spawn_id(world, style)?;
+            holding::attach(world, owner, style);
+        }
         Ok(owner)
     }
 }
@@ -1657,6 +1680,14 @@ fn check_taught(resolved: &[ResolvedBlueprint]) -> Result<(), BlueprintError> {
                     technique: target.name.clone(),
                 });
             }
+        }
+        if let Some(id) = blueprint.followed
+            && resolved[id.0 as usize].style.is_none()
+        {
+            return Err(BlueprintError::NotAStyle {
+                owner: blueprint.name.clone(),
+                item: resolved[id.0 as usize].name.clone(),
+            });
         }
         let has_verb = blueprint
             .components
@@ -1892,6 +1923,9 @@ fn resolve_one(
     if blueprint.techniques.is_some() {
         flat.techniques = blueprint.techniques.clone();
     }
+    if blueprint.style.is_some() {
+        flat.style = blueprint.style.clone();
+    }
 
     resolved.insert(name.to_string(), flat);
     Ok(())
@@ -1912,6 +1946,7 @@ mod tests {
             equipment: None,
             spells: None,
             techniques: None,
+            style: None,
         }
     }
 
@@ -2485,6 +2520,18 @@ mod tests {
         assert!(world.satisfies::<&Armor>(attachments[0]));
         assert!(world.satisfies::<&OnHit>(attachments[1]));
         assert!(world.satisfies::<&Technique>(attachments[2]));
+    }
+
+    #[test]
+    fn a_followed_style_is_spawned_attached_and_found() {
+        let blueprints = Blueprints::load(&data_dir()).unwrap();
+        let mut world = World::new();
+        let soldier = blueprints
+            .spawn_id(&mut world, blueprints.id("LoneSoldier").unwrap())
+            .unwrap();
+        let styles = crate::style::followed(&world, soldier);
+        assert_eq!(styles.len(), 1);
+        assert_eq!(world.get::<&Made>(styles[0]).unwrap().0, "SpearAndShield");
     }
 
     #[test]

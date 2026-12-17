@@ -179,7 +179,7 @@ Writes: `data/origins.ron`, `data/entities/Soldier.ron`, `bench/builds/soldier.r
 
 Done when: `GameState::new_as` with `"Soldier"` starts a game (a test like the other origins'), the bench report carries the soldier's row, `scripts/check.sh --changed` is green, the slice is marked done and committed.
 
-### 7. Soldiers in the dungeon — open (development)
+### 7. Soldiers in the dungeon — done (development)
 
 Needs: 4, 5
 Task: T63

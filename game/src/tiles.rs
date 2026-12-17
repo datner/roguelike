@@ -179,6 +179,7 @@ mod tests {
                 equipment: None,
                 spells: None,
                 techniques: None,
+                style: None,
             },
         )]);
         let loaded = Blueprints::resolve(raw)

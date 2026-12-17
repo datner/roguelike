@@ -1,0 +1,19 @@
+// A soldier without an army (docs/plans/soldier.md): it holds a doorway with spear and
+// shield, blocks, shield-blows and stands fast as the player's Soldier would.
+// [Claude] draft: the words and every number.
+(
+    inherits: "Humanoid",
+    components: [
+        Name("soldier"), // [Claude] draft
+        Appearance(glyph: 'p', fg: (170, 150, 120), bg: (0, 0, 0)), // [Claude] draft
+        Note("A man in a quilted coat, spear levelled, shield up. He does not seem to be waiting for anyone."), // [Claude] draft
+        Health(current: 14, max: 14), // [Claude] draft
+        Melee(min: 1, max: 2), // [Claude] draft
+        Hostile,
+        Eyes(dark: 6, clear: 11, far: 16),
+        Skills({"Melee": 2, "Pierce": 3, "Spear": 3, "Shield": 3, "Spear and shield": 3}), // [Claude] draft
+        Sleeps(hears: 4, hit_bp: 2000),
+    ],
+    equipment: ["Spear", "RoundShield", "PaddedCoat"],
+    style: Some("SpearAndShield"),
+)
