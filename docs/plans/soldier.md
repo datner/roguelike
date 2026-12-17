@@ -154,10 +154,10 @@ Done when: the tests above pass, `scripts/check.sh --changed` is green, the slic
 Needs: none
 Task: T61
 Scout: `cargo rq show LeatherArmor HideJerkin`, `cargo rq refs LeatherArmor`
-Writes: `data/entities/PaddedCoat.ron`, `data/entities/MailShirt.ron`, the finds table `cargo rq refs HideJerkin` names, `gui/src/theme.rs` (no new glyph: `[` is ASCII)
+Writes: `data/entities/PaddedCoat.ron`, `data/entities/MailShirt.ron`, `data/finds.ron`, `gui/src/theme.rs` (no new glyph: `[` is ASCII)
 
 - Write `PaddedCoat.ron` and `MailShirt.ron` per Decisions, copying `LeatherArmor.ron`'s shape.
-- Add `MailShirt` to the finds table where `HideJerkin` is listed, on the deeper half of the floors that table covers.
+- Add `MailShirt` as its own entry in `data/finds.ron` (HideJerkin is only a recipe output there, not a find): `(blueprint: Some("MailShirt"), rarity: Some("uncommon"), weight: Some(1), floors: (5, 9))`. The shortest dungeon, Caves, has 9 floors, so 5 to 9 is its deeper half; the Castle (12) gets it too.
 - Run `cargo rq show PaddedCoat MailShirt` and confirm both resolve.
 
 Done when: `cargo rq show PaddedCoat MailShirt` resolves both, `scripts/check.sh --changed` is green, the slice is marked done and committed.
