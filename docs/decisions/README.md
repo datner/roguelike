@@ -55,7 +55,10 @@ Point at code by module path (`game/src/combat.rs`), component, type or `Command
 | [0039](0039-a-scene-is-presentation.md) | A scene changes no game state and is never saved; `front` owns which beat plays (`Mode::Scene`, Continue/Skip), the frontend owns the clock; the log is capped at the played beats while it plays; Notices: an idea forming or the first sign (`Fx::Sign`) queues a `Mode::Notice` that opens when calm (`Session::calm`), presentation only | Accepted |
 | [0040](0040-a-despawn-waits-for-the-drain.md) | A creature's despawn waits for the command queue to drain; `Dead` is the tombstone; bookkeeping skips a gone or dead actor | Accepted |
 | [0041](0041-sight-is-line-and-light.md) | Sight is line and light: one line-of-sight set and one lit set a turn; each creature's `Eyes` (dark, clear, far) decide what it sees; "the player sees it" (`in_view`) and "it sees the player" (`perceives`) are two questions; supersedes 0007's shared-view assumption | Accepted |
+| [0042](0042-content-loads-in-one-phase.md) | Content loads in one phase, from one source | Accepted |
 | [0043](0043-one-writer-per-component-with-an-invariant.md) | A component with an invariant has one writing module (`Health`: `health.rs`; `Position`: `command/movement.rs`; `Energy`: `time.rs`), enforced by an ast-grep rule each; other modules change a part through its own methods | Accepted |
+| [0044](0044-the-gui-font.md) | The gui font is JuliaMono | Accepted |
+| [0045](0045-the-meter-and-the-rating.md) | The spark meter is deterministic luck; the rating is where difficulty is read | Accepted |
 
 ## Template
 

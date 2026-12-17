@@ -5,3 +5,4 @@
 # The report run's raw rows (docs/plans/balance-stats.md): deterministic, so any checkout regenerates it.
 /bench/raw.json
 .pi/node_modules/
+.DS_Store

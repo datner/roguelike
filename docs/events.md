@@ -10,7 +10,7 @@ How behaviour flows through `game`: parts react to events, and only commands cha
 A reference for working on resolution code, as built by [[modular-resolution]]. The why is in
 [[0002-command-queue]]; the decision that made every action a bracket is
 [[0037-every-action-is-bracketed]] (accepted), and what the system did before it, and the options
-that led there, is in [[modularity]]. Every action runs as a bracket (Consider, Do, Done): the
+that led there, is in [[modularity]]. Every action runs as a bracket (Consider, Commit, Attempt, Do, Done): the
 plain verbs (`verbs.rs`), `Move`, `Wait` and `Attack` (`command.rs`), damage, effects and death
 (`damage.rs`), the melee strike (`Strike`, `strike.rs`; a bump and a technique's blow run one each
 through `combat::blow`, and a bump and a one-creature technique add one per victim of the
