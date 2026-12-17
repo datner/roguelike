@@ -19,8 +19,8 @@ JuliaMono draws every glyph 0.6 em wide, so on the map's square 18 × 18 tile a 
 
 **Fill glyphs**: the glyphs drawn stretched to their whole tile.
 
-- [decision] **A fill glyph is one in Box Drawing (U+2500–U+257F), Block Elements (U+2580–U+259F), Legacy Computing (U+1FB00–U+1FBFF) or the four full-tile triangles `◢ ◣ ◤ ◥` (U+25E2–U+25E5).** `gui` decides it from the codepoint, in one function `map_view::fills(char) -> bool`; `Cell` and `game` do not change.
-- [why] How a glyph sits in a tile is drawing, the frontend's business (ADR 0001, 0020). These ranges are exactly the glyphs Unicode made to tile edge to edge; every other glyph (letters, `#`, `■`, `☺`) keeps its shape and stays centred.
+- [decision] **A fill glyph is one in Box Drawing (U+2500–U+257F), Block Elements (U+2580–U+259F), Legacy Computing's tiling part (U+1FB00–U+1FBAF: sextants, wedges, eighths, shades, diagonals) or the four full-tile triangles `◢ ◣ ◤ ◥` (U+25E2–U+25E5).** `gui` decides it from the codepoint, in one function `map_view::fills(char) -> bool`; `Cell` and `game` do not change.
+- [why] How a glyph sits in a tile is drawing, the frontend's business (ADR 0001, 0020). These ranges are exactly the glyphs Unicode made to tile edge to edge; every other glyph (letters, `#`, `■`, `☺`, and Legacy Computing's symbols from U+1FBB0 on, such as the doll's stick figure `🯆`) keeps its shape and stays centred.
 - [decision] **A fill glyph is mapped from its block cell to the tile, not from its own ink.** The block cell is the ink rectangle of `█` (U+2588) at the map font, which by definition is the whole block cell. Every fill glyph is laid out, then its mesh is scaled and moved so that rectangle lands exactly on the tile rect; x and y scale separately.
 - [why] Mapping each glyph's own ink would blow `═` up into a full-tile slab. Using `█`'s box keeps a line a line, a half block a half, and a wedge's slope where the font put it. Box lines come out about 1.7 times thicker across than along; that is the cost of a square tile, and it still reads as a line.
 - [decision] **Stretch the glyph's mesh, not a picture of it.** `map_view::glyph` lays the character out as a galley (`painter.layout_no_wrap`), copies its row mesh, maps each vertex's position through the block-cell transform, and adds the mesh with the font texture. Non-fill glyphs keep `painter.text` as now. The block cell is measured once per font size (the layout of `█`), not per tile.
@@ -31,12 +31,10 @@ JuliaMono draws every glyph 0.6 em wide, so on the map's square 18 × 18 tile a 
 
 - [decision] **A rock face takes its shape from its 4 orthogonal neighbours.** A face (`surface::is_face`) with open ground on exactly two adjacent orthogonal sides (N and E, E and S, S and W, or W and N) and wall on the other two is an outer corner and draws the half-tile triangle filled toward its walls: open N+E draws `◣`, E+S `◤`, S+W `◥`, W+N `◢`. Every other face draws the face glyph. A wall that is no face keeps `#` (never in view).
 - [why] Cave walls dug by `dive::build` step diagonally; a triangle on each outer step turns a staircase of squares into a slope, which is what makes it read as carved rock and not masonry. Open ground means any tile that is not `Wall` (off the map counts as wall), as `is_face` already treats it.
+- [decision] **The face glyph is `█`, solid** (the owner, 2026-12-17, from the crops `cave-solid`, `cave-shade` and `cave-grain`).
+- [why] It read most as carved rock, its slopes were crispest, and it left the most contrast for the floor and the creatures; `▓` was busier and the mixed grain read as noise.
 - [decision] **Shade stays as the ground look has it**: `Rock` 85 to 100% by the hash, `Even` at `EVEN_SHADE`, before light and phase. Only the glyph changes.
 - [why] Brightness variation over solid shapes is what keeps a block wall from reading as one flat slab (terrain-look: "brightness, never hue").
-
-## Open
-
-- **The face glyph** (owner, before slice 2): (a) `█` solid, the carved look, the heaviest mass on screen; (b) `▓`, textured and dimmer, closer to today's weight; (c) the hash picks among `█ ▓` per tile, so the rock has grain. The crops for the pick are rendered when this plan is shown to the owner. Slice 2 waits on it.
 
 ## Slices
 
@@ -60,12 +58,10 @@ Done when: the tests above pass, `scripts/shots.sh --check` is clean after the u
 ### 2. Carved cave walls — open (development)
 
 Needs: 1
-
-- Before anything else: if `## Open` still lists the face glyph, stop and report `blocked: tier`; the owner's pick goes into Decisions first.
 Scout: `scripts/item.sh --range look is_face masonry game/src/surface.rs`, `scripts/item.sh --range rock_shade_varies_but_is_still even_walls_draw_one_shade game/src/surface.rs`, `cargo rq find 'walls:'`
 Writes: `game/src/surface.rs`, `docs/look.md`, `docs/plans/terrain-look.md` (a pointer under its walls decision), `gui/tests/snapshots/*.png`, `docs/MAP.md`
 
-- Add `fn rock(map: &Map, at: (i32, i32), h: u64) -> char` in `game/src/surface.rs`: `#` for a wall that is no face, the outer-corner triangle per Decisions, else the face glyph the owner picked.
+- Add `fn rock(map: &Map, at: (i32, i32), h: u64) -> char` in `game/src/surface.rs`: `#` for a wall that is no face, the outer-corner triangle per Decisions, else `█`.
 - In `look`, use it for `Walls::Rock` and `Walls::Even`; shade unchanged.
 - Test: a 3 × 3 wall block with floor around it draws `◢ ◣ ◤ ◥` on its four corners per the rule and the face glyph on its sides, its centre `#`; a straight wall draws only the face glyph; `Even` draws the same glyphs at one shade. Update `rock_shade_varies_but_is_still` if it pins `#`.
 - Replace `#` with the new rule in docs/look.md's ground look paragraph.
@@ -82,7 +78,7 @@ The main session sends `look` the crops each slice's report names, one question 
 
 ## Out of scope
 
-- Item and furniture glyph swaps: the glyph study's ranked list, waiting on the owner's row picks.
+- Item and furniture glyph swaps: the `map-glyphs` plan.
 - Two-tile slopes from the Legacy Computing wedges (U+1FB3C–U+1FB67): a later pass once slice 2 is seen.
 - Sprites (ADR 0023) and the palette.
 - Any gameplay change: walls stay `Tile::Wall`.
