@@ -1650,11 +1650,21 @@ pub enum Does {
     /// The creature's free blow is a shot, bow drawn, when it can loose one.
     /// Never below `ShootsFree`, so that shot provokes nothing.
     PointBlank,
+    /// Behind a `Block` shield and standing still, each foe adjacent counts
+    /// one fewer for the outnumbered rule.
+    Holds,
+    /// A blow the creature blocks shoves the striker back one tile.
+    ShieldBlow,
+    /// A foe that steps into the creature's weapon's reach takes a free blow.
+    StandsFast,
 }
 
 impl Does {
     /// Every variant, for what must have one entry each (its explanation).
-    pub const ALL: [Does; 7] = [
+    pub const ALL: [Does; 10] = [
+        Does::Holds,
+        Does::ShieldBlow,
+        Does::StandsFast,
         Does::Riposte,
         Does::SteadyClose,
         Does::Gather,

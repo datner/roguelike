@@ -24,6 +24,7 @@
         "Fencing": "Every use that counts and keeps to fencing, while it is followed, raises it. Its level switches on the style's principles and invents its techniques.", // [Claude]
         "Brawling": "Every use that counts and keeps to brawling, while it is followed, raises it. Its level switches on the style's principles and invents its techniques.", // [Claude]
         "Bow dancing": "Every use that counts and keeps to bow dancing, while it is followed, raises it. Its level switches on the style's principles and invents its techniques.", // [Claude]
+        "Spear and shield": "Every use that counts and keeps to spear and shield, while it is followed, raises it. Its level switches on the style's principles and invents its techniques.", // [Claude]
         "Dodge": "Every blow or missile an enemy aims at you raises it. Each level makes blows and missiles aimed at you land less often.", // [Claude]
         "Poise": "Every blow or missile an enemy aims at you raises it, a perfect dodge most of all. Each level makes a perfect dodge more likely, a blow that meets nothing at all.", // [Claude]
         "Deflection": "Every blow or missile an enemy aims at you while you wear something that deflects raises it. Each level makes that thing turn them aside more often.", // [Claude]
@@ -60,6 +61,7 @@
         "EmberHardened": "Fire does less harm, an answer to the heat the Embers lean on you.", // [Claude]
         "Fencing": "A duelist's art. Blows that keep to it train it, and in time it turns a foe's mistakes into openings and free blows.", // [Claude]
         "Brawling": "Fighting with the body alone. Blows that keep to it train it, and in time it pins foes and punishes their misses.", // [Claude]
+        "SpearAndShield": "Holding a place with spear and shield; blows that keep to it train it. In time a crowd counts for less, blocked blows shove, and foes closing in take a blow.", // [Claude]
         "BowDancing": "Close work with a bow in hand, the legs doing the rest. Uses that keep to it train it; in time arrows come back and close shots draw no free blow.", // [Claude]
     },
     principles: {
@@ -70,5 +72,8 @@
         Opens: "a free blow that lands leaves them open", // [Claude]
         ShootsFree: "your shots give no free blow", // [Claude]
         PointBlank: "your free blow is a shot, bow drawn", // [Claude]
+        Holds: "standing still behind a shield, each foe beside you counts one fewer", // [Claude]
+        ShieldBlow: "a blow your shield stops shoves the striker back a tile", // [Claude]
+        StandsFast: "a foe that steps into your weapon's reach takes a free blow", // [Claude]
     },
 )

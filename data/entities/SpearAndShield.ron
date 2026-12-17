@@ -1,0 +1,19 @@
+// A style (ADR 0019): a spear in one hand and a shield in the other, holding a
+// place. Its skill grows with every blow that follows it. From 1 a held place
+// counts each foe beside it one fewer; at 3 a blocked blow is answered with a
+// shove; at 5 a foe that steps into the spear's reach takes a free blow.
+(
+    components: [
+        Name("spear and shield"),
+        Style(
+            domains: [Martial],
+            skill: "Spear and shield",
+            follows: ["Pierce", "Spear", "Shield"],
+            principles: [
+                (from_level: 1, does: Holds),
+                (from_level: 3, does: ShieldBlow),
+                (from_level: 5, does: StandsFast),
+            ],
+        ),
+    ],
+)

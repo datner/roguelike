@@ -307,7 +307,7 @@ Three sources.
 - [rule] A style grows by use while followed; an action conforms when its skills include the style's.
 - [rule] A fresh style does nothing, good or bad. **Principles** switch on at style levels and change how you act: a riposte after a dodge, hits that cost HP and add damage.
 - [rule] Styles **invent** at milestones in their own domain: techniques, spells, recipes.
-- [rule] **Advanced styles** need mastered ones (Brawling + Berserking inspire Savage Warfare) and must be reachable within one life. **Now:** three styles, none advanced.
+- [rule] **Advanced styles** need mastered ones (Brawling + Berserking inspire Savage Warfare) and must be reachable within one life. **Now:** four styles, none advanced; *Spear and shield* (Pierce, Spear, Shield) holds a place: from 1, behind a block shield and unmoved, each foe beside counts one fewer for being outnumbered; from 3 a blocked blow shoves its striker back; from 5 a foe stepping into its weapon's reach takes a free blow.
 
 ### Techniques, spells and abilities
 

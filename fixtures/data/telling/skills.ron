@@ -20,6 +20,7 @@
     (name: "Fencing", at: "fencing", with: "a fencing blade"),
     (name: "Brawling", at: "brawling", with: "a brawl"),
     (name: "Bow dancing", at: "dancing with a bow", with: "a bow in motion"),
+    (name: "Spear and shield", at: "holding a place", with: "spear and shield"),
     (name: "Dodge", at: "getting out of the way", with: "a quick step"),
     (name: "Poise", at: "keeping balance", with: "keeping balance"),
     (name: "Deflection", at: "turning blows aside", with: "turning blows"),

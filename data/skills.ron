@@ -26,6 +26,7 @@
     (name: "Fencing", domain: Martial, weight: 1),
     (name: "Brawling", domain: Martial, weight: 1),
     (name: "Bow dancing", domain: Martial, weight: 1),
+    (name: "Spear and shield", domain: Martial, weight: 1),
 
     // Defence: how you avoid being hurt.
     (name: "Dodge", domain: Defence, weight: 1),

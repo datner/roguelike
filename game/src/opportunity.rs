@@ -227,11 +227,27 @@ pub(crate) fn opportunists(
             };
             let reach = crate::strike::weapon_reach(world, dice.weapon);
             let apart = |(x, y): (i32, i32)| (from.x - x).abs().max((from.y - y).abs());
-            apart((at.x, at.y)) <= reach
-                && match provoked {
-                    Provoked::Step { to } => apart(to) > reach,
-                    Provoked::Shot => true,
+            // Stands fast: the mirror of stepping out, a step that ends inside
+            // the reach from outside it.
+            let stands_fast = || {
+                let strike = crate::strike::Strike::of(foe, mover, dice);
+                let held = Action::of(
+                    world,
+                    blueprints,
+                    crate::action::VerbId(crate::strike::Strike::NAME),
+                    foe,
+                    crate::action::On::Creature(mover),
+                    strike.how_in(world, blueprints),
+                );
+                crate::style::answers(world, foe, &held, Does::StandsFast)
+            };
+            match provoked {
+                Provoked::Step { to } => {
+                    (apart((at.x, at.y)) <= reach && apart(to) > reach)
+                        || (apart((at.x, at.y)) > reach && apart(to) <= reach && stands_fast())
                 }
+                Provoked::Shot => apart((at.x, at.y)) <= reach,
+            }
         })
         .map(|(_, foe, _)| foe)
         .collect()
@@ -789,6 +805,39 @@ mod tests {
             assert_eq!(at(&state, player), Position { x: 4, y: 5 });
             let opened = !crate::effect::openings(&state.world, player, state.now).is_empty();
             assert_eq!(opened, open, "level {level}");
+        }
+    }
+
+    #[test]
+    fn standing_fast_strikes_a_step_into_reach_with_a_spear_at_two_and_a_knife_at_one() {
+        for (level, spear, from, fires) in [
+            (2, true, 8, true),
+            (2, false, 7, true),
+            (1, true, 8, false),
+            (1, false, 7, false),
+            // Already inside its reach: stepping nearer is no entry.
+            (2, true, 7, false),
+        ] {
+            let (mut state, foe) = content_standoff();
+            state
+                .world
+                .insert_one(foe, Position { x: from, y: 5 })
+                .unwrap();
+            if spear {
+                thing("spear")
+                    .item()
+                    .weapon(3, 3, crate::entity::Stat::Strength)
+                    .with(crate::entity::Reaches(2))
+                    .equipped_on(foe, 2)
+                    .make(&mut state);
+            }
+            follows(&mut state, foe, Does::StandsFast, level);
+            step(&mut state, Dir::E);
+            assert_eq!(
+                blows(&state),
+                usize::from(fires),
+                "level {level}, spear {spear}, from {from}"
+            );
         }
     }
 

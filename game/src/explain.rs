@@ -324,10 +324,13 @@ mod tests {
                 | Does::Pins
                 | Does::Opens
                 | Does::ShootsFree
-                | Does::PointBlank => {}
+                | Does::PointBlank
+                | Does::Holds
+                | Does::ShieldBlow
+                | Does::StandsFast => {}
             }
         }
-        assert_eq!(Does::ALL.len(), 7);
+        assert_eq!(Does::ALL.len(), 10);
     }
 
     #[test]

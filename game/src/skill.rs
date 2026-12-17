@@ -330,6 +330,14 @@ pub(crate) fn melee(
                 skills.extend(trains.0.iter().copied());
             }
             skills.extend(grip(world, core, attacker, weapon));
+            // A blow struck from behind a shield uses it (the Spear and
+            // shield style follows Shield); the weapon is not the shield.
+            if equipped(world, attacker)
+                .into_iter()
+                .any(|(item, _)| item != weapon && world.satisfies::<&crate::entity::Block>(item))
+            {
+                skills.push(core.shield);
+            }
         }
         None => skills.push(core.unarmed),
     }

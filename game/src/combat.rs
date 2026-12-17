@@ -747,8 +747,16 @@ pub(crate) fn sure_into_opening(state: &GameState, strike: &Strike, mut odds: Od
     odds
 }
 
+/// Whether `defender` has a `Block` shield equipped.
+pub(crate) fn blocks(world: &World, defender: Entity) -> bool {
+    equipped(world, defender)
+        .into_iter()
+        .any(|(item, _)| world.satisfies::<&Block>(item))
+}
+
 /// How many enemies stand beside `defender` beyond the first: each makes it
-/// easier to hit. No facing, so this is the one positional rule.
+/// easier to hit. No facing, so this is the one positional rule. A holder
+/// (`Does::Holds`, `style::holds`) counts each foe one fewer.
 pub(crate) fn outnumbered(state: &GameState, defender: Entity) -> u32 {
     use crate::entity::{Dead, Position};
     let world = &state.world;
@@ -766,7 +774,8 @@ pub(crate) fn outnumbered(state: &GameState, defender: Entity) -> u32 {
                 && side::enemies(world, defender, other)
         })
         .count();
-    u32::try_from(beside.saturating_sub(1)).unwrap_or(0)
+    let held = usize::from(crate::style::holds(state, defender));
+    u32::try_from(beside.saturating_sub(1 + held)).unwrap_or(0)
 }
 
 /// Rolls `odds` on `rng`: hit, else perfect dodge, else graze or miss, and a

@@ -62,6 +62,10 @@ pub const HAZARD: i32 = 100;
 /// `Done<Strike>`, a perfect dodge: a followed style's Riposte strikes back.
 pub const RIPOSTE: i32 = 100;
 
+/// `Done<Strike>`, a blocked blow: a followed style's Shield-blow shoves the
+/// striker back.
+pub const SHIELD_BLOW: i32 = 110;
+
 /// `Commit<Any>` at `Near`: an `Opportunist` foe answers a mover's intent to
 /// step out of its reach or shoot inside it with its free blow.
 pub const OPPORTUNIST: i32 = 100;

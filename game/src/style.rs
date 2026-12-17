@@ -142,7 +142,76 @@ pub(crate) fn thriving(state: &GameState, creature: Entity, skill: SkillId) -> u
 
 pub(crate) fn register(registry: &mut EventRegistry) {
     registry.on(prio::RIPOSTE, Side::On, riposte);
+    registry.on(prio::SHIELD_BLOW, Side::On, shield_blow);
 }
+
+/// The defender's followed style, at a high enough level, shoves the striker
+/// back a tile after it blocks a melee blow (`Done<Strike>`, heard at the
+/// defender): the *schiltslac*, to blocking what Riposte is to the perfect
+/// dodge. The shove is a reaction, so it waits for the blow to resolve whole.
+/// It follows the style by the defender's own strike, as Riposte does.
+fn shield_blow(
+    ctx: &mut Ctx<'_>,
+    style: &Style,
+    ev: Done<Strike>,
+) -> ControlFlow<Done<Strike>, Done<Strike>> {
+    let blocked = matches!(
+        ev.exit,
+        Exit::Did(Struck {
+            outcome: Outcome::Blocked(_),
+            ..
+        })
+    );
+    let melee = blocked
+        && ctx
+            .blueprints
+            .means()
+            .melee(&ev.verb.how_in(ctx.world, ctx.blueprints).means);
+    if !melee {
+        return ControlFlow::Continue(ev);
+    }
+    let Strike {
+        attacker, target, ..
+    } = ev.verb;
+    let Some(dice) = combat::strike(ctx.world, ctx.blueprints.skills(), target) else {
+        return ControlFlow::Continue(ev);
+    };
+    let back = Strike::of(target, attacker, dice);
+    let action = Action::of(
+        ctx.world,
+        ctx.blueprints,
+        VerbId(Strike::NAME),
+        target,
+        On::Creature(attacker),
+        back.how_in(ctx.world, ctx.blueprints),
+    );
+    if principle(ctx.world, style, &action, Does::ShieldBlow) {
+        ctx.out.react(
+            crate::verbs::Ride {
+                actor: target,
+                target: attacker,
+                rider: crate::entity::Rider::Shove { tiles: 1 },
+            }
+            .into(),
+        );
+    }
+    ControlFlow::Continue(ev)
+}
+
+/// Whether `defender` holds the line: a followed style has `Does::Holds` on
+/// (it answers no action, so `has_principle`), it holds a `Block` shield, and it
+/// has not stepped within `STILL` (`Strode` read as a timestamp, ADR 0006).
+pub(crate) fn holds(state: &GameState, defender: Entity) -> bool {
+    let world = &state.world;
+    let stood = world
+        .get::<&crate::entity::Strode>(defender)
+        .map_or(true, |strode| state.now.since(strode.at) > STILL);
+    stood && combat::blocks(world, defender) && has_principle(world, defender, Does::Holds)
+}
+
+/// How long after a step a holder is still counted as having moved: one turn,
+/// the step's own and the foe's reply to it.
+const STILL: u64 = crate::cost::TICKS_PER_TURN;
 
 /// The defender's followed style, at a high enough level, strikes back
 /// after a perfect dodge (`Done<Strike>`, heard at the
@@ -902,6 +971,76 @@ mod tests {
         assert!(state.commands.is_empty(), "nothing set off");
         crate::command::apply_commands(&mut state);
         assert_eq!(state.world.get::<&Health>(goblin).unwrap().current, before);
+    }
+
+    /// The player behind a round shield with a spear, following Spear and
+    /// shield at `level`.
+    fn holder(level: u32) -> GameState {
+        let mut state = fencer(&[
+            ("Spear", 1),
+            ("Pierce", 1),
+            ("Shield", 1),
+            ("Spear and shield", level),
+        ]);
+        put_away(&mut state, "rapier");
+        wield(&mut state, "Spear", "spear");
+        wield(&mut state, "RoundShield", "round shield");
+        let player = state.player;
+        let id = state.blueprints.id("SpearAndShield").unwrap();
+        state.spawn(Spawn::id(id).attached_to(player)).unwrap();
+        state
+    }
+
+    fn blocked(state: &GameState, attacker: Entity, defender: Entity) -> Done<Strike> {
+        let mut ev = dodged(state, attacker, defender);
+        ev.exit = Exit::Did(Struck {
+            outcome: Outcome::Blocked(defender),
+            crit: false,
+        });
+        ev
+    }
+
+    #[test]
+    fn holding_a_place_counts_each_foe_one_fewer_until_a_step() {
+        for (level, still, outnumbered) in [(1, true, 1), (0, true, 2), (1, false, 2)] {
+            let mut state = holder(level);
+            let player = state.player;
+            let at = *state.world.get::<&crate::entity::Position>(player).unwrap();
+            for (dx, dy) in [(1, 0), (0, 1), (1, 1)] {
+                thing("goblin")
+                    .health(10)
+                    .melee(1, 1)
+                    .hostile()
+                    .at(at.x + dx, at.y + dy)
+                    .make(&mut state);
+            }
+            if !still {
+                state
+                    .world
+                    .insert_one(player, crate::entity::Strode { at: state.now })
+                    .unwrap();
+            }
+            assert_eq!(
+                combat::outnumbered(&state, player),
+                outnumbered,
+                "level {level}, still {still}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_blocked_blow_is_shoved_back_from_level_three_only() {
+        for (level, shoved) in [(3, true), (2, false)] {
+            let mut state = holder(level);
+            let player = state.player;
+            let goblin = goblin(&mut state);
+            let from = *state.world.get::<&crate::entity::Position>(goblin).unwrap();
+            let ev = blocked(&state, goblin, player);
+            let _ = dispatch(&mut state, player, Side::On, ev);
+            crate::command::apply_commands(&mut state);
+            let now = *state.world.get::<&crate::entity::Position>(goblin).unwrap();
+            assert_eq!(now.x, from.x + i32::from(shoved), "level {level}");
+        }
     }
 
     fn put_away(state: &mut GameState, name: &str) {

@@ -133,7 +133,7 @@ Writes: `data/entities/Brace.ron`, `data/entities/Braced.ron` (the effect), `gam
 
 Done when: the tests above pass, `scripts/check.sh --changed` is green, the slice is marked done and committed.
 
-### 4. The style: Spear and shield — open (development)
+### 4. The style: Spear and shield — done (development)
 
 Needs: 1, 2
 Task: T60
@@ -208,7 +208,7 @@ Done when: a test or `cargo rq show LoneSoldier` shows the creature resolves wit
 
 **Read by**
 - origins: the Soldier origin starts with the spear, round shield, coat, Brace and the style (`data/origins.ron`) *(planned: soldier 6)*
-- styles: `Spear and shield` grants Holds, Shield-blow and Stands fast through `Does`, read in `style.rs`, `combat.rs` and `opportunity.rs` *(planned: soldier 4)*
+- styles: `Spear and shield` grants Holds, Shield-blow and Stands fast through `Does`, read in `style.rs`, `combat.rs` and `opportunity.rs`
 - ai: a creature's reach comes from `weapon_reach`, so a spear-carrying foe strikes and takes free blows at 2 tiles *(planned: soldier 1)*
 
 ## Relations
