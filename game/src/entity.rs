@@ -88,6 +88,9 @@ macro_rules! with_components {
                 Opportunist, Skittish, Ripples,
                 /// Effect part: its target is pinned (`opportunity::register`).
                 Held,
+                /// Effect part: its target is braced against the next blow
+                /// (`effect::braced`).
+                Braced,
                 /// From what the holder is, never learned (ADR 0025).
                 Ability,
                 /// Made for one place, never found lying about.
@@ -1082,6 +1085,13 @@ impl Default for Eyes {
 /// free blow that lands pins its mover with it, for one tick (ADR 0038).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Held;
+
+/// Effect part (`Braced`): its target has set itself against the next blow
+/// it takes. That blow meets its armor twice over, a shove leaves it where it
+/// stands, and a blow wholly soaked leaves its striker open. It ends with the
+/// first blow or at the target's next action (`effect::end_brace`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Braced;
 
 /// A shooter that draws before it looses (docs/plans/ranged.md): about to
 /// perform a `Loose` technique it draws first unless its draw holds, so its

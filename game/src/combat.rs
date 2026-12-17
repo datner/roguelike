@@ -12,8 +12,8 @@ use crate::command::DamageCause;
 use crate::damage::Damage;
 use crate::effect::BASIS_POINTS;
 use crate::entity::{
-    Armor, Block, DamageTypeId, DamageTypes, Deflect, Footwork, Graze, Health, Launcher, Melee,
-    Natural, OnHit, Projectile, Spends, Stat, Stats, Throwable, Weapon,
+    Armor, Block, Braced, DamageTypeId, DamageTypes, Deflect, Footwork, Graze, Health, Launcher,
+    Melee, Natural, OnHit, Projectile, Spends, Stat, Stats, Throwable, Weapon,
 };
 use crate::equipment::equipped;
 use crate::event::{Ctx, EventRegistry, Side};
@@ -28,8 +28,59 @@ use crate::verbs::ApplyEffect;
 
 pub(crate) fn register(registry: &mut EventRegistry) {
     registry.on(prio::ARMOR, Side::On, armor_reduces_damage);
+    registry.on(prio::BRACE, Side::On, brace_doubles_armor);
     registry.on(prio::ON_HIT, Side::Actor, on_hit_applies_effects);
+    registry.on(prio::BRACE, Side::On, brace_is_spent_by_the_blow);
     registry.on(prio::FOOTWORK, Side::On, footwork_steadies_dodges);
+}
+
+/// A braced creature counts the armor it has gathered twice against a blow
+/// (after `armor_reduces_damage`, so every worn piece is in the sum). Effect
+/// damage has no kind and passes either way.
+fn brace_doubles_armor(
+    _ctx: &mut Ctx<'_>,
+    _: &Braced,
+    mut ev: Consider<Damage>,
+) -> ControlFlow<Consider<Damage>, Consider<Damage>> {
+    ev.ask.armor = ev.ask.armor.plus(ev.ask.armor);
+    ControlFlow::Continue(ev)
+}
+
+/// The blow a braced creature was braced for spends the brace; if armor soaked
+/// all of it, its striker is left open (`effect::unbalance`'s effect, queued
+/// here since a handler can only emit commands).
+fn brace_is_spent_by_the_blow(
+    ctx: &mut Ctx<'_>,
+    _: &Braced,
+    ev: Done<Damage>,
+) -> ControlFlow<Done<Damage>, Done<Damage>> {
+    let Damage { target, cause, .. } = ev.verb;
+    let striker = match cause {
+        DamageCause::Melee { attacker, .. } | DamageCause::Ranged { attacker, .. } => attacker,
+        _ => return ControlFlow::Continue(ev),
+    };
+    ctx.out.push(
+        crate::verbs::ModifyDuration {
+            effect: ctx.holder,
+            change: crate::effect::DurationChange::ScaleRemaining(0),
+        }
+        .into(),
+    );
+    let soaked = matches!(ev.exit, Exit::Did(0));
+    if soaked
+        && target != striker
+        && let Some(reeling) = ctx.blueprints.id("OffBalance")
+    {
+        ctx.out.push(
+            ApplyEffect {
+                target: striker,
+                blueprint: reeling,
+                giver: None,
+            }
+            .into(),
+        );
+    }
+    ControlFlow::Continue(ev)
 }
 
 /// A melee blow that dealt damage rolls every entry on the combat stream, even

@@ -960,6 +960,145 @@ fn tough_goblin(state: &mut GameState, at: (i32, i32)) -> Entity {
         .make(state)
 }
 
+/// The real content, the player at (1, 1).
+fn content() -> GameState {
+    crate::state::tests::bare_state_with(crate::testkit::blueprints())
+}
+
+/// `creature` braced, as the `Brace` technique leaves it.
+fn brace(state: &mut GameState, creature: Entity) {
+    let blueprint = state.blueprints.id("Braced").unwrap();
+    state.run(
+        crate::verbs::ApplyEffect {
+            target: creature,
+            blueprint,
+            giver: None,
+        }
+        .into(),
+    );
+}
+
+/// A melee blow of `amount` from `attacker` at `target`.
+fn blow_of(state: &mut GameState, attacker: Entity, target: Entity, amount: i32) -> i32 {
+    let before = state.world.get::<&Health>(target).unwrap().current;
+    state.run(
+        Damage {
+            target,
+            amount,
+            cause: crate::command::DamageCause::Melee {
+                attacker,
+                types: DamageTypes::single(DamageTypeId::BLUNT),
+                graze: false,
+                opened: false,
+            },
+        }
+        .into(),
+    );
+    before - state.world.get::<&Health>(target).unwrap().current
+}
+
+fn armored_goblin(state: &mut GameState, at: (i32, i32)) -> Entity {
+    let goblin = tough_goblin(state, at);
+    state
+        .world
+        .insert_one(goblin, crate::entity::Armor::uniform(2))
+        .unwrap();
+    goblin
+}
+
+#[test]
+fn a_braced_creature_counts_its_armor_twice_against_one_blow() {
+    let mut state = content();
+    let goblin = armored_goblin(&mut state, (2, 2));
+    let player = state.player;
+    assert_eq!(blow_of(&mut state, player, goblin, 6), 4, "armor 2");
+    brace(&mut state, goblin);
+    assert_eq!(blow_of(&mut state, player, goblin, 6), 2, "armor 2 + 2");
+    assert!(
+        crate::effect::braces(&state.world, goblin, state.now).is_empty(),
+        "the blow ends the brace"
+    );
+    assert_eq!(blow_of(&mut state, player, goblin, 6), 4, "armor 2 again");
+}
+
+#[test]
+fn a_wholly_soaked_blow_leaves_its_striker_open() {
+    let mut state = content();
+    let goblin = armored_goblin(&mut state, (2, 2));
+    let player = state.player;
+    brace(&mut state, goblin);
+    assert_eq!(blow_of(&mut state, player, goblin, 4), 0);
+    assert!(crate::effect::is_open(&state.world, player, state.now));
+
+    let mut state = content();
+    let goblin = armored_goblin(&mut state, (2, 2));
+    let player = state.player;
+    brace(&mut state, goblin);
+    assert_eq!(blow_of(&mut state, player, goblin, 5), 1);
+    assert!(!crate::effect::is_open(&state.world, player, state.now));
+}
+
+#[test]
+fn a_braced_creature_is_not_shoved() {
+    let mut state = content();
+    let player = state.player;
+    let goblin = tough_goblin(&mut state, (2, 2));
+    brace(&mut state, goblin);
+    state.run(
+        crate::verbs::Ride {
+            actor: player,
+            target: goblin,
+            rider: Rider::Shove { tiles: 2 },
+        }
+        .into(),
+    );
+    assert_eq!(at(&state, goblin), (2, 2));
+    assert!(
+        state
+            .log
+            .recent(10)
+            .any(|line| line == "The goblin holds firm.")
+    );
+}
+
+#[test]
+fn a_braced_creature_is_not_knocked_back() {
+    let mut state = content();
+    let player = state.player;
+    let goblin = tough_goblin(&mut state, (2, 2));
+    brace(&mut state, goblin);
+    crate::technique::shove(&mut state, player, goblin, 2);
+    assert_eq!(at(&state, goblin), (2, 2));
+}
+
+#[test]
+fn brace_ends_at_the_next_action_if_no_blow_came() {
+    let mut state = content();
+    let player = state.player;
+    brace(&mut state, player);
+    assert!(!crate::effect::braces(&state.world, player, state.now).is_empty());
+    take_turn(&mut state, PlayerAction::Wait);
+    assert!(crate::effect::braces(&state.world, player, state.now).is_empty());
+}
+
+#[test]
+fn the_brace_technique_braces_its_performer() {
+    let mut state = content();
+    see_everything(&mut state);
+    let player = state.player;
+    let technique = thing("brace")
+        .with(Technique {
+            reach: 0,
+            riders: vec![Rider::Effect(state.blueprints.id("Braced").unwrap())],
+            ..lunge(0, Vec::new())
+        })
+        .attached_to(player)
+        .make(&mut state);
+    let at_self = at(&state, player);
+    perform(&mut state, technique, at_self);
+    assert!(!crate::effect::braces(&state.world, player, state.now).is_empty());
+}
+
 #[test]
 fn a_shove_drives_the_target_straight_back() {
     let (mut state, technique) = rider(vec![Rider::Shove { tiles: 2 }]);

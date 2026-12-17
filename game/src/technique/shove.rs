@@ -91,6 +91,13 @@ pub(crate) fn shove(state: &mut GameState, pusher: Entity, target: Entity, tiles
     let Some(start) = ranged::position(state, target) else {
         return;
     };
+    // A braced creature holds its ground, whether the shove is a rider or a
+    // weapon's knock-back.
+    if !crate::effect::braces(&state.world, target, state.now).is_empty() {
+        let held = Subject::of(&state.world, target);
+        state.log.push(held.sentence("hold", "firm"));
+        return;
+    }
     let Some(Landing { at, ends }) = shove_landing(state, pusher, target, tiles) else {
         return;
     };

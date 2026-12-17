@@ -41,6 +41,19 @@ pub(crate) fn footprint(
     if ready.loose {
         return loosed(state, actor, ready, from, at);
     }
+    // Reach 0 is a technique done to oneself (Brace): it is aimed at the
+    // performer's own tile and strikes no one.
+    if ready.reach == 0 {
+        return if from == at {
+            Ok(Footprint {
+                targets: Vec::new(),
+                stand: from,
+                area: Vec::new(),
+            })
+        } else {
+            Err(Refusal::of(state, reason::OUT_OF_REACH))
+        };
+    }
     if from == at {
         return Err(Refusal::of(state, reason::AT_SELF));
     }

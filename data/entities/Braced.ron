@@ -1,0 +1,12 @@
+// A timed effect (ADR 0006): a creature set against the next blow. That blow
+// meets its armor twice over, a shove leaves it where it stands, and a blow
+// wholly soaked leaves its striker open (`combat::brace_*`). It ends with the
+// blow, or at the creature's next action (`effect::end_brace`); the duration
+// is only a ceiling. "The soldier starts bracing." completes the message.
+(
+    components: [
+        Name("bracing"),
+        Braced,
+        Duration(2000),
+    ],
+)

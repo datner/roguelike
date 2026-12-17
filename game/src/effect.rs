@@ -10,8 +10,8 @@ use crate::blueprint::ResolvedBlueprint;
 use crate::command::{Command, DamageCause};
 use crate::damage::Damage;
 use crate::entity::{
-    Binding, Blast, Bleeding, Duration, EffectTarget, Giver, Name, OffBalance, Position, Quiet,
-    SpawnSeq, Timed,
+    Binding, Blast, Bleeding, Braced, Duration, EffectTarget, Giver, Name, OffBalance, Position,
+    Quiet, SpawnSeq, Timed,
 };
 use crate::grammar::Subject;
 use crate::holding;
@@ -95,6 +95,27 @@ pub(crate) fn openings(world: &World, creature: Entity, now: Tick) -> Vec<Entity
 pub(crate) fn is_open(world: &World, creature: Entity, now: Tick) -> bool {
     !openings(world, creature, now).is_empty()
         || crate::technique::winding_up(world, creature).is_some()
+}
+
+/// The `Braced` effects holding `creature`: active, or ended at this very
+/// tick, so the shove a blow carries (queued after the damage that spent the
+/// brace) still finds it.
+pub(crate) fn braces(world: &World, creature: Entity, now: Tick) -> Vec<Entity> {
+    world
+        .query::<(Entity, &EffectTarget, &Timed)>()
+        .with::<&Braced>()
+        .iter()
+        .filter(|&(_, target, timed)| target.0 == creature && timed.end() >= now)
+        .map(|(effect, ..)| effect)
+        .collect()
+}
+
+/// Ends `creature`'s brace now (the same scaling `spend` uses), if it has one:
+/// at its next action, or when the blow it was braced for lands.
+pub(crate) fn end_brace(state: &mut GameState, creature: Entity) {
+    for effect in braces(&state.world, creature, state.now) {
+        modify_duration(state, effect, DurationChange::ScaleRemaining(0));
+    }
 }
 
 /// How much more an attack that `spends` (its own `Spends`, or 0) deals if it

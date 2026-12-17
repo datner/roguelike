@@ -180,6 +180,22 @@ fn perform(state: &mut GameState, action: &Action, verb: Perform) {
     };
     let message = Subject::of(&state.world, actor).sentence(&verb, &aimed);
     state.log.push(message);
+    if ready.reach == 0 {
+        // Done to oneself: its effects fall on the performer, with no blow.
+        for rider in &ready.riders {
+            if let crate::entity::Rider::Effect(blueprint) = *rider {
+                state.commands.push_back(
+                    crate::verbs::ApplyEffect {
+                        target: actor,
+                        blueprint,
+                        giver: None,
+                    }
+                    .into(),
+                );
+            }
+        }
+        return;
+    }
     let one = ready.area.is_none();
     for target in footprint.targets {
         // Riders follow a full hit's damage in the queue, so a target the

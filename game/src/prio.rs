@@ -6,6 +6,10 @@
 /// `Consider<Damage>`: flat armor reduction.
 pub const ARMOR: i32 = 100;
 
+/// `Consider<Damage>`: a brace doubles the armor gathered at `ARMOR`, so it
+/// follows it. `Done<Damage>`: it ends with the blow, after the on-hit parts.
+pub const BRACE: i32 = 150;
+
 /// `Done<Damage>`: roll the attacker's (and its equipment's) on-hit effects.
 pub const ON_HIT: i32 = 100;
 

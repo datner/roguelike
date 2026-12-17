@@ -3,7 +3,7 @@ permalink: roguelike/plans/soldier
 title: soldier
 type: plan
 status: open
-open_slices: 4
+open_slices: 3
 ---
 
 # Plan: soldier
@@ -116,7 +116,7 @@ Writes: `game/src/entity.rs`, `game/src/blueprint.rs`, `game/src/combat.rs`, `ga
 
 Done when: the tests above pass, `scripts/check.sh --changed` is green, the slice is marked done and committed.
 
-### 3. Bracing — open (development)
+### 3. Bracing — done (development)
 
 Needs: none
 Task: T59

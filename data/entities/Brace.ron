@@ -1,0 +1,17 @@
+// A technique (ADR 0024): set yourself against the next blow. Reach 0: it is
+// done to oneself and strikes no one; its effect is `Braced.ron`. It is the
+// GDD's "take it on armor" answer to a heavy blow. Anyone may learn it; the
+// Soldier starts with it.
+(
+    components: [
+        Name("brace"),
+        Verb(word: "brace"),
+        Technique(
+            domain: Martial,
+            reach: 0,
+            recharge: 600,
+            stamina: 0,
+            riders: [Effect("Braced")],
+        ),
+    ],
+)

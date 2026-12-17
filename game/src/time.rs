@@ -139,6 +139,7 @@ pub(crate) fn submit(state: &mut GameState, command: Command) -> bool {
     let health = health_of(state);
     state.log.begin_turn(health);
     crate::technique::end_chain(state, state.player, &command);
+    crate::effect::end_brace(state, state.player);
     state.run(command);
     state.run(Command::UpdateFov);
     state.run(Command::KeepLedger(state.player));
@@ -200,6 +201,7 @@ fn act(state: &mut GameState, actor: Entity) {
     let before = energy(state, actor);
     let command = next_command(state, actor);
     crate::technique::end_chain(state, actor, &command);
+    crate::effect::end_brace(state, actor);
     state.run(command);
     // Every AI decision costs energy; if a bug ever breaks that, waiting
     // keeps the scheduler from spinning on a forever-ready actor.
