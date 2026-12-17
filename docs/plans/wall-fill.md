@@ -2,8 +2,8 @@
 permalink: roguelike/plans/wall-fill
 title: wall-fill
 type: plan
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 
 # Plan: wall-fill
@@ -58,7 +58,7 @@ Writes: `gui/src/map_view.rs`, `gui/src/theme.rs` (coverage test), `docs/look.md
 
 Done when: the tests above pass, `scripts/shots.sh --check` is clean after the update, `scripts/check.sh --changed` is green, the slice is marked done and committed. Image check below.
 
-### 2. Carved cave walls — open (development)
+### 2. Carved cave walls — done (development)
 
 Needs: 1
 Task: T55

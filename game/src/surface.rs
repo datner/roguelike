@@ -81,7 +81,7 @@ pub(crate) fn look(map: &Map, at: (i32, i32), salt: u64, walls: Walls) -> Option
         }
         Tile::Wall => Some(match walls {
             Walls::Rock => Look {
-                glyph: '#',
+                glyph: rock(map, at),
                 shade: (85 + (h >> 8) % 16) as u8,
             },
             Walls::Masonry => Look {
@@ -90,7 +90,7 @@ pub(crate) fn look(map: &Map, at: (i32, i32), salt: u64, walls: Walls) -> Option
             },
             // The middle of Rock's range, so the rock is no brighter or darker, only even.
             Walls::Even => Look {
-                glyph: '#',
+                glyph: rock(map, at),
                 shade: EVEN_SHADE,
             },
         }),
@@ -162,6 +162,27 @@ fn masonry(map: &Map, at: (i32, i32)) -> char {
         (false, true, true, true) => '╦',
         (true, true, false, true) => '╩',
         (true, true, true, true) => '╬',
+    }
+}
+
+/// The glyph of a cave wall at `at`: a face is a solid block, except an outer
+/// corner (open ground on two adjacent orthogonal sides, wall on the other
+/// two), which is the triangle filled toward its walls, so the dug staircase
+/// reads as a slope. A wall that is no face keeps `#` (never in view).
+fn rock(map: &Map, at: (i32, i32)) -> char {
+    if !is_face(map, at) {
+        return '#';
+    }
+    let open = |dx: i32, dy: i32| {
+        map.get(at.0 + dx, at.1 + dy)
+            .is_some_and(|t| *t != Tile::Wall)
+    };
+    match (open(0, -1), open(1, 0), open(0, 1), open(-1, 0)) {
+        (true, true, false, false) => '◣',
+        (false, true, true, false) => '◤',
+        (false, false, true, true) => '◥',
+        (true, false, false, true) => '◢',
+        _ => '█',
     }
 }
 
@@ -268,6 +289,30 @@ mod tests {
                     assert_eq!((look.glyph, look.shade), ('#', EVEN_SHADE));
                 }
             }
+        }
+    }
+
+    #[test]
+    fn a_cave_block_draws_slopes_on_its_corners() {
+        let map = rows(&[".....", ".###.", ".###.", ".###.", "....."]);
+        for walls in [Walls::Rock, Walls::Even] {
+            let g = |at| look(&map, at, 3, walls).unwrap().glyph;
+            assert_eq!(
+                [(1, 1), (3, 1), (1, 3), (3, 3)].map(g),
+                ['◢', '◣', '◥', '◤']
+            );
+            assert_eq!([(2, 1), (1, 2), (3, 2), (2, 3)].map(g), ['█'; 4]);
+            assert_eq!(g((2, 2)), '#');
+        }
+        let even = |at| look(&map, at, 3, Walls::Even).unwrap().shade;
+        assert_eq!(even((1, 1)), even((2, 1)));
+    }
+
+    #[test]
+    fn a_straight_cave_wall_draws_only_the_face_glyph() {
+        let map = rows(&["#####", "#####", ".....", "....."]);
+        for x in 0..5 {
+            assert_eq!(look(&map, (x, 1), 3, Walls::Rock).unwrap().glyph, '█');
         }
     }
 

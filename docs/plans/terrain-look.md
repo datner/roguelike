@@ -43,6 +43,7 @@ Make a floor worth looking at with no new gameplay. Today every terrain patch is
   - `Rock`: `#` at a shade between 85 and 100% from the hash, so a cave's edge looks rough instead of drawn with a ruler.
   - `Masonry`: box-drawing lines that join up with their neighbours, at full shade. A face is a wall with at least one of its 8 neighbours not a wall (off the map counts as wall). A face joins toward each of its 4 orthogonal neighbours that is a face, a `Door` or a `DoorOpen`. A wall that isn't a face keeps `#`, and is never in view anyway.
 - [decision] **The owner chose box drawing for the Castle** (2026-11-30). `Castle.ron` gets `walls: Masonry`. The Caves and camp stay `Rock`.
+- [decision] **Rock's `#` was later replaced** by solid `█` with outer-corner triangles (docs/plans/wall-fill.md, "Cave walls"); a wall that is no face keeps `#`.
 
 The masonry glyphs, by which of N, E, S, W it joins toward:
 
