@@ -63,7 +63,7 @@ Each slice ends with `scripts/check.sh` green and a commit, and is marked done h
 
 ## Out of scope
 
-- What lies at the bottom, bosses, endings, and the bottom differing by phase (the endings' plan).
+- What lies at the bottom, guardians, endings, and the bottom differing by phase (the endings' plan).
 - Recall items (crafting, traders).
 - The floor bot banking at landings (it plays one dive down).
 

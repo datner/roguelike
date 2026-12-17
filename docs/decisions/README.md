@@ -20,7 +20,7 @@ Point at code by module path (`game/src/combat.rs`), component, type or `Command
 | [0004](0004-data-driven-blueprints.md) | Content as RON blueprints composed from parts | Accepted |
 | [0005](0005-rng-streams.md) | Per-subsystem RNG streams derived from the seed | Accepted |
 | [0006](0006-time-model.md) | Energy scheduling, timer queue, relative durations | Accepted |
-| [0007](0007-fov-and-ai-sight.md) | Symmetric shadowcasting FOV; AI sight reuses the player's view | Accepted |
+| [0007](0007-fov-and-ai-sight.md) | Symmetric shadowcasting FOV; AI sight reuses the player's view (its shared-view assumption superseded by 0041) | Accepted |
 | [0008](0008-save-games.md) | Versioned RON saves with index-remapped entities; per-character save on quit | Accepted |
 | [0009](0009-zones-and-camera.md) | Fixed-size zones larger than the screen, per-zone seeds, camera in `game` | Accepted |
 | [0010](0010-inventory-equipment-body-parts.md) | Inventory vs equipped items; Qud-style body parts; item views for frontends | Accepted |

@@ -33,7 +33,7 @@ and timed effects live there too.
 - A flat part list has no hierarchy, so losing an arm can't take its hand
   with it. Revisit (a parent index per part) when dismemberment arrives.
 - Two-handed items and parts holding several items are not modelled.
-- Death still despawns everything a creature carries; dropping loot is a
+- Death still despawns everything a creature carries; dropping what it carried is a
   follow-up.
 
 ## Relations

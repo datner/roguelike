@@ -128,7 +128,7 @@ Done when: `scripts/check.sh docs` is green, including `decisions` and `links`.
 - A general transaction or rollback model over the command queue.
 - Wrapping `hecs::World` in a newtype, or changing hecs.
 - Deferred despawns across a save: `reaping` is empty between turns and is never saved.
-- Kept corpses or a corpse-loot feature: the flush is the one seam such a feature would hook, and this plan only makes it exist.
+- Kept corpses or a corpse-dropping feature: the flush is the one seam such a feature would hook, and this plan only makes it exist.
 
 ## Connections
 

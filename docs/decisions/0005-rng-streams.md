@@ -35,7 +35,7 @@ ADR 0003 routed all randomness through a single `GameState.rng`.
 Answers the last consequence above: the event context now holds the `Rngs`, not one stream.
 
 - [decision] **A handler draws by naming its subsystem's stream.** `Ctx` carries the `Rngs`, and `ctx.rng(Stream::Combat)` returns the one named (`Rngs::of`).
-- [why] While `Ctx.rng` was always the combat stream, any part added to another subsystem (a trap's roll, a chance for loot on a hit) would have shifted every combat roll, the cross-subsystem coupling this ADR forbids. Naming the stream at the draw site makes the choice visible; a preview clones all streams, so its draws are discarded alike.
+- [why] While `Ctx.rng` was always the combat stream, any part added to another subsystem (a trap's roll, a chance for a find on a hit) would have shifted every combat roll, the cross-subsystem coupling this ADR forbids. Naming the stream at the draw site makes the choice visible; a preview clones all streams, so its draws are discarded alike.
 - [decision] **Streams are per subsystem, not per effect.** Several parts may share one stream (a bleed and a burn are both combat's); what is never shared is one stream across subsystems, so adding a draw to one leaves the others' rolls as they were.
 - [why] The guarantee is about independence between subsystems, not statelessness: a changed game may change a stream's draws for the same seed, and that is fine; what must not change is another subsystem's sequence.
 

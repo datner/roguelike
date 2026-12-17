@@ -21,7 +21,7 @@ It is also the first ending's groundwork (the GDD's "The first ending is simple:
 ## Decisions
 
 - [decision] **A bottom's guardian and relic are ordinary spawn entries with a `bottom` flag.** `Encounter` and `Scatter` gain `bottom: bool` (default false), filtered as `phases` is; an entry with it places on the bottom only.
-- [why] The placement, room choice, phase filter and determinism already exist in `GameState::populate`; a boss needs no new engine, and the content decides who stands there (ADR 0004).
+- [why] The placement, room choice, phase filter and determinism already exist in `GameState::populate`; a guardian needs no new engine, and the content decides who stands there (ADR 0004).
 - [decision] **The guardian is a hostile creature, awake, one group of one; the relic is one scattered item on the same floor.**
 - [why] A sleeping guardian is no guardian, and a relic in a locked vault would need a key the plan does not have.
 - [decision] **Five new guardians and five relics, one of each per phase, the same in both dungeons.** Phases: Stillness, Embers, Rime, Tempest, Mire.
@@ -138,7 +138,7 @@ Done when: tests show a met guardian is named in `phases`, an unmet one is not, 
 ## Out of scope
 
 - The ending itself: turning a homecoming into a character ending is the `endings` plan.
-- Boss mechanics beyond a creature with ordinary AI.
+- Guardian mechanics beyond a creature with ordinary AI.
 - Different guardians per dungeon.
 - Balance of the guardians' numbers: content drafts until the bench measures them.
 - The bottom's relic counting for a want or an origin (`endings`).

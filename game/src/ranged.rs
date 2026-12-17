@@ -1,6 +1,6 @@
 //! Flight of a thrown or fired thing (ADR 0013): the straight line it
-//! travels, the first creature on it, and where it comes to rest. No RNG:
-//! an attack always hits whoever is first in line.
+//! travels, the first creature on it, and where it comes to rest. Only how
+//! it meets the first creature is rolled.
 
 use hecs::Entity;
 use rand::RngExt;

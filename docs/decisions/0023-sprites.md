@@ -23,7 +23,7 @@ part of why it was chosen. `term` can only draw glyphs.
 - [decision] An `Appearance` may name a sprite. Names are checked against the table when blueprints load, so a missing sprite fails at load. Saves keep the name; the save version moved to 27.
 - [decision] `Cell.sprite` carries a `SpriteId` (assigned at load, never saved), set only on tiles in view: remembered ground stays dim glyphs. A thing without a sprite shows its glyph, not the ground's sprite.
 - [why] Dim remembered glyphs keep memory readable and need no "remembered" flag on the cell.
-- [decision] Frontends pick the frame from their own clock (`Sprite::frame`); `term` ignores sprites. `gui` loads the atlas with `image` (PNG only), draws sprites shaded by the light, and starts with glyphs: F2 switches, a window setting rather than a game key.
+- [decision] Frontends pick the frame from their own clock (`Sprite::frame`); (`term`, now deleted, ignored sprites.) `gui` loads the atlas with `image` (PNG only), draws sprites shaded by the light, and starts with glyphs: F2 switches, a window setting rather than a game key.
 
 ## Consequences
 

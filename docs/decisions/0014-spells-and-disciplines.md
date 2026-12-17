@@ -57,7 +57,7 @@ schools or classes that cast the same spell differently.
   elemental `DamageType`s and `Armor` resistances); 18 (`Mana.growth`). Summons are ADR 0015.
 - One goblin shaman joins each new zone, placed after the items, so the
   goblins and items of a seed stay where they were.
-- New loot (the scroll of fireball, the ember circlet) changes which items
+- New items (the scroll of fireball, the ember circlet) changes which items
   seeded worlds scatter: the pick is by index into every `Item` blueprint.
 
 ## Amendment (ADR 0017): skill at magic

@@ -1,4 +1,4 @@
-//! Light as data: how strongly the player's held light reaches each tile in view, fading with distance. `render_view` bakes it into cell colours, as a terminal needs; a frontend that can blend draws it from `render_layers` instead.
+//! Light as data: every source's reach on each tile in view, blocked by walls, and the line and lit sets sight reads (ADR 0041). `render_view` bakes it into cell colours, as a terminal needs; a frontend that can blend draws it from `render_layers` instead.
 
 use crate::camera::camera;
 use crate::cell::{Cell, Rgb};

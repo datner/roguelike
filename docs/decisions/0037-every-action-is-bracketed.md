@@ -7,7 +7,7 @@ status: accepted
 
 # 0037 — Every action is bracketed: Attempt, Do, Done
 
-Its Attempt is Consider since ADR 0038.
+Its Attempt is Consider since ADR 0038, which made the real Attempt draw; "the RNG a handler gets stays the combat stream" is superseded by ADR 0005's addendum (`Ctx.rngs`).
 
 Date: 2026-11-27
 

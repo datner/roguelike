@@ -41,7 +41,7 @@ So the strategy has three rules.
 
 ## Where it stands
 
-A summary of [[research]] (its two audit sections have the counts).
+A summary of [[research]] as of its 2026-11-15 audit (historical: the GDD's Now lines have today's counts; `bottoms`, `finds`, `vaults` and `dungeon-identity` have since built what this section lists as missing).
 
 Built and sound: the simulation and its invariants, fights with terrain and telegraphs, skills by
 use, discovery, three styles, spells and techniques, phases as element leans, crafting from
@@ -211,11 +211,11 @@ its sound and its name in the setting, or it does not arrive.
 2. `bottoms` — every dungeon's bottom has a guardian and something to bring home, different by
    phase. This is the first thing in the game worth reaching. The phase chooser names the
    guardian, so the dive is planned against it.
-3. `longer-floors` — floors reach the 150–300 action target and early lives the survival target,
+3. `longer-floors` — built: floors reach the 150–300 action target and early lives the survival target,
    by size, vaults and encounter density rather than by more HP. With `bottoms`, it makes the
    first way-landing a choice (bank, or push on into floors that cost something), which the
    owner's floors showed it never was.
-4. `dungeon-identity` — written (`docs/plans/dungeon-identity.md`; darkness split into `darkness`, built): the Caves and the Castle stop sharing a roster. The Castle gets the
+4. `dungeon-identity` — built (`docs/plans/dungeon-identity.md`; darkness split into `darkness`, built): the Caves and the Castle stop sharing a roster. The Castle gets the
    restless dead and its own terrain (darkness as a trade, the GDD's last unbuilt fight piece;
    portcullises, arrow slits); the Caves keep goblins and gain beasts. Six to eight new creatures,
    each with its question and its bench scenario.
@@ -228,7 +228,7 @@ its sound and its name in the setting, or it does not arrive.
    death's account, a ruin's epitaph, the arrival line and every line a person says are built from recorded facts by a speaker who picks an
    angle, worded from fragments by fact and role. Here because the account is where a first
    life learns what to do differently, and before `first-hour` so its people can speak.
-8. `first-hour` — a help screen, key hints in the status line, and a first life that is guided by
+8. `first-hour` — built: a help screen, key hints in the status line, and a first life that is guided by
    the world and not by pop-ups: the Stillness is already "where the game loop is learned", so the
    first dive is fixed to it and to the Caves, and other phases and the Castle open on coming home.
    Hints are log lines shown once, when the thing they explain first happens; never a window.
@@ -311,7 +311,7 @@ tools and traps become craftable).
 **Gate**
 
 - Bench: the GDD's "not every fight is mandatory" is measured: a build that talks or goes
-  round finishes a floor with more rest budget and less loot than one that fights.
+  round finishes a floor with more rest budget and fewer finds than one that fights.
 - In playtests, at least half of the stories people tell afterwards involve someone other than
   themselves ("the goblins were losing so they let me pass").
 - The demo (see Reaching players) is cut from this edition.

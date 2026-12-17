@@ -29,7 +29,7 @@ with the reason logged, any key stops auto-explore.
 
 ## Consequences
 
-- A flow change is made once and both frontends follow; flows are tested
+- A flow change is made once and the frontend follows; flows are tested
   by driving a `Session` with inputs, without a terminal.
 - Key bindings stay per frontend, so `gui/src/input.rs` and the windowed
   frontend's bindings must be kept the same by hand; hint text in `front`

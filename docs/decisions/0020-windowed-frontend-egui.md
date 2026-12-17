@@ -57,7 +57,7 @@ costs the map renderer and the effects layer; panels carry over through
 - Lighting stays per-tile tinting, with smooth gradients only through
   vertex colours. Animated tiles, damage numbers, flashes and shake are
   plain frontend tweens.
-- Two frontends: every user-visible feature needs UI in both until `term`
+- (History: `term` is deleted, `cleanup` plan.) Two frontends: every user-visible feature needs UI in both until `term`
   is retired or frozen. That decision waits until `gui` covers everything
   `term` does.
 - `gui` can't be run by an agent. Its logic is tested headless; drawing is

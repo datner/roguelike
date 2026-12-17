@@ -28,7 +28,7 @@ A command queued in one drain can name an entity that an earlier command in the 
 
 ## Consequences
 - After it, "the entity may be gone" is a state the code names on purpose: a corpse marked `Dead`, or a bookkeeping actor that is gone, never a dangling id discovered by a failed insert.
-- A corpse is out of play for the rest of its drain but still holds its id, so a feature that keeps corpses (loot, a remains entity) hooks the flush, which is the one seam this creates.
+- A corpse is out of play for the rest of its drain but still holds its id, so a feature that keeps corpses (dropped things, a remains entity) hooks the flush, which is the one seam this creates.
 - `reaping` is empty between turns and is never saved, so a deferred despawn never crosses a save.
 - The reap adds one `Dead` exclusion to `spell::occupied`, the one production creature query that did not already exclude `Dead`; a new creature query must exclude `Dead` too.
 - We would revisit this if a deferred despawn needs to survive a save, or if an item needs the same tombstone.

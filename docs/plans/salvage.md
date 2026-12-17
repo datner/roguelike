@@ -145,7 +145,7 @@ is a later drops question, not this plan's.
 - **Only two things can be taken apart** (crude bow, rusty knife), and both reach the player only as
   random finds (`blueprints.items()`): `command::die` despawns a creature's equipment with it, so the
   goblin's knife and the archer's bow vanish when they die. Recommendation: decide separately whether
-  a creature's kit drops (a dives or finds question that changes the whole loot economy); with it,
+  a creature's kit drops (a dives or finds question that changes the whole find economy); with it,
   taking apart becomes common, and the "nothing worth keeping" refusal keeps it from being a chore.
 - **More `Salvage` content**: leather armor into rat hide and the `Jerkin` recipe is the obvious next
   row. Recommendation: not here; a content pass once the owner has played with these two. Taking a

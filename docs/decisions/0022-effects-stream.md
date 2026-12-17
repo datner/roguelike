@@ -23,7 +23,7 @@ and deaths.
 - [why] Frontends cannot work these out from the log's text or by diffing states, and must not reach into the world.
 - [decision] Positioned effects go through `fx::at`, which drops those on tiles the player can't see: effects show no more than the map does.
 - [decision] Effects are animation only: nothing in the simulation reads them, they are never saved, and they carry no randomness or time (ADR 0005).
-- [decision] `front::Session::take_fx` hands them on. Each frontend picks what it shows on its own clock: `term` flights only, `gui` all of them. Any input finishes what is playing.
+- [decision] `front::Session::take_fx` hands them on. Each frontend picks what it shows on its own clock: (`term`, now deleted, showed flights only) `gui` all of them. Any input finishes what is playing.
 
 ## Consequences
 
@@ -32,7 +32,7 @@ and deaths.
 - Effects pile up if a frontend never takes them; both do after every
   input and auto step.
 - Effects in `gui` are glyphs and text on the cell grid, which stays within
-  egui (ADR 0020's triggers are not hit).
+  egui (ADR 0031).
 
 ## Relations
 - part_of [[Decisions]]

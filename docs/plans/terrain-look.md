@@ -13,7 +13,7 @@ Read first: docs/look.md (Rules of the look), `dive::build`, `state::render_grou
 
 ## Goal
 
-Make a floor worth looking at with no new gameplay. Today every terrain patch is a square (`dive::dig` turns a 3×3 square into chasm or water, `dive::cover` fills a square with grass or rubble), every floor and wall tile draws the same glyph at the same brightness, and camp is a 30×8 box. Once this is built, features have shapes, the ground and walls have a quiet texture, the Castle reads as built stone, and camp reads as a place.
+Make a floor worth looking at with no new gameplay. Today every terrain patch is a square (`dive::dig` turns a 3×3 square into chasm or water, `dive::cover` fills a square with grass or rubble), every floor and wall tile draws the same glyph at the same brightness, and camp is a 30×8 box. Once this is built, features have shapes, the ground and walls have a quiet grain, the Castle reads as built stone, and camp reads as a place.
 
 ## Decisions
 
