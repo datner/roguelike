@@ -7,6 +7,8 @@ status: accepted
 
 # 0020 — Windowed frontend on egui, with a line for moving to Bevy
 
+> `term` no longer exists (`cleanup` plan): read "term stays" below as history.
+
 Date: 2026-10-21
 
 ## Context

@@ -264,7 +264,7 @@ The owner, 2026-11-16, on the first mock shots (full text: plan `look`, Decision
 - The held light's colour stands; it flickers more, in colour and in intensity.
 - The page's ornament stands, with more room.
 - The title is ASCII art.
-- The death screen reads like an epitaph, not a stat callout.
+- The death screen reads as an account, not a stat callout (an epitaph is the grave's words, glossary: account).
 - The words are jaded and indifferent with some humanity, never analytical or robotic.
 - **Water is `~` and `≈`** (the owner, on motion): the second glyph, which the plan chose and the
   rules of the look do not name, is fine.

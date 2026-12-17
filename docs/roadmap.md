@@ -106,7 +106,7 @@ on that floor.
 The terminal look stays, as chrome and as constraint. What changes is that it gets an art
 direction, in the `look` plan, written before anything is drawn:
 
-- **The season is the palette.** Each phase recolours the whole world: ember-lit ochres and
+- **The phase is the palette.** Each phase recolours the whole world: ember-lit ochres and
   soot, the Rime's blue-white on slate, the Tempest's bruised green and sudden white, the Mire's
   browns and sick yellows, the Stillness nearly without colour. A shot should name its phase
   without a caption. Brogue is the proof that glyphs and colour alone can be beautiful.
@@ -395,7 +395,7 @@ No new systems. Stable is a promise, and each line of it is checkable.
   | Styles (advanced among them) | 3 (0) | 3 (0) | 20 (6) |
   | Discoveries | 7 | 12 | 60 |
   | Tools and signature finds | 7 | 20 | 80 |
-  | Vaults and situations | 0 | 12 | 60 |
+  | Vaults and situations | 12 | 12 | 60 |
   | Recipes (rules; authored) | 5 | 8 | 15; 30 |
   | Creeds and settler roles | 0 | 0 | 5; 8 |
 

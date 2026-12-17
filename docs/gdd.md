@@ -154,7 +154,7 @@ do. **Now:** planned (`terrain-reactions`).
 
 Handmade **vaults** are placed by the generators: a safety-or-greed room, a guarded cache, a
 sleeping war party round something worth having. **Now:** the Caves have the war
-party and a room taken or left, one roll a floor; the guarded cache waits on finds.
+party and a room taken or left, one roll a floor; the guarded cache is built (Finds).
 
 ## Health and rest
 
@@ -176,7 +176,7 @@ party and a room taken or left, one roll a floor; the guarded cache waits on fin
 
 ## Dives
 
-- [rule] **A dungeon** is a themed set of floors with its own generator, roster and terrain. Layouts are rolled anew on every dive. **Now:** two, the Caves (9 floors) and the Castle (12). The Caves change with depth, by curves (a number per floor given as points, `Amount::Curve`; figures from floor 5: halls holding pillars, a pool or a beast, each reached by a straight approach, and from floor 7 the stairs down at an approach's end; from floor 7 the floor is mirrored, its right half answering its left, nearly on floor 7 and exactly at the bottom, where the halls come in mirrored pairs, and the rock draws at one even shade): goblins peak in the middle and are gone by floor 8, rats leave at floor 5, and the field beasts that hold ground rise and hold the deep (a cave bear from floor 3, boars from floor 6, a cave ape asleep from floor 7; the bear and the ape take a hall where one is dug, a den where none is); each phase's natives thicken toward the bottom; grass thins out by floor 5, rubble peaks mid-way, chasms and water grow. A load check holds that every floor places different kinds than the floor above, in every phase. The two dungeons now have their own rosters. **Now:** the Castle holds the restless dead (a hollow sentry at doors, a mourner from floor 2, bone archers only behind arrow slits in its vaults `Guardroom`, `Ossuary` and `CastleCache`) and a thinned goblin presence (one pack and a scout, the oldest visitors passing through); the Caves keep their goblins and the beasts. Every count is a `[Claude]` draft, tuned in `dungeon-identity` slice 6. The roadmap gives the Castle darkness.
+- [rule] **A dungeon** is a themed set of floors with its own generator, roster and terrain. Layouts are rolled anew on every dive. **Now:** two, the Caves (9 floors) and the Castle (12). The Caves change with depth, by curves (a number per floor given as points, `Amount::Curve`; figures from floor 5: halls holding pillars, a pool or a beast, each reached by a straight approach, and from floor 7 the stairs down at an approach's end; from floor 7 the floor is mirrored, its right half answering its left, nearly on floor 7 and exactly at the bottom, where the halls come in mirrored pairs, and the rock draws at one even shade): goblins peak in the middle and are gone by floor 8, rats leave at floor 5, and the field beasts that hold ground rise and hold the deep (a cave bear from floor 4, boars from floor 6, a cave ape asleep from floor 7; the bear and the ape take a hall where one is dug, a den where none is); each phase's natives thicken toward the bottom; grass thins out by floor 5, rubble peaks mid-way, chasms and water grow. A load check holds that every floor places different kinds than the floor above, in every phase. The two dungeons now have their own rosters. **Now:** the Castle holds the restless dead (a hollow sentry at doors, a mourner from floor 2, bone archers only behind arrow slits in the vault `Guardroom`; mourners fill `Ossuary` and a hollow sentry guards `CastleCache`) and a thinned goblin presence (one pack and a scout, the oldest visitors passing through); the Caves keep their goblins and the beasts. Every count is a `[Claude]` draft, tuned in `dungeon-identity` slice 6. The roadmap gives the Castle darkness.
 - [rule] **Way-landings.** A dungeon's data says which floors have a way back to camp: every third floor and the bottom. Between landings the only way is down. A landing's way back stands beside its way down, across the floor from where you arrive: the floor is paid either way, and the choice is made at its far side.
 - [rule] **Recall** takes you home from anywhere, at a price: crafted or bought, so rare until camp has a maker or a trader. **Now:** not built.
 - [rule] **Every dungeon has a bottom, and it differs by phase.** At it are a guardian and something to bring home. Camp names the guardian before you go, where lore knows it, so the dive is planned against it. **Now:** a last floor holds, per phase, one awake guardian and one relic, the same pair in both dungeons: the standing figure and the stopped hourglass (the Stillness), the ash giant and the live coal (the Embers), the frozen man and the loaf of bread (the Rime), the storm stag and the glass rod (the Tempest), the mossy horse and the rooted knife (the Mire). A relic is a plain thing with no effect. Camp names the guardian once the lineage has met it, and the relic once any life has brought it home; until then it reads `?`.
@@ -216,7 +216,7 @@ As built (the `first-hour` plan):
   | --- | --- | --- | --- |
   | the Stillness | none | none | not yet seen |
   | the Embers | fire | held light reaches further | the Rime |
-  | the Rime | cold | stamina returns faster | the Embers |
+  | the Rime | cold | stamina comes back more slowly | the Embers |
   | the Tempest | shock | ranged falloff | the Mire |
   | the Mire | acid | steps cost more | the Tempest |
 
@@ -282,7 +282,7 @@ abilities: from what the creature is; never learned, never on a scroll
 
 - [rule] Flat, overlapping tags, not a tree. An action's level is the weighted average of its skills, specific ones weighing more: general skills carry between tools, specific ones reward keeping to one.
 - [rule] Each skill pays off in one place. Most raise a number; a few unlock information or an action at thresholds (Lore shows a creature's resistances).
-- [rule] Domains, as they come online: martial, defence, magic, disciplines, lore, body, senses, care, handling, attunement, social, tongues, life skills. **Now:** 44 skills; no social skills or tongues; three of seven life skills.
+- [rule] Domains, as they come online: martial, defence, magic, disciplines, lore, body, senses, care, handling, attunement, social, tongues, life skills. **Now:** 45 skills; no social skills or tongues; three of seven life skills.
 - [rule] **Social**: Persuasion (whether a parley lands), Insight (telling a truce from a trap), Deceit (your own lies; a deed if found out), Haggling (the rate of a trade), Intimidation.
 - [rule] **Tongues**: one per language, grown by novelty and lessons. Thresholds turn noise into speech, then parley, then hearing their lies.
 
@@ -441,7 +441,7 @@ The experiment of this game is a system as interconnected as possible. This tabl
 - [rule] **Kinds**: dungeons, floors and generators, encounters, creatures, terrain, vaults, situations, phases, signs, finds, materials, properties, recipes, skills, styles, discoveries, techniques, spells, origins and wants, deeds, beliefs, factions, settlers and places, endings.
 - [rule] All of it is RON blueprints composed from parts. One rule over many materials is preferred to a catalogue.
 - [rule] **A new creature, phase or dungeon arrives whole**: with its question, its bench scenario, its intent, its motion, its sound, its lore and its name in the setting.
-- [rule] **Counts** (now, and the floor for 1.0): dungeons 2, 4; creatures 10, 45; phases 5, 8; origins 4, 8; styles 3, 20 with 6 advanced; discoveries 7, 60; tools and signature finds 7, 80; vaults and situations 0, 60; creeds 0, 5.
+- [rule] **Counts** (now, and the floor for 1.0): dungeons 2, 4; creatures 10, 45; phases 5, 8; origins 4, 8; styles 3, 20 with 6 advanced; discoveries 7, 60; tools and signature finds 7, 80; vaults and situations 12, 60; creeds 0, 5.
 - [rule] Width follows depth: one dungeon made excellent before a third is added.
 
 ## Interface

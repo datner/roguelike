@@ -6,7 +6,7 @@ permalink: roguelike/research
 
 # Research notes
 
-What [[roadmap]] stands on: an audit of the game as it was on 2026-11-15, and what other
+What [[roadmap]] stands on: an audit of the game as it was on 2026-11-15 (historical: its counts are that day's; the GDD's Now lines are current), and what other
 roguelikes' makers say about fun, release and staying alive. Each section opens with what it holds.
 Sourced claims carry their URL; a claim marked *(unconfirmed)* came from a search snippet or a
 secondary site and must be re-read before money or a date depends on it.
@@ -24,7 +24,7 @@ Counts taken from `data/` and the code on 2026-11-15, after 7 weeks and 28 finis
 | Finds | pool of 19 | 6 weapons, 7 worn, 3 thrown, 6 materials, 6 books, 1 scroll; nothing rare, nothing one-use |
 | Spells / techniques / abilities | 7 / 12 / 1 | `ChainLightning` is given by nothing |
 | Styles / proficiencies / discoveries | 3 / 2 / 7 | no advanced style |
-| Skills | 44 | no social skills, no tongues; 3 of 7 life skills |
+| Skills | 44 (45 now) | no social skills, no tongues; 3 of 7 life skills |
 | Recipes / properties | 5 / 7 | |
 | Origins / phases | 4 / 5 | the four leaning phases are one element and one rule each |
 | Terrain | 11 tiles | Castle has only doors and rubble |
@@ -399,7 +399,7 @@ novelty XP, a guaranteed early cache, earlier way-landings.
 - **Into the Breach**: every enemy's intent shown, so a loss is the player's own. —
   https://en.wikipedia.org/wiki/Into_the_Breach
 
-The owner's rulings on sparks and scars are in the GDD's Undecided list; floor tuning
+The owner's rulings on sparks and scars are now rules in the GDD (Sparks, Tempering); floor tuning
 (`longer-floors` slice 6) is not a prerequisite for them.
 
 ## Not found

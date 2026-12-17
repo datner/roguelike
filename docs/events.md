@@ -56,8 +56,7 @@ pushes a `Strike`), and casts and techniques (`Cast`, `Pay` in `spell.rs`, `Perf
 - Registration happens once, in `state.rs` (`combat`, `spell`, `style`, `sleep`, `ai`, and
   `testkit` in tests).
 - `Ctx` is all a handler gets: `world: &World`, `map: &Map`, `visible: &Grid<bool>` and `player: Entity` (the player's view, which
-  `ctx.sight()` bundles as a `fov::Sight` for `ai::perceives` and `can_see_player`, ADR 0038), `rng: &mut Pcg64` (always the
-  combat stream, or a clone of it), `out: &mut Out`, `blueprints: &Blueprints`, `now: Tick`,
+  `ctx.sight()` bundles as a `fov::Sight` for `ai::perceives` and `can_see_player`, ADR 0038), `rngs: &mut Rngs` (`ctx.rng(Stream)` picks the stream; ADR 0005's addendum), `out: &mut Out`, `blueprints: &Blueprints`, `now: Tick`,
   `during: Option<&Action>` (the action whose Consider or Done this is) and `turn: &Turn` (the
   turn's actions so far, with their causes and exits). `out.push` queues a consequence on
   `commands`; `out.react` queues a reaction on `set_off`; a verb's command pushed without a cause

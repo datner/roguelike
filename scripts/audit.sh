@@ -159,8 +159,9 @@ verify)
       bad=$((bad + 1))
       continue
     fi
-    have=$(sed -n "${line}p" "$path" | tr -s '[:space:]' ' ')
-    want=$(printf '%s' "$quote" | tr -s '[:space:]' ' ')
+    # Markdown emphasis and code marks are not content: a reader quotes the rendered words.
+    have=$(sed -n "${line}p" "$path" | tr -d '`*' | tr -s '[:space:]' ' ')
+    want=$(printf '%s' "$quote" | tr -d '`*' | tr -s '[:space:]' ' ')
     case "$have" in
     *"$want"*) ;;
     *)

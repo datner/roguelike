@@ -98,7 +98,7 @@ is green, the slice is marked done and committed. Then the main session stops fo
   fits its boxes, widen it before trimming any row.
 - Draw the title as ASCII art in characters `assets/DejaVuSansMono.ttf` has, restrained (no
   slant, no shadow, no colour), with the menu and the small pool of light as they are.
-- Rewrite the death screen as an epitaph in the second person, the chain told as a person
+- Rewrite the death screen as an account in the third person (never "You are dead"), the chain told as a person
   would, its numbers on one dim line beneath; rewrite the page's other new words to the amended
   voice. Start from the drafts in the brief; list every final line under `Open:` for the owner.
 - Replace "To rule on" in `docs/look.md` with "Rulings" (Decisions, Rulings) and a short "To

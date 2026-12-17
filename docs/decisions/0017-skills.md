@@ -7,6 +7,8 @@ status: accepted
 
 # 0017 — Skills
 
+> Practice (`p`) is gone: the sparks plan replaced it (GDD, Sparks). Read the practice decision below as history.
+
 Date: 2026-10-17
 
 ## Context
