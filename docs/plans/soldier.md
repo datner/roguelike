@@ -3,7 +3,7 @@ permalink: roguelike/plans/soldier
 title: soldier
 type: plan
 status: open
-open_slices: 2
+open_slices: 1
 ---
 
 # Plan: soldier
@@ -57,7 +57,7 @@ A player who wants to make their character into a knight needs a start that is p
 
 **The origin**
 
-- [decision] **The Soldier origin**: key `Soldier`, blueprint `Soldier` (inherits `Player`), skills Pierce 1, Spear 1, Shield 1, Toughness 1; equipment Spear, RoundShield, PaddedCoat, Torch; techniques Trip, Brace; knows and follows `Spear and shield`.
+- [decision] **The Soldier origin**: key `Soldier`, blueprint `Soldier` (inherits `Player`), skills Pierce 1, Spear 1, Shield 1, Toughness 1; equipment Spear, RoundShield, PaddedCoat, TalismanOfLight (both hands are full, so its light hangs on the neck, as the Duelist's); techniques Trip, Brace; knows and follows `Spear and shield`.
 - [decision] **The padded coat**: `PaddedCoat`, `Equippable(part: Body)`, `Armor(blunt: 2, slashing: 1)`, glyph `[`.
 - [why] Padding stopped blunt blows and was every soldier's first armour ([[armour]]); it differs from the leather the Wanderer and Pit fighter wear (slashing 1, blunt 1), so the kinds start to matter.
 - [decision] **Mail is found, not given**: `MailShirt`, `Equippable(part: Body)`, `Armor(slashing: 3, piercing: 1, blunt: 1)`, glyph `[`, added to the finds of the deeper floors.
@@ -163,7 +163,7 @@ Writes: `data/entities/PaddedCoat.ron`, `data/entities/MailShirt.ron`, `data/fin
 
 Done when: `cargo rq show PaddedCoat MailShirt` resolves both, `scripts/check.sh --changed` is green, the slice is marked done and committed.
 
-### 6. The Soldier origin — open (development)
+### 6. The Soldier origin — done (development)
 
 Needs: 1, 2, 3, 4, 5
 Task: T62

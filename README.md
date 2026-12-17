@@ -23,9 +23,10 @@ This is a Cargo workspace with four crates:
     in place of a class: a blueprint inheriting the bare `Player` with the
     kit, skills and techniques, and styles known from the start. Abilities
     (`Ability`) come only from an origin, never from a manual or a style.
-    Four so far: the wanderer (a bow; the default), the duelist (a rapier,
+    Five so far: the wanderer (a bow; the default), the duelist (a rapier,
     fencing followed), the hedge mage (three spells) and the pit fighter
-    (fists, Brawling, a headbutt).
+    (fists, Brawling, a headbutt) and the soldier (a spear, a round
+    shield, Spear and shield followed, Brace).
   - Camp (`data/camp.ron`, drawn as rows of characters): a new game starts
     there, nothing hostile comes there, and each entrance is stairs down
     into a dungeon. Taking one starts a dive; climbing any floor's stairs

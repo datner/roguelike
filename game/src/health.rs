@@ -158,7 +158,9 @@ mod tests {
                 })
                 .unwrap();
             let state = GameState::new_as(1, data(), Some(&origin.key)).unwrap();
-            assert_eq!(health(&state), (declared, declared), "{}", origin.key);
+            // A starting Toughness level raises the declared health too.
+            let max = declared + from_toughness(&state, state.player);
+            assert_eq!(health(&state), (max, max), "{}", origin.key);
         }
     }
 

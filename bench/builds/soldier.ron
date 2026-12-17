@@ -1,0 +1,7 @@
+// A new soldier: the trip when it is ready, the spear otherwise.
+(
+    name: "soldier",
+    note: "a new soldier: spear, round shield, padded coat, the trip",
+    origin: "Soldier",
+    policy: [Perform("Trip"), Bump],
+)

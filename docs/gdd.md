@@ -259,7 +259,7 @@ abilities: from what the creature is; never learned, never on a scroll
 
 ### Origins
 
-- [rule] An origin is what a character is when they arrive: abilities, a few starting skills, a kit, maybe a style in progress. **Now:** Wanderer, Duelist, Hedge mage, Pit fighter.
+- [rule] An origin is what a character is when they arrive: abilities, a few starting skills, a kit, maybe a style in progress. **Now:** Wanderer, Duelist, Hedge mage, Pit fighter, Soldier (spear, round shield, padded coat; follows Spear and shield; Brace).
 - [rule] Origins need not be equally strong; choosing one is the difficulty choice.
 - [rule] An origin is the same start on every life of a lineage.
 - [rule] **Heirs** are origins a lineage has earned (see Legacy). An heir starts differently, never stronger.

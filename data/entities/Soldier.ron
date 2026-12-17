@@ -1,0 +1,12 @@
+// The soldier: a spear, a round shield and a padded coat, and the habit of
+// holding a place. Brace is the style's technique, given at the start
+// (docs/plans/soldier.md). Both hands are full, so its light hangs on the
+// neck (TalismanOfLight) as the duelist's does.
+(
+    inherits: "Player",
+    components: [
+        Skills({"Pierce": 1, "Spear": 1, "Shield": 1, "Toughness": 1}),
+    ],
+    equipment: ["Spear", "RoundShield", "PaddedCoat", "TalismanOfLight"],
+    techniques: ["Trip", "Brace"],
+)
