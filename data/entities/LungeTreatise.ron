@@ -3,7 +3,7 @@
 (
     components: [
         Name("treatise on the lunge"),
-        Appearance(glyph: '"', fg: (200, 190, 160), bg: (0, 0, 0)),
+        Appearance(glyph: '▤', fg: (200, 190, 160), bg: (0, 0, 0)),
         Item,
         Salvage(returns: ["Vellum"]),
         Lesson({"Pierce": 100}),

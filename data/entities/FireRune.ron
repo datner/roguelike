@@ -3,7 +3,7 @@
 (
     components: [
         Name("fire rune"),
-        Appearance(glyph: '°', fg: (255, 120, 40), bg: (0, 0, 0)),
+        Appearance(glyph: 'ᛗ', fg: (255, 120, 40), bg: (0, 0, 0)),
         FlightLook(halo: 8, shine: 20),
         Spell(school: Pyromancy, range: 6, power: 3),
         SpellDamage(min: 4, max: 8, types: [Fire]),

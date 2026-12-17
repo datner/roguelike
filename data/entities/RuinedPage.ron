@@ -2,7 +2,7 @@
 (
     components: [
         Name("ruined page"),
-        Appearance(glyph: '"', fg: (110, 100, 90), bg: (0, 0, 0)),
+        Appearance(glyph: '▤', fg: (110, 100, 90), bg: (0, 0, 0)),
         Item,
         Keepsake,
         Crumbles,

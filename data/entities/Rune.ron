@@ -3,6 +3,6 @@
 // `Name`, so it starts and stops silently; the burst says so itself.
 (
     components: [
-        Appearance(glyph: '°', fg: (255, 120, 40), bg: (0, 0, 0)),
+        Appearance(glyph: 'ᛗ', fg: (255, 120, 40), bg: (0, 0, 0)),
     ],
 )

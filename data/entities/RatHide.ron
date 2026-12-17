@@ -3,7 +3,7 @@
     components: [
         Name("rat hide"),
         Called("hide"),
-        Appearance(glyph: '~', fg: (150, 120, 90), bg: (0, 0, 0)),
+        Appearance(glyph: '⎕', fg: (150, 120, 90), bg: (0, 0, 0)),
         Item,
         Material(["flexible", "light"]),
         Stock("sheet"),

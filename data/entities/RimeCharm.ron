@@ -3,7 +3,7 @@
 (
     components: [
         Name("rime charm"),
-        Appearance(glyph: '"', fg: (170, 220, 255), bg: (0, 0, 0)),
+        Appearance(glyph: '◊', fg: (170, 220, 255), bg: (0, 0, 0)),
         Item,
         Keepsake,
         Equippable(part: Head),

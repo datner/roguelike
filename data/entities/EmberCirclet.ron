@@ -3,7 +3,7 @@
 (
     components: [
         Name("ember circlet"),
-        Appearance(glyph: '^', fg: (255, 140, 40), bg: (0, 0, 0)),
+        Appearance(glyph: '◎', fg: (255, 140, 40), bg: (0, 0, 0)),
         Item,
         Equippable(part: Head),
         Focus(school: Pyromancy, range: 1, damage: 1),

@@ -5,7 +5,7 @@
 (
     components: [
         Name("talisman of light"),
-        Appearance(glyph: '"', fg: (245, 238, 222), bg: (0, 0, 0)),
+        Appearance(glyph: '▤', fg: (245, 238, 222), bg: (0, 0, 0)),
         Item,
         // An origin's, never found lying about (for now).
         Keepsake,

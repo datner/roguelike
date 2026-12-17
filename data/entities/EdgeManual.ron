@@ -2,7 +2,7 @@
 (
     components: [
         Name("manual of the edge"),
-        Appearance(glyph: '"', fg: (190, 200, 170), bg: (0, 0, 0)),
+        Appearance(glyph: '▤', fg: (190, 200, 170), bg: (0, 0, 0)),
         Item,
         Salvage(returns: ["Vellum"]),
         Lesson({"Slash": 100}),

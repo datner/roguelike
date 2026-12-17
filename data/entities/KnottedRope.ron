@@ -3,7 +3,7 @@
 (
     components: [
         Name("knotted rope"),
-        Appearance(glyph: '&', fg: (150, 105, 60), bg: (0, 0, 0)),
+        Appearance(glyph: '§', fg: (150, 105, 60), bg: (0, 0, 0)),
         Item,
         Descends,
     ],

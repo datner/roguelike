@@ -4,6 +4,6 @@
 (
     components: [
         Name("abandoned camp"),
-        Appearance(glyph: '^', fg: (150, 120, 90), bg: (0, 0, 0)),
+        Appearance(glyph: '⌂', fg: (150, 120, 90), bg: (0, 0, 0)),
     ],
 )

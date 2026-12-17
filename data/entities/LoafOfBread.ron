@@ -5,7 +5,7 @@
 (
     components: [
         Name("loaf of bread"),
-        Appearance(glyph: '(', fg: (200, 228, 255), bg: (0, 0, 0)),
+        Appearance(glyph: '◒', fg: (200, 228, 255), bg: (0, 0, 0)),
         Note("A loaf of bread, soft in the middle. It has been here a long time."),
         Item,
         Keepsake,

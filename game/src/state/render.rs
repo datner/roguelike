@@ -272,7 +272,7 @@ fn terrain_look(tile: Tile) -> (char, Rgb) {
         Tile::StairsDown => ('>', Rgb(240, 220, 80)),
         Tile::StairsUp => ('<', Rgb(240, 220, 80)),
         Tile::Door => ('+', Rgb(170, 120, 60)),
-        Tile::DoorOpen => ('\'', Rgb(170, 120, 60)),
+        Tile::DoorOpen => ('⊓', Rgb(170, 120, 60)),
         Tile::Chasm => (':', Rgb(70, 70, 120)),
         Tile::Grass => ('"', Rgb(70, 150, 60)),
         Tile::Rubble => (',', Rgb(150, 130, 100)),
@@ -281,7 +281,7 @@ fn terrain_look(tile: Tile) -> (char, Rgb) {
         // Drawn as rubble is, a step heavier (docs/look.md has no rule yet
         // for ground that blocks walking but not sight).
         Tile::Boulder => ('●', Rgb(175, 155, 125)),
-        Tile::Rope => ('|', Rgb(170, 120, 60)),
+        Tile::Rope => ('⌇', Rgb(170, 120, 60)),
         // [Claude] draft: a slit in the wall's colour.
         Tile::Slit => ('\'', Rgb(140, 140, 140)),
     }

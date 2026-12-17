@@ -2,8 +2,8 @@
 permalink: roguelike/plans/map-glyphs
 title: map-glyphs
 type: plan
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 
 # Plan: map-glyphs
@@ -58,7 +58,7 @@ The glyph study (2026-12-16) found map glyphs that read only by colour or not at
 
 ## Slices
 
-### 1. The swaps — open (mechanical)
+### 1. The swaps — done (mechanical)
 
 Needs: none
 Task: T56

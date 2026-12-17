@@ -3,7 +3,7 @@
     components: [
         Name("sapling"),
         Called("sapling"),
-        Appearance(glyph: '|', fg: (90, 160, 70), bg: (0, 0, 0)),
+        Appearance(glyph: '♣', fg: (90, 160, 70), bg: (0, 0, 0)),
         Item,
         Material(["flexible"]),
         Stock("rod"),

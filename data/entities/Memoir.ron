@@ -4,7 +4,7 @@
 (
     components: [
         Name("memoir"),
-        Appearance(glyph: '"', fg: (220, 200, 150), bg: (0, 0, 0)),
+        Appearance(glyph: '▤', fg: (220, 200, 150), bg: (0, 0, 0)),
         Item,
         Salvage(returns: ["Vellum"]),
         Keepsake,

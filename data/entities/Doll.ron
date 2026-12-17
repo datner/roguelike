@@ -4,7 +4,7 @@
 (
     components: [
         Name("training doll"),
-        Appearance(glyph: '&', fg: (190, 160, 110), bg: (0, 0, 0)),
+        Appearance(glyph: '🯆', fg: (190, 160, 110), bg: (0, 0, 0)),
         BlocksMovement,
         Hostile,
         Health(current: 1000000, max: 1000000),

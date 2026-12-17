@@ -3,7 +3,7 @@
 (
     components: [
         Name("buckler"),
-        Appearance(glyph: ']', fg: (150, 120, 80), bg: (0, 0, 0)),
+        Appearance(glyph: '⊕', fg: (150, 120, 80), bg: (0, 0, 0)),
         Item,
         Equippable(part: Hand),
         Deflect(2000),

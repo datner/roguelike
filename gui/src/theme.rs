@@ -476,6 +476,33 @@ mod font_coverage {
         assert!(advance <= 0.62, "{mark:?} is wider than a cell");
     }
 
+    /// The map's new glyphs (map-glyphs plan, the swaps). A glyph the font lacks
+    /// falls back to egui's own font and breaks the one-cell grid silently (ADR 0044).
+    const MAP_GLYPHS: [char; 24] = [
+        '▤', '◊', 'ϟ', '⬣', '▲', 'Δ', '🝥', 'Ψ', '⍟', '◒', '⧗', '🯆', '§', '◎', 'ᐯ', 'ᛗ', '⎕', '∞',
+        '♣', '⫯', '⊕', '⌂', '⊓', '⌇',
+    ];
+
+    #[test]
+    fn every_map_glyph_is_in_the_font_and_fits_one_cell() {
+        let face = face();
+        let upm = f32::from(face.units_per_em());
+        for mark in MAP_GLYPHS {
+            let glyph = face
+                .glyph_index(mark)
+                .unwrap_or_else(|| panic!("{mark:?} is not in JuliaMono"));
+            let advance = f32::from(face.glyph_hor_advance(glyph).unwrap_or(0)) / upm;
+            assert!(advance <= 0.62, "{mark:?} is wider than a cell");
+            if let Some(bbox) = face.glyph_bounding_box(glyph) {
+                let (lo, hi) = (f32::from(bbox.x_min) / upm, f32::from(bbox.x_max) / upm);
+                assert!(
+                    lo >= -0.02 && hi <= 0.64,
+                    "{mark:?} overhangs its cell ({lo}..{hi})"
+                );
+            }
+        }
+    }
+
     #[test]
     fn every_source_has_a_mark_and_no_two_share_one() {
         let marks: Vec<char> = SOURCE_MARKS.iter().map(|&(_, mark)| mark).collect();

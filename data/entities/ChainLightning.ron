@@ -4,7 +4,7 @@
 (
     components: [
         Name("chain lightning"),
-        Appearance(glyph: '~', fg: (230, 230, 120), bg: (0, 0, 0)),
+        Appearance(glyph: 'ϟ', fg: (230, 230, 120), bg: (0, 0, 0)),
         FlightLook(halo: 14, shine: 100),
         Spell(school: Arcane, range: 6, power: 3),
         SpellDamage(min: 2, max: 4, types: [Shock]),

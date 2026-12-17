@@ -5,7 +5,7 @@
 (
     components: [
         Name("stopped hourglass"),
-        Appearance(glyph: '&', fg: (215, 215, 215), bg: (0, 0, 0)),
+        Appearance(glyph: '⧗', fg: (215, 215, 215), bg: (0, 0, 0)),
         Note("Half the sand is in each side. It does not run, however it is held."),
         Item,
         Keepsake,

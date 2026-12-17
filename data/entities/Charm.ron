@@ -3,7 +3,7 @@
 (
     components: [
         Name("charm"),
-        Appearance(glyph: '"', fg: (200, 190, 120), bg: (0, 0, 0)),
+        Appearance(glyph: '◊', fg: (200, 190, 120), bg: (0, 0, 0)),
         Item,
         // Only ever made, never found lying about.
         Keepsake,
