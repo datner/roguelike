@@ -14,6 +14,7 @@
         "Blunt": "Any blow or missile dealing blunt damage uses it, and each one at an enemy raises it. With the strike's other skills, its level makes strikes land more often and hit harder.", // [Claude]
         "Dagger": "Blows and throws with a dagger use it, and each one at an enemy raises it. With the strike's other skills, its level makes strikes land more often and hit harder.", // [Claude]
         "Sword": "Blows with a sword use it, and each one at an enemy raises it. With the blow's other skills, its level makes blows land more often and hit harder.", // [Claude]
+        "Spear": "Blows with a spear use it, and each one at an enemy raises it. With the blow's other skills, its level makes blows land more often and hit harder.", // [Claude]
         "One-handed": "A blow with a weapon held in one hand uses it, and each one at an enemy raises it. With the blow's other skills, its level makes blows land more often and hit harder.", // [Claude]
         "Empty offhand": "A blow with a weapon while every other hand is empty uses it, and one at an enemy raises it. With the blow's other skills, its level makes blows land more often and hit harder.", // [Claude]
         "Thrown": "Every throw uses it, and each one at an enemy raises it. With the throw's other skills, its level makes throws land more often and hit harder.", // [Claude]

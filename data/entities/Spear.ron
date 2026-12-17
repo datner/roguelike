@@ -1,0 +1,18 @@
+// A spear: piercing, held in one hand so a shield fits beside it, and it
+// reaches two tiles. Strength, not Agility: a weapon for holding a place, not
+// for fencing. The glyph is a line pointing out, unlike the missiles' `- | / \`
+// that gui/src/fx turns along their path.
+(
+    components: [
+        Name("spear"),
+        Appearance(glyph: '↑', fg: (176, 140, 96), bg: (0, 0, 0)),
+        Item,
+        // Not scattered on the floors yet: the Soldier starts with one and the
+        // soldiers carry them (docs/plans/soldier.md), so no bench number moves here.
+        Keepsake,
+        Equippable(part: Hand),
+        Weapon(min: 2, max: 4, stat: Strength, types: [Piercing]),
+        Trains(["Spear"]),
+        Reaches(2),
+    ],
+)

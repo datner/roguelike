@@ -13,12 +13,14 @@ use crate::combat::{self, BlowMods, Dice, Odds, Outcome};
 use crate::command::{Command, DamageCause};
 use crate::damage::Damage;
 use crate::effect::BASIS_POINTS;
-use crate::entity::Position;
+use crate::entity::{Position, Reaches};
 use crate::fx;
+use crate::map::Tile;
 use crate::means::{HurtBy, Means, MeansId};
 use crate::reason::ReasonId;
 use crate::side;
 use crate::skill::{self, Launch, SkillId};
+use crate::spell;
 use crate::state::GameState;
 
 /// `attacker` strikes `target` with `dice`. Its own module, as `Damage` is:
@@ -153,14 +155,34 @@ impl Strike {
     }
 }
 
-/// How far a weapon reaches, in tiles: arm's length for every weapon today.
+/// How far a weapon reaches, in tiles: its `Reaches`, else arm's length.
 /// `Strikes(Through)` shapes where a blow lands (the creature behind the
-/// target), never how far it is made, so it is not read here; a weapon that
-/// reaches further is a later part's, and this is the seam it fills.
+/// target), never how far it is made, so it is not read here.
 /// The reach rule reads it from the weapon (`Dice.weapon`), never from what
 /// the strike is done `with`, which is the technique when there is one.
-pub(crate) fn weapon_reach(_world: &World, _weapon: Option<Entity>) -> i32 {
-    1
+pub(crate) fn weapon_reach(world: &World, weapon: Option<Entity>) -> i32 {
+    weapon
+        .and_then(|weapon| world.get::<&Reaches>(weapon).ok().map(|reaches| reaches.0))
+        .map_or(1, |tiles| tiles.max(1))
+}
+
+/// Whether a strike across `reach` tiles from `from` to `to` is clear: a
+/// reach beyond arm's length must be along a line with no creature or wall on
+/// the tiles between, as a `Lunge` needs (a spear cannot strike past a man).
+fn clear_between(state: &GameState, from: Position, to: Position) -> bool {
+    let (dx, dy) = (to.x - from.x, to.y - from.y);
+    let apart = dx.abs().max(dy.abs());
+    if apart <= 1 {
+        return true;
+    }
+    if dx != 0 && dy != 0 && dx.abs() != dy.abs() {
+        return false;
+    }
+    let step = (dx.signum(), dy.signum());
+    (1..apart).all(|k| {
+        let tile = (from.x + step.0 * k, from.y + step.1 * k);
+        Tile::is_open(state.map.get(tile.0, tile.1)) && !spell::occupied(&state.world, tile)
+    })
 }
 
 /// What a strike's Do reports: how it landed, and whether a hit was critical.
@@ -206,7 +228,7 @@ impl Verb for Strike {
         let at = |entity| world.get::<&Position>(entity).ok().map(|pos| *pos);
         let (from, to) = (at(self.attacker)?, at(self.target)?);
         let apart = (from.x - to.x).abs().max((from.y - to.y).abs());
-        (apart > weapon_reach(world, self.dice.weapon))
+        (apart > weapon_reach(world, self.dice.weapon) || !clear_between(state, from, to))
             .then(|| state.blueprints.reasons().out_of_reach())
     }
 

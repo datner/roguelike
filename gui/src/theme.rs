@@ -462,6 +462,20 @@ mod font_coverage {
         }
     }
 
+    /// The spear's glyph (`data/entities/Spear.ron`) is drawn on the map, so
+    /// the font must have it and it must fit a cell.
+    #[test]
+    fn the_spears_map_glyph_is_in_the_font_and_fits_one_cell() {
+        let face = face();
+        let upm = f32::from(face.units_per_em());
+        let mark = '\u{2191}';
+        let glyph = face
+            .glyph_index(mark)
+            .unwrap_or_else(|| panic!("{mark:?} is not in JuliaMono"));
+        let advance = f32::from(face.glyph_hor_advance(glyph).unwrap_or(0)) / upm;
+        assert!(advance <= 0.62, "{mark:?} is wider than a cell");
+    }
+
     #[test]
     fn every_source_has_a_mark_and_no_two_share_one() {
         let marks: Vec<char> = SOURCE_MARKS.iter().map(|&(_, mark)| mark).collect();

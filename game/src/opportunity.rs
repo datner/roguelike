@@ -494,6 +494,27 @@ mod tests {
         assert_eq!(blows(&state), 0, "Through shapes the impact, not the reach");
     }
 
+    #[test]
+    fn a_foe_stepping_from_two_tiles_to_three_from_a_spear_gives_a_free_blow() {
+        let (mut state, foes) = standoff(&[(7, 5)]);
+        thing("spear")
+            .item()
+            .weapon(3, 3, crate::entity::Stat::Strength)
+            .with(crate::entity::Reaches(2))
+            .equipped_on(foes[0], 2)
+            .make(&mut state);
+        let dice = crate::combat::strike(&state.world, state.blueprints.skills(), foes[0]).unwrap();
+        assert_eq!(crate::strike::weapon_reach(&state.world, dice.weapon), 2);
+        assert_eq!(step_opportunists(&state, Dir::W).len(), 1, "named");
+        step(&mut state, Dir::W);
+        assert_eq!(
+            blows(&state),
+            1,
+            "the spear reached it at 2, so it threatens: {:?}",
+            state.log.recent(usize::MAX).collect::<Vec<_>>()
+        );
+    }
+
     /// A foe at (6, 5) and a creature of the mover's side at (4, 5), directly
     /// behind the mover; the foe wields `shape`, if any. Returns the one behind.
     fn behind_the_mover(shape: Option<crate::entity::Strikes>) -> (GameState, Entity) {

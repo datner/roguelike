@@ -10,6 +10,7 @@
     (name: "Blunt", at: "swinging a club", with: "a club"),
     (name: "Dagger", at: "working a dagger", with: "a dagger"),
     (name: "Sword", at: "swordwork", with: "a sword"),
+    (name: "Spear", at: "fighting with a spear", with: "a spear"),
     (name: "One-handed", at: "fighting with one hand", with: "a single hand"),
     (name: "Empty offhand", at: "fighting with a free hand", with: "a free hand"),
     (name: "Thrown", at: "throwing things", with: "a throwing arm"),

@@ -3,7 +3,7 @@ permalink: roguelike/plans/soldier
 title: soldier
 type: plan
 status: open
-open_slices: 7
+open_slices: 6
 ---
 
 # Plan: soldier
@@ -76,7 +76,7 @@ A player who wants to make their character into a knight needs a start that is p
 
 ## Slices
 
-### 1. Weapons that reach — open (development)
+### 1. Weapons that reach — done (development)
 
 Needs: none
 Task: T57

@@ -32,7 +32,7 @@ macro_rules! with_components {
                 Throwable, Ammo, Projectile, Launcher, Quiver, Spell, SpellDamage, SpellRiders,
                 Area, SummonLimit, BloodCasting, Focus, Fizzle, Chain, Delay, Blast, CooldownCasting,
                 ManaCasting, HeatCasting, Heat, Mana, Bleeding, Regeneration, Morale, Hardiness, WindUp, Duration,
-                Graze, Deflect, Light, Strikes, Spends,
+                Graze, Deflect, Light, Strikes, Reaches, Spends,
                 /// The verb its use is logged with (a language part, like `Name`).
                 Verb,
                 /// What looking at it reads (a language part).
@@ -1283,6 +1283,12 @@ pub enum Strikes {
     /// shove rider.
     Back(i32),
 }
+
+/// Weapon part: how many tiles away the weapon strikes (a spear's 2), read by
+/// `strike::weapon_reach`; without it, 1. Named `Reaches`, not `Reach`: `Reach`
+/// is the enum of how an action finds its target (contact, ranged, ...).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Reaches(pub i32);
 
 /// Technique or weapon part: its blow into an opening deals this percent
 /// more when that is more than the opening's own `bonus_pct` (ADR 0036). A

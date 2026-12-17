@@ -505,10 +505,10 @@ impl<V: Reports> Attempt<V> {
 }
 
 /// How far from an action a bystander hears its Commit (`Side::Near`): the
-/// longest melee reach (`strike::weapon_reach`, arm's length for every weapon),
-/// which is all the `Opportunist` needs: it strikes a mover standing within its
-/// reach of the actor's tile. Raise it with the first weapon that reaches further.
-pub(crate) const NEAR: i32 = 1;
+/// longest weapon reach (`Reaches`, a spear's 2), which is all the
+/// `Opportunist` needs: it strikes a mover standing within its reach of the
+/// actor's tile. Raise it with the first weapon that reaches further.
+pub(crate) const NEAR: i32 = 2;
 
 /// Who hears an action's Commit at `Side::Near`, in `SpawnSeq` order:
 /// everything with a `Position` within `NEAR` of the actor's tile or of what

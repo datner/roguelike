@@ -53,6 +53,67 @@ fn a_strike_that_lands_pushes_its_damage() {
     assert_eq!(health(&state, dummy), 1000 - 4);
 }
 
+/// The player wielding a weapon of `reach` tiles, with a dummy `apart`
+/// tiles east of them along open floor.
+fn wielding(reach: Option<i32>, apart: i32) -> (GameState, Entity) {
+    let mut state = bare_state();
+    let player = state.player;
+    state
+        .world
+        .insert_one(player, crate::entity::Position { x: 1, y: 1 })
+        .unwrap();
+    let weapon = thing("pole")
+        .item()
+        .weapon(4, 4, crate::entity::Stat::Strength)
+        .equipped_on(player, 2);
+    match reach {
+        Some(reach) => weapon.with(crate::entity::Reaches(reach)).make(&mut state),
+        None => weapon.make(&mut state),
+    };
+    let dummy = thing("dummy")
+        .health(1000)
+        .hostile()
+        .at(1 + apart, 1)
+        .make(&mut state);
+    sure_hits(&mut state, player);
+    (state, dummy)
+}
+
+/// Whether the player's strike at `dummy` landed.
+fn lands(state: &mut GameState, dummy: Entity) -> bool {
+    let blow = strike(state, dummy);
+    state.run(blow.into());
+    health(state, dummy) < 1000
+}
+
+#[test]
+fn a_reaching_weapon_strikes_two_tiles_across_open_floor() {
+    let (mut state, dummy) = wielding(Some(2), 2);
+    assert!(lands(&mut state, dummy));
+}
+
+#[test]
+fn a_reaching_weapon_does_not_strike_past_a_creature() {
+    let (mut state, dummy) = wielding(Some(2), 2);
+    thing("man").health(100).at(2, 1).make(&mut state);
+    assert!(!lands(&mut state, dummy));
+}
+
+#[test]
+fn a_reaching_weapon_does_not_strike_past_a_wall() {
+    let (mut state, dummy) = wielding(Some(2), 2);
+    state.map.set(2, 1, crate::map::Tile::Wall);
+    assert!(!lands(&mut state, dummy));
+}
+
+#[test]
+fn a_weapon_without_reaches_strikes_one_tile_only() {
+    let (mut state, dummy) = wielding(None, 2);
+    assert!(!lands(&mut state, dummy));
+    let (mut state, dummy) = wielding(None, 1);
+    assert!(lands(&mut state, dummy));
+}
+
 /// A means the content adds that does not roll, and a thing that
 /// delivers by it.
 fn psionic(state: &mut GameState) -> Entity {
