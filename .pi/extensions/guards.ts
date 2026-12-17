@@ -122,7 +122,12 @@ const HEAVY_BASH = /(?:^|[;&|(]\s*)((?:cargo\s+(?:test|nextest)\b|cargo\s+balanc
  */
 const TICK_EVERY = 8;
 /** A read-only subagent's calls before its turn ends: room to explore, a stop for a loop. */
-const SUBAGENT_LOOKUPS = 30;
+const SUBAGENT_LOOKUPS = (() => {
+  // The runner sets the agent's own `maxCalls` here (look 12, design 20, default 30);
+  // a fixed 30 told a 12-call agent it had 30.
+  const n = Number(process.env.PI_SUBAGENT_MAX_CALLS);
+  return Number.isInteger(n) && n > 0 ? n : 30;
+})();
 
 /** Whether `file` is a project file: inside `root`, not a scratch path. */
 function inProject(root: string, file: string | undefined): boolean {
