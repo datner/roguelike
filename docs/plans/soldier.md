@@ -3,7 +3,7 @@ permalink: roguelike/plans/soldier
 title: soldier
 type: plan
 status: open
-open_slices: 6
+open_slices: 5
 ---
 
 # Plan: soldier
@@ -157,6 +157,7 @@ Scout: `cargo rq show LeatherArmor HideJerkin`, `cargo rq refs LeatherArmor`
 Writes: `data/entities/PaddedCoat.ron`, `data/entities/MailShirt.ron`, `data/finds.ron`, `gui/src/theme.rs` (no new glyph: `[` is ASCII)
 
 - Write `PaddedCoat.ron` and `MailShirt.ron` per Decisions, copying `LeatherArmor.ron`'s shape.
+- Add `PaddedCoat` too, `(blueprint: Some("PaddedCoat"), rarity: Some("common"), weight: Some(1))`: `find::tests::the_shipped_table_lists_every_item` requires every Item in `data/finds.ron`. Any later slice that adds an Item does the same.
 - Add `MailShirt` as its own entry in `data/finds.ron` (HideJerkin is only a recipe output there, not a find): `(blueprint: Some("MailShirt"), rarity: Some("uncommon"), weight: Some(1), floors: (5, 9))`. The shortest dungeon, Caves, has 9 floors, so 5 to 9 is its deeper half; the Castle (12) gets it too.
 - Run `cargo rq show PaddedCoat MailShirt` and confirm both resolve.
 
