@@ -363,6 +363,11 @@ export default function tskExtension(pi: ExtensionAPI) {
           for (const o of params.options ?? []) args.push("--option", o);
           const r = await sh(cwd, "tsk", args, signal);
           if (r.code !== 0) throw new Error(r.out);
+          // The builder's own pane shows blocked, not the main session's card (board-watch no longer mirrors blocked rows).
+          if (process.env.REX_BLOCK) {
+            const msg = Buffer.from(params.why.replace(/[\x00-\x1f\x7f]+/g, " ").trim().slice(0, 200), "utf8").toString("base64");
+            process.stdout.write(`\x1b]7501;state=blocked:app=pi:kind=question:msg=${msg}\x1b\\`);
+          }
           return text(`T${n} blocked on the ${MAIN_SESSION}. Stop now; leave the work in the tree.`);
         }
 

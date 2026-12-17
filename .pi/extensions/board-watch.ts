@@ -47,7 +47,8 @@ type Row = {
  * is Rex's `done`; `blocked` waits on a person or the main session.
  */
 function boardRecord(row: Row): string | undefined {
-  const state = row.status === "started" ? "working" : row.status === "review" ? "done" : row.status === "blocked" ? "blocked" : undefined;
+  // A blocked task is not mirrored: its own pane reports blocked (tsk's block action), and a blocked child kept the main session's card on blocked.
+  const state = row.status === "started" ? "working" : row.status === "review" ? "done" : undefined;
   if (!state) return undefined;
   const b64 = (text: string, max: number) => {
     const line = text.replace(/[\x00-\x1f\x7f]+/g, " ").trim();
