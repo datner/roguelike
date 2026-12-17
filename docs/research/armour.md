@@ -7,8 +7,10 @@ permalink: roguelike/research/armour
 # Armour
 
 What medieval armour stopped, what beat it, and what it cost the wearer; then how games cost it.
-Read before any rule on armour, encumbrance or damage types. Gathered 2026-12-17. In this game,
-`Armor` holds a value per damage type and nothing yet costs the wearer ([[0017-skills]]).
+The man-at-arms is made by his armour; how a knight fights a man in it is [[fighting-in-armour]],
+and the shield beside it is [[shields]]. Read before any rule on armour, encumbrance or damage
+types. Gathered 2026-12-17. In this game, `Armor` holds a value per damage type and nothing yet
+costs the wearer ([[0017-skills]]).
 
 ## In history
 
@@ -42,6 +44,7 @@ Read before any rule on armour, encumbrance or damage types. Gathered 2026-12-17
 ## Relations
 
 - part_of [[Research topics]]
+- relates_to [[warhorses]]
 - relates_to [[knight-archetype]]
 - relates_to [[fighting-in-armour]]
 - relates_to [[shields]]

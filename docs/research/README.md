@@ -37,7 +37,7 @@ unconfirmed and find its source before building on it. Search one category with
 - [[rising-from-the-ranks]] — soldiers who rose: centurions, Hideyoshi, mamluk sultans, Sharpe, Griffith, troop trees.
 - [[soldiers-in-fiction]] — Tolkien, Malazan, Discworld's Watch, the Band of the Red Hand, Berserk, Sharpe.
 - [[soldiers-in-games]] — soldier starts and progressions: D&D's background, Qud's Warden, Battle Brothers, Mount & Blade.
-- [[knight-archetype]] — the soldier-to-knight vision the player plays toward, and the note that links the ones below (2026-12-17).
+- [[knight-archetype]] — what a knight is, the far end of the soldier's road the player plays toward; links the knight notes below (2026-12-17).
 - [[becoming-a-knight]] — how a knight was made in history and in fiction: page, squire, dubbing, the field, the hedge knight, career ladders.
 - [[common-soldiers]] — the soldier below the knight: levies, sergeants, spear and shield, pikes, mercenaries, and how grim fantasy draws them.
 - [[armour]] — mail, plate and padding: what they stop, what beats them, what they cost the wearer, and how games cost armour.

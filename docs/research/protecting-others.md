@@ -6,9 +6,10 @@ permalink: roguelike/research/protecting-others
 
 # Protecting others
 
-How games make guarding someone else a rule: reactions, marks and redirected blows. Read if the
-game gains companions, followers or summons worth guarding. Gathered 2026-12-17. Today the player
-fights alone; only summons come near an ally.
+How games make guarding someone else a rule: reactions, marks and redirected blows. It is the
+knight's duty to protect the weak ([[chivalry-and-vows]]) and the household guard's whole job
+([[soldiers-in-history]]) made into rules. Read if the game gains companions, followers or summons
+worth guarding. Gathered 2026-12-17. Today the player fights alone; only summons come near an ally.
 
 ## In games
 
@@ -29,6 +30,7 @@ fights alone; only summons come near an ally.
 ## Relations
 
 - part_of [[Research topics]]
+- relates_to [[soldiers-in-history]]
 - relates_to [[knight-archetype]]
 - relates_to [[defence-that-attacks]]
 - relates_to [[chivalry-and-vows]]

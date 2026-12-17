@@ -6,9 +6,9 @@ permalink: roguelike/research/defence-that-attacks
 
 # Defence that attacks
 
-How games keep a defensive fighter from turtling, the trap of any shield-and-armour build: defence
-that makes openings. Read before any defence rule. Gathered 2026-12-17. This game's fights already
-run on openings ([[gdd]], Fights).
+How games keep a defensive fighter from turtling, the trap of any [[shields]]-and-[[armour]] build:
+defence that makes openings. Read before any defence rule. Gathered 2026-12-17. This game's fights
+already run on openings ([[gdd]], Fights).
 
 ## In games
 

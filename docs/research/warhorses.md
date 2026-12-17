@@ -6,7 +6,8 @@ permalink: roguelike/research/warhorses
 
 # Warhorses
 
-The knight's horses and how often he fought on foot. Read before any mount or riding system.
+The knight's horses and how often he fought on foot. The horse was his costliest gear after
+[[armour]], and what most set him above the soldier. Read before any mount or riding system.
 Gathered 2026-12-17. The game has a MossyHorse creature and no riding.
 
 ## In history

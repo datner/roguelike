@@ -8,9 +8,18 @@ permalink: roguelike/research/knight-archetype
 
 The vision the owner set on 2026-12-17: a player who wants to make their character into a knight.
 "Archetype" here is the mental image a player plays toward, a colloquial word, not a class, origin
-or title (the [[Glossary]] keeps `archetype` for hecs storage otherwise). This note gathers what
-the research says the image is made of, and the shape it suggests for this game. The sources are in
-the notes linked below.
+or title (the [[Glossary]] keeps `archetype` for hecs storage otherwise). The knight is the far end
+of the road the [[soldier]] starts on; this note holds what the research says he is made of, and
+the shape it suggests for this game. Each linked note holds the sources; this one holds what they
+agree on.
+
+## What a knight is
+
+- [lesson] A knight is a soldier with more: the same bond of service and the same trade of war ([[soldier]], [[soldiers-for-pay]]), plus the armour that takes blows ([[armour]]), the way of fighting in it ([[fighting-in-armour]]), the horse ([[warhorses]]) and a code ([[chivalry-and-vows]]).
+- [lesson] His shield is the soldier's shield, used for himself rather than for the line ([[shields]]); a defence that makes openings keeps it from being only a wall ([[defence-that-attacks]]).
+- [lesson] His duty to the weak is the household guard's job with a vow on it; games make it a rule as guarding others ([[protecting-others]]).
+- [lesson] He is reached by rising: from the ranks in the soldier's story, from page and squire in the knight's own ([[rising-from-the-ranks]], [[becoming-a-knight]]).
+- [lesson] Fiction sets him above the soldiers and shows them beside him: the good knight rare and poor, the rest vain or robbers with a title ([[knights-in-fiction]], [[soldiers-in-fiction]]).
 
 ## The image
 

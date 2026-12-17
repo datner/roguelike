@@ -6,8 +6,9 @@ permalink: roguelike/research/becoming-a-knight
 
 # Becoming a knight
 
-How a man became a knight in history, and the ladders fiction and games build from it. Read for a
-progression from soldier to knight. Gathered 2026-12-17.
+How a man became a knight, in history and in the ladders fiction and games build from it: the last
+step of the road in [[rising-from-the-ranks]], seen from the knight's side. Read for the climb from
+soldier to knight; what a knight is overall is [[knight-archetype]]. Gathered 2026-12-17.
 
 ## In history
 
@@ -37,6 +38,8 @@ progression from soldier to knight. Gathered 2026-12-17.
 ## Relations
 
 - part_of [[Research topics]]
+- relates_to [[soldier]]
+- relates_to [[rising-from-the-ranks]]
 - relates_to [[knight-archetype]]
 - relates_to [[common-soldiers]]
 - relates_to [[chivalry-and-vows]]

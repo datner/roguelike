@@ -6,9 +6,9 @@ permalink: roguelike/research/knights-in-fiction
 
 # Knights in fiction
 
-How low fantasy, high fantasy, romance and games draw the knight: the recurring types and the gap
-between the ideal and the man. Read for the knight's tone, or for knight creatures and people.
-Gathered 2026-12-17.
+How romance, low fantasy and games draw the knight: the recurring types and the gap between the
+ideal and the man. Its companion is [[soldiers-in-fiction]], the men in the ranks below him. Read
+for the knight's tone, or for knight creatures and people. Gathered 2026-12-17.
 
 ## Romance
 
@@ -43,6 +43,7 @@ Gathered 2026-12-17.
 ## Relations
 
 - part_of [[Research topics]]
+- relates_to [[soldiers-in-fiction]]
 - relates_to [[knight-archetype]]
 - relates_to [[chivalry-and-vows]]
 - relates_to [[common-soldiers]]

@@ -7,9 +7,10 @@ permalink: roguelike/research/chivalry-and-vows
 # Chivalry and vows
 
 The knightly code as its writers set it down, how knights actually behaved, and vows that bind in
-romance and in games. Read before any vow, oath or conduct rule. Gathered 2026-12-17. The
-[[bible]] names "orders of the sworn" and "the oath-sworn" from the world outside and says nothing
-of what they are.
+romance and in games. The practice side is the soldier's trade with a title on it: the ransoms and
+plunder shares of [[soldiers-for-pay]]. Read before any vow, oath or conduct rule. Gathered
+2026-12-17. The [[bible]] names "orders of the sworn" and "the oath-sworn" from the world outside
+and says nothing of what they are.
 
 ## The code, as written
 
@@ -47,6 +48,7 @@ of what they are.
 ## Relations
 
 - part_of [[Research topics]]
+- relates_to [[soldiers-for-pay]]
 - relates_to [[knight-archetype]]
 - relates_to [[becoming-a-knight]]
 - relates_to [[knights-in-fiction]]

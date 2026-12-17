@@ -6,8 +6,9 @@ permalink: roguelike/research/fighting-in-armour
 
 # Fighting in armour
 
-What the medieval fight books teach for fighting a man in plate, which differs from unarmoured
-fencing. Read for a knight's style or for armoured foes. Gathered 2026-12-17.
+What the medieval fight books teach for fighting a man in plate: the answer to [[armour]], and the
+knight's own way of fighting, learned after he has the armour. Read for a knight's style or for
+armoured foes. Gathered 2026-12-17.
 
 ## In the fight books
 

@@ -6,8 +6,10 @@ permalink: roguelike/research/common-soldiers
 
 # Common soldiers
 
-The fighting man below the knight: who he was, how he was armed and fought, and how grim fantasy
-draws him. Read for a soldier origin or for soldier creatures. Gathered 2026-12-17.
+The medieval European foot below the knight: levies, sergeants, spear and shield, pikes, hired
+companies, and how grim fantasy draws them. Other ages are in [[soldiers-in-history]], hired men's
+contracts in [[soldiers-for-pay]]; what a soldier is overall is [[soldier]]. Read for a soldier
+origin or soldier creatures. Gathered 2026-12-17.
 
 ## In history
 
@@ -40,6 +42,8 @@ draws him. Read for a soldier origin or for soldier creatures. Gathered 2026-12-
 ## Relations
 
 - part_of [[Research topics]]
+- relates_to [[soldiers-for-pay]]
+- relates_to [[soldiers-in-history]]
 - relates_to [[soldier]]
 - relates_to [[knight-archetype]]
 - relates_to [[becoming-a-knight]]
