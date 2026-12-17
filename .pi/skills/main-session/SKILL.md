@@ -43,7 +43,7 @@ On `blocked: tier`, settle the plan's open question, then send the slice one tie
 
 ## Delegate
 
-A lookup that would take more than two calls is one `subagent` call, and a main session audit is a lookup. Pick the agent by the question, not by habit:
+**Default to a subagent.** Any question about code, data, docs, words, images or the web goes to one before you read, grep or run `git show` yourself; a main session audit is a lookup too. Read directly only the one line an agent cited, or a file you are about to edit. Send independent questions in parallel. Pick the agent by the question, not by habit (these are all eight):
 
 - `scout`: where code is defined, who calls it, what a change touches, which tests read a value. Read-only, with the LSP. The default for any question about Rust.
 - `content`: anything in `data/` or `fixtures/data/` (who has a part, what a field holds, who references an id).
