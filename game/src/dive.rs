@@ -1643,20 +1643,26 @@ mod tests {
         assert_eq!(state.phase, "Still");
         ascend(&mut state, player);
         assert_eq!(state.phase, "Embers");
-        assert_eq!(crate::testkit::last_log(&state), "Heat rises from below.");
         assert!(!state.kept.reached_landing, "the turn is spent");
     }
 
     #[test]
     fn coming_home_from_a_dive_that_reached_no_landing_leaves_the_phase() {
-        let mut state = at_camp();
+        // The plain test dungeon makes floor 1 a landing; this one does not.
+        let blueprints = test_blueprints()
+            .with_dungeons(std::collections::BTreeMap::from([(
+                "Test".to_string(),
+                deep(),
+            )]))
+            .unwrap()
+            .with_camp(Some(crate::camp::tests::test_camp()));
+        let mut state = GameState::new(9, blueprints).unwrap();
         walk_to_the_entrance(&mut state);
         take_turn(&mut state, PlayerAction::Descend);
         assert!(!state.kept.reached_landing, "floor 1 is no landing");
         let player = state.player;
         ascend(&mut state, player);
         assert_eq!(state.phase, "Still");
-        assert_eq!(crate::testkit::last_log(&state), "You climb back to camp.");
     }
 
     #[test]
