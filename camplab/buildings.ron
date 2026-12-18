@@ -1,77 +1,95 @@
-// camplab's catalogue: what a building keeps (core, stamped) and what it may flex (shell, extras).
+// camplab's catalogue: glyph names, and what a building keeps (core, stamped) and may flex.
 // core: rows stamped against a wall; ' ' is anything, '.' must stay floor.
 // w, h: the shell's outer size range. wing: % chance of a second, overlapping rectangle.
-// Glyphs: ^ fire, & anvil, - counter, o table, b bed, n oven, * candle, _ altar, % barrel,
-// | post, u trough, : fence, ' open side. On the land, = is the road and , a worn path.
-[
-    (
-        name: "alehouse",
-        core: ["^.-"],
-        w: (8, 11),
-        h: (5, 7),
-        wing: 50,
-        extras: [
-            (kind: Inside('o'), count: (2, 4)),
-            (kind: Inside('b'), count: (1, 2)),
-            (kind: Outside('%'), count: (1, 3)),
-        ],
-        wants: [Near(Road), Near(Water)],
-    ),
-    (
-        name: "smithy",
-        core: ["^&"],
-        w: (5, 8),
-        h: (4, 6),
-        wing: 30,
-        open_side: true,
-        extras: [
-            (kind: Inside('-')),
-            (kind: Trough),
-            (kind: Yard, chance: 70),
-            (kind: Outside('%'), count: (0, 2)),
-        ],
-        wants: [Near(Water), Away(Building("shrine"))],
-    ),
-    (
-        name: "shrine",
-        core: ["*_*"],
-        w: (5, 7),
-        h: (4, 5),
-        extras: [
-            (kind: Outside('|'), count: (2, 2)),
-        ],
-        wants: [Away(Road), Near(Rock), Away(Building("smithy"))],
-    ),
-    (
-        name: "house",
-        core: ["b"],
-        w: (4, 6),
-        h: (4, 5),
-        wing: 20,
-        extras: [
-            (kind: Inside('o')),
-        ],
-        wants: [Near(Building("alehouse")), Near(Road)],
-    ),
-    (
-        name: "cook",
-        core: ["n-"],
-        w: (5, 7),
-        h: (4, 5),
-        extras: [
-            (kind: Outside('%'), count: (1, 2)),
-        ],
-        wants: [Near(Building("alehouse"))],
-    ),
-    (
-        name: "trader",
-        core: ["--"],
-        w: (5, 8),
-        h: (4, 5),
-        extras: [
-            (kind: Yard, chance: 50),
-            (kind: Outside('%'), count: (1, 3)),
-        ],
-        wants: [Near(Road), Near(Entrance)],
-    ),
-]
+// extras: Inside or Outside pieces, each a rigid `stamp` (turned at random) with loose
+// glyphs gathered `around` it; `wall` keeps an inside piece by a wall, `near` an outside one
+// close to a target. A Yard is the fenced patch behind an open side.
+// On the land, = is the road and , a worn path; walls, doors and fences are named in code.
+(
+    names: {
+        '^': "fire",
+        '&': "anvil",
+        '-': "counter",
+        'o': "table",
+        'r': "chair",
+        'b': "bed",
+        'n': "oven",
+        '*': "candle",
+        '_': "altar",
+        '%': "barrel",
+        '|': "post",
+        'u': "trough",
+    },
+    buildings: [
+        (
+            name: "alehouse",
+            core: ["^.-"],
+            w: (8, 11),
+            h: (5, 7),
+            wing: 50,
+            extras: [
+                (kind: Inside, stamp: ["o"], around: [(glyph: 'r', count: (1, 4))], count: (1, 3)),
+                (kind: Inside, stamp: ["bb"], wall: true, count: (1, 2)),
+                (kind: Outside, stamp: ["%"], count: (1, 3)),
+            ],
+            wants: [Near(Road), Near(Water)],
+        ),
+        (
+            name: "smithy",
+            core: ["^&"],
+            w: (5, 8),
+            h: (4, 6),
+            wing: 30,
+            open_side: true,
+            extras: [
+                (kind: Inside, stamp: ["-"], wall: true),
+                (kind: Outside, stamp: ["uu"], near: Some(Water)),
+                (kind: Yard, chance: 70),
+                (kind: Outside, stamp: ["%"], count: (0, 2)),
+            ],
+            wants: [Near(Water), Away(Building("shrine"))],
+        ),
+        (
+            name: "shrine",
+            core: ["*_*"],
+            w: (5, 7),
+            h: (4, 5),
+            extras: [
+                (kind: Outside, stamp: ["|"], count: (2, 2)),
+            ],
+            wants: [Away(Road), Near(Rock), Away(Building("smithy"))],
+        ),
+        (
+            name: "house",
+            core: ["b"],
+            w: (4, 6),
+            h: (4, 5),
+            wing: 20,
+            extras: [
+                (kind: Inside, stamp: ["o"], around: [(glyph: 'r', count: (1, 2))]),
+            ],
+            wants: [Near(Building("alehouse")), Near(Road)],
+        ),
+        (
+            name: "cook",
+            core: ["n-"],
+            w: (5, 7),
+            h: (4, 5),
+            extras: [
+                (kind: Outside, stamp: ["%"], count: (1, 2)),
+            ],
+            wants: [Near(Building("alehouse"))],
+        ),
+        (
+            name: "trader",
+            core: ["--"],
+            w: (5, 8),
+            h: (4, 5),
+            extras: [
+                (kind: Yard, chance: 50),
+                (kind: Outside, stamp: ["%%"], count: (1, 2)),
+            ],
+            wants: [Near(Road), Near(Entrance)],
+        ),
+    ],
+)

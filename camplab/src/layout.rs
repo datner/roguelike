@@ -23,21 +23,138 @@ pub enum Want {
     Away(Target),
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Kind {
-    Inside(char),
-    Outside(char),
+    Inside,
+    Outside,
+    /// A fenced patch behind the open side; it has no stamp (rooms are not built yet).
     Yard,
-    Trough,
 }
 
+/// Loose glyphs gathered on free tiles touching a piece's stamp: chairs round a table.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Around {
+    pub glyph: char,
+    pub count: (u32, u32),
+}
+
+/// A piece of furniture or yard clutter: a rigid stamp, rotated at random, and what
+/// gathers around it. Fixed groups and loose neighbours in one, so a table always has a
+/// chair, never the same chairs, and nothing needs solving.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Extra {
     pub kind: Kind,
+    #[serde(default)]
+    pub stamp: Vec<String>,
+    #[serde(default)]
+    pub around: Vec<Around>,
+    /// Inside: some stamp tile touches a wall.
+    #[serde(default)]
+    pub wall: bool,
+    /// Placed as close to this as it fits (a trough by the water).
+    #[serde(default)]
+    pub near: Option<Target>,
     #[serde(default = "one")]
     pub count: (u32, u32),
     #[serde(default = "hundred")]
     pub chance: u32,
+}
+
+impl Extra {
+    pub fn new(kind: Kind, stamp: &str) -> Self {
+        Extra {
+            kind,
+            stamp: vec![stamp.into()],
+            around: Vec::new(),
+            wall: false,
+            near: None,
+            count: (1, 1),
+            chance: 100,
+        }
+    }
+
+    pub fn label(&self) -> String {
+        match self.kind {
+            Kind::Yard => "yard".into(),
+            _ => format!("'{}'", self.stamp.join("/")),
+        }
+    }
+}
+
+/// The catalogue file: what each glyph is called, and the buildings.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Catalogue {
+    #[serde(default)]
+    pub names: BTreeMap<char, String>,
+    pub buildings: Vec<Def>,
+}
+
+/// A stamp's tiles from the origin, turned a quarter `rot` times; ' ' is no tile.
+fn stamp_cells(rows: &[String], rot: u32) -> Vec<(P, char)> {
+    let mut v: Vec<(P, char)> = rows
+        .iter()
+        .enumerate()
+        .flat_map(|(y, r)| {
+            r.chars()
+                .enumerate()
+                .filter(|(_, c)| *c != ' ')
+                .map(move |(x, c)| ((x as i32, y as i32), c))
+        })
+        .collect();
+    for _ in 0..rot {
+        for (p, _) in &mut v {
+            *p = (-p.1, p.0);
+        }
+    }
+    let mx = v.iter().map(|(p, _)| p.0).min().unwrap_or(0);
+    let my = v.iter().map(|(p, _)| p.1).min().unwrap_or(0);
+    for (p, _) in &mut v {
+        *p = (p.0 - mx, p.1 - my);
+    }
+    v
+}
+
+/// Gathers `e.around` on tiles touching `stamp` that `ok` allows, one at a time, each kept
+/// only if `keep` still holds. False if some glyph got fewer than its minimum.
+fn gather(
+    map: &mut BTreeMap<P, char>,
+    stamp: &[(P, char)],
+    e: &Extra,
+    rng: &mut Pcg64,
+    ok: &dyn Fn(&BTreeMap<P, char>, P) -> bool,
+    keep: &dyn Fn(&BTreeMap<P, char>) -> bool,
+) -> bool {
+    for a in &e.around {
+        let n = rng.random_range(a.count.0..=a.count.1.max(a.count.0));
+        let mut got = 0;
+        for _ in 0..n {
+            let mut cands: Vec<P> = stamp
+                .iter()
+                .flat_map(|(p, _)| SIDES.map(|s| add(*p, s.d())))
+                .filter(|p| ok(map, *p))
+                .collect();
+            cands.sort();
+            cands.dedup();
+            let mut placed = false;
+            while !cands.is_empty() {
+                let p = cands.remove(rng.random_range(0..cands.len()));
+                map.insert(p, a.glyph);
+                if keep(map) {
+                    placed = true;
+                    break;
+                }
+                map.remove(&p);
+            }
+            if !placed {
+                break;
+            }
+            got += 1;
+        }
+        if got < a.count.0 {
+            return false;
+        }
+    }
+    true
 }
 
 fn one() -> (u32, u32) {
@@ -326,7 +443,8 @@ pub struct Shape {
 struct Ctx<'a> {
     land: &'a Land,
     occ: &'a [bool],
-    water: &'a [i32],
+    /// Distance maps for the `near` targets of the building's extras.
+    dists: &'a [(Target, Vec<i32>)],
     force: bool,
 }
 
@@ -461,7 +579,7 @@ fn build(def: &Def, rng: &mut Pcg64, origin: P, toward: Side, ctx: &Ctx) -> Opti
     let door_out = add(door, dside.d());
 
     // A yard's side is chosen first, so an open side can face it: the work spills into the yard.
-    let yard = def
+    let mut yard = def
         .extras
         .iter()
         .find(|e| e.kind == Kind::Yard)
@@ -510,6 +628,12 @@ fn build(def: &Def, rng: &mut Pcg64, origin: P, toward: Side, ctx: &Ctx) -> Opti
             }
         }
         let facing = yard.and_then(|(ys, _)| opts.iter().position(|o| o.0 == ys));
+        if yard.is_some() && facing.is_none() {
+            // The yard's side has too little straight wall to leave open: no yard, rather
+            // than a yard the work cannot spill into.
+            yard = None;
+            notes.push("the yard's side could not be left open; no yard".to_string());
+        }
         match facing.or_else(|| (!opts.is_empty()).then(|| rng.random_range(0..opts.len()))) {
             Some(i) => {
                 for p in &opts[i].1 {
@@ -569,35 +693,55 @@ fn build(def: &Def, rng: &mut Pcg64, origin: P, toward: Side, ctx: &Ctx) -> Opti
         }
     }
 
+    // Furniture: each piece's stamp on bare floor, then what gathers around it, kept only
+    // while every floor and piece is still reached from the door.
+    let free_floor = |m: &BTreeMap<P, char>, p: P| {
+        m.get(&p) == Some(&'.') && p != door_in && !reserved.contains(&p)
+    };
     for e in &def.extras {
-        let Kind::Inside(c) = e.kind else { continue };
-        if rng.random_range(0..100) >= e.chance {
+        if e.kind != Kind::Inside || rng.random_range(0..100) >= e.chance {
             continue;
         }
         let n = rng.random_range(e.count.0..=e.count.1.max(e.count.0));
         for _ in 0..n {
-            let cands: Vec<P> = b
+            let floors: Vec<P> = b
                 .iter()
-                .filter(|(p, c)| {
-                    **c == '.'
-                        && **p != door_in
-                        && !reserved.contains(p)
-                        && SIDES.iter().any(|s| b.get(&add(**p, s.d())) == Some(&'#'))
-                })
+                .filter(|(p, _)| free_floor(&b, **p))
                 .map(|(p, _)| *p)
                 .collect();
             let mut placed = false;
-            for _ in 0..8 {
-                let Some(p) = pick(rng, &cands) else { break };
-                b.insert(p, c);
-                if reachable(&b, door_in) {
-                    placed = true;
-                    break;
+            for _ in 0..30 {
+                let Some(at) = pick(rng, &floors) else { break };
+                let cells: Vec<(P, char)> = stamp_cells(&e.stamp, rng.random_range(0..4))
+                    .into_iter()
+                    .map(|(p, c)| (add(at, p), c))
+                    .collect();
+                if !cells.iter().all(|(p, _)| free_floor(&b, *p)) {
+                    continue;
                 }
-                b.insert(p, '.');
+                if e.wall
+                    && !cells
+                        .iter()
+                        .any(|(p, _)| SIDES.iter().any(|s| b.get(&add(*p, s.d())) == Some(&'#')))
+                {
+                    continue;
+                }
+                let mut trial = b.clone();
+                trial.extend(cells.iter().copied());
+                if !reachable(&trial, door_in) {
+                    continue;
+                }
+                if !gather(&mut trial, &cells, e, rng, &|m, p| free_floor(m, p), &|m| {
+                    reachable(m, door_in)
+                }) {
+                    continue;
+                }
+                b = trial;
+                placed = true;
+                break;
             }
             if !placed {
-                notes.push(format!("no room inside for '{c}'"));
+                notes.push(format!("no room inside for {}", e.label()));
                 break;
             }
         }
@@ -621,50 +765,62 @@ fn build(def: &Def, rng: &mut Pcg64, origin: P, toward: Side, ctx: &Ctx) -> Opti
         r
     };
     for e in &def.extras {
-        if matches!(e.kind, Kind::Inside(_)) || rng.random_range(0..100) >= e.chance {
+        if e.kind == Kind::Inside || rng.random_range(0..100) >= e.chance {
             continue;
         }
         match e.kind {
-            Kind::Inside(_) => {}
-            Kind::Outside(c) => {
+            Kind::Inside => {}
+            Kind::Outside => {
                 let n = rng.random_range(e.count.0..=e.count.1.max(e.count.0));
+                let dist = e
+                    .near
+                    .as_ref()
+                    .and_then(|t| ctx.dists.iter().find(|d| &d.0 == t))
+                    .map(|d| &d.1);
                 for _ in 0..n {
-                    let cands: Vec<P> = ring
-                        .iter()
-                        .copied()
-                        .filter(|p| !blocked(*p, &out))
-                        .collect();
-                    match pick(rng, &cands) {
-                        Some(p) => {
-                            out.insert(p, c);
+                    // Every turned stamp touching the walls, best by `near` when it has one.
+                    let mut options: Vec<(i32, Vec<(P, char)>)> = Vec::new();
+                    for &q in &ring {
+                        for rot in 0..4 {
+                            let cells: Vec<(P, char)> = stamp_cells(&e.stamp, rot)
+                                .into_iter()
+                                .map(|(p, c)| (add(q, p), c))
+                                .collect();
+                            if cells.iter().any(|(p, _)| blocked(*p, &out)) {
+                                continue;
+                            }
+                            let d = dist.map_or(0, |d| {
+                                cells
+                                    .iter()
+                                    .map(|(p, _)| d[ctx.land.idx(*p)])
+                                    .min()
+                                    .unwrap_or(0)
+                            });
+                            options.push((d, cells));
                         }
-                        None => {
-                            notes.push(format!("no room outside for '{c}'"));
+                    }
+                    let best = options.iter().map(|o| o.0).min();
+                    let options: Vec<&Vec<(P, char)>> = options
+                        .iter()
+                        .filter(|o| Some(o.0) == best)
+                        .map(|o| &o.1)
+                        .collect();
+                    let mut placed = false;
+                    for _ in 0..options.len().min(20) {
+                        let cells = options[rng.random_range(0..options.len())];
+                        let mut trial = out.clone();
+                        trial.extend(cells.iter().copied());
+                        let ok = |m: &BTreeMap<P, char>, p: P| !blocked(p, m);
+                        if gather(&mut trial, cells, e, rng, &ok, &|_| true) {
+                            out = trial;
+                            placed = true;
                             break;
                         }
                     }
-                }
-            }
-            Kind::Trough => {
-                let mut best: Option<(i32, P, P)> = None;
-                for &q in &ring {
-                    for d in [(1, 0), (0, 1)] {
-                        let r = add(q, d);
-                        if blocked(q, &out) || blocked(r, &out) {
-                            continue;
-                        }
-                        let dist = ctx.water[ctx.land.idx(q)];
-                        if best.is_none_or(|b| dist < b.0) {
-                            best = Some((dist, q, r));
-                        }
+                    if !placed {
+                        notes.push(format!("no room outside for {}", e.label()));
+                        break;
                     }
-                }
-                match best {
-                    Some((_, q, r)) => {
-                        out.insert(q, 'u');
-                        out.insert(r, 'u');
-                    }
-                    None => notes.push("no room for the trough".to_string()),
                 }
             }
             Kind::Yard => {
@@ -862,7 +1018,12 @@ impl Camp {
                 .wrapping_add(n * 7919 + 1),
         );
         let occ = self.occ();
-        let water = self.dist(&self.sources(&Target::Water));
+        let mut dists: Vec<(Target, Vec<i32>)> = Vec::new();
+        for t in def.extras.iter().filter_map(|e| e.near.as_ref()) {
+            if !dists.iter().any(|d| &d.0 == t) {
+                dists.push((t.clone(), self.dist(&self.sources(t))));
+            }
+        }
         let roads = self.sources(&Target::Road);
         let road_d = self.dist(&roads);
         let wants: Vec<(bool, Vec<i32>)> = def
@@ -882,7 +1043,7 @@ impl Camp {
         let ctx = Ctx {
             land: &self.land,
             occ: &occ,
-            water: &water,
+            dists: &dists,
             force: false,
         };
         let tries = if at.is_some() { 150 } else { 500 };

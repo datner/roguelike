@@ -5,7 +5,9 @@
 mod layout;
 
 use eframe::egui::{self, Color32, FontId, Pos2, Rect, Sense, Vec2};
-use layout::{Camp, Def, Extra, Kind, Land, Look, Target, Terrain, Want};
+use std::collections::BTreeMap;
+
+use layout::{Around, Camp, Catalogue, Def, Extra, Kind, Land, Look, Target, Terrain, Want};
 
 const CATALOGUE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/buildings.ron");
 /// The gui's bundled font, so the gui grid looks as the game will.
@@ -32,8 +34,16 @@ impl Grid {
     }
 }
 
-/// What a glyph is, for the hover. A glyph not listed shows as unnamed.
-fn name(c: char, look: &Look) -> String {
+type Names = BTreeMap<char, String>;
+
+/// What a glyph is, for the hover. Furniture is named in the catalogue (`names`); the
+/// generator's own glyphs (walls, doors, fences) and the land are named here.
+fn name(c: char, look: &Look, names: &Names) -> String {
+    if let Look::Building { .. } = look
+        && let Some(n) = names.get(&c)
+    {
+        return n.clone();
+    }
     let s = match look {
         Look::Path => "worn path",
         Look::Land(t) => match t {
@@ -52,17 +62,6 @@ fn name(c: char, look: &Look) -> String {
             '\'' => "open side",
             ':' => "fence",
             ',' => "yard",
-            '^' => "fire",
-            '&' => "anvil",
-            '-' => "counter",
-            'o' => "table",
-            'b' => "bed",
-            'n' => "oven",
-            '*' => "candle",
-            '_' => "altar",
-            '%' => "barrel",
-            '|' => "post",
-            'u' => "trough",
             _ => return format!("unnamed '{c}'"),
         },
     };
@@ -78,6 +77,7 @@ enum Mode {
 struct App {
     mode: Mode,
     defs: Vec<Def>,
+    names: Names,
     sel: usize,
     seed: u64,
     variants: usize,
@@ -89,20 +89,25 @@ struct App {
     grid: Grid,
 }
 
-fn load() -> (Vec<Def>, String) {
-    match std::fs::read_to_string(CATALOGUE).map(|s| ron::from_str::<Vec<Def>>(&s)) {
-        Ok(Ok(d)) => (d, format!("loaded {CATALOGUE}")),
-        Ok(Err(e)) => (vec![Def::blank()], format!("catalogue: {e}")),
-        Err(e) => (vec![Def::blank()], format!("catalogue: {e}")),
+fn load() -> (Catalogue, String) {
+    let blank = || Catalogue {
+        names: Names::new(),
+        buildings: vec![Def::blank()],
+    };
+    match std::fs::read_to_string(CATALOGUE).map(|s| ron::from_str::<Catalogue>(&s)) {
+        Ok(Ok(c)) => (c, format!("loaded {CATALOGUE}")),
+        Ok(Err(e)) => (blank(), format!("catalogue: {e}")),
+        Err(e) => (blank(), format!("catalogue: {e}")),
     }
 }
 
 impl App {
     fn new() -> Self {
-        let (defs, msg) = load();
+        let (cat, msg) = load();
         let mut app = App {
             mode: Mode::Buildings,
-            defs,
+            defs: cat.buildings,
+            names: cat.names,
             sel: 0,
             seed: 1,
             variants: 4,
@@ -135,7 +140,11 @@ impl App {
 
     fn save(&mut self) {
         let pretty = ron::ser::PrettyConfig::default();
-        let msg = match ron::ser::to_string_pretty(&self.defs, pretty) {
+        let cat = Catalogue {
+            names: self.names.clone(),
+            buildings: self.defs.clone(),
+        };
+        let msg = match ron::ser::to_string_pretty(&cat, pretty) {
             Ok(s) => match std::fs::write(CATALOGUE, s) {
                 Ok(()) => format!("saved {CATALOGUE}"),
                 Err(e) => format!("save: {e}"),
@@ -175,7 +184,7 @@ type Cell = Option<(i32, i32)>;
 
 /// Draws a camp as text cells; returns the cell under a click and the hovered cell, and
 /// names the hovered glyph in a tooltip.
-fn draw(ui: &mut egui::Ui, camp: &Camp, grid: Grid) -> (Cell, Cell) {
+fn draw(ui: &mut egui::Ui, camp: &Camp, grid: Grid, names: &Names) -> (Cell, Cell) {
     let (cw, ch, font) = grid.cell();
     let size = Vec2::new(camp.land.w as f32 * cw, camp.land.h as f32 * ch);
     let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
@@ -211,7 +220,7 @@ fn draw(ui: &mut egui::Ui, camp: &Camp, grid: Grid) -> (Cell, Cell) {
     let resp = match hovered.filter(|p| camp.land.inside(*p)) {
         Some(p) => {
             let (c, look) = &cells[camp.land.idx(p)];
-            resp.on_hover_text_at_pointer(name(*c, look))
+            resp.on_hover_text_at_pointer(name(*c, look, names))
         }
         None => resp,
     };
@@ -302,73 +311,185 @@ fn editor(ui: &mut egui::Ui, def: &mut Def) -> bool {
     ui.label("extras");
     let mut drop = None;
     for (i, e) in def.extras.iter_mut().enumerate() {
-        ui.horizontal(|ui| {
-            let name = match e.kind {
-                Kind::Inside(_) => "inside",
-                Kind::Outside(_) => "outside",
-                Kind::Yard => "yard",
-                Kind::Trough => "trough",
-            };
-            egui::ComboBox::from_id_salt(("kind", i))
-                .selected_text(name)
-                .width(70.0)
-                .show_ui(ui, |ui| {
-                    for (n, k) in [
-                        ("inside", Kind::Inside('o')),
-                        ("outside", Kind::Outside('%')),
-                        ("yard", Kind::Yard),
-                        ("trough", Kind::Trough),
-                    ] {
-                        if ui.selectable_label(n == name, n).clicked() && n != name {
-                            e.kind = k;
-                            ch = true;
-                        }
-                    }
-                });
-            if let Kind::Inside(c) | Kind::Outside(c) = &mut e.kind {
-                let mut s = c.to_string();
-                if ui
-                    .add(
-                        egui::TextEdit::singleline(&mut s)
-                            .font(egui::TextStyle::Monospace)
-                            .desired_width(28.0),
-                    )
-                    .changed()
-                    && let Some(n) = s.chars().last()
-                {
-                    *c = n;
-                    ch = true;
-                }
-            }
-            ui.label("n");
-            ch |= ui
-                .add(egui::DragValue::new(&mut e.count.0).range(0..=9))
-                .changed();
-            ch |= ui
-                .add(egui::DragValue::new(&mut e.count.1).range(0..=9))
-                .changed();
-            e.count.1 = e.count.1.max(e.count.0);
-            ui.label("%");
-            ch |= ui
-                .add(egui::DragValue::new(&mut e.chance).range(0..=100))
-                .changed();
-            if ui.small_button("x").clicked() {
-                drop = Some(i);
-            }
+        ui.push_id(("extra", i), |ui| {
+            ch |= extra_ui(ui, e, &mut drop, i);
         });
+        ui.add_space(4.0);
     }
     if let Some(i) = drop {
         def.extras.remove(i);
         ch = true;
     }
-    if ui.button("+ extra").clicked() {
-        def.extras.push(Extra {
-            kind: Kind::Inside('o'),
-            count: (1, 1),
-            chance: 100,
+    ui.horizontal(|ui| {
+        if ui.button("+ inside").clicked() {
+            def.extras.push(Extra::new(Kind::Inside, "o"));
+            ch = true;
+        }
+        if ui.button("+ outside").clicked() {
+            def.extras.push(Extra::new(Kind::Outside, "%"));
+            ch = true;
+        }
+        if ui.button("+ yard").clicked() {
+            def.extras.push(Extra::new(Kind::Yard, ""));
+            ch = true;
+        }
+    });
+    ch |= wants_ui(ui, def);
+    ch
+}
+
+/// One extra: its kind, stamp, what gathers around it, and its numbers.
+fn extra_ui(ui: &mut egui::Ui, e: &mut Extra, drop: &mut Option<usize>, i: usize) -> bool {
+    let mut ch = false;
+    ui.horizontal(|ui| {
+        let name = match e.kind {
+            Kind::Inside => "inside",
+            Kind::Outside => "outside",
+            Kind::Yard => "yard",
+        };
+        ui.strong(name);
+        if e.kind != Kind::Yard {
+            ui.label("stamp");
+            let mut s = e.stamp.join("\n");
+            if ui
+                .add(
+                    egui::TextEdit::multiline(&mut s)
+                        .font(egui::TextStyle::Monospace)
+                        .desired_rows(1)
+                        .desired_width(60.0),
+                )
+                .on_hover_text("rigid tiles, turned at random; ' ' is no tile")
+                .changed()
+            {
+                e.stamp = s.lines().map(str::to_string).collect();
+                ch = true;
+            }
+        }
+        if ui.small_button("x").clicked() {
+            *drop = Some(i);
+        }
+    });
+    ui.horizontal(|ui| {
+        ui.label("n");
+        ch |= ui
+            .add(egui::DragValue::new(&mut e.count.0).range(0..=9))
+            .changed();
+        ch |= ui
+            .add(egui::DragValue::new(&mut e.count.1).range(0..=9))
+            .changed();
+        e.count.1 = e.count.1.max(e.count.0);
+        ui.label("%");
+        ch |= ui
+            .add(egui::DragValue::new(&mut e.chance).range(0..=100))
+            .changed();
+        if e.kind == Kind::Inside {
+            ch |= ui.checkbox(&mut e.wall, "by a wall").changed();
+        }
+        if e.kind == Kind::Outside {
+            let mut on = e.near.is_some();
+            if ui.checkbox(&mut on, "near").changed() {
+                e.near = on.then_some(Target::Water);
+                ch = true;
+            }
+            if let Some(t) = &mut e.near {
+                ch |= target_ui(ui, 1000 + i, t);
+            }
+        }
+    });
+    if e.kind == Kind::Yard {
+        return ch;
+    }
+    let mut gone = None;
+    for (j, a) in e.around.iter_mut().enumerate() {
+        ui.horizontal(|ui| {
+            ui.label("   around:");
+            ch |= glyph_field(ui, &mut a.glyph);
+            ch |= ui
+                .add(egui::DragValue::new(&mut a.count.0).range(0..=8))
+                .changed();
+            ui.label("to");
+            ch |= ui
+                .add(egui::DragValue::new(&mut a.count.1).range(0..=8))
+                .changed();
+            a.count.1 = a.count.1.max(a.count.0);
+            if ui.small_button("x").clicked() {
+                gone = Some(j);
+            }
+        });
+    }
+    if let Some(j) = gone {
+        e.around.remove(j);
+        ch = true;
+    }
+    if ui
+        .small_button("   + around")
+        .on_hover_text("loose glyphs placed touching the stamp, e.g. chairs round a table")
+        .clicked()
+    {
+        e.around.push(Around {
+            glyph: 'r',
+            count: (1, 2),
         });
         ch = true;
     }
+    ch
+}
+
+/// A name for every glyph the catalogue's cores, stamps and arounds use; one name per
+/// glyph wherever it appears, so a bed is a bed in every building.
+fn names_ui(ui: &mut egui::Ui, defs: &[Def], names: &mut Names) {
+    let mut used: Vec<char> = defs
+        .iter()
+        .flat_map(|d| {
+            let core = d.core.iter().flat_map(|r| r.chars());
+            let extras = d.extras.iter().flat_map(|e| {
+                e.stamp
+                    .iter()
+                    .flat_map(|r| r.chars())
+                    .chain(e.around.iter().map(|a| a.glyph))
+                    .collect::<Vec<_>>()
+            });
+            core.chain(extras).collect::<Vec<_>>()
+        })
+        .filter(|c| !matches!(c, ' ' | '.'))
+        .collect();
+    used.sort();
+    used.dedup();
+    egui::Grid::new("names").num_columns(2).show(ui, |ui| {
+        for c in used {
+            ui.monospace(c.to_string());
+            let n = names.entry(c).or_default();
+            ui.add(
+                egui::TextEdit::singleline(n)
+                    .hint_text("unnamed")
+                    .desired_width(160.0),
+            );
+            ui.end_row();
+        }
+    });
+    names.retain(|_, n| !n.is_empty());
+}
+
+fn glyph_field(ui: &mut egui::Ui, c: &mut char) -> bool {
+    let mut s = c.to_string();
+    let changed = ui
+        .add(
+            egui::TextEdit::singleline(&mut s)
+                .font(egui::TextStyle::Monospace)
+                .desired_width(28.0),
+        )
+        .changed();
+    match s.chars().last() {
+        Some(n) if changed && n != *c => {
+            *c = n;
+            true
+        }
+        _ => false,
+    }
+}
+
+fn wants_ui(ui: &mut egui::Ui, def: &mut Def) -> bool {
+    let mut ch = false;
     ui.separator();
     ui.label("wants (scores, never rules)");
     let mut drop = None;
@@ -422,8 +543,9 @@ impl eframe::App for App {
                     self.save();
                 }
                 if ui.button("reload catalogue").clicked() {
-                    let (d, m) = load();
-                    self.defs = d;
+                    let (cat, m) = load();
+                    self.defs = cat.buildings;
+                    self.names = cat.names;
                     self.sel = 0;
                     self.log.push(m);
                     self.regen();
@@ -491,6 +613,10 @@ impl App {
                 if let Some(def) = self.defs.get_mut(self.sel) {
                     regen |= editor(ui, def);
                 }
+                ui.separator();
+                egui::CollapsingHeader::new("glyph names (whole catalogue)")
+                    .default_open(true)
+                    .show(ui, |ui| names_ui(ui, &self.defs, &mut self.names));
             });
         });
         egui::CentralPanel::default().show(ui, |ui| {
@@ -512,7 +638,7 @@ impl App {
                 ui.horizontal_wrapped(|ui| {
                     for p in &self.previews {
                         ui.vertical(|ui| {
-                            draw(ui, p, self.grid);
+                            draw(ui, p, self.grid, &self.names);
                             let notes = p
                                 .placed
                                 .first()
@@ -590,14 +716,14 @@ impl App {
             match self.hover.filter(|p| self.camp.land.inside(*p)) {
                 Some(h) => {
                     let (c, look) = &self.camp.grid()[self.camp.land.idx(h)];
-                    ui.label(format!("cell {h:?}: {}", name(*c, look)));
+                    ui.label(format!("cell {h:?}: {}", name(*c, look, &self.names)));
                 }
                 None => {
                     ui.label(" ");
                 }
             }
             egui::ScrollArea::both().show(ui, |ui| {
-                let (clicked, hovered) = draw(ui, &self.camp, self.grid);
+                let (clicked, hovered) = draw(ui, &self.camp, self.grid, &self.names);
                 self.hover = hovered;
                 if let (Some(p), Some(def)) = (clicked, self.defs.get(self.sel)) {
                     let msg = self.camp.add(def, Some(p));
@@ -639,7 +765,8 @@ mod tests {
     /// Every building in the catalogue lands on every test site, and none is forced.
     #[test]
     fn one_of_each_fits() {
-        let (defs, msg) = load();
+        let (cat, msg) = load();
+        let defs = cat.buildings;
         assert!(msg.starts_with("loaded"), "{msg}");
         for seed in 1..=8 {
             let mut camp = Camp::new(Land::camp(seed), seed);
@@ -653,7 +780,7 @@ mod tests {
     /// A smithy that gets a yard opens onto it: some open side touches the yard's ground.
     #[test]
     fn the_open_side_faces_the_yard() {
-        let (defs, _) = load();
+        let defs = load().0.buildings;
         let Some(smithy) = defs.iter().find(|d| d.name == "smithy") else {
             panic!("no smithy in the catalogue");
         };
@@ -677,15 +804,36 @@ mod tests {
     /// Every glyph a placed building shows has a name for the hover.
     #[test]
     fn every_glyph_is_named() {
-        let (defs, _) = load();
+        let cat = load().0;
         for seed in 1..=8 {
             let mut camp = Camp::new(Land::camp(seed), seed);
-            for d in &defs {
+            for d in &cat.buildings {
                 camp.add(d, None);
             }
             for (c, look) in camp.grid() {
-                let n = name(c, &look);
+                let n = name(c, &look, &cat.names);
                 assert!(!n.starts_with("unnamed"), "seed {seed}: {n}");
+            }
+        }
+    }
+
+    /// No chair stands alone: every 'r' touches an 'o' (they come only from a table's around).
+    #[test]
+    fn every_chair_is_at_a_table() {
+        let cat = load().0;
+        for seed in 1..=8 {
+            let mut camp = Camp::new(Land::camp(seed), seed);
+            for d in &cat.buildings {
+                camp.add(d, None);
+            }
+            for pl in &camp.placed {
+                let cells = &pl.shape.cells;
+                for (p, _) in cells.iter().filter(|(_, c)| **c == 'r') {
+                    let at_table = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+                        .iter()
+                        .any(|d| cells.get(&(p.0 + d.0, p.1 + d.1)) == Some(&'o'));
+                    assert!(at_table, "seed {seed}: a chair at {p:?} in the {}", pl.def);
+                }
             }
         }
     }
@@ -693,7 +841,7 @@ mod tests {
     /// A building forced onto a click covers that cell.
     #[test]
     fn forcing_covers_the_click() {
-        let (defs, _) = load();
+        let defs = load().0.buildings;
         let mut camp = Camp::new(Land::camp(3), 3);
         camp.add(&defs[0], Some((40, 15)));
         assert!(camp.placed[0].shape.cells.contains_key(&(40, 15)) || camp.placed[0].forced);
