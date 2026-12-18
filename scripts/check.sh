@@ -115,6 +115,7 @@ want() { [[ -n ${selected[$1]:-} ]]; }
 work=$(mktemp -d)
 trap 'kill $(jobs -p) 2>/dev/null || true; rm -rf "$work"' EXIT
 started=()
+declare -A pids=()
 run() {
   local name=$1
   shift
@@ -125,6 +126,7 @@ run() {
     if "$@" >"$work/$name.out" 2>&1; then rc=0; else rc=1; fi
     echo "$rc $((SECONDS - began))" >"$work/$name.rc"
   ) &
+  pids[$name]=$!
 }
 report() {
   wait
@@ -337,6 +339,9 @@ run_tests() {
     fi
   done
 }
+# Clippy and the tests both compile the workspace: side by side they fight over the cores and the
+# target lock, so the tests start once clippy is done (its subshell always exits 0).
+[[ -z ${pids[clippy]:-} ]] || wait "${pids[clippy]}"
 run test     run_tests
 # Game tests may not pin the shipped numbers: they run again on a copy with the numbers moved.
 run nudge    scripts/nudge.sh
