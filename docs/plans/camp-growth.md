@@ -3,7 +3,7 @@ permalink: roguelike/plans/camp-growth
 title: camp-growth
 type: plan
 status: open
-open_slices: 6
+open_slices: 5
 ---
 
 # Plan: camp growth
@@ -55,7 +55,7 @@ Writes: `game/src/camp/` (from `game/src/camp.rs`: `mod.rs`, `scene.rs`, `site.r
 
 Done when: the tests pass, the camp shot is updated and seen, `scripts/check.sh` is green, the slice is marked done and committed.
 
-### 2. Lots and the wear field — open (development)
+### 2. Lots and the wear field — done (development)
 
 Needs: 1
 Task: T71
