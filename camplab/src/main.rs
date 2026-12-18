@@ -78,6 +78,7 @@ struct App {
     mode: Mode,
     defs: Vec<Def>,
     names: Names,
+    clear: BTreeMap<char, i32>,
     sel: usize,
     seed: u64,
     variants: usize,
@@ -92,6 +93,7 @@ struct App {
 fn load() -> (Catalogue, String) {
     let blank = || Catalogue {
         names: Names::new(),
+        clear: BTreeMap::new(),
         buildings: vec![Def::blank()],
     };
     match std::fs::read_to_string(CATALOGUE).map(|s| ron::from_str::<Catalogue>(&s)) {
@@ -108,6 +110,7 @@ impl App {
             mode: Mode::Buildings,
             defs: cat.buildings,
             names: cat.names,
+            clear: cat.clear,
             sel: 0,
             seed: 1,
             variants: 4,
@@ -129,6 +132,7 @@ impl App {
         self.previews = (0..self.variants as u64)
             .map(|i| {
                 let mut c = Camp::new(Land::preview(), self.seed * 1000 + i);
+                c.clear = self.clear.clone();
                 let msg = c.add(def, None);
                 if i == 0 {
                     self.log.push(msg);
@@ -142,6 +146,7 @@ impl App {
         let pretty = ron::ser::PrettyConfig::default();
         let cat = Catalogue {
             names: self.names.clone(),
+            clear: self.clear.clone(),
             buildings: self.defs.clone(),
         };
         let msg = match ron::ser::to_string_pretty(&cat, pretty) {
@@ -435,9 +440,55 @@ fn extra_ui(ui: &mut egui::Ui, e: &mut Extra, drop: &mut Option<usize>, i: usize
     ch
 }
 
-/// A name for every glyph the catalogue's cores, stamps and arounds use; one name per
-/// glyph wherever it appears, so a bed is a bed in every building.
-fn names_ui(ui: &mut egui::Ui, defs: &[Def], names: &mut Names) {
+const EXPORTS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/exports");
+
+/// Writes a camp or preview as text: the grid, what each glyph in it is, and the notes.
+/// Text, not an image: exact glyphs, cheap to read, and diffable.
+fn export_camp(camp: &Camp, names: &Names, label: &str) -> String {
+    let cells = camp.grid();
+    let mut out = format!("# camplab export: {label}\n\n");
+    for row in cells.chunks(camp.land.w as usize) {
+        out.extend(row.iter().map(|c| c.0));
+        out.push('\n');
+    }
+    let mut legend: BTreeMap<String, Vec<char>> = BTreeMap::new();
+    for (c, look) in &cells {
+        let glyphs = legend.entry(name(*c, look, names)).or_default();
+        if !glyphs.contains(c) {
+            glyphs.push(*c);
+        }
+    }
+    out.push_str("\nlegend:\n");
+    for (n, gs) in legend {
+        out.push_str(&format!("  {} {n}\n", gs.iter().collect::<String>()));
+    }
+    out.push_str("\nbuildings:\n");
+    for pl in &camp.placed {
+        let at = pl.at.map(|a| format!(" at {a:?}")).unwrap_or_default();
+        let forced = if pl.forced { " (forced)" } else { "" };
+        let notes = if pl.shape.notes.is_empty() {
+            String::new()
+        } else {
+            format!(": {}", pl.shape.notes.join(", "))
+        };
+        out.push_str(&format!("  {}{at}{forced}{notes}\n", pl.def));
+    }
+    let path = format!("{EXPORTS}/{label}.txt");
+    match std::fs::create_dir_all(EXPORTS).and_then(|()| std::fs::write(&path, out)) {
+        Ok(()) => format!("exported camplab/exports/{label}.txt"),
+        Err(e) => format!("export: {e}"),
+    }
+}
+
+/// A name and a keep-clear distance for every glyph the catalogue's cores, stamps and
+/// arounds use; one per glyph wherever it appears, so a bed is a bed in every building.
+fn names_ui(
+    ui: &mut egui::Ui,
+    defs: &[Def],
+    names: &mut Names,
+    clear: &mut BTreeMap<char, i32>,
+) -> bool {
+    let mut ch = false;
     let mut used: Vec<char> = defs
         .iter()
         .flat_map(|d| {
@@ -455,19 +506,28 @@ fn names_ui(ui: &mut egui::Ui, defs: &[Def], names: &mut Names) {
         .collect();
     used.sort();
     used.dedup();
-    egui::Grid::new("names").num_columns(2).show(ui, |ui| {
+    egui::Grid::new("names").num_columns(3).show(ui, |ui| {
+        ui.label("");
+        ui.label("name");
+        ui.label("keep clear")
+            .on_hover_text("tiles round it no furniture may take, in every building (a fire: 1)");
+        ui.end_row();
         for c in used {
             ui.monospace(c.to_string());
             let n = names.entry(c).or_default();
             ui.add(
                 egui::TextEdit::singleline(n)
                     .hint_text("unnamed")
-                    .desired_width(160.0),
+                    .desired_width(140.0),
             );
+            let k = clear.entry(c).or_default();
+            ch |= ui.add(egui::DragValue::new(k).range(0..=3)).changed();
             ui.end_row();
         }
     });
     names.retain(|_, n| !n.is_empty());
+    clear.retain(|_, k| *k > 0);
+    ch
 }
 
 fn glyph_field(ui: &mut egui::Ui, c: &mut char) -> bool {
@@ -546,6 +606,7 @@ impl eframe::App for App {
                     let (cat, m) = load();
                     self.defs = cat.buildings;
                     self.names = cat.names;
+                    self.clear = cat.clear;
                     self.sel = 0;
                     self.log.push(m);
                     self.regen();
@@ -616,7 +677,9 @@ impl App {
                 ui.separator();
                 egui::CollapsingHeader::new("glyph names (whole catalogue)")
                     .default_open(true)
-                    .show(ui, |ui| names_ui(ui, &self.defs, &mut self.names));
+                    .show(ui, |ui| {
+                        regen |= names_ui(ui, &self.defs, &mut self.names, &mut self.clear)
+                    });
             });
         });
         egui::CentralPanel::default().show(ui, |ui| {
@@ -633,22 +696,42 @@ impl App {
                     .changed();
                 ui.label("plot: cliff north, pool east, road south");
             });
-            // Vertical only: a horizontal scroll gives the row endless width, so it never wraps.
+            // Rows laid out by hand: horizontal_wrapped never wrapped these tall blocks.
+            let (cw, _, _) = self.grid.cell();
+            let block = Land::preview().w as f32 * cw + 16.0;
+            let cols = ((ui.available_width() / block) as usize).max(1);
+            let mut export = None;
             egui::ScrollArea::vertical().show(ui, |ui| {
-                ui.horizontal_wrapped(|ui| {
-                    for p in &self.previews {
-                        ui.vertical(|ui| {
-                            draw(ui, p, self.grid, &self.names);
-                            let notes = p
-                                .placed
-                                .first()
-                                .map(|pl| pl.shape.notes.join(", "))
-                                .unwrap_or_else(|| "did not fit".into());
-                            ui.small(notes);
-                        });
-                    }
-                });
+                for (r, row) in self.previews.chunks(cols).enumerate() {
+                    ui.horizontal(|ui| {
+                        for (k, p) in row.iter().enumerate() {
+                            ui.vertical(|ui| {
+                                draw(ui, p, self.grid, &self.names);
+                                ui.horizontal(|ui| {
+                                    if ui.small_button("export").clicked() {
+                                        export = Some(r * cols + k);
+                                    }
+                                    let notes = p
+                                        .placed
+                                        .first()
+                                        .map(|pl| pl.shape.notes.join(", "))
+                                        .unwrap_or_else(|| "did not fit".into());
+                                    ui.small(notes);
+                                });
+                            });
+                        }
+                    });
+                }
             });
+            if let Some(i) = export {
+                let name = self
+                    .defs
+                    .get(self.sel)
+                    .map_or("building", |d| d.name.as_str());
+                let label = format!("{name}-seed{}", self.seed * 1000 + i as u64);
+                let msg = export_camp(&self.previews[i], &self.names, &label);
+                self.log.push(msg);
+            }
         });
         if regen {
             self.regen();
@@ -656,6 +739,7 @@ impl App {
     }
 
     fn camp_mode(&mut self, ui: &mut egui::Ui) {
+        self.camp.clear = self.clear.clone();
         egui::Panel::left("campcat")
             .exact_size(260.0)
             .show(ui, |ui| {
@@ -693,6 +777,11 @@ impl App {
                     }
                 });
                 ui.label(format!("land seed {}", self.land_seed));
+                if ui.button("export camp").clicked() {
+                    let label = format!("camp-land{}", self.land_seed);
+                    let msg = export_camp(&self.camp, &self.names, &label);
+                    self.log.push(msg);
+                }
                 ui.separator();
                 ui.label("placed");
                 let mut drop = None;
@@ -836,6 +925,135 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// No land shows inside a building: every tile in its bounds that is not the building's
+    /// is reached from outside the bounds without crossing the building.
+    #[test]
+    fn no_land_inside_a_building() {
+        let cat = load().0;
+        for d in &cat.buildings {
+            for seed in 0..60 {
+                let mut c = Camp::new(Land::preview(), seed);
+                c.clear = cat.clear.clone();
+                c.add(d, None);
+                let Some(pl) = c.placed.first() else { continue };
+                let cells = &pl.shape.cells;
+                let xs = cells.keys().map(|p| p.0);
+                let ys = cells.keys().map(|p| p.1);
+                let (x0, x1) = (xs.clone().min().unwrap_or(0) - 1, xs.max().unwrap_or(0) + 1);
+                let (y0, y1) = (ys.clone().min().unwrap_or(0) - 1, ys.max().unwrap_or(0) + 1);
+                let mut seen = std::collections::BTreeSet::from([(x0, y0)]);
+                let mut q = vec![(x0, y0)];
+                while let Some(p) = q.pop() {
+                    for d in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                        let n = (p.0 + d.0, p.1 + d.1);
+                        if n.0 < x0 || n.0 > x1 || n.1 < y0 || n.1 > y1 {
+                            continue;
+                        }
+                        if !cells.contains_key(&n) && seen.insert(n) {
+                            q.push(n);
+                        }
+                    }
+                }
+                for y in y0..=y1 {
+                    for x in x0..=x1 {
+                        let p = (x, y);
+                        if !(cells.contains_key(&p) || seen.contains(&p)) {
+                            let mut pic = String::new();
+                            for yy in y0..=y1 {
+                                for xx in x0..=x1 {
+                                    pic.push(if (xx, yy) == p {
+                                        '@'
+                                    } else {
+                                        *cells.get(&(xx, yy)).unwrap_or(&' ')
+                                    });
+                                }
+                                pic.push('|');
+                            }
+                            panic!("{} seed {seed}: land shut in at {p:?}: {pic}", d.name);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// No furniture stands within a fire's keep-clear distance.
+    #[test]
+    fn nothing_crowds_the_fire() {
+        let cat = load().0;
+        let reach = cat.clear.get(&'^').copied().unwrap_or(0);
+        assert!(reach > 0, "the catalogue keeps nothing clear of fire");
+        for d in &cat.buildings {
+            for seed in 0..30 {
+                let mut c = Camp::new(Land::preview(), seed);
+                c.clear = cat.clear.clone();
+                c.add(d, None);
+                let Some(pl) = c.placed.first() else { continue };
+                let cells = &pl.shape.cells;
+                let core: Vec<char> = d.core.concat().chars().collect();
+                for (f, _) in cells.iter().filter(|(_, c)| **c == '^') {
+                    for (p, g) in cells {
+                        let near = (p.0 - f.0).abs().max((p.1 - f.1).abs()) <= reach;
+                        let furniture = !matches!(g, '.' | '#' | '\'' | '+' | ':' | ',' | '^');
+                        // The core is stamped whole; its own tiles may sit together.
+                        if near && furniture && !core.contains(g) {
+                            panic!(
+                                "{} seed {seed}: '{g}' at {p:?} by the fire at {f:?}",
+                                d.name
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// The core stands against a real wall, never only against the open side.
+    #[test]
+    fn the_core_is_against_a_wall() {
+        let cat = load().0;
+        let Some(smithy) = cat.buildings.iter().find(|d| d.name == "smithy") else {
+            panic!("no smithy");
+        };
+        for seed in 0..40 {
+            let mut c = Camp::new(Land::preview(), seed);
+            c.add(smithy, None);
+            let Some(pl) = c.placed.first() else { continue };
+            let cells = &pl.shape.cells;
+            let walled = cells
+                .iter()
+                .filter(|(_, g)| matches!(g, '^' | '&'))
+                .any(|(p, _)| {
+                    [(1, 0), (-1, 0), (0, 1), (0, -1)]
+                        .iter()
+                        .any(|d| cells.get(&(p.0 + d.0, p.1 + d.1)) == Some(&'#'))
+                });
+            assert!(walled, "seed {seed}: the forge leans on nothing");
+        }
+    }
+
+    /// The alehouse fits at least one long bed in most generations.
+    #[test]
+    fn the_alehouse_gets_its_beds() {
+        let cat = load().0;
+        let Some(ale) = cat.buildings.iter().find(|d| d.name == "alehouse") else {
+            panic!("no alehouse");
+        };
+        let mut with = 0;
+        for seed in 0..30 {
+            let mut c = Camp::new(Land::preview(), seed);
+            c.clear = cat.clear.clone();
+            c.add(ale, None);
+            if c.placed
+                .first()
+                .is_some_and(|pl| pl.shape.cells.values().any(|g| *g == 'b'))
+            {
+                with += 1;
+            }
+        }
+        assert!(with >= 24, "only {with} of 30 alehouses have a bed");
     }
 
     /// A building forced onto a click covers that cell.

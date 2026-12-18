@@ -86,6 +86,10 @@ impl Extra {
 pub struct Catalogue {
     #[serde(default)]
     pub names: BTreeMap<char, String>,
+    /// Tiles round a glyph that no furniture may take (a fire's 1): the hazard says it once,
+    /// and every piece in every building keeps away.
+    #[serde(default)]
+    pub clear: BTreeMap<char, i32>,
     pub buildings: Vec<Def>,
 }
 
@@ -114,6 +118,9 @@ fn stamp_cells(rows: &[String], rot: u32) -> Vec<(P, char)> {
     v
 }
 
+/// Whether glyph `c` may go at `p` on this map.
+type Allows<'a> = dyn Fn(&BTreeMap<P, char>, P, char) -> bool + 'a;
+
 /// Gathers `e.around` on tiles touching `stamp` that `ok` allows, one at a time, each kept
 /// only if `keep` still holds. False if some glyph got fewer than its minimum.
 fn gather(
@@ -121,7 +128,7 @@ fn gather(
     stamp: &[(P, char)],
     e: &Extra,
     rng: &mut Pcg64,
-    ok: &dyn Fn(&BTreeMap<P, char>, P) -> bool,
+    ok: &Allows<'_>,
     keep: &dyn Fn(&BTreeMap<P, char>) -> bool,
 ) -> bool {
     for a in &e.around {
@@ -131,19 +138,24 @@ fn gather(
             let mut cands: Vec<P> = stamp
                 .iter()
                 .flat_map(|(p, _)| SIDES.map(|s| add(*p, s.d())))
-                .filter(|p| ok(map, *p))
+                .filter(|p| ok(map, *p, a.glyph))
                 .collect();
             cands.sort();
             cands.dedup();
             let mut placed = false;
             while !cands.is_empty() {
                 let p = cands.remove(rng.random_range(0..cands.len()));
-                map.insert(p, a.glyph);
+                // Undo by putting back what was there: removing it left a hole in the
+                // floor, which showed the land (grass inside the inn).
+                let was = map.insert(p, a.glyph);
                 if keep(map) {
                     placed = true;
                     break;
                 }
-                map.remove(&p);
+                match was {
+                    Some(c) => map.insert(p, c),
+                    None => map.remove(&p),
+                };
             }
             if !placed {
                 break;
@@ -445,7 +457,32 @@ struct Ctx<'a> {
     occ: &'a [bool],
     /// Distance maps for the `near` targets of the building's extras.
     dists: &'a [(Target, Vec<i32>)],
+    clear: &'a BTreeMap<char, i32>,
     force: bool,
+}
+
+/// Whether glyph `c` at `p` crowds a hazard, either way round: within the larger of the two
+/// glyphs' keep-clear distances. Floors, walls, doors and the piece's own tiles never count.
+fn crowds(m: &BTreeMap<P, char>, p: P, c: char, own: &[P], clear: &BTreeMap<char, i32>) -> bool {
+    let quiet = |g: char| matches!(g, '.' | '#' | '\'' | '+');
+    let reach = clear.values().copied().max().unwrap_or(0);
+    let mine = clear.get(&c).copied().unwrap_or(0);
+    for dy in -reach..=reach {
+        for dx in -reach..=reach {
+            let q = (p.0 + dx, p.1 + dy);
+            if q == p || own.contains(&q) {
+                continue;
+            }
+            let Some(&g) = m.get(&q) else { continue };
+            if quiet(g) {
+                continue;
+            }
+            if dx.abs().max(dy.abs()) <= mine.max(clear.get(&g).copied().unwrap_or(0)) {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 impl Ctx<'_> {
@@ -465,13 +502,12 @@ fn reachable(b: &BTreeMap<P, char>, start: P) -> bool {
     if b.get(&start) != Some(&'.') {
         return false;
     }
-    let mut seen = vec![start];
+    let mut seen = std::collections::BTreeSet::from([start]);
     let mut q = VecDeque::from([start]);
     while let Some(p) = q.pop_front() {
         for s in SIDES {
             let n = add(p, s.d());
-            if b.get(&n) == Some(&'.') && !seen.contains(&n) {
-                seen.push(n);
+            if b.get(&n) == Some(&'.') && seen.insert(n) {
                 q.push_back(n);
             }
         }
@@ -481,6 +517,33 @@ fn reachable(b: &BTreeMap<P, char>, start: P) -> bool {
         '#' | '\'' | '+' => true,
         _ => SIDES.iter().any(|s| seen.contains(&add(*p, s.d()))),
     })
+}
+
+/// Whether some tile in the bounds (plus a margin) is not the building's and cannot reach
+/// the margin without crossing it: land shut in, which shows as grass inside.
+fn shuts_in(m: &BTreeMap<P, char>) -> bool {
+    let xs = m.keys().map(|p| p.0);
+    let ys = m.keys().map(|p| p.1);
+    let (x0, x1) = (xs.clone().min().unwrap_or(0) - 1, xs.max().unwrap_or(0) + 1);
+    let (y0, y1) = (ys.clone().min().unwrap_or(0) - 1, ys.max().unwrap_or(0) + 1);
+    let mut seen = std::collections::BTreeSet::from([(x0, y0)]);
+    let mut q = vec![(x0, y0)];
+    while let Some(p) = q.pop() {
+        for s in SIDES {
+            let n = add(p, s.d());
+            if n.0 >= x0
+                && n.0 <= x1
+                && n.1 >= y0
+                && n.1 <= y1
+                && !m.contains_key(&n)
+                && seen.insert(n)
+            {
+                q.push(n);
+            }
+        }
+    }
+    let area = ((x1 - x0 + 1) * (y1 - y0 + 1)) as usize;
+    seen.len() + m.len() < area
 }
 
 /// The cells of a yard `depth` deep on side `s` of the shell's bounds, and its gate.
@@ -662,10 +725,7 @@ fn build(def: &Def, rng: &mut Pcg64, origin: P, toward: Side, ctx: &Ctx) -> Opti
                         if b.get(&p) != Some(&'.') || p == door_in {
                             ok = false;
                         }
-                        if SIDES
-                            .iter()
-                            .any(|s| matches!(b.get(&add(p, s.d())), Some('#') | Some('\'')))
-                        {
+                        if SIDES.iter().any(|s| b.get(&add(p, s.d())) == Some(&'#')) {
                             against = true;
                         }
                     }
@@ -698,25 +758,39 @@ fn build(def: &Def, rng: &mut Pcg64, origin: P, toward: Side, ctx: &Ctx) -> Opti
     let free_floor = |m: &BTreeMap<P, char>, p: P| {
         m.get(&p) == Some(&'.') && p != door_in && !reserved.contains(&p)
     };
-    for e in &def.extras {
-        if e.kind != Kind::Inside || rng.random_range(0..100) >= e.chance {
+    // Pieces that need a wall go first: once tables and chairs fill the floor, no wall is
+    // left that a long bed can stand against and still leave every tile reached.
+    let mut inside_pieces: Vec<&Extra> = def
+        .extras
+        .iter()
+        .filter(|e| e.kind == Kind::Inside)
+        .collect();
+    inside_pieces.sort_by_key(|e| !e.wall);
+    for e in inside_pieces {
+        if rng.random_range(0..100) >= e.chance {
             continue;
         }
         let n = rng.random_range(e.count.0..=e.count.1.max(e.count.0));
         for _ in 0..n {
-            let floors: Vec<P> = b
+            // Every floor and turn, in random order, until one fits: a few random tries
+            // missed the one wall a long bed fits against.
+            let mut options: Vec<(P, u32)> = b
                 .iter()
                 .filter(|(p, _)| free_floor(&b, **p))
-                .map(|(p, _)| *p)
+                .flat_map(|(p, _)| (0..4).map(move |r| (*p, r)))
                 .collect();
             let mut placed = false;
-            for _ in 0..30 {
-                let Some(at) = pick(rng, &floors) else { break };
-                let cells: Vec<(P, char)> = stamp_cells(&e.stamp, rng.random_range(0..4))
+            while !options.is_empty() {
+                let (at, rot) = options.swap_remove(rng.random_range(0..options.len()));
+                let cells: Vec<(P, char)> = stamp_cells(&e.stamp, rot)
                     .into_iter()
                     .map(|(p, c)| (add(at, p), c))
                     .collect();
-                if !cells.iter().all(|(p, _)| free_floor(&b, *p)) {
+                let own: Vec<P> = cells.iter().map(|(p, _)| *p).collect();
+                if !cells
+                    .iter()
+                    .all(|(p, c)| free_floor(&b, *p) && !crowds(&b, *p, *c, &own, ctx.clear))
+                {
                     continue;
                 }
                 if e.wall
@@ -731,9 +805,10 @@ fn build(def: &Def, rng: &mut Pcg64, origin: P, toward: Side, ctx: &Ctx) -> Opti
                 if !reachable(&trial, door_in) {
                     continue;
                 }
-                if !gather(&mut trial, &cells, e, rng, &|m, p| free_floor(m, p), &|m| {
-                    reachable(m, door_in)
-                }) {
+                let ok = |m: &BTreeMap<P, char>, p: P, c: char| {
+                    free_floor(m, p) && !crowds(m, p, c, &[], ctx.clear)
+                };
+                if !gather(&mut trial, &cells, e, rng, &ok, &|m| reachable(m, door_in)) {
                     continue;
                 }
                 b = trial;
@@ -810,8 +885,13 @@ fn build(def: &Def, rng: &mut Pcg64, origin: P, toward: Side, ctx: &Ctx) -> Opti
                         let cells = options[rng.random_range(0..options.len())];
                         let mut trial = out.clone();
                         trial.extend(cells.iter().copied());
-                        let ok = |m: &BTreeMap<P, char>, p: P| !blocked(p, m);
-                        if gather(&mut trial, cells, e, rng, &ok, &|_| true) {
+                        let ok = |m: &BTreeMap<P, char>, p: P, _: char| !blocked(p, m);
+                        let open = |m: &BTreeMap<P, char>| {
+                            let mut all = b.clone();
+                            all.extend(m.iter().map(|(p, c)| (*p, *c)));
+                            !shuts_in(&all)
+                        };
+                        if open(&trial) && gather(&mut trial, cells, e, rng, &ok, &open) {
                             out = trial;
                             placed = true;
                             break;
@@ -880,6 +960,8 @@ pub struct Camp {
     pub land: Land,
     pub placed: Vec<Placed>,
     pub seed: u64,
+    /// The catalogue's keep-clear distances, set by whoever adds buildings.
+    pub clear: BTreeMap<char, i32>,
     paths: Vec<bool>,
 }
 
@@ -890,6 +972,7 @@ impl Camp {
             land,
             placed: Vec::new(),
             seed,
+            clear: BTreeMap::new(),
             paths: vec![false; n],
         }
     }
@@ -1044,6 +1127,7 @@ impl Camp {
             land: &self.land,
             occ: &occ,
             dists: &dists,
+            clear: &self.clear,
             force: false,
         };
         let tries = if at.is_some() { 150 } else { 500 };

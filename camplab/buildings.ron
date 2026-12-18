@@ -20,6 +20,9 @@
         '|': "post",
         'u': "trough",
     },
+    clear: {
+        '^': 1,
+    },
     buildings: [
         (
             name: "alehouse",
