@@ -8,8 +8,66 @@ use eframe::egui::{self, Color32, FontId, Pos2, Rect, Sense, Vec2};
 use layout::{Camp, Def, Extra, Kind, Land, Look, Target, Terrain, Want};
 
 const CATALOGUE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/buildings.ron");
-const CW: f32 = 10.0;
-const CH: f32 = 18.0;
+/// The gui's bundled font, so the gui grid looks as the game will.
+const FONT: &[u8] = include_bytes!("../../gui/assets/JuliaMono-Regular.ttf");
+
+/// How a cell is drawn: a terminal's tall cell, or the gui's square 18 pt tile
+/// (`gui/src/map_view.rs`, `TILE`).
+#[derive(Clone, Copy, PartialEq)]
+enum Grid {
+    Terminal,
+    Gui,
+}
+
+impl Grid {
+    fn cell(self) -> (f32, f32, FontId) {
+        match self {
+            Grid::Terminal => (10.0, 18.0, FontId::monospace(15.0)),
+            Grid::Gui => (
+                18.0,
+                18.0,
+                FontId::new(18.0, egui::FontFamily::Name("julia".into())),
+            ),
+        }
+    }
+}
+
+/// What a glyph is, for the hover. A glyph not listed shows as unnamed.
+fn name(c: char, look: &Look) -> String {
+    let s = match look {
+        Look::Path => "worn path",
+        Look::Land(t) => match t {
+            Terrain::Rock => "rock",
+            Terrain::Grass => "grass",
+            Terrain::Ground => "bare ground",
+            Terrain::Water => "water",
+            Terrain::Road => "road",
+            Terrain::Entrance => "dungeon entrance",
+            Terrain::Tree => "tree",
+        },
+        Look::Building { .. } => match c {
+            '#' => "wall",
+            '.' => "floor",
+            '+' => "door",
+            '\'' => "open side",
+            ':' => "fence",
+            ',' => "yard",
+            '^' => "fire",
+            '&' => "anvil",
+            '-' => "counter",
+            'o' => "table",
+            'b' => "bed",
+            'n' => "oven",
+            '*' => "candle",
+            '_' => "altar",
+            '%' => "barrel",
+            '|' => "post",
+            'u' => "trough",
+            _ => return format!("unnamed '{c}'"),
+        },
+    };
+    s.to_string()
+}
 
 #[derive(PartialEq)]
 enum Mode {
@@ -28,6 +86,7 @@ struct App {
     land_seed: u64,
     log: Vec<String>,
     hover: Option<(i32, i32)>,
+    grid: Grid,
 }
 
 fn load() -> (Vec<Def>, String) {
@@ -52,6 +111,7 @@ impl App {
             land_seed: 7,
             log: vec![msg],
             hover: None,
+            grid: Grid::Gui,
         };
         app.regen();
         app
@@ -111,20 +171,22 @@ fn colour(c: char, look: &Look) -> Color32 {
     }
 }
 
-/// Draws a camp as text cells; returns the cell under a click and the hovered cell.
 type Cell = Option<(i32, i32)>;
 
-fn draw(ui: &mut egui::Ui, camp: &Camp) -> (Cell, Cell) {
-    let size = Vec2::new(camp.land.w as f32 * CW, camp.land.h as f32 * CH);
+/// Draws a camp as text cells; returns the cell under a click and the hovered cell, and
+/// names the hovered glyph in a tooltip.
+fn draw(ui: &mut egui::Ui, camp: &Camp, grid: Grid) -> (Cell, Cell) {
+    let (cw, ch, font) = grid.cell();
+    let size = Vec2::new(camp.land.w as f32 * cw, camp.land.h as f32 * ch);
     let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
     let painter = ui.painter_at(rect);
     painter.rect_filled(rect, 0.0, Color32::from_rgb(12, 12, 14));
-    let font = FontId::monospace(15.0);
-    for (i, (c, look)) in camp.grid().iter().enumerate() {
+    let cells = camp.grid();
+    for (i, (c, look)) in cells.iter().enumerate() {
         let (x, y) = (i as i32 % camp.land.w, i as i32 / camp.land.w);
         let at = Pos2::new(
-            rect.min.x + x as f32 * CW + CW / 2.0,
-            rect.min.y + y as f32 * CH + CH / 2.0,
+            rect.min.x + x as f32 * cw + cw / 2.0,
+            rect.min.y + y as f32 * ch + ch / 2.0,
         );
         painter.text(
             at,
@@ -136,16 +198,23 @@ fn draw(ui: &mut egui::Ui, camp: &Camp) -> (Cell, Cell) {
     }
     let cell = |p: Pos2| {
         let v = p - rect.min;
-        (v.x as i32 / CW as i32, (v.y / CH) as i32)
+        ((v.x / cw) as i32, (v.y / ch) as i32)
     };
     let hovered = resp.hover_pos().map(cell);
     if let Some((x, y)) = hovered {
         let r = Rect::from_min_size(
-            Pos2::new(rect.min.x + x as f32 * CW, rect.min.y + y as f32 * CH),
-            Vec2::new(CW, CH),
+            Pos2::new(rect.min.x + x as f32 * cw, rect.min.y + y as f32 * ch),
+            Vec2::new(cw, ch),
         );
         painter.rect_stroke(r, 0.0, (1.0, Color32::YELLOW), egui::StrokeKind::Inside);
     }
+    let resp = match hovered.filter(|p| camp.land.inside(*p)) {
+        Some(p) => {
+            let (c, look) = &cells[camp.land.idx(p)];
+            resp.on_hover_text_at_pointer(name(*c, look))
+        }
+        None => resp,
+    };
     let clicked = resp
         .clicked()
         .then(|| resp.interact_pointer_pos().map(cell))
@@ -259,7 +328,11 @@ fn editor(ui: &mut egui::Ui, def: &mut Def) -> bool {
             if let Kind::Inside(c) | Kind::Outside(c) = &mut e.kind {
                 let mut s = c.to_string();
                 if ui
-                    .add(egui::TextEdit::singleline(&mut s).desired_width(14.0))
+                    .add(
+                        egui::TextEdit::singleline(&mut s)
+                            .font(egui::TextStyle::Monospace)
+                            .desired_width(28.0),
+                    )
                     .changed()
                     && let Some(n) = s.chars().last()
                 {
@@ -340,6 +413,10 @@ impl eframe::App for App {
             ui.horizontal(|ui| {
                 ui.selectable_value(&mut self.mode, Mode::Buildings, "Buildings");
                 ui.selectable_value(&mut self.mode, Mode::Camp, "Camp");
+                ui.separator();
+                ui.label("grid");
+                ui.selectable_value(&mut self.grid, Grid::Terminal, "terminal");
+                ui.selectable_value(&mut self.grid, Grid::Gui, "gui");
                 ui.separator();
                 if ui.button("save catalogue").clicked() {
                     self.save();
@@ -430,11 +507,12 @@ impl App {
                     .changed();
                 ui.label("plot: cliff north, pool east, road south");
             });
-            egui::ScrollArea::both().show(ui, |ui| {
+            // Vertical only: a horizontal scroll gives the row endless width, so it never wraps.
+            egui::ScrollArea::vertical().show(ui, |ui| {
                 ui.horizontal_wrapped(|ui| {
                     for p in &self.previews {
                         ui.vertical(|ui| {
-                            draw(ui, p);
+                            draw(ui, p, self.grid);
                             let notes = p
                                 .placed
                                 .first()
@@ -509,13 +587,17 @@ impl App {
                 }
             });
         egui::CentralPanel::default().show(ui, |ui| {
-            if let Some(h) = self.hover {
-                ui.label(format!("cell {h:?}"));
-            } else {
-                ui.label(" ");
+            match self.hover.filter(|p| self.camp.land.inside(*p)) {
+                Some(h) => {
+                    let (c, look) = &self.camp.grid()[self.camp.land.idx(h)];
+                    ui.label(format!("cell {h:?}: {}", name(*c, look)));
+                }
+                None => {
+                    ui.label(" ");
+                }
             }
             egui::ScrollArea::both().show(ui, |ui| {
-                let (clicked, hovered) = draw(ui, &self.camp);
+                let (clicked, hovered) = draw(ui, &self.camp, self.grid);
                 self.hover = hovered;
                 if let (Some(p), Some(def)) = (clicked, self.defs.get(self.sel)) {
                     let msg = self.camp.add(def, Some(p));
@@ -533,7 +615,21 @@ fn main() -> eframe::Result {
             .with_inner_size([1300.0, 820.0]),
         ..Default::default()
     };
-    eframe::run_native("camplab", options, Box::new(|_| Ok(Box::new(App::new()))))
+    eframe::run_native(
+        "camplab",
+        options,
+        Box::new(|cc| {
+            cc.egui_ctx.add_font(egui::epaint::text::FontInsert::new(
+                "julia",
+                egui::FontData::from_static(FONT),
+                vec![egui::epaint::text::InsertFontFamily {
+                    family: egui::FontFamily::Name("julia".into()),
+                    priority: egui::epaint::text::FontPriority::Highest,
+                }],
+            ));
+            Ok(Box::new(App::new()))
+        }),
+    )
 }
 
 #[cfg(test)]
@@ -575,6 +671,22 @@ mod tests {
                     .any(|d| cells.get(&(p.0 + d.0, p.1 + d.1)) == Some(&','))
             });
             assert!(opens, "seed {seed}: the yard is not behind the open side");
+        }
+    }
+
+    /// Every glyph a placed building shows has a name for the hover.
+    #[test]
+    fn every_glyph_is_named() {
+        let (defs, _) = load();
+        for seed in 1..=8 {
+            let mut camp = Camp::new(Land::camp(seed), seed);
+            for d in &defs {
+                camp.add(d, None);
+            }
+            for (c, look) in camp.grid() {
+                let n = name(c, &look);
+                assert!(!n.starts_with("unnamed"), "seed {seed}: {n}");
+            }
         }
     }
 
