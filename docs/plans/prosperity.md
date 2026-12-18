@@ -15,7 +15,7 @@ Read first: `docs/gdd.md` (Camp; Legacy, The gap; Finds; Pacing), `docs/bible.md
 
 The camp grows because the lineage brings things home, and shrinks when it stops. A dive feeds the camp; the camp gives back options (services, trades, holds, tellers), never flat power. The player never manages it and never sees a number: they choose what to sell and what to deliver, and they read the camp from its buildings and its keeper's words.
 
-This plan waits on a camp-growth plan, not yet written: today's camp map is small and fixed (`data/camp.ron`), and buildings need room to stand, decline and be rebuilt. That plan decides how the camp's map grows; this one decides why.
+This plan waits on `camp-growth` (`docs/plans/camp-growth.md`): today's camp map is small and fixed (`data/camp.ron`), and buildings need room to stand, decline and be rebuilt. That plan decides where a newcomer settles and what they build; this one decides who comes and why. A newcomer is a household (camp-growth's Decisions): it stakes a lot, not a building.
 
 ## Decisions
 
@@ -44,7 +44,7 @@ This plan waits on a camp-growth plan, not yet written: today's camp map is smal
 - [why] The dungeons are why anyone is there, so someone always runs an inn. It holds the support a struggling player relies on.
 - [decision] **Base trades and service trades.** A base trade turns what dives bring home into worth (smith: ore; cook: food; curio dealer: trophies; trader: goods), and the tags of recent income decide which base trade is drawn. A service trade (carpenter, healer, priest, barber) lives off the people already there and is drawn by the camp's size.
 - [why] Two hundred ironstones keep a carpenter only through the smith and the coin, as in a real town. Owner: kept, to be looked at again if it reads too game-like.
-- [decision] **A newcomer's interest becomes a site.** A staked plot with a list of slots; the newcomer camps beside it. What is delivered to a site stays as goods, never sold, and piles up where it can be seen. Full, the building opens and its upkeep goes to coin. Two or three open sites at most.
+- [decision] **A newcomer's interest becomes a site.** A staked lot (camp-growth: a household's, for all its buildings) with a list of slots; the newcomer camps beside it. What is delivered to a site stays as goods, never sold, and piles up where it can be seen. Full, the building opens and its upkeep goes to coin. Two or three open sites at most.
 - [why] With everything turned to coin, a need gathered over several dives (a lot of one thing, bad luck, a phase-bound find) could not progress. Requirements decide what is built and when; coin decides what stays.
 - [decision] **A slot is bought or found, found-only, or bought-only.** Bought slots are ordered with the purse and arrive after a few cycles; a find fills the same slot at once and often makes a different building (an anvil is bought; a forge-stone from below replaces it, and that smith can work what comes from below). Found-only slots are rare and belong to special buildings. Bought-only slots (glass, a bell, foreign wine) sit only on upgrades and luxuries, never on a lasting building's lowest tier.
 - [why] A camp built only of finds is odd, and the newcomer brings savings; bought slots keep a weak player moving, finds reward a strong one with options, and bought-only slots give coin a use beyond upkeep.
@@ -148,7 +148,7 @@ Done when: the tests pass, `scripts/check.sh` is green, the slice is marked done
 
 ## Out of scope
 
-- How the camp's map grows (the camp-growth plan).
+- Where a household settles and how its buildings are laid out (`camp-growth`).
 - Holds, remains where they fell, the woman and the one-armed man: the lineage-first plan. It reads one thing from here: the inn reaching the alehouse brings the one-armed man back as the camp's trader.
 - Wants, a supply bonus for a working building, claiming heavy finds for haulers, more control over sites.
 
@@ -177,3 +177,4 @@ Done when: the tests pass, `scripts/check.sh` is green, the slice is marked done
 - builds_on [[legacy]]
 - builds_on [[0026-legacy]]
 - builds_on [[Lineage first]]
+- relates_to [[camp-growth]]

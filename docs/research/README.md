@@ -48,6 +48,7 @@ unconfirmed and find its source before building on it. Search one category with
 - [[protecting-others]] — how games make guarding someone else a rule.
 - [[warhorses]] — the knight's horses and when knights fought on foot.
 - [[defence-that-attacks]] — how games keep a defensive fighter from turtling: defence that makes openings.
+- [[building-generation]] — how games and papers lay out buildings, interiors and settlements on a grid: Watabou, RimWorld, Cogmind, Qud, constrained growth, desire paths (2026-12-18).
 
 ## Relations
 
