@@ -117,20 +117,18 @@ The design session's answers, kept here until the lineage-first plan is written;
 
 - Landings are the character's.
 - Remains may hold gear: reaching where a predecessor fell is the cost, so it breaks no rule.
-- **Holds.** A consumable is spent *on* a landing, so that character may start any later dive there. One verb, one noun per dungeon (a rope in the caves; a postern key in a castle), so each dungeon keeps its character and the player learns one thing. Scarce, not rare; the inn sells them (`prosperity`). Open: whether a hold wears out across the gap.
+- **Holds.** A consumable is spent *on* a landing, so that character may start any later dive there. One verb, one noun per dungeon (a rope in the caves; a postern key in a castle), so each dungeon keeps its character and the player learns one thing. Scarce, not rare; the inn sells them (`prosperity`). **A hold dies with its character** (owner, 2026-12-18): the next character cannot start there, because reaching a predecessor's body is the cost of what it left, and a fresh character rarely reaches that depth anyway. `[Claude]` The hold can stay in the dungeon as a sign: a frayed rope at the landing tells the next character how deep someone got. It shows where, but is no start.
 - **F1 waits** for lineage-bot's numbers: shortening the life moves the Pacing table and the legacy numbers, and early lives are already short.
 - **The prosperity loop** comes first, behind a camp-growth plan: `docs/plans/prosperity.md`.
 - **The one-armed man and his friend** went down together; the friend died in the cave ape's den; the man lost his arm and ran, ashamed of leaving his friend. In the den: the friend's remains and locket, and the man's severed hand with its ring. The man's draft lines, the sabre beside the ape and "a goblin took it" are `[Claude]` drafts and may be rewritten.
 - **The woman** is his wife or kin, come looking for *him*. She arrives after the first character's first homecoming, or at the next life's start if that character never came home. She stays because the dungeons pay and keeps the lean-to that becomes the camp's first inn.
 - **He comes back when the lean-to becomes an alehouse**, drawn by its fame on the roads, as the camp's trader. He tells her a lie about his friend's death, or nothing.
-- **Exposing him** (the locket, the hand, or "I saw him leave", which only the first character can say) throws him out: the camp loses its trader. She stays, and some time later leaves the camp without a word.
+- **Exposing him** (the locket, the hand, or "I saw him leave", which only the first character can say) throws him out: the camp loses its trader. She stays a few months, then runs away without a word: she leaves at the first homecoming after a medium-or-longer gap, or after a few homecomings, whichever comes first (cycles, not dates; the player never sees a count). **Her inn then stands empty** for a few homecomings or until a gap, and a stranger takes it up: a random keeper, not someone from the story (owner, 2026-12-18). `[Claude]` While it is empty, the inn sells nothing (no holds), lends nothing, and the purse is held untouched; there is still always an inn.
 - Every evidence and tale is optional: unengaged, the story still moves with the gap.
 
 ## Open questions for the owner
 
-- Whether this plan jumps the roadmap queue (asked to be asked later).
-- Whether a hold wears out across the gap.
-- How long "some time" is before she leaves, and whether her leaving changes who keeps the inn.
+- Whether this plan jumps the roadmap queue: answered for camp-growth (it goes first, 2026-12-18); lineage-first follows prosperity.
 
 ## Sources
 
