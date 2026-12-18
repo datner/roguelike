@@ -113,7 +113,7 @@ GDD's Pacing table (owner's call); E1 touches telling and camp.
 
 ## Settled with the owner (2026-12-17/18)
 
-The design session's answers, kept here until the lineage-first plan is written; the plan's Decisions take them over.
+The design session's answers. The lineage-first plan (`docs/plans/lineage-first.md`, 2026-12-18) took them over: its Decisions win over this list.
 
 - Landings are the character's.
 - Remains may hold gear: reaching where a predecessor fell is the cost, so it breaks no rule.

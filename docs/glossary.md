@@ -137,6 +137,8 @@ you which meaning keeps the bare word. Each entry is one `- [term] **word** — 
 - [term] **purse** — the camp's coin, mostly the inn's till: upkeep is paid from it and it carries over (`prosperity`). **income** is the last few homecomings' sales by tag; newcomers judge the camp by it.
 - [term] **cycle** — what one homecoming runs at camp: sales, deliveries, upkeep, decline, at most one newcomer (`prosperity`). Not a length of time.
 - [term] **site** — a staked lot with a list of slots, bought or found, that becomes a household's buildings when full (`prosperity`). Say: the **camp site** for the hand-drawn land the camp stands on (`camp-growth`).
+- [term] **hold** — a consumable a character spends on a way-landing so that character may start any later dive there; one noun per dungeon; it dies with its character, and its sign stays on the landing (`lineage-first`). Not: the knotted rope, which climbs down.
+- [term] **remains** — the last life's body, below where it ended, holding what the gap left of its gear; take, bury or leave (`lineage-first`). Say: **ruins** for what a life leaves at camp.
 - [term] **household** — who settles at camp: a trade's workshop and house, or a cottage with no trade, with a back (garden, coop, pen); it takes one lot for all its buildings (`camp-growth`).
 - [term] **lot** — a plot of camp land, a set of cells cut from the land between the roads, split finer only when a household comes; a ruin's lot is never merged back (`camp-growth`).
 - [term] **lane** — a cut's alley: reserved access between lots, drawn only where a door's walk wears it (`camp-growth`). **wear** is how trodden a camp tile is; it rises with walking and fades each cycle and across a gap.
