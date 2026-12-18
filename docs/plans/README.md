@@ -68,9 +68,9 @@ A tier is the cheapest model that can build the slice without thrashing; the pla
 
 | Tier | Profile | A slice is this when | Stops and reports at |
 | --- | --- | --- | --- |
-| `mechanical` | `pi-deepseek` (pi) / `rl-haiku` (Claude Code) | writing the code is all that is left: the plan made every choice and names the sites, a tool proves it done, no problem to solve on the way | no edit by call 20, a repeated call, a 4th outside read, or 80 calls |
-| `development` | `pi-sonnet` (pi) / `rl-sonnet` (Claude Code) | code and tests inside one crate or along a seam that exists, every choice made in `## Decisions` | no edit by call 25, or 80 tool calls |
-| `design` | `pi-opus` (pi) / `rl-opus` (Claude Code) | it makes a seam, turns on feel or wording, or the code may not be as the plan assumes | no edit by call 30, or 120 tool calls |
+| `mechanical` | `rl-deepseek` (pi) / `rl-haiku` (Claude Code) | writing the code is all that is left: the plan made every choice and names the sites, a tool proves it done, no problem to solve on the way | no edit by call 20, a repeated call, a 4th outside read, or 80 calls |
+| `development` | `rl-sonnet` (pi and Claude Code) | code and tests inside one crate or along a seam that exists, every choice made in `## Decisions` | no edit by call 25, or 80 tool calls |
+| `design` | `rl-opus` (pi and Claude Code) | it makes a seam, turns on feel or wording, or the code may not be as the plan assumes | no edit by call 30, or 120 tool calls |
 
 - The guards (`.pi/extensions/guards.ts`) count these calls: a `codemode` script is one call however many `tools.*` calls it makes, a `tsk` call never counts, and the edit that ends the orientation is never refused.
 - Make as many slices `mechanical` as can be: list its sites by running the query while writing (LSP references or `ast-grep run -p`), write out any new type, signature or variant, give a change across many sites as one ast-grep rewrite, name each test with what it sets up and asserts, and end on a `Done when:` a tool decides. What stays `development` is a problem the plan has not solved (an algorithm to find, a design to fit, content to invent). Split a `design` slice that would not fit its budget.

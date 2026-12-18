@@ -41,6 +41,7 @@ The premise is meeting your own past, wrongly, again and again. Today it waits f
 ### 1. Holds and the way-landing start — open (development)
 
 Needs: none
+Task: T65
 Scout: `scripts/item.sh --range descend game/src/dive.rs`; `scripts/item.sh --range is_landing game/src/dungeon.rs`; `scripts/item.sh --range Kept game/src/state/mod.rs`; `cargo rq show KnottedRope Caves`; `cargo rq has Descends`; `rg -n 'enter\|descend' front/src/session/play.rs`
 Writes: `game/src/dive.rs`, `game/src/dungeon.rs`, `game/src/state/mod.rs`, `game/src/verbs.rs`, `game/src/entity.rs`, `data/dungeons/*.ron`, `data/entities/` (one hold per dungeon), `front/src/session/`, `fixtures/data/`, `docs/gdd.md`, `docs/glossary.md`
 
@@ -56,6 +57,7 @@ Done when: the tests pass, a front test drives a held-landing start, `scripts/ch
 ### 2. The phase turns on coming home — open (development)
 
 Needs: none
+Task: T66
 Scout: `scripts/item.sh --range WaitForPhase game/src/verbs.rs`; `scripts/item.sh --range wait_for wait_refusal phases game/src/phase.rs`; `scripts/item.sh --range start_waiting front/src/session/play.rs`; `scripts/item.sh --range Gap build_ruins game/src/legacy.rs`; `rg -n 'WaitForPhase\|ChoosePhase' front gui`
 Writes: `game/src/phase.rs`, `game/src/verbs.rs`, `game/src/dive.rs`, `game/src/legacy.rs`, `game/src/cost.rs`, `data/legacy.ron`, `front/src/session/`, `gui/src/` (the key and help line), `README.md`, `docs/gdd.md`
 
@@ -70,6 +72,7 @@ Done when: the tests pass, `scripts/check.sh` is green, the slice is marked done
 ### 3. Remains where they fell — open (design)
 
 Needs: 1
+Task: T67
 Scout: `scripts/item.sh --range Record record Gap game/src/legacy.rs`; `scripts/item.sh --range Place game/src/dive.rs`; `scripts/item.sh --range first_dive_floor game/src/vault.rs`; `scripts/item.sh --range tell game/src/telling/tell.rs`; `cargo rq show AbandonedCamp`
 Writes: `game/src/legacy.rs`, `game/src/dive.rs`, `game/src/vault.rs`, `game/src/verbs.rs`, `game/src/telling/`, `data/entities/Remains.ron`, `data/telling/`, `data/legacy.ron`, `docs/gdd.md`, `docs/glossary.md`
 
@@ -85,6 +88,7 @@ Done when: the tests pass, the remains' shot is seen, `scripts/check.sh` is gree
 ### 4. The woman at the inn — open (design)
 
 Needs: none
+Task: T68
 
 Waits on `prosperity` slice 6 (the keeper's words and the inn's services); dispatch after it lands.
 
@@ -101,6 +105,7 @@ Done when: the tests pass, her first homecoming is seen in a shot, `scripts/chec
 ### 5. The one-armed man's return and exposure — open (design)
 
 Needs: 3, 4
+Task: T69
 
 Waits on `prosperity` slice 5 too (the inn's stages); dispatch after it lands.
 
@@ -119,6 +124,7 @@ Done when: the tests pass, each path is driven through a `front::Session`, `scri
 ### 6. The lineage bot — open (development)
 
 Needs: 1, 2, 3
+Task: T70
 
 Waits on `bot-bracket` slice 6 too (the competent bot); dispatch after it lands.
 
