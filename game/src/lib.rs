@@ -141,9 +141,7 @@ pub use light::{
 pub use lore::{Inspection, inspect, look_targets};
 pub use opportunity::{Answer, Threat, step_opportunists};
 pub use origin::{OriginDef, OriginView, origins};
-pub use phase::{
-    Palette, Phase, PhaseView, Rule, Weather, WeatherKind, air, phases, wait_refusal, weather,
-};
+pub use phase::{Palette, Phase, PhaseView, Rule, Weather, WeatherKind, air, phases, weather};
 pub use ranged::Trail;
 pub use rarity::{Rarities, Rarity};
 pub use rest::{rest_refusal, rest_step};

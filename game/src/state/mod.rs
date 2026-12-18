@@ -96,6 +96,10 @@ pub(crate) struct Kept {
     /// The camp's `first_dive` still binds this character: they are a lineage's first and have
     /// not yet come home from a dive. Saved; cleared where a dive ends at camp.
     pub(crate) first_dive_fixed: bool,
+    /// The dive in progress has reached a way-landing or a bottom: coming home from it turns
+    /// the phase (`dive::ascend`). Reset at floor 1, cleared at camp. Saved.
+    #[serde(default)]
+    pub(crate) reached_landing: bool,
 }
 
 /// Derives its save format (ADR 0008): every field is saved unless it says

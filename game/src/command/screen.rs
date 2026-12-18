@@ -8,7 +8,7 @@ use crate::spell;
 use crate::state::GameState;
 use crate::verbs::{
     Ascend, Close, Craft, Descend, Douse, Draw, Equip, Nock, PickUp, Quiver, Salvage, Sprint,
-    Unequip, WaitForPhase,
+    Unequip,
 };
 
 use super::Command;
@@ -83,12 +83,6 @@ pub(crate) fn reject_input(state: &mut GameState, command: &Command) -> bool {
             Ok(_) => return false,
             Err(why) => state.log.push(why),
         },
-        Command::WaitForPhase(WaitForPhase { phase, .. }, _) => {
-            match crate::phase::refusal(state, phase) {
-                None => return false,
-                Some(why) => state.log.push(why),
-            }
-        }
         Command::Descend(Descend(entity), _) | Command::Ascend(Ascend(entity), _) => {
             let (stairs, refusal) = match *command {
                 Command::Descend(..) => (Tile::StairsDown, "There are no stairs down here."),

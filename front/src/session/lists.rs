@@ -1,4 +1,4 @@
-use game::{PlayerAction, Shot, phases, spells, take_turn, techniques, throwables};
+use game::{Shot, spells, take_turn, techniques, throwables};
 
 use crate::crafting::{CraftAction, Recipes, batch_action};
 use crate::input::OverlayInput;
@@ -67,27 +67,6 @@ impl Session {
                             .and_then(|listed| listed.blocked)
                         {
                             state.log.push(why);
-                        }
-                    }
-                    None => {}
-                }
-            }
-            Mode::ChoosePhase(chooser) => {
-                let indices: Vec<u32> = (0..).take(phases(state).len()).collect();
-                match chooser.handle(input, &indices) {
-                    Some(ChooserAction::Cancel) => self.mode = Mode::Play,
-                    Some(ChooserAction::Pick(phase)) => {
-                        let refused = usize::try_from(phase)
-                            .ok()
-                            .and_then(|i| phases(state).into_iter().nth(i))
-                            .and_then(|view| view.refused);
-                        // A refused phase keeps the list up, its reason logged.
-                        match refused {
-                            Some(why) => state.log.push(why),
-                            None => {
-                                take_turn(state, PlayerAction::WaitForPhase(phase));
-                                self.mode = Mode::Play;
-                            }
                         }
                     }
                     None => {}

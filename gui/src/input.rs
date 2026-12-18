@@ -125,11 +125,6 @@ pub static GAME: &[Bind<InputEvent>] = &[
     ),
     bind(&[Char('>')], InputEvent::Descend, "take the stairs down"),
     bind(&[Char('<')], InputEvent::Ascend, "climb the stairs up"),
-    bind(
-        &[Char('W')],
-        InputEvent::WaitForPhase,
-        "at camp: wait for a phase",
-    ),
     bind(&[Char('R')], InputEvent::Rest, "rest until healed"),
     bind(&[Char('C')], InputEvent::Close, "close a door beside you"),
     bind(&[Char('Z')], InputEvent::Sprint, "start or stop sprinting"),
@@ -472,7 +467,6 @@ mod tests {
             (Press::Char('S'), InputEvent::Styles),
             (Press::Char('>'), InputEvent::Descend),
             (Press::Char('<'), InputEvent::Ascend),
-            (Press::Char('W'), InputEvent::WaitForPhase),
             (Press::Char('c'), InputEvent::Cast),
             (Press::Esc, InputEvent::Quit),
         ];

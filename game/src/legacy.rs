@@ -41,6 +41,9 @@ pub struct Gap {
     pub lesson: u32,
     /// Whether their journal can still be read.
     pub journal: bool,
+    /// How many places the phase wheel moves across this gap, rolled between these two
+    /// (inclusive) on the legacy stream.
+    pub turn: (u32, u32),
 }
 
 /// `legacy.ron`; content without one keeps no lives.
@@ -71,6 +74,12 @@ fn check(legacy: &Legacy) -> Result<(), BlueprintError> {
     for gap in &legacy.gaps {
         if gap.weight == 0 {
             return bad(format!("gap {:?} has weight 0", gap.name));
+        }
+        if gap.turn.0 > gap.turn.1 {
+            return bad(format!(
+                "gap {:?} turns the phase by a backwards range",
+                gap.name
+            ));
         }
         if gap.survives > 100 || gap.lesson > 100 {
             return bad(format!("gap {:?} has a percentage over 100", gap.name));
@@ -484,6 +493,7 @@ pub(crate) fn build_ruins(state: &mut GameState, records: &[Record]) -> Result<(
     // Only here, once, at creation: never part of a running game's `Rngs`.
     let mut rng = Pcg64::new(u128::from(state.seed), crate::rng::stream::LEGACY);
     let mut gap = 0;
+    let mut newest = None;
     let lives = records.iter().take(legacy.keep).zip(&camp.ruins);
     for (i, (record, &spot)) in lives.enumerate() {
         let roll = weighted(&mut rng, &legacy.gaps);
@@ -492,6 +502,9 @@ pub(crate) fn build_ruins(state: &mut GameState, records: &[Record]) -> Result<(
         let Some(this) = legacy.gaps.get(gap) else {
             break;
         };
+        if i == 0 {
+            newest = Some(this.turn);
+        }
         let ruin = Spawn::blueprint("AbandonedCamp")
             .at(spot.0, spot.1)
             .with(Note(format!("An abandoned camp, left {} ago.", this.name)));
@@ -534,6 +547,12 @@ pub(crate) fn build_ruins(state: &mut GameState, records: &[Record]) -> Result<(
             let (x, y) = around.next().unwrap_or(spot);
             state.spawn(Spawn::blueprint(&name).at(x, y))?;
         }
+    }
+    // The gap since the newest life turned the phase wheel. Drawn after every ruin's draws,
+    // so the ruins are what they were. A first life has no gap behind it.
+    if let Some((least, most)) = newest {
+        let places = rng.random_range(least..=most);
+        crate::phase::turn(state, usize::try_from(places).unwrap_or(0));
     }
     Ok(())
 }
@@ -726,6 +745,7 @@ mod tests {
             survives: 0,
             lesson: 50,
             journal: true,
+            turn: (0, 0),
         };
         let record = Record {
             skills: vec![("Bow".into(), 8), ("Dodge".into(), 2), ("Gone".into(), 9)],
@@ -824,6 +844,7 @@ mod tests {
             survives: 0,
             lesson: 50,
             journal: true,
+            turn: (0, 0),
         };
         let record = Record {
             skills: vec![("Bow".into(), 8)],
@@ -942,6 +963,69 @@ mod tests {
 
     fn new_game(seed: u64, records: &[Record]) -> GameState {
         GameState::new_in_lineage(seed, data(), Some("PitFighter"), records).unwrap()
+    }
+
+    /// Where the phase wheel stands after a life's gap, as places past the first phase.
+    fn turned_by(gap: &Gap, seed: u64) -> usize {
+        let legacy = Legacy {
+            keep: 3,
+            gaps: vec![gap.clone()],
+        };
+        let blueprints = data().with_legacy(legacy).unwrap();
+        let state = GameState::new_in_lineage(
+            seed,
+            blueprints,
+            Some("PitFighter"),
+            &[life("Ana", &[], &[])],
+        )
+        .unwrap();
+        state
+            .blueprints
+            .phases()
+            .iter()
+            .position(|phase| phase.key == state.phase)
+            .unwrap()
+    }
+
+    #[test]
+    fn the_gap_turns_the_phase_by_a_roll_within_its_range_on_each_gap() {
+        let shipped = data().legacy().clone();
+        let round = data().phases().len();
+        for gap in &shipped.gaps {
+            let (least, most) = (gap.turn.0 as usize, gap.turn.1 as usize);
+            let mut seen = std::collections::BTreeSet::new();
+            for seed in 0..40 {
+                let at = turned_by(gap, seed);
+                assert_eq!(turned_by(gap, seed), at, "the same seed rolls the same");
+                let places = (0..=most).find(|places| places % round == at && *places >= least);
+                assert!(
+                    places.is_some(),
+                    "gap {:?}: {at} is out of {least}..={most}",
+                    gap.name
+                );
+                seen.insert(at);
+            }
+            if least != most {
+                assert!(seen.len() > 1, "gap {:?} always rolls {seen:?}", gap.name);
+            }
+        }
+    }
+
+    #[test]
+    fn a_first_life_has_no_gap_behind_it_and_the_phase_stays() {
+        let state = new_game(4, &[]);
+        assert_eq!(state.phase, state.blueprints.phases()[0].key);
+    }
+
+    #[test]
+    fn a_backwards_turn_range_is_refused() {
+        let mut gap = data().legacy().gaps[0].clone();
+        gap.turn = (3, 1);
+        let loaded = data().with_legacy(Legacy {
+            keep: 1,
+            gaps: vec![gap],
+        });
+        assert!(matches!(loaded, Err(BlueprintError::BadLegacy(why)) if why.contains("backwards")));
     }
 
     #[test]

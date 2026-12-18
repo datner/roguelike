@@ -302,12 +302,9 @@ fn verbs(session: &Session) -> Vec<&'static str> {
 }
 
 #[test]
-fn at_camp_the_prompts_name_the_phase_and_help_and_on_an_entrance_enter() {
+fn at_camp_the_prompts_name_help_and_on_an_entrance_enter_and_never_a_phase() {
     let mut session = session();
-    assert_eq!(
-        session.prompts().first().map(|p| p.action),
-        Some(Input::Game(InputEvent::WaitForPhase))
-    );
+    assert!(!verbs(&session).iter().any(|verb| verb.contains("phase")));
     assert_eq!(verbs(&session).last(), Some(&"help"));
     // Round the tents to the caves' entrance (data/camp.ron); one step
     // short of it there is nothing to enter.
@@ -353,28 +350,9 @@ fn with_a_cursor_up_the_prompts_are_the_cursors() {
 }
 
 #[test]
-fn w_at_camp_lists_the_phases_and_picking_one_waits_for_it() {
+fn a_dive_in_the_embers_is_in_that_phase_and_the_status_names_its_lean() {
     let mut session = session();
-    assert_eq!(session.state().place, game::Place::Camp);
-    session.handle(Input::Game(InputEvent::WaitForPhase));
-    let Mode::ChoosePhase(chooser) = session.mode() else {
-        panic!("the phase list is up");
-    };
-    assert_eq!(chooser.selected(), 0, "on the phase already chosen");
-    let before = session.state().now;
-    session.handle(Input::List(OverlayInput::Down));
-    session.handle(Input::List(OverlayInput::Select));
-    assert!(matches!(session.mode(), Mode::Play));
-    assert_eq!(session.state().phase, "Embers");
-    assert!(session.state().now > before, "waiting takes a turn");
-}
-
-#[test]
-fn a_dive_after_waiting_is_in_that_phase_and_the_status_names_its_lean() {
-    let mut session = session();
-    session.handle(Input::Game(InputEvent::WaitForPhase));
-    session.handle(Input::List(OverlayInput::Down));
-    session.handle(Input::List(OverlayInput::Select));
+    session.state.phase = "Embers".into();
     // Round the tents to the caves' entrance (data/camp.ron), then down.
     let moves = [(Dir::N, 2), (Dir::E, 22), (Dir::N, 1)];
     for (dir, steps) in moves {
@@ -388,17 +366,6 @@ fn a_dive_after_waiting_is_in_that_phase_and_the_status_names_its_lean() {
         "{}",
         session.status()
     );
-}
-
-#[test]
-fn w_away_from_camp_says_why_not() {
-    let blueprints = game::Blueprints::load(&crate::tests::data())
-        .unwrap()
-        .with_camp(None);
-    let mut session = Session::new(GameState::new(3, blueprints).unwrap(), "hero");
-    session.handle(Input::Game(InputEvent::WaitForPhase));
-    assert!(matches!(session.mode(), Mode::Play));
-    assert_eq!(last_log(&session), "You can only wait for a phase at camp.");
 }
 
 #[test]
@@ -1359,8 +1326,6 @@ fn a_first_life_needs_no_wiki() {
     let to_castle = [(Dir::N, 2), (Dir::W, 14), (Dir::N, 1), (Dir::W, 1)];
 
     // The other entrance is refused, with a reason.
-    session.handle(Input::Game(InputEvent::WaitForPhase));
-    session.handle(Input::List(OverlayInput::Select));
     walk(&mut session, &to_castle);
     let before = lines(&session).len();
     session.handle(Input::Game(InputEvent::Descend));
@@ -1406,8 +1371,6 @@ fn a_first_life_needs_no_wiki() {
         lines(&session).first()
     );
     // Home is the arrival again; from there to the castle's entrance.
-    session.handle(Input::Game(InputEvent::WaitForPhase));
-    session.handle(Input::List(OverlayInput::Select));
     walk(&mut session, &to_castle);
     session.handle(Input::Game(InputEvent::Descend));
     assert!(
@@ -1432,8 +1395,6 @@ fn from_a_new_character_to_a_death_on_a_caves_floor_no_line_has_a_bang_or_a_ques
     };
     press(&mut session, Input::Game(InputEvent::Inventory));
     press(&mut session, Input::List(OverlayInput::Close));
-    press(&mut session, Input::Game(InputEvent::WaitForPhase));
-    press(&mut session, Input::List(OverlayInput::Select));
     // Round the tents to the caves' entrance (data/camp.ron), then down.
     for (dir, steps) in [(Dir::N, 2), (Dir::E, 22), (Dir::N, 1)] {
         for _ in 0..steps {

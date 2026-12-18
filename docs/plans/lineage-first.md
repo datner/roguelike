@@ -3,7 +3,7 @@ title: lineage-first
 permalink: roguelike/plans/lineage-first
 type: plan
 status: open
-open_slices: 6
+open_slices: 5
 ---
 
 # Plan: lineage first
@@ -54,7 +54,7 @@ Writes: `game/src/dive.rs`, `game/src/dungeon.rs`, `game/src/state/mod.rs`, `gam
 
 Done when: the tests pass, a front test drives a held-landing start, `scripts/check.sh` is green, the slice is marked done and committed.
 
-### 2. The phase turns on coming home — open (development)
+### 2. The phase turns on coming home — done (development)
 
 Needs: none
 Task: T66

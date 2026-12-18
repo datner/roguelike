@@ -16,7 +16,7 @@ pub struct Phase {
     pub key: String,
     /// What the player reads: "the embers".
     pub name: String,
-    /// Logged when you wait for it.
+    /// What camp says when the wheel turns to it: its air, never its name as a number.
     pub wait: String,
     /// The element it leans toward, if any (docs/plans/phases.md). One kind
     /// of lean among others to come, never what a phase is: nothing may
@@ -399,45 +399,20 @@ pub(crate) fn leaned(state: &GameState, amount: i32, types: DamageTypes) -> i32 
     }
 }
 
-/// Why `phases[index]` can't be waited for now, if it can't. Choosing a
-/// phase goes through here and `WaitForPhase` only, so how phases are
-/// earned can change without touching the frontends. Today any phase can
-/// be chosen at camp.
-pub(crate) fn refusal(state: &GameState, index: u32) -> Option<String> {
-    if let Some(why) = wait_refusal(state) {
-        return Some(why.to_string());
+/// Turns the wheel `places` along (wrapping) and returns the new phase's air, the
+/// line camp says for it; `None` when content has no phases or the wheel comes
+/// back to where it was. Nobody picks a phase: it turns on coming home
+/// (`dive::ascend`) and across the gap between lives (`legacy::build_ruins`).
+pub(crate) fn turn(state: &mut GameState, places: usize) -> Option<String> {
+    let phases = state.blueprints.phases();
+    let here = phases.iter().position(|phase| phase.key == state.phase)?;
+    let next = phases.get((here + places) % phases.len())?;
+    if next.key == state.phase {
+        return None;
     }
-    let phase = usize::try_from(index)
-        .ok()
-        .and_then(|i| state.blueprints.phases().get(i));
-    let Some(phase) = phase else {
-        return Some("There is no such phase.".to_string());
-    };
-    let held = crate::camp::fix(state).is_some_and(|fixed| fixed.phase != phase.key);
-    held.then(|| crate::camp::words(state, crate::reason::SKY_HOLDS))
-}
-
-/// Why the player can't wait for a phase now, if they can't: only at camp.
-pub fn wait_refusal(state: &GameState) -> Option<&'static str> {
-    (state.place != Place::Camp).then_some("You can only wait for a phase at camp.")
-}
-
-/// `Command::WaitForPhase` applier: the next dive will be in `phases[index]`.
-/// `reject_input` has checked the player is at camp and the phase exists.
-pub(crate) fn wait_for(state: &mut GameState, actor: Entity, index: u32) {
-    if actor != state.player {
-        return;
-    }
-    let Some(phase) = state
-        .blueprints
-        .phases()
-        .get(usize::try_from(index).unwrap_or(usize::MAX))
-        .cloned()
-    else {
-        return;
-    };
-    state.phase = phase.key;
-    state.log.push(phase.wait);
+    let (key, air) = (next.key.clone(), next.wait.clone());
+    state.phase = key;
+    Some(air)
 }
 
 /// A phase as the camp's chooser shows it.
@@ -446,8 +421,6 @@ pub struct PhaseView {
     pub name: String,
     /// The phase the next dive will be in.
     pub chosen: bool,
-    /// Why it can't be waited for now, if it can't (`refusal`).
-    pub refused: Option<String>,
     /// The element it leans toward (its noun) and how much, if any.
     pub leans: Option<(String, u32)>,
     /// The rules it bends.
@@ -463,14 +436,15 @@ pub struct PhaseView {
 /// Every phase in order, the choices for which to wait for, each with why
 /// it can't be chosen if it can't.
 pub fn phases(state: &GameState) -> Vec<PhaseView> {
-    (0..)
-        .zip(state.blueprints.phases())
-        .map(|(index, phase)| {
+    state
+        .blueprints
+        .phases()
+        .iter()
+        .map(|phase| {
             let (guardian, relic) = bottom(state, &phase.key);
             PhaseView {
                 name: phase.name.clone(),
                 chosen: phase.key == state.phase,
-                refused: refusal(state, index),
                 leans: phase.element.and_then(|element| {
                     let noun = state.blueprints.damage_types().noun(element)?;
                     Some((noun.to_string(), phase.lean))
@@ -529,9 +503,6 @@ fn bottom(state: &GameState, phase: &str) -> (Option<String>, Option<String>) {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use crate::input::PlayerAction;
-    use crate::testkit::last_log;
-    use crate::time::take_turn;
 
     #[test]
     fn the_baseline_palette_changes_no_colour() {
@@ -586,32 +557,22 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn waiting_at_camp_chooses_the_next_dives_phase_and_takes_a_turn() {
+    fn the_wheel_turns_along_the_phases_and_wraps_and_says_the_air() {
         let mut state = at_camp();
         assert_eq!(state.phase, "Still", "the world starts in the first phase");
-        let before = state.now;
-        take_turn(&mut state, PlayerAction::WaitForPhase(1));
+        assert_eq!(
+            turn(&mut state, 1).as_deref(),
+            Some("Heat rises from below.")
+        );
         assert_eq!(state.phase, "Embers");
-        assert!(state.now > before);
-        assert_eq!(last_log(&state), "Heat rises from below.");
         assert_eq!(
             phases(&state).iter().map(|p| p.chosen).collect::<Vec<_>>(),
             [false, true]
         );
-    }
-
-    #[test]
-    fn waiting_is_refused_away_from_camp_or_for_no_phase() {
-        let mut state = crate::state::tests::bare_state();
-        take_turn(&mut state, PlayerAction::WaitForPhase(1));
-        assert_eq!(state.phase, "Still");
-        assert_eq!(last_log(&state), "You can only wait for a phase at camp.");
-
-        let mut state = at_camp();
-        let before = state.now;
-        take_turn(&mut state, PlayerAction::WaitForPhase(7));
-        assert_eq!(state.now, before);
-        assert_eq!(last_log(&state), "There is no such phase.");
+        assert_eq!(turn(&mut state, 3).as_deref(), Some("The air settles."));
+        assert_eq!(state.phase, "Still", "past the last it wraps to the first");
+        assert_eq!(turn(&mut state, 0), None, "no places, no turn");
+        assert_eq!(turn(&mut state, 2), None, "a whole round comes back");
     }
 
     /// The data's phases, read under the game's own damage types (their
@@ -644,7 +605,7 @@ pub(crate) mod tests {
             .with_camp(Some(crate::camp::tests::test_camp()));
         let mut state = GameState::new(9, blueprints).unwrap();
         assert_eq!(weather(&state), Some(dust));
-        take_turn(&mut state, PlayerAction::WaitForPhase(1));
+        turn(&mut state, 1);
         assert_eq!(weather(&state), None);
     }
 
@@ -658,7 +619,7 @@ pub(crate) mod tests {
             .with_camp(Some(crate::camp::tests::test_camp()));
         let mut state = GameState::new(9, blueprints).unwrap();
         assert_eq!(air(&state), Some("room"));
-        take_turn(&mut state, PlayerAction::WaitForPhase(1));
+        turn(&mut state, 1);
         assert_eq!(air(&state), None);
     }
 
@@ -905,14 +866,6 @@ pub(crate) mod tests {
         phases[1].attunement = Some("Lava attunement".into());
         let loaded = crate::state::tests::test_blueprints().with_phases(phases);
         assert!(matches!(loaded, Err(BlueprintError::BadPhases(why)) if why.contains("Lava")));
-    }
-
-    #[test]
-    fn every_phase_is_a_choice_at_camp_and_none_away_from_it() {
-        let state = at_camp();
-        assert!(phases(&state).iter().all(|phase| phase.refused.is_none()));
-        let state = crate::state::tests::bare_state();
-        assert!(phases(&state).iter().all(|phase| phase.refused.is_some()));
     }
 
     /// The bottom of the chosen phase is named only as the lineage knows it: the guardian once

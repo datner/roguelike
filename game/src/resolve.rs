@@ -148,10 +148,6 @@ pub(crate) fn command(state: &mut GameState, action: PlayerAction) -> Option<Com
         PlayerAction::Light => Command::from(crate::verbs::Douse(player)),
         PlayerAction::Descend => Command::from(crate::verbs::Descend(player)),
         PlayerAction::Ascend => Command::from(crate::verbs::Ascend(player)),
-        PlayerAction::WaitForPhase(phase) => Command::from(crate::verbs::WaitForPhase {
-            actor: player,
-            phase,
-        }),
         PlayerAction::FollowStyle(style) => {
             let known = crate::style::known(&state.world, player);
             let style = find_or(state, style, known, "You know no such style.")?;

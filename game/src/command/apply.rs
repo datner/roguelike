@@ -64,7 +64,6 @@ pub(super) fn drain(state: &mut GameState) {
             Command::ClimbDown(verb, cause) => bracket(state, verb, cause),
             Command::Forfeit(verb, cause) => bracket(state, verb, cause),
             Command::Ascend(verb, cause) => bracket(state, verb, cause),
-            Command::WaitForPhase(verb, cause) => bracket(state, verb, cause),
             Command::FollowStyle(verb, cause) => bracket(state, verb, cause),
             Command::Recharge(verb, cause) => bracket(state, verb, cause),
             Command::UseUp(verb, cause) => bracket(state, verb, cause),
@@ -459,7 +458,6 @@ fn apply_unbracketed(state: &mut GameState, command: Command) {
         | Command::ClimbDown(..)
         | Command::Forfeit(..)
         | Command::Ascend(..)
-        | Command::WaitForPhase(..)
         | Command::FollowStyle(..)
         | Command::Recharge(..)
         | Command::UseUp(..)

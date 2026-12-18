@@ -302,21 +302,6 @@ plain!(Ascend, "Ascend", |v, s| {
     act: crate::dive::ascend(s, v.0),
 });
 
-/// At camp: the next dive will be in phase `phase`, an index into
-/// `Blueprints::phases` (`phase::wait_for`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct WaitForPhase {
-    pub actor: Entity,
-    pub phase: u32,
-}
-plain!(WaitForPhase, "WaitForPhase", |v, s| {
-    actor: v.actor,
-    on: On::Nothing,
-    who: [Some(v.actor), None],
-    cost: Some(cost::WAIT_FOR_PHASE),
-    act: crate::phase::wait_for(s, v.actor, v.phase),
-});
-
 /// Take up a style `actor` knows, or set aside the one they follow
 /// (ADR 0019).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

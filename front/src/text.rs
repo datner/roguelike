@@ -88,9 +88,6 @@ pub fn phase(phase: &PhaseView) -> Row {
     if phase.chosen {
         row.push(Seg::Quiet("  (the next dive)".into()));
     }
-    if let Some(why) = &phase.refused {
-        row.push(Seg::Quiet(format!("  ({why})")));
-    }
     row
 }
 

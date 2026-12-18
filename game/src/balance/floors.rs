@@ -173,16 +173,16 @@ pub fn dive_death(
 
 fn wait_for(state: &mut GameState, phase: &str) -> Result<(), String> {
     state.lift_first_dive();
-    let index = state
+    // The bot sets the sky it measures; a person's phase turns on coming home.
+    if !state
         .blueprints
         .phases()
         .iter()
-        .position(|known| known.key == phase)
-        .ok_or_else(|| format!("unknown phase {phase:?}"))?;
-    if state.phase != phase {
-        let index = u32::try_from(index).map_err(|err| err.to_string())?;
-        take_turn(state, PlayerAction::WaitForPhase(index));
+        .any(|known| known.key == phase)
+    {
+        return Err(format!("unknown phase {phase:?}"));
     }
+    state.phase = phase.to_string();
     Ok(())
 }
 

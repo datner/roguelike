@@ -469,32 +469,13 @@ pub(crate) mod tests {
         let shut = words(&state, crate::reason::WAY_SHUT);
         assert_eq!(crate::testkit::last_log(&state), shut);
 
-        let refused: Vec<_> = crate::phase::phases(&state)
-            .into_iter()
-            .filter_map(|view| view.refused)
-            .collect();
-        assert!(!refused.is_empty());
-        assert!(
-            refused
-                .iter()
-                .all(|why| *why == words(&state, crate::reason::SKY_HOLDS))
-        );
-        let index = (0..)
-            .zip(state.blueprints.phases())
-            .find(|(_, phase)| phase.key != fixed.phase)
-            .map(|(index, _)| index)
-            .unwrap();
-        crate::time::take_turn(&mut state, PlayerAction::WaitForPhase(index));
-        assert_ne!(state.phase, state.blueprints.phases()[index as usize].key);
-
         // One dive home opens both.
         let player = state.player;
         let mut state = at_entrance(shipped(), &fixed.dungeon, &[]);
         crate::time::take_turn(&mut state, PlayerAction::Descend);
         assert!(matches!(state.place, crate::dive::Place::Floor { .. }));
         crate::dive::ascend(&mut state, player);
-        let open = crate::phase::phases(&state);
-        assert!(open.iter().all(|view| view.refused.is_none()));
+        assert!(fix(&state).is_none());
     }
 
     /// The shipped `FirstSign` vault is met on a first dive, and seeing its thing logs the
@@ -703,11 +684,6 @@ pub(crate) mod tests {
         let record = crate::legacy::record(&first, "Before");
         let state = at_entrance(blueprints, "Castle", std::slice::from_ref(&record));
         assert!(fix(&state).is_none());
-        assert!(
-            crate::phase::phases(&state)
-                .iter()
-                .all(|view| view.refused.is_none())
-        );
         assert!(crate::dive::fixed_entrance_refusal(&state, state.player).is_none());
     }
 
@@ -814,11 +790,6 @@ pub(crate) mod tests {
         let mut camp = blueprints.camp().cloned().unwrap();
         camp.first_dive = None;
         let state = at_entrance(blueprints.with_camp(Some(camp)), "Castle", &[]);
-        assert!(
-            crate::phase::phases(&state)
-                .iter()
-                .all(|view| view.refused.is_none())
-        );
         assert!(crate::dive::fixed_entrance_refusal(&state, state.player).is_none());
     }
 

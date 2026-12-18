@@ -11,9 +11,7 @@ use front::overlay::{LineKind, TABS, Title, Views};
 use front::session::{Mode, Notice, Session};
 use front::targeting::{spell_text, technique_text};
 use front::text::{self, Account, Seg};
-use game::{
-    Cell, GameState, Grid, Rgb, aim, camera, phases, recipes, spells, techniques, throwables,
-};
+use game::{Cell, GameState, Grid, Rgb, aim, camera, recipes, spells, techniques, throwables};
 
 use crate::map_view::{Layout, TILE, screen_tile};
 use crate::panels::{BOTTOM_HEIGHT, SIDE_WIDTH, STATUS_HEIGHT, job};
@@ -340,16 +338,6 @@ pub fn windows(ui: &egui::Ui, session: &Session, scrolled: &mut Option<usize>) -
                 })
                 .collect();
             chooser_window(ui, "Perform", rows, chooser.selected())
-        }
-        Mode::ChoosePhase(chooser) => {
-            let all = phases(state);
-            let rows = all.iter().map(text::phase).collect();
-            // What the selected phase does, under the list.
-            let details = all
-                .get(chooser.selected())
-                .map(text::phase_details)
-                .unwrap_or_default();
-            chooser_with_details(ui, "Wait for", rows, chooser.selected(), &details)
         }
         Mode::ChooseRecipe(list) => {
             let rows = recipes(state)

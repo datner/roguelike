@@ -55,8 +55,9 @@ This is a Cargo workspace with four crates:
     survived of what they left there (`data/legacy.ron`: how many lives,
     how long ago).
   - Phases (`data/phases.ron`): the world turns through phases. At camp you
-    wait for one (a single action); the next dive is in it all the way
-    down. A dungeon's spawn entries may belong to some phases only (the
+    nobody picks one: it turns one place when you come home from a dive
+    that reached a way-landing, and further across the gap between lives;
+    a dive is in the phase it began in, all the way down. A dungeon's spawn entries may belong to some phases only (the
     Caves' shamans and extra finds come with the Embers), and the phase is
     part of every floor's seed. Each phase but the Stillness leans the
     world (ADR 0027): its element hits harder for everyone, it bends one
@@ -282,8 +283,6 @@ In game:
 - `<`: climb the stairs up, back to camp (only on a way-landing: every third
   floor and the bottom; the side panel says where the next one is). The
   dive ends there.
-- `W` (at camp, in the window): choose the phase to wait for; the next dive
-  is in it. Under the list, what the selected phase leans and bends.
 - `m`: the recipes you know, what you can make now first. `Enter` makes one
   from the first materials that fit (two turns); `a` makes as many as the
   materials allow (any key stops it); `Tab` opens the recipe's parts, where

@@ -887,6 +887,9 @@ pub(crate) fn go(state: &mut GameState, dungeon: String, phase: String, dive: u3
             floor,
         },
     );
+    if floor == 1 {
+        state.kept.reached_landing = false;
+    }
     state.log.push(if floor == 1 {
         format!("You go down into {name}.")
     } else {
@@ -898,6 +901,7 @@ pub(crate) fn go(state: &mut GameState, dungeon: String, phase: String, dive: u3
         state.log.push("Stairs lead back up to camp from here.");
     }
     if found.is_bottom(floor) || found.is_landing(floor) {
+        state.kept.reached_landing = true;
         crate::hint::fire(state, crate::hint::Trigger::WayLanding);
     }
     if let Err(err) = state.populate() {
@@ -926,6 +930,13 @@ pub(crate) fn ascend(state: &mut GameState, actor: Entity) {
     } else {
         "You climb back to camp."
     });
+    // Coming home from a way-landing turns the wheel one place; a dive that
+    // reached none leaves the sky as it was.
+    if std::mem::take(&mut state.kept.reached_landing)
+        && let Some(air) = crate::phase::turn(state, 1)
+    {
+        state.log.push(air);
+    }
     crate::hint::fire(state, crate::hint::Trigger::ArrivalHome);
     if let Err(err) = state.populate() {
         state.log.push(format!("The camp is empty: {err}."));
@@ -1607,6 +1618,38 @@ mod tests {
     }
 
     #[test]
+    fn coming_home_from_a_landing_turns_the_phase_one_place_and_says_its_air() {
+        let mut state = at_camp();
+        walk_to_the_entrance(&mut state);
+        take_turn(&mut state, PlayerAction::Descend);
+        let player = state.player;
+        for _ in 0..12 {
+            if state.kept.reached_landing {
+                break;
+            }
+            descend(&mut state, player);
+        }
+        assert!(state.kept.reached_landing, "the dive reached a landing");
+        assert_eq!(state.phase, "Still");
+        ascend(&mut state, player);
+        assert_eq!(state.phase, "Embers");
+        assert_eq!(crate::testkit::last_log(&state), "Heat rises from below.");
+        assert!(!state.kept.reached_landing, "the turn is spent");
+    }
+
+    #[test]
+    fn coming_home_from_a_dive_that_reached_no_landing_leaves_the_phase() {
+        let mut state = at_camp();
+        walk_to_the_entrance(&mut state);
+        take_turn(&mut state, PlayerAction::Descend);
+        assert!(!state.kept.reached_landing, "floor 1 is no landing");
+        let player = state.player;
+        ascend(&mut state, player);
+        assert_eq!(state.phase, "Still");
+        assert_eq!(crate::testkit::last_log(&state), "You climb back to camp.");
+    }
+
+    #[test]
     fn camp_to_a_dive_and_back() {
         let mut state = at_camp();
         walk_to_the_entrance(&mut state);
@@ -1729,15 +1772,13 @@ mod tests {
         take_turn(&mut still, PlayerAction::Descend);
 
         let mut embers = ember_goblins_at_camp();
-        take_turn(&mut embers, PlayerAction::WaitForPhase(1));
+        embers.phase = "Embers".into();
         walk_to_the_entrance(&mut embers);
         take_turn(&mut embers, PlayerAction::Descend);
         assert!(matches!(&embers.place, Place::Floor { phase, .. } if phase == "Embers"));
         assert!(goblins(&embers) > goblins(&still), "the embers bring more");
 
-        // Waiting is for camp; the dive keeps its phase all the way down.
-        take_turn(&mut embers, PlayerAction::WaitForPhase(0));
-        assert_eq!(embers.phase, "Embers");
+        // The dive keeps its phase all the way down.
         let stairs = stairs_down(&embers);
         let player = embers.player;
         *embers.world.get::<&mut Position>(player).unwrap() = Position {

@@ -1,7 +1,6 @@
 use game::{
     Dir, FireStep, GameState, InputEvent, PlayerAction, Shot, cycle_explore_items, fire_step,
-    phases, spells, step_opportunists, step_warning, take_turn, techniques, throwables,
-    wait_refusal,
+    spells, step_opportunists, step_warning, take_turn, techniques, throwables,
 };
 
 use crate::crafting::Recipes;
@@ -70,7 +69,6 @@ impl Session {
             InputEvent::Fire => self.mode = start_fire(state),
             InputEvent::Cast => self.mode = start_cast(state),
             InputEvent::Techniques => self.mode = start_techniques(state),
-            InputEvent::WaitForPhase => self.mode = start_waiting(state),
             InputEvent::Craft => self.mode = start_crafting(state),
         }
         Outcome::Continue
@@ -138,21 +136,4 @@ fn start_crafting(state: &mut GameState) -> Mode {
         return Mode::Play;
     }
     Mode::ChooseRecipe(Recipes::default())
-}
-
-/// The phase list at camp, starting on the phase already chosen; elsewhere
-/// a log line saying why not.
-fn start_waiting(state: &mut GameState) -> Mode {
-    if let Some(why) = wait_refusal(state) {
-        state.log.push(why);
-        return Mode::Play;
-    }
-    let mut chooser = Chooser::default();
-    let chosen = phases(state).iter().position(|phase| phase.chosen);
-    let indices: Vec<u32> = (0..).take(phases(state).len()).collect();
-    chooser.handle(
-        crate::input::OverlayInput::Focus(chosen.unwrap_or(0)),
-        &indices,
-    );
-    Mode::ChoosePhase(chooser)
 }

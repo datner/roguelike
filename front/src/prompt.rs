@@ -70,9 +70,6 @@ fn play(here: &Underfoot) -> Vec<Prompt> {
     if here.item {
         out.push(game(InputEvent::PickUp, "pick up"));
     }
-    if here.at_camp && !here.entrance {
-        out.push(game(InputEvent::WaitForPhase, "wait for a phase"));
-    }
     if !here.hostile_in_view && !here.at_camp {
         out.push(game(InputEvent::Explore, "explore"));
     }

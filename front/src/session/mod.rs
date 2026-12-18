@@ -36,8 +36,6 @@ pub enum Mode {
     ChooseSpell(Chooser),
     /// Picking a technique to perform.
     ChooseTechnique(Chooser),
-    /// At camp: picking the phase to wait for.
-    ChoosePhase(Chooser),
     /// The recipe list (`m`).
     ChooseRecipe(Recipes),
     /// One recipe's slots, materials picked by hand.
@@ -261,7 +259,6 @@ impl Session {
             | Mode::Choose(_)
             | Mode::ChooseSpell(_)
             | Mode::ChooseTechnique(_)
-            | Mode::ChoosePhase(_)
             | Mode::ChooseRecipe(_)
             | Mode::Making(_)
             | Mode::Help { .. } => Keys::List,
