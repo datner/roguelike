@@ -1,0 +1,268 @@
+//! The stored camp (docs/specs/camp-generation.md, The stored camp): the lots, lanes, households
+//! and wear the camp has grown on its site, kept in the lineage file. It is history, never
+//! regenerated from seeds: a content change (a wider smithy) must not move a standing building.
+//! Pure data over the site's cells, outside the ECS; `dive::camp_floor` turns it into a floor.
+
+use serde::{Deserialize, Serialize};
+
+/// A lot's index in `CampLayout::lots`; lots are never removed or renumbered.
+pub type LotId = usize;
+
+/// A settled household's id: monotonic, never reused, so the CAMP stream seeded from it
+/// (`camp::seed`) is the household's alone.
+pub type HouseholdId = u32;
+
+/// A set of the site's cells, as bits in row-major order. Lot cells, lanes and occupancy are set
+/// operations done thousands of times per placement; camplab's `BTreeSet`s and per-call
+/// `Vec<bool>`s were most of its slowness.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CellSet {
+    width: i32,
+    height: i32,
+    bits: Vec<u64>,
+}
+
+impl CellSet {
+    /// No cells, over a `width`×`height` site.
+    pub fn new(width: i32, height: i32) -> Self {
+        let cells = usize::try_from(width.max(0) * height.max(0)).unwrap_or(0);
+        Self {
+            width: width.max(0),
+            height: height.max(0),
+            bits: vec![0; cells.div_ceil(64)],
+        }
+    }
+
+    pub fn width(&self) -> i32 {
+        self.width
+    }
+
+    pub fn height(&self) -> i32 {
+        self.height
+    }
+
+    /// The bit of `(x, y)`, `None` off the site.
+    fn index(&self, (x, y): (i32, i32)) -> Option<usize> {
+        if x < 0 || y < 0 || x >= self.width || y >= self.height {
+            return None;
+        }
+        usize::try_from(y * self.width + x).ok()
+    }
+
+    pub fn contains(&self, at: (i32, i32)) -> bool {
+        self.index(at).is_some_and(|i| {
+            self.bits
+                .get(i / 64)
+                .is_some_and(|word| word >> (i % 64) & 1 == 1)
+        })
+    }
+
+    /// Adds `at`; a cell off the site is ignored.
+    pub fn insert(&mut self, at: (i32, i32)) {
+        if let Some(i) = self.index(at)
+            && let Some(word) = self.bits.get_mut(i / 64)
+        {
+            *word |= 1 << (i % 64);
+        }
+    }
+
+    pub fn remove(&mut self, at: (i32, i32)) {
+        if let Some(i) = self.index(at)
+            && let Some(word) = self.bits.get_mut(i / 64)
+        {
+            *word &= !(1 << (i % 64));
+        }
+    }
+
+    pub fn len(&self) -> usize {
+        self.bits
+            .iter()
+            .map(|word| word.count_ones() as usize)
+            .sum()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.bits.iter().all(|&word| word == 0)
+    }
+
+    /// Adds every cell of `other` (a set over the same site).
+    pub fn union_with(&mut self, other: &Self) {
+        for (word, theirs) in self.bits.iter_mut().zip(&other.bits) {
+            *word |= theirs;
+        }
+    }
+
+    /// Keeps only the cells `other` also has.
+    pub fn intersect_with(&mut self, other: &Self) {
+        for (word, theirs) in self.bits.iter_mut().zip(&other.bits) {
+            *word &= theirs;
+        }
+    }
+
+    /// Drops every cell of `other`.
+    pub fn difference_with(&mut self, other: &Self) {
+        for (word, theirs) in self.bits.iter_mut().zip(&other.bits) {
+            *word &= !theirs;
+        }
+    }
+
+    /// Whether the two share a cell.
+    pub fn intersects(&self, other: &Self) -> bool {
+        self.bits
+            .iter()
+            .zip(&other.bits)
+            .any(|(word, theirs)| word & theirs != 0)
+    }
+
+    /// The cells in row-major order, so ties broken by iteration order break on cell order
+    /// (docs/specs/camp-generation.md, Determinism).
+    pub fn iter(&self) -> impl Iterator<Item = (i32, i32)> + '_ {
+        let width = self.width.max(1);
+        self.bits.iter().enumerate().flat_map(move |(w, &word)| {
+            let mut rest = word;
+            std::iter::from_fn(move || {
+                if rest == 0 {
+                    return None;
+                }
+                let bit = rest.trailing_zeros();
+                rest &= rest - 1;
+                let i = i32::try_from(w * 64).ok()? + i32::try_from(bit).ok()?;
+                Some((i % width, i / width))
+            })
+        })
+    }
+}
+
+/// The camp grown on its site, as the lineage file keeps it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CampLayout {
+    /// Index is `LotId`; never removed or renumbered.
+    pub lots: Vec<Lot>,
+    /// Every cut's alley: reserved access, shown only where a door's walk wears it.
+    pub lanes: CellSet,
+    pub households: Vec<Settled>,
+    /// How worn each site cell is, row-major.
+    pub wear: Vec<u8>,
+}
+
+impl CampLayout {
+    /// `site` with what has grown on it: each standing building's shell. A furnished piece, a
+    /// lot's back and worn paths are laid by the slices that make them (docs/plans/camp-growth.md).
+    pub fn lay(&self, site: &crate::map::Map) -> crate::map::Map {
+        use crate::map::Tile;
+        let mut map = site.clone();
+        let standing = self
+            .households
+            .iter()
+            .flat_map(|settled| &settled.buildings);
+        for &((x, y), tile) in standing.flat_map(|building| &building.tiles) {
+            let tile = match tile {
+                ShellTile::Wall | ShellTile::Fence => Tile::Wall,
+                ShellTile::Door => Tile::Door,
+                ShellTile::Floor | ShellTile::OpenSide | ShellTile::Yard => Tile::Floor,
+            };
+            map.set(x, y, tile);
+        }
+        map
+    }
+
+    /// Nothing grown yet on a `width`×`height` site: what a fresh lineage starts from.
+    pub fn empty(width: i32, height: i32) -> Self {
+        let cells = usize::try_from(width.max(0) * height.max(0)).unwrap_or(0);
+        Self {
+            lots: Vec::new(),
+            lanes: CellSet::new(width, height),
+            households: Vec::new(),
+            wear: vec![0; cells],
+        }
+    }
+}
+
+/// Land a household may take.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Lot {
+    pub cells: CellSet,
+    pub taken: Option<HouseholdId>,
+}
+
+/// A household on its lot.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Settled {
+    pub id: HouseholdId,
+    /// Its id in `data/camp/households.ron`.
+    pub kind: String,
+    pub lot: LotId,
+    /// Front first.
+    pub buildings: Vec<Standing>,
+    pub back: Vec<((i32, i32), BackTile)>,
+}
+
+/// A building as it stands, flattened to site cells when it was stored.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Standing {
+    /// Its id in `data/camp/buildings/`.
+    pub kind: String,
+    pub tiles: Vec<((i32, i32), ShellTile)>,
+    /// The blueprint of each furniture tile.
+    pub pieces: Vec<((i32, i32), String)>,
+    /// The cell outside its door its paths start from.
+    pub door_out: (i32, i32),
+    pub stage: Stage,
+}
+
+/// What a building's shell lays on a cell.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ShellTile {
+    Wall,
+    Floor,
+    Door,
+    /// The side of a workshop left open to its yard.
+    OpenSide,
+    Fence,
+    Yard,
+}
+
+/// What the back of a lot lays on a cell.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum BackTile {
+    Garden,
+    Coop,
+    Pen,
+}
+
+/// How a building is doing (docs/plans/prosperity.md); only stored here, its looks per stage are
+/// prosperity's.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Stage {
+    #[default]
+    Thriving,
+    Struggling,
+    Shuttered,
+    Ruin,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_cell_set_holds_its_cells_in_row_major_order() {
+        let mut set = CellSet::new(160, 60);
+        for at in [(5, 2), (0, 0), (159, 59), (70, 1)] {
+            set.insert(at);
+        }
+        set.insert((160, 0));
+        assert_eq!(
+            set.iter().collect::<Vec<_>>(),
+            vec![(0, 0), (70, 1), (5, 2), (159, 59)]
+        );
+        assert_eq!(set.len(), 4);
+        set.remove((70, 1));
+        assert!(!set.contains((70, 1)));
+        let mut other = CellSet::new(160, 60);
+        other.insert((5, 2));
+        assert!(set.intersects(&other));
+        set.difference_with(&other);
+        assert!(!set.intersects(&other));
+    }
+}

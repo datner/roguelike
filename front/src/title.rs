@@ -98,8 +98,9 @@ fn abandon(setup: &Setup, character: &str) -> Result<(), String> {
 pub fn refresh(menu: &mut Menu, setup: &Setup) {
     let saves_dir = setup.saves_dir.as_path();
     match (saves::lineage(saves_dir), Blueprints::load(&setup.data_dir)) {
-        (Ok(records), Ok(blueprints)) => menu.set_fallen(
-            records
+        (Ok(lineage), Ok(blueprints)) => menu.set_fallen(
+            lineage
+                .records
                 .iter()
                 .map(|record| crate::text::life(&game::summary(&blueprints, record)))
                 .collect(),
@@ -246,10 +247,10 @@ fn load_or_new(
             // A lineage this build can't read leaves no ruins; it is kept
             // until the next ending replaces it.
             let lineage = saves::lineage(&setup.saves_dir).unwrap_or_default();
-            GameState::new_in_lineage(seed, *blueprints, origin, &lineage)
+            GameState::new_of(seed, *blueprints, origin, &lineage)
                 .map(|mut state| {
                     state.set_pronoun(pronoun);
-                    (state, lineage.is_empty())
+                    (state, lineage.records.is_empty())
                 })
                 .map_err(|err| format!("Failed to start a game: {err}"))
         }
@@ -468,7 +469,7 @@ mod tests {
         };
         assert_eq!(finish(&mut dead, 1).unwrap(), "hero died on turn 0.");
         assert!(!game.path.exists(), "death is final");
-        let lineage = saves::lineage(&setup.saves_dir).unwrap();
+        let lineage = saves::lineage(&setup.saves_dir).unwrap().records;
         assert_eq!(lineage.len(), 1);
         assert_eq!(lineage[0].name, "hero");
         let _ = std::fs::remove_dir_all(&setup.saves_dir);
@@ -485,7 +486,7 @@ mod tests {
             None
         );
         assert!(!game.path.exists());
-        let lineage = saves::lineage(&setup.saves_dir).unwrap();
+        let lineage = saves::lineage(&setup.saves_dir).unwrap().records;
         assert_eq!(lineage[0].ending, game::legacy::Ending::Abandoned);
         assert_eq!(saves::list(&setup.saves_dir).unwrap(), Vec::<String>::new());
         for input in [

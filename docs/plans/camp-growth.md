@@ -3,7 +3,7 @@ permalink: roguelike/plans/camp-growth
 title: camp-growth
 type: plan
 status: open
-open_slices: 7
+open_slices: 6
 ---
 
 # Plan: camp growth
@@ -40,7 +40,7 @@ Prosperity decides who comes and why; this plan decides where they go and what t
 
 ## Slices
 
-### 1. The seam: a stored layout on a larger site — open (design)
+### 1. The seam: a stored layout on a larger site — done (design)
 
 Needs: none
 Scout: `scripts/item.sh --range CampDef Camp CampFile load parse entrance_at game/src/camp.rs`; `scripts/item.sh --range camp_floor game/src/dive.rs`; `scripts/item.sh --range Rngs Stream game/src/rng.rs`; `scripts/item.sh --range build_ruins LINEAGE_VERSION game/src/legacy.rs`; `cargo rq show camp`; `rg -n 'camp' gui/src/app/shots.rs`

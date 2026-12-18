@@ -23,6 +23,9 @@ pub mod stream {
     /// The spark meter's threshold, drawn each time one fires
     /// (`skill::next_threshold`, docs/plans/sparks.md).
     pub const SPARK: u128 = 8;
+    /// The camp's growth (docs/specs/camp-generation.md, Determinism): each operation seeds
+    /// its own (`camp::seed`), so it has no `Rngs` field.
+    pub const CAMP: u128 = 9;
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

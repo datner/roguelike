@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use rand_pcg::Pcg64;
 
-use crate::camp::Camp;
+use crate::camp::{Camp, CampLayout};
 use crate::dungeon::Dungeon;
 use crate::entity::{Item, Made, Position, Stashed, Summoned};
 use crate::map::{Grid, Map, Tile};
@@ -662,17 +662,19 @@ fn travellers(state: &GameState) -> Vec<Entity> {
     travellers
 }
 
-/// The camp as a place to enter: its map, arriving on its `@`. Nothing
-/// there draws randomness, but its streams are seeded like any place's.
-fn camp_floor(world_seed: u64, camp: &Camp) -> Floor {
+/// The camp as a place to enter: its site with what the lineage grew on it
+/// (`layout`), arriving on its `@`. Nothing there draws randomness, but its
+/// streams are seeded like any place's.
+pub(crate) fn camp_floor(world_seed: u64, camp: &Camp, layout: &CampLayout) -> Floor {
+    let map = layout.lay(&camp.map);
     let near = region(
-        &camp.map,
+        &map,
         camp.arrival,
-        &mut Grid::new(camp.map.width, camp.map.height, false),
+        &mut Grid::new(map.width, map.height, false),
     );
     let rngs = Rngs::new(world_seed, mix(world_seed, name_seed("camp")));
     Floor {
-        map: camp.map.clone(),
+        map,
         map_stream: rngs.map,
         spawn_stream: rngs.spawn,
         arrival: camp.arrival,
@@ -933,7 +935,8 @@ pub(crate) fn ascend(state: &mut GameState, actor: Entity) {
         .world
         .get::<&Position>(actor)
         .is_ok_and(|at| state.map.get(at.x, at.y) == Some(&crate::map::Tile::Rope));
-    enter(state, camp_floor(state.seed, &camp), Place::Camp);
+    let floor = camp_floor(state.seed, &camp, &state.camp_layout);
+    enter(state, floor, Place::Camp);
     state.kept.first_dive_fixed = false;
     state.log.push(if on_rope {
         "You climb the rope back to camp."
@@ -1009,9 +1012,9 @@ pub(crate) fn to_bottom(state: &mut GameState) -> bool {
     true
 }
 
-/// Where a new game begins: camp if the content has one.
-pub(crate) fn start(world_seed: u64, camp: &Camp) -> Floor {
-    camp_floor(world_seed, camp)
+/// Where a new game begins: camp if the content has one, as `layout` has grown it.
+pub(crate) fn start(world_seed: u64, camp: &Camp, layout: &CampLayout) -> Floor {
+    camp_floor(world_seed, camp, layout)
 }
 
 #[cfg(test)]

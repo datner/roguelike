@@ -402,14 +402,18 @@ mod tests {
     fn a_lineage_file_from_before_hints_still_loads() {
         let state = bare_state();
         let record = crate::legacy::record(&state, "Ana");
-        let text = crate::legacy::to_ron(std::slice::from_ref(&record)).unwrap();
+        let lineage = crate::legacy::Lineage {
+            records: vec![record.clone()],
+            ..Default::default()
+        };
+        let text = crate::legacy::to_ron(&lineage).unwrap();
         let old: String = text
             .lines()
             .filter(|line| !line.trim_start().starts_with("hints:"))
             .collect::<Vec<_>>()
             .join("\n");
         assert_ne!(old, text, "the file names its hints");
-        assert_eq!(crate::legacy::from_ron(&old).unwrap(), [record]);
+        assert_eq!(crate::legacy::from_ron(&old).unwrap().records, [record]);
     }
 
     #[test]

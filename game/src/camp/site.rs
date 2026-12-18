@@ -1,11 +1,14 @@
-//! Camp (docs/plans/dives.md): the safe place between dives, drawn in `data/camp.ron` as rows of characters. Each entrance is stairs down into a dungeon; a workbench is where things are made (docs/plans/crafting.md). Nothing hostile and nothing left there persists yet.
+//! The site (docs/specs/camp-generation.md, Content): the camp's land, hand-drawn in
+//! `data/camp.ron` as rows of characters, with its entrances, ruin spots and the inn's ground.
+//! What grows on it is the stored layout (`camp::layout`), never drawn here.
 
 use std::collections::BTreeMap;
 
 use serde::Deserialize;
 
+use super::layout::CellSet;
+use super::scene::{FirstDive, Scene, staged};
 use crate::blueprint::{BlueprintError, Blueprints};
-use crate::entity::Appearance;
 use crate::map::{Grid, Map, Tile};
 
 #[derive(Debug, Clone, Deserialize)]
@@ -17,7 +20,8 @@ struct CampDef {
     #[serde(default)]
     first_arrival: Option<Scene>,
     /// `#` wall, `.` floor, `@` where you stand on arriving, `x` a ruin spot
-    /// (floor), `=` a workbench, and an entrance's character for its stairs.
+    /// (floor), `=` a workbench, `-` the road in and `_` the inn's ground (both
+    /// floor), and an entrance's character for its stairs.
     layout: Vec<String>,
     /// Entrance characters, each to the dungeon (`data/dungeons/<Key>.ron`)
     /// it leads into.
@@ -29,54 +33,6 @@ struct CampDef {
     /// How its walls are drawn (`surface::Walls`).
     #[serde(default)]
     walls: crate::surface::Walls,
-}
-
-/// What a lineage's first dive is fixed to, until its character first comes
-/// home: the phase waited for (a key in `data/phases.ron`) and the dungeon
-/// entered (one of the camp's entrances).
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct FirstDive {
-    pub phase: String,
-    pub dungeon: String,
-}
-
-/// A scene (docs/glossary.md): one figure on the camp's map and the beats he
-/// plays. Presentation only: no rule reads it and nothing in it is an entity,
-/// so a game that skips it is the same game (docs/plans/first-scene.md).
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Scene {
-    /// His look, written as a blueprint writes its `Appearance`.
-    pub figure: Appearance,
-    pub stands: (i32, i32),
-    pub leaves_to: (i32, i32),
-    /// Fixed lines, not a telling, since one of them is wrong on purpose
-    /// (docs/gdd.md, The first dive). Exactly one `Leave`, and it is last.
-    pub beats: Vec<Beat>,
-    /// His walk from `stands` to `leaves_to`, both included: computed at load,
-    /// so data names two tiles and never a route that the layout can outgrow.
-    #[serde(skip)]
-    pub path: Vec<(i32, i32)>,
-}
-
-/// One step of a `Scene`, with the text it shows and logs.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-pub enum Beat {
-    /// A caption.
-    Narrate(String),
-    /// The figure's words.
-    Say(String),
-    /// A caption while the figure walks out.
-    Leave(String),
-}
-
-impl Beat {
-    pub fn text(&self) -> &str {
-        match self {
-            Self::Narrate(text) | Self::Say(text) | Self::Leave(text) => text,
-        }
-    }
 }
 
 /// The camp, checked: its map, where you arrive, and which dungeon each
@@ -93,25 +49,14 @@ pub struct Camp {
     /// arrival first (ties by row, then column), so the newest is nearest
     /// the fire.
     pub ruins: Vec<(i32, i32)>,
+    /// The road in (`-`): floor, held from lots, the verge kept along it.
+    pub road: CellSet,
+    /// The inn's ground (`_`): floor held for the inn's three stages (docs/plans/prosperity.md).
+    pub inn: CellSet,
     /// The first dive's fix, if content has one.
     pub first_dive: Option<FirstDive>,
     /// How its walls are drawn.
     pub walls: crate::surface::Walls,
-}
-
-/// The fix on `state`'s first dive, while it holds: the camp has one, and this character is a
-/// lineage's first and has not yet come home.
-pub(crate) fn fix(state: &crate::state::GameState) -> Option<&FirstDive> {
-    if !state.kept.first_dive_fixed {
-        return None;
-    }
-    state.blueprints.camp()?.first_dive.as_ref()
-}
-
-/// The words of the game's own reason `name`, from `data/reasons.ron`.
-pub(crate) fn words(state: &crate::state::GameState, name: &str) -> String {
-    let reasons = state.blueprints.reasons();
-    reasons.words(reasons.own(name), "", "")
 }
 
 impl Camp {
@@ -146,35 +91,6 @@ impl Camp {
 
 fn bad(why: impl Into<String>) -> BlueprintError {
     BlueprintError::BadCamp(why.into())
-}
-
-/// `scene` checked against the camp's `map`, with its figure's walk: the
-/// shortest, stepping as the player does (eight ways, a fixed neighbour order
-/// breaking ties).
-fn staged(mut scene: Scene, map: &Map) -> Result<Scene, BlueprintError> {
-    let leaves = scene
-        .beats
-        .iter()
-        .filter(|beat| matches!(beat, Beat::Leave(_)))
-        .count();
-    if leaves != 1 || !matches!(scene.beats.last(), Some(Beat::Leave(_))) {
-        return Err(bad(
-            "first_arrival's beats need exactly one Leave, and it must be last",
-        ));
-    }
-    for (name, (x, y)) in [("stands", scene.stands), ("leaves_to", scene.leaves_to)] {
-        if !Tile::is_open(map.get(x, y)) {
-            return Err(bad(format!(
-                "first_arrival's {name} {:?} is not a tile one can stand on",
-                (x, y)
-            )));
-        }
-    }
-    let mut path = crate::vault::shortest(map, scene.stands, scene.leaves_to)
-        .ok_or_else(|| bad("first_arrival has no path from stands to leaves_to"))?;
-    path.reverse();
-    scene.path = path;
-    Ok(scene)
 }
 
 /// `camp.ron`, if there is one, unchecked: `Blueprints::from_content` runs
@@ -255,10 +171,20 @@ fn parse(def: CampDef, blueprints: &Blueprints) -> Result<Camp, BlueprintError> 
     let mut arrival = None;
     let mut entrances = Vec::new();
     let mut ruins = Vec::new();
+    let mut road = CellSet::new(width, height);
+    let mut inn = CellSet::new(width, height);
     for (y, row) in (0..).zip(&def.layout) {
         for (x, ch) in (0..).zip(row.chars()) {
             let tile = match ch {
                 '=' => Tile::Workbench,
+                '-' => {
+                    road.insert((x, y));
+                    Tile::Floor
+                }
+                '_' => {
+                    inn.insert((x, y));
+                    Tile::Floor
+                }
                 'x' => {
                     ruins.push((x, y));
                     Tile::Floor
@@ -307,6 +233,8 @@ fn parse(def: CampDef, blueprints: &Blueprints) -> Result<Camp, BlueprintError> 
         arrival,
         entrances,
         ruins,
+        road,
+        inn,
         first_dive: def.first_dive,
         walls: def.walls,
     })
@@ -314,7 +242,9 @@ fn parse(def: CampDef, blueprints: &Blueprints) -> Result<Camp, BlueprintError> 
 
 #[cfg(test)]
 pub(crate) mod tests {
+    use super::super::scene::{Beat, fix, words};
     use super::*;
+    use crate::entity::Appearance;
     use crate::state::tests::test_blueprints;
 
     /// A camp for tests: a small room, the entrance to the test dungeon

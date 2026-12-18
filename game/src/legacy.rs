@@ -16,7 +16,7 @@ use crate::spawn::Spawn;
 use crate::state::GameState;
 
 /// Bumped on any change to the lineage file's format; a file of another version is ignored.
-pub const LINEAGE_VERSION: u32 = 2;
+pub const LINEAGE_VERSION: u32 = 3;
 
 /// How much a legacy is worth (`data/legacy.ron`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
@@ -156,10 +156,17 @@ pub fn brought_home(state: &GameState) -> &[String] {
     &state.kept.brought_home
 }
 
-#[derive(Serialize, Deserialize)]
-struct Lineage {
-    version: u32,
-    records: Vec<Record>,
+/// The lineage file: its lives and the camp they grew (docs/specs/camp-generation.md, The
+/// stored camp). The camp is history, so it is kept here, never regenerated from seeds.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Lineage {
+    #[serde(default)]
+    pub version: u32,
+    /// Newest first.
+    pub records: Vec<Record>,
+    /// Empty in a file from before the camp grew (version 2 and older).
+    #[serde(default)]
+    pub camp: crate::camp::CampLayout,
 }
 
 /// Reads only the version, so another version's layout can't fail first.
@@ -638,11 +645,12 @@ pub(crate) fn deepest(records: &[Record]) -> crate::telling::Deepest {
     crate::telling::Deepest(deepest)
 }
 
-pub fn to_ron(records: &[Record]) -> Result<String, ron::Error> {
+/// `lineage` as the lineage file writes it, at this build's version.
+pub fn to_ron(lineage: &Lineage) -> Result<String, ron::Error> {
     ron::ser::to_string_pretty(
         &Lineage {
             version: LINEAGE_VERSION,
-            records: records.to_vec(),
+            ..lineage.clone()
         },
         ron::ser::PrettyConfig::default(),
     )
@@ -665,17 +673,17 @@ impl std::fmt::Display for LineageError {
     }
 }
 
-pub fn from_ron(text: &str) -> Result<Vec<Record>, LineageError> {
+pub fn from_ron(text: &str) -> Result<Lineage, LineageError> {
     let header: Header = ron::from_str(text).map_err(LineageError::Parse)?;
-    // Version 1 lacks only the pronoun, which reads as "they".
+    // Version 1 lacks only the pronoun, which reads as "they"; 2 and older lack the camp, which
+    // reads as nothing grown yet.
     if !(1..=LINEAGE_VERSION).contains(&header.version) {
         return Err(LineageError::Version {
             found: header.version,
             expected: LINEAGE_VERSION,
         });
     }
-    let lineage: Lineage = ron::from_str(text).map_err(LineageError::Parse)?;
-    Ok(lineage.records)
+    ron::from_str(text).map_err(LineageError::Parse)
 }
 
 #[cfg(test)]
@@ -1379,8 +1387,12 @@ mod tests {
         }
         let names: Vec<&str> = records.iter().map(|r| r.name.as_str()).collect();
         assert_eq!(names, ["D", "C", "B"]);
-        let text = to_ron(&records).unwrap();
-        assert_eq!(from_ron(&text).unwrap(), records);
+        let lineage = Lineage {
+            records,
+            ..Default::default()
+        };
+        let text = to_ron(&lineage).unwrap();
+        assert_eq!(from_ron(&text).unwrap().records, lineage.records);
     }
 
     /// The ornament bar rides in the lineage: a record keeps the bar its death was told under,
@@ -1409,9 +1421,13 @@ mod tests {
 
         let first = dead(seed, Vec::new());
         let records = vec![first];
-        let text = to_ron(&records).unwrap();
-        let loaded = from_ron(&text).unwrap();
-        assert_eq!(loaded, records);
+        let lineage = Lineage {
+            records,
+            ..Default::default()
+        };
+        let text = to_ron(&lineage).unwrap();
+        let loaded = from_ron(&text).unwrap().records;
+        assert_eq!(loaded, lineage.records);
         let after = bar(&blueprints, &loaded);
         // The death's ornament, then its life line's if it has one: each is a telling.
         let account = telling_of(&blueprints, &loaded[0]).unwrap();

@@ -181,6 +181,29 @@ fn crop(image: &RgbaImage, (x, y, w, h): (f32, f32, f32, f32)) -> RgbaImage {
     image::imageops::crop_imm(image, x as u32, y as u32, w as u32, h as u32).to_image()
 }
 
+/// A crop of `(cw, ch)` round world tile `at` as the map draws it. The camera
+/// clamps at a zone's edge, so on a zone taller or wider than the view (the
+/// camp's site) the player is not the map's middle.
+fn around_tile(
+    harness: &Harness<'static, App>,
+    at: (i32, i32),
+    (cw, ch): (f32, f32),
+) -> (f32, f32, f32, f32) {
+    let (x, y, w, h) = region("map").unwrap();
+    let state = harness.state().game().unwrap().session.state();
+    let layout = crate::map_view::Layout::new(egui::Rect::from_min_size(
+        egui::pos2(x, y),
+        egui::vec2(w, h),
+    ));
+    let (sx, sy) = crate::map_view::screen_tile(state, &layout, at).unwrap();
+    let tile = crate::map_view::TILE;
+    let dx = (sx - layout.width / 2) as f32 * tile.x;
+    let dy = (sy - layout.height / 2) as f32 * tile.y;
+    let left = (x + (w - cw) / 2.0 + dx).clamp(x, x + w - cw);
+    let top = (y + (h - ch) / 2.0 + dy).clamp(y, y + h - ch);
+    (left, top, cw, ch)
+}
+
 /// The world tile the player stands on: where the look cursor starts.
 fn player_tile(harness: &mut Harness<'static, App>) -> (i32, i32) {
     type_text(harness, ";");
@@ -878,9 +901,7 @@ fn fx_sheet() -> RgbaImage {
         .state_mut()
         .effects
         .add(effects_around(at), start, None);
-    let (x, y, w, h) = region("map").unwrap();
-    let (cw, ch) = AROUND;
-    let around = (x + (w - cw) / 2.0, y + (h - ch) / 2.0, cw, ch);
+    let around = around_tile(&harness, at, AROUND);
     let frames: Vec<RgbaImage> = (0..FRAMES)
         .map(|k| {
             set_clock(Some(start + FRAME * k));

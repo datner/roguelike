@@ -1,0 +1,76 @@
+//! Camp (docs/plans/dives.md, docs/specs/camp-generation.md): the safe place between dives. The
+//! site is hand-drawn in `data/camp.ron` (`site`); what has grown on it is the stored layout the
+//! lineage file keeps (`layout`); the one-armed man's scene and the first dive's fix are `scene`.
+//! Each entrance is stairs down into a dungeon; a workbench is where things are made
+//! (docs/plans/crafting.md).
+
+pub mod layout;
+mod scene;
+mod site;
+
+use rand_pcg::Pcg64;
+
+pub use layout::{CampLayout, CellSet};
+pub use scene::{Beat, FirstDive, Scene};
+pub(crate) use scene::{fix, words};
+pub use site::Camp;
+pub(crate) use site::{CampFile, load};
+
+/// The stream one camp operation draws from: placing household `household` in homecoming cycle
+/// `cycle` (docs/specs/camp-generation.md, Determinism). Each operation seeds its own, so placing
+/// one household never shifts another's draws.
+pub fn seed(world_seed: u64, cycle: u64, household: layout::HouseholdId) -> Pcg64 {
+    let seed = crate::zone::mix(crate::zone::mix(world_seed, cycle), u64::from(household));
+    Pcg64::new(u128::from(seed), crate::rng::stream::CAMP)
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    pub(crate) use super::site::tests::test_camp;
+
+    /// A fresh lineage's camp has grown nothing, and the file keeps that through a write and a
+    /// read.
+    #[test]
+    fn an_empty_layout_round_trips_the_lineage_file() {
+        let blueprints = crate::testkit::blueprints();
+        let site = &blueprints.camp().expect("a camp ships").map;
+        let lineage = crate::legacy::Lineage {
+            camp: super::CampLayout::empty(site.width, site.height),
+            ..Default::default()
+        };
+        let text = crate::legacy::to_ron(&lineage).unwrap();
+        let read = crate::legacy::from_ron(&text).unwrap();
+        assert_eq!(read.camp, lineage.camp);
+        assert_eq!(read.version, crate::legacy::LINEAGE_VERSION);
+        // A file from before the camp grew reads as nothing grown.
+        let old = "(version: 2, records: [])";
+        assert_eq!(
+            crate::legacy::from_ron(old).unwrap().camp,
+            super::CampLayout::default()
+        );
+    }
+
+    /// With nothing grown, the camp a fresh lineage starts in is the site as drawn.
+    #[test]
+    fn a_fresh_lineages_camp_floor_is_the_site() {
+        let blueprints = crate::testkit::blueprints();
+        let site = blueprints.camp().expect("a camp ships").map.clone();
+        let lineage = crate::legacy::Lineage {
+            camp: super::CampLayout::empty(site.width, site.height),
+            ..Default::default()
+        };
+        let state = crate::state::GameState::new_of(3, blueprints, None, &lineage).unwrap();
+        assert_eq!(state.place, crate::dive::Place::Camp);
+        assert_eq!(state.map, site);
+        assert_eq!((site.width, site.height), (160, 60));
+    }
+
+    #[test]
+    fn each_operation_draws_its_own_stream() {
+        use rand::Rng;
+        let draw = |cycle, household| super::seed(7, cycle, household).next_u64();
+        assert_eq!(draw(1, 2), draw(1, 2));
+        assert_ne!(draw(1, 2), draw(1, 3));
+        assert_ne!(draw(1, 2), draw(2, 2));
+    }
+}

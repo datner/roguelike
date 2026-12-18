@@ -5,7 +5,7 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use directories::ProjectDirs;
-use game::legacy::{self, Record};
+use game::legacy::{self, Lineage};
 
 use game::{Blueprints, GameState, save};
 
@@ -47,8 +47,18 @@ pub fn load(path: &Path, blueprints: Blueprints) -> Result<Loaded, String> {
         }
         Err(err) => return Err(format!("cannot read {}: {err}", path.display())),
     };
+    // The camp it comes home to is the lineage's (docs/specs/camp-generation.md, The stored
+    // camp); a lineage this build can't read leaves it ungrown.
+    let camp = path
+        .parent()
+        .and_then(|dir| read_lineage(dir).ok())
+        .map(|lineage| lineage.camp)
+        .unwrap_or_default();
     save::from_ron(&text, blueprints)
-        .map(|state| Loaded::Saved(Box::new(state)))
+        .map(|mut state| {
+            state.set_camp_layout(camp);
+            Loaded::Saved(Box::new(state))
+        })
         .map_err(|err| match err {
             save::LoadError::Version { found, expected } => {
                 let name = path
@@ -204,21 +214,22 @@ pub fn rename(dir: &Path, from: &str, to: &str) -> Result<(), String> {
     fs::rename(&source, &target).map_err(|err| format!("cannot rename {}: {err}", source.display()))
 }
 
-/// The lives recorded in `dir`, newest first. A missing file is an empty
-/// lineage; one this build can't read is an error and left as it is.
-pub fn lineage(dir: &Path) -> Result<Vec<Record>, String> {
+/// The lineage recorded in `dir`: its lives, newest first, and its camp. A
+/// missing file is an empty lineage; one this build can't read is an error and
+/// left as it is.
+pub fn lineage(dir: &Path) -> Result<Lineage, String> {
     read_lineage(dir).map_err(|(_, message)| message)
 }
 
 /// `lineage`, saying whether a failure is only another lineage version.
-fn read_lineage(dir: &Path) -> Result<Vec<Record>, (bool, String)> {
+fn read_lineage(dir: &Path) -> Result<Lineage, (bool, String)> {
     let file = dir.join(format!("{LINEAGE}.ron"));
     match fs::read_to_string(&file) {
         Ok(text) => legacy::from_ron(&text).map_err(|err| {
             let version = matches!(err, legacy::LineageError::Version { .. });
             (version, format!("{}: {err}", file.display()))
         }),
-        Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(Vec::new()),
+        Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(Lineage::default()),
         Err(err) => Err((false, format!("cannot read {}: {err}", file.display()))),
     }
 }
@@ -229,14 +240,14 @@ fn read_lineage(dir: &Path) -> Result<Vec<Record>, (bool, String)> {
 /// one that can't be read for any other reason is left, and so is the save.
 pub fn bury(dir: &Path, character: &str, state: &GameState) -> Result<(), String> {
     let save = path(dir, character)?;
-    let mut records = match read_lineage(dir) {
-        Ok(records) => records,
-        Err((true, _)) => Vec::new(),
+    let mut lineage = match read_lineage(dir) {
+        Ok(lineage) => lineage,
+        Err((true, _)) => Lineage::default(),
         Err((false, message)) => return Err(message),
     };
     let record = legacy::record(state, character);
-    legacy::add(&mut records, record, state.blueprints.legacy());
-    let text = legacy::to_ron(&records).map_err(|err| format!("cannot record a life: {err}"))?;
+    legacy::add(&mut lineage.records, record, state.blueprints.legacy());
+    let text = legacy::to_ron(&lineage).map_err(|err| format!("cannot record a life: {err}"))?;
     let file = dir.join(format!("{LINEAGE}.ron"));
     write_atomic(&file, text.as_bytes())
         .map_err(|err| format!("cannot write {}: {err}", file.display()))?;
@@ -419,7 +430,8 @@ mod tests {
             bury(&dir, name, &state).unwrap();
             assert!(!save.exists(), "{name}");
         }
-        let names: Vec<String> = lineage(&dir).unwrap().into_iter().map(|r| r.name).collect();
+        let records = lineage(&dir).unwrap().records;
+        let names: Vec<String> = records.into_iter().map(|r| r.name).collect();
         assert_eq!(names, ["d", "c", "b"]);
         assert_eq!(
             list(&dir).unwrap(),
@@ -437,7 +449,7 @@ mod tests {
         assert!(lineage(&dir).unwrap_err().contains("version 0"));
         assert_eq!(fs::read_to_string(&file).unwrap(), "(version: 0)");
         bury(&dir, "hero", &state()).unwrap();
-        assert_eq!(lineage(&dir).unwrap().len(), 1);
+        assert_eq!(lineage(&dir).unwrap().records.len(), 1);
         fs::remove_dir_all(dir).unwrap();
     }
 

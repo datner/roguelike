@@ -201,6 +201,11 @@ pub struct GameState {
     /// never read by the simulation, never saved (ADR 0022).
     #[serde(skip)]
     pub(crate) fx: Vec<crate::fx::Fx>,
+    /// What the lineage has grown at camp (docs/specs/camp-generation.md, The stored camp),
+    /// which a homecoming builds the camp floor from. Never saved: the lineage file keeps it,
+    /// and a loaded game takes it from there (`set_camp_layout`).
+    #[serde(skip)]
+    pub(crate) camp_layout: crate::camp::CampLayout,
 }
 
 /// The player field's skipped default: the save envelope sets the real one.
@@ -246,7 +251,28 @@ impl GameState {
         origin: Option<&str>,
         records: &[crate::legacy::Record],
     ) -> Result<Self, BlueprintError> {
-        let mut state = Self::bare_as(seed, blueprints, origin)?;
+        Self::lineage_and_camp(seed, blueprints, origin, records, &Default::default())
+    }
+
+    /// `new_in_lineage` from the whole lineage file: its lives and the camp they grew, which
+    /// the camp floor is built from (docs/specs/camp-generation.md, The stored camp).
+    pub fn new_of(
+        seed: u64,
+        blueprints: Blueprints,
+        origin: Option<&str>,
+        lineage: &crate::legacy::Lineage,
+    ) -> Result<Self, BlueprintError> {
+        Self::lineage_and_camp(seed, blueprints, origin, &lineage.records, &lineage.camp)
+    }
+
+    fn lineage_and_camp(
+        seed: u64,
+        blueprints: Blueprints,
+        origin: Option<&str>,
+        records: &[crate::legacy::Record],
+        camp: &crate::camp::CampLayout,
+    ) -> Result<Self, BlueprintError> {
+        let mut state = Self::bare_in(seed, blueprints, origin, camp)?;
         // What an earlier life was shown, this one has seen.
         state.kept.hints.extend(
             records
@@ -273,6 +299,11 @@ impl GameState {
         let bar = crate::legacy::bar(&state.blueprints, records);
         state.give(state.player, bar);
         Ok(state)
+    }
+
+    /// The camp a loaded game comes home to: the lineage file's, since a save never carries it.
+    pub fn set_camp_layout(&mut self, layout: crate::camp::CampLayout) {
+        self.camp_layout = layout;
     }
 
     /// How the character is referred to when told about (docs/plans/telling.md), chosen
@@ -314,8 +345,23 @@ impl GameState {
         blueprints: Blueprints,
         origin: Option<&str>,
     ) -> Result<Self, BlueprintError> {
+        Self::bare_in(
+            seed,
+            blueprints,
+            origin,
+            &crate::camp::CampLayout::default(),
+        )
+    }
+
+    /// `bare_as`, its camp grown as `layout` (the lineage's) says.
+    fn bare_in(
+        seed: u64,
+        blueprints: Blueprints,
+        origin: Option<&str>,
+        layout: &crate::camp::CampLayout,
+    ) -> Result<Self, BlueprintError> {
         if let Some(camp) = blueprints.camp() {
-            let start = crate::dive::start(seed, camp);
+            let start = crate::dive::start(seed, camp, layout);
             let mut rngs = Rngs::new(seed, 0);
             rngs.map = start.map_stream;
             rngs.spawn = start.spawn_stream;
@@ -323,6 +369,7 @@ impl GameState {
             let mut state =
                 Self::with_map(seed, rngs, start.map, Position { x, y }, blueprints, origin)?;
             state.place = crate::dive::Place::Camp;
+            state.camp_layout = layout.clone();
             return Ok(state);
         }
         let dungeon = blueprints
@@ -411,6 +458,7 @@ impl GameState {
             vaults: Vec::new(),
             halls: Vec::new(),
             fx: Vec::new(),
+            camp_layout: crate::camp::CampLayout::default(),
         }
     }
 
