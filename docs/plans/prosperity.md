@@ -39,8 +39,8 @@ This plan waits on a camp-growth plan, not yet written: today's camp map is smal
 - [decision] **Upkeep is paid first, then growth; at most one newcomer a cycle.** A newcomer comes only if steady income covers their upkeep on top of everything standing. A building's upkeep is first charged the cycle after it opens.
 - [why] Owner: "a big camp whose upkeep eats all its income stops growing even when income is high" is the core of the system: the ceiling is the camp's own, no cap needed. One a cycle and the income check stop a windfall from building what can't be kept; the windfall sits in the purse as a cushion.
 - [decision] **An unpaid building declines in stages: thriving, struggling, shuttered, ruin.** Struggling costs more or serves worse and looks it; shuttered stands closed; reopening costs less than building.
-- [why] A hall torn down into an inn and back is absurd and expensive; a visible decline warns before it punishes.
-- [decision] **Lasting buildings: there is always an inn.** Not the same inn: a fallen inn is replaced by another, its keeper and name new, on the old foundations. Its lowest tier has no upkeep. Other buildings decay and go.
+- [why] A crossroads inn torn down into an alehouse and back is absurd and expensive; a visible decline warns before it punishes.
+- [decision] **Lasting buildings: there is always an inn.** Not the same inn: a fallen inn is replaced by another, its keeper and name new, on the old foundations. Its stages are lean-to, alehouse and crossroads inn; the lean-to has no upkeep. Other buildings decay and go.
 - [why] The dungeons are why anyone is there, so someone always runs an inn. It holds the support a struggling player relies on.
 - [decision] **Base trades and service trades.** A base trade turns what dives bring home into worth (smith: ore; cook: food; curio dealer: trophies; trader: goods), and the tags of recent income decide which base trade is drawn. A service trade (carpenter, healer, priest, barber) lives off the people already there and is drawn by the camp's size.
 - [why] Two hundred ironstones keep a carpenter only through the smith and the coin, as in a real town. Owner: kept, to be looked at again if it reads too game-like.
@@ -60,7 +60,7 @@ This plan waits on a camp-growth plan, not yet written: today's camp map is smal
 
 **What the camp gives:**
 
-- [decision] **A poorer inn costs less.** A lean-to is free: the camp-mate is glad of company and keeps an eye on your stash, which may rot or be pilfered across a gap. An inn is cheap and locks the stash. A hall charges for the bed and keeps a bank, safe across gaps for a fee, and releases a predecessor's things only on proof (a token found on their remains, or held by a living predecessor).
+- [decision] **A poorer inn costs less.** A lean-to is free: the camp-mate is glad of company and keeps an eye on your stash, which may rot or be pilfered across a gap. An alehouse is cheap and locks the stash. A crossroads inn charges for the bed and keeps a bank, safe across gaps for a fee, and releases a predecessor's things only on proof (a token found on their remains, or held by a living predecessor).
 - [why] Owner: hardcore, not hostile. Poor play is supported and good play rewarded; the camp gives options, never flat power, and losing a tier costs choices, not strength.
 - [decision] **The player reads the camp, never a number.** The keeper says on homecoming how things stand, built by `telling` from the purse's facts (no digits, coloured by her angle); buildings show their stage; a site shows its pile and its list. A site's list is exact; the keeper is exact enough to plan by and vague enough to stay a person, tuned at a playtest.
 - [why] Gaps and money run behind the scenes: characters keep no calendar and no ledger, and the world stays timeless.
@@ -104,7 +104,7 @@ Writes: `game/src/prosperity.rs`, `game/src/camp.rs`, `data/buildings/*.ron`
 
 - Add buildings as data: base or service, build slots, upkeep, decline stages, and whether it is lasting.
 - Draw a newcomer at most once a cycle: a base trade by income's tags, a service trade by the camp's size, only if income covers its upkeep.
-- Give the inn tiers (lean-to, inn, hall), the lean-to with no upkeep.
+- Give the inn its stages (lean-to, alehouse, crossroads inn), the lean-to with no upkeep.
 - Test the ceiling: with income fixed, the camp stops growing once upkeep meets income; with income cut, buildings decline a stage a cycle and the inn never goes.
 
 Done when: the tests pass, `scripts/check.sh` is green, the slice is marked done and committed.
@@ -140,7 +140,7 @@ Needs: 3
 Scout: `scripts/item.sh --range tell say game/src/telling/tell.rs`; `cargo rq find stash`
 Writes: `game/src/prosperity.rs`, `game/src/telling/`, `data/telling/`, `front/src/`
 
-- Price the bed and the stash by the inn's tier; add the hall's bank and its proof for a predecessor's things.
+- Price the bed and the stash by the inn's tier; add the crossroads inn's bank and its proof for a predecessor's things.
 - Add the keeper's homecoming line, told from the purse's facts.
 - Test that the lean-to's bed is free and that no told line about the camp holds a digit.
 
@@ -149,7 +149,7 @@ Done when: the tests pass, `scripts/check.sh` is green, the slice is marked done
 ## Out of scope
 
 - How the camp's map grows (the camp-growth plan).
-- Holds, remains where they fell, the woman and the one-armed man: the lineage-first plan.
+- Holds, remains where they fell, the woman and the one-armed man: the lineage-first plan. It reads one thing from here: the inn reaching the alehouse brings the one-armed man back as the camp's trader.
 - Wants, a supply bonus for a working building, claiming heavy finds for haulers, more control over sites.
 
 ## Follow-ups

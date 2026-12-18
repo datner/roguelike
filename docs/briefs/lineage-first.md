@@ -111,12 +111,26 @@ For each proposal: a slice with its tier, `Scout:` queries where it touches code
 `Done when:` a tool decides, and `## Connections`. C1 and D1 touch dives and legacy; F1 touches the
 GDD's Pacing table (owner's call); E1 touches telling and camp.
 
+## Settled with the owner (2026-12-17/18)
+
+The design session's answers, kept here until the lineage-first plan is written; the plan's Decisions take them over.
+
+- Landings are the character's.
+- Remains may hold gear: reaching where a predecessor fell is the cost, so it breaks no rule.
+- **Holds.** A consumable is spent *on* a landing, so that character may start any later dive there. One verb, one noun per dungeon (a rope in the caves; a postern key in a castle), so each dungeon keeps its character and the player learns one thing. Scarce, not rare; the inn sells them (`prosperity`). Open: whether a hold wears out across the gap.
+- **F1 waits** for lineage-bot's numbers: shortening the life moves the Pacing table and the legacy numbers, and early lives are already short.
+- **The prosperity loop** comes first, behind a camp-growth plan: `docs/plans/prosperity.md`.
+- **The one-armed man and his friend** went down together; the friend died in the cave ape's den; the man lost his arm and ran, ashamed of leaving his friend. In the den: the friend's remains and locket, and the man's severed hand with its ring. The man's draft lines, the sabre beside the ape and "a goblin took it" are `[Claude]` drafts and may be rewritten.
+- **The woman** is his wife or kin, come looking for *him*. She arrives after the first character's first homecoming, or at the next life's start if that character never came home. She stays because the dungeons pay and keeps the lean-to that becomes the camp's first inn.
+- **He comes back when the lean-to becomes an alehouse**, drawn by its fame on the roads, as the camp's trader. He tells her a lie about his friend's death, or nothing.
+- **Exposing him** (the locket, the hand, or "I saw him leave", which only the first character can say) throws him out: the camp loses its trader. She stays, and some time later leaves the camp without a word.
+- Every evidence and tale is optional: unengaged, the story still moves with the gap.
+
 ## Open questions for the owner
 
-- Are reached way-landings the character's or the lineage's?
-- Should remains be takeable gear (power) or only knowledge and story (the no-flat-power rule)?
-- Is a shorter life a change to the only game, or a second mode?
-- Who is the camp person, and what do they believe wrongly?
+- Whether this plan jumps the roadmap queue (asked to be asked later).
+- Whether a hold wears out across the gap.
+- How long "some time" is before she leaves, and whether her leaving changes who keeps the inn.
 
 ## Sources
 
