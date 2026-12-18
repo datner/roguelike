@@ -15,9 +15,9 @@ use serde::{Deserialize, Serialize};
 use crate::blueprint::{BlueprintId, Blueprints, OnHitDef, SummonDef};
 use crate::entity::{
     Ability, Attuned, Bar, Blow, Called, Crumbles, Dash, Deepest, Delivers, Descends, Epitaph,
-    Giver, Hazard, Keepsake, Lasts, Lays, Ledger, Lesson, Loose, Made, Material, Memoir, Natural,
-    Note, Obscures, OffBalance, Offered, Origin, Performed, Pronoun, Quality, Recipes, Relic,
-    Revealed, Reveals, Salvage, Shatters, Sighted, Stamina, Stashed, Steady, Stock, Studied,
+    Giver, Hazard, Hold, Keepsake, Lasts, Lays, Ledger, Lesson, Loose, Made, Material, Memoir,
+    Natural, Note, Obscures, OffBalance, Offered, Origin, Performed, Pronoun, Quality, Recipes,
+    Relic, Revealed, Reveals, Salvage, Shatters, Sighted, Stamina, Stashed, Steady, Stock, Studied,
     Teaches, Technique, TechniqueAi, Verb, Workable, Yields,
 };
 use crate::entity::{
@@ -43,7 +43,7 @@ use crate::technique::{Missing, Names, TechniqueDef};
 use crate::time::{Tick, Timer, Timers};
 
 /// Bumped on any change to the format. Older saves are refused, not migrated.
-pub const SAVE_VERSION: u32 = 114;
+pub const SAVE_VERSION: u32 = 115;
 
 #[derive(Debug)]
 pub enum SaveError {

@@ -27,6 +27,9 @@
     // and there (docs/plans/depth.md).
     floors: 9,
     landing_every: 3,
+    // Fixed on a way-landing, it lets its character start later dives there
+    // (docs/plans/lineage-first.md). Its find chance is its entry in `items`.
+    hold: "IronPiton",
     // The deep's rock draws at one shade, as ordered as it is laid out (docs/plans/strata.md).
     walls: [(1, Rock), (7, Even)],
     // Drops to the floor below: shove something in.
@@ -116,6 +119,10 @@
         (count: 1, phases: ["Rime"], blueprint: "LoafOfBread", bottom: true),
         (count: 1, phases: ["Tempest"], blueprint: "GlassRod", bottom: true),
         (count: 1, phases: ["Mire"], blueprint: "RootedKnife", bottom: true),
+        // The hold (above): one on the floor above each way-landing but the first, so it is
+        // scarce, and found below, never at camp. Listed last, so nothing before it moves.
+        // [Claude] draft
+        (count: [(5, 1), (6, 0)], blueprint: "IronPiton"),
     ],
     // Fixtures (docs/plans/fixed-lights.md): goblin fires. [Claude] draft
     fixtures: [

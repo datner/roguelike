@@ -116,6 +116,11 @@ pub fn lay_smoke(state: &mut GameState, ahead: i32) {
     }
 }
 
+/// The character holds the way-landing `floor` of `dungeon`, as if a hold were fixed there.
+pub fn hold_landing(state: &mut GameState, dungeon: &str, floor: u32) {
+    state.kept.held.insert((dungeon.to_string(), floor));
+}
+
 /// The player stands at `at`, on whatever is there.
 pub fn put_player(state: &mut GameState, at: (i32, i32)) {
     let player = state.player;

@@ -121,6 +121,12 @@ pub(crate) fn command(state: &mut GameState, action: PlayerAction) -> Option<Com
         }
         PlayerAction::Use(item) => {
             let item = find_or(state, item, carried(state), "You do not carry that.")?;
+            if state.world.satisfies::<&crate::entity::Hold>(item) {
+                return Some(Command::from(crate::verbs::Fix {
+                    actor: player,
+                    item,
+                }));
+            }
             if !state.world.satisfies::<&crate::entity::Descends>(item) {
                 state.log.push("You can't use that.");
                 return None;
@@ -147,6 +153,10 @@ pub(crate) fn command(state: &mut GameState, action: PlayerAction) -> Option<Com
         PlayerAction::Sprint => Command::from(crate::verbs::Sprint(player)),
         PlayerAction::Light => Command::from(crate::verbs::Douse(player)),
         PlayerAction::Descend => Command::from(crate::verbs::Descend(player)),
+        PlayerAction::Start(floor) => Command::from(crate::verbs::Start {
+            actor: player,
+            floor,
+        }),
         PlayerAction::Ascend => Command::from(crate::verbs::Ascend(player)),
         PlayerAction::FollowStyle(style) => {
             let known = crate::style::known(&state.world, player);

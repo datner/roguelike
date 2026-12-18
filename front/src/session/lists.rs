@@ -1,4 +1,4 @@
-use game::{Shot, spells, take_turn, techniques, throwables};
+use game::{PlayerAction, Shot, spells, take_turn, techniques, throwables};
 
 use crate::crafting::{CraftAction, Recipes, batch_action};
 use crate::input::OverlayInput;
@@ -68,6 +68,17 @@ impl Session {
                         {
                             state.log.push(why);
                         }
+                    }
+                    None => {}
+                }
+            }
+            Mode::ChooseStart(chooser, dungeon) => {
+                let floors = game::fix::starts(state, dungeon);
+                match chooser.handle(input, &floors) {
+                    Some(ChooserAction::Cancel) => self.mode = Mode::Play,
+                    Some(ChooserAction::Pick(floor)) => {
+                        take_turn(state, PlayerAction::Start(floor));
+                        self.mode = Mode::Play;
                     }
                     None => {}
                 }

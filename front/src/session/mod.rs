@@ -36,6 +36,9 @@ pub enum Mode {
     ChooseSpell(Chooser),
     /// Picking a technique to perform.
     ChooseTechnique(Chooser),
+    /// At a dungeon's entrance holding landings there: the floor to start on, and the
+    /// dungeon's blueprint name (`game::fix::starts`).
+    ChooseStart(Chooser, String),
     /// The recipe list (`m`).
     ChooseRecipe(Recipes),
     /// One recipe's slots, materials picked by hand.
@@ -259,6 +262,7 @@ impl Session {
             | Mode::Choose(_)
             | Mode::ChooseSpell(_)
             | Mode::ChooseTechnique(_)
+            | Mode::ChooseStart(..)
             | Mode::ChooseRecipe(_)
             | Mode::Making(_)
             | Mode::Help { .. } => Keys::List,

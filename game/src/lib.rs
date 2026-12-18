@@ -55,6 +55,7 @@ pub mod explain;
 pub mod explore;
 mod figure;
 mod find;
+pub mod fix;
 pub mod fov;
 pub mod fx;
 pub mod grammar;

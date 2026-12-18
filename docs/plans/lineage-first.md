@@ -3,7 +3,7 @@ title: lineage-first
 permalink: roguelike/plans/lineage-first
 type: plan
 status: open
-open_slices: 5
+open_slices: 4
 ---
 
 # Plan: lineage first
@@ -38,7 +38,7 @@ The premise is meeting your own past, wrongly, again and again. Today it waits f
 
 ## Slices
 
-### 1. Holds and the way-landing start — open (development)
+### 1. Holds and the way-landing start — done (development)
 
 Needs: none
 Task: T65

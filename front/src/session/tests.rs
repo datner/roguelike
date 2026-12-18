@@ -349,6 +349,44 @@ fn with_a_cursor_up_the_prompts_are_the_cursors() {
     }
 }
 
+/// Round the tents to the caves' entrance (data/camp.ron).
+fn walk_to_the_entrance(session: &mut Session) {
+    for (dir, steps) in [(Dir::N, 2), (Dir::E, 22), (Dir::N, 1)] {
+        for _ in 0..steps {
+            session.handle(Input::Game(InputEvent::Move(dir)));
+        }
+    }
+}
+
+#[test]
+fn at_an_entrance_a_held_landing_is_offered_and_the_dive_starts_there() {
+    let mut session = session();
+    walk_to_the_entrance(&mut session);
+    session.handle(Input::Game(InputEvent::Descend));
+    assert!(
+        matches!(session.state().place, game::Place::Floor { floor: 1, .. }),
+        "nothing held: the key descends, no list"
+    );
+
+    let mut state = crate::tests::state();
+    game::testing::hold_landing(&mut state, "Caves", 3);
+    let mut session = Session::new(state, "hero");
+    walk_to_the_entrance(&mut session);
+    session.handle(Input::Game(InputEvent::Descend));
+    let Mode::ChooseStart(chooser, _) = session.mode() else {
+        panic!("the start list is up");
+    };
+    assert_eq!(chooser.selected(), 0, "on the entrance first");
+    session.handle(Input::List(OverlayInput::Down));
+    session.handle(Input::List(OverlayInput::Select));
+    assert!(matches!(session.mode(), Mode::Play));
+    assert!(
+        matches!(session.state().place, game::Place::Floor { floor: 3, .. }),
+        "{:?}",
+        session.state().place
+    );
+}
+
 #[test]
 fn a_dive_in_the_embers_is_in_that_phase_and_the_status_names_its_lean() {
     let mut session = session();

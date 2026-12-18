@@ -7,8 +7,8 @@ use crate::ranged::{self, Fire, Throw};
 use crate::spell;
 use crate::state::GameState;
 use crate::verbs::{
-    Ascend, Close, Craft, Descend, Douse, Draw, Equip, Nock, PickUp, Quiver, Salvage, Sprint,
-    Unequip,
+    Ascend, Close, Craft, Descend, Douse, Draw, Equip, Fix, Nock, PickUp, Quiver, Salvage, Sprint,
+    Start, Unequip,
 };
 
 use super::Command;
@@ -102,6 +102,25 @@ pub(crate) fn reject_input(state: &mut GameState, command: &Command) -> bool {
                 return false;
             }
             state.log.push(refusal);
+        }
+        Command::Fix(Fix { actor, item }, _) => {
+            let Some(why) = crate::fix::refusal(state, actor, item) else {
+                return false;
+            };
+            state.log.push(why);
+        }
+        Command::Start(Start { actor, floor }, _) => {
+            let Some(dungeon) = crate::fix::entrance(state) else {
+                state.log.push("These stairs lead nowhere.");
+                return true;
+            };
+            if !crate::fix::starts(state, &dungeon).contains(&floor) {
+                state.log.push("You hold no landing there.");
+            } else if let Some(why) = crate::dive::fixed_entrance_refusal(state, actor) {
+                state.log.push(why);
+            } else {
+                return false;
+            }
         }
         Command::ClimbDown(verb, _) => {
             let Some(why) = crate::action::preview(state, verb).refused else {

@@ -339,6 +339,19 @@ pub fn windows(ui: &egui::Ui, session: &Session, scrolled: &mut Option<usize>) -
                 .collect();
             chooser_window(ui, "Perform", rows, chooser.selected())
         }
+        Mode::ChooseStart(chooser, dungeon) => {
+            let rows = game::fix::starts(state, dungeon)
+                .into_iter()
+                .map(|floor| {
+                    vec![Seg::Plain(if floor == 1 {
+                        "the entrance".to_string()
+                    } else {
+                        format!("floor {floor}, a held way-landing")
+                    })]
+                })
+                .collect();
+            chooser_window(ui, "Start on", rows, chooser.selected())
+        }
         Mode::ChooseRecipe(list) => {
             let rows = recipes(state)
                 .iter()

@@ -153,6 +153,10 @@ pub(crate) enum Command {
     Sprint(verbs::Sprint, Option<Cause>),
     Douse(verbs::Douse, Option<Cause>),
     Descend(verbs::Descend, Option<Cause>),
+    /// Start a dive at camp's entrance on a chosen floor (`fix::starts`).
+    Start(verbs::Start, Option<Cause>),
+    /// Fix a hold on a way-landing (`fix`).
+    Fix(verbs::Fix, Option<Cause>),
     /// Use a knotted rope beside a chasm: climb down to the next floor.
     ClimbDown(climb::ClimbDown, Option<Cause>),
     Forfeit(cache::Forfeit, Option<Cause>),
@@ -244,6 +248,8 @@ impl Command {
             Command::Sprint(verb, None) => Command::Sprint(verb, cause),
             Command::Douse(verb, None) => Command::Douse(verb, cause),
             Command::Descend(verb, None) => Command::Descend(verb, cause),
+            Command::Start(verb, None) => Command::Start(verb, cause),
+            Command::Fix(verb, None) => Command::Fix(verb, cause),
             Command::ClimbDown(verb, None) => Command::ClimbDown(verb, cause),
             Command::Forfeit(verb, None) => Command::Forfeit(verb, cause),
             Command::Ascend(verb, None) => Command::Ascend(verb, cause),

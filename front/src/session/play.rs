@@ -39,7 +39,10 @@ impl Session {
             },
             InputEvent::Wait => take_turn(state, PlayerAction::Wait),
             InputEvent::PickUp => take_turn(state, PlayerAction::PickUp),
-            InputEvent::Descend => take_turn(state, PlayerAction::Descend),
+            InputEvent::Descend => match start_choice(state) {
+                Some(mode) => self.mode = mode,
+                None => take_turn(state, PlayerAction::Descend),
+            },
             InputEvent::Close => take_turn(state, PlayerAction::Close),
             InputEvent::Sprint => take_turn(state, PlayerAction::Sprint),
             InputEvent::Light => take_turn(state, PlayerAction::Light),
@@ -136,4 +139,12 @@ fn start_crafting(state: &mut GameState) -> Mode {
         return Mode::Play;
     }
     Mode::ChooseRecipe(Recipes::default())
+}
+
+/// At a dungeon's entrance where the character holds landings: the list of floors to start
+/// on, floor 1 first. None: no choice, so the key descends as it always did.
+fn start_choice(state: &GameState) -> Option<Mode> {
+    let dungeon = game::fix::entrance(state)?;
+    (game::fix::starts(state, &dungeon).len() > 1)
+        .then(|| Mode::ChooseStart(Chooser::default(), dungeon))
 }

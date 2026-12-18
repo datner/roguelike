@@ -158,6 +158,8 @@ pub enum PlayerAction {
     Light,
     /// Take the stairs down (`dive`).
     Descend,
+    /// At a dungeon's entrance: start the dive on this floor, one of `fix::starts`.
+    Start(u32),
     /// Take the stairs up, back to camp (`dive`).
     Ascend,
     /// Make a known recipe, an index into `craft::recipes`; a slot's chosen

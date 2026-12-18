@@ -1,0 +1,11 @@
+// The Caves' hold (docs/plans/lineage-first.md): driven in beside a way-landing's stairs, it
+// fixes the landing for its character, and stays there, spent, as a sign.
+(
+    components: [
+        Name("iron piton"),
+        Called("piton"),
+        Appearance(glyph: '↓', fg: (150, 150, 160), bg: (0, 0, 0)),
+        Item,
+        Hold,
+    ],
+)

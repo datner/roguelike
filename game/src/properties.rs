@@ -626,6 +626,7 @@ fn finds_parts(state: &GameState, item: hecs::Entity) -> Vec<(bool, &'static str
         (world.satisfies::<&e::Throwable>(item), "thrown"),
         (world.satisfies::<&e::Shatters>(item), "Thrown, it breaks"),
         (world.satisfies::<&e::Descends>(item), "climb down"),
+        (world.satisfies::<&e::Hold>(item), "fix on a way-landing"),
         (world.satisfies::<&e::Offered>(item), "one of three"),
         (
             world.get::<&e::Armor>(item).is_ok_and(|armor| {

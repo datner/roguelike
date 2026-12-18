@@ -238,6 +238,9 @@ pub(crate) fn facts(state: &GameState, item: Entity) -> Vec<String> {
             });
         }
     }
+    if world.satisfies::<&crate::entity::Hold>(item) {
+        facts.push("fix on a way-landing, at the stairs up: you may start dives there".to_string());
+    }
     if world.satisfies::<&crate::entity::Descends>(item) {
         facts.push("climb down beside a chasm; a foe beside you strikes as you go".to_string());
     }
@@ -328,7 +331,8 @@ impl ItemView {
                 || world.satisfies::<&crate::entity::Memoir>(item)
                 || world.satisfies::<&crate::entity::Reveals>(item),
             salvage: world.satisfies::<&crate::entity::Salvage>(item),
-            usable: world.satisfies::<&crate::entity::Descends>(item),
+            usable: world.satisfies::<&crate::entity::Descends>(item)
+                || world.satisfies::<&crate::entity::Hold>(item),
             material: world.satisfies::<&crate::entity::Material>(item),
             trains: skill::of_item(world, book, item)
                 .into_iter()

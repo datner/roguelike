@@ -104,6 +104,9 @@ macro_rules! with_components {
                 /// used up and its user climbs down to the next floor
                 /// (`climb::ClimbDown`).
                 Descends,
+                /// Item part: a hold, used on a way-landing it is fixed there for its
+                /// character (`fix::Fix`) and stays on the tile as a sign.
+                Hold,
                 /// Laid-thing part: while it `Lasts`, its tile blocks sight.
                 Obscures,
                 /// Light part: it burns steady, not as a flame.
@@ -1516,6 +1519,11 @@ pub struct Shatters;
 /// Marker (docs/plans/finds.md): a tool used beside a chasm to climb down it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Descends;
+
+/// Marker (docs/plans/lineage-first.md): a hold, a consumable fixed on a way-landing
+/// (`fix::Fix`). Named `Hold`, not `Holds`: that part is a creature keeping to its `Home`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Hold;
 
 /// Payload part (docs/plans/finds.md): a broken tool lays one thing of this
 /// blueprint on each open tile its burst covers (`laid::lay`). By name:

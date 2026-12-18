@@ -291,6 +291,34 @@ plain!(Descend, "Descend", |v, s| {
     act: crate::dive::descend(s, v.0),
 });
 
+/// Start a dive at camp's entrance on `floor`: floor 1 or a landing held there (`fix::starts`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Start {
+    pub actor: Entity,
+    pub floor: u32,
+}
+plain!(Start, "Start", |v, s| {
+    actor: v.actor,
+    on: On::Nothing,
+    who: [Some(v.actor), None],
+    cost: Some(cost::STAIRS),
+    act: crate::dive::descend_to(s, v.actor, v.floor),
+});
+
+/// Fix a hold on the way-landing the actor stands on (`fix::fix`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Fix {
+    pub actor: Entity,
+    pub item: Entity,
+}
+plain!(Fix, "Fix", |v, s| {
+    actor: v.actor,
+    on: On::Item(v.item),
+    who: [Some(v.actor), Some(v.item)],
+    cost: Some(cost::DROP),
+    act: crate::fix::fix(s, v.actor, v.item),
+});
+
 /// Take the stairs up, back to camp (`dive::ascend`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Ascend(pub Entity);

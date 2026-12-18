@@ -1,0 +1,11 @@
+// The Castle's hold (docs/plans/lineage-first.md): turned in a way-landing's postern, it fixes
+// the landing for its character, and stays in the lock, spent, as a sign.
+(
+    components: [
+        Name("postern key"),
+        Called("key"),
+        Appearance(glyph: '¬', fg: (170, 150, 90), bg: (0, 0, 0)),
+        Item,
+        Hold,
+    ],
+)

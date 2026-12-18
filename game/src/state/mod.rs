@@ -100,6 +100,9 @@ pub(crate) struct Kept {
     /// the phase (`dive::ascend`). Reset at floor 1, cleared at camp. Saved.
     #[serde(default)]
     pub(crate) reached_landing: bool,
+    /// The way-landings this character has fixed with a hold (`fix.rs`), as (dungeon, floor).
+    /// Saved, never written into the `Record`: a hold dies with its character.
+    pub(crate) held: std::collections::BTreeSet<(String, u32)>,
 }
 
 /// Derives its save format (ADR 0008): every field is saved unless it says

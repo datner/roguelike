@@ -27,9 +27,9 @@ use serde::{Deserialize, Serialize};
 use crate::discovery::{self, Discovery, DiscoveryDef};
 use crate::entity::{
     Ability, Braced, Called, Crumbles, Delivers, Descends, Desperate, Draws, Eyes, Glimpse,
-    Hardiness, Hazard, Held, Holds, Keepsake, Lasts, Lays, Made, Material, Natural, Note, Obscures,
-    OffBalance, Offered, Opportunist, Quiet, Rallies, Recipes, Relic, Ripples, Roams, Salvage,
-    Shatters, Skirmish, Skittish, Sleeps, SpellRiders, SprintAi, Steady, Stock, Stumbles,
+    Hardiness, Hazard, Held, Hold, Holds, Keepsake, Lasts, Lays, Made, Material, Natural, Note,
+    Obscures, OffBalance, Offered, Opportunist, Quiet, Rallies, Recipes, Relic, Ripples, Roams,
+    Salvage, Shatters, Skirmish, Skittish, Sleeps, SpellRiders, SprintAi, Steady, Stock, Stumbles,
     TakesCover, Teaches, TechniqueAi, Unwatched, Verb, WindUp, Workable, Yields,
 };
 use crate::entity::{
@@ -1493,13 +1493,15 @@ impl Blueprints {
     /// `Keepsake`), in id (name) order so picking from it by index is
     /// deterministic. Materials are left out: they come from yields and a
     /// dungeon's named scatters only, so a phase's material stays in its
-    /// phase (docs/plans/crafting.md).
+    /// phase (docs/plans/crafting.md). Holds likewise: a dungeon's `items` scatter them by
+    /// name, so their find chance is the dungeon's (docs/plans/lineage-first.md).
     pub fn items(&self) -> Vec<BlueprintId> {
         (0..)
             .zip(&self.resolved)
             .filter(|(_, blueprint)| {
                 blueprint.components.contains(&ComponentDef::Item)
                     && !blueprint.components.contains(&ComponentDef::Keepsake)
+                    && !blueprint.components.contains(&ComponentDef::Hold)
                     && !blueprint
                         .components
                         .iter()

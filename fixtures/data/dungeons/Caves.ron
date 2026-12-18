@@ -20,6 +20,7 @@
     // and there (docs/plans/depth.md).
     floors: 9,
     landing_every: 3,
+    hold: "IronPiton",
     // Drops to the floor below: shove something in.
     chasms: 4,
     // Deep water: shove something in to drown it (docs/plans/fights-2.md).
@@ -90,6 +91,7 @@
         (count: 1, phases: ["Rime"], blueprint: "LoafOfBread", bottom: true),
         (count: 1, phases: ["Tempest"], blueprint: "GlassRod", bottom: true),
         (count: 1, phases: ["Mire"], blueprint: "RootedKnife", bottom: true),
+        (count: [(5, 1), (6, 0)], blueprint: "IronPiton"),
     ],
     // Fixtures (docs/plans/fixed-lights.md): goblin fires. [Claude] draft
     fixtures: [

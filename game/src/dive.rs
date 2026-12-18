@@ -821,6 +821,12 @@ pub(crate) fn fixed_entrance_refusal(state: &GameState, actor: Entity) -> Option
 /// into the dungeon this entrance leads to; from a floor, the next one.
 /// `reject_input` has checked the player stands on stairs down.
 pub(crate) fn descend(state: &mut GameState, actor: Entity) {
+    descend_to(state, actor, 1);
+}
+
+/// `descend`, starting a dive from camp on `start`: floor 1 or a landing the character holds
+/// in that dungeon (`fix::starts`). From a floor `start` is ignored.
+pub(crate) fn descend_to(state: &mut GameState, actor: Entity, start: u32) {
     if actor != state.player {
         return;
     }
@@ -841,8 +847,12 @@ pub(crate) fn descend(state: &mut GameState, actor: Entity) {
                 state.log.push("These stairs lead nowhere.");
                 return;
             };
+            if !crate::fix::starts(state, &dungeon).contains(&start) {
+                state.log.push("You hold no landing there.");
+                return;
+            }
             // A new dive, in the phase waited for.
-            (dungeon, state.phase.clone(), state.dives + 1, 1)
+            (dungeon, state.phase.clone(), state.dives + 1, start)
         }
         Place::Floor {
             dungeon,

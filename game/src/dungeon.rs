@@ -208,6 +208,11 @@ pub struct Dungeon {
     /// 0 keeps none.
     #[serde(default)]
     pub spacing: i32,
+    /// The blueprint of this dungeon's hold (`fix.rs`), fixed on a way-landing to start later
+    /// dives there. None: no way-landing start here. How often one is found is its entry in
+    /// the tables (`finds.ron`, `items`).
+    #[serde(default)]
+    pub hold: Option<String>,
 }
 
 impl Dungeon {
@@ -636,7 +641,7 @@ pub(crate) fn check(
                 .filter_map(|scatter| scatter.blueprint.as_ref()),
         )
         .chain(dungeon.fixtures.iter().map(|fixture| &fixture.blueprint));
-    for name in blueprints_named {
+    for name in blueprints_named.chain(dungeon.hold.as_ref()) {
         if blueprints.id(name).is_none() {
             return Err(bad(format!("unknown blueprint {name:?}")));
         }
@@ -784,6 +789,7 @@ pub(crate) mod tests {
             vaults: 0.into(),
             fixtures: Vec::new(),
             walls: Default::default(),
+            hold: None,
             encounters: vec![
                 Encounter {
                     // None on the bottom, so a guardian there changes its kinds.

@@ -49,6 +49,7 @@ impl Session {
             | Mode::Choose(_)
             | Mode::ChooseSpell(_)
             | Mode::ChooseTechnique(_)
+            | Mode::ChooseStart(..)
             | Mode::ChooseRecipe(_)
             | Mode::Making(_)
             | Mode::Help { .. }
