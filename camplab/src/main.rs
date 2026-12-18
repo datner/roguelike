@@ -93,7 +93,7 @@ fn colour(c: char, look: &Look) -> Color32 {
             '#' => Color32::from_rgb(190, 160, 120),
             '+' => Color32::from_rgb(230, 190, 80),
             '^' => Color32::from_rgb(255, 120, 40),
-            '~' => Color32::from_rgb(90, 150, 230),
+            'u' => Color32::from_rgb(90, 150, 230),
             ':' | ',' => Color32::from_rgb(150, 120, 80),
             '.' => Color32::from_rgb(90, 80, 70),
             _ => Color32::from_rgb(240, 230, 200),
@@ -551,6 +551,30 @@ mod tests {
                 let m = camp.add(d, None);
                 assert!(m.contains("placed"), "seed {seed}: {m}");
             }
+        }
+    }
+
+    /// A smithy that gets a yard opens onto it: some open side touches the yard's ground.
+    #[test]
+    fn the_open_side_faces_the_yard() {
+        let (defs, _) = load();
+        let Some(smithy) = defs.iter().find(|d| d.name == "smithy") else {
+            panic!("no smithy in the catalogue");
+        };
+        for seed in 0..40 {
+            let mut c = Camp::new(Land::preview(), seed);
+            c.add(smithy, None);
+            let Some(pl) = c.placed.first() else { continue };
+            let cells = &pl.shape.cells;
+            if !cells.values().any(|c| *c == ',') {
+                continue;
+            }
+            let opens = cells.iter().filter(|(_, c)| **c == '\'').any(|(p, _)| {
+                [(1, 0), (-1, 0), (0, 1), (0, -1)]
+                    .iter()
+                    .any(|d| cells.get(&(p.0 + d.0, p.1 + d.1)) == Some(&','))
+            });
+            assert!(opens, "seed {seed}: the yard is not behind the open side");
         }
     }
 

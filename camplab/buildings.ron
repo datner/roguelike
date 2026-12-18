@@ -1,10 +1,12 @@
 // camplab's catalogue: what a building keeps (core, stamped) and what it may flex (shell, extras).
 // core: rows stamped against a wall; ' ' is anything, '.' must stay floor.
 // w, h: the shell's outer size range. wing: % chance of a second, overlapping rectangle.
+// Glyphs: ^ fire, & anvil, - counter, o table, b bed, n oven, * candle, _ altar, % barrel,
+// | post, u trough, : fence, ' open side. On the land, = is the road and , a worn path.
 [
     (
         name: "alehouse",
-        core: ["^.="],
+        core: ["^.-"],
         w: (8, 11),
         h: (5, 7),
         wing: 50,
@@ -23,7 +25,7 @@
         wing: 30,
         open_side: true,
         extras: [
-            (kind: Inside('=')),
+            (kind: Inside('-')),
             (kind: Trough),
             (kind: Yard, chance: 70),
             (kind: Outside('%'), count: (0, 2)),
@@ -53,7 +55,7 @@
     ),
     (
         name: "cook",
-        core: ["n="],
+        core: ["n-"],
         w: (5, 7),
         h: (4, 5),
         extras: [
@@ -63,7 +65,7 @@
     ),
     (
         name: "trader",
-        core: ["=="],
+        core: ["--"],
         w: (5, 8),
         h: (4, 5),
         extras: [

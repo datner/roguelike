@@ -98,8 +98,9 @@ impl Terrain {
         )
     }
 
+    /// A site clears its trees; rock and water stay.
     fn buildable(self) -> bool {
-        matches!(self, Terrain::Grass | Terrain::Ground)
+        matches!(self, Terrain::Grass | Terrain::Ground | Terrain::Tree)
     }
 }
 
@@ -169,9 +170,18 @@ impl Land {
     pub fn camp(seed: u64) -> Land {
         let mut rng = Pcg64::seed_from_u64(seed);
         let mut l = Land::new(80, 30);
-        for i in 0..l.t.len() {
-            if rng.random_range(0..100) < 35 {
-                l.t[i] = Terrain::Ground;
+        // Bare ground in a few worn patches, not speckled over the grass.
+        for _ in 0..8 {
+            let c = (rng.random_range(0..80), rng.random_range(0..30));
+            let r = (rng.random_range(2..7), rng.random_range(1..4));
+            for p in rect(c.0 - r.0, c.1 - r.1, 2 * r.0 + 1, 2 * r.1 + 1) {
+                let (dx, dy) = (
+                    (p.0 - c.0) as f32 / r.0 as f32,
+                    (p.1 - c.1) as f32 / r.1 as f32,
+                );
+                if dx * dx + dy * dy <= 1.0 && rng.random_range(0..100) < 80 {
+                    l.set(p, Terrain::Ground);
+                }
             }
         }
         let (w, h) = (l.w, l.h);
@@ -235,7 +245,9 @@ impl Land {
         for p in l.cells() {
             if p.1 < 2 || p.1 == h - 1 || p.0 == 0 || p.0 == w - 1 {
                 l.set(p, Terrain::Rock);
-            } else if (p.0 * 7 + p.1 * 13) % 5 == 0 {
+            } else if ((p.0 - 9) * (p.0 - 9)) / 4 + (p.1 - 6) * (p.1 - 6) <= 4
+                || ((p.0 - 22) * (p.0 - 22)) / 6 + (p.1 - 12) * (p.1 - 12) <= 3
+            {
                 l.set(p, Terrain::Ground);
             }
             let (dx, dy) = ((p.0 - 31) as f32 / 4.0, (p.1 - 8) as f32 / 4.0);
@@ -353,6 +365,31 @@ fn reachable(b: &BTreeMap<P, char>, start: P) -> bool {
     })
 }
 
+/// The cells of a yard `depth` deep on side `s` of the shell's bounds, and its gate.
+fn yard_at(
+    s: Side,
+    depth: i32,
+    (x0, y0, x1, y1): (i32, i32, i32, i32),
+    inside: &dyn Fn(&P) -> bool,
+) -> (Vec<P>, P) {
+    let (rx0, ry0, rx1, ry1) = match s {
+        Side::N => (x0, y0 - depth, x1, y0 - 1),
+        Side::S => (x0, y1 + 1, x1, y1 + depth),
+        Side::W => (x0 - depth, y0, x0 - 1, y1),
+        Side::E => (x1 + 1, y0, x1 + depth, y1),
+    };
+    let cells = rect(rx0, ry0, rx1 - rx0 + 1, ry1 - ry0 + 1)
+        .filter(|p| !inside(p))
+        .collect();
+    let gate = match s {
+        Side::N => ((rx0 + rx1) / 2, ry0),
+        Side::S => ((rx0 + rx1) / 2, ry1),
+        Side::W => (rx0, (ry0 + ry1) / 2),
+        Side::E => (rx1, (ry0 + ry1) / 2),
+    };
+    (cells, gate)
+}
+
 fn pick<T: Copy>(rng: &mut Pcg64, v: &[T]) -> Option<T> {
     if v.is_empty() {
         None
@@ -423,8 +460,37 @@ fn build(def: &Def, rng: &mut Pcg64, origin: P, toward: Side, ctx: &Ctx) -> Opti
     let door_in = sub(door, dside.d());
     let door_out = add(door, dside.d());
 
+    // A yard's side is chosen first, so an open side can face it: the work spills into the yard.
+    let yard = def
+        .extras
+        .iter()
+        .find(|e| e.kind == Kind::Yard)
+        .filter(|e| rng.random_range(0..100) < e.chance)
+        .and_then(|_| {
+            let depth = rng.random_range(3..=4);
+            let mut sides: Vec<Side> = SIDES.iter().copied().filter(|s| *s != dside).collect();
+            let turn = rng.random_range(0..sides.len());
+            sides.rotate_left(turn);
+            sides
+                .into_iter()
+                .find(|s| {
+                    let (cells, gate) = yard_at(*s, depth, (x0, y0, x1, y1), &inside);
+                    let front = add(door_out, dside.d());
+                    cells
+                        .iter()
+                        .all(|p| ctx.free(*p) && *p != door_out && *p != front)
+                        && ctx.walk(add(gate, s.d()))
+                })
+                .map(|s| (s, depth))
+        });
     if def.open_side {
-        let mut opts: Vec<Vec<P>> = Vec::new();
+        let edge = |p: P, s: Side| match s {
+            Side::N => p.1 == y0,
+            Side::S => p.1 == y1,
+            Side::W => p.0 == x0,
+            Side::E => p.0 == x1,
+        };
+        let mut opts: Vec<(Side, Vec<P>)> = Vec::new();
         for s in SIDES {
             if s == dside {
                 continue;
@@ -432,21 +498,25 @@ fn build(def: &Def, rng: &mut Pcg64, origin: P, toward: Side, ctx: &Ctx) -> Opti
             let cs: Vec<P> = b
                 .iter()
                 .filter(|(p, c)| {
-                    **c == '#' && b.get(&sub(**p, s.d())) == Some(&'.') && !inside(&add(**p, s.d()))
+                    **c == '#'
+                        && b.get(&sub(**p, s.d())) == Some(&'.')
+                        && !inside(&add(**p, s.d()))
+                        && (yard.is_none() || edge(**p, s))
                 })
                 .map(|(p, _)| *p)
                 .collect();
             if cs.len() >= 2 {
-                opts.push(cs);
+                opts.push((s, cs));
             }
         }
-        if opts.is_empty() {
-            notes.push("no side to leave open".to_string());
-        } else {
-            let i = rng.random_range(0..opts.len());
-            for p in &opts[i] {
-                b.insert(*p, '\'');
+        let facing = yard.and_then(|(ys, _)| opts.iter().position(|o| o.0 == ys));
+        match facing.or_else(|| (!opts.is_empty()).then(|| rng.random_range(0..opts.len()))) {
+            Some(i) => {
+                for p in &opts[i].1 {
+                    b.insert(*p, '\'');
+                }
             }
+            None => notes.push("no side to leave open".to_string()),
         }
     }
 
@@ -591,56 +661,40 @@ fn build(def: &Def, rng: &mut Pcg64, origin: P, toward: Side, ctx: &Ctx) -> Opti
                 }
                 match best {
                     Some((_, q, r)) => {
-                        out.insert(q, '~');
-                        out.insert(r, '~');
+                        out.insert(q, 'u');
+                        out.insert(r, 'u');
                     }
                     None => notes.push("no room for the trough".to_string()),
                 }
             }
             Kind::Yard => {
-                let depth = rng.random_range(3..=4);
-                let mut sides: Vec<Side> = SIDES.iter().copied().filter(|s| *s != dside).collect();
-                let turn = rng.random_range(0..sides.len());
-                sides.rotate_left(turn);
-                let mut done = false;
-                for s in sides {
-                    let (rx0, ry0, rx1, ry1) = match s {
-                        Side::N => (x0, y0 - depth, x1, y0 - 1),
-                        Side::S => (x0, y1 + 1, x1, y1 + depth),
-                        Side::W => (x0 - depth, y0, x0 - 1, y1),
-                        Side::E => (x1 + 1, y0, x1 + depth, y1),
-                    };
-                    let cells: Vec<P> = rect(rx0, ry0, rx1 - rx0 + 1, ry1 - ry0 + 1)
-                        .filter(|p| !inside(p))
-                        .collect();
-                    if cells.iter().any(|p| blocked(*p, &out)) {
-                        continue;
+                let Some((s, depth)) = yard else {
+                    if e.chance >= 100 {
+                        notes.push("no room for a yard".to_string());
                     }
-                    let gate = match s {
-                        Side::N => ((rx0 + rx1) / 2, ry0),
-                        Side::S => ((rx0 + rx1) / 2, ry1),
-                        Side::W => (rx0, (ry0 + ry1) / 2),
-                        Side::E => (rx1, (ry0 + ry1) / 2),
-                    };
-                    if !ctx.walk(add(gate, s.d())) {
-                        continue;
-                    }
-                    for p in cells {
-                        let edge = match s {
-                            Side::N => p.1 == ry0 || p.0 == rx0 || p.0 == rx1,
-                            Side::S => p.1 == ry1 || p.0 == rx0 || p.0 == rx1,
-                            Side::W => p.0 == rx0 || p.1 == ry0 || p.1 == ry1,
-                            Side::E => p.0 == rx1 || p.1 == ry0 || p.1 == ry1,
-                        };
-                        out.insert(p, if edge { ':' } else { ',' });
-                    }
-                    out.insert(gate, '+');
-                    done = true;
-                    break;
+                    continue;
+                };
+                let (cells, gate) = yard_at(s, depth, (x0, y0, x1, y1), &inside);
+                if cells.iter().any(|p| blocked(*p, &out)) {
+                    notes.push("the yard was taken by another extra".to_string());
+                    continue;
                 }
-                if !done {
-                    notes.push("no room for a yard".to_string());
+                let (rx0, ry0) = cells
+                    .iter()
+                    .fold((i32::MAX, i32::MAX), |a, p| (a.0.min(p.0), a.1.min(p.1)));
+                let (rx1, ry1) = cells
+                    .iter()
+                    .fold((i32::MIN, i32::MIN), |a, p| (a.0.max(p.0), a.1.max(p.1)));
+                for p in cells {
+                    let edge = match s {
+                        Side::N => p.1 == ry0 || p.0 == rx0 || p.0 == rx1,
+                        Side::S => p.1 == ry1 || p.0 == rx0 || p.0 == rx1,
+                        Side::W => p.0 == rx0 || p.1 == ry0 || p.1 == ry1,
+                        Side::E => p.0 == rx1 || p.1 == ry0 || p.1 == ry1,
+                    };
+                    out.insert(p, if edge { ':' } else { ',' });
                 }
+                out.insert(gate, '+');
             }
         }
     }
@@ -976,7 +1030,8 @@ impl Camp {
                 let c = match t {
                     Terrain::Rock => '#',
                     Terrain::Grass => '"',
-                    Terrain::Ground | Terrain::Road => '.',
+                    Terrain::Ground => '.',
+                    Terrain::Road => '=',
                     Terrain::Water => '~',
                     Terrain::Entrance => '>',
                     Terrain::Tree => 'T',
