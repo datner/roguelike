@@ -608,6 +608,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "camplab"
+version = "0.0.0"
+dependencies = [
+ "eframe",
+ "rand",
+ "rand_pcg",
+ "ron",
+ "serde",
+]
+
+[[package]]
 name = "cc"
 version = "1.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

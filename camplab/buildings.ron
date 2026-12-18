@@ -1,0 +1,75 @@
+// camplab's catalogue: what a building keeps (core, stamped) and what it may flex (shell, extras).
+// core: rows stamped against a wall; ' ' is anything, '.' must stay floor.
+// w, h: the shell's outer size range. wing: % chance of a second, overlapping rectangle.
+[
+    (
+        name: "alehouse",
+        core: ["^.="],
+        w: (8, 11),
+        h: (5, 7),
+        wing: 50,
+        extras: [
+            (kind: Inside('o'), count: (2, 4)),
+            (kind: Inside('b'), count: (1, 2)),
+            (kind: Outside('%'), count: (1, 3)),
+        ],
+        wants: [Near(Road), Near(Water)],
+    ),
+    (
+        name: "smithy",
+        core: ["^&"],
+        w: (5, 8),
+        h: (4, 6),
+        wing: 30,
+        open_side: true,
+        extras: [
+            (kind: Inside('=')),
+            (kind: Trough),
+            (kind: Yard, chance: 70),
+            (kind: Outside('%'), count: (0, 2)),
+        ],
+        wants: [Near(Water), Away(Building("shrine"))],
+    ),
+    (
+        name: "shrine",
+        core: ["*_*"],
+        w: (5, 7),
+        h: (4, 5),
+        extras: [
+            (kind: Outside('|'), count: (2, 2)),
+        ],
+        wants: [Away(Road), Near(Rock), Away(Building("smithy"))],
+    ),
+    (
+        name: "house",
+        core: ["b"],
+        w: (4, 6),
+        h: (4, 5),
+        wing: 20,
+        extras: [
+            (kind: Inside('o')),
+        ],
+        wants: [Near(Building("alehouse")), Near(Road)],
+    ),
+    (
+        name: "cook",
+        core: ["n="],
+        w: (5, 7),
+        h: (4, 5),
+        extras: [
+            (kind: Outside('%'), count: (1, 2)),
+        ],
+        wants: [Near(Building("alehouse"))],
+    ),
+    (
+        name: "trader",
+        core: ["=="],
+        w: (5, 8),
+        h: (4, 5),
+        extras: [
+            (kind: Yard, chance: 50),
+            (kind: Outside('%'), count: (1, 3)),
+        ],
+        wants: [Near(Road), Near(Entrance)],
+    ),
+]

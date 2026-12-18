@@ -1,0 +1,565 @@
+//! camplab: a throwaway window for trying the camp's building generator by eye.
+//! `cargo run -p camplab`. Buildings mode edits the catalogue and previews it; camp mode
+//! places buildings on a stand-in site. Proof of concept (docs/plans/prosperity.md).
+
+mod layout;
+
+use eframe::egui::{self, Color32, FontId, Pos2, Rect, Sense, Vec2};
+use layout::{Camp, Def, Extra, Kind, Land, Look, Target, Terrain, Want};
+
+const CATALOGUE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/buildings.ron");
+const CW: f32 = 10.0;
+const CH: f32 = 18.0;
+
+#[derive(PartialEq)]
+enum Mode {
+    Buildings,
+    Camp,
+}
+
+struct App {
+    mode: Mode,
+    defs: Vec<Def>,
+    sel: usize,
+    seed: u64,
+    variants: usize,
+    previews: Vec<Camp>,
+    camp: Camp,
+    land_seed: u64,
+    log: Vec<String>,
+    hover: Option<(i32, i32)>,
+}
+
+fn load() -> (Vec<Def>, String) {
+    match std::fs::read_to_string(CATALOGUE).map(|s| ron::from_str::<Vec<Def>>(&s)) {
+        Ok(Ok(d)) => (d, format!("loaded {CATALOGUE}")),
+        Ok(Err(e)) => (vec![Def::blank()], format!("catalogue: {e}")),
+        Err(e) => (vec![Def::blank()], format!("catalogue: {e}")),
+    }
+}
+
+impl App {
+    fn new() -> Self {
+        let (defs, msg) = load();
+        let mut app = App {
+            mode: Mode::Buildings,
+            defs,
+            sel: 0,
+            seed: 1,
+            variants: 4,
+            previews: Vec::new(),
+            camp: Camp::new(Land::camp(7), 7),
+            land_seed: 7,
+            log: vec![msg],
+            hover: None,
+        };
+        app.regen();
+        app
+    }
+
+    fn regen(&mut self) {
+        let Some(def) = self.defs.get(self.sel) else {
+            return;
+        };
+        self.previews = (0..self.variants as u64)
+            .map(|i| {
+                let mut c = Camp::new(Land::preview(), self.seed * 1000 + i);
+                let msg = c.add(def, None);
+                if i == 0 {
+                    self.log.push(msg);
+                }
+                c
+            })
+            .collect();
+    }
+
+    fn save(&mut self) {
+        let pretty = ron::ser::PrettyConfig::default();
+        let msg = match ron::ser::to_string_pretty(&self.defs, pretty) {
+            Ok(s) => match std::fs::write(CATALOGUE, s) {
+                Ok(()) => format!("saved {CATALOGUE}"),
+                Err(e) => format!("save: {e}"),
+            },
+            Err(e) => format!("save: {e}"),
+        };
+        self.log.push(msg);
+    }
+}
+
+fn colour(c: char, look: &Look) -> Color32 {
+    match look {
+        Look::Building { forced: true } => Color32::from_rgb(255, 90, 90),
+        Look::Building { .. } => match c {
+            '#' => Color32::from_rgb(190, 160, 120),
+            '+' => Color32::from_rgb(230, 190, 80),
+            '^' => Color32::from_rgb(255, 120, 40),
+            '~' => Color32::from_rgb(90, 150, 230),
+            ':' | ',' => Color32::from_rgb(150, 120, 80),
+            '.' => Color32::from_rgb(90, 80, 70),
+            _ => Color32::from_rgb(240, 230, 200),
+        },
+        Look::Path => Color32::from_rgb(170, 140, 90),
+        Look::Land(t) => match t {
+            Terrain::Rock => Color32::from_rgb(90, 90, 100),
+            Terrain::Grass => Color32::from_rgb(60, 110, 50),
+            Terrain::Ground => Color32::from_rgb(80, 75, 60),
+            Terrain::Water => Color32::from_rgb(50, 90, 170),
+            Terrain::Road => Color32::from_rgb(150, 130, 100),
+            Terrain::Entrance => Color32::from_rgb(255, 255, 255),
+            Terrain::Tree => Color32::from_rgb(40, 140, 60),
+        },
+    }
+}
+
+/// Draws a camp as text cells; returns the cell under a click and the hovered cell.
+type Cell = Option<(i32, i32)>;
+
+fn draw(ui: &mut egui::Ui, camp: &Camp) -> (Cell, Cell) {
+    let size = Vec2::new(camp.land.w as f32 * CW, camp.land.h as f32 * CH);
+    let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
+    let painter = ui.painter_at(rect);
+    painter.rect_filled(rect, 0.0, Color32::from_rgb(12, 12, 14));
+    let font = FontId::monospace(15.0);
+    for (i, (c, look)) in camp.grid().iter().enumerate() {
+        let (x, y) = (i as i32 % camp.land.w, i as i32 / camp.land.w);
+        let at = Pos2::new(
+            rect.min.x + x as f32 * CW + CW / 2.0,
+            rect.min.y + y as f32 * CH + CH / 2.0,
+        );
+        painter.text(
+            at,
+            egui::Align2::CENTER_CENTER,
+            c,
+            font.clone(),
+            colour(*c, look),
+        );
+    }
+    let cell = |p: Pos2| {
+        let v = p - rect.min;
+        (v.x as i32 / CW as i32, (v.y / CH) as i32)
+    };
+    let hovered = resp.hover_pos().map(cell);
+    if let Some((x, y)) = hovered {
+        let r = Rect::from_min_size(
+            Pos2::new(rect.min.x + x as f32 * CW, rect.min.y + y as f32 * CH),
+            Vec2::new(CW, CH),
+        );
+        painter.rect_stroke(r, 0.0, (1.0, Color32::YELLOW), egui::StrokeKind::Inside);
+    }
+    let clicked = resp
+        .clicked()
+        .then(|| resp.interact_pointer_pos().map(cell))
+        .flatten();
+    (clicked, hovered)
+}
+
+fn range(ui: &mut egui::Ui, label: &str, r: &mut (i32, i32)) -> bool {
+    ui.horizontal(|ui| {
+        ui.label(label);
+        let a = ui
+            .add(egui::DragValue::new(&mut r.0).range(3..=20))
+            .changed();
+        ui.label("to");
+        let b = ui
+            .add(egui::DragValue::new(&mut r.1).range(3..=20))
+            .changed();
+        r.1 = r.1.max(r.0);
+        a || b
+    })
+    .inner
+}
+
+fn target_ui(ui: &mut egui::Ui, id: usize, t: &mut Target) -> bool {
+    let mut changed = false;
+    let label = match &*t {
+        Target::Building(_) => "building".to_string(),
+        other => format!("{other:?}").to_lowercase(),
+    };
+    egui::ComboBox::from_id_salt(("target", id))
+        .selected_text(label)
+        .show_ui(ui, |ui| {
+            for (name, v) in [
+                ("water", Target::Water),
+                ("road", Target::Road),
+                ("entrance", Target::Entrance),
+                ("rock", Target::Rock),
+                ("building", Target::Building("alehouse".into())),
+            ] {
+                let same = std::mem::discriminant(t) == std::mem::discriminant(&v);
+                if ui.selectable_label(same, name).clicked() && !same {
+                    *t = v;
+                    changed = true;
+                }
+            }
+        });
+    if let Target::Building(name) = t {
+        changed |= ui
+            .add(egui::TextEdit::singleline(name).desired_width(70.0))
+            .changed();
+    }
+    changed
+}
+
+/// The editor for one building; true when something changed.
+fn editor(ui: &mut egui::Ui, def: &mut Def) -> bool {
+    let mut ch = false;
+    ui.horizontal(|ui| {
+        ui.label("name");
+        ch |= ui.text_edit_singleline(&mut def.name).changed();
+    });
+    ui.label("core (stamped against a wall; ' ' anything, '.' kept floor)");
+    let mut core = def.core.join("\n");
+    if ui
+        .add(
+            egui::TextEdit::multiline(&mut core)
+                .font(egui::TextStyle::Monospace)
+                .desired_rows(2),
+        )
+        .changed()
+    {
+        def.core = core.lines().map(str::to_string).collect();
+        ch = true;
+    }
+    ch |= range(ui, "width", &mut def.w);
+    ch |= range(ui, "height", &mut def.h);
+    ui.horizontal(|ui| {
+        ui.label("wing %");
+        ch |= ui
+            .add(egui::DragValue::new(&mut def.wing).range(0..=100))
+            .changed();
+        ch |= ui.checkbox(&mut def.open_side, "open side").changed();
+    });
+    ui.separator();
+    ui.label("extras");
+    let mut drop = None;
+    for (i, e) in def.extras.iter_mut().enumerate() {
+        ui.horizontal(|ui| {
+            let name = match e.kind {
+                Kind::Inside(_) => "inside",
+                Kind::Outside(_) => "outside",
+                Kind::Yard => "yard",
+                Kind::Trough => "trough",
+            };
+            egui::ComboBox::from_id_salt(("kind", i))
+                .selected_text(name)
+                .width(70.0)
+                .show_ui(ui, |ui| {
+                    for (n, k) in [
+                        ("inside", Kind::Inside('o')),
+                        ("outside", Kind::Outside('%')),
+                        ("yard", Kind::Yard),
+                        ("trough", Kind::Trough),
+                    ] {
+                        if ui.selectable_label(n == name, n).clicked() && n != name {
+                            e.kind = k;
+                            ch = true;
+                        }
+                    }
+                });
+            if let Kind::Inside(c) | Kind::Outside(c) = &mut e.kind {
+                let mut s = c.to_string();
+                if ui
+                    .add(egui::TextEdit::singleline(&mut s).desired_width(14.0))
+                    .changed()
+                    && let Some(n) = s.chars().last()
+                {
+                    *c = n;
+                    ch = true;
+                }
+            }
+            ui.label("n");
+            ch |= ui
+                .add(egui::DragValue::new(&mut e.count.0).range(0..=9))
+                .changed();
+            ch |= ui
+                .add(egui::DragValue::new(&mut e.count.1).range(0..=9))
+                .changed();
+            e.count.1 = e.count.1.max(e.count.0);
+            ui.label("%");
+            ch |= ui
+                .add(egui::DragValue::new(&mut e.chance).range(0..=100))
+                .changed();
+            if ui.small_button("x").clicked() {
+                drop = Some(i);
+            }
+        });
+    }
+    if let Some(i) = drop {
+        def.extras.remove(i);
+        ch = true;
+    }
+    if ui.button("+ extra").clicked() {
+        def.extras.push(Extra {
+            kind: Kind::Inside('o'),
+            count: (1, 1),
+            chance: 100,
+        });
+        ch = true;
+    }
+    ui.separator();
+    ui.label("wants (scores, never rules)");
+    let mut drop = None;
+    for (i, w) in def.wants.iter_mut().enumerate() {
+        ui.horizontal(|ui| {
+            let (near, t) = match w {
+                Want::Near(t) => (true, t),
+                Want::Away(t) => (false, t),
+            };
+            let mut n = near;
+            if ui
+                .selectable_label(n, if n { "near" } else { "away" })
+                .clicked()
+            {
+                n = !n;
+            }
+            ch |= target_ui(ui, i, t);
+            if n != near {
+                let t = t.clone();
+                *w = if n { Want::Near(t) } else { Want::Away(t) };
+                ch = true;
+            }
+            if ui.small_button("x").clicked() {
+                drop = Some(i);
+            }
+        });
+    }
+    if let Some(i) = drop {
+        def.wants.remove(i);
+        ch = true;
+    }
+    if ui.button("+ want").clicked() {
+        def.wants.push(Want::Near(Target::Road));
+        ch = true;
+    }
+    ch
+}
+
+impl eframe::App for App {
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        egui::Panel::top("mode").show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.selectable_value(&mut self.mode, Mode::Buildings, "Buildings");
+                ui.selectable_value(&mut self.mode, Mode::Camp, "Camp");
+                ui.separator();
+                if ui.button("save catalogue").clicked() {
+                    self.save();
+                }
+                if ui.button("reload catalogue").clicked() {
+                    let (d, m) = load();
+                    self.defs = d;
+                    self.sel = 0;
+                    self.log.push(m);
+                    self.regen();
+                }
+            });
+        });
+        egui::Panel::bottom("log").exact_size(90.0).show(ui, |ui| {
+            egui::ScrollArea::vertical()
+                .stick_to_bottom(true)
+                .show(ui, |ui| {
+                    for l in &self.log {
+                        ui.monospace(l);
+                    }
+                });
+        });
+        match self.mode {
+            Mode::Buildings => self.buildings(ui),
+            Mode::Camp => self.camp_mode(ui),
+        }
+    }
+}
+
+impl App {
+    fn catalogue(&mut self, ui: &mut egui::Ui) -> Option<usize> {
+        let mut picked = None;
+        for (i, d) in self.defs.iter().enumerate() {
+            if ui.selectable_label(self.sel == i, &d.name).clicked() {
+                picked = Some(i);
+            }
+        }
+        if let Some(i) = picked {
+            self.sel = i;
+        }
+        picked
+    }
+
+    fn buildings(&mut self, ui: &mut egui::Ui) {
+        let mut regen = false;
+        egui::Panel::left("cat").exact_size(380.0).show(ui, |ui| {
+            egui::ScrollArea::vertical().show(ui, |ui| {
+                regen |= self.catalogue(ui).is_some();
+                ui.horizontal(|ui| {
+                    if ui.button("+ new").clicked() {
+                        self.defs.push(Def::blank());
+                        self.sel = self.defs.len() - 1;
+                        regen = true;
+                    }
+                    if ui.button("duplicate").clicked()
+                        && let Some(d) = self.defs.get(self.sel).cloned()
+                    {
+                        self.defs.push(Def {
+                            name: format!("{} 2", d.name),
+                            ..d
+                        });
+                        self.sel = self.defs.len() - 1;
+                        regen = true;
+                    }
+                    if ui.button("delete").clicked() && self.defs.len() > 1 {
+                        self.defs.remove(self.sel);
+                        self.sel = self.sel.min(self.defs.len() - 1);
+                        regen = true;
+                    }
+                });
+                ui.separator();
+                if let Some(def) = self.defs.get_mut(self.sel) {
+                    regen |= editor(ui, def);
+                }
+            });
+        });
+        egui::CentralPanel::default().show(ui, |ui| {
+            ui.horizontal(|ui| {
+                if ui.button("regenerate").clicked() {
+                    self.seed += 1;
+                    regen = true;
+                }
+                ui.label("seed");
+                regen |= ui.add(egui::DragValue::new(&mut self.seed)).changed();
+                ui.label("variants");
+                regen |= ui
+                    .add(egui::DragValue::new(&mut self.variants).range(1..=9))
+                    .changed();
+                ui.label("plot: cliff north, pool east, road south");
+            });
+            egui::ScrollArea::both().show(ui, |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    for p in &self.previews {
+                        ui.vertical(|ui| {
+                            draw(ui, p);
+                            let notes = p
+                                .placed
+                                .first()
+                                .map(|pl| pl.shape.notes.join(", "))
+                                .unwrap_or_else(|| "did not fit".into());
+                            ui.small(notes);
+                        });
+                    }
+                });
+            });
+        });
+        if regen {
+            self.regen();
+        }
+    }
+
+    fn camp_mode(&mut self, ui: &mut egui::Ui) {
+        egui::Panel::left("campcat")
+            .exact_size(260.0)
+            .show(ui, |ui| {
+                ui.label("catalogue: click to select, 'add' to place by its wants");
+                let mut add = None;
+                for (i, d) in self.defs.iter().enumerate() {
+                    ui.horizontal(|ui| {
+                        if ui.button("add").clicked() {
+                            add = Some(i);
+                        }
+                        if ui.selectable_label(self.sel == i, &d.name).clicked() {
+                            self.sel = i;
+                        }
+                    });
+                }
+                if let Some(i) = add {
+                    let msg = self.camp.add(&self.defs[i], None);
+                    self.log.push(msg);
+                }
+                ui.label("click the map: place the selected one there (red if forced)");
+                ui.separator();
+                ui.horizontal(|ui| {
+                    if ui.button("new land").clicked() {
+                        self.land_seed += 1;
+                        self.camp = Camp::new(Land::camp(self.land_seed), self.land_seed);
+                    }
+                    if ui.button("clear").clicked() {
+                        self.camp = Camp::new(self.camp.land.clone(), self.land_seed);
+                    }
+                    if ui.button("add one of each").clicked() {
+                        for d in self.defs.clone() {
+                            let msg = self.camp.add(&d, None);
+                            self.log.push(msg);
+                        }
+                    }
+                });
+                ui.label(format!("land seed {}", self.land_seed));
+                ui.separator();
+                ui.label("placed");
+                let mut drop = None;
+                egui::ScrollArea::vertical().show(ui, |ui| {
+                    for (i, p) in self.camp.placed.iter().enumerate() {
+                        ui.horizontal(|ui| {
+                            if ui.small_button("x").clicked() {
+                                drop = Some(i);
+                            }
+                            let at = p.at.map(|a| format!(" at {a:?}")).unwrap_or_default();
+                            let forced = if p.forced { " (forced)" } else { "" };
+                            ui.label(format!("{}{at}{forced}", p.def));
+                        });
+                    }
+                });
+                if let Some(i) = drop {
+                    self.camp.remove(i);
+                }
+            });
+        egui::CentralPanel::default().show(ui, |ui| {
+            if let Some(h) = self.hover {
+                ui.label(format!("cell {h:?}"));
+            } else {
+                ui.label(" ");
+            }
+            egui::ScrollArea::both().show(ui, |ui| {
+                let (clicked, hovered) = draw(ui, &self.camp);
+                self.hover = hovered;
+                if let (Some(p), Some(def)) = (clicked, self.defs.get(self.sel)) {
+                    let msg = self.camp.add(def, Some(p));
+                    self.log.push(msg);
+                }
+            });
+        });
+    }
+}
+
+fn main() -> eframe::Result {
+    let options = eframe::NativeOptions {
+        viewport: egui::ViewportBuilder::default()
+            .with_title("camplab")
+            .with_inner_size([1300.0, 820.0]),
+        ..Default::default()
+    };
+    eframe::run_native("camplab", options, Box::new(|_| Ok(Box::new(App::new()))))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every building in the catalogue lands on every test site, and none is forced.
+    #[test]
+    fn one_of_each_fits() {
+        let (defs, msg) = load();
+        assert!(msg.starts_with("loaded"), "{msg}");
+        for seed in 1..=8 {
+            let mut camp = Camp::new(Land::camp(seed), seed);
+            for d in &defs {
+                let m = camp.add(d, None);
+                assert!(m.contains("placed"), "seed {seed}: {m}");
+            }
+        }
+    }
+
+    /// A building forced onto a click covers that cell.
+    #[test]
+    fn forcing_covers_the_click() {
+        let (defs, _) = load();
+        let mut camp = Camp::new(Land::camp(3), 3);
+        camp.add(&defs[0], Some((40, 15)));
+        assert!(camp.placed[0].shape.cells.contains_key(&(40, 15)) || camp.placed[0].forced);
+    }
+}

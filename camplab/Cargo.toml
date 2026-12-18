@@ -1,0 +1,13 @@
+[package]
+name = "camplab"
+edition.workspace = true
+publish = false
+
+# A throwaway window for trying the camp's building generator by eye
+# (docs/plans/prosperity.md); a proof of concept, not part of the game.
+[dependencies]
+eframe.workspace = true
+serde.workspace = true
+ron.workspace = true
+rand.workspace = true
+rand_pcg.workspace = true
