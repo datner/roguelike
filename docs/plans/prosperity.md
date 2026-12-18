@@ -72,6 +72,7 @@ Every slice waits on the camp-growth plan; its `Scout:` lines name what exists t
 ### 1. Worth — open (development)
 
 Needs: none
+Task: T77
 Scout: `scripts/item.sh --range Legacy Gap game/src/legacy.rs`; `cargo rq has Item`; `cargo rq find worth`
 Writes: `game/src/` (a new `worth.rs` part), `data/entities/*.ron` (finds that get worth), `docs/gdd.md` (Finds), `fixtures/data/` if the format changes
 
@@ -86,6 +87,7 @@ Done when: the test passes, `scripts/check.sh` is green, the slice is marked don
 ### 2. The purse, income and selling — open (design)
 
 Needs: 1
+Task: T78
 Scout: `scripts/item.sh --range Kept game/src/state/mod.rs`; `scripts/item.sh --range Ascend game/src/verbs.rs`; `scripts/item.sh --range build_ruins game/src/legacy.rs`
 Writes: `game/src/` (a new `prosperity.rs`), `game/src/state/mod.rs` (`Kept`), `game/src/legacy.rs` (lineage file version), `front/src/` (the sell flow), `data/` (a `prosperity.ron`)
 
@@ -99,6 +101,7 @@ Done when: the tests pass, `scripts/check.sh` is green, the slice is marked done
 ### 3. Buildings as data — open (development)
 
 Needs: 2
+Task: T79
 Scout: `scripts/item.sh --range Camp load game/src/camp.rs`; `cargo rq show camp`
 Writes: `game/src/prosperity.rs`, `game/src/camp.rs`, `data/buildings/*.ron`
 
@@ -112,6 +115,7 @@ Done when: the tests pass, `scripts/check.sh` is green, the slice is marked done
 ### 4. Sites and delivery — open (design)
 
 Needs: 3
+Task: T80
 Scout: `scripts/item.sh --range entrance_at game/src/camp.rs`; `rg -n 'stash' game/src/legacy.rs`
 Writes: `game/src/prosperity.rs`, `front/src/` (the deliver flow and the site's list), `data/buildings/*.ron`
 
@@ -125,6 +129,7 @@ Done when: the tests pass, `scripts/check.sh` is green, the slice is marked done
 ### 5. The gap and the camp — open (development)
 
 Needs: 3
+Task: T81
 Scout: `scripts/item.sh --range Gap game/src/legacy.rs`; `scripts/item.sh --range build_ruins game/src/legacy.rs`
 Writes: `game/src/legacy.rs`, `game/src/prosperity.rs`, `data/legacy.ron`
 
@@ -137,6 +142,7 @@ Done when: the tests pass, `scripts/check.sh` is green, the slice is marked done
 ### 6. Services by tier and the keeper's words — open (design)
 
 Needs: 3
+Task: T82
 Scout: `scripts/item.sh --range tell say game/src/telling/tell.rs`; `cargo rq find stash`
 Writes: `game/src/prosperity.rs`, `game/src/telling/`, `data/telling/`, `front/src/`
 

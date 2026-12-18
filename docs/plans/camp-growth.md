@@ -58,6 +58,7 @@ Done when: the tests pass, the camp shot is updated and seen, `scripts/check.sh`
 ### 2. Lots and the wear field — open (development)
 
 Needs: 1
+Task: T71
 Scout: `scripts/item.sh --range CampLayout CellSet game/src/camp/layout.rs`; `scripts/item.sh --range camp_floor game/src/dive.rs`
 Writes: `game/src/camp/lots.rs`, `game/src/camp/wear.rs`, `game/src/camp/check.rs`, `game/src/camp/layout.rs`, `game/src/dive.rs`
 
@@ -71,6 +72,7 @@ Done when: the tests pass, `scripts/check.sh` is green, the slice is marked done
 ### 3. Furniture as blueprints, buildings and households as data — open (development)
 
 Needs: 1
+Task: T72
 Scout: `cargo rq show Campfire AbandonedCamp`; `scripts/item.sh --range Name Appearance game/src/entity.rs`; `cargo rq has Name`
 Writes: `game/src/entity.rs`, `game/src/camp/mod.rs`, `data/entities/` (the furniture), `data/camp/buildings/*.ron`, `data/camp/households.ron`, the same under `fixtures/data/`, `docs/glossary.md`
 
@@ -84,6 +86,7 @@ Done when: the tests pass, `scripts/check.sh` is green, the slice is marked done
 ### 4. Shells and furnishing — open (design)
 
 Needs: 3
+Task: T73
 Scout: `scripts/item.sh --range CampLayout Standing game/src/camp/layout.rs`; `rg -n 'fn ' camplab/src/layout.rs`
 Writes: `game/src/camp/shell.rs`, `game/src/camp/furnish.rs`, `game/src/camp/check.rs`
 
@@ -97,6 +100,7 @@ Done when: the tests pass, `scripts/check.sh` is green, the slice is marked done
 ### 5. Households settle — open (design)
 
 Needs: 2, 4
+Task: T74
 Scout: `scripts/item.sh --range CampLayout Settled game/src/camp/layout.rs`; `scripts/item.sh --range camp_floor game/src/dive.rs`
 Writes: `game/src/camp/household.rs`, `game/src/camp/back.rs`, `game/src/camp/check.rs`, `game/src/dive.rs`, `game/src/camp/mod.rs`
 
@@ -111,6 +115,7 @@ Done when: the tests pass, `scripts/check.sh` is green, the slice is marked done
 ### 6. camplab over the game — open (development)
 
 Needs: 5
+Task: T75
 Scout: `rg -n 'fn ' camplab/src/main.rs`; `scripts/item.sh --range settle game/src/camp/household.rs`
 Writes: `camplab/` (rewritten), `camplab/snapshots/*.txt`, `Cargo.toml`
 
@@ -123,6 +128,7 @@ Done when: the snapshot tests pass, the owner has seen a grown camp, `scripts/ch
 ### 7. Rooms and growing in place — open (design)
 
 Needs: 5
+Task: T76
 Scout: `scripts/item.sh --range Standing game/src/camp/layout.rs`; `rg -n 'inn' data/camp.ron`
 Writes: `game/src/camp/rooms.rs`, `game/src/camp/shell.rs`, `game/src/camp/furnish.rs`, `data/camp/buildings/*.ron`
 
