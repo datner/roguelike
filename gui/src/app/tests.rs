@@ -185,26 +185,39 @@ fn hovering_the_map_moves_the_aim_cursor_and_a_click_shoots() {
     let mut harness = window("pointer");
     type_text(&mut harness, "f");
     let before = now(harness.state());
-    // The map fills the window left of the side column, above the log;
-    // a point a few tiles right of its middle is on the map.
-    let map_middle = egui::pos2((1360.0 - SIDE_WIDTH) / 2.0, 300.0);
-    harness.hover_at(map_middle + egui::vec2(3.0 * crate::map_view::TILE.x, 0.0));
-    harness.run();
-    assert!(mode(&harness).starts_with("Aim"));
-    harness.event(Event::PointerButton {
-        pos: map_middle + egui::vec2(3.0 * crate::map_view::TILE.x, 0.0),
-        button: egui::PointerButton::Primary,
-        pressed: true,
-        modifiers: egui::Modifiers::NONE,
-    });
-    harness.event(Event::PointerButton {
-        pos: map_middle + egui::vec2(3.0 * crate::map_view::TILE.x, 0.0),
-        button: egui::PointerButton::Primary,
-        pressed: false,
-        modifiers: egui::Modifiers::NONE,
-    });
-    harness.run();
-    assert!(now(harness.state()) > before, "the click fired");
+    // Where the map and the hero are is the content's business, so this assumes neither:
+    // the map is somewhere around the middle of the window, so try the tiles around that
+    // point. A tile the shot can't reach (a wall, out of sight) is refused and leaves the
+    // aim up; the first one that fires proves hover and click reach the aim.
+    let middle = egui::pos2((1360.0 - SIDE_WIDTH) / 2.0, 300.0);
+    let tile = crate::map_view::TILE;
+    let mut fired = false;
+    'tiles: for dy in -4i32..=4 {
+        for dx in -6i32..=6 {
+            let at = middle + egui::vec2(dx as f32 * tile.x, dy as f32 * tile.y);
+            harness.hover_at(at);
+            harness.run();
+            assert!(
+                mode(&harness).starts_with("Aim"),
+                "hovering keeps the aim up: {}",
+                mode(&harness)
+            );
+            for pressed in [true, false] {
+                harness.event(Event::PointerButton {
+                    pos: at,
+                    button: egui::PointerButton::Primary,
+                    pressed,
+                    modifiers: egui::Modifiers::NONE,
+                });
+            }
+            harness.run();
+            if now(harness.state()) > before {
+                fired = true;
+                break 'tiles;
+            }
+        }
+    }
+    assert!(fired, "a click on some tile near the middle fired");
     assert!(mode(&harness).starts_with("Play"));
 }
 
