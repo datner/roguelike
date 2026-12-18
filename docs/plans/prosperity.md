@@ -3,7 +3,7 @@ permalink: roguelike/plans/prosperity
 title: prosperity
 type: plan
 status: open
-open_slices: 6
+open_slices: 5
 ---
 
 # Plan: prosperity
@@ -69,7 +69,7 @@ This plan waits on `camp-growth` (`docs/plans/camp-growth.md`): today's camp map
 
 Every slice waits on the camp-growth plan; its `Scout:` lines name what exists today and are rewritten when that plan lands.
 
-### 1. Worth — open (development)
+### 1. Worth — done (development)
 
 Needs: none
 Task: T77

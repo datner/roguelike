@@ -8,6 +8,7 @@
         Appearance(glyph: '⧗', fg: (215, 215, 215), bg: (0, 0, 0)),
         Note("Half the sand is in each side. It does not run, however it is held."),
         Item,
+        Worth(value: 10, tag: Trophy),
         Keepsake,
         Relic(phase: "Stillness"),
     ],

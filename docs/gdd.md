@@ -171,7 +171,7 @@ party and a room taken or left, one roll a floor; the guarded cache is built (Fi
 - [rule] **Signature finds**: they change how a build plays. A staff, a charm, a weapon with a property, rolled by the crafting rules over materials, so one rule gives many.
 - [rule] **A cache**: a room offering one of three. The dive's visible "which character am I" choice.
 - [rule] **Materials**: what crafting uses (see Crafting).
-- [rule] **Valuables**: things with a worth and no use (silver, grave goods, a native's heart). They are what most people come for. Carried, they are at risk; banked, they are what a character has to trade, to pay with in a parley, and to leave behind. Materials have a worth too. Things are bartered by worth or sold for coin, and Haggling moves the rate. Why: the dive is meant to push its luck, and a build that ignores crafting would otherwise carry nothing it can lose. Valuables reach into talking (paying), deeds (robbing a grave), wants (below), camp (trade) and legacy (a stash someone finds). **Now:** not built.
+- [rule] **Valuables**: things with a worth and no use (silver, grave goods, a native's heart). They are what most people come for. Carried, they are at risk; banked, they are what a character has to trade, to pay with in a parley, and to leave behind. Materials have a worth too. Things are bartered by worth or sold for coin, and Haggling moves the rate. Why: the dive is meant to push its luck, and a build that ignores crafting would otherwise carry nothing it can lose. Valuables reach into talking (paying), deeds (robbing a grave), wants (below), camp (trade) and legacy (a stash someone finds). **Now:** the `Worth` part is built (`game/src/worth.rs`): a value and one tag of `Ore`, `Food`, `Trophy`, `Goods`, on the finds that pass the three uses (feed, show, trade out: materials, the relics, a loaf); surface-common things have none. Nothing spends it yet.
 - [rule] Every find shows what it does. **Now:** built: the Look box lists each mechanical part of a carried find (melee, armor, a focus's school, an `OnHit` rider, a throw, what a broken tool lays and what that does, a rope's descent, a cache's "one of three"), and smoke on a tile says its turns left.
 
 ## Dives
@@ -423,7 +423,7 @@ The experiment of this game is a system as interconnected as possible. This tabl
 | --- | --- | --- | --- |
 | Fights | skills, styles, terrain, phase leans, intents | growth (stakes), deeds, rest | casting has no decisions of its own |
 | Rest | fights, floor | dive decisions | nothing carries between floors |
-| Finds | crafting rules, phase, depth | builds, trade, talking, legacy | **Now** flat, with no valuables |
+| Finds | crafting rules, phase, depth | builds, trade, talking, legacy | **Now** a `Worth` on materials and relics; nothing spends it yet |
 | Dives | dungeons, phase, landings | everything | **Now** no start at a landing; going home costs nothing |
 | Phases | the wheel, lineage lore | fights, finds, crafting, factions, styles, discovery, attunement | reached by free choice; opposites read by nothing |
 | Skills | every action | every number | none |

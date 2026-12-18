@@ -5,6 +5,7 @@
         Called("rime"),
         Appearance(glyph: '*', fg: (160, 210, 240), bg: (0, 0, 0)),
         Item,
+        Worth(value: 8, tag: Ore),
         Material(["hard", "cold", "rare"]),
         Stock("chunk"),
     ],

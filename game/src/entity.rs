@@ -44,6 +44,8 @@ macro_rules! with_components {
                 Natural,
                 Footwork, Blow, Dash, Loose, Stamina, OffBalance, Material, Stock, Workable, Yields,
                 Desperate, Stumbles,
+                /// What a find is worth to the camp (docs/plans/prosperity.md).
+                Worth,
                 /// Effect part: the skills (by name) being subjected to it trains.
                 Tempers,
                 /// What a spark from facing, wielding, following or casting it
@@ -227,6 +229,7 @@ impl Pronoun {
 
 pub use crate::damage_type::{Armor, DamageTypeId, DamageTypes};
 pub use crate::telling::{Bar, Deepest, Epitaph, Ledger};
+pub use crate::worth::Worth;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Health {

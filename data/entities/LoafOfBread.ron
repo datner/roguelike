@@ -8,6 +8,7 @@
         Appearance(glyph: '◒', fg: (200, 228, 255), bg: (0, 0, 0)),
         Note("A loaf of bread, soft in the middle. It has been here a long time."),
         Item,
+        Worth(value: 6, tag: Food),
         Keepsake,
         Relic(phase: "Rime"),
     ],

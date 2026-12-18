@@ -5,6 +5,7 @@
         Called("ironstone"),
         Appearance(glyph: '⬣', fg: (110, 110, 125), bg: (0, 0, 0)),
         Item,
+        Worth(value: 3, tag: Ore),
         Material(["hard", "heavy"]),
         Stock("chunk"),
     ],

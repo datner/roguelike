@@ -100,6 +100,7 @@ pub mod training;
 mod vault;
 pub mod verbs;
 pub mod view;
+pub mod worth;
 
 #[cfg(test)]
 mod properties;

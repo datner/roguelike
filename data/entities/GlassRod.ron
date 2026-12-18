@@ -8,6 +8,7 @@
         Appearance(glyph: '/', fg: (240, 240, 130), bg: (0, 0, 0)),
         Note("A glass rod as long as an arm, branching as it goes. The sand it came from is still loose."),
         Item,
+        Worth(value: 10, tag: Trophy),
         Keepsake,
         Relic(phase: "Tempest"),
     ],

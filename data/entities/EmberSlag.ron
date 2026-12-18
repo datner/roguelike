@@ -5,6 +5,7 @@
         Called("slag"),
         Appearance(glyph: '⬣', fg: (230, 110, 40), bg: (0, 0, 0)),
         Item,
+        Worth(value: 8, tag: Ore),
         Material(["hard", "hot", "rare"]),
         Stock("chunk"),
     ],

@@ -30,7 +30,7 @@ use crate::entity::{
     Hardiness, Hazard, Held, Hold, Holds, Keepsake, Lasts, Lays, Made, Material, Natural, Note,
     Obscures, OffBalance, Offered, Opportunist, Quiet, Rallies, Recipes, Relic, Ripples, Roams,
     Salvage, Shatters, Skirmish, Skittish, Sleeps, SpellRiders, SprintAi, Steady, Stock, Stumbles,
-    TakesCover, Teaches, TechniqueAi, Unwatched, Verb, WindUp, Workable, Yields,
+    TakesCover, Teaches, TechniqueAi, Unwatched, Verb, WindUp, Workable, Worth, Yields,
 };
 use crate::entity::{
     Ammo, Appearance, Area, Armor, Binding, Blast, Bleeding, Block, BlocksMovement, BloodCasting,
@@ -1488,6 +1488,19 @@ impl Blueprints {
 
     pub fn get(&self, name: &str) -> Option<&ResolvedBlueprint> {
         self.by_id(self.id(name)?)
+    }
+
+    /// Every blueprint with a `Worth`, in id order (docs/plans/prosperity.md).
+    pub fn worths(&self) -> Vec<(BlueprintId, Worth)> {
+        (0..)
+            .zip(&self.resolved)
+            .filter_map(|(id, blueprint)| {
+                blueprint.components.iter().find_map(|def| match def {
+                    ComponentDef::Worth(worth) => Some((BlueprintId(id), *worth)),
+                    _ => None,
+                })
+            })
+            .collect()
     }
 
     /// Every item that can be found lying about (an `Item`, not a

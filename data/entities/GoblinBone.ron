@@ -5,6 +5,7 @@
         Called("bone"),
         Appearance(glyph: '∞', fg: (220, 215, 190), bg: (0, 0, 0)),
         Item,
+        Worth(value: 2, tag: Trophy),
         Material(["hard", "light", "brittle"]),
         Stock("rod"),
     ],

@@ -8,6 +8,7 @@
         Appearance(glyph: '|', fg: (110, 150, 70), bg: (0, 0, 0)),
         Note("A knife with a root through its handle. Where the blade ends and the root begins is hard to say."),
         Item,
+        Worth(value: 10, tag: Trophy),
         Keepsake,
         Relic(phase: "Mire"),
     ],

@@ -5,6 +5,7 @@
         Called("hide"),
         Appearance(glyph: '⎕', fg: (150, 120, 90), bg: (0, 0, 0)),
         Item,
+        Worth(value: 2, tag: Goods),
         Material(["flexible", "light"]),
         Stock("sheet"),
     ],
