@@ -1114,6 +1114,7 @@ impl Blueprints {
 
     /// Ruins are built from `AbandonedCamp`, so keeping lives needs it.
     pub fn with_legacy(mut self, legacy: crate::legacy::Legacy) -> Result<Self, BlueprintError> {
+        crate::legacy::check(&legacy)?;
         if legacy.keep > 0 && self.id("AbandonedCamp").is_none() {
             return Err(BlueprintError::BadLegacy(
                 "lives are kept, so there must be an AbandonedCamp blueprint".into(),

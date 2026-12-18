@@ -66,7 +66,7 @@ impl crate::content::Table for Legacy {
     }
 }
 
-fn check(legacy: &Legacy) -> Result<(), BlueprintError> {
+pub(crate) fn check(legacy: &Legacy) -> Result<(), BlueprintError> {
     let bad = |why: String| Err(BlueprintError::BadLegacy(why));
     if legacy.keep > 0 && legacy.gaps.is_empty() {
         return bad("lives are kept, so there must be a gap".into());
