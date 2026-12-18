@@ -6,13 +6,13 @@
 # Usage: scripts/check.sh [STEP|GROUP]...   (none: every step but nudge)
 #        scripts/check.sh --changed [REF]   only what the changed files can break: the files
 #          differing from REF (default HEAD) plus untracked ones pick the steps and the crates.
-#          game/ or the manifests -> everything, but game's tests only for the modules touched
-#          (game/src/<module>.rs or game/src/<module>/...); lib.rs, testkit.rs, testing.rs, anything
-#          else under game/, the manifests, .cargo/ or data/ -> all of game's tests;
-#          data/ -> game and bench; scripts/ alone -> docs, rules
-#          and boundary; front/ or fixtures/ -> front
-#          and gui; gui/ -> gui; bench/ -> bench; docs only -> the docs group. Never nudge. A slice runs
-#          this; a plan's last slice runs the whole, and the main session at a gate runs `full`.
+#          the least that can catch the change: fmt and clippy on each crate whose .rs changed, and
+#          the tests of only the modules touched (<crate>/src/<module>.rs or <module>/...). A change
+#          to lib, main, testkit or testing runs no test (clippy catches a break); data/ and
+#          fixtures/ run test-data only; .md or docs/ -> the doc steps; scripts/ -> also boundary and
+#          rules; the manifests, .cargo/ or the toolchain -> everything. Never nudge. A moved number
+#          is the bench's and the gate's to catch (`full`), not this. A plan's last slice runs the
+#          whole, and the main session at a gate runs `full`.
 #   groups: docs (the doc checks, no cargo), lint (docs + fmt, boundary, test-data, clippy),
 #           tests (test), full (every step, nudge included)
 #   nudge reruns game's tests on moved numbers and is the slowest step by far, so it runs only
@@ -37,9 +37,14 @@ declare -A STEP_GROUPS=(
 declare -A selected=()
 # The crates clippy and the tests cover; empty means the workspace.
 PKGS=()
-# Set when only game's module files changed: the test step then runs just those modules' tests.
-scoped=0
-test_mods=()
+# --changed: the crates touched, and per crate "all" or the modules touched (see the header).
+declare -A scope=()
+changed_mode=0
+add_scope() { # crate module|all
+  [[ ${scope[$1]:-} == all ]] && return 0
+  if [[ $2 == all ]]; then scope[$1]=all; else [[ " ${scope[$1]:-} " == *" $2 "* ]] || scope[$1]="${scope[$1]:-} $2"; fi
+}
+scope_note=""
 if [[ ${1:-} == --changed ]]; then
   changed=$({ git diff --name-only "${2:-HEAD}"; git ls-files --others --exclude-standard; } | sort -u)
   set --
@@ -48,39 +53,40 @@ if [[ ${1:-} == --changed ]]; then
     echo "nothing changed"
     echo "PASS"
     exit 0
-  elif hit '^(game|\.cargo)/|^(Cargo\.(toml|lock)|rust-toolchain\.toml|flake\.(nix|lock))$'; then
-    : # Everything depends on these: every step, the whole workspace.
-  elif hit '^data/'; then
-    # Only game's tests and the bench read `data/`; front and gui load the frozen `fixtures/data/`.
-    PKGS+=(game bench)
-    set -- docs fmt boundary rules clippy test-data test
-    hit '^(front|fixtures|gui)/' && PKGS+=(front gui)
-    mapfile -t PKGS < <(printf '%s\n' "${PKGS[@]}" | sort -u)
-  elif hit '^scripts/' && ! hit '^(front|fixtures|gui|bench)/'; then
-    set -- docs rules boundary # Scripts hold no Rust: the doc and rule checks cover them.
+  elif hit '^(\.cargo/|Cargo\.(toml|lock)|rust-toolchain\.toml|flake\.(nix|lock))'; then
+    : # The build itself changed: every step, the whole workspace.
   else
-    hit '^(front|fixtures)/' && PKGS+=(front gui)
-    hit '^gui/' && PKGS+=(gui)
-    hit '^bench/' && PKGS+=(bench)
-    set -- docs
-    if ((${#PKGS[@]} > 0)); then
-      set -- docs fmt boundary rules clippy test-data test
+    changed_mode=1
+    # The least that can catch the change: clippy (all targets) on each crate whose Rust changed,
+    # and the tests of only the modules touched. lib, main, testkit and testing are skipped as
+    # test scopes: a break they cause shows as a compile error in clippy. data/ and fixtures/ run
+    # no tests (test-data only); a number that moved is the bench's and the gate's to catch.
+    while IFS= read -r f; do
+      [[ -n $f ]] || continue
+      crate=${f%%/*}
+      scope[$crate]=${scope[$crate]:-}
+      mod=""
+      [[ $f =~ ^[a-z]+/src/([a-z0-9_]+)(\.rs|/) ]] && mod=${BASH_REMATCH[1]}
+      if [[ -n $mod && ! $mod =~ ^(lib|main|testkit|testing)$ ]]; then
+        add_scope "$crate" "$mod"
+      fi
+    done < <(grep -E '^(game|front|gui|bench)/.*\.rs$' <<<"$changed" || true)
+    steps=()
+    if ((${#scope[@]} > 0)); then
+      steps+=(fmt clippy test rules test-data)
+      hit '^(game|front|gui)/' && steps+=(map)
+      for crate in "${!scope[@]}"; do PKGS+=("$crate"); done
       mapfile -t PKGS < <(printf '%s\n' "${PKGS[@]}" | sort -u)
+      for crate in "${PKGS[@]}"; do
+        scope_note+=" $crate:${scope[$crate]# }"
+      done
     fi
+    hit '^(docs|scripts|\.pi|\.claude)/|^CLAUDE\.md$|\.md$' && steps+=(docs rules)
+    hit '^scripts/' && steps+=(boundary)
+    ((${#steps[@]} > 0)) || steps=(fmt)
+    set -- "${steps[@]}"
   fi
-  # Scope game's tests to the touched modules only when every game change is a module file.
-  # lib, testkit and testing are shared by every module, so they keep the whole suite.
-  game_files=$(grep -E '^game/' <<<"$changed" || true)
-  if [[ -n $game_files ]] &&
-    ! grep -qvE '^game/src/[a-z0-9_]+(\.rs|/)' <<<"$game_files" &&
-    ! grep -qE '^game/src/(lib|testkit|testing)\.rs$' <<<"$game_files" &&
-    ! hit '^(\.cargo/|Cargo\.(toml|lock)|rust-toolchain\.toml|flake\.(nix|lock)|data/)'; then
-    scoped=1
-    mapfile -t test_mods < <(sed -E 's#^game/src/([a-z0-9_]+)(\.rs|/).*#\1#' <<<"$game_files" | sort -u)
-  fi
-  scope_note=""
-  ((scoped)) && scope_note=" (game tests: ${test_mods[*]})"
-  echo "checking: ${*:-everything}${PKGS[*]:+ (${PKGS[*]})}${scope_note}"
+  echo "checking: ${*:-everything}${scope_note:+ (tests${scope_note})}"
 fi
 pkg_flags=(--workspace)
 if ((${#PKGS[@]} > 0)); then
@@ -321,13 +327,15 @@ run test-data test_data
 # Scoped: the other crates' tests as usual, then each touched game module (`cargo test` takes one
 # name filter per run). Plain runs and gates take the whole workspace.
 run_tests() {
-  if ((scoped)); then
-    cargo test --workspace --exclude game --quiet || return 1
-    local m
-    for m in "${test_mods[@]}"; do cargo test -p game "$m::" --quiet || return 1; done
-  else
-    cargo test "${pkg_flags[@]}" --quiet
-  fi
+  if ((! changed_mode)); then cargo test "${pkg_flags[@]}" --quiet; return; fi
+  local crate m
+  for crate in "${PKGS[@]}"; do
+    if [[ ${scope[$crate]} == all ]]; then
+      cargo test -p "$crate" --quiet || return 1
+    else
+      for m in ${scope[$crate]}; do cargo test -p "$crate" "$m::" --quiet || return 1; done
+    fi
+  done
 }
 run test     run_tests
 # Game tests may not pin the shipped numbers: they run again on a copy with the numbers moved.
