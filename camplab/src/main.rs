@@ -7,7 +7,9 @@ mod layout;
 use eframe::egui::{self, Color32, FontId, Pos2, Rect, Sense, Vec2};
 use std::collections::BTreeMap;
 
-use layout::{Around, Camp, Catalogue, Def, Extra, Kind, Land, Look, Plan, Target, Terrain, Want};
+use layout::{
+    Around, Camp, Catalogue, Def, Extra, Household, Kind, Land, Look, Plan, Target, Terrain, Want,
+};
 
 const CATALOGUE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/buildings.ron");
 /// The gui's bundled font, so the gui grid looks as the game will.
@@ -46,6 +48,14 @@ fn name(c: char, look: &Look, names: &Names) -> String {
     }
     let s = match look {
         Look::Path => "worn path",
+        Look::Garden => match c {
+            'v' => "vegetable rows",
+            '.' => "garden soil",
+            ':' => "pen fence",
+            ',' => "pen",
+            'c' => "coop",
+            _ => return format!("unnamed garden '{c}'"),
+        },
         Look::Land(t) => match t {
             Terrain::Rock => "rock",
             Terrain::Grass => "grass",
@@ -77,6 +87,7 @@ enum Mode {
 struct App {
     mode: Mode,
     defs: Vec<Def>,
+    households: Vec<Household>,
     names: Names,
     clear: BTreeMap<char, i32>,
     sel: usize,
@@ -96,6 +107,7 @@ fn load() -> (Catalogue, String) {
     let blank = || Catalogue {
         names: Names::new(),
         clear: BTreeMap::new(),
+        households: Vec::new(),
         buildings: vec![Def::blank()],
     };
     match std::fs::read_to_string(CATALOGUE).map(|s| ron::from_str::<Catalogue>(&s)) {
@@ -111,6 +123,7 @@ impl App {
         let mut app = App {
             mode: Mode::Buildings,
             defs: cat.buildings,
+            households: cat.households,
             names: cat.names,
             clear: cat.clear,
             sel: 0,
@@ -151,6 +164,7 @@ impl App {
         let cat = Catalogue {
             names: self.names.clone(),
             clear: self.clear.clone(),
+            households: self.households.clone(),
             buildings: self.defs.clone(),
         };
         let msg = match ron::ser::to_string_pretty(&cat, pretty) {
@@ -177,6 +191,12 @@ fn colour(c: char, look: &Look) -> Color32 {
             _ => Color32::from_rgb(240, 230, 200),
         },
         Look::Path => Color32::from_rgb(170, 140, 90),
+        Look::Garden => match c {
+            'v' => Color32::from_rgb(110, 170, 70),
+            'c' => Color32::from_rgb(220, 200, 150),
+            ':' | ',' => Color32::from_rgb(150, 120, 80),
+            _ => Color32::from_rgb(100, 80, 55),
+        },
         Look::Land(t) => match t {
             Terrain::Rock => Color32::from_rgb(90, 90, 100),
             Terrain::Grass => Color32::from_rgb(60, 110, 50),
@@ -459,10 +479,31 @@ fn extra_ui(ui: &mut egui::Ui, e: &mut Extra, drop: &mut Option<usize>, i: usize
 }
 
 /// Newcomers in a plausible order: the inn first, then the catalogue cycled from a seeded
-/// shuffle, the inn and shrine only once.
-fn grow(camp: &mut Camp, defs: &[Def], n: usize) -> Vec<String> {
+/// shuffle, the inn and shrine only once. Under the homes plan, households come instead.
+fn grow(camp: &mut Camp, defs: &[Def], households: &[Household], n: usize) -> Vec<String> {
     use rand::{RngExt, SeedableRng};
     let mut rng = rand_pcg::Pcg64::seed_from_u64(camp.seed ^ camp.placed.len() as u64);
+    if camp.plan == Plan::Homes {
+        let mut msgs = Vec::new();
+        for _ in 0..n {
+            let has = |name: &str| {
+                camp.placed
+                    .iter()
+                    .any(|p| p.household.as_deref() == Some(name))
+            };
+            let first = households.first().filter(|h| !has(&h.name));
+            let pick = first.or_else(|| {
+                let pool: Vec<&Household> = households
+                    .iter()
+                    .filter(|h| !(h.once && has(&h.name)))
+                    .collect();
+                (!pool.is_empty()).then(|| pool[rng.random_range(0..pool.len())])
+            });
+            let Some(h) = pick else { break };
+            msgs.push(camp.add_household(h, defs));
+        }
+        return msgs;
+    }
     let once = ["alehouse", "shrine"];
     let mut msgs = Vec::new();
     for _ in 0..n {
@@ -662,6 +703,7 @@ impl eframe::App for App {
                 if ui.button("reload catalogue").clicked() {
                     let (cat, m) = load();
                     self.defs = cat.buildings;
+                    self.households = cat.households;
                     self.names = cat.names;
                     self.clear = cat.clear;
                     self.sel = 0;
@@ -827,6 +869,10 @@ impl App {
                     remake |= ui
                         .selectable_value(&mut self.plan, Plan::Lots, "lots")
                         .changed();
+                    remake |= ui
+                        .selectable_value(&mut self.plan, Plan::Homes, "homes")
+                        .on_hover_text("lots taken by households: front on the street, house behind, garden at the back")
+                        .changed();
                 });
                 ui.horizontal(|ui| {
                     ui.label("size");
@@ -860,7 +906,7 @@ impl App {
                         .on_hover_text("ten newcomers drawn from the catalogue, the inn first")
                         .clicked()
                     {
-                        let msgs = grow(&mut self.camp, &self.defs, 10);
+                        let msgs = grow(&mut self.camp, &self.defs, &self.households, 10);
                         self.log.extend(msgs);
                     }
                 });
@@ -877,10 +923,7 @@ impl App {
                     self.camp.placed.len()
                 ));
                 if ui.button("export camp").clicked() {
-                    let plan = match self.plan {
-                        Plan::Free => "free",
-                        Plan::Lots => "lots",
-                    };
+                    let plan = self.plan.label();
                     let label = format!(
                         "camp-{plan}-{}x{}-land{}-n{}",
                         self.size.0,
@@ -1171,18 +1214,17 @@ mod tests {
     fn plans_compare_at_every_size() {
         let cat = load().0;
         for (w, h, n) in [(80, 30, 10), (120, 45, 20), (160, 60, 30), (240, 90, 50)] {
-            for plan in [Plan::Free, Plan::Lots] {
+            for plan in [Plan::Free, Plan::Lots, Plan::Homes] {
                 let seed = 7;
                 let mut camp = Camp::planned(Land::camp_sized(seed, w, h), seed, plan);
                 camp.clear = cat.clear.clone();
-                let msgs = grow(&mut camp, &cat.buildings, n);
+                // A household is two or three buildings: grow fewer of them.
+                let n = if plan == Plan::Homes { n / 2 } else { n };
+                let msgs = grow(&mut camp, &cat.buildings, &cat.households, n);
                 let placed = msgs.iter().filter(|m| m.contains("placed")).count();
-                let name = match plan {
-                    Plan::Free => "free",
-                    Plan::Lots => "lots",
-                };
+                let name = plan.label();
                 export_camp(&camp, &cat.names, &format!("cmp-{name}-{w}x{h}"));
-                if plan == Plan::Lots {
+                if plan != Plan::Free {
                     assert!(
                         placed * 10 >= n * 8,
                         "{w}x{h}: only {placed} of {n} placed: {msgs:?}"

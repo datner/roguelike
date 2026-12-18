@@ -91,6 +91,55 @@ pub struct Catalogue {
     #[serde(default)]
     pub clear: BTreeMap<char, i32>,
     pub buildings: Vec<Def>,
+    #[serde(default)]
+    pub households: Vec<Household>,
+}
+
+/// Who comes, not what is built: a household takes one lot for all its buildings, the
+/// first fronting the street, the rest behind it, and its back laid out to fill the lot.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Household {
+    pub name: String,
+    /// Front first; each a building's name.
+    pub buildings: Vec<String>,
+    #[serde(default)]
+    pub back: Vec<Back>,
+    #[serde(default)]
+    pub wants: Vec<Want>,
+    /// Only one in a camp (the inn, the shrine).
+    #[serde(default)]
+    pub once: bool,
+}
+
+/// What fills the back of a lot: the part that stretches, so a lot is always used.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Back {
+    Garden,
+    Coop,
+    Pen,
+}
+
+/// Which way a building's door would face, relative to the street.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Door {
+    #[default]
+    Street,
+    Side,
+    Back,
+}
+
+fn facing(door: Door, street: Side, rng: &mut Pcg64) -> Side {
+    match door {
+        Door::Street => street,
+        Door::Back => street.back(),
+        Door::Side => {
+            if rng.random_range(0..2) == 0 {
+                street.turn()
+            } else {
+                street.back().turn()
+            }
+        }
+    }
 }
 
 /// A stamp's tiles from the origin, turned a quarter `rot` times; ' ' is no tile.
@@ -191,6 +240,8 @@ pub struct Def {
     pub extras: Vec<Extra>,
     #[serde(default)]
     pub wants: Vec<Want>,
+    #[serde(default)]
+    pub door: Door,
 }
 
 impl Def {
@@ -204,6 +255,7 @@ impl Def {
             open_side: false,
             extras: Vec::new(),
             wants: Vec::new(),
+            door: Door::Street,
         }
     }
 }
@@ -455,6 +507,24 @@ pub enum Side {
 const SIDES: [Side; 4] = [Side::N, Side::S, Side::E, Side::W];
 
 impl Side {
+    fn back(self) -> Side {
+        match self {
+            Side::N => Side::S,
+            Side::S => Side::N,
+            Side::E => Side::W,
+            Side::W => Side::E,
+        }
+    }
+
+    fn turn(self) -> Side {
+        match self {
+            Side::N => Side::E,
+            Side::E => Side::S,
+            Side::S => Side::W,
+            Side::W => Side::N,
+        }
+    }
+
     fn d(self) -> P {
         match self {
             Side::N => (0, -1),
@@ -971,6 +1041,7 @@ pub struct Placed {
     pub forced: bool,
     /// The lot it stands on, under the lots plan.
     pub lot: Option<usize>,
+    pub household: Option<String>,
 }
 
 /// How buildings find ground: anywhere their wants score best, or on lots cut from the land
@@ -980,6 +1051,18 @@ pub struct Placed {
 pub enum Plan {
     Free,
     Lots,
+    /// Lots taken by households, not buildings.
+    Homes,
+}
+
+impl Plan {
+    pub fn label(self) -> &'static str {
+        match self {
+            Plan::Free => "free",
+            Plan::Lots => "lots",
+            Plan::Homes => "homes",
+        }
+    }
 }
 
 /// A plot: a set of cells, not a rectangle, so roads, water and rock shape its edges.
@@ -1076,6 +1159,7 @@ fn initial_lots(land: &Land, rng: &mut Pcg64, lanes: &mut BTreeSet<P>) -> Vec<Lo
 pub enum Look {
     Land(Terrain),
     Path,
+    Garden,
     Building { forced: bool },
 }
 
@@ -1090,6 +1174,8 @@ pub struct Camp {
     /// The alleys left by every cut: frontage for the lots behind the road, never drawn;
     /// a path wears along one only where a door uses it.
     pub lanes: BTreeSet<P>,
+    /// Each household lot's back: garden rows, coop, pen. Walkable, never occupied.
+    pub gardens: BTreeMap<usize, BTreeMap<P, char>>,
     paths: Vec<bool>,
 }
 
@@ -1104,6 +1190,7 @@ impl Camp {
             plan: Plan::Free,
             lots: Vec::new(),
             lanes: BTreeSet::new(),
+            gardens: BTreeMap::new(),
             paths: vec![false; n],
         }
     }
@@ -1111,7 +1198,7 @@ impl Camp {
     pub fn planned(land: Land, seed: u64, plan: Plan) -> Self {
         let mut c = Camp::new(land, seed);
         c.plan = plan;
-        if plan == Plan::Lots {
+        if plan != Plan::Free {
             let mut rng = Pcg64::seed_from_u64(seed ^ 0x5EED_1075);
             let mut lanes = BTreeSet::new();
             c.lots = initial_lots(&c.land, &mut rng, &mut lanes);
@@ -1279,7 +1366,7 @@ impl Camp {
             .collect();
         let mut must = self.sources(&Target::Entrance);
         must.extend(self.placed.iter().map(|p| p.shape.door_out));
-        if self.plan == Plan::Lots && at.is_none() {
+        if self.plan != Plan::Free && at.is_none() {
             // The lots plan changes the lots while it builds, so its context reads copies.
             let (land, clear) = (self.land.clone(), self.clear.clone());
             let ctx = Ctx {
@@ -1314,7 +1401,8 @@ impl Camp {
                 ),
             };
             let centre = (origin.0 + def.w.0 / 2, origin.1 + def.h.0 / 2);
-            let Some(shape) = build(def, &mut rng, origin, toward(centre, &roads), &ctx) else {
+            let t = facing(def.door, toward(centre, &roads), &mut rng);
+            let Some(shape) = build(def, &mut rng, origin, t, &ctx) else {
                 continue;
             };
             if at.is_some_and(|p| !shape.cells.contains_key(&p)) || !self.fits(&shape, &occ, &must)
@@ -1353,6 +1441,7 @@ impl Camp {
                     shape,
                     forced: false,
                     lot: None,
+                    household: None,
                 });
                 msg
             }
@@ -1367,6 +1456,7 @@ impl Camp {
                             shape,
                             forced: true,
                             lot: None,
+                            household: None,
                         });
                         format!(
                             "{name}: forced at {p:?}; it breaks a rule (overlap, lane or reach)"
@@ -1480,7 +1570,8 @@ impl Camp {
             for _ in 0..200 {
                 let origin = (rng.random_range(x0..=x1), rng.random_range(y0..=y1));
                 let centre = (origin.0 + def.w.0 / 2, origin.1 + def.h.0 / 2);
-                let Some(shape) = build(def, rng, origin, toward(centre, roads), ctx) else {
+                let t = facing(def.door, toward(centre, roads), rng);
+                let Some(shape) = build(def, rng, origin, t, ctx) else {
                     continue;
                 };
                 if !shape.cells.keys().all(|p| cells.contains(p)) || !self.fits(&shape, occ, must) {
@@ -1505,6 +1596,7 @@ impl Camp {
                     shape,
                     forced: false,
                     lot: Some(i),
+                    household: None,
                 });
                 return format!("{}: placed on lot {i} ({splits} splits){notes}", def.name);
             }
@@ -1513,15 +1605,359 @@ impl Camp {
         format!("{}: no lot fits", def.name)
     }
 
+    /// The homes plan: one lot for a household's buildings, the front hugging the street,
+    /// the rest behind it and leaning on it (shared walls), the back filled to the lot's edge.
+    pub fn add_household(&mut self, hh: &Household, defs: &[Def]) -> String {
+        let bs: Vec<&Def> = hh
+            .buildings
+            .iter()
+            .filter_map(|n| defs.iter().find(|d| &d.name == n))
+            .collect();
+        if bs.is_empty() {
+            return format!("{}: no buildings", hh.name);
+        }
+        let n = self.placed.len() as u64;
+        let mut rng = Pcg64::seed_from_u64(
+            self.seed
+                .wrapping_mul(0x9E37_79B9_7F4A_7C15)
+                .wrapping_add(n * 7919 + 17),
+        );
+        let land = self.land.clone();
+        let clear = self.clear.clone();
+        let mut dists: Vec<(Target, Vec<i32>)> = Vec::new();
+        for t in bs
+            .iter()
+            .flat_map(|d| d.extras.iter().filter_map(|e| e.near.as_ref()))
+        {
+            if !dists.iter().any(|d| &d.0 == t) {
+                dists.push((t.clone(), self.dist(&self.sources(t))));
+            }
+        }
+        let roads = self.sources(&Target::Road);
+        let road_d = self.dist(&roads);
+        let wants: Vec<(bool, Vec<i32>)> = hh
+            .wants
+            .iter()
+            .filter_map(|w| {
+                let (near, t) = match w {
+                    Want::Near(t) => (true, t),
+                    Want::Away(t) => (false, t),
+                };
+                let s = self.sources(t);
+                (!s.is_empty()).then(|| (near, self.dist(&s)))
+            })
+            .collect();
+        let inn = {
+            let s = self.sources(&Target::Building("alehouse".into()));
+            (!s.is_empty()).then(|| self.dist(&s))
+        };
+        let near = |cells: &BTreeSet<P>, d: &[i32]| {
+            cells
+                .iter()
+                .map(|p| d[land.idx(*p)])
+                .min()
+                .unwrap_or(i32::MAX / 4)
+        };
+        let score = |cells: &BTreeSet<P>| {
+            wants
+                .iter()
+                .map(|(is_near, d)| {
+                    let m = near(cells, d) as f32;
+                    if *is_near { -2.0 * m } else { m.min(12.0) }
+                })
+                .sum::<f32>()
+        };
+        let built: f32 = bs.iter().map(|d| (d.w.1 * d.h.1) as f32).sum();
+        let footprint = built + if hh.back.is_empty() { 0.0 } else { 16.0 };
+        let mut lane_d = self.dist(&self.lanes.iter().copied().collect::<Vec<_>>());
+        let mut rejected: Vec<usize> = Vec::new();
+        for _ in 0..8 {
+            let usable = |cells: &BTreeSet<P>, lane_d: &[i32]| {
+                (near(cells, &road_d) <= 2 || near(cells, lane_d) <= 1)
+                    && cells.len() as f32 >= footprint
+            };
+            let mut cand: Option<(f32, usize)> = None;
+            for (i, lot) in self.lots.iter().enumerate() {
+                if lot.taken || rejected.contains(&i) || !usable(&lot.cells, &lane_d) {
+                    continue;
+                }
+                let s = score(&lot.cells) + rng.random_range(0..200) as f32 / 100.0;
+                if cand.is_none_or(|c| s > c.0) {
+                    cand = Some((s, i));
+                }
+            }
+            let Some((_, i)) = cand else { break };
+            loop {
+                let cells = &self.lots[i].cells;
+                let far = inn.as_ref().map_or(10, |d| near(cells, d)) as f32;
+                if cells.len() as f32 <= footprint * (1.3 + far / 10.0) {
+                    break;
+                }
+                let (parts, alley) = split_lot(cells, &mut rng);
+                let mut with_alley = lane_d.clone();
+                for p in &alley {
+                    with_alley[land.idx(*p)] = 0;
+                }
+                let best = parts
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, p)| usable(p, &with_alley))
+                    .max_by(|a, b| score(a.1).total_cmp(&score(b.1)))
+                    .map(|(j, _)| j);
+                let Some(j) = best else { break };
+                self.lanes.extend(alley);
+                lane_d = self.dist(&self.lanes.iter().copied().collect::<Vec<_>>());
+                let mut parts = parts;
+                self.lots[i].cells = parts.swap_remove(j);
+                self.lots.extend(parts.into_iter().map(|cells| Lot {
+                    cells,
+                    taken: false,
+                }));
+            }
+            let cells = self.lots[i].cells.clone();
+            let found = self.fit_household(
+                &bs, &cells, &land, &clear, &dists, &roads, &road_d, &mut rng,
+            );
+            let Some(shapes) = found else {
+                rejected.push(i);
+                continue;
+            };
+            let mut shared = 0;
+            let mut seen: BTreeSet<P> = BTreeSet::new();
+            for (def, shape) in bs.iter().zip(shapes) {
+                for (p, c) in &shape.cells {
+                    if *c == '#' && !seen.insert(*p) {
+                        shared += 1;
+                    }
+                }
+                self.placed.push(Placed {
+                    def: def.name.clone(),
+                    at: None,
+                    shape,
+                    forced: false,
+                    lot: Some(i),
+                    household: Some(hh.name.clone()),
+                });
+            }
+            self.lots[i].taken = true;
+            self.lay_back(i, &hh.back, &road_d);
+            self.repath();
+            let names: Vec<&str> = bs.iter().map(|d| d.name.as_str()).collect();
+            return format!(
+                "{}: placed on lot {i} ({}; {shared} wall tiles shared)",
+                hh.name,
+                names.join(", ")
+            );
+        }
+        format!("{}: no lot fits the household", hh.name)
+    }
+
+    /// Fits a household's buildings into one lot in order; None if any does not fit.
+    #[allow(clippy::too_many_arguments)]
+    fn fit_household(
+        &self,
+        bs: &[&Def],
+        cells: &BTreeSet<P>,
+        land: &Land,
+        clear: &BTreeMap<char, i32>,
+        dists: &[(Target, Vec<i32>)],
+        roads: &[P],
+        road_d: &[i32],
+        rng: &mut Pcg64,
+    ) -> Option<Vec<Shape>> {
+        let mut occ = self.occ();
+        let mut must = self.sources(&Target::Entrance);
+        must.extend(self.placed.iter().map(|p| p.shape.door_out));
+        let x0 = cells.iter().map(|p| p.0).min()?;
+        let x1 = cells.iter().map(|p| p.0).max()?;
+        let y0 = cells.iter().map(|p| p.1).min()?;
+        let y1 = cells.iter().map(|p| p.1).max()?;
+        let mut own: BTreeMap<P, char> = BTreeMap::new();
+        let mut shapes = Vec::new();
+        for (k, def) in bs.iter().enumerate() {
+            let ctx = Ctx {
+                land,
+                occ: &occ,
+                dists,
+                clear,
+                force: false,
+            };
+            let mut best: Option<(f32, Shape)> = None;
+            for _ in 0..250 {
+                let origin = (rng.random_range(x0..=x1), rng.random_range(y0..=y1));
+                let centre = (origin.0 + def.w.0 / 2, origin.1 + def.h.0 / 2);
+                let t = facing(def.door, toward(centre, roads), rng);
+                let Some(shape) = build(def, rng, origin, t, &ctx) else {
+                    continue;
+                };
+                if !shape.cells.keys().all(|p| cells.contains(p))
+                    || !self.fits_with(&shape, &occ, &must, &own)
+                {
+                    continue;
+                }
+                let s = if k == 0 {
+                    // The front hugs the street.
+                    -3.0 * road_d[land.idx(shape.door_out)] as f32
+                } else {
+                    // The rest lean on what is built, behind it.
+                    let shared = shape
+                        .cells
+                        .iter()
+                        .filter(|(p, c)| **c == '#' && own.get(p) == Some(&'#'))
+                        .count() as f32;
+                    let gap = shape
+                        .cells
+                        .keys()
+                        .map(|p| {
+                            own.keys()
+                                .map(|q| (p.0 - q.0).abs().max((p.1 - q.1).abs()))
+                                .min()
+                                .unwrap_or(0)
+                        })
+                        .min()
+                        .unwrap_or(0) as f32;
+                    let behind = shape
+                        .cells
+                        .keys()
+                        .map(|p| road_d[land.idx(*p)])
+                        .min()
+                        .unwrap_or(0) as f32;
+                    2.0 * shared.min(6.0) - 2.0 * gap + 0.5 * behind
+                } + rng.random_range(0..100) as f32 / 100.0;
+                if best.as_ref().is_none_or(|b| s > b.0) {
+                    best = Some((s, shape));
+                }
+            }
+            let (_, shape) = best?;
+            for p in shape.cells.keys() {
+                occ[land.idx(*p)] = true;
+            }
+            must.push(shape.door_out);
+            own.extend(shape.cells.iter().map(|(p, c)| (*p, *c)));
+            shapes.push(shape);
+        }
+        Some(shapes)
+    }
+
+    /// `fits`, except a building may lean on its own household's: walls overlap into one
+    /// shared wall, and the one-tile gap is waived between them.
+    fn fits_with(&self, s: &Shape, occ: &[bool], must: &[P], own: &BTreeMap<P, char>) -> bool {
+        for (p, c) in &s.cells {
+            if !self.land.inside(*p) || !self.land.at(*p).buildable() {
+                return false;
+            }
+            let shared = *c == '#' && own.get(p) == Some(&'#');
+            if occ[self.land.idx(*p)] && !shared {
+                return false;
+            }
+            if n8(*p).any(|q| self.land.inside(q) && occ[self.land.idx(q)] && !own.contains_key(&q))
+            {
+                return false;
+            }
+        }
+        let o = s.door_out;
+        if s.cells.contains_key(&o) || !self.land.at(o).walkable() || occ[self.land.idx(o)] {
+            return false;
+        }
+        let mut block = occ.to_vec();
+        for p in s.cells.keys() {
+            block[self.land.idx(*p)] = true;
+        }
+        let reach = self.flood(&block);
+        must.iter()
+            .chain(std::iter::once(&o))
+            .all(|p| !self.land.inside(*p) || reach[self.land.idx(*p)])
+    }
+
+    /// The back of a household's lot: pen and coop at the far end, garden rows over the rest,
+    /// a walking verge left round every building.
+    fn lay_back(&mut self, i: usize, back: &[Back], road_d: &[i32]) {
+        let occ = self.occ();
+        let land = &self.land;
+        let Some(lot) = self.lots.get(i) else { return };
+        let mut free: Vec<P> = lot
+            .cells
+            .iter()
+            .copied()
+            .filter(|p| {
+                !occ[land.idx(*p)]
+                    && !n8(*p).any(|q| land.inside(q) && occ[land.idx(q)])
+                    && road_d[land.idx(*p)] > 2
+                    && land.at(*p).buildable()
+            })
+            .collect();
+        free.sort_by_key(|p| std::cmp::Reverse(road_d[land.idx(*p)]));
+        let set: BTreeSet<P> = free.iter().copied().collect();
+        let xs = lot.cells.iter().map(|p| p.0);
+        let ys = lot.cells.iter().map(|p| p.1);
+        let wide = xs.clone().max().unwrap_or(0) - xs.min().unwrap_or(0)
+            >= ys.clone().max().unwrap_or(0) - ys.min().unwrap_or(0);
+        let mut g: BTreeMap<P, char> = BTreeMap::new();
+        let mut order: Vec<Back> = back.to_vec();
+        order.sort_by_key(|b| *b == Back::Garden);
+        for b in order {
+            match b {
+                Back::Pen => {
+                    let mut best: Option<(i32, i32, i32, i32, i32)> = None;
+                    for &p in &free {
+                        for (w, h) in [(4, 3), (3, 4)] {
+                            let ok = rect(p.0, p.1, w, h)
+                                .all(|q| set.contains(&q) && !g.contains_key(&q));
+                            if !ok {
+                                continue;
+                            }
+                            let d = rect(p.0, p.1, w, h)
+                                .map(|q| road_d[land.idx(q)])
+                                .min()
+                                .unwrap_or(0);
+                            if best.is_none_or(|b| d > b.0) {
+                                best = Some((d, p.0, p.1, w, h));
+                            }
+                        }
+                    }
+                    if let Some((_, x, y, w, h)) = best {
+                        for q in rect(x, y, w, h) {
+                            let edge = q.0 == x || q.0 == x + w - 1 || q.1 == y || q.1 == y + h - 1;
+                            g.insert(q, if edge { ':' } else { ',' });
+                        }
+                    }
+                }
+                Back::Coop => {
+                    if let Some(&p) = free.iter().find(|p| !g.contains_key(p)) {
+                        g.insert(p, 'c');
+                        let q = if wide { (p.0 + 1, p.1) } else { (p.0, p.1 + 1) };
+                        if set.contains(&q) && !g.contains_key(&q) {
+                            g.insert(q, 'c');
+                        }
+                    }
+                }
+                Back::Garden => {
+                    for &p in &free {
+                        if g.contains_key(&p) {
+                            continue;
+                        }
+                        let row = if wide { p.1 } else { p.0 };
+                        g.insert(p, if row.rem_euclid(2) == 0 { 'v' } else { '.' });
+                    }
+                }
+            }
+        }
+        self.gardens.insert(i, g);
+    }
+
     pub fn remove(&mut self, i: usize) {
         if i < self.placed.len() {
-            // A ruin keeps its lot: the lot is freed, never merged back.
-            if let Some(l) = self.placed[i].lot
-                && let Some(lot) = self.lots.get_mut(l)
-            {
-                lot.taken = false;
-            }
+            // A ruin keeps its lot: freed once nobody of its household stands, never merged back.
+            let lot = self.placed[i].lot;
             self.placed.remove(i);
+            if let Some(l) = lot
+                && !self.placed.iter().any(|p| p.lot == Some(l))
+            {
+                if let Some(x) = self.lots.get_mut(l) {
+                    x.taken = false;
+                }
+                self.gardens.remove(&l);
+            }
             self.repath();
         }
     }
@@ -1594,6 +2030,13 @@ impl Camp {
                 (c, Look::Land(*t))
             })
             .collect();
+        for garden in self.gardens.values() {
+            for (p, c) in garden {
+                if self.land.inside(*p) && !self.paths[self.land.idx(*p)] {
+                    g[self.land.idx(*p)] = (*c, Look::Garden);
+                }
+            }
+        }
         for pl in &self.placed {
             for (p, c) in &pl.shape.cells {
                 if self.land.inside(*p) {

@@ -72,6 +72,17 @@
                 (kind: Inside, stamp: ["o"], around: [(glyph: 'r', count: (1, 2))]),
             ],
             wants: [Near(Building("alehouse")), Near(Road)],
+            door: Side,
+        ),
+        (
+            name: "cottage",
+            core: ["b"],
+            w: (4, 5),
+            h: (4, 4),
+            extras: [
+                (kind: Inside, stamp: ["o"], around: [(glyph: 'r', count: (1, 1))]),
+            ],
+            door: Side,
         ),
         (
             name: "cook",
@@ -94,5 +105,16 @@
             ],
             wants: [Near(Road), Near(Entrance)],
         ),
+    ],
+    // Who comes. The first building fronts the street; the rest stand behind and lean on
+    // it. The back fills whatever the lot has left.
+    households: [
+        (name: "the inn", buildings: ["alehouse", "cook"], back: [Garden], wants: [Near(Road), Near(Water)], once: true),
+        (name: "the smith", buildings: ["smithy", "house"], back: [Garden], wants: [Near(Water), Away(Building("shrine"))]),
+        (name: "the trader", buildings: ["trader", "house"], back: [Pen], wants: [Near(Road), Near(Entrance)]),
+        (name: "the priest", buildings: ["shrine", "cottage"], back: [Garden], wants: [Away(Road), Near(Rock)], once: true),
+        (name: "a labourer", buildings: ["cottage"], back: [Coop, Garden], wants: [Near(Building("alehouse"))]),
+        (name: "a porter", buildings: ["cottage"], back: [Pen, Garden], wants: [Near(Entrance)]),
+        (name: "a student", buildings: ["cottage"], back: [Garden], wants: [Near(Building("shrine"))]),
     ],
 )
