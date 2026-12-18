@@ -3,7 +3,7 @@ permalink: roguelike/plans/camp-growth
 title: camp-growth
 type: plan
 status: open
-open_slices: 5
+open_slices: 4
 ---
 
 # Plan: camp growth
