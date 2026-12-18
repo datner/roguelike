@@ -1,6 +1,6 @@
 //! The catalogue's model, the land and the generator. Throwaway: camplab is a proof of concept.
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use rand::{RngExt, SeedableRng};
 use rand_pcg::Pcg64;
@@ -297,11 +297,19 @@ impl Land {
     /// A rough stand-in for the hand-drawn site: cliffs round the edge, a pool, trees,
     /// two entrances in the north cliff and a road in from the west.
     pub fn camp(seed: u64) -> Land {
+        Land::camp_sized(seed, 80, 30)
+    }
+
+    /// The stand-in site at any size: features scale with the area, so a big camp is the
+    /// same kind of place with more room, not a stretched small one.
+    pub fn camp_sized(seed: u64, w: i32, h: i32) -> Land {
         let mut rng = Pcg64::seed_from_u64(seed);
-        let mut l = Land::new(80, 30);
+        let mut l = Land::new(w, h);
+        let area = w * h;
+        let scale = ((w as f32 / 80.0).min(h as f32 / 30.0)).max(0.5);
         // Bare ground in a few worn patches, not speckled over the grass.
-        for _ in 0..8 {
-            let c = (rng.random_range(0..80), rng.random_range(0..30));
+        for _ in 0..(area / 300).max(4) {
+            let c = (rng.random_range(0..w), rng.random_range(0..h));
             let r = (rng.random_range(2..7), rng.random_range(1..4));
             for p in rect(c.0 - r.0, c.1 - r.1, 2 * r.0 + 1, 2 * r.1 + 1) {
                 let (dx, dy) = (
@@ -313,7 +321,6 @@ impl Land {
                 }
             }
         }
-        let (w, h) = (l.w, l.h);
         let (mut top, mut bottom) = (2, 2);
         let mut tops = vec![0; w as usize];
         for x in 0..w {
@@ -338,28 +345,42 @@ impl Land {
                 l.set((x, y), Terrain::Rock);
             }
         }
-        for _ in 0..70 {
+        for _ in 0..area / 34 {
             let p = (rng.random_range(0..w), rng.random_range(0..h));
             if l.at(p).buildable() {
                 l.set(p, Terrain::Tree);
             }
         }
-        let c = (
-            rng.random_range(28..48) as f32,
-            rng.random_range(14..20) as f32,
-        );
-        let r = (rng.random_range(4..8) as f32, rng.random_range(2..4) as f32);
-        for p in l.cells() {
-            let (dx, dy) = ((p.0 as f32 - c.0) / r.0, (p.1 as f32 - c.1) / r.1);
-            let edge = 1.0 + rng.random_range(-15..15) as f32 / 100.0;
-            if dx * dx + dy * dy <= edge && l.at(p) != Terrain::Rock {
-                l.set(p, Terrain::Water);
+        for _ in 0..1 + area / 6000 {
+            let c = (
+                rng.random_range(w * 3 / 10..w * 7 / 10) as f32,
+                rng.random_range(h * 4 / 10..h * 7 / 10) as f32,
+            );
+            let r = (
+                rng.random_range(4..8) as f32 * scale,
+                rng.random_range(2..4) as f32 * scale,
+            );
+            for p in l.cells() {
+                let (dx, dy) = ((p.0 as f32 - c.0) / r.0, (p.1 as f32 - c.1) / r.1);
+                let edge = 1.0 + rng.random_range(-15..15) as f32 / 100.0;
+                if dx * dx + dy * dy <= edge && l.at(p) != Terrain::Rock {
+                    l.set(p, Terrain::Water);
+                }
             }
         }
-        let road_y = rng.random_range(10..20);
-        let hub = (rng.random_range(30..45), road_y);
+        // The road comes in from the west to a hub, and on to each entrance; a big camp is
+        // a crossroads, so its road goes on out to the east.
+        let road_y = rng.random_range(h / 3..h * 2 / 3);
+        let hub = (rng.random_range(w * 3 / 8..w * 9 / 16), road_y);
         carve(&mut l, (0, road_y), hub, &mut rng);
-        for x in [rng.random_range(12..30), rng.random_range(48..68)] {
+        if w >= 120 {
+            let out_y = rng.random_range(h / 3..h * 2 / 3);
+            carve(&mut l, hub, (w - 1, out_y), &mut rng);
+        }
+        let entrances = 2 + area / 6000;
+        for k in 0..entrances {
+            let seg = (w - 16) / entrances;
+            let x = 8 + k * seg + rng.random_range(seg / 4..(seg * 3 / 4).max(seg / 4 + 1));
             let y = tops[x as usize] - 1;
             carve(&mut l, hub, (x, y + 1), &mut rng);
             l.set((x, y), Terrain::Entrance);
@@ -395,7 +416,7 @@ impl Land {
 
 fn carve(l: &mut Land, from: P, to: P, rng: &mut Pcg64) {
     let mut p = from;
-    for _ in 0..400 {
+    for _ in 0..4000 {
         if l.at(p) != Terrain::Entrance {
             l.set(p, Terrain::Road);
         }
@@ -948,6 +969,108 @@ pub struct Placed {
     pub at: Option<P>,
     pub shape: Shape,
     pub forced: bool,
+    /// The lot it stands on, under the lots plan.
+    pub lot: Option<usize>,
+}
+
+/// How buildings find ground: anywhere their wants score best, or on lots cut from the land
+/// between the roads, split smaller only where buildings come (Watabou's bisection, spread
+/// over the camp's history).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Plan {
+    Free,
+    Lots,
+}
+
+/// A plot: a set of cells, not a rectangle, so roads, water and rock shape its edges.
+#[derive(Clone, Debug)]
+pub struct Lot {
+    pub cells: BTreeSet<P>,
+    pub taken: bool,
+}
+
+/// Smallest piece a split keeps; smaller scraps go back to the land.
+const MIN_LOT: usize = 12;
+
+fn components(cells: &BTreeSet<P>) -> Vec<BTreeSet<P>> {
+    let mut left = cells.clone();
+    let mut out = Vec::new();
+    while let Some(&start) = left.iter().next() {
+        left.remove(&start);
+        let mut part = BTreeSet::from([start]);
+        let mut q = vec![start];
+        while let Some(p) = q.pop() {
+            for s in SIDES {
+                let n = add(p, s.d());
+                if left.remove(&n) {
+                    part.insert(n);
+                    q.push(n);
+                }
+            }
+        }
+        out.push(part);
+    }
+    out
+}
+
+/// One Watabou cut: across the longest side, 30-70% along, the cut line left as an alley.
+/// Returns the pieces and the alley's cells.
+fn split_lot(cells: &BTreeSet<P>, rng: &mut Pcg64) -> (Vec<BTreeSet<P>>, Vec<P>) {
+    let xs = cells.iter().map(|p| p.0);
+    let ys = cells.iter().map(|p| p.1);
+    let (x0, x1) = (xs.clone().min().unwrap_or(0), xs.max().unwrap_or(0));
+    let (y0, y1) = (ys.clone().min().unwrap_or(0), ys.max().unwrap_or(0));
+    let across_x = x1 - x0 >= y1 - y0;
+    let (lo, hi) = if across_x { (x0, x1) } else { (y0, y1) };
+    if hi - lo < 6 {
+        return (vec![cells.clone()], Vec::new());
+    }
+    let c = lo + ((hi - lo) as f32 * rng.random_range(30..=70) as f32 / 100.0).round() as i32;
+    let coord = |p: &P| if across_x { p.0 } else { p.1 };
+    let a: BTreeSet<P> = cells.iter().copied().filter(|p| coord(p) < c).collect();
+    let b: BTreeSet<P> = cells.iter().copied().filter(|p| coord(p) > c).collect();
+    let alley = cells.iter().copied().filter(|p| coord(p) == c).collect();
+    let parts = components(&a)
+        .into_iter()
+        .chain(components(&b))
+        .filter(|l| l.len() >= MIN_LOT)
+        .collect();
+    (parts, alley)
+}
+
+/// The first lots: the land between the roads, less a one-tile verge (the setback), cut
+/// until each is under a size re-rolled per cut, so lots never share one size.
+fn initial_lots(land: &Land, rng: &mut Pcg64, lanes: &mut BTreeSet<P>) -> Vec<Lot> {
+    let by_road = |p: P| n8(p).any(|q| matches!(land.at(q), Terrain::Road | Terrain::Entrance));
+    let base: BTreeSet<P> = land
+        .cells()
+        .into_iter()
+        .filter(|p| land.at(*p).buildable() && !by_road(*p))
+        .collect();
+    let mut todo = components(&base);
+    let mut out = Vec::new();
+    while let Some(l) = todo.pop() {
+        let limit = 160.0 * 2f32.powf(2.0 * rng.random_range(0..100) as f32 / 100.0);
+        if (l.len() as f32) <= limit {
+            if l.len() >= MIN_LOT {
+                out.push(l);
+            }
+            continue;
+        }
+        let (parts, alley) = split_lot(&l, rng);
+        if parts.len() == 1 && parts[0].len() == l.len() {
+            out.push(l);
+        } else {
+            lanes.extend(alley);
+            todo.extend(parts);
+        }
+    }
+    out.into_iter()
+        .map(|cells| Lot {
+            cells,
+            taken: false,
+        })
+        .collect()
 }
 
 pub enum Look {
@@ -962,6 +1085,11 @@ pub struct Camp {
     pub seed: u64,
     /// The catalogue's keep-clear distances, set by whoever adds buildings.
     pub clear: BTreeMap<char, i32>,
+    pub plan: Plan,
+    pub lots: Vec<Lot>,
+    /// The alleys left by every cut: frontage for the lots behind the road, never drawn;
+    /// a path wears along one only where a door uses it.
+    pub lanes: BTreeSet<P>,
     paths: Vec<bool>,
 }
 
@@ -973,8 +1101,36 @@ impl Camp {
             placed: Vec::new(),
             seed,
             clear: BTreeMap::new(),
+            plan: Plan::Free,
+            lots: Vec::new(),
+            lanes: BTreeSet::new(),
             paths: vec![false; n],
         }
+    }
+
+    pub fn planned(land: Land, seed: u64, plan: Plan) -> Self {
+        let mut c = Camp::new(land, seed);
+        c.plan = plan;
+        if plan == Plan::Lots {
+            let mut rng = Pcg64::seed_from_u64(seed ^ 0x5EED_1075);
+            let mut lanes = BTreeSet::new();
+            c.lots = initial_lots(&c.land, &mut rng, &mut lanes);
+            c.lanes = lanes;
+        }
+        c
+    }
+
+    /// Each cell's lot and whether it is taken, for the overlay and the export.
+    pub fn lot_ids(&self) -> Vec<Option<(usize, bool)>> {
+        let mut v = vec![None; self.land.t.len()];
+        for (i, lot) in self.lots.iter().enumerate() {
+            for p in &lot.cells {
+                if self.land.inside(*p) {
+                    v[self.land.idx(*p)] = Some((i, lot.taken));
+                }
+            }
+        }
+        v
     }
 
     fn occ(&self) -> Vec<bool> {
@@ -1123,6 +1279,20 @@ impl Camp {
             .collect();
         let mut must = self.sources(&Target::Entrance);
         must.extend(self.placed.iter().map(|p| p.shape.door_out));
+        if self.plan == Plan::Lots && at.is_none() {
+            // The lots plan changes the lots while it builds, so its context reads copies.
+            let (land, clear) = (self.land.clone(), self.clear.clone());
+            let ctx = Ctx {
+                land: &land,
+                occ: &occ,
+                dists: &dists,
+                clear: &clear,
+                force: false,
+            };
+            let msg = self.add_on_lot(def, &mut rng, &ctx, &occ, &must, &roads, &road_d, &wants);
+            self.repath();
+            return msg;
+        }
         let ctx = Ctx {
             land: &self.land,
             occ: &occ,
@@ -1182,6 +1352,7 @@ impl Camp {
                     at,
                     shape,
                     forced: false,
+                    lot: None,
                 });
                 msg
             }
@@ -1195,6 +1366,7 @@ impl Camp {
                             at,
                             shape,
                             forced: true,
+                            lot: None,
                         });
                         format!(
                             "{name}: forced at {p:?}; it breaks a rule (overlap, lane or reach)"
@@ -1209,8 +1381,146 @@ impl Camp {
         msg
     }
 
+    /// The lots plan: the best free lot that fronts a road or path, split down while it is
+    /// much bigger than the building (less so far from the inn, so the camp is dense at its
+    /// heart and loose at its edge), then the building fitted inside it.
+    #[allow(clippy::too_many_arguments)]
+    fn add_on_lot(
+        &mut self,
+        def: &Def,
+        rng: &mut Pcg64,
+        ctx: &Ctx,
+        occ: &[bool],
+        must: &[P],
+        roads: &[P],
+        road_d: &[i32],
+        wants: &[(bool, Vec<i32>)],
+    ) -> String {
+        let land = &self.land;
+        let inn = {
+            let s = self.sources(&Target::Building("alehouse".into()));
+            (!s.is_empty()).then(|| self.dist(&s))
+        };
+        let near = |cells: &BTreeSet<P>, d: &[i32]| {
+            cells
+                .iter()
+                .map(|p| d[land.idx(*p)])
+                .min()
+                .unwrap_or(i32::MAX / 4)
+        };
+        let score = |cells: &BTreeSet<P>| {
+            wants
+                .iter()
+                .map(|(is_near, d)| {
+                    let m = near(cells, d) as f32;
+                    if *is_near { -2.0 * m } else { m.min(12.0) }
+                })
+                .sum::<f32>()
+        };
+        let footprint = (def.w.1 * def.h.1) as f32;
+        // A lot is usable if it fronts the road, a worn path or an alley: the alleys are
+        // what let the camp grow back from the road once the frontage is gone.
+        let mut lane_d = self.dist(&self.lanes.iter().copied().collect::<Vec<_>>());
+        let mut rejected: Vec<usize> = Vec::new();
+        for _ in 0..6 {
+            let usable = |cells: &BTreeSet<P>, lane_d: &[i32]| {
+                (near(cells, road_d) <= 2 || near(cells, lane_d) <= 1)
+                    && cells.len() as f32 >= footprint * 0.8
+            };
+            let mut cand: Option<(f32, usize)> = None;
+            for (i, lot) in self.lots.iter().enumerate() {
+                if lot.taken || rejected.contains(&i) || !usable(&lot.cells, &lane_d) {
+                    continue;
+                }
+                let s = score(&lot.cells) + rng.random_range(0..200) as f32 / 100.0;
+                if cand.is_none_or(|c| s > c.0) {
+                    cand = Some((s, i));
+                }
+            }
+            let Some((_, i)) = cand else { break };
+            let mut splits = 0;
+            loop {
+                let cells = &self.lots[i].cells;
+                let far = inn.as_ref().map_or(10, |d| near(cells, d)) as f32;
+                if cells.len() as f32 <= footprint * (2.0 + far / 8.0) {
+                    break;
+                }
+                let (parts, alley) = split_lot(cells, rng);
+                let mut with_alley = lane_d.clone();
+                for p in &alley {
+                    with_alley[land.idx(*p)] = 0;
+                }
+                let best = parts
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, p)| usable(p, &with_alley))
+                    .max_by(|a, b| score(a.1).total_cmp(&score(b.1)))
+                    .map(|(j, _)| j);
+                let Some(j) = best else { break };
+                self.lanes.extend(alley);
+                lane_d = self.dist(&self.lanes.iter().copied().collect::<Vec<_>>());
+                let mut parts = parts;
+                self.lots[i].cells = parts.swap_remove(j);
+                self.lots.extend(parts.into_iter().map(|cells| Lot {
+                    cells,
+                    taken: false,
+                }));
+                splits += 1;
+            }
+            let cells = self.lots[i].cells.clone();
+            let (x0, x1) = (
+                cells.iter().map(|p| p.0).min().unwrap_or(0),
+                cells.iter().map(|p| p.0).max().unwrap_or(0),
+            );
+            let (y0, y1) = (
+                cells.iter().map(|p| p.1).min().unwrap_or(0),
+                cells.iter().map(|p| p.1).max().unwrap_or(0),
+            );
+            let mut best: Option<(f32, Shape)> = None;
+            for _ in 0..200 {
+                let origin = (rng.random_range(x0..=x1), rng.random_range(y0..=y1));
+                let centre = (origin.0 + def.w.0 / 2, origin.1 + def.h.0 / 2);
+                let Some(shape) = build(def, rng, origin, toward(centre, roads), ctx) else {
+                    continue;
+                };
+                if !shape.cells.keys().all(|p| cells.contains(p)) || !self.fits(&shape, occ, must) {
+                    continue;
+                }
+                let s = rng.random_range(0..200) as f32 / 100.0
+                    - 1.0 * road_d[self.land.idx(shape.door_out)] as f32;
+                if best.as_ref().is_none_or(|b| s > b.0) {
+                    best = Some((s, shape));
+                }
+            }
+            if let Some((_, shape)) = best {
+                self.lots[i].taken = true;
+                let notes = if shape.notes.is_empty() {
+                    String::new()
+                } else {
+                    format!("; {}", shape.notes.join(", "))
+                };
+                self.placed.push(Placed {
+                    def: def.name.clone(),
+                    at: None,
+                    shape,
+                    forced: false,
+                    lot: Some(i),
+                });
+                return format!("{}: placed on lot {i} ({splits} splits){notes}", def.name);
+            }
+            rejected.push(i);
+        }
+        format!("{}: no lot fits", def.name)
+    }
+
     pub fn remove(&mut self, i: usize) {
         if i < self.placed.len() {
+            // A ruin keeps its lot: the lot is freed, never merged back.
+            if let Some(l) = self.placed[i].lot
+                && let Some(lot) = self.lots.get_mut(l)
+            {
+                lot.taken = false;
+            }
             self.placed.remove(i);
             self.repath();
         }

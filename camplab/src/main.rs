@@ -7,7 +7,7 @@ mod layout;
 use eframe::egui::{self, Color32, FontId, Pos2, Rect, Sense, Vec2};
 use std::collections::BTreeMap;
 
-use layout::{Around, Camp, Catalogue, Def, Extra, Kind, Land, Look, Target, Terrain, Want};
+use layout::{Around, Camp, Catalogue, Def, Extra, Kind, Land, Look, Plan, Target, Terrain, Want};
 
 const CATALOGUE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/buildings.ron");
 /// The gui's bundled font, so the gui grid looks as the game will.
@@ -85,6 +85,8 @@ struct App {
     previews: Vec<Camp>,
     camp: Camp,
     land_seed: u64,
+    plan: Plan,
+    size: (i32, i32),
     log: Vec<String>,
     hover: Option<(i32, i32)>,
     grid: Grid,
@@ -117,6 +119,8 @@ impl App {
             previews: Vec::new(),
             camp: Camp::new(Land::camp(7), 7),
             land_seed: 7,
+            plan: Plan::Free,
+            size: (80, 30),
             log: vec![msg],
             hover: None,
             grid: Grid::Gui,
@@ -196,6 +200,20 @@ fn draw(ui: &mut egui::Ui, camp: &Camp, grid: Grid, names: &Names) -> (Cell, Cel
     let painter = ui.painter_at(rect);
     painter.rect_filled(rect, 0.0, Color32::from_rgb(12, 12, 14));
     let cells = camp.grid();
+    // Lots tint the ground under them, each its own faint hue; taken ones darker.
+    for (i, lot) in camp.lot_ids().iter().enumerate() {
+        let Some((id, taken)) = lot else { continue };
+        let (x, y) = (i as i32 % camp.land.w, i as i32 / camp.land.w);
+        let h = (*id as u32).wrapping_mul(2_654_435_761);
+        let (r, g, b) = ((h >> 16) as u8 / 5, (h >> 8) as u8 / 5, h as u8 / 5);
+        let k = if *taken { 2 } else { 1 };
+        let tint = Color32::from_rgb(20 + r / k, 20 + g / k, 20 + b / k);
+        let r = Rect::from_min_size(
+            Pos2::new(rect.min.x + x as f32 * cw, rect.min.y + y as f32 * ch),
+            Vec2::new(cw, ch),
+        );
+        painter.rect_filled(r, 0.0, tint);
+    }
     for (i, (c, look)) in cells.iter().enumerate() {
         let (x, y) = (i as i32 % camp.land.w, i as i32 / camp.land.w);
         let at = Pos2::new(
@@ -440,6 +458,30 @@ fn extra_ui(ui: &mut egui::Ui, e: &mut Extra, drop: &mut Option<usize>, i: usize
     ch
 }
 
+/// Newcomers in a plausible order: the inn first, then the catalogue cycled from a seeded
+/// shuffle, the inn and shrine only once.
+fn grow(camp: &mut Camp, defs: &[Def], n: usize) -> Vec<String> {
+    use rand::{RngExt, SeedableRng};
+    let mut rng = rand_pcg::Pcg64::seed_from_u64(camp.seed ^ camp.placed.len() as u64);
+    let once = ["alehouse", "shrine"];
+    let mut msgs = Vec::new();
+    for _ in 0..n {
+        let has = |name: &str| camp.placed.iter().any(|p| p.def == name);
+        let pick = if !has("alehouse") {
+            defs.iter().find(|d| d.name == "alehouse")
+        } else {
+            let pool: Vec<&Def> = defs
+                .iter()
+                .filter(|d| !(once.contains(&d.name.as_str()) && has(&d.name)))
+                .collect();
+            (!pool.is_empty()).then(|| pool[rng.random_range(0..pool.len())])
+        };
+        let Some(d) = pick else { break };
+        msgs.push(camp.add(d, None));
+    }
+    msgs
+}
+
 const EXPORTS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/exports");
 
 /// Writes a camp or preview as text: the grid, what each glyph in it is, and the notes.
@@ -461,6 +503,21 @@ fn export_camp(camp: &Camp, names: &Names, label: &str) -> String {
     out.push_str("\nlegend:\n");
     for (n, gs) in legend {
         out.push_str(&format!("  {} {n}\n", gs.iter().collect::<String>()));
+    }
+    if !camp.lots.is_empty() {
+        // The lots as letters (taken in capitals), so a reader sees how the land was cut.
+        out.push_str("\nlots (a-z free, A-Z taken, cycling; . no lot):\n");
+        let ids = camp.lot_ids();
+        for row in ids.chunks(camp.land.w as usize) {
+            out.extend(row.iter().map(|l| match l {
+                None => '.',
+                Some((i, taken)) => {
+                    let c = (b'a' + (*i % 26) as u8) as char;
+                    if *taken { c.to_ascii_uppercase() } else { c }
+                }
+            }));
+            out.push('\n');
+        }
     }
     out.push_str("\nbuildings:\n");
     for pl in &camp.placed {
@@ -761,24 +818,76 @@ impl App {
                 }
                 ui.label("click the map: place the selected one there (red if forced)");
                 ui.separator();
+                let mut remake = false;
+                ui.horizontal(|ui| {
+                    ui.label("plan");
+                    remake |= ui
+                        .selectable_value(&mut self.plan, Plan::Free, "free")
+                        .changed();
+                    remake |= ui
+                        .selectable_value(&mut self.plan, Plan::Lots, "lots")
+                        .changed();
+                });
+                ui.horizontal(|ui| {
+                    ui.label("size");
+                    for (label, s) in [
+                        ("80x30", (80, 30)),
+                        ("120x45", (120, 45)),
+                        ("160x60", (160, 60)),
+                        ("240x90", (240, 90)),
+                    ] {
+                        remake |= ui.selectable_value(&mut self.size, s, label).changed();
+                    }
+                });
                 ui.horizontal(|ui| {
                     if ui.button("new land").clicked() {
                         self.land_seed += 1;
-                        self.camp = Camp::new(Land::camp(self.land_seed), self.land_seed);
+                        remake = true;
                     }
                     if ui.button("clear").clicked() {
-                        self.camp = Camp::new(self.camp.land.clone(), self.land_seed);
+                        remake = true;
                     }
+                });
+                ui.horizontal(|ui| {
                     if ui.button("add one of each").clicked() {
                         for d in self.defs.clone() {
                             let msg = self.camp.add(&d, None);
                             self.log.push(msg);
                         }
                     }
+                    if ui
+                        .button("grow x10")
+                        .on_hover_text("ten newcomers drawn from the catalogue, the inn first")
+                        .clicked()
+                    {
+                        let msgs = grow(&mut self.camp, &self.defs, 10);
+                        self.log.extend(msgs);
+                    }
                 });
-                ui.label(format!("land seed {}", self.land_seed));
+                if remake {
+                    self.camp = Camp::planned(
+                        Land::camp_sized(self.land_seed, self.size.0, self.size.1),
+                        self.land_seed,
+                        self.plan,
+                    );
+                }
+                ui.label(format!(
+                    "land seed {}, {} buildings",
+                    self.land_seed,
+                    self.camp.placed.len()
+                ));
                 if ui.button("export camp").clicked() {
-                    let label = format!("camp-land{}", self.land_seed);
+                    let plan = match self.plan {
+                        Plan::Free => "free",
+                        Plan::Lots => "lots",
+                    };
+                    let label = format!(
+                        "camp-{plan}-{}x{}-land{}-n{}",
+                        self.size.0,
+                        self.size.1,
+                        self.land_seed,
+                        self.camp.placed.len()
+                    );
                     let msg = export_camp(&self.camp, &self.names, &label);
                     self.log.push(msg);
                 }
@@ -1054,6 +1163,42 @@ mod tests {
             }
         }
         assert!(with >= 24, "only {with} of 30 alehouses have a bed");
+    }
+
+    /// Both plans at every size, grown the same way, exported for comparison by eye; the
+    /// lots plan must place nearly every newcomer and never put a building outside its lot.
+    #[test]
+    fn plans_compare_at_every_size() {
+        let cat = load().0;
+        for (w, h, n) in [(80, 30, 10), (120, 45, 20), (160, 60, 30), (240, 90, 50)] {
+            for plan in [Plan::Free, Plan::Lots] {
+                let seed = 7;
+                let mut camp = Camp::planned(Land::camp_sized(seed, w, h), seed, plan);
+                camp.clear = cat.clear.clone();
+                let msgs = grow(&mut camp, &cat.buildings, n);
+                let placed = msgs.iter().filter(|m| m.contains("placed")).count();
+                let name = match plan {
+                    Plan::Free => "free",
+                    Plan::Lots => "lots",
+                };
+                export_camp(&camp, &cat.names, &format!("cmp-{name}-{w}x{h}"));
+                if plan == Plan::Lots {
+                    assert!(
+                        placed * 10 >= n * 8,
+                        "{w}x{h}: only {placed} of {n} placed: {msgs:?}"
+                    );
+                    for pl in &camp.placed {
+                        let Some(l) = pl.lot else { continue };
+                        let lot = &camp.lots[l].cells;
+                        assert!(
+                            pl.shape.cells.keys().all(|p| lot.contains(p)),
+                            "{w}x{h}: {} leaves its lot",
+                            pl.def
+                        );
+                    }
+                }
+            }
+        }
     }
 
     /// A building forced onto a click covers that cell.
