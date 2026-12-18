@@ -27,7 +27,7 @@ How the camp lays out its lots, households, buildings, furniture and paths, for 
 
 ### Content
 
-- **The site** stays hand-drawn: `data/camp.ron` grows to a 160×60 layout (first guess, the owner's call) of the land only: rock, water, trees, the road in, dungeon entrances, the legacy ruin spots (`x`), and the inn's ground (a marked area held for the inn's three stages). camplab generated land as a stand-in; the game never does.
+- **The site** stays hand-drawn: `data/camp.ron` grows to a 160×60 layout (owner, 2026-12-18) of the land only: rock, water, trees, the road in, dungeon entrances, the legacy ruin spots (`x`), and the inn's ground (a marked area held for the inn's three stages). camplab generated land as a stand-in; the game never does.
 - **Furniture is blueprints.** A piece of furniture is an entity in `data/entities/` (Bed, Table, Chair, Anvil, Forge, Oven, Counter, Altar, Candle, Barrel, Trough, Coop, ...) with `Name`, `Appearance` and new parts: `Furniture` (marker; blocks walking unless `walkable`) and `KeepsClear(u8)` (tiles round it no other furniture takes, both ways: a fire's 1). camplab named glyphs in a catalogue-wide table; in the game the blueprint carries its name (display data in its own entry, per one concern per part) and its glyph.
 - **Buildings** are `data/camp/buildings/*.ron`, one file each:
 

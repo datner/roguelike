@@ -27,7 +27,7 @@ Prosperity decides who comes and why; this plan decides where they go and what t
 - [why] New paths join old ones, unused ones grass over, and the gap rule reads on the ground.
 - [decision] **The layout is stored, never regenerated from seeds.** The lineage file keeps lots, lanes, households with their tiles and pieces, and wear.
 - [why] A content change would otherwise move every standing building; the camp is history, not a function of its seed.
-- [decision] **The site is hand-drawn and larger; the camp is generated on it.** First guess 160×60, the owner's call at slice 1.
+- [decision] **The site is hand-drawn and larger; the camp is generated on it.** 160×60 (owner, 2026-12-18).
 - [why] camplab: 80×30 holds ten buildings and shows no density gradient; 160×60 is the smallest where a heart and edges show.
 - [decision] **Furniture is blueprints, and a building's glyphs are a per-building legend of blueprint ids.** `Furniture` and `KeepsClear(u8)` are new parts.
 - [why] Content is data (invariant 4); a name lives on the thing (one concern per part); a per-building legend keeps two buildings from fighting over a glyph.
@@ -46,7 +46,7 @@ Needs: none
 Scout: `scripts/item.sh --range CampDef Camp CampFile load parse entrance_at game/src/camp.rs`; `scripts/item.sh --range camp_floor game/src/dive.rs`; `scripts/item.sh --range Rngs Stream game/src/rng.rs`; `scripts/item.sh --range build_ruins LINEAGE_VERSION game/src/legacy.rs`; `cargo rq show camp`; `rg -n 'camp' gui/src/app/shots.rs`
 Writes: `game/src/camp/` (from `game/src/camp.rs`: `mod.rs`, `scene.rs`, `site.rs`, `layout.rs`), `game/src/rng.rs`, `game/src/legacy.rs`, `game/src/dive.rs`, `data/camp.ron`, `fixtures/data/camp.ron`, `docs/MAP.md`, the camp shot references
 
-- Ask the owner for the site's size and draw `data/camp.ron` at it: land only, the entrances, the ruin spots, the inn's ground.
+- Draw `data/camp.ron` at 160×60: land only, the entrances, the ruin spots, the inn's ground.
 - Move `camp.rs` into `game/src/camp/` with the scene and first-dive code unchanged in `scene.rs`.
 - Add `CampLayout`, `Lot`, `Settled`, `Standing` and `CellSet` as the spec writes them; keep the layout in the lineage file; bump `LINEAGE_VERSION`.
 - Add the `CAMP` stream and the per-operation seeding of the spec.
