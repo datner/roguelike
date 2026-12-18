@@ -1,0 +1,358 @@
+//! Buildings and households as data (docs/specs/camp-generation.md, Data; ADR 0042): the
+//! catalogue the camp's generator builds from. Read from `data/camp/buildings/*.ron` and
+//! `data/camp/households.ron`, checked once against the blueprints at load, so a bad legend or a
+//! household that names a building nobody drew fails the load, never a placement.
+
+use crate::blueprint::{BlueprintError, Blueprints, ComponentDef};
+use crate::content::{Content, Source, Table, folder, optional};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+/// Where, relative to the lot's street, a building's door goes.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Door {
+    #[default]
+    Street,
+    Side,
+    Back,
+}
+
+/// A feature of the land a piece or household may lean towards.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Feature {
+    Water,
+    Road,
+    Entrance,
+    Rock,
+}
+
+/// Loose glyphs gathered round a stamp.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Around {
+    pub glyph: char,
+    pub count: (u32, u32),
+}
+
+fn once() -> (u32, u32) {
+    (1, 1)
+}
+
+/// One rigid stamp, turned at random, with loose glyphs gathered round it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Piece {
+    pub inside: bool,
+    pub stamp: Vec<String>,
+    #[serde(default)]
+    pub around: Vec<Around>,
+    /// An inside piece that keeps to a wall.
+    #[serde(default)]
+    pub wall: bool,
+    /// An outside piece that stands close to this feature.
+    #[serde(default)]
+    pub near: Option<Feature>,
+    #[serde(default = "once")]
+    pub count: (u32, u32),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Size {
+    pub w: (u32, u32),
+    pub h: (u32, u32),
+}
+
+/// What a building keeps (its core), may flex (its shell, its pieces) and names (its legend).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Building {
+    pub id: String,
+    /// Local glyph to furniture blueprint, so two buildings never fight over a glyph.
+    pub legend: BTreeMap<char, String>,
+    /// Rows stamped against a real wall; ' ' is anything, '.' must stay floor.
+    pub core: Vec<String>,
+    pub size: Size,
+    /// Percent chance of a second, overlapping rectangle.
+    #[serde(default)]
+    pub wing: u8,
+    #[serde(default)]
+    pub open_side: bool,
+    #[serde(default)]
+    pub door: Door,
+    #[serde(default)]
+    pub pieces: Vec<Piece>,
+    /// Percent chance of a fenced yard behind the open side.
+    #[serde(default)]
+    pub yard: Option<u8>,
+}
+
+/// What a household's back holds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Back {
+    Garden,
+    Coop,
+    Pen,
+}
+
+/// What a want points at.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Target {
+    Feature(Feature),
+    Household(String),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Want {
+    Near(Target),
+    Away(Target),
+}
+
+/// Who comes: a trade's buildings (front first), what its back holds and where it wants to be.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Household {
+    pub id: String,
+    pub buildings: Vec<String>,
+    #[serde(default)]
+    pub back: Vec<Back>,
+    #[serde(default)]
+    pub wants: Vec<Want>,
+    /// Only one of it ever settles.
+    #[serde(default)]
+    pub once: bool,
+}
+
+/// The camp's catalogue, unchecked until `Blueprints::from_content` has the furniture.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Settlement {
+    pub buildings: BTreeMap<String, Building>,
+    pub households: Vec<Household>,
+}
+
+impl Table for Settlement {
+    const NAME: &'static str = "camp catalogue";
+
+    fn build(src: &dyn Source, _: &Content) -> Result<Self, BlueprintError> {
+        Ok(Self {
+            buildings: folder(src, "camp/buildings")?,
+            households: optional(src, "camp/households.ron")?.unwrap_or_default(),
+        })
+    }
+}
+
+fn bad(why: String) -> BlueprintError {
+    BlueprintError::BadSettlement(why)
+}
+
+/// The rows' width and height; rows of different length are the widest.
+fn extent(rows: &[String]) -> (u32, u32) {
+    let width = rows
+        .iter()
+        .map(|row| row.chars().count())
+        .max()
+        .unwrap_or(0);
+    (
+        u32::try_from(width).unwrap_or(u32::MAX),
+        u32::try_from(rows.len()).unwrap_or(u32::MAX),
+    )
+}
+
+fn check_building(stem: &str, building: &Building, blueprints: &Blueprints) -> Result<(), String> {
+    let id = &building.id;
+    if id != stem {
+        return Err(format!("building {id:?} is in the file {stem}.ron"));
+    }
+    for (glyph, name) in &building.legend {
+        let furniture = blueprints.get(name).is_some_and(|b| {
+            b.components
+                .iter()
+                .any(|c| matches!(c, ComponentDef::Furniture))
+        });
+        if !furniture {
+            return Err(format!(
+                "building {id:?}: legend {glyph:?} names {name:?}, which is not a furniture blueprint"
+            ));
+        }
+    }
+    let known = |glyph: char| glyph == ' ' || glyph == '.' || building.legend.contains_key(&glyph);
+    let rows = building
+        .core
+        .iter()
+        .chain(building.pieces.iter().flat_map(|piece| piece.stamp.iter()));
+    for glyph in rows.flat_map(|row| row.chars()) {
+        if !known(glyph) {
+            return Err(format!(
+                "building {id:?}: glyph {glyph:?} is not in its legend"
+            ));
+        }
+    }
+    for piece in &building.pieces {
+        if let Some(around) = piece.around.iter().find(|a| !known(a.glyph)) {
+            return Err(format!(
+                "building {id:?}: glyph {:?} is not in its legend",
+                around.glyph
+            ));
+        }
+        if piece.stamp.iter().all(|row| row.trim().is_empty()) {
+            return Err(format!("building {id:?}: a piece's stamp is empty"));
+        }
+    }
+    if building.core.iter().all(|row| row.trim().is_empty()) {
+        return Err(format!("building {id:?}: the core is empty"));
+    }
+    let (min_w, min_h) = (building.size.w.0, building.size.h.0);
+    if building.size.w.0 > building.size.w.1 || building.size.h.0 > building.size.h.1 {
+        return Err(format!("building {id:?}: a size range runs backwards"));
+    }
+    // The smallest shell's floor is inside its walls.
+    let (core_w, core_h) = extent(&building.core);
+    if core_w + 2 > min_w || core_h + 2 > min_h {
+        return Err(format!(
+            "building {id:?}: its core ({core_w}x{core_h}) does not fit the smallest shell ({min_w}x{min_h})"
+        ));
+    }
+    Ok(())
+}
+
+fn check_household(
+    household: &Household,
+    settlement: &Settlement,
+    seen: &mut Vec<String>,
+) -> Result<(), String> {
+    let id = &household.id;
+    if seen.contains(id) {
+        return Err(format!("household {id:?} is listed twice"));
+    }
+    seen.push(id.clone());
+    if household.buildings.is_empty() {
+        return Err(format!("household {id:?} has no building"));
+    }
+    if let Some(name) = household
+        .buildings
+        .iter()
+        .find(|name| !settlement.buildings.contains_key(*name))
+    {
+        return Err(format!("household {id:?} names unknown building {name:?}"));
+    }
+    for want in &household.wants {
+        let (Want::Near(target) | Want::Away(target)) = want;
+        if let Target::Household(other) = target
+            && !settlement.households.iter().any(|h| h.id == *other)
+        {
+            return Err(format!(
+                "household {id:?} wants unknown household {other:?}"
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Every building against the blueprints, every household against the buildings.
+pub(crate) fn check(
+    settlement: &Settlement,
+    blueprints: &Blueprints,
+) -> Result<(), BlueprintError> {
+    for (stem, building) in &settlement.buildings {
+        check_building(stem, building, blueprints).map_err(bad)?;
+    }
+    let mut seen = Vec::new();
+    for household in &settlement.households {
+        check_household(household, settlement, &mut seen).map_err(bad)?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::content::{Files, Loader};
+
+    fn shipped() -> Settlement {
+        let content = Loader::all()
+            .load(&crate::content::Dir::new(crate::testkit::data()))
+            .expect("the data loads");
+        content.require::<Settlement>().expect("loaded").clone()
+    }
+
+    #[test]
+    fn the_shipped_catalogue_loads() {
+        let settlement = shipped();
+        assert_eq!(settlement.buildings.len(), 7);
+        assert_eq!(settlement.households.len(), 7);
+        check(&settlement, &crate::testkit::blueprints()).expect("it is valid");
+    }
+
+    fn refused(edit: impl FnOnce(&mut Settlement)) -> String {
+        let mut settlement = shipped();
+        edit(&mut settlement);
+        check(&settlement, &crate::testkit::blueprints())
+            .expect_err("a bad catalogue is refused")
+            .to_string()
+    }
+
+    #[test]
+    fn a_legend_must_name_furniture() {
+        let why = refused(|s| {
+            s.buildings
+                .get_mut("smithy")
+                .map(|b| b.legend.insert('^', "campfire".into()));
+        });
+        assert!(why.contains("not a furniture blueprint"), "{why}");
+        let why = refused(|s| {
+            s.buildings
+                .get_mut("smithy")
+                .map(|b| b.legend.insert('^', "nothing_like_it".into()));
+        });
+        assert!(why.contains("not a furniture blueprint"), "{why}");
+    }
+
+    #[test]
+    fn a_glyph_must_be_in_the_legend() {
+        let why = refused(|s| {
+            s.buildings.get_mut("smithy").unwrap().core = vec!["^?".into()];
+        });
+        assert!(why.contains("not in its legend"), "{why}");
+    }
+
+    #[test]
+    fn a_core_must_fit_the_smallest_shell() {
+        let why = refused(|s| {
+            s.buildings.get_mut("shrine").unwrap().core = vec!["*_*".into(); 4];
+        });
+        assert!(why.contains("does not fit"), "{why}");
+    }
+
+    #[test]
+    fn a_stamp_must_not_be_empty() {
+        let why = refused(|s| {
+            s.buildings.get_mut("house").unwrap().pieces[0].stamp = vec![" ".into()];
+        });
+        assert!(why.contains("stamp is empty"), "{why}");
+    }
+
+    #[test]
+    fn a_household_names_known_buildings_and_households() {
+        let why = refused(|s| s.households[0].buildings.push("castle".into()));
+        assert!(why.contains("unknown building"), "{why}");
+        let why = refused(|s| {
+            s.households[0]
+                .wants
+                .push(Want::Near(Target::Household("nobody".into())));
+        });
+        assert!(why.contains("unknown household"), "{why}");
+    }
+
+    /// The two files read, from text, into the types the spec shows.
+    #[test]
+    fn the_formats_read() {
+        let files = Files::new([
+            (
+                "camp/buildings/hut.ron",
+                r#"Building(id: "hut", legend: {'b': "Bed"}, core: ["b"], size: (w: (4, 5), h: (4, 4)), yard: Some(70))"#,
+            ),
+            (
+                "camp/households.ron",
+                r#"[Household(id: "a", buildings: ["hut"], back: [Garden], wants: [Near(Feature(Water)), Away(Household("a"))], once: true)]"#,
+            ),
+        ]);
+        let settlement = Settlement::build(&files, &Content::default()).expect("reads");
+        assert_eq!(settlement.buildings["hut"].yard, Some(70));
+        assert_eq!(settlement.households[0].wants.len(), 2);
+    }
+}

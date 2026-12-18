@@ -1,0 +1,9 @@
+// Candle.ron — [Claude] draft. Furniture a building's legend names (docs/specs/camp-generation.md).
+(
+    components: [
+        Name("candle"),
+        Appearance(glyph: '*', fg: (255, 220, 120), bg: (0, 0, 0)),
+        Furniture,
+        BlocksMovement,
+    ],
+)

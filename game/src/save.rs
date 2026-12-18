@@ -31,10 +31,10 @@ use crate::entity::{
     Strikes, Style, Summon, SummonLimit, Summoned, Tempers, Throwable, Timed, Trains, Weapon,
 };
 use crate::entity::{
-    BaseHealth, Braced, Desperate, Doused, Dozing, Drawn, Draws, Eyes, Fleeing, Glimpse, Hardiness,
-    Held, Holds, Home, Left, Loosed, Noted, Opportunist, Quiet, Rallies, Ripples, Roams, Route,
-    Skirmish, Skittish, Sleeps, SprintAi, Sprinting, Steadied, Strode, Stumbles, TakesCover,
-    Telegraph, Unwatched, WindUp, Wounds,
+    BaseHealth, Braced, Desperate, Doused, Dozing, Drawn, Draws, Eyes, Fleeing, Furniture, Glimpse,
+    Hardiness, Held, Holds, Home, KeepsClear, Left, Loosed, Noted, Opportunist, Quiet, Rallies,
+    Ripples, Roams, Route, Skirmish, Skittish, Sleeps, SprintAi, Sprinting, Steadied, Strode,
+    Stumbles, TakesCover, Telegraph, Unwatched, WindUp, Wounds,
 };
 use crate::skill::{SkillBook, SkillId};
 use crate::state::{GameState, event_registry};

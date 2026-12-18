@@ -1,0 +1,9 @@
+// Oven.ron — [Claude] draft. Furniture a building's legend names (docs/specs/camp-generation.md).
+(
+    components: [
+        Name("oven"),
+        Appearance(glyph: 'n', fg: (190, 120, 90), bg: (0, 0, 0)),
+        Furniture,
+        BlocksMovement,
+    ],
+)

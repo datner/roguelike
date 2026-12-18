@@ -143,6 +143,7 @@ you which meaning keeps the bare word. Each entry is one `- [term] **word** — 
 - [term] **lot** — a plot of camp land, a set of cells cut from the land between the roads, split finer only when a household comes; a ruin's lot is never merged back (`camp-growth`).
 - [term] **lane** — a cut's alley: reserved access between lots, drawn only where a door's walk wears it (`camp-growth`). **wear** is how trodden a camp tile is; it rises with walking and fades each cycle and across a gap.
 - [term] **piece** — a piece of furniture in a building: a rigid stamp of blueprint tiles, turned at random, with loose tiles gathered round it (chairs round a table) (`camp-growth`).
+- [term] **furniture** — a blueprint with the `Furniture` part (blocks walking unless made walkable) and optionally `KeepsClear(n)`, the tiles round it no other furniture takes. A building's **legend** maps its local glyphs to furniture blueprints (`data/camp/buildings/`, `camp-growth`).
 - [term] **base trade** / **service trade** — a building that turns what dives bring home into worth (smith, cook) / one that lives off the people already there (carpenter, healer) (`prosperity`).
 
 ## Building it

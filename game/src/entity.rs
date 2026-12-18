@@ -76,6 +76,8 @@ macro_rules! with_components {
                 Eyes,
                 /// What it does at a light it sees but cannot make out.
                 Glimpse,
+                /// Furniture part: tiles round it that no other furniture takes, both ways.
+                KeepsClear,
             ],
             state: [
                 Position, Energy, SpawnSeq, EquippedOn, Recharging, Timed, RestBudget, Quarry,
@@ -113,6 +115,9 @@ macro_rules! with_components {
                 Obscures,
                 /// Light part: it burns steady, not as a flame.
                 Steady,
+                /// A piece of a building's furnishing, what a building's legend may name
+                /// (docs/specs/camp-generation.md).
+                Furniture,
             ],
             state_markers: [Dead, Found, Sprinting, Doused, Dozing, Noted, Left, Steadied],
             resolved: [
@@ -1333,6 +1338,16 @@ pub struct Light {
     pub tint: Rgb,
     pub tint_bp: u32,
 }
+
+/// A piece of furniture: what a building's legend names and furnishing places. It blocks
+/// walking through its blueprint's `BlocksMovement`, which a walkable piece leaves out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Furniture;
+
+/// Furniture part: tiles round it (Chebyshev) that no other furniture takes, and that it
+/// takes none of theirs: a fire's 1.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct KeepsClear(pub u8);
 
 /// On a light: it burns steady, not as a flame. Its pool never flickers,
 /// sways or leans, it sheds no embers, and held by the player it keeps its

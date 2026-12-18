@@ -69,7 +69,7 @@ Writes: `game/src/camp/lots.rs`, `game/src/camp/wear.rs`, `game/src/camp/check.r
 
 Done when: the tests pass, `scripts/check.sh` is green, the slice is marked done and committed.
 
-### 3. Furniture as blueprints, buildings and households as data — open (development)
+### 3. Furniture as blueprints, buildings and households as data — done (development)
 
 Needs: 1
 Task: T72

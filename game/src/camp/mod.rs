@@ -4,6 +4,7 @@
 //! Each entrance is stairs down into a dungeon; a workbench is where things are made
 //! (docs/plans/crafting.md).
 
+mod building;
 pub mod check;
 pub mod layout;
 pub mod lots;
@@ -13,6 +14,8 @@ pub mod wear;
 
 use rand_pcg::Pcg64;
 
+pub(crate) use building::check;
+pub use building::{Building, Household, Settlement};
 pub use layout::{CampLayout, CellSet, LotId};
 pub use scene::{Beat, FirstDive, Scene};
 pub(crate) use scene::{fix, words};

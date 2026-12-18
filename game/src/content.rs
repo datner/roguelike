@@ -236,7 +236,7 @@ impl Loader {
     /// wanted.
     pub fn all() -> Self {
         use crate::blueprint::RawEntities;
-        use crate::camp::CampFile;
+        use crate::camp::{CampFile, Settlement};
         use crate::craft::Crafting;
         use crate::discovery::DiscoveryDefs;
         use crate::dungeon::Dungeon;
@@ -277,7 +277,8 @@ impl Loader {
             .register::<MeansTable>()
             .register::<Crafting>()
             .register::<Vec<FindDef>>()
-            .register::<CampFile>();
+            .register::<CampFile>()
+            .register::<Settlement>();
         loader
             .want::<DamageTypeTable>()
             .want::<SkillBook>()
@@ -299,7 +300,8 @@ impl Loader {
             .want::<MeansTable>()
             .want::<Crafting>()
             .want::<Vec<FindDef>>()
-            .want::<CampFile>();
+            .want::<CampFile>()
+            .want::<Settlement>();
         loader
     }
 

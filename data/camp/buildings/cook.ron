@@ -1,0 +1,9 @@
+Building(
+    id: "cook",
+    legend: {'n': "Oven", '-': "Counter", '%': "Barrel"},
+    core: ["n-"],
+    size: (w: (5, 7), h: (4, 5)),
+    pieces: [
+        (inside: false, stamp: ["%"], count: (1, 2)),
+    ],
+)

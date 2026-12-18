@@ -1,0 +1,9 @@
+// Altar.ron — [Claude] draft. Furniture a building's legend names (docs/specs/camp-generation.md).
+(
+    components: [
+        Name("altar"),
+        Appearance(glyph: '_', fg: (210, 210, 220), bg: (0, 0, 0)),
+        Furniture,
+        BlocksMovement,
+    ],
+)

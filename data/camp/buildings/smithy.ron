@@ -1,0 +1,14 @@
+Building(
+    id: "smithy",
+    legend: {'^': "Forge", '&': "Anvil", '-': "Counter", 'u': "Trough", '%': "Barrel"},
+    core: ["^&"],
+    size: (w: (5, 8), h: (4, 6)),
+    wing: 30,
+    open_side: true,
+    pieces: [
+        (inside: true, stamp: ["-"], wall: true),
+        (inside: false, stamp: ["uu"], near: Some(Water)),
+        (inside: false, stamp: ["%"], count: (0, 2)),
+    ],
+    yard: Some(70),
+)

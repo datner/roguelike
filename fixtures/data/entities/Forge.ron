@@ -1,0 +1,10 @@
+// Forge.ron — [Claude] draft. Furniture a building's legend names (docs/specs/camp-generation.md).
+(
+    components: [
+        Name("forge"),
+        Appearance(glyph: '^', fg: (255, 110, 40), bg: (0, 0, 0)),
+        Furniture,
+        KeepsClear(1),
+        BlocksMovement,
+    ],
+)

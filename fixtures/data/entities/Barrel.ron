@@ -1,0 +1,9 @@
+// Barrel.ron — [Claude] draft. Furniture a building's legend names (docs/specs/camp-generation.md).
+(
+    components: [
+        Name("barrel"),
+        Appearance(glyph: '%', fg: (150, 105, 60), bg: (0, 0, 0)),
+        Furniture,
+        BlocksMovement,
+    ],
+)

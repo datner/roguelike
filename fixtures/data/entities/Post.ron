@@ -1,0 +1,9 @@
+// Post.ron — [Claude] draft. Furniture a building's legend names (docs/specs/camp-generation.md).
+(
+    components: [
+        Name("post"),
+        Appearance(glyph: '|', fg: (140, 110, 80), bg: (0, 0, 0)),
+        Furniture,
+        BlocksMovement,
+    ],
+)

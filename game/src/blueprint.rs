@@ -26,11 +26,12 @@ use serde::{Deserialize, Serialize};
 
 use crate::discovery::{self, Discovery, DiscoveryDef};
 use crate::entity::{
-    Ability, Braced, Called, Crumbles, Delivers, Descends, Desperate, Draws, Eyes, Glimpse,
-    Hardiness, Hazard, Held, Hold, Holds, Keepsake, Lasts, Lays, Made, Material, Natural, Note,
-    Obscures, OffBalance, Offered, Opportunist, Quiet, Rallies, Recipes, Relic, Ripples, Roams,
-    Salvage, Shatters, Skirmish, Skittish, Sleeps, SpellRiders, SprintAi, Steady, Stock, Stumbles,
-    TakesCover, Teaches, TechniqueAi, Unwatched, Verb, WindUp, Workable, Worth, Yields,
+    Ability, Braced, Called, Crumbles, Delivers, Descends, Desperate, Draws, Eyes, Furniture,
+    Glimpse, Hardiness, Hazard, Held, Hold, Holds, KeepsClear, Keepsake, Lasts, Lays, Made,
+    Material, Natural, Note, Obscures, OffBalance, Offered, Opportunist, Quiet, Rallies, Recipes,
+    Relic, Ripples, Roams, Salvage, Shatters, Skirmish, Skittish, Sleeps, SpellRiders, SprintAi,
+    Steady, Stock, Stumbles, TakesCover, Teaches, TechniqueAi, Unwatched, Verb, WindUp, Workable,
+    Worth, Yields,
 };
 use crate::entity::{
     Ammo, Appearance, Area, Armor, Binding, Blast, Bleeding, Block, BlocksMovement, BloodCasting,
@@ -246,6 +247,8 @@ pub struct Blueprints {
     /// Where a new game starts and dives end (`data/camp.ron`); without
     /// one, a new game starts on the first dungeon's first floor.
     camp: Option<Camp>,
+    /// The buildings and households the camp grows from (`data/camp/`).
+    settlement: camp::Settlement,
     /// The phases the world turns through, in order (`data/phases.ron`).
     phases: Vec<Phase>,
     /// What a character can start as, in menu order (`data/origins.ron`).
@@ -358,6 +361,8 @@ pub enum BlueprintError {
     /// A new game needs a dungeon to start in.
     NoDungeon,
     BadCamp(String),
+    /// `data/camp/` buildings or households break a rule (`camp::building::check`).
+    BadSettlement(String),
     BadPhases(String),
     BadOrigins(String),
     BadLegacy(String),
@@ -418,6 +423,7 @@ impl std::fmt::Display for BlueprintError {
                 "content table {name:?} is not loaded, not registered or in a cycle"
             ),
             Self::BadCamp(why) => write!(f, "data/camp.ron: {why}"),
+            Self::BadSettlement(why) => write!(f, "data/camp/: {why}"),
             Self::BadPhases(why) => write!(f, "data/phases.ron: {why}"),
             Self::BadOrigins(why) => write!(f, "data/origins.ron: {why}"),
             Self::BadLegacy(why) => write!(f, "data/legacy.ron: {why}"),
@@ -583,6 +589,9 @@ impl Blueprints {
             .and_then(|blueprints| {
                 let camp = camp::load(content.require::<crate::camp::CampFile>()?, &blueprints)?;
                 Ok(blueprints.with_camp(camp))
+            })
+            .and_then(|blueprints| {
+                blueprints.with_settlement(content.require::<camp::Settlement>()?.clone())
             })
         })?
         .with_damage_types(damage.clone())
@@ -788,6 +797,7 @@ impl Blueprints {
             hints: crate::hint::Hints::default(),
             rarities: crate::rarity::Rarities::default(),
             vaults: BTreeMap::new(),
+            settlement: camp::Settlement::default(),
             finds: Vec::new(),
             means: crate::means::MeansTable::default(),
             damage_types: crate::damage_type::DamageTypeTable::default(),
@@ -1433,6 +1443,17 @@ impl Blueprints {
     }
 
     /// The camp, checked against these blueprints' dungeons already.
+    /// The camp's buildings and households, checked against these blueprints' furniture.
+    pub fn with_settlement(mut self, settlement: camp::Settlement) -> Result<Self, BlueprintError> {
+        camp::check(&settlement, &self)?;
+        self.settlement = settlement;
+        Ok(self)
+    }
+
+    pub fn settlement(&self) -> &camp::Settlement {
+        &self.settlement
+    }
+
     pub fn with_camp(mut self, camp: Option<Camp>) -> Self {
         self.camp = camp;
         self

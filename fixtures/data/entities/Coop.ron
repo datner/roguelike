@@ -1,0 +1,9 @@
+// Coop.ron — [Claude] draft. Furniture a building's legend names (docs/specs/camp-generation.md).
+(
+    components: [
+        Name("coop"),
+        Appearance(glyph: 'c', fg: (180, 150, 100), bg: (0, 0, 0)),
+        Furniture,
+        BlocksMovement,
+    ],
+)

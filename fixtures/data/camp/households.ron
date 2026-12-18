@@ -1,0 +1,11 @@
+// Who comes (docs/specs/camp-generation.md): the first building fronts the street, the rest
+// stand behind and lean on it; the back fills what the lot has left.
+[
+    Household(id: "the inn", buildings: ["alehouse", "cook"], back: [Garden], wants: [Near(Feature(Road)), Near(Feature(Water))], once: true),
+    Household(id: "the smith", buildings: ["smithy", "house"], back: [Garden], wants: [Near(Feature(Water)), Away(Household("the priest"))]),
+    Household(id: "the trader", buildings: ["trader", "house"], back: [Pen], wants: [Near(Feature(Road)), Near(Feature(Entrance))]),
+    Household(id: "the priest", buildings: ["shrine", "cottage"], back: [Garden], wants: [Away(Feature(Road)), Near(Feature(Rock))], once: true),
+    Household(id: "a labourer", buildings: ["cottage"], back: [Coop, Garden], wants: [Near(Household("the inn"))]),
+    Household(id: "a porter", buildings: ["cottage"], back: [Pen, Garden], wants: [Near(Feature(Entrance))]),
+    Household(id: "a student", buildings: ["cottage"], back: [Garden], wants: [Near(Household("the priest"))]),
+]

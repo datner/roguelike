@@ -1,0 +1,9 @@
+// Table.ron — [Claude] draft. Furniture a building's legend names (docs/specs/camp-generation.md).
+(
+    components: [
+        Name("table"),
+        Appearance(glyph: 'o', fg: (160, 115, 70), bg: (0, 0, 0)),
+        Furniture,
+        BlocksMovement,
+    ],
+)

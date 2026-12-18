@@ -1,0 +1,9 @@
+// Chair.ron — [Claude] draft. Furniture a building's legend names (docs/specs/camp-generation.md).
+(
+    components: [
+        Name("chair"),
+        Appearance(glyph: 'r', fg: (140, 100, 60), bg: (0, 0, 0)),
+        Furniture,
+        BlocksMovement,
+    ],
+)

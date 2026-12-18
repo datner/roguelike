@@ -1,0 +1,11 @@
+Building(
+    id: "house",
+    legend: {'b': "Bed", 'o': "Table", 'r': "Chair"},
+    core: ["b"],
+    size: (w: (4, 6), h: (4, 5)),
+    wing: 20,
+    door: Side,
+    pieces: [
+        (inside: true, stamp: ["o"], around: [(glyph: 'r', count: (1, 2))]),
+    ],
+)

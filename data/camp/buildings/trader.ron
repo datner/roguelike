@@ -1,0 +1,10 @@
+Building(
+    id: "trader",
+    legend: {'-': "Counter", '%': "Barrel"},
+    core: ["--"],
+    size: (w: (5, 8), h: (4, 5)),
+    pieces: [
+        (inside: false, stamp: ["%%"], count: (1, 2)),
+    ],
+    yard: Some(50),
+)

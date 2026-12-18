@@ -1,0 +1,9 @@
+Building(
+    id: "shrine",
+    legend: {'*': "Candle", '_': "Altar", '|': "Post"},
+    core: ["*_*"],
+    size: (w: (5, 7), h: (4, 5)),
+    pieces: [
+        (inside: false, stamp: ["|"], count: (2, 2)),
+    ],
+)
