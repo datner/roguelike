@@ -1,5 +1,6 @@
 ---
 title: lineage-first
+permalink: roguelike/plans/lineage-first
 type: plan
 status: open
 open_slices: 6
