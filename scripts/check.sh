@@ -114,6 +114,11 @@ want() { [[ -n ${selected[$1]:-} ]]; }
 # background, its output in a file; `report` waits for all and prints them in the order started.
 work=$(mktemp -d)
 trap 'kill $(jobs -p) 2>/dev/null || true; rm -rf "$work"' EXIT
+# Live progress: `.. name start|done Ns|<phase>` lines on fd 3 (stderr of the script), which
+# project_check shows while the run goes and strips from its result. Steps print their results
+# only at the end, so without these a 3-minute run shows nothing until it is over.
+exec 3>&2
+progress() { echo ".. $*" >&3; }
 started=()
 declare -A pids=()
 run() {
@@ -121,10 +126,12 @@ run() {
   shift
   want "$name" || return 0
   started+=("$name")
+  progress "$name start"
   (
     began=$SECONDS
     if "$@" >"$work/$name.out" 2>&1; then rc=0; else rc=1; fi
     echo "$rc $((SECONDS - began))" >"$work/$name.rc"
+    progress "$name done $((SECONDS - began))s$([[ $rc == 0 ]] || echo ' FAILED')"
   ) &
   pids[$name]=$!
 }
@@ -134,7 +141,7 @@ report() {
   for name in "${started[@]}"; do
     read -r rc secs <"$work/$name.rc"
     if ((rc == 0)); then
-      echo "ok   $name (${secs}s)"
+      echo "ok   $name (${secs}s)$([[ -f $work/$name.split ]] && echo " [$(<"$work/$name.split")]")"
       # the eval's score is its result: show it so nobody reruns the script for the number
       if [[ $name == kb-eval ]]; then grep '^kb-eval: ' "$work/$name.out" || true; fi
     else
@@ -328,16 +335,26 @@ run clippy   cargo clippy "${pkg_flags[@]}" --all-targets --quiet -- -D warnings
 run test-data test_data
 # Scoped: the other crates' tests as usual, then each touched game module (`cargo test` takes one
 # name filter per run). Plain runs and gates take the whole workspace.
+# The time is split so a slow step says where it went: `build` compiles the test binaries (cargo
+# test --no-run), `run` is only the tests executing. `report` prints both beside the total.
 run_tests() {
-  if ((! changed_mode)); then cargo test "${pkg_flags[@]}" --quiet; return; fi
-  local crate m
-  for crate in "${PKGS[@]}"; do
-    if [[ ${scope[$crate]} == all ]]; then
-      cargo test -p "$crate" --quiet || return 1
-    else
-      for m in ${scope[$crate]}; do cargo test -p "$crate" "$m::" --quiet || return 1; done
-    fi
-  done
+  local began=$SECONDS built crate m
+  progress "test compiling"
+  cargo test "${pkg_flags[@]}" --no-run --quiet || return 1
+  built=$SECONDS
+  progress "test running (compiled in $((built - began))s)"
+  if ((! changed_mode)); then
+    cargo test "${pkg_flags[@]}" --quiet || return 1
+  else
+    for crate in "${PKGS[@]}"; do
+      if [[ ${scope[$crate]} == all ]]; then
+        cargo test -p "$crate" --quiet || return 1
+      else
+        for m in ${scope[$crate]}; do cargo test -p "$crate" "$m::" --quiet || return 1; done
+      fi
+    done
+  fi
+  echo "build $((built - began))s, run $((SECONDS - built))s" >"$work/test.split"
 }
 # Clippy and the tests both compile the workspace: side by side they fight over the cores and the
 # target lock, so the tests start once clippy is done (its subshell always exits 0).

@@ -56,7 +56,6 @@ const outputSchema = Type.Object({
 
 /** Ceiling for a full run; `full` includes the balance nudge and takes minutes. */
 const TIMEOUT_MS = 45 * 60_000;
-const PROGRESS_LINES = 6;
 /** Git refs only: no leading dash (would read as an option), no whitespace or shell metacharacters. */
 const REF_PATTERN = /^[A-Za-z0-9._/~^@{}-]+$/;
 
@@ -128,11 +127,45 @@ function runCheck(
 
     let output = "";
     let killed: RunResult["killed"] = null;
-    const recent: string[] = [];
     // check.sh runs steps in parallel and prints `ok|FAIL name (Ns)` as each ends.
     let pending = "";
-    const onChunk = (chunk: Buffer) => {
-      const text = chunk.toString("utf8");
+    // check.sh's `.. name start|done Ns|phase` lines are live progress only: shown as a step list
+    // while the run goes, never part of the result. `live` keeps each step's latest word.
+    const live = new Map<string, string>();
+    const began = Date.now();
+    const showLive = () => {
+      const secs = Math.round((Date.now() - began) / 1000);
+      const rows = [...live].map(([name, what]) => `  ${name.padEnd(12)} ${what}`);
+      onProgress(`checking… ${secs}s\n${rows.join("\n")}`);
+    };
+    const ticker = setInterval(showLive, 2000);
+    // One line buffer per stream, so half a line of one never glues onto the other's.
+    const chunker = () => {
+      let carry = "";
+      return (raw: Buffer) => {
+        carry += raw.toString("utf8");
+        const cut = carry.lastIndexOf("\n") + 1;
+        const whole = carry.slice(0, cut);
+        carry = carry.slice(cut);
+        onWhole(whole);
+      };
+    };
+    const onWhole = (whole: string) => {
+      const kept: string[] = [];
+      for (const line of whole.split("\n").slice(0, -1)) {
+        const mark = /^\.\. (\S+) (.*)$/.exec(line);
+        if (!mark) {
+          kept.push(line);
+          continue;
+        }
+        const [, name = "", what = ""] = mark;
+        live.set(name, what === "start" ? "running" : what.replace(/^done /, "done "));
+      }
+      const text = kept.length > 0 ? `${kept.join("\n")}\n` : "";
+      if (whole !== "" && text === "") {
+        showLive();
+        return;
+      }
       output += text;
       pending += text;
       const lines = pending.split("\n");
@@ -141,15 +174,10 @@ function runCheck(
         const head = /^(ok|FAIL) +(\S+) \((\d+)s\)$/.exec(line);
         if (head) report(`check-${segment(head[2] ?? "")}`, head[1] === "ok" ? "done" : "error", head[2] ?? "", `${head[3]}s`);
       }
-      for (const line of text.split("\n")) {
-        if (line === "") continue;
-        recent.push(line);
-        if (recent.length > PROGRESS_LINES) recent.shift();
-      }
-      onProgress(recent.join("\n"));
+      showLive();
     };
-    child.stdout.on("data", onChunk);
-    child.stderr.on("data", onChunk);
+    child.stdout.on("data", chunker());
+    child.stderr.on("data", chunker());
 
     const kill = (reason: "abort" | "timeout") => {
       killed = reason;
@@ -160,11 +188,13 @@ function runCheck(
     signal?.addEventListener("abort", onAbort, { once: true });
 
     child.once("error", (error) => {
+      clearInterval(ticker);
       clearTimeout(timer);
       signal?.removeEventListener("abort", onAbort);
       reject(error);
     });
     child.once("close", (code) => {
+      clearInterval(ticker);
       clearTimeout(timer);
       signal?.removeEventListener("abort", onAbort);
       resolve({ code, output, killed });
@@ -225,7 +255,7 @@ export default function projectCheckExtension(pi: ExtensionAPI) {
         (line) => onUpdate?.({ content: [{ type: "text", text: line }], details: {} }),
         () =>
           runCheck(root, args, signal, (tail) => {
-            onUpdate?.({ content: [{ type: "text", text: `checking ${label}…\n${tail}` }], details: {} });
+            onUpdate?.({ content: [{ type: "text", text: `${label}: ${tail}` }], details: {} });
           }),
       ).catch((error: unknown) => {
         report("check-run", "error", `check ${label}`, "failed to run");
