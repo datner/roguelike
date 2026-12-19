@@ -96,8 +96,11 @@
           ];
           # Every tsk worktree starts with an empty target/; kache shares compiled
           # crates between them (hardlinked from one content-addressed store), so
-          # a slice no longer rebuilds the dependency tree. It turns incremental
-          # off while active. KACHE_DISABLED=1 builds without it.
+          # a slice no longer rebuilds the dependency tree. It strips incremental
+          # from the compiles it caches, but a crate being edited (a workspace
+          # member, e.g. game) gets its own incremental state and is not cached
+          # (adaptive incremental, on by default; KACHE_ADAPTIVE_INCREMENTAL=0
+          # turns it off). KACHE_DISABLED=1 builds without kache.
           RUSTC_WRAPPER = "kache";
           # The Nix-installed pi is the types' source (its package root *is*
           # @earendil-works/pi-coding-agent), so a nixpkgs bump moves them.

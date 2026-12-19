@@ -130,31 +130,6 @@ The report:
 
 Done when: `scripts/modgraph.sh game` runs from the repo root and prints the components; `## Measured` holds every item of the report; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 
-### 3. Time the profile levers before any cut — open (development)
-
-Needs: 1
-
-Scout: `rg -n '^\[profile' -A3 Cargo.toml`, `rg -n -i 'incremental' flake.nix`, `rg -n '^\[\[example\]\]|^\[lib\]|^\[features\]' -A3 game/Cargo.toml`
-
-Writes: `Cargo.toml` (`[profile.dev.package.game]`, only if a lever wins), `flake.nix` (the kache comment, if wrong), `docs/plans/game-split.md` (`## Measured`, a `Levers` part)
-
-Why this slice: `## Measured` overturns the plan's premise. The rebuild is about 85% LLVM codegen (object emit, module optimize, thin-local LTO), not the front end; type checking, borrow checking and macro expansion together are about 1.3%. And the non-test graph is one strongly connected component of 57 modules and 64k lines, so no cut is cheap. Profile levers are one-line changes and go first.
-
-- Measure each lever alone against the baseline, kache off (`KACHE_DISABLED=1`), touching `prio.rs`, timing `cargo test -p game --no-run` twice (wall and CPU), the baseline included:
-  1. `lto = "off"` for `game` in `[profile.dev.package.game]` (or the dev profile if per-package `lto` is refused).
-     Why: at opt-level 1 with several codegen units cargo runs thin-local LTO by default; LTO optimize, thin LTO and import are about 27% of the profile.
-  2. `CARGO_INCREMENTAL=1` with kache off (check with `-v` that `-C incremental` reaches rustc), and the same edit with kache on as builders run it (`kache explain game` afterwards: kache's stats show "edit rebuild … incrementally (adaptive)" for `game`, which contradicts `flake.nix`'s comment that kache turns incremental off; record which is true and fix the comment).
-     Why: incremental reuses the codegen units an edit did not touch, which is where the time is, and the handoff's "incremental made no difference" may have run without it on.
-  3. `codegen-units = 64` and `= 256` for `game`.
-     Why: more units let an edit dirty less and spread LLVM over 10 cores; the profile ran with 17.
-  4. `cargo test -p game --lib --no-run` (no example), to see whether the non-test lib unit (54 s CPU beside the test unit's 73 s) slows the wall through core contention.
-     Why: 8 min 40 s CPU in 73 s wall is about 7 of 10 cores busy; a second full unit competes with the first's LLVM work.
-- For any lever that shortens the wall by 20% or more, also time `cargo test -p game` (run, not build) to see what it costs the tests' runtime.
-  Why: opt-level 1 was chosen so the tests run in 13 s, not 85 s (`Cargo.toml`'s comment); a faster build that slows the run is no win.
-- If a lever or a pair wins on build plus run, apply it in `Cargo.toml` with a comment carrying the numbers. Record every timing under `## Measured` in a `Levers` table.
-
-Done when: the `Levers` table holds baseline and each lever's build wall, CPU and (where taken) test run; any applied change carries its numbers; `scripts/check.sh --changed` is green; the slice is marked done and committed.
-
 ### 2. Guard the size and the layers — done (development)
 
 Needs: 1
@@ -176,7 +151,34 @@ Writes: `scripts/units.sh`, `scripts/units.tsv`, `scripts/check.sh`, `scripts/pl
 
 Done when: `scripts/check.sh units` passes on main and fails on each fixture; `scripts/plans.sh --lint` names every open game-system plan lacking `Crate:`; `docs/MAP.md` is grouped by the tsv's crates; the ADR exists; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 
-Slices 3 on (`game-testkit`, `game-core`, then one system crate per slice until `game` is under its budget) are written by an Opus design session from `## Measured`; none is dispatched before they exist.
+### 3. Time the profile levers before any cut — open (development)
+
+Needs: 1
+
+Scout: `rg -n '^\[profile' -A3 Cargo.toml`, `rg -n -i 'incremental' flake.nix`, `rg -n '^\[\[example\]\]|^\[lib\]|^\[features\]' -A3 game/Cargo.toml`
+
+Writes: `Cargo.toml` (`[profile.dev.package.game]`, only if a lever wins), `docs/plans/game-split.md` (`## Measured`, a `Levers` part)
+
+Why this slice: `## Measured` overturns the plan's premise. The rebuild is about 85% LLVM codegen (object emit, module optimize, thin-local LTO), not the front end; type checking, borrow checking and macro expansion together are about 1.3%. And the non-test graph is one strongly connected component of 57 modules and 64k lines, so no cut is cheap. Profile levers are one-line changes and go first.
+
+What kache does with incremental (its v2.4.0 docs, `quick-start.mdx` "Executables and incremental builds" and `worktrees.mdx`, read 2026-12-19): it strips `-C incremental` from compiles it caches, but adaptive incremental (on by default) notices a unit being edited (a workspace member or path dependency in a debug build, after one build and a miss where only its sources or dependencies changed) and gives it private incremental state, neither cached nor stored, for up to eight builds or 15 minutes, then tries the cache again. With rustc 1.98+, `cache.seed_incremental` (on by default) imports another worktree's newest finalized session for the crate. So builders already run `game` incrementally from its second build in a worktree; the first is a full build. Keys: `KACHE_ADAPTIVE_INCREMENTAL`, `KACHE_PRESERVE_INCREMENTAL` (force the incremental path, skipping the learning build), `KACHE_SEED_INCREMENTAL`.
+
+- Measure each lever alone against the baseline, touching `prio.rs`, timing `cargo test -p game --no-run` twice (wall and CPU), the baseline included. Run the baseline and levers 1, 3 and 4 with kache off (`KACHE_DISABLED=1`):
+  1. `lto = "off"` for `game` in `[profile.dev.package.game]` (or the dev profile if per-package `lto` is refused).
+     Why: at opt-level 1 with several codegen units cargo runs thin-local LTO by default; LTO optimize, thin LTO and import are about 27% of the profile.
+  2. Incremental, three ways, each the second build after a touch: kache off with cargo's default (check with `-v` that `-C incremental` reaches rustc for `game` under its `[profile.dev.package.game]` override); kache on as builders run it (`kache explain game` must name the adaptive path); kache on with `KACHE_PRESERVE_INCREMENTAL=1`, timing the first build after a touch too.
+     Why: incremental reuses the codegen units an edit did not touch, which is where the time is. The handoff's 59 s was with kache off; whether cargo passed `-C incremental` then is the open question. If incremental already holds a rebuild well under 59 s in a builder's worktree, the cost left is each worktree's first build and the codegen per edit, and the levers and cuts are judged against that number, not 59 s.
+  3. `codegen-units = 64` and `= 256` for `game`, also with incremental on.
+     Why: more units let an edit dirty less (incremental reuses units, so smaller units reuse more) and spread LLVM over 10 cores; the profile ran with 17.
+  4. `cargo test -p game --lib --no-run` (no example), to see whether the non-test lib unit (54 s CPU beside the test unit's 73 s) slows the wall through core contention.
+     Why: 8 min 40 s CPU in 73 s wall is about 7 of 10 cores busy; a second full unit competes with the first's LLVM work.
+- For any lever that shortens the wall by 20% or more, also time `cargo test -p game` (run, not build) to see what it costs the tests' runtime.
+  Why: opt-level 1 was chosen so the tests run in 13 s, not 85 s (`Cargo.toml`'s comment); a faster build that slows the run is no win.
+- If a lever or a pair wins on build plus run, apply it in `Cargo.toml` with a comment carrying the numbers. Record every timing under `## Measured` in a `Levers` table.
+
+Done when: the `Levers` table holds baseline and each lever's build wall, CPU and (where taken) test run, the incremental rows naming the path `kache explain` reported; any applied change carries its numbers; `scripts/check.sh --changed` is green; the slice is marked done and committed.
+
+Slices 4 on (`game-testkit`, `game-core`, then one system crate per slice until `game` is under its budget) are written by an Opus design session from `## Measured` and slice 3's levers; none is dispatched before they exist.
 
 ## Measured
 
