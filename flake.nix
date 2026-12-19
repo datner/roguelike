@@ -91,6 +91,8 @@
             pkgs.ffmpeg # scripts/capture.sh
             pkgs.ast-grep # scripts/item.sh
             pkgs.kache # RUSTC_WRAPPER below
+            pkgs.cargo-modules # scripts/modgraph.sh
+            pkgs.graphviz # scripts/modgraph.sh (sccmap)
           ];
           # Every tsk worktree starts with an empty target/; kache shares compiled
           # crates between them (hardlinked from one content-addressed store), so

@@ -3,7 +3,7 @@ permalink: roguelike/plans/game-split
 title: game-split
 type: plan
 status: open
-open_slices: 2
+open_slices: 1
 ---
 
 # Plan: game-split
@@ -86,7 +86,7 @@ After this plan, an edit to a system's rules rebuilds that system's crate and th
 
 ## Slices
 
-### 1. Measure — open (development)
+### 1. Measure — done (development)
 
 Needs: none
 
@@ -150,6 +150,71 @@ Writes: `scripts/units.sh`, `scripts/units.tsv`, `scripts/check.sh`, `scripts/pl
 Done when: `scripts/check.sh units` passes on main and fails on each fixture; `scripts/plans.sh --lint` names every open game-system plan lacking `Crate:`; `docs/MAP.md` is grouped by the tsv's crates; the ADR exists; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 
 Slices 3 on (`game-testkit`, `game-core`, then one system crate per slice until `game` is under its budget) are written by an Opus design session from `## Measured`; none is dispatched before they exist.
+
+## Measured
+
+Measured 2026-12-19 on `main` at slice 1's base with `scripts/modgraph.sh game` (cargo-modules 0.28.0, 7 s). Lines are Rust lines under `game/src`; "test" is `tests.rs`, `*_tests.rs`, `tests/` and inline `#[cfg(test)]` modules.
+
+**The graph**
+
+At module granularity the non-test graph is **one strongly connected component of 57 top-level modules, 64,320 lines (23,697 test)**, with 170 inbound edges from the rest and 157 `World` / 248 `&mut GameState` mentions. Everything the closed lists reach (`entity`, `blueprint`, `save`'s neighbours, `command`, `state`, `combat`, `spell`, `technique`, `ai`, `camp`, `telling`, `content`, …) is inside it. No top-level system leaves it by moving its module: a cut has to break edges inside the component. Slices 3 on are written from that.
+
+The components over 1k lines, and every one with five or fewer inbound edges (dependencies first; `map` 303, `rng` 116, `cost` 53, `prio` 94 and `worth` 37 lines are leaves below the giant):
+
+| Component | Lines | Test | Inbound (from) | `World` / `&mut GameState` |
+|---|---|---|---|---|
+| giant (57 modules) | 64,320 | 23,697 | 170 | 157 / 248 |
+| `vault` | 1,054 | 531 | 1 (root) | 0 / 0 |
+| `save` | 1,820 | 994 | 1 (root) | 5 / 2 |
+| `light` | 1,521 | 727 | 1 (root) | 0 / 2 |
+| `aim` | 849 | 299 | 1 (root) | 0 / 0 |
+| `sleep` | 562 | 320 | 1 (root) | 0 / 6 |
+| `rest` | 442 | 236 | 2 (balance, root) | 0 / 9 |
+| `lore` | 454 | 133 | 1 (root) | 1 / 2 |
+| `sprint` | 232 | 130 | 1 (root) | 0 / 2 |
+| `balance` | 3,140 | 1,057 | 0 | 0 / 18 |
+| `figure`, `health`, `laid`, `training`, `spark`, `fix`, `properties`, `resolve`, `bottom`, `rating` | 101–708 each | | 0 | 0–7 `&mut GameState` |
+| `testkit` 1,430, `testing` 654 | | 908 | 0 | 1 / 20, 0 / 22 |
+
+The full edge lists (non-test, and test-only extras) are the script's output. Test edges add mostly `testkit` (from over 40 modules) and `spawn`, `command`, `input`, `time`: tests tie a module to little beyond its non-test edges, but every test needs `testkit` below it.
+
+**game-core's size**
+
+Proposed modules, vocabulary plus kernel: `entity` 1,878, `blueprint` 2,578, `save` 1,820, `command` 3,017, `state` 2,929, `action` 1,186, `event` 563, `content` 591, `time` 616, `rng` 116, `cell` 18, `damage_type` 570, `input` 185, `map` 303, `zone` 798, `health` 300, `side` 58, `rarity` 301, `worth` 37, `prio` 94, `cost` 53: **about 18k lines**, just under the 20k line, with the system rules still sitting on those types. The inherent `impl` lines that are system rules were not counted: a text count cannot tell them from accessors, so slice 3 counts them as it moves each type. `zone` and some of these sit inside the giant, so reaching 18k means breaking edges, not moving files.
+
+**Kernel sites naming closed lists**
+
+`Command::` variants named: `command/mod.rs` 50, `time.rs` 4, `state/mod.rs` 1, `event.rs` 1, `action.rs` 0, `rng.rs` 0. `Blueprints` named: `state/mod.rs` 16, `event.rs` 3, `action.rs` 3. `entity::with_components!` (173 names) is consumed by `save.rs` (`saved_components!`) and `blueprint.rs` (`component_defs!`). The kernel (`state`, `command`, `time`, `event`, `rng`, `action`) is about 8,400 lines. Of the last 200 commits, 52 file-touches hit kernel files and 53 hit vocabulary files (`entity`, `blueprint`, `save`, `cell`, `damage_type`), of 342 under `game/src`: together under a third of all touches, so a core crate rebuilds on about one edit in three, and the kernel on its own on about one in six.
+
+**One-system share**
+
+Of 173 components, 33 (19%) are named by one top-level module only (not counting `entity`, `save`, `blueprint`, `content`, `balance`, tests), 32 by two, 20 by three, 87 by four or more, 1 by none. A per-system types layout would have saved about a fifth of the vocabulary; most components are shared. Counted by capitalised-name match, so it overstates sharing; 19% is a floor. Command payloads and events were not counted separately.
+
+**testkit and testing**
+
+`testkit::`/`testing::` appear in about 90 files; the heaviest: `craft.rs` 27, `technique/tests.rs` 26, `light.rs` 16, `ai/tests.rs` 16, `legacy.rs` 13, `command/tests.rs` 13, `ranged.rs` 12, `combat/odds_tests.rs` 12, `dive.rs` 11, `vault.rs` 10, `effect.rs` 10, `spell/tests.rs` 9, `dungeon.rs` 9, `camp/site.rs` 9. Every system's tests need them, so they are a crate below the systems (slice 3), not part of `game-core`.
+
+**Time**
+
+kache off, one leaf touched (`prio.rs`), `cargo test -p game --no-run --timings`: **81 s and 73 s** wall (two runs; 8 min 40 s CPU). Units: `game` lib (test) 73.0 s and `game` lib (non-test) 54.3 s, both starting at 0.1 s, then the `tell` example 3.6 s after the lib. So `game/examples` does make cargo build the non-test lib as a second full unit, but in parallel with the test unit: it costs CPU, not wall clock, so removing the example would not shorten the wall. The plan's order stands.
+
+**Profile**
+
+`cargo rustc -p game --lib --profile test --features testing -- -Zself-profile` with `RUSTC_BOOTSTRAP=1` on the stable 1.98 toolchain (no nightly in the dev shell, and none added), 74 s, summarised with `nix shell nixpkgs#measureme -c summarize summarize`. Shares of total time: codegen about 85% (LLVM object emit 26.8%, module optimize 19.5%, LTO optimize 16.8%, thin LTO 7.3%, passes 4.0%, import 3.5%, `codegen_module*` 8%); type checking (`typeck_root`) 0.63%; borrow checking (`mir_borrowck`) 0.50%; macro expansion (`expand_crate`) 0.11%; name resolution (`late_resolve_crate`) 0.04%; the profiler's own `self_profile_alloc_query_strings` 7.1%. Macro expansion is not the cost: `with_components!` costs about 0.1%, so the vocabulary's budget stays its line count. The time is LLVM over 17 codegen units, so a cut shortens a rebuild only by moving code out of the units an edit touches.
+
+**The three cheapest cuts**
+
+By inbound edges, then lines moved (all sit above the giant, so each leaves `game` without touching it):
+
+1. `vault`: 1 inbound (root), 1,054 lines, no seam.
+2. `aim`: 1 inbound (root), 849 lines (299 test), no seam.
+3. `light`: 1 inbound (root), 1,521 lines (727 test), 2 `&mut GameState` mentions.
+
+Next: `sprint` 232, `lore` 454, `rest` 442, `sleep` 562, `save` 1,820 (names `World`). With `balance` (3,140, no inbound) they are about 9.5k of the 64k lines, and the 20k budget needs the giant cut: slices 3 on need a design pass over `combat`, `spell`, `technique`, `ai`, `camp`, `telling` before any system crate.
+
+**Method**
+
+cargo-modules read the whole crate without error. `--layout none` prints nothing, so the script asks for `--layout dot` and does not run graphviz. The components are computed in the script (Tarjan); `scripts/modgraph.sh game --dot` prints the collapsed DOT for `sccmap` as a cross-check.
 
 ## Out of scope
 
