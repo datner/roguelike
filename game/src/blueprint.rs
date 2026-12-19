@@ -1559,6 +1559,15 @@ impl Blueprints {
         world: &mut World,
         id: BlueprintId,
     ) -> Result<Entity, BlueprintError> {
+        let mut builder = self.builder(id)?;
+        let owner = world.spawn(builder.build());
+        self.spawn_held(world, id, owner)?;
+        Ok(owner)
+    }
+
+    /// Blueprint `id`'s own parts, unspawned: `GameState::spawn` adds what code gives a new
+    /// entity (registration, the owners' start bundles) before it exists.
+    pub(crate) fn builder(&self, id: BlueprintId) -> Result<EntityBuilder, BlueprintError> {
         let blueprint = self
             .by_id(id)
             .ok_or_else(|| BlueprintError::UnknownBlueprint(format!("{id:?}")))?;
@@ -1592,7 +1601,20 @@ impl Blueprints {
         if let Some(teaches) = &blueprint.teaches {
             builder.add(teaches.clone());
         }
-        let owner = world.spawn(builder.build());
+        Ok(builder)
+    }
+
+    /// Spawns what blueprint `id` gives `owner` to hold: its equipment put on, its spells,
+    /// techniques and followed style attached.
+    pub(crate) fn spawn_held(
+        &self,
+        world: &mut World,
+        id: BlueprintId,
+        owner: Entity,
+    ) -> Result<(), BlueprintError> {
+        let blueprint = self
+            .by_id(id)
+            .ok_or_else(|| BlueprintError::UnknownBlueprint(format!("{id:?}")))?;
         for (&item, &part) in blueprint.equipment.iter().zip(&blueprint.equipped_on) {
             let item = self.spawn_id(world, item)?;
             holding::put_on(world, owner, item, part);
@@ -1609,7 +1631,7 @@ impl Blueprints {
             let style = self.spawn_id(world, style)?;
             holding::attach(world, owner, style);
         }
-        Ok(owner)
+        Ok(())
     }
 }
 

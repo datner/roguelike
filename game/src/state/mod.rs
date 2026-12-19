@@ -17,10 +17,12 @@ use crate::time::{Tick, Timers};
 mod log;
 mod mutation;
 mod populate;
+mod read;
 mod render;
 
 pub(crate) use log::Stamp;
 pub use log::{LineClass, LineKind, Mark, MessageLog, Source};
+pub use read::EntityView;
 pub use render::{INTENT_BG, TELEGRAPH_BG, figure_cell, render_view};
 pub(crate) use render::{creatures, glyph_of, mounted, render_ground};
 
@@ -491,7 +493,19 @@ impl GameState {
         Ok(state)
     }
 
-    /// Owner first, then its equipment depth-first, matching save order.
+    /// What registration gives a thing about to be spawned from `builder`: the next `SpawnSeq`,
+    /// and `Energy(0)` if it has a `Speed`, so it can act on the tick it appears.
+    fn registration(&mut self, builder: &hecs::EntityBuilder) -> hecs::EntityBuilder {
+        let mut parts = hecs::EntityBuilder::new();
+        parts.add(SpawnSeq(self.next_spawn_seq));
+        self.next_spawn_seq += 1;
+        if builder.has::<Speed>() {
+            parts.add(Energy(0));
+        }
+        parts
+    }
+
+    /// An owner's held things, registered depth-first after it, matching save order.
     fn register(&mut self, entity: Entity) {
         let seq = SpawnSeq(self.next_spawn_seq);
         self.next_spawn_seq += 1;

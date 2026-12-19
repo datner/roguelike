@@ -8,7 +8,6 @@ use crate::entity::{Area, Hazard, Lasts, Lays, Obscures, Position, Shape};
 use crate::map::{Grid, Tile};
 use crate::spawn::Spawn;
 use crate::state::GameState;
-use crate::time::Timer;
 
 /// The ground a `Shatters` item's `Area` covers where it breaks at `at`: the
 /// same disc its burst catches (`spell::blast_cover`).
@@ -46,17 +45,15 @@ pub(crate) fn covered(state: &GameState, area: Area, at: (i32, i32)) -> Vec<(i32
         .collect()
 }
 
-/// A new thing's `Lasts` starts now, and its end is scheduled (`spawn`).
-pub(crate) fn start(state: &mut GameState, entity: Entity) {
-    let now = state.now;
-    let end = {
-        let Ok(mut lasts) = state.world.get::<&mut Lasts>(entity) else {
-            return;
-        };
-        lasts.start = now;
-        lasts.end()
-    };
-    state.timers.schedule(end, Timer::LastOut(entity));
+/// A new thing's `Lasts` starts `now`, set in `builder` before it exists (`GameState::spawn`);
+/// returns its end, for `spawn` to schedule `Timer::LastOut` once the entity does.
+pub(crate) fn start(
+    builder: &mut hecs::EntityBuilder,
+    now: crate::time::Tick,
+) -> Option<crate::time::Tick> {
+    let lasts = builder.get_mut::<&mut Lasts>()?;
+    lasts.start = now;
+    Some(lasts.end())
 }
 
 /// `LastOut`'s Do: despawns `thing` once its `Lasts` has run out; a no-op

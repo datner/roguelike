@@ -1,0 +1,2 @@
+# combat owns Health, but health.rs names `&mut Health`
+Health	combat	fixture

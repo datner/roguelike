@@ -14,12 +14,23 @@ use crate::input::PlayerAction;
 use crate::state::GameState;
 use crate::time::{Timer, take_turn};
 
-/// A new holder's first tick, and a full budget for where it stands.
-pub(crate) fn start(state: &mut GameState, entity: Entity) {
-    if state.world.satisfies::<&Regeneration>(entity) {
-        refill(state, entity);
-        schedule(state, entity);
-    }
+/// A new holder's full budget (`GameState::spawn`), built before it exists from what `builder`
+/// holds; its first tick is `schedule`d once it does.
+pub(crate) fn start(
+    builder: &hecs::EntityBuilder,
+    book: &crate::skill::SkillBook,
+) -> Option<RestBudget> {
+    let regeneration = builder.get::<&Regeneration>()?;
+    let xp = book
+        .core()
+        .zip(builder.get::<&crate::entity::Skills>())
+        .map_or(0, |(core, skills)| skills.xp(core.recovery));
+    let max = builder.get::<&Health>()?.max;
+    Some(budget_of(
+        regeneration.per_floor,
+        crate::skill::level(xp),
+        max,
+    ))
 }
 
 /// XP to Recovery for each point of a fight's wound healed back.
@@ -34,7 +45,7 @@ fn recovery(state: &GameState, entity: Entity) -> u32 {
     })
 }
 
-fn schedule(state: &mut GameState, entity: Entity) {
+pub(crate) fn schedule(state: &mut GameState, entity: Entity) {
     let Ok(interval) = state
         .world
         .get::<&Regeneration>(entity)
@@ -113,13 +124,18 @@ fn repay(state: &mut GameState, entity: Entity, healed: u32) {
 /// The budget a holder gets on a floor: `per_floor` percent of max health,
 /// deepened by Recovery.
 fn full_budget(state: &GameState, entity: Entity) -> Option<RestBudget> {
-    let per_floor = state.world.get::<&Regeneration>(entity).ok()?.per_floor
-        + RECOVERY_BUDGET_PER_LEVEL * recovery(state, entity);
-    let max = state.world.get::<&Health>(entity).ok()?.max;
+    let per_floor = state.part::<Regeneration>(entity)?.per_floor;
+    let max = state.part::<Health>(entity)?.max;
+    Some(budget_of(per_floor, recovery(state, entity), max))
+}
+
+/// `per_floor` percent of `max`, deepened by `recovery` levels.
+fn budget_of(per_floor: u32, recovery: u32, max: i32) -> RestBudget {
+    let per_floor = per_floor + RECOVERY_BUDGET_PER_LEVEL * recovery;
     let max = u32::try_from(max).unwrap_or(0);
-    Some(RestBudget {
+    RestBudget {
         left: max * per_floor / 100,
-    })
+    }
 }
 
 fn refill(state: &mut GameState, entity: Entity) {
@@ -228,7 +244,8 @@ mod tests {
                 share: 5,
             },
         );
-        start(&mut state, player);
+        refill(&mut state, player);
+        schedule(&mut state, player);
         state.world.get::<&mut Health>(player).unwrap().current = current;
         state
     }

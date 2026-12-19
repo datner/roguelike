@@ -334,6 +334,24 @@ enum CustomSaved {
     Teaches(Vec<String>),
 }
 
+/// Every part `entity` carries, as the save would write it (entity references as 0): what a test
+/// compares to see that a spawn's part set and values did not change.
+#[cfg(test)]
+pub(crate) fn parts_of(state: &GameState, entity: Entity) -> Vec<String> {
+    let Ok(entity) = state.world.entity(entity) else {
+        return Vec::new();
+    };
+    ComponentKind::ALL
+        .iter()
+        .filter_map(|&kind| {
+            save_component(kind, entity, &|_| Ok(0), &state.blueprints)
+                .ok()
+                .flatten()
+                .map(|saved| format!("{saved:?}"))
+        })
+        .collect()
+}
+
 /// Serializes `state`. Only valid between player turns, with the command
 /// queue empty.
 pub fn to_ron(state: &GameState) -> Result<String, SaveError> {

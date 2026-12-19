@@ -1,6 +1,7 @@
 //! The `Damage` verb: what a blow, a shot, a spell, an effect or a fall does to
 //! a creature's health (ADR 0037). Its Consider is where parts shape the damage
-//! (armor), its Do subtracts health and pushes `Die`, and its Done is where
+//! (armor), its Do subtracts health through `health::take` (which queues `Die` at
+//! 0), and its Done is where
 //! parts answer what was dealt (on-hit effects).
 
 use hecs::Entity;
@@ -11,7 +12,6 @@ use crate::entity::{Armor, DamageTypes, Health, Ripples};
 use crate::fx::{self, Fx};
 use crate::grammar::{Subject, capitalize};
 use crate::state::{GameState, Source};
-use crate::verbs::Die;
 
 /// `amount` of `cause` at `target`. Its own module, not `verbs.rs`, because it
 /// asks and reports (the `Taken` and the damage dealt) and has handlers on both
@@ -138,8 +138,10 @@ impl Verb for Damage {
             return 0;
         }
 
-        // Checked above; handlers cannot remove components.
-        let remaining = crate::health::take(state, target, dealt).unwrap_or(0);
+        // Checked above; handlers cannot remove components. At 0, `take` queues
+        // `Die` before anything the hit triggers, so a kill shot's on-hit
+        // effects on the victim fizzle: `Done<Damage>` fires after this Do.
+        let _ = crate::health::take(state, target, dealt);
         let blocked = amount - dealt;
         let to_player = target == state.player;
         if to_player {
@@ -163,12 +165,6 @@ impl Verb for Damage {
         state.log.push_sourced(line, harm_source(cause));
 
         crate::health::hurt(state, target, cause, dealt);
-        // Death is queued before anything the hit triggers, so a kill shot's
-        // on-hit effects on the victim fizzle instead of being announced
-        // first: `Done<Damage>` fires after this Do.
-        if remaining <= 0 {
-            state.commands.push_back(Die { entity: target }.into());
-        }
         dealt
     }
 }

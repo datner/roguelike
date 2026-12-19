@@ -12,6 +12,7 @@ pub mod input;
 pub mod map;
 pub mod prio;
 pub mod rarity;
+pub mod resolve;
 pub mod rng;
 pub mod side;
 pub mod time;

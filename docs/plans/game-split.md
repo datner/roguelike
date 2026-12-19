@@ -3,7 +3,7 @@ permalink: roguelike/plans/game-split
 title: game-split
 type: plan
 status: open
-open_slices: 12
+open_slices: 11
 ---
 
 # Plan: game-split
@@ -232,7 +232,7 @@ Writes: `scripts/modgraph.sh` (`--leaving`), `scripts/cut-edges.tsv`, `scripts/u
 
 Done when: `scripts/modgraph.sh game --leaving base` prints the edges; `scripts/check.sh units` passes and fails on each fixture; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 
-### 5. Part access: read, parts, ids, owners — open (design)
+### 5. Part access: read, parts, ids, owners — done (design)
 
 Needs: 4
 Task: T87
@@ -528,6 +528,20 @@ Findings:
 - **`lto = "off"` wins**: -24% wall, -28% CPU, tests run no slower. Applied in `Cargo.toml` on `[profile.dev]`. It does not change incremental timing (kache strips it for cached units either way; not re-measured under kache).
 - **`codegen-units` 64 and 256 lose** (+10% wall, more CPU): more units add LLVM overhead without helping because every unit is dirty.
 - **The example costs CPU, not much wall**: `--tests` alone is 61 s against 75 s, so dropping it saves about 14 s of wall under contention, more than the earlier two-run reading suggested.
+
+**API pressure.** The first reading, `scripts/modgraph.sh game --pressure` at slice 5's end (2026-12-20). The counts are text approximations; read them as a trend from slice to slice, not as exact numbers.
+
+| Count | Slice 5 |
+|---|---|
+| unbracketed `Command` arms in `command/apply.rs` | 15 |
+| functions with 3+ `part` calls on one entity | 0 |
+| `\|x\| x.0` closures after a read | 20 |
+| clones of an owned part outside its owner | 0 |
+| sorts by `SpawnSeq` outside core | 0 |
+| `owners.tsv` rows whose why is an exception | 0 |
+| test lines writing parts outside testkit (`get::<&mut ..>`) | 86 |
+
+`.world` uses outside `base/` at the start (`scripts/world-uses/`): combat 710 in 31 files, world 340 in 18, camp 310 in 18, rest 480 in 25.
 
 ## Out of scope
 

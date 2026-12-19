@@ -472,10 +472,9 @@ pub(crate) fn of_item(world: &World, book: &SkillBook, item: Entity) -> Vec<Skil
 
 /// A new learner's meter (`GameState::spawn`). Every `Learner` has one, so a
 /// use with stakes has somewhere to charge (docs/plans/sparks.md).
-pub(crate) fn start(state: &mut GameState, entity: Entity) {
-    if state.world.satisfies::<&Learner>(entity) && !state.world.satisfies::<&Spark>(entity) {
-        state.give(entity, Spark::new());
-    }
+/// Built from what `builder` holds, before the entity exists.
+pub(crate) fn start(builder: &hecs::EntityBuilder) -> Option<Spark> {
+    (builder.has::<Learner>() && !builder.has::<Spark>()).then(Spark::new)
 }
 
 /// `learner` used `skills` against `subject`: each gains `base` XP, less the

@@ -39,6 +39,10 @@ pushes a `Strike`), and casts and techniques (`Cast`, `Pay` in `spell.rs`, `Perf
 
 - Handlers read and never write. Appliers write. They meet in two places only: an applier fires
   an event, and what the handlers push is appended to a queue.
+- How parts are read and written (ADR 0047): a handler reads through `GameState::part` or
+  `entity`; an applier writes through `Resolve` (`parts` in the part's owner, `give`, `push`, …).
+  Death is queued by `Health`'s owner: `health::take` pushes `Die` when health reaches 0, so it
+  lands before `Done<Damage>` and a killing blow's on-hit effects fizzle.
 
 ## Events and handlers (`game/src/event.rs`)
 

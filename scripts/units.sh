@@ -9,10 +9,97 @@
 # It also ratchets the edges leaving each core set: scripts/cut-edges.tsv (set, from, to, count,
 # why) lists them; `scripts/modgraph.sh game --leaving SET` must print no edge the file lacks, no
 # count above the listed one, and no listed edge it no longer prints, so the file only shrinks.
+# Part access (docs/plans/game-split.md) adds three more over game/src:
+#   - owners: scripts/owners.tsv (part, module, why) names each part's one writer; `&mut Part`
+#     (or `&'a mut Part`) outside the module's files and outside tests fails;
+#   - world uses: scripts/world-uses/<group>.tsv (file, count) ratchet `.world` uses outside
+#     game/src/base/ down: an unlisted file with uses, a count above the listed one and a count
+#     below it (the file was not lowered; a file with none left is deleted) each fail;
+#   - core API: scripts/core-api.txt is `scripts/map.sh --sigs` of the read API and `Resolve`;
+#     any difference fails, so a widening is one reviewed line in the same commit.
 # One line per failure; exit 1 on any. `--test` runs the guard on scripts/fixtures/units/*.tsv and
-# scripts/fixtures/cut-edges/fail-*.tsv, each of which must fail (and ok.tsv, which must pass).
+# scripts/fixtures/cut-edges/fail-*.tsv, each of which must fail (and ok.tsv, which must pass),
+# and the same for scripts/fixtures/owners/, world-uses/ and core-api/.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+
+# The read API and the mutation capability whose signatures core-api.txt pins.
+API_FILES=(game/src/state/read.rs game/src/base/resolve.rs)
+
+# test_lines SRC: `file:line` for every line of SRC's Rust that is test code: a test-only file
+# (tests.rs, *_tests.rs, tests/, testkit.rs, testing.rs, properties.rs) or a line from a
+# top-level `#[cfg(test)]` module to the end of its file (tests sit last, as rustfmt keeps them).
+is_test_file() {
+  case "$1" in
+    */tests.rs | */tests/* | *_tests.rs | */testkit.rs | */testing.rs | */testing/* | */properties.rs) return 0 ;;
+  esac
+  return 1
+}
+
+# owners TSV SRC: every `&mut Part` outside its owner module's files and tests.
+owners() {
+  local tsv=$1 src=$2 part module _why rc=0 f rel
+  while IFS=$'\t' read -r part module _why; do
+    [[ -z $part || $part == \#* ]] && continue
+    while IFS= read -r f; do
+      rel=${f#"$src"/}
+      [[ $rel == "$module.rs" || $rel == "$module"/* ]] && continue
+      is_test_file "$f" && continue
+      awk -v part="$part" -v f="$f" '
+        /^#\[cfg\(test\)\]/ { pending = NR }
+        pending && NR == pending + 1 && /^(pub(\([a-z]+\))? )?mod / && !/;/ { exit }
+        /^[[:space:]]*\/\// { next }
+        $0 ~ "&(\x27[a-z_]+ )?mut ([a-z_]+::)*" part "([^A-Za-z0-9_]|$)" {
+          print f ":" NR ": writes " part ", whose one writer is the owner (owners.tsv)"; bad = 1
+        }
+        END { exit bad }' "$f" || rc=1
+    done < <(find "$src" -name '*.rs' | sort)
+  done <"$tsv"
+  return $rc
+}
+
+# world_counts SRC: `file count` of `.world` uses outside SRC/base/, one line per file that has any.
+world_counts() {
+  local src=$1
+  find "$src" -name '*.rs' -not -path "$src/base/*" | sort | while read -r f; do
+    n=$(grep -o '\.world\b' "$f" | wc -l | tr -d ' ')
+    ((n > 0)) && echo "$f $n"
+  done
+  return 0
+}
+
+# world_uses DIR [ACTUAL_FILE]: DIR/*.tsv (`file count`) against world_counts (or ACTUAL_FILE).
+world_uses() {
+  local dir=$1 actual=${2:-} f n rc=0 t
+  declare -A listed where now
+  for t in "$dir"/*.tsv; do
+    while read -r f n; do
+      [[ -z $f || $f == \#* ]] && continue
+      listed[$f]=$n where[$f]=$t
+    done <"$t"
+  done
+  while read -r f n; do
+    [[ -z $f ]] && continue
+    now[$f]=$n
+    if [[ -z ${listed[$f]:-} ]]; then echo "$f: $n .world uses, in no file of $dir"; rc=1
+    elif ((n > ${listed[$f]})); then echo "$f: $n .world uses, over the ${listed[$f]} in ${where[$f]}"; rc=1
+    elif ((n < ${listed[$f]})); then echo "$f: $n .world uses, under the ${listed[$f]} in ${where[$f]}; lower it"; rc=1; fi
+  done < <(if [[ -n $actual ]]; then cat "$actual"; else world_counts game/src; fi)
+  for f in "${!listed[@]}"; do
+    [[ -z ${now[$f]:-} ]] && { echo "$f: no .world uses left; delete its line in ${where[$f]}"; rc=1; }
+  done
+  return $rc
+}
+
+# core_api EXPECTED [ACTUAL_FILE]: the API snapshot against map.sh's signatures (or ACTUAL_FILE).
+core_api() {
+  local expected=$1 actual=${2:-}
+  if diff -u "$expected" <(if [[ -n $actual ]]; then cat "$actual"; else scripts/map.sh --sigs "${API_FILES[@]}"; fi) >&2; then
+    return 0
+  fi
+  echo "core API differs from $expected: a widening is reviewed; update the file in the same commit"
+  return 1
+}
 
 # ratchet EDGES_TSV [ACTUAL_FILE]: ACTUAL_FILE (`set from to count` lines) stands in for modgraph.
 ratchet() {
@@ -50,6 +137,21 @@ if [[ ${1:-} == --test ]]; then
     if ratchet "$f" $d/actual.txt >/dev/null 2>&1; then echo "units.sh: $f should fail but passes"; rc=1; fi
   done
   ratchet $d/ok.tsv $d/actual.txt >/dev/null 2>&1 || { echo "units.sh: $d/ok.tsv should pass but fails"; rc=1; }
+  d=scripts/fixtures/owners
+  for f in $d/fail-*.tsv; do
+    if owners "$f" $d/src >/dev/null 2>&1; then echo "units.sh: $f should fail but passes"; rc=1; fi
+  done
+  owners $d/ok.tsv $d/src >/dev/null 2>&1 || { echo "units.sh: $d/ok.tsv should pass but fails"; rc=1; }
+  d=scripts/fixtures/world-uses
+  for f in $d/fail-*/; do
+    if world_uses "${f%/}" $d/actual.txt >/dev/null 2>&1; then echo "units.sh: $f should fail but passes"; rc=1; fi
+  done
+  world_uses $d/ok $d/actual.txt >/dev/null 2>&1 || { echo "units.sh: $d/ok should pass but fails"; rc=1; }
+  d=scripts/fixtures/core-api
+  for f in $d/fail-*.txt; do
+    if core_api "$f" $d/actual.txt >/dev/null 2>&1; then echo "units.sh: $f should fail but passes"; rc=1; fi
+  done
+  core_api $d/actual.txt $d/actual.txt >/dev/null 2>&1 || { echo "units.sh: $d/actual.txt should pass but fails"; rc=1; }
   exit $rc
 fi
 
@@ -101,6 +203,9 @@ done < <(jq -r '.packages[] | .name as $n | .dependencies[] | select(.path != nu
 
 if [[ $tsv == scripts/units.tsv ]]; then
   out=$(ratchet scripts/cut-edges.tsv) || { echo "$out"; fail=1; }
+  out=$(owners scripts/owners.tsv game/src) || { echo "$out"; fail=1; }
+  out=$(world_uses scripts/world-uses) || { echo "$out"; fail=1; }
+  out=$(core_api scripts/core-api.txt 2>&1) || { echo "$out"; fail=1; }
 fi
 
 exit $fail

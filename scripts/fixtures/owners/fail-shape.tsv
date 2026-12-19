@@ -1,0 +1,2 @@
+# health owns Budget, but rest.rs's shape names `&'a mut Budget`
+Budget	health	fixture

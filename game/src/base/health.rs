@@ -3,43 +3,69 @@
 //! ADR 0017 asks. Sturdiness stays a composite: armor, resistances and avoidance are their own
 //! layers, grown elsewhere.
 
-use hecs::Entity;
+use hecs::{Entity, EntityBuilder};
 
+use crate::base::resolve::Resolve;
 use crate::command::DamageCause;
-use crate::entity::{BaseHealth, Hardiness, Health, Wounds};
+use crate::entity::{BaseHealth, Hardiness, Health, Skills, Wounds};
 use crate::skill;
 use crate::state::GameState;
+use crate::verbs::Die;
 
-/// A new holder's base, and its max health for the Toughness it starts with.
-pub(crate) fn start(state: &mut GameState, entity: Entity) {
-    if !state.world.satisfies::<&Hardiness>(entity) {
-        return;
-    }
-    if let Ok(max) = state.world.get::<&Health>(entity).map(|health| health.max) {
-        state.give(entity, BaseHealth(max));
-    }
-    refresh(state, entity);
+/// What a new holder of `Hardiness` starts with (`GameState::spawn`): the blueprint's max as its
+/// base, and its health grown by the Toughness it starts with.
+#[derive(hecs::Bundle)]
+pub(crate) struct Hardy {
+    base: BaseHealth,
+    health: Health,
 }
 
-/// Max health from Toughness right now: `per_level` per level.
+/// `Hardy` for what `builder` holds, before the entity exists; `None` without `Hardiness` and
+/// `Health`.
+pub(crate) fn start(builder: &EntityBuilder, book: &skill::SkillBook) -> Option<Hardy> {
+    let per_level = builder.get::<&Hardiness>()?.per_level;
+    let health = *builder.get::<&Health>()?;
+    let xp = book
+        .core()
+        .zip(builder.get::<&Skills>())
+        .map_or(0, |(core, skills)| skills.xp(core.toughness));
+    let max = health.max + grown(per_level, xp);
+    Some(Hardy {
+        base: BaseHealth(health.max),
+        health: Health {
+            current: (health.current + (max - health.max).max(0)).min(max),
+            max,
+        },
+    })
+}
+
+/// Max health from Toughness: `per_level` per level of `xp`.
+fn grown(per_level: i32, xp: u32) -> i32 {
+    per_level * i32::try_from(skill::level(xp)).unwrap_or(0)
+}
+
+/// Max health from Toughness right now.
 fn from_toughness(state: &GameState, entity: Entity) -> i32 {
-    let Ok(per_level) = state.world.get::<&Hardiness>(entity).map(|h| h.per_level) else {
+    let Some(per_level) = state.part::<Hardiness>(entity).map(|h| h.per_level) else {
         return 0;
     };
-    let level = state.blueprints.skills().core().map_or(0, |core| {
-        skill::level(skill::xp(&state.world, entity, core.toughness))
+    let xp = state.blueprints.skills().core().map_or(0, |core| {
+        state
+            .part::<Skills>(entity)
+            .map_or(0, |skills| skills.xp(core.toughness))
     });
-    per_level * i32::try_from(level).unwrap_or(0)
+    grown(per_level, xp)
 }
 
 /// Max health brought up to date with Toughness. What it gains is healed:
 /// growing tougher never leaves you hurt.
 pub(crate) fn refresh(state: &mut GameState, entity: Entity) {
-    let Ok(base) = state.world.get::<&BaseHealth>(entity).map(|base| base.0) else {
+    let Some(base) = state.part::<BaseHealth>(entity).map(|base| base.0) else {
         return;
     };
     let max = base + from_toughness(state, entity);
-    if let Ok(mut health) = state.world.get::<&mut Health>(entity) {
+    let mut resolve = Resolve::new(state);
+    if let Some(health) = resolve.parts::<&mut Health>(entity) {
         let grown = max - health.max;
         health.max = max;
         health.current = (health.current + grown.max(0)).min(max);
@@ -49,17 +75,25 @@ pub(crate) fn refresh(state: &mut GameState, entity: Entity) {
 /// Takes `dealt` off `entity`'s health and returns what is left, `None` if it
 /// has no health. Only the `Damage` Do calls it: this module is the one
 /// writer of `Health` (the `health-owner` rule), so how much a creature has
-/// can never drift from what grows and heals it.
+/// can never drift from what grows and heals it. At 0 it queues `Die`: the
+/// queue stamps it with the running `Damage`, and it lands before
+/// `Done<Damage>`, so a killing blow's on-hit effects fizzle.
 pub(crate) fn take(state: &mut GameState, entity: Entity, dealt: i32) -> Option<i32> {
-    let mut health = state.world.get::<&mut Health>(entity).ok()?;
+    let mut resolve = Resolve::new(state);
+    let health = resolve.parts::<&mut Health>(entity)?;
     health.current -= dealt;
-    Some(health.current)
+    let left = health.current;
+    if left <= 0 {
+        resolve.push(Die { entity }.into());
+    }
+    Some(left)
 }
 
 /// Heals `entity` by up to `amount`, never past its max; returns how much it
 /// healed.
 pub(crate) fn heal(state: &mut GameState, entity: Entity, amount: i32) -> i32 {
-    let Ok(mut health) = state.world.get::<&mut Health>(entity) else {
+    let mut resolve = Resolve::new(state);
+    let Some(health) = resolve.parts::<&mut Health>(entity) else {
         return 0;
     };
     let healed = amount.clamp(0, (health.max - health.current).max(0));
@@ -69,9 +103,16 @@ pub(crate) fn heal(state: &mut GameState, entity: Entity, amount: i32) -> i32 {
 
 /// Heals `entity` in full.
 pub(crate) fn fill(state: &mut GameState, entity: Entity) {
-    if let Ok(mut health) = state.world.get::<&mut Health>(entity) {
+    let mut resolve = Resolve::new(state);
+    if let Some(health) = resolve.parts::<&mut Health>(entity) {
         health.current = health.max;
     }
+}
+
+/// What `hurt` touches on its target: the wound it owes, if any yet.
+#[derive(hecs::Query)]
+struct Hurt<'a> {
+    wounds: Option<&'a mut Wounds>,
 }
 
 /// `target` took `dealt` from `cause`: hurt by an enemy, it trains Toughness
@@ -84,14 +125,20 @@ pub(crate) fn hurt(state: &mut GameState, target: Entity, cause: DamageCause, de
         DamageCause::Effect { effect } => effect,
         DamageCause::Fall => return,
     };
-    if dealt <= 0 || !state.world.satisfies::<&crate::entity::Learner>(target) {
+    let learner = state
+        .entity(target)
+        .is_some_and(|it| it.has::<crate::entity::Learner>());
+    if dealt <= 0 || !learner {
         return;
     }
-    if let Ok(mut wounds) = state.world.get::<&mut Wounds>(target) {
-        wounds.owed += u32::try_from(dealt).unwrap_or(0);
-    } else {
-        let owed = u32::try_from(dealt).unwrap_or(0);
-        state.give(target, Wounds { owed });
+    let owed = u32::try_from(dealt).unwrap_or(0);
+    let mut resolve = Resolve::new(state);
+    match resolve.parts::<Hurt>(target) {
+        Some(Hurt {
+            wounds: Some(wounds),
+        }) => wounds.owed += owed,
+        Some(Hurt { wounds: None }) => resolve.give(target, Wounds { owed }),
+        None => {}
     }
     // Tempering: the blow's types name what answers them, and a bigger bite
     // of max health teaches more. Effect damage has no type; its effect's own
@@ -108,8 +155,7 @@ pub(crate) fn hurt(state: &mut GameState, target: Entity, cause: DamageCause, de
     tempered.dedup();
     if !tempered.is_empty() {
         let max = state
-            .world
-            .get::<&Health>(target)
+            .part::<Health>(target)
             .map_or(1, |health| health.max)
             .max(1);
         let share = u32::try_from(i64::from(dealt) * 100 / i64::from(max)).unwrap_or(0);

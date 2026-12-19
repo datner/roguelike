@@ -1,0 +1,3 @@
+# part	module	why: health.rs and rest.rs write their own parts; tests write anything
+Health	health	fixture
+Budget	rest	fixture

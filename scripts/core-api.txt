@@ -1,0 +1,26 @@
+
+## game/src/state/read.rs
+- `impl GameState`
+  - `pub fn part<T: Component>(&self, entity: Entity) -> Option<Ref<'_, T>>`
+  - `pub fn entity(&self, entity: Entity) -> Option<EntityView<'_>>`
+  - `pub fn ids<F: Query>(&self) -> Vec<Entity>`
+- `pub struct EntityView<'a>`
+- `impl<'a> EntityView<'a>`
+  - `pub fn id(&self) -> Entity`
+  - `pub fn get<T: Component>(&self) -> Option<Ref<'a, T>>`
+  - `pub fn has<T: Component>(&self) -> bool`
+
+## game/src/base/resolve.rs
+- `pub(crate) struct Resolve<'a>`
+- `impl<'a> Resolve<'a>`
+  - `pub(crate) fn new(state: &'a mut GameState) -> Self`
+  - `pub(crate) fn state(&self) -> &GameState`
+  - `pub(crate) fn parts<Q: Query>(&mut self, entity: Entity) -> Option<Q::Item<'_>>`
+  - `pub(crate) fn give<C: Component>(&mut self, entity: Entity, component: C)`
+  - `pub(crate) fn give_all(&mut self, entity: Entity, bundle: impl DynamicBundle)`
+  - `pub(crate) fn exchange<Old: Component, New: Component>(&mut self, entity: Entity, new: New)`
+  - `pub(crate) fn take<T: Component>(&mut self, entity: Entity) -> Option<T>`
+  - `pub(crate) fn forget<T: Component>(&mut self, entity: Entity)`
+  - `pub(crate) fn spawn(&mut self, spawn: Spawn) -> Result<Entity, BlueprintError>`
+  - `pub(crate) fn drop_entity(&mut self, entity: Entity)`
+  - `pub(crate) fn push(&mut self, command: Command)`

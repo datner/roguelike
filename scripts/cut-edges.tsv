@@ -11,8 +11,13 @@ base	health	command	1	open
 base	health	entity	1	open
 base	health	skill	1	open
 base	health	state	1	open
+base	health	verbs	1	slice 5: health::take queues Die (game-split, Part access); closes when Command's payloads move to base
 base	input	view	1	open
 base	rarity	blueprint	1	open
+base	resolve	blueprint	1	slice 5: Resolve::spawn's BlueprintError; closes when blueprint moves to base (slice 11)
+base	resolve	command	1	slice 5: Resolve::push; closes when command moves to base (slice 7)
+base	resolve	spawn	1	slice 5: Resolve::spawn; closes when spawn's Spawn moves to base
+base	resolve	state	1	slice 5: Resolve wraps GameState; closes when state moves to base (slice 7)
 base	side	entity	1	open
 base	time	ai	1	open
 base	time	command	3	open

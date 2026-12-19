@@ -1723,8 +1723,20 @@ checksum = "d5d61999272074fd54f3eda7afbfa3f781b0d62ddb89be28fdf56bce30e23576"
 dependencies = [
  "foldhash 0.2.0",
  "hashbrown 0.17.1",
+ "hecs-macros",
  "serde",
  "spin",
+]
+
+[[package]]
+name = "hecs-macros"
+version = "0.11.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "41b356ad7470912c4324172a837024358930ee61627eef06d0ac59e7689ace8c"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.6",
 ]
 
 [[package]]

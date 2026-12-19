@@ -13,28 +13,60 @@ impl GameState {
     /// and, for anything with a `Speed`, `Energy(0)` so it can act on the
     /// tick it appears. The only way to create entities (ADR 0008); clippy
     /// rejects `World::spawn` elsewhere in `game`.
+    ///
+    /// Everything code adds goes into the builder before the entity exists, so it lands in its
+    /// final archetype at once: the blueprint's parts, the extras, registration, and the bundles
+    /// the parts' owners build from them (`health`, `rest`, `laid`, `skill`). Only what needs the
+    /// entity's id (its held things, its timers) comes after.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the one place entities are created; registration is in the builder"
+    )]
     pub(crate) fn spawn(&mut self, mut spawn: Spawn) -> Result<Entity, BlueprintError> {
-        let entity = match spawn.source {
-            Source::Blueprint(name) => {
-                let id = self
-                    .blueprints
+        let blueprint = match spawn.source {
+            Source::Blueprint(name) => Some(
+                self.blueprints
                     .id(&name)
-                    .ok_or(BlueprintError::UnknownBlueprint(name))?;
-                self.blueprints.spawn_id(&mut self.world, id)?
-            }
-            Source::Id(id) => self.blueprints.spawn_id(&mut self.world, id)?,
+                    .ok_or(BlueprintError::UnknownBlueprint(name))?,
+            ),
+            Source::Id(id) => Some(id),
             #[cfg(any(test, feature = "testing"))]
-            Source::Blank => self.spawn_blank(),
+            Source::Blank => None,
+        };
+        let mut builder = match blueprint {
+            Some(id) => self.blueprints.builder(id)?,
+            None => hecs::EntityBuilder::new(),
         };
         // Extras go in before registration, so a `Speed` among them counts.
-        self.give_all(entity, spawn.components.build());
-        self.register(entity);
+        builder.add_bundle(spawn.components.build());
+        let mut registration = self.registration(&builder);
+        builder.add_bundle(registration.build());
         #[cfg(test)]
-        self.give_all(entity, spawn.overrides.build());
-        crate::health::start(self, entity);
-        crate::rest::start(self, entity);
-        crate::laid::start(self, entity);
-        crate::skill::start(self, entity);
+        builder.add_bundle(spawn.overrides.build());
+        let book = self.blueprints.skills();
+        if let Some(hardy) = crate::health::start(&builder, book) {
+            builder.add_bundle(hardy);
+        }
+        if let Some(budget) = crate::rest::start(&builder, book) {
+            builder.add(budget);
+        }
+        let lasts_out = crate::laid::start(&mut builder, self.now);
+        if let Some(spark) = crate::skill::start(&builder) {
+            builder.add(spark);
+        }
+        let entity = self.world.spawn(builder.build());
+
+        if let Some(id) = blueprint {
+            self.blueprints.spawn_held(&mut self.world, id, entity)?;
+            for item in holding::attached(&self.world, entity) {
+                self.register(item);
+            }
+        }
+        crate::rest::schedule(self, entity);
+        if let Some(end) = lasts_out {
+            self.timers
+                .schedule(end, crate::time::Timer::LastOut(entity));
+        }
 
         let world = &mut self.world;
         match spawn.held {
@@ -93,6 +125,25 @@ impl GameState {
         let _ = self.world.remove_one::<T>(entity);
     }
 
+    /// Replaces `entity`'s `Old` with `new` in one archetype move: a state swap (`forget` then
+    /// `give`) without the archetype in between. Without an `Old` it is a plain `give`.
+    #[expect(
+        dead_code,
+        reason = "Resolve::exchange's half; its callers come with the group slices"
+    )]
+    pub(crate) fn exchange<Old: hecs::Component, New: hecs::Component>(
+        &mut self,
+        entity: Entity,
+        new: New,
+    ) {
+        debug_assert!(self.world.contains(entity), "exchange on a gone entity");
+        if self.world.satisfies::<&Old>(entity) {
+            let _ = self.world.exchange_one::<Old, New>(entity, new);
+        } else {
+            self.give(entity, new);
+        }
+    }
+
     /// Despawns `entity` if it still exists: for what may already be gone.
     #[expect(
         clippy::disallowed_methods,
@@ -103,13 +154,88 @@ impl GameState {
             let _ = self.world.despawn(entity);
         }
     }
+}
 
-    #[cfg(any(test, feature = "testing"))]
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the blank half of GameState::spawn, which registers it"
-    )]
-    fn spawn_blank(&mut self) -> Entity {
-        self.world.spawn(())
+#[cfg(test)]
+mod tests {
+    use crate::save::parts_of;
+    use crate::spawn::Spawn;
+    use crate::state::GameState;
+
+    /// What `GameState::spawn` gives a creature, a laid thing and a player: the bundles their
+    /// owners build must add exactly what the `start` calls after spawning added.
+    #[test]
+    fn a_spawn_carries_the_same_parts_as_before_bundles() {
+        let mut state =
+            GameState::new_as(1, crate::testkit::blueprints(), Some("Duelist")).unwrap();
+        let player = state.player;
+        state.now = state.now.after(500);
+        let goblin = state.spawn(Spawn::blueprint("Goblin").at(2, 1)).unwrap();
+        let duelist = state.spawn(Spawn::blueprint("Duelist").at(4, 1)).unwrap();
+        let smoke = state.spawn(Spawn::blueprint("Smoke").at(3, 1)).unwrap();
+        let kinds = |entity| -> Vec<String> {
+            let mut kinds: Vec<String> = parts_of(&state, entity)
+                .into_iter()
+                .map(|part| {
+                    let inner = part.split([' ', ')']).next().unwrap_or_default();
+                    inner.split('(').take(2).collect::<Vec<_>>().join("(")
+                })
+                .collect();
+            kinds.sort();
+            kinds
+        };
+        // The part sets the `start` calls after spawning gave, captured before bundles: the code
+        // half (`SpawnSeq`, `Energy`, `BaseHealth`, `RestBudget`, `Spark`) on top of the data's.
+        let set = |list: &str| -> Vec<String> {
+            let mut kinds: Vec<String> = list.split(' ').map(str::to_string).collect();
+            kinds.sort();
+            kinds
+        };
+        let goblin_was = "Name(Name Appearance(Appearance Health(Health Melee(Melee Speed(Speed \
+             Body(Body Stats(Stats Morale(Morale Yields(Yields Sparks(Sparks Sleeps(Sleeps \
+             Eyes(Eyes Glimpse(Glimpse Position(Position Energy(Energy SpawnSeq(SpawnSeq \
+             Made(Made BlocksMovement Hostile TechniqueAi Rallies Opportunist Custom(Skills \
+             Custom(Attachments";
+        let duelist_was = "Name(Name Appearance(Appearance Health(Health Melee(Melee Speed(Speed \
+             Body(Body Stats(Stats SummonLimit(SummonLimit Fizzle(Fizzle \
+             ManaCasting(ManaCasting HeatCasting(HeatCasting Heat(Heat Mana(Mana \
+             Regeneration(Regeneration Hardiness(Hardiness Stamina(Stamina Eyes(Eyes \
+             Position(Position Energy(Energy SpawnSeq(SpawnSeq RestBudget(RestBudget \
+             BaseHealth(BaseHealth Made(Made Spark(Spark BlocksMovement Player Learner \
+             Opportunist Custom(Skills Custom(Attachments";
+        let smoke_was = "Name(Name Appearance(Appearance Lasts(Lasts Position(Position \
+             SpawnSeq(SpawnSeq Made(Made Obscures";
+        assert_eq!(kinds(goblin), set(goblin_was));
+        assert_eq!(kinds(duelist), set(duelist_was));
+        assert_eq!(kinds(smoke), set(smoke_was));
+        assert_eq!(
+            state
+                .part::<crate::entity::BaseHealth>(duelist)
+                .map(|b| b.0),
+            state.part::<crate::entity::Health>(duelist).map(|h| h.max),
+        );
+        assert_eq!(
+            state
+                .part::<crate::entity::RestBudget>(duelist)
+                .map(|b| b.left),
+            state
+                .part::<crate::entity::RestBudget>(player)
+                .map(|b| b.left),
+        );
+        assert_eq!(
+            state.part::<crate::entity::Lasts>(smoke).map(|l| l.start),
+            Some(state.now)
+        );
+        let seqs: Vec<u64> = [player, goblin, duelist, smoke]
+            .iter()
+            .filter_map(|&e| state.part::<crate::entity::SpawnSeq>(e).map(|s| s.0))
+            .collect();
+        assert!(
+            seqs.windows(2).all(|w| w[0] < w[1]),
+            "spawn order: {seqs:?}"
+        );
+        let timers: Vec<_> = state.timers.queue.values().copied().collect();
+        assert!(timers.contains(&crate::time::Timer::Regenerate(duelist)));
+        assert!(timers.contains(&crate::time::Timer::LastOut(smoke)));
     }
 }

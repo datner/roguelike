@@ -15,9 +15,11 @@
 # `# components` as `lines test inbound seam | members | inbound list`.
 # Needs cargo-modules (flake dev shell). `sccmap` (graphviz) cross-checks it:
 # `scripts/modgraph.sh CRATE --dot` prints the collapsed non-test DOT.
+# `--pressure` prints only the `# API pressure` section (text counts, no cargo-modules), which
+# every cut slice records in docs/plans/game-split.md's `## Measured`; the full run ends with it.
 set -euo pipefail
 
-crate="${1:?usage: scripts/modgraph.sh CRATE [--dot | --leaving MODULE]}"
+crate="${1:?usage: scripts/modgraph.sh CRATE [--dot | --leaving MODULE | --pressure]}"
 mode="${2:-}"
 set_mod="${3:-}"
 src="$crate/src"
@@ -45,6 +47,47 @@ pairs() {
     }
     { f = top($1); t = top($3); if (f != t) print f, t }'
 }
+
+# API pressure (docs/plans/game-split.md, Part access): text counts of the quiet routes around a
+# missing capability. None is a gate; each cut slice records them in `## Measured`. Text
+# approximations over non-test code unless named: a count that climbs is the signal, not its unit.
+pressure() {
+  local files tests
+  files=$(find "$src" -name '*.rs' | sort | grep -Ev '(/tests\.rs|/tests/|_tests\.rs|/testkit\.rs|/testing\.rs|/properties\.rs)$')
+  tests=$(find "$src" -name '*.rs' | sort | grep -E '(/tests\.rs|/tests/|_tests\.rs|/properties\.rs)$' || true)
+  # Non-test lines: each file up to a top-level `#[cfg(test)] mod` (tests sit last).
+  nontest() { for f in $files; do awk '/^#\[cfg\(test\)\]/ { p = NR } p && NR == p + 1 && /^(pub(\([a-z]+\))? )?mod / && !/;/ { exit } { print FILENAME ":" $0 }' "$f"; done; }
+  testlines() {
+    for f in $files; do awk '/^#\[cfg\(test\)\]/ { p = NR } p && NR == p + 1 && /^(pub(\([a-z]+\))? )?mod / && !/;/ { t = 1 } t { print FILENAME ":" $0 }' "$f"; done
+    for f in $tests; do sed "s|^|$f:|" "$f"; done
+  }
+  local apply="$src/command/apply.rs"
+  echo "# API pressure"
+  printf 'unbracketed Command arms (command/apply.rs lines `Command::X(..) =>` without bracket): %s\n' \
+    "$( [ -f "$apply" ] && { grep -E '^\s*(\| )?Command::[A-Za-z]+.*=>' "$apply" | grep -vc 'bracket' || true; } || echo 0)"
+  printf 'functions with 3+ part calls on one entity: %s\n' "$(nontest | awk -F: '
+    /^[^:]*:[[:space:]]*(pub(\([a-z]+\))? )?fn / { for (k in n) delete n[k] }
+    { line = $0; while (match(line, /\.part::<[^>]*>\([a-z_.]+\)/)) { call = substr(line, RSTART, RLENGTH); sub(/.*\(/, "", call); if (++n[call] == 3) hits++; line = substr(line, RSTART + RLENGTH) } }
+    END { print hits + 0 }')"
+  printf '|x| x.0 closures after a read: %s\n' "$(nontest | grep -E '(\.part::<|\.get::<)' | grep -cE '\|([a-z_]+)\| \1\.0\b' || true)"
+  local owners=scripts/owners.tsv clones=0 part module n
+  if [ -f "$owners" ]; then
+    while IFS=$'\t' read -r part module _; do
+      case "$part" in '' | '#'*) continue ;; esac
+      n=$(nontest | grep -v "^$src/$module\(\.rs\|/\)" | grep -E "(part|get)::<&?$part>" | grep -c '\.clone()' || true)
+      clones=$((clones + n))
+    done <"$owners"
+  fi
+  printf 'clones of an owned part outside its owner: %s\n' "$clones"
+  printf 'sorts by SpawnSeq outside core: %s\n' "$(nontest | grep -v "^$src/base/" | grep -v "^$src/state/read.rs:" | grep -E 'sort' | grep -c 'SpawnSeq' || true)"
+  printf 'owners.tsv rows whose why is an exception: %s\n' "$( [ -f "$owners" ] && { grep -v '^#' "$owners" | cut -f3 | grep -ci '^exception' || true; } || echo 0)"
+  printf 'test lines writing parts outside testkit (get::<&mut ..>): %s\n' "$(testlines | grep -c 'get::<&mut ' || true)"
+}
+
+if [ "$mode" = "--pressure" ]; then
+  pressure
+  exit 0
+fi
 
 if [ "$mode" = "--leaving" ]; then
   # `--leaving MODULE`: the module tree under src/MODULE/ is the set; one line per non-test
@@ -144,3 +187,5 @@ awk -v linesf="$tmp/lines" -v seamf="$tmp/seam" '
       printf "%d %d %d %d %d |%s |%s\n", ll, tl, inb, wl, gl, members[c], list
     }
   }' "$tmp/nt"
+echo
+pressure
