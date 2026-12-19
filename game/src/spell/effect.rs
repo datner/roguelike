@@ -76,7 +76,7 @@ pub(super) fn strike_caught(
 /// What `spell` does to each creature it damaged: its `SpellRiders`, with
 /// effect names resolved to blueprints. Read here and nowhere else.
 pub(super) fn spell_riders(state: &GameState, spell: Entity) -> Vec<Rider> {
-    let Ok(riders) = state.world.get::<&SpellRiders>(spell) else {
+    let Some(riders) = state.part::<SpellRiders>(spell) else {
         return Vec::new();
     };
     riders

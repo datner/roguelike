@@ -127,7 +127,7 @@ mod tests {
     }
 
     fn energy(state: &GameState) -> i64 {
-        state.world.get::<&Energy>(state.player).unwrap().0
+        state.part::<Energy>(state.player).unwrap().0
     }
 
     #[test]

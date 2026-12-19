@@ -48,11 +48,7 @@ impl Verb for Forfeit {
     fn ask(&self, _state: &GameState) {}
 
     fn act(self, state: &mut GameState, _action: &Action, _asked: Asked<()>) {
-        let Ok(group) = state
-            .world
-            .get::<&Offered>(self.item)
-            .map(|offered| offered.0)
-        else {
+        let Some(group) = state.part::<Offered>(self.item).map(|offered| offered.0) else {
             return;
         };
         // The one kept is a plain find from now on: dropped and taken again, it forfeits nothing.
@@ -154,7 +150,7 @@ mod tests {
         for entity in others {
             state.drop_entity(entity);
         }
-        let me = *state.world.get::<&Position>(state.player).expect("placed");
+        let me = *state.part::<Position>(state.player).expect("placed");
         let mut open = Vec::new();
         for y in 0..state.map.height {
             for x in 0..state.map.width {
@@ -196,7 +192,7 @@ mod tests {
 
     /// The player steps onto `item` and picks it up.
     fn take(state: &mut GameState, item: Entity) {
-        let at = *state.world.get::<&Position>(item).expect("lying");
+        let at = *state.part::<Position>(item).expect("lying");
         state.give(state.player, at);
         state.run(crate::verbs::PickUp(state.player).into());
     }
@@ -208,7 +204,7 @@ mod tests {
         assert_eq!(three.len(), 3);
         let names: std::collections::BTreeSet<String> = three
             .iter()
-            .map(|&e| state.world.get::<&Name>(e).expect("named").0.clone())
+            .map(|&e| state.part::<Name>(e).expect("named").0.clone())
             .collect();
         assert_eq!(names.len(), 3, "each pedestal asks for its own tag");
         let facts = crate::view::facts(&state, three[0]);
@@ -243,7 +239,7 @@ mod tests {
             .with(Offered(0))
             .carried_by(state.player)
             .make(&mut state);
-        let at = *state.world.get::<&Position>(three[0]).expect("lying");
+        let at = *state.part::<Position>(three[0]).expect("lying");
         state.run(
             crate::ranged::Throw {
                 actor: state.player,

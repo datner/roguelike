@@ -129,7 +129,7 @@ mod tests {
         let mut state = state();
         let player = state.player;
         let full = rating(&state, player);
-        let Health { current, max } = *state.world.get::<&Health>(player).unwrap();
+        let Health { current, max } = *state.part::<Health>(player).unwrap();
         state.give(
             player,
             Health {

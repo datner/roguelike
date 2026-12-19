@@ -435,13 +435,7 @@ fn simulate(
 fn deathless(state: &mut GameState, dolls: &[Entity]) {
     let pool = dolls
         .iter()
-        .filter_map(|&doll| {
-            state
-                .world
-                .get::<&Health>(doll)
-                .ok()
-                .map(|health| health.max)
-        })
+        .filter_map(|&doll| state.part::<Health>(doll).map(|health| health.max))
         .max();
     if let Some(max) = pool {
         state.give(state.player, Health { current: max, max });
@@ -450,15 +444,13 @@ fn deathless(state: &mut GameState, dolls: &[Entity]) {
 
 fn max_health(state: &GameState, creature: Entity) -> u32 {
     state
-        .world
-        .get::<&Health>(creature)
+        .part::<Health>(creature)
         .map_or(0, |health| u32::try_from(health.max).unwrap_or(0))
 }
 
 fn health(state: &GameState, creature: Entity) -> u32 {
     state
-        .world
-        .get::<&Health>(creature)
+        .part::<Health>(creature)
         .map_or(0, |health| u32::try_from(health.current).unwrap_or(0))
 }
 
@@ -510,8 +502,7 @@ fn arena(blueprints: &Blueprints, build: &Build, seed: u64) -> Result<GameState,
 fn dress(state: &mut GameState, build: &Build, level: Level) -> Result<(), String> {
     let player = state.player;
     let mut skills = state
-        .world
-        .get::<&Skills>(player)
+        .part::<Skills>(player)
         .map(|skills| (*skills).clone())
         .unwrap_or_default();
     for (name, &level) in &build.skills {
@@ -606,9 +597,8 @@ fn named_style(state: &GameState, noun: &str) -> Option<Entity> {
         .into_iter()
         .find(|&known| {
             state
-                .world
-                .get::<&crate::entity::Name>(known)
-                .is_ok_and(|name| name.0 == noun)
+                .part::<crate::entity::Name>(known)
+                .is_some_and(|name| name.0 == noun)
         })
 }
 
@@ -635,11 +625,7 @@ fn place(state: &mut GameState, scenario: &Scenario) -> Result<Vec<Entity>, Stri
 }
 
 fn position(state: &GameState, entity: Entity) -> Option<(i32, i32)> {
-    state
-        .world
-        .get::<&Position>(entity)
-        .ok()
-        .map(|pos| (pos.x, pos.y))
+    state.part::<Position>(entity).map(|pos| (pos.x, pos.y))
 }
 
 /// The doll closest to the player; the first placed on a tie.
@@ -708,9 +694,8 @@ fn named(state: &GameState, things: Vec<Entity>, blueprint: &str) -> Option<Enti
     let noun = noun(state, blueprint)?;
     things.into_iter().find(|&thing| {
         state
-            .world
-            .get::<&crate::entity::Name>(thing)
-            .is_ok_and(|name| name.0 == noun)
+            .part::<crate::entity::Name>(thing)
+            .is_some_and(|name| name.0 == noun)
     })
 }
 
@@ -732,8 +717,7 @@ fn tally(run: &mut Run, effects: &[Fx]) {
 
 fn lost(state: &GameState, doll: Entity) -> i64 {
     state
-        .world
-        .get::<&Health>(doll)
+        .part::<Health>(doll)
         .map_or(0, |health| i64::from(health.max - health.current))
 }
 
@@ -1026,7 +1010,7 @@ mod tests {
     }
 
     fn skills_of(state: &GameState) -> Vec<(skill::SkillId, u32)> {
-        state.world.get::<&Skills>(state.player).unwrap().0.clone()
+        state.part::<Skills>(state.player).unwrap().0.clone()
     }
 
     #[test]
@@ -1379,7 +1363,7 @@ mod tests {
         );
         let held: Vec<String> = equipment::equipped(&state.world, player)
             .into_iter()
-            .map(|(item, _)| state.world.get::<&Name>(item).unwrap().0.clone())
+            .map(|(item, _)| state.part::<Name>(item).unwrap().0.clone())
             .collect();
         let kit: Vec<&str> = origin
             .equipment

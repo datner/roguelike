@@ -132,7 +132,7 @@ pub(crate) fn thriving(state: &GameState, creature: Entity, skill: SkillId) -> u
     };
     followed(&state.world, creature)
         .into_iter()
-        .filter_map(|style| state.world.get::<&Style>(style).ok().map(|s| (*s).clone()))
+        .filter_map(|style| state.part::<Style>(style).map(|s| (*s).clone()))
         .filter(|style| style.skill == skill)
         .flat_map(|style| style.thrives)
         .filter(|(key, _)| *key == phase.key)
@@ -272,12 +272,11 @@ pub(crate) fn invent(state: &mut GameState, learner: Entity) {
     let inventions: Vec<(String, BlueprintId)> = followed(&state.world, learner)
         .into_iter()
         .filter_map(|thing| {
-            let style = state.world.get::<&Style>(thing).ok()?;
+            let style = state.part::<Style>(thing)?;
             let level = skill::level(skill::xp(&state.world, learner, style.skill));
             let name = state
-                .world
-                .get::<&crate::entity::Name>(thing)
-                .map_or_else(|_| "your style".to_string(), |name| name.0.clone());
+                .part::<crate::entity::Name>(thing)
+                .map_or_else(|| "your style".to_string(), |name| name.0.clone());
             Some(
                 style
                     .invents
@@ -598,15 +597,14 @@ pub(crate) fn follow(state: &mut GameState, actor: Entity, style: Entity) {
     if !known(&state.world, actor).contains(&style) {
         return;
     }
-    let domains = match state.world.get::<&Style>(style) {
-        Ok(taken) => taken.domains.clone(),
-        Err(_) => return,
+    let domains = match state.part::<Style>(style) {
+        Some(taken) => taken.domains.clone(),
+        None => return,
     };
     for other in followed(&state.world, actor) {
         let clashes = state
-            .world
-            .get::<&Style>(other)
-            .is_ok_and(|s| s.domains.iter().any(|d| domains.contains(d)));
+            .part::<Style>(other)
+            .is_some_and(|s| s.domains.iter().any(|d| domains.contains(d)));
         if clashes {
             set_aside(state, actor, other);
         }
@@ -908,7 +906,7 @@ mod tests {
         take_up(&mut state, "fencing");
         let player = state.player;
         let ev = dodged(&state, goblin, player);
-        let health = |state: &GameState| state.world.get::<&Health>(goblin).unwrap().current;
+        let health = |state: &GameState| state.part::<Health>(goblin).unwrap().current;
         let before = health(&state);
         let _ = dispatch(&mut state, player, Side::On, ev);
         crate::command::apply_commands(&mut state);
@@ -944,7 +942,7 @@ mod tests {
             .hostile()
             .at(8, 1)
             .make(&mut state);
-        let health = |state: &GameState| state.world.get::<&Health>(archer).unwrap().current;
+        let health = |state: &GameState| state.part::<Health>(archer).unwrap().current;
         let before = health(&state);
         let ev = dodged(&state, archer, player);
         let _ = dispatch(&mut state, player, Side::On, ev);
@@ -965,7 +963,7 @@ mod tests {
             .set(fencing, skill::xp_for(5));
         // Something in the other hand: the strike no longer follows fencing.
         thing("buckler").equipped_on(player, 4).make(&mut state);
-        let before = state.world.get::<&Health>(goblin).unwrap().current;
+        let before = state.part::<Health>(goblin).unwrap().current;
         let ev = dodged(&state, goblin, player);
         let _ = dispatch(&mut state, player, Side::On, ev);
         assert!(state.commands.is_empty(), "nothing set off");
@@ -1005,7 +1003,7 @@ mod tests {
         for (level, still, outnumbered) in [(1, true, 1), (0, true, 2), (1, false, 2)] {
             let mut state = holder(level);
             let player = state.player;
-            let at = *state.world.get::<&crate::entity::Position>(player).unwrap();
+            let at = *state.part::<crate::entity::Position>(player).unwrap();
             for (dx, dy) in [(1, 0), (0, 1), (1, 1)] {
                 thing("goblin")
                     .health(10)
@@ -1034,11 +1032,11 @@ mod tests {
             let mut state = holder(level);
             let player = state.player;
             let goblin = goblin(&mut state);
-            let from = *state.world.get::<&crate::entity::Position>(goblin).unwrap();
+            let from = *state.part::<crate::entity::Position>(goblin).unwrap();
             let ev = blocked(&state, goblin, player);
             let _ = dispatch(&mut state, player, Side::On, ev);
             crate::command::apply_commands(&mut state);
-            let now = *state.world.get::<&crate::entity::Position>(goblin).unwrap();
+            let now = *state.part::<crate::entity::Position>(goblin).unwrap();
             assert_eq!(now.x, from.x + i32::from(shoved), "level {level}");
         }
     }
@@ -1231,7 +1229,7 @@ mod tests {
         ev.verb.via = Some(focus);
         let _ = dispatch(&mut state, player, Side::On, ev);
         crate::command::apply_commands(&mut state);
-        let health = |state: &GameState| state.world.get::<&Health>(goblin).unwrap().current;
+        let health = |state: &GameState| state.part::<Health>(goblin).unwrap().current;
         let before = health(&state);
         assert!(state.commands.is_empty(), "nothing set off");
         let ev = dodged(&state, goblin, player);
@@ -1275,7 +1273,7 @@ mod tests {
             .projectile(2, 2, &[crate::entity::DamageTypeId::PIERCING], 0)
             .make(&mut state);
         crate::holding::stow(&mut state.world, bow, arrow);
-        let before = state.world.get::<&Health>(archer).unwrap().current;
+        let before = state.part::<Health>(archer).unwrap().current;
         // The shot is a real bracketed `Strike`, perfectly dodged: the riposte
         // hears it and answers none, because it flew.
         #[derive(Clone, Copy)]
@@ -1328,7 +1326,7 @@ mod tests {
         let player = state.player;
         let fencing = state.blueprints.skills().id("Fencing").unwrap();
         let mut skills = {
-            let held = state.world.get::<&Skills>(player).unwrap();
+            let held = state.part::<Skills>(player).unwrap();
             (*held).clone()
         };
         skills.set(fencing, skill::xp_for(5));
@@ -1337,7 +1335,7 @@ mod tests {
         // The goblin fences too: the player's hands, a rapier in one, the style
         // followed.
         let body = {
-            let held = state.world.get::<&crate::entity::Body>(player).unwrap();
+            let held = state.part::<crate::entity::Body>(player).unwrap();
             (*held).clone()
         };
         state.world.insert_one(goblin, body).unwrap();

@@ -4,7 +4,7 @@ use crate::state::tests::bare_state;
 use crate::testkit::{see_everything, thing};
 
 fn health(state: &GameState, who: Entity) -> i32 {
-    state.world.get::<&Health>(who).unwrap().current
+    state.part::<Health>(who).unwrap().current
 }
 
 fn creature(state: &mut GameState, at: (i32, i32), hostile: bool) -> Entity {

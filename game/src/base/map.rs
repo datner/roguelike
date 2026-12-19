@@ -230,10 +230,7 @@ pub(crate) mod tests {
             actor: state.player,
             dir: crate::Dir::E,
         }));
-        let at = state
-            .world
-            .get::<&crate::entity::Position>(state.player)
-            .unwrap();
+        let at = state.part::<crate::entity::Position>(state.player).unwrap();
         assert_eq!((at.x, at.y), (1, 1));
     }
 

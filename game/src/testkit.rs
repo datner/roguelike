@@ -572,7 +572,7 @@ mod tests {
     }
 
     fn health(state: &GameState, who: Entity) -> i32 {
-        state.world.get::<&Health>(who).expect("has health").current
+        state.part::<Health>(who).expect("has health").current
     }
 
     /// `attacker`'s plain blow at `target`, as `combat::blow` builds it.
@@ -766,7 +766,7 @@ mod tests {
             .into(),
         );
 
-        let at = *state.world.get::<&Position>(player).expect("it lives");
+        let at = *state.part::<Position>(player).expect("it lives");
         assert_eq!((at.x, at.y), (2, 1), "the lava did not block the step");
         assert!(health(&state, player) < before, "the lava struck the mover");
         assert_eq!(*reaches.borrow(), [Some(Reach::Place)]);

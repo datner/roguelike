@@ -36,7 +36,7 @@ fn goblin(state: &mut GameState, x: i32) -> Entity {
 }
 
 fn health(state: &GameState, who: Entity) -> i32 {
-    state.world.get::<&Health>(who).unwrap().current
+    state.part::<Health>(who).unwrap().current
 }
 
 fn cast_at(state: &mut GameState, spell: Entity, at: (i32, i32)) {
@@ -245,7 +245,7 @@ fn a_lance_into_an_opening_pays_it_then_opens_the_creature_again() {
     let (mut state, lance) = real_lance();
     let target = sturdy(&mut state, 3);
     let old = crate::testkit::open(&mut state, target);
-    let min = state.world.get::<&SpellDamage>(lance).unwrap().min;
+    let min = state.part::<SpellDamage>(lance).unwrap().min;
     cast_at(&mut state, lance, (2, 1));
     let pct = i32::try_from(crate::testkit::OPEN_PCT).unwrap();
     assert!(
@@ -304,7 +304,7 @@ fn casting_recharges_the_spell_for_power_times_the_rate() {
     goblin(&mut state, 3);
     let before = state.now;
     cast_at(&mut state, spell, (3, 1));
-    let recharging = *state.world.get::<&Recharging>(spell).unwrap();
+    let recharging = *state.part::<Recharging>(spell).unwrap();
     assert_eq!(recharging.0.start, before);
     assert_eq!(recharging.0.duration, 2 * TICKS_PER_POWER);
 }
@@ -779,7 +779,7 @@ fn stoker() -> (GameState, Entity) {
 }
 
 fn heat(state: &GameState) -> u32 {
-    let heat = *state.world.get::<&Heat>(state.player).unwrap();
+    let heat = *state.part::<Heat>(state.player).unwrap();
     heat.current(state.now)
 }
 
@@ -1165,10 +1165,7 @@ fn a_summoning_calls_creatures_beside_the_spot_on_the_casters_side() {
     assert_eq!(ranged::distance((4, 4), position_of(&state, wolves[1])), 1);
     assert!(!side::enemies(&state.world, player, wolves[0]));
     assert_eq!(last_log(&state), "The spirit wolf appears.");
-    let held = *state
-        .world
-        .get::<&Timed>(binding(&state, wolves[0]))
-        .unwrap();
+    let held = *state.part::<Timed>(binding(&state, wolves[0])).unwrap();
     assert_eq!(held.duration, LIFETIME);
 }
 

@@ -100,7 +100,7 @@ impl Verb for Damage {
             opened,
             ..
         } = cause
-            && let Ok(health) = state.world.get::<&Health>(target).map(|health| *health)
+            && let Some(health) = state.part::<Health>(target).map(|health| *health)
         {
             fx::strike(
                 state,
@@ -118,7 +118,7 @@ impl Verb for Damage {
         };
         if let Some((graze, opened)) = hit
             && state.world.satisfies::<&Ripples>(target)
-            && let Ok(health) = state.world.get::<&Health>(target).map(|health| *health)
+            && let Some(health) = state.part::<Health>(target).map(|health| *health)
         {
             let weight = fx::weigh(dealt, health, graze, opened);
             fx::at(state, target, |at| Fx::Ripple { at, weight });
@@ -197,18 +197,12 @@ fn harm_line(
         } => Some(by(attacker, wielded_name(state, attacker), types)),
         DamageCause::Ranged { attacker, types } => Some(by(attacker, "shot".to_string(), types)),
         DamageCause::Spell { caster, types } => Some(by(caster, "spell".to_string(), types)),
-        DamageCause::Effect { effect } => {
-            state
-                .world
-                .get::<&crate::entity::Verb>(effect)
-                .ok()
-                .map(|verb| {
-                    (
-                        format!("{} {}", victim.noun(), victim.verb(&verb.word)),
-                        dealt,
-                    )
-                })
-        }
+        DamageCause::Effect { effect } => state.part::<crate::entity::Verb>(effect).map(|verb| {
+            (
+                format!("{} {}", victim.noun(), victim.verb(&verb.word)),
+                dealt,
+            )
+        }),
         DamageCause::Fall => None,
     };
     let blocked = if blocked > 0 {
@@ -239,7 +233,7 @@ fn wielded_name(state: &GameState, attacker: Entity) -> String {
     crate::equipment::equipped(&state.world, attacker)
         .into_iter()
         .find(|&(item, _)| state.world.satisfies::<&crate::entity::Weapon>(item))
-        .and_then(|(item, _)| state.world.get::<&crate::entity::Name>(item).ok())
+        .and_then(|(item, _)| state.part::<crate::entity::Name>(item))
         .map_or_else(|| "blow".to_string(), |name| name.0.clone())
 }
 
@@ -252,9 +246,8 @@ fn hurt_by(state: &GameState, cause: DamageCause) -> String {
         DamageCause::Ranged { attacker, .. } => of(attacker, "shot"),
         DamageCause::Spell { caster, .. } => of(caster, "spell"),
         DamageCause::Effect { effect } => state
-            .world
-            .get::<&crate::entity::Name>(effect)
-            .map_or_else(|_| "something".to_string(), |name| name.0.clone()),
+            .part::<crate::entity::Name>(effect)
+            .map_or_else(|| "something".to_string(), |name| name.0.clone()),
         DamageCause::Fall => "the fall into the chasm".to_string(),
     }
 }

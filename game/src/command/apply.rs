@@ -150,9 +150,7 @@ pub(crate) fn bracket<V: Verb>(state: &mut GameState, verb: V, cause: Option<Cau
 fn log_stamp(state: &GameState, action: &Action) -> crate::state::Stamp {
     let glyph = |entity: Entity| {
         state
-            .world
-            .get::<&Appearance>(entity)
-            .ok()
+            .part::<Appearance>(entity)
             .map(|look| (look.glyph, look.fg))
     };
     let root = state.turn.root(action.id);

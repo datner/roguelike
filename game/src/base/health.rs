@@ -180,7 +180,7 @@ mod tests {
     }
 
     fn health(state: &GameState) -> (i32, i32) {
-        let health = *state.world.get::<&Health>(state.player).unwrap();
+        let health = *state.part::<Health>(state.player).unwrap();
         (health.current, health.max)
     }
 
@@ -240,7 +240,7 @@ mod tests {
             .into(),
         );
         assert!(toughness_xp(&state) > 0);
-        let owed = state.world.get::<&Wounds>(player).unwrap().owed;
+        let owed = state.part::<Wounds>(player).unwrap().owed;
         assert!(owed > 0 && owed <= 8, "the fall is no wound: {owed}");
     }
 
@@ -321,8 +321,8 @@ mod tests {
         let mut state = bare_state_with(data());
         let player = state.player;
         state.world.get::<&mut Health>(player).unwrap().current = 10;
-        let base = state.world.get::<&BaseHealth>(player).unwrap().0;
-        let per_level = state.world.get::<&Hardiness>(player).unwrap().per_level;
+        let base = state.part::<BaseHealth>(player).unwrap().0;
+        let per_level = state.part::<Hardiness>(player).unwrap().per_level;
         let core = state.blueprints.skills().core().unwrap();
         let mut skills = Skills::default();
         skills.set(core.toughness, skill::xp_for(3));

@@ -27,10 +27,9 @@ pub(crate) struct ClimbDown {
 fn refusal(state: &GameState, actor: Entity) -> Option<ReasonId> {
     let reasons = state.blueprints.reasons();
     let beside = state
-        .world
-        .get::<&Position>(actor)
+        .part::<Position>(actor)
         .map(|at| (at.x, at.y))
-        .is_ok_and(|(x, y)| {
+        .is_some_and(|(x, y)| {
             (-1..=1)
                 .any(|dy| (-1..=1).any(|dx| state.map.get(x + dx, y + dy) == Some(&Tile::Chasm)))
         });
@@ -125,7 +124,7 @@ mod tests {
     /// and a rope in the pack.
     fn beside_a_chasm() -> (GameState, Entity) {
         let mut state = GameState::new(9, test_blueprints()).unwrap();
-        let at = *state.world.get::<&Position>(state.player).unwrap();
+        let at = *state.part::<Position>(state.player).unwrap();
         state.map.set(at.x + 1, at.y, Tile::Chasm);
         let rope = rope(&mut state);
         (state, rope)
@@ -133,7 +132,7 @@ mod tests {
 
     /// A goblin west of the player that strikes whoever turns from it.
     fn goblin_beside(state: &mut GameState) -> Entity {
-        let at = *state.world.get::<&Position>(state.player).unwrap();
+        let at = *state.part::<Position>(state.player).unwrap();
         state.map.set(at.x - 1, at.y, Tile::Floor);
         let goblin = thing("goblin")
             .health(100)
@@ -223,7 +222,7 @@ mod tests {
         let (mut state, rope) = beside_a_chasm();
         goblin_beside(&mut state);
         let player = state.player;
-        let health = state.world.get::<&Health>(player).unwrap().current;
+        let health = state.part::<Health>(player).unwrap().current;
         state.run(
             ClimbDown {
                 actor: player,

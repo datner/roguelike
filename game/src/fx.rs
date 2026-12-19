@@ -171,9 +171,8 @@ pub fn take_fx(state: &mut GameState) -> Vec<Fx> {
 /// Records an effect at `entity`'s tile, if the player sees it: the
 /// effects show no more than the log and the map do.
 pub(crate) fn at(state: &mut GameState, entity: Entity, fx: impl FnOnce((i32, i32)) -> Fx) {
-    let Ok(at) = state
-        .world
-        .get::<&Position>(entity)
+    let Some(at) = state
+        .part::<Position>(entity)
         .map(|position| (position.x, position.y))
     else {
         return;
@@ -201,7 +200,7 @@ pub(crate) fn moved(
     if from == to || !(seen(state, from) || seen(state, to)) {
         return;
     }
-    if let Ok(who) = state.world.get::<&SpawnSeq>(entity).map(|who| *who) {
+    if let Some(who) = state.part::<SpawnSeq>(entity).map(|who| *who) {
         state.fx.push(Fx::Move { who, from, to, how });
     }
 }
@@ -215,7 +214,7 @@ pub(crate) fn strike(state: &mut GameState, attacker: Entity, target: Entity, we
     ) else {
         return;
     };
-    let seq = |entity| state.world.get::<&SpawnSeq>(entity).ok().map(|who| *who);
+    let seq = |entity| state.part::<SpawnSeq>(entity).map(|who| *who);
     let (Some(who), Some(whom)) = (seq(attacker), seq(target)) else {
         return;
     };
@@ -300,11 +299,7 @@ fn bearing(from: (i32, i32), to: (i32, i32)) -> &'static str {
 /// The player's `SpawnSeq`: which effects are the player's own, so a frontend
 /// can play the player's blows before the creatures'.
 pub fn player(state: &GameState) -> Option<SpawnSeq> {
-    state
-        .world
-        .get::<&SpawnSeq>(state.player)
-        .ok()
-        .map(|who| *who)
+    state.part::<SpawnSeq>(state.player).map(|who| *who)
 }
 
 /// The player's tile: where a frontend hears what the effects say from.
@@ -321,7 +316,7 @@ pub(crate) fn died(state: &mut GameState, entity: Entity) {
     let Some(at) = crate::ranged::position(state, entity) else {
         return;
     };
-    let Ok(who) = state.world.get::<&SpawnSeq>(entity).map(|who| *who) else {
+    let Some(who) = state.part::<SpawnSeq>(entity).map(|who| *who) else {
         return;
     };
     if !seen(state, at) {
@@ -401,7 +396,7 @@ mod tests {
     fn a_step_is_one_move_with_its_ends_and_an_unseen_one_is_nothing() {
         let mut state = bare_state();
         let player = state.player;
-        let who = *state.world.get::<&SpawnSeq>(player).unwrap();
+        let who = *state.part::<SpawnSeq>(player).unwrap();
         state.memory.visible.set(1, 1, true);
         state.run(Command::from(Move {
             actor: player,

@@ -86,7 +86,7 @@ fn a_weak_hit_never_heals() {
 }
 
 fn health(state: &GameState, entity: Entity) -> i32 {
-    state.world.get::<&Health>(entity).unwrap().current
+    state.part::<Health>(entity).unwrap().current
 }
 
 fn armored_dummy(state: &mut GameState, av: i32) -> (Entity, Entity) {

@@ -49,7 +49,7 @@ fn odds_with(hit_bp: u32, perfect_bp: u32, graze_bp: u32, deflector: Option<Enti
 /// only that attack's lines.
 fn attack_until(state: &mut GameState, target: Entity, marker: &str) -> i32 {
     for _ in 0..500 {
-        let before = state.world.get::<&Health>(target).unwrap().current;
+        let before = state.part::<Health>(target).unwrap().current;
         state.log = MessageLog::default();
         state.run(
             Attack {
@@ -63,7 +63,7 @@ fn attack_until(state: &mut GameState, target: Entity, marker: &str) -> i32 {
             .recent(usize::MAX)
             .any(|line| line.contains(marker))
         {
-            return before - state.world.get::<&Health>(target).unwrap().current;
+            return before - state.part::<Health>(target).unwrap().current;
         }
     }
     panic!("never saw {marker:?}");
@@ -249,12 +249,12 @@ fn reeling_effects(state: &GameState, who: Entity) -> usize {
 
 /// One plain bump at `goblin` and what it did to it.
 fn bump_loss(state: &mut GameState, goblin: Entity) -> (Outcome, i32) {
-    let before = state.world.get::<&Health>(goblin).unwrap().current;
+    let before = state.part::<Health>(goblin).unwrap().current;
     let player = state.player;
     let mods = BlowMods::bump(&state.world, player);
     let outcome = blow(state, player, goblin, &mods, None, None).unwrap();
     crate::command::apply_commands(state);
-    let after = state.world.get::<&Health>(goblin).unwrap().current;
+    let after = state.part::<Health>(goblin).unwrap().current;
     (outcome, before - after)
 }
 
@@ -289,13 +289,7 @@ fn re_applying_off_balance_renews_its_time() {
     let reeling = state.blueprints.id("OffBalance").unwrap();
     crate::effect::apply_effect(&mut state, goblin, reeling, None);
     let effect = crate::effect::openings(&state.world, goblin, state.now)[0];
-    let end = |state: &GameState| {
-        state
-            .world
-            .get::<&crate::entity::Timed>(effect)
-            .unwrap()
-            .end()
-    };
+    let end = |state: &GameState| state.part::<crate::entity::Timed>(effect).unwrap().end();
     let first = end(&state);
     state.now = crate::time::Tick(state.now.0 + 100);
     crate::effect::apply_effect(&mut state, goblin, reeling, None);
@@ -357,7 +351,7 @@ fn a_hostile_hits_an_open_player_for_sure() {
     let mut mods = BlowMods::bump(&state.world, goblin);
     mods.accuracy = -1_000;
     crate::testkit::open(&mut state, player);
-    let before = state.world.get::<&Health>(player).unwrap().current;
+    let before = state.part::<Health>(player).unwrap().current;
     assert_eq!(
         blow(&mut state, goblin, player, &mods, None, None),
         Some(Outcome::Hit)

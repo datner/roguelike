@@ -35,9 +35,7 @@ pub struct Underfoot {
 /// Where the player stands and what is around them; see `Underfoot`.
 pub fn underfoot(state: &GameState) -> Underfoot {
     let at = state
-        .world
-        .get::<&crate::entity::Position>(state.player)
-        .ok()
+        .part::<crate::entity::Position>(state.player)
         .map(|pos| (pos.x, pos.y));
     let tile = at.and_then(|(x, y)| state.map.get(x, y));
     let at_camp = matches!(state.place, crate::dive::Place::Camp);
@@ -661,7 +659,7 @@ pub struct SkillView {
 /// order. Weightless tags are left out.
 pub fn skills(state: &GameState) -> Vec<SkillView> {
     let book = state.blueprints.skills();
-    let Ok(learned) = state.world.get::<&Skills>(state.player) else {
+    let Some(learned) = state.part::<Skills>(state.player) else {
         return Vec::new();
     };
     let mut views: Vec<(Domain, SkillId, SkillView)> = learned

@@ -101,7 +101,7 @@ pub(crate) fn name(world: &World, technique: Entity) -> String {
 /// creature is no step, so it is never warned; a swap with your own summon
 /// is. The frontend's flow decides what a warning does.
 pub fn step_warning(state: &GameState, dir: crate::input::Dir) -> Option<&'static str> {
-    let at = *state.world.get::<&Position>(state.player).ok()?;
+    let at = *state.part::<Position>(state.player)?;
     let (dx, dy) = dir.delta();
     let to = (at.x + dx, at.y + dy);
     if crate::command::fightable_at(state, state.player, to) {

@@ -41,7 +41,7 @@ fn strike(state: &GameState, target: Entity) -> Strike {
 }
 
 fn health(state: &GameState, who: Entity) -> i32 {
-    state.world.get::<&Health>(who).unwrap().current
+    state.part::<Health>(who).unwrap().current
 }
 
 #[test]

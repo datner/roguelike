@@ -561,9 +561,9 @@ mod tests {
     fn a_staff_found_in_the_embers_is_a_pyromancy_focus() {
         let mut state = embers(1, false);
         let staff = found(&mut state, &here(), None, &[], (3, 3)).expect("a staff");
-        let school = state.world.get::<&Focus>(staff).expect("a focus").school;
+        let school = state.part::<Focus>(staff).expect("a focus").school;
         assert_eq!(school, School::Pyromancy);
-        let at = *state.world.get::<&Position>(staff).expect("lies somewhere");
+        let at = *state.part::<Position>(staff).expect("lies somewhere");
         assert_eq!((at.x, at.y), (3, 3));
     }
 
@@ -591,8 +591,8 @@ mod tests {
                     let at = (2 + n, 2);
                     let found = found(&mut state, &here(), None, &[], at);
                     found.map(|e| {
-                        let focus = state.world.get::<&Focus>(e).ok().map(|f| f.school);
-                        (state.world.get::<&Name>(e).map(|n| n.0.clone()).ok(), focus)
+                        let focus = state.part::<Focus>(e).map(|f| f.school);
+                        (state.part::<Name>(e).map(|n| n.0.clone()), focus)
                     })
                 })
                 .collect::<Vec<_>>()

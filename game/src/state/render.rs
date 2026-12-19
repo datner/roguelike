@@ -224,7 +224,7 @@ fn creature_cell(
 
 /// What `entity` draws as now, for an effect that outlives it (a death).
 pub(crate) fn glyph_of(state: &GameState, entity: Entity) -> Option<Cell> {
-    let look = state.world.get::<&Appearance>(entity).ok()?;
+    let look = state.part::<Appearance>(entity)?;
     let asleep = state.world.satisfies::<&crate::entity::Dozing>(entity);
     Some(creature_cell(
         &look,

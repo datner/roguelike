@@ -132,8 +132,7 @@ pub(crate) fn submit(state: &mut GameState, command: Command) -> bool {
     let turn = state.fx.len();
     let health_of = |state: &GameState| {
         state
-            .world
-            .get::<&crate::entity::Health>(state.player)
+            .part::<crate::entity::Health>(state.player)
             .map_or(0, |health| health.current)
     };
     let health = health_of(state);
@@ -194,7 +193,7 @@ fn next_ready(state: &GameState) -> Option<Entity> {
 }
 
 fn energy(state: &GameState, actor: Entity) -> Option<i64> {
-    state.world.get::<&Energy>(actor).ok().map(|e| e.0)
+    state.part::<Energy>(actor).map(|e| e.0)
 }
 
 fn act(state: &mut GameState, actor: Entity) {

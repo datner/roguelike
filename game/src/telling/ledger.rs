@@ -187,11 +187,8 @@ fn distance(a: (i32, i32), b: (i32, i32)) -> i32 {
     (a.0 - b.0).abs().max((a.1 - b.1).abs())
 }
 
-fn at(world: &World, entity: Entity) -> Option<(i32, i32)> {
-    world
-        .get::<&Position>(entity)
-        .ok()
-        .map(|pos| (pos.x, pos.y))
+fn at(state: &GameState, entity: Entity) -> Option<(i32, i32)> {
+    state.part::<Position>(entity).map(|pos| (pos.x, pos.y))
 }
 
 fn who(state: &GameState, entity: Entity) -> Who {
@@ -251,8 +248,8 @@ pub(crate) fn pools(state: &GameState) -> Pools {
     }
 }
 
-fn health(world: &World, entity: Entity) -> Option<Health> {
-    world.get::<&Health>(entity).ok().map(|health| *health)
+fn health(state: &GameState, entity: Entity) -> Option<Health> {
+    state.part::<Health>(entity).map(|health| *health)
 }
 
 /// Hostiles the player can see, with their places.
@@ -283,8 +280,8 @@ fn ledger_mut(state: &mut GameState) -> Option<hecs::RefMut<'_, Ledger>> {
 
 fn begin(state: &GameState, foes: &[(u64, (i32, i32))]) -> Option<FightStart> {
     let player = state.player;
-    let here = at(&state.world, player)?;
-    let health = health(&state.world, player)?;
+    let here = at(state, player)?;
+    let health = health(state, player)?;
     Some(FightStart {
         turn: state.now.turn(),
         health: health.current,
@@ -336,7 +333,7 @@ pub(crate) fn blow(
         odds: Some(odds_bp / 100),
         landed,
         damage: 0,
-        distance: match (at(&state.world, attacker), at(&state.world, target)) {
+        distance: match (at(state, attacker), at(state, target)) {
             (Some(a), Some(b)) => distance(a, b),
             _ => 0,
         },
@@ -365,18 +362,15 @@ pub(crate) fn damage(state: &mut GameState, target: Entity, dealt: i32, cause: D
     // when it is gone; an effect with none is the world's own.
     let given = match cause {
         DamageCause::Effect { effect } => state
-            .world
-            .get::<&Giver>(effect)
-            .ok()
+            .part::<Giver>(effect)
             .map(|giver| (giver.seq, giver.name.clone())),
         _ => None,
     };
     let player = state.player;
     let giver_is_player = given.as_ref().is_some_and(|(seq, _)| {
         state
-            .world
-            .get::<&SpawnSeq>(player)
-            .is_ok_and(|own| own.0 == *seq)
+            .part::<SpawnSeq>(player)
+            .is_some_and(|own| own.0 == *seq)
     });
     if target != player && source != Some(player) && !giver_is_player {
         return;
@@ -393,12 +387,7 @@ pub(crate) fn damage(state: &mut GameState, target: Entity, dealt: i32, cause: D
     };
     let struck = who(state, target);
     let distance = source
-        .and_then(|source| {
-            Some(distance(
-                at(&state.world, source)?,
-                at(&state.world, target)?,
-            ))
-        })
+        .and_then(|source| Some(distance(at(state, source)?, at(state, target)?)))
         .unwrap_or(0);
     let turn = state.now.turn();
     let start = begin(state, &foes_in_view(state));
@@ -438,10 +427,10 @@ pub(crate) fn damage(state: &mut GameState, target: Entity, dealt: i32, cause: D
 /// the wear tally.
 pub(crate) fn keep(state: &mut GameState) {
     let player = state.player;
-    let Some(here) = at(&state.world, player) else {
+    let Some(here) = at(state, player) else {
         return;
     };
-    let Some(health) = health(&state.world, player) else {
+    let Some(health) = health(state, player) else {
         return;
     };
     let foes = foes_in_view(state);
@@ -458,7 +447,7 @@ pub(crate) fn keep(state: &mut GameState) {
                     .all(|&(_, foe)| distance(to, foe) > distance(from, foe))
         })
     };
-    let Ok(previous) = state.world.get::<&Ledger>(player).map(|ledger| ledger.at) else {
+    let Some(previous) = state.part::<Ledger>(player).map(|ledger| ledger.at) else {
         return;
     };
     let stepped = previous.filter(|&from| from != here);
@@ -529,7 +518,7 @@ pub(crate) fn arrive(state: &mut GameState) {
     let crate::dive::Place::Floor { dungeon, floor, .. } = state.place.clone() else {
         return;
     };
-    let Some(health) = health(&state.world, state.player) else {
+    let Some(health) = health(state, state.player) else {
         return;
     };
     let pools = pools(state);

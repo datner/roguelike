@@ -574,9 +574,7 @@ fn to_chokepoint(state: &mut GameState) -> bool {
 /// An armour piece's weight, if it is one.
 fn armour_of(state: &GameState, item: Entity) -> Option<i32> {
     state
-        .world
-        .get::<&crate::damage_type::Armor>(item)
-        .ok()
+        .part::<crate::damage_type::Armor>(item)
         .map(|armor| armor.weight())
 }
 
@@ -584,9 +582,7 @@ fn armour_of(state: &GameState, item: Entity) -> Option<i32> {
 /// doll rows are not at hand inside one dive.
 fn weapon_of(state: &GameState, item: Entity) -> Option<i32> {
     state
-        .world
-        .get::<&crate::entity::Weapon>(item)
-        .ok()
+        .part::<crate::entity::Weapon>(item)
         .map(|weapon| weapon.min + weapon.max)
 }
 
@@ -610,9 +606,8 @@ fn equip_better(state: &mut GameState, build: &Build) -> bool {
             return false;
         };
         let trained = state
-            .world
-            .get::<&crate::entity::Trains>(item)
-            .is_ok_and(|trains| {
+            .part::<crate::entity::Trains>(item)
+            .is_some_and(|trains| {
                 !trains.0.is_empty()
                     && trains
                         .0
@@ -794,9 +789,8 @@ fn makes_an_opening(state: &GameState, act: &Act) -> bool {
         return false;
     };
     state
-        .world
-        .get::<&crate::entity::Technique>(technique)
-        .is_ok_and(|technique| {
+        .part::<crate::entity::Technique>(technique)
+        .is_some_and(|technique| {
             technique.riders.iter().any(|rider| match rider {
                 crate::entity::Rider::Shove { .. } => true,
                 crate::entity::Rider::Effect(id) => state
@@ -1036,7 +1030,7 @@ fn nearest_enemy(state: &GameState, ignored: &[Entity]) -> Option<Entity> {
                 )
         })
         .filter_map(|(entity, pos)| {
-            let seq = *state.world.get::<&crate::entity::SpawnSeq>(entity).ok()?;
+            let seq = *state.part::<crate::entity::SpawnSeq>(entity)?;
             Some((crate::ranged::distance(from, (pos.x, pos.y)), seq, entity))
         })
         .collect();
@@ -1046,9 +1040,8 @@ fn nearest_enemy(state: &GameState, ignored: &[Entity]) -> Option<Entity> {
 
 fn below_half(state: &GameState) -> bool {
     state
-        .world
-        .get::<&crate::entity::Health>(state.player)
-        .is_ok_and(|health| health.current * 2 < health.max)
+        .part::<crate::entity::Health>(state.player)
+        .is_some_and(|health| health.current * 2 < health.max)
 }
 
 fn at_the_bottom(state: &GameState) -> bool {
@@ -1067,23 +1060,18 @@ fn on_stairs_down(state: &GameState) -> bool {
 }
 
 fn noun(state: &GameState, entity: Entity) -> Option<String> {
-    state
-        .world
-        .get::<&Name>(entity)
-        .ok()
-        .map(|name| name.0.clone())
+    state.part::<Name>(entity).map(|name| name.0.clone())
 }
 
 /// Sparks the player's meter has fired so far.
 fn sparks(state: &GameState) -> u32 {
     state
-        .world
-        .get::<&crate::entity::Spark>(state.player)
+        .part::<crate::entity::Spark>(state.player)
         .map_or(0, |spark| spark.fired)
 }
 
 fn xp(state: &GameState) -> BTreeMap<String, u32> {
-    let Ok(skills) = state.world.get::<&Skills>(state.player) else {
+    let Some(skills) = state.part::<Skills>(state.player) else {
         return BTreeMap::new();
     };
     let book = state.blueprints.skills();
@@ -1663,7 +1651,7 @@ mod tests {
         state.world.get::<&mut Health>(player).unwrap().current = 5;
         let run = play(&mut state, &build, 1);
         assert!(run.floors[0].rested > 0);
-        let max = state.world.get::<&Health>(state.player).unwrap().max;
+        let max = state.part::<Health>(state.player).unwrap().max;
         assert_eq!(
             run.floors[0].hp_left,
             u32::try_from(max).unwrap(),

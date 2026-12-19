@@ -524,14 +524,12 @@ pub(crate) fn grow(
     skills.sort();
     skills.dedup();
     let kind = state
-        .world
-        .get::<&Name>(subject)
-        .map_or_else(|_| "something".to_string(), |name| name.0.clone());
+        .part::<Name>(subject)
+        .map_or_else(|| "something".to_string(), |name| name.0.clone());
     let mut gains = Vec::with_capacity(skills.len());
     {
         let mut familiarity = state
-            .world
-            .get::<&Familiarity>(learner)
+            .part::<Familiarity>(learner)
             .map(|f| (*f).clone())
             .unwrap_or_default();
         for &skill in &skills {
@@ -559,11 +557,7 @@ pub(crate) fn grow(
 /// the domain that charged most, `by_domain` clears, the leftover carries
 /// over, and the next threshold is drawn from the band.
 fn charge(state: &mut GameState, learner: Entity, gains: &[(SkillId, u32)]) {
-    let Ok(mut spark) = state
-        .world
-        .get::<&Spark>(learner)
-        .map(|spark| (*spark).clone())
-    else {
+    let Some(mut spark) = state.part::<Spark>(learner).map(|spark| (*spark).clone()) else {
         return;
     };
     // By domain, since a spark is for the domain that charged it, not the
@@ -637,8 +631,7 @@ fn next_threshold(state: &mut GameState) -> u32 {
 /// and lessons use it directly; `train` adds those for uses with stakes.
 pub(crate) fn gain(state: &mut GameState, learner: Entity, gains: &[(SkillId, u32)]) {
     let mut learned = state
-        .world
-        .get::<&Skills>(learner)
+        .part::<Skills>(learner)
         .map(|s| (*s).clone())
         .unwrap_or_default();
     let mut risen = Vec::new();
@@ -936,7 +929,7 @@ pub(crate) mod tests {
         assert_eq!(skilled.range(), (base.0 + 2, base.1 + 2));
 
         let preview = crate::combat::preview_damage(&state, player, target).unwrap();
-        let before = state.world.get::<&Health>(target).unwrap().current;
+        let before = state.part::<Health>(target).unwrap().current;
         state.run(
             Attack {
                 attacker: player,
@@ -944,7 +937,7 @@ pub(crate) mod tests {
             }
             .into(),
         );
-        let after = state.world.get::<&Health>(target).unwrap().current;
+        let after = state.part::<Health>(target).unwrap().current;
         assert_eq!(before - after, preview);
     }
 
@@ -1045,7 +1038,7 @@ pub(crate) mod tests {
         let mut state = bare_state();
         let player = state.player;
         let at = {
-            let p = state.world.get::<&crate::entity::Position>(player).unwrap();
+            let p = state.part::<crate::entity::Position>(player).unwrap();
             (p.x, p.y)
         };
         state.memory.visible.set(at.0, at.1, true);
@@ -1229,7 +1222,7 @@ pub(crate) mod tests {
         let player = state.player;
         grow(&mut state, learner, &[melee], player, BASE_XP);
         {
-            let spark = state.world.get::<&Spark>(learner).unwrap();
+            let spark = state.part::<Spark>(learner).unwrap();
             assert_eq!(spark.charge, 0);
             assert!(spark.by_domain.is_empty());
         }

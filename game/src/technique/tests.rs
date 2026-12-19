@@ -85,7 +85,7 @@ fn at(state: &GameState, who: Entity) -> (i32, i32) {
 }
 
 fn health(state: &GameState, who: Entity) -> i32 {
-    state.world.get::<&Health>(who).unwrap().current
+    state.part::<Health>(who).unwrap().current
 }
 
 /// The real brute and a player beside it, from the data.
@@ -110,8 +110,7 @@ fn swing(state: &mut GameState, brute: Entity) {
 
 fn player_health(state: &GameState) -> i32 {
     state
-        .world
-        .get::<&crate::entity::Health>(state.player)
+        .part::<crate::entity::Health>(state.player)
         .unwrap()
         .current
 }
@@ -130,11 +129,7 @@ fn a_wind_up_marks_its_tiles_and_lands_when_it_ends() {
         crate::light::Flicker::REST,
     )
     .flat();
-    let me = state
-        .world
-        .get::<&Position>(state.player)
-        .map(|p| *p)
-        .unwrap();
+    let me = state.part::<Position>(state.player).map(|p| *p).unwrap();
     let camera = crate::camera::Camera::follow(
         (me.x, me.y),
         (state.map.width, state.map.height),
@@ -231,11 +226,7 @@ fn perform_at_brute(state: &mut GameState, technique: Entity) {
 }
 
 fn brute_health(state: &GameState, brute: Entity) -> i32 {
-    state
-        .world
-        .get::<&crate::entity::Health>(brute)
-        .unwrap()
-        .current
+    state.part::<crate::entity::Health>(brute).unwrap().current
 }
 
 #[test]
@@ -306,9 +297,7 @@ fn a_trips_stagger_and_opening_are_one_opening_line_the_tripper_owns() {
     );
     assert_eq!(mark.class, LineClass::Opening);
     let tripper = state
-        .world
-        .get::<&crate::entity::Appearance>(state.player)
-        .ok()
+        .part::<crate::entity::Appearance>(state.player)
         .map(|look| (look.glyph, look.fg));
     assert_eq!(mark.who, tripper);
 }
@@ -322,9 +311,7 @@ fn a_brutes_own_action_starts_a_new_chain_with_its_glyph() {
     let lines = crate::testkit::marked(&state);
     let (_, _, first) = lines.last().expect("the swing says something");
     let brutes = state
-        .world
-        .get::<&crate::entity::Appearance>(brute)
-        .ok()
+        .part::<crate::entity::Appearance>(brute)
         .map(|look| (look.glyph, look.fg));
     assert!(brutes.is_some());
     assert_eq!(first.who, brutes, "{lines:?}");
@@ -365,12 +352,7 @@ fn a_trip_shows_at_least_nine_in_ten_to_hit_a_goblin() {
     let player = state.player;
     let trip = known(&state.world, player)
         .into_iter()
-        .find(|&t| {
-            state
-                .world
-                .get::<&Name>(t)
-                .is_ok_and(|name| name.0 == "trip")
-        })
+        .find(|&t| state.part::<Name>(t).is_some_and(|name| name.0 == "trip"))
         .expect("the starting origin knows the trip");
     let ready = ready(&state, player, trip).unwrap();
     let odds = crate::combat::odds(&state, &ready.strike, player, goblin);
@@ -558,10 +540,10 @@ fn a_lunge_is_one_leap_and_a_shove_is_one_shoved_move() {
 
     let (mut state, technique) = lunger();
     let player = state.player;
-    let me = *state.world.get::<&SpawnSeq>(player).unwrap();
+    let me = *state.part::<SpawnSeq>(player).unwrap();
     sure_hits(&mut state, player);
     let goblin = goblin(&mut state, (3, 1));
-    let it = *state.world.get::<&SpawnSeq>(goblin).unwrap();
+    let it = *state.part::<SpawnSeq>(goblin).unwrap();
     state.memory.visible.set(1, 1, true);
     state.memory.visible.set(2, 1, true);
     state.memory.visible.set(3, 1, true);
@@ -980,7 +962,7 @@ fn brace(state: &mut GameState, creature: Entity) {
 
 /// A melee blow of `amount` from `attacker` at `target`.
 fn blow_of(state: &mut GameState, attacker: Entity, target: Entity, amount: i32) -> i32 {
-    let before = state.world.get::<&Health>(target).unwrap().current;
+    let before = state.part::<Health>(target).unwrap().current;
     state.run(
         Damage {
             target,
@@ -994,7 +976,7 @@ fn blow_of(state: &mut GameState, attacker: Entity, target: Entity, amount: i32)
         }
         .into(),
     );
-    before - state.world.get::<&Health>(target).unwrap().current
+    before - state.part::<Health>(target).unwrap().current
 }
 
 fn armored_goblin(state: &mut GameState, at: (i32, i32)) -> Entity {
@@ -1378,8 +1360,7 @@ fn form() -> (GameState, [Entity; 3]) {
 /// Ticks left on `technique`'s recharge.
 fn left(state: &GameState, technique: Entity) -> u64 {
     state
-        .world
-        .get::<&Recharging>(technique)
+        .part::<Recharging>(technique)
         .map_or(0, |recharging| recharging.0.end().since(state.now))
 }
 
@@ -1867,7 +1848,7 @@ fn a_kick_strikes_with_the_leg_whatever_is_in_hand() {
     let (ready, blocked) = inspect(&state, player, kick).unwrap();
     assert_eq!(blocked, None);
     assert_eq!(ready.strike.weapon, None);
-    let own = *state.world.get::<&crate::entity::Melee>(player).unwrap();
+    let own = *state.part::<crate::entity::Melee>(player).unwrap();
     assert_eq!(
         (ready.strike.min, ready.strike.max),
         (own.min, own.max),
@@ -2095,8 +2076,7 @@ fn bow_dancer(level: u32) -> (GameState, Entity) {
     crate::style::follow(&mut state, player, style);
     let skill = state.blueprints.skills().id("Bow dancing").unwrap();
     let mut skills = state
-        .world
-        .get::<&crate::entity::Skills>(player)
+        .part::<crate::entity::Skills>(player)
         .map(|skills| (*skills).clone())
         .unwrap_or_default();
     skills.set(skill, skill::xp_for(level));
@@ -2161,8 +2141,7 @@ fn bow_dancing_invents_the_push_kick_at_2_once() {
     let player = state.player;
     let dancing = named(&state, "Bow dancing");
     let mut skills = state
-        .world
-        .get::<&crate::entity::Skills>(player)
+        .part::<crate::entity::Skills>(player)
         .map(|skills| (*skills).clone())
         .unwrap();
     skills.set(dancing, skill::xp_for(2) - 1);

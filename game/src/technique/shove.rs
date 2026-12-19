@@ -14,9 +14,8 @@ use super::perform::stagger;
 /// `Die` is queued after the rider, so health is what tells).
 pub(crate) fn ride(state: &mut GameState, actor: Entity, target: Entity, rider: Rider) {
     let alive = state
-        .world
-        .get::<&crate::entity::Health>(target)
-        .is_ok_and(|health| health.current > 0);
+        .part::<crate::entity::Health>(target)
+        .is_some_and(|health| health.current > 0);
     if !alive {
         return;
     }

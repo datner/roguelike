@@ -40,11 +40,7 @@ impl GameState {
     }
 
     pub(crate) fn populate(&mut self) -> Result<(), BlueprintError> {
-        let Ok(from) = self
-            .world
-            .get::<&Position>(self.player)
-            .map(|pos| (pos.x, pos.y))
-        else {
+        let Some(from) = self.part::<Position>(self.player).map(|pos| (pos.x, pos.y)) else {
             return Ok(());
         };
         let crate::dive::Place::Floor {

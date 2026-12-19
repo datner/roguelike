@@ -121,7 +121,7 @@ pub(crate) fn opens_doors(world: &hecs::World, actor: Entity) -> bool {
 
 /// Whether a step by `actor` in `dir` opens a closed door it has hands for.
 pub(crate) fn opens_a_door(state: &GameState, actor: Entity, dir: Dir) -> bool {
-    let Ok(at) = state.world.get::<&Position>(actor).map(|p| *p) else {
+    let Some(at) = state.part::<Position>(actor).map(|p| *p) else {
         return false;
     };
     let (dx, dy) = dir.delta();

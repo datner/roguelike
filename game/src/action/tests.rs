@@ -31,12 +31,12 @@ struct Restless;
 struct Watched;
 
 fn at(state: &GameState, who: Entity) -> (i32, i32) {
-    let pos = state.world.get::<&Position>(who).expect("has a tile");
+    let pos = state.part::<Position>(who).expect("has a tile");
     (pos.x, pos.y)
 }
 
 fn energy(state: &GameState, who: Entity) -> i64 {
-    state.world.get::<&Energy>(who).map_or(0, |e| e.0)
+    state.part::<Energy>(who).map_or(0, |e| e.0)
 }
 
 fn step(actor: Entity) -> Move {

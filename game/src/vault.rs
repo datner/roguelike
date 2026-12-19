@@ -994,9 +994,7 @@ mod tests {
                         .into_iter()
                         .filter_map(|(item, _)| {
                             state
-                                .world
-                                .get::<&crate::entity::Inventory>(item)
-                                .ok()
+                                .part::<crate::entity::Inventory>(item)
                                 .map(|inv| inv.0.len())
                         })
                         .sum();

@@ -36,7 +36,7 @@ pub(super) fn threat_of(state: &GameState, actor: Entity, me: Position) -> Optio
     nearest_enemy(state, actor, me)
         .map(|(_, enemy)| enemy)
         .or_else(|| {
-            let quarry = state.world.get::<&Quarry>(actor).ok()?;
+            let quarry = state.part::<Quarry>(actor)?;
             Some(Position {
                 x: quarry.at.0,
                 y: quarry.at.1,
@@ -86,7 +86,7 @@ pub(super) fn fleeing(state: &GameState, actor: Entity) -> bool {
 /// Whether an enemy `actor` perceives stands at its elbow and no step gets it
 /// farther away: it cannot run.
 fn cornered(state: &GameState, actor: Entity) -> bool {
-    let Some(me) = state.world.get::<&Position>(actor).ok().map(|p| *p) else {
+    let Some(me) = state.part::<Position>(actor).map(|p| *p) else {
         return false;
     };
     nearest_enemy(state, actor, me)
@@ -130,9 +130,7 @@ pub(crate) fn morale(state: &GameState, actor: Entity) -> Option<Command> {
 /// `Command::Break` applier: `actor` runs.
 pub(crate) fn break_off(state: &mut GameState, actor: Entity) {
     let toward = state
-        .world
-        .get::<&Position>(actor)
-        .ok()
+        .part::<Position>(actor)
         .map(|p| *p)
         .and_then(|me| rally_target(state, actor, me));
     state.give(
@@ -173,7 +171,7 @@ pub(crate) fn stand(state: &mut GameState, actor: Entity) {
             .into(),
         );
     }
-    let me = state.world.get::<&Position>(actor).ok().map(|p| *p);
+    let me = state.part::<Position>(actor).map(|p| *p);
     let foe = me.and_then(|me| nearest_enemy(state, actor, me));
     if let Some((foe, _)) = foe
         && in_view(&state.sight(), actor)
@@ -193,12 +191,12 @@ pub(crate) fn rally(state: &mut GameState, actor: Entity) {
         return;
     }
     state.give(actor, Steadied);
-    let Some(me) = state.world.get::<&Position>(actor).ok().map(|p| *p) else {
+    let Some(me) = state.part::<Position>(actor).map(|p| *p) else {
         return;
     };
     let quarry = nearest_enemy(state, actor, me)
         .map(|(_, enemy)| (enemy.x, enemy.y))
-        .or_else(|| state.world.get::<&Quarry>(actor).ok().map(|q| q.at));
+        .or_else(|| state.part::<Quarry>(actor).map(|q| q.at));
     crate::sleep::alarm(state, actor);
     let Some(at) = quarry else {
         return;

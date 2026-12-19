@@ -138,9 +138,7 @@ fn shown(state: &GameState, steps: &[(u32, Entity)]) -> Entity {
         .iter()
         .find(|&&(_, step)| {
             state
-                .world
-                .get::<&Technique>(step)
-                .ok()
+                .part::<Technique>(step)
                 .and_then(|data| data.combo.clone())
                 .is_some_and(|combo| continues(&state.world, state.player, &combo).is_some())
         })

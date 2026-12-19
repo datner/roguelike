@@ -26,10 +26,8 @@ pub fn lay_figure(state: &mut GameState, floor: u32, kind: usize) -> Option<(i32
         crate::dive::go(state, dungeon.clone(), phase.clone(), dive, floor);
         let player = state.player;
         let arrival = state
-            .world
-            .get::<&crate::entity::Position>(player)
-            .map(|at| (at.x, at.y))
-            .ok()?;
+            .part::<crate::entity::Position>(player)
+            .map(|at| (at.x, at.y))?;
         let mut map = state.map.clone();
         let mut stream = state.rngs.map.clone();
         let laid = crate::figure::lay(&mut map, &mut stream, kind, &[arrival]);
@@ -81,9 +79,8 @@ pub fn give(state: &mut GameState, name: &str) -> Option<ItemRef> {
 /// `Smoke.ron` does (the frozen `fixtures/data/` has no `Smoke`): a
 /// frontend's shot of smoke.
 pub fn lay_smoke(state: &mut GameState, ahead: i32) {
-    let Ok(from) = state
-        .world
-        .get::<&crate::entity::Position>(state.player)
+    let Some(from) = state
+        .part::<crate::entity::Position>(state.player)
         .map(|p| (p.x, p.y))
     else {
         return;
@@ -352,9 +349,7 @@ pub fn sleeping_group_toward(
     toward: (i32, i32),
 ) -> Vec<(i32, i32)> {
     let Some(me) = state
-        .world
-        .get::<&crate::entity::Position>(state.player)
-        .ok()
+        .part::<crate::entity::Position>(state.player)
         .map(|pos| (pos.x, pos.y))
     else {
         return Vec::new();
@@ -434,9 +429,7 @@ pub fn hostile_along(
     reach: i32,
 ) -> Option<(i32, i32)> {
     let me = state
-        .world
-        .get::<&crate::entity::Position>(state.player)
-        .ok()
+        .part::<crate::entity::Position>(state.player)
         .map(|pos| (pos.x, pos.y))?;
     let mut spot = None;
     for step in 1..=reach {

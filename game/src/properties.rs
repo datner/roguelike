@@ -144,9 +144,7 @@ fn action(state: &GameState, act: &Act) -> PlayerAction {
         let inputs = chosen.map(|thing| {
             thing.and_then(|thing| {
                 state
-                    .world
-                    .get::<&crate::entity::SpawnSeq>(thing)
-                    .ok()
+                    .part::<crate::entity::SpawnSeq>(thing)
                     .map(|seq| crate::view::ItemRef(*seq))
             })
         });

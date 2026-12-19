@@ -468,7 +468,7 @@ mod tests {
                 at: (2, 1),
             },
         );
-        let health = state.world.get::<&crate::entity::Health>(goblin).unwrap();
+        let health = state.part::<crate::entity::Health>(goblin).unwrap();
         assert!(health.current < 30);
         drop(health);
         let log: Vec<&str> = state.log.recent(10).map(String::as_str).collect();

@@ -139,7 +139,7 @@ fn perform(state: &mut GameState, action: &Action, verb: Perform) {
     if actor == state.player && ranged::position(state, actor) != Some(at) {
         state.commands.push_back(Command::FindItems(actor));
     }
-    if let Ok(wind_up) = state.world.get::<&WindUp>(technique).map(|w| *w) {
+    if let Some(wind_up) = state.part::<WindUp>(technique).map(|w| *w) {
         let tiles = if footprint.area.is_empty() {
             footprint
                 .targets
@@ -160,13 +160,10 @@ fn perform(state: &mut GameState, action: &Action, verb: Perform) {
         return;
     }
     // Content always gives a technique its `Verb` (checked at load).
-    let (verb, at_target) = state
-        .world
-        .get::<&crate::entity::Verb>(technique)
-        .map_or_else(
-            |_| (name(&state.world, technique), false),
-            |verb| (verb.word.clone(), verb.at),
-        );
+    let (verb, at_target) = state.part::<crate::entity::Verb>(technique).map_or_else(
+        || (name(&state.world, technique), false),
+        |verb| (verb.word.clone(), verb.at),
+    );
     let aimed = match footprint.targets.as_slice() {
         [target] if ready.area.is_none() => {
             let target = Subject::of(&state.world, *target).noun().to_string();
@@ -275,10 +272,9 @@ pub(crate) fn land(
         return;
     };
     let verb = state
-        .world
-        .get::<&crate::entity::Verb>(telegraph.technique)
+        .part::<crate::entity::Verb>(telegraph.technique)
         .map_or_else(
-            |_| name(&state.world, telegraph.technique),
+            || name(&state.world, telegraph.technique),
             |verb| verb.word.clone(),
         );
     let message = Subject::of(&state.world, actor).sentence(&verb, "");

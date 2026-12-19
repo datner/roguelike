@@ -18,10 +18,10 @@ use crate::state::GameState;
 pub(crate) fn study(state: &mut GameState, actor: Entity, item: Entity) {
     let who = Subject::of(&state.world, actor);
     let what = Subject::of(&state.world, item);
-    let lesson = state.world.get::<&Lesson>(item).ok().map(|l| l.0.clone());
-    let teaches = state.world.get::<&Teaches>(item).ok().map(|t| t.0.clone());
-    let memoir = state.world.get::<&Memoir>(item).ok().map(|m| m.0.clone());
-    let reveals = state.world.get::<&Reveals>(item).ok().map(|r| r.0.clone());
+    let lesson = state.part::<Lesson>(item).map(|l| l.0.clone());
+    let teaches = state.part::<Teaches>(item).map(|t| t.0.clone());
+    let memoir = state.part::<Memoir>(item).map(|m| m.0.clone());
+    let reveals = state.part::<Reveals>(item).map(|r| r.0.clone());
     if lesson.is_none() && teaches.is_none() && memoir.is_none() && reveals.is_none() {
         state
             .log
@@ -32,12 +32,10 @@ pub(crate) fn study(state: &mut GameState, actor: Entity, item: Entity) {
         return;
     }
     let kind = state
-        .world
-        .get::<&Name>(item)
-        .map_or_else(|_| "thing".to_string(), |name| name.0.clone());
+        .part::<Name>(item)
+        .map_or_else(|| "thing".to_string(), |name| name.0.clone());
     let mut studied = state
-        .world
-        .get::<&Studied>(actor)
+        .part::<Studied>(actor)
         .map(|s| (*s).clone())
         .unwrap_or_default();
     if studied.0.contains(&kind) {
@@ -51,7 +49,7 @@ pub(crate) fn study(state: &mut GameState, actor: Entity, item: Entity) {
     studied.0.sort();
     state.give(actor, studied);
     state.log.push(who.sentence("study", what.noun()));
-    if let Ok(note) = state.world.get::<&Note>(item).map(|note| note.0.clone()) {
+    if let Some(note) = state.part::<Note>(item).map(|note| note.0.clone()) {
         state.log.push(note);
     }
     if let Some(lesson) = lesson {
@@ -100,8 +98,7 @@ fn up_to(state: &GameState, learner: Entity, caps: &[(String, u32)]) -> Vec<(Ski
 /// Whether it was news.
 fn reveal(state: &mut GameState, learner: Entity, discovery: String) -> bool {
     let mut revealed = state
-        .world
-        .get::<&Revealed>(learner)
+        .part::<Revealed>(learner)
         .map(|r| (*r).clone())
         .unwrap_or_default();
     if revealed.0.contains(&discovery) {

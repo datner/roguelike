@@ -136,12 +136,7 @@ fn named(state: &GameState, action: &Action, provoked: Provoked) -> Vec<Threat> 
 /// Who would strike the player for a step in `dir`; none if the step does not
 /// walk (a bump, a wall, a door).
 pub fn step_opportunists(state: &GameState, dir: crate::input::Dir) -> Vec<Threat> {
-    let Some(at) = state
-        .world
-        .get::<&Position>(state.player)
-        .ok()
-        .map(|pos| *pos)
-    else {
+    let Some(at) = state.part::<Position>(state.player).map(|pos| *pos) else {
         return Vec::new();
     };
     let (dx, dy) = dir.delta();
@@ -446,7 +441,7 @@ mod tests {
     }
 
     fn health(state: &GameState, entity: Entity) -> i32 {
-        state.world.get::<&Health>(entity).unwrap().current
+        state.part::<Health>(entity).unwrap().current
     }
 
     fn blows(state: &GameState) -> usize {
@@ -708,8 +703,7 @@ mod tests {
     fn follows(state: &mut GameState, who: Entity, does: Does, level: u32) {
         let skill = state.blueprints.skills().id("Brawling").unwrap();
         let mut skills = state
-            .world
-            .get::<&crate::entity::Skills>(who)
+            .part::<crate::entity::Skills>(who)
             .map(|skills| (*skills).clone())
             .unwrap_or_default();
         skills.set(skill, crate::skill::xp_for(level));
@@ -741,7 +735,7 @@ mod tests {
     }
 
     fn at(state: &GameState, who: Entity) -> Position {
-        *state.world.get::<&Position>(who).unwrap()
+        *state.part::<Position>(who).unwrap()
     }
 
     #[test]

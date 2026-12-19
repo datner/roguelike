@@ -212,7 +212,7 @@ pub(crate) fn need_words(state: &GameState, technique: Entity, index: usize) -> 
             .collect();
         names.join(" and ")
     };
-    let Ok(data) = state.world.get::<&Technique>(technique) else {
+    let Some(data) = state.part::<Technique>(technique) else {
         return String::new();
     };
     match data.requires.get(index) {
@@ -278,8 +278,7 @@ pub(super) fn close_chain(state: &mut GameState, actor: Entity, group: &str) {
         return;
     };
     let recharge = state
-        .world
-        .get::<&Technique>(opener)
+        .part::<Technique>(opener)
         .map_or(0, |data| recharge_of(&state.world, actor, &data));
     if recharge > 0 {
         state
@@ -295,12 +294,7 @@ pub(super) fn close_chain(state: &mut GameState, actor: Entity, group: &str) {
 /// player, `time::act` for a creature), before it runs: an open chain ends
 /// unless `command` performs the form's next step.
 pub(crate) fn end_chain(state: &mut GameState, actor: Entity, command: &Command) {
-    let Some(chain) = state
-        .world
-        .get::<&Performed>(actor)
-        .ok()
-        .map(|chain| (*chain).clone())
-    else {
+    let Some(chain) = state.part::<Performed>(actor).map(|chain| (*chain).clone()) else {
         return;
     };
     if let &Command::Perform(
@@ -312,7 +306,7 @@ pub(crate) fn end_chain(state: &mut GameState, actor: Entity, command: &Command)
         _,
     ) = command
         && performer == actor
-        && state.world.get::<&Technique>(technique).is_ok_and(|data| {
+        && state.part::<Technique>(technique).is_some_and(|data| {
             data.combo
                 .as_ref()
                 .is_some_and(|combo| continues(&state.world, actor, combo).is_some())

@@ -429,12 +429,7 @@ fn kind_of(book: &crate::skill::SkillBook, id: crate::skill::SkillId) -> Option<
 /// The best fighting skill (martial or magic), its level and kind.
 fn best_skill(state: &GameState) -> Option<(String, u32, SkillKind)> {
     let book = state.blueprints.skills();
-    let skills = state
-        .world
-        .get::<&crate::entity::Skills>(state.player)
-        .ok()?
-        .0
-        .clone();
+    let skills = state.part::<crate::entity::Skills>(state.player)?.0.clone();
     skills
         .into_iter()
         .filter_map(|(id, xp)| {
@@ -908,8 +903,7 @@ pub(crate) fn of_arrival(state: &GameState) -> Facts {
     let traces = &blueprints.telling().traces;
     let player = state.player;
     let sighted = state
-        .world
-        .get::<&Sighted>(player)
+        .part::<Sighted>(player)
         .map(|sighted| sighted.0.clone())
         .unwrap_or_default();
     let mut families: Vec<Family> = Vec::new();
@@ -1027,9 +1021,8 @@ fn ground(state: &GameState) -> Vec<(&'static str, usize)> {
         .filter(|at| seen(at.x, at.y))
         .count();
     let tunnel = state
-        .world
-        .get::<&Position>(state.player)
-        .is_ok_and(|at| in_tunnel(map, (at.x, at.y)));
+        .part::<Position>(state.player)
+        .is_some_and(|at| in_tunnel(map, (at.x, at.y)));
     [
         ("barricade", barricade),
         ("fire", fire),
@@ -1085,7 +1078,7 @@ mod tests {
             .with(BlocksMovement)
             .at(x, y)
             .make(state);
-        let seq = state.world.get::<&SpawnSeq>(foe).unwrap().0;
+        let seq = state.part::<SpawnSeq>(foe).unwrap().0;
         (foe, seq)
     }
 
@@ -1094,7 +1087,7 @@ mod tests {
     }
 
     fn max(state: &GameState) -> i32 {
-        state.world.get::<&Health>(state.player).unwrap().max
+        state.part::<Health>(state.player).unwrap().max
     }
 
     fn start(state: &GameState, health: i32, foes: Vec<(u64, i32)>, blows: u32) -> FightStart {
@@ -1309,8 +1302,7 @@ mod tests {
         bled_out(&mut state, Some(brute));
         assert!(!has(&state, |fact| *fact == Fact::OwnDoing));
         let last = state
-            .world
-            .get::<&Ledger>(state.player)
+            .part::<Ledger>(state.player)
             .unwrap()
             .exchanges
             .last()
@@ -1359,7 +1351,7 @@ mod tests {
                 dir: Dir::E,
             }),
         );
-        let ledger = state.world.get::<&Ledger>(state.player).unwrap();
+        let ledger = state.part::<Ledger>(state.player).unwrap();
         assert!(ledger.fight.is_some());
         let Some(Exchange::Blow(first)) = ledger.exchanges.first() else {
             panic!("no blow in {:?}", ledger.exchanges);
@@ -1398,8 +1390,7 @@ mod tests {
         assert_eq!(with.rngs, without.rngs);
         assert_eq!(with.log, without.log);
         let again = fought(7, true);
-        let ledger =
-            |state: &GameState| (*state.world.get::<&Ledger>(state.player).unwrap()).clone();
+        let ledger = |state: &GameState| (*state.part::<Ledger>(state.player).unwrap()).clone();
         assert_eq!(ledger(&with), ledger(&again));
         assert!(!ledger(&with).exchanges.is_empty());
     }
@@ -1409,8 +1400,7 @@ mod tests {
         let state = fought(3, true);
         let text = crate::save::to_ron(&state).unwrap();
         let loaded = crate::save::from_ron(&text, crate::state::tests::test_blueprints()).unwrap();
-        let ledger =
-            |state: &GameState| (*state.world.get::<&Ledger>(state.player).unwrap()).clone();
+        let ledger = |state: &GameState| (*state.part::<Ledger>(state.player).unwrap()).clone();
         assert_eq!(ledger(&loaded), ledger(&state));
     }
 
@@ -1482,10 +1472,7 @@ mod tests {
     fn an_arrival_tells_no_ground_it_does_not_see() {
         use crate::map::Tile;
         let (mut state, _) = arrived();
-        let at = *state
-            .world
-            .get::<&crate::entity::Position>(state.player)
-            .unwrap();
+        let at = *state.part::<crate::entity::Position>(state.player).unwrap();
         let words =
             crate::content::table::<crate::telling::Words>(&crate::testkit::data()).unwrap();
         // Water everywhere but where the player stands, and none of it in sight.
@@ -1519,10 +1506,7 @@ mod tests {
     fn an_arrival_beside_a_barricade_tells_stacked_stone() {
         use crate::map::Tile;
         let (mut state, _) = arrived();
-        let at = *state
-            .world
-            .get::<&crate::entity::Position>(state.player)
-            .unwrap();
+        let at = *state.part::<crate::entity::Position>(state.player).unwrap();
         let words =
             crate::content::table::<crate::telling::Words>(&crate::testkit::data()).unwrap();
         blind_but(&mut state, (at.x, at.y));

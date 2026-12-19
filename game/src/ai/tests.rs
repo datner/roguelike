@@ -16,11 +16,11 @@ fn with_goblin(at: Position) -> (GameState, Entity) {
 }
 
 fn position(state: &GameState, entity: Entity) -> Position {
-    *state.world.get::<&Position>(entity).unwrap()
+    *state.part::<Position>(entity).unwrap()
 }
 
 fn player_health(state: &GameState) -> i32 {
-    state.world.get::<&Health>(state.player).unwrap().current
+    state.part::<Health>(state.player).unwrap().current
 }
 
 fn wait(state: &mut GameState) {
@@ -32,7 +32,7 @@ fn a_goblin_that_loses_sight_goes_where_it_last_saw_you_then_forgets() {
     let (mut state, goblin) = with_goblin(Position { x: 6, y: 1 });
     see_everything(&mut state);
     state.run(notice(&state, goblin).unwrap());
-    let quarry = state.world.get::<&Quarry>(goblin).unwrap().at;
+    let quarry = state.part::<Quarry>(goblin).unwrap().at;
     assert_eq!(quarry, (1, 1));
     // The player is gone from its sight: it walks to the spot.
     crate::testkit::see_nothing(&mut state);
@@ -179,7 +179,7 @@ fn a_goblin_in_grass_is_not_drawn_beyond_the_next_tile() {
     state.run(Command::UpdateFov);
     let glyph_at = |state: &GameState, x| {
         let view = crate::state::render_view(state, state.map.width, state.map.height);
-        let me = *state.world.get::<&Position>(state.player).unwrap();
+        let me = *state.part::<Position>(state.player).unwrap();
         let camera = crate::camera::Camera::follow(
             (me.x, me.y),
             (state.map.width, state.map.height),
@@ -254,7 +254,7 @@ fn an_archer_does_not_shoot_through_smoke_until_it_lasts_out() {
         Command::from(crate::verbs::Draw(archer)),
         "behind smoke it does not"
     );
-    let lasts = *state.world.get::<&crate::entity::Lasts>(puff).unwrap();
+    let lasts = *state.part::<crate::entity::Lasts>(puff).unwrap();
     state.now = lasts.end();
     state.run(crate::verbs::LastOut(puff).into());
     assert!(!state.world.contains(puff));
@@ -271,7 +271,7 @@ fn step_of(state: &GameState, archer: Entity) -> Option<(i32, i32)> {
     let Command::Move(Move { dir, .. }, _) = decide(state, archer) else {
         return None;
     };
-    let at = *state.world.get::<&Position>(archer).unwrap();
+    let at = *state.part::<Position>(archer).unwrap();
     Some((at.x + dir.delta().0, at.y + dir.delta().1))
 }
 
@@ -423,9 +423,7 @@ fn a_placed_archer_has_arrows() {
             .into_iter()
             .filter_map(|(item, _)| {
                 state
-                    .world
-                    .get::<&crate::entity::Inventory>(item)
-                    .ok()
+                    .part::<crate::entity::Inventory>(item)
                     .map(|inv| inv.0.len())
             })
             .sum::<usize>();
@@ -1163,7 +1161,7 @@ fn a_fleer_steadies_unseen_and_walks_back_to_its_quarry() {
     let goblin = shaken_goblin(&mut state);
     act(&mut state, goblin);
     crate::testkit::see_nothing(&mut state);
-    let calm = state.world.get::<&Morale>(goblin).unwrap().calm;
+    let calm = state.part::<Morale>(goblin).unwrap().calm;
     state.now = state.now.after(calm - 1);
     act(&mut state, goblin);
     assert!(state.world.satisfies::<&Fleeing>(goblin), "not yet");
@@ -1265,7 +1263,7 @@ fn far_shaken_goblin(state: &mut GameState) -> Entity {
 }
 
 fn toward(state: &GameState, goblin: Entity) -> Option<(i32, i32)> {
-    state.world.get::<&Fleeing>(goblin).unwrap().toward
+    state.part::<Fleeing>(goblin).unwrap().toward
 }
 
 #[test]
@@ -1294,8 +1292,8 @@ fn a_fleer_runs_to_its_kin_and_on_arrival_the_kin_hunt_the_quarry() {
     assert!(state.world.satisfies::<&Steadied>(goblin));
     // Within 2 when it rallied; steadied, it set off back for its quarry in the same act.
     assert!(gap(&state, goblin, (14, 10)) <= 3);
-    let quarry = state.world.get::<&Quarry>(ally).map(|q| q.at);
-    assert_eq!(quarry, Ok((2, 10)), "the ally is handed the quarry");
+    let quarry = state.part::<Quarry>(ally).map(|q| q.at);
+    assert_eq!(quarry, Some((2, 10)), "the ally is handed the quarry");
     assert_ne!(
         kind_of(&state, ally),
         IntentKind::OnRound,
@@ -1419,11 +1417,7 @@ fn a_dozer_wakes_for_a_fleeing_ally_within_its_hearing() {
     // It dozes off after the first sighting's alarm, so only the flight can stir it.
     state.world.insert_one(sleeper, Dozing).unwrap();
     assert!(state.world.satisfies::<&Fleeing>(goblin));
-    let hears = state
-        .world
-        .get::<&crate::entity::Sleeps>(sleeper)
-        .unwrap()
-        .hears;
+    let hears = state.part::<crate::entity::Sleeps>(sleeper).unwrap().hears;
     assert!(gap(&state, goblin, (12, 10)) <= hears);
     assert!(crate::sleep::stir(&state, sleeper).is_some());
 }
@@ -1701,7 +1695,7 @@ fn dark_hall() -> GameState {
 }
 
 fn eyes_of(state: &GameState, who: Entity) -> crate::entity::Eyes {
-    *state.world.get::<&crate::entity::Eyes>(who).unwrap()
+    *state.part::<crate::entity::Eyes>(who).unwrap()
 }
 
 fn put(state: &mut GameState, who: Entity, x: i32) {
@@ -1824,16 +1818,12 @@ fn the_duelists_talisman_lights_steady_and_white_with_the_off_hand_free() {
         .into_iter()
         .filter(|(item, _)| state.world.satisfies::<&crate::entity::Light>(*item))
         .all(|(item, _)| {
-            state
-                .world
-                .get::<&crate::entity::Equippable>(item)
-                .unwrap()
-                .part
+            state.part::<crate::entity::Equippable>(item).unwrap().part
                 != crate::entity::PartKind::Hand
         });
     assert!(hands_free, "the light is worn, not held");
     fov::update(&mut state);
-    let at = *state.world.get::<&Position>(state.player).unwrap();
+    let at = *state.part::<Position>(state.player).unwrap();
     assert!(state.memory.lit.get(at.x, at.y) == Some(&true));
 }
 

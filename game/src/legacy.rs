@@ -762,11 +762,7 @@ mod tests {
         };
         let book = memoir(&state, &record, &gap).carried_by(player);
         let book = state.spawn(book).unwrap();
-        let discovered = state
-            .world
-            .get::<&Discovered>(player)
-            .ok()
-            .map(|d| d.0.clone());
+        let discovered = state.part::<Discovered>(player).map(|d| d.0.clone());
         state.run(Command::from(crate::verbs::Study {
             actor: player,
             item: book,
@@ -775,7 +771,7 @@ mod tests {
         assert_eq!(level(&state, "Dodge"), 3, "above its cap of 1, untouched");
         let known: Vec<String> = crate::technique::known(&state.world, player)
             .into_iter()
-            .filter_map(|t| state.world.get::<&Made>(t).ok().map(|m| m.0.clone()))
+            .filter_map(|t| state.part::<Made>(t).map(|m| m.0.clone()))
             .collect();
         assert!(known.contains(&"PushKick".to_string()), "{known:?}");
         assert!(state.log.recent(6).any(|line| line.starts_with(
@@ -899,11 +895,7 @@ mod tests {
         let mut state = pit_fighter();
         assert_eq!(state.place, Place::Camp);
         let spot = crate::spawn::Spawn::blueprint("RustyKnife");
-        let at = state
-            .world
-            .get::<&Position>(state.player)
-            .map(|p| *p)
-            .unwrap();
+        let at = state.part::<Position>(state.player).map(|p| *p).unwrap();
         state.spawn(spot.at(at.x, at.y)).unwrap();
         let stashed = state
             .spawn(crate::spawn::Spawn::blueprint("Torch"))
@@ -1301,7 +1293,7 @@ mod tests {
             "It falls apart in your hands."
         );
         assert!(!state.world.contains(second));
-        let studied = state.world.get::<&crate::entity::Studied>(player).unwrap();
+        let studied = state.part::<crate::entity::Studied>(player).unwrap();
         assert!(studied.0.contains(&"ruined page of Ana".to_string()));
         assert!(studied.0.contains(&"ruined page of Bo".to_string()));
     }
@@ -1440,10 +1432,7 @@ mod tests {
         let angle = telling_of(&blueprints, &loaded[0]).map(|told| told.angle);
         assert_eq!(after.recent, Vec::from_iter(angle.clone()));
         let state = new_game(1, &loaded);
-        let held = state
-            .world
-            .get::<&crate::telling::Bar>(state.player)
-            .unwrap();
+        let held = state.part::<crate::telling::Bar>(state.player).unwrap();
         assert_eq!(*held, after);
         // The next death records the bar it was told under.
         assert_eq!(record(&state, "Next").bar, held_bar);

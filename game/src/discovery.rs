@@ -166,8 +166,7 @@ pub(crate) fn in_phase(state: &GameState, key: &str) -> bool {
 
 pub(crate) fn made(state: &GameState, learner: Entity) -> Vec<String> {
     state
-        .world
-        .get::<&Discovered>(learner)
+        .part::<Discovered>(learner)
         .map(|discovered| discovered.0.clone())
         .unwrap_or_default()
 }
@@ -206,9 +205,8 @@ pub(crate) fn holds(state: &GameState, learner: Entity, granted: &Granted) -> bo
         Granted::Blueprint { id, .. } => *id,
         Granted::Recipe(recipe) => {
             return state
-                .world
-                .get::<&crate::entity::Recipes>(learner)
-                .is_ok_and(|known| known.0.iter().any(|name| name == recipe));
+                .part::<crate::entity::Recipes>(learner)
+                .is_some_and(|known| known.0.iter().any(|name| name == recipe));
         }
     };
     let noun = state.blueprints.by_id(grants).and_then(|bp| bp.noun());
@@ -217,9 +215,8 @@ pub(crate) fn holds(state: &GameState, learner: Entity, granted: &Granted) -> bo
     }
     let made = |thing: Entity| {
         state
-            .world
-            .get::<&crate::entity::Made>(thing)
-            .is_ok_and(|made| state.blueprints.id(&made.0) == Some(grants))
+            .part::<crate::entity::Made>(thing)
+            .is_some_and(|made| state.blueprints.id(&made.0) == Some(grants))
     };
     crate::style::known(&state.world, learner)
         .into_iter()
@@ -295,8 +292,7 @@ pub fn ideas(state: &GameState) -> Vec<IdeaView> {
     let player = state.player;
     let discovered = made(state, player);
     let revealed = state
-        .world
-        .get::<&Revealed>(player)
+        .part::<Revealed>(player)
         .map(|r| r.0.clone())
         .unwrap_or_default();
     let book = state.blueprints.skills();

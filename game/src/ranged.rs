@@ -350,7 +350,7 @@ pub(crate) fn check_range(
 }
 
 pub(crate) fn position(state: &GameState, entity: Entity) -> Option<(i32, i32)> {
-    let at = state.world.get::<&Position>(entity).ok()?;
+    let at = state.part::<Position>(entity)?;
     Some((at.x, at.y))
 }
 
@@ -398,12 +398,10 @@ pub(crate) fn launch(state: &mut GameState, actor: Entity, ready: Ready, at: (i3
     let flight = flight(state, actor, from, at, ready.range);
     if !flight.path.is_empty() {
         let (glyph, fg) = state
-            .world
-            .get::<&Appearance>(item)
+            .part::<Appearance>(item)
             .map_or(('*', Rgb(220, 220, 220)), |look| (look.glyph, look.fg));
         let look = state
-            .world
-            .get::<&FlightLook>(item)
+            .part::<FlightLook>(item)
             .map(|look| (*look).clone())
             .unwrap_or_default();
         state.fx.push(Fx::Flight(Trail {
@@ -800,11 +798,11 @@ mod tests {
     }
 
     fn health(state: &GameState, entity: Entity) -> i32 {
-        state.world.get::<&Health>(entity).unwrap().current
+        state.part::<Health>(entity).unwrap().current
     }
 
     fn position(state: &GameState, entity: Entity) -> Option<(i32, i32)> {
-        let at = state.world.get::<&Position>(entity).ok()?;
+        let at = state.part::<Position>(entity)?;
         Some((at.x, at.y))
     }
 
@@ -1500,7 +1498,7 @@ mod odds_tests {
                 )
                 .carried_by(player)
                 .make(state);
-            let before = state.world.get::<&Health>(dummy).unwrap().current;
+            let before = state.part::<Health>(dummy).unwrap().current;
             state.log = MessageLog::default();
             let seq = ItemRef::of(&state.world, knife).unwrap();
             take_turn(
@@ -1515,10 +1513,7 @@ mod odds_tests {
                 .recent(usize::MAX)
                 .any(|line| line.contains(marker))
             {
-                return (
-                    before - state.world.get::<&Health>(dummy).unwrap().current,
-                    knife,
-                );
+                return (before - state.part::<Health>(dummy).unwrap().current, knife);
             }
         }
         panic!("never saw {marker:?}");

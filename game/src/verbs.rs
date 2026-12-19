@@ -560,7 +560,7 @@ mod tests {
     struct Numb;
 
     fn floor_knife(state: &mut GameState) -> Entity {
-        let at = *state.world.get::<&Position>(state.player).unwrap();
+        let at = *state.part::<Position>(state.player).unwrap();
         thing("knife").item().at(at.x, at.y).make(state)
     }
 

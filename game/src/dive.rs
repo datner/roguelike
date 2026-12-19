@@ -742,22 +742,11 @@ fn bring_home(state: &mut GameState) {
     let found: Vec<(String, String, String)> = held
         .into_iter()
         .filter_map(|item| {
-            let relic = state
-                .world
-                .get::<&crate::entity::Relic>(item)
-                .ok()?
-                .phase
-                .clone();
-            let made = state
-                .world
-                .get::<&crate::entity::Made>(item)
-                .ok()?
-                .0
-                .clone();
+            let relic = state.part::<crate::entity::Relic>(item)?.phase.clone();
+            let made = state.part::<crate::entity::Made>(item)?.0.clone();
             let noun = state
-                .world
-                .get::<&crate::entity::Name>(item)
-                .map_or_else(|_| made.clone(), |name| name.0.clone());
+                .part::<crate::entity::Name>(item)
+                .map_or_else(|| made.clone(), |name| name.0.clone());
             let phase = state
                 .blueprints
                 .phases()
@@ -814,7 +803,7 @@ pub(crate) fn fixed_entrance_refusal(state: &GameState, actor: Entity) -> Option
     if state.place != Place::Camp {
         return None;
     }
-    let at = state.world.get::<&Position>(actor).ok()?;
+    let at = state.part::<Position>(actor)?;
     let entrance = state.blueprints.camp()?.entrance_at((at.x, at.y))?;
     (entrance != fixed.dungeon).then(|| crate::camp::words(state, crate::reason::WAY_SHUT))
 }
@@ -834,11 +823,7 @@ pub(crate) fn descend_to(state: &mut GameState, actor: Entity, start: u32) {
     }
     let (dungeon, phase, dive, floor) = match &state.place {
         Place::Camp => {
-            let at = state
-                .world
-                .get::<&Position>(actor)
-                .map(|pos| (pos.x, pos.y))
-                .ok();
+            let at = state.part::<Position>(actor).map(|pos| (pos.x, pos.y));
             let entrance = state
                 .blueprints
                 .camp()
@@ -932,9 +917,8 @@ pub(crate) fn ascend(state: &mut GameState, actor: Entity) {
         return;
     };
     let on_rope = state
-        .world
-        .get::<&Position>(actor)
-        .is_ok_and(|at| state.map.get(at.x, at.y) == Some(&crate::map::Tile::Rope));
+        .part::<Position>(actor)
+        .is_some_and(|at| state.map.get(at.x, at.y) == Some(&crate::map::Tile::Rope));
     let floor = camp_floor(state.seed, &camp, &state.camp_layout);
     enter(state, floor, Place::Camp);
     state.kept.first_dive_fixed = false;
@@ -1127,7 +1111,7 @@ mod tests {
         assert!(state.world.contains(effect));
         assert_eq!(crate::technique::known(&state.world, player), [trip]);
         assert!(!state.world.contains(stranger));
-        let wolf_at = *state.world.get::<&Position>(wolf).unwrap();
+        let wolf_at = *state.part::<Position>(wolf).unwrap();
         let player_at = player_position(&state);
         assert!(
             (wolf_at.x - player_at.x).abs() <= 1 && (wolf_at.y - player_at.y).abs() <= 1,
@@ -1550,11 +1534,7 @@ mod tests {
         let player = state.player;
         state.run(Command::from(crate::verbs::Fall(player)));
         assert!(matches!(state.place, Place::Floor { floor: 2, .. }));
-        let health = state
-            .world
-            .get::<&crate::entity::Health>(player)
-            .unwrap()
-            .current;
+        let health = state.part::<crate::entity::Health>(player).unwrap().current;
         assert_eq!(health, 20 - 4);
         let at = player_position(&state);
         assert_eq!(
@@ -1842,7 +1822,7 @@ mod tests {
         if carried {
             state.spawn(spawn.carried_by(player)).unwrap();
         } else {
-            let at = *state.world.get::<&Position>(player).unwrap();
+            let at = *state.part::<Position>(player).unwrap();
             state.spawn(spawn.at(at.x, at.y)).unwrap();
         }
         crate::testkit::to_stairs_up(state);

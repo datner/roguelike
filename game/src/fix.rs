@@ -22,7 +22,7 @@ pub(crate) fn refusal(state: &GameState, actor: Entity, item: Entity) -> Option<
     let Some(found) = state.blueprints.dungeon(dungeon) else {
         return Some("A hold is fixed on a way-landing below.");
     };
-    let at = state.world.get::<&Position>(actor).ok()?;
+    let at = state.part::<Position>(actor)?;
     let on_stairs = state.map.get(at.x, at.y) == Some(&Tile::StairsUp);
     if !on_stairs || !found.is_landing(*floor) || found.is_bottom(*floor) {
         return Some("A hold is fixed on a way-landing, at the stairs up.");
@@ -74,7 +74,7 @@ pub fn entrance(state: &GameState) -> Option<String> {
     if state.place != Place::Camp {
         return None;
     }
-    let at = state.world.get::<&Position>(state.player).ok()?;
+    let at = state.part::<Position>(state.player)?;
     state
         .blueprints
         .camp()?
@@ -149,8 +149,8 @@ mod tests {
             !state.world.satisfies::<&Hold>(hold),
             "spent: it is no hold"
         );
-        let at = *state.world.get::<&Position>(state.player).unwrap();
-        let there = *state.world.get::<&Position>(hold).unwrap();
+        let at = *state.part::<Position>(state.player).unwrap();
+        let there = *state.part::<Position>(hold).unwrap();
         assert_eq!((at.x, at.y), (there.x, there.y), "left on the tile");
     }
 
@@ -158,7 +158,7 @@ mod tests {
     fn a_hold_is_refused_off_a_landing() {
         let (mut state, hold) = on_a_landing();
         // One step off the stairs up.
-        let at = *state.world.get::<&Position>(state.player).unwrap();
+        let at = *state.part::<Position>(state.player).unwrap();
         *state.world.get::<&mut Position>(state.player).unwrap() = Position {
             x: at.x + 1,
             y: at.y,

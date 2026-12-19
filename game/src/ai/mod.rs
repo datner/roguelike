@@ -407,7 +407,7 @@ fn unwatched_plan(state: &GameState, actor: Entity, me: Position, unwatched: Unw
     if in_view(&sight, actor) {
         return Plan::Watched;
     }
-    let Ok(player) = state.world.get::<&Position>(state.player).map(|p| *p) else {
+    let Some(player) = state.part::<Position>(state.player).map(|p| *p) else {
         return Plan::Wait;
     };
     if state.world.satisfies::<&Dead>(state.player) {
@@ -532,9 +532,8 @@ pub(crate) fn remember(state: &mut GameState, actor: Entity, at: Option<(i32, i3
 pub(crate) fn threatens(state: &GameState, actor: Entity, to: Position) -> bool {
     !fleeing(state, actor)
         || state
-            .world
-            .get::<&Position>(actor)
-            .is_ok_and(|at| chebyshev(*at, to) <= 1)
+            .part::<Position>(actor)
+            .is_some_and(|at| chebyshev(*at, to) <= 1)
 }
 
 /// The passable step that ends farthest from `threat` (ties to the earlier

@@ -433,8 +433,7 @@ pub struct SlotView {
 /// order), each with nothing chosen by hand.
 pub fn recipes(state: &GameState) -> Vec<RecipeView> {
     let known = state
-        .world
-        .get::<&Recipes>(state.player)
+        .part::<Recipes>(state.player)
         .map(|known| known.0.clone())
         .unwrap_or_default();
     let mut views: Vec<RecipeView> = (0..)
@@ -511,8 +510,7 @@ pub fn recipe(
 /// `learner` comes to know `recipe`, by name, unless it already does.
 pub(crate) fn learn(state: &mut GameState, learner: Entity, recipe: &str) {
     let mut known = state
-        .world
-        .get::<&Recipes>(learner)
+        .part::<Recipes>(learner)
         .map(|known| (*known).clone())
         .unwrap_or_default();
     if known.0.iter().any(|name| name == recipe) {
@@ -537,7 +535,7 @@ pub(crate) fn salvageable(
     if !holding::carried(&state.world, actor).contains(&item) {
         return Err("You do not carry that.");
     }
-    let Ok(salvage) = state.world.get::<&Salvage>(item) else {
+    let Some(salvage) = state.part::<Salvage>(item) else {
         return Err("You cannot take that apart.");
     };
     let Some(recipe) = &salvage.recipe else {
@@ -547,9 +545,8 @@ pub(crate) fn salvageable(
         return Ok(());
     };
     let knows = state
-        .world
-        .get::<&Recipes>(actor)
-        .is_ok_and(|known| known.0.contains(recipe));
+        .part::<Recipes>(actor)
+        .is_some_and(|known| known.0.contains(recipe));
     if salvage.returns.is_empty() && knows {
         return Err("It is scrap already. Apart, it would be smaller scrap.");
     }
@@ -590,7 +587,7 @@ pub(crate) fn salvage(state: &mut GameState, actor: Entity, item: Entity) {
     if salvageable(state, actor, item).is_err() {
         return;
     }
-    let Some(salvage) = state.world.get::<&Salvage>(item).ok().map(|s| (*s).clone()) else {
+    let Some(salvage) = state.part::<Salvage>(item).map(|s| (*s).clone()) else {
         return;
     };
     let who = Subject::of(&state.world, actor);
@@ -626,7 +623,7 @@ pub(crate) fn salvage(state: &mut GameState, actor: Entity, item: Entity) {
 
 /// On or beside a workbench.
 fn at_workbench(state: &GameState, actor: Entity) -> bool {
-    let Ok(at) = state.world.get::<&Position>(actor).map(|at| *at) else {
+    let Some(at) = state.part::<Position>(actor).map(|at| *at) else {
         return false;
     };
     (-1..=1).any(|dy| {
@@ -660,7 +657,7 @@ pub(crate) fn craft(
         .inputs
         .iter()
         .filter_map(|&input| {
-            let made = state.world.get::<&Made>(input).ok()?;
+            let made = state.part::<Made>(input)?;
             state.blueprints.id(&made.0)
         })
         .collect();
@@ -831,7 +828,7 @@ fn set_quality(state: &mut GameState, product: Entity, made: Quality) {
         Quality::Fine => (1, Some("fine")),
     };
     restat(state, product, |w| w.shifted(shift), |m| m.shifted(shift));
-    if let Ok(armor) = state.world.get::<&Armor>(product).map(|a| *a) {
+    if let Some(armor) = state.part::<Armor>(product).map(|a| *a) {
         state.give(product, armor.shifted_physical(shift));
     }
     if let Some(word) = word {
@@ -850,16 +847,16 @@ fn restat(
     weapon: impl FnOnce(Weapon) -> Weapon,
     missile: impl FnOnce(Projectile) -> Projectile,
 ) {
-    if let Ok(w) = state.world.get::<&Weapon>(product).map(|w| *w) {
+    if let Some(w) = state.part::<Weapon>(product).map(|w| *w) {
         state.give(product, weapon(w));
     }
-    if let Ok(m) = state.world.get::<&Projectile>(product).map(|m| *m) {
+    if let Some(m) = state.part::<Projectile>(product).map(|m| *m) {
         state.give(product, missile(m));
     }
 }
 
 fn rename(state: &mut GameState, product: Entity, to: impl FnOnce(&str) -> String) {
-    if let Ok(name) = state.world.get::<&Name>(product).map(|n| to(&n.0)) {
+    if let Some(name) = state.part::<Name>(product).map(|n| to(&n.0)) {
         state.give(product, Name(name));
     }
 }
@@ -881,21 +878,20 @@ fn apply(state: &mut GameState, product: Entity, give: Give) {
                 return;
             }
             let mut riders = state
-                .world
-                .get::<&OnHit>(product)
-                .map_or_else(|_| Vec::new(), |on_hit| on_hit.0.clone());
+                .part::<OnHit>(product)
+                .map_or_else(Vec::new, |on_hit| on_hit.0.clone());
             if !riders.contains(&entry) {
                 riders.push(entry);
             }
             state.give(product, OnHit(riders));
         }
         Give::Resist(kind, more) => {
-            if let Ok(armor) = state.world.get::<&Armor>(product).map(|a| *a) {
+            if let Some(armor) = state.part::<Armor>(product).map(|a| *a) {
                 state.give(product, armor.plus(Armor::only(kind, more)));
             }
         }
         Give::School(school) => {
-            if let Ok(focus) = state.world.get::<&Focus>(product).map(|f| *f) {
+            if let Some(focus) = state.part::<Focus>(product).map(|f| *f) {
                 state.give(product, Focus { school, ..focus });
             }
         }
@@ -908,10 +904,10 @@ const CERTAIN_BP: u32 = 10_000;
 /// `dead` leaves what its `Yields` lists on its tile, each at its chance.
 /// Called by `die` before the body is gone.
 pub(crate) fn leave_yields(state: &mut GameState, dead: Entity) {
-    let Ok(at) = state.world.get::<&Position>(dead).map(|position| *position) else {
+    let Some(at) = state.part::<Position>(dead).map(|position| *position) else {
         return;
     };
-    let Some(yields) = state.world.get::<&Yields>(dead).ok().map(|y| y.0.clone()) else {
+    let Some(yields) = state.part::<Yields>(dead).map(|y| y.0.clone()) else {
         return;
     };
     let seen = state.memory.visible.get(at.x, at.y) == Some(&true);
@@ -1032,9 +1028,8 @@ mod tests {
 
     fn knows(state: &GameState, recipe: &str) -> bool {
         state
-            .world
-            .get::<&Recipes>(state.player)
-            .is_ok_and(|known| known.0.iter().any(|name| name == recipe))
+            .part::<Recipes>(state.player)
+            .is_some_and(|known| known.0.iter().any(|name| name == recipe))
     }
 
     /// Blueprints in the data with a `Salvage` part: (name, what it gives).
@@ -1058,9 +1053,7 @@ mod tests {
             .into_iter()
             .filter_map(|thing| {
                 state
-                    .world
-                    .get::<&crate::entity::Made>(thing)
-                    .ok()
+                    .part::<crate::entity::Made>(thing)
                     .map(|m| m.0.clone())
             })
             .collect()
@@ -1235,20 +1228,14 @@ mod tests {
             .into_iter()
             .next()
             .expect("something in the data is writing");
-        let known = state
-            .world
-            .get::<&Recipes>(state.player)
-            .map_or(0, |r| r.0.len());
+        let known = state.part::<Recipes>(state.player).map_or(0, |r| r.0.len());
         let first = take_apart(&mut state, &name);
         assert!(!state.world.contains(first));
         assert_eq!(made(&state), salvage.returns);
         let second = take_apart(&mut state, &name);
         assert!(!state.world.contains(second), "a second copy goes too");
         assert_eq!(made(&state).len(), 2 * salvage.returns.len());
-        let after = state
-            .world
-            .get::<&Recipes>(state.player)
-            .map_or(0, |r| r.0.len());
+        let after = state.part::<Recipes>(state.player).map_or(0, |r| r.0.len());
         assert_eq!(known, after, "no recipe learned");
         let view_line = salvage_gives(
             &state,
@@ -1543,7 +1530,7 @@ mod tests {
     fn carried_of(state: &GameState, name: &str) -> usize {
         holding::carried(&state.world, state.player)
             .into_iter()
-            .filter(|&thing| state.world.get::<&Made>(thing).is_ok_and(|m| m.0 == name))
+            .filter(|&thing| state.part::<Made>(thing).is_some_and(|m| m.0 == name))
             .count()
     }
 
@@ -1559,7 +1546,7 @@ mod tests {
         );
         let made: usize = holding::carried(&state.world, state.player)
             .into_iter()
-            .filter(|&thing| state.world.get::<&Made>(thing).is_ok())
+            .filter(|&thing| state.part::<Made>(thing).is_some())
             .count();
         assert_eq!(made, carried_of(&state, "Point"), "nothing else was made");
     }
@@ -1864,7 +1851,7 @@ mod tests {
     fn weapon_carried(state: &GameState) -> Option<Weapon> {
         holding::carried(&state.world, state.player)
             .into_iter()
-            .find_map(|thing| state.world.get::<&Weapon>(thing).ok().map(|w| *w))
+            .find_map(|thing| state.part::<Weapon>(thing).map(|w| *w))
     }
 
     fn craft_now(state: &mut GameState, chosen: [Option<Entity>; MAX_SLOTS]) -> bool {
@@ -1909,7 +1896,7 @@ mod tests {
             .into_iter()
             .find(|&thing| state.world.satisfies::<&Weapon>(thing))
             .unwrap();
-        let shift = match *state.world.get::<&Quality>(made).unwrap() {
+        let shift = match *state.part::<Quality>(made).unwrap() {
             Quality::Crude => -1,
             Quality::Plain => 0,
             Quality::Fine => 1,
@@ -1943,7 +1930,7 @@ mod tests {
                 assert!(craft_now(&mut state, [None; MAX_SLOTS]));
                 let made = holding::carried(&state.world, player)
                     .into_iter()
-                    .find_map(|thing| state.world.get::<&Quality>(thing).ok().map(|q| *q))
+                    .find_map(|thing| state.part::<Quality>(thing).map(|q| *q))
                     .unwrap();
                 match made {
                     Quality::Crude => crude_fine.0 += 1,
@@ -2282,7 +2269,7 @@ mod tests {
     fn a_charm_of_a_cold_bead_resists_cold() {
         let (mut state, ids) = maker(&[("", &["hard", "cold"]), ("", &["flexible"])]);
         let charm = make(&mut state, &makes("Charm"), &ids, Quality::Plain, None).unwrap();
-        let armor = *state.world.get::<&Armor>(charm).unwrap();
+        let armor = *state.part::<Armor>(charm).unwrap();
         assert_eq!(armor.of(DamageTypeId::COLD), 2);
         assert_eq!(armor.of(DamageTypeId::FIRE), 0);
     }

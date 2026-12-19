@@ -30,7 +30,7 @@ pub(crate) fn spend_mana(state: &mut GameState, caster: Entity, amount: u32) {
 /// banked total burns the caster as fire, and they are left off balance (the
 /// backlash is made of a `Damage` and an `OffBalance`, pushed here).
 pub(crate) fn add_heat(state: &mut GameState, caster: Entity, amount: u32) {
-    let Some(heat) = state.world.get::<&Heat>(caster).ok().map(|heat| *heat) else {
+    let Some(heat) = state.part::<Heat>(caster).map(|heat| *heat) else {
         return;
     };
     let (heat, vented) = heat.add(amount, state.now);

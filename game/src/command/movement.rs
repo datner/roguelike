@@ -66,14 +66,13 @@ pub(crate) fn thing_blocks(state: &GameState, at: (i32, i32)) -> bool {
 /// Walking into your own summon trades places with it.
 fn own_summon(state: &GameState, owner: Entity, other: Entity) -> bool {
     state
-        .world
-        .get::<&Summoned>(other)
-        .is_ok_and(|summoned| summoned.owner == owner)
+        .part::<Summoned>(other)
+        .is_some_and(|summoned| summoned.owner == owner)
 }
 
 pub(super) fn destination(state: &GameState, entity: Entity, dir: Dir) -> Option<(i32, i32)> {
     let (dx, dy) = dir.delta();
-    let current = state.world.get::<&Position>(entity).ok()?;
+    let current = state.part::<Position>(entity)?;
     Some((current.x + dx, current.y + dy))
 }
 
@@ -146,7 +145,7 @@ pub(crate) fn close_door(state: &mut GameState, actor: Entity) {
 
 /// An open door beside `actor` that nothing stands in.
 pub(crate) fn closable(state: &GameState, actor: Entity) -> Option<(i32, i32)> {
-    let at = *state.world.get::<&Position>(actor).ok()?;
+    let at = *state.part::<Position>(actor)?;
     Dir::ALL
         .into_iter()
         .map(|dir| {
@@ -219,9 +218,9 @@ pub(crate) fn sink(state: &mut GameState, entity: Entity) {
 
 /// `a` and `b` trade tiles.
 fn swap_places(state: &mut GameState, a: Entity, b: Entity) {
-    let (Ok(at_a), Ok(at_b)) = (
-        state.world.get::<&Position>(a).map(|p| *p),
-        state.world.get::<&Position>(b).map(|p| *p),
+    let (Some(at_a), Some(at_b)) = (
+        state.part::<Position>(a).map(|p| *p),
+        state.part::<Position>(b).map(|p| *p),
     ) else {
         return;
     };
@@ -478,7 +477,7 @@ pub(super) fn find_items(state: &mut GameState, finder: Entity) {
 
 /// The floor items on `entity`'s tile, in spawn order.
 pub(crate) fn floor_items_under(state: &GameState, entity: Entity) -> Vec<Entity> {
-    let Some(at) = state.world.get::<&Position>(entity).ok().map(|pos| *pos) else {
+    let Some(at) = state.part::<Position>(entity).map(|pos| *pos) else {
         return Vec::new();
     };
     let mut items: Vec<(Option<SpawnSeq>, Entity)> = state
@@ -519,7 +518,7 @@ pub(crate) fn pick_up(state: &mut GameState, actor: Entity) {
 
 pub(crate) fn drop_item(state: &mut GameState, actor: Entity, item: Entity) {
     let carried = holding::carried(&state.world, actor).contains(&item);
-    let at = state.world.get::<&Position>(actor).ok().map(|pos| *pos);
+    let at = state.part::<Position>(actor).map(|pos| *pos);
     let (true, Some(at)) = (carried, at) else {
         let message = Subject::of(&state.world, actor).sentence("do", "not carry that");
         state.log.push(message);

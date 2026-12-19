@@ -90,7 +90,7 @@ pub(crate) fn sight_radius(state: &GameState) -> i32 {
 /// on every visible tile. A player without a position sees nothing.
 pub(crate) fn update(state: &mut GameState) {
     let (width, height) = (state.map.width, state.map.height);
-    let origin = state.world.get::<&Position>(state.player).ok().map(|p| *p);
+    let origin = state.part::<Position>(state.player).map(|p| *p);
     let Some(origin) = origin else {
         state.memory.visible = Grid::new(width, height, false);
         state.memory.los = Grid::new(width, height, false);
@@ -302,7 +302,7 @@ pub(crate) fn hidden_in_grass(state: &GameState, at: Position) -> bool {
     in_grass_beyond(
         &state.map,
         at,
-        state.world.get::<&Position>(state.player).ok().map(|p| *p),
+        state.part::<Position>(state.player).map(|p| *p),
     )
 }
 

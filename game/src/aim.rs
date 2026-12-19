@@ -213,7 +213,7 @@ fn find_technique(state: &GameState, technique: ItemRef) -> Result<Entity, Strin
 }
 
 fn origin(state: &GameState) -> Option<(i32, i32)> {
-    let at = state.world.get::<&Position>(state.player).ok()?;
+    let at = state.part::<Position>(state.player)?;
     Some((at.x, at.y))
 }
 
@@ -541,9 +541,8 @@ fn aim_technique(state: &GameState, technique: ItemRef, at: (i32, i32)) -> Optio
 
 fn noun(state: &GameState, entity: Entity) -> String {
     state
-        .world
-        .get::<&Name>(entity)
-        .map_or_else(|_| "creature".to_string(), |name| name.0.clone())
+        .part::<Name>(entity)
+        .map_or_else(|| "creature".to_string(), |name| name.0.clone())
 }
 
 #[cfg(test)]

@@ -101,9 +101,7 @@ pub(crate) fn equip(state: &mut GameState, actor: Entity, item: Entity, part: Op
     holding::put_on(&mut state.world, actor, item, part);
 
     let part_name = state
-        .world
-        .get::<&Body>(actor)
-        .ok()
+        .part::<Body>(actor)
         .and_then(|body| body.0.get(part as usize).map(|p| p.name.clone()))
         .unwrap_or_default();
     let you = Subject::of(&state.world, actor);
@@ -323,7 +321,7 @@ mod tests {
         let armor = carry(&mut state, "mail", Some(PartKind::Body));
         state.world.insert_one(armor, Armor::uniform(1)).unwrap();
         let hit = |state: &mut GameState| {
-            let before = state.world.get::<&Health>(state.player).unwrap().current;
+            let before = state.part::<Health>(state.player).unwrap().current;
             state.run(
                 Damage {
                     target: state.player,
@@ -332,7 +330,7 @@ mod tests {
                 }
                 .into(),
             );
-            before - state.world.get::<&Health>(state.player).unwrap().current
+            before - state.part::<Health>(state.player).unwrap().current
         };
 
         assert_eq!(hit(&mut state), 3, "carried armor is inert");

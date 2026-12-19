@@ -407,7 +407,7 @@ pub(crate) fn bare_state_seeded(seed: u64) -> GameState {
 }
 
 pub(crate) fn player_position(state: &GameState) -> Position {
-    *state.world.get::<&Position>(state.player).unwrap()
+    *state.part::<Position>(state.player).unwrap()
 }
 
 fn goblins(state: &GameState) -> Vec<(Position, Vec<Entity>)> {

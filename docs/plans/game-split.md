@@ -3,7 +3,7 @@ permalink: roguelike/plans/game-split
 title: game-split
 type: plan
 status: open
-open_slices: 11
+open_slices: 10
 ---
 
 # Plan: game-split
@@ -253,7 +253,7 @@ Writes: `Cargo.toml` (hecs `macros` on, `row-serialize` off if nothing needs it)
 
 Done when: `health` and `spawn` use the new API; the ADR exists; `scripts/check.sh units` passes and fails on each new fixture; `Die` is pushed from `health::take` and a test shows a killing blow's on-hit effect still fizzles; the owner check passes and fails on its fixture; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 
-### 6. Read migration by ast-grep — open (mechanical)
+### 6. Read migration by ast-grep — done (mechanical)
 
 Needs: 5
 Task: T88

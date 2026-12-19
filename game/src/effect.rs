@@ -216,9 +216,8 @@ fn make_effect(
     // Making an opening breaks a wind-up; plain damage does not (ADR 0036).
     if opening {
         crate::technique::stagger(state, target);
-        if let Ok(who) = state
-            .world
-            .get::<&crate::entity::SpawnSeq>(target)
+        if let Some(who) = state
+            .part::<crate::entity::SpawnSeq>(target)
             .map(|who| *who)
         {
             crate::fx::at(state, target, |at| crate::fx::Fx::Opened { who, at });
@@ -228,8 +227,7 @@ fn make_effect(
     // its odds count once and one blow spends it all.
     if opening && let Some(&held) = openings(&state.world, target, state.now).first() {
         let elapsed = state
-            .world
-            .get::<&Timed>(held)
+            .part::<Timed>(held)
             .map_or(0, |timed| state.now.since(timed.start));
         let renewed = i64::try_from(elapsed).unwrap_or(i64::MAX);
         modify_duration(state, held, DurationChange::AddTicks(renewed));
@@ -256,12 +254,11 @@ fn make_effect(
         .with(EffectTarget(target))
         .attached_to(target);
     if let Some(giver) = giver
-        && let Ok(seq) = state.world.get::<&SpawnSeq>(giver).map(|seq| seq.0)
+        && let Some(seq) = state.part::<SpawnSeq>(giver).map(|seq| seq.0)
     {
         let name = state
-            .world
-            .get::<&Name>(giver)
-            .map_or_else(|_| "something".to_string(), |name| name.0.clone());
+            .part::<Name>(giver)
+            .map_or_else(|| "something".to_string(), |name| name.0.clone());
         spawn = spawn.with(Giver { seq, name });
     }
     let effect = match state.spawn(spawn) {
@@ -279,8 +276,7 @@ fn make_effect(
     // bench scenario raised by hand on a creature that no longer learns.
     let learns = state.world.satisfies::<&crate::entity::Learner>(target);
     let tempered: Vec<crate::skill::SkillId> = state
-        .world
-        .get::<&crate::entity::Tempers>(effect)
+        .part::<crate::entity::Tempers>(effect)
         .map(|tempers| {
             let book = state.blueprints.skills();
             tempers.0.iter().filter_map(|name| book.id(name)).collect()
@@ -298,7 +294,7 @@ fn make_effect(
     }
 
     // The name completes the sentence, as in the expiry message.
-    let name = state.world.get::<&Name>(effect).ok().map(|n| n.0.clone());
+    let name = state.part::<Name>(effect).map(|n| n.0.clone());
     if let Some(name) = name
         && !state.world.satisfies::<&Quiet>(effect)
     {
@@ -309,9 +305,7 @@ fn make_effect(
     }
 
     let interval = state
-        .world
-        .get::<&Bleeding>(effect)
-        .ok()
+        .part::<Bleeding>(effect)
         .map(|bleeding| bleeding.interval);
     if let Some(interval) = interval {
         schedule_bleed(state, effect, interval);
@@ -334,7 +328,7 @@ pub(crate) fn modify_duration(state: &mut GameState, effect: Entity, change: Dur
 
 /// Expire at the effect's current end, or right now if that has passed.
 pub(crate) fn schedule_expiry(state: &mut GameState, effect: Entity) {
-    let Ok(timed) = state.world.get::<&Timed>(effect).map(|t| *t) else {
+    let Some(timed) = state.part::<Timed>(effect).map(|t| *t) else {
         return;
     };
     if timed.is_active(state.now) {
@@ -362,7 +356,7 @@ pub(crate) fn expire_effect(
         return;
     }
 
-    let name = state.world.get::<&Name>(effect).ok().map(|n| n.0.clone());
+    let name = state.part::<Name>(effect).map(|n| n.0.clone());
     if let Some(name) = name
         && !state.world.satisfies::<&Quiet>(effect)
     {
@@ -371,16 +365,10 @@ pub(crate) fn expire_effect(
     }
     let binding = state.world.satisfies::<&Binding>(effect);
     let telegraph = state
-        .world
-        .get::<&crate::entity::Telegraph>(effect)
-        .ok()
+        .part::<crate::entity::Telegraph>(effect)
         .map(|t| (*t).clone());
-    let blast = state.world.get::<&Blast>(effect).ok().map(|blast| *blast);
-    let at = state
-        .world
-        .get::<&Position>(effect)
-        .ok()
-        .map(|pos| (pos.x, pos.y));
+    let blast = state.part::<Blast>(effect).map(|blast| *blast);
+    let at = state.part::<Position>(effect).map(|pos| (pos.x, pos.y));
     holding::detach(&mut state.world, target, effect);
     state.drop_entity(effect);
     if binding {
@@ -422,7 +410,7 @@ pub(crate) fn bleed_tick(state: &mut GameState, effect: Entity) {
     let Some((timed, target)) = timed_target(state, effect) else {
         return;
     };
-    let Ok(bleeding) = state.world.get::<&Bleeding>(effect).map(|b| *b) else {
+    let Some(bleeding) = state.part::<Bleeding>(effect).map(|b| *b) else {
         return;
     };
     if !timed.is_active(state.now) {
@@ -446,8 +434,8 @@ fn schedule_bleed(state: &mut GameState, effect: Entity, interval: u64) {
 }
 
 fn timed_target(state: &GameState, effect: Entity) -> Option<(Timed, Entity)> {
-    let timed = *state.world.get::<&Timed>(effect).ok()?;
-    let target = state.world.get::<&EffectTarget>(effect).ok()?.0;
+    let timed = *state.part::<Timed>(effect)?;
+    let target = state.part::<EffectTarget>(effect)?.0;
     Some((timed, target))
 }
 
@@ -503,11 +491,11 @@ mod tests {
     }
 
     fn timed(state: &GameState, effect: Entity) -> Timed {
-        *state.world.get::<&Timed>(effect).unwrap()
+        *state.part::<Timed>(effect).unwrap()
     }
 
     fn health(state: &GameState) -> i32 {
-        state.world.get::<&Health>(state.player).unwrap().current
+        state.part::<Health>(state.player).unwrap().current
     }
 
     #[test]
@@ -769,7 +757,7 @@ mod tests {
     fn bleed_damage_does_not_trigger_on_hit_effects() {
         let (mut state, dummy) = bleeding_striker();
         // On the victim too, so neither side of a bleed tick may fire it.
-        let on_hit = OnHit::clone(&state.world.get::<&OnHit>(state.player).unwrap());
+        let on_hit = OnHit::clone(&state.part::<OnHit>(state.player).unwrap());
         state.give(dummy, on_hit);
         player_hits(&mut state, dummy);
         for tick in 1..=1000 {
@@ -988,7 +976,7 @@ mod openings {
     }
 
     fn drawn_open(state: &GameState, who: Entity) -> bool {
-        let seq = *state.world.get::<&crate::entity::SpawnSeq>(who).unwrap();
+        let seq = *state.part::<crate::entity::SpawnSeq>(who).unwrap();
         crate::state::creatures(state, 40, 20)
             .iter()
             .find(|creature| creature.who == seq)
@@ -1001,7 +989,7 @@ mod openings {
         let mut state = state();
         crate::testkit::see_everything(&mut state);
         let target = goblin(&mut state, 3, 1);
-        let who = *state.world.get::<&crate::entity::SpawnSeq>(target).unwrap();
+        let who = *state.part::<crate::entity::SpawnSeq>(target).unwrap();
         reel(&mut state, target);
         assert_eq!(
             opened(&mut state),

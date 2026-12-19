@@ -191,11 +191,7 @@ fn unfound_items(state: &GameState) -> usize {
 }
 
 fn player_position(state: &GameState) -> Option<Position> {
-    state
-        .world
-        .get::<&Position>(state.player)
-        .ok()
-        .map(|pos| *pos)
+    state.part::<Position>(state.player).map(|pos| *pos)
 }
 
 /// What an auto-explore step heads for.

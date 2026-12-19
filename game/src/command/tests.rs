@@ -60,7 +60,7 @@ fn pick_up_here(state: &mut GameState) {
 }
 
 fn energy(state: &GameState, who: Entity) -> i64 {
-    state.world.get::<&Energy>(who).unwrap().0
+    state.part::<Energy>(who).unwrap().0
 }
 
 #[test]
@@ -840,7 +840,7 @@ fn foe(state: &mut GameState, at: (i32, i32)) -> Entity {
 }
 
 fn hurt(state: &GameState, who: Entity) -> bool {
-    state.world.get::<&Health>(who).unwrap().current < 10
+    state.part::<Health>(who).unwrap().current < 10
 }
 
 fn bump(state: &mut GameState, dir: Dir) {
@@ -956,7 +956,7 @@ fn a_weapon_without_a_shape_strikes_one() {
 }
 
 fn at(state: &GameState, who: Entity) -> Option<(i32, i32)> {
-    let pos = state.world.get::<&Position>(who).ok()?;
+    let pos = state.part::<Position>(who)?;
     Some((pos.x, pos.y))
 }
 
@@ -989,7 +989,7 @@ fn back_moves_only_on_a_full_hit() {
             (pos.x, pos.y) = (6, 5);
         }
         bump(&mut state, Dir::E);
-        let lost = 1000 - state.world.get::<&Health>(target).unwrap().current;
+        let lost = 1000 - state.part::<Health>(target).unwrap().current;
         let moved = at(&state, target) != Some((6, 5));
         assert_eq!(moved, lost == 6, "moved only when it hit in full");
         if moved {

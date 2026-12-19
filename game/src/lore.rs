@@ -32,8 +32,7 @@ pub(crate) fn sight(state: &mut GameState) {
         return;
     }
     let mut sighted = state
-        .world
-        .get::<&Sighted>(player)
+        .part::<Sighted>(player)
         .map(|s| (*s).clone())
         .unwrap_or_default();
     let mut new: Vec<String> = state
@@ -74,12 +73,11 @@ pub(crate) fn first_cast(state: &mut GameState, caster: Entity, spell: Entity) {
     if caster != state.player || !state.world.satisfies::<&Learner>(caster) {
         return;
     }
-    let Ok(name) = state.world.get::<&Name>(spell).map(|name| name.0.clone()) else {
+    let Some(name) = state.part::<Name>(spell).map(|name| name.0.clone()) else {
         return;
     };
     let mut attuned = state
-        .world
-        .get::<&Attuned>(caster)
+        .part::<Attuned>(caster)
         .map(|a| (*a).clone())
         .unwrap_or_default();
     if attuned.0.contains(&name) {
@@ -289,11 +287,7 @@ pub fn inspect(state: &GameState, at: (i32, i32)) -> Option<Inspection> {
 /// Where the look cursor can jump: every other creature in view, nearest
 /// first (ties by row, then column), then the player's own tile.
 pub fn look_targets(state: &GameState) -> Vec<(i32, i32)> {
-    let Ok(me) = state
-        .world
-        .get::<&Position>(state.player)
-        .map(|p| (p.x, p.y))
-    else {
+    let Some(me) = state.part::<Position>(state.player).map(|p| (p.x, p.y)) else {
         return Vec::new();
     };
     let mut tiles: Vec<(i32, i32)> = state

@@ -70,7 +70,7 @@ mod tests {
             floor,
         };
         let player = state.player;
-        let at = *state.world.get::<&Position>(player).unwrap();
+        let at = *state.part::<Position>(player).unwrap();
         state
             .spawn(crate::spawn::Spawn::blueprint(&guardian).at(at.x + 1, at.y))
             .unwrap();

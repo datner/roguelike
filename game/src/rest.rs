@@ -46,9 +46,8 @@ fn recovery(state: &GameState, entity: Entity) -> u32 {
 }
 
 pub(crate) fn schedule(state: &mut GameState, entity: Entity) {
-    let Ok(interval) = state
-        .world
-        .get::<&Regeneration>(entity)
+    let Some(interval) = state
+        .part::<Regeneration>(entity)
         .map(|regeneration| regeneration.interval)
     else {
         return;
@@ -64,17 +63,16 @@ pub(crate) fn schedule(state: &mut GameState, entity: Entity) {
 /// wound taken in a fight trains Recovery. A holder that is gone or dead gets
 /// no next tick.
 pub(crate) fn regenerate(state: &mut GameState, entity: Entity) {
-    let Ok(share) = state.world.get::<&Regeneration>(entity).map(|r| r.share) else {
+    let Some(share) = state.part::<Regeneration>(entity).map(|r| r.share) else {
         return;
     };
     if state.world.satisfies::<&Dead>(entity) {
         return;
     }
     let left = state
-        .world
-        .get::<&RestBudget>(entity)
+        .part::<RestBudget>(entity)
         .map_or(0, |budget| budget.left);
-    let healed = state.world.get::<&Health>(entity).map_or(0, |health| {
+    let healed = state.part::<Health>(entity).map_or(0, |health| {
         let step = (u32::try_from(health.max).unwrap_or(0) * share / 100).max(1);
         let missing = u32::try_from(health.max - health.current).unwrap_or(0);
         step.min(missing).min(left)
@@ -103,7 +101,7 @@ pub(crate) fn regenerate(state: &mut GameState, entity: Entity) {
 /// `healed` points paid back against the wounds owed: each trains Recovery.
 /// Healing with nothing owed teaches nothing, so resting can't be farmed.
 fn repay(state: &mut GameState, entity: Entity, healed: u32) {
-    let Ok(owed) = state.world.get::<&Wounds>(entity).map(|w| w.owed) else {
+    let Some(owed) = state.part::<Wounds>(entity).map(|w| w.owed) else {
         return;
     };
     let repaid = healed.min(owed);
@@ -171,9 +169,8 @@ pub fn rest_refusal(state: &GameState) -> Option<String> {
         return Some("You can't rest.".into());
     };
     let hurt = state
-        .world
-        .get::<&Health>(player)
-        .is_ok_and(|health| health.current < health.max);
+        .part::<Health>(player)
+        .is_some_and(|health| health.current < health.max);
     if !hurt {
         return Some("You are rested.".into());
     }
@@ -214,8 +211,7 @@ pub fn budget(state: &GameState) -> Option<u32> {
     }
     Some(
         state
-            .world
-            .get::<&RestBudget>(player)
+            .part::<RestBudget>(player)
             .map_or(0, |budget| budget.left),
     )
 }
@@ -251,7 +247,7 @@ mod tests {
     }
 
     fn health(state: &GameState) -> i32 {
-        state.world.get::<&Health>(state.player).unwrap().current
+        state.part::<Health>(state.player).unwrap().current
     }
 
     /// Steps the clock until `ticks` have passed and whatever was due then

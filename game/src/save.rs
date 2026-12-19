@@ -896,8 +896,7 @@ mod tests {
     fn a_rope_tile_survives_a_round_trip() {
         let mut state = new_game(1);
         let at = *state
-            .world
-            .get::<&crate::entity::Position>(state.player)
+            .part::<crate::entity::Position>(state.player)
             .expect("the player has a position");
         state.map.set(at.x, at.y, crate::map::Tile::Rope);
         let loaded = reload(&state, data_blueprints().with_camp(None));
@@ -929,9 +928,7 @@ mod tests {
     /// same inputs.
     fn scripted_turn(state: &mut GameState) {
         let toward = state
-            .world
-            .get::<&Position>(state.player)
-            .ok()
+            .part::<Position>(state.player)
             .and_then(|from| first_step((from.x, from.y), state, &goblins(state)));
         let action = match toward {
             Some(dir) => PlayerAction::Move(dir),
@@ -1030,7 +1027,7 @@ mod tests {
         let player = state.player;
         state.give(player, RestBudget { left: 7 });
         let loaded = reload(&state, data_blueprints().with_camp(None));
-        let budget = *loaded.world.get::<&RestBudget>(loaded.player).unwrap();
+        let budget = *loaded.part::<RestBudget>(loaded.player).unwrap();
         assert_eq!(budget, RestBudget { left: 7 });
         assert!(
             loaded
@@ -1386,8 +1383,8 @@ mod tests {
             }
             .into(),
         );
-        let skills = (*state.world.get::<&Skills>(player).unwrap()).clone();
-        let familiarity = (*state.world.get::<&Familiarity>(player).unwrap()).clone();
+        let skills = (*state.part::<Skills>(player).unwrap()).clone();
+        let familiarity = (*state.part::<Familiarity>(player).unwrap()).clone();
         assert!(skills.xp(melee) > 0 && skills.xp(dagger) > 0);
 
         let loaded = reload(&state, test_blueprints());
@@ -1440,7 +1437,7 @@ mod tests {
             )
             .carried_by(state.player)
             .make(&mut state);
-        let before = *state.world.get::<&Throwable>(dagger).unwrap();
+        let before = *state.part::<Throwable>(dagger).unwrap();
 
         let loaded = reload(&state, test_blueprints());
         let carried = crate::holding::carried(&loaded.world, loaded.player);
@@ -1469,7 +1466,7 @@ mod tests {
         let loaded = reload(&state, test_blueprints());
         let known = crate::view::known_spells(&loaded);
         assert_eq!(known.len(), 1);
-        let recharging = *loaded.world.get::<&Recharging>(known[0]).unwrap();
+        let recharging = *loaded.part::<Recharging>(known[0]).unwrap();
         assert_eq!(recharging.0.duration, 600);
         assert_eq!(
             crate::spell::check_cast(&loaded, loaded.player, known[0], (3, 1)),
@@ -1502,7 +1499,7 @@ mod tests {
 
         let loaded = reload(&state, test_blueprints());
         let spell = crate::view::known_spells(&loaded)[0];
-        let summon_after = *loaded.world.get::<&Summon>(spell).unwrap();
+        let summon_after = *loaded.part::<Summon>(spell).unwrap();
         assert_eq!(
             summon_after.blueprint,
             loaded.blueprints.id("SpiritWolf").unwrap()
@@ -1540,7 +1537,7 @@ mod tests {
             )
             .attached_to(player)
             .make(&mut state);
-        let before = *state.world.get::<&Area>(spell).unwrap();
+        let before = *state.part::<Area>(spell).unwrap();
 
         let loaded = reload(&state, test_blueprints());
         let known = crate::view::known_spells(&loaded);
@@ -1609,10 +1606,7 @@ mod tests {
                 .unwrap(),
             rule
         );
-        let read = *loaded
-            .world
-            .get::<&crate::entity::Heat>(loaded.player)
-            .unwrap();
+        let read = *loaded.part::<crate::entity::Heat>(loaded.player).unwrap();
         assert_eq!(read, heat);
         assert_eq!(read.current(loaded.now), 7);
     }
@@ -1736,8 +1730,8 @@ mod tests {
     fn spawned_equipment_gets_a_spawn_seq_after_its_owner() {
         let mut state = bare_state();
         let goblin = state.spawn(Spawn::blueprint("Goblin")).unwrap();
-        let armor = state.world.get::<&Attachments>(goblin).unwrap().0[0];
-        let seq = |entity| *state.world.get::<&SpawnSeq>(entity).unwrap();
+        let armor = state.part::<Attachments>(goblin).unwrap().0[0];
+        let seq = |entity| *state.part::<SpawnSeq>(entity).unwrap();
         assert_eq!(seq(armor), SpawnSeq(seq(goblin).0 + 1));
     }
 

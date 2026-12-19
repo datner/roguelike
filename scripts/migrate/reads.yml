@@ -1,0 +1,106 @@
+# ast-grep rules for docs/plans/game-split.md slice 6: migrate shared reads from hecs's
+# `World::get::<&T>(e)` (Result) to `GameState::part::<T>(e)` (Option).
+#
+# One rule per shape around the call, because the result type changes:
+#   `.ok()` drops (part already returns Option), `.ok()?` keeps `?`,
+#   `if let Ok(p) =` / `let Ok(p) = ... else` become `Some(p)`,
+#   `.is_ok()` becomes `.is_some()`.
+# `.unwrap()`, `.expect()`, `.map(..)` and `.map_or(..)` work on Option unchanged, so the
+# plain rule rewriting the call alone covers them. `get::<&mut T>` reads are out of scope;
+# the `not` rules use fresh metavariables because `all` shares bindings with the positive
+# pattern (a reused `$T` would be bound to `mut` and the exclusion would never match).
+#
+# Apply in three passes (the shapes nest, so outer rules run before the plain one):
+#   ast-grep scan --inline-rules "$(< scripts/migrate/reads.yml)" --filter 'if-let|else$' game/src -U
+#   ast-grep scan --inline-rules "$(< scripts/migrate/reads.yml)" --filter '^world-read-(let-ok|is-ok|ok$)' game/src -U
+#   ast-grep scan --inline-rules "$(< scripts/migrate/reads.yml)" --filter '^world-read$' game/src -U
+
+id: world-read-if-let-ok
+language: rust
+rule:
+  all:
+    - pattern: if let Ok($P) = $S.world.get::<&$T>($E) { $$$B }
+    - not:
+        pattern: if let Ok($NP) = $NS.world.get::<&mut $NT>($NE) { $$$NB }
+fix: if let Some($P) = $S.part::<$T>($E) { $$$B }
+---
+id: world-read-if-let-ok-map
+language: rust
+rule:
+  all:
+    - pattern: if let Ok($P) = $S.world.get::<&$T>($E).map($F) { $$$B }
+    - not:
+        pattern: if let Ok($NP) = $NS.world.get::<&mut $NT>($NE).map($NF) { $$$NB }
+fix: if let Some($P) = $S.part::<$T>($E).map($F) { $$$B }
+---
+id: world-read-let-ok-else
+language: rust
+rule:
+  all:
+    - pattern: let Ok($P) = $S.world.get::<&$T>($E) else { $$$B }
+    - not:
+        pattern: let Ok($NP) = $NS.world.get::<&mut $NT>($NE) else { $$$NB }
+fix: let Some($P) = $S.part::<$T>($E) else { $$$B };
+---
+id: world-read-let-ok-map-else
+language: rust
+rule:
+  all:
+    - pattern: let Ok($P) = $S.world.get::<&$T>($E).map($F) else { $$$B }
+    - not:
+        pattern: let Ok($NP) = $NS.world.get::<&mut $NT>($NE).map($NF) else { $$$NB }
+fix: let Some($P) = $S.part::<$T>($E).map($F) else { $$$B };
+---
+id: world-read-let-ok
+language: rust
+rule:
+  all:
+    - pattern: let Ok($P) = $S.world.get::<&$T>($E)
+    - not:
+        pattern: let Ok($NP) = $NS.world.get::<&mut $NT>($NE)
+fix: let Some($P) = $S.part::<$T>($E);
+---
+id: world-read-let-ok-map
+language: rust
+rule:
+  all:
+    - pattern: let Ok($P) = $S.world.get::<&$T>($E).map($F)
+    - not:
+        pattern: let Ok($NP) = $NS.world.get::<&mut $NT>($NE).map($NF)
+fix: let Some($P) = $S.part::<$T>($E).map($F);
+---
+id: world-read-is-ok-and
+language: rust
+rule:
+  all:
+    - pattern: $S.world.get::<&$T>($E).is_ok_and($F)
+    - not:
+        pattern: $NS.world.get::<&mut $NT>($NE).is_ok_and($NF)
+fix: $S.part::<$T>($E).is_some_and($F)
+---
+id: world-read-is-ok
+language: rust
+rule:
+  all:
+    - pattern: $S.world.get::<&$T>($E).is_ok()
+    - not:
+        pattern: $NS.world.get::<&mut $NT>($NE).is_ok()
+fix: $S.part::<$T>($E).is_some()
+---
+id: world-read-ok
+language: rust
+rule:
+  all:
+    - pattern: $S.world.get::<&$T>($E).ok()
+    - not:
+        pattern: $NS.world.get::<&mut $NT>($NE).ok()
+fix: $S.part::<$T>($E)
+---
+id: world-read
+language: rust
+rule:
+  all:
+    - pattern: $S.world.get::<&$T>($E)
+    - not:
+        pattern: $NS.world.get::<&mut $NT>($NE)
+fix: $S.part::<$T>($E)

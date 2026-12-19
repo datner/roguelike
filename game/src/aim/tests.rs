@@ -254,7 +254,7 @@ fn a_cast_aim_agrees_with_the_cast_and_armor_does_not_count() {
         &mut state,
         crate::input::PlayerAction::Cast { spell, at: (5, 1) },
     );
-    let health = state.world.get::<&crate::entity::Health>(near).unwrap();
+    let health = state.part::<crate::entity::Health>(near).unwrap();
     assert_eq!(health.current, 10 - 4);
 }
 

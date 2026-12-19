@@ -1428,10 +1428,7 @@ pub(crate) mod tests {
         let before = state.now;
         crate::time::take_turn(&mut state, PlayerAction::Move(Dir::E));
         assert_eq!(state.now, before, "no time spent");
-        let player = state
-            .world
-            .get::<&crate::entity::Position>(state.player)
-            .unwrap();
+        let player = state.part::<crate::entity::Position>(state.player).unwrap();
         assert_eq!((player.x, player.y), (1, 1));
     }
 
@@ -1457,24 +1454,17 @@ pub(crate) mod tests {
             .make(&mut state);
         crate::fov::update(&mut state);
         let spot = state
-            .world
-            .get::<&crate::entity::Position>(fire)
+            .part::<crate::entity::Position>(fire)
             .map(|p| (p.x, p.y))
             .unwrap();
         for _ in 0..200 {
             if !crate::explore::explore_step(&mut state) {
                 break;
             }
-            let player = state
-                .world
-                .get::<&crate::entity::Position>(state.player)
-                .unwrap();
+            let player = state.part::<crate::entity::Position>(state.player).unwrap();
             assert_ne!((player.x, player.y), spot, "walked onto the fire");
         }
-        let player = state
-            .world
-            .get::<&crate::entity::Position>(state.player)
-            .unwrap();
+        let player = state.part::<crate::entity::Position>(state.player).unwrap();
         assert_eq!((player.x, player.y), (12, 2), "went round to the stairs");
     }
 

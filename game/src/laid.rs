@@ -21,8 +21,8 @@ pub(crate) fn ground(state: &GameState, area: Area, at: (i32, i32)) -> Vec<(i32,
 
 /// What `item` lays where it breaks, and over which `Area`: both or nothing.
 pub(crate) fn lays_of(state: &GameState, item: Entity) -> Option<(String, Area)> {
-    let lays = state.world.get::<&Lays>(item).ok()?.0.clone();
-    let area = *state.world.get::<&Area>(item).ok()?;
+    let lays = state.part::<Lays>(item)?.0.clone();
+    let area = *state.part::<Area>(item)?;
     Some((lays, area))
 }
 
@@ -59,7 +59,7 @@ pub(crate) fn start(
 /// `LastOut`'s Do: despawns `thing` once its `Lasts` has run out; a no-op
 /// when it is gone or still lasts (a stale timer).
 pub(crate) fn last_out(state: &mut GameState, thing: Entity) {
-    let lasts = state.world.get::<&Lasts>(thing).ok().map(|lasts| *lasts);
+    let lasts = state.part::<Lasts>(thing).map(|lasts| *lasts);
     if lasts.is_some_and(|lasts| !lasts.is_active(state.now)) {
         state.drop_entity(thing);
     }
@@ -67,7 +67,7 @@ pub(crate) fn last_out(state: &mut GameState, thing: Entity) {
 
 /// Turns left before `thing`'s `Lasts` runs out, rounded up; `None` without one.
 pub(crate) fn turns_left(state: &GameState, thing: Entity) -> Option<u64> {
-    let lasts = *state.world.get::<&Lasts>(thing).ok()?;
+    let lasts = *state.part::<Lasts>(thing)?;
     let ticks = lasts.end().since(state.now);
     Some(ticks.div_ceil(crate::cost::TICKS_PER_TURN))
 }
@@ -327,11 +327,7 @@ mod tests {
     }
 
     fn health_of(state: &GameState, who: Entity) -> i32 {
-        state
-            .world
-            .get::<&crate::entity::Health>(who)
-            .unwrap()
-            .current
+        state.part::<crate::entity::Health>(who).unwrap().current
     }
 
     #[test]
@@ -362,7 +358,7 @@ mod tests {
             }
             .into(),
         );
-        let at = *state.world.get::<&Position>(goblin).unwrap();
+        let at = *state.part::<Position>(goblin).unwrap();
         assert_eq!((at.x, at.y), (3, 1), "it was shoved onto them");
         assert_eq!(health_of(&state, goblin), 100);
     }
@@ -385,7 +381,7 @@ mod tests {
         let mut state = bare_state();
         state.now = Tick(50);
         let puff = smoke(&mut state, (3, 1), 1);
-        let lasts = *state.world.get::<&Lasts>(puff).unwrap();
+        let lasts = *state.part::<Lasts>(puff).unwrap();
         assert_eq!(lasts.start, Tick(50));
         assert_eq!(state.timers.next_due(), Some(lasts.end()));
     }

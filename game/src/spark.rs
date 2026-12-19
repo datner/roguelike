@@ -199,7 +199,7 @@ pub(crate) fn bring(state: &mut GameState, learner: Entity, domain: Domain) {
     let mut sources: Vec<Entity> = strongest(state, learner).into_iter().collect();
     sources.extend(crate::holding::attached(&state.world, learner));
     for source in sources {
-        if let Ok(sparks) = state.world.get::<&Sparks>(source) {
+        if let Some(sparks) = state.part::<Sparks>(source) {
             entries.extend(sparks.0.iter().cloned());
         }
     }
@@ -332,11 +332,7 @@ mod tests {
 
     fn skills(state: &GameState) -> Skills {
         let player = state.player;
-        state
-            .world
-            .get::<&Skills>(player)
-            .map(|s| (*s).clone())
-            .unwrap()
+        state.part::<Skills>(player).map(|s| (*s).clone()).unwrap()
     }
 
     #[test]

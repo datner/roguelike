@@ -519,10 +519,7 @@ pub(crate) mod tests {
                 .find(|&(x, y)| state.map.get(x, y) == Some(&crate::map::Tile::StairsDown))
                 .expect("stairs down");
             if let Some(vault) = state.vaults.iter().find(|placed| placed.key == round) {
-                let start = *state
-                    .world
-                    .get::<&crate::entity::Position>(state.player)
-                    .unwrap();
+                let start = *state.part::<crate::entity::Position>(state.player).unwrap();
                 let mut seen = vec![(start.x, start.y)];
                 let mut next = 0;
                 while next < seen.len() {
@@ -592,8 +589,7 @@ pub(crate) mod tests {
         assert!(matches!(state.place, crate::dive::Place::Floor { .. }));
         let player = state.player;
         let at = *state
-            .world
-            .get::<&crate::entity::Position>(player)
+            .part::<crate::entity::Position>(player)
             .expect("the player has a position");
         state.map.set(at.x, at.y, Tile::Rope);
         crate::time::take_turn(&mut state, PlayerAction::Ascend);

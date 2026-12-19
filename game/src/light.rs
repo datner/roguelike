@@ -660,11 +660,7 @@ pub fn render_layers(state: &GameState, width: i32, height: i32, flicker: Flicke
         creatures: seen,
         mounted: crate::state::mounted(state, width, height),
         flames: flames(state, &view, flicker.colour(&palette)),
-        player: state
-            .world
-            .get::<&SpawnSeq>(state.player)
-            .ok()
-            .map(|who| *who),
+        player: state.part::<SpawnSeq>(state.player).map(|who| *who),
     }
 }
 
@@ -926,7 +922,7 @@ mod tests {
             .iter()
             .find(|creature| creature.at == (1, 1))
             .expect("the player is in view");
-        let who = *state.world.get::<&SpawnSeq>(state.player).unwrap();
+        let who = *state.part::<SpawnSeq>(state.player).unwrap();
         assert_eq!(player.who, who);
         let ground = *layers.cells.get(player.screen.0, player.screen.1).unwrap();
         assert!(
@@ -1309,7 +1305,7 @@ mod tests {
         let flame = state
             .spawn(crate::spawn::Spawn::blueprint("BlueFlame").at(20, 10))
             .unwrap();
-        let blue = state.world.get::<&Light>(flame).unwrap().tint;
+        let blue = state.part::<Light>(flame).unwrap().tint;
         crate::testkit::see_everything(&mut state);
         let palette = crate::phase::palette(&state);
         assert_ne!(blue, palette.light, "its own colour, not the phase's");

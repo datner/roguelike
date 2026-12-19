@@ -340,9 +340,8 @@ fn cast(state: &mut GameState, action: &Action, verb: Cast, ready: Ready) {
     }
 
     let name = state
-        .world
-        .get::<&Name>(spell)
-        .map_or_else(|_| "spell".to_string(), |name| name.0.clone());
+        .part::<Name>(spell)
+        .map_or_else(|| "spell".to_string(), |name| name.0.clone());
     // One spell-stream draw, and only when there is a chance at all, so
     // casters who never fizzle leave the stream untouched.
     if ready.fizzle_bp > 0 && state.rngs.spell.random_range(0..FIZZLE_CERTAIN) < ready.fizzle_bp {
@@ -366,12 +365,10 @@ fn cast(state: &mut GameState, action: &Action, verb: Cast, ready: Ready) {
     // The flight, then the area spreading from its centre; a delayed spell
     // only flies now.
     let (glyph, fg) = state
-        .world
-        .get::<&Appearance>(spell)
+        .part::<Appearance>(spell)
         .map_or(('*', Rgb(255, 140, 40)), |look| (look.glyph, look.fg));
     let look = state
-        .world
-        .get::<&crate::entity::FlightLook>(spell)
+        .part::<crate::entity::FlightLook>(spell)
         .map(|look| (*look).clone())
         .unwrap_or_default();
     let spreads = if ready.delay.is_some() {
