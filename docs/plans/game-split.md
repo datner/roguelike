@@ -2,8 +2,8 @@
 permalink: roguelike/plans/game-split
 title: game-split
 type: plan
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 
 # Plan: game-split
@@ -151,7 +151,7 @@ Writes: `scripts/units.sh`, `scripts/units.tsv`, `scripts/check.sh`, `scripts/pl
 
 Done when: `scripts/check.sh units` passes on main and fails on each fixture; `scripts/plans.sh --lint` names every open game-system plan lacking `Crate:`; `docs/MAP.md` is grouped by the tsv's crates; the ADR exists; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 
-### 3. Time the profile levers before any cut — open (development)
+### 3. Time the profile levers before any cut — done (development)
 
 Needs: 1
 
@@ -244,6 +244,34 @@ Next: `sprint` 232, `lore` 454, `rest` 442, `sleep` 562, `save` 1,820 (names `Wo
 **Method**
 
 cargo-modules read the whole crate without error. `--layout none` prints nothing, so the script asks for `--layout dot` and does not run graphviz. The components are computed in the script (Tarjan); `scripts/modgraph.sh game --dot` prints the collapsed DOT for `sccmap` as a cross-check.
+
+**Levers**
+
+Measured 2026-12-19, 10 cores, rustc 1.98.1, `cargo build -p game --tests --examples` (the `--no-run` build set) after a one-line touch of `prio.rs`, two runs each unless one is listed. "Edit" means a real content change, since kache returns a cache hit for a bare `touch`.
+
+| Lever | Wall | CPU (user) | Test run |
+|---|---|---|---|
+| Baseline, kache off (cargo's default incremental; `-v` shows `-C incremental` reaching rustc for `game`) | 75, 76 s (a first run 120 s) | 7 m 48 s | 9 to 10 s wall, 36 s CPU |
+| `CARGO_INCREMENTAL=0`, kache off | 76, 76 s | 7 m 42 s | |
+| 1. `lto = "off"` (cargo refuses it in a package profile, so on `[profile.dev]`), kache off | **56, 58 s** (-24%) | 5 m 36 s | 9.5 s wall, 41 s CPU (no slower) |
+| 3. `codegen-units = 64` for `game`, kache off | 83, 84 s | 8 m 10 s to 8 m 26 s | |
+| 3. `codegen-units = 256`, kache off | 82, 83 s | 8 m 52 s to 9 m | |
+| 4. `--tests` only (no example), kache off | 61, 61 s | 4 m 28 s | |
+| 2a. Incremental, kache off, plain cargo, second build after an edit | 83, 87 s | 8 m 40 s | |
+| 2b. kache on (adaptive; `kache explain game`: "edit rebuild: rustc rebuilt a crate still being edited incrementally (adaptive active)"), first edit | 85 s | 8 m 50 s | |
+| 2b. kache on, second and third edit after it | 12, 12 s | 14 s | |
+| 2b. kache on, an edit that changes a value (`ARMOR`), fourth | 19 s | 51 s | |
+| 2c. kache on, `KACHE_PRESERVE_INCREMENTAL=1`, first edit | 88 s | 8 m 48 s | |
+| 2c. same, second edit | 7 s | 7 s | |
+| `cargo test -p game` run (default profile) | | | 1336 passed |
+
+Findings:
+
+- **Incremental does not help plain cargo here.** `-C incremental` reaches rustc, yet a one-line edit costs the full 75 to 87 s, the same as with it off: `prio` is a leaf that the whole crate depends on, so every codegen unit is dirty. The handoff's 59 s was the `--tests` build (61 s) without the example, not a kache-off incremental gain.
+- **kache's adaptive incremental is what makes builders fast.** After the first build and the first edit (both full, about 85 s), edits cost 12 to 19 s; with `KACHE_PRESERVE_INCREMENTAL=1` the learning build is skipped for the first edit's incremental state, and later edits take 7 s. The rebuild cost to judge cuts against is therefore each worktree's first two builds (about 85 s each) and about 12 to 19 s per edit after, not 59 s. Edits that touch a widely used type will dirty more units than a leaf.
+- **`lto = "off"` wins**: -24% wall, -28% CPU, tests run no slower. Applied in `Cargo.toml` on `[profile.dev]`. It does not change incremental timing (kache strips it for cached units either way; not re-measured under kache).
+- **`codegen-units` 64 and 256 lose** (+10% wall, more CPU): more units add LLVM overhead without helping because every unit is dirty.
+- **The example costs CPU, not much wall**: `--tests` alone is 61 s against 75 s, so dropping it saves about 14 s of wall under contention, more than the earlier two-run reading suggested.
 
 ## Out of scope
 
