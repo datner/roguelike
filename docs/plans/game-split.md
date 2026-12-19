@@ -14,7 +14,7 @@ Read first: `docs/decisions/0001-workspace-and-rendering-seam.md`, `docs/decisio
 
 ## Goal
 
-A one-line change to `game` rebuilds its test binary in 58 to 60 s with kache off (measured 2026-12-19). Opt-level 0 and 1 both take about 59 s and incremental makes no difference, so the handoff read the time as rustc's front end over one compilation unit of about 80k lines and 1339 tests. Slice 1's profile contradicts that: about 85% is LLVM codegen (`## Measured`, Profile); slice 3 times the profile levers before any cut. Every `cargo test -p game`, every `check.sh --changed` and every builder's test run pays it; with kache on it showed 16 s (`worth.rs`) and 54 s (T73's camp files), the gap probably the cache.
+The handoff measured a one-line change to `game` at 58 to 60 s with kache off and read it as rustc's front end over one unit of about 80k lines. Slices 1 and 3 corrected that (`## Measured`): about 85% is LLVM codegen; `lto = "off"` took 24% off a full build; and in a builder's worktree kache's adaptive incremental holds an edit to 12 to 19 s once the worktree has paid two full builds of about 85 s (one with `lto` on). What the split still buys is judged against those numbers: each worktree's two full builds, edits to a widely used type, and several worktrees rebuilding all of `game` at once.
 
 A rough count (2026-12-19) puts about 15k lines in what would be vocabulary and kernel (`command/`, `state/`, `time`, `rng`, `map`, `event`, `save`, `content`, `blueprint`, `entity`, `cell`, `input`, `fov`, `lib`; generous, since `command/` holds handlers) and about 65k in system rules. The rules are where the time is, so they are what moves out.
 
@@ -64,7 +64,7 @@ After this plan, an edit to a system's rules rebuilds that system's crate and th
 **Guards**
 
 - [decision] **Each crate has a line budget in `units.tsv`, checked by a `units` step in `check.sh`.** It counts Rust lines under `<crate>/src`, tests included, and fails a crate over budget, naming its three largest top-level modules. It runs in `lint` and in `--changed` whenever a crate's Rust changed.
-- [why] `game` reached 80k lines one slice at a time and nothing said so until a rebuild took a minute. Lines are the proxy because front-end time scales with a unit's source (about 0.75 s per thousand), and a count is deterministic where a timing is not. Macro expansion is the exception: slice 1's profile says how much it adds.
+- [why] `game` reached 80k lines one slice at a time and nothing said so until a rebuild took a minute. Lines are the proxy because a full build's codegen grows with a unit's code and a count is deterministic where a timing is not; the 0.75 s per thousand once given here assumed front-end time and is withdrawn (slice 1: codegen is about 85%, macro expansion about 0.1%).
 - [decision] **The default budget is 20k lines (about 15 s with kache off), `game-core`'s lower; raising one is the owner's call**, asked in the slice that would cross it. A crate over budget carries its own number and a `why` naming the slice that brings it under; each cut lowers `game`'s row, so it only ratchets down.
 - [why] A budget anyone may raise is no budget; asking costs one question, a split later costs a plan like this one.
 - [decision] **A new game system declares its crate when its plan is written.** A game-system plan gets a `Crate:` line after `Read first:` (`Crate: game-camp (new)`, or `Crate: game-core (vocabulary only)`), and `scripts/plans.sh --lint` refuses an open plan without one.
