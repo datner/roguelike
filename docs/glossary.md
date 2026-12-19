@@ -156,6 +156,9 @@ you which meaning keeps the bare word. Each entry is one `- [term] **word** — 
 - [term] **slice** — one numbered unit of a plan, built and committed by one agent. Say: never "phase" or "step" for it; a step is one bullet of a slice.
 - [term] **board task** — a slice's task on the owner's tsk board (`T12`), on its plan's thread, named by the slice's `Task:` line (the `tsk-plans` plan). Its **review checks** are tsk's `--check` items, never "the check", which is `check.sh`.
 - [term] **ADR** — a numbered decision in `docs/decisions/`.
+- [term] **layer** — a crate's number in `scripts/units.tsv`: `game-core` 0, system crates 1 (2 for a listed neighbour), the **assembly** (`game`: command routing, populate, event registrations) 9, frontends and tools 10; a workspace dependency points to a strictly lower layer (ADR 0046, the `game-split` plan). **line budget** — a crate's `max_lines` there; only the owner raises one.
+- [term] **staged cut** — a crate-to-be grown as a module inside `game` (`game/src/base/` for `game-core`) until it names nothing above it, then lifted; its **edge list** (`scripts/cut-edges.tsv`) holds the edges still allowed out of it and only shrinks (the `game-split` plan).
+- [term] **`Resolve`** — the capability to mutate the world: a `&mut GameState` wrapper only the bracket constructs, so system crates mutate only inside it; **`Building`** is its twin for a world under construction (the `game-split` plan).
 - [term] **check** — `scripts/check.sh`; "green" when it passes. Name any other check by its script.
 - [term] **build** — a character the bench measures (`balance::Build`). Say: "compile" for cargo's.
 - [term] **doll** — a target creature in a bench scenario. Say: `dummy` is the testkit's helper, not a doll.
