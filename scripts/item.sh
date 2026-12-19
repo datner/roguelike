@@ -4,7 +4,7 @@
 # and attributes, numbered like Read.
 #
 #   scripts/item.sh NAME... [PATH...]       print each (PATH: files or dirs;
-#                                           default game front gui bench)
+#                                           default: every crate of scripts/units.tsv)
 #   scripts/item.sh Type::method [PATH...]  a method of one type's impls
 #   scripts/item.sh --range NAME [PATH...]  only `path offset=N limit=M`, for
 #                                           the Read that an Edit needs first
@@ -45,7 +45,7 @@ if ((${#names[@]} > 1)); then
 fi
 name=${names[0]}
 set -- "${paths[@]}"
-(($#)) || set -- game front gui bench
+(($#)) || set -- $(scripts/units.sh --crates)
 
 kinds='[function_item, function_signature_item, struct_item, enum_item, enum_variant, trait_item, mod_item, const_item, static_item, type_item, macro_definition, union_item]'
 if [[ $name == *::* ]]; then
@@ -78,7 +78,7 @@ $1" --json=stream "${@:2}"
 
 # path<TAB>kind<TAB>start<TAB>end (1-based), in file order.
 hits=$(scan "$rule" "$@" | jq -r '[.file, (.text | capture("^(?:(?:pub(?:\\([a-z]+\\))?|async|const|unsafe|extern \"C\"|default) )*(?<k>[a-z_!]+)").k // "item"), .range.start.line + 1, .range.end.line + 1] | @tsv' | sort -t$'\t' -k1,1 -k3,3n)
-[[ -n $hits ]] || { echo "item.sh: no item named $name in $* (exit 1 means a name is missing; items found for other names are printed above; PATH is optional, the default searches game front gui bench; a module path is not a name)" >&2; exit 1; }
+[[ -n $hits ]] || { echo "item.sh: no item named $name in $* (exit 1 means a name is missing; items found for other names are printed above; PATH is optional, the default searches every crate of scripts/units.tsv; a module path is not a name)" >&2; exit 1; }
 
 while IFS=$'\t' read -r file kind start end; do
   # Take in the doc comment and attributes above the item.

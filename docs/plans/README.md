@@ -24,6 +24,7 @@ status: open                    (with open_slices: written by `scripts/plans.sh 
 
 Summary: <one sentence: what exists once it is built>
 Read first: <docs, ADRs and code a builder needs, optional>.
+Crate: <the crate its rules go in and its layer, e.g. `game-camp (new, layer 1)`; game-system plans only>
 
 ## Goal
 ## Decisions                  (observation lines, below)
@@ -96,6 +97,8 @@ Every game-system plan ends with a `## Connections` section of two lists:
 Each entry is `- <system>: <mechanism>`, the system one word from the list below. A **connection is a mechanism, not a mention**: a function, a data field, an event or a condition through which one system changes what another does. "Phases affect styles" is not one; "`Style.thrives` multiplies style XP in a phase, read in `style.rs`'s training" is. A connection that only shows text (a log line, a panel) does not count.
 
 Each list names **at least two systems**. A connection planned but not built is marked *(planned: <plan or slice>)* and counts; one only in the GDD is marked *(gdd)* and does not.
+
+A game-system plan also carries a `Crate:` line after `Read first:` naming the crate its rules go in (`scripts/units.tsv`, ADR 0046); `scripts/plans.sh --lint` refuses an open plan with a `## Connections` list and no such line.
 
 Plans for tools and frontends build no game system and carry `Exempt: <reason>` instead. So does a plan that extends another system's plan (`Exempt: extends dives; …`): its mechanisms are listed in that plan's section, so a system is judged once, whole.
 

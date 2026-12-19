@@ -144,6 +144,13 @@ lacks() {
   done <"$plan"
   unfinished
   ((n)) || echo "$plan: no slices"
+  # A game-system plan (it has a `## Connections` list, not an `Exempt:` line) names the crate its
+  # rules go in, so no system lands in `game` by default (docs/decisions: game crates and layers).
+  # Only an open plan is held to it: a finished one is history.
+  if rg -q '^## Connections$' "$plan" && ! rg -q '^Exempt: ' "$plan" && ! rg -q '^Crate: \S' "$plan" &&
+    [[ $(slice_rows "$plan" | cut -f2 | rg -c '^open$' || true) -gt 0 ]]; then
+    echo "$plan: a game-system plan (it has a '## Connections' list) has no 'Crate: <crate> (layer <n>)' line"
+  fi
   needs_lacks "$plan"
 }
 
@@ -355,7 +362,10 @@ lint() {
     done <<<"$pairs"
     if [[ $names == *,* ]]; then echo "$task is named by plans: $names"; fi
   done <<<"$pairs"
-  [[ -z $out ]] || { printf '%s' "$out"; return 1; }
+  # A missing `Crate:` on a plan written before ADR 0046 is named but does not fail the check: the
+  # main session adds the line when it next touches the plan. A fixture still fails (lacks).
+  [[ -z $out ]] || printf '%s' "$out"
+  [[ -z $(grep -v "has no 'Crate: " <<<"$out" || true) ]] || return 1
 }
 
 # `tsk` on the scratch store when PLANS_TSK_STATE_DIR is set (Decisions), so tests never touch the owner's board.

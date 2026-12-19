@@ -2,8 +2,8 @@
 permalink: roguelike/plans/game-split
 title: game-split
 type: plan
-status: open
-open_slices: 1
+status: done
+open_slices: 0
 ---
 
 # Plan: game-split
@@ -128,7 +128,7 @@ The report:
 
 Done when: `scripts/modgraph.sh game` runs from the repo root and prints the components; `## Measured` holds every item of the report; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 
-### 2. Guard the size and the layers — open (development)
+### 2. Guard the size and the layers — done (development)
 
 Needs: 1
 

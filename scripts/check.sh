@@ -18,7 +18,7 @@
 #   nudge reruns game's tests on moved numbers and is the slowest step by far, so it runs only
 #   when named (`nudge` or `full`): after adding or changing game tests that read content, and
 #   at a gate. Each step prints the seconds it took.
-#   steps:  fmt map memory-index plan-status decisions boundary connections plans links skills hooks
+#   steps:  fmt map memory-index plan-status decisions boundary units connections plans links skills hooks
 #           rules clippy test-data test nudge kb-eval
 #   kb-eval runs scripts/kb-eval.sh, the search question set; like nudge it runs only when named
 #   (`kb-eval` or `full`), since it measures the docs, not the code.
@@ -27,10 +27,13 @@ cd "$(dirname "$0")/.."
 
 MAX_LINES=${CHECK_MAX_LINES:-120}
 
-STEPS=(fmt map memory-index plan-status decisions boundary connections plans links glossary skills hooks rules clippy test-data test nudge kb-eval)
+STEPS=(fmt map memory-index plan-status decisions boundary units connections plans links glossary skills hooks rules clippy test-data test nudge kb-eval)
+# The workspace's crates in layer order: scripts/units.tsv is the one list (units.sh --crates).
+CRATES=$(scripts/units.sh --crates | tr '\n' '|')
+CRATES=${CRATES%|}
 declare -A STEP_GROUPS=(
   [docs]="map memory-index plan-status decisions connections plans links glossary skills hooks"
-  [lint]="fmt map memory-index plan-status decisions boundary connections plans links glossary skills hooks rules clippy test-data"
+  [lint]="fmt map memory-index plan-status decisions boundary units connections plans links glossary skills hooks rules clippy test-data"
   [tests]="test"
   [full]="${STEPS[*]}"
 )
@@ -66,15 +69,15 @@ if [[ ${1:-} == --changed ]]; then
       crate=${f%%/*}
       scope[$crate]=${scope[$crate]:-}
       mod=""
-      [[ $f =~ ^[a-z]+/src/([a-z0-9_]+)(\.rs|/) ]] && mod=${BASH_REMATCH[1]}
+      [[ $f =~ ^[a-z0-9_-]+/src/([a-z0-9_]+)(\.rs|/) ]] && mod=${BASH_REMATCH[1]}
       if [[ -n $mod && ! $mod =~ ^(lib|main|testkit|testing)$ ]]; then
         add_scope "$crate" "$mod"
       fi
-    done < <(grep -E '^(game|front|gui|bench)/.*\.rs$' <<<"$changed" || true)
+    done < <(grep -E "^($CRATES)/.*\.rs\$" <<<"$changed" || true)
     steps=()
     if ((${#scope[@]} > 0)); then
-      steps+=(fmt clippy test rules test-data)
-      hit '^(game|front|gui)/' && steps+=(map)
+      steps+=(fmt clippy test rules test-data units)
+      hit "^($CRATES)/" && steps+=(map)
       for crate in "${!scope[@]}"; do PKGS+=("$crate"); done
       mapfile -t PKGS < <(printf '%s\n' "${PKGS[@]}" | sort -u)
       for crate in "${PKGS[@]}"; do
@@ -82,7 +85,7 @@ if [[ ${1:-} == --changed ]]; then
       done
     fi
     hit '^(docs|scripts|\.pi|\.claude)/|^CLAUDE\.md$|\.md$' && steps+=(docs rules)
-    hit '^scripts/' && steps+=(boundary)
+    hit '^scripts/' && steps+=(boundary units)
     ((${#steps[@]} > 0)) || steps=(fmt)
     set -- "${steps[@]}"
   fi
@@ -161,7 +164,10 @@ boundary() {
   local forbidden='^(crossterm|ratatui|termion|termwiz|console|bracket-lib|bracket-terminal|macroquad|bevy|wgpu|winit|sdl2|minifb|pixels|egui|eframe|epaint|egui-wgpu|egui_glow|glow|kira|rodio|cpal) '
   local bad crate
   # front is shared by every frontend (ADR 0020), so it draws nothing either.
-  for crate in game front; do
+  for crate in $(scripts/units.sh --crates); do
+    # Layer 10's frontends other than front may draw (gui is the eframe one, bench and the tools
+    # have no graphics); only the layers below it and front are held to ADR 0001 and 0020.
+    [[ $crate == front || $(scripts/units.sh --row "$crate" | cut -f1) -lt 10 ]] || continue
     bad=$(cargo tree -p "$crate" -e no-dev --prefix none --format '{p}' | grep -E "$forbidden" | sort -u || true)
     if [[ -n "$bad" ]]; then
       echo "$crate depends on terminal/graphics crates:"
@@ -306,6 +312,8 @@ decisions() {
 run fmt      cargo fmt --all --check -- -l
 run decisions decisions
 run boundary boundary
+# scripts/units.tsv: each crate's line budget and the layers it may depend on (ADR on game crates).
+run units    bash -c 'scripts/units.sh --test && scripts/units.sh'
 # docs/plans/README.md: every game-system plan says what it reads and what reads it.
 run connections bash -c 'scripts/connections.sh --test && scripts/connections.sh'
 # docs/plans/README.md (Format): plans stay readable a part at a time.

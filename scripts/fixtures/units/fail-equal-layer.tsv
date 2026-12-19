@@ -1,0 +1,7 @@
+# crate	layer	max_lines	deps	why
+game	9	81000	-	over budget: cut by game-split
+front	9	20000	game	shared frontend logic, no drawing
+gui	10	20000	game,front	the eframe frontend
+bench	10	20000	game,front	the balance bench
+rq	10	20000	game	the RON content query tool
+camplab	10	20000	-	the campaign lab

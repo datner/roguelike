@@ -1,0 +1,49 @@
+---
+permalink: roguelike/decisions/0046-game-crates-and-layers
+title: 0046-game-crates-and-layers
+type: adr
+status: accepted
+---
+
+# 0046 — `game` is split by kind into layered crates, each with a line budget
+
+Date: 2026-12-19
+
+## Context
+
+`game` is 80k lines in one crate: a one-line change rebuilds its test binary in about a minute with kache off, and nothing said it was growing until that was felt. The plan `game-split` measures it (`scripts/modgraph.sh`, its `## Measured`) and cuts it. This ADR holds the rules the cuts and every later system obey; the cuts themselves are the plan's slices.
+
+## Decision
+
+- [decision] **Split by kind: vocabulary and kernel at the bottom, rules in the middle, routing at the top.** `game-core` (layer 0) holds every component, command payload, event and blueprint family, the closed lists naming them, and the kernel: `World`, `GameState`, the bracket, queue, time, rngs, grids, the content loader, the save code. System crates (layer 1, `game-camp`, `game-combat` and so on) hold each system's rules as free functions over core's types and depend on `game-core` only. `game` (layer 9) is the assembly: the exhaustive `match`es routing each variant to its system, the event registrations, `with_map`. `front`, `gui`, `bench`, `rq` and `camplab` are layer 10 and name only `game` and listed layer-10 tools.
+- [why] In an ECS with a command queue the vocabulary is what systems share, so per-system types would turn each shared read into a sibling dependency; what is truly per-system is the rules, most of the lines and most of the edits, and plain data and free functions need no generics.
+- [decision] **The closed lists stay closed, each in one file in `game-core`.** `Command`, the component list, `Blueprints`' fields and `Rngs`' streams stay enums, macro lists and struct fields naming every system; there is no runtime registry, no `Box<dyn …>` and no trait layer over them.
+- [why] A missing arm is a compile error where a registry makes it a runtime panic or a lost component, and one file names every system for an agent reading text.
+- [decision] **A system's rule written as an inherent method on a core type becomes a free function in its system crate.** Constructors, accessors and the type's own invariants stay; an extension trait only where call sites read much worse as functions.
+- [why] The orphan rule keeps inherent impls in the type's crate, and rules left there drag core back into the old `game`.
+- [decision] **Plan for no early cutoff: a change to a crate recompiles every crate above it.** Cargo marks a dependent dirty when a dependency's inputs change and never compares its output, so a vocabulary change rebuilds everything and that is accepted; the payoff is crate size and parallelism.
+- [why] Cargo has no interface-only fingerprint (issue 17439); a separate kernel crate is decided from measured numbers, and revisited if early cutoff lands.
+- [decision] **Every crate has a layer in `scripts/units.tsv` and a workspace dependency goes to a strictly lower, listed layer.** The `units` check reads `cargo metadata` for normal, build and dev dependencies and fails an unlisted one, an equal or higher layer, or a layer-10 crate naming anything but `game` and its listed tools.
+- [why] Cargo refuses cycles already; what it allows is a web of siblings, which rebuilds as much as one crate did, and dev-dependency cycles that hide coupling. A layer number makes both impossible and a sibling edge a visible, reviewed line.
+- [decision] **Systems talk through core first.** First choice a command or event the other system handles, second a pure function over core types moved into `game-core`, last a listed layer-2 dependency with its `why`. The command seam stays closed across every boundary: a system crate reads through `&GameState` and changes the world only by pushing commands.
+- [why] Each step down that list adds coupling, and ADR 0002 and 0037 hold only if no crate above core gets a `pub` mutator.
+- [decision] **Each crate has a line budget in `units.tsv`; the default is 20k lines and only the owner raises one.** The `units` step counts Rust lines under `<crate>/src`, tests included, and runs in `lint` and in `--changed` whenever a crate's Rust changed. A crate over budget carries its own number and a `why` naming the slice that brings it under; each cut lowers its row, so it only ratchets down.
+- [why] A budget anyone may raise is no budget, and lines are the proxy because front-end compile time scales with a unit's source and a count is deterministic where a timing is not.
+- [decision] **A game-system plan names its crate when it is written.** It carries a `Crate:` line after `Read first:`, and `scripts/plans.sh --lint` refuses an open plan with a `## Connections` list and no such line; `Exempt:` plans are skipped.
+- [why] The cheap time to draw a boundary is before the code exists.
+- [decision] **The tools read the crate list from `units.tsv`.** `check.sh --changed`, `scripts/map.sh`, `scripts/item.sh` and the `boundary` step take it from there in layer order; a new crate joins all of them by adding one row, and MAP groups by crate with its layer and role.
+- [why] A crate the check, the map and the lookups do not see is one nobody guards.
+- [decision] **Run `scripts/modgraph.sh` before any cut.** It is the measurement the split needed, and it is kept for the next crate that nears its budget.
+- [why] A cut chosen without the numbers moves lines, not rebuild cost.
+
+## Consequences
+
+- `scripts/check.sh units` passes on the day this lands because `game`'s row is its current size rounded up; it must only go down.
+- Open game-system plans written before this get a `Crate:` line when next touched; `--lint` names them.
+
+## Relations
+
+- relates_to [[game-split]]
+- relates_to [[0001-workspace-and-rendering-seam]]
+- relates_to [[0002-command-queue]]
+- relates_to [[0037-every-action-is-bracketed]]

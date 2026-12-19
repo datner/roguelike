@@ -59,6 +59,7 @@ Point at code by module path (`game/src/combat.rs`), component, type or `Command
 | [0043](0043-one-writer-per-component-with-an-invariant.md) | A component with an invariant has one writing module (`Health`: `health.rs`; `Position`: `command/movement.rs`; `Energy`: `time.rs`), enforced by an ast-grep rule each; other modules change a part through its own methods | Accepted |
 | [0044](0044-the-gui-font.md) | The gui font is JuliaMono | Accepted |
 | [0045](0045-the-meter-and-the-rating.md) | The spark meter is deterministic luck; the rating is where difficulty is read | Accepted |
+| [0046](0046-game-crates-and-layers.md) | `game` is split by kind into layered crates, each with a line budget | Accepted |
 
 ## Template
 

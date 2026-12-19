@@ -6,6 +6,8 @@ Pure library. No terminal/graphics crates, no I/O besides loading data files, no
 
 What a module is for is in `docs/MAP.md`; its API is `scripts/map.sh --sigs <path>`. Only rules the code can't show are kept here.
 
+- Crates and layers: `scripts/units.tsv` gives `game` layer 9 and an over-budget line count that only goes down (`game-split`, ADR 0046). New rules go where the plan's `Crate:` line says; a dependency must point to a strictly lower layer, and `scripts/check.sh units` fails otherwise.
+
 - `input.rs`/`view.rs` — the seam: frontends pass a `PlayerAction` and read plain views. Anything taking or returning a hecs type stays `pub(crate)`; items cross as `ItemRef` (their `SpawnSeq`). Everything a frontend needs is re-exported from `lib.rs`; keep that list current.
 - `map.rs` — `Tile::is_open` is the one walk/see-through check. Out-of-bounds `Grid::get` is `None`: treat it as wall. Tests use `map::tests::room`, never the generator.
 - `zone.rs` — changing the generator's draw order or a dungeon's cave tuning changes every seeded world (ADR 0009); `place_stairs_down` uses no RNG.
