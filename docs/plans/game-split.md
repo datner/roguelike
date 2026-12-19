@@ -38,6 +38,8 @@ After this plan, an edit to a system's rules rebuilds that system's crate and th
 
 - [decision] **Plan for no early cutoff: any change to a crate recompiles every crate above it.** Cargo marks a crate dirty when a dependency's inputs change and never compares its output, so even a private function body edited in `game-core` re-runs rustc on every system crate and the assembly (cargo issue #17439, "Support for early cutoff", open as of 2026-12). kache keys on the dependency's rlib, which changes too, and turns incremental off. The payoff is crate size and parallelism, not skipped crates.
 - [why] Owner's question, 2026-12-19 ("shouldn't linking let a kernel change skip dependents?"): in C a body change recompiles one file and relinks; Rust's unit is the crate and cargo has no interface-only fingerprint. If #17439 lands, a separate kernel crate starts to pay on its own; revisit then.
+- [decision] **The split is also what lets kache share `game` across worktrees.** kache shares dependencies between worktrees, but `game` is the crate every slice edits, so each worktree's `game` is a fresh miss: about 220–237 MiB of artifact and one full rebuild per worktree, all competing for the same cores (kache stats, 2026-12-19: `game` fills the slowest-miss list, one at about 23 min under contention). Split, a worktree that edits one system's rules gets `game-core` and every other system crate from the cache that `main` or another worktree filled, and rebuilds only its system crate and the assembly.
+- [why] Owner, 2026-12-19: worktrees fight over the cache and double `target/`, and kache only mitigates that. The measurements so far time one checkout alone; the cost builders actually pay is several `game` rebuilds at once, and only smaller crates make most of that a cache hit.
 - [decision] **A vocabulary change rebuilds everything, and that is accepted.** A slice that adds a component or variant pays one full (parallel) rebuild; its test loop after that is the system's alone.
 - [why] It is the price of closed lists, paid only when the vocabulary changes, and smaller than today's price, which is paid on every edit.
 - [decision] **The kernel is kept to mechanism, so it changes rarely (target: 0 to 2 times a plan); whether it becomes its own crate below the vocabulary is decided from slice 1's numbers.** A kernel crate would spare only its own lines (likely under 10k) on a vocabulary change, and only if it names no closed list (the queue as `Queue<C>`, made concrete in the assembly). Slice 1 reports the kernel's size, how often it changed in the last 200 commits, and every kernel site naming a concrete variant, component, `Blueprints` field or `Rngs` stream.
@@ -134,15 +136,15 @@ Needs: 1
 
 Scout: `rg -n '^\[profile' -A3 Cargo.toml`, `rg -n -i 'incremental' flake.nix`, `rg -n '^\[\[example\]\]|^\[lib\]|^\[features\]' -A3 game/Cargo.toml`
 
-Writes: `Cargo.toml` (`[profile.dev.package.game]`, only if a lever wins), `docs/plans/game-split.md` (`## Measured`, a `Levers` part)
+Writes: `Cargo.toml` (`[profile.dev.package.game]`, only if a lever wins), `flake.nix` (the kache comment, if wrong), `docs/plans/game-split.md` (`## Measured`, a `Levers` part)
 
 Why this slice: `## Measured` overturns the plan's premise. The rebuild is about 85% LLVM codegen (object emit, module optimize, thin-local LTO), not the front end; type checking, borrow checking and macro expansion together are about 1.3%. And the non-test graph is one strongly connected component of 57 modules and 64k lines, so no cut is cheap. Profile levers are one-line changes and go first.
 
 - Measure each lever alone against the baseline, kache off (`KACHE_DISABLED=1`), touching `prio.rs`, timing `cargo test -p game --no-run` twice (wall and CPU), the baseline included:
   1. `lto = "off"` for `game` in `[profile.dev.package.game]` (or the dev profile if per-package `lto` is refused).
      Why: at opt-level 1 with several codegen units cargo runs thin-local LTO by default; LTO optimize, thin LTO and import are about 27% of the profile.
-  2. `CARGO_INCREMENTAL=1` with kache off (check with `-v` that `-C incremental` reaches rustc).
-     Why: incremental reuses the codegen units an edit did not touch, which is where the time is; kache turns it off, and the handoff's "incremental made no difference" may have run without it on.
+  2. `CARGO_INCREMENTAL=1` with kache off (check with `-v` that `-C incremental` reaches rustc), and the same edit with kache on as builders run it (`kache explain game` afterwards: kache's stats show "edit rebuild … incrementally (adaptive)" for `game`, which contradicts `flake.nix`'s comment that kache turns incremental off; record which is true and fix the comment).
+     Why: incremental reuses the codegen units an edit did not touch, which is where the time is, and the handoff's "incremental made no difference" may have run without it on.
   3. `codegen-units = 64` and `= 256` for `game`.
      Why: more units let an edit dirty less and spread LLVM over 10 cores; the profile ran with 17.
   4. `cargo test -p game --lib --no-run` (no example), to see whether the non-test lib unit (54 s CPU beside the test unit's 73 s) slows the wall through core contention.
