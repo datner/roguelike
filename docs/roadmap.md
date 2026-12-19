@@ -569,6 +569,8 @@ The owner's calls. Each has a recommendation, taken as the plan until changed.
 
 **First, jumping the queue (owner, 2026-12-18):** `camp-growth` (`docs/plans/camp-growth.md`, spec `docs/specs/camp-generation.md`): the camp becomes a stored layout on a 160×60 hand-drawn site where households settle on lots. Slices 1, 4, 5, 7 `design`, 2, 3, 6 `development`; 1 first, 2 and 3 after 1, 4 after 3, 5 after 2 and 4, 6 and 7 after 5. Then `prosperity` (`docs/plans/prosperity.md`: who comes and why; it calls camp-growth's `settle`), then `lineage-first` (being written from `docs/briefs/lineage-first.md`). Prosperity's `Scout:` lines are rewritten once camp-growth lands.
 
+`game-split` (`docs/plans/game-split.md`, 2026-12-19: a one-line `game` change costs about 59 s of rustc front end over one unit): slice 1 `development`, a measurement of the module graph that edits no `game` code, any time; the cut slices are written by Opus from its report and run only when no other slice touches `game`.
+
 Edition 0.0's plan queue is built up to `sound`; the playtest plans (`play-fixes`, `hostiles`, `ranged`, `growth-felt`, `salvage`) are built too. What remains is the owner's next play and the gate; the goblins' arrival traces are built with `telling`.
 
 `log-colour` (Feel, 0.1's "the log groups and colours what matters", pulled forward on the owner's ask): line classes, bands, the causal rail, wrapped lines; slices 1–3 `development`, in order. Built.
