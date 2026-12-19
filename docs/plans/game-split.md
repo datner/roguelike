@@ -216,6 +216,7 @@ Done when: the `Levers` table holds baseline and each lever's build wall, CPU an
 ### 4. The core set and its edge ratchet — open (development)
 
 Needs: 2
+Task: T86
 
 Scout: `scripts/modgraph.sh game` (the edge lines), `rg -n '^STEPS=|units' scripts/check.sh`, `rg -n 'units' scripts/units.sh`
 
@@ -232,6 +233,7 @@ Done when: `scripts/modgraph.sh game --leaving base` prints the edges; `scripts/
 ### 5. Part access: read, parts, ids, owners — open (design)
 
 Needs: 4
+Task: T87
 
 Scout: `scripts/map.sh --sigs game/src/state`, `scripts/item.sh take heal fill start game/src/health.rs`, `scripts/map.sh --sigs game/src/spawn.rs`, `rg -n 'Die' game/src/damage.rs`, `rg -n 'hecs' Cargo.toml game/Cargo.toml`, hecs 0.11.1's `QueryShared` and `derive(Query)`/`derive(Bundle)` under `~/.cargo/registry`
 
@@ -252,6 +254,7 @@ Done when: `health` and `spawn` use the new API; the ADR exists; `scripts/check.
 ### 6. Read migration by ast-grep — open (mechanical)
 
 Needs: 5
+Task: T88
 
 Sites: 444 `<x>.world.get::<&T>(e)` reads, and the common case of 202 `world.get::<&T>(e)` reads on a bare `&World` parameter (ast-grep 0.51.3 count, 2026-12-19)
 
@@ -270,6 +273,7 @@ Done when: the dry run of `$S.world.get::<&$T>($E)` finds only the sites the han
 ### 7. The bracket takes the routing; the mutation capability — open (development)
 
 Needs: 6
+Task: T89
 
 Scout: `scripts/item.sh bracket`, `game/src/base/resolve.rs` (slice 5), `scripts/map.sh --sigs game/src/command`, `scripts/map.sh --sigs game/src/state`, `scripts/modgraph.sh game` (edges from `command`, `state`), ADR 0002 and 0037
 
@@ -287,6 +291,7 @@ Done when: `--leaving base` lists no edge from `command` or `state`; `Resolve` i
 ### 8. Group: combat and magic — open (development)
 
 Needs: 7
+Task: T90
 
 Scout: `scripts/modgraph.sh game --leaving base` (this group's lines), `scripts/world-uses/combat.tsv`, `## Measured` (`Seam`, this group's row), slice 5's `health` conversion as the template
 
@@ -304,6 +309,7 @@ Done when: `scripts/world-uses/combat.tsv` is empty; `--leaving base` lists no e
 ### 9. Group: ai and world — open (development)
 
 Needs: 7
+Task: T91
 
 Scout: `scripts/modgraph.sh game --leaving base` (this group's lines), `scripts/world-uses/world.tsv`, `## Measured` (`Seam`, this group's row), slice 5's `health` conversion as the template
 
@@ -321,6 +327,7 @@ Done when: `scripts/world-uses/world.tsv` is empty; `--leaving base` lists no ed
 ### 10. Group: camp and telling — open (development)
 
 Needs: 7
+Task: T92
 
 Scout: `scripts/modgraph.sh game --leaving base` (this group's lines), `scripts/world-uses/camp.tsv`, `## Measured` (`Seam`, this group's row), slice 5's `health` conversion as the template
 
@@ -338,6 +345,7 @@ Done when: `scripts/world-uses/camp.tsv` is empty; `--leaving base` lists no edg
 ### 11. Group: the rest — open (development)
 
 Needs: 7, 8, 9, 10
+Task: T93
 
 Scout: `scripts/modgraph.sh game --leaving base` (this group's lines), `scripts/world-uses/rest.tsv`, `## Measured` (`Seam`, this group's row), slice 5's `health` conversion as the template
 
@@ -355,6 +363,7 @@ Done when: `scripts/world-uses/rest.tsv` is empty and `cut-edges.tsv` has no `ba
 ### 12. Contract: `world` private to `base/` — open (development)
 
 Needs: 11
+Task: T94
 
 Scout: `ls scripts/world-uses/`, `scripts/item.sh GameState`, `game/src/base/resolve.rs`
 
@@ -368,6 +377,7 @@ Done when: `world` is private and the build passes; `scripts/world-uses/` is gon
 ### 13. Lift `game-core` — open (development)
 
 Needs: 12
+Task: T95
 
 Scout: `scripts/units.sh`, `rg -n '^\[workspace|^members' -A12 Cargo.toml`, `rg -n 'testing' game/Cargo.toml`
 
@@ -382,6 +392,7 @@ Done when: `game-core` builds and tests alone (`cargo test -p game-core`); `carg
 ### 14. `game-testkit` — open (development)
 
 Needs: 13
+Task: T96
 
 Scout: `scripts/map.sh --sigs game/src/testkit.rs`, `scripts/map.sh --sigs game/src/testing.rs`, `rg -c 'testkit::|testing::' game/src`
 
@@ -395,6 +406,7 @@ Done when: `game-testkit` builds with only `game-core` below it; every test coun
 ### 15. The first system crates — open (development)
 
 Needs: 14
+Task: T97
 
 Scout: `scripts/modgraph.sh game` (components after slice 13), `scripts/units.tsv`
 
@@ -410,6 +422,7 @@ Done when: the `After core` record is in `## Measured`; every lifted crate build
 ### 16. The giant's systems — open (design)
 
 Needs: 15
+Task: T98
 
 Scout: `## Measured` (`After core`), `scripts/modgraph.sh game --leaving <system>` per candidate
 
