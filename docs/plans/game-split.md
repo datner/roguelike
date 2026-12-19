@@ -3,7 +3,7 @@ permalink: roguelike/plans/game-split
 title: game-split
 type: plan
 status: open
-open_slices: 9
+open_slices: 15
 ---
 
 # Plan: game-split
@@ -18,7 +18,7 @@ The handoff measured a one-line change to `game` at 58 to 60 s with kache off an
 
 A rough count (2026-12-19) puts about 15k lines in what would be vocabulary and kernel (`command/`, `state/`, `time`, `rng`, `map`, `event`, `save`, `content`, `blueprint`, `entity`, `cell`, `input`, `fov`, `lib`; generous, since `command/` holds handlers) and about 65k in system rules. The rules are where the time is, so they are what moves out.
 
-After this plan, an edit to a system's rules rebuilds that system's crate and the thin assembly; an edit to the vocabulary rebuilds everything, but as several crates in parallel instead of one 80k-line unit on one core. Where to cut is measured first (slice 1), guarded second (slice 2), and the cut slices are written from the measurement.
+After this plan, an edit to a system's rules rebuilds that system's crate and the thin assembly, and a worktree gets every other crate from kache; an edit to the vocabulary rebuilds everything, but as several smaller crates in parallel. Slices 1 to 3 measured and guarded; the cut slices are written from `## Measured`, staged inside `game` so every slice lands green, and several run at once where their files don't overlap.
 
 ## Decisions
 
@@ -42,8 +42,8 @@ After this plan, an edit to a system's rules rebuilds that system's crate and th
 - [why] Owner, 2026-12-19: worktrees fight over the cache and double `target/`, and kache only mitigates that. The measurements so far time one checkout alone; the cost builders actually pay is several `game` rebuilds at once, and only smaller crates make most of that a cache hit.
 - [decision] **A vocabulary change rebuilds everything, and that is accepted.** A slice that adds a component or variant pays one full (parallel) rebuild; its test loop after that is the system's alone.
 - [why] It is the price of closed lists, paid only when the vocabulary changes, and smaller than today's price, which is paid on every edit.
-- [decision] **The kernel is kept to mechanism, so it changes rarely (target: 0 to 2 times a plan); whether it becomes its own crate below the vocabulary is decided from slice 1's numbers.** A kernel crate would spare only its own lines (likely under 10k) on a vocabulary change, and only if it names no closed list (the queue as `Queue<C>`, made concrete in the assembly). Slice 1 reports the kernel's size, how often it changed in the last 200 commits, and every kernel site naming a concrete variant, component, `Blueprints` field or `Rngs` stream.
-- [why] Owner, 2026-12-19: a well-designed kernel changes 0 to 2 times a plan, and a types-only crate is cheap to compile. Both are true, but with vocabulary and kernel in one crate the kernel's stability saves nothing, and split apart it saves only the kernel's own lines; a type parameter on `GameState` is worth that only if the numbers say so.
+- [decision] **The kernel is kept to mechanism, so it changes rarely (target: 0 to 2 times a plan), and stays in `game-core` with the vocabulary: no separate kernel crate.** Revisit if cargo gains early cutoff (issue #17439).
+- [why] Slice 1 measured it: the kernel (`state`, `command`, `time`, `event`, `rng`, `action`) is about 8,400 lines, touched by about one edit in six, and names `Command` variants in 56 places and `Blueprints` in 22. A kernel crate would spare only its own lines on a vocabulary change, and only after making the queue generic (`Queue<C>`); that buys little and costs a type parameter on `GameState`. Owner, 2026-12-19: a well-designed kernel changes 0 to 2 times a plan, which the API snapshot (Part access) now watches.
 
 **Boundaries**
 
@@ -65,7 +65,7 @@ After this plan, an edit to a system's rules rebuilds that system's crate and th
 
 - [decision] **Each crate has a line budget in `units.tsv`, checked by a `units` step in `check.sh`.** It counts Rust lines under `<crate>/src`, tests included, and fails a crate over budget, naming its three largest top-level modules. It runs in `lint` and in `--changed` whenever a crate's Rust changed.
 - [why] `game` reached 80k lines one slice at a time and nothing said so until a rebuild took a minute. Lines are the proxy because a full build's codegen grows with a unit's code and a count is deterministic where a timing is not; the 0.75 s per thousand once given here assumed front-end time and is withdrawn (slice 1: codegen is about 85%, macro expansion about 0.1%).
-- [decision] **The default budget is 20k lines (about 15 s with kache off), `game-core`'s lower; raising one is the owner's call**, asked in the slice that would cross it. A crate over budget carries its own number and a `why` naming the slice that brings it under; each cut lowers `game`'s row, so it only ratchets down.
+- [decision] **The default budget is 20k lines, `game-core`'s 30k (owner, 2026-12-19: "we can always do another pass on it"); raising one is the owner's call**, asked in the slice that would cross it. A crate over budget carries its own number and a `why` naming the slice that brings it under; each cut lowers `game`'s row, so it only ratchets down.
 - [why] A budget anyone may raise is no budget; asking costs one question, a split later costs a plan like this one.
 - [decision] **A new game system declares its crate when its plan is written.** A game-system plan gets a `Crate:` line after `Read first:` (`Crate: game-camp (new)`, or `Crate: game-core (vocabulary only)`), and `scripts/plans.sh --lint` refuses an open plan without one.
 - [why] The cheap time to draw a boundary is before the code exists; the design session is already deciding the seams.
@@ -104,8 +104,8 @@ After this plan, an edit to a system's rules rebuilds that system's crate and th
 - [why] ADR 0006 forbids hecs `Entity` order for the scheduler, and ADR 0008 keeps saves free of hecs ids and archetype layout. Archetype order is a layout detail no save keeps (empty archetypes and the id free list are not saved, ours or `hecs::serialize`'s), so a game saved and reloaded can iterate differently from one played straight through. One sorting helper makes that the default instead of each site's memory (`docs/briefs/hecs-queries.md` Q2; its Q3, "sort only where observable", is rejected for the same reason).
 - [decision] **Part sets built in code are `#[derive(hecs::Bundle)]`; a state swap is one `exchange`.** The parts `GameState::spawn` adds after a blueprint (`register`, `health::start`, `rest::start`, `laid::start`, `skill::start`) become bundles their owners build, added to the `EntityBuilder` before the entity exists; testkit's creatures become named bundles. A blueprint's own parts stay an `EntityBuilder` (they are data). Replacing one part with another (`forget` then `give`) becomes `exchange`.
 - [why] Each part added after spawn moves the entity to a new archetype, and each `start` decides alone what a living thing carries; a bundle names the set in one place, the same entropy argument as shapes.
-- [decision] **Converted as code moves, not in one sweep.** The Part access slice sets the API and converts `health` and `spawn` as the template; each later cut converts the access in the code it moves, since the cut rewrites those paths anyway.
-- [why] 880 sites in one slice is a conflict magnet and a review no one reads; done during the cuts it costs little extra.
+- [decision] **Expand, migrate, contract.** Slice 5 adds the new API beside `state.world`, which stays `pub(crate)`; the group slices move each module to the new API while old and new calls live side by side and every slice compiles and passes; once no module outside `base/` names `world`, one slice makes it private. A ratchet keeps the migration moving one way: `scripts/world-uses/<group>.tsv` (one file per group, `file count`), and the `units` step fails on a `.world` use outside `base/` that is not listed, on a count above the listed one, and on a count below it that the file was not lowered to.
+- [why] Making `world` private at the lift would break about 880 `get`s and 162 queries at once, and a sweep before it would be one review no one reads and a conflict with every open slice in `game`. Staged, nothing is ever broken, and the empty ratchet is the proof the contract slice is safe. One file per group, because a shared file would conflict on every landing of parallel slices. A transitional `pub fn world_mut()` behind the `testing` feature was rejected: cargo unifies features across a build, so it would be open in ordinary builds too.
 - [decision] **hecs's `row-serialize` feature is dropped** unless something outside debugging needs it.
 - [why] Owner, 2026-12-19: it was turned on for debugging; the save is ADR 0008's own format and does not use `hecs::serialize`.
 
@@ -116,8 +116,8 @@ After this plan, an edit to a system's rules rebuilds that system's crate and th
 
 **Sequencing**
 
-- [decision] **No cut slice runs beside another slice that touches `game`.** Today that is T74 (camp-growth 5), T78 (prosperity 2) and the held T67 and T68 (lineage-first 3, 4). Slices 1 and 2 edit no `game` code and may run any time.
-- [why] A cut moves files and rewrites paths across `game`; any open slice there would conflict on landing.
+- [decision] **The group slices (7 to 13) run in parallel, at most three at once, and only with disjoint `Writes:`; no cut slice runs beside a feature slice that touches `game`.** Slices 4, 5, 6 and 14 on run alone. The main session checks `Writes:` overlap at dispatch and refreshes the list of open feature slices then (at writing: T74 camp-growth 5, T78 prosperity 2, the held T67 and T68 lineage-first 3 and 4).
+- [why] The API (slice 5) and the bracket (slice 6) are the contract that makes the groups independent: each converts and moves only its own modules behind a seam that compiles, as several developers would. Three, because each builder pays about two full `game` builds of about 85 s on the same 10 cores (slice 3); more slows every one. A feature slice still rewrites the same files a group moves.
 - [decision] **The save format may change in any cut, with a `SAVE_VERSION` bump and no migration.**
 - [why] Owner, 2026-12-19: saves are not yet a constraint. With every component in core the save code can stay where it is, so this is an allowance, not a step.
 
@@ -222,10 +222,10 @@ Scout: `scripts/modgraph.sh game` (the edge lines), `rg -n '^STEPS=|units' scrip
 Writes: `scripts/modgraph.sh` (`--leaving`), `scripts/cut-edges.tsv`, `scripts/units.sh`, `scripts/check.sh` (the step's self-test), `game/src/base/mod.rs`, `game/src/lib.rs`, the moved files under `game/src/base/`, `docs/MAP.md`
 
 - Add `--leaving MODULE` to `scripts/modgraph.sh`: with the module tree under `game/src/<MODULE>/` as the set, print one line per non-test edge from a module inside it to a top-level module outside it, as `from to count`, sorted.
-- Create `game/src/base/mod.rs` and move into it the proposed core's small modules: `rng`, `cell`, `map`, `prio`, `cost`, `worth`, `side`, `rarity`, `time`, `event`, `input`, `content`, `health`, `damage_type`, `zone`. Each moves with `git mv`; `lib.rs` re-exports it under its old path (`pub use base::rng;`), so no call site changes. Their few edges out (measured: `time` to `ai`, `event` to `fov`, `input` to `view`, `zone` to `dungeon`, `health` to `skill`, `cell` to `tiles`, one each) go into the edge list, closed in slice 8.
+- Create `game/src/base/mod.rs` and move into it the proposed core's small modules: `rng`, `cell`, `map`, `prio`, `cost`, `worth`, `side`, `rarity`, `time`, `event`, `input`, `content`, `health`, `damage_type`, `zone`. Each moves with `git mv`; `lib.rs` re-exports it under its old path (`pub use base::rng;`), so no call site changes. Their few edges out (measured: `time` to `ai`, `event` to `fov`, `input` to `view`, `zone` to `dungeon`, `health` to `skill`, `cell` to `tiles`, one each) go into the edge list, closed in slice 13.
   Why: the set starts with the modules that are nearly free, and the re-exports keep this slice a move, not a rewrite.
 - Write `scripts/cut-edges.tsv` (`set from to count why`) from `--leaving base` once the move is done, every line's `why` reading `open`. Make `scripts/units.sh` run `--leaving` for each set in the file and fail on an edge not listed, a count above the listed one, or a listed edge that is gone (so the file only shrinks); add the three fixtures to the self-test.
-- The proposed core's other modules (`entity`, `blueprint`, `save`, `command`, `state`, `action`) are not moved yet: their 83 edges are slices 6 to 8.
+- The proposed core's other modules (`entity`, `blueprint`, `save`, `command`, `state`, `action`) are not moved yet: their 83 edges are slices 6 to 13.
 
 Done when: `scripts/modgraph.sh game --leaving base` prints the edges; `scripts/check.sh units` passes and fails on each fixture; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 
@@ -235,17 +235,19 @@ Needs: 4
 
 Scout: `scripts/map.sh --sigs game/src/state`, `scripts/item.sh take heal fill start game/src/health.rs`, `scripts/map.sh --sigs game/src/spawn.rs`, `rg -n 'Die' game/src/damage.rs`, `rg -n 'hecs' Cargo.toml game/Cargo.toml`, hecs 0.11.1's `QueryShared` and `derive(Query)`/`derive(Bundle)` under `~/.cargo/registry`
 
-Writes: `Cargo.toml` (hecs `macros` on, `row-serialize` off if nothing needs it), `game/src/state/` (`read`, `ids`, `each`), `game/src/base/resolve.rs` (`Resolve` with its primitives; slice 6 hands it to the bracket's Do), `game/src/health.rs`, `game/src/damage.rs`, `game/src/spawn.rs`, `game/src/state/mutation.rs`, `scripts/owners.tsv`, `scripts/units.sh` (the owner check and its fixture), `docs/events.md` (death queued by `health`), `game/CLAUDE.md` (how parts are read and written)
+Writes: `Cargo.toml` (hecs `macros` on, `row-serialize` off if nothing needs it), `game/src/state/` (`read`, `ids`, `each`), `game/src/base/resolve.rs` (`Resolve` with its primitives; slice 6 hands it to the bracket's Do), `game/src/health.rs`, `game/src/damage.rs`, `game/src/spawn.rs`, `game/src/state/mutation.rs`, `scripts/owners.tsv`, `scripts/world-uses/` (one tsv per group), `scripts/core-api.txt`, `scripts/units.sh` (the owner, `world`-use and API checks and their fixtures), `scripts/modgraph.sh` (`API pressure`), `docs/events.md` (death queued by `health`), `docs/decisions/00NN-part-access-and-mutation.md`, `docs/decisions/README.md`, `game/CLAUDE.md` (how parts are read and written)
 
 - Turn on hecs's `macros` feature; drop `row-serialize` if the build passes without it. Add `GameState::read::<Q: Query + QueryShared>`, `ids::<F>()` and `each::<Q>()` (both in `SpawnSeq` order), and `Resolve` with `parts::<Q>` and the other primitives (Part access, Cutting the giant). Confirm that a derived shape whose fields are all `&T` or `Option<&T>` implements `QueryShared`; if not, block with what hecs offers instead.
 - Convert `health` as the template: its writers use `parts`, with a named shape where they touch more than one part; `health::take` pushes `Die` and `damage.rs` no longer does; its readers use `read`.
 - Convert `GameState::spawn`'s `start` calls into bundles their owners build, added before the entity exists; a test compares a spawned creature's part set before and after.
 - Write `scripts/owners.tsv` with `Health` and every part whose module doc already says it is the one writer; add the check to `units.sh` (fail on `&mut Part` or `&'a mut Part` outside the owner's files and tests), with a failing fixture.
 - Add `GameState::entity` returning `EntityView` (Part access). Write `scripts/core-api.txt` from the read API and `resolve.rs`, and the `units` check that fails when it differs (with a fixture). Add the `API pressure` section to `scripts/modgraph.sh` and record its first numbers in `## Measured`.
+- Write `scripts/world-uses/<group>.tsv` for the seven groups of slices 7 to 13 (a file outside every group goes in `rest.tsv`, converted by slice 13), counting `.world` uses outside `base/` per file; add the ratchet to `units.sh` with its three failing fixtures (unlisted use, count above, count below without the file lowered).
+- Write the ADR from the Cutting the giant and Part access decisions: `Resolve` for appliers only and its primitives, `Building`, `QueryShared` reads and `EntityView`, part owners, `SpawnSeq` iteration, bundles, expand-migrate-contract, a missing capability as a block. Link it from `docs/decisions/README.md` and from `docs/events.md`'s The shape.
 - Add to `game/CLAUDE.md`'s Module rules: read through `read` or `entity`, write in the owner through `parts`, iterate through `ids`/`each`, code-built part sets as bundles, and a capability the API lacks is a block, never a workaround.
-  Why: the later cuts convert by copying this slice; the rule must be in the file every builder reads.
+  Why: the group slices convert by copying this slice, several at once; the rule must be in the file every builder reads.
 
-Done when: `health` and `spawn` use the new API; `Die` is pushed from `health::take` and a test shows a killing blow's on-hit effect still fizzles; the owner check passes and fails on its fixture; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
+Done when: `health` and `spawn` use the new API; the ADR exists; `scripts/check.sh units` passes and fails on each new fixture; `Die` is pushed from `health::take` and a test shows a killing blow's on-hit effect still fizzles; the owner check passes and fails on its fixture; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 
 ### 6. The bracket takes the routing; the mutation capability — open (development)
 
@@ -255,59 +257,150 @@ Scout: `scripts/item.sh bracket`, `game/src/base/resolve.rs` (slice 5), `scripts
 
 Writes: `game/src/base/` (`command/`, `state/` minus routing and populate, `resolve.rs`), `game/src/assembly/` (`route.rs` from `command/apply.rs`, `attack.rs`, `death.rs`, `movement.rs`, `screen.rs`; `populate.rs`; `events.rs`), `game/src/lib.rs`, `scripts/cut-edges.tsv`, `docs/events.md` (where the routing now lives)
 
-- Add `Building<'a>` to `base/resolve.rs` beside slice 5's `Resolve` (the Cutting the giant decisions), with a constructor visible only inside `base` (and, after slice 9, `game-core`); the bracket's Do becomes `Resolve`'s only constructor. Move `Command`, the queue, the bracket, `GameState` and `state/log.rs` into `base/`; the bracket takes the resolver as `fn(&mut Resolve, Command)`, and `GameState`'s constructor takes populate and the event registrations as functions.
+- Add `Building<'a>` to `base/resolve.rs` beside slice 5's `Resolve` (the Cutting the giant decisions), with a constructor visible only inside `base` (and, after slice 15, `game-core`); the bracket's Do becomes `Resolve`'s only constructor. Move `Command`, the queue, the bracket, `GameState` and `state/log.rs` into `base/`; the bracket takes the resolver as `fn(&mut Resolve, Command)`, and `GameState`'s constructor takes populate and the event registrations as functions.
 - Move the routing files and `state/populate.rs` into `game/src/assembly/`, and the event registrations (`state/mod.rs`'s `register` calls) into `assembly/events.rs`; `game`'s public entry points pass them in. `state/render.rs` goes to the assembly unless it names nothing above core.
-- Classify every `&mut GameState` and `&mut World` parameter in `game/src` outside tests: applier (becomes `&mut Resolve`), handler (becomes `&GameState`), random draw only (becomes `&mut Rngs`), generation (becomes `&mut Building`), or none of these. Put the counts in `## Measured` under `Seam`. If any site is none of these, block with the list: the capability's shape is a design question, not this slice's to widen.
-  Why: the classification is the proof that the seam closes with these three types; a site that needs a fourth would otherwise become a quiet `pub` mutator.
+- Classify every `&mut GameState` and `&mut World` parameter in `game/src` outside tests: applier (becomes `&mut Resolve`), handler (becomes `&GameState`), random draw only (becomes `&mut Rngs`), generation (becomes `&mut Building`), or none of these. Put the counts per group in `## Measured` under `Seam`; the group slices convert them. If any site is none of these, block with the list: the capability's shape is a design question, not this slice's to widen.
+  Why: the classification is the proof that the seam closes with these types before six slices rely on it; a site that needs a fifth would otherwise become a quiet `pub` mutator in one of them.
+- The routing passes `&mut Resolve` to appliers already converted and, through a `pub(crate)` accessor on `Resolve` that slice 14 deletes, `&mut GameState` to the rest, so the group slices convert appliers one by one with the game running.
 - Delete the closed edges from `cut-edges.tsv`.
 
-Done when: `--leaving base` lists no edge from `command` or `state`; no `fn` outside `base` takes `&mut GameState` or `&mut World` (an `rg` in the hand-back shows it); the `Seam` counts are in `## Measured`; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
+Done when: `--leaving base` lists no edge from `command` or `state`; `Resolve` is built only by the bracket's Do; the `Seam` counts are in `## Measured`; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 
-### 7. Blueprints' system types into core — open (development)
+### 7. Group: combat — open (development)
 
 Needs: 6
 
-Scout: `rg -n 'crate::[a-z_]+::' game/src/blueprint.rs`, `scripts/modgraph.sh game --leaving base`, `scripts/item.sh Blueprints`
+Scout: `scripts/modgraph.sh game --leaving base` (this group's lines), `scripts/world-uses/combat.tsv`, `## Measured` (`Seam`, this group's row), slice 5's `health` conversion as the template
 
-Writes: `game/src/base/blueprint.rs`, `game/src/base/<system>.rs` for each type moved, the system modules the types leave, `scripts/cut-edges.tsv`
+Writes: `combat`, `damage`, `strike`, `opportunity`, `ranged`, `ammo`, `equipment`, `effect`, `health` (its readers outside slice 5), `game/src/base/<module>.rs` for each system type this group's modules give to core, `scripts/world-uses/combat.tsv`, `scripts/cut-edges.tsv` (only this group's lines), `scripts/owners.tsv` (only this group's parts)
 
-- Move `blueprint.rs` into `base/` and, for each system type it names (the list in the Cutting the giant decisions; `--leaving base` has the rest), move the type with its constructors, accessors and self-only load checks into `base/<system>.rs`, re-exported from the system module so its callers don't change.
-- A load check that reads another system's rules (not only its own type) moves out of the loader into a function the assembly calls after loading; list each one in the hand-back.
-- A type that cannot move without dragging rules (its methods are the system's behaviour) gets its rules turned into free functions in the system module first (the Shape decision); count the lines so moved per system in the hand-back.
+- Move the system types that `base/` names from this group's modules into `base/<module>.rs` (Cutting the giant), re-exported from the module so callers don't change; a load check that reads only its type moves with it, one that reads another system's rules becomes a function the assembly calls after loading.
+- Convert this group's access: reads to `read`, `entity`, `ids`/`each`; writes into each part's owner through `parts`, with named shapes where a rule touches more than one part and the owner's row in `owners.tsv`; appliers to `&mut Resolve`, handlers to `&GameState`, draws to `&mut Rngs`, generation to `&mut Building`; code-built part sets to bundles, `forget`+`give` swaps to `exchange`. Tests in these modules set up state through testkit, not `world`.
+- Lower this group's `world-uses` file to zero lines and delete this group's closed lines from `cut-edges.tsv`. Record `API pressure` before and after in `## Measured` under `Groups`.
+- A capability the API lacks is `blocked`, never worked around (Part access).
 
-Done when: `--leaving base` lists no edge from `blueprint`; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
+Done when: `scripts/world-uses/combat.tsv` is empty; `--leaving base` lists no edge into this group's modules from `base/`; the pressure numbers are recorded; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 
-### 8. The rest of core: entity, save, action — open (development)
+### 8. Group: magic — open (development)
 
-Needs: 7
+Needs: 6
 
-Scout: `scripts/modgraph.sh game --leaving base`, `rg -n 'crate::[a-z_]+::' game/src/action.rs game/src/entity.rs game/src/save.rs`
+Scout: `scripts/modgraph.sh game --leaving base` (this group's lines), `scripts/world-uses/magic.tsv`, `## Measured` (`Seam`, this group's row), slice 5's `health` conversion as the template
 
-Writes: `game/src/base/` (`entity.rs`, `save.rs`, `action.rs`, the system types they name), the system modules those types leave, `scripts/cut-edges.tsv`
+Writes: `spell`, `technique`, `style`, `skill`, `training`, `spark`, `game/src/base/<module>.rs` for each system type this group's modules give to core, `scripts/world-uses/magic.tsv`, `scripts/cut-edges.tsv` (only this group's lines), `scripts/owners.tsv` (only this group's parts)
 
-- Move `entity`, `save` and `action` into `base/`, and the types they name (`Means`, `ReasonId`, `SkillId`, `Provoked`, the components `with_components!` lists from system modules, `fov::FAR` and like constants) into `base/<system>.rs` as in slice 7. A function they call (`style::following`) is either a type's invariant (moves) or a rule (the caller moves to the assembly).
-- Close the small modules' edges from slice 4 the same way.
-- After this slice `cut-edges.tsv` has no `base` line left.
+- Move the system types that `base/` names from this group's modules into `base/<module>.rs` (Cutting the giant), re-exported from the module so callers don't change; a load check that reads only its type moves with it, one that reads another system's rules becomes a function the assembly calls after loading.
+- Convert this group's access: reads to `read`, `entity`, `ids`/`each`; writes into each part's owner through `parts`, with named shapes where a rule touches more than one part and the owner's row in `owners.tsv`; appliers to `&mut Resolve`, handlers to `&GameState`, draws to `&mut Rngs`, generation to `&mut Building`; code-built part sets to bundles, `forget`+`give` swaps to `exchange`. Tests in these modules set up state through testkit, not `world`.
+- Lower this group's `world-uses` file to zero lines and delete this group's closed lines from `cut-edges.tsv`. Record `API pressure` before and after in `## Measured` under `Groups`.
+- A capability the API lacks is `blocked`, never worked around (Part access).
 
-Done when: `scripts/modgraph.sh game --leaving base` prints nothing and `cut-edges.tsv` has no `base` line; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
+Done when: `scripts/world-uses/magic.tsv` is empty; `--leaving base` lists no edge into this group's modules from `base/`; the pressure numbers are recorded; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 
-### 9. Lift `game-core` — open (development)
+### 9. Group: ai — open (development)
 
-Needs: 8
+Needs: 6
+
+Scout: `scripts/modgraph.sh game --leaving base` (this group's lines), `scripts/world-uses/ai.tsv`, `## Measured` (`Seam`, this group's row), slice 5's `health` conversion as the template
+
+Writes: `ai`, `reason`, `means`, `thought`, `fov`, `sleep`, `rest`, `sprint`, `game/src/base/<module>.rs` for each system type this group's modules give to core, `scripts/world-uses/ai.tsv`, `scripts/cut-edges.tsv` (only this group's lines), `scripts/owners.tsv` (only this group's parts)
+
+- Move the system types that `base/` names from this group's modules into `base/<module>.rs` (Cutting the giant), re-exported from the module so callers don't change; a load check that reads only its type moves with it, one that reads another system's rules becomes a function the assembly calls after loading.
+- Convert this group's access: reads to `read`, `entity`, `ids`/`each`; writes into each part's owner through `parts`, with named shapes where a rule touches more than one part and the owner's row in `owners.tsv`; appliers to `&mut Resolve`, handlers to `&GameState`, draws to `&mut Rngs`, generation to `&mut Building`; code-built part sets to bundles, `forget`+`give` swaps to `exchange`. Tests in these modules set up state through testkit, not `world`.
+- Lower this group's `world-uses` file to zero lines and delete this group's closed lines from `cut-edges.tsv`. Record `API pressure` before and after in `## Measured` under `Groups`.
+- A capability the API lacks is `blocked`, never worked around (Part access).
+
+Done when: `scripts/world-uses/ai.tsv` is empty; `--leaving base` lists no edge into this group's modules from `base/`; the pressure numbers are recorded; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
+
+### 10. Group: world — open (development)
+
+Needs: 6
+
+Scout: `scripts/modgraph.sh game --leaving base` (this group's lines), `scripts/world-uses/world.tsv`, `## Measured` (`Seam`, this group's row), slice 5's `health` conversion as the template
+
+Writes: `dungeon`, `dive`, `tiles`, `phase`, `spawn`, `explore`, `climb`, `vault`, `light`, `zone`, `game/src/base/<module>.rs` for each system type this group's modules give to core, `scripts/world-uses/world.tsv`, `scripts/cut-edges.tsv` (only this group's lines), `scripts/owners.tsv` (only this group's parts)
+
+- Move the system types that `base/` names from this group's modules into `base/<module>.rs` (Cutting the giant), re-exported from the module so callers don't change; a load check that reads only its type moves with it, one that reads another system's rules becomes a function the assembly calls after loading.
+- Convert this group's access: reads to `read`, `entity`, `ids`/`each`; writes into each part's owner through `parts`, with named shapes where a rule touches more than one part and the owner's row in `owners.tsv`; appliers to `&mut Resolve`, handlers to `&GameState`, draws to `&mut Rngs`, generation to `&mut Building`; code-built part sets to bundles, `forget`+`give` swaps to `exchange`. Tests in these modules set up state through testkit, not `world`.
+- Lower this group's `world-uses` file to zero lines and delete this group's closed lines from `cut-edges.tsv`. Record `API pressure` before and after in `## Measured` under `Groups`.
+- A capability the API lacks is `blocked`, never worked around (Part access).
+
+Done when: `scripts/world-uses/world.tsv` is empty; `--leaving base` lists no edge into this group's modules from `base/`; the pressure numbers are recorded; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
+
+### 11. Group: camp — open (development)
+
+Needs: 6
+
+Scout: `scripts/modgraph.sh game --leaving base` (this group's lines), `scripts/world-uses/camp.tsv`, `## Measured` (`Seam`, this group's row), slice 5's `health` conversion as the template
+
+Writes: `camp`, `holding`, `craft`, `discovery`, `legacy`, `origin`, `cache`, `laid`, `game/src/base/<module>.rs` for each system type this group's modules give to core, `scripts/world-uses/camp.tsv`, `scripts/cut-edges.tsv` (only this group's lines), `scripts/owners.tsv` (only this group's parts)
+
+- Move the system types that `base/` names from this group's modules into `base/<module>.rs` (Cutting the giant), re-exported from the module so callers don't change; a load check that reads only its type moves with it, one that reads another system's rules becomes a function the assembly calls after loading.
+- Convert this group's access: reads to `read`, `entity`, `ids`/`each`; writes into each part's owner through `parts`, with named shapes where a rule touches more than one part and the owner's row in `owners.tsv`; appliers to `&mut Resolve`, handlers to `&GameState`, draws to `&mut Rngs`, generation to `&mut Building`; code-built part sets to bundles, `forget`+`give` swaps to `exchange`. Tests in these modules set up state through testkit, not `world`.
+- Lower this group's `world-uses` file to zero lines and delete this group's closed lines from `cut-edges.tsv`. Record `API pressure` before and after in `## Measured` under `Groups`.
+- A capability the API lacks is `blocked`, never worked around (Part access).
+
+Done when: `scripts/world-uses/camp.tsv` is empty; `--leaving base` lists no edge into this group's modules from `base/`; the pressure numbers are recorded; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
+
+### 12. Group: telling — open (development)
+
+Needs: 6
+
+Scout: `scripts/modgraph.sh game --leaving base` (this group's lines), `scripts/world-uses/telling.tsv`, `## Measured` (`Seam`, this group's row), slice 5's `health` conversion as the template
+
+Writes: `telling`, `grammar`, `verbs`, `explain`, `hint`, `find`, `lore`, `view`, `fx`, `camera`, `aim`, `game/src/base/<module>.rs` for each system type this group's modules give to core, `scripts/world-uses/telling.tsv`, `scripts/cut-edges.tsv` (only this group's lines), `scripts/owners.tsv` (only this group's parts)
+
+- Move the system types that `base/` names from this group's modules into `base/<module>.rs` (Cutting the giant), re-exported from the module so callers don't change; a load check that reads only its type moves with it, one that reads another system's rules becomes a function the assembly calls after loading.
+- Convert this group's access: reads to `read`, `entity`, `ids`/`each`; writes into each part's owner through `parts`, with named shapes where a rule touches more than one part and the owner's row in `owners.tsv`; appliers to `&mut Resolve`, handlers to `&GameState`, draws to `&mut Rngs`, generation to `&mut Building`; code-built part sets to bundles, `forget`+`give` swaps to `exchange`. Tests in these modules set up state through testkit, not `world`.
+- Lower this group's `world-uses` file to zero lines and delete this group's closed lines from `cut-edges.tsv`. Record `API pressure` before and after in `## Measured` under `Groups`.
+- A capability the API lacks is `blocked`, never worked around (Part access).
+
+Done when: `scripts/world-uses/telling.tsv` is empty; `--leaving base` lists no edge into this group's modules from `base/`; the pressure numbers are recorded; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
+
+### 13. Group: rest — open (development)
+
+Needs: 6, 7, 8, 9, 10, 11, 12
+
+Scout: `scripts/modgraph.sh game --leaving base` (this group's lines), `scripts/world-uses/rest.tsv`, `## Measured` (`Seam`, this group's row), slice 5's `health` conversion as the template
+
+Writes: `entity`, `save`, `action`, `balance`, `testkit`, `testing`, and every file in `scripts/world-uses/rest.tsv`, `game/src/base/<module>.rs` for each system type this group's modules give to core, `scripts/world-uses/rest.tsv`, `scripts/cut-edges.tsv` (only this group's lines), `scripts/owners.tsv` (only this group's parts)
+
+- Move the system types that `base/` names from this group's modules into `base/<module>.rs` (Cutting the giant), re-exported from the module so callers don't change; a load check that reads only its type moves with it, one that reads another system's rules becomes a function the assembly calls after loading. Move `blueprint`, `entity`, `save` and `action` themselves into `base/` here, after their system types have left in slices 7 to 12; close the small modules' edges from slice 4.
+- Convert this group's access: reads to `read`, `entity`, `ids`/`each`; writes into each part's owner through `parts`, with named shapes where a rule touches more than one part and the owner's row in `owners.tsv`; appliers to `&mut Resolve`, handlers to `&GameState`, draws to `&mut Rngs`, generation to `&mut Building`; code-built part sets to bundles, `forget`+`give` swaps to `exchange`. Tests in these modules set up state through testkit, not `world`.
+- Lower this group's `world-uses` file to zero lines and delete this group's closed lines from `cut-edges.tsv`. Record `API pressure` before and after in `## Measured` under `Groups`.
+- A capability the API lacks is `blocked`, never worked around (Part access).
+
+Done when: `scripts/world-uses/rest.tsv` is empty and `cut-edges.tsv` has no `base` line; `--leaving base` lists no edge into this group's modules from `base/`; the pressure numbers are recorded; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
+
+### 14. Contract: `world` private to `base/` — open (development)
+
+Needs: 13
+
+Scout: `ls scripts/world-uses/`, `scripts/item.sh GameState`, `game/src/base/resolve.rs`
+
+Writes: `game/src/base/state/` (`world` private, the transitional accessor deleted), `game/src/base/resolve.rs`, `game/src/assembly/route.rs` (every arm passes `&mut Resolve`), `scripts/units.sh` (the ratchet becomes "no `.world` outside `base/`"), `scripts/world-uses/` (deleted), `scripts/core-api.txt`
+
+- Make `GameState.world` private to `base/`; delete slice 6's transitional `&mut GameState` accessor on `Resolve`; replace the per-group ratchet with a single check that nothing outside `base/` names `.world`.
+- Anything that fails to compile is a missed conversion: fix it in this slice if it is a one-line read, otherwise block with the list.
+
+Done when: `world` is private and the build passes; `scripts/world-uses/` is gone; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
+
+### 15. Lift `game-core` — open (development)
+
+Needs: 14
 
 Scout: `scripts/units.sh`, `rg -n '^\[workspace|^members' -A12 Cargo.toml`, `rg -n 'testing' game/Cargo.toml`
 
 Writes: `game-core/` (`Cargo.toml`, `src/` from `game/src/base/`), `Cargo.toml` (members, `[profile.dev.package.game-core] opt-level = 1`), `game/Cargo.toml`, `game/src/lib.rs`, `scripts/units.tsv`, `game/CLAUDE.md`, `docs/MAP.md`, `flake.nix` only if the crate list is named there
 
-- `git mv game/src/base game-core/src`; rewrite `crate::base::` to `game_core::` in `game` and `crate::base::` to `crate::` in `game-core`; `game` depends on `game-core` and keeps its re-exports. `game-core`'s tests that need a populated game (most of `command/tests.rs`, `state/tests.rs`) move to `game/src/assembly/` tests; the rest stay with a small in-crate fixture.
-- `units.tsv`: `game-core` layer 0, its budget its line count rounded up to the next thousand, capped at 20k (over 20k: block and ask the owner); lower `game`'s row by the lines moved.
+- Nothing outside `base/` names `world` (slice 14), so this is a path rewrite: `git mv game/src/base game-core/src`; rewrite `crate::base::` to `game_core::` in `game` and `crate::base::` to `crate::` in `game-core`; `game` depends on `game-core` and keeps its re-exports. `game-core`'s tests that need a populated game (most of `command/tests.rs`, `state/tests.rs`) move to `game/src/assembly/` tests; the rest stay with a small in-crate fixture.
+- `units.tsv`: `game-core` layer 0, its budget its line count rounded up to the next thousand, capped at 30k (over 30k: block and ask the owner); lower `game`'s row by the lines moved.
 - Time a one-line edit in a system module and in `game-core`, kache off, `cargo test -p game --no-run`, two runs each; add them to `## Measured` under `Cuts`.
 
 Done when: `game-core` builds and tests alone (`cargo test -p game-core`); `cargo test -p game` passes with the counts summing to the old one; `scripts/check.sh units` passes with the new rows; the timings are in `## Measured`; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 
-### 10. `game-testkit` — open (development)
+### 16. `game-testkit` — open (development)
 
-Needs: 9
+Needs: 15
 
 Scout: `scripts/map.sh --sigs game/src/testkit.rs`, `scripts/map.sh --sigs game/src/testing.rs`, `rg -c 'testkit::|testing::' game/src`
 
@@ -318,11 +411,11 @@ Writes: `game-testkit/` (from `testkit.rs` and `testing.rs`), `Cargo.toml`, `gam
 
 Done when: `game-testkit` builds with only `game-core` below it; every test count is unchanged; `scripts/check.sh units` passes; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 
-### 11. The first system crates — open (development)
+### 17. The first system crates — open (development)
 
-Needs: 10
+Needs: 16
 
-Scout: `scripts/modgraph.sh game` (components after slice 9), `scripts/units.tsv`
+Scout: `scripts/modgraph.sh game` (components after slice 15), `scripts/units.tsv`
 
 Writes: `game-<system>/` for each lifted system, `Cargo.toml`, `game/Cargo.toml`, `game/src/lib.rs` (re-exports), `scripts/units.tsv`, `docs/MAP.md`
 
@@ -333,19 +426,19 @@ Writes: `game-<system>/` for each lifted system, `Cargo.toml`, `game/Cargo.toml`
 
 Done when: the `After core` record is in `## Measured`; every lifted crate builds and tests alone with only `game-core` and `game-testkit` below it; test counts sum to the old one; `scripts/check.sh units` passes; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 
-### 12. The giant's systems — open (design)
+### 18. The giant's systems — open (design)
 
-Needs: 11
+Needs: 17
 
 Scout: `## Measured` (`After core`), `scripts/modgraph.sh game --leaving <system>` per candidate
 
-Writes: `docs/plans/game-split.md` (slices 13 on, one system crate each)
+Writes: `docs/plans/game-split.md` (slices 19 on, one system crate each)
 
 - From the `After core` record, group the remaining modules into system crates of 5k to 20k lines, each naming only `game-core` and, where listed with a `why`, one layer-2 neighbour. The starting proposal: `game-combat` (combat, damage, strike, opportunity, ranged, ammo, equipment, effect), `game-magic` (spell, technique, style, skill), `game-ai` (ai, reason, means, thought), `game-world` (dungeon, dive, tiles, phase, spawn, explore, climb), `game-camp` (camp, holding, craft, discovery, legacy, origin), `game-telling` (telling, grammar, verbs, explain, hint, find).
-- For each crate, count its edges to the others; order the lifts by fewest edges, and give each edge its resolution under the Boundaries decision (command or event, core function, listed layer-2 dependency). Write one slice per crate in this plan's format, each staged under `game/src/<crate>/` behind its own `cut-edges.tsv` set, as slices 4 to 9 did for core.
+- For each crate, count its edges to the others; order the lifts by fewest edges, and give each edge its resolution under the Boundaries decision (command or event, core function, listed layer-2 dependency). Write one slice per crate in this plan's format, each staged under `game/src/<crate>/` behind its own `cut-edges.tsv` set, as slices 4 to 15 did for core.
   Why: the grouping can only be checked against the graph as it is after core leaves; written now, it would be a guess over a component that no longer exists.
 
-Done when: slices 13 on are written, each with its edge list and resolutions, and `game`'s row in `units.tsv` reaches its 20k budget after the last; `scripts/plans.sh --lint` passes; committed.
+Done when: slices 19 on are written, each with its edge list and resolutions, and `game`'s row in `units.tsv` reaches its 20k budget after the last; `scripts/plans.sh --lint` passes; committed.
 
 ## Measured
 
@@ -353,7 +446,7 @@ Measured 2026-12-19 on `main` at slice 1's base with `scripts/modgraph.sh game` 
 
 **The graph**
 
-At module granularity the non-test graph is **one strongly connected component of 57 top-level modules, 64,320 lines (23,697 test)**, with 170 inbound edges from the rest and 157 `World` / 248 `&mut GameState` mentions. Everything the closed lists reach (`entity`, `blueprint`, `save`'s neighbours, `command`, `state`, `combat`, `spell`, `technique`, `ai`, `camp`, `telling`, `content`, …) is inside it. No top-level system leaves it by moving its module: a cut has to break edges inside the component. Slices 3 on are written from that.
+At module granularity the non-test graph is **one strongly connected component of 57 top-level modules, 64,320 lines (23,697 test)**, with 170 inbound edges from the rest and 157 `World` / 248 `&mut GameState` mentions. Everything the closed lists reach (`entity`, `blueprint`, `save`'s neighbours, `command`, `state`, `combat`, `spell`, `technique`, `ai`, `camp`, `telling`, `content`, …) is inside it. No top-level system leaves it by moving its module: a cut has to break edges inside the component. The cut slices are written from that.
 
 The components over 1k lines, and every one with five or fewer inbound edges (dependencies first; `map` 303, `rng` 116, `cost` 53, `prio` 94 and `worth` 37 lines are leaves below the giant):
 
