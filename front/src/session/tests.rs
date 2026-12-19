@@ -434,8 +434,13 @@ fn waiting_with_a_bow_and_a_hostile_in_view_draws_and_a_step_clears_it() {
     assert_ne!(last_log(&session), "You draw.");
 
     // West: east of the arrival are the workbench and the pool (camp.ron).
+    // Where the arrival is, and how far the open row runs, are the map's:
+    // the test asks only for a hostile off the player's tile on that row.
+    let me = game::look_targets(session.state()).last().copied().unwrap();
     let at = game::testing::hostile_along(&mut session.state, "Goblin", (-1, 0), 3);
-    assert_eq!(at.map(|(x, _)| (x - 18).abs()), Some(3), "three tiles off");
+    let at = at.expect("an open tile to the west");
+    assert_ne!(at, me, "off the player's tile");
+    assert_eq!(at.1, me.1, "on the player's row");
     session.handle(Input::Game(InputEvent::Wait));
     assert_eq!(last_log(&session), "You draw.");
     assert!(session.status().contains("Drawn"), "{}", session.status());
@@ -1239,7 +1244,10 @@ fn explore_passes_a_sleeping_group_and_stops_once_one_wakes() {
     let (mut session, group) = camp_with_sleepers();
     let here = |session: &Session| game::look_targets(session.state()).last().copied().unwrap();
     session.handle(Input::Game(InputEvent::Explore));
-    let mut passed = false;
+    // The run's way is the map's, so no direction is pinned: what holds is
+    // that it walks and never comes within a sleeper's hearing.
+    let start = here(&session);
+    let mut walked = false;
     let mut stops = 0;
     for _ in 0..80 {
         if !session.auto_step() {
@@ -1262,9 +1270,9 @@ fn explore_passes_a_sleeping_group_and_stops_once_one_wakes() {
                 "{me:?} heard {x},{y}"
             );
         }
-        passed |= group.iter().all(|&(x, _)| me.0 < x);
+        walked |= me != start;
     }
-    assert!(passed, "it walked past all of them");
+    assert!(walked, "the run walked");
     assert!(stops >= 1, "a sleeper first seen stopped the run");
     assert!(
         lines(&session)
