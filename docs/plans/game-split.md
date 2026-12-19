@@ -2,8 +2,8 @@
 permalink: roguelike/plans/game-split
 title: game-split
 type: plan
-status: done
-open_slices: 0
+status: open
+open_slices: 1
 ---
 
 # Plan: game-split
@@ -14,7 +14,7 @@ Read first: `docs/decisions/0001-workspace-and-rendering-seam.md`, `docs/decisio
 
 ## Goal
 
-A one-line change to `game` rebuilds its test binary in 58 to 60 s with kache off (measured 2026-12-19). Opt-level 0 and 1 both take about 59 s and incremental makes no difference, so the time is rustc's front end over one compilation unit of about 80k lines and 1339 tests, not codegen. Every `cargo test -p game`, every `check.sh --changed` and every builder's test run pays it; with kache on it showed 16 s (`worth.rs`) and 54 s (T73's camp files), the gap probably the cache.
+A one-line change to `game` rebuilds its test binary in 58 to 60 s with kache off (measured 2026-12-19). Opt-level 0 and 1 both take about 59 s and incremental makes no difference, so the handoff read the time as rustc's front end over one compilation unit of about 80k lines and 1339 tests. Slice 1's profile contradicts that: about 85% is LLVM codegen (`## Measured`, Profile); slice 3 times the profile levers before any cut. Every `cargo test -p game`, every `check.sh --changed` and every builder's test run pays it; with kache on it showed 16 s (`worth.rs`) and 54 s (T73's camp files), the gap probably the cache.
 
 A rough count (2026-12-19) puts about 15k lines in what would be vocabulary and kernel (`command/`, `state/`, `time`, `rng`, `map`, `event`, `save`, `content`, `blueprint`, `entity`, `cell`, `input`, `fov`, `lib`; generous, since `command/` holds handlers) and about 65k in system rules. The rules are where the time is, so they are what moves out.
 
@@ -128,6 +128,31 @@ The report:
 
 Done when: `scripts/modgraph.sh game` runs from the repo root and prints the components; `## Measured` holds every item of the report; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 
+### 3. Time the profile levers before any cut — open (development)
+
+Needs: 1
+
+Scout: `rg -n '^\[profile' -A3 Cargo.toml`, `rg -n -i 'incremental' flake.nix`, `rg -n '^\[\[example\]\]|^\[lib\]|^\[features\]' -A3 game/Cargo.toml`
+
+Writes: `Cargo.toml` (`[profile.dev.package.game]`, only if a lever wins), `docs/plans/game-split.md` (`## Measured`, a `Levers` part)
+
+Why this slice: `## Measured` overturns the plan's premise. The rebuild is about 85% LLVM codegen (object emit, module optimize, thin-local LTO), not the front end; type checking, borrow checking and macro expansion together are about 1.3%. And the non-test graph is one strongly connected component of 57 modules and 64k lines, so no cut is cheap. Profile levers are one-line changes and go first.
+
+- Measure each lever alone against the baseline, kache off (`KACHE_DISABLED=1`), touching `prio.rs`, timing `cargo test -p game --no-run` twice (wall and CPU), the baseline included:
+  1. `lto = "off"` for `game` in `[profile.dev.package.game]` (or the dev profile if per-package `lto` is refused).
+     Why: at opt-level 1 with several codegen units cargo runs thin-local LTO by default; LTO optimize, thin LTO and import are about 27% of the profile.
+  2. `CARGO_INCREMENTAL=1` with kache off (check with `-v` that `-C incremental` reaches rustc).
+     Why: incremental reuses the codegen units an edit did not touch, which is where the time is; kache turns it off, and the handoff's "incremental made no difference" may have run without it on.
+  3. `codegen-units = 64` and `= 256` for `game`.
+     Why: more units let an edit dirty less and spread LLVM over 10 cores; the profile ran with 17.
+  4. `cargo test -p game --lib --no-run` (no example), to see whether the non-test lib unit (54 s CPU beside the test unit's 73 s) slows the wall through core contention.
+     Why: 8 min 40 s CPU in 73 s wall is about 7 of 10 cores busy; a second full unit competes with the first's LLVM work.
+- For any lever that shortens the wall by 20% or more, also time `cargo test -p game` (run, not build) to see what it costs the tests' runtime.
+  Why: opt-level 1 was chosen so the tests run in 13 s, not 85 s (`Cargo.toml`'s comment); a faster build that slows the run is no win.
+- If a lever or a pair wins on build plus run, apply it in `Cargo.toml` with a comment carrying the numbers. Record every timing under `## Measured` in a `Levers` table.
+
+Done when: the `Levers` table holds baseline and each lever's build wall, CPU and (where taken) test run; any applied change carries its numbers; `scripts/check.sh --changed` is green; the slice is marked done and committed.
+
 ### 2. Guard the size and the layers — done (development)
 
 Needs: 1
@@ -220,7 +245,6 @@ cargo-modules read the whole crate without error. `--layout none` prints nothing
 
 - Splitting `front` or `gui`.
 - Changing any behaviour or content: every cut is proven by the existing tests passing with the same counts.
-- Tuning kache or the profile (`opt-level`, incremental): measured and ruled out as the cause.
 - Moving tests into `game/tests/` without a cut: they would need the same `pub` surface and compile as their own units against all of `game`.
 - Adding a nightly toolchain to the dev shell: slice 1 uses one once, outside it.
 
