@@ -6,16 +6,18 @@
 
 mod building;
 pub mod check;
+pub mod furnish;
 pub mod layout;
 pub mod lots;
 mod scene;
+pub mod shell;
 mod site;
 pub mod wear;
 
 use rand_pcg::Pcg64;
 
 pub(crate) use building::check;
-pub use building::{Building, Household, Settlement};
+pub use building::{Building, Door, Feature, Household, Piece, Settlement};
 pub use layout::{CampLayout, CellSet, LotId};
 pub use scene::{Beat, FirstDive, Scene};
 pub(crate) use scene::{fix, words};

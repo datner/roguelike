@@ -3,7 +3,7 @@ permalink: roguelike/plans/camp-growth
 title: camp-growth
 type: plan
 status: open
-open_slices: 4
+open_slices: 3
 ---
 
 # Plan: camp growth
@@ -83,7 +83,7 @@ Writes: `game/src/entity.rs`, `game/src/camp/mod.rs`, `data/entities/` (the furn
 
 Done when: the tests pass, `scripts/check.sh` is green, the slice is marked done and committed.
 
-### 4. Shells and furnishing — open (design)
+### 4. Shells and furnishing — done (design)
 
 Needs: 3
 Task: T73

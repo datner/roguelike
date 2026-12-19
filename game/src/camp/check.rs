@@ -1,8 +1,12 @@
 //! The checks of docs/specs/camp-generation.md (The checks), each a function returning
 //! `Result<(), Fault>`: run on every generated household before it is kept and by the tests over
-//! many seeds. A failure rejects a placement, never ships one. Checks 3 and 9 are here.
+//! many seeds. A failure rejects a placement, never ships one. Checks 1, 2, 4, 5 and 6 judge one
+//! building as it is generated (a `Shell`, which still knows its core, pieces and gate); 3 and 9
+//! judge what stands.
 
+use super::furnish::{self, Clearance};
 use super::layout::{ShellTile, Standing};
+use super::shell::{Cell, Ground, Item, Shell, chebyshev, n4, sub};
 use super::{Camp, CampLayout, CellSet, lots, wear};
 use crate::map::Tile;
 
@@ -11,6 +15,179 @@ use crate::map::Tile;
 pub struct Fault {
     pub check: u8,
     pub why: String,
+}
+
+fn fault(check: u8, why: String) -> Fault {
+    Fault { check, why }
+}
+
+/// Check 1: every floor tile of a building is reached from its door; every furniture tile touches
+/// a reached floor.
+pub fn reached_inside(shell: &Shell) -> Result<(), Fault> {
+    furnish::reach_holds(shell).map_err(|why| fault(1, format!("{}: {why}", shell.kind)))
+}
+
+/// Check 2: no land is shut inside a building's bounds. Everything in its bounding box that is
+/// not the building must be reached from outside the box, round its walls, its yard's fence and
+/// the furniture it set outside.
+pub fn nothing_shut_in(shell: &Shell) -> Result<(), Fault> {
+    let building: Vec<Cell> = shell.cells().filter(|&at| shell.is_building(at)).collect();
+    let (Some(x0), Some(x1), Some(y0), Some(y1)) = (
+        building.iter().map(|c| c.0).min(),
+        building.iter().map(|c| c.0).max(),
+        building.iter().map(|c| c.1).min(),
+        building.iter().map(|c| c.1).max(),
+    ) else {
+        return Ok(());
+    };
+    let inside_box = |at: Cell| at.0 >= x0 && at.0 <= x1 && at.1 >= y0 && at.1 <= y1;
+    let blocks = |at: Cell| {
+        shell.is_building(at)
+            || shell.tile(at) == Some(ShellTile::Fence)
+            || shell.item(at).is_some()
+    };
+    // A flat grid over the shell's local cells: this runs once per outside piece tried, so the
+    // flood must stay O(cells).
+    let ((ox, oy), width, height) = shell.bounds();
+    let slot = |(x, y): Cell| {
+        let (lx, ly) = (x - ox, y - oy);
+        (lx >= 0 && ly >= 0 && lx < width && ly < height)
+            .then(|| usize::try_from(ly * width + lx).ok())
+            .flatten()
+    };
+    let mut reached = vec![false; usize::try_from(width * height).unwrap_or(0)];
+    let mut open: Vec<Cell> = Vec::new();
+    for at in shell.cells() {
+        if !inside_box(at)
+            && !blocks(at)
+            && let Some(seen) = slot(at).and_then(|i| reached.get_mut(i))
+        {
+            *seen = true;
+            open.push(at);
+        }
+    }
+    while let Some(here) = open.pop() {
+        for next in n4(here) {
+            if blocks(next) {
+                continue;
+            }
+            if let Some(seen) = slot(next).and_then(|i| reached.get_mut(i))
+                && !*seen
+            {
+                *seen = true;
+                open.push(next);
+            }
+        }
+    }
+    for at in shell.cells() {
+        let seen = slot(at)
+            .and_then(|i| reached.get(i))
+            .copied()
+            .unwrap_or(false);
+        if inside_box(at) && !blocks(at) && !seen {
+            return Err(fault(
+                2,
+                format!("{}: the land at {at:?} is shut in", shell.kind),
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Check 4: a core touches a real wall: a wall, not the open side or a door.
+pub fn core_on_wall(shell: &Shell) -> Result<(), Fault> {
+    let touches = shell
+        .core
+        .iter()
+        .filter(|&&at| shell.item(at).is_some())
+        .any(|&at| {
+            n4(at)
+                .iter()
+                .any(|&n| shell.tile(n) == Some(ShellTile::Wall))
+        });
+    if touches {
+        Ok(())
+    } else {
+        Err(fault(
+            4,
+            format!("{}: the core touches no wall", shell.kind),
+        ))
+    }
+}
+
+/// Check 5: nothing stands within another piece's keep-clear distance; a piece's own tiles (the
+/// core's among themselves) are excepted.
+pub fn kept_clear(shell: &Shell, clearance: &Clearance) -> Result<(), Fault> {
+    let items: Vec<(Cell, &Item)> = shell
+        .cells()
+        .filter_map(|at| shell.item(at).map(|item| (at, item)))
+        .collect();
+    for (i, &(at, item)) in items.iter().enumerate() {
+        for &(other, theirs) in items.iter().skip(i + 1) {
+            let distance = clearance.get(&item.id).max(clearance.get(&theirs.id));
+            if item.piece != theirs.piece && chebyshev(at, other) <= distance {
+                return Err(fault(
+                    5,
+                    format!(
+                        "{}: {} at {other:?} is within {distance} of {} at {at:?}",
+                        shell.kind, theirs.id, item.id
+                    ),
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Check 6: a yard is behind its building's open side and has a gate to walkable ground.
+pub fn yard_behind_open_side(shell: &Shell, ground: &Ground) -> Result<(), Fault> {
+    let yard: Vec<Cell> = shell
+        .cells()
+        .filter(|&at| shell.tile(at) == Some(ShellTile::Yard))
+        .collect();
+    if yard.is_empty() {
+        return Ok(());
+    }
+    let kind = &shell.kind;
+    let Some(side) = shell.open else {
+        return Err(fault(6, format!("{kind}: a yard with no open side")));
+    };
+    let Some((gate, beyond)) = shell.gate else {
+        return Err(fault(6, format!("{kind}: a yard with no gate")));
+    };
+    for &at in yard.iter().filter(|&&at| at != gate) {
+        let mut back = at;
+        let behind = (0..=4).any(|_| {
+            back = sub(back, side.step());
+            shell.tile(back) == Some(ShellTile::OpenSide)
+        });
+        if !behind {
+            return Err(fault(
+                6,
+                format!("{kind}: the yard at {at:?} is not behind the open side"),
+            ));
+        }
+    }
+    let opens = n4(gate).contains(&beyond)
+        && n4(gate).iter().any(|n| yard.contains(n) && *n != gate)
+        && shell.tile(beyond).is_none()
+        && ground.walkable(beyond);
+    if !opens {
+        return Err(fault(
+            6,
+            format!("{kind}: the yard's gate at {gate:?} opens on nothing"),
+        ));
+    }
+    Ok(())
+}
+
+/// Checks 1, 2, 4, 5 and 6 on one generated building, first fault first.
+pub fn building(shell: &Shell, clearance: &Clearance, ground: &Ground) -> Result<(), Fault> {
+    reached_inside(shell)?;
+    nothing_shut_in(shell)?;
+    core_on_wall(shell)?;
+    kept_clear(shell, clearance)?;
+    yard_behind_open_side(shell, ground)
 }
 
 /// Check 3: every dungeon entrance and every standing door is reached from the road, walking.
@@ -74,6 +251,191 @@ mod tests {
             .camp()
             .expect("a camp ships")
             .clone()
+    }
+
+    use super::super::furnish::furnish;
+    use super::super::shell::{Footprint, Item, Side, raise};
+    use crate::map::Map;
+
+    /// A fixed plot: open ground with rock to the west that the shell's west wall reuses, and
+    /// water to the east for a trough.
+    struct Plot {
+        map: Map,
+        plot: CellSet,
+        road: CellSet,
+    }
+
+    const AT: Cell = (14, 14);
+
+    fn plot() -> Plot {
+        let (w, h) = (48, 40);
+        let mut map = Map::new(w, h, Tile::Grass);
+        let mut plot = CellSet::new(w, h);
+        let mut road = CellSet::new(w, h);
+        for y in 0..h {
+            for x in 0..w {
+                if x <= AT.0 {
+                    map.set(x, y, Tile::Wall);
+                } else if (30..33).contains(&x) && (20..24).contains(&y) {
+                    map.set(x, y, Tile::DeepWater);
+                } else if y == h - 2 {
+                    road.insert((x, y));
+                } else if x > 0 && y > 0 && x < w - 1 && y < h - 3 {
+                    plot.insert((x, y));
+                }
+            }
+        }
+        Plot { map, plot, road }
+    }
+
+    impl Plot {
+        fn ground(&self) -> Ground<'_> {
+            Ground {
+                map: &self.map,
+                plot: &self.plot,
+                road: &self.road,
+            }
+        }
+    }
+
+    /// Raises and furnishes `kind` on the fixed plot, `None` when the shell or its core failed.
+    fn built(
+        blueprints: &crate::blueprint::Blueprints,
+        kind: &str,
+        seed: u64,
+        plot: &Plot,
+    ) -> Option<(Shell, Clearance)> {
+        let building = blueprints.settlement().buildings.get(kind)?;
+        let clearance = Clearance::of(building, blueprints);
+        let ground = plot.ground();
+        let mut rng = super::super::seed(seed, 0, 0);
+        let footprint = Footprint::roll(building, AT, Side::South, &mut rng);
+        let mut shell = raise(building, &footprint, &ground, &mut rng).ok()?;
+        furnish(&mut shell, building, &clearance, &ground, &mut rng).ok()?;
+        Some((shell, clearance))
+    }
+
+    /// Every check of a building over 200 seeds of each shipped building on the fixed plot: no
+    /// kept building breaks one, and most are kept.
+    #[test]
+    fn every_shipped_building_passes_its_checks_over_many_seeds() {
+        let plot = plot();
+        let blueprints = crate::testkit::blueprints();
+        let kinds: Vec<String> = blueprints.settlement().buildings.keys().cloned().collect();
+        assert!(!kinds.is_empty());
+        for kind in &kinds {
+            let mut kept = 0;
+            for seed in 0..200 {
+                let Some((shell, clearance)) = built(&blueprints, kind, seed, &plot) else {
+                    continue;
+                };
+                kept += 1;
+                if let Err(fault) = building(&shell, &clearance, &plot.ground()) {
+                    panic!(
+                        "{kind}, seed {seed}: check {} failed: {}",
+                        fault.check, fault.why
+                    );
+                }
+                // Rock to the west is reused as wall, never shell floor.
+                assert!(
+                    shell
+                        .standing()
+                        .tiles
+                        .iter()
+                        .all(|&(at, tile)| { plot.plot.contains(at) || tile == ShellTile::Wall })
+                );
+            }
+            assert!(kept * 10 >= 200 * 9, "{kind}: only {kept} of 200 built");
+        }
+    }
+
+    #[test]
+    fn the_alehouse_mostly_gets_a_bed() {
+        let plot = plot();
+        let blueprints = crate::testkit::blueprints();
+        let beds = (0..200)
+            .filter_map(|seed| built(&blueprints, "alehouse", seed, &plot))
+            .filter(|(shell, _)| shell.standing().pieces.iter().any(|(_, id)| id == "Bed"))
+            .count();
+        assert!(beds * 2 > 200, "only {beds} of 200 alehouses have a bed");
+    }
+
+    #[test]
+    fn a_yard_opens_behind_its_side_with_a_gate() {
+        let plot = plot();
+        let blueprints = crate::testkit::blueprints();
+        let yarded = (0..200)
+            .filter_map(|seed| built(&blueprints, "smithy", seed, &plot))
+            .find(|(shell, _)| shell.gate.is_some());
+        let (mut shell, _) = yarded.expect("some smithy keeps its yard");
+        assert_eq!(yard_behind_open_side(&shell, &plot.ground()), Ok(()));
+        shell.gate = None;
+        assert_eq!(
+            yard_behind_open_side(&shell, &plot.ground())
+                .unwrap_err()
+                .check,
+            6
+        );
+    }
+
+    #[test]
+    fn each_building_check_finds_its_fault() {
+        let plot = plot();
+        let blueprints = crate::testkit::blueprints();
+        let (shell, clearance) = (0..200)
+            .find_map(|seed| built(&blueprints, "alehouse", seed, &plot))
+            .expect("an alehouse is built");
+        let piece = |id: &str| {
+            Some(Item {
+                piece: 99,
+                id: id.into(),
+            })
+        };
+
+        // Check 1: furniture over the door's inside shuts the floor off from the door.
+        let mut shut = shell.clone();
+        for at in n4(shut.door_in) {
+            if shut.tile(at) == Some(ShellTile::Floor) {
+                shut.set_item(at, piece("Barrel"));
+            }
+        }
+        shut.set_item(shut.door_in, piece("Barrel"));
+        assert_eq!(reached_inside(&shut).unwrap_err().check, 1);
+
+        // Check 2: a hole in the floor is land shut inside the walls.
+        let mut holed = shell.clone();
+        let floor = holed
+            .cells()
+            .find(|&at| holed.free_floor(at) && at != holed.door_in)
+            .expect("free floor");
+        holed.set_tile(floor, None);
+        assert_eq!(nothing_shut_in(&holed).unwrap_err().check, 2);
+        assert_eq!(nothing_shut_in(&shell), Ok(()));
+
+        // Check 4: a core with nothing left on it touches no wall.
+        let mut bare = shell.clone();
+        for at in bare.core.clone() {
+            bare.set_item(at, None);
+        }
+        assert_eq!(core_on_wall(&bare).unwrap_err().check, 4);
+
+        // Check 5: another piece beside the hearth.
+        let mut crowded = shell.clone();
+        let hearth = crowded
+            .cells()
+            .find(|&at| crowded.item(at).is_some_and(|i| i.id == "Hearth"))
+            .expect("the core holds a hearth");
+        let beside = n4(hearth)
+            .into_iter()
+            .find(|&at| crowded.item(at).is_none())
+            .expect("room beside the hearth");
+        crowded.set_item(beside, piece("Barrel"));
+        assert_eq!(kept_clear(&crowded, &clearance).unwrap_err().check, 5);
+
+        // An undo restores what was there.
+        let was = crowded.set_item(beside, None);
+        assert_eq!(was, piece("Barrel"));
+        assert_eq!(kept_clear(&crowded, &clearance), Ok(()));
     }
 
     fn standing(tiles: Vec<((i32, i32), ShellTile)>) -> Standing {
