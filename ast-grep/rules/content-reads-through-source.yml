@@ -8,7 +8,7 @@ severity: error
 message: content is read through content::Source, not the file system (ADR 0042)
 note: use `content::required`, `optional` or `folder` inside a `Table::build`
 files: [game/src/**/*.rs]
-ignores: [game/src/content.rs, game/src/save.rs]
+ignores: [game/src/base/content.rs, game/src/save.rs]
 rule:
   any:
     - pattern: std::fs::read_to_string($P)

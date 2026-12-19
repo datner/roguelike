@@ -1,0 +1,21 @@
+# set	from	to	count	why: edges leaving a core set (scripts/modgraph.sh game --leaving SET); the file only shrinks (units.sh)
+base	cell	tiles	1	open
+base	content	blueprint	1	open
+base	damage_type	blueprint	1	open
+base	event	action	1	open
+base	event	blueprint	1	open
+base	event	command	1	open
+base	event	entity	1	open
+base	event	fov	1	open
+base	health	command	1	open
+base	health	entity	1	open
+base	health	skill	1	open
+base	health	state	1	open
+base	input	view	1	open
+base	rarity	blueprint	1	open
+base	side	entity	1	open
+base	time	ai	1	open
+base	time	command	3	open
+base	time	entity	1	open
+base	time	state	1	open
+base	zone	dungeon	1	open

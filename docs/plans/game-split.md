@@ -3,7 +3,7 @@ permalink: roguelike/plans/game-split
 title: game-split
 type: plan
 status: open
-open_slices: 13
+open_slices: 12
 ---
 
 # Plan: game-split
@@ -213,7 +213,7 @@ What kache does with incremental (its v2.4.0 docs, `quick-start.mdx` "Executable
 
 Done when: the `Levers` table holds baseline and each lever's build wall, CPU and (where taken) test run, the incremental rows naming the path `kache explain` reported; any applied change carries its numbers; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 
-### 4. The core set and its edge ratchet — open (development)
+### 4. The core set and its edge ratchet — done (development)
 
 Needs: 2
 Task: T86

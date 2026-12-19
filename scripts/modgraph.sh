@@ -17,8 +17,9 @@
 # `scripts/modgraph.sh CRATE --dot` prints the collapsed non-test DOT.
 set -euo pipefail
 
-crate="${1:?usage: scripts/modgraph.sh CRATE [--dot]}"
+crate="${1:?usage: scripts/modgraph.sh CRATE [--dot | --leaving MODULE]}"
 mode="${2:-}"
+set_mod="${3:-}"
 src="$crate/src"
 [ -d "$src" ] || { echo "no $src" >&2; exit 2; }
 tmp=$(mktemp -d)
@@ -44,6 +45,22 @@ pairs() {
     }
     { f = top($1); t = top($3); if (f != t) print f, t }'
 }
+
+if [ "$mode" = "--leaving" ]; then
+  # `--leaving MODULE`: the module tree under src/MODULE/ is the set; one line per non-test
+  # edge from a module inside it to a top-level module outside it, `from to count`, sorted.
+  # `from` is the module inside the set (its path below MODULE, first segment), so
+  # `time ai 1` is base::time using crate::ai. Edges from MODULE's own root print as `mod`.
+  [ -n "$set_mod" ] || { echo "usage: --leaving MODULE" >&2; exit 2; }
+  dot "" | grep -- '->' | awk -v c="$crate" -v s="$set_mod" '
+    function path(n,   a) { gsub(/"/, "", n); sub("^" c "::", "", n); return n }
+    {
+      f = path($1); t = path($3); split(f, fa, "::"); split(t, ta, "::")
+      if (f == c || fa[1] != s || ta[1] == s || t == c) next
+      print (fa[2] == "" ? "mod" : fa[2]), ta[1]
+    }' | sort | uniq -c | awk '{print $2, $3, $1}' | sort
+  exit 0
+fi
 
 dot "" | pairs | sort | uniq -c | awk '{print $2, $3, $1}' | sort >"$tmp/nt"
 dot "--cfg-test" | pairs | sort | uniq -c | awk '{print $2, $3, $1}' | sort >"$tmp/all"

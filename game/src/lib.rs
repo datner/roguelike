@@ -6,17 +6,17 @@
 // GameState::give/take/forget/drop_entity (game/clippy.toml).
 #![cfg_attr(test, allow(clippy::disallowed_methods))]
 
-pub mod cell;
-pub mod input;
+pub mod base;
+
+use base::rarity;
+pub use base::{
+    cell, content, cost, damage_type, event, health, input, map, prio, rng, side, time, worth, zone,
+};
 
 pub use cell::{Cell, Rgb};
 pub use input::{Dir, InputEvent, PlayerAction};
 
-pub mod map;
-
 pub use map::{Grid, Map, Tile, random_seed};
-
-pub mod zone;
 
 pub use zone::{CaveParams, ZONE_HEIGHT, ZONE_WIDTH, ZoneCoord, generate_cave, zone_seed};
 
@@ -39,18 +39,14 @@ pub mod camp;
 mod climb;
 pub mod combat;
 pub mod command;
-pub mod content;
-pub mod cost;
 pub mod craft;
 mod damage;
-pub mod damage_type;
 pub mod discovery;
 pub mod dive;
 pub mod dungeon;
 pub mod effect;
 pub mod entity;
 pub mod equipment;
-pub mod event;
 pub mod explain;
 pub mod explore;
 mod figure;
@@ -59,7 +55,6 @@ pub mod fix;
 pub mod fov;
 pub mod fx;
 pub mod grammar;
-pub mod health;
 pub mod hint;
 pub mod holding;
 mod laid;
@@ -70,17 +65,13 @@ mod means;
 mod opportunity;
 pub mod origin;
 pub mod phase;
-pub mod prio;
 pub mod ranged;
-mod rarity;
 pub mod rating;
 pub mod reason;
 mod resolve;
 pub mod rest;
-pub mod rng;
 pub mod rooms;
 pub mod save;
-pub mod side;
 pub mod skill;
 pub mod sleep;
 pub mod spark;
@@ -95,12 +86,10 @@ pub mod technique;
 pub mod telling;
 pub mod thought;
 pub mod tiles;
-pub mod time;
 pub mod training;
 mod vault;
 pub mod verbs;
 pub mod view;
-pub mod worth;
 
 #[cfg(test)]
 mod properties;

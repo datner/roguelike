@@ -4,11 +4,11 @@
 id: health-owner
 language: rust
 severity: error
-message: Health is written only by game/src/health.rs (ADR 0043)
+message: Health is written only by game/src/base/health.rs (ADR 0043)
 note: call `health::take`, `heal`, `fill` or `refresh`
 files: [game/src/**/*.rs]
 ignores:
-  - game/src/health.rs
+  - game/src/base/health.rs
   - game/src/**/tests.rs
   - game/src/**/*_tests.rs
   - game/src/testkit.rs

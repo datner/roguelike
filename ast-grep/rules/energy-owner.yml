@@ -4,11 +4,11 @@
 id: energy-owner
 language: rust
 severity: error
-message: Energy is written only by game/src/time.rs (ADR 0043)
+message: Energy is written only by game/src/base/time.rs (ADR 0043)
 note: call `time::spend_energy`; the clock grants energy in `time::advance_clock`
 files: [game/src/**/*.rs]
 ignores:
-  - game/src/time.rs
+  - game/src/base/time.rs
   - game/src/**/tests.rs
   - game/src/**/*_tests.rs
   - game/src/testkit.rs
