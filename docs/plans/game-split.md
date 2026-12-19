@@ -3,12 +3,12 @@ permalink: roguelike/plans/game-split
 title: game-split
 type: plan
 status: open
-open_slices: 1
+open_slices: 2
 ---
 
 # Plan: game-split
 
-Summary: `game` becomes a core crate plus crates cut from it along measured lines, so a one-line change rebuilds and tests only the unit it lives in, and only commands still mutate the world.
+Summary: `game` becomes a core crate plus crates cut from it along measured lines, so a one-line change rebuilds and tests only the unit it lives in, only commands still mutate the world, and a checked line budget per crate keeps any of them from growing back into one slow unit.
 
 Read first: `docs/decisions/0001-workspace-and-rendering-seam.md`, `docs/decisions/0002-command-queue.md`, `docs/decisions/0037-every-action-is-bracketed.md`, `game/CLAUDE.md`, `game/Cargo.toml` (the `testing` feature), `game/src/lib.rs` (the module list, `testing`, `testkit`), `scripts/check.sh` (`--changed`'s scoping, `boundary`).
 
@@ -32,6 +32,16 @@ After this plan, an edit inside a cut crate rebuilds that crate's test binary al
 - [why] Each of these hard-codes `game front gui bench`; a crate they miss is a crate the check, the map and the builders' lookups don't see.
 - [decision] **No slice of this plan runs beside another slice that touches `game`.** Today that is T74 (camp-growth 5), T78 (prosperity 2) and the held T67 and T68 (lineage-first 3, 4). Slice 1 edits no `game` code and may run any time.
 - [why] A cut moves files and rewrites paths across `game`; any open slice in `game` would conflict on landing.
+- [decision] **A crate's size is checked, so `game` never grows back into one unit.** A `units` step in `check.sh` counts each workspace crate's Rust lines, tests included, against a budget in `scripts/units.tsv` (one `crate<TAB>max_lines<TAB>why` line each) and fails a crate over it, naming the crate, its lines, the budget and its three largest top-level modules. It runs in `lint` and in `--changed` whenever a crate's Rust changed.
+- [why] `game` reached 80k lines one slice at a time and nothing said so until a rebuild took a minute. Lines are the proxy because rebuild time is the front end's, which scales with a unit's source (59 s for 80k lines: about 0.75 s per thousand), and a line count is deterministic where a timing is not.
+- [decision] **The default budget is 20k lines, about 15 s of front end with kache off**; a crate over it in `units.tsv` carries its own number and a `why` naming the slice that brings it under. Raising a budget is the owner's call, asked in the slice that would cross it.
+- [why] A budget anyone may raise is no budget; asking costs one question, a split later costs a plan like this one. 15 s keeps a builder's test loop short enough that a slice's checks are not most of its time.
+- [decision] **A new game system lands in its own crate, or names the crate it joins and why.** A game-system plan gets a `Crate:` line after `Read first:` (`Crate: game-camp (new)` or `Crate: game (core: it is read by the bracket)`), and `scripts/plans.sh --lint` refuses an open plan without one.
+- [why] The cheap time to draw a boundary is before the code exists: a new crate costs a `Cargo.toml`, a cut later costs moving files, `pub(crate)` turned `pub` and every open slice blocked. The line makes the choice explicit in the design session, where Opus is already deciding the seams.
+- [decision] **The crate layering is checked, not remembered.** `scripts/units.tsv` also lists which crates each crate may depend on; the `units` step reads `cargo metadata` and fails a dependency between workspace crates that is not listed. Cut crates depend on the core, never on each other, unless listed.
+- [why] Cargo refuses only cycles; a web of sibling crates rebuilds as much as one big crate does and puts back the coupling the cut removed.
+- [decision] **The module graph stays measurable.** `scripts/modgraph.sh` (slice 1) is kept, takes a crate name, and the gate's report records each crate's largest component; the ADR that records this plan's crate structure names it as the tool to run before a cut.
+- [why] The next time a crate nears its budget, the measurement this plan needed is one command, not a slice.
 
 ## Slices
 
@@ -57,7 +67,26 @@ Writes: `flake.nix` (dev shell packages), `scripts/modgraph.sh`, `docs/plans/gam
 
 Done when: `scripts/modgraph.sh` runs from the repo root and prints the components; `## Measured` holds its output, the timing and the three candidate cuts; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 
-Slices 2 on (shared test support, the first cut, the tooling it needs, further cuts) are written by an Opus design session from `## Measured`; none is dispatched before they exist.
+### 2. Guard the size and the layering — open (development)
+
+Needs: 1
+
+Scout: `rg -n '^STEPS=|\[lint\]=|steps\+=\(fmt clippy|^run boundary' scripts/check.sh`, `rg -n 'Writes: ' scripts/plans.sh`, `rg -n '^Summary:|^Read first:' docs/plans/README.md`, `rg -n '^## ' game/CLAUDE.md`
+
+Writes: `scripts/units.sh`, `scripts/units.tsv`, `scripts/check.sh`, `scripts/plans.sh`, `docs/plans/README.md` (Format, the `Crate:` line), `docs/decisions/00NN-crates-have-a-size-budget.md`, `docs/decisions/README.md`, `CLAUDE.md` (Layout), `game/CLAUDE.md`, `docs/MAP.md`
+
+- Write `scripts/units.sh`: for each workspace member, count Rust lines under `<crate>/src` (tests included, blank lines and comments too: the front end reads them) and compare with `scripts/units.tsv`; then read `cargo metadata --no-deps --format-version 1` and compare each member's workspace dependencies with the `deps` column. Print one line per failure; exit 1 on any.
+- Write `scripts/units.tsv` with columns `crate`, `max_lines`, `deps`, `why`: every current member at the 20k default, except `game` at its current count rounded up to the next thousand, its `why` reading `over budget: cut by game-split`.
+  Why: the check must pass the day it lands, and `game`'s row must not let it grow while the cuts are written.
+- Add `units` to `STEPS` and `lint` in `check.sh`, and to `--changed`'s steps whenever a crate's Rust changed; add a self-test like the other steps' (a fixture tsv with a budget of 1 must fail).
+- Add the `Crate:` line to `docs/plans/README.md`'s Format and Template, and make `scripts/plans.sh --lint` refuse an open plan that has a `## Connections` list (a game-system plan) and no `Crate:` line. Exempt plans are skipped.
+  Why: open plans written before this slice get the line from the main session when it next touches them; `--lint` names them.
+- Write the ADR: `game` is split into a core and crates on it; each crate has a line budget in `units.tsv` (default 20k), raised only by the owner; new systems declare their crate; layering is listed and checked; `scripts/modgraph.sh` is the measurement before a cut. Link it from `docs/decisions/README.md`.
+- Add a line to CLAUDE.md's Layout and `game/CLAUDE.md`'s Module rules naming `units.tsv` and the `Crate:` line.
+
+Done when: `scripts/check.sh units` passes on main and fails with the fixture over budget; `scripts/plans.sh --lint` names every open game-system plan lacking `Crate:`; the ADR exists and `scripts/check.sh --changed` is green; the slice is marked done and committed.
+
+Slices 3 on (shared test support, the first cut, the tooling it needs, further cuts until `game` is under its budget) are written by an Opus design session from `## Measured`; none is dispatched before they exist. Each cut lowers `game`'s row in `units.tsv` to its new count, so the budget only ratchets down.
 
 ## Out of scope
 
