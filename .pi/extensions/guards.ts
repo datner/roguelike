@@ -114,6 +114,7 @@ const MAIN_NUDGE = 10;
  */
 const BUILDER_STREAK = 8;
 /** Heavy runs that have a tool; `cargo balance --full` stays bash (a report, not a check). */
+const TIMING_BASH = /KACHE_DISABLED=|--no-run\b|--timings\b|(?:^|[;&|(]\s*)time\s/m;
 const HEAVY_BASH = /(?:^|[;&|(]\s*)((?:cargo\s+(?:test|nextest)\b|cargo\s+balance\b(?![^;&|]*--full)|(?:\.\/)?scripts\/check\.sh\b))/m;
 /**
  * A builder's project edits with no tick before a note asks for one. T32 and
@@ -352,7 +353,11 @@ export default function guardsExtension(pi: ExtensionAPI) {
     // ran the whole game suite again and again to grep a failure (T39: twelve
     // ~45 s runs) and benches beside each other at twice the time.
     if (isToolCallEventType("bash", event)) {
-      const heavy = HEAVY_BASH.exec(event.input.command)?.[1];
+      // A timing run (game-split's levers) must be the only load and run as
+      // typed (kache off, --no-run, --timings, or under `time`): the tool's
+      // queue and output summary would change the numbers it is taken for.
+      const timing = TIMING_BASH.test(event.input.command);
+      const heavy = timing ? undefined : HEAVY_BASH.exec(event.input.command)?.[1];
       if (heavy)
         return {
           block: true,
