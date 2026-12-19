@@ -11,6 +11,7 @@ How the user wants Claude to work on this repo: corrections and confirmed approa
 How to write one: the `knowledge-base` skill.
 
 ## Notes
+- [[Best tool, not the owner's taste]] — recommend the technically best design and hold it; a stated preference of the owner's is not an argument
 - [[Closed lists stay closed]] — Command, the component list, Blueprints, Rngs stay enums and fields naming every system; never propose a trait registry in their place
 - [[Commits and breaking changes]] — commit at slice ends without asking; land by rebase, never a merge commit; breaking changes need no permission
 - [[Design talk with the owner]] — search the GDD and bible before asking; its words are terms; a story is feeling, not rules
