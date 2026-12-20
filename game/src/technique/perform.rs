@@ -1,4 +1,4 @@
-use hecs::{Entity, World};
+use hecs::Entity;
 
 use crate::action::{Action, Asked, Cause, How, On, Reach, Verb};
 use crate::combat::{self, Outcome};
@@ -9,7 +9,7 @@ use crate::holding;
 use crate::ranged;
 use crate::reason::{self, ReasonId};
 use crate::side;
-use crate::state::GameState;
+use crate::state::{GameState, Reads};
 use crate::verbs::Ride;
 
 use super::aim::{fired, footprint, refusal};
@@ -48,7 +48,7 @@ impl Verb for Perform {
     fn how(&self, state: &GameState) -> How {
         How {
             means: crate::means::of(
-                &state.world,
+                state.reads(),
                 &state.blueprints,
                 &[Some(self.technique)],
                 crate::means::MeansId::MELEE,
@@ -121,7 +121,7 @@ fn perform(state: &mut GameState, action: &Action, verb: Perform) {
         let group = performed.group.clone();
         let step = performed.step;
         state.give(actor, performed);
-        if !steps_of(&state.world, actor, &group)
+        if !steps_of(state.reads(), actor, &group)
             .iter()
             .any(|&(other, _)| other > step)
         {
@@ -161,12 +161,12 @@ fn perform(state: &mut GameState, action: &Action, verb: Perform) {
     }
     // Content always gives a technique its `Verb` (checked at load).
     let (verb, at_target) = state.part::<crate::entity::Verb>(technique).map_or_else(
-        || (name(&state.world, technique), false),
+        || (name(state.reads(), technique), false),
         |verb| (verb.word.clone(), verb.at),
     );
     let aimed = match footprint.targets.as_slice() {
         [target] if ready.area.is_none() => {
-            let target = Subject::of(&state.world, *target).noun().to_string();
+            let target = Subject::of(state.reads(), *target).noun().to_string();
             if at_target {
                 format!("at {target}")
             } else {
@@ -175,7 +175,7 @@ fn perform(state: &mut GameState, action: &Action, verb: Perform) {
         }
         _ => String::new(),
     };
-    let message = Subject::of(&state.world, actor).sentence(&verb, &aimed);
+    let message = Subject::of(state.reads(), actor).sentence(&verb, &aimed);
     state.log.push(message);
     if ready.reach == 0 {
         // Done to oneself: its effects fall on the performer, with no blow.
@@ -241,9 +241,9 @@ fn wind(
         .attached_to(actor);
     match state.spawn(spawn) {
         Ok(telegraph) => {
-            let what = name(&state.world, technique);
+            let what = name(state.reads(), technique);
             let message =
-                Subject::of(&state.world, actor).sentence("wind", &format!("up a {what}"));
+                Subject::of(state.reads(), actor).sentence("wind", &format!("up a {what}"));
             state.log.push(message);
             crate::effect::schedule_expiry(state, telegraph);
         }
@@ -274,10 +274,10 @@ pub(crate) fn land(
     let verb = state
         .part::<crate::entity::Verb>(telegraph.technique)
         .map_or_else(
-            || name(&state.world, telegraph.technique),
+            || name(state.reads(), telegraph.technique),
             |verb| verb.word.clone(),
         );
-    let message = Subject::of(&state.world, actor).sentence(&verb, "");
+    let message = Subject::of(state.reads(), actor).sentence(&verb, "");
     state.log.push(message);
     let mut struck: Vec<(crate::entity::SpawnSeq, Entity)> = state
         .world
@@ -286,7 +286,7 @@ pub(crate) fn land(
         .without::<&crate::entity::Dead>()
         .iter()
         .filter(|&(other, pos, _)| {
-            telegraph.tiles.contains(&(pos.x, pos.y)) && side::enemies(&state.world, actor, other)
+            telegraph.tiles.contains(&(pos.x, pos.y)) && side::enemies(state.reads(), actor, other)
         })
         .map(|(other, _, seq)| (*seq, other))
         .collect();
@@ -316,21 +316,21 @@ pub(crate) fn land(
 }
 
 /// `actor`'s wind-up, if it has one under way.
-pub(crate) fn winding_up(world: &World, actor: Entity) -> Option<Entity> {
-    holding::attached(world, actor)
+pub(crate) fn winding_up(reads: Reads<'_>, actor: Entity) -> Option<Entity> {
+    holding::attached(reads, actor)
         .into_iter()
-        .find(|&effect| world.satisfies::<&Telegraph>(effect))
+        .find(|&effect| reads.part::<Telegraph>(effect).is_some())
 }
 
 /// Making `target` an opening, or moving it, while it winds up staggers it.
 /// Returns whether there was a wind-up to break.
 pub(crate) fn stagger(state: &mut GameState, target: Entity) -> bool {
-    let Some(telegraph) = winding_up(&state.world, target) else {
+    let Some(telegraph) = winding_up(state.reads(), target) else {
         return false;
     };
     holding::detach(&mut state.world, target, telegraph);
     state.drop_entity(telegraph);
-    let subject = Subject::of(&state.world, target);
+    let subject = Subject::of(state.reads(), target);
     state
         .log
         .push_clause(&subject, subject.predicate("stagger", ""));

@@ -1,10 +1,10 @@
-use hecs::{Entity, World};
+use hecs::Entity;
 
 use crate::command::DamageCause;
 use crate::damage::Damage;
 use crate::effect;
 use crate::entity::{DamageTypes, Heat, Mana, Pool, PoolRates, Recharging, Stats, Timed};
-use crate::state::GameState;
+use crate::state::{GameState, Reads};
 
 /// Applies `Command::Recharge`: the spell cannot be cast for `duration`
 /// ticks from now.
@@ -19,7 +19,7 @@ pub(crate) fn recharge(state: &mut GameState, spell: Entity, duration: u64) {
 /// Applies `Command::SpendMana`: the regained mana is banked as of now and
 /// `amount` taken from it.
 pub(crate) fn spend_mana(state: &mut GameState, caster: Entity, amount: u32) {
-    let Some((mana, rates)) = pool(&state.world, caster) else {
+    let Some((mana, rates)) = pool(state.reads(), caster) else {
         return;
     };
     state.give(caster, Mana(mana.spend(amount, rates, state.now)));
@@ -53,9 +53,9 @@ pub(crate) fn add_heat(state: &mut GameState, caster: Entity, amount: u32) {
 }
 
 /// `caster`'s mana pool and its size and pace for their stats.
-pub(crate) fn pool(world: &World, caster: Entity) -> Option<(Pool, PoolRates)> {
-    let mana = world.get::<&Mana>(caster).ok()?.0.clone();
-    let stats = world.get::<&Stats>(caster).ok().map(|stats| *stats);
+pub(crate) fn pool(reads: Reads<'_>, caster: Entity) -> Option<(Pool, PoolRates)> {
+    let mana = reads.part::<Mana>(caster)?.0.clone();
+    let stats = reads.part::<Stats>(caster).map(|stats| *stats);
     let rates = mana.rates(stats);
     Some((mana, rates))
 }

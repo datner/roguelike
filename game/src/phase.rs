@@ -275,7 +275,7 @@ pub(crate) fn rule(state: &GameState, who: Entity, pick: impl Fn(Rule) -> Option
     let boon: u32 = kind.iter().map(|&(_, pct)| pct).sum();
     let strength: u32 = hard.iter().map(|&(_, pct)| pct).sum();
     let level = attunement(state, phase).map_or(0, |skill| {
-        crate::skill::level(crate::skill::xp(&state.world, who, skill))
+        crate::skill::level(crate::skill::xp(state.reads(), who, skill))
     });
     let softened = (level * SOFTEN_PER_LEVEL).min(MOST_SOFTENED);
     boon + strength * (100 - softened) / 100
@@ -762,7 +762,7 @@ pub(crate) mod tests {
 
     fn level_of(state: &GameState, who: Entity, skill: &str) -> u32 {
         let id = state.blueprints.skills().id(skill).unwrap();
-        crate::skill::level(crate::skill::xp(&state.world, who, id))
+        crate::skill::level(crate::skill::xp(state.reads(), who, id))
     }
 
     #[test]
@@ -771,7 +771,7 @@ pub(crate) mod tests {
         let player = state.player;
         let xp = |state: &GameState| {
             let id = state.blueprints.skills().id("Rime attunement").unwrap();
-            crate::skill::xp(&state.world, player, id)
+            crate::skill::xp(state.reads(), player, id)
         };
         crate::skill::train(&mut state, player, &[], goblin, 10);
         assert!(xp(&state) > 0);
@@ -819,7 +819,7 @@ pub(crate) mod tests {
             let used = [book.id("Melee").unwrap(), book.id("Unarmed").unwrap()];
             crate::skill::train(&mut state, player, &used, goblin, 10);
             let id = state.blueprints.skills().id("Brawling").unwrap();
-            crate::skill::xp(&state.world, player, id)
+            crate::skill::xp(state.reads(), player, id)
         };
         assert_eq!(brawling_xp("Stillness"), 10);
         assert_eq!(brawling_xp("Embers"), 15, "brawling thrives in the embers");

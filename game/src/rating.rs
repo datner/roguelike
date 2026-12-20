@@ -9,7 +9,7 @@ use hecs::{Entity, World};
 use crate::blueprint::{Blueprints, ComponentDef};
 use crate::damage_type::DamageTypeId;
 use crate::entity::{Dozing, Health, Hostile, Position, Speed};
-use crate::state::GameState;
+use crate::state::{GameState, Reads};
 use crate::view::total_armor;
 
 /// What a creature without a `Speed` acts at: the standard turn.
@@ -20,17 +20,17 @@ const STANDARD_SPEED: u64 = 100;
 /// `Health`, and the armour it wears against slashing, summed as `Damage`'s
 /// `Taken` sums it (`view::total_armor`). A creature with no blow or no health
 /// rates 0.
-fn of(world: &World, blueprints: &Blueprints, creature: Entity) -> u32 {
-    let Some(dice) = crate::combat::strike(world, blueprints.skills(), creature) else {
+fn of(reads: Reads<'_>, blueprints: &Blueprints, creature: Entity) -> u32 {
+    let Some(dice) = crate::combat::strike(reads, blueprints.skills(), creature) else {
         return 0;
     };
-    let health = world
-        .get::<&Health>(creature)
+    let health = reads
+        .part::<Health>(creature)
         .map_or(0, |health| u64::try_from(health.current).unwrap_or(0));
-    let speed = world
-        .get::<&Speed>(creature)
+    let speed = reads
+        .part::<Speed>(creature)
         .map_or(STANDARD_SPEED, |speed| u64::from(speed.0));
-    let armor = u64::try_from(total_armor(world, creature).of(DamageTypeId::SLASHING)).unwrap_or(0);
+    let armor = u64::try_from(total_armor(reads, creature).of(DamageTypeId::SLASHING)).unwrap_or(0);
     let blow = u64::try_from(dice.min + dice.max).unwrap_or(0);
     // Mean blow in tenths, scaled by speed (per 100) and the level's tenths.
     let offence = blow * 5 * speed * (10 + u64::from(dice.level));
@@ -41,7 +41,7 @@ fn of(world: &World, blueprints: &Blueprints, creature: Entity) -> u32 {
 
 /// `creature`'s rating now, at its current health.
 pub(crate) fn rating(state: &GameState, creature: Entity) -> u32 {
-    of(&state.world, &state.blueprints, creature)
+    of(state.reads(), &state.blueprints, creature)
 }
 
 /// What `viewer` faces: the ratings of every awake hostile on a tile the
@@ -76,7 +76,7 @@ pub fn ratings(state: &GameState) -> Vec<(String, u32)> {
         let Ok(creature) = state.blueprints.spawn_id(&mut scratch, id) else {
             continue;
         };
-        let rating = of(&scratch, &state.blueprints, creature);
+        let rating = of(Reads::of(&scratch), &state.blueprints, creature);
         out.push((blueprint.name.clone(), rating));
         scratch.clear();
     }

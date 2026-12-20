@@ -70,7 +70,7 @@ pub(crate) fn shove_landing(
                 ends: Ends::Drop(drop),
             });
         }
-        if step == (0, 0) || !Tile::is_open(tile) || spell::occupied(&state.world, next) {
+        if step == (0, 0) || !Tile::is_open(tile) || spell::occupied(state.reads(), next) {
             return Some(Landing {
                 at,
                 ends: Ends::Stopped,
@@ -92,8 +92,8 @@ pub(crate) fn shove(state: &mut GameState, pusher: Entity, target: Entity, tiles
     };
     // A braced creature holds its ground, whether the shove is a rider or a
     // weapon's knock-back.
-    if !crate::effect::braces(&state.world, target, state.now).is_empty() {
-        let held = Subject::of(&state.world, target);
+    if !crate::effect::braces(state.reads(), target, state.now).is_empty() {
+        let held = Subject::of(state.reads(), target);
         state.log.push(held.sentence("hold", "firm"));
         return;
     }
@@ -121,7 +121,7 @@ pub(crate) fn shove(state: &mut GameState, pusher: Entity, target: Entity, tiles
         Ends::Free if broken => crate::effect::unbalance(state, target),
         Ends::Free => {}
     }
-    let shoved = Subject::of(&state.world, target);
+    let shoved = Subject::of(state.reads(), target);
     if at == start {
         state.log.push(shoved.sentence("hold", "firm"));
         return;

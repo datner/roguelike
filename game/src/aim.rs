@@ -12,6 +12,7 @@ use crate::ranged::{check_range, distance, flight, point_blank, ready_fire, read
 use crate::side;
 use crate::spell::{check_target, footprint, ready_cast};
 use crate::state::GameState;
+use crate::state::Reads;
 use crate::technique;
 use crate::view::{ItemRef, castable, held, total_armor};
 
@@ -176,7 +177,7 @@ fn ready(state: &GameState, shot: Shot) -> Result<Ready, String> {
     let (range, strike, what) = match shot {
         Shot::Throw(item) => {
             let item = item
-                .find(&state.world, &held(state))
+                .find(state.reads(), &held(state))
                 .ok_or_else(|| "You do not have that.".to_string())?;
             let ready = ready_throw(state, state.player, item)?;
             (ready.range, Some(ready.strike), noun(state, item))
@@ -187,7 +188,7 @@ fn ready(state: &GameState, shot: Shot) -> Result<Ready, String> {
         }
         Shot::Cast(spell) => {
             let spell = spell
-                .find(&state.world, &castable(state))
+                .find(state.reads(), &castable(state))
                 .ok_or_else(|| "You don't know that spell.".to_string())?;
             let ready = ready_cast(state, state.player, spell)?;
             (ready.range, ready.strike, noun(state, spell))
@@ -208,7 +209,10 @@ fn ready(state: &GameState, shot: Shot) -> Result<Ready, String> {
 
 fn find_technique(state: &GameState, technique: ItemRef) -> Result<Entity, String> {
     technique
-        .find(&state.world, &technique::known(&state.world, state.player))
+        .find(
+            state.reads(),
+            &technique::known(state.reads(), state.player),
+        )
         .ok_or_else(|| "You don't know that technique.".to_string())
 }
 
@@ -231,13 +235,15 @@ pub enum FireStep {
 
 pub fn fire_step(state: &GameState) -> FireStep {
     let world = &state.world;
-    let Some((_, launcher)) = ammo::wielded_launcher(world, state.player) else {
+    let Some((_, launcher)) = ammo::wielded_launcher(Reads::of(world), state.player) else {
         return FireStep::Cannot("You have nothing to fire.");
     };
     if ready_fire(state, state.player).is_ok() {
         return FireStep::Aim;
     }
-    match ammo::loose_ammo(world, state.player, launcher.ammo).and_then(|a| ItemRef::of(world, a)) {
+    match ammo::loose_ammo(Reads::of(world), state.player, launcher.ammo)
+        .and_then(|a| ItemRef::of(Reads::of(world), a))
+    {
         Some(arrow) => FireStep::Nock(arrow),
         None => FireStep::Cannot("You have no arrows."),
     }
@@ -255,7 +261,7 @@ pub fn aim_targets(state: &GameState, shot: Shot) -> Vec<(i32, i32)> {
         .with::<&Health>()
         .without::<&Dead>()
         .iter()
-        .filter(|&(entity, _)| side::enemies(&state.world, state.player, entity))
+        .filter(|&(entity, _)| side::enemies(state.reads(), state.player, entity))
         .map(|(_, pos)| (pos.x, pos.y))
         .filter(|&at| {
             distance(origin, at) <= ready.range
@@ -298,7 +304,7 @@ pub fn aim(state: &GameState, shot: Shot, at: (i32, i32)) -> Option<Aim> {
     let flight = flight(state, state.player, origin, at, ready.range);
     let (low, high) = strike.range();
     let resisted = flight.hit.map_or(0, |target| {
-        total_armor(&state.world, target).against(strike.types)
+        total_armor(state.reads(), target).against(strike.types)
     });
     let problem = check_range(state, state.player, ready.range, at).err();
     // The shot as `Action::of_verb` builds it, so the warning asks what the
@@ -307,13 +313,13 @@ pub fn aim(state: &GameState, shot: Shot, at: (i32, i32)) -> Option<Aim> {
     let shot_action = match shot {
         Shot::Fire => Some(Action::of_verb(state, &crate::ranged::Fire { actor, at })),
         Shot::Throw(item) => item
-            .find(&state.world, &held(state))
+            .find(state.reads(), &held(state))
             .map(|item| Action::of_verb(state, &crate::ranged::Throw { actor, item, at })),
         Shot::Cast(_) | Shot::Technique(_) => None,
     };
     // A flask breaks where the flight ends, so the preview marks its burst.
     let thrown = match shot {
-        Shot::Throw(item) => item.find(&state.world, &held(state)),
+        Shot::Throw(item) => item.find(state.reads(), &held(state)),
         _ => None,
     };
     let (area, burst_caught) = thrown_area(state, thrown, flight.landing);
@@ -366,7 +372,7 @@ fn thrown_area(
     let Some(item) = thrown else {
         return (Vec::new(), None);
     };
-    if let Some(blast) = crate::spell::blast_of(&state.world, item) {
+    if let Some(blast) = crate::spell::blast_of(state.reads(), item) {
         let (tiles, caught) = crate::spell::blast_cover(state, state.player, &blast, landing);
         return (tiles, Some(caught.len()));
     }
@@ -382,7 +388,7 @@ fn thrown_area(
 /// is shown after its target's resistance, as a missile's is after armor;
 /// an area's before, since each creature caught resists on its own.
 fn aim_cast(state: &GameState, spell: ItemRef, at: (i32, i32)) -> Option<Aim> {
-    let spell = spell.find(&state.world, &castable(state))?;
+    let spell = spell.find(state.reads(), &castable(state))?;
     let ready = ready_cast(state, state.player, spell).ok()?;
     let footprint = footprint(
         state,
@@ -418,7 +424,7 @@ fn aim_cast(state: &GameState, spell: ItemRef, at: (i32, i32)) -> Option<Aim> {
                 let (low, high) = strike.range();
                 let resisted = match (ready.area, footprint.caught.first()) {
                     (None, Some(&target)) => {
-                        total_armor(&state.world, target).against(strike.types)
+                        total_armor(state.reads(), target).against(strike.types)
                     }
                     _ => 0,
                 };
@@ -478,7 +484,7 @@ fn aim_technique(state: &GameState, technique: ItemRef, at: (i32, i32)) -> Optio
     };
     let (low, high) = strike.range();
     let resisted = single.map_or(0, |target| {
-        total_armor(&state.world, target).against(strike.types)
+        total_armor(state.reads(), target).against(strike.types)
     });
     let step = ((at.0 - origin.0).signum(), (at.1 - origin.1).signum());
     let path = match (ready.area, &shot, stand) {

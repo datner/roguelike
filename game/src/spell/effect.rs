@@ -1,4 +1,4 @@
-use hecs::{Entity, World};
+use hecs::Entity;
 
 use crate::action::{Action, ActionId, Asked, Cause, How, On, Reach, Verb};
 use crate::area;
@@ -15,7 +15,7 @@ use crate::map::Tile;
 use crate::means::{Means, MeansId};
 use crate::ranged::{self, Trail};
 use crate::spawn::Spawn;
-use crate::state::GameState;
+use crate::state::{GameState, Reads};
 use crate::strike::Strike;
 use crate::technique::RiderDef;
 use crate::verbs::Ride;
@@ -181,12 +181,12 @@ pub(crate) fn shatter(
 
 /// What a `Shatters` item bursts into: its own `SpellDamage` over its `Area`,
 /// fixed at no bonus (a thrown flask is not a cast).
-pub(crate) fn blast_of(world: &World, item: Entity) -> Option<Blast> {
-    if !world.satisfies::<&crate::entity::Shatters>(item) {
+pub(crate) fn blast_of(reads: Reads<'_>, item: Entity) -> Option<Blast> {
+    if !reads.part::<crate::entity::Shatters>(item).is_some() {
         return None;
     }
-    let damage = *world.get::<&SpellDamage>(item).ok()?;
-    let area = *world.get::<&Area>(item).ok()?;
+    let damage = *reads.part::<SpellDamage>(item)?;
+    let area = *reads.part::<Area>(item)?;
     Some(Blast {
         min: damage.min,
         max: damage.max,
@@ -209,7 +209,7 @@ pub(crate) fn blast_cover(
         Shape::Cone | Shape::Beam => 0,
     };
     let tiles = area::tiles(&state.map, Shape::Burst { radius }, at, at, 0);
-    let caught = caught(&state.world, caster, blast.area.hits, &tiles);
+    let caught = caught(state.reads(), caster, blast.area.hits, &tiles);
     (tiles, caught)
 }
 
@@ -316,7 +316,7 @@ pub(super) fn call(state: &mut GameState, caster: Entity, summon: Summon, tiles:
             .with(Summoned { owner: caster });
         match state.spawn(spawn) {
             Ok(creature) => {
-                let message = Subject::of(&state.world, creature).sentence("appear", "");
+                let message = Subject::of(state.reads(), creature).sentence("appear", "");
                 state.log.push(message);
                 effect::bind(state, creature, summon.lifetime);
             }

@@ -58,7 +58,7 @@ impl GameState {
 
         if let Some(id) = blueprint {
             self.blueprints.spawn_held(&mut self.world, id, entity)?;
-            for item in holding::attached(&self.world, entity) {
+            for item in holding::attached(self.reads(), entity) {
                 self.register(item);
             }
         }

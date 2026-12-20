@@ -5,6 +5,7 @@ use crate::entity::{Dead, Health, Hostile, Position, SpawnSeq, Summoned};
 use crate::grammar::Subject;
 use crate::spell;
 use crate::state::GameState;
+use crate::state::Reads;
 use crate::technique;
 
 /// What a hostile would do next, as the facts a frontend words. A forecast
@@ -83,7 +84,7 @@ pub struct Sighted {
 /// placement as `spell_at` does.
 pub(crate) fn intent(state: &GameState, actor: Entity) -> Option<Intent> {
     let world = &state.world;
-    if !world.satisfies::<&Hostile>(actor) {
+    if !state.part::<Hostile>(actor).is_some() {
         return None;
     }
     let plain = |kind| Intent {
@@ -102,7 +103,7 @@ pub(crate) fn intent(state: &GameState, actor: Entity) -> Option<Intent> {
         Plan::Watched => plain(IntentKind::Watched),
         Plan::Wait | Plan::Step(Gait::Follow, _) => plain(IntentKind::Waiting),
         Plan::Step(gait, dir) => Intent {
-            provokes: world.get::<&Position>(actor).is_ok_and(|at| {
+            provokes: state.part::<Position>(actor).is_some_and(|at| {
                 let (dx, dy) = dir.delta();
                 crate::command::walks_to(state, actor, (at.x + dx, at.y + dy))
                     && crate::opportunity::step_provokes(state, actor, dir)
@@ -122,31 +123,30 @@ pub(crate) fn intent(state: &GameState, actor: Entity) -> Option<Intent> {
             })
         },
         Plan::Winding(telegraph) => Intent {
-            name: world
-                .get::<&crate::entity::Telegraph>(telegraph)
-                .ok()
-                .map(|telegraph| technique::name(world, telegraph.technique)),
+            name: state
+                .part::<crate::entity::Telegraph>(telegraph)
+                .map(|telegraph| technique::name(Reads::of(world), telegraph.technique)),
             ..plain(IntentKind::WindingUp)
         },
         Plan::Bump(_, foe) => Intent {
-            target: Some(Subject::of(world, foe)),
+            target: Some(Subject::of(Reads::of(world), foe)),
             ..plain(IntentKind::Strikes)
         },
         Plan::Cast { spell, at, foe } => Intent {
-            target: Some(Subject::of(world, foe)),
-            name: Some(spell::name(world, spell)),
+            target: Some(Subject::of(Reads::of(world), foe)),
+            name: Some(spell::name(Reads::of(world), spell)),
             tiles: spell_tiles(state, actor, spell, at),
             ..plain(IntentKind::Spell)
         },
         Plan::Perform { technique, at, foe } => Intent {
-            target: Some(Subject::of(world, foe)),
-            name: Some(technique::name(world, technique)),
-            verb: technique_verb(world, actor, technique),
+            target: Some(Subject::of(Reads::of(world), foe)),
+            name: Some(technique::name(Reads::of(world), technique)),
+            verb: technique_verb(Reads::of(world), actor, technique),
             tiles: technique_tiles(state, actor, technique, at),
             ..plain(IntentKind::Technique)
         },
         Plan::Draw { technique, at, foe } => Intent {
-            target: Some(Subject::of(world, foe)),
+            target: Some(Subject::of(Reads::of(world), foe)),
             tiles: technique_tiles(state, actor, technique, at),
             ..plain(IntentKind::Drawing)
         },
@@ -170,9 +170,9 @@ fn technique_tiles(
 }
 
 /// How the log words `technique` performed by `actor`: its `Verb` conjugated.
-fn technique_verb(world: &hecs::World, actor: Entity, technique: Entity) -> Option<String> {
-    let verb = world.get::<&crate::entity::Verb>(technique).ok()?;
-    let word = Subject::of(world, actor).verb(&verb.word);
+fn technique_verb(reads: Reads<'_>, actor: Entity, technique: Entity) -> Option<String> {
+    let verb = reads.part::<crate::entity::Verb>(technique)?;
+    let word = Subject::of(reads, actor).verb(&verb.word);
     Some(if verb.at { format!("{word} at") } else { word })
 }
 
@@ -211,11 +211,11 @@ pub fn intents(state: &GameState) -> Vec<Sighted> {
 /// `intents` with the creature each belongs to.
 pub(crate) fn sighted(state: &GameState) -> Vec<(Entity, Sighted)> {
     let world = &state.world;
-    let Ok(player) = world.get::<&Position>(state.player).map(|p| *p) else {
+    let Some(player) = state.part::<Position>(state.player).map(|p| *p) else {
         return Vec::new();
     };
-    let mut seen: Vec<(i32, SpawnSeq, Entity, Position)> = world
-        .query::<(Entity, &Position, &SpawnSeq)>()
+    let mut seen: Vec<(i32, SpawnSeq, Entity, Position)> = state
+        .select::<(Entity, &Position, &SpawnSeq)>()
         .with::<(&Hostile, &Health)>()
         .without::<&Dead>()
         .without::<&Summoned>()
@@ -230,7 +230,7 @@ pub(crate) fn sighted(state: &GameState) -> Vec<(Entity, Sighted)> {
     seen.into_iter()
         .filter_map(|(_, _, entity, pos)| {
             let sighted = Sighted {
-                who: Subject::of(world, entity),
+                who: Subject::of(Reads::of(world), entity),
                 at: (pos.x, pos.y),
                 intent: intent(state, entity)?,
             };

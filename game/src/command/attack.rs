@@ -8,6 +8,7 @@ use crate::map::Tile;
 use crate::ranged;
 use crate::spell;
 use crate::state::GameState;
+use crate::state::Reads;
 use crate::verbs::Ride;
 
 use super::Command;
@@ -65,7 +66,7 @@ impl From<Attack> for Command {
 
 fn attack(state: &mut GameState, action: &Action, attacker: Entity, target: Entity) {
     let cause = Some(Cause::Consequence(action.id));
-    let mods = combat::BlowMods::bump(&state.world, attacker);
+    let mods = combat::BlowMods::bump(state.reads(), attacker);
     let outcome = shaped_blow(state, attacker, target, &mods, None, cause);
     // A hit knocks back through the shove rider, queued after the damage so
     // the dead are not shoved (`technique::ride` checks health too).
@@ -112,12 +113,12 @@ pub(crate) fn shaped_blow(
 /// The `Strikes` of the weapon `combat::blow_strike` picks: the first one worn.
 pub(crate) fn wielded_shape(state: &GameState, attacker: Entity) -> Option<Strikes> {
     let world = &state.world;
-    let mut worn = equipment::equipped(world, attacker);
+    let mut worn = equipment::equipped(Reads::of(world), attacker);
     worn.sort_by_key(|&(_, part)| part);
     let (weapon, _) = worn
         .into_iter()
-        .find(|&(item, _)| world.satisfies::<&Weapon>(item))?;
-    world.get::<&Strikes>(weapon).ok().map(|shape| *shape)
+        .find(|&(item, _)| state.part::<Weapon>(item).is_some())?;
+    state.part::<Strikes>(weapon).map(|shape| *shape)
 }
 
 /// Who a melee blow's weapon shape strikes besides `target`, `attacker`
@@ -166,7 +167,7 @@ pub(crate) fn shaped_victims_from(
         .into_iter()
         .filter(|&(x, y)| Tile::is_open(state.map.get(x, y)))
         .collect();
-    spell::caught(world, attacker, Hits::Enemies, &tiles)
+    spell::caught(Reads::of(world), attacker, Hits::Enemies, &tiles)
         .into_iter()
         .filter(|&victim| victim != target)
         .collect()

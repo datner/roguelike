@@ -12,6 +12,7 @@ use crate::entity::{
 use crate::grammar::Subject;
 use crate::skill;
 use crate::state::GameState;
+use crate::state::Reads;
 use crate::view::total_armor;
 
 /// XP the first sight of a kind of creature teaches.
@@ -93,19 +94,16 @@ pub(crate) fn first_cast(state: &mut GameState, caster: Entity, spell: Entity) {
 fn spells_known(state: &GameState, creature: Entity) -> Vec<String> {
     let world = &state.world;
     let level = state.blueprints.skills().core().map_or(0, |core| {
-        skill::level(skill::xp(world, state.player, core.arcana))
+        skill::level(skill::xp(Reads::of(world), state.player, core.arcana))
     });
     if level < SPELLS_FROM {
         return Vec::new();
     }
-    crate::holding::attached(world, creature)
+    crate::holding::attached(Reads::of(world), creature)
         .into_iter()
-        .filter(|&thing| world.satisfies::<&Spell>(thing))
+        .filter(|&thing| state.part::<Spell>(thing).is_some())
         .map(|spell| {
-            let damage = world
-                .get::<&SpellDamage>(spell)
-                .ok()
-                .map(|d| (d.min, d.max));
+            let damage = state.part::<SpellDamage>(spell).map(|d| (d.min, d.max));
             match damage {
                 Some((min, max)) if level >= SPELL_DAMAGE_FROM => {
                     format!("casts {} ({min}-{max})", noun(world, spell))
@@ -136,26 +134,26 @@ pub fn inspect(state: &GameState, at: (i32, i32)) -> Option<Inspection> {
     }
     let world = &state.world;
     let here = |pos: &Position| (pos.x, pos.y) == at;
-    let creature = world
-        .query::<(hecs::Entity, &Position, &Health)>()
+    let creature = state
+        .select::<(hecs::Entity, &Position, &Health)>()
         .without::<&Dead>()
         .iter()
         .find(|(_, pos, _)| here(pos) && !crate::fov::hidden_in_grass(state, **pos))
         .map(|(entity, _, health)| (entity, *health));
     if let Some((creature, health)) = creature {
         let level = state.blueprints.skills().core().map_or(0, |core| {
-            skill::level(skill::xp(world, state.player, core.beast_lore))
+            skill::level(skill::xp(Reads::of(world), state.player, core.beast_lore))
         });
         // What its look shows needs no lore: a note says what is seen, as a thing's does
         // (docs/plans/first-hour.md: what took the one-armed man's arm).
-        let mut lines: Vec<String> = world
-            .get::<&Note>(creature)
+        let mut lines: Vec<String> = state
+            .part::<Note>(creature)
             .map(|note| note.0.clone())
             .into_iter()
             .collect();
         // Nothing is identified by use (bible check 2): what it does is said.
         // [Claude] draft.
-        if world.satisfies::<&crate::entity::Unwatched>(creature) {
+        if state.part::<crate::entity::Unwatched>(creature).is_some() {
             lines.push("It does not move while you watch it.".to_string());
         }
         // You always know your own health.
@@ -163,7 +161,7 @@ pub fn inspect(state: &GameState, at: (i32, i32)) -> Option<Inspection> {
             lines.push(format!("health {}/{}", health.current, health.max));
         }
         if creature != state.player && level >= ARMOR_FROM {
-            let armor = total_armor(world, creature);
+            let armor = total_armor(Reads::of(world), creature);
             let table = state.blueprints.damage_types();
             let kinds: Vec<String> = table
                 .ids()
@@ -186,62 +184,60 @@ pub fn inspect(state: &GameState, at: (i32, i32)) -> Option<Inspection> {
             lines.extend(spells_known(state, creature));
         }
         // Seen, not learned: what the creature is doing now needs no lore.
-        if !crate::effect::openings(world, creature, state.now).is_empty() {
+        if !crate::effect::openings(Reads::of(world), creature, state.now).is_empty() {
             lines.push("off balance".to_string());
         }
         return Some(Inspection {
             name: noun(world, creature),
             lines,
-            asleep: world.satisfies::<&crate::entity::Dozing>(creature),
+            asleep: state.part::<crate::entity::Dozing>(creature).is_some(),
             intent: crate::ai::intent(state, creature),
         });
     }
-    let item = world
-        .query::<(hecs::Entity, &Position, &Item, &crate::entity::SpawnSeq)>()
+    let item = state
+        .select::<(hecs::Entity, &Position, &Item, &crate::entity::SpawnSeq)>()
         .iter()
         .filter(|(_, pos, ..)| here(pos))
         .max_by_key(|&(_, _, _, seq)| *seq)
         .map(|(entity, ..)| entity);
     // Else something with a note to read, such as a ruin.
     let thing = item.or_else(|| {
-        world
-            .query::<(hecs::Entity, &Position, &Note)>()
+        state
+            .select::<(hecs::Entity, &Position, &Note)>()
             .iter()
             .find(|(_, pos, _)| here(pos))
             .map(|(entity, ..)| entity)
             // Else what was laid there, such as smoke.
             .or_else(|| {
-                world
-                    .query::<(hecs::Entity, &Position, &crate::entity::Obscures)>()
+                state
+                    .select::<(hecs::Entity, &Position, &crate::entity::Obscures)>()
                     .iter()
                     .find(|(_, pos, _)| here(pos))
                     .map(|(entity, ..)| entity)
             })
             // Else a hazard, such as caltrops.
             .or_else(|| {
-                world
-                    .query::<(hecs::Entity, &Position, &crate::entity::Hazard)>()
+                state
+                    .select::<(hecs::Entity, &Position, &crate::entity::Hazard)>()
                     .iter()
                     .find(|(_, pos, _)| here(pos))
                     .map(|(entity, ..)| entity)
             })
     })?;
     // A ruin's epitaph comes first, under its name (docs/plans/telling.md).
-    let mut lines: Vec<String> = world
-        .get::<&crate::telling::Epitaph>(thing)
-        .ok()
+    let mut lines: Vec<String> = state
+        .part::<crate::telling::Epitaph>(thing)
         .map(|epitaph| epitaph.tell(state.blueprints.telling()).text())
         .filter(|text| !text.is_empty())
         .into_iter()
         .collect();
-    if let Ok(note) = world.get::<&Note>(thing) {
+    if let Some(note) = state.part::<Note>(thing) {
         lines.push(note.0.clone());
     }
     // A material says what it is (docs/plans/crafting.md).
-    if let Ok(material) = world.get::<&crate::entity::Material>(thing) {
-        let stock = world
-            .get::<&crate::entity::Stock>(thing)
-            .ok()
+    if let Some(material) = state.part::<crate::entity::Material>(thing) {
+        let stock = state
+            .part::<crate::entity::Stock>(thing)
             .map(|stock| stock.0.clone());
         lines.push(match stock {
             Some(stock) if material.0.is_empty() => stock.to_string(),
@@ -250,7 +246,7 @@ pub fn inspect(state: &GameState, at: (i32, i32)) -> Option<Inspection> {
         });
     }
     // A weapon shape says what a bump with it strikes (ADR 0028).
-    if let Ok(shape) = world.get::<&crate::entity::Strikes>(thing) {
+    if let Some(shape) = state.part::<crate::entity::Strikes>(thing) {
         lines.push(match *shape {
             crate::entity::Strikes::Through => "Strikes the one behind as well.".to_string(),
             crate::entity::Strikes::Arc => "Strikes those beside the target as well.".to_string(),
@@ -258,15 +254,15 @@ pub fn inspect(state: &GameState, at: (i32, i32)) -> Option<Inspection> {
         });
     }
     // A knife says what it spends (ADR 0029).
-    if let Ok(spends) = world.get::<&crate::entity::Spends>(thing) {
+    if let Some(spends) = state.part::<crate::entity::Spends>(thing) {
         lines.push(format!("Into an opening: +{}%.", spends.0));
     }
     // Smoke says it hides and how long it stays (docs/plans/finds.md).
-    if world.satisfies::<&crate::entity::Obscures>(thing) {
+    if state.part::<crate::entity::Obscures>(thing).is_some() {
         lines.push("Nothing is seen into it or through it.".to_string());
     }
     // A hazard says it hurts (docs/plans/finds.md).
-    if let Ok(hazard) = world.get::<&crate::entity::Hazard>(thing) {
+    if let Some(hazard) = state.part::<crate::entity::Hazard>(thing) {
         lines.push(if hazard.opens {
             "It hurts whoever steps on it and leaves them off balance.".to_string()
         } else {
@@ -309,7 +305,7 @@ pub fn look_targets(state: &GameState) -> Vec<(i32, i32)> {
 }
 
 fn noun(world: &hecs::World, entity: hecs::Entity) -> String {
-    let subject = Subject::of(world, entity);
+    let subject = Subject::of(Reads::of(world), entity);
     subject.noun().trim_start_matches("the ").to_string()
 }
 
@@ -323,7 +319,7 @@ mod tests {
 
     fn lore_xp(state: &GameState) -> u32 {
         let core = state.blueprints.skills().core().unwrap();
-        skill::xp(&state.world, state.player, core.beast_lore)
+        skill::xp(state.reads(), state.player, core.beast_lore)
     }
 
     #[test]
@@ -429,7 +425,7 @@ mod tests {
             .make(&mut state);
         see_everything(&mut state);
         let core = state.blueprints.skills().core().unwrap();
-        let arcana = |state: &GameState| skill::xp(&state.world, state.player, core.arcana);
+        let arcana = |state: &GameState| skill::xp(state.reads(), state.player, core.arcana);
         let lines = |state: &GameState| inspect(state, (3, 1)).unwrap().lines;
         assert!(!lines(&state).iter().any(|l| l.starts_with("casts")));
 

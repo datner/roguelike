@@ -120,7 +120,7 @@ pub fn travel_step(state: &mut GameState, to: (i32, i32)) -> bool {
         return false;
     }
     if let Some(hostile) = visible_hostile(state) {
-        let reason = Subject::of(&state.world, hostile).sentence("be", "in view");
+        let reason = Subject::of(state.reads(), hostile).sentence("be", "in view");
         state.log.push(reason);
         return false;
     }
@@ -217,7 +217,7 @@ fn next_step(
     ignored: &[Entity],
 ) -> Result<(Target, Dir), String> {
     if let Some(hostile) = visible_hostile_except(state, ignored) {
-        return Err(Subject::of(&state.world, hostile).sentence("be", "in view"));
+        return Err(Subject::of(state.reads(), hostile).sentence("be", "in view"));
     }
     // With `PickUp`, every remembered floor item not left is a target, found
     // or not (a yield seen falling and a landed missile are marked found).
@@ -288,7 +288,7 @@ fn sleeper_in_the_way(state: &GameState, from: Position) -> Option<String> {
     let (sleeper, ..) = crate::sleep::seen_sleepers(state, true)
         .into_iter()
         .min_by_key(|&(_, pos, _)| (pos.x - from.x).abs().max((pos.y - from.y).abs()))?;
-    Some(Subject::of(&state.world, sleeper).sentence("sleep", "in the way"))
+    Some(Subject::of(state.reads(), sleeper).sentence("sleep", "in the way"))
 }
 
 /// An enemy of the player in view that threatens them (`ai::threatens`):
@@ -309,7 +309,7 @@ fn visible_hostile_except(state: &GameState, ignored: &[Entity]) -> Option<Entit
                 && !state.world.satisfies::<&Dozing>(entity)
                 && flag(&state.memory.visible, pos.x, pos.y)
                 && !crate::fov::hidden_in_grass(state, *pos)
-                && side::enemies(&state.world, state.player, entity)
+                && side::enemies(state.reads(), state.player, entity)
                 && player_position(state).is_some_and(|me| crate::ai::threatens(state, entity, me))
         })
         .map(|(entity, _)| entity)
@@ -489,7 +489,7 @@ fn paths_from(state: &GameState, from: Position, quiet: bool) -> Paths {
         .filter(|&(entity, pos, _)| {
             entity != state.player
                 && flag(&state.memory.visible, pos.x, pos.y)
-                && !(side::enemies(&state.world, state.player, entity)
+                && !(side::enemies(state.reads(), state.player, entity)
                     && !crate::ai::threatens(state, entity, from))
         })
         .map(|(_, pos, _)| (pos.x, pos.y))

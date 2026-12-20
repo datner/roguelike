@@ -7,7 +7,7 @@ use crate::ammo;
 use crate::entity::{Appearance, Dead};
 use crate::event::{Ctx, Out, Side, settle};
 use crate::fov;
-use crate::state::GameState;
+use crate::state::{GameState, Reads};
 use crate::time;
 
 use super::movement::find_items;
@@ -311,7 +311,7 @@ fn attempt_as<V: crate::action::Reports>(
         refused: None,
     };
     let mut by = None;
-    for (target, at) in crate::action::sides(&state.world, action) {
+    for (target, at) in crate::action::sides(Reads::of(&state.world), action) {
         let flow =
             state
                 .events
@@ -339,16 +339,16 @@ fn attempt_as<V: crate::action::Reports>(
 /// handlers draw from the combat stream, their consequences go to
 /// `commands` and their reactions to `set_off`.
 fn tell<E: Clone + 'static>(state: &mut GameState, action: &Action, ev: E) {
-    let heard = crate::action::sides(&state.world, action);
+    let heard = crate::action::sides(state.reads(), action);
     tell_to(state, action, &heard, ev);
 }
 
 /// `tell`, and then at each bystander `Side::Near` that holds a part
 /// answering `E` there (gathered only if some handler of `E` hears it).
 fn tell_near<E: Clone + 'static>(state: &mut GameState, action: &Action, ev: E) {
-    let mut heard = crate::action::sides(&state.world, action);
+    let mut heard = crate::action::sides(state.reads(), action);
     if state.events.heard_at::<E>(Side::Near) {
-        let near = crate::action::near(&state.world, action, |entity| {
+        let near = crate::action::near(state.reads(), action, |entity| {
             state.events.hears::<E>(&state.world, entity, Side::Near)
         });
         heard.extend(near.into_iter().map(|entity| (entity, Side::Near)));

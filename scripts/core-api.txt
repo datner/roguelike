@@ -1,14 +1,23 @@
 
 ## game/src/state/read.rs
+- `pub struct Reads<'a>(&'a World)`
+- `impl<'a> Reads<'a>`
+  - `pub(crate) fn of(world: &'a World) -> Self`
+  - `pub fn part<T: Component>(&self, entity: Entity) -> Option<Ref<'a, T>>`
+  - `pub fn entity(&self, entity: Entity) -> Option<EntityView<'a>>`
+  - `pub fn select<Q: Query + QueryShared>(&self) -> QueryBorrow<'a, Q>`
 - `impl GameState`
+  - `pub fn reads(&self) -> Reads<'_>`
   - `pub fn part<T: Component>(&self, entity: Entity) -> Option<Ref<'_, T>>`
   - `pub fn entity(&self, entity: Entity) -> Option<EntityView<'_>>`
   - `pub fn ids<F: Query>(&self) -> Vec<Entity>`
+  - `pub fn select<Q: Query + QueryShared>(&self) -> QueryBorrow<'_, Q>`
 - `pub struct EntityView<'a>`
 - `impl<'a> EntityView<'a>`
   - `pub fn id(&self) -> Entity`
   - `pub fn get<T: Component>(&self) -> Option<Ref<'a, T>>`
   - `pub fn has<T: Component>(&self) -> bool`
+  - `pub fn satisfies<Q: Query>(&self) -> bool`
 
 ## game/src/base/resolve.rs
 - `pub(crate) struct Resolve<'a>`

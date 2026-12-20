@@ -1,4 +1,4 @@
-use hecs::{Entity, World};
+use hecs::Entity;
 use rand::RngExt;
 use rand_pcg::Pcg64;
 
@@ -7,7 +7,7 @@ use crate::entity::{Area, BlocksMovement, Chain, Dead, Health, Hits, Position, S
 use crate::map::Tile;
 use crate::ranged::{self, flight};
 use crate::side;
-use crate::state::GameState;
+use crate::state::{GameState, Reads};
 
 use super::Ready;
 
@@ -121,12 +121,12 @@ fn jump(
     path: &mut Vec<(i32, i32)>,
 ) {
     let world = &state.world;
-    let creatures: Vec<(Entity, (i32, i32), SpawnSeq)> = world
-        .query::<(Entity, &Position, &SpawnSeq)>()
+    let creatures: Vec<(Entity, (i32, i32), SpawnSeq)> = state
+        .select::<(Entity, &Position, &SpawnSeq)>()
         .with::<&Health>()
         .without::<&Dead>()
         .iter()
-        .filter(|&(other, _, _)| other != actor && side::enemies(world, actor, other))
+        .filter(|&(other, _, _)| other != actor && side::enemies(Reads::of(world), actor, other))
         .map(|(other, pos, seq)| (other, (pos.x, pos.y), *seq))
         .collect();
     for _ in 0..chain.jumps {
@@ -174,7 +174,7 @@ fn placement(state: &GameState, at: (i32, i32), count: u32, rng: &mut Pcg64) -> 
         0,
     )
     .into_iter()
-    .filter(|&tile| !occupied(&state.world, tile))
+    .filter(|&tile| !occupied(state.reads(), tile))
     .collect();
     let mut start = 0;
     while start < free.len() && start < count {
@@ -193,9 +193,9 @@ fn placement(state: &GameState, at: (i32, i32), count: u32, rng: &mut Pcg64) -> 
     free
 }
 
-pub(crate) fn occupied(world: &World, tile: (i32, i32)) -> bool {
-    world
-        .query::<(&Position, Option<&Health>, Option<&BlocksMovement>)>()
+pub(crate) fn occupied(reads: Reads<'_>, tile: (i32, i32)) -> bool {
+    reads
+        .select::<(&Position, Option<&Health>, Option<&BlocksMovement>)>()
         .without::<&Dead>()
         .iter()
         .any(|(pos, health, blocks)| {
@@ -225,7 +225,7 @@ pub(crate) fn cover(
 ) -> Cover {
     let tiles = area::tiles(&state.map, area.shape, from, aim, range);
     Cover {
-        caught: caught(&state.world, actor, area.hits, &tiles),
+        caught: caught(state.reads(), actor, area.hits, &tiles),
         centre: area::centre(area.shape, from, aim),
         tiles,
     }
@@ -234,13 +234,13 @@ pub(crate) fn cover(
 /// Living creatures standing on `tiles` whom `hits` lets the spell affect,
 /// in `SpawnSeq` order.
 pub(crate) fn caught(
-    world: &World,
+    reads: Reads<'_>,
     caster: Entity,
     hits: Hits,
     tiles: &[(i32, i32)],
 ) -> Vec<Entity> {
-    let mut standing: Vec<(SpawnSeq, Entity)> = world
-        .query::<(Entity, &Position, &SpawnSeq)>()
+    let mut standing: Vec<(SpawnSeq, Entity)> = reads
+        .select::<(Entity, &Position, &SpawnSeq)>()
         .with::<&Health>()
         .without::<&Dead>()
         .iter()
@@ -248,14 +248,14 @@ pub(crate) fn caught(
         .map(|(entity, _, seq)| (*seq, entity))
         .collect();
     standing.sort_by_key(|&(seq, _)| seq);
-    let ours = side::side(world, caster);
+    let ours = side::side(reads, caster);
     standing
         .into_iter()
         .map(|(_, entity)| entity)
         .filter(|&entity| match hits {
             Hits::All => true,
-            Hits::Enemies => side::side(world, entity) != ours,
-            Hits::Allies => side::side(world, entity) == ours,
+            Hits::Enemies => side::side(reads, entity) != ours,
+            Hits::Allies => side::side(reads, entity) == ours,
         })
         .collect()
 }

@@ -2574,7 +2574,7 @@ mod tests {
             .spawn_id(&mut world, blueprints.id("Goblin").unwrap())
             .unwrap();
         // Equipment first, then what it knows: the shove.
-        let attachments = holding::attached(&world, goblin);
+        let attachments = holding::attached(crate::state::Reads::of(&world), goblin);
         assert_eq!(attachments.len(), 3);
         assert!(world.satisfies::<&Armor>(attachments[0]));
         assert!(world.satisfies::<&OnHit>(attachments[1]));
@@ -2588,7 +2588,7 @@ mod tests {
         let soldier = blueprints
             .spawn_id(&mut world, blueprints.id("LoneSoldier").unwrap())
             .unwrap();
-        let styles = crate::style::followed(&world, soldier);
+        let styles = crate::style::followed(crate::state::Reads::of(&world), soldier);
         assert_eq!(styles.len(), 1);
         assert_eq!(world.get::<&Made>(styles[0]).unwrap().0, "SpearAndShield");
     }

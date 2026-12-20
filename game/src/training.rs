@@ -16,8 +16,8 @@ use crate::state::GameState;
 /// Applies `Command::Study`: `actor` learns `item`'s lesson, unless they
 /// already studied that kind of thing.
 pub(crate) fn study(state: &mut GameState, actor: Entity, item: Entity) {
-    let who = Subject::of(&state.world, actor);
-    let what = Subject::of(&state.world, item);
+    let who = Subject::of(state.reads(), actor);
+    let what = Subject::of(state.reads(), item);
     let lesson = state.part::<Lesson>(item).map(|l| l.0.clone());
     let teaches = state.part::<Teaches>(item).map(|t| t.0.clone());
     let memoir = state.part::<Memoir>(item).map(|m| m.0.clone());
@@ -87,7 +87,7 @@ fn up_to(state: &GameState, learner: Entity, caps: &[(String, u32)]) -> Vec<(Ski
     caps.iter()
         .filter_map(|(name, cap)| {
             let id = book.id(name)?;
-            let short = skill::xp_for(*cap).checked_sub(skill::xp(&state.world, learner, id))?;
+            let short = skill::xp_for(*cap).checked_sub(skill::xp(state.reads(), learner, id))?;
             (short > 0).then_some((id, short))
         })
         .collect()
@@ -104,7 +104,7 @@ fn reveal(state: &mut GameState, learner: Entity, discovery: String) -> bool {
     if revealed.0.contains(&discovery) {
         return false;
     }
-    let message = Subject::of(&state.world, learner).sentence("read", &format!("of {discovery}"));
+    let message = Subject::of(state.reads(), learner).sentence("read", &format!("of {discovery}"));
     state.log.push(message);
     revealed.0.push(discovery);
     revealed.0.sort();
@@ -121,14 +121,14 @@ fn learn(state: &mut GameState, learner: Entity, blueprint: BlueprintId) {
         .and_then(ResolvedBlueprint::noun)
         .unwrap_or("technique")
         .to_string();
-    if crate::technique::knows(&state.world, learner, &noun)
+    if crate::technique::knows(state.reads(), learner, &noun)
         || state
             .spawn(Spawn::id(blueprint).attached_to(learner))
             .is_err()
     {
         return;
     }
-    let message = Subject::of(&state.world, learner).sentence("learn", &format!("the {noun}"));
+    let message = Subject::of(state.reads(), learner).sentence("learn", &format!("the {noun}"));
     state.log.push(message);
 }
 
@@ -163,7 +163,7 @@ mod tests {
 
     fn xp(state: &GameState, name: &str) -> u32 {
         let id = state.blueprints.skills().id(name).unwrap();
-        skill::xp(&state.world, state.player, id)
+        skill::xp(state.reads(), state.player, id)
     }
 
     fn study_a_manual(state: &mut GameState) {

@@ -2,13 +2,13 @@
 //! in its owner's `Attachments` with `EquippedOn(part)`, so its parts take
 //! part in the owner's events; a carried one is in `Inventory` and inert.
 
-use hecs::{Entity, World};
+use hecs::Entity;
 
 use crate::ammo;
 use crate::entity::{Body, BodyPart, Equippable, EquippedOn, PartKind};
 use crate::grammar::{Subject, capitalize};
 use crate::holding;
-use crate::state::GameState;
+use crate::state::{GameState, Reads};
 
 /// The first part of `kind` not in `occupied`, by index.
 pub(crate) fn free_part(body: &[BodyPart], occupied: &[u32], kind: PartKind) -> Option<u32> {
@@ -19,10 +19,10 @@ pub(crate) fn free_part(body: &[BodyPart], occupied: &[u32], kind: PartKind) -> 
 }
 
 /// `owner`'s equipped items with the part each occupies, in `Attachments` order.
-pub(crate) fn equipped(world: &World, owner: Entity) -> Vec<(Entity, u32)> {
-    holding::attached(world, owner)
+pub(crate) fn equipped(reads: Reads<'_>, owner: Entity) -> Vec<(Entity, u32)> {
+    holding::attached(reads, owner)
         .into_iter()
-        .filter_map(|item| Some((item, world.get::<&EquippedOn>(item).ok()?.0)))
+        .filter_map(|item| Some((item, reads.part::<EquippedOn>(item)?.0)))
         .collect()
 }
 
@@ -36,19 +36,19 @@ pub(crate) fn plan_equip(
     part: Option<u32>,
 ) -> Result<(u32, Option<Entity>), String> {
     let world = &state.world;
-    let you = Subject::of(world, actor);
-    let what = Subject::of(world, item);
-    if !holding::carried(world, actor).contains(&item) {
+    let you = Subject::of(Reads::of(world), actor);
+    let what = Subject::of(Reads::of(world), item);
+    if !holding::carried(Reads::of(world), actor).contains(&item) {
         return Err(you.sentence("do", "not carry that"));
     }
-    let Ok(kind) = world.get::<&Equippable>(item).map(|e| e.part) else {
+    let Some(kind) = state.part::<Equippable>(item).map(|e| e.part) else {
         return Err(format!("{} cannot be equipped.", capitalize(what.noun())));
     };
-    let body = world
-        .get::<&Body>(actor)
+    let body = state
+        .part::<Body>(actor)
         .map(|b| b.0.clone())
         .unwrap_or_default();
-    let worn = equipped(world, actor);
+    let worn = equipped(Reads::of(world), actor);
     let part = match part {
         Some(index) => {
             let fits = body.get(index as usize).is_some_and(|p| p.kind == kind);
@@ -104,8 +104,8 @@ pub(crate) fn equip(state: &mut GameState, actor: Entity, item: Entity, part: Op
         .part::<Body>(actor)
         .and_then(|body| body.0.get(part as usize).map(|p| p.name.clone()))
         .unwrap_or_default();
-    let you = Subject::of(&state.world, actor);
-    let what = Subject::of(&state.world, item);
+    let you = Subject::of(state.reads(), actor);
+    let what = Subject::of(state.reads(), item);
     let rest = format!("{} on {} {part_name}", what.noun(), you.possessive());
     state.log.push(you.sentence("equip", &rest));
     warn_unmet(state, actor, &before);
@@ -113,13 +113,13 @@ pub(crate) fn equip(state: &mut GameState, actor: Entity, item: Entity, part: Op
 
 /// `Err` is the message for why `actor` can't unequip `item`.
 pub(crate) fn check_unequip(state: &GameState, actor: Entity, item: Entity) -> Result<(), String> {
-    if equipped(&state.world, actor)
+    if equipped(state.reads(), actor)
         .iter()
         .any(|&(e, _)| e == item)
     {
         return Ok(());
     }
-    let you = Subject::of(&state.world, actor);
+    let you = Subject::of(state.reads(), actor);
     Err(you.sentence("do", "not have that equipped"))
 }
 
@@ -137,8 +137,8 @@ fn take_off(state: &mut GameState, actor: Entity, item: Entity) {
     holding::take_off(&mut state.world, actor, item);
     holding::stow(&mut state.world, actor, item);
     ammo::return_nocked(&mut state.world, actor, item);
-    let you = Subject::of(&state.world, actor);
-    let what = Subject::of(&state.world, item);
+    let you = Subject::of(state.reads(), actor);
+    let what = Subject::of(state.reads(), item);
     state.log.push(you.sentence("unequip", what.noun()));
 }
 
@@ -220,7 +220,7 @@ mod tests {
                 "You unequip the knife."
             ]
         );
-        assert_eq!(equipped(&state.world, state.player), [(dagger, 2)]);
+        assert_eq!(equipped(state.reads(), state.player), [(dagger, 2)]);
         assert_eq!(
             inventory_view(&state)
                 .into_iter()
@@ -273,7 +273,7 @@ mod tests {
         }));
 
         assert_eq!(last_log(&state), "You unequip the knife.");
-        assert!(equipped(&state.world, state.player).is_empty());
+        assert!(equipped(state.reads(), state.player).is_empty());
         assert!(!state.world.satisfies::<&EquippedOn>(knife));
         assert_eq!(inventory_view(&state).len(), 1);
         assert_eq!(
@@ -287,7 +287,7 @@ mod tests {
         let mut state = bare_state();
         let rock = carry(&mut state, "rock", None);
         let knife = carry(&mut state, "knife", Some(PartKind::Hand));
-        let reference = |item| ItemRef::of(&state.world, item).unwrap();
+        let reference = |item| ItemRef::of(state.reads(), item).unwrap();
         let (rock, knife) = (reference(rock), reference(knife));
         let start = state.now;
 
@@ -342,7 +342,7 @@ mod tests {
     fn spawned_equipment_sits_on_its_body_part() {
         let mut state = bare_state();
         let goblin = state.spawn(Spawn::blueprint("Goblin")).unwrap();
-        let worn = equipped(&state.world, goblin);
+        let worn = equipped(state.reads(), goblin);
         assert_eq!(worn.len(), 1);
         // Leather armor goes on the body, the test anatomy's second part.
         assert_eq!(worn[0].1, 1);

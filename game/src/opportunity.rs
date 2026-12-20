@@ -18,6 +18,7 @@ use crate::grammar::Subject;
 use crate::prio;
 use crate::ranged::Fire;
 use crate::state::GameState;
+use crate::state::Reads;
 use crate::strike::{Strike, Struck};
 
 /// What an action does that may give a foe its free blow.
@@ -68,7 +69,7 @@ impl Blow {
         if let Ok(ready) = crate::ranged::ready_fire(state, foe)
             && crate::ranged::check(state, foe, &ready, at).is_ok()
             && crate::style::answers(
-                &state.world,
+                state.reads(),
                 foe,
                 &Action::of_verb(state, &fire),
                 Does::PointBlank,
@@ -76,15 +77,15 @@ impl Blow {
         {
             return Some(Self::Shot(fire, ready.strike));
         }
-        let dice = crate::combat::strike(&state.world, state.blueprints.skills(), foe)?;
+        let dice = crate::combat::strike(state.reads(), state.blueprints.skills(), foe)?;
         let strike = Strike::of(foe, mover, dice);
         let action = Action::of(
-            &state.world,
+            state.reads(),
             &state.blueprints,
             VerbId(Strike::NAME),
             foe,
             On::Creature(mover),
-            strike.how_in(&state.world, &state.blueprints),
+            strike.how_in(state.reads(), &state.blueprints),
         );
         Some(Self::Strike(strike, Box::new(action), dice))
     }
@@ -103,7 +104,7 @@ impl Blow {
             Self::Strike(_, action, _) => {
                 [(Does::Pins, Answer::Pins), (Does::Opens, Answer::Opens)]
                     .into_iter()
-                    .filter(|&(does, _)| crate::style::answers(&state.world, foe, action, does))
+                    .filter(|&(does, _)| crate::style::answers(state.reads(), foe, action, does))
                     .map(|(_, answer)| answer)
                     .collect()
             }
@@ -125,7 +126,7 @@ fn named(state: &GameState, action: &Action, provoked: Provoked) -> Vec<Threat> 
         let blow = Blow::of(state, foe, mover)?;
         let odds = crate::combat::odds(state, &blow.dice(), foe, mover);
         Some(Threat {
-            name: Subject::of(&state.world, foe).noun().to_string(),
+            name: Subject::of(state.reads(), foe).noun().to_string(),
             hit_pct: odds.hit_bp / 100,
             answers: blow.answers(state, foe),
         })
@@ -191,7 +192,9 @@ pub(crate) fn opportunists(
 ) -> Vec<Entity> {
     let world = sight.world;
     let mover = action.actor;
-    if provoked == Provoked::Shot && crate::style::answers(world, mover, action, Does::ShootsFree) {
+    if provoked == Provoked::Shot
+        && crate::style::answers(Reads::of(world), mover, action, Does::ShootsFree)
+    {
         return Vec::new();
     }
     let Some(at) = world.get::<&Position>(mover).ok().map(|pos| *pos) else {
@@ -211,30 +214,31 @@ pub(crate) fn opportunists(
     found
         .into_iter()
         .filter(|&(_, foe, from)| {
-            if !crate::side::enemies(world, foe, mover)
-                || !crate::effect::openings(world, foe, now).is_empty()
+            if !crate::side::enemies(Reads::of(world), foe, mover)
+                || !crate::effect::openings(Reads::of(world), foe, now).is_empty()
                 || !crate::ai::perceives(sight, foe, from, mover, at)
             {
                 return false;
             }
-            let Some(dice) = crate::combat::strike(world, blueprints.skills(), foe) else {
+            let Some(dice) = crate::combat::strike(Reads::of(world), blueprints.skills(), foe)
+            else {
                 return false;
             };
-            let reach = crate::strike::weapon_reach(world, dice.weapon);
+            let reach = crate::strike::weapon_reach(Reads::of(world), dice.weapon);
             let apart = |(x, y): (i32, i32)| (from.x - x).abs().max((from.y - y).abs());
             // Stands fast: the mirror of stepping out, a step that ends inside
             // the reach from outside it.
             let stands_fast = || {
                 let strike = crate::strike::Strike::of(foe, mover, dice);
                 let held = Action::of(
-                    world,
+                    Reads::of(world),
                     blueprints,
                     crate::action::VerbId(crate::strike::Strike::NAME),
                     foe,
                     crate::action::On::Creature(mover),
-                    strike.how_in(world, blueprints),
+                    strike.how_in(Reads::of(world), blueprints),
                 );
-                crate::style::answers(world, foe, &held, Does::StandsFast)
+                crate::style::answers(Reads::of(world), foe, &held, Does::StandsFast)
             };
             match provoked {
                 Provoked::Step { to } => {
@@ -332,7 +336,7 @@ impl Verb for FreeBlow {
         let told =
             mover == state.player || foe == state.player || crate::ai::in_view(&state.sight(), foe);
         if told {
-            let as_ = Subject::of(&state.world, mover);
+            let as_ = Subject::of(state.reads(), mover);
             let doing = match self.provoked {
                 Provoked::Step { .. } => as_.verb("step") + " away",
                 Provoked::Shot => as_.verb("shoot"),
@@ -341,7 +345,7 @@ impl Verb for FreeBlow {
                 Blow::Shot(..) => "shoot",
                 Blow::Strike(..) => "strike",
             };
-            let line = Subject::of(&state.world, foe)
+            let line = Subject::of(state.reads(), foe)
                 .sentence(does, &format!("as {} {doing}", as_.noun()));
             state.log.push(line);
         }
@@ -373,13 +377,13 @@ impl Verb for FreeBlow {
         if !matches!(struck.outcome, Outcome::Hit | Outcome::Graze) {
             return Some(struck);
         }
-        if crate::style::answers(&state.world, foe, &blow, Does::Pins)
+        if crate::style::answers(state.reads(), foe, &blow, Does::Pins)
             && let Some(held) = state.blueprints.id("Held")
         {
             if told {
-                let mover = Subject::of(&state.world, mover).noun().to_string();
+                let mover = Subject::of(state.reads(), mover).noun().to_string();
                 let line =
-                    Subject::of(&state.world, foe).sentence("pin", &format!("{mover} in place"));
+                    Subject::of(state.reads(), foe).sentence("pin", &format!("{mover} in place"));
                 state.log.push(line);
             }
             state.commands.push_back(
@@ -391,7 +395,7 @@ impl Verb for FreeBlow {
                 .into(),
             );
         }
-        if crate::style::answers(&state.world, foe, &blow, Does::Opens) {
+        if crate::style::answers(state.reads(), foe, &blow, Does::Opens) {
             crate::effect::unbalance(state, mover);
         }
         Some(struck)
@@ -514,8 +518,9 @@ mod tests {
             .with(crate::entity::Reaches(2))
             .equipped_on(foes[0], 2)
             .make(&mut state);
-        let dice = crate::combat::strike(&state.world, state.blueprints.skills(), foes[0]).unwrap();
-        assert_eq!(crate::strike::weapon_reach(&state.world, dice.weapon), 2);
+        let dice =
+            crate::combat::strike(state.reads(), state.blueprints.skills(), foes[0]).unwrap();
+        assert_eq!(crate::strike::weapon_reach(state.reads(), dice.weapon), 2);
         assert_eq!(step_opportunists(&state, Dir::W).len(), 1, "named");
         step(&mut state, Dir::W);
         assert_eq!(
@@ -797,7 +802,7 @@ mod tests {
             step(&mut state, Dir::W);
             assert_eq!(blows(&state), 1);
             assert_eq!(at(&state, player), Position { x: 4, y: 5 });
-            let opened = !crate::effect::openings(&state.world, player, state.now).is_empty();
+            let opened = !crate::effect::openings(state.reads(), player, state.now).is_empty();
             assert_eq!(opened, open, "level {level}");
         }
     }

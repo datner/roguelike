@@ -12,6 +12,7 @@ use crate::entity::{
 use crate::event::{EventRegistry, Side};
 use crate::prio;
 use crate::skill::{self, SkillId};
+use crate::state::Reads;
 use crate::view::{CostLine, total_armor};
 
 use super::{Cast, Mastery, Price, Way, pool, reason};
@@ -59,7 +60,8 @@ pub(crate) fn register(registry: &mut EventRegistry) {
             resource: "mana".to_string(),
             amount: u64::from(price),
         });
-        let pool = pool(ctx.world, caster).map_or(0, |(mana, rates)| mana.current(rates, ctx.now));
+        let pool = pool(Reads::of(ctx.world), caster)
+            .map_or(0, |(mana, rates)| mana.current(rates, ctx.now));
         if pool < price {
             return ev.refuse(reason(ctx, crate::reason::NO_MANA));
         }
@@ -149,7 +151,7 @@ pub(crate) fn register(registry: &mut EventRegistry) {
 
     registry.on::<Asking, Fizzle>(prio::FIZZLE, Side::Actor, |ctx, rule, mut ev| {
         let caster = ev.verb.actor;
-        let armor = total_armor(ctx.world, caster);
+        let armor = total_armor(Reads::of(ctx.world), caster);
         let worn = i64::from(armor.weight()).max(0);
         let modifier = ctx
             .world
@@ -183,7 +185,9 @@ pub(super) fn discipline_level(
     caster: Entity,
     way: Way,
 ) -> u32 {
-    discipline_skill(blueprints, way).map_or(0, |id| skill::level(skill::xp(world, caster, id)))
+    discipline_skill(blueprints, way).map_or(0, |id| {
+        skill::level(skill::xp(Reads::of(world), caster, id))
+    })
 }
 
 fn mastery(world: &World, blueprints: &Blueprints, caster: Entity) -> Mastery {

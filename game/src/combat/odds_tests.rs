@@ -17,7 +17,7 @@ fn duel(state: &mut GameState) -> Entity {
 }
 
 fn odds_of(state: &GameState, attacker: Entity, defender: Entity) -> Odds {
-    let strike = strike(&state.world, state.blueprints.skills(), attacker).unwrap();
+    let strike = strike(state.reads(), state.blueprints.skills(), attacker).unwrap();
     odds(state, &strike, attacker, defender)
 }
 
@@ -155,7 +155,7 @@ fn the_odds_carry_their_reasons_and_they_add_up() {
     let mut state = bare_state();
     let dummy = duel(&mut state);
     let player = state.player;
-    let strike = strike(&state.world, state.blueprints.skills(), player).unwrap();
+    let strike = strike(state.reads(), state.blueprints.skills(), player).unwrap();
     let (odds, reasons) = odds_explained(&state, &strike, player, dummy);
     assert_eq!(reasons.len(), 1, "an even blow: the base alone");
     assert!(reasons[0].what.starts_with("accuracy"));
@@ -189,7 +189,7 @@ fn the_odds_carry_their_reasons_and_they_add_up() {
 }
 
 fn strike_of(state: &GameState, attacker: Entity) -> Dice {
-    strike(&state.world, state.blueprints.skills(), attacker).unwrap()
+    strike(state.reads(), state.blueprints.skills(), attacker).unwrap()
 }
 
 #[test]
@@ -251,7 +251,7 @@ fn reeling_effects(state: &GameState, who: Entity) -> usize {
 fn bump_loss(state: &mut GameState, goblin: Entity) -> (Outcome, i32) {
     let before = state.part::<Health>(goblin).unwrap().current;
     let player = state.player;
-    let mods = BlowMods::bump(&state.world, player);
+    let mods = BlowMods::bump(state.reads(), player);
     let outcome = blow(state, player, goblin, &mods, None, None).unwrap();
     crate::command::apply_commands(state);
     let after = state.part::<Health>(goblin).unwrap().current;
@@ -288,7 +288,7 @@ fn re_applying_off_balance_renews_its_time() {
     let (mut state, goblin) = knifer();
     let reeling = state.blueprints.id("OffBalance").unwrap();
     crate::effect::apply_effect(&mut state, goblin, reeling, None);
-    let effect = crate::effect::openings(&state.world, goblin, state.now)[0];
+    let effect = crate::effect::openings(state.reads(), goblin, state.now)[0];
     let end = |state: &GameState| state.part::<crate::entity::Timed>(effect).unwrap().end();
     let first = end(&state);
     state.now = crate::time::Tick(state.now.0 + 100);
@@ -304,7 +304,7 @@ fn spending_ends_every_off_balance_on_the_target() {
     assert_eq!(reeling_effects(&state, goblin), 2);
     crate::effect::spend(&mut state, goblin);
     crate::command::apply_commands(&mut state);
-    assert!(crate::effect::openings(&state.world, goblin, state.now).is_empty());
+    assert!(crate::effect::openings(state.reads(), goblin, state.now).is_empty());
 }
 
 #[test]
@@ -317,7 +317,7 @@ fn a_knife_bump_into_an_opening_hits_harder_and_ends_it() {
     let (outcome, spent) = bump_loss(&mut state, goblin);
     assert_eq!(outcome, Outcome::Hit);
     assert_eq!(spent, plain * 2);
-    assert!(crate::effect::openings(&state.world, goblin, state.now).is_empty());
+    assert!(crate::effect::openings(state.reads(), goblin, state.now).is_empty());
     let (_, again) = bump_loss(&mut state, goblin);
     assert_eq!(again, plain, "one opening buys one heavy blow");
 }
@@ -326,7 +326,7 @@ fn a_knife_bump_into_an_opening_hits_harder_and_ends_it() {
 fn a_blow_at_an_opening_always_hits_fully_however_poor() {
     let (mut state, goblin) = knifer();
     let player = state.player;
-    let mut mods = BlowMods::bump(&state.world, player);
+    let mut mods = BlowMods::bump(state.reads(), player);
     mods.accuracy = -1_000;
     // Enough to outlive every blow: a strike at the dead is interrupted.
     state.world.get::<&mut Health>(goblin).unwrap().current = 10_000;
@@ -335,7 +335,7 @@ fn a_blow_at_an_opening_always_hits_fully_however_poor() {
         let outcome = blow(&mut state, player, goblin, &mods, None, None).unwrap();
         crate::command::apply_commands(&mut state);
         assert_eq!(outcome, Outcome::Hit);
-        assert!(!crate::effect::is_open(&state.world, goblin, state.now));
+        assert!(!crate::effect::is_open(state.reads(), goblin, state.now));
     }
 }
 
@@ -348,7 +348,7 @@ fn a_hostile_hits_an_open_player_for_sure() {
         .weapon(2, 2, Stat::Strength)
         .equipped_on(goblin, 2)
         .make(&mut state);
-    let mut mods = BlowMods::bump(&state.world, goblin);
+    let mut mods = BlowMods::bump(state.reads(), goblin);
     mods.accuracy = -1_000;
     crate::testkit::open(&mut state, player);
     let before = state.part::<Health>(player).unwrap().current;
@@ -358,7 +358,7 @@ fn a_hostile_hits_an_open_player_for_sure() {
     );
     crate::command::apply_commands(&mut state);
     assert!(state.world.get::<&Health>(player).unwrap().current < before);
-    assert!(!crate::effect::is_open(&state.world, player, state.now));
+    assert!(!crate::effect::is_open(state.reads(), player, state.now));
 }
 
 #[test]
@@ -389,9 +389,9 @@ fn the_odds_name_the_opening_a_weapon_would_spend() {
     let (mut state, goblin) = knifer();
     let player = state.player;
     let reasons_now = |state: &GameState| {
-        let mods = BlowMods::bump(&state.world, player);
+        let mods = BlowMods::bump(state.reads(), player);
         let (strike, _) =
-            blow_strike(&state.world, state.blueprints.skills(), player, &mods).unwrap();
+            blow_strike(state.reads(), state.blueprints.skills(), player, &mods).unwrap();
         let (odds, reasons) = odds_explained(state, &strike, player, goblin);
         (odds, reasons)
     };
@@ -415,7 +415,8 @@ fn only_a_bumps_mods_carry_a_weapons_spends() {
     crate::testkit::open(&mut state, goblin);
     let player = state.player;
     let plain = BlowMods::default();
-    let (strike, _) = blow_strike(&state.world, state.blueprints.skills(), player, &plain).unwrap();
+    let (strike, _) =
+        blow_strike(state.reads(), state.blueprints.skills(), player, &plain).unwrap();
     assert_eq!(strike.spends, 0, "only a bump's mods carry a weapon's");
 }
 
@@ -693,7 +694,7 @@ fn a_defender_learns_from_being_attacked_and_most_from_a_perfect_dodge() {
     let dodge = state.blueprints.skills().id("Dodge").unwrap();
     let mut gains = Vec::new();
     for _ in 0..500 {
-        let before = crate::skill::xp(&state.world, player, dodge);
+        let before = crate::skill::xp(state.reads(), player, dodge);
         state.log = MessageLog::default();
         state.run(
             Attack {
@@ -702,7 +703,7 @@ fn a_defender_learns_from_being_attacked_and_most_from_a_perfect_dodge() {
             }
             .into(),
         );
-        gains.push(crate::skill::xp(&state.world, player, dodge) - before);
+        gains.push(crate::skill::xp(state.reads(), player, dodge) - before);
         if state
             .log
             .recent(usize::MAX)

@@ -4,7 +4,7 @@
 //! answer how it landed (a riposte on a perfect dodge). A bump, and a
 //! technique's blow, run one each through `combat::blow`.
 
-use hecs::{Entity, World};
+use hecs::Entity;
 use rand::RngExt;
 
 use crate::action::{Action, Asked, Cause, Exit, How, On, Reach, Verb};
@@ -21,7 +21,7 @@ use crate::reason::ReasonId;
 use crate::side;
 use crate::skill::{self, Launch, SkillId};
 use crate::spell;
-use crate::state::GameState;
+use crate::state::{GameState, Reads};
 
 /// `attacker` strikes `target` with `dice`. Its own module, as `Damage` is:
 /// it asks (the odds) and reports (the outcome), with handlers on both.
@@ -92,14 +92,14 @@ impl Strike {
     /// alone, so a handler building a riposte builds it as the bracket does.
     /// Its means is what a part it is done with says (`Delivers`: the
     /// technique, then the launcher, then the weapon), else its kind's own.
-    pub(crate) fn how_in(&self, world: &World, blueprints: &Blueprints) -> How {
-        let means = self.means_in(world, blueprints);
+    pub(crate) fn how_in(&self, reads: Reads<'_>, blueprints: &Blueprints) -> How {
+        let means = self.means_in(reads, blueprints);
         // A means that always lands is a cast: its skills are the spell's,
         // and it is done with the spell itself.
         let (skills, with) = if blueprints.means().rolls(&means) {
-            (self.roll_skills(world, blueprints), self.done_with())
+            (self.roll_skills(reads, blueprints), self.done_with())
         } else {
-            (self.cast_skills(world, blueprints), self.via)
+            (self.cast_skills(reads, blueprints), self.via)
         };
         How {
             means,
@@ -109,9 +109,9 @@ impl Strike {
         }
     }
 
-    fn means_in(&self, world: &World, blueprints: &Blueprints) -> Means {
+    fn means_in(&self, reads: Reads<'_>, blueprints: &Blueprints) -> Means {
         crate::means::of(
-            world,
+            reads,
             blueprints,
             &[self.via, self.launcher(), self.dice.weapon],
             self.means,
@@ -133,24 +133,23 @@ impl Strike {
     }
 
     /// The skills a cast's strike names: the spell's.
-    fn cast_skills(&self, world: &World, blueprints: &Blueprints) -> Vec<SkillId> {
+    fn cast_skills(&self, reads: Reads<'_>, blueprints: &Blueprints) -> Vec<SkillId> {
         self.via
-            .map(|spell| skill::cast(world, blueprints.skills(), spell))
+            .map(|spell| skill::cast(reads, blueprints.skills(), spell))
             .unwrap_or_default()
     }
 
     /// The skills a rolling strike uses: the technique's `uses`, else the
     /// missile's, else the weapon's.
-    fn roll_skills(&self, world: &World, blueprints: &Blueprints) -> Vec<SkillId> {
+    fn roll_skills(&self, reads: Reads<'_>, blueprints: &Blueprints) -> Vec<SkillId> {
         let uses = self.via.and_then(|technique| {
-            world
-                .get::<&crate::entity::Technique>(technique)
-                .ok()
+            reads
+                .part::<crate::entity::Technique>(technique)
                 .and_then(|technique| technique.uses.clone())
         });
         uses.unwrap_or_else(|| match self.launch {
-            Some(launch) => skill::missile(world, blueprints.skills(), launch, &self.dice),
-            None => skill::melee(world, blueprints.skills(), self.attacker, &self.dice),
+            Some(launch) => skill::missile(reads, blueprints.skills(), launch, &self.dice),
+            None => skill::melee(reads, blueprints.skills(), self.attacker, &self.dice),
         })
     }
 }
@@ -160,9 +159,9 @@ impl Strike {
 /// target), never how far it is made, so it is not read here.
 /// The reach rule reads it from the weapon (`Dice.weapon`), never from what
 /// the strike is done `with`, which is the technique when there is one.
-pub(crate) fn weapon_reach(world: &World, weapon: Option<Entity>) -> i32 {
+pub(crate) fn weapon_reach(reads: Reads<'_>, weapon: Option<Entity>) -> i32 {
     weapon
-        .and_then(|weapon| world.get::<&Reaches>(weapon).ok().map(|reaches| reaches.0))
+        .and_then(|weapon| reads.part::<Reaches>(weapon).map(|reaches| reaches.0))
         .map_or(1, |tiles| tiles.max(1))
 }
 
@@ -181,7 +180,7 @@ fn clear_between(state: &GameState, from: Position, to: Position) -> bool {
     let step = (dx.signum(), dy.signum());
     (1..apart).all(|k| {
         let tile = (from.x + step.0 * k, from.y + step.1 * k);
-        Tile::is_open(state.map.get(tile.0, tile.1)) && !spell::occupied(&state.world, tile)
+        Tile::is_open(state.map.get(tile.0, tile.1)) && !spell::occupied(state.reads(), tile)
     })
 }
 
@@ -212,7 +211,7 @@ impl Verb for Strike {
     /// The skills it uses: the technique's `uses`, else the weapon's
     /// (`skill::melee`), as `combat::blow_strike` names them.
     fn how(&self, state: &GameState) -> How {
-        self.how_in(&state.world, &state.blueprints)
+        self.how_in(state.reads(), &state.blueprints)
     }
 
     /// A contact strike at a creature beyond its weapon's reach is refused:
@@ -225,11 +224,12 @@ impl Verb for Strike {
             return None;
         }
         let world = &state.world;
-        let at = |entity| world.get::<&Position>(entity).ok().map(|pos| *pos);
+        let at = |entity| state.part::<Position>(entity).map(|pos| *pos);
         let (from, to) = (at(self.attacker)?, at(self.target)?);
         let apart = (from.x - to.x).abs().max((from.y - to.y).abs());
-        (apart > weapon_reach(world, self.dice.weapon) || !clear_between(state, from, to))
-            .then(|| state.blueprints.reasons().out_of_reach())
+        (apart > weapon_reach(Reads::of(world), self.dice.weapon)
+            || !clear_between(state, from, to))
+        .then(|| state.blueprints.reasons().out_of_reach())
     }
 
     /// A consequence: the bump or technique that struck it has paid.
@@ -266,7 +266,7 @@ impl Verb for Strike {
         }
         // Only a fight teaches: hitting a friend or a summon of your own does
         // not. A cast trains once, for all it caught, in its own Do.
-        if rolls && side::enemies(&state.world, self.attacker, self.target) {
+        if rolls && side::enemies(state.reads(), self.attacker, self.target) {
             skill::after_blow(
                 state,
                 (self.attacker, self.target),

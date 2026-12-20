@@ -5,7 +5,7 @@
 
 use std::ops::ControlFlow;
 
-use hecs::{Entity, World};
+use hecs::Entity;
 use serde::{Deserialize, Serialize};
 
 use crate::action::{Action, Done, Exit, On, Verb, VerbId};
@@ -20,7 +20,7 @@ use crate::holding;
 use crate::prio;
 use crate::skill::{self, Domain, SkillBook, SkillId};
 use crate::spawn::Spawn;
-use crate::state::GameState;
+use crate::state::{GameState, Reads};
 use crate::strike::{Strike, Struck};
 use crate::technique::{Missing, Names};
 use crate::view::ItemRef;
@@ -130,7 +130,7 @@ pub(crate) fn thriving(state: &GameState, creature: Entity, skill: SkillId) -> u
     let Some(phase) = crate::phase::on_dive(state) else {
         return 0;
     };
-    followed(&state.world, creature)
+    followed(state.reads(), creature)
         .into_iter()
         .filter_map(|style| state.part::<Style>(style).map(|s| (*s).clone()))
         .filter(|style| style.skill == skill)
@@ -166,26 +166,26 @@ fn shield_blow(
         && ctx
             .blueprints
             .means()
-            .melee(&ev.verb.how_in(ctx.world, ctx.blueprints).means);
+            .melee(&ev.verb.how_in(Reads::of(ctx.world), ctx.blueprints).means);
     if !melee {
         return ControlFlow::Continue(ev);
     }
     let Strike {
         attacker, target, ..
     } = ev.verb;
-    let Some(dice) = combat::strike(ctx.world, ctx.blueprints.skills(), target) else {
+    let Some(dice) = combat::strike(Reads::of(ctx.world), ctx.blueprints.skills(), target) else {
         return ControlFlow::Continue(ev);
     };
     let back = Strike::of(target, attacker, dice);
     let action = Action::of(
-        ctx.world,
+        Reads::of(ctx.world),
         ctx.blueprints,
         VerbId(Strike::NAME),
         target,
         On::Creature(attacker),
-        back.how_in(ctx.world, ctx.blueprints),
+        back.how_in(Reads::of(ctx.world), ctx.blueprints),
     );
-    if principle(ctx.world, style, &action, Does::ShieldBlow) {
+    if principle(Reads::of(ctx.world), style, &action, Does::ShieldBlow) {
         ctx.out.react(
             crate::verbs::Ride {
                 actor: target,
@@ -203,10 +203,12 @@ fn shield_blow(
 /// has not stepped within `STILL` (`Strode` read as a timestamp, ADR 0006).
 pub(crate) fn holds(state: &GameState, defender: Entity) -> bool {
     let world = &state.world;
-    let stood = world
-        .get::<&crate::entity::Strode>(defender)
-        .map_or(true, |strode| state.now.since(strode.at) > STILL);
-    stood && combat::blocks(world, defender) && has_principle(world, defender, Does::Holds)
+    let stood = state
+        .part::<crate::entity::Strode>(defender)
+        .is_none_or(|strode| state.now.since(strode.at) > STILL);
+    stood
+        && combat::blocks(Reads::of(world), defender)
+        && has_principle(Reads::of(world), defender, Does::Holds)
 }
 
 /// How long after a step a holder is still counted as having moved: one turn,
@@ -240,26 +242,26 @@ fn riposte(
         && ctx
             .blueprints
             .means()
-            .melee(&ev.verb.how_in(ctx.world, ctx.blueprints).means);
+            .melee(&ev.verb.how_in(Reads::of(ctx.world), ctx.blueprints).means);
     if !melee {
         return ControlFlow::Continue(ev);
     }
     let Strike {
         attacker, target, ..
     } = ev.verb;
-    let Some(dice) = combat::strike(ctx.world, ctx.blueprints.skills(), target) else {
+    let Some(dice) = combat::strike(Reads::of(ctx.world), ctx.blueprints.skills(), target) else {
         return ControlFlow::Continue(ev);
     };
     let back = Strike::of(target, attacker, dice);
     let action = Action::of(
-        ctx.world,
+        Reads::of(ctx.world),
         ctx.blueprints,
         VerbId(Strike::NAME),
         target,
         On::Creature(attacker),
-        back.how_in(ctx.world, ctx.blueprints),
+        back.how_in(Reads::of(ctx.world), ctx.blueprints),
     );
-    if principle(ctx.world, style, &action, Does::Riposte) {
+    if principle(Reads::of(ctx.world), style, &action, Does::Riposte) {
         ctx.out.react(Command::Strike(back, None));
     }
     ControlFlow::Continue(ev)
@@ -269,11 +271,11 @@ fn riposte(
 /// inventions teaches it, unless `learner` knows it already (ADR 0024).
 /// Called only from `skill::train`, after a use with stakes.
 pub(crate) fn invent(state: &mut GameState, learner: Entity) {
-    let inventions: Vec<(String, BlueprintId)> = followed(&state.world, learner)
+    let inventions: Vec<(String, BlueprintId)> = followed(state.reads(), learner)
         .into_iter()
         .filter_map(|thing| {
             let style = state.part::<Style>(thing)?;
-            let level = skill::level(skill::xp(&state.world, learner, style.skill));
+            let level = skill::level(skill::xp(state.reads(), learner, style.skill));
             let name = state
                 .part::<crate::entity::Name>(thing)
                 .map_or_else(|| "your style".to_string(), |name| name.0.clone());
@@ -293,12 +295,12 @@ pub(crate) fn invent(state: &mut GameState, learner: Entity) {
             continue;
         };
         let noun = noun.to_string();
-        if crate::technique::knows(&state.world, learner, &noun)
+        if crate::technique::knows(state.reads(), learner, &noun)
             || state.spawn(Spawn::id(id).attached_to(learner)).is_err()
         {
             continue;
         }
-        let whom = Subject::of(&state.world, learner);
+        let whom = Subject::of(state.reads(), learner);
         state.log.push_kind(
             capitalize(&format!(
                 "{style} teaches {} something new: the {noun}.",
@@ -318,16 +320,11 @@ pub(crate) fn near_inventions(
 ) -> Vec<(SkillId, u32, crate::blueprint::BlueprintId, String)> {
     const NEAR: u32 = 2;
     let world = &state.world;
-    followed(world, creature)
+    followed(Reads::of(world), creature)
         .into_iter()
-        .filter_map(|thing| {
-            world
-                .get::<&Style>(thing)
-                .ok()
-                .map(|style| (*style).clone())
-        })
+        .filter_map(|thing| state.part::<Style>(thing).map(|style| (*style).clone()))
         .flat_map(|style| {
-            let level = skill::level(skill::xp(world, creature, style.skill));
+            let level = skill::level(skill::xp(Reads::of(world), creature, style.skill));
             style
                 .invents
                 .iter()
@@ -335,7 +332,7 @@ pub(crate) fn near_inventions(
                 .filter_map(|&(_, id)| {
                     Some((id, state.blueprints.by_id(id).and_then(|bp| bp.noun())?))
                 })
-                .filter(|(_, noun)| !crate::technique::knows(world, creature, noun))
+                .filter(|(_, noun)| !crate::technique::knows(Reads::of(world), creature, noun))
                 .map(|(id, noun)| (style.skill, level, id, noun.to_string()))
                 .collect::<Vec<_>>()
         })
@@ -343,20 +340,20 @@ pub(crate) fn near_inventions(
 }
 
 /// The styles `creature` follows (attached), in attachment order.
-pub(crate) fn followed(world: &World, creature: Entity) -> Vec<Entity> {
-    holding::attached(world, creature)
+pub(crate) fn followed(reads: Reads<'_>, creature: Entity) -> Vec<Entity> {
+    holding::attached(reads, creature)
         .into_iter()
-        .filter(|&thing| world.satisfies::<&Style>(thing))
+        .filter(|&thing| reads.part::<Style>(thing).is_some())
         .collect()
 }
 
 /// The styles `creature` knows: followed or not.
-pub(crate) fn known(world: &World, creature: Entity) -> Vec<Entity> {
-    let mut known = followed(world, creature);
+pub(crate) fn known(reads: Reads<'_>, creature: Entity) -> Vec<Entity> {
+    let mut known = followed(reads, creature);
     known.extend(
-        holding::carried(world, creature)
+        holding::carried(reads, creature)
             .into_iter()
-            .filter(|&thing| world.satisfies::<&Style>(thing)),
+            .filter(|&thing| reads.part::<Style>(thing).is_some()),
     );
     known
 }
@@ -366,19 +363,19 @@ pub(crate) fn known(world: &World, creature: Entity) -> Vec<Entity> {
 /// follows a style when it is in one of the style's domains, uses all it
 /// `follows`, and the wielded weapon has all it asks to be `wielding`.
 pub(crate) fn following(
-    world: &World,
+    reads: Reads<'_>,
     book: &SkillBook,
     creature: Entity,
     used: &[SkillId],
 ) -> Vec<SkillId> {
-    followed(world, creature)
+    followed(reads, creature)
         .into_iter()
         .filter_map(|thing| {
-            let style = world.get::<&Style>(thing).ok()?;
+            let style = reads.part::<Style>(thing)?;
             let hand = if style.wielding.is_empty() {
                 Vec::new()
             } else {
-                bump(world, book, creature).0
+                bump(reads, book, creature).0
             };
             meets(&style, book, used, &hand).then_some(style.skill)
         })
@@ -386,8 +383,8 @@ pub(crate) fn following(
 }
 
 /// The skills a bump would use now, and the weapon in hand (`None` bare-handed).
-fn bump(world: &World, book: &SkillBook, creature: Entity) -> (Vec<SkillId>, Option<Entity>) {
-    crate::combat::blow_strike(world, book, creature, &Default::default())
+fn bump(reads: Reads<'_>, book: &SkillBook, creature: Entity) -> (Vec<SkillId>, Option<Entity>) {
+    crate::combat::blow_strike(reads, book, creature, &Default::default())
         .map_or_else(Default::default, |(dice, skills)| (skills, dice.weapon))
 }
 
@@ -445,23 +442,23 @@ pub enum Unmet {
 }
 
 /// The first item (in SpawnSeq order) in a hand other than the one holding `weapon`.
-fn offhand_holder(world: &World, wielder: Entity, weapon: Entity) -> Option<Entity> {
-    let on = world.get::<&EquippedOn>(weapon).ok()?.0;
-    let body = world.get::<&Body>(wielder).ok()?;
+fn offhand_holder(reads: Reads<'_>, wielder: Entity, weapon: Entity) -> Option<Entity> {
+    let on = reads.part::<EquippedOn>(weapon)?.0;
+    let body = reads.part::<Body>(wielder)?;
     let hands: Vec<u32> = (0..)
         .zip(&body.0)
         .filter(|&(index, part)| part.kind == PartKind::Hand && index != on)
         .map(|(index, _)| index)
         .collect();
-    crate::equipment::equipped(world, wielder)
+    crate::equipment::equipped(reads, wielder)
         .into_iter()
         .filter(|&(_, part)| hands.contains(&part))
         .map(|(item, _)| item)
-        .min_by_key(|&item| world.get::<&SpawnSeq>(item).ok().map(|seq| *seq))
+        .min_by_key(|&item| reads.part::<SpawnSeq>(item).map(|seq| *seq))
 }
 
-fn noun(world: &World, thing: Entity) -> String {
-    Subject::of(world, thing)
+fn noun(reads: Reads<'_>, thing: Entity) -> String {
+    Subject::of(reads, thing)
         .noun()
         .trim_start_matches("the ")
         .to_string()
@@ -471,12 +468,12 @@ fn noun(world: &World, thing: Entity) -> String {
 /// `creature` holds meets it. The bump is the use most blows are, so what is
 /// in hand decides; domains are not judged (a bump is martial).
 pub(crate) fn fit(
-    world: &World,
+    reads: Reads<'_>,
     book: &SkillBook,
     creature: Entity,
     style: &Style,
 ) -> (Vec<Need>, Fit) {
-    let (used, weapon) = bump(world, book, creature);
+    let (used, weapon) = bump(reads, book, creature);
     let name = |skill: SkillId| {
         book.get(skill)
             .map_or_else(String::new, |def| def.name.clone())
@@ -505,12 +502,12 @@ pub(crate) fn fit(
             None => Unmet::NoWeapon,
             Some(_) if need.in_hand => Unmet::NotWielding(need.skill.clone()),
             Some(weapon) => match Some(skill) == empty_offhand {
-                true => offhand_holder(world, creature, weapon)
-                    .map(|item| Unmet::OffhandHolds(noun(world, item))),
+                true => offhand_holder(reads, creature, weapon)
+                    .map(|item| Unmet::OffhandHolds(noun(reads, item))),
                 false => None,
             }
             .unwrap_or_else(|| Unmet::BlowLacks {
-                with: noun(world, weapon),
+                with: noun(reads, weapon),
                 skill: need.skill.clone(),
             }),
         };
@@ -529,11 +526,16 @@ pub(crate) fn fit(
 /// The styles `creature` follows that what is in hand does not meet now.
 pub(crate) fn unmet_followed(state: &GameState, creature: Entity) -> Vec<Entity> {
     let world = &state.world;
-    followed(world, creature)
+    followed(Reads::of(world), creature)
         .into_iter()
         .filter(|&thing| {
-            world.get::<&Style>(thing).is_ok_and(|style| {
-                let (_, fit) = fit(world, state.blueprints.skills(), creature, &style);
+            state.part::<Style>(thing).is_some_and(|style| {
+                let (_, fit) = fit(
+                    Reads::of(world),
+                    state.blueprints.skills(),
+                    creature,
+                    &style,
+                );
                 matches!(fit, Fit::Unmet(_))
             })
         })
@@ -544,8 +546,8 @@ pub(crate) fn unmet_followed(state: &GameState, creature: Entity) -> Vec<Entity>
 /// the level of one of its principles, and the action follows it
 /// (`Action.follows`). A style answers only for what follows it: the same
 /// fencer's buckler hand is not fencing.
-pub(crate) fn principle(world: &World, style: &Style, action: &Action, does: Does) -> bool {
-    let level = skill::level(skill::xp(world, action.actor, style.skill));
+pub(crate) fn principle(reads: Reads<'_>, style: &Style, action: &Action, does: Does) -> bool {
+    let level = skill::level(skill::xp(reads, action.actor, style.skill));
     action.follows.contains(&style.skill)
         && style
             .principles
@@ -554,11 +556,11 @@ pub(crate) fn principle(world: &World, style: &Style, action: &Action, does: Doe
 }
 
 /// Whether one of `creature`'s followed styles answers `action` with `does`.
-pub(crate) fn answers(world: &World, creature: Entity, action: &Action, does: Does) -> bool {
-    followed(world, creature).into_iter().any(|thing| {
-        world
-            .get::<&Style>(thing)
-            .is_ok_and(|style| principle(world, &style, action, does))
+pub(crate) fn answers(reads: Reads<'_>, creature: Entity, action: &Action, does: Does) -> bool {
+    followed(reads, creature).into_iter().any(|thing| {
+        reads
+            .part::<Style>(thing)
+            .is_some_and(|style| principle(reads, &style, action, does))
     })
 }
 
@@ -566,10 +568,10 @@ pub(crate) fn answers(world: &World, creature: Entity, action: &Action, does: Do
 /// skill's level, whatever it is doing: for a principle that is not an answer
 /// to an action (bow dancing's gathering, with every action; a shot's steady
 /// close, read before the shot is an action).
-pub(crate) fn has_principle(world: &World, creature: Entity, does: Does) -> bool {
-    followed(world, creature).into_iter().any(|thing| {
-        world.get::<&Style>(thing).is_ok_and(|style| {
-            let level = skill::level(skill::xp(world, creature, style.skill));
+pub(crate) fn has_principle(reads: Reads<'_>, creature: Entity, does: Does) -> bool {
+    followed(reads, creature).into_iter().any(|thing| {
+        reads.part::<Style>(thing).is_some_and(|style| {
+            let level = skill::level(skill::xp(reads, creature, style.skill));
             style
                 .principles
                 .iter()
@@ -582,26 +584,26 @@ pub(crate) fn has_principle(world: &World, creature: Entity, does: Does) -> bool
 /// a known one, setting aside any followed style sharing a domain with it.
 pub(crate) fn follow(state: &mut GameState, actor: Entity, style: Entity) {
     let name = |state: &GameState, thing| {
-        Subject::of(&state.world, thing)
+        Subject::of(state.reads(), thing)
             .noun()
             .trim_start_matches("the ")
             .to_string()
     };
-    let who = Subject::of(&state.world, actor);
-    if followed(&state.world, actor).contains(&style) {
+    let who = Subject::of(state.reads(), actor);
+    if followed(state.reads(), actor).contains(&style) {
         set_aside(state, actor, style);
         let message = who.sentence("set", &format!("{} aside", name(state, style)));
         state.log.push(message);
         return;
     }
-    if !known(&state.world, actor).contains(&style) {
+    if !known(state.reads(), actor).contains(&style) {
         return;
     }
     let domains = match state.part::<Style>(style) {
         Some(taken) => taken.domains.clone(),
         None => return,
     };
-    for other in followed(&state.world, actor) {
+    for other in followed(state.reads(), actor) {
         let clashes = state
             .part::<Style>(other)
             .is_some_and(|s| s.domains.iter().any(|d| domains.contains(d)));
@@ -648,20 +650,25 @@ pub struct StyleView {
 /// The styles the player knows: followed ones first.
 pub fn styles(state: &GameState) -> Vec<StyleView> {
     let world = &state.world;
-    let followed = followed(world, state.player);
-    known(world, state.player)
+    let followed = followed(Reads::of(world), state.player);
+    known(Reads::of(world), state.player)
         .into_iter()
         .filter_map(|thing| {
-            let style = world.get::<&Style>(thing).ok()?;
-            let (needs, fit) = fit(world, state.blueprints.skills(), state.player, &style);
+            let style = state.part::<Style>(thing)?;
+            let (needs, fit) = fit(
+                Reads::of(world),
+                state.blueprints.skills(),
+                state.player,
+                &style,
+            );
             Some(StyleView {
-                style: ItemRef::of(world, thing)?,
-                name: noun(world, thing),
-                level: skill::level(skill::xp(world, state.player, style.skill)),
+                style: ItemRef::of(Reads::of(world), thing)?,
+                name: noun(Reads::of(world), thing),
+                level: skill::level(skill::xp(Reads::of(world), state.player, style.skill)),
                 followed: followed.contains(&thing),
                 explains: state
                     .blueprints
-                    .explanation_of(&noun(world, thing))
+                    .explanation_of(&noun(Reads::of(world), thing))
                     .map(str::to_string),
                 needs,
                 fit,
@@ -756,7 +763,7 @@ mod tests {
 
     fn fencing_xp(state: &GameState) -> u32 {
         let id = state.blueprints.skills().id("Fencing").unwrap();
-        skill::xp(&state.world, state.player, id)
+        skill::xp(state.reads(), state.player, id)
     }
 
     fn take_up(state: &mut GameState, name: &str) {
@@ -868,7 +875,7 @@ mod tests {
 
         let player = state.player;
         let level = |state: &GameState| {
-            crate::combat::strike(&state.world, state.blueprints.skills(), player)
+            crate::combat::strike(state.reads(), state.blueprints.skills(), player)
                 .unwrap()
                 .level
         };
@@ -888,7 +895,7 @@ mod tests {
     /// `attacker`'s strike at `defender`, dodged perfectly: its `Done`, as the
     /// bracket tells it at the defender.
     fn dodged(state: &GameState, attacker: Entity, defender: Entity) -> Done<Strike> {
-        let dice = crate::combat::strike(&state.world, state.blueprints.skills(), attacker)
+        let dice = crate::combat::strike(state.reads(), state.blueprints.skills(), attacker)
             .expect("the attacker strikes with something");
         Done {
             action: state.turn.next_id(),
@@ -1363,7 +1370,7 @@ mod tests {
             Strike::of(
                 player,
                 goblin,
-                combat::strike(&state.world, state.blueprints.skills(), player).unwrap(),
+                combat::strike(state.reads(), state.blueprints.skills(), player).unwrap(),
             )
             .into(),
         );
@@ -1392,7 +1399,7 @@ mod tests {
             .set(fencing, skill::xp_for(5));
         crate::testkit::sure_dodges(&mut state, player);
         crate::testkit::sure_hits(&mut state, player);
-        let dice = crate::combat::strike(&state.world, state.blueprints.skills(), goblin)
+        let dice = crate::combat::strike(state.reads(), state.blueprints.skills(), goblin)
             .expect("the goblin can strike");
         state.run(Strike::of(goblin, player, dice).into());
         let lines = crate::testkit::marked(&state);
@@ -1420,7 +1427,7 @@ mod tests {
         crate::effect::unbalance(&mut state, goblin);
         crate::command::apply_commands(&mut state);
         assert!(
-            !crate::effect::is_open(&state.world, goblin, state.now),
+            !crate::effect::is_open(state.reads(), goblin, state.now),
             "the riposte came after the opening was made, and spent it"
         );
     }

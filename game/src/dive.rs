@@ -737,8 +737,8 @@ fn enter(state: &mut GameState, next: Floor, place: Place) {
 /// blueprint once. A relic left on a floor or in camp never reaches it.
 fn bring_home(state: &mut GameState) {
     let player = state.player;
-    let mut held = crate::holding::attached(&state.world, player);
-    held.extend(crate::holding::carried(&state.world, player));
+    let mut held = crate::holding::attached(state.reads(), player);
+    held.extend(crate::holding::carried(state.reads(), player));
     let found: Vec<(String, String, String)> = held
         .into_iter()
         .filter_map(|item| {
@@ -1109,7 +1109,7 @@ mod tests {
         state.run(Command::from(crate::verbs::Descend(player)));
         assert!(state.world.contains(knife));
         assert!(state.world.contains(effect));
-        assert_eq!(crate::technique::known(&state.world, player), [trip]);
+        assert_eq!(crate::technique::known(state.reads(), player), [trip]);
         assert!(!state.world.contains(stranger));
         let wolf_at = *state.part::<Position>(wolf).unwrap();
         let player_at = player_position(&state);

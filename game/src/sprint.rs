@@ -37,7 +37,7 @@ pub(crate) fn refusal(state: &GameState, actor: Entity) -> Option<&'static str> 
 
 /// `Command::Sprint` applier: starts or stops sprinting.
 pub(crate) fn toggle(state: &mut GameState, actor: Entity) {
-    let runner = Subject::of(&state.world, actor);
+    let runner = Subject::of(state.reads(), actor);
     if is_sprinting(state, actor) {
         state.forget::<Sprinting>(actor);
         if actor == state.player {
@@ -85,14 +85,12 @@ pub(crate) fn pay_step(state: &mut GameState, actor: Entity) -> bool {
 /// A `SprintAi` creature's toggle before it decides: on while chasing a
 /// quarry farther than `CHARGE_FROM`, off once close.
 pub(crate) fn decide(state: &GameState, actor: Entity) -> Option<Command> {
-    let world = &state.world;
-    if !world.satisfies::<&SprintAi>(actor) {
+    if !state.part::<SprintAi>(actor).is_some() {
         return None;
     }
-    let me = world.get::<&Position>(actor).ok().map(|p| *p)?;
-    let far = world
-        .get::<&crate::entity::Quarry>(actor)
-        .ok()
+    let me = state.part::<Position>(actor).map(|p| *p)?;
+    let far = state
+        .part::<crate::entity::Quarry>(actor)
         .map(|quarry| quarry.at)
         .is_some_and(|(x, y)| (x - me.x).abs().max((y - me.y).abs()) > CHARGE_FROM);
     let sprinting = is_sprinting(state, actor);

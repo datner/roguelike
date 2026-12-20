@@ -3,7 +3,7 @@
 
 use std::ops::ControlFlow;
 
-use hecs::{Entity, World};
+use hecs::Entity;
 use rand::RngExt;
 use rand_pcg::Pcg64;
 
@@ -22,7 +22,7 @@ use crate::grammar::{Subject, capitalize};
 use crate::prio;
 use crate::side;
 use crate::skill::{self, Launch, SkillBook, SkillId};
-use crate::state::GameState;
+use crate::state::{GameState, Reads};
 use crate::strike::Strike;
 use crate::verbs::ApplyEffect;
 
@@ -236,26 +236,26 @@ impl Dice {
 /// `Melee` (a Strength, blunt weapon); `None` if `attacker` has neither. The
 /// wielder's `Stats` modifier for the weapon's stat, plus the damage bonus of
 /// their skill level at this strike (ADR 0017), is the bonus.
-pub(crate) fn strike(world: &World, skills: &SkillBook, attacker: Entity) -> Option<Dice> {
-    blow_strike(world, skills, attacker, &BlowMods::default()).map(|(strike, _)| strike)
+pub(crate) fn strike(reads: Reads<'_>, skills: &SkillBook, attacker: Entity) -> Option<Dice> {
+    blow_strike(reads, skills, attacker, &BlowMods::default()).map(|(strike, _)| strike)
 }
 
 /// `strike` shifted by `mods`, with the skills it uses: the weapon's
 /// (`skill::melee`), or `mods.uses` instead. An unarmed blow skips what is
 /// wielded for the natural `Melee`.
 pub(crate) fn blow_strike(
-    world: &World,
+    reads: Reads<'_>,
     skills: &SkillBook,
     attacker: Entity,
     mods: &BlowMods,
 ) -> Option<(Dice, Vec<SkillId>)> {
-    let mut worn = equipped(world, attacker);
+    let mut worn = equipped(reads, attacker);
     worn.sort_by_key(|&(_, part)| part);
     let wielded = worn
         .into_iter()
         .filter(|_| !mods.unarmed)
         .find_map(|(item, _)| {
-            let weapon = *world.get::<&Weapon>(item).ok()?;
+            let weapon = *reads.part::<Weapon>(item)?;
             Some((
                 weapon.min,
                 weapon.max,
@@ -265,17 +265,17 @@ pub(crate) fn blow_strike(
             ))
         });
     let natural = || {
-        let melee = *world.get::<&Melee>(attacker).ok()?;
-        let types = world
-            .get::<&Natural>(attacker)
+        let melee = *reads.part::<Melee>(attacker)?;
+        let types = reads
+            .part::<Natural>(attacker)
             .map_or(DamageTypes::single(DamageTypeId::BLUNT), |natural| {
                 natural.0
             });
         Some((melee.min, melee.max, Stat::Strength, types, None))
     };
     let (min, max, stat, types, weapon) = wielded.or_else(natural)?;
-    let bonus = world
-        .get::<&Stats>(attacker)
+    let bonus = reads
+        .part::<Stats>(attacker)
         .map_or(0, |stats| stats.modifier(stat));
     let strike = Dice {
         spends: mods.spends,
@@ -283,9 +283,9 @@ pub(crate) fn blow_strike(
     };
     let used = match mods.uses.as_deref() {
         Some(uses) => uses.to_vec(),
-        None => skill::melee(world, skills, attacker, &strike),
+        None => skill::melee(reads, skills, attacker, &strike),
     };
-    let mut strike = skilled(world, skills, attacker, strike, &used);
+    let mut strike = skilled(reads, skills, attacker, strike, &used);
     strike.accuracy += mods.accuracy;
     Some((strike, used))
 }
@@ -312,13 +312,13 @@ impl BlowMods {
     /// A plain bump's mods: none, but what the wielded weapon spends (the first
     /// worn `Weapon`, as `blow_strike` picks it). A weapon's `Spends` is for a
     /// bump only; a technique's blow carries its own.
-    pub(crate) fn bump(world: &World, attacker: Entity) -> Self {
-        let mut worn = equipped(world, attacker);
+    pub(crate) fn bump(reads: Reads<'_>, attacker: Entity) -> Self {
+        let mut worn = equipped(reads, attacker);
         worn.sort_by_key(|&(_, part)| part);
         let spends = worn
             .into_iter()
-            .find(|&(item, _)| world.satisfies::<&Weapon>(item))
-            .and_then(|(weapon, _)| world.get::<&Spends>(weapon).ok().map(|spends| spends.0))
+            .find(|&(item, _)| reads.part::<Weapon>(item).is_some())
+            .and_then(|(weapon, _)| reads.part::<Spends>(weapon).map(|spends| spends.0))
             .unwrap_or(0);
         Self {
             spends,
@@ -360,7 +360,7 @@ pub(crate) fn blow_reaching(
     cause: Option<Cause>,
     reach: Reach,
 ) -> Option<Outcome> {
-    let (dice, _) = blow_strike(&state.world, state.blueprints.skills(), attacker, mods)?;
+    let (dice, _) = blow_strike(state.reads(), state.blueprints.skills(), attacker, mods)?;
     let strike = Strike {
         reach,
         via,
@@ -383,12 +383,12 @@ pub(crate) struct Hit {
 /// rolls through `roll_strike`.
 #[cfg(test)]
 pub(crate) fn roll_melee(
-    world: &World,
+    reads: Reads<'_>,
     skills: &SkillBook,
     rng: &mut Pcg64,
     attacker: Entity,
 ) -> Option<Hit> {
-    Some(roll_strike(rng, strike(world, skills, attacker)?))
+    Some(roll_strike(rng, strike(reads, skills, attacker)?))
 }
 
 /// One draw from `rng` for `strike`.
@@ -533,19 +533,19 @@ pub(crate) fn odds_explained_by(
 /// opening's sure rule. The Do and a preview build it alike.
 pub(crate) fn reasons(state: &GameState, strike: &Strike, asked: &Asked<Odds>) -> Vec<Reason> {
     let (base, mut reasons) = base_odds(state, &strike.dice, strike.attacker, strike.target);
-    let world = &state.world;
+
     for changed in &asked.trace {
         let bp = i64::from(changed.after.hit_bp) - i64::from(changed.before.hit_bp);
         if bp == 0 {
             continue;
         }
         // A sleeper's own bonus is its sleep, not its kind.
-        let what = if world.satisfies::<&crate::entity::Dozing>(changed.by) {
+        let what = if state.part::<crate::entity::Dozing>(changed.by).is_some() {
             "asleep".to_string()
         } else {
-            world
-                .get::<&crate::entity::Name>(changed.by)
-                .map_or_else(|_| "something".to_string(), |name| name.0.clone())
+            state
+                .part::<crate::entity::Name>(changed.by)
+                .map_or_else(|| "something".to_string(), |name| name.0.clone())
         };
         reasons.push(Reason {
             what,
@@ -578,17 +578,19 @@ pub(crate) fn base_odds(
 ) -> (Odds, Vec<Reason>) {
     let world = &state.world;
     let at = |who: Entity| {
-        world
-            .get::<&crate::entity::Position>(who)
-            .ok()
+        state
+            .part::<crate::entity::Position>(who)
             .map(|p| (p.x, p.y))
     };
     let core = state.blueprints.skills().core();
-    let level =
-        |skill: Option<SkillId>| skill.map_or(0, |id| skill::level(skill::xp(world, defender, id)));
+    let level = |skill: Option<SkillId>| {
+        skill.map_or(0, |id| {
+            skill::level(skill::xp(Reads::of(world), defender, id))
+        })
+    };
     let dodge = i32::try_from(level(core.map(|c| c.dodge))).unwrap_or(0)
-        + world
-            .get::<&Stats>(defender)
+        + state
+            .part::<Stats>(defender)
             .map_or(0, |stats| stats.modifier(Stat::Agility));
     let crowd = i32::try_from(outnumbered(state, defender)).unwrap_or(0);
     let base = EVEN_HIT_BP + HIT_BP_PER_POINT * (strike.accuracy - dodge);
@@ -692,13 +694,13 @@ pub(crate) fn base_odds(
     }
     let graze_bp = strike
         .weapon
-        .and_then(|weapon| world.get::<&Graze>(weapon).ok().map(|graze| graze.0))
+        .and_then(|weapon| state.part::<Graze>(weapon).map(|graze| graze.0))
         .unwrap_or(DEFAULT_GRAZE_BP);
-    let mut worn = equipped(world, defender);
+    let mut worn = equipped(Reads::of(world), defender);
     worn.sort_by_key(|&(_, part)| part);
     let deflector = worn
         .into_iter()
-        .filter_map(|(item, _)| Some((world.get::<&Deflect>(item).ok()?.0, item)))
+        .filter_map(|(item, _)| Some((state.part::<Deflect>(item)?.0, item)))
         .fold(None, |best: Option<(u32, Entity)>, (bp, item)| match best {
             Some((top, _)) if top >= bp => best,
             _ => Some((bp, item)),
@@ -707,9 +709,9 @@ pub(crate) fn base_odds(
         bp + BP_PER_DEFENCE_LEVEL * level(core.map(|c| c.deflection))
     });
 
-    let blocker = equipped(world, defender)
+    let blocker = equipped(Reads::of(world), defender)
         .into_iter()
-        .filter_map(|(item, part)| Some((world.get::<&Block>(item).ok()?.0, part, item)))
+        .filter_map(|(item, part)| Some((state.part::<Block>(item)?.0, part, item)))
         .fold(
             None,
             |best: Option<(u32, u32, Entity)>, (bp, part, item)| match best {
@@ -748,10 +750,10 @@ pub(crate) fn sure_into_opening(state: &GameState, strike: &Strike, mut odds: Od
 }
 
 /// Whether `defender` has a `Block` shield equipped.
-pub(crate) fn blocks(world: &World, defender: Entity) -> bool {
-    equipped(world, defender)
+pub(crate) fn blocks(reads: Reads<'_>, defender: Entity) -> bool {
+    equipped(reads, defender)
         .into_iter()
-        .any(|(item, _)| world.satisfies::<&Block>(item))
+        .any(|(item, _)| reads.part::<Block>(item).is_some())
 }
 
 /// How many enemies stand beside `defender` beyond the first: each makes it
@@ -760,18 +762,18 @@ pub(crate) fn blocks(world: &World, defender: Entity) -> bool {
 pub(crate) fn outnumbered(state: &GameState, defender: Entity) -> u32 {
     use crate::entity::{Dead, Position};
     let world = &state.world;
-    let Ok(at) = world.get::<&Position>(defender).map(|pos| *pos) else {
+    let Some(at) = state.part::<Position>(defender).map(|pos| *pos) else {
         return 0;
     };
-    let beside = world
-        .query::<(Entity, &Position)>()
+    let beside = state
+        .select::<(Entity, &Position)>()
         .with::<&Health>()
         .without::<&Dead>()
         .iter()
         .filter(|&(other, pos)| {
             other != defender
                 && (pos.x - at.x).abs().max((pos.y - at.y).abs()) == 1
-                && side::enemies(world, defender, other)
+                && side::enemies(Reads::of(world), defender, other)
         })
         .count();
     let held = usize::from(crate::style::holds(state, defender));
@@ -844,8 +846,8 @@ pub(crate) fn announce(
     if let Some(kind) = shown {
         fx::at(state, target, |at| Fx::Outcome { at, kind });
     }
-    let striker = Subject::of(&state.world, attacker);
-    let struck = Subject::of(&state.world, target);
+    let striker = Subject::of(state.reads(), attacker);
+    let struck = Subject::of(state.reads(), target);
     match outcome {
         Outcome::Hit => {}
         Outcome::Graze => state
@@ -860,7 +862,7 @@ pub(crate) fn announce(
                 .push_with(struck.sentence("dodge", "perfectly"), why);
         }
         Outcome::Blocked(by) => {
-            let item = Subject::of(&state.world, by);
+            let item = Subject::of(state.reads(), by);
             state.log.push_with(
                 capitalize(&format!(
                     "{} {} turns the blow on its shield.",
@@ -871,7 +873,7 @@ pub(crate) fn announce(
             );
         }
         Outcome::Deflected(by) => {
-            let item = Subject::of(&state.world, by);
+            let item = Subject::of(state.reads(), by);
             state.log.push_with(
                 capitalize(&format!(
                     "{} {} turns {} blow.",
@@ -891,15 +893,15 @@ pub(crate) fn announce(
 /// arrow's chance (out of 10 000) to break on a hit. `None` if `arrow` is
 /// not a projectile.
 pub(crate) fn fire_strike(
-    world: &World,
+    reads: Reads<'_>,
     skills: &SkillBook,
     shooter: Entity,
     (launcher, spec): (Entity, Launcher),
     arrow: Entity,
 ) -> Option<(Dice, u32)> {
-    let projectile = *world.get::<&Projectile>(arrow).ok()?;
-    let bonus = world
-        .get::<&Stats>(shooter)
+    let projectile = *reads.part::<Projectile>(arrow)?;
+    let bonus = reads
+        .part::<Stats>(shooter)
         .map_or(0, |stats| stats.modifier(spec.stat));
     let strike = Dice {
         steady: Some(spec.steady),
@@ -910,9 +912,9 @@ pub(crate) fn fire_strike(
             Some(arrow),
         )
     };
-    let used = skill::missile(world, skills, Launch::Fired(launcher), &strike);
+    let used = skill::missile(reads, skills, Launch::Fired(launcher), &strike);
     Some((
-        skilled(world, skills, shooter, strike, &used),
+        skilled(reads, skills, shooter, strike, &used),
         projectile.break_bp,
     ))
 }
@@ -921,14 +923,14 @@ pub(crate) fn fire_strike(
 /// stat modifier and the damage bonus of their skill at it. `None` if it
 /// can't be thrown.
 pub(crate) fn throw_strike(
-    world: &World,
+    reads: Reads<'_>,
     skills: &SkillBook,
     thrower: Entity,
     missile: Entity,
 ) -> Option<Dice> {
-    let throwable = *world.get::<&Throwable>(missile).ok()?;
-    let bonus = world
-        .get::<&Stats>(thrower)
+    let throwable = *reads.part::<Throwable>(missile)?;
+    let bonus = reads
+        .part::<Stats>(thrower)
         .map_or(0, |stats| stats.modifier(throwable.stat));
     let strike = Dice::new(
         (throwable.min, throwable.max),
@@ -936,21 +938,21 @@ pub(crate) fn throw_strike(
         throwable.types,
         Some(missile),
     );
-    let used = skill::missile(world, skills, Launch::Thrown, &strike);
-    Some(skilled(world, skills, thrower, strike, &used))
+    let used = skill::missile(reads, skills, Launch::Thrown, &strike);
+    Some(skilled(reads, skills, thrower, strike, &used))
 }
 
 /// `strike` (its `bonus` still the bare stat modifier) as `attacker` makes
 /// it with `used` skills: their effective level, the accuracy reckoned from
 /// it, and its damage bonus.
 fn skilled(
-    world: &World,
+    reads: Reads<'_>,
     skills: &SkillBook,
     attacker: Entity,
     mut strike: Dice,
     used: &[SkillId],
 ) -> Dice {
-    strike.level = skill::effective(world, skills, attacker, used);
+    strike.level = skill::effective(reads, skills, attacker, used);
     strike.accuracy = strike.bonus + i32::try_from(strike.level).unwrap_or(0);
     strike.bonus += skill::damage_bonus(strike.level);
     strike
@@ -967,7 +969,7 @@ pub(crate) fn preview_damage(state: &GameState, attacker: Entity, target: Entity
         return None;
     }
     let mut rng = state.rngs.combat.clone();
-    let hit = roll_melee(&state.world, state.blueprints.skills(), &mut rng, attacker)?;
+    let hit = roll_melee(state.reads(), state.blueprints.skills(), &mut rng, attacker)?;
     let cause = DamageCause::Melee {
         attacker,
         types: hit.types,

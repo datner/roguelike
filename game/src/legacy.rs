@@ -14,6 +14,7 @@ use crate::entity::{
 };
 use crate::spawn::Spawn;
 use crate::state::GameState;
+use crate::state::Reads;
 
 /// Bumped on any change to the lineage file's format; a file of another version is ignored.
 pub const LINEAGE_VERSION: u32 = 3;
@@ -183,12 +184,12 @@ pub fn record(state: &GameState, name: &str) -> Record {
     let made = |things: Vec<hecs::Entity>| -> Vec<String> {
         things
             .into_iter()
-            .filter_map(|thing| world.get::<&Made>(thing).ok().map(|made| made.0.clone()))
+            .filter_map(|thing| state.part::<Made>(thing).map(|made| made.0.clone()))
             .collect()
     };
     let book = state.blueprints.skills();
-    let mut skills: Vec<(String, u32)> = world
-        .get::<&Skills>(player)
+    let mut skills: Vec<(String, u32)> = state
+        .part::<Skills>(player)
         .map(|skills| {
             skills
                 .0
@@ -201,35 +202,32 @@ pub fn record(state: &GameState, name: &str) -> Record {
         })
         .unwrap_or_default();
     skills.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
-    let mut gear = crate::holding::attached(world, player);
-    gear.extend(crate::holding::carried(world, player));
-    gear.retain(|&thing| world.satisfies::<&Item>(thing));
+    let mut gear = crate::holding::attached(Reads::of(world), player);
+    gear.extend(crate::holding::carried(Reads::of(world), player));
+    gear.retain(|&thing| state.part::<Item>(thing).is_some());
     // What camp keeps: stashed while away, on its floor if the life ended there.
-    let mut stash: Vec<hecs::Entity> = world
-        .query::<(hecs::Entity, &Stashed)>()
+    let mut stash: Vec<hecs::Entity> = state
+        .select::<(hecs::Entity, &Stashed)>()
         .iter()
         .map(|(item, _)| item)
         .collect();
     if state.place == Place::Camp {
         stash.extend(
-            world
-                .query::<(hecs::Entity, &Position, &Item)>()
+            state
+                .select::<(hecs::Entity, &Position, &Item)>()
                 .iter()
                 .map(|(item, _, _)| item),
         );
     }
-    let mut techniques = crate::technique::known(world, player);
-    techniques.retain(|&technique| !world.satisfies::<&Ability>(technique));
+    let mut techniques = crate::technique::known(Reads::of(world), player);
+    techniques.retain(|&technique| !state.part::<Ability>(technique).is_some());
     Record {
         name: name.to_string(),
-        pronoun: world
-            .get::<&crate::entity::Pronoun>(player)
+        pronoun: state
+            .part::<crate::entity::Pronoun>(player)
             .map(|pronoun| *pronoun)
             .unwrap_or_default(),
-        origin: world
-            .get::<&Origin>(player)
-            .ok()
-            .map(|origin| origin.0.clone()),
+        origin: state.part::<Origin>(player).map(|origin| origin.0.clone()),
         turn: state.now.turn(),
         ending: state
             .death
@@ -239,22 +237,22 @@ pub fn record(state: &GameState, name: &str) -> Record {
             }),
         place: state.place.clone(),
         skills,
-        styles: made(crate::style::known(world, player)),
+        styles: made(crate::style::known(Reads::of(world), player)),
         techniques: made(techniques),
-        discoveries: world
-            .get::<&Discovered>(player)
+        discoveries: state
+            .part::<Discovered>(player)
             .map(|discovered| discovered.0.clone())
             .unwrap_or_default(),
         gear: made(gear),
         stash: made(stash),
         facts: state.death.as_ref().map(|death| death.facts.clone()),
         seed: state.seed.wrapping_add(state.now.turn()),
-        bar: world
-            .get::<&crate::telling::Bar>(player)
+        bar: state
+            .part::<crate::telling::Bar>(player)
             .map(|bar| bar.ornaments.clone())
             .unwrap_or_default(),
-        recent: world
-            .get::<&crate::telling::Bar>(player)
+        recent: state
+            .part::<crate::telling::Bar>(player)
             .map(|bar| bar.recent.clone())
             .unwrap_or_default(),
         hints: state.kept.hints.iter().cloned().collect(),
@@ -734,7 +732,7 @@ mod tests {
 
     fn level(state: &GameState, skill: &str) -> u32 {
         let id = state.blueprints.skills().id(skill).unwrap();
-        crate::skill::level(crate::skill::xp(&state.world, state.player, id))
+        crate::skill::level(crate::skill::xp(state.reads(), state.player, id))
     }
 
     #[test]
@@ -769,7 +767,7 @@ mod tests {
         }));
         assert_eq!(level(&state, "Bow"), 4, "half of 8");
         assert_eq!(level(&state, "Dodge"), 3, "above its cap of 1, untouched");
-        let known: Vec<String> = crate::technique::known(&state.world, player)
+        let known: Vec<String> = crate::technique::known(state.reads(), player)
             .into_iter()
             .filter_map(|t| state.part::<Made>(t).map(|m| m.0.clone()))
             .collect();

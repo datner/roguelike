@@ -19,6 +19,7 @@ base	resolve	command	1	slice 5: Resolve::push; closes when command moves to base
 base	resolve	spawn	1	slice 5: Resolve::spawn; closes when spawn's Spawn moves to base
 base	resolve	state	1	slice 5: Resolve wraps GameState; closes when state moves to base (slice 7)
 base	side	entity	1	open
+base	side	state	1	Reads: the read-only view of the world; closes when state moves to base (slice 7)
 base	time	ai	1	open
 base	time	command	3	open
 base	time	entity	1	open

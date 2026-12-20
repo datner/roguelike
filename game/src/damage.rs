@@ -92,7 +92,7 @@ impl Verb for Damage {
         // measured from here.
         let amount = asked.ask.amount;
         let dealt = asked.ask.dealt();
-        let victim = Subject::of(&state.world, target);
+        let victim = Subject::of(state.reads(), target);
         // A melee blow's contact, once armor has said how much got through.
         if let DamageCause::Melee {
             attacker,
@@ -188,7 +188,7 @@ fn harm_line(
     let table = state.blueprints.damage_types();
     let by = |who: Entity, what: String, types: DamageTypes| {
         let verb = types.iter().next().map_or("hurts", |kind| table.verb(kind));
-        let owner = Subject::of(&state.world, who).possessive();
+        let owner = Subject::of(state.reads(), who).possessive();
         (format!("{owner} {what} {verb} {}", victim.noun()), dealt)
     };
     let named = match cause {
@@ -230,7 +230,7 @@ fn harm_source(cause: DamageCause) -> Source {
 
 /// What the attacker's blow is called: the name of what it wields, else "blow".
 fn wielded_name(state: &GameState, attacker: Entity) -> String {
-    crate::equipment::equipped(&state.world, attacker)
+    crate::equipment::equipped(state.reads(), attacker)
         .into_iter()
         .find(|&(item, _)| state.world.satisfies::<&crate::entity::Weapon>(item))
         .and_then(|(item, _)| state.part::<crate::entity::Name>(item))
@@ -239,8 +239,9 @@ fn wielded_name(state: &GameState, attacker: Entity) -> String {
 
 /// What `cause` reads as in a death's chain: "the goblin's blow".
 fn hurt_by(state: &GameState, cause: DamageCause) -> String {
-    let of =
-        |who: Entity, what: &str| format!("{} {what}", Subject::of(&state.world, who).possessive());
+    let of = |who: Entity, what: &str| {
+        format!("{} {what}", Subject::of(state.reads(), who).possessive())
+    };
     match cause {
         DamageCause::Melee { attacker, .. } => of(attacker, "blow"),
         DamageCause::Ranged { attacker, .. } => of(attacker, "shot"),

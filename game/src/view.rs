@@ -1,7 +1,7 @@
 //! Read-only views of the player's state for frontends: plain data, no hecs
 //! types, so frontends can draw panels without touching the world.
 
-use hecs::{Entity, World};
+use hecs::Entity;
 
 use crate::blueprint::ResolvedBlueprint;
 use crate::cell::Rgb;
@@ -15,7 +15,7 @@ use crate::equipment::equipped;
 use crate::holding;
 use crate::skill::{self, Domain, SkillId};
 use crate::spell;
-use crate::state::GameState;
+use crate::state::{GameState, Reads};
 
 /// What is true where the player stands, for the keys worth naming now
 /// (the status line's prompts): the same checks the refused input makes.
@@ -62,16 +62,17 @@ pub fn underfoot(state: &GameState) -> Underfoot {
 pub struct ItemRef(pub SpawnSeq);
 
 impl ItemRef {
-    pub(crate) fn of(world: &World, item: Entity) -> Option<Self> {
-        world.get::<&SpawnSeq>(item).ok().map(|seq| Self(*seq))
+    pub(crate) fn of(reads: Reads<'_>, item: Entity) -> Option<Self> {
+        reads.part::<SpawnSeq>(item).map(|seq| Self(*seq))
     }
 
     /// The entity among `candidates` this refers to.
-    pub(crate) fn find(self, world: &World, candidates: &[Entity]) -> Option<Entity> {
-        candidates
-            .iter()
-            .copied()
-            .find(|&item| world.get::<&SpawnSeq>(item).is_ok_and(|seq| *seq == self.0))
+    pub(crate) fn find(self, reads: Reads<'_>, candidates: &[Entity]) -> Option<Entity> {
+        candidates.iter().copied().find(|&item| {
+            reads
+                .part::<SpawnSeq>(item)
+                .is_some_and(|seq| *seq == self.0)
+        })
     }
 }
 
@@ -109,7 +110,7 @@ pub struct ItemView {
 pub(crate) fn facts(state: &GameState, item: Entity) -> Vec<String> {
     let world = &state.world;
     let mut facts = Vec::new();
-    if let Ok(f) = world.get::<&crate::entity::Footwork>(item) {
+    if let Some(f) = state.part::<crate::entity::Footwork>(item) {
         // Rounded to a tenth of a percent, so 5.25% reads 5.3%, not 5.2%.
         let tenths = (f.perfect_bp + 5) / 10;
         let (whole, part) = (tenths / 10, tenths % 10);
@@ -120,11 +121,11 @@ pub(crate) fn facts(state: &GameState, item: Entity) -> Vec<String> {
         });
     }
     let table = state.blueprints.damage_types();
-    if let Ok(w) = world.get::<&Weapon>(item) {
+    if let Some(w) = state.part::<Weapon>(item) {
         let (min, max, kinds, stat) = (w.min, w.max, w.types.words(table), w.stat.abbr());
         facts.push(format!("melee {min}-{max} {kinds}, +{stat}"));
     }
-    if let Ok(on_hit) = world.get::<&crate::entity::OnHit>(item) {
+    if let Some(on_hit) = state.part::<crate::entity::OnHit>(item) {
         for entry in &on_hit.0 {
             let Some(noun) = state
                 .blueprints
@@ -137,7 +138,7 @@ pub(crate) fn facts(state: &GameState, item: Entity) -> Vec<String> {
             facts.push(format!("its blows may leave a foe {noun} ({pct}%)"));
         }
     }
-    if let Ok(focus) = world.get::<&crate::entity::Focus>(item) {
+    if let Some(focus) = state.part::<crate::entity::Focus>(item) {
         let school = match focus.school {
             crate::entity::School::Pyromancy => "pyromancy",
             crate::entity::School::Arcane => "the arcane",
@@ -159,14 +160,14 @@ pub(crate) fn facts(state: &GameState, item: Entity) -> Vec<String> {
             format!("a focus for {school}: {}", bonuses.join(", "))
         });
     }
-    if let Ok(t) = world.get::<&Throwable>(item) {
+    if let Some(t) = state.part::<Throwable>(item) {
         let (min, max, kinds, stat) = (t.min, t.max, t.types.words(table), t.stat.abbr());
         let range = t.range;
         facts.push(format!(
             "thrown {min}-{max} {kinds} up to {range} tiles, +{stat}"
         ));
     }
-    if let Some(blast) = crate::spell::blast_of(world, item) {
+    if let Some(blast) = crate::spell::blast_of(Reads::of(world), item) {
         let (min, max, kinds) = (blast.min, blast.max, blast.types.words(table));
         let who = match blast.area.hits {
             crate::entity::Hits::All => "all",
@@ -183,8 +184,8 @@ pub(crate) fn facts(state: &GameState, item: Entity) -> Vec<String> {
             "Thrown, it breaks: {kinds} {min}\u{2013}{max} to {who} within {radius}"
         ));
     }
-    if world.satisfies::<&crate::entity::Shatters>(item)
-        && let Ok(lays) = world.get::<&crate::entity::Lays>(item)
+    if state.part::<crate::entity::Shatters>(item).is_some()
+        && let Some(lays) = state.part::<crate::entity::Lays>(item)
     {
         let noun = state
             .blueprints
@@ -192,8 +193,8 @@ pub(crate) fn facts(state: &GameState, item: Entity) -> Vec<String> {
             .and_then(|id| state.blueprints.by_id(id))
             .and_then(|laid| laid.noun())
             .map_or_else(|| lays.0.to_lowercase(), str::to_string);
-        let radius = world
-            .get::<&crate::entity::Area>(item)
+        let radius = state
+            .part::<crate::entity::Area>(item)
             .map_or(0, |area| match area.shape {
                 crate::entity::Shape::Burst { radius } | crate::entity::Shape::Nova { radius } => {
                     radius
@@ -236,27 +237,27 @@ pub(crate) fn facts(state: &GameState, item: Entity) -> Vec<String> {
             });
         }
     }
-    if world.satisfies::<&crate::entity::Hold>(item) {
+    if state.part::<crate::entity::Hold>(item).is_some() {
         facts.push("fix on a way-landing, at the stairs up: you may start dives there".to_string());
     }
-    if world.satisfies::<&crate::entity::Descends>(item) {
+    if state.part::<crate::entity::Descends>(item).is_some() {
         facts.push("climb down beside a chasm; a foe beside you strikes as you go".to_string());
     }
-    if let Ok(l) = world.get::<&Launcher>(item) {
+    if let Some(l) = state.part::<Launcher>(item) {
         let (range, steady, stat) = (l.range, l.steady, l.stat.abbr());
         facts.push(format!(
             "shoots arrows up to {range} tiles, steady to {steady}, +{stat}"
         ));
     }
-    if let Ok(p) = world.get::<&Projectile>(item) {
+    if let Some(p) = state.part::<Projectile>(item) {
         let (min, max, kinds) = (p.min, p.max, p.types.words(table));
         let breaks = p.break_bp / 100;
         facts.push(format!("hits for {min}-{max} {kinds}, {breaks}% to break"));
     }
-    if let Ok(q) = world.get::<&Quiver>(item) {
+    if let Some(q) = state.part::<Quiver>(item) {
         facts.push(format!("holds {} arrows", q.capacity));
     }
-    if let Ok(armor) = world.get::<&Armor>(item) {
+    if let Some(armor) = state.part::<Armor>(item) {
         let values: Vec<String> = table
             .ids()
             .filter_map(|kind| {
@@ -269,16 +270,16 @@ pub(crate) fn facts(state: &GameState, item: Entity) -> Vec<String> {
             facts.push(format!("armor: {}", values.join(", ")));
         }
     }
-    if let Ok(light) = world.get::<&Light>(item) {
+    if let Some(light) = state.part::<Light>(item) {
         facts.push(format!("lights {} tiles around", light.radius));
     }
-    if let Ok(note) = world.get::<&Note>(item) {
+    if let Some(note) = state.part::<Note>(item) {
         facts.push(note.0.clone());
     }
-    if world.satisfies::<&crate::entity::Offered>(item) {
+    if state.part::<crate::entity::Offered>(item).is_some() {
         facts.push("one of three: take it and the others are lost".to_string());
     }
-    if let Ok(salvage) = world.get::<&crate::entity::Salvage>(item) {
+    if let Some(salvage) = state.part::<crate::entity::Salvage>(item) {
         facts.push(format!(
             "take apart: {}",
             crate::craft::salvage_gives(state, &salvage)
@@ -288,17 +289,17 @@ pub(crate) fn facts(state: &GameState, item: Entity) -> Vec<String> {
 }
 
 /// A quiver's load or a launcher's nocked arrow, for display.
-fn note(world: &World, item: Entity) -> Option<String> {
-    if let Ok(quiver) = world.get::<&Quiver>(item) {
+fn note(reads: Reads<'_>, item: Entity) -> Option<String> {
+    if let Some(quiver) = reads.part::<Quiver>(item) {
         return Some(format!(
             "{}/{}",
-            holding::carried(world, item).len(),
+            holding::carried(reads, item).len(),
             quiver.capacity
         ));
     }
-    if world.satisfies::<&Launcher>(item) {
-        let arrow = holding::carried(world, item).into_iter().next()?;
-        let name = world.get::<&Name>(arrow).ok()?;
+    if reads.part::<Launcher>(item).is_some() {
+        let arrow = holding::carried(reads, item).into_iter().next()?;
+        let name = reads.part::<Name>(arrow)?;
         return Some(format!("nocked: {}", name.0));
     }
     None
@@ -308,31 +309,31 @@ impl ItemView {
     fn of(state: &GameState, item: Entity) -> Option<Self> {
         let world = &state.world;
         let book = state.blueprints.skills();
-        let name = world
-            .get::<&Name>(item)
-            .map_or_else(|_| "thing".to_string(), |n| n.0.clone());
-        let (glyph, fg) = world
-            .get::<&Appearance>(item)
+        let name = state
+            .part::<Name>(item)
+            .map_or_else(|| "thing".to_string(), |n| n.0.clone());
+        let (glyph, fg) = state
+            .part::<Appearance>(item)
             .map_or(('?', Rgb(200, 200, 200)), |look| (look.glyph, look.fg));
         // Panels agree with the map (ADR 0032).
         let fg = crate::phase::palette(state).world(fg);
         Some(Self {
-            item: ItemRef::of(world, item)?,
+            item: ItemRef::of(Reads::of(world), item)?,
             name,
             glyph,
             fg,
-            fits: world.get::<&Equippable>(item).ok().map(|e| e.part),
-            ammo: world.satisfies::<&Ammo>(item),
-            note: note(world, item),
-            lesson: world.satisfies::<&Lesson>(item)
-                || world.satisfies::<&crate::entity::Teaches>(item)
-                || world.satisfies::<&crate::entity::Memoir>(item)
-                || world.satisfies::<&crate::entity::Reveals>(item),
-            salvage: world.satisfies::<&crate::entity::Salvage>(item),
-            usable: world.satisfies::<&crate::entity::Descends>(item)
-                || world.satisfies::<&crate::entity::Hold>(item),
-            material: world.satisfies::<&crate::entity::Material>(item),
-            trains: skill::of_item(world, book, item)
+            fits: state.part::<Equippable>(item).map(|e| e.part),
+            ammo: state.part::<Ammo>(item).is_some(),
+            note: note(Reads::of(world), item),
+            lesson: state.part::<Lesson>(item).is_some()
+                || state.part::<crate::entity::Teaches>(item).is_some()
+                || state.part::<crate::entity::Memoir>(item).is_some()
+                || state.part::<crate::entity::Reveals>(item).is_some(),
+            salvage: state.part::<crate::entity::Salvage>(item).is_some(),
+            usable: state.part::<crate::entity::Descends>(item).is_some()
+                || state.part::<crate::entity::Hold>(item).is_some(),
+            material: state.part::<crate::entity::Material>(item).is_some(),
+            trains: skill::of_item(Reads::of(world), book, item)
                 .into_iter()
                 .filter_map(|id| book.get(id).map(|def| def.name.clone()))
                 .collect(),
@@ -362,10 +363,10 @@ pub struct PartView {
 /// The player's body parts in anatomy order, equipped or empty.
 pub fn equipment_view(state: &GameState) -> Vec<PartView> {
     let world = &state.world;
-    let Ok(body) = world.get::<&Body>(state.player) else {
+    let Some(body) = state.part::<Body>(state.player) else {
         return Vec::new();
     };
-    let worn = equipped(world, state.player);
+    let worn = equipped(Reads::of(world), state.player);
     (0..)
         .zip(&body.0)
         .map(|(index, part)| PartView {
@@ -460,9 +461,9 @@ pub fn hit_chance(state: &GameState, at: (i32, i32)) -> Option<HitChance> {
         .iter()
         .find(|&(other, pos, _)| other != player && (pos.x, pos.y) == at)
         .map(|(other, _, _)| other)?;
-    let mods = crate::combat::BlowMods::bump(&state.world, player);
+    let mods = crate::combat::BlowMods::bump(state.reads(), player);
     let (strike, _) =
-        crate::combat::blow_strike(&state.world, state.blueprints.skills(), player, &mods)?;
+        crate::combat::blow_strike(state.reads(), state.blueprints.skills(), player, &mods)?;
     let (odds, reasons) = crate::combat::odds_explained(state, &strike, player, target);
     Some(HitChance {
         percent: odds.hit_bp / 100,
@@ -487,26 +488,24 @@ pub fn outnumbered(state: &GameState) -> u32 {
 pub fn character_sheet(state: &GameState) -> CharacterSheet {
     let world = &state.world;
     let player = state.player;
-    let (health, max_health) = world
-        .get::<&Health>(player)
+    let (health, max_health) = state
+        .part::<Health>(player)
         .map_or((0, 0), |h| (h.current, h.max));
-    let armor = total_armor(world, player);
-    let strike = strike(world, state.blueprints.skills(), player);
+    let armor = total_armor(Reads::of(world), player);
+    let strike = strike(Reads::of(world), state.blueprints.skills(), player);
     CharacterSheet {
         health,
         max_health,
-        mana: spell::pool(world, player)
+        mana: spell::pool(Reads::of(world), player)
             .map(|(mana, rates)| (mana.current(rates, state.now), rates.max)),
-        mana_regen_ticks: spell::pool(world, player).map(|(_, rates)| rates.regen_ticks),
-        heat: world
-            .get::<&crate::entity::Heat>(player)
-            .ok()
+        mana_regen_ticks: spell::pool(Reads::of(world), player).map(|(_, rates)| rates.regen_ticks),
+        heat: state
+            .part::<crate::entity::Heat>(player)
             .map(|heat| (heat.current(state.now), heat.limit)),
-        heat_decay_ticks: world
-            .get::<&crate::entity::Heat>(player)
-            .ok()
+        heat_decay_ticks: state
+            .part::<crate::entity::Heat>(player)
             .map(|heat| heat.decay_ticks),
-        stats: world.get::<&Stats>(player).ok().map(|stats| *stats),
+        stats: state.part::<Stats>(player).map(|stats| *stats),
         armor,
         armor_marks: {
             let table = state.blueprints.damage_types();
@@ -521,11 +520,10 @@ pub fn character_sheet(state: &GameState) -> CharacterSheet {
         }),
         wielding: strike
             .and_then(|strike| strike.weapon)
-            .and_then(|weapon| world.get::<&Name>(weapon).ok().map(|name| name.0.clone())),
-        speed: world.get::<&Speed>(player).map_or(0, |speed| speed.0),
-        origin: world
-            .get::<&crate::entity::Origin>(player)
-            .ok()
+            .and_then(|weapon| state.part::<Name>(weapon).map(|name| name.0.clone())),
+        speed: state.part::<Speed>(player).map_or(0, |speed| speed.0),
+        origin: state
+            .part::<crate::entity::Origin>(player)
             .and_then(|origin| state.blueprints.origin(&origin.0))
             .map(|origin| origin.name.clone()),
     }
@@ -533,7 +531,7 @@ pub fn character_sheet(state: &GameState) -> CharacterSheet {
 
 pub(crate) fn carried(state: &GameState) -> Vec<Entity> {
     // Known styles are carried too (ADR 0019), but they are not things.
-    holding::carried(&state.world, state.player)
+    holding::carried(state.reads(), state.player)
         .into_iter()
         .filter(|&thing| !state.world.satisfies::<&Style>(thing))
         .collect()
@@ -543,7 +541,7 @@ pub(crate) fn carried(state: &GameState) -> Vec<Entity> {
 pub(crate) fn held(state: &GameState) -> Vec<Entity> {
     let mut held = carried(state);
     held.extend(
-        equipped(&state.world, state.player)
+        equipped(state.reads(), state.player)
             .into_iter()
             .map(|(item, _)| item),
     );
@@ -552,7 +550,7 @@ pub(crate) fn held(state: &GameState) -> Vec<Entity> {
 
 /// The spells the player knows, in the order they were learned.
 pub(crate) fn known_spells(state: &GameState) -> Vec<Entity> {
-    holding::attached(&state.world, state.player)
+    holding::attached(state.reads(), state.player)
         .into_iter()
         .filter(|&spell| state.world.satisfies::<&Spell>(spell))
         .collect()
@@ -612,10 +610,10 @@ pub fn spells(state: &GameState) -> Vec<SpellView> {
         .filter_map(|spell| {
             let (ready, blocked) = spell::inspect_cast(state, state.player, spell).ok()?;
             Some(SpellView {
-                spell: ItemRef::of(world, spell)?,
-                name: world
-                    .get::<&Name>(spell)
-                    .map_or_else(|_| "spell".to_string(), |name| name.0.clone()),
+                spell: ItemRef::of(Reads::of(world), spell)?,
+                name: state
+                    .part::<Name>(spell)
+                    .map_or_else(|| "spell".to_string(), |name| name.0.clone()),
                 range: ready.range,
                 shape: ready.area.map(|area| area.shape),
                 damage: ready.strike.map(Dice::range),
@@ -702,13 +700,13 @@ pub fn throwables(state: &GameState) -> Vec<ItemView> {
 }
 
 /// Armor of everything `entity` is and wears: its own plus its equipment.
-pub(crate) fn total_armor(world: &World, entity: Entity) -> Armor {
+pub(crate) fn total_armor(reads: Reads<'_>, entity: Entity) -> Armor {
     let armor_of = |thing| {
-        world
-            .get::<&Armor>(thing)
+        reads
+            .part::<Armor>(thing)
             .map_or(Armor::default(), |armor| *armor)
     };
-    equipped(world, entity)
+    equipped(reads, entity)
         .into_iter()
         .fold(armor_of(entity), |sum, (item, _)| sum.plus(armor_of(item)))
 }
@@ -763,7 +761,7 @@ mod tests {
         learned.set(archery, skill::xp_for(2));
         state.world.insert_one(player, learned).unwrap();
         let level = |state: &GameState, skills: &[SkillId]| {
-            skill::effective(&state.world, &book, player, skills)
+            skill::effective(state.reads(), &book, player, skills)
         };
         assert_eq!(
             level(&state, &[bow, archery, tag]),
@@ -783,7 +781,7 @@ mod tests {
             dir: crate::input::Dir::E,
         }));
         assert!(state.world.contains(goblin));
-        assert!(skill::xp(&state.world, player, tag) > 0);
+        assert!(skill::xp(state.reads(), player, tag) > 0);
         assert!(skills(&state).iter().all(|view| view.name != "Short bow"));
         assert!(skills(&state).iter().any(|view| view.name == "Bow"));
     }
@@ -906,7 +904,7 @@ mod tests {
             .make(&mut state);
         take_turn(&mut state, PlayerAction::PickUp);
         for item in [blade, mail] {
-            let item = ItemRef::of(&state.world, item).unwrap();
+            let item = ItemRef::of(state.reads(), item).unwrap();
             take_turn(&mut state, PlayerAction::Equip { item, part: None });
         }
 
@@ -921,7 +919,7 @@ mod tests {
     fn dropping_an_item_ref_you_do_not_carry_is_refused() {
         let mut state = bare_state();
         let knife = knife_at(&mut state, 3, 3);
-        let item = ItemRef::of(&state.world, knife).unwrap();
+        let item = ItemRef::of(state.reads(), knife).unwrap();
         let start = state.now;
         take_turn(&mut state, PlayerAction::Drop(item));
         assert_eq!(state.now, start);

@@ -18,7 +18,7 @@ impl GameState {
     }
 
     fn quivers_of(&self, holder: hecs::Entity) -> Vec<hecs::Entity> {
-        crate::equipment::equipped(&self.world, holder)
+        crate::equipment::equipped(self.reads(), holder)
             .into_iter()
             .map(|(item, _)| item)
             .filter(|&item| self.world.satisfies::<&Quiver>(item))

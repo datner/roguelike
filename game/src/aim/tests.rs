@@ -14,7 +14,7 @@ fn knife(state: &mut GameState) -> Shot {
         .item()
         .carried_by(state.player)
         .make(state);
-    Shot::Throw(ItemRef::of(&state.world, item).unwrap())
+    Shot::Throw(ItemRef::of(state.reads(), item).unwrap())
 }
 
 fn goblin(state: &mut GameState, x: i32, y: i32) -> Entity {
@@ -102,7 +102,7 @@ fn pressing_fire_aims_nocks_or_explains() {
     assert_eq!(fire_step(&state), FireStep::Cannot("You have no arrows."));
 
     let loose = arrow().carried_by(state.player).make(&mut state);
-    let loose = ItemRef::of(&state.world, loose).unwrap();
+    let loose = ItemRef::of(state.reads(), loose).unwrap();
     assert_eq!(fire_step(&state), FireStep::Nock(loose));
 
     thing("quiver")
@@ -222,14 +222,17 @@ fn firebolt(state: &mut GameState) -> (Entity, Shot) {
         .spell_damage(4, 4)
         .attached_to(state.player)
         .make(state);
-    (spell, Shot::Cast(ItemRef::of(&state.world, spell).unwrap()))
+    (
+        spell,
+        Shot::Cast(ItemRef::of(state.reads(), spell).unwrap()),
+    )
 }
 
 #[test]
 fn a_cast_aim_agrees_with_the_cast_and_armor_does_not_count() {
     let mut state = bare_state();
     let (spell, shot) = firebolt(&mut state);
-    let spell = ItemRef::of(&state.world, spell).unwrap();
+    let spell = ItemRef::of(state.reads(), spell).unwrap();
     let near = thing("goblin")
         .at(3, 1)
         .health(10)
@@ -282,7 +285,7 @@ fn an_area_aim_shows_the_ground_and_how_many_it_catches() {
             falloff: 0,
         },
     );
-    let shot = Shot::Cast(ItemRef::of(&state.world, bolt).unwrap());
+    let shot = Shot::Cast(ItemRef::of(state.reads(), bolt).unwrap());
     goblin(&mut state, 5, 1);
     goblin(&mut state, 6, 2);
     goblin(&mut state, 8, 1);

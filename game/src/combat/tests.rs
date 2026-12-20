@@ -34,7 +34,7 @@ fn knife() -> Spawn {
 fn bare_hands_add_strength_to_natural_melee() {
     let mut state = bare_state();
     let strong = fighter(&mut state, 20, 10);
-    let strike = strike(&state.world, state.blueprints.skills(), strong).unwrap();
+    let strike = strike(state.reads(), state.blueprints.skills(), strong).unwrap();
     assert_eq!((strike.range(), strike.weapon), ((4, 6), None));
 }
 
@@ -44,11 +44,11 @@ fn an_equipped_weapon_replaces_natural_melee_and_uses_its_stat() {
     let nimble = fighter(&mut state, 10, 20);
     let blade = knife().equipped_on(nimble, 2).make(&mut state);
 
-    let strike = strike(&state.world, state.blueprints.skills(), nimble).unwrap();
+    let strike = strike(state.reads(), state.blueprints.skills(), nimble).unwrap();
     assert_eq!((strike.range(), strike.weapon), ((3, 5), Some(blade)));
     let mut rng = state.rngs.combat.clone();
     for _ in 0..50 {
-        let damage = roll_melee(&state.world, state.blueprints.skills(), &mut rng, nimble)
+        let damage = roll_melee(state.reads(), state.blueprints.skills(), &mut rng, nimble)
             .unwrap()
             .amount;
         assert!((3..=5).contains(&damage), "{damage}");
@@ -61,7 +61,7 @@ fn a_carried_weapon_is_not_used() {
     let fighter = fighter(&mut state, 16, 20);
     knife().carried_by(fighter).make(&mut state);
     assert_eq!(
-        strike(&state.world, state.blueprints.skills(), fighter)
+        strike(state.reads(), state.blueprints.skills(), fighter)
             .unwrap()
             .weapon,
         None
@@ -73,14 +73,15 @@ fn a_weak_hit_never_heals() {
     let mut state = bare_state();
     let feeble = fighter(&mut state, 4, 16);
     assert_eq!(
-        strike(&state.world, state.blueprints.skills(), feeble)
+        strike(state.reads(), state.blueprints.skills(), feeble)
             .unwrap()
             .range(),
         (0, 0)
     );
     let mut rng = state.rngs.combat.clone();
     assert_eq!(
-        roll_melee(&state.world, state.blueprints.skills(), &mut rng, feeble).map(|hit| hit.amount),
+        roll_melee(state.reads(), state.blueprints.skills(), &mut rng, feeble)
+            .map(|hit| hit.amount),
         Some(0)
     );
 }
@@ -124,7 +125,7 @@ fn player_hits(state: &mut GameState, target: Entity) {
 }
 
 fn bleeds(state: &GameState, entity: Entity) -> usize {
-    crate::holding::attached(&state.world, entity)
+    crate::holding::attached(state.reads(), entity)
         .into_iter()
         .filter(|&attached| state.world.satisfies::<&Bleeding>(attached))
         .count()
@@ -404,7 +405,7 @@ fn bare_hands_are_blunt_and_a_weapon_brings_its_own_kinds() {
     let mut state = bare_state();
     let brawler = fighter(&mut state, 16, 16);
     assert_eq!(
-        strike(&state.world, state.blueprints.skills(), brawler)
+        strike(state.reads(), state.blueprints.skills(), brawler)
             .unwrap()
             .types,
         DamageTypes::of(&[BLUNT])
@@ -419,7 +420,7 @@ fn bare_hands_are_blunt_and_a_weapon_brings_its_own_kinds() {
         .equipped_on(brawler, 2)
         .make(&mut state);
     assert_eq!(
-        strike(&state.world, state.blueprints.skills(), brawler)
+        strike(state.reads(), state.blueprints.skills(), brawler)
             .unwrap()
             .types,
         DamageTypes::of(&[SLASHING, PIERCING])

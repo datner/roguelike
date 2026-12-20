@@ -5,19 +5,20 @@
 use hecs::{Entity, World};
 
 use crate::entity::{Attachments, EquippedOn, Inventory};
+use crate::state::Reads;
 
 /// What `owner` has attached, in attachment order.
-pub(crate) fn attached(world: &World, owner: Entity) -> Vec<Entity> {
-    world
-        .get::<&Attachments>(owner)
+pub(crate) fn attached(reads: Reads<'_>, owner: Entity) -> Vec<Entity> {
+    reads
+        .part::<Attachments>(owner)
         .map(|attachments| attachments.0.clone())
         .unwrap_or_default()
 }
 
 /// What `owner` carries, in the order it was stowed.
-pub(crate) fn carried(world: &World, owner: Entity) -> Vec<Entity> {
-    world
-        .get::<&Inventory>(owner)
+pub(crate) fn carried(reads: Reads<'_>, owner: Entity) -> Vec<Entity> {
+    reads
+        .part::<Inventory>(owner)
         .map(|inventory| inventory.0.clone())
         .unwrap_or_default()
 }

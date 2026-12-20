@@ -156,7 +156,7 @@ pub(crate) fn resolve(
 }
 
 pub(crate) fn met(state: &GameState, learner: Entity, (skill, level): (SkillId, u32)) -> bool {
-    skill::level(skill::xp(&state.world, learner, skill)) >= level
+    skill::level(skill::xp(state.reads(), learner, skill)) >= level
 }
 
 /// Whether the player is on a dive in the phase `key`.
@@ -210,7 +210,7 @@ pub(crate) fn holds(state: &GameState, learner: Entity, granted: &Granted) -> bo
         }
     };
     let noun = state.blueprints.by_id(grants).and_then(|bp| bp.noun());
-    if noun.is_some_and(|noun| crate::technique::knows(&state.world, learner, noun)) {
+    if noun.is_some_and(|noun| crate::technique::knows(state.reads(), learner, noun)) {
         return true;
     }
     let made = |thing: Entity| {
@@ -218,9 +218,9 @@ pub(crate) fn holds(state: &GameState, learner: Entity, granted: &Granted) -> bo
             .part::<crate::entity::Made>(thing)
             .is_some_and(|made| state.blueprints.id(&made.0) == Some(grants))
     };
-    crate::style::known(&state.world, learner)
+    crate::style::known(state.reads(), learner)
         .into_iter()
-        .chain(holding::attached(&state.world, learner))
+        .chain(holding::attached(state.reads(), learner))
         .any(made)
 }
 
@@ -232,7 +232,7 @@ pub(crate) fn bestow(state: &mut GameState, learner: Entity, name: &str, granted
         Granted::Blueprint { id, carried } => (id, carried),
         Granted::Recipe(recipe) => {
             crate::craft::learn(state, learner, &recipe);
-            let message = Subject::of(&state.world, learner).sentence("discover", name);
+            let message = Subject::of(state.reads(), learner).sentence("discover", name);
             state
                 .log
                 .push_kind(format!("Inspiration. {message}"), LineKind::Growth);
@@ -251,7 +251,7 @@ pub(crate) fn bestow(state: &mut GameState, learner: Entity, name: &str, granted
     let Ok(made) = state.spawn(spawn) else {
         return;
     };
-    let message = Subject::of(&state.world, learner).sentence("discover", name);
+    let message = Subject::of(state.reads(), learner).sentence("discover", name);
     state
         .log
         .push_kind(format!("Inspiration. {message}"), LineKind::Growth);
@@ -368,11 +368,11 @@ pub struct ProficiencyView {
 
 /// The proficiencies the player has.
 pub fn proficiencies(state: &GameState) -> Vec<ProficiencyView> {
-    holding::attached(&state.world, state.player)
+    holding::attached(state.reads(), state.player)
         .into_iter()
         .filter(|&thing| state.world.satisfies::<&Proficiency>(thing))
         .map(|thing| {
-            let name = Subject::of(&state.world, thing)
+            let name = Subject::of(state.reads(), thing)
                 .noun()
                 .trim_start_matches("the ")
                 .to_string();
@@ -462,7 +462,7 @@ mod tests {
         assert_eq!(last_log(&state), "Inspiration. You discover Bow dancing.");
         let player = state.player;
         assert!(
-            crate::style::known(&state.world, player)
+            crate::style::known(state.reads(), player)
                 .into_iter()
                 .any(
                     |style| state.world.get::<&crate::entity::Name>(style).unwrap().0
@@ -479,7 +479,7 @@ mod tests {
         state.spawn(Spawn::id(id).carried_by(player)).unwrap();
         let before = state.log.len();
         train_once(&mut state);
-        let styles = crate::style::known(&state.world, player);
+        let styles = crate::style::known(state.reads(), player);
         assert_eq!(styles.len(), 1, "one style, not two");
         assert!(made(&state, player).contains(&"Bow dancing".to_string()));
         assert!(
@@ -500,7 +500,7 @@ mod tests {
             .make(&mut state);
         state.give(player, crate::entity::Melee { min: 1, max: 1 });
         let strike = |state: &GameState, who| {
-            combat::strike(&state.world, state.blueprints.skills(), who).unwrap()
+            combat::strike(state.reads(), state.blueprints.skills(), who).unwrap()
         };
         let defending = combat::odds(&state, &strike(&state, goblin), goblin, player);
         assert_eq!(

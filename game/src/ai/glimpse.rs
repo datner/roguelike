@@ -9,6 +9,7 @@ use crate::entity::{Dead, Dozing, Glimpse, Health, Hostile, Position, Quarry, Re
 use crate::fov;
 use crate::side;
 use crate::state::GameState;
+use crate::state::Reads;
 
 /// How many creatures go to a glimpse at a time, the nearest by path (ties on
 /// `SpawnSeq`); the rest keep to what they were doing. [Claude] draft
@@ -24,31 +25,31 @@ pub(super) fn glimpsed(
     me: Position,
 ) -> Option<(Reaction, Position)> {
     let world = &state.world;
-    let glimpse = *world.get::<&Glimpse>(actor).ok()?;
+    let glimpse = *state.part::<Glimpse>(actor)?;
     if glimpse.react == Reaction::Ignore
-        || !world.satisfies::<&Hostile>(actor)
-        || world.satisfies::<&Dozing>(actor)
-        || world.satisfies::<&Quarry>(actor)
+        || !state.part::<Hostile>(actor).is_some()
+        || state.part::<Dozing>(actor).is_some()
+        || state.part::<Quarry>(actor).is_some()
     {
         return None;
     }
     if glimpse.kin_lights
         && fellows(state, actor)
             .into_iter()
-            .any(|(kin, _)| fov::held(world, kin).is_some())
+            .any(|(kin, _)| fov::held(Reads::of(world), kin).is_some())
     {
         return None;
     }
     let sight = state.sight();
-    let far = fov::eyes(world, actor).far;
-    world
-        .query::<(Entity, &Position, &SpawnSeq)>()
+    let far = fov::eyes(Reads::of(world), actor).far;
+    state
+        .select::<(Entity, &Position, &SpawnSeq)>()
         .with::<&Health>()
         .without::<&Dead>()
         .iter()
         .filter(|&(other, &at, _)| {
             other != actor
-                && side::enemies(world, actor, other)
+                && side::enemies(Reads::of(world), actor, other)
                 && sight.lit.get(at.x, at.y) == Some(&true)
                 && fov::within(me, at, far)
                 && !fov::in_grass_beyond(sight.map, at, Some(me))
@@ -64,9 +65,8 @@ pub(super) fn glimpsed(
 /// `GLIMPSE_AT_ONCE` creatures that go to look: those that `Approach`, nearest
 /// by path to their light, ties on `SpawnSeq`.
 pub(super) fn goes(state: &GameState, actor: Entity) -> bool {
-    let world = &state.world;
-    let mut going: Vec<(i32, SpawnSeq, Entity)> = world
-        .query::<(Entity, &Position, &SpawnSeq)>()
+    let mut going: Vec<(i32, SpawnSeq, Entity)> = state
+        .select::<(Entity, &Position, &SpawnSeq)>()
         .with::<(&Hostile, &Health)>()
         .without::<&Dead>()
         .iter()

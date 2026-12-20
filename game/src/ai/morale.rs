@@ -12,17 +12,17 @@ use crate::grammar::Subject;
 use crate::side;
 use crate::sleep::RALLY_RADIUS;
 use crate::state::GameState;
+use crate::state::Reads;
 use crate::verbs::ApplyEffect;
 
 /// Below its morale: hurt past the point where it would rather not fight. A
 /// creature that has steadied is shaken only below `again_below`.
 fn shaken(state: &GameState, actor: Entity) -> bool {
-    let world = &state.world;
-    let (Ok(morale), Ok(health)) = (world.get::<&Morale>(actor), world.get::<&Health>(actor))
+    let (Some(morale), Some(health)) = (state.part::<Morale>(actor), state.part::<Health>(actor))
     else {
         return false;
     };
-    let below = if world.satisfies::<&Steadied>(actor) {
+    let below = if state.part::<Steadied>(actor).is_some() {
         morale.again_below
     } else {
         morale.flee_below
@@ -50,19 +50,19 @@ pub(super) fn threat_of(state: &GameState, actor: Entity, me: Position) -> Optio
 /// the threat to reach them. Ties go to the earlier `SpawnSeq`.
 pub(super) fn rally_target(state: &GameState, actor: Entity, me: Position) -> Option<(i32, i32)> {
     let world = &state.world;
-    if !world.satisfies::<&Rallies>(actor) {
+    if !state.part::<Rallies>(actor).is_some() {
         return None;
     }
     let gap = chebyshev(me, threat_of(state, actor, me)?);
     let reach = reach(state, actor, me);
-    let side = side::side(world, actor);
-    world
-        .query::<(Entity, &Position, &SpawnSeq)>()
+    let side = side::side(Reads::of(world), actor);
+    state
+        .select::<(Entity, &Position, &SpawnSeq)>()
         .with::<&Health>()
         .without::<&Dead>()
         .without::<&Fleeing>()
         .iter()
-        .filter(|&(other, _, _)| other != actor && side::side(world, other) == side)
+        .filter(|&(other, _, _)| other != actor && side::side(Reads::of(world), other) == side)
         .filter_map(|(_, at, seq)| {
             let walk = *reach.dist.get(at.x, at.y)?;
             (walk > 0 && walk <= RALLY_RADIUS && chebyshev(me, *at) < gap)
@@ -99,17 +99,16 @@ fn cornered(state: &GameState, actor: Entity) -> bool {
 /// `Morale.calm` steadies (`Steady`). Timestamps against `state.now`, never
 /// a countdown (ADR 0006). `None` when nothing changes.
 pub(crate) fn morale(state: &GameState, actor: Entity) -> Option<Command> {
-    let world = &state.world;
-    if !world.satisfies::<&Hostile>(actor) && !world.satisfies::<&Summoned>(actor)
-        || world.satisfies::<&Dozing>(actor)
+    if !state.part::<Hostile>(actor).is_some() && !state.part::<Summoned>(actor).is_some()
+        || state.part::<Dozing>(actor).is_some()
     {
         return None;
     }
-    let calm = world.get::<&Morale>(actor).ok().map(|morale| morale.calm)?;
-    let me = world.get::<&Position>(actor).ok().map(|p| *p)?;
+    let calm = state.part::<Morale>(actor).map(|morale| morale.calm)?;
+    let me = state.part::<Position>(actor).map(|p| *p)?;
     let enemy = nearest_enemy(state, actor, me);
     let perceived = enemy.is_some();
-    match world.get::<&Fleeing>(actor).ok().map(|fleeing| *fleeing) {
+    match state.part::<Fleeing>(actor).map(|fleeing| *fleeing) {
         // No step gets farther from the enemy at its elbow: it turns on it.
         Some(_) if cornered(state, actor) => Some(Command::Stand(actor)),
         // It has reached the kin it ran for.
@@ -122,7 +121,7 @@ pub(crate) fn morale(state: &GameState, actor: Entity) -> Option<Command> {
         Some(fleeing) => {
             (state.now >= fleeing.chased.after(calm)).then_some(Command::Steady(actor))
         }
-        None => (shaken(state, actor) && (perceived || world.satisfies::<&Quarry>(actor)))
+        None => (shaken(state, actor) && (perceived || state.part::<Quarry>(actor).is_some()))
             .then_some(Command::Break(actor)),
     }
 }
@@ -141,7 +140,7 @@ pub(crate) fn break_off(state: &mut GameState, actor: Entity) {
         },
     );
     if in_view(&state.sight(), actor) {
-        let line = Subject::of(&state.world, actor).sentence("run", "");
+        let line = Subject::of(state.reads(), actor).sentence("run", "");
         state.log.push(line);
     }
 }
@@ -176,9 +175,9 @@ pub(crate) fn stand(state: &mut GameState, actor: Entity) {
     if let Some((foe, _)) = foe
         && in_view(&state.sight(), actor)
     {
-        let whom = Subject::of(&state.world, foe);
+        let whom = Subject::of(state.reads(), foe);
         let line =
-            Subject::of(&state.world, actor).sentence("turn", &format!("on {}", whom.noun()));
+            Subject::of(state.reads(), actor).sentence("turn", &format!("on {}", whom.noun()));
         state.log.push(line);
     }
 }
@@ -202,9 +201,9 @@ pub(crate) fn rally(state: &mut GameState, actor: Entity) {
         return;
     };
     let world = &state.world;
-    let side = side::side(world, actor);
-    let mut allies: Vec<(SpawnSeq, Entity)> = world
-        .query::<(Entity, &Position, &SpawnSeq)>()
+    let side = side::side(Reads::of(world), actor);
+    let mut allies: Vec<(SpawnSeq, Entity)> = state
+        .select::<(Entity, &Position, &SpawnSeq)>()
         .with::<&Health>()
         .without::<&Dead>()
         .without::<&Fleeing>()
@@ -213,7 +212,7 @@ pub(crate) fn rally(state: &mut GameState, actor: Entity) {
         .filter(|&(other, pos, _)| {
             other != actor
                 && chebyshev(me, *pos) <= crate::sleep::ALARM_RADIUS
-                && side::side(world, other) == side
+                && side::side(Reads::of(world), other) == side
         })
         .map(|(other, _, seq)| (*seq, other))
         .collect();
@@ -241,7 +240,7 @@ pub(crate) fn steady(state: &mut GameState, actor: Entity) {
     }
     state.give(actor, Steadied);
     if in_view(&state.sight(), actor) {
-        let line = Subject::of(&state.world, actor).sentence("steady", "");
+        let line = Subject::of(state.reads(), actor).sentence("steady", "");
         state.log.push(line);
     }
 }

@@ -10,7 +10,7 @@ use hecs::{Entity, World};
 use crate::entity::{Appearance, Eyes, Item, Light, Position, SpawnSeq};
 use crate::equipment;
 use crate::map::{Grid, Map, Tile};
-use crate::state::GameState;
+use crate::state::{GameState, Reads};
 
 /// Sight radius in tiles. A tile is in range when its squared distance from
 /// the viewer is at most `RADIUS²`, so the view is a circle, not a square.
@@ -21,9 +21,9 @@ pub const RADIUS: i32 = 8;
 pub const FAR: i32 = 20;
 
 /// `who`'s eyes, or the plain creature's for one built without them.
-pub(crate) fn eyes(world: &World, who: Entity) -> Eyes {
-    world
-        .get::<&Eyes>(who)
+pub(crate) fn eyes(reads: Reads<'_>, who: Entity) -> Eyes {
+    reads
+        .part::<Eyes>(who)
         .map(|eyes| *eyes)
         .unwrap_or_default()
 }
@@ -50,29 +50,29 @@ pub(crate) struct Sight<'a> {
 }
 
 /// The brightest light `holder` has equipped, if any.
-pub(crate) fn held_light(world: &World, holder: Entity) -> Option<Light> {
-    held(world, holder).map(|(light, _)| light)
+pub(crate) fn held_light(reads: Reads<'_>, holder: Entity) -> Option<Light> {
+    held(reads, holder).map(|(light, _)| light)
 }
 
 /// The brightest light `holder` has equipped, doused or not: the one
 /// `verbs::Douse` puts out or lights.
-pub(crate) fn light_item(world: &World, holder: Entity) -> Option<Entity> {
-    equipment::equipped(world, holder)
+pub(crate) fn light_item(reads: Reads<'_>, holder: Entity) -> Option<Entity> {
+    equipment::equipped(reads, holder)
         .into_iter()
-        .filter_map(|(item, _)| Some((item, world.get::<&Light>(item).ok()?.radius)))
+        .filter_map(|(item, _)| Some((item, reads.part::<Light>(item)?.radius)))
         .max_by_key(|&(_, radius)| radius)
         .map(|(item, _)| item)
 }
 
 /// The brightest lit light `holder` has equipped and whether it burns
 /// `Steady`. A doused light is skipped: it lights nothing.
-pub(crate) fn held(world: &World, holder: Entity) -> Option<(Light, bool)> {
-    equipment::equipped(world, holder)
+pub(crate) fn held(reads: Reads<'_>, holder: Entity) -> Option<(Light, bool)> {
+    equipment::equipped(reads, holder)
         .into_iter()
-        .filter(|&(item, _)| !world.satisfies::<&crate::entity::Doused>(item))
+        .filter(|&(item, _)| !reads.part::<crate::entity::Doused>(item).is_some())
         .filter_map(|(item, _)| {
-            let light = *world.get::<&Light>(item).ok()?;
-            Some((light, world.satisfies::<&crate::entity::Steady>(item)))
+            let light = *reads.part::<Light>(item)?;
+            Some((light, reads.part::<crate::entity::Steady>(item).is_some()))
         })
         .max_by_key(|(light, _)| light.radius)
 }
@@ -80,8 +80,8 @@ pub(crate) fn held(world: &World, holder: Entity) -> Option<(Light, bool)> {
 /// How far round them the player sees the ground: the reach of the light
 /// they hold, else their dark sight. What explore guesses a step will show.
 pub(crate) fn sight_radius(state: &GameState) -> i32 {
-    let dark = eyes(&state.world, state.player).dark;
-    held_light(&state.world, state.player).map_or(dark, |light| light.radius.max(dark))
+    let dark = eyes(state.reads(), state.player).dark;
+    held_light(state.reads(), state.player).map_or(dark, |light| light.radius.max(dark))
 }
 
 /// Recomputes the player's line (`los`), the lit tiles (`lit`) and from them
@@ -117,7 +117,7 @@ pub(crate) fn update(state: &mut GameState) {
         }
     }
     state.memory.lit = lit;
-    let eyes = eyes(&state.world, state.player);
+    let eyes = eyes(state.reads(), state.player);
     let mut visible = Grid::new(width, height, false);
     for y in 0..height {
         for x in 0..width {

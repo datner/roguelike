@@ -1115,7 +1115,7 @@ mod tests {
         crate::holding::stow(&mut state.world, bow, nocked);
 
         let loaded = reload(&state, test_blueprints());
-        let worn = crate::equipment::equipped(&loaded.world, loaded.player);
+        let worn = crate::equipment::equipped(loaded.reads(), loaded.player);
         let find = |has: fn(&hecs::World, hecs::Entity) -> bool| {
             worn.iter()
                 .map(|&(item, _)| item)
@@ -1123,8 +1123,8 @@ mod tests {
         };
         let bow = find(|w, e| w.satisfies::<&Launcher>(e)).unwrap();
         let quiver = find(|w, e| w.satisfies::<&Quiver>(e)).unwrap();
-        assert_eq!(crate::holding::carried(&loaded.world, quiver).len(), 2);
-        let nocked = crate::holding::carried(&loaded.world, bow);
+        assert_eq!(crate::holding::carried(loaded.reads(), quiver).len(), 2);
+        let nocked = crate::holding::carried(loaded.reads(), bow);
         assert_eq!(nocked.len(), 1);
         assert!(loaded.world.satisfies::<&Ammo>(nocked[0]));
         assert_eq!(
@@ -1220,7 +1220,7 @@ mod tests {
             .make(&mut state);
 
         let loaded = reload(&state, test_blueprints());
-        let known = crate::technique::known(&loaded.world, loaded.player);
+        let known = crate::technique::known(loaded.reads(), loaded.player);
         assert_eq!(known.len(), 1);
         assert_eq!(
             *loaded.world.get::<&Technique>(known[0]).unwrap(),
@@ -1264,13 +1264,13 @@ mod tests {
             .make(&mut state);
 
         let loaded = reload(&state, test_blueprints());
-        let known = crate::style::known(&loaded.world, loaded.player);
+        let known = crate::style::known(loaded.reads(), loaded.player);
         assert_eq!(known.len(), 2);
         for thing in known {
             assert_eq!(*loaded.world.get::<&Style>(thing).unwrap(), style);
         }
         assert_eq!(
-            crate::style::followed(&loaded.world, loaded.player).len(),
+            crate::style::followed(loaded.reads(), loaded.player).len(),
             1
         );
         assert_eq!(to_ron(&loaded).unwrap(), to_ron(&state).unwrap());
@@ -1291,7 +1291,7 @@ mod tests {
         state.give(player, Attuned(vec!["firebolt".into()]));
 
         let loaded = reload(&state, test_blueprints());
-        let manual = crate::holding::carried(&loaded.world, loaded.player)[0];
+        let manual = crate::holding::carried(loaded.reads(), loaded.player)[0];
         assert_eq!(
             *loaded.world.get::<&Lesson>(manual).unwrap(),
             Lesson(vec![(dagger, 150)])
@@ -1327,7 +1327,7 @@ mod tests {
             *loaded.world.get::<&Discovered>(player).unwrap(),
             Discovered(vec!["Footwork".into()])
         );
-        let footwork = crate::holding::attached(&loaded.world, player)[0];
+        let footwork = crate::holding::attached(loaded.reads(), player)[0];
         assert!(loaded.world.satisfies::<&Proficiency>(footwork));
         assert_eq!(
             *loaded.world.get::<&Footwork>(footwork).unwrap(),
@@ -1350,7 +1350,7 @@ mod tests {
             .make(&mut state);
 
         let loaded = reload(&state, test_blueprints());
-        let worn = crate::equipment::equipped(&loaded.world, loaded.player);
+        let worn = crate::equipment::equipped(loaded.reads(), loaded.player);
         let has = |part| worn.iter().find(|&&(_, on)| on == part).unwrap().0;
         assert_eq!(*loaded.world.get::<&Graze>(has(2)).unwrap(), Graze(4_000));
         assert_eq!(
@@ -1395,7 +1395,7 @@ mod tests {
             *loaded.world.get::<&Familiarity>(player).unwrap(),
             familiarity
         );
-        let (knife, _) = crate::equipment::equipped(&loaded.world, player)[0];
+        let (knife, _) = crate::equipment::equipped(loaded.reads(), player)[0];
         assert_eq!(
             *loaded.world.get::<&Trains>(knife).unwrap(),
             Trains(vec![dagger])
@@ -1440,7 +1440,7 @@ mod tests {
         let before = *state.part::<Throwable>(dagger).unwrap();
 
         let loaded = reload(&state, test_blueprints());
-        let carried = crate::holding::carried(&loaded.world, loaded.player);
+        let carried = crate::holding::carried(loaded.reads(), loaded.player);
         assert_eq!(*loaded.world.get::<&Throwable>(carried[0]).unwrap(), before);
     }
 
@@ -1513,7 +1513,7 @@ mod tests {
             .next()
             .unwrap();
         assert_eq!(summoned.owner, loaded.player);
-        let bound = crate::holding::attached(&loaded.world, wolf)
+        let bound = crate::holding::attached(loaded.reads(), wolf)
             .into_iter()
             .any(|effect| loaded.world.satisfies::<(&Binding, &Timed)>(effect));
         assert!(bound);
@@ -1570,7 +1570,7 @@ mod tests {
         state.now = state.now.after(250);
 
         let loaded = reload(&state, test_blueprints());
-        let (mana, rates) = crate::spell::pool(&loaded.world, loaded.player).unwrap();
+        let (mana, rates) = crate::spell::pool(loaded.reads(), loaded.player).unwrap();
         assert_eq!(
             *loaded.world.get::<&ManaCasting>(loaded.player).unwrap(),
             rule
@@ -1650,7 +1650,7 @@ mod tests {
         let mut resumed = reload(&state, test_blueprints());
 
         let goblin_entity = goblin(&resumed).unwrap();
-        let carried = crate::holding::attached(&resumed.world, goblin_entity);
+        let carried = crate::holding::attached(resumed.reads(), goblin_entity);
         assert_eq!(carried.len(), 2);
         assert!(resumed.world.satisfies::<&Armor>(carried[0]));
         let bleed = carried[1];

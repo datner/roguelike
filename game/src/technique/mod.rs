@@ -11,11 +11,11 @@ mod ready;
 mod shove;
 mod view;
 
-use hecs::{Entity, World};
+use hecs::Entity;
 
 use crate::entity::{Name, Position, Technique};
 use crate::holding;
-use crate::state::GameState;
+use crate::state::{GameState, Reads};
 
 pub use defs::{ComboDef, NeedDef, RiderDef, StyleBonusDef, TechniqueDef};
 pub(crate) use defs::{Missing, Names};
@@ -74,26 +74,26 @@ use crate::{
 };
 
 /// The techniques `creature` knows, in the order it learned them.
-pub(crate) fn known(world: &World, creature: Entity) -> Vec<Entity> {
-    holding::attached(world, creature)
+pub(crate) fn known(reads: Reads<'_>, creature: Entity) -> Vec<Entity> {
+    holding::attached(reads, creature)
         .into_iter()
-        .filter(|&thing| world.satisfies::<&Technique>(thing))
+        .filter(|&thing| reads.part::<Technique>(thing).is_some())
         .collect()
 }
 
 /// Whether `creature` knows a technique called `name` (its bare noun).
-pub(crate) fn knows(world: &World, creature: Entity, name: &str) -> bool {
-    known(world, creature).into_iter().any(|technique| {
-        world
-            .get::<&Name>(technique)
-            .is_ok_and(|known| known.0 == name)
+pub(crate) fn knows(reads: Reads<'_>, creature: Entity, name: &str) -> bool {
+    known(reads, creature).into_iter().any(|technique| {
+        reads
+            .part::<Name>(technique)
+            .is_some_and(|known| known.0 == name)
     })
 }
 
-pub(crate) fn name(world: &World, technique: Entity) -> String {
-    world
-        .get::<&Name>(technique)
-        .map_or_else(|_| "technique".to_string(), |name| name.0.clone())
+pub(crate) fn name(reads: Reads<'_>, technique: Entity) -> String {
+    reads
+        .part::<Name>(technique)
+        .map_or_else(|| "technique".to_string(), |name| name.0.clone())
 }
 
 /// Why the player's step in `dir` deserves a second thought: it ends on a

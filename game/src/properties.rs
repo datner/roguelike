@@ -16,6 +16,7 @@ use crate::input::{Dir, PlayerAction};
 use crate::map::Tile;
 use crate::save::{from_ron, to_ron};
 use crate::state::GameState;
+use crate::state::Reads;
 use crate::time::take_turn;
 
 /// One thing the player does, resolved against the state it is done in:
@@ -129,7 +130,7 @@ fn craft(state: &GameState, act: &Act) -> Option<(u32, [Option<hecs::Entity>; MA
     let recipe = u32::try_from(recipe % recipes.max(1))
         .ok()
         .filter(|_| recipes > 0)?;
-    let carried = crate::holding::carried(&state.world, state.player);
+    let carried = crate::holding::carried(state.reads(), state.player);
     let mut chosen = [None; MAX_SLOTS];
     chosen[0] = pick.and_then(|i| pick_one(&carried, i));
     Some((recipe, chosen))
@@ -165,16 +166,16 @@ fn action(state: &GameState, act: &Act) -> PlayerAction {
         Act::Close => PlayerAction::Close,
         Act::Sprint => PlayerAction::Sprint,
         Act::Salvage(thing) => {
-            let carried = crate::holding::carried(&state.world, state.player);
-            match pick_one(&carried, thing).and_then(|t| crate::view::ItemRef::of(&state.world, t))
+            let carried = crate::holding::carried(state.reads(), state.player);
+            match pick_one(&carried, thing).and_then(|t| crate::view::ItemRef::of(state.reads(), t))
             {
                 Some(item) => PlayerAction::Salvage(item),
                 None => PlayerAction::Wait,
             }
         }
         Act::Use(thing) => {
-            let carried = crate::holding::carried(&state.world, state.player);
-            match pick_one(&carried, thing).and_then(|t| crate::view::ItemRef::of(&state.world, t))
+            let carried = crate::holding::carried(state.reads(), state.player);
+            match pick_one(&carried, thing).and_then(|t| crate::view::ItemRef::of(state.reads(), t))
             {
                 Some(item) => PlayerAction::Use(item),
                 None => PlayerAction::Wait,
@@ -416,7 +417,7 @@ proptest! {
             return Ok(());
         };
         let spot = Position { x: player.x + dx, y: player.y + dy };
-        let taken = crate::spell::occupied(&state.world, (spot.x, spot.y));
+        let taken = crate::spell::occupied(state.reads(), (spot.x, spot.y));
         if !Tile::is_open(state.map.get(spot.x, spot.y)) || taken {
             return Ok(());
         }
@@ -486,10 +487,10 @@ proptest! {
             ) => {}
             (K::Strikes, Command::Move(..)) => {}
             (K::Technique, Command::Perform(crate::technique::Perform { technique, .. }, _)) => {
-                prop_assert_eq!(said.name, Some(crate::technique::name(world, technique)));
+                prop_assert_eq!(said.name, Some(crate::technique::name(Reads::of(world), technique)));
             }
             (K::Spell, Command::Cast(crate::spell::Cast { spell, .. }, _)) => {
-                prop_assert_eq!(said.name, Some(crate::spell::name(world, spell)));
+                prop_assert_eq!(said.name, Some(crate::spell::name(Reads::of(world), spell)));
             }
             (K::Drawing, Command::Draw(..)) => {}
             (kind, command) => prop_assert!(false, "said {kind:?}, did {command:?}"),
@@ -561,7 +562,7 @@ proptest! {
             );
         }
         crate::craft::craft(&mut crafted, player, u32::try_from(index).unwrap(), chosen);
-        let product = crate::holding::carried(&crafted.world, player)
+        let product = crate::holding::carried(crafted.reads(), player)
             .into_iter()
             .find(|&thing| {
                 crafted
@@ -643,7 +644,7 @@ fn finds_parts(state: &GameState, item: hecs::Entity) -> Vec<(bool, &'static str
             "its blows",
         ),
     ];
-    if let Ok(lays) = world.get::<&e::Lays>(item) {
+    if let Some(lays) = state.part::<e::Lays>(item) {
         let laid = state.blueprints.get(&lays.0);
         let laid = laid.map_or(&[][..], |laid| laid.components.as_slice());
         for part in laid {

@@ -34,6 +34,7 @@ use crate::ranged;
 use crate::side;
 use crate::spell;
 use crate::state::GameState;
+use crate::state::Reads;
 use crate::technique;
 
 #[cfg(test)]
@@ -156,8 +157,8 @@ fn plan(state: &GameState, actor: Entity) -> Plan {
 /// when none is beside it. A fleer and a `Skittish` creature go anyway.
 fn hold_ground(state: &GameState, actor: Entity, plan: Plan) -> Plan {
     use crate::action::Verb;
-    let world = &state.world;
-    let Ok(me) = world.get::<&Position>(actor).map(|p| *p) else {
+
+    let Some(me) = state.part::<Position>(actor).map(|p| *p) else {
         return plan;
     };
     use crate::action::Action;
@@ -201,7 +202,7 @@ fn hold_ground(state: &GameState, actor: Entity, plan: Plan) -> Plan {
         }
         _ => return plan,
     };
-    if world.satisfies::<&crate::entity::Skittish>(actor) || fleeing(state, actor) {
+    if state.part::<crate::entity::Skittish>(actor).is_some() || fleeing(state, actor) {
         return plan;
     }
     let foes = crate::opportunity::opportunists(
@@ -214,7 +215,7 @@ fn hold_ground(state: &GameState, actor: Entity, plan: Plan) -> Plan {
     let Some(&foe) = foes.first() else {
         return plan;
     };
-    let Ok(at) = world.get::<&Position>(foe).map(|p| *p) else {
+    let Some(at) = state.part::<Position>(foe).map(|p| *p) else {
         return Plan::Wait;
     };
     if chebyshev(me, at) != 1 {
@@ -229,26 +230,23 @@ fn hold_ground(state: &GameState, actor: Entity, plan: Plan) -> Plan {
 
 fn branches(state: &GameState, actor: Entity) -> Plan {
     let world = &state.world;
-    let owner = world
-        .get::<&Summoned>(actor)
-        .ok()
-        .map(|summoned| summoned.owner);
-    if !world.satisfies::<&Hostile>(actor) && owner.is_none() {
+    let owner = state.part::<Summoned>(actor).map(|summoned| summoned.owner);
+    if !state.part::<Hostile>(actor).is_some() && owner.is_none() {
         return Plan::Inert;
     }
-    if world.satisfies::<&Dozing>(actor) {
+    if state.part::<Dozing>(actor).is_some() {
         return Plan::Asleep;
     }
-    let Ok(me) = world.get::<&Position>(actor).map(|p| *p) else {
+    let Some(me) = state.part::<Position>(actor).map(|p| *p) else {
         return Plan::Inert;
     };
     // Winding up: it holds still until the blow lands.
-    if let Some(telegraph) = technique::winding_up(world, actor) {
+    if let Some(telegraph) = technique::winding_up(Reads::of(world), actor) {
         return Plan::Winding(telegraph);
     }
     // The mourner's rule, ahead of perception: unseen, a creature perceives
     // nothing (ADR 0007), so its sense of the player is its own.
-    if let Ok(unwatched) = world.get::<&Unwatched>(actor).map(|u| *u) {
+    if let Some(unwatched) = state.part::<Unwatched>(actor).map(|u| *u) {
         return unwatched_plan(state, actor, me, unwatched);
     }
 
@@ -258,9 +256,8 @@ fn branches(state: &GameState, actor: Entity) -> Plan {
     if fleeing(state, actor) {
         let threat = threat_of(state, actor, me);
         // Running for kin: toward them, unless that step ends beside an enemy.
-        let toward = world
-            .get::<&Fleeing>(actor)
-            .ok()
+        let toward = state
+            .part::<Fleeing>(actor)
             .and_then(|fleeing| fleeing.toward)
             .or_else(|| {
                 matches!(morale(state, actor), Some(Command::Break(_)))
@@ -294,29 +291,29 @@ fn branches(state: &GameState, actor: Entity) -> Plan {
 
     if let Some((foe, enemy)) = foe_in_reach(state, actor, me) {
         // A skirmisher with a foe at its elbow backs off while it can.
-        if world.satisfies::<&crate::entity::Skirmish>(actor)
+        if state.part::<crate::entity::Skirmish>(actor).is_some()
             && chebyshev(me, enemy) == 1
             && let Some(away) = step_away(state, actor, me, enemy)
         {
             return Plan::Step(Gait::Back, away);
         }
         let at = (enemy.x, enemy.y);
-        if world.satisfies::<&crate::entity::TakesCover>(actor)
+        if state.part::<crate::entity::TakesCover>(actor).is_some()
             && !crate::ranged::in_cover(state, at, (me.x, me.y))
             && let Some(dir) = cover_step(state, actor, me, enemy)
         {
             return Plan::Step(Gait::Cover, dir);
         }
-        if world.satisfies::<&SpellAi>(actor)
+        if state.part::<SpellAi>(actor).is_some()
             && let Some(spell) = spell_at(state, actor, foe, enemy)
         {
             return Plan::Cast { spell, at, foe };
         }
-        if world.satisfies::<&TechniqueAi>(actor)
+        if state.part::<TechniqueAi>(actor).is_some()
             && let Some(technique) = technique_at(state, actor, foe, enemy)
         {
             // An archer draws before it looses, unless its draw already holds.
-            if world.satisfies::<&crate::entity::Draws>(actor)
+            if state.part::<crate::entity::Draws>(actor).is_some()
                 && !crate::ranged::drawn(state, actor)
                 && technique::ready(state, actor, technique).is_ok_and(|ready| ready.loose)
             {
@@ -334,10 +331,9 @@ fn branches(state: &GameState, actor: Entity) -> Plan {
         return step_toward(state, actor, me, enemy)
             .map_or(Plan::Wait, |dir| Plan::Step(Gait::Close, dir));
     }
-    let quarry = world
-        .get::<&Quarry>(actor)
+    let quarry = state
+        .part::<Quarry>(actor)
         .map(|q| q.at)
-        .ok()
         .filter(|&at| in_ground(state, actor, at));
     if let Some(quarry) = quarry {
         let at = Position {
@@ -366,8 +362,8 @@ fn branches(state: &GameState, actor: Entity) -> Plan {
         }
     }
     // A holder with nothing in reach goes back to its ground, and stays.
-    if let Ok(home) = world.get::<&Home>(actor).map(|h| *h)
-        && world.satisfies::<&Holds>(actor)
+    if let Some(home) = state.part::<Home>(actor).map(|h| *h)
+        && state.part::<Holds>(actor).is_some()
     {
         let home = Position {
             x: home.x,
@@ -379,13 +375,13 @@ fn branches(state: &GameState, actor: Entity) -> Plan {
         }
         return Plan::Wait;
     }
-    let route = world.get::<&Route>(actor).map(|route| route.to).ok();
+    let route = state.part::<Route>(actor).map(|route| route.to);
     if let Some(to) = route
         && let Some(dir) = path_step(state, actor, me, to)
     {
         return Plan::Step(Gait::Round, dir);
     }
-    let leader = owner.and_then(|owner| world.get::<&Position>(owner).ok().map(|p| *p));
+    let leader = owner.and_then(|owner| state.part::<Position>(owner).map(|p| *p));
     match leader {
         Some(leader) if chebyshev(me, leader) > FOLLOW_DISTANCE => {
             step_toward(state, actor, me, leader)
@@ -444,18 +440,17 @@ fn unwatched_plan(state: &GameState, actor: Entity, me: Position, unwatched: Unw
 /// now, or nothing once it stands where it last saw one (or can get no
 /// closer) with none in sight. `None` when the memory is already right.
 pub(crate) fn notice(state: &GameState, actor: Entity) -> Option<Command> {
-    let world = &state.world;
-    if !world.satisfies::<&Hostile>(actor) && !world.satisfies::<&Summoned>(actor)
-        || world.satisfies::<&Dozing>(actor)
+    if !state.part::<Hostile>(actor).is_some() && !state.part::<Summoned>(actor).is_some()
+        || state.part::<Dozing>(actor).is_some()
     {
         return None;
     }
-    let me = world.get::<&Position>(actor).ok().map(|p| *p)?;
-    let known = world.get::<&Quarry>(actor).ok().map(|q| q.at);
+    let me = state.part::<Position>(actor).map(|p| *p)?;
+    let known = state.part::<Quarry>(actor).map(|q| q.at);
     let at = match foe_in_reach(state, actor, me) {
         Some((_, enemy)) => Some((enemy.x, enemy.y)),
         // A fleer keeps what it runs from, in sight or not.
-        None if world.satisfies::<&Fleeing>(actor) => known,
+        None if state.part::<Fleeing>(actor).is_some() => known,
         None => known.filter(|&(x, y)| {
             let goal = Position { x, y };
             in_ground(state, actor, (x, y))
@@ -469,9 +464,10 @@ pub(crate) fn notice(state: &GameState, actor: Entity) -> Option<Command> {
 /// Whether `at` is on `actor`'s ground: always, unless it `Holds` a `Home`,
 /// when it is within `radius` of it (king moves).
 fn in_ground(state: &GameState, actor: Entity, at: (i32, i32)) -> bool {
-    let world = &state.world;
-    match (world.get::<&Holds>(actor), world.get::<&Home>(actor)) {
-        (Ok(holds), Ok(home)) => (at.0 - home.x).abs().max((at.1 - home.y).abs()) <= holds.radius,
+    match (state.part::<Holds>(actor), state.part::<Home>(actor)) {
+        (Some(holds), Some(home)) => {
+            (at.0 - home.x).abs().max((at.1 - home.y).abs()) <= holds.radius
+        }
         _ => true,
     }
 }
@@ -485,22 +481,20 @@ fn foe_in_reach(state: &GameState, actor: Entity, me: Position) -> Option<(Entit
 /// A roamer with no quarry and no enemy in sight that has arrived, or has no
 /// way on, sets off for the farthest open ground it can reach.
 pub(crate) fn route(state: &GameState, actor: Entity) -> Option<Command> {
-    let world = &state.world;
-    if !world.satisfies::<&Roams>(actor)
-        || world.satisfies::<&Quarry>(actor)
-        || world.satisfies::<&Dozing>(actor)
+    if !state.part::<Roams>(actor).is_some()
+        || state.part::<Quarry>(actor).is_some()
+        || state.part::<Dozing>(actor).is_some()
     {
         return None;
     }
-    let me = world.get::<&Position>(actor).ok().map(|p| *p)?;
+    let me = state.part::<Position>(actor).map(|p| *p)?;
     if nearest_enemy(state, actor, me).is_some() {
         return None;
     }
     // On its way unless it has arrived; a way blocked for now (a creature in
     // a corridor) is waited out, not re-planned.
-    let going = world
-        .get::<&Route>(actor)
-        .ok()
+    let going = state
+        .part::<Route>(actor)
         .is_some_and(|route| route.to != (me.x, me.y));
     if going {
         return None;
@@ -572,7 +566,7 @@ fn step_away(state: &GameState, actor: Entity, from: Position, threat: Position)
 /// place, and hiding is the `hostiles` plan's.
 fn cover_step(state: &GameState, actor: Entity, me: Position, enemy: Position) -> Option<Dir> {
     let world = &state.world;
-    let shots: Vec<technique::Ready> = technique::known(world, actor)
+    let shots: Vec<technique::Ready> = technique::known(Reads::of(world), actor)
         .into_iter()
         .filter_map(|known| technique::ready(state, actor, known).ok())
         .filter(|ready| ready.loose)
@@ -580,12 +574,12 @@ fn cover_step(state: &GameState, actor: Entity, me: Position, enemy: Position) -
     if shots.is_empty() {
         return None;
     }
-    let foes: Vec<Position> = world
-        .query::<(Entity, &Position)>()
+    let foes: Vec<Position> = state
+        .select::<(Entity, &Position)>()
         .with::<&Health>()
         .without::<&Dead>()
         .iter()
-        .filter(|&(other, _)| other != actor && side::enemies(world, actor, other))
+        .filter(|&(other, _)| other != actor && side::enemies(Reads::of(world), actor, other))
         .map(|(_, pos)| *pos)
         .collect();
     Dir::ALL.into_iter().find(|dir| {
@@ -610,9 +604,9 @@ fn cover_step(state: &GameState, actor: Entity, me: Position, enemy: Position) -
 fn spell_at(state: &GameState, actor: Entity, enemy: Entity, at: Position) -> Option<Entity> {
     let world = &state.world;
     let target = (at.x, at.y);
-    holding::attached(world, actor)
+    holding::attached(Reads::of(world), actor)
         .into_iter()
-        .filter(|&spell| world.satisfies::<&Spell>(spell))
+        .filter(|&spell| state.part::<Spell>(spell).is_some())
         .find(|&spell| {
             let Ok(ready) = spell::ready_cast(state, actor, spell) else {
                 return false;
@@ -628,7 +622,7 @@ fn spell_at(state: &GameState, actor: Entity, enemy: Entity, at: Position) -> Op
                 && footprint
                     .caught
                     .iter()
-                    .all(|&caught| side::enemies(world, actor, caught));
+                    .all(|&caught| side::enemies(Reads::of(world), actor, caught));
             hits || (ready.summon.is_some() && !footprint.placed.is_empty())
         })
 }
@@ -640,9 +634,9 @@ fn spell_at(state: &GameState, actor: Entity, enemy: Entity, at: Position) -> Op
 fn technique_at(state: &GameState, actor: Entity, enemy: Entity, at: Position) -> Option<Entity> {
     let world = &state.world;
     let target = (at.x, at.y);
-    let open = crate::effect::is_open(world, enemy, state.now);
+    let open = crate::effect::is_open(Reads::of(world), enemy, state.now);
     let mut best: Option<(i32, Entity)> = None;
-    for known in technique::known(world, actor) {
+    for known in technique::known(Reads::of(world), actor) {
         let Ok(ready) = technique::ready(state, actor, known) else {
             continue;
         };
@@ -651,7 +645,7 @@ fn technique_at(state: &GameState, actor: Entity, enemy: Entity, at: Position) -
                 && footprint
                     .targets
                     .iter()
-                    .all(|&struck| side::enemies(world, actor, struck))
+                    .all(|&struck| side::enemies(Reads::of(world), actor, struck))
         });
         if !fits {
             continue;
@@ -719,21 +713,21 @@ pub(crate) fn register(registry: &mut crate::event::EventRegistry) {
 pub(crate) fn ranged_foe(state: &GameState, foe: Entity) -> bool {
     let world = &state.world;
     crate::ranged::ready_fire(state, foe).is_ok()
-        || holding::attached(world, foe)
+        || holding::attached(Reads::of(world), foe)
             .into_iter()
-            .filter(|&spell| world.satisfies::<&Spell>(spell))
+            .filter(|&spell| state.part::<Spell>(spell).is_some())
             .any(|spell| spell::ready_cast(state, foe, spell).is_ok())
 }
 
 /// The living creatures on `actor`'s side, `actor` aside, with where they stand.
 fn fellows(state: &GameState, actor: Entity) -> Vec<(Entity, Position)> {
     let world = &state.world;
-    world
-        .query::<(Entity, &Position)>()
+    state
+        .select::<(Entity, &Position)>()
         .with::<&Health>()
         .without::<&Dead>()
         .iter()
-        .filter(|&(other, _)| other != actor && !side::enemies(world, actor, other))
+        .filter(|&(other, _)| other != actor && !side::enemies(Reads::of(world), actor, other))
         .map(|(other, at)| (other, *at))
         .collect()
 }
@@ -763,8 +757,8 @@ fn shove_worth(state: &GameState, actor: Entity, foe: Entity, tiles: i32) -> i32
     }
     let side = fellows(state, actor);
     let struck = side.iter().map(|&(who, _)| who).chain([actor]).any(|who| {
-        technique::winding_up(world, who)
-            .and_then(|telegraph| world.get::<&Telegraph>(telegraph).ok())
+        technique::winding_up(Reads::of(world), who)
+            .and_then(|telegraph| state.part::<Telegraph>(telegraph))
             .is_some_and(|telegraph| telegraph.tiles.contains(&landing.at))
     });
     if struck {

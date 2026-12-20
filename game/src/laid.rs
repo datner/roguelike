@@ -212,7 +212,7 @@ mod tests {
         let pot = state
             .spawn(Spawn::blueprint("SmokePot").carried_by(player))
             .unwrap();
-        let item = crate::ItemRef::of(&state.world, pot).unwrap();
+        let item = crate::ItemRef::of(state.reads(), pot).unwrap();
         (state, item)
     }
 
@@ -229,7 +229,7 @@ mod tests {
 
     fn throw_pot(state: &mut GameState, item: crate::ItemRef, at: (i32, i32)) {
         let held = crate::view::held(state);
-        let pot = item.find(&state.world, &held).unwrap();
+        let pot = item.find(state.reads(), &held).unwrap();
         state.run(
             crate::ranged::Throw {
                 actor: state.player,
@@ -274,7 +274,7 @@ mod tests {
         let bag = state
             .spawn(Spawn::blueprint("CaltropBag").carried_by(player))
             .unwrap();
-        let item = crate::ItemRef::of(&state.world, bag).unwrap();
+        let item = crate::ItemRef::of(state.reads(), bag).unwrap();
         (state, item)
     }
 
@@ -342,7 +342,7 @@ mod tests {
         );
         assert!(health_of(&state, goblin) < 100, "the caltrops hurt it");
         assert!(
-            !crate::effect::openings(&state.world, goblin, state.now).is_empty(),
+            !crate::effect::openings(state.reads(), goblin, state.now).is_empty(),
             "and it is off balance"
         );
     }

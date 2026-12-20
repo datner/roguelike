@@ -990,7 +990,7 @@ mod tests {
                 for archer in bone {
                     archers += 1;
                     assert!(state.world.satisfies::<&crate::entity::Home>(archer));
-                    let arrows: usize = crate::equipment::equipped(&state.world, archer)
+                    let arrows: usize = crate::equipment::equipped(state.reads(), archer)
                         .into_iter()
                         .filter_map(|(item, _)| {
                             state

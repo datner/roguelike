@@ -26,7 +26,7 @@ fn facing_goblin(damage: i32) -> (GameState, Entity, Entity) {
     let player = state.player;
     sure_hits(&mut state, player);
     let goblin = state.spawn(Spawn::blueprint("Goblin").at(2, 1)).unwrap();
-    let armor = holding::attached(&state.world, goblin)[0];
+    let armor = holding::attached(state.reads(), goblin)[0];
     state
         .world
         .insert_one(
@@ -52,7 +52,7 @@ fn knife_at(state: &mut GameState, x: i32, y: i32) -> Entity {
 }
 
 fn inventory(state: &GameState, entity: Entity) -> Vec<Entity> {
-    holding::carried(&state.world, entity)
+    holding::carried(state.reads(), entity)
 }
 
 fn pick_up_here(state: &mut GameState) {
@@ -225,7 +225,7 @@ fn a_fleer_that_stumbles_stays_and_reels() {
         *state.world.get::<&Position>(goblin).unwrap(),
         Position { x: 5, y: 5 }
     );
-    assert!(!crate::effect::openings(&state.world, goblin, state.now).is_empty());
+    assert!(!crate::effect::openings(state.reads(), goblin, state.now).is_empty());
 }
 
 #[test]
@@ -239,7 +239,7 @@ fn a_fleer_that_does_not_stumble_steps() {
         *state.world.get::<&Position>(goblin).unwrap(),
         Position { x: 5, y: 4 }
     );
-    assert!(crate::effect::openings(&state.world, goblin, state.now).is_empty());
+    assert!(crate::effect::openings(state.reads(), goblin, state.now).is_empty());
 }
 
 #[test]
@@ -975,7 +975,7 @@ fn back_moves_only_on_a_full_hit() {
     let player = state.player;
     let _ = state.world.remove_one::<crate::testkit::SureHits>(player);
     // A blade of 6 to 6: a full hit takes 6, a graze less, a miss nothing.
-    let blade = equipment::equipped(&state.world, player)[0].0;
+    let blade = equipment::equipped(state.reads(), player)[0].0;
     if let Ok(mut weapon) = state.world.get::<&mut Weapon>(blade) {
         (weapon.min, weapon.max) = (6, 6);
     }

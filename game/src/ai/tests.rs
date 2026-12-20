@@ -205,7 +205,7 @@ fn archer_at(at: Position) -> (GameState, Entity) {
     let archer = state
         .spawn(Spawn::blueprint("GoblinArcher").with(at))
         .unwrap();
-    let quiver = crate::equipment::equipped(&state.world, archer)
+    let quiver = crate::equipment::equipped(state.reads(), archer)
         .into_iter()
         .map(|(item, _)| item)
         .find(|&item| state.world.satisfies::<&crate::entity::Quiver>(item))
@@ -419,7 +419,7 @@ fn a_placed_archer_has_arrows() {
         "an archer on the third floor of the Caves"
     );
     for archer in archers {
-        let arrows = crate::equipment::equipped(&state.world, archer)
+        let arrows = crate::equipment::equipped(state.reads(), archer)
             .into_iter()
             .filter_map(|(item, _)| {
                 state
@@ -950,7 +950,7 @@ fn a_player_in_a_corridor_is_shoved_out_unless_they_hold_a_ready_bow() {
     at_data(&mut state, "Goblin", (12, 10));
     let player = state.player;
     // The origin's kit may hold a bow: this foe has none.
-    while let Some((launcher, _)) = crate::ammo::wielded_launcher(&state.world, player) {
+    while let Some((launcher, _)) = crate::ammo::wielded_launcher(state.reads(), player) {
         state.world.despawn(launcher).unwrap();
     }
     assert!(!ranged_foe(&state, player));
@@ -985,7 +985,7 @@ fn a_shove_onto_a_tile_its_brutes_telegraph_covers_is_taken() {
     let goblin = at_data(&mut state, "Goblin", (11, 10));
     let brute = at_data(&mut state, "GoblinBrute", (13, 9));
     assert_eq!(kind_of(&state, goblin), IntentKind::Strikes);
-    let technique = technique::known(&state.world, goblin)[0];
+    let technique = technique::known(state.reads(), goblin)[0];
     let timed = crate::entity::Timed {
         start: state.now,
         duration: 1000,
@@ -1228,7 +1228,7 @@ fn cornered_goblin(state: &mut GameState, gap: i32) -> Entity {
 }
 
 fn desperate_in_the_odds(state: &GameState, goblin: Entity) -> bool {
-    let strike = crate::combat::strike(&state.world, state.blueprints.skills(), goblin).unwrap();
+    let strike = crate::combat::strike(state.reads(), state.blueprints.skills(), goblin).unwrap();
     let (_, reasons) = crate::combat::odds_explained(state, &strike, goblin, state.player);
     reasons.iter().any(|r| r.what == "desperate" && r.bp > 0)
 }
@@ -1542,7 +1542,7 @@ fn doorway() -> (GameState, Entity) {
 }
 
 fn reeling(state: &GameState, who: Entity) -> bool {
-    !crate::effect::openings(&state.world, who, state.now).is_empty()
+    !crate::effect::openings(state.reads(), who, state.now).is_empty()
 }
 
 #[test]
@@ -1574,7 +1574,7 @@ fn the_player_opening_onto_an_awake_goblin_is_caught_and_a_lunge_spends_it() {
     );
     assert!(!reeling(&state, goblin));
     // It is the opening every other one is: a spender ends it.
-    let spent = crate::effect::openings(&state.world, player, state.now);
+    let spent = crate::effect::openings(state.reads(), player, state.now);
     assert_eq!(spent.len(), 1);
 }
 
@@ -1612,7 +1612,7 @@ fn a_dozer_beside_the_door_or_an_enemy_already_seen_is_no_ambush() {
 #[test]
 fn the_player_still_opens_doors() {
     let state = bare_state();
-    assert!(opens_doors(&state.world, state.player));
+    assert!(opens_doors(state.reads(), state.player));
 }
 
 /// A goblin that holds the ground within `radius` of `home`, standing at `at`.
@@ -1687,7 +1687,7 @@ fn dark_hall() -> GameState {
     for y in 3..6 {
         state.map.set(8, y, Tile::Floor);
     }
-    for (item, _) in crate::equipment::equipped(&state.world, state.player) {
+    for (item, _) in crate::equipment::equipped(state.reads(), state.player) {
         let _ = state.world.remove_one::<crate::entity::Light>(item);
     }
     fov::update(&mut state);
@@ -1726,7 +1726,7 @@ fn from_the_dark_the_player_sees_a_torch_bearer_that_does_not_see_them() {
         .unwrap();
     let mine = eyes_of(&state, state.player);
     // Beyond its torch's pool: the player stands in the dark.
-    let reach = crate::fov::held_light(&state.world, scout).unwrap().radius;
+    let reach = crate::fov::held_light(state.reads(), scout).unwrap().radius;
     let x = 2 + reach.max(eyes_of(&state, scout).dark);
     assert!(x - 1 <= mine.far, "within the player's far sight");
     put(&mut state, scout, x);
@@ -1805,7 +1805,7 @@ fn with_no_light_the_player_sees_only_their_dark_sight_and_lit_tiles() {
 fn the_duelists_talisman_lights_steady_and_white_with_the_off_hand_free() {
     let data = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
     let mut state = GameState::new_as(7, data, Some("Duelist")).unwrap();
-    let (light, steady) = crate::fov::held(&state.world, state.player).expect("a light");
+    let (light, steady) = crate::fov::held(state.reads(), state.player).expect("a light");
     assert!(steady, "no flame: it never flickers");
     let crate::Rgb(r, g, b) = light.tint;
     assert!(
@@ -1814,7 +1814,7 @@ fn the_duelists_talisman_lights_steady_and_white_with_the_off_hand_free() {
         light.tint
     );
     assert!(b >= 180, "white, not orange: {:?}", light.tint);
-    let hands_free = crate::equipment::equipped(&state.world, state.player)
+    let hands_free = crate::equipment::equipped(state.reads(), state.player)
         .into_iter()
         .filter(|(item, _)| state.world.satisfies::<&crate::entity::Light>(*item))
         .all(|(item, _)| {

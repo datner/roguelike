@@ -168,13 +168,13 @@ impl Verb for Cast {
     fn how(&self, state: &GameState) -> How {
         How {
             means: crate::means::of(
-                &state.world,
+                state.reads(),
                 &state.blueprints,
                 &[Some(self.spell)],
                 MeansId::SPELL,
             ),
             reach: Reach::Footprint,
-            skills: skill::cast(&state.world, state.blueprints.skills(), self.spell),
+            skills: skill::cast(state.reads(), state.blueprints.skills(), self.spell),
             with: Some(self.spell),
         }
     }
@@ -187,9 +187,8 @@ impl Verb for Cast {
     /// part of it hears the caster's Consider, and a caster's discipline must
     /// never claim it.
     fn ask(&self, state: &GameState) -> Casting {
-        let world = &state.world;
-        let data = world.get::<&Spell>(self.spell).ok().map(|spell| *spell);
-        let scroll = world.satisfies::<&Scroll>(self.spell);
+        let data = state.part::<Spell>(self.spell).map(|spell| *spell);
+        let scroll = state.part::<Scroll>(self.spell).is_some();
         Casting {
             school: data.map(|data| data.school),
             range: data.map_or(0, |data| data.range),
@@ -213,7 +212,7 @@ impl Verb for Cast {
     /// A cast no discipline claimed has no way to be paid for.
     fn unreachable(&self, state: &GameState, _action: &Action, ask: &Casting) -> Option<ReasonId> {
         let reasons = state.blueprints.reasons();
-        (ask.way.is_none() || !knows(&state.world, self.actor, self.spell)).then(|| {
+        (ask.way.is_none() || !knows(state.reads(), self.actor, self.spell)).then(|| {
             reasons
                 .id(crate::reason::NO_WAY)
                 .unwrap_or_else(|| reasons.exhausted())
@@ -264,7 +263,7 @@ impl Verb for Pay {
     fn how(&self, state: &GameState) -> How {
         How {
             means: crate::means::of(
-                &state.world,
+                state.reads(),
                 &state.blueprints,
                 &[Some(self.spell)],
                 MeansId::SPELL,
@@ -345,7 +344,7 @@ fn cast(state: &mut GameState, action: &Action, verb: Cast, ready: Ready) {
     // One spell-stream draw, and only when there is a chance at all, so
     // casters who never fizzle leave the stream untouched.
     if ready.fizzle_bp > 0 && state.rngs.spell.random_range(0..FIZZLE_CERTAIN) < ready.fizzle_bp {
-        let caster = Subject::of(&state.world, actor);
+        let caster = Subject::of(state.reads(), actor);
         state.log.push(format!(
             "{} {name} fizzles.",
             capitalize(&caster.possessive())
@@ -357,7 +356,7 @@ fn cast(state: &mut GameState, action: &Action, verb: Cast, ready: Ready) {
     // chance like the fizzle, rolled only when covered.
     let stop = cover_bp(state, actor, &ready, &footprint);
     if stop > 0 && state.rngs.spell.random_range(0..FIZZLE_CERTAIN) < stop {
-        let spell_says = Subject::of(&state.world, spell).sentence("strike", "the boulder");
+        let spell_says = Subject::of(state.reads(), spell).sentence("strike", "the boulder");
         state.log.push(spell_says);
         return;
     }
@@ -388,10 +387,10 @@ fn cast(state: &mut GameState, action: &Action, verb: Cast, ready: Ready) {
     }
 
     let aimed = match (ready.area, footprint.caught.first()) {
-        (None, Some(&target)) => format!(" at {}", Subject::of(&state.world, target).noun()),
+        (None, Some(&target)) => format!(" at {}", Subject::of(state.reads(), target).noun()),
         _ => String::new(),
     };
-    let message = Subject::of(&state.world, actor).sentence("cast", &format!("{name}{aimed}"));
+    let message = Subject::of(state.reads(), actor).sentence("cast", &format!("{name}{aimed}"));
     state.log.push(message);
     crate::lore::first_cast(state, actor, spell);
 
@@ -424,7 +423,7 @@ fn cast(state: &mut GameState, action: &Action, verb: Cast, ready: Ready) {
         .caught
         .iter()
         .copied()
-        .find(|&target| side::enemies(&state.world, actor, target));
+        .find(|&target| side::enemies(state.reads(), actor, target));
     if let Some(enemy) = enemy {
         // Paying for a cast that counted trains the discipline too.
         let mut trained = ready.skills.clone();

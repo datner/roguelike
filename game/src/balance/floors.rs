@@ -20,6 +20,7 @@ use crate::input::{Dir, PlayerAction};
 use crate::map::Tile;
 use crate::rest::{rest_refusal, rest_step};
 use crate::state::GameState;
+use crate::state::Reads;
 use crate::time::{self, take_turn};
 use crate::view::DeathView;
 
@@ -464,7 +465,7 @@ fn craft(state: &mut GameState, build: &Build) -> bool {
 
 /// Materials the player carries.
 fn materials(state: &GameState) -> u32 {
-    let carried = crate::holding::carried(&state.world, state.player);
+    let carried = crate::holding::carried(state.reads(), state.player);
     let count = carried
         .into_iter()
         .filter(|&thing| state.world.satisfies::<&crate::entity::Material>(thing))
@@ -518,7 +519,7 @@ fn to_chokepoint(state: &mut GameState) -> bool {
         for (entity, pos) in query.iter() {
             if state.memory.visible.get(pos.x, pos.y) == Some(&true)
                 && crate::ranged::distance(from, (pos.x, pos.y)) <= GROUP_RANGE
-                && crate::side::enemies(&state.world, player, entity)
+                && crate::side::enemies(state.reads(), player, entity)
                 && crate::ai::threatens(state, entity, here)
             {
                 hostiles.push((pos.x, pos.y));
@@ -594,7 +595,7 @@ fn equip_better(state: &mut GameState, build: &Build) -> bool {
         return false;
     }
     let player = state.player;
-    let pack = crate::holding::carried(&state.world, player);
+    let pack = crate::holding::carried(state.reads(), player);
     let pick = pack.into_iter().find(|&item| {
         let Ok((_, displaced)) = crate::equipment::plan_equip(state, player, item, None) else {
             return false;
@@ -612,7 +613,7 @@ fn equip_better(state: &mut GameState, build: &Build) -> bool {
                     && trains
                         .0
                         .iter()
-                        .all(|&skill| crate::skill::xp(&state.world, player, skill) > 0)
+                        .all(|&skill| crate::skill::xp(state.reads(), player, skill) > 0)
             });
         trained && displaced.is_none_or(|old| weapon_of(state, old).is_some_and(|held| new > held))
     });
@@ -627,7 +628,7 @@ fn equip_better(state: &mut GameState, build: &Build) -> bool {
             part: None,
         }),
     );
-    !crate::holding::carried(&state.world, player).contains(&item)
+    !crate::holding::carried(state.reads(), player).contains(&item)
 }
 
 /// `Tactic::Close`: against a ranged foe out of reach, sprints when stamina allows and takes one
@@ -716,7 +717,7 @@ fn flee(
             .without::<&Dead>();
         for (entity, pos) in query.iter() {
             if state.memory.visible.get(pos.x, pos.y) == Some(&true)
-                && crate::side::enemies(&state.world, player, entity)
+                && crate::side::enemies(state.reads(), player, entity)
                 && crate::ai::threatens(state, entity, here)
             {
                 foes.push((entity, (pos.x, pos.y)));
@@ -733,7 +734,7 @@ fn flee(
     };
     let untripped = beside(&foes)
         && position(state, target).is_some_and(|at| crate::ranged::distance(from, at) <= 1)
-        && !crate::effect::is_open(&state.world, target, state.now);
+        && !crate::effect::is_open(state.reads(), target, state.now);
     if untripped {
         for act in &build.policy {
             if !makes_an_opening(state, act) {
@@ -760,7 +761,7 @@ fn flee(
         .or_else(|| flee_step(state, from, &foes, &seen_by, false))?;
     let provoking = foes.iter().any(|&(foe, at)| {
         crate::ranged::distance(from, at) <= 1
-            && !crate::effect::is_open(&state.world, foe, state.now)
+            && !crate::effect::is_open(state.reads(), foe, state.now)
     });
     if !*fleeing {
         *fleeing = true;
@@ -783,7 +784,7 @@ fn makes_an_opening(state: &GameState, act: &Act) -> bool {
     };
     let Some(technique) = named(
         state,
-        crate::technique::known(&state.world, state.player),
+        crate::technique::known(state.reads(), state.player),
         name,
     ) else {
         return false;
@@ -882,17 +883,17 @@ pub const KEEP_AMMO: usize = 6;
 fn missiles(state: &GameState) -> usize {
     let world = &state.world;
     let player = state.player;
-    let nocked = crate::ammo::wielded_launcher(world, player)
-        .and_then(|(launcher, _)| crate::ammo::nocked(world, launcher))
+    let nocked = crate::ammo::wielded_launcher(Reads::of(world), player)
+        .and_then(|(launcher, _)| crate::ammo::nocked(Reads::of(world), launcher))
         .is_some();
-    let held = crate::holding::carried(world, player)
+    let held = crate::holding::carried(Reads::of(world), player)
         .into_iter()
-        .chain(crate::holding::attached(world, player))
+        .chain(crate::holding::attached(Reads::of(world), player))
         .map(|item| {
-            if world.satisfies::<&crate::entity::Quiver>(item) {
-                crate::ammo::stored(world, item)
+            if state.part::<crate::entity::Quiver>(item).is_some() {
+                crate::ammo::stored(Reads::of(world), item)
             } else {
-                usize::from(world.satisfies::<&crate::entity::Ammo>(item))
+                usize::from(state.part::<crate::entity::Ammo>(item).is_some())
             }
         })
         .sum::<usize>();
@@ -1019,7 +1020,7 @@ fn nearest_enemy(state: &GameState, ignored: &[Entity]) -> Option<Entity> {
             !ignored.contains(&entity)
                 && state.memory.visible.get(pos.x, pos.y) == Some(&true)
                 && !crate::fov::hidden_in_grass(state, *pos)
-                && crate::side::enemies(&state.world, state.player, entity)
+                && crate::side::enemies(state.reads(), state.player, entity)
                 && crate::ai::threatens(
                     state,
                     entity,
@@ -1149,7 +1150,7 @@ mod tests {
             .query::<(Entity, &Position)>()
             .iter()
             .map(|(entity, _)| entity)
-            .filter(|&entity| crate::side::enemies(&state.world, player, entity))
+            .filter(|&entity| crate::side::enemies(state.reads(), player, entity))
             .collect();
         for enemy in enemies {
             crate::command::despawn_with_holdings(state, enemy);
@@ -1340,7 +1341,7 @@ mod tests {
             "a naive bot never does"
         );
         assert!(equip_better(&mut state, &competent()));
-        let worn = crate::equipment::equipped(&state.world, state.player);
+        let worn = crate::equipment::equipped(state.reads(), state.player);
         assert!(worn.iter().any(|&(item, _)| item == boots));
         assert!(
             !equip_better(&mut state, &competent()),
@@ -1356,8 +1357,8 @@ mod tests {
         assert!(equip_better(&mut state, &competent()));
         let poor = carry_boots(&mut state, 1);
         assert!(!equip_better(&mut state, &competent()));
-        assert!(crate::holding::carried(&state.world, player).contains(&poor));
-        let worn = crate::equipment::equipped(&state.world, player);
+        assert!(crate::holding::carried(state.reads(), player).contains(&poor));
+        let worn = crate::equipment::equipped(state.reads(), player);
         assert!(worn.iter().any(|&(item, _)| item == good));
     }
 
@@ -1370,7 +1371,7 @@ mod tests {
         let archer = state
             .spawn(crate::spawn::Spawn::blueprint("GoblinArcher").at(1, 4))
             .unwrap();
-        let quiver = crate::equipment::equipped(&state.world, archer)
+        let quiver = crate::equipment::equipped(state.reads(), archer)
             .into_iter()
             .map(|(item, _)| item)
             .find(|&item| state.world.satisfies::<&crate::entity::Quiver>(item))

@@ -390,7 +390,7 @@ fn simulate(
             break;
         };
         let acted = state.now;
-        let mana = spell::pool(&state.world, player);
+        let mana = spell::pool(state.reads(), player);
         let stamina = technique::stamina(&state, player);
         let health = health(&state, player);
         let (held, _) = arrows(&state, &mine);
@@ -411,7 +411,7 @@ fn simulate(
         }
         tally(&mut run, &fx::take_fx(&mut state));
         let (now, elapsed) = (state.now, state.now.since(start));
-        let pool = spell::pool(&state.world, player);
+        let pool = spell::pool(state.reads(), player);
         mana_gauge.pool(mana, pool, (acted, now), elapsed);
         let pool = technique::stamina(&state, player);
         stamina_gauge.pool(stamina, pool, (acted, now), elapsed);
@@ -529,14 +529,14 @@ fn dress(state: &mut GameState, build: &Build, level: Level) -> Result<(), Strin
     }
 
     if let Some(kit) = &build.equipment {
-        for (item, _) in equipment::equipped(&state.world, player) {
+        for (item, _) in equipment::equipped(state.reads(), player) {
             holding::take_off(&mut state.world, player, item);
             command::despawn_with_holdings(state, item);
         }
         for name in kit {
             let item = spawn(state, build, Spawn::blueprint(name).carried_by(player))?;
             equipment::equip(state, player, item, None);
-            if !equipment::equipped(&state.world, player)
+            if !equipment::equipped(state.reads(), player)
                 .iter()
                 .any(|&(worn, _)| worn == item)
             {
@@ -548,7 +548,7 @@ fn dress(state: &mut GameState, build: &Build, level: Level) -> Result<(), Strin
 
     for name in &build.techniques {
         let noun = noun(state, name).ok_or_else(|| format!("{}: unknown {name:?}", build.name))?;
-        if !technique::knows(&state.world, player, &noun) {
+        if !technique::knows(state.reads(), player, &noun) {
             spawn(state, build, Spawn::blueprint(name).attached_to(player))?;
         }
     }
@@ -560,7 +560,7 @@ fn dress(state: &mut GameState, build: &Build, level: Level) -> Result<(), Strin
     for act in &build.policy {
         let known = match act {
             Act::Perform(name) | Act::Spend(name) => {
-                named(state, technique::known(&state.world, player), name)
+                named(state, technique::known(state.reads(), player), name)
             }
             Act::Cast(name) => named(state, crate::view::castable(state), name),
             Act::Bump | Act::Fire | Act::Draw { .. } => Some(player),
@@ -578,7 +578,7 @@ fn dress(state: &mut GameState, build: &Build, level: Level) -> Result<(), Strin
             Some(known) => known,
             None => spawn(state, build, Spawn::blueprint(name).carried_by(player))?,
         };
-        if !style::followed(&state.world, player).contains(&known) {
+        if !style::followed(state.reads(), player).contains(&known) {
             style::follow(state, player, known);
         }
     }
@@ -593,7 +593,7 @@ fn spawn(state: &mut GameState, build: &Build, spawn: Spawn) -> Result<Entity, S
 
 /// The style the player knows by `noun`, followed or not.
 fn named_style(state: &GameState, noun: &str) -> Option<Entity> {
-    style::known(&state.world, state.player)
+    style::known(state.reads(), state.player)
         .into_iter()
         .find(|&known| {
             state
@@ -664,14 +664,14 @@ fn command(state: &GameState, act: &Act, target: Entity) -> Option<Command> {
         }
         Act::Perform(name) => Some(Command::from(technique::Perform {
             actor: player,
-            technique: named(state, technique::known(&state.world, player), name)?,
+            technique: named(state, technique::known(state.reads(), player), name)?,
             at,
         })),
         Act::Spend(name) => {
-            let open = crate::effect::is_open(&state.world, target, state.now);
+            let open = crate::effect::is_open(state.reads(), target, state.now);
             open.then_some(Command::from(technique::Perform {
                 actor: player,
-                technique: named(state, technique::known(&state.world, player), name)?,
+                technique: named(state, technique::known(state.reads(), player), name)?,
                 at,
             }))
         }
@@ -1134,7 +1134,7 @@ mod tests {
         let (state, _) = simulate(&data(), &fencer(), &one("Doll"), 3000, 1).unwrap();
         let sword = state.blueprints.skills().id("Sword").unwrap();
         assert_eq!(
-            skill::xp(&state.world, state.player, sword),
+            skill::xp(state.reads(), state.player, sword),
             skill::xp_for(5)
         );
     }
@@ -1361,7 +1361,7 @@ mod tests {
             declared("Pierce") < skill::xp_for(5),
             "the build adds to it"
         );
-        let held: Vec<String> = equipment::equipped(&state.world, player)
+        let held: Vec<String> = equipment::equipped(state.reads(), player)
             .into_iter()
             .map(|(item, _)| state.part::<Name>(item).unwrap().0.clone())
             .collect();
@@ -1371,10 +1371,10 @@ mod tests {
             .map(|&id| blueprints.by_id(id).unwrap().noun().unwrap())
             .collect();
         assert_eq!(held, kit, "the origin's kit");
-        assert_eq!(style::known(&state.world, player).len(), 1, "fencing once");
+        assert_eq!(style::known(state.reads(), player).len(), 1, "fencing once");
         let xp = |name| {
             let id = state.blueprints.skills().id(name).unwrap();
-            skill::xp(&state.world, player, id)
+            skill::xp(state.reads(), player, id)
         };
         assert_eq!(skill::level(xp("Pierce")), 5, "the build's level");
         assert_eq!(xp("Sword"), declared("Sword"), "the origin's, untouched");

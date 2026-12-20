@@ -197,7 +197,7 @@ pub(crate) fn resolve_table(
 pub(crate) fn bring(state: &mut GameState, learner: Entity, domain: Domain) {
     let mut entries: Vec<SparkEntry> = Vec::new();
     let mut sources: Vec<Entity> = strongest(state, learner).into_iter().collect();
-    sources.extend(crate::holding::attached(&state.world, learner));
+    sources.extend(crate::holding::attached(state.reads(), learner));
     for source in sources {
         if let Some(sparks) = state.part::<Sparks>(source) {
             entries.extend(sparks.0.iter().cloned());
@@ -357,11 +357,11 @@ mod tests {
         spawn(&mut state, "Goblin", (2, 1));
         let player = state.player;
         bring(&mut state, player, Domain::Martial);
-        let attached = crate::holding::attached(&state.world, player).len();
+        let attached = crate::holding::attached(state.reads(), player).len();
         let before = skills(&state);
         bring(&mut state, player, Domain::Martial);
         assert_eq!(
-            crate::holding::attached(&state.world, player).len(),
+            crate::holding::attached(state.reads(), player).len(),
             attached,
             "the technique is not given twice"
         );
@@ -377,10 +377,10 @@ mod tests {
         let first = state.blueprints.sparks()[&Domain::Martial][0].clone();
         bring(&mut state, player, Domain::Martial);
         assert!(holds(&state, player, &first));
-        let held = crate::holding::attached(&state.world, player).len();
+        let held = crate::holding::attached(state.reads(), player).len();
         let before = skills(&state);
         bring(&mut state, player, Domain::Martial);
-        assert_eq!(crate::holding::attached(&state.world, player).len(), held);
+        assert_eq!(crate::holding::attached(state.reads(), player).len(), held);
         assert_ne!(skills(&state), before, "xp, never a spark of nothing");
     }
 

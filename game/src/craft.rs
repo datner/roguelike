@@ -16,6 +16,7 @@ use crate::grammar::Subject;
 use crate::holding;
 use crate::spawn::Spawn;
 use crate::state::GameState;
+use crate::state::Reads;
 use crate::view::ItemRef;
 
 /// The most slots a recipe has, so a craft's choices fit in a `Command`.
@@ -156,19 +157,17 @@ pub(crate) struct Fitting {
 }
 
 impl Fitting {
-    pub(crate) fn of_thing(world: &hecs::World, thing: Entity) -> Self {
+    pub(crate) fn of_thing(reads: crate::state::Reads<'_>, thing: Entity) -> Self {
         Self {
-            stock: world
-                .get::<&crate::entity::Stock>(thing)
-                .ok()
+            stock: reads
+                .part::<crate::entity::Stock>(thing)
                 .map(|s| s.0.clone()),
-            properties: world
-                .get::<&Material>(thing)
+            properties: reads
+                .part::<Material>(thing)
                 .map(|m| m.0.clone())
                 .unwrap_or_default(),
-            workable: world
-                .get::<&crate::entity::Workable>(thing)
-                .ok()
+            workable: reads
+                .part::<crate::entity::Workable>(thing)
                 .map(|w| w.0.clone())
                 .unwrap_or_default(),
         }
@@ -349,9 +348,9 @@ pub(crate) fn ready(
     let Some(def) = usize::try_from(recipe).ok().and_then(|i| recipes.get(i)) else {
         return Err("There is no such recipe.".into());
     };
-    let known = world
-        .get::<&Recipes>(actor)
-        .is_ok_and(|known| known.0.contains(&def.name));
+    let known = state
+        .part::<Recipes>(actor)
+        .is_some_and(|known| known.0.contains(&def.name));
     if !known {
         return Err(format!(
             "You don't know how to make {}.",
@@ -361,17 +360,18 @@ pub(crate) fn ready(
     if !def.field && !at_workbench(state, actor) {
         return Err("You need a workbench for that.".into());
     }
-    let mut carried: Vec<(SpawnSeq, Entity)> = holding::carried(world, actor)
+    let mut carried: Vec<(SpawnSeq, Entity)> = holding::carried(Reads::of(world), actor)
         .into_iter()
-        .filter_map(|thing| Some((*world.get::<&SpawnSeq>(thing).ok()?, thing)))
+        .filter_map(|thing| Some((*state.part::<SpawnSeq>(thing)?, thing)))
         .collect();
     carried.sort();
-    let fits = |thing: Entity, slot: &Slot| fits(def, slot, &Fitting::of_thing(world, thing));
+    let fits =
+        |thing: Entity, slot: &Slot| fits(def, slot, &Fitting::of_thing(Reads::of(world), thing));
     let mut inputs: Vec<Entity> = Vec::with_capacity(def.slots.len());
     for (slot, choice) in def.slots.iter().zip(chosen) {
         let input = match choice {
             Some(thing) => {
-                let noun = Subject::of(world, thing).noun().to_string();
+                let noun = Subject::of(Reads::of(world), thing).noun().to_string();
                 if !carried.iter().any(|&(_, c)| c == thing) {
                     return Err(format!("You do not carry {noun}."));
                 }
@@ -457,16 +457,16 @@ pub fn recipe(
         .get(usize::try_from(index).ok()?)?;
     let world = &state.world;
     let player = state.player;
-    let carried = holding::carried(world, player);
+    let carried = holding::carried(Reads::of(world), player);
     let mut found = [None; MAX_SLOTS];
     for (slot, choice) in found.iter_mut().zip(chosen) {
-        *slot = choice.and_then(|choice| choice.find(world, &carried));
+        *slot = choice.and_then(|choice| choice.find(Reads::of(world), &carried));
     }
     let ready = ready(state, player, index, found);
-    let noun = |thing: Entity| Subject::of(world, thing).noun().to_string();
+    let noun = |thing: Entity| Subject::of(Reads::of(world), thing).noun().to_string();
     let mut materials: Vec<(SpawnSeq, Entity)> = carried
         .iter()
-        .filter_map(|&thing| Some((*world.get::<&SpawnSeq>(thing).ok()?, thing)))
+        .filter_map(|&thing| Some((*state.part::<SpawnSeq>(thing)?, thing)))
         .collect();
     materials.sort();
     let slots = def
@@ -478,7 +478,7 @@ pub fn recipe(
             takes: slot.takes(),
             fits: materials
                 .iter()
-                .filter(|&&(_, thing)| fits(def, slot, &Fitting::of_thing(world, thing)))
+                .filter(|&&(_, thing)| fits(def, slot, &Fitting::of_thing(Reads::of(world), thing)))
                 .map(|&(seq, thing)| (ItemRef(seq), noun(thing)))
                 .collect(),
             uses: ready
@@ -518,7 +518,7 @@ pub(crate) fn learn(state: &mut GameState, learner: Entity, recipe: &str) {
     }
     known.0.push(recipe.to_string());
     state.give(learner, known);
-    let message = Subject::of(&state.world, learner)
+    let message = Subject::of(state.reads(), learner)
         .sentence("learn", &format!("to make {}", recipe.to_lowercase()));
     state.log.push(message);
 }
@@ -532,7 +532,7 @@ pub(crate) fn salvageable(
     actor: Entity,
     item: Entity,
 ) -> Result<(), &'static str> {
-    if !holding::carried(&state.world, actor).contains(&item) {
+    if !holding::carried(state.reads(), actor).contains(&item) {
         return Err("You do not carry that.");
     }
     let Some(salvage) = state.part::<Salvage>(item) else {
@@ -590,10 +590,10 @@ pub(crate) fn salvage(state: &mut GameState, actor: Entity, item: Entity) {
     let Some(salvage) = state.part::<Salvage>(item).map(|s| (*s).clone()) else {
         return;
     };
-    let who = Subject::of(&state.world, actor);
+    let who = Subject::of(state.reads(), actor);
     let message = who.sentence(
         "take",
-        &format!("{} apart", Subject::of(&state.world, item).noun()),
+        &format!("{} apart", Subject::of(state.reads(), item).noun()),
     );
     state.log.push(message);
     holding::unstow(&mut state.world, actor, item);
@@ -664,14 +664,14 @@ pub(crate) fn craft(
     let properties = properties_of(state, &materials);
     let book = state.blueprints.skills().clone();
     let skills: Vec<_> = def.skills.iter().filter_map(|name| book.id(name)).collect();
-    let level = crate::skill::effective(&state.world, &book, actor, &skills);
+    let level = crate::skill::effective(state.reads(), &book, actor, &skills);
     // A working's difficulty adds the input's own number for its method.
     let hardness = def
         .shapes
         .as_ref()
         .and_then(|shaping| {
             let input = *ready.inputs.first()?;
-            Fitting::of_thing(&state.world, input)
+            Fitting::of_thing(state.reads(), input)
                 .workable
                 .into_iter()
                 .find_map(|(method, number)| (method == shaping.method).then_some(number))
@@ -707,8 +707,8 @@ pub(crate) fn craft(
     for _ in 1..count {
         make(state, &def, &materials, quality, Some(actor));
     }
-    let thing = Subject::of(&state.world, first);
-    let mut line = Subject::of(&state.world, actor).sentence("make", thing.noun());
+    let thing = Subject::of(state.reads(), first);
+    let mut line = Subject::of(state.reads(), actor).sentence("make", thing.noun());
     if count > 1 {
         let stem = line.strip_suffix('.').unwrap_or(&line).to_string();
         line = format!("{stem} ({count} in all).");
@@ -914,7 +914,7 @@ pub(crate) fn leave_yields(state: &mut GameState, dead: Entity) {
     let player = state.player;
     let scavenging = state.blueprints.skills().core().map(|core| core.scavenging);
     let level = scavenging.map_or(0, |skill| {
-        crate::skill::level(crate::skill::xp(&state.world, player, skill))
+        crate::skill::level(crate::skill::xp(state.reads(), player, skill))
     });
     for entry in yields {
         let chance = entry.chance_bp + level * SCAVENGING_BP_PER_LEVEL;
@@ -927,8 +927,8 @@ pub(crate) fn leave_yields(state: &mut GameState, dead: Entity) {
         if seen {
             // Seen falling, so it is found, like a dropped item.
             state.give(thing, Found);
-            let left = Subject::of(&state.world, thing);
-            let line = Subject::of(&state.world, dead).sentence("leave", left.noun());
+            let left = Subject::of(state.reads(), thing);
+            let line = Subject::of(state.reads(), dead).sentence("leave", left.noun());
             state.log.push(line);
             // Picking over what a fight left trains Scavenging, by the kind
             // of creature (ADR 0017).
@@ -1008,7 +1008,7 @@ mod tests {
                 state.run(Die { entity: goblin }.into());
                 total += bones_at(&state, (2, 1));
                 if total > 0 && level == 0 && bones_at(&state, (2, 1)) > 0 {
-                    let xp = crate::skill::xp(&state.world, player, core.scavenging);
+                    let xp = crate::skill::xp(state.reads(), player, core.scavenging);
                     assert!(xp > 0, "a yield seen trains Scavenging");
                 }
             }
@@ -1049,7 +1049,7 @@ mod tests {
     }
 
     fn made(state: &GameState) -> Vec<String> {
-        holding::carried(&state.world, state.player)
+        holding::carried(state.reads(), state.player)
             .into_iter()
             .filter_map(|thing| {
                 state
@@ -1067,7 +1067,7 @@ mod tests {
             .unwrap();
         crate::time::take_turn(
             state,
-            crate::input::PlayerAction::Salvage(ItemRef::of(&state.world, thing).unwrap()),
+            crate::input::PlayerAction::Salvage(ItemRef::of(state.reads(), thing).unwrap()),
         );
         thing
     }
@@ -1160,12 +1160,12 @@ mod tests {
         let worn = state
             .spawn(Spawn::blueprint(&name).carried_by(player))
             .unwrap();
-        let item = ItemRef::of(&state.world, worn).unwrap();
+        let item = ItemRef::of(state.reads(), worn).unwrap();
         crate::time::take_turn(
             &mut state,
             crate::input::PlayerAction::Equip { item, part: None },
         );
-        if !holding::carried(&state.world, player).contains(&worn) {
+        if !holding::carried(state.reads(), player).contains(&worn) {
             let before = state.now;
             crate::time::take_turn(&mut state, crate::input::PlayerAction::Salvage(item));
             assert!(state.world.contains(worn));
@@ -1185,7 +1185,7 @@ mod tests {
         let thing = state
             .spawn(Spawn::blueprint(&name).carried_by(player))
             .unwrap();
-        let item = ItemRef::of(&state.world, thing).unwrap();
+        let item = ItemRef::of(state.reads(), thing).unwrap();
         crate::time::take_turn(&mut state, crate::input::PlayerAction::Study(item));
         assert!(state.world.contains(thing));
         assert!(crate::testkit::last_log(&state).contains("nothing to learn"));
@@ -1528,7 +1528,7 @@ mod tests {
 
     /// What the player carries that was made from blueprint `name`.
     fn carried_of(state: &GameState, name: &str) -> usize {
-        holding::carried(&state.world, state.player)
+        holding::carried(state.reads(), state.player)
             .into_iter()
             .filter(|&thing| state.part::<Made>(thing).is_some_and(|m| m.0 == name))
             .count()
@@ -1544,7 +1544,7 @@ mod tests {
             "yields are 2..=4, got {}",
             carried_of(&state, "Point")
         );
-        let made: usize = holding::carried(&state.world, state.player)
+        let made: usize = holding::carried(state.reads(), state.player)
             .into_iter()
             .filter(|&thing| state.part::<Made>(thing).is_some())
             .count();
@@ -1849,7 +1849,7 @@ mod tests {
     }
 
     fn weapon_carried(state: &GameState) -> Option<Weapon> {
-        holding::carried(&state.world, state.player)
+        holding::carried(state.reads(), state.player)
             .into_iter()
             .find_map(|thing| state.part::<Weapon>(thing).map(|w| *w))
     }
@@ -1886,13 +1886,13 @@ mod tests {
         let (mut state, held) =
             crafter(vec![shiv()], &[&["flexible"], &["hard", "cold"], &["hard"]]);
         assert!(craft_now(&mut state, [None; MAX_SLOTS]));
-        let carried = holding::carried(&state.world, state.player);
+        let carried = holding::carried(state.reads(), state.player);
         assert!(
             !carried.contains(&held[0]) && !carried.contains(&held[1]),
             "the first that fit"
         );
         assert!(carried.contains(&held[2]), "the rest is kept");
-        let made = holding::carried(&state.world, state.player)
+        let made = holding::carried(state.reads(), state.player)
             .into_iter()
             .find(|&thing| state.world.satisfies::<&Weapon>(thing))
             .unwrap();
@@ -1928,7 +1928,7 @@ mod tests {
                 let player = state.player;
                 state.give(player, skills);
                 assert!(craft_now(&mut state, [None; MAX_SLOTS]));
-                let made = holding::carried(&state.world, player)
+                let made = holding::carried(state.reads(), player)
                     .into_iter()
                     .find_map(|thing| state.part::<Quality>(thing).map(|q| *q))
                     .unwrap();
@@ -1954,7 +1954,7 @@ mod tests {
         let player = state.player;
         state.give(player, crate::entity::Learner);
         let dagger = state.blueprints.skills().id("Dagger").unwrap();
-        let xp = |state: &GameState| crate::skill::xp(&state.world, player, dagger);
+        let xp = |state: &GameState| crate::skill::xp(state.reads(), player, dagger);
         // The second pair is named differently: new kinds of material.
         for &thing in &held[2..] {
             state.give(thing, Name("rag".into()));
@@ -2033,7 +2033,7 @@ mod tests {
         let (mut state, held) =
             crafter(vec![shiv()], &[&["hard", "cold"], &["hard"], &["flexible"]]);
         assert!(craft_now(&mut state, [Some(held[1]), None, None]));
-        let carried = holding::carried(&state.world, state.player);
+        let carried = holding::carried(state.reads(), state.player);
         assert!(carried.contains(&held[0]), "the cold one was spared");
         assert!(
             !weapon_carried(&state)
@@ -2083,12 +2083,12 @@ mod tests {
         ];
         for (materials, chosen, why) in cases {
             let (mut state, held) = crafter(vec![shiv()], materials);
-            let before = (state.now, holding::carried(&state.world, state.player));
+            let before = (state.now, holding::carried(state.reads(), state.player));
             let chosen = chosen.map(|index| index.map(|i| held[i]));
             assert!(!craft_now(&mut state, chosen), "{why}");
             assert_eq!(crate::testkit::last_log(&state), why);
             assert_eq!(
-                (state.now, holding::carried(&state.world, state.player)),
+                (state.now, holding::carried(state.reads(), state.player)),
                 before
             );
         }
@@ -2228,7 +2228,7 @@ mod tests {
     }
 
     fn bears<T: hecs::Component>(state: &GameState, creature: Entity) -> bool {
-        holding::attached(&state.world, creature)
+        holding::attached(state.reads(), creature)
             .into_iter()
             .any(|effect| state.world.satisfies::<&T>(effect))
     }

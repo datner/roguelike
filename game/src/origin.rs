@@ -278,7 +278,7 @@ mod tests {
         styles
             .into_iter()
             .map(|style| {
-                crate::grammar::Subject::of(&state.world, style)
+                crate::grammar::Subject::of(state.reads(), style)
                     .noun()
                     .to_string()
             })
@@ -293,14 +293,14 @@ mod tests {
             *bare.world.get::<&Origin>(bare.player).unwrap(),
             Origin("Bare".into())
         );
-        assert!(!crate::equipment::equipped(&wanderer.world, wanderer.player).is_empty());
-        assert!(crate::equipment::equipped(&bare.world, bare.player).is_empty());
+        assert!(!crate::equipment::equipped(wanderer.reads(), wanderer.player).is_empty());
+        assert!(crate::equipment::equipped(bare.reads(), bare.player).is_empty());
         assert_eq!(
-            style_names(&bare, crate::style::known(&bare.world, bare.player)),
+            style_names(&bare, crate::style::known(bare.reads(), bare.player)),
             ["the fencing", "the bow dancing"]
         );
         assert_eq!(
-            style_names(&bare, crate::style::followed(&bare.world, bare.player)),
+            style_names(&bare, crate::style::followed(bare.reads(), bare.player)),
             ["the fencing"]
         );
 
@@ -373,7 +373,7 @@ mod tests {
         things
             .into_iter()
             .map(|thing| {
-                crate::grammar::Subject::of(&state.world, thing)
+                crate::grammar::Subject::of(state.reads(), thing)
                     .noun()
                     .to_string()
             })
@@ -381,7 +381,7 @@ mod tests {
     }
 
     fn equipped(state: &GameState) -> Vec<String> {
-        let items = crate::equipment::equipped(&state.world, state.player);
+        let items = crate::equipment::equipped(state.reads(), state.player);
         nouns(state, items.into_iter().map(|(item, _)| item).collect())
     }
 
@@ -413,7 +413,7 @@ mod tests {
             );
             for &(skill, xp) in declared.skills.iter().flat_map(|skills| &skills.0) {
                 assert_eq!(
-                    crate::skill::xp(&state.world, state.player, skill),
+                    crate::skill::xp(state.reads(), state.player, skill),
                     xp,
                     "{key}'s skills"
                 );
@@ -429,12 +429,12 @@ mod tests {
             );
             let player = state.player;
             assert_eq!(
-                sorted(nouns(&state, crate::style::known(&state.world, player))),
+                sorted(nouns(&state, crate::style::known(state.reads(), player))),
                 sorted(origin.styles.iter().map(|style| the(style)).collect()),
                 "{key}'s known styles"
             );
             assert_eq!(
-                nouns(&state, crate::style::followed(&state.world, player)),
+                nouns(&state, crate::style::followed(state.reads(), player)),
                 origin
                     .follow
                     .iter()

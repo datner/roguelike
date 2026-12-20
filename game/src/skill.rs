@@ -5,7 +5,7 @@
 
 use std::collections::BTreeMap;
 
-use hecs::{Entity, World};
+use hecs::Entity;
 use serde::{Deserialize, Serialize};
 
 use crate::blueprint::BlueprintError;
@@ -17,7 +17,7 @@ use crate::entity::{
 };
 use crate::equipment::equipped;
 use crate::grammar::{Subject, capitalize};
-use crate::state::GameState;
+use crate::state::{GameState, Reads};
 
 /// A skill's index in the `SkillBook` it was loaded into. Runtime-only, like
 /// `BlueprintId`: anything persisted stores the skill's name.
@@ -275,8 +275,8 @@ pub fn level(xp: u32) -> u32 {
 }
 
 /// `creature`'s XP in `skill`.
-pub(crate) fn xp(world: &World, creature: Entity, skill: SkillId) -> u32 {
-    world.get::<&Skills>(creature).map_or(0, |skills| {
+pub(crate) fn xp(reads: Reads<'_>, creature: Entity, skill: SkillId) -> u32 {
+    reads.part::<Skills>(creature).map_or(0, |skills| {
         skills
             .0
             .iter()
@@ -289,7 +289,7 @@ pub(crate) fn xp(world: &World, creature: Entity, skill: SkillId) -> u32 {
 /// its levels in them, rounded down. A sum would make the tool with the most
 /// skills the best one; an average keeps extra skills neutral.
 pub(crate) fn effective(
-    world: &World,
+    reads: Reads<'_>,
     book: &SkillBook,
     creature: Entity,
     skills: &[SkillId],
@@ -300,7 +300,7 @@ pub(crate) fn effective(
     }
     let weighted: u32 = skills
         .iter()
-        .map(|&id| book.weight(id) * level(xp(world, creature, id)))
+        .map(|&id| book.weight(id) * level(xp(reads, creature, id)))
         .sum();
     weighted / total
 }
@@ -315,7 +315,7 @@ pub(crate) fn damage_bonus(level: u32) -> i32 {
 /// is held: One-handed for a weapon in one hand, Empty offhand when every
 /// other hand is free. Sorted and without duplicates.
 pub(crate) fn melee(
-    world: &World,
+    reads: Reads<'_>,
     book: &SkillBook,
     attacker: Entity,
     strike: &Dice,
@@ -326,16 +326,15 @@ pub(crate) fn melee(
     let mut skills = vec![core.melee];
     match strike.weapon {
         Some(weapon) => {
-            if let Ok(trains) = world.get::<&Trains>(weapon) {
+            if let Some(trains) = reads.part::<Trains>(weapon) {
                 skills.extend(trains.0.iter().copied());
             }
-            skills.extend(grip(world, core, attacker, weapon));
+            skills.extend(grip(reads, core, attacker, weapon));
             // A blow struck from behind a shield uses it (the Spear and
             // shield style follows Shield); the weapon is not the shield.
-            if equipped(world, attacker)
-                .into_iter()
-                .any(|(item, _)| item != weapon && world.satisfies::<&crate::entity::Block>(item))
-            {
+            if equipped(reads, attacker).into_iter().any(|(item, _)| {
+                item != weapon && reads.part::<crate::entity::Block>(item).is_some()
+            }) {
                 skills.push(core.shield);
             }
         }
@@ -350,13 +349,13 @@ pub(crate) fn melee(
 /// How `weapon` is held by whoever wields it. Every weapon takes one hand
 /// for now (no two-handed weapons yet); the off hand is empty when the
 /// wielder has another hand and nothing is equipped on any of them.
-fn grip(world: &World, core: Core, wielder: Entity, weapon: Entity) -> Vec<SkillId> {
-    let Ok(on) = world.get::<&EquippedOn>(weapon).map(|on| on.0) else {
+fn grip(reads: Reads<'_>, core: Core, wielder: Entity, weapon: Entity) -> Vec<SkillId> {
+    let Some(on) = reads.part::<EquippedOn>(weapon).map(|on| on.0) else {
         return Vec::new();
     };
     let mut grip = vec![core.one_handed];
-    let hands: Vec<u32> = world
-        .get::<&Body>(wielder)
+    let hands: Vec<u32> = reads
+        .part::<Body>(wielder)
         .map(|body| {
             (0..)
                 .zip(&body.0)
@@ -365,7 +364,7 @@ fn grip(world: &World, core: Core, wielder: Entity, weapon: Entity) -> Vec<Skill
                 .collect()
         })
         .unwrap_or_default();
-    let worn = equipped(world, wielder);
+    let worn = equipped(reads, wielder);
     let free = |hand: &u32| !worn.iter().any(|&(_, part)| part == *hand);
     if !hands.is_empty() && hands.iter().all(free) {
         grip.push(core.empty_offhand);
@@ -385,7 +384,7 @@ pub(crate) enum Launch {
 /// or Archery and what the launcher trains (a bow, Bow); then one skill per
 /// kind of damage it deals. Sorted and without duplicates.
 pub(crate) fn missile(
-    world: &World,
+    reads: Reads<'_>,
     book: &SkillBook,
     launch: Launch,
     strike: &Dice,
@@ -398,7 +397,7 @@ pub(crate) fn missile(
         Launch::Fired(launcher) => (core.archery, Some(launcher)),
     };
     let mut skills = vec![action];
-    if let Some(Ok(trains)) = tool.map(|tool| world.get::<&Trains>(tool)) {
+    if let Some(Some(trains)) = tool.map(|tool| reads.part::<Trains>(tool)) {
         skills.extend(trains.0.iter().copied());
     }
     skills.extend(strike.types.iter().filter_map(|kind| book.of_damage(kind)));
@@ -411,8 +410,8 @@ pub(crate) fn missile(
 /// damage without an area, else the area's shape; Chain, Rune and
 /// Summoning on top for those payloads) and whatever it `Trains`. A scroll
 /// is its spell, so reading one trains the same. Sorted, without duplicates.
-pub(crate) fn cast(world: &World, book: &SkillBook, spell: Entity) -> Vec<SkillId> {
-    let (Some(core), Ok(data)) = (book.core, world.get::<&Spell>(spell)) else {
+pub(crate) fn cast(reads: Reads<'_>, book: &SkillBook, spell: Entity) -> Vec<SkillId> {
+    let (Some(core), Some(data)) = (book.core, reads.part::<Spell>(spell)) else {
         return Vec::new();
     };
     let school = match data.school {
@@ -421,24 +420,24 @@ pub(crate) fn cast(world: &World, book: &SkillBook, spell: Entity) -> Vec<SkillI
         School::Hemomancy => core.hemomancy,
     };
     let mut skills = vec![core.magic, school];
-    match world.get::<&Area>(spell).map(|area| area.shape) {
-        Ok(Shape::Burst { .. }) => skills.push(core.burst),
-        Ok(Shape::Cone) => skills.push(core.cone),
-        Ok(Shape::Beam) => skills.push(core.beam),
-        Ok(Shape::Nova { .. }) => skills.push(core.nova),
-        Err(_) if world.satisfies::<&SpellDamage>(spell) => skills.push(core.bolt),
-        Err(_) => {}
+    match reads.part::<Area>(spell).map(|area| area.shape) {
+        Some(Shape::Burst { .. }) => skills.push(core.burst),
+        Some(Shape::Cone) => skills.push(core.cone),
+        Some(Shape::Beam) => skills.push(core.beam),
+        Some(Shape::Nova { .. }) => skills.push(core.nova),
+        None if reads.part::<SpellDamage>(spell).is_some() => skills.push(core.bolt),
+        None => {}
     }
     for (payload, skill) in [
-        (world.satisfies::<&Chain>(spell), core.chain),
-        (world.satisfies::<&Delay>(spell), core.rune),
-        (world.satisfies::<&Summon>(spell), core.summoning),
+        (reads.part::<Chain>(spell).is_some(), core.chain),
+        (reads.part::<Delay>(spell).is_some(), core.rune),
+        (reads.part::<Summon>(spell).is_some(), core.summoning),
     ] {
         if payload {
             skills.push(skill);
         }
     }
-    if let Ok(trains) = world.get::<&Trains>(spell) {
+    if let Some(trains) = reads.part::<Trains>(spell) {
         skills.extend(trains.0.iter().copied());
     }
     skills.sort();
@@ -457,12 +456,12 @@ pub(crate) fn steadied(fizzle_bp: u32, level: u32) -> u32 {
 /// The skills wielding `item` trains beyond the action's own: what it
 /// `Trains`, and one per kind of damage its `Weapon` deals. For showing on
 /// the item; `melee` decides for a real strike.
-pub(crate) fn of_item(world: &World, book: &SkillBook, item: Entity) -> Vec<SkillId> {
-    let mut skills = world
-        .get::<&Trains>(item)
+pub(crate) fn of_item(reads: Reads<'_>, book: &SkillBook, item: Entity) -> Vec<SkillId> {
+    let mut skills = reads
+        .part::<Trains>(item)
         .map(|trains| trains.0.clone())
         .unwrap_or_default();
-    if let (Some(_), Ok(weapon)) = (book.core, world.get::<&Weapon>(item)) {
+    if let (Some(_), Some(weapon)) = (book.core, reads.part::<Weapon>(item)) {
         skills.extend(weapon.types.iter().filter_map(|kind| book.of_damage(kind)));
     }
     skills.sort();
@@ -516,7 +515,7 @@ pub(crate) fn grow(
     let mut skills = skills.to_vec();
     let book = state.blueprints.skills();
     skills.extend(crate::style::following(
-        &state.world,
+        state.reads(),
         book,
         learner,
         &skills,
@@ -645,7 +644,7 @@ pub(crate) fn gain(state: &mut GameState, learner: Entity, gains: &[(SkillId, u3
     }
     state.give(learner, learned);
 
-    let whose = Subject::of(&state.world, learner).possessive();
+    let whose = Subject::of(state.reads(), learner).possessive();
     for (skill, level) in risen {
         let Some(def) = state.blueprints.skills().get(skill) else {
             continue;
@@ -863,21 +862,26 @@ pub(crate) mod tests {
     }
 
     fn player_strike(state: &GameState) -> Dice {
-        crate::combat::strike(&state.world, state.blueprints.skills(), state.player).unwrap()
+        crate::combat::strike(state.reads(), state.blueprints.skills(), state.player).unwrap()
     }
 
     #[test]
     fn a_strike_uses_melee_the_tool_and_its_kinds_of_damage() {
         let mut state = bare_state();
         let bare = player_strike(&state);
-        let used = melee(&state.world, state.blueprints.skills(), state.player, &bare);
+        let used = melee(
+            state.reads(),
+            state.blueprints.skills(),
+            state.player,
+            &bare,
+        );
         assert_eq!(names(&state, &used), ["Melee", "Unarmed", "Blunt"]);
 
         let player = state.player;
         knife(&mut state, player);
         let armed = player_strike(&state);
         let used = melee(
-            &state.world,
+            state.reads(),
             state.blueprints.skills(),
             state.player,
             &armed,
@@ -889,7 +893,7 @@ pub(crate) mod tests {
 
         // Something in the other hand: still one-handed, no longer empty.
         thing("buckler").equipped_on(player, 3).make(&mut state);
-        let used = melee(&state.world, state.blueprints.skills(), player, &armed);
+        let used = melee(state.reads(), state.blueprints.skills(), player, &armed);
         assert_eq!(
             names(&state, &used),
             ["Melee", "Slash", "Dagger", "One-handed"]
@@ -956,17 +960,20 @@ pub(crate) mod tests {
         state.run(attack);
         for skill in ["Melee", "Unarmed", "Blunt"] {
             assert_eq!(
-                xp(&state.world, player, id(&state, skill)),
+                xp(state.reads(), player, id(&state, skill)),
                 BASE_XP,
                 "{skill}"
             );
         }
-        assert_eq!(xp(&state.world, player, id(&state, "Dagger")), 0);
+        assert_eq!(xp(state.reads(), player, id(&state, "Dagger")), 0);
 
         // The second goblin teaches 10 / 11 of the first.
         state.run(attack);
         let melee = id(&state, "Melee");
-        assert_eq!(xp(&state.world, player, melee), BASE_XP + BASE_XP * 10 / 11);
+        assert_eq!(
+            xp(state.reads(), player, melee),
+            BASE_XP + BASE_XP * 10 / 11
+        );
 
         // Something new teaches in full again.
         let rat = thing("rat").health(50).hostile().at(1, 2).make(&mut state);
@@ -978,7 +985,7 @@ pub(crate) mod tests {
             .into(),
         );
         assert_eq!(
-            xp(&state.world, player, melee),
+            xp(state.reads(), player, melee),
             2 * BASE_XP + BASE_XP * 10 / 11
         );
     }

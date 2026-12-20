@@ -7,6 +7,7 @@ use crate::map::Tile;
 use crate::ranged::line;
 use crate::side;
 use crate::state::GameState;
+use crate::state::Reads;
 
 /// Where the nearest living enemy `actor` perceives stands.
 pub(super) fn nearest_enemy(
@@ -20,7 +21,7 @@ pub(super) fn nearest_enemy(
         .with::<&Health>()
         .without::<&Dead>()
         .iter()
-        .filter(|&(other, _, _)| other != actor && side::enemies(world, actor, other))
+        .filter(|&(other, _, _)| other != actor && side::enemies(Reads::of(world), actor, other))
         .map(|(other, pos, seq)| (other, *pos, *seq))
         .collect();
     candidates
@@ -53,7 +54,7 @@ pub(crate) fn perceives(
     if actor == sight.player {
         return flag(sight.visible, at);
     }
-    let eyes = fov::eyes(sight.world, actor);
+    let eyes = fov::eyes(Reads::of(sight.world), actor);
     in_line(sight, me, other, at)
         && (fov::within(me, at, eyes.dark)
             || flag(sight.lit, at) && fov::within(me, at, eyes.clear))

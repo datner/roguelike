@@ -1744,7 +1744,7 @@ pub(crate) mod tests {
                 *state.world.get::<&Natural>(it).unwrap(),
                 Natural(DamageTypes::single(element))
             );
-            let strike = crate::combat::strike(&state.world, state.blueprints.skills(), it);
+            let strike = crate::combat::strike(state.reads(), state.blueprints.skills(), it);
             assert_eq!(
                 strike.unwrap().types,
                 DamageTypes::single(element),

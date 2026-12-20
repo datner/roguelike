@@ -3,6 +3,7 @@ use hecs::Entity;
 use crate::cost::TICKS_PER_TURN;
 use crate::entity::{Recharging, Shape, Technique};
 use crate::state::GameState;
+use crate::state::Reads;
 use crate::view::ItemRef;
 
 use super::ready::{bonus_applies, continues, inspect, steps_of};
@@ -57,17 +58,16 @@ pub struct StyleChange {
 /// or more is one row: the next step while its chain is open, else the opener.
 pub fn techniques(state: &GameState) -> Vec<TechniqueView> {
     let world = &state.world;
-    known(world, state.player)
+    known(Reads::of(world), state.player)
         .iter()
         .filter_map(|&technique| {
-            let combo = world
-                .get::<&Technique>(technique)
-                .ok()
+            let combo = state
+                .part::<Technique>(technique)
                 .and_then(|data| data.combo.clone());
             // For a form: its steps, the opener whose recharge the row shows.
             let form = combo
                 .as_ref()
-                .map(|combo| steps_of(world, state.player, &combo.group))
+                .map(|combo| steps_of(Reads::of(world), state.player, &combo.group))
                 .filter(|steps| steps.len() > 1);
             let mut recharging_of = technique;
             let mut step = None;
@@ -84,13 +84,13 @@ pub fn techniques(state: &GameState) -> Vec<TechniqueView> {
             } else {
                 inspect(state, state.player, recharging_of).ok()?.0.recharge
             };
-            let left = world
-                .get::<&Recharging>(recharging_of)
+            let left = state
+                .part::<Recharging>(recharging_of)
                 .map_or(0, |recharging| recharging.0.end().since(state.now));
             let (low, high) = ready.strike.range();
             Some(TechniqueView {
-                technique: ItemRef::of(world, technique)?,
-                name: name(world, technique),
+                technique: ItemRef::of(Reads::of(world), technique)?,
+                name: name(Reads::of(world), technique),
                 reach: ready.reach,
                 shape: ready.area.map(|area| area.shape),
                 damage: (ready.mods.scale(low), ready.mods.scale(high)),
@@ -103,12 +103,12 @@ pub fn techniques(state: &GameState) -> Vec<TechniqueView> {
                     .filter_map(|&style| state.blueprints.skills().get(style))
                     .map(|def| def.name.clone())
                     .collect(),
-                changes: world
-                    .get::<&Technique>(technique)
+                changes: state
+                    .part::<Technique>(technique)
                     .map(|data| {
                         data.bonuses
                             .iter()
-                            .filter(|bonus| bonus_applies(world, state.player, bonus))
+                            .filter(|bonus| bonus_applies(Reads::of(world), state.player, bonus))
                             .filter_map(|bonus| {
                                 let style = state.blueprints.skills().get(bonus.style)?;
                                 Some(StyleChange {
@@ -124,7 +124,7 @@ pub fn techniques(state: &GameState) -> Vec<TechniqueView> {
                     })
                     .unwrap_or_default(),
                 step,
-                ability: world.satisfies::<&crate::entity::Ability>(technique),
+                ability: state.part::<crate::entity::Ability>(technique).is_some(),
                 blocked: blocked.map(|why| why.words(state, technique)),
             })
         })
@@ -140,7 +140,7 @@ fn shown(state: &GameState, steps: &[(u32, Entity)]) -> Entity {
             state
                 .part::<Technique>(step)
                 .and_then(|data| data.combo.clone())
-                .is_some_and(|combo| continues(&state.world, state.player, &combo).is_some())
+                .is_some_and(|combo| continues(state.reads(), state.player, &combo).is_some())
         })
         .unwrap_or(&steps[0]);
     next.1

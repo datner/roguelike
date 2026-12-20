@@ -31,7 +31,7 @@ pub(crate) fn reject_input(state: &mut GameState, command: &Command) -> bool {
                 log_wall_bump(state, entity, to);
             } else if thing_blocks(state, to) {
                 // A fixture or other blocking thing: refused like a wall, for free.
-                let mover = Subject::of(&state.world, entity);
+                let mover = Subject::of(state.reads(), entity);
                 state
                     .log
                     .push(format!("Something blocks {} way.", mover.possessive()));
@@ -49,7 +49,7 @@ pub(crate) fn reject_input(state: &mut GameState, command: &Command) -> bool {
             state.log.push(why);
         }
         Command::Douse(Douse(entity), _) => {
-            if crate::fov::light_item(&state.world, entity).is_some() {
+            if crate::fov::light_item(state.reads(), entity).is_some() {
                 return false;
             }
             state.log.push("You hold no light.");
@@ -174,7 +174,7 @@ pub(crate) fn reject_input(state: &mut GameState, command: &Command) -> bool {
             let message = match crate::technique::refusal(state, actor, technique, at) {
                 Some(refusal) => refusal.words(state, technique),
                 None => {
-                    let with = crate::technique::name(&state.world, technique);
+                    let with = crate::technique::name(state.reads(), technique);
                     state.blueprints.reasons().words(why.reason, &with, "")
                 }
             };

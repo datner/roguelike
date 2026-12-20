@@ -18,6 +18,7 @@ use crate::grammar::Subject;
 use crate::prio;
 use crate::side;
 use crate::state::GameState;
+use crate::state::Reads;
 use crate::strike::Strike;
 use crate::verbs::{ApplyEffect, Wake};
 
@@ -49,9 +50,9 @@ pub(crate) fn stir(state: &GameState, actor: Entity) -> Option<Command> {
         .iter()
         .filter(|&(other, _)| {
             other != actor
-                && (side::enemies(world, actor, other)
+                && (side::enemies(Reads::of(world), actor, other)
                     // A fleeing ally rouses it as an enemy would (docs/plans/hostiles.md).
-                    || side::side(world, actor) == side::side(world, other)
+                    || side::side(Reads::of(world), actor) == side::side(Reads::of(world), other)
                         && world.satisfies::<&Fleeing>(other))
         })
         .map(|(other, at)| (other, *at))
@@ -97,7 +98,7 @@ pub(crate) fn wake(state: &mut GameState, actor: Entity, harmed: bool) {
         return;
     }
     if ai::in_view(&state.sight(), actor) {
-        let sleeper = Subject::of(&state.world, actor);
+        let sleeper = Subject::of(state.reads(), actor);
         state.log.push(sleeper.sentence("wake", ""));
     }
     if harmed && let Some(reeling) = state.blueprints.id("OffBalance") {
@@ -119,14 +120,14 @@ pub(crate) fn alarm(state: &mut GameState, caller: Entity) {
     let Ok(at) = world.get::<&Position>(caller).map(|p| *p) else {
         return;
     };
-    let side = side::side(world, caller);
+    let side = side::side(Reads::of(world), caller);
     let mut sleepers: Vec<(SpawnSeq, Entity)> = world
         .query::<(Entity, &Position, &SpawnSeq)>()
         .with::<&Dozing>()
         .without::<&Dead>()
         .iter()
         .filter(|&(other, pos, _)| {
-            chebyshev(at, *pos) <= ALARM_RADIUS && side::side(world, other) == side
+            chebyshev(at, *pos) <= ALARM_RADIUS && side::side(Reads::of(world), other) == side
         })
         .map(|(other, _, seq)| (*seq, other))
         .collect();
@@ -135,7 +136,7 @@ pub(crate) fn alarm(state: &mut GameState, caller: Entity) {
     }
     sleepers.sort_unstable();
     if ai::in_view(&state.sight(), caller) {
-        let shouter = Subject::of(&state.world, caller);
+        let shouter = Subject::of(state.reads(), caller);
         state.log.push(shouter.sentence("shout", ""));
     }
     for (_, sleeper) in sleepers {
@@ -191,7 +192,7 @@ pub(crate) fn note(state: &mut GameState) {
     let any = !fresh.is_empty();
     for entity in fresh {
         state.give(entity, Noted);
-        let line = Subject::of(&state.world, entity).sentence("be", "asleep");
+        let line = Subject::of(state.reads(), entity).sentence("be", "asleep");
         state.log.push(line);
     }
     if any {
@@ -373,7 +374,8 @@ mod tests {
     fn a_preview_does_not_wake_it() {
         let mut state = state();
         let goblin = sleeper(&mut state, 2, 1);
-        let strike = combat::strike(&state.world, state.blueprints.skills(), state.player).unwrap();
+        let strike =
+            combat::strike(state.reads(), state.blueprints.skills(), state.player).unwrap();
         let _ = combat::odds_explained(&state, &strike, state.player, goblin);
         assert!(crate::view::hit_chance(&state, (2, 1)).is_some());
         assert!(dozing(&state, goblin));
@@ -436,7 +438,8 @@ mod tests {
     fn a_blow_at_a_sleeper_has_better_odds_and_says_why() {
         let mut state = state();
         let goblin = goblin(&mut state, 2, 1);
-        let strike = combat::strike(&state.world, state.blueprints.skills(), state.player).unwrap();
+        let strike =
+            combat::strike(state.reads(), state.blueprints.skills(), state.player).unwrap();
         let (awake, reasons) = combat::odds_explained(&state, &strike, state.player, goblin);
         assert!(reasons.iter().all(|r| r.what != "asleep"));
         state.give_all(goblin, (SLEEPS, Dozing));

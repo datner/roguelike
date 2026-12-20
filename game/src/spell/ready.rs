@@ -1,4 +1,4 @@
-use hecs::{Entity, World};
+use hecs::Entity;
 
 use crate::combat::Dice;
 use crate::entity::{
@@ -7,7 +7,7 @@ use crate::entity::{
 use crate::holding;
 use crate::ranged::{self, check_range};
 use crate::skill::{self, SkillId};
-use crate::state::GameState;
+use crate::state::{GameState, Reads};
 use crate::view::CostLine;
 
 use super::handlers::discipline_level;
@@ -44,16 +44,15 @@ pub(crate) struct Ready {
 /// modifier for `stat` (the claiming discipline's) and `extra` (from
 /// `ModifyCast`), untyped. `None` if it does no damage.
 pub(super) fn strike(
-    world: &World,
+    reads: Reads<'_>,
     caster: Entity,
     spell: Entity,
     stat: Option<Stat>,
     extra: i32,
 ) -> Option<Dice> {
-    let damage = *world.get::<&SpellDamage>(spell).ok()?;
-    let bonus = world
-        .get::<&Stats>(caster)
-        .ok()
+    let damage = *reads.part::<SpellDamage>(spell)?;
+    let bonus = reads
+        .part::<Stats>(caster)
         .zip(stat)
         .map_or(0, |(stats, stat)| stats.modifier(stat));
     Some(Dice {
@@ -74,17 +73,18 @@ pub(super) fn strike(
 
 /// Whether `actor` can try to cast `spell`: they know it (it is in their
 /// `Attachments`) or carry it as a scroll.
-fn has(world: &World, actor: Entity, spell: Entity) -> bool {
-    holding::attached(world, actor).contains(&spell)
-        || (world.satisfies::<&Scroll>(spell) && holding::carried(world, actor).contains(&spell))
+fn has(reads: Reads<'_>, actor: Entity, spell: Entity) -> bool {
+    holding::attached(reads, actor).contains(&spell)
+        || (reads.part::<Scroll>(spell).is_some()
+            && holding::carried(reads, actor).contains(&spell))
 }
 
 /// `actor` casting `spell`: they must know it and a discipline must claim
 /// its school and allow it.
-pub(crate) fn name(world: &World, spell: Entity) -> String {
-    world
-        .get::<&Name>(spell)
-        .map_or_else(|_| "spell".to_string(), |name| name.0.clone())
+pub(crate) fn name(reads: Reads<'_>, spell: Entity) -> String {
+    reads
+        .part::<Name>(spell)
+        .map_or_else(|| "spell".to_string(), |name| name.0.clone())
 }
 
 pub(crate) fn ready_cast(state: &GameState, actor: Entity, spell: Entity) -> Result<Ready, String> {
@@ -104,14 +104,14 @@ pub(crate) fn inspect_cast(
     spell: Entity,
 ) -> Result<(Ready, Option<String>), String> {
     let world = &state.world;
-    if !knows(world, actor, spell) {
+    if !knows(Reads::of(world), actor, spell) {
         return Err("You don't know that spell.".to_string());
     }
     // No part asks where a cast is aimed: its own tile stands in.
     let at = ranged::position(state, actor).unwrap_or_default();
     let asked = crate::action::preview(state, Cast { actor, spell, at });
     let blocked = asked.refused.map(|why| {
-        let with = name(world, spell);
+        let with = name(Reads::of(world), spell);
         state.blueprints.reasons().words(why.reason, &with, "")
     });
     Ok((ready_from(state, actor, spell, asked.ask), blocked))
@@ -119,10 +119,10 @@ pub(crate) fn inspect_cast(
 
 /// Whether `actor` can try to cast `spell` at all: they know it, it is a
 /// spell, and it does something.
-pub(super) fn knows(world: &World, actor: Entity, spell: Entity) -> bool {
-    has(world, actor, spell)
-        && world.satisfies::<&Spell>(spell)
-        && (world.satisfies::<&SpellDamage>(spell) || world.satisfies::<&Summon>(spell))
+pub(super) fn knows(reads: Reads<'_>, actor: Entity, spell: Entity) -> bool {
+    has(reads, actor, spell)
+        && reads.part::<Spell>(spell).is_some()
+        && (reads.part::<SpellDamage>(spell).is_some() || reads.part::<Summon>(spell).is_some())
 }
 
 /// The cast `casting` (its Consider's answer) describes, as `actor` would
@@ -135,20 +135,22 @@ pub(super) fn ready_from(
 ) -> Ready {
     let world = &state.world;
     // Skill steadies the cast and strengthens it, as it does a blow.
-    let skills = skill::cast(world, state.blueprints.skills(), spell);
-    let level = skill::effective(world, state.blueprints.skills(), actor, &skills);
+    let skills = skill::cast(Reads::of(world), state.blueprints.skills(), spell);
+    let level = skill::effective(Reads::of(world), state.blueprints.skills(), actor, &skills);
     Ready {
         range: casting.range,
-        strike: strike(world, actor, spell, casting.stat, casting.damage).map(|mut strike| {
-            strike.level = level;
-            strike.bonus += skill::damage_bonus(level);
-            strike
-        }),
-        summon: world.get::<&Summon>(spell).ok().map(|summon| *summon),
-        chain: world.get::<&Chain>(spell).ok().map(|chain| *chain),
-        delay: world.get::<&Delay>(spell).ok().map(|delay| *delay),
+        strike: strike(Reads::of(world), actor, spell, casting.stat, casting.damage).map(
+            |mut strike| {
+                strike.level = level;
+                strike.bonus += skill::damage_bonus(level);
+                strike
+            },
+        ),
+        summon: state.part::<Summon>(spell).map(|summon| *summon),
+        chain: state.part::<Chain>(spell).map(|chain| *chain),
+        delay: state.part::<Delay>(spell).map(|delay| *delay),
         costs: casting.costs,
-        area: world.get::<&Area>(spell).ok().map(|area| *area),
+        area: state.part::<Area>(spell).map(|area| *area),
         // Reading a scroll well is a skill of its own.
         fizzle_bp: skill::steadied(
             casting.fizzle_bp,

@@ -3,7 +3,7 @@
 //! from those timestamps; timers only perform end-of-effect side effects and
 //! periodic ticks, and each one re-checks the timestamps before acting.
 
-use hecs::{Entity, World};
+use hecs::Entity;
 
 use crate::blueprint::BlueprintId;
 use crate::blueprint::ResolvedBlueprint;
@@ -17,7 +17,7 @@ use crate::grammar::Subject;
 use crate::holding;
 use crate::spawn::Spawn;
 use crate::spell;
-use crate::state::GameState;
+use crate::state::{GameState, Reads};
 use crate::time::{Tick, Timer};
 use crate::verbs::ApplyEffect;
 
@@ -79,9 +79,9 @@ pub(crate) fn unbalance(state: &mut GameState, creature: Entity) {
 /// The `OffBalance` effects now holding `creature` open. A creature is open or
 /// it is not: more than one is never made (`apply_effect` refreshes instead),
 /// but every one found is spent.
-pub(crate) fn openings(world: &World, creature: Entity, now: Tick) -> Vec<Entity> {
-    world
-        .query::<(Entity, &EffectTarget, &Timed)>()
+pub(crate) fn openings(reads: Reads<'_>, creature: Entity, now: Tick) -> Vec<Entity> {
+    reads
+        .select::<(Entity, &EffectTarget, &Timed)>()
         .with::<&OffBalance>()
         .iter()
         .filter(|&(_, target, timed)| target.0 == creature && timed.is_active(now))
@@ -92,17 +92,17 @@ pub(crate) fn openings(world: &World, creature: Entity, now: Tick) -> Vec<Entity
 /// Whether `creature` is open (ADR 0036): an active `OffBalance` on it, or a
 /// wind-up under way. Everything that asks whether a creature is open asks
 /// this.
-pub(crate) fn is_open(world: &World, creature: Entity, now: Tick) -> bool {
-    !openings(world, creature, now).is_empty()
-        || crate::technique::winding_up(world, creature).is_some()
+pub(crate) fn is_open(reads: Reads<'_>, creature: Entity, now: Tick) -> bool {
+    !openings(reads, creature, now).is_empty()
+        || crate::technique::winding_up(reads, creature).is_some()
 }
 
 /// The `Braced` effects holding `creature`: active, or ended at this very
 /// tick, so the shove a blow carries (queued after the damage that spent the
 /// brace) still finds it.
-pub(crate) fn braces(world: &World, creature: Entity, now: Tick) -> Vec<Entity> {
-    world
-        .query::<(Entity, &EffectTarget, &Timed)>()
+pub(crate) fn braces(reads: Reads<'_>, creature: Entity, now: Tick) -> Vec<Entity> {
+    reads
+        .select::<(Entity, &EffectTarget, &Timed)>()
         .with::<&Braced>()
         .iter()
         .filter(|&(_, target, timed)| target.0 == creature && timed.end() >= now)
@@ -113,7 +113,7 @@ pub(crate) fn braces(world: &World, creature: Entity, now: Tick) -> Vec<Entity> 
 /// Ends `creature`'s brace now (the same scaling `spend` uses), if it has one:
 /// at its next action, or when the blow it was braced for lands.
 pub(crate) fn end_brace(state: &mut GameState, creature: Entity) {
-    for effect in braces(&state.world, creature, state.now) {
+    for effect in braces(state.reads(), creature, state.now) {
         modify_duration(state, effect, DurationChange::ScaleRemaining(0));
     }
 }
@@ -124,17 +124,12 @@ pub(crate) fn end_brace(state: &mut GameState, creature: Entity) {
 /// `OffBalance` gives). Pure, so the odds, the aim and the attack agree.
 pub(crate) fn bonus(state: &GameState, creature: Entity, spends: u32) -> Option<u32> {
     let world = &state.world;
-    if !is_open(world, creature, state.now) {
+    if !is_open(Reads::of(world), creature, state.now) {
         return None;
     }
-    let held = openings(world, creature, state.now)
+    let held = openings(Reads::of(world), creature, state.now)
         .into_iter()
-        .filter_map(|effect| {
-            world
-                .get::<&OffBalance>(effect)
-                .ok()
-                .map(|off| off.bonus_pct)
-        })
+        .filter_map(|effect| state.part::<OffBalance>(effect).map(|off| off.bonus_pct))
         .max();
     let opening = held.or_else(|| {
         let id = state.blueprints.id("OffBalance")?;
@@ -174,7 +169,7 @@ pub(crate) fn paid(amount: i32, bonus: Option<u32>) -> i32 {
 /// the hit is deciding once per action. The first action that hits one
 /// creature twice, or echoes, needs the action id ADR 0036 describes.
 pub(crate) fn spend(state: &mut GameState, creature: Entity) {
-    for effect in openings(&state.world, creature, state.now) {
+    for effect in openings(state.reads(), creature, state.now) {
         modify_duration(state, effect, DurationChange::ScaleRemaining(0));
     }
 }
@@ -225,7 +220,7 @@ fn make_effect(
     }
     // One opening, not two: re-applying `OffBalance` renews the one it has, so
     // its odds count once and one blow spends it all.
-    if opening && let Some(&held) = openings(&state.world, target, state.now).first() {
+    if opening && let Some(&held) = openings(state.reads(), target, state.now).first() {
         let elapsed = state
             .part::<Timed>(held)
             .map_or(0, |timed| state.now.since(timed.start));
@@ -298,7 +293,7 @@ fn make_effect(
     if let Some(name) = name
         && !state.world.satisfies::<&Quiet>(effect)
     {
-        let subject = Subject::of(&state.world, target);
+        let subject = Subject::of(state.reads(), target);
         state
             .log
             .push_clause(&subject, subject.predicate("start", &name));
@@ -360,7 +355,7 @@ pub(crate) fn expire_effect(
     if let Some(name) = name
         && !state.world.satisfies::<&Quiet>(effect)
     {
-        let subject = Subject::of(&state.world, target);
+        let subject = Subject::of(state.reads(), target);
         state.log.push(subject.sentence("stop", &name));
     }
     let binding = state.world.satisfies::<&Binding>(effect);
@@ -471,7 +466,7 @@ mod tests {
             }
             .into(),
         );
-        *holding::attached(&state.world, target).last().unwrap()
+        *holding::attached(state.reads(), target).last().unwrap()
     }
 
     /// Fires every timer due up to and including `tick`, then sets the
@@ -552,7 +547,7 @@ mod tests {
         assert!(state.world.contains(effect));
         run_until(&mut state, 500);
         assert!(!state.world.contains(effect));
-        assert!(holding::attached(&state.world, state.player).is_empty());
+        assert!(holding::attached(state.reads(), state.player).is_empty());
         assert!(state.log.recent(3).any(|m| m == "You stop bleeding."));
     }
 
@@ -729,7 +724,7 @@ mod tests {
     }
 
     fn attachments(state: &GameState, entity: Entity) -> Vec<Entity> {
-        holding::attached(&state.world, entity)
+        holding::attached(state.reads(), entity)
     }
 
     #[test]

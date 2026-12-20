@@ -142,13 +142,13 @@ fn paying_for_a_cast_that_counts_trains_the_discipline() {
     let channeling = state.blueprints.skills().id("Channeling").unwrap();
     cast_at(&mut state, missile, (6, 1));
     assert_eq!(
-        skill::xp(&state.world, player, channeling),
+        skill::xp(state.reads(), player, channeling),
         0,
         "nobody caught"
     );
     goblin(&mut state, 3);
     cast_at(&mut state, missile, (3, 1));
-    assert_eq!(skill::xp(&state.world, player, channeling), skill::BASE_XP);
+    assert_eq!(skill::xp(state.reads(), player, channeling), skill::BASE_XP);
 }
 
 #[test]

@@ -125,7 +125,7 @@ mod tests {
     }
 
     fn use_item(state: &mut GameState, hold: Entity) {
-        let item = ItemRef::of(&state.world, hold).unwrap();
+        let item = ItemRef::of(state.reads(), hold).unwrap();
         take_turn(state, PlayerAction::Use(item));
     }
 

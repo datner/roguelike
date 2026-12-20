@@ -111,12 +111,14 @@ pub(crate) fn step_toward(
 
 /// Whether `actor` can have its hands on doors: its `Body` has a `Hand`.
 /// Anatomy is data, so who opens doors needs no part of its own.
-pub(crate) fn opens_doors(world: &hecs::World, actor: Entity) -> bool {
-    world.get::<&crate::entity::Body>(actor).is_ok_and(|body| {
-        body.0
-            .iter()
-            .any(|part| part.kind == crate::entity::PartKind::Hand)
-    })
+pub(crate) fn opens_doors(reads: crate::state::Reads<'_>, actor: Entity) -> bool {
+    reads
+        .part::<crate::entity::Body>(actor)
+        .is_some_and(|body| {
+            body.0
+                .iter()
+                .any(|part| part.kind == crate::entity::PartKind::Hand)
+        })
 }
 
 /// Whether a step by `actor` in `dir` opens a closed door it has hands for.
@@ -125,13 +127,13 @@ pub(crate) fn opens_a_door(state: &GameState, actor: Entity, dir: Dir) -> bool {
         return false;
     };
     let (dx, dy) = dir.delta();
-    state.map.get(at.x + dx, at.y + dy) == Some(&Tile::Door) && opens_doors(&state.world, actor)
+    state.map.get(at.x + dx, at.y + dy) == Some(&Tile::Door) && opens_doors(state.reads(), actor)
 }
 
 /// Ground `actor` can walk through: open, or a closed door it can open.
 fn way(state: &GameState, actor: Entity, (x, y): (i32, i32)) -> bool {
     let tile = state.map.get(x, y);
-    Tile::is_open(tile) || tile == Some(&Tile::Door) && opens_doors(&state.world, actor)
+    Tile::is_open(tile) || tile == Some(&Tile::Door) && opens_doors(state.reads(), actor)
 }
 
 /// Open ground with nothing blocking or fightable on it.

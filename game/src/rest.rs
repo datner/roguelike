@@ -41,7 +41,7 @@ const RECOVERY_BUDGET_PER_LEVEL: u32 = 10;
 
 fn recovery(state: &GameState, entity: Entity) -> u32 {
     state.blueprints.skills().core().map_or(0, |core| {
-        crate::skill::level(crate::skill::xp(&state.world, entity, core.recovery))
+        crate::skill::level(crate::skill::xp(state.reads(), entity, core.recovery))
     })
 }
 
@@ -163,7 +163,7 @@ pub(crate) fn arrive(state: &mut GameState, travellers: &[Entity]) {
 pub fn rest_refusal(state: &GameState) -> Option<String> {
     let player = state.player;
     if let Some(hostile) = visible_hostile(state) {
-        return Some(Subject::of(&state.world, hostile).sentence("be", "in view"));
+        return Some(Subject::of(state.reads(), hostile).sentence("be", "in view"));
     }
     let Some(left) = budget(state) else {
         return Some("You can't rest.".into());
@@ -393,7 +393,7 @@ mod tests {
 
     fn recovery_xp(state: &GameState) -> u32 {
         let core = state.blueprints.skills().core().unwrap();
-        crate::skill::xp(&state.world, state.player, core.recovery)
+        crate::skill::xp(state.reads(), state.player, core.recovery)
     }
 
     #[test]

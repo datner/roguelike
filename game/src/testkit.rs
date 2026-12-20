@@ -18,6 +18,7 @@ use crate::event::{Ctx, EventRegistry};
 use crate::prio;
 use crate::spawn::{Held, Spawn};
 use crate::state::GameState;
+use crate::state::Reads;
 use crate::strike::Strike;
 
 /// The content tests load: the shipped `data/`, or `ROGUELIKE_TEST_DATA`
@@ -577,14 +578,14 @@ mod tests {
 
     /// `attacker`'s plain blow at `target`, as `combat::blow` builds it.
     fn blow(state: &GameState, attacker: Entity, target: Entity) -> Strike {
-        let dice = combat::strike(&state.world, state.blueprints.skills(), attacker)
+        let dice = combat::strike(state.reads(), state.blueprints.skills(), attacker)
             .expect("it can strike");
         Strike::of(attacker, target, dice)
     }
 
     /// Whether `who` holds a bleeding effect.
     fn bleeding(state: &GameState, who: Entity) -> bool {
-        holding::attached(&state.world, who)
+        holding::attached(state.reads(), who)
             .into_iter()
             .any(|effect| state.world.satisfies::<&Bleeding>(effect))
     }
@@ -736,7 +737,8 @@ mod tests {
             .on::<Done<Move>, Lava>(PART, Side::On, |ctx, _, ev| {
                 let lava = ctx.holder;
                 if let Exit::Did(_) = ev.exit
-                    && let Some(dice) = combat::strike(ctx.world, ctx.blueprints.skills(), lava)
+                    && let Some(dice) =
+                        combat::strike(Reads::of(ctx.world), ctx.blueprints.skills(), lava)
                 {
                     let strike = Strike {
                         reach: Reach::Place,
@@ -847,7 +849,7 @@ mod tests {
         assert_eq!(*causes.borrow(), [Some(VerbId("Eat"))]);
 
         // Its ticks are actions of the effect itself, reaching only itself.
-        let effect = *holding::attached(&state.world, player)
+        let effect = *holding::attached(state.reads(), player)
             .last()
             .expect("the poison");
         state.world.insert_one(effect, Heard).expect("it exists");
@@ -1172,7 +1174,9 @@ mod tests {
             .events
             .on::<Done<Wait>, Volley>(PART, Side::Actor, |ctx, volley, ev| {
                 let attacker = ev.verb.actor;
-                if let Some(dice) = combat::strike(ctx.world, ctx.blueprints.skills(), attacker) {
+                if let Some(dice) =
+                    combat::strike(Reads::of(ctx.world), ctx.blueprints.skills(), attacker)
+                {
                     for _ in 0..2 {
                         ctx.out.push(Strike::of(attacker, volley.0, dice).into());
                     }
@@ -1283,7 +1287,8 @@ mod tests {
             .events
             .on::<Done<Resist>, Beguiling>(PART, Side::On, |ctx, beguiling, ev| {
                 let Resist { who, against } = ev.verb;
-                let Some(dice) = combat::strike(ctx.world, ctx.blueprints.skills(), who) else {
+                let Some(dice) = combat::strike(Reads::of(ctx.world), ctx.blueprints.skills(), who)
+                else {
                     return Continue(ev);
                 };
                 match ev.exit {
@@ -1365,7 +1370,7 @@ mod tests {
 
         assert_eq!(1000 - health(&state, succubus), 4, "the blow landed");
         assert_eq!(health(&state, bystander), 1000);
-        assert!(holding::attached(&state.world, player).is_empty());
+        assert!(holding::attached(state.reads(), player).is_empty());
     }
 
     #[test]

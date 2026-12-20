@@ -1,4 +1,4 @@
-use hecs::{Entity, World};
+use hecs::Entity;
 
 use crate::entity::{Area, Position, Shape};
 use crate::map::Tile;
@@ -6,7 +6,7 @@ use crate::ranged;
 use crate::reason;
 use crate::side;
 use crate::spell;
-use crate::state::GameState;
+use crate::state::{GameState, Reads};
 
 use super::ready::{Ready, Refusal, ready};
 
@@ -71,12 +71,12 @@ pub(crate) fn footprint(
     let step = (dx.signum(), dy.signum());
     let between = (1..distance).map(|k| (from.0 + step.0 * k, from.1 + step.1 * k));
     for tile in between {
-        if !Tile::is_open(state.map.get(tile.0, tile.1)) || spell::occupied(&state.world, tile) {
+        if !Tile::is_open(state.map.get(tile.0, tile.1)) || spell::occupied(state.reads(), tile) {
             return Err(Refusal::of(state, reason::IN_THE_WAY));
         }
     }
-    let target = creature_at(&state.world, at)
-        .filter(|&target| side::enemies(&state.world, actor, target))
+    let target = creature_at(state.reads(), at)
+        .filter(|&target| side::enemies(state.reads(), actor, target))
         .ok_or_else(|| Refusal::of(state, reason::NO_ENEMY))?;
     let moves = ready
         .dash
@@ -157,7 +157,7 @@ pub(crate) fn loosed(
         let back = ((from.0 - at.0).signum(), (from.1 - at.1).signum());
         for _ in 0..dash.tiles {
             let next = (stand.0 + back.0, stand.1 + back.1);
-            if !Tile::is_open(state.map.get(next.0, next.1)) || spell::occupied(&state.world, next)
+            if !Tile::is_open(state.map.get(next.0, next.1)) || spell::occupied(state.reads(), next)
             {
                 return Err(Refusal::of(state, reason::NO_ROOM_BEHIND));
             }
@@ -168,7 +168,7 @@ pub(crate) fn loosed(
     let flight = ranged::flight(state, actor, stand, at, shot.range);
     let target = flight
         .hit
-        .filter(|&target| side::enemies(&state.world, actor, target))
+        .filter(|&target| side::enemies(state.reads(), actor, target))
         .ok_or_else(|| Refusal::of(state, reason::NO_ENEMY))?;
     Ok(Footprint {
         targets: vec![target],
@@ -239,7 +239,7 @@ fn swept(
     caught.retain(|&target| target != actor);
     if !caught
         .iter()
-        .any(|&target| side::enemies(&state.world, actor, target))
+        .any(|&target| side::enemies(state.reads(), actor, target))
     {
         return Err(Refusal::of(state, reason::NO_ENEMY));
     }
@@ -251,9 +251,9 @@ fn swept(
 }
 
 /// The living creature standing on `at`, if any.
-pub(crate) fn creature_at(world: &World, at: (i32, i32)) -> Option<Entity> {
-    world
-        .query::<(Entity, &Position, &crate::entity::Health)>()
+pub(crate) fn creature_at(reads: Reads<'_>, at: (i32, i32)) -> Option<Entity> {
+    reads
+        .select::<(Entity, &Position, &crate::entity::Health)>()
         .without::<&crate::entity::Dead>()
         .iter()
         .find(|&(_, pos, _)| (pos.x, pos.y) == at)

@@ -2,9 +2,10 @@
 //! `Subject`, so the player reads "You take 3 damage." and everyone else
 //! "The goblin takes 3 damage."
 
-use hecs::{Entity, World};
+use hecs::Entity;
 
 use crate::entity::{Name, Player};
+use crate::state::Reads;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Subject {
@@ -15,13 +16,13 @@ pub struct Subject {
 
 impl Subject {
     /// The player is "you"; anything with a `Name` is "the <name>".
-    pub(crate) fn of(world: &World, entity: Entity) -> Self {
-        if world.satisfies::<&Player>(entity) {
+    pub(crate) fn of(reads: Reads<'_>, entity: Entity) -> Self {
+        if reads.part::<Player>(entity).is_some() {
             return Self::you();
         }
-        match world.get::<&Name>(entity) {
-            Ok(name) => Self::the(&name.0),
-            Err(_) => Self {
+        match reads.part::<Name>(entity) {
+            Some(name) => Self::the(&name.0),
+            None => Self {
                 noun: "something".to_string(),
                 second_person: false,
             },
@@ -121,6 +122,7 @@ pub fn capitalize(text: &str) -> String {
 )]
 mod tests {
     use super::*;
+    use hecs::World;
 
     #[test]
     fn player_and_non_player_subjects_agree_with_their_verbs() {
@@ -166,10 +168,13 @@ mod tests {
         let player = world.spawn((Player, Name("player".into())));
         let goblin = world.spawn((Name("goblin".into()),));
         let blob = world.spawn(());
-        assert_eq!(Subject::of(&world, player), Subject::you());
-        assert_eq!(Subject::of(&world, goblin), Subject::the("goblin"));
+        assert_eq!(Subject::of(Reads::of(&world), player), Subject::you());
         assert_eq!(
-            Subject::of(&world, blob).sentence("die", ""),
+            Subject::of(Reads::of(&world), goblin),
+            Subject::the("goblin")
+        );
+        assert_eq!(
+            Subject::of(Reads::of(&world), blob).sentence("die", ""),
             "Something dies."
         );
     }

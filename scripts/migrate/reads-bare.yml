@@ -1,0 +1,69 @@
+# Companion of reads.yml for slice 6b: a `&World` helper that now takes `reads: Reads<'_>`
+# (game/src/state/read.rs), so its reads are `reads.get::<&T>(e)` on a bare receiver. Apply in
+# the same three passes as reads.yml, `--filter` on the ids below. Reads are `Option`s, so
+# `.ok()` drops and `Ok(..)` patterns become `Some(..)`.
+id: bare-if-let-ok
+language: rust
+rule:
+  all:
+    - pattern: if let Ok($P) = reads.get::<&$T>($E) { $$$B }
+    - not:
+        pattern: if let Ok($NP) = reads.get::<&mut $NT>($NE) { $$$NB }
+fix: if let Some($P) = reads.part::<$T>($E) { $$$B }
+---
+id: bare-let-ok-else
+language: rust
+rule:
+  all:
+    - pattern: let Ok($P) = reads.get::<&$T>($E) else { $$$B }
+    - not:
+        pattern: let Ok($NP) = reads.get::<&mut $NT>($NE) else { $$$NB }
+fix: let Some($P) = reads.part::<$T>($E) else { $$$B };
+---
+id: bare-is-ok-and
+language: rust
+rule:
+  all:
+    - pattern: reads.get::<&$T>($E).is_ok_and($F)
+    - not:
+        pattern: reads.get::<&mut $NT>($NE).is_ok_and($NF)
+fix: reads.part::<$T>($E).is_some_and($F)
+---
+id: bare-is-ok
+language: rust
+rule:
+  all:
+    - pattern: reads.get::<&$T>($E).is_ok()
+    - not:
+        pattern: reads.get::<&mut $NT>($NE).is_ok()
+fix: reads.part::<$T>($E).is_some()
+---
+id: bare-ok
+language: rust
+rule:
+  all:
+    - pattern: reads.get::<&$T>($E).ok()
+    - not:
+        pattern: reads.get::<&mut $NT>($NE).ok()
+fix: reads.part::<$T>($E)
+---
+id: bare-read
+language: rust
+rule:
+  all:
+    - pattern: reads.get::<&$T>($E)
+    - not:
+        pattern: reads.get::<&mut $NT>($NE)
+fix: reads.part::<$T>($E)
+---
+id: bare-satisfies
+language: rust
+rule:
+  pattern: reads.satisfies::<&$T>($E)
+fix: reads.part::<$T>($E).is_some()
+---
+id: bare-query
+language: rust
+rule:
+  pattern: reads.query::<$Q>()
+fix: reads.select::<$Q>()

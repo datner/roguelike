@@ -184,7 +184,7 @@ pub(crate) fn creatures(state: &GameState, width: i32, height: i32) -> Vec<crate
                 screen: camera.world_to_screen((pos.x, pos.y)),
                 who: *who,
                 cell: creature_cell(look, asleep.is_some(), &palette, tiles),
-                open: !crate::effect::openings(&state.world, entity, state.now).is_empty(),
+                open: !crate::effect::openings(state.reads(), entity, state.now).is_empty(),
             },
         )
         .collect()

@@ -36,7 +36,7 @@ fn duel() -> (GameState, Entity) {
 }
 
 fn strike(state: &GameState, target: Entity) -> Strike {
-    let dice = combat::strike(&state.world, state.blueprints.skills(), state.player).unwrap();
+    let dice = combat::strike(state.reads(), state.blueprints.skills(), state.player).unwrap();
     Strike::of(state.player, target, dice)
 }
 

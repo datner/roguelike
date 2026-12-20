@@ -8,6 +8,7 @@ use super::ledger::{Blow, Exchange, Landed, Ledger, Pool, Who};
 use crate::entity::{Deepest, Health};
 use crate::skill::Domain;
 use crate::state::GameState;
+use crate::state::Reads;
 
 /// What a skill does in a fight, as the facts need it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -531,11 +532,11 @@ pub(crate) fn of_death(state: &GameState) -> Facts {
     let mut facts = Facts::default();
     let world = &state.world;
     let player = state.player;
-    let ledger = world
-        .get::<&Ledger>(player)
+    let ledger = state
+        .part::<Ledger>(player)
         .map(|ledger| (*ledger).clone())
         .unwrap_or_default();
-    let max = world.get::<&Health>(player).map_or(1, |health| health.max);
+    let max = state.part::<Health>(player).map_or(1, |health| health.max);
     let blows: Vec<&Blow> = ledger
         .exchanges
         .iter()
@@ -554,8 +555,8 @@ pub(crate) fn of_death(state: &GameState) -> Facts {
         _ => None,
     });
     let killer_health = killer
-        .and_then(|seq| super::ledger::find(world, seq))
-        .and_then(|entity| world.get::<&Health>(entity).ok().map(|health| *health));
+        .and_then(|seq| super::ledger::find(Reads::of(world), seq))
+        .and_then(|entity| state.part::<Health>(entity).map(|health| *health));
     let (by, amount, fall, bled) = state
         .last_hurt
         .clone()
@@ -604,7 +605,7 @@ pub(crate) fn of_death(state: &GameState) -> Facts {
         facts.add(Fact::JustWoken, 70);
     }
 
-    if let Ok(pos) = world.get::<&crate::entity::Position>(player) {
+    if let Some(pos) = state.part::<crate::entity::Position>(player) {
         let free = super::ledger::neighbours((pos.x, pos.y))
             .into_iter()
             .filter(|&tile| super::ledger::open(state, tile))
@@ -696,9 +697,8 @@ pub(crate) fn of_death(state: &GameState) -> Facts {
 
     let mut deepest = false;
     if let crate::dive::Place::Floor { dungeon, floor, .. } = &state.place {
-        let before = world
-            .get::<&Deepest>(player)
-            .ok()
+        let before = state
+            .part::<Deepest>(player)
             .and_then(|deepest| deepest.of(dungeon));
         deepest = before.is_none_or(|before| *floor >= before);
         facts.add(
@@ -914,7 +914,7 @@ pub(crate) fn of_arrival(state: &GameState) -> Facts {
         .without::<&Dead>()
         .iter()
     {
-        if entity == player || !crate::side::enemies(&state.world, player, entity) {
+        if entity == player || !crate::side::enemies(state.reads(), player, entity) {
             continue;
         }
         let family = traces.family(blueprints, &made.0);
@@ -1289,7 +1289,7 @@ mod tests {
             }
             .into(),
         );
-        let effect = *crate::holding::attached(&state.world, player)
+        let effect = *crate::holding::attached(state.reads(), player)
             .last()
             .unwrap();
         state.run(crate::verbs::BleedTick(effect).into());

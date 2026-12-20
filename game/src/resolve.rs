@@ -28,7 +28,7 @@ fn find_or(
     things: Vec<Entity>,
     not: &str,
 ) -> Option<Entity> {
-    let found = item.find(&state.world, &things);
+    let found = item.find(state.reads(), &things);
     if found.is_none() {
         state.log.push(not);
     }
@@ -63,7 +63,7 @@ pub(crate) fn command(state: &mut GameState, action: PlayerAction) -> Option<Com
             })
         }
         PlayerAction::Unequip(item) => {
-            let worn: Vec<_> = equipped(&state.world, player)
+            let worn: Vec<_> = equipped(state.reads(), player)
                 .into_iter()
                 .map(|(item, _)| item)
                 .collect();
@@ -97,7 +97,7 @@ pub(crate) fn command(state: &mut GameState, action: PlayerAction) -> Option<Com
             })
         }
         PlayerAction::Perform { technique, at } => {
-            let known = crate::technique::known(&state.world, player);
+            let known = crate::technique::known(state.reads(), player);
             let technique = find_or(state, technique, known, "You don't know that technique.")?;
             Command::from(crate::technique::Perform {
                 actor: player,
@@ -159,7 +159,7 @@ pub(crate) fn command(state: &mut GameState, action: PlayerAction) -> Option<Com
         }),
         PlayerAction::Ascend => Command::from(crate::verbs::Ascend(player)),
         PlayerAction::FollowStyle(style) => {
-            let known = crate::style::known(&state.world, player);
+            let known = crate::style::known(state.reads(), player);
             let style = find_or(state, style, known, "You know no such style.")?;
             Command::from(crate::verbs::FollowStyle {
                 actor: player,

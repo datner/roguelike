@@ -21,25 +21,50 @@
 //! }
 //! ```
 
-use hecs::{Component, Entity, EntityRef, Query, Ref};
+use hecs::{Component, Entity, EntityRef, Query, QueryBorrow, QueryShared, Ref, World};
 
 use crate::entity::SpawnSeq;
 use crate::state::GameState;
 
+#[derive(Clone, Copy)]
+pub struct Reads<'a>(&'a World);
+
+impl<'a> Reads<'a> {
+    pub(crate) fn of(world: &'a World) -> Self {
+        Reads(world)
+    }
+    /// `entity`'s `T`, `None` when it is gone or lacks one. The `Ref` is a borrow guard: keep it
+    /// a local, never store or return it.
+    pub fn part<T: Component>(&self, entity: Entity) -> Option<Ref<'a, T>> {
+        self.0.get::<&T>(entity).ok()
+    }
+
+    /// One entity asked several questions (a view building an item's facts): cheaper and
+    /// clearer than a `part` call per question. `None` when it is gone.
+    pub fn entity(&self, entity: Entity) -> Option<EntityView<'a>> {
+        self.0.entity(entity).ok().map(|inner| EntityView { inner })
+    }
+
+    pub fn select<Q: Query + QueryShared>(&self) -> QueryBorrow<'a, Q> {
+        self.0.query::<Q>()
+    }
+}
+
 impl GameState {
+    pub fn reads(&self) -> Reads<'_> {
+        Reads::of(&self.world)
+    }
+
     /// `entity`'s `T`, `None` when it is gone or lacks one. The `Ref` is a borrow guard: keep it
     /// a local, never store or return it.
     pub fn part<T: Component>(&self, entity: Entity) -> Option<Ref<'_, T>> {
-        self.world.get::<&T>(entity).ok()
+        self.reads().part(entity)
     }
 
     /// One entity asked several questions (a view building an item's facts): cheaper and
     /// clearer than a `part` call per question. `None` when it is gone.
     pub fn entity(&self, entity: Entity) -> Option<EntityView<'_>> {
-        self.world
-            .entity(entity)
-            .ok()
-            .map(|inner| EntityView { inner })
+        self.reads().entity(entity)
     }
 
     /// Every entity matching `F` (a component, a tuple, `With`/`Without`/`Or`), in `SpawnSeq`
@@ -55,6 +80,10 @@ impl GameState {
             .collect();
         found.sort_unstable();
         found.into_iter().map(|(_, entity)| entity).collect()
+    }
+
+    pub fn select<Q: Query + QueryShared>(&self) -> QueryBorrow<'_, Q> {
+        self.reads().select()
     }
 }
 
@@ -75,5 +104,9 @@ impl<'a> EntityView<'a> {
 
     pub fn has<T: Component>(&self) -> bool {
         self.inner.has::<T>()
+    }
+
+    pub fn satisfies<Q: Query>(&self) -> bool {
+        self.inner.satisfies::<Q>()
     }
 }

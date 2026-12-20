@@ -3,14 +3,14 @@
 //! It reads the values the log's why-lines print, draws no randomness and changes no rule:
 //! nothing but `telling::facts` reads it.
 
-use hecs::{Entity, World};
+use hecs::Entity;
 use serde::{Deserialize, Serialize};
 
 use crate::combat::Outcome;
 use crate::command::DamageCause;
 use crate::entity::{Ammo, Dead, Giver, Health, Launcher, Name, Position, SpawnSeq};
 use crate::map::Tile;
-use crate::state::GameState;
+use crate::state::{GameState, Reads};
 
 /// How many exchanges a fight keeps: about the last minute of it.
 pub const EXCHANGES: usize = 16;
@@ -195,22 +195,22 @@ fn who(state: &GameState, entity: Entity) -> Who {
     if entity == state.player {
         return Who::You;
     }
-    let world = &state.world;
-    match world.get::<&SpawnSeq>(entity) {
-        Ok(seq) => Who::Creature {
+
+    match state.part::<SpawnSeq>(entity) {
+        Some(seq) => Who::Creature {
             seq: seq.0,
-            name: world
-                .get::<&Name>(entity)
-                .map_or_else(|_| "something".to_string(), |name| name.0.clone()),
+            name: state
+                .part::<Name>(entity)
+                .map_or_else(|| "something".to_string(), |name| name.0.clone()),
         },
-        Err(_) => Who::World,
+        None => Who::World,
     }
 }
 
 /// The living creature with `seq`.
-pub(crate) fn find(world: &World, seq: u64) -> Option<Entity> {
-    world
-        .query::<(Entity, &SpawnSeq)>()
+pub(crate) fn find(reads: Reads<'_>, seq: u64) -> Option<Entity> {
+    reads
+        .select::<(Entity, &SpawnSeq)>()
         .without::<&Dead>()
         .iter()
         .find(|&(_, s)| s.0 == seq)
@@ -222,17 +222,18 @@ pub(crate) fn pools(state: &GameState) -> Pools {
     let world = &state.world;
     let player = state.player;
     let held = || {
-        let mut things = crate::holding::attached(world, player);
-        things.extend(crate::holding::carried(world, player));
+        let mut things = crate::holding::attached(Reads::of(world), player);
+        things.extend(crate::holding::carried(Reads::of(world), player));
         things
     };
     let things = held();
     let mut arrows = 0;
     let mut shoots = false;
     for &thing in &things {
-        shoots |= world.satisfies::<&Launcher>(thing);
-        for inner in std::iter::once(thing).chain(crate::holding::carried(world, thing)) {
-            if world.satisfies::<&Ammo>(inner) {
+        shoots |= state.part::<Launcher>(thing).is_some();
+        for inner in std::iter::once(thing).chain(crate::holding::carried(Reads::of(world), thing))
+        {
+            if state.part::<Ammo>(inner).is_some() {
                 arrows += 1;
             }
         }
@@ -243,7 +244,8 @@ pub(crate) fn pools(state: &GameState) -> Pools {
             .flatten(),
         stamina: crate::technique::stamina(state, player)
             .map(|(pool, rates)| pool.current(rates, state.now)),
-        mana: crate::spell::pool(world, player).map(|(pool, rates)| pool.current(rates, state.now)),
+        mana: crate::spell::pool(Reads::of(world), player)
+            .map(|(pool, rates)| pool.current(rates, state.now)),
         arrows: (shoots || arrows > 0).then_some(arrows),
     }
 }
@@ -256,15 +258,15 @@ fn health(state: &GameState, entity: Entity) -> Option<Health> {
 fn foes_in_view(state: &GameState) -> Vec<(u64, (i32, i32))> {
     let world = &state.world;
     let player = state.player;
-    let mut foes: Vec<_> = world
-        .query::<(Entity, &Position, &SpawnSeq)>()
+    let mut foes: Vec<_> = state
+        .select::<(Entity, &Position, &SpawnSeq)>()
         .with::<&Health>()
         .without::<&Dead>()
         .iter()
         .filter(|&(other, pos, _)| {
             other != player
                 && state.memory.visible.get(pos.x, pos.y) == Some(&true)
-                && crate::side::enemies(world, player, other)
+                && crate::side::enemies(Reads::of(world), player, other)
         })
         .map(|(_, pos, seq)| (seq.0, (pos.x, pos.y)))
         .collect();
@@ -382,7 +384,7 @@ pub(crate) fn damage(state: &mut GameState, target: Entity, dealt: i32, cause: D
     let (striker, source) = match (source, given) {
         (Some(source), _) => (who(state, source), Some(source)),
         (None, Some(_)) if giver_is_player => (Who::You, Some(player)),
-        (None, Some((seq, name))) => (Who::Creature { seq, name }, find(&state.world, seq)),
+        (None, Some((seq, name))) => (Who::Creature { seq, name }, find(state.reads(), seq)),
         (None, None) => (Who::World, None),
     };
     let struck = who(state, target);

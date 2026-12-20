@@ -6,11 +6,12 @@
 //! strikes roll odds, and what kind of damage cause they leave. Parts that
 //! answer one means and not another ask the table (`melee`), never a reach.
 
-use hecs::{Entity, World};
+use hecs::Entity;
 use serde::Deserialize;
 
 use crate::blueprint::{BlueprintError, Blueprints};
 use crate::entity::Delivers;
+use crate::state::Reads;
 
 /// The three the game's own code builds strikes with: a means file must list
 /// them first, in this order, so their ids are fixed and a `Strike` can name
@@ -144,7 +145,7 @@ impl MeansTable {
 /// launcher, the weapon…): the first that names some in `Delivers`, else
 /// `default`, what its kind of action is unless a part says otherwise.
 pub(crate) fn of(
-    world: &World,
+    reads: Reads<'_>,
     blueprints: &Blueprints,
     candidates: &[Option<Entity>],
     default: MeansId,
@@ -153,7 +154,7 @@ pub(crate) fn of(
         .iter()
         .flatten()
         .find_map(|&thing| {
-            let delivers = world.get::<&Delivers>(thing).ok()?;
+            let delivers = reads.part::<Delivers>(thing)?;
             blueprints.means().set(&delivers.0)
         })
         .unwrap_or_else(|| Means::of(default))

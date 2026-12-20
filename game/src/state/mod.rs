@@ -22,7 +22,7 @@ mod render;
 
 pub(crate) use log::Stamp;
 pub use log::{LineClass, LineKind, Mark, MessageLog, Source};
-pub use read::EntityView;
+pub use read::{EntityView, Reads};
 pub use render::{INTENT_BG, TELEGRAPH_BG, figure_cell, render_view};
 pub(crate) use render::{creatures, glyph_of, mounted, render_ground};
 
@@ -515,7 +515,7 @@ impl GameState {
         } else {
             self.give(entity, seq);
         }
-        for item in holding::attached(&self.world, entity) {
+        for item in holding::attached(self.reads(), entity) {
             self.register(item);
         }
     }

@@ -13,6 +13,7 @@ use crate::holding;
 use crate::input::Dir;
 use crate::map::Tile;
 use crate::state::GameState;
+use crate::state::Reads;
 use crate::technique::creature_at;
 use crate::verbs::Die;
 
@@ -31,7 +32,7 @@ fn onto_rubble(state: &GameState, actor: Entity, dir: Dir) -> bool {
 /// A creature other than one's own summon stands at `to`: walking there is
 /// an attack.
 pub(crate) fn fightable_at(state: &GameState, entity: Entity, to: (i32, i32)) -> bool {
-    creature_at(&state.world, to)
+    creature_at(state.reads(), to)
         .is_some_and(|other| other != entity && !own_summon(state, entity, other))
 }
 
@@ -42,7 +43,7 @@ pub(crate) fn walks_to(state: &GameState, entity: Entity, to: (i32, i32)) -> boo
     if is_wall(state, to) || state.map.get(to.0, to.1) == Some(&Tile::Door) {
         return false;
     }
-    match creature_at(&state.world, to).filter(|&other| other != entity) {
+    match creature_at(state.reads(), to).filter(|&other| other != entity) {
         Some(other) => own_summon(state, entity, other),
         None => !state
             .world
@@ -55,7 +56,7 @@ pub(crate) fn walks_to(state: &GameState, entity: Entity, to: (i32, i32)) -> boo
 /// Whether a blocking thing that is no creature (a fixture such as a campfire,
 /// rubble) stands on `at`: a creature there is bumped, a thing is not.
 pub(crate) fn thing_blocks(state: &GameState, at: (i32, i32)) -> bool {
-    creature_at(&state.world, at).is_none()
+    creature_at(state.reads(), at).is_none()
         && state
             .world
             .query::<(&Position, &BlocksMovement)>()
@@ -88,12 +89,12 @@ fn open_door(state: &mut GameState, entity: Entity, (x, y): (i32, i32)) {
     let caught = !ambushers(state, entity, (x, y)).is_empty();
     state.map.set(x, y, Tile::DoorOpen);
     if crate::ai::in_view(&state.sight(), entity) || entity == state.player {
-        let opener = Subject::of(&state.world, entity);
+        let opener = Subject::of(state.reads(), entity);
         state.log.push(opener.sentence("open", "the door"));
     }
     if caught {
         if crate::ai::in_view(&state.sight(), entity) || entity == state.player {
-            let opener = Subject::of(&state.world, entity);
+            let opener = Subject::of(state.reads(), entity);
             state
                 .log
                 .push(opener.sentence("be", "caught in the doorway"));
@@ -108,11 +109,11 @@ fn open_door(state: &mut GameState, entity: Entity, (x, y): (i32, i32)) {
 /// an ambush for the player.
 fn ambushers(state: &GameState, opener: Entity, door: (i32, i32)) -> Vec<Entity> {
     let world = &state.world;
-    let Some(me) = world.get::<&Position>(opener).ok().map(|p| *p) else {
+    let Some(me) = state.part::<Position>(opener).map(|p| *p) else {
         return Vec::new();
     };
-    world
-        .query::<(Entity, &Position)>()
+    state
+        .select::<(Entity, &Position)>()
         .with::<&Health>()
         .without::<&Dead>()
         .without::<&crate::entity::Dozing>()
@@ -120,7 +121,7 @@ fn ambushers(state: &GameState, opener: Entity, door: (i32, i32)) -> Vec<Entity>
         .filter(|&(other, at)| {
             other != opener
                 && (at.x - door.0).abs().max((at.y - door.1).abs()) <= 1
-                && crate::side::enemies(world, opener, other)
+                && crate::side::enemies(Reads::of(world), opener, other)
                 && if opener == state.player {
                     state.memory.visible.get(at.x, at.y) != Some(&true)
                 } else {
@@ -139,7 +140,7 @@ pub(crate) fn close_door(state: &mut GameState, actor: Entity) {
         return;
     };
     state.map.set(x, y, Tile::Door);
-    let closer = Subject::of(&state.world, actor);
+    let closer = Subject::of(state.reads(), actor);
     state.log.push(closer.sentence("close", "the door"));
 }
 
@@ -163,7 +164,7 @@ pub(crate) fn closable(state: &GameState, actor: Entity) -> Option<(i32, i32)> {
 }
 
 pub(super) fn log_wall_bump(state: &mut GameState, entity: Entity, (x, y): (i32, i32)) {
-    let mover = Subject::of(&state.world, entity);
+    let mover = Subject::of(state.reads(), entity);
     state.log.push(match state.map.get(x, y) {
         Some(Tile::Chasm) => mover.sentence("stop", "at the edge of the chasm"),
         Some(Tile::DeepWater) => mover.sentence("stop", "at the water's edge"),
@@ -178,7 +179,7 @@ const FALL_DAMAGE: i32 = 4;
 /// `Command::Fall`: a creature forced into a chasm. The player drops to the
 /// next floor, hurt; anything else is gone.
 pub(crate) fn fall(state: &mut GameState, entity: Entity) {
-    let faller = Subject::of(&state.world, entity);
+    let faller = Subject::of(state.reads(), entity);
     state.log.push(faller.sentence("fall", "into the chasm"));
     if entity == state.player {
         crate::dive::descend(state, entity);
@@ -208,7 +209,7 @@ pub(crate) fn sink(state: &mut GameState, entity: Entity) {
             .push("You plunge into the deep water and haul yourself out.");
         spend_energy(state, entity, cost::FLOUNDER);
     } else {
-        let sinker = Subject::of(&state.world, entity);
+        let sinker = Subject::of(state.reads(), entity);
         state
             .log
             .push(sinker.sentence("sink", "into the deep water"));
@@ -387,7 +388,7 @@ fn try_move(state: &mut GameState, entity: Entity, target: (i32, i32), stumble_b
     // `reject_input` before they get here.
     // A closed door is a wall to what has no hands.
     let shut = state.map.get(target.0, target.1) == Some(&Tile::Door)
-        && !crate::ai::opens_doors(&state.world, entity);
+        && !crate::ai::opens_doors(state.reads(), entity);
     if shut || is_wall(state, target) {
         log_wall_bump(state, entity, target);
         return;
@@ -397,7 +398,7 @@ fn try_move(state: &mut GameState, entity: Entity, target: (i32, i32), stumble_b
         return;
     }
 
-    if let Some(victim) = creature_at(&state.world, target).filter(|&other| other != entity) {
+    if let Some(victim) = creature_at(state.reads(), target).filter(|&other| other != entity) {
         if own_summon(state, entity, victim) {
             swap_places(state, entity, victim);
             return;
@@ -421,7 +422,7 @@ fn try_move(state: &mut GameState, entity: Entity, target: (i32, i32), stumble_b
         .iter()
         .any(|(pos, _)| (pos.x, pos.y) == target);
     if blocked {
-        let mover = Subject::of(&state.world, entity);
+        let mover = Subject::of(state.reads(), entity);
         state
             .log
             .push(format!("Something blocks {} way.", mover.possessive()));
@@ -432,7 +433,7 @@ fn try_move(state: &mut GameState, entity: Entity, target: (i32, i32), stumble_b
     // fleer with the part draws, so every other seeded world is unchanged.
     if stumbles(state, stumble_bp) {
         if crate::ai::in_view(&state.sight(), entity) {
-            let line = Subject::of(&state.world, entity).sentence("stumble", "");
+            let line = Subject::of(state.reads(), entity).sentence("stumble", "");
             state.log.push(line);
         }
         effect::unbalance(state, entity);
@@ -468,8 +469,8 @@ pub(super) fn find_items(state: &mut GameState, finder: Entity) {
         .filter(|&item| !state.world.satisfies::<&Found>(item))
         .collect();
     for item in new {
-        let what = Subject::of(&state.world, item);
-        let message = Subject::of(&state.world, finder).sentence("find", what.noun());
+        let what = Subject::of(state.reads(), item);
+        let message = Subject::of(state.reads(), finder).sentence("find", what.noun());
         state.log.push(message);
         state.give(item, Found);
     }
@@ -497,9 +498,9 @@ pub(crate) fn pick_up(state: &mut GameState, actor: Entity) {
         if ammo::stow_found(state, actor, item) {
             continue;
         }
-        let what = Subject::of(&state.world, item);
+        let what = Subject::of(state.reads(), item);
         let message =
-            Subject::of(&state.world, actor).sentence("pick", &format!("up {}", what.noun()));
+            Subject::of(state.reads(), actor).sentence("pick", &format!("up {}", what.noun()));
         state.log.push(message);
         // What camp keeps and the bench works: a material, the first thing worth the walk home.
         if actor == state.player && state.world.satisfies::<&crate::entity::Material>(item) {
@@ -517,10 +518,10 @@ pub(crate) fn pick_up(state: &mut GameState, actor: Entity) {
 }
 
 pub(crate) fn drop_item(state: &mut GameState, actor: Entity, item: Entity) {
-    let carried = holding::carried(&state.world, actor).contains(&item);
+    let carried = holding::carried(state.reads(), actor).contains(&item);
     let at = state.part::<Position>(actor).map(|pos| *pos);
     let (true, Some(at)) = (carried, at) else {
-        let message = Subject::of(&state.world, actor).sentence("do", "not carry that");
+        let message = Subject::of(state.reads(), actor).sentence("do", "not carry that");
         state.log.push(message);
         return;
     };
@@ -531,7 +532,7 @@ pub(crate) fn drop_item(state: &mut GameState, actor: Entity, item: Entity) {
     if actor == state.player {
         state.give(item, crate::entity::Left);
     }
-    let what = Subject::of(&state.world, item);
-    let message = Subject::of(&state.world, actor).sentence("drop", what.noun());
+    let what = Subject::of(state.reads(), item);
+    let message = Subject::of(state.reads(), actor).sentence("drop", what.noun());
     state.log.push(message);
 }

@@ -377,18 +377,18 @@ fn a_tile_is_heard_by_what_stands_on_it_but_the_actor_in_spawn_order() {
     action.on = On::Tile(3, 1);
 
     assert_eq!(
-        sides(&state.world, &action),
+        sides(state.reads(), &action),
         [(player, Side::Actor), (first, Side::On), (second, Side::On)]
     );
     // The actor is no occupant of the tile it acts on, only its actor.
     let mut action = Action::of_verb(&state, &Wait { actor: first });
     action.on = On::Tile(3, 1);
     assert_eq!(
-        sides(&state.world, &action),
+        sides(state.reads(), &action),
         [(first, Side::Actor), (second, Side::On)]
     );
     assert!(
-        !sides(&state.world, &action)
+        !sides(state.reads(), &action)
             .iter()
             .any(|(who, _)| *who == beside)
     );

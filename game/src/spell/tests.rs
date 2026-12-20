@@ -1,6 +1,7 @@
 use super::*;
 use crate::entity::{Armor, Binding, Health};
 use crate::input::PlayerAction;
+use crate::state::Reads;
 use crate::state::tests::bare_state;
 use crate::testkit::{last_log, see_everything, thing};
 use crate::time::Tick;
@@ -50,7 +51,7 @@ fn cast_at(state: &mut GameState, spell: Entity, at: (i32, i32)) {
 
 fn skill_names(state: &GameState, spell: Entity) -> Vec<String> {
     let book = state.blueprints.skills();
-    skill::cast(&state.world, book, spell)
+    skill::cast(state.reads(), book, spell)
         .into_iter()
         .map(|id| book.get(id).unwrap().name.clone())
         .collect()
@@ -125,12 +126,12 @@ fn a_cast_that_catches_an_enemy_trains_and_one_that_catches_none_does_not() {
         .unwrap();
     let magic = state.blueprints.skills().id("Magic").unwrap();
     cast_at(&mut state, bolt, (5, 1));
-    assert_eq!(skill::xp(&state.world, player, magic), 0);
+    assert_eq!(skill::xp(state.reads(), player, magic), 0);
 
     state.now = Tick(10_000);
     goblin(&mut state, 4);
     cast_at(&mut state, bolt, (4, 1));
-    assert_eq!(skill::xp(&state.world, player, magic), skill::BASE_XP);
+    assert_eq!(skill::xp(state.reads(), player, magic), skill::BASE_XP);
 }
 
 #[test]
@@ -166,7 +167,7 @@ fn a_spell_into_an_opening_pays_and_spends_it_and_the_next_cast_does_not() {
     let (mut state, spell) = caster();
     let target = goblin(&mut state, 3);
     crate::testkit::open(&mut state, target);
-    let shot = crate::aim::Shot::Cast(crate::view::ItemRef::of(&state.world, spell).unwrap());
+    let shot = crate::aim::Shot::Cast(crate::view::ItemRef::of(state.reads(), spell).unwrap());
     let preview = crate::aim::aim(&state, shot, (3, 1))
         .unwrap()
         .target
@@ -182,7 +183,7 @@ fn a_spell_into_an_opening_pays_and_spends_it_and_the_next_cast_does_not() {
     cast_at(&mut state, spell, (3, 1));
     let pct = i32::try_from(pct).unwrap();
     assert_eq!(health(&state, target), 10 - 3 * (100 + pct) / 100);
-    assert!(!crate::effect::is_open(&state.world, target, state.now));
+    assert!(!crate::effect::is_open(state.reads(), target, state.now));
 
     let before = health(&state, target);
     let _ = state.world.remove_one::<Recharging>(spell);
@@ -235,9 +236,9 @@ fn a_lance_through_two_creatures_leaves_both_open() {
         .make(&mut state);
     cast_at(&mut state, lance, (2, 1));
     let now = state.now;
-    assert!(crate::effect::is_open(&state.world, near, now));
-    assert!(crate::effect::is_open(&state.world, far, now));
-    assert!(!crate::effect::is_open(&state.world, aside, now));
+    assert!(crate::effect::is_open(state.reads(), near, now));
+    assert!(crate::effect::is_open(state.reads(), far, now));
+    assert!(!crate::effect::is_open(state.reads(), aside, now));
 }
 
 #[test]
@@ -253,7 +254,7 @@ fn a_lance_into_an_opening_pays_it_then_opens_the_creature_again() {
         "the old opening paid its bonus"
     );
     let now = state.now;
-    let open = crate::effect::openings(&state.world, target, now);
+    let open = crate::effect::openings(state.reads(), target, now);
     assert_eq!(open.len(), 1);
     assert_ne!(open[0], old, "the old opening was spent and a new one made");
 }
@@ -285,7 +286,7 @@ fn an_elemental_spell_is_resisted_by_its_element_alone() {
         .insert_one(plated, Armor::only(DamageTypeId::FIRE, 2));
     let aimed = crate::aim::aim(
         &state,
-        crate::aim::Shot::Cast(crate::view::ItemRef::of(&state.world, spell).unwrap()),
+        crate::aim::Shot::Cast(crate::view::ItemRef::of(state.reads(), spell).unwrap()),
         (3, 1),
     )
     .unwrap();
@@ -382,7 +383,7 @@ fn a_bolt_that_hits_nothing_still_costs_the_recharge() {
 fn the_player_casts_through_an_action() {
     let (mut state, spell) = caster();
     let target = goblin(&mut state, 3);
-    let item = ItemRef::of(&state.world, spell).unwrap();
+    let item = ItemRef::of(state.reads(), spell).unwrap();
     crate::time::take_turn(
         &mut state,
         PlayerAction::Cast {
@@ -476,7 +477,7 @@ pub(super) fn mage() -> (GameState, Entity, Entity) {
 }
 
 fn mana(state: &GameState) -> u32 {
-    let (pool, rates) = pool(&state.world, state.player).unwrap();
+    let (pool, rates) = pool(state.reads(), state.player).unwrap();
     pool.current(rates, state.now)
 }
 
@@ -520,8 +521,8 @@ fn echoing(state: &mut GameState) -> std::rc::Rc<std::cell::RefCell<Vec<&'static
         |ctx, _, ev| {
             let Cast { actor, spell, at } = ev.verb;
             if let crate::action::Exit::Did(()) = ev.exit
-                && let Some(target) = crate::technique::creature_at(ctx.world, at)
-                && let Some(dice) = strike(ctx.world, actor, spell, None, 1)
+                && let Some(target) = crate::technique::creature_at(Reads::of(ctx.world), at)
+                && let Some(dice) = strike(Reads::of(ctx.world), actor, spell, None, 1)
             {
                 ctx.out
                     .react(Strike::caught(actor, target, dice, Some(spell)).into());
@@ -836,12 +837,12 @@ fn crossing_the_heat_limit_vents_all_of_it_as_fire_and_leaves_the_caster_open() 
     let before = health(&state, player);
     cast_at(&mut state, spell, (3, 1));
     assert_eq!(heat(&state), 4);
-    assert!(!crate::effect::is_open(&state.world, player, state.now));
+    assert!(!crate::effect::is_open(state.reads(), player, state.now));
     // 4 banked and 4 more is 8, above the limit of 6.
     cast_at(&mut state, spell, (3, 1));
     assert_eq!(heat(&state), 0, "vented to nothing");
     assert_eq!(health(&state, player), before - 8, "the total, as fire");
-    assert!(crate::effect::is_open(&state.world, player, state.now));
+    assert!(crate::effect::is_open(state.reads(), player, state.now));
 }
 
 #[test]
@@ -1140,7 +1141,7 @@ fn summons_of(state: &GameState, owner: Entity) -> Vec<Entity> {
 }
 
 fn binding(state: &GameState, summon: Entity) -> Entity {
-    holding::attached(&state.world, summon)
+    holding::attached(state.reads(), summon)
         .into_iter()
         .find(|&effect| state.world.satisfies::<&Binding>(effect))
         .unwrap()
@@ -1163,7 +1164,7 @@ fn a_summoning_calls_creatures_beside_the_spot_on_the_casters_side() {
         "the spot itself first"
     );
     assert_eq!(ranged::distance((4, 4), position_of(&state, wolves[1])), 1);
-    assert!(!side::enemies(&state.world, player, wolves[0]));
+    assert!(!side::enemies(state.reads(), player, wolves[0]));
     assert_eq!(last_log(&state), "The spirit wolf appears.");
     let held = *state.part::<Timed>(binding(&state, wolves[0])).unwrap();
     assert_eq!(held.duration, LIFETIME);

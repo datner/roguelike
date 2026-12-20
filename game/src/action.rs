@@ -9,7 +9,7 @@ use std::any::Any as Erased;
 use std::fmt::Debug;
 use std::ops::ControlFlow;
 
-use hecs::{Entity, World};
+use hecs::Entity;
 
 use crate::blueprint::Blueprints;
 use crate::entity::{Position, SpawnSeq};
@@ -17,7 +17,7 @@ use crate::event::{Ctx, Out, Side, settle};
 use crate::means::Means;
 use crate::reason::ReasonId;
 use crate::skill::SkillId;
-use crate::state::GameState;
+use crate::state::{GameState, Reads};
 
 /// How many reactions deep from its root an action may be. Past it, it ends
 /// `Refused` (`reason::EXHAUSTED`): two fencers who never miss a perfect
@@ -111,7 +111,7 @@ impl Action {
     /// reaction and a preview. Pure. Its id and cause are set when the turn
     /// mints it.
     pub(crate) fn of(
-        world: &World,
+        reads: Reads<'_>,
         blueprints: &Blueprints,
         verb: VerbId,
         actor: Entity,
@@ -122,7 +122,7 @@ impl Action {
         let follows = if how.skills.is_empty() {
             Vec::new()
         } else {
-            crate::style::following(world, blueprints.skills(), actor, &how.skills)
+            crate::style::following(reads, blueprints.skills(), actor, &how.skills)
         };
         Self {
             id: ActionId(0),
@@ -141,7 +141,7 @@ impl Action {
     /// `verb` as its actor would take it now.
     pub(crate) fn of_verb<V: Verb>(state: &GameState, verb: &V) -> Self {
         Self::of(
-            &state.world,
+            state.reads(),
             &state.blueprints,
             VerbId(V::NAME),
             verb.actor(),
@@ -516,24 +516,19 @@ pub(crate) const NEAR: i32 = 2;
 /// `sides` does not already tell, and that `listens` (holds a part that
 /// answers there).
 pub(crate) fn near(
-    world: &World,
+    reads: Reads<'_>,
     action: &Action,
     listens: impl Fn(Entity) -> bool,
 ) -> Vec<Entity> {
-    let at = |entity: Entity| {
-        world
-            .get::<&Position>(entity)
-            .ok()
-            .map(|pos| (pos.x, pos.y))
-    };
+    let at = |entity: Entity| reads.part::<Position>(entity).map(|pos| (pos.x, pos.y));
     let mut centres: Vec<(i32, i32)> = at(action.actor).into_iter().collect();
     match action.on {
         On::Tile(x, y) => centres.push((x, y)),
         on => centres.extend(on.entity().and_then(at)),
     }
-    let told = sides(world, action);
-    let mut found: Vec<(SpawnSeq, Entity)> = world
-        .query::<(Entity, &Position, &SpawnSeq)>()
+    let told = sides(reads, action);
+    let mut found: Vec<(SpawnSeq, Entity)> = reads
+        .select::<(Entity, &Position, &SpawnSeq)>()
         .iter()
         .filter(|(entity, pos, _)| {
             centres
@@ -595,7 +590,7 @@ pub(crate) fn consider<V: Verb>(state: &GameState, action: &Action, verb: V) -> 
     };
     let mut trace = Vec::new();
     let mut by = None;
-    for (target, at) in sides(&state.world, action) {
+    for (target, at) in sides(state.reads(), action) {
         let flow =
             state
                 .events
@@ -650,12 +645,12 @@ pub(crate) fn preview<V: Verb>(state: &GameState, verb: V) -> Asked<V::Ask> {
 /// what it acts on. A tile's `On` side is everything standing on it but the
 /// actor (a hazard, an item lying there), in `SpawnSeq` order, so a Done<Move>
 /// a step has already made does not count the mover as its own occupant.
-pub(crate) fn sides(world: &World, action: &Action) -> Vec<(Entity, Side)> {
+pub(crate) fn sides(reads: Reads<'_>, action: &Action) -> Vec<(Entity, Side)> {
     let mut heard = vec![(action.actor, Side::Actor)];
     match action.on {
         On::Tile(x, y) => {
-            let mut there: Vec<(SpawnSeq, Entity)> = world
-                .query::<(Entity, &Position, &SpawnSeq)>()
+            let mut there: Vec<(SpawnSeq, Entity)> = reads
+                .select::<(Entity, &Position, &SpawnSeq)>()
                 .iter()
                 .filter(|(entity, at, _)| *entity != action.actor && at.x == x && at.y == y)
                 .map(|(entity, _, seq)| (*seq, entity))

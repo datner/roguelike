@@ -553,7 +553,7 @@ fn combat_rolls(state: &mut GameState) -> Vec<i32> {
     (0..20)
         .map(|_| {
             roll_melee(
-                &state.world,
+                Reads::of(&state.world),
                 state.blueprints.skills(),
                 &mut state.rngs.combat,
                 state.player,
@@ -812,7 +812,7 @@ fn hostile_at(state: &mut GameState, name: &str, at: (i32, i32)) -> Entity {
         .spawn(Spawn::blueprint(name).with(Position { x: at.0, y: at.1 }))
         .unwrap();
     // An archer shoots only with arrows in its quiver.
-    let quiver = crate::equipment::equipped(&state.world, hostile)
+    let quiver = crate::equipment::equipped(state.reads(), hostile)
         .into_iter()
         .map(|(item, _)| item)
         .find(|&item| state.world.satisfies::<&crate::entity::Quiver>(item));

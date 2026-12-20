@@ -72,7 +72,7 @@ pub fn give(state: &mut GameState, name: &str) -> Option<ItemRef> {
     let thing = state
         .spawn(Spawn::blueprint(name).carried_by(player))
         .ok()?;
-    ItemRef::of(&state.world, thing)
+    ItemRef::of(state.reads(), thing)
 }
 
 /// A smoke pot's patch (radius 2) `ahead` tiles east of the player, drawn as
@@ -312,7 +312,7 @@ pub fn lay_shapes(state: &mut GameState, at: (i32, i32), seed: u64) -> (i32, i32
 /// The creature at `at` left open (an `OffBalance` on it, as a trip leaves
 /// it): a frontend's shot of the `!` over it. Whether one stood there.
 pub fn unbalance(state: &mut GameState, at: (i32, i32)) -> bool {
-    let Some(creature) = crate::technique::creature_at(&state.world, at) else {
+    let Some(creature) = crate::technique::creature_at(state.reads(), at) else {
         return false;
     };
     crate::effect::unbalance(state, creature);
@@ -360,7 +360,7 @@ pub fn sleeping_group_toward(
             && crate::map::Tile::is_open(state.map.get(x, y))
             && crate::map::Tile::is_transparent(state.map.get(x, y))
             && state.memory.visible.get(x, y) == Some(&true)
-            && !crate::spell::occupied(&state.world, (x, y))
+            && !crate::spell::occupied(state.reads(), (x, y))
     };
     // Tiles round `center` from ring `start` outward, each ring by rows.
     let reach = state.map.width.max(state.map.height);
@@ -441,7 +441,7 @@ pub fn hostile_along(
     }
     let at = spot?;
     let hostile = state.spawn(Spawn::blueprint(name).at(at.0, at.1)).ok()?;
-    let quiver = crate::equipment::equipped(&state.world, hostile)
+    let quiver = crate::equipment::equipped(state.reads(), hostile)
         .into_iter()
         .map(|(item, _)| item)
         .find(|&item| state.world.satisfies::<&crate::entity::Quiver>(item));

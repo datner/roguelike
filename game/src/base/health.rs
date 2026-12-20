@@ -186,7 +186,7 @@ mod tests {
 
     fn toughness_xp(state: &GameState) -> u32 {
         let core = state.blueprints.skills().core().unwrap();
-        skill::xp(&state.world, state.player, core.toughness)
+        skill::xp(state.reads(), state.player, core.toughness)
     }
 
     #[test]
@@ -267,7 +267,7 @@ mod tests {
 
     fn xp_of(state: &GameState, name: &str) -> u32 {
         let id = state.blueprints.skills().id(name).unwrap();
-        skill::xp(&state.world, state.player, id)
+        skill::xp(state.reads(), state.player, id)
     }
 
     #[test]

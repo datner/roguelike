@@ -54,7 +54,7 @@ pub(crate) fn die(state: &mut GameState, entity: Entity) {
             death.facts = facts;
         }
     }
-    let dying = Subject::of(&state.world, entity);
+    let dying = Subject::of(state.reads(), entity);
     state.log.push(dying.sentence("die", ""));
     fx::died(state, entity);
     let summons: Vec<Entity> = state
@@ -81,10 +81,10 @@ pub(crate) fn die(state: &mut GameState, entity: Entity) {
 
 /// `Command::UseUp` applier.
 pub(crate) fn use_up(state: &mut GameState, holder: Entity, item: Entity) {
-    if !holding::carried(&state.world, holder).contains(&item) {
+    if !holding::carried(state.reads(), holder).contains(&item) {
         return;
     }
-    let used = Subject::of(&state.world, item);
+    let used = Subject::of(state.reads(), item);
     state.log.push(used.sentence("crumble", "to dust"));
     holding::unstow(&mut state.world, holder, item);
     despawn_with_holdings(state, item);
@@ -96,7 +96,7 @@ pub(crate) fn dismiss(state: &mut GameState, entity: Entity) {
     if !state.world.contains(entity) || state.world.satisfies::<&Dead>(entity) {
         return;
     }
-    let leaving = Subject::of(&state.world, entity);
+    let leaving = Subject::of(state.reads(), entity);
     state.log.push(leaving.sentence("fade", "away"));
     state.give(entity, Dead);
     state.reaping.push(entity);
@@ -105,8 +105,8 @@ pub(crate) fn dismiss(state: &mut GameState, entity: Entity) {
 pub(crate) fn despawn_with_holdings(state: &mut GameState, entity: Entity) {
     let mut doomed = vec![entity];
     while let Some(next) = doomed.pop() {
-        doomed.extend(holding::attached(&state.world, next));
-        doomed.extend(holding::carried(&state.world, next));
+        doomed.extend(holding::attached(state.reads(), next));
+        doomed.extend(holding::carried(state.reads(), next));
         state.drop_entity(next);
     }
 }

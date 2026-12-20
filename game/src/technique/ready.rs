@@ -1,4 +1,4 @@
-use hecs::{Entity, World};
+use hecs::Entity;
 
 use crate::combat::{self, BlowMods, Dice};
 use crate::command::Command;
@@ -9,7 +9,7 @@ use crate::entity::{
 use crate::ranged;
 use crate::reason::{self, ReasonId};
 use crate::skill::{self, SkillId};
-use crate::state::GameState;
+use crate::state::{GameState, Reads};
 
 use super::perform::Perform;
 use super::{known, name};
@@ -40,9 +40,8 @@ pub(crate) struct Ready {
 
 /// `actor`'s stamina pool and its size and pace for their stats.
 pub(crate) fn stamina(state: &GameState, actor: Entity) -> Option<(Pool, PoolRates)> {
-    let world = &state.world;
-    let pool = world.get::<&Stamina>(actor).ok()?.0.clone();
-    let stats = world.get::<&Stats>(actor).ok().map(|stats| *stats);
+    let pool = state.part::<Stamina>(actor)?.0.clone();
+    let stats = state.part::<Stats>(actor).map(|stats| *stats);
     let mut rates = pool.rates(stats);
     // The phase's StaminaRecovery, the one place it is read. A pool spans a
     // change of phase only across stairs, so reading today's rate is enough.
@@ -64,26 +63,26 @@ pub(crate) fn inspect(
     technique: Entity,
 ) -> Result<(Ready, Option<Refusal>), Refusal> {
     let world = &state.world;
-    let data = match world.get::<&Technique>(technique) {
-        Ok(data) if known(world, actor).contains(&technique) => (*data).clone(),
+    let data = match state.part::<Technique>(technique) {
+        Some(data) if known(Reads::of(world), actor).contains(&technique) => (*data).clone(),
         _ => return Err(Refusal::of(state, reason::UNKNOWN)),
     };
-    let blow = world
-        .get::<&Blow>(technique)
-        .map_or_else(|_| Blow::default(), |blow| *blow);
+    let blow = state
+        .part::<Blow>(technique)
+        .map_or_else(Blow::default, |blow| *blow);
     let bonuses: Vec<&StyleBonus> = data
         .bonuses
         .iter()
-        .filter(|bonus| bonus_applies(world, actor, bonus))
+        .filter(|bonus| bonus_applies(Reads::of(world), actor, bonus))
         .collect();
     let sum = |part: fn(&StyleBonus) -> i32| bonuses.iter().map(|&bonus| part(bonus)).sum::<i32>();
     // How long the run is that this would continue, if it continues one.
     let run = data
         .combo
         .as_ref()
-        .and_then(|combo| continues(world, actor, combo));
+        .and_then(|combo| continues(Reads::of(world), actor, combo));
     let combo = data.combo.as_ref().filter(|_| run.is_some());
-    let loose = world.get::<&Loose>(technique).ok().map(|loose| *loose);
+    let loose = state.part::<Loose>(technique).map(|loose| *loose);
     let shot = loose.unwrap_or_default();
     let mut mods = BlowMods {
         accuracy: blow.accuracy
@@ -97,8 +96,8 @@ pub(crate) fn inspect(
         uses: data.uses.clone(),
         xp_pct: combo.map_or(0, |combo| combo.xp_pct) * run.unwrap_or(0),
         unarmed: blow.unarmed,
-        spends: world
-            .get::<&crate::entity::Spends>(technique)
+        spends: state
+            .part::<crate::entity::Spends>(technique)
             .map_or(0, |spends| spends.0),
     };
     let book = state.blueprints.skills();
@@ -106,19 +105,21 @@ pub(crate) fn inspect(
     let fired = loose.map(|_| ranged::ready_fire(state, actor));
     let (strike, used, unfired) = match fired {
         Some(Ok(fired)) => {
-            let used = skill::missile(world, book, fired.launch, &fired.strike);
+            let used = skill::missile(Reads::of(world), book, fired.launch, &fired.strike);
             let mut strike = fired.strike;
             strike.accuracy += mods.accuracy;
             (strike, used, None)
         }
         Some(Err(reason)) => {
-            let Some((strike, used)) = combat::blow_strike(world, book, actor, &mods) else {
+            let Some((strike, used)) = combat::blow_strike(Reads::of(world), book, actor, &mods)
+            else {
                 return Err(Refusal::Shot(reason));
             };
             (strike, used, Some(reason))
         }
         None => {
-            let Some((strike, used)) = combat::blow_strike(world, book, actor, &mods) else {
+            let Some((strike, used)) = combat::blow_strike(Reads::of(world), book, actor, &mods)
+            else {
                 return Err(Refusal::of(state, reason::UNARMED));
             };
             (strike, used, None)
@@ -138,8 +139,8 @@ pub(crate) fn inspect(
         reach: data.reach,
         strike,
         mods,
-        dash: world.get::<&Dash>(technique).ok().map(|dash| *dash),
-        area: world.get::<&Area>(technique).ok().map(|area| *area),
+        dash: state.part::<Dash>(technique).map(|dash| *dash),
+        area: state.part::<Area>(technique).map(|area| *area),
         riders,
         stamina: scaled(data.stamina.into(), sum(|bonus| bonus.stamina_pct))
             .try_into()
@@ -192,7 +193,7 @@ impl Refusal {
         match self {
             Self::Shot(words) => words.clone(),
             Self::Reason { reason, need } => {
-                let with = name(&state.world, technique);
+                let with = name(state.reads(), technique);
                 let need = need.map_or_else(String::new, |at| need_words(state, technique, at));
                 state.blueprints.reasons().words(*reason, &with, &need)
             }
@@ -232,18 +233,18 @@ fn scaled(base: u64, pct: i32) -> u64 {
 
 /// How many steps the chain `combo` would continue has had, if `actor`'s chain
 /// is open and its last step was the one before it.
-pub(super) fn continues(world: &World, actor: Entity, combo: &Combo) -> Option<u32> {
-    let last = world.get::<&Performed>(actor).ok()?;
+pub(super) fn continues(reads: Reads<'_>, actor: Entity, combo: &Combo) -> Option<u32> {
+    let last = reads.part::<Performed>(actor)?;
     (last.group == combo.group && last.step + 1 == combo.step).then_some(last.chain)
 }
 
 /// The techniques `actor` knows in form `group`, with their steps, first step
 /// first.
-pub(super) fn steps_of(world: &World, actor: Entity, group: &str) -> Vec<(u32, Entity)> {
-    let mut steps: Vec<(u32, Entity)> = known(world, actor)
+pub(super) fn steps_of(reads: Reads<'_>, actor: Entity, group: &str) -> Vec<(u32, Entity)> {
+    let mut steps: Vec<(u32, Entity)> = known(reads, actor)
         .into_iter()
         .filter_map(|technique| {
-            let data = world.get::<&Technique>(technique).ok()?;
+            let data = reads.part::<Technique>(technique)?;
             let combo = data.combo.as_ref().filter(|combo| combo.group == group)?;
             Some((combo.step, technique))
         })
@@ -253,20 +254,20 @@ pub(super) fn steps_of(world: &World, actor: Entity, group: &str) -> Vec<(u32, E
 }
 
 /// `data`'s recharge for `actor` now, scaled by the style bonuses it has.
-fn recharge_of(world: &World, actor: Entity, data: &Technique) -> u64 {
+fn recharge_of(reads: Reads<'_>, actor: Entity, data: &Technique) -> u64 {
     let pct = data
         .bonuses
         .iter()
-        .filter(|bonus| bonus_applies(world, actor, bonus))
+        .filter(|bonus| bonus_applies(reads, actor, bonus))
         .map(|bonus| bonus.recharge_pct)
         .sum();
     scaled(data.recharge, pct)
 }
 
 /// Whether `actor` follows `bonus`'s style at its level.
-pub(super) fn bonus_applies(world: &World, actor: Entity, bonus: &StyleBonus) -> bool {
-    following(world, actor, bonus.style)
-        && skill::level(skill::xp(world, actor, bonus.style)) >= bonus.from_level
+pub(super) fn bonus_applies(reads: Reads<'_>, actor: Entity, bonus: &StyleBonus) -> bool {
+    following(reads, actor, bonus.style)
+        && skill::level(skill::xp(reads, actor, bonus.style)) >= bonus.from_level
 }
 
 /// Ends `actor`'s open chain of form `group`: removes `Performed` and starts
@@ -274,12 +275,12 @@ pub(super) fn bonus_applies(world: &World, actor: Entity, bonus: &StyleBonus) ->
 /// once the chain is over, never while it goes (ADR 0024).
 pub(super) fn close_chain(state: &mut GameState, actor: Entity, group: &str) {
     state.forget::<Performed>(actor);
-    let Some(&(_, opener)) = steps_of(&state.world, actor, group).first() else {
+    let Some(&(_, opener)) = steps_of(state.reads(), actor, group).first() else {
         return;
     };
     let recharge = state
         .part::<Technique>(opener)
-        .map_or(0, |data| recharge_of(&state.world, actor, &data));
+        .map_or(0, |data| recharge_of(state.reads(), actor, &data));
     if recharge > 0 {
         state
             .commands
@@ -309,7 +310,7 @@ pub(crate) fn end_chain(state: &mut GameState, actor: Entity, command: &Command)
         && state.part::<Technique>(technique).is_some_and(|data| {
             data.combo
                 .as_ref()
-                .is_some_and(|combo| continues(&state.world, actor, combo).is_some())
+                .is_some_and(|combo| continues(state.reads(), actor, combo).is_some())
         })
     {
         return;
@@ -318,13 +319,13 @@ pub(crate) fn end_chain(state: &mut GameState, actor: Entity, command: &Command)
 }
 
 /// Whether `actor` follows the style whose skill is `style`.
-fn following(world: &World, actor: Entity, style: SkillId) -> bool {
-    crate::style::followed(world, actor)
+fn following(reads: Reads<'_>, actor: Entity, style: SkillId) -> bool {
+    crate::style::followed(reads, actor)
         .into_iter()
         .any(|thing| {
-            world
-                .get::<&crate::entity::Style>(thing)
-                .is_ok_and(|followed| followed.skill == style)
+            reads
+                .part::<crate::entity::Style>(thing)
+                .is_some_and(|followed| followed.skill == style)
         })
 }
 
@@ -350,16 +351,16 @@ fn unmet(
     continuing: bool,
 ) -> Option<Refusal> {
     let world = &state.world;
-    let recharging = world
-        .get::<&Recharging>(technique)
-        .is_ok_and(|recharging| recharging.0.is_active(state.now));
+    let recharging = state
+        .part::<Recharging>(technique)
+        .is_some_and(|recharging| recharging.0.is_active(state.now));
     // The opener of a form with an open chain is not ready: the chain must
     // end before the form can start again.
     let mid_chain = data.combo.as_ref().is_some_and(|combo| {
-        world
-            .get::<&Performed>(actor)
-            .is_ok_and(|chain| chain.group == combo.group)
-            && steps_of(world, actor, &combo.group)
+        state
+            .part::<Performed>(actor)
+            .is_some_and(|chain| chain.group == combo.group)
+            && steps_of(Reads::of(world), actor, &combo.group)
                 .first()
                 .is_some_and(|&(_, opener)| opener == technique)
     });
@@ -369,17 +370,19 @@ fn unmet(
     for (index, need) in data.requires.iter().enumerate() {
         let met = match need {
             Need::Wielding(skills) => skills.iter().all(|skill| used.contains(skill)),
-            &Need::Skill(skill, level) => skill::level(skill::xp(world, actor, skill)) >= level,
+            &Need::Skill(skill, level) => {
+                skill::level(skill::xp(Reads::of(world), actor, skill)) >= level
+            }
             Need::Continuing => {
                 if !continuing {
                     return Some(Refusal::of(state, reason::OUT_OF_STEP));
                 }
                 true
             }
-            &Need::Part(kind) => world
-                .get::<&crate::entity::Body>(actor)
-                .is_ok_and(|body| body.0.iter().any(|part| part.kind == kind)),
-            &Need::Following(style) => following(world, actor, style),
+            &Need::Part(kind) => state
+                .part::<crate::entity::Body>(actor)
+                .is_some_and(|body| body.0.iter().any(|part| part.kind == kind)),
+            &Need::Following(style) => following(Reads::of(world), actor, style),
         };
         if !met {
             return Some(Refusal::Reason {
