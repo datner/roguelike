@@ -1,9 +1,1 @@
 # file	count: .world uses outside game/src/base/ for piece 8a-strikes; lower a count as uses go, delete a line at 0 (units.sh)
-game/src/combat.rs	3
-game/src/combat/odds_tests.rs	7
-game/src/combat/tests.rs	15
-game/src/damage.rs	4
-game/src/opportunity.rs	19
-game/src/strike.rs	1
-game/src/strike/tests.rs	7
-game/src/health.rs	3

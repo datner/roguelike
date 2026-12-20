@@ -1,7 +1,7 @@
 //! The routing: the exhaustive `match` from each `Command` to its verb's rules, so a new
 //! variant is a compile error here (game-split, Cutting the giant).
 
-use crate::action::{Cause, Verb, ViaVerb};
+use crate::action::{Cause, Rules, Verb, ViaVerb};
 use crate::ammo;
 use crate::base::resolve::Resolve;
 #[cfg(test)]
@@ -26,6 +26,15 @@ pub(crate) const ROUTING: Routing = Routing {
 /// `bracket` under the verb's own rules (`ViaVerb`) until its group slice gives it `<Verb>Rules`.
 pub(crate) fn bracket_via<V: Verb>(state: &mut GameState, verb: V, cause: Option<Cause>) {
     bracket::bracket::<V, ViaVerb>(state, verb, cause, ROUTING);
+}
+
+/// `bracket` under `R`, the verb's own rules type, for a Do run inside another's.
+pub(crate) fn bracket_with<V: Verb, R: Rules<V>>(
+    state: &mut GameState,
+    verb: V,
+    cause: Option<Cause>,
+) {
+    bracket::bracket::<V, R>(state, verb, cause, ROUTING);
 }
 
 impl GameState {
@@ -84,11 +93,15 @@ fn route(state: &mut GameState, command: Command) {
         Command::Ride(verb, cause) => bracket_via(state, verb, cause),
         Command::SpendMana(verb, cause) => bracket_via(state, verb, cause),
         Command::AddHeat(verb, cause) => bracket_via(state, verb, cause),
-        Command::Strike(verb, cause) => bracket_via(state, verb, cause),
+        Command::Strike(verb, cause) => {
+            bracket_with::<_, crate::strike::StrikeRules>(state, verb, cause);
+        }
         Command::Throw(verb, cause) => bracket_via(state, verb, cause),
         Command::Fire(verb, cause) => bracket_via(state, verb, cause),
         Command::Land(verb, cause) => bracket_via(state, verb, cause),
-        Command::Damage(verb, cause) => bracket_via(state, verb, cause),
+        Command::Damage(verb, cause) => {
+            bracket_with::<_, crate::damage::DamageRules>(state, verb, cause);
+        }
         Command::Die(verb, cause) => bracket_via(state, verb, cause),
         Command::ApplyEffect(verb, cause) => bracket_via(state, verb, cause),
         Command::BleedTick(verb, cause) => bracket_via(state, verb, cause),
@@ -98,7 +111,9 @@ fn route(state: &mut GameState, command: Command) {
         Command::Cast(verb, cause) => bracket_via(state, verb, cause),
         Command::Pay(verb, cause) => bracket_via(state, verb, cause),
         Command::Perform(verb, cause) => bracket_via(state, verb, cause),
-        Command::FreeBlow(verb, cause) => bracket_via(state, verb, cause),
+        Command::FreeBlow(verb, cause) => {
+            bracket_with::<_, crate::opportunity::FreeBlowRules>(state, verb, cause);
+        }
         #[cfg(test)]
         Command::Eat(verb, cause) => bracket_via(state, verb, cause),
         #[cfg(test)]

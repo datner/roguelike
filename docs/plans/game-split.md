@@ -348,7 +348,7 @@ Writes: `game/src/base/resolve.rs`, `game/src/base/holding.rs`, `game/src/base/s
 
 Done when: `Resolve` and `Building` hand out `Beside` and implement `Mutate`; `despawn_with_holdings` is gone and the drain takes no `reap`; `Forfeit` routes through `ForfeitRules` with no `state_mut`; `refresh`, `heal` and `fill` take `&mut impl Mutate`; `core-api.txt` matches; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 
-### 8a. Piece: strikes — open (development)
+### 8a. Piece: strikes — done (development)
 
 Needs: 7c
 Task: T101
@@ -772,6 +772,8 @@ Findings:
 After 9a (ai, T106), same script: unbracketed arms 14, functions with 3+ `part` calls 32, `|x| x.0` closures 23, clones 0, sorts 0, exception rows 0, test lines writing parts 86 (`ai/tests.rs` is 9b's). `ai` has no verb of its own (its commands are bookkeeping), so no `Rules` type; `chased` is the one applier on `Resolve::parts` (owner row `Fleeing`, `ai/morale`); `remember`, `break_off`, `stand`, `rally`, `steady` stay on `&mut GameState` (they push commands, log and call `sleep::alarm`) until slice 12.
 
 After 10a (camp, T115), same script: unbracketed arms 17, functions with 3+ `part` calls 32, `|x| x.0` closures 22, clones 0, sorts 0, exception rows 0, test lines writing parts 80. The 67 `.world` uses were reads and test setup, all on `Reads` (`part`, `entity`, `select`) and `give`; `Craft` and `Salvage` route through `CraftRules` and `SalvageRules`. Their `act` still calls the free `craft`/`salvage` on `r.state_mut()`: both spawn, train skills, fire hints and log through helpers of other pieces (`skill::grow`, `hint::fire`, `holding`, `Spawn`) that take `&mut GameState` until slice 12, so no rule here could write through `Resolve::parts` yet; no owner row added. `Forfeit`, `laid`, `legacy`, `origin`, `discovery` have no other verb. Counts: `cargo test -p game` 1340 passed (unchanged).
+
+After 8a (strikes, T114), same script: unbracketed arms 15, functions with 3+ `part` calls 32, `|x| x.0` closures 22, clones 0, sorts 0, exception rows 0, test lines writing parts 78 (before: 18, 32, 22, 0, 0, 0, 78 on `main` at 9a). `StrikeRules`, `DamageRules` and `FreeBlowRules` route their arms; `health::take` and `hurt` take `&mut Resolve` (`take` pushes `Die` through it, `hurt` writes `Wounds` through a derived shape). Their Do's still call `state_mut()` for `fx`, `sleep`, `effect`, `skill`, `telling` and `strike::run`'s nested bracket, which other pieces (8c, 8e, 10b) or slice 12 convert; `Damage` writes `last_hurt` and the log through `beside`. The two `ViaVerb` helpers `strike::run` and callers elsewhere use the new `bracket_with::<V, R>`.
 
 `.world` uses outside `base/` at the start (`scripts/world-uses/`): combat 710 in 31 files, world 340 in 18, camp 310 in 18, rest 480 in 25.
 

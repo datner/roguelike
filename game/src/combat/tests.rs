@@ -1,4 +1,5 @@
 use super::*;
+use crate::base::resolve::Mutate;
 use crate::command::Attack;
 use crate::command::tests::{BLOW, UNSOURCED};
 use crate::entity::{Bleeding, OnHitEntry};
@@ -108,10 +109,7 @@ fn bleed_on_hit(state: &GameState, chance_bp: u32) -> OnHit {
 fn armed_player(state: &mut GameState, chance_bp: u32) {
     let on_hit = bleed_on_hit(state, chance_bp);
     let player = state.player;
-    state
-        .world
-        .insert(player, (Melee { min: 3, max: 3 }, on_hit))
-        .unwrap();
+    state.give_all(player, (Melee { min: 3, max: 3 }, on_hit));
 }
 
 fn player_hits(state: &mut GameState, target: Entity) {
@@ -127,7 +125,11 @@ fn player_hits(state: &mut GameState, target: Entity) {
 fn bleeds(state: &GameState, entity: Entity) -> usize {
     crate::holding::attached(state.reads(), entity)
         .into_iter()
-        .filter(|&attached| state.world.satisfies::<&Bleeding>(attached))
+        .filter(|&attached| {
+            state
+                .entity(attached)
+                .is_some_and(|it| it.has::<Bleeding>())
+        })
         .count()
 }
 
@@ -149,20 +151,20 @@ fn a_kill_shot_logs_the_death_and_applies_nothing() {
     let player = state.player;
     sure_hits(&mut state, player);
     let (dummy, _) = armored_dummy(&mut state, 0);
-    state.world.get::<&mut Health>(dummy).unwrap().current = 3;
+    state.parts::<&mut Health>(dummy).unwrap().current = 3;
     armed_player(&mut state, 10_000);
     player_hits(&mut state, dummy);
-    assert!(!state.world.contains(dummy));
+    assert!(state.entity(dummy).is_none());
     assert_eq!(last_log(&state), "The dummy dies.");
     assert!(!state.log.recent(10).any(|m| m.contains("bleeding")));
-    assert_eq!(state.world.query::<&Bleeding>().iter().count(), 0);
+    assert_eq!(state.select::<&Bleeding>().iter().count(), 0);
 }
 
 #[test]
 fn a_zero_chance_on_hit_never_applies() {
     let mut state = bare_state();
     let (dummy, _) = armored_dummy(&mut state, 0);
-    state.world.get::<&mut Health>(dummy).unwrap().current = 1000;
+    state.parts::<&mut Health>(dummy).unwrap().current = 1000;
     armed_player(&mut state, 0);
     for _ in 0..50 {
         player_hits(&mut state, dummy);
@@ -189,10 +191,7 @@ fn on_hit_on_equipment_triggers_for_its_wearers_hits() {
     let on_hit = bleed_on_hit(&state, 10_000);
     let player = state.player;
     blank().with(on_hit).attached_to(player).make(&mut state);
-    state
-        .world
-        .insert_one(player, Melee { min: 3, max: 3 })
-        .unwrap();
+    state.give(player, Melee { min: 3, max: 3 });
     player_hits(&mut state, dummy);
     assert_eq!(bleeds(&state, dummy), 1);
 }
@@ -201,7 +200,7 @@ fn on_hit_on_equipment_triggers_for_its_wearers_hits() {
 fn thirty_coin_flip_hits(seed: u64) -> (MessageLog, usize) {
     let mut state = bare_state_seeded(seed);
     let (dummy, _) = armored_dummy(&mut state, 0);
-    state.world.get::<&mut Health>(dummy).unwrap().current = 1000;
+    state.parts::<&mut Health>(dummy).unwrap().current = 1000;
     armed_player(&mut state, 5_000);
     for _ in 0..30 {
         player_hits(&mut state, dummy);
@@ -262,10 +261,7 @@ fn what_a_blow_did_is_an_effect_where_the_player_sees() {
     let mut state = bare_state();
     let (dummy, _) = armored_dummy(&mut state, 2);
     // Out of reach, near enough to see: the blows here are announced, not struck.
-    state
-        .world
-        .insert_one(dummy, crate::entity::Position { x: 5, y: 5 })
-        .unwrap();
+    state.give(dummy, crate::entity::Position { x: 5, y: 5 });
     state.memory.visible.set(5, 5, true);
     state.run(
         Damage {
@@ -437,10 +433,7 @@ fn a_real_attack_is_resisted_by_the_weapons_kind() {
         .with(Armor::only(BLUNT, 3))
         .attached_to(target)
         .make(&mut state);
-    state
-        .world
-        .insert_one(attacker, Melee { min: 4, max: 4 })
-        .unwrap();
+    state.give(attacker, Melee { min: 4, max: 4 });
     state.run(Attack { attacker, target }.into());
     assert_eq!(health(&state, target), 99);
 }
@@ -451,16 +444,13 @@ fn preview_is_pure_and_matches_the_next_real_attack() {
     let player = state.player;
     sure_hits(&mut state, player);
     let (dummy, _) = armored_dummy(&mut state, 1);
-    state.world.get::<&mut Health>(dummy).unwrap().current = 1000;
-    state
-        .world
-        .insert_one(state.player, Melee { min: 1, max: 20 })
-        .unwrap();
+    state.parts::<&mut Health>(dummy).unwrap().current = 1000;
+    state.give(state.player, Melee { min: 1, max: 20 });
 
     for _ in 0..20 {
         let rng_before = state.rngs.clone();
         let log_before = state.log.clone();
-        let entities_before = state.world.len();
+        let entities_before = state.reads().len();
         let health_before = health(&state, dummy);
 
         let preview = preview_damage(&state, state.player, dummy).expect("player can attack");
@@ -468,7 +458,7 @@ fn preview_is_pure_and_matches_the_next_real_attack() {
         assert_eq!(state.rngs, rng_before);
         assert_eq!(state.log, log_before);
         assert!(state.commands.is_empty());
-        assert_eq!(state.world.len(), entities_before);
+        assert_eq!(state.reads().len(), entities_before);
         assert_eq!(health(&state, dummy), health_before);
 
         state.run(
@@ -493,7 +483,7 @@ fn a_leaning_phase_strengthens_its_element_for_anyone_and_the_preview_agrees() {
     };
     let player = state.player;
     let goblin = thing("goblin").health(1000).at(2, 1).make(&mut state);
-    state.world.get::<&mut Health>(player).unwrap().current = 1000;
+    state.parts::<&mut Health>(player).unwrap().current = 1000;
     for (from, to) in [(goblin, player), (player, goblin)] {
         for (types, taken) in [(&[DamageTypeId::FIRE][..], 15), (&[DamageTypeId::COLD], 10)] {
             let before = health(&state, to);

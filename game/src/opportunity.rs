@@ -9,7 +9,10 @@ use std::ops::ControlFlow;
 
 use hecs::Entity;
 
-use crate::action::{Action, Any, Asked, Attempt, Cause, Commit, On, Reach, Verb, VerbId};
+use crate::action::{
+    Action, Any, Asked, Attempt, Cause, Commit, How, On, Reach, Rules, Verb, VerbId,
+};
+use crate::base::resolve::Resolve;
 use crate::combat::{Dice, Outcome};
 use crate::command::{Command, Move};
 use crate::entity::{Dead, Does, Dozing, Fleeing, Held, Opportunist, Position, Timed};
@@ -324,15 +327,53 @@ impl Verb for FreeBlow {
     }
 
     fn ask(&self, _state: &GameState) -> Self::Ask {}
+}
 
-    fn act(self, state: &mut GameState, action: &Action, _asked: Asked<()>) -> Option<Struck> {
-        let (foe, mover) = (self.opportunist, self.mover);
+/// `FreeBlow`'s rules: the Consider is the verb's own, the Do is here.
+pub(crate) struct FreeBlowRules;
+
+impl Rules<FreeBlow> for FreeBlowRules {
+    fn on(verb: &FreeBlow, state: &GameState) -> On {
+        verb.on(state)
+    }
+    fn how(verb: &FreeBlow, state: &GameState) -> How {
+        verb.how(state)
+    }
+    fn cost(verb: &FreeBlow, state: &GameState) -> Option<i64> {
+        verb.cost(state)
+    }
+    fn ask(verb: &FreeBlow, state: &GameState) {
+        verb.ask(state);
+    }
+    fn settle(_verb: &FreeBlow, _state: &GameState, _ask: ()) {}
+    fn unreachable(
+        _verb: &FreeBlow,
+        _state: &GameState,
+        _action: &Action,
+        _ask: &(),
+    ) -> Option<crate::reason::ReasonId> {
+        None
+    }
+    fn provokes(_verb: &FreeBlow, _state: &GameState, _ask: &()) -> Option<Provoked> {
+        None
+    }
+
+    // It nests brackets (`strike::run`, `bracket_via`) and calls rules of other pieces, which
+    // take the state until they convert.
+    fn act(
+        verb: FreeBlow,
+        r: &mut Resolve<'_>,
+        action: &Action,
+        _asked: Asked<()>,
+    ) -> Option<Struck> {
+        let state = r.state_mut();
+        let (foe, mover) = (verb.opportunist, verb.mover);
         let blow = Blow::of(state, foe, mover)?;
         let told =
             mover == state.player || foe == state.player || crate::ai::in_view(&state.sight(), foe);
         if told {
             let as_ = Subject::of(state.reads(), mover);
-            let doing = match self.provoked {
+            let doing = match verb.provoked {
                 Provoked::Step { .. } => as_.verb("step") + " away",
                 Provoked::Shot => as_.verb("shoot"),
             };
@@ -406,6 +447,7 @@ impl From<FreeBlow> for Command {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::base::resolve::Mutate;
     use crate::command::{Move, apply_commands};
     use crate::entity::Health;
     use crate::fx::Fx;
@@ -417,10 +459,7 @@ mod tests {
     fn standoff(foes: &[(i32, i32)]) -> (GameState, Vec<Entity>) {
         let mut state = bare_state();
         let player = state.player;
-        state
-            .world
-            .insert_one(player, Position { x: 5, y: 5 })
-            .unwrap();
+        state.give(player, Position { x: 5, y: 5 });
         let foes = foes
             .iter()
             .map(|&(x, y)| {
@@ -430,7 +469,7 @@ mod tests {
                     .hostile()
                     .at(x, y)
                     .make(&mut state);
-                state.world.insert_one(foe, Opportunist).unwrap();
+                state.give(foe, Opportunist);
                 sure_hits(&mut state, foe);
                 foe
             })
@@ -468,7 +507,7 @@ mod tests {
         assert!(health(&state, state.player) < before);
         assert!(state.fx.iter().any(|fx| matches!(fx, Fx::Strike { .. })));
         assert_eq!(
-            *state.world.get::<&Position>(state.player).unwrap(),
+            *state.part::<Position>(state.player).unwrap(),
             Position { x: 4, y: 5 },
             "a hit does not stop the mover"
         );
@@ -574,12 +613,12 @@ mod tests {
     #[test]
     fn a_sleeping_or_fleeing_foe_gives_no_blow() {
         let (mut state, foes) = standoff(&[(6, 5), (4, 5)]);
-        state.world.insert_one(foes[0], Dozing).unwrap();
+        state.give(foes[0], Dozing);
         let fleeing = Fleeing {
             chased: state.now,
             toward: None,
         };
-        state.world.insert_one(foes[1], fleeing).unwrap();
+        state.give(foes[1], fleeing);
         step(&mut state, Dir::N);
         step(&mut state, Dir::N);
         assert_eq!(blows(&state), 0);
@@ -589,7 +628,7 @@ mod tests {
     fn a_push_out_of_reach_gives_no_blow() {
         let (mut state, foes) = standoff(&[(6, 5)]);
         let player = state.player;
-        state.world.insert_one(player, Opportunist).unwrap();
+        state.give(player, Opportunist);
         let before = health(&state, foes[0]);
         crate::technique::shove(&mut state, player, foes[0], 2);
         apply_commands(&mut state);
@@ -628,7 +667,7 @@ mod tests {
     }
 
     fn at_death_door(state: &mut GameState, who: Entity) {
-        state.world.get::<&mut Health>(who).unwrap().current = 1;
+        state.parts::<&mut Health>(who).unwrap().current = 1;
     }
 
     #[test]
@@ -640,7 +679,7 @@ mod tests {
         assert_eq!(blows(&state), 1);
         assert!(health(&state, player) <= 0);
         assert_eq!(
-            *state.world.get::<&Position>(player).unwrap(),
+            *state.part::<Position>(player).unwrap(),
             Position { x: 5, y: 5 },
             "the blow lands before the step, and the dead take none"
         );
@@ -669,7 +708,7 @@ mod tests {
         state.run(throw.into());
         assert_eq!(blows(&state), 1);
         assert!(
-            state.world.get::<&Position>(rock).is_err(),
+            state.part::<Position>(rock).is_none(),
             "the rock is never loosed"
         );
     }
@@ -681,10 +720,7 @@ mod tests {
         let blueprints = crate::blueprint::Blueprints::load(&crate::testkit::data()).unwrap();
         let mut state = crate::state::tests::bare_state_with(blueprints);
         let player = state.player;
-        state
-            .world
-            .insert_one(player, Position { x: 5, y: 5 })
-            .unwrap();
+        state.give(player, Position { x: 5, y: 5 });
         sure_hits(&mut state, player);
         let foe = thing("goblin")
             .health(100)
@@ -692,7 +728,7 @@ mod tests {
             .hostile()
             .at(6, 5)
             .make(&mut state);
-        state.world.insert_one(foe, Opportunist).unwrap();
+        state.give(foe, Opportunist);
         sure_hits(&mut state, foe);
         see_everything(&mut state);
         (state, foe)
@@ -707,7 +743,7 @@ mod tests {
             .map(|skills| (*skills).clone())
             .unwrap_or_default();
         skills.set(skill, crate::skill::xp_for(level));
-        state.world.insert_one(who, skills).unwrap();
+        state.give(who, skills);
         thing("style")
             .with(crate::entity::Style {
                 domains: vec![crate::Domain::Martial],
@@ -727,8 +763,7 @@ mod tests {
 
     fn held(state: &GameState, who: Entity) -> bool {
         state
-            .world
-            .query::<(&crate::entity::EffectTarget, &Timed)>()
+            .select::<(&crate::entity::EffectTarget, &Timed)>()
             .with::<&Held>()
             .iter()
             .any(|(target, timed)| target.0 == who && timed.is_active(state.now))
@@ -772,7 +807,7 @@ mod tests {
         crate::time::take_turn(&mut state, crate::input::PlayerAction::Wait);
         assert!(!held(&state, player), "gone by the next turn");
         assert!(
-            state.world.query::<&Held>().iter().next().is_none(),
+            state.select::<&Held>().iter().next().is_none(),
             "its expiry removed it"
         );
         step(&mut state, Dir::N);
@@ -813,10 +848,7 @@ mod tests {
             (2, true, 7, false),
         ] {
             let (mut state, foe) = content_standoff();
-            state
-                .world
-                .insert_one(foe, Position { x: from, y: 5 })
-                .unwrap();
+            state.give(foe, Position { x: from, y: 5 });
             if spear {
                 thing("spear")
                     .item()
@@ -859,8 +891,8 @@ mod tests {
         for (level, shot) in [(2, true), (1, false)] {
             let (mut state, foe) = content_standoff();
             let player = state.player;
-            state.world.remove_one::<Opportunist>(foe).unwrap();
-            state.world.insert_one(player, Opportunist).unwrap();
+            state.forget::<Opportunist>(foe);
+            state.give(player, Opportunist);
             follows(&mut state, player, Does::PointBlank, level);
             let nocked = crate::ranged::ready_fire(&state, player).unwrap().missile;
             state.run(
@@ -870,7 +902,9 @@ mod tests {
                 }
                 .into(),
             );
-            let loosed = state.world.satisfies::<&crate::entity::Loosed>(player);
+            let loosed = state
+                .entity(player)
+                .is_some_and(|it| it.has::<crate::entity::Loosed>());
             assert_eq!(loosed, shot, "level {level}");
             let spent = crate::ranged::ready_fire(&state, player)
                 .map_or(true, |ready| ready.missile != nocked);
@@ -882,7 +916,7 @@ mod tests {
     #[test]
     fn a_foe_without_the_part_gives_no_blow() {
         let (mut state, foes) = standoff(&[(6, 5)]);
-        state.world.remove_one::<Opportunist>(foes[0]).unwrap();
+        state.forget::<Opportunist>(foes[0]);
         step(&mut state, Dir::W);
         assert_eq!(blows(&state), 0);
     }

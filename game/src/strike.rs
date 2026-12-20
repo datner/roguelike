@@ -7,7 +7,8 @@
 use hecs::Entity;
 use rand::RngExt;
 
-use crate::action::{Action, Asked, Cause, Exit, How, On, Reach, Verb};
+use crate::action::{Action, Asked, Cause, Exit, How, On, Reach, Rules, Verb};
+use crate::base::resolve::{Mutate, Resolve};
 use crate::blueprint::Blueprints;
 use crate::combat::{self, BlowMods, Dice, Odds, Outcome};
 use crate::command::{Command, DamageCause};
@@ -223,13 +224,11 @@ impl Verb for Strike {
         if action.reach != Reach::Contact || self.via.is_some() {
             return None;
         }
-        let world = &state.world;
         let at = |entity| state.part::<Position>(entity).map(|pos| *pos);
         let (from, to) = (at(self.attacker)?, at(self.target)?);
         let apart = (from.x - to.x).abs().max((from.y - to.y).abs());
-        (apart > weapon_reach(Reads::of(world), self.dice.weapon)
-            || !clear_between(state, from, to))
-        .then(|| state.blueprints.reasons().out_of_reach())
+        (apart > weapon_reach(state.reads(), self.dice.weapon) || !clear_between(state, from, to))
+            .then(|| state.blueprints.reasons().out_of_reach())
     }
 
     /// A consequence: the bump or technique that struck it has paid.
@@ -244,36 +243,72 @@ impl Verb for Strike {
     fn settle(&self, state: &GameState, odds: Odds) -> Odds {
         combat::sure_into_opening(state, self, odds)
     }
+}
 
-    fn act(self, state: &mut GameState, action: &Action, asked: Asked<Odds>) -> Struck {
+/// `Strike`'s rules: the Consider is the verb's own, the Do is here.
+pub(crate) struct StrikeRules;
+
+impl Rules<Strike> for StrikeRules {
+    fn on(verb: &Strike, state: &GameState) -> On {
+        verb.on(state)
+    }
+    fn how(verb: &Strike, state: &GameState) -> How {
+        verb.how(state)
+    }
+    fn cost(verb: &Strike, state: &GameState) -> Option<i64> {
+        verb.cost(state)
+    }
+    fn ask(verb: &Strike, state: &GameState) -> Odds {
+        verb.ask(state)
+    }
+    fn settle(verb: &Strike, state: &GameState, ask: Odds) -> Odds {
+        verb.settle(state, ask)
+    }
+    fn unreachable(
+        verb: &Strike,
+        state: &GameState,
+        action: &Action,
+        ask: &Odds,
+    ) -> Option<ReasonId> {
+        verb.unreachable(state, action, ask)
+    }
+    fn provokes(
+        _verb: &Strike,
+        _state: &GameState,
+        _ask: &Odds,
+    ) -> Option<crate::opportunity::Provoked> {
+        None
+    }
+
+    fn act(verb: Strike, r: &mut Resolve<'_>, action: &Action, asked: Asked<Odds>) -> Struck {
         let odds = asked.ask;
-        let means = state.blueprints.means();
+        let means = r.state().blueprints.means();
         let (rolls, melee, hurt) = (
             means.rolls(&action.means),
             means.melee(&action.means),
             means.hurt(&action.means),
         );
-        let outcome = self.land(state, &asked, rolls, melee);
+        let outcome = verb.land(r, &asked, rolls, melee);
         let crit = if matches!(outcome, Outcome::Hit | Outcome::Graze) {
-            self.deal(state, odds, outcome, hurt)
+            verb.deal(r, odds, outcome, hurt)
         } else {
             false
         };
         // An aimed full hit makes an opening (a drawn launcher's); a dead
         // target is skipped by the queue.
-        if self.dice.aimed && outcome == Outcome::Hit {
-            crate::effect::unbalance(state, self.target);
+        if verb.dice.aimed && outcome == Outcome::Hit {
+            crate::effect::unbalance(r.state_mut(), verb.target);
         }
         // Only a fight teaches: hitting a friend or a summon of your own does
         // not. A cast trains once, for all it caught, in its own Do.
-        if rolls && side::enemies(state.reads(), self.attacker, self.target) {
+        if rolls && side::enemies(r.reads(), verb.attacker, verb.target) {
             skill::after_blow(
-                state,
-                (self.attacker, self.target),
+                r.state_mut(),
+                (verb.attacker, verb.target),
                 &action.skills,
                 &odds,
                 outcome,
-                self.xp_pct,
+                verb.xp_pct,
             );
         }
         Struck { outcome, crit }
@@ -283,13 +318,8 @@ impl Verb for Strike {
 impl Strike {
     /// How it lands: the odds rolled (or a sure hit for a means that does not
     /// roll), announced and marked, and what a failed blow leaves behind.
-    fn land(
-        &self,
-        state: &mut GameState,
-        asked: &Asked<Odds>,
-        rolls: bool,
-        melee: bool,
-    ) -> Outcome {
+    fn land(&self, r: &mut Resolve<'_>, asked: &Asked<Odds>, rolls: bool, melee: bool) -> Outcome {
+        let state = r.state_mut();
         // A strike whose means does not roll lands without a roll, a line or a
         // why: a cast says what it did.
         if !rolls {
@@ -320,7 +350,8 @@ impl Strike {
     /// Its damage, if it landed: the dice rolled, a hit's crit and opening
     /// applied, and the `Damage` pushed with the cause its means leaves.
     /// Whether the hit was critical.
-    fn deal(&self, state: &mut GameState, odds: Odds, outcome: Outcome, hurt: HurtBy) -> bool {
+    fn deal(&self, r: &mut Resolve<'_>, odds: Odds, outcome: Outcome, hurt: HurtBy) -> bool {
+        let state = r.state_mut();
         let dice = self.dice;
         let hit = combat::roll_strike(&mut state.rngs.combat, dice);
         // Only a hit can be critical, and only a chance above zero draws.
@@ -378,7 +409,7 @@ impl Strike {
 /// technique's or spell's riders). `None` if it was refused or interrupted.
 pub(crate) fn run(state: &mut GameState, strike: Strike, cause: Option<Cause>) -> Option<Struck> {
     let id = state.turn.next_id();
-    crate::command::bracket_via(state, strike, cause);
+    crate::command::bracket_with::<_, StrikeRules>(state, strike, cause);
     match state.turn.exit::<Strike>(id)? {
         Exit::Did(struck) => Some(struck),
         Exit::Refused(_) | Exit::Interrupted => None,

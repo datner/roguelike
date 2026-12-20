@@ -6,11 +6,13 @@
 
 use hecs::Entity;
 
-use crate::action::{Action, Asked, On, Verb};
+use crate::action::{Action, Asked, How, On, Rules, Verb};
+use crate::base::resolve::{Mutate, Resolve};
 use crate::command::{Command, DamageCause};
 use crate::entity::{Armor, DamageTypes, Health, Ripples};
 use crate::fx::{self, Fx};
 use crate::grammar::{Subject, capitalize};
+use crate::reason::ReasonId;
 use crate::state::{GameState, Source};
 
 /// `amount` of `cause` at `target`. Its own module, not `verbs.rs`, because it
@@ -80,19 +82,60 @@ impl Verb for Damage {
             types,
         }
     }
+}
 
-    fn act(self, state: &mut GameState, _: &Action, asked: Asked<Taken>) -> i32 {
-        let Damage { target, cause, .. } = self;
-        if !state.world.satisfies::<&Health>(target) {
+/// `Damage`'s rules: everything but the Do is the verb's own.
+pub(crate) struct DamageRules;
+
+impl Rules<Damage> for DamageRules {
+    fn on(verb: &Damage, state: &GameState) -> On {
+        verb.on(state)
+    }
+    fn how(verb: &Damage, state: &GameState) -> How {
+        verb.how(state)
+    }
+    fn cost(verb: &Damage, state: &GameState) -> Option<i64> {
+        verb.cost(state)
+    }
+    fn ask(verb: &Damage, state: &GameState) -> Taken {
+        verb.ask(state)
+    }
+    fn settle(_verb: &Damage, _state: &GameState, ask: Taken) -> Taken {
+        ask
+    }
+    fn unreachable(
+        _verb: &Damage,
+        _state: &GameState,
+        _action: &Action,
+        _ask: &Taken,
+    ) -> Option<ReasonId> {
+        None
+    }
+    fn provokes(
+        _verb: &Damage,
+        _state: &GameState,
+        _ask: &Taken,
+    ) -> Option<crate::opportunity::Provoked> {
+        None
+    }
+
+    // `fx`, `sleep` and `telling` are other pieces': they take the state until those convert.
+    fn act(verb: Damage, r: &mut Resolve<'_>, _: &Action, asked: Asked<Taken>) -> i32 {
+        let Damage { target, cause, .. } = verb;
+        if !r
+            .reads()
+            .entity(target)
+            .is_some_and(|it| it.has::<Health>())
+        {
             return 0;
         }
 
-        crate::sleep::harmed(state, target);
+        crate::sleep::harmed(r.state_mut(), target);
         // What the blow carries once the phase has leaned it: "blocked" is
         // measured from here.
         let amount = asked.ask.amount;
         let dealt = asked.ask.dealt();
-        let victim = Subject::of(state.reads(), target);
+        let victim = Subject::of(r.reads(), target);
         // A melee blow's contact, once armor has said how much got through.
         if let DamageCause::Melee {
             attacker,
@@ -100,10 +143,10 @@ impl Verb for Damage {
             opened,
             ..
         } = cause
-            && let Some(health) = state.part::<Health>(target).map(|health| *health)
+            && let Some(health) = r.reads().part::<Health>(target).map(|health| *health)
         {
             fx::strike(
-                state,
+                r.state_mut(),
                 attacker,
                 target,
                 fx::weigh(dealt, health, graze, opened),
@@ -117,20 +160,22 @@ impl Verb for Damage {
             DamageCause::Effect { .. } | DamageCause::Fall => None,
         };
         if let Some((graze, opened)) = hit
-            && state.world.satisfies::<&Ripples>(target)
-            && let Some(health) = state.part::<Health>(target).map(|health| *health)
+            && r.reads()
+                .entity(target)
+                .is_some_and(|it| it.has::<Ripples>())
+            && let Some(health) = r.reads().part::<Health>(target).map(|health| *health)
         {
             let weight = fx::weigh(dealt, health, graze, opened);
-            fx::at(state, target, |at| Fx::Ripple { at, weight });
+            fx::at(r.state_mut(), target, |at| Fx::Ripple { at, weight });
         }
         if dealt == 0 {
             if amount > 0 {
-                fx::at(state, target, |at| Fx::Outcome {
+                fx::at(r.state_mut(), target, |at| Fx::Outcome {
                     at,
                     kind: fx::Outcome::Absorbed,
                 });
             }
-            state.log.push(if amount > 0 {
+            r.beside().log.push(if amount > 0 {
                 capitalize(&format!("{} armor absorbs the blow.", victim.possessive()))
             } else {
                 victim.sentence("be", "unharmed")
@@ -141,30 +186,31 @@ impl Verb for Damage {
         // Checked above; handlers cannot remove components. At 0, `take` queues
         // `Die` before anything the hit triggers, so a kill shot's on-hit
         // effects on the victim fizzle: `Done<Damage>` fires after this Do.
-        let _ = crate::health::take(state, target, dealt);
+        let _ = crate::health::take(r, target, dealt);
         let blocked = amount - dealt;
-        let to_player = target == state.player;
+        let to_player = target == r.state().player;
         if to_player {
             let bled = matches!(cause, DamageCause::Effect { effect }
-                if state.world.satisfies::<&crate::entity::Bleeding>(effect));
-            state.last_hurt = Some((
-                hurt_by(state, cause),
+                if r.reads().entity(effect).is_some_and(|it| it.has::<crate::entity::Bleeding>()));
+            let hurt = (
+                hurt_by(r.state(), cause),
                 dealt,
                 matches!(cause, DamageCause::Fall),
                 bled,
-            ));
+            );
+            *r.beside().last_hurt = Some(hurt);
         }
-        crate::telling::ledger::damage(state, target, dealt, cause);
-        fx::at(state, target, |at| Fx::Damage {
+        crate::telling::ledger::damage(r.state_mut(), target, dealt, cause);
+        fx::at(r.state_mut(), target, |at| Fx::Damage {
             at,
             amount: dealt,
             blocked,
             to_player,
         });
-        let line = harm_line(state, &victim, cause, dealt, blocked);
-        state.log.push_sourced(line, harm_source(cause));
+        let line = harm_line(r.state(), &victim, cause, dealt, blocked);
+        r.beside().log.push_sourced(line, harm_source(cause));
 
-        crate::health::hurt(state, target, cause, dealt);
+        crate::health::hurt(r, target, cause, dealt);
         dealt
     }
 }
@@ -232,7 +278,11 @@ fn harm_source(cause: DamageCause) -> Source {
 fn wielded_name(state: &GameState, attacker: Entity) -> String {
     crate::equipment::equipped(state.reads(), attacker)
         .into_iter()
-        .find(|&(item, _)| state.world.satisfies::<&crate::entity::Weapon>(item))
+        .find(|&(item, _)| {
+            state
+                .entity(item)
+                .is_some_and(|it| it.has::<crate::entity::Weapon>())
+        })
         .and_then(|(item, _)| state.part::<crate::entity::Name>(item))
         .map_or_else(|| "blow".to_string(), |name| name.0.clone())
 }

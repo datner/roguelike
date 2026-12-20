@@ -5,11 +5,11 @@
 
 use hecs::{Entity, EntityBuilder};
 
-use crate::base::resolve::Mutate;
+use crate::base::resolve::{Mutate, Resolve};
 use crate::command::DamageCause;
 use crate::entity::{BaseHealth, Hardiness, Health, Skills, Wounds};
 use crate::skill;
-use crate::state::{GameState, Reads};
+use crate::state::Reads;
 use crate::verbs::Die;
 
 /// What a new holder of `Hardiness` starts with (`GameState::spawn`): the blueprint's max as its
@@ -77,12 +77,12 @@ pub(crate) fn refresh(on: &mut impl Mutate, entity: Entity) {
 /// can never drift from what grows and heals it. At 0 it queues `Die`: the
 /// queue stamps it with the running `Damage`, and it lands before
 /// `Done<Damage>`, so a killing blow's on-hit effects fizzle.
-pub(crate) fn take(state: &mut GameState, entity: Entity, dealt: i32) -> Option<i32> {
-    let health = state.world.query_one_mut::<&mut Health>(entity).ok()?;
+pub(crate) fn take(r: &mut Resolve<'_>, entity: Entity, dealt: i32) -> Option<i32> {
+    let health = r.parts::<&mut Health>(entity)?;
     health.current -= dealt;
     let left = health.current;
     if left <= 0 {
-        state.commands.push_back(Die { entity }.into());
+        r.push(Die { entity }.into());
     }
     Some(left)
 }
@@ -114,32 +114,39 @@ struct Hurt<'a> {
 /// `target` took `dealt` from `cause`: hurt by an enemy, it trains Toughness
 /// (stakes, so familiarity and novelty apply) and owes the wound for
 /// Recovery to heal back. A fall is not a fight.
-pub(crate) fn hurt(state: &mut GameState, target: Entity, cause: DamageCause, dealt: i32) {
+pub(crate) fn hurt(r: &mut Resolve<'_>, target: Entity, cause: DamageCause, dealt: i32) {
     let source = match cause {
         DamageCause::Melee { attacker, .. } | DamageCause::Ranged { attacker, .. } => attacker,
         DamageCause::Spell { caster, .. } => caster,
         DamageCause::Effect { effect } => effect,
         DamageCause::Fall => return,
     };
-    let learner = state
+    let learner = r
+        .reads()
         .entity(target)
         .is_some_and(|it| it.has::<crate::entity::Learner>());
     if dealt <= 0 || !learner {
         return;
     }
     let owed = u32::try_from(dealt).unwrap_or(0);
-    match state.world.query_one_mut::<Hurt>(target) {
-        Ok(Hurt {
+    let unwounded = match r.parts::<Hurt>(target) {
+        Some(Hurt {
             wounds: Some(wounds),
-        }) => wounds.owed += owed,
-        Ok(Hurt { wounds: None }) => state.give(target, Wounds { owed }),
-        Err(_) => {}
+        }) => {
+            wounds.owed += owed;
+            false
+        }
+        Some(Hurt { wounds: None }) => true,
+        None => false,
+    };
+    if unwounded {
+        r.give(target, Wounds { owed });
     }
     // Tempering: the blow's types name what answers them, and a bigger bite
     // of max health teaches more. Effect damage has no type; its effect's own
     // `Tempers` trained when it was given.
     let mut tempered: Vec<skill::SkillId> = {
-        let book = state.blueprints.skills();
+        let book = r.skills();
         cause
             .types()
             .iter()
@@ -149,15 +156,17 @@ pub(crate) fn hurt(state: &mut GameState, target: Entity, cause: DamageCause, de
     tempered.sort();
     tempered.dedup();
     if !tempered.is_empty() {
-        let max = state
+        let max = r
+            .reads()
             .part::<Health>(target)
             .map_or(1, |health| health.max)
             .max(1);
         let share = u32::try_from(i64::from(dealt) * 100 / i64::from(max)).unwrap_or(0);
         let xp = skill::BASE_XP * (10 + share) / 10;
-        skill::train(state, target, &tempered, source, xp);
+        // `skill` is piece 8e's: it takes the state until that piece converts it.
+        skill::train(r.state_mut(), target, &tempered, source, xp);
     }
-    refresh(state, target);
+    refresh(r, target);
 }
 
 #[cfg(test)]
@@ -168,6 +177,7 @@ mod tests {
     use crate::damage::Damage;
     use crate::damage_type::DamageTypes;
     use crate::entity::Skills;
+    use crate::state::GameState;
     use crate::state::tests::bare_state_with;
 
     fn data() -> Blueprints {
@@ -316,7 +326,7 @@ mod tests {
     fn a_level_of_toughness_raises_max_health_and_heals_the_gain() {
         let mut state = bare_state_with(data());
         let player = state.player;
-        state.world.get::<&mut Health>(player).unwrap().current = 10;
+        state.parts::<&mut Health>(player).unwrap().current = 10;
         let base = state.part::<BaseHealth>(player).unwrap().0;
         let per_level = state.part::<Hardiness>(player).unwrap().per_level;
         let core = state.blueprints.skills().core().unwrap();

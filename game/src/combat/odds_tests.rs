@@ -1,4 +1,5 @@
 use super::*;
+use crate::base::resolve::Mutate;
 use crate::command::Attack;
 use crate::entity::{Learner, OnHitEntry, Skills};
 use crate::skill::xp_for;
@@ -9,10 +10,7 @@ use crate::testkit::{blank, thing};
 /// A 1000 HP dummy beside the player, the player with natural 4-4.
 fn duel(state: &mut GameState) -> Entity {
     let player = state.player;
-    state
-        .world
-        .insert_one(player, Melee { min: 4, max: 4 })
-        .unwrap();
+    state.give(player, Melee { min: 4, max: 4 });
     thing("dummy").health(1000).hostile().at(2, 1).make(state)
 }
 
@@ -27,7 +25,7 @@ fn learn(state: &mut GameState, creature: Entity, levels: &[(&str, u32)]) {
         let id = state.blueprints.skills().id(name).unwrap();
         skills.set(id, xp_for(level));
     }
-    state.world.insert_one(creature, skills).unwrap();
+    state.give(creature, skills);
 }
 
 fn odds_with(hit_bp: u32, perfect_bp: u32, graze_bp: u32, deflector: Option<Entity>) -> Odds {
@@ -239,8 +237,7 @@ fn knifer() -> (GameState, Entity) {
 
 fn reeling_effects(state: &GameState, who: Entity) -> usize {
     state
-        .world
-        .query::<&crate::entity::EffectTarget>()
+        .select::<&crate::entity::EffectTarget>()
         .with::<&crate::entity::OffBalance>()
         .iter()
         .filter(|target| target.0 == who)
@@ -329,7 +326,7 @@ fn a_blow_at_an_opening_always_hits_fully_however_poor() {
     let mut mods = BlowMods::bump(state.reads(), player);
     mods.accuracy = -1_000;
     // Enough to outlive every blow: a strike at the dead is interrupted.
-    state.world.get::<&mut Health>(goblin).unwrap().current = 10_000;
+    state.parts::<&mut Health>(goblin).unwrap().current = 10_000;
     for _ in 0..20 {
         crate::testkit::open(&mut state, goblin);
         let outcome = blow(&mut state, player, goblin, &mods, None, None).unwrap();
@@ -357,7 +354,7 @@ fn a_hostile_hits_an_open_player_for_sure() {
         Some(Outcome::Hit)
     );
     crate::command::apply_commands(&mut state);
-    assert!(state.world.get::<&Health>(player).unwrap().current < before);
+    assert!(state.part::<Health>(player).unwrap().current < before);
     assert!(!crate::effect::is_open(state.reads(), player, state.now));
 }
 
@@ -594,7 +591,7 @@ fn a_graze_halves_the_damage_and_applies_only_effects_meant_for_grazes() {
             .any(|line| line.contains("bleeding"))
     );
 
-    state.world.insert_one(charm, on_hit(true)).unwrap();
+    state.give(charm, on_hit(true));
     attack_until(&mut state, dummy, "You graze the dummy.");
     assert!(
         state
@@ -683,7 +680,7 @@ fn a_deflected_graze_does_nothing_and_names_what_turned_it() {
 fn a_defender_learns_from_being_attacked_and_most_from_a_perfect_dodge() {
     let mut state = bare_state();
     let player = state.player;
-    state.world.insert_one(player, Learner).unwrap();
+    state.give(player, Learner);
     learn(&mut state, player, &[("Poise", 1)]);
     let goblin = thing("goblin")
         .health(10)

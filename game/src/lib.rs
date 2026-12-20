@@ -117,9 +117,9 @@ pub mod command {
     };
     #[cfg(any(test, feature = "testing"))]
     pub(crate) use crate::assembly::route::apply_commands;
-    pub(crate) use crate::assembly::route::bracket_via;
     #[cfg(test)]
     pub(crate) use crate::assembly::route::dispatch;
+    pub(crate) use crate::assembly::route::{bracket_via, bracket_with};
     pub(crate) use crate::assembly::screen::reject_input;
     pub use crate::base::command::*;
 }

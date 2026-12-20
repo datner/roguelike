@@ -576,7 +576,6 @@ pub(crate) fn base_odds(
     attacker: Entity,
     defender: Entity,
 ) -> (Odds, Vec<Reason>) {
-    let world = &state.world;
     let at = |who: Entity| {
         state
             .part::<crate::entity::Position>(who)
@@ -584,9 +583,7 @@ pub(crate) fn base_odds(
     };
     let core = state.blueprints.skills().core();
     let level = |skill: Option<SkillId>| {
-        skill.map_or(0, |id| {
-            skill::level(skill::xp(Reads::of(world), defender, id))
-        })
+        skill.map_or(0, |id| skill::level(skill::xp(state.reads(), defender, id)))
     };
     let dodge = i32::try_from(level(core.map(|c| c.dodge))).unwrap_or(0)
         + state
@@ -696,7 +693,7 @@ pub(crate) fn base_odds(
         .weapon
         .and_then(|weapon| state.part::<Graze>(weapon).map(|graze| graze.0))
         .unwrap_or(DEFAULT_GRAZE_BP);
-    let mut worn = equipped(Reads::of(world), defender);
+    let mut worn = equipped(state.reads(), defender);
     worn.sort_by_key(|&(_, part)| part);
     let deflector = worn
         .into_iter()
@@ -709,7 +706,7 @@ pub(crate) fn base_odds(
         bp + BP_PER_DEFENCE_LEVEL * level(core.map(|c| c.deflection))
     });
 
-    let blocker = equipped(Reads::of(world), defender)
+    let blocker = equipped(state.reads(), defender)
         .into_iter()
         .filter_map(|(item, part)| Some((state.part::<Block>(item)?.0, part, item)))
         .fold(
@@ -761,7 +758,6 @@ pub(crate) fn blocks(reads: Reads<'_>, defender: Entity) -> bool {
 /// (`Does::Holds`, `style::holds`) counts each foe one fewer.
 pub(crate) fn outnumbered(state: &GameState, defender: Entity) -> u32 {
     use crate::entity::{Dead, Position};
-    let world = &state.world;
     let Some(at) = state.part::<Position>(defender).map(|pos| *pos) else {
         return 0;
     };
@@ -773,7 +769,7 @@ pub(crate) fn outnumbered(state: &GameState, defender: Entity) -> u32 {
         .filter(|&(other, pos)| {
             other != defender
                 && (pos.x - at.x).abs().max((pos.y - at.y).abs()) == 1
-                && side::enemies(Reads::of(world), defender, other)
+                && side::enemies(state.reads(), defender, other)
         })
         .count();
     let held = usize::from(crate::style::holds(state, defender));
@@ -965,7 +961,7 @@ fn skilled(
 /// attack it previews.
 #[cfg(test)]
 pub(crate) fn preview_damage(state: &GameState, attacker: Entity, target: Entity) -> Option<i32> {
-    if !state.world.satisfies::<&Health>(target) {
+    if !state.entity(target).is_some_and(|it| it.has::<Health>()) {
         return None;
     }
     let mut rng = state.rngs.combat.clone();
