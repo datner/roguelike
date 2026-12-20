@@ -3,7 +3,7 @@ permalink: roguelike/plans/game-split
 title: game-split
 type: plan
 status: open
-open_slices: 9
+open_slices: 12
 ---
 
 # Plan: game-split
@@ -141,7 +141,7 @@ After this plan, an edit to a system's rules rebuilds that system's crate and th
 
 - [decision] **The groups are cut into pieces of at most about 80 `.world` uses (slices 8a to 10b), which run in parallel, at most three at once, with disjoint `Writes:`; 11 follows them, then 11b; slices 4 to 7c and 12 on run alone. No cut slice runs beside a feature slice that touches `game`.** A piece edits only its own modules, its own `world-uses` file, its own rows of `owners.tsv` and its own arms of `assembly/route.rs`; a landing conflict on those two shared lists is two disjoint line changes, kept both. The main session checks `Writes:` overlap at dispatch and refreshes the list of open feature slices then.
 - [why] Slices 8, 9 and 10 each blocked as too large for an 80-call development budget (T90, T91, T92, 2026-12-20). Cut by module, every piece stays disjoint and parallel; cut by purpose (types first, then conversions) would have made a chain. Three at once, because each builder pays about two full `game` builds of about 85 s on the same 10 cores (slice 3).
-- [decision] **Vocabulary moves last, in dependency order, in one slice (11b).** The pieces convert access and extract each verb's rules into its `Rules` type, so what is left on a payload is data; 11b then moves leaf types first, the verb payloads next (starting order `Damage`, `Strike`, `FreeBlow`, `Throw`/`Fire`/`Land`, `Cast`/`Pay`, `Perform`), `blueprint`, `entity`, `save` and `action` last. An item moves only when every type it names is in `base/` already.
+- [decision] **Vocabulary moves last, in dependency order, in slices 11b to 11j (cut by file after 11b ran over budget, 2026-12-21).** The pieces convert access and extract each verb's rules into its `Rules` type, so what is left on a payload is data; 11b then moves leaf types first, the verb payloads next (starting order `Damage`, `Strike`, `FreeBlow`, `Throw`/`Fire`/`Land`, `Cast`/`Pay`, `Perform`), `blueprint`, `entity`, `save` and `action` last. An item moves only when every type it names is in `base/` already.
 - [why] T90 found each payload importing many system modules (`ranged` about 19). Nearly all of those are rules, which leave with the `Rules` extraction; what remains is the types the payload's fields, `Ask` and `Result` name, and moving those first means no move adds an edge from `base`. Keeping moves out of the pieces also keeps `base/` and `cut-edges.tsv` out of their `Writes:`.
 - [decision] **The save format may change in any cut, with a `SAVE_VERSION` bump and no migration.**
 - [why] Owner, 2026-12-19: saves are not yet a constraint. With every component in core the save code can stay where it is, so this is an allowance, not a step.
@@ -661,7 +661,7 @@ Progress (main session, 2026-12-21): `SkillId` and `Domain` moved (`base/skill.r
 - A load check that reads only its type moves with it; one that reads another system's rules becomes a function the assembly calls after loading.
 - Each move re-exports from the module it left, so callers do not change.
 
-Done when: `scripts/modgraph.sh game --leaving base` prints only edges that name `blueprint`, `entity`, `save` or `action` (11f and 11g close them); `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
+Done when: `scripts/modgraph.sh game --leaving base` prints only edges that name `blueprint`, `entity`, `save` or `action` (11f and 11g close them; 11h to 11j close the rest); `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 
 ### 11f. Vocabulary into base: blueprint and entity — open (development)
 
@@ -688,11 +688,56 @@ Writes: `game/src/base/save.rs`, `game/src/base/action.rs`, the modules they lea
 
 - Move `save` and `action` into `base/` by the 11b rule. The save is kernel by the Shape decision; its `world-uses` lines leave with it.
 
-Done when: `scripts/modgraph.sh game --leaving base` prints nothing and `cut-edges.tsv` has no `base` line; `scripts/world-uses/` holds no line; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
+Done when: `scripts/modgraph.sh game --leaving base` prints only edges that 11h to 11j close; `scripts/world-uses/` holds no line; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
+
+### 11h. Vocabulary into base: cache, climb, verbs and the assembly's verbs — open (development)
+
+Needs: 11g
+Task: T124
+
+Scout: `scripts/modgraph.sh game --leaving base` (the `command` rows for `cache`, `climb`, `verbs`, `assembly`; `time assembly`), `scripts/cut-edges.tsv`, `scripts/item.sh Wait Attack Move`
+
+Writes: `game/src/base/` (one file per moved type), `cache`, `climb`, `verbs`, `game/src/assembly/` (re-exports only), `scripts/cut-edges.tsv`
+
+- Move what `base/command` names from `cache`, `climb` and `verbs` (their payload types; the rules stay), by the 11b rule and re-exporting from where each left.
+- Move `Attack`, `Move` and `Wait` out of `assembly` into `base/` (slice 7's rows): the data-only payload moves, its `Rules` stays in `assembly`. `reject_input` (`time assembly`) is a function: the owner decides where it goes, so block with options if it is not plainly the assembly's.
+- Remove the closed rows from `scripts/cut-edges.tsv`.
+
+Done when: `scripts/modgraph.sh game --leaving base` names no `cache`, `climb`, `verbs` or `assembly` edge from `command`; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
+
+### 11i. Vocabulary into base: what state holds — open (development)
+
+Needs: 11h
+Task: T125
+
+Scout: `scripts/modgraph.sh game --leaving base` (the `state` rows: `camp`, `dive`, `dungeon`, `explore`, `fov`, `grammar`, `legacy`, `spawn`), `scripts/cut-edges.tsv` (the `why` of each), `game/src/base/state/`
+
+Writes: `game/src/base/` (one file per moved type), the modules they leave (re-exports), `scripts/cut-edges.tsv`
+
+- For each `state` row, move the type `GameState` or its parts hold (the field's type, not the system's rules) into `base/`, by the 11b rule. Also `dive::Place` (`resolve dive`) and `spawn`'s `Spawn` (`resolve spawn`).
+- A type that names rules, not data, is split: the data stays named in `base/`, the rules stay. A split that needs a new capability is a block, never a hatch.
+- If it is over the budget, block with a split by module (the pieces: `camp`/`grammar`/`legacy`, `dive`/`dungeon`/`explore`/`fov`, `spawn`).
+
+Done when: `scripts/modgraph.sh game --leaving base` names no `state` edge and no `resolve dive` or `resolve spawn`; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
+
+### 11j. Vocabulary into base: the small leftovers — open (development)
+
+Needs: 11i
+Task: T126
+
+Scout: `scripts/modgraph.sh game --leaving base` (what is left), `scripts/cut-edges.tsv` (the rows marked `open`)
+
+Writes: `game/src/base/`, the modules the types leave (re-exports), `scripts/cut-edges.tsv`
+
+- Close the rows marked `open`: `cell tiles`, `input view`, `time ai`, `zone dungeon`, `event fov`, `side entity`, `time entity`, plus `resolve fx` (`Fx`) and `resolve skill` / `state skill` (`SkillBook`, by the 11b rule). Each is one type or function; a pair named `open` with no `why` gets its `why` read from the code before it moves.
+- A load check that reads another system's rules becomes a function the assembly calls after loading.
+- Empty `scripts/cut-edges.tsv`'s `base` lines.
+
+Done when: `scripts/modgraph.sh game --leaving base` prints nothing and `cut-edges.tsv` has no `base` line; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 
 ### 12. Contract: `world` private to `base/` — open (development)
 
-Needs: 11g
+Needs: 11j
 Task: T94
 
 Scout: `ls scripts/world-uses/`, `scripts/item.sh GameState`, `game/src/base/resolve.rs`
