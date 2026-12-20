@@ -97,10 +97,10 @@ fn route(state: &mut GameState, command: Command) {
             bracket_with::<_, crate::verbs::SinkRules>(state, verb, cause);
         }
         Command::Sprint(verb, cause) => {
-            bracket_with::<_, crate::verbs::SprintRules>(state, verb, cause);
+            bracket_with::<_, crate::sprint::SprintRules>(state, verb, cause);
         }
         Command::Douse(verb, cause) => {
-            bracket_with::<_, crate::verbs::DouseRules>(state, verb, cause);
+            bracket_with::<_, crate::light::DouseRules>(state, verb, cause);
         }
         Command::Descend(verb, cause) => {
             bracket_with::<_, crate::verbs::DescendRules>(state, verb, cause);
@@ -164,13 +164,13 @@ fn route(state: &mut GameState, command: Command) {
             bracket_with::<_, crate::effect::BleedTickRules>(state, verb, cause);
         }
         Command::Regenerate(verb, cause) => {
-            bracket_with::<_, crate::verbs::RegenerateRules>(state, verb, cause);
+            bracket_with::<_, crate::rest::RegenerateRules>(state, verb, cause);
         }
         Command::LastOut(verb, cause) => {
             bracket_with::<_, crate::verbs::LastOutRules>(state, verb, cause);
         }
         Command::Wake(verb, cause) => {
-            bracket_with::<_, crate::verbs::WakeRules>(state, verb, cause);
+            bracket_with::<_, crate::sleep::WakeRules>(state, verb, cause);
         }
         Command::Cast(verb, cause) => {
             bracket_with::<_, crate::spell::CastRules>(state, verb, cause);

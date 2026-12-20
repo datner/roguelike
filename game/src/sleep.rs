@@ -18,7 +18,6 @@ use crate::grammar::Subject;
 use crate::prio;
 use crate::side;
 use crate::state::GameState;
-use crate::state::Reads;
 use crate::strike::Strike;
 use crate::verbs::{ApplyEffect, Wake};
 
@@ -37,23 +36,23 @@ fn chebyshev(a: Position, b: Position) -> i32 {
 /// The wake-up `actor` is due before it acts, if it is asleep and perceives an
 /// enemy close enough to hear (`ai::perceives`, so tall grass still hides).
 pub(crate) fn stir(state: &GameState, actor: Entity) -> Option<Command> {
-    let world = &state.world;
-    if !world.satisfies::<&Dozing>(actor) {
+    let reads = state.reads();
+    if !reads.entity(actor).is_some_and(|view| view.has::<Dozing>()) {
         return None;
     }
-    let hears = world.get::<&Sleeps>(actor).map_or(0, |sleeps| sleeps.hears);
-    let me = world.get::<&Position>(actor).ok().map(|p| *p)?;
-    let enemies: Vec<(Entity, Position)> = world
-        .query::<(Entity, &Position)>()
+    let hears = reads.part::<Sleeps>(actor).map_or(0, |sleeps| sleeps.hears);
+    let me = reads.part::<Position>(actor).map(|p| *p)?;
+    let enemies: Vec<(Entity, Position)> = reads
+        .select::<(Entity, &Position)>()
         .with::<&Health>()
         .without::<&Dead>()
         .iter()
         .filter(|&(other, _)| {
             other != actor
-                && (side::enemies(Reads::of(world), actor, other)
+                && (side::enemies(reads, actor, other)
                     // A fleeing ally rouses it as an enemy would (docs/plans/hostiles.md).
-                    || side::side(Reads::of(world), actor) == side::side(Reads::of(world), other)
-                        && world.satisfies::<&Fleeing>(other))
+                    || side::side(reads, actor) == side::side(reads, other)
+                        && reads.entity(other).is_some_and(|view| view.has::<Fleeing>()))
         })
         .map(|(other, at)| (other, *at))
         .collect();
@@ -80,7 +79,10 @@ pub(crate) fn stir(state: &GameState, actor: Entity) -> Option<Command> {
 /// shove, damage, an effect): if it sleeps, it wakes. Only ever from the real
 /// resolution, never from odds or previews.
 pub(crate) fn harmed(state: &mut GameState, target: Entity) {
-    if state.world.satisfies::<&Dozing>(target) {
+    if state
+        .entity(target)
+        .is_some_and(|view| view.has::<Dozing>())
+    {
         state.commands.push_back(
             Wake {
                 actor: target,
@@ -90,6 +92,11 @@ pub(crate) fn harmed(state: &mut GameState, target: Entity) {
         );
     }
 }
+
+// `Wake`'s rules: free, and it acts on itself.
+crate::action::rules_with_act!(WakeRules for crate::verbs::Wake, |verb, r, _action| {
+    wake(r.state_mut(), verb.actor, verb.harmed);
+});
 
 /// `Command::Wake` applier. Woken by harm it starts `OffBalance`, so the
 /// second blow keeps the edge the first had.
@@ -116,18 +123,18 @@ pub(crate) fn wake(state: &mut GameState, actor: Entity, harmed: bool) {
 /// `caller` has just noticed a quarry for the first time: every sleeper on
 /// its side within `ALARM_RADIUS` wakes.
 pub(crate) fn alarm(state: &mut GameState, caller: Entity) {
-    let world = &state.world;
-    let Ok(at) = world.get::<&Position>(caller).map(|p| *p) else {
+    let reads = state.reads();
+    let Some(at) = reads.part::<Position>(caller).map(|p| *p) else {
         return;
     };
-    let side = side::side(Reads::of(world), caller);
-    let mut sleepers: Vec<(SpawnSeq, Entity)> = world
-        .query::<(Entity, &Position, &SpawnSeq)>()
+    let side = side::side(reads, caller);
+    let mut sleepers: Vec<(SpawnSeq, Entity)> = reads
+        .select::<(Entity, &Position, &SpawnSeq)>()
         .with::<&Dozing>()
         .without::<&Dead>()
         .iter()
         .filter(|&(other, pos, _)| {
-            chebyshev(at, *pos) <= ALARM_RADIUS && side::side(Reads::of(world), other) == side
+            chebyshev(at, *pos) <= ALARM_RADIUS && side::side(reads, other) == side
         })
         .map(|(other, _, seq)| (*seq, other))
         .collect();
@@ -158,8 +165,7 @@ pub(crate) fn alarm(state: &mut GameState, caller: Entity) {
 /// turn a run back and forth at the edge of sight.
 pub(crate) fn seen_sleepers(state: &GameState, remembered: bool) -> Vec<(Entity, Position, i32)> {
     let mut seen: Vec<(SpawnSeq, Entity, Position, i32)> = state
-        .world
-        .query::<(Entity, &Position, &SpawnSeq, Option<&Sleeps>)>()
+        .select::<(Entity, &Position, &SpawnSeq, Option<&Sleeps>)>()
         .with::<&Dozing>()
         .without::<&Dead>()
         .iter()
@@ -168,7 +174,7 @@ pub(crate) fn seen_sleepers(state: &GameState, remembered: bool) -> Vec<(Entity,
                 && !crate::fov::hidden_in_grass(state, *pos);
             in_view
                 || (remembered
-                    && (state.world.satisfies::<&Noted>(entity)
+                    && (state.entity(entity).is_some_and(|view| view.has::<Noted>())
                         || state.memory.seen.get(pos.x, pos.y) == Some(&true)
                             && state.map.get(pos.x, pos.y) != Some(&crate::map::Tile::Grass)))
         })
@@ -187,7 +193,7 @@ pub(crate) fn note(state: &mut GameState) {
     let fresh: Vec<Entity> = seen_sleepers(state, false)
         .into_iter()
         .map(|(entity, ..)| entity)
-        .filter(|&entity| !state.world.satisfies::<&Noted>(entity))
+        .filter(|&entity| !state.entity(entity).is_some_and(|view| view.has::<Noted>()))
         .collect();
     let any = !fresh.is_empty();
     for entity in fresh {
@@ -245,6 +251,7 @@ pub(crate) fn register(registry: &mut EventRegistry) {
 mod tests {
     use super::*;
     use crate::ai;
+    use crate::base::resolve::Mutate;
     use crate::combat;
     use crate::command::DamageCause;
     use crate::command::{Attack, Wait};
@@ -281,11 +288,11 @@ mod tests {
     }
 
     fn dozing(state: &GameState, who: Entity) -> bool {
-        state.world.satisfies::<&Dozing>(who)
+        state.entity(who).is_some_and(|view| view.has::<Dozing>())
     }
 
     fn reeling(state: &GameState) -> usize {
-        state.world.query::<&OffBalance>().iter().count()
+        state.select::<&OffBalance>().iter().count()
     }
 
     #[test]
@@ -346,7 +353,7 @@ mod tests {
         assert!(stir(&state, goblin).is_some());
         state.map.set(1, 1, Tile::Grass);
         assert_eq!(stir(&state, goblin), None);
-        *state.world.get::<&mut Position>(goblin).unwrap() = Position { x: 2, y: 1 };
+        *state.parts::<&mut Position>(goblin).unwrap() = Position { x: 2, y: 1 };
         assert!(
             stir(&state, goblin).is_some(),
             "beside you, grass hides nothing"
@@ -496,7 +503,7 @@ mod tests {
             .make(&mut state);
         let saved = crate::save::to_ron(&state).unwrap();
         let loaded = crate::save::from_ron(&saved, test_blueprints()).unwrap();
-        let mut sleepers = loaded.world.query::<(&Sleeps, &Dozing)>();
+        let mut sleepers = loaded.select::<(&Sleeps, &Dozing)>();
         let found: Vec<_> = sleepers.iter().map(|(sleeps, _)| *sleeps).collect();
         assert_eq!(found, [SLEEPS]);
     }
@@ -537,7 +544,7 @@ mod tests {
         let goblin = sleeper(&mut state, 5, 1);
         note(&mut state);
         assert_eq!(last_log(&state), "The goblin is asleep.");
-        assert!(state.world.satisfies::<&Noted>(goblin));
+        assert!(state.entity(goblin).unwrap().has::<Noted>());
         let lines = state.log.recent(50).count();
         note(&mut state);
         assert_eq!(
@@ -559,7 +566,7 @@ mod tests {
         state.map.set(5, 1, Tile::Grass);
         let lines = state.log.recent(50).count();
         note(&mut state);
-        assert!(!state.world.satisfies::<&Noted>(goblin));
+        assert!(!state.entity(goblin).unwrap().has::<Noted>());
         assert_eq!(state.log.recent(50).count(), lines);
     }
 }

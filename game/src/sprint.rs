@@ -17,8 +17,15 @@ const STEP: u32 = 1;
 const CHARGE_FROM: i32 = 3;
 
 pub(crate) fn is_sprinting(state: &GameState, actor: Entity) -> bool {
-    state.world.satisfies::<&Sprinting>(actor)
+    state
+        .entity(actor)
+        .is_some_and(|view| view.has::<Sprinting>())
 }
+
+// `Sprint`'s rules: the toggle is free, the steps pay.
+crate::action::rules_with_act!(SprintRules for crate::verbs::Sprint, |verb, r, _action| {
+    toggle(r.state_mut(), verb.0);
+});
 
 /// Whether the player is sprinting, for the status line.
 pub fn sprinting(state: &GameState) -> bool {
@@ -101,6 +108,7 @@ pub(crate) fn decide(state: &GameState, actor: Entity) -> Option<Command> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::base::resolve::Mutate;
     use crate::command::Move;
     use crate::entity::{Energy, Pool};
     use crate::input::{Dir, PlayerAction};
@@ -220,7 +228,7 @@ mod tests {
         );
         state.run(Command::from(crate::verbs::Sprint(wolf)));
         assert_eq!(decide(&state, wolf), None, "still far");
-        *state.world.get::<&mut Position>(wolf).unwrap() = Position { x: 3, y: 1 };
+        *state.parts::<&mut Position>(wolf).unwrap() = Position { x: 3, y: 1 };
         assert_eq!(
             decide(&state, wolf),
             Some(Command::from(crate::verbs::Sprint(wolf))),

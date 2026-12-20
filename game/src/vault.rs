@@ -524,6 +524,7 @@ pub(crate) fn stamp_floor(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::base::resolve::Mutate;
     use crate::blueprint::ron_options;
     use crate::state::tests::test_blueprints;
 
@@ -837,7 +838,8 @@ mod tests {
         for seed in 0..20 {
             let mut state = crate::state::GameState::new(seed, blueprints.clone()).unwrap();
             let stairs = stairs_of(&state.map).unwrap();
-            *state.world.get::<&mut Position>(state.player).unwrap() = Position {
+            let player = state.player;
+            *state.parts::<&mut Position>(player).unwrap() = Position {
                 x: stairs.0,
                 y: stairs.1,
             };
@@ -848,8 +850,7 @@ mod tests {
             };
             let (at, _) = placed.things[0].clone();
             let asleep = state
-                .world
-                .query::<(&Position, &Dozing)>()
+                .select::<(&Position, &Dozing)>()
                 .iter()
                 .any(|(pos, _)| (pos.x, pos.y) == at);
             assert!(asleep, "seed {seed}: nothing dozing at {at:?}");
@@ -981,15 +982,18 @@ mod tests {
                     }
                 }
                 let bone: Vec<_> = state
-                    .world
-                    .query::<(hecs::Entity, &crate::entity::Name)>()
+                    .select::<(hecs::Entity, &crate::entity::Name)>()
                     .iter()
                     .filter(|(_, name)| name.0 == "bone archer")
                     .map(|(entity, _)| entity)
                     .collect();
                 for archer in bone {
                     archers += 1;
-                    assert!(state.world.satisfies::<&crate::entity::Home>(archer));
+                    assert!(
+                        state
+                            .entity(archer)
+                            .is_some_and(|view| view.has::<crate::entity::Home>())
+                    );
                     let arrows: usize = crate::equipment::equipped(state.reads(), archer)
                         .into_iter()
                         .filter_map(|(item, _)| {

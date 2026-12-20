@@ -315,24 +315,22 @@ plain!(Sink, SinkRules, "Sink", |v, s| {
 /// Start or stop sprinting (`sprint::toggle`). Free: the steps pay.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Sprint(pub Entity);
-plain!(Sprint, SprintRules, "Sprint", |v, s| {
+plain_rules!(Sprint, "Sprint", |v, s| {
     actor: v.0,
     on: On::Nothing,
     who: [Some(v.0), None],
     cost: None,
-    act: crate::sprint::toggle(s, v.0),
 });
 
 /// Douse the held light, or light it again (`light::douse`). A turn each;
 /// `reject_input` refuses it when nothing held gives light.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Douse(pub Entity);
-plain!(Douse, DouseRules, "Douse", |v, s| {
+plain_rules!(Douse, "Douse", |v, s| {
     actor: v.0,
     on: On::Nothing,
     who: [Some(v.0), None],
     cost: Some(cost::LIGHT),
-    act: crate::light::douse(s, v.0),
 });
 
 /// `actor` wakes from sleep (`sleep::wake`): it perceived an enemy, a fellow
@@ -343,12 +341,11 @@ pub(crate) struct Wake {
     pub actor: Entity,
     pub harmed: bool,
 }
-plain!(Wake, WakeRules, "Wake", |v, s| {
+plain_rules!(Wake, "Wake", |v, s| {
     actor: v.actor,
     on: On::Nothing,
     who: [Some(v.actor), None],
     cost: None,
-    act: crate::sleep::wake(s, v.actor, v.harmed),
 });
 
 /// Take the stairs down to the next floor (`dive::descend`).
@@ -535,12 +532,11 @@ plain_rules!(BleedTick, "BleedTick", |v, s| {
 /// scheduler's, so it costs no one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Regenerate(pub Entity);
-plain!(Regenerate, RegenerateRules, "Regenerate", |v, s| {
+plain_rules!(Regenerate, "Regenerate", |v, s| {
     actor: v.0,
     on: On::Nothing,
     who: [Some(v.0), None],
     cost: None,
-    act: crate::rest::regenerate(s, v.0),
 });
 
 /// A laid thing's `Lasts` is due (`laid::last_out`): the thing is its actor,

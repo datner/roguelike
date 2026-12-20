@@ -58,6 +58,11 @@ pub(crate) fn schedule(state: &mut GameState, entity: Entity) {
     state.timers.schedule(at, Timer::Regenerate(entity));
 }
 
+// `Regenerate`'s rules: the scheduler's tick, which costs no one.
+crate::action::rules_with_act!(RegenerateRules for crate::verbs::Regenerate, |verb, r, _action| {
+    regenerate(r.state_mut(), verb.0);
+});
+
 /// `Command::Regenerate` applier: a share of max health if the holder is
 /// hurt, as much as its budget has left, then the next tick. Healing back a
 /// wound taken in a fight trains Recovery. A holder that is gone or dead gets
@@ -66,7 +71,7 @@ pub(crate) fn regenerate(state: &mut GameState, entity: Entity) {
     let Some(share) = state.part::<Regeneration>(entity).map(|r| r.share) else {
         return;
     };
-    if state.world.satisfies::<&Dead>(entity) {
+    if state.entity(entity).is_some_and(|view| view.has::<Dead>()) {
         return;
     }
     let left = state
@@ -147,7 +152,10 @@ fn refill(state: &mut GameState, entity: Entity) {
 pub(crate) fn arrive(state: &mut GameState, travellers: &[Entity]) {
     let at_camp = matches!(state.place, Place::Camp);
     for &traveller in travellers {
-        if !state.world.satisfies::<&Regeneration>(traveller) {
+        if !state
+            .entity(traveller)
+            .is_some_and(|view| view.has::<Regeneration>())
+        {
             continue;
         }
         refill(state, traveller);
@@ -206,7 +214,10 @@ pub(crate) const JUST_WOKEN: u64 = 5;
 /// creature that doesn't regenerate.
 pub fn budget(state: &GameState) -> Option<u32> {
     let player = state.player;
-    if !state.world.satisfies::<&Regeneration>(player) {
+    if !state
+        .entity(player)
+        .is_some_and(|view| view.has::<Regeneration>())
+    {
         return None;
     }
     Some(
@@ -219,6 +230,7 @@ pub fn budget(state: &GameState) -> Option<u32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::base::resolve::Mutate;
     use crate::entity::Energy;
     use crate::state::tests::bare_state;
     use crate::time::{Step, step};
@@ -242,7 +254,7 @@ mod tests {
         );
         refill(&mut state, player);
         schedule(&mut state, player);
-        state.world.get::<&mut Health>(player).unwrap().current = current;
+        state.parts::<&mut Health>(player).unwrap().current = current;
         state
     }
 
@@ -400,7 +412,7 @@ mod tests {
     fn a_tick_heals_a_share_of_max_health() {
         let mut state = hurt(10);
         let player = state.player;
-        state.world.get::<&mut Health>(player).unwrap().max = 40;
+        state.parts::<&mut Health>(player).unwrap().max = 40;
         refill(&mut state, player);
         regenerate(&mut state, player);
         assert_eq!(health(&state), 12, "5% of 40");
@@ -422,7 +434,7 @@ mod tests {
             2 * RECOVERY_XP,
             "two points owed, two repaid"
         );
-        assert_eq!(state.world.get::<&Wounds>(player).unwrap().owed, 0);
+        assert_eq!(state.part::<Wounds>(player).unwrap().owed, 0);
     }
 
     #[test]

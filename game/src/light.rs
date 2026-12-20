@@ -1,5 +1,6 @@
 //! Light as data: every source's reach on each tile in view, blocked by walls, and the line and lit sets sight reads (ADR 0041). `render_view` bakes it into cell colours, as a terminal needs; a frontend that can blend draws it from `render_layers` instead.
 
+use crate::base::resolve::{Mutate, Resolve};
 use crate::camera::camera;
 use crate::cell::{Cell, Rgb};
 use crate::entity::{Health, Light, Position, SpawnSeq};
@@ -461,8 +462,7 @@ pub(crate) struct Source {
 /// one shines on nothing anywhere.
 pub(crate) fn sources(state: &GameState) -> Vec<Source> {
     let mut found: Vec<Source> = state
-        .world
-        .query::<(&Position, &Light, &SpawnSeq, Option<&crate::entity::Steady>)>()
+        .select::<(&Position, &Light, &SpawnSeq, Option<&crate::entity::Steady>)>()
         .without::<&crate::entity::Doused>()
         .iter()
         .map(|(at, light, seq, steady)| Source {
@@ -474,8 +474,7 @@ pub(crate) fn sources(state: &GameState) -> Vec<Source> {
         })
         .collect();
     let holders: Vec<(Entity, Position, SpawnSeq)> = state
-        .world
-        .query::<(Entity, &Position, &Health, &SpawnSeq)>()
+        .select::<(Entity, &Position, &Health, &SpawnSeq)>()
         .iter()
         .map(|(who, at, _, seq)| (who, *at, *seq))
         .collect();
@@ -505,24 +504,33 @@ pub(crate) fn sources(state: &GameState) -> Vec<Source> {
     found
 }
 
+// `Douse`'s rules: a turn each, the cost the verb's own.
+crate::action::rules_with_act!(DouseRules for crate::verbs::Douse, |verb, r, _action| {
+    douse(r, verb.0);
+});
+
 /// `Command::Douse` applier: puts out `actor`'s held light, or lights it
 /// again (the `Doused` marker on the item). `reject_input` has checked there
 /// is one.
-pub(crate) fn douse(state: &mut GameState, actor: Entity) {
-    let Some(item) = fov::light_item(state.reads(), actor) else {
+pub(crate) fn douse(r: &mut Resolve<'_>, actor: Entity) {
+    let Some(item) = fov::light_item(r.reads(), actor) else {
         return;
     };
-    let doused = state.world.satisfies::<&crate::entity::Doused>(item);
+    let doused = r
+        .reads()
+        .entity(item)
+        .is_some_and(|view| view.has::<crate::entity::Doused>());
     if doused {
-        state.forget::<crate::entity::Doused>(item);
+        r.forget::<crate::entity::Doused>(item);
     } else {
-        state.give(item, crate::entity::Doused);
+        r.give(item, crate::entity::Doused);
     }
-    if actor == state.player {
-        let who = crate::grammar::Subject::of(state.reads(), actor);
-        let what = crate::grammar::Subject::of(state.reads(), item);
+    if actor == r.state().player {
+        let who = crate::grammar::Subject::of(r.reads(), actor);
+        let what = crate::grammar::Subject::of(r.reads(), item);
         let verb = if doused { "light" } else { "douse" };
-        state.log.push(who.sentence(verb, what.noun()));
+        let line = who.sentence(verb, what.noun());
+        r.beside().log.push(line);
     }
 }
 
@@ -582,8 +590,7 @@ pub fn render_layers(state: &GameState, width: i32, height: i32, flicker: Flicke
     let pool = pool(state, flicker);
     // A creature stands out of the falloff; ground and rock dim with it.
     let creatures: BTreeSet<(i32, i32)> = state
-        .world
-        .query::<(&Position, &Health)>()
+        .select::<(&Position, &Health)>()
         .iter()
         .map(|(pos, _)| (pos.x, pos.y))
         .collect();
@@ -809,7 +816,7 @@ mod tests {
             tint: Rgb(255, 150, 50),
             tint_bp: 2_000,
         };
-        state.world.insert_one(torch, light).unwrap();
+        state.give(torch, light);
         crate::time::take_turn(&mut state, PlayerAction::Wait);
         (state, torch)
     }
@@ -826,7 +833,7 @@ mod tests {
         let (mut state, torch) = with_torch();
         let lit = seen(&state);
         crate::time::take_turn(&mut state, PlayerAction::Light);
-        assert!(state.world.satisfies::<&crate::entity::Doused>(torch));
+        assert!(state.entity(torch).unwrap().has::<crate::entity::Doused>());
         assert_eq!(crate::testkit::last_log(&state), "You douse the torch.");
         assert!(sources(&state).is_empty(), "no light is left");
         let dark = fov::eyes(state.reads(), state.player).dark;
@@ -842,7 +849,7 @@ mod tests {
         assert!(doused.len() < lit.len());
 
         crate::time::take_turn(&mut state, PlayerAction::Light);
-        assert!(!state.world.satisfies::<&crate::entity::Doused>(torch));
+        assert!(!state.entity(torch).unwrap().has::<crate::entity::Doused>());
         assert_eq!(crate::testkit::last_log(&state), "You light the torch.");
         assert_eq!(seen(&state), lit);
     }
@@ -851,17 +858,14 @@ mod tests {
     fn a_doused_torch_still_sees_by_other_lights() {
         let (mut state, _) = with_torch();
         let lamp = thing("lamp").at(6, 1).make(&mut state);
-        state
-            .world
-            .insert_one(
-                lamp,
-                Light {
-                    radius: 2,
-                    tint: Rgb(255, 255, 255),
-                    tint_bp: 1_000,
-                },
-            )
-            .unwrap();
+        state.give(
+            lamp,
+            Light {
+                radius: 2,
+                tint: Rgb(255, 255, 255),
+                tint_bp: 1_000,
+            },
+        );
         crate::time::take_turn(&mut state, PlayerAction::Light);
         let dark = fov::eyes(state.reads(), state.player).dark;
         let me = Position { x: 1, y: 1 };
@@ -883,7 +887,7 @@ mod tests {
             state.give(player, crate::entity::Energy(0));
             state.run(crate::command::Command::from(crate::verbs::Douse(player)));
             assert_eq!(
-                state.world.get::<&crate::entity::Energy>(player).unwrap().0,
+                state.part::<crate::entity::Energy>(player).unwrap().0,
                 -crate::cost::LIGHT
             );
         }
@@ -907,8 +911,8 @@ mod tests {
         crate::time::take_turn(&mut state, PlayerAction::Unequip(item));
         let item = crate::view::ItemRef::of(state.reads(), torch).unwrap();
         crate::time::take_turn(&mut state, PlayerAction::Drop(item));
-        assert!(state.world.get::<&Position>(torch).is_ok(), "on the floor");
-        assert!(state.world.satisfies::<&crate::entity::Doused>(torch));
+        assert!(state.part::<Position>(torch).is_some(), "on the floor");
+        assert!(state.entity(torch).unwrap().has::<crate::entity::Doused>());
         assert!(sources(&state).is_empty());
     }
 
@@ -949,7 +953,7 @@ mod tests {
             tint,
             tint_bp: 1_600,
         };
-        state.world.insert_one(torch, light).unwrap();
+        state.give(torch, light);
         crate::time::take_turn(&mut state, PlayerAction::Wait);
 
         // The player stands at (1, 1); the pool is 3 tiles, nil at its edge.
@@ -1098,7 +1102,7 @@ mod tests {
             tint: Rgb(255, 150, 50),
             tint_bp: 2_000,
         };
-        state.world.insert_one(torch, light).unwrap();
+        state.give(torch, light);
         crate::testkit::see_everything(&mut state);
         for (x, y) in (3..=5).flat_map(|x| (1..=3).map(move |y| (x, y))) {
             state.map.set(x, y, Tile::Chasm);
@@ -1131,7 +1135,7 @@ mod tests {
             .item()
             .equipped_on(holder, 4)
             .make(&mut state);
-        state.world.insert_one(torch, lamp(3, 1_600)).unwrap();
+        state.give(torch, lamp(3, 1_600));
         crate::testkit::see_everything(&mut state);
         let lit = lit_by(&state);
         assert!(lit(6, 1).is_some(), "beside the creature");
@@ -1142,7 +1146,7 @@ mod tests {
     fn a_light_on_the_floor_lights_round_it() {
         let mut state = bare_state();
         let floor = thing("lamp").item().at(5, 5).make(&mut state);
-        state.world.insert_one(floor, lamp(3, 1_600)).unwrap();
+        state.give(floor, lamp(3, 1_600));
         crate::testkit::see_everything(&mut state);
         assert!(lit_by(&state)(6, 5).is_some());
     }
@@ -1153,7 +1157,7 @@ mod tests {
             .look('*', Rgb(255, 200, 90))
             .at(x, y)
             .make(state);
-        state.world.insert_one(fixture, lamp(3, 1_600)).unwrap();
+        state.give(fixture, lamp(3, 1_600));
     }
 
     fn brightness(Rgb(r, g, b): Rgb) -> u32 {
@@ -1228,7 +1232,7 @@ mod tests {
     fn a_light_does_not_shine_through_a_wall() {
         let mut state = bare_state();
         let floor = thing("lamp").item().at(5, 5).make(&mut state);
-        state.world.insert_one(floor, lamp(5, 1_600)).unwrap();
+        state.give(floor, lamp(5, 1_600));
         state.map.set(7, 5, Tile::Wall);
         crate::testkit::see_everything(&mut state);
         let lit = lit_by(&state);
@@ -1242,7 +1246,7 @@ mod tests {
             let mut state = bare_state();
             for &(x, bp) in lamps {
                 let floor = thing("lamp").item().at(x, 5).make(&mut state);
-                state.world.insert_one(floor, lamp(4, bp)).unwrap();
+                state.give(floor, lamp(4, bp));
             }
             crate::testkit::see_everything(&mut state);
             lit_by(&state)(6, 5).map(|lit| lit.strength_bp)
@@ -1264,7 +1268,7 @@ mod tests {
                     .item()
                     .equipped_on(holder, 4)
                     .make(&mut state);
-                state.world.insert_one(torch, lamp(6, 1_600)).unwrap();
+                state.give(torch, lamp(6, 1_600));
             }
             crate::time::take_turn(&mut state, PlayerAction::Wait);
             let mut tiles = Vec::new();
@@ -1282,7 +1286,7 @@ mod tests {
     fn lit_tiles_ignore_the_players_view() {
         let mut state = bare_state();
         let floor = thing("lamp").item().at(30, 10).make(&mut state);
-        state.world.insert_one(floor, lamp(3, 1_600)).unwrap();
+        state.give(floor, lamp(3, 1_600));
         state.memory.visible.set(30, 10, false);
         let all = sources(&state);
         let source = all
@@ -1334,7 +1338,7 @@ mod tests {
     fn lamp_strengths(radius: i32, flicker: Flicker, tiles: &[(i32, i32)]) -> Vec<Option<u32>> {
         let mut state = bare_state();
         let floor = thing("lamp").item().at(20, 10).make(&mut state);
-        state.world.insert_one(floor, lamp(radius, 4_000)).unwrap();
+        state.give(floor, lamp(radius, 4_000));
         crate::testkit::see_everything(&mut state);
         let lit = pool(&state, flicker);
         tiles
@@ -1418,7 +1422,7 @@ mod tests {
         const VISIBLE: f64 = 250.0;
         let mut state = bare_state();
         let floor = thing("lamp").item().at(20, 10).make(&mut state);
-        state.world.insert_one(floor, lamp(11, 4_200)).unwrap();
+        state.give(floor, lamp(11, 4_200));
         crate::testkit::see_everything(&mut state);
         let tiles: Vec<(i32, i32)> = (0..20).flat_map(|y| (0..40).map(move |x| (x, y))).collect();
         let shine = |flicker: Flicker| -> Vec<f64> {

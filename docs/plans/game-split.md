@@ -3,7 +3,7 @@ permalink: roguelike/plans/game-split
 title: game-split
 type: plan
 status: open
-open_slices: 10
+open_slices: 9
 ---
 
 # Plan: game-split
@@ -505,7 +505,7 @@ Writes: `dungeon`, `dive`, `tiles`, `phase`, `spawn`, `explore`, `climb` (their 
 - A capability the API lacks is `blocked`, never worked around (Part access).
 
 Done when: `scripts/world-uses/generation.tsv` is empty; every verb whose rules live here routes through its own `Rules` type; nothing moved into `base/`; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
-### 9d. Piece: light and rest — open (development)
+### 9d. Piece: light and rest — done (development)
 
 Needs: 7c
 Task: T109
@@ -779,6 +779,8 @@ After 9a (ai, T106), same script: unbracketed arms 14, functions with 3+ `part` 
 After 10b (telling, T111): the 62 `.world` uses were reads and test setup, all on `Reads` (`part`, `entity`, `select`) and `give`, `give_all`, `forget`, `drop_entity`; `Ledger` is written through `parts` in `telling/ledger` (owner row added). The 27 plain verbs still in `verbs.rs` route through their own `<Verb>Rules` (`plain!` with a rules name builds it with `rules_with_act!`; the Do still runs on `state_mut()` because the helpers it calls belong to other pieces). API pressure after 10b, rebased on 8e (same script): unbracketed arms 55 (a counting artefact: the script counts multi-line `bracket_with` arms), functions with 3+ `part` calls 32, `|x| x.0` closures 22, clones 0, sorts 0, exception rows 0, test lines writing parts 30. `cargo test -p game` 1340 passed (unchanged). `balance` was not run: lore, aim, ledger and fx tests now iterate through `select` (`SpawnSeq` order) and nobody checked whether any of that order feeds draws or log lines.
 
 After 10a (camp, T115), same script: unbracketed arms 17, functions with 3+ `part` calls 32, `|x| x.0` closures 22, clones 0, sorts 0, exception rows 0, test lines writing parts 80. The 67 `.world` uses were reads and test setup, all on `Reads` (`part`, `entity`, `select`) and `give`; `Craft` and `Salvage` route through `CraftRules` and `SalvageRules`. Their `act` still calls the free `craft`/`salvage` on `r.state_mut()`: both spawn, train skills, fire hints and log through helpers of other pieces (`skill::grow`, `hint::fire`, `holding`, `Spawn`) that take `&mut GameState` until slice 12, so no rule here could write through `Resolve::parts` yet; no owner row added. `Forfeit`, `laid`, `legacy`, `origin`, `discovery` have no other verb. Counts: `cargo test -p game` 1340 passed (unchanged).
+
+After 9d (light and rest, T109), same script: unbracketed arms 24 (a text artefact: multi-line `bracket_with` arms are missed by the count's pattern), functions with 3+ `part` calls 32, `|x| x.0` closures 22, clones 0, sorts 0, exception rows 0, test lines writing parts 67 (before: 15, 32, 22, 0, 0, 0, 78). The 47 `.world` uses were reads and test setup, on `Reads` (`part`, `entity`, `select`), `parts` and `give`. `SprintRules`, `DouseRules`, `WakeRules` and `RegenerateRules` sit in `sprint`, `light`, `sleep` and `rest` (`rules_with_act!`, the verb's Consider and charge stay its own); their verbs use `plain_rules!`. `light::douse` takes `&mut Resolve` (writes `Doused` through `give`/`forget`, the log through `beside`); no owner row, as `Doused` is a marker. `toggle`, `wake` and `regenerate` still run on `state_mut()`: they push commands and call `ai::in_view`, `hint::fire` and `health::heal`, which take `&mut GameState` until slice 12. `fov::update` stays on `&mut GameState` (it writes `memory`). `vault` and `aim` have no verb.
 
 After 8a (strikes, T114), same script: unbracketed arms 15, functions with 3+ `part` calls 32, `|x| x.0` closures 22, clones 0, sorts 0, exception rows 0, test lines writing parts 78 (before: 18, 32, 22, 0, 0, 0, 78 on `main` at 9a). `StrikeRules`, `DamageRules` and `FreeBlowRules` route their arms; `health::take` and `hurt` take `&mut Resolve` (`take` pushes `Die` through it, `hurt` writes `Wounds` through a derived shape). Their Do's still call `state_mut()` for `fx`, `sleep`, `effect`, `skill`, `telling` and `strike::run`'s nested bracket, which other pieces (8c, 8e, 10b) or slice 12 convert; `Damage` writes `last_hurt` and the log through `beside`. The two `ViaVerb` helpers `strike::run` and callers elsewhere use the new `bracket_with::<V, R>`.
 

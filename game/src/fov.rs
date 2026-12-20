@@ -141,8 +141,7 @@ pub(crate) fn update(state: &mut GameState) {
     }
     // Highest `SpawnSeq` wins a shared tile, like the newest item on top.
     let mut in_view: Vec<(SpawnSeq, Position, Appearance)> = state
-        .world
-        .query::<(&Position, &Appearance, &SpawnSeq, &Item)>()
+        .select::<(&Position, &Appearance, &SpawnSeq, &Item)>()
         .iter()
         .filter(|(pos, ..)| state.memory.visible.get(pos.x, pos.y) == Some(&true))
         .map(|(pos, look, seq, _)| (*seq, *pos, look.clone()))
