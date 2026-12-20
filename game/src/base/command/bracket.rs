@@ -413,6 +413,39 @@ fn charge(state: &mut GameState, actor: Entity, cost: i64, routing: Routing) {
     (routing.gathered)(state, actor);
 }
 
+/// Fires `ev` at `target` on side `at`, outside any bracket, and queues what
+/// the handlers push (`react` to `set_off`): for tests that tell a part one
+/// Done by hand. Every action is bracketed, so play never fires outside one.
+#[cfg(test)]
+pub(crate) fn dispatch<E: 'static>(
+    state: &mut GameState,
+    target: Entity,
+    at: Side,
+    ev: E,
+) -> std::ops::ControlFlow<E, E> {
+    let mut out = Out::default();
+    let mut ctx = Ctx {
+        reads: Reads::of(&state.world),
+        map: &state.map,
+        visible: &state.memory.visible,
+        los: &state.memory.los,
+        lit: &state.memory.lit,
+        player: state.player,
+        blueprints: &state.blueprints,
+        now: state.now,
+        during: None,
+        turn: &state.turn,
+        holder: Entity::DANGLING,
+        rngs: &mut state.rngs,
+        out: &mut out,
+    };
+    let flow = state.events.fire(&mut ctx, target, at, ev);
+    let (pushed, reacted) = out.into_parts();
+    state.commands.extend(pushed);
+    state.set_off.extend(reacted);
+    flow
+}
+
 /// Whether `entity` is still in the world and not out of play.
 pub(crate) fn live(state: &GameState, entity: Entity) -> bool {
     state.world.contains(entity) && !state.world.satisfies::<&Dead>(entity)

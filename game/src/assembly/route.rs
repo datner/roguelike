@@ -1,18 +1,12 @@
 //! The routing: the exhaustive `match` from each `Command` to its verb's rules, so a new
 //! variant is a compile error here (game-split, Cutting the giant).
 
-use crate::action::{Cause, Rules, Verb, ViaVerb};
+use crate::action::{Cause, Rules, Verb};
 use crate::ammo;
 use crate::base::resolve::Resolve;
-#[cfg(test)]
-use crate::event::{Ctx, Out};
 use crate::fov;
 use crate::state::GameState;
-#[cfg(test)]
-use crate::state::Reads;
 use crate::time;
-#[cfg(test)]
-use hecs::Entity;
 
 use super::movement::find_items;
 use crate::base::command::bracket::{self, Routing, bookkeeping};
@@ -22,11 +16,6 @@ pub(crate) const ROUTING: Routing = Routing {
     route,
     gathered: ammo::gather,
 };
-
-/// `bracket` under the verb's own rules (`ViaVerb`) until its group slice gives it `<Verb>Rules`.
-pub(crate) fn bracket_via<V: Verb>(state: &mut GameState, verb: V, cause: Option<Cause>) {
-    bracket::bracket::<V, ViaVerb>(state, verb, cause, ROUTING);
-}
 
 /// `bracket` under `R`, the verb's own rules type, for a Do run inside another's.
 pub(crate) fn bracket_with<V: Verb, R: Rules<V>>(
@@ -54,9 +43,15 @@ pub(crate) fn apply_commands(state: &mut GameState) {
 /// One popped command: a verb through its bracket, anything else as bookkeeping.
 fn route(state: &mut GameState, command: Command) {
     match command {
-        Command::Move(verb, cause) => bracket_via(state, verb, cause),
-        Command::Wait(verb, cause) => bracket_via(state, verb, cause),
-        Command::Attack(verb, cause) => bracket_via(state, verb, cause),
+        Command::Move(verb, cause) => {
+            bracket_with::<_, super::movement::MoveRules>(state, verb, cause);
+        }
+        Command::Wait(verb, cause) => {
+            bracket_with::<_, super::movement::WaitRules>(state, verb, cause);
+        }
+        Command::Attack(verb, cause) => {
+            bracket_with::<_, super::attack::AttackRules>(state, verb, cause);
+        }
         Command::PickUp(verb, cause) => {
             bracket_with::<_, crate::verbs::PickUpRules>(state, verb, cause);
         }
@@ -193,9 +188,13 @@ fn route(state: &mut GameState, command: Command) {
             bracket_with::<_, crate::opportunity::FreeBlowRules>(state, verb, cause);
         }
         #[cfg(test)]
-        Command::Eat(verb, cause) => bracket_via(state, verb, cause),
+        Command::Eat(verb, cause) => {
+            bracket_with::<_, crate::testkit::EatRules>(state, verb, cause);
+        }
         #[cfg(test)]
-        Command::Resist(verb, cause) => bracket_via(state, verb, cause),
+        Command::Resist(verb, cause) => {
+            bracket_with::<_, crate::testkit::ResistRules>(state, verb, cause);
+        }
         _ => bookkeeping(state, command, apply_bookkeeping),
     }
 }
@@ -282,35 +281,5 @@ fn apply_bookkeeping(r: &mut Resolve<'_>, command: Command) {
 #[cfg(test)]
 mod tests;
 
-/// Fires `ev` at `target` on side `at`, outside any bracket, and queues what
-/// the handlers push (`react` to `set_off`): for tests that tell a part one
-/// Done by hand. Every action is bracketed, so play never fires outside one.
 #[cfg(test)]
-pub(crate) fn dispatch<E: 'static>(
-    state: &mut GameState,
-    target: Entity,
-    at: crate::event::Side,
-    ev: E,
-) -> std::ops::ControlFlow<E, E> {
-    let mut out = Out::default();
-    let mut ctx = Ctx {
-        reads: Reads::of(&state.world),
-        map: &state.map,
-        visible: &state.memory.visible,
-        los: &state.memory.los,
-        lit: &state.memory.lit,
-        player: state.player,
-        blueprints: &state.blueprints,
-        now: state.now,
-        during: None,
-        turn: &state.turn,
-        holder: Entity::DANGLING,
-        rngs: &mut state.rngs,
-        out: &mut out,
-    };
-    let flow = state.events.fire(&mut ctx, target, at, ev);
-    let (pushed, reacted) = out.into_parts();
-    state.commands.extend(pushed);
-    state.set_off.extend(reacted);
-    flow
-}
+pub(crate) use crate::base::command::bracket::dispatch;

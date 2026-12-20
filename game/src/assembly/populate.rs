@@ -21,7 +21,10 @@ impl GameState {
         crate::equipment::equipped(self.reads(), holder)
             .into_iter()
             .map(|(item, _)| item)
-            .filter(|&item| self.world.satisfies::<&Quiver>(item))
+            .filter(|&item| {
+                self.entity(item)
+                    .is_some_and(|view| view.satisfies::<&Quiver>())
+            })
             .collect()
     }
 
@@ -117,7 +120,11 @@ impl GameState {
                 continue;
             };
             self.settle(spawned, (x, y));
-            if thing.asleep && self.world.satisfies::<&crate::entity::Sleeps>(spawned) {
+            if thing.asleep
+                && self
+                    .entity(spawned)
+                    .is_some_and(|view| view.satisfies::<&crate::entity::Sleeps>())
+            {
                 self.give(spawned, crate::entity::Dozing);
             }
             // A shooter a vault places (the bone archer behind its slit) needs arrows as an
@@ -377,7 +384,11 @@ impl GameState {
         for (blueprint, (x, y)) in lineup.into_iter().zip(tiles) {
             let creature = self.spawn(Spawn::blueprint(blueprint).at(x, y))?;
             self.settle(creature, (x, y));
-            if encounter.asleep && self.world.satisfies::<&crate::entity::Sleeps>(creature) {
+            if encounter.asleep
+                && self
+                    .entity(creature)
+                    .is_some_and(|view| view.satisfies::<&crate::entity::Sleeps>())
+            {
                 self.give(creature, crate::entity::Dozing);
             }
             // An archer's quiver comes with a few arrows, drawn after its
@@ -393,15 +404,17 @@ impl GameState {
     /// A `Holds` creature's `Home` is the tile it was placed on: one source for
     /// encounter members and vault things.
     fn settle(&mut self, entity: hecs::Entity, (x, y): (i32, i32)) {
-        if self.world.satisfies::<&crate::entity::Holds>(entity) {
+        if self
+            .entity(entity)
+            .is_some_and(|view| view.satisfies::<&crate::entity::Holds>())
+        {
             self.give(entity, crate::entity::Home { x, y });
         }
     }
 
     /// Where every creature stands, the player excepted.
     fn creature_tiles(&self) -> Vec<(i32, i32)> {
-        self.world
-            .query::<(hecs::Entity, &Position, &crate::entity::Health)>()
+        self.select::<(hecs::Entity, &Position, &crate::entity::Health)>()
             .iter()
             .filter(|(entity, ..)| *entity != self.player)
             .map(|(_, pos, _)| (pos.x, pos.y))
@@ -409,8 +422,7 @@ impl GameState {
     }
 
     pub(crate) fn occupied(&self) -> Vec<(i32, i32)> {
-        self.world
-            .query::<&Position>()
+        self.select::<&Position>()
             .iter()
             .map(|pos| (pos.x, pos.y))
             .collect()

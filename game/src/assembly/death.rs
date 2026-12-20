@@ -8,13 +8,20 @@ use crate::state::GameState;
 
 use crate::command::Command;
 
+/// Whether `entity` exists and is not yet marked `Dead`.
+fn is_live(state: &GameState, entity: Entity) -> bool {
+    state
+        .entity(entity)
+        .is_some_and(|view| !view.satisfies::<&Dead>())
+}
+
 /// The player is marked `Dead` and kept, so the frontend can still show
 /// them; everything else is marked `Dead` too and despawned with its
 /// attachments once the queue has drained (`apply_commands`).
 pub(crate) fn die(state: &mut GameState, entity: Entity) {
     // The corpse outlives the rest of the drain, so a second `Die` must not
     // log another death or leave a second set of yields.
-    if !state.world.contains(entity) || state.world.satisfies::<&Dead>(entity) {
+    if !is_live(state, entity) {
         return;
     }
     if entity == state.player {
@@ -58,8 +65,7 @@ pub(crate) fn die(state: &mut GameState, entity: Entity) {
     state.log.push(dying.sentence("die", ""));
     fx::died(state, entity);
     let summons: Vec<Entity> = state
-        .world
-        .query::<(Entity, &Summoned)>()
+        .select::<(Entity, &Summoned)>()
         .iter()
         .filter(|&(_, summoned)| summoned.owner == entity)
         .map(|(summon, _)| summon)
@@ -93,7 +99,7 @@ pub(crate) fn use_up(state: &mut GameState, holder: Entity, item: Entity) {
 /// `Command::Dismiss` applier.
 pub(crate) fn dismiss(state: &mut GameState, entity: Entity) {
     // A corpse (or one already dismissed) is out of play: no second line.
-    if !state.world.contains(entity) || state.world.satisfies::<&Dead>(entity) {
+    if !is_live(state, entity) {
         return;
     }
     let leaving = Subject::of(state.reads(), entity);

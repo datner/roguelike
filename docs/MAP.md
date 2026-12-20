@@ -30,7 +30,7 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/assembly/attack.rs` (~200) — (no module doc).
 - [module] `game/src/assembly/death.rs` (~100) — (no module doc).
 - [module] `game/src/assembly/mod.rs` (~100) — The assembly: routing, `GameState`'s constructors and the render, which name every system.
-- [module] `game/src/assembly/movement.rs` (~500) — (no module doc).
+- [module] `game/src/assembly/movement.rs` (~600) — (no module doc).
 - [module] `game/src/assembly/new.rs` (~200) — `GameState`'s constructors, which name the systems; core's `empty` takes the registrations.
 - [module] `game/src/assembly/populate.rs` (~500) — Filling a floor from the dungeon's spawn table and its vaults.
 - [module] `game/src/assembly/render.rs` (~300) — What the player sees of the world.
@@ -40,7 +40,7 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/balance.rs` (~1400) — Balance bench (docs/plans/balance.md): a build set before training dolls for a window of ticks, through the real systems (`GameState`, commands, events), so what it reports is the game's, not a model's. The `bench` program drives it; nothing in play calls it.
 - [module] `game/src/balance/floors.rs` (~1700) — The floor bot (docs/plans/floor-bot.md): a build played through real dungeon floors, from camp down the stairs, exploring and fighting what it meets with its policy until it dies or reaches the depth asked for. It is the naive player of the GDD's Fights: it never retreats or rests on purpose, so what it reports is what bumping gets you.
 - [module] `game/src/base/cell.rs` (~100) — The rendering seam's output (ADR 0001): one glyph and its colours per screen cell.
-- [module] `game/src/base/command/bracket.rs` (~400) — The bracket (ADR 0037) and the drain. The match from `Command` to its verb's rules is the assembly's and arrives as a `Routing` (game-split, Cutting the giant).
+- [module] `game/src/base/command/bracket.rs` (~500) — The bracket (ADR 0037) and the drain. The match from `Command` to its verb's rules is the assembly's and arrives as a `Routing` (game-split, Cutting the giant).
 - [module] `game/src/base/command/mod.rs` (~300) — `Command` and `apply_commands`: the only place the world is mutated during play (ADR 0002).
 - [module] `game/src/base/command/tests.rs` (~1100) — (no module doc).
 - [module] `game/src/base/content.rs` (~600) — Content loads in one phase: each kind of content is a [`Table`] its module owns, a [`Loader`] builds the ones asked for (and what they need) once each from one [`Source`], and only the source touches the disk (ADR 0042).
@@ -155,7 +155,7 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/telling/traces.rs` (~800) — A floor's traces (docs/plans/telling.md, A floor's arrival is observed): what a visitor notices of each family living on a floor, worded per family in `data/telling/traces/` and told on arrival by the visitor under an `Arrival` angle. `traces/_.ron` words any family that has no file of its own, naming nothing.
 - [module] `game/src/telling/words.rs` (~1000) — The content of telling (docs/plans/telling.md, Decisions): angles (`angles.ron`), the fragments that word each fact in each role (`fragments/<Key>.ron`), the connectives that join a clause to its sentence (`connectives.ron`) and which fact can cause which (`causes.ron`), all under `data/telling/`, checked when they load.
 - [module] `game/src/testing.rs` (~600) — Helpers for other crates' tests, behind the `testing` feature that only their dev-dependencies turn on: a frontend's flow test sets up what play would take many turns to reach. Never in play.
-- [module] `game/src/testkit.rs` (~1400) — Test-only additions to `spawn::Spawn`. Tests describe an ad-hoc entity by what it is (`.item()`, `.armor(2)`, `.equipped_on(owner, 2)`), so a change to how a component or a holding is stored is made here once, not in every test.
+- [module] `game/src/testkit.rs` (~1500) — Test-only additions to `spawn::Spawn`. Tests describe an ad-hoc entity by what it is (`.item()`, `.armor(2)`, `.equipped_on(owner, 2)`), so a change to how a component or a holding is stored is made here once, not in every test.
 - [module] `game/src/thought.rs` (~200) — Thoughts (docs/plans/growth-felt.md): the character's own words for what a half-formed idea still lacks, one per skill requirement of a discovery and one per style invention. Listed in `data/thoughts.ron`, their own data because how a thing reads is its own concern (`game/CLAUDE.md`, One concern per part). A thought points at its requirement and never names it, load checks that each exists, `explain::words_keep_their_rules` the words.
 - [module] `game/src/tiles.rs` (~200) — Sprites (ADR 0023): `data/tiles.ron` names cells of an atlas image, one or more frames each, and which sprite each terrain uses; an `Appearance` names its sprite. Loaded and checked with the blueprints, so a missing name fails at load, never in play. Drawing them, and the clock that turns frames, is a frontend's.
 - [module] `game/src/training.rs` (~200) — Training on purpose (ADR 0017): lessons, a big chunk of XP once per kind of thing. It has no stakes, so it repeats no familiarity, trains no style and inspires nothing. (Practice drills are gone: sparks plan.).

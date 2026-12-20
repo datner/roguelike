@@ -272,7 +272,11 @@ fn a_move_of_the_dead_or_the_gone_is_interrupted() {
 
     for actor in [dead, gone] {
         let id = state.turn.next_id();
-        crate::command::bracket_via(&mut state, step(actor), None);
+        crate::command::bracket_with::<_, crate::assembly::movement::MoveRules>(
+            &mut state,
+            step(actor),
+            None,
+        );
         assert_eq!(state.turn.ended(id), Some(Exit::Interrupted));
     }
     assert_eq!(at(&state, dead), (5, 5));
@@ -434,7 +438,11 @@ fn what_a_do_pushes_runs_before_what_its_done_pushes() {
         });
     let id = state.turn.next_id();
 
-    crate::command::bracket_via(&mut state, step(player), None);
+    crate::command::bracket_with::<_, crate::assembly::movement::MoveRules>(
+        &mut state,
+        step(player),
+        None,
+    );
 
     // The step's Do looks for items underfoot; its Done's part waits.
     let queued: Vec<Command> = state.commands.iter().copied().collect();

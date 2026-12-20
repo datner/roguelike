@@ -1,19 +1,20 @@
 use hecs::Entity;
 use rand::RngExt;
 
-use crate::action::{Action, Asked, How, On, Reach, Verb};
+use crate::action::{Action, Asked, How, On, Reach, Rules, Verb, rules_with_act};
 use crate::ammo;
+use crate::base::resolve::Resolve;
 use crate::cost;
 use crate::damage::Damage;
 use crate::effect;
-use crate::entity::{BlocksMovement, Dead, Found, Health, Item, Position, SpawnSeq, Summoned};
+use crate::entity::{BlocksMovement, Dead, Found, Health, Item, Position, Summoned};
 use crate::fx;
 use crate::grammar::Subject;
 use crate::holding;
 use crate::input::Dir;
 use crate::map::Tile;
+use crate::reason::ReasonId;
 use crate::state::GameState;
-use crate::state::Reads;
 use crate::technique::creature_at;
 use crate::verbs::Die;
 
@@ -46,8 +47,7 @@ pub(crate) fn walks_to(state: &GameState, entity: Entity, to: (i32, i32)) -> boo
     match creature_at(state.reads(), to).filter(|&other| other != entity) {
         Some(other) => own_summon(state, entity, other),
         None => !state
-            .world
-            .query::<(&Position, &BlocksMovement)>()
+            .select::<(&Position, &BlocksMovement)>()
             .iter()
             .any(|(pos, _)| (pos.x, pos.y) == to),
     }
@@ -58,8 +58,7 @@ pub(crate) fn walks_to(state: &GameState, entity: Entity, to: (i32, i32)) -> boo
 pub(crate) fn thing_blocks(state: &GameState, at: (i32, i32)) -> bool {
     creature_at(state.reads(), at).is_none()
         && state
-            .world
-            .query::<(&Position, &BlocksMovement)>()
+            .select::<(&Position, &BlocksMovement)>()
             .iter()
             .any(|(pos, _)| (pos.x, pos.y) == at)
 }
@@ -108,7 +107,6 @@ fn open_door(state: &mut GameState, entity: Entity, (x, y): (i32, i32)) {
 /// perceived by it. Dozers don't count, so a castle's sleepers by a door stay
 /// an ambush for the player.
 fn ambushers(state: &GameState, opener: Entity, door: (i32, i32)) -> Vec<Entity> {
-    let world = &state.world;
     let Some(me) = state.part::<Position>(opener).map(|p| *p) else {
         return Vec::new();
     };
@@ -121,7 +119,7 @@ fn ambushers(state: &GameState, opener: Entity, door: (i32, i32)) -> Vec<Entity>
         .filter(|&(other, at)| {
             other != opener
                 && (at.x - door.0).abs().max((at.y - door.1).abs()) <= 1
-                && crate::side::enemies(Reads::of(world), opener, other)
+                && crate::side::enemies(state.reads(), opener, other)
                 && if opener == state.player {
                     state.memory.visible.get(at.x, at.y) != Some(&true)
                 } else {
@@ -156,8 +154,7 @@ pub(crate) fn closable(state: &GameState, actor: Entity) -> Option<(i32, i32)> {
         .find(|&(x, y)| {
             state.map.get(x, y) == Some(&Tile::DoorOpen)
                 && !state
-                    .world
-                    .query::<&Position>()
+                    .select::<&Position>()
                     .iter()
                     .any(|pos| (pos.x, pos.y) == (x, y))
         })
@@ -249,9 +246,8 @@ pub(crate) fn place(state: &mut GameState, entity: Entity, to: (i32, i32)) {
 /// comes to index where things are has a single place to keep up to date.
 /// Returns the tile it was on.
 fn set_tile(state: &mut GameState, entity: Entity, to: (i32, i32)) -> Option<(i32, i32)> {
-    let mut pos = state.world.get::<&mut Position>(entity).ok()?;
-    let from = (pos.x, pos.y);
-    (pos.x, pos.y) = to;
+    let from = state.part::<Position>(entity).map(|pos| (pos.x, pos.y))?;
+    state.give(entity, Position { x: to.0, y: to.1 });
     Some(from)
 }
 
@@ -332,12 +328,49 @@ impl Verb for Move {
             .filter(|&to| walks_to(state, self.actor, to))
             .map(|to| crate::opportunity::Provoked::Step { to })
     }
+}
 
-    fn act(self, state: &mut GameState, _action: &Action, asked: Asked<Self::Ask>) {
+/// `Move`'s rules: everything but the Do is the verb's own.
+pub(crate) struct MoveRules;
+
+impl Rules<Move> for MoveRules {
+    fn on(verb: &Move, state: &GameState) -> On {
+        verb.on(state)
+    }
+    fn how(verb: &Move, state: &GameState) -> How {
+        verb.how(state)
+    }
+    fn cost(verb: &Move, state: &GameState) -> Option<i64> {
+        verb.cost(state)
+    }
+    fn ask(verb: &Move, state: &GameState) -> Step {
+        verb.ask(state)
+    }
+    fn settle(_verb: &Move, _state: &GameState, ask: Step) -> Step {
+        ask
+    }
+    fn unreachable(
+        _verb: &Move,
+        _state: &GameState,
+        _action: &Action,
+        _ask: &Step,
+    ) -> Option<ReasonId> {
+        None
+    }
+    fn provokes(
+        verb: &Move,
+        state: &GameState,
+        ask: &Step,
+    ) -> Option<crate::opportunity::Provoked> {
+        verb.provokes(state, ask)
+    }
+
+    fn act(verb: Move, r: &mut Resolve<'_>, _action: &Action, asked: Asked<Step>) {
+        let state = r.state_mut();
         // Paid for every step, whoever's turn it is; `cost` halved it.
-        crate::sprint::pay_step(state, self.actor);
+        crate::sprint::pay_step(state, verb.actor);
         if let Some(to) = asked.ask.to {
-            try_move(state, self.actor, to, asked.ask.stumble_bp);
+            try_move(state, verb.actor, to, asked.ask.stumble_bp);
         }
     }
 }
@@ -366,9 +399,9 @@ impl Verb for Wait {
     }
 
     fn ask(&self, _state: &GameState) {}
-
-    fn act(self, _state: &mut GameState, _action: &Action, _asked: Asked<()>) {}
 }
+
+rules_with_act!(WaitRules for Wait, |_v, _r, _action| {});
 
 impl From<Move> for Command {
     fn from(verb: Move) -> Self {
@@ -417,8 +450,7 @@ fn try_move(state: &mut GameState, entity: Entity, target: (i32, i32), stumble_b
     }
 
     let blocked = state
-        .world
-        .query::<(&Position, &BlocksMovement)>()
+        .select::<(&Position, &BlocksMovement)>()
         .iter()
         .any(|(pos, _)| (pos.x, pos.y) == target);
     if blocked {
@@ -466,7 +498,11 @@ fn stumbles(state: &mut GameState, chance_bp: Option<u32>) -> bool {
 pub(super) fn find_items(state: &mut GameState, finder: Entity) {
     let new: Vec<Entity> = floor_items_under(state, finder)
         .into_iter()
-        .filter(|&item| !state.world.satisfies::<&Found>(item))
+        .filter(|&item| {
+            !state
+                .entity(item)
+                .is_some_and(|view| view.satisfies::<&Found>())
+        })
         .collect();
     for item in new {
         let what = Subject::of(state.reads(), item);
@@ -481,15 +517,13 @@ pub(crate) fn floor_items_under(state: &GameState, entity: Entity) -> Vec<Entity
     let Some(at) = state.part::<Position>(entity).map(|pos| *pos) else {
         return Vec::new();
     };
-    let mut items: Vec<(Option<SpawnSeq>, Entity)> = state
-        .world
-        .query::<(Entity, &Position, &Item, Option<&SpawnSeq>)>()
+    // `select` yields in `SpawnSeq` order.
+    state
+        .select::<(Entity, &Position, &Item)>()
         .iter()
-        .filter(|&(item, pos, _, _)| *pos == at && item != entity)
-        .map(|(item, _, _, seq)| (seq.copied(), item))
-        .collect();
-    items.sort();
-    items.into_iter().map(|(_, item)| item).collect()
+        .filter(|&(item, pos, _)| *pos == at && item != entity)
+        .map(|(item, ..)| item)
+        .collect()
 }
 
 pub(crate) fn pick_up(state: &mut GameState, actor: Entity) {
@@ -503,13 +537,20 @@ pub(crate) fn pick_up(state: &mut GameState, actor: Entity) {
             Subject::of(state.reads(), actor).sentence("pick", &format!("up {}", what.noun()));
         state.log.push(message);
         // What camp keeps and the bench works: a material, the first thing worth the walk home.
-        if actor == state.player && state.world.satisfies::<&crate::entity::Material>(item) {
+        if actor == state.player
+            && state
+                .entity(item)
+                .is_some_and(|view| view.satisfies::<&crate::entity::Material>())
+        {
             crate::hint::fire(state, crate::hint::Trigger::ItemToBank);
         }
         state.stow(actor, item);
         // Carried things are inert, so the cache's part cannot hear this: the Do pushes
         // the follow-up itself (one verb, its own Attempt and Done).
-        if state.world.satisfies::<&crate::entity::Offered>(item) {
+        if state
+            .entity(item)
+            .is_some_and(|view| view.satisfies::<&crate::entity::Offered>())
+        {
             state
                 .commands
                 .push_back(crate::cache::Forfeit { actor, item }.into());

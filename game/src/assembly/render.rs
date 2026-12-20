@@ -92,8 +92,7 @@ pub(crate) fn render_ground(state: &GameState, width: i32, height: i32) -> Grid<
     // thing on a wall (a sconce) is not ground: it leaves the wall's glyph,
     // and `mounted` lists it to draw over the wall.
     let mut shown: Vec<(Position, Cell, u8)> = state
-        .world
-        .query::<(
+        .select::<(
             &Position,
             &Appearance,
             Option<&Item>,
@@ -137,8 +136,7 @@ pub(crate) fn mounted(state: &GameState, width: i32, height: i32) -> Vec<crate::
     let palette = crate::phase::palette(state);
     let tiles = state.blueprints.tiles();
     state
-        .world
-        .query::<(&Position, &Appearance)>()
+        .select::<(&Position, &Appearance)>()
         .without::<&Item>()
         .without::<&crate::entity::Health>()
         .iter()
@@ -163,8 +161,7 @@ pub(crate) fn creatures(state: &GameState, width: i32, height: i32) -> Vec<crate
     let palette = crate::phase::palette(state);
     let tiles = state.blueprints.tiles();
     state
-        .world
-        .query::<(
+        .select::<(
             hecs::Entity,
             &Position,
             &Appearance,
@@ -225,7 +222,9 @@ fn creature_cell(
 /// What `entity` draws as now, for an effect that outlives it (a death).
 pub(crate) fn glyph_of(state: &GameState, entity: Entity) -> Option<Cell> {
     let look = state.part::<Appearance>(entity)?;
-    let asleep = state.world.satisfies::<&crate::entity::Dozing>(entity);
+    let asleep = state
+        .entity(entity)
+        .is_some_and(|view| view.satisfies::<&crate::entity::Dozing>());
     Some(creature_cell(
         &look,
         asleep,

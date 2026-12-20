@@ -35,10 +35,11 @@ fn bookkeeping_on_a_dead_actor_changes_nothing() {
     for command in commands {
         let before = log_len(&state);
         state.run(command);
-        assert!(!state.world.satisfies::<&Route>(goblin), "{command:?}");
-        assert!(!state.world.satisfies::<&Quarry>(goblin), "{command:?}");
-        assert!(!state.world.satisfies::<&Fleeing>(goblin), "{command:?}");
-        assert!(!state.world.satisfies::<&Found>(goblin), "{command:?}");
+        let view = state.entity(goblin).unwrap();
+        assert!(!view.satisfies::<&Route>(), "{command:?}");
+        assert!(!view.satisfies::<&Quarry>(), "{command:?}");
+        assert!(!view.satisfies::<&Fleeing>(), "{command:?}");
+        assert!(!view.satisfies::<&Found>(), "{command:?}");
         assert_eq!(log_len(&state), before, "{command:?}");
     }
 }

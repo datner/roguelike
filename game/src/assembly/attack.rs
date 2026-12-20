@@ -1,6 +1,6 @@
 use hecs::Entity;
 
-use crate::action::{Action, Asked, Cause, How, On, Reach, Verb};
+use crate::action::{Action, Cause, How, On, Reach, Verb, rules_with_act};
 use crate::combat;
 use crate::entity::{Hits, Strikes, Weapon};
 use crate::equipment;
@@ -8,7 +8,6 @@ use crate::map::Tile;
 use crate::ranged;
 use crate::spell;
 use crate::state::GameState;
-use crate::state::Reads;
 use crate::verbs::Ride;
 
 use crate::command::Command;
@@ -52,11 +51,11 @@ impl Verb for Attack {
     }
 
     fn ask(&self, _state: &GameState) {}
-
-    fn act(self, state: &mut GameState, action: &Action, _asked: Asked<()>) {
-        attack(state, action, self.attacker, self.target);
-    }
 }
+
+rules_with_act!(AttackRules for Attack, |v, r, action| {
+    attack(r.state_mut(), action, v.attacker, v.target)
+});
 
 impl From<Attack> for Command {
     fn from(verb: Attack) -> Self {
@@ -112,8 +111,7 @@ pub(crate) fn shaped_blow(
 
 /// The `Strikes` of the weapon `combat::blow_strike` picks: the first one worn.
 pub(crate) fn wielded_shape(state: &GameState, attacker: Entity) -> Option<Strikes> {
-    let world = &state.world;
-    let mut worn = equipment::equipped(Reads::of(world), attacker);
+    let mut worn = equipment::equipped(state.reads(), attacker);
     worn.sort_by_key(|&(_, part)| part);
     let (weapon, _) = worn
         .into_iter()
@@ -139,7 +137,6 @@ pub(crate) fn shaped_victims_from(
     from: (i32, i32),
     target: Entity,
 ) -> Vec<Entity> {
-    let world = &state.world;
     let Some(at) = ranged::position(state, target) else {
         return Vec::new();
     };
@@ -167,7 +164,7 @@ pub(crate) fn shaped_victims_from(
         .into_iter()
         .filter(|&(x, y)| Tile::is_open(state.map.get(x, y)))
         .collect();
-    spell::caught(Reads::of(world), attacker, Hits::Enemies, &tiles)
+    spell::caught(state.reads(), attacker, Hits::Enemies, &tiles)
         .into_iter()
         .filter(|&victim| victim != target)
         .collect()

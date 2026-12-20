@@ -451,11 +451,11 @@ impl Verb for Eat {
     }
 
     fn ask(&self, _state: &GameState) {}
-
-    fn act(self, state: &mut GameState, _action: &Action, _asked: Asked<()>) {
-        let _ = state.world.insert_one(self.food, Eaten);
-    }
 }
+
+crate::action::rules_with_act!(EatRules for Eat, |v, r, _action| {
+    r.state_mut().give(v.food, Eaten)
+});
 
 impl From<Eat> for crate::command::Command {
     fn from(verb: Eat) -> Self {
@@ -504,10 +504,50 @@ impl Verb for Resist {
     fn ask(&self, _state: &GameState) -> Pass {
         Pass { pass_bp: 5_000 }
     }
+}
 
-    fn act(self, state: &mut GameState, _action: &Action, asked: Asked<Pass>) -> bool {
+/// `Resist`'s rules: everything but the Do is the verb's own.
+pub(crate) struct ResistRules;
+
+impl crate::action::Rules<Resist> for ResistRules {
+    fn on(verb: &Resist, state: &GameState) -> On {
+        verb.on(state)
+    }
+    fn how(verb: &Resist, state: &GameState) -> crate::action::How {
+        verb.how(state)
+    }
+    fn cost(verb: &Resist, state: &GameState) -> Option<i64> {
+        verb.cost(state)
+    }
+    fn ask(verb: &Resist, state: &GameState) -> Pass {
+        verb.ask(state)
+    }
+    fn settle(_verb: &Resist, _state: &GameState, ask: Pass) -> Pass {
+        ask
+    }
+    fn unreachable(
+        _verb: &Resist,
+        _state: &GameState,
+        _action: &Action,
+        _ask: &Pass,
+    ) -> Option<crate::reason::ReasonId> {
+        None
+    }
+    fn provokes(
+        _verb: &Resist,
+        _state: &GameState,
+        _ask: &Pass,
+    ) -> Option<crate::opportunity::Provoked> {
+        None
+    }
+    fn act(
+        _verb: Resist,
+        r: &mut crate::base::resolve::Resolve<'_>,
+        _action: &Action,
+        asked: Asked<Pass>,
+    ) -> bool {
         use rand::RngExt;
-        state
+        r.state_mut()
             .rngs
             .combat
             .random_range(0..crate::effect::BASIS_POINTS)

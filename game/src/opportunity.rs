@@ -779,7 +779,7 @@ mod tests {
         follows(&mut state, foe, Does::Pins, 2);
         let player = state.player;
         let id = state.turn.next_id();
-        crate::command::bracket_via(
+        crate::command::bracket_with::<_, crate::assembly::movement::MoveRules>(
             &mut state,
             Move {
                 actor: player,
