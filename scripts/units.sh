@@ -28,46 +28,53 @@ cd "$(dirname "$0")/.."
 # The read API and the mutation capability whose signatures core-api.txt pins.
 API_FILES=(game/src/base/state/read.rs game/src/base/resolve.rs)
 
-# test_lines SRC: `file:line` for every line of SRC's Rust that is test code: a test-only file
-# (tests.rs, *_tests.rs, tests/, testkit.rs, testing.rs, properties.rs) or a line from a
-# top-level `#[cfg(test)]` module to the end of its file (tests sit last, as rustfmt keeps them).
-is_test_file() {
-  case "$1" in
-    */tests.rs | */tests/* | *_tests.rs | */testkit.rs | */testing.rs | */testing/* | */properties.rs) return 0 ;;
-  esac
-  return 1
-}
-
 # owners TSV SRC: every `&mut Part` outside its owner module's files and tests.
 owners() {
-  local tsv=$1 src=$2 part module _why rc=0 f rel
-  while IFS=$'\t' read -r part module _why; do
-    [[ -z $part || $part == \#* ]] && continue
-    while IFS= read -r f; do
-      rel=${f#"$src"/}
-      [[ $rel == "$module.rs" || $rel == "$module"/* ]] && continue
-      is_test_file "$f" && continue
-      awk -v part="$part" -v f="$f" '
-        /^#\[cfg\(test\)\]/ { pending = NR }
-        pending && NR == pending + 1 && /^(pub(\([a-z]+\))? )?mod / && !/;/ { exit }
-        /^[[:space:]]*\/\// { next }
-        $0 ~ "&(\x27[a-z_]+ )?mut ([a-z_]+::)*" part "([^A-Za-z0-9_]|$)" {
-          print f ":" NR ": writes " part ", whose one writer is the owner (owners.tsv)"; bad = 1
+  local tsv=$1 src=$2
+  local -a files=()
+  mapfile -d '' -t files < <(find "$src" -name '*.rs' -print0 | sort -z)
+  awk -v src="$src" '
+    function is_test(rel) {
+      return rel ~ /(^|\/)tests\.rs$/ || rel ~ /(^|\/)tests\// || rel ~ /_tests\.rs$/ ||
+        rel ~ /(^|\/)(testkit|testing|properties)\.rs$/ || rel ~ /(^|\/)testing\//
+    }
+    FILENAME == ARGV[1] {
+      if ($0 ~ /^#/ || $0 == "") next
+      split($0, row, "\t")
+      owner[row[1]] = row[2]
+      next
+    }
+    FNR == 1 { pending = 0; in_tests = 0; rel = substr(FILENAME, length(src) + 2) }
+    is_test(rel) { next }
+    /^#\[cfg\(test\)\]/ { pending = FNR }
+    pending && FNR == pending + 1 && /^(pub(\([a-z]+\))? )?mod / && !/;/ { in_tests = 1 }
+    in_tests || /^[[:space:]]*\/\// { next }
+    {
+      line = $0
+      while (match(line, /&(\x27[a-z_]+ )?mut ([a-z_]+::)*[A-Za-z_][A-Za-z0-9_]*/)) {
+        call = substr(line, RSTART, RLENGTH)
+        sub(/^&(\x27[a-z_]+ )?mut /, "", call)
+        sub(/^.*::/, "", call)
+        if (call in owner) {
+          module = owner[call]
+          if (rel != module ".rs" && index(rel, module "/") != 1) {
+            print FILENAME ":" FNR ": writes " call ", whose one writer is the owner (owners.tsv)"
+            bad = 1
+          }
         }
-        END { exit bad }' "$f" || rc=1
-    done < <(find "$src" -name '*.rs' | sort)
-  done <"$tsv"
-  return $rc
+        line = substr(line, RSTART + RLENGTH)
+      }
+    }
+    END { exit bad ? 1 : 0 }
+  ' "$tsv" "${files[@]}"
 }
 
 # world_counts SRC: `file count` of `.world` uses outside SRC/base/, one line per file that has any.
 world_counts() {
   local src=$1
-  find "$src" -name '*.rs' -not -path "$src/base/*" | sort | while read -r f; do
-    n=$(grep -o '\.world\b' "$f" | wc -l | tr -d ' ')
-    ((n > 0)) && echo "$f $n"
-  done
-  return 0
+  grep -rHo --include='*.rs' '\.world\b' "$src" 2>/dev/null |
+    awk -F: -v base="$src/base/" 'index($1, base) != 1 { count[$1]++ } END { for (f in count) print f, count[f] }' |
+    sort || true
 }
 
 # world_uses DIR [ACTUAL_FILE]: DIR/*.tsv (`file count`) against world_counts (or ACTUAL_FILE).
@@ -96,11 +103,9 @@ world_uses() {
 # state_mut_counts SRC: `file count` of `state_mut()` uses outside SRC/base/, one line per file.
 state_mut_counts() {
   local src=$1
-  find "$src" -name '*.rs' -not -path "$src/base/*" | sort | while read -r f; do
-    n=$(grep -oF 'state_mut()' "$f" | wc -l | tr -d ' ')
-    ((n > 0)) && echo "$f $n"
-  done
-  return 0
+  grep -rHoF --include='*.rs' 'state_mut()' "$src" 2>/dev/null |
+    awk -F: -v base="$src/base/" 'index($1, base) != 1 { count[$1]++ } END { for (f in count) print f, count[f] }' |
+    sort || true
 }
 
 # state_mut_uses EXPECTED [ACTUAL_FILE]: one TSV (or DIR/*.tsv) against state_mut_counts (or ACTUAL_FILE).
@@ -171,6 +176,19 @@ ratchet() {
 
 if [[ ${1:-} == --test ]]; then
   rc=0
+  test_tmp=$(mktemp -d)
+  trap 'rm -rf "$test_tmp"' EXIT
+  # The fail-*.tsv cases run this script recursively; share metadata and line counts.
+  export UNITS_METADATA UNITS_LINES_FILE
+  UNITS_METADATA=$(cargo metadata --no-deps --format-version 1)
+  UNITS_LINES_FILE="$test_tmp/lines"
+  : >"$UNITS_LINES_FILE"
+  mapfile -t test_crates < <("$0" --crates)
+  for c in "${test_crates[@]}"; do
+    [ -d "$c/src" ] || continue
+    n=$(find "$c/src" -name '*.rs' -print0 | xargs -0 cat | wc -l | tr -d ' ')
+    printf '%s %s\n' "$c" "$n" >>"$UNITS_LINES_FILE"
+  done
   for f in scripts/fixtures/units/fail-*.tsv; do
     if "$0" "$f" >/dev/null 2>&1; then echo "units.sh: $f should fail but passes"; rc=1; fi
   done
@@ -223,7 +241,12 @@ done <"$tsv"
 fail=0
 bad() { echo "$*"; fail=1; }
 
-meta=$(cargo metadata --no-deps --format-version 1)
+declare -A cached_lines=()
+if [[ -n ${UNITS_LINES_FILE:-} ]]; then
+  while read -r c n; do cached_lines[$c]=$n; done <"$UNITS_LINES_FILE"
+fi
+
+meta=${UNITS_METADATA:-$(cargo metadata --no-deps --format-version 1)}
 mapfile -t ws < <(jq -r '.packages[].name' <<<"$meta")
 for c in "${ws[@]}"; do
   [[ -n ${layer[$c]:-} ]] || bad "$c: a workspace member with no row in $tsv"
@@ -234,7 +257,11 @@ done
 
 for c in "${members[@]}"; do
   [[ -d $c/src ]] || continue
-  n=$(find "$c/src" -name '*.rs' -print0 | xargs -0 cat | wc -l | tr -d ' ')
+  if [[ -n ${cached_lines[$c]:-} ]]; then
+    n=${cached_lines[$c]}
+  else
+    n=$(find "$c/src" -name '*.rs' -print0 | xargs -0 cat | wc -l | tr -d ' ')
+  fi
   ((n <= ${max[$c]})) || bad "$c: $n lines under $c/src, over its budget of ${max[$c]} (only the owner raises it)"
 done
 

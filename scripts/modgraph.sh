@@ -17,6 +17,9 @@
 # `scripts/modgraph.sh CRATE --dot` prints the collapsed non-test DOT.
 # `--pressure` prints only the `# API pressure` section (text counts, no cargo-modules), which
 # every cut slice records in docs/plans/game-split.md's `## Measured`; the full run ends with it.
+# `--leaving` caches its output under ${XDG_CACHE_HOME:-$HOME/.cache}/roguelike/modgraph; the key
+# includes the crate sources, manifests, toolchain and this script, so only a real input change
+# pays for cargo-modules again.
 set -euo pipefail
 
 crate="${1:?usage: scripts/modgraph.sh CRATE [--dot | --leaving MODULE | --pressure]}"
@@ -95,13 +98,35 @@ if [ "$mode" = "--leaving" ]; then
   # `from` is the module inside the set (its path below MODULE, first segment), so
   # `time ai 1` is base::time using crate::ai. Edges from MODULE's own root print as `mod`.
   [ -n "$set_mod" ] || { echo "usage: --leaving MODULE" >&2; exit 2; }
+  cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/roguelike/modgraph"
+  mkdir -p "$cache_dir"
+  key=$(
+    {
+      cargo modules --version
+      rustc -vV
+      printf 'RUSTFLAGS=%s\nCARGO_ENCODED_RUSTFLAGS=%s\nCARGO_BUILD_TARGET=%s\n' "${RUSTFLAGS:-}" "${CARGO_ENCODED_RUSTFLAGS:-}" "${CARGO_BUILD_TARGET:-}"
+      find "$src" -name '*.rs' -print0 | sort -z | xargs -0 shasum -a 256
+      for f in "$0" "$crate/Cargo.toml" Cargo.toml Cargo.lock rust-toolchain rust-toolchain.toml .cargo/config .cargo/config.toml; do
+        if [ -f "$f" ]; then shasum -a 256 "$f"; fi
+      done
+    } | shasum -a 256 | cut -d' ' -f1
+  )
+  cache="$cache_dir/$crate-$set_mod-$key"
+  if [ -s "$cache" ]; then
+    cat "$cache"
+    exit 0
+  fi
+  cache_tmp=$(mktemp "$cache_dir/.$crate-$set_mod.XXXXXX")
+  trap 'rm -rf "$tmp"; [ -z "${cache_tmp:-}" ] || rm -f "$cache_tmp"' EXIT
   dot "" | grep -- '->' | awk -v c="$crate" -v s="$set_mod" '
     function path(n,   a) { gsub(/"/, "", n); sub("^" c "::", "", n); return n }
     {
       f = path($1); t = path($3); split(f, fa, "::"); split(t, ta, "::")
       if (f == c || fa[1] != s || ta[1] == s || t == c) next
       print (fa[2] == "" ? "mod" : fa[2]), ta[1]
-    }' | sort | uniq -c | awk '{print $2, $3, $1}' | sort
+    }' | sort | uniq -c | awk '{print $2, $3, $1}' | sort >"$cache_tmp"
+  mv "$cache_tmp" "$cache"
+  cat "$cache"
   exit 0
 fi
 
