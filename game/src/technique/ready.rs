@@ -62,9 +62,8 @@ pub(crate) fn inspect(
     actor: Entity,
     technique: Entity,
 ) -> Result<(Ready, Option<Refusal>), Refusal> {
-    let world = &state.world;
     let data = match state.part::<Technique>(technique) {
-        Some(data) if known(Reads::of(world), actor).contains(&technique) => (*data).clone(),
+        Some(data) if known(state.reads(), actor).contains(&technique) => (*data).clone(),
         _ => return Err(Refusal::of(state, reason::UNKNOWN)),
     };
     let blow = state
@@ -73,14 +72,14 @@ pub(crate) fn inspect(
     let bonuses: Vec<&StyleBonus> = data
         .bonuses
         .iter()
-        .filter(|bonus| bonus_applies(Reads::of(world), actor, bonus))
+        .filter(|bonus| bonus_applies(state.reads(), actor, bonus))
         .collect();
     let sum = |part: fn(&StyleBonus) -> i32| bonuses.iter().map(|&bonus| part(bonus)).sum::<i32>();
     // How long the run is that this would continue, if it continues one.
     let run = data
         .combo
         .as_ref()
-        .and_then(|combo| continues(Reads::of(world), actor, combo));
+        .and_then(|combo| continues(state.reads(), actor, combo));
     let combo = data.combo.as_ref().filter(|_| run.is_some());
     let loose = state.part::<Loose>(technique).map(|loose| *loose);
     let shot = loose.unwrap_or_default();
@@ -105,20 +104,20 @@ pub(crate) fn inspect(
     let fired = loose.map(|_| ranged::ready_fire(state, actor));
     let (strike, used, unfired) = match fired {
         Some(Ok(fired)) => {
-            let used = skill::missile(Reads::of(world), book, fired.launch, &fired.strike);
+            let used = skill::missile(state.reads(), book, fired.launch, &fired.strike);
             let mut strike = fired.strike;
             strike.accuracy += mods.accuracy;
             (strike, used, None)
         }
         Some(Err(reason)) => {
-            let Some((strike, used)) = combat::blow_strike(Reads::of(world), book, actor, &mods)
+            let Some((strike, used)) = combat::blow_strike(state.reads(), book, actor, &mods)
             else {
                 return Err(Refusal::Shot(reason));
             };
             (strike, used, Some(reason))
         }
         None => {
-            let Some((strike, used)) = combat::blow_strike(Reads::of(world), book, actor, &mods)
+            let Some((strike, used)) = combat::blow_strike(state.reads(), book, actor, &mods)
             else {
                 return Err(Refusal::of(state, reason::UNARMED));
             };
@@ -350,7 +349,6 @@ fn unmet(
     stamina_cost: u32,
     continuing: bool,
 ) -> Option<Refusal> {
-    let world = &state.world;
     let recharging = state
         .part::<Recharging>(technique)
         .is_some_and(|recharging| recharging.0.is_active(state.now));
@@ -360,7 +358,7 @@ fn unmet(
         state
             .part::<Performed>(actor)
             .is_some_and(|chain| chain.group == combo.group)
-            && steps_of(Reads::of(world), actor, &combo.group)
+            && steps_of(state.reads(), actor, &combo.group)
                 .first()
                 .is_some_and(|&(_, opener)| opener == technique)
     });
@@ -371,7 +369,7 @@ fn unmet(
         let met = match need {
             Need::Wielding(skills) => skills.iter().all(|skill| used.contains(skill)),
             &Need::Skill(skill, level) => {
-                skill::level(skill::xp(Reads::of(world), actor, skill)) >= level
+                skill::level(skill::xp(state.reads(), actor, skill)) >= level
             }
             Need::Continuing => {
                 if !continuing {
@@ -382,7 +380,7 @@ fn unmet(
             &Need::Part(kind) => state
                 .part::<crate::entity::Body>(actor)
                 .is_some_and(|body| body.0.iter().any(|part| part.kind == kind)),
-            &Need::Following(style) => following(Reads::of(world), actor, style),
+            &Need::Following(style) => following(state.reads(), actor, style),
         };
         if !met {
             return Some(Refusal::Reason {

@@ -486,7 +486,7 @@ pub(crate) fn train(
     subject: Entity,
     base: u32,
 ) {
-    if !state.world.satisfies::<&Learner>(learner) {
+    if state.part::<Learner>(learner).is_none() {
         return;
     }
     let gains = grow(state, learner, skills, subject, base);
@@ -508,7 +508,7 @@ pub(crate) fn grow(
     subject: Entity,
     base: u32,
 ) -> Vec<(SkillId, u32)> {
-    if !state.world.satisfies::<&Learner>(learner) {
+    if state.part::<Learner>(learner).is_none() {
         return Vec::new();
     }
     // A followed style trains along with any use that follows it.
@@ -1003,7 +1003,7 @@ pub(crate) mod tests {
             }
             .into(),
         );
-        assert!(state.world.get::<&Skills>(player).is_err());
+        assert!(state.part::<Skills>(player).is_none());
 
         let goblin = goblin(&mut state, 1);
         state.run(
@@ -1013,7 +1013,7 @@ pub(crate) mod tests {
             }
             .into(),
         );
-        assert!(state.world.get::<&Skills>(goblin).is_err());
+        assert!(state.part::<Skills>(goblin).is_none());
     }
 
     #[test]

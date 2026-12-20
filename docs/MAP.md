@@ -141,7 +141,7 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/technique/aim.rs` (~300) — (no module doc).
 - [module] `game/src/technique/defs.rs` (~300) — (no module doc).
 - [module] `game/src/technique/mod.rs` (~100) — Techniques (ADR 0024): special actions done with the body and what it wields, such as a lunge. They share the spell's effect half (shapes, aiming) but not its payment: a technique costs a turn, a recharge and stamina, and its blow is an ordinary blow (`combat::blow`), so it lands, grazes and trains like a bump.
-- [module] `game/src/technique/perform.rs` (~300) — (no module doc).
+- [module] `game/src/technique/perform.rs` (~400) — (no module doc).
 - [module] `game/src/technique/ready.rs` (~400) — (no module doc).
 - [module] `game/src/technique/shove.rs` (~100) — (no module doc).
 - [module] `game/src/technique/tests.rs` (~2200) — (no module doc).

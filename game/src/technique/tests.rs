@@ -163,7 +163,7 @@ fn stepping_out_of_the_marked_tiles_avoids_the_blow() {
     swing(&mut state, brute);
     let telegraph = winding_up(state.reads(), brute).unwrap();
     let player = state.player;
-    *state.world.get::<&mut Position>(player).unwrap() = Position { x: 5, y: 1 };
+    state.give(player, Position { x: 5, y: 1 });
     state.now = state.now.after(150);
     crate::effect::expire_effect(&mut state, telegraph, None);
     crate::command::apply_commands(&mut state);
@@ -175,7 +175,7 @@ fn a_step_onto_a_marked_tile_is_warned_and_others_are_not() {
     let (mut state, brute) = brute_beside_player();
     swing(&mut state, brute);
     let player = state.player;
-    *state.world.get::<&mut Position>(player).unwrap() = Position { x: 4, y: 1 };
+    state.give(player, Position { x: 4, y: 1 });
     assert!(step_warning(&state, Dir::W).is_some(), "into the swing");
     assert_eq!(step_warning(&state, Dir::E), None, "away from it");
     state.memory.visible.set(3, 1, false);
@@ -380,7 +380,7 @@ fn a_shove_over_the_edge_of_a_chasm_kills() {
     shove(&mut state, player, goblin, 2);
     crate::command::apply_commands(&mut state);
     assert!(
-        state.world.satisfies::<&crate::entity::Dead>(goblin) || !state.world.contains(goblin),
+        state.part::<crate::entity::Dead>(goblin).is_some() || state.entity(goblin).is_none(),
         "gone over the edge"
     );
     assert!(
@@ -404,7 +404,7 @@ fn a_shove_into_deep_water_drowns() {
     shove(&mut state, player, goblin, 2);
     crate::command::apply_commands(&mut state);
     assert!(
-        state.world.satisfies::<&crate::entity::Dead>(goblin) || !state.world.contains(goblin),
+        state.part::<crate::entity::Dead>(goblin).is_some() || state.entity(goblin).is_none(),
         "drowned"
     );
     assert!(
@@ -425,17 +425,14 @@ fn the_player_shoved_into_deep_water_hauls_out_a_turn_down() {
         .at(1, 1)
         .make(&mut state);
     let player = state.player;
-    *state.world.get::<&mut Position>(player).unwrap() = Position { x: 2, y: 1 };
-    state
-        .world
-        .insert_one(player, crate::entity::Energy(0))
-        .unwrap();
+    state.give(player, Position { x: 2, y: 1 });
+    state.give(player, crate::entity::Energy(0));
     shove(&mut state, goblin, player, 2);
     crate::command::apply_commands(&mut state);
     assert_eq!(at(&state, player), (3, 1), "on the bank, a tile on");
     assert!(!state.game_over);
     assert_eq!(
-        state.world.get::<&crate::entity::Energy>(player).unwrap().0,
+        state.part::<crate::entity::Energy>(player).unwrap().0,
         -crate::cost::FLOUNDER
     );
     assert_eq!(
@@ -466,8 +463,7 @@ fn a_lunge_steps_in_and_strikes_from_two_tiles() {
 /// Effects `who` is under.
 fn effects_on(state: &GameState, who: Entity) -> usize {
     state
-        .world
-        .query::<&crate::entity::EffectTarget>()
+        .select::<&crate::entity::EffectTarget>()
         .iter()
         .filter(|target| target.0 == who)
         .count()
@@ -476,13 +472,12 @@ fn effects_on(state: &GameState, who: Entity) -> usize {
 /// Gives the wielded weapon `shape`.
 fn shape_the_blade(state: &mut GameState, shape: crate::entity::Strikes) {
     let blades: Vec<Entity> = state
-        .world
-        .query::<(Entity, &Weapon)>()
+        .select::<(Entity, &Weapon)>()
         .iter()
         .map(|(blade, _)| blade)
         .collect();
     for blade in blades {
-        let _ = state.world.insert_one(blade, shape);
+        state.give(blade, shape);
     }
 }
 
@@ -588,7 +583,7 @@ fn a_lunge_is_one_leap_and_a_shove_is_one_shoved_move() {
 fn an_ability_is_listed_as_one_and_performs_like_any_technique() {
     let (mut state, technique) = lunger();
     let player = state.player;
-    let _ = state.world.insert_one(technique, crate::entity::Ability);
+    state.give(technique, crate::entity::Ability);
     sure_hits(&mut state, player);
     let goblin = goblin(&mut state, (3, 1));
 
@@ -664,7 +659,7 @@ fn a_perform_out_of_reach_is_refused_by_its_own_consider_and_never_runs() {
     assert_eq!(at(&state, player), (1, 1));
     assert_eq!(health(&state, goblin), 10);
     assert!(
-        !state.world.satisfies::<&Recharging>(technique),
+        state.part::<Recharging>(technique).is_none(),
         "no recharge started"
     );
 }
@@ -697,7 +692,7 @@ fn a_skill_need_asks_for_its_level() {
     let mut skills = crate::entity::Skills::default();
     skills.set(dagger, skill::xp_for(3));
     let player = state.player;
-    let _ = state.world.insert_one(player, skills);
+    state.give(player, skills);
     perform(&mut state, technique, (3, 1));
     assert_eq!(at(&state, player), (2, 1));
 }
@@ -708,7 +703,7 @@ fn performing_starts_a_recharge_read_from_the_timestamps() {
     let player = state.player;
     goblin(&mut state, (3, 1));
     perform(&mut state, technique, (3, 1));
-    let _ = state.world.insert_one(player, Position { x: 1, y: 1 });
+    state.give(player, Position { x: 1, y: 1 });
 
     refused(&mut state, technique, (3, 1), "Your lunge is not ready.");
     assert_eq!(techniques(&state)[0].recharging, 4);
@@ -738,10 +733,10 @@ fn stamina_is_paid_from_a_pool_and_refused_without_enough() {
     goblin(&mut state, (3, 1));
     refused(&mut state, technique, (3, 1), "Not enough stamina.");
 
-    let _ = state.world.insert_one(player, pool(2));
+    state.give(player, pool(2));
     refused(&mut state, technique, (3, 1), "Not enough stamina.");
 
-    let _ = state.world.insert_one(player, pool(5));
+    state.give(player, pool(5));
     perform(&mut state, technique, (3, 1));
     let (left, rates) = stamina(&state, player).unwrap();
     assert_eq!(left.current(rates, state.now), 2);
@@ -754,7 +749,7 @@ fn a_technique_costing_nothing_needs_no_pool() {
     goblin(&mut state, (3, 1));
     perform(&mut state, technique, (3, 1));
     assert_eq!(at(&state, player), (2, 1));
-    assert!(!state.world.satisfies::<&Stamina>(player));
+    assert!(state.part::<Stamina>(player).is_none());
 }
 
 #[test]
@@ -764,7 +759,7 @@ fn a_plain_lunge_rolls_like_a_bump_from_the_same_stream() {
     let (mut lunging, technique) = lunger();
     let (mut bumping, _) = lunger();
     let player = lunging.player;
-    let _ = bumping.world.insert_one(player, Position { x: 2, y: 1 });
+    bumping.give(player, Position { x: 2, y: 1 });
     let a = goblin(&mut lunging, (3, 1));
     let b = goblin(&mut bumping, (3, 1));
 
@@ -807,7 +802,7 @@ fn a_blow_shifts_accuracy_and_damage() {
 fn a_lunge_trains_what_the_blow_uses() {
     let (mut state, technique) = lunger();
     let player = state.player;
-    let _ = state.world.insert_one(player, Learner);
+    state.give(player, Learner);
     sure_hits(&mut state, player);
     goblin(&mut state, (3, 1));
     perform(&mut state, technique, (3, 1));
@@ -981,10 +976,7 @@ fn blow_of(state: &mut GameState, attacker: Entity, target: Entity, amount: i32)
 
 fn armored_goblin(state: &mut GameState, at: (i32, i32)) -> Entity {
     let goblin = tough_goblin(state, at);
-    state
-        .world
-        .insert_one(goblin, crate::entity::Armor::uniform(2))
-        .unwrap();
+    state.give(goblin, crate::entity::Armor::uniform(2));
     goblin
 }
 
@@ -1124,7 +1116,7 @@ fn a_blow_that_kills_shoves_no_one() {
         .make(&mut state);
     perform(&mut state, technique, (2, 1));
     let gone =
-        !state.world.contains(goblin) || state.world.satisfies::<&crate::entity::Dead>(goblin);
+        state.entity(goblin).is_none() || state.part::<crate::entity::Dead>(goblin).is_some();
     assert!(gone);
     assert!(!state.log.recent(10).any(|line| line.contains("shoved")));
 }
@@ -1139,7 +1131,7 @@ fn an_effect_rider_applies_its_effect_on_a_hit() {
     assert!(
         effects
             .iter()
-            .any(|&effect| state.world.satisfies::<&crate::entity::Bleeding>(effect))
+            .any(|&effect| state.part::<crate::entity::Bleeding>(effect).is_some())
     );
 }
 
@@ -1162,7 +1154,7 @@ fn a_trip_leaves_the_target_reeling_until_its_time_runs_out() {
     let before = odds(&state);
     sure_hits(&mut state, player);
     perform(&mut state, trip, (2, 1));
-    let _ = state.world.remove_one::<crate::testkit::SureHits>(player);
+    state.forget::<crate::testkit::SureHits>(player);
     assert!(
         state
             .log
@@ -1189,13 +1181,16 @@ fn a_technique_that_names_its_skills_is_levelled_and_trained_by_them() {
     let unarmed = book.id("Unarmed").unwrap();
     let (mut state, technique) = rider(Vec::new());
     let player = state.player;
-    let _ = state.world.insert_one(player, Learner);
+    state.give(player, Learner);
     let mut skills = crate::entity::Skills::default();
     skills.set(unarmed, skill::xp_for(8));
-    let _ = state.world.insert_one(player, skills);
-    let _ = state.world.get::<&mut Technique>(technique).map(|mut t| {
-        t.uses = Some(vec![unarmed]);
-    });
+    state.give(player, skills);
+    let mut t = state
+        .part::<Technique>(technique)
+        .map(|t| (*t).clone())
+        .unwrap();
+    t.uses = Some(vec![unarmed]);
+    state.give(technique, t);
     goblin(&mut state, (2, 1));
 
     let (ready, _) = inspect(&state, player, technique).unwrap();
@@ -1214,7 +1209,7 @@ fn style(state: &mut GameState, level: u32, followed: bool) -> Entity {
     let dagger = state.blueprints.skills().id("Dagger").unwrap();
     let mut skills = crate::entity::Skills::default();
     skills.set(dagger, skill::xp_for(level));
-    let _ = state.world.insert_one(player, skills);
+    state.give(player, skills);
     let style = thing("knifework").with(crate::entity::Style {
         domains: vec![Domain::Martial],
         skill: dagger,
@@ -1234,17 +1229,20 @@ fn style(state: &mut GameState, level: u32, followed: bool) -> Entity {
 fn with_bonus(state: &mut GameState, technique: Entity, from_level: u32) {
     let dagger = state.blueprints.skills().id("Dagger").unwrap();
     let bleeding = state.blueprints.id("Bleeding").unwrap();
-    let _ = state.world.get::<&mut Technique>(technique).map(|mut t| {
-        t.bonuses.push(StyleBonus {
-            style: dagger,
-            from_level,
-            accuracy: 3,
-            damage_pct: 100,
-            recharge_pct: -40,
-            stamina_pct: 0,
-            riders: vec![Rider::Effect(bleeding)],
-        });
+    let mut t = state
+        .part::<Technique>(technique)
+        .map(|t| (*t).clone())
+        .unwrap();
+    t.bonuses.push(StyleBonus {
+        style: dagger,
+        from_level,
+        accuracy: 3,
+        damage_pct: 100,
+        recharge_pct: -40,
+        stamina_pct: 0,
+        riders: vec![Rider::Effect(bleeding)],
     });
+    state.give(technique, t);
 }
 
 #[test]
@@ -1260,7 +1258,7 @@ fn a_style_bonus_applies_only_while_following_from_its_level() {
         plain.recharge
     );
 
-    let _ = state.world.despawn(known);
+    state.drop_entity(known);
     style(&mut state, 2, true);
     assert_eq!(
         inspect(&state, player, technique).unwrap().0.recharge,
@@ -1283,9 +1281,12 @@ fn the_preview_shows_a_style_bonus_as_the_blow_lands_it() {
     let player = state.player;
     with_bonus(&mut state, technique, 0);
     // Only the numbers: a bleeding rider would tick into the damage.
-    let _ = state.world.get::<&mut Technique>(technique).map(|mut t| {
-        t.bonuses[0].riders.clear();
-    });
+    let mut t = state
+        .part::<Technique>(technique)
+        .map(|t| (*t).clone())
+        .unwrap();
+    t.bonuses[0].riders.clear();
+    state.give(technique, t);
     style(&mut state, 1, true);
     sure_hits(&mut state, player);
     let goblin = tough_goblin(&mut state, (3, 1));
@@ -1303,9 +1304,12 @@ fn the_preview_shows_a_style_bonus_as_the_blow_lands_it() {
 fn a_technique_of_a_style_is_refused_once_the_style_is_set_aside() {
     let (mut state, technique) = lunger();
     let dagger = state.blueprints.skills().id("Dagger").unwrap();
-    let _ = state.world.get::<&mut Technique>(technique).map(|mut t| {
-        t.requires.push(Need::Following(dagger));
-    });
+    let mut t = state
+        .part::<Technique>(technique)
+        .map(|t| (*t).clone())
+        .unwrap();
+    t.requires.push(Need::Following(dagger));
+    state.give(technique, t);
     goblin(&mut state, (3, 1));
     refused(
         &mut state,
@@ -1392,7 +1396,7 @@ fn the_next_step_of_a_form_is_boosted_only_right_after_the_one_before() {
     assert_eq!(inspect(&state, player, third).unwrap().0.mods.xp_pct, 100);
     perform(&mut state, third, (2, 1));
     // The last step ends the chain.
-    assert!(state.world.get::<&Performed>(player).is_err());
+    assert!(state.part::<Performed>(player).is_none());
 }
 
 #[test]
@@ -1432,7 +1436,7 @@ fn a_broken_chain_starts_the_openers_recharge_at_the_breaking_action() {
     take_turn(&mut state, PlayerAction::Wait);
     let spent = state.now.since(before);
     assert_eq!(left(&state, first), 500 - spent);
-    assert!(state.world.get::<&Performed>(state.player).is_err());
+    assert!(state.part::<Performed>(state.player).is_none());
 }
 
 #[test]
@@ -1441,7 +1445,7 @@ fn the_opener_is_not_ready_while_its_chain_is_open() {
     tough_goblin(&mut state, (2, 1));
     perform(&mut state, first, (2, 1));
     refused(&mut state, first, (2, 1), "Your step 1 is not ready.");
-    assert!(state.world.get::<&Performed>(state.player).is_ok());
+    assert!(state.part::<Performed>(state.player).is_some());
 }
 
 #[test]
@@ -1463,7 +1467,7 @@ fn a_creatures_chain_ends_with_its_next_other_action() {
         .speed(100)
         .make(&mut state);
     let [first, _, _] = steps_for(&mut state, walker);
-    let _ = state.world.insert_one(
+    state.give(
         walker,
         Performed {
             group: "form".to_string(),
@@ -1472,7 +1476,7 @@ fn a_creatures_chain_ends_with_its_next_other_action() {
         },
     );
     take_turn(&mut state, PlayerAction::Wait);
-    assert!(state.world.get::<&Performed>(walker).is_err());
+    assert!(state.part::<Performed>(walker).is_none());
     assert!(left(&state, first) > 0);
 }
 
@@ -1506,7 +1510,7 @@ fn the_same_inputs_run_a_form_the_same_way() {
     let run = || {
         let (mut state, steps) = form();
         let player = state.player;
-        let _ = state.world.remove_one::<crate::testkit::SureHits>(player);
+        state.forget::<crate::testkit::SureHits>(player);
         let goblin = tough_goblin(&mut state, (2, 1));
         for step in steps {
             perform(&mut state, step, (2, 1));
@@ -1563,10 +1567,7 @@ fn test_body() -> crate::entity::Body {
 fn spender(spends: Option<u32>) -> (GameState, Entity) {
     let (mut state, technique) = rider(Vec::new());
     if let Some(percent) = spends {
-        state
-            .world
-            .insert_one(technique, crate::entity::Spends(percent))
-            .unwrap();
+        state.give(technique, crate::entity::Spends(percent));
     }
     (state, technique)
 }
@@ -1617,16 +1618,12 @@ fn a_spends_smaller_than_the_openings_own_bonus_pays_the_bonus() {
 fn a_weapons_spend_is_for_a_bump_not_for_a_technique() {
     let (mut state, technique) = spender(None);
     let blade = state
-        .world
-        .query::<(Entity, &Weapon)>()
+        .select::<(Entity, &Weapon)>()
         .iter()
         .map(|(blade, _)| blade)
         .next()
         .unwrap();
-    state
-        .world
-        .insert_one(blade, crate::entity::Spends(100))
-        .unwrap();
+    state.give(blade, crate::entity::Spends(100));
     let (plain, _) = {
         let (mut closed, technique) = spender(None);
         spend_on(&mut closed, technique, false)
@@ -1779,7 +1776,7 @@ fn inspiration_can_bring_a_technique() {
     for skill in ["Melee", "Slash"] {
         skills.set(book.id(skill).unwrap(), skill::xp_for(3));
     }
-    let _ = state.world.insert_one(player, skills);
+    state.give(player, skills);
     crate::discovery::inspire(&mut state, player);
     assert!(knows(state.reads(), player, "cleave"));
     assert!(
@@ -1821,7 +1818,7 @@ fn mastery_adds_damage_per_level_of_the_blow() {
     {
         skills.set(skill, skill::xp_for(level + 5));
     }
-    let _ = state.world.insert_one(player, skills);
+    state.give(player, skills);
     let (higher, later) = pct(&state);
     assert_eq!(higher, level + 5);
     assert_eq!(later - at_first, 40, "8% for each of 5 levels");
@@ -1873,9 +1870,7 @@ fn a_kick_needs_feet() {
     let (mut state, kick) = kicker();
     let player = state.player;
     goblin(&mut state, (2, 1));
-    let _ = state
-        .world
-        .insert_one(player, crate::entity::Body(Vec::new()));
+    state.give(player, crate::entity::Body(Vec::new()));
     refused(&mut state, kick, (2, 1), "Your push kick needs feet.");
 }
 
@@ -1884,7 +1879,7 @@ fn a_kick_needs_feet() {
 fn parting(goblin: (i32, i32)) -> (GameState, Entity, Entity) {
     let mut state = real();
     let player = state.player;
-    let _ = state.world.insert_one(player, Position { x: 5, y: 5 });
+    state.give(player, Position { x: 5, y: 5 });
     let id = state.blueprints.id("PartingShot").unwrap();
     let shot = state
         .spawn(crate::spawn::Spawn::id(id).attached_to(player))
@@ -1900,8 +1895,7 @@ fn parting(goblin: (i32, i32)) -> (GameState, Entity, Entity) {
 
 fn arrows_held(state: &GameState) -> usize {
     state
-        .world
-        .query::<(&crate::entity::Ammo, Option<&Position>)>()
+        .select::<(&crate::entity::Ammo, Option<&Position>)>()
         .iter()
         .filter(|(_, position)| position.is_none())
         .count()
@@ -1959,7 +1953,7 @@ fn a_parting_shot_needs_room_behind_arrows_and_reach() {
     // The quiver goes, and its arrows with it.
     let player = state.player;
     for (item, _) in crate::equipment::equipped(state.reads(), player) {
-        if state.world.satisfies::<&crate::entity::Quiver>(item) {
+        if state.part::<crate::entity::Quiver>(item).is_some() {
             state.take_off(player, item);
             crate::holding::drop_with_holdings(&mut state, item);
         }
@@ -1993,7 +1987,7 @@ fn fencer(level: u32) -> (GameState, Entity, Entity) {
     let skill = state.blueprints.skills().id("Fencing").unwrap();
     let mut skills = crate::entity::Skills::default();
     skills.set(skill, skill::xp_for(level));
-    let _ = state.world.insert_one(player, skills);
+    state.give(player, skills);
     let goblin = tough_goblin(&mut state, (5, 5));
     (state, fencing, goblin)
 }
@@ -2080,7 +2074,7 @@ fn bow_dancer(level: u32) -> (GameState, Entity) {
         .map(|skills| (*skills).clone())
         .unwrap_or_default();
     skills.set(skill, skill::xp_for(level));
-    let _ = state.world.insert_one(player, skills);
+    state.give(player, skills);
     let goblin = thing("goblin")
         .at(2, 1)
         .health(1000)
@@ -2145,7 +2139,7 @@ fn bow_dancing_invents_the_push_kick_at_2_once() {
         .map(|skills| (*skills).clone())
         .unwrap();
     skills.set(dancing, skill::xp_for(2) - 1);
-    let _ = state.world.insert_one(player, skills);
+    state.give(player, skills);
     assert!(!knows(state.reads(), player, "push kick"));
     sure_hits(&mut state, player);
     let bash = [named(&state, "Melee"), named(&state, "Bow")];
@@ -2172,7 +2166,7 @@ fn a_bow_dancer_gathers_arrows_within_a_tile_with_any_action() {
         let far = arrow(&mut state, 3, 3);
         let before = arrows_held(&state);
         take_turn(&mut state, PlayerAction::Wait);
-        let on_floor = |e| state.world.satisfies::<&Position>(e);
+        let on_floor = |e| state.part::<Position>(e).is_some();
         assert!(on_floor(far), "two tiles off is out of reach");
         let said = state
             .log

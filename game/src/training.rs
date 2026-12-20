@@ -28,7 +28,7 @@ pub(crate) fn study(state: &mut GameState, actor: Entity, item: Entity) {
             .push(who.sentence("find", &format!("nothing to learn in {}", what.noun())));
         return;
     }
-    if !state.world.satisfies::<&Learner>(actor) {
+    if state.part::<Learner>(actor).is_none() {
         return;
     }
     let kind = state
@@ -73,7 +73,7 @@ pub(crate) fn study(state: &mut GameState, actor: Entity, item: Entity) {
             .log
             .push(who.sentence("read", "nothing you did not already know"));
     }
-    if state.world.satisfies::<&Crumbles>(item) {
+    if state.part::<Crumbles>(item).is_some() {
         state.log.push("It falls apart in your hands.".to_string());
         state.unstow(actor, item);
         crate::holding::drop_with_holdings(state, item);

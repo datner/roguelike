@@ -124,7 +124,9 @@ fn route(state: &mut GameState, command: Command) {
         Command::Pay(verb, cause) => {
             bracket_with::<_, crate::spell::PayRules>(state, verb, cause);
         }
-        Command::Perform(verb, cause) => bracket_via(state, verb, cause),
+        Command::Perform(verb, cause) => {
+            bracket_with::<_, crate::technique::PerformRules>(state, verb, cause);
+        }
         Command::FreeBlow(verb, cause) => {
             bracket_with::<_, crate::opportunity::FreeBlowRules>(state, verb, cause);
         }

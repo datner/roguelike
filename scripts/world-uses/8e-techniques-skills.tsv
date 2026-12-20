@@ -1,8 +1,1 @@
 # file	count: .world uses outside game/src/base/ for piece 8e-techniques-skills; lower a count as uses go, delete a line at 0 (units.sh)
-game/src/skill.rs	4
-game/src/spark.rs	1
-game/src/technique/perform.rs	3
-game/src/technique/ready.rs	2
-game/src/technique/tests.rs	53
-game/src/technique/view.rs	1
-game/src/training.rs	2

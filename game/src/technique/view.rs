@@ -3,7 +3,6 @@ use hecs::Entity;
 use crate::cost::TICKS_PER_TURN;
 use crate::entity::{Recharging, Shape, Technique};
 use crate::state::GameState;
-use crate::state::Reads;
 use crate::view::ItemRef;
 
 use super::ready::{bonus_applies, continues, inspect, steps_of};
@@ -57,8 +56,7 @@ pub struct StyleChange {
 /// What the player knows, in the order they learned it. A form of two steps
 /// or more is one row: the next step while its chain is open, else the opener.
 pub fn techniques(state: &GameState) -> Vec<TechniqueView> {
-    let world = &state.world;
-    known(Reads::of(world), state.player)
+    known(state.reads(), state.player)
         .iter()
         .filter_map(|&technique| {
             let combo = state
@@ -67,7 +65,7 @@ pub fn techniques(state: &GameState) -> Vec<TechniqueView> {
             // For a form: its steps, the opener whose recharge the row shows.
             let form = combo
                 .as_ref()
-                .map(|combo| steps_of(Reads::of(world), state.player, &combo.group))
+                .map(|combo| steps_of(state.reads(), state.player, &combo.group))
                 .filter(|steps| steps.len() > 1);
             let mut recharging_of = technique;
             let mut step = None;
@@ -89,8 +87,8 @@ pub fn techniques(state: &GameState) -> Vec<TechniqueView> {
                 .map_or(0, |recharging| recharging.0.end().since(state.now));
             let (low, high) = ready.strike.range();
             Some(TechniqueView {
-                technique: ItemRef::of(Reads::of(world), technique)?,
-                name: name(Reads::of(world), technique),
+                technique: ItemRef::of(state.reads(), technique)?,
+                name: name(state.reads(), technique),
                 reach: ready.reach,
                 shape: ready.area.map(|area| area.shape),
                 damage: (ready.mods.scale(low), ready.mods.scale(high)),
@@ -108,7 +106,7 @@ pub fn techniques(state: &GameState) -> Vec<TechniqueView> {
                     .map(|data| {
                         data.bonuses
                             .iter()
-                            .filter(|bonus| bonus_applies(Reads::of(world), state.player, bonus))
+                            .filter(|bonus| bonus_applies(state.reads(), state.player, bonus))
                             .filter_map(|bonus| {
                                 let style = state.blueprints.skills().get(bonus.style)?;
                                 Some(StyleChange {

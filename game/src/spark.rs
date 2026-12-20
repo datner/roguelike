@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::blueprint::{BlueprintError, Blueprints};
 use crate::discovery::{self, DiscoveryDef, Grant, Granted, Requirement};
-use crate::entity::{Dozing, Hostile, Position, Sparks, SpawnSeq};
+use crate::entity::{Dozing, Hostile, Position, Sparks};
 use crate::skill::{Domain, SkillId};
 use crate::state::GameState;
 
@@ -271,16 +271,18 @@ fn holds(state: &GameState, learner: Entity, gift: &Gift) -> bool {
 /// The strongest-rated awake hostile `learner`'s world shows (as
 /// `rating::faced` counts them); ties go to the earliest spawned.
 fn strongest(state: &GameState, learner: Entity) -> Option<Entity> {
-    let seen: Vec<(Entity, u64)> = state
-        .world
-        .query::<(Entity, &Position, Option<&SpawnSeq>)>()
+    // `select` yields in `SpawnSeq` order, so the index is the spawn order.
+    let seen: Vec<(Entity, usize)> = state
+        .select::<(Entity, &Position)>()
         .with::<&Hostile>()
         .without::<&Dozing>()
         .iter()
-        .filter(|&(creature, pos, _)| {
+        .filter(|&(creature, pos)| {
             creature != learner && state.memory.visible.get(pos.x, pos.y) == Some(&true)
         })
-        .map(|(creature, _, seq)| (creature, seq.map_or(u64::MAX, |seq| seq.0)))
+        .map(|(creature, _)| creature)
+        .enumerate()
+        .map(|(seq, creature)| (creature, seq))
         .collect();
     seen.into_iter()
         .map(|(creature, seq)| {

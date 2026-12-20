@@ -1,6 +1,7 @@
 use hecs::Entity;
 
-use crate::action::{Action, Asked, Cause, How, On, Reach, Verb};
+use crate::action::{Action, Asked, Cause, How, On, Reach, Rules, Verb};
+use crate::base::resolve::{Mutate, Resolve};
 use crate::combat::{self, Outcome};
 use crate::command::Command;
 use crate::entity::{Position, Stamina, Telegraph, WindUp};
@@ -43,6 +44,12 @@ impl Verb for Perform {
         [Some(self.actor), Some(self.technique)]
     }
 
+    fn cost(&self, _state: &GameState) -> Option<i64> {
+        Some(crate::cost::PERFORM)
+    }
+
+    fn ask(&self, _state: &GameState) {}
+
     /// Its footprint finds what it strikes; its skills are its blows' own
     /// (`Strike::how_in`), named when each strikes.
     fn how(&self, state: &GameState) -> How {
@@ -58,12 +65,6 @@ impl Verb for Perform {
             ..How::default()
         }
     }
-
-    fn cost(&self, _state: &GameState) -> Option<i64> {
-        Some(crate::cost::PERFORM)
-    }
-
-    fn ask(&self, _state: &GameState) {}
 
     /// What `refusal` finds: the technique isn't ready, or can't be aimed
     /// there. A shot's own refusal (`ranged`, no reasons yet) is `not_ready`.
@@ -83,10 +84,6 @@ impl Verb for Perform {
             .filter(|ready| ready.loose)
             .map(|_| crate::opportunity::Provoked::Shot)
     }
-
-    fn act(self, state: &mut GameState, action: &Action, _asked: Asked<()>) {
-        perform(state, action, self);
-    }
 }
 
 impl From<Perform> for Command {
@@ -95,9 +92,51 @@ impl From<Perform> for Command {
     }
 }
 
+/// `Perform`'s rules (game-split 8e): the Do over `Resolve`; the rest stay the verb's own, which
+/// `preview` and `ai` still read.
+pub(crate) struct PerformRules;
+
+impl Rules<Perform> for PerformRules {
+    fn on(verb: &Perform, state: &GameState) -> On {
+        verb.on(state)
+    }
+    fn how(verb: &Perform, state: &GameState) -> How {
+        verb.how(state)
+    }
+    fn cost(verb: &Perform, state: &GameState) -> Option<i64> {
+        verb.cost(state)
+    }
+    fn ask(verb: &Perform, state: &GameState) {
+        verb.ask(state);
+    }
+    fn settle(_verb: &Perform, _state: &GameState, _ask: ()) {}
+    fn unreachable(
+        verb: &Perform,
+        state: &GameState,
+        action: &Action,
+        ask: &(),
+    ) -> Option<ReasonId> {
+        verb.unreachable(state, action, ask)
+    }
+    fn provokes(
+        verb: &Perform,
+        state: &GameState,
+        ask: &(),
+    ) -> Option<crate::opportunity::Provoked> {
+        verb.provokes(state, ask)
+    }
+
+    fn act(verb: Perform, r: &mut Resolve<'_>, action: &Action, _asked: Asked<()>) {
+        perform(r, action, verb);
+    }
+}
+
 /// `Perform`'s Do: pays, moves the performer if it dashes, strikes, and
 /// starts the recharge.
-fn perform(state: &mut GameState, action: &Action, verb: Perform) {
+fn perform(r: &mut Resolve<'_>, action: &Action, verb: Perform) {
+    let state = r.state();
+    let now = state.now;
+    let player = state.player;
     let Perform {
         actor,
         technique,
@@ -112,33 +151,37 @@ fn perform(state: &mut GameState, action: &Action, verb: Perform) {
     if ready.stamina > 0
         && let Some((pool, rates)) = stamina(state, actor)
     {
-        let spent = pool.spend(ready.stamina, rates, state.now);
-        state.give(actor, Stamina(spent));
+        let spent = pool.spend(ready.stamina, rates, now);
+        r.give(actor, Stamina(spent));
     }
     // A step of a form recharges nothing itself: the opener recharges when
     // the chain ends (`close_chain`).
     if let Some(performed) = ready.performed.clone() {
         let group = performed.group.clone();
         let step = performed.step;
-        state.give(actor, performed);
-        if !steps_of(state.reads(), actor, &group)
+        r.give(actor, performed);
+        if !steps_of(r.reads(), actor, &group)
             .iter()
             .any(|&(other, _)| other > step)
         {
-            close_chain(state, actor, &group);
+            close_chain(r.state_mut(), actor, &group);
         }
     } else if ready.recharge > 0 {
-        state
-            .commands
-            .push_back(Command::from(crate::verbs::Recharge {
-                spell: technique,
-                duration: ready.recharge,
-            }));
+        r.push(Command::from(crate::verbs::Recharge {
+            spell: technique,
+            duration: ready.recharge,
+        }));
     }
-    crate::command::relocate(state, actor, footprint.stand, crate::fx::Moved::Leapt);
-    if actor == state.player && ranged::position(state, actor) != Some(at) {
-        state.commands.push_back(Command::FindItems(actor));
+    crate::command::relocate(
+        r.state_mut(),
+        actor,
+        footprint.stand,
+        crate::fx::Moved::Leapt,
+    );
+    if actor == player && ranged::position(r.state(), actor) != Some(at) {
+        r.push(Command::FindItems(actor));
     }
+    let state = r.state();
     if let Some(wind_up) = state.part::<WindUp>(technique).map(|w| *w) {
         let tiles = if footprint.area.is_empty() {
             footprint
@@ -149,13 +192,13 @@ fn perform(state: &mut GameState, action: &Action, verb: Perform) {
         } else {
             footprint.area.clone()
         };
-        wind(state, actor, technique, tiles, wind_up);
+        wind(r, actor, technique, tiles, wind_up);
         return;
     }
     if ready.loose {
         // The shot logs, lands, breaks and trains as a plain shot does.
         if let Ok(shot) = fired(state, actor, &ready, footprint.stand) {
-            ranged::launch(state, actor, shot, at);
+            ranged::launch(r.state_mut(), actor, shot, at);
         }
         return;
     }
@@ -176,12 +219,12 @@ fn perform(state: &mut GameState, action: &Action, verb: Perform) {
         _ => String::new(),
     };
     let message = Subject::of(state.reads(), actor).sentence(&verb, &aimed);
-    state.log.push(message);
+    r.beside().log.push(message);
     if ready.reach == 0 {
         // Done to oneself: its effects fall on the performer, with no blow.
         for rider in &ready.riders {
             if let crate::entity::Rider::Effect(blueprint) = *rider {
-                state.commands.push_back(
+                r.push(
                     crate::verbs::ApplyEffect {
                         target: actor,
                         blueprint,
@@ -202,13 +245,13 @@ fn perform(state: &mut GameState, action: &Action, verb: Perform) {
         let cause = Some(Cause::Consequence(action.id));
         let via = Some(technique);
         let outcome = if one {
-            crate::command::shaped_blow(state, actor, target, &ready.mods, via, cause)
+            crate::command::shaped_blow(r.state_mut(), actor, target, &ready.mods, via, cause)
         } else {
-            combat::blow(state, actor, target, &ready.mods, via, cause)
+            combat::blow(r.state_mut(), actor, target, &ready.mods, via, cause)
         };
         if outcome == Some(Outcome::Hit) {
             for rider in &ready.riders {
-                state.commands.push_back(
+                r.push(
                     Ride {
                         actor,
                         target,
@@ -224,14 +267,14 @@ fn perform(state: &mut GameState, action: &Action, verb: Perform) {
 /// Winds `technique` up: a `Telegraph` effect on `actor` marking `tiles`,
 /// which lands when it expires (`land`).
 fn wind(
-    state: &mut GameState,
+    r: &mut Resolve<'_>,
     actor: Entity,
     technique: Entity,
     tiles: Vec<(i32, i32)>,
     wind_up: WindUp,
 ) {
     let timed = crate::entity::Timed {
-        start: state.now,
+        start: r.state().now,
         duration: wind_up.ticks,
     };
     let spawn = crate::spawn::Spawn::blueprint("Telegraph")
@@ -239,19 +282,20 @@ fn wind(
         .with(crate::entity::EffectTarget(actor))
         .with(Telegraph { technique, tiles })
         .attached_to(actor);
-    match state.spawn(spawn) {
+    match r.spawn(spawn) {
         Ok(telegraph) => {
-            let what = name(state.reads(), technique);
-            let message =
-                Subject::of(state.reads(), actor).sentence("wind", &format!("up a {what}"));
-            state.log.push(message);
-            crate::effect::schedule_expiry(state, telegraph);
+            let what = name(r.reads(), technique);
+            let message = Subject::of(r.reads(), actor).sentence("wind", &format!("up a {what}"));
+            r.beside().log.push(message);
+            crate::effect::schedule_expiry(r.state_mut(), telegraph);
         }
         Err(err) => {
             // Content is checked at load: a spawn of a named blueprint failing
             // here is a bug, said quietly to the player and loudly to tests.
             debug_assert!(false, "the Telegraph blueprint exists: {err}");
-            state.log.push("The wind-up comes to nothing.".to_string());
+            r.beside()
+                .log
+                .push("The wind-up comes to nothing.".to_string());
         }
     }
 }
@@ -265,7 +309,7 @@ pub(crate) fn land(
     telegraph: &Telegraph,
     cause: Option<Cause>,
 ) {
-    if state.world.satisfies::<&crate::entity::Dead>(actor) {
+    if state.part::<crate::entity::Dead>(actor).is_some() {
         return;
     }
     let Ok((ready, _)) = inspect(state, actor, telegraph.technique) else {
@@ -279,19 +323,18 @@ pub(crate) fn land(
         );
     let message = Subject::of(state.reads(), actor).sentence(&verb, "");
     state.log.push(message);
-    let mut struck: Vec<(crate::entity::SpawnSeq, Entity)> = state
-        .world
-        .query::<(Entity, &Position, &crate::entity::SpawnSeq)>()
+    // `select` yields in `SpawnSeq` order, so the blows land in spawn order.
+    let struck: Vec<Entity> = state
+        .select::<(Entity, &Position)>()
         .with::<&crate::entity::Health>()
         .without::<&crate::entity::Dead>()
         .iter()
-        .filter(|&(other, pos, _)| {
+        .filter(|&(other, pos)| {
             telegraph.tiles.contains(&(pos.x, pos.y)) && side::enemies(state.reads(), actor, other)
         })
-        .map(|(other, _, seq)| (*seq, other))
+        .map(|(other, _)| other)
         .collect();
-    struck.sort();
-    for (_, target) in struck {
+    for target in struck {
         if combat::blow(
             state,
             actor,
@@ -339,10 +382,10 @@ pub(crate) fn stagger(state: &mut GameState, target: Entity) -> bool {
 
 /// Every tile a wind-up in view will strike, for drawing.
 pub(crate) fn telegraphed(state: &GameState) -> Vec<(i32, i32)> {
-    let mut query = state.world.query::<&Telegraph>();
-    query
+    state
+        .select::<&Telegraph>()
         .iter()
-        .flat_map(|telegraph| telegraph.tiles.iter().copied())
+        .flat_map(|telegraph| telegraph.tiles.clone())
         .filter(|&(x, y)| state.memory.visible.get(x, y) == Some(&true))
         .collect()
 }
