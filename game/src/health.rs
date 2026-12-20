@@ -163,8 +163,7 @@ pub(crate) fn hurt(r: &mut Resolve<'_>, target: Entity, cause: DamageCause, deal
             .max(1);
         let share = u32::try_from(i64::from(dealt) * 100 / i64::from(max)).unwrap_or(0);
         let xp = skill::BASE_XP * (10 + share) / 10;
-        // `skill` is piece 8e's: it takes the state until that piece converts it.
-        skill::train(r.state_mut(), target, &tempered, source, xp);
+        skill::train_resolve(r, target, &tempered, source, xp);
     }
     refresh(r, target);
 }

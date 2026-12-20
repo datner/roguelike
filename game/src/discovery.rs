@@ -5,6 +5,7 @@
 use hecs::Entity;
 use serde::{Deserialize, Serialize};
 
+use crate::base::resolve::{Mutate, Resolve};
 use crate::blueprint::{BlueprintError, BlueprintId, Blueprints, ComponentDef};
 use crate::entity::{Discovered, Proficiency, Revealed};
 use crate::grammar::Subject;
@@ -222,6 +223,77 @@ pub(crate) fn holds(state: &GameState, learner: Entity, granted: &Granted) -> bo
         .into_iter()
         .chain(holding::attached(state.reads(), learner))
         .any(made)
+}
+
+/// `inspire` through an applier's mutation capability.
+pub(crate) fn inspire_resolve(r: &mut Resolve<'_>, learner: Entity) {
+    let mut discovered = made(r.state(), learner);
+    let new: Vec<(String, Granted)> = r
+        .state()
+        .blueprints
+        .discoveries()
+        .iter()
+        .filter(|d| !discovered.contains(&d.name))
+        .filter(|d| d.requires.iter().all(|&req| met(r.state(), learner, req)))
+        .filter(|d| d.phase.as_ref().is_none_or(|key| in_phase(r.state(), key)))
+        .map(|d| (d.name.clone(), d.grants.clone()))
+        .collect();
+    for (name, granted) in new {
+        // Held already (a technique from a manual, a style from an origin)
+        // still counts as made.
+        if !holds(r.state(), learner, &granted) {
+            bestow_resolve(r, learner, &name, granted);
+        }
+        discovered.push(name);
+    }
+    discovered.sort();
+    r.give(learner, Discovered(discovered));
+}
+
+fn fire_resolve(r: &mut Resolve<'_>, trigger: crate::hint::Trigger) {
+    let fresh = crate::hint::fresh(r.state(), trigger);
+    let beside = r.beside();
+    crate::hint::keep(beside.log, beside.kept, fresh);
+}
+
+/// `bestow` through an applier's mutation capability.
+pub(crate) fn bestow_resolve(r: &mut Resolve<'_>, learner: Entity, name: &str, granted: Granted) {
+    let (grants, carried) = match granted {
+        Granted::Blueprint { id, carried } => (id, carried),
+        Granted::Recipe(recipe) => {
+            crate::craft::learn_resolve(r, learner, &recipe);
+            let message = Subject::of(r.reads(), learner).sentence("discover", name);
+            r.beside()
+                .log
+                .push_kind(format!("Inspiration. {message}"), LineKind::Growth);
+            if learner == r.state().player {
+                fire_resolve(r, crate::hint::Trigger::Discovery);
+            }
+            return;
+        }
+    };
+    let spawn = Spawn::id(grants);
+    let spawn = if carried {
+        spawn.carried_by(learner)
+    } else {
+        spawn.attached_to(learner)
+    };
+    let Ok(made) = r.spawn(spawn) else {
+        return;
+    };
+    let message = Subject::of(r.reads(), learner).sentence("discover", name);
+    r.beside()
+        .log
+        .push_kind(format!("Inspiration. {message}"), LineKind::Growth);
+    if learner == r.state().player {
+        fire_resolve(r, crate::hint::Trigger::Discovery);
+        if r.reads()
+            .entity(made)
+            .is_some_and(|view| view.satisfies::<&Proficiency>())
+        {
+            fire_resolve(r, crate::hint::Trigger::Proficiency);
+        }
+    }
 }
 
 /// Gives `learner` what `granted` names, under `name` in the log: a recipe

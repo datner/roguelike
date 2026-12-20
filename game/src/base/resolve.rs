@@ -32,6 +32,8 @@ pub(crate) trait Mutate {
     fn reads(&self) -> Reads<'_>;
     /// The skill book, which an owner verb reads (`health::refresh`'s Toughness).
     fn skills(&self) -> &SkillBook;
+    /// The fields an applier writes besides parts, as one split borrow.
+    fn beside(&mut self) -> Beside<'_>;
     /// `entity`'s parts as the shape `Q` names (`&mut Health`, or a `#[derive(hecs::Query)]`
     /// struct when a rule touches more than one), `None` when it is gone or lacks a required
     /// one. Plain references: no guard, no run-time borrow check. Only a part's owner module
@@ -112,6 +114,9 @@ impl Mutate for GameState {
     fn skills(&self) -> &SkillBook {
         self.blueprints.skills()
     }
+    fn beside(&mut self) -> Beside<'_> {
+        self.beside()
+    }
     fn parts<Q: Query>(&mut self, entity: Entity) -> Option<Q::Item<'_>> {
         self.world.query_one_mut::<Q>(entity).ok()
     }
@@ -163,6 +168,9 @@ macro_rules! mutate_via_state {
             }
             fn skills(&self) -> &SkillBook {
                 self.state.blueprints.skills()
+            }
+            fn beside(&mut self) -> Beside<'_> {
+                self.state.beside()
             }
             fn parts<Q: Query>(&mut self, entity: Entity) -> Option<Q::Item<'_>> {
                 Mutate::parts::<Q>(&mut *self.state, entity)

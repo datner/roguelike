@@ -9,6 +9,7 @@ use hecs::Entity;
 use serde::{Deserialize, Serialize};
 
 use crate::action::{Action, Done, Exit, On, Verb, VerbId};
+use crate::base::resolve::{Mutate, Resolve};
 use crate::blueprint::BlueprintId;
 use crate::blueprint::Blueprints;
 use crate::combat::{self, Outcome};
@@ -264,6 +265,55 @@ fn riposte(
         ctx.out.react(Command::Strike(back, None));
     }
     ControlFlow::Continue(ev)
+}
+
+/// `invent` through an applier's mutation capability. Blueprint nouns are
+/// resolved before the first spawn, so no blueprint borrow crosses a mutation.
+pub(crate) fn invent_resolve(r: &mut Resolve<'_>, learner: Entity) {
+    let inventions: Vec<(String, BlueprintId, String)> = {
+        let state = r.state();
+        followed(state.reads(), learner)
+            .into_iter()
+            .filter_map(|thing| {
+                let style = state.part::<Style>(thing)?;
+                let level = skill::level(skill::xp(state.reads(), learner, style.skill));
+                let name = state
+                    .part::<crate::entity::Name>(thing)
+                    .map_or_else(|| "your style".to_string(), |name| name.0.clone());
+                Some(
+                    style
+                        .invents
+                        .iter()
+                        .filter(|&&(at, _)| level >= at)
+                        .filter_map(|&(_, id)| {
+                            let noun = state
+                                .blueprints
+                                .by_id(id)
+                                .and_then(|bp| bp.noun())?
+                                .to_string();
+                            Some((name.clone(), id, noun))
+                        })
+                        .collect::<Vec<_>>(),
+                )
+            })
+            .flatten()
+            .collect()
+    };
+    for (style, id, noun) in inventions {
+        if crate::technique::knows(r.reads(), learner, &noun)
+            || r.spawn(Spawn::id(id).attached_to(learner)).is_err()
+        {
+            continue;
+        }
+        let whom = Subject::of(r.reads(), learner);
+        r.beside().log.push_kind(
+            capitalize(&format!(
+                "{style} teaches {} something new: the {noun}.",
+                whom.noun()
+            )),
+            crate::state::LineKind::Growth,
+        );
+    }
 }
 
 /// Each followed style whose skill has reached the level of one of its

@@ -171,15 +171,17 @@ pub fn take_fx(state: &mut GameState) -> Vec<Fx> {
 
 /// Records an effect at `entity`'s tile, if the player sees it: the
 /// effects show no more than the log and the map do.
-pub(crate) fn at(state: &mut GameState, entity: Entity, fx: impl FnOnce((i32, i32)) -> Fx) {
-    let Some(at) = state
+pub(crate) fn at(on: &mut impl Mutate, entity: Entity, fx: impl FnOnce((i32, i32)) -> Fx) {
+    let Some(at) = on
+        .reads()
         .part::<Position>(entity)
         .map(|position| (position.x, position.y))
     else {
         return;
     };
-    if state.memory.visible.get(at.0, at.1) == Some(&true) {
-        state.fx.push(fx(at));
+    let beside = on.beside();
+    if beside.memory.visible.get(at.0, at.1) == Some(&true) {
+        beside.fx.push(fx(at));
     }
 }
 
@@ -189,13 +191,7 @@ pub(crate) fn at_resolve(
     entity: Entity,
     fx: impl FnOnce((i32, i32)) -> Fx,
 ) {
-    let Some(at) = r.reads().part::<Position>(entity).map(|p| (p.x, p.y)) else {
-        return;
-    };
-    let beside = r.beside();
-    if beside.memory.visible.get(at.0, at.1) == Some(&true) {
-        beside.fx.push(fx(at));
-    }
+    at(r, entity, fx)
 }
 
 /// Whether the player sees `tile`.

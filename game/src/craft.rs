@@ -8,7 +8,7 @@ use rand::RngExt;
 use serde::Deserialize;
 
 use crate::action::{Action, Asked, How, On, Rules, Verb};
-use crate::base::resolve::Resolve;
+use crate::base::resolve::{Mutate, Resolve};
 use crate::blueprint::{BlueprintError, BlueprintId, ComponentDef};
 use crate::entity::{
     Armor, DamageTypeId, Focus, Found, Made, Material, Name, OnHit, OnHitEntry, Position,
@@ -507,6 +507,23 @@ pub fn recipe(
         slots,
         blocked: ready.err(),
     })
+}
+
+/// `learn` through an applier's mutation capability.
+pub(crate) fn learn_resolve(r: &mut Resolve<'_>, learner: Entity, recipe: &str) {
+    let mut known = r
+        .reads()
+        .part::<Recipes>(learner)
+        .map(|known| (*known).clone())
+        .unwrap_or_default();
+    if known.0.iter().any(|name| name == recipe) {
+        return;
+    }
+    known.0.push(recipe.to_string());
+    r.give(learner, known);
+    let message = Subject::of(r.reads(), learner)
+        .sentence("learn", &format!("to make {}", recipe.to_lowercase()));
+    r.beside().log.push(message);
 }
 
 /// `learner` comes to know `recipe`, by name, unless it already does.

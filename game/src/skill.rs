@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 use hecs::Entity;
 use serde::{Deserialize, Serialize};
 
+use crate::base::resolve::{Mutate, Resolve};
 use crate::blueprint::BlueprintError;
 use crate::combat::{CERTAIN, Dice, Odds, Outcome};
 use crate::damage_type::DamageTypeTable;
@@ -479,6 +480,58 @@ pub(crate) fn start(builder: &hecs::EntityBuilder) -> Option<Spark> {
 /// `learner` used `skills` against `subject`: each gains `base` XP, less the
 /// more often it has been used against that kind of thing (by name). Logs
 /// each level gained. Does nothing for creatures without `Learner`.
+pub(crate) fn train_resolve(
+    r: &mut Resolve<'_>,
+    learner: Entity,
+    skills: &[SkillId],
+    subject: Entity,
+    base: u32,
+) {
+    if r.reads()
+        .entity(learner)
+        .is_none_or(|view| !view.has::<Learner>())
+    {
+        return;
+    }
+    let mut skills = skills.to_vec();
+    skills.extend(crate::style::following(
+        r.reads(),
+        r.skills(),
+        learner,
+        &skills,
+    ));
+    skills.sort();
+    skills.dedup();
+    let thriving: Vec<(SkillId, u32)> = skills
+        .iter()
+        .map(|&skill| (skill, crate::style::thriving(r.state(), learner, skill)))
+        .collect();
+    let attunement = crate::phase::attuning(r.state());
+    let mut defs: Vec<(SkillId, String, u32)> = skills
+        .iter()
+        .filter_map(|&skill| {
+            let def = r.skills().get(skill)?;
+            Some((skill, def.name.to_lowercase(), def.weight))
+        })
+        .collect();
+    if let Some(attunement) = attunement
+        && let Some(def) = r.skills().get(attunement)
+    {
+        defs.push((attunement, def.name.to_lowercase(), def.weight));
+    }
+    let player = r.state().player;
+    let gains = grow_prepared(r, learner, subject, base, &skills, &thriving, attunement);
+    gain_prepared(r, learner, &gains, &defs, player);
+    // Only uses with stakes reach here, so only they charge a spark or
+    // invent or inspire.
+    charge_resolve(r, learner, &gains, odds(r.state(), learner));
+    crate::style::invent_resolve(r, learner);
+    crate::discovery::inspire_resolve(r, learner);
+}
+
+/// `learner` used `skills` against `subject`: each gains `base` XP, less the
+/// more often it has been used against that kind of thing (by name). Logs
+/// each level gained. Does nothing for creatures without `Learner`.
 pub(crate) fn train(
     state: &mut GameState,
     learner: Entity,
@@ -522,6 +575,10 @@ pub(crate) fn grow(
     ));
     skills.sort();
     skills.dedup();
+    let thriving: Vec<(SkillId, u32)> = skills
+        .iter()
+        .map(|&skill| (skill, crate::style::thriving(state, learner, skill)))
+        .collect();
     let kind = state
         .part::<Name>(subject)
         .map_or_else(|| "something".to_string(), |name| name.0.clone());
@@ -533,8 +590,10 @@ pub(crate) fn grow(
             .unwrap_or_default();
         for &skill in &skills {
             let uses = familiarity.uses(skill, &kind);
-            // A followed style thriving in the dive's phase grows faster.
-            let more = crate::style::thriving(state, learner, skill);
+            let more = thriving
+                .iter()
+                .find(|&&(at, _)| at == skill)
+                .map_or(0, |&(_, pct)| pct);
             gains.push((skill, base * DECAY / (DECAY + uses) * (100 + more) / 100));
             familiarity.count(skill, &kind);
         }
@@ -547,6 +606,41 @@ pub(crate) fn grow(
         gains.push((attunement, base / ATTUNE_SHARE));
     }
     gain(state, learner, &gains);
+    gains
+}
+
+fn grow_prepared(
+    on: &mut impl Mutate,
+    learner: Entity,
+    subject: Entity,
+    base: u32,
+    skills: &[SkillId],
+    thriving: &[(SkillId, u32)],
+    attunement: Option<SkillId>,
+) -> Vec<(SkillId, u32)> {
+    let kind = on
+        .reads()
+        .part::<Name>(subject)
+        .map_or_else(|| "something".to_string(), |name| name.0.clone());
+    let mut gains = Vec::with_capacity(skills.len());
+    let mut familiarity = on
+        .reads()
+        .part::<Familiarity>(learner)
+        .map(|f| (*f).clone())
+        .unwrap_or_default();
+    for &skill in skills {
+        let uses = familiarity.uses(skill, &kind);
+        let more = thriving
+            .iter()
+            .find(|&&(at, _)| at == skill)
+            .map_or(0, |&(_, pct)| pct);
+        gains.push((skill, base * DECAY / (DECAY + uses) * (100 + more) / 100));
+        familiarity.count(skill, &kind);
+    }
+    on.give(learner, familiarity);
+    if let Some(attunement) = attunement {
+        gains.push((attunement, base / ATTUNE_SHARE));
+    }
     gains
 }
 
@@ -599,6 +693,48 @@ fn charge(state: &mut GameState, learner: Entity, gains: &[(SkillId, u32)]) {
     }
 }
 
+fn charge_resolve(r: &mut Resolve<'_>, learner: Entity, gains: &[(SkillId, u32)], odds: u32) {
+    use rand::RngExt;
+    let Some(mut spark) = r
+        .reads()
+        .part::<Spark>(learner)
+        .map(|spark| (*spark).clone())
+    else {
+        return;
+    };
+    let book = r.skills();
+    let adds: Vec<(Domain, u32)> = gains
+        .iter()
+        .filter_map(|&(skill, xp)| {
+            let def = book.get(skill)?;
+            Some((def.domain, xp * odds / 10_000))
+        })
+        .filter(|&(_, add)| add > 0)
+        .collect();
+    for (domain, add) in adds {
+        spark.charge = spark.charge.saturating_add(add);
+        match spark.by_domain.iter_mut().find(|(at, _)| *at == domain) {
+            Some((_, share)) => *share = share.saturating_add(add),
+            None => spark.by_domain.push((domain, add)),
+        }
+    }
+    let fired = match spark.charge >= spark.threshold {
+        true => {
+            spark.charge -= spark.threshold;
+            spark.fired += 1;
+            spark.threshold = r.beside().rngs.spark.random_range(SPARK_BAND);
+            let fired = lead(&spark.by_domain);
+            spark.by_domain.clear();
+            fired
+        }
+        false => None,
+    };
+    r.give(learner, spark);
+    if let Some(domain) = fired {
+        r.push(crate::command::Command::Spark { learner, domain });
+    }
+}
+
 /// The odds of the moment in basis points: every awake hostile `learner`'s
 /// world shows, summed, against its own rating, clamped to the meter's band
 /// (docs/plans/sparks.md, Decisions).
@@ -629,7 +765,25 @@ fn next_threshold(state: &mut GameState) -> u32 {
 /// gained. The bare gain: no repetition, no styles, no inspiration. Lessons
 /// and lessons use it directly; `train` adds those for uses with stakes.
 pub(crate) fn gain(state: &mut GameState, learner: Entity, gains: &[(SkillId, u32)]) {
-    let mut learned = state
+    let defs: Vec<(SkillId, String, u32)> = gains
+        .iter()
+        .filter_map(|&(skill, _)| {
+            let def = state.blueprints.skills().get(skill)?;
+            Some((skill, def.name.to_lowercase(), def.weight))
+        })
+        .collect();
+    gain_prepared(state, learner, gains, &defs, state.player);
+}
+
+fn gain_prepared(
+    on: &mut impl Mutate,
+    learner: Entity,
+    gains: &[(SkillId, u32)],
+    defs: &[(SkillId, String, u32)],
+    player: Entity,
+) {
+    let mut learned = on
+        .reads()
         .part::<Skills>(learner)
         .map(|s| (*s).clone())
         .unwrap_or_default();
@@ -642,22 +796,22 @@ pub(crate) fn gain(state: &mut GameState, learner: Entity, gains: &[(SkillId, u3
             risen.push((skill, level(after)));
         }
     }
-    state.give(learner, learned);
+    on.give(learner, learned);
 
-    let whose = Subject::of(state.reads(), learner).possessive();
+    let whose = Subject::of(on.reads(), learner).possessive();
     for (skill, level) in risen {
-        let Some(def) = state.blueprints.skills().get(skill) else {
+        let Some((_, name, weight)) = defs.iter().find(|&&(at, _, _)| at == skill) else {
             continue;
         };
-        let name = def.name.to_lowercase();
-        state.log.push_kind(
+        let name = name.clone();
+        on.beside().log.push_kind(
             capitalize(&format!("{whose} {name} skill rises to {level}.")),
             crate::state::LineKind::Growth,
         );
         // A weightless skill is a tag (the short bow) the Skills view hides:
         // its rise stays in the log but never rises over the map.
-        if learner == state.player && def.weight > 0 {
-            crate::fx::at(state, learner, |at| crate::fx::Fx::Grew {
+        if learner == player && *weight > 0 {
+            crate::fx::at(on, learner, |at| crate::fx::Fx::Grew {
                 at,
                 skill: name,
                 level,
