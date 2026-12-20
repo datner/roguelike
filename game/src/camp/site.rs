@@ -360,17 +360,15 @@ pub(crate) mod tests {
         dungeon: &str,
         records: &[crate::legacy::Record],
     ) -> crate::state::GameState {
-        let state = crate::state::GameState::new_in_lineage(3, blueprints, None, records).unwrap();
+        let mut state =
+            crate::state::GameState::new_in_lineage(3, blueprints, None, records).unwrap();
         let (x, y) = state
             .blueprints
             .camp()
             .and_then(|camp| camp.entrances.iter().find(|(_, d)| d == dungeon))
             .map(|(at, _)| *at)
             .expect("the camp has that entrance");
-        *state
-            .world
-            .get::<&mut crate::entity::Position>(state.player)
-            .unwrap() = crate::entity::Position { x, y };
+        state.give(state.player, crate::entity::Position { x, y });
         state
     }
 
@@ -445,13 +443,13 @@ pub(crate) mod tests {
                 .flat_map(|y| (0..state.map.width).map(move |x| (x, y)))
                 .find(|&(x, y)| state.map.get(x, y) == Some(&crate::map::Tile::StairsDown))
                 .expect("stairs down");
-            *state
-                .world
-                .get::<&mut crate::entity::Position>(state.player)
-                .unwrap() = crate::entity::Position {
-                x: stairs.0,
-                y: stairs.1,
-            };
+            state.give(
+                state.player,
+                crate::entity::Position {
+                    x: stairs.0,
+                    y: stairs.1,
+                },
+            );
             crate::time::take_turn(&mut state, PlayerAction::Descend);
         };
         let seen = |state: &crate::state::GameState| {
@@ -462,13 +460,13 @@ pub(crate) mod tests {
                 .count()
         };
         assert_eq!(seen(&state), 0, "the hint waits for the sign");
-        *state
-            .world
-            .get::<&mut crate::entity::Position>(state.player)
-            .unwrap() = crate::entity::Position {
-            x: sign.0,
-            y: sign.1,
-        };
+        state.give(
+            state.player,
+            crate::entity::Position {
+                x: sign.0,
+                y: sign.1,
+            },
+        );
         state.run(crate::command::Command::UpdateFov);
         assert_eq!(seen(&state), 1);
     }
@@ -492,13 +490,13 @@ pub(crate) mod tests {
             .and_then(|camp| camp.entrances.iter().find(|(_, d)| *d == fixed.dungeon))
             .map(|(at, _)| *at)
             .expect("the camp has that entrance");
-        *state
-            .world
-            .get::<&mut crate::entity::Position>(state.player)
-            .unwrap() = crate::entity::Position {
-            x: entrance.0,
-            y: entrance.1,
-        };
+        state.give(
+            state.player,
+            crate::entity::Position {
+                x: entrance.0,
+                y: entrance.1,
+            },
+        );
         let mut keys = Vec::new();
         let mut went_round = None;
         loop {
@@ -538,13 +536,13 @@ pub(crate) mod tests {
                 }
                 went_round = Some(seen.contains(&stairs));
             }
-            *state
-                .world
-                .get::<&mut crate::entity::Position>(state.player)
-                .unwrap() = crate::entity::Position {
-                x: stairs.0,
-                y: stairs.1,
-            };
+            state.give(
+                state.player,
+                crate::entity::Position {
+                    x: stairs.0,
+                    y: stairs.1,
+                },
+            );
         }
     }
 

@@ -3,7 +3,7 @@ permalink: roguelike/plans/game-split
 title: game-split
 type: plan
 status: open
-open_slices: 17
+open_slices: 16
 ---
 
 # Plan: game-split
@@ -519,7 +519,7 @@ Writes: `fov`, `light`, `sleep`, `rest`, `sprint`, `vault` (their tests included
 - A capability the API lacks is `blocked`, never worked around (Part access).
 
 Done when: `scripts/world-uses/light.tsv` is empty; every verb whose rules live here routes through its own `Rules` type; nothing moved into `base/`; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
-### 10a. Piece: camp — open (development)
+### 10a. Piece: camp — done (development)
 
 Needs: 7c
 Task: T110
@@ -770,6 +770,8 @@ Findings:
 | test lines writing parts outside testkit (`get::<&mut ..>`) | 86 |
 
 After 9a (ai, T106), same script: unbracketed arms 14, functions with 3+ `part` calls 32, `|x| x.0` closures 23, clones 0, sorts 0, exception rows 0, test lines writing parts 86 (`ai/tests.rs` is 9b's). `ai` has no verb of its own (its commands are bookkeeping), so no `Rules` type; `chased` is the one applier on `Resolve::parts` (owner row `Fleeing`, `ai/morale`); `remember`, `break_off`, `stand`, `rally`, `steady` stay on `&mut GameState` (they push commands, log and call `sleep::alarm`) until slice 12.
+
+After 10a (camp, T115), same script: unbracketed arms 17, functions with 3+ `part` calls 32, `|x| x.0` closures 22, clones 0, sorts 0, exception rows 0, test lines writing parts 80. The 67 `.world` uses were reads and test setup, all on `Reads` (`part`, `entity`, `select`) and `give`; `Craft` and `Salvage` route through `CraftRules` and `SalvageRules`. Their `act` still calls the free `craft`/`salvage` on `r.state_mut()`: both spawn, train skills, fire hints and log through helpers of other pieces (`skill::grow`, `hint::fire`, `holding`, `Spawn`) that take `&mut GameState` until slice 12, so no rule here could write through `Resolve::parts` yet; no owner row added. `Forfeit`, `laid`, `legacy`, `origin`, `discovery` have no other verb. Counts: `cargo test -p game` 1340 passed (unchanged).
 
 `.world` uses outside `base/` at the start (`scripts/world-uses/`): combat 710 in 31 files, world 340 in 18, camp 310 in 18, rest 480 in 25.
 

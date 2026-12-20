@@ -7,6 +7,8 @@ use hecs::Entity;
 use rand::RngExt;
 use serde::Deserialize;
 
+use crate::action::{Action, Asked, How, On, Rules, Verb};
+use crate::base::resolve::Resolve;
 use crate::blueprint::{BlueprintError, BlueprintId, ComponentDef};
 use crate::entity::{
     Armor, DamageTypeId, Focus, Found, Made, Material, Name, OnHit, OnHitEntry, Position,
@@ -14,9 +16,10 @@ use crate::entity::{
 };
 use crate::grammar::Subject;
 use crate::holding;
+use crate::reason::ReasonId;
 use crate::spawn::Spawn;
 use crate::state::GameState;
-use crate::state::Reads;
+use crate::verbs::{Craft, Salvage as SalvageVerb};
 use crate::view::ItemRef;
 
 /// The most slots a recipe has, so a craft's choices fit in a `Command`.
@@ -343,7 +346,6 @@ pub(crate) fn ready(
     recipe: u32,
     chosen: [Option<Entity>; MAX_SLOTS],
 ) -> Result<Ready, String> {
-    let world = &state.world;
     let recipes = state.blueprints.recipes();
     let Some(def) = usize::try_from(recipe).ok().and_then(|i| recipes.get(i)) else {
         return Err("There is no such recipe.".into());
@@ -360,18 +362,18 @@ pub(crate) fn ready(
     if !def.field && !at_workbench(state, actor) {
         return Err("You need a workbench for that.".into());
     }
-    let mut carried: Vec<(SpawnSeq, Entity)> = holding::carried(Reads::of(world), actor)
+    let mut carried: Vec<(SpawnSeq, Entity)> = holding::carried(state.reads(), actor)
         .into_iter()
         .filter_map(|thing| Some((*state.part::<SpawnSeq>(thing)?, thing)))
         .collect();
     carried.sort();
     let fits =
-        |thing: Entity, slot: &Slot| fits(def, slot, &Fitting::of_thing(Reads::of(world), thing));
+        |thing: Entity, slot: &Slot| fits(def, slot, &Fitting::of_thing(state.reads(), thing));
     let mut inputs: Vec<Entity> = Vec::with_capacity(def.slots.len());
     for (slot, choice) in def.slots.iter().zip(chosen) {
         let input = match choice {
             Some(thing) => {
-                let noun = Subject::of(Reads::of(world), thing).noun().to_string();
+                let noun = Subject::of(state.reads(), thing).noun().to_string();
                 if !carried.iter().any(|&(_, c)| c == thing) {
                     return Err(format!("You do not carry {noun}."));
                 }
@@ -455,15 +457,15 @@ pub fn recipe(
         .blueprints
         .recipes()
         .get(usize::try_from(index).ok()?)?;
-    let world = &state.world;
+
     let player = state.player;
-    let carried = holding::carried(Reads::of(world), player);
+    let carried = holding::carried(state.reads(), player);
     let mut found = [None; MAX_SLOTS];
     for (slot, choice) in found.iter_mut().zip(chosen) {
-        *slot = choice.and_then(|choice| choice.find(Reads::of(world), &carried));
+        *slot = choice.and_then(|choice| choice.find(state.reads(), &carried));
     }
     let ready = ready(state, player, index, found);
-    let noun = |thing: Entity| Subject::of(Reads::of(world), thing).noun().to_string();
+    let noun = |thing: Entity| Subject::of(state.reads(), thing).noun().to_string();
     let mut materials: Vec<(SpawnSeq, Entity)> = carried
         .iter()
         .filter_map(|&thing| Some((*state.part::<SpawnSeq>(thing)?, thing)))
@@ -478,7 +480,7 @@ pub fn recipe(
             takes: slot.takes(),
             fits: materials
                 .iter()
-                .filter(|&&(_, thing)| fits(def, slot, &Fitting::of_thing(Reads::of(world), thing)))
+                .filter(|&&(_, thing)| fits(def, slot, &Fitting::of_thing(state.reads(), thing)))
                 .map(|&(seq, thing)| (ItemRef(seq), noun(thing)))
                 .collect(),
             uses: ready
@@ -621,6 +623,46 @@ pub(crate) fn salvage(state: &mut GameState, actor: Entity, item: Entity) {
     }
 }
 
+/// `Salvage`'s rules: everything but the Do is the verb's own (the `plain!` price and
+/// participants). The Do still runs on the whole state: its helpers (`skill::grow`,
+/// `hint::fire`, `holding`) belong to other pieces and move with them (slice 12).
+pub(crate) struct SalvageRules;
+
+impl Rules<SalvageVerb> for SalvageRules {
+    fn on(verb: &SalvageVerb, state: &GameState) -> On {
+        verb.on(state)
+    }
+    fn how(verb: &SalvageVerb, state: &GameState) -> How {
+        verb.how(state)
+    }
+    fn cost(verb: &SalvageVerb, state: &GameState) -> Option<i64> {
+        verb.cost(state)
+    }
+    fn ask(verb: &SalvageVerb, state: &GameState) {
+        verb.ask(state);
+    }
+    fn settle(_verb: &SalvageVerb, _state: &GameState, _ask: ()) {}
+    fn unreachable(
+        _verb: &SalvageVerb,
+        _state: &GameState,
+        _action: &Action,
+        _ask: &(),
+    ) -> Option<ReasonId> {
+        None
+    }
+    fn provokes(
+        _verb: &SalvageVerb,
+        _state: &GameState,
+        _ask: &(),
+    ) -> Option<crate::opportunity::Provoked> {
+        None
+    }
+
+    fn act(verb: SalvageVerb, r: &mut Resolve<'_>, _action: &Action, _asked: Asked<()>) {
+        salvage(r.state_mut(), verb.actor, verb.item);
+    }
+}
+
 /// On or beside a workbench.
 fn at_workbench(state: &GameState, actor: Entity) -> bool {
     let Some(at) = state.part::<Position>(actor).map(|at| *at) else {
@@ -718,6 +760,46 @@ pub(crate) fn craft(
     // Working something rare can inspire; common materials never do.
     if properties.iter().any(|property| property == "rare") {
         crate::discovery::inspire(state, actor);
+    }
+}
+
+/// `Craft`'s rules: everything but the Do is the verb's own (the `plain!` price and
+/// participants). The Do still runs on the whole state: its helpers (`skill::grow`,
+/// `hint::fire`, `holding`) belong to other pieces and move with them (slice 12).
+pub(crate) struct CraftRules;
+
+impl Rules<Craft> for CraftRules {
+    fn on(verb: &Craft, state: &GameState) -> On {
+        verb.on(state)
+    }
+    fn how(verb: &Craft, state: &GameState) -> How {
+        verb.how(state)
+    }
+    fn cost(verb: &Craft, state: &GameState) -> Option<i64> {
+        verb.cost(state)
+    }
+    fn ask(verb: &Craft, state: &GameState) {
+        verb.ask(state);
+    }
+    fn settle(_verb: &Craft, _state: &GameState, _ask: ()) {}
+    fn unreachable(
+        _verb: &Craft,
+        _state: &GameState,
+        _action: &Action,
+        _ask: &(),
+    ) -> Option<ReasonId> {
+        None
+    }
+    fn provokes(
+        _verb: &Craft,
+        _state: &GameState,
+        _ask: &(),
+    ) -> Option<crate::opportunity::Provoked> {
+        None
+    }
+
+    fn act(verb: Craft, r: &mut Resolve<'_>, _action: &Action, _asked: Asked<()>) {
+        craft(r.state_mut(), verb.actor, verb.recipe, verb.inputs);
     }
 }
 
@@ -874,7 +956,7 @@ fn apply(state: &mut GameState, product: Entity, give: Give) {
                 chance_bp: RIDER_BP,
                 on_graze: false,
             };
-            if !state.world.satisfies::<&Weapon>(product) {
+            if !state.reads().part::<Weapon>(product).is_some() {
                 return;
             }
             let mut riders = state
@@ -953,8 +1035,8 @@ mod tests {
 
     fn bones_at(state: &GameState, at: (i32, i32)) -> usize {
         state
-            .world
-            .query::<(&Name, &Position)>()
+            .reads()
+            .select::<(&Name, &Position)>()
             .iter()
             .filter(|(name, pos)| name.0 == "bone" && (pos.x, pos.y) == at)
             .count()
@@ -982,13 +1064,13 @@ mod tests {
         state.run(Die { entity: never }.into());
         assert_eq!(bones_at(&state, (2, 1)), 1, "a zero chance never yields");
         let bone = state
-            .world
-            .query::<(Entity, &Name)>()
+            .reads()
+            .select::<(Entity, &Name)>()
             .iter()
             .find(|(_, name)| name.0 == "bone")
             .map(|(entity, _)| entity)
             .unwrap();
-        assert!(state.world.satisfies::<&Item>(bone));
+        assert!(state.reads().part::<Item>(bone).is_some());
     }
 
     #[test]
@@ -1081,7 +1163,7 @@ mod tests {
             .expect("something in the data returns parts");
         let before = state.now;
         let first = take_apart(&mut state, &name);
-        assert!(!state.world.contains(first), "taken apart");
+        assert!(state.reads().entity(first).is_none(), "taken apart");
         assert!(state.now > before, "it takes time");
         assert!(knows(&state, salvage.recipe.as_deref().unwrap()));
         assert_eq!(made(&state), salvage.returns);
@@ -1092,7 +1174,7 @@ mod tests {
         assert!(keep, "the returns are logged");
         // Every copy: a second of the kind goes the same way and returns again.
         let second = take_apart(&mut state, &name);
-        assert!(!state.world.contains(second), "every copy");
+        assert!(state.reads().entity(second).is_none(), "every copy");
         let twice: Vec<String> = salvage
             .returns
             .iter()
@@ -1119,11 +1201,11 @@ mod tests {
             return;
         };
         let first = take_apart(&mut state, &name);
-        assert!(!state.world.contains(first), "the first teaches");
+        assert!(state.reads().entity(first).is_none(), "the first teaches");
         assert!(knows(&state, salvage.recipe.as_deref().unwrap()));
         let before = state.now;
         let second = take_apart(&mut state, &name);
-        assert!(state.world.contains(second), "refused");
+        assert!(state.reads().entity(second).is_some(), "refused");
         assert_eq!(state.now, before, "no time spent");
         assert_eq!(
             crate::testkit::last_log(&state),
@@ -1148,7 +1230,7 @@ mod tests {
             .expect("something has no Salvage part");
         let before = state.now;
         let thing = take_apart(&mut state, &plain);
-        assert!(state.world.contains(thing));
+        assert!(state.reads().entity(thing).is_some());
         assert_eq!(state.now, before);
         assert_eq!(
             crate::testkit::last_log(&state),
@@ -1168,7 +1250,7 @@ mod tests {
         if !holding::carried(state.reads(), player).contains(&worn) {
             let before = state.now;
             crate::time::take_turn(&mut state, crate::input::PlayerAction::Salvage(item));
-            assert!(state.world.contains(worn));
+            assert!(state.reads().entity(worn).is_some());
             assert_eq!(state.now, before);
             assert_eq!(crate::testkit::last_log(&state), "You do not carry that.");
         }
@@ -1187,7 +1269,7 @@ mod tests {
             .unwrap();
         let item = ItemRef::of(state.reads(), thing).unwrap();
         crate::time::take_turn(&mut state, crate::input::PlayerAction::Study(item));
-        assert!(state.world.contains(thing));
+        assert!(state.reads().entity(thing).is_some());
         assert!(crate::testkit::last_log(&state).contains("nothing to learn"));
     }
 
@@ -1230,10 +1312,13 @@ mod tests {
             .expect("something in the data is writing");
         let known = state.part::<Recipes>(state.player).map_or(0, |r| r.0.len());
         let first = take_apart(&mut state, &name);
-        assert!(!state.world.contains(first));
+        assert!(state.reads().entity(first).is_none());
         assert_eq!(made(&state), salvage.returns);
         let second = take_apart(&mut state, &name);
-        assert!(!state.world.contains(second), "a second copy goes too");
+        assert!(
+            state.reads().entity(second).is_none(),
+            "a second copy goes too"
+        );
         assert_eq!(made(&state).len(), 2 * salvage.returns.len());
         let after = state.part::<Recipes>(state.player).map_or(0, |r| r.0.len());
         assert_eq!(known, after, "no recipe learned");
@@ -1894,7 +1979,7 @@ mod tests {
         assert!(carried.contains(&held[2]), "the rest is kept");
         let made = holding::carried(state.reads(), state.player)
             .into_iter()
-            .find(|&thing| state.world.satisfies::<&Weapon>(thing))
+            .find(|&thing| state.reads().part::<Weapon>(thing).is_some())
             .unwrap();
         let shift = match *state.part::<Quality>(made).unwrap() {
             Quality::Crude => -1,
@@ -2230,7 +2315,7 @@ mod tests {
     fn bears<T: hecs::Component>(state: &GameState, creature: Entity) -> bool {
         holding::attached(state.reads(), creature)
             .into_iter()
-            .any(|effect| state.world.satisfies::<&T>(effect))
+            .any(|effect| state.reads().part::<T>(effect).is_some())
     }
 
     #[test]
@@ -2240,9 +2325,9 @@ mod tests {
         let bleeding = state.blueprints.id("Bleeding").unwrap();
         assert!(
             state
-                .world
-                .get::<&OnHit>(knife)
-                .is_ok_and(|on_hit| on_hit.0.iter().any(|e| e.effect == bleeding))
+                .reads()
+                .part::<OnHit>(knife)
+                .is_some_and(|on_hit| on_hit.0.iter().any(|e| e.effect == bleeding))
         );
         assert!(strike_until(&mut state, knife, |state, dummy| {
             bears::<crate::entity::Bleeding>(state, dummy)
@@ -2262,7 +2347,7 @@ mod tests {
     fn a_rider_on_what_is_no_weapon_does_nothing() {
         let (mut state, ids) = maker(&[("", &["hard", "barbed"]), ("", &["flexible"])]);
         let charm = make(&mut state, &makes("Charm"), &ids, Quality::Plain, None).unwrap();
-        assert!(!state.world.satisfies::<&OnHit>(charm));
+        assert!(state.reads().part::<OnHit>(charm).is_none());
     }
 
     #[test]
@@ -2279,13 +2364,13 @@ mod tests {
         let (mut state, ids) = maker(&[("", &["hard", "hot"]), ("", &["flexible"])]);
         let staff = make(&mut state, &makes("Staff"), &ids, Quality::Plain, None).unwrap();
         assert_eq!(
-            state.world.get::<&Focus>(staff).unwrap().school,
+            state.reads().part::<Focus>(staff).unwrap().school,
             School::Pyromancy
         );
         let (mut plain, ids) = maker(&[("", &["hard"]), ("", &["flexible"])]);
         let staff = make(&mut plain, &makes("Staff"), &ids, Quality::Plain, None).unwrap();
         assert_eq!(
-            plain.world.get::<&Focus>(staff).unwrap().school,
+            plain.reads().part::<Focus>(staff).unwrap().school,
             School::Arcane
         );
     }
@@ -2294,11 +2379,11 @@ mod tests {
     fn a_product_is_named_by_its_first_slots_material() {
         let (mut state, ids) = maker(&[("slag", &["hard"]), ("hide", &["flexible"])]);
         let knife = make(&mut state, &shiv(), &ids, Quality::Plain, None).unwrap();
-        assert_eq!(state.world.get::<&Name>(knife).unwrap().0, "slag shiv");
+        assert_eq!(state.reads().part::<Name>(knife).unwrap().0, "slag shiv");
         let (mut state, ids) = maker(&[("", &["hard"]), ("hide", &["flexible"])]);
         let knife = make(&mut state, &shiv(), &ids, Quality::Plain, None).unwrap();
         assert_eq!(
-            state.world.get::<&Name>(knife).unwrap().0,
+            state.reads().part::<Name>(knife).unwrap().0,
             "shiv",
             "no word, no change"
         );
@@ -2314,13 +2399,13 @@ mod tests {
         let knife = make(&mut state, &recipe, &ids, Quality::Plain, None).unwrap();
         assert!(
             state
-                .world
-                .get::<&Name>(knife)
+                .reads()
+                .part::<Name>(knife)
                 .unwrap()
                 .0
                 .starts_with("hide "),
             "{:?}",
-            state.world.get::<&Name>(knife).unwrap().0
+            state.reads().part::<Name>(knife).unwrap().0
         );
     }
 

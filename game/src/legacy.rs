@@ -14,7 +14,6 @@ use crate::entity::{
 };
 use crate::spawn::Spawn;
 use crate::state::GameState;
-use crate::state::Reads;
 
 /// Bumped on any change to the lineage file's format; a file of another version is ignored.
 pub const LINEAGE_VERSION: u32 = 3;
@@ -179,7 +178,6 @@ struct Header {
 /// The life `name` led in `state`: a death if it ended in one, otherwise abandoned (the only way
 /// a living character's life is recorded).
 pub fn record(state: &GameState, name: &str) -> Record {
-    let world = &state.world;
     let player = state.player;
     let made = |things: Vec<hecs::Entity>| -> Vec<String> {
         things
@@ -202,8 +200,8 @@ pub fn record(state: &GameState, name: &str) -> Record {
         })
         .unwrap_or_default();
     skills.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
-    let mut gear = crate::holding::attached(Reads::of(world), player);
-    gear.extend(crate::holding::carried(Reads::of(world), player));
+    let mut gear = crate::holding::attached(state.reads(), player);
+    gear.extend(crate::holding::carried(state.reads(), player));
     gear.retain(|&thing| state.part::<Item>(thing).is_some());
     // What camp keeps: stashed while away, on its floor if the life ended there.
     let mut stash: Vec<hecs::Entity> = state
@@ -219,7 +217,7 @@ pub fn record(state: &GameState, name: &str) -> Record {
                 .map(|(item, _, _)| item),
         );
     }
-    let mut techniques = crate::technique::known(Reads::of(world), player);
+    let mut techniques = crate::technique::known(state.reads(), player);
     techniques.retain(|&technique| !state.part::<Ability>(technique).is_some());
     Record {
         name: name.to_string(),
@@ -237,7 +235,7 @@ pub fn record(state: &GameState, name: &str) -> Record {
             }),
         place: state.place.clone(),
         skills,
-        styles: made(crate::style::known(Reads::of(world), player)),
+        styles: made(crate::style::known(state.reads(), player)),
         techniques: made(techniques),
         discoveries: state
             .part::<Discovered>(player)
@@ -740,9 +738,7 @@ mod tests {
         let mut state = pit_fighter();
         let player = state.player;
         let dodge = state.blueprints.skills().id("Dodge").unwrap();
-        state
-            .world
-            .get::<&mut Skills>(player)
+        crate::base::resolve::Mutate::parts::<&mut Skills>(&mut state, player)
             .unwrap()
             .set(dodge, crate::skill::xp_for(3));
         let gap = Gap {
@@ -777,9 +773,8 @@ mod tests {
         )));
         assert_eq!(
             state
-                .world
-                .get::<&Discovered>(player)
-                .ok()
+                .reads()
+                .part::<Discovered>(player)
                 .map(|d| d.0.clone()),
             discovered,
             "a lesson has no stakes, so no inspiration"
@@ -898,7 +893,7 @@ mod tests {
         let stashed = state
             .spawn(crate::spawn::Spawn::blueprint("Torch"))
             .unwrap();
-        let _ = state.world.insert_one(stashed, Stashed(at));
+        state.give(stashed, Stashed(at));
         let mut stash = record(&state, "Ana").stash;
         stash.sort();
         assert_eq!(
@@ -947,8 +942,8 @@ mod tests {
     /// has: (blueprint, x, y), sorted.
     fn ruins(state: &GameState) -> Vec<(String, i32, i32)> {
         let mut found: Vec<(String, i32, i32)> = state
-            .world
-            .query::<(hecs::Entity, &Made, &Position)>()
+            .reads()
+            .select::<(hecs::Entity, &Made, &Position)>()
             .iter()
             .filter(|&(entity, made, _)| {
                 entity != state.player && !WRITINGS.contains(&made.0.as_str())
@@ -1046,8 +1041,8 @@ mod tests {
             [("AbandonedCamp".to_string(), spot.0, spot.1)]
         );
         let note = state
-            .world
-            .query::<(&Note, &Made)>()
+            .reads()
+            .select::<(&Note, &Made)>()
             .iter()
             .find(|(_, made)| made.0 == "AbandonedCamp")
             .map(|(note, _)| note.0.clone())
@@ -1073,8 +1068,8 @@ mod tests {
             let state = new_game(seed, &records);
             let spot = state.blueprints.camp().unwrap().ruins[0];
             let epitaph = state
-                .world
-                .query::<&crate::telling::Epitaph>()
+                .reads()
+                .select::<&crate::telling::Epitaph>()
                 .iter()
                 .next()
                 .cloned()
@@ -1118,8 +1113,8 @@ mod tests {
     /// The writing a camp holds: (blueprint, name, what it reveals).
     fn writings(state: &GameState) -> Vec<(String, String, Option<Vec<String>>)> {
         state
-            .world
-            .query::<(&Made, &Name, Option<&Reveals>)>()
+            .reads()
+            .select::<(&Made, &Name, Option<&Reveals>)>()
             .iter()
             .filter(|(made, ..)| ["Journal", "RuinedPage"].contains(&made.0.as_str()))
             .map(|(made, name, reveals)| {
@@ -1140,8 +1135,8 @@ mod tests {
             let state = new_game(seed, std::slice::from_ref(&known));
             let spot = state.blueprints.camp().unwrap().ruins[0];
             let gap = state
-                .world
-                .query::<(&Note, &Position)>()
+                .reads()
+                .select::<(&Note, &Position)>()
                 .iter()
                 .find(|(_, at)| (at.x, at.y) == spot)
                 .and_then(|(note, _)| gaps.iter().find(|g| note.0.contains(&g.name)).cloned())
@@ -1171,8 +1166,8 @@ mod tests {
     /// Every writing with where it lies, so a journal's place and words are compared too.
     fn writings_placed(state: &GameState) -> Vec<Placed> {
         let mut found: Vec<_> = state
-            .world
-            .query::<(&Made, &Name, Option<&Reveals>, &Position)>()
+            .reads()
+            .select::<(&Made, &Name, Option<&Reveals>, &Position)>()
             .iter()
             .filter(|(made, ..)| WRITINGS.contains(&made.0.as_str()))
             .map(|(made, name, reveals, at)| {
@@ -1246,7 +1241,7 @@ mod tests {
             crate::testkit::last_log(&state),
             "It falls apart in your hands."
         );
-        assert!(!state.world.contains(page));
+        assert!(state.reads().entity(page).is_none());
     }
 
     #[test]
@@ -1283,14 +1278,14 @@ mod tests {
             crate::testkit::last_log(&state),
             "It falls apart in your hands."
         );
-        assert!(!state.world.contains(first));
+        assert!(state.reads().entity(first).is_none());
         // A page of another life is its own kind.
         let second = study(&mut state, "Bo");
         assert_eq!(
             crate::testkit::last_log(&state),
             "It falls apart in your hands."
         );
-        assert!(!state.world.contains(second));
+        assert!(state.reads().entity(second).is_none());
         let studied = state.part::<crate::entity::Studied>(player).unwrap();
         assert!(studied.0.contains(&"ruined page of Ana".to_string()));
         assert!(studied.0.contains(&"ruined page of Bo".to_string()));
@@ -1313,8 +1308,8 @@ mod tests {
             let state = new_game(seed, &records);
             let gap_at = |spot: (i32, i32)| {
                 state
-                    .world
-                    .query::<(&Note, &Position)>()
+                    .reads()
+                    .select::<(&Note, &Position)>()
                     .iter()
                     .find(|(_, at)| (at.x, at.y) == spot)
                     .and_then(|(note, _)| {

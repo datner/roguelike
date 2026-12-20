@@ -221,7 +221,7 @@ mod tests {
         let first = blueprints.origins().first().unwrap().clone();
         let state = GameState::new(3, blueprints).unwrap();
         assert_eq!(
-            *state.world.get::<&Origin>(state.player).unwrap(),
+            *state.reads().part::<Origin>(state.player).unwrap(),
             Origin(first.key)
         );
     }
@@ -290,7 +290,7 @@ mod tests {
         let wanderer = GameState::new_as(5, with_bare(), None).unwrap();
         let bare = GameState::new_as(5, with_bare(), Some("Bare")).unwrap();
         assert_eq!(
-            *bare.world.get::<&Origin>(bare.player).unwrap(),
+            *bare.reads().part::<Origin>(bare.player).unwrap(),
             Origin("Bare".into())
         );
         assert!(!crate::equipment::equipped(wanderer.reads(), wanderer.player).is_empty());
@@ -306,8 +306,8 @@ mod tests {
 
         let world = |state: &GameState| {
             let mut placed: Vec<(i32, i32, String)> = state
-                .world
-                .query::<(&Position, &crate::entity::Name)>()
+                .reads()
+                .select::<(&Position, &crate::entity::Name)>()
                 .iter()
                 .map(|(pos, name)| (pos.x, pos.y, name.0.clone()))
                 .filter(|(_, _, name)| name != "player")
@@ -486,7 +486,7 @@ mod tests {
         let loaded =
             crate::save::from_ron(&crate::save::to_ron(&state).unwrap(), blueprints).unwrap();
         assert_eq!(
-            *loaded.world.get::<&Origin>(loaded.player).unwrap(),
+            *loaded.reads().part::<Origin>(loaded.player).unwrap(),
             Origin("Bare".into())
         );
     }

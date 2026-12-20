@@ -131,7 +131,7 @@ mod tests {
 
     use super::*;
     use crate::blueprint::Blueprints;
-    use crate::entity::{Name, SpawnSeq, Stat};
+    use crate::entity::{Name, Stat};
     use crate::find::{FindDef, FindRoll};
     use crate::map::Tile;
     use crate::rarity::{Rarities, Rarity};
@@ -191,9 +191,9 @@ mod tests {
     fn cache_floor(caches: usize) -> GameState {
         let mut state = GameState::new(3, blueprints()).expect("a new game");
         let others: Vec<Entity> = state
-            .world
+            .reads()
+            .select::<Entity>()
             .iter()
-            .map(|e| e.entity())
             .filter(|&e| e != state.player)
             .collect();
         for entity in others {
@@ -228,15 +228,14 @@ mod tests {
 
     /// The offered finds of `group` still lying on the floor, in `SpawnSeq` order.
     fn lying(state: &GameState, group: u32) -> Vec<Entity> {
-        let mut lying: Vec<(SpawnSeq, Entity)> = state
-            .world
-            .query::<(Entity, &Offered, &SpawnSeq, &Position)>()
+        // `select` yields in `SpawnSeq` order already.
+        state
+            .reads()
+            .select::<(Entity, &Offered, &Position)>()
             .iter()
-            .filter(|(_, offered, _, _)| offered.0 == group)
-            .map(|(entity, _, seq, _)| (*seq, entity))
-            .collect();
-        lying.sort();
-        lying.into_iter().map(|(_, entity)| entity).collect()
+            .filter(|(_, offered, _)| offered.0 == group)
+            .map(|(entity, ..)| entity)
+            .collect()
     }
 
     /// The player steps onto `item` and picks it up.
@@ -269,10 +268,13 @@ mod tests {
         let three = lying(&state, 0);
         take(&mut state, three[1]);
         let kept = three[1];
-        assert!(state.world.get::<&Position>(kept).is_err(), "carried");
-        assert!(!state.world.satisfies::<&Offered>(kept), "a plain find now");
+        assert!(state.reads().part::<Position>(kept).is_none(), "carried");
+        assert!(
+            state.reads().part::<Offered>(kept).is_none(),
+            "a plain find now"
+        );
         for &other in [three[0], three[2]].iter() {
-            assert!(!state.world.contains(other), "the others are gone");
+            assert!(state.reads().entity(other).is_none(), "the others are gone");
         }
         assert_eq!(crate::testkit::last_log(&state), CRUMBLE);
     }
@@ -297,9 +299,9 @@ mod tests {
             }
             .into(),
         );
-        assert!(state.world.get::<&Position>(dart).is_ok(), "thrown");
+        assert!(state.reads().part::<Position>(dart).is_some(), "thrown");
         for &one in &three {
-            assert!(state.world.get::<&Position>(one).is_ok(), "still lying");
+            assert!(state.reads().part::<Position>(one).is_some(), "still lying");
         }
         assert!(
             !state

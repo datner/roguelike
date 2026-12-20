@@ -77,8 +77,8 @@ pub(crate) fn turns_left(state: &GameState, thing: Entity) -> Option<u64> {
 pub(crate) fn obscured(state: &GameState) -> Option<Grid<bool>> {
     let mut grid: Option<Grid<bool>> = None;
     for (pos, _, lasts) in state
-        .world
-        .query::<(&Position, &Obscures, Option<&Lasts>)>()
+        .reads()
+        .select::<(&Position, &Obscures, Option<&Lasts>)>()
         .iter()
     {
         if lasts.is_some_and(|lasts| !lasts.is_active(state.now)) {
@@ -193,13 +193,13 @@ mod tests {
         state.now = Tick(crate::cost::TICKS_PER_TURN);
         last_out(&mut state, puff);
         assert!(
-            state.world.contains(puff),
+            state.reads().entity(puff).is_some(),
             "still lasting: a stale timer is a no-op"
         );
         assert_eq!(turns_left(&state, puff), Some(1));
         state.now = Tick(2 * crate::cost::TICKS_PER_TURN);
         state.run(crate::verbs::LastOut(puff).into());
-        assert!(!state.world.contains(puff), "it lasts out");
+        assert!(state.reads().entity(puff).is_none(), "it lasts out");
         crate::fov::update(&mut state);
         assert!(crate::ai::can_see_player(&state.sight(), archer));
     }
@@ -218,8 +218,8 @@ mod tests {
 
     fn smoke_tiles(state: &GameState) -> Vec<(i32, i32)> {
         let mut tiles: Vec<(i32, i32)> = state
-            .world
-            .query::<(&Position, &Obscures)>()
+            .reads()
+            .select::<(&Position, &Obscures)>()
             .iter()
             .map(|(at, _)| (at.x, at.y))
             .collect();
@@ -280,8 +280,8 @@ mod tests {
 
     fn caltrop_tiles(state: &GameState) -> Vec<(i32, i32)> {
         let mut tiles: Vec<(i32, i32)> = state
-            .world
-            .query::<(&Position, &Hazard)>()
+            .reads()
+            .select::<(&Position, &Hazard)>()
             .iter()
             .map(|(at, _)| (at.x, at.y))
             .collect();

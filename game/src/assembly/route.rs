@@ -56,8 +56,12 @@ fn route(state: &mut GameState, command: Command) {
         Command::Nock(verb, cause) => bracket_via(state, verb, cause),
         Command::Quiver(verb, cause) => bracket_via(state, verb, cause),
         Command::Study(verb, cause) => bracket_via(state, verb, cause),
-        Command::Craft(verb, cause) => bracket_via(state, verb, cause),
-        Command::Salvage(verb, cause) => bracket_via(state, verb, cause),
+        Command::Craft(verb, cause) => {
+            bracket::bracket::<_, crate::craft::CraftRules>(state, verb, cause, ROUTING);
+        }
+        Command::Salvage(verb, cause) => {
+            bracket::bracket::<_, crate::craft::SalvageRules>(state, verb, cause, ROUTING);
+        }
         Command::Close(verb, cause) => bracket_via(state, verb, cause),
         Command::Fall(verb, cause) => bracket_via(state, verb, cause),
         Command::Sink(verb, cause) => bracket_via(state, verb, cause),

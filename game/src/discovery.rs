@@ -257,7 +257,11 @@ pub(crate) fn bestow(state: &mut GameState, learner: Entity, name: &str, granted
         .push_kind(format!("Inspiration. {message}"), LineKind::Growth);
     if learner == state.player {
         crate::hint::fire(state, crate::hint::Trigger::Discovery);
-        if state.world.satisfies::<&crate::entity::Proficiency>(made) {
+        if state
+            .reads()
+            .entity(made)
+            .is_some_and(|view| view.satisfies::<&crate::entity::Proficiency>())
+        {
             crate::hint::fire(state, crate::hint::Trigger::Proficiency);
         }
     }
@@ -370,7 +374,12 @@ pub struct ProficiencyView {
 pub fn proficiencies(state: &GameState) -> Vec<ProficiencyView> {
     holding::attached(state.reads(), state.player)
         .into_iter()
-        .filter(|&thing| state.world.satisfies::<&Proficiency>(thing))
+        .filter(|&thing| {
+            state
+                .reads()
+                .entity(thing)
+                .is_some_and(|view| view.satisfies::<&Proficiency>())
+        })
         .map(|thing| {
             let name = Subject::of(state.reads(), thing)
                 .noun()
@@ -464,10 +473,13 @@ mod tests {
         assert!(
             crate::style::known(state.reads(), player)
                 .into_iter()
-                .any(
-                    |style| state.world.get::<&crate::entity::Name>(style).unwrap().0
-                        == "bow dancing"
-                )
+                .any(|style| state
+                    .reads()
+                    .part::<crate::entity::Name>(style)
+                    .unwrap()
+                    .0
+                    .clone()
+                    == "bow dancing")
         );
     }
 
