@@ -388,7 +388,7 @@ impl Rules<FreeBlow> for FreeBlowRules {
         let cause = Some(Cause::Consequence(action.id));
         let (strike, blow) = match blow {
             Blow::Shot(fire, _) => {
-                crate::command::bracket_via(state, fire, cause);
+                crate::command::bracket_with::<_, crate::ranged::FireRules>(state, fire, cause);
                 return None;
             }
             Blow::Strike(strike, blow, _) => (strike, blow),

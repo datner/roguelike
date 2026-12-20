@@ -4,11 +4,14 @@
 
 use hecs::Entity;
 
+use crate::action::rules_with_act;
 use crate::ammo;
+use crate::base::resolve::{Mutate, Resolve};
 use crate::entity::{Body, BodyPart, Equippable, EquippedOn, PartKind};
 use crate::grammar::{Subject, capitalize};
 use crate::holding;
 use crate::state::{GameState, Reads};
+use crate::verbs::{Equip, Unequip};
 
 /// The first part of `kind` not in `occupied`, by index.
 pub(crate) fn free_part(body: &[BodyPart], occupied: &[u32], kind: PartKind) -> Option<u32> {
@@ -35,20 +38,28 @@ pub(crate) fn plan_equip(
     item: Entity,
     part: Option<u32>,
 ) -> Result<(u32, Option<Entity>), String> {
-    let world = &state.world;
-    let you = Subject::of(Reads::of(world), actor);
-    let what = Subject::of(Reads::of(world), item);
-    if !holding::carried(Reads::of(world), actor).contains(&item) {
+    plan(state.reads(), actor, item, part)
+}
+
+fn plan(
+    reads: Reads<'_>,
+    actor: Entity,
+    item: Entity,
+    part: Option<u32>,
+) -> Result<(u32, Option<Entity>), String> {
+    let you = Subject::of(reads, actor);
+    let what = Subject::of(reads, item);
+    if !holding::carried(reads, actor).contains(&item) {
         return Err(you.sentence("do", "not carry that"));
     }
-    let Some(kind) = state.part::<Equippable>(item).map(|e| e.part) else {
+    let Some(kind) = reads.part::<Equippable>(item).map(|e| e.part) else {
         return Err(format!("{} cannot be equipped.", capitalize(what.noun())));
     };
-    let body = state
+    let body = reads
         .part::<Body>(actor)
         .map(|b| b.0.clone())
         .unwrap_or_default();
-    let worn = equipped(Reads::of(world), actor);
+    let worn = equipped(reads, actor);
     let part = match part {
         Some(index) => {
             let fits = body.get(index as usize).is_some_and(|p| p.kind == kind);
@@ -74,73 +85,104 @@ pub(crate) fn plan_equip(
 
 /// Tells the player, once, when a change of grip left a followed style unmet
 /// that `before` (from `style::unmet_followed`) had met.
-fn warn_unmet(state: &mut GameState, actor: Entity, before: &[Entity]) {
-    if actor == state.player
-        && crate::style::unmet_followed(state, actor)
+fn warn_unmet(r: &mut Resolve<'_>, actor: Entity, before: &[Entity]) {
+    if actor == r.state().player
+        && crate::style::unmet_followed(r.state(), actor)
             .iter()
             .any(|style| !before.contains(style))
     {
-        crate::hint::fire(state, crate::hint::Trigger::StyleUnmet);
+        let fresh = crate::hint::fresh(r.state(), crate::hint::Trigger::StyleUnmet);
+        let beside = r.beside();
+        crate::hint::keep(beside.log, beside.kept, fresh);
     }
 }
 
-pub(crate) fn equip(state: &mut GameState, actor: Entity, item: Entity, part: Option<u32>) {
-    let before = crate::style::unmet_followed(state, actor);
-    let (part, displaced) = match plan_equip(state, actor, item, part) {
-        Ok(plan) => plan,
-        Err(message) => {
-            state.log.push(message);
-            return;
-        }
-    };
-    if let Some(old) = displaced {
-        // Not `unequip`: the hint judges the grip after the swap, not between its halves.
-        take_off(state, actor, old);
-    }
-    state.unstow(actor, item);
-    state.put_on(actor, item, part);
+/// What `wear` changed: the body part the item went on and the item it pushed off it.
+pub(crate) struct Worn {
+    pub part: u32,
+    pub displaced: Option<Entity>,
+}
 
-    let part_name = state
-        .part::<Body>(actor)
-        .and_then(|body| body.0.get(part as usize).map(|p| p.name.clone()))
-        .unwrap_or_default();
-    let you = Subject::of(state.reads(), actor);
-    let what = Subject::of(state.reads(), item);
-    let rest = format!("{} on {} {part_name}", what.noun(), you.possessive());
-    state.log.push(you.sentence("equip", &rest));
-    warn_unmet(state, actor, &before);
+/// Moves `item` from `actor`'s pack onto a body part (`part`, or the first that fits), the old
+/// one there back to the pack. Tells nothing: `EquipRules` does, and building calls this.
+/// `Err` is the message for why it can't.
+pub(crate) fn wear(
+    m: &mut impl Mutate,
+    actor: Entity,
+    item: Entity,
+    part: Option<u32>,
+) -> Result<Worn, String> {
+    let (part, displaced) = plan(m.reads(), actor, item, part)?;
+    if let Some(old) = displaced {
+        // Not a verb's own take-off: the hint judges the grip after the swap, not between its halves.
+        let _ = take_off(m, actor, old);
+    }
+    m.unstow(actor, item);
+    m.put_on(actor, item, part);
+    Ok(Worn { part, displaced })
 }
 
 /// `Err` is the message for why `actor` can't unequip `item`.
 pub(crate) fn check_unequip(state: &GameState, actor: Entity, item: Entity) -> Result<(), String> {
-    if equipped(state.reads(), actor)
-        .iter()
-        .any(|&(e, _)| e == item)
-    {
+    check_off(state.reads(), actor, item)
+}
+
+fn check_off(reads: Reads<'_>, actor: Entity, item: Entity) -> Result<(), String> {
+    if equipped(reads, actor).iter().any(|&(e, _)| e == item) {
         return Ok(());
     }
-    let you = Subject::of(state.reads(), actor);
+    let you = Subject::of(reads, actor);
     Err(you.sentence("do", "not have that equipped"))
 }
 
-pub(crate) fn unequip(state: &mut GameState, actor: Entity, item: Entity) {
-    let before = crate::style::unmet_followed(state, actor);
-    take_off(state, actor, item);
-    warn_unmet(state, actor, &before);
+/// Moves an equipped `item` back to `actor`'s pack, a launcher's nocked arrow with it. Tells
+/// nothing: `UnequipRules` does, and setup calls this.
+pub(crate) fn take_off(m: &mut impl Mutate, actor: Entity, item: Entity) -> Result<(), String> {
+    check_off(m.reads(), actor, item)?;
+    m.take_off(actor, item);
+    m.stow(actor, item);
+    ammo::return_nocked(m, actor, item);
+    Ok(())
 }
 
-fn take_off(state: &mut GameState, actor: Entity, item: Entity) {
-    if let Err(message) = check_unequip(state, actor, item) {
-        state.log.push(message);
-        return;
-    }
-    state.take_off(actor, item);
-    state.stow(actor, item);
-    ammo::return_nocked(state, actor, item);
-    let you = Subject::of(state.reads(), actor);
-    let what = Subject::of(state.reads(), item);
-    state.log.push(you.sentence("unequip", what.noun()));
+fn tell_unequipped(r: &mut Resolve<'_>, actor: Entity, item: Entity) {
+    let you = Subject::of(r.reads(), actor);
+    let what = Subject::of(r.reads(), item);
+    r.beside().log.push(you.sentence("unequip", what.noun()));
 }
+
+rules_with_act!(EquipRules for Equip, |v, r, _action| {
+    let before = crate::style::unmet_followed(r.state(), v.actor);
+    let worn = match wear(r, v.actor, v.item, v.part) {
+        Ok(worn) => worn,
+        Err(message) => {
+            r.beside().log.push(message);
+            return;
+        }
+    };
+    if let Some(old) = worn.displaced {
+        tell_unequipped(r, v.actor, old);
+    }
+    let part_name = r
+        .reads()
+        .part::<Body>(v.actor)
+        .and_then(|body| body.0.get(worn.part as usize).map(|p| p.name.clone()))
+        .unwrap_or_default();
+    let you = Subject::of(r.reads(), v.actor);
+    let what = Subject::of(r.reads(), v.item);
+    let rest = format!("{} on {} {part_name}", what.noun(), you.possessive());
+    r.beside().log.push(you.sentence("equip", &rest));
+    warn_unmet(r, v.actor, &before);
+});
+
+rules_with_act!(UnequipRules for Unequip, |v, r, _action| {
+    let before = crate::style::unmet_followed(r.state(), v.actor);
+    match take_off(r, v.actor, v.item) {
+        Ok(()) => tell_unequipped(r, v.actor, v.item),
+        Err(message) => r.beside().log.push(message),
+    }
+    warn_unmet(r, v.actor, &before);
+});
 
 #[cfg(test)]
 mod tests {
@@ -274,7 +316,7 @@ mod tests {
 
         assert_eq!(last_log(&state), "You unequip the knife.");
         assert!(equipped(state.reads(), state.player).is_empty());
-        assert!(!state.world.satisfies::<&EquippedOn>(knife));
+        assert!(!state.entity(knife).is_some_and(|it| it.has::<EquippedOn>()));
         assert_eq!(inventory_view(&state).len(), 1);
         assert_eq!(
             check_unequip(&state, state.player, knife),
@@ -319,7 +361,7 @@ mod tests {
     fn only_equipped_armor_protects() {
         let mut state = bare_state();
         let armor = carry(&mut state, "mail", Some(PartKind::Body));
-        state.world.insert_one(armor, Armor::uniform(1)).unwrap();
+        state.give(armor, Armor::uniform(1));
         let hit = |state: &mut GameState| {
             let before = state.part::<Health>(state.player).unwrap().current;
             state.run(

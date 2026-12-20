@@ -5,8 +5,9 @@
 use hecs::Entity;
 use rand::RngExt;
 
-use crate::action::{Action, Asked, Exit, How, On, Reach, Verb};
+use crate::action::{Action, Asked, Exit, How, On, Reach, Rules, Verb, rules_with_act};
 use crate::ammo;
+use crate::base::resolve::{Mutate, Resolve};
 use crate::cell::Rgb;
 use crate::combat::{Dice, Outcome, fire_strike, throw_strike};
 use crate::command::Command;
@@ -19,12 +20,13 @@ use crate::grammar::{Subject, capitalize};
 use crate::holding;
 use crate::map::Tile;
 use crate::means::{Means, MeansId};
+use crate::reason::ReasonId;
 use crate::side;
 use crate::skill::Launch;
 use crate::state::GameState;
-use crate::state::Reads;
 use crate::strike::{Strike, Struck};
 use crate::time::Tick;
+use crate::verbs::Draw;
 
 /// The tiles from `from` (not included) to `to` (included): Bresenham's
 /// line, integer only. Empty when the two are the same tile.
@@ -94,8 +96,7 @@ pub(crate) fn flight(
     range: i32,
 ) -> Flight {
     let creatures: Vec<(Entity, (i32, i32))> = state
-        .world
-        .query::<(Entity, &Position, &Health)>()
+        .select::<(Entity, &Position, &Health)>()
         .without::<&Dead>()
         .iter()
         .filter(|&(entity, _, _)| entity != shooter)
@@ -155,16 +156,16 @@ pub(crate) struct Ready {
 
 /// `actor` throwing `item`, which they must hold and which must be throwable.
 pub(crate) fn ready_throw(state: &GameState, actor: Entity, item: Entity) -> Result<Ready, String> {
-    let world = &state.world;
-    let held = holding::carried(Reads::of(world), actor).contains(&item)
-        || equipment::equipped(Reads::of(world), actor)
+    let reads = state.reads();
+    let held = holding::carried(reads, actor).contains(&item)
+        || equipment::equipped(reads, actor)
             .iter()
             .any(|&(worn, _)| worn == item);
     if !held {
         return Err("You do not have that.".to_string());
     }
     let (Some(strike), Some(throwable)) = (
-        throw_strike(Reads::of(world), state.blueprints.skills(), actor, item),
+        throw_strike(reads, state.blueprints.skills(), actor, item),
         state.part::<Throwable>(item).map(|t| *t),
     ) else {
         return Err("You can't throw that.".to_string());
@@ -194,16 +195,15 @@ pub(crate) fn ready_fire_from(
     actor: Entity,
     stand: Option<(i32, i32)>,
 ) -> Result<Ready, String> {
-    let world = &state.world;
-    let Some((launcher, spec)) = ammo::wielded_launcher(Reads::of(world), actor) else {
+    let reads = state.reads();
+    let Some((launcher, spec)) = ammo::wielded_launcher(reads, actor) else {
         return Err("You have nothing to fire.".to_string());
     };
-    let Some((arrow, container)) = ammo::next_arrow(Reads::of(world), actor, launcher, spec.ammo)
-    else {
+    let Some((arrow, container)) = ammo::next_arrow(reads, actor, launcher, spec.ammo) else {
         return Err("You have no arrows.".to_string());
     };
     let Some((mut strike, break_bp)) = fire_strike(
-        Reads::of(world),
+        reads,
         state.blueprints.skills(),
         actor,
         (launcher, spec),
@@ -211,8 +211,7 @@ pub(crate) fn ready_fire_from(
     ) else {
         return Err("You can't fire that.".to_string());
     };
-    let steady =
-        crate::style::has_principle(Reads::of(world), actor, crate::entity::Does::SteadyClose);
+    let steady = crate::style::has_principle(reads, actor, crate::entity::Does::SteadyClose);
     strike.point_blank = !steady && stand.is_some_and(|stand| point_blank_at(state, actor, stand));
     // A hand-nocked arrow was set before any step, so it is always steady.
     strike.snap = container != launcher && drawn_on_the_move(state, actor, stand);
@@ -246,15 +245,16 @@ pub fn player_drawn(state: &GameState) -> bool {
     drawn(state, state.player)
 }
 
-/// Applies `Command::Draw`.
-pub(crate) fn draw(state: &mut GameState, actor: Entity) {
-    if ready_fire(state, actor).is_err() {
+rules_with_act!(DrawRules for Draw, |v, r, _action| {
+    // Applies `Command::Draw`.
+    if ready_fire(r.state(), v.0).is_err() {
         return;
     }
-    state.give(actor, crate::entity::Drawn { at: state.now });
-    let message = Subject::of(state.reads(), actor).sentence("draw", "");
-    state.log.push(message);
-}
+    let now = r.state().now;
+    r.give(v.0, crate::entity::Drawn { at: now });
+    let message = Subject::of(r.reads(), v.0).sentence("draw", "");
+    r.beside().log.push(message);
+});
 
 /// Within this long of its last shot a shooter is still reloading; a step in
 /// that time means the next arrow was drawn on the move.
@@ -289,7 +289,7 @@ pub fn point_blank(state: &GameState, actor: Entity) -> bool {
 
 /// `point_blank` for `actor` standing on `(x, y)`.
 pub(crate) fn point_blank_at(state: &GameState, actor: Entity, (x, y): (i32, i32)) -> bool {
-    let world = &state.world;
+    let reads = state.reads();
     let mut creatures = state
         .select::<(Entity, &Position, &Health)>()
         .without::<&Dead>();
@@ -297,7 +297,7 @@ pub(crate) fn point_blank_at(state: &GameState, actor: Entity, (x, y): (i32, i32
         other != actor
             && health.current > 0
             && distance((x, y), (pos.x, pos.y)) == 1
-            && side::enemies(Reads::of(world), actor, other)
+            && side::enemies(reads, actor, other)
     })
 }
 
@@ -361,17 +361,75 @@ pub(crate) fn check_fire(state: &GameState, actor: Entity, at: (i32, i32)) -> Re
     check(state, actor, &ready_fire(state, actor)?, at)
 }
 
-/// Applies `Command::Throw`.
-pub(crate) fn throw(state: &mut GameState, actor: Entity, item: Entity, at: (i32, i32)) {
-    if let Ok(ready) = ready_throw(state, actor, item) {
-        launch(state, actor, ready, at);
+/// `Throw`'s rules: the Consider is the verb's own, the Do is here.
+pub(crate) struct ThrowRules;
+
+impl Rules<Throw> for ThrowRules {
+    fn on(verb: &Throw, state: &GameState) -> On {
+        verb.on(state)
+    }
+    fn how(verb: &Throw, state: &GameState) -> How {
+        verb.how(state)
+    }
+    fn cost(verb: &Throw, state: &GameState) -> Option<i64> {
+        verb.cost(state)
+    }
+    fn ask(verb: &Throw, state: &GameState) {
+        verb.ask(state);
+    }
+    fn settle(_verb: &Throw, _state: &GameState, _ask: ()) {}
+    fn unreachable(
+        _verb: &Throw,
+        _state: &GameState,
+        _action: &Action,
+        _ask: &(),
+    ) -> Option<ReasonId> {
+        None
+    }
+    fn provokes(verb: &Throw, state: &GameState, ask: &()) -> Option<crate::opportunity::Provoked> {
+        verb.provokes(state, ask)
+    }
+    /// Applies `Command::Throw`.
+    fn act(verb: Throw, r: &mut Resolve<'_>, _action: &Action, _asked: Asked<()>) {
+        if let Ok(ready) = ready_throw(r.state(), verb.actor, verb.item) {
+            launch(r, verb.actor, ready, verb.at);
+        }
     }
 }
 
-/// Applies `Command::Fire`.
-pub(crate) fn fire(state: &mut GameState, actor: Entity, at: (i32, i32)) {
-    if let Ok(ready) = ready_fire(state, actor) {
-        launch(state, actor, ready, at);
+/// `Fire`'s rules: the Consider is the verb's own, the Do is here.
+pub(crate) struct FireRules;
+
+impl Rules<Fire> for FireRules {
+    fn on(verb: &Fire, state: &GameState) -> On {
+        verb.on(state)
+    }
+    fn how(verb: &Fire, state: &GameState) -> How {
+        verb.how(state)
+    }
+    fn cost(verb: &Fire, state: &GameState) -> Option<i64> {
+        verb.cost(state)
+    }
+    fn ask(verb: &Fire, state: &GameState) {
+        verb.ask(state);
+    }
+    fn settle(_verb: &Fire, _state: &GameState, _ask: ()) {}
+    fn unreachable(
+        _verb: &Fire,
+        _state: &GameState,
+        _action: &Action,
+        _ask: &(),
+    ) -> Option<ReasonId> {
+        None
+    }
+    fn provokes(verb: &Fire, state: &GameState, ask: &()) -> Option<crate::opportunity::Provoked> {
+        verb.provokes(state, ask)
+    }
+    /// Applies `Command::Fire`.
+    fn act(verb: Fire, r: &mut Resolve<'_>, _action: &Action, _asked: Asked<()>) {
+        if let Ok(ready) = ready_fire(r.state(), verb.actor) {
+            launch(r, verb.actor, ready, verb.at);
+        }
     }
 }
 
@@ -379,24 +437,27 @@ pub(crate) fn fire(state: &mut GameState, actor: Entity, at: (i32, i32)) {
 /// `flight` says, and whoever is first in line takes `Damage`. The
 /// damage roll is one combat-stream draw, made only when something is hit;
 /// ammunition then makes a second, for breaking.
-pub(crate) fn launch(state: &mut GameState, actor: Entity, ready: Ready, at: (i32, i32)) {
-    let Some(from) = position(state, actor) else {
+pub(crate) fn launch(r: &mut Resolve<'_>, actor: Entity, ready: Ready, at: (i32, i32)) {
+    let Some(from) = position(r.state(), actor) else {
         return;
     };
     if matches!(ready.launch, Launch::Fired(_)) {
-        state.give(actor, crate::entity::Loosed { at: state.now });
+        let now = r.state().now;
+        r.give(actor, crate::entity::Loosed { at: now });
     }
     let item = ready.missile;
-    let flight = flight(state, actor, from, at, ready.range);
+    let flight = flight(r.state(), actor, from, at, ready.range);
     if !flight.path.is_empty() {
-        let (glyph, fg) = state
+        let (glyph, fg) = r
+            .reads()
             .part::<Appearance>(item)
             .map_or(('*', Rgb(220, 220, 220)), |look| (look.glyph, look.fg));
-        let look = state
+        let look = r
+            .reads()
             .part::<FlightLook>(item)
             .map(|look| (*look).clone())
             .unwrap_or_default();
-        state.fx.push(Fx::Flight(Trail {
+        r.beside().fx.push(Fx::Flight(Trail {
             glyph,
             fg,
             path: flight.path.clone(),
@@ -405,20 +466,24 @@ pub(crate) fn launch(state: &mut GameState, actor: Entity, ready: Ready, at: (i3
     }
 
     match ready.container {
-        Some(container) => state.unstow(container, item),
-        None if state.world.satisfies::<&EquippedOn>(item) => {
-            state.take_off(actor, item);
+        Some(container) => r.unstow(container, item),
+        None if r
+            .reads()
+            .entity(item)
+            .is_some_and(|it| it.has::<EquippedOn>()) =>
+        {
+            r.take_off(actor, item);
         }
-        None => state.unstow(actor, item),
+        None => r.unstow(actor, item),
     }
 
-    let what = Subject::of(state.reads(), item);
+    let what = Subject::of(r.reads(), item);
     let aimed = flight.hit.map_or_else(String::new, |target| {
-        format!(" at {}", Subject::of(state.reads(), target).noun())
+        format!(" at {}", Subject::of(r.reads(), target).noun())
     });
     let message =
-        Subject::of(state.reads(), actor).sentence(ready.verb, &format!("{}{aimed}", what.noun()));
-    state.log.push(message);
+        Subject::of(r.reads(), actor).sentence(ready.verb, &format!("{}{aimed}", what.noun()));
+    r.beside().log.push(message);
 
     // The flight is RNG-free; only how it meets its target is rolled, by the
     // `Strike` pushed here. A miss or a dodge comes to rest at the target's
@@ -426,11 +491,9 @@ pub(crate) fn launch(state: &mut GameState, actor: Entity, ready: Ready, at: (i3
     // strike (outcome, damage roll), then `Land` (break roll), then the
     // strike's `Damage`, keeps the draws a shot always made.
     if let Some(target) = flight.hit {
-        state
-            .commands
-            .push_back(Strike::flown(actor, target, ready.strike, ready.launch).into());
+        r.push(Strike::flown(actor, target, ready.strike, ready.launch).into());
     }
-    state.commands.push_back(
+    r.push(
         Land {
             shooter: actor,
             missile: item,
@@ -497,32 +560,69 @@ impl Verb for Land {
     }
 
     fn ask(&self, _state: &GameState) {}
+}
 
-    fn act(self, state: &mut GameState, action: &Action, _asked: Asked<()>) {
-        if state
-            .world
-            .satisfies::<&crate::entity::Shatters>(self.missile)
+/// `Land`'s rules: the Consider is the verb's own, the Do is here.
+pub(crate) struct LandRules;
+
+impl Rules<Land> for LandRules {
+    fn on(verb: &Land, state: &GameState) -> On {
+        verb.on(state)
+    }
+    fn how(verb: &Land, state: &GameState) -> How {
+        verb.how(state)
+    }
+    fn cost(verb: &Land, state: &GameState) -> Option<i64> {
+        verb.cost(state)
+    }
+    fn ask(verb: &Land, state: &GameState) {
+        verb.ask(state);
+    }
+    fn settle(_verb: &Land, _state: &GameState, _ask: ()) {}
+    fn unreachable(
+        _verb: &Land,
+        _state: &GameState,
+        _action: &Action,
+        _ask: &(),
+    ) -> Option<ReasonId> {
+        None
+    }
+    fn provokes(
+        _verb: &Land,
+        _state: &GameState,
+        _ask: &(),
+    ) -> Option<crate::opportunity::Provoked> {
+        None
+    }
+
+    fn act(verb: Land, r: &mut Resolve<'_>, action: &Action, _asked: Asked<()>) {
+        if r.reads()
+            .entity(verb.missile)
+            .is_some_and(|it| it.has::<crate::entity::Shatters>())
         {
-            let blast = crate::spell::blast_of(state.reads(), self.missile);
-            let lays = crate::laid::lays_of(state, self.missile);
-            let what = Subject::of(state.reads(), self.missile);
-            state.drop_entity(self.missile);
-            state
+            let blast = crate::spell::blast_of(r.reads(), verb.missile);
+            let lays = crate::laid::lays_of(r.state(), verb.missile);
+            let what = Subject::of(r.reads(), verb.missile);
+            r.drop_entity(verb.missile);
+            r.beside()
                 .log
                 .push(format!("{} shatters.", capitalize(what.noun())));
+            // The burst and the laid things are spell and laid-ground rules not yet on `Resolve`.
             if let Some(blast) = blast {
-                crate::spell::shatter(state, self.shooter, self.at, blast, action.id);
+                crate::spell::shatter(r.state_mut(), verb.shooter, verb.at, blast, action.id);
             }
             if let Some((blueprint, area)) = lays {
-                crate::laid::lay(state, &blueprint, area, self.at);
+                crate::laid::lay(r.state_mut(), &blueprint, area, verb.at);
             }
             return;
         }
-        let struck = self.target.is_some_and(|target| {
+        let struck = verb.target.is_some_and(|target| {
             matches!(
-                state.turn.latest_exit::<Strike>(action.cause, |strike| {
-                    strike.actor == self.shooter && strike.on == On::Creature(target)
-                }),
+                r.state()
+                    .turn
+                    .latest_exit::<Strike>(action.cause, |strike| {
+                        strike.actor == verb.shooter && strike.on == On::Creature(target)
+                    }),
                 Some(Exit::Did(Struck {
                     outcome: Outcome::Hit | Outcome::Graze | Outcome::Deflected(_),
                     ..
@@ -530,18 +630,18 @@ impl Verb for Land {
             )
         });
         let breaks = struck
-            && self.break_bp.is_some_and(|chance| {
-                state.rngs.combat.random_range(0..BASIS_POINTS) < u64::from(chance)
+            && verb.break_bp.is_some_and(|chance| {
+                r.beside().rngs.combat.random_range(0..BASIS_POINTS) < u64::from(chance)
             });
         if breaks {
-            let what = Subject::of(state.reads(), self.missile);
-            state.drop_entity(self.missile);
-            state
+            let what = Subject::of(r.reads(), verb.missile);
+            r.drop_entity(verb.missile);
+            r.beside()
                 .log
                 .push(format!("{} breaks.", capitalize(what.noun())));
         } else {
-            let (x, y) = self.at;
-            state.give_all(self.missile, (Position { x, y }, Found));
+            let (x, y) = verb.at;
+            r.give_all(verb.missile, (Position { x, y }, Found));
         }
     }
 }
@@ -618,10 +718,6 @@ impl Verb for Throw {
             .is_ok()
             .then_some(crate::opportunity::Provoked::Shot)
     }
-
-    fn act(self, state: &mut GameState, _action: &Action, _asked: Asked<()>) {
-        throw(state, self.actor, self.item, self.at);
-    }
 }
 
 impl From<Throw> for Command {
@@ -675,10 +771,6 @@ impl Verb for Fire {
             .and_then(|ready| check(state, self.actor, &ready, self.at))
             .is_ok()
             .then_some(crate::opportunity::Provoked::Shot)
-    }
-
-    fn act(self, state: &mut GameState, _action: &Action, _asked: Asked<()>) {
-        fire(state, self.actor, self.at);
     }
 }
 
@@ -830,7 +922,7 @@ mod tests {
         assert_eq!((health(&state, near), health(&state, far)), (7, 10));
         assert_eq!(position(&state, knife), Some((4, 1)));
         assert!(holding::carried(state.reads(), state.player).is_empty());
-        assert!(state.world.satisfies::<&Found>(knife));
+        assert!(state.entity(knife).is_some_and(|it| it.has::<Found>()));
         let log: Vec<_> = state.log.recent(2).cloned().collect();
         assert_eq!(log[1], "You throw the throwing knife at the goblin.");
         assert_eq!(
@@ -879,7 +971,7 @@ mod tests {
             .make(&mut state);
         throw_at(&mut state, knife, (5, 1));
         assert_eq!(
-            state.world.get::<&Position>(knife).map(|pos| *pos).ok(),
+            state.part::<Position>(knife).map(|pos| *pos),
             Some(Position { x: 5, y: 1 })
         );
     }
@@ -903,7 +995,7 @@ mod tests {
             (10 - 1 - 3, 10 - 3, 10)
         );
         assert!(
-            state.world.get::<&Position>(flask).is_err(),
+            state.part::<Position>(flask).is_none(),
             "the flask is gone, not resting"
         );
         assert!(!holding::carried(state.reads(), player).contains(&flask));
@@ -917,7 +1009,7 @@ mod tests {
         let far = goblin(&mut state, 8);
         throw_at(&mut state, flask, (4, 1));
         assert_eq!((health(&state, near), health(&state, far)), (7, 10));
-        assert!(state.world.get::<&Found>(flask).is_err());
+        assert!(state.part::<Found>(flask).is_none());
     }
 
     #[test]
@@ -1050,7 +1142,7 @@ mod tests {
             .make(&mut state);
         throw_at(&mut state, knife, (4, 1));
         assert!(equipment::equipped(state.reads(), state.player).is_empty());
-        assert!(!state.world.satisfies::<&EquippedOn>(knife));
+        assert!(!state.entity(knife).is_some_and(|it| it.has::<EquippedOn>()));
         assert_eq!(position(&state, knife), Some((4, 1)));
     }
 
@@ -1264,7 +1356,7 @@ mod tests {
         let target = goblin(&mut state, 4);
 
         fire_at(&mut state, (4, 1));
-        assert!(!state.world.contains(doomed));
+        assert!(state.entity(doomed).is_none());
         assert_eq!(health(&state, target), 8, "a breaking arrow still hurts");
         assert!(state.log.recent(3).any(|line| line == "The arrow breaks."));
 

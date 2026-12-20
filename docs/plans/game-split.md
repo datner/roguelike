@@ -3,7 +3,7 @@ permalink: roguelike/plans/game-split
 title: game-split
 type: plan
 status: open
-open_slices: 8
+open_slices: 7
 ---
 
 # Plan: game-split
@@ -372,7 +372,7 @@ Writes: `combat`, `damage`, `strike`, `opportunity`, `health` (its rules, after 
 - A capability the API lacks is `blocked`, never worked around (Part access).
 
 Done when: `scripts/world-uses/strikes.tsv` is empty; every verb whose rules live here routes through its own `Rules` type; nothing moved into `base/`; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
-### 8b. Piece: ranged and gear — open (development)
+### 8b. Piece: ranged and gear — done (development)
 
 Needs: 7c, 10b
 Task: T102

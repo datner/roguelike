@@ -172,12 +172,11 @@ pub(crate) struct Equip {
     pub item: Entity,
     pub part: Option<u32>,
 }
-plain!(Equip, EquipRules, "Equip", |v, s| {
+plain_rules!(Equip, "Equip", |v, s| {
     actor: v.actor,
     on: On::Item(v.item),
     who: [Some(v.actor), Some(v.item)],
     cost: Some(cost::EQUIP),
-    act: crate::equipment::equip(s, v.actor, v.item, v.part),
 });
 
 /// Move an equipped `item` back into the actor's `Inventory`.
@@ -186,24 +185,22 @@ pub(crate) struct Unequip {
     pub actor: Entity,
     pub item: Entity,
 }
-plain!(Unequip, UnequipRules, "Unequip", |v, s| {
+plain_rules!(Unequip, "Unequip", |v, s| {
     actor: v.actor,
     on: On::Item(v.item),
     who: [Some(v.actor), Some(v.item)],
     cost: Some(cost::UNEQUIP),
-    act: crate::equipment::unequip(s, v.actor, v.item),
 });
 
 /// Draw the wielded launcher: the next shot, if the draw holds (no step
 /// between), is aimed (docs/plans/ranged.md).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Draw(pub Entity);
-plain!(Draw, DrawRules, "Draw", |v, s| {
+plain_rules!(Draw, "Draw", |v, s| {
     actor: v.0,
     on: On::Nothing,
     who: [Some(v.0), None],
     cost: Some(cost::DRAW),
-    act: crate::ranged::draw(s, v.0),
 });
 
 /// Put `arrow` from the pack on the wielded launcher (a turn, even with a
@@ -213,12 +210,11 @@ pub(crate) struct Nock {
     pub actor: Entity,
     pub arrow: Entity,
 }
-plain!(Nock, NockRules, "Nock", |v, s| {
+plain_rules!(Nock, "Nock", |v, s| {
     actor: v.actor,
     on: On::Item(v.arrow),
     who: [Some(v.actor), Some(v.arrow)],
     cost: Some(cost::NOCK),
-    act: crate::ammo::nock(s, v.actor, v.arrow),
 });
 
 /// Move loose ammunition from the pack into an equipped quiver.
@@ -227,12 +223,11 @@ pub(crate) struct Quiver {
     pub actor: Entity,
     pub arrow: Entity,
 }
-plain!(Quiver, QuiverRules, "Quiver", |v, s| {
+plain_rules!(Quiver, "Quiver", |v, s| {
     actor: v.actor,
     on: On::Item(v.arrow),
     who: [Some(v.actor), Some(v.arrow)],
     cost: Some(cost::QUIVER),
-    act: crate::ammo::quiver(s, v.actor, v.arrow),
 });
 
 /// `actor` studies `item`'s lesson (ADR 0017).

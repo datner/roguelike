@@ -229,7 +229,7 @@ fn a_worn_focus_changes_the_cast_and_a_carried_one_does_nothing() {
     assert_eq!(ready.strike.map(Dice::range), Some((6, 6)));
     assert_eq!(ready.costs[0].amount, 2, "one power at 2 HP each");
 
-    crate::equipment::unequip(&mut state, player, worn);
+    crate::equipment::take_off(&mut state, player, worn).unwrap();
     let ready = ready_cast(&state, player, bolt).unwrap();
     assert_eq!(ready.range, 6);
     assert_eq!(ready.costs[0].amount, 4, "two power at 2 HP each");

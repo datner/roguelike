@@ -5,11 +5,14 @@
 
 use hecs::Entity;
 
+use crate::action::rules_with_act;
+use crate::base::resolve::Mutate;
 use crate::entity::{Ammo, AmmoKind, Does, Launcher, Position, Quiver, SpawnSeq};
 use crate::equipment::equipped;
 use crate::grammar::Subject;
 use crate::holding;
 use crate::state::{GameState, Reads};
+use crate::verbs::{Nock, Quiver as QuiverVerb};
 
 /// The launcher `actor` wields: the one on their lowest-numbered body part.
 pub(crate) fn wielded_launcher(reads: Reads<'_>, actor: Entity) -> Option<(Entity, Launcher)> {
@@ -75,14 +78,17 @@ pub(crate) fn check_nock(
     actor: Entity,
     arrow: Entity,
 ) -> Result<Entity, String> {
-    let world = &state.world;
-    if !holding::carried(Reads::of(world), actor).contains(&arrow) {
+    nockable(state.reads(), actor, arrow)
+}
+
+fn nockable(reads: Reads<'_>, actor: Entity, arrow: Entity) -> Result<Entity, String> {
+    if !holding::carried(reads, actor).contains(&arrow) {
         return Err("You do not have that.".to_string());
     }
-    let Some(kind) = kind_of(Reads::of(world), arrow) else {
+    let Some(kind) = kind_of(reads, arrow) else {
         return Err("You can't nock that.".to_string());
     };
-    let Some((launcher, spec)) = wielded_launcher(Reads::of(world), actor) else {
+    let Some((launcher, spec)) = wielded_launcher(reads, actor) else {
         return Err("You have nothing to nock it to.".to_string());
     };
     if spec.ammo != kind {
@@ -91,22 +97,22 @@ pub(crate) fn check_nock(
     Ok(launcher)
 }
 
-/// Applies `Command::Nock`: the arrow goes from the pack onto the launcher;
-/// one already nocked goes back to the pack.
-pub(crate) fn nock(state: &mut GameState, actor: Entity, arrow: Entity) {
-    let Ok(launcher) = check_nock(state, actor, arrow) else {
+rules_with_act!(NockRules for Nock, |v, r, _action| {
+    // Applies `Command::Nock`: the arrow goes from the pack onto the launcher;
+    // one already nocked goes back to the pack.
+    let Ok(launcher) = nockable(r.reads(), v.actor, v.arrow) else {
         return;
     };
-    if let Some(old) = nocked(state.reads(), launcher) {
-        state.unstow(launcher, old);
-        state.stow(actor, old);
+    if let Some(old) = nocked(r.reads(), launcher) {
+        r.unstow(launcher, old);
+        r.stow(v.actor, old);
     }
-    state.unstow(actor, arrow);
-    state.stow(launcher, arrow);
-    let what = Subject::of(state.reads(), arrow);
-    let message = Subject::of(state.reads(), actor).sentence("nock", what.noun());
-    state.log.push(message);
-}
+    r.unstow(v.actor, v.arrow);
+    r.stow(launcher, v.arrow);
+    let what = Subject::of(r.reads(), v.arrow);
+    let message = Subject::of(r.reads(), v.actor).sentence("nock", what.noun());
+    r.beside().log.push(message);
+});
 
 /// An equipped quiver with room for `arrow`.
 pub(crate) fn quiver_with_room(reads: Reads<'_>, actor: Entity, arrow: Entity) -> Option<Entity> {
@@ -123,26 +129,30 @@ pub(crate) fn check_quiver(
     actor: Entity,
     arrow: Entity,
 ) -> Result<Entity, String> {
-    let world = &state.world;
-    if !holding::carried(Reads::of(world), actor).contains(&arrow) {
+    quiverable(state.reads(), actor, arrow)
+}
+
+fn quiverable(reads: Reads<'_>, actor: Entity, arrow: Entity) -> Result<Entity, String> {
+    if !holding::carried(reads, actor).contains(&arrow) {
         return Err("You do not have that.".to_string());
     }
-    if kind_of(Reads::of(world), arrow).is_none() {
+    if kind_of(reads, arrow).is_none() {
         return Err("That doesn't go in a quiver.".to_string());
     }
-    quiver_with_room(Reads::of(world), actor, arrow)
+    quiver_with_room(reads, actor, arrow)
         .ok_or_else(|| "You have no quiver with room for that.".to_string())
 }
 
-/// Applies `Command::Quiver`: loose ammunition from the pack into the quiver.
-pub(crate) fn quiver(state: &mut GameState, actor: Entity, arrow: Entity) {
-    let Ok(quiver) = check_quiver(state, actor, arrow) else {
+rules_with_act!(QuiverRules for QuiverVerb, |v, r, _action| {
+    // Applies `Command::Quiver`: loose ammunition from the pack into the quiver.
+    let Ok(quiver) = quiverable(r.reads(), v.actor, v.arrow) else {
         return;
     };
-    state.unstow(actor, arrow);
-    state.stow(quiver, arrow);
-    log_quivered(state, actor, arrow);
-}
+    r.unstow(v.actor, v.arrow);
+    r.stow(quiver, v.arrow);
+    let line = quivered_line(r.reads(), v.actor, v.arrow);
+    r.beside().log.push(line);
+});
 
 /// Picking up ammunition fills an equipped quiver before the pack (ADR
 /// 0013). Returns whether `arrow` went in one.
@@ -151,15 +161,16 @@ pub(crate) fn stow_found(state: &mut GameState, actor: Entity, arrow: Entity) ->
         return false;
     };
     state.stow(quiver, arrow);
-    log_quivered(state, actor, arrow);
+    let line = quivered_line(state.reads(), actor, arrow);
+    state.log.push(line);
     true
 }
 
-fn log_quivered(state: &mut GameState, actor: Entity, arrow: Entity) {
-    let you = Subject::of(state.reads(), actor);
-    let what = Subject::of(state.reads(), arrow);
+fn quivered_line(reads: Reads<'_>, actor: Entity, arrow: Entity) -> String {
+    let you = Subject::of(reads, actor);
+    let what = Subject::of(reads, arrow);
     let rest = format!("{} in {} quiver", what.noun(), you.possessive());
-    state.log.push(you.sentence("put", &rest));
+    you.sentence("put", &rest)
 }
 
 /// Bow dancing's gathering (`Does::Gather`): with every action `actor`
@@ -173,8 +184,7 @@ pub(crate) fn gather(state: &mut GameState, actor: Entity) {
         return;
     };
     let mut near: Vec<(SpawnSeq, Entity)> = state
-        .world
-        .query::<(Entity, &Ammo, &Position, &SpawnSeq)>()
+        .select::<(Entity, &Ammo, &Position, &SpawnSeq)>()
         .iter()
         .filter(|(_, _, pos, _)| crate::ranged::distance(at, (pos.x, pos.y)) <= 1)
         .map(|(arrow, _, _, seq)| (*seq, arrow))
@@ -201,10 +211,10 @@ pub(crate) fn gather(state: &mut GameState, actor: Entity) {
 }
 
 /// A launcher leaving `actor`'s hands gives its nocked arrow back to the pack.
-pub(crate) fn return_nocked(state: &mut GameState, actor: Entity, launcher: Entity) {
-    for arrow in holding::carried(state.reads(), launcher) {
-        state.unstow(launcher, arrow);
-        state.stow(actor, arrow);
+pub(crate) fn return_nocked(m: &mut impl Mutate, actor: Entity, launcher: Entity) {
+    for arrow in holding::carried(m.reads(), launcher) {
+        m.unstow(launcher, arrow);
+        m.stow(actor, arrow);
     }
 }
 
@@ -382,7 +392,7 @@ mod tests {
         state.run(Command::from(crate::verbs::PickUp(state.player)));
         assert_eq!(holding::carried(state.reads(), quiver), [first]);
         assert_eq!(holding::carried(state.reads(), state.player), [second]);
-        assert!(state.world.get::<&crate::entity::Position>(first).is_err());
+        assert!(state.part::<crate::entity::Position>(first).is_none());
         let log: Vec<_> = state.log.recent(2).cloned().collect();
         assert_eq!(
             log,

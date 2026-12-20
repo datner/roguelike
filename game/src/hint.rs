@@ -115,17 +115,32 @@ pub(crate) fn pending(state: &GameState, trigger: Trigger) -> bool {
 /// Logs each unseen hint of `trigger` and records its key. Only a verb's Do or a command's
 /// applier calls it.
 pub(crate) fn fire(state: &mut GameState, trigger: Trigger) {
-    let fresh: Vec<(String, String)> = state
+    let fresh = fresh(state, trigger);
+    keep(&mut state.log, &mut state.kept, fresh);
+}
+
+/// The (key, text) of each hint of `trigger` not yet seen, in blueprint order.
+pub(crate) fn fresh(state: &GameState, trigger: Trigger) -> Vec<(String, String)> {
+    state
         .blueprints
         .hints()
         .all()
         .iter()
         .filter(|hint| hint.trigger == trigger && !state.kept.hints.contains(&hint.key))
         .map(|hint| (hint.key.clone(), hint.text.clone()))
-        .collect();
+        .collect()
+}
+
+/// Logs `fresh` (from `fresh`) and records each key as seen: the half of `fire` that writes, so
+/// an applier holding `Beside` can call it.
+pub(crate) fn keep(
+    log: &mut crate::state::MessageLog,
+    kept: &mut crate::state::Kept,
+    fresh: Vec<(String, String)>,
+) {
     for (key, text) in fresh {
-        state.log.push_kind(text, LineKind::Hint);
-        state.kept.hints.insert(key);
+        log.push_kind(text, LineKind::Hint);
+        kept.hints.insert(key);
     }
 }
 

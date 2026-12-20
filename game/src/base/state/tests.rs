@@ -725,7 +725,7 @@ fn a_held_torch_sees_further_and_warms_what_it_lights() {
     assert_ne!(player_cell.fg, Rgb(255, 255, 255));
 
     // Out of hand, it lights nothing.
-    crate::equipment::unequip(&mut state, player, torch);
+    crate::equipment::take_off(&mut state, player, torch).unwrap();
     crate::time::take_turn(&mut state, PlayerAction::Wait);
     assert_eq!(state.memory.visible.get(12, 1), Some(&false));
     let unlit = *render_view(&state, 40, 20).get(5, 1).unwrap();

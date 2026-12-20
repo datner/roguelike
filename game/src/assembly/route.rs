@@ -64,19 +64,19 @@ fn route(state: &mut GameState, command: Command) {
             bracket_with::<_, crate::verbs::DropRules>(state, verb, cause);
         }
         Command::Equip(verb, cause) => {
-            bracket_with::<_, crate::verbs::EquipRules>(state, verb, cause);
+            bracket_with::<_, crate::equipment::EquipRules>(state, verb, cause);
         }
         Command::Unequip(verb, cause) => {
-            bracket_with::<_, crate::verbs::UnequipRules>(state, verb, cause);
+            bracket_with::<_, crate::equipment::UnequipRules>(state, verb, cause);
         }
         Command::Draw(verb, cause) => {
-            bracket_with::<_, crate::verbs::DrawRules>(state, verb, cause);
+            bracket_with::<_, crate::ranged::DrawRules>(state, verb, cause);
         }
         Command::Nock(verb, cause) => {
-            bracket_with::<_, crate::verbs::NockRules>(state, verb, cause);
+            bracket_with::<_, crate::ammo::NockRules>(state, verb, cause);
         }
         Command::Quiver(verb, cause) => {
-            bracket_with::<_, crate::verbs::QuiverRules>(state, verb, cause);
+            bracket_with::<_, crate::ammo::QuiverRules>(state, verb, cause);
         }
         Command::Study(verb, cause) => {
             bracket_with::<_, crate::verbs::StudyRules>(state, verb, cause);
@@ -150,9 +150,15 @@ fn route(state: &mut GameState, command: Command) {
         Command::Strike(verb, cause) => {
             bracket_with::<_, crate::strike::StrikeRules>(state, verb, cause);
         }
-        Command::Throw(verb, cause) => bracket_via(state, verb, cause),
-        Command::Fire(verb, cause) => bracket_via(state, verb, cause),
-        Command::Land(verb, cause) => bracket_via(state, verb, cause),
+        Command::Throw(verb, cause) => {
+            bracket_with::<_, crate::ranged::ThrowRules>(state, verb, cause);
+        }
+        Command::Fire(verb, cause) => {
+            bracket_with::<_, crate::ranged::FireRules>(state, verb, cause);
+        }
+        Command::Land(verb, cause) => {
+            bracket_with::<_, crate::ranged::LandRules>(state, verb, cause);
+        }
         Command::Damage(verb, cause) => {
             bracket_with::<_, crate::damage::DamageRules>(state, verb, cause);
         }

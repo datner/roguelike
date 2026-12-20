@@ -198,7 +198,7 @@ fn perform(r: &mut Resolve<'_>, action: &Action, verb: Perform) {
     if ready.loose {
         // The shot logs, lands, breaks and trains as a plain shot does.
         if let Ok(shot) = fired(state, actor, &ready, footprint.stand) {
-            ranged::launch(r.state_mut(), actor, shot, at);
+            ranged::launch(r, actor, shot, at);
         }
         return;
     }

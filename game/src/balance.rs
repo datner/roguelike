@@ -535,11 +535,7 @@ fn dress(state: &mut GameState, build: &Build, level: Level) -> Result<(), Strin
         }
         for name in kit {
             let item = spawn(state, build, Spawn::blueprint(name).carried_by(player))?;
-            equipment::equip(state, player, item, None);
-            if !equipment::equipped(state.reads(), player)
-                .iter()
-                .any(|&(worn, _)| worn == item)
-            {
+            if equipment::wear(state, player, item, None).is_err() {
                 return Err(format!("{}: {name} does not fit", build.name));
             }
         }

@@ -2107,7 +2107,7 @@ fn a_kick_follows_bow_dancing_with_a_short_bow_in_hand_only() {
     let sabre = state
         .spawn(crate::spawn::Spawn::blueprint("Sabre").carried_by(player))
         .unwrap();
-    crate::equipment::equip(&mut state, player, sabre, None);
+    crate::equipment::wear(&mut state, player, sabre, None).unwrap();
     assert!(
         follows(&state, &kick).is_empty(),
         "not with a sabre in hand"
