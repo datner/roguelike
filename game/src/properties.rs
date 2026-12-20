@@ -16,7 +16,6 @@ use crate::input::{Dir, PlayerAction};
 use crate::map::Tile;
 use crate::save::{from_ron, to_ron};
 use crate::state::GameState;
-use crate::state::Reads;
 use crate::time::take_turn;
 
 /// One thing the player does, resolved against the state it is done in:
@@ -186,7 +185,9 @@ fn action(state: &GameState, act: &Act) -> PlayerAction {
 }
 
 fn alive(state: &GameState) -> bool {
-    !state.world.satisfies::<&Dead>(state.player)
+    !state
+        .entity(state.player)
+        .is_some_and(|view| view.has::<Dead>())
 }
 
 /// Plays `acts` from where `state` is, stopping if the player dies, checking
@@ -212,15 +213,14 @@ fn new_game(seed: u64) -> GameState {
 
 /// What must hold after any turn.
 fn invariants(state: &GameState) -> Result<(), TestCaseError> {
-    for health in state.world.query::<&Health>().iter() {
+    for health in state.select::<&Health>().iter() {
         prop_assert!(
             health.current <= health.max,
             "health over its max: {health:?}"
         );
     }
     let mut standing: Vec<(i32, i32)> = state
-        .world
-        .query::<&Position>()
+        .select::<&Position>()
         .with::<&BlocksMovement>()
         .without::<&Dead>()
         .iter()
@@ -235,8 +235,7 @@ fn invariants(state: &GameState) -> Result<(), TestCaseError> {
     }
     // A sleeper never acts: it has no quarry to hunt and no route to walk.
     for (quarry, route) in state
-        .world
-        .query::<(Option<&Quarry>, Option<&Route>)>()
+        .select::<(Option<&Quarry>, Option<&Route>)>()
         .with::<&Dozing>()
         .iter()
     {
@@ -413,7 +412,7 @@ proptest! {
         play(&mut state, &acts, |_| Ok(()))?;
         // Generated floors seldom put an awake hostile in view, so one is
         // placed: a kind, a spot near the player, hurt or not.
-        let Ok(player) = state.world.get::<&Position>(state.player).map(|p| *p) else {
+        let Some(player) = state.part::<Position>(state.player).map(|p| *p) else {
             return Ok(());
         };
         let spot = Position { x: player.x + dx, y: player.y + dy };
@@ -425,17 +424,17 @@ proptest! {
             .spawn(crate::spawn::Spawn::blueprint(HOSTILES[kind]).with(spot))
             .unwrap();
         if hurt {
-            state.world.get::<&mut Health>(hostile).unwrap().current = 1;
+            let max = state.part::<Health>(hostile).unwrap().max;
+            state.give(hostile, Health { current: 1, max });
         }
         let others: Vec<hecs::Entity> = state
-            .world
-            .query::<hecs::Entity>()
+            .select::<hecs::Entity>()
             .with::<&Health>()
             .iter()
             .filter(|&other| other != hostile && other != state.player)
             .collect();
         for other in others {
-            state.world.despawn(other).unwrap();
+            state.drop_entity(other);
         }
         if unseen {
             state.memory.visible = crate::map::Grid::new(state.map.width, state.map.height, false);
@@ -465,7 +464,6 @@ proptest! {
         }
         let command = crate::time::next_command(&mut state, hostile);
         let flight = (said.kind == K::Fleeing).then_some(command);
-        let world = &state.world;
         match (said.kind, command) {
             (
                 K::Asleep | K::Unaware | K::Waiting | K::WindingUp | K::Watched,
@@ -487,10 +485,10 @@ proptest! {
             ) => {}
             (K::Strikes, Command::Move(..)) => {}
             (K::Technique, Command::Perform(crate::technique::Perform { technique, .. }, _)) => {
-                prop_assert_eq!(said.name, Some(crate::technique::name(Reads::of(world), technique)));
+                prop_assert_eq!(said.name, Some(crate::technique::name(state.reads(), technique)));
             }
             (K::Spell, Command::Cast(crate::spell::Cast { spell, .. }, _)) => {
-                prop_assert_eq!(said.name, Some(crate::spell::name(Reads::of(world), spell)));
+                prop_assert_eq!(said.name, Some(crate::spell::name(state.reads(), spell)));
             }
             (K::Drawing, Command::Draw(..)) => {}
             (kind, command) => prop_assert!(false, "said {kind:?}, did {command:?}"),
@@ -501,13 +499,12 @@ proptest! {
         // A creature in flight never ends a step nearer what it runs from.
         if let Some(step) = flight {
             let quarry = state
-                .world
-                .get::<&crate::entity::Quarry>(hostile)
+                .part::<crate::entity::Quarry>(hostile)
                 .map_or((player.x, player.y), |quarry| quarry.at);
             // Stepping out of a foe's reach gives it a free blow (opportunity),
             // which can kill the fleer: a dead one is nowhere nearer.
             let gap = |state: &GameState| {
-                let at = state.world.get::<&Position>(hostile).map(|p| *p).ok()?;
+                let at = state.part::<Position>(hostile).map(|p| *p)?;
                 Some((at.x - quarry.0).abs().max((at.y - quarry.1).abs()))
             };
             let before = gap(&state).unwrap_or(0);
@@ -549,9 +546,7 @@ proptest! {
         let mut crafted = crate::state::tests::bare_state_with(blueprints.clone());
         let player = crafted.player;
         crafted.map.set(2, 2, Tile::Workbench);
-        let _ = crafted
-            .world
-            .insert_one(player, crate::entity::Recipes(vec![def.name.clone()]));
+        crafted.give(player, crate::entity::Recipes(vec![def.name.clone()]));
         let mut chosen = [None; MAX_SLOTS];
         for (choice, &id) in chosen.iter_mut().zip(&materials) {
             let name = blueprints.by_id(id).map(|b| b.name.clone()).unwrap_or_default();
@@ -566,12 +561,11 @@ proptest! {
             .into_iter()
             .find(|&thing| {
                 crafted
-                    .world
-                    .get::<&crate::entity::Made>(thing)
-                    .is_ok_and(|made| made.0 == def.makes)
+                    .part::<crate::entity::Made>(thing)
+                    .is_some_and(|made| made.0 == def.makes)
             });
         let product = product.expect("the craft made its product");
-        let quality = *crafted.world.get::<&crate::entity::Quality>(product).unwrap();
+        let quality = *crafted.part::<crate::entity::Quality>(product).unwrap();
 
         let mut made = crate::state::tests::bare_state_with(blueprints.clone());
         let found = crate::craft::make(&mut made, &def, &materials, quality, None);
@@ -618,17 +612,18 @@ proptest! {
 fn finds_parts(state: &GameState, item: hecs::Entity) -> Vec<(bool, &'static str)> {
     use crate::blueprint::ComponentDef;
     use crate::entity as e;
-    let world = &state.world;
+    let view = state.entity(item);
+    let has = |held: fn(&crate::state::EntityView) -> bool| view.as_ref().is_some_and(held);
     let mut parts = vec![
-        (world.satisfies::<&e::Weapon>(item), "melee"),
-        (world.satisfies::<&e::Focus>(item), "a focus for"),
-        (world.satisfies::<&e::Throwable>(item), "thrown"),
-        (world.satisfies::<&e::Shatters>(item), "Thrown, it breaks"),
-        (world.satisfies::<&e::Descends>(item), "climb down"),
-        (world.satisfies::<&e::Hold>(item), "fix on a way-landing"),
-        (world.satisfies::<&e::Offered>(item), "one of three"),
+        (has(|v| v.has::<e::Weapon>()), "melee"),
+        (has(|v| v.has::<e::Focus>()), "a focus for"),
+        (has(|v| v.has::<e::Throwable>()), "thrown"),
+        (has(|v| v.has::<e::Shatters>()), "Thrown, it breaks"),
+        (has(|v| v.has::<e::Descends>()), "climb down"),
+        (has(|v| v.has::<e::Hold>()), "fix on a way-landing"),
+        (has(|v| v.has::<e::Offered>()), "one of three"),
         (
-            world.get::<&e::Armor>(item).is_ok_and(|armor| {
+            state.part::<e::Armor>(item).is_some_and(|armor| {
                 state
                     .blueprints
                     .damage_types()
@@ -638,9 +633,9 @@ fn finds_parts(state: &GameState, item: hecs::Entity) -> Vec<(bool, &'static str
             "armor:",
         ),
         (
-            world
-                .get::<&e::OnHit>(item)
-                .is_ok_and(|on_hit| !on_hit.0.is_empty()),
+            state
+                .part::<e::OnHit>(item)
+                .is_some_and(|on_hit| !on_hit.0.is_empty()),
             "its blows",
         ),
     ];
@@ -660,26 +655,20 @@ fn finds_parts(state: &GameState, item: hecs::Entity) -> Vec<(bool, &'static str
 
 /// The parts of a made thing that a property or quality can change.
 fn what_it_is(state: &GameState, thing: hecs::Entity) -> String {
-    let world = &state.world;
     format!(
         "{:?}",
         (
-            world
-                .get::<&crate::entity::Name>(thing)
-                .ok()
+            state
+                .part::<crate::entity::Name>(thing)
                 .map(|n| n.0.clone()),
-            world.get::<&crate::entity::Quality>(thing).ok().map(|q| *q),
-            world.get::<&crate::entity::Weapon>(thing).ok().map(|w| *w),
-            world.get::<&crate::entity::Armor>(thing).ok().map(|a| *a),
-            world.get::<&crate::entity::Focus>(thing).ok().map(|f| *f),
-            world
-                .get::<&crate::entity::OnHit>(thing)
-                .ok()
+            state.part::<crate::entity::Quality>(thing).map(|q| *q),
+            state.part::<crate::entity::Weapon>(thing).map(|w| *w),
+            state.part::<crate::entity::Armor>(thing).map(|a| *a),
+            state.part::<crate::entity::Focus>(thing).map(|f| *f),
+            state
+                .part::<crate::entity::OnHit>(thing)
                 .map(|o| o.0.clone()),
-            world
-                .get::<&crate::entity::Projectile>(thing)
-                .ok()
-                .map(|p| *p),
+            state.part::<crate::entity::Projectile>(thing).map(|p| *p),
         )
     )
 }

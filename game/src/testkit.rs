@@ -265,13 +265,9 @@ pub(crate) fn to_stairs_up(state: &mut GameState) {
     let at = (0..state.map.height)
         .flat_map(|y| (0..state.map.width).map(move |x| (x, y)))
         .find(|&(x, y)| state.map.get(x, y) == Some(&crate::map::Tile::StairsUp));
-    if let (Some((x, y)), Ok(mut pos)) = (
-        at,
-        state
-            .world
-            .get::<&mut crate::entity::Position>(state.player),
-    ) {
-        *pos = crate::entity::Position { x, y };
+    if let Some((x, y)) = at {
+        let player = state.player;
+        state.give(player, crate::entity::Position { x, y });
     }
 }
 
@@ -359,10 +355,7 @@ fn register_sure_dodges(events: &mut EventRegistry) {
 
 /// Makes every blow `entity` takes a perfect dodge (`SureDodges`).
 pub(crate) fn sure_dodges(state: &mut GameState, entity: Entity) {
-    state
-        .world
-        .insert_one(entity, SureDodges)
-        .expect("entity exists");
+    state.give(entity, SureDodges);
 }
 
 /// The log's kept lines, oldest first, each with its number and mark.
@@ -381,10 +374,7 @@ pub(crate) fn marked(state: &GameState) -> Vec<(u64, String, crate::state::Mark)
 
 /// Makes `entity`'s blows, given and taken, land (`SureHits`).
 pub(crate) fn sure_hits(state: &mut GameState, entity: Entity) {
-    state
-        .world
-        .insert_one(entity, SureHits)
-        .expect("entity exists");
+    state.give(entity, SureHits);
 }
 
 /// What an opening made by `open` pays, in percent: the tests' own number.
@@ -627,7 +617,11 @@ mod tests {
     fn bleeding(state: &GameState, who: Entity) -> bool {
         holding::attached(state.reads(), who)
             .into_iter()
-            .any(|effect| state.world.satisfies::<&Bleeding>(effect))
+            .any(|effect| {
+                state
+                    .entity(effect)
+                    .is_some_and(|view| view.has::<Bleeding>())
+            })
     }
 
     /// The player, with a 4-4 blow of their own, in a room where everything
@@ -636,10 +630,7 @@ mod tests {
         let mut state = bare_state();
         see_everything(&mut state);
         let player = state.player;
-        state
-            .world
-            .insert_one(player, Melee { min: 4, max: 4 })
-            .expect("the player exists");
+        state.give(player, Melee { min: 4, max: 4 });
         state
     }
 
@@ -655,17 +646,14 @@ mod tests {
     /// tests have them.
     fn pyromancer(state: &mut GameState) {
         let player = state.player;
-        state
-            .world
-            .insert_one(
-                player,
-                CooldownCasting {
-                    school: School::Pyromancy,
-                    ticks_per_power: 300,
-                    stat: Stat::Willpower,
-                },
-            )
-            .expect("the player exists");
+        state.give(
+            player,
+            CooldownCasting {
+                school: School::Pyromancy,
+                ticks_per_power: 300,
+                stat: Stat::Willpower,
+            },
+        );
     }
 
     /// A bolt the player knows: 10 damage, its means `delivers` if named.
@@ -712,7 +700,7 @@ mod tests {
         // Both targets dodge every blow that rolls: a psionic cast ignores it.
         let bare = dummy(&mut state, (3, 1));
         let helmed = dummy(&mut state, (1, 3));
-        state.world.insert_one(helmed, Helm).expect("it exists");
+        state.give(helmed, Helm);
         sure_dodges(&mut state, bare);
         sure_dodges(&mut state, helmed);
         state
@@ -753,7 +741,7 @@ mod tests {
         assert!(lost > 0, "a psionic blow ignores the dodge");
 
         // The same blade with no means named is a blow that rolls: dodged.
-        let _ = state.world.remove_one::<Delivers>(blade);
+        state.forget::<Delivers>(blade);
         state.run(blow(&state, player, target).into());
         assert_eq!(1000 - health(&state, target), lost, "the second was dodged");
     }
@@ -790,12 +778,12 @@ mod tests {
         let reaches = hear(&mut state, Side::On, |ctx, _: &Done<Strike>| {
             ctx.during.map(|action| action.reach)
         });
-        state.world.insert_one(player, Heard).expect("it exists");
+        state.give(player, Heard);
         let lava = thing("lava")
             .at(2, 1)
             .with(Melee { min: 3, max: 3 })
             .make(&mut state);
-        state.world.insert_one(lava, Lava).expect("it exists");
+        state.give(lava, Lava);
         sure_hits(&mut state, lava);
         let before = health(&state, player);
 
@@ -836,7 +824,7 @@ mod tests {
         let mut state = bare_state();
         let player = state.player;
         // Only timers move the clock.
-        state.world.remove_one::<Energy>(player).expect("it acts");
+        state.forget::<Energy>(player);
         state
             .events
             .on::<Done<Eat>, Tainted>(PART, Side::On, |ctx, tainted, ev| {
@@ -867,7 +855,7 @@ mod tests {
             }
             .into(),
         );
-        assert!(state.world.satisfies::<&Eaten>(whole));
+        assert!(state.entity(whole).is_some_and(|view| view.has::<Eaten>()));
         assert!(!bleeding(&state, player), "plain food is harmless");
 
         // What caused the poison is the meal.
@@ -875,7 +863,7 @@ mod tests {
             let cause = ctx.during.and_then(|action| action.cause);
             cause.and_then(|id| ctx.turn.action(id)).map(|a| a.verb)
         });
-        state.world.insert_one(player, Heard).expect("it exists");
+        state.give(player, Heard);
         state.run(
             Eat {
                 actor: player,
@@ -883,7 +871,7 @@ mod tests {
             }
             .into(),
         );
-        assert!(state.world.satisfies::<&Eaten>(stale));
+        assert!(state.entity(stale).is_some_and(|view| view.has::<Eaten>()));
         assert!(bleeding(&state, player));
         assert_eq!(*causes.borrow(), [Some(VerbId("Eat"))]);
 
@@ -891,7 +879,7 @@ mod tests {
         let effect = *holding::attached(state.reads(), player)
             .last()
             .expect("the poison");
-        state.world.insert_one(effect, Heard).expect("it exists");
+        state.give(effect, Heard);
         let ticks = hear(&mut state, Side::Actor, |ctx, ev: &Done<BleedTick>| {
             let during = ctx.during.expect("a Done has its action");
             (during.actor, during.reach, ev.verb.0)
@@ -930,10 +918,8 @@ mod tests {
     }
 
     fn crits(state: &mut GameState) -> Rc<RefCell<Vec<Option<bool>>>> {
-        state
-            .world
-            .insert_one(state.player, Heard)
-            .expect("it exists");
+        let player = state.player;
+        state.give(player, Heard);
         hear(state, Side::Actor, |_, ev: &Done<Strike>| match ev.exit {
             Exit::Did(Struck { crit, .. }) => Some(crit),
             _ => None,
@@ -947,10 +933,7 @@ mod tests {
         let player = state.player;
         sure_hits(&mut state, player);
         let (target, other) = (dummy(&mut state, (3, 3)), dummy(&mut state, (2, 1)));
-        state
-            .world
-            .insert_one(player, Spellwise)
-            .expect("it exists");
+        state.give(player, Spellwise);
         spellwise(&mut state);
         let heard = crits(&mut state);
         let spell = bolt(&mut state, None);
@@ -1027,7 +1010,7 @@ mod tests {
         pyromancer(&mut state);
         let player = state.player;
         sure_hits(&mut state, player);
-        state.world.insert_one(player, Cutting).expect("it exists");
+        state.give(player, Cutting);
         cutting(&mut state);
         let (plain, keen, cursed) = (
             dummy(&mut state, (2, 1)),
@@ -1040,16 +1023,13 @@ mod tests {
         assert!(!bleeding(&state, plain));
 
         // A blow that crits does.
-        state.world.insert_one(player, Keen).expect("it exists");
+        state.give(player, Keen);
         state.run(blow(&state, player, keen).into());
         assert!(bleeding(&state, keen));
-        let _ = state.world.remove_one::<Keen>(player);
+        state.forget::<Keen>(player);
 
         // So does a spell that crits, by another part.
-        state
-            .world
-            .insert_one(player, Spellwise)
-            .expect("it exists");
+        state.give(player, Spellwise);
         spellwise(&mut state);
         let spell = bolt(&mut state, None);
         cast(&mut state, spell, (3, 3));
@@ -1162,11 +1142,8 @@ mod tests {
             .with(EffectTarget(target))
             .attached_to(target)
             .make(&mut state);
-        state
-            .world
-            .insert_one(player, Volley(target))
-            .expect("it exists");
-        state.world.insert_one(target, Heard).expect("it exists");
+        state.give(player, Volley(target));
+        state.give(target, Heard);
 
         // The check is pure: it reads the turn for a strike it already refused.
         state
@@ -1238,7 +1215,7 @@ mod tests {
             ]
         );
         assert_eq!(1000 - health(&state, target), 4, "one blow got through");
-        assert!(!state.world.contains(shield), "the shield is spent");
+        assert!(state.entity(shield).is_none(), "the shield is spent");
     }
 
     // 8. A beguiling part and the check it asks for.
@@ -1369,10 +1346,7 @@ mod tests {
         let mut state = arena();
         let player = state.player;
         sure_hits(&mut state, player);
-        state
-            .world
-            .insert_one(player, Willful(will))
-            .expect("it exists");
+        state.give(player, Willful(will));
         let succubus = thing("succubus")
             .health(1000)
             .hostile()
@@ -1438,10 +1412,7 @@ mod tests {
             .clone()
             .with_reasons(Reasons::listing(&[SOUND]));
         let sleeper = dummy(&mut state, (3, 1));
-        state
-            .world
-            .insert(sleeper, (crate::entity::Dozing, Deep, Heard))
-            .expect("it exists");
+        state.give_all(sleeper, (crate::entity::Dozing, Deep, Heard));
         state
             .events
             .on::<Consider<crate::verbs::Wake>, Deep>(PART, Side::Actor, |ctx, _, ev| {
@@ -1464,6 +1435,10 @@ mod tests {
                 reason: sound
             })]
         );
-        assert!(state.world.satisfies::<&crate::entity::Dozing>(sleeper));
+        assert!(
+            state
+                .entity(sleeper)
+                .is_some_and(|view| view.has::<crate::entity::Dozing>())
+        );
     }
 }

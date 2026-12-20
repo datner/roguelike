@@ -121,9 +121,7 @@ pub fn hold_landing(state: &mut GameState, dungeon: &str, floor: u32) {
 /// The player stands at `at`, on whatever is there.
 pub fn put_player(state: &mut GameState, at: (i32, i32)) {
     let player = state.player;
-    let _ = state
-        .world
-        .insert_one(player, crate::entity::Position { x: at.0, y: at.1 });
+    state.give(player, crate::entity::Position { x: at.0, y: at.1 });
 }
 
 /// A wall sconce on the wall at `at` (docs/plans/fixed-lights.md)
@@ -154,14 +152,13 @@ pub fn mount_sconce(state: &mut GameState, at: (i32, i32)) {
 pub fn snuff_held_lights(state: &mut GameState) {
     use crate::entity::{Light, Position};
     let held: Vec<_> = state
-        .world
-        .query::<(hecs::Entity, &Light)>()
+        .select::<(hecs::Entity, &Light)>()
         .without::<&Position>()
         .iter()
         .map(|(entity, _)| entity)
         .collect();
     for entity in held {
-        let _ = state.world.remove_one::<Light>(entity);
+        state.forget::<Light>(entity);
     }
 }
 
@@ -175,8 +172,7 @@ pub const PIT_ROOM: (i32, i32) = (19, 13);
 pub fn lay_dark_hall(state: &mut GameState, at: (i32, i32)) -> Option<(i32, i32)> {
     use crate::map::Tile;
     let doomed: Vec<hecs::Entity> = state
-        .world
-        .query::<(hecs::Entity, &crate::entity::Position)>()
+        .select::<(hecs::Entity, &crate::entity::Position)>()
         .iter()
         .filter(|(e, p)| {
             *e != state.player
@@ -186,7 +182,7 @@ pub fn lay_dark_hall(state: &mut GameState, at: (i32, i32)) -> Option<(i32, i32)
         .map(|(e, _)| e)
         .collect();
     for e in doomed {
-        let _ = state.world.despawn(e);
+        state.drop_entity(e);
     }
     for y in -1..=1 {
         for x in -1..=DARK_HALL {
@@ -216,8 +212,7 @@ pub fn lay_pit(state: &mut GameState, at: (i32, i32)) -> (i32, i32) {
     use crate::map::Tile;
     let (w, h) = PIT_ROOM;
     let doomed: Vec<hecs::Entity> = state
-        .world
-        .query::<(hecs::Entity, &crate::entity::Position)>()
+        .select::<(hecs::Entity, &crate::entity::Position)>()
         .iter()
         .filter(|(e, p)| {
             *e != state.player && (at.0..at.0 + w).contains(&p.x) && (at.1..at.1 + h).contains(&p.y)
@@ -225,7 +220,7 @@ pub fn lay_pit(state: &mut GameState, at: (i32, i32)) -> (i32, i32) {
         .map(|(e, _)| e)
         .collect();
     for e in doomed {
-        let _ = state.world.despawn(e);
+        state.drop_entity(e);
     }
     for y in at.1 - 8..at.1 + h + 8 {
         for x in at.0 - 8..at.0 + w + 8 {
@@ -265,8 +260,7 @@ pub fn lay_shapes(state: &mut GameState, at: (i32, i32), seed: u64) -> (i32, i32
     const STRIDE: (i32, i32) = (17, 8);
     let (w, h) = SHAPES_ROOM;
     let doomed: Vec<hecs::Entity> = state
-        .world
-        .query::<(hecs::Entity, &crate::entity::Position)>()
+        .select::<(hecs::Entity, &crate::entity::Position)>()
         .iter()
         .filter(|(e, p)| {
             *e != state.player && (at.0..at.0 + w).contains(&p.x) && (at.1..at.1 + h).contains(&p.y)
@@ -274,7 +268,7 @@ pub fn lay_shapes(state: &mut GameState, at: (i32, i32), seed: u64) -> (i32, i32
         .map(|(e, _)| e)
         .collect();
     for e in doomed {
-        let _ = state.world.despawn(e);
+        state.drop_entity(e);
     }
     // What the real floor showed around the arena is forgotten, so the shot
     // holds the arena and nothing outside its walls.
@@ -409,12 +403,11 @@ pub fn opportunist_along(
 ) -> Option<(i32, i32)> {
     let at = hostile_along(state, name, dir, reach)?;
     let foe = state
-        .world
-        .query::<(hecs::Entity, &crate::entity::Position)>()
+        .select::<(hecs::Entity, &crate::entity::Position)>()
         .iter()
         .find(|(entity, pos)| (pos.x, pos.y) == at && *entity != state.player)
         .map(|(entity, _)| entity)?;
-    let _ = state.world.insert_one(foe, crate::entity::Opportunist);
+    state.give(foe, crate::entity::Opportunist);
     Some(at)
 }
 
@@ -444,7 +437,11 @@ pub fn hostile_along(
     let quiver = crate::equipment::equipped(state.reads(), hostile)
         .into_iter()
         .map(|(item, _)| item)
-        .find(|&item| state.world.satisfies::<&crate::entity::Quiver>(item));
+        .find(|&item| {
+            state
+                .entity(item)
+                .is_some_and(|view| view.has::<crate::entity::Quiver>())
+        });
     if let Some(quiver) = quiver {
         for _ in 0..4 {
             let _ = state.spawn(Spawn::blueprint("Arrow").carried_by(quiver));
@@ -471,10 +468,14 @@ pub fn set_skill(state: &mut GameState, skill: &str, level: u32) -> bool {
         return false;
     };
     let player = state.player;
-    let Ok(mut skills) = state.world.get::<&mut crate::entity::Skills>(player) else {
+    let Some(mut skills) = state
+        .part::<crate::entity::Skills>(player)
+        .map(|s| (*s).clone())
+    else {
         return false;
     };
     skills.set(id, crate::skill::xp_for(level));
+    state.give(player, skills);
     true
 }
 
@@ -612,8 +613,7 @@ pub fn lay_barricade(state: &mut GameState, floor: u32) -> Option<(i32, i32)> {
 /// frontend's flow test ends a fight without fighting it.
 pub fn clear_creatures(state: &mut GameState) {
     let gone: Vec<hecs::Entity> = state
-        .world
-        .query::<(
+        .select::<(
             hecs::Entity,
             &crate::entity::Health,
             &crate::entity::Position,
@@ -623,15 +623,14 @@ pub fn clear_creatures(state: &mut GameState) {
         .map(|(e, ..)| e)
         .collect();
     for entity in gone {
-        let _ = state.world.despawn(entity);
+        state.drop_entity(entity);
     }
 }
 
 /// Everything asleep wakes, as if each had been struck.
 pub fn wake_all(state: &mut GameState) {
     let sleepers: Vec<hecs::Entity> = state
-        .world
-        .query::<hecs::Entity>()
+        .select::<hecs::Entity>()
         .with::<&crate::entity::Dozing>()
         .iter()
         .collect();

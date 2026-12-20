@@ -20,7 +20,6 @@ use crate::input::{Dir, PlayerAction};
 use crate::map::Tile;
 use crate::rest::{rest_refusal, rest_step};
 use crate::state::GameState;
-use crate::state::Reads;
 use crate::time::{self, take_turn};
 use crate::view::DeathView;
 
@@ -468,7 +467,11 @@ fn materials(state: &GameState) -> u32 {
     let carried = crate::holding::carried(state.reads(), state.player);
     let count = carried
         .into_iter()
-        .filter(|&thing| state.world.satisfies::<&crate::entity::Material>(thing))
+        .filter(|&thing| {
+            state
+                .entity(thing)
+                .is_some_and(|view| view.has::<crate::entity::Material>())
+        })
         .count();
     u32::try_from(count).unwrap_or(u32::MAX)
 }
@@ -512,10 +515,7 @@ fn to_chokepoint(state: &mut GameState) -> bool {
     };
     let mut hostiles: Vec<(i32, i32)> = Vec::new();
     {
-        let mut query = state
-            .world
-            .query::<(Entity, &Position)>()
-            .without::<&Dead>();
+        let mut query = state.select::<(Entity, &Position)>().without::<&Dead>();
         for (entity, pos) in query.iter() {
             if state.memory.visible.get(pos.x, pos.y) == Some(&true)
                 && crate::ranged::distance(from, (pos.x, pos.y)) <= GROUP_RANGE
@@ -711,10 +711,7 @@ fn flee(
     };
     let mut foes: Vec<(Entity, (i32, i32))> = Vec::new();
     {
-        let mut query = state
-            .world
-            .query::<(Entity, &Position)>()
-            .without::<&Dead>();
+        let mut query = state.select::<(Entity, &Position)>().without::<&Dead>();
         for (entity, pos) in query.iter() {
             if state.memory.visible.get(pos.x, pos.y) == Some(&true)
                 && crate::side::enemies(state.reads(), player, entity)
@@ -881,17 +878,17 @@ pub const KEEP_AMMO: usize = 6;
 
 /// Missiles the player can still shoot: the nocked one, loose ones, and each quiver's.
 fn missiles(state: &GameState) -> usize {
-    let world = &state.world;
+    let reads = state.reads();
     let player = state.player;
-    let nocked = crate::ammo::wielded_launcher(Reads::of(world), player)
-        .and_then(|(launcher, _)| crate::ammo::nocked(Reads::of(world), launcher))
+    let nocked = crate::ammo::wielded_launcher(reads, player)
+        .and_then(|(launcher, _)| crate::ammo::nocked(reads, launcher))
         .is_some();
-    let held = crate::holding::carried(Reads::of(world), player)
+    let held = crate::holding::carried(reads, player)
         .into_iter()
-        .chain(crate::holding::attached(Reads::of(world), player))
+        .chain(crate::holding::attached(reads, player))
         .map(|item| {
             if state.part::<crate::entity::Quiver>(item).is_some() {
-                crate::ammo::stored(Reads::of(world), item)
+                crate::ammo::stored(reads, item)
             } else {
                 usize::from(state.part::<crate::entity::Ammo>(item).is_some())
             }
@@ -923,8 +920,7 @@ fn gather_missiles(state: &mut GameState, build: &Build) -> bool {
         return false;
     };
     let lying: Vec<(Entity, (i32, i32))> = state
-        .world
-        .query::<(Entity, &Position, &crate::entity::Ammo)>()
+        .select::<(Entity, &Position, &crate::entity::Ammo)>()
         .without::<&crate::entity::Left>()
         .iter()
         .filter(|&(_, pos, _)| state.memory.visible.get(pos.x, pos.y) == Some(&true))
@@ -1010,10 +1006,7 @@ fn kind(state: &GameState, act: &Act, target: Entity) -> String {
 /// first spawned on a tie.
 fn nearest_enemy(state: &GameState, ignored: &[Entity]) -> Option<Entity> {
     let from = position(state, state.player)?;
-    let mut query = state
-        .world
-        .query::<(Entity, &Position)>()
-        .without::<&Dead>();
+    let mut query = state.select::<(Entity, &Position)>().without::<&Dead>();
     let mut enemies: Vec<(i32, crate::entity::SpawnSeq, Entity)> = query
         .iter()
         .filter(|&(entity, pos)| {
@@ -1146,8 +1139,7 @@ mod tests {
     fn despawn_enemies(state: &mut GameState) {
         let player = state.player;
         let enemies: Vec<Entity> = state
-            .world
-            .query::<(Entity, &Position)>()
+            .select::<(Entity, &Position)>()
             .iter()
             .map(|(entity, _)| entity)
             .filter(|&entity| crate::side::enemies(state.reads(), player, entity))
@@ -1177,7 +1169,7 @@ mod tests {
             state.map.set(x, 4, Tile::Floor);
         }
         let player = state.player;
-        *state.world.get::<&mut Position>(player).unwrap() = Position { x: 6, y: 4 };
+        state.give(player, Position { x: 6, y: 4 });
         for &(x, y) in foes {
             state
                 .spawn(crate::spawn::Spawn::blueprint("Goblin").at(x, y))
@@ -1240,12 +1232,14 @@ mod tests {
             }
         }
         let player = state.player;
-        let mut health = state
-            .world
-            .get::<&mut crate::entity::Health>(player)
-            .unwrap();
-        health.current = health.max * 30 / 100;
-        drop(health);
+        let max = state.part::<crate::entity::Health>(player).unwrap().max;
+        state.give(
+            player,
+            crate::entity::Health {
+                current: max * 30 / 100,
+                max,
+            },
+        );
         state
     }
 
@@ -1273,12 +1267,8 @@ mod tests {
             None
         );
         let player = state.player;
-        let mut health = state
-            .world
-            .get::<&mut crate::entity::Health>(player)
-            .unwrap();
-        health.current = health.max;
-        drop(health);
+        let max = state.part::<crate::entity::Health>(player).unwrap().max;
+        state.give(player, crate::entity::Health { current: max, max });
         assert_eq!(
             flee(&mut state, &competent(), &mut run, &mut false, goblin),
             None
@@ -1367,14 +1357,18 @@ mod tests {
         let mut state = room_and_corridor(&[]);
         state.map.set(3, 4, Tile::Boulder);
         let player = state.player;
-        *state.world.get::<&mut Position>(player).unwrap() = Position { x: 5, y: 4 };
+        state.give(player, Position { x: 5, y: 4 });
         let archer = state
             .spawn(crate::spawn::Spawn::blueprint("GoblinArcher").at(1, 4))
             .unwrap();
         let quiver = crate::equipment::equipped(state.reads(), archer)
             .into_iter()
             .map(|(item, _)| item)
-            .find(|&item| state.world.satisfies::<&crate::entity::Quiver>(item))
+            .find(|&item| {
+                state
+                    .entity(item)
+                    .is_some_and(|view| view.has::<crate::entity::Quiver>())
+            })
             .unwrap();
         state
             .spawn(crate::spawn::Spawn::blueprint("Arrow").carried_by(quiver))
@@ -1597,7 +1591,7 @@ mod tests {
         let build = bumper();
         let mut state = on_the_first_floor(&build, 1);
         let player = state.player;
-        *state.world.get::<&mut Health>(player).unwrap() = Health { current: 1, max: 1 };
+        state.give(player, Health { current: 1, max: 1 });
         let run = play(&mut state, &build, 3);
         assert_eq!(run.ended, End::Died);
         assert_eq!(run.floors.len(), 1);
@@ -1615,10 +1609,10 @@ mod tests {
         let mut state = room_and_corridor(&[(3, 4)]);
         let goblin = nearest_enemy(&state, &[]).unwrap();
         // One blow from dead, so it does not flee.
-        *state.world.get::<&mut Health>(goblin).unwrap() = Health { current: 1, max: 1 };
+        state.give(goblin, Health { current: 1, max: 1 });
         let (run, _) = floor(&mut state, &build);
         // A goblin may flee out of view instead of dying: then it is not won.
-        let killed = !state.world.contains(goblin) || state.world.satisfies::<&Dead>(goblin);
+        let killed = state.entity(goblin).is_none_or(|view| view.has::<Dead>());
         assert_eq!(run.won.len(), usize::from(killed), "{run:?}");
         let kinds = run
             .won
@@ -1649,7 +1643,8 @@ mod tests {
         let mut state = on_the_first_floor(&build, 1);
         despawn_enemies(&mut state);
         let player = state.player;
-        state.world.get::<&mut Health>(player).unwrap().current = 5;
+        let max = state.part::<Health>(player).unwrap().max;
+        state.give(player, Health { current: 5, max });
         let run = play(&mut state, &build, 1);
         assert!(run.floors[0].rested > 0);
         let max = state.part::<Health>(state.player).unwrap().max;
@@ -1666,11 +1661,9 @@ mod tests {
         let mut state = on_the_first_floor(&build, 1);
         despawn_enemies(&mut state);
         let player = state.player;
-        state.world.get::<&mut Health>(player).unwrap().current = 5;
-        state
-            .world
-            .insert_one(player, crate::entity::RestBudget { left: 0 })
-            .unwrap();
+        let max = state.part::<Health>(player).unwrap().max;
+        state.give(player, Health { current: 5, max });
+        state.give(player, crate::entity::RestBudget { left: 0 });
         let run = play(&mut state, &build, 1);
         assert_eq!(run.floors[0].rested, 0);
         assert_eq!(run.floors[0].hp_left, 5);

@@ -456,15 +456,18 @@ fn health(state: &GameState, creature: Entity) -> u32 {
 
 /// Every arrow there is, to tell the build's from the dolls' later.
 fn ammo(state: &GameState) -> Vec<Entity> {
-    let mut query = state.world.query::<(Entity, &Ammo)>();
-    query.iter().map(|(arrow, _)| arrow).collect()
+    state
+        .select::<(Entity, &Ammo)>()
+        .iter()
+        .map(|(arrow, _)| arrow)
+        .collect()
 }
 
 /// Of `mine` (the build's own arrows, so a doll's volley is not counted), those
 /// held (nocked or in a quiver: no position) and lying on the floor.
 fn arrows(state: &GameState, mine: &[Entity]) -> (u32, u32) {
-    let mut query = state.world.query::<(Entity, &Ammo, Option<&Position>)>();
-    query
+    state
+        .select::<(Entity, &Ammo, Option<&Position>)>()
         .iter()
         .filter(|&(arrow, ..)| mine.contains(&arrow))
         .fold((0, 0), |(held, lying), (_, _, position)| match position {
@@ -1103,15 +1106,12 @@ mod tests {
         let (state, run) = simulate(&data(), &fencer(), &one("Doll"), 10_000, 1).unwrap();
         assert!(run.dealt > 0);
         let doll = state
-            .world
-            .query::<&Name>()
+            .select::<&Name>()
             .iter()
-            .find(|name| name.0 == "training doll")
-            .is_some();
+            .any(|name| name.0 == "training doll");
         assert!(doll, "the doll is still there");
         let scheduled = state
-            .world
-            .query::<(&Name, &Energy)>()
+            .select::<(&Name, &Energy)>()
             .iter()
             .any(|(name, _)| name.0.contains("doll"));
         assert!(!scheduled, "a doll never gets a turn");
