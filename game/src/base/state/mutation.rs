@@ -64,8 +64,7 @@ impl GameState {
         }
         crate::rest::schedule(self, entity);
         if let Some(end) = lasts_out {
-            self.timers
-                .schedule(end, crate::time::Timer::LastOut(entity));
+            crate::time::schedule(self, end, crate::time::Timer::LastOut(entity));
         }
 
         let world = &mut self.world;

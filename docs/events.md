@@ -269,7 +269,8 @@ ownership).
      which may push commands.
 
   A timer is a command too, so it runs to completion before the next due timer or ordinary
-  command. Future timers never block the queues.
+  command. Same-tick timers use their target's stable `SpawnSeq`, then timer kind; changing a
+  duration never reorders an effect. Future timers never block the queues.
 
   Once both queues are empty it clears `state.turn`.
 - Order is first in, first out: what an applier causes goes to the back of the queue, never runs
@@ -294,7 +295,7 @@ take_turn → resolve::command(action)   names what the player lacks? → logged
 ```
 
 - Each ordinary `run` drains completely: after each command, due timers run in timestamp and
-  insertion order before the next ordinary command. A creature killed by your action, or by
+  stable entity order before the next ordinary command. A creature killed by your action, or by
   what it set off, never takes its turn. Scheduler `step` reports one timer at a time.
 
 ## Worked example: a parried goblin and a riposte

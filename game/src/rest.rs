@@ -50,7 +50,7 @@ pub(crate) fn schedule(state: &mut GameState, entity: Entity) {
     let Some(at) = next_tick(state, entity) else {
         return;
     };
-    state.timers.schedule(at, Timer::Regenerate(entity));
+    crate::time::schedule(state, at, Timer::Regenerate(entity));
 }
 
 /// When the holder's next tick is due, shared by spawn's scheduler and the applier.
@@ -465,7 +465,7 @@ mod tests {
         assert_eq!(budget(&state), Some(20 * (125 + 50) / 100));
         state.timers.queue.clear();
         schedule(&mut state, player);
-        let due = state.timers.queue.keys().map(|&(at, _)| at).next().unwrap();
+        let due = state.timers.queue.keys().map(|key| key.at).next().unwrap();
         assert_eq!(
             due,
             state.now.after(INTERVAL * 10 / 15),

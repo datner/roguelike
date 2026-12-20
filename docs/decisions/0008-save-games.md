@@ -23,7 +23,7 @@ Characters need to persist between sessions.
 - [decision] The `SpawnSeq` invariant is checked on both save and load.
 - [decision] **Nothing skipped silently.** Saving walks the save format's list of component kinds with an exhaustive match; an entity with a component the format doesn't cover fails to save. Loading matches exhaustively too.
 - [decision] **Blueprints by name.** Blueprint references (`OnHit` effects) are saved as names and resolved against the blueprints loaded at start; an unknown name fails loading.
-- [decision] **What is persisted:** seed, tick, timer queue with insertion seqs (same-tick order) and its counter, the `SpawnSeq` counter, every RNG stream's state, map, seen tiles, message log, the game-over flag, the player, and all entities. The visible set and the event registry are rebuilt on load.
+- [decision] **What is persisted:** seed, tick, timer queue with each timer's due tick, stable `SpawnSeq` order and kind, the fallback sequence counter for dangling test timers, the `SpawnSeq` counter, every RNG stream's state, map, seen tiles, message log, the game-over flag, the player, and all entities. The visible set and the event registry are rebuilt on load.
 - [why] A loaded game must continue exactly as if it had never stopped (ADR 0005, 0006).
 - [decision] **Placeholder save policy (term).** One save per character, `<saves>/<name>.ron`, loaded on start (ignoring `--seed`) and written on quit via a temp file in the same directory plus rename. Death does not save, so the last save survives. A save that fails to load is never overwritten: the game exits with an error.
 

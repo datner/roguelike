@@ -308,7 +308,7 @@ fn commit<V: Verb>(
         },
     );
     let answered = !state.commands.is_empty() || !state.set_off.is_empty();
-    drain(state, routing);
+    drain_commands(state, routing);
     state.commands = commands;
     state.set_off = set_off;
     answered

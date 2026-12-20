@@ -308,7 +308,7 @@ fn make_effect(
     if let Some(interval) = interval {
         // A zero interval would fire forever within one tick.
         let at = state.now.after(interval.max(1));
-        state.timers.schedule(at, Timer::BleedTick(effect));
+        crate::time::schedule(state, at, Timer::BleedTick(effect));
     }
     schedule_expiry(state, effect);
 }
@@ -370,7 +370,7 @@ pub(crate) fn schedule_expiry(state: &mut GameState, effect: Entity) {
     let Some(at) = expiry_at(state.reads(), state.now, effect) else {
         return;
     };
-    state.timers.schedule(at, Timer::ExpireEffect(effect));
+    crate::time::schedule(state, at, Timer::ExpireEffect(effect));
 }
 
 /// `schedule_expiry` without handing the applier the whole world.

@@ -41,10 +41,10 @@ use crate::skill::{SkillBook, SkillId};
 use crate::state::GameState;
 use crate::style::StyleDef;
 use crate::technique::{Missing, Names, TechniqueDef};
-use crate::time::{Tick, Timer, Timers};
+use crate::time::{Tick, Timer, TimerKey, Timers};
 
 /// Bumped on any change to the format. Older saves are refused, not migrated.
-pub const SAVE_VERSION: u32 = 116;
+pub const SAVE_VERSION: u32 = 117;
 
 #[derive(Debug)]
 pub enum SaveError {
@@ -195,14 +195,14 @@ struct SavedGrid<T> {
 #[derive(Serialize, Deserialize)]
 struct SavedTimers {
     next_seq: u64,
-    /// In firing order; `seq` keeps same-tick order.
+    /// In firing order; `order` keeps same-tick order stable across reschedules.
     queue: Vec<SavedTimer>,
 }
 
 #[derive(Serialize, Deserialize)]
 struct SavedTimer {
     at: Tick,
-    seq: u64,
+    order: SpawnSeq,
     timer: SavedTimerKind,
 }
 
@@ -394,9 +394,9 @@ fn write(state: &GameState) -> Result<String, SaveError> {
         .timers
         .queue
         .iter()
-        .map(|(&(at, seq), &timer)| SavedTimer {
+        .map(|(&TimerKey { at, order, .. }, &timer)| SavedTimer {
             at,
-            seq,
+            order,
             timer: match timer {
                 Timer::ExpireEffect(e) => SavedTimerKind::ExpireEffect(refer(e)),
                 Timer::BleedTick(e) => SavedTimerKind::BleedTick(refer(e)),
@@ -496,14 +496,21 @@ fn read(text: &str, blueprints: Blueprints) -> Result<GameState, LoadError> {
         None => Ok(Entity::DANGLING),
     };
     let mut queue = BTreeMap::new();
-    for SavedTimer { at, seq, timer } in save.timers.queue {
+    for SavedTimer { at, order, timer } in save.timers.queue {
         let timer = match timer {
             SavedTimerKind::ExpireEffect(e) => Timer::ExpireEffect(timer_entity(e)?),
             SavedTimerKind::BleedTick(e) => Timer::BleedTick(timer_entity(e)?),
             SavedTimerKind::Regenerate(e) => Timer::Regenerate(timer_entity(e)?),
             SavedTimerKind::LastOut(e) => Timer::LastOut(timer_entity(e)?),
         };
-        queue.insert((at, seq), timer);
+        queue.insert(
+            TimerKey {
+                at,
+                order,
+                kind: timer.kind(),
+            },
+            timer,
+        );
     }
 
     let mut state = save.state;
@@ -1785,6 +1792,10 @@ mod tests {
         let loaded = reload(&state, test_blueprints());
         assert_eq!(loaded.timers.len(), queued);
         assert_eq!(loaded.timers.next_due(), state.timers.next_due());
+        assert_eq!(
+            loaded.timers.queue.keys().collect::<Vec<_>>(),
+            state.timers.queue.keys().collect::<Vec<_>>()
+        );
     }
 
     #[test]

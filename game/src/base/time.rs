@@ -3,7 +3,7 @@
 //!
 //! The scheduler never walks tick by tick: it jumps the clock straight to
 //! the next tick where a timer is due or an actor becomes ready. At one tick,
-//! due timers fire first (in insertion order), then ready actors act in
+//! due timers fire first (in stable effect order), then ready actors act in
 //! `SpawnSeq` order. It stops when the player is ready, so the frontend can
 //! ask for input.
 
@@ -41,6 +41,14 @@ impl Tick {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum TimerKind {
+    BleedTick,
+    ExpireEffect,
+    Regenerate,
+    LastOut,
+}
+
 /// Something to do at a tick. Timers are idempotent checks against the
 /// current state, never trusted as the source of truth: firing one for an
 /// entity that is gone, or whose deadline moved, does nothing.
@@ -54,6 +62,24 @@ pub(crate) enum Timer {
 }
 
 impl Timer {
+    pub(crate) fn entity(self) -> Entity {
+        match self {
+            Timer::ExpireEffect(entity)
+            | Timer::BleedTick(entity)
+            | Timer::Regenerate(entity)
+            | Timer::LastOut(entity) => entity,
+        }
+    }
+
+    pub(crate) fn kind(self) -> TimerKind {
+        match self {
+            Timer::ExpireEffect(_) => TimerKind::ExpireEffect,
+            Timer::BleedTick(_) => TimerKind::BleedTick,
+            Timer::Regenerate(_) => TimerKind::Regenerate,
+            Timer::LastOut(_) => TimerKind::LastOut,
+        }
+    }
+
     pub(crate) fn command(self) -> Command {
         match self {
             Timer::ExpireEffect(effect) => Command::from(crate::verbs::ExpireEffect(effect)),
@@ -64,22 +90,47 @@ impl Timer {
     }
 }
 
-/// Timers keyed by (due tick, insertion seq), so timers due at the same tick
-/// fire in the order they were scheduled.
+/// A timer's place in time. `order` belongs to the entity, so rescheduling an
+/// expiry cannot move it behind or ahead of other effects.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct TimerKey {
+    pub at: Tick,
+    pub order: SpawnSeq,
+    pub kind: TimerKind,
+}
+
+/// Timers keyed by due tick and stable entity order. Repeated scheduling of
+/// the same logical timer at the same tick replaces it rather than creating
+/// another apparent event.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Timers {
-    pub(crate) queue: BTreeMap<(Tick, u64), Timer>,
+    pub(crate) queue: BTreeMap<TimerKey, Timer>,
     pub(crate) next_seq: u64,
 }
 
 impl Timers {
-    pub(crate) fn schedule(&mut self, at: Tick, timer: Timer) {
-        self.queue.insert((at, self.next_seq), timer);
+    pub(crate) fn schedule(&mut self, at: Tick, timer: Timer, order: Option<SpawnSeq>) {
+        let order = order.unwrap_or(SpawnSeq(self.next_seq));
+        self.queue.insert(
+            TimerKey {
+                at,
+                order,
+                kind: timer.kind(),
+            },
+            timer,
+        );
         self.next_seq += 1;
     }
 
     pub fn next_due(&self) -> Option<Tick> {
-        self.queue.first_key_value().map(|(&(at, _), _)| at)
+        self.queue.first_key_value().map(|(key, _)| key.at)
+    }
+
+    pub(crate) fn next_for(&self, timer: Timer) -> Option<Tick> {
+        self.queue
+            .iter()
+            .find(|(_, queued)| **queued == timer)
+            .map(|(key, _)| key.at)
     }
 
     pub fn len(&self) -> usize {
@@ -96,6 +147,13 @@ impl Timers {
         }
         self.queue.pop_first().map(|(_, timer)| timer)
     }
+}
+
+/// Schedules through the entity's stable spawn order. Entities without one
+/// (only dangling test timers) keep a unique fallback order.
+pub(crate) fn schedule(state: &mut GameState, at: Tick, timer: Timer) {
+    let order = state.part::<SpawnSeq>(timer.entity()).map(|seq| *seq);
+    state.timers.schedule(at, timer, order);
 }
 
 /// What one scheduler step did.
@@ -343,6 +401,29 @@ mod tests {
     }
 
     #[test]
+    fn rescheduling_keeps_stable_effect_order_and_collapses_duplicates() {
+        let mut state = unscheduled_player();
+        let first = actor(&mut state, 100, 0, 1);
+        let second = actor(&mut state, 100, 0, 2);
+        let third = actor(&mut state, 100, 0, 3);
+        for effect in [first, second, third] {
+            schedule(&mut state, Tick(100), Timer::ExpireEffect(effect));
+        }
+        schedule(&mut state, Tick(100), Timer::ExpireEffect(second));
+        assert_eq!(state.timers.len(), 3, "one logical expiry per effect");
+        assert_eq!(
+            (0..3)
+                .map(|_| state.timers.pop_due(Tick(100)).unwrap())
+                .collect::<Vec<_>>(),
+            [
+                Timer::ExpireEffect(first),
+                Timer::ExpireEffect(second),
+                Timer::ExpireEffect(third),
+            ]
+        );
+    }
+
+    #[test]
     fn the_clock_jumps_straight_to_the_next_ready_actor() {
         let mut state = unscheduled_player();
         let slow = actor(&mut state, 30, -cost::STANDARD, 1);
@@ -363,7 +444,7 @@ mod tests {
             Timer::BleedTick(Entity::DANGLING),
         ];
         for timer in timers {
-            state.timers.schedule(Tick(100), timer);
+            schedule(&mut state, Tick(100), timer);
         }
         assert_eq!(
             steps(&mut state, 5),

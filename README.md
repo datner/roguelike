@@ -301,8 +301,9 @@ In game:
   starts muted.
 - `;`: look around: a cursor (`Tab` jumps between creatures in view) and
   the status bar says what is there, as much as your Beast lore reads
-  (a hostile's "Next:" line, what it will do, is always there).
-  `Enter` walks there over ground you know, a step at a time, stopping
+  (a hostile's "Next:" line, what it will do, is always there). Looking
+  at yourself lists your active effects and the order of their next
+  events. `Enter` walks there over ground you know, a step at a time, stopping
   when a hostile comes into view (any key interrupts it); `Esc` stops
   looking.
 - `C`: close an open door beside you (walking into a closed door opens

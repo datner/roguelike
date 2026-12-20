@@ -6,8 +6,8 @@
 use hecs::Entity;
 
 use crate::entity::{
-    Attuned, DamageTypes, Dead, Health, Item, Learner, Name, Note, Position, Sighted, Spell,
-    SpellDamage,
+    Attuned, Bleeding, DamageTypes, Dead, Health, Item, Learner, Name, Note, Position,
+    Regeneration, Sighted, SpawnSeq, Spell, SpellDamage, Timed,
 };
 use crate::grammar::Subject;
 use crate::skill;
@@ -119,6 +119,67 @@ fn spells_known(state: &GameState, creature: Entity) -> Vec<String> {
         .collect()
 }
 
+/// The player's active effects as logical events, never as raw timer entries.
+/// Duration changes move an event in time without changing its place among
+/// effects that become due together.
+fn effect_forecast(state: &GameState, creature: Entity) -> Vec<String> {
+    let now = state.now;
+    let mut events = Vec::new();
+    for effect in crate::holding::attached(state.reads(), creature) {
+        let Some(timed) = state.part::<Timed>(effect).map(|timed| *timed) else {
+            continue;
+        };
+        if !timed.is_active(now) {
+            continue;
+        }
+        let Some(name) = state.part::<Name>(effect).map(|name| name.0.clone()) else {
+            continue;
+        };
+        let Some(order) = state.part::<SpawnSeq>(effect).map(|seq| *seq) else {
+            continue;
+        };
+        if timed.end() > now {
+            events.push((timed.end(), order, 1, format!("{name} ends")));
+        }
+        if state.part::<Bleeding>(effect).is_some()
+            && let Some(at) = state.timers.next_for(crate::time::Timer::BleedTick(effect))
+            && at <= timed.end()
+        {
+            events.push((at, order, 0, format!("{name} hurts")));
+        }
+    }
+    if state.part::<Regeneration>(creature).is_some()
+        && let Some(at) = state
+            .timers
+            .next_for(crate::time::Timer::Regenerate(creature))
+        && let Some(order) = state.part::<SpawnSeq>(creature).map(|seq| *seq)
+    {
+        events.push((at, order, 2, "you regenerate".to_string()));
+    }
+    events.sort_by_key(|&(at, order, kind, _)| (at, order, kind));
+    if events.is_empty() {
+        return Vec::new();
+    }
+    let total = events.len();
+    let shown = total.min(6);
+    let mut lines = vec!["next on you:".to_string()];
+    for (index, (at, _, _, what)) in events.into_iter().take(shown).enumerate() {
+        let ticks = at.since(now);
+        let turns = ticks.div_ceil(crate::cost::TICKS_PER_TURN).max(1);
+        let when = if turns == 1 {
+            "1 turn".to_string()
+        } else {
+            format!("{turns} turns")
+        };
+        let lead = if index == 0 { "first" } else { "then" };
+        lines.push(format!("{lead}, {what} in {when}"));
+    }
+    if shown < total {
+        lines.push(format!("and {} more", total - shown));
+    }
+    lines
+}
+
 /// What the look cursor shows at a tile in view: who or what is there, and
 /// as much about a creature as the player's Beast lore reads.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -190,6 +251,9 @@ pub fn inspect(state: &GameState, at: (i32, i32)) -> Option<Inspection> {
         // Seen, not learned: what the creature is doing now needs no lore.
         if !crate::effect::openings(state.reads(), creature, state.now).is_empty() {
             lines.push("off balance".to_string());
+        }
+        if creature == state.player {
+            lines.extend(effect_forecast(state, creature));
         }
         return Some(Inspection {
             name: noun(state.reads(), creature),
@@ -383,6 +447,58 @@ mod tests {
         assert_eq!(
             look.lines.first().map(String::as_str),
             Some("It stands up.")
+        );
+    }
+
+    #[test]
+    fn looking_at_the_player_forecasts_logical_effect_events_once() {
+        let mut state = bare_state();
+        let player = state.player;
+        let blueprint = state.blueprints.id("Bleeding").unwrap();
+        state.run(
+            crate::verbs::ApplyEffect {
+                target: player,
+                blueprint,
+                giver: None,
+            }
+            .into(),
+        );
+        state.run(
+            crate::verbs::ModifyDuration {
+                effect: crate::holding::attached(state.reads(), player)[0],
+                change: crate::effect::DurationChange::AddTicks(100),
+            }
+            .into(),
+        );
+        see_everything(&mut state);
+        let at = state.part::<Position>(player).unwrap();
+        let look = inspect(&state, (at.x, at.y)).unwrap();
+        let first = look
+            .lines
+            .iter()
+            .position(|line| line.starts_with("first, bleeding hurts"));
+        let end = look
+            .lines
+            .iter()
+            .position(|line| line.starts_with("then, bleeding ends"));
+        assert!(
+            first.is_some_and(|first| end.is_some_and(|end| first < end)),
+            "{:?}",
+            look.lines
+        );
+        assert_eq!(
+            look.lines
+                .iter()
+                .filter(|line| line.contains("bleeding hurts"))
+                .count(),
+            1
+        );
+        assert_eq!(
+            look.lines
+                .iter()
+                .filter(|line| line.contains("bleeding ends"))
+                .count(),
+            1
         );
     }
 

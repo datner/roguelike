@@ -271,7 +271,7 @@ impl<'a> Resolve<'a> {
 
     /// Schedules `timer` at `at`: add only, ADR 0006's timestamps stay the kernel's.
     pub(crate) fn schedule(&mut self, at: Tick, timer: Timer) {
-        self.state.timers.schedule(at, timer);
+        crate::time::schedule(self.state, at, timer);
     }
 
     /// The id the next minted action gets.
