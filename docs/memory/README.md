@@ -11,6 +11,7 @@ How the user wants Claude to work on this repo: corrections and confirmed approa
 How to write one: the `knowledge-base` skill.
 
 ## Notes
+- [[Actionable status panels]] — status panels lead with decisions and exceptions, not progress heuristics
 - [[Best tool, not the owner's taste]] — recommend the technically best design and hold it; a stated preference of the owner's is not an argument
 - [[Closed lists stay closed]] — Command, the component list, Blueprints, Rngs stay enums and fields naming every system; never propose a trait registry in their place
 - [[Commits and breaking changes]] — commit at slice ends without asking; land by rebase, never a merge commit; breaking changes need no permission
@@ -19,6 +20,7 @@ How to write one: the `knowledge-base` skill.
 - [[Fix the need for batch edits]] — repeated multi-site edits mean the design is wrong
 - [[Guard rewrites on evidence]] — a guard rewrites a call instead of refusing only where the result keeps its shape, and only after friction numbers show it helps
 - [[GUI terminal look]] — terminal-looking chrome; light, sprites, effects welcome
+- [[Human side channels]] — one-off questions use an isolated read-only background agent, and its answer must surface without entering the main model context
 - [[Keyboard-first controls]] — mouse only complements keyboard flows
 - [[One concern per part]] — language/display data get their own component or entry, in the same file unless the words are a body or have no one home
 - [[Seen before done]] — a visual or UI fix is done only once its output was seen (owner, export, shot), never on green tests or an assumed API
