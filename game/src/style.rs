@@ -625,55 +625,61 @@ pub(crate) fn has_principle(reads: Reads<'_>, creature: Entity, does: Does) -> b
 }
 
 crate::action::rules_with_act!(FollowStyleRules for FollowStyle, |verb, r, _action| {
-    follow(r.state_mut(), verb.actor, verb.style);
+    let attached = follow(r, verb.actor, verb.style);
+    if attached && r.state().player == verb.actor {
+        let unmet = unmet_followed(r.state(), verb.actor).contains(&verb.style);
+        let followed_hint = crate::hint::fresh(r.state(), crate::hint::Trigger::StyleFollowed);
+        let unmet_hint = crate::hint::fresh(r.state(), crate::hint::Trigger::StyleUnmet);
+        let beside = r.beside();
+        crate::hint::keep(beside.log, beside.kept, followed_hint);
+        if unmet {
+            crate::hint::keep(beside.log, beside.kept, unmet_hint);
+        }
+    }
 });
 
 /// Applies `Command::FollowStyle`: sets a followed style aside, or takes up
 /// a known one, setting aside any followed style sharing a domain with it.
-pub(crate) fn follow(state: &mut GameState, actor: Entity, style: Entity) {
-    let name = |state: &GameState, thing| {
-        Subject::of(state.reads(), thing)
+/// Returns whether a style was taken up, so the applier can fire its hints.
+pub(crate) fn follow(r: &mut impl Mutate, actor: Entity, style: Entity) -> bool {
+    fn name(r: &impl Mutate, thing: Entity) -> String {
+        Subject::of(r.reads(), thing)
             .noun()
             .trim_start_matches("the ")
             .to_string()
-    };
-    let who = Subject::of(state.reads(), actor);
-    if followed(state.reads(), actor).contains(&style) {
-        set_aside(state, actor, style);
-        let message = who.sentence("set", &format!("{} aside", name(state, style)));
-        state.log.push(message);
-        return;
     }
-    if !known(state.reads(), actor).contains(&style) {
-        return;
+    let who = Subject::of(r.reads(), actor);
+    if followed(r.reads(), actor).contains(&style) {
+        set_aside(r, actor, style);
+        let message = who.sentence("set", &format!("{} aside", name(r, style)));
+        r.beside().log.push(message);
+        return false;
     }
-    let domains = match state.part::<Style>(style) {
+    if !known(r.reads(), actor).contains(&style) {
+        return false;
+    }
+    let domains = match r.parts::<&Style>(style) {
         Some(taken) => taken.domains.clone(),
-        None => return,
+        None => return false,
     };
-    for other in followed(state.reads(), actor) {
-        let clashes = state
-            .part::<Style>(other)
+    for other in followed(r.reads(), actor) {
+        let clashes = r
+            .parts::<&Style>(other)
             .is_some_and(|s| s.domains.iter().any(|d| domains.contains(d)));
         if clashes {
-            set_aside(state, actor, other);
+            set_aside(r, actor, other);
         }
     }
-    state.unstow(actor, style);
-    state.attach(actor, style);
-    let message = who.sentence("take", &format!("up {}", name(state, style)));
-    state.log.push(message);
-    if actor == state.player {
-        crate::hint::fire(state, crate::hint::Trigger::StyleFollowed);
-        if unmet_followed(state, actor).contains(&style) {
-            crate::hint::fire(state, crate::hint::Trigger::StyleUnmet);
-        }
-    }
+    r.unstow(actor, style);
+    r.attach(actor, style);
+    let message = who.sentence("take", &format!("up {}", name(r, style)));
+    r.beside().log.push(message);
+    true
 }
 
-fn set_aside(state: &mut GameState, actor: Entity, style: Entity) {
-    state.detach(actor, style);
-    state.stow(actor, style);
+fn set_aside(r: &mut impl Mutate, actor: Entity, style: Entity) {
+    r.detach(actor, style);
+    r.stow(actor, style);
 }
 
 /// One style the player knows, for a skills panel.

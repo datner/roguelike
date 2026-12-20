@@ -11,7 +11,6 @@ game/src/ranged.rs	2
 game/src/spell/effect.rs	1
 game/src/spell/mod.rs	1
 game/src/strike.rs	4
-game/src/style.rs	1
 game/src/technique/perform.rs	5
 game/src/testkit.rs	2
 game/src/verbs.rs	1
