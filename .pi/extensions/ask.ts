@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";
 import type { ExtensionAPI, ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
 import { getMarkdownTheme } from "@earendil-works/pi-coding-agent";
-import { Container, Markdown, Spacer, Text } from "@earendil-works/pi-tui";
+import { Box, Markdown, Spacer, Text } from "@earendil-works/pi-tui";
 
 const SYSTEM_PROMPT = `You are a lightweight, read-only research assistant.
 Answer the user's question directly and concisely. Use the available read-only tools only when inspecting the current project is necessary.
@@ -123,16 +123,20 @@ export default function askExtension(pi: ExtensionAPI) {
 
 	pi.registerEntryRenderer("ask-result", (entry, _options, theme) => {
 		const data = entry.data as AskEntry;
-		const container = new Container();
-		const heading = theme.fg("toolTitle", theme.bold("ask ")) + theme.fg("muted", data.question);
-		container.addChild(new Text(heading, 0, 0));
-		container.addChild(new Spacer(1));
+		const box = new Box(1, 1, (text) => theme.bg("customMessageBg", text));
+		const heading =
+			theme.fg("accent", theme.bold("ASK")) +
+			theme.fg("muted", " · DeepSeek Flash");
+		box.addChild(new Text(heading, 0, 0));
+		box.addChild(new Spacer(1));
+		box.addChild(new Text(theme.italic(data.question), 0, 0));
+		box.addChild(new Spacer(1));
 		if (data.error) {
-			container.addChild(new Text(theme.fg("error", data.error), 0, 0));
+			box.addChild(new Text(theme.fg("error", data.error), 0, 0));
 		} else {
-			container.addChild(new Markdown(data.answer || "(no answer)", 0, 0, getMarkdownTheme()));
+			box.addChild(new Markdown(data.answer || "(no answer)", 0, 0, getMarkdownTheme()));
 		}
-		return container;
+		return box;
 	});
 
 	pi.on("session_shutdown", () => {
