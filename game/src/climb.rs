@@ -115,6 +115,10 @@ impl Rules<ClimbDown> for ClimbDownRules {
         verb.provokes(state, ask)
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "whole-world floor generation has no Resolve capability yet; isolate the exception here"
+    )]
     fn act(verb: ClimbDown, r: &mut Resolve<'_>, _action: &Action, _asked: Asked<()>) {
         // The rope stays on the chasm's rim: it must not cross with the climber.
         r.unstow(verb.actor, verb.item);

@@ -287,6 +287,10 @@ impl Rules<Burst> for BurstRules {
         None
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "11e: Burst's strike chain still takes GameState; tracked by scripts/state-mut.tsv"
+    )]
     fn act(verb: Burst, r: &mut Resolve<'_>, action: &Action, _asked: Asked<()>) {
         burst(r.state_mut(), action, verb);
     }

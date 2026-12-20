@@ -627,6 +627,13 @@ widening:
 The attempted conversion was reverted rather than change queue ordering or widen
 `scripts/core-api.txt`. 11e stays open; the ratchet is unchanged.
 
+Landed guard: `game/clippy.toml` disallows `Resolve::state_mut`. Every current call has a
+local `#[expect(clippy::disallowed_methods, reason = "...")]`; `rules_with_act!` accepts
+attributes so macro-generated Dos carry the expectation on the generated method. The
+bookkeeping resolver, testkit setup and whole-world floor entry have explicit reasons; the
+remaining transitional call chains point at `scripts/state-mut.tsv`. Removing the last call
+must remove its expectation too, or Clippy fails on the unfulfilled `expect`.
+
 Done when: `scripts/state-mut.tsv` lists only `testkit.rs` (setup, slice 14's) and nothing under `assembly/` but the drain's bookkeeping resolver, each with a `why`; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 
 ### 11b. Vocabulary into base — open (development)

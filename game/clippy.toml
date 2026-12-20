@@ -2,6 +2,7 @@
 # Same seed + same inputs must produce the same world.
 # A genuine exception needs #[expect(clippy::..., reason = "...")] at the use site.
 disallowed-methods = [
+  { path = "game::base::resolve::Resolve::state_mut", reason = "11e escape hatch: use Resolve primitives, Beside, or a narrower &mut impl Mutate; whole-world floor entry is the only temporary exception" },
   { path = "hecs::World::spawn", reason = "create entities with GameState::spawn(Spawn), which assigns SpawnSeq (ADR 0008)" },
   { path = "hecs::World::spawn_at", reason = "create entities with GameState::spawn(Spawn), which assigns SpawnSeq (ADR 0008)" },
   { path = "hecs::World::spawn_batch", reason = "create entities with GameState::spawn(Spawn), which assigns SpawnSeq (ADR 0008)" },

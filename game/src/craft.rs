@@ -675,6 +675,10 @@ impl Rules<SalvageVerb> for SalvageRules {
         None
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "11e: salvage's cross-piece helpers still take GameState; tracked by scripts/state-mut.tsv"
+    )]
     fn act(verb: SalvageVerb, r: &mut Resolve<'_>, _action: &Action, _asked: Asked<()>) {
         salvage(r.state_mut(), verb.actor, verb.item);
     }
@@ -815,6 +819,10 @@ impl Rules<Craft> for CraftRules {
         None
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "11e: craft's cross-piece helpers still take GameState; tracked by scripts/state-mut.tsv"
+    )]
     fn act(verb: Craft, r: &mut Resolve<'_>, _action: &Action, _asked: Asked<()>) {
         craft(r.state_mut(), verb.actor, verb.recipe, verb.inputs);
     }

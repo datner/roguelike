@@ -133,6 +133,10 @@ impl Rules<Perform> for PerformRules {
 
 /// `Perform`'s Do: pays, moves the performer if it dashes, strikes, and
 /// starts the recharge.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "11e: perform's relocate/blow/chain helpers still take GameState; tracked by scripts/state-mut.tsv"
+)]
 fn perform(r: &mut Resolve<'_>, action: &Action, verb: Perform) {
     let state = r.state();
     let now = state.now;
@@ -266,6 +270,10 @@ fn perform(r: &mut Resolve<'_>, action: &Action, verb: Perform) {
 
 /// Winds `technique` up: a `Telegraph` effect on `actor` marking `tiles`,
 /// which lands when it expires (`land`).
+#[expect(
+    clippy::disallowed_methods,
+    reason = "11e: wind-up expiry still takes GameState; tracked by scripts/state-mut.tsv"
+)]
 fn wind(
     r: &mut Resolve<'_>,
     actor: Entity,

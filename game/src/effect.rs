@@ -313,7 +313,12 @@ fn make_effect(
     schedule_expiry(state, effect);
 }
 
-crate::action::rules_with_act!(ApplyEffectRules for ApplyEffect, |verb, r, _action| {
+crate::action::rules_with_act!(
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "11e: ApplyEffect's skill/health helpers still take GameState; tracked by scripts/state-mut.tsv"
+    )]
+    ApplyEffectRules for ApplyEffect, |verb, r, _action| {
     apply_effect(r.state_mut(), verb.target, verb.blueprint, verb.giver);
 });
 
@@ -321,12 +326,22 @@ crate::action::rules_with_act!(BleedTickRules for BleedTick, |verb, r, _action| 
     bleed_tick(r, verb.0);
 });
 
-crate::action::rules_with_act!(ModifyDurationRules for ModifyDuration, |verb, r, _action| {
+crate::action::rules_with_act!(
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "11e: ModifyDuration reaches schedule_expiry's queue ordering; tracked by scripts/state-mut.tsv"
+    )]
+    ModifyDurationRules for ModifyDuration, |verb, r, _action| {
     modify_duration(r.state_mut(), verb.effect, verb.change);
 });
 
 // A wind-up's blow lands inside this action, so its `Strike` is caused by it.
-crate::action::rules_with_act!(ExpireEffectRules for ExpireEffect, |verb, r, action| {
+crate::action::rules_with_act!(
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "11e: ExpireEffect reaches technique/spell chains that still take GameState; tracked by scripts/state-mut.tsv"
+    )]
+    ExpireEffectRules for ExpireEffect, |verb, r, action| {
     expire_effect(
         r.state_mut(),
         verb.0,

@@ -280,6 +280,10 @@ impl Rules<Strike> for StrikeRules {
         None
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "11e: StrikeRules reaches effect/skill helpers that still take GameState; tracked by scripts/state-mut.tsv"
+    )]
     fn act(verb: Strike, r: &mut Resolve<'_>, action: &Action, asked: Asked<Odds>) -> Struck {
         let odds = asked.ask;
         let means = r.state().blueprints.means();
@@ -318,6 +322,10 @@ impl Rules<Strike> for StrikeRules {
 impl Strike {
     /// How it lands: the odds rolled (or a sure hit for a means that does not
     /// roll), announced and marked, and what a failed blow leaves behind.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "11e: strike landing's ledger/combat helpers still take GameState; tracked by scripts/state-mut.tsv"
+    )]
     fn land(&self, r: &mut Resolve<'_>, asked: &Asked<Odds>, rolls: bool, melee: bool) -> Outcome {
         let state = r.state_mut();
         // A strike whose means does not roll lands without a roll, a line or a
@@ -352,6 +360,10 @@ impl Strike {
     /// Its damage, if it landed: the dice rolled, a hit's crit and opening
     /// applied, and the `Damage` pushed with the cause its means leaves.
     /// Whether the hit was critical.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "11e: strike damage's effect helpers still take GameState; tracked by scripts/state-mut.tsv"
+    )]
     fn deal(&self, r: &mut Resolve<'_>, odds: Odds, outcome: Outcome, hurt: HurtBy) -> bool {
         let state = r.state_mut();
         let dice = self.dice;

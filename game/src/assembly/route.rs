@@ -200,6 +200,10 @@ fn route(state: &mut GameState, command: Command) {
 }
 
 /// What a bookkeeping command does; `state_mut` is the accessor slice 12 deletes.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "11e: the drain's bookkeeping resolver is the permitted assembly exception"
+)]
 fn apply_bookkeeping(r: &mut Resolve<'_>, command: Command) {
     let state = r.state_mut();
     match command {

@@ -595,6 +595,10 @@ impl Rules<Land> for LandRules {
         None
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "11e: shatter/lay still take GameState; tracked by scripts/state-mut.tsv"
+    )]
     fn act(verb: Land, r: &mut Resolve<'_>, action: &Action, _asked: Asked<()>) {
         if r.reads()
             .entity(verb.missile)

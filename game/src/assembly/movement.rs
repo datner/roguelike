@@ -365,6 +365,10 @@ impl Rules<Move> for MoveRules {
         verb.provokes(state, ask)
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "11e: Move's relocate chain still takes GameState; tracked by scripts/state-mut.tsv"
+    )]
     fn act(verb: Move, r: &mut Resolve<'_>, _action: &Action, asked: Asked<Step>) {
         // Paid for every step, whoever's turn it is; `cost` halved it.
         crate::sprint::pay_step(r, verb.actor);

@@ -30,7 +30,12 @@ macro_rules! plain {
             who: $who,
             cost: $cost,
         });
-        rules_with_act!($rules for $name, |$v, r, _action| {
+        rules_with_act!(
+            #[expect(
+                clippy::disallowed_methods,
+                reason = "11e: the legacy plain-verb adapter remains until its appliers convert; tracked by scripts/state-mut.tsv"
+            )]
+            $rules for $name, |$v, r, _action| {
             let $s = r.state_mut();
             $act
         });

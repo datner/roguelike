@@ -452,7 +452,7 @@ pub(crate) trait Rules<V: Verb> {
 /// defaults and its `on`/`how`/`cost`/`ask`/`settle`/`unreachable`/`provokes`) and whose Do is
 /// the body given: the shape every piece's plain verb takes in game-split 8 to 10.
 macro_rules! rules_with_act {
-    ($rules:ident for $verb:ty, |$v:ident, $r:ident, $action:ident| $act:expr) => {
+    ($(#[$attr:meta])* $rules:ident for $verb:ty, |$v:ident, $r:ident, $action:ident| $act:expr) => {
         pub(crate) struct $rules;
 
         impl $crate::action::Rules<$verb> for $rules {
@@ -484,6 +484,7 @@ macro_rules! rules_with_act {
             ) -> Option<$crate::opportunity::Provoked> {
                 None
             }
+            $(#[$attr])*
             #[allow(unused_variables, reason = "a verb's Do names what it uses")]
             fn act(
                 $v: $verb,
@@ -524,6 +525,10 @@ impl<V: Verb> Rules<V> for ViaVerb {
     fn provokes(verb: &V, state: &GameState, ask: &V::Ask) -> Option<crate::opportunity::Provoked> {
         verb.provokes(state, ask)
     }
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "11e: ViaVerb remains until every legacy Verb::act converts to Resolve"
+    )]
     fn act(verb: V, r: &mut Resolve<'_>, action: &Action, asked: Asked<V::Ask>) -> V::Result {
         verb.act(r.state_mut(), action, asked)
     }

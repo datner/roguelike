@@ -360,6 +360,10 @@ impl Rules<FreeBlow> for FreeBlowRules {
 
     // It nests brackets (`strike::run`, `bracket_via`) and calls rules of other pieces, which
     // take the state until they convert.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "11e: FreeBlow nests strike/ranged rules that still take GameState; tracked by scripts/state-mut.tsv"
+    )]
     fn act(
         verb: FreeBlow,
         r: &mut Resolve<'_>,

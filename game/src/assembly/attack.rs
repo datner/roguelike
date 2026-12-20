@@ -53,7 +53,12 @@ impl Verb for Attack {
     fn ask(&self, _state: &GameState) {}
 }
 
-rules_with_act!(AttackRules for Attack, |v, r, action| {
+rules_with_act!(
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "11e: Attack's strike chain still takes GameState; tracked by scripts/state-mut.tsv"
+    )]
+    AttackRules for Attack, |v, r, action| {
     attack(r.state_mut(), action, v.attacker, v.target)
 });
 

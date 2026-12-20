@@ -262,6 +262,10 @@ impl Rules<Cast> for CastRules {
         verb.provokes(state, ask)
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "11e: cast's skill/lore/strike helpers still take GameState; tracked by scripts/state-mut.tsv"
+    )]
     fn act(verb: Cast, r: &mut Resolve<'_>, action: &Action, asked: Asked<Casting>) {
         let ready = ready_from(r.state(), verb.actor, verb.spell, asked.ask);
         cast(r.state_mut(), action, verb, ready);

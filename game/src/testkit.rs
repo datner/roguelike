@@ -443,7 +443,12 @@ impl Verb for Eat {
     fn ask(&self, _state: &GameState) {}
 }
 
-crate::action::rules_with_act!(EatRules for Eat, |v, r, _action| {
+crate::action::rules_with_act!(
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "test-only setup remains on GameState until slice 14"
+    )]
+    EatRules for Eat, |v, r, _action| {
     r.state_mut().give(v.food, Eaten)
 });
 
@@ -530,6 +535,10 @@ impl crate::action::Rules<Resist> for ResistRules {
     ) -> Option<crate::opportunity::Provoked> {
         None
     }
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "test-only setup remains on GameState until slice 14"
+    )]
     fn act(
         _verb: Resist,
         r: &mut crate::base::resolve::Resolve<'_>,
