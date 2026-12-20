@@ -6,6 +6,7 @@
 // GameState::give/take/forget/drop_entity (game/clippy.toml).
 #![cfg_attr(test, allow(clippy::disallowed_methods))]
 
+pub mod assembly;
 pub mod base;
 
 use base::rarity;
@@ -38,7 +39,6 @@ pub mod camera;
 pub mod camp;
 mod climb;
 pub mod combat;
-pub mod command;
 pub mod craft;
 mod damage;
 pub mod discovery;
@@ -78,7 +78,6 @@ pub mod spark;
 pub mod spawn;
 pub mod spell;
 pub mod sprint;
-pub mod state;
 mod strike;
 pub mod style;
 pub mod surface;
@@ -101,6 +100,34 @@ mod properties;
 pub mod testing;
 #[cfg(test)]
 mod testkit;
+
+pub mod command {
+    #[cfg(test)]
+    pub(crate) use crate::assembly::attack::Attack;
+    pub(crate) use crate::assembly::attack::{
+        shaped_blow, shaped_victims, shaped_victims_from, wielded_shape,
+    };
+    pub(crate) use crate::assembly::death::{despawn_with_holdings, die, dismiss, use_up};
+    #[cfg(test)]
+    pub(crate) use crate::assembly::movement::Step;
+    pub(crate) use crate::assembly::movement::{
+        Move, Wait, close_door, drop_item, fall, fightable_at, floor_items_under, pick_up, place,
+        relocate, sink, thing_blocks, walks_to,
+    };
+    #[cfg(any(test, feature = "testing"))]
+    pub(crate) use crate::assembly::route::apply_commands;
+    pub(crate) use crate::assembly::route::bracket_via;
+    #[cfg(test)]
+    pub(crate) use crate::assembly::route::dispatch;
+    pub(crate) use crate::assembly::screen::reject_input;
+    pub use crate::base::command::*;
+}
+
+pub mod state {
+    pub use crate::assembly::render::{INTENT_BG, TELEGRAPH_BG, figure_cell, render_view};
+    pub(crate) use crate::assembly::render::{creatures, glyph_of, mounted, render_ground};
+    pub use crate::base::state::*;
+}
 
 pub use ai::{Intent, IntentKind, Sighted, intents};
 pub use aim::{Aim, Chances, FireStep, Opening, Shot, aim, aim_range, aim_targets, fire_step};

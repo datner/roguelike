@@ -6,7 +6,7 @@ use crate::grammar::Subject;
 use crate::holding;
 use crate::state::GameState;
 
-use super::Command;
+use crate::command::Command;
 
 /// The player is marked `Dead` and kept, so the frontend can still show
 /// them; everything else is marked `Dead` too and despawned with its

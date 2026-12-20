@@ -378,7 +378,7 @@ impl Strike {
 /// technique's or spell's riders). `None` if it was refused or interrupted.
 pub(crate) fn run(state: &mut GameState, strike: Strike, cause: Option<Cause>) -> Option<Struck> {
     let id = state.turn.next_id();
-    crate::command::bracket(state, strike, cause);
+    crate::command::bracket_via(state, strike, cause);
     match state.turn.exit::<Strike>(id)? {
         Exit::Did(struck) => Some(struck),
         Exit::Refused(_) | Exit::Interrupted => None,

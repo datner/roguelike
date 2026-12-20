@@ -149,7 +149,7 @@ pub(super) fn lay_rune(
 /// with no cause (ADR 0037), since the cast that laid it is long over.
 pub(crate) fn detonate(state: &mut GameState, caster: Entity, at: (i32, i32), blast: Blast) {
     let rune = true;
-    crate::command::bracket(
+    crate::command::bracket_via(
         state,
         Burst {
             caster,
@@ -176,7 +176,7 @@ pub(crate) fn shatter(
         blast,
         rune: false,
     };
-    crate::command::bracket(state, burst, Some(Cause::Consequence(cause)));
+    crate::command::bracket_via(state, burst, Some(Cause::Consequence(cause)));
 }
 
 /// What a `Shatters` item bursts into: its own `SpellDamage` over its `Area`,

@@ -1,22 +1,76 @@
+//! The bracket (ADR 0037) and the drain. The match from `Command` to its verb's rules is the
+//! assembly's and arrives as a `Routing` (game-split, Cutting the giant).
+
 use hecs::Entity;
 
+use super::{Command, MAX_COMMANDS_PER_STEP};
 use crate::action::{
-    Action, Any, Attempt, Cause, Commit, Done, Exit, MAX_REACTIONS, On, Verb, Why,
+    Action, Any, Attempt, Cause, Commit, Done, Exit, MAX_REACTIONS, On, Rules, Verb, Why,
 };
-use crate::ammo;
+use crate::base::resolve::Resolve;
 use crate::entity::{Appearance, Dead};
 use crate::event::{Ctx, Out, Side, settle};
-use crate::fov;
 use crate::state::{GameState, Reads};
 use crate::time;
 
-use super::movement::find_items;
-use super::{Command, MAX_COMMANDS_PER_STEP};
+/// What the assembly gives the drain: plain functions, no trait.
+#[derive(Clone, Copy)]
+pub(crate) struct Routing {
+    pub route: fn(&mut GameState, Command),
+    pub gathered: fn(&mut GameState, Entity),
+    pub reap: fn(&mut GameState, Entity),
+}
+
+/// Runs a bookkeeping command (no verb, no bracket), skipping a stale actor, on the `Resolve`
+/// built for it: the only other place one is made.
+pub(crate) fn bookkeeping(
+    state: &mut GameState,
+    command: Command,
+    apply: fn(&mut Resolve<'_>, Command),
+) {
+    if command
+        .bookkeeping_actor()
+        .is_some_and(|actor| !live(state, actor))
+    {
+        return;
+    }
+    apply(&mut Resolve::new(state), command);
+}
+
+impl Command {
+    /// The actor a bookkeeping command works for, if it has one.
+    pub(crate) fn bookkeeping_actor(&self) -> Option<Entity> {
+        match *self {
+            Command::Notice { actor, .. }
+            | Command::Break(actor)
+            | Command::Stand(actor)
+            | Command::Rally(actor)
+            | Command::Chased(actor)
+            | Command::Steady(actor)
+            | Command::SetRoute { actor, .. }
+            | Command::FindItems(actor)
+            | Command::KeepLedger(actor) => Some(actor),
+            _ => None,
+        }
+    }
+}
+
+/// Drains the command queue. This is the only code that mutates the world.
+pub(crate) fn apply_commands(state: &mut GameState, routing: Routing) {
+    drain(state, routing);
+    // Every command that could name a corpse has run: reap, in queue order.
+    for entity in std::mem::take(&mut state.reaping) {
+        (routing.reap)(state, entity);
+    }
+    // Both queues are empty: the turn's actions have all resolved.
+    state.turn.clear();
+    state.log.end_turn();
+}
 
 /// Applies `commands`, then what was `set_off`, until both are empty, or
 /// drops the rest at `MAX_COMMANDS_PER_STEP`. A Commit's answers are drained
 /// here too, nested, on queues of their own (`bracket`).
-pub(super) fn drain(state: &mut GameState) {
+pub(crate) fn drain(state: &mut GameState, routing: Routing) {
     let mut applied = 0;
     // What an action set off waits until the action has resolved whole.
     while let Some(command) = state
@@ -41,61 +95,7 @@ pub(super) fn drain(state: &mut GameState) {
             return;
         }
         applied += 1;
-        match command {
-            Command::Move(verb, cause) => bracket(state, verb, cause),
-            Command::Wait(verb, cause) => bracket(state, verb, cause),
-            Command::Attack(verb, cause) => bracket(state, verb, cause),
-            Command::PickUp(verb, cause) => bracket(state, verb, cause),
-            Command::Drop(verb, cause) => bracket(state, verb, cause),
-            Command::Equip(verb, cause) => bracket(state, verb, cause),
-            Command::Unequip(verb, cause) => bracket(state, verb, cause),
-            Command::Draw(verb, cause) => bracket(state, verb, cause),
-            Command::Nock(verb, cause) => bracket(state, verb, cause),
-            Command::Quiver(verb, cause) => bracket(state, verb, cause),
-            Command::Study(verb, cause) => bracket(state, verb, cause),
-            Command::Craft(verb, cause) => bracket(state, verb, cause),
-            Command::Salvage(verb, cause) => bracket(state, verb, cause),
-            Command::Close(verb, cause) => bracket(state, verb, cause),
-            Command::Fall(verb, cause) => bracket(state, verb, cause),
-            Command::Sink(verb, cause) => bracket(state, verb, cause),
-            Command::Sprint(verb, cause) => bracket(state, verb, cause),
-            Command::Douse(verb, cause) => bracket(state, verb, cause),
-            Command::Descend(verb, cause) => bracket(state, verb, cause),
-            Command::Start(verb, cause) => bracket(state, verb, cause),
-            Command::Fix(verb, cause) => bracket(state, verb, cause),
-            Command::ClimbDown(verb, cause) => bracket(state, verb, cause),
-            Command::Forfeit(verb, cause) => bracket(state, verb, cause),
-            Command::Ascend(verb, cause) => bracket(state, verb, cause),
-            Command::FollowStyle(verb, cause) => bracket(state, verb, cause),
-            Command::Recharge(verb, cause) => bracket(state, verb, cause),
-            Command::UseUp(verb, cause) => bracket(state, verb, cause),
-            Command::Dismiss(verb, cause) => bracket(state, verb, cause),
-            Command::ExpireEffect(verb, cause) => bracket(state, verb, cause),
-            Command::ModifyDuration(verb, cause) => bracket(state, verb, cause),
-            Command::Ride(verb, cause) => bracket(state, verb, cause),
-            Command::SpendMana(verb, cause) => bracket(state, verb, cause),
-            Command::AddHeat(verb, cause) => bracket(state, verb, cause),
-            Command::Strike(verb, cause) => bracket(state, verb, cause),
-            Command::Throw(verb, cause) => bracket(state, verb, cause),
-            Command::Fire(verb, cause) => bracket(state, verb, cause),
-            Command::Land(verb, cause) => bracket(state, verb, cause),
-            Command::Damage(verb, cause) => bracket(state, verb, cause),
-            Command::Die(verb, cause) => bracket(state, verb, cause),
-            Command::ApplyEffect(verb, cause) => bracket(state, verb, cause),
-            Command::BleedTick(verb, cause) => bracket(state, verb, cause),
-            Command::Regenerate(verb, cause) => bracket(state, verb, cause),
-            Command::LastOut(verb, cause) => bracket(state, verb, cause),
-            Command::Wake(verb, cause) => bracket(state, verb, cause),
-            Command::Cast(verb, cause) => bracket(state, verb, cause),
-            Command::Pay(verb, cause) => bracket(state, verb, cause),
-            Command::Perform(verb, cause) => bracket(state, verb, cause),
-            Command::FreeBlow(verb, cause) => bracket(state, verb, cause),
-            #[cfg(test)]
-            Command::Eat(verb, cause) => bracket(state, verb, cause),
-            #[cfg(test)]
-            Command::Resist(verb, cause) => bracket(state, verb, cause),
-            _ => apply_unbracketed(state, command),
-        }
+        (routing.route)(state, command);
     }
 }
 
@@ -105,8 +105,15 @@ pub(super) fn drain(state: &mut GameState) {
 /// Attempt and Do (`resolve`). Then tell its `Done<V>` and `Done<Any>`,
 /// whatever the exit. What the Do pushes is queued before what the Done's
 /// handlers push.
-pub(crate) fn bracket<V: Verb>(state: &mut GameState, verb: V, cause: Option<Cause>) {
-    let id = state.turn.mint(Action::of_verb(state, &verb), cause);
+pub(crate) fn bracket<V: Verb, R: Rules<V>>(
+    state: &mut GameState,
+    verb: V,
+    cause: Option<Cause>,
+    routing: Routing,
+) {
+    let id = state
+        .turn
+        .mint(Action::of_rules::<V, R>(state, &verb), cause);
     let Some(action) = state.turn.action(id).cloned() else {
         return;
     };
@@ -122,7 +129,7 @@ pub(crate) fn bracket<V: Verb>(state: &mut GameState, verb: V, cause: Option<Cau
             reason: state.blueprints.reasons().exhausted(),
         })
     } else {
-        resolve(state, &action, verb)
+        resolve::<V, R>(state, &action, verb, routing)
     };
     state.turn.end(id, exit);
     tell(
@@ -193,9 +200,14 @@ fn gone<V: Verb>(state: &GameState, verb: &V) -> bool {
 
 /// Consider, Commit, Attempt, Do (ADR 0038). A refusal at the Consider costs
 /// nothing; past it the actor has resolved to act and paid.
-fn resolve<V: Verb>(state: &mut GameState, action: &Action, verb: V) -> Exit<V::Result> {
+fn resolve<V: Verb, R: Rules<V>>(
+    state: &mut GameState,
+    action: &Action,
+    verb: V,
+    routing: Routing,
+) -> Exit<V::Result> {
     let id = action.id;
-    let asked = crate::action::consider(state, action, verb);
+    let asked = crate::action::consider::<V, R>(state, action, verb);
     if let Some(why) = asked.refused {
         return Exit::Refused(why);
     }
@@ -205,19 +217,19 @@ fn resolve<V: Verb>(state: &mut GameState, action: &Action, verb: V) -> Exit<V::
         .turn
         .action(state.turn.root(id))
         .map(|root| root.actor);
-    if let Some(cost) = verb.cost(state)
+    if let Some(cost) = R::cost(&verb, state)
         && root == Some(action.actor)
     {
-        charge(state, action.actor, cost);
+        charge(state, action.actor, cost, routing);
     }
-    let provokes = verb.provokes(state, &asked.ask);
-    let answered = commit(state, action, verb, provokes);
+    let provokes = R::provokes(&verb, state, &asked.ask);
+    let answered = commit(state, action, verb, provokes, routing);
     // Attempt: the last chance, against the world the Commit left.
     if gone(state, &verb) {
         return Exit::Interrupted;
     }
     let asked = if answered {
-        let again = crate::action::consider(state, action, verb);
+        let again = crate::action::consider::<V, R>(state, action, verb);
         if let Some(why) = again.refused {
             return Exit::Refused(why);
         }
@@ -230,7 +242,7 @@ fn resolve<V: Verb>(state: &mut GameState, action: &Action, verb: V) -> Exit<V::
     }
     // Do.
     let (pushed, set_off) = (state.commands.len(), state.set_off.len());
-    let result = verb.act(state, action, asked);
+    let result = R::act(verb, &mut Resolve::new(state), action, asked);
     // What the Do pushed is caused by it: a consequence, or a reaction if it
     // went to `set_off` (an unbracketed riposte).
     for command in state.commands.iter_mut().skip(pushed) {
@@ -252,6 +264,7 @@ fn commit<V: Verb>(
     action: &Action,
     verb: V,
     provokes: Option<crate::opportunity::Provoked>,
+    routing: Routing,
 ) -> bool {
     let commands = std::mem::take(&mut state.commands);
     let set_off = std::mem::take(&mut state.set_off);
@@ -265,7 +278,7 @@ fn commit<V: Verb>(
         },
     );
     let answered = !state.commands.is_empty() || !state.set_off.is_empty();
-    drain(state);
+    drain(state, routing);
     state.commands = commands;
     state.set_off = set_off;
     answered
@@ -396,152 +409,12 @@ fn tell_to<E: Clone + 'static>(
 
 /// Spends `cost` of `actor`'s energy, and lets it gather what it does as it
 /// acts (`ammo::gather`).
-fn charge(state: &mut GameState, actor: Entity, cost: i64) {
+fn charge(state: &mut GameState, actor: Entity, cost: i64, routing: Routing) {
     time::spend_energy(state, actor, cost);
-    ammo::gather(state, actor);
+    (routing.gathered)(state, actor);
 }
 
 /// Whether `entity` is still in the world and not out of play.
-fn live(state: &GameState, entity: Entity) -> bool {
+pub(crate) fn live(state: &GameState, entity: Entity) -> bool {
     state.world.contains(entity) && !state.world.satisfies::<&Dead>(entity)
-}
-
-impl Command {
-    /// The actor a bookkeeping command works for, if it has one.
-    fn bookkeeping_actor(&self) -> Option<Entity> {
-        match *self {
-            Command::Notice { actor, .. }
-            | Command::Break(actor)
-            | Command::Stand(actor)
-            | Command::Rally(actor)
-            | Command::Chased(actor)
-            | Command::Steady(actor)
-            | Command::SetRoute { actor, .. }
-            | Command::FindItems(actor)
-            | Command::KeepLedger(actor) => Some(actor),
-            _ => None,
-        }
-    }
-}
-
-/// A command whose verb has not moved onto `bracket` yet, or bookkeeping.
-fn apply_unbracketed(state: &mut GameState, command: Command) {
-    // Bookkeeping runs outside `bracket`, which is what checks a participant
-    // for `gone`; a stale actor here would hit `give`'s assert or no-op.
-    if command
-        .bookkeeping_actor()
-        .is_some_and(|actor| !live(state, actor))
-    {
-        return;
-    }
-    match command {
-        // Bracketed, by `apply_commands`.
-        Command::Move(..)
-        | Command::Wait(..)
-        | Command::Attack(..)
-        | Command::PickUp(..)
-        | Command::Drop(..)
-        | Command::Equip(..)
-        | Command::Unequip(..)
-        | Command::Draw(..)
-        | Command::Nock(..)
-        | Command::Quiver(..)
-        | Command::Study(..)
-        | Command::Craft(..)
-        | Command::Salvage(..)
-        | Command::Close(..)
-        | Command::Fall(..)
-        | Command::Sink(..)
-        | Command::Sprint(..)
-        | Command::Douse(..)
-        | Command::Descend(..)
-        | Command::Start(..)
-        | Command::Fix(..)
-        | Command::ClimbDown(..)
-        | Command::Forfeit(..)
-        | Command::Ascend(..)
-        | Command::FollowStyle(..)
-        | Command::Recharge(..)
-        | Command::UseUp(..)
-        | Command::Dismiss(..)
-        | Command::ExpireEffect(..)
-        | Command::ModifyDuration(..)
-        | Command::Ride(..)
-        | Command::SpendMana(..)
-        | Command::AddHeat(..)
-        | Command::Strike(..)
-        | Command::Throw(..)
-        | Command::Fire(..)
-        | Command::Land(..)
-        | Command::Damage(..)
-        | Command::Die(..)
-        | Command::ApplyEffect(..)
-        | Command::BleedTick(..)
-        | Command::Regenerate(..)
-        | Command::LastOut(..)
-        | Command::Wake(..)
-        | Command::Cast(..)
-        | Command::Pay(..)
-        | Command::Perform(..)
-        | Command::FreeBlow(..) => {}
-        #[cfg(test)]
-        Command::Eat(..) | Command::Resist(..) => {}
-        // Slice 4 of docs/plans/sparks.md says what a spark brings.
-        Command::Spark { learner, domain } => crate::spark::bring(state, learner, domain),
-        Command::Notice { actor, at } => crate::ai::remember(state, actor, at),
-        Command::Break(actor) => crate::ai::break_off(state, actor),
-        Command::Stand(actor) => crate::ai::stand(state, actor),
-        Command::Rally(actor) => crate::ai::rally(state, actor),
-        Command::Chased(actor) => crate::ai::chased(state, actor),
-        Command::Steady(actor) => crate::ai::steady(state, actor),
-        Command::SetRoute { actor, to } => {
-            state.give(actor, crate::entity::Route { to });
-        }
-        Command::AdvanceClock { ticks } => time::advance_clock(state, ticks),
-        Command::UpdateFov => {
-            fov::update(state);
-            crate::lore::sight(state);
-            crate::bottom::meet(state);
-            crate::sleep::note(state);
-            crate::hint::sight(state);
-        }
-        Command::FindItems(finder) => find_items(state, finder),
-        Command::KeepLedger(_) => crate::telling::ledger::keep(state),
-    }
-}
-
-#[cfg(test)]
-mod tests;
-
-/// Fires `ev` at `target` on side `at`, outside any bracket, and queues what
-/// the handlers push (`react` to `set_off`): for tests that tell a part one
-/// Done by hand. Every action is bracketed, so play never fires outside one.
-#[cfg(test)]
-pub(crate) fn dispatch<E: 'static>(
-    state: &mut GameState,
-    target: Entity,
-    at: crate::event::Side,
-    ev: E,
-) -> std::ops::ControlFlow<E, E> {
-    let mut out = Out::default();
-    let mut ctx = Ctx {
-        reads: Reads::of(&state.world),
-        map: &state.map,
-        visible: &state.memory.visible,
-        los: &state.memory.los,
-        lit: &state.memory.lit,
-        player: state.player,
-        blueprints: &state.blueprints,
-        now: state.now,
-        during: None,
-        turn: &state.turn,
-        holder: Entity::DANGLING,
-        rngs: &mut state.rngs,
-        out: &mut out,
-    };
-    let flow = state.events.fire(&mut ctx, target, at, ev);
-    let (pushed, reacted) = out.into_parts();
-    state.commands.extend(pushed);
-    state.set_off.extend(reacted);
-    flow
 }

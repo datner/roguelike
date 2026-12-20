@@ -12,6 +12,7 @@ use ron::extensions::Extensions;
 use ron::ser::PrettyConfig;
 use serde::{Deserialize, Serialize};
 
+use crate::assembly::event_registry;
 use crate::blueprint::{BlueprintId, Blueprints, OnHitDef, SummonDef};
 use crate::entity::{
     Ability, Attuned, Bar, Blow, Called, Crumbles, Dash, Deepest, Delivers, Descends, Epitaph,
@@ -37,7 +38,7 @@ use crate::entity::{
     Stumbles, TakesCover, Telegraph, Unwatched, WindUp, Wounds,
 };
 use crate::skill::{SkillBook, SkillId};
-use crate::state::{GameState, event_registry};
+use crate::state::GameState;
 use crate::style::StyleDef;
 use crate::technique::{Missing, Names, TechniqueDef};
 use crate::time::{Tick, Timer, Timers};

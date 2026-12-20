@@ -3,7 +3,7 @@ permalink: roguelike/plans/game-split
 title: game-split
 type: plan
 status: open
-open_slices: 10
+open_slices: 9
 ---
 
 # Plan: game-split
@@ -278,7 +278,7 @@ Done when: the dry run of `$S.world.get::<&$T>($E)` finds only the sites the han
 
 Landed in two commits: `eeae52c` (the 444 reads to `state.part`) and `faa88e6` (6b, T99, partly by hand). Helpers changed to `&GameState` broke every caller holding only a `&World` (`opportunists` through `Sight`, handlers through `Ctx`, save, generation), so 6b introduced `Reads` and moved the read helpers onto it (`scripts/migrate/reads-bare.yml`). `## Measured`, Read migration, has the counts.
 
-### 7. The bracket takes the routing; the mutation capability — open (development)
+### 7. The bracket takes the routing; the mutation capability — done (development)
 
 Needs: 6
 Task: T89
@@ -568,6 +568,26 @@ Findings:
 | total | 1,840 | 1,509 | 954 |
 
 After 6b: `GameState::reads()` has 530 call sites; `select` 30 (20 through `GameState`, 10 through `Reads`), unsorted; `ids` none. What is left is writes, queries, `&mut GameState` sites and tests: the group slices' work.
+
+**Seam**
+
+Slice 7 (2026-12-20), every `&mut GameState` / `&mut World` parameter in non-test `game/src` outside `balance`, 217 sites, classified by reading the bodies (a file whose functions all write parts was counted in bulk, so applier counts may run slightly high and none slightly low). Applier: becomes `&mut Resolve`. Handler or read helper: `Reads`. Rng: `&mut Rngs`. Generation: `&mut Building`. None: writes only the log, fx, timers, memory, the turn or the scheduler, no part.
+
+| Group | Applier | Rng | Generation | Handler | None | Total |
+|---|---|---|---|---|---|---|
+| combat | 73 | 1 | 0 | 0 | 5 | 79 |
+| world | 18 | 0 | 9 | 0 | 10 | 37 |
+| camp | 31 | 0 | 1 | 0 | 9 | 41 |
+| rest | 29 | 1 | 1 | 0 | 29 | 60 |
+| all | 151 | 2 | 11 | 0 | 53 | 217 |
+
+None of the 53 needs a fifth capability, but they are not appliers either: they are the log, `fx`, the timers, `memory`, the phase clock, and the turn loop (`time`, `rest`, `explore`, the bracket itself). The group slices decide whether each takes `&mut GameState` as it is (state that is not the world) or a narrower `&mut Log`/`&mut Timers` borrow; neither is a `pub` mutator of a part. No site is a block. The scheduler sites keep `&mut GameState` because they run `bracket` and the drain, which only core builds a `Resolve` for.
+
+The 22 `dive`/`legacy`/`blueprint` floor and ruin builders are the generation sites; `dive::to_bottom` may be a handler.
+
+**Edges**
+
+Slice 7 moved `Command`, the queue, the bracket, `GameState` and `state/log.rs` into `base/` and the routing, `populate`, the constructors and the render into `assembly/`. `--leaving base` lists 26 edges from `command` and `state` to types that slices 8 to 11 move, each in `cut-edges.tsv` with its slice. Those from `command` to `assembly` (`Attack`, `Move`, `Wait`, 2) and from `time` to `assembly` (`Wait`, `reject_input`) close when those verbs' payloads move to `base`.
 
 ## Out of scope
 

@@ -11,6 +11,7 @@ use std::ops::ControlFlow;
 
 use hecs::Entity;
 
+use crate::base::resolve::Resolve;
 use crate::blueprint::Blueprints;
 use crate::entity::{Position, SpawnSeq};
 use crate::event::{Ctx, Out, Side, settle};
@@ -140,13 +141,18 @@ impl Action {
 
     /// `verb` as its actor would take it now.
     pub(crate) fn of_verb<V: Verb>(state: &GameState, verb: &V) -> Self {
+        Self::of_rules::<V, ViaVerb>(state, verb)
+    }
+
+    /// `of_verb`, by the rules the routing names for `V` (the bracket's).
+    pub(crate) fn of_rules<V: Verb, R: Rules<V>>(state: &GameState, verb: &V) -> Self {
         Self::of(
             state.reads(),
             &state.blueprints,
             VerbId(V::NAME),
             verb.actor(),
-            verb.on(state),
-            verb.how(state),
+            R::on(verb, state),
+            R::how(verb, state),
         )
     }
 }
@@ -422,6 +428,50 @@ pub(crate) trait Verb: Copy + Debug + 'static {
     fn act(self, state: &mut GameState, action: &Action, asked: Asked<Self::Ask>) -> Self::Result;
 }
 
+/// A verb's rules apart from its data (game-split, Cutting the giant): what the bracket asks to
+/// Consider, charge and Do it, on a unit type the routing names. `act` gets `Resolve`.
+pub(crate) trait Rules<V: Verb> {
+    fn on(verb: &V, state: &GameState) -> On;
+    fn how(verb: &V, state: &GameState) -> How;
+    fn cost(verb: &V, state: &GameState) -> Option<i64>;
+    fn ask(verb: &V, state: &GameState) -> V::Ask;
+    fn settle(verb: &V, state: &GameState, ask: V::Ask) -> V::Ask;
+    fn unreachable(verb: &V, state: &GameState, action: &Action, ask: &V::Ask) -> Option<ReasonId>;
+    fn provokes(verb: &V, state: &GameState, ask: &V::Ask) -> Option<crate::opportunity::Provoked>;
+    fn act(verb: V, r: &mut Resolve<'_>, action: &Action, asked: Asked<V::Ask>) -> V::Result;
+}
+
+/// Every verb's rules still on `Verb`: groups 8 to 11 move each to a `<Verb>Rules`; slice 12
+/// deletes this.
+pub(crate) struct ViaVerb;
+
+impl<V: Verb> Rules<V> for ViaVerb {
+    fn on(verb: &V, state: &GameState) -> On {
+        verb.on(state)
+    }
+    fn how(verb: &V, state: &GameState) -> How {
+        verb.how(state)
+    }
+    fn cost(verb: &V, state: &GameState) -> Option<i64> {
+        verb.cost(state)
+    }
+    fn ask(verb: &V, state: &GameState) -> V::Ask {
+        verb.ask(state)
+    }
+    fn settle(verb: &V, state: &GameState, ask: V::Ask) -> V::Ask {
+        verb.settle(state, ask)
+    }
+    fn unreachable(verb: &V, state: &GameState, action: &Action, ask: &V::Ask) -> Option<ReasonId> {
+        verb.unreachable(state, action, ask)
+    }
+    fn provokes(verb: &V, state: &GameState, ask: &V::Ask) -> Option<crate::opportunity::Provoked> {
+        verb.provokes(state, ask)
+    }
+    fn act(verb: V, r: &mut Resolve<'_>, action: &Action, asked: Asked<V::Ask>) -> V::Result {
+        verb.act(r.state_mut(), action, asked)
+    }
+}
+
 /// The Consider: fired as a question at the actor, then at what it acts on.
 /// Each handler gets the answer so far and returns it rewritten
 /// (`Continue`) or final (`Break`, a veto). It never draws and never pushes.
@@ -565,10 +615,14 @@ pub(crate) struct Changed<A> {
 
 /// Asks `verb`'s Consider for `action`: a question on cloned streams,
 /// whatever its handlers push thrown away, then the verb's `settle`.
-pub(crate) fn consider<V: Verb>(state: &GameState, action: &Action, verb: V) -> Asked<V::Ask> {
+pub(crate) fn consider<V: Verb, R: Rules<V>>(
+    state: &GameState,
+    action: &Action,
+    verb: V,
+) -> Asked<V::Ask> {
     let mut ev = Consider {
         verb,
-        ask: verb.ask(state),
+        ask: R::ask(&verb, state),
         refused: None,
     };
     let mut rngs = state.rngs.clone();
@@ -619,13 +673,13 @@ pub(crate) fn consider<V: Verb>(state: &GameState, action: &Action, verb: V) -> 
             reason,
         })
         .or_else(|| {
-            verb.unreachable(state, action, &ev.ask).map(|reason| Why {
+            R::unreachable(&verb, state, action, &ev.ask).map(|reason| Why {
                 by: action.actor,
                 reason,
             })
         });
     Asked {
-        ask: verb.settle(state, ev.ask),
+        ask: R::settle(&verb, state, ev.ask),
         refused,
         trace,
     }
@@ -638,7 +692,7 @@ pub(crate) fn preview<V: Verb>(state: &GameState, verb: V) -> Asked<V::Ask> {
         id: state.turn.next_id(),
         ..Action::of_verb(state, &verb)
     };
-    consider(state, &action, verb)
+    consider::<_, ViaVerb>(state, &action, verb)
 }
 
 /// Where an action's Consider and Done are heard, in order: the actor, then

@@ -27,9 +27,22 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/aim/tests.rs` (~300) — (no module doc).
 - [module] `game/src/ammo.rs` (~400) — Ammunition handling (ADR 0013): which launcher is wielded, nocking an arrow, and the quiver. A nocked arrow is the only thing in its launcher's `Inventory`; a quiver's arrows are its `Inventory`, so both stay inert and are saved and despawned with their holder.
 - [module] `game/src/area.rs` (~200) — Which tiles a spell's `Shape` covers (ADR 0014): pure functions of the map, the caster's tile and the aimed tile, so a cast and its preview cover the same ground. Walls block. Tiles come nearest the centre first (ties by row, then column), which is also the order an area is animated in.
+- [module] `game/src/assembly/attack.rs` (~200) — (no module doc).
+- [module] `game/src/assembly/death.rs` (~100) — (no module doc).
+- [module] `game/src/assembly/mod.rs` (~100) — The assembly: routing, `GameState`'s constructors and the render, which name every system.
+- [module] `game/src/assembly/movement.rs` (~500) — (no module doc).
+- [module] `game/src/assembly/new.rs` (~200) — `GameState`'s constructors, which name the systems; core's `empty` takes the registrations.
+- [module] `game/src/assembly/populate.rs` (~500) — Filling a floor from the dungeon's spawn table and its vaults.
+- [module] `game/src/assembly/render.rs` (~300) — What the player sees of the world.
+- [module] `game/src/assembly/route.rs` (~200) — The routing: the exhaustive `match` from each `Command` to its verb's rules, so a new variant is a compile error here (game-split, Cutting the giant).
+- [module] `game/src/assembly/route/tests.rs` (~100) — (no module doc).
+- [module] `game/src/assembly/screen.rs` (~200) — (no module doc).
 - [module] `game/src/balance.rs` (~1400) — Balance bench (docs/plans/balance.md): a build set before training dolls for a window of ticks, through the real systems (`GameState`, commands, events), so what it reports is the game's, not a model's. The `bench` program drives it; nothing in play calls it.
 - [module] `game/src/balance/floors.rs` (~1700) — The floor bot (docs/plans/floor-bot.md): a build played through real dungeon floors, from camp down the stairs, exploring and fighting what it meets with its policy until it dies or reaches the depth asked for. It is the naive player of the GDD's Fights: it never retreats or rests on purpose, so what it reports is what bumping gets you.
 - [module] `game/src/base/cell.rs` (~100) — The rendering seam's output (ADR 0001): one glyph and its colours per screen cell.
+- [module] `game/src/base/command/bracket.rs` (~400) — The bracket (ADR 0037) and the drain. The match from `Command` to its verb's rules is the assembly's and arrives as a `Routing` (game-split, Cutting the giant).
+- [module] `game/src/base/command/mod.rs` (~300) — `Command` and `apply_commands`: the only place the world is mutated during play (ADR 0002).
+- [module] `game/src/base/command/tests.rs` (~1100) — (no module doc).
 - [module] `game/src/base/content.rs` (~600) — Content loads in one phase: each kind of content is a [`Table`] its module owns, a [`Loader`] builds the ones asked for (and what they need) once each from one [`Source`], and only the source touches the disk (ADR 0042).
 - [module] `game/src/base/cost.rs` (~100) — Every action's energy cost, in one place so relative costs are reviewable. See ADR 0006 for the energy model.
 - [module] `game/src/base/damage_type.rs` (~600) — How a blow or a spell harms (ADR 0012, 0037): a damage type is an entry in `data/damage.ron`, so a new one (psychic) is data, not code. Names in data and saves, `DamageTypeId`s at runtime (as skills, ADR 0017).
@@ -43,6 +56,11 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/base/resolve.rs` (~100) — `Resolve`: the mutation capability (docs/plans/game-split.md, Cutting the giant and Part access). An applier (a command's Do) takes `&mut Resolve` and changes the world only through its primitives; a handler keeps `&GameState`, reads, and pushes commands. No command's Do is a method here: an applier that wants damage pushes `Damage`, so its Consider and Attempt run.
 - [module] `game/src/base/rng.rs` (~100) — Per-subsystem RNG streams (ADR 0005). Each subsystem draws only from its own `Pcg64` stream, so extra draws in one subsystem never shift another's results. Streams about a place (map, spawn) come from its zone seed (ADR 0009); the rest from the world seed.
 - [module] `game/src/base/side.rs` (~100) — Who fights whom (ADR 0015). Until there are factions there are two sides: hostile creatures and the player's. A summon is on its owner's side, so a goblin shaman's summons are hostile and the player's fight for them.
+- [module] `game/src/base/state/log.rs` (~500) — The message log: one line type, so a line's text, why, kind and mark can never drift apart. Only the texts are saved.
+- [module] `game/src/base/state/mod.rs` (~300) — `GameState`, the message log, and `render_view`, which turns what the player knows into a `Grid<Cell>`.
+- [module] `game/src/base/state/mutation.rs` (~200) — Changing the world: `Spawn` creates, the checked helpers change.
+- [module] `game/src/base/state/read.rs` (~100) — Reading parts (docs/plans/game-split.md, Part access): one entity asked for typed parts.
+- [module] `game/src/base/state/tests.rs` (~1000) — (no module doc).
 - [module] `game/src/base/time.rs` (~600) — Game time (ADR 0006): the global `Tick` clock, the timer queue, and the energy scheduler that decides who acts next.
 - [module] `game/src/base/worth.rs` (~100) — What a find is worth (docs/plans/prosperity.md): the part that makes a thing a valuable rather than junk. A find has it only if it passes one of the three uses (feed the camp, show it, trade it out); the surface-common has none, and junk is fine.
 - [module] `game/src/base/zone.rs` (~800) — Zones (ADR 0009): fixed-size areas larger than the screen, each seeded from the world seed and its coordinates, and the cellular-automata cave generator that fills them.
@@ -64,14 +82,6 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/combat.rs` (~1000) — Combat handlers, odds and rolls: what `Strike` (`strike.rs`) asks and rolls, shared by the Do and the side-effect-free preview (`odds`).
 - [module] `game/src/combat/odds_tests.rs` (~700) — (no module doc).
 - [module] `game/src/combat/tests.rs` (~500) — (no module doc).
-- [module] `game/src/command/apply.rs` (~500) — (no module doc).
-- [module] `game/src/command/apply/tests.rs` (~100) — (no module doc).
-- [module] `game/src/command/attack.rs` (~200) — (no module doc).
-- [module] `game/src/command/death.rs` (~100) — (no module doc).
-- [module] `game/src/command/mod.rs` (~300) — `Command` and `apply_commands`: the only place the world is mutated during play (ADR 0002).
-- [module] `game/src/command/movement.rs` (~500) — (no module doc).
-- [module] `game/src/command/screen.rs` (~200) — (no module doc).
-- [module] `game/src/command/tests.rs` (~1100) — (no module doc).
 - [module] `game/src/craft.rs` (~2400) — Crafting (docs/plans/crafting.md): materials with properties, what creatures yield, and recipes over properties. Properties are listed in `data/properties.ron`, recipes in `data/recipes.ron`; a material names its own properties, and a product takes those of what went in.
 - [module] `game/src/damage.rs` (~300) — The `Damage` verb: what a blow, a shot, a spell, an effect or a fall does to a creature's health (ADR 0037). Its Consider is where parts shape the damage (armor), its Do subtracts health through `health::take` (which queues `Die` at 0), and its Done is where parts answer what was dealt (on-hit effects).
 - [module] `game/src/discovery.rs` (~600) — Discovery (ADR 0018): combinations of skills that, once reached, inspire the learner with something new. Listed in `data/discoveries.ron`; checked only after a use with stakes, so a lesson never inspires.
@@ -121,13 +131,6 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/spell/resources.rs` (~100) — (no module doc).
 - [module] `game/src/spell/tests.rs` (~1300) — (no module doc).
 - [module] `game/src/sprint.rs` (~200) — Sprinting (docs/plans/fights.md): a toggle that makes a step cost half the energy and a point of stamina, and rules out attacking. Fleeing a foe as fast as you never works under the energy model; sprinting makes it a choice that runs out. A creature with `SprintAi` sprints while it chases from afar (the spirit wolf's charge).
-- [module] `game/src/state/log.rs` (~500) — The message log: one line type, so a line's text, why, kind and mark can never drift apart. Only the texts are saved.
-- [module] `game/src/state/mod.rs` (~500) — `GameState`, the message log, and `render_view`, which turns what the player knows into a `Grid<Cell>`.
-- [module] `game/src/state/mutation.rs` (~200) — Changing the world: `Spawn` creates, the checked helpers change.
-- [module] `game/src/state/populate.rs` (~500) — Filling a floor from the dungeon's spawn table and its vaults.
-- [module] `game/src/state/read.rs` (~100) — Reading parts (docs/plans/game-split.md, Part access): one entity asked for typed parts.
-- [module] `game/src/state/render.rs` (~300) — What the player sees of the world.
-- [module] `game/src/state/tests.rs` (~1000) — (no module doc).
 - [module] `game/src/strike.rs` (~400) — The `Strike` verb: one attack at one creature (ADR 0037). Its Consider is where parts shape the odds (`combat::Odds`), its Do rolls how it lands and the crit, pays the opening and pushes `Damage`, and its Done is where parts answer how it landed (a riposte on a perfect dodge). A bump, and a technique's blow, run one each through `combat::blow`.
 - [module] `game/src/strike/tests.rs` (~200) — (no module doc).
 - [module] `game/src/style.rs` (~1400) — Styles (ADR 0019): practices a creature discovers and follows. A style grows by uses that follow it; its principles switch on at levels of its skill, so a fresh style changes nothing. Known styles are carried and inert; the followed one is attached.

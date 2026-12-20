@@ -9,15 +9,17 @@ use crate::damage::Damage;
 use crate::entity::DamageTypes;
 use crate::ranged;
 use crate::spell;
-use crate::state::GameState;
 use crate::strike::Strike;
 use crate::verbs;
 
-mod apply;
-mod attack;
-mod death;
-mod movement;
-mod screen;
+// The verb payloads below that live in the assembly's routing files until their group slice
+// moves them to `base` (docs/plans/game-split.md, slices 8 to 11).
+use crate::assembly::attack::Attack;
+use crate::assembly::movement::{Move, Wait};
+
+pub(crate) mod bracket;
+#[cfg(test)]
+pub(crate) mod tests;
 
 #[cfg(test)]
 use crate::entity::{Dead, Energy, Found, Health, Position, Strikes, Weapon};
@@ -29,20 +31,6 @@ use crate::map::Tile;
 use crate::verbs::Die;
 #[cfg(test)]
 use crate::{cost, equipment, fx, holding};
-
-pub(crate) use apply::bracket;
-#[cfg(test)]
-pub(crate) use apply::dispatch;
-use apply::drain;
-pub(crate) use attack::{Attack, shaped_blow, shaped_victims, shaped_victims_from, wielded_shape};
-pub(crate) use death::{despawn_with_holdings, die, dismiss, use_up};
-#[cfg(test)]
-pub(crate) use movement::Step;
-pub(crate) use movement::{
-    Move, Wait, close_door, drop_item, fall, fightable_at, floor_items_under, pick_up, place,
-    relocate, sink, thing_blocks, walks_to,
-};
-pub(crate) use screen::reject_input;
 
 /// Upper bound on commands applied per `apply_commands` call, so a handler
 /// feedback loop degrades into an error message instead of a hang. Each
@@ -285,27 +273,3 @@ impl Command {
         }
     }
 }
-
-impl GameState {
-    /// Queues `command` and applies it with everything it triggers. A
-    /// method, so arguments may read `self` (`state.run(Wait(state.player))`).
-    pub(crate) fn run(&mut self, command: Command) {
-        self.commands.push_back(command);
-        apply_commands(self);
-    }
-}
-
-/// Drains the command queue. This is the only code that mutates the world.
-pub(crate) fn apply_commands(state: &mut GameState) {
-    drain(state);
-    // Every command that could name a corpse has run: reap, in queue order.
-    for entity in std::mem::take(&mut state.reaping) {
-        death::despawn_with_holdings(state, entity);
-    }
-    // Both queues are empty: the turn's actions have all resolved.
-    state.turn.clear();
-    state.log.end_turn();
-}
-
-#[cfg(test)]
-pub(crate) mod tests;

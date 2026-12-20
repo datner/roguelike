@@ -218,7 +218,7 @@ fn a_strike_at_the_gone_is_interrupted_and_draws_nothing() {
     state.world.despawn(dummy).unwrap();
     let before = state.rngs.combat.clone();
     let id = state.turn.next_id();
-    crate::command::bracket(&mut state, verb, None);
+    crate::command::bracket_via(&mut state, verb, None);
     assert_eq!(state.turn.exit::<Strike>(id), Some(Exit::Interrupted));
     assert_eq!(state.rngs.combat, before);
 }

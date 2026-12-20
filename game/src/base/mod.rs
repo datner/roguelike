@@ -3,6 +3,7 @@
 //! Edges leaving the set are listed in `scripts/cut-edges.tsv`, which only shrinks.
 
 pub mod cell;
+pub mod command;
 pub mod content;
 pub mod cost;
 pub mod damage_type;
@@ -15,6 +16,7 @@ pub mod rarity;
 pub mod resolve;
 pub mod rng;
 pub mod side;
+pub mod state;
 pub mod time;
 pub mod worth;
 pub mod zone;

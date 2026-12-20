@@ -249,7 +249,7 @@ const WASH: u16 = 12;
 /// The dim wash of a colour, laid under it as ground: a hash of the tile
 /// varies its depth by up to eight percent more, so a floor reads as ground
 /// and not one slab. No RNG: the same tile always looks the same (ADR 0003).
-pub(super) fn wash(Rgb(r, g, b): Rgb, (x, y): (i32, i32)) -> Rgb {
+pub(crate) fn wash(Rgb(r, g, b): Rgb, (x, y): (i32, i32)) -> Rgb {
     let mut h = (x as u32).wrapping_mul(0x9E37_79B1) ^ (y as u32).wrapping_mul(0xC2B2_AE35);
     h ^= h >> 16;
     h = h.wrapping_mul(0x85EB_CA6B);

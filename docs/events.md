@@ -121,7 +121,7 @@ fire(Consider<Strike>, defender)       holders = [defender, chainmail, OffBalanc
 
 Every action runs as Consider, Commit, Attempt, Do, Done (ADR 0037, 0038). A **verb** is a `Copy` struct with
 `impl Verb`; its `Command` variant holds it and its `Cause` (`Consequence(id)` or `Reaction(id)`; `None` for a root,
-such as the player's input or an AI's choice). `apply_commands` sends it to `bracket`, which:
+such as the player's input or an AI's choice). `apply_commands` sends it to `bracket` (`base/command/bracket.rs`; the exhaustive match that picks each verb's rules is the assembly's, `assembly/route.rs`), which:
 
 1. builds the `Action` (`Action::of`: actor, verb, `on`, means, reach, skills, followed styles,
    `with`) and mints it into `state.turn` with its cause. Its **means** is a set of names from

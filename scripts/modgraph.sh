@@ -61,9 +61,9 @@ pressure() {
     for f in $files; do awk '/^#\[cfg\(test\)\]/ { p = NR } p && NR == p + 1 && /^(pub(\([a-z]+\))? )?mod / && !/;/ { t = 1 } t { print FILENAME ":" $0 }' "$f"; done
     for f in $tests; do sed "s|^|$f:|" "$f"; done
   }
-  local apply="$src/command/apply.rs"
+  local apply="$src/assembly/route.rs"
   echo "# API pressure"
-  printf 'unbracketed Command arms (command/apply.rs lines `Command::X(..) =>` without bracket): %s\n' \
+  printf 'unbracketed Command arms (assembly/route.rs lines `Command::X(..) =>` without bracket): %s\n' \
     "$( [ -f "$apply" ] && { grep -E '^\s*(\| )?Command::[A-Za-z]+.*=>' "$apply" | grep -vc 'bracket' || true; } || echo 0)"
   printf 'functions with 3+ part calls on one entity: %s\n' "$(nontest | awk -F: '
     /^[^:]*:[[:space:]]*(pub(\([a-z]+\))? )?fn / { for (k in n) delete n[k] }
@@ -79,7 +79,7 @@ pressure() {
     done <"$owners"
   fi
   printf 'clones of an owned part outside its owner: %s\n' "$clones"
-  printf 'sorts by SpawnSeq outside core: %s\n' "$(nontest | grep -v "^$src/base/" | grep -v "^$src/state/read.rs:" | grep -E 'sort' | grep -c 'SpawnSeq' || true)"
+  printf 'sorts by SpawnSeq outside core: %s\n' "$(nontest | grep -v "^$src/base/" | grep -v "^$src/base/state/read.rs:" | grep -E 'sort' | grep -c 'SpawnSeq' || true)"
   printf 'owners.tsv rows whose why is an exception: %s\n' "$( [ -f "$owners" ] && { grep -v '^#' "$owners" | cut -f3 | grep -ci '^exception' || true; } || echo 0)"
   printf 'test lines writing parts outside testkit (get::<&mut ..>): %s\n' "$(testlines | grep -c 'get::<&mut ' || true)"
 }

@@ -1,5 +1,5 @@
 
-## game/src/state/read.rs
+## game/src/base/state/read.rs
 - `pub struct Reads<'a>(&'a World)`
 - `impl<'a> Reads<'a>`
   - `pub(crate) fn of(world: &'a World) -> Self`
@@ -25,9 +25,12 @@
   - `pub fn satisfies<Q: Query>(&self) -> bool`
 
 ## game/src/base/resolve.rs
+- `pub(crate) struct Building<'a>`
+- `impl<'a> Building<'a>`
+  - `pub(crate) fn state_mut(&mut self) -> &mut GameState`
 - `pub(crate) struct Resolve<'a>`
 - `impl<'a> Resolve<'a>`
-  - `pub(crate) fn new(state: &'a mut GameState) -> Self`
+  - `pub(crate) fn state_mut(&mut self) -> &mut GameState`
   - `pub(crate) fn state(&self) -> &GameState`
   - `pub(crate) fn parts<Q: Query>(&mut self, entity: Entity) -> Option<Q::Item<'_>>`
   - `pub(crate) fn give<C: Component>(&mut self, entity: Entity, component: C)`

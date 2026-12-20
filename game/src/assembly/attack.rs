@@ -11,7 +11,7 @@ use crate::state::GameState;
 use crate::state::Reads;
 use crate::verbs::Ride;
 
-use super::Command;
+use crate::command::Command;
 
 /// A bump at `target`: the weapon's blow at it, then its shape's (a shove, a
 /// sweep, a thrust). Its Do runs each blow as a `Strike` it causes

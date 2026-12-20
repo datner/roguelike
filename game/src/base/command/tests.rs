@@ -1,7 +1,9 @@
 use super::*;
+use crate::command::{Attack, apply_commands};
 use crate::entity::{DamageTypeId, Melee};
 use crate::fx::Fx;
 use crate::spawn::Spawn;
+use crate::state::GameState;
 use crate::state::tests::bare_state;
 use crate::testkit::{last_log, sure_hits, thing};
 
@@ -685,7 +687,7 @@ fn a_blow_queued_after_a_death_finds_it_dead() {
         .into(),
     );
     // The corpse is still in the world while the queue drains.
-    drain(&mut state);
+    super::bracket::drain(&mut state, crate::assembly::route::ROUTING);
     assert!(state.world.satisfies::<&Dead>(goblin));
     assert_eq!(state.world.get::<&Health>(goblin).unwrap().current, 5);
     assert_eq!(last_log(&state), "The goblin dies.");

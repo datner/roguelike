@@ -11,11 +11,11 @@ use crate::verbs::{
     Start, Unequip,
 };
 
-use super::Command;
 use super::movement::{
     Move, closable, destination, fightable_at, floor_items_under, is_wall, log_wall_bump,
     thing_blocks,
 };
+use crate::command::Command;
 
 /// Screens the player's input before it becomes an action. A move into a
 /// wall (any wall, seen or not, for now), a pick-up with nothing to take,

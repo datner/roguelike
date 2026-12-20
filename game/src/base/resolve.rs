@@ -13,6 +13,22 @@ use crate::command::Command;
 use crate::spawn::Spawn;
 use crate::state::GameState;
 
+/// A world under construction (generation, populate, load); constructor private to `base`.
+pub(crate) struct Building<'a> {
+    state: &'a mut GameState,
+}
+
+#[expect(dead_code, reason = "the generators convert onto it in slices 8 to 11")]
+impl<'a> Building<'a> {
+    pub(in crate::base) fn new(state: &'a mut GameState) -> Self {
+        Self { state }
+    }
+
+    pub(crate) fn state_mut(&mut self) -> &mut GameState {
+        self.state
+    }
+}
+
 /// `pub(crate)` while `Spawn` is; the lift (slice 13) makes it `pub` with its constructor still
 /// private to core.
 pub(crate) struct Resolve<'a> {
@@ -24,9 +40,14 @@ pub(crate) struct Resolve<'a> {
     reason = "the primitives the group slices (game-split 8 to 11) convert appliers onto"
 )]
 impl<'a> Resolve<'a> {
-    /// Until slice 7 hands the capability to the bracket, an applier builds its own.
-    pub(crate) fn new(state: &'a mut GameState) -> Self {
+    /// Visible only inside `base`: the bracket's Do, the bookkeeping resolver and `health`.
+    pub(in crate::base) fn new(state: &'a mut GameState) -> Self {
         Self { state }
+    }
+
+    /// For appliers not yet on the primitives (`ViaVerb`); slice 12 deletes it.
+    pub(crate) fn state_mut(&mut self) -> &mut GameState {
+        self.state
     }
 
     /// The world as it stands, for the applier's reads.

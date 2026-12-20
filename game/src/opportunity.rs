@@ -347,7 +347,7 @@ impl Verb for FreeBlow {
         let cause = Some(Cause::Consequence(action.id));
         let (strike, blow) = match blow {
             Blow::Shot(fire, _) => {
-                crate::command::bracket(state, fire, cause);
+                crate::command::bracket_via(state, fire, cause);
                 return None;
             }
             Blow::Strike(strike, blow, _) => (strike, blow),
@@ -744,7 +744,7 @@ mod tests {
         follows(&mut state, foe, Does::Pins, 2);
         let player = state.player;
         let id = state.turn.next_id();
-        crate::command::bracket(
+        crate::command::bracket_via(
             &mut state,
             Move {
                 actor: player,

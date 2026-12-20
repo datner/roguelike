@@ -24,7 +24,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 # The read API and the mutation capability whose signatures core-api.txt pins.
-API_FILES=(game/src/state/read.rs game/src/base/resolve.rs)
+API_FILES=(game/src/base/state/read.rs game/src/base/resolve.rs)
 
 # test_lines SRC: `file:line` for every line of SRC's Rust that is test code: a test-only file
 # (tests.rs, *_tests.rs, tests/, testkit.rs, testing.rs, properties.rs) or a line from a
