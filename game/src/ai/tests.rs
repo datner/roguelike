@@ -15,6 +15,14 @@ fn with_goblin(at: Position) -> (GameState, Entity) {
     (state, goblin)
 }
 
+/// Edits a creature's Health through take and give: tests keep off the world.
+fn reshape_health(state: &mut GameState, who: Entity, edit: impl FnOnce(&mut Health)) {
+    if let Some(mut health) = state.take::<Health>(who) {
+        edit(&mut health);
+        state.give(who, health);
+    }
+}
+
 fn position(state: &GameState, entity: Entity) -> Position {
     *state.part::<Position>(entity).unwrap()
 }
@@ -44,7 +52,7 @@ fn a_goblin_that_loses_sight_goes_where_it_last_saw_you_then_forgets() {
             dir: Dir::W
         })
     );
-    *state.world.get::<&mut Position>(goblin).unwrap() = Position { x: 1, y: 1 };
+    state.give(goblin, Position { x: 1, y: 1 });
     assert_eq!(
         notice(&state, goblin),
         Some(Command::Notice {
@@ -58,17 +66,14 @@ fn a_goblin_that_loses_sight_goes_where_it_last_saw_you_then_forgets() {
 fn a_hurt_goblin_backs_off_unless_cornered() {
     let (mut state, goblin) = with_goblin(Position { x: 2, y: 1 });
     see_everything(&mut state);
-    state
-        .world
-        .insert_one(
-            goblin,
-            Morale {
-                flee_below: 25,
-                again_below: 13,
-                calm: 1000,
-            },
-        )
-        .unwrap();
+    state.give(
+        goblin,
+        Morale {
+            flee_below: 25,
+            again_below: 13,
+            calm: 1000,
+        },
+    );
     assert_ne!(
         decide(&state, goblin),
         Command::from(Move {
@@ -77,7 +82,7 @@ fn a_hurt_goblin_backs_off_unless_cornered() {
         }),
         "unhurt, it fights"
     );
-    state.world.get::<&mut Health>(goblin).unwrap().current = 1;
+    reshape_health(&mut state, goblin, |health| health.current = 1);
     let Command::Move(Move { dir, .. }, _) = decide(&state, goblin) else {
         panic!("it moves");
     };
@@ -100,18 +105,15 @@ fn a_hurt_goblin_backs_off_unless_cornered() {
 fn a_fleeing_goblin_far_off_does_not_stop_a_run_but_an_adjacent_one_does() {
     let (mut state, goblin) = with_goblin(Position { x: 5, y: 1 });
     see_everything(&mut state);
-    state
-        .world
-        .insert_one(
-            goblin,
-            Morale {
-                flee_below: 25,
-                again_below: 13,
-                calm: 1000,
-            },
-        )
-        .unwrap();
-    state.world.get::<&mut Health>(goblin).unwrap().current = 1;
+    state.give(
+        goblin,
+        Morale {
+            flee_below: 25,
+            again_below: 13,
+            calm: 1000,
+        },
+    );
+    reshape_health(&mut state, goblin, |health| health.current = 1);
     let me = Position { x: 1, y: 1 };
     assert!(!threatens(&state, goblin, me));
     assert_eq!(crate::explore::visible_hostile(&state), None);
@@ -124,7 +126,7 @@ fn a_fleeing_goblin_far_off_does_not_stop_a_run_but_an_adjacent_one_does() {
 #[test]
 fn a_roamer_patrols_to_the_far_end_and_back() {
     let (mut state, scout) = with_goblin(Position { x: 5, y: 5 });
-    state.world.insert_one(scout, Roams).unwrap();
+    state.give(scout, Roams);
     // Out of the player's sight, so it has no one to hunt.
     crate::testkit::see_nothing(&mut state);
     let Some(Command::SetRoute { to, .. }) = route(&state, scout) else {
@@ -140,7 +142,7 @@ fn a_roamer_patrols_to_the_far_end_and_back() {
     state.run(Command::SetRoute { actor: scout, to });
     assert_eq!(route(&state, scout), None, "on its way");
     assert!(matches!(decide(&state, scout), Command::Move(..)));
-    *state.world.get::<&mut Position>(scout).unwrap() = Position { x: to.0, y: to.1 };
+    state.give(scout, Position { x: to.0, y: to.1 });
     let Some(Command::SetRoute { to: back, .. }) = route(&state, scout) else {
         panic!("it turns around");
     };
@@ -150,7 +152,7 @@ fn a_roamer_patrols_to_the_far_end_and_back() {
 #[test]
 fn a_roamer_that_sees_you_hunts_you() {
     let (mut state, scout) = with_goblin(Position { x: 5, y: 1 });
-    state.world.insert_one(scout, Roams).unwrap();
+    state.give(scout, Roams);
     see_everything(&mut state);
     assert_eq!(route(&state, scout), None);
     assert_eq!(
@@ -168,7 +170,7 @@ fn in_tall_grass_you_are_seen_only_from_the_next_tile() {
     see_everything(&mut state);
     state.map.set(1, 1, Tile::Grass);
     assert_eq!(nearest_enemy(&state, goblin, Position { x: 3, y: 1 }), None);
-    *state.world.get::<&mut Position>(goblin).unwrap() = Position { x: 2, y: 1 };
+    state.give(goblin, Position { x: 2, y: 1 });
     assert!(nearest_enemy(&state, goblin, Position { x: 2, y: 1 }).is_some());
 }
 
@@ -195,7 +197,7 @@ fn a_goblin_in_grass_is_not_drawn_beyond_the_next_tile() {
 
 fn thing_moves(state: &mut GameState, to: (i32, i32)) {
     let player = state.player;
-    *state.world.get::<&mut Position>(player).unwrap() = Position { x: to.0, y: to.1 };
+    state.give(player, Position { x: to.0, y: to.1 });
     state.run(Command::UpdateFov);
 }
 
@@ -208,7 +210,7 @@ fn archer_at(at: Position) -> (GameState, Entity) {
     let quiver = crate::equipment::equipped(state.reads(), archer)
         .into_iter()
         .map(|(item, _)| item)
-        .find(|&item| state.world.satisfies::<&crate::entity::Quiver>(item))
+        .find(|&item| state.part::<crate::entity::Quiver>(item).is_some())
         .unwrap();
     for _ in 0..4 {
         state
@@ -257,7 +259,7 @@ fn an_archer_does_not_shoot_through_smoke_until_it_lasts_out() {
     let lasts = *state.part::<crate::entity::Lasts>(puff).unwrap();
     state.now = lasts.end();
     state.run(crate::verbs::LastOut(puff).into());
-    assert!(!state.world.contains(puff));
+    assert!(!state.entity(puff).is_some());
     crate::fov::update(&mut state);
     assert_eq!(
         decide(&state, archer),
@@ -284,7 +286,7 @@ fn an_archer_in_the_open_steps_behind_a_boulder_then_draws() {
     assert_eq!(kind_of(&state, archer), IntentKind::TakingCover);
     let to = step_of(&state, archer).expect("it steps");
     assert!(crate::ranged::in_cover(&state, player, to));
-    *state.world.get::<&mut Position>(archer).unwrap() = Position { x: to.0, y: to.1 };
+    state.give(archer, Position { x: to.0, y: to.1 });
     assert_eq!(
         decide(&state, archer),
         Command::from(crate::verbs::Draw(archer))
@@ -408,8 +410,7 @@ fn a_placed_archer_has_arrows() {
     let phase = state.phase.clone();
     crate::dive::go(&mut state, "Caves".into(), phase, 1, 3);
     let archers: Vec<_> = state
-        .world
-        .query::<(Entity, &crate::entity::Name)>()
+        .select::<(Entity, &crate::entity::Name)>()
         .iter()
         .filter(|(_, name)| name.0 == "goblin archer")
         .map(|(entity, _)| entity)
@@ -544,7 +545,7 @@ fn a_blocked_goblin_steps_around_in_fixed_order() {
 #[test]
 fn non_hostile_actors_wait() {
     let (mut state, goblin) = with_goblin(Position { x: 2, y: 1 });
-    state.world.remove_one::<Hostile>(goblin).unwrap();
+    state.forget::<Hostile>(goblin);
     assert_eq!(
         decide(&state, goblin),
         Command::from(Wait { actor: goblin })
@@ -556,13 +557,10 @@ fn the_player_dying_ends_the_game() {
     let (mut state, goblin) = with_goblin(Position { x: 2, y: 1 });
     let player = state.player;
     sure_hits(&mut state, player);
-    state
-        .world
-        .insert_one(goblin, Melee { min: 50, max: 50 })
-        .unwrap();
+    state.give(goblin, Melee { min: 50, max: 50 });
     wait(&mut state);
     assert!(state.game_over);
-    assert!(state.world.satisfies::<&Dead>(state.player));
+    assert!(state.part::<Dead>(state.player).is_some());
     assert_eq!(last_log(&state), "You die.");
 
     let now = state.now;
@@ -662,7 +660,7 @@ fn the_player_trades_places_with_their_own_summon() {
     }));
     assert_eq!(position(&state, state.player), Position { x: 2, y: 1 });
     assert_eq!(position(&state, wolf), Position { x: 1, y: 1 });
-    assert_eq!(state.world.get::<&Health>(wolf).unwrap().current, 8);
+    assert_eq!(state.part::<Health>(wolf).unwrap().current, 8);
 }
 
 fn kind_of(state: &GameState, actor: Entity) -> IntentKind {
@@ -685,7 +683,7 @@ fn at_data(state: &mut GameState, name: &str, at: (i32, i32)) -> Entity {
 #[test]
 fn a_sleeper_intends_to_be_asleep() {
     let (mut state, goblin) = with_goblin(Position { x: 6, y: 1 });
-    state.world.insert_one(goblin, Dozing).unwrap();
+    state.give(goblin, Dozing);
     see_everything(&mut state);
     assert_eq!(kind_of(&state, goblin), IntentKind::Asleep);
 }
@@ -695,16 +693,10 @@ fn one_that_has_not_seen_you_says_so_and_a_searcher_and_a_roamer_do_not() {
     let (mut state, goblin) = with_goblin(Position { x: 6, y: 1 });
     crate::testkit::see_nothing(&mut state);
     assert_eq!(kind_of(&state, goblin), IntentKind::Unaware);
-    state
-        .world
-        .insert_one(goblin, Quarry { at: (1, 1) })
-        .unwrap();
+    state.give(goblin, Quarry { at: (1, 1) });
     assert_eq!(kind_of(&state, goblin), IntentKind::Searching);
-    state.world.remove_one::<Quarry>(goblin).unwrap();
-    state
-        .world
-        .insert_one(goblin, Route { to: (30, 1) })
-        .unwrap();
+    state.forget::<Quarry>(goblin);
+    state.give(goblin, Route { to: (30, 1) });
     assert_eq!(kind_of(&state, goblin), IntentKind::OnRound);
 }
 
@@ -715,7 +707,7 @@ fn one_that_sees_you_closes_in_or_strikes_when_adjacent() {
     let closing = intent(&state, goblin).unwrap();
     assert_eq!(closing.kind, IntentKind::Closing);
     assert!(closing.tiles.is_empty(), "a move marks nothing");
-    *state.world.get::<&mut Position>(goblin).unwrap() = Position { x: 2, y: 1 };
+    state.give(goblin, Position { x: 2, y: 1 });
     let bump = intent(&state, goblin).unwrap();
     assert_eq!(bump.kind, IntentKind::Strikes);
     assert_eq!(bump.target, Some(Subject::you()));
@@ -726,18 +718,15 @@ fn one_that_sees_you_closes_in_or_strikes_when_adjacent() {
 fn a_shaken_one_is_fleeing_and_a_skirmisher_at_your_elbow_is_backing_off() {
     let (mut state, goblin) = with_goblin(Position { x: 2, y: 1 });
     see_everything(&mut state);
-    state
-        .world
-        .insert_one(
-            goblin,
-            Morale {
-                flee_below: 25,
-                again_below: 13,
-                calm: 1000,
-            },
-        )
-        .unwrap();
-    state.world.get::<&mut Health>(goblin).unwrap().current = 1;
+    state.give(
+        goblin,
+        Morale {
+            flee_below: 25,
+            again_below: 13,
+            calm: 1000,
+        },
+    );
+    reshape_health(&mut state, goblin, |health| health.current = 1);
     assert_eq!(kind_of(&state, goblin), IntentKind::Fleeing);
     let (state, archer) = archer_at(Position { x: 2, y: 1 });
     assert_eq!(kind_of(&state, archer), IntentKind::BackingOff);
@@ -750,10 +739,7 @@ fn bump_west(actor: Entity) -> Command {
 #[test]
 fn a_non_skittish_archer_at_your_elbow_bumps_instead_of_backing_off() {
     let (mut state, archer) = archer_at(Position { x: 2, y: 1 });
-    state
-        .world
-        .remove_one::<crate::entity::Skittish>(archer)
-        .unwrap();
+    state.forget::<crate::entity::Skittish>(archer);
     assert_eq!(kind_of(&state, archer), IntentKind::Strikes);
     assert_eq!(decide(&state, archer), bump_west(archer));
 }
@@ -774,19 +760,16 @@ fn a_fleeing_goblin_steps_away_though_not_skittish() {
         .spawn(Spawn::blueprint("Goblin").with(Position { x: 2, y: 1 }))
         .unwrap();
     see_everything(&mut state);
-    state
-        .world
-        .insert_one(
-            goblin,
-            Morale {
-                flee_below: 25,
-                again_below: 13,
-                calm: 1000,
-            },
-        )
-        .unwrap();
-    state.world.get::<&mut Health>(goblin).unwrap().current = 1;
-    assert!(!state.world.satisfies::<&crate::entity::Skittish>(goblin));
+    state.give(
+        goblin,
+        Morale {
+            flee_below: 25,
+            again_below: 13,
+            calm: 1000,
+        },
+    );
+    reshape_health(&mut state, goblin, |health| health.current = 1);
+    assert!(!state.part::<crate::entity::Skittish>(goblin).is_some());
     let intent = intent(&state, goblin).unwrap();
     assert_eq!(intent.kind, IntentKind::Fleeing);
     assert!(intent.provokes);
@@ -795,10 +778,7 @@ fn a_fleeing_goblin_steps_away_though_not_skittish() {
 #[test]
 fn a_non_skittish_archer_beside_an_off_balance_foe_steps_away() {
     let (mut state, archer) = archer_at(Position { x: 2, y: 1 });
-    state
-        .world
-        .remove_one::<crate::entity::Skittish>(archer)
-        .unwrap();
+    state.forget::<crate::entity::Skittish>(archer);
     let player = state.player;
     crate::effect::unbalance(&mut state, player);
     crate::command::apply_commands(&mut state);
@@ -894,7 +874,7 @@ fn intents_list_the_hostiles_in_view_nearest_first_and_no_summons() {
 
 fn put_player(state: &mut GameState, at: (i32, i32)) {
     let player = state.player;
-    *state.world.get::<&mut Position>(player).unwrap() = Position { x: at.0, y: at.1 };
+    state.give(player, Position { x: at.0, y: at.1 });
     see_everything(state);
 }
 
@@ -951,7 +931,7 @@ fn a_player_in_a_corridor_is_shoved_out_unless_they_hold_a_ready_bow() {
     let player = state.player;
     // The origin's kit may hold a bow: this foe has none.
     while let Some((launcher, _)) = crate::ammo::wielded_launcher(state.reads(), player) {
-        state.world.despawn(launcher).unwrap();
+        state.drop_entity(launcher);
     }
     assert!(!ranged_foe(&state, player));
     assert_eq!(kind_of(&state, goblin), IntentKind::Technique);
@@ -1126,9 +1106,9 @@ fn shaken_goblin(state: &mut GameState) -> Entity {
         again_below: 20,
         calm: 300,
     };
-    state.world.insert_one(goblin, nerve).unwrap();
-    state.world.get::<&mut Health>(goblin).unwrap().max = 10;
-    state.world.get::<&mut Health>(goblin).unwrap().current = 4;
+    state.give(goblin, nerve);
+    reshape_health(state, goblin, |health| health.max = 10);
+    reshape_health(state, goblin, |health| health.current = 4);
     goblin
 }
 
@@ -1141,7 +1121,7 @@ fn a_fleer_that_loses_sight_keeps_running_and_says_so() {
     let mut state = data_state();
     let goblin = shaken_goblin(&mut state);
     act(&mut state, goblin);
-    assert!(state.world.satisfies::<&Fleeing>(goblin));
+    assert!(state.part::<Fleeing>(goblin).is_some());
     assert_eq!(state.log.recent(1).next().unwrap(), "The goblin runs.");
     // A door shuts, grass closes in: it perceives no one now.
     crate::testkit::see_nothing(&mut state);
@@ -1164,15 +1144,15 @@ fn a_fleer_steadies_unseen_and_walks_back_to_its_quarry() {
     let calm = state.part::<Morale>(goblin).unwrap().calm;
     state.now = state.now.after(calm - 1);
     act(&mut state, goblin);
-    assert!(state.world.satisfies::<&Fleeing>(goblin), "not yet");
+    assert!(state.part::<Fleeing>(goblin).is_some(), "not yet");
     state.now = state.now.after(1);
     act(&mut state, goblin);
-    assert!(!state.world.satisfies::<&Fleeing>(goblin));
-    assert!(state.world.satisfies::<&Steadied>(goblin));
+    assert!(!state.part::<Fleeing>(goblin).is_some());
+    assert!(state.part::<Steadied>(goblin).is_some());
     assert_eq!(kind_of(&state, goblin), IntentKind::Searching);
     // Hurt only to 40%, past `flee_below` but not past `again_below`.
     act(&mut state, goblin);
-    assert!(!state.world.satisfies::<&Fleeing>(goblin));
+    assert!(!state.part::<Fleeing>(goblin).is_some());
 }
 
 #[test]
@@ -1192,10 +1172,7 @@ fn being_seen_restamps_the_chase() {
     state.now = state.now.after(100);
     see_everything(&mut state);
     act(&mut state, goblin);
-    assert_eq!(
-        state.world.get::<&Fleeing>(goblin).unwrap().chased,
-        state.now
-    );
+    assert_eq!(state.part::<Fleeing>(goblin).unwrap().chased, state.now);
 }
 
 #[test]
@@ -1206,16 +1183,16 @@ fn a_steadied_goblin_breaks_again_only_below_again_below() {
     crate::testkit::see_nothing(&mut state);
     state.now = state.now.after(300);
     act(&mut state, goblin);
-    assert!(state.world.satisfies::<&Steadied>(goblin));
+    assert!(state.part::<Steadied>(goblin).is_some());
     see_everything(&mut state);
     act(&mut state, goblin);
     assert!(
-        !state.world.satisfies::<&Fleeing>(goblin),
+        !state.part::<Fleeing>(goblin).is_some(),
         "4 of 10 is not below 20%"
     );
-    state.world.get::<&mut Health>(goblin).unwrap().current = 1;
+    reshape_health(&mut state, goblin, |health| health.current = 1);
     act(&mut state, goblin);
-    assert!(state.world.satisfies::<&Fleeing>(goblin));
+    assert!(state.part::<Fleeing>(goblin).is_some());
 }
 
 /// A shaken goblin in the west edge of the open floor, the player `gap`
@@ -1223,7 +1200,7 @@ fn a_steadied_goblin_breaks_again_only_below_again_below() {
 fn cornered_goblin(state: &mut GameState, gap: i32) -> Entity {
     put_player(state, (1 + gap, 10));
     let goblin = at_data(state, "Goblin", (1, 10));
-    state.world.get::<&mut Health>(goblin).unwrap().current = 1;
+    reshape_health(state, goblin, |health| health.current = 1);
     goblin
 }
 
@@ -1241,8 +1218,8 @@ fn a_cornered_fleer_turns_on_the_enemy_at_its_elbow() {
     // Forecast before it acts: it fights, it does not flee.
     assert_ne!(kind_of(&state, goblin), IntentKind::Fleeing);
     act(&mut state, goblin);
-    assert!(!state.world.satisfies::<&Fleeing>(goblin));
-    assert!(state.world.satisfies::<&Steadied>(goblin));
+    assert!(!state.part::<Fleeing>(goblin).is_some());
+    assert!(state.part::<Steadied>(goblin).is_some());
     assert!(desperate_in_the_odds(&state, goblin));
     assert!(
         state
@@ -1271,16 +1248,13 @@ fn a_fleer_runs_to_its_kin_and_on_arrival_the_kin_hunt_the_quarry() {
     let mut state = data_state();
     let goblin = far_shaken_goblin(&mut state);
     let ally = at_data(&mut state, "Goblin", (14, 10));
-    state.world.insert_one(ally, Roams).unwrap();
-    state
-        .world
-        .insert_one(ally, Route { to: (30, 10) })
-        .unwrap();
+    state.give(ally, Roams);
+    state.give(ally, Route { to: (30, 10) });
     assert_eq!(kind_of(&state, goblin), IntentKind::Rallying);
     act(&mut state, goblin);
     assert_eq!(toward(&state, goblin), Some((14, 10)));
     for _ in 0..8 {
-        if !state.world.satisfies::<&Fleeing>(goblin) {
+        if !state.part::<Fleeing>(goblin).is_some() {
             break;
         }
         if gap(&state, goblin, (14, 10)) > 2 {
@@ -1288,8 +1262,8 @@ fn a_fleer_runs_to_its_kin_and_on_arrival_the_kin_hunt_the_quarry() {
         }
         act(&mut state, goblin);
     }
-    assert!(!state.world.satisfies::<&Fleeing>(goblin), "it arrived");
-    assert!(state.world.satisfies::<&Steadied>(goblin));
+    assert!(!state.part::<Fleeing>(goblin).is_some(), "it arrived");
+    assert!(state.part::<Steadied>(goblin).is_some());
     // Within 2 when it rallied; steadied, it set off back for its quarry in the same act.
     assert!(gap(&state, goblin, (14, 10)) <= 3);
     let quarry = state.part::<Quarry>(ally).map(|q| q.at);
@@ -1305,56 +1279,47 @@ fn a_fleer_runs_to_its_kin_and_on_arrival_the_kin_hunt_the_quarry() {
 fn a_dozer_the_alarm_wakes_is_handed_the_quarry() {
     let mut state = data_state();
     let goblin = far_shaken_goblin(&mut state);
-    *state.world.get::<&mut Position>(goblin).unwrap() = Position { x: 12, y: 10 };
+    state.give(goblin, Position { x: 12, y: 10 });
     let sleeper = at_data(&mut state, "Goblin", (14, 10));
-    state.world.insert_one(sleeper, Dozing).unwrap();
-    state
-        .world
-        .insert_one(
-            goblin,
-            Fleeing {
-                chased: state.now,
-                toward: None,
-            },
-        )
-        .unwrap();
-    state.run(Command::Rally(goblin));
-    assert!(!state.world.satisfies::<&Dozing>(sleeper), "it woke");
-    assert_eq!(
-        state.world.get::<&Quarry>(sleeper).map(|q| q.at),
-        Ok((2, 10))
+    state.give(sleeper, Dozing);
+    state.give(
+        goblin,
+        Fleeing {
+            chased: state.now,
+            toward: None,
+        },
     );
+    state.run(Command::Rally(goblin));
+    assert!(!state.part::<Dozing>(sleeper).is_some(), "it woke");
+    assert_eq!(state.part::<Quarry>(sleeper).map(|q| q.at), Some((2, 10)));
 }
 
 #[test]
 fn a_dead_a_fleeing_and_a_hunting_ally_are_not_handed_the_quarry() {
     let mut state = data_state();
     let goblin = far_shaken_goblin(&mut state);
-    *state.world.get::<&mut Position>(goblin).unwrap() = Position { x: 12, y: 10 };
+    state.give(goblin, Position { x: 12, y: 10 });
     let dead = at_data(&mut state, "Goblin", (13, 10));
-    state.world.insert_one(dead, Dead).unwrap();
+    state.give(dead, Dead);
     let fleer = at_data(&mut state, "Goblin", (14, 10));
     let flight = Fleeing {
         chased: state.now,
         toward: None,
     };
-    state.world.insert_one(fleer, flight).unwrap();
+    state.give(fleer, flight);
     let hunter = at_data(&mut state, "Goblin", (15, 10));
-    state
-        .world
-        .insert_one(hunter, Quarry { at: (30, 10) })
-        .unwrap();
+    state.give(hunter, Quarry { at: (30, 10) });
     let flight = Fleeing {
         chased: state.now,
         toward: None,
     };
-    state.world.insert_one(goblin, flight).unwrap();
+    state.give(goblin, flight);
     state.run(Command::Rally(goblin));
-    assert!(!state.world.satisfies::<&Quarry>(dead));
-    assert!(!state.world.satisfies::<&Quarry>(fleer));
+    assert!(!state.part::<Quarry>(dead).is_some());
+    assert!(!state.part::<Quarry>(fleer).is_some());
     assert_eq!(
-        state.world.get::<&Quarry>(hunter).map(|q| q.at),
-        Ok((30, 10)),
+        state.part::<Quarry>(hunter).map(|q| q.at),
+        Some((30, 10)),
         "its own quarry stands"
     );
 }
@@ -1372,7 +1337,7 @@ fn kin_beyond_the_threat_are_not_run_to_and_with_none_it_flees_plainly() {
     let mut state = data_state();
     let goblin = shaken_goblin(&mut state);
     at_data(&mut state, "Goblin", (11, 10));
-    state.world.remove_one::<Rallies>(goblin).unwrap();
+    state.forget::<Rallies>(goblin);
     act(&mut state, goblin);
     assert_eq!(toward(&state, goblin), None);
 }
@@ -1387,7 +1352,7 @@ fn a_fleer_never_rallies_by_a_step_that_ends_beside_an_enemy() {
         chased: now,
         toward: Some((14, 10)),
     };
-    state.world.insert_one(goblin, flight).unwrap();
+    state.give(goblin, flight);
     assert_eq!(kind_of(&state, goblin), IntentKind::Rallying);
     // The player stands by the way: the step toward the kin would end beside them.
     put_player(&mut state, (10, 11));
@@ -1415,8 +1380,8 @@ fn a_dozer_wakes_for_a_fleeing_ally_within_its_hearing() {
     let sleeper = at_data(&mut state, "Goblin", (12, 10));
     act(&mut state, goblin);
     // It dozes off after the first sighting's alarm, so only the flight can stir it.
-    state.world.insert_one(sleeper, Dozing).unwrap();
-    assert!(state.world.satisfies::<&Fleeing>(goblin));
+    state.give(sleeper, Dozing);
+    assert!(state.part::<Fleeing>(goblin).is_some());
     let hears = state.part::<crate::entity::Sleeps>(sleeper).unwrap().hears;
     assert!(gap(&state, goblin, (12, 10)) <= hears);
     assert!(crate::sleep::stir(&state, sleeper).is_some());
@@ -1427,14 +1392,14 @@ fn a_fleer_with_a_way_out_keeps_running_and_one_cornered_with_no_one_at_its_elbo
     let mut state = data_state();
     let goblin = shaken_goblin(&mut state);
     act(&mut state, goblin);
-    assert!(state.world.satisfies::<&Fleeing>(goblin));
+    assert!(state.part::<Fleeing>(goblin).is_some());
     assert!(!desperate_in_the_odds(&state, goblin));
 
     let mut state = data_state();
     let goblin = cornered_goblin(&mut state, 2);
     let there = position(&state, goblin);
     act(&mut state, goblin);
-    assert!(state.world.satisfies::<&Fleeing>(goblin));
+    assert!(state.part::<Fleeing>(goblin).is_some());
     assert_eq!(position(&state, goblin), there);
     assert_eq!(kind_of(&state, goblin), IntentKind::Waiting);
 }
@@ -1468,10 +1433,7 @@ fn a_handless_hunter_forgets_a_quarry_behind_a_closed_door_and_a_handed_one_open
     let goblin = handed(&mut state, (11, 6));
     crate::testkit::see_nothing(&mut state);
     for creature in [rat, goblin] {
-        state
-            .world
-            .insert_one(creature, Quarry { at: (3, 5) })
-            .unwrap();
+        state.give(creature, Quarry { at: (3, 5) });
     }
     assert_eq!(
         notice(&state, rat),
@@ -1497,7 +1459,7 @@ fn a_roamers_route_never_crosses_a_closed_door_unless_it_has_hands() {
     wall_with_a_door(&mut state);
     let rat = handless(&mut state, (12, 5));
     let goblin = handed(&mut state, (12, 5));
-    state.world.insert_one(rat, Roams).unwrap();
+    state.give(rat, Roams);
     let Some(Command::SetRoute { to, .. }) = route(&state, rat) else {
         panic!("it sets off");
     };
@@ -1522,7 +1484,7 @@ fn a_fleer_runs_through_an_open_door_but_not_a_closed_one_without_hands() {
 fn a_goblin_about_to_open_a_door_says_so() {
     let mut state = bare_state();
     wall_with_a_door(&mut state);
-    *state.world.get::<&mut Position>(state.player).unwrap() = Position { x: 9, y: 5 };
+    state.give(state.player, Position { x: 9, y: 5 });
     let goblin = handed(&mut state, (11, 5));
     see_everything(&mut state);
     assert_eq!(kind_of(&state, goblin), IntentKind::OpensDoor);
@@ -1535,7 +1497,7 @@ fn a_goblin_about_to_open_a_door_says_so() {
 fn doorway() -> (GameState, Entity) {
     let mut state = data_state();
     wall_with_a_door(&mut state);
-    *state.world.get::<&mut Position>(state.player).unwrap() = Position { x: 9, y: 5 };
+    state.give(state.player, Position { x: 9, y: 5 });
     let goblin = at_data(&mut state, "Goblin", (11, 5));
     crate::testkit::hide(&mut state, (11, 5));
     (state, goblin)
@@ -1581,7 +1543,7 @@ fn the_player_opening_onto_an_awake_goblin_is_caught_and_a_lunge_spends_it() {
 #[test]
 fn a_dozer_beside_the_door_or_an_enemy_already_seen_is_no_ambush() {
     let (mut state, goblin) = doorway();
-    state.world.insert_one(goblin, Dozing).unwrap();
+    state.give(goblin, Dozing);
     let player = state.player;
     state.run(Command::from(Move {
         actor: player,
@@ -1636,10 +1598,10 @@ fn a_holder_stops_chasing_at_its_radius_and_walks_home() {
     see_everything(&mut state);
     assert_eq!(kind_of(&state, goblin), IntentKind::Closing);
     state.run(notice(&state, goblin).unwrap());
-    assert!(state.world.satisfies::<&Quarry>(goblin));
+    assert!(state.part::<Quarry>(goblin).is_some());
     // The chase has led it to the edge of its ground and the player stands
     // beyond: the foe is absent and the memory of it goes.
-    *state.world.get::<&mut Position>(goblin).unwrap() = Position { x: 7, y: 1 };
+    state.give(goblin, Position { x: 7, y: 1 });
     thing_moves(&mut state, (9, 1));
     see_everything(&mut state);
     assert_eq!(
@@ -1659,7 +1621,7 @@ fn a_holder_stops_chasing_at_its_radius_and_walks_home() {
         })
     );
     // Home at last, it waits.
-    *state.world.get::<&mut Position>(goblin).unwrap() = Position { x: 5, y: 1 };
+    state.give(goblin, Position { x: 5, y: 1 });
     assert_eq!(
         decide(&state, goblin),
         Command::from(Wait { actor: goblin })
@@ -1688,7 +1650,7 @@ fn dark_hall() -> GameState {
         state.map.set(8, y, Tile::Floor);
     }
     for (item, _) in crate::equipment::equipped(state.reads(), state.player) {
-        let _ = state.world.remove_one::<crate::entity::Light>(item);
+        let _ = state.take::<crate::entity::Light>(item);
     }
     fov::update(&mut state);
     state
@@ -1699,7 +1661,7 @@ fn eyes_of(state: &GameState, who: Entity) -> crate::entity::Eyes {
 }
 
 fn put(state: &mut GameState, who: Entity, x: i32) {
-    *state.world.get::<&mut Position>(who).unwrap() = Position { x, y: 1 };
+    state.give(who, Position { x, y: 1 });
     fov::update(state);
 }
 
@@ -1779,7 +1741,7 @@ fn two_creatures_in_line_see_each_other_by_dark_sight() {
         x: 5 + eyes_of(&state, goblin).dark,
         y: 1,
     };
-    *state.world.get::<&mut Position>(goblin).unwrap() = far;
+    state.give(goblin, far);
     fov::update(&mut state);
     assert!(
         !perceives(&state.sight(), goblin, far, wolf, at),
@@ -1816,7 +1778,7 @@ fn the_duelists_talisman_lights_steady_and_white_with_the_off_hand_free() {
     assert!(b >= 180, "white, not orange: {:?}", light.tint);
     let hands_free = crate::equipment::equipped(state.reads(), state.player)
         .into_iter()
-        .filter(|(item, _)| state.world.satisfies::<&crate::entity::Light>(*item))
+        .filter(|(item, _)| state.part::<crate::entity::Light>(*item).is_some())
         .all(|(item, _)| {
             state.part::<crate::entity::Equippable>(item).unwrap().part
                 != crate::entity::PartKind::Hand
@@ -1919,7 +1881,7 @@ fn at_most_glimpse_at_once_go_to_look() {
 fn a_holder_struck_from_beyond_its_ground_does_not_leave_it() {
     let (mut state, goblin) = holder((8, 1), (8, 1), 2);
     see_everything(&mut state);
-    state.world.get::<&mut Health>(goblin).unwrap().current -= 1;
+    reshape_health(&mut state, goblin, |health| health.current -= 1);
     assert_eq!(
         decide(&state, goblin),
         Command::from(Wait { actor: goblin })

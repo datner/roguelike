@@ -3,7 +3,7 @@ permalink: roguelike/plans/game-split
 title: game-split
 type: plan
 status: open
-open_slices: 15
+open_slices: 14
 ---
 
 # Plan: game-split
@@ -462,7 +462,7 @@ Writes: `ai/` except `ai/tests.rs` (only the lines its signature changes force),
 - A capability the API lacks is `blocked`, never worked around (Part access).
 
 Done when: `scripts/world-uses/ai.tsv` is empty; every verb whose rules live here routes through its own `Rules` type; nothing moved into `base/`; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
-### 9b. Piece: ai tests — open (development)
+### 9b. Piece: ai tests — done (development)
 
 Needs: 9a
 Task: T107
