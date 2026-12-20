@@ -3,7 +3,7 @@ permalink: roguelike/plans/game-split
 title: game-split
 type: plan
 status: open
-open_slices: 14
+open_slices: 13
 ---
 
 # Plan: game-split
