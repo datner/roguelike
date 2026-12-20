@@ -5,6 +5,7 @@
 
 use hecs::Entity;
 
+use crate::base::resolve::Mutate;
 use crate::blueprint::BlueprintId;
 use crate::blueprint::ResolvedBlueprint;
 use crate::command::{Command, DamageCause};
@@ -18,7 +19,7 @@ use crate::spawn::Spawn;
 use crate::spell;
 use crate::state::{GameState, Reads};
 use crate::time::{Tick, Timer};
-use crate::verbs::ApplyEffect;
+use crate::verbs::{ApplyEffect, BleedTick, ExpireEffect, ModifyDuration};
 
 /// 10 000 basis points = 100%.
 pub const BASIS_POINTS: u64 = 10_000;
@@ -122,11 +123,10 @@ pub(crate) fn end_brace(state: &mut GameState, creature: Entity) {
 /// `spends` and the opening's `bonus_pct` (a wind-up's is the one content's
 /// `OffBalance` gives). Pure, so the odds, the aim and the attack agree.
 pub(crate) fn bonus(state: &GameState, creature: Entity, spends: u32) -> Option<u32> {
-    let world = &state.world;
-    if !is_open(Reads::of(world), creature, state.now) {
+    if !is_open(state.reads(), creature, state.now) {
         return None;
     }
-    let held = openings(Reads::of(world), creature, state.now)
+    let held = openings(state.reads(), creature, state.now)
         .into_iter()
         .filter_map(|effect| state.part::<OffBalance>(effect).map(|off| off.bonus_pct))
         .max();
@@ -199,7 +199,7 @@ fn make_effect(
     blueprint: BlueprintId,
     giver: Option<Entity>,
 ) {
-    if !state.world.contains(target) {
+    if state.entity(target).is_none() {
         return;
     }
     crate::sleep::harmed(state, target);
@@ -268,7 +268,9 @@ fn make_effect(
     // Tempering: a learner given a harmful effect trains what answers it.
     // Only a learner: `refresh` below would also reset the max health a
     // bench scenario raised by hand on a creature that no longer learns.
-    let learns = state.world.satisfies::<&crate::entity::Learner>(target);
+    let learns = has(state, target, |view| {
+        view.satisfies::<&crate::entity::Learner>()
+    });
     let tempered: Vec<crate::skill::SkillId> = state
         .part::<crate::entity::Tempers>(effect)
         .map(|tempers| {
@@ -290,7 +292,7 @@ fn make_effect(
     // The name completes the sentence, as in the expiry message.
     let name = state.part::<Name>(effect).map(|n| n.0.clone());
     if let Some(name) = name
-        && !state.world.satisfies::<&Quiet>(effect)
+        && !has(state, effect, |view| view.has::<Quiet>())
     {
         let subject = Subject::of(state.reads(), target);
         state
@@ -307,12 +309,33 @@ fn make_effect(
     schedule_expiry(state, effect);
 }
 
+crate::action::rules_with_act!(ApplyEffectRules for ApplyEffect, |verb, r, _action| {
+    apply_effect(r.state_mut(), verb.target, verb.blueprint, verb.giver);
+});
+
+crate::action::rules_with_act!(BleedTickRules for BleedTick, |verb, r, _action| {
+    bleed_tick(r.state_mut(), verb.0);
+});
+
+crate::action::rules_with_act!(ModifyDurationRules for ModifyDuration, |verb, r, _action| {
+    modify_duration(r.state_mut(), verb.effect, verb.change);
+});
+
+// A wind-up's blow lands inside this action, so its `Strike` is caused by it.
+crate::action::rules_with_act!(ExpireEffectRules for ExpireEffect, |verb, r, action| {
+    expire_effect(
+        r.state_mut(),
+        verb.0,
+        Some(crate::action::Cause::Consequence(action.id)),
+    );
+});
+
 /// `ModifyDuration` applier. Always schedules an expiry check at the new
 /// end; any timer for the old end stays queued and fires as a no-op.
 pub(crate) fn modify_duration(state: &mut GameState, effect: Entity, change: DurationChange) {
     let now = state.now;
     {
-        let Ok(mut timed) = state.world.get::<&mut Timed>(effect) else {
+        let Some(timed) = Mutate::parts::<&mut Timed>(state, effect) else {
             return;
         };
         timed.duration = change.apply(*timed, now);
@@ -352,12 +375,12 @@ pub(crate) fn expire_effect(
 
     let name = state.part::<Name>(effect).map(|n| n.0.clone());
     if let Some(name) = name
-        && !state.world.satisfies::<&Quiet>(effect)
+        && !has(state, effect, |view| view.has::<Quiet>())
     {
         let subject = Subject::of(state.reads(), target);
         state.log.push(subject.sentence("stop", &name));
     }
-    let binding = state.world.satisfies::<&Binding>(effect);
+    let binding = has(state, effect, |view| view.has::<Binding>());
     let telegraph = state
         .part::<crate::entity::Telegraph>(effect)
         .map(|t| (*t).clone());
@@ -425,6 +448,15 @@ fn schedule_bleed(state: &mut GameState, effect: Entity, interval: u64) {
     // A zero interval would fire forever within one tick.
     let at = state.now.after(interval.max(1));
     state.timers.schedule(at, Timer::BleedTick(effect));
+}
+
+/// Whether `entity` is there and `view` says yes of it.
+fn has(
+    state: &GameState,
+    entity: Entity,
+    view: impl FnOnce(crate::state::EntityView<'_>) -> bool,
+) -> bool {
+    state.entity(entity).is_some_and(view)
 }
 
 fn timed_target(state: &GameState, effect: Entity) -> Option<(Timed, Entity)> {
@@ -505,11 +537,8 @@ mod tests {
                 duration: 500
             }
         );
-        assert_eq!(
-            state.world.get::<&EffectTarget>(effect).unwrap().0,
-            state.player
-        );
-        assert!(!state.world.satisfies::<&Duration>(effect));
+        assert_eq!(state.part::<EffectTarget>(effect).unwrap().0, state.player);
+        assert!(!state.entity(effect).unwrap().has::<Duration>());
     }
 
     #[test]
@@ -517,7 +546,7 @@ mod tests {
         let mut state = quiet_state();
         let target = thing("dummy").make(&mut state);
         state.drop_entity(target);
-        let (entities, log) = (state.world.len(), state.log.clone());
+        let (entities, log) = (state.reads().len(), state.log.clone());
         let blueprint = state.blueprints.id("Bleeding").unwrap();
         state.run(
             ApplyEffect {
@@ -527,7 +556,7 @@ mod tests {
             }
             .into(),
         );
-        assert_eq!(state.world.len(), entities);
+        assert_eq!(state.reads().len(), entities);
         assert_eq!(state.log, log);
         assert!(state.timers.is_empty());
     }
@@ -544,9 +573,9 @@ mod tests {
         let mut state = quiet_state();
         let effect = apply_bleeding(&mut state);
         run_until(&mut state, 499);
-        assert!(state.world.contains(effect));
+        assert!(state.entity(effect).is_some());
         run_until(&mut state, 500);
-        assert!(!state.world.contains(effect));
+        assert!(state.entity(effect).is_none());
         assert!(holding::attached(state.reads(), state.player).is_empty());
         assert!(state.log.recent(3).any(|m| m == "You stop bleeding."));
     }
@@ -556,7 +585,7 @@ mod tests {
         let mut state = quiet_state();
         let effect = apply_bleeding(&mut state);
         state.now = Tick(500);
-        assert!(state.world.contains(effect), "no timer has run");
+        assert!(state.entity(effect).is_some(), "no timer has run");
         assert!(!timed(&state, effect).is_active(state.now));
         state.now = Tick(499);
         assert!(timed(&state, effect).is_active(state.now));
@@ -569,9 +598,9 @@ mod tests {
         run_until(&mut state, 200);
         modify(&mut state, effect, DurationChange::AddTicks(300));
         run_until(&mut state, 799);
-        assert!(state.world.contains(effect), "old end (500) passed");
+        assert!(state.entity(effect).is_some(), "old end (500) passed");
         run_until(&mut state, 800);
-        assert!(!state.world.contains(effect));
+        assert!(state.entity(effect).is_none());
     }
 
     #[test]
@@ -581,9 +610,9 @@ mod tests {
         run_until(&mut state, 100);
         modify(&mut state, effect, DurationChange::AddTicks(-200));
         run_until(&mut state, 299);
-        assert!(state.world.contains(effect));
+        assert!(state.entity(effect).is_some());
         run_until(&mut state, 300);
-        assert!(!state.world.contains(effect));
+        assert!(state.entity(effect).is_none());
 
         let log = state.log.clone();
         assert_eq!(state.timers.next_due(), Some(Tick(500)));
@@ -598,7 +627,7 @@ mod tests {
         let effect = apply_bleeding(&mut state);
         run_until(&mut state, 300);
         modify(&mut state, effect, DurationChange::ScaleTotal(5_000));
-        assert!(!state.world.contains(effect));
+        assert!(state.entity(effect).is_none());
         assert_eq!(last_log(&state), "You stop bleeding.");
     }
 
@@ -608,13 +637,16 @@ mod tests {
         let old = apply_bleeding(&mut state);
         run_until(&mut state, 100);
         modify(&mut state, old, DurationChange::ScaleTotal(0));
-        assert!(!state.world.contains(old));
+        assert!(state.entity(old).is_none());
 
         let new = apply_bleeding(&mut state);
         run_until(&mut state, 500);
-        assert!(state.world.contains(new), "old effect's timer fired at 500");
+        assert!(
+            state.entity(new).is_some(),
+            "old effect's timer fired at 500"
+        );
         run_until(&mut state, 600);
-        assert!(!state.world.contains(new));
+        assert!(state.entity(new).is_none());
     }
 
     #[test]
@@ -653,10 +685,10 @@ mod tests {
         assert_eq!(timed(&state, remaining).end(), Tick(650));
 
         run_until(&mut state, 650);
-        assert!(!state.world.contains(remaining));
-        assert!(state.world.contains(total));
+        assert!(state.entity(remaining).is_none());
+        assert!(state.entity(total).is_some());
         run_until(&mut state, 750);
-        assert!(!state.world.contains(total));
+        assert!(state.entity(total).is_none());
     }
 
     #[test]
@@ -694,7 +726,7 @@ mod tests {
         let dummy = thing("dummy").health(10).make(&mut state);
         let effect = apply_bleeding_to(&mut state, dummy);
         state.run(Die { entity: dummy }.into());
-        assert!(!state.world.contains(effect));
+        assert!(state.entity(effect).is_none());
         let log = state.log.clone();
         run_until(&mut state, 1000);
         assert_eq!(state.log, log, "orphaned timers are no-ops");
@@ -745,7 +777,7 @@ mod tests {
         run_until(&mut state, 700);
         assert!(attachments(&state, dummy).is_empty());
         // Two hits, then four ticks from each bleed.
-        assert_eq!(state.world.get::<&Health>(dummy).unwrap().current, 90);
+        assert_eq!(state.part::<Health>(dummy).unwrap().current, 90);
     }
 
     #[test]
@@ -759,7 +791,7 @@ mod tests {
             run_until(&mut state, tick);
             assert!(attachments(&state, dummy).len() <= 1, "tick {tick}");
         }
-        assert_eq!(state.world.get::<&Health>(dummy).unwrap().current, 95);
+        assert_eq!(state.part::<Health>(dummy).unwrap().current, 95);
     }
 
     /// The trigger of docs/plans/log-reading.md: a bleed's start is a status
@@ -825,8 +857,7 @@ mod openings {
     /// How long `who`'s off balance lasts, or `None` if it isn't off balance.
     fn reeling_for(state: &GameState, who: Entity) -> Option<u64> {
         state
-            .world
-            .query::<(&EffectTarget, &Timed, &OffBalance)>()
+            .select::<(&EffectTarget, &Timed, &OffBalance)>()
             .iter()
             .find(|(target, _, _)| target.0 == who)
             .map(|(_, timed, _)| timed.duration)

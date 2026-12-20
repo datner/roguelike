@@ -23,6 +23,7 @@ use crate::spawn::Spawn;
 use crate::state::{GameState, Reads};
 use crate::strike::{Strike, Struck};
 use crate::technique::{Missing, Names};
+use crate::verbs::FollowStyle;
 use crate::view::ItemRef;
 
 /// A `Style` as written in RON and saves: skills by name.
@@ -202,13 +203,11 @@ fn shield_blow(
 /// (it answers no action, so `has_principle`), it holds a `Block` shield, and it
 /// has not stepped within `STILL` (`Strode` read as a timestamp, ADR 0006).
 pub(crate) fn holds(state: &GameState, defender: Entity) -> bool {
-    let world = &state.world;
+    let world = state.reads();
     let stood = state
         .part::<crate::entity::Strode>(defender)
         .is_none_or(|strode| state.now.since(strode.at) > STILL);
-    stood
-        && combat::blocks(Reads::of(world), defender)
-        && has_principle(Reads::of(world), defender, Does::Holds)
+    stood && combat::blocks(world, defender) && has_principle(world, defender, Does::Holds)
 }
 
 /// How long after a step a holder is still counted as having moved: one turn,
@@ -319,12 +318,12 @@ pub(crate) fn near_inventions(
     creature: Entity,
 ) -> Vec<(SkillId, u32, crate::blueprint::BlueprintId, String)> {
     const NEAR: u32 = 2;
-    let world = &state.world;
-    followed(Reads::of(world), creature)
+    let world = state.reads();
+    followed(world, creature)
         .into_iter()
         .filter_map(|thing| state.part::<Style>(thing).map(|style| (*style).clone()))
         .flat_map(|style| {
-            let level = skill::level(skill::xp(Reads::of(world), creature, style.skill));
+            let level = skill::level(skill::xp(world, creature, style.skill));
             style
                 .invents
                 .iter()
@@ -332,7 +331,7 @@ pub(crate) fn near_inventions(
                 .filter_map(|&(_, id)| {
                     Some((id, state.blueprints.by_id(id).and_then(|bp| bp.noun())?))
                 })
-                .filter(|(_, noun)| !crate::technique::knows(Reads::of(world), creature, noun))
+                .filter(|(_, noun)| !crate::technique::knows(world, creature, noun))
                 .map(|(id, noun)| (style.skill, level, id, noun.to_string()))
                 .collect::<Vec<_>>()
         })
@@ -525,17 +524,12 @@ pub(crate) fn fit(
 
 /// The styles `creature` follows that what is in hand does not meet now.
 pub(crate) fn unmet_followed(state: &GameState, creature: Entity) -> Vec<Entity> {
-    let world = &state.world;
-    followed(Reads::of(world), creature)
+    let world = state.reads();
+    followed(world, creature)
         .into_iter()
         .filter(|&thing| {
             state.part::<Style>(thing).is_some_and(|style| {
-                let (_, fit) = fit(
-                    Reads::of(world),
-                    state.blueprints.skills(),
-                    creature,
-                    &style,
-                );
+                let (_, fit) = fit(world, state.blueprints.skills(), creature, &style);
                 matches!(fit, Fit::Unmet(_))
             })
         })
@@ -579,6 +573,10 @@ pub(crate) fn has_principle(reads: Reads<'_>, creature: Entity, does: Does) -> b
         })
     })
 }
+
+crate::action::rules_with_act!(FollowStyleRules for FollowStyle, |verb, r, _action| {
+    follow(r.state_mut(), verb.actor, verb.style);
+});
 
 /// Applies `Command::FollowStyle`: sets a followed style aside, or takes up
 /// a known one, setting aside any followed style sharing a domain with it.
@@ -649,26 +647,21 @@ pub struct StyleView {
 
 /// The styles the player knows: followed ones first.
 pub fn styles(state: &GameState) -> Vec<StyleView> {
-    let world = &state.world;
-    let followed = followed(Reads::of(world), state.player);
-    known(Reads::of(world), state.player)
+    let world = state.reads();
+    let followed = followed(world, state.player);
+    known(world, state.player)
         .into_iter()
         .filter_map(|thing| {
             let style = state.part::<Style>(thing)?;
-            let (needs, fit) = fit(
-                Reads::of(world),
-                state.blueprints.skills(),
-                state.player,
-                &style,
-            );
+            let (needs, fit) = fit(world, state.blueprints.skills(), state.player, &style);
             Some(StyleView {
-                style: ItemRef::of(Reads::of(world), thing)?,
-                name: noun(Reads::of(world), thing),
-                level: skill::level(skill::xp(Reads::of(world), state.player, style.skill)),
+                style: ItemRef::of(world, thing)?,
+                name: noun(world, thing),
+                level: skill::level(skill::xp(world, state.player, style.skill)),
                 followed: followed.contains(&thing),
                 explains: state
                     .blueprints
-                    .explanation_of(&noun(Reads::of(world), thing))
+                    .explanation_of(&noun(world, thing))
                     .map(str::to_string),
                 needs,
                 fit,
@@ -690,6 +683,7 @@ mod tests {
 
     use super::*;
     use crate::action::Reach;
+    use crate::base::resolve::Mutate;
     use crate::blueprint::Blueprints;
     use crate::command::{Attack, dispatch};
     use crate::entity::{Health, Learner, Skills};
@@ -714,7 +708,7 @@ mod tests {
             let id = state.blueprints.skills().id(name).unwrap();
             skills.set(id, skill::xp_for(level));
         }
-        state.world.insert(player, (Learner, skills)).unwrap();
+        state.give_all(player, (Learner, skills));
         // The player starts with a bow and a torch in hand; put them away.
         for name in ["short bow", "torch"] {
             let held = crate::view::equipment_view(&state)
@@ -920,9 +914,7 @@ mod tests {
         assert_eq!(health(&state), before, "below level 5: nothing yet");
 
         let fencing = state.blueprints.skills().id("Fencing").unwrap();
-        state
-            .world
-            .get::<&mut Skills>(player)
+        Mutate::parts::<&mut Skills>(&mut state, player)
             .unwrap()
             .set(fencing, skill::xp_for(5));
         let _ = dispatch(&mut state, player, Side::On, ev);
@@ -938,9 +930,7 @@ mod tests {
         take_up(&mut state, "fencing");
         let player = state.player;
         let fencing = state.blueprints.skills().id("Fencing").unwrap();
-        state
-            .world
-            .get::<&mut Skills>(player)
+        Mutate::parts::<&mut Skills>(&mut state, player)
             .unwrap()
             .set(fencing, skill::xp_for(5));
         let archer = thing("archer")
@@ -963,9 +953,7 @@ mod tests {
         take_up(&mut state, "fencing");
         let player = state.player;
         let fencing = state.blueprints.skills().id("Fencing").unwrap();
-        state
-            .world
-            .get::<&mut Skills>(player)
+        Mutate::parts::<&mut Skills>(&mut state, player)
             .unwrap()
             .set(fencing, skill::xp_for(5));
         // Something in the other hand: the strike no longer follows fencing.
@@ -975,7 +963,7 @@ mod tests {
         let _ = dispatch(&mut state, player, Side::On, ev);
         assert!(state.commands.is_empty(), "nothing set off");
         crate::command::apply_commands(&mut state);
-        assert_eq!(state.world.get::<&Health>(goblin).unwrap().current, before);
+        assert_eq!(state.part::<Health>(goblin).unwrap().current, before);
     }
 
     /// The player behind a round shield with a spear, following Spear and
@@ -1020,10 +1008,7 @@ mod tests {
                     .make(&mut state);
             }
             if !still {
-                state
-                    .world
-                    .insert_one(player, crate::entity::Strode { at: state.now })
-                    .unwrap();
+                state.give(player, crate::entity::Strode { at: state.now });
             }
             assert_eq!(
                 combat::outnumbered(&state, player),
@@ -1217,9 +1202,7 @@ mod tests {
         take_up(&mut state, "fencing");
         let player = state.player;
         let fencing = state.blueprints.skills().id("Fencing").unwrap();
-        state
-            .world
-            .get::<&mut Skills>(player)
+        Mutate::parts::<&mut Skills>(&mut state, player)
             .unwrap()
             .set(fencing, skill::xp_for(5));
         state
@@ -1251,15 +1234,13 @@ mod tests {
         take_up(&mut state, "fencing");
         let player = state.player;
         let fencing = state.blueprints.skills().id("Fencing").unwrap();
-        state
-            .world
-            .get::<&mut Skills>(player)
+        Mutate::parts::<&mut Skills>(&mut state, player)
             .unwrap()
             .set(fencing, skill::xp_for(5));
         crate::testkit::sure_dodges(&mut state, player);
         // The shot from beside the player would give it a free blow
         // (`opportunity`); this test is about the riposte alone.
-        let _ = state.world.remove_one::<crate::entity::Opportunist>(player);
+        state.forget::<crate::entity::Opportunist>(player);
         let archer = thing("archer")
             .health(1000)
             .hostile()
@@ -1285,7 +1266,7 @@ mod tests {
         // hears it and answers none, because it flew.
         #[derive(Clone, Copy)]
         struct Watched;
-        state.world.insert_one(player, Watched).unwrap();
+        state.give(player, Watched);
         let heard = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
         let log = std::rc::Rc::clone(&heard);
         state
@@ -1302,9 +1283,9 @@ mod tests {
             .into(),
         );
         assert!(state.commands.is_empty() && state.set_off.is_empty());
-        assert_eq!(state.world.get::<&Health>(archer).unwrap().current, before);
+        assert_eq!(state.part::<Health>(archer).unwrap().current, before);
         assert!(
-            state.world.get::<&Health>(player).unwrap().current > 0,
+            state.part::<Health>(player).unwrap().current > 0,
             "the shot was dodged, not landed"
         );
         let heard = heard.borrow();
@@ -1337,15 +1318,15 @@ mod tests {
             (*held).clone()
         };
         skills.set(fencing, skill::xp_for(5));
-        state.world.insert_one(goblin, skills.clone()).unwrap();
-        state.world.insert_one(player, skills).unwrap();
+        state.give(goblin, skills.clone());
+        state.give(player, skills);
         // The goblin fences too: the player's hands, a rapier in one, the style
         // followed.
         let body = {
             let held = state.part::<crate::entity::Body>(player).unwrap();
             (*held).clone()
         };
-        state.world.insert_one(goblin, body).unwrap();
+        state.give(goblin, body);
         let rapier = state.blueprints.id("Rapier").unwrap();
         state
             .spawn(Spawn::id(rapier).equipped_on(goblin, 3))
@@ -1357,7 +1338,7 @@ mod tests {
 
         #[derive(Clone, Copy)]
         struct Watched;
-        state.world.insert_one(player, Watched).unwrap();
+        state.give(player, Watched);
         let heard = Rc::new(RefCell::new(Vec::new()));
         let log = Rc::clone(&heard);
         state
@@ -1392,9 +1373,7 @@ mod tests {
         take_up(&mut state, "fencing");
         let player = state.player;
         let fencing = state.blueprints.skills().id("Fencing").unwrap();
-        state
-            .world
-            .get::<&mut Skills>(player)
+        Mutate::parts::<&mut Skills>(&mut state, player)
             .unwrap()
             .set(fencing, skill::xp_for(5));
         crate::testkit::sure_dodges(&mut state, player);
@@ -1415,9 +1394,7 @@ mod tests {
         take_up(&mut state, "fencing");
         let player = state.player;
         let fencing = state.blueprints.skills().id("Fencing").unwrap();
-        state
-            .world
-            .get::<&mut Skills>(player)
+        Mutate::parts::<&mut Skills>(&mut state, player)
             .unwrap()
             .set(fencing, skill::xp_for(5));
         // The goblin's action: its blow is dodged perfectly, then a later

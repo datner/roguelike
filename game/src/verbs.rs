@@ -5,7 +5,7 @@
 
 use hecs::Entity;
 
-use crate::action::{Action, Asked, Cause, On, Verb};
+use crate::action::{Action, Asked, On, Verb};
 use crate::command;
 use crate::cost;
 use crate::effect::DurationChange;
@@ -58,6 +58,56 @@ macro_rules! plain {
                 let $v = self;
                 $act
             }
+        }
+
+        impl From<$name> for command::Command {
+            fn from(verb: $name) -> Self {
+                command::Command::$name(verb, None)
+            }
+        }
+    };
+}
+
+/// The same for a verb whose Do lives on its `<Verb>Rules` (`rules_with_act!`): no `act` here.
+macro_rules! plain_rules {
+    (
+        $name:ident, $label:literal, |$v:ident, $s:ident| {
+            actor: $actor:expr,
+            on: $on:expr,
+            who: $who:expr,
+            cost: $cost:expr $(,)?
+        }
+    ) => {
+        #[allow(
+            unused_variables,
+            reason = "a plain verb names itself and the state in its expressions; not every one uses both"
+        )]
+        impl Verb for $name {
+            const NAME: &'static str = $label;
+            type Ask = ();
+            type Result = ();
+
+            fn actor(&self) -> Entity {
+                let $v = self;
+                $actor
+            }
+
+            fn on(&self, $s: &GameState) -> On {
+                let $v = self;
+                $on
+            }
+
+            fn participants(&self) -> [Option<Entity>; 2] {
+                let $v = self;
+                $who
+            }
+
+            fn cost(&self, $s: &GameState) -> Option<i64> {
+                let $v = self;
+                $cost
+            }
+
+            fn ask(&self, _state: &GameState) {}
         }
 
         impl From<$name> for command::Command {
@@ -337,12 +387,11 @@ pub(crate) struct FollowStyle {
     pub actor: Entity,
     pub style: Entity,
 }
-plain!(FollowStyle, "FollowStyle", |v, s| {
+plain_rules!(FollowStyle, "FollowStyle", |v, s| {
     actor: v.actor,
     on: On::Item(v.style),
     who: [Some(v.actor), Some(v.style)],
     cost: Some(cost::FOLLOW_STYLE),
-    act: crate::style::follow(s, v.actor, v.style),
 });
 
 /// Start `spell`'s (or a technique's) recharge: it cannot be used for
@@ -398,12 +447,11 @@ pub(crate) struct ApplyEffect {
     pub blueprint: crate::blueprint::BlueprintId,
     pub giver: Option<Entity>,
 }
-plain!(ApplyEffect, "ApplyEffect", |v, s| {
+plain_rules!(ApplyEffect, "ApplyEffect", |v, s| {
     actor: v.target,
     on: On::Nothing,
     who: [Some(v.target), None],
     cost: None,
-    act: crate::effect::apply_effect(s, v.target, v.blueprint, v.giver),
 });
 
 /// What `actor`'s technique does to `target` after a full hit's damage, if the
@@ -455,12 +503,11 @@ plain!(AddHeat, "AddHeat", |v, s| {
 /// The scheduler's, so it costs no one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct BleedTick(pub Entity);
-plain!(BleedTick, "BleedTick", |v, s| {
+plain_rules!(BleedTick, "BleedTick", |v, s| {
     actor: v.0,
     on: On::Nothing,
     who: [Some(v.0), None],
     cost: None,
-    act: crate::effect::bleed_tick(s, v.0),
 });
 
 /// A `Regeneration` holder's tick (`rest::regenerate`): the holder acts. The
@@ -521,11 +568,6 @@ impl Verb for ExpireEffect {
     }
 
     fn ask(&self, _state: &GameState) {}
-
-    /// A wind-up's blow lands inside this action, so its `Strike` is caused by it.
-    fn act(self, state: &mut GameState, action: &Action, _asked: Asked<()>) {
-        crate::effect::expire_effect(state, self.0, Some(Cause::Consequence(action.id)));
-    }
 }
 
 impl From<ExpireEffect> for command::Command {
@@ -540,12 +582,11 @@ pub(crate) struct ModifyDuration {
     pub effect: Entity,
     pub change: DurationChange,
 }
-plain!(ModifyDuration, "ModifyDuration", |v, s| {
+plain_rules!(ModifyDuration, "ModifyDuration", |v, s| {
     actor: v.effect,
     on: On::Nothing,
     who: [Some(v.effect), None],
     cost: None,
-    act: crate::effect::modify_duration(s, v.effect, v.change),
 });
 
 #[cfg(test)]

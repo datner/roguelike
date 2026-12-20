@@ -84,12 +84,18 @@ fn route(state: &mut GameState, command: Command) {
             bracket::bracket::<_, crate::cache::ForfeitRules>(state, verb, cause, ROUTING);
         }
         Command::Ascend(verb, cause) => bracket_via(state, verb, cause),
-        Command::FollowStyle(verb, cause) => bracket_via(state, verb, cause),
+        Command::FollowStyle(verb, cause) => {
+            bracket_with::<_, crate::style::FollowStyleRules>(state, verb, cause);
+        }
         Command::Recharge(verb, cause) => bracket_via(state, verb, cause),
         Command::UseUp(verb, cause) => bracket_via(state, verb, cause),
         Command::Dismiss(verb, cause) => bracket_via(state, verb, cause),
-        Command::ExpireEffect(verb, cause) => bracket_via(state, verb, cause),
-        Command::ModifyDuration(verb, cause) => bracket_via(state, verb, cause),
+        Command::ExpireEffect(verb, cause) => {
+            bracket_with::<_, crate::effect::ExpireEffectRules>(state, verb, cause);
+        }
+        Command::ModifyDuration(verb, cause) => {
+            bracket_with::<_, crate::effect::ModifyDurationRules>(state, verb, cause);
+        }
         Command::Ride(verb, cause) => bracket_via(state, verb, cause),
         Command::SpendMana(verb, cause) => bracket_via(state, verb, cause),
         Command::AddHeat(verb, cause) => bracket_via(state, verb, cause),
@@ -103,8 +109,12 @@ fn route(state: &mut GameState, command: Command) {
             bracket_with::<_, crate::damage::DamageRules>(state, verb, cause);
         }
         Command::Die(verb, cause) => bracket_via(state, verb, cause),
-        Command::ApplyEffect(verb, cause) => bracket_via(state, verb, cause),
-        Command::BleedTick(verb, cause) => bracket_via(state, verb, cause),
+        Command::ApplyEffect(verb, cause) => {
+            bracket_with::<_, crate::effect::ApplyEffectRules>(state, verb, cause);
+        }
+        Command::BleedTick(verb, cause) => {
+            bracket_with::<_, crate::effect::BleedTickRules>(state, verb, cause);
+        }
         Command::Regenerate(verb, cause) => bracket_via(state, verb, cause),
         Command::LastOut(verb, cause) => bracket_via(state, verb, cause),
         Command::Wake(verb, cause) => bracket_via(state, verb, cause),

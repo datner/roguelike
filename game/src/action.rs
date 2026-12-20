@@ -448,6 +448,56 @@ pub(crate) trait Rules<V: Verb> {
     fn act(verb: V, r: &mut Resolve<'_>, action: &Action, asked: Asked<V::Ask>) -> V::Result;
 }
 
+/// A `<Verb>Rules` type whose Consider, price and answers are the verb's own (`Verb`'s
+/// defaults and its `on`/`how`/`cost`/`ask`/`settle`/`unreachable`/`provokes`) and whose Do is
+/// the body given: the shape every piece's plain verb takes in game-split 8 to 10.
+macro_rules! rules_with_act {
+    ($rules:ident for $verb:ty, |$v:ident, $r:ident, $action:ident| $act:expr) => {
+        pub(crate) struct $rules;
+
+        impl $crate::action::Rules<$verb> for $rules {
+            fn on(verb: &$verb, state: &$crate::state::GameState) -> $crate::action::On {
+                $crate::action::Verb::on(verb, state)
+            }
+            fn how(verb: &$verb, state: &$crate::state::GameState) -> $crate::action::How {
+                $crate::action::Verb::how(verb, state)
+            }
+            fn cost(verb: &$verb, state: &$crate::state::GameState) -> Option<i64> {
+                $crate::action::Verb::cost(verb, state)
+            }
+            fn ask(verb: &$verb, state: &$crate::state::GameState) {
+                $crate::action::Verb::ask(verb, state);
+            }
+            fn settle(_verb: &$verb, _state: &$crate::state::GameState, _ask: ()) {}
+            fn unreachable(
+                _verb: &$verb,
+                _state: &$crate::state::GameState,
+                _action: &$crate::action::Action,
+                _ask: &(),
+            ) -> Option<$crate::reason::ReasonId> {
+                None
+            }
+            fn provokes(
+                _verb: &$verb,
+                _state: &$crate::state::GameState,
+                _ask: &(),
+            ) -> Option<$crate::opportunity::Provoked> {
+                None
+            }
+            #[allow(unused_variables, reason = "a verb's Do names what it uses")]
+            fn act(
+                $v: $verb,
+                $r: &mut $crate::base::resolve::Resolve<'_>,
+                $action: &$crate::action::Action,
+                _asked: $crate::action::Asked<()>,
+            ) {
+                $act
+            }
+        }
+    };
+}
+pub(crate) use rules_with_act;
+
 /// Every verb's rules still on `Verb`: groups 8 to 11 move each to a `<Verb>Rules`; slice 12
 /// deletes this.
 pub(crate) struct ViaVerb;
