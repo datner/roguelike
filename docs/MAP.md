@@ -34,7 +34,7 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/assembly/new.rs` (~200) — `GameState`'s constructors, which name the systems; core's `empty` takes the registrations.
 - [module] `game/src/assembly/populate.rs` (~500) — Filling a floor from the dungeon's spawn table and its vaults.
 - [module] `game/src/assembly/render.rs` (~300) — What the player sees of the world.
-- [module] `game/src/assembly/route.rs` (~200) — The routing: the exhaustive `match` from each `Command` to its verb's rules, so a new variant is a compile error here (game-split, Cutting the giant).
+- [module] `game/src/assembly/route.rs` (~300) — The routing: the exhaustive `match` from each `Command` to its verb's rules, so a new variant is a compile error here (game-split, Cutting the giant).
 - [module] `game/src/assembly/route/tests.rs` (~100) — (no module doc).
 - [module] `game/src/assembly/screen.rs` (~200) — (no module doc).
 - [module] `game/src/balance.rs` (~1400) — Balance bench (docs/plans/balance.md): a build set before training dolls for a window of ticks, through the real systems (`GameState`, commands, events), so what it reports is the game's, not a model's. The `bench` program drives it; nothing in play calls it.

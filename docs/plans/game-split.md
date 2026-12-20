@@ -3,7 +3,7 @@ permalink: roguelike/plans/game-split
 title: game-split
 type: plan
 status: open
-open_slices: 13
+open_slices: 12
 ---
 
 # Plan: game-split
@@ -374,7 +374,7 @@ Writes: `combat`, `damage`, `strike`, `opportunity`, `health` (its rules, after 
 Done when: `scripts/world-uses/strikes.tsv` is empty; every verb whose rules live here routes through its own `Rules` type; nothing moved into `base/`; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 ### 8b. Piece: ranged and gear — open (development)
 
-Needs: 7c, 10b (it touches `hint.rs`, 10b's)
+Needs: 7c, 10b
 Task: T102
 
 Sites: 40 `.world` uses (`scripts/world-uses/ranged.tsv` after 7b) and this piece's rows of `## Measured`, `Seam`
