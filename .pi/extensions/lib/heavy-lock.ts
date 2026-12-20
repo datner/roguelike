@@ -14,11 +14,26 @@
 import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
+import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 
 const LOCK = path.join(homedir(), ".cache", "roguelike", "heavy.lock");
 const POLL_MS = 2_000;
 
 type Owner = { pid: number; label: string; since: number };
+
+export type HeavyLockState = { seconds: number; owner: string };
+
+/** Footer status for a queued heavy run; omitted once this process owns the lock. */
+export function heavyLockStatus(ctx: ExtensionContext): (state: HeavyLockState | undefined) => void {
+  return (state) => {
+    if (!ctx.hasUI) return;
+    const text = state ? `heavy lock ${state.seconds}s · ${state.owner}` : undefined;
+    ctx.ui.setStatus(
+      "heavy-lock",
+      text ? `${ctx.ui.theme.fg("warning", "⏳")} ${ctx.ui.theme.fg("dim", text)}` : undefined,
+    );
+  };
+}
 
 function alive(pid: number): boolean {
   try {
@@ -47,6 +62,7 @@ export async function withHeavyLock<T>(
   signal: AbortSignal | undefined,
   onWait: (line: string) => void,
   fn: () => Promise<T>,
+  onState?: (state: HeavyLockState | undefined) => void,
 ): Promise<T> {
   await mkdir(path.dirname(LOCK), { recursive: true });
   const started = Date.now();
@@ -67,15 +83,19 @@ export async function withHeavyLock<T>(
       continue;
     }
     const waited = Math.round((Date.now() - started) / 1000);
-    onWait(`waiting ${waited}s for another session's ${held?.label ?? "heavy run"} (one heavy run at a time on this machine)`);
+    const holder = held?.label ?? "heavy run";
+    onWait(`waiting ${waited}s for another session's ${holder} (one heavy run at a time on this machine)`);
+    onState?.({ seconds: waited, owner: holder });
     await new Promise((resolve) => setTimeout(resolve, POLL_MS));
   }
   try {
     await writeFile(path.join(LOCK, "owner.json"), JSON.stringify({ pid: process.pid, label, since: Date.now() } satisfies Owner));
     // Replaces the last "waiting" line at once, so a queued run does not look stuck once it has the lock.
+    onState?.(undefined);
     onWait(`${label}: lock taken, starting`);
     return await fn();
   } finally {
+    onState?.(undefined);
     await rm(LOCK, { recursive: true, force: true });
   }
 }

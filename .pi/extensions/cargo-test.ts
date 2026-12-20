@@ -10,7 +10,7 @@ import path from "node:path";
 import { DEFAULT_MAX_LINES, truncateTail, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type, type Static } from "typebox";
 import { parseTests, TestFailure } from "./lib/check-output.ts";
-import { withHeavyLock } from "./lib/heavy-lock.ts";
+import { heavyLockStatus, withHeavyLock } from "./lib/heavy-lock.ts";
 import { streamExec } from "./lib/stream-exec.ts";
 
 const TIMEOUT_MS = 20 * 60_000;
@@ -56,8 +56,12 @@ export default function cargoTestExtension(pi: ExtensionAPI) {
       if (params.filter) args.push(params.filter);
       if (params.exact) args.push("--", "--exact");
       const say = (line: string) => onUpdate?.({ content: [{ type: "text", text: line }], details: {} });
-      const r = await withHeavyLock(`cargo ${args.join(" ")}`, signal, say, () =>
-        streamExec(`cargo ${args.join(" ")}`, "cargo", args, { cwd: ctx.cwd, signal, timeout: TIMEOUT_MS }, say),
+      const r = await withHeavyLock(
+        `cargo ${args.join(" ")}`,
+        signal,
+        say,
+        () => streamExec(`cargo ${args.join(" ")}`, "cargo", args, { cwd: ctx.cwd, signal, timeout: TIMEOUT_MS }, say),
+        heavyLockStatus(ctx),
       );
       const output = `${r.stdout}\n${r.stderr}`;
       const run = parseTests(output);

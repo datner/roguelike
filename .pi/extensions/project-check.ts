@@ -20,7 +20,7 @@ import {
 import { StringEnum } from "@earendil-works/pi-ai";
 import { Type, type Static } from "typebox";
 import { parseCheck, Step } from "./lib/check-output.ts";
-import { withHeavyLock } from "./lib/heavy-lock.ts";
+import { heavyLockStatus, withHeavyLock, type HeavyLockState } from "./lib/heavy-lock.ts";
 import { segment, statusClear, statusRecord } from "./lib/rex-status.ts";
 
 /** Rex child ids this session has written, cleared when the next run starts. */
@@ -49,6 +49,9 @@ const outputSchema = Type.Object({
   ok: Type.Boolean(),
   args: Type.Array(Type.String()),
   seconds: Type.Integer(),
+  runSeconds: Type.Integer({ description: "Time spent running check.sh, excluding the heavy-lock wait." }),
+  waitedSeconds: Type.Integer({ description: "Time spent waiting for another session's heavy run." }),
+  waitedOn: Type.Optional(Type.String({ description: "The heavy run this check waited for." })),
   failed: Type.Array(Type.String(), { description: "Names of the failed steps." }),
   steps: Type.Array(Step, { description: "Every step run; a failed one carries its output and parsed test failures." }),
   notes: Type.Array(Type.String(), { description: "Generated files check.sh rewrote: commit them." }),
@@ -240,6 +243,16 @@ export default function projectCheckExtension(pi: ExtensionAPI) {
 
       const label = describe(args);
       const started = Date.now();
+      let waitedSeconds = 0;
+      let waitedOn: string | undefined;
+      const lockStatus = heavyLockStatus(ctx);
+      const onLockState = (state: HeavyLockState | undefined) => {
+        lockStatus(state);
+        if (state) {
+          waitedSeconds = state.seconds;
+          waitedOn = state.owner;
+        }
+      };
       for (const id of shown) statusClear(id);
       shown.clear();
       // The steps a mode or group expands to are unknown here, so the run as a
@@ -257,11 +270,15 @@ export default function projectCheckExtension(pi: ExtensionAPI) {
           runCheck(root, args, signal, (tail) => {
             onUpdate?.({ content: [{ type: "text", text: `${label}: ${tail}` }], details: {} });
           }),
-      ).catch((error: unknown) => {
-        report("check-run", "error", `check ${label}`, "failed to run");
-        throw error;
-      });
+        onLockState,
+      )
+        .catch((error: unknown) => {
+          report("check-run", "error", `check ${label}`, "failed to run");
+          throw error;
+        })
+        .finally(() => lockStatus(undefined));
       const seconds = Math.round((Date.now() - started) / 1000);
+      const runSeconds = Math.max(0, seconds - waitedSeconds);
       const { steps, notes } = parseCheck(result.output);
       // Step records are live progress only. done/error records outlive the run
       // until the owner looks, so what stays is one record worth reading: the
@@ -278,23 +295,30 @@ export default function projectCheckExtension(pi: ExtensionAPI) {
         maxLines: DEFAULT_MAX_LINES,
       });
       const verdict = result.code === 0 ? "PASS" : `FAIL (exit ${result.code})`;
+      const timing =
+        waitedSeconds > 0
+          ? ` · ${runSeconds}s running · ${waitedSeconds}s heavy-lock wait${waitedOn ? ` for ${waitedOn}` : ""}`
+          : "";
       const notice = truncated.truncated
         ? `\n[Output truncated: showing last ${truncated.outputLines} of ${truncated.totalLines} lines ` +
           `(${formatSize(truncated.outputBytes)} of ${formatSize(truncated.totalBytes)}).]`
         : "";
-      const text = `project_check ${label}: ${verdict} in ${seconds}s\n${truncated.content}${notice}`;
+      const text = `project_check ${label}: ${verdict} in ${seconds}s${timing}\n${truncated.content}${notice}`;
 
       const structuredContent: Static<typeof outputSchema> = {
         ok: result.code === 0,
         args,
         seconds,
+        runSeconds,
+        waitedSeconds,
+        ...(waitedOn ? { waitedOn } : {}),
         failed: steps.filter((s) => !s.ok).map((s) => s.name),
         steps,
         notes,
       };
       return {
         content: [{ type: "text", text }],
-        details: { exitCode: result.code, args },
+        details: { exitCode: result.code, args, seconds, runSeconds, waitedSeconds, waitedOn },
         structuredContent,
         isError: result.code !== 0,
       };
