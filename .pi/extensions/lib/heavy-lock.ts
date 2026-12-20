@@ -72,6 +72,8 @@ export async function withHeavyLock<T>(
   }
   try {
     await writeFile(path.join(LOCK, "owner.json"), JSON.stringify({ pid: process.pid, label, since: Date.now() } satisfies Owner));
+    // Replaces the last "waiting" line at once, so a queued run does not look stuck once it has the lock.
+    onWait(`${label}: lock taken, starting`);
     return await fn();
   } finally {
     await rm(LOCK, { recursive: true, force: true });

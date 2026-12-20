@@ -12,6 +12,7 @@ import path from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type, type Static } from "typebox";
 import { withHeavyLock } from "./lib/heavy-lock.ts";
+import { streamExec } from "./lib/stream-exec.ts";
 import { statusClear, statusRecord } from "./lib/rex-status.ts";
 
 const TIMEOUT_MS = 10 * 60_000;
@@ -66,11 +67,9 @@ export default function balanceExtension(pi: ExtensionAPI) {
         );
       statusClear("check-balance");
       statusRecord("check-balance", "working", `cargo ${args.join(" ")}`);
-      const r = await withHeavyLock(
-        `cargo ${args.join(" ")}`,
-        signal,
-        (line) => onUpdate?.({ content: [{ type: "text", text: line }], details: {} }),
-        () => pi.exec("cargo", args, { cwd: root, signal, timeout: TIMEOUT_MS }),
+      const say = (line: string) => onUpdate?.({ content: [{ type: "text", text: line }], details: {} });
+      const r = await withHeavyLock(`cargo ${args.join(" ")}`, signal, say, () =>
+        streamExec(`cargo ${args.join(" ")}`, "cargo", args, { cwd: root, signal, timeout: TIMEOUT_MS }, say),
       );
       // Progress lines are noise once the run is over; keep what the bench says about the result.
       const output = `${r.stdout}\n${r.stderr}`

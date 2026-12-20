@@ -11,6 +11,7 @@ import { DEFAULT_MAX_LINES, truncateTail, type ExtensionAPI } from "@earendil-wo
 import { Type, type Static } from "typebox";
 import { parseTests, TestFailure } from "./lib/check-output.ts";
 import { withHeavyLock } from "./lib/heavy-lock.ts";
+import { streamExec } from "./lib/stream-exec.ts";
 
 const TIMEOUT_MS = 20 * 60_000;
 /** A build that fails without a parseable error still shows why, from its tail. */
@@ -54,11 +55,9 @@ export default function cargoTestExtension(pi: ExtensionAPI) {
       else args.push("--workspace");
       if (params.filter) args.push(params.filter);
       if (params.exact) args.push("--", "--exact");
-      const r = await withHeavyLock(
-        `cargo ${args.join(" ")}`,
-        signal,
-        (line) => onUpdate?.({ content: [{ type: "text", text: line }], details: {} }),
-        () => pi.exec("cargo", args, { cwd: ctx.cwd, signal, timeout: TIMEOUT_MS }),
+      const say = (line: string) => onUpdate?.({ content: [{ type: "text", text: line }], details: {} });
+      const r = await withHeavyLock(`cargo ${args.join(" ")}`, signal, say, () =>
+        streamExec(`cargo ${args.join(" ")}`, "cargo", args, { cwd: ctx.cwd, signal, timeout: TIMEOUT_MS }, say),
       );
       const output = `${r.stdout}\n${r.stderr}`;
       const run = parseTests(output);
