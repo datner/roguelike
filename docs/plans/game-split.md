@@ -605,6 +605,28 @@ Writes: every file in `scripts/state-mut.tsv` and the callees those Dos reach in
 - A capability the API lacks is a block, never a new hatch.
 - If this is over the budget, block with a split by file after `Damage`; the ratchet keeps what landed.
 
+Progress (continued in the main session): audited every ratchet row and its blocking
+call chains. The shared chains are `ExpireEffect → technique::land → combat::blow →
+strike::run → StrikeRules`, `spell::detonate/shatter → BurstRules → strike_caught`, and the
+movement/relocate, opportunity, craft/salvage, ranged/laid and technique chains.
+
+Blocked on two missing capabilities; neither was papered over with `state_mut` or a core-API
+widening:
+
+- `Resolve` can append commands but cannot insert an already-ended effect's expiry at the front
+  of the running queue. `effect::schedule_expiry` requires that ordering (ADR 0006), so the
+  expiry chain cannot convert onto the existing API. Affected: `game/src/base/resolve.rs`,
+  `game/src/effect.rs`, `game/src/technique/perform.rs`, `game/src/spell/effect.rs`,
+  `game/src/strike.rs`, `game/src/combat.rs`.
+- `Resolve` has no capability to build and enter a generated floor or populate it.
+  `dive::descend`/`descend_to`/`go`/`ascend` need seed, blueprint selection, dungeon build,
+  world replacement and `GameState::populate`. Affected: `game/src/climb.rs` and the
+  dive/fix/training appliers behind `game/src/verbs.rs`'s plain-verb macro, which in turn keep
+  `ViaVerb` in `game/src/action.rs`.
+
+The attempted conversion was reverted rather than change queue ordering or widen
+`scripts/core-api.txt`. 11e stays open; the ratchet is unchanged.
+
 Done when: `scripts/state-mut.tsv` lists only `testkit.rs` (setup, slice 14's) and nothing under `assembly/` but the drain's bookkeeping resolver, each with a `why`; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 
 ### 11b. Vocabulary into base — open (development)
