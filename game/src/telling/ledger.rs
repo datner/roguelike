@@ -6,6 +6,7 @@
 use hecs::Entity;
 use serde::{Deserialize, Serialize};
 
+use crate::base::resolve::Mutate;
 use crate::combat::Outcome;
 use crate::command::DamageCause;
 use crate::entity::{Ammo, Dead, Giver, Health, Launcher, Name, Position, SpawnSeq};
@@ -219,11 +220,10 @@ pub(crate) fn find(reads: Reads<'_>, seq: u64) -> Option<Entity> {
 
 /// The player's pools now.
 pub(crate) fn pools(state: &GameState) -> Pools {
-    let world = &state.world;
     let player = state.player;
     let held = || {
-        let mut things = crate::holding::attached(Reads::of(world), player);
-        things.extend(crate::holding::carried(Reads::of(world), player));
+        let mut things = crate::holding::attached(state.reads(), player);
+        things.extend(crate::holding::carried(state.reads(), player));
         things
     };
     let things = held();
@@ -231,8 +231,7 @@ pub(crate) fn pools(state: &GameState) -> Pools {
     let mut shoots = false;
     for &thing in &things {
         shoots |= state.part::<Launcher>(thing).is_some();
-        for inner in std::iter::once(thing).chain(crate::holding::carried(Reads::of(world), thing))
-        {
+        for inner in std::iter::once(thing).chain(crate::holding::carried(state.reads(), thing)) {
             if state.part::<Ammo>(inner).is_some() {
                 arrows += 1;
             }
@@ -244,7 +243,7 @@ pub(crate) fn pools(state: &GameState) -> Pools {
             .flatten(),
         stamina: crate::technique::stamina(state, player)
             .map(|(pool, rates)| pool.current(rates, state.now)),
-        mana: crate::spell::pool(Reads::of(world), player)
+        mana: crate::spell::pool(state.reads(), player)
             .map(|(pool, rates)| pool.current(rates, state.now)),
         arrows: (shoots || arrows > 0).then_some(arrows),
     }
@@ -256,7 +255,6 @@ fn health(state: &GameState, entity: Entity) -> Option<Health> {
 
 /// Hostiles the player can see, with their places.
 fn foes_in_view(state: &GameState) -> Vec<(u64, (i32, i32))> {
-    let world = &state.world;
     let player = state.player;
     let mut foes: Vec<_> = state
         .select::<(Entity, &Position, &SpawnSeq)>()
@@ -266,7 +264,7 @@ fn foes_in_view(state: &GameState) -> Vec<(u64, (i32, i32))> {
         .filter(|&(other, pos, _)| {
             other != player
                 && state.memory.visible.get(pos.x, pos.y) == Some(&true)
-                && crate::side::enemies(Reads::of(world), player, other)
+                && crate::side::enemies(state.reads(), player, other)
         })
         .map(|(_, pos, seq)| (seq.0, (pos.x, pos.y)))
         .collect();
@@ -276,8 +274,10 @@ fn foes_in_view(state: &GameState) -> Vec<(u64, (i32, i32))> {
     foes
 }
 
-fn ledger_mut(state: &mut GameState) -> Option<hecs::RefMut<'_, Ledger>> {
-    state.world.get::<&mut Ledger>(state.player).ok()
+/// The player's `Ledger`, which this module alone writes (scripts/owners.tsv).
+fn ledger_mut(state: &mut GameState) -> Option<&mut Ledger> {
+    let player = state.player;
+    state.parts::<&mut Ledger>(player)
 }
 
 fn begin(state: &GameState, foes: &[(u64, (i32, i32))]) -> Option<FightStart> {
@@ -341,12 +341,12 @@ pub(crate) fn blow(
         },
     };
     let start = begin(state, &foes_in_view(state));
-    if let Some(mut ledger) = ledger_mut(state) {
+    if let Some(ledger) = ledger_mut(state) {
         if ledger.fight.is_none() {
             ledger.fight = start;
             ledger.wear.fights += 1;
         }
-        push(&mut ledger, Exchange::Blow(exchange));
+        push(ledger, Exchange::Blow(exchange));
     }
 }
 
@@ -393,7 +393,7 @@ pub(crate) fn damage(state: &mut GameState, target: Entity, dealt: i32, cause: D
         .unwrap_or(0);
     let turn = state.now.turn();
     let start = begin(state, &foes_in_view(state));
-    let Some(mut ledger) = ledger_mut(state) else {
+    let Some(ledger) = ledger_mut(state) else {
         return;
     };
     if rolled
@@ -411,7 +411,7 @@ pub(crate) fn damage(state: &mut GameState, target: Entity, dealt: i32, cause: D
         ledger.wear.fights += 1;
     }
     push(
-        &mut ledger,
+        ledger,
         Exchange::Blow(Blow {
             turn,
             striker,
@@ -458,7 +458,7 @@ pub(crate) fn keep(state: &mut GameState) {
             .all(|&(_, foe)| distance(here, foe) > distance(from, foe))
     });
     let could_flee = previous.is_some_and(way_out);
-    let Some(mut ledger) = ledger_mut(state) else {
+    let Some(ledger) = ledger_mut(state) else {
         return;
     };
     ledger.at = Some(here);
@@ -469,7 +469,7 @@ pub(crate) fn keep(state: &mut GameState) {
             .iter()
             .map(|&(seq, foe)| (seq, distance(from, foe), distance(here, foe)))
             .collect();
-        push(&mut ledger, Exchange::Step { turn, away });
+        push(ledger, Exchange::Step { turn, away });
     }
     if foes.is_empty() {
         if ledger.fight.is_some() && turn.saturating_sub(ledger.last_hostile) >= CALM {
@@ -524,7 +524,7 @@ pub(crate) fn arrive(state: &mut GameState) {
         return;
     };
     let pools = pools(state);
-    if let Some(mut ledger) = ledger_mut(state) {
+    if let Some(ledger) = ledger_mut(state) {
         ledger.wear.arrival = Some(Arrival {
             dungeon,
             floor,
@@ -552,8 +552,7 @@ pub(crate) fn neighbours((x, y): (i32, i32)) -> Vec<(i32, i32)> {
 pub(crate) fn open(state: &GameState, (x, y): (i32, i32)) -> bool {
     Tile::is_open(state.map.get(x, y))
         && !state
-            .world
-            .query::<&Position>()
+            .select::<&Position>()
             .with::<&crate::entity::BlocksMovement>()
             .iter()
             .any(|pos| (pos.x, pos.y) == (x, y))

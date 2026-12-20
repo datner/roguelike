@@ -581,8 +581,7 @@ mod tests {
         assert!(state.to_bottom());
         let player = player_at(&state).unwrap();
         let ripples = state
-            .world
-            .query::<&crate::entity::Position>()
+            .select::<&crate::entity::Position>()
             .with::<&crate::entity::Hostile>()
             .iter()
             .any(|at| (at.x - player.0).abs() <= 1 && (at.y - player.1).abs() <= 1);

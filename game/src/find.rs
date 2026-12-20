@@ -578,7 +578,7 @@ mod tests {
             assert_eq!(found(&mut alone, &rime, None, &[], (3, 3)), None);
             let mut beside = embers(seed, true);
             let shiv = found(&mut beside, &rime, None, &[], (3, 3)).expect("the shiv");
-            assert!(beside.world.get::<&Focus>(shiv).is_err());
+            assert!(beside.part::<Focus>(shiv).is_none());
         }
     }
 

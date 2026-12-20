@@ -5,7 +5,7 @@
 
 use hecs::Entity;
 
-use crate::action::{Action, Asked, On, Verb};
+use crate::action::{Action, Asked, On, Verb, rules_with_act};
 use crate::command;
 use crate::cost;
 use crate::effect::DurationChange;
@@ -14,6 +14,27 @@ use crate::state::GameState;
 /// Implements `Verb` for a verb that asks and reports nothing. `$v` names the
 /// verb and `$s` the state in every expression, which are its own.
 macro_rules! plain {
+    // A verb with its own `$rules` type here: the Do runs on it through `rules_with_act!`.
+    (
+        $name:ident, $rules:ident, $label:literal, |$v:ident, $s:ident| {
+            actor: $actor:expr,
+            on: $on:expr,
+            who: $who:expr,
+            cost: $cost:expr,
+            act: $act:expr $(,)?
+        }
+    ) => {
+        plain_rules!($name, $label, |$v, $s| {
+            actor: $actor,
+            on: $on,
+            who: $who,
+            cost: $cost,
+        });
+        rules_with_act!($rules for $name, |$v, r, _action| {
+            let $s = r.state_mut();
+            $act
+        });
+    };
     (
         $name:ident, $label:literal, |$v:ident, $s:ident| {
             actor: $actor:expr,
@@ -121,7 +142,7 @@ macro_rules! plain_rules {
 /// Take every floor item on the actor's tile into their `Inventory`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct PickUp(pub Entity);
-plain!(PickUp, "PickUp", |v, s| {
+plain!(PickUp, PickUpRules, "PickUp", |v, s| {
     actor: v.0,
     on: On::Nothing,
     who: [Some(v.0), None],
@@ -135,7 +156,7 @@ pub(crate) struct Drop {
     pub actor: Entity,
     pub item: Entity,
 }
-plain!(Drop, "Drop", |v, s| {
+plain!(Drop, DropRules, "Drop", |v, s| {
     actor: v.actor,
     on: On::Item(v.item),
     who: [Some(v.actor), Some(v.item)],
@@ -151,7 +172,7 @@ pub(crate) struct Equip {
     pub item: Entity,
     pub part: Option<u32>,
 }
-plain!(Equip, "Equip", |v, s| {
+plain!(Equip, EquipRules, "Equip", |v, s| {
     actor: v.actor,
     on: On::Item(v.item),
     who: [Some(v.actor), Some(v.item)],
@@ -165,7 +186,7 @@ pub(crate) struct Unequip {
     pub actor: Entity,
     pub item: Entity,
 }
-plain!(Unequip, "Unequip", |v, s| {
+plain!(Unequip, UnequipRules, "Unequip", |v, s| {
     actor: v.actor,
     on: On::Item(v.item),
     who: [Some(v.actor), Some(v.item)],
@@ -177,7 +198,7 @@ plain!(Unequip, "Unequip", |v, s| {
 /// between), is aimed (docs/plans/ranged.md).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Draw(pub Entity);
-plain!(Draw, "Draw", |v, s| {
+plain!(Draw, DrawRules, "Draw", |v, s| {
     actor: v.0,
     on: On::Nothing,
     who: [Some(v.0), None],
@@ -192,7 +213,7 @@ pub(crate) struct Nock {
     pub actor: Entity,
     pub arrow: Entity,
 }
-plain!(Nock, "Nock", |v, s| {
+plain!(Nock, NockRules, "Nock", |v, s| {
     actor: v.actor,
     on: On::Item(v.arrow),
     who: [Some(v.actor), Some(v.arrow)],
@@ -206,7 +227,7 @@ pub(crate) struct Quiver {
     pub actor: Entity,
     pub arrow: Entity,
 }
-plain!(Quiver, "Quiver", |v, s| {
+plain!(Quiver, QuiverRules, "Quiver", |v, s| {
     actor: v.actor,
     on: On::Item(v.arrow),
     who: [Some(v.actor), Some(v.arrow)],
@@ -220,7 +241,7 @@ pub(crate) struct Study {
     pub actor: Entity,
     pub item: Entity,
 }
-plain!(Study, "Study", |v, s| {
+plain!(Study, StudyRules, "Study", |v, s| {
     actor: v.actor,
     on: On::Item(v.item),
     who: [Some(v.actor), Some(v.item)],
@@ -261,7 +282,7 @@ plain!(Salvage, "Salvage", |v, s| {
 /// Close an open door beside the actor (`command::close_door`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Close(pub Entity);
-plain!(Close, "Close", |v, s| {
+plain!(Close, CloseRules, "Close", |v, s| {
     actor: v.0,
     on: On::Nothing,
     who: [Some(v.0), None],
@@ -272,7 +293,7 @@ plain!(Close, "Close", |v, s| {
 /// Forced into a chasm (`command::fall`): a consequence of a shove.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Fall(pub Entity);
-plain!(Fall, "Fall", |v, s| {
+plain!(Fall, FallRules, "Fall", |v, s| {
     actor: v.0,
     on: On::Nothing,
     who: [Some(v.0), None],
@@ -283,7 +304,7 @@ plain!(Fall, "Fall", |v, s| {
 /// Forced into deep water (`command::sink`): a consequence of a shove.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Sink(pub Entity);
-plain!(Sink, "Sink", |v, s| {
+plain!(Sink, SinkRules, "Sink", |v, s| {
     actor: v.0,
     on: On::Nothing,
     who: [Some(v.0), None],
@@ -294,7 +315,7 @@ plain!(Sink, "Sink", |v, s| {
 /// Start or stop sprinting (`sprint::toggle`). Free: the steps pay.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Sprint(pub Entity);
-plain!(Sprint, "Sprint", |v, s| {
+plain!(Sprint, SprintRules, "Sprint", |v, s| {
     actor: v.0,
     on: On::Nothing,
     who: [Some(v.0), None],
@@ -306,7 +327,7 @@ plain!(Sprint, "Sprint", |v, s| {
 /// `reject_input` refuses it when nothing held gives light.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Douse(pub Entity);
-plain!(Douse, "Douse", |v, s| {
+plain!(Douse, DouseRules, "Douse", |v, s| {
     actor: v.0,
     on: On::Nothing,
     who: [Some(v.0), None],
@@ -322,7 +343,7 @@ pub(crate) struct Wake {
     pub actor: Entity,
     pub harmed: bool,
 }
-plain!(Wake, "Wake", |v, s| {
+plain!(Wake, WakeRules, "Wake", |v, s| {
     actor: v.actor,
     on: On::Nothing,
     who: [Some(v.actor), None],
@@ -333,7 +354,7 @@ plain!(Wake, "Wake", |v, s| {
 /// Take the stairs down to the next floor (`dive::descend`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Descend(pub Entity);
-plain!(Descend, "Descend", |v, s| {
+plain!(Descend, DescendRules, "Descend", |v, s| {
     actor: v.0,
     on: On::Nothing,
     who: [Some(v.0), None],
@@ -347,7 +368,7 @@ pub(crate) struct Start {
     pub actor: Entity,
     pub floor: u32,
 }
-plain!(Start, "Start", |v, s| {
+plain!(Start, StartRules, "Start", |v, s| {
     actor: v.actor,
     on: On::Nothing,
     who: [Some(v.actor), None],
@@ -361,7 +382,7 @@ pub(crate) struct Fix {
     pub actor: Entity,
     pub item: Entity,
 }
-plain!(Fix, "Fix", |v, s| {
+plain!(Fix, FixRules, "Fix", |v, s| {
     actor: v.actor,
     on: On::Item(v.item),
     who: [Some(v.actor), Some(v.item)],
@@ -372,7 +393,7 @@ plain!(Fix, "Fix", |v, s| {
 /// Take the stairs up, back to camp (`dive::ascend`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Ascend(pub Entity);
-plain!(Ascend, "Ascend", |v, s| {
+plain!(Ascend, AscendRules, "Ascend", |v, s| {
     actor: v.0,
     on: On::Nothing,
     who: [Some(v.0), None],
@@ -401,7 +422,7 @@ pub(crate) struct Recharge {
     pub spell: Entity,
     pub duration: u64,
 }
-plain!(Recharge, "Recharge", |v, s| {
+plain!(Recharge, RechargeRules, "Recharge", |v, s| {
     actor: v.spell,
     on: On::Nothing,
     who: [Some(v.spell), None],
@@ -415,7 +436,7 @@ pub(crate) struct UseUp {
     pub holder: Entity,
     pub item: Entity,
 }
-plain!(UseUp, "UseUp", |v, s| {
+plain!(UseUp, UseUpRules, "UseUp", |v, s| {
     actor: v.holder,
     on: On::Item(v.item),
     who: [Some(v.holder), Some(v.item)],
@@ -429,7 +450,7 @@ plain!(UseUp, "UseUp", |v, s| {
 pub(crate) struct Die {
     pub entity: Entity,
 }
-plain!(Die, "Die", |v, s| {
+plain!(Die, DieRules, "Die", |v, s| {
     actor: v.entity,
     on: On::Nothing,
     who: [Some(v.entity), None],
@@ -462,7 +483,7 @@ pub(crate) struct Ride {
     pub target: Entity,
     pub rider: crate::entity::Rider,
 }
-plain!(Ride, "Ride", |v, s| {
+plain!(Ride, RideRules, "Ride", |v, s| {
     actor: v.actor,
     on: On::Creature(v.target),
     who: [Some(v.actor), Some(v.target)],
@@ -476,7 +497,7 @@ pub(crate) struct SpendMana {
     pub caster: Entity,
     pub amount: u32,
 }
-plain!(SpendMana, "SpendMana", |v, s| {
+plain!(SpendMana, SpendManaRules, "SpendMana", |v, s| {
     actor: v.caster,
     on: On::Nothing,
     who: [Some(v.caster), None],
@@ -491,7 +512,7 @@ pub(crate) struct AddHeat {
     pub caster: Entity,
     pub amount: u32,
 }
-plain!(AddHeat, "AddHeat", |v, s| {
+plain!(AddHeat, AddHeatRules, "AddHeat", |v, s| {
     actor: v.caster,
     on: On::Nothing,
     who: [Some(v.caster), None],
@@ -514,7 +535,7 @@ plain_rules!(BleedTick, "BleedTick", |v, s| {
 /// scheduler's, so it costs no one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Regenerate(pub Entity);
-plain!(Regenerate, "Regenerate", |v, s| {
+plain!(Regenerate, RegenerateRules, "Regenerate", |v, s| {
     actor: v.0,
     on: On::Nothing,
     who: [Some(v.0), None],
@@ -526,7 +547,7 @@ plain!(Regenerate, "Regenerate", |v, s| {
 /// and the scheduler's, so it costs no one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct LastOut(pub Entity);
-plain!(LastOut, "LastOut", |v, s| {
+plain!(LastOut, LastOutRules, "LastOut", |v, s| {
     actor: v.0,
     on: On::Nothing,
     who: [Some(v.0), None],
@@ -538,7 +559,7 @@ plain!(LastOut, "LastOut", |v, s| {
 /// what it holds, like a death but without one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Dismiss(pub Entity);
-plain!(Dismiss, "Dismiss", |v, s| {
+plain!(Dismiss, DismissRules, "Dismiss", |v, s| {
     actor: v.0,
     on: On::Nothing,
     who: [Some(v.0), None],
@@ -610,18 +631,12 @@ mod tests {
         let mut state = bare_state();
         let player = state.player;
         let knife = floor_knife(&mut state);
-        state
-            .world
-            .insert_one(player, Energy(cost::PICK_UP))
-            .unwrap();
+        state.give(player, Energy(cost::PICK_UP));
 
         state.run(PickUp(player).into());
 
-        assert!(
-            state.world.get::<&Position>(knife).is_err(),
-            "it is carried"
-        );
-        assert_eq!(state.world.get::<&Energy>(player).unwrap().0, 0);
+        assert!(state.part::<Position>(knife).is_none(), "it is carried");
+        assert_eq!(state.part::<Energy>(player).unwrap().0, 0);
         assert!(state.turn.is_empty(), "the turn drained");
     }
 
@@ -630,10 +645,7 @@ mod tests {
         let mut state = bare_state();
         let player = state.player;
         let knife = floor_knife(&mut state);
-        state
-            .world
-            .insert_one(player, Energy(cost::PICK_UP))
-            .unwrap();
+        state.give(player, Energy(cost::PICK_UP));
         state.blueprints = state
             .blueprints
             .clone()
@@ -651,10 +663,10 @@ mod tests {
         state.run(PickUp(player).into());
 
         assert!(
-            state.world.get::<&Position>(knife).is_ok(),
+            state.part::<Position>(knife).is_some(),
             "still on the floor"
         );
-        assert_eq!(state.world.get::<&Energy>(player).unwrap().0, cost::PICK_UP);
+        assert_eq!(state.part::<Energy>(player).unwrap().0, cost::PICK_UP);
     }
 
     #[test]
@@ -662,10 +674,10 @@ mod tests {
         let mut state = bare_state();
         let player = state.player;
         let knife = floor_knife(&mut state);
-        state.world.insert_one(player, Dead).unwrap();
+        state.give(player, Dead);
 
         state.run(PickUp(player).into());
 
-        assert!(state.world.get::<&Position>(knife).is_ok());
+        assert!(state.part::<Position>(knife).is_some());
     }
 }

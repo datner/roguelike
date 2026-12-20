@@ -108,7 +108,6 @@ pub struct ItemView {
 
 /// What `item` does, read from its parts: dice, reach, armor, light, notes.
 pub(crate) fn facts(state: &GameState, item: Entity) -> Vec<String> {
-    let world = &state.world;
     let mut facts = Vec::new();
     if let Some(f) = state.part::<crate::entity::Footwork>(item) {
         // Rounded to a tenth of a percent, so 5.25% reads 5.3%, not 5.2%.
@@ -167,7 +166,7 @@ pub(crate) fn facts(state: &GameState, item: Entity) -> Vec<String> {
             "thrown {min}-{max} {kinds} up to {range} tiles, +{stat}"
         ));
     }
-    if let Some(blast) = crate::spell::blast_of(Reads::of(world), item) {
+    if let Some(blast) = crate::spell::blast_of(state.reads(), item) {
         let (min, max, kinds) = (blast.min, blast.max, blast.types.words(table));
         let who = match blast.area.hits {
             crate::entity::Hits::All => "all",
@@ -307,7 +306,6 @@ fn note(reads: Reads<'_>, item: Entity) -> Option<String> {
 
 impl ItemView {
     fn of(state: &GameState, item: Entity) -> Option<Self> {
-        let world = &state.world;
         let book = state.blueprints.skills();
         let name = state
             .part::<Name>(item)
@@ -316,15 +314,15 @@ impl ItemView {
             .part::<Appearance>(item)
             .map_or(('?', Rgb(200, 200, 200)), |look| (look.glyph, look.fg));
         // Panels agree with the map (ADR 0032).
-        let fg = crate::phase::palette(state).world(fg);
+        let fg = crate::phase::Palette::world(&crate::phase::palette(state), fg);
         Some(Self {
-            item: ItemRef::of(Reads::of(world), item)?,
+            item: ItemRef::of(state.reads(), item)?,
             name,
             glyph,
             fg,
             fits: state.part::<Equippable>(item).map(|e| e.part),
             ammo: state.part::<Ammo>(item).is_some(),
-            note: note(Reads::of(world), item),
+            note: note(state.reads(), item),
             lesson: state.part::<Lesson>(item).is_some()
                 || state.part::<crate::entity::Teaches>(item).is_some()
                 || state.part::<crate::entity::Memoir>(item).is_some()
@@ -333,7 +331,7 @@ impl ItemView {
             usable: state.part::<crate::entity::Descends>(item).is_some()
                 || state.part::<crate::entity::Hold>(item).is_some(),
             material: state.part::<crate::entity::Material>(item).is_some(),
-            trains: skill::of_item(Reads::of(world), book, item)
+            trains: skill::of_item(state.reads(), book, item)
                 .into_iter()
                 .filter_map(|id| book.get(id).map(|def| def.name.clone()))
                 .collect(),
@@ -362,11 +360,10 @@ pub struct PartView {
 
 /// The player's body parts in anatomy order, equipped or empty.
 pub fn equipment_view(state: &GameState) -> Vec<PartView> {
-    let world = &state.world;
     let Some(body) = state.part::<Body>(state.player) else {
         return Vec::new();
     };
-    let worn = equipped(Reads::of(world), state.player);
+    let worn = equipped(state.reads(), state.player);
     (0..)
         .zip(&body.0)
         .map(|(index, part)| PartView {
@@ -455,8 +452,7 @@ pub struct HitChance {
 pub fn hit_chance(state: &GameState, at: (i32, i32)) -> Option<HitChance> {
     let player = state.player;
     let target = state
-        .world
-        .query::<(Entity, &crate::entity::Position, &crate::entity::Health)>()
+        .select::<(Entity, &crate::entity::Position, &crate::entity::Health)>()
         .without::<&crate::entity::Dead>()
         .iter()
         .find(|&(other, pos, _)| other != player && (pos.x, pos.y) == at)
@@ -486,19 +482,18 @@ pub fn outnumbered(state: &GameState) -> u32 {
 }
 
 pub fn character_sheet(state: &GameState) -> CharacterSheet {
-    let world = &state.world;
     let player = state.player;
     let (health, max_health) = state
         .part::<Health>(player)
         .map_or((0, 0), |h| (h.current, h.max));
-    let armor = total_armor(Reads::of(world), player);
-    let strike = strike(Reads::of(world), state.blueprints.skills(), player);
+    let armor = total_armor(state.reads(), player);
+    let strike = strike(state.reads(), state.blueprints.skills(), player);
     CharacterSheet {
         health,
         max_health,
-        mana: spell::pool(Reads::of(world), player)
+        mana: spell::pool(state.reads(), player)
             .map(|(mana, rates)| (mana.current(rates, state.now), rates.max)),
-        mana_regen_ticks: spell::pool(Reads::of(world), player).map(|(_, rates)| rates.regen_ticks),
+        mana_regen_ticks: spell::pool(state.reads(), player).map(|(_, rates)| rates.regen_ticks),
         heat: state
             .part::<crate::entity::Heat>(player)
             .map(|heat| (heat.current(state.now), heat.limit)),
@@ -533,7 +528,11 @@ pub(crate) fn carried(state: &GameState) -> Vec<Entity> {
     // Known styles are carried too (ADR 0019), but they are not things.
     holding::carried(state.reads(), state.player)
         .into_iter()
-        .filter(|&thing| !state.world.satisfies::<&Style>(thing))
+        .filter(|&thing| {
+            !state
+                .entity(thing)
+                .is_some_and(|view| view.satisfies::<&Style>())
+        })
         .collect()
 }
 
@@ -552,7 +551,11 @@ pub(crate) fn held(state: &GameState) -> Vec<Entity> {
 pub(crate) fn known_spells(state: &GameState) -> Vec<Entity> {
     holding::attached(state.reads(), state.player)
         .into_iter()
-        .filter(|&spell| state.world.satisfies::<&Spell>(spell))
+        .filter(|&spell| {
+            state
+                .entity(spell)
+                .is_some_and(|view| view.satisfies::<&Spell>())
+        })
         .collect()
 }
 
@@ -560,11 +563,11 @@ pub(crate) fn known_spells(state: &GameState) -> Vec<Entity> {
 /// carry.
 pub(crate) fn castable(state: &GameState) -> Vec<Entity> {
     let mut castable = known_spells(state);
-    castable.extend(
-        carried(state)
-            .into_iter()
-            .filter(|&item| state.world.satisfies::<(&Spell, &Scroll)>(item)),
-    );
+    castable.extend(carried(state).into_iter().filter(|&item| {
+        state
+            .entity(item)
+            .is_some_and(|view| view.satisfies::<(&Spell, &Scroll)>())
+    }));
     castable
 }
 
@@ -604,13 +607,12 @@ pub struct SpellView {
 
 /// What the player can cast (`castable`), in that order.
 pub fn spells(state: &GameState) -> Vec<SpellView> {
-    let world = &state.world;
     castable(state)
         .into_iter()
         .filter_map(|spell| {
             let (ready, blocked) = spell::inspect_cast(state, state.player, spell).ok()?;
             Some(SpellView {
-                spell: ItemRef::of(Reads::of(world), spell)?,
+                spell: ItemRef::of(state.reads(), spell)?,
                 name: state
                     .part::<Name>(spell)
                     .map_or_else(|| "spell".to_string(), |name| name.0.clone()),
@@ -694,7 +696,11 @@ pub fn skills(state: &GameState) -> Vec<SkillView> {
 pub fn throwables(state: &GameState) -> Vec<ItemView> {
     held(state)
         .into_iter()
-        .filter(|&item| state.world.satisfies::<&Throwable>(item))
+        .filter(|&item| {
+            state
+                .entity(item)
+                .is_some_and(|view| view.satisfies::<&Throwable>())
+        })
         .filter_map(|item| ItemView::of(state, item))
         .collect()
 }
@@ -759,7 +765,7 @@ mod tests {
         let mut learned = Skills::default();
         learned.set(bow, skill::xp_for(6));
         learned.set(archery, skill::xp_for(2));
-        state.world.insert_one(player, learned).unwrap();
+        state.give(player, learned);
         let level = |state: &GameState, skills: &[SkillId]| {
             skill::effective(state.reads(), &book, player, skills)
         };
@@ -780,7 +786,7 @@ mod tests {
             actor: player,
             dir: crate::input::Dir::E,
         }));
-        assert!(state.world.contains(goblin));
+        assert!(state.entity(goblin).is_some());
         assert!(skill::xp(state.reads(), player, tag) > 0);
         assert!(skills(&state).iter().all(|view| view.name != "Short bow"));
         assert!(skills(&state).iter().any(|view| view.name == "Bow"));
@@ -794,7 +800,7 @@ mod tests {
         let (dodge, dagger, melee) = (id("Dodge"), id("Dagger"), id("Melee"));
         let player = state.player;
         let learned = Skills(vec![(melee, 0), (dagger, skill::xp_for(2) + 5), (dodge, 1)]);
-        state.world.insert_one(player, learned).unwrap();
+        state.give(player, learned);
         let shown: Vec<(String, Domain, u32, u32, Option<u32>)> = skills(&state)
             .into_iter()
             .map(|s| (s.name, s.domain, s.level, s.xp, s.next))
@@ -871,17 +877,14 @@ mod tests {
 
         let mut state = bare_state();
         let player = state.player;
-        state
-            .world
-            .insert_one(
-                player,
-                Stats {
-                    strength: 18,
-                    agility: 20,
-                    ..Stats::AVERAGE
-                },
-            )
-            .unwrap();
+        state.give(
+            player,
+            Stats {
+                strength: 18,
+                agility: 20,
+                ..Stats::AVERAGE
+            },
+        );
         let sheet = character_sheet(&state);
         assert_eq!(
             (sheet.health, sheet.max_health, sheet.armor, sheet.speed),

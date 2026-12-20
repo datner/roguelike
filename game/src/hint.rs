@@ -289,7 +289,7 @@ mod tests {
         let mut state = bare_state();
         teach(&mut state, &[Trigger::SleeperSeen]);
         let sleeper = goblin(&mut state, (3, 1));
-        state.world.insert_one(sleeper, Dozing).unwrap();
+        state.give(sleeper, Dozing);
         look(&mut state);
         assert_eq!(shown(&state, Trigger::SleeperSeen), 1);
     }
@@ -368,10 +368,7 @@ mod tests {
         for (skill, level) in needs {
             skills.set(skill, crate::skill::xp_for(level));
         }
-        state
-            .world
-            .insert(player, (crate::entity::Learner, skills))
-            .unwrap();
+        state.give_all(player, (crate::entity::Learner, skills));
         crate::discovery::inspire(&mut state, player);
         assert_eq!(shown(&state, Trigger::Discovery), 1);
         let gained = !crate::discovery::proficiencies(&state).is_empty();

@@ -29,7 +29,10 @@ pub(crate) fn sight(state: &mut GameState) {
     let Some(core) = state.blueprints.skills().core() else {
         return;
     };
-    if !state.world.satisfies::<&Learner>(player) {
+    if !state
+        .entity(player)
+        .is_some_and(|view| view.has::<Learner>())
+    {
         return;
     }
     let mut sighted = state
@@ -37,8 +40,7 @@ pub(crate) fn sight(state: &mut GameState) {
         .map(|s| (*s).clone())
         .unwrap_or_default();
     let mut new: Vec<String> = state
-        .world
-        .query::<(hecs::Entity, &Position, &Name, &Health)>()
+        .select::<(hecs::Entity, &Position, &Name, &Health)>()
         .without::<&Dead>()
         .iter()
         .filter(|&(entity, pos, ..)| {
@@ -71,7 +73,11 @@ pub(crate) fn first_cast(state: &mut GameState, caster: Entity, spell: Entity) {
     let Some(core) = state.blueprints.skills().core() else {
         return;
     };
-    if caster != state.player || !state.world.satisfies::<&Learner>(caster) {
+    if caster != state.player
+        || !state
+            .entity(caster)
+            .is_some_and(|view| view.has::<Learner>())
+    {
         return;
     }
     let Some(name) = state.part::<Name>(spell).map(|name| name.0.clone()) else {
@@ -92,23 +98,22 @@ pub(crate) fn first_cast(state: &mut GameState, caster: Entity, spell: Entity) {
 
 /// The spells `creature` knows, as far as the player's Arcana reads them.
 fn spells_known(state: &GameState, creature: Entity) -> Vec<String> {
-    let world = &state.world;
     let level = state.blueprints.skills().core().map_or(0, |core| {
-        skill::level(skill::xp(Reads::of(world), state.player, core.arcana))
+        skill::level(skill::xp(state.reads(), state.player, core.arcana))
     });
     if level < SPELLS_FROM {
         return Vec::new();
     }
-    crate::holding::attached(Reads::of(world), creature)
+    crate::holding::attached(state.reads(), creature)
         .into_iter()
         .filter(|&thing| state.part::<Spell>(thing).is_some())
         .map(|spell| {
             let damage = state.part::<SpellDamage>(spell).map(|d| (d.min, d.max));
             match damage {
                 Some((min, max)) if level >= SPELL_DAMAGE_FROM => {
-                    format!("casts {} ({min}-{max})", noun(world, spell))
+                    format!("casts {} ({min}-{max})", noun(state.reads(), spell))
                 }
-                _ => format!("casts {}", noun(world, spell)),
+                _ => format!("casts {}", noun(state.reads(), spell)),
             }
         })
         .collect()
@@ -132,7 +137,6 @@ pub fn inspect(state: &GameState, at: (i32, i32)) -> Option<Inspection> {
     if state.memory.visible.get(at.0, at.1) != Some(&true) {
         return None;
     }
-    let world = &state.world;
     let here = |pos: &Position| (pos.x, pos.y) == at;
     let creature = state
         .select::<(hecs::Entity, &Position, &Health)>()
@@ -142,7 +146,7 @@ pub fn inspect(state: &GameState, at: (i32, i32)) -> Option<Inspection> {
         .map(|(entity, _, health)| (entity, *health));
     if let Some((creature, health)) = creature {
         let level = state.blueprints.skills().core().map_or(0, |core| {
-            skill::level(skill::xp(Reads::of(world), state.player, core.beast_lore))
+            skill::level(skill::xp(state.reads(), state.player, core.beast_lore))
         });
         // What its look shows needs no lore: a note says what is seen, as a thing's does
         // (docs/plans/first-hour.md: what took the one-armed man's arm).
@@ -161,7 +165,7 @@ pub fn inspect(state: &GameState, at: (i32, i32)) -> Option<Inspection> {
             lines.push(format!("health {}/{}", health.current, health.max));
         }
         if creature != state.player && level >= ARMOR_FROM {
-            let armor = total_armor(Reads::of(world), creature);
+            let armor = total_armor(state.reads(), creature);
             let table = state.blueprints.damage_types();
             let kinds: Vec<String> = table
                 .ids()
@@ -184,11 +188,11 @@ pub fn inspect(state: &GameState, at: (i32, i32)) -> Option<Inspection> {
             lines.extend(spells_known(state, creature));
         }
         // Seen, not learned: what the creature is doing now needs no lore.
-        if !crate::effect::openings(Reads::of(world), creature, state.now).is_empty() {
+        if !crate::effect::openings(state.reads(), creature, state.now).is_empty() {
             lines.push("off balance".to_string());
         }
         return Some(Inspection {
-            name: noun(world, creature),
+            name: noun(state.reads(), creature),
             lines,
             asleep: state.part::<crate::entity::Dozing>(creature).is_some(),
             intent: crate::ai::intent(state, creature),
@@ -273,7 +277,7 @@ pub fn inspect(state: &GameState, at: (i32, i32)) -> Option<Inspection> {
         lines.push(format!("It lasts {turns} more turns."));
     }
     Some(Inspection {
-        name: noun(world, thing),
+        name: noun(state.reads(), thing),
         lines,
         asleep: false,
         intent: None,
@@ -287,8 +291,7 @@ pub fn look_targets(state: &GameState) -> Vec<(i32, i32)> {
         return Vec::new();
     };
     let mut tiles: Vec<(i32, i32)> = state
-        .world
-        .query::<(hecs::Entity, &Position, &Health)>()
+        .select::<(hecs::Entity, &Position, &Health)>()
         .without::<&Dead>()
         .iter()
         .filter(|&(entity, pos, _)| {
@@ -304,8 +307,8 @@ pub fn look_targets(state: &GameState) -> Vec<(i32, i32)> {
     tiles
 }
 
-fn noun(world: &hecs::World, entity: hecs::Entity) -> String {
-    let subject = Subject::of(Reads::of(world), entity);
+fn noun(reads: Reads<'_>, entity: hecs::Entity) -> String {
+    let subject = Subject::of(reads, entity);
     subject.noun().trim_start_matches("the ").to_string()
 }
 

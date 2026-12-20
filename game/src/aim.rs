@@ -12,7 +12,6 @@ use crate::ranged::{check_range, distance, flight, point_blank, ready_fire, read
 use crate::side;
 use crate::spell::{check_target, footprint, ready_cast};
 use crate::state::GameState;
-use crate::state::Reads;
 use crate::technique;
 use crate::view::{ItemRef, castable, held, total_armor};
 
@@ -234,15 +233,14 @@ pub enum FireStep {
 }
 
 pub fn fire_step(state: &GameState) -> FireStep {
-    let world = &state.world;
-    let Some((_, launcher)) = ammo::wielded_launcher(Reads::of(world), state.player) else {
+    let Some((_, launcher)) = ammo::wielded_launcher(state.reads(), state.player) else {
         return FireStep::Cannot("You have nothing to fire.");
     };
     if ready_fire(state, state.player).is_ok() {
         return FireStep::Aim;
     }
-    match ammo::loose_ammo(Reads::of(world), state.player, launcher.ammo)
-        .and_then(|a| ItemRef::of(Reads::of(world), a))
+    match ammo::loose_ammo(state.reads(), state.player, launcher.ammo)
+        .and_then(|a| ItemRef::of(state.reads(), a))
     {
         Some(arrow) => FireStep::Nock(arrow),
         None => FireStep::Cannot("You have no arrows."),
@@ -256,8 +254,7 @@ pub fn aim_targets(state: &GameState, shot: Shot) -> Vec<(i32, i32)> {
         return Vec::new();
     };
     let mut targets: Vec<(i32, i32)> = state
-        .world
-        .query::<(Entity, &Position)>()
+        .select::<(Entity, &Position)>()
         .with::<&Health>()
         .without::<&Dead>()
         .iter()
@@ -376,7 +373,9 @@ fn thrown_area(
         let (tiles, caught) = crate::spell::blast_cover(state, state.player, &blast, landing);
         return (tiles, Some(caught.len()));
     }
-    if state.world.satisfies::<&crate::entity::Shatters>(item)
+    if state
+        .entity(item)
+        .is_some_and(|view| view.has::<crate::entity::Shatters>())
         && let Some((_, lays)) = crate::laid::lays_of(state, item)
     {
         return (crate::laid::covered(state, lays, landing), None);

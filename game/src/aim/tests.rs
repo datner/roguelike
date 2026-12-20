@@ -182,7 +182,7 @@ fn shooting_with_an_enemy_alongside_is_harder() {
     let (pressed, flagged) = chance(&state);
     assert!(flagged && pressed < open, "{pressed} vs {open}");
     let ready = crate::ranged::ready_fire(&state, state.player).unwrap();
-    let _ = state.world.despawn(close);
+    state.drop_entity(close);
     let calm = crate::ranged::ready_fire(&state, state.player).unwrap();
     assert!(
         ready.strike.point_blank && !calm.strike.point_blank,
@@ -209,8 +209,9 @@ fn a_thrown_knife_is_no_harder_up_close() {
 
 fn firebolt(state: &mut GameState) -> (Entity, Shot) {
     use crate::entity::{CooldownCasting, School, Stat};
-    let _ = state.world.insert_one(
-        state.player,
+    let player = state.player;
+    state.give(
+        player,
         CooldownCasting {
             school: School::Pyromancy,
             ticks_per_power: 300,
@@ -277,7 +278,7 @@ fn an_area_aim_shows_the_ground_and_how_many_it_catches() {
     use crate::entity::{Hits, Shape};
     let mut state = bare_state();
     let (bolt, _) = firebolt(&mut state);
-    let _ = state.world.insert_one(
+    state.give(
         bolt,
         crate::entity::Area {
             shape: Shape::Burst { radius: 1 },

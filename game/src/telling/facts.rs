@@ -8,7 +8,6 @@ use super::ledger::{Blow, Exchange, Landed, Ledger, Pool, Who};
 use crate::entity::{Deepest, Health};
 use crate::skill::Domain;
 use crate::state::GameState;
-use crate::state::Reads;
 
 /// What a skill does in a fight, as the facts need it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -530,7 +529,6 @@ pub(crate) fn of_life(
 /// world as it was when they fell. Called once, from the death itself.
 pub(crate) fn of_death(state: &GameState) -> Facts {
     let mut facts = Facts::default();
-    let world = &state.world;
     let player = state.player;
     let ledger = state
         .part::<Ledger>(player)
@@ -555,7 +553,7 @@ pub(crate) fn of_death(state: &GameState) -> Facts {
         _ => None,
     });
     let killer_health = killer
-        .and_then(|seq| super::ledger::find(Reads::of(world), seq))
+        .and_then(|seq| super::ledger::find(state.reads(), seq))
         .and_then(|entity| state.part::<Health>(entity).map(|health| *health));
     let (by, amount, fall, bled) = state
         .last_hurt
@@ -908,8 +906,7 @@ pub(crate) fn of_arrival(state: &GameState) -> Facts {
         .unwrap_or_default();
     let mut families: Vec<Family> = Vec::new();
     for (entity, made, name, dozing) in state
-        .world
-        .query::<(hecs::Entity, &Made, &Name, Option<&Dozing>)>()
+        .select::<(hecs::Entity, &Made, &Name, Option<&Dozing>)>()
         .with::<(&Health, &Position)>()
         .without::<&Dead>()
         .iter()
@@ -1013,8 +1010,7 @@ fn ground(state: &GameState) -> Vec<(&'static str, usize)> {
     }
     // A light with a place of its own is a fixture (or a torch let fall); a held one has none.
     let fire = state
-        .world
-        .query::<&Position>()
+        .select::<&Position>()
         .with::<&Light>()
         .without::<&Health>()
         .iter()
@@ -1063,6 +1059,7 @@ fn in_tunnel(map: &crate::map::Map, at: (i32, i32)) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::base::resolve::Mutate;
     use crate::command::Command;
     use crate::command::Move;
     use crate::entity::{AmmoKind, BlocksMovement, SpawnSeq, Stat};
@@ -1082,8 +1079,9 @@ mod tests {
         (foe, seq)
     }
 
-    fn ledger(state: &mut GameState) -> hecs::RefMut<'_, Ledger> {
-        state.world.get::<&mut Ledger>(state.player).unwrap()
+    fn ledger(state: &mut GameState) -> &mut Ledger {
+        let player = state.player;
+        state.parts::<&mut Ledger>(player).unwrap()
     }
 
     fn max(state: &GameState) -> i32 {
@@ -1178,7 +1176,7 @@ mod tests {
         ledger(&mut state).fight = Some(fight);
         assert!(!has(&state, |fact| matches!(fact, Fact::Spent(_))));
         state.unstow(quiver, arrow);
-        let _ = state.world.despawn(arrow);
+        state.drop_entity(arrow);
         assert!(has(&state, |fact| *fact == Fact::Spent(vec![Pool::Arrows])));
     }
 
@@ -1220,7 +1218,7 @@ mod tests {
         ledger(&mut state).exchanges =
             vec![blow(by(seq), Who::You, Some(50), Landed::Hit, full / 2 + 1)];
         assert!(quick(&state) && !small(&state), "one big blow");
-        state.world.get::<&mut Health>(brute).unwrap().current = 1;
+        state.parts::<&mut Health>(brute).unwrap().current = 1;
         assert!(nearly(&state));
     }
 
@@ -1279,7 +1277,7 @@ mod tests {
     /// the real `ApplyEffect` and `BleedTick`.
     fn bled_out(state: &mut GameState, giver: Option<hecs::Entity>) {
         let player = state.player;
-        state.world.get::<&mut Health>(player).unwrap().current = 1;
+        state.parts::<&mut Health>(player).unwrap().current = 1;
         let blueprint = state.blueprints.id("Bleeding").unwrap();
         state.run(
             crate::verbs::ApplyEffect {
@@ -1367,7 +1365,8 @@ mod tests {
     fn fought(seed: u64, keep: bool) -> GameState {
         let mut state = bare_state_seeded(seed);
         if !keep {
-            state.world.remove_one::<Ledger>(state.player).unwrap();
+            let player = state.player;
+            state.forget::<Ledger>(player);
         }
         see_everything(&mut state);
         foe(&mut state, 2, 1, 30);
@@ -1409,8 +1408,7 @@ mod tests {
     fn arrived() -> (GameState, Vec<hecs::Entity>) {
         let state = GameState::new(5, crate::state::tests::test_blueprints()).unwrap();
         let goblins: Vec<hecs::Entity> = state
-            .world
-            .query::<(hecs::Entity, &crate::entity::Made)>()
+            .select::<(hecs::Entity, &crate::entity::Made)>()
             .iter()
             .filter(|(_, made)| made.0 == "Goblin")
             .map(|(entity, _)| entity)
@@ -1424,7 +1422,7 @@ mod tests {
         use crate::entity::Dozing;
         let (mut state, goblins) = arrived();
         for &goblin in &goblins {
-            state.world.insert_one(goblin, Dozing).unwrap();
+            state.give(goblin, Dozing);
         }
         let facts = of_arrival(&state);
         let band = Band::of(goblins.len());
@@ -1440,7 +1438,7 @@ mod tests {
                 band
             }));
         assert!(facts.of(Key::Roaming).is_none());
-        state.world.remove_one::<Dozing>(goblins[0]).unwrap();
+        state.forget::<Dozing>(goblins[0]);
         let facts = of_arrival(&state);
         let awake = Fact::Roaming {
             family: goblin,
@@ -1539,12 +1537,9 @@ mod tests {
     fn an_arrival_family_is_unknown_until_sighted() {
         let (mut state, _) = arrived();
         let player = state.player;
-        let _ = state.world.remove_one::<crate::entity::Sighted>(player);
+        state.forget::<crate::entity::Sighted>(player);
         assert!(of_arrival(&state).of(Key::Unknown).is_some());
-        state
-            .world
-            .insert_one(player, crate::entity::Sighted(vec!["goblin".into()]))
-            .unwrap();
+        state.give(player, crate::entity::Sighted(vec!["goblin".into()]));
         assert!(of_arrival(&state).of(Key::Unknown).is_none());
     }
 

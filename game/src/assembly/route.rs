@@ -57,48 +57,94 @@ fn route(state: &mut GameState, command: Command) {
         Command::Move(verb, cause) => bracket_via(state, verb, cause),
         Command::Wait(verb, cause) => bracket_via(state, verb, cause),
         Command::Attack(verb, cause) => bracket_via(state, verb, cause),
-        Command::PickUp(verb, cause) => bracket_via(state, verb, cause),
-        Command::Drop(verb, cause) => bracket_via(state, verb, cause),
-        Command::Equip(verb, cause) => bracket_via(state, verb, cause),
-        Command::Unequip(verb, cause) => bracket_via(state, verb, cause),
-        Command::Draw(verb, cause) => bracket_via(state, verb, cause),
-        Command::Nock(verb, cause) => bracket_via(state, verb, cause),
-        Command::Quiver(verb, cause) => bracket_via(state, verb, cause),
-        Command::Study(verb, cause) => bracket_via(state, verb, cause),
+        Command::PickUp(verb, cause) => {
+            bracket_with::<_, crate::verbs::PickUpRules>(state, verb, cause);
+        }
+        Command::Drop(verb, cause) => {
+            bracket_with::<_, crate::verbs::DropRules>(state, verb, cause);
+        }
+        Command::Equip(verb, cause) => {
+            bracket_with::<_, crate::verbs::EquipRules>(state, verb, cause);
+        }
+        Command::Unequip(verb, cause) => {
+            bracket_with::<_, crate::verbs::UnequipRules>(state, verb, cause);
+        }
+        Command::Draw(verb, cause) => {
+            bracket_with::<_, crate::verbs::DrawRules>(state, verb, cause);
+        }
+        Command::Nock(verb, cause) => {
+            bracket_with::<_, crate::verbs::NockRules>(state, verb, cause);
+        }
+        Command::Quiver(verb, cause) => {
+            bracket_with::<_, crate::verbs::QuiverRules>(state, verb, cause);
+        }
+        Command::Study(verb, cause) => {
+            bracket_with::<_, crate::verbs::StudyRules>(state, verb, cause);
+        }
         Command::Craft(verb, cause) => {
             bracket::bracket::<_, crate::craft::CraftRules>(state, verb, cause, ROUTING);
         }
         Command::Salvage(verb, cause) => {
             bracket::bracket::<_, crate::craft::SalvageRules>(state, verb, cause, ROUTING);
         }
-        Command::Close(verb, cause) => bracket_via(state, verb, cause),
-        Command::Fall(verb, cause) => bracket_via(state, verb, cause),
-        Command::Sink(verb, cause) => bracket_via(state, verb, cause),
-        Command::Sprint(verb, cause) => bracket_via(state, verb, cause),
-        Command::Douse(verb, cause) => bracket_via(state, verb, cause),
-        Command::Descend(verb, cause) => bracket_via(state, verb, cause),
-        Command::Start(verb, cause) => bracket_via(state, verb, cause),
-        Command::Fix(verb, cause) => bracket_via(state, verb, cause),
+        Command::Close(verb, cause) => {
+            bracket_with::<_, crate::verbs::CloseRules>(state, verb, cause);
+        }
+        Command::Fall(verb, cause) => {
+            bracket_with::<_, crate::verbs::FallRules>(state, verb, cause);
+        }
+        Command::Sink(verb, cause) => {
+            bracket_with::<_, crate::verbs::SinkRules>(state, verb, cause);
+        }
+        Command::Sprint(verb, cause) => {
+            bracket_with::<_, crate::verbs::SprintRules>(state, verb, cause);
+        }
+        Command::Douse(verb, cause) => {
+            bracket_with::<_, crate::verbs::DouseRules>(state, verb, cause);
+        }
+        Command::Descend(verb, cause) => {
+            bracket_with::<_, crate::verbs::DescendRules>(state, verb, cause);
+        }
+        Command::Start(verb, cause) => {
+            bracket_with::<_, crate::verbs::StartRules>(state, verb, cause);
+        }
+        Command::Fix(verb, cause) => {
+            bracket_with::<_, crate::verbs::FixRules>(state, verb, cause);
+        }
         Command::ClimbDown(verb, cause) => bracket_via(state, verb, cause),
         Command::Forfeit(verb, cause) => {
             bracket::bracket::<_, crate::cache::ForfeitRules>(state, verb, cause, ROUTING);
         }
-        Command::Ascend(verb, cause) => bracket_via(state, verb, cause),
+        Command::Ascend(verb, cause) => {
+            bracket_with::<_, crate::verbs::AscendRules>(state, verb, cause);
+        }
         Command::FollowStyle(verb, cause) => {
             bracket_with::<_, crate::style::FollowStyleRules>(state, verb, cause);
         }
-        Command::Recharge(verb, cause) => bracket_via(state, verb, cause),
-        Command::UseUp(verb, cause) => bracket_via(state, verb, cause),
-        Command::Dismiss(verb, cause) => bracket_via(state, verb, cause),
+        Command::Recharge(verb, cause) => {
+            bracket_with::<_, crate::verbs::RechargeRules>(state, verb, cause);
+        }
+        Command::UseUp(verb, cause) => {
+            bracket_with::<_, crate::verbs::UseUpRules>(state, verb, cause);
+        }
+        Command::Dismiss(verb, cause) => {
+            bracket_with::<_, crate::verbs::DismissRules>(state, verb, cause);
+        }
         Command::ExpireEffect(verb, cause) => {
             bracket_with::<_, crate::effect::ExpireEffectRules>(state, verb, cause);
         }
         Command::ModifyDuration(verb, cause) => {
             bracket_with::<_, crate::effect::ModifyDurationRules>(state, verb, cause);
         }
-        Command::Ride(verb, cause) => bracket_via(state, verb, cause),
-        Command::SpendMana(verb, cause) => bracket_via(state, verb, cause),
-        Command::AddHeat(verb, cause) => bracket_via(state, verb, cause),
+        Command::Ride(verb, cause) => {
+            bracket_with::<_, crate::verbs::RideRules>(state, verb, cause);
+        }
+        Command::SpendMana(verb, cause) => {
+            bracket_with::<_, crate::verbs::SpendManaRules>(state, verb, cause);
+        }
+        Command::AddHeat(verb, cause) => {
+            bracket_with::<_, crate::verbs::AddHeatRules>(state, verb, cause);
+        }
         Command::Strike(verb, cause) => {
             bracket_with::<_, crate::strike::StrikeRules>(state, verb, cause);
         }
@@ -108,16 +154,24 @@ fn route(state: &mut GameState, command: Command) {
         Command::Damage(verb, cause) => {
             bracket_with::<_, crate::damage::DamageRules>(state, verb, cause);
         }
-        Command::Die(verb, cause) => bracket_via(state, verb, cause),
+        Command::Die(verb, cause) => {
+            bracket_with::<_, crate::verbs::DieRules>(state, verb, cause);
+        }
         Command::ApplyEffect(verb, cause) => {
             bracket_with::<_, crate::effect::ApplyEffectRules>(state, verb, cause);
         }
         Command::BleedTick(verb, cause) => {
             bracket_with::<_, crate::effect::BleedTickRules>(state, verb, cause);
         }
-        Command::Regenerate(verb, cause) => bracket_via(state, verb, cause),
-        Command::LastOut(verb, cause) => bracket_via(state, verb, cause),
-        Command::Wake(verb, cause) => bracket_via(state, verb, cause),
+        Command::Regenerate(verb, cause) => {
+            bracket_with::<_, crate::verbs::RegenerateRules>(state, verb, cause);
+        }
+        Command::LastOut(verb, cause) => {
+            bracket_with::<_, crate::verbs::LastOutRules>(state, verb, cause);
+        }
+        Command::Wake(verb, cause) => {
+            bracket_with::<_, crate::verbs::WakeRules>(state, verb, cause);
+        }
         Command::Cast(verb, cause) => {
             bracket_with::<_, crate::spell::CastRules>(state, verb, cause);
         }
