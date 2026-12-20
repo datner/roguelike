@@ -5,7 +5,7 @@
 
 use hecs::Entity;
 
-use crate::base::resolve::Mutate;
+use crate::base::resolve::{Mutate, Resolve};
 use crate::blueprint::BlueprintId;
 use crate::blueprint::ResolvedBlueprint;
 use crate::command::{Command, DamageCause};
@@ -306,7 +306,9 @@ fn make_effect(
         .part::<Bleeding>(effect)
         .map(|bleeding| bleeding.interval);
     if let Some(interval) = interval {
-        schedule_bleed(state, effect, interval);
+        // A zero interval would fire forever within one tick.
+        let at = state.now.after(interval.max(1));
+        state.timers.schedule(at, Timer::BleedTick(effect));
     }
     schedule_expiry(state, effect);
 }
@@ -316,7 +318,7 @@ crate::action::rules_with_act!(ApplyEffectRules for ApplyEffect, |verb, r, _acti
 });
 
 crate::action::rules_with_act!(BleedTickRules for BleedTick, |verb, r, _action| {
-    bleed_tick(r.state_mut(), verb.0);
+    bleed_tick(r, verb.0);
 });
 
 crate::action::rules_with_act!(ModifyDurationRules for ModifyDuration, |verb, r, _action| {
@@ -425,17 +427,21 @@ pub(crate) fn bind(state: &mut GameState, summon: Entity, lifetime: u64) {
 /// `BleedTick` applier: damages the target and queues the next tick, but
 /// only while the effect is active. Rescheduling even when the next tick
 /// falls past the current end keeps bleeding going if the effect is extended.
-pub(crate) fn bleed_tick(state: &mut GameState, effect: Entity) {
-    let Some((timed, target)) = timed_target(state, effect) else {
+pub(crate) fn bleed_tick(r: &mut Resolve, effect: Entity) {
+    let Some((timed, target)) = r
+        .parts::<(&Timed, &EffectTarget)>(effect)
+        .map(|(timed, target)| (*timed, target.0))
+    else {
         return;
     };
-    let Some(bleeding) = state.part::<Bleeding>(effect).map(|b| *b) else {
+    let Some(bleeding) = r.parts::<&Bleeding>(effect).copied() else {
         return;
     };
-    if !timed.is_active(state.now) {
+    let now = r.state().now;
+    if !timed.is_active(now) {
         return;
     }
-    state.commands.push_back(
+    r.push(
         Damage {
             target,
             amount: bleeding.damage,
@@ -443,13 +449,9 @@ pub(crate) fn bleed_tick(state: &mut GameState, effect: Entity) {
         }
         .into(),
     );
-    schedule_bleed(state, effect, bleeding.interval);
-}
-
-fn schedule_bleed(state: &mut GameState, effect: Entity, interval: u64) {
     // A zero interval would fire forever within one tick.
-    let at = state.now.after(interval.max(1));
-    state.timers.schedule(at, Timer::BleedTick(effect));
+    let at = now.after(bleeding.interval.max(1));
+    r.schedule(at, Timer::BleedTick(effect));
 }
 
 /// Whether `entity` is there and `view` says yes of it.
