@@ -18,6 +18,7 @@ pub mod resolve;
 pub mod rng;
 pub(crate) mod scratch;
 pub mod side;
+pub mod skill;
 mod spawning;
 pub mod state;
 pub mod time;

@@ -8,7 +8,6 @@ base	command	damage	1	slice 7: moved command names damage; closes in slice 8 whe
 base	command	entity	1	slice 7: moved command names entity; closes in slice 11 when entity's types move to base
 base	command	opportunity	1	slice 7: moved command names opportunity; closes in slice 8 when opportunity's types move to base
 base	command	ranged	1	slice 7: moved command names ranged; closes in slice 8 when ranged's types move to base
-base	command	skill	1	slice 7: moved command names skill; closes in slice 8 when skill's types move to base
 base	command	spell	1	slice 7: moved command names spell; closes in slice 8 when spell's types move to base
 base	command	strike	1	slice 7: moved command names strike; closes in slice 8 when strike's types move to base
 base	command	technique	1	slice 7: moved command names technique; closes in slice 8 when technique's types move to base

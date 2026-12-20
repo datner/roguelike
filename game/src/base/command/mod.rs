@@ -225,7 +225,7 @@ pub(crate) enum Command {
     /// `spark::bring` gives it.
     Spark {
         learner: Entity,
-        domain: crate::skill::Domain,
+        domain: crate::base::skill::Domain,
     },
 }
 

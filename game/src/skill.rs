@@ -20,23 +20,7 @@ use crate::equipment::equipped;
 use crate::grammar::{Subject, capitalize};
 use crate::state::{GameState, Reads};
 
-/// A skill's index in the `SkillBook` it was loaded into. Runtime-only, like
-/// `BlueprintId`: anything persisted stores the skill's name.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub struct SkillId(u16);
-
-/// What area of life a skill belongs to. A style fills one slot per domain.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-pub enum Domain {
-    Martial,
-    Defence,
-    Magic,
-    Lore,
-    /// Being at home in a phase (docs/plans/phases.md).
-    Attunement,
-    /// Making things (docs/plans/crafting.md): never counts toward a fight.
-    Craft,
-}
+pub use crate::base::skill::{Domain, SkillId};
 
 /// One entry of `data/skills.ron`. `weight` is how much the skill counts in
 /// an action's level: specific skills weigh more than general ones.
