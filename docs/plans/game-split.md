@@ -3,7 +3,7 @@ permalink: roguelike/plans/game-split
 title: game-split
 type: plan
 status: open
-open_slices: 7
+open_slices: 9
 ---
 
 # Plan: game-split
@@ -650,20 +650,49 @@ Task: T112
 
 Scout: `scripts/modgraph.sh game --leaving base`, `scripts/cut-edges.tsv` (every `why`), `rg -n 'impl Verb for' game/src`
 
-Writes: `game/src/base/<module>.rs` for each type and payload moved, the system modules they leave (re-exports), `game/src/base/` (`blueprint`, `entity`, `save`, `action`), `scripts/cut-edges.tsv`
+Writes: `game/src/base/<module>.rs` for each type and payload moved, the system modules they leave (re-exports), `scripts/cut-edges.tsv`
+
+Progress (main session, 2026-12-21): `SkillId` and `Domain` moved (`base/skill.rs`, `02b26e4`). The slice was over budget (47 edges left, and `blueprint`, `entity`, `save` and `action` are 7000 lines that name many systems' types), so it is split by file: 11b keeps steps 1 and 2, 11f takes `blueprint` and `entity`, 11g `save` and `action`.
 
 - Move the vocabulary into `base/` in dependency order (Cutting the giant, vocabulary order): an item moves only when every type it names is already in `base/`, so no move adds an edge from `base`. Check with `--leaving base` after each.
   1. Leaf types core names: `skill::Domain`, `SkillId`, `Means`, `ReasonId`, `Provoked`, `DamageCause` and the like.
   2. The verb payloads with their data-only `impl Verb`, in this starting order: `Damage`, `Strike`, `FreeBlow`, `Throw`/`Fire`/`Land`, `Cast`/`Pay`, `Perform`, then the rest; each with the types its fields, `Ask` and `Result` name.
-  3. The types `Blueprints` names, then `blueprint`, `entity`, `save` and `action` themselves, and the small modules' edges from slice 4.
+  3. The types `Blueprints` names (each with its table), and the small modules' edges from slice 4 that are not `blueprint`, `entity`, `save` or `action`'s own.
 - A load check that reads only its type moves with it; one that reads another system's rules becomes a function the assembly calls after loading.
 - Each move re-exports from the module it left, so callers do not change.
 
-Done when: `scripts/world-uses/` holds no line (the save's leave with it); `scripts/modgraph.sh game --leaving base` prints nothing and `cut-edges.tsv` has no `base` line; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
+Done when: `scripts/modgraph.sh game --leaving base` prints only edges that name `blueprint`, `entity`, `save` or `action` (11f and 11g close them); `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
+
+### 11f. Vocabulary into base: blueprint and entity — open (development)
+
+Needs: 11b
+Task: T122
+
+Scout: `scripts/modgraph.sh game --leaving base`, `scripts/cut-edges.tsv` (the `blueprint` and `entity` rows)
+
+Writes: `game/src/base/blueprint.rs`, `game/src/base/entity.rs`, the modules they leave (re-exports), `scripts/cut-edges.tsv`
+
+- Move `blueprint` and `entity` into `base/` together (they name each other), by the 11b rule: an item moves only when every type it names is in `base/` already, each move re-exports from where it left. What they name from systems (`Crafting`, `Vault`, `Legacy`, `Words`, `Thoughts`, `Hints`, `Gift`, `FindDef` and the like) moves first as data, or its load check becomes a function the assembly calls after loading.
+- Block with a split by file if over the budget; the ratchet keeps what landed.
+
+Done when: `scripts/modgraph.sh game --leaving base` names no `blueprint` or `entity` edge and `cut-edges.tsv` has no `blueprint` or `entity` row of `base`; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
+
+### 11g. Vocabulary into base: save and action — open (development)
+
+Needs: 11f
+Task: T123
+
+Scout: `scripts/modgraph.sh game --leaving base`, `scripts/world-uses/` (the save's lines), `scripts/cut-edges.tsv`
+
+Writes: `game/src/base/save.rs`, `game/src/base/action.rs`, the modules they leave (re-exports), `scripts/cut-edges.tsv`, `scripts/world-uses/`
+
+- Move `save` and `action` into `base/` by the 11b rule. The save is kernel by the Shape decision; its `world-uses` lines leave with it.
+
+Done when: `scripts/modgraph.sh game --leaving base` prints nothing and `cut-edges.tsv` has no `base` line; `scripts/world-uses/` holds no line; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 
 ### 12. Contract: `world` private to `base/` — open (development)
 
-Needs: 11b
+Needs: 11g
 Task: T94
 
 Scout: `ls scripts/world-uses/`, `scripts/item.sh GameState`, `game/src/base/resolve.rs`
