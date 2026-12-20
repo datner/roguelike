@@ -20,18 +20,18 @@ use std::collections::BTreeMap;
 use std::mem::discriminant;
 use std::path::{Path, PathBuf};
 
-use hecs::{Entity, EntityBuilder, World};
+use hecs::EntityBuilder;
 use ron::extensions::Extensions;
 use serde::{Deserialize, Serialize};
 
 use crate::discovery::{self, Discovery, DiscoveryDef};
 use crate::entity::{
     Ability, Braced, Called, Crumbles, Delivers, Descends, Desperate, Draws, Eyes, Furniture,
-    Glimpse, Hardiness, Hazard, Held, Hold, Holds, KeepsClear, Keepsake, Lasts, Lays, Made,
-    Material, Natural, Note, Obscures, OffBalance, Offered, Opportunist, Quiet, Rallies, Recipes,
-    Relic, Ripples, Roams, Salvage, Shatters, Skirmish, Skittish, Sleeps, SpellRiders, SprintAi,
-    Steady, Stock, Stumbles, TakesCover, Teaches, TechniqueAi, Unwatched, Verb, WindUp, Workable,
-    Worth, Yields,
+    Glimpse, Hardiness, Hazard, Held, Hold, Holds, KeepsClear, Keepsake, Lasts, Lays, Material,
+    Natural, Note, Obscures, OffBalance, Offered, Opportunist, Quiet, Rallies, Recipes, Relic,
+    Ripples, Roams, Salvage, Shatters, Skirmish, Skittish, Sleeps, SpellRiders, SprintAi, Steady,
+    Stock, Stumbles, TakesCover, Teaches, TechniqueAi, Unwatched, Verb, WindUp, Workable, Worth,
+    Yields,
 };
 use crate::entity::{
     Ammo, Appearance, Area, Armor, Binding, Blast, Bleeding, Block, BlocksMovement, BloodCasting,
@@ -43,7 +43,6 @@ use crate::entity::{
     Summon, SummonLimit, Technique, Tempers, Throwable, Trains, Weapon,
 };
 use crate::equipment::free_part;
-use crate::holding;
 use crate::skill::{SkillBook, xp_for};
 use crate::style::StyleDef;
 use crate::technique::{Missing, Names, RiderDef, TechniqueDef};
@@ -77,7 +76,7 @@ macro_rules! component_defs {
         }
 
         impl ComponentDef {
-            fn add_to(&self, builder: &mut EntityBuilder) {
+            pub(crate) fn add_to(&self, builder: &mut EntityBuilder) {
                 match self {
                     $(ComponentDef::$plain(c) => {
                         builder.add(c.clone());
@@ -1545,94 +1544,6 @@ impl Blueprints {
             .map(|(id, _)| BlueprintId(id))
             .collect()
     }
-
-    /// Spawns blueprint `id`, and each piece of its equipment as a separate
-    /// entity put on the owner's body part (`holding::put_on`). Only for
-    /// `GameState::spawn_id`, which gives them all a `SpawnSeq`. Equipment
-    /// cycles are rejected at load, so the recursion ends.
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the blueprint half of GameState::spawn_id, which registers what this creates"
-    )]
-    pub(crate) fn spawn_id(
-        &self,
-        world: &mut World,
-        id: BlueprintId,
-    ) -> Result<Entity, BlueprintError> {
-        let mut builder = self.builder(id)?;
-        let owner = world.spawn(builder.build());
-        self.spawn_held(world, id, owner)?;
-        Ok(owner)
-    }
-
-    /// Blueprint `id`'s own parts, unspawned: `GameState::spawn` adds what code gives a new
-    /// entity (registration, the owners' start bundles) before it exists.
-    pub(crate) fn builder(&self, id: BlueprintId) -> Result<EntityBuilder, BlueprintError> {
-        let blueprint = self
-            .by_id(id)
-            .ok_or_else(|| BlueprintError::UnknownBlueprint(format!("{id:?}")))?;
-
-        let mut builder = EntityBuilder::new();
-        builder.add(Made(blueprint.name.clone()));
-        for component in &blueprint.components {
-            component.add_to(&mut builder);
-        }
-        if let Some(on_hit) = &blueprint.on_hit {
-            builder.add(on_hit.clone());
-        }
-        if let Some(summon) = blueprint.summon {
-            builder.add(summon);
-        }
-        if let Some(skills) = &blueprint.skills {
-            builder.add(skills.clone());
-        }
-        if let Some(trains) = &blueprint.trains {
-            builder.add(trains.clone());
-        }
-        if let Some(style) = &blueprint.style {
-            builder.add(style.clone());
-        }
-        if let Some(lesson) = &blueprint.lesson {
-            builder.add(lesson.clone());
-        }
-        if let Some(technique) = &blueprint.technique {
-            builder.add(technique.clone());
-        }
-        if let Some(teaches) = &blueprint.teaches {
-            builder.add(teaches.clone());
-        }
-        Ok(builder)
-    }
-
-    /// Spawns what blueprint `id` gives `owner` to hold: its equipment put on, its spells,
-    /// techniques and followed style attached.
-    pub(crate) fn spawn_held(
-        &self,
-        world: &mut World,
-        id: BlueprintId,
-        owner: Entity,
-    ) -> Result<(), BlueprintError> {
-        let blueprint = self
-            .by_id(id)
-            .ok_or_else(|| BlueprintError::UnknownBlueprint(format!("{id:?}")))?;
-        for (&item, &part) in blueprint.equipment.iter().zip(&blueprint.equipped_on) {
-            let item = self.spawn_id(world, item)?;
-            holding::put_on(world, owner, item, part);
-        }
-        for &spell in &blueprint.spells {
-            let spell = self.spawn_id(world, spell)?;
-            holding::attach(world, owner, spell);
-        }
-        for &technique in &blueprint.techniques {
-            let technique = self.spawn_id(world, technique)?;
-            holding::attach(world, owner, technique);
-        }
-        if let Some(style) = blueprint.followed {
-            let style = self.spawn_id(world, style)?;
-            holding::attach(world, owner, style);
-        }
-        Ok(())
-    }
 }
 
 /// Every skill a blueprint names exists. Reported against the blueprint
@@ -1993,6 +1904,9 @@ fn resolve_one(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::base::holding;
+    use crate::base::scratch::Scratch;
+    use crate::entity::Made;
 
     fn data_dir() -> PathBuf {
         crate::testkit::data()
@@ -2479,16 +2393,17 @@ mod tests {
         }
 
         let blueprints = named(vec![levels("Dagger"), trains("Melee")]).unwrap();
-        let mut world = World::new();
-        let fencer = blueprints
-            .spawn_id(&mut world, blueprints.id("Fencer").unwrap())
+        let mut scratch = Scratch::new();
+        let fencer = scratch
+            .spawn(&blueprints, blueprints.id("Fencer").unwrap())
             .unwrap();
+        let reads = scratch.reads();
         let (dagger, melee) = (skills.id("Dagger").unwrap(), skills.id("Melee").unwrap());
         assert_eq!(
-            *world.get::<&Skills>(fencer).unwrap(),
+            *reads.part::<Skills>(fencer).unwrap(),
             Skills(vec![(dagger, crate::skill::xp_for(2))])
         );
-        assert_eq!(*world.get::<&Trains>(fencer).unwrap(), Trains(vec![melee]));
+        assert_eq!(*reads.part::<Trains>(fencer).unwrap(), Trains(vec![melee]));
     }
 
     fn timed() -> ComponentDef {
@@ -2552,12 +2467,12 @@ mod tests {
             ("Cut".to_string(), bp(None, vec![timed()])),
         ]))
         .unwrap();
-        let mut world = World::new();
-        let knife = blueprints
-            .spawn_id(&mut world, blueprints.id("Knife").unwrap())
+        let mut scratch = Scratch::new();
+        let knife = scratch
+            .spawn(&blueprints, blueprints.id("Knife").unwrap())
             .unwrap();
         assert_eq!(
-            *world.get::<&OnHit>(knife).unwrap(),
+            *scratch.reads().part::<OnHit>(knife).unwrap(),
             OnHit(vec![OnHitEntry {
                 effect: blueprints.id("Cut").unwrap(),
                 chance_bp: 5000,
@@ -2569,28 +2484,33 @@ mod tests {
     #[test]
     fn equipment_is_spawned_and_attached() {
         let blueprints = Blueprints::load(&data_dir()).unwrap();
-        let mut world = World::new();
-        let goblin = blueprints
-            .spawn_id(&mut world, blueprints.id("Goblin").unwrap())
+        let mut scratch = Scratch::new();
+        let goblin = scratch
+            .spawn(&blueprints, blueprints.id("Goblin").unwrap())
             .unwrap();
         // Equipment first, then what it knows: the shove.
-        let attachments = holding::attached(crate::state::Reads::of(&world), goblin);
+        let reads = scratch.reads();
+        let attachments = holding::attached(reads, goblin);
         assert_eq!(attachments.len(), 3);
-        assert!(world.satisfies::<&Armor>(attachments[0]));
-        assert!(world.satisfies::<&OnHit>(attachments[1]));
-        assert!(world.satisfies::<&Technique>(attachments[2]));
+        let has = |e, f: fn(&crate::state::EntityView<'_>) -> bool| f(&reads.entity(e).unwrap());
+        assert!(has(attachments[0], |v| v.has::<Armor>()));
+        assert!(has(attachments[1], |v| v.has::<OnHit>()));
+        assert!(has(attachments[2], |v| v.has::<Technique>()));
     }
 
     #[test]
     fn a_followed_style_is_spawned_attached_and_found() {
         let blueprints = Blueprints::load(&data_dir()).unwrap();
-        let mut world = World::new();
-        let soldier = blueprints
-            .spawn_id(&mut world, blueprints.id("LoneSoldier").unwrap())
+        let mut scratch = Scratch::new();
+        let soldier = scratch
+            .spawn(&blueprints, blueprints.id("LoneSoldier").unwrap())
             .unwrap();
-        let styles = crate::style::followed(crate::state::Reads::of(&world), soldier);
+        let styles = crate::style::followed(scratch.reads(), soldier);
         assert_eq!(styles.len(), 1);
-        assert_eq!(world.get::<&Made>(styles[0]).unwrap().0, "SpearAndShield");
+        assert_eq!(
+            scratch.reads().part::<Made>(styles[0]).unwrap().0,
+            "SpearAndShield"
+        );
     }
 
     #[test]

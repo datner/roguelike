@@ -3,7 +3,7 @@ permalink: roguelike/plans/game-split
 title: game-split
 type: plan
 status: open
-open_slices: 19
+open_slices: 18
 ---
 
 # Plan: game-split
@@ -304,7 +304,7 @@ Writes: `game/src/state/read.rs` (`Select`, `ids` removed), `game/src/base/event
 
 Done when: `Ctx` and `Sight` hold `Reads` and no `Reads::of(ctx.world)` remains; `select` iterates in `SpawnSeq` order (a test after a save and reload) and `ids` is gone; `--leaving base` lists no edge from `command` or `state` except lines in `cut-edges.tsv` whose `why` names slice 8, 9, 10 or 11 and whose target is a type, and none reaches a system rule; `Resolve` is built only by the bracket's Do; every verb arm in the assembly calls `bracket::<_, ViaVerb>` and the ~50 `Verb` impls are unchanged; the `Seam` counts are in `## Measured`; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 
-### 7b. API gaps for the pieces — open (development)
+### 7b. API gaps for the pieces — done (development)
 
 Needs: 7
 Task: T100

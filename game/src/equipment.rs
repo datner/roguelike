@@ -97,8 +97,8 @@ pub(crate) fn equip(state: &mut GameState, actor: Entity, item: Entity, part: Op
         // Not `unequip`: the hint judges the grip after the swap, not between its halves.
         take_off(state, actor, old);
     }
-    holding::unstow(&mut state.world, actor, item);
-    holding::put_on(&mut state.world, actor, item, part);
+    state.unstow(actor, item);
+    state.put_on(actor, item, part);
 
     let part_name = state
         .part::<Body>(actor)
@@ -134,9 +134,9 @@ fn take_off(state: &mut GameState, actor: Entity, item: Entity) {
         state.log.push(message);
         return;
     }
-    holding::take_off(&mut state.world, actor, item);
-    holding::stow(&mut state.world, actor, item);
-    ammo::return_nocked(&mut state.world, actor, item);
+    state.take_off(actor, item);
+    state.stow(actor, item);
+    ammo::return_nocked(state, actor, item);
     let you = Subject::of(state.reads(), actor);
     let what = Subject::of(state.reads(), item);
     state.log.push(you.sentence("unequip", what.noun()));

@@ -596,7 +596,7 @@ pub(crate) fn salvage(state: &mut GameState, actor: Entity, item: Entity) {
         &format!("{} apart", Subject::of(state.reads(), item).noun()),
     );
     state.log.push(message);
-    holding::unstow(&mut state.world, actor, item);
+    state.unstow(actor, item);
     crate::command::despawn_with_holdings(state, item);
     let mut kept = Vec::new();
     for part in &salvage.returns {
@@ -686,7 +686,7 @@ pub(crate) fn craft(
         crate::skill::grow(state, actor, &skills, input, share);
     }
     for &input in &ready.inputs {
-        holding::unstow(&mut state.world, actor, input);
+        state.unstow(actor, input);
         crate::command::despawn_with_holdings(state, input);
     }
     // A working makes a count by how well it went, each `Plain`.
@@ -2212,7 +2212,7 @@ mod tests {
     ) -> bool {
         let player = state.player;
         crate::testkit::sure_hits(state, player);
-        holding::put_on(&mut state.world, player, weapon, 2);
+        state.put_on(player, weapon, 2);
         let dummy = thing("dummy").health(10_000).at(2, 1).make(state);
         (0..100).any(|_| {
             let target = dummy;

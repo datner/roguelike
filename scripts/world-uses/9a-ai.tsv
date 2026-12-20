@@ -1,0 +1,7 @@
+# file	count: .world uses outside game/src/base/ for piece 9a-ai; lower a count as uses go, delete a line at 0 (units.sh)
+game/src/ai/glimpse.rs	1
+game/src/ai/intent.rs	2
+game/src/ai/mod.rs	9
+game/src/ai/morale.rs	5
+game/src/ai/path.rs	2
+game/src/ai/sight.rs	1

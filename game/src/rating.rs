@@ -4,7 +4,9 @@
 //! Techniques, spells and ranged attacks add nothing yet; the bench's Ratings
 //! table shows where that misleads.
 
-use hecs::{Entity, World};
+use hecs::Entity;
+
+use crate::base::scratch::Scratch;
 
 use crate::blueprint::{Blueprints, ComponentDef};
 use crate::damage_type::DamageTypeId;
@@ -66,17 +68,17 @@ pub(crate) fn faced(state: &GameState, viewer: Entity) -> u32 {
 /// equipment worn), in name order, for the bench. Dolls are the bench's own
 /// fixtures, not creatures, and are left out.
 pub fn ratings(state: &GameState) -> Vec<(String, u32)> {
-    let mut scratch = World::new();
+    let mut scratch = Scratch::new();
     let mut out = Vec::new();
     for (id, blueprint) in state.blueprints.all() {
         let hostile = blueprint.components.contains(&ComponentDef::Hostile);
         if !hostile || blueprint.name.ends_with("Doll") {
             continue;
         }
-        let Ok(creature) = state.blueprints.spawn_id(&mut scratch, id) else {
+        let Ok(creature) = scratch.spawn(&state.blueprints, id) else {
             continue;
         };
-        let rating = of(Reads::of(&scratch), &state.blueprints, creature);
+        let rating = of(scratch.reads(), &state.blueprints, creature);
         out.push((blueprint.name.clone(), rating));
         scratch.clear();
     }

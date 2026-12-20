@@ -973,7 +973,7 @@ fn a_player_in_a_corridor_is_shoved_out_unless_they_hold_a_ready_bow() {
         .item()
         .ammo(crate::entity::AmmoKind::Arrow)
         .make(&mut state);
-    holding::stow(&mut state.world, quiver, arrow);
+    state.stow(quiver, arrow);
     assert!(ranged_foe(&state, player));
     assert_eq!(kind_of(&state, goblin), IntentKind::Strikes);
 }

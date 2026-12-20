@@ -4,6 +4,8 @@
 - `impl<'a> Reads<'a>`
   - `pub(crate) fn of(world: &'a World) -> Self`
   - `pub fn part<T: Component>(&self, entity: Entity) -> Option<Ref<'a, T>>`
+  - `pub fn len(&self) -> usize`
+  - `pub fn is_empty(&self) -> bool`
   - `pub fn entity(&self, entity: Entity) -> Option<EntityView<'a>>`
   - `pub fn select<Q: Query + QueryShared>(&self) -> Select<'a, Q>`
 - `pub struct Select<'a, Q: Query, I: Query = (&'static SpawnSeq, Q)>(QueryBorrow<'a, I>, std::marker::PhantomData<Q>)`
@@ -28,6 +30,9 @@
 - `pub(crate) struct Building<'a>`
 - `impl<'a> Building<'a>`
   - `pub(crate) fn state_mut(&mut self) -> &mut GameState`
+  - `pub(crate) fn attach(&mut self, owner: Entity, thing: Entity)`
+  - `pub(crate) fn stow(&mut self, owner: Entity, item: Entity)`
+  - `pub(crate) fn put_on(&mut self, owner: Entity, item: Entity, part: u32)`
 - `pub(crate) struct Resolve<'a>`
 - `impl<'a> Resolve<'a>`
   - `pub(crate) fn state_mut(&mut self) -> &mut GameState`
@@ -40,4 +45,10 @@
   - `pub(crate) fn forget<T: Component>(&mut self, entity: Entity)`
   - `pub(crate) fn spawn(&mut self, spawn: Spawn) -> Result<Entity, BlueprintError>`
   - `pub(crate) fn drop_entity(&mut self, entity: Entity)`
+  - `pub(crate) fn attach(&mut self, owner: Entity, thing: Entity)`
+  - `pub(crate) fn detach(&mut self, owner: Entity, thing: Entity)`
+  - `pub(crate) fn stow(&mut self, owner: Entity, item: Entity)`
+  - `pub(crate) fn unstow(&mut self, owner: Entity, item: Entity)`
+  - `pub(crate) fn put_on(&mut self, owner: Entity, item: Entity, part: u32)`
+  - `pub(crate) fn take_off(&mut self, owner: Entity, item: Entity)`
   - `pub(crate) fn push(&mut self, command: Command)`

@@ -8,10 +8,12 @@
 
 pub mod assembly;
 pub mod base;
+pub mod health;
 
 use base::rarity;
 pub use base::{
-    cell, content, cost, damage_type, event, health, input, map, prio, rng, side, time, worth, zone,
+    cell, content, cost, damage_type, event, holding, input, map, prio, rng, side, time, worth,
+    zone,
 };
 
 pub use cell::{Cell, Rgb};
@@ -56,7 +58,6 @@ pub mod fov;
 pub mod fx;
 pub mod grammar;
 pub mod hint;
-pub mod holding;
 mod laid;
 pub mod legacy;
 pub mod light;

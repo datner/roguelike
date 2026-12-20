@@ -27,6 +27,18 @@ impl<'a> Building<'a> {
     pub(crate) fn state_mut(&mut self) -> &mut GameState {
         self.state
     }
+
+    pub(crate) fn attach(&mut self, owner: Entity, thing: Entity) {
+        self.state.attach(owner, thing);
+    }
+
+    pub(crate) fn stow(&mut self, owner: Entity, item: Entity) {
+        self.state.stow(owner, item);
+    }
+
+    pub(crate) fn put_on(&mut self, owner: Entity, item: Entity, part: u32) {
+        self.state.put_on(owner, item, part);
+    }
 }
 
 /// `pub(crate)` while `Spawn` is; the lift (slice 13) makes it `pub` with its constructor still
@@ -90,6 +102,30 @@ impl<'a> Resolve<'a> {
 
     pub(crate) fn drop_entity(&mut self, entity: Entity) {
         self.state.drop_entity(entity);
+    }
+
+    pub(crate) fn attach(&mut self, owner: Entity, thing: Entity) {
+        self.state.attach(owner, thing);
+    }
+
+    pub(crate) fn detach(&mut self, owner: Entity, thing: Entity) {
+        self.state.detach(owner, thing);
+    }
+
+    pub(crate) fn stow(&mut self, owner: Entity, item: Entity) {
+        self.state.stow(owner, item);
+    }
+
+    pub(crate) fn unstow(&mut self, owner: Entity, item: Entity) {
+        self.state.unstow(owner, item);
+    }
+
+    pub(crate) fn put_on(&mut self, owner: Entity, item: Entity, part: u32) {
+        self.state.put_on(owner, item, part);
+    }
+
+    pub(crate) fn take_off(&mut self, owner: Entity, item: Entity) {
+        self.state.take_off(owner, item);
     }
 
     /// Queues `command` behind the running one; the queue stamps its cause.

@@ -86,7 +86,7 @@ pub(crate) fn use_up(state: &mut GameState, holder: Entity, item: Entity) {
     }
     let used = Subject::of(state.reads(), item);
     state.log.push(used.sentence("crumble", "to dust"));
-    holding::unstow(&mut state.world, holder, item);
+    state.unstow(holder, item);
     despawn_with_holdings(state, item);
 }
 

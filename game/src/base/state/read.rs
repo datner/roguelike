@@ -41,6 +41,15 @@ impl<'a> Reads<'a> {
 
     /// One entity asked several questions (a view building an item's facts): cheaper and
     /// clearer than a `part` call per question. `None` when it is gone.
+    /// How many entities exist (a preview's `Scratch` is checked empty by it).
+    pub fn len(&self) -> usize {
+        self.0.len() as usize
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
     pub fn entity(&self, entity: Entity) -> Option<EntityView<'a>> {
         self.0.entity(entity).ok().map(|inner| EntityView { inner })
     }

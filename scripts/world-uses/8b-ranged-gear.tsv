@@ -1,0 +1,4 @@
+# file	count: .world uses outside game/src/base/ for piece 8b-ranged-gear; lower a count as uses go, delete a line at 0 (units.sh)
+game/src/ammo.rs	4
+game/src/equipment.rs	3
+game/src/ranged.rs	12

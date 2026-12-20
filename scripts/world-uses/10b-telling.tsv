@@ -1,0 +1,11 @@
+# file	count: .world uses outside game/src/base/ for piece 10b-telling; lower a count as uses go, delete a line at 0 (units.sh)
+game/src/aim.rs	3
+game/src/aim/tests.rs	3
+game/src/find.rs	1
+game/src/fx.rs	1
+game/src/hint.rs	2
+game/src/lore.rs	6
+game/src/telling/facts.rs	13
+game/src/telling/ledger.rs	4
+game/src/verbs.rs	8
+game/src/view.rs	15

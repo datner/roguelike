@@ -3,7 +3,7 @@
 //! launcher's `Inventory`; a quiver's arrows are its `Inventory`, so both
 //! stay inert and are saved and despawned with their holder.
 
-use hecs::{Entity, World};
+use hecs::Entity;
 
 use crate::entity::{Ammo, AmmoKind, Does, Launcher, Position, Quiver, SpawnSeq};
 use crate::equipment::equipped;
@@ -98,11 +98,11 @@ pub(crate) fn nock(state: &mut GameState, actor: Entity, arrow: Entity) {
         return;
     };
     if let Some(old) = nocked(state.reads(), launcher) {
-        holding::unstow(&mut state.world, launcher, old);
-        holding::stow(&mut state.world, actor, old);
+        state.unstow(launcher, old);
+        state.stow(actor, old);
     }
-    holding::unstow(&mut state.world, actor, arrow);
-    holding::stow(&mut state.world, launcher, arrow);
+    state.unstow(actor, arrow);
+    state.stow(launcher, arrow);
     let what = Subject::of(state.reads(), arrow);
     let message = Subject::of(state.reads(), actor).sentence("nock", what.noun());
     state.log.push(message);
@@ -139,8 +139,8 @@ pub(crate) fn quiver(state: &mut GameState, actor: Entity, arrow: Entity) {
     let Ok(quiver) = check_quiver(state, actor, arrow) else {
         return;
     };
-    holding::unstow(&mut state.world, actor, arrow);
-    holding::stow(&mut state.world, quiver, arrow);
+    state.unstow(actor, arrow);
+    state.stow(quiver, arrow);
     log_quivered(state, actor, arrow);
 }
 
@@ -150,7 +150,7 @@ pub(crate) fn stow_found(state: &mut GameState, actor: Entity, arrow: Entity) ->
     let Some(quiver) = quiver_with_room(state.reads(), actor, arrow) else {
         return false;
     };
-    holding::stow(&mut state.world, quiver, arrow);
+    state.stow(quiver, arrow);
     log_quivered(state, actor, arrow);
     true
 }
@@ -186,7 +186,7 @@ pub(crate) fn gather(state: &mut GameState, actor: Entity) {
             continue;
         };
         state.forget::<Position>(arrow);
-        holding::stow(&mut state.world, quiver, arrow);
+        state.stow(quiver, arrow);
         gathered += 1;
     }
     if gathered > 0 {
@@ -201,10 +201,10 @@ pub(crate) fn gather(state: &mut GameState, actor: Entity) {
 }
 
 /// A launcher leaving `actor`'s hands gives its nocked arrow back to the pack.
-pub(crate) fn return_nocked(world: &mut World, actor: Entity, launcher: Entity) {
-    for arrow in holding::carried(Reads::of(world), launcher) {
-        holding::unstow(world, launcher, arrow);
-        holding::stow(world, actor, arrow);
+pub(crate) fn return_nocked(state: &mut GameState, actor: Entity, launcher: Entity) {
+    for arrow in holding::carried(state.reads(), launcher) {
+        state.unstow(launcher, arrow);
+        state.stow(actor, arrow);
     }
 }
 
@@ -339,7 +339,7 @@ mod tests {
         let bow = bow(&mut state);
         let quiver = quiver_of(&mut state, 5);
         let quivered = arrow().make(&mut state);
-        holding::stow(&mut state.world, quiver, quivered);
+        state.stow(quiver, quivered);
         let player = state.player;
         assert_eq!(
             next_arrow(state.reads(), player, bow, AmmoKind::Arrow),

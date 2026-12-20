@@ -1131,10 +1131,10 @@ mod tests {
             .make(&mut state);
         for _ in 0..2 {
             let loaded = arrow().make(&mut state);
-            crate::holding::stow(&mut state.world, quiver, loaded);
+            state.stow(quiver, loaded);
         }
         let nocked = arrow().make(&mut state);
-        crate::holding::stow(&mut state.world, bow, nocked);
+        state.stow(bow, nocked);
 
         let loaded = reload(&state, test_blueprints());
         let worn = crate::equipment::equipped(loaded.reads(), loaded.player);

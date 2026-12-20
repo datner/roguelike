@@ -328,7 +328,7 @@ pub(crate) fn stagger(state: &mut GameState, target: Entity) -> bool {
     let Some(telegraph) = winding_up(state.reads(), target) else {
         return false;
     };
-    holding::detach(&mut state.world, target, telegraph);
+    state.detach(target, telegraph);
     state.drop_entity(telegraph);
     let subject = Subject::of(state.reads(), target);
     state

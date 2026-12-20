@@ -236,11 +236,7 @@ pub use crate::damage_type::{Armor, DamageTypeId, DamageTypes};
 pub use crate::telling::{Bar, Deepest, Epitaph, Ledger};
 pub use crate::worth::Worth;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Health {
-    pub current: i32,
-    pub max: i32,
-}
+pub use crate::base::health::{BaseHealth, Health};
 
 /// Inclusive natural (unarmed) melee damage range, boosted by Strength.
 /// An equipped `Weapon` replaces it.
@@ -1234,10 +1230,6 @@ pub struct Steadied;
 pub struct Hardiness {
     pub per_level: i32,
 }
-
-/// Max health before Toughness: what the blueprint gave.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub struct BaseHealth(pub i32);
 
 /// Health lost to enemies on this floor and not yet healed back: what
 /// regeneration repays, training Recovery (docs/plans/sturdiness.md).

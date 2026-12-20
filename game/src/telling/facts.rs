@@ -1163,21 +1163,21 @@ mod tests {
             .item()
             .launcher(5, AmmoKind::Arrow, Stat::Agility)
             .make(&mut state);
-        crate::holding::stow(&mut state.world, player, bow);
+        state.stow(player, bow);
         let quiver = thing("quiver")
             .item()
             .quiver(AmmoKind::Arrow, 4)
             .make(&mut state);
-        crate::holding::stow(&mut state.world, player, quiver);
+        state.stow(player, quiver);
         let arrow = thing("arrow").item().ammo(AmmoKind::Arrow).make(&mut state);
-        crate::holding::stow(&mut state.world, quiver, arrow);
+        state.stow(quiver, arrow);
         let pools = super::super::ledger::pools(&state);
         assert_eq!(pools.arrows, Some(1));
         let mut fight = start(&state, max(&state), Vec::new(), 1);
         fight.pools = pools;
         ledger(&mut state).fight = Some(fight);
         assert!(!has(&state, |fact| matches!(fact, Fact::Spent(_))));
-        crate::holding::unstow(&mut state.world, quiver, arrow);
+        state.unstow(quiver, arrow);
         let _ = state.world.despawn(arrow);
         assert!(has(&state, |fact| *fact == Fact::Spent(vec![Pool::Arrows])));
     }

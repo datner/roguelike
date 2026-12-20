@@ -127,7 +127,7 @@ fn a_fire_aim_previews_the_next_arrow() {
         .equipped_on(state.player, 2)
         .make(&mut state);
     let arrow = arrow().make(&mut state);
-    crate::holding::stow(&mut state.world, quiver, arrow);
+    state.stow(quiver, arrow);
     goblin(&mut state, 4, 1);
     see_everything(&mut state);
 
@@ -149,7 +149,7 @@ fn shooting() -> (GameState, impl Fn(&GameState) -> (u32, bool)) {
         .equipped_on(state.player, 2)
         .make(&mut state);
     let arrow = arrow().make(&mut state);
-    crate::holding::stow(&mut state.world, quiver, arrow);
+    state.stow(quiver, arrow);
     goblin(&mut state, 4, 1);
     see_everything(&mut state);
     let chance = |state: &GameState| {

@@ -611,8 +611,8 @@ pub(crate) fn follow(state: &mut GameState, actor: Entity, style: Entity) {
             set_aside(state, actor, other);
         }
     }
-    holding::unstow(&mut state.world, actor, style);
-    holding::attach(&mut state.world, actor, style);
+    state.unstow(actor, style);
+    state.attach(actor, style);
     let message = who.sentence("take", &format!("up {}", name(state, style)));
     state.log.push(message);
     if actor == state.player {
@@ -624,8 +624,8 @@ pub(crate) fn follow(state: &mut GameState, actor: Entity, style: Entity) {
 }
 
 fn set_aside(state: &mut GameState, actor: Entity, style: Entity) {
-    holding::detach(&mut state.world, actor, style);
-    holding::stow(&mut state.world, actor, style);
+    state.detach(actor, style);
+    state.stow(actor, style);
 }
 
 /// One style the player knows, for a skills panel.
@@ -1279,7 +1279,7 @@ mod tests {
             .ammo(crate::entity::AmmoKind::Arrow)
             .projectile(2, 2, &[crate::entity::DamageTypeId::PIERCING], 0)
             .make(&mut state);
-        crate::holding::stow(&mut state.world, bow, arrow);
+        state.stow(bow, arrow);
         let before = state.part::<Health>(archer).unwrap().current;
         // The shot is a real bracketed `Strike`, perfectly dodged: the riposte
         // hears it and answers none, because it flew.

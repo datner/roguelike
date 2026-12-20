@@ -22,7 +22,7 @@ use crate::rng::Rngs;
 use crate::spawn::Spawn;
 use crate::state::GameState;
 use crate::time::Tick;
-use crate::{ai, equipment, holding, skill, spell, style, technique, time};
+use crate::{ai, equipment, skill, spell, style, technique, time};
 
 /// The arena: open floor, walled, with room for dolls on every side.
 const ARENA: (i32, i32) = (31, 15);
@@ -530,7 +530,7 @@ fn dress(state: &mut GameState, build: &Build, level: Level) -> Result<(), Strin
 
     if let Some(kit) = &build.equipment {
         for (item, _) in equipment::equipped(state.reads(), player) {
-            holding::take_off(&mut state.world, player, item);
+            state.take_off(player, item);
             command::despawn_with_holdings(state, item);
         }
         for name in kit {

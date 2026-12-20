@@ -75,7 +75,7 @@ pub(crate) fn study(state: &mut GameState, actor: Entity, item: Entity) {
     }
     if state.world.satisfies::<&Crumbles>(item) {
         state.log.push("It falls apart in your hands.".to_string());
-        crate::holding::unstow(&mut state.world, actor, item);
+        state.unstow(actor, item);
         crate::command::despawn_with_holdings(state, item);
     }
 }

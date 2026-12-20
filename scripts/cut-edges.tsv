@@ -19,14 +19,15 @@ base	event	action	1	open
 base	event	blueprint	1	open
 base	event	entity	1	open
 base	event	fov	1	open
-base	health	entity	1	open
-base	health	skill	1	open
-base	health	verbs	1	slice 5: health::take queues Die (game-split, Part access); closes when Command's payloads move to base
+base	holding	entity	1	slice 7b: holding moved into base whole; closes in slice 11 when entity's types move to base
 base	input	view	1	open
 base	rarity	blueprint	1	open
 base	resolve	blueprint	1	slice 5: Resolve::spawn's BlueprintError; closes when blueprint moves to base (slice 11)
 base	resolve	spawn	1	slice 5: Resolve::spawn; closes when spawn's Spawn moves to base
+base	scratch	blueprint	1	slice 7b: Scratch::spawn takes &Blueprints; closes in slice 11b when blueprint moves to base
 base	side	entity	1	open
+base	spawning	blueprint	1	slice 7b: Blueprints::builder, spawn_id and spawn_held are an inherent impl on a type that stays in blueprint; closes in slice 11b when blueprint moves to base
+base	spawning	entity	1	slice 7b: builder names Made; closes in slice 11 when entity's types move to base
 base	state	action	2	slice 7: moved state names action; closes in slice 11 when action's types move to base
 base	state	blueprint	2	slice 7: moved state names blueprint; closes in slice 11 when blueprint's types move to base
 base	state	camp	1	slice 7: moved state names camp; closes in slice 10 when camp's types move to base
@@ -36,7 +37,6 @@ base	state	entity	2	slice 7: moved state names entity; closes in slice 11 when e
 base	state	explore	1	slice 7: moved state names explore; closes in slice 9 when explore's types move to base
 base	state	fov	1	slice 7: moved state names fov; closes in slice 9 when fov's types move to base
 base	state	grammar	1	slice 7: moved state names grammar; closes in slice 10 when grammar's types move to base
-base	state	holding	2	slice 7: moved state names holding; closes in slice 10 when holding's types move to base
 base	state	legacy	1	slice 7: moved state names legacy; closes in slice 10 when legacy's types move to base
 base	state	spawn	2	slice 7: moved state names spawn; closes in slice 9 when spawn's types move to base
 base	time	ai	1	open

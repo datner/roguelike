@@ -405,11 +405,11 @@ pub(crate) fn launch(state: &mut GameState, actor: Entity, ready: Ready, at: (i3
     }
 
     match ready.container {
-        Some(container) => holding::unstow(&mut state.world, container, item),
+        Some(container) => state.unstow(container, item),
         None if state.world.satisfies::<&EquippedOn>(item) => {
-            holding::take_off(&mut state.world, actor, item);
+            state.take_off(actor, item);
         }
-        None => holding::unstow(&mut state.world, actor, item),
+        None => state.unstow(actor, item),
     }
 
     let what = Subject::of(state.reads(), item);
@@ -1170,7 +1170,7 @@ mod tests {
         let loaded = (0..arrows)
             .map(|_| {
                 let arrow = arrow(2, 0).make(state);
-                holding::stow(&mut state.world, quiver, arrow);
+                state.stow(quiver, arrow);
                 arrow
             })
             .collect();
@@ -1259,8 +1259,8 @@ mod tests {
         let quiver = quiver(&mut state);
         let doomed = arrow(2, 10_000).make(&mut state);
         let spared = arrow(2, 10_000).make(&mut state);
-        holding::stow(&mut state.world, quiver, doomed);
-        holding::stow(&mut state.world, quiver, spared);
+        state.stow(quiver, doomed);
+        state.stow(quiver, spared);
         let target = goblin(&mut state, 4);
 
         fire_at(&mut state, (4, 1));
@@ -1329,7 +1329,7 @@ mod tests {
         let quiver = quiver(&mut state);
         for _ in 0..3 {
             let arrow = arrow(4, 0).make(&mut state);
-            holding::stow(&mut state.world, quiver, arrow);
+            state.stow(quiver, arrow);
         }
         let target = thing("goblin")
             .at(4, 1)

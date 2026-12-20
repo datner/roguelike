@@ -1,5 +1,5 @@
 # part	module	why: each part's one writer (docs/plans/game-split.md, Part access); only the module's files (game/src/MODULE.rs or game/src/MODULE/) and tests may name `&mut Part` (units.sh)
-Health	base/health	the health-owner rule: take, heal, fill and refresh are the verbs; what a creature has cannot drift from what grows and heals it
+Health	health	the health-owner rule: take, heal, fill and refresh are the verbs; what a creature has cannot drift from what grows and heals it
 Position	assembly/movement	the position-owner rule: set_tile is the one write, so an index of where things are has one place to keep up
 Energy	base/time	the energy-owner rule (ADR 0043): spend_energy and the clock's grant are the whole of who acts when
 Spark	skill	the meter's module doc: skill::charge is the only thing that moves it

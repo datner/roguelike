@@ -14,7 +14,6 @@ use crate::entity::{
     Quiet, SpawnSeq, Timed,
 };
 use crate::grammar::Subject;
-use crate::holding;
 use crate::spawn::Spawn;
 use crate::spell;
 use crate::state::{GameState, Reads};
@@ -364,7 +363,7 @@ pub(crate) fn expire_effect(
         .map(|t| (*t).clone());
     let blast = state.part::<Blast>(effect).map(|blast| *blast);
     let at = state.part::<Position>(effect).map(|pos| (pos.x, pos.y));
-    holding::detach(&mut state.world, target, effect);
+    state.detach(target, effect);
     state.drop_entity(effect);
     if binding {
         state
@@ -439,6 +438,7 @@ mod tests {
     use super::*;
     use crate::command::Attack;
     use crate::entity::{Energy, Health, Melee, OnHit, OnHitEntry};
+    use crate::holding;
     use crate::state::tests::bare_state;
     use crate::testkit::{last_log, sure_hits, thing};
     use crate::time::{Step, step};

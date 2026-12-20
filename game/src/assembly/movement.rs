@@ -506,7 +506,7 @@ pub(crate) fn pick_up(state: &mut GameState, actor: Entity) {
         if actor == state.player && state.world.satisfies::<&crate::entity::Material>(item) {
             crate::hint::fire(state, crate::hint::Trigger::ItemToBank);
         }
-        holding::stow(&mut state.world, actor, item);
+        state.stow(actor, item);
         // Carried things are inert, so the cache's part cannot hear this: the Do pushes
         // the follow-up itself (one verb, its own Attempt and Done).
         if state.world.satisfies::<&crate::entity::Offered>(item) {
@@ -525,7 +525,7 @@ pub(crate) fn drop_item(state: &mut GameState, actor: Entity, item: Entity) {
         state.log.push(message);
         return;
     };
-    holding::unstow(&mut state.world, actor, item);
+    state.unstow(actor, item);
     // It lands where its dropper stands, so it counts as found; the player's
     // own drop is also left, so auto-explore never takes it back.
     state.give_all(item, (at, Found));

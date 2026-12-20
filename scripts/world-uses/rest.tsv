@@ -1,18 +1,18 @@
 # file	count: .world uses outside game/src/base/ for slice 11 (the rest: every file outside the other groups); lower a count as uses go, delete a line at 0 (units.sh)
 game/src/action/tests.rs	21
-game/src/balance.rs	5
+game/src/balance.rs	4
 game/src/balance/floors.rs	19
 game/src/bottom.rs	1
 game/src/assembly/route.rs	1
 game/src/assembly/route/tests.rs	4
 game/src/assembly/attack.rs	2
-game/src/assembly/death.rs	6
-game/src/assembly/movement.rs	12
+game/src/assembly/death.rs	5
+game/src/assembly/movement.rs	10
 game/src/fix.rs	6
 game/src/properties.rs	16
 game/src/rating.rs	1
 game/src/resolve.rs	2
-game/src/save.rs	45
+game/src/save.rs	43
 game/src/assembly/populate.rs	6
 game/src/assembly/render.rs	10
 game/src/testing.rs	16

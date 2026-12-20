@@ -1,0 +1,8 @@
+# file	count: .world uses outside game/src/base/ for piece 10a-camp; lower a count as uses go, delete a line at 0 (units.sh)
+game/src/cache.rs	8
+game/src/camp/site.rs	5
+game/src/craft.rs	25
+game/src/discovery.rs	3
+game/src/laid.rs	5
+game/src/legacy.rs	14
+game/src/origin.rs	4

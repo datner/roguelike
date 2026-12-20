@@ -1960,7 +1960,7 @@ fn a_parting_shot_needs_room_behind_arrows_and_reach() {
     let player = state.player;
     for (item, _) in crate::equipment::equipped(state.reads(), player) {
         if state.world.satisfies::<&crate::entity::Quiver>(item) {
-            holding::take_off(&mut state.world, player, item);
+            state.take_off(player, item);
             crate::command::despawn_with_holdings(&mut state, item);
         }
     }
@@ -2108,7 +2108,7 @@ fn a_kick_follows_bow_dancing_with_a_short_bow_in_hand_only() {
     assert!(follows(&state, &spell).is_empty(), "a spell is not martial");
 
     for (item, _) in crate::equipment::equipped(state.reads(), player) {
-        holding::take_off(&mut state.world, player, item);
+        state.take_off(player, item);
     }
     let sabre = state
         .spawn(crate::spawn::Spawn::blueprint("Sabre").carried_by(player))
