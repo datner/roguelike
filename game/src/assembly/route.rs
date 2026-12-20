@@ -111,7 +111,9 @@ fn route(state: &mut GameState, command: Command) {
         Command::Fix(verb, cause) => {
             bracket_with::<_, crate::verbs::FixRules>(state, verb, cause);
         }
-        Command::ClimbDown(verb, cause) => bracket_via(state, verb, cause),
+        Command::ClimbDown(verb, cause) => {
+            bracket_with::<_, crate::climb::ClimbDownRules>(state, verb, cause);
+        }
         Command::Forfeit(verb, cause) => {
             bracket::bracket::<_, crate::cache::ForfeitRules>(state, verb, cause, ROUTING);
         }

@@ -597,7 +597,6 @@ impl crate::content::Table for BTreeMap<String, Dungeon> {
     fn needs() -> Vec<std::any::TypeId> {
         crate::content::after_damage_types()
     }
-
     fn build(
         src: &dyn crate::content::Source,
         _: &crate::content::Content,
@@ -765,6 +764,7 @@ fn check_bottoms(dungeon: &Dungeon, blueprints: &Blueprints) -> Result<(), Strin
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use crate::base::resolve::Mutate;
     use crate::input::Dir;
     use crate::zone::tests::test_cave;
 
@@ -959,8 +959,7 @@ pub(crate) mod tests {
 
     fn count_named(state: &crate::state::GameState, noun: &str) -> usize {
         state
-            .world
-            .query::<&crate::entity::Name>()
+            .select::<&crate::entity::Name>()
             .iter()
             .filter(|name| name.0 == noun)
             .count()
@@ -1155,7 +1154,7 @@ pub(crate) mod tests {
         let camp = state.blueprints.camp().unwrap();
         let (x, y) = camp.entrances.iter().find(|(_, d)| d == "Caves").unwrap().0;
         let player = state.player;
-        *state.world.get::<&mut Position>(player).unwrap() = Position { x, y };
+        *state.parts::<&mut Position>(player).unwrap() = Position { x, y };
         state.run(crate::command::Command::from(crate::verbs::Descend(player)));
         state
     }
@@ -1176,8 +1175,7 @@ pub(crate) mod tests {
 
     fn goblin_tiles(state: &crate::state::GameState) -> Vec<(i32, i32)> {
         let mut found: Vec<_> = state
-            .world
-            .query::<(
+            .select::<(
                 &crate::entity::Name,
                 &crate::entity::Position,
                 &crate::entity::SpawnSeq,
@@ -1338,8 +1336,7 @@ pub(crate) mod tests {
 
     fn named_at(state: &crate::state::GameState, name: &str) -> Vec<(i32, i32)> {
         let mut found: Vec<_> = state
-            .world
-            .query::<(
+            .select::<(
                 &crate::entity::Name,
                 &crate::entity::Position,
                 &crate::entity::SpawnSeq,
@@ -1391,8 +1388,7 @@ pub(crate) mod tests {
     fn fixtures_leave_creatures_and_items_where_they_were() {
         let others = |state: &crate::state::GameState| {
             let mut found: Vec<_> = state
-                .world
-                .query::<(
+                .select::<(
                     &crate::entity::Name,
                     &crate::entity::Position,
                     &crate::entity::SpawnSeq,
@@ -1588,8 +1584,7 @@ pub(crate) mod tests {
                         );
                         let player = state.player;
                         let others: Vec<_> = state
-                            .world
-                            .query::<(hecs::Entity, &Position)>()
+                            .select::<(hecs::Entity, &Position)>()
                             .iter()
                             .map(|(e, _)| e)
                             .filter(|&e| e != player)
@@ -1598,7 +1593,7 @@ pub(crate) mod tests {
                             crate::holding::drop_with_holdings(&mut state, e);
                         }
                         let (x, y) = built.arrival;
-                        *state.world.get::<&mut Position>(player).unwrap() = Position { x, y };
+                        *state.parts::<&mut Position>(player).unwrap() = Position { x, y };
                         state.map = built.map;
                         state.vaults = built.vaults;
                         state.halls = built.halls;
@@ -1666,10 +1661,15 @@ pub(crate) mod tests {
             };
             let state = game_with(3, vec![pack]);
             let mut goblins = 0;
-            for (entity, name) in state.world.query::<(hecs::Entity, &Name)>().iter() {
+            for (entity, name) in state.select::<(hecs::Entity, &Name)>().iter() {
                 if name.0 == "goblin" {
                     goblins += 1;
-                    assert_eq!(state.world.satisfies::<&Dozing>(entity), asleep);
+                    assert_eq!(
+                        state
+                            .entity(entity)
+                            .is_some_and(|view| view.satisfies::<&Dozing>()),
+                        asleep
+                    );
                 }
             }
             assert_eq!(goblins, 4);
@@ -1690,8 +1690,7 @@ pub(crate) mod tests {
 
     fn made(state: &crate::state::GameState) -> Vec<String> {
         state
-            .world
-            .query::<&crate::entity::Made>()
+            .select::<&crate::entity::Made>()
             .iter()
             .map(|made| made.0.clone())
             .collect()
@@ -1736,12 +1735,9 @@ pub(crate) mod tests {
             ("BogCrawler", DamageTypeId::ACID),
         ] {
             let it = state.spawn(crate::spawn::Spawn::blueprint(native)).unwrap();
-            assert!(
-                state.world.get::<&Armor>(it).unwrap().of(element) > 0,
-                "{native}"
-            );
+            assert!(state.part::<Armor>(it).unwrap().of(element) > 0, "{native}");
             assert_eq!(
-                *state.world.get::<&Natural>(it).unwrap(),
+                *state.part::<Natural>(it).unwrap(),
                 Natural(DamageTypes::single(element))
             );
             let strike = crate::combat::strike(state.reads(), state.blueprints.skills(), it);

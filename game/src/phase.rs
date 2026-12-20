@@ -513,7 +513,7 @@ pub(crate) mod tests {
             Rgb(12, 200, 90),
             Rgb(255, 255, 255),
         ] {
-            assert_eq!(baseline.world(colour), colour);
+            assert_eq!(Palette::world(&baseline, colour), colour);
             assert_eq!(baseline.grade(colour), colour);
         }
         assert_eq!(baseline, Palette::default());
@@ -698,12 +698,12 @@ pub(crate) mod tests {
             (in_embers(), crate::cost::MOVE * 3 / 2),
         ] {
             let player = state.player;
-            state.world.insert_one(player, Energy(0)).unwrap();
+            state.give(player, Energy(0));
             state.run(crate::command::Command::from(crate::command::Move {
                 actor: player,
                 dir: crate::input::Dir::E,
             }));
-            assert_eq!(state.world.get::<&Energy>(player).unwrap().0, -cost);
+            assert_eq!(state.part::<Energy>(player).unwrap().0, -cost);
         }
     }
 
@@ -719,7 +719,7 @@ pub(crate) mod tests {
         });
         for (mut state, ticks) in [(crate::state::tests::bare_state(), 100), (in_embers(), 200)] {
             let player = state.player;
-            state.world.insert_one(player, pool.clone()).unwrap();
+            state.give(player, pool.clone());
             let (_, rates) = crate::technique::stamina(&state, player).unwrap();
             assert_eq!(rates.regen_ticks, ticks);
         }
@@ -753,7 +753,7 @@ pub(crate) mod tests {
         let mut state = crate::state::tests::bare_state_with(data);
         set_floor_phase(&mut state, phase);
         let player = state.player;
-        let _ = state.world.insert_one(player, crate::entity::Learner);
+        state.give(player, crate::entity::Learner);
         let goblin = state
             .spawn(crate::spawn::Spawn::blueprint("Goblin").at(3, 1))
             .unwrap();

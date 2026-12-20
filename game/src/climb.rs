@@ -5,7 +5,8 @@
 use hecs::Entity;
 
 use crate::Place;
-use crate::action::{Action, Asked, On, Verb};
+use crate::action::{Action, Asked, How, On, Rules, Verb};
+use crate::base::resolve::{Mutate, Resolve};
 use crate::cost;
 use crate::entity::Position;
 use crate::map::Tile;
@@ -83,13 +84,46 @@ impl Verb for ClimbDown {
     fn provokes(&self, _state: &GameState, _ask: &()) -> Option<Provoked> {
         Some(Provoked::Shot)
     }
+}
 
-    fn act(self, state: &mut GameState, _action: &Action, _asked: Asked<()>) {
+/// `ClimbDown`'s rules: everything but the Do is the verb's own.
+pub(crate) struct ClimbDownRules;
+
+impl Rules<ClimbDown> for ClimbDownRules {
+    fn on(verb: &ClimbDown, state: &GameState) -> On {
+        verb.on(state)
+    }
+    fn how(verb: &ClimbDown, state: &GameState) -> How {
+        verb.how(state)
+    }
+    fn cost(verb: &ClimbDown, state: &GameState) -> Option<i64> {
+        verb.cost(state)
+    }
+    fn ask(verb: &ClimbDown, state: &GameState) {
+        verb.ask(state);
+    }
+    fn settle(_verb: &ClimbDown, _state: &GameState, _ask: ()) {}
+    fn unreachable(
+        verb: &ClimbDown,
+        state: &GameState,
+        action: &Action,
+        ask: &(),
+    ) -> Option<ReasonId> {
+        verb.unreachable(state, action, ask)
+    }
+    fn provokes(verb: &ClimbDown, state: &GameState, ask: &()) -> Option<Provoked> {
+        verb.provokes(state, ask)
+    }
+
+    fn act(verb: ClimbDown, r: &mut Resolve<'_>, _action: &Action, _asked: Asked<()>) {
         // The rope stays on the chasm's rim: it must not cross with the climber.
-        state.unstow(self.actor, self.item);
-        crate::holding::drop_with_holdings(state, self.item);
-        state.log.push("You make the rope fast and climb down.");
-        crate::dive::descend(state, self.actor);
+        r.unstow(verb.actor, verb.item);
+        r.drop_with_holdings(verb.item);
+        r.beside()
+            .log
+            .push("You make the rope fast and climb down.");
+        // `descend` builds the next floor on `&mut GameState` until slice 12.
+        crate::dive::descend(r.state_mut(), verb.actor);
     }
 }
 
@@ -139,7 +173,7 @@ mod tests {
             .hostile()
             .at(at.x - 1, at.y)
             .make(state);
-        state.world.insert_one(goblin, Opportunist).unwrap();
+        state.give(goblin, Opportunist);
         sure_hits(state, goblin);
         see_everything(state);
         goblin
@@ -169,7 +203,7 @@ mod tests {
         assert_eq!(floor(&state), 1);
         use_it(&mut state, rope);
         assert_eq!(floor(&state), 2);
-        assert!(!state.world.contains(rope), "the rope is used up");
+        assert!(state.entity(rope).is_none(), "the rope is used up");
         assert!(
             state
                 .log
@@ -185,7 +219,7 @@ mod tests {
         let before = state.now;
         use_it(&mut state, rope);
         assert_eq!(state.now, before);
-        assert!(state.world.contains(rope));
+        assert!(state.entity(rope).is_some());
         assert_eq!(last_log(&state), words(&state, NO_CHASM));
     }
 
@@ -230,7 +264,7 @@ mod tests {
             .into(),
         );
         assert_eq!(blows(&state), 1);
-        assert!(state.world.get::<&Health>(player).unwrap().current < health);
+        assert!(state.part::<Health>(player).unwrap().current < health);
         assert_eq!(floor(&state), 2, "the blow does not stop the climb");
     }
 
@@ -239,7 +273,7 @@ mod tests {
         let (mut state, rope) = beside_a_chasm();
         goblin_beside(&mut state);
         let player = state.player;
-        state.world.get::<&mut Health>(player).unwrap().current = 1;
+        state.parts::<&mut Health>(player).unwrap().current = 1;
         state.run(
             ClimbDown {
                 actor: player,
@@ -249,6 +283,6 @@ mod tests {
         );
         assert_eq!(blows(&state), 1);
         assert_eq!(floor(&state), 1, "the dead climb nowhere");
-        assert!(state.world.contains(rope), "the rope is not used");
+        assert!(state.entity(rope).is_some(), "the rope is not used");
     }
 }

@@ -653,8 +653,7 @@ fn travellers(state: &GameState) -> Vec<Entity> {
     let mut travellers = vec![player];
     travellers.extend(
         state
-            .world
-            .query::<(Entity, &Summoned, &Position)>()
+            .select::<(Entity, &Summoned, &Position)>()
             .iter()
             .filter(|(_, summoned, _)| summoned.owner == player)
             .map(|(summon, _, _)| summon),
@@ -692,8 +691,7 @@ fn enter(state: &mut GameState, next: Floor, place: Place) {
         stash(state);
     }
     let left_behind: Vec<Entity> = state
-        .world
-        .query::<(Entity, &Position)>()
+        .select::<(Entity, &Position)>()
         .iter()
         .map(|(entity, _)| entity)
         .filter(|entity| !travellers.contains(entity))
@@ -771,8 +769,7 @@ fn bring_home(state: &mut GameState) {
 /// trade their `Position` for `Stashed`, so `enter` keeps them.
 fn stash(state: &mut GameState) {
     let left: Vec<(Entity, Position)> = state
-        .world
-        .query::<(Entity, &Position, &Item)>()
+        .select::<(Entity, &Position, &Item)>()
         .iter()
         .map(|(item, &at, _)| (item, at))
         .collect();
@@ -785,8 +782,7 @@ fn stash(state: &mut GameState) {
 /// Back at camp: stashed items lie where they were left.
 fn unstash(state: &mut GameState) {
     let stashed: Vec<(Entity, Stashed)> = state
-        .world
-        .query::<(Entity, &Stashed)>()
+        .select::<(Entity, &Stashed)>()
         .iter()
         .map(|(item, &stashed)| (item, stashed))
         .collect();
@@ -905,7 +901,6 @@ pub(crate) fn go(state: &mut GameState, dungeon: String, phase: String, dive: u3
         state.log.push(format!("The floor is empty: {err}."));
     }
 }
-
 /// `Command::Ascend` applier: back up to camp, which ends the dive; the
 /// floors below are gone. `reject_input` has checked for stairs up.
 pub(crate) fn ascend(state: &mut GameState, actor: Entity) {
@@ -960,8 +955,7 @@ pub(crate) fn to_bottom(state: &mut GameState) -> bool {
     let dive = state.dives + 1;
     go(state, key, phase, dive, floor);
     let Some(at) = state
-        .world
-        .query::<(&Position, &Made)>()
+        .select::<(&Position, &Made)>()
         .iter()
         .find(|(_, made)| guardians.contains(&made.0))
         .map(|(pos, _)| (pos.x, pos.y))
@@ -969,8 +963,7 @@ pub(crate) fn to_bottom(state: &mut GameState) -> bool {
         return false;
     };
     let taken: Vec<(i32, i32)> = state
-        .world
-        .query::<&Position>()
+        .select::<&Position>()
         .iter()
         .map(|pos| (pos.x, pos.y))
         .collect();
@@ -1004,6 +997,7 @@ pub(crate) fn start(world_seed: u64, camp: &Camp, layout: &CampLayout) -> Floor 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::base::resolve::Mutate;
     use crate::command::Command;
     use crate::entity::Timed;
     use crate::input::PlayerAction;
@@ -1013,10 +1007,10 @@ mod tests {
 
     /// A new game whose content can build floors, standing on the stairs.
     fn at_the_stairs(seed: u64) -> GameState {
-        let state = GameState::new(seed, test_blueprints()).unwrap();
+        let mut state = GameState::new(seed, test_blueprints()).unwrap();
         let stairs = stairs_down(&state);
         let player = state.player;
-        *state.world.get::<&mut Position>(player).unwrap() = Position {
+        *state.parts::<&mut Position>(player).unwrap() = Position {
             x: stairs.0,
             y: stairs.1,
         };
@@ -1107,10 +1101,10 @@ mod tests {
             .make(&mut state);
 
         state.run(Command::from(crate::verbs::Descend(player)));
-        assert!(state.world.contains(knife));
-        assert!(state.world.contains(effect));
+        assert!(state.entity(knife).is_some());
+        assert!(state.entity(effect).is_some());
         assert_eq!(crate::technique::known(state.reads(), player), [trip]);
-        assert!(!state.world.contains(stranger));
+        assert!(!state.entity(stranger).is_some());
         let wolf_at = *state.part::<Position>(wolf).unwrap();
         let player_at = player_position(&state);
         assert!(
@@ -1163,8 +1157,7 @@ mod tests {
     fn deeper_floors_hold_what_the_dungeon_adds() {
         let goblins = |state: &GameState| {
             state
-                .world
-                .query::<&crate::entity::Name>()
+                .select::<&crate::entity::Name>()
                 .iter()
                 .filter(|name| name.0 == "goblin")
                 .count()
@@ -1581,7 +1574,7 @@ mod tests {
         assert_eq!(state.place, Place::Camp);
         assert_eq!(player_position(&state), Position { x: 2, y: 1 });
         assert_eq!(crate::testkit::last_log(&state), "The fire is warm.");
-        let others = state.world.query::<&Position>().iter().count();
+        let others = state.select::<&Position>().iter().count();
         assert_eq!(others, 1, "only the player");
     }
 
@@ -1693,9 +1686,9 @@ mod tests {
         let knife = thing("knife").item().at(3, 1).make(&mut state);
         walk_to_the_entrance(&mut state);
         take_turn(&mut state, PlayerAction::Descend);
-        assert!(state.world.contains(knife));
+        assert!(state.entity(knife).is_some());
         assert!(
-            state.world.get::<&Position>(knife).is_err(),
+            state.part::<Position>(knife).is_none(),
             "nothing on a floor sees it"
         );
         let text = crate::save::to_ron(&state).unwrap();
@@ -1704,8 +1697,7 @@ mod tests {
         crate::testkit::to_stairs_up(&mut state);
         take_turn(&mut state, PlayerAction::Ascend);
         let left: Vec<(String, Position)> = state
-            .world
-            .query::<(&crate::entity::Name, &Position, &Item)>()
+            .select::<(&crate::entity::Name, &Position, &Item)>()
             .iter()
             .map(|(name, &at, _)| (name.0.clone(), at))
             .collect();
@@ -1757,8 +1749,7 @@ mod tests {
 
     fn goblins(state: &GameState) -> usize {
         state
-            .world
-            .query::<&crate::entity::Name>()
+            .select::<&crate::entity::Name>()
             .iter()
             .filter(|name| name.0 == "goblin")
             .count()
@@ -1780,7 +1771,7 @@ mod tests {
         // The dive keeps its phase all the way down.
         let stairs = stairs_down(&embers);
         let player = embers.player;
-        *embers.world.get::<&mut Position>(player).unwrap() = Position {
+        *embers.parts::<&mut Position>(player).unwrap() = Position {
             x: stairs.0,
             y: stairs.1,
         };

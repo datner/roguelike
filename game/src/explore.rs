@@ -74,13 +74,13 @@ pub(crate) fn explore_step_past(state: &mut GameState, ignored: &[Entity]) -> bo
     match next_step(state, before, ignored) {
         Ok((_, dir)) => {
             let unfound = unfound_items(state);
-            let noted = state.world.query::<&Noted>().iter().count();
+            let noted = state.select::<&Noted>().iter().count();
             // A step that got nowhere (something unseen in the way) already
             // logged why; stopping keeps it from repeating forever.
             let progressed = step(state, before, dir);
             // A sleeper first seen on this step stops the run, once, so the
             // player reads that it is asleep before it walks round.
-            if progressed && state.world.query::<&Noted>().iter().count() > noted {
+            if progressed && state.select::<&Noted>().iter().count() > noted {
                 return false;
             }
             if state.explore_items == ExploreItems::PickUp {
@@ -162,8 +162,7 @@ fn step(state: &mut GameState, before: Position, dir: Dir) -> bool {
 fn take_what_lies_here(state: &mut GameState, at: Position) -> bool {
     let lying = |state: &GameState| -> Vec<Entity> {
         state
-            .world
-            .query::<(Entity, &Position, &Item)>()
+            .select::<(Entity, &Position, &Item)>()
             .without::<&Left>()
             .iter()
             .filter(|&(_, pos, _)| *pos == at)
@@ -183,8 +182,7 @@ fn take_what_lies_here(state: &mut GameState, at: Position) -> bool {
 /// Floor items the player has not found yet.
 fn unfound_items(state: &GameState) -> usize {
     state
-        .world
-        .query::<(&Position, &Item, Option<&Found>)>()
+        .select::<(&Position, &Item, Option<&Found>)>()
         .iter()
         .filter(|(_, _, found)| found.is_none())
         .count()
@@ -223,8 +221,7 @@ fn next_step(
     // or not (a yield seen falling and a landed missile are marked found).
     let pick_up = state.explore_items == ExploreItems::PickUp;
     let unfound: Vec<(i32, i32)> = state
-        .world
-        .query::<(&Position, &Item, Option<&Found>, Option<&Left>)>()
+        .select::<(&Position, &Item, Option<&Found>, Option<&Left>)>()
         .iter()
         .filter(|(pos, _, found, left)| {
             (if pick_up {
@@ -300,13 +297,14 @@ pub(crate) fn visible_hostile(state: &GameState) -> Option<Entity> {
 
 fn visible_hostile_except(state: &GameState, ignored: &[Entity]) -> Option<Entity> {
     state
-        .world
-        .query::<(Entity, &Position)>()
+        .select::<(Entity, &Position)>()
         .without::<&Dead>()
         .iter()
         .find(|&(entity, pos)| {
             !ignored.contains(&entity)
-                && !state.world.satisfies::<&Dozing>(entity)
+                && !state
+                    .entity(entity)
+                    .is_some_and(|view| view.satisfies::<&Dozing>())
                 && flag(&state.memory.visible, pos.x, pos.y)
                 && !crate::fov::hidden_in_grass(state, *pos)
                 && side::enemies(state.reads(), state.player, entity)
@@ -459,8 +457,7 @@ struct Paths {
 /// Tiles holding a `Hazard` the player has seen (`seen` is what it knows).
 pub(crate) fn known_hazards(state: &GameState) -> Vec<(i32, i32)> {
     state
-        .world
-        .query::<(&Position, &crate::entity::Hazard)>()
+        .select::<(&Position, &crate::entity::Hazard)>()
         .iter()
         .filter(|&(pos, _)| flag(&state.memory.seen, pos.x, pos.y))
         .map(|(pos, _)| (pos.x, pos.y))
@@ -481,8 +478,7 @@ fn paths_from(state: &GameState, from: Position, quiet: bool) -> Paths {
             .any(|&(_, at, hears)| (at.x - x).abs().max((at.y - y).abs()) <= hears)
     };
     let blocked: Vec<(i32, i32)> = state
-        .world
-        .query::<(Entity, &Position, &BlocksMovement)>()
+        .select::<(Entity, &Position, &BlocksMovement)>()
         .iter()
         // A foe running away is no wall: routing around it while it slips in
         // and out of view would turn the path back and forth.
@@ -573,8 +569,16 @@ mod tests {
         let far = item(&mut state, (35, 17));
 
         explore_until_stopped(&mut state);
-        assert!(state.world.satisfies::<&Found>(near));
-        assert!(state.world.satisfies::<&Found>(far));
+        assert!(
+            state
+                .entity(near)
+                .is_some_and(|view| view.satisfies::<&Found>())
+        );
+        assert!(
+            state
+                .entity(far)
+                .is_some_and(|view| view.satisfies::<&Found>())
+        );
         assert_eq!(at(&state), (30, 15));
         // Whatever nooks the first pass left, the second takes.
         explore_until_stopped(&mut state);
@@ -613,7 +617,11 @@ mod tests {
         assert!(explore_step(&mut state));
         assert!(!explore_step(&mut state), "the arriving step stops");
         assert_eq!(at(&state), (3, 1));
-        assert!(state.world.satisfies::<&Found>(knife));
+        assert!(
+            state
+                .entity(knife)
+                .is_some_and(|view| view.satisfies::<&Found>())
+        );
         // Found now, so the next run walks past it.
         assert!(explore_step(&mut state));
     }
@@ -625,7 +633,7 @@ mod tests {
         let knife = item(&mut state, (3, 1));
         assert!(explore_step(&mut state));
         assert!(explore_step(&mut state));
-        assert!(state.world.get::<&Position>(knife).is_err());
+        assert!(state.part::<Position>(knife).is_none());
         assert_eq!(crate::view::inventory_view(&state).len(), 1);
         assert_eq!(last_log(&state), "You pick up the knife.");
     }
@@ -640,7 +648,11 @@ mod tests {
             assert!(explore_step(&mut state));
         }
         assert_eq!(at(&state), (1, 4));
-        assert!(state.world.satisfies::<&Found>(knife));
+        assert!(
+            state
+                .entity(knife)
+                .is_some_and(|view| view.satisfies::<&Found>())
+        );
     }
 
     #[test]
@@ -755,7 +767,11 @@ mod tests {
             assert!(steps < 2_000, "auto-explore did not stop");
         }
         assert!(steps > 5, "it explored");
-        assert!(state.world.satisfies::<&Dozing>(goblin));
+        assert!(
+            state
+                .entity(goblin)
+                .is_some_and(|view| view.satisfies::<&Dozing>())
+        );
     }
 
     #[test]
@@ -794,7 +810,11 @@ mod tests {
         let goblin = sleeper(&mut state, 8, 3, 3);
         assert!(!explore_step(&mut state), "first sight stops it");
         assert_eq!(last_log(&state), "The goblin is asleep.");
-        assert!(state.world.satisfies::<&Noted>(goblin));
+        assert!(
+            state
+                .entity(goblin)
+                .is_some_and(|view| view.satisfies::<&Noted>())
+        );
         let mut steps = 0;
         while explore_step(&mut state) {
             let me = player_position(&state).unwrap();
@@ -822,7 +842,7 @@ mod tests {
         let thrown = found_item(&mut state, (2, 6));
         explore_until_stopped(&mut state);
         for what in [yielded, arrow, thrown] {
-            assert!(state.world.get::<&Position>(what).is_err(), "taken");
+            assert!(state.part::<Position>(what).is_none(), "taken");
         }
         assert_eq!(crate::view::inventory_view(&state).len(), 3);
     }
@@ -833,7 +853,7 @@ mod tests {
         state.explore_items = ExploreItems::PickUp;
         let knife = found_item(&mut state, (1, 1));
         assert!(explore_step(&mut state));
-        assert!(state.world.get::<&Position>(knife).is_err());
+        assert!(state.part::<Position>(knife).is_none());
     }
 
     #[test]
@@ -848,10 +868,14 @@ mod tests {
             actor: state.player,
             item: knife,
         }));
-        assert!(state.world.satisfies::<&Left>(knife));
+        assert!(
+            state
+                .entity(knife)
+                .is_some_and(|view| view.satisfies::<&Left>())
+        );
         explore_until_stopped(&mut state);
         assert!(
-            state.world.get::<&Position>(knife).is_ok(),
+            state.part::<Position>(knife).is_some(),
             "still on the floor"
         );
     }
@@ -861,7 +885,7 @@ mod tests {
         let mut state = bare_state();
         let knife = found_item(&mut state, (4, 3));
         explore_until_stopped(&mut state);
-        assert!(state.world.get::<&Position>(knife).is_ok());
+        assert!(state.part::<Position>(knife).is_some());
     }
 
     /// The hand-built room, everything seen but where `unseen` says, nothing
@@ -968,11 +992,15 @@ mod tests {
             state.explore_items = ExploreItems::Find;
             crate::balance::floors::enter(&mut state, "Caves").unwrap();
             let creatures: Vec<Entity> = state
-                .world
-                .query::<(Entity, &Position)>()
+                .select::<(Entity, &Position)>()
                 .iter()
                 .map(|(entity, _)| entity)
-                .filter(|&entity| entity != state.player && !state.world.satisfies::<&Item>(entity))
+                .filter(|&entity| {
+                    entity != state.player
+                        && !state
+                            .entity(entity)
+                            .is_some_and(|view| view.satisfies::<&Item>())
+                })
                 .collect();
             for creature in creatures {
                 crate::holding::drop_with_holdings(&mut state, creature);
