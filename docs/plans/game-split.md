@@ -3,7 +3,7 @@ permalink: roguelike/plans/game-split
 title: game-split
 type: plan
 status: open
-open_slices: 9
+open_slices: 8
 ---
 
 # Plan: game-split
@@ -579,7 +579,7 @@ Writes: `entity`, `save`, `action`, `balance`, `testkit`, `testing`, and every f
 
 Done when: `scripts/world-uses/` is empty in every file except `save.rs`'s non-test lines (T117's block, 2026-12-20: the save is kernel by the Shape decision and moves into `base/` in 11b, which closes them; its tests convert here); no arm in `route.rs` uses `ViaVerb`; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
 
-### 11d. Ratchet `state_mut` — open (mechanical)
+### 11d. Ratchet `state_mut` — done (mechanical)
 
 Needs: 11
 Task: T120

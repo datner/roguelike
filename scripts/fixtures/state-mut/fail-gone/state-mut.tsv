@@ -1,0 +1,4 @@
+# gone.rs is listed but absent from actual.txt
+game/src/ai.rs	2
+game/src/camp.rs	1
+game/src/gone.rs	1
