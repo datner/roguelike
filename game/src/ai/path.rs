@@ -143,13 +143,13 @@ pub(crate) fn passable(state: &GameState, actor: Entity, at: Position) -> bool {
     }
     let occupied = |pos: &Position| *pos == at;
     !state
-        .world
-        .query::<(&Position, &BlocksMovement)>()
+        .select::<&Position>()
+        .with::<&BlocksMovement>()
         .iter()
-        .any(|(pos, _)| occupied(pos))
+        .any(occupied)
         && !state
-            .world
-            .query::<(&Position, &Health)>()
+            .select::<&Position>()
+            .with::<&Health>()
             .iter()
-            .any(|(pos, _)| occupied(pos))
+            .any(occupied)
 }

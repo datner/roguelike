@@ -3,7 +3,7 @@ permalink: roguelike/plans/game-split
 title: game-split
 type: plan
 status: open
-open_slices: 18
+open_slices: 17
 ---
 
 # Plan: game-split
@@ -419,7 +419,7 @@ Writes: `technique/`, `skill`, `training`, `spark` (their tests included), `scri
 - A capability the API lacks is `blocked`, never worked around (Part access).
 
 Done when: `scripts/world-uses/techniques.tsv` is empty; every verb whose rules live here routes through its own `Rules` type; nothing moved into `base/`; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
-### 9a. Piece: ai — open (development)
+### 9a. Piece: ai — done (development)
 
 Needs: 7b
 Task: T106
@@ -744,6 +744,8 @@ Findings:
 | sorts by `SpawnSeq` outside core | 0 |
 | `owners.tsv` rows whose why is an exception | 0 |
 | test lines writing parts outside testkit (`get::<&mut ..>`) | 86 |
+
+After 9a (ai, T106), same script: unbracketed arms 14, functions with 3+ `part` calls 32, `|x| x.0` closures 23, clones 0, sorts 0, exception rows 0, test lines writing parts 86 (`ai/tests.rs` is 9b's). `ai` has no verb of its own (its commands are bookkeeping), so no `Rules` type; `chased` is the one applier on `Resolve::parts` (owner row `Fleeing`, `ai/morale`); `remember`, `break_off`, `stand`, `rally`, `steady` stay on `&mut GameState` (they push commands, log and call `sleep::alarm`) until slice 12.
 
 `.world` uses outside `base/` at the start (`scripts/world-uses/`): combat 710 in 31 files, world 340 in 18, camp 310 in 18, rest 480 in 25.
 

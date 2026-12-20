@@ -34,7 +34,6 @@ use crate::ranged;
 use crate::side;
 use crate::spell;
 use crate::state::GameState;
-use crate::state::Reads;
 use crate::technique;
 
 #[cfg(test)]
@@ -229,7 +228,6 @@ fn hold_ground(state: &GameState, actor: Entity, plan: Plan) -> Plan {
 }
 
 fn branches(state: &GameState, actor: Entity) -> Plan {
-    let world = &state.world;
     let owner = state.part::<Summoned>(actor).map(|summoned| summoned.owner);
     if !state.part::<Hostile>(actor).is_some() && owner.is_none() {
         return Plan::Inert;
@@ -241,7 +239,7 @@ fn branches(state: &GameState, actor: Entity) -> Plan {
         return Plan::Inert;
     };
     // Winding up: it holds still until the blow lands.
-    if let Some(telegraph) = technique::winding_up(Reads::of(world), actor) {
+    if let Some(telegraph) = technique::winding_up(state.reads(), actor) {
         return Plan::Winding(telegraph);
     }
     // The mourner's rule, ahead of perception: unseen, a creature perceives
@@ -406,7 +404,7 @@ fn unwatched_plan(state: &GameState, actor: Entity, me: Position, unwatched: Unw
     let Some(player) = state.part::<Position>(state.player).map(|p| *p) else {
         return Plan::Wait;
     };
-    if state.world.satisfies::<&Dead>(state.player) {
+    if state.entity(state.player).is_some_and(|e| e.has::<Dead>()) {
         return Plan::Wait;
     }
     if chebyshev(me, player) == 1 {
@@ -507,7 +505,7 @@ pub(crate) fn route(state: &GameState, actor: Entity) -> Option<Command> {
 pub(crate) fn remember(state: &mut GameState, actor: Entity, at: Option<(i32, i32)>) {
     match at {
         Some(at) => {
-            let first = !state.world.satisfies::<&Quarry>(actor);
+            let first = state.part::<Quarry>(actor).is_none();
             state.give(actor, Quarry { at });
             if first {
                 crate::sleep::alarm(state, actor);
@@ -565,8 +563,7 @@ fn step_away(state: &GameState, actor: Entity, from: Position, threat: Position)
 /// reaches `enemy`. Why the shot check: cover it cannot shoot from is a hiding
 /// place, and hiding is the `hostiles` plan's.
 fn cover_step(state: &GameState, actor: Entity, me: Position, enemy: Position) -> Option<Dir> {
-    let world = &state.world;
-    let shots: Vec<technique::Ready> = technique::known(Reads::of(world), actor)
+    let shots: Vec<technique::Ready> = technique::known(state.reads(), actor)
         .into_iter()
         .filter_map(|known| technique::ready(state, actor, known).ok())
         .filter(|ready| ready.loose)
@@ -579,7 +576,7 @@ fn cover_step(state: &GameState, actor: Entity, me: Position, enemy: Position) -
         .with::<&Health>()
         .without::<&Dead>()
         .iter()
-        .filter(|&(other, _)| other != actor && side::enemies(Reads::of(world), actor, other))
+        .filter(|&(other, _)| other != actor && side::enemies(state.reads(), actor, other))
         .map(|(_, pos)| *pos)
         .collect();
     Dir::ALL.into_iter().find(|dir| {
@@ -602,9 +599,8 @@ fn cover_step(state: &GameState, actor: Entity, me: Position, enemy: Position) -
 /// or a summoning with room to call: the same checks and footprint the
 /// cast uses, placement on a clone of the spell stream.
 fn spell_at(state: &GameState, actor: Entity, enemy: Entity, at: Position) -> Option<Entity> {
-    let world = &state.world;
     let target = (at.x, at.y);
-    holding::attached(Reads::of(world), actor)
+    holding::attached(state.reads(), actor)
         .into_iter()
         .filter(|&spell| state.part::<Spell>(spell).is_some())
         .find(|&spell| {
@@ -622,7 +618,7 @@ fn spell_at(state: &GameState, actor: Entity, enemy: Entity, at: Position) -> Op
                 && footprint
                     .caught
                     .iter()
-                    .all(|&caught| side::enemies(Reads::of(world), actor, caught));
+                    .all(|&caught| side::enemies(state.reads(), actor, caught));
             hits || (ready.summon.is_some() && !footprint.placed.is_empty())
         })
 }
@@ -632,11 +628,10 @@ fn spell_at(state: &GameState, actor: Entity, enemy: Entity, at: Position) -> Op
 /// at `enemy` now and that would strike it and none of `actor`'s own side:
 /// the same checks and footprint the performance uses. None: `plan` bumps.
 fn technique_at(state: &GameState, actor: Entity, enemy: Entity, at: Position) -> Option<Entity> {
-    let world = &state.world;
     let target = (at.x, at.y);
-    let open = crate::effect::is_open(Reads::of(world), enemy, state.now);
+    let open = crate::effect::is_open(state.reads(), enemy, state.now);
     let mut best: Option<(i32, Entity)> = None;
-    for known in technique::known(Reads::of(world), actor) {
+    for known in technique::known(state.reads(), actor) {
         let Ok(ready) = technique::ready(state, actor, known) else {
             continue;
         };
@@ -645,7 +640,7 @@ fn technique_at(state: &GameState, actor: Entity, enemy: Entity, at: Position) -
                 && footprint
                     .targets
                     .iter()
-                    .all(|&struck| side::enemies(Reads::of(world), actor, struck))
+                    .all(|&struck| side::enemies(state.reads(), actor, struck))
         });
         if !fits {
             continue;
@@ -713,9 +708,8 @@ pub(crate) fn register(registry: &mut crate::event::EventRegistry) {
 /// wields, or cast a spell it holds. A shove opens range for it, and a
 /// shove never opens range for nothing (the `ranged` plan reuses this).
 pub(crate) fn ranged_foe(state: &GameState, foe: Entity) -> bool {
-    let world = &state.world;
     crate::ranged::ready_fire(state, foe).is_ok()
-        || holding::attached(Reads::of(world), foe)
+        || holding::attached(state.reads(), foe)
             .into_iter()
             .filter(|&spell| state.part::<Spell>(spell).is_some())
             .any(|spell| spell::ready_cast(state, foe, spell).is_ok())
@@ -723,13 +717,12 @@ pub(crate) fn ranged_foe(state: &GameState, foe: Entity) -> bool {
 
 /// The living creatures on `actor`'s side, `actor` aside, with where they stand.
 fn fellows(state: &GameState, actor: Entity) -> Vec<(Entity, Position)> {
-    let world = &state.world;
     state
         .select::<(Entity, &Position)>()
         .with::<&Health>()
         .without::<&Dead>()
         .iter()
-        .filter(|&(other, _)| other != actor && !side::enemies(Reads::of(world), actor, other))
+        .filter(|&(other, _)| other != actor && !side::enemies(state.reads(), actor, other))
         .map(|(other, at)| (other, *at))
         .collect()
 }
@@ -750,7 +743,6 @@ fn open_around(state: &GameState, at: (i32, i32)) -> usize {
 /// in view of its side 1 (not against a ranged foe); else -1, since across
 /// open floor a shove only opens range.
 fn shove_worth(state: &GameState, actor: Entity, foe: Entity, tiles: i32) -> i32 {
-    let world = &state.world;
     let Some(landing) = technique::shove_landing(state, actor, foe, tiles) else {
         return -1;
     };
@@ -759,7 +751,7 @@ fn shove_worth(state: &GameState, actor: Entity, foe: Entity, tiles: i32) -> i32
     }
     let side = fellows(state, actor);
     let struck = side.iter().map(|&(who, _)| who).chain([actor]).any(|who| {
-        technique::winding_up(Reads::of(world), who)
+        technique::winding_up(state.reads(), who)
             .and_then(|telegraph| state.part::<Telegraph>(telegraph))
             .is_some_and(|telegraph| telegraph.tiles.contains(&landing.at))
     });

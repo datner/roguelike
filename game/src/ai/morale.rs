@@ -3,6 +3,7 @@ use hecs::Entity;
 use super::path::reach;
 use super::sight::{in_view, nearest_enemy};
 use super::{chebyshev, step_away};
+use crate::base::resolve::Resolve;
 use crate::command::Command;
 use crate::entity::{
     Dead, Desperate, Dozing, EffectTarget, Fleeing, Health, Hostile, Morale, Position, Quarry,
@@ -12,7 +13,6 @@ use crate::grammar::Subject;
 use crate::side;
 use crate::sleep::RALLY_RADIUS;
 use crate::state::GameState;
-use crate::state::Reads;
 use crate::verbs::ApplyEffect;
 
 /// Below its morale: hurt past the point where it would rather not fight. A
@@ -49,20 +49,19 @@ pub(super) fn threat_of(state: &GameState, actor: Entity, me: Position) -> Optio
 /// only if it is nearer the fleer than the threat is, so it never runs past
 /// the threat to reach them. Ties go to the earlier `SpawnSeq`.
 pub(super) fn rally_target(state: &GameState, actor: Entity, me: Position) -> Option<(i32, i32)> {
-    let world = &state.world;
     if !state.part::<Rallies>(actor).is_some() {
         return None;
     }
     let gap = chebyshev(me, threat_of(state, actor, me)?);
     let reach = reach(state, actor, me);
-    let side = side::side(Reads::of(world), actor);
+    let side = side::side(state.reads(), actor);
     state
         .select::<(Entity, &Position, &SpawnSeq)>()
         .with::<&Health>()
         .without::<&Dead>()
         .without::<&Fleeing>()
         .iter()
-        .filter(|&(other, _, _)| other != actor && side::side(Reads::of(world), other) == side)
+        .filter(|&(other, _, _)| other != actor && side::side(state.reads(), other) == side)
         .filter_map(|(_, at, seq)| {
             let walk = *reach.dist.get(at.x, at.y)?;
             (walk > 0 && walk <= RALLY_RADIUS && chebyshev(me, *at) < gap)
@@ -79,7 +78,7 @@ pub(super) fn fleeing(state: &GameState, actor: Entity) -> bool {
     match morale(state, actor) {
         Some(Command::Break(_)) => !cornered(state, actor),
         Some(Command::Steady(_) | Command::Stand(_) | Command::Rally(_)) => false,
-        _ => state.world.satisfies::<&Fleeing>(actor),
+        _ => state.part::<Fleeing>(actor).is_some(),
     }
 }
 
@@ -155,8 +154,7 @@ pub(crate) fn stand(state: &mut GameState, actor: Entity) {
     state.give(actor, Steadied);
     let now = state.now;
     let standing = state
-        .world
-        .query::<(&EffectTarget, &Timed)>()
+        .select::<(&EffectTarget, &Timed)>()
         .with::<&Desperate>()
         .iter()
         .any(|(target, timed)| target.0 == actor && timed.is_active(now));
@@ -200,8 +198,8 @@ pub(crate) fn rally(state: &mut GameState, actor: Entity) {
     let Some(at) = quarry else {
         return;
     };
-    let world = &state.world;
-    let side = side::side(Reads::of(world), actor);
+
+    let side = side::side(state.reads(), actor);
     let mut allies: Vec<(SpawnSeq, Entity)> = state
         .select::<(Entity, &Position, &SpawnSeq)>()
         .with::<&Health>()
@@ -212,7 +210,7 @@ pub(crate) fn rally(state: &mut GameState, actor: Entity) {
         .filter(|&(other, pos, _)| {
             other != actor
                 && chebyshev(me, *pos) <= crate::sleep::ALARM_RADIUS
-                && side::side(Reads::of(world), other) == side
+                && side::side(state.reads(), other) == side
         })
         .map(|(other, _, seq)| (*seq, other))
         .collect();
@@ -226,9 +224,9 @@ pub(crate) fn rally(state: &mut GameState, actor: Entity) {
 }
 
 /// `Command::Chased` applier: `actor` saw an enemy just now.
-pub(crate) fn chased(state: &mut GameState, actor: Entity) {
-    let now = state.now;
-    if let Ok(mut fleeing) = state.world.get::<&mut Fleeing>(actor) {
+pub(crate) fn chased(r: &mut Resolve<'_>, actor: Entity) {
+    let now = r.state().now;
+    if let Some(fleeing) = r.parts::<&mut Fleeing>(actor) {
         fleeing.chased = now;
     }
 }

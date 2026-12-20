@@ -83,7 +83,6 @@ pub struct Sighted {
 /// (summons and allies show none). Reads only; the spell stream is cloned for
 /// placement as `spell_at` does.
 pub(crate) fn intent(state: &GameState, actor: Entity) -> Option<Intent> {
-    let world = &state.world;
     if !state.part::<Hostile>(actor).is_some() {
         return None;
     }
@@ -125,28 +124,28 @@ pub(crate) fn intent(state: &GameState, actor: Entity) -> Option<Intent> {
         Plan::Winding(telegraph) => Intent {
             name: state
                 .part::<crate::entity::Telegraph>(telegraph)
-                .map(|telegraph| technique::name(Reads::of(world), telegraph.technique)),
+                .map(|telegraph| technique::name(state.reads(), telegraph.technique)),
             ..plain(IntentKind::WindingUp)
         },
         Plan::Bump(_, foe) => Intent {
-            target: Some(Subject::of(Reads::of(world), foe)),
+            target: Some(Subject::of(state.reads(), foe)),
             ..plain(IntentKind::Strikes)
         },
         Plan::Cast { spell, at, foe } => Intent {
-            target: Some(Subject::of(Reads::of(world), foe)),
-            name: Some(spell::name(Reads::of(world), spell)),
+            target: Some(Subject::of(state.reads(), foe)),
+            name: Some(spell::name(state.reads(), spell)),
             tiles: spell_tiles(state, actor, spell, at),
             ..plain(IntentKind::Spell)
         },
         Plan::Perform { technique, at, foe } => Intent {
-            target: Some(Subject::of(Reads::of(world), foe)),
-            name: Some(technique::name(Reads::of(world), technique)),
-            verb: technique_verb(Reads::of(world), actor, technique),
+            target: Some(Subject::of(state.reads(), foe)),
+            name: Some(technique::name(state.reads(), technique)),
+            verb: technique_verb(state.reads(), actor, technique),
             tiles: technique_tiles(state, actor, technique, at),
             ..plain(IntentKind::Technique)
         },
         Plan::Draw { technique, at, foe } => Intent {
-            target: Some(Subject::of(Reads::of(world), foe)),
+            target: Some(Subject::of(state.reads(), foe)),
             tiles: technique_tiles(state, actor, technique, at),
             ..plain(IntentKind::Drawing)
         },
@@ -210,7 +209,6 @@ pub fn intents(state: &GameState) -> Vec<Sighted> {
 
 /// `intents` with the creature each belongs to.
 pub(crate) fn sighted(state: &GameState) -> Vec<(Entity, Sighted)> {
-    let world = &state.world;
     let Some(player) = state.part::<Position>(state.player).map(|p| *p) else {
         return Vec::new();
     };
@@ -230,7 +228,7 @@ pub(crate) fn sighted(state: &GameState) -> Vec<(Entity, Sighted)> {
     seen.into_iter()
         .filter_map(|(_, _, entity, pos)| {
             let sighted = Sighted {
-                who: Subject::of(Reads::of(world), entity),
+                who: Subject::of(state.reads(), entity),
                 at: (pos.x, pos.y),
                 intent: intent(state, entity)?,
             };

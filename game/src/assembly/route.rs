@@ -163,7 +163,7 @@ fn apply_bookkeeping(r: &mut Resolve<'_>, command: Command) {
         Command::Break(actor) => crate::ai::break_off(state, actor),
         Command::Stand(actor) => crate::ai::stand(state, actor),
         Command::Rally(actor) => crate::ai::rally(state, actor),
-        Command::Chased(actor) => crate::ai::chased(state, actor),
+        Command::Chased(actor) => crate::ai::chased(r, actor),
         Command::Steady(actor) => crate::ai::steady(state, actor),
         Command::SetRoute { actor, to } => {
             state.give(actor, crate::entity::Route { to });

@@ -7,7 +7,6 @@ use crate::map::Tile;
 use crate::ranged::line;
 use crate::side;
 use crate::state::GameState;
-use crate::state::Reads;
 
 /// Where the nearest living enemy `actor` perceives stands.
 pub(super) fn nearest_enemy(
@@ -15,13 +14,12 @@ pub(super) fn nearest_enemy(
     actor: Entity,
     me: Position,
 ) -> Option<(Entity, Position)> {
-    let world = &state.world;
-    let candidates: Vec<(Entity, Position, SpawnSeq)> = world
-        .query::<(Entity, &Position, &SpawnSeq)>()
+    let candidates: Vec<(Entity, Position, SpawnSeq)> = state
+        .select::<(Entity, &Position, &SpawnSeq)>()
         .with::<&Health>()
         .without::<&Dead>()
         .iter()
-        .filter(|&(other, _, _)| other != actor && side::enemies(Reads::of(world), actor, other))
+        .filter(|&(other, _, _)| other != actor && side::enemies(state.reads(), actor, other))
         .map(|(other, pos, seq)| (other, *pos, *seq))
         .collect();
     candidates

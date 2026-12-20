@@ -9,7 +9,6 @@ use crate::entity::{Dead, Dozing, Glimpse, Health, Hostile, Position, Quarry, Re
 use crate::fov;
 use crate::side;
 use crate::state::GameState;
-use crate::state::Reads;
 
 /// How many creatures go to a glimpse at a time, the nearest by path (ties on
 /// `SpawnSeq`); the rest keep to what they were doing. [Claude] draft
@@ -24,7 +23,6 @@ pub(super) fn glimpsed(
     actor: Entity,
     me: Position,
 ) -> Option<(Reaction, Position)> {
-    let world = &state.world;
     let glimpse = *state.part::<Glimpse>(actor)?;
     if glimpse.react == Reaction::Ignore
         || !state.part::<Hostile>(actor).is_some()
@@ -36,12 +34,12 @@ pub(super) fn glimpsed(
     if glimpse.kin_lights
         && fellows(state, actor)
             .into_iter()
-            .any(|(kin, _)| fov::held(Reads::of(world), kin).is_some())
+            .any(|(kin, _)| fov::held(state.reads(), kin).is_some())
     {
         return None;
     }
     let sight = state.sight();
-    let far = fov::eyes(Reads::of(world), actor).far;
+    let far = fov::eyes(state.reads(), actor).far;
     state
         .select::<(Entity, &Position, &SpawnSeq)>()
         .with::<&Health>()
@@ -49,7 +47,7 @@ pub(super) fn glimpsed(
         .iter()
         .filter(|&(other, &at, _)| {
             other != actor
-                && side::enemies(Reads::of(world), actor, other)
+                && side::enemies(state.reads(), actor, other)
                 && sight.lit.get(at.x, at.y) == Some(&true)
                 && fov::within(me, at, far)
                 && !fov::in_grass_beyond(sight.map, at, Some(me))
