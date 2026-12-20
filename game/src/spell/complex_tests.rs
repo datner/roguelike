@@ -26,7 +26,7 @@ fn with_spell(spell: crate::spawn::Spawn) -> (GameState, Entity) {
     let mut state = bare_state();
     see_everything(&mut state);
     let player = state.player;
-    let _ = state.world.insert_one(
+    state.give(
         player,
         CooldownCasting {
             school: School::Pyromancy,
@@ -83,8 +83,7 @@ fn rune_spell() -> crate::spawn::Spawn {
 
 fn rune(state: &GameState) -> Entity {
     state
-        .world
-        .query::<(Entity, &Blast)>()
+        .select::<(Entity, &Blast)>()
         .iter()
         .map(|(entity, _)| entity)
         .next()
@@ -100,11 +99,11 @@ fn a_delayed_spell_leaves_a_rune_that_bursts_on_who_is_there_then() {
     let rune = rune(&state);
     assert_eq!(ranged::position(&state, rune), Some((5, 1)));
 
-    let _ = state.world.insert_one(early, Position { x: 9, y: 9 });
+    state.give(early, Position { x: 9, y: 9 });
     let late = creature(&mut state, (6, 1), true);
     state.now = state.now.after(300);
     state.run(Command::from(crate::verbs::ExpireEffect(rune)));
-    assert!(!state.world.contains(rune));
+    assert!(!state.entity(rune).is_some());
     assert_eq!((health(&state, early), health(&state, late)), (10, 6));
 }
 
@@ -120,7 +119,7 @@ fn a_rune_waits_for_its_timestamps_and_can_be_delayed() {
     }));
     state.now = state.now.after(300);
     state.run(Command::from(crate::verbs::ExpireEffect(rune)));
-    assert!(state.world.contains(rune), "not due yet");
+    assert!(state.entity(rune).is_some(), "not due yet");
     assert_eq!(health(&state, victim), 10);
     state.now = state.now.after(200);
     state.run(Command::from(crate::verbs::ExpireEffect(rune)));

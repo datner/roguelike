@@ -1,7 +1,8 @@
 use hecs::Entity;
 
-use crate::action::{Action, ActionId, Asked, Cause, How, On, Reach, Verb};
+use crate::action::{Action, ActionId, Asked, Cause, How, On, Reach, Rules, Verb};
 use crate::area;
+use crate::base::resolve::Resolve;
 use crate::cell::Rgb;
 use crate::combat::Dice;
 use crate::effect;
@@ -14,6 +15,7 @@ use crate::grammar::Subject;
 use crate::map::Tile;
 use crate::means::{Means, MeansId};
 use crate::ranged::{self, Trail};
+use crate::reason::ReasonId;
 use crate::spawn::Spawn;
 use crate::state::{GameState, Reads};
 use crate::strike::Strike;
@@ -149,7 +151,7 @@ pub(super) fn lay_rune(
 /// with no cause (ADR 0037), since the cast that laid it is long over.
 pub(crate) fn detonate(state: &mut GameState, caster: Entity, at: (i32, i32), blast: Blast) {
     let rune = true;
-    crate::command::bracket_via(
+    crate::command::bracket_with::<_, BurstRules>(
         state,
         Burst {
             caster,
@@ -176,7 +178,7 @@ pub(crate) fn shatter(
         blast,
         rune: false,
     };
-    crate::command::bracket_via(state, burst, Some(Cause::Consequence(cause)));
+    crate::command::bracket_with::<_, BurstRules>(state, burst, Some(Cause::Consequence(cause)));
 }
 
 /// What a `Shatters` item bursts into: its own `SpellDamage` over its `Area`,
@@ -252,9 +254,41 @@ impl Verb for Burst {
     }
 
     fn ask(&self, _state: &GameState) {}
+}
 
-    fn act(self, state: &mut GameState, action: &Action, _asked: Asked<()>) {
-        burst(state, action, self);
+/// `Burst`'s rules: the Consider is the verb's own, the Do is here.
+pub(crate) struct BurstRules;
+
+impl Rules<Burst> for BurstRules {
+    fn on(verb: &Burst, state: &GameState) -> On {
+        verb.on(state)
+    }
+    fn how(verb: &Burst, state: &GameState) -> How {
+        verb.how(state)
+    }
+    fn cost(verb: &Burst, state: &GameState) -> Option<i64> {
+        verb.cost(state)
+    }
+    fn ask(_verb: &Burst, _state: &GameState) {}
+    fn settle(_verb: &Burst, _state: &GameState, _ask: ()) {}
+    fn unreachable(
+        _verb: &Burst,
+        _state: &GameState,
+        _action: &Action,
+        _ask: &(),
+    ) -> Option<ReasonId> {
+        None
+    }
+    fn provokes(
+        _verb: &Burst,
+        _state: &GameState,
+        _ask: &(),
+    ) -> Option<crate::opportunity::Provoked> {
+        None
+    }
+
+    fn act(verb: Burst, r: &mut Resolve<'_>, action: &Action, _asked: Asked<()>) {
+        burst(r.state_mut(), action, verb);
     }
 }
 

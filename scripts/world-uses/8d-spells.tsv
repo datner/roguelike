@@ -1,6 +1,1 @@
 # file	count: .world uses outside game/src/base/ for piece 8d-spells; lower a count as uses go, delete a line at 0 (units.sh)
-game/src/spell/complex_tests.rs	5
-game/src/spell/footprint.rs	1
-game/src/spell/paying_tests.rs	10
-game/src/spell/ready.rs	2
-game/src/spell/tests.rs	36

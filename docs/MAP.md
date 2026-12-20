@@ -125,10 +125,10 @@ Layer 9: over budget: cut by game-split
 - [module] `game/src/spark.rs` (~400) — What a spark brings (docs/plans/sparks.md, Decisions): a spark entry is a grant and its requirements, listed per domain in `data/sparks.ron` and on the `Sparks` part of creatures, items, styles and spells. A grant goes through discovery's granting, so a technique or style arrives exactly as a discovered one does.
 - [module] `game/src/spawn.rs` (~100) — `Spawn`: what to create and where it goes, handed to `GameState::spawn`, the only way entities are made (ADR 0008). Placement and holding are described here once instead of patched on after each spawn.
 - [module] `game/src/spell/complex_tests.rs` (~300) — (no module doc).
-- [module] `game/src/spell/effect.rs` (~300) — (no module doc).
+- [module] `game/src/spell/effect.rs` (~400) — (no module doc).
 - [module] `game/src/spell/footprint.rs` (~300) — (no module doc).
 - [module] `game/src/spell/handlers.rs` (~200) — (no module doc).
-- [module] `game/src/spell/mod.rs` (~400) — Spells (ADR 0014): what makes a cast possible and what it costs lives in the caster's disciplines, what it does lives in the spell. A cast is the `Cast` verb (ADR 0037): a discipline claims, prices or refuses it in `Consider<Cast>`, and `Pay` takes that price, so a discipline is a part with a handler and `cast` never learns which resources exist.
+- [module] `game/src/spell/mod.rs` (~500) — Spells (ADR 0014): what makes a cast possible and what it costs lives in the caster's disciplines, what it does lives in the spell. A cast is the `Cast` verb (ADR 0037): a discipline claims, prices or refuses it in `Consider<Cast>`, and `Pay` takes that price, so a discipline is a part with a handler and `cast` never learns which resources exist.
 - [module] `game/src/spell/paying_tests.rs` (~300) — (no module doc).
 - [module] `game/src/spell/ready.rs` (~200) — (no module doc).
 - [module] `game/src/spell/resources.rs` (~100) — (no module doc).

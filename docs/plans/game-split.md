@@ -405,7 +405,7 @@ Writes: `effect`, `style` (their tests included), `scripts/world-uses/effects.ts
 - A capability the API lacks is `blocked`, never worked around (Part access).
 
 Done when: `scripts/world-uses/effects.tsv` is empty; every verb whose rules live here routes through its own `Rules` type; nothing moved into `base/`; `cargo test -p game` passes with the same count; `scripts/check.sh --changed` is green; the slice is marked done and committed.
-### 8d. Piece: spells — open (development)
+### 8d. Piece: spells — done (development)
 
 Needs: 7c
 Task: T104
@@ -774,6 +774,8 @@ After 9a (ai, T106), same script: unbracketed arms 14, functions with 3+ `part` 
 After 10a (camp, T115), same script: unbracketed arms 17, functions with 3+ `part` calls 32, `|x| x.0` closures 22, clones 0, sorts 0, exception rows 0, test lines writing parts 80. The 67 `.world` uses were reads and test setup, all on `Reads` (`part`, `entity`, `select`) and `give`; `Craft` and `Salvage` route through `CraftRules` and `SalvageRules`. Their `act` still calls the free `craft`/`salvage` on `r.state_mut()`: both spawn, train skills, fire hints and log through helpers of other pieces (`skill::grow`, `hint::fire`, `holding`, `Spawn`) that take `&mut GameState` until slice 12, so no rule here could write through `Resolve::parts` yet; no owner row added. `Forfeit`, `laid`, `legacy`, `origin`, `discovery` have no other verb. Counts: `cargo test -p game` 1340 passed (unchanged).
 
 After 8a (strikes, T114), same script: unbracketed arms 15, functions with 3+ `part` calls 32, `|x| x.0` closures 22, clones 0, sorts 0, exception rows 0, test lines writing parts 78 (before: 18, 32, 22, 0, 0, 0, 78 on `main` at 9a). `StrikeRules`, `DamageRules` and `FreeBlowRules` route their arms; `health::take` and `hurt` take `&mut Resolve` (`take` pushes `Die` through it, `hurt` writes `Wounds` through a derived shape). Their Do's still call `state_mut()` for `fx`, `sleep`, `effect`, `skill`, `telling` and `strike::run`'s nested bracket, which other pieces (8c, 8e, 10b) or slice 12 convert; `Damage` writes `last_hurt` and the log through `beside`. The two `ViaVerb` helpers `strike::run` and callers elsewhere use the new `bracket_with::<V, R>`.
+
+After 8d (spells, T104), same script: unbracketed arms 22 (the script's count, before 8d: 22), functions with 3+ `part` calls 32, `|x| x.0` closures 22, clones 0, sorts 0, exception rows 0, test lines writing parts 71. `CastRules`, `PayRules` and `BurstRules` route their arms (`Burst` through `bracket_with` where `detonate` and `shatter` run it); the spell module's 54 `.world` uses are gone (reads through `reads()`/`part`/`entity`/`select`, tests through `give`, `give_all`, `forget`). Their Do's keep `state_mut()` for the `spell` rng clone, `fx`, `log`, `map`, `skill::train`, `lore`, `effect` and the nested `strike::run`, which pieces 8c, 8e and 10b or slice 12 convert; no owner row was needed (no part is written by a rule here that has no owner).
 
 `.world` uses outside `base/` at the start (`scripts/world-uses/`): combat 710 in 31 files, world 340 in 18, camp 310 in 18, rest 480 in 25.
 

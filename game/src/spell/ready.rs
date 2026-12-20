@@ -103,15 +103,15 @@ pub(crate) fn inspect_cast(
     actor: Entity,
     spell: Entity,
 ) -> Result<(Ready, Option<String>), String> {
-    let world = &state.world;
-    if !knows(Reads::of(world), actor, spell) {
+    let reads = state.reads();
+    if !knows(reads, actor, spell) {
         return Err("You don't know that spell.".to_string());
     }
     // No part asks where a cast is aimed: its own tile stands in.
     let at = ranged::position(state, actor).unwrap_or_default();
     let asked = crate::action::preview(state, Cast { actor, spell, at });
     let blocked = asked.refused.map(|why| {
-        let with = name(Reads::of(world), spell);
+        let with = name(reads, spell);
         state.blueprints.reasons().words(why.reason, &with, "")
     });
     Ok((ready_from(state, actor, spell, asked.ask), blocked))
@@ -133,19 +133,17 @@ pub(super) fn ready_from(
     spell: Entity,
     casting: Casting,
 ) -> Ready {
-    let world = &state.world;
+    let reads = state.reads();
     // Skill steadies the cast and strengthens it, as it does a blow.
-    let skills = skill::cast(Reads::of(world), state.blueprints.skills(), spell);
-    let level = skill::effective(Reads::of(world), state.blueprints.skills(), actor, &skills);
+    let skills = skill::cast(reads, state.blueprints.skills(), spell);
+    let level = skill::effective(reads, state.blueprints.skills(), actor, &skills);
     Ready {
         range: casting.range,
-        strike: strike(Reads::of(world), actor, spell, casting.stat, casting.damage).map(
-            |mut strike| {
-                strike.level = level;
-                strike.bonus += skill::damage_bonus(level);
-                strike
-            },
-        ),
+        strike: strike(reads, actor, spell, casting.stat, casting.damage).map(|mut strike| {
+            strike.level = level;
+            strike.bonus += skill::damage_bonus(level);
+            strike
+        }),
         summon: state.part::<Summon>(spell).map(|summon| *summon),
         chain: state.part::<Chain>(spell).map(|chain| *chain),
         delay: state.part::<Delay>(spell).map(|delay| *delay),
@@ -157,7 +155,7 @@ pub(super) fn ready_from(
             level
                 + match casting.way {
                     Some(Way::Scroll) => {
-                        discipline_level(Reads::of(world), &state.blueprints, actor, Way::Scroll)
+                        discipline_level(reads, &state.blueprints, actor, Way::Scroll)
                     }
                     _ => 0,
                 },

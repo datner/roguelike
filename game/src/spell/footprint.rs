@@ -120,13 +120,12 @@ fn jump(
     caught: &mut Vec<Entity>,
     path: &mut Vec<(i32, i32)>,
 ) {
-    let world = &state.world;
     let creatures: Vec<(Entity, (i32, i32), SpawnSeq)> = state
         .select::<(Entity, &Position, &SpawnSeq)>()
         .with::<&Health>()
         .without::<&Dead>()
         .iter()
-        .filter(|&(other, _, _)| other != actor && side::enemies(Reads::of(world), actor, other))
+        .filter(|&(other, _, _)| other != actor && side::enemies(state.reads(), actor, other))
         .map(|(other, pos, seq)| (other, (pos.x, pos.y), *seq))
         .collect();
     for _ in 0..chain.jumps {

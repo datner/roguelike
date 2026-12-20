@@ -108,8 +108,12 @@ fn route(state: &mut GameState, command: Command) {
         Command::Regenerate(verb, cause) => bracket_via(state, verb, cause),
         Command::LastOut(verb, cause) => bracket_via(state, verb, cause),
         Command::Wake(verb, cause) => bracket_via(state, verb, cause),
-        Command::Cast(verb, cause) => bracket_via(state, verb, cause),
-        Command::Pay(verb, cause) => bracket_via(state, verb, cause),
+        Command::Cast(verb, cause) => {
+            bracket_with::<_, crate::spell::CastRules>(state, verb, cause);
+        }
+        Command::Pay(verb, cause) => {
+            bracket_with::<_, crate::spell::PayRules>(state, verb, cause);
+        }
         Command::Perform(verb, cause) => bracket_via(state, verb, cause),
         Command::FreeBlow(verb, cause) => {
             bracket_with::<_, crate::opportunity::FreeBlowRules>(state, verb, cause);

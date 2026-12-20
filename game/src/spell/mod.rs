@@ -7,7 +7,8 @@
 use hecs::Entity;
 use rand::RngExt;
 
-use crate::action::{Action, Asked, How, On, Reach, Verb};
+use crate::action::{Action, Asked, How, On, Reach, Rules, Verb};
+use crate::base::resolve::Resolve;
 use crate::cell::Rgb;
 use crate::command::{Command, DamageCause};
 use crate::damage::Damage;
@@ -224,10 +225,46 @@ impl Verb for Cast {
         let ready = ready_from(state, self.actor, self.spell, ask.clone());
         is_missile(&ready).then_some(crate::opportunity::Provoked::Shot)
     }
+}
 
-    fn act(self, state: &mut GameState, action: &Action, asked: Asked<Casting>) {
-        let ready = ready_from(state, self.actor, self.spell, asked.ask);
-        cast(state, action, self, ready);
+/// `Cast`'s rules: the Consider is the verb's own, the Do is here.
+pub(crate) struct CastRules;
+
+impl Rules<Cast> for CastRules {
+    fn on(verb: &Cast, state: &GameState) -> On {
+        verb.on(state)
+    }
+    fn how(verb: &Cast, state: &GameState) -> How {
+        verb.how(state)
+    }
+    fn cost(verb: &Cast, state: &GameState) -> Option<i64> {
+        verb.cost(state)
+    }
+    fn ask(verb: &Cast, state: &GameState) -> Casting {
+        verb.ask(state)
+    }
+    fn settle(_verb: &Cast, _state: &GameState, ask: Casting) -> Casting {
+        ask
+    }
+    fn unreachable(
+        verb: &Cast,
+        state: &GameState,
+        action: &Action,
+        ask: &Casting,
+    ) -> Option<ReasonId> {
+        verb.unreachable(state, action, ask)
+    }
+    fn provokes(
+        verb: &Cast,
+        state: &GameState,
+        ask: &Casting,
+    ) -> Option<crate::opportunity::Provoked> {
+        verb.provokes(state, ask)
+    }
+
+    fn act(verb: Cast, r: &mut Resolve<'_>, action: &Action, asked: Asked<Casting>) {
+        let ready = ready_from(r.state(), verb.actor, verb.spell, asked.ask);
+        cast(r.state_mut(), action, verb, ready);
     }
 }
 
@@ -279,13 +316,45 @@ impl Verb for Pay {
     }
 
     fn ask(&self, _state: &GameState) {}
+}
 
-    fn act(self, state: &mut GameState, _action: &Action, _asked: Asked<()>) {
+/// `Pay`'s rules: the Consider is the verb's own, the Do is here.
+pub(crate) struct PayRules;
+
+impl Rules<Pay> for PayRules {
+    fn on(verb: &Pay, state: &GameState) -> On {
+        verb.on(state)
+    }
+    fn how(verb: &Pay, state: &GameState) -> How {
+        verb.how(state)
+    }
+    fn cost(verb: &Pay, state: &GameState) -> Option<i64> {
+        verb.cost(state)
+    }
+    fn ask(_verb: &Pay, _state: &GameState) {}
+    fn settle(_verb: &Pay, _state: &GameState, _ask: ()) {}
+    fn unreachable(
+        _verb: &Pay,
+        _state: &GameState,
+        _action: &Action,
+        _ask: &(),
+    ) -> Option<ReasonId> {
+        None
+    }
+    fn provokes(
+        _verb: &Pay,
+        _state: &GameState,
+        _ask: &(),
+    ) -> Option<crate::opportunity::Provoked> {
+        None
+    }
+
+    fn act(verb: Pay, r: &mut Resolve<'_>, _action: &Action, _asked: Asked<()>) {
         let Pay {
             caster,
             spell,
             price,
-        } = self;
+        } = verb;
         let command = match price {
             Price::Recharge(duration) => Command::from(Recharge { spell, duration }),
             Price::Mana(amount) => SpendMana { caster, amount }.into(),
@@ -305,7 +374,7 @@ impl Verb for Pay {
             }
             .into(),
         };
-        state.commands.push_back(command);
+        r.push(command);
     }
 }
 
