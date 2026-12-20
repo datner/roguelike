@@ -11,6 +11,7 @@ use hecs::Entity;
 
 use crate::action::Consider;
 use crate::ai;
+use crate::base::resolve::{Mutate, Resolve};
 use crate::command::Command;
 use crate::entity::{Dead, Dozing, Fleeing, Health, Noted, Position, Sleeps, SpawnSeq};
 use crate::event::EventRegistry;
@@ -78,38 +79,37 @@ pub(crate) fn stir(state: &GameState, actor: Entity) -> Option<Command> {
 /// Something aimed at `target` has resolved (a blow, hit or miss, a shot, a
 /// shove, damage, an effect): if it sleeps, it wakes. Only ever from the real
 /// resolution, never from odds or previews.
-pub(crate) fn harmed(state: &mut GameState, target: Entity) {
-    if state
+pub(crate) fn harmed(state: &GameState, target: Entity) -> Option<Command> {
+    state
         .entity(target)
         .is_some_and(|view| view.has::<Dozing>())
-    {
-        state.commands.push_back(
+        .then(|| {
             Wake {
                 actor: target,
                 harmed: true,
             }
-            .into(),
-        );
-    }
+            .into()
+        })
 }
 
 // `Wake`'s rules: free, and it acts on itself.
 crate::action::rules_with_act!(WakeRules for crate::verbs::Wake, |verb, r, _action| {
-    wake(r.state_mut(), verb.actor, verb.harmed);
+    wake(r, verb.actor, verb.harmed);
 });
 
 /// `Command::Wake` applier. Woken by harm it starts `OffBalance`, so the
 /// second blow keeps the edge the first had.
-pub(crate) fn wake(state: &mut GameState, actor: Entity, harmed: bool) {
-    if state.take::<Dozing>(actor).is_none() {
+pub(crate) fn wake(r: &mut Resolve<'_>, actor: Entity, harmed: bool) {
+    if r.take::<Dozing>(actor).is_none() {
         return;
     }
-    if ai::in_view(&state.sight(), actor) {
-        let sleeper = Subject::of(state.reads(), actor);
-        state.log.push(sleeper.sentence("wake", ""));
+    if ai::in_view(&r.state().sight(), actor) {
+        let sleeper = Subject::of(r.reads(), actor);
+        r.beside().log.push(sleeper.sentence("wake", ""));
     }
-    if harmed && let Some(reeling) = state.blueprints.id("OffBalance") {
-        state.commands.push_back(
+    let reeling = r.state().blueprints.id("OffBalance");
+    if harmed && let Some(reeling) = reeling {
+        r.push(
             ApplyEffect {
                 target: actor,
                 blueprint: reeling,
@@ -365,7 +365,7 @@ mod tests {
         let mut state = state();
         let goblin = goblin(&mut state, 2, 1);
         assert_eq!(stir(&state, goblin), None);
-        harmed(&mut state, goblin);
+        assert!(harmed(&state, goblin).is_none());
         assert!(state.commands.is_empty());
         state.run(
             Wake {

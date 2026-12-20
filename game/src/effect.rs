@@ -202,7 +202,9 @@ fn make_effect(
     if state.entity(target).is_none() {
         return;
     }
-    crate::sleep::harmed(state, target);
+    if let Some(command) = crate::sleep::harmed(state, target) {
+        state.commands.push_back(command);
+    }
     let opening = state
         .blueprints
         .by_id(blueprint)

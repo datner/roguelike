@@ -337,12 +337,14 @@ impl Strike {
         {
             crate::effect::unbalance(state, self.attacker);
         }
-        // A miss wakes a sleeper too; a hit's damage would anyway.
-        crate::sleep::harmed(state, self.target);
         // A blow that lands is weighed with its damage (`Damage`'s Do); one that
         // does not is light. A missile has no blow to show.
         if melee && !matches!(outcome, Outcome::Hit | Outcome::Graze) {
             fx::strike(state, self.attacker, self.target, fx::Weight::Light);
+        }
+        // A miss wakes a sleeper too; a hit's damage would anyway.
+        if let Some(command) = crate::sleep::harmed(state, self.target) {
+            r.push(command);
         }
         outcome
     }

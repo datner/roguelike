@@ -1424,7 +1424,9 @@ mod tests {
             |_, ev: &Done<crate::verbs::Wake>| ev.exit.map(|_| ()),
         );
 
-        crate::sleep::harmed(&mut state, sleeper);
+        if let Some(command) = crate::sleep::harmed(&state, sleeper) {
+            state.commands.push_back(command);
+        }
         crate::command::apply_commands(&mut state);
 
         let sound = state.blueprints.reasons().id(SOUND).expect("listed");

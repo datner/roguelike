@@ -100,7 +100,9 @@ pub(crate) fn shove(state: &mut GameState, pusher: Entity, target: Entity, tiles
     let Some(Landing { at, ends }) = shove_landing(state, pusher, target, tiles) else {
         return;
     };
-    crate::sleep::harmed(state, target);
+    if let Some(command) = crate::sleep::harmed(state, target) {
+        state.commands.push_back(command);
+    }
     // Before a drop too: the player hauls out of water where the shove left them.
     crate::command::relocate(state, target, at, crate::fx::Moved::Shoved);
     // A broken wind-up leaves it open: a free shove makes no opening of its own.
