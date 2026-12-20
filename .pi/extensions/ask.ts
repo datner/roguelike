@@ -7,6 +7,7 @@ import { Container, Markdown, Spacer, Text } from "@earendil-works/pi-tui";
 const SYSTEM_PROMPT = `You are a lightweight, read-only research assistant.
 Answer the user's question directly and concisely. Use the available read-only tools only when inspecting the current project is necessary.
 Never modify files, run shell commands, or change the project. If the question lacks context, state your assumption rather than asking follow-up questions.`;
+const ASK_MODEL = "opencode-go/deepseek-v4.1-flash";
 
 interface RunningAsk {
 	controller: AbortController;
@@ -52,7 +53,7 @@ function runAsk(ctx: ExtensionCommandContext, question: string, job: RunningAsk)
 		SYSTEM_PROMPT,
 	];
 
-	if (ctx.model) args.push("--model", `${ctx.model.provider}/${ctx.model.id}`);
+	args.push("--model", ASK_MODEL);
 	args.push(`Question:\n${question}`);
 
 	return new Promise((resolve) => {
